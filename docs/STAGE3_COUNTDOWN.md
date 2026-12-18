@@ -1910,6 +1910,15 @@ python tools/memory_recon/rvx_compare.py \
     retail此帧绑定/绘制了MU11；该纹理槽映射/可见性规则仍未定。
     下一步：查 chunk7 polygon39 是否受原版 block/LOD/texflags/culling 条件排除，
     或还原 HILLS MU11 纹理的实际journal slot以确认是否只缺它。
+  - **block133 chunk7 墙面复盘 / skip MU11 实验（round62）**：block133 chunk7 共82
+    polygons，属于 MU11(tex77) 与 OVR1/OVR2(tex78/79)三层墙体/overlay；poly39是其中
+    MU11 tf16 一块。`NFS4_SKIP_TEX=MU11`（memory camera+retail depth）：
+    interior counts/both240/engine_only16/journal_only12/neither20完全不变；engine_only16
+    的顶层从MU11换成 **OVR2**（同一行同一批点），z差(linear/retail depth) mean0.018936/
+    max0.04253；top MU11 60→0、GRB1 12→43、OVR2新29、其他不变。
+    → MU11和OVR2是多层重叠墙面，只跳MU11不解决extra，只是露出后面的OVR2；
+    且跳过MU11会把原本60个MU11顶层点改成GRB1等（coverage counts恰好仍240但top变化）。
+    需结合block133 chunk7的原始LOD/可见性整体判断（全关chunk7会丢26个matched点）。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

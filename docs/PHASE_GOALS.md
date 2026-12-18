@@ -246,6 +246,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   （非透明），journal64x64槽无精确匹配（best slot121 MAD20且0 draws）。→ retail此帧
   未提交/未绘制该MU11 wall；下一步查chunk7 poly39的block/LOD/texflags/culling条件，
   或还原MU11真实journal slot。
+- block133 chunk7=82 polys的MU11/OVR1/OVR2三层墙体；`NFS4_SKIP_TEX=MU11`后
+  counts/both240/engine_only16/journal_only12不变，但engine_only16顶层改由OVR2覆盖
+  (同一点)，top MU11 60→0、GRB1 12→43、OVR2新29，linear retail-depth zmean0.018936；
+  →只跳MU11不解决extra（露出OVR2）；需整体判断chunk7墙面的原版LOD/可见性。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

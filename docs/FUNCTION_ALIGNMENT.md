@@ -778,6 +778,13 @@
 | `sub_410510` | f==6−a68或a72+7→9C+=150；else f>=7→A0+=150 else98+=150 | `retail_state_ops29.rs::sub_410510` + 同上测试 | f=5/27→9C150/300；f=10→A0150；f6→98150 | verified |
 | `sub_41EBC0` | v7=word6(0<w<=400)否则6；v6=a3/v7；a2==2且word4−1<=v6→−1否则v6%(word4−1) | `retail_state_ops29.rs::sub_41ebc0` + `modulo_and_elapsed_helpers_match_decompile` | (5,10,0,12)→2；(0,10,0,12)→2；(500,10,1,12)→2；(5,10,2,12)→2；(5,10,2,45)→−1 | verified |
 | `sub_41F010` | elapsed/v7%(word4−1)写out_mod、word4−1写out_den；返回0 | `retail_state_ops29.rs::sub_41f010` + 同上测试 | (5,10,12)→(2,9)；word6=0→(2,9) | verified |
+| `sub_514C20` | f150>>16==a2−(f148>>16)则copy 0x54C并0，否则1 | `retail_state_ops30.rs::sub_514c20` + `packet_gates_copies_and_flag_clear_match_decompile` | (10<<16,2<<16,12)→copy,ret0；(…13)→ret1且dst不变 | verified |
+| `sub_515200` | 同gate copy 0x340并0/1 | `retail_state_ops30.rs::sub_515200` + 同上测试 | match→0x33复制；mismatch→1 | verified |
+| `sub_515D70` | 同gate copy 0x340并0/1 | `retail_state_ops30.rs::sub_515d70` + 同上测试 | match→0x33复制 | verified |
+| `sub_4FBF40` | word_8264C2==0→0；否则清0返回1 | `retail_state_ops30.rs::sub_4fbf40` + 同上测试 | 0→0；1→清0,ret1；再→0 | verified |
+| `sub_48E490` | 大小写不敏感stride3表查找→value否则−1 | `retail_state_ops30.rs::sub_48e490` + `string_table_lookups_match_decompile` | "beta"/"BETA"→22；"delta"→−1 | verified |
+| `sub_48E500` | stride4名值表：名匹配且值==a2或1→i否则−1 | `retail_state_ops30.rs::sub_48e500` + 同上测试 | two/a9→−1；two/a3→1；three/a9→2；three/a4→2(value1) | verified |
+| `sub_48E600` | stride3值查找→返回name指针；无→None | `retail_state_ops30.rs::sub_48e600` + 同上测试 | 22→Some("beta")；33→None | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

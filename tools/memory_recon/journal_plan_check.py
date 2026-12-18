@@ -82,6 +82,40 @@ def check_plan(path, stream):
     return draws
 
 
+
+def check_hud_plan(path, stream):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    hp = lines[0].split()
+    assert hp[0] == "NFS4EVENTPLAN1" and len(hp) == 2, lines[0]
+    nops = int(hp[1]); pos = 1; di = 6989; ndraw = 0
+    for _ in range(nops):
+        q = lines[pos].split(); pos += 1
+        if q[0] in ("s", "t"):
+            assert q[0] == "s" and len(q) == 4 or q[0] == "t" and len(q) == 2
+            continue
+        assert q[0] == "d" and len(q) == 3, q
+        nv, ni = int(q[1]), int(q[2])
+        svs, sidx = stream[di]
+        assert (nv, ni) == (len(svs), len(sidx)), (di, nv, ni)
+        for k in range(nv):
+            v = lines[pos].split(); pos += 1
+            assert len(v) == 7
+            x, y, z, rhw = (f32_from_text(t) for t in v[:4])
+            col = int(v[4]); u, vv = f32_from_text(v[5]), f32_from_text(v[6])
+            sx, sy, sz, srhw, scol, _, su, sv = svs[k]
+            assert struct.pack("<f", x) == struct.pack("<f", sx), (di, k, "x")
+            assert struct.pack("<f", y) == struct.pack("<f", sy), (di, k, "y")
+            assert struct.pack("<f", z) == struct.pack("<f", sz), (di, k, "z")
+            assert struct.pack("<f", rhw) == struct.pack("<f", srhw), (di, k, "rhw")
+            assert struct.pack("<f", u) == struct.pack("<f", su), (di, k, "u")
+            assert struct.pack("<f", vv) == struct.pack("<f", sv), (di, k, "v")
+            assert col == struct.unpack("<I", struct.pack("<f", scol))[0], (di, k, "color")
+        idx = tuple(int(x) for x in lines[pos].split()); pos += 1
+        assert idx == tuple(sidx), (di, "indices")
+        di += 1; ndraw += 1
+    assert pos == len(lines) and ndraw == 405 and di == 7394, (pos, len(lines), ndraw, di)
+    return ndraw
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("journal_dir", type=Path)
@@ -96,7 +130,8 @@ def main():
             if r["texture"] is not None and r["indices"] > 0 and
             all(dl["states"][r["state_id"]].get(k) == v for k, v in WANT.items())]
     assert [di for di, _ in sc] == want, "scene_overlay draw set != common-state set"
-    print(f"plan check: sky draws={len(sky)} scene_overlay draws={len(sc)} "
+    hud = check_hud_plan(d / "hud_plan.txt", stream)
+    print(f"plan check: sky draws={len(sky)} scene_overlay draws={len(sc)} hud draws={hud} "
           "all vertex f32/color/index values bit-exact to stream.bin; sets match drawlist")
 
 

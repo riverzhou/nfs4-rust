@@ -255,3 +255,7 @@ stage3 保持0.538。
 round 177：新增 journal_plan_check.py 并接入 extraction：sky_plan 100 draws/
 scene_overlay 4882 draws 的每个 f32 顶点/色/indices 与 stream.bin 位级相等，draw 集合
 与 drawlist 一致；extract exit0 230 artifacts / 5,767,666 B。
+
+
+round 178：plan checker 扩到 hud_plan：405 draws 全部逐顶点 f32/色/index 位级等于
+stream.bin，draw 序列正好 6989..7393 无偏移。

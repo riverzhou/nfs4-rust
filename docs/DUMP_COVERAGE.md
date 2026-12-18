@@ -175,3 +175,12 @@ alpha-test；4K 仍 0.538。
 - 运行输出：`plan check: sky draws=100 scene_overlay draws=4882 all vertex
   f32/color/index values bit-exact to stream.bin; sets match drawlist`。
 - 全量重跑 `extract_memory_dump.sh` exit0：230 artifacts / 5,767,666 B 不变。
+
+
+## round 178：plan checker 也覆盖 `hud_plan.txt`（405 draws，events 8043..8639）
+
+`journal_plan_check.py` 增加 `check_hud_plan`：按 NFS4EVENTPLAN1 顺序逐 op 走完，
+每个 `d` 的 nv/ni 对应 drawlist 的 draw 6989..7393（405 条，无偏移），逐顶点
+x,y,z,rhw,u,v f32 位相等、颜色相等、indices 逐个相等，并断言 order 正好连续
+6989..7393。运行：
+`plan check: sky draws=100 scene_overlay draws=4882 hud draws=405 ... bit-exact ...`。

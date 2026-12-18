@@ -174,6 +174,30 @@ pub fn retail_float_div(a1: f32, a2: f32) -> f64 {
     f64::from(a1) / f64::from(a2)
 }
 
+/// `sub_547600`: length of a 3-vector, summed in the decompiled order
+/// `y*y + x*x + z*z` and returned as double.
+pub fn retail_vec3_length(v: [f32; 3]) -> f64 {
+    let x = f64::from(v[0]);
+    let y = f64::from(v[1]);
+    let z = f64::from(v[2]);
+    (y * y + x * x + z * z).sqrt()
+}
+
+/// `sub_547090`: multiply all three components by `1 / length(v)`.
+pub fn retail_normalize3(v: [f32; 3]) -> [f32; 3] {
+    let inv = 1.0 / retail_vec3_length(v);
+    [
+        (f64::from(v[0]) * inv) as f32,
+        (f64::from(v[1]) * inv) as f32,
+        (f64::from(v[2]) * inv) as f32,
+    ]
+}
+
+/// `sub_547070`: cross(a,b) followed by normalization.
+pub fn retail_normalize_cross3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    retail_normalize3(retail_cross3(a, b))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -376,5 +400,22 @@ mod tests {
         assert_eq!(retail_float_div(-1.0, 4.0), -0.25);
         assert_eq!(retail_float_div(0.5, 0.5), 1.0);
         assert!(retail_float_div(1.0, 0.0).is_infinite());
+    }
+
+    #[test]
+    fn vec3_length_and_normalize_match_known_vectors() {
+        assert_eq!(retail_vec3_length([3.0, 4.0, 0.0]), 5.0);
+        assert_eq!(retail_vec3_length([1.0, 2.0, 2.0]), 3.0);
+        assert_eq!(retail_vec3_length([0.0, 0.0, 0.0]), 0.0);
+        assert_eq!(retail_normalize3([3.0, 4.0, 0.0]), [0.6, 0.8, 0.0]);
+        assert_eq!(retail_normalize3([0.0, 2.0, 0.0]), [0.0, 1.0, 0.0]);
+    }
+
+    #[test]
+    fn normalize_cross_matches_axis_basis() {
+        let z = retail_normalize_cross3([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+        assert_eq!(z, [0.0, 0.0, 1.0]);
+        let x = retail_normalize_cross3([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
+        assert_eq!(x, [1.0, 0.0, 0.0]);
     }
 }

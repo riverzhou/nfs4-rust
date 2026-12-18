@@ -627,6 +627,19 @@
 | `sub_51A080` | *a1=853A00,*a2=853A04,*a4=853A08,*a3=853A0C；返回a3值 | `retail_state_ops12.rs::sub_51a080` + 同上测试 | (11,22,33,44)→(o1,o2,o4,o3)=(11,22,33,44),ret44 | verified |
 | `sub_51B1C0` | 20=6,19=7,22=45,21=44；返回0 | `retail_state_ops12.rs::sub_51b1c0` + 同上测试 | (1,2,3,4)→(20,19,22,21)=(1,2,4,3) | verified |
 | `sub_51B460` | word8264D4==0→copy20B且word=1 | `retail_state_ops12.rs::sub_51b460` + 同上测试 | 首次copy dst=src,word1；word1时再调用不改 | verified |
+| `sub_487690` | copy 76B(unk728AB8→7C3D1C)；7274F4=d728AFC；返回3 | `retail_state_ops13.rs::sub_487690` + `pointer_offsets_and_conditional_table_helpers_match_decompile` | 76B首0x5A复制、d4=0x77、ret3 | verified |
+| `sub_487880` | 727524<=7C3D20则7C3D20=0；copy 0x114B from 727528[69*d20] | `retail_state_ops13.rs::sub_487880` + 同上测试 | d20=1,d524=0→idx0并copy前276B；d524=5→idx保持1并copy全0x5A | verified |
+| `sub_487990` | 返回指针偏移4*(69*a1−165181) | `retail_state_ops13.rs::sub_487990` + 同上测试 | a1=2394→20 | verified |
+| `sub_48FE80` | field44=&unk_5B80B0；返回0 | `retail_state_ops13.rs::sub_48fe80` + 同上测试 | field=0x5B80B0,ret0 | verified |
+| `sub_490FD0` | word26==100→None，否则表偏移4*(70*(field22>>16)+70*(field24>>16)) | `retail_state_ops13.rs::sub_490fd0` + 同上测试 | word100→None；0/fields2,3→Some(1400) | verified |
+| `sub_491030` | word26==100→−1，否则(field22>>16)+(field24>>16) | `retail_state_ops13.rs::sub_491030` + 同上测试 | 100→−1；0/2/3→5 | verified |
+| `sub_4917C0` | base+48*(signed halfword at a1+2>>16) | `retail_state_ops13.rs::sub_4917c0` + 同上测试 | base1000,word0x20000→1096 | verified |
+| `sub_492430` | ptr非0→field20，否则0 | `retail_state_ops13.rs::sub_492430` + 同上测试 | 0/7→0；1/7→7 | verified |
+| `sub_492450` | ptr非0→table[70*(f24>>16)+70*(f22>>16)]否则0 | `retail_state_ops13.rs::sub_492450` + 同上测试 | f2/f3,slot350=0x1234→0x1234；ptr0→0 | verified |
+| `sub_492520` | dword_729438=result并返回 | `retail_state_ops13.rs::sub_492520` + 同上测试 | 7→写回并返回 | verified |
+| `sub_49AD20` | 返回*(u32*)(72B3EC+4) | `retail_state_ops13.rs::sub_49ad20` + 同上测试 | 0xABC→同值 | verified |
+| `sub_497D90` | wheel index：v=idx+1；words[idx]==0则v=0；idx=v；返回2 | `retail_state_ops13.rs::sub_497d90` + 同上测试 | words[1,1,0]：0→1→2→0，每次ret2 | verified |
+| `sub_521740` | (7C4D24,82651C)均非0→0；82651C==2→table0+48；否则+2 | `retail_state_ops13.rs::sub_521740` + 同上测试 | (1,1,10)→0；(0,2,10)→58；(0,0,10)→12 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

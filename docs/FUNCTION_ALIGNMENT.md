@@ -130,6 +130,9 @@
 | `sub_42E880` | 清 dword_5CF338/5CF334 | `retail_getters.rs::sub_42e880` + 同上测试 | 输入(9,8)→(0,0)；pairfinal当前也为0/0 | verified |
 | `sub_438230` | dword_7C3D3C=result并返回result | `retail_getters.rs::sub_438230` + 同上测试 | 输入0x1234→返回0x1234且写回 | verified |
 | `sub_439090` | *a1=dword_828FD8；返回 `a2+d828FD8-d828FD0 <= d828FD4`(signed) | `retail_getters.rs::sub_439090` + 同上测试 | pairfinal d8=0x053DDCA0,d0=0x053A1A10,d4=0x007FFF9C，diff246416；a2=0/d4-diff→true，+1→false | verified |
+| `sub_401630` | field1644!=0或dword_7C4CF8==0→返回float field1764(提升double)；否则26.8218 | `retail_getters.rs::sub_401630` + `conditional_constants_and_scale_gate_match_decompiled_formulas` | 1.0f bits0x3F800000：门(1,0)/(0,0)→1.0；门(0,1)→26.8218 | verified |
+| `sub_4180F0` | 同门：true→37.997551，false→17.881201 | `retail_getters.rs::sub_4180f0` + 同上测试 | (1,0)/(0,0)→37.997551；(0,1)→17.881201 | verified |
+| `sub_43E270` | field4!=0→(a2*f32 0x3E8A60DD)转double；否则a2转double | `retail_getters.rs::sub_43e270` + 同上测试 | scale=0.2702702581882477；field4=0,a2=10→10.0；field4=1→f64::from(10f32*scale) | verified |
 | `sub_410420` | 若 byte(a1+1449)&1 则 dword(a1+2052)=0 | `retail_state_ops.rs::sub_410420` + `conditional_field_clear_and_three_global_clears` | flag0保留7；flag1→0；flag0xFE→0 | verified |
 | `sub_411890` | 清 dword_5CCE98/9C/A0 | `retail_state_ops.rs::sub_411890` + 同上测试 | 输入(11,22,33)→(0,0,0) | verified |
 | `sub_411AC0` | 各flag与对应CCE值均非0则清0 | `retail_state_ops.rs::sub_411ac0` + 同上测试 | flags(0,1,1)+值(11,22,33)→(11,0,0)；(1,0,0)→(0,0,0) | verified |

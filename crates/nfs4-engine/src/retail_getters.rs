@@ -167,6 +167,34 @@ pub fn sub_439090(out: &mut u32, a2: i32, d828fd8: i32, d828fd0: i32, d828fd4: i
     a2.wrapping_add(d828fd8).wrapping_sub(d828fd0) <= d828fd4
 }
 
+/// `sub_401630`: conditional float field +1764 vs double constant 26.8218.
+pub fn sub_401630(field1644: u32, dword7c4cf8: u32, field1764_bits: u32) -> f64 {
+    if field1644 != 0 || dword7c4cf8 == 0 {
+        f64::from(f32::from_bits(field1764_bits))
+    } else {
+        26.8218
+    }
+}
+
+/// `sub_4180F0`: same gate selects double constant 37.997551 or 17.881201.
+pub fn sub_4180f0(field1644: u32, dword7c4cf8: u32) -> f64 {
+    if field1644 != 0 || dword7c4cf8 == 0 {
+        37.997551
+    } else {
+        17.881201
+    }
+}
+
+/// `sub_43E270`: if field+4 != 0, scale a2 by f32 0x3E8A60DD and promote to
+/// double; otherwise promote a2 unchanged.
+pub fn sub_43e270(field4: u32, a2: f32) -> f64 {
+    if field4 != 0 {
+        f64::from(a2 * f32::from_bits(0x3E8A_60DD))
+    } else {
+        f64::from(a2)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,5 +296,20 @@ mod tests {
         assert_eq!(out, d8 as u32);
         assert!(sub_439090(&mut out, d4 - (d8 - d0), d8, d0, d4));
         assert!(!sub_439090(&mut out, d4 - (d8 - d0) + 1, d8, d0, d4));
+    }
+
+    #[test]
+    fn conditional_constants_and_scale_gate_match_decompiled_formulas() {
+        // 0x3F800000 = 1.0f at a1+1764.
+        assert_eq!(sub_401630(1, 0, 0x3F80_0000), 1.0);
+        assert_eq!(sub_401630(0, 0, 0x3F80_0000), 1.0);
+        assert_eq!(sub_401630(0, 1, 0x3F80_0000), 26.8218);
+        assert_eq!(sub_4180f0(1, 0), 37.997551);
+        assert_eq!(sub_4180f0(0, 0), 37.997551);
+        assert_eq!(sub_4180f0(0, 1), 17.881201);
+        let scale = f32::from_bits(0x3E8A_60DD);
+        assert_eq!(scale, 0.2702702581882477);
+        assert_eq!(sub_43e270(0, 10.0), 10.0);
+        assert_eq!(sub_43e270(1, 10.0), f64::from(10.0f32 * scale));
     }
 }

@@ -123,6 +123,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - 但旧“engine path MAE 0.538”是靠把 journal 的 sky/HUD/scene draws 叠加到引擎
   场景上；它证明 overlay 能复现画面，不是“引擎按对齐后的函数重建倒计时场景”。
   不得把它当阶段 4 完成。
+- 2026-12-18 新增纯几何数值基线：336 点网格上 journal/engine clipped RVX 覆盖一致
+  **0.872024**（both293/journal_only43/engine_only0），both 最浅 z 差 mean0.404/最大
+  0.999648；工具 `tools/memory_recon/rvx_compare.py`，详见 STAGE3_COUNTDOWN。
+  这是阶段 4 的第一份无图像数值诊断，不是通过门槛。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

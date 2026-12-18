@@ -1559,3 +1559,38 @@ draw header 加第 9/10 字段 depth(state4)/zwrite(state106)，preset 存 raw s
 depth 变体，画在已有 engine 场景 + common overlay 上反而破坏遮挡）。已 `git restore`
 三个文件并重生成 common scene_overlay，官方回到 **0.538**。说明“全 scene 变体当
 overlay 叠加”不可行；下一步只能在原顺序的完整 event plan 或正确地重建 state 上做。
+
+
+## 五阶段重设后：纯几何数值对账基线（不发参考图、不看像素）
+
+新增 [tools/memory_recon/rvx_compare.py](../tools/memory_recon/rvx_compare.py)：在
+3840×2160 视口按 24×14 均匀网格（336 点）比较 journal NFS4JSTR 三角形与引擎
+`NFS4_CLIPPED_RVX_DUMP` 的**覆盖/最浅 z/纹理名**，不读取任何图像。
+
+复现（4K、无 journal overlay 环境变量、configs/state_bridge_grid.yaml、frames=2）：
+
+```bash
+NFS4_RVX_DUMP=build/recon/rvx_round13_4k.tsv \
+NFS4_CLIPPED_RVX_DUMP=build/recon/rvx_clipped_round13_4k.tsv \
+  ./target/debug/nfs4.exe --config configs/state_bridge_grid.yaml \
+  --width 3840 --height 2160 --frames 2
+python tools/memory_recon/rvx_compare.py \
+  --journal-dir build/recon/extracted/pairfinal_phase1/journal \
+  --rvx build/recon/rvx_clipped_round13_4k.tsv \
+  --out build/recon/rvx_compare_round13_4k.json
+```
+
+实测基线（**不是通过门槛**）：
+
+- journal 9900 triangles；engine clipped 8027 triangles（全量 scene，不含 overlay）
+- 336 点：both=293，journal_only=43，engine_only=0，neither=0
+- 覆盖率一致率 **0.872024**（journal 在所有网格点有覆盖，engine 缺 43 个点）
+- both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
+  引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
+  不是可以靠统一深度偏置解决的）。
+- journal top 纹理：none(69 点，黑色带 draw0 等)、192(81)、122(43)、158(27)、125(22)、
+  219(13)、110(11)；engine top 名：tr:6495/6496/6494/6497 等（引擎 batch 名与
+  journal slot 仍需按实际 draw list 映射，当前不能直接按字符串相等比较）。
+
+该报告只用于阶段 4 的 draw/几何级定位：先修覆盖缺 43 点与最浅 z 不一致，再谈
+最终 Vulkan present 图对比；没有任何像素调参。

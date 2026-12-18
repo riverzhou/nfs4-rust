@@ -794,6 +794,27 @@
 | `sub_501800` | field1268=sign(f1084)*sqrt(f1084²+f1076²) | `retail_state_ops32.rs::sub_501800` + 同上测试 | (3,4)→5.0；(-3,4)→−5.0 | verified |
 | `sub_503100` | 逐项present为真扫描words直到67→i否则−1 | `retail_state_ops32.rs::sub_503100` + 同上测试 | [T,T,F]/[10,67]→1；[T,F]/[1,67]→−1 | verified |
 | `sub_52F950` | 返回旧d898b34 float bits；d898b34=a1；flag→flt28=(d853a98*0.00234375)f32，否则bits=a1 | `retail_state_ops32.rs::sub_52f950` + `time_scale_and_old_bits_match_decompile` | old2.5→ret2.5,flt.234375,d=1.0 bits；flag0→flt2.0 | verified |
+| `sub_47F1C0` | stride5名表(空=null)：a1非0且找到→value否则0 | `retail_state_ops33.rs::sub_47f1c0` + `name_tables_and_list_walks_match_decompile` | beta→20；gamma→0；a1=0→0 | verified |
+| `sub_47F250` | 同表查找→name指针否则None | `retail_state_ops33.rs::sub_47f250` + 同上测试 | beta→Some("beta")；gamma→None | verified |
+| `sub_47F320` | 查找名→out=a3c[5v],返回a30[5v]；无→0 | `retail_state_ops33.rs::sub_47f320` + 同上测试 | beta→ret77,out88 | verified |
+| `sub_488490` | 从head沿next-map走a2次，null早停 | `retail_state_ops33.rs::sub_488490` + 同上测试 | next[0,2,3,0] head1：a2=0→1；1→2；5→0；head0→0 | verified |
+| `sub_4884E0` | field216==0→0；否则同488490 walk | `retail_state_ops33.rs::sub_4884e0` + 同上测试 | field216=0→0；1/a2=1→2 | verified |
+| `sub_488A90` | 从head沿next走，i==a2或cur=0停；仅i==a2返回cur | `retail_state_ops33.rs::sub_488a90` + 同上测试 | a2=2→3；a2=3→0；a2=1→2 | verified |
+| `sub_4DF520` | bit=1<<a1；a2!=0→(~prev&bit&now)!=0；a2=0→(bit&now)!=0 | `retail_state_ops33.rs::sub_4df520` + `bit_gates_and_record_stats_match_decompile` | ring[5]=1010,prev=0010：bit1/now→true；bit0→false；a2=1 bit1→false；bit3→true | verified |
+| `sub_4DF590` | 同bit门谓词用于另一ring | `retail_state_ops33.rs::sub_4df590` + 同上测试 | a1=1,a2=0→true | verified |
+| `sub_4E6B70` | record存在→out[0..2]=r4,r5,r6；scale=min(510*r0/div,255)；返回1否则0 | `retail_state_ops33.rs::sub_4e6b70` + 同上测试 | r0=100/div100→scale255,out[11,22,33]；r0=10→51；None→0 | verified |
+| `sub_4EAD30` | 8槽三谓词：high非负、diag[15i]==i、flags[60i]&2 →计数 | `retail_state_ops33.rs::sub_4ead30` + 同上测试 | i2置flags2且high[5]=false→count1 | verified |
+| `sub_4EC990` | 用原始2 dword提x/w/y/h packed半字并做矩形包含判定 | `retail_state_ops33.rs::sub_4ec990` + `rect_scale_vector_and_constants_match_decompile` | a=[(5<<16)|5,(2<<16)|2]，d30=6,d34=6→true；任一阈值5→false | verified |
+| `sub_4F0830` | do-while a1次，每stride32的dword+16=a3；返回最后指针索引 | `retail_state_ops33.rs::sub_4f0830` + 同上测试 | a1=2→ret8,buf[4]=buf[12]=0x1234 | verified |
+| `sub_4F6850` | flag4!=0时三f32字段各自+=输入*1/64 | `retail_state_ops33.rs::sub_4f6850` + 同上测试 | (1,2,3)+(64,128,192)/64→(2,4,6)；flag0不变 | verified |
+| `sub_4FBB50` | a1!=0则遍历i=1..count找values[i]→i否则−1 | `retail_state_ops33.rs::sub_4fbb50` + 同上测试 | 33→2；0→−1；55→−1 | verified |
+| `sub_504720` | a4==0或1→*out=1112363332；总是返回1 | `retail_state_ops33.rs::sub_504720` + 同上测试 | a4=0/1→写常量；a4=2→out保持9 | verified |
+| `sub_507490` | 9个f32逐项相减 | `retail_state_ops33.rs::sub_507490` + 同上测试 | 1..9减9..1→[-8,-6,-4,-2,0,2,4,6,8] | verified |
+| `sub_507550` | 9个f32逐项相加 | `retail_state_ops33.rs::sub_507550` + 同上测试 | 互补项→全10.0 | verified |
+| `sub_507610` | 9个f32逐项乘标量a2 | `retail_state_ops33.rs::sub_507610` + 同上测试 | a2=2→末项18.0 | verified |
+| `sub_508590` | field20<=49且field16为12或22→v4=-8355585否则-32640；out667=-8355585;out668=v4 | `retail_state_ops33.rs::sub_508590` + 同上测试 | (10,12)/(10,22)→-8355585；(50,12)/(10,13)→-32640 | verified |
+| `sub_510570` | count次 dest[idxs[i]+1]=vals[i]；返回count | `retail_state_ops33.rs::sub_510570` + 同上测试 | idx[0,3],vals[11,22]→dest[1]=11,dest[4]=22 | verified |
+| `sub_511DF0` | times[36*a1]=elapsed；a2==18或31→values=160否则320；返回144*a1 | `retail_state_ops33.rs::sub_511df0` + 同上测试 | a1=1/a2=18→ret144,(1234,160)；31→160；30→320 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

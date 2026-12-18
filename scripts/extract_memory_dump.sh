@@ -24,6 +24,7 @@ cargo run -q -p nfs4-tools --bin dump_overview -- "$DUMP" --out "$OUT/overview.j
 cargo run -q -p nfs4-tools --bin dump_state -- "$DUMP" --out "$OUT/state.json"
 cargo run -q -p nfs4-tools --bin journal_extract -- "$DUMP" --out-dir "$OUT/journal"
 python tools/memory_recon/journal_drawlist.py "$OUT/journal" >/dev/null
+python tools/memory_recon/journal_sky_plan.py "$OUT/journal" >/dev/null
 
 python - "$DUMP" "$OUT" <<'PY'
 import hashlib, json, os, sys

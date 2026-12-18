@@ -29,7 +29,12 @@ fi
 # Journal sky panoramas (draws 94/95, HDC0/HDC1): exact trapezoid + z/rhw
 # (0.000862 -> fog pseudo-distance) + per-draw state 14 = 765 (density 1/765).
 # The stage-1 journal shadow PNGs carry the driver's alpha (FSH decode differs).
-if [ -f "$JTEX/slot_0197_64x64.png" ] && [ -f "$JTEX/slot_0198_64x64.png" ]; then
+# Full memory sky plan (draws 0..99: gradient + CLDD clouds + HDC0..7) takes
+# precedence; if absent fall back to the HDC panorama-only path.
+JPLAN="build/recon/extracted/pairfinal_phase1/journal/sky_plan.txt"
+if [ -f "$JPLAN" ]; then
+  export NFS4_JOURNAL_SKY_PLAN="$JPLAN"
+elif [ -f "$JTEX/slot_0197_64x64.png" ] && [ -f "$JTEX/slot_0198_64x64.png" ]; then
   export NFS4_JOURNAL_SKY_TEX="$JTEX"
 fi
 

@@ -235,6 +235,20 @@ const JOURNAL_PANO_DRAWS: &[(usize, &[(f32, f32, f32, f32, f32, f32)], &[u32])] 
     ], &[0, 1, 2, 3, 4, 5]),
 ];
 
+/// One entry of the stage-1 `journal_sky_plan.py` sky-only plan (draws 0..99
+/// of NFS4MEMJ frame 1455). Fields mirror the journal's per-draw state
+/// differences: fog enable/density (state 14), texture address (13) and
+/// blend preset (104); the remaining states are common to all sky draws.
+struct JournalSkyDraw {
+    texture: Option<Texture>,
+    fog: bool,
+    density: u16,
+    repeat: bool,
+    preset: bool,
+    verts: Vec<Rvx>,
+    indices: Vec<u32>,
+}
+
 /// Decode an RGBA8 PNG out of the stage-1 `journal_extract` output for the
 /// memory-derived start-light atlas probe (`NFS4_START_LIGHT_ATLAS`).
 fn load_rgba_png(path: &std::path::Path) -> anyhow::Result<(u32, u32, Vec<u8>)> {
@@ -485,6 +499,9 @@ pub struct Engine {
     /// and HDC1 at their exact screen quads (left x1258.6 w596, right x1846.4
     /// w593.6; y532.6 h411, uv 0..1). Loaded only with NFS4_JOURNAL_SKY.
     journal_pano: Vec<Texture>,
+    /// Optional full memory sky plan (NFS4_JOURNAL_SKY_PLAN): draws 0..99 of
+    /// the snapshot with exact vertices/indices and per-draw sky states.
+    journal_sky_plan: Vec<JournalSkyDraw>,
 
     sfx_scale: f32,
     cull_distance: f32,
@@ -655,6 +672,7 @@ impl Engine {
                 .and_then(|v| v.parse::<f32>().ok()),
             panorama_texture: None,
             journal_pano: Vec::new(),
+            journal_sky_plan: Vec::new(),
             sfx_scale: 1.0,
             cull_distance: 20000.0,
             max_detail: true,
@@ -2619,6 +2637,12 @@ impl Engine {
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
                 self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+            }
+            // Full memory sky plan (draws 0..99) when NFS4_JOURNAL_SKY_PLAN is
+            // set: this is the exact journal sky replacing the approximations
+            // above; it overwrites them in draw order.
+            if !self.journal_sky_plan.is_empty() {
+                self.draw_journal_sky_plan(lh)?;
             }
             self.thrash.state.depth_test = true;
             // The screen-space sky quads draw with depth test off + zwrite on
@@ -4589,6 +4613,13 @@ impl Engine {
                 }
             }
         }
+        self.journal_sky_plan.clear();
+        if let Ok(plan_path) = std::env::var("NFS4_JOURNAL_SKY_PLAN") {
+            match self.load_journal_sky_plan(std::path::Path::new(&plan_path)) {
+                Ok(n) => log::info!("journal sky plan: {n} draws"),
+                Err(e) => log::warn!("journal sky plan: {e:#}"),
+            }
+        }
         let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref(), self.gamma);
         match self.thrash.alloc_texture(1280, 720, &sky_img) {
             Ok(tex) => self.sky = Some(tex),
@@ -5660,6 +5691,161 @@ impl Engine {
             item.x * hw
         };
         (rx, item.y * h, rw, rh)
+    }
+
+    /// Parse a `journal_sky_plan.py` text file (NFS4SKYPLAN1): sky draws 0..99
+    /// of NFS4MEMJ frame1455 with journal vertices/indices and per-draw sky
+    /// state differences (fog density, repeat, blend preset).
+    fn load_journal_sky_plan(&mut self, path: &std::path::Path) -> Result<usize> {
+        use anyhow::{anyhow, bail, Context};
+        let text = std::fs::read_to_string(path)
+            .with_context(|| format!("reading sky plan {}", path.display()))?;
+        let mut lines = text.lines().filter(|l| !l.trim().is_empty());
+        let head = lines.next().ok_or_else(|| anyhow!("empty sky plan"))?;
+        let hp: Vec<&str> = head.split_whitespace().collect();
+        if hp.len() < 3 || hp[0] != "NFS4SKYPLAN1" {
+            bail!("bad sky plan header: {head}");
+        }
+        let ndraw: usize = hp[1].parse()?;
+        let ntex: usize = hp[2].parse()?;
+        let dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+        let mut texmap: HashMap<u32, Texture> = HashMap::new();
+        for _ in 0..ntex {
+            let l = lines.next().ok_or_else(|| anyhow!("truncated sky plan (tex)"))?;
+            let p: Vec<&str> = l.split_whitespace().collect();
+            if p.len() < 5 || p[0] != "tex" {
+                bail!("bad sky-plan tex line: {l}");
+            }
+            let slot: u32 = p[1].parse()?;
+            let w: u32 = p[2].parse()?;
+            let h: u32 = p[3].parse()?;
+            let (pw, ph, rgba) = load_rgba_png(&dir.join(p[4]))
+                .with_context(|| format!("sky-plan texture {}", p[4]))?;
+            if pw != w || ph != h {
+                bail!("sky-plan texture {} size {pw}x{ph} != {w}x{h}", p[4]);
+            }
+            let t = self.thrash.alloc_texture(w, h, &rgba)?;
+            texmap.insert(slot, t);
+        }
+        self.journal_sky_plan.clear();
+        for _ in 0..ndraw {
+            let l = lines.next().ok_or_else(|| anyhow!("truncated sky plan (draw)"))?;
+            let p: Vec<&str> = l.split_whitespace().collect();
+            if p.len() < 9 || p[0] != "draw" {
+                bail!("bad sky-plan draw line: {l}");
+            }
+            let _index: usize = p[1].parse()?;
+            let slot: i64 = p[2].parse()?;
+            let nv: usize = p[3].parse()?;
+            let ni: usize = p[4].parse()?;
+            let fog = p[5] != "0";
+            let density: u16 = p[6].parse()?;
+            let repeat = p[7] != "0";
+            let preset = p[8] != "0";
+            let mut verts = Vec::with_capacity(nv);
+            for _ in 0..nv {
+                let vl = lines.next().ok_or_else(|| anyhow!("truncated sky plan (vert)"))?;
+                let q: Vec<&str> = vl.split_whitespace().collect();
+                if q.len() < 7 {
+                    bail!("bad sky-plan vertex: {vl}");
+                }
+                verts.push(Rvx::new(
+                    q[0].parse()?,
+                    q[1].parse()?,
+                    q[2].parse()?,
+                    q[3].parse()?,
+                    q[4].parse::<u32>()?,
+                    q[5].parse()?,
+                    q[6].parse()?,
+                ));
+            }
+            let il = lines.next().ok_or_else(|| anyhow!("truncated sky plan (idx)"))?;
+            let indices: Vec<u32> = il
+                .split_whitespace()
+                .map(|x| x.parse::<u32>())
+                .collect::<std::result::Result<_, _>>()?;
+            if indices.len() != ni {
+                bail!("sky-plan index count {} != {ni}", indices.len());
+            }
+            let texture = if slot < 0 {
+                None
+            } else {
+                Some(*texmap.get(&(slot as u32)).ok_or_else(|| {
+                    anyhow!("sky-plan draw uses unloaded texture slot {slot}")
+                })?)
+            };
+            self.journal_sky_plan.push(JournalSkyDraw {
+                texture,
+                fog,
+                density,
+                repeat,
+                preset,
+                verts,
+                indices,
+            });
+        }
+        Ok(ndraw)
+    }
+
+    /// Draw the memory sky plan (journal draws 0..99) with every journal
+    /// vertex/index and the per-draw sky state differences.
+    fn draw_journal_sky_plan(&mut self, lh: f32) -> Result<()> {
+        if self.journal_sky_plan.is_empty() {
+            return Ok(());
+        }
+        let k = lh / 2160.0;
+        self.thrash.state.depth_test = false;
+        // state 46 = 0x3f7b9dcf (0.9828767) for all sky draws.
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::TEXTURE_FILTER, 1u32);
+        for d in &self.journal_sky_plan {
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+            if d.fog {
+                self.thrash.set_fog(
+                    2,
+                    1.0 / d.density.max(1) as f32,
+                    0.0,
+                    1000.0,
+                    [0.588_235_3, 0.588_235_3, 0.784_313_7],
+                );
+            } else {
+                self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+            }
+            self.thrash.set_state(
+                nfs4_gfx::thrash::state::TEXTURE_ADDRESS,
+                if d.repeat { 1u32 } else { 0u32 },
+            );
+            self.thrash.set_state(
+                nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
+                if d.preset { 1u32 } else { 0u32 },
+            );
+            self.thrash.set_texture(d.texture);
+            let verts: Vec<Rvx> = if (k - 1.0).abs() < 1e-6 {
+                d.verts.clone()
+            } else {
+                d.verts
+                    .iter()
+                    .map(|v| Rvx {
+                        x: v.x * k,
+                        y: v.y * k,
+                        ..*v
+                    })
+                    .collect()
+            };
+            self.thrash.draw_mesh(&verts, &d.indices, [1.0; 4])?;
+        }
+        self.thrash.set_texture(None);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::TEXTURE_ADDRESS, 0u32);
+        self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+        Ok(())
     }
 
     /// Countdown start-light panel, reconstructed from NFS4MEMJ frame-1455

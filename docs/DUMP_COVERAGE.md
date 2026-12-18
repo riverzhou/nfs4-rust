@@ -10,7 +10,7 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
      build/recon/extracted/pairfinal_phase1
 ```
 
-实际跑通结果：**227 个产物、4,150,738 B**（不含 877 MB 输入 dump；比上一版多 1 张 1.44 MB 的 `journal/drawlist.json`），
+实际跑通结果：**228 个产物、4,188,043 B**（不含 877 MB 输入 dump；较上一版多 `journal/sky_plan.txt`），
 `extract_manifest.json` 记录输入 sha256、每个产物 sha256/字节数以及关键计数：
 1064 ranges、114 modules、44 scalars、8 racers、8684 events、7404 draws、
 25,404 verts、29,700 indices、220 张纹理 PNG、stream.bin 1,109,456 B。
@@ -29,6 +29,7 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
 | `journal/baseline.json` | 19 条 THRASH state + VisualBaseline（gamma/flags/view_key） |
 | `journal/stream.bin` | NFS4JSTR v1：7404 draw、25,404 顶点（32 B）、29,700 索引 |
 | `journal/drawlist.json` | **NFS4JDRW1**：7404 条 draw 时间线（draw/event 索引、纹理、tint、顶点/索引数、屏幕 bbox、z/rhw 范围、92 个去重完整 state 表）；由 `tools/memory_recon/journal_drawlist.py` 折叠 events+baseline+stream 生成 |
+| `journal/sky_plan.txt` | **NFS4SKYPLAN1**：draw 0..99 的完整 sky plan（100 draws、9 textures；每 draw 的纹理、nv/ni、fog/density/address/preset，及逐顶点 x,y,z,rhw,color,u,v + indices）；由 `journal_sky_plan.py` 从 drawlist+stream 生成 |
 | `journal/textures/` | 220 张 CPU shadow RGBA PNG |
 | `extract_manifest.json` | 上述全部产物的 sha256 + 完整性不变量断言 |
 
@@ -102,3 +103,16 @@ position/right/up/forward/lens。
   `extract_memory_dump.sh` 自动生成（227 artifacts / 4,150,738 B，sha 清单更新）。
 - 用途：对齐时先看同一像素的覆盖链/state，而不是看图；例如
   `journal_cover.py` 的覆盖查询与 drawlist 的 state_id 可直接对照。
+
+
+## round 155：`journal/sky_plan.txt` — draw 0..99 的完整 sky plan
+
+`tools/memory_recon/journal_sky_plan.py` 导出 100 个 sky draw（第一个场景纹理 draw 100
+之前）：16 条 sky 渐变（None, draw 1..15/74..89）、58 条 CLDD 云（slot205, draw16..73）、
+10 条 HDC0..7（slots197..204, draw90..99）；每条带 journal 的顶点/索引与四个
+state 差异（fog on、density state14、address state13、blend preset state104）。
+`extract_memory_dump.sh` 自动生成 → 228 artifacts / 4,188,043 B。
+
+引擎 `NFS4_JOURNAL_SKY_PLAN` 路径逐 draw 画整个 sky（`draw_journal_sky_plan`）：
+先按 journal 状态设 fog/density（1/255 or 1/765）、repeat、preset、gamma .9828767，
+再用精确 Rvx；在 stage-3 对比里替换原来的近似 sky。4K 回归 **18.568 → 15.718**。

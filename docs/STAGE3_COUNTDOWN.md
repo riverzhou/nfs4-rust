@@ -1220,3 +1220,18 @@ texture，NFS4_JOURNAL_SKY_TEX 目录）。不再只是 94/95 两片。
 4K 回归：18.645 → **18.568**（sky 顶层完整 HDC set）。still 剩余：sky 的 16 条
 渐变 draw 与 58 条 CLDD 云 draw 仍是 engine 的近似（memory journal 的 z/rhw 与
 state 可用 drawlist 继续对）。
+
+
+## round 155（大）：完整 journal sky plan（draws 0..99）接入引擎 → 4K 18.568 → **15.718**
+
+`journal_sky_plan.py` 导出 100 个 sky draw 的完整内存计划（不是图像拟合）：
+- draw 1..15 + 74..89：16 条 sky 渐变（texture None，state_id 1/3；fog off 或 density 255）
+- draw 16..73：58 条 CLDD 云（slot205；density 1/765，address repeat=1，blend preset 1）
+- draw 90..99：10 条 HDC0..7（slot197..204；density 1/765）
+- 每 draw 带完整 journal 顶点 (x,y,z,rhw,color,u,v) 与 indices（`NFS4SKYPLAN1`）
+- 引擎 `draw_journal_sky_plan` 按 per-draw state（fog on/density, TEXTURE_ADDRESS,
+  ALPHA_BLEND_PRESET, gamma=.9828767, filter linear）逐条 draw_mesh；`state14=0x2fd`
+  → density 1/765；state 13=1 only CLDD。
+- `stage3_countdown_compare.sh` 自动设 `NFS4_JOURNAL_SKY_PLAN=.../sky_plan.txt`
+- 回归 MAE 18.568→**15.718**（top y<1000: 24.6→18.45）。
+  `extract_memory_dump.sh` 现在产出 228 artifacts / 4,188,043 B。

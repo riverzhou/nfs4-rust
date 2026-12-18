@@ -30,6 +30,24 @@ pub fn go_archive_name(index: i32) -> String {
     format!("go{index:02}")
 }
 
+/// `sub_54B5D8`: set `dword_9E7F94 = 1`.
+pub fn enable_9e7f94_flag(flag: &mut u32) -> u32 {
+    *flag = 1;
+    *flag
+}
+
+/// `sub_54B5E4`: set `dword_9E7F94 = 0`.
+pub fn disable_9e7f94_flag(flag: &mut u32) -> u32 {
+    *flag = 0;
+    *flag
+}
+
+/// `sub_552100`: set `dword_9E94D4 = 0`.
+pub fn clear_9e94d4_flag(flag: &mut u32) -> u32 {
+    *flag = 0;
+    *flag
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -57,5 +75,19 @@ mod tests {
         assert_eq!(go_archive_name(0), "go00");
         assert_eq!(go_archive_name(7), "go07");
         assert_eq!(go_archive_name(12), "go12");
+    }
+
+    #[test]
+    fn tiny_global_setters_match_pairfinal_flag_values() {
+        // pairfinal dword_9E7F94=1 (sub_54B5D8 already ran).
+        let mut flag = 0;
+        assert_eq!(enable_9e7f94_flag(&mut flag), 1);
+        assert_eq!(flag, 1);
+        assert_eq!(disable_9e7f94_flag(&mut flag), 0);
+        assert_eq!(flag, 0);
+        // pairfinal dword_9E94D4=0.
+        let mut d4 = 4;
+        assert_eq!(clear_9e94d4_flag(&mut d4), 0);
+        assert_eq!(d4, 0);
     }
 }

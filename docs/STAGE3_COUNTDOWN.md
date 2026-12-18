@@ -1609,6 +1609,17 @@ python tools/memory_recon/rvx_compare.py \
     的顶/底带；在真正 playfield 内 engine scene 没有额外覆盖（只剩 7 个 journal
     scene 点 engine 没覆盖）。因此下一优先级从“修覆盖”转为 **245 点最浅 z 差
     mean0.166** 的深度/状态选择定位。
+  - **z 差按 engine 顶层 batch 聚合（`scene_interior_excluding_bands.by_engine_texture`）**：
+    WEL4 覆盖 **121/245** 个 both 点，z 差 mean **0.273953**、max **0.383351**；
+    其余 124 点的整体差值小得多（MU11=60 mean0.06468、OVR3=19 mean0.056084、
+    SHDB=17 mean0.113601、GRB1=11 mean0.040950、INF2=5 mean0.017836、RCS5=5
+    mean0.010413，其余 STR2/B5PT/CAS4 等 ≤2 点）。**z 差主因集中在引擎把 WEL4
+    选为最浅三角形的那近一半网格点**，而不是全场景均匀偏移。对应的 journal
+    顶层纹理中 192=87点 mean0.284245、158=33点 mean0.191661、1=8点 mean0.322261；
+    worst24 点 engine 顶层全部 WEL4（journal 192=19/1=4/158=1），最大差
+    0.383351 在 (560,1928.57) journal z0.505189 vs engine WEL4 z0.888541。
+    下一步应集中核对 WEL4 路面批次的深度/几何/纹理层与 journal draw1176/1192
+    一类 WEL4 对应位置的映射，而非调 uniform 深度偏置。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

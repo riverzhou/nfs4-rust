@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import journal_cover as jc
@@ -104,6 +104,9 @@ def main() -> int:
     interior_counts = Counter()
     interior_zdiffs = []
     interior_total = 0
+    row_zdiffs = defaultdict(list)
+    row_counts = [Counter() for _ in range(a.rows)]
+    interior_both_samples = []
     zdiffs = []
     scene_zdiffs = []
     samples = []
@@ -171,15 +174,31 @@ def main() -> int:
                 interior_total += 1
                 if s_has_j and s_has_e:
                     interior_counts["both"] += 1
-                    sjz, _, _ = min(shits, key=lambda t: t[0])
-                    sez, _, _ = min(ehits, key=lambda t: t[0])
-                    interior_zdiffs.append(abs(sjz - sez))
+                    sjz, sjdraw, sjtex = min(shits, key=lambda t: t[0])
+                    sez, seline, setex = min(ehits, key=lambda t: t[0])
+                    diff = abs(sjz - sez)
+                    interior_zdiffs.append(diff)
+                    row_zdiffs[row].append(diff)
+                    row_counts[row]["both"] += 1
+                    interior_both_samples.append(
+                        {
+                            "x": round(x, 2), "y": round(y, 2),
+                            "journal_draw": sjdraw, "journal_texture": sjtex,
+                            "journal_top_z": round(sjz, 6),
+                            "engine_line": seline, "engine_texture": setex,
+                            "engine_top_z": round(sez, 6),
+                            "z_abs_diff": round(diff, 6),
+                        }
+                    )
                 elif s_has_j:
                     interior_counts["journal_only"] += 1
+                    row_counts[row]["journal_only"] += 1
                 elif s_has_e:
                     interior_counts["engine_only"] += 1
+                    row_counts[row]["engine_only"] += 1
                 else:
                     interior_counts["neither"] += 1
+                    row_counts[row]["neither"] += 1
 
     report = {
         "schema": 1,
@@ -232,8 +251,53 @@ def main() -> int:
                 else None,
                 "max": round(max(interior_zdiffs), 6) if interior_zdiffs else None,
             },
+            "by_row": [
+                {
+                    "row": row,
+                    "y": round((row + 0.5) * jh / a.rows, 2),
+                    "counts": dict(row_counts[row]),
+                    "both_z_abs_diff": {
+                        "count": len(row_zdiffs[row]),
+                        "mean": round(sum(row_zdiffs[row]) / len(row_zdiffs[row]), 6)
+                        if row_zdiffs[row]
+                        else None,
+                        "max": round(max(row_zdiffs[row]), 6)
+                        if row_zdiffs[row]
+                        else None,
+                    },
+                }
+                for row in range(a.rows)
+            ],
+            "worst_both_z": sorted(
+                interior_both_samples, key=lambda s: s["z_abs_diff"], reverse=True
+            )[:24],
         },
     }
+    interior_by_engine: dict[str, list[float]] = defaultdict(list)
+    interior_by_journal: dict[str, list[float]] = defaultdict(list)
+    for s in interior_both_samples:
+        interior_by_engine[s["engine_texture"]].append(s["z_abs_diff"])
+        interior_by_journal[str(s["journal_texture"])].append(s["z_abs_diff"])
+
+    def z_group(groups):
+        return [
+            {
+                "name": name,
+                "count": len(diffs),
+                "mean_abs_diff": round(sum(diffs) / len(diffs), 6),
+                "max_abs_diff": round(max(diffs), 6),
+            }
+            for name, diffs in sorted(
+                groups.items(), key=lambda kv: (-len(kv[1]), kv[0])
+            )
+        ]
+
+    report["scene_interior_excluding_bands"]["by_engine_texture"] = z_group(
+        interior_by_engine
+    )[:24]
+    report["scene_interior_excluding_bands"]["by_journal_texture"] = z_group(
+        interior_by_journal
+    )[:24]
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)

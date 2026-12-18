@@ -141,7 +141,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - 进一步剔除固定顶/底屏幕带（band_top=120、band_bottom=2040）后的 playfield
   scene 覆盖：288 点中 both245/neither36/journal_only7/**engine_only0**，一致率
   **0.975694**；48 个 engine-only 全在横带内。剩余首要差异是 245 both 点的最浅
-  z 差（mean0.166/最大0.383）与 7 个 journal-only 场景点。
+  z 差（mean0.166/最大0.383）与 7 个 journal-only 场景点。按 engine 顶层 batch
+  聚合：**WEL4 占 121/245 点，z差 mean0.273953/max0.383351**；其余 MU11 60点
+  mean0.06468、OVR3 19点0.056084、SHDB17点0.113601 等远小；worst24 全为 WEL4。
+  下一优先级集中核对 WEL4 路面批次的深度/几何/纹理层对应关系。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

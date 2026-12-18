@@ -10,7 +10,7 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
      build/recon/extracted/pairfinal_phase1
 ```
 
-实际跑通结果：**230 个产物、4,931,159 B**（不含 877 MB 输入 dump；较上一版多 `journal/scene_overlay.txt`），
+实际跑通结果：**230 个产物、5,766,356 B**（不含 877 MB 输入 dump；scene_overlay 扩至全部 4882 条），
 `extract_manifest.json` 记录输入 sha256、每个产物 sha256/字节数以及关键计数：
 1064 ranges、114 modules、44 scalars、8 racers、8684 events、7404 draws、
 25,404 verts、29,700 indices、220 张纹理 PNG、stream.bin 1,109,456 B。
@@ -29,7 +29,7 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
 | `journal/baseline.json` | 19 条 THRASH state + VisualBaseline（gamma/flags/view_key） |
 | `journal/stream.bin` | NFS4JSTR v1：7404 draw、25,404 顶点（32 B）、29,700 索引 |
 | `journal/drawlist.json` | **NFS4JDRW1**：7404 条 draw 时间线（draw/event 索引、纹理、tint、顶点/索引数、屏幕 bbox、z/rhw 范围、92 个去重完整 state 表）；由 `tools/memory_recon/journal_drawlist.py` 折叠 events+baseline+stream 生成 |
-| `journal/scene_overlay.txt` | **NFS4SKYPLAN1**：10 个选中纹理槽（158,180,182,167,110,114,192,209,211,131）的全部 1862 条 3D scene draw（<6989 且 state 为通用 opaque scene state）；`journal_scene_overlay.py` 导出 |
+| `journal/scene_overlay.txt` | **NFS4SKYPLAN1**：**全部 4882 条** <6989 且 state 为通用 opaque scene state 的 3D scene draw（57 textures，1,379,761 B；`journal_scene_overlay.py` 默认无 --slots=全部） |
 | `journal/hud_plan.txt` | **NFS4EVENTPLAN1**：journal events 8043..8639（draws 6989..7393，HUD 尾段）的 596 条 ops（405 DrawMesh + 102 SetState + 89 SetTexture）；逐顶点 Rvx 与索引；`journal_event_plan.py` 导出 |
 | `journal/sky_plan.txt` | **NFS4SKYPLAN1**：draw 0..99 的完整 sky plan（100 draws、9 textures；每 draw 的纹理、nv/ni、fog/density/address/preset，及逐顶点 x,y,z,rhw,color,u,v + indices）；由 `journal_sky_plan.py` 从 drawlist+stream 生成 |
 | `journal/textures/` | 220 张 CPU shadow RGBA PNG |
@@ -140,3 +140,11 @@ DrawMesh 导出为 NFS4SKYPLAN1（10 texture, 544,564 B）；`extract_memory_dum
 自动生成（230 artifacts / 4,931,159 B）。引擎 `NFS4_JOURNAL_SCENE_OVERLAY`
 复用 `parse_sky_plan` 加载，在 `draw_journal_trf` 中 TRF/OVR/125 之后逐条
 draw_mesh（同一 scene state）。4K 回归 **6.858 → 2.347**。
+
+
+## round 169：scene_overlay 扩充为 **全部 4882 条通用 scene state draw**（57 textures）
+
+`journal_scene_overlay.py --slots` 省略时筛选所有 <6989 且 state 匹配
+（2=0,4=1,10=2,13=0,14=255,21=1,104=0,106=1,7=1,46=0x3f7b9dcf）的 DrawMesh：
+**4882 draws / 57 textures / 1,379,761 B**。`extract_memory_dump.sh` 重跑 →
+230 artifacts / 5,766,356 B。4K 回归 1.011→**0.550**。

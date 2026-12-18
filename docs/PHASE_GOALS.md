@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 1.011**（3840×2160；HUD plan replaces HUD + skip engine live mirror + skip MU11/OVR2 (journal has no such slots)）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 0.550**（3840×2160；全部 4882 条 common-state scene draw 均为 journal overlay）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -214,3 +214,7 @@ round 167：HUD plan 改为替换 engine HUD（原来先画 engine HUD 再叠 pl
 
 round 168：HUD plan 时不再画 engine live mirror（1.268→1.120）；journal drawlist 无
 slot121/123 的 draw → skip engine MU11/OVR2 → 1.011。
+
+
+round 169：journal_scene_overlay 默认改为全部 common-state scene draws（4882 / 57
+textures）→ 4K 1.011→0.550；extraction 230 artifacts / 5,766,356 B。

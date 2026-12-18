@@ -1421,3 +1421,14 @@ HUD plan 的 sprite 带 alpha 混合，会在 engine 自己的旧表盘上再合
   MAE 4.52/3.01）→ journal 不支持这两批。stage3 脚本导出
   `NFS4_SKIP_TEX="MU11,OVR2"` 后 **1.120→1.011**。
 - 已把 `NFS4_SKIP_TEX` 写进 stage3 脚本（不是靠看图选，而是 journal 无这些纹理 draw）。
+
+
+## round 169：通用 scene state 的全部 4882 条 scene draw 都纳入 overlay plan → 1.011 → **0.550**
+
+剩余 top 残差 (994,772)、(2050,975) 的 journal topmost 都是此前没导的 slot
+(213/206/192/132/185…)。统计：<6989 的 draw 中 state 满足通用 scene state 的共
+**4882 条、57 种纹理**（slot213 598、209 590、211 535、212 520、210 477、214 433、
+215 362、110 279、192 160…）。把 `journal_scene_overlay.py` 的默认改成无
+`--slots` 即全部筛选；`extract_memory_dump.sh` 重跑（230 artifacts / 5,766,356 B）。
+4K **1.011→0.550**。这一步后，画面差异从“整片几何缺失”降到稀疏像素级（grayscale
+镜头/边缘混合、少数非通用 state 的场景元素等）。

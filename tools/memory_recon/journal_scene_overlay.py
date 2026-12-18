@@ -22,11 +22,12 @@ WANT = {"2": 0, "4": 1, "10": 2, "13": 0, "14": 255, "21": 1,
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("journal_dir", type=Path)
-    ap.add_argument("--slots", default="158,180,182,167,110,114,192,209,211,131")
+    ap.add_argument("--slots", default=None,
+                    help="comma-separated texture slots; omit for ALL common-state scene draws")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
     d = a.journal_dir
-    slots = {int(x) for x in a.slots.split(",") if x.strip()}
+    slots = None if not a.slots else {int(x) for x in a.slots.split(",") if x.strip()}
     D = json.loads((d / "drawlist.json").read_text(encoding="utf-8"))
     mf = {t["slot"]: t for t in json.loads((d / "manifest.json").read_text(encoding="utf-8"))["textures"]["files"]}
     b = (d / "stream.bin").read_bytes()
@@ -45,7 +46,7 @@ def main():
 
     sel = []
     for r in D["draws"][:6989]:
-        if r["texture"] in slots and r["indices"] > 0:
+        if (slots is None or r["texture"] in slots) and r["indices"] > 0:
             st = D["states"][r["state_id"]]
             if all(st.get(k) == v for k, v in WANT.items()):
                 sel.append(r)

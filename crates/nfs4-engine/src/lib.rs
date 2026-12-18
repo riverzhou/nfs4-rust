@@ -8704,6 +8704,15 @@ impl Engine {
         // NFS4GST1 frame1435 / pairfinal: projection.v = -1446.8259 at 2160p
         // -> fov_y = 2*atan(1080/1446.8259) = 73.47985 deg (tested in camera.rs).
         self.camera.fov_y = DUMP_COUNTDOWN_FOV_Y_DEG.to_radians();
+        log::info!(
+            "countdown camera pos {:?} yaw {:.6} pitch {:.6} fov_y {:.6} near {} far {}",
+            self.camera.position,
+            self.camera.yaw,
+            self.camera.pitch,
+            self.camera.fov_y,
+            self.camera.near,
+            self.camera.far
+        );
         Ok(())
     }
 

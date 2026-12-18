@@ -202,6 +202,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   z差mean0.063241；probe排序 WEL4 0.888541 → ZR01 0.891553 → WEL4 0.891624，
   ZR01只差0.003012。默认gap-only仍不新增probe覆盖；下一步让WEL4正确让位/补covered区
   procedural rows。
+- **countdown camera数值未对齐（新，优先）**：engine日志
+  pos(-79.71078,8.04024,64.27546),yaw0.959875,pitch-0.127073,fov1.282465,near0.1,far8000；
+  pairfinal CameraPose pos(-79.74755,8.62852,64.19691),yaw0.9443275,pitch-0.1264968。
+  差pos(+0.0368,-0.5883,+0.0786)≈0.594m、yaw+0.015547rad(0.891°)；fov匹配。
+  → 先按dump camera basis修正countdown camera（当前仅VRoad forward+固定偏移），再重跑RVX。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

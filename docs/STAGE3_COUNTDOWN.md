@@ -1806,6 +1806,19 @@ python tools/memory_recon/rvx_compare.py \
     默认gap-only仍不覆盖probe（合理：covered=true），但procedural row世界坐标已
     通过两条原始journal顶点target验证。下一步只剩为什么WEL4仍比procedural ZR01浅
     0.003（可能WEL4应由chunk/LOD或深度状态让位），以及补covered区段的procedural row。
+  - **countdown camera实际引擎日志 vs pairfinal CameraPose（新发现，影响所有投影对账）**：
+    在 countdown camera 设置处加日志后 `--config configs/state_bridge_grid.yaml --width 960
+    --height 540 --frames 1` 输出：
+    `countdown camera pos Vec3(-79.71078,8.04024,64.27546) yaw 0.959875 pitch -0.127073
+    fov_y 1.282465 near 0.1 far 8000`。
+    pairfinal `CameraPose[0]`：pos **(-79.74755096,8.62852478,64.19690704)**，
+    yaw=atan2(forward.x,-forward.z)=**0.94432752**，pitch=asin(forward.y)=**-0.12649675**。
+    差：pos (+0.03677, **-0.58828**, +0.07855)（约0.594m，主要 y 低0.588m）、
+    yaw +**0.015547rad**(0.891°)、pitch -0.000576rad；fov_y匹配(73.47985°)，near/far仍0.1/8000。
+    → engine 起点 countdown camera **没有对齐 dump camera basis/position**；当前代码只
+    用VRoad start.forward +固定偏移构造。它会导致所有 screen/rhw/z 对账在近景偏移，
+    也解释 ZR01/WEL4 的近邻深度差。下一步优先用 pairfinal/gstate camera pose/basis
+    （或恢复 racer 实际 basis）修正 countdown camera，再重跑 RVX 对账。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

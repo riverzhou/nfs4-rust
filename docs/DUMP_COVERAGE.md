@@ -216,3 +216,53 @@ push flags bit3 时会用 `in.spec` 做 `rgb=min(rgb+spec,1)`（thrash.wgsl）�
 - 重生成三个 plan，extraction → **230 artifacts / 5,842,503 B**；官方 stage3 4K
   仍 **0.538043200969696**（当前覆盖 draw 的 shader flag 未启用 bit3，故 pixel 不变，
   但数据不再丢字段）。
+
+
+## 五阶段重设后的阶段 1 覆盖账本（byte-level coverage）
+
+新增 [tools/memory_recon/dump_coverage.py](../tools/memory_recon/dump_coverage.py)，
+`extract_memory_dump.sh` 现在自动生成 `coverage.json` 并纳入 sha 清单 / 不变量断言
+（加入 coverage 后为 231 artifacts；加入二级对象 BIN 后当前为 **235 artifacts /
+6,209,621 B**，manifest 的 `coverage_bytes_by_class` 与 `secondary_objects` 可复算）。
+
+对 `pairfinal.full.bin`（877,256,704 B，1064 ranges）逐字节做**不相交**分类：
+
+| 类别 | 字节 | 占比 | 语义 |
+|---|---:|---:|---|
+| 精确 NFS4MEMJ journal 块（6,265,000 B，offset file `0x1D557020`，VA `0x2CE8F020`） | 6,265,000 | 0.714% | 有 schema：220 textures、7404 draws、25404 verts、8684 events；与 `pairfinal.mfs` 逐字节相同 |
+| ToolHelp32 命名的 32-bit 模块映像 | 318,078,976 | 36.26% | 110 个唯一 32-bit module（nfs4.exe、vulkana.dll、GPU/系统 DLL；代码/只读数据/映像内全局） |
+| 其余 MEM_PRIVATE 可读页 | 542,967,640 | 61.90% | **未分类**：含进程 heap、运行时/GPU/音频缓冲等；除 NFS4MEMJ 外尚未逐分配器对象建语义表 |
+| 其余 MEM_MAPPED 可读页 | 9,945,088 | 1.13% | **未分类**：共享/映射视图，当前没有对象级证据 |
+| 其它/无名映像残留 | 0 | 0% | 0 表示所有 MEM_IMAGE 字节均落在命名模块范围内 |
+
+不变量（脚本运行时断言）：range 字节和 == 文件大小；file offset 从 0 连续覆盖到
+EOF；分类字节和 == 文件大小；NFS4MEMJ 与独立 `.mfs` 逐字节比对成功；module 交集
+字节和 == 模块类。输出写 `sha256` 外的每 range 记录（VA 起止、文件 offset、bytes、
+kind、protect、命中模块、journal/module overlap、未分类字节），所以每个未分类字节
+都可定位，不再只报一个模糊的“877 MB 里大部分没解析”。
+
+**诚实边界**：这张表证明字节来源和已结构化范围，不等于给 542 MB private 页逐对象
+命名。当前 `UNKNOWN` 域的下一层是对象级/分配器级审计（RacerInfo、agent 控制块、
+驾驶输入、RNG、raw heap、GPU-only 纹理），不能把 `private_remaining` 写成已解析。
+同时修正：`pairfinal.full.bin` 的 NFS4MEMJ **文件 offset** 是 `0x1D557020`，
+运行期 VA 是 `0x2CE8F020`，两者不可混用。
+
+
+## 阶段 1 二级对象：RacerInfo 与 agent 控制块导出（NFS4OBJ1）
+
+新增 [tools/memory_recon/dump_objects.py](../tools/memory_recon/dump_objects.py)，
+由 `extract_memory_dump.sh` 自动调用；从 `state.json` 的已证 racer 指针出发，
+写出 `objects/objects.json` 与 3 个 BIN：
+
+| 产物 | 内容 | 断言 |
+|---|---|---|
+| `objects/bin/racers.bin` | 8 × 0xAD4 B Racer 原始记录 | 与 `racer_table[i]` 指针逐项一致，sha256 在 objects.json |
+| `objects/bin/racer_info.bin` | 8 × 0x70 B RacerInfo | `info_ptr` 以 0x70 连续；每条 +0x00 为可打印 NUL 结尾 ASCII 名字（River/Ace/Bogey/Scream/Bully/Gotcha/Sleepy/Wild 1），与 HUD 名册互证 |
+| `objects/bin/agent_blocks.bin` | 8 × 0x68 B `racer+0x5B4` 子对象 | `agent_ptr` 以 0x68 连续；每条 +0x10 的 u32 等于对应 Racer 指针；+0x64 全为 0 |
+
+`objects.json` 还保存每条的 26/28 个 u32 原始字（bit-exact）与 SHA。
+**只把 RacerInfo +0x00 的 ASCII 名称标为语义已验证**；其余字仍标 raw/UNKNOWN，
+没有从猜测起名。特别地：`sub_402210` 把 `agent+0x64`（`v8[25]`）与 Racer 指针比较，
+而 pairfinal 8 条都是 0，所以 **+0x64 不是 back-pointer**；+0x10 才是本帧观察到的
+Racer 自指针，但还需要调用图证据才能给字段定名。这些对象含 ASCII 游戏名字，
+只写进 gitignored 的 `build/`，不提交、不塞进 numbers-only golden。

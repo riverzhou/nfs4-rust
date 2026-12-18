@@ -14,6 +14,8 @@ cd "$(dirname "$0")/.."
 
 DUMP="${1:-build/rdc/pairfinal.full.bin}"
 OUT="${2:-build/recon/extracted/pairfinal_phase1}"
+DUMP_BASE="$(basename "$DUMP" .full.bin)"
+JOURNAL_SNAPSHOT="${3:-build/recon/journals/${DUMP_BASE}.mfs}"
 if [ ! -f "$DUMP" ]; then
   echo "missing dump: $DUMP" >&2
   exit 2
@@ -28,6 +30,14 @@ python tools/memory_recon/journal_sky_plan.py "$OUT/journal" >/dev/null
 python tools/memory_recon/journal_event_plan.py "$OUT/journal" >/dev/null
 python tools/memory_recon/journal_scene_overlay.py "$OUT/journal" >/dev/null
 python tools/memory_recon/journal_plan_check.py "$OUT/journal"
+python tools/memory_recon/dump_objects.py "$DUMP" --state "$OUT/state.json" \
+  --out-dir "$OUT/objects" >/dev/null
+if [ -f "$JOURNAL_SNAPSHOT" ]; then
+  python tools/memory_recon/dump_coverage.py "$DUMP" \
+    --journal-snapshot "$JOURNAL_SNAPSHOT" --out "$OUT/coverage.json" >/dev/null
+else
+  python tools/memory_recon/dump_coverage.py "$DUMP" --out "$OUT/coverage.json" >/dev/null
+fi
 
 python - "$DUMP" "$OUT" <<'PY'
 import hashlib, json, os, sys
@@ -49,6 +59,8 @@ overview = load("overview.json")
 state = load("state.json")
 journal = load(os.path.join("journal", "manifest.json"))
 drawlist = load(os.path.join("journal", "drawlist.json"))
+coverage = load("coverage.json")
+objects = load(os.path.join("objects", "objects.json"))
 
 files = []
 for root, _, names in os.walk(out):
@@ -71,6 +83,17 @@ assert state["arrays"]["sky.palette"][0] == "0x00A0A0C8"
 assert len(state["arrays"]["sky.ring"]) == 16
 assert len(state["arrays"]["sky.band_scale"]) == 16
 assert drawlist["draws_total"] == journal["draws"]["count"] == 7404
+assert coverage["dump"]["bytes"] == overview["bytes"]
+assert coverage["dump"]["ranges"] == overview["ranges"]
+assert all(coverage["invariants"][k] for k in (
+    "range_bytes_equal_file_bytes",
+    "file_offsets_contiguous",
+    "class_bytes_equal_file_bytes",
+    "journal_bytes_equal_snapshot_bytes",
+))
+assert sum(coverage["bytes_by_class"].values()) == overview["bytes"]
+assert objects["counts"]["racers"] == 8
+assert all(objects["invariants"].values()), objects["invariants"]
 
 manifest = {
     "schema": 1,
@@ -95,6 +118,8 @@ manifest = {
         "indices": journal["draws"]["indices"],
         "textures": len(journal["textures"]["files"]),
         "stream_bytes": journal["stream_bin"]["bytes"],
+        "coverage_bytes_by_class": coverage["bytes_by_class"],
+        "secondary_objects": objects["counts"],
     },
     "artifacts": files,
     "total_artifact_bytes": sum(f["bytes"] for f in files),

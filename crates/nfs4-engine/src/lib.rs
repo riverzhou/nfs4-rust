@@ -41,6 +41,7 @@ pub mod retail_state_ops20;
 pub mod retail_state_ops21;
 pub mod retail_state_ops22;
 pub mod retail_state_ops23;
+pub mod retail_state_ops24;
 pub mod retail_table;
 pub mod scene;
 pub mod sky;

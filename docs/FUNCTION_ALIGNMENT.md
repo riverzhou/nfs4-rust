@@ -742,6 +742,11 @@
 | `sub_55C9B0` | 5C3910/14/18=d9EDAD4/AD0/AEC；返回第三值 | `retail_state_ops23.rs::sub_55c9b0` + 同上测试 | 10,20,30→globals(10,20,30),ret30 | verified |
 | `sub_563C10` | result[0]=1,result[36]=0,result[27]=15 | `retail_state_ops23.rs::sub_563c10` + 同上测试 | (0,27,36)=(1,15,0) | verified |
 | `sub_566A7C` | strcpy循环到NUL | `retail_state_ops23.rs::sub_566a7c` + 同上测试 | "ab "复制，返回索引2 | verified |
+| `sub_50FC00` | 两float比较返回−1/0/1 | `retail_state_ops24.rs::sub_50fc00` + `float_compare_viewport_and_shadow_sync_match_decompile` | 2/1→−1；1/2→1；1/1→0 | verified |
+| `sub_560320` | 写5C39D0=a1,D8=39C8+a1,D4=a2,DC=39CC+a2；返回旧39CC | `retail_state_ops24.rs::sub_560320` + 同上测试 | (11,22,100,200)→globals(11,22,111,222),ret200 | verified |
+| `sub_4A2860` | flag→72928C=ptr且v1=9；影子850/854不等于主值时同步；返回v1 | `retail_state_ops24.rs::sub_4a2860` + 同上测试 | flag0→0且同步7/8；flag1→9,ptr0x1111且同步9/10 | verified |
+| `sub_4A4C50` | 在count[a1]项stride693表找a2→偏移44352*a1+2772*i，否则None | `retail_state_ops24.rs::sub_4a4c50` + `list_offset_and_window_getter_match_decompile` | a1=0,value693=77→Some(2772)；78→None；a1=1→Some(44352) | verified |
+| `sub_54F8C0` | 返回hWnd全局 | `retail_state_ops24.rs::sub_54f8c0` + 同上测试 | 0x12345678→同值 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

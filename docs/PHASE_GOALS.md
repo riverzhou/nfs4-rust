@@ -298,3 +298,7 @@ round 184：三个 plan 顶点补回 Rvx.specular u32（shader flags bit3 使用
 
 round 185：HUD snapshot 不 apply cache key706（避免 set_state 副作用置
 state706_live=true；baseline visual.flags=36 bit0=0）。4K仍0.538。
+
+
+round 186：非 common scene draw 2107 条的 state 差异分布：1740仅preset104、257仅
+zwrite106、其余 depth/fog混合；下一步 per-draw state plan。

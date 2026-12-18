@@ -1536,3 +1536,15 @@ extraction：230 artifacts / 5,842,503 B。
 改为在 HUD snapshot 循环中不 apply 706（其余 17 个 u32+gamma 仍按 state75）。
 4K MAE 三位小数仍 **0.538**（第一之后的状态 op 很快清 live，未改变可见像素），
 但避免第一段 HUD draw 继承错误的 live colour-key flag；属状态对齐修正。
+
+
+## round 186：残差下一步 — 非 common-state 的 2107 条 scene draw 差异分布
+
+对 `<6989` 的 6989 draws 按共同筛选 W 的 10 个 key 统计未入选原因（每条可多 key）：
+- **1740** 条仅 `104` 不同（blend preset ≠0）
+- **257** 条仅 `106` 不同（depth write ≠1）
+- 58 条 104/13/14/4；26 条 14/4；15 条 21/4；10 条 104/106；1 条仅 4
+即绝大多数非 common draw 是 blend preset / zwrite 的变体，而 scene_overlay 目前
+只画了 common-state 4882 条且固定 state preset0/zwrite1/depth1/fog1 255。
+下一步需要支持 per-draw preset/zwrite/depth 的 plan（格式需扩展 JournalSkyDraw
+存 raw state）；这些 draw 是 0.538 残差最可能来源。未改渲染。

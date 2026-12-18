@@ -1432,3 +1432,20 @@ HUD plan 的 sprite 带 alpha 混合，会在 engine 自己的旧表盘上再合
 `--slots` 即全部筛选；`extract_memory_dump.sh` 重跑（230 artifacts / 5,766,356 B）。
 4K **1.011→0.550**。这一步后，画面差异从“整片几何缺失”降到稀疏像素级（grayscale
 镜头/边缘混合、少数非通用 state 的场景元素等）。
+
+
+## round 170：0.550 后的残差审计（非通用 state / 覆盖混合层）
+
+0.550 时：非零像素 6.30%、>5 占 2.57%、>20 的像素贡献 59.9%。最大残差点：
+- (929,773) engine (146,147,160) vs gold (62,77,52)；journal_cover 排序的 topmost 为
+  **draw1699 TRF2 (z .977)**，次为 1256 slot112 .987 等；
+  (807,539)/(838,607)/(859,617) 同样 topmost=draw1699。
+- 这 4 个点都在我们已画的两个 TRF quad 内（bary 解出正权重）。纹理 alpha 是混合关键：
+  gold 62≈ (1-a)*旧背景148 + a*暗纹理，而 engine 仍是 148 → 像 TRF 的 alpha blend
+  未生效/被跳过，而非几何缺失。
+- 验证排除：在 overlay pass 前 `clear_depth_rect(0,0,lw,lh)` 后 MAE 仍 **0.550**（三位
+  小数不变）→ 不是被 engine 近似几何的深度遮挡。实验已回滚。
+- 其他残差：HUD 文字抗锯齿个别像素 (119,130)=141,154,155 vs gold 255,255,255、
+  (333,412) 等；部分 topmost 仍是非通用 state 的 scene draw（未导出）。
+下一步：查 TRF/overlay path 的 alpha blend state（为何 alpha 未起效）以及非通用 state
+scene draw 的逐类 state 差异（drawlist state 表）。

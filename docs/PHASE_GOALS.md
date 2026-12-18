@@ -218,3 +218,8 @@ slot121/123 的 draw → skip engine MU11/OVR2 → 1.011。
 
 round 169：journal_scene_overlay 默认改为全部 common-state scene draws（4882 / 57
 textures）→ 4K 1.011→0.550；extraction 230 artifacts / 5,766,356 B。
+
+
+round 170：0.550 残差审计。最大残差 (929,773) 等在 TRF quad 内、topmost draw1699；
+gold 像 alpha 混合，engine 像没混。试 overlay 前 clear_depth 无变化(0.550)→非深度
+遮挡；已回滚。其余：HUD 字抗锯齿个别像素、非通用 state scene draw 尚未导。

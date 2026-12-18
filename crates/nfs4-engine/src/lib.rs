@@ -19,6 +19,7 @@ pub mod scene;
 pub mod sky;
 pub mod standings;
 pub mod timing;
+pub mod view_cache;
 
 use std::collections::HashMap;
 use std::time::Instant;

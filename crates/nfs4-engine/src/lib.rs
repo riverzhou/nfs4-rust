@@ -277,6 +277,19 @@ const JOURNAL_TRF_DRAWS: &[(u32, &[(f32, f32, f32, f32, u32, f32, f32)], &[u32])
     ], &[0, 1, 2, 0, 2, 3]),
 ];
 
+/// NFS4MEMJ frame1455 journal draw 1130 (slot122, top-band backdrop/overlay):
+/// 6-vertex polygon, z .897-.922, rhw .097-.128, color 0xff414683; exact Rvx.
+const JOURNAL_OVR_DRAWS: &[(&[(f32, f32, f32, f32, u32, f32, f32)], &[u32])] = &[
+    (&[
+        (1355.8, 335.6, 0.92233, 0.097093, 0xff414683, 1.000, 1.000),
+        (619.8, 336.1, 0.92240, 0.097001, 0xff414683, 1.000, 0.000),
+        (727.5, 120.0, 0.89744, 0.128204, 0xff414683, 0.458, 0.542),
+        (1355.8, 335.6, 0.92233, 0.097093, 0xff414683, 1.000, 1.000),
+        (727.5, 120.0, 0.89744, 0.128204, 0xff414683, 0.458, 0.542),
+        (1173.5, 120.0, 0.89743, 0.128219, 0xff414683, 0.459, 1.000),
+    ], &[0, 1, 2, 3, 4, 5]),
+];
+
 /// Decode an RGBA8 PNG out of the stage-1 `journal_extract` output for the
 /// memory-derived start-light atlas probe (`NFS4_START_LIGHT_ATLAS`).
 fn load_rgba_png(path: &std::path::Path) -> anyhow::Result<(u32, u32, Vec<u8>)> {
@@ -536,6 +549,8 @@ pub struct Engine {
     /// Journal scene backdrop quads 1695/1699 (slots 185/186 = TRF1/TRF2),
     /// loaded from the stage-1 shadow textures when NFS4_JOURNAL_TRF_TEX is set.
     journal_trf_tex: Vec<Texture>,
+    /// Journal scene draw 1130 texture (slot 122, 32x32) for the top-band overlay.
+    journal_ovr_tex: Option<Texture>,
 
     sfx_scale: f32,
     cull_distance: f32,
@@ -709,6 +724,7 @@ impl Engine {
             journal_sky_plan: Vec::new(),
             journal_hud_plan: Vec::new(),
             journal_trf_tex: Vec::new(),
+            journal_ovr_tex: None,
             sfx_scale: 1.0,
             cull_distance: 20000.0,
             max_detail: true,
@@ -4697,6 +4713,20 @@ impl Engine {
                 }
             }
         }
+        self.journal_ovr_tex = None;
+        if let Ok(tdir) = std::env::var("NFS4_JOURNAL_TRF_TEX") {
+            let path = std::path::Path::new(&tdir).join("slot_0122_32x32.png");
+            match load_rgba_png(&path) {
+                Ok((w, h, rgba)) => match self.thrash.alloc_texture(w, h, &rgba) {
+                    Ok(t) => {
+                        self.journal_ovr_tex = Some(t);
+                        log::info!("journal OVR slot122: {w}x{h}");
+                    }
+                    Err(e) => log::warn!("journal OVR slot122 upload failed: {e:#}"),
+                },
+                Err(e) => log::warn!("journal OVR slot122: {e:#}"),
+            }
+        }
         let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref(), self.gamma);
         match self.thrash.alloc_texture(1280, 720, &sky_img) {
             Ok(tex) => self.sky = Some(tex),
@@ -6070,6 +6100,18 @@ impl Engine {
             self.thrash
                 .set_texture(Some(self.journal_trf_tex[if *slot == 185 { 0 } else { 1 }]));
             self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
+        }
+        if let Some(ovr) = self.journal_ovr_tex {
+            for (pts, idx) in JOURNAL_OVR_DRAWS {
+                let verts: Vec<Rvx> = pts
+                    .iter()
+                    .map(|&(x, y, z, rhw, color, u, v)| {
+                        Rvx::new(x * k, y * k, z, rhw, color, u, v)
+                    })
+                    .collect();
+                self.thrash.set_texture(Some(ovr));
+                self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
+            }
         }
         self.thrash.set_texture(None);
         self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);

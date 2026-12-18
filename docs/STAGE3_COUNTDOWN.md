@@ -1333,3 +1333,17 @@ journal slot 185/186 与 TR0.QFS 的 **TRF1/TRF2** RGB 匹配（MAE 0.9/1.0）�
   正好等于 gold。`stage3_countdown_compare.sh` 已自动导出该 env。
 - 诚实备注：这两块 TRF 的“算法来源”(=运行时如何生成这些 quad) 还没反推出来；
   当前是对齐了内存记录下来的几何/纹理/状态，不代表已将生成函数移植。
+
+
+## round 162：journal draw 1130（slot122，顶部带 overlay quad）→ 11.968
+
+top band 高误差像素 (1100,300)：`journal_cover`:
+- draw 5 (sky None z.9993), 58 (205 CLDD z.9981), **1130 (slot122 z.917167)**
+- engine clip 后覆盖：MU11 tr:77 (z.9902) / OVR2 tr:79 (z.9902) → 不是 retail 的 draw 1130。
+- draw1130 是 6 顶点多边形（6 idx = 0..5）：
+  bbox x619.8..1355.8, y120..336.1, z 0.8974–0.9224, rhw .0970–.1282,
+  color 0xff414683, uv 列见 stream；状态与 TRF 同（depth1/zwrite1/blend1/
+  fog density1/255/gamma .9828767）。
+- 已加 `JOURNAL_OVR_DRAWS`（精确 Rvx）+ `journal_ovr_tex`（`slot_0122_32x32.png`，
+  由 `NFS4_JOURNAL_TRF_TEX` 同目录载入）并在 `draw_journal_trf` 中 TRF 后绘制。
+- 4K 回归 **12.376→11.968**；(1100,300) 现为 (31,34,61)=gold。

@@ -1727,6 +1727,17 @@ python tools/memory_recon/rvx_compare.py \
     +1196 verts, WARN missing ["white"]），没有生成 ZR01 asphalt ribbon。
     **下一根因：补齐 retail procedural ZR01 路面层（以及texture1/158等底层），
     而不是让WEL4静态chunk或白色ribbon充当底部路面。**
+  - **ribbon 纹理改为 ZR01 的诊断实验（代码已改为 tr:151，保留待继续验证）**：
+    `add_road_surface` 的 "white"占位改为 `tr:151` 后，un-clipped RVX `ZR01` 从
+    4 triangles→**602 triangles**（batch671旧FRD + batch673新ribbon），screen_z
+    [0.713396,1.040621]、world_y[-0.53329,38.075352]；日志仍有一个其它batch的
+    missing ["white"]。但 full-grid / interior / probe 指标与改前**逐项相同**：
+    interior both245/neither36/journal_only7、一致率0.975694、z差mean0.165997，
+    probe仍只有WEL4 line6495/6500。原因：`add_road_surface` 只为 `covered=false`
+    的28%缺口生成条带，而 probe 位于引擎认为 covered=true 的区段；retail 的
+    procedural ZR01有171 draws遍布整条路，远比“缺口补丁”规则更广。
+    → 仅换纹理不够；必须从逆向恢复 retail procedural road 的覆盖/生成规则
+    （不能只在WEL4缺口里补）。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

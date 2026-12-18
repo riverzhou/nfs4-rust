@@ -4405,7 +4405,11 @@ impl Engine {
                 min_arc,
                 max_arc,
                 &covered,
-                "white",
+                // pairfinal journal texture192 matches FSH151 ZR01 (uniform
+                // +2/+3 brightness); FRD texture151 has only four polygons
+                // while the journal has 171 procedural ZR01 draws. The old
+                // missing "white" placeholder left this ribbon invisible.
+                "tr:151",
                 &roof_points,
             );
             log::info!(

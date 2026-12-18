@@ -732,6 +732,16 @@
 | `sub_507F70` | 非45、非数字/大写，且小写或>=E0→−32 | `retail_state_ops21.rs::sub_507f70` + 同上测试 | a→A,0xE0→0xC0,z→Z,9/Z/-/0xC0保持 | verified |
 | `sub_48E760` | trim后先0x十六进制再十进制，失败0 | `retail_state_ops21.rs::sub_48e760` + 同上测试 | " 0x1F"→31；" -42"→-42；"nope"→0 | verified |
 | `sub_48E7C0` | trim后f32解析，失败0.0 | `retail_state_ops21.rs::sub_48e7c0` + 同上测试 | " 2.5"→2.5；"nope"→0.0 | verified |
+| `sub_40A140` | 把v2 clamp到[d7C4D1C,d7C4D20] | `retail_state_ops22.rs::sub_40a140` + `clamps_flag_gate_scaling_and_setup_match_decompile` | 5→10；15→15；25→20 | verified |
+| `sub_40D650` | flag311!=0→(v2+1)*0.5否则v2 | `retail_state_ops22.rs::sub_40d650` + 同上测试 | 2.0/0→2.0；2.0/1→1.5 | verified |
+| `sub_4108E0` | 同scale逻辑表值 | `retail_state_ops22.rs::sub_4108e0` + 同上测试 | 0.5/1→0.75；0.5/0→0.5 | verified |
+| `sub_433890` | a1==1或f64²<a2→0；f60²>=a2→2；else1 | `retail_state_ops22.rs::sub_433890` + 同上测试 | 1→0；(1,0.5,4)→0；(3,0.5,4)→1；(3,2,4)→2 | verified |
+| `sub_437E80` | result=20*a1；flag==1→table[result+1]=value；返回result*4 | `retail_state_ops22.rs::sub_437e80` + 同上测试 | a1=2→160,table[41]=0x1234；flag0不写 | verified |
+| `sub_43C5D0` | lane=7C4BEC==1?a1&1:0；返回fields[lane] | `retail_state_ops22.rs::sub_43c5d0` + 同上测试 | fields[10,20] flag1/a1=3→20；flag0→10 | verified |
+| `sub_45ED40` | 初始化record字段word12=573,word14=64,124=&word681714,132=&dword681718；两全局=1 | `retail_state_ops22.rs::sub_45ed40` + 同上测试 | rec[3]=573\|64<<16；rec31=0x681714,rec33=0x681718；w=1,d=1 | verified |
+| `sub_49AA10` | 读u32表字节偏移8044*a1+152836*(a2%3)+g+10112/4 | `retail_state_ops22.rs::sub_49aa10` + `table_offset_toggle_and_mapping_match_decompile` | a1=2,a2=4,g0→0xABCD；a1=1,a2=0→0 | verified |
+| `sub_53BE50` | *a2=!*a2并返回 | `retail_state_ops22.rs::sub_53be50` + 同上测试 | false→true→false | verified |
+| `sub_52C6C0` | 0→2;1→4;else8 | `retail_state_ops22.rs::sub_52c6c0` + 同上测试 | 0/1/2→2/4/8 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

@@ -143,6 +143,30 @@ pub fn sub_42e310(mut a1: i32, a2: i32) -> i32 {
     x.wrapping_add(if x < 0 { 0x1_0000 } else { 0 })
 }
 
+/// `sub_41D8D0`: dot product of two 84-byte records at +24/+32, returned as
+/// double after f32 accumulation.
+pub fn sub_41d8d0(a24: f32, a32: f32, b24: f32, b32: f32) -> f64 {
+    f64::from(a24 * b24 + a32 * b32)
+}
+
+/// `sub_42E880`: clear dword_5CF338 and dword_5CF334.
+pub fn sub_42e880(g338: &mut u32, g334: &mut u32) {
+    *g338 = 0;
+    *g334 = 0;
+}
+
+/// `sub_438230`: store `result` in dword_7C3D3C and return it.
+pub fn sub_438230(result: u32, d3c: &mut u32) -> u32 {
+    *d3c = result;
+    result
+}
+
+/// `sub_439090`: writes dword_828FD8 to *a1 and tests the signed window.
+pub fn sub_439090(out: &mut u32, a2: i32, d828fd8: i32, d828fd0: i32, d828fd4: i32) -> bool {
+    *out = d828fd8 as u32;
+    a2.wrapping_add(d828fd8).wrapping_sub(d828fd0) <= d828fd4
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +249,24 @@ mod tests {
         assert_eq!(sub_42e310(127, 1), 16130);
         assert_eq!(sub_42e310(0, 0), 48898);
         assert_eq!(sub_42e310(255, 0), 49154);
+    }
+
+    #[test]
+    fn dot_clear_set_and_window_helpers_match_decompiled_formulas() {
+        assert_eq!(sub_41d8d0(2.0, 5.0, 4.0, 3.0), 23.0);
+        assert_eq!(sub_41d8d0(1.5, -2.0, 4.0, 3.0), 0.0);
+        let (mut x, mut y) = (9u32, 8u32);
+        sub_42e880(&mut x, &mut y);
+        assert_eq!((x, y), (0, 0));
+        let mut slot = 0xAAu32;
+        assert_eq!(sub_438230(0x1234, &mut slot), 0x1234);
+        assert_eq!(slot, 0x1234);
+        // pairfinal globals: 828FD8=0x053DDCA0, 828FD0=0x053A1A10,
+        // 828FD4=0x007FFF9C. Difference=246416.
+        let (mut out, d8, d0, d4) = (0u32, 0x053D_DCA0i32, 0x053A_1A10i32, 0x007F_FF9Ci32);
+        assert!(sub_439090(&mut out, 0, d8, d0, d4));
+        assert_eq!(out, d8 as u32);
+        assert!(sub_439090(&mut out, d4 - (d8 - d0), d8, d0, d4));
+        assert!(!sub_439090(&mut out, d4 - (d8 - d0) + 1, d8, d0, d4));
     }
 }

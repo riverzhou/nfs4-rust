@@ -50,6 +50,14 @@ pub enum FieldType {
     Ptr32,
     /// Three little-endian f32 values, serialized as a JSON array.
     F32x3,
+    /// Seven little-endian f32 values, serialized as a JSON array.
+    F32x7,
+    /// Four raw bytes, serialized as a JSON array of u8 values.
+    U8x4,
+    /// 32 raw bytes, serialized as a JSON array of u8 values.
+    U8x32,
+    /// NUL-terminated ASCII text in a fixed 16-byte field.
+    Ascii16,
     /// Eight little-endian u32 values, serialized as a JSON array.
     Ptr32x8,
 }
@@ -58,7 +66,11 @@ impl FieldType {
     pub const fn size(self) -> usize {
         match self {
             FieldType::U8 | FieldType::I8 => 1,
+            FieldType::U8x4 => 4,
+            FieldType::U8x32 => 32,
             FieldType::F32x3 => 12,
+            FieldType::F32x7 => 28,
+            FieldType::Ascii16 => 16,
             FieldType::Ptr32x8 => 32,
             _ => 4,
         }

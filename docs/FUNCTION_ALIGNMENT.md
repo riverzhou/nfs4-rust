@@ -56,6 +56,10 @@
 - `sub_4FEB60`：`+1100/+1101/+1120` 平滑到 `+1104/+1105/+1124` 与三个 f32 输出，
   需再对照反编译公式与 Rust 实现。以上只有 **dump 数据/布局证据**，在阶段 2
   逐函数之前不写成已证状态，也不改 `function_inventory` 的 status。
+- `RacerInfo` 语义布局（`sub_4A4E90` 字节名、`sub_4C3570` 车型/颜色/碰撞体拷贝、
+  `sub_4C3A20` driver/profile 槽位）已进入阶段 1 YAML/state/tests；Rust 算法实现与
+  逐函数台账留待阶段 2。`CameraPose` 的 `sub_43CBA0` 初始化、`sub_441250` pitch
+  偏置、`sub_43BF60` blend gate、`sub_539F80` lens 投影乘数同理。
 
 > 添加规则：先读反编译源码 → 在 `memory_symbols.yaml` 加字段（带 evidence/confidence）→
 > `dump_state --check` 对 golden → 写这里一行；只有数值对上才写 verified。

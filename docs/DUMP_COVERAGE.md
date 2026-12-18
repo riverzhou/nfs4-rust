@@ -223,7 +223,7 @@ push flags bit3 时会用 `in.spec` 做 `rgb=min(rgb+spec,1)`（thrash.wgsl）�
 新增 [tools/memory_recon/dump_coverage.py](../tools/memory_recon/dump_coverage.py)，
 `extract_memory_dump.sh` 现在自动生成 `coverage.json` 并纳入 sha 清单 / 不变量断言
 （加入 coverage 后为 231 artifacts；加入二级对象 BIN、AgentBlock/RNG/NFS4INPUT1
-后当前为 **247 artifacts / 6,226,072 B**，manifest 的 `coverage_bytes_by_class`、
+后当前为 **247 artifacts / 6,233,237 B**（含 RacerInfo/CameraPose/input 字段扩展），manifest 的 `coverage_bytes_by_class`、
 `secondary_objects`、`dump_time_rng_state_hex`、`input_drive0_hex` 可复算）。
 
 对 `pairfinal.full.bin`（877,256,704 B，1064 ranges）逐字节做**不相交**分类：
@@ -357,3 +357,62 @@ next-state 断言，便于以后升级成通用指针链符号。
 按下方向/油门时采样一份新 dump。手柄 `+68=0x4B`、校准区、绑定槽 5..14 的 UI
 名称、`0x689444` 用途都仍 UNKNOWN。字段命名中 OpenNFS 仅用于交叉确认名字，
 上述地址/数值与公式来自反编译和 dump。
+
+
+## 阶段 1：RacerInfo 语义布局（22 字段，8×0x70）
+
+`docs/memory_symbols.yaml` 新增 `RacerInfo` layout（stride 0x70）与 `racer_info`
+static_array（va 0x7C4D64，count_va 0x661A64，max 8）；两份 golden 重生后
+`state.json.instances.racer_info` 有 8 条、22 个命名字段，`--check` 通过。
+新增 Rust `ascii16/u8x4/f32x7/u8x32` 字段解码类型及单测。
+
+关键字段、反编译证据、pairfinal 数值：
+
+| 偏移/类型 | 字段 | dump 值（8 条） | 证据 |
+|---|---|---|---|
+| 0x00 ascii16 | `name` | River,Ace,Bogey,Scream,Bully,Gotcha,Sleepy,Wild 1 | `sub_4A4E90:12-27` 按字节复制到 NUL，`sub_4A5220:112` stricmp；确认是 char[16] ASCII 不是 char16 |
+| 0x10 / 0x14 u32 | `car_catalog_id` / `car_id` | `[16,1,31,16,14,6,16,31]` / `[10,7,6,10,15,0,10,6]` | `sub_4734F0`/`sub_4456E0:48-69` CAR.VIV 选择；且 `dword_68A15C[catalog_id]==car_id` 逐条成立 |
+| 0x18 u32 | `car_variant_id` | 全 0 | `sub_4FCAD0:38`/`sub_508D70:43-47` 仅在模式4作为文件名后缀 |
+| 0x20 u32 | `driver_control_flag` | 全 1 | `sub_460A90:11` 选转向辅助、`sub_4FFA20:492`、`sub_427810:54` |
+| 0x28 u8x4 | `car_paint_color` | 原始 u32 `80d2cfc6,7f76746e,7f00089f,7f0192b2,7f050505,8d68635f,7f64221e,6900b0d7` | `sub_508D70:68 → sub_508770:128-135` 读四字节；通道序 UNKNOWN |
+| 0x2c/0x34/0x38 u32 | `steering_smoothing_enabled` / `brake_smoothing_enabled` / `driving_direction_update_enabled` | 全 0 | `sub_4FEB60:244-296` / `:131-178` / `sub_4FE800:6-13` 的开关分支 |
+| 0x3c..0x54 f32 | `ai_torque_scale` + `ai_tuning_0x40..0x54` | `[1,0,1,1,1,1,1]` | `sub_4C3570:56` 从 `flt_5BA268` 拷 28B；`sub_4FCAD0` 各分支；0x40..0x54 参数名 UNKNOWN |
+| 0x58..0x60 f32x3 | `body_extent_x/y/z` | car_id10 = `0.99999994,0.62909418,2.234999895` | `sub_4728B0(car_id)` 拷入，`sub_4448D0:64-72 → sub_4F4A20` 惯性/碰撞体 |
+| 0x64 u32 | `car_special_bit3` | 全 0 | `sub_472D10(car_id)=car_record+888&8`，`sub_52C4A0:10` 读 |
+| 0x68 u32 | `driver_slot` | `[0..7]` | `sub_4A3810:78` 等每车数组索引；等于 Racer.grid_slot |
+| 0x6c u32 | `ai_driver_profile_id` | `[0,0,5,1,3,2,4,6]` | `sub_40A4C0` 查 0x5ABC80 起 32B 表，映射 Ace,Ace,Bogey,Scream,Bully,Gotcha,Sleepy,Wild 1 |
+
+未映射/UNKNOWN：0x1c（flags）、0x24、0x30 无读点；0x40..0x54 仅登记为 raw
+调参槽位名，具体游戏参数名未证。`dump_objects.py` 仍导出 RacerInfo 原始 BIN；
+语义值已进 numbers-only golden，Rust golden 测试
+`pairfinal_racer_info_matches_names_car_ids_and_extents` 断言名字、车型、driver_slot、
+颜色与碰撞体尺寸。
+
+
+## 阶段 1：CameraPose 结构纠正与新增字段（0x190 对象，不是 0x60）
+
+`0x65B030` 是 **32 模式 × 2 slot、每对象 0x190 B** 的相机表中的 kind=2/slot=0：
+`table_base=0x65A9F0`，`object = base + 0x320*kind + 0x190*slot`，指针表
+`dword_660DF0[2*kind+slot]`。旧 YAML 的 stride 0x60 只是已读前缀；真正 stride
+0x60 的是另一组派生 view-matrix 缓冲（`0x66183C/0x66189C`），已纠正并注明。
+
+新增/增强字段：
+
+- `slot`（+0x0C，u32，verified）：`sub_43CBA0:76` 写；pairfinal 0。
+- `pitch_offset_turns`（+0x50，f32，inferred）：`sub_441250:84-97` 加到
+  `racer+0x974`，经 `sin/cos(a*2π)` 转 X 轴；单位 turns；pairfinal 0.0。
+- `blend_to_kind`（+0x58，u8x32，verified）：初始化清零，case2 置 index17=1；
+  `sub_43BF60:35` 按 `[targetKind]` 决定硬切或混合；pairfinal 仅 index17=1。
+- `lens`（+0x54）：从 inferred 升为 verified：`sub_539F80:39-56` 作为投影乘数，
+  `sub_43C150:8-24` 0 时 fallback 1.0；pairfinal 0。
+- `camera_override_slots`（0x661958，2×ptr32）：唯一写者 `sub_43DC80:37`，
+  `sub_43A990:26-30` 等优先于 camera_slots；pairfinal [0,0]，放 inline arrays
+  （若放 pointer_arrays 全 0 会被判 missing）。
+
+`CameraPose.stride` 改为 0x190 后两份 golden 仍 `--check` 通过；Rust golden 测试
+`pairfinal_camera_pose_full_prefix_fields_match_dump` 断言 kind=2/slot=0、pitch=0、
+blend 32 项仅 index17=1、override [0,0]。kind2 位置公式也已复核：
+`pos = racer.pos + v7*right + (0.5*racer+0x80)*up + 1.2325*forward`
+（pairfinal 的 v7/right 投影≈−5e-7，应视作 0），算得 (-79.74558, 8.62822, 64.19548)，与 dump camera pos 在 float
+舍入范围内一致。未命名的 +0x10、+0x20..0x2b（kind2 无读者）、0x190 尾部其它
+kind 专用字段仍 UNKNOWN，不强行命名。

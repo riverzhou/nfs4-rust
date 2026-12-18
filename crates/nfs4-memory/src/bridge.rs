@@ -491,4 +491,65 @@ mod tests {
         assert_eq!(r["input_update_function"].as_u64(), Some(0x0051_2D00));
         assert_eq!(r["driving_update_function"].as_u64(), Some(0x0046_0A90));
     }
+
+    #[test]
+    fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
+        let state = golden();
+        let infos = state.instance_objects("racer_info");
+        assert_eq!(infos.len(), 8);
+        let names: Vec<_> = infos.iter().map(|r| r["name"].as_str().unwrap()).collect();
+        assert_eq!(
+            names,
+            ["River", "Ace", "Bogey", "Scream", "Bully", "Gotcha", "Sleepy", "Wild 1"]
+        );
+        let catalogs: Vec<_> = infos
+            .iter()
+            .map(|r| r["car_catalog_id"].as_u64().unwrap())
+            .collect();
+        assert_eq!(catalogs, [16, 1, 31, 16, 14, 6, 16, 31]);
+        let car_ids: Vec<_> = infos
+            .iter()
+            .map(|r| r["car_id"].as_u64().unwrap())
+            .collect();
+        assert_eq!(car_ids, [10, 7, 6, 10, 15, 0, 10, 6]);
+        let slots: Vec<_> = infos
+            .iter()
+            .map(|r| r["driver_slot"].as_u64().unwrap())
+            .collect();
+        assert_eq!(slots, [0, 1, 2, 3, 4, 5, 6, 7]);
+        let paint: Vec<_> = infos[0]["car_paint_color"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap())
+            .collect();
+        assert_eq!(paint, [198, 207, 210, 128]);
+        assert!((infos[0]["body_extent_x"].as_f64().unwrap() - 0.999_999_94).abs() < 1e-7);
+        assert!((infos[0]["body_extent_y"].as_f64().unwrap() - 0.629_094_18).abs() < 1e-7);
+        assert!((infos[0]["body_extent_z"].as_f64().unwrap() - 2.234_999_9).abs() < 1e-6);
+        let profiles: Vec<_> = infos
+            .iter()
+            .map(|r| r["ai_driver_profile_id"].as_u64().unwrap())
+            .collect();
+        assert_eq!(profiles, [0, 0, 5, 1, 3, 2, 4, 6]);
+    }
+
+    #[test]
+    fn pairfinal_camera_pose_full_prefix_fields_match_dump() {
+        let state = golden();
+        let cam = &state.instances["camera_pose"][0];
+        assert_eq!(cam["kind"].as_u64(), Some(2));
+        assert_eq!(cam["slot"].as_u64(), Some(0));
+        assert_eq!(cam["pitch_offset_turns"].as_f64(), Some(0.0));
+        assert_eq!(cam["lens"].as_f64(), Some(0.0));
+        let blend = cam["blend_to_kind"].as_array().unwrap();
+        assert_eq!(blend.len(), 32);
+        assert_eq!(blend[17].as_u64(), Some(1));
+        assert_eq!(blend.iter().filter(|v| v.as_u64() == Some(1)).count(), 1);
+        let overrides: Vec<_> = state.arrays["camera_override_slots"]
+            .iter()
+            .map(|v| v.as_u64().unwrap())
+            .collect();
+        assert_eq!(overrides, [0, 0]);
+    }
 }

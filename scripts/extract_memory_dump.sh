@@ -92,6 +92,12 @@ assert state["arrays"]["sky.palette"][0] == "0x00A0A0C8"
 assert len(state["arrays"]["sky.ring"]) == 16
 assert len(state["arrays"]["sky.band_scale"]) == 16
 assert drawlist["draws_total"] == journal["draws"]["count"] == 7404
+assert len(state["instances"]["racer_info"]) == 8
+assert [r["name"] for r in state["instances"]["racer_info"]] == [
+    "River", "Ace", "Bogey", "Scream", "Bully", "Gotcha", "Sleepy", "Wild 1"
+]
+assert state["instances"]["camera_pose"][0]["blend_to_kind"][17] == 1
+assert state["arrays"]["camera_override_slots"] == [0, 0]
 assert coverage["dump"]["bytes"] == overview["bytes"]
 assert coverage["dump"]["ranges"] == overview["ranges"]
 assert all(coverage["invariants"][k] for k in (

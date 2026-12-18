@@ -143,7 +143,14 @@ tick oracle；但上面这些数值与 frame 1455 的 HUD 一致，可作为布�
 | `grid_slot` | `0x1E8` | u32 | 0 | inferred | sub_4CF010 用 `dword_81A590[*(v+488)]`；0..7 == 表序号 |
 | `info_ptr` | `0x218` | ptr32 | `0x7C4D64` | inferred | sub_4CF010 把 `*(v+536)` 传给 sub_4CEF70；别处以 +20/+108 解引用 |
 
-**RacerInfo (2026-12-18 round151，gstate/pairfinal 内存直读)**：`info_ptr` 指向 `0x7C4D64 + i*0x70` 的 0x70 字节记录，**+0x00 是 NUL 结尾的名字字符串**（char16 内联）。8 个记录依次为 `River / Ace / Bogey / Scream / Bully / Gotcha / Sleepy / Wild 1`。这把 HUD POSITION 列表、`RIVAL_NAMES` 的 back→front 顺序 `Ace,Bogey,Scream,Bully,Gotcha,Sleepy,Wild 1` 从截图推测升级为内存直读证据。+0x10 起还有若干整型/浮点（1,7,...），语义仍 UNKNOWN（不是已证实的车辆型号字段）。
+**RacerInfo（2026-12-18 语义补齐）**：`info_ptr` 指向 `0x7C4D64 + i*0x70`；+0x00 是
+**char[16] ASCII（按字节复制到 NUL）**，不是 char16；8 条名字为 River/Ace/Bogey/
+Scream/Bully/Gotcha/Sleepy/Wild 1。完整 22 字段已进 YAML/state：`car_catalog_id`
+(+0x10 = 16,1,31,16,14,6,16,31)、`car_id` (+0x14 = 10,7,6,10,15,0,10,6)、
+`car_paint_color` (+0x28 四字节)、开关 +0x2c/0x34/0x38、AI 调参 0x3c..0x54、
+碰撞尺寸 +0x58..0x60、`car_special_bit3` +0x64、`driver_slot` +0x68 (0..7)、
+`ai_driver_profile_id` +0x6c ([0,0,5,1,3,2,4,6])。+0x1c/+0x24/+0x30 与
+0x40..0x54 的精确参数名仍 UNKNOWN；详细证据见 [DUMP_COVERAGE.md](DUMP_COVERAGE.md)。
 | `flags` | `0x1F8` | u32 | 玩家 `0x5`，对手 `0xB` | verified | sub_402A70 测 `(*(BYTE*)(v+504)&1)` 与 state 联用 |
 | `rank` | `0x2A4` | u32 | 8（对手 7..1） | verified | sub_4CF010 按 `*(v+676)==1..count` 排榜单；HUD `POSITION 8/8` |
 | `state` | `0x2AC` | u32 | 0（发车格） | verified | sub_402210 完赛置 4；sub_4CF010 判 ==3/4 |
@@ -177,22 +184,33 @@ HUD `LAP 1/2` 一致 —— 两个都已加入 YAML scalars）：
 
 ⇒ HUD 的 TIME / 圈时差有精确的 1/64 s tick 来源，不需要靠秒表或参考图猜。
 
-## 5. CameraPose（`camera_slots[0]`，pairfinal `0x65B030`）
+## 5. CameraPose（`camera_slots[0]`，pairfinal `0x65B030`，真实对象 0x190 B）
 
 `camera_slots` / `camera_targets` 各 2 项：`0x661950[0] = 0x65B030`、
 `slot1 = 0`；`0x661D08[0] = 0x661D98`（racer_table[0]），`target1 = 0`。
 `camera_by_slot`（0x661A88，8 项）在 pairfinal 与 `racer_table` 逐项相等。
+**结构纠正**：`0x65B030` 是 32 kind × 2 slot 的相机表一个对象：
+`unk_65A9F0 + 0x320*kind + 0x190*slot`（`sub_43CBA0:19,51`），kind=2/slot=0；
+`dword_660DF0[4]==0x65B030`。此前 YAML 的 stride 0x60 只是已读前缀；真正的
+0x60 缓冲是另一组 view-matrix cache (`0x66183C/66189C`)。
 
 | field | offset | type | value | evidence |
 |---|---|---|---|---|
 | `kind` | `0x00` | u32 | 2 | sub_43A990 读首字并 switch（type 17 另一条路径） |
 | `target0` | `0x04` | ptr32 | `0x661D98` = racers[0] | sub_43A990 把目标 racer 抄进 pose |
 | `target1` | `0x08` | ptr32 | `0x661D98` | sub_43A990 拿它与 `racer_by_slot[a2]` 比 |
+| `slot` | `0x0C` | u32 | 0 | sub_43CBA0:76 写；sub_43E5D0:31-50 用作 orbit 数组下标 |
 | `position` | `0x14` | f32x3 | (-79.748, 8.629, 64.197) | sub_43A990 从 racer+8..16 抄 |
 | `right` | `0x2C` | f32x3 | (-0.5862, 0, -0.8100) | 基 row0 = right（2026-12-18 名称更正）；sub_43A990 从 racer+52 抄 0x24 B |
 | `up` | `0x38` | f32x3 | (0.1022, 0.9920, -0.0739) | 同上 |
 | `forward` | `0x44` | f32x3 | (0.8036, -0.1262, -0.5816) | 基 row2 = 真实前向（与路面切向一致）；之前误标 right |
-| `lens` | `0x54` | f32 | 0.0 | `camera.rs LENS_OFFSET=84`；0 → 该帧 camera_pre 跳过。 |
+| `pitch_offset_turns` | `0x50` | f32 | 0.0 | sub_441250:84-97；加到 racer+0x974，经 sin/cos(a*2π)；单位 turns，inferred |
+| `lens` | `0x54` | f32 | 0.0 | sub_539F80:39-56 的投影乘数；sub_43C150:8-24 0 时 fallback 1.0 |
+| `blend_to_kind` | `0x58` | u8[32] | 仅 index17=1 | sub_43CBA0:89-90/122 初始化；sub_43BF60:35 读 targetKind 决定硬切/混合 |
+
+`camera_override_slots`（0x661958，2 项）为本帧 [0,0]，`sub_43DC80:37` 唯一写者，
+取相机时优先于 `camera_slots`。0x10、0x20..0x2b 与 0x190 尾部其它 kind 专用字段
+仍 UNKNOWN，不编字段名；证据见 [DUMP_COVERAGE.md](DUMP_COVERAGE.md)。
 
 **玩家识别**：`camera_pose.target0` 与 `racer_table[i]` 相等的那个 i。pairfinal
 里是 racer 0；它的 rank=8、flags=0x5，与 HUD `POSITION 8/8` 吻合。

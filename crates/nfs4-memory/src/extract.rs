@@ -119,6 +119,30 @@ fn decode_field(bytes: &[u8], offset: usize, ty: FieldType) -> Value {
             }
             json!(out)
         }
+        FieldType::F32x7 => {
+            let mut out = Vec::with_capacity(7);
+            for k in 0..7 {
+                let b: [u8; 4] = bytes[offset + 4 * k..offset + 4 * k + 4]
+                    .try_into()
+                    .unwrap();
+                out.push(f32::from_le_bytes(b));
+            }
+            json!(out)
+        }
+        FieldType::U8x4 => {
+            json!([
+                bytes[offset],
+                bytes[offset + 1],
+                bytes[offset + 2],
+                bytes[offset + 3]
+            ])
+        }
+        FieldType::U8x32 => json!(bytes[offset..offset + 32].to_vec()),
+        FieldType::Ascii16 => {
+            let field = &bytes[offset..offset + 16];
+            let end = field.iter().position(|b| *b == 0).unwrap_or(16);
+            json!(String::from_utf8_lossy(&field[..end]))
+        }
         FieldType::Ptr32x8 => {
             let mut out = Vec::with_capacity(8);
             for k in 0..8 {
@@ -377,6 +401,13 @@ layouts:
       - {name: ptrs, offset: 4, type: ptr32x8, phase: frame, confidence: verified, evidence: test}
       - {name: b, offset: 36, type: u8, phase: frame, confidence: verified, evidence: test}
       - {name: sb, offset: 37, type: i8, phase: frame, confidence: verified, evidence: test}
+  TextThing:
+    stride: 80
+    fields:
+      - {name: text, offset: 0, type: ascii16, phase: frame, confidence: verified, evidence: test}
+      - {name: bytes4, offset: 16, type: u8x4, phase: frame, confidence: verified, evidence: test}
+      - {name: floats, offset: 20, type: f32x7, phase: frame, confidence: verified, evidence: test}
+      - {name: flags, offset: 48, type: u8x32, phase: frame, confidence: verified, evidence: test}
 instances:
   - kind: pointer_array
     name: things
@@ -403,6 +434,15 @@ instances:
     phase: frame
     confidence: inferred
     evidence: test
+  - kind: static_array
+    name: texts
+    va: 0x401300
+    count_va: 0x401034
+    max_count: 1
+    layout: TextThing
+    phase: frame
+    confidence: inferred
+    evidence: test
 pointer_arrays:
   - {name: table, va: 0x401000, count: 2, phase: frame, confidence: verified, evidence: test}
 arrays:
@@ -425,12 +465,18 @@ arrays:
         put_u32(&mut data, 0x401010, 2);
         put_u32(&mut data, 0x401014, 0x400800);
         put_u32(&mut data, 0x401030, 2);
+        put_u32(&mut data, 0x401034, 1);
         put_u32(&mut data, 0x401200, 5);
         put_u32(&mut data, 0x401204, 0x400800);
         put_u32(&mut data, 0x401208, 0x400810);
         put_u32(&mut data, 0x401224, 0x000080fe);
         put_u32(&mut data, 0x401228, 6);
         put_u32(&mut data, 0x40122c, 0x401000);
+        data[0x1300..0x1305].copy_from_slice(b"NFS4\0");
+        put_u32(&mut data, 0x401310, 0xEFBE_ADDE);
+        put_f32(&mut data, 0x401314, 1.5);
+        put_f32(&mut data, 0x40132c, -3.25);
+        data[0x1341] = 1; // flags[17] of the record at 0x401300
         put_u32(&mut data, 0x400800, 7);
         put_f32(&mut data, 0x400804, 1.5);
         put_f32(&mut data, 0x400808, 2.5);
@@ -509,6 +555,21 @@ arrays:
             statics[1].get("ptrs").and_then(Value::as_array).unwrap()[0],
             json!(0x401000)
         );
+        let texts = s.instance_objects("texts");
+        assert_eq!(texts.len(), 1);
+        assert_eq!(texts[0].get("text").and_then(Value::as_str), Some("NFS4"));
+        assert_eq!(
+            texts[0].get("bytes4").and_then(Value::as_array).unwrap(),
+            &vec![json!(0xDE), json!(0xAD), json!(0xBE), json!(0xEF)]
+        );
+        let floats = texts[0].get("floats").and_then(Value::as_array).unwrap();
+        assert_eq!(floats.len(), 7);
+        assert_eq!(floats[0], json!(1.5));
+        assert_eq!(floats[6], json!(-3.25));
+        let flags = texts[0].get("flags").and_then(Value::as_array).unwrap();
+        assert_eq!(flags.len(), 32);
+        assert_eq!(flags[17], json!(1));
+        assert_eq!(flags[0], json!(0));
         assert_eq!(
             s.arrays.get("nums").unwrap(),
             &vec![json!(11), json!(22), json!(33)]

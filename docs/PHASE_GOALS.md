@@ -30,8 +30,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 **已完成（可复现）**
 
 - `dump_overview`：range/module 表、NFS4MEMJ 定位、dsec/模块基址。
-- `dump_state`：44 scalars、4 pointer arrays、3 inline arrays、8 Racer × 39 字段、
-  1 CameraPose、8 AgentBlock（`racer_agents`，18 个命名字段）；两份 numbers-only golden：`docs/data/pairfinal_state.json`、
+- `dump_state`：44 scalars、4 pointer arrays、4 inline arrays、8 Racer × 39 字段、
+  1 CameraPose × 11 字段、8 RacerInfo × 22 字段、8 AgentBlock × 17 字段
+  （`racer_info`/`racer_agents`）；两份 numbers-only golden：`docs/data/pairfinal_state.json`、
   `docs/data/gstate_frame1435_state.json`，`--check` 完全相等。
 - `journal_extract`：220 张 CPU shadow PNG、`stream.bin`（NFS4JSTR v1，7404 draw /
   25,404 verts / 29,700 indices）、`events.json`、`baseline.json`、`manifest.json`。
@@ -53,8 +54,14 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - [x] **二级对象（第一层）**：`RacerInfo`（`racer+0x218 → 0x7C4D64`，8×0x70）与
       `agent_ptr` 的 8×0x68 控制块已导出为 `objects/bin/*.bin` + `objects.json`
       （原始 u32 位级保存；RacerInfo 名字、指针连续性、agent +0x10 自指针已断言）。
-- [ ] **二级对象（其余）**：RacerInfo/agent 未命名字段的语义、camera 对象全字段、
-      其他已定位静态数组与跨指针引用图。
+- [x] **二级对象（RacerInfo/CameraPose 前缀）**：`RacerInfo` 22 个字段（名称、
+      car_catalog_id/car_id、颜色、AI 参数、碰撞体尺寸、driver_slot/profile_id）与
+      `CameraPose` 新字段(slot/pitch_offset_turns/blend_to_kind/lens 证据)已入 YAML，
+      `stride` 纠正为真实 0x190；`camera_override_slots` 已入 arrays；Rust 新类型
+      ascii16/u8x4/f32x7/u8x32 及 2 个 golden 测试。来源见 DUMP_COVERAGE。
+- [ ] **二级对象（剩余）**：CameraPose 0x190 尾部只被其它 kind 使用的字段、
+      RacerInfo 的 UNKNOWN 字段(0x1c/0x24/0x30 与 0x40..0x54 参数名)、
+      其他静态数组与跨对象引用图。
 - [x] **AI AgentBlock 字段（初始化/空编组）**：`AgentBlock` 0x68 layout 已写入 YAML，
       8 条 `racer_agents` 进 `state.json` 与 gstate golden；owner/eligible_tick/
       follower_count/selected_follower 等有反编译+数值断言；+0x24/+0x60 不映射。

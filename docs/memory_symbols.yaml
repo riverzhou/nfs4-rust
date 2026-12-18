@@ -340,6 +340,14 @@ scalars:
 # sky dome with it. Values are ARGB in the same low-byte-blue packing as
 # fog.color (0x00RRGGBB); the hex32 JSON strings preserve the raw dword.
 arrays:
+  - name: camera_override_slots
+    va: 0x661958
+    type: ptr32
+    count: 2
+    phase: race
+    confidence: verified
+    evidence: "override slots written only by sub_43DC80:37; sub_43A990:26-30 and every camera fetch prefer dword_661958[slot] over dword_661950[slot]; pairfinal both 0 (kept as inline u32 array because an all-null pointer_array would be reported missing)"
+
   - name: sky.palette
     va: 0x7C84C8
     type: hex32
@@ -674,9 +682,12 @@ layouts:
         evidence: "sub_52B400 / sub_4D0760: when byte +505 bit2 is set, progress comes from +2040 instead of +540; 0 at the grid"
 
   CameraPose:
-    # Object pointed to by camera_slots[0]; 0x65B030 in pairfinal.
-    # 0x60 covers the largest field (lens at 0x54 + 4).
-    stride: 0x60
+    # 32 camera modes x 2 slots, 0x190 (400 B) per object:
+    #   unk_65A9F0 + 0x320*kind + 0x190*slot; pointer table dword_660DF0[2*kind+slot].
+    # pairfinal slot0 = 0x65B030 = kind 2, slot 0. The old 0x60 "stride" was
+    # only a prefix (the real 0x60-stride buffer is the view-matrix cache at
+    # 0x66183C/0x66189C, not this object).
+    stride: 0x190
     fields:
       - name: kind
         offset: 0x00
@@ -698,6 +709,13 @@ layouts:
         phase: race
         confidence: verified
         evidence: "sub_43A990 checks *(v+8) against racer_by_slot[a2]; pairfinal = 0x661D98"
+
+      - name: slot
+        offset: 0x0C
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_43CBA0:76 writes slot index; sub_43E5D0:31-50 uses it to index orbit arrays dword_661968/65A9D8; pairfinal 0"
 
       - name: position
         offset: 0x14
@@ -731,8 +749,181 @@ layouts:
         offset: 0x54
         type: f32
         phase: race
+        confidence: verified
+        evidence: "sub_539F80:39-56 uses non-zero lens as projection multiplier flt_5B0950/54 = base*lens; sub_43C150:8-24 fallback 1.0; pairfinal 0.0 so the multiplier is skipped this frame"
+
+      - name: pitch_offset_turns
+        offset: 0x50
+        type: f32
+        phase: race
         confidence: inferred
-        evidence: "camera.rs LENS_OFFSET=84 (camera_pre scales it for widescreen); pairfinal = 0.0, so camera_pre skips the lens write this frame"
+        evidence: "sub_441250:84-97 adds it to racer+0x974 then rotates via sin/cos(a*2*pi) sub_54C7D0/5471C0; unit turns (1=360 deg), pitch-class X rotation; pairfinal 0.0"
+
+      - name: blend_to_kind
+        offset: 0x58
+        type: u8x32
+        phase: race
+        confidence: verified
+        evidence: "32-byte gate initialized in sub_43CBA0:89-90; case 2 sets index17=1 (:122); sub_43BF60:35 reads [targetKind] to choose hard cut vs blend; pairfinal index17=1 and all others 0"
+
+  RacerInfo:
+    # 8 records at 0x7C4D64, stride 0x70, referenced by racer+0x218.
+    # +0x00 is char[16] ASCII (byte-copied to NUL), not char16.
+    stride: 0x70
+    fields:
+      - name: name
+        offset: 0x00
+        type: ascii16
+        phase: race
+        confidence: verified
+        evidence: "sub_4A4E90:12-27 bytewise copy to NUL; sub_4A5220:112 stricmp; pairfinal River,Ace,Bogey,Scream,Bully,Gotcha,Sleepy,Wild 1"
+
+      - name: car_catalog_id
+        offset: 0x10
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "passed to car lookups sub_473410/sub_473030/sub_472E30 (sub_4FCAD0:40, sub_5084D0:14); pairfinal [16,1,31,16,14,6,16,31]; dword_68A15C[catalog_id] == car_id for all 8"
+
+      - name: car_id
+        offset: 0x14
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_4734F0 index and sub_4456E0:48-69 CAR.VIV selection; pairfinal [10,7,6,10,15,0,10,6]"
+
+      - name: car_variant_id
+        offset: 0x18
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:38 and sub_508D70:43-47 use it only when dword_7C4BF4==4 as car filename suffix; pairfinal all 0"
+
+      - name: driver_control_flag
+        offset: 0x20
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_460A90:11 selects steering helper, sub_4FFA20:492 gates sub_4FE020, sub_427810:54 picks RPM margin; pairfinal all 1"
+
+      - name: car_paint_color
+        offset: 0x28
+        type: u8x4
+        phase: race
+        confidence: inferred
+        evidence: "sub_508D70:68 passes info+0x28 to sub_508770:128-135 which reads four bytes and feeds sub_4EDF60; channel order UNKNOWN; pairfinal raw u32 80d2cfc6,7f76746e,7f00089f,7f0192b2,7f050505,8d68635f,7f64221e,6900b0d7"
+
+      - name: steering_smoothing_enabled
+        offset: 0x2C
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FEB60:244-296: non-zero smooths racer+1124 toward +1120, zero copies directly; pairfinal all 0"
+
+      - name: brake_smoothing_enabled
+        offset: 0x34
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FEB60:131-178: non-zero smooths brake_input, zero directly copies brake_request; pairfinal all 0"
+
+      - name: driving_direction_update_enabled
+        offset: 0x38
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FE800:6-13: zero skips the whole driving-direction block and writes racer+1103=0; pairfinal all 0"
+
+      - name: ai_torque_scale
+        offset: 0x3C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4C3570:56 copies 28B from flt_5BA268; sub_4FCAD0:50 resets and :344-400 scales torque curve when !=1; all 8 pairfinal values 1.0"
+
+      - name: ai_tuning_0x40
+        offset: 0x40
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:171-232 compares with 0.0 and modifies racer+0x190 when non-zero; headless parameter name UNKNOWN; pairfinal all 0.0"
+
+      - name: ai_tuning_0x44
+        offset: 0x44
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:79-170 compares with 1.0 and modifies racer+0x1f0/+0x1e8/+0x210; parameter name UNKNOWN; pairfinal all 1.0"
+
+      - name: ai_tuning_0x48
+        offset: 0x48
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:448-466,517-534 compares with 1.0 and scales racer+0x98[]/+0x17c; parameter name UNKNOWN; pairfinal all 1.0"
+
+      - name: ai_tuning_0x4c
+        offset: 0x4C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:233-291 compares with 1.0 and modifies racer+0x20c; parameter name UNKNOWN; pairfinal all 1.0"
+
+      - name: ai_tuning_0x50
+        offset: 0x50
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:303-343 compares with 1.0 and modifies racer+0x204/+0x17c; parameter name UNKNOWN; pairfinal all 1.0"
+
+      - name: ai_tuning_0x54
+        offset: 0x54
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_5026D0:16-28 applies x*flt_59BDC8+1.0 or x+flt_59BDCC to racer+1072; parameter name UNKNOWN; pairfinal all 1.0"
+
+      - name: body_extent_x
+        offset: 0x58
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "copied from sub_4728B0(car_id) xyz; sub_4448D0:64-72 passes it to sub_4F4A20 collision body and inertia; pairfinal car_id10=0.99999994; exact half-extent convention not proven"
+
+      - name: body_extent_y
+        offset: 0x5C
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "second float of sub_4728B0(car_id) collision box; pairfinal car_id10=0.62909418"
+
+      - name: body_extent_z
+        offset: 0x60
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "third float of sub_4728B0(car_id) collision box; pairfinal car_id10=2.234999895"
+
+      - name: car_special_bit3
+        offset: 0x64
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4C41B0:97 etc store sub_472D10(car_id) = car_record+888 & 8; only consumer sub_52C4A0:10 tests non-zero; pairfinal all 0"
+
+      - name: driver_slot
+        offset: 0x68
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "written at construction and used to index per-driver arrays (sub_4A3810:78/sub_4A3E20:31-56/sub_4A5220:30-53); pairfinal 0..7 equals Racer.grid_slot"
+
+      - name: ai_driver_profile_id
+        offset: 0x6C
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_40A4C0 reads name from 0x5ABC80 + 32*id; sub_4C3A20:13 writes it; pairfinal [0,0,5,1,3,2,4,6] maps to Ace,Ace,Bogey,Scream,Bully,Gotcha,Sleepy,Wild 1"
 
   AgentBlock:
     # 8 static AI grouping/selection blocks at 0x5CB588, stride 0x68 (104 B).
@@ -892,3 +1083,13 @@ instances:
     phase: race
     confidence: verified
     evidence: "8 inline AgentBlock records at 0x5CB588 stride 0x68; the same racers.count bound as racer_table; Racer.agent_ptr[0..8] equals va+i*0x68"
+
+  - kind: static_array
+    name: racer_info
+    va: 0x7C4D64
+    count_va: 0x661A64
+    max_count: 8
+    layout: RacerInfo
+    phase: race
+    confidence: verified
+    evidence: "8 inline RacerInfo records at 0x7C4D64 stride 0x70; Racer.info_ptr[i] equals va+i*0x70; names and car ids match pairfinal dump"

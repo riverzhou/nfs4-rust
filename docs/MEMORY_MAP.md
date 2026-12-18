@@ -123,6 +123,10 @@ tick oracle；但上面这些数值与 frame 1455 的 HUD 一致，可作为布�
   这正好解释了 HUD 是 4:3 居中而不是铺满宽屏。
 - `input.mouse_x/y = 640/480` 是中间坐标（4:3 逻辑空间的中心），与
   `native_cursor = 365/460` 是两套坐标系；不要合并。
+- **2026-12-18 纠正**：`input.dinput_device (0x689440)` 是 DirectInput **鼠标**设备
+  （DIMOUSESTATE），不是驾驶手柄。驾驶手柄是 `0x689448[0]`（DIJOYSTATE），
+  键盘驾驶扫描码在 `0x5C3AD0[128]`；完整数值见
+  [DUMP_COVERAGE.md](DUMP_COVERAGE.md) 的 NFS4INPUT1 节。
 
 ## 4. Racer 结构（stride `0xAD4` = 2772 B，8 个）
 
@@ -200,7 +204,7 @@ HUD `LAP 1/2` 一致 —— 两个都已加入 YAML scalars）：
 | `dword_7C4CAC` = "最大圈数" | 代码语义来自 sub_402210/sub_4BD440/sub_4C5A30 | pairfinal 读 **0** 而 HUD 显示 `LAP 1/2`，说明此刻还没初始化/另有来源；**不收录**，等发车后的快照再验证 |
 | `dword_7C4CA0 / 7C4CA8 / 7C4CE0` 等赛事配置 | 只在 sub_4C5A30 的代码里见到写/读 | pairfinal 全为 0（起跑格未初始化）；**不收录** |
 | RNG 状态（**2026-12-18 纠正**） | `rand_`(0x54CFEC): `1103515245*state+12345`, `(v>>16)&0x7FFF`；`initrandnext_`(0x54CFE0) 返回 `off_5C5F4C()+12` | pairfinal **是单线程 CRT**：`dwTlsIndex@0x5C5F48=0xFFFFFFFF`，`off_5C5F4C=0x560AFC` getter → `[0x9EED3C]=0x19FE68` ptd → state `@0x19FE74=0x2ED834F2`（TEB32 0x37F000/tid18940 的栈内）。`tools/memory_recon/dump_rng.py` 已导出 `rng.json/rng_state.bin` 并校验 getter 机器码/TEB。它只是 **dump 时刻** state（full dump 晚于 frame1455）；帧精确 seed 仍需同帧 gstate 导出 |
-| 键盘驾驶输入（steer/throttle/brake） | 目前只验证了光标 (`0x689510/14`, `0x9EDAD0/D4`) 与 DirectInput 设备指针 (`0x689440`)；键盘输入结构未定位 | **UNKNOWN**；下一步从 DirectInput 回调/`control.qfs` 映射追 |
+| 驾驶输入（steer/throttle/brake，**2026-12-18 已解析**） | 键盘扫描 0x5C3AD0；唯一驾驶手柄 DIJOYSTATE 0x682B84（0x689448[0]=0x0DB97664）；19/15 项绑定 0x7C4724/0x81AAC0；4B 解码 0x81AC38；8×4B 缓存 0x8554B0；racer0 输入字段 +0x44C..+0x550 | **verified（快照布局+零输入值）**：`dump_input.py` 写出 `input.json` + 9 BIN；pairfinal 静止值全 0、gear=2、steering_magnitude=1/128。旧说法已纠正：0x689440 是鼠标，control.qfs 是 FSH UI 图集。非零输入过渡尚未采样 |
 | AI 决策 / AgentBlock（**2026-12-18 部分解析**） | `racer+0x5B4→AgentBlock[8]`（0x5CB588，stride 0x68）；`dump_state` 的 `instances.racer_agents` 有 8 条，owner/eligible_tick/follower_count/selected 等字段已按反编译写入 YAML；`racer+0x218→RacerInfo[8]` | **layout/字段 verified；active 决策状态仍 partial**：这 8 条在 pairfinal/gstate 全是未接组状态（state=0, followers=0, eligible_tick=640），无法证明中段 AI 行为；UNKNOWN 字段见 AgentBlock 注释 |
 | 单圈计时 / 最佳圈 | `sub_4D5100` 的输入是 1/64 s tick；HUD BEST 1:33.18 在 racer 结构里找不到 5963 tick（93.18×64）→ 很可能来自存档记录而非 racer | **UNKNOWN**（`race.*_tick` 只有赛事时钟） |
 | `hud.scale_106` 的公式 | 见 §3.1 | 值是真的，公式要用调用时的 2880 宽解释；不要直接按 3840 重算 |

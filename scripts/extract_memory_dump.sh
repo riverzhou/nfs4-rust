@@ -34,6 +34,8 @@ python tools/memory_recon/dump_objects.py "$DUMP" --state "$OUT/state.json" \
   --out-dir "$OUT/objects" >/dev/null
 python tools/memory_recon/dump_rng.py "$DUMP" --out "$OUT/rng.json" \
   --bin "$OUT/rng_state.bin" >/dev/null
+python tools/memory_recon/dump_input.py "$DUMP" --out "$OUT/input.json" \
+  --bin-dir "$OUT/input_bins" >/dev/null
 if [ -f "$JOURNAL_SNAPSHOT" ]; then
   python tools/memory_recon/dump_coverage.py "$DUMP" \
     --journal-snapshot "$JOURNAL_SNAPSHOT" --out "$OUT/coverage.json" >/dev/null
@@ -64,6 +66,7 @@ drawlist = load(os.path.join("journal", "drawlist.json"))
 coverage = load("coverage.json")
 objects = load(os.path.join("objects", "objects.json"))
 rng = load("rng.json")
+inputs = load("input.json")
 
 files = []
 for root, _, names in os.walk(out):
@@ -104,6 +107,15 @@ assert rng["state_hex"] == "0x2ED834F2"
 assert rng["next_state_hex"] == "0x375C7743"
 assert rng["next_rand"] == 14172
 assert rng["single_thread_crt"] and rng["owning_teb"]["tid"] == rng["ptd_tid"]
+assert inputs["direct_input"]["pad_device_count"] == 1
+assert inputs["direct_input"]["mouse_device_ptr"] != inputs["direct_input"]["pad_device_ptr"]
+assert len(inputs["bindings"]["raw_hex"]) == 19
+assert len(inputs["bindings"]["active_hex"]) == 15
+assert inputs["decoded_input"]["player0_raw_hex"] == "00000000"
+assert inputs["decoded_input"]["cache_player_offsets_zero_based"] == [0] * 8
+assert inputs["decoded_input"]["keyboard_scan_nonzero_bytes"] == 0
+assert inputs["racer0_input_fields"]["input_update_function"] == 0x512D00
+assert inputs["racer0_input_fields"]["driving_update_function"] == 0x460A90
 
 manifest = {
     "schema": 1,
@@ -132,6 +144,9 @@ manifest = {
         "coverage_bytes_by_class": coverage["bytes_by_class"],
         "secondary_objects": objects["counts"],
         "dump_time_rng_state_hex": rng["state_hex"],
+        "input_pad_devices": inputs["direct_input"]["pad_device_count"],
+        "input_bindings_raw": len(inputs["bindings"]["raw_hex"]),
+        "input_drive0_hex": inputs["decoded_input"]["player0_raw_hex"],
     },
     "artifacts": files,
     "total_artifact_bytes": sum(f["bytes"] for f in files),

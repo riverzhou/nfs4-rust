@@ -78,7 +78,7 @@ position/right/up/forward/lens。
 | 缺失域 | 现状 |
 |---|---|
 | AI 决策（racer+1460 agent 链） | **已部分解析**：`AgentBlock` 8×0x68 进 YAML/`state.json` 的 `racer_agents`；本帧全是未接组（state=0/followers=0/eligible=640），活跃决策仍无正例 |
-| 驾驶输入（DirectInput 轴/按键缓冲） | 只解析了光标/mouse/map/menu 键盘 state；驾驶轴未定位 |
+| 驾驶输入（DirectInput 轴/按键缓冲） | **已定位并导出**：键盘扫描状态 0x5C3AD0、手柄 DIJOYSTATE 0x682B84、19/15 项绑定表、4B `0x81AC38` 解码结果与 8×4B 每车缓存、racer0 39 字段；pairfinal 静止采样全 0。见下 `NFS4INPUT1` |
 | TLS RNG state（rand_ 0x54CFEC 等） | **已纠正**：pairfinal 走单线程 CRT getter，state 在 `0x19FE74=0x2ED834F2`（dump-time），已导出 `rng.json/rng_state.bin`；frame-exact 仍需 gstate 导出 |
 | GPU-only 纹理 | pairfinal：220 张 CPU shadow 覆盖 79/79 个被使用槽，重放 0 差；**旧 ready1 + 零售驱动**才有 73/76 不可恢复缺口。pairfinal 仅 white/4 张 4K render target 无 shadow，不是内容源纹理 |
 | 其余 Racer 未命名字段（+508/+512/+516…） | 仅值，无可靠语义 |
@@ -222,9 +222,9 @@ push flags bit3 时会用 `in.spec` 做 `rgb=min(rgb+spec,1)`（thrash.wgsl）�
 
 新增 [tools/memory_recon/dump_coverage.py](../tools/memory_recon/dump_coverage.py)，
 `extract_memory_dump.sh` 现在自动生成 `coverage.json` 并纳入 sha 清单 / 不变量断言
-（加入 coverage 后为 231 artifacts；加入二级对象 BIN、AgentBlock/RNG 后当前为
-**237 artifacts / 6,215,704 B**，manifest 的 `coverage_bytes_by_class`、
-`secondary_objects`、`dump_time_rng_state_hex` 可复算）。
+（加入 coverage 后为 231 artifacts；加入二级对象 BIN、AgentBlock/RNG/NFS4INPUT1
+后当前为 **247 artifacts / 6,226,072 B**，manifest 的 `coverage_bytes_by_class`、
+`secondary_objects`、`dump_time_rng_state_hex`、`input_drive0_hex` 可复算）。
 
 对 `pairfinal.full.bin`（877,256,704 B，1064 ranges）逐字节做**不相交**分类：
 
@@ -300,3 +300,60 @@ numbers-only golden。
 `dump_state` 的 numbers-only golden 不含该动态指针链值（避免把栈上地址写死成
 静态 VA）；RNG 的 `rng.json` 保存完整指针链、getter code hash/hex、TEB 地址与
 next-state 断言，便于以后升级成通用指针链符号。
+
+
+## 阶段 1：驾驶输入链路导出（NFS4INPUT1）与旧结论纠正
+
+新增 [tools/memory_recon/dump_input.py](../tools/memory_recon/dump_input.py)，由
+`extract_memory_dump.sh` 自动调用，写 `input.json` 与 `input_bins/*.bin`（9 个 BIN：
+每玩家 2×4B 输入、8×4B 缓存、128B 键盘扫描/边沿、19/15 项绑定、132B 手柄状态、
+136B 设备描述、24B DIDEVIOCONFIG 头，全部 sha256 入清单）。
+
+旧 `MEMORY_MAP` 的 3 个结论被否证并纠正：
+
+1. **0x689440 是 DirectInput 鼠标设备**（GUID_SysMouse；DIMOUSESTATE 16 B 数据格式，
+   vtable+40 是旧鼠标 hook），不是驾驶键盘。pairfinal：根 `0x68943C=0x0DD6986C`、
+   mouse `0x689440=0x0DD8A6BC`、mouse+4 `0x689444=0`；真正驾驶手柄是
+   `0x689448[0]=0x0DB97664`（vtable `0x74C4D050`），枚举数 `0x689DAC=1` 且
+   `0x7C471C=1`。
+2. **control.qfs 不是按键映射**：解压是 428,320 B `SHPI` FSH 图集（27 entries），
+   `Butt/B_hi/T_hi/.../jy%2d` 是图块名；`sub_534620` 是 UI 资源按名查找。
+   `0x68C32C…0x68C440` 仅是控制设置界面全局，race 路径无读取，pairfinal 为 0。
+   `0x68C3F8` 也只是控制菜单轴缓存（`sub_479E60`），不是 race 输入。
+3. **键盘驾驶状态是 Win32 扫描码数组 `byte_5C3AD0[128]`**：`sub_54E580` 在
+   WM_KEYDOWN/SYSKEYDOWN 写 1，`sub_54E660` 在 KEYUP 清 0；`sub_4DF6E0` 维护
+   `byte_81AC40[128]` 边沿。全程序唯一 DirectInput `GetDeviceState` 调用
+   `sub_46DDA0` 用 80 B DIJOYSTATE，不是 256 B 键盘格式。
+
+已证驾驶链路与 pairfinal 数值：
+
+- 手柄状态块 `0x682B84`（132 B，dev0；`sub_46DDA0` 传入）：
+  `GetDeviceState(80)` 后把 `0..7` 拷到 `20..27`，0x50 处轴拷贝 6×`32767`；
+  设备名 `"Wireless Link "`，按钮位图 0xFFFF、POV 0、轴 0x3F，运行时掩码一致。
+  `DIDEVIOCONFIG` `(size=24,obj=16,flags=1,data=80,objs=44,ptr=0x589A20)`。
+- 绑定表 `dword_7C4724[19]` 原值（hex）：
+  `80ff01,7f0001,17f0001,180ff01,2,202,302,102,402,42003004,502,602,702,
+  2c003304,2e003404,4e003104,57001104,4a002404,4b002504`；
+  `sub_4DE9B0` 重排到 `0x81AAC0` 的活动 15 项：
+  `7f0001,80ff01,17f0001,180ff01,2,402,4e003104,502,202,302,702,602,
+  57001104,4a002404,4b002504`。低 8 位是求值器类型（1 轴/2 按钮/3 POV/4 键盘），
+  求值器表 `0x5B2B78`（`sub_466B00/sub_466A70/sub_466AB0/sub_466C00`）。
+- 每 tick 解码结果 `0x81AC38`（玩家0）4 B：`s8 steer=(eval(slot1)-eval(slot0))>>1`,
+  `u8 throttle=eval(slot2)`, `u8 brake=eval(slot3)`, flags（gear/手刹）。
+  `sub_4DF090` 写它，`sub_5211F0/sub_521520` 经 `0x8554D0` 环存到
+  `0x8554B0[player]`。pairfinal：`0x81AC38` 4B=0、`0x8554B0[0..8]` 全 0、
+  `0x81A894` 4B=0、键盘扫描 128 B 全 0、边沿 128 B 全 0 → **静止起跑格无活跃输入**。
+- 车落地字段（`sub_460A90`/`sub_4FEB60`/`sub_500F20`）：racer0 `+0x1EC=0`（玩家），
+  `+0x584=0x00512D00`、`+0x588=0x00460A90`（AI 分别为 0 / 0x4123A0）；
+  `throttle_request(+0x44C)=0`、`brake_request(+0x44D)=0`、`requested_gear(+0x44E)=2`、
+  `throttle_input(+0x450)=0`、`brake_input(+0x451)=0`、`previous_gear(+0x452)=1`、
+  `current_gear(+0x453)=2`、`requested_steering(+0x460)=0`、
+  `smoothed_steering(+0x464)=0`、`+0x468=0x00000100`（256，原始字节 `00 01 00 00`）；
+  `steering_magnitude(+0x548)=1/128=0.0078125`、`brake_amount(+0x54C)=0`、
+  `throttle_amount(+0x550)=0`。这些字段已进 `Racer` YAML layout（加 u8/i8 类型），
+  两份 golden 重生并通过 `--check`，Rust golden 测试断言上述值。
+
+**仍未证**：pairfinal 只是静止快照，无法验证非零键/轴→解码→车态的逐帧过渡；需下次
+按下方向/油门时采样一份新 dump。手柄 `+68=0x4B`、校准区、绑定槽 5..14 的 UI
+名称、`0x689444` 用途都仍 UNKNOWN。字段命名中 OpenNFS 仅用于交叉确认名字，
+上述地址/数值与公式来自反编译和 dump。

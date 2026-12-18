@@ -46,6 +46,17 @@
 4. RNG：`rand_`(0x54CFEC) 的 TLS state（flat dump 没有 FS/TEB → 需录制器导出）
 5. 音频/音序游标、camera 插值、碰撞响应等
 
+### 阶段 1 新解析、但尚未完成阶段 2 算法移植的输入函数
+
+- `sub_460A90`：把 4B 解码输入写入 racer 的 `+0x44C/+0x44D/+0x460` 与
+  `steering_magnitude/brake_amount/throttle_amount` 输出；dump 字段已抽取并断言，
+  但引擎的 Rust 输入/驾驶算法尚未逐句对齐。
+- `sub_4DF090`：绑定求值器→`0x81AC38` 4B；`sub_4DE9B0`：19→15 活动绑定重排；
+  `sub_46DDA0`：手柄 DIJOYSTATE 轮询；`sub_54E580/sub_54E660`：键盘扫描码写清。
+- `sub_4FEB60`：`+1100/+1101/+1120` 平滑到 `+1104/+1105/+1124` 与三个 f32 输出，
+  需再对照反编译公式与 Rust 实现。以上只有 **dump 数据/布局证据**，在阶段 2
+  逐函数之前不写成已证状态，也不改 `function_inventory` 的 status。
+
 > 添加规则：先读反编译源码 → 在 `memory_symbols.yaml` 加字段（带 evidence/confidence）→
 > `dump_state --check` 对 golden → 写这里一行；只有数值对上才写 verified。
 

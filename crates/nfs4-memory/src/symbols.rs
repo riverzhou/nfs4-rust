@@ -42,6 +42,8 @@ impl ScalarType {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FieldType {
+    U8,
+    I8,
     U32,
     I32,
     F32,
@@ -55,6 +57,7 @@ pub enum FieldType {
 impl FieldType {
     pub const fn size(self) -> usize {
         match self {
+            FieldType::U8 | FieldType::I8 => 1,
             FieldType::F32x3 => 12,
             FieldType::Ptr32x8 => 32,
             _ => 4,

@@ -91,6 +91,8 @@ fn read_scalar(dump: &FullDump, s: &ScalarSymbol, base: u64, image_base: u64) ->
 
 fn decode_field(bytes: &[u8], offset: usize, ty: FieldType) -> Value {
     match ty {
+        FieldType::U8 => json!(bytes[offset]),
+        FieldType::I8 => json!(bytes[offset] as i8),
         FieldType::U32 => {
             let b: [u8; 4] = bytes[offset..offset + 4].try_into().unwrap();
             json!(u32::from_le_bytes(b))
@@ -373,6 +375,8 @@ layouts:
     fields:
       - {name: x, offset: 0, type: u32, phase: frame, confidence: verified, evidence: test}
       - {name: ptrs, offset: 4, type: ptr32x8, phase: frame, confidence: verified, evidence: test}
+      - {name: b, offset: 36, type: u8, phase: frame, confidence: verified, evidence: test}
+      - {name: sb, offset: 37, type: i8, phase: frame, confidence: verified, evidence: test}
 instances:
   - kind: pointer_array
     name: things
@@ -424,6 +428,7 @@ arrays:
         put_u32(&mut data, 0x401200, 5);
         put_u32(&mut data, 0x401204, 0x400800);
         put_u32(&mut data, 0x401208, 0x400810);
+        put_u32(&mut data, 0x401224, 0x000080fe);
         put_u32(&mut data, 0x401228, 6);
         put_u32(&mut data, 0x40122c, 0x401000);
         put_u32(&mut data, 0x400800, 7);
@@ -484,6 +489,8 @@ arrays:
         let statics = s.instance_objects("statics");
         assert_eq!(statics.len(), 2);
         assert_eq!(statics[0].get("x").and_then(Value::as_u64), Some(5));
+        assert_eq!(statics[0].get("b").and_then(Value::as_u64), Some(0xFE));
+        assert_eq!(statics[0].get("sb").and_then(Value::as_i64), Some(-128));
         assert_eq!(
             statics[0].get("ptrs").and_then(Value::as_array).unwrap(),
             &vec![

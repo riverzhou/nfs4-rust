@@ -30,7 +30,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 **已完成（可复现）**
 
 - `dump_overview`：range/module 表、NFS4MEMJ 定位、dsec/模块基址。
-- `dump_state`：44 scalars、4 pointer arrays、3 inline arrays、8 Racer × 23 字段、
+- `dump_state`：44 scalars、4 pointer arrays、3 inline arrays、8 Racer × 39 字段、
   1 CameraPose、8 AgentBlock（`racer_agents`，18 个命名字段）；两份 numbers-only golden：`docs/data/pairfinal_state.json`、
   `docs/data/gstate_frame1435_state.json`，`--check` 完全相等。
 - `journal_extract`：220 张 CPU shadow PNG、`stream.bin`（NFS4JSTR v1，7404 draw /
@@ -38,7 +38,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - 派生 JSON/文本：`drawlist.json`（逐 draw 时间线/完整 state 快照）、`sky_plan`、
   `hud_plan`、`scene_overlay`；`journal_plan_check.py` 对顶点 f32/颜色/索引/状态
   位级校验。
-- 一条命令：`bash scripts/extract_memory_dump.sh`（237 artifacts，manifest 记录
+- 一条命令：`bash scripts/extract_memory_dump.sh`（247 artifacts，manifest 记录
   每件 sha256）。证据审计见 [DUMP_COVERAGE.md](DUMP_COVERAGE.md)。
 
 **本阶段仍缺（不得写完成）**
@@ -59,8 +59,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
       8 条 `racer_agents` 进 `state.json` 与 gstate golden；owner/eligible_tick/
       follower_count/selected_follower 等有反编译+数值断言；+0x24/+0x60 不映射。
       活跃组队状态的样例仍未采集（pairfinal/gstate 全是未接组）。
-- [ ] **驾驶输入**：定位真正 race 控制量（steer/throttle/brake）的内存结构、地址、
-      类型和本帧值，并证明与菜单鼠标/键盘状态是不同对象。
+- [x] **驾驶输入（静止快照）**：已证键盘扫描状态 0x5C3AD0、手柄 DIJOYSTATE
+      0x682B84、19/15 项绑定表、`0x81AC38` 4B 解码结果、`0x8554B0` 8×4B 缓存、
+      racer0 16 个输入字段；`input.json` + 9 个 BIN + golden/测试已落地。并纠正
+      0x689440 是鼠标、control.qfs 是 FSH 图集。**未证非零输入逐帧过渡**，需新采样。
 - [x] **RNG（纠正旧 TLS 结论）**：pairfinal 是单线程 CRT；`dwTlsIndex=-1`，
       getter 0x560AFC→ptd 0x19FE68→state `0x19FE74=0x2ED834F2`，next
       `0x375C7743/rand 0x375C`；`dump_rng.py` 导出 `rng.json/rng_state.bin` 并校验
@@ -136,7 +138,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 1. **P1-cover**：字节级覆盖账本已完成（见上）；剩余的是对象级审计，转入下项。
 2. **P1-objects**：RacerInfo 原始 BIN + AgentBlock 语义 layout/state 已完成；剩余
    RacerInfo 未命名字段、camera 全字段与跨对象引用图。
-3. **P1-input**：驾驶输入内存结构定位（当前进行中，仍是阶段 1 最大未闭环项）。
+3. **P1-input**：静止快照全链路已解析；下一步需有非零转向/油门/刹车的新同帧 dump
+   验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：让 function_inventory 用量台账自动重算并把新封闭函数升级。
@@ -149,7 +152,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 237 artifacts / 6.22 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG）；驾驶输入/活跃 AI/raw heap 等缺口未全闭 |
+| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 247 artifacts / 6.23 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路）；仍需非零输入新采样/活跃 AI/raw heap 语义 |
 | 2 逐函数对齐 | **partial** | 6369 条 inventory，约 18 行 verified，多数 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则；旧 MAE 调参不再作为任务；待加自动检查 |
 | 4 引擎倒计时 vs Vulkan | **未完成** | memory replay oracle = 0 差已过；engine 独立路径未验证，旧 0.538 是 overlay 结果 |

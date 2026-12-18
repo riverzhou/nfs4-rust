@@ -469,4 +469,26 @@ mod tests {
             assert_eq!(agent["followers"].as_array().map(Vec::len), Some(8));
         }
     }
+
+    #[test]
+    fn pairfinal_racer0_input_fields_match_the_drive_chain() {
+        let state = golden();
+        let r = &state.instances["racers"][0];
+        assert_eq!(r["player_index"].as_i64(), Some(0));
+        assert_eq!(r["throttle_request"].as_u64(), Some(0));
+        assert_eq!(r["brake_request"].as_u64(), Some(0));
+        assert_eq!(r["requested_gear"].as_u64(), Some(2));
+        assert_eq!(r["throttle_input"].as_u64(), Some(0));
+        assert_eq!(r["brake_input"].as_u64(), Some(0));
+        assert_eq!(r["previous_gear"].as_u64(), Some(1));
+        assert_eq!(r["current_gear"].as_u64(), Some(2));
+        assert_eq!(r["requested_steering"].as_i64(), Some(0));
+        assert_eq!(r["smoothed_steering"].as_i64(), Some(0));
+        assert_eq!(r["steering_accumulator"].as_u64(), Some(0x0000_0100));
+        assert_eq!(r["steering_magnitude"].as_f64(), Some(0.007_812_5));
+        assert_eq!(r["brake_amount"].as_f64(), Some(0.0));
+        assert_eq!(r["throttle_amount"].as_f64(), Some(0.0));
+        assert_eq!(r["input_update_function"].as_u64(), Some(0x0051_2D00));
+        assert_eq!(r["driving_update_function"].as_u64(), Some(0x0046_0A90));
+    }
 }

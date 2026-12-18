@@ -640,6 +640,14 @@
 | `sub_49AD20` | 返回*(u32*)(72B3EC+4) | `retail_state_ops13.rs::sub_49ad20` + 同上测试 | 0xABC→同值 | verified |
 | `sub_497D90` | wheel index：v=idx+1；words[idx]==0则v=0；idx=v；返回2 | `retail_state_ops13.rs::sub_497d90` + 同上测试 | words[1,1,0]：0→1→2→0，每次ret2 | verified |
 | `sub_521740` | (7C4D24,82651C)均非0→0；82651C==2→table0+48；否则+2 | `retail_state_ops13.rs::sub_521740` + 同上测试 | (1,1,10)→0；(0,2,10)→58；(0,0,10)→12 | verified |
+| `sub_4B9060` | 四个halfword范围重叠谓词 | `retail_state_ops14.rs::sub_4b9060` + `overlap_predicates_offsets_and_ratio_gate_match_decompile` | (f140=0x40000,f142=0x20000,f138=0x50000,f144=0x20000,d30=5,d34=6)→true；d34=0→false | verified |
+| `sub_4B9170` | d729284!=0→(f140>>16)+12；word94==1→+29；否则(f148>>16)+8 | `retail_state_ops14.rs::sub_4b9170` + 同上测试 | 1/0/0x20000→14；0/1→31；0/0/f148=0x30000→11 | verified |
+| `sub_4B91D0` | 三分支 span：−29 / −30 / f148+f150−7 | `retail_state_ops14.rs::sub_4b91d0` + 同上测试 | 分支1→−23；分支2→−24；分支3 f148=0x30000,f150=0x50000→1 | verified |
+| `sub_5017B0` | |f1084|≤5.0→field1280=0；否则f1076/f1084；返回a2 | `retail_state_ops14.rs::sub_5017b0` + 同上测试 | (1.0,5.0,a2=7)→ret7且out0.0；(10,5,8)→ret8,out0.5 | verified |
+| `sub_5217A0` | flag→LOBYTE(table0)−d8574D0；否则按7C4D24选索引两字节差 | `retail_state_ops14.rs::sub_5217a0` + 同上测试 | flag1/table0=0x1234/d10→42；flag0 idx0→0x30；idx1→−48 | verified |
+| `sub_4735D0` | count-1>=a2→table[a2]+field1否则0 | `retail_state_ops14.rs::sub_4735d0` + 同上测试 | (5,4,10,100)→110；(5,5,10,100)→0 | verified |
+| `sub_51DA00` | append src[1..a2]到global buffer；write_pos+=a2−1；返回a2−1 | `retail_state_ops14.rs::sub_51da00` + 同上测试 | src[9,1,2,3,4],a2=4→buf=[1,2,3],pos3,ret3 | verified |
+| `sub_5455F0` | 返回*(u32*)(dword9E6C4C[a1&0xF]+48)查表值 | `retail_state_ops14.rs::sub_5455f0` + 同上测试 | a1=17,table[10,20]→20 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

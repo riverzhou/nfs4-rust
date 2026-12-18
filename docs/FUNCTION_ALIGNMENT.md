@@ -564,6 +564,43 @@
 | `sub_483210` | 三角alpha：((a1*v2/255)<<24)+0xFFFFFF，v2=min形式 | `retail_state_ops10.rs::sub_483210` + 同上测试 | (255,255)→0xFFFFFFFF；(255,300)→0xD3FFFFFF | verified |
 | `sub_486E90` | dword_729284==0则byte(result+89)=1 | `retail_state_ops10.rs::sub_486e90` + 同上测试 | flag1→0；flag0→1 | verified |
 | `sub_487030` | field44=&dword_5B7654；返回0 | `retail_state_ops10.rs::sub_487030` + 同上测试 | field=0x5B7654,ret0 | verified |
+| `sub_4E8980` | g4c==g48→xor=0，否则table[2*g4c] | `retail_state_ops11.rs::sub_4e8980` + `predicates_divisions_and_global_helpers_match_decompile` | (2,2)→0；(2,1),table[4]=0xAB→0xAB | verified |
+| `sub_4E95F0` | dword_821558=value并返回 | `retail_state_ops11.rs::sub_4e95f0` + 同上测试 | 0x55→写回并返回 | verified |
+| `sub_4EC950` | d821B34>=a1→(d-a1-1)/a2否则-1 | `retail_state_ops11.rs::sub_4ec950` + 同上测试 | 50/10/3→13；5/10/3→-1 | verified |
+| `sub_4ECA00` | d34>a2 && a3+a2>d34 && d30>a1 && a4+a1>d30 | `retail_state_ops11.rs::sub_4eca00` + 同上测试 | (50,100,40,10,60,70)→true；a4=50→false | verified |
+| `sub_4ECA60` | d34>a2 && d34<a4 && d30>a1 && d30<a3 | `retail_state_ops11.rs::sub_4eca60` + 同上测试 | a3=70→false；a3=120→true | verified |
+| `sub_4EF040` | 初始化821C9C=0x40000000,821CA0=1069547520,821CA4=1084227584,821C50=1052692 | `retail_state_ops11.rs::sub_4ef040` + 同上测试 | 四值逐项断言 | verified |
+| `sub_4F2270` | copy 16B from a2+2 to word_8264FC；返回16 | `retail_state_ops11.rs::sub_4f2270` + 同上测试 | 16字节0x5A复制，ret16 | verified |
+| `sub_4F2EC0` | memcmp(a1,a2+11,20)==0 | `retail_state_ops11.rs::sub_4f2ec0` + 同上测试 | 20字节相等→true；改末字节→false | verified |
+| `sub_4FD550` | 空函数（body仅`;`） | `retail_state_ops11.rs::sub_4fd550` + 同上测试 | 调用无副作用 | verified |
+| `sub_500860` | 条件置field=1.0；返回12.0-field*4.0 (f32) | `retail_state_ops11.rs::sub_500860` + 同上测试 | 2/0→field1,ret8；1/0→field.5,ret10 | verified |
+| `sub_504B50` | 返回dword_8287E4 | `retail_state_ops11.rs::sub_504b50` + 同上测试 | 9→9 | verified |
+| `sub_5060C0` | unaligned int算术>>16 | `retail_state_ops11.rs::sub_5060c0` + 同上测试 | 0x80001234→-32768；0x7FFF1234→32767 | verified |
+| `sub_511D90` | 853B5C-853B64-tableD0[36*a1] > tableD8[36*a1] | `retail_state_ops11.rs::sub_511d90` + 同上测试 | (100-20-5)=75>9→true；(100-86-5)=9>9→false | verified |
+| `sub_517490` | 返回dword_853638 | `retail_state_ops3.rs::sub_517490` + `clears_copies_threshold_and_offsets_match_decompile` | 9→9 | verified |
+| `sub_517670` | 返回dword_8535E8 | `retail_state_ops3.rs::sub_517670` + 同上测试 | 10→10 | verified |
+| `sub_517A70` | dword_853568=result并返回 | `retail_state_ops11.rs::sub_517a70` + `predicates_divisions_and_global_helpers_match_decompile` | 7→写回并返回 | verified |
+| `sub_517A90` | dword_853690=0 | `retail_state_ops11.rs::sub_517a90` + 同上测试 | 7→0 | verified |
+| `sub_518B30` | 空函数（body仅`;`） | `retail_state_ops11.rs::sub_518b30` + 同上测试 | 调用无副作用 | verified |
+| `sub_518B40` | 空函数（body仅`;`） | `retail_state_ops11.rs::sub_518b40` + 同上测试 | 调用无副作用 | verified |
+| `sub_51A9A0` | field172=0 | `retail_state_ops11.rs::sub_51a9a0` + 同上测试 | 9→0 | verified |
+| `sub_51A9C0` | 空函数（body仅`;`） | `retail_state_ops11.rs::sub_51a9c0` + 同上测试 | 调用无副作用 | verified |
+| `sub_51ACE0` | 空函数（body仅`;`） | `retail_state_ops11.rs::sub_51ace0` + 同上测试 | 调用无副作用 | verified |
+| `sub_5215E0` | *a2=table[a1]；返回4 | `retail_state_ops11.rs::sub_5215e0` + 同上测试 | [4,5,6] idx1→out5,ret4 | verified |
+| `sub_521780` | 返回dword_8574D0 | `retail_state_ops11.rs::sub_521780` + 同上测试 | 0x22→0x22 | verified |
+| `sub_521790` | 返回dword_8574D4[0] | `retail_state_ops11.rs::sub_521790` + 同上测试 | 0x33→0x33 | verified |
+| `sub_52A0E0` | field228==field224→0否则values[8*field228+72] | `retail_state_ops11.rs::sub_52a0e0` + 同上测试 | 1/1→0；0/1且vals80=0x77→0x77 | verified |
+| `sub_52E5A0` | 821B30>=a1→(d-a1-1)/a2否则-1 | `retail_state_ops11.rs::sub_52e5a0` + 同上测试 | 60/0/4→14；5/10/4→-1 | verified |
+| `sub_5425F0` | 7C4CFC!=0→8B1BCC否则0 | `retail_state_ops11.rs::sub_5425f0` + 同上测试 | (0,9)→0；(1,9)→9 | verified |
+| `sub_545050` | 返回dword_8C1984 | `retail_state_ops11.rs::sub_545050` + 同上测试 | 0x1234→同值 | verified |
+| `sub_545940` | 返回*(u32*)(a1-12) | `retail_state_ops11.rs::sub_545940` + 同上测试 | 0x12345678→同值 | verified |
+| `sub_545980` | 返回*(u16*)(a1-14) | `retail_state_ops11.rs::sub_545980` + 同上测试 | 0x5678→0x5678 | verified |
+| `sub_548280` | byte_9EF370!=0→value否则-10 | `retail_state_ops11.rs::sub_548280` + 同上测试 | flag0→-10；flag1/value0x1234→0x1234 | verified |
+| `sub_549CC4` | a1<0x20→table[a1]否则0 | `retail_state_ops11.rs::sub_549cc4` + 同上测试 | idx1→20；32→0 | verified |
+| `sub_54CB20` | 返回&unk_5C44A8 | `retail_state_ops11.rs::sub_54cb20` + 同上测试 | 0x5C44A8 | verified |
+| `sub_54CB30` | 返回&unk_5C44E0 | `retail_state_ops11.rs::sub_54cb30` + 同上测试 | 0x5C44E0 | verified |
+| `sub_54F8D0` | 返回dword_9EDAC0 | `retail_state_ops11.rs::sub_54f8d0` + 同上测试 | 0x11→0x11 | verified |
+| `sub_54F8E0` | 返回dword_9ED650 | `retail_state_ops11.rs::sub_54f8e0` + 同上测试 | 0x22→0x22 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

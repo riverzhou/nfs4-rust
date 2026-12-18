@@ -4283,7 +4283,11 @@ impl Engine {
         let max_arc = std::env::var("NFS4_MARK_END")
             .ok()
             .and_then(|v| v.parse().ok())
-            .unwrap_or(4000.0f32);
+            // HILLS (and several long tracks) have the start grid beyond
+            // 4000 m of cumulative VROAD arc: state_bridge_grid start_s is
+            // 4908.15 while total HILLS arc is ~5018. The old 4000 default
+            // silently excluded the start grid from generated ribbons/markings.
+            .unwrap_or(f32::MAX);
         if std::env::var("NFS4_NO_MARKINGS").is_err() {
             let mut road_pts: Vec<[f32; 3]> = Vec::new();
             for b in &mesh.batches {

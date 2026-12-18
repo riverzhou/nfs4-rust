@@ -448,4 +448,25 @@ mod tests {
         state.scalars.insert("race.sim_tick".into(), Value::Null);
         assert!(RetailRaceView::from_state(&state).is_err());
     }
+
+    #[test]
+    fn pairfinal_agent_blocks_match_racers_and_grid_invariants() {
+        let state = golden();
+        let agents = state.instance_objects("racer_agents");
+        assert_eq!(agents.len(), 8);
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let table = &state.pointer_arrays["racer_table"];
+        for (i, agent) in agents.iter().enumerate() {
+            let owner = agent["owner_racer"].as_u64().expect("owner_racer");
+            assert_eq!(Some(owner), table[i]);
+            let agent_ptr = racers[i]["agent_ptr"].as_u64().expect("agent_ptr");
+            assert_eq!(agent_ptr, 0x5CB588 + i as u64 * 0x68);
+            assert_eq!(agent["eligible_tick"].as_u64(), Some(640));
+            assert_eq!(agent["state"].as_u64(), Some(0));
+            assert_eq!(agent["follower_count"].as_u64(), Some(0));
+            assert_eq!(agent["selected_follower"].as_u64(), Some(0));
+            assert_eq!(agent["followers"].as_array().map(Vec::len), Some(8));
+        }
+    }
 }

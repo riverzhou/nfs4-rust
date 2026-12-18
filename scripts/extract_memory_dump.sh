@@ -32,6 +32,8 @@ python tools/memory_recon/journal_scene_overlay.py "$OUT/journal" >/dev/null
 python tools/memory_recon/journal_plan_check.py "$OUT/journal"
 python tools/memory_recon/dump_objects.py "$DUMP" --state "$OUT/state.json" \
   --out-dir "$OUT/objects" >/dev/null
+python tools/memory_recon/dump_rng.py "$DUMP" --out "$OUT/rng.json" \
+  --bin "$OUT/rng_state.bin" >/dev/null
 if [ -f "$JOURNAL_SNAPSHOT" ]; then
   python tools/memory_recon/dump_coverage.py "$DUMP" \
     --journal-snapshot "$JOURNAL_SNAPSHOT" --out "$OUT/coverage.json" >/dev/null
@@ -61,6 +63,7 @@ journal = load(os.path.join("journal", "manifest.json"))
 drawlist = load(os.path.join("journal", "drawlist.json"))
 coverage = load("coverage.json")
 objects = load(os.path.join("objects", "objects.json"))
+rng = load("rng.json")
 
 files = []
 for root, _, names in os.walk(out):
@@ -77,6 +80,9 @@ assert journal["frame"] == 1455, journal["frame"]
 assert journal["draws"]["count"] == 7404, journal["draws"]
 assert journal["draws"]["vertices"] == 25404, journal["draws"]
 assert len(journal["textures"]["files"]) == 220, len(journal["textures"]["files"])
+used_texture_slots = {t for t in drawlist["textures_used"] if t is not None}
+shadow_texture_slots = {f["slot"] for f in journal["textures"]["files"]}
+assert used_texture_slots <= shadow_texture_slots, sorted(used_texture_slots - shadow_texture_slots)
 assert len(state["scalars"]) == 44, len(state["scalars"])
 assert len(state["arrays"]["sky.palette"]) == 17
 assert state["arrays"]["sky.palette"][0] == "0x00A0A0C8"
@@ -94,6 +100,10 @@ assert all(coverage["invariants"][k] for k in (
 assert sum(coverage["bytes_by_class"].values()) == overview["bytes"]
 assert objects["counts"]["racers"] == 8
 assert all(objects["invariants"].values()), objects["invariants"]
+assert rng["state_hex"] == "0x2ED834F2"
+assert rng["next_state_hex"] == "0x375C7743"
+assert rng["next_rand"] == 14172
+assert rng["single_thread_crt"] and rng["owning_teb"]["tid"] == rng["ptd_tid"]
 
 manifest = {
     "schema": 1,
@@ -117,9 +127,11 @@ manifest = {
         "vertices": journal["draws"]["vertices"],
         "indices": journal["draws"]["indices"],
         "textures": len(journal["textures"]["files"]),
+        "texture_slots_used": len(used_texture_slots),
         "stream_bytes": journal["stream_bin"]["bytes"],
         "coverage_bytes_by_class": coverage["bytes_by_class"],
         "secondary_objects": objects["counts"],
+        "dump_time_rng_state_hex": rng["state_hex"],
     },
     "artifacts": files,
     "total_artifact_bytes": sum(f["bytes"] for f in files),

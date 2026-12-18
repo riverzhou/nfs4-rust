@@ -488,8 +488,8 @@ layouts:
         offset: 0x5B4
         type: ptr32
         phase: race
-        confidence: inferred
-        evidence: "sub_402210 / sub_402A70 use *(racer+1460) as an owned sub-object pointer; not followed by the extractor"
+        confidence: verified
+        evidence: "sub_4013B0:24 writes *(racer+0x5B4) to the AgentBlock and sub_402210/sub_402A70 dereference it; pairfinal all 8 equal 0x5CB588+i*0x68"
 
       - name: speed_signed
         offset: 0x820
@@ -622,6 +622,136 @@ layouts:
         confidence: inferred
         evidence: "camera.rs LENS_OFFSET=84 (camera_pre scales it for widescreen); pairfinal = 0.0, so camera_pre skips the lens write this frame"
 
+  AgentBlock:
+    # 8 static AI grouping/selection blocks at 0x5CB588, stride 0x68 (104 B).
+    # Addresses/offsets below come from sub_4013B0 initialization and the
+    # 0x401940..0x40C5F0 state machine family. All 8 pairfinal blocks are
+    # identical: only +0x10 (owner racer) and +0x38 (eligible tick=640) are
+    # non-zero. Unnamed/UNKNOWN +0x24 and +0x60 are intentionally not mapped.
+    stride: 0x68
+    fields:
+      - name: state
+        offset: 0x00
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_401940/402400/4102F0 write 0/1/2 and sub_401770 tests ==2; pairfinal all 0 (no active grouping)"
+
+      - name: formed_tick
+        offset: 0x04
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_401940 writes sim tick; sub_404680 compares now - formed_tick with 640/1280*(count-1); pairfinal 0"
+
+      - name: state_deadline_tick
+        offset: 0x08
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "written as now+320/384/640 or 0xFFFFFF in sub_401940/402400/402050/4102F0 and tested against sim tick; pairfinal 0"
+
+      - name: finish_tick
+        offset: 0x0C
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_402050 writes now, sub_402210 computes finish_time_ticks = this - start_tick; pairfinal 0"
+
+      - name: owner_racer
+        offset: 0x10
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_4013B0:25 writes this slot's racer; sub_407FD0 uses owner+248 road_node; pairfinal each equals racers[i]"
+
+      - name: lap_event_count
+        offset: 0x14
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_402210 increments when selected follower completes a lap; sub_402970 scores 4*this; pairfinal 0"
+
+      - name: max_excess_int
+        offset: 0x18
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "sub_402210/sub_401BF0 keep max over (int)max_speed_excess_mps; pairfinal 0"
+
+      - name: join_count_mode0
+        offset: 0x1C
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_401940:28 writes join count in mode 0 (caller sub_403E80); pairfinal 0"
+
+      - name: join_count_mode2
+        offset: 0x20
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_401940:28 writes join count in mode 2 (caller sub_40C2B0); pairfinal 0"
+
+      # 0x24 unknown_flag: tested by sub_401530/sub_402970 but only written by
+      # mode 3, which has no 4.50 caller; keep UNKNOWN and do not extract a name.
+      - name: disband_count
+        offset: 0x28
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_401BF0 increments on empty-group removal; sub_402970 scores 3*this; pairfinal 0"
+
+      - name: max_speed_excess_mps
+        offset: 0x2C
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_401710/sub_40C1B0/sub_401940 compute max(old, speed_mps - sub_41D600(road_node)); pairfinal all 0.0"
+
+      - name: mode1_counter
+        offset: 0x30
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_401940 mode 1 caller sub_403AF0 increments/clears it; sub_401530 reads it; pairfinal 0"
+
+      - name: wait_deadline_tick
+        offset: 0x34
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_40C5F0/sub_4123A0 write now+320 and compare with sim tick; pairfinal 0"
+
+      - name: eligible_tick
+        offset: 0x38
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_4013B0:26 sets sim_tick+640 in non-replay mode; sub_401530/sub_403E80 require now > eligible_tick; pairfinal 640"
+
+      - name: follower_count
+        offset: 0x3C
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_401940/401AA0/402210 maintain group member count; sub_402A70 reads it; pairfinal 0"
+
+      - name: followers
+        offset: 0x40
+        type: ptr32x8
+        phase: race
+        confidence: verified
+        evidence: "sub_401940:27 appends, sub_401AA0:25 compacts, sub_402A70/402050 iterate [0x40..0x60); pairfinal eight null slots"
+
+      # 0x60 unknown_reset: only written 0 by sub_407BA0, never read; UNKNOWN.
+      - name: selected_follower
+        offset: 0x64
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_402050 selects nearest member here, sub_402210 tests it and clears it; pairfinal 0 (none selected)"
+
 instances:
   - kind: pointer_array
     name: racers
@@ -640,3 +770,13 @@ instances:
     phase: race
     confidence: verified
     evidence: "camera_slots[0] -> CameraPose; pairfinal 0x65B030, type 2 chase camera attached to racer 0"
+
+  - kind: static_array
+    name: racer_agents
+    va: 0x5CB588
+    count_va: 0x661A64
+    max_count: 8
+    layout: AgentBlock
+    phase: race
+    confidence: verified
+    evidence: "8 inline AgentBlock records at 0x5CB588 stride 0x68; the same racers.count bound as racer_table; Racer.agent_ptr[0..8] equals va+i*0x68"

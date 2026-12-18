@@ -31,14 +31,14 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - `dump_overview`：range/module 表、NFS4MEMJ 定位、dsec/模块基址。
 - `dump_state`：44 scalars、4 pointer arrays、3 inline arrays、8 Racer × 23 字段、
-  1 CameraPose；两份 numbers-only golden：`docs/data/pairfinal_state.json`、
+  1 CameraPose、8 AgentBlock（`racer_agents`，18 个命名字段）；两份 numbers-only golden：`docs/data/pairfinal_state.json`、
   `docs/data/gstate_frame1435_state.json`，`--check` 完全相等。
 - `journal_extract`：220 张 CPU shadow PNG、`stream.bin`（NFS4JSTR v1，7404 draw /
   25,404 verts / 29,700 indices）、`events.json`、`baseline.json`、`manifest.json`。
 - 派生 JSON/文本：`drawlist.json`（逐 draw 时间线/完整 state 快照）、`sky_plan`、
   `hud_plan`、`scene_overlay`；`journal_plan_check.py` 对顶点 f32/颜色/索引/状态
   位级校验。
-- 一条命令：`bash scripts/extract_memory_dump.sh`（235 artifacts，manifest 记录
+- 一条命令：`bash scripts/extract_memory_dump.sh`（237 artifacts，manifest 记录
   每件 sha256）。证据审计见 [DUMP_COVERAGE.md](DUMP_COVERAGE.md)。
 
 **本阶段仍缺（不得写完成）**
@@ -55,16 +55,23 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
       （原始 u32 位级保存；RacerInfo 名字、指针连续性、agent +0x10 自指针已断言）。
 - [ ] **二级对象（其余）**：RacerInfo/agent 未命名字段的语义、camera 对象全字段、
       其他已定位静态数组与跨指针引用图。
-- [ ] **AI 决策字段**：把 `agent_ptr`/其调用图的已证字段写进 YAML/JSON 和测试；
-      未证字段只能做 raw 导出并标 UNKNOWN。
+- [x] **AI AgentBlock 字段（初始化/空编组）**：`AgentBlock` 0x68 layout 已写入 YAML，
+      8 条 `racer_agents` 进 `state.json` 与 gstate golden；owner/eligible_tick/
+      follower_count/selected_follower 等有反编译+数值断言；+0x24/+0x60 不映射。
+      活跃组队状态的样例仍未采集（pairfinal/gstate 全是未接组）。
 - [ ] **驾驶输入**：定位真正 race 控制量（steer/throttle/brake）的内存结构、地址、
       类型和本帧值，并证明与菜单鼠标/键盘状态是不同对象。
-- [ ] **TLS RNG**：确认 flat dump 是否保存 TEB/线程局部 RNG；若没有，给出采集器
-      缺口与下一次同帧采集需增加的字段；若堆里有副本则解析出来。
-- [ ] **raw heap/驱动字节**：给出字节级边界结论（能解析 / 只是驱动或系统库 / 输入
-      未采集），不能以“没时间”冒充已解析。
-- [ ] **GPU-only 纹理**：确认当前 pairfinal 内 220 张 CPU shadow 之外的真实缺口与
-      原因；列出是否需要下次采集加 CPU shadow，而不是伪造像素。
+- [x] **RNG（纠正旧 TLS 结论）**：pairfinal 是单线程 CRT；`dwTlsIndex=-1`，
+      getter 0x560AFC→ptd 0x19FE68→state `0x19FE74=0x2ED834F2`，next
+      `0x375C7743/rand 0x375C`；`dump_rng.py` 导出 `rng.json/rng_state.bin` 并校验
+      TEB32/tid。仅 dump-time；帧精确 seed 仍需同帧 gstate 导出；`full_dump.py`
+      缺线程表/TEB 元数据 sidecar，列为采集器改进。
+- [x] **raw heap/驱动字节（字节级）**：coverage.json 已逐字节分类并定位每 range；
+      542,967,640 B private 与 9,945,088 B mapped 仍无对象语义，诚实保留 UNKNOWN。
+- [x] **GPU-only 纹理（边界纠正）**：pairfinal 的 220 个 CPU shadow 覆盖 79/79 个
+      被 draw 引用的槽（missing=[]），重放 0 差；不存在 73/76 缺口（那是旧 ready1
+      零售驱动边界）。仅 1×1 white 与 4 张 4K render target/交换链 image 无 shadow，
+      不是内容源纹理；若要求其初始像素，只能驱动在创建/clear 时加 readback。
 
 阶段 1 退出门槛：以上每项要么有可复现 JSON/BIN 与数值断言，要么有明确地址/
 代码/字节证据证明当前输入不可恢复，并在覆盖账本中量化；`extract_memory_dump.sh`
@@ -127,9 +134,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 ## 自动执行队列（随每轮更新）
 
 1. **P1-cover**：字节级覆盖账本已完成（见上）；剩余的是对象级审计，转入下项。
-2. **P1-objects**：补 RacerInfo、AI 控制块等二级对象导出与校验（当前进行中）。
-3. **P1-input**：驾驶输入内存结构定位（UNKNOWN，正在逆向）。
-4. **P1-boundary**：TLS RNG / GPU-only 纹理 / raw heap 边界结论。
+2. **P1-objects**：RacerInfo 原始 BIN + AgentBlock 语义 layout/state 已完成；剩余
+   RacerInfo 未命名字段、camera 全字段与跨对象引用图。
+3. **P1-input**：驾驶输入内存结构定位（当前进行中，仍是阶段 1 最大未闭环项）。
+4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
+   （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：让 function_inventory 用量台账自动重算并把新封闭函数升级。
 6. **P2-render**：从反编译继续对齐光照/天空/相机/倒计时/HUD 的剩余算法。
 7. **P3-policy**：加入/执行“禁止参考图调参”的检查脚本。
@@ -140,7 +149,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 235 artifacts / 6.21 MB（含 coverage 与二级对象 BIN），但输入/RNG/raw heap 等语义缺口未全闭 |
+| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 237 artifacts / 6.22 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG）；驾驶输入/活跃 AI/raw heap 等缺口未全闭 |
 | 2 逐函数对齐 | **partial** | 6369 条 inventory，约 18 行 verified，多数 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则；旧 MAE 调参不再作为任务；待加自动检查 |
 | 4 引擎倒计时 vs Vulkan | **未完成** | memory replay oracle = 0 差已过；engine 独立路径未验证，旧 0.538 是 overlay 结果 |

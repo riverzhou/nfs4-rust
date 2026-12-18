@@ -77,13 +77,13 @@ position/right/up/forward/lens。
 
 | 缺失域 | 现状 |
 |---|---|
-| AI 决策（racer+1460 agent 链） | 无字段级证据 |
+| AI 决策（racer+1460 agent 链） | **已部分解析**：`AgentBlock` 8×0x68 进 YAML/`state.json` 的 `racer_agents`；本帧全是未接组（state=0/followers=0/eligible=640），活跃决策仍无正例 |
 | 驾驶输入（DirectInput 轴/按键缓冲） | 只解析了光标/mouse/map/menu 键盘 state；驾驶轴未定位 |
-| TLS RNG state（rand_ 0x54CFEC 等） | flat dump 没有 FS/TEB；需录制器导出 |
-| GPU-only 纹理 | 只有 CPU shadow 的 220 张；driver 内部分配/上传不在 dump 可读语义里 |
+| TLS RNG state（rand_ 0x54CFEC 等） | **已纠正**：pairfinal 走单线程 CRT getter，state 在 `0x19FE74=0x2ED834F2`（dump-time），已导出 `rng.json/rng_state.bin`；frame-exact 仍需 gstate 导出 |
+| GPU-only 纹理 | pairfinal：220 张 CPU shadow 覆盖 79/79 个被使用槽，重放 0 差；**旧 ready1 + 零售驱动**才有 73/76 不可恢复缺口。pairfinal 仅 white/4 张 4K render target 无 shadow，不是内容源纹理 |
 | 其余 Racer 未命名字段（+508/+512/+516…） | 仅值，无可靠语义 |
 | flags 多数 bit | 只验证 bit0（+504 bit0）等 |
-| 其余 raw dump 字节 | heap/栈/模块代码等 877MB 里大部分没有结构语义 |
+| 其余 raw dump 字节 | 已量化：6,265,000 B journal、318,078,976 B 命名模块、542,967,640 B private 未分类、9,945,088 B mapped 未分类；见下 |
 
 ## 下一轮怎么补
 
@@ -222,8 +222,9 @@ push flags bit3 时会用 `in.spec` 做 `rgb=min(rgb+spec,1)`（thrash.wgsl）�
 
 新增 [tools/memory_recon/dump_coverage.py](../tools/memory_recon/dump_coverage.py)，
 `extract_memory_dump.sh` 现在自动生成 `coverage.json` 并纳入 sha 清单 / 不变量断言
-（加入 coverage 后为 231 artifacts；加入二级对象 BIN 后当前为 **235 artifacts /
-6,209,621 B**，manifest 的 `coverage_bytes_by_class` 与 `secondary_objects` 可复算）。
+（加入 coverage 后为 231 artifacts；加入二级对象 BIN、AgentBlock/RNG 后当前为
+**237 artifacts / 6,215,704 B**，manifest 的 `coverage_bytes_by_class`、
+`secondary_objects`、`dump_time_rng_state_hex` 可复算）。
 
 对 `pairfinal.full.bin`（877,256,704 B，1064 ranges）逐字节做**不相交**分类：
 
@@ -260,9 +261,42 @@ kind、protect、命中模块、journal/module overlap、未分类字节），�
 | `objects/bin/racer_info.bin` | 8 × 0x70 B RacerInfo | `info_ptr` 以 0x70 连续；每条 +0x00 为可打印 NUL 结尾 ASCII 名字（River/Ace/Bogey/Scream/Bully/Gotcha/Sleepy/Wild 1），与 HUD 名册互证 |
 | `objects/bin/agent_blocks.bin` | 8 × 0x68 B `racer+0x5B4` 子对象 | `agent_ptr` 以 0x68 连续；每条 +0x10 的 u32 等于对应 Racer 指针；+0x64 全为 0 |
 
-`objects.json` 还保存每条的 26/28 个 u32 原始字（bit-exact）与 SHA。
-**只把 RacerInfo +0x00 的 ASCII 名称标为语义已验证**；其余字仍标 raw/UNKNOWN，
-没有从猜测起名。特别地：`sub_402210` 把 `agent+0x64`（`v8[25]`）与 Racer 指针比较，
-而 pairfinal 8 条都是 0，所以 **+0x64 不是 back-pointer**；+0x10 才是本帧观察到的
-Racer 自指针，但还需要调用图证据才能给字段定名。这些对象含 ASCII 游戏名字，
-只写进 gitignored 的 `build/`，不提交、不塞进 numbers-only golden。
+`objects.json` 还保存每条的 26/28 个 u32 原始字（bit-exact）与 SHA。**RacerInfo
+只有 +0x00 的 ASCII 名称已验证**（其余字仍 raw/UNKNOWN）；而 `AgentBlock` 已从
+`sub_4013B0` 与 `sub_401770..sub_4103E0` 状态机家族补齐字段表，进入
+`memory_symbols.yaml` 的 `AgentBlock` layout 与 `racer_agents` static_array：
+`state/+0x00`、`owner_racer/+0x10`、`max_speed_excess_mps/+0x2C`、
+`eligible_tick/+0x38`、`follower_count/+0x3C`、`followers/+0x40(ptr32x8)`、
+`selected_follower/+0x64` 等（`+0x24/+0x60` 仍 UNKNOWN，不映射）。两份 golden
+已重新生成，`--check` 完全相等，`cargo test -p nfs4-memory` 覆盖 layout/字段断言。
+
+重要纠正：**`agent+0x64` 是 `selected_follower`，8 条都是 0**，不是 back-pointer；
+`agent+0x10` 才是 `owner_racer`，8 条都等于对应 Racer（`sub_4013B0:25` 写入）。
+这 8 个 AgentBlock 在 pairfinal 与两份 gstate blob 中完全相同（sha256 前 16 位
+`000c992bd99f71e2`）：只有 `+0x10` 和 `+0x38=640` 非零。所以当前只能算
+“初始化/空编组布局 verified”，不能声称覆盖了比赛中的活跃组队 AI 行为。
+objects 里含 ASCII 游戏名字的 BIN/JSON 只写 gitignored `build/`，不提交、不进
+numbers-only golden。
+
+
+## 阶段 1 纠正：RNG 不是 TLS 不可提取，而是单线程 CRT，可解析（NFS4RNG1）
+
+新增 [tools/memory_recon/dump_rng.py](../tools/memory_recon/dump_rng.py)，自动生成
+`rng.json` 和 `rng_state.bin`（4 B LE）并纳入提取清单。旧 `MEMORY_MAP` 的
+“RNG 在 TLS、当前 dump 不可提取”结论已否证：
+
+- `dwTlsIndex @ 0x5C5F48 = 0xFFFFFFFF`，`off_5C5F4C = 0x00560AFC`（单线程
+  `_getptd` getter），不是多线程 `_MultipleThread_` 0x577E48；exe 与 dump 一致。
+- getter 原始机器码 `a1 3ced9e00 8d4000 c3`：`mov eax,[0x9EED3C]; lea eax,[eax]; ret`；
+  dump 的 `[0x9EED3C] = 0x0019FE68`（CRT `_tiddata`/ptd），其 `+0xC` 即 state。
+- **dump-time state = `0x2ED834F2` @ VA `0x19FE74`**。按 `rand_` 公式：
+  next state `0x375C7743`，next `rand_()` 返回 `(>>16)&0x7FFF = 0x375C = 14172`。
+- 校验：ptd `+0xDA` 的 tid 18940 等于 TEB32 `0x37F000` 的 tid；ptd 位于该 TEB 的
+  stack_limit..stack_base（0x181000..0x1A0000）；全 dump 扫描到 41 个自洽 TEB32。
+- **边界**：`pairfinal.full.bin` 晚于 NFS4MEMJ 约 1–2 秒，`0x2ED834F2` 是 dump
+  时刻值，不是 frame1455 的逐帧 RNG；要帧精确必须把 RNG state 纳入 `.mfs.gstate`
+  或同帧 present 导出。`full_dump.py` 仍没有线程表/TEB 元数据 sidecar。
+
+`dump_state` 的 numbers-only golden 不含该动态指针链值（避免把栈上地址写死成
+静态 VA）；RNG 的 `rng.json` 保存完整指针链、getter code hash/hex、TEB 地址与
+next-state 断言，便于以后升级成通用指针链符号。

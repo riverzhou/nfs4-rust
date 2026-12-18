@@ -117,6 +117,16 @@ fn decode_field(bytes: &[u8], offset: usize, ty: FieldType) -> Value {
             }
             json!(out)
         }
+        FieldType::Ptr32x8 => {
+            let mut out = Vec::with_capacity(8);
+            for k in 0..8 {
+                let b: [u8; 4] = bytes[offset + 4 * k..offset + 4 * k + 4]
+                    .try_into()
+                    .unwrap();
+                out.push(u32::from_le_bytes(b));
+            }
+            json!(out)
+        }
     }
 }
 
@@ -210,10 +220,7 @@ pub fn extract_state(dump: &FullDump, syms: &SymbolFile) -> Result<ExtractedStat
         };
         let mut out = Vec::with_capacity(count);
         for i in 0..count {
-            out.push(decode_scalar(
-                &raw[i * 4..i * 4 + 4],
-                a.ty,
-            ));
+            out.push(decode_scalar(&raw[i * 4..i * 4 + 4], a.ty));
         }
         state.arrays.insert(a.name.clone(), out);
     }
@@ -294,6 +301,44 @@ pub fn extract_state(dump: &FullDump, syms: &SymbolFile) -> Result<ExtractedStat
                     },
                 }
             }
+            InstanceDef::StaticArray {
+                va,
+                count_va,
+                max_count,
+                ..
+            } => {
+                let count = relocate(base, syms.ida_image_base, *count_va)
+                    .and_then(|va| dump.read(va, 4))
+                    .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+                let Some(count) = count else {
+                    state.missing.push(format!("{name}.count"));
+                    state.instances.insert(name, Vec::new());
+                    continue;
+                };
+                let usable = count.min(*max_count);
+                if count > *max_count {
+                    state.warnings.push(format!(
+                        "{name}: count {count} exceeds max_count {max_count}; clamped"
+                    ));
+                }
+                let Some(array_va) = relocate(base, syms.ida_image_base, *va) else {
+                    state.missing.push(name.clone());
+                    state.instances.insert(name, Vec::new());
+                    continue;
+                };
+                let mut rows = Vec::with_capacity(usable as usize);
+                for i in 0..usable {
+                    let at = array_va.checked_add(u64::from(i) * u64::from(layout.stride));
+                    match at.and_then(|a| dump.read(a, layout.stride as usize)) {
+                        Some(bytes) => rows.push(decode_layout(bytes, layout)),
+                        None => {
+                            rows.push(Value::Null);
+                            state.missing.push(format!("{name}[{i}]"));
+                        }
+                    }
+                }
+                state.instances.insert(name, rows);
+            }
         }
     }
 
@@ -323,6 +368,11 @@ layouts:
     fields:
       - {name: x, offset: 0, type: u32, phase: frame, confidence: verified, evidence: test}
       - {name: v, offset: 4, type: f32x3, phase: frame, confidence: inferred, evidence: test}
+  StaticThing:
+    stride: 40
+    fields:
+      - {name: x, offset: 0, type: u32, phase: frame, confidence: verified, evidence: test}
+      - {name: ptrs, offset: 4, type: ptr32x8, phase: frame, confidence: verified, evidence: test}
 instances:
   - kind: pointer_array
     name: things
@@ -337,6 +387,15 @@ instances:
     name: one
     pointer_va: 0x401014
     layout: Thing
+    phase: frame
+    confidence: inferred
+    evidence: test
+  - kind: static_array
+    name: statics
+    va: 0x401200
+    count_va: 0x401030
+    max_count: 2
+    layout: StaticThing
     phase: frame
     confidence: inferred
     evidence: test
@@ -361,6 +420,12 @@ arrays:
         put_u32(&mut data, 0x401004, 0x400810);
         put_u32(&mut data, 0x401010, 2);
         put_u32(&mut data, 0x401014, 0x400800);
+        put_u32(&mut data, 0x401030, 2);
+        put_u32(&mut data, 0x401200, 5);
+        put_u32(&mut data, 0x401204, 0x400800);
+        put_u32(&mut data, 0x401208, 0x400810);
+        put_u32(&mut data, 0x401228, 6);
+        put_u32(&mut data, 0x40122c, 0x401000);
         put_u32(&mut data, 0x400800, 7);
         put_f32(&mut data, 0x400804, 1.5);
         put_f32(&mut data, 0x400808, 2.5);
@@ -416,6 +481,27 @@ arrays:
         assert_eq!(rows[0].get("v").and_then(Value::as_array).unwrap().len(), 3);
         assert_eq!(rows[1].get("x").and_then(Value::as_u64), Some(9));
         assert_eq!(s.instance_objects("one").len(), 1);
+        let statics = s.instance_objects("statics");
+        assert_eq!(statics.len(), 2);
+        assert_eq!(statics[0].get("x").and_then(Value::as_u64), Some(5));
+        assert_eq!(
+            statics[0].get("ptrs").and_then(Value::as_array).unwrap(),
+            &vec![
+                json!(0x400800),
+                json!(0x400810),
+                json!(0),
+                json!(0),
+                json!(0),
+                json!(0),
+                json!(0),
+                json!(0)
+            ]
+        );
+        assert_eq!(statics[1].get("x").and_then(Value::as_u64), Some(6));
+        assert_eq!(
+            statics[1].get("ptrs").and_then(Value::as_array).unwrap()[0],
+            json!(0x401000)
+        );
         assert_eq!(
             s.arrays.get("nums").unwrap(),
             &vec![json!(11), json!(22), json!(33)]

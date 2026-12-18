@@ -48,12 +48,15 @@ pub enum FieldType {
     Ptr32,
     /// Three little-endian f32 values, serialized as a JSON array.
     F32x3,
+    /// Eight little-endian u32 values, serialized as a JSON array.
+    Ptr32x8,
 }
 
 impl FieldType {
     pub const fn size(self) -> usize {
         match self {
             FieldType::F32x3 => 12,
+            FieldType::Ptr32x8 => 32,
             _ => 4,
         }
     }
@@ -142,6 +145,19 @@ pub enum InstanceDef {
         confidence: Confidence,
         evidence: String,
     },
+    /// Fixed inline array of structs at `va`; element count is read from
+    /// `count_va` and clamped to `max_count`. Used for the eight 0x68-byte
+    /// AgentBlock records referenced by Racer+0x5B4.
+    StaticArray {
+        name: String,
+        va: u64,
+        count_va: u64,
+        max_count: u32,
+        layout: String,
+        phase: String,
+        confidence: Confidence,
+        evidence: String,
+    },
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -167,16 +183,17 @@ pub struct SymbolFile {
 impl InstanceDef {
     pub fn name(&self) -> &str {
         match self {
-            InstanceDef::PointerArray { name, .. } | InstanceDef::PointerSingleton { name, .. } => {
-                name
-            }
+            InstanceDef::PointerArray { name, .. }
+            | InstanceDef::PointerSingleton { name, .. }
+            | InstanceDef::StaticArray { name, .. } => name,
         }
     }
 
     pub fn layout(&self) -> &str {
         match self {
             InstanceDef::PointerArray { layout, .. }
-            | InstanceDef::PointerSingleton { layout, .. } => layout,
+            | InstanceDef::PointerSingleton { layout, .. }
+            | InstanceDef::StaticArray { layout, .. } => layout,
         }
     }
 }
@@ -306,6 +323,23 @@ fn validate(file: &SymbolFile) -> Result<()> {
             if *pointers_va < file.ida_image_base {
                 bail!(
                     "instance {} pointer table is below ida_image_base",
+                    inst.name()
+                );
+            }
+        }
+        if let InstanceDef::StaticArray {
+            max_count,
+            va,
+            count_va,
+            ..
+        } = inst
+        {
+            if *max_count == 0 {
+                bail!("instance {} has max_count 0", inst.name());
+            }
+            if *va < file.ida_image_base || *count_va < file.ida_image_base {
+                bail!(
+                    "instance {} static array is below ida_image_base",
                     inst.name()
                 );
             }

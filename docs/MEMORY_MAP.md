@@ -199,9 +199,9 @@ HUD `LAP 1/2` 一致 —— 两个都已加入 YAML scalars）：
 |---|---|---|
 | `dword_7C4CAC` = "最大圈数" | 代码语义来自 sub_402210/sub_4BD440/sub_4C5A30 | pairfinal 读 **0** 而 HUD 显示 `LAP 1/2`，说明此刻还没初始化/另有来源；**不收录**，等发车后的快照再验证 |
 | `dword_7C4CA0 / 7C4CA8 / 7C4CE0` 等赛事配置 | 只在 sub_4C5A30 的代码里见到写/读 | pairfinal 全为 0（起跑格未初始化）；**不收录** |
-| RNG 状态 | `rand_`(0x54CFEC): `1103515245*state+12345`, `(v>>16)&0x7FFF`；`srand_`(0x54D010)；`initrandnext_`(0x54CFE0) 返回 `off_5C5F4C()+12` | 状态在 **per-thread data（TLS）**，扁平 full dump 没有 FS/TEB 线程上下文 → **UNKNOWN，不可从当前 dump 提取**。要在录制器里导出 seed/counter |
+| RNG 状态（**2026-12-18 纠正**） | `rand_`(0x54CFEC): `1103515245*state+12345`, `(v>>16)&0x7FFF`；`initrandnext_`(0x54CFE0) 返回 `off_5C5F4C()+12` | pairfinal **是单线程 CRT**：`dwTlsIndex@0x5C5F48=0xFFFFFFFF`，`off_5C5F4C=0x560AFC` getter → `[0x9EED3C]=0x19FE68` ptd → state `@0x19FE74=0x2ED834F2`（TEB32 0x37F000/tid18940 的栈内）。`tools/memory_recon/dump_rng.py` 已导出 `rng.json/rng_state.bin` 并校验 getter 机器码/TEB。它只是 **dump 时刻** state（full dump 晚于 frame1455）；帧精确 seed 仍需同帧 gstate 导出 |
 | 键盘驾驶输入（steer/throttle/brake） | 目前只验证了光标 (`0x689510/14`, `0x9EDAD0/D4`) 与 DirectInput 设备指针 (`0x689440`)；键盘输入结构未定位 | **UNKNOWN**；下一步从 DirectInput 回调/`control.qfs` 映射追 |
-| AI 决策表 / 对手策略 | `agent_ptr (racer+1460)` 只是指针；`racer_by_slot` 的 rank 是结果不是决策 | **UNKNOWN**；提取器不跟踪堆指针到二级结构 |
+| AI 决策 / AgentBlock（**2026-12-18 部分解析**） | `racer+0x5B4→AgentBlock[8]`（0x5CB588，stride 0x68）；`dump_state` 的 `instances.racer_agents` 有 8 条，owner/eligible_tick/follower_count/selected 等字段已按反编译写入 YAML；`racer+0x218→RacerInfo[8]` | **layout/字段 verified；active 决策状态仍 partial**：这 8 条在 pairfinal/gstate 全是未接组状态（state=0, followers=0, eligible_tick=640），无法证明中段 AI 行为；UNKNOWN 字段见 AgentBlock 注释 |
 | 单圈计时 / 最佳圈 | `sub_4D5100` 的输入是 1/64 s tick；HUD BEST 1:33.18 在 racer 结构里找不到 5963 tick（93.18×64）→ 很可能来自存档记录而非 racer | **UNKNOWN**（`race.*_tick` 只有赛事时钟） |
 | `hud.scale_106` 的公式 | 见 §3.1 | 值是真的，公式要用调用时的 2880 宽解释；不要直接按 3840 重算 |
 
@@ -402,7 +402,8 @@ renderer/thrash 状态与采样路径），或者让 64 位 host 的静态路径
 
 1. 把 `race.sim_tick/start_tick` 接进引擎的固定 64 Hz tick 时钟（现在是
    `dt` 累积）——需要先让 `.mfs` 记录游戏状态字段才能逐 tick 对。
-2. RNG：给 32 位驱动录制器加 TLS seed/counter 导出（`rand_` 状态）。
+2. RNG：dump-time state 已从 pairfinal 读出（`rng.json`，0x2ED834F2）；剩余是给
+   32 位驱动录制器加同帧 `.mfs.gstate` 的 RNG 导出，得到 frame-exact state。
 3. 单圈计时：在发车后的快照里找 HUD 的 `TIME` 来源并与 `race.time` 对账；
    `best_lap` 需要接存档记录。
 4. 键盘驾驶输入、AI 决策字段：见 §6 的 UNKNOWN 清单。
@@ -546,9 +547,10 @@ laps/speed/road_node/进度/lap_times…）+ CameraPose**（`--check` 保证逐�
   用它跑 `state_bridge` 同样 4 项 strict PASS。
 - `docs/data/pairfinal_state.json`：raw full dump 的语义快照（32 scalars）。
 
-仍未解析（§6 UNKNOWN）：AI 决策字段、键盘驾驶按键缓冲、TLS RNG state、
-GPU-only 纹理（dump 里只有 CPU 可读 shadow）。这些不是 dump 格式的遗漏，而是
-尚无字段级证据，不能瞎填。
+仍未解析（§6 UNKNOWN）：AI 活跃决策状态、键盘驾驶按键缓冲；RNG 已纠正为可解析
+（dump-time，见 [DUMP_COVERAGE.md](DUMP_COVERAGE.md) 的阶段 1 记录）；pairfinal
+的 220 张 CPU shadow 覆盖本帧 79/79 个被使用纹理槽，旧 ready1/零售驱动的 73/76
+缺口是历史输入边界，不能混为一谈。
 
 
 ## 15. 阶段 1：NFS4MEMJ → JSON + BIN（round 11）

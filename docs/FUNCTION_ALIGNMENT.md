@@ -27,6 +27,7 @@
 | `sub_432230` | ambient 逐通道缩放 | `scene::ambient_scale_argb` + `ambient_scale_dump_tests` | pairfinal ambient.r/g/b=100,100,100 → identity；50%→乘半，200%→全255 | verified |
 | `sub_41C850` | 时间限制：limit_tick = start_tick + N | `race.limit_tick` scalar | pairfinal limit=0（起跑格）; 7C4CEC 进公式 | verified（字段） |
 | `sub_4C9C30`（天空部分） | 17 色天空渐变表 `dword_7C84C8`：`palette[0]=hrzSkyTopColor`，`palette[1+i]=palette[16-i]=floor_lerp(hrzSunColor, hrzOppositeSunColor, i/8)`；`dword_7C84D0` 16 色 draw ring | `scene::retail_sky_palette` + `sky_palette_dump_tests` | dump `sky.palette`（17）逐元素相等；`sky.ring` = palette[2..]+[palette[-1]]；`sky.band_scale` 前 16 项全 1.0（第 17 项是未初始化栈值，不入表） | palette verified；函数其余( fog/particles remain partial) |
+| `sub_4013B0` | 初始化 8 个 AgentBlock：`racer+0x5B4=agent`，`agent+0x10=racer`，`agent+0x38= sim_tick+640`（非 replay；replay 时 0） | `docs/memory_symbols.yaml` 的 `AgentBlock` layout + `racer_agents` static_array；`docs/data/*_state.json`；Rust `nfs4-memory` 的 `StaticArray` 提取与 `pairfinal_agent_blocks_match_racers_and_grid_invariants` 测试 | `state.json` 8 条 `racer_agents`：`owner_racer==racer_table[i]`、`racers[i].agent_ptr==0x5CB588+i*0x68`、`eligible_tick=640`；gstate golden 同值；`dump_state --check` 通过 | verified |
 
 ## 算法/引擎侧（用 dump 数值对齐）
 

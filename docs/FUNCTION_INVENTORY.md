@@ -5,6 +5,11 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk），
 > status=verified 只有 16 条（来自 FUNCTION_ALIGNMENT.md 台账）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
+>
+> 2026-12-18 五阶段重设后最新计数：`status.verified = 18`（新增 `sub_4013B0`
+> AgentBlock 初始化，dump 数值断言见 `FUNCTION_ALIGNMENT.md` 与 `racer_agents`
+> 的 Rust 测试），其余 6351 条仍为 untouched；后续以
+> `docs/data/function_inventory.json` 的 summary 为准。
 
 ## 生成
 

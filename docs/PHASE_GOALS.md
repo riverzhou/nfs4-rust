@@ -212,6 +212,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   neither36→20, 一致率0.975694→0.902778, zmean0.165979→0.187714；top WEL4 120→89、
   SHDB17→33、OVR3 19→25、white新top5；probe only WEL4 line6535/6541 z0.947243/0.948060。
   →旧derived camera与旧geometry在错误上相互补偿；保留memory camera，下一轮在其上重新对齐geometry。
+- memory相机下all-ribbon6000：interior counts/一致率/zmean与baseline同(240/16/12/20,
+  0.902778,mean0.187714)；WEL4 top89→88、SHDB33、OVR3 25、ZR01首次top1点(mean0.070202)；
+  probe WEL4 line6535 0.947243 → ZR01 line8487 0.947958 → WEL4 line6541 0.948060，
+  ZR01只差0.000715（旧相机gap0.003012）。正确相机仍支持ZR01几何改善；下一步让WEL4
+  正确让位/补default covered区段。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

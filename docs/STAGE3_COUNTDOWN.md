@@ -1832,6 +1832,15 @@ python tools/memory_recon/rvx_compare.py \
     结论：相机按memory修正后旧geometry的“高一致率”反而下降 → 旧derived camera与旧geometry
     在错误上相互补偿。memory cameras才是正确目标；下一轮必须在这个正确相机下重新做
     geometry对齐（例如ZR01 ribbon、WEL4/gap区、SHDB/mip），不能为指标回退相机。
+  - **在memory相机下重跑all-ribbon6000（验证之前ribbon几何改善在正确相机仍成立）**：
+    条件 `NFS4_ROAD_RIBBON_ALL=1 MARK_START=0 MARK_END=6000` + config countdown_camera。
+    interior counts/一致率/zmean与memory相机baseline完全相同（both240/engine_only16/
+    journal_only12/neither20,0.902778,mean0.187714/max0.442054）；top分布：
+    WEL4 89→**88**，SHDB33、OVR3 25、…，**ZR01首次进入top 1点**(mean0.070202)；
+    probe hits：WEL4 line6535 z0.947243 → **ZR01 line8487 z0.947958** → WEL4 line6541
+    z0.948060，ZR01只差top **0.000715**（memory相机前默认old camera gap为0.003012）。
+    → 正确相机下ZR01 ribbon几何仍使top次序更接近WEL4；下一步在这个正确相机基线上
+    让WEL4正确让位/补default covered区段，不能回到旧相机。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

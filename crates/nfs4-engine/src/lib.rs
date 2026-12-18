@@ -11,8 +11,10 @@ pub mod config;
 pub mod control;
 pub mod fog;
 pub mod input;
+pub mod lighting;
 pub mod projection;
 pub mod scene;
+pub mod sky;
 pub mod standings;
 pub mod timing;
 

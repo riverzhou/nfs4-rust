@@ -10,12 +10,12 @@
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、
 > `sub_52AE40/52AF70` 排位排序/rank 重算、`sub_453FB0` 零售投影/裁界、
 > `sub_4DF4B0/4DF460` gear fallback/step、`sub_43ADC0` 相机 road_node、
-> `sub_4CA350` 雾 region 插值；dump 数值断言见 `FUNCTION_ALIGNMENT.md` 与
-> `nfs4-engine::{input,standings,projection,control,fog,camera_lookup}` 测试）；
+> `sub_4CA350` 雾 region 插值、`sub_4F0240/4F0260` 光照全局拷贝；dump 数值断言见 `FUNCTION_ALIGNMENT.md` 与
+> `nfs4-engine::{input,standings,projection,control,fog,camera_lookup,lighting,sky}` 测试）；
 > `out_of_scope = 751`（lib/thunk，不作游戏函数对齐）；
-> `untouched = 5589`（非 lib/thunk，待后续批次逐条处理）。
+> `untouched = 5587`（非 lib/thunk，待后续批次逐条处理）。
 > 状态解析现在只看 Markdown 表格最后一列，不再把正文中任何含 `verified`
-> 字样的行都算通过；`missing_ledger_names=[]` 证明 29 个台账函数名都能在
+> 字样的行都算通过；`missing_ledger_names=[]` 证明 31 个台账函数名都能在
 > 6369 函数索引中命中。后续以 `docs/data/function_inventory.json` 的 summary 为准。
 
 ## 生成

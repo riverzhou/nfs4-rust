@@ -881,6 +881,25 @@
 | `sub_561714` | 从start读字节到NUL或result==limit为止，返回长度 | `retail_state_ops41.rs::sub_561714` + `string_scans_and_id_scan_match_decompile` | "abc " limit10→3；limit2→2；start1→2 | verified |
 | `sub_561FBC` | 原地ASCII大写至NUL；返回处理数 | `retail_state_ops41.rs::sub_561fbc` + 同上测试 | b"aBc z"→b"ABC z"，返回3 | verified |
 | `sub_563D88` | 从start递增(跳过0)找未占用id：32槽active&&ids==v0碰撞；无→v0 | `retail_state_ops41.rs::sub_563d88` + 同上测试 | active0/1占id1/2→3；start254→wrap1 | verified |
+| `sub_566400` | 12B记录：dword0=FFFFFFFF;word4=0;byte6=0;byte7=127;byte8=64;byte9..11=0；返回0 | `retail_state_ops42.rs::sub_566400` + `strings_and_record_init_match_decompile` | 全字段逐字节(FF,FF,FF,FF,0,0,0,127,64,0,0,0) | verified |
+| `sub_566A8C` | 最多copy a1字节，遇NUL停；返回copy数 | `retail_state_ops42.rs::sub_566a8c` + 同上测试 | count5 "ab xx"→3；count2 "abc"→2 | verified |
+| `sub_566AAC` | 原地lowercase到NUL；返回长度 | `retail_state_ops42.rs::sub_566aac` + 同上测试 | "AbC "→"abc "，ret3 | verified |
+| `sub_566AC0` | 原地uppercase到NUL；返回长度 | `retail_state_ops42.rs::sub_566ac0` + 同上测试 | "aBc "→"ABC "，ret3 | verified |
+| `sub_568110` | a1对f32相加写dest；返回4*a1 | `retail_state_ops42.rs::sub_568110` + `row_sum_64bit_and_words_match_decompile` | [1,2,3,4,5,6]→[3,7,11],ret12 | verified |
+| `sub_568900` | 64位加法(lo/hi)返回(lo,hi) | `retail_state_ops42.rs::sub_568900` + 同上测试 | FFFFFFFF+1→(0,1)；0x12345678/9+0x11111111/8→(0x23456789,17) | verified |
+| `sub_568AE0` | 64位二进制补码取负 | `retail_state_ops42.rs::sub_568ae0` + 同上测试 | (1,0)→(FFFFFFFF,FFFFFFFF)；(0,0)→(0,0) | verified |
+| `sub_56A870` | ASCII hex字符→0..15；非法16 | `retail_state_ops42.rs::sub_56a870` + 同上测试 | 9→9；A→10；f→15；g→16 | verified |
+| `sub_56B7D0` | copy a3个u16从src到out；返回a3 | `retail_state_ops42.rs::sub_56b7d0` + 同上测试 | [10,20,30]→同值，ret3 | verified |
+| `sub_56B8C0` | 4dword行→u16：((d0>>4)\|(d1>>4)<<4\|(d2>>4)<<8\|(d3>>4)<<12) | `retail_state_ops42.rs::sub_56b8c0` + 同上测试 | [0x10,0x20,0x30,0x40]→0x4321 | verified |
+| `sub_570190` | 从src偏移8的5个dword连续copy到out；返回1 | `retail_state_ops42.rs::sub_570190` + 同上测试 | [1..5,6]→out[1..5],ret1 | verified |
+| `sub_574A60` | CRC表更新：初值64490；i=table[(b^i)&FF]^(i>>8)，遍历data | `retail_state_ops42.rs::sub_574a60` + `crc_wrap_colors_scale_and_float_copy_match_decompile` | 空→64490；零表一字节0→0xFB | verified |
+| `sub_576C00` | result=(a2\|(a1&0x80))；result<a1则+128 | `retail_state_ops42.rs::sub_576c00` + 同上测试 | (0x80,0x7F)→0xFF；(0x100,0)→128 | verified |
+| `sub_579E24` | 两色重复填充：d0,1=(a2<<24)\|(a2&FFFF)<<8；d2,3=a3同上 | `retail_state_ops42.rs::sub_579e24` + 同上测试 | a2=12,a3=34→[12001200,12001200,34003400,34003400] | verified |
+| `sub_579F24` | 单色双填充：(a3<<24)\|(a2&FFFF)<<8 | `retail_state_ops42.rs::sub_579f24` + 同上测试 | a2=12,a3=34→[34001200,34001200] | verified |
+| `sub_579FF4` | 同579E24两色重复填充 | `retail_state_ops42.rs::sub_579ff4` + 同上测试 | 输出同[12001200,12001200,34003400,34003400] | verified |
+| `sub_57A0F4` | 同579F24单色双填充 | `retail_state_ops42.rs::sub_57a0f4` + 同上测试 | 输出[34001200,34001200] | verified |
+| `sub_57C7C0` | result==64→a3=a4=a2；>64→(a2*(127-result))>>6写a4；<64→(a2*result)>>6写a3；返回值 | `retail_state_ops42.rs::sub_57c7c0` + 同上测试 | 64/100→(100,100),ret64；100/64→(64,27),ret27；32/64→(32,64),ret32 | verified |
+| `sub_586458` | copy a3个f32；返回a3 | `retail_state_ops42.rs::sub_586458` + 同上测试 | [1,2,3]→同值，ret3 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

@@ -1462,3 +1462,15 @@ scene_overlay/TRF overlay。结果 4K MAE **3.761**，显著劣于逐层 overlay
 在 apply 前 `clear_depth_rect` 仍 3.761（无变化）。推断可能少了原事件流中的
 ClearWindow/SetLogicalRect 等初始化或与 engine 帧背景/深度初值交互，未继续。
 全部实验改动已 `git restore`，重跑官方 stage3 = **0.550** 不变。
+
+
+## round 172：ordered scene_overlay 已含 TRF/OVR125/OVR122 → 去掉提前重复绘制（修 depth 顺序）0.550 → **0.538**
+
+round169 的 scene_overlay 已是全部 common-state draw（含 slot185/186、122、125）并按
+journal draw 号顺序。但 draw_journal_trf 仍先画手写 TRF/OVR122/OVR125 再画
+scene_overlay →这些 draw 被提前。例 draw1699 TRF2 z.977 texel alpha=0（透明却
+zwrite=1）提前写 depth .977；之后 scene_overlay 才画原顺序更早的 draw1256
+(slot112 z.987)，被 depth 拒绝 → (929,773) 一直 148 而不是 gold 62。现在当
+`journal_scene_overlay` 非空时跳过三个特殊手写 loop，只在原顺序循环里画全部
+4882 条 common-state draw（特殊 loop 仅在无 overlay plan 的 fallback 保留）。
+4K **0.550→0.538**；(929,773) 从 (147,148,161) 变为 (62,77,52)=gold。

@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 0.550**（3840×2160；全部 4882 条 common-state scene draw 均为 journal overlay）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 0.538**（3840×2160；ordered 4882-draw scene_overlay 取代提前的特殊 TRF/OVR loop）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -227,3 +227,7 @@ gold 像 alpha 混合，engine 像没混。试 overlay 前 clear_depth 无变化
 
 round 171：尝试全场景 event plan（8054 ops，events0..8043）替代 overlay →
 MAE3.761 变差；clear_depth 无效；已回滚，仍 0.550。
+
+
+round 172：scene_overlay 已含全部 common-state TRF/OVR，去掉提前的重复 loop 以
+保持 journal draw 顺序（修 alpha0 TRF depth 阻挡 draw1256）→0.550→0.538。

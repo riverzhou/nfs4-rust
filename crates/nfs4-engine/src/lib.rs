@@ -6410,39 +6410,45 @@ impl Engine {
             1000.0,
             [0.588_235_3, 0.588_235_3, 0.784_313_7],
         );
-        for (slot, pts, idx) in JOURNAL_TRF_DRAWS {
-            let verts: Vec<Rvx> = pts
-                .iter()
-                .map(|&(x, y, z, rhw, color, u, v)| {
-                    Rvx::new(x * k, y * k, z, rhw, color, u, v)
-                })
-                .collect();
-            self.thrash
-                .set_texture(Some(self.journal_trf_tex[if *slot == 185 { 0 } else { 1 }]));
-            self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
-        }
-        if let Some(ovr) = self.journal_ovr_tex {
-            for (pts, idx) in JOURNAL_OVR_DRAWS {
+        // When the ordered common-state scene_overlay plan is present it already
+        // contains these TRF/OVR/125 draws (all common state) in original draw
+        // order. Drawing them early breaks depth ordering (e.g. TRF alpha0 wrote
+        // depth .977 before earlier draw1256 at z .987 could draw).
+        if self.journal_scene_overlay.is_empty() {
+            for (slot, pts, idx) in JOURNAL_TRF_DRAWS {
                 let verts: Vec<Rvx> = pts
                     .iter()
                     .map(|&(x, y, z, rhw, color, u, v)| {
                         Rvx::new(x * k, y * k, z, rhw, color, u, v)
                     })
                     .collect();
-                self.thrash.set_texture(Some(ovr));
+                self.thrash
+                    .set_texture(Some(self.journal_trf_tex[if *slot == 185 { 0 } else { 1 }]));
                 self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
             }
-        }
-        if let Some(ovr) = self.journal_ovr125_tex {
-            for (pts, idx) in JOURNAL_OVR125_DRAWS {
-                let verts: Vec<Rvx> = pts
-                    .iter()
-                    .map(|&(x, y, z, rhw, color, u, v)| {
-                        Rvx::new(x * k, y * k, z, rhw, color, u, v)
-                    })
-                    .collect();
-                self.thrash.set_texture(Some(ovr));
-                self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
+            if let Some(ovr) = self.journal_ovr_tex {
+                for (pts, idx) in JOURNAL_OVR_DRAWS {
+                    let verts: Vec<Rvx> = pts
+                        .iter()
+                        .map(|&(x, y, z, rhw, color, u, v)| {
+                            Rvx::new(x * k, y * k, z, rhw, color, u, v)
+                        })
+                        .collect();
+                    self.thrash.set_texture(Some(ovr));
+                    self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
+                }
+            }
+            if let Some(ovr) = self.journal_ovr125_tex {
+                for (pts, idx) in JOURNAL_OVR125_DRAWS {
+                    let verts: Vec<Rvx> = pts
+                        .iter()
+                        .map(|&(x, y, z, rhw, color, u, v)| {
+                            Rvx::new(x * k, y * k, z, rhw, color, u, v)
+                        })
+                        .collect();
+                    self.thrash.set_texture(Some(ovr));
+                    self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
+                }
             }
         }
         // Selected journal scene draws exported by journal_scene_overlay.py

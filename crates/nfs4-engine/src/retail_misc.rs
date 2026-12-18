@@ -105,6 +105,11 @@ pub fn clear_823c94_98(d94: &mut u32, d98: &mut u32) {
     *d94 = 0;
 }
 
+/// `sub_41D590`: `dword_7C4CE4 >= 10 && dword_7C4CE4 <= 18`.
+pub fn race_selector_is_10_to_18(value: u32) -> bool {
+    (10..=18).contains(&value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -187,5 +192,15 @@ mod tests {
         let mut d98 = 0x05F4_B40Cu32;
         clear_823c94_98(&mut d94, &mut d98);
         assert_eq!((d94, d98), (0, 0));
+    }
+
+    #[test]
+    fn race_selector_range_matches_sub_41d590() {
+        // pairfinal dword_7C4CE4 = 0 → false.
+        assert!(!race_selector_is_10_to_18(0));
+        assert!(!race_selector_is_10_to_18(9));
+        assert!(race_selector_is_10_to_18(10));
+        assert!(race_selector_is_10_to_18(18));
+        assert!(!race_selector_is_10_to_18(19));
     }
 }

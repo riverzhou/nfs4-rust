@@ -17,7 +17,7 @@
 > 反向 X/Y/Z 旋转矩阵、`sub_54C700` Z 旋转左乘矩阵、`sub_5470E0` 向量批量点积、
 > `sub_546E80/546ED0/546F20/547030` 向量加/减/缩放/cross、`sub_547190` 浮点除法、
 > `sub_49F4B0/4AA050/472060/4B6FE0` 轨道选择/菜单名称、`sub_469530/469550/4EFE80`
-> 空函数与清823c对、`sub_5474D8/54B9B0`
+> 空函数与清823c对、`sub_41D590` race selector范围谓词、`sub_5474D8/54B9B0`
 > 六limb计数器/timer、`sub_547600/547090/547070`
 > 向量长度/归一化/归一化cross、`sub_54B5D8/54B5E4/552100` 全局flag setter、
 > `sub_54B904/54B91C/54B934` 字节lane计数器和slot push、`sub_46C940/481E20` selector XOR/初始化、
@@ -27,9 +27,9 @@
 > `sub_466A20/4DF780` 设备/活动绑定写入；dump 数值断言见 `FUNCTION_ALIGNMENT.md` 与
 > `nfs4-engine::{input,standings,projection,control,fog,camera_lookup,lighting,sky}` 测试）；
 > `out_of_scope = 751`（lib/thunk，不作游戏函数对齐）；
-> `untouched = 5532`（非 lib/thunk，待后续批次逐条处理）。
+> `untouched = 5531`（非 lib/thunk，待后续批次逐条处理）。
 > 状态解析现在只看 Markdown 表格最后一列，不再把正文中任何含 `verified`
-> 字样的行都算通过；`missing_ledger_names=[]` 证明 86 个台账函数名都能在
+> 字样的行都算通过；`missing_ledger_names=[]` 证明 87 个台账函数名都能在
 > 6369 函数索引中命中。后续以 `docs/data/function_inventory.json` 的 summary 为准。
 
 ## 生成

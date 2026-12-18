@@ -724,6 +724,14 @@
 | `sub_526D90` | table[20*a1]=0；返回80*a1 | `retail_state_ops20.rs::sub_526d90` + 同上测试 | a1=2→ret160,table[40]=0 | verified |
 | `sub_52A400` | i<10：dword[58*i]=0,byte[232*i]=0 | `retail_state_ops20.rs::sub_52a400` + 同上测试 | 三采样为0，邻位保持9 | verified |
 | `sub_52C680` | 2→0；4→1；else2 | `retail_state_ops20.rs::sub_52c680` + 同上测试 | 2/4/5→0/1/2 | verified |
+| `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
+| `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
+| `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |
+| `sub_4E9740` | 四字节各自线性插值：((a_byte*a3+(0x10000-a3)*b_byte)>>16)拼回 | `retail_state_ops21.rs::sub_4e9740` + `interpolation_char_normalize_and_string_parsers_match_decompile` | a3=0x10000→a1；0→a2；(0x10203040,0x20304050,0x8000)→0x18283848 | verified |
+| `sub_506D70` | 四f32分量按a3线性插值 | `retail_state_ops21.rs::sub_506d70` + 同上测试 | a=1..4,b=5..8,k.25→2..5 | verified |
+| `sub_507F70` | 非45、非数字/大写，且小写或>=E0→−32 | `retail_state_ops21.rs::sub_507f70` + 同上测试 | a→A,0xE0→0xC0,z→Z,9/Z/-/0xC0保持 | verified |
+| `sub_48E760` | trim后先0x十六进制再十进制，失败0 | `retail_state_ops21.rs::sub_48e760` + 同上测试 | " 0x1F"→31；" -42"→-42；"nope"→0 | verified |
+| `sub_48E7C0` | trim后f32解析，失败0.0 | `retail_state_ops21.rs::sub_48e7c0` + 同上测试 | " 2.5"→2.5；"nope"→0.0 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

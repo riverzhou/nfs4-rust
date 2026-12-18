@@ -1919,6 +1919,22 @@ python tools/memory_recon/rvx_compare.py \
     → MU11和OVR2是多层重叠墙面，只跳MU11不解决extra，只是露出后面的OVR2；
     且跳过MU11会把原本60个MU11顶层点改成GRB1等（coverage counts恰好仍240但top变化）。
     需结合block133 chunk7的原始LOD/可见性整体判断（全关chunk7会丢26个matched点）。
+  - **engine→journal 顶层texture cross-tab + slot内容映射（round63，新线索）**：
+    rvx_compare新增 `engine_journal_pairs`。memory camera+retail depth default 240 both：
+    WEL4→192(ZR01)=79、**MU11→122=56**、MU11→125=4、SHDB→158=24、OVR3→125=18、
+    GRB1→158=6、GRB1→110=6、WEL4→7=5、white→192=4、SHDB→1=4、WEL4→1=4、
+    OVR3→110=4、SHDB→11=3、INF2→114=3、OVR3→158=3、RCS5→186=2、SHDB→192=2等。
+    由journal 64x64/32x32纹理像素内容匹配（MAD）：
+    - journal122(32x32)≈**FSH78 OVR1**（MAD2.281），不是MU11
+    - journal125(64x64)≈**FSH81 OVR4**（MAD3.374）
+    - journal158(32x32)≈**FSH114 SHDD**（MAD1.637）
+    - journal192=FSH151 ZR01（已知）
+    → 在56个both点，engine顶层是MU11、retail顶层是**OVR1**；另有4个journal_only也正是
+    journal top122(OVR1)。即剩余coverage差距很大部分都与 OVR1/MU11墙面层次有关：
+    engine OVR1存在但（un-clipped audit: OVR1 78tris batches309,310, world_y14.90..16.55,
+    screen_z[0.176088,1.000623]）没有在这些点盖过MU11/没覆盖缺的4点。
+    下一步优先检查 OVR1 batches309/310 的几何是否与 retail OVR1 对位（以及MU11与OVR1
+    谁在前），这可能同时消掉 16 engine_only 和 12 journal_only 中的122部分。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

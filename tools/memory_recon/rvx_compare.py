@@ -118,6 +118,7 @@ def main() -> int:
     row_zdiffs = defaultdict(list)
     row_counts = [Counter() for _ in range(a.rows)]
     interior_both_samples = []
+    interior_pairs = Counter()
     interior_engine_only_top = Counter()
     interior_journal_only_top = Counter()
     interior_engine_only_samples = []
@@ -205,6 +206,7 @@ def main() -> int:
                             "z_abs_diff": round(diff, 6),
                         }
                     )
+                    interior_pairs[(str(setex), str(sjtex))] += 1
                 elif s_has_j:
                     interior_counts["journal_only"] += 1
                     row_counts[row]["journal_only"] += 1
@@ -308,6 +310,10 @@ def main() -> int:
             "journal_only_by_texture": interior_journal_only_top.most_common(30),
             "engine_only_samples": interior_engine_only_samples,
             "journal_only_samples": interior_journal_only_samples,
+            "engine_journal_pairs": [
+                {"engine": e, "journal": j, "count": n}
+                for (e, j), n in interior_pairs.most_common(80)
+            ],
         },
     }
     interior_by_engine: dict[str, list[float]] = defaultdict(list)

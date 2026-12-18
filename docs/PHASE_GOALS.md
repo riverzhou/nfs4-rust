@@ -250,6 +250,12 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   counts/both240/engine_only16/journal_only12不变，但engine_only16顶层改由OVR2覆盖
   (同一点)，top MU11 60→0、GRB1 12→43、OVR2新29，linear retail-depth zmean0.018936；
   →只跳MU11不解决extra（露出OVR2）；需整体判断chunk7墙面的原版LOD/可见性。
+- **新线索 OVR1**：rvx_compare新增engine_journal_pairs；memory camera/retail depth下
+  MU11→journal122=56点、MU11→125=4；journal122像素≈FSH78 OVR1(MAD2.281)，
+  journal125≈FSH81 OVR4、journal158≈SHDD、journal192=ZR01。即56个both点engine顶MU11
+  而retail顶OVR1；另4个journal_only也是OVR1。engine OVR1存在78tris(batches309,310,
+  world_y14.90..16.55)但没盖过MU11/缺4点。下一步检查OVR1几何对位与MU11/OVR1前后，
+  可能同时消掉16 engine_only及12 journal_only中的122部分。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

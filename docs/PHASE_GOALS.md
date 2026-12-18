@@ -166,6 +166,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    字段入 golden）；camera slot0 链路得到 road_node1065→fog density49。
    `sub_4F0240/4F0260` 光照全局拷贝已 verified（`lighting.rs` 2 tests）；
    `sub_4CB3E0` 天空带取色核心 partial（`sky.rs` 2 tests，几何调用未移植）。
+   `sub_469170` setstate 缓存与 `sub_46CF80` pending gamma 已 partial
+   （`render_state.rs` 4 tests；key1 缓存差 0xC0、THRASH 外层未闭环）。
    继续对齐天空几何/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
@@ -178,7 +180,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 阶段 | 状态 | 证据 |
 |---|---|---|
 | 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 252 artifacts / 6.46 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring、41 TEB32/线程栈）；仍需非零输入新采样/活跃 AI/剩余 raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory，31 个 verified、6 个输入/平滑/天空 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky 共 33 个数值测试通过；多数 untouched/unknown |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory，31 个 verified、8 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state 共 37 个数值测试通过；多数 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **未完成** | memory replay oracle = 0 差已过；engine 独立路径未验证，旧 0.538 是 overlay 结果 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |

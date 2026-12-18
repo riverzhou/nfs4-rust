@@ -13,6 +13,7 @@ pub mod fog;
 pub mod input;
 pub mod lighting;
 pub mod projection;
+pub mod render_state;
 pub mod scene;
 pub mod sky;
 pub mod standings;

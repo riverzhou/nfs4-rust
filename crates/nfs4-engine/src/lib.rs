@@ -402,6 +402,10 @@ pub struct Engine {
     /// One of SKY.QFS's HD* panoramas - distant hill bands drawn behind the
     /// scene. Off unless asked for; the FRD already supplies hills.
     panorama_texture: Option<Texture>,
+    /// Retail frame-1455 sky panoramas: journal draws 94/95 use SKY.QFS HDC0
+    /// and HDC1 at their exact screen quads (left x1258.6 w596, right x1846.4
+    /// w593.6; y532.6 h411, uv 0..1). Loaded only with NFS4_JOURNAL_SKY.
+    journal_pano: Vec<Texture>,
 
     sfx_scale: f32,
     cull_distance: f32,
@@ -571,6 +575,7 @@ impl Engine {
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok()),
             panorama_texture: None,
+            journal_pano: Vec::new(),
             sfx_scale: 1.0,
             cull_distance: 20000.0,
             max_detail: true,
@@ -2503,6 +2508,53 @@ impl Engine {
                 )?;
                 self.thrash.set_texture(None);
             }
+            // NFS4MEMJ draws 94/95 (textures 197/198 = SKY.QFS HDC0/HDC1):
+            // the two main sky panorama halves over the horizon. These are
+            // skewed 4-vertex trapezoids (not axis-aligned rectangles), so use
+            // the journal's exact per-vertex (x,y,u,v) values.
+            if self.journal_pano.len() == 2 {
+                let k = lh / 2160.0;
+                // Journal baseline at draw 94/95: fog enabled (state 21=1),
+                // type 4=exp, density 1/255, near 0, far 1000, color
+                // (0.5882353,0.5882353,0.7843137). The sky pass above turned
+                // fog off for the gradient; restore the dumped state just for
+                // these pano quads (memory data, not a look-fit).
+                self.thrash.set_fog(
+                    2,
+                    0.003_921_568_9,
+                    0.0,
+                    1000.0,
+                    [0.588_235_3, 0.588_235_3, 0.784_313_7],
+                );
+                let scaled = |pts: [(f32, f32, f32, f32); 4]| {
+                    pts.map(|(x, y, u, v)| {
+                        Rvx::new(x * k, y * k, 0.0, 1.0, 0xFFFF_FFFF, u, v)
+                    })
+                };
+                let idx = [0u32, 1, 2, 0, 2, 3];
+                self.thrash
+                    .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+                self.thrash.set_texture(Some(self.journal_pano[0]));
+                let left = scaled([
+                    (1258.6, 532.6, 0.0, 0.0),
+                    (1852.2, 532.6, 1.0, 0.0),
+                    (1854.6, 943.6, 1.0, 1.0),
+                    (1287.2, 943.6, 0.0, 1.0),
+                ]);
+                self.thrash.draw_mesh(&left, &idx, [1.0; 4])?;
+                self.thrash.set_texture(Some(self.journal_pano[1]));
+                let right = scaled([
+                    (1846.4, 532.6, 0.0, 0.0),
+                    (2440.0, 532.6, 1.0, 0.0),
+                    (2422.0, 943.6, 1.0, 1.0),
+                    (1854.6, 943.6, 0.0, 1.0),
+                ]);
+                self.thrash.draw_mesh(&right, &idx, [1.0; 4])?;
+                self.thrash.set_texture(None);
+                self.thrash
+                    .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+                self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+            }
             self.thrash.state.depth_test = true;
             // The screen-space sky quads draw with depth test off + zwrite on
             // (retail key4=0 keeps 106=1) at z=0, so they wrote nearest depth
@@ -4419,6 +4471,48 @@ impl Engine {
                     Err(e) => log::warn!("panorama upload failed: {e}"),
                 },
                 None => log::warn!("panorama {name} not found in SKY.QFS"),
+            }
+        }
+        // Memory-derived main sky layer: NFS4MEMJ draws 94/95 (textures 197/198
+        // = SKY.QFS HDC0/HDC1 exactly, RGB MAE 0.0) at fixed 4K quads.
+        self.journal_pano.clear();
+        let sky_tex_dir = std::env::var("NFS4_JOURNAL_SKY_TEX").ok();
+        if std::env::var("NFS4_JOURNAL_SKY").is_ok() || sky_tex_dir.is_some() {
+            for (name, slot) in [("HDC0", 197u32), ("HDC1", 198u32)] {
+                if let Some(dir) = sky_tex_dir.as_ref() {
+                    // Driver CPU-shadow pixels (journal_extract). Their alpha
+                    // differs from the FSH decode (alpha means 183/216 vs
+                    // 233/234), so the memory shadow is the faithful source.
+                    let path = std::path::Path::new(dir)
+                        .join(format!("slot_{slot:04}_64x64.png"));
+                    match load_rgba_png(&path) {
+                        Ok((w, h, rgba)) => match self.thrash.alloc_texture(w, h, &rgba) {
+                            Ok(t) => {
+                                log::info!("journal sky pano {name} ({path:?}): {w}x{h}");
+                                self.journal_pano.push(t);
+                            }
+                            Err(e) => log::warn!("journal sky pano {name} upload failed: {e:#}"),
+                        },
+                        Err(e) => log::warn!("journal sky pano {name} {path:?}: {e:#}"),
+                    }
+                    continue;
+                }
+                let img = assets.sky.as_ref().and_then(|s| {
+                    s.images
+                        .iter()
+                        .flatten()
+                        .find(|i| i.name == name && !i.rgba.is_empty())
+                });
+                match img {
+                    Some(i) => match self.thrash.alloc_texture(i.width, i.height, &i.rgba) {
+                        Ok(t) => {
+                            log::info!("journal sky pano {}: {}x{}", i.name, i.width, i.height);
+                            self.journal_pano.push(t);
+                        }
+                        Err(e) => log::warn!("journal sky pano {} upload failed: {e}", i.name),
+                    },
+                    None => log::warn!("journal sky pano {name} not found in SKY.QFS"),
+                }
             }
         }
         let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref(), self.gamma);

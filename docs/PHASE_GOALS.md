@@ -118,3 +118,10 @@ round 148（按用户原则：**内存数据/算法对齐，不用图片对齐**
 发车灯按 journal draw 7394..7403 的精确几何/UV/颜色/slot219+slot21 纹理重建
 （每个灯两个 108 宽镜像 quad；glow 用 preset 104=1 SRC_ALPHA/ONE）。
 4K 回归 MAE 21.831→18.790（atlas+fit）→18.703（+glow）。
+
+
+round 149：按内存数据尝试 main sky pano（journal 94/95 = HDC0/HDC1 斜梯形 + 
+journal shadow alpha）。数据/坐标/纹理都已提取（HDC0/1 α 与 FSH 不同：183 vs 233），
+但当前 sky pass state 下输出过暗（pano 区 16.8→25.5）→ 未启用，默认回 18.703。
+下一步：对齐 THRASH fog/alpha blend/sampler state（内存 baseline: fog type4,
+density 1/255, far1000, color .588/.588/.784）。

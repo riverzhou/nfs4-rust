@@ -1121,3 +1121,29 @@ journal 的灯坐标是 2880 宽局部坐标，渲染到 3840 帧要加 x 偏移
 数据侧验收：画出的 8 个 lamp quad 位置/UV/色与 journal 7395..7402 一一对应；
 glow 与 7403 对应；offset 为内存 event 8640 的 480；不再依赖图像阈值判断对错。
 MAE 由 21.831→18.790（仅 atlas+fit）→**18.703**（+glow），仅作回归记录。
+
+
+## round 149（内存数据对齐尝试，**未启用**）：main sky 的 journal 94/95 画不出正确混合 → 先保留原 sky 路径
+
+按原则只看内存数据。`journal_cover` 显示 pano 区被 `draw 8/9`（sky 渐变）、
+`draw 48/55`（tex205 CLDD）、`draw 94/95` 覆盖。精确数据：
+
+- draw 94：tex 197 = SKY.QFS `HDC0`，**不是矩形而是斜梯形**
+  TL(1258.6,532.6) TR(1852.2,532.6) BR(1854.6,943.6) BL(1287.2,943.6)，
+  uv (0,0),(1,0),(1,1),(0,1)，4K 坐标，z 0.999320
+- draw 95：tex 198 = `HDC1`，TL(1846.4,532.6) TR(2440.0,532.6)
+  BR(2422.0,943.6) BL(1854.6,943.6)，同 uv/z
+- 纹理像素：journal slot197/198 与 FSH HDC0/HDC1 的 RGB 逐像素相等，但
+  **alpha 不相等**（slot197 mean 183 vs FSH 233；slot198 216 vs 234），所以应按
+  journal shadow 的 alpha 用。
+- 已实现 `NFS4_JOURNAL_SKY` / `NFS4_JOURNAL_SKY_TEX`（`journal_pano` 字段 +
+  `draw_mesh` 梯形 + `load_rgba_png` 读取 slot 文件），并按 baseline 恢复
+  draw94/95 时 fog state（state21=1, exp type4, density 1/255, far1000,
+  color 0.588/0.588/0.784）。
+- 但实测用当前 sky pass 状态画这两片后，pano 区域反而更远（16.8→25.5）：
+  输出接近纯深绿纹理，而 retail 像素是被雾/透明混合后的浅色（例：2237,633
+  engine 新=53,63,39 vs retail 127,128,164）。memory 相同几何+纹理+顶点色时
+  仍不一致，说明差异在 **当前 sky pass 的 THRASH state/blend/fog/sampler
+  契约**（不是坐标/UV）。对照试验：显式 set_fog 也不变。
+  → **不能把它当作对齐成果**；默认仍走原 sky 路径（`stage3_countdown_compare.sh`
+  不导出这些 env），4K 回归仍 **18.703**。代码留在 env 后供下轮查 state 对齐。

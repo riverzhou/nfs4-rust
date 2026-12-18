@@ -302,3 +302,7 @@ state706_live=true；baseline visual.flags=36 bit0=0）。4K仍0.538。
 
 round 186：非 common scene draw 2107 条的 state 差异分布：1740仅preset104、257仅
 zwrite106、其余 depth/fog混合；下一步 per-draw state plan。
+
+
+round 187：尝试 all-state 6957-draw scene overlay（per-draw depth/zwrite/preset/fog）
+→ MAE3.198 变差，已回滚，保持0.538。

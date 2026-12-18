@@ -1548,3 +1548,14 @@ extraction：230 artifacts / 5,842,503 B。
 只画了 common-state 4882 条且固定 state preset0/zwrite1/depth1/fog1 255。
 下一步需要支持 per-draw preset/zwrite/depth 的 plan（格式需扩展 JournalSkyDraw
 存 raw state）；这些 draw 是 0.538 残差最可能来源。未改渲染。
+
+
+## round 187：尝试 all-state 6957-draw scene overlay（per-draw depth/zwrite/preset/fog）→ 3.198 变差，回滚
+
+按 round186 的分布把 scene_overlay 扩成全部 6957 条有纹理场景 draw（72 textures），
+draw header 加第 9/10 字段 depth(state4)/zwrite(state106)，preset 存 raw state104；
+引擎 per draw 设 depth_test/zwrite/preset/address/fog density。结果 MAE **3.198**，
+显著差于只重放 4882 common-state 的 0.538（多出的 2075 条里绝大多数是其它 alpha/
+depth 变体，画在已有 engine 场景 + common overlay 上反而破坏遮挡）。已 `git restore`
+三个文件并重生成 common scene_overlay，官方回到 **0.538**。说明“全 scene 变体当
+overlay 叠加”不可行；下一步只能在原顺序的完整 event plan 或正确地重建 state 上做。

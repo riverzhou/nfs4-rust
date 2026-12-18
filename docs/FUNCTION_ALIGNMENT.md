@@ -785,6 +785,11 @@
 | `sub_48E490` | 大小写不敏感stride3表查找→value否则−1 | `retail_state_ops30.rs::sub_48e490` + `string_table_lookups_match_decompile` | "beta"/"BETA"→22；"delta"→−1 | verified |
 | `sub_48E500` | stride4名值表：名匹配且值==a2或1→i否则−1 | `retail_state_ops30.rs::sub_48e500` + 同上测试 | two/a9→−1；two/a3→1；three/a9→2；three/a4→2(value1) | verified |
 | `sub_48E600` | stride3值查找→返回name指针；无→None | `retail_state_ops30.rs::sub_48e600` + 同上测试 | 22→Some("beta")；33→None | verified |
+| `sub_407AA0` | 写12B包：byte0=a2,byte1=0,word2=a3,word4=a5,byte6=a6,dword8=a4 | `retail_state_ops31.rs::sub_407aa0` + `packet_write_scan_and_strcmp_match_decompile` | 0x11/0x2233/0x44556677/0x8899/0xAA逐偏移断言 | verified |
+| `sub_409F60` | i从15且active[8*i]==0循环；value==a2且名不等忽略大小写→out[v7++]=i；返回v7 | `retail_state_ops31.rs::sub_409f60` + 同上测试 | 两个匹配→out[15,16],ret2；大小写同名→0 | verified |
+| `sub_474500` | strcmp(a1,a2)符号 | `retail_state_ops31.rs::sub_474500` + 同上测试 | abc/abc→0；abc/abd→−1；abd/abc→1 | verified |
+| `sub_471F20` | 链表pop：head为0→0；head=next[head]并返回新head | `retail_state_ops31.rs::sub_471f20` + `list_pop_and_time_adjust_match_decompile` | next[0,2,3,0]：1→2→3→0→0 | verified |
+| `sub_4D1240` | field12等于d853A98→改float(d853A98−1)；field8等于d853A9C→改float(d853A9C−1) | `retail_state_ops31.rs::sub_4d1240` + 同上测试 | (5.0,10.0),d10,d5→(4.0,9.0)；再次调用不变 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

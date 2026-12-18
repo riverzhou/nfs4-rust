@@ -43,10 +43,11 @@ HPLAN="build/recon/extracted/pairfinal_phase1/journal/hud_plan.txt"
 if [ -f "$HPLAN" ]; then
   export NFS4_JOURNAL_HUD_PLAN="$HPLAN"
 fi
-# Journal evidence for this frame: the left hillside pixel (700,600) is covered
-# by draws 1695/1699 = texture slots 185/186, which pixel-match TRF1/TRF2
-# (the engine used to skip TRB/TRF backdrops by default). Enable them.
-export NFS4_BACKDROP=1
+# NOTE: journal (700,600) is covered by TRF1/TRF2 (draws 1695/1699). With
+# NFS4_BACKDROP=1 the engine actually draws TRB3/TRB4 there (wrong per journal);
+# NFS4_BACKDROP=1 NFS4_BACKDROP_SKIP=TRB (TRF only) has no effect because the
+# engine TRF mesh does not cover that pixel. Keep backdrops OFF until the TRF
+# geometry is aligned. See STAGE3_COUNTDOWN round 159.
 
 "$BIN" --config configs/state_bridge_grid.yaml --width 3840 --height 2160 --frames 2 \
   --screenshot "$OUT" >/dev/null 2>&1

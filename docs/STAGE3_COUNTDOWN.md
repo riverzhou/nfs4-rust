@@ -1279,3 +1279,20 @@ journal slot 185/186 与 TR0.QFS 的 **TRF1/TRF2** RGB 匹配（MAE 0.9/1.0）�
 在 200m 内跳过）。按内存证据在 `stage3_countdown_compare.sh` 导出
 `NFS4_BACKDROP=1` 后 4K 回归 12.890→**12.875**（增益小：engine 的 GRB1/MU11
 大三角形仍遮住了大部分，下一步要查这些批次为何在 retail 覆盖链里不存在）。
+
+
+## round 159：更正 round158 — `NFS4_BACKDROP=1` 的小增益来自 TRB，不是 journal 的 TRF；已回退
+
+新数据（把 pre/post-clip 顶点边界重新 dump 后核对）：
+- **无 backdrop**：engine CPU clip 后 `(700,600)` 覆盖三角形 **0 个**，像素是天空 (158,161,204)；
+  retail 同点是 (31,34,39)（dark forest）。pre-clip 时该点有大量 GRB1/MU11 三角形，
+  但它们经 CPU clip 后不再覆盖（部分是 preclip 线性 z 估算的假覆盖；实际裁后没有）。
+- **NFS4_BACKDROP=1**：engine 该点覆盖 `TRB3 tr:140` z .997405、`TRB4 tr:141` z .996845；
+  **retail 的覆盖是 `TRF1`(draw1695/slot185) z .979426 与 `TRF2`(draw1699/slot186) z .974550**。
+  → 小增益是把 TRB 画进去了，而 journal 该点没有 TRB；不是对齐了 TRF。
+- 新增 `NFS4_BACKDROP_SKIP`（`track.rs`，prefix 过滤）：`NFS4_BACKDROP=1
+  NFS4_BACKDROP_SKIP=TRB`（只 TRF）实测 **12.8897**，与 backdrop OFF 完全一样 →
+  engine 的 TRF mesh 根本没覆盖该像素（虽然 clip 后有 tr:144 TRF1 28 tris）。
+- 因此 `stage3_countdown_compare.sh` **撤销 NFS4_BACKDROP=1**，默认回到 **12.890**；
+  round158 的“已按 journal 打开 backdrop”结论作废。下一步：查 TRF1/TRF2 的
+  engine 几何为何不在 (700,600) 覆盖（顶点变换/裁减/数据槽位）。

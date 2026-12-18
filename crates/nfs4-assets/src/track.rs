@@ -677,6 +677,11 @@ fn flush_batches(
         {
             continue;
         }
+        if let Ok(skip) = std::env::var("NFS4_BACKDROP_SKIP") {
+            if skip.split(',').any(|p| !p.is_empty() && name.starts_with(p.trim())) {
+                continue;
+            }
+        }
         if let Ok(skip) = std::env::var("NFS4_SKIP_TEX") {
             if name.starts_with(&skip) {
                 continue;

@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 12.875**（3840×2160；+ journal sky/HUD plans + draw6989 state snapshot + TRF backdrop (journal 1695/1699)）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 12.890**（3840×2160；+ journal sky/HUD plans + draw6989 state snapshot；TRF backdrop 未对齐，见 round159）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -166,3 +166,9 @@ round 158：journal_cover (700,600) 的覆盖链显示 retail 用 draw1695/1699 
 slot185/186 TRF1/TRF2（像素匹配），引擎却用 GRB1/MU11。按内存证据在 stage3
 开启 NFS4_BACKDROP=1 → 4K 12.890→12.875。下一步：查 GRB1/MU11 为何不在 retail
 该像素覆盖链（scene batch 选择/裁剪）。
+
+
+round 159（更正158）：NFS4_BACKDROP=1 的增益来自 TRB3/4，而 journal 在 (700,600)
+的覆盖是 TRF1/TRF2（slots185/186）。新增 NFS4_BACKDROP_SKIP；只 TRF 时结果
+= backdrop off (12.8897) → engine TRF 不覆盖该像素（engine clip后为天空 158,161,204
+vs retail 31,34,39）。已从 stage3 脚本撤销 NFS4_BACKDROP，默认 12.890。

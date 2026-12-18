@@ -30,9 +30,9 @@
 > `sub_466A20/4DF780` 设备/活动绑定写入；dump 数值断言见 `FUNCTION_ALIGNMENT.md` 与
 > `nfs4-engine::{input,standings,projection,control,fog,camera_lookup,lighting,sky}` 测试）；
 > `out_of_scope = 751`（lib/thunk，不作游戏函数对齐）；
-> `untouched = 5071`（非 lib/thunk，待后续批次逐条处理）。
+> `untouched = 5037`（非 lib/thunk，待后续批次逐条处理）。
 > 状态解析现在只看 Markdown 表格最后一列，不再把正文中任何含 `verified`
-> 字样的行都算通过；`missing_ledger_names=[]` 证明 547 个台账函数名都能在
+> 字样的行都算通过；`missing_ledger_names=[]` 证明 581 个台账函数名都能在
 > 6369 函数索引中命中。后续以 `docs/data/function_inventory.json` 的 summary 为准。
 
 ## 生成

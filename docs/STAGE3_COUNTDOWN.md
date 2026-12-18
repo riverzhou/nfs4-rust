@@ -1819,6 +1819,19 @@ python tools/memory_recon/rvx_compare.py \
     用VRoad start.forward +固定偏移构造。它会导致所有 screen/rhw/z 对账在近景偏移，
     也解释 ZR01/WEL4 的近邻深度差。下一步优先用 pairfinal/gstate camera pose/basis
     （或恢复 racer 实际 basis）修正 countdown camera，再重跑 RVX 对账。
+  - **已加 `debug.countdown_camera` memory-derived oracle相机并实测（保留开关在config）**：
+    `DebugConfig.countdown_camera: Option<[x,y,z,yaw,pitch,fov_deg]>`，在spawn后apply，
+    与static_cam不同不skip countdown；state_bridge_grid.yaml设为pairfinal CameraPose
+    (-79.74755096,8.62852478,64.19690704, yaw0.94432752,pitch-0.12649675,fov73.47985)。
+    日志确认 override 生效。4K RVX结果（和未override的旧derived camera比）：
+    - interior both245→**240**、engine_only0→**16**、journal_only7→12、neither36→20；
+      一致率0.975694→**0.902778**；z差mean0.165979→**0.187714**/max0.442054
+    - top batch: WEL4 120→**89**(mean0.333559)、MU11 60→60(0.065373)、SHDB17→**33**
+      (0.249469)、OVR3 19→25(0.057206)、GRB1 11→12(0.065518)、white新top5(mean0.154624)
+    - probe引擎hits只剩 **WEL4 line6535 z0.947243、line6541 z0.948060**（ZR01 ribbon没有在probe top）
+    结论：相机按memory修正后旧geometry的“高一致率”反而下降 → 旧derived camera与旧geometry
+    在错误上相互补偿。memory cameras才是正确目标；下一轮必须在这个正确相机下重新做
+    geometry对齐（例如ZR01 ribbon、WEL4/gap区、SHDB/mip），不能为指标回退相机。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

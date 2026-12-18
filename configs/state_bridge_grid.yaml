@@ -29,6 +29,11 @@ render:
   fog_density: 0.0039215686
 debug:
   skip_countdown: false
+  # pairfinal CameraPose[0] (docs/data/pairfinal_state.json, gstate frame1435):
+  # pos, yaw=atan2(forward.x,-forward.z), pitch=asin(forward.y), fov_deg.
+  # Memory-derived oracle override for countdown alignment; keeps the race running.
+  countdown_camera: [-79.74755096, 8.62852478, 64.19690704,
+                     0.94432752, -0.12649675, 73.47985]
   # NFS4GST1 frame1435: racer1..7 arc positions (nearest spline node) are
   # 4929.29, 4943.13, 4956.98, 4970.82, 4984.67, 4998.51, 5013.08; the player's
   # arc is 4915.44 -> exactly +13.85 m per opponent. main.rs used its fallback

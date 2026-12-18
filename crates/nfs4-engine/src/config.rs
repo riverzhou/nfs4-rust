@@ -390,6 +390,10 @@ pub struct DebugConfig {
     pub list_rows: Option<Vec<String>>,
     /// Static camera `[x, y, z, yaw, pitch, fov_deg]` for reference shots.
     pub static_cam: Option<[f32; 6]>,
+    /// Countdown oracle camera `[x, y, z, yaw, pitch, fov_deg]` from a memory
+    /// dump (CameraPose). Unlike static_cam this keeps the countdown/race
+    /// simulation alive and only replaces the derived grid camera pose.
+    pub countdown_camera: Option<[f32; 6]>,
     /// Spawn the car and rivals but do not draw the player car.
     pub hide_car: bool,
     /// Spawn opponents for the HUD but do not draw their cars.

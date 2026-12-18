@@ -579,6 +579,26 @@ fn main() -> Result<()> {
         }
     }
 
+    // Memory-derived countdown camera oracle: applies after spawn's derived
+    // grid camera but keeps the countdown race running (unlike static_cam).
+    if let Some(cam) = cfg.debug.countdown_camera {
+        engine.set_camera_pose(
+            glam::Vec3::new(cam[0], cam[1], cam[2]),
+            cam[3],
+            cam[4],
+            cam[5],
+        );
+        log::info!(
+            "countdown camera override pos [{:.5},{:.5},{:.5}] yaw {:.7} pitch {:.7} fov {:.5}",
+            cam[0],
+            cam[1],
+            cam[2],
+            cam[3],
+            cam[4],
+            cam[5]
+        );
+    }
+
     if let Some(replay) = args.replay.as_deref() {
         match std::fs::read(replay) {
             Ok(data) => match engine.load_ghost(&data) {

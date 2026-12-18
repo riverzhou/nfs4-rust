@@ -207,6 +207,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   pairfinal CameraPose pos(-79.74755,8.62852,64.19691),yaw0.9443275,pitch-0.1264968。
   差pos(+0.0368,-0.5883,+0.0786)≈0.594m、yaw+0.015547rad(0.891°)；fov匹配。
   → 先按dump camera basis修正countdown camera（当前仅VRoad forward+固定偏移），再重跑RVX。
+- 已加 `debug.countdown_camera`（不skip countdown的memory oracle相机）并在state_bridge_grid启用
+  pairfinal CameraPose。4K RVX：interior both245→240, engine_only0→16,journal_only7→12,
+  neither36→20, 一致率0.975694→0.902778, zmean0.165979→0.187714；top WEL4 120→89、
+  SHDB17→33、OVR3 19→25、white新top5；probe only WEL4 line6535/6541 z0.947243/0.948060。
+  →旧derived camera与旧geometry在错误上相互补偿；保留memory camera，下一轮在其上重新对齐geometry。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

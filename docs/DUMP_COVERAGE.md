@@ -476,3 +476,33 @@ Rust `nfs4-engine::fog::retail_fog_state` 对齐 `sub_4CA350` 核心插值：
 - 该扫描不需要线程 API；`full_dump.py` 未写线程元数据 sidecar 的缺口现在由
   这份后处理补齐。TEB 页面本身在 dump 里，但 Agent 报告中提到的线程上下文
   （EIP/ESP）与每线程 TEB 地址表仍未由采集器直接输出，列为下一步。
+
+
+## 阶段 1 动态补样：按键注入得到非零输入快照（inputlive2）
+
+新增 [tools/memory_recon/live_key_capture.py](../tools/memory_recon/live_key_capture.py)：
+复用 `auto_race.py` 进入 HILLS 起跑格后，以 **SendInput scan-code** 按住指定键
+（本次 virtual key 0x57 = W，scan 0x11），等待 2 秒，**按住期间**再次写
+`.trigger` 取下帧 NFS4MEMJ，再 `full_dump.py` 抓完整内存，最后释放键。第一次
+触发结果丢弃，用 `.done` 内容变化确认第二个快照。
+
+本次结果（gitignored）：
+
+- `build/rdc/inputlive2.full.bin`：**722,378,752 B / 825 ranges / 105 modules**，
+  frame 1618 gstate + 同次 NFS4MEMJ；`inputlive2.mfs.done = events=8484 frame=1618`
+- `inputlive2.mfs.gstate` 导出 `inputlive2.state.json`：sim_tick 658/start512；
+  racer0 位置/速度仍为发车格附近（speed_mps≈0.1546），throttle/brake/steer 均 0
+- 非零链：键盘扫描数组 `0x5C3AD0[0x11]=1`（只有这一字节非零）；
+  `0x81AC38 = 00 00 00 07`；`0x8554B0` 玩家0缓存原始 dword = **0x07000000**
+  （byte0 flags=7）；`inputlive2.mfs.gstate` 内同刻 `0x81AC38`/缓存也是 07；
+  `input.json`（inputlive2）:`keyboard_scan_nonzero_bytes=1`, `player0.flags_u8=7`,
+  `ring_cursor_before_increment=410`（写索引 27）
+- 解码器核对：活动绑定 slot12 raw `0x57001104` low-byte kind4 scan0x11
+  → `decode_driver_input` 返回 `DecodedInput{steer:0,throttle:0,brake:0,flags:7}`，
+  `requested_controls` 置 `gear7_flag=true`；Rust 测试
+  `nonzero_live_scan_0x11_sets_gear7_and_matches_inputlive2_dump` 固定该 dump 数值。
+
+**边界**：W/scan0x11 在本次 active15 绑定里落到 flags gear7 事件，不是轴油门/转向；
+因此本次动态样本闭环了「扫描码→DECODED flags→8554B0 缓存→gstate」的非零链，
+但 **非零 steer/throttle/brake 的模拟轴→平滑→车态链仍未采样**。需要按键选择实际
+轴/方向键绑定或手柄轴后再补一份动态样本，不能从本次样本伪造。

@@ -70,6 +70,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
       0x682B84、19/15 项绑定表、`0x81AC38` 4B 解码结果、`0x8554B0` 8×4B 缓存、
       racer0 16 个输入字段；`input.json` + 9 个 BIN + golden/测试已落地。并纠正
       0x689440 是鼠标、control.qfs 是 FSH 图集。**未证非零输入逐帧过渡**，需新采样。
+- [x] **驾驶输入（动态键盘样本）**：新增 `live_key_capture.py`；SendInput scan0x11
+      (W) 按住期间抓同帧 `inputlive2`：full 722,378,752 B/825 ranges/105 modules，
+      gstate frame1618；键盘 `0x5C3AD0[0x11]=1`、`0x81AC38=00000007`、
+      `0x8554B0` 玩家0缓存=0x07000000；Rust 解码测试得到 flags7→gear7_flag。
+      注意 scan0x11 本次绑定落在 flags/gear7，不是模拟轴。
+- [ ] **驾驶输入（非零模拟量）**：尚未采到非零 steer/throttle/brake 的轴/方向键
+      样本与平滑→车态数值链；需要按键选择真实轴绑定或手柄轴后再抓一份动态样本。
 - [x] **RNG（纠正旧 TLS 结论）**：pairfinal 是单线程 CRT；`dwTlsIndex=-1`，
       getter 0x560AFC→ptd 0x19FE68→state `0x19FE74=0x2ED834F2`，next
       `0x375C7743/rand 0x375C`；`dump_rng.py` 导出 `rng.json/rng_state.bin` 并校验
@@ -162,7 +169,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    5585 untouched / 751 out_of_scope）；继续逐批升级。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
-   菜单求值 partial（`input.rs` 10 个测试）；`sub_4DF4B0/4DF460` gear fallback/step
+   菜单求值 partial（`input.rs` 11 个测试，含 inputlive2 非零 flags 动态样本）；
+   `sub_4DF4B0/4DF460` gear fallback/step
    已对齐，`sub_466A20/4DF780` 设备/活动绑定写入已验证，`sub_460A90` 请求字段映射已 partial；
    并完成 `sub_52AE40`/`sub_52AF70` 排位 comparator + rank 重算（`standings.rs`）
    和 `sub_453FB0` 零售投影/裁界（`projection.rs`）；`sub_4FEB60` 的平滑核心与
@@ -187,8 +195,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 252 artifacts / 6.46 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring、41 TEB32/线程栈）；仍需非零输入新采样/活跃 AI/剩余 raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory，33 个 verified、8 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state 共 38 个数值测试通过；多数 untouched/unknown |
+| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 252 artifacts / 6.46 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring、41 TEB32/线程栈）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory，33 个 verified、8 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state 共 39 个数值测试通过；多数 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **未完成** | memory replay oracle = 0 差已过；engine 独立路径未验证，旧 0.538 是 overlay 结果 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |

@@ -685,4 +685,49 @@ mod tests {
         store_active_binding(&mut active, 0, 0x4000_0004, &mut devices);
         assert_eq!(devices, [0, 5]); // keyboard kind 4 never registers a device
     }
+
+    #[test]
+    fn nonzero_live_scan_0x11_sets_gear7_and_matches_inputlive2_dump() {
+        // inputlive2.full.bin / inputlive2.mfs.gstate frame 1618: holding
+        // scan 0x11 gives 0x81AC38 = 00 00 00 07 and cache[0] = 0x07000000.
+        let active = [
+            0x007F_0001,
+            0x0080_FF01,
+            0x017F_0001,
+            0x0180_FF01,
+            0x0000_0002,
+            0x0000_0402,
+            0x4E00_3104,
+            0x0000_0502,
+            0x0000_0202,
+            0x0000_0302,
+            0x0000_0702,
+            0x0000_0602,
+            0x5700_1104,
+            0x4A00_2404,
+            0x4B00_2504,
+        ];
+        let axes = [32767i32; 8];
+        let buttons = [0u8; 132];
+        let mut keyboard = [0u8; 128];
+        keyboard[0x11] = 1;
+        let mut pending = true;
+        let decoded =
+            decode_driver_input(&active, &axes, &buttons, &keyboard, &mut pending).unwrap();
+        assert_eq!(
+            decoded,
+            DecodedInput {
+                steer: 0,
+                throttle: 0,
+                brake: 0,
+                flags: 0x07
+            }
+        );
+        assert_eq!(decoded.to_bytes(), [0, 0, 0, 0x07]);
+        assert!(!pending);
+        let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
+        let r = requested_controls(decoded, &identity, 0);
+        assert!(r.gear7_flag);
+        assert!(!r.gear1_flag && !r.gear6_flag && !r.gear8_flag && !r.gear9_flag);
+    }
 }

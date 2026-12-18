@@ -161,3 +161,17 @@ stream.bin 全 152,424 个 vertex float32 检查：`%.6f` round-trip 后有 **64
 `draw_journal_trf` 开头也显式 `set_alpha_test(0,0)`：journal baseline
 `alpha_test=false, alpha_func=5, alpha_ref=0`，避免继承 engine 上一 batch 的
 alpha-test；4K 仍 0.538。
+
+
+## round 177：plan 往返不变量检查器 `journal_plan_check.py`
+
+新增 `tools/memory_recon/journal_plan_check.py`（`extract_memory_dump.sh` 每次导出后自动运行）：
+- 对 `sky_plan.txt`（100 draws）与 `scene_overlay.txt`（4882 draws）逐 draw 比对
+  `stream.bin`：nv/ni、每个顶点解析后的 x,y,z,rhw,u,v **f32 位逐一相等**，
+  u32 颜色相等，indices 逐个相等；计划里的 texture 文件存在。
+- 校验 sky_plan 正好是 draw 0..99 顺序；scene_overlay draw 集合 == drawlist 里
+  `<6989`、texture 非空、state 全匹配通用 scene state 的 draw 集合（字符串按
+  draw 顺序一致）。
+- 运行输出：`plan check: sky draws=100 scene_overlay draws=4882 all vertex
+  f32/color/index values bit-exact to stream.bin; sets match drawlist`。
+- 全量重跑 `extract_memory_dump.sh` exit0：230 artifacts / 5,767,666 B 不变。

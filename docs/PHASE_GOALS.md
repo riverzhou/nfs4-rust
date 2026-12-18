@@ -250,3 +250,8 @@ round 175（阶段4开始）：运行 check_reference_metrics.sh 得旧期望全
 round 176：重跑 memory_replay gate =3 PASS MAE0 rgb_exact；reference metrics新基线
 55.326/46.500/48.238 gate exit0，并写 REFERENCE_ACCEPTANCE 核对记录（非观感通过）。
 stage3 保持0.538。
+
+
+round 177：新增 journal_plan_check.py 并接入 extraction：sky_plan 100 draws/
+scene_overlay 4882 draws 的每个 f32 顶点/色/indices 与 stream.bin 位级相等，draw 集合
+与 drawlist 一致；extract exit0 230 artifacts / 5,767,666 B。

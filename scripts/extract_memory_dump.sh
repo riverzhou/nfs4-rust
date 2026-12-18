@@ -27,6 +27,7 @@ python tools/memory_recon/journal_drawlist.py "$OUT/journal" >/dev/null
 python tools/memory_recon/journal_sky_plan.py "$OUT/journal" >/dev/null
 python tools/memory_recon/journal_event_plan.py "$OUT/journal" >/dev/null
 python tools/memory_recon/journal_scene_overlay.py "$OUT/journal" >/dev/null
+python tools/memory_recon/journal_plan_check.py "$OUT/journal"
 
 python - "$DUMP" "$OUT" <<'PY'
 import hashlib, json, os, sys

@@ -1602,6 +1602,13 @@ python tools/memory_recon/rvx_compare.py \
   - 因此下一步必须先把引擎 immediate sky/HUD 的 Rvx/覆盖也加入同口径比较，或
     按固定顶/底带分类隔离，不能直接把 MU11/WEL4 从 scene 删掉；剩余双方都覆盖
     245 点的最浅 z 差（mean0.166）才是 scene 深度/状态选择的核心差异。
+  - **剔除顶/底屏幕带后的 scene 覆盖（新，`scene_interior_excluding_bands`）**：
+    按已记录的固定横带 `band_top=120`、`band_bottom=2040`，去掉最上/最下两行后
+    剩 **288 点**：both=245、neither=36、journal_only=7、**engine_only=0** →
+    覆盖率一致率 **0.975694**。这确认 48 个 engine-only 全部落在被 HUD/黑色带遮挡
+    的顶/底带；在真正 playfield 内 engine scene 没有额外覆盖（只剩 7 个 journal
+    scene 点 engine 没覆盖）。因此下一优先级从“修覆盖”转为 **245 点最浅 z 差
+    mean0.166** 的深度/状态选择定位。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

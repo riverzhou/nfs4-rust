@@ -138,6 +138,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   已按 batch 归因：MU11=24 全部顶行 y77.14、WEL4=24 全部底行 y2082.86（顶/底
   屏幕横带区域，需先补 immediate sky/HUD 到同口径比较）。这是阶段 4 的无图像
   数值诊断，不是通过门槛。
+- 进一步剔除固定顶/底屏幕带（band_top=120、band_bottom=2040）后的 playfield
+  scene 覆盖：288 点中 both245/neither36/journal_only7/**engine_only0**，一致率
+  **0.975694**；48 个 engine-only 全在横带内。剩余首要差异是 245 both 点的最浅
+  z 差（mean0.166/最大0.383）与 7 个 journal-only 场景点。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

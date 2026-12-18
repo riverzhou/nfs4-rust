@@ -86,6 +86,8 @@ def main() -> int:
     )
     ap.add_argument("--cols", type=int, default=24)
     ap.add_argument("--rows", type=int, default=14)
+    ap.add_argument("--band-top", type=int, default=120)
+    ap.add_argument("--band-bottom", type=int, default=2040)
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
 
@@ -99,6 +101,9 @@ def main() -> int:
     scene_top = Counter()
     scene_engine_top = Counter()
     scene_engine_only_top = Counter()
+    interior_counts = Counter()
+    interior_zdiffs = []
+    interior_total = 0
     zdiffs = []
     scene_zdiffs = []
     samples = []
@@ -162,6 +167,19 @@ def main() -> int:
                     )
             else:
                 scene_counts["neither"] += 1
+            if a.band_top <= y < a.band_bottom:
+                interior_total += 1
+                if s_has_j and s_has_e:
+                    interior_counts["both"] += 1
+                    sjz, _, _ = min(shits, key=lambda t: t[0])
+                    sez, _, _ = min(ehits, key=lambda t: t[0])
+                    interior_zdiffs.append(abs(sjz - sez))
+                elif s_has_j:
+                    interior_counts["journal_only"] += 1
+                elif s_has_e:
+                    interior_counts["engine_only"] += 1
+                else:
+                    interior_counts["neither"] += 1
 
     report = {
         "schema": 1,
@@ -198,6 +216,22 @@ def main() -> int:
             "top_engine_textures_in_both": scene_engine_top.most_common(20),
             "engine_only_by_texture": scene_engine_only_top.most_common(30),
             "engine_only_samples": engine_only_samples,
+        },
+        "scene_interior_excluding_bands": {
+            "band_top": a.band_top,
+            "band_bottom": a.band_bottom,
+            "points": interior_total,
+            "counts": dict(interior_counts),
+            "coverage_agreement": round(
+                (interior_counts["both"] + interior_counts["neither"]) / interior_total, 6
+            ),
+            "both_z_abs_diff": {
+                "count": len(interior_zdiffs),
+                "mean": round(sum(interior_zdiffs) / len(interior_zdiffs), 6)
+                if interior_zdiffs
+                else None,
+                "max": round(max(interior_zdiffs), 6) if interior_zdiffs else None,
+            },
         },
     }
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"

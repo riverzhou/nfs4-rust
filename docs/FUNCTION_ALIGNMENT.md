@@ -385,6 +385,52 @@
 | `sub_55AF80` | ++dword_5C596C | `retail_state_ops4.rs::sub_55af80` + 同上测试 | 0xFFFFFFFF→0 | verified |
 | `sub_55AF90` | dword_9EDA8C!=0或dword_5C5970!=0 | `retail_state_ops4.rs::sub_55af90` + 同上测试 | (1,0)/(0,1)→true；(0,0)→false | verified |
 | `sub_55AFB0` | 返回(u8)byte_9EDAB3 | `retail_state_ops4.rs::sub_55afb0` + 同上测试 | 0x34→0x34 | verified |
+| `nullsub_3` | 空函数（body仅`;`） | `retail_state_ops5.rs::nullsub_3` + `stubs_constant_returns_and_getter_batch_match_decompile` | 调用无副作用 | verified |
+| `nullsub_4` | 空函数（body仅`;`） | `retail_state_ops5.rs::nullsub_4` + `stubs_constant_returns_and_getter_batch_match_decompile` | 调用无副作用 | verified |
+| `nullsub_5` | 空函数（body仅`;`） | `retail_state_ops5.rs::nullsub_5` + `stubs_constant_returns_and_getter_batch_match_decompile` | 调用无副作用 | verified |
+| `nullsub_6` | 空函数（body仅`;`） | `retail_state_ops5.rs::nullsub_6` + `stubs_constant_returns_and_getter_batch_match_decompile` | 调用无副作用 | verified |
+| `nullsub_7` | 空函数（body仅`;`） | `retail_state_ops5.rs::nullsub_7` + `stubs_constant_returns_and_getter_batch_match_decompile` | 调用无副作用 | verified |
+| `nullsub_8` | 空函数（body仅`;`） | `retail_state_ops5.rs::nullsub_8` + `stubs_constant_returns_and_getter_batch_match_decompile` | 调用无副作用 | verified |
+| `nullsub_9` | 空函数（body仅`;`） | `retail_state_ops5.rs::nullsub_9` + `stubs_constant_returns_and_getter_batch_match_decompile` | 调用无副作用 | verified |
+| `nullsub_10` | 空函数（body仅`;`） | `retail_state_ops5.rs::nullsub_10` + `stubs_constant_returns_and_getter_batch_match_decompile` | 调用无副作用 | verified |
+| `nullsub_15` | 空函数（body仅`;`） | `retail_state_ops5.rs::nullsub_15` + `stubs_constant_returns_and_getter_batch_match_decompile` | 调用无副作用 | verified |
+| `nullsub_17` | 空函数（body仅`;`） | `retail_state_ops5.rs::nullsub_17` + `stubs_constant_returns_and_getter_batch_match_decompile` | 调用无副作用 | verified |
+| `sub_5611A0` | 常量返回0 | `retail_state_ops5.rs::sub_5611a0` + 同上测试 | 返回0 | verified |
+| `sub_561FDC` | 常量返回0 | `retail_state_ops5.rs::sub_561fdc` + 同上测试 | 返回0 | verified |
+| `sub_564700` | 常量返回0 | `retail_state_ops5.rs::sub_564700` + 同上测试 | 返回0 | verified |
+| `sub_568570` | 常量返回0 | `retail_state_ops5.rs::sub_568570` + 同上测试 | 返回0 | verified |
+| `sub_570780` | 常量返回0 | `retail_state_ops5.rs::sub_570780` + 同上测试 | 返回0 | verified |
+| `sub_57C5F0` | 常量返回0 | `retail_state_ops5.rs::sub_57c5f0` + 同上测试 | 返回0 | verified |
+| `sub_589904` | 常量返回0 | `retail_state_ops5.rs::sub_589904` + 同上测试 | 返回0 | verified |
+| `sub_5646F0` | 常量返回1000 | `retail_state_ops5.rs::sub_5646f0` + 同上测试 | 返回1000 | verified |
+| `sub_573D40` | 常量返回8 | `retail_state_ops5.rs::sub_573d40` + 同上测试 | 返回8 | verified |
+| `sub_55AFF0` | getter原样返回传入值 | `retail_state_ops5.rs::sub_55aff0` + 同上测试 | 传入值原样返回 | verified |
+| `sub_564680` | getter原样返回传入值 | `retail_state_ops5.rs::sub_564680` + 同上测试 | 传入值原样返回 | verified |
+| `sub_573D30` | getter原样返回传入值 | `retail_state_ops5.rs::sub_573d30` + 同上测试 | 传入值原样返回 | verified |
+| `sub_5771C0` | getter原样返回传入值 | `retail_state_ops5.rs::sub_5771c0` + 同上测试 | 传入值原样返回 | verified |
+| `sub_5831D0` | getter原样返回传入值 | `retail_state_ops5.rs::sub_5831d0` + 同上测试 | 传入值原样返回 | verified |
+| `sub_583C80` | getter原样返回传入值 | `retail_state_ops5.rs::sub_583c80` + 同上测试 | 传入值原样返回 | verified |
+| `sub_5847F0` | getter原样返回传入值 | `retail_state_ops5.rs::sub_5847f0` + 同上测试 | 传入值原样返回 | verified |
+| `sub_5852D0` | getter原样返回传入值 | `retail_state_ops5.rs::sub_5852d0` + 同上测试 | 传入值原样返回 | verified |
+| `sub_585E90` | getter原样返回传入值 | `retail_state_ops5.rs::sub_585e90` + 同上测试 | 传入值原样返回 | verified |
+| `sub_586450` | getter原样返回传入值 | `retail_state_ops5.rs::sub_586450` + 同上测试 | 传入值原样返回 | verified |
+| `sub_587650` | getter原样返回传入值 | `retail_state_ops5.rs::sub_587650` + 同上测试 | 传入值原样返回 | verified |
+| `sub_587A50` | getter原样返回传入值 | `retail_state_ops5.rs::sub_587a50` + 同上测试 | 传入值原样返回 | verified |
+| `sub_55B170` | a1&4 | `retail_state_ops5.rs::sub_55b170` + `masks_arithmetic_tables_and_counters_match_decompile` | 0xF→4；0x2→0 | verified |
+| `sub_55C9E0` | ++dword_9EDAE0 | `retail_state_ops5.rs::sub_55c9e0` + 同上测试 | 0xFFFFFFFF→0 | verified |
+| `sub_55C9F0` | --dword_9EDAE0 | `retail_state_ops5.rs::sub_55c9f0` + 同上测试 | 0→0xFFFFFFFF | verified |
+| `sub_55CEC0` | ((field4>>5)&0xFFFFFF)\|((u8)byte17<<24) | `retail_state_ops5.rs::sub_55cec0` + 同上测试 | field4=0x12345678,byte17=0xAB→0xAB91A2B3 | verified |
+| `sub_55CEE0` | a2==field4 | `retail_state_ops5.rs::sub_55cee0` + 同上测试 | 5/5→true；5/6→false | verified |
+| `sub_564580` | dword_9F0348=result并返回 | `retail_state_ops5.rs::sub_564580` + 同上测试 | 0xCC→写回并返回 | verified |
+| `sub_565DBF` | a1==2 | `retail_state_ops5.rs::sub_565dbf` + 同上测试 | 2→true；1→false | verified |
+| `sub_565DF0` | 12*a1+52 | `retail_state_ops5.rs::sub_565df0` + 同上测试 | 0→52；3→88 | verified |
+| `sub_56CA30` | value&2 | `retail_state_ops5.rs::sub_56ca30` + 同上测试 | 0xFFFFFFFF→2 | verified |
+| `sub_56CA40` | value&4 | `retail_state_ops5.rs::sub_56ca40` + 同上测试 | 0xFFFFFFFF→4 | verified |
+| `sub_570370` | field36=a2；返回1 | `retail_state_ops5.rs::sub_570370` + 同上测试 | 0x1234→写入,ret1 | verified |
+| `sub_5759B0` | a1<16且table[a1]!=0 | `retail_state_ops5.rs::sub_5759b0` + 同上测试 | idx0 val1→true；idx1 val0→false；16→false | verified |
+| `sub_57B6C0` | field4=a2；返回0 | `retail_state_ops5.rs::sub_57b6c0` + 同上测试 | 7→写入,ret0 | verified |
+| `sub_57B810` | field4=a2；返回0 | `retail_state_ops5.rs::sub_57b810` + 同上测试 | 8→写入,ret0 | verified |
+| `sub_56C9D0` | 32..=127→table[result]否则result | `retail_state_ops5.rs::sub_56c9d0` + 同上测试 | table[i]=i+1000：32→1032,127→1127,31→31,128→128 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

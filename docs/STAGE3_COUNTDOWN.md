@@ -1844,7 +1844,10 @@ python tools/memory_recon/rvx_compare.py \
   - **memory camera 下改比 rhw（消除 near/far 深度比例）——几何其实已大幅对齐**：
     用 `NFS4_CLIPPED_RVX_RHW=1` 导出 clipped Rvx.rhw，对 memory camera 默认（gap-only）
     的240个 interior both 顶层hit 插值rhw后与journal顶层rhw比：
-    mean abs diff **0.020080**、max **0.041648**；旧derived camera同口径为
+    新工具 [tools/memory_recon/rvx_rhw_compare.py](../tools/memory_recon/rvx_rhw_compare.py)
+    直接读 trailing rhw列并输出同一组 rhw/z_retail 指标（本次复跑 both=240,
+    **rhw mean0.020080/max0.041648**, zret mean0.016064/max0.033318）；
+    旧derived camera同口径为
     mean0.169650/max0.559464（改善8.4倍）。
     按engine顶层batch：WEL4 89点 mean0.0317/max0.0416、SHDB33点0.0338/0.0416、
     MU11 60点0.0052/0.0325、OVR3 25点0.0050/0.0287、GRB1 12点0.0246/0.0345、

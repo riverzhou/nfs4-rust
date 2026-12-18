@@ -10029,22 +10029,7 @@ fn add_road_surface(
     if vroad.len() < 2 {
         return;
     }
-    let snap_y = |p: glam::Vec3| -> f32 {
-        let mut best = f32::MAX;
-        let mut y = p.y;
-        for q in road_pts {
-            let d = (q[0] - p.x).powi(2) + (q[2] - p.z).powi(2);
-            if d < best {
-                best = d;
-                y = q[1];
-            }
-        }
-        if best.sqrt() < 7.0 {
-            y - 0.02
-        } else {
-            p.y - 0.02
-        }
-    };
+    let _ = road_pts; // midpoint rows use the interpolated VRoad height directly
     let mut arc = vec![0.0f32; vroad.len()];
     for i in 1..vroad.len() {
         let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);
@@ -10055,20 +10040,28 @@ fn add_road_surface(
     let half = 4.5f32;
     let mut seg = 0u32;
     let fill_all = std::env::var("NFS4_ROAD_RIBBON_ALL").is_ok();
+    // Journal-inverted ZR01 vertices put procedural road rows at t≈0.522 of
+    // each VRoad segment (median over 314 centerline vertices), lateral
+    // 0/±4.5m, with y equal to the interpolated VRoad centerline (dy≈0).
+    let row_t = 0.522f32;
+    let mut prev_row: Option<u32> = None;
     for i in 1..vroad.len() {
-        if arc[i] < min_arc
-            || arc[i] > max_arc
+        let s = arc[i - 1] + (arc[i] - arc[i - 1]) * row_t;
+        if s < min_arc
+            || s > max_arc
             || (!fill_all && (covered[i] || covered[i - 1]))
         {
+            prev_row = None;
             continue;
         }
         let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);
         let b = glam::Vec3::from_array(vroad[i].ref_pt);
+        let centre = a.lerp(b, row_t);
         let jitter = (seg.wrapping_mul(37) % 7) as i32 - 3;
         seg += 1;
         let under_roof = roof
             .iter()
-            .any(|r| (r.x - a.x).abs() < 12.0 && (r.z - a.z).abs() < 12.0 && r.y > a.y + 2.0);
+            .any(|r| (r.x - centre.x).abs() < 12.0 && (r.z - centre.z).abs() < 12.0 && r.y > centre.y + 2.0);
         // Tunnel interiors are lit by the tunnel fill, so lift the asphalt
         // there; outdoors keep the neutral grey.
         let base = if under_roof {
@@ -10081,19 +10074,18 @@ fn add_road_surface(
             | (((base[1] + jitter).clamp(0, 255) as u32) << 8)
             | ((base[2] + jitter).clamp(0, 255) as u32);
         let r0 = glam::Vec3::from_array(vroad[i - 1].right).normalize_or_zero();
-        let r = glam::Vec3::from_array(vroad[i].right).normalize_or_zero();
-        let v0 = arc[i - 1] / 2.5;
-        let v1 = arc[i] / 2.5;
+        let r1 = glam::Vec3::from_array(vroad[i].right).normalize_or_zero();
+        let r = r0.lerp(r1, row_t).normalize_or_zero();
+        let v = s / 2.5;
         // The wall fields are 11.8..19.7 m on HILLS (barrier distances), not
         // the road half width; inverted journal ZR01 edge vertices sit at
         // lateral +/-4.5 m from the VRoad centreline.
-        let pts = [a - r0 * half, a + r0 * half, b + r * half, b - r * half];
-        let uvs = [[0.0, v0], [2.0, v0], [2.0, v1], [0.0, v1]];
-        for (pos, uv) in pts.iter().zip(uvs) {
-            let mut p = *pos;
-            p.y = snap_y(p);
+        let pts = [centre - r * half, centre + r * half];
+        let uvs = [[0.0, v], [2.0, v]];
+        let start = mesh.vertices.len() as u32;
+        for (pos, uv) in pts.into_iter().zip(uvs) {
             mesh.vertices.push(SceneVertex {
-                position: p,
+                position: pos,
                 normal: glam::Vec3::Y,
                 uv,
                 color,
@@ -10101,8 +10093,10 @@ fn add_road_surface(
                 unlit: false,
             });
         }
-        let start = mesh.vertices.len() as u32 - 4;
-        indices.extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+        if let Some(prev) = prev_row {
+            indices.extend_from_slice(&[prev, prev + 1, start + 1, prev, start + 1, start]);
+        }
+        prev_row = Some(start);
     }
     if indices.is_empty() {
         return;

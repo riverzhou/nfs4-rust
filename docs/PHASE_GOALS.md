@@ -196,6 +196,12 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   z差mean0.165925；probe ZR01 z0.927576仍输WEL4 0.888541。剩余主要是ribbon顶点
   y=6.783(snap_y到WEL4-0.02)比journal target y7.308/6.790低约0.5m，下一步改
   ribbon高度为vroad ref高度/插值再核对剩余横向偏移。
+- 已实现VRoad段中点行 `row_t=0.522`（314个journal中心线顶点t中位0.5203，lateral
+  0/±4.55，dy≈0）：half4.5、right/y线性插值、删除snap_y。all-ribbon6000结果：
+  6522 ZR01 verts/2178 unique，前两journal原顶点target距离0.531/0.120m；ZR01 top6点
+  z差mean0.063241；probe排序 WEL4 0.888541 → ZR01 0.891553 → WEL4 0.891624，
+  ZR01只差0.003012。默认gap-only仍不新增probe覆盖；下一步让WEL4正确让位/补covered区
+  procedural rows。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

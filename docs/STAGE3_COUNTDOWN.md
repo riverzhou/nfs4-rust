@@ -1788,6 +1788,24 @@ python tools/memory_recon/rvx_compare.py \
     半宽方向正确但未闭环：engine ribbon顶点 y=6.783（来自snap_y到最近WEL4顶点-0.02）
     与journal target y=7.308/6.790差约0.5m；下一步改road ribbon高度为vroad ref
     高度/插值（目前snap_y会拉低），再核对剩余横向/沿路偏移。
+  - **实现 VRoad 段中点行（row_t=0.522，snap_y删除）**：
+    对journal texture192全部641个顶点反算后，最近VRoad段的 t 分布：中心线样本
+    （314个，d<0.2）中位 **t=0.5203**、十分位0.512..0.524；全顶点 lateral 主峰
+    **0 / ±4.55m**，dy峰值≈0（[-0.037,+0.001]）。→ retail procedural road row 在
+    每段约 t=0.522 插值处，不是VRoad端点；高度直接用插值中心线y（不snap到WEL4-0.02）。
+    已将 `add_road_surface` 改为每段在 `row_t=0.522` 生成左右两行（half4.5），
+    y/right线性插值并归一化，不再调用snap_y。
+    结果（NFS4_ROAD_RIBBON_ALL=1, MARK 0..6000）：
+    - all-ribbon log ribbon +**2172 verts**（2 verts/row；ZR01总6522 verts/2178 unique）
+    - 前两个journal target（原顶点）最近距离 **0.531m / 0.120m**（第三target是screen底
+      clip交点，非原row顶点，不应与vertex重合）
+    - ZR01 top6点 z差 mean **0.063241**/max0.065098（前一版0.076647改善）
+    - probe(560,1928.57) hit排序变为 **WEL4 z0.888541 → ZR01 line8421 z0.891553
+      → WEL4 line6500 z0.891624**：ZR01距最浅只差0.003012，几乎追平WEL4
+    - interior counts/一致率不变(245/36/7,0.975694)，z差mean0.165979/max0.383351
+    默认gap-only仍不覆盖probe（合理：covered=true），但procedural row世界坐标已
+    通过两条原始journal顶点target验证。下一步只剩为什么WEL4仍比procedural ZR01浅
+    0.003（可能WEL4应由chunk/LOD或深度状态让位），以及补covered区段的procedural row。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

@@ -26,11 +26,12 @@ fi
 if [ -f "$JTEX/slot_0021_32x32.png" ]; then
   export NFS4_START_LIGHT_GLOW="$JTEX/slot_0021_32x32.png"
 fi
-# NOTE: the journal sky panoramas (draws 94/95, HDC0/HDC1) are implemented
-# behind NFS4_JOURNAL_SKY / NFS4_JOURNAL_SKY_TEX but left OFF: with the
-# engine's current sky pass state they render darker than the retail frame
-# (memory data says the draws exist; the remaining difference is THRASH
-# state/blend semantics, not geometry). See STAGE3_COUNTDOWN round 149.
+# Journal sky panoramas (draws 94/95, HDC0/HDC1): exact trapezoid + z/rhw
+# (0.000862 -> fog pseudo-distance) + per-draw state 14 = 765 (density 1/765).
+# The stage-1 journal shadow PNGs carry the driver's alpha (FSH decode differs).
+if [ -f "$JTEX/slot_0197_64x64.png" ] && [ -f "$JTEX/slot_0198_64x64.png" ]; then
+  export NFS4_JOURNAL_SKY_TEX="$JTEX"
+fi
 
 "$BIN" --config configs/state_bridge_grid.yaml --width 3840 --height 2160 --frames 2 \
   --screenshot "$OUT" >/dev/null 2>&1

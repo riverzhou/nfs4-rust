@@ -2516,14 +2516,16 @@ impl Engine {
             // the journal's exact per-vertex (x,y,u,v) values.
             if self.journal_pano.len() == 2 {
                 let k = lh / 2160.0;
-                // Journal baseline at draw 94/95: fog enabled (state 21=1),
-                // type 4=exp, density 1/255, near 0, far 1000, color
-                // (0.5882353,0.5882353,0.7843137). The sky pass above turned
-                // fog off for the gradient; restore the dumped state just for
-                // these pano quads (memory data, not a look-fit).
+                // Journal state table 7/8 at draw 94/95: fog enabled (state
+                // 21=1), type 4=exp, **state 14 = 0x2fd = 765 -> density
+                // 1/765** (the sky-gradient draw 9 has 0xff=255!), near 0,
+                // far 1000, color .588/.588/.784. The sky pass above turned
+                // fog off for the gradient; restore the dumped state for these
+                // pano quads. With rhw 0.000862 (w~1160) this gives
+                // 1-exp(-1160/765) ~= 0.78, the haze seen in the retail frame.
                 self.thrash.set_fog(
                     2,
-                    0.003_921_568_9,
+                    1.0 / 765.0,
                     0.0,
                     1000.0,
                     [0.588_235_3, 0.588_235_3, 0.784_313_7],

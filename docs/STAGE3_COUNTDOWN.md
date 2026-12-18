@@ -1182,3 +1182,26 @@ z 与 depth state 画（下一步）。本轮仍保持关闭（默认 18.703）�
 Gotcha, Sleepy, Wild 1`（i=0 是玩家，i=1..7 依次与 `RIVAL_NAMES` 相符）。
 已写入 MEMORY_MAP 的 RacerInfo 行；RIVAL_NAMES 注释引用该内存地址。
 仍 UNKNOWN：RacerInfo +0x10 起整型/浮点字段（不是已证实车辆型号）、车辆型号 ID 未定位。
+
+
+## round 153：从 drawlist state 表找到 pano 的 **state 14 = 0x2fd (765)** → 修正并启用 journal sky pano
+
+上一轮判“fog/state 对不上”不够精确。`journal/drawlist.json` 的去重 state 表给出：
+draw 94/95（state_id 7/8）**state 14 = 0x2fd = 765** → thrash 的规则是整数
+`density = 1/765`（而 sky 渐变 draw 9 的 state 14 是 0xff=255 → 1/255；baseline
+也是 255）。用 rhw≈0.000862 (w≈1160) + density 1/765：
+`1-exp(-1160/765) ≈ 0.78`，正好是 gold pano 像素的雾量（例 (2237,633)：
+texture≈(47,57,36) + haze → **new (126,127,164) vs gold (127,128,164)**；
+旧密度 1/255 时 fog→0.99 全雾）。
+另：`drawlist` 里 state 表还确认 94/95: state 20706? etc 21=1(fog on), 104=0,
+2=0(cull off), 13=0, 4=0(depth test off? see below), 106=1, 46=gamma .9828767。
+
+修复：`draw_start_lights` 后给 pano 用 `set_fog(2, 1.0/765.0, 0, 1000, [.588,.588,.784])`；
+pano 顶点用 journal x/y/z(.99931..)/rhw(.000862..) 精确梯形；texture 用 journal shadow
+（slot197/198 alpha 与 FSH 解码不同）。`stage3_countdown_compare.sh` 重新导出
+`NFS4_JOURNAL_SKY_TEX`。
+
+4K 回归：18.703 → **18.645**（pano 区 16.83→15.86）。增益有限是因为 engine 的
+sky 渐变/CLDD 云层本身仍是近似（不是 journal 的 16 条渐变+58 条云），深度次序
+/颜色仍有差；但 pano 这一层现在在数据上与 journal 94/95 对齐（坐标/UV/z/rhw/
+density state 均来自内存）。round149 的“禁用”决定作废（其结论只保留为调试记录）。

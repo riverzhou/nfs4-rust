@@ -66,6 +66,14 @@ def sample(tris, x: float, y: float):
     return hits
 
 
+def draw_class(draw: int) -> str:
+    if draw < 100:
+        return "sky"
+    if draw < 6989:
+        return "scene"
+    return "hud"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument(
@@ -87,8 +95,12 @@ def main() -> int:
     counts = Counter()
     j_top = Counter()
     e_top = Counter()
+    scene_counts = Counter()
+    scene_top = Counter()
     zdiffs = []
+    scene_zdiffs = []
     samples = []
+    scene_tris = [t for t in jtris if 100 <= t[3] < 6989]
     for row in range(a.rows):
         y = (row + 0.5) * jh / a.rows
         for col in range(a.cols):
@@ -114,10 +126,26 @@ def main() -> int:
                 )
             elif has_j:
                 counts["journal_only"] += 1
+                jz, jtag, jtex = min(jhits, key=lambda t: t[0])
+                counts["journal_only_" + draw_class(jtag)] += 1
             elif has_e:
                 counts["engine_only"] += 1
             else:
                 counts["neither"] += 1
+            shits = sample(scene_tris, x, y)
+            s_has_j, s_has_e = bool(shits), bool(ehits)
+            if s_has_j and s_has_e:
+                scene_counts["both"] += 1
+                sjz, _, sjtex = min(shits, key=lambda t: t[0])
+                sez, _, _ = min(ehits, key=lambda t: t[0])
+                scene_top[str(sjtex)] += 1
+                scene_zdiffs.append(abs(sjz - sez))
+            elif s_has_j:
+                scene_counts["journal_only"] += 1
+            elif s_has_e:
+                scene_counts["engine_only"] += 1
+            else:
+                scene_counts["neither"] += 1
 
     report = {
         "schema": 1,
@@ -136,6 +164,22 @@ def main() -> int:
         "top_journal_textures": j_top.most_common(20),
         "top_engine_textures": e_top.most_common(20),
         "both_samples": samples[:20],
+        "scene_only": {
+            "journal_draw_range": "100..6988",
+            "journal_triangles": len(scene_tris),
+            "counts": dict(scene_counts),
+            "coverage_agreement": round(
+                (scene_counts["both"] + scene_counts["neither"]) / total, 6
+            ),
+            "both_z_abs_diff": {
+                "count": len(scene_zdiffs),
+                "mean": round(sum(scene_zdiffs) / len(scene_zdiffs), 6)
+                if scene_zdiffs
+                else None,
+                "max": round(max(scene_zdiffs), 6) if scene_zdiffs else None,
+            },
+            "top_journal_textures": scene_top.most_common(20),
+        },
     }
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if a.out:

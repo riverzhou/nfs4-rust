@@ -1585,6 +1585,14 @@ python tools/memory_recon/rvx_compare.py \
 - journal 9900 triangles；engine clipped 8027 triangles（全量 scene，不含 overlay）
 - 336 点：both=293，journal_only=43，engine_only=0，neither=0
 - 覆盖率一致率 **0.872024**（journal 在所有网格点有覆盖，engine 缺 43 个点）
+- journal_only 43 点分类（按 draw 区间）：**sky(draw<100)=32**、HUD(draw>=6989)=5、
+  scene(draw100..6988)=6。因为引擎 RVX dump 只有 3D scene、没有 sky/HUD immediate
+  draw，混在一起比较会被 sky/HUD 主导；工具现同时输出 `scene_only`。
+- **scene-only（journal draw100..6988，8494 triangles）**：
+  - both=245、journal_only=7、engine_only=48、neither=36 → 覆盖率一致率 **0.83631**
+  - 245 个 both 点最浅 z 差：mean **0.165997**、max **0.383351**
+  - 关键诊断：engine 在 48 个没有 journal scene 覆盖的点上仍画了 scene 几何
+    （额外 overdraw/错误覆盖），且同覆盖点的 z 深度选择大幅不同。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

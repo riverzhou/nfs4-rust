@@ -3904,12 +3904,15 @@ impl Engine {
                 if self.journal_trf_tex.len() == 2 {
                     self.draw_journal_trf(lh)?;
                 }
-                self.draw_hud(lw, lh)?;
-                self.draw_opponent_list(lw, lh)?;
                 // Memory HUD tail (draws 6989..7393) replay when requested:
                 // exact journal SetState/SetTexture/DrawMesh order (events
-                // 8043..8639). Overdraws our approximated HUD.
-                if !self.journal_hud_plan.is_empty() {
+                // 8043..8639). It replaces (not overlays) our approximated
+                // HUD: alpha-blended sprites over the engine HUD left ghost
+                // gauges (max diff 242 at bottom-right).
+                if self.journal_hud_plan.is_empty() {
+                    self.draw_hud(lw, lh)?;
+                    self.draw_opponent_list(lw, lh)?;
+                } else {
                     self.apply_journal_hud_plan()?;
                 }
                 if self.start_light_atlas.is_some() && self.race.countdown > 0.0 {

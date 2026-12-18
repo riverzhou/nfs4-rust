@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 2.347**（3840×2160；+ journal scene_overlay 1862 draws / 10 texture slots）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 1.268**（3840×2160；+ scene_overlay 1862 draws；HUD plan replaces engine HUD (no alpha ghost)）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -206,3 +206,7 @@ round 166：journal_scene_overlay.py 导出 10 槽（158,180,182,167,110,114,192
 211,131）的 1862 条 scene draws（通用 scene state），NFS4_JOURNAL_SCENE_OVERLAY
 经 parse_sky_plan 加载并在 draw_journal_trf 里逐条 draw_mesh → 4K 6.858→2.347。
 extraction 230 artifacts / 4,931,159 B。
+
+
+round 167：HUD plan 改为替换 engine HUD（原来先画 engine HUD 再叠 plan 产生半透明
+重影，右下表盘 max pixel diff 242）→ 4K 2.347→1.268。

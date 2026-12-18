@@ -1396,3 +1396,14 @@ state 全匹配的 1862 条 scene draw → `NFS4SKYPLAN1`（10 textures, 544,564
 `NFS4_JOURNAL_SCENE_OVERLAY` → `journal_scene_overlay`；在
 `draw_journal_trf`（TRF/OVR/125 之后，同 scene state）逐 draw_mesh。
 4K **6.858 → 2.347**。
+
+
+## round 167：HUD plan 应 **替换** 而不是叠在 engine HUD 上（消除半透明重影）→ 2.347 → **1.268**
+
+剩余最大像素差 241.7 在右下表盘区（例 (3714,2078) engine 242,242,242 vs gold
+0,0,1）。原因：我们此前始终先 draw_hud + draw_opponent_list 再 apply HUD plan；
+HUD plan 的 sprite 带 alpha 混合，会在 engine 自己的旧表盘上再合成 → 半透明
+重影/亮像素透出。`journal_cover` 该像素由 draw0 + draw7163(slot219) 覆盖。
+修复：当 `journal_hud_plan` 非空时 **不再调用 draw_hud/draw_opponent_list**，
+直接 apply_journal_hud_plan（它会先载入 draw6989 的 state 快照 75 再 596 ops）。
+没有 HUD plan 时仍走旧路径。4K 回归 **2.347→1.268**。

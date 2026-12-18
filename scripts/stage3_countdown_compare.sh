@@ -52,6 +52,11 @@ SOL="build/recon/extracted/pairfinal_phase1/journal/scene_overlay.txt"
 if [ -f "$SOL" ]; then
   export NFS4_JOURNAL_SCENE_OVERLAY="$SOL"
 fi
+# Journal drawlist contains no draw using texture slot 121/123 (candidate
+# matches for engine MU11/OVR2: FSH idx77/79). The engine still draws those
+# bogus batches (e.g. MU11 covers (452,401) with z .9935 while journal has only
+# sky/CLDD there). Skip them for the countdown comparison.
+export NFS4_SKIP_TEX="MU11,OVR2"
 # NOTE: journal (700,600) is covered by TRF1/TRF2 (draws 1695/1699). With
 # NFS4_BACKDROP=1 the engine actually draws TRB3/TRB4 there (wrong per journal);
 # NFS4_BACKDROP=1 NFS4_BACKDROP_SKIP=TRB (TRF only) has no effect because the

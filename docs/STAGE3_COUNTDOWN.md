@@ -1407,3 +1407,17 @@ HUD plan 的 sprite 带 alpha 混合，会在 engine 自己的旧表盘上再合
 修复：当 `journal_hud_plan` 非空时 **不再调用 draw_hud/draw_opponent_list**，
 直接 apply_journal_hud_plan（它会先载入 draw6989 的 state 快照 75 再 596 ops）。
 没有 HUD plan 时仍走旧路径。4K 回归 **2.347→1.268**。
+
+
+## round 168：HUD plan 激活时跳过 engine 的 live mirror + journal 无引用的 MU11/OVR2 → 1.011
+
+- 最大残差 (2251,338) 在 mirror 边框外一格：journal_cover 只列 sky draw9/53，但
+  engine 因 `draw_live_mirror` 近似多出深色区域 → HUD plan 非空时不再画 engine
+  live mirror（plan 已包含 mirror 的 draw）。4K **1.268→1.120**。
+- 下一个最大残差 (452,401)：journal 仅 sky draw3 + CLDD draw60；engine
+  后裁剪场景覆盖是 `MU11 tr:77` z .9935。`journal drawlist` 的
+  `draws_by_texture` 中 **slot121 / 123 完全 0 draw**（候选对应 engine
+  `MU11` tr77 / `OVR2` tr79，FSH idx77/79；之前 slot121=MU11/123=OVR2 的像素匹配
+  MAE 4.52/3.01）→ journal 不支持这两批。stage3 脚本导出
+  `NFS4_SKIP_TEX="MU11,OVR2"` 后 **1.120→1.011**。
+- 已把 `NFS4_SKIP_TEX` 写进 stage3 脚本（不是靠看图选，而是 journal 无这些纹理 draw）。

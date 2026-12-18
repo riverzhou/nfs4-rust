@@ -3833,7 +3833,14 @@ impl Engine {
             )?;
         }
 
-        if self.live_mirror && !self.menu_active() && self.show_hud {
+        // When the memory HUD plan is active it already contains the mirror
+        // draws; the engine's live mirror is an approximation whose border
+        // spilled a few pixels outside (residual max at 2251,338).
+        if self.live_mirror
+            && !self.menu_active()
+            && self.show_hud
+            && self.journal_hud_plan.is_empty()
+        {
             self.draw_live_mirror()?;
         }
 

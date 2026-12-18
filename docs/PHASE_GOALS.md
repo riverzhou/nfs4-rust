@@ -259,3 +259,7 @@ scene_overlay 4882 draws 的每个 f32 顶点/色/indices 与 stream.bin 位级�
 
 round 178：plan checker 扩到 hud_plan：405 draws 全部逐顶点 f32/色/index 位级等于
 stream.bin，draw 序列正好 6989..7393 无偏移。
+
+
+round 179：plan checker 校验 hud_plan 的 102 SetState + 89 SetTexture op 序列与
+events.json[8043:8640] 完全相等；hud_plan 596 ops 全部逐项验证。

@@ -184,3 +184,13 @@ alpha-test；4K 仍 0.538。
 x,y,z,rhw,u,v f32 位相等、颜色相等、indices 逐个相等，并断言 order 正好连续
 6989..7393。运行：
 `plan check: sky draws=100 scene_overlay draws=4882 hud draws=405 ... bit-exact ...`。
+
+
+## round 179：HUD plan 的 SetState/SetTexture 操作序列也逐项校验
+
+`journal_plan_check.py` 的 `check_hud_plan` 另外收集 `s` / `t` op：
+- `s` 序列 == events.json[8043:8640] 中 102 个 SetState 的 `(key,state_kind,bits)` 逐元组相等
+- `t` 序列 == events.json 中 89 个 SetTexture 的 slot/None 序列（None→-1）相等
+- 加上已有 405 DrawMesh 的 f32/color/indices 位级相等，整个 hud_plan 596 ops
+  与 journal events 一一对应。输出：
+  `... hud draws=405 (102 SetState + 89 SetTexture ops == events.json) ...`

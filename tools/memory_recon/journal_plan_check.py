@@ -88,10 +88,16 @@ def check_hud_plan(path, stream):
     hp = lines[0].split()
     assert hp[0] == "NFS4EVENTPLAN1" and len(hp) == 2, lines[0]
     nops = int(hp[1]); pos = 1; di = 6989; ndraw = 0
+    got_state = []; got_tex = []
     for _ in range(nops):
         q = lines[pos].split(); pos += 1
-        if q[0] in ("s", "t"):
-            assert q[0] == "s" and len(q) == 4 or q[0] == "t" and len(q) == 2
+        if q[0] == "s":
+            assert len(q) == 4
+            got_state.append(tuple(int(x) for x in q[1:4]))
+            continue
+        if q[0] == "t":
+            assert len(q) == 2
+            got_tex.append(int(q[1]))
             continue
         assert q[0] == "d" and len(q) == 3, q
         nv, ni = int(q[1]), int(q[2])
@@ -114,7 +120,12 @@ def check_hud_plan(path, stream):
         assert idx == tuple(sidx), (di, "indices")
         di += 1; ndraw += 1
     assert pos == len(lines) and ndraw == 405 and di == 7394, (pos, len(lines), ndraw, di)
-    return ndraw
+    ev = json.loads((path.parent / "events.json").read_text(encoding="utf-8"))[8043:8640]
+    want_state = [(e["key"], e.get("state_kind", 0), e["bits"]) for e in ev if e["kind"] == "SetState"]
+    want_tex = [-1 if e.get("texture") is None else e["texture"] for e in ev if e["kind"] == "SetTexture"]
+    assert got_state == want_state, "HUD SetState op sequence != events.json"
+    assert got_tex == want_tex, "HUD SetTexture op sequence != events.json"
+    return ndraw, len(got_state), len(got_tex)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -130,8 +141,9 @@ def main():
             if r["texture"] is not None and r["indices"] > 0 and
             all(dl["states"][r["state_id"]].get(k) == v for k, v in WANT.items())]
     assert [di for di, _ in sc] == want, "scene_overlay draw set != common-state set"
-    hud = check_hud_plan(d / "hud_plan.txt", stream)
+    hud, hs, ht = check_hud_plan(d / "hud_plan.txt", stream)
     print(f"plan check: sky draws={len(sky)} scene_overlay draws={len(sc)} hud draws={hud} "
+          f"({hs} SetState + {ht} SetTexture ops == events.json) "
           "all vertex f32/color/index values bit-exact to stream.bin; sets match drawlist")
 
 

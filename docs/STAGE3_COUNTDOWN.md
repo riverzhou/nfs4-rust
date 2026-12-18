@@ -1483,3 +1483,17 @@ zwrite=1）提前写 depth .977；之后 scene_overlay 才画原顺序更早的 
   重生成 plan；extraction 230 artifacts / 5,767,666 B（+307B）。
 - `draw_journal_trf` 前 set_alpha_test(0,0) 对齐 journal baseline（alpha_test=false,
   alpha_func=5）；4K 仍 0.538 不变。
+
+
+## round 174：显式 cull=0；尝试补 HUD baseline fog → 变差 0.574，已回滚
+
+- journal baseline/common state 表 key2=0（cull 0）。draw_journal_trf 开头显式
+  `set_state(CULL, 0)`，避免继承 engine 最后 batch 的 cull；4K 仍 **0.538**（说明
+  engine 此路径 cull 本来已是 0，此改动为状态对齐/防御）。
+- 观察到 overlay 收尾 set_fog(0,0,0,1) 后，snapshot75 只设 enabled/density/color；
+  尝试在 HUD plan 开头按 baseline 补 `set_fog(2,1/255,0,1000,0.588...)`，
+  结果 MAE **0.574**（更差 0.036）→ 说明 HUD 实际绘制所依赖的 fog 参数不是该组合
+  （或 engine 既有 near/far 恰好匹配）；已删除该实验，回到 0.538。
+- 残差像素 (333,412) 分析：覆盖 draw6989(panel 0x2f007f00 半透明绿)、7007(dark
+  green)、7078(0xffffffff white) all state75；engine 127,166,127 = 白线 50%
+  混合；周围 interior 像素逐点匹配 gold。仍待查明 raster/alpha 细节。

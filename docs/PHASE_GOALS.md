@@ -236,3 +236,7 @@ round 172：scene_overlay 已含全部 common-state TRF/OVR，去掉提前的重
 round 173：三个 plan 的顶点 float 输出 %.6f→%.9g；stream 检查 %.6f 有 64,447/152,424
 f32 roundtrip 不一致，%.9g 0 个；重生成 extraction 230 artifacts / 5,767,666 B；
 4K 仍 0.538。另显式 alpha_test=false 对齐 baseline。
+
+
+round 174：draw_journal_trf 开头显式 cull=0 对齐 baseline（MAE仍0.538）；尝试 HUD
+前 set_fog baseline(2,1/255,0,1000) 变差 0.574，已回滚。

@@ -1370,3 +1370,14 @@ engine 却是 (39,42,60)（地形在 sky plan 之后 overdraw 了这条带）。
 其中两个 quad 重复顶点构成全屏；另有 bottom band y2040..2160）。
 `draw_journal_trf`（场景后、HUD 前）在 TRF/OVR 之后按 journal 矩形画
 顶部 120px 黑带（depth_test=false, colour 0xff000000）。4K **10.125→9.044**。
+
+
+## round 165：journal slot125 场景 overlay（9 draws，1148..1156）→ 4K 9.044 → **6.858**
+
+修正 top band 后重采样高误差点，topmost journal draw 多数变成 **slot125**（draws
+1148..1156，共 9 条；z .912–.964，rhw .02–.12 级），其余 158/180/182/110/167 等待查。
+journal 里这些是 slot125 的 64×64 纹理（shadow `slot_0125_64x64.png`），engine 在该
+批像素仍是 MU11/GRB/等错误几何。已将全部 9 条 slot125 draw 生成
+`JOURNAL_OVR125_DRAWS`（逐条精确 Rvx+indices），加载 `journal_ovr125_tex`（由
+`NFS4_JOURNAL_TRF_TEX` 目录）并在 `draw_journal_trf` 的 TRF/slot122 之后绘制
+（同 depth1/zwrite1/blend1/fog1/255/gamma state）。4K 回归 **9.044→6.858**。

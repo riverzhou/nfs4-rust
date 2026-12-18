@@ -497,6 +497,75 @@ const JOURNAL_OVR_DRAWS: &[(&[(f32, f32, f32, f32, u32, f32, f32)], &[u32])] = &
     ], &[0, 1, 2, 0, 2, 3]),
 ];
 
+/// NFS4MEMJ frame1455 slot125 scene draws (9 draws: 1148..1156): exact Rvx.
+const JOURNAL_OVR125_DRAWS: &[(&[(f32, f32, f32, f32, u32, f32, f32)], &[u32])] = &[
+    // draw 1148
+    (&[
+        (3840.0, 1066.8, 0.90957, 0.113034, 0xff414683, 0.307, 0.693),
+        (3575.9, 1172.5, 0.92204, 0.097451, 0xff414683, 0.000, 1.000),
+        (3580.6, 801.7, 0.92183, 0.097717, 0xff414683, 0.000, 0.000),
+        (3840.0, 1066.8, 0.90957, 0.113034, 0xff414683, 0.307, 0.693),
+        (3580.6, 801.7, 0.92183, 0.097717, 0xff414683, 0.000, 0.000),
+        (3840.0, 769.1, 0.90958, 0.113024, 0xff414683, 0.302, 0.000),
+    ], &[0, 1, 2, 3, 4, 5]),
+    // draw 1149
+    (&[
+        (3840.0, 1198.5, 0.90957, 0.113037, 0xff414683, 0.308, 1.000),
+        (3575.9, 1172.5, 0.92204, 0.097451, 0xff414683, 0.000, 1.000),
+        (3840.0, 1066.8, 0.90957, 0.113034, 0xff414683, 0.307, 0.693),
+    ], &[0, 1, 2]),
+    // draw 1150
+    (&[
+        (0.0, 1039.8, 0.93339, 0.083261, 0xff48488a, 0.647, 0.647),
+        (382.7, 872.2, 0.94662, 0.066724, 0xff48488a, 0.000, 0.000),
+        (385.3, 1120.1, 0.94672, 0.066603, 0xff48488a, 0.000, 1.000),
+        (0.0, 1039.8, 0.93339, 0.083261, 0xff48488a, 0.647, 0.647),
+        (385.3, 1120.1, 0.94672, 0.066603, 0xff48488a, 0.000, 1.000),
+        (0.0, 1149.0, 0.93339, 0.083258, 0xff48488a, 0.649, 1.000),
+    ], &[0, 1, 2, 3, 4, 5]),
+    // draw 1151
+    (&[
+        (0.0, 839.4, 0.93339, 0.083266, 0xff48488a, 0.644, 0.000),
+        (382.7, 872.2, 0.94662, 0.066724, 0xff48488a, 0.000, 0.000),
+        (0.0, 1039.8, 0.93339, 0.083261, 0xff48488a, 0.647, 0.647),
+    ], &[0, 1, 2]),
+    // draw 1152
+    (&[
+        (3064.0, 1120.5, 0.94623, 0.067213, 0xff414683, 0.000, 1.000),
+        (3066.3, 865.0, 0.94613, 0.067339, 0xff414683, 0.000, 0.000),
+        (3580.6, 801.7, 0.92183, 0.097717, 0xff414683, 1.000, 0.000),
+        (3575.9, 1172.5, 0.92204, 0.097451, 0xff414683, 1.000, 1.000),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 1153
+    (&[
+        (746.1, 903.4, 0.95919, 0.051017, 0xff48488a, 0.000, 0.000),
+        (747.6, 1092.8, 0.95924, 0.050945, 0xff48488a, 0.000, 1.000),
+        (385.3, 1120.1, 0.94672, 0.066603, 0xff48488a, 1.000, 1.000),
+        (382.7, 872.2, 0.94662, 0.066724, 0xff48488a, 1.000, 0.000),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 1154
+    (&[
+        (2794.9, 1088.8, 0.95895, 0.051314, 0xff414683, 0.000, 1.000),
+        (2796.2, 898.1, 0.95889, 0.051386, 0xff414683, 0.000, 0.000),
+        (3066.3, 865.0, 0.94613, 0.067339, 0xff414683, 1.000, 0.000),
+        (3064.0, 1120.5, 0.94623, 0.067213, 0xff414683, 1.000, 1.000),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 1155
+    (&[
+        (964.4, 923.3, 0.96674, 0.041578, 0xff414683, 0.000, 0.000),
+        (977.0, 1074.8, 0.96718, 0.041029, 0xff414683, 0.000, 1.000),
+        (747.6, 1092.8, 0.95924, 0.050945, 0xff48488a, 1.000, 1.000),
+        (746.1, 903.4, 0.95919, 0.051017, 0xff48488a, 1.000, 0.000),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 1156
+    (&[
+        (2628.0, 1077.3, 0.96684, 0.041455, 0xff414683, 0.000, 1.000),
+        (2637.9, 919.6, 0.96637, 0.042033, 0xff414683, 0.000, 0.000),
+        (2796.2, 898.1, 0.95889, 0.051386, 0xff414683, 1.000, 0.000),
+        (2794.9, 1088.8, 0.95895, 0.051314, 0xff414683, 1.000, 1.000),
+    ], &[0, 1, 2, 0, 2, 3]),
+];
+
 /// Decode an RGBA8 PNG out of the stage-1 `journal_extract` output for the
 /// memory-derived start-light atlas probe (`NFS4_START_LIGHT_ATLAS`).
 fn load_rgba_png(path: &std::path::Path) -> anyhow::Result<(u32, u32, Vec<u8>)> {
@@ -758,6 +827,8 @@ pub struct Engine {
     journal_trf_tex: Vec<Texture>,
     /// Journal scene draw 1130 texture (slot 122, 32x32) for the top-band overlay.
     journal_ovr_tex: Option<Texture>,
+    /// Journal scene draws 1148..1156 texture (slot125, 64x64) for the band overlay.
+    journal_ovr125_tex: Option<Texture>,
 
     sfx_scale: f32,
     cull_distance: f32,
@@ -932,6 +1003,7 @@ impl Engine {
             journal_hud_plan: Vec::new(),
             journal_trf_tex: Vec::new(),
             journal_ovr_tex: None,
+            journal_ovr125_tex: None,
             sfx_scale: 1.0,
             cull_distance: 20000.0,
             max_detail: true,
@@ -4934,6 +5006,20 @@ impl Engine {
                 Err(e) => log::warn!("journal OVR slot122: {e:#}"),
             }
         }
+        self.journal_ovr125_tex = None;
+        if let Ok(tdir) = std::env::var("NFS4_JOURNAL_TRF_TEX") {
+            let path = std::path::Path::new(&tdir).join("slot_0125_64x64.png");
+            match load_rgba_png(&path) {
+                Ok((w, h, rgba)) => match self.thrash.alloc_texture(w, h, &rgba) {
+                    Ok(t) => {
+                        self.journal_ovr125_tex = Some(t);
+                        log::info!("journal OVR slot125: {w}x{h}");
+                    }
+                    Err(e) => log::warn!("journal OVR slot125 upload failed: {e:#}"),
+                },
+                Err(e) => log::warn!("journal OVR slot125: {e:#}"),
+            }
+        }
         let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref(), self.gamma);
         match self.thrash.alloc_texture(1280, 720, &sky_img) {
             Ok(tex) => self.sky = Some(tex),
@@ -6310,6 +6396,18 @@ impl Engine {
         }
         if let Some(ovr) = self.journal_ovr_tex {
             for (pts, idx) in JOURNAL_OVR_DRAWS {
+                let verts: Vec<Rvx> = pts
+                    .iter()
+                    .map(|&(x, y, z, rhw, color, u, v)| {
+                        Rvx::new(x * k, y * k, z, rhw, color, u, v)
+                    })
+                    .collect();
+                self.thrash.set_texture(Some(ovr));
+                self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
+            }
+        }
+        if let Some(ovr) = self.journal_ovr125_tex {
+            for (pts, idx) in JOURNAL_OVR125_DRAWS {
                 let verts: Vec<Rvx> = pts
                     .iter()
                     .map(|&(x, y, z, rhw, color, u, v)| {

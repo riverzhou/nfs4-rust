@@ -747,6 +747,11 @@
 | `sub_4A2860` | flag→72928C=ptr且v1=9；影子850/854不等于主值时同步；返回v1 | `retail_state_ops24.rs::sub_4a2860` + 同上测试 | flag0→0且同步7/8；flag1→9,ptr0x1111且同步9/10 | verified |
 | `sub_4A4C50` | 在count[a1]项stride693表找a2→偏移44352*a1+2772*i，否则None | `retail_state_ops24.rs::sub_4a4c50` + `list_offset_and_window_getter_match_decompile` | a1=0,value693=77→Some(2772)；78→None；a1=1→Some(44352) | verified |
 | `sub_54F8C0` | 返回hWnd全局 | `retail_state_ops24.rs::sub_54f8c0` + 同上测试 | 0x12345678→同值 | verified |
+| `sub_418D60` | 统计flag1448&4==0且field1668==4的条目数 | `retail_state_ops25.rs::sub_418d60` + `range_predicates_and_counters_match_decompile` | [(0,4),(4,4),(0,5),(0,4)]→2 | verified |
+| `sub_418DC0` | 7C4CD4∈{0,2}；10个打包阈值dword任一超限→1 | `retail_state_ops25.rs::sub_418dc0` + 同上测试 | flag1→0；1368/1384>1_053_609_165→1；1404/1400→1 | verified |
+| `sub_41D9E0` | selector 15:248∈1100..1485；12:800..905或219..338；16:280..380 | `retail_state_ops25.rs::sub_41d9e0` + 同上测试 | 各边界1100/1485/800/338/280/380断言 | verified |
+| `sub_43C660` | lane由7C4BEC决定；lane存在且flag6!=0→ptr8[lane]否则fallback | `retail_state_ops25.rs::sub_43c660` + `lane_select_and_list_search_match_decompile` | flag1/a1=3→20；flag0→99；lane0 flag0→99 | verified |
+| `sub_477540` | 在values[0..count]找a1→写selected与output并返回；否则用旧selected | `retail_state_ops25.rs::sub_477540` + 同上测试 | 22→sel1,out22；44→selected保持1,out22 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

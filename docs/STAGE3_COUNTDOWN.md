@@ -1173,3 +1173,12 @@ z 与 depth state 画（下一步）。本轮仍保持关闭（默认 18.703）�
 
 教训：每一条 journal 顶点都要完整读 8 个 f32（x,y,z,rhw,color,specular,u,v），
 不能只取屏幕 x/y/uv；z/rhw 是状态与可见性的一部分。
+
+
+## round 151：racer 名字由内存 RacerInfo 直读确认
+
+按内存对齐原则复核上一轮 `RIVAL_NAMES`：`racer.info_ptr`（0x218）= `0x7C4D64 + i*0x70`，
+每条记录 +0x00 是内联 NUL-terminated 名字：`River, Ace, Bogey, Scream, Bully,
+Gotcha, Sleepy, Wild 1`（i=0 是玩家，i=1..7 依次与 `RIVAL_NAMES` 相符）。
+已写入 MEMORY_MAP 的 RacerInfo 行；RIVAL_NAMES 注释引用该内存地址。
+仍 UNKNOWN：RacerInfo +0x10 起整型/浮点字段（不是已证实车辆型号）、车辆型号 ID 未定位。

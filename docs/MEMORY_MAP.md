@@ -138,6 +138,8 @@ tick oracle；但上面这些数值与 frame 1455 的 HUD 一致，可作为布�
 | `road_node` | `0xF8` | u32 | 1065（每个一格 +3） | verified | sub_403430 `*(a1+248)=*(a1+1908)>>16`；传入 sub_41C9C0 / sub_402A70 |
 | `grid_slot` | `0x1E8` | u32 | 0 | inferred | sub_4CF010 用 `dword_81A590[*(v+488)]`；0..7 == 表序号 |
 | `info_ptr` | `0x218` | ptr32 | `0x7C4D64` | inferred | sub_4CF010 把 `*(v+536)` 传给 sub_4CEF70；别处以 +20/+108 解引用 |
+
+**RacerInfo (2026-12-18 round151，gstate/pairfinal 内存直读)**：`info_ptr` 指向 `0x7C4D64 + i*0x70` 的 0x70 字节记录，**+0x00 是 NUL 结尾的名字字符串**（char16 内联）。8 个记录依次为 `River / Ace / Bogey / Scream / Bully / Gotcha / Sleepy / Wild 1`。这把 HUD POSITION 列表、`RIVAL_NAMES` 的 back→front 顺序 `Ace,Bogey,Scream,Bully,Gotcha,Sleepy,Wild 1` 从截图推测升级为内存直读证据。+0x10 起还有若干整型/浮点（1,7,...），语义仍 UNKNOWN（不是已证实的车辆型号字段）。
 | `flags` | `0x1F8` | u32 | 玩家 `0x5`，对手 `0xB` | verified | sub_402A70 测 `(*(BYTE*)(v+504)&1)` 与 state 联用 |
 | `rank` | `0x2A4` | u32 | 8（对手 7..1） | verified | sub_4CF010 按 `*(v+676)==1..count` 排榜单；HUD `POSITION 8/8` |
 | `state` | `0x2AC` | u32 | 0（发车格） | verified | sub_402210 完赛置 4；sub_4CF010 判 ==3/4 |

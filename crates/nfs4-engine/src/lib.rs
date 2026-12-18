@@ -140,6 +140,8 @@ pub fn hud_scales(lw: f32, lh: f32) -> [f32; 5] {
 // Wild 1, Sleepy, Gotcha, Bully, Scream, Bogey, Ace, River(player), so the
 // back-to-front grid is Ace, Bogey, Scream, Bully, Gotcha, Sleepy, Wild 1.
 // (The old array was the tuner's uk_road display order, not the grid order.)
+// Memory proof (round151): racer.info_ptr -> 0x7C4D64+i*0x70 has an inline name
+// string at +0x00: River, Ace, Bogey, Scream, Bully, Gotcha, Sleepy, Wild 1.
 const RIVAL_NAMES: [&str; 7] = [
     "Ace", "Bogey", "Scream", "Bully", "Gotcha", "Sleepy", "Wild 1",
 ];

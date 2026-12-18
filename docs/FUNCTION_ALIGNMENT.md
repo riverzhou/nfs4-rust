@@ -648,6 +648,22 @@
 | `sub_4735D0` | count-1>=a2→table[a2]+field1否则0 | `retail_state_ops14.rs::sub_4735d0` + 同上测试 | (5,4,10,100)→110；(5,5,10,100)→0 | verified |
 | `sub_51DA00` | append src[1..a2]到global buffer；write_pos+=a2−1；返回a2−1 | `retail_state_ops14.rs::sub_51da00` + 同上测试 | src[9,1,2,3,4],a2=4→buf=[1,2,3],pos3,ret3 | verified |
 | `sub_5455F0` | 返回*(u32*)(dword9E6C4C[a1&0xF]+48)查表值 | `retail_state_ops14.rs::sub_5455f0` + 同上测试 | a1=17,table[10,20]→20 | verified |
+| `sub_40B1E0` | d7C4D4C>=d7C4D54→5CCA1C=1093849055否则1101065801；另六全局清0 | `retail_state_ops15.rs::sub_40b1e0` + `race_predicates_intervals_and_factors_match_decompile` | (1,1)1c=1093849055,rest[0;6]；(0,1)1c=1101065801 | verified |
+| `sub_40B640` | (a<=b&&flag!=0)或(a>b&&flag==0)→1否则-1 | `retail_state_ops15.rs::sub_40b640` + 同上测试 | (1,2,1)→1；(1,2,0)→-1；(2,1,0)→1 | verified |
+| `sub_40C9E0` | a2非空且(dz²+dx²)<=490000.0 | `retail_state_ops15.rs::sub_40c9e0` + 同上测试 | absent→false；(700,0)/(0,0)→true；(700.1,0)→false | verified |
+| `sub_41C620` | selector∈{10,11,12,14,15,16,18}→0否则1 | `retail_state_ops15.rs::sub_41c620` + 同上测试 | 各集合值→0；0→1 | verified |
+| `sub_41C9C0` | 环形差wrap：v=a1-a2；若v<=half且-half>v则+period；若v>half则-period | `retail_state_ops15.rs::sub_41c9c0` + 同上测试 | (600,100,1000)→500；(0,100)→-100；(300,100)→200；(-401,100)→499 | verified |
+| `sub_41D1F0` | selector因子：12/16→1.03；15→1.0599999；18且flag0→1.0700001；默认1.0 | `retail_state_ops15.rs::sub_41d1f0` + 同上测试 | 10→1.0；12→1.03；15→1.0599999；18/0→1.0700001；18/1→1.0 | verified |
+| `sub_41DD20` | field244+18*field500 <= a2+threshold；阈值520/260/65，flag则−33 | `retail_state_ops15.rs::sub_41dd20` + 同上测试 | (0,0,0,5,0)→true；(521,...)→false；阈值260/32边界均断言 | verified |
+| `sub_41E6F0` | 256槽stride6：active=0,c0=-1,c4=0 | `retail_state_ops15.rs::sub_41e6f0` + `loop_initialisers_negation_and_bit_property_match_decompile` | idx0及1530均(0,MAX,0)；idx1保持9；返回255 | verified |
+| `sub_427D90` | 39字节中值1→2 | `retail_state_ops15.rs::sub_427d90` + 同上测试 | b0=3保持3，b1..=2；返回38 | verified |
+| `sub_438B30` | 512×3字节三元组初始化(-1,0,0) | `retail_state_ops15.rs::sub_438b30` + 同上测试 | (0,1,2)=(FF,0,0)；3=FF；返回511 | verified |
+| `sub_438BD0` | d655A50=0;d655A4C=4660；4个stride20槽=-1 | `retail_state_ops15.rs::sub_438bd0` + 同上测试 | (0,4660)，table[20*i]=MAX，返回3 | verified |
+| `sub_43A8A0` | 9-float向量negate索引0,1,2,6,7,8其余copy | `retail_state_ops15.rs::sub_43a8a0` + 同上测试 | 输出=[-1,-2,-3,4,5,6,-7,-8,-9] | verified |
+| `sub_43DE60` | a1在32项dword表中 | `retail_state_ops15.rs::sub_43de60` + 同上测试 | 77存在→1；78→0 | verified |
+| `sub_43E2A0` | u16迭代bit-diff性质 | `retail_state_ops15.rs::sub_43e2a0` + 同上测试 | 1/2/3→0；5→1 | verified |
+| `sub_442650` | 72B848=base；72B84C=d>=5?d-5:base | `retail_state_ops15.rs::sub_442650` + 同上测试 | base10,d7→(10,2)；ret0 | verified |
+| `sub_442920` | 同上(72B848=7C4B94,triple) | `retail_state_ops15.rs::sub_442920` + 同上测试 | base11,d4→(11,11)；ret0 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

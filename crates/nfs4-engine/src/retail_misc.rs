@@ -48,6 +48,40 @@ pub fn clear_9e94d4_flag(flag: &mut u32) -> u32 {
     *flag
 }
 
+/// Model of the `dword_9EF372` byte-lane counter and `dword_9EF388` slot
+/// array used by `sub_54B904` / `sub_54B91C` / `sub_54B934`. Critical-section
+/// enter/leave is not represented (the callers own that), only the observed
+/// byte-lane/array side effects.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RetailCounterState {
+    pub word: u32,
+    pub slots: Vec<u32>,
+}
+
+impl RetailCounterState {
+    /// `sub_54B904`: increment BYTE2 of `dword_9EF372` while inside the CS.
+    pub fn enter(&mut self) {
+        self.word = self.word.wrapping_add(0x0001_0000);
+    }
+
+    /// `sub_54B91C`: decrement BYTE2 and leave the CS.
+    pub fn leave(&mut self) {
+        self.word = self.word.wrapping_sub(0x0001_0000);
+    }
+
+    /// `sub_54B934(result)`: store at `dword_9EF388[word >> 24]`, then
+    /// increment HIBYTE (bits 24..31) of the word. Returns `result`.
+    pub fn push(&mut self, result: u32) -> u32 {
+        let index = (self.word >> 24) as usize;
+        if self.slots.len() <= index {
+            self.slots.resize(index + 1, 0);
+        }
+        self.slots[index] = result;
+        self.word = self.word.wrapping_add(0x0100_0000);
+        result
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,5 +123,21 @@ mod tests {
         let mut d4 = 4;
         assert_eq!(clear_9e94d4_flag(&mut d4), 0);
         assert_eq!(d4, 0);
+    }
+
+    #[test]
+    fn counter_byte_lanes_and_slot_match_pairfinal_dword_9ef372() {
+        // pairfinal dword_9EF372 = 0x01000020: HIBYTE=1, BYTE2=0, low16=0x20.
+        let mut s = RetailCounterState {
+            word: 0x0100_0020,
+            slots: vec![],
+        };
+        s.enter();
+        assert_eq!(s.word, 0x0101_0020);
+        s.leave();
+        assert_eq!(s.word, 0x0100_0020);
+        assert_eq!(s.push(0x1234_5678), 0x1234_5678);
+        assert_eq!(s.slots[1], 0x1234_5678);
+        assert_eq!(s.word, 0x0200_0020);
     }
 }

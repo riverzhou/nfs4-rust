@@ -78,6 +78,24 @@ pub fn retail_mat3_mul(a: [f32; 9], b: [f32; 9]) -> [f32; 9] {
     ]
 }
 
+/// `sub_54C700`: left-multiply an existing row-major 3×3 matrix by the retail
+/// Z rotation. The original copies the source when source/dest alias; taking
+/// the source as an array value preserves that behavior.
+pub fn retail_rotate_z_matrix(src: [f32; 9], turns: f32) -> [f32; 9] {
+    let (s, c) = retail_sincos_turns(turns);
+    [
+        src[0] * c - src[3] * s,
+        src[1] * c - src[4] * s,
+        src[2] * c - src[5] * s,
+        src[3] * c + src[0] * s,
+        src[4] * c + src[1] * s,
+        src[5] * c + src[2] * s,
+        src[6],
+        src[7],
+        src[8],
+    ]
+}
+
 /// `sub_5470C0`: 3D dot product, summing in the decompiled order
 /// `z*z + y*y + x*x`.
 pub fn retail_dot3(a: [f32; 3], b: [f32; 3]) -> f64 {
@@ -190,6 +208,21 @@ mod tests {
             let yi = retail_rotation_y_inverse(turn);
             assert_eq!(yi, [y[0], y[3], y[6], y[1], y[4], y[7], y[2], y[5], y[8]]);
         }
+    }
+
+    #[test]
+    fn rotate_z_matrix_matches_z_left_multiplication() {
+        let m = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
+        let z = retail_rotation_z(0.25);
+        let product = retail_mat3_mul(z, m);
+        let direct = retail_rotate_z_matrix(m, 0.25);
+        for i in 0..9 {
+            // The decompiled expression reorders the two products per element,
+            // so compare numerically rather than requiring identical rounding.
+            assert!((product[i] - direct[i]).abs() < 1e-6, "index {i}");
+        }
+        assert_eq!(&direct[6..9], &m[6..9]);
+        assert_eq!(retail_rotate_z_matrix(m, 0.0), m);
     }
 
     #[test]

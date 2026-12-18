@@ -970,3 +970,27 @@ pitch = asin(forward.y) = -7.24773 deg
 - 经验教训：相机/投影等“已对齐”的结构要用 **基向量逐分量** 对账（不只位置/位置
   距离 0.07m）；本轮是 `camera_pose.forward/up` 已落在 gstate JSON 里却一直没
   被用于 pitch。后续视觉差先用相机基向量复验，再怀疑可见性/剔除。
+
+
+## round 144：补上 retail 的黑色底部栏（`y >= 17/18*lh`，整宽）→ MAE 27.510 → **25.852**
+
+对照 pitch 修复后的 4K 帧，发现下半屏底部存在一大块误差：retail 在
+**y 2040..2159 全是近黑 (0,0,1)**，而 engine 还在画路面。查所有 4K 抓帧：
+`pairfinal.rdc_4k.png`、`gstatecheck.mfs.live.png`、`gstatecheck2.mfs.live.png`
+三张的该带都是 2040 起为 0.3 亮度（`2040 = 2160 * 17/18`，带高 `lh/18=120`），
+且仪表/成绩面板画在黑底之上（不是 PIL 边的黑，是 HUD 自己的一块底）。
+
+实现：`render` 里在场景之后、mirror/lens flare/HUD 之前，当 `!menu_active &&
+show_hud` 时 `draw_quad(0, lh*17/18, lw, lh/18, 0xFF000000)`（depth_test=false,
+texture=None）。`NFS4_NO_HUD_BOTTOM_BAND=1` 可 A/B 关闭。仪表本身继续在之后绘制
+（不被盖住）。
+
+| 4K countdown | MAE |
+|---|---:|
+| pitch 修复后 | 27.510 |
+| **+ HUD 黑底栏** | **25.852** |
+
+- 用 Python 先做了通过性估计：仅黑中间 500..3410 → 26.01；整宽 → 25.61（未计
+  仪表重画）。真实实现在 HUD 之后重画仪表，结果 25.852（若连仪表也盖黑反而更
+  高——说明仪表位置比全黑更接近 retail）。行 2040 起为 0.3，与 gold 完全一致。
+- 这也解释了 y1980 分带的 MAE 33→约 17 的剩余差中的一大部分（底行是黑带）。

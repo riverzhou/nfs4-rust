@@ -3263,6 +3263,28 @@ impl Engine {
             }
         }
 
+        // Retail race HUD paints an opaque black footer band over the 3D view
+        // below y=17/18 of the logical height. All three 4K memory journals
+        // (pairfinal / gstatecheck / gstatecheck2) have rows 2040..2159 black in
+        // the centre (2040 = 2160*17/18), with the gauges and result panels drawn
+        // on top. Previously our engine left the road visible there.
+        if !self.menu_active()
+            && self.show_hud
+            && std::env::var("NFS4_NO_HUD_BOTTOM_BAND").is_err()
+        {
+            self.thrash.state.depth_test = false;
+            self.thrash.set_texture(None);
+            self.thrash.draw_quad(
+                0.0,
+                lh * 17.0 / 18.0,
+                lw,
+                lh / 18.0,
+                [0.0; 4],
+                0xFF00_0000,
+                [1.0; 4],
+            )?;
+        }
+
         if self.live_mirror && !self.menu_active() && self.show_hud {
             self.draw_live_mirror()?;
         }

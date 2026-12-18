@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 27.510**（3840×2160；CPU clip 默认 + 相机 pitch=-7.2477°，旧 33.586）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 25.852**（3840×2160；CPU clip + pitch=-7.2477° + HUD 底部黑栏）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -88,3 +88,8 @@ round 143（重要修正）：倒计时相机 pitch 应从 racer0/camera_pose �
 `camera::yaw_pitch_from_forward` + 单测；4K MAE **33.586→27.510**；`(1920,400)`
 从 (39,43,61) 变为 sky2 (136,144,165)，engine 场景覆盖 0 个（retail 2 个天空
 draw）——round 142 的 MU11/OVR2 “可见性差异”是错机位的伪差，已作废。
+
+
+round 144：补上 retail 3 张 4K 帧都有的 HUD 黑色底栏（y≥lh*17/18，2040..2159，
+整宽），在场景之后 mirror/HUD 之前画；4K MAE **27.510→25.852**。
+`NFS4_NO_HUD_BOTTOM_BAND=1` 可关闭做 A/B。

@@ -7353,8 +7353,14 @@ impl Engine {
         let fwd = forward.normalize_or_zero();
         let up = fwd.cross(right).normalize_or_zero();
         self.camera.position = position + fwd * 1.2325 + up * 0.4999;
-        self.camera.yaw = forward.x.atan2(-forward.z);
-        self.camera.pitch = 0.0;
+        // gstate frame1435 camera basis == racer0 basis:
+        // forward=(0.803589,-0.126160,-0.581573) -> pitch -7.2477 deg.
+        // The previous pitch=0 looked along the flat yaw direction and put
+        // every screen-space sample ~7 deg too high (the dump camera looks
+        // slightly down along the start-grid slope).
+        let (cam_yaw, cam_pitch) = crate::camera::yaw_pitch_from_forward(fwd);
+        self.camera.yaw = cam_yaw;
+        self.camera.pitch = cam_pitch;
         // NFS4GST1 frame1435 / pairfinal: projection.v = -1446.8259 at 2160p
         // -> fov_y = 2*atan(1080/1446.8259) = 73.47985 deg (tested in camera.rs).
         self.camera.fov_y = DUMP_COUNTDOWN_FOV_Y_DEG.to_radians();

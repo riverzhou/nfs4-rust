@@ -3,6 +3,18 @@
 use glam::camera::rh::{proj::vulkan, view};
 use glam::{Mat4, Vec3};
 
+/// Inverse of [`Camera::forward`]: the yaw/pitch whose forward vector is the
+/// given unit direction. `NFS4GST1` frame 1435 stores the countdown camera's
+/// basis equal to racer0's (right/up/forward); the forward row has y=-0.12616
+/// (pitch -7.2477 deg), which the old pitch=0 camera ignored.
+pub fn yaw_pitch_from_forward(forward: Vec3) -> (f32, f32) {
+    let f = forward.normalize_or_zero();
+    (
+        f.x.atan2(-f.z),
+        f.y.atan2(f.x.hypot(f.z)),
+    )
+}
+
 #[derive(Debug, Clone)]
 pub struct Camera {
     pub position: Vec3,
@@ -100,5 +112,39 @@ mod projection_dump_tests {
         assert!(sy < 0.0, "Vulkan y-down projection must have negative y scale");
         // And the round-trip fov: 73.47985 deg at 4K
         assert!((fov_y.to_degrees() - 73.47985).abs() < 0.001);
+    }
+}
+
+#[cfg(test)]
+mod orientation_dump_tests {
+    use super::*;
+
+    /// gstate frame1435: racer0 and camera_pose share the same basis.
+    #[test]
+    fn countdown_forward_round_trips_through_yaw_pitch() {
+        let dumped =
+            Vec3::new(0.8035888671875, -0.12615966796875, -0.581573486328125).normalize();
+        let (yaw, pitch) = yaw_pitch_from_forward(dumped);
+        let cam = Camera {
+            position: Vec3::ZERO,
+            yaw,
+            pitch,
+            fov_y: 60f32.to_radians(),
+            near: 0.1,
+            far: 8000.0,
+        };
+        let got = cam.forward();
+        assert!(
+            (got - dumped).length() < 1e-5,
+            "round trip failed: {got:?} vs {dumped:?}"
+        );
+        assert!(
+            (pitch.to_degrees() + 7.2477).abs() < 0.01,
+            "dumped pitch is -7.2477 deg, got {}",
+            pitch.to_degrees()
+        );
+        // The old camera hardcoded pitch=0, which was 7.25 deg too high.
+        assert!((dumped.y - got.y).abs() < 1e-6);
+        assert!(got.y < -0.12);
     }
 }

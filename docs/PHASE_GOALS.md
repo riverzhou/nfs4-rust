@@ -42,8 +42,8 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 33.586**（3840×2160；CPU clip 默认开启，旧未裁剪 33.963）。
-- 已知大差异：天空带/植被遮挡（MU11/OVR2）、发车灯、对手车位、HUD 局部。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 27.510**（3840×2160；CPU clip 默认 + 相机 pitch=-7.2477°，旧 33.586）。
+- 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
 - [ ] 目标：几何 / 光照 / HUD 逐项可量化收敛；不以调参掩盖算法差异
@@ -81,3 +81,10 @@ MU11 61 tris / OVR2 15 tris，OVR1 反而被裁成 0 → 下一轮查 detail/tex
 2. `bash scripts/check_memory_replay.sh`（动 gfx 时必跑）
 3. `python scripts/check_doc_links.py`
 4. 文档 / 代码改动提交，工作树保持干净（游戏数据 gitignored）
+
+
+round 143（重要修正）：倒计时相机 pitch 应从 racer0/camera_pose 的 forward 基向量算
+（`asin(-0.126159668)=-7.24773°`），旧代码硬写 0，整幅纵向偏 ~210px。
+`camera::yaw_pitch_from_forward` + 单测；4K MAE **33.586→27.510**；`(1920,400)`
+从 (39,43,61) 变为 sky2 (136,144,165)，engine 场景覆盖 0 个（retail 2 个天空
+draw）——round 142 的 MU11/OVR2 “可见性差异”是错机位的伪差，已作废。

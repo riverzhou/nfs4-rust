@@ -823,6 +823,10 @@
 | `sub_453DB0` | 256项：1/f32::from_bits((i<<15)\|0x3F804000)，bits&0x7FFFFF\|0x7E800000；返回末值 | `retail_state_ops34.rs::sub_453db0` + 同上测试 | table[255]==ret且>=0x7E800000 | verified |
 | `sub_469050` | kind[70*i]==7计数第a1个→返回high[70*i]否则0 | `retail_state_ops34.rs::sub_469050` + 同上测试 | count3两行：a1=1→200；a1=2→0 | verified |
 | `sub_5037C0` | present[i]真则words[10*i]=0，遇null停；返回5*i | `retail_state_ops34.rs::sub_5037c0` + 同上测试 | [T,T,F] →ret10,words[0,10]=0,words20=9 | verified |
+| `sub_4EC200` | header[1]=4095,[2]=0,[3]=0,[0]=a2；4096项stride8：+6=931135616,+7=1065352960,+9=0；返回4095 | `retail_state_ops35.rs::sub_4ec200` + `large_table_initialisers_match_decompile` | header(0x1234,4095,0,0)；索引6/7/9及4095行正确，ret4095 | verified |
+| `sub_4EC610` | a1[0]=0；1024项：a1[i+8193]=i，8i+3=931135616,4=1065352960,6=0；返回1023 | `retail_state_ops35.rs::sub_4ec610` + 同上测试 | a1[8193]=0,[9216]=1023；采样字段正确，ret1023 | verified |
+| `sub_48A8A0` | word100<word98→word100=word98；result=i16(word96)+i16(word98)−1；word100>result→word100=word96+word98−1并返回a1否则返回result | `retail_state_ops35.rs::sub_48a8a0` + `packed_bounds_and_record_init_match_decompile` | 全零→result−1,word100=FFFF,ptr分支；word96=3,98=5→result7,word1005,value分支 | verified |
+| `sub_4F24A0` | 112*a2偏移记录：word46/48/50=dword5C397C/4截断；copy20B到+56；flag82651C==2→dword+40=1；返回偏移 | `retail_state_ops35.rs::sub_4f24a0` + 同上测试 | a2=2,d=100→off224,三word25,复制20B；d=−3→word0；flag2→dword40=1 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

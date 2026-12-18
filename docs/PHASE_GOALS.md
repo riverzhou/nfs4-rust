@@ -185,6 +185,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   新ZR01 top7点(mean0.06668)；probe新增ZR01 line8421 z0.920983但top仍WEL4 z0.888541。
   我们的ZR01 ribbon比journal ZR01 z0.517远0.40。下一步：判定retail是否沿全路生成ZR01，
   并用memory对齐retail procedural ZR01的road sample世界坐标/深度/宽度。
+- journal draw1177 ZR01 顶点经retail投影×camera basis反算世界：
+  (-77.337,7.308,65.064), (-74.033,6.790,62.673), (-79.743,7.308,61.739)；
+  engine all-ribbon6000 的un-clipped ZR01(6528verts)到这三target最近距离
+  2.236/2.577/5.763m（最近点(-75.168,6.783,65.204),(-71.461,6.783,62.513)）。
+  → add_road_surface 的采样点/半宽/高度需按反算世界坐标校正，至少相差数米。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

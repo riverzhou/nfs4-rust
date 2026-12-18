@@ -1758,6 +1758,22 @@ python tools/memory_recon/rvx_compare.py \
     1) 判定retail是否沿全路生成ZR01（若gap-only规则错误也要改），
     2) 用 memory 对齐retail procedural ZR01的road sample世界坐标/深度/宽度，
     当前 vroad-sweep ribbon 在起点附近太远。
+  - **把 journal ZR01 顶点反算为世界坐标（memory-derived target）**：
+    由 retail 投影 `x=h*rhw*px+cx, y=v*rhw*py+cy (h=1446.8259277,v=-1446.8259277,
+    cx=1920,cy=1020)` 反解 `px=(x-cx)/(h*rhw), py=(y-cy)/(v*rhw), pz=1/rhw`，
+    再用 pairfinal camera pos/right/up/forward 还原 world。draw1177 (texture192=ZR01)
+    三个顶点反算世界：
+    - rvx(6.4561,2040,z0.5,rhw0.625)→world **(-77.337,7.308,65.064)**
+    - rvx(1383.9929,1305.5618,z0.8599,rhw0.1751)→world **(-74.033,6.790,62.673)**
+    - rvx(3718.7983,2040,z0.5,rhw0.625)→world **(-79.743,7.308,61.739)**
+    draw1192(texture1)也得到近地坐标如(-77.611,7.337,64.740)、(-73.833,6.783,62.530)
+    ——反算结果落在道路高度，说明投影/相机 basis 链自洽，可作为几何对齐目标。
+    对比 engine `NFS4_ROAD_RIBBON_ALL=1,NFS4_MARK_END=6000` 的 un-clipped ZR01
+    ribbon（6528 verts/2180 unique world）：到上面三个target的最近顶点距离为
+    **2.236m / 2.577m / 5.763m**（最近点(-75.168,6.783,65.204)、
+    (-71.461,6.783,62.513)）。→ 我们ribbon的顶点位置/宽度/road sample高度仍与
+    retail至少相差数米；下一步按这三个反算世界坐标直接校正 `add_road_surface`
+    的采样点/半宽/高度，不要再靠z偏置。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

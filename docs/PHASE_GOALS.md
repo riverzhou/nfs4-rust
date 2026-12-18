@@ -39,7 +39,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - 派生 JSON/文本：`drawlist.json`（逐 draw 时间线/完整 state 快照）、`sky_plan`、
   `hud_plan`、`scene_overlay`；`journal_plan_check.py` 对顶点 f32/颜色/索引/状态
   位级校验。
-- 一条命令：`bash scripts/extract_memory_dump.sh`（250 artifacts，manifest 记录
+- 一条命令：`bash scripts/extract_memory_dump.sh`（252 artifacts，manifest 记录
   每件 sha256）。证据审计见 [DUMP_COVERAGE.md](DUMP_COVERAGE.md)。
 
 **本阶段仍缺（不得写完成）**
@@ -177,7 +177,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 250 artifacts / 6.24 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring）；仍需非零输入新采样/活跃 AI/raw heap 语义 |
+| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 252 artifacts / 6.46 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring、41 TEB32/线程栈）；仍需非零输入新采样/活跃 AI/剩余 raw heap 语义 |
 | 2 逐函数对齐 | **partial** | 6369 条 inventory，31 个 verified、6 个输入/平滑/天空 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky 共 33 个数值测试通过；多数 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **未完成** | memory replay oracle = 0 差已过；engine 独立路径未验证，旧 0.538 是 overlay 结果 |

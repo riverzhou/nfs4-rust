@@ -81,6 +81,11 @@ def main() -> int:
         type=Path,
         help="optional standalone NFS4MEMJ snapshot to verify and bound the embedded block",
     )
+    ap.add_argument(
+        "--threads-json",
+        type=Path,
+        help="optional dump_threads.py output; its TEB stack intervals become a byte class",
+    )
     args = ap.parse_args()
 
     dump = args.dump
@@ -180,6 +185,23 @@ def main() -> int:
                 raise SystemExit("journal block extends beyond dump")
             journal_interval = [(journal_offset, journal_offset + journal_len)]
 
+        stack_intervals: list[tuple[int, int]] = []
+        threads_summary = None
+        if args.threads_json:
+            threads = load_json(args.threads_json)
+            stack_intervals = merge_intervals(
+                [
+                    (int(t["stack_limit"], 16), int(t["stack_base"], 16))
+                    for t in threads.get("tebs", [])
+                ]
+            )
+            threads_summary = {
+                "path": args.threads_json.as_posix(),
+                "teb_count": threads.get("teb_count"),
+                "stack_intervals_merged": len(stack_intervals),
+                "stack_bytes_unique": sum(hi - lo for lo, hi in stack_intervals),
+            }
+
         classes = Counter()
         by_kind = Counter()
         by_protect = Counter()
@@ -187,7 +209,7 @@ def main() -> int:
         region_rows = []
         module_overlap_bytes = 0
         journal_bytes = 0
-        unknown_bytes = 0
+        thread_stack_bytes = 0
 
         for r in sorted(ranges, key=lambda r: int(r["start"])):
             start, end, offset = int(r["start"]), int(r["end"]), int(r["offset"])
@@ -199,13 +221,16 @@ def main() -> int:
             # Journal lives in a private heap; keep the classes disjoint.
             mlen_ex = max(0, mlen - jlen)
             remaining = size - jlen - mlen_ex
+            stack = 0
             if kind == MEM_MAPPED:
                 mapped = remaining
                 private = 0
                 other = 0
             elif kind == MEM_PRIVATE:
                 mapped = 0
-                private = remaining
+                stack = intersect_len(start, end, stack_intervals)
+                stack = min(stack, remaining)
+                private = remaining - stack
                 other = 0
             elif kind == MEM_IMAGE:
                 # A module range that isn't covered by the ToolHelp32 snapshot
@@ -219,21 +244,22 @@ def main() -> int:
                 other = remaining
             journal_bytes += jlen
             module_overlap_bytes += mlen_ex
+            thread_stack_bytes += stack
             mapped_bytes = mapped
             private_bytes = private
             image_residual_bytes = other if kind == MEM_IMAGE else 0
             unknown_other_bytes = other if kind not in (MEM_IMAGE,) else 0
             semantic_bytes["unclassified_private"] += private
+            semantic_bytes["thread_stack"] += stack
             semantic_bytes["unclassified_mapped"] += mapped
             semantic_bytes["unclassified_other"] += unknown_other_bytes
             semantic_bytes["unnamed_image_mapping"] += image_residual_bytes
             classes["journal_exact"] += jlen
             classes["module_image"] += mlen_ex
+            classes["thread_stack"] += stack
             classes["mapped_remaining"] += mapped
             classes["private_remaining"] += private
             classes["other_remaining"] += other
-            if remaining:
-                unknown_bytes += remaining
             by_kind[hex(kind)] += size
             by_protect[protect] += size
             # Determine module names touched by this range (compact label).
@@ -253,11 +279,15 @@ def main() -> int:
                     "module_names": sorted(set(touched)),
                     "journal_bytes": jlen,
                     "module_bytes": mlen_ex,
-                    "unclassified_bytes": remaining,
+                    "thread_stack_bytes": stack,
+                    "unclassified_bytes": remaining - stack,
                 }
             )
 
     assert sum(classes.values()) == file_bytes
+    unknown_bytes = (
+        classes["private_remaining"] + classes["mapped_remaining"] + classes["other_remaining"]
+    )
     assert journal_bytes == (journal_len or 0)
     if args.journal_snapshot is not None and len(args.journal_snapshot.read_bytes()) != journal_len:
         raise SystemExit("journal snapshot size changed while reading")
@@ -304,6 +334,7 @@ def main() -> int:
         "bytes_by_class": {
             "journal_exact": classes["journal_exact"],
             "module_image": classes["module_image"],
+            "thread_stack": classes["thread_stack"],
             "private_remaining": classes["private_remaining"],
             "mapped_remaining": classes["mapped_remaining"],
             "other_remaining": classes["other_remaining"],
@@ -323,7 +354,9 @@ def main() -> int:
                 args.journal_snapshot is None or journal_bytes == journal_len
             ),
             "module_overlap_bytes": module_overlap_bytes,
+            "thread_stack_bytes": thread_stack_bytes,
         },
+        "threads": threads_summary,
         "regions": region_rows,
     }
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
@@ -337,6 +370,7 @@ def main() -> int:
         "dump_coverage: "
         f"bytes={file_bytes} ranges={len(ranges)} "
         f"journal={classes['journal_exact']} module={classes['module_image']} "
+        f"thread_stack={classes['thread_stack']} "
         f"private_rest={classes['private_remaining']} mapped_rest={classes['mapped_remaining']} "
         f"other_rest={classes['other_remaining']}"
     )

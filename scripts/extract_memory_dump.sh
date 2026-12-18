@@ -36,11 +36,15 @@ python tools/memory_recon/dump_rng.py "$DUMP" --out "$OUT/rng.json" \
   --bin "$OUT/rng_state.bin" >/dev/null
 python tools/memory_recon/dump_input.py "$DUMP" --out "$OUT/input.json" \
   --bin-dir "$OUT/input_bins" >/dev/null
+python tools/memory_recon/dump_threads.py "$DUMP" --out "$OUT/threads.json" \
+  --bin "$OUT/threads.bin" >/dev/null
 if [ -f "$JOURNAL_SNAPSHOT" ]; then
   python tools/memory_recon/dump_coverage.py "$DUMP" \
-    --journal-snapshot "$JOURNAL_SNAPSHOT" --out "$OUT/coverage.json" >/dev/null
+    --journal-snapshot "$JOURNAL_SNAPSHOT" --threads-json "$OUT/threads.json" \
+    --out "$OUT/coverage.json" >/dev/null
 else
-  python tools/memory_recon/dump_coverage.py "$DUMP" --out "$OUT/coverage.json" >/dev/null
+  python tools/memory_recon/dump_coverage.py "$DUMP" --threads-json "$OUT/threads.json" \
+    --out "$OUT/coverage.json" >/dev/null
 fi
 
 python - "$DUMP" "$OUT" <<'PY'
@@ -67,6 +71,7 @@ coverage = load("coverage.json")
 objects = load(os.path.join("objects", "objects.json"))
 rng = load("rng.json")
 inputs = load("input.json")
+threads = load("threads.json")
 
 files = []
 for root, _, names in os.walk(out):
@@ -129,6 +134,9 @@ assert inputs["menu_and_ring"]["ring_cursor_before_increment"] == 0x123
 assert inputs["menu_and_ring"]["ring_index_written"] == 4
 assert inputs["menu_and_ring"]["throttle_lookup_identity"] is True
 assert inputs["menu_and_ring"]["decoded_state_81A894_hex"] == "00000000"
+assert threads["teb_count"] == 41
+assert threads["stack_bytes_in_dump"] == 2691072
+assert threads["threads_bin_bytes"] == 41 * 4096
 
 manifest = {
     "schema": 1,
@@ -161,6 +169,8 @@ manifest = {
         "input_bindings_raw": len(inputs["bindings"]["raw_hex"]),
         "input_drive0_hex": inputs["decoded_input"]["player0_raw_hex"],
         "input_menu_bindings": inputs["menu_and_ring"]["menu_bindings_count"],
+        "threads_teb_count": threads["teb_count"],
+        "thread_stack_bytes": threads["stack_bytes_in_dump"],
     },
     "artifacts": files,
     "total_artifact_bytes": sum(f["bytes"] for f in files),

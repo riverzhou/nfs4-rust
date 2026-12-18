@@ -226,7 +226,7 @@ push flags bit3 时会用 `in.spec` 做 `rgb=min(rgb+spec,1)`（thrash.wgsl）�
 新增 [tools/memory_recon/dump_coverage.py](../tools/memory_recon/dump_coverage.py)，
 `extract_memory_dump.sh` 现在自动生成 `coverage.json` 并纳入 sha 清单 / 不变量断言
 （加入 coverage 后为 231 artifacts；加入二级对象 BIN、AgentBlock/RNG/NFS4INPUT1
-后当前为 **250 artifacts / 6,237,676 B**（含 RacerInfo/CameraPose/input/fog_regions 字段及菜单/环导出），manifest 的 `coverage_bytes_by_class`、
+后当前为 **252 artifacts / 6,457,696 B**（含 RacerInfo/CameraPose/input/fog_regions 字段、菜单/环导出、TEB32/stack 导出），manifest 的 `coverage_bytes_by_class`、
 `secondary_objects`、`dump_time_rng_state_hex`、`input_drive0_hex` 可复算）。
 
 对 `pairfinal.full.bin`（877,256,704 B，1064 ranges）逐字节做**不相交**分类：
@@ -235,7 +235,8 @@ push flags bit3 时会用 `in.spec` 做 `rgb=min(rgb+spec,1)`（thrash.wgsl）�
 |---|---:|---:|---|
 | 精确 NFS4MEMJ journal 块（6,265,000 B，offset file `0x1D557020`，VA `0x2CE8F020`） | 6,265,000 | 0.714% | 有 schema：220 textures、7404 draws、25404 verts、8684 events；与 `pairfinal.mfs` 逐字节相同 |
 | ToolHelp32 命名的 32-bit 模块映像 | 318,078,976 | 36.26% | 110 个唯一 32-bit module（nfs4.exe、vulkana.dll、GPU/系统 DLL；代码/只读数据/映像内全局） |
-| 其余 MEM_PRIVATE 可读页 | 542,967,640 | 61.90% | **未分类**：含进程 heap、运行时/GPU/音频缓冲等；除 NFS4MEMJ 外尚未逐分配器对象建语义表 |
+| 41 个 TEB32 的线程栈区间（`dump_threads.py`） | 2,691,072 | 0.307% | 自洽 TEB32 Self/PID 扫描：41 页，栈区间全部在 dump 内；页面 41×0x1000 B 已导出 threads.bin |
+| 其余 MEM_PRIVATE 可读页 | 540,276,568 | 61.587% | **未分类**：含进程 heap、运行时/GPU/音频缓冲等；除 NFS4MEMJ/线程栈外尚未逐分配器对象建语义表 |
 | 其余 MEM_MAPPED 可读页 | 9,945,088 | 1.13% | **未分类**：共享/映射视图，当前没有对象级证据 |
 | 其它/无名映像残留 | 0 | 0% | 0 表示所有 MEM_IMAGE 字节均落在命名模块范围内 |
 
@@ -245,7 +246,7 @@ EOF；分类字节和 == 文件大小；NFS4MEMJ 与独立 `.mfs` 逐字节比�
 kind、protect、命中模块、journal/module overlap、未分类字节），所以每个未分类字节
 都可定位，不再只报一个模糊的“877 MB 里大部分没解析”。
 
-**诚实边界**：这张表证明字节来源和已结构化范围，不等于给 542 MB private 页逐对象
+**诚实边界**：这张表证明字节来源和已结构化范围，不等于给 540.3 MB private 页逐对象
 命名。当前 `UNKNOWN` 域的下一层是对象级/分配器级审计（RacerInfo、agent 控制块、
 驾驶输入、RNG、raw heap、GPU-only 纹理），不能把 `private_remaining` 写成已解析。
 同时修正：`pairfinal.full.bin` 的 NFS4MEMJ **文件 offset** 是 `0x1D557020`，
@@ -457,3 +458,21 @@ Rust `nfs4-engine::fog::retail_fog_state` 对齐 `sub_4CA350` 核心插值：
 非负 +200 优先，否则 +120；4 个测试覆盖。slot0 路径通过
 `fog::retail_fog_state_for_camera` 得到 1065→density49，`sub_4CA350` 与 `sub_43ADC0`
 均已 verified。
+
+
+## 阶段 1：TEB32 页面与线程栈区间（NFS4THR1）
+
+新增 [tools/memory_recon/dump_threads.py](../tools/memory_recon/dump_threads.py)，
+由 `extract_memory_dump.sh` 自动调用，写 `threads.json` 与 `threads.bin`：
+
+- 只接受 `Self@+0x18 == VA` 且 `ClientId.UniqueProcess@+0x20 == dump PID` 的页；
+  pairfinal 命中 **41 个自洽 TEB32**，每个 0x1000 B 页面全映射。
+- 每线程输出 `thread_id`、`stack_limit/stack_base`、`peb_va`、`tls_pointer`、
+  64 个 TlsSlots 中非零项和 page sha256；`threads.bin` 为按 VA 排序的
+  41×0x1000=167,936 B 原始 TEB 页面。
+- 41 个栈区间互不重叠，总字节 **2,691,072**，全部位于 dump 的 private 页内；
+  `coverage.json` 新增 `thread_stack` 类，把 private 未分类从
+  542,967,640 B 精确降到 **540,276,568 B**（各类和仍等于 877,256,704 B）。
+- 该扫描不需要线程 API；`full_dump.py` 未写线程元数据 sidecar 的缺口现在由
+  这份后处理补齐。TEB 页面本身在 dump 里，但 Agent 报告中提到的线程上下文
+  （EIP/ESP）与每线程 TEB 地址表仍未由采集器直接输出，列为下一步。

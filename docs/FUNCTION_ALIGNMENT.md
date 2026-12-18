@@ -180,6 +180,31 @@
 | `sub_477830` | (char)a1!=1 或 slot&4!=0 | `retail_state_ops.rs::sub_477830` + 同上测试 | a1=2→true；a1=1,slot0→false；a1=1,slot4→true | verified |
 | `sub_47F0B0` | word4742[a1]=1; word471A[a1]=a1+301;返回a1+301 | `retail_state_ops.rs::sub_47f0b0` + 同上测试 | a1=2→303，两槽=(1,303) | verified |
 | `sub_47F150` | word476A[a1]=a2(i16); word4792[a1]=a3;返回a3 | `retail_state_ops.rs::sub_47f150` + 同上测试 | a2=-5→0xFFFB；a3=0x1234→word/返回0x1234 | verified |
+| `sub_47FC10` | `(a1,a2)`严格在(a3,a4)..(a5,a6)矩形内(double比较) | `retail_state_ops.rs::sub_47fc10` + `rectangle_range_pack_and_flag_ops_match_decompiled_code` | (5,5)&(0,0,10,10)→true；边界0/11→false | verified |
+| `sub_47FC70` | 32<=a1<=255 | `retail_state_ops.rs::sub_47fc70` + 同上测试 | 32/255→true；31/256→false | verified |
+| `sub_480100` | table[a1]=(a2==0)并返回 | `retail_state_ops.rs::sub_480100` + 同上测试 | a2=0→table=1,ret1；a2=9→table=0,ret0 | verified |
+| `sub_480130` | table[a1]==0 | `retail_state_ops.rs::sub_480130` + 同上测试 | table[2]=1→false；改0后→true | verified |
+| `sub_4801B0` | 返回(u8)输入 | `retail_state_ops.rs::sub_4801b0` + 同上测试 | 0x34→0x34 | verified |
+| `sub_480B70` | `(dword_726C9C<<24)|0xFFFFFF` | `retail_state_ops.rs::sub_480b70` + 同上测试 | byte0xAB→0xABFFFFFF | verified |
+| `sub_480B90` | `(dword_726C9C<<24)|0x34F9D5` | `retail_state_ops.rs::sub_480b90` + 同上测试 | byte0xAB→0xAB34F9D5 | verified |
+| `sub_483200` | dword_726EA8=255 | `retail_state_ops.rs::sub_483200` + 同上测试 | 1→255 | verified |
+| `sub_484B70` | dword_726C9C[0]=255 | `retail_state_ops.rs::sub_484b70` + 同上测试 | table[1,2]→[255,2] | verified |
+| `sub_487160` | dword_7274E0>=800 | `retail_state_ops.rs::sub_487160` + 同上测试 | 799→false；800→true | verified |
+| `sub_4875A0` | byte8|=0x80；dword_7C3C10==1则清bit7；返回0 | `retail_state_ops.rs::sub_4875a0` + 同上测试 | d=0→flags0x80；d=1→0x00 | verified |
+| `sub_4875D0` | dword_8287C0&1!=0则byte8|=1；返回0 | `retail_state_ops.rs::sub_4875d0` + 同上测试 | g=0→0；g=1→1 | verified |
+| `sub_4875F0` | 同门则byte8|=0x80；返回0 | `retail_state_ops.rs::sub_4875f0` + 同上测试 | g=0→0；g=1→0x80 | verified |
+| `sub_487630` | dword_8287C0&1==0则byte8|=1；返回0 | `retail_state_ops.rs::sub_487630` + 同上测试 | g=0→1；g=1→0 | verified |
+| `sub_487650` | dword_8287C0&1==0则byte8|=0x80；返回0 | `retail_state_ops.rs::sub_487650` + 同上测试 | g=0→0x80；g=1→0 | verified |
+| `sub_48E0F0` | 清bit0；selector∈{1,2,4}则置bit0；返回0 | `retail_state_ops.rs::sub_48e0f0` + 同上测试 | s=0/3→0；s=1/2/4→1 | verified |
+| `sub_48F850` | byte8&=0x7E；返回0 | `retail_state_ops.rs::sub_48f850` + 同上测试 | 0xFF→0x7E | verified |
+| `sub_48F870` | 清bit0；selector∈{1,2}则置1；返回0 | `retail_state_ops.rs::sub_48f870` + 同上测试 | s=0→0xFE；s=1/2→0xFF | verified |
+| `sub_48F8A0` | byte8&=0x7E；selector∈{1,2}则|=0x81；返回0 | `retail_state_ops.rs::sub_48f8a0` + 同上测试 | s=0→0x7E；s=1/2→0xFF | verified |
+| `sub_4902F0` | dword_729450=0 | `retail_state_ops.rs::sub_4902f0` + 同上测试 | 5→0 | verified |
+| `sub_490310` | dword_729434=0 | `retail_state_ops.rs::sub_490310` + 同上测试 | 1→0 | verified |
+| `sub_490320` | dword_729434==1 | `retail_state_ops.rs::sub_490320` + 同上测试 | 1→true；0→false | verified |
+| `sub_487C70` | 返回field+136 | `retail_state_ops.rs::sub_487c70` + 同上测试 | 0x12345678→同值 | verified |
+| `sub_488190` | field176=a2并返回a2 | `retail_state_ops.rs::sub_488190` + 同上测试 | 7→写入并返回7 | verified |
+| `sub_489620` | 交换field180=a2返回旧值 | `retail_state_ops.rs::sub_489620` + 同上测试 | 旧7,新9→返回7且field=9 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

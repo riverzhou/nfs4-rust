@@ -373,6 +373,153 @@ pub fn sub_47f150(
     a3
 }
 
+/// `sub_47FC10`: strict rectangle predicate `(a1,a2)` inside `(a3,a4)..(a5,a6)`.
+pub fn sub_47fc10(a1: i32, a2: i32, a3: f32, a4: f32, a5: f32, a6: f32) -> bool {
+    f64::from(a1) > f64::from(a4)
+        && f64::from(a1) < f64::from(a6)
+        && f64::from(a2) > f64::from(a3)
+        && f64::from(a2) < f64::from(a5)
+}
+
+/// `sub_47FC70`: inclusive 32..=255 range predicate.
+pub fn sub_47fc70(a1: i32) -> bool {
+    (32..=255).contains(&a1)
+}
+
+/// `sub_480100`: table[a1] = (a2 == 0) as BOOL, return that value.
+pub fn sub_480100(a1: usize, a2: u32, table: &mut [u32]) -> u32 {
+    let result = u32::from(a2 == 0);
+    table[a1] = result;
+    result
+}
+
+/// `sub_480130`: table[a1] == 0.
+pub fn sub_480130(a1: usize, table: &[u32]) -> bool {
+    table[a1] == 0
+}
+
+/// `sub_4801B0`: dword_726C9C = (u8)result; return that u8.
+pub fn sub_4801b0(value: u8) -> u8 {
+    value
+}
+
+/// `sub_480B70` / `sub_480B90`: packed colour from dword_726C9C byte.
+pub fn sub_480b70(byte: u8) -> u32 {
+    (u32::from(byte) << 24) | 0x00FF_FFFF
+}
+pub fn sub_480b90(byte: u8) -> u32 {
+    (u32::from(byte) << 24) | 0x0034_F9D5
+}
+
+/// `sub_483200`: dword_726EA8 = 255. `sub_484B70`: dword_726C9C[0] = 255.
+pub fn sub_483200(value: &mut u32) {
+    *value = 255;
+}
+pub fn sub_484b70(table: &mut [u32]) {
+    table[0] = 255;
+}
+
+/// `sub_487160`: dword_7274E0 >= 800.
+pub fn sub_487160(value: u32) -> bool {
+    value >= 800
+}
+
+/// `sub_4875A0`: set bit7, then clear it when dword_7C3C10 == 1.
+pub fn sub_4875a0(flags8: &mut u8, d7c3c10: u32) -> i32 {
+    *flags8 |= 0x80;
+    if d7c3c10 == 1 {
+        *flags8 &= !0x80;
+    }
+    0
+}
+
+/// `sub_4875D0` / `sub_4875F0`: set bit0/bit7 when dword_8287C0&1 != 0.
+pub fn sub_4875d0(flags8: &mut u8, g8287c0: u32) -> i32 {
+    if g8287c0 & 1 != 0 {
+        *flags8 |= 1;
+    }
+    0
+}
+pub fn sub_4875f0(flags8: &mut u8, g8287c0: u32) -> i32 {
+    if g8287c0 & 1 != 0 {
+        *flags8 |= 0x80;
+    }
+    0
+}
+
+/// `sub_487630` / `sub_487650`: set bit0/bit7 when dword_8287C0&1 == 0.
+pub fn sub_487630(flags8: &mut u8, g8287c0: u32) -> i32 {
+    if g8287c0 & 1 == 0 {
+        *flags8 |= 1;
+    }
+    0
+}
+pub fn sub_487650(flags8: &mut u8, g8287c0: u32) -> i32 {
+    if g8287c0 & 1 == 0 {
+        *flags8 |= 0x80;
+    }
+    0
+}
+
+/// `sub_48E0F0`: clear bit0; set it if selector is 1, 2 or 4.
+pub fn sub_48e0f0(flags8: &mut u8, selector: u32) -> i32 {
+    *flags8 &= !1;
+    if matches!(selector, 1 | 2 | 4) {
+        *flags8 |= 1;
+    }
+    0
+}
+
+/// `sub_48F850`: clear bits 0 and 7 (mask 0x7E).
+pub fn sub_48f850(flags8: &mut u8) -> i32 {
+    *flags8 &= 0x7E;
+    0
+}
+
+/// `sub_48F870`: clear bit0; set if selector is 1 or 2.
+pub fn sub_48f870(flags8: &mut u8, selector: u32) -> i32 {
+    *flags8 &= !1;
+    if matches!(selector, 1 | 2) {
+        *flags8 |= 1;
+    }
+    0
+}
+
+/// `sub_48F8A0`: clear bits 0/7 (0x7E); for selector 1/2 set both 0x81.
+pub fn sub_48f8a0(flags8: &mut u8, selector: u32) -> i32 {
+    *flags8 &= 0x7E;
+    if matches!(selector, 1 | 2) {
+        *flags8 |= 0x81;
+    }
+    0
+}
+
+/// `sub_4902F0` / `sub_490310` clear, `sub_490320` tests `==1`.
+pub fn sub_4902f0(value: &mut u32) {
+    *value = 0;
+}
+pub fn sub_490310(value: &mut u32) {
+    *value = 0;
+}
+pub fn sub_490320(value: u32) -> bool {
+    value == 1
+}
+
+/// `sub_487C70` getter; `sub_488190` store returns a2; `sub_489620` swap and
+/// return the previous field+180.
+pub fn sub_487c70(field136: u32) -> u32 {
+    field136
+}
+pub fn sub_488190(field176: &mut u32, a2: u32) -> u32 {
+    *field176 = a2;
+    a2
+}
+pub fn sub_489620(field180: &mut u32, a2: u32) -> u32 {
+    let old = *field180;
+    *field180 = a2;
+    old
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -581,5 +728,81 @@ mod tests {
         let mut c = [0u16; 4];
         assert_eq!(sub_47f150(1, -5, 0x1234, &mut a, &mut c), 0x1234);
         assert_eq!((a[1], c[1]), (0xFFFB, 0x1234));
+    }
+
+    #[test]
+    fn rectangle_range_pack_and_flag_ops_match_decompiled_code() {
+        assert!(sub_47fc10(5, 5, 0.0, 0.0, 10.0, 10.0));
+        assert!(!sub_47fc10(0, 5, 0.0, 0.0, 10.0, 10.0)); // strict boundary
+        assert!(!sub_47fc10(11, 5, 0.0, 0.0, 10.0, 10.0));
+        assert!(sub_47fc70(32));
+        assert!(sub_47fc70(255));
+        assert!(!sub_47fc70(31));
+        assert!(!sub_47fc70(256));
+        let mut table = [0u32; 4];
+        assert_eq!(sub_480100(2, 0, &mut table), 1);
+        assert_eq!(table[2], 1);
+        assert!(!sub_480130(2, &table));
+        assert_eq!(sub_480100(2, 9, &mut table), 0);
+        assert!(sub_480130(2, &table));
+        assert_eq!(sub_4801b0(0x34), 0x34);
+        assert_eq!(sub_480b70(0xAB), 0xABFF_FFFF);
+        assert_eq!(sub_480b90(0xAB), 0xAB34_F9D5);
+        let mut v = 1u32;
+        sub_483200(&mut v);
+        assert_eq!(v, 255);
+        let mut arr = [1u32, 2];
+        sub_484b70(&mut arr);
+        assert_eq!(arr[0], 255);
+        assert!(!sub_487160(799));
+        assert!(sub_487160(800));
+
+        let mut f = 0u8;
+        assert_eq!(sub_4875a0(&mut f, 0), 0);
+        assert_eq!(f, 0x80);
+        assert_eq!(sub_4875a0(&mut f, 1), 0);
+        assert_eq!(f, 0);
+        for d in [0u32, 1, 2] {
+            let mut f = 0u8;
+            sub_4875d0(&mut f, d);
+            assert_eq!(f, if d & 1 != 0 { 1 } else { 0 });
+            let mut f = 0u8;
+            sub_4875f0(&mut f, d);
+            assert_eq!(f, if d & 1 != 0 { 0x80 } else { 0 });
+            let mut f = 0u8;
+            sub_487630(&mut f, d);
+            assert_eq!(f, if d & 1 == 0 { 1 } else { 0 });
+            let mut f = 0u8;
+            sub_487650(&mut f, d);
+            assert_eq!(f, if d & 1 == 0 { 0x80 } else { 0 });
+        }
+        for s in 0..6u32 {
+            let mut f = 0u8;
+            sub_48e0f0(&mut f, s);
+            assert_eq!(f, if matches!(s, 1 | 2 | 4) { 1 } else { 0 });
+            let mut f = 0xFFu8;
+            sub_48f850(&mut f);
+            assert_eq!(f, 0x7E);
+            let mut f = 0xFFu8;
+            sub_48f870(&mut f, s);
+            assert_eq!(f, if matches!(s, 1 | 2) { 0xFF } else { 0xFE });
+            let mut f = 0xFFu8;
+            sub_48f8a0(&mut f, s);
+            assert_eq!(f, if matches!(s, 1 | 2) { 0xFF } else { 0x7E });
+        }
+        let mut v = 5u32;
+        sub_4902f0(&mut v);
+        assert_eq!(v, 0);
+        v = 1;
+        assert!(sub_490320(v));
+        sub_490310(&mut v);
+        assert_eq!(v, 0);
+        assert!(!sub_490320(v));
+        assert_eq!(sub_487c70(0x1234_5678), 0x1234_5678);
+        let mut f = 0u32;
+        assert_eq!(sub_488190(&mut f, 7), 7);
+        assert_eq!(f, 7);
+        assert_eq!(sub_489620(&mut f, 9), 7);
+        assert_eq!(f, 9);
     }
 }

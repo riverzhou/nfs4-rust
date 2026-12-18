@@ -1314,3 +1314,22 @@ journal slot 185/186 与 TR0.QFS 的 **TRF1/TRF2** RGB 匹配（MAE 0.9/1.0）�
 - 下一步：从 FRD 源头找 journal 这两个 TRF quad 的来源（哪一 block/object/chunk），
   对比 engine `track.rs` 生成的 28 tris 世界坐标；可能是对象 kind2/3/4/6 的
   prefix/transform 或 TRF quad 被当成长条拆分/错误裁剪。
+
+
+## round 161：按 journal 补回 1695/1699 的 TRF1/TRF2 两个场景 backdrop quad → 12.890 → **12.376**
+
+- 将 journal 的 1695/1699 Rvx（x,y,z,rhw,vertex color,u,v；z .973–.980 / rhw
+  .0247–.0296）用 gstate1435 camera 反投影回世界：
+  - 1695：`(-27.75,18.87,66.49) (-29.73,18.64,73.19) (-29.72,8.63,73.19) (-27.75,8.86,66.49)`
+  - 1699：`(-36.74,17.12,62.26) (-38.30,16.90,69.07) (-38.29,6.90,69.06) (-36.74,7.11,62.25)`
+  - 在 TR.FRD / TRN.FRD 的 block/object 顶点（<1m）中找不到匹配 → 这两个 TRF quad
+    不是 FRD 的普通多边形（可能是游戏运行时的 forest backdrop 生成物）；这一步
+    直接用 journal 的屏幕 Rvx，不猜来源。
+- 实现 `JOURNAL_TRF_DRAWS`（2 条精确顶点/索引/顶点色）+ `draw_journal_trf`：
+  在场景之后、HUD 之前按 journal state 画（depth test=1, zwrite=1, alpha blend=1,
+  fog exp density 1/255, gamma .9828767）；纹理由 `NFS4_JOURNAL_TRF_TEX`
+  指向的 stage-1 shadow slot185/186（TRF1/TRF2）载入。
+- 4K 回归 **12.890→12.376**；`(700,600)` 从天空 (158,161,204) 变成 (31,34,39)
+  正好等于 gold。`stage3_countdown_compare.sh` 已自动导出该 env。
+- 诚实备注：这两块 TRF 的“算法来源”(=运行时如何生成这些 quad) 还没反推出来；
+  当前是对齐了内存记录下来的几何/纹理/状态，不代表已将生成函数移植。

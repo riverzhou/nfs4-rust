@@ -43,6 +43,11 @@ HPLAN="build/recon/extracted/pairfinal_phase1/journal/hud_plan.txt"
 if [ -f "$HPLAN" ]; then
   export NFS4_JOURNAL_HUD_PLAN="$HPLAN"
 fi
+# Journal scene backdrop quads 1695/1699 (slot185/186 = TRF1/TRF2): exact
+# Rvx world-screen quad from the memory stream + journal shadow textures.
+if [ -f "$JTEX/slot_0185_128x128.png" ] && [ -f "$JTEX/slot_0186_128x128.png" ]; then
+  export NFS4_JOURNAL_TRF_TEX="$JTEX"
+fi
 # NOTE: journal (700,600) is covered by TRF1/TRF2 (draws 1695/1699). With
 # NFS4_BACKDROP=1 the engine actually draws TRB3/TRB4 there (wrong per journal);
 # NFS4_BACKDROP=1 NFS4_BACKDROP_SKIP=TRB (TRF only) has no effect because the

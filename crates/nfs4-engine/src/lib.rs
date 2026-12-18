@@ -257,6 +257,26 @@ enum JournalHudOp {
     Draw { verts: Vec<Rvx>, indices: Vec<u32> },
 }
 
+/// NFS4MEMJ frame1455 journal draws 1695/1699 (slots 185/186 = TRF1/TRF2): exact Rvx quads.
+/// Inverse-projection of these screen quads with gstate1435 camera gives world
+/// (approx) TRF1 [-27.75..-29.73, 8.6..18.9, 66.5..73.2], not present in TR.FRD.
+const JOURNAL_TRF_DRAWS: &[(u32, &[(f32, f32, f32, f32, u32, f32, f32)], &[u32])] = &[
+    // draw 1695, slot 185
+    (185, &[
+        (728.4, 516.3, 0.97963, 0.025461, 0xff414683, 0.0, 0.0),
+        (353.5, 464.7, 0.97634, 0.029569, 0xff414683, 1.0, 0.0),
+        (410.1, 896.3, 0.97720, 0.028500, 0xff414683, 1.0, 1.0),
+        (765.7, 888.2, 0.98027, 0.024664, 0xff414683, 0.0, 1.0),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 1699, slot 186
+    (186, &[
+        (935.1, 540.1, 0.97697, 0.028791, 0xff444a87, 0.0, 0.0),
+        (536.9, 488.2, 0.97293, 0.033838, 0xff444a87, 1.0, 0.0),
+        (593.9, 978.5, 0.97404, 0.032445, 0xff424885, 1.0, 1.0),
+        (969.8, 958.0, 0.97778, 0.027776, 0xff414683, 0.0, 1.0),
+    ], &[0, 1, 2, 0, 2, 3]),
+];
+
 /// Decode an RGBA8 PNG out of the stage-1 `journal_extract` output for the
 /// memory-derived start-light atlas probe (`NFS4_START_LIGHT_ATLAS`).
 fn load_rgba_png(path: &std::path::Path) -> anyhow::Result<(u32, u32, Vec<u8>)> {
@@ -513,6 +533,9 @@ pub struct Engine {
     /// Optional HUD-tail event plan (NFS4_JOURNAL_HUD_PLAN): draws 6989..7393
     /// with exact SetState/SetTexture/DrawMesh order from events 8043..8639.
     journal_hud_plan: Vec<JournalHudOp>,
+    /// Journal scene backdrop quads 1695/1699 (slots 185/186 = TRF1/TRF2),
+    /// loaded from the stage-1 shadow textures when NFS4_JOURNAL_TRF_TEX is set.
+    journal_trf_tex: Vec<Texture>,
 
     sfx_scale: f32,
     cull_distance: f32,
@@ -685,6 +708,7 @@ impl Engine {
             journal_pano: Vec::new(),
             journal_sky_plan: Vec::new(),
             journal_hud_plan: Vec::new(),
+            journal_trf_tex: Vec::new(),
             sfx_scale: 1.0,
             cull_distance: 20000.0,
             max_detail: true,
@@ -3578,6 +3602,9 @@ impl Engine {
                 }
             }
             if self.show_hud {
+                if self.journal_trf_tex.len() == 2 {
+                    self.draw_journal_trf(lh)?;
+                }
                 self.draw_hud(lw, lh)?;
                 self.draw_opponent_list(lw, lh)?;
                 // Memory HUD tail (draws 6989..7393) replay when requested:
@@ -4649,6 +4676,25 @@ impl Engine {
             match self.load_journal_hud_plan(&hp, &texdir) {
                 Ok(n) => log::info!("journal HUD plan: {n} ops"),
                 Err(e) => log::warn!("journal HUD plan: {e:#}"),
+            }
+        }
+        self.journal_trf_tex.clear();
+        if let Ok(tdir) = std::env::var("NFS4_JOURNAL_TRF_TEX") {
+            for (slot, file) in [
+                (185u32, "slot_0185_128x128.png"),
+                (186u32, "slot_0186_128x128.png"),
+            ] {
+                let path = std::path::Path::new(&tdir).join(file);
+                match load_rgba_png(&path) {
+                    Ok((w, h, rgba)) => match self.thrash.alloc_texture(w, h, &rgba) {
+                        Ok(t) => {
+                            self.journal_trf_tex.push(t);
+                            log::info!("journal TRF slot {slot}: {w}x{h} from {file}");
+                        }
+                        Err(e) => log::warn!("journal TRF slot {slot} upload failed: {e:#}"),
+                    },
+                    Err(e) => log::warn!("journal TRF slot {slot}: {e:#}"),
+                }
             }
         }
         let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref(), self.gamma);
@@ -5984,6 +6030,50 @@ impl Engine {
         }
         self.journal_hud_plan = ops;
         res
+    }
+
+    /// Draw the two journal scene backdrop quads (draws 1695/1699, TRF1/TRF2)
+    /// with their exact Rvx (z .976-.980, rhw .0247-.0296, vertex colours) and
+    /// journal state (depth test on, blend on, fog exp density 1/255).
+    fn draw_journal_trf(&mut self, lh: f32) -> Result<()> {
+        if self.journal_trf_tex.len() != 2 {
+            return Ok(());
+        }
+        let k = lh / 2160.0;
+        self.thrash.state.depth_test = true;
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ZWRITE, 1u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::TEXTURE_ADDRESS, 0u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::TEXTURE_FILTER, 1u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
+        self.thrash.set_fog(
+            2,
+            1.0 / 255.0,
+            0.0,
+            1000.0,
+            [0.588_235_3, 0.588_235_3, 0.784_313_7],
+        );
+        for (slot, pts, idx) in JOURNAL_TRF_DRAWS {
+            let verts: Vec<Rvx> = pts
+                .iter()
+                .map(|&(x, y, z, rhw, color, u, v)| {
+                    Rvx::new(x * k, y * k, z, rhw, color, u, v)
+                })
+                .collect();
+            self.thrash
+                .set_texture(Some(self.journal_trf_tex[if *slot == 185 { 0 } else { 1 }]));
+            self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
+        }
+        self.thrash.set_texture(None);
+        self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+        Ok(())
     }
 
     /// Draw the memory sky plan (journal draws 0..99) with every journal

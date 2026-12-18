@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 18.645**（3840×2160；发车灯 + journal sky pano 94/95（rhw/z + state14=765）；后续以内存数据为准）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 18.568**（3840×2160；发车灯 + 全部 10 个 journal HDC panorama draw（90..99 / HDC0..7）；后续以内存数据为准）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -141,3 +141,8 @@ round 152：新增 phase-1 逐 draw 时间线 `journal/drawlist.json`（NFS4JDRW
 round 153：由 drawlist state 表找到 pano draw94/95 的 state14=0x2fd=765（density
 1/765，不是 baseline 255），配 rhw .000862/z .99931 后 pano 像素对上
 (126,127,164 vs gold 127,128,164)。启用 journal sky pano → 4K 18.703→18.645。
+
+
+round 154：补齐 HDC panorama 全部 10 个 draw（slot 197..204 = HDC0..HDC7，
+draw 90..99 的精确顶点/z/rhw/uv + idx；state14=765 fog）→ 4K 18.645→18.568。
+仍差：sky 的 16 条渐变 + 58 条 CLDD 云 draw 仍用 engine 近似。

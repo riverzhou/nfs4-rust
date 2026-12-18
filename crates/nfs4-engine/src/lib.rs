@@ -158,6 +158,83 @@ const RIVAL_TINTS: [u32; 7] = [
     0xFFED_C60D, // Wild 1
 ];
 
+/// NFS4MEMJ frame1455 HDC panorama draws 90..99: (atlas index = slot-197, vertices (x,y,z,rhw,u,v), indices).
+/// All use journal state table fog=on density 1/765 (state14=0x2fd) and blend preset 0.
+const JOURNAL_PANO_DRAWS: &[(usize, &[(f32, f32, f32, f32, f32, f32)], &[u32])] = &[
+    // draw 90, texture slot 202 = HDC5
+    (5, &[
+        (152.4, 943.6, 0.999334, 0.000832, 1.0000, 1.0000),
+        (0.0, 848.3, 0.999329, 0.000839, 0.7617, 0.7617),
+        (0.0, 532.6, 0.999310, 0.000862, 0.8501, 0.0000),
+        (152.4, 943.6, 0.999334, 0.000832, 1.0000, 1.0000),
+        (0.0, 532.6, 0.999310, 0.000862, 0.8501, 0.0000),
+        (89.0, 532.6, 0.999310, 0.000862, 1.0000, 0.0000),
+    ], &[0, 1, 2, 3, 4, 5]),
+    // draw 91, texture slot 202 = HDC5
+    (5, &[
+        (0.0, 848.3, 0.999329, 0.000839, 0.7617, 0.7617),
+        (152.4, 943.6, 0.999334, 0.000832, 1.0000, 1.0000),
+        (0.0, 943.6, 0.999334, 0.000832, 0.7314, 1.0000),
+    ], &[0, 1, 2]),
+    // draw 92, texture slot 203 = HDC6
+    (6, &[
+        (83.1, 532.6, 0.999310, 0.000862, 0.0000, 0.0000),
+        (676.7, 532.6, 0.999310, 0.000862, 1.0000, 0.0000),
+        (719.8, 943.6, 0.999334, 0.000832, 1.0000, 1.0000),
+        (152.4, 943.6, 0.999334, 0.000832, 0.0000, 1.0000),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 93, texture slot 204 = HDC7
+    (7, &[
+        (670.8, 532.6, 0.999310, 0.000862, 0.0000, 0.0000),
+        (1264.5, 532.6, 0.999310, 0.000862, 1.0000, 0.0000),
+        (1287.2, 943.6, 0.999334, 0.000832, 1.0000, 1.0000),
+        (719.8, 943.6, 0.999334, 0.000832, 0.0000, 1.0000),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 94, texture slot 197 = HDC0
+    (0, &[
+        (1258.6, 532.6, 0.999310, 0.000862, 0.0000, 0.0000),
+        (1852.2, 532.6, 0.999310, 0.000862, 1.0000, 0.0000),
+        (1854.6, 943.6, 0.999334, 0.000832, 1.0000, 1.0000),
+        (1287.2, 943.6, 0.999334, 0.000832, 0.0000, 1.0000),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 95, texture slot 198 = HDC1
+    (1, &[
+        (1846.4, 532.6, 0.999310, 0.000862, 0.0000, 0.0000),
+        (2440.0, 532.6, 0.999310, 0.000862, 1.0000, 0.0000),
+        (2422.0, 943.6, 0.999334, 0.000832, 1.0000, 1.0000),
+        (1854.6, 943.6, 0.999334, 0.000832, 0.0000, 1.0000),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 96, texture slot 199 = HDC2
+    (2, &[
+        (2434.1, 532.6, 0.999310, 0.000862, 0.0000, 0.0000),
+        (3027.7, 532.6, 0.999310, 0.000862, 1.0000, 0.0000),
+        (2989.4, 943.6, 0.999334, 0.000832, 1.0000, 1.0000),
+        (2422.0, 943.6, 0.999334, 0.000832, 0.0000, 1.0000),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 97, texture slot 200 = HDC3
+    (3, &[
+        (3021.9, 532.6, 0.999310, 0.000862, 0.0000, 0.0000),
+        (3615.5, 532.6, 0.999310, 0.000862, 1.0000, 0.0000),
+        (3556.8, 943.6, 0.999334, 0.000832, 1.0000, 1.0000),
+        (2989.4, 943.6, 0.999334, 0.000832, 0.0000, 1.0000),
+    ], &[0, 1, 2, 0, 2, 3]),
+    // draw 98, texture slot 201 = HDC4
+    (4, &[
+        (3840.0, 716.6, 0.999321, 0.000849, 0.4390, 0.4390),
+        (3609.6, 532.6, 0.999310, 0.000862, 0.0000, 0.0000),
+        (3840.0, 532.6, 0.999310, 0.000862, 0.3881, 0.0000),
+    ], &[0, 1, 2]),
+    // draw 99, texture slot 201 = HDC4
+    (4, &[
+        (3556.8, 943.6, 0.999334, 0.000832, 0.0000, 1.0000),
+        (3609.6, 532.6, 0.999310, 0.000862, 0.0000, 0.0000),
+        (3840.0, 716.6, 0.999321, 0.000849, 0.4390, 0.4390),
+        (3556.8, 943.6, 0.999334, 0.000832, 0.0000, 1.0000),
+        (3840.0, 716.6, 0.999321, 0.000849, 0.4390, 0.4390),
+        (3840.0, 943.6, 0.999334, 0.000832, 0.4992, 1.0000),
+    ], &[0, 1, 2, 3, 4, 5]),
+];
+
 /// Decode an RGBA8 PNG out of the stage-1 `journal_extract` output for the
 /// memory-derived start-light atlas probe (`NFS4_START_LIGHT_ATLAS`).
 fn load_rgba_png(path: &std::path::Path) -> anyhow::Result<(u32, u32, Vec<u8>)> {
@@ -2510,19 +2587,15 @@ impl Engine {
                 )?;
                 self.thrash.set_texture(None);
             }
-            // NFS4MEMJ draws 94/95 (textures 197/198 = SKY.QFS HDC0/HDC1):
-            // the two main sky panorama halves over the horizon. These are
-            // skewed 4-vertex trapezoids (not axis-aligned rectangles), so use
-            // the journal's exact per-vertex (x,y,u,v) values.
-            if self.journal_pano.len() == 2 {
+            // NFS4MEMJ frame1455 draws 90..99: SKY.QFS HDC0..HDC7 (textures
+            // 197..204; RGB equal to the journal shadows). They are skewed
+            // trapezoids; use the journal's exact per-vertex x/y/z/rhw/u/v
+            // (JOURNAL_PANO_DRAWS). All 10 draws share state table fog=on,
+            // state14 = 0x2fd -> density 1/765; the sky gradient (draw 9) had
+            // 1/255. With rhw~0.000862 (w~1160) that gives 1-exp(-1160/765)
+            // ~= 0.78, the haze seen in the retail frame.
+            if self.journal_pano.len() == 8 {
                 let k = lh / 2160.0;
-                // Journal state table 7/8 at draw 94/95: fog enabled (state
-                // 21=1), type 4=exp, **state 14 = 0x2fd = 765 -> density
-                // 1/765** (the sky-gradient draw 9 has 0xff=255!), near 0,
-                // far 1000, color .588/.588/.784. The sky pass above turned
-                // fog off for the gradient; restore the dumped state for these
-                // pano quads. With rhw 0.000862 (w~1160) this gives
-                // 1-exp(-1160/765) ~= 0.78, the haze seen in the retail frame.
                 self.thrash.set_fog(
                     2,
                     1.0 / 765.0,
@@ -2530,34 +2603,18 @@ impl Engine {
                     1000.0,
                     [0.588_235_3, 0.588_235_3, 0.784_313_7],
                 );
-                // Journal vertices also carry z≈0.99931 and **rhw≈0.000862**
-                // (not 1.0): the tiny rhw is the sky's pseudo-distance, so
-                // 1/|rhw| ≈1160 feeds the exp fog (density 1/255) and produces
-                // the hazy bright panorama seen in the retail frame.
-                let scaled = |pts: [(f32, f32, f32, f32, f32, f32); 4]| {
-                    pts.map(|(x, y, z, rhw, u, v)| {
-                        Rvx::new(x * k, y * k, z, rhw, 0xFFFF_FFFF, u, v)
-                    })
-                };
-                let idx = [0u32, 1, 2, 0, 2, 3];
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
-                self.thrash.set_texture(Some(self.journal_pano[0]));
-                let left = scaled([
-                    (1258.6, 532.6, 0.999310, 0.000862, 0.0, 0.0),
-                    (1852.2, 532.6, 0.999310, 0.000862, 1.0, 0.0),
-                    (1854.6, 943.6, 0.999334, 0.000832, 1.0, 1.0),
-                    (1287.2, 943.6, 0.999334, 0.000832, 0.0, 1.0),
-                ]);
-                self.thrash.draw_mesh(&left, &idx, [1.0; 4])?;
-                self.thrash.set_texture(Some(self.journal_pano[1]));
-                let right = scaled([
-                    (1846.4, 532.6, 0.999310, 0.000862, 0.0, 0.0),
-                    (2440.0, 532.6, 0.999310, 0.000862, 1.0, 0.0),
-                    (2422.0, 943.6, 0.999334, 0.000832, 1.0, 1.0),
-                    (1854.6, 943.6, 0.999334, 0.000832, 0.0, 1.0),
-                ]);
-                self.thrash.draw_mesh(&right, &idx, [1.0; 4])?;
+                for (tex_i, pts, idx) in JOURNAL_PANO_DRAWS {
+                    let verts: Vec<Rvx> = pts
+                        .iter()
+                        .map(|&(x, y, z, rhw, u, v)| {
+                            Rvx::new(x * k, y * k, z, rhw, 0xFFFF_FFFF, u, v)
+                        })
+                        .collect();
+                    self.thrash.set_texture(Some(self.journal_pano[*tex_i]));
+                    self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
+                }
                 self.thrash.set_texture(None);
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
@@ -4486,7 +4543,16 @@ impl Engine {
         self.journal_pano.clear();
         let sky_tex_dir = std::env::var("NFS4_JOURNAL_SKY_TEX").ok();
         if std::env::var("NFS4_JOURNAL_SKY").is_ok() || sky_tex_dir.is_some() {
-            for (name, slot) in [("HDC0", 197u32), ("HDC1", 198u32)] {
+            for (name, slot) in [
+                ("HDC0", 197u32),
+                ("HDC1", 198u32),
+                ("HDC2", 199u32),
+                ("HDC3", 200u32),
+                ("HDC4", 201u32),
+                ("HDC5", 202u32),
+                ("HDC6", 203u32),
+                ("HDC7", 204u32),
+            ] {
                 if let Some(dir) = sky_tex_dir.as_ref() {
                     // Driver CPU-shadow pixels (journal_extract). Their alpha
                     // differs from the FSH decode (alpha means 183/216 vs

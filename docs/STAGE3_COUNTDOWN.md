@@ -1205,3 +1205,18 @@ pano 顶点用 journal x/y/z(.99931..)/rhw(.000862..) 精确梯形；texture 用
 sky 渐变/CLDD 云层本身仍是近似（不是 journal 的 16 条渐变+58 条云），深度次序
 /颜色仍有差；但 pano 这一层现在在数据上与 journal 94/95 对齐（坐标/UV/z/rhw/
 density state 均来自内存）。round149 的“禁用”决定作废（其结论只保留为调试记录）。
+
+
+## round 154：补齐全部 10 个 HDC panorama draw（90..99 = HDC0..HDC7，10 draws / 8 textures）
+
+slot 197..204 的 journal shadow 与 SKY.QFS 名称一一对应（RGB MAE 0.0）：
+`197=HDC0, 198=HDC1, 199=HDC2, 200=HDC3, 201=HDC4, 202=HDC5, 203=HDC6, 204=HDC7`。
+draw 90..99 的 10 个 draw 全部共享 state：fog on (21=1), density 1/765 (14=0x2fd),
+blend preset 0, suite；只是 key1 纹理/阶段码不同。已把
+`JOURNAL_PANO_DRAWS` 的 10 条精确顶点（x,y,z,rhw,u,v + idx，含 draw 90/91 的
+不规则 6/3 顶点三角形组合）逐条接入 `journal_pano` 路径（8 张 journal shadow
+texture，NFS4_JOURNAL_SKY_TEX 目录）。不再只是 94/95 两片。
+
+4K 回归：18.645 → **18.568**（sky 顶层完整 HDC set）。still 剩余：sky 的 16 条
+渐变 draw 与 58 条 CLDD 云 draw 仍是 engine 的近似（memory journal 的 z/rhw 与
+state 可用 drawlist 继续对）。

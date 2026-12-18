@@ -190,6 +190,12 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   engine all-ribbon6000 的un-clipped ZR01(6528verts)到这三target最近距离
   2.236/2.577/5.763m（最近点(-75.168,6.783,65.204),(-71.461,6.783,62.513)）。
   → add_road_surface 的采样点/半宽/高度需按反算世界坐标校正，至少相差数米。
+- 半宽实验：HILLS VRoad.left/right_wall≈19.69/11.81，是护栏距离不能当半路宽
+  （用之target距离恶化15.17/15.23/12.44m）。按journal反算lateral≈4.54m改
+  **half 6.0→4.5**（已保留）：target距离改善为1.758/2.179/4.358m，ZR01 top6点、
+  z差mean0.165925；probe ZR01 z0.927576仍输WEL4 0.888541。剩余主要是ribbon顶点
+  y=6.783(snap_y到WEL4-0.02)比journal target y7.308/6.790低约0.5m，下一步改
+  ribbon高度为vroad ref高度/插值再核对剩余横向偏移。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

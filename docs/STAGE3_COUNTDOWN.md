@@ -1774,6 +1774,20 @@ python tools/memory_recon/rvx_compare.py \
     (-71.461,6.783,62.513)）。→ 我们ribbon的顶点位置/宽度/road sample高度仍与
     retail至少相差数米；下一步按这三个反算世界坐标直接校正 `add_road_surface`
     的采样点/半宽/高度，不要再靠z偏置。
+  - **半宽对齐实验（代码已改 half 6.0→4.5，保留）**：HILLS VRoad.wall 字段值为
+    11.8..19.7m（HILLS1064..1067 left≈19.69,right≈11.81），是护栏距离不是半路宽；
+    尝试直接用 left/right_wall 构造 ribbon 后 target最近距离反而变
+    15.172/15.229/12.437m（丢弃）。改回常量并按 journal 反算边线 lateral≈-4.54m
+    改为 **half=4.5**：
+    - 6528 verts/2180 unique不变；target最近距离改善到
+      **1.758m / 2.179m / 4.358m**（最近点(-76.048,6.783,63.990)、
+      (-72.342,6.783,61.299)）
+    - interior both245/36/7、一致率0.975694不变；z差mean0.165925/max0.383351；
+      top批次 WEL4 115→**114**、新ZR01 top **6点**(mean0.076647/max0.112336)；
+      probe的ZR01 line8421 z从0.920983→0.927576（仍比WEL4 z0.888541远，top不变）。
+    半宽方向正确但未闭环：engine ribbon顶点 y=6.783（来自snap_y到最近WEL4顶点-0.02）
+    与journal target y=7.308/6.790差约0.5m；下一步改road ribbon高度为vroad ref
+    高度/插值（目前snap_y会拉低），再核对剩余横向/沿路偏移。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

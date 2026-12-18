@@ -10052,7 +10052,7 @@ fn add_road_surface(
         arc[i] = arc[i - 1] + (b - a).length();
     }
     let mut indices: Vec<u32> = Vec::new();
-    let half = 6.0f32;
+    let half = 4.5f32;
     let mut seg = 0u32;
     let fill_all = std::env::var("NFS4_ROAD_RIBBON_ALL").is_ok();
     for i in 1..vroad.len() {
@@ -10084,6 +10084,9 @@ fn add_road_surface(
         let r = glam::Vec3::from_array(vroad[i].right).normalize_or_zero();
         let v0 = arc[i - 1] / 2.5;
         let v1 = arc[i] / 2.5;
+        // The wall fields are 11.8..19.7 m on HILLS (barrier distances), not
+        // the road half width; inverted journal ZR01 edge vertices sit at
+        // lateral +/-4.5 m from the VRoad centreline.
         let pts = [a - r0 * half, a + r0 * half, b + r * half, b - r * half];
         let uvs = [[0.0, v0], [2.0, v0], [2.0, v1], [0.0, v1]];
         for (pos, uv) in pts.iter().zip(uvs) {

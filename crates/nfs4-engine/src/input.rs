@@ -201,6 +201,81 @@ pub fn select_binding_table<'a>(
     }
 }
 
+/// `sub_466C40`: menu-binding evaluator. In the active pairfinal menu table
+/// only zero, button (0x102) and keyboard-scan entries occur. Keyboard entries
+/// also accept the polled stick bits (`dword_682B80`) for arrows/cursor keys.
+pub fn evaluate_menu_binding(
+    binding: u32,
+    axis_states: &[i32],
+    button_states: &[u8],
+    keyboard_scan: &[u8; 128],
+    stick_bits: u32,
+) -> Option<u8> {
+    match binding & 0xFF {
+        BINDING_KEYBOARD => {
+            let scan = ((binding.wrapping_shl(8)) >> 16) as usize;
+            let key_hit = keyboard_scan.get(scan).copied().unwrap_or(0) != 0;
+            let stick_hit = stick_bits != 0
+                && ((scan == 75 && stick_bits & 0x04 != 0)
+                    || (scan == 77 && stick_bits & 0x08 != 0)
+                    || (scan == 72 && stick_bits & 0x01 != 0)
+                    || (scan == 80 && stick_bits & 0x02 != 0)
+                    || (scan == 28 && stick_bits & 0x10 != 0));
+            Some(if key_hit || stick_hit { 255 } else { 0 })
+        }
+        BINDING_AXIS => Some(if eval_axis_value(binding, axis_states) > 128 {
+            255
+        } else {
+            0
+        }),
+        BINDING_BUTTON => Some(eval_button_value(binding, button_states)),
+        _ => None,
+    }
+}
+
+/// `sub_4DF090` tail: scan 32 menu bindings and build the 32-bit mask. The
+/// mask is shifted right every iteration, so binding 0 ends in bit 0 and
+/// binding 31 starts at bit 31.
+pub fn decode_menu_mask(
+    menu_bindings: &[u32; 32],
+    axis_states: &[i32],
+    button_states: &[u8],
+    keyboard_scan: &[u8; 128],
+    stick_bits: u32,
+) -> Option<u32> {
+    let mut mask = 0u32;
+    for &binding in menu_bindings {
+        mask >>= 1;
+        if binding & 0xFF != 0
+            && evaluate_menu_binding(
+                binding,
+                axis_states,
+                button_states,
+                keyboard_scan,
+                stick_bits,
+            )? != 0
+        {
+            mask |= 0x8000_0000;
+        }
+    }
+    Some(mask)
+}
+
+/// `sub_4DF090` tail ring index: `(low_byte(cursor) + 1) & 31` before the
+/// global cursor dword is incremented.
+pub const fn menu_ring_index(cursor: u32) -> u32 {
+    ((cursor as u8).wrapping_add(1) & 0x1F) as u32
+}
+
+/// Store a menu mask into the 32-entry ring at `menu_ring_index(cursor)` and
+/// increment the cursor. Pairfinal cursor 0x123 → index 4, cursor 0x124.
+pub fn store_menu_mask(ring: &mut [u32; 32], cursor: &mut u32, mask: u32) -> u32 {
+    let index = menu_ring_index(*cursor);
+    ring[index as usize] = mask;
+    *cursor = cursor.wrapping_add(1);
+    index
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,5 +405,92 @@ mod tests {
         let b = [22u32; 19];
         assert_eq!(select_binding_table(0, &a, &b), &a);
         assert_eq!(select_binding_table(1, &a, &b), &b);
+    }
+
+    #[test]
+    fn pairfinal_menu_bindings_produce_zero_mask_and_ring_slot_4() {
+        let menu = [
+            0x0,
+            0x104,
+            0x204,
+            0x304,
+            0x404,
+            0x0,
+            0x0,
+            0x5804,
+            0x5704,
+            0x3D04,
+            0x0,
+            0x4104,
+            0x3F04,
+            0x4004,
+            0x0F04,
+            0x4E04,
+            0x4A04,
+            0x0,
+            0x4304,
+            0x0,
+            0x4404,
+            0x4204,
+            0x4200_3004,
+            0x102,
+            0x0,
+            0x0,
+            0x2C00_3304,
+            0x0,
+            0x2E00_3404,
+            0x0,
+            0x0,
+            0x0,
+        ];
+        let axes = [32767i32; 8];
+        let buttons = [0u8; 132];
+        let keyboard = [0u8; 128];
+        assert_eq!(
+            decode_menu_mask(&menu, &axes, &buttons, &keyboard, 0),
+            Some(0)
+        );
+        assert_eq!(menu_ring_index(0x123), 4);
+        let mut ring = [0u32; 32];
+        let mut cursor = 0x123;
+        assert_eq!(store_menu_mask(&mut ring, &mut cursor, 0), 4);
+        assert_eq!(cursor, 0x124);
+        assert!(ring.iter().all(|&v| v == 0));
+    }
+
+    #[test]
+    fn menu_keyboard_and_stick_bits_match_sub_466c40() {
+        let axes = [32767i32; 8];
+        let buttons = [0u8; 132];
+        let mut keyboard = [0u8; 128];
+        let k_binding = 0x0000_4B04; // keyboard scan 0x4B ('K')
+        let mut menu = [0u32; 32];
+        menu[0] = k_binding;
+        assert_eq!(
+            decode_menu_mask(&menu, &axes, &buttons, &keyboard, 0),
+            Some(0)
+        );
+        assert_eq!(
+            evaluate_menu_binding(k_binding, &axes, &buttons, &keyboard, 0x04),
+            Some(255)
+        );
+        assert_eq!(
+            decode_menu_mask(&menu, &axes, &buttons, &keyboard, 0x04),
+            Some(1)
+        );
+        keyboard[0x4B] = 1;
+        assert_eq!(
+            evaluate_menu_binding(k_binding, &axes, &buttons, &keyboard, 0),
+            Some(255)
+        );
+        // keyboard table entries can also carry high bits (e.g. 0x42003004):
+        // the original scan index is bits 8..23: 0x30 here.
+        let high_bits = 0x4200_3004;
+        let mut kb2 = [0u8; 128];
+        kb2[0x30] = 1;
+        assert_eq!(
+            evaluate_menu_binding(high_bits, &axes, &buttons, &kb2, 0),
+            Some(255)
+        );
     }
 }

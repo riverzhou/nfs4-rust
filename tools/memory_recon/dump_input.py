@@ -100,6 +100,12 @@ def main() -> int:
     edges = r.read(rel(0x81AC40), 128)
     bindings_raw = r.read(rel(0x7C4724), 19 * 4)
     bindings_active = r.read(rel(0x81AAC0), 15 * 4)
+    menu_bindings = r.read(rel(0x81AB38), 32 * 4)
+    menu_ring = r.read(rel(0x81A8A0), 32 * 4)
+    throttle_lookup = r.read(rel(0x81A9C0), 256)
+    decoded_state = r.read(rel(0x81A894), 4)
+    ring_cursor = r.u32(rel(0x81A9B8))
+    stick_bits = r.u32(rel(0x682B80))
     pad_state = r.read(0x682B84, 132)
     pad_desc = r.read(0x7C3E88, 136)
     di_format = r.read(0x589CE0, 24)
@@ -156,6 +162,8 @@ def main() -> int:
         0x4A002404, 0x4B002504,
     ]:
         raise SystemExit("active reordered binding table mismatch")
+    if len(menu_bindings) != 128 or len(menu_ring) != 128 or len(throttle_lookup) != 256:
+        raise SystemExit("menu ring/throttle lookup size mismatch")
 
     # Racer0's per-racer input fields (layout evidence: sub_460A90/sub_4FEB60/sub_500F20).
     racer0 = int(r.u32(0x661AC8))
@@ -200,6 +208,9 @@ def main() -> int:
     put("keyboard_edges.bin", edges)
     put("bindings_raw.bin", bindings_raw)
     put("bindings_active.bin", bindings_active)
+    put("menu_bindings.bin", menu_bindings)
+    put("menu_ring.bin", menu_ring)
+    put("throttle_lookup.bin", throttle_lookup)
     put("pad_state.bin", pad_state)
     put("pad_descriptor.bin", pad_desc)
     put("dinput_dataformat.bin", di_format)
@@ -255,6 +266,22 @@ def main() -> int:
             "encoding": "low8 kind (1 axis, 2 button, 3 POV, 4 keyboard, 5 menu); bit16-23/bit8-15 axis thresholds; bits24-27 axis; bits28-31 device",
             "evaluator_table_va": "0x5B2B78",
             "evaluators": {"1": "sub_466B00 axis", "2": "sub_466A70 button", "3": "sub_466AB0 POV", "4": "sub_466C00 keyboard scan"},
+        },
+        "menu_and_ring": {
+            "menu_bindings_va": f"0x{rel(0x81AB38):08X}",
+            "menu_bindings_count": 32,
+            "menu_bindings_hex": [f"0x{x:08X}" for x in struct.unpack("<32I", menu_bindings)],
+            "ring_va": f"0x{rel(0x81A8A0):08X}",
+            "ring_count": 32,
+            "ring_hex": [f"0x{x:08X}" for x in struct.unpack("<32I", menu_ring)],
+            "ring_cursor_va": f"0x{rel(0x81A9B8):08X}",
+            "ring_cursor_before_increment": ring_cursor,
+            "ring_index_written": ((ring_cursor & 0xFF) + 1) & 0x1F,
+            "stick_bits_va": f"0x{rel(0x682B80):08X}",
+            "stick_bits": f"0x{stick_bits:08X}",
+            "throttle_lookup_va": f"0x{rel(0x81A9C0):08X}",
+            "throttle_lookup_identity": throttle_lookup == bytes(range(256)),
+            "decoded_state_81A894_hex": decoded_state.hex(),
         },
         "racer0_input_fields": fields,
         "artifacts": artifacts,

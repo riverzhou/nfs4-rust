@@ -39,7 +39,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - 派生 JSON/文本：`drawlist.json`（逐 draw 时间线/完整 state 快照）、`sky_plan`、
   `hud_plan`、`scene_overlay`；`journal_plan_check.py` 对顶点 f32/颜色/索引/状态
   位级校验。
-- 一条命令：`bash scripts/extract_memory_dump.sh`（247 artifacts，manifest 记录
+- 一条命令：`bash scripts/extract_memory_dump.sh`（250 artifacts，manifest 记录
   每件 sha256）。证据审计见 [DUMP_COVERAGE.md](DUMP_COVERAGE.md)。
 
 **本阶段仍缺（不得写完成）**
@@ -153,11 +153,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（25 verified /
    5593 untouched / 751 out_of_scope）；继续逐批升级。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
-   `sub_4DF090` 驾驶 4B 核心/`sub_4DE9B0` 阈值 partial（`input.rs` 5 个测试）；
+   `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
+   菜单求值 partial（`input.rs` 7 个测试）；
    并完成 `sub_52AE40`/`sub_52AF70` 排位 comparator + rank 重算（`standings.rs`）
    和 `sub_453FB0` 零售投影/裁界（`projection.rs`）；`sub_4FEB60` 的平滑核心与
    输出缩放已作为 partial 落进 `control.rs`（3 tests）。
-   下一步 `sub_460A90` 请求落地、`sub_4FEB60` gear/事件分支与菜单 32 项扫描。
+   下一步 `sub_460A90` 请求落地、`sub_4FEB60` gear/事件分支、`sub_4DF880` 环提交与
+   `sub_4DF090` 最终 verified 收口。
 7. **P2-render**：从反编译继续对齐光照/天空/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
@@ -169,7 +171,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 247 artifacts / 6.23 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路）；仍需非零输入新采样/活跃 AI/raw heap 语义 |
+| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 250 artifacts / 6.24 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring）；仍需非零输入新采样/活跃 AI/raw heap 语义 |
 | 2 逐函数对齐 | **partial** | 6369 条 inventory，25 个 verified、2 个输入链 partial；input/standings/projection 共 13 个新数值测试通过；多数 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **未完成** | memory replay oracle = 0 差已过；engine 独立路径未验证，旧 0.538 是 overlay 结果 |

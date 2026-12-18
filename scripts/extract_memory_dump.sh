@@ -122,6 +122,11 @@ assert inputs["decoded_input"]["cache_player_offsets_zero_based"] == [0] * 8
 assert inputs["decoded_input"]["keyboard_scan_nonzero_bytes"] == 0
 assert inputs["racer0_input_fields"]["input_update_function"] == 0x512D00
 assert inputs["racer0_input_fields"]["driving_update_function"] == 0x460A90
+assert inputs["menu_and_ring"]["menu_bindings_count"] == 32
+assert inputs["menu_and_ring"]["ring_cursor_before_increment"] == 0x123
+assert inputs["menu_and_ring"]["ring_index_written"] == 4
+assert inputs["menu_and_ring"]["throttle_lookup_identity"] is True
+assert inputs["menu_and_ring"]["decoded_state_81A894_hex"] == "00000000"
 
 manifest = {
     "schema": 1,
@@ -153,6 +158,7 @@ manifest = {
         "input_pad_devices": inputs["direct_input"]["pad_device_count"],
         "input_bindings_raw": len(inputs["bindings"]["raw_hex"]),
         "input_drive0_hex": inputs["decoded_input"]["player0_raw_hex"],
+        "input_menu_bindings": inputs["menu_and_ring"]["menu_bindings_count"],
     },
     "artifacts": files,
     "total_artifact_bytes": sum(f["bytes"] for f in files),

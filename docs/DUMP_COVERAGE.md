@@ -225,7 +225,7 @@ push flags bit3 时会用 `in.spec` 做 `rgb=min(rgb+spec,1)`（thrash.wgsl）�
 新增 [tools/memory_recon/dump_coverage.py](../tools/memory_recon/dump_coverage.py)，
 `extract_memory_dump.sh` 现在自动生成 `coverage.json` 并纳入 sha 清单 / 不变量断言
 （加入 coverage 后为 231 artifacts；加入二级对象 BIN、AgentBlock/RNG/NFS4INPUT1
-后当前为 **247 artifacts / 6,233,237 B**（含 RacerInfo/CameraPose/input 字段扩展），manifest 的 `coverage_bytes_by_class`、
+后当前为 **250 artifacts / 6,235,977 B**（含 RacerInfo/CameraPose/input 字段及菜单/环导出），manifest 的 `coverage_bytes_by_class`、
 `secondary_objects`、`dump_time_rng_state_hex`、`input_drive0_hex` 可复算）。
 
 对 `pairfinal.full.bin`（877,256,704 B，1064 ranges）逐字节做**不相交**分类：
@@ -307,9 +307,10 @@ next-state 断言，便于以后升级成通用指针链符号。
 ## 阶段 1：驾驶输入链路导出（NFS4INPUT1）与旧结论纠正
 
 新增 [tools/memory_recon/dump_input.py](../tools/memory_recon/dump_input.py)，由
-`extract_memory_dump.sh` 自动调用，写 `input.json` 与 `input_bins/*.bin`（9 个 BIN：
+`extract_memory_dump.sh` 自动调用，写 `input.json` 与 `input_bins/*.bin`（12 个 BIN：
 每玩家 2×4B 输入、8×4B 缓存、128B 键盘扫描/边沿、19/15 项绑定、132B 手柄状态、
-136B 设备描述、24B DIDEVIOCONFIG 头，全部 sha256 入清单）。
+136B 设备描述、24B DIDEVIOCONFIG 头、32×4B 菜单绑定、32×4B 菜单 ring、256B 油门
+lookup，全部 sha256 入清单）。
 
 旧 `MEMORY_MAP` 的 3 个结论被否证并纠正：
 
@@ -345,6 +346,10 @@ next-state 断言，便于以后升级成通用指针链符号。
   `sub_4DF090` 写它，`sub_5211F0/sub_521520` 经 `0x8554D0` 环存到
   `0x8554B0[player]`。pairfinal：`0x81AC38` 4B=0、`0x8554B0[0..8]` 全 0、
   `0x81A894` 4B=0、键盘扫描 128 B 全 0、边沿 128 B 全 0 → **静止起跑格无活跃输入**。
+- 菜单扫描输入：`0x81AB38` 32 项菜单绑定（原始 hex 已入 `input.json`），
+  `0x81A8A0` 32 项 menu ring，`0x81A9B8=0x123` → 写入索引 `((0x23+1)&31)=4`；
+  `0x682B80` stick bits=0；`0x81A9C0` 的 256B 油门 lookup 本次为恒等表；
+  `0x81A894` 4B 全 0。`sub_4DF090` 的菜单 mask 在 pairfinal 为 0，写 ring[4]=0。
 - 车落地字段（`sub_460A90`/`sub_4FEB60`/`sub_500F20`）：racer0 `+0x1EC=0`（玩家），
   `+0x584=0x00512D00`、`+0x588=0x00460A90`（AI 分别为 0 / 0x4123A0）；
   `throttle_request(+0x44C)=0`、`brake_request(+0x44D)=0`、`requested_gear(+0x44E)=2`、

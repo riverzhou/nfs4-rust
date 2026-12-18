@@ -1872,6 +1872,19 @@ python tools/memory_recon/rvx_compare.py \
       (0.000622)、white5(0.013583)、RCS5 3(0.005008)
     - probe hits（retail depth）：WEL4 line6535 z0.577840、line6541 z0.584366
     注意：历史日志里的z差若未注“linear”都是旧perspective z插值/旧camera口径，只作历史。
+  - **memory camera/retail depth 下剩余coverage差距细分（interior both240）**：
+    rvx_compare新增 interior engine_only/journal_only samples与by_texture/by_batch。
+    `engine_only=16` **全部是 MU11 batch308**（engine top）且全在同一最上行
+    **y=385.71**、x=560..2960（16个采样列，engine z≈0.9209）；说明不是散乱缺失，
+    而是引擎在这一横排多画了MU11。
+    `journal_only=12` 按journal顶层texture：**122=4点、186=2、110=2、185=1、131=1、
+    181=1、111=1**；位置集中在 y385.71..848.57：
+    (3120,385.71,draw1123,tex122),(560,540,draw1147,tex122),(2960,540,draw1144,tex122),
+    (720/880,540,draw1699,tex186),(720,694.29,draw1147,tex122),(1040,694.29,draw1668,tex185),
+    (1360,694.29,draw484,tex131),(2640,694.29,draw1678,tex181),
+    (1840/2000,848.57,draw726/875,tex110),(2160,848.57,draw470,tex111)。
+    → 下一步先消 MU11 batch308 这16点extra覆盖，再补journal top122/186/110等
+    geometry层；coverage已从大范围问题缩到这两小组。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

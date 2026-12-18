@@ -118,6 +118,10 @@ def main() -> int:
     row_zdiffs = defaultdict(list)
     row_counts = [Counter() for _ in range(a.rows)]
     interior_both_samples = []
+    interior_engine_only_top = Counter()
+    interior_journal_only_top = Counter()
+    interior_engine_only_samples = []
+    interior_journal_only_samples = []
     zdiffs = []
     scene_zdiffs = []
     samples = []
@@ -204,9 +208,27 @@ def main() -> int:
                 elif s_has_j:
                     interior_counts["journal_only"] += 1
                     row_counts[row]["journal_only"] += 1
+                    jz, jdraw, jtex = min(shits, key=lambda t: t[0])
+                    interior_journal_only_top[str(jtex)] += 1
+                    interior_journal_only_samples.append(
+                        {
+                            "x": round(x, 2), "y": round(y, 2),
+                            "journal_draw": jdraw, "journal_texture": jtex,
+                            "journal_top_z": round(jz, 6),
+                        }
+                    )
                 elif s_has_e:
                     interior_counts["engine_only"] += 1
                     row_counts[row]["engine_only"] += 1
+                    ez, eline, ename = min(ehits, key=lambda t: t[0])
+                    interior_engine_only_top[str(ename)] += 1
+                    interior_engine_only_samples.append(
+                        {
+                            "x": round(x, 2), "y": round(y, 2),
+                            "engine_line": eline, "engine_name": ename,
+                            "engine_top_z": round(ez, 6),
+                        }
+                    )
                 else:
                     interior_counts["neither"] += 1
                     row_counts[row]["neither"] += 1
@@ -282,6 +304,10 @@ def main() -> int:
             "worst_both_z": sorted(
                 interior_both_samples, key=lambda s: s["z_abs_diff"], reverse=True
             )[:24],
+            "engine_only_by_texture": interior_engine_only_top.most_common(30),
+            "journal_only_by_texture": interior_journal_only_top.most_common(30),
+            "engine_only_samples": interior_engine_only_samples,
+            "journal_only_samples": interior_journal_only_samples,
         },
     }
     interior_by_engine: dict[str, list[float]] = defaultdict(list)
@@ -320,6 +346,9 @@ def main() -> int:
     report["scene_interior_excluding_bands"]["engine_top_batches_in_both"] = (
         top_engine_batches.most_common(24)
     )
+    report["scene_interior_excluding_bands"]["engine_only_by_batch"] = Counter(
+        line_to_batch.get(s["engine_line"], "?") for s in interior_engine_only_samples
+    ).most_common(24)
     wel4_batch_groups: dict[str, list[float]] = defaultdict(list)
     for s in interior_both_samples:
         if s["engine_texture"] == "WEL4":

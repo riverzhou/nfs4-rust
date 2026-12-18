@@ -88,6 +88,12 @@ def main() -> int:
     ap.add_argument("--rows", type=int, default=14)
     ap.add_argument("--band-top", type=int, default=120)
     ap.add_argument("--band-bottom", type=int, default=2040)
+    ap.add_argument(
+        "--probe",
+        action="append",
+        default=[],
+        help="extra x,y viewport probe; records all journal scene and engine hits sorted by z",
+    )
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
 
@@ -298,6 +304,26 @@ def main() -> int:
     report["scene_interior_excluding_bands"]["by_journal_texture"] = z_group(
         interior_by_journal
     )[:24]
+    report["probes"] = []
+    for spec in a.probe:
+        xs, ys = spec.split(",", 1)
+        x, y = float(xs), float(ys)
+        jh = sorted(sample(scene_tris, x, y))
+        eh = sorted(sample(etris, x, y))
+        report["probes"].append(
+            {
+                "x": x,
+                "y": y,
+                "journal_scene_hits": [
+                    {"z": round(z, 6), "draw": draw, "texture": tex}
+                    for z, draw, tex in jh
+                ],
+                "engine_hits": [
+                    {"z": round(z, 6), "line": line, "texture": tex}
+                    for z, line, tex in eh
+                ],
+            }
+        )
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)

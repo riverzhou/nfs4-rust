@@ -1620,6 +1620,14 @@ python tools/memory_recon/rvx_compare.py \
     0.383351 在 (560,1928.57) journal z0.505189 vs engine WEL4 z0.888541。
     下一步应集中核对 WEL4 路面批次的深度/几何/纹理层与 journal draw1176/1192
     一类 WEL4 对应位置的映射，而非调 uniform 深度偏置。
+  - **worst 点的全 hit 明细（`--probe 560,1928.57`，scene/engine 按 z 排序）**：
+    journal scene 仅 2 个覆盖者：draw1192 texture1 z=0.505190、draw1177 texture192
+    z=0.517144；engine 仅 2 个：line6495 WEL4 z=0.888541、line6500 WEL4 z=0.891624。
+    说明引擎在这点不是被其它额外 batch 遮挡，而是 **WEL4 两张巨大三角形 (line6495
+    /6500) 的深度比 journal 路面层整体深约0.38**。辅助探针 (560,1320)：
+    journal draw1157 texture158 z0.836298 vs engine SHDB line3871 z0.967941。
+    `--probe` 会把全部 journal scene hits 与 engine hits 写入报告，后续用于逐点
+    draw/batch 对账。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

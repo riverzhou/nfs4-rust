@@ -278,6 +278,12 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   engine_only16→0，但both240→217、journal_only12→35、一致率0.902778→0.878472、
   zmean0.018003；tex122 4→27、GRB1 top12→32、MU11 43→22。→chunk7+tf16仍太粗，
   会丢23个matched；原版选择规则更细(texture/block/uv标志或表面layering)。
+- 对比有效与extra MU11来源：合法both点(80,231.43) line3135→batch308 src51→
+  block133 chunk7 **poly51**(110,111,106,105,tex77,tf16,anim0)；extra(560,385.71)
+  line3123→src38→同block133 chunk7 **poly39**(95,96,91,88,tex77,tf16,anim0)。
+  两者normal·to_cam都≈-89、同绕序 → 非culling/texflags/block/chunk差异，是更细
+  区域/距离可见性或上层遮挡。`NFS4_NEAR=1.0`在memory camera+retail depth下指标
+  逐项不变，near不再影响coverage，勿再调near。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

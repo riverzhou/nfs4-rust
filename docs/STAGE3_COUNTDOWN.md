@@ -1999,6 +1999,17 @@ python tools/memory_recon/rvx_compare.py \
     → 去掉所有chunk7 tf16会消掉MU11 extra行，但会丢23个matched点和OVR1层；
     原版规则比“chunk7+tf16”更细（可能按texture/block/uv标志或表面上层关系），
     还需继续在这两个方向定位。
+  - **有效MU11→OVR1点与extra MU11点来自同block133/chunk7的同flag polygons（round70）**：
+    合法both点(80,231.43)的engine顶层line3135→batch308 src51→unclip顶点
+    (-66.983,12.722,71.371),(-65.625,12.176,65.413),(-69.339,12.722,68.120)
+    → HILLS TR.FRD **block133 chunk7 polygon51**，v=(110,111,106,105)，tex77 MU11，
+    texflags16，anim0；该src51是扇形的第二三角(110,105,106)。
+    extra行(560,385.71) line3123→src38→同block133 **chunk7 polygon39**，同为
+    tex77/tf16/anim0。两者面对面相交测试：到camera的 normal·to_cam 都≈**-89**
+    （同向、同绕序），所以**不是culling/texflags/block/chunk差异**，而是更细的
+    区域/距离可见性或上层遮挡规则（或许要原版 chunk7 的 per-polygon LOD）。
+    另：`NFS4_NEAR=1.0` 在memory camera+retail depth下与默认逐项相同
+    （240/16/12/20,0.902778,zmean0.016126）→near已不改变coverage；不要再调near。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

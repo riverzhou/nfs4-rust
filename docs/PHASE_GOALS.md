@@ -72,7 +72,7 @@ MU11 61 tris / OVR2 15 tris，OVR1 反而被裁成 0 → 下一轮查 detail/tex
 
 - 入口：`docs/REFERENCE_ACCEPTANCE.md`、`scripts/check_reference_metrics.sh`
 - 现状：参考图按旧 shader 标定，当前脚本为红；**阶段 4 才处理**。
-- [ ] 按 memory-verified shader 重新标定参考图指标并留 A/B 证据
+- [~] 按 memory-verified shader 重新标定参考图指标并留 A/B 证据：round175 已把 `check_reference_metrics.sh` drift guard 重标为 55.326/46.500/48.238（旧 21.16/19.15/19.82）；仍非观感通过线，逐项语义验收待做
 - [ ] 不得为迁就旧 JPEG 数字回退 shader（2d5a305 已由内存 oracle 证明）
 
 ## 每轮固定门
@@ -240,3 +240,8 @@ f32 roundtrip 不一致，%.9g 0 个；重生成 extraction 230 artifacts / 5,76
 
 round 174：draw_journal_trf 开头显式 cull=0 对齐 baseline（MAE仍0.538）；尝试 HUD
 前 set_fog baseline(2,1/255,0,1000) 变差 0.574，已回滚。
+
+
+round 175（阶段4开始）：运行 check_reference_metrics.sh 得旧期望全部 DRIFT
+（s1 55.326 vs21.16, s2 46.500 vs19.15, hud 48.238 vs19.82）。已重标 drift guard
+为 memory-verified shader 下的新基线并写文档：仅是回归阈值，不是观感验收。

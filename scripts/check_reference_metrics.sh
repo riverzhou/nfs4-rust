@@ -13,8 +13,11 @@ BIN="target/debug/nfs4.exe"
 OUT="build/metrics"
 mkdir -p "$OUT"
 
-# Recorded native (2730x1536) values; keep in sync with docs/REFERENCE_ACCEPTANCE.md.
-declare -A EXPECT=([s1_road]=21.16 [s2_tunnel]=19.15 [hud_start]=19.82)
+# Recalibrated 2026-12-18 (round 175) after the memory-verified shader (2d5a305):
+# these are post-shader DRIFT GUARDS, not quality acceptance (old 21.16/19.15/19.82
+# were fit to the pre-memory-oracle shader and must not be restored).
+# Keep in sync with docs/REFERENCE_ACCEPTANCE.md.
+declare -A EXPECT=([s1_road]=55.326 [s2_tunnel]=46.500 [hud_start]=48.238)
 declare -A REF=([s1_road]=uk_road [s2_tunnel]=uk_tunnel [hud_start]=uk_hud)
 
 status=0

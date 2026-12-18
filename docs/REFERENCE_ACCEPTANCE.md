@@ -7,6 +7,13 @@
 > 因此这些参考图数字**不再作为验收口径**：不得为迁就它们回退 memory-verified
 > 的 shader。需要按新 shader 重新标定，或改用内存 oracle 验收。详见
 > [MEMORY_MAP.md](MEMORY_MAP.md) §10。
+> **round 175 更新**：`scripts/check_reference_metrics.sh` 已按 memory-verified
+> shader 重新标定 drift guard（2730×1536，2 帧）：
+> `s1_road 55.326`、`s2_tunnel 46.500`、`hud_start 48.238`（旧 21.16/19.15/19.82
+> 是旧 shader 标定值，已证明不能作为验收且不能为它们回退 2d5a305）。
+> 这些新数字仅是“参考图回归漂移阈值”，不是“达到参考图观感”的通过线；
+> 语义验收仍以 `scripts/check_memory_replay.sh`（pairfinal/gstate* 全 MAE0）
+> 与下方逐项核对为准。
 
 > 用户 2026-12-13 说明：参考截图里的 Location 是 **Celtic Ruins**，Player Car 是
 > **Lamborghini Diablo SV (AA)**。按 TEXT.ENG 的赛道名顺序与 `DATA/TRACKS` 目录对齐：

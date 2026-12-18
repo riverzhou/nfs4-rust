@@ -194,3 +194,12 @@ x,y,z,rhw,u,v f32 位相等、颜色相等、indices 逐个相等，并断言 or
 - 加上已有 405 DrawMesh 的 f32/color/indices 位级相等，整个 hud_plan 596 ops
   与 journal events 一一对应。输出：
   `... hud draws=405 (102 SetState + 89 SetTexture ops == events.json) ...`
+
+
+## round 180：plan checker 增加 texture slot 与 4 个 state flag 逐 draw 校验
+
+`check_plan` 接收 drawlist，逐 draw 断言：
+- 计划里的 texture slot == drawlist 的 texture（None↔-1）
+- fog == bool(state21)，density == state14，address == state13，blend preset == state104
+覆盖 sky_plan 100 draws 与 scene_overlay 4882 draws。输出：
+`... all vertex f32/color/index values bit-exact; slot/state flags match drawlist`。

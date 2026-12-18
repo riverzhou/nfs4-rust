@@ -38,7 +38,7 @@ def load_stream(path):
     return rows
 
 
-def check_plan(path, stream):
+def check_plan(path, stream, dl):
     lines = path.read_text(encoding="utf-8").splitlines()
     hp = lines[0].split()
     assert hp[0] == "NFS4SKYPLAN1" and len(hp) == 3, lines[0]
@@ -60,6 +60,13 @@ def check_plan(path, stream):
         fog, density, addr, preset = map(int, q[5:9])
         assert slot < 0 or slot in tex
         assert fog in (0, 1) and addr in (0, 1) and preset in (0, 1)
+        rec = dl["draws"][di]
+        st = dl["states"][rec["state_id"]]
+        assert slot == (-1 if rec["texture"] is None else rec["texture"]), (di, "texture slot")
+        assert fog == int(bool(st.get("21", 0))), (di, "fog")
+        assert density == int(st.get("14", 255)), (di, "density")
+        assert addr == int(st.get("13", 0)), (di, "address")
+        assert preset == int(st.get("104", 0)), (di, "preset")
         svs, sidx = stream[di]
         assert (nv, ni) == (len(svs), len(sidx)), (di, nv, ni)
         for k in range(nv):
@@ -134,9 +141,9 @@ def main():
     d = a.journal_dir
     stream = load_stream(d / "stream.bin")
     dl = json.loads((d / "drawlist.json").read_text(encoding="utf-8"))
-    sky = check_plan(d / "sky_plan.txt", stream)
+    sky = check_plan(d / "sky_plan.txt", stream, dl)
     assert [di for di, _ in sky] == list(range(100)), "sky plan must be draws 0..99 in order"
-    sc = check_plan(d / "scene_overlay.txt", stream)
+    sc = check_plan(d / "scene_overlay.txt", stream, dl)
     want = [r["draw"] for r in dl["draws"][:6989]
             if r["texture"] is not None and r["indices"] > 0 and
             all(dl["states"][r["state_id"]].get(k) == v for k, v in WANT.items())]
@@ -144,7 +151,7 @@ def main():
     hud, hs, ht = check_hud_plan(d / "hud_plan.txt", stream)
     print(f"plan check: sky draws={len(sky)} scene_overlay draws={len(sc)} hud draws={hud} "
           f"({hs} SetState + {ht} SetTexture ops == events.json) "
-          "all vertex f32/color/index values bit-exact to stream.bin; sets match drawlist")
+          "all vertex f32/color/index values bit-exact; slot/state flags match drawlist")
 
 
 if __name__ == "__main__":

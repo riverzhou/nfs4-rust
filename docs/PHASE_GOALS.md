@@ -263,3 +263,7 @@ stream.bin，draw 序列正好 6989..7393 无偏移。
 
 round 179：plan checker 校验 hud_plan 的 102 SetState + 89 SetTexture op 序列与
 events.json[8043:8640] 完全相等；hud_plan 596 ops 全部逐项验证。
+
+
+round 180：plan checker 增加 sky/scene 的 texture slot 与 fog/density/address/preset
+4 state flags 与 drawlist state 表逐 draw 对照（100+4882 全部通过）。

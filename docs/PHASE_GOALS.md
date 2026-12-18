@@ -262,6 +262,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   engine静态OVR1(234verts,batches309/310) y14.90..16.55，到上述target最近距离
   5.819/8.228/8.338m。→journal的OVR1贴在与MU11同高同区域的墙上，不是engine静态
   FSH78 OVR1 geometry；下一实验：gated把tex77+tf16重贴tex78(OVR1)看56点是否匹配。
+- 已实现gated `NFS4_OVR1_ON_MU11_TF16`（track.rs，默认无效果）：tf16-only→OVR1 top43、
+  MU11 17、pairs OVR1→12242/MU11→12214；all→OVR1 top60、pairs OVR1→12256+OVR1→1254
+  完全替代原MU11→12256+MU11→1254。但两mode的counts/一致率/z均逐项不变
+  (240/16/12/20,0.902778,mean0.016126)，engine_only16仍同16点（只换名称）→
+  重贴证明retail墙面用OVR1纹理，但extra row是geometry可见性/LOD独立问题。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

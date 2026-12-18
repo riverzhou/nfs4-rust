@@ -1951,6 +1951,21 @@ python tools/memory_recon/rvx_compare.py \
     按texflags或层规则把MU11换成OVR1），而不是独立静态OVR1 geometry。
     下一步：检查原版是否对 chunk7 MU11 texflags16 应用OVR1纹理（或第二UV层）；
     可在引擎用gated实验只重贴tex77/tf16→tex78看coverage/top是否对上前述56点。
+  - **已做 MU11→OVR1 重贴实验（round65，env-gated in track.rs）**：
+    `NFS4_OVR1_ON_MU11_TF16=1` 把 poly.texture_index()==77 && texflags&16 的 tex_index
+    改为78(OVR1)；`=all` 则对所有 tex77 生效（仍保留为diagnostic env，默认无效果）。
+    条件memory camera+retail depth default gap-only，4K：
+    - 两种mode的 interior counts/一致率/z全部与baseline逐项相同：
+      both240/engine_only16/journal_only12/neither20,0.902778,mean0.016126/max0.033318
+      → **重贴只改texture name/UV采样，不改变geometry覆盖**，因此不解决extra row。
+    - tf16-only：top WEL4 89、OVR1 **43**、MU11 17、SHDB33、OVR3 25…；
+      pairs OVR1→journal122 **42**、MU11→122 14、OVR1→125?等；engine_only16变OVR1。
+    - all：top OVR1 **60**、MU11 0；pairs **OVR1→122 56、OVR1→125 4**，正好替代
+      原 MU11→122 56/MU11→125 4；engine_only16仍OVR1同16点。
+    → 内容对应说明retail这些墙面用的是OVR1纹理（全量all mapping最吻合60个top点），
+      但coverage extra row是**geometry可见性/LOD**独立问题，重贴纹理无法消除。
+    下一步分开处理：(a) chunk7墙面的可见性/LOD/剔除规则消16点；(b)纹理索引映射规则验证
+    （为何tex77 polygons在retail显示OVR1内容）。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

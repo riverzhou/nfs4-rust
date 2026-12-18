@@ -794,7 +794,17 @@ fn emit_polygon(
             None
         }
     });
-    let tex_index = road_override.unwrap_or(poly.texture_index());
+    let mut tex_index = road_override.unwrap_or(poly.texture_index());
+    let ovr1_mode = std::env::var("NFS4_OVR1_ON_MU11_TF16").unwrap_or_default();
+    if !ovr1_mode.is_empty()
+        && poly.texture_index() == 77
+        && (ovr1_mode == "all" || poly.texflags & 16 != 0)
+    {
+        // Diagnostic: journal texture122 content matches FSH78 OVR1, and
+        // inverted draw1132 vertices sit at MU11 wall height; test whether
+        // MU11 tf16 walls should be textured as OVR1.
+        tex_index = 78;
+    }
     let normal = face_normal(p0, p1, p2);
     let quad = idx[3] != idx[2] && idx[3] != idx[0];
 

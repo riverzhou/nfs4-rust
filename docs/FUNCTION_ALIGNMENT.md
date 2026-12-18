@@ -752,6 +752,10 @@
 | `sub_41D9E0` | selector 15:248∈1100..1485；12:800..905或219..338；16:280..380 | `retail_state_ops25.rs::sub_41d9e0` + 同上测试 | 各边界1100/1485/800/338/280/380断言 | verified |
 | `sub_43C660` | lane由7C4BEC决定；lane存在且flag6!=0→ptr8[lane]否则fallback | `retail_state_ops25.rs::sub_43c660` + `lane_select_and_list_search_match_decompile` | flag1/a1=3→20；flag0→99；lane0 flag0→99 | verified |
 | `sub_477540` | 在values[0..count]找a1→写selected与output并返回；否则用旧selected | `retail_state_ops25.rs::sub_477540` + 同上测试 | 22→sel1,out22；44→selected保持1,out22 | verified |
+| `sub_406FD0` | flag496&4==0或field324!=0→bits1103626240否则1092616192；再转f32+=field724*0.00391 | `retail_state_ops26.rs::sub_406fd0` + `lighting_formula_gates_match_decompile` | (0,0,0)→bits1103626240；(4,0,0)→1092616192；(4,1,0)→1103626240；field724=100断言 | verified |
+| `sub_407040` | field672>=20.0→bits1112014848否则1108082688；加field724*0.00391 | `retail_state_ops26.rs::sub_407040` + 同上测试 | threshold20→1112014848；19.99→1108082688；+100断言 | verified |
+| `sub_4C19F0` | 读4个未对齐dword高16（=table[idx+1] as i16）；写4全局返回最后 | `retail_state_ops26.rs::sub_4c19f0` + `unaligned_word_and_nested_lookup_match_decompile` | table[0,FFFE,1234,FFFF] idx0/1/2/1→[-2,0x1234,-1,0x1234],ret0x1234 | verified |
+| `sub_40A500` | 嵌套8-stride索引：返回(arr40[map98[8i]],arr60[map9c[8i]]) | `retail_state_ops26.rs::sub_40a500` + 同上测试 | map98[0]=2,map9c[0]=1→(22,33) | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

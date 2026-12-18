@@ -773,6 +773,11 @@
 | `sub_431B20` | 从next[start]起沿next链计数 | `retail_state_ops28.rs::sub_431b20` + 同上测试 | next[1,2,0,0]：start0→2；start2→0 | verified |
 | `sub_4CEE80` | a1==2→0x7C3E28否则0x7C3D68+96*(flag==1?a1+1:a1) | `retail_state_ops28.rs::sub_4cee80` + 同上测试 | a1=2→3E28；a1=0/flag1→3DC8；flag0→3D68 | verified |
 | `sub_4C30E0` | true except a1=7,8,9 | `retail_state_ops28.rs::sub_4c30e0` + 同上测试 | 0→true；7/8/9→false；10→true | verified |
+| `sub_403C50` | 6−a68<=f1476<=a72+7则区间内：f>=7→5CCEA0+=100否则98+=100；否则9C+=100 | `retail_state_ops29.rs::sub_403c50` + `range_reward_counters_match_decompile` | f=10→ga0=100；f=5→g98=100；f=28→g9c=100 | verified |
+| `sub_418F60` | 同403C50奖励逻辑 | `retail_state_ops29.rs::sub_418f60` + 同上测试 | a68=1,a72=20,f=27→ga0再+100到200 | verified |
+| `sub_410510` | f==6−a68或a72+7→9C+=150；else f>=7→A0+=150 else98+=150 | `retail_state_ops29.rs::sub_410510` + 同上测试 | f=5/27→9C150/300；f=10→A0150；f6→98150 | verified |
+| `sub_41EBC0` | v7=word6(0<w<=400)否则6；v6=a3/v7；a2==2且word4−1<=v6→−1否则v6%(word4−1) | `retail_state_ops29.rs::sub_41ebc0` + `modulo_and_elapsed_helpers_match_decompile` | (5,10,0,12)→2；(0,10,0,12)→2；(500,10,1,12)→2；(5,10,2,12)→2；(5,10,2,45)→−1 | verified |
+| `sub_41F010` | elapsed/v7%(word4−1)写out_mod、word4−1写out_den；返回0 | `retail_state_ops29.rs::sub_41f010` + 同上测试 | (5,10,12)→(2,9)；word6=0→(2,9) | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

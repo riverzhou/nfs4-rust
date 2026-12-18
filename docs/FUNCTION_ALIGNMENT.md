@@ -859,6 +859,18 @@
 | `sub_539E10` | flag7C3D50==1→75否则90；7C3D5C≠0→+15 | `retail_state_ops39.rs::sub_539e10` + 同上测试 | (0,0)→90；(1,0)→75；(0,1)→105；(1,1)→90 | verified |
 | `sub_53D000` | 4字节逐个比较，a1较大→−1，较小→1，全等0 | `retail_state_ops39.rs::sub_53d000` + 同上测试 | abcd/abcd→0；abce→−1；abcc→1 | verified |
 | `sub_53D570` | bank选（a1==1 base450 dwords）；50行stride9 dword1==value→i否则−1 | `retail_state_ops39.rs::sub_53d570` + 同上测试 | bank1 row2匹配→2；bank0→−1 | verified |
+| `sub_53DCD0` | copy50×36=1800B a2→result；返回49 | `retail_state_ops40.rs::sub_53dcd0` + `bulk_copy_percent_table_and_count_match_decompile` | i%256模式1800B整段相等，ret49 | verified |
+| `sub_542EF0` | denom≠0且a1≠0→100*a1/denom写table[a2]并返回；else写0返回a2 | `retail_state_ops40.rs::sub_542ef0` + 同上测试 | (5,10,a2=1)→50；denom0→ret2,table2=0；a1=0→ret3 | verified |
+| `sub_54A130` | 32个dword中非0计数 | `retail_state_ops40.rs::sub_54a130` + 同上测试 | idx0/5/31非0→3 | verified |
+| `sub_54D5C0` | 8项表找a1首个匹配→清零返回4*i；无→32 | `retail_state_ops40.rs::sub_54d5c0` + 同上测试 | idx3=77→ret12并清0；再调用→32 | verified |
+| `sub_5529A0` | 两2×u16：高字相等比低字差，否则高字差 | `retail_state_ops40.rs::sub_5529a0` + `pair_compare_rounding_copy_and_cube_match_decompile` | [5,2]/[3,2]→2；[5,9]/[3,2]→7 | verified |
+| `sub_55B130` | v2=max(a1,a2)；>=256→256；否则最小2^i(i从5)≥v2 | `retail_state_ops40.rs::sub_55b130` + 同上测试 | (0,0)→32；100→128；256→256；300→256 | verified |
+| `sub_55C850` | 从src[a1]复制a2个dword到out；返回a2 | `retail_state_ops40.rs::sub_55c850` + 同上测试 | a1=1,a2=2,src[10,20,30,40]→out[20,30],ret2 | verified |
+| `sub_55FE30` | result=a2³；写result个-1到out；返回0 | `retail_state_ops40.rs::sub_55fe30` + 同上测试 | a2=2→8个−1，idx8保持9，ret0 | verified |
+| `sub_563BD0` | a1>=64→−8；active[3a1]==0→−8；flags[12a1]!=0→−18；else0 | `retail_state_ops40.rs::sub_563bd0` + `status_flags_state_add_and_id_lookup_match_decompile` | a1=1/active→0；flag→−18；a1=2→−8；64→−8 | verified |
+| `sub_563D2C` | 字段18/21/23/29/32总相加；字段25旧值非0才加 | `retail_state_ops40.rs::sub_563d2c` + 同上测试 | a25旧0→保持0，其余(3,3,3,3,3)；旧1→6 | verified |
+| `sub_564AF0` | count>0时bytes[4+i]找a1→1否则0 | `retail_state_ops40.rs::sub_564af0` + 同上测试 | 0x22/count3→1；0x44→0；count0→0 | verified |
+| `sub_564F18` | a1<0→−8；idx=a1&31；active[100idx+12]!=0且ids[25idx]==a1→idx否则−8 | `retail_state_ops40.rs::sub_564f18` + 同上测试 | idx2激活→2；id不匹配或a1−1→−8 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

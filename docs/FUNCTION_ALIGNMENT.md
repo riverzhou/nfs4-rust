@@ -705,6 +705,25 @@
 | `sub_40A4E0` | 读 dword_5ABC94[8*idx] | `retail_state_ops19.rs::sub_40a4e0` + 同上测试 | idx1→table[8]=222 | verified |
 | `sub_47D4C0` | flag1/2→68C810=flagbase+table[flag],返回flagbase；否则写table[flag]返回flag | `retail_state_ops19.rs::sub_47d4c0` + 同上测试 | flag0→g10,ret0；flag2→g37,ret7；flag3→g40,ret3 | verified |
 | `sub_47F180` | a1 0→None,1→word476a,2→word4792,其它None | `retail_state_ops19.rs::sub_47f180` + 同上测试 | 0→None；1→11；2→22；3→None | verified |
+| `sub_488C00` | v2=field12>>16；byte11&2==0则+=ptr16−1；返回v2 | `retail_state_ops20.rs::sub_488c00` + `field_tables_and_pointer_checks_match_decompile` | (0x20000,2,999)→2；(0x20000,0,10)→11 | verified |
+| `sub_4895E0` | 返回field8&0x10000000；清byte11 bit4；a2==0则置bit4 | `retail_state_ops20.rs::sub_4895e0` + 同上测试 | 0xFF,a2=1→0xEF,ret0x10000000；a2=0→0x10 | verified |
+| `sub_4974A0` | dword5B82F4=a0;5B82F8=a1；返回a1 | `retail_state_ops20.rs::sub_4974a0` + 同上测试 | (11,22)→写回(11,22),ret22 | verified |
+| `sub_4AB280` | word102=0；flag!=9则word100=1 | `retail_state_ops20.rs::sub_4ab280` + 同上测试 | flag9→(0,0)；flag3→(1,0) | verified |
+| `sub_4B67A0` | field100!=0或(word200==8&&d7C4D04==0)→0；byte260/259≠0→2；byte208≠0→6；else5 | `retail_state_ops20.rs::sub_4b67a0` + 同上测试 | 六组条件0/2/6/5全部断言 | verified |
+| `sub_4BC7E0` | word94==2→indexed else field112 | `retail_state_ops20.rs::sub_4bc7e0` + 同上测试 | word94=2→2.5；1→1.0 | verified |
+| `sub_4C65E0` | count−1>a1则选a1否则count−2；base+18*v1 | `retail_state_ops20.rs::sub_4c65e0` + 同上测试 | (0,5,1000)→1000；(4,5)→1054 | verified |
+| `sub_4E9C30` | 以a3*6.2831853 double旋转(a1,a2)输出到a4/a5 | `retail_state_ops20.rs::sub_4e9c30` + 同上测试 | (1,0,0)→(1,0)；(0,1,0.25)→(−1,0)（容差） | verified |
+| `sub_4EBB00` | stride28表（field4作终止）找field0==a1→i否则−1 | `retail_state_ops20.rs::sub_4ebb00` + 同上测试 | row1 field0=77→1；78→−1 | verified |
+| `sub_4F2830` | count项stride11表找a1→i否则−1 | `retail_state_ops20.rs::sub_4f2830` + 同上测试 | table[22]=55→2；66→−1 | verified |
+| `sub_4FBBA0` | words[1..=8]找a1→index否则−1 | `retail_state_ops20.rs::sub_4fbba0` + 同上测试 | words[3]=0x1234→2；0x9999→−1 | verified |
+| `sub_4F3350` | hLibModule及5指针和最后dword全部非空 | `retail_state_ops20.rs::sub_4f3350` + 同上测试 | 全true→true；一个false→false | verified |
+| `sub_5060D0` | word8288C4在0/1间toggle，dword8288C0=1，返回旧值==0 | `retail_state_ops20.rs::sub_5060d0` + `toggle_ratio_max_dot_index_and_bulk_clear_match_decompile` | word0→true,1;再→false,0 | verified |
+| `sub_5105D0` | denom=a9+a3；≥1→(a8+a2)/denom否则0 | `retail_state_ops20.rs::sub_5105d0` + 同上测试 | denom4,num8→2；denom0→0 | verified |
+| `sub_5217F0` | 字节global=max(old,a1)并返回 | `retail_state_ops20.rs::sub_5217f0` + 同上测试 | 100/50→100；100/200→200 | verified |
+| `sub_524620` | f32 a0*w6+a1*w7+a2*w8 | `retail_state_ops20.rs::sub_524620` + 同上测试 | (1,2,3,4,5,6)→32.0 | verified |
+| `sub_526D90` | table[20*a1]=0；返回80*a1 | `retail_state_ops20.rs::sub_526d90` + 同上测试 | a1=2→ret160,table[40]=0 | verified |
+| `sub_52A400` | i<10：dword[58*i]=0,byte[232*i]=0 | `retail_state_ops20.rs::sub_52a400` + 同上测试 | 三采样为0，邻位保持9 | verified |
+| `sub_52C680` | 2→0；4→1；else2 | `retail_state_ops20.rs::sub_52c680` + 同上测试 | 2/4/5→0/1/2 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

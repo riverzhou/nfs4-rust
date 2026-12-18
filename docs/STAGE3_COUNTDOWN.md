@@ -1474,3 +1474,12 @@ zwrite=1）提前写 depth .977；之后 scene_overlay 才画原顺序更早的 
 `journal_scene_overlay` 非空时跳过三个特殊手写 loop，只在原顺序循环里画全部
 4882 条 common-state draw（特殊 loop 仅在无 overlay plan 的 fallback 保留）。
 4K **0.550→0.538**；(929,773) 从 (147,148,161) 变为 (62,77,52)=gold。
+
+
+## round 173：plan 顶点文本精度 %.6f → %.9g（f32 可往返）+ 显式 alpha_test=false
+
+- 全 stream 152,424 个 vertex f32 检查：%.6f 输出再 parse 有 **64,447** 个 f32
+  位不一致；%.9g 后 **0** mismatch。三个 exporter（sky/hud/scene_overlay）统一改，
+  重生成 plan；extraction 230 artifacts / 5,767,666 B（+307B）。
+- `draw_journal_trf` 前 set_alpha_test(0,0) 对齐 journal baseline（alpha_test=false,
+  alpha_func=5）；4K 仍 0.538 不变。

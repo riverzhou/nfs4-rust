@@ -64,7 +64,7 @@ def main():
             int(st.get("13", 0)), int(st.get("104", 0))))
         for v in vs:
             col = struct.unpack("<I", struct.pack("<f", v[4]))[0]
-            out.append("%.6f %.6f %.6f %.9f %d %.6f %.6f" % (v[0], v[1], v[2], v[3], col, v[6], v[7]))
+            out.append("%.9g %.9g %.9g %.9g %d %.9g %.9g" % (v[0], v[1], v[2], v[3], col, v[6], v[7]))
         out.append(" ".join(str(i) for i in idx))
     p = a.out or (d / "scene_overlay.txt")
     p.write_text("\n".join(out) + "\n", encoding="utf-8")

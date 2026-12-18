@@ -231,3 +231,8 @@ MAE3.761 变差；clear_depth 无效；已回滚，仍 0.550。
 
 round 172：scene_overlay 已含全部 common-state TRF/OVR，去掉提前的重复 loop 以
 保持 journal draw 顺序（修 alpha0 TRF depth 阻挡 draw1256）→0.550→0.538。
+
+
+round 173：三个 plan 的顶点 float 输出 %.6f→%.9g；stream 检查 %.6f 有 64,447/152,424
+f32 roundtrip 不一致，%.9g 0 个；重生成 extraction 230 artifacts / 5,767,666 B；
+4K 仍 0.538。另显式 alpha_test=false 对齐 baseline。

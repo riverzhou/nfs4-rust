@@ -59,7 +59,7 @@ def main():
             nops += 1
             for v in vs:
                 col = struct.unpack("<I", struct.pack("<f", v[4]))[0]
-                ops.append("%.6f %.6f %.6f %.9f %d %.6f %.6f" % (v[0], v[1], v[2], v[3], col, v[6], v[7]))
+                ops.append("%.9g %.9g %.9g %.9g %d %.9g %.9g" % (v[0], v[1], v[2], v[3], col, v[6], v[7]))
             ops.append(" ".join(str(i) for i in idx))
             draw += 1
         elif k == "SetClearColor":

@@ -6391,6 +6391,7 @@ impl Engine {
         }
         let k = lh / 2160.0;
         self.thrash.state.depth_test = true;
+        self.thrash.set_alpha_test(0, 0.0);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::ZWRITE, 1u32);
         self.thrash

@@ -10,7 +10,7 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
      build/recon/extracted/pairfinal_phase1
 ```
 
-实际跑通结果：**230 个产物、5,766,356 B**（不含 877 MB 输入 dump；scene_overlay 扩至全部 4882 条），
+实际跑通结果：**230 个产物、5,767,666 B**（不含 877 MB 输入 dump；scene_overlay 全部 4882 条，顶点按 f32 可往返精度输出），
 `extract_manifest.json` 记录输入 sha256、每个产物 sha256/字节数以及关键计数：
 1064 ranges、114 modules、44 scalars、8 racers、8684 events、7404 draws、
 25,404 verts、29,700 indices、220 张纹理 PNG、stream.bin 1,109,456 B。
@@ -148,3 +148,16 @@ draw_mesh（同一 scene state）。4K 回归 **6.858 → 2.347**。
 （2=0,4=1,10=2,13=0,14=255,21=1,104=0,106=1,7=1,46=0x3f7b9dcf）的 DrawMesh：
 **4882 draws / 57 textures / 1,379,761 B**。`extract_memory_dump.sh` 重跑 →
 230 artifacts / 5,766,356 B。4K 回归 1.011→**0.550**。
+
+
+## round 173：plan 顶点文本精度改为 `%.9g`（f32 可往返）
+
+sky_plan / hud_plan / scene_overlay 之前用 `%.6f` 输出 x,y,z,rhw,u,v。对
+stream.bin 全 152,424 个 vertex float32 检查：`%.6f` round-trip 后有 **64,447**
+个值 f32 位不一致（42%）；改 `%.9g` 后 mismatch = **0**。重生成三个 plan，
+`extract_memory_dump.sh` 重跑：230 artifacts / **5,767,666 B**（+307 B）。4K 回归
+仍 **0.538**（三位小数不变；这是数据保真修复，不是调 MAE）。
+
+`draw_journal_trf` 开头也显式 `set_alpha_test(0,0)`：journal baseline
+`alpha_test=false, alpha_func=5, alpha_ref=0`，避免继承 engine 上一 batch 的
+alpha-test；4K 仍 0.538。

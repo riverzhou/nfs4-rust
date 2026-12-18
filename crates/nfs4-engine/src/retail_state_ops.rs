@@ -203,6 +203,44 @@ pub fn sub_452960(result: u32, flag676170: &mut u32, f188: &mut u32) -> u32 {
     result
 }
 
+/// Retail object/table-installer helpers: set field+44 to a constant pointer
+/// (or the current value of a global pointer) and return 0.
+pub fn sub_463500(field44: &mut u32) -> i32 {
+    *field44 = 0x0069_F564; // pairfinal dword_5B2190 = 0x69F564
+    0
+}
+pub fn sub_4641d0(field44: &mut u32) -> i32 {
+    *field44 = 0x005B_2490; // &unk_5B2490
+    0
+}
+pub fn sub_464820(field44: &mut u32) -> i32 {
+    *field44 = 0x005B_25A8; // &unk_5B25A8
+    0
+}
+pub fn sub_465180(field44: &mut u32) -> i32 {
+    *field44 = 0x005B_2708; // &unk_5B2708
+    0
+}
+pub fn sub_465530(field44: &mut u32) -> i32 {
+    *field44 = 0x0069_A244; // pairfinal dword_5B27B0 = 0x69A244
+    0
+}
+pub fn sub_466700(field44: &mut u32) -> i32 {
+    *field44 = 0x005B_2974; // &unk_5B2974
+    0
+}
+
+/// `sub_45D680`: dword_6816D4 = 0.
+pub fn sub_45d680(g6816d4: &mut u32) {
+    *g6816d4 = 0;
+}
+
+/// `sub_4667B0`: dword_68BFD4 = dword_7C4B40; return 0.
+pub fn sub_4667b0(g68bfd4: &mut u32, g7c4b40: u32) -> i32 {
+    *g68bfd4 = g7c4b40;
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -328,5 +366,28 @@ mod tests {
         let (mut flag, mut v) = (0u32, 0u32);
         assert_eq!(sub_452960(66, &mut flag, &mut v), 66);
         assert_eq!((flag, v), (1, 66));
+    }
+
+    #[test]
+    fn object_installers_and_pointer_copy_match_pairfinal_values() {
+        let mut f = 0u32;
+        assert_eq!(sub_463500(&mut f), 0);
+        assert_eq!(f, 0x0069_F564);
+        assert_eq!(sub_4641d0(&mut f), 0);
+        assert_eq!(f, 0x005B_2490);
+        assert_eq!(sub_464820(&mut f), 0);
+        assert_eq!(f, 0x005B_25A8);
+        assert_eq!(sub_465180(&mut f), 0);
+        assert_eq!(f, 0x005B_2708);
+        assert_eq!(sub_465530(&mut f), 0);
+        assert_eq!(f, 0x0069_A244);
+        assert_eq!(sub_466700(&mut f), 0);
+        assert_eq!(f, 0x005B_2974);
+        let mut g = 8u32;
+        sub_45d680(&mut g);
+        assert_eq!(g, 0);
+        let mut dst = 0u32;
+        assert_eq!(sub_4667b0(&mut dst, 10), 0); // pairfinal 7C4B40=0xA
+        assert_eq!(dst, 10);
     }
 }

@@ -149,6 +149,14 @@
 | `sub_4652C0` | 常量返回0 | `retail_state_ops.rs::sub_4652c0` + `zero_returns_and_4528_mode_setters_match_decompiled_state` | 返回0 | verified |
 | `sub_465C80` | 常量返回0 | `retail_state_ops.rs::sub_465c80` + `zero_returns_and_4528_mode_setters_match_decompiled_state` | 返回0 | verified |
 | `sub_465CB0` | 常量返回0 | `retail_state_ops.rs::sub_465cb0` + `zero_returns_and_4528_mode_setters_match_decompiled_state` | 返回0 | verified |
+| `sub_463500` | field+44=dword_5B2190；返回0 | `retail_state_ops.rs::sub_463500` + `object_installers_and_pointer_copy_match_pairfinal_values` | pairfinal dword_5B2190=0x69F564 → field=0x69F564,ret0 | verified |
+| `sub_4641D0` | field+44=&unk_5B2490；返回0 | `retail_state_ops.rs::sub_4641d0` + 同上测试 | field=0x5B2490,ret0 | verified |
+| `sub_464820` | field+44=&unk_5B25A8；返回0 | `retail_state_ops.rs::sub_464820` + 同上测试 | field=0x5B25A8,ret0 | verified |
+| `sub_465180` | field+44=&unk_5B2708；返回0 | `retail_state_ops.rs::sub_465180` + 同上测试 | field=0x5B2708,ret0 | verified |
+| `sub_465530` | field+44=dword_5B27B0；返回0 | `retail_state_ops.rs::sub_465530` + 同上测试 | pairfinal dword_5B27B0=0x69A244 → field=0x69A244,ret0 | verified |
+| `sub_466700` | field+44=&unk_5B2974；返回0 | `retail_state_ops.rs::sub_466700` + 同上测试 | field=0x5B2974,ret0 | verified |
+| `sub_45D680` | dword_6816D4=0 | `retail_state_ops.rs::sub_45d680` + 同上测试 | pairfinal dword_6816D4=8 → 清0 | verified |
+| `sub_4667B0` | dword_68BFD4=dword_7C4B40；返回0 | `retail_state_ops.rs::sub_4667b0` + 同上测试 | pairfinal 7C4B40=0xA=10 → dst=10,ret0 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

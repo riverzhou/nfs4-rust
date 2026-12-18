@@ -110,6 +110,16 @@
 | `sub_452260` | `*(u32*)(a1+24) & 2` | `retail_getters.rs::sub_452260` + 同上测试 | 0→0、2→2、0xFFFFFFFD→0、0xFFFFFFFF→2 | verified |
 | `sub_4522A0` | `*(u32*)(a1+24) & 1` | `retail_getters.rs::sub_4522a0` + 同上测试 | 0→0、1→1、2→0、0xFFFFFFFF→1 | verified |
 | `sub_412210` | `byte(a1+1692)`低两位任一非0→true | `retail_getters.rs::sub_412210` + `byte1692_low_two_bits_match_sub_412210` | 0/0xFC→false；1/2/3/0xFD/0xFE/0xFF→true | verified |
+| `sub_472DE0` | signed `*a1 < 50` | `retail_getters.rs::sub_472de0` + `more_pairfinal_global_getters_match_dump_values` | 49→true、50→false、-1→true | verified |
+| `sub_475A70` | 返回 `dword_68A228` | `retail_getters.rs::sub_475a70` + 同上测试 | pairfinal 0x052FB840=87,013,440 | verified |
+| `sub_480190` | 返回 byte_726C10 | `retail_getters.rs::sub_480190` + 同上测试 | pairfinal 0 | verified |
+| `sub_4819F0` | 返回 dword_5B7614 | `retail_getters.rs::sub_4819f0` + 同上测试 | pairfinal 0 | verified |
+| `sub_4826E0` | 返回 dword_5B761C | `retail_getters.rs::sub_4826e0` + 同上测试 | pairfinal 0xFFFFFFFF | verified |
+| `sub_492550` | 返回 dword_72939C | `retail_getters.rs::sub_492550` + 同上测试 | pairfinal 0x68C870=6,867,056 | verified |
+| `sub_487C50` | 返回 `*(u32*)(a1+132)` | `retail_getters.rs::sub_487c50` + 同上测试 | 输入0x12345678→返回同值 | verified |
+| `sub_488370` | 返回 `*(u32*)(a1+180)` | `retail_getters.rs::sub_488370` + 同上测试 | 输入0x89ABCDEF→返回同值 | verified |
+| `sub_488C40` | `(a>>16)+(b>>16)` int算术右移 | `retail_getters.rs::sub_488c40` + `signed_hi16_sum_and_bracket_string_predicate` | (0x10000,0x20000)→3；(0xFFFF0000,0x10000)→0；(0xFFFF0000,0)→-1 | verified |
+| `sub_48E720` | 字符串首`[`且末`]` | `retail_getters.rs::sub_48e720` + 同上测试 | "[abc]"/"[]"→true；"[abc"/"abc]"/空→false | verified |
 | `sub_4CB3E0` | 16 条天空带取色：`v26=(i+offset)%16`；`high_flag && v26>7` 时交换 per-band/ring 颜色，结果为 `[v10,v11,v12,v13,v14]` | `crates/nfs4-engine/src/sky.rs::retail_sky_band_colors` + 2 个 sky 测试 | pairfinal palette 17/ring 16：i=0→`[DCDC64,A0A0C8,A0A0C8,CDCD6E,0]`；i=15/offset15 wrap；v26=8 high_flag→`[A0A0C8,A0A0C8,ring[8],7373AA,0]` | partial（带色选择核心已对齐；几何/绘制 sub_4CB1B0→4CA9F0→4CA190 未移植，实际 v24/v23 未从 dump 取出） |
 | `sub_469170` | setstate 缓存包装：key 1/4/13/14/15/21/104/106 的命中/直通规则，key1 的 bits==0 强制调用，key106 的 cache4>0 门控 | `crates/nfs4-engine/src/render_state.rs::RetailStateCache::set_state` + 3 个 render_state cache 测试 | pairfinal cache 值 0x10d6/1/0/ff/ff9696c8/1/0/1；baseline key 4/13/14/15/21/104/106 逐值相等并返回 CachedHit；key1 cache 0x10d6 vs baseline 0x1016 差 0xC0 仍未解释 | partial（缓存语义已移植；key1 与 baseline 差异未闭环，不能算全已证） |
 | `sub_46CF80` | 先 flushwindow+pageflip；再 `(dword_7274F4&0x7fffffff)!=0` 时 `set_state(46,bits)` 并清零 | `render_state.rs::sub_46cf80_actions` / `take_pending_gamma` + `pending_gamma_bits_consume_once_and_use_sign_mask` / `sub_46cf80_actions_match_pairfinal_frame_state_sequence` | `FrameStateActions` 固定 flush/pageflip=true；baseline state[46] bits=0x3f7b9dcf 对应 gamma 0.9828767；非零 bits 消费一次后清零，0x80000000 不产生 gamma | verified |

@@ -37,14 +37,62 @@ pub const fn copy_sun_vector_bits(src: [u32; 3]) -> [u32; 3] {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LightingGlobals {
     pub flag_a: u32,      // dword_823C88
+    pub flag_b: u32,      // dword_823C9C
+    pub split_r: u32,     // dword_823CA0
+    pub split_g: u32,     // dword_823CA4
+    pub split_b: u32,     // dword_823CA8
     pub value_b: u32,     // dword_823CAC
     pub color0: u32,      // dword_5BD000
     pub color1: u32,      // dword_5BD004
     pub color3: u32,      // dword_5BD00C
     pub alpha_word: u32,  // dword_5BD010
+    pub value_e: u32,     // dword_5BD014
+    pub sky0: u32,        // dword_5BCFD8
+    pub sky1: u32,        // dword_5BCFDC
+    pub sky2: u32,        // dword_5BCFE0
+    pub level0: u32,      // dword_5BCFE4
+    pub level1: u32,      // dword_5BCFE8
+    pub level2: u32,      // dword_5BCFEC
+    pub level3: u32,      // dword_5BCFF0
+    pub level4: u32,      // dword_5BCFF4
+    pub level5: u32,      // dword_5BCFF8
+    pub dir_x: u32,       // dword_5BCFCC
+    pub dir_y: u32,       // dword_5BCFD0
+    pub dir_z: u32,       // dword_5BCFD4
     pub matrix: [u32; 9], // dword_5BD018 .. +0x20
     pub value_c: u32,     // dword_5BCFFC
     pub value_d: u32,     // dword_5BD008
+}
+
+/// `sub_4F0080`: initialize the whole lighting global block to its retail
+/// defaults and return `-1082130432` (0xBF800000, f32 -1.0 bits).
+pub fn retail_init_lighting(state: &mut LightingGlobals) -> i32 {
+    state.sky0 = 127;
+    state.sky1 = 127;
+    state.sky2 = 127;
+    state.split_r = 0;
+    state.split_g = 0;
+    state.split_b = 0;
+    state.color1 = 0xFF00_0000;
+    state.value_c = 0x7F7F_7F7F;
+    state.color3 = 0xFF00_0000;
+    state.alpha_word = 0x3F00_0000;
+    state.level0 = 255;
+    state.level1 = 255;
+    state.level2 = 255;
+    state.level3 = 255;
+    state.level4 = 255;
+    state.level5 = 255;
+    state.value_d = 0xFFFF_FFFF;
+    state.matrix = [0x3F80_0000, 0, 0, 0, 0x3F80_0000, 0, 0, 0, 0x3F80_0000];
+    state.flag_b = 0;
+    state.dir_x = 0;
+    state.dir_y = 0xBF80_0000;
+    state.dir_z = 0;
+    state.color0 = 0xFF7F_7F7F;
+    state.value_e = 1;
+    state.flag_a = 0;
+    -1_082_130_432
 }
 
 /// `sub_4F0190`: store `(a1 != 0)` as a BOOL.
@@ -130,5 +178,35 @@ mod tests {
         );
         assert_eq!(g.value_c, 0xC3B4_B4C3);
         assert_eq!(g.value_d, 0xDDC7_C7DD);
+    }
+
+    #[test]
+    fn sub_4f0080_retail_init_sets_all_lighting_defaults() {
+        let mut g = LightingGlobals::default();
+        assert_eq!(retail_init_lighting(&mut g), -1_082_130_432);
+        assert_eq!((g.sky0, g.sky1, g.sky2), (127, 127, 127));
+        assert_eq!((g.split_r, g.split_g, g.split_b), (0, 0, 0));
+        assert_eq!(g.color1, 0xFF00_0000);
+        assert_eq!(g.value_c, 0x7F7F_7F7F);
+        assert_eq!(g.color3, 0xFF00_0000);
+        assert_eq!(g.alpha_word, 0x3F00_0000);
+        assert_eq!(
+            (g.level0, g.level1, g.level2, g.level3, g.level4, g.level5),
+            (255, 255, 255, 255, 255, 255)
+        );
+        assert_eq!(g.value_d, 0xFFFF_FFFF);
+        assert_eq!(
+            g.matrix,
+            [0x3F80_0000, 0, 0, 0, 0x3F80_0000, 0, 0, 0, 0x3F80_0000]
+        );
+        assert_eq!(g.flag_b, 0);
+        assert_eq!((g.dir_x, g.dir_y, g.dir_z), (0, 0xBF80_0000, 0));
+        assert_eq!(g.color0, 0xFF7F_7F7F);
+        assert_eq!(g.value_e, 1);
+        assert_eq!(g.flag_a, 0);
+        // These three init values are still visible unchanged in pairfinal dump.
+        assert_eq!(g.flag_a, 0);
+        assert_eq!(g.color3, 0xFF00_0000);
+        assert_eq!(g.alpha_word, 0x3F00_0000);
     }
 }

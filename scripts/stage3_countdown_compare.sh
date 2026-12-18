@@ -37,6 +37,12 @@ if [ -f "$JPLAN" ]; then
 elif [ -f "$JTEX/slot_0197_64x64.png" ] && [ -f "$JTEX/slot_0198_64x64.png" ]; then
   export NFS4_JOURNAL_SKY_TEX="$JTEX"
 fi
+# Memory HUD tail: journal events 8043..8639 (draws 6989..7393) replay exact
+# SetState/SetTexture/DrawMesh order; textures default to <journal>/textures.
+HPLAN="build/recon/extracted/pairfinal_phase1/journal/hud_plan.txt"
+if [ -f "$HPLAN" ]; then
+  export NFS4_JOURNAL_HUD_PLAN="$HPLAN"
+fi
 
 "$BIN" --config configs/state_bridge_grid.yaml --width 3840 --height 2160 --frames 2 \
   --screenshot "$OUT" >/dev/null 2>&1

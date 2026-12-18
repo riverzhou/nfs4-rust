@@ -1235,3 +1235,19 @@ state 可用 drawlist 继续对）。
 - `stage3_countdown_compare.sh` 自动设 `NFS4_JOURNAL_SKY_PLAN=.../sky_plan.txt`
 - 回归 MAE 18.568→**15.718**（top y<1000: 24.6→18.45）。
   `extract_memory_dump.sh` 现在产出 228 artifacts / 4,188,043 B。
+
+
+## round 156（大）：HUD 尾段（draws 6989..7393）按 journal event plan 重放 → 4K 15.718 → **13.125**
+
+第一个非 sky draw 是 6989（z≈0.000015 的 2D HUD 开始；<6988 仍为场景 z≈0.99）。
+`journal_event_plan.py` 导出 events 8043..8639（即 draws 6989..7393）的
+NFS4EVENTPLAN1：596 ops = 405 DrawMesh + 102 SetState + 89 SetTexture
+（SetState 全是 kind0/u32，keys {1,4,106,21,104,2,13,14,15,3}；SetClearColor 无
+ClearWindow 故忽略）。每条 DrawMesh 带 journal 的完整 Rvx（x,y,z,rhw,color,u,v）+ idx。
+纹理由计划所在 journal 目录的 `textures/slot_NNNN_*.png` 按需加载（stage-1 shadow）。
+
+引擎 `NFS4_JOURNAL_HUD_PLAN`：在 engine 自己的 HUD 之后 `apply_journal_hud_plan()`
+按事件顺序写状态/纹理/网格（overdraw 覆盖近似 HUD）；然后仍画原 start-light
+（draws 7394..7403，已单独内存对齐）。HUD 尾段之后的 overlay layer（SetHudFitArea
++ BeginOverlayHud）仍由现有 lights 路径处理。
+4K 回归 **15.718→13.125**。extraction 229 artifacts / 4,386,595 B。

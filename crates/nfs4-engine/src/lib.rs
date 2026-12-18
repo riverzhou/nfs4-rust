@@ -249,6 +249,14 @@ struct JournalSkyDraw {
     indices: Vec<u32>,
 }
 
+/// One operation of the stage-1 `journal_event_plan.py` HUD tail plan
+/// (events 8043..8639 = draws 6989..7393 of NFS4MEMJ frame 1455).
+enum JournalHudOp {
+    State { key: u32, bits: u32 },
+    Texture(Option<Texture>),
+    Draw { verts: Vec<Rvx>, indices: Vec<u32> },
+}
+
 /// Decode an RGBA8 PNG out of the stage-1 `journal_extract` output for the
 /// memory-derived start-light atlas probe (`NFS4_START_LIGHT_ATLAS`).
 fn load_rgba_png(path: &std::path::Path) -> anyhow::Result<(u32, u32, Vec<u8>)> {
@@ -502,6 +510,9 @@ pub struct Engine {
     /// Optional full memory sky plan (NFS4_JOURNAL_SKY_PLAN): draws 0..99 of
     /// the snapshot with exact vertices/indices and per-draw sky states.
     journal_sky_plan: Vec<JournalSkyDraw>,
+    /// Optional HUD-tail event plan (NFS4_JOURNAL_HUD_PLAN): draws 6989..7393
+    /// with exact SetState/SetTexture/DrawMesh order from events 8043..8639.
+    journal_hud_plan: Vec<JournalHudOp>,
 
     sfx_scale: f32,
     cull_distance: f32,
@@ -673,6 +684,7 @@ impl Engine {
             panorama_texture: None,
             journal_pano: Vec::new(),
             journal_sky_plan: Vec::new(),
+            journal_hud_plan: Vec::new(),
             sfx_scale: 1.0,
             cull_distance: 20000.0,
             max_detail: true,
@@ -3568,6 +3580,12 @@ impl Engine {
             if self.show_hud {
                 self.draw_hud(lw, lh)?;
                 self.draw_opponent_list(lw, lh)?;
+                // Memory HUD tail (draws 6989..7393) replay when requested:
+                // exact journal SetState/SetTexture/DrawMesh order (events
+                // 8043..8639). Overdraws our approximated HUD.
+                if !self.journal_hud_plan.is_empty() {
+                    self.apply_journal_hud_plan()?;
+                }
                 if self.start_light_atlas.is_some() && self.race.countdown > 0.0 {
                     self.draw_start_lights(lw, lh)?;
                 }
@@ -4618,6 +4636,19 @@ impl Engine {
             match self.load_journal_sky_plan(std::path::Path::new(&plan_path)) {
                 Ok(n) => log::info!("journal sky plan: {n} draws"),
                 Err(e) => log::warn!("journal sky plan: {e:#}"),
+            }
+        }
+        self.journal_hud_plan.clear();
+        if let Ok(hud_path) = std::env::var("NFS4_JOURNAL_HUD_PLAN") {
+            let hp = std::path::PathBuf::from(&hud_path);
+            let texdir = std::env::var("NFS4_JOURNAL_HUD_TEX")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|_| {
+                    hp.parent().unwrap_or_else(|| std::path::Path::new(".")).join("textures")
+                });
+            match self.load_journal_hud_plan(&hp, &texdir) {
+                Ok(n) => log::info!("journal HUD plan: {n} ops"),
+                Err(e) => log::warn!("journal HUD plan: {e:#}"),
             }
         }
         let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref(), self.gamma);
@@ -5785,6 +5816,147 @@ impl Engine {
             });
         }
         Ok(ndraw)
+    }
+
+    /// Parse NFS4EVENTPLAN1 (journal_event_plan.py) for the HUD tail
+    /// (events 8043..8639 = draws 6989..7393). Texture references are slot
+    /// numbers into the stage-1 journal texture directory.
+    fn load_journal_hud_plan(
+        &mut self,
+        path: &std::path::Path,
+        texdir: &std::path::Path,
+    ) -> Result<usize> {
+        use anyhow::{anyhow, bail, Context};
+        let text = std::fs::read_to_string(path)
+            .with_context(|| format!("reading HUD plan {}", path.display()))?;
+        let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+        if lines.is_empty() {
+            bail!("empty HUD plan");
+        }
+        let head: Vec<&str> = lines[0].split_whitespace().collect();
+        if head.len() < 2 || head[0] != "NFS4EVENTPLAN1" {
+            bail!("bad HUD plan header: {}", lines[0]);
+        }
+        let nops: usize = head[1].parse()?;
+        let mut pos = 1usize;
+        let mut cache: HashMap<u32, Texture> = HashMap::new();
+        let mut ops: Vec<JournalHudOp> = Vec::with_capacity(nops);
+        for _ in 0..nops {
+            if pos >= lines.len() {
+                bail!("truncated HUD plan");
+            }
+            let tok: Vec<&str> = lines[pos].split_whitespace().collect();
+            pos += 1;
+            match tok.first().copied() {
+                Some("s") => {
+                    if tok.len() < 4 {
+                        bail!("bad HUD-plan state op");
+                    }
+                    let key: u32 = tok[1].parse()?;
+                    let _kind: u32 = tok[2].parse()?;
+                    let bits: u32 = tok[3].parse()?;
+                    ops.push(JournalHudOp::State { key, bits });
+                }
+                Some("t") => {
+                    let slot: i64 = tok.get(1).ok_or_else(|| anyhow!("bad HUD-plan tex op"))?.parse()?;
+                    let tex = if slot < 0 {
+                        None
+                    } else {
+                        let s = slot as u32;
+                        if let Some(t) = cache.get(&s) {
+                            Some(*t)
+                        } else {
+                            let prefix = format!("slot_{s:04}_");
+                            let entry = std::fs::read_dir(texdir)
+                                .with_context(|| format!("reading {}", texdir.display()))?
+                                .filter_map(|e| e.ok())
+                                .map(|e| e.path())
+                                .find(|p| {
+                                    p.file_name()
+                                        .and_then(|n| n.to_str())
+                                        .map(|n| n.starts_with(&prefix) && n.ends_with(".png"))
+                                        .unwrap_or(false)
+                                })
+                                .ok_or_else(|| anyhow!("HUD-plan texture slot {s} not in {}", texdir.display()))?;
+                            let (w, h, rgba) = load_rgba_png(&entry)?;
+                            let t = self.thrash.alloc_texture(w, h, &rgba)?;
+                            cache.insert(s, t);
+                            Some(t)
+                        }
+                    };
+                    ops.push(JournalHudOp::Texture(tex));
+                }
+                Some("d") => {
+                    if tok.len() < 3 {
+                        bail!("bad HUD-plan draw op");
+                    }
+                    let nv: usize = tok[1].parse()?;
+                    let ni: usize = tok[2].parse()?;
+                    let mut verts = Vec::with_capacity(nv);
+                    for _ in 0..nv {
+                        if pos >= lines.len() {
+                            bail!("truncated HUD-plan vertex");
+                        }
+                        let vl = lines[pos];
+                        pos += 1;
+                        let q: Vec<&str> = vl.split_whitespace().collect();
+                        if q.len() < 7 {
+                            bail!("bad HUD-plan vertex: {vl}");
+                        }
+                        verts.push(Rvx::new(
+                            q[0].parse()?,
+                            q[1].parse()?,
+                            q[2].parse()?,
+                            q[3].parse()?,
+                            q[4].parse::<u32>()?,
+                            q[5].parse()?,
+                            q[6].parse()?,
+                        ));
+                    }
+                    if pos >= lines.len() {
+                        bail!("truncated HUD-plan index line");
+                    }
+                    let indices: Vec<u32> = lines[pos]
+                        .split_whitespace()
+                        .map(|x| x.parse::<u32>())
+                        .collect::<std::result::Result<_, _>>()?;
+                    pos += 1;
+                    if indices.len() != ni {
+                        bail!("HUD-plan index count {} != {ni}", indices.len());
+                    }
+                    ops.push(JournalHudOp::Draw { verts, indices });
+                }
+                _ => bail!("unknown HUD-plan op line: {}", lines[pos - 1]),
+            }
+        }
+        self.journal_hud_plan = ops;
+        Ok(nops)
+    }
+
+    fn apply_journal_hud_plan(&mut self) -> Result<()> {
+        let ops = std::mem::take(&mut self.journal_hud_plan);
+        let mut res = Ok(());
+        for op in &ops {
+            let r: Result<()> = match op {
+                JournalHudOp::State { key, bits } => {
+                    self.thrash.set_state(*key, *bits);
+                    Ok(())
+                }
+                JournalHudOp::Texture(t) => {
+                    self.thrash.set_texture(*t);
+                    Ok(())
+                }
+                JournalHudOp::Draw { verts, indices } => {
+                    self.thrash.draw_mesh(verts, indices, [1.0; 4])
+                }
+            };
+            if r.is_err() {
+                res = r;
+                break;
+            }
+        }
+        self.journal_hud_plan = ops;
+        res
     }
 
     /// Draw the memory sky plan (journal draws 0..99) with every journal

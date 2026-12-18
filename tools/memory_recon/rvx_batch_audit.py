@@ -25,6 +25,8 @@ def main() -> int:
 
     groups = {n: {"triangles": 0, "batches": set(), "texture_ids": set()} for n in wanted}
     bounds = {n: {"sx": [], "sy": [], "sz": [], "wx": [], "wy": [], "wz": []} for n in wanted}
+    batch_groups: dict[tuple[str, int], dict] = {}
+    batch_bounds: dict[tuple[str, int], dict] = {}
     for line in a.rvx.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
@@ -38,6 +40,12 @@ def main() -> int:
         g["triangles"] += 1
         g["batches"].add(int(p[0]))
         g["texture_ids"].add(p[1])
+        bk = (name, int(p[0]))
+        bg = batch_groups.setdefault(bk, {"triangles": 0})
+        bb = batch_bounds.setdefault(
+            bk, {"sx": [], "sy": [], "sz": [], "wx": [], "wy": [], "wz": []}
+        )
+        bg["triangles"] += 1
         vals = list(map(float, p[7:]))
         # 18 floats = three vertices of x,y,z,world_x,world_y,world_z.
         for k in range(3):
@@ -48,6 +56,12 @@ def main() -> int:
             bounds[name]["wx"].append(v[3])
             bounds[name]["wy"].append(v[4])
             bounds[name]["wz"].append(v[5])
+            bb["sx"].append(v[0])
+            bb["sy"].append(v[1])
+            bb["sz"].append(v[2])
+            bb["wx"].append(v[3])
+            bb["wy"].append(v[4])
+            bb["wz"].append(v[5])
 
     report = {"tool": "tools/memory_recon/rvx_batch_audit.py", "input": a.rvx.as_posix(), "names": {}}
     for name in sorted(wanted):
@@ -63,6 +77,22 @@ def main() -> int:
             "world_x": [min(b["wx"]), max(b["wx"])] if g["triangles"] else None,
             "world_y": [min(b["wy"]), max(b["wy"])] if g["triangles"] else None,
             "world_z": [min(b["wz"]), max(b["wz"])] if g["triangles"] else None,
+            "per_batch": [
+                {
+                    "batch": batch,
+                    "triangles": batch_groups[(n, batch)]["triangles"],
+                    "screen_z": [
+                        round(min(batch_bounds[(n, batch)]["sz"]), 6),
+                        round(max(batch_bounds[(n, batch)]["sz"]), 6),
+                    ],
+                    "world_y": [
+                        min(batch_bounds[(n, batch)]["wy"]),
+                        max(batch_bounds[(n, batch)]["wy"]),
+                    ],
+                }
+                for n in [name]
+                for batch in sorted(g["batches"])
+            ],
         }
     text = json.dumps(report, indent=2) + "\n"
     if a.out:

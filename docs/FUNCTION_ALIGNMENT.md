@@ -841,6 +841,24 @@
 | `sub_510B20` | a1,a2非0：fe0!=0→*target=a1否则fe0=a1；fe4=a2返回a2；否则0 | `retail_state_ops38.rs::sub_510b20` + `list_push_pop_globals_match_decompile` | 首调(1,2)→fe0=1,fe4=2,target保持99；次调(3,4)→target3,fe4=4 | verified |
 | `sub_510C00` | fe4!=0→*target=0；out=[fe0,fe4]；fe4不变 | `retail_state_ops38.rs::sub_510c00` + 同上测试 | [1,4]且target77→target0 | verified |
 | `sub_4EFF00` | g98!=0→*target=0；out=[g94,g98] | `retail_state_ops38.rs::sub_4eff00` + 同上测试 | (10,20)→out[10,20],target0；(10,0)→target保持77 | verified |
+| `sub_4E9C80` | 3-float向量：len=sqrt(和)；非0→各分量×1/len，返回len;0→返回0.0 | `retail_state_ops39.rs::sub_4e9c80` + `normalize_tuple_selection_max_and_records_match_decompile` | (3,0,4)→len5,归一(.6,0,.8)；零向量→0.0 | verified |
+| `sub_510AB0` | 选pair：(a2≠0且a4≠0)→*a3=a4，out=[a2,a5]；a2≠0/a4=0→out=[a2,*a3]；a2=0→[a4,a5] | `retail_state_ops39.rs::sub_510ab0` + 同上测试 | (1,7,2,3)→out[1,3],a3=2；(1,7,0,3)→[1,7]；a2=0→[2,3] | verified |
+| `sub_511F40` | while a2<600且a3>0取table[16a2+a1]最大值 | `retail_state_ops39.rs::sub_511f40` + 同上测试 | row598=55/599=44：start598→55；599→44；600→0 | verified |
+| `sub_518B50` | 8个112B记录：compare dword@56==a1；field@40≠0→Some(i)否则None | `retail_state_ops39.rs::sub_518b50` + 同上测试 | rec3 key0x1234/field1→Some3；field0→None | verified |
+| `sub_518FA0` | a3=0→690=0；a3≤1→690=0,68c=0；a3==2→688=0；其它不变；返回a3 | `retail_state_ops39.rs::sub_518fa0` + `flags_rectangle_copy_sparse_and_interval_match_decompile` | 四分支(0→690),(1→690/68c),(2→688),(3→不变)断言 | verified |
+| `sub_519740` | a2,a4=0；a1>count→(640,480)否则entries stride10的[0],[1]写a3,a5 | `retail_state_ops39.rs::sub_519740` + 同上测试 | a1=1→(0,11,0,22)；a1=3>2→a3=640,a5=480 | verified |
+| `sub_519FA0` | a1[0]→a2,a1[1]→a4,a1[2]→a3；返回a1[3] | `retail_state_ops39.rs::sub_519fa0` + 同上测试 | [10,20,30,40]→o2=10,o3=30,o4=20,ret40 | verified |
+| `sub_51A030` | a1[4]→a2,a1[5]→a4,a1[6]→a3；返回a1[7] | `retail_state_ops39.rs::sub_51a030` + 同上测试 | [10..80]→o2=50,o3=70,o4=60,ret80 | verified |
+| `sub_522370` | i<count+1：每stride13844的dword+12和+16清0；返回count+1 | `retail_state_ops39.rs::sub_522370` + 同上测试 | count1→ret2；两行[12..19]皆0，行内20保持9 | verified |
+| `sub_52B360` | result[150]=now；151..=158清0；168=0 | `retail_state_ops39.rs::sub_52b360` + 同上测试 | now=0x1234；151..158全0，168=0，149=9 | verified |
+| `sub_52C4A0` | flag>1时count内任一fields[28i]≠0→1否则0；flag≤1→0 | `retail_state_ops39.rs::sub_52c4a0` + 同上测试 | flag1→0；flag2/count2（第2行非0但未扫）→0；count3→1 | verified |
+| `sub_52C760` | 非平凡区间谓词：a1≤a2则a3∈[a1,a2)为1；a1>a2则a3<a1且≥a2为0，其余1 | `retail_state_ops39.rs::sub_52c760` + 同上测试 | (1,5)：1/4→1,5→0；(5,2)：1→1,4/3→0 | verified |
+| `sub_52C980` | u8 index>=field12→0；record=74 dword stride；a2≠rec[0]或rec[1]=0→0；否则返回296*idx+base | `retail_state_ops39.rs::sub_52c980` + `records_tables_compare_bank_and_misc_match_decompile` | a2=2,base1000,rec[1]=1→1592；rec[1]=0→0；idx3/field1→0 | verified |
+| `sub_52CAA0` | stride3 dword表：(*v0&mask)==v1→v2；否则−2 | `retail_state_ops39.rs::sub_52caa0` + 同上测试 | mask0110→77；mask0011/count1→−2 | verified |
+| `sub_535480` | a1>=0→*a2=words[10a1],*a3=dwords[5a1]；else 0/0 | `retail_state_ops39.rs::sub_535480` + 同上测试 | a1=1,dws[5]=0xCAFE→(0,0xCAFE)；−1→(0,0) | verified |
+| `sub_539E10` | flag7C3D50==1→75否则90；7C3D5C≠0→+15 | `retail_state_ops39.rs::sub_539e10` + 同上测试 | (0,0)→90；(1,0)→75；(0,1)→105；(1,1)→90 | verified |
+| `sub_53D000` | 4字节逐个比较，a1较大→−1，较小→1，全等0 | `retail_state_ops39.rs::sub_53d000` + 同上测试 | abcd/abcd→0；abce→−1；abcc→1 | verified |
+| `sub_53D570` | bank选（a1==1 base450 dwords）；50行stride9 dword1==value→i否则−1 | `retail_state_ops39.rs::sub_53d570` + 同上测试 | bank1 row2匹配→2；bank0→−1 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

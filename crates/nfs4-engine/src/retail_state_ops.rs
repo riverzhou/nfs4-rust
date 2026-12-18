@@ -136,6 +136,20 @@ pub fn sub_4038c0(a1: u32) -> bool {
     a1 != 0
 }
 
+/// Empty retail functions (decompiled bodies are just `;`).
+pub fn sub_415390() {}
+pub fn sub_4153b0() {}
+pub fn sub_415e00() {}
+pub fn sub_415e20() {}
+pub fn sub_4217a0() {}
+pub fn sub_4298f0() {}
+pub fn sub_4410a0() {}
+
+/// `sub_415360/415E40/4164F0/416520`: return their second `__fastcall` argument.
+pub fn second_arg_identity(a2: u32) -> u32 {
+    a2
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +239,18 @@ mod tests {
         assert_eq!((cur, prev), (3, 17));
         assert!(sub_4038c0(1));
         assert!(!sub_4038c0(0));
+    }
+
+    #[test]
+    fn empty_functions_and_second_arg_identities_match_decompiled_bodies() {
+        sub_415390();
+        sub_4153b0();
+        sub_415e00();
+        sub_415e20();
+        sub_4217a0();
+        sub_4298f0();
+        sub_4410a0();
+        assert_eq!(second_arg_identity(0x1234_5678), 0x1234_5678);
+        assert_eq!(second_arg_identity(0), 0);
     }
 }

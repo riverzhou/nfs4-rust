@@ -144,6 +144,17 @@
 | `sub_4031B0` | byte1449 bit1取反后置bit4 | `retail_state_ops.rs::sub_4031b0` + 同上测试 | 0→0x12→0x10；0xFE→0xFC | verified |
 | `sub_4031F0` | field1728=field1724；field1724=3 | `retail_state_ops.rs::sub_4031f0` + 同上测试 | (cur17,prev0)→(3,17) | verified |
 | `sub_4038C0` | a1!=0 | `retail_state_ops.rs::sub_4038c0` + 同上测试 | 1→true、0→false | verified |
+| `sub_415390` | 空函数（body仅`;`） | `retail_state_ops.rs::sub_415390` + `empty_functions_and_second_arg_identities_match_decompiled_bodies` | 调用无副作用 | verified |
+| `sub_4153B0` | 空函数（body仅`;`） | `retail_state_ops.rs::sub_4153b0` + `empty_functions_and_second_arg_identities_match_decompiled_bodies` | 调用无副作用 | verified |
+| `sub_415E00` | 空函数（body仅`;`） | `retail_state_ops.rs::sub_415e00` + `empty_functions_and_second_arg_identities_match_decompiled_bodies` | 调用无副作用 | verified |
+| `sub_415E20` | 空函数（body仅`;`） | `retail_state_ops.rs::sub_415e20` + `empty_functions_and_second_arg_identities_match_decompiled_bodies` | 调用无副作用 | verified |
+| `sub_4217A0` | 空函数（body仅`;`） | `retail_state_ops.rs::sub_4217a0` + `empty_functions_and_second_arg_identities_match_decompiled_bodies` | 调用无副作用 | verified |
+| `sub_4298F0` | 空函数（body仅`;`） | `retail_state_ops.rs::sub_4298f0` + `empty_functions_and_second_arg_identities_match_decompiled_bodies` | 调用无副作用 | verified |
+| `sub_4410A0` | 空函数（body仅`;`） | `retail_state_ops.rs::sub_4410a0` + `empty_functions_and_second_arg_identities_match_decompiled_bodies` | 调用无副作用 | verified |
+| `sub_415360` | `__fastcall` 返回第二参数a2 | `retail_state_ops.rs::second_arg_identity` + 同上测试 | 0x12345678→同值；0→0 | verified |
+| `sub_415E40` | `__fastcall` 返回第二参数a2 | `retail_state_ops.rs::second_arg_identity` + `empty_functions_and_second_arg_identities_match_decompiled_bodies` | 0x12345678→同值；0→0 | verified |
+| `sub_4164F0` | `__fastcall` 返回第二参数a2 | `retail_state_ops.rs::second_arg_identity` + `empty_functions_and_second_arg_identities_match_decompiled_bodies` | 0x12345678→同值；0→0 | verified |
+| `sub_416520` | `__fastcall` 返回第二参数a2 | `retail_state_ops.rs::second_arg_identity` + `empty_functions_and_second_arg_identities_match_decompiled_bodies` | 0x12345678→同值；0→0 | verified |
 | `sub_4CB3E0` | 16 条天空带取色：`v26=(i+offset)%16`；`high_flag && v26>7` 时交换 per-band/ring 颜色，结果为 `[v10,v11,v12,v13,v14]` | `crates/nfs4-engine/src/sky.rs::retail_sky_band_colors` + 2 个 sky 测试 | pairfinal palette 17/ring 16：i=0→`[DCDC64,A0A0C8,A0A0C8,CDCD6E,0]`；i=15/offset15 wrap；v26=8 high_flag→`[A0A0C8,A0A0C8,ring[8],7373AA,0]` | partial（带色选择核心已对齐；几何/绘制 sub_4CB1B0→4CA9F0→4CA190 未移植，实际 v24/v23 未从 dump 取出） |
 | `sub_469170` | setstate 缓存包装：key 1/4/13/14/15/21/104/106 的命中/直通规则，key1 的 bits==0 强制调用，key106 的 cache4>0 门控 | `crates/nfs4-engine/src/render_state.rs::RetailStateCache::set_state` + 3 个 render_state cache 测试 | pairfinal cache 值 0x10d6/1/0/ff/ff9696c8/1/0/1；baseline key 4/13/14/15/21/104/106 逐值相等并返回 CachedHit；key1 cache 0x10d6 vs baseline 0x1016 差 0xC0 仍未解释 | partial（缓存语义已移植；key1 与 baseline 差异未闭环，不能算全已证） |
 | `sub_46CF80` | 先 flushwindow+pageflip；再 `(dword_7274F4&0x7fffffff)!=0` 时 `set_state(46,bits)` 并清零 | `render_state.rs::sub_46cf80_actions` / `take_pending_gamma` + `pending_gamma_bits_consume_once_and_use_sign_mask` / `sub_46cf80_actions_match_pairfinal_frame_state_sequence` | `FrameStateActions` 固定 flush/pageflip=true；baseline state[46] bits=0x3f7b9dcf 对应 gamma 0.9828767；非零 bits 消费一次后清零，0x80000000 不产生 gamma | verified |

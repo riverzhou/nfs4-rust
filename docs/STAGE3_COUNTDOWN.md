@@ -1935,6 +1935,22 @@ python tools/memory_recon/rvx_compare.py \
     screen_z[0.176088,1.000623]）没有在这些点盖过MU11/没覆盖缺的4点。
     下一步优先检查 OVR1 batches309/310 的几何是否与 retail OVR1 对位（以及MU11与OVR1
     谁在前），这可能同时消掉 16 engine_only 和 12 journal_only 中的122部分。
+  - **journal OVR1(draw1132)反算世界坐标 ≠ engine静态OVR1（round64重要线索）**：
+    取 MU11→122 的一个both点 (80,231.43)：engine hits只MU11 line3135 z0.903391 +
+    OVR2 line3182 z0.921472（无engine OVR1命中）；journal scene仅 draw1132 tex122
+    z0.910316。draw1132有9 vertices/3 triangles。反算 world（同上投影+camera）：
+    - rvx(200.1029,120,z0.8974,rhw0.1282)→(-67.547,12.458,66.813)
+    - rvx(619.7874,336.1201,z0.9224,rhw0.097)→(-65.534,12.162,65.346)
+    - rvx(57.322,336.3729,z0.9224,rhw0.097)→(-63.176,12.162,68.594)
+    - 另 (0,273.6311,z0.9152)→(-64.331,12.266,68.491)、(0,120,z0.8974)→(-66.915,12.458,67.687)
+    y≈12.16..12.46，x-67.5..-63.2,z65..68.6 —— **正好在MU11墙的高度(y12..13)**；
+    而engine un-clipped OVR1(234 verts, batches309/310) world_y14.90..16.55，
+    到journal前三个target最近距离 **5.819 / 8.228 / 8.338 / 5.819 m**。
+    → journal texture122(OVR1) 不是engine静态FSH78 OVR1那批高位polygon；它贴在与
+    MU11同高同区域的墙上。假设：OVR1是MU11 tf16墙的**纹理覆盖/第二层**（原版可能
+    按texflags或层规则把MU11换成OVR1），而不是独立静态OVR1 geometry。
+    下一步：检查原版是否对 chunk7 MU11 texflags16 应用OVR1纹理（或第二UV层）；
+    可在引擎用gated实验只重贴tex77/tf16→tex78看coverage/top是否对上前述56点。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

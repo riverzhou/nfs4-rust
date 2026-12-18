@@ -256,6 +256,12 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   而retail顶OVR1；另4个journal_only也是OVR1。engine OVR1存在78tris(batches309,310,
   world_y14.90..16.55)但没盖过MU11/缺4点。下一步检查OVR1几何对位与MU11/OVR1前后，
   可能同时消掉16 engine_only及12 journal_only中的122部分。
+- **OVR1几何修正**：MU11→122 both点(80,231.43) engine只有MU11 line3135/OVR2 line3182，
+  journal仅draw1132 tex122。draw1132反算world：(-67.547,12.458,66.813),
+  (-65.534,12.162,65.346),(-63.176,12.162,68.594)等，y12.16..12.46=**MU11墙高度**；
+  engine静态OVR1(234verts,batches309/310) y14.90..16.55，到上述target最近距离
+  5.819/8.228/8.338m。→journal的OVR1贴在与MU11同高同区域的墙上，不是engine静态
+  FSH78 OVR1 geometry；下一实验：gated把tex77+tf16重贴tex78(OVR1)看56点是否匹配。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

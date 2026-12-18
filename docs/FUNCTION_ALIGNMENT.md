@@ -916,6 +916,12 @@
 | `sub_57C5C0` | r=−128..127填table[u8(r)]=(int)(r*256.0)；返回128 | `retail_state_ops44.rs::sub_57c5c0` + `signed_table_and_filters_match_decompile` | t0=0,t128=−32768,t255=−256,t127=32512,ret128 | verified |
 | `sub_551C60` | 字节filter：遇0跳过并同时递增目标；非0copy；至count耗尽返回源偏移 | `retail_state_ops44.rs::sub_551c60` + 同上测试 | [0,5,0,6],count4,dst初9→[9,5,9,6,…],ret4 | verified |
 | `sub_551CE0` | dword filter：高8位为0跳过；非0copy；返回源偏移 | `retail_state_ops44.rs::sub_551ce0` + 同上测试 | 两非零dword→dst[1,3]写入,ret4；[0,x] count2→ret2,dst0保持9 | verified |
+| `sub_5686B0` | 两个u32的64位乘积返回(lo,hi) | `retail_state_ops45.rs::sub_5686b0` + `product_and_period_formula_match_decompile` | 0x12345678*0x9ABCDEF0→(0x242D2080,0x0B00EA4E)；FFFF*FFFF→(1,FFFFFFFE) | verified |
+| `sub_57A1B0` | v2=((x+y*(a2−1))>>16)+1；result=signed(hi)+v2（flag0再+1）；byte16=((x+a2y)>>16)−v2；返回(result,byte16) | `retail_state_ops45.rs::sub_57a1b0` + 同上测试 | x0,y10000,a2=2→(2,0)/(3,0)；hiFD→FFFFFFFF；y8000,a2=3→(2,255) | verified |
+| `sub_4F43F0` | a2≠0→result[13..22]=±source[41..50]（0..2/6..8负）返回13；else纯copy返回0 | `retail_state_ops45.rs::sub_4f43f0` + `matrix_negate_copy_and_word_bounds_match_decompile` | flag1→[-1,-2,-3,4,5,6,-7,-8,-9]；flag0→v13=1,v19=7,v21=9 | verified |
+| `sub_4F44C0` | 同上但写到result[82..91]，返回82 | `retail_state_ops45.rs::sub_4f44c0` + 同上测试 | flag1→9值带符号写82；flag0→v82=1 | verified |
+| `sub_4B30D0` | v5=i16(word94+(a3−(field36>>16))/denom)；word104>v5→word92=v5并若cb返回1；否则0 | `retail_state_ops45.rs::sub_4b30d0` + 同上测试 | (1,64<<16,164,25,10)→w92=5,cb0→0/cb1→1；word104=5不写→0 | verified |
+| `sub_4A4E40` | present时out1=words[idx+17],out2=words[idx+33] | `retail_state_ops45.rs::sub_4a4e40` + 同上测试 | idx5,words22=−7,words38=9→(−7,9) | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

@@ -267,3 +267,18 @@ events.json[8043:8640] 完全相等；hud_plan 596 ops 全部逐项验证。
 
 round 180：plan checker 增加 sky/scene 的 texture slot 与 fog/density/address/preset
 4 state flags 与 drawlist state 表逐 draw 对照（100+4882 全部通过）。
+
+
+## round 181（阶段审计；goal 仍 active）
+
+**状态：未完成整个目标。** 可复现证据现状：
+
+| 阶段 | 现状 | 已过 | 仍未完成 |
+|---|---|---|---|
+| 1 内存解析 | **partial** | `extract_memory_dump.sh` → 230 artifacts/5,767,666 B + sha manifest；`dump_state --check` 两份 oracle；`journal_plan_check.py` 逐 f32 位核对 sky/scene/HUD plan | UNKNOWN 域（AI agent、驾驶轴、TLS RNG、raw heap、GPU-only 纹理）的边界结论仍 open；本次只把已解析域做到位级可验证 |
+| 2 函数逐一对齐 | **partial** | `FUNCTION_ALIGNMENT.md` 约 18 行 verified（sky palette/ring、camera basis、fog/light clamp、HUD scale 等；cargo test 41 engine / 239 workspace 早前） | 6,369 函数绝大多数未对；渲染光照/对手/输入/AI 未逐一对齐 |
+| 3 倒计时 vs Vulkan | **engine-path 0.538，不是 0** | memory replay oracle 3× MAE0/rgb_exact；engine path 通过 journal sky/HUD plans + ordered 4882 common-state scene overlay 从 68→0.538；大量逐 draw 对账记录 | 0.538 是“engine 场景 + memory overlay”路径；剩余 HUD 线条/光标等稀疏像素差未归零；不是纯函数重建 |
+| 4 参考图 | **partial（指标已重标）** | `check_reference_metrics.sh` 以 memory-verified shader 重标 55.326/46.500/48.238 并 gate exit0；memory oracle 3 pass | 旧 JPEG 的逐项观感 R/T/H 仍多为 🟡/❌，未做观感验收通过；不能以重标认证完成 |
+
+因此：**不可把 goal 标 complete**。下一步优先 (a) 阶段3 残差根因（HUD 状态或非 common-state 场景 state），
+(b) 阶段2 找新的可反编译函数并在 dump 字段上闭环，(c) 阶段4 逐项观感验收。

@@ -1497,3 +1497,12 @@ zwrite=1）提前写 depth .977；之后 scene_overlay 才画原顺序更早的 
 - 残差像素 (333,412) 分析：覆盖 draw6989(panel 0x2f007f00 半透明绿)、7007(dark
   green)、7078(0xffffffff white) all state75；engine 127,166,127 = 白线 50%
   混合；周围 interior 像素逐点匹配 gold。仍待查明 raster/alpha 细节。
+
+
+## round 182：核对硬编码 HUD 初态快照 == drawlist state75（19 项）
+
+`apply_journal_hud_plan` 里硬编码的 snapshot 现在用脚本对照 `drawlist.json`
+`states["75"]`（draw6989）逐项核对：18 个 u32 `(key,bits)` + gamma key46
+`0x3f7b9dcf` f32 → **19/19 全等**。特别注意 state75 是 `21=0`（fog disabled）、
+`106=0`（depth write off）、`4=0`（depth test off）、`104=0`（blend preset 0），
+所以 round174 尝试给 HUD 开启 baseline fog(2,1/255) 是错的方向（变差0.574）。

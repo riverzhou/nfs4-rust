@@ -282,3 +282,7 @@ round 180：plan checker 增加 sky/scene 的 texture slot 与 fog/density/addre
 
 因此：**不可把 goal 标 complete**。下一步优先 (a) 阶段3 残差根因（HUD 状态或非 common-state 场景 state），
 (b) 阶段2 找新的可反编译函数并在 dump 字段上闭环，(c) 阶段4 逐项观感验收。
+
+
+round 182：核对 HUD hardcoded snapshot 与 drawlist state75 19/19 全等（21=0 fog off,
+106=0 zwrite off,104=0）；解释了 round174 开 fog 为何变差。仍0.538。

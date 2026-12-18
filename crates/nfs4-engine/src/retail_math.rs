@@ -169,6 +169,11 @@ pub fn retail_cross3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     ]
 }
 
+/// `sub_547190`: divide two f32 arguments with double result (`a1 / a2`).
+pub fn retail_float_div(a1: f32, a2: f32) -> f64 {
+    f64::from(a1) / f64::from(a2)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,5 +368,13 @@ mod tests {
                 "index {i}: {cross:?} vs {forward:?}"
             );
         }
+    }
+
+    #[test]
+    fn float_div_wrapper_matches_dump_style_values() {
+        assert_eq!(retail_float_div(3.0, 2.0), 1.5);
+        assert_eq!(retail_float_div(-1.0, 4.0), -0.25);
+        assert_eq!(retail_float_div(0.5, 0.5), 1.0);
+        assert!(retail_float_div(1.0, 0.0).is_infinite());
     }
 }

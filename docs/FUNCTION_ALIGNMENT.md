@@ -815,6 +815,14 @@
 | `sub_508590` | field20<=49且field16为12或22→v4=-8355585否则-32640；out667=-8355585;out668=v4 | `retail_state_ops33.rs::sub_508590` + 同上测试 | (10,12)/(10,22)→-8355585；(50,12)/(10,13)→-32640 | verified |
 | `sub_510570` | count次 dest[idxs[i]+1]=vals[i]；返回count | `retail_state_ops33.rs::sub_510570` + 同上测试 | idx[0,3],vals[11,22]→dest[1]=11,dest[4]=22 | verified |
 | `sub_511DF0` | times[36*a1]=elapsed；a2==18或31→values=160否则320；返回144*a1 | `retail_state_ops33.rs::sub_511df0` + 同上测试 | a1=1/a2=18→ret144,(1234,160)；31→160；30→320 | verified |
+| `sub_4317D0` | dword四字节反转，写回并返回 | `retail_state_ops34.rs::sub_4317d0` + `byteswap_lane_pointer_and_range_match_decompile` | 0x11223344→0x44332211并写回 | verified |
+| `sub_43DED0` | lane由7C4BEC决定；primary[lane]存在→值，else secondary[lane]存在→值，else0 | `retail_state_ops34.rs::sub_43ded0` + 同上测试 | lane1 primaryNone→20；flag0 lane0→10；primary Some(0)→0不回退 | verified |
+| `sub_43E1D0` | lane选field248；stride17 lo/hi范围找首个→i否则−1 | `retail_state_ops34.rs::sub_43e1d0` + 同上测试 | fields[5,800],flag1→1；flag0→−1 | verified |
+| `sub_418B30` | 3lane：active、age<=7、flag504&0x20、f1772==1→field2052*=0.5, counter−=7；返回2 | `retail_state_ops34.rs::sub_418b30` + `lane_decay_color_table_and_row_stats_match_decompile` | lane0入围：f4→2,c10→3；inactive/age8不变 | verified |
+| `sub_444820` | out_int=ints[2i]；out[0]=floats[2i]bits,out1=1056964608,out2=0；flag1→out0^=0x80000000 | `retail_state_ops34.rs::sub_444820` + 同上测试 | idx1 ints77,float2.5→out[0x40200000,1056964608,0]；flag1→符号翻 | verified |
+| `sub_453DB0` | 256项：1/f32::from_bits((i<<15)\|0x3F804000)，bits&0x7FFFFF\|0x7E800000；返回末值 | `retail_state_ops34.rs::sub_453db0` + 同上测试 | table[255]==ret且>=0x7E800000 | verified |
+| `sub_469050` | kind[70*i]==7计数第a1个→返回high[70*i]否则0 | `retail_state_ops34.rs::sub_469050` + 同上测试 | count3两行：a1=1→200；a1=2→0 | verified |
+| `sub_5037C0` | present[i]真则words[10*i]=0，遇null停；返回5*i | `retail_state_ops34.rs::sub_5037c0` + 同上测试 | [T,T,F] →ret10,words[0,10]=0,words20=9 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

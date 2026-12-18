@@ -63,6 +63,14 @@ pub fn retail_mat3_mul(a: [f32; 9], b: [f32; 9]) -> [f32; 9] {
     ]
 }
 
+/// `sub_5470C0`: 3D dot product, summing in the decompiled order
+/// `z*z + y*y + x*x`.
+pub fn retail_dot3(a: [f32; 3], b: [f32; 3]) -> f64 {
+    f64::from(a[2]) * f64::from(b[2])
+        + f64::from(a[1]) * f64::from(b[1])
+        + f64::from(a[0]) * f64::from(b[0])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,5 +163,22 @@ mod tests {
         assert!((zx[0] - c).abs() < 1e-6);
         assert!((zx[1] + s * c).abs() < 1e-6);
         assert!((zx[2] - s * s).abs() < 1e-6);
+    }
+
+    #[test]
+    fn dot3_matches_pairfinal_orthonormal_camera_basis() {
+        let right = [
+            -0.5862345099449158f32,
+            3.725290298461914e-7,
+            -0.8100292682647705,
+        ];
+        let up = [0.1021728515625, 0.991973876953125, -0.073944091796875];
+        let forward = [0.8035888671875, -0.12615966796875, -0.581573486328125];
+        // Pairfinal's stored f32 basis has ~1e-4 length/orthogonality error.
+        assert!(retail_dot3(right, up).abs() < 1e-4);
+        assert!(retail_dot3(up, forward).abs() < 1e-4);
+        assert!(retail_dot3(right, forward).abs() < 1e-4);
+        assert!((retail_dot3(right, right) - 1.0).abs() < 1e-3);
+        assert_eq!(retail_dot3([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]), 32.0);
     }
 }

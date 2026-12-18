@@ -141,6 +141,11 @@ pub fn sub_46cf80_actions(pending: &mut u32) -> FrameStateActions {
     }
 }
 
+/// `sub_4CA170`: wrapper `sub_469170(0x15, 0)` (state 21 reset).
+pub fn sub_4ca170_action(cache: &mut RetailStateCache) -> CacheAction {
+    cache.set_state(21, 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,5 +240,13 @@ mod tests {
                 gamma_bits: None
             }
         );
+    }
+
+    #[test]
+    fn sub_4ca170_resets_state21_through_cache() {
+        let mut c = RetailStateCache::PAIRFINAL; // key21=1
+        assert_eq!(sub_4ca170_action(&mut c), CacheAction::CallDriver(21, 0));
+        assert_eq!(c.key21, 0);
+        assert_eq!(sub_4ca170_action(&mut c), CacheAction::CachedHit);
     }
 }

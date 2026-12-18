@@ -276,6 +276,73 @@ pub fn store_menu_mask(ring: &mut [u32; 32], cursor: &mut u32, mask: u32) -> u32
     index
 }
 
+/// `sub_4DF4B0`: when the decoded shift-selector nibble is 3, zero falls back
+/// to first gear; selector 4 maps first gear back to zero and clamps >1 to 1.
+/// All other values pass through unchanged.
+pub fn gear_request_fallback(current: u8, shift_selector: u8) -> u8 {
+    match shift_selector & 0x0F {
+        3 if current == 0 => 1,
+        4 if current == 1 => 0,
+        4 if current > 1 => 1,
+        _ => current,
+    }
+}
+
+/// `sub_4DF460`: selector 3 steps upward while below `limit - 1`; selector 4
+/// steps downward while above zero; otherwise unchanged.
+pub fn gear_request_step(current: u8, limit: u8, shift_selector: u8) -> u8 {
+    match shift_selector & 0x0F {
+        3 if limit > 0 && current < limit - 1 => current + 1,
+        4 if current != 0 => current - 1,
+        _ => current,
+    }
+}
+
+/// Pure request-side effects of `sub_460A90` on a Racer (fields at +1100,
+/// +1101, +1120, +1109, +1110, +1114/+1115 and +1132..+1134).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RequestedControls {
+    pub throttle_request: u8,
+    pub brake_request: u8,
+    pub requested_steering: i32,
+    pub handbrake: bool,
+    pub action_bit5: bool,
+    pub gear6_flag: bool,
+    pub gear1_flag: bool,
+    pub gear7_flag: bool,
+    pub gear8_flag: bool,
+    pub gear9_flag: bool,
+    pub gear2_selected: bool,
+    /// `sub_460A90` increments the +1524 cycle counter only for gear nibble 5.
+    pub gear5_cycle_after: Option<u8>,
+}
+
+/// `sub_460A90` request mapping (without the dynamic gear fallback/step call,
+/// external event handlers or `sub_40C5F0`). `throttle_lookup` is the 256-byte
+/// table at 0x81A9C0 (identity in pairfinal); `cycle_counter` is racer+1524.
+pub fn requested_controls(
+    decoded: DecodedInput,
+    throttle_lookup: &[u8; 256],
+    cycle_counter: u32,
+) -> RequestedControls {
+    let flags = decoded.flags;
+    let gear = flags & 0x0F;
+    RequestedControls {
+        throttle_request: throttle_lookup[decoded.throttle as usize],
+        brake_request: decoded.brake,
+        requested_steering: i32::from(decoded.steer),
+        handbrake: flags & 0x10 != 0,
+        action_bit5: flags & 0x20 != 0,
+        gear6_flag: gear == 6,
+        gear1_flag: gear == 1,
+        gear7_flag: gear == 7,
+        gear8_flag: gear == 8,
+        gear9_flag: gear == 9,
+        gear2_selected: gear == 2,
+        gear5_cycle_after: (gear == 5).then(|| ((cycle_counter + 1) % 3) as u8),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -491,6 +558,69 @@ mod tests {
         assert_eq!(
             evaluate_menu_binding(high_bits, &axes, &buttons, &kb2, 0),
             Some(255)
+        );
+    }
+
+    #[test]
+    fn gear_request_helpers_match_shift_selector_branches() {
+        assert_eq!(gear_request_fallback(0, 3), 1);
+        assert_eq!(gear_request_fallback(0, 4), 0);
+        assert_eq!(gear_request_fallback(1, 4), 0);
+        assert_eq!(gear_request_fallback(4, 4), 1);
+        assert_eq!(gear_request_fallback(4, 0), 4);
+        // `a2 - 1` is the highest normal index in selector 3 mode.
+        assert_eq!(gear_request_step(2, 5, 3), 3);
+        assert_eq!(gear_request_step(3, 5, 3), 4);
+        assert_eq!(gear_request_step(0, 5, 3), 1);
+        assert_eq!(gear_request_step(4, 5, 4), 3);
+        assert_eq!(gear_request_step(0, 5, 4), 0);
+        assert_eq!(gear_request_step(4, 5, 0), 4);
+    }
+
+    #[test]
+    fn sub_460a90_request_mapping_covers_pairfinal_zero_and_flag_cases() {
+        let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
+        let zero = requested_controls(DecodedInput::default(), &identity, 0);
+        assert_eq!(zero.throttle_request, 0); // pairfinal 0x81A9C0 identity table
+        assert_eq!(zero.brake_request, 0);
+        assert_eq!(zero.requested_steering, 0);
+        assert!(!zero.handbrake && !zero.action_bit5 && !zero.gear2_selected);
+        assert_eq!(zero.gear5_cycle_after, None);
+
+        let lookup = [7u8; 256];
+        let d = DecodedInput {
+            steer: -5,
+            throttle: 42,
+            brake: 9,
+            flags: 0x10 | 0x20 | 6,
+        };
+        let r = requested_controls(d, &lookup, 0);
+        assert_eq!(r.throttle_request, 7);
+        assert_eq!(r.brake_request, 9);
+        assert_eq!(r.requested_steering, -5);
+        assert!(r.handbrake && r.action_bit5 && r.gear6_flag);
+        assert!(!r.gear1_flag && !r.gear7_flag && !r.gear8_flag && !r.gear9_flag);
+        let r2 = requested_controls(
+            DecodedInput {
+                throttle: 42,
+                flags: 0x5,
+                ..DecodedInput::default()
+            },
+            &lookup,
+            2,
+        );
+        assert_eq!(r2.gear5_cycle_after, Some(0));
+        assert!(
+            requested_controls(
+                DecodedInput {
+                    throttle: 42,
+                    flags: 0x2,
+                    ..Default::default()
+                },
+                &lookup,
+                0
+            )
+            .gear2_selected
         );
     }
 }

@@ -724,6 +724,24 @@
 | `sub_526D90` | table[20*a1]=0；返回80*a1 | `retail_state_ops20.rs::sub_526d90` + 同上测试 | a1=2→ret160,table[40]=0 | verified |
 | `sub_52A400` | i<10：dword[58*i]=0,byte[232*i]=0 | `retail_state_ops20.rs::sub_52a400` + 同上测试 | 三采样为0，邻位保持9 | verified |
 | `sub_52C680` | 2→0；4→1；else2 | `retail_state_ops20.rs::sub_52c680` + 同上测试 | 2/4/5→0/1/2 | verified |
+| `sub_539950` | 返回base偏移208*(a1&15)+52*a2，并清零该记录+44/+48 dword | `retail_state_ops23.rs::sub_539950` + `bank_selection_records_and_comparisons_match_decompile` | (17,2) off=312，312+44..52清零 | verified |
+| `sub_53C2F0` | a2>259→0；flag!=0则out[*idx]=val,++idx；返回1 | `retail_state_ops23.rs::sub_53c2f0` + 同上测试 | a2=10→写0x1234,idx1,ret1；flag0不写 | verified |
+| `sub_53C560` | result=*a1 word→写a2+42并返回 | `retail_state_ops23.rs::sub_53c560` + 同上测试 | 0x1234→写入并返回 | verified |
+| `sub_53C500` | word64=a148+a152+a144；d56=a156；d60=a160 | `retail_state_ops23.rs::sub_53c500` + 同上测试 | 0x100+0x200+0x300=0x600，d56=11,d60=22 | verified |
+| `sub_53CF80` | strcmp→0/1/−1 | `retail_state_ops23.rs::sub_53cf80` + 同上测试 | a/a→0；a/b→1；b/a→−1 | verified |
+| `sub_53CFC0` | ints比较→0/1/−1 | `retail_state_ops23.rs::sub_53cfc0` + 同上测试 | 5/5→0；4/5→1；6/5→−1 | verified |
+| `sub_53D4B0` | 两bank base0/1800；bytes[base+36*a2]=a3并返回 | `retail_state_ops23.rs::sub_53d4b0` + 同上测试 | a1=1,a2=2,a3=0xAA→写并读回0xAA | verified |
+| `sub_53D4F0` | 读所选bank字节 | `retail_state_ops23.rs::sub_53d4f0` + 同上测试 | bank1/2→0xAA；bank0/2→0 | verified |
+| `sub_53D530` | 返回bank offset+36*a2+4 | `retail_state_ops23.rs::sub_53d530` + 同上测试 | bank1/2→1876 | verified |
+| `sub_53DC60` | 50条stride36 memcmp；首个不同→1否则0 | `retail_state_ops23.rs::sub_53dc60` + 同上测试 | 全1→0；末字节改2→1 | verified |
+| `sub_545600` | a1非空且flag53&1→len+1+field48否则field48 | `retail_state_ops23.rs::sub_545600` + `strings_byteswap_popcount_clears_and_strcpy_match_decompile` | abc/flag1/48→52；flag0→48；None→48 | verified |
+| `sub_54BDA0` | byteswap高16==49403(0xC0FB)→1；==1112098630→2；else0 | `retail_state_ops23.rs::sub_54bda0` + 同上测试 | swap(0xC0FB1234)→1；swap(1112098630)→2；0→0 | verified |
+| `sub_54F6D0` | 置位计数popcount循环 | `retail_state_ops23.rs::sub_54f6d0` + 同上测试 | 0→0；1→1；0xF0F0→8 | verified |
+| `sub_552170` | 清三个dword全局返回0 | `retail_state_ops23.rs::sub_552170` + 同上测试 | (1,2,3)→(0,0,0) | verified |
+| `sub_55AA40` | 清五个5C685C..6C全局 | `retail_state_ops23.rs::sub_55aa40` + 同上测试 | [1;5]→[0;5] | verified |
+| `sub_55C9B0` | 5C3910/14/18=d9EDAD4/AD0/AEC；返回第三值 | `retail_state_ops23.rs::sub_55c9b0` + 同上测试 | 10,20,30→globals(10,20,30),ret30 | verified |
+| `sub_563C10` | result[0]=1,result[36]=0,result[27]=15 | `retail_state_ops23.rs::sub_563c10` + 同上测试 | (0,27,36)=(1,15,0) | verified |
+| `sub_566A7C` | strcpy循环到NUL | `retail_state_ops23.rs::sub_566a7c` + 同上测试 | "ab "复制，返回索引2 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

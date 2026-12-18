@@ -831,6 +831,11 @@
 | `sub_4C6380` | packet字索引>>16取行；三signed word<<8+row floats*65536取整写out | `retail_state_ops36.rs::sub_4c6380` + 同上测试 | idx1,(3,4,5),row .5→out(33536,33792,34048) | verified |
 | `sub_4DF7D0` | 写14个原子状态常量；返回17156 | `retail_state_ops36.rs::sub_4df7d0` + `atom_state_init_and_list_tail_match_decompile` | d3c260,d5422532,d5822276,d7419972,d7818948,d703844,d5c15620,d6816132,d6c16388,d6416644,d8c16900,d8017156,d8817412,d38=0；ret17156 | verified |
 | `sub_472200` | 沿next-map找next==0的尾节点；返回(head,last) | `retail_state_ops36.rs::sub_472200` + 同上测试 | next[0,2,3,0]：head1→(1,3)；head2→(2,3) | verified |
+| `sub_48E670` | stride3 id表找a2；找到copy280B行到dst[280a1]返回280，否则3*i | `retail_state_ops37.rs::sub_48e670` + `table_copy_and_active_record_scans_match_decompile` | id22→280并0x7A填充；id33→6 | verified |
+| `sub_492330` | root非0时从start起kind[70i]非0循环，==3→value[70i]否则0 | `retail_state_ops37.rs::sub_492330` + 同上测试 | start1→777；start2→0；root false→0 | verified |
+| `sub_4923B0` | 同scan但start来源72939C+22 | `retail_state_ops37.rs::sub_4923b0` + 同上测试 | start1→777 | verified |
+| `sub_49FE20` | text[*a2]==toupper(a1)+9则++a2，遇NUL返回1；否则*a2=0；余返回0 | `retail_state_ops37.rs::sub_49fe20` + `char_progress_and_word_scan_match_decompile` | "J "→1/idx1；"Jx"→0/idx1；"xJ"→0/idx0；"xxxJx"/idx3→0/idx4 | verified |
+| `sub_47F0E0` | words[result]=0；flag<=1或word82650c!=0→从start循环找非0，写回start并返回；否则返回result | `retail_state_ops37.rs::sub_47f0e0` + 同上测试 | words3=7,8=9：start0→3；清3→8；flag2不扫描→2；flag2+flag1→8 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

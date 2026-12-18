@@ -294,3 +294,7 @@ round 183：排除 specular（HUD 三 draw 全0）与多帧状态累积（frames
 
 round 184：三个 plan 顶点补回 Rvx.specular u32（shader flags bit3 使用）；checker
 比对 bits；extraction 230 artifacts / 5,842,503 B；4K 仍0.538（该帧 flag 未用）。
+
+
+round 185：HUD snapshot 不 apply cache key706（避免 set_state 副作用置
+state706_live=true；baseline visual.flags=36 bit0=0）。4K仍0.538。

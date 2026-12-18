@@ -6357,7 +6357,10 @@ impl Engine {
             (37, 0),
             (104, 0),
             (106, 0),
-            (706, 1),
+            // NOTE: cache state 706=1 is NOT applied here: set_state(706,1)
+            // would set state706_live=true (one-batch colour key flag), whose
+            // journal baseline visual.flags=36 has bit0 clear (live=false).
+            // Only an actual SetState(706) event may turn it on.
         ] {
             self.thrash.set_state(key, bits);
         }

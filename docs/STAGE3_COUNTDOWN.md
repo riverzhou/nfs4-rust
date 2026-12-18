@@ -1526,3 +1526,13 @@ shader 的 specular 仅在 push flags bit3 时相加（thrash.wgsl `rgb=min(rgb+
 本帧计划 draw 的 flag 未启用，因此像素逐 bit 相同（MAE 仍 0.538043200969696），
 但之前 plan 把该字段清0是数据丢失，现在 round-trip 保真。
 extraction：230 artifacts / 5,842,503 B。
+
+
+## round 185：snapshot 中 key706=1 是 cache，不应设为 state706_live（colour-key live flag）
+
+`drawlist states75[706]=1` 是 cache state；`thrash.set_state(706,1)` 的副作用会把
+`state706_live=true`（fragment flags bit0 颜色键），但 journal baseline
+`visual.flags=36`（bit0=0）→ live=false 才正确；没有 SetState(706) 事件在 HUD range。
+改为在 HUD snapshot 循环中不 apply 706（其余 17 个 u32+gamma 仍按 state75）。
+4K MAE 三位小数仍 **0.538**（第一之后的状态 op 很快清 live，未改变可见像素），
+但避免第一段 HUD draw 继承错误的 live colour-key flag；属状态对齐修正。

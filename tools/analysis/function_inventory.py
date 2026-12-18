@@ -31,13 +31,20 @@ def main() -> int:
             cat_by_ea[int(m.group(1), 16)] = m.group(3)
 
     ledger = (ROOT / "docs/FUNCTION_ALIGNMENT.md").read_text(encoding="utf-8")
-    # Only lines that actually claim "verified" count. Taking every sub_XXXX
-    # mention in the whole ledger (or any 0x4/0x5 address) wrongly verified
-    # e.g. rand_ (0x54CFEC), which is still UNKNOWN.
+    # Only the final status cell of a Markdown table row can claim "verified".
+    # Taking every sub_XXXX mention in prose (or every line containing the
+    # word, including "not verified") wrongly marks functions. This table-cell
+    # parser also tolerates a verified row that notes a remaining partial part
+    # in parentheses (e.g. "verified（首次进赛事清零仍 partial）").
     verified_names = set()
     for line in ledger.splitlines():
-        if "verified" in line:
-            verified_names |= set(re.findall(r"\b(sub_[0-9A-Fa-f]{6})\b", line))
+        stripped = line.strip()
+        if not (stripped.startswith("|") and stripped.endswith("|")):
+            continue
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if len(cells) < 5 or "verified" not in cells[-1].lower():
+            continue
+        verified_names |= set(re.findall(r"\bsub_[0-9A-Fa-f]{6}\b", cells[0]))
 
     ok_by_ea = {x["ea"]: bool(x.get("ok")) for x in manifest}
     outdeg = collections.Counter(a for a, b in edges)
@@ -48,7 +55,12 @@ def main() -> int:
         ea = f["ea"]
         n = f["name"]
         cat = cat_by_ea.get(ea, "unknown")
-        status = "verified" if n in verified_names else "untouched"
+        if bool(f.get("is_lib")) or bool(f.get("is_thunk")):
+            status = "out_of_scope"
+        elif n in verified_names:
+            status = "verified"
+        else:
+            status = "untouched"
         rows.append({
             "ea": f"0x{ea:08X}",
             "name": n,
@@ -157,6 +169,8 @@ def main() -> int:
 
     cats = collections.Counter(r["category"] for r in rows)
     statuses = collections.Counter(r["status"] for r in rows)
+    known_names = {r["name"] for r in rows}
+    missing_ledger_names = sorted(n for n in verified_names if n not in known_names)
     libs = sum(1 for r in rows if r["is_lib"])
     thunks = sum(1 for r in rows if r["is_thunk"])
     summary = {
@@ -167,6 +181,8 @@ def main() -> int:
         "thunks": thunks,
         "categories": dict(cats.most_common()),
         "status": dict(statuses),
+        "ledger_verified_names": sorted(verified_names),
+        "missing_ledger_names": missing_ledger_names,
         "edges": len(edges),
         "with_strings": sum(1 for r in rows if r["strings"] > 0),
         "nonlib_unknown": sum(1 for r in rows if r["category"] == "unknown" and not r["is_lib"] and not r["is_thunk"]),

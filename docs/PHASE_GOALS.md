@@ -82,8 +82,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 ## 阶段 2 — 源码与逆向逐函数、逐算法对齐（用 dump 数值验证）
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
-  `docs/data/function_inventory.json`（6369 个函数：514 lib、243 thunk、其余为
-  游戏函数候选；很多 category 仍 unknown/hint）。
+  `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
+  `out_of_scope`，18 个 `verified`，5600 个 `untouched`；很多 category 仍是
+  unknown/hint，待逐批处理）。
 - 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前仅约 18 行
   verified；大量函数 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”。
@@ -144,7 +145,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：让 function_inventory 用量台账自动重算并把新封闭函数升级。
 6. **P2-render**：从反编译继续对齐光照/天空/相机/倒计时/HUD 的剩余算法。
-7. **P3-policy**：加入/执行“禁止参考图调参”的检查脚本。
+7. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
+   verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
+   与台账 status 一致）；当前通过（18 verified / 5600 untouched / 751 out_of_scope）。
 8. **P4-engine**：消除 overlay 依赖，做 draw 级数值对账，最后才比 Vulkan 帧。
 9. **P5-reference**：前四阶段过门后才开始。
 

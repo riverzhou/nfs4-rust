@@ -910,6 +910,12 @@
 | `sub_56BCD0` | RGB555 word+byte3 alpha→XRGB：8*(R)+alpha<<24+((word>>10)&1F)<<19+((word>>5)&1F)<<11 | `retail_state_ops43.rs::sub_56bcd0` + 同上测试 | word0x0C41/alphaAB→0xAB181008 | verified |
 | `sub_56BD50` | word6bitG变体：8*(word&1F)+(word>>5&3F)<<10+alpha<<24+(word>>11)<<19 | `retail_state_ops43.rs::sub_56bd50` + 同上测试 | word0x1841/alphaAB→0xAB180808 | verified |
 | `sub_56BDD0` | 3字节RGB→0xFFRRGGBB | `retail_state_ops43.rs::sub_56bdd0` + 同上测试 | [11,22,33]→0xFF332211 | verified |
+| `sub_5687A0` | 32步恢复除法(64位(a2:a1)/a3)返回商 | `retail_state_ops44.rs::sub_5687a0` + `division_table_map_and_list_walk_match_decompile` | (100,0,7)→14；(FFFFFFFF,1,2)→−1(0xFFFFFFFF)；(50,0,100)→0 | verified |
+| `sub_568DAE` | do-while至少1次：a3字节经表映射为dword；返回迭代数 | `retail_state_ops44.rs::sub_568dae` + 同上测试 | [1,2,3],a3=3→out[3,6,9],ret3；a3=0→1次,out12 | verified |
+| `sub_56DDB0` | 沿链表next走并每次--a2，到−1时break返回当前；空0 | `retail_state_ops44.rs::sub_56ddb0` + 同上测试 | next[0,2,3,0] head1：a2=0/1/2/3→1/2/3/0 | verified |
+| `sub_57C5C0` | r=−128..127填table[u8(r)]=(int)(r*256.0)；返回128 | `retail_state_ops44.rs::sub_57c5c0` + `signed_table_and_filters_match_decompile` | t0=0,t128=−32768,t255=−256,t127=32512,ret128 | verified |
+| `sub_551C60` | 字节filter：遇0跳过并同时递增目标；非0copy；至count耗尽返回源偏移 | `retail_state_ops44.rs::sub_551c60` + 同上测试 | [0,5,0,6],count4,dst初9→[9,5,9,6,…],ret4 | verified |
+| `sub_551CE0` | dword filter：高8位为0跳过；非0copy；返回源偏移 | `retail_state_ops44.rs::sub_551ce0` + 同上测试 | 两非零dword→dst[1,3]写入,ret4；[0,x] count2→ret2,dst0保持9 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

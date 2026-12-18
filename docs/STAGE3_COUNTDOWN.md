@@ -1899,6 +1899,17 @@ python tools/memory_recon/rvx_compare.py \
     → chunk7里既有这条MU11 extra，也有26个匹配所需的geometry；不能整chunk跳过，
     需要按原版 LOD/距离/多边形规则选择性剔除（先查chunk7 polygon39的texflags16/
     MU11类型是否有特殊可见性/距离条件）。
+  - **MU11 extra行在journal里只有sky（round61）**：对 (560,385.71) full journal hits：
+    draw60 texture205 z0.9985 + draw3 textureNone z0.9993；(1840,385.71): draw53
+    texture205 + draw7 None。两点都没有任何scene/hud覆盖，只有sky类draw（4个 hits）。
+    → 引擎的MU11 chunk7 wall在retail那一行根本不该可见；不是其它geometry遮挡，而是
+    retail 没提交/没绘制它。
+    FSH77 MU11纹理alpha min/max=255（全不透明），排除透明alpha区域；
+    对journal 64x64 texture slots做内容匹配：最佳slot121的MAD仍20.0（不是前几轮那种
+    +2/+3亮度的精确匹配），且slot121在journal drawlist中0次使用 → 没有证据表明
+    retail此帧绑定/绘制了MU11；该纹理槽映射/可见性规则仍未定。
+    下一步：查 chunk7 polygon39 是否受原版 block/LOD/texflags/culling 条件排除，
+    或还原 HILLS MU11 纹理的实际journal slot以确认是否只缺它。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

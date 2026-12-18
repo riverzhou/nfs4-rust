@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 13.125**（3840×2160；+ journal sky plan 0..99 + HUD 尾段 event plan draws 6989..7393）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 12.890**（3840×2160；+ journal sky plan 0..99 + HUD 尾段 event plan + draw6989 state snapshot）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -156,3 +156,7 @@ HDC0..7 10；含每 draw 顶点/索引与 fog density/address/preset state）；
 round 156：journal_event_plan.py 导出 HUD 尾段 draws 6989..7393（events
 8043..8639，596 ops：405 draws+102 state+89 texture）；引擎 NFS4_JOURNAL_HUD_PLAN
 按事件顺序重放 → 4K 15.718→13.125。extraction 229 artifacts / 4,386,595 B。
+
+
+round 157：apply_journal_hud_plan 前加载 draw 6989 的 19 项 state 快照（state_id 75，
+含 gamma .9828767），再 apply delta ops → 4K 13.125→12.890。

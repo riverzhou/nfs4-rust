@@ -1251,3 +1251,14 @@ ClearWindow 故忽略）。每条 DrawMesh 带 journal 的完整 Rvx（x,y,z,rhw
 （draws 7394..7403，已单独内存对齐）。HUD 尾段之后的 overlay layer（SetHudFitArea
 + BeginOverlayHud）仍由现有 lights 路径处理。
 4K 回归 **15.718→13.125**。extraction 229 artifacts / 4,386,595 B。
+
+
+## round 157：重放 HUD plan 前先加载 draw 6989 的 state 快照（state_id 75）→ 13.125 → **12.890**
+
+前一轮只重放了 events 8043..8639 的 **delta** SetState；第一帧 HUD draw 会继承
+engine 自己的 post-scene 状态。`journal/drawlist.json` 的 state 表给出 draw 6989
+的完整 19 项快照：
+`1=0,2=0,3=0xffa0a0c8,4=0,6=1,7=1,10=2,13=0,14=255,15=0xff9696c8,18=0,
+19=0x005c8e58,21=0,25=0x00260594,37=0,46=0x3f7b9dcf(gamma .9828767),104=0,106=0,706=1`。
+`apply_journal_hud_plan` 开头按此快照逐项 set_state，再执行 596 ops。
+4K 回归 **13.125→12.890**（验证了快照数值本身的影响）。

@@ -5936,6 +5936,33 @@ impl Engine {
     fn apply_journal_hud_plan(&mut self) -> Result<()> {
         let ops = std::mem::take(&mut self.journal_hud_plan);
         let mut res = Ok(());
+        // State snapshot at draw 6989 (drawlist state_id 75, 19 entries). The
+        // plan only records deltas from here (102 SetState ops); without the
+        // snapshot the first HUD draws inherit arbitrary post-scene state.
+        for (key, bits) in [
+            (1u32, 0u32),
+            (2, 0),
+            (3, 0xffa0_a0c8),
+            (4, 0),
+            (6, 1),
+            (7, 1),
+            (10, 2),
+            (13, 0),
+            (14, 255),
+            (15, 0xff96_96c8),
+            (18, 0),
+            (19, 0x005c_8e58),
+            (21, 0),
+            (25, 0x0026_0594),
+            (37, 0),
+            (104, 0),
+            (106, 0),
+            (706, 1),
+        ] {
+            self.thrash.set_state(key, bits);
+        }
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::GAMMA, f32::from_bits(0x3f7b_9dcf));
         for op in &ops {
             let r: Result<()> = match op {
                 JournalHudOp::State { key, bits } => {

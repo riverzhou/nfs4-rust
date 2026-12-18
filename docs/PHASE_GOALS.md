@@ -357,7 +357,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 252 artifacts / 6.46 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring、41 TEB32/线程栈）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
 | 2 逐函数对齐 | **partial** | 6369 条 inventory，88 个 verified、9 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state/retail_math/view_cache/timing/retail_misc/retail_table/retail_counter 共 77 个数值测试通过；多数 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
-| 4 引擎倒计时 vs Vulkan | **未完成** | memory replay oracle = 0 差已过；engine 独立路径未验证，旧 0.538 是 overlay 结果 |
+| 4 引擎倒计时 vs Vulkan | **partial / 未过门** | memory replay oracle = 0 差；engine 用 memory CameraPose+retail depth 后：240 interior both / engine_only16 / journal_only12，coverage 一致率0.902778，linear z mean0.016126/max0.033318，rhw mean0.020080（旧derived camera为0.16965）；只剩MU11 chunk7 extra行与journal OVR1/122等gap；旧0.538是overlay结果不算验收 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、

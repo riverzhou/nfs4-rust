@@ -142,6 +142,17 @@
 | `sub_4520B0` | f32 field+164提升double | `retail_getters.rs::sub_4520b0` + 同上测试 | bits0x3F800000→1.0 | verified |
 | `sub_453090` | 返回field+4 | `retail_getters.rs::sub_453090` + 同上测试 | 0x12345678→同值 | verified |
 | `sub_4534E0` | 常量25000 | `retail_getters.rs::sub_4534e0` + 同上测试 | 返回25000 | verified |
+| `sub_45EE30` | 常量返回0 | `retail_state_ops.rs::sub_45ee30` + `zero_returns_and_4528_mode_setters_match_decompiled_state` | 返回0 | verified |
+| `sub_462810` | 常量返回0 | `retail_state_ops.rs::sub_462810` + `zero_returns_and_4528_mode_setters_match_decompiled_state` | 返回0 | verified |
+| `sub_463B80` | 常量返回0 | `retail_state_ops.rs::sub_463b80` + `zero_returns_and_4528_mode_setters_match_decompiled_state` | 返回0 | verified |
+| `sub_4652A0` | 常量返回0 | `retail_state_ops.rs::sub_4652a0` + `zero_returns_and_4528_mode_setters_match_decompiled_state` | 返回0 | verified |
+| `sub_4652C0` | 常量返回0 | `retail_state_ops.rs::sub_4652c0` + `zero_returns_and_4528_mode_setters_match_decompiled_state` | 返回0 | verified |
+| `sub_465C80` | 常量返回0 | `retail_state_ops.rs::sub_465c80` + `zero_returns_and_4528_mode_setters_match_decompiled_state` | 返回0 | verified |
+| `sub_465CB0` | 常量返回0 | `retail_state_ops.rs::sub_465cb0` + `zero_returns_and_4528_mode_setters_match_decompiled_state` | 返回0 | verified |
+| `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
+| `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
+| `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |
+| `sub_452960` | dword_676170=1; 676188=result;返回result | `retail_state_ops.rs::sub_452960` + 同上测试 | result66→返回66,flag=1,v=66 | verified |
 | `sub_410420` | 若 byte(a1+1449)&1 则 dword(a1+2052)=0 | `retail_state_ops.rs::sub_410420` + `conditional_field_clear_and_three_global_clears` | flag0保留7；flag1→0；flag0xFE→0 | verified |
 | `sub_411890` | 清 dword_5CCE98/9C/A0 | `retail_state_ops.rs::sub_411890` + 同上测试 | 输入(11,22,33)→(0,0,0) | verified |
 | `sub_411AC0` | 各flag与对应CCE值均非0则清0 | `retail_state_ops.rs::sub_411ac0` + 同上测试 | flags(0,1,1)+值(11,22,33)→(11,0,0)；(1,0,0)→(0,0,0) | verified |

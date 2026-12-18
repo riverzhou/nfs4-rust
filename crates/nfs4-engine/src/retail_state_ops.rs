@@ -150,6 +150,59 @@ pub fn second_arg_identity(a2: u32) -> u32 {
     a2
 }
 
+/// Constant-zero return functions.
+pub fn sub_45ee30() -> i32 {
+    0
+}
+pub fn sub_462810() -> i32 {
+    0
+}
+pub fn sub_463b80() -> i32 {
+    0
+}
+pub fn sub_4652a0() -> i32 {
+    0
+}
+pub fn sub_4652c0() -> i32 {
+    0
+}
+pub fn sub_465c80() -> i32 {
+    0
+}
+pub fn sub_465cb0() -> i32 {
+    0
+}
+
+/// `sub_4528C0`: dword_676170=1, dword_676174=a1, dword_676178=a2; return a2.
+pub fn sub_4528c0(a1: u32, a2: u32, flag676170: &mut u32, f174: &mut u32, f178: &mut u32) -> u32 {
+    *flag676170 = 1;
+    *f174 = a1;
+    *f178 = a2;
+    a2
+}
+
+/// `sub_452910`: dword_676170=1, dword_67617C=a1, dword_676180=a2; return a2.
+pub fn sub_452910(a1: u32, a2: u32, flag676170: &mut u32, f17c: &mut u32, f180: &mut u32) -> u32 {
+    *flag676170 = 1;
+    *f17c = a1;
+    *f180 = a2;
+    a2
+}
+
+/// `sub_452940`: dword_676170=1, dword_67618C=result; return result.
+pub fn sub_452940(result: u32, flag676170: &mut u32, f18c: &mut u32) -> u32 {
+    *flag676170 = 1;
+    *f18c = result;
+    result
+}
+
+/// `sub_452960`: dword_676170=1, dword_676188=result; return result.
+pub fn sub_452960(result: u32, flag676170: &mut u32, f188: &mut u32) -> u32 {
+    *flag676170 = 1;
+    *f188 = result;
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,5 +305,28 @@ mod tests {
         sub_4410a0();
         assert_eq!(second_arg_identity(0x1234_5678), 0x1234_5678);
         assert_eq!(second_arg_identity(0), 0);
+    }
+
+    #[test]
+    fn zero_returns_and_4528_mode_setters_match_decompiled_state() {
+        assert_eq!(sub_45ee30(), 0);
+        assert_eq!(sub_462810(), 0);
+        assert_eq!(sub_463b80(), 0);
+        assert_eq!(sub_4652a0(), 0);
+        assert_eq!(sub_4652c0(), 0);
+        assert_eq!(sub_465c80(), 0);
+        assert_eq!(sub_465cb0(), 0);
+        let (mut flag, mut a, mut b) = (0u32, 0u32, 0u32);
+        assert_eq!(sub_4528c0(11, 22, &mut flag, &mut a, &mut b), 22);
+        assert_eq!((flag, a, b), (1, 11, 22));
+        let (mut flag, mut a, mut b) = (0u32, 0u32, 0u32);
+        assert_eq!(sub_452910(33, 44, &mut flag, &mut a, &mut b), 44);
+        assert_eq!((flag, a, b), (1, 33, 44));
+        let (mut flag, mut v) = (0u32, 0u32);
+        assert_eq!(sub_452940(55, &mut flag, &mut v), 55);
+        assert_eq!((flag, v), (1, 55));
+        let (mut flag, mut v) = (0u32, 0u32);
+        assert_eq!(sub_452960(66, &mut flag, &mut v), 66);
+        assert_eq!((flag, v), (1, 66));
     }
 }

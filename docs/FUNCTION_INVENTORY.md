@@ -11,14 +11,15 @@
 > `sub_52AE40/52AF70` 排位排序/rank 重算、`sub_453FB0` 零售投影/裁界、
 > `sub_4DF4B0/4DF460` gear fallback/step、`sub_43ADC0` 相机 road_node、
 > `sub_4CA350` 雾 region 插值、`sub_4F0240/4F0260/4F0190/4F01C0/4F01E0/4F0280/4F0350`
-> 光照全局拷贝/setter、`sub_5471B0/5471C0/5471E0` 数学封装、`sub_46CF80`
+> 光照全局拷贝/setter、`sub_5471B0/5471C0/5471E0/547200/54C7D0/54C830/54C890`
+> 数学/旋转矩阵封装、`sub_46CF80`
 > pending gamma/flush/pageflip 动作序列、
 > `sub_466A20/4DF780` 设备/活动绑定写入；dump 数值断言见 `FUNCTION_ALIGNMENT.md` 与
 > `nfs4-engine::{input,standings,projection,control,fog,camera_lookup,lighting,sky}` 测试）；
 > `out_of_scope = 751`（lib/thunk，不作游戏函数对齐）；
-> `untouched = 5576`（非 lib/thunk，待后续批次逐条处理）。
+> `untouched = 5572`（非 lib/thunk，待后续批次逐条处理）。
 > 状态解析现在只看 Markdown 表格最后一列，不再把正文中任何含 `verified`
-> 字样的行都算通过；`missing_ledger_names=[]` 证明 42 个台账函数名都能在
+> 字样的行都算通过；`missing_ledger_names=[]` 证明 46 个台账函数名都能在
 > 6369 函数索引中命中。后续以 `docs/data/function_inventory.json` 的 summary 为准。
 
 ## 生成

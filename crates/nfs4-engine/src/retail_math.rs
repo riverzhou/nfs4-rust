@@ -22,6 +22,29 @@ pub fn retail_cos_turns(a1: f32) -> f64 {
     (f64::from(a1) * RETAIL_TWO_PI).cos()
 }
 
+/// `sub_547200`: compute sin/cos of the same turn value (f32 stores).
+pub fn retail_sincos_turns(a1: f32) -> (f32, f32) {
+    (retail_sin_turns(a1) as f32, retail_cos_turns(a1) as f32)
+}
+
+/// `sub_54C7D0`: row-major X rotation built with the retail turn constant.
+pub fn retail_rotation_x(turns: f32) -> [f32; 9] {
+    let (s, c) = retail_sincos_turns(turns);
+    [1.0, 0.0, 0.0, 0.0, c, -s, 0.0, s, c]
+}
+
+/// `sub_54C830`: row-major Y rotation built with the retail turn constant.
+pub fn retail_rotation_y(turns: f32) -> [f32; 9] {
+    let (s, c) = retail_sincos_turns(turns);
+    [c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c]
+}
+
+/// `sub_54C890`: row-major Z rotation built with the retail turn constant.
+pub fn retail_rotation_z(turns: f32) -> [f32; 9] {
+    let (s, c) = retail_sincos_turns(turns);
+    [c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,5 +79,45 @@ mod tests {
         // difference is observable and intentionally retained.
         assert!((retail_sin_turns(0.125) - std::f64::consts::FRAC_1_SQRT_2).abs() > 1e-8);
         assert!((retail_sin_turns(0.125) - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn sincos_helper_matches_individual_wrappers() {
+        for t in [0.0f32, 0.125, 0.25, 0.5, 0.75, 1.0, -0.25] {
+            let (s, c) = retail_sincos_turns(t);
+            assert_eq!(s.to_bits(), (retail_sin_turns(t) as f32).to_bits());
+            assert_eq!(c.to_bits(), (retail_cos_turns(t) as f32).to_bits());
+        }
+    }
+
+    #[test]
+    fn retail_rotation_matrices_match_the_decompiled_layouts() {
+        let (s, c) = retail_sincos_turns(0.25);
+        assert!((s - 1.0).abs() < 1e-12);
+        assert!(c.abs() < 1e-6 && c.abs() > 1e-7);
+        assert_eq!(
+            retail_rotation_x(0.25),
+            [1.0, 0.0, 0.0, 0.0, c, -s, 0.0, s, c]
+        );
+        assert_eq!(
+            retail_rotation_y(0.25),
+            [c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c]
+        );
+        assert_eq!(
+            retail_rotation_z(0.25),
+            [c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0]
+        );
+        assert_eq!(
+            retail_rotation_x(0.0),
+            [1.0, 0.0, 0.0, 0.0, 1.0, -0.0, 0.0, 0.0, 1.0]
+        );
+        assert_eq!(
+            retail_rotation_y(0.0),
+            [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -0.0, 0.0, 1.0]
+        );
+        assert_eq!(
+            retail_rotation_z(0.0),
+            [1.0, -0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+        );
     }
 }

@@ -8,7 +8,9 @@
 pub mod camera;
 pub mod config;
 pub mod input;
+pub mod projection;
 pub mod scene;
+pub mod standings;
 pub mod timing;
 
 use std::collections::HashMap;

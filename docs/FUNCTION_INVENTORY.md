@@ -6,13 +6,14 @@
 > status=verified 只有 16 条（来自 FUNCTION_ALIGNMENT.md 台账）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> 2026-12-18 五阶段重设后最新计数：`status.verified = 22`（新增 `sub_4013B0`
-> AgentBlock 初始化及 `sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择，
-> dump 数值断言见 `FUNCTION_ALIGNMENT.md` 与 `nfs4-engine::input` 测试）；
+> 2026-12-18 五阶段重设后最新计数：`status.verified = 24`（新增 `sub_4013B0`
+> AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、
+> `sub_52AE40/52AF70` 排位排序/rank 重算、`sub_453FB0` 零售投影/裁界；
+> dump 数值断言见 `FUNCTION_ALIGNMENT.md` 与 `nfs4-engine::{input,standings,projection}` 测试）；
 > `out_of_scope = 751`（lib/thunk，不作游戏函数对齐）；
-> `untouched = 5596`（非 lib/thunk，待后续批次逐条处理）。
+> `untouched = 5593`（非 lib/thunk，待后续批次逐条处理）。
 > 状态解析现在只看 Markdown 表格最后一列，不再把正文中任何含 `verified`
-> 字样的行都算通过；`missing_ledger_names=[]` 证明 22 个台账函数名都能在
+> 字样的行都算通过；`missing_ledger_names=[]` 证明 25 个台账函数名都能在
 > 6369 函数索引中命中。后续以 `docs/data/function_inventory.json` 的 summary 为准。
 
 ## 生成

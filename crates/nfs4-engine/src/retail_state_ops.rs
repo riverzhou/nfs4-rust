@@ -97,6 +97,45 @@ impl RetailSlotTable {
     }
 }
 
+/// `sub_401600`: if field1744 < 8, increment it (unsigned).
+pub fn sub_401600(field1744: &mut u32) {
+    if *field1744 < 8 {
+        *field1744 += 1;
+    }
+}
+
+/// `sub_4017A0`: returns its second argument unchanged.
+pub fn sub_4017a0(a2: u32) -> u32 {
+    a2
+}
+
+/// `sub_401FD0`: clear dword fields +2352 and +2356.
+pub fn sub_401fd0(field2352: &mut u32, field2356: &mut u32) {
+    *field2352 = 0;
+    *field2356 = 0;
+}
+
+/// `sub_4031B0`: invert bit 1 of byte(a1+1449), then set bit 4.
+pub fn sub_4031b0(flags1449: &mut u8) {
+    if *flags1449 & 2 != 0 {
+        *flags1449 &= !2;
+    } else {
+        *flags1449 |= 2;
+    }
+    *flags1449 |= 0x10;
+}
+
+/// `sub_4031F0`: field1728 = field1724; field1724 = 3.
+pub fn sub_4031f0(field1724: &mut u32, field1728: &mut u32) {
+    *field1728 = *field1724;
+    *field1724 = 3;
+}
+
+/// `sub_4038C0`: returns `a1 != 0`.
+pub fn sub_4038c0(a1: u32) -> bool {
+    a1 != 0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,5 +194,36 @@ mod tests {
         assert_eq!(t.field_c0[6], u32::MAX);
         assert_eq!(t.field_c4[6], 0);
         assert_eq!(t.sub_41eb40(1), -1);
+    }
+
+    #[test]
+    fn increment_and_flag_toggle_helpers_match_decompiled_ops() {
+        let mut v = 7;
+        sub_401600(&mut v);
+        assert_eq!(v, 8);
+        sub_401600(&mut v);
+        assert_eq!(v, 8);
+        let mut v = 0;
+        sub_401600(&mut v);
+        assert_eq!(v, 1);
+        assert_eq!(sub_4017a0(0xDEAD_BEEF), 0xDEAD_BEEF);
+        let (mut a, mut b) = (9, 8);
+        sub_401fd0(&mut a, &mut b);
+        assert_eq!((a, b), (0, 0));
+
+        let mut f = 0u8;
+        sub_4031b0(&mut f);
+        assert_eq!(f, 0x12);
+        sub_4031b0(&mut f);
+        assert_eq!(f, 0x10);
+        let mut f = 0xFEu8;
+        sub_4031b0(&mut f);
+        assert_eq!(f, 0xFC);
+
+        let (mut cur, mut prev) = (17u32, 0u32);
+        sub_4031f0(&mut cur, &mut prev);
+        assert_eq!((cur, prev), (3, 17));
+        assert!(sub_4038c0(1));
+        assert!(!sub_4038c0(0));
     }
 }

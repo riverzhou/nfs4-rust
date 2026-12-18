@@ -113,6 +113,11 @@ pub fn eval_keyboard_value(
     }
 }
 
+/// `sub_54CE50`: return the raw pressed flag for a keyboard scan code.
+pub fn keyboard_scan_value(keyboard_scan: &[u8; 128], scan: usize) -> u8 {
+    keyboard_scan[scan]
+}
+
 /// The active 15-entry retail table only uses axis, button and keyboard
 /// bindings; POV (`sub_466AB0`) and menu (`sub_466A20`) evaluators are not
 /// ported yet, so they return `None` instead of being silently treated as 0.
@@ -779,6 +784,16 @@ mod tests {
         let r = requested_controls(decoded, &identity, 0);
         assert!(r.gear7_flag);
         assert!(!r.gear1_flag && !r.gear6_flag && !r.gear8_flag && !r.gear9_flag);
+    }
+
+    #[test]
+    fn keyboard_scan_query_matches_pairfinal_zero_and_inputlive2_0x11() {
+        let zero = [0u8; 128];
+        assert_eq!(keyboard_scan_value(&zero, 0x11), 0);
+        let mut live = [0u8; 128];
+        live[0x11] = 1;
+        assert_eq!(keyboard_scan_value(&live, 0x11), 1);
+        assert_eq!(keyboard_scan_value(&live, 0x24), 0);
     }
 
     #[test]

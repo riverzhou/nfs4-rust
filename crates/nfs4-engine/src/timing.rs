@@ -372,6 +372,12 @@ pub fn retail_time_limit_ticks(start_tick: u32, mode: u32) -> u32 {
     }
 }
 
+/// `sub_51EDA0`: `dword_853B6C <= -74` (pairfinal dump value is 0, so false at
+/// the start grid; the function is a pure signed threshold check).
+pub const fn retail_countdown_timeout_check(countdown_credit: i32) -> bool {
+    countdown_credit <= -74
+}
+
 #[cfg(test)]
 mod time_limit_dump_tests {
     use super::*;
@@ -381,5 +387,13 @@ mod time_limit_dump_tests {
         // docs/data/pairfinal_state.json: race.start_tick=512, race.limit_tick=0
         assert_eq!(retail_time_limit_ticks(512, 0), 0);
         assert_eq!(retail_time_limit_ticks(512, 1), 512 + 7680);
+    }
+
+    #[test]
+    fn countdown_timeout_check_matches_dump_zero_and_threshold() {
+        assert!(!retail_countdown_timeout_check(0)); // pairfinal dword_853B6C=0
+        assert!(!retail_countdown_timeout_check(-73));
+        assert!(retail_countdown_timeout_check(-74));
+        assert!(retail_countdown_timeout_check(-100));
     }
 }

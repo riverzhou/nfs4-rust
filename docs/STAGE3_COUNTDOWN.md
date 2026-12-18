@@ -1720,6 +1720,9 @@ python tools/memory_recon/rvx_compare.py \
   - **ZR01 在 FRD 只有4个polygon，而 journal texture192 却有171个draw**：
     FRD texture151计数 = chunk2:2个poly、chunk4:2个poly（共4）。engine un-clipped
     RVX `ZR01` 默认只有4 triangles(batch671, z≈0.9989)、all-chunks也只有8 tris；
+    另逐 block.objects / global_objects 统计 texture151 对象polygon数=**0**（无遗漏来源），
+    所以不是对象/道具在使用ZR01；结合journal texture192的171 draws，只剩
+    procedural road generation 解释。
     而 journal drawlist texture192 有 **171 draws**（每draw 4vert/6idx，只有个别
     clip后3vert），覆盖整条路面。→ retail 的 ZR01 路面层绝大多数是 **按 road
     sample 生成的 procedural road 几何**，而非 FRD chunk。engine 的

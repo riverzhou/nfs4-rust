@@ -17,6 +17,7 @@ pub mod render_state;
 pub mod retail_math;
 pub mod retail_misc;
 pub mod retail_counter;
+pub mod retail_getters;
 pub mod retail_table;
 pub mod scene;
 pub mod sky;

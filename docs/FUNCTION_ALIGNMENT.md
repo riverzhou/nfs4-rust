@@ -664,6 +664,14 @@
 | `sub_43E2A0` | u16迭代bit-diff性质 | `retail_state_ops15.rs::sub_43e2a0` + 同上测试 | 1/2/3→0；5→1 | verified |
 | `sub_442650` | 72B848=base；72B84C=d>=5?d-5:base | `retail_state_ops15.rs::sub_442650` + 同上测试 | base10,d7→(10,2)；ret0 | verified |
 | `sub_442920` | 同上(72B848=7C4B94,triple) | `retail_state_ops15.rs::sub_442920` + 同上测试 | base11,d4→(11,11)；ret0 | verified |
+| `sub_4056E0` | 清 result[162]、[166..=175]、[204] | `retail_state_ops16.rs::sub_4056e0` + `field_clears_toggle_and_forecast_gate_match_decompile` | 原7→(162,166,175,204)=0，176保持7 | verified |
+| `sub_4103E0` | 指针非空→*p=2,p[2]=853B5C+640 | `retail_state_ops16.rs::sub_4103e0` + 同上测试 | ptr存在→[2,9,1640]；None→原[9,9,9] | verified |
+| `sub_410B10` | field2052=1101065801；flags分别按bit30/0x2翻转 | `retail_state_ops16.rs::sub_410b10` + 同上测试 | 4个flag组合：base或base^0x80000000 | verified |
+| `sub_417570` | abs(f2036)<0.4470300078392029且|f2042>>16|<2→true；否则f684==3 | `retail_state_ops16.rs::sub_417570` + 同上测试 | (0.1,0,0)→true；(0.1,2<<16,0)→false；0.5+684=3→true；负1<<16→true | verified |
+| `sub_432480` | n项ARGB：RGB平均灰复制到RGB并alpha=FF；返回n | `retail_state_ops16.rs::sub_432480` + `grayscale_loop_projection_clamp_and_struct_init_match_decompile` | 0x00112233→FF222222；0x00FF00FF→FFAAAAAA | verified |
+| `sub_4337D0` | projection depth range clamp+g3c=1/(g34−g30)+g40=±1；返回a3 | `retail_state_ops16.rs::sub_4337d0` + 同上测试 | (1,2,3,4,a2=4)→g30=8,g34=12,g3c=.25,g40=1,ret77；第二组g34=3,g40=−1 | verified |
+| `sub_4392D0` | a1==a2或a2在table[378*a1+370..+378]→true | `retail_state_ops16.rs::sub_4392d0` + 同上测试 | slot378+370+7=0x1234→true；a1=5,a2=5→true；0x5555→false | verified |
+| `sub_439350` | 初始化80B记录：d0=a1,d1=a1>>3，其余指定索引清0 | `retail_state_ops16.rs::sub_439350` + 同上测试 | a1=0x100→(0x100,0x20)，索引[17,5,6,7,8,15,16,18,19]=0；rec[2]保持9 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

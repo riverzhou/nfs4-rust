@@ -18,7 +18,7 @@ frame 1455，HILLS 发车格，`NFS4MEMJ @0x1D557020`）与同帧 `pairfinal.mfs
 - [x] 覆盖审计：`docs/DUMP_COVERAGE.md`（未知域：AI、驾驶轴、TLS RNG、无类型
       heap/驱动字节、GPU-only 纹理）
 - [x] 统一“全量导出 + 校验清单”入口：`scripts/extract_memory_dump.sh`
-      （226 产物 / 2.71 MB，sha256 manifest，`dump_state --check` 通过；
+      （227 产物 / 4.15 MB，sha256 manifest，`dump_state --check` 通过；
       新导出 stream/events/baseline 与旧 golden sha256 相同）
 - [x] 把 `sub_4C9C30` 计算出的天空渐变数组纳入 dump JSON：`sky.palette` 17、
       `sky.ring` 16、`sky.band_scale` 16（two goldens regenerated, `--check` OK）
@@ -131,3 +131,8 @@ round 150：发现 journal pano 顶点 rhw≈0.000862/z≈0.99931（伪距离≈
 显著）；另看同像素覆盖链 draw9 z0.999316 / draw47(CLDD) z0.999251 / draw95
 z0.999316 → retail 天空层用 depth test 决定遮挡。引擎 sky pass depth_test=false、
 z=0，故需将渐变/CLDD/pano 全按 journal z 重做（未启用；默认18.703）。
+
+
+round 152：新增 phase-1 逐 draw 时间线 `journal/drawlist.json`（NFS4JDRW1：7404 draws,
+80 textures, 92 个去重 SetState 快照；每条含 bbox/z/rhw/tint）；集成进
+`extract_memory_dump.sh`（现 227 产物 / 4,150,738 B），供内存数据对齐查覆盖链。

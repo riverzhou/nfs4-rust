@@ -23,6 +23,7 @@ mkdir -p "$OUT/journal"
 cargo run -q -p nfs4-tools --bin dump_overview -- "$DUMP" --out "$OUT/overview.json"
 cargo run -q -p nfs4-tools --bin dump_state -- "$DUMP" --out "$OUT/state.json"
 cargo run -q -p nfs4-tools --bin journal_extract -- "$DUMP" --out-dir "$OUT/journal"
+python tools/memory_recon/journal_drawlist.py "$OUT/journal" >/dev/null
 
 python - "$DUMP" "$OUT" <<'PY'
 import hashlib, json, os, sys
@@ -43,6 +44,7 @@ def load(rel):
 overview = load("overview.json")
 state = load("state.json")
 journal = load(os.path.join("journal", "manifest.json"))
+drawlist = load(os.path.join("journal", "drawlist.json"))
 
 files = []
 for root, _, names in os.walk(out):
@@ -64,6 +66,7 @@ assert len(state["arrays"]["sky.palette"]) == 17
 assert state["arrays"]["sky.palette"][0] == "0x00A0A0C8"
 assert len(state["arrays"]["sky.ring"]) == 16
 assert len(state["arrays"]["sky.band_scale"]) == 16
+assert drawlist["draws_total"] == journal["draws"]["count"] == 7404
 
 manifest = {
     "schema": 1,
@@ -82,6 +85,7 @@ manifest = {
         "sky_palette": len(state["arrays"]["sky.palette"]),
         "racers": len(state["instances"]["racers"]),
         "journal_events": journal["events_total"],
+        "draw_state_tables": drawlist["state_tables"],
         "draws": journal["draws"]["count"],
         "vertices": journal["draws"]["vertices"],
         "indices": journal["draws"]["indices"],

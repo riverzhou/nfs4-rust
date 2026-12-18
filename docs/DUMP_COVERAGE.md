@@ -10,7 +10,7 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
      build/recon/extracted/pairfinal_phase1
 ```
 
-实际跑通结果：**226 个产物、2,711,730 B**（不含 877 MB 输入 dump），
+实际跑通结果：**227 个产物、4,150,738 B**（不含 877 MB 输入 dump；比上一版多 1 张 1.44 MB 的 `journal/drawlist.json`），
 `extract_manifest.json` 记录输入 sha256、每个产物 sha256/字节数以及关键计数：
 1064 ranges、114 modules、44 scalars、8 racers、8684 events、7404 draws、
 25,404 verts、29,700 indices、220 张纹理 PNG、stream.bin 1,109,456 B。
@@ -28,6 +28,7 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
 | `journal/events.json` | 8684 条有序 THRASH 事件（payload 大小） |
 | `journal/baseline.json` | 19 条 THRASH state + VisualBaseline（gamma/flags/view_key） |
 | `journal/stream.bin` | NFS4JSTR v1：7404 draw、25,404 顶点（32 B）、29,700 索引 |
+| `journal/drawlist.json` | **NFS4JDRW1**：7404 条 draw 时间线（draw/event 索引、纹理、tint、顶点/索引数、屏幕 bbox、z/rhw 范围、92 个去重完整 state 表）；由 `tools/memory_recon/journal_drawlist.py` 折叠 events+baseline+stream 生成 |
 | `journal/textures/` | 220 张 CPU shadow RGBA PNG |
 | `extract_manifest.json` | 上述全部产物的 sha256 + 完整性不变量断言 |
 
@@ -86,3 +87,18 @@ position/right/up/forward/lens。
 新增一个字段：在 `memory_symbols.yaml` 写 va/offset + type + confidence + evidence
 （反编译函数名/行 + dump 值）→ `dump_state` 重生 golden → `dump_state --check` →
 `FUNCTION_ALIGNMENT.md` 记一行。没有证据的仍留 UNKNOWN，不瞎填。
+
+
+## round 152：`journal/drawlist.json` — 逐 draw 的内存时间线
+
+`tools/memory_recon/journal_drawlist.py` 把 `stream.bin` + `events.json` + `baseline.json`
+折成逐 draw 记录，写 `journal/drawlist.json`（NFS4JDRW1）：
+
+- 每条字段：`draw`、`event`、`texture`、`tint`、`vertices`/`indices`、
+  `bbox`(min x,y,max x,y)、`z`(min/max)、`rhw`(min/max)、`state_id`
+- `states` 是 SetState 全量快照的**去重表**（本帧 92 种；初始为 baseline 的 19 条）
+- 顶层 `draws_by_texture` / `sizes_by_draw` 是确定性统计
+- 实测 7404 draws、80 种纹理、92 state tables；`journal_extract` 之后
+  `extract_memory_dump.sh` 自动生成（227 artifacts / 4,150,738 B，sha 清单更新）。
+- 用途：对齐时先看同一像素的覆盖链/state，而不是看图；例如
+  `journal_cover.py` 的覆盖查询与 drawlist 的 state_id 可直接对照。

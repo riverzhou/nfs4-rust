@@ -171,13 +171,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - journal texture192 内容逐字节匹配 HILLS FSH151 **ZR01**（全部12288 RGB字节只差
   +2/+3亮度；slot147则匹配FSH103 RN22而非WEL4，journal slot≠FSH索引）。FRD texture151
   仅4个polygon（chunk2×2+chunk4×2）→ engine ZR01默认4tri/all-chunks8tri；但journal
-  texture192有171 draws。结论：retail ZR01路面主要是procedural road几何；engine
+  texture192场景内有160 draws（总171含11 HUD）。结论：retail ZR01路面主要是procedural road几何；engine
   `add_road_surface` 仍生成 "white" 缺失纹理 ribbon(+1196verts,28%)。下一步补 retail
   ZR01 asphalt procedural层，而不是让WEL4/白ribbon充当底层路面。
 - ribbon纹理候选改为tr:151后，ZR01从4→602 triangles(batch671旧FRD+batch673新ribbon)，
   screen_z[0.713396,1.040621], world_y[-0.533,38.075]；但full-grid/interior/probe
   指标逐项不变（interior一致率0.975694、probe仍WEL4 line6495/6500）。因为ribbon只补
-  covered=false的28%缺口，而retail procedural ZR01有171 draws覆盖全路（含probe所在
+  covered=false的28%缺口，而retail procedural ZR01有160 scene draws覆盖全路（含probe所在
   的covered区）。下一步必须恢复retail的procedural road覆盖/生成规则，仅换纹理不够。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、

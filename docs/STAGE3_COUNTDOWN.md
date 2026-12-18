@@ -1717,13 +1717,14 @@ python tools/memory_recon/rvx_compare.py \
     的亮度平移，模式/高频位置完全一致。slot147 的32×32内容则匹配 FSH103 **RN22**
     （不是FSH147 WEL4，逐字节基本+5/量化差）；说明 journal slot号不是FSH索引，
     不能直接按数字映射。
-  - **ZR01 在 FRD 只有4个polygon，而 journal texture192 却有171个draw**：
+  - **ZR01 在 FRD 只有4个polygon，而 journal texture192 场景内就有160个draw**：
     FRD texture151计数 = chunk2:2个poly、chunk4:2个poly（共4）。engine un-clipped
     RVX `ZR01` 默认只有4 triangles(batch671, z≈0.9989)、all-chunks也只有8 tris；
     另逐 block.objects / global_objects 统计 texture151 对象polygon数=**0**（无遗漏来源），
-    所以不是对象/道具在使用ZR01；结合journal texture192的171 draws，只剩
+    所以不是对象/道具在使用ZR01；结合journal texture192的160个scene draws，只剩
     procedural road generation 解释。
-    而 journal drawlist texture192 有 **171 draws**（每draw 4vert/6idx，只有个别
+    journal drawlist texture192 共171 draws，其中 HUD(draw>=6989)=11，**scene
+    (100..6988)=160 draws / 319 triangles**（每draw 4vert/6idx，只有个别
     clip后3vert），覆盖整条路面。→ retail 的 ZR01 路面层绝大多数是 **按 road
     sample 生成的 procedural road 几何**，而非 FRD chunk。engine 的
     `add_road_surface` 目前填的是名字 "white" 的缺失纹理（log: 28% ribbon,
@@ -1738,7 +1739,7 @@ python tools/memory_recon/rvx_compare.py \
     interior both245/neither36/journal_only7、一致率0.975694、z差mean0.165997，
     probe仍只有WEL4 line6495/6500。原因：`add_road_surface` 只为 `covered=false`
     的28%缺口生成条带，而 probe 位于引擎认为 covered=true 的区段；retail 的
-    procedural ZR01有171 draws遍布整条路，远比“缺口补丁”规则更广。
+    procedural ZR01有160个scene draws遍布整条路，远比“缺口补丁”规则更广。
     → 仅换纹理不够；必须从逆向恢复 retail procedural road 的覆盖/生成规则
     （不能只在WEL4缺口里补）。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，

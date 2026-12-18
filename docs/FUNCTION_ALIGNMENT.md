@@ -474,6 +474,22 @@
 | `sub_46FFE0` | 常量返回0 | `retail_state_ops7.rs::sub_46ffe0` + 同上测试 | 返回0 | verified |
 | `sub_470000` | 常量返回0 | `retail_state_ops7.rs::sub_470000` + 同上测试 | 返回0 | verified |
 | `sub_4715B0` | 常量返回0 | `retail_state_ops7.rs::sub_4715b0` + 同上测试 | 返回0 | verified |
+| `sub_451B30` | (float)(table_value * dbl 0.01)提升double | `retail_state_ops8.rs::sub_451b30` + `nine_curve_scale_wrappers_match_001_constant` | v=0/1/-3.5/123.456→f32(f64(v)*0.01) | verified |
+| `sub_451B70` | (float)(table_value * dbl 0.01)提升double | `retail_state_ops8.rs::sub_451b70` + `nine_curve_scale_wrappers_match_001_constant` | v=0/1/-3.5/123.456→f32(f64(v)*0.01) | verified |
+| `sub_451BB0` | (float)(table_value * dbl 0.01)提升double | `retail_state_ops8.rs::sub_451bb0` + `nine_curve_scale_wrappers_match_001_constant` | v=0/1/-3.5/123.456→f32(f64(v)*0.01) | verified |
+| `sub_451BF0` | (float)(table_value * dbl 0.01)提升double | `retail_state_ops8.rs::sub_451bf0` + `nine_curve_scale_wrappers_match_001_constant` | v=0/1/-3.5/123.456→f32(f64(v)*0.01) | verified |
+| `sub_451C30` | (float)(table_value * dbl 0.01)提升double | `retail_state_ops8.rs::sub_451c30` + `nine_curve_scale_wrappers_match_001_constant` | v=0/1/-3.5/123.456→f32(f64(v)*0.01) | verified |
+| `sub_451C70` | (float)(table_value * dbl 0.01)提升double | `retail_state_ops8.rs::sub_451c70` + `nine_curve_scale_wrappers_match_001_constant` | v=0/1/-3.5/123.456→f32(f64(v)*0.01) | verified |
+| `sub_451CB0` | (float)(table_value * dbl 0.01)提升double | `retail_state_ops8.rs::sub_451cb0` + `nine_curve_scale_wrappers_match_001_constant` | v=0/1/-3.5/123.456→f32(f64(v)*0.01) | verified |
+| `sub_451CF0` | (float)(table_value * dbl 0.01)提升double | `retail_state_ops8.rs::sub_451cf0` + `nine_curve_scale_wrappers_match_001_constant` | v=0/1/-3.5/123.456→f32(f64(v)*0.01) | verified |
+| `sub_451D30` | (float)(table_value * dbl 0.01)提升double | `retail_state_ops8.rs::sub_451d30` + `nine_curve_scale_wrappers_match_001_constant` | v=0/1/-3.5/123.456→f32(f64(v)*0.01) | verified |
+| `sub_41CC00` | (1<<(15-v)) & feature_word761，v=clamp(a2+1,0..15) | `retail_state_ops8.rs::sub_41cc00` + `bitmask_strcmp_pointer_and_table_helpers_match_decompile` | a2=0→0x4000；-1→0x8000；20→1；word0→0 | verified |
+| `sub_452030` | stricmp线性查找表→index，否则-1 | `retail_state_ops8.rs::sub_452030` + 同上测试 | "beta"/"BETA"→1；"delta"→-1 | verified |
+| `sub_45E600` | base+*(u32*)(base+4*a2)=base+slot_value | `retail_state_ops8.rs::sub_45e600` + 同上测试 | base1000+24→1024 | verified |
+| `sub_460940` | unaligned int >>16 (arithmetic) | `retail_state_ops8.rs::sub_460940` + 同上测试 | 0x80001234→-32768；0x7FFF1234→32767 | verified |
+| `sub_46F1F0` | a1<0或flags[34a1]==0→0否则vals[34a1] | `retail_state_ops8.rs::sub_46f1f0` + 同上测试 | flags[34]=1,vals[34]=0x1234→0x1234；a1=0/-1→0 | verified |
+| `sub_471EE0` | *a1=dword_68A224并返回（0则0） | `retail_state_ops8.rs::sub_471ee0` + 同上测试 | 0x55→写回并返回；0→0 | verified |
+| `sub_471F70` | 返回dword_68A224并写dword_68A4B4 | `retail_state_ops8.rs::sub_471f70` + 同上测试 | 0x66→写回并返回 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

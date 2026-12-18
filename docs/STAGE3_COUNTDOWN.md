@@ -1711,6 +1711,22 @@ python tools/memory_recon/rvx_compare.py \
     probe engine_hits为空。→ 即使打开被跳过的层，引擎仍缺少 journal 在底部的
     texture1/192 路面层；单靠 LOD/near 开关不能补出这些层，必须回到 retail
     几何/纹理层生成源。
+  - **journal texture192 内容匹配 → ZR01（FSH151）**：读取 journal
+    `slot_0192_64x64.png` RGBA 与 HILLS `TR0.QFS` 解码的 FSH151 ZR01（64×64）逐RGB字节：
+    12288个RGB字节全部只相差 **+2或+3**（11333个+3、955个+2，alpha全等）——同一纹理
+    的亮度平移，模式/高频位置完全一致。slot147 的32×32内容则匹配 FSH103 **RN22**
+    （不是FSH147 WEL4，逐字节基本+5/量化差）；说明 journal slot号不是FSH索引，
+    不能直接按数字映射。
+  - **ZR01 在 FRD 只有4个polygon，而 journal texture192 却有171个draw**：
+    FRD texture151计数 = chunk2:2个poly、chunk4:2个poly（共4）。engine un-clipped
+    RVX `ZR01` 默认只有4 triangles(batch671, z≈0.9989)、all-chunks也只有8 tris；
+    而 journal drawlist texture192 有 **171 draws**（每draw 4vert/6idx，只有个别
+    clip后3vert），覆盖整条路面。→ retail 的 ZR01 路面层绝大多数是 **按 road
+    sample 生成的 procedural road 几何**，而非 FRD chunk。engine 的
+    `add_road_surface` 目前填的是名字 "white" 的缺失纹理（log: 28% ribbon,
+    +1196 verts, WARN missing ["white"]），没有生成 ZR01 asphalt ribbon。
+    **下一根因：补齐 retail procedural ZR01 路面层（以及texture1/158等底层），
+    而不是让WEL4静态chunk或白色ribbon充当底部路面。**
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

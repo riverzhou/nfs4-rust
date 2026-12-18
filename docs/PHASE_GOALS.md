@@ -168,6 +168,12 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   probe新增第三WEL4 line8742）；near1+chunk全开与仅near1相同（一致率0.892361、
   z差mean0.133464、probe engine_hits空）。排除chunk2/6为缺失路面层来源；需回到
   retail 几何/纹理层生成源补齐 journal 底部 texture1/192 路面。
+- journal texture192 内容逐字节匹配 HILLS FSH151 **ZR01**（全部12288 RGB字节只差
+  +2/+3亮度；slot147则匹配FSH103 RN22而非WEL4，journal slot≠FSH索引）。FRD texture151
+  仅4个polygon（chunk2×2+chunk4×2）→ engine ZR01默认4tri/all-chunks8tri；但journal
+  texture192有171 draws。结论：retail ZR01路面主要是procedural road几何；engine
+  `add_road_surface` 仍生成 "white" 缺失纹理 ribbon(+1196verts,28%)。下一步补 retail
+  ZR01 asphalt procedural层，而不是让WEL4/白ribbon充当底层路面。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

@@ -172,3 +172,9 @@ round 159（更正158）：NFS4_BACKDROP=1 的增益来自 TRB3/4，而 journal 
 的覆盖是 TRF1/TRF2（slots185/186）。新增 NFS4_BACKDROP_SKIP；只 TRF 时结果
 = backdrop off (12.8897) → engine TRF 不覆盖该像素（engine clip后为天空 158,161,204
 vs retail 31,34,39）。已从 stage3 脚本撤销 NFS4_BACKDROP，默认 12.890。
+
+
+round 160：把 TRF 几何对账量化：journal draw1695/1699 是左侧 x353..970/y465..978
+的大 quad（z .973-.98, rhw .025-.03），engine NFS4_BACKDROP 的 tr:144 28 tris
+只落在 x1754..1950/y831..898/z1.0，tr:145 0 tris；NFS4_HORIZON_OBJ=1 无效果
+（仍 12.890）。下一步查 FRD 中 TRF quad 的具体 block/object 来源。

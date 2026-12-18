@@ -1296,3 +1296,21 @@ journal slot 185/186 与 TR0.QFS 的 **TRF1/TRF2** RGB 匹配（MAE 0.9/1.0）�
 - 因此 `stage3_countdown_compare.sh` **撤销 NFS4_BACKDROP=1**，默认回到 **12.890**；
   round158 的“已按 journal 打开 backdrop”结论作废。下一步：查 TRF1/TRF2 的
   engine 几何为何不在 (700,600) 覆盖（顶点变换/裁减/数据槽位）。
+
+
+## round 160：TRF geometry 对账 — engine 的 TRF1 落点完全不对；HORIZON_OBJ 也不能补
+
+- journal draw 1695 (TRF1, slot185)：一个 quad，屏幕
+  `(728.4,516.3)-(353.5,464.7)-(410.1,896.3)-(765.7,888.2)`，z 0.976–0.980，
+  **rhw 0.0247–0.0296**（w≈34–40），uv 0..1，color 0xff414683（tint by vertex）。
+- journal draw 1699 (TRF2, slot186)：quad `(935,540)-(537,488)-(594,978)-(970,958)`，
+  z 0.973–0.978，uv0..1，color 0xff444a87/0xff424885/0xff414683。
+- 引擎在 `NFS4_BACKDROP=1` 下 clip 后 `tr:144 TRF1` 有 28 tris，但 bbox 只有
+  **x1753.9..1950.1, y830.6..897.6, z=1.0**（完全不是 retail 的左侧 353..970 /
+  465..978）；`tr:145 TRF2` clip 后 0 tris。→ 不是“没开 backdrop”，是 TRF 的
+  **几何/落点** 对不上。
+- `NFS4_HORIZON_OBJ=1`（加载 kind1 object，此前未测）实测 4K MAE 仍 12.890，
+  (700,600) 仍 (158,161,204) → 也不是缺 kind1 的 HZD 远景对象。
+- 下一步：从 FRD 源头找 journal 这两个 TRF quad 的来源（哪一 block/object/chunk），
+  对比 engine `track.rs` 生成的 28 tris 世界坐标；可能是对象 kind2/3/4/6 的
+  prefix/transform 或 TRF quad 被当成长条拆分/错误裁剪。

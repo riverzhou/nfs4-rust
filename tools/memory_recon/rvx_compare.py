@@ -304,6 +304,32 @@ def main() -> int:
     report["scene_interior_excluding_bands"]["by_journal_texture"] = z_group(
         interior_by_journal
     )[:24]
+    line_to_batch = {}
+    for i, ln in enumerate(a.rvx.read_text(encoding="utf-8").splitlines()):
+        if not ln or ln.startswith("#"):
+            continue
+        line_to_batch[i + 1] = ln.split("\t", 1)[0]
+    top_engine_batches = Counter(
+        line_to_batch.get(s["engine_line"], "?") for s in interior_both_samples
+    )
+    report["scene_interior_excluding_bands"]["engine_top_batches_in_both"] = (
+        top_engine_batches.most_common(24)
+    )
+    wel4_batch_groups: dict[str, list[float]] = defaultdict(list)
+    for s in interior_both_samples:
+        if s["engine_texture"] == "WEL4":
+            wel4_batch_groups[line_to_batch.get(s["engine_line"], "?")].append(
+                s["z_abs_diff"]
+            )
+    report["scene_interior_excluding_bands"]["wel4_batches"] = [
+        {
+            "batch": b,
+            "count": len(ds),
+            "mean_abs_diff": round(sum(ds) / len(ds), 6),
+            "max_abs_diff": round(max(ds), 6),
+        }
+        for b, ds in sorted(wel4_batch_groups.items(), key=lambda kv: -len(kv[1]))
+    ]
     report["probes"] = []
     for spec in a.probe:
         xs, ys = spec.split(",", 1)

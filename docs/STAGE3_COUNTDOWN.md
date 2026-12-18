@@ -1628,6 +1628,17 @@ python tools/memory_recon/rvx_compare.py \
     journal draw1157 texture158 z0.836298 vs engine SHDB line3871 z0.967941。
     `--probe` 会把全部 journal scene hits 与 engine hits 写入报告，后续用于逐点
     draw/batch 对账。
+  - **按 engine batch 聚合（`engine_top_batches_in_both` / `wel4_batches`）**：
+    interior both 245 点的顶层 engine batch 分布为 **655=120点**、308=60、314=19、
+    437=17、222=10、265=5、347=4、…；WEL4 的 121 点中 **120 点来自 batch655**，
+    该 batch z差 mean **0.276143**、max0.383351；剩1点来自 batch658（mean0.011169）。
+    因此核心不是整个 WEL4 纹理家族，而是 **一个可达的 WEL4 batch655**。
+  - 新增 [tools/memory_recon/rvx_batch_audit.py](../tools/memory_recon/rvx_batch_audit.py)
+    审计 un-clipped RVX 的 batch几何：**batch655 WEL4 = 312 triangles，纹理 tr:147**；
+    screen bbox x[-1160.70,14879.53], y[866.406,2081.057], z[0.875796,1.027259]；
+    world bbox x[-263.6299,0.0880], y[-0.04475,19.11062], z[-0.34666,119.95357]。
+    其屏幕z最小值0.8758，远大于 journal 路面层0.505-0.517；下一轮直接审查 batch655
+    的顶点/世界坐标/多纹理层生成，而不是改全场景深度偏置。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

@@ -147,6 +147,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   `--probe 560,1928.57` 全 hit：journal scene 仅 draw1192(texture1,z0.505190) /
   draw1177(texture192,z0.517144)，engine 仅 line6495/6500 WEL4(z0.888541/0.891624)；
   下一优先级集中核对 WEL4 路面批次这两张巨大三角形的深度/几何/纹理层对应关系。
+- 再按顶层 engine batch 聚合：**batch655 占 interior both 的120/245点，WEL4 121点
+  中120来自655**（mean0.276143）；`rvx_batch_audit.py` 得 batch655=312tri/tr:147,
+  screen z[0.875796,1.027259]、world x[-263.63,0.088]/y[-0.045,19.11]/z[-0.347,119.95]。
+  下一轮聚焦单批 batch655 的顶点/世界坐标/层生成。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

@@ -155,8 +155,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B 核心/`sub_4DE9B0` 阈值 partial（`input.rs` 5 个测试）；
    并完成 `sub_52AE40`/`sub_52AF70` 排位 comparator + rank 重算（`standings.rs`）
-   和 `sub_453FB0` 零售投影/裁界（`projection.rs`）。
-   下一步 `sub_460A90`/`sub_4FEB60` 平滑公式与菜单 32 项扫描。
+   和 `sub_453FB0` 零售投影/裁界（`projection.rs`）；`sub_4FEB60` 的平滑核心与
+   输出缩放已作为 partial 落进 `control.rs`（3 tests）。
+   下一步 `sub_460A90` 请求落地、`sub_4FEB60` gear/事件分支与菜单 32 项扫描。
 7. **P2-render**：从反编译继续对齐光照/天空/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory

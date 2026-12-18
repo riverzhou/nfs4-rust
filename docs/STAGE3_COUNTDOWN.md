@@ -891,3 +891,38 @@ retail 的结构性差异（此前无剔除与 z>1 过滤探针都只是局部�
 - 新增 4 个单测 `scene::cpu_clip_tests`：内部三角形不变、跨远平面→4 顶点、
   全在外→丢弃、非 1 的 w 且跨屏幕边缘裁剪后仍都在屏内。`cargo test --workspace`：
   **244 passed**。`NFS4_CPU_CLIP` 仅作为过程中的临时开关，已改为默认开启。
+
+
+## round 142：CPU 裁剪后中点是 **MU11 + OVR2**；retail 本帧根本没有引用这两个纹理槽
+
+新增 `NFS4_CLIPPED_RVX_DUMP=<tsv>`（`crates/nfs4-engine/src/lib.rs`，裁剪后 TSV，
+可直接喂 `journal_cover.py --rvx`）。4K 默认路径（CPU clip）实测：
+
+- 裁剪后剩 **8,032 tris / 56 个有三角形的 batch**（裁剪前 53,296 / 674）。
+- `(1920,400)` 覆盖者从 8 个 → **2 个**：`MU11 tr:77 lod3 batch308` z 0.989106、
+  `OVR2 tr:79 lod3 batch312` z 0.990789。GRB1 覆盖它的 6 个三角形已全部被裁剪
+  掉（上一轮的 58k x-out 结论得到验证）。
+- 裁剪后纹理三角形数 top：GRB1 1451、WEL4 851、GRC1 831、SN05 782、SHDN 770、
+  white 685、SHDB 463、SHDJ 436、GRD1 362、RN25 132、SHA2 124、FNC1 122、
+  RN01 118、INF2 86、RUN1 80；**MU11 61、OVR2 15、MU11(tr:76) 0、OVR1(tr:78) 0**。
+
+帧内纹理槽反查（FSH 解码 RGBA 与 220 张 journal PNG 按同尺寸做 RGB MAE，回填
+候选；只用已落盘数据，不读原版文件入库）：
+
+| FSH 索引/名 | 最佳 journal slot | RGB MAE | slot 在本帧 draw 数 / 三角形数 |
+|---|---|---:|---:|
+| 65 GRB1 | 110 | 1.81 | 309 / 604 |
+| 66 GRC1 | 111 | 1.70 | 84 / 161 |
+| 78 OVR1 | 122 | 3.04 | 32 / 55 |
+| 79 OVR2 | 123 | 3.01 | **0 / 0** |
+| 76 MU11 | 121 | 4.52 | **0 / 0** |
+
+→ 候选匹配（MAE 小但非 0，可能有调色板/驱动转换差；先作假设）：**retail 这一帧
+引用了 GRB1/GRC1/OVR1 纹理槽，却一次都没有引用 MU11/OVR2 纹理槽**。而引擎
+裁剪后仍画 MU11 61 tris + OVR2 15 tris，同时 OVR1 78 个原始 tris 被裁到 0。
+这不像“少一个裁剪面”，更像 **retail 在本区域选择了不同的 detail/texture 变体**
+（或 engine 的 FRD chunk→texture 选择与 retail 不一致）。下一步：给 engine batch
+补 chunk 字段，按 FRD polygon 的 chunk/texflags/animflags 查 MU11/OVR1 的来源，
+对照 retail draw 的几何（同屏位置/纹理名）确认是选层而非纹理槽映射问题。
+
+本轮未改渲染默认行为（仍 CPU clip；新增的只是 post-clip dump 调试口）。

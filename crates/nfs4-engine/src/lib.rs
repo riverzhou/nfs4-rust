@@ -2685,6 +2685,49 @@ impl Engine {
                 "cpu clip: {before_verts} -> {} verts, {before_indices} -> {after_indices} indices",
                 self.rvx.len()
             );
+            // Optional post-clip triangle dump (same TSV shape as
+            // NFS4_RVX_DUMP; world columns are 0 because clipped vertices can
+            // be new points on edges).
+            if let Ok(path) = std::env::var("NFS4_CLIPPED_RVX_DUMP") {
+                use std::io::Write;
+                if let Ok(mut file) = std::fs::File::create(&path) {
+                    let _ = writeln!(
+                        file,
+                        "# NFS4RVXD1 lw={lw} lh={lh} verts={} batches={}",
+                        self.rvx.len(),
+                        self.scene.batches.len()
+                    );
+                    for (bi, batch) in self.scene.batches.iter().enumerate() {
+                        let name = batch
+                            .texture
+                            .strip_prefix("tr:")
+                            .and_then(|n| n.parse::<usize>().ok())
+                            .and_then(|i| self.track_texture_names.get(i))
+                            .map(|s| s.as_str())
+                            .unwrap_or("");
+                        for tri in clipped_indices[bi].as_chunks::<3>().0 {
+                            let _ = write!(
+                                file,
+                                "{bi}\t{}\t{name}\t{}\t{}\t{}\t{}",
+                                batch.texture,
+                                batch.lod,
+                                batch.alpha_test as u8,
+                                batch.overlay as u8,
+                                batch.decal as u8
+                            );
+                            for &i in tri {
+                                let r = self.rvx[i as usize];
+                                let _ = write!(
+                                    file,
+                                    "\t{:.6}\t{:.6}\t{:.6}\t0\t0\t0",
+                                    r.x, r.y, r.z
+                                );
+                            }
+                            let _ = writeln!(file);
+                        }
+                    }
+                }
+            }
         }
         self.thrash
             .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);

@@ -61,6 +61,13 @@ z≥0 / w−z≥0 / w±x / w±y），并在 `render_scene` 默认启用（`NFS4_
 53,296→8,032（retail 9,900），4K MAE **33.963→33.586**；中点未变，说明残余
 遮挡不是裁剪缺失。下一步：查 retail 对 GRB1/MU11/OVR2 的可见性/遮挡剔除。
 
+round 142：`NFS4_CLIPPED_RVX_DUMP` 显示裁剪后中点只剩 MU11 tr:77 + OVR2 tr:79
+（GRB1 的 6 个已裁掉）；裁剪后 56 个 batch 有三角形。纹理槽像素反查候选：
+GRB1→110、GRC1→111、OVR1→122、OVR2→123、MU11→121；retail 本帧引用前三个
+（110:604 tris、111:161、122:55），**MU11/OVR2 槽 0 draw**，而 engine 画了
+MU11 61 tris / OVR2 15 tris，OVR1 反而被裁成 0 → 下一轮查 detail/texture 变体
+选择与 FRD chunk 来源。
+
 ## 阶段 4 —— 最后核对参考图
 
 - 入口：`docs/REFERENCE_ACCEPTANCE.md`、`scripts/check_reference_metrics.sh`

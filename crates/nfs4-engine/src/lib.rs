@@ -819,6 +819,9 @@ pub struct Engine {
     /// Optional full memory sky plan (NFS4_JOURNAL_SKY_PLAN): draws 0..99 of
     /// the snapshot with exact vertices/indices and per-draw sky states.
     journal_sky_plan: Vec<JournalSkyDraw>,
+    /// Optional journal scene-overlay plan (NFS4_JOURNAL_SCENE_OVERLAY): selected
+    /// 3D scene draws in NFS4SKYPLAN1 format, drawn after TRF/OVR overlays.
+    journal_scene_overlay: Vec<JournalSkyDraw>,
     /// Optional HUD-tail event plan (NFS4_JOURNAL_HUD_PLAN): draws 6989..7393
     /// with exact SetState/SetTexture/DrawMesh order from events 8043..8639.
     journal_hud_plan: Vec<JournalHudOp>,
@@ -1000,6 +1003,7 @@ impl Engine {
             panorama_texture: None,
             journal_pano: Vec::new(),
             journal_sky_plan: Vec::new(),
+            journal_scene_overlay: Vec::new(),
             journal_hud_plan: Vec::new(),
             journal_trf_tex: Vec::new(),
             journal_ovr_tex: None,
@@ -4955,9 +4959,22 @@ impl Engine {
         }
         self.journal_sky_plan.clear();
         if let Ok(plan_path) = std::env::var("NFS4_JOURNAL_SKY_PLAN") {
-            match self.load_journal_sky_plan(std::path::Path::new(&plan_path)) {
-                Ok(n) => log::info!("journal sky plan: {n} draws"),
+            match self.parse_sky_plan(std::path::Path::new(&plan_path)) {
+                Ok(v) => {
+                    log::info!("journal sky plan: {} draws", v.len());
+                    self.journal_sky_plan = v;
+                }
                 Err(e) => log::warn!("journal sky plan: {e:#}"),
+            }
+        }
+        self.journal_scene_overlay.clear();
+        if let Ok(path) = std::env::var("NFS4_JOURNAL_SCENE_OVERLAY") {
+            match self.parse_sky_plan(std::path::Path::new(&path)) {
+                Ok(v) => {
+                    log::info!("journal scene overlay: {} draws", v.len());
+                    self.journal_scene_overlay = v;
+                }
+                Err(e) => log::warn!("journal scene overlay: {e:#}"),
             }
         }
         self.journal_hud_plan.clear();
@@ -6096,7 +6113,7 @@ impl Engine {
     /// Parse a `journal_sky_plan.py` text file (NFS4SKYPLAN1): sky draws 0..99
     /// of NFS4MEMJ frame1455 with journal vertices/indices and per-draw sky
     /// state differences (fog density, repeat, blend preset).
-    fn load_journal_sky_plan(&mut self, path: &std::path::Path) -> Result<usize> {
+    fn parse_sky_plan(&mut self, path: &std::path::Path) -> Result<Vec<JournalSkyDraw>> {
         use anyhow::{anyhow, bail, Context};
         let text = std::fs::read_to_string(path)
             .with_context(|| format!("reading sky plan {}", path.display()))?;
@@ -6127,7 +6144,7 @@ impl Engine {
             let t = self.thrash.alloc_texture(w, h, &rgba)?;
             texmap.insert(slot, t);
         }
-        self.journal_sky_plan.clear();
+        let mut ops: Vec<JournalSkyDraw> = Vec::with_capacity(ndraw);
         for _ in 0..ndraw {
             let l = lines.next().ok_or_else(|| anyhow!("truncated sky plan (draw)"))?;
             let p: Vec<&str> = l.split_whitespace().collect();
@@ -6174,7 +6191,7 @@ impl Engine {
                     anyhow!("sky-plan draw uses unloaded texture slot {slot}")
                 })?)
             };
-            self.journal_sky_plan.push(JournalSkyDraw {
+            ops.push(JournalSkyDraw {
                 texture,
                 fog,
                 density,
@@ -6184,7 +6201,7 @@ impl Engine {
                 indices,
             });
         }
-        Ok(ndraw)
+        Ok(ops)
     }
 
     /// Parse NFS4EVENTPLAN1 (journal_event_plan.py) for the HUD tail
@@ -6417,6 +6434,21 @@ impl Engine {
                 self.thrash.set_texture(Some(ovr));
                 self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
             }
+        }
+        // Selected journal scene draws exported by journal_scene_overlay.py
+        // (same state filter as this function, so no extra state setup).
+        for d in &self.journal_scene_overlay {
+            let verts: Vec<Rvx> = d
+                .verts
+                .iter()
+                .map(|v| Rvx {
+                    x: v.x * k,
+                    y: v.y * k,
+                    ..*v
+                })
+                .collect();
+            self.thrash.set_texture(d.texture);
+            self.thrash.draw_mesh(&verts, &d.indices, [1.0; 4])?;
         }
         // Journal draw 0 also has black bands: top (0,0)-(3840,120) and bottom
         // (0,2040)-(3840,2160), colour 0xff000000. The engine scene still

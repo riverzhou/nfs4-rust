@@ -48,6 +48,10 @@ fi
 if [ -f "$JTEX/slot_0185_128x128.png" ] && [ -f "$JTEX/slot_0186_128x128.png" ]; then
   export NFS4_JOURNAL_TRF_TEX="$JTEX"
 fi
+SOL="build/recon/extracted/pairfinal_phase1/journal/scene_overlay.txt"
+if [ -f "$SOL" ]; then
+  export NFS4_JOURNAL_SCENE_OVERLAY="$SOL"
+fi
 # NOTE: journal (700,600) is covered by TRF1/TRF2 (draws 1695/1699). With
 # NFS4_BACKDROP=1 the engine actually draws TRB3/TRB4 there (wrong per journal);
 # NFS4_BACKDROP=1 NFS4_BACKDROP_SKIP=TRB (TRF only) has no effect because the

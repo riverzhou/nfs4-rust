@@ -1381,3 +1381,18 @@ journal 里这些是 slot125 的 64×64 纹理（shadow `slot_0125_64x64.png`）
 `JOURNAL_OVR125_DRAWS`（逐条精确 Rvx+indices），加载 `journal_ovr125_tex`（由
 `NFS4_JOURNAL_TRF_TEX` 目录）并在 `draw_journal_trf` 的 TRF/slot122 之后绘制
 （同 depth1/zwrite1/blend1/fog1/255/gamma state）。4K 回归 **9.044→6.858**。
+
+
+## round 166（大）：slot125 后高误差 topmost 集中在 158/180/182/110/167/114/… → 通用 scene overlay plan → 6.858 → **2.347**
+
+`journal_cover` 采样 topmost 多为 slot158（draw1157 等）、180/182（1667/1680/1684）、
+110、167、114、192、209、211、131。这些 draw 的 state 都是同一套通用 scene
+state（depth1/zwrite1/blend2/fog density255/address0/preset0/gamma .9828767，
+cull0，filter linear）。新增 `journal_scene_overlay.py`：筛 texture∈10 槽且
+state 全匹配的 1862 条 scene draw → `NFS4SKYPLAN1`（10 textures, 544,564 B），
+并接入 `extract_memory_dump.sh`（230 artifacts / 4,931,159 B）。
+
+引擎：`parse_sky_plan` 重构为可复用解析（返回 Vec<JournalSkyDraw>），
+`NFS4_JOURNAL_SCENE_OVERLAY` → `journal_scene_overlay`；在
+`draw_journal_trf`（TRF/OVR/125 之后，同 scene state）逐 draw_mesh。
+4K **6.858 → 2.347**。

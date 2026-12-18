@@ -16,6 +16,17 @@ if [ ! -x "$BIN" ]; then
   [ -x "$BIN.exe" ] && BIN="$BIN.exe"
 fi
 
+# Memory-derived start-light HUD textures from the stage-1 journal extraction
+# (gitignored; never copied into the repo). The lamp quads/UVs/HUD-fit offset
+# are hard-coded from NFS4MEMJ draws 7394..7403 in the engine.
+JTEX="build/recon/extracted/pairfinal_phase1/journal/textures"
+if [ -f "$JTEX/slot_0219_256x256.png" ]; then
+  export NFS4_START_LIGHT_ATLAS="$JTEX/slot_0219_256x256.png"
+fi
+if [ -f "$JTEX/slot_0021_32x32.png" ]; then
+  export NFS4_START_LIGHT_GLOW="$JTEX/slot_0021_32x32.png"
+fi
+
 "$BIN" --config configs/state_bridge_grid.yaml --width 3840 --height 2160 --frames 2 \
   --screenshot "$OUT" >/dev/null 2>&1
 

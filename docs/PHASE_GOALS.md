@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 21.831**（3840×2160；CPU clip + pitch=-7.2477° + HUD 黑栏 + hud_43/list_rows/best_lap + sky_mode retail + 3D 左手系 x-flip + rival 位置/朝向/名单）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 18.703**（3840×2160；+ 发车灯 HUD-fit/灯光图集；后续以内存数据为准，不再图片调参）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -111,3 +111,10 @@ round 147（第二个突破）：主 3D 视角此前是水平镜像的。dump ca
 `NFS4_NO_FLIP_X=1` 回旧镜像（24.666）。同时 rival_spacing 设 13.85（gstate
 arc 4915.44/4929.29/… 差 13.85；main fallback 是 30）、rival yaw 从 sample
 forward 取 atan2(fx,fz)、RIVAL_NAMES/TINTS 按 HUD 排名顺序修正。
+
+
+round 148（按用户原则：**内存数据/算法对齐，不用图片对齐**；原则写入 AGENTS.md
+§0.1）：journal_extract 补事件 `SetHudFitArea {x:480,y:0,w:2880,h:2160}`；
+发车灯按 journal draw 7394..7403 的精确几何/UV/颜色/slot219+slot21 纹理重建
+（每个灯两个 108 宽镜像 quad；glow 用 preset 104=1 SRC_ALPHA/ONE）。
+4K 回归 MAE 21.831→18.790（atlas+fit）→18.703（+glow）。

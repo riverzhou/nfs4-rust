@@ -1082,3 +1082,42 @@ dump 的 right row 是屏幕右；我们的 right-handed look_at 把符号反了
   不能拿来做发车格位置 —— 前两轮误用 pairfinal_state 得到 4929.29 等只是巧合接近。
 
 4K 官方对比：`bash scripts/stage3_countdown_compare.sh` → **MAE=21.831**。
+
+
+## round 148（按用户原则：只用内存数据/算法对齐）：发车灯从 NFS4MEMJ 的 9 个 draw 重建 → 自测 18.703
+
+> 用户 2026-12-18 指示：**用内存数据和算法对齐验证，不要用图片对齐**——数据对齐
+> 能指出错在哪里，图片对齐很模糊。已写入 AGENTS.md §0.1（高于像素指标）；
+> 本轮起不再做看图扫参数，MAE 仅作回归报告。
+
+### 内存数据（`pairfinal.mfs` frame1455，`journal_extract` 已可导出）
+
+先把 `journal_extract` 的 events.json 补上 `SetHudFitArea` 的 area 字段，读出
+**event 8640: {x:480, y:0, w:2880, h:2160}**（4:3 居中 HUD layer-2 viewport）。
+journal 的灯坐标是 2880 宽局部坐标，渲染到 3840 帧要加 x 偏移 480（renderer 的
+`begin_overlay_layer` 设置 viewport.x=480）。这是此前灯位置不对的原因。
+
+| draw | 内容 | 内存中的精确数值（2880 HUD-fit 局部坐标） |
+|---|---|---|
+| 7394 | 黑底板 | x 1008..1872, y 648..864, colour 0xff000000, 无纹理 |
+| 7395/7397/7399/7401 | 白层，每灯 **2 个 108 宽 quad + 镜像 UV** | lamp i: x=1008+216i, y648..864, 高216；左半 u 0..0.117，右半 u 0.117..0 (v 0.703..0.949)；8 verts/12 idx per draw |
+| 7396/7398/7400/7402 | 染色层，同样左右两半 | u 0.129..0.246 / 镜像 0.246..0.129；同 v；colour 红 0xffff0000（i<3）/ 绿 0xff00ff00（i=3） |
+| 7403 | 第三灯红 glow | x1386..1710, y612..936, colour 0xa0ff0000, uv 0..1, texture slot 21；先 state 104(0x68)=1（preset SRC_ALPHA/ONE） |
+| texture | slot 219 = 256×256 图集（灯 art 两 slice）；slot 21 = 32×32 径向星 | 来自 stage-1 `journal_extract` 的 CPU shadow PNG（gitignored） |
+
+### 实现（`nfs4-engine`）
+
+- `draw_start_lights`：按上表画 base + 4 灯 × (白左/白右/染左/染右) + glow；
+  `ox=(lw - lh*4/3)/2 =480@4K`，坐标 ×lh/2160；用 alpha blend；glow 前设
+  `ALPHA_BLEND_PRESET=1`，之后恢复 0；glow 使用 slot21 的 alpha。
+- `NFS4_START_LIGHT_ATLAS` / `NFS4_START_LIGHT_GLOW`：stage-1 提取的 PNG 路径
+  （**不提交游戏数据**，build/ 下参数化传入）；未设置时保留旧的数字 fallback。
+  `scripts/stage3_countdown_compare.sh` 在文件存在时自动传入。
+- 中途发现的错误（由内存数据纠正，不是看图）：两个 8 顶点 draw 其实是每个灯侧向
+  镜像的两个 108-wide quad；以及 HUD fit viewport 的 x=480 偏移。只画单 quad
+  时是“半圆”，忽略 area 时整块左移 480。
+- `events.json` 现包含 SetHudFitArea.area（phase-1 dump 解析更完整）。
+
+数据侧验收：画出的 8 个 lamp quad 位置/UV/色与 journal 7395..7402 一一对应；
+glow 与 7403 对应；offset 为内存 event 8640 的 480；不再依赖图像阈值判断对错。
+MAE 由 21.831→18.790（仅 atlas+fit）→**18.703**（+glow），仅作回归记录。

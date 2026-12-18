@@ -319,6 +319,17 @@ fn main() -> Result<()> {
             Event::SetTexture(t) => {
                 obj.insert("texture".into(), serde_json::json!(t));
             }
+            Event::SetHudFitArea(r) => {
+                obj.insert(
+                    "area".into(),
+                    match r {
+                        Some(r) => serde_json::json!({
+                            "x": r.x, "y": r.y, "w": r.w, "h": r.h
+                        }),
+                        None => serde_json::Value::Null,
+                    },
+                );
+            }
             _ => {}
         }
         ev_json.push(serde_json::Value::Object(obj));

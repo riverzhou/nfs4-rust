@@ -156,6 +156,30 @@ const RIVAL_TINTS: [u32; 7] = [
     0xFFED_C60D, // Wild 1
 ];
 
+/// Decode an RGBA8 PNG out of the stage-1 `journal_extract` output for the
+/// memory-derived start-light atlas probe (`NFS4_START_LIGHT_ATLAS`).
+fn load_rgba_png(path: &std::path::Path) -> anyhow::Result<(u32, u32, Vec<u8>)> {
+    use anyhow::{bail, Context};
+    let file = std::fs::File::open(path)
+        .with_context(|| format!("opening {}", path.display()))?;
+    let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info()?;
+    let mut buf = vec![0u8; reader
+        .output_buffer_size()
+        .ok_or_else(|| anyhow::anyhow!("PNG output buffer size overflow"))?];
+    let info = reader.next_frame(&mut buf)?;
+    if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
+        bail!(
+            "start-light atlas must be RGBA8, got {:?} {:?}",
+            info.color_type,
+            info.bit_depth
+        );
+    }
+    buf.truncate(info.buffer_size());
+    Ok((info.width, info.height, buf))
+}
+
 /// One widget from a `.MNU` page, laid out in the original 640x480 space.
 struct MenuWidget {
     kind: String,
@@ -337,6 +361,12 @@ pub struct Engine {
     hud: Option<HudTextures>,
     /// Retail dial faces from HUD98.QFS (`400L` speedometer ticks, `400H` tacho).
     dial_art: std::collections::HashMap<String, Texture>,
+    /// Optional countdown start-light atlas loaded from the NFS4MEMJ texture
+    /// extraction (NFS4_START_LIGHT_ATLAS). Its quads/UVs come from the
+    /// journal's last nine draws, so this is a memory-derived alignment probe.
+    start_light_atlas: Option<Texture>,
+    /// Optional red-glow tile (journal slot 21, 32x32) for draw 7403.
+    start_light_glow: Option<Texture>,
     hud_layout: String,
     logical_offset: (u32, u32),
     /// Placeholder until P2 physics drives the HUD (km/h).
@@ -507,6 +537,8 @@ impl Engine {
 
             hud: None,
             dial_art: std::collections::HashMap::new(),
+            start_light_atlas: None,
+            start_light_glow: None,
             hud_layout: "HUD1".into(),
             logical_offset: (0, 0),
             demo_speed_kmh: 0.0,
@@ -3369,7 +3401,12 @@ impl Engine {
             } else {
                 String::new()
             };
-            if !text.is_empty() {
+            // With the memory-journal light atlas enabled the countdown shows
+            // the retail start-light panel (see draw_start_lights); the old
+            // numeric fallback stays for builds without the atlas.
+            let light_panel_ready =
+                self.start_light_atlas.is_some() && self.race.countdown > 0.0;
+            if !text.is_empty() && !light_panel_ready {
                 let tw = self.text_width(&text, scale);
                 self.draw_text(&text, (lw - tw) * 0.5, lh * 0.32, scale, 0xFFFF_D040)?;
             }
@@ -3390,6 +3427,9 @@ impl Engine {
             if self.show_hud {
                 self.draw_hud(lw, lh)?;
                 self.draw_opponent_list(lw, lh)?;
+                if self.start_light_atlas.is_some() && self.race.countdown > 0.0 {
+                    self.draw_start_lights(lw, lh)?;
+                }
             }
         }
 
@@ -3993,6 +4033,39 @@ impl Engine {
                 }
             }
             log::info!("dial art: {} sheets from HUD98.QFS", self.dial_art.len());
+        }
+        // Memory-journal start-light atlas probe: the retail frame's last nine
+        // draws use slot 219 (256x256) with explicit UVs/geometry from NFS4JSTR.
+        // The atlas is the stage-1 `journal_extract` RGBA PNG; without it the
+        // countdown keeps the old numeric fallback.
+        self.start_light_atlas = None;
+        if let Ok(path) = std::env::var("NFS4_START_LIGHT_ATLAS") {
+            match load_rgba_png(std::path::Path::new(&path)) {
+                Ok((w, h, rgba)) => match self.thrash.alloc_texture(w, h, &rgba) {
+                    Ok(tex) => {
+                        self.start_light_atlas = Some(tex);
+                        log::info!("start-light atlas: {w}x{h} from {path}");
+                    }
+                    Err(err) => log::warn!("start-light atlas upload failed: {err:#}"),
+                },
+                Err(err) => log::warn!("start-light atlas {path}: {err:#}"),
+            }
+        }
+        // Journal draw 7403: red glow quad (x=1386..1710, y=612..936 in the
+        // 2880-wide HUD-fit area), vertex colour 0xa0ff0000, uv 0..1, texture
+        // slot 21 (32x32 radial star, stage-1 extract).
+        self.start_light_glow = None;
+        if let Ok(path) = std::env::var("NFS4_START_LIGHT_GLOW") {
+            match load_rgba_png(std::path::Path::new(&path)) {
+                Ok((w, h, rgba)) => match self.thrash.alloc_texture(w, h, &rgba) {
+                    Ok(tex) => {
+                        self.start_light_glow = Some(tex);
+                        log::info!("start-light glow: {w}x{h} from {path}");
+                    }
+                    Err(err) => log::warn!("start-light glow upload failed: {err:#}"),
+                },
+                Err(err) => log::warn!("start-light glow {path}: {err:#}"),
+            }
         }
         // ------------------------------------------------------------------
         // Procedural roadside trees.
@@ -5419,6 +5492,113 @@ impl Engine {
             item.x * hw
         };
         (rx, item.y * h, rw, rh)
+    }
+
+    /// Countdown start-light panel, reconstructed from NFS4MEMJ frame-1455
+    /// draws 7394..7402 (memory, not an image fit):
+    ///
+    /// * 7394: opaque black base quad, x=1008..1872, y=648..864, colour 0xff000000
+    /// * per lamp i=0..3 at x=1008+216*i, w=216, h=216 (each draw is TWO
+    ///   108-wide quads: left slice uses u increasing, right slice mirrors the
+    ///   same slice back, so the atlas crescent composes a full lamp):
+    ///     - 7395/7397/7399/7401: white quads, UV u 0.0..0.117, v 0.703..0.949
+    ///     - 7396/7398/7400/7402: tint quads, UV u 0.129..0.246, same v;
+    ///       red (0xffff0000) for i<3 and green (0xff00ff00) for i=3
+    /// * 7403: red glow quad x=1386..1710, y=612..936, colour 0xa0ff0000,
+    ///   texture slot 21 (not drawn here; separate atlas tile)
+    ///
+    /// Coordinates are 4K (3840x2160) journal values, scaled by lh/2160.
+    /// The atlas is the stage-1 journal_extract texture shadow (slot 219).
+    fn draw_start_lights(&mut self, lw: f32, lh: f32) -> Result<()> {
+        let Some(atlas) = self.start_light_atlas else {
+            return Ok(());
+        };
+        let k = lh / 2160.0;
+        // Journal event 8640 SetHudFitArea = {x:480, y:0, w:2880, h:2160}
+        // (4:3 centred HUD layer-2 viewport; the journal's 1008..1872 coords
+        // are relative to that 2880-wide area). Renderer::begin_overlay_layer
+        // puts the viewport at x=480, so the framebuffer x is 1008+480.
+        let ox = (lw - lh * 4.0 / 3.0) * 0.5;
+        let (x0, y0) = (ox + 1008.0 * k, 648.0 * k);
+        self.thrash.state.depth_test = false;
+        self.thrash.set_texture(None);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+        self.thrash
+            .draw_quad(x0, y0, 864.0 * k, 216.0 * k, [0.0; 4], 0xFF00_0000, [1.0; 4])?;
+        self.thrash.set_texture(Some(atlas));
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+        for i in 0..4 {
+            let x = x0 + 216.0 * k * i as f32;
+            let xm = x + 108.0 * k;
+            // White layer: left slice then the mirrored right slice (indices
+            // 0..3 and 4..7 of journal draws 7395/7397/7399/7401).
+            self.thrash.draw_quad(
+                x,
+                y0,
+                108.0 * k,
+                216.0 * k,
+                [0.0, 0.703, 0.117, 0.949],
+                0xFFFF_FFFF,
+                [1.0; 4],
+            )?;
+            self.thrash.draw_quad(
+                xm,
+                y0,
+                108.0 * k,
+                216.0 * k,
+                [0.117, 0.703, 0.0, 0.949],
+                0xFFFF_FFFF,
+                [1.0; 4],
+            )?;
+            // Tint layer (draws 7396/7398/7400/7402) with the same two-slice layout.
+            let tint = if i == 3 { 0xFF00_FF00 } else { 0xFFFF_0000 };
+            self.thrash.draw_quad(
+                x,
+                y0,
+                108.0 * k,
+                216.0 * k,
+                [0.129, 0.703, 0.246, 0.949],
+                tint,
+                [1.0; 4],
+            )?;
+            self.thrash.draw_quad(
+                xm,
+                y0,
+                108.0 * k,
+                216.0 * k,
+                [0.246, 0.703, 0.129, 0.949],
+                tint,
+                [1.0; 4],
+            )?;
+        }
+        // Last journal draw 7403: the third lamp's red glow overlay. Retail
+        // sets blend preset 104=1 (SRC_ALPHA/ONE coloured) before drawing it;
+        // quad is x 1386..1710, y 612..936 in the 2880-wide HUD-fit area,
+        // colour 0xa0ff0000, texture slot 21, UV 0..1.
+        if let Some(glow) = self.start_light_glow {
+            self.thrash.set_texture(Some(glow));
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 1u32);
+            self.thrash.draw_quad(
+                ox + 1386.0 * k,
+                612.0 * k,
+                324.0 * k,
+                324.0 * k,
+                [0.0, 0.0, 1.0, 1.0],
+                0xA0FF_0000,
+                [1.0; 4],
+            )?;
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
+        }
+        self.thrash.set_texture(None);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+        Ok(())
     }
 
     fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {

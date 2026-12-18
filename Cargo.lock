@@ -567,6 +567,7 @@ dependencies = [
  "nfs4-audio",
  "nfs4-gfx",
  "nfs4-vfs",
+ "png",
  "sdl3",
  "serde",
  "serde_yaml",

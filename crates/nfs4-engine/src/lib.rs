@@ -2526,9 +2526,13 @@ impl Engine {
                     1000.0,
                     [0.588_235_3, 0.588_235_3, 0.784_313_7],
                 );
-                let scaled = |pts: [(f32, f32, f32, f32); 4]| {
-                    pts.map(|(x, y, u, v)| {
-                        Rvx::new(x * k, y * k, 0.0, 1.0, 0xFFFF_FFFF, u, v)
+                // Journal vertices also carry z≈0.99931 and **rhw≈0.000862**
+                // (not 1.0): the tiny rhw is the sky's pseudo-distance, so
+                // 1/|rhw| ≈1160 feeds the exp fog (density 1/255) and produces
+                // the hazy bright panorama seen in the retail frame.
+                let scaled = |pts: [(f32, f32, f32, f32, f32, f32); 4]| {
+                    pts.map(|(x, y, z, rhw, u, v)| {
+                        Rvx::new(x * k, y * k, z, rhw, 0xFFFF_FFFF, u, v)
                     })
                 };
                 let idx = [0u32, 1, 2, 0, 2, 3];
@@ -2536,18 +2540,18 @@ impl Engine {
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
                 self.thrash.set_texture(Some(self.journal_pano[0]));
                 let left = scaled([
-                    (1258.6, 532.6, 0.0, 0.0),
-                    (1852.2, 532.6, 1.0, 0.0),
-                    (1854.6, 943.6, 1.0, 1.0),
-                    (1287.2, 943.6, 0.0, 1.0),
+                    (1258.6, 532.6, 0.999310, 0.000862, 0.0, 0.0),
+                    (1852.2, 532.6, 0.999310, 0.000862, 1.0, 0.0),
+                    (1854.6, 943.6, 0.999334, 0.000832, 1.0, 1.0),
+                    (1287.2, 943.6, 0.999334, 0.000832, 0.0, 1.0),
                 ]);
                 self.thrash.draw_mesh(&left, &idx, [1.0; 4])?;
                 self.thrash.set_texture(Some(self.journal_pano[1]));
                 let right = scaled([
-                    (1846.4, 532.6, 0.0, 0.0),
-                    (2440.0, 532.6, 1.0, 0.0),
-                    (2422.0, 943.6, 1.0, 1.0),
-                    (1854.6, 943.6, 0.0, 1.0),
+                    (1846.4, 532.6, 0.999310, 0.000862, 0.0, 0.0),
+                    (2440.0, 532.6, 0.999310, 0.000862, 1.0, 0.0),
+                    (2422.0, 943.6, 0.999334, 0.000832, 1.0, 1.0),
+                    (1854.6, 943.6, 0.999334, 0.000832, 0.0, 1.0),
                 ]);
                 self.thrash.draw_mesh(&right, &idx, [1.0; 4])?;
                 self.thrash.set_texture(None);

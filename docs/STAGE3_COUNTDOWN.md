@@ -1147,3 +1147,29 @@ MAE 由 21.831→18.790（仅 atlas+fit）→**18.703**（+glow），仅作回�
   契约**（不是坐标/UV）。对照试验：显式 set_fog 也不变。
   → **不能把它当作对齐成果**；默认仍走原 sky 路径（`stage3_countdown_compare.sh`
   不导出这些 env），4K 回归仍 **18.703**。代码留在 env 后供下轮查 state 对齐。
+
+
+### round 150 续：pano 还有 `rhw≈0.000862` / `z≈0.99931` —— 上一条的“fog 无效”是因为 Rvx 构造丢了它们
+
+journal 的 draw 94/95 顶点实际是（不是 rhw=1,z=0 的屏幕 quad）：
+
+```
+x,y = 上述梯形； z = 0.999310 (top) / 0.999334 (bottom)
+rhw = 0.000862 (top) / 0.000832 (bottom)      // w=1/rhw ≈ 1160/1202
+color=0xffffffff， uv = 0..1， 6 indices: 0,1,2,0,2,3
+```
+
+`rhw` 只是 0.000862 → 1/|rhw|≈1160 的伪距离，配 exp fog density 1/255 时
+fog 量 `1-exp(-4.55)≈0.989`，会把深绿山染成雾色。之前 `Rvx::new(...0.0,1.0...)`
+把 z/rhw 归零导致 fog 无效——**不是** state 不对。
+
+把 z/rhw 按 journal 填上后（并恢复 baseline fog）输出更差（pano 区 16.8→73.4），
+原因看 journal `journal_cover` 的同像素深度：
+(2237,633) draw9 z=0.999316、draw47(CLDD) z=0.999251、draw95 z=0.999316
+→ retail 在这片区域**开着深度测试且用这些 z 决定谁盖谁**（CLDD 0.999251 比
+pano 0.999316 更近，会挡住 pano）。我们的 sky pass 是 depth_test=false、z=0，
+所以内存对照无法在引擎里直接复现；必须把 sky 渐变/CLDD/pano 全部按 journal 的
+z 与 depth state 画（下一步）。本轮仍保持关闭（默认 18.703）。
+
+教训：每一条 journal 顶点都要完整读 8 个 f32（x,y,z,rhw,color,specular,u,v），
+不能只取屏幕 x/y/uv；z/rhw 是状态与可见性的一部分。

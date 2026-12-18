@@ -125,3 +125,9 @@ journal shadow alpha）。数据/坐标/纹理都已提取（HDC0/1 α 与 FSH �
 但当前 sky pass state 下输出过暗（pano 区 16.8→25.5）→ 未启用，默认回 18.703。
 下一步：对齐 THRASH fog/alpha blend/sampler state（内存 baseline: fog type4,
 density 1/255, far1000, color .588/.588/.784）。
+
+
+round 150：发现 journal pano 顶点 rhw≈0.000862/z≈0.99931（伪距离≈1160 → exp fog
+显著）；另看同像素覆盖链 draw9 z0.999316 / draw47(CLDD) z0.999251 / draw95
+z0.999316 → retail 天空层用 depth test 决定遮挡。引擎 sky pass depth_test=false、
+z=0，故需将渐变/CLDD/pano 全按 journal z 重做（未启用；默认18.703）。

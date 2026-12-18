@@ -117,6 +117,58 @@ pub fn retail_dot3_many(vectors: &[[f32; 3]], fixed: [f32; 3]) -> Vec<f64> {
     vectors.iter().map(|&v| retail_dot3(v, fixed)).collect()
 }
 
+/// `sub_546E80`: add one fixed vector to every vector in the array.
+pub fn retail_add3_many(vectors: &[[f32; 3]], delta: [f32; 3]) -> Vec<[f32; 3]> {
+    vectors
+        .iter()
+        .map(|v| {
+            [
+                (f64::from(v[0]) + f64::from(delta[0])) as f32,
+                (f64::from(v[1]) + f64::from(delta[1])) as f32,
+                (f64::from(v[2]) + f64::from(delta[2])) as f32,
+            ]
+        })
+        .collect()
+}
+
+/// `sub_546ED0`: subtract one fixed vector from every vector in the array.
+pub fn retail_sub3_many(vectors: &[[f32; 3]], base: [f32; 3]) -> Vec<[f32; 3]> {
+    vectors
+        .iter()
+        .map(|v| {
+            [
+                (f64::from(v[0]) - f64::from(base[0])) as f32,
+                (f64::from(v[1]) - f64::from(base[1])) as f32,
+                (f64::from(v[2]) - f64::from(base[2])) as f32,
+            ]
+        })
+        .collect()
+}
+
+/// `sub_546F20`: scale every vector in the array by one scalar.
+pub fn retail_scale3_many(vectors: &[[f32; 3]], scale: f32) -> Vec<[f32; 3]> {
+    vectors
+        .iter()
+        .map(|v| {
+            [
+                (f64::from(v[0]) * f64::from(scale)) as f32,
+                (f64::from(v[1]) * f64::from(scale)) as f32,
+                (f64::from(v[2]) * f64::from(scale)) as f32,
+            ]
+        })
+        .collect()
+}
+
+/// `sub_547030`: 3D cross product `a × b` in the decompiled operand order:
+/// `x=a1*b2-a2*b1`, `y=a2*b0-a0*b2`, `z=a0*b1-a1*b0`.
+pub fn retail_cross3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        (f64::from(a[1]) * f64::from(b[2]) - f64::from(a[2]) * f64::from(b[1])) as f32,
+        (f64::from(a[2]) * f64::from(b[0]) - f64::from(a[0]) * f64::from(b[2])) as f32,
+        (f64::from(a[0]) * f64::from(b[1]) - f64::from(a[1]) * f64::from(b[0])) as f32,
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,5 +320,48 @@ mod tests {
             assert_eq!(out[i], retail_dot3(vectors[i], fixed));
         }
         assert!(retail_dot3_many(&[], fixed).is_empty());
+    }
+
+    #[test]
+    fn vector_add_sub_scale_helpers_match_per_element_math() {
+        let v = [[1.0f32, 2.0, 3.0], [-4.0, 5.5, 0.0]];
+        let f = [4.0f32, 5.0, 6.0];
+        assert_eq!(
+            retail_add3_many(&v, f),
+            vec![[5.0, 7.0, 9.0], [0.0, 10.5, 6.0]]
+        );
+        assert_eq!(
+            retail_sub3_many(&v, f),
+            vec![[-3.0, -3.0, -3.0], [-8.0, 0.5, -6.0]]
+        );
+        assert_eq!(
+            retail_scale3_many(&v, 2.0),
+            vec![[2.0, 4.0, 6.0], [-8.0, 11.0, 0.0]]
+        );
+        assert!(retail_add3_many(&[], f).is_empty());
+        assert!(retail_sub3_many(&[], f).is_empty());
+        assert!(retail_scale3_many(&[], 2.0).is_empty());
+    }
+
+    #[test]
+    fn cross3_matches_axes_and_pairfinal_right_times_up() {
+        assert_eq!(
+            retail_cross3([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+            [0.0, 0.0, 1.0]
+        );
+        let right = [
+            -0.5862345099449158f32,
+            3.725290298461914e-7,
+            -0.8100292682647705,
+        ];
+        let up = [0.1021728515625, 0.991973876953125, -0.073944091796875];
+        let forward = [0.8035888671875, -0.12615966796875, -0.581573486328125];
+        let cross = retail_cross3(right, up);
+        for i in 0..3 {
+            assert!(
+                (cross[i] - forward[i]).abs() < 1e-3,
+                "index {i}: {cross:?} vs {forward:?}"
+            );
+        }
     }
 }

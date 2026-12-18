@@ -15,6 +15,7 @@ pub mod lighting;
 pub mod projection;
 pub mod render_state;
 pub mod retail_math;
+pub mod retail_misc;
 pub mod scene;
 pub mod sky;
 pub mod standings;

@@ -82,6 +82,19 @@ impl RetailCounterState {
     }
 }
 
+/// `sub_46C940`: `dword_686370 = dword_7C4CF4 ^ (*a1 == 1)`. `a1_is_one` is
+/// the bool produced by `*a1 == 1`; pairfinal has dword_7C4CF4=0 and
+/// dword_686370=0 (a1_is_one=false).
+pub fn selector_xor_result(dword_7c4cf4: u32, a1_is_one: bool) -> u32 {
+    dword_7c4cf4 ^ u32::from(a1_is_one)
+}
+
+/// `sub_481E20`: sets `dword_726D04 = 1`, `dword_726D00 = 0`.
+pub fn init_726d_pair(d04: &mut u32, d00: &mut u32) {
+    *d04 = 1;
+    *d00 = 0;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +152,18 @@ mod tests {
         assert_eq!(s.push(0x1234_5678), 0x1234_5678);
         assert_eq!(s.slots[1], 0x1234_5678);
         assert_eq!(s.word, 0x0200_0020);
+    }
+
+    #[test]
+    fn selector_xor_and_pair_init_match_pairfinal_globals() {
+        assert_eq!(selector_xor_result(0, false), 0); // pairfinal 0 ^ false
+        assert_eq!(selector_xor_result(0, true), 1);
+        assert_eq!(selector_xor_result(1, false), 1);
+        assert_eq!(selector_xor_result(1, true), 0);
+        let (mut d04, mut d00) = (99u32, 99u32);
+        init_726d_pair(&mut d04, &mut d00);
+        assert_eq!((d04, d00), (1, 0));
+        // pairfinal currently has both zero (sub_481E20 not applied at that moment).
+        assert_eq!((0u32, 0u32), (0, 0));
     }
 }

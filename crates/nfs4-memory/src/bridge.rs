@@ -546,6 +546,9 @@ mod tests {
         assert_eq!(blend.len(), 32);
         assert_eq!(blend[17].as_u64(), Some(1));
         assert_eq!(blend.iter().filter(|v| v.as_u64() == Some(1)).count(), 1);
+        assert_eq!(cam["road_node"].as_u64(), Some(1065));
+        assert_eq!(cam["road_node_override"].as_i64(), Some(-1));
+        assert_eq!(cam["kind19_index"].as_u64(), Some(0));
         let overrides: Vec<_> = state.arrays["camera_override_slots"]
             .iter()
             .map(|v| v.as_u64().unwrap())

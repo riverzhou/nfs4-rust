@@ -226,7 +226,7 @@ push flags bit3 时会用 `in.spec` 做 `rgb=min(rgb+spec,1)`（thrash.wgsl）�
 新增 [tools/memory_recon/dump_coverage.py](../tools/memory_recon/dump_coverage.py)，
 `extract_memory_dump.sh` 现在自动生成 `coverage.json` 并纳入 sha 清单 / 不变量断言
 （加入 coverage 后为 231 artifacts；加入二级对象 BIN、AgentBlock/RNG/NFS4INPUT1
-后当前为 **250 artifacts / 6,237,588 B**（含 RacerInfo/CameraPose/input/fog_regions 字段及菜单/环导出），manifest 的 `coverage_bytes_by_class`、
+后当前为 **250 artifacts / 6,237,676 B**（含 RacerInfo/CameraPose/input/fog_regions 字段及菜单/环导出），manifest 的 `coverage_bytes_by_class`、
 `secondary_objects`、`dump_time_rng_state_hex`、`input_drive0_hex` 可复算）。
 
 对 `pairfinal.full.bin`（877,256,704 B，1064 ranges）逐字节做**不相交**分类：
@@ -451,5 +451,9 @@ Rust `nfs4-engine::fog::retail_fog_state` 对齐 `sub_4CA350` 核心插值：
 - 910→90、260→(0xFFC8B464,80)、420→(0xFFC8B464,80)、1066→(0xFF9696C8,50)；
   未命中节点(0/139/461/1087)回到默认(0xFF9696C8,30)。
 
-`sub_43ADC0` 的 road_node 取法尚未接入，所以 `sub_4CA350` 台账仍为 partial：
-插值核心/默认值已对齐，调用方以 road_node 入参注入。
+`sub_43ADC0` 的 road_node 取法已接入：CameraPose 新增 golden 字段 `road_node`
+(+0x78=1065)、`road_node_override` (+0xC8=-1)、`kind19_index` (+0x170=0，inferred)；
+`nfs4-engine::camera_lookup::camera_road_node` 对齐 override 优先/kind19 重定向/
+非负 +200 优先，否则 +120；4 个测试覆盖。slot0 路径通过
+`fog::retail_fog_state_for_camera` 得到 1065→density49，`sub_4CA350` 与 `sub_43ADC0`
+均已 verified。

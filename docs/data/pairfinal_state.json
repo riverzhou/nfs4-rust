@@ -181,6 +181,7 @@
           -0.581573486328125
         ],
         "kind": 2,
+        "kind19_index": 0,
         "lens": 0.0,
         "pitch_offset_turns": 0.0,
         "position": [
@@ -193,6 +194,8 @@
           3.725290298461914e-7,
           -0.8100292682647705
         ],
+        "road_node": 1065,
+        "road_node_override": -1,
         "slot": 0,
         "target0": 6692248,
         "target1": 6692248,

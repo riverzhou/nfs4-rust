@@ -6,6 +6,7 @@
 //! layers work end to end.
 
 pub mod camera;
+pub mod camera_lookup;
 pub mod config;
 pub mod control;
 pub mod fog;

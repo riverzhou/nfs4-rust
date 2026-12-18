@@ -766,6 +766,27 @@ layouts:
         confidence: verified
         evidence: "32-byte gate initialized in sub_43CBA0:89-90; case 2 sets index17=1 (:122); sub_43BF60:35 reads [targetKind] to choose hard cut vs blend; pairfinal index17=1 and all others 0"
 
+      - name: road_node
+        offset: 0x78
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_43AEA0 copies 0x50 bytes from racer+0xF8 here; sub_43ADC0:33 falls back to v6+120 when override<0; pairfinal=1065 equals racer0.road_node"
+
+      - name: road_node_override
+        offset: 0xC8
+        type: i32
+        phase: race
+        confidence: verified
+        evidence: "sub_43ADC0 reads v6+200 as signed int: if >=0 returns it, else returns v6+120; pairfinal=-1 (use copied road_node)"
+
+      - name: kind19_index
+        offset: 0x170
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43ADC0 kind==19 branch indexes dword_660DF0[2* *(v5+368)+slot]; pairfinal=0, name is a hint"
+
   RacerInfo:
     # 8 records at 0x7C4D64, stride 0x70, referenced by racer+0x218.
     # +0x00 is char[16] ASCII (byte-copied to NUL), not char16.

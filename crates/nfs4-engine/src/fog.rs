@@ -8,6 +8,8 @@
 //! `fog.density`. The arithmetic mirrors the x87 float/double casts of the
 //! original before truncating to integer.
 
+use crate::camera_lookup::{camera_road_node, CameraNodeFields};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FogRegion {
     pub start_b: u8,
@@ -93,6 +95,21 @@ pub fn retail_fog_state(
         argb: 0xFF00_0000 | (default_rgb & 0x00FF_FFFF),
         density: default_density,
     }
+}
+
+/// Full `sub_4CA350` call path for one camera slot: first resolve the road
+/// node with `sub_43ADC0` (`camera_road_node`, including override and kind-19
+/// fallback), then run the region interpolation above.
+pub fn retail_fog_state_for_camera(
+    default_rgb: u32,
+    default_density: u32,
+    primary: Option<CameraNodeFields>,
+    override_slot: Option<CameraNodeFields>,
+    kind19_resolved: Option<CameraNodeFields>,
+    regions: &[FogRegion],
+) -> FogState {
+    let road_node = camera_road_node(primary, override_slot, kind19_resolved).unwrap_or(0);
+    retail_fog_state(default_rgb, default_density, road_node, regions)
 }
 
 #[cfg(test)]
@@ -245,6 +262,31 @@ mod tests {
         // Put the disabled record first; the scan must skip it and find region 2.
         regions.insert(0, disabled);
         let s = retail_fog_state(0x0011_2233, 7, 1065, &regions);
+        assert_eq!(
+            s,
+            FogState {
+                argb: 0xFF96_96C8,
+                density: 49
+            }
+        );
+    }
+
+    #[test]
+    fn pairfinal_camera_slot0_resolves_road_node_1065_and_density_49() {
+        let primary = CameraNodeFields {
+            kind: 2,
+            road_node: 1065,
+            road_node_override: -1,
+            kind19_index: 0,
+        };
+        let s = retail_fog_state_for_camera(
+            0x0096_96C8,
+            30,
+            Some(primary),
+            None,
+            None,
+            &pairfinal_regions(),
+        );
         assert_eq!(
             s,
             FogState {

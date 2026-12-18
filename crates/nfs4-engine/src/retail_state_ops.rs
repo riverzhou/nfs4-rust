@@ -520,6 +520,139 @@ pub fn sub_489620(field180: &mut u32, a2: u32) -> u32 {
     old
 }
 
+/// Constant-zero 0x490..0x4A3 functions.
+pub fn sub_4900e0() -> i32 {
+    0
+}
+pub fn sub_4945b0() -> i32 {
+    0
+}
+pub fn sub_496060() -> i32 {
+    0
+}
+pub fn sub_4960c0() -> i32 {
+    0
+}
+pub fn sub_4964b0() -> i32 {
+    0
+}
+pub fn sub_4964d0() -> i32 {
+    0
+}
+pub fn sub_497240() -> i32 {
+    0
+}
+pub fn sub_497280() -> i32 {
+    0
+}
+pub fn sub_4a2650() -> i32 {
+    0
+}
+pub fn sub_4a28d0() -> i32 {
+    0
+}
+pub fn sub_4a31c0() -> i32 {
+    0
+}
+pub fn sub_4a31e0() -> i32 {
+    0
+}
+pub fn sub_4a8000() -> i32 {
+    -3
+}
+
+/// Empty functions in this range.
+pub fn sub_494e30() {}
+pub fn sub_494e80() {}
+pub fn sub_497400() {}
+pub fn sub_497420() {}
+pub fn sub_4a19b0() {}
+pub fn sub_4a3080() {}
+pub fn sub_4a61e0() {}
+pub fn sub_4a6260() {}
+pub fn sub_4a75d0() {}
+pub fn sub_4a7b00() {}
+pub fn sub_4a8080() {}
+pub fn sub_4a80a0() {}
+
+/// `sub_496780`: field116=a2; return 1.
+pub fn sub_496780(field116: &mut u32, a2: u32) -> i32 {
+    *field116 = a2;
+    1
+}
+/// `sub_497480`: dword_5B82F8=-1 and dword_5B82F4=-1.
+pub fn sub_497480(f8: &mut u32, f4: &mut u32) {
+    *f8 = u32::MAX;
+    *f4 = u32::MAX;
+}
+/// `sub_497C40`: constant 10.
+pub fn sub_497c40() -> i32 {
+    10
+}
+/// `sub_49D4B0`: field44=&unk_5B8328; return 0.
+pub fn sub_49d4b0(field44: &mut u32) -> i32 {
+    *field44 = 0x005B_8328;
+    0
+}
+/// `sub_49EA20/49EA30`: store 0/1 into dword_72B5D4.
+pub fn sub_49ea20(g: &mut u32) {
+    *g = 0;
+}
+pub fn sub_49ea30(g: &mut u32) {
+    *g = 1;
+}
+/// `sub_4A06B0`: if dword_7C3C18 != 0 set bit0 of byte+8.
+pub fn sub_4a06b0(flags8: &mut u8, g7c3c18: u32) -> i32 {
+    if g7c3c18 != 0 {
+        *flags8 |= 1;
+    }
+    0
+}
+/// `sub_4A1F30`: field44=&dword_5B876C; return 0.
+pub fn sub_4a1f30(field44: &mut u32) -> i32 {
+    *field44 = 0x005B_876C;
+    0
+}
+/// `sub_4A2110`: ++dword_5B874C; return 9.
+pub fn sub_4a2110(g: &mut u32) -> i32 {
+    *g = g.wrapping_add(1);
+    9
+}
+/// `sub_4A3330`: copy dword_72B980 into 72B82C and 72B830; return 0.
+pub fn sub_4a3330(g82c: &mut u32, g830: &mut u32, value: u32) -> i32 {
+    *g82c = value;
+    *g830 = value;
+    0
+}
+
+/// Eight setters that clear word field+92 and return the object pointer.
+pub fn clear_word92(word92: &mut u16) {
+    *word92 = 0;
+}
+
+/// Selector global dword_7419E4 setters and predicates.
+pub fn sub_4a9fd0(g: &mut u32) {
+    *g = 2;
+}
+pub fn sub_4a9fe0(g: &mut u32) {
+    *g = 1;
+}
+pub fn sub_4a9ff0(g: &mut u32) {
+    *g = 0;
+}
+pub fn sub_4aa000(g: &mut u32) {
+    *g = 3;
+}
+pub fn sub_4aa010(v: u32) -> bool {
+    v == 2
+}
+pub fn sub_4aa030(v: u32) -> bool {
+    v == 1
+}
+pub fn sub_4aa070(v: u32) -> bool {
+    v == 3
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -804,5 +937,78 @@ mod tests {
         assert_eq!(f, 7);
         assert_eq!(sub_489620(&mut f, 9), 7);
         assert_eq!(f, 9);
+    }
+
+    #[test]
+    fn zero_and_empty_stubs_in_490_4a3_range_match_decompilation() {
+        assert_eq!(sub_4900e0(), 0);
+        assert_eq!(sub_4945b0(), 0);
+        assert_eq!(sub_496060(), 0);
+        assert_eq!(sub_4960c0(), 0);
+        assert_eq!(sub_4964b0(), 0);
+        assert_eq!(sub_4964d0(), 0);
+        assert_eq!(sub_497240(), 0);
+        assert_eq!(sub_497280(), 0);
+        assert_eq!(sub_4a2650(), 0);
+        assert_eq!(sub_4a28d0(), 0);
+        assert_eq!(sub_4a31c0(), 0);
+        assert_eq!(sub_4a31e0(), 0);
+        assert_eq!(sub_4a8000(), -3);
+        sub_494e30();
+        sub_494e80();
+        sub_497400();
+        sub_497420();
+        sub_4a19b0();
+        sub_4a3080();
+        sub_4a61e0();
+        sub_4a6260();
+        sub_4a75d0();
+        sub_4a7b00();
+        sub_4a8080();
+        sub_4a80a0();
+        let mut v = 0u32;
+        assert_eq!(sub_496780(&mut v, 0x1234), 1);
+        assert_eq!(v, 0x1234);
+        let (mut a, mut b) = (0u32, 0u32);
+        sub_497480(&mut a, &mut b);
+        assert_eq!((a, b), (u32::MAX, u32::MAX));
+        assert_eq!(sub_497c40(), 10);
+        let mut f = 0u32;
+        assert_eq!(sub_49d4b0(&mut f), 0);
+        assert_eq!(f, 0x005B_8328);
+        sub_49ea30(&mut f);
+        assert_eq!(f, 1);
+        sub_49ea20(&mut f);
+        assert_eq!(f, 0);
+        let mut flags = 0u8;
+        assert_eq!(sub_4a06b0(&mut flags, 0), 0);
+        assert_eq!(flags, 0);
+        assert_eq!(sub_4a06b0(&mut flags, 1), 0);
+        assert_eq!(flags, 1);
+        assert_eq!(sub_4a1f30(&mut f), 0);
+        assert_eq!(f, 0x005B_876C);
+        let mut n = 0xFFFF_FFFFu32;
+        assert_eq!(sub_4a2110(&mut n), 9);
+        assert_eq!(n, 0);
+        let (mut a, mut b) = (0u32, 0u32);
+        assert_eq!(sub_4a3330(&mut a, &mut b, 0x1234), 0);
+        assert_eq!((a, b), (0x1234, 0x1234));
+        let mut w = 0xFFFFu16;
+        clear_word92(&mut w);
+        assert_eq!(w, 0);
+
+        let mut sel = 99u32;
+        sub_4a9fd0(&mut sel);
+        assert_eq!(sel, 2);
+        assert!(sub_4aa010(sel));
+        sub_4a9fe0(&mut sel);
+        assert_eq!(sel, 1);
+        assert!(sub_4aa030(sel));
+        sub_4a9ff0(&mut sel);
+        assert_eq!(sel, 0);
+        assert!(!sub_4aa010(sel) && !sub_4aa030(sel) && !sub_4aa070(sel));
+        sub_4aa000(&mut sel);
+        assert_eq!(sel, 3);
+        assert!(sub_4aa070(sel));
     }
 }

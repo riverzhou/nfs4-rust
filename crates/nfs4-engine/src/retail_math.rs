@@ -60,6 +60,13 @@ pub fn retail_rotation_y_inverse(turns: f32) -> [f32; 9] {
     [c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c]
 }
 
+/// `sub_546D10`: row-major Z rotation with opposite sign
+/// (`[c,s,0; -s,c,0; 0,0,1]`), the transpose/inverse of `retail_rotation_z`.
+pub fn retail_rotation_z_inverse(turns: f32) -> [f32; 9] {
+    let (s, c) = retail_sincos_turns(turns);
+    [c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0]
+}
+
 /// `sub_54B9E0`: row-major 3×3 matrix multiply. The original handles
 /// destination aliasing via stack copies; taking inputs by value preserves
 /// that behavior. Operation order follows the decompiled expression
@@ -102,6 +109,12 @@ pub fn retail_dot3(a: [f32; 3], b: [f32; 3]) -> f64 {
     f64::from(a[2]) * f64::from(b[2])
         + f64::from(a[1]) * f64::from(b[1])
         + f64::from(a[0]) * f64::from(b[0])
+}
+
+/// `sub_5470E0`: for each vector in `vectors`, write dot(vector, fixed) in the
+/// original z/y/x order. `count <= 0` produces no output.
+pub fn retail_dot3_many(vectors: &[[f32; 3]], fixed: [f32; 3]) -> Vec<f64> {
+    vectors.iter().map(|&v| retail_dot3(v, fixed)).collect()
 }
 
 #[cfg(test)]
@@ -207,6 +220,9 @@ mod tests {
             let y = retail_rotation_y(turn);
             let yi = retail_rotation_y_inverse(turn);
             assert_eq!(yi, [y[0], y[3], y[6], y[1], y[4], y[7], y[2], y[5], y[8]]);
+            let z = retail_rotation_z(turn);
+            let zi = retail_rotation_z_inverse(turn);
+            assert_eq!(zi, [z[0], z[3], z[6], z[1], z[4], z[7], z[2], z[5], z[8]]);
         }
     }
 
@@ -240,5 +256,17 @@ mod tests {
         assert!(retail_dot3(right, forward).abs() < 1e-4);
         assert!((retail_dot3(right, right) - 1.0).abs() < 1e-3);
         assert_eq!(retail_dot3([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]), 32.0);
+    }
+
+    #[test]
+    fn dot3_many_matches_individual_dot_products() {
+        let fixed = [0.25f32, -0.5, 2.0];
+        let vectors = [[1.0f32, 2.0, 3.0], [4.0, -1.0, 0.5], [0.0, 0.0, 0.0]];
+        let out = retail_dot3_many(&vectors, fixed);
+        assert_eq!(out.len(), vectors.len());
+        for i in 0..vectors.len() {
+            assert_eq!(out[i], retail_dot3(vectors[i], fixed));
+        }
+        assert!(retail_dot3_many(&[], fixed).is_empty());
     }
 }

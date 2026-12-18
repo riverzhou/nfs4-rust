@@ -827,6 +827,10 @@
 | `sub_4EC610` | a1[0]=0；1024项：a1[i+8193]=i，8i+3=931135616,4=1065352960,6=0；返回1023 | `retail_state_ops35.rs::sub_4ec610` + 同上测试 | a1[8193]=0,[9216]=1023；采样字段正确，ret1023 | verified |
 | `sub_48A8A0` | word100<word98→word100=word98；result=i16(word96)+i16(word98)−1；word100>result→word100=word96+word98−1并返回a1否则返回result | `retail_state_ops35.rs::sub_48a8a0` + `packed_bounds_and_record_init_match_decompile` | 全零→result−1,word100=FFFF,ptr分支；word96=3,98=5→result7,word1005,value分支 | verified |
 | `sub_4F24A0` | 112*a2偏移记录：word46/48/50=dword5C397C/4截断；copy20B到+56；flag82651C==2→dword+40=1；返回偏移 | `retail_state_ops35.rs::sub_4f24a0` + 同上测试 | a2=2,d=100→off224,三word25,复制20B；d=−3→word0；flag2→dword40=1 | verified |
+| `sub_427320` | flag2/3→delta=(new−prev)*32并更新prev，true；否则table[49a1]+20→other，false | `retail_state_ops36.rs::sub_427320` + `delta_prev_and_packed_screen_mapping_match_decompile` | prev[3..6]=(4,5,6),new(5,6,8)→delta(32,32,64)；flag0→other20 | verified |
+| `sub_4C6380` | packet字索引>>16取行；三signed word<<8+row floats*65536取整写out | `retail_state_ops36.rs::sub_4c6380` + 同上测试 | idx1,(3,4,5),row .5→out(33536,33792,34048) | verified |
+| `sub_4DF7D0` | 写14个原子状态常量；返回17156 | `retail_state_ops36.rs::sub_4df7d0` + `atom_state_init_and_list_tail_match_decompile` | d3c260,d5422532,d5822276,d7419972,d7818948,d703844,d5c15620,d6816132,d6c16388,d6416644,d8c16900,d8017156,d8817412,d38=0；ret17156 | verified |
+| `sub_472200` | 沿next-map找next==0的尾节点；返回(head,last) | `retail_state_ops36.rs::sub_472200` + 同上测试 | next[0,2,3,0]：head1→(1,3)；head2→(2,3) | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

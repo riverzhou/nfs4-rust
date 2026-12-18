@@ -71,10 +71,11 @@ def check_plan(path, stream, dl):
         assert (nv, ni) == (len(svs), len(sidx)), (di, nv, ni)
         for k in range(nv):
             q = lines[pos].split(); pos += 1
-            assert len(q) == 7, (di, k, q)
+            assert len(q) == 8, (di, k, q)
             x, y, z, rhw = (f32_from_text(v) for v in q[:4])
-            col = int(q[4]); u, v = f32_from_text(q[5]), f32_from_text(q[6])
+            col = int(q[4]); spec = int(q[5]); u, v = f32_from_text(q[6]), f32_from_text(q[7])
             sx, sy, sz, srhw, scol, _, su, sv = svs[k]
+            assert spec == struct.unpack("<I", struct.pack("<f", svs[k][5]))[0], (di, k, "specular")
             assert struct.pack("<f", x) == struct.pack("<f", sx), (di, k, "x")
             assert struct.pack("<f", y) == struct.pack("<f", sy), (di, k, "y")
             assert struct.pack("<f", z) == struct.pack("<f", sz), (di, k, "z")
@@ -112,10 +113,11 @@ def check_hud_plan(path, stream):
         assert (nv, ni) == (len(svs), len(sidx)), (di, nv, ni)
         for k in range(nv):
             v = lines[pos].split(); pos += 1
-            assert len(v) == 7
+            assert len(v) == 8
             x, y, z, rhw = (f32_from_text(t) for t in v[:4])
-            col = int(v[4]); u, vv = f32_from_text(v[5]), f32_from_text(v[6])
+            col = int(v[4]); spec = int(v[5]); u, vv = f32_from_text(v[6]), f32_from_text(v[7])
             sx, sy, sz, srhw, scol, _, su, sv = svs[k]
+            assert spec == struct.unpack("<I", struct.pack("<f", svs[k][5]))[0], (di, k, "specular")
             assert struct.pack("<f", x) == struct.pack("<f", sx), (di, k, "x")
             assert struct.pack("<f", y) == struct.pack("<f", sy), (di, k, "y")
             assert struct.pack("<f", z) == struct.pack("<f", sz), (di, k, "z")
@@ -151,7 +153,7 @@ def main():
     hud, hs, ht = check_hud_plan(d / "hud_plan.txt", stream)
     print(f"plan check: sky draws={len(sky)} scene_overlay draws={len(sc)} hud draws={hud} "
           f"({hs} SetState + {ht} SetTexture ops == events.json) "
-          "all vertex f32/color/index values bit-exact; slot/state flags match drawlist")
+          "all vertex f32/color/specular/index values bit-exact; slot/state flags match drawlist")
 
 
 if __name__ == "__main__":

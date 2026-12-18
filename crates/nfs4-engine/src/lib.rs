@@ -6173,18 +6173,20 @@ impl Engine {
             for _ in 0..nv {
                 let vl = lines.next().ok_or_else(|| anyhow!("truncated sky plan (vert)"))?;
                 let q: Vec<&str> = vl.split_whitespace().collect();
-                if q.len() < 7 {
+                if q.len() < 8 {
                     bail!("bad sky-plan vertex: {vl}");
                 }
-                verts.push(Rvx::new(
+                let mut v = Rvx::new(
                     q[0].parse()?,
                     q[1].parse()?,
                     q[2].parse()?,
                     q[3].parse()?,
                     q[4].parse::<u32>()?,
-                    q[5].parse()?,
                     q[6].parse()?,
-                ));
+                    q[7].parse()?,
+                );
+                v.specular = q[5].parse::<u32>()?;
+                verts.push(v);
             }
             let il = lines.next().ok_or_else(|| anyhow!("truncated sky plan (idx)"))?;
             let indices: Vec<u32> = il
@@ -6296,18 +6298,20 @@ impl Engine {
                         let vl = lines[pos];
                         pos += 1;
                         let q: Vec<&str> = vl.split_whitespace().collect();
-                        if q.len() < 7 {
+                        if q.len() < 8 {
                             bail!("bad HUD-plan vertex: {vl}");
                         }
-                        verts.push(Rvx::new(
+                        let mut v = Rvx::new(
                             q[0].parse()?,
                             q[1].parse()?,
                             q[2].parse()?,
                             q[3].parse()?,
                             q[4].parse::<u32>()?,
-                            q[5].parse()?,
                             q[6].parse()?,
-                        ));
+                            q[7].parse()?,
+                        );
+                        v.specular = q[5].parse::<u32>()?;
+                        verts.push(v);
                     }
                     if pos >= lines.len() {
                         bail!("truncated HUD-plan index line");

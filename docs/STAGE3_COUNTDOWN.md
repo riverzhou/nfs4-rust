@@ -1516,3 +1516,13 @@ zwrite=1）提前写 depth .977；之后 scene_overlay 才画原顺序更早的 
 - 用 `--frames 1` 渲染与默认 `--frames 2` 逐像素相同（MAE 均 0.5380432）→ 不是多帧
   状态累积；剩余误差在单帧的绘制的确存在。
 - 仍 0.538，未改渲染代码。
+
+
+## round 184：补回 plan vertex 的 specular u32（数据保真；4K 仍 0.538）
+
+three exporters 从 stream v[5] 取 f32 bits 输出为第 6 列；engine 两个 parser
+（sky plan / HUD event plan）读 8 列并填 Rvx.specular；checker 比对 specular bits。
+shader 的 specular 仅在 push flags bit3 时相加（thrash.wgsl `rgb=min(rgb+in.spec,1)`）；
+本帧计划 draw 的 flag 未启用，因此像素逐 bit 相同（MAE 仍 0.538043200969696），
+但之前 plan 把该字段清0是数据丢失，现在 round-trip 保真。
+extraction：230 artifacts / 5,842,503 B。

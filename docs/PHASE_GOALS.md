@@ -290,3 +290,7 @@ round 182：核对 HUD hardcoded snapshot 与 drawlist state75 19/19 全等（21
 
 round 183：排除 specular（HUD 三 draw 全0）与多帧状态累积（frames1/2 相同
 0.5380432）两个残差假设。
+
+
+round 184：三个 plan 顶点补回 Rvx.specular u32（shader flags bit3 使用）；checker
+比对 bits；extraction 230 artifacts / 5,842,503 B；4K 仍0.538（该帧 flag 未用）。

@@ -10,7 +10,7 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
      build/recon/extracted/pairfinal_phase1
 ```
 
-实际跑通结果：**230 个产物、5,767,666 B**（不含 877 MB 输入 dump；scene_overlay 全部 4882 条，顶点按 f32 可往返精度输出），
+实际跑通结果：**230 个产物、5,842,503 B**（不含 877 MB 输入 dump；scene_overlay 全部 4882 条，plan 顶点含 specular，按 f32 可往返精度输出），
 `extract_manifest.json` 记录输入 sha256、每个产物 sha256/字节数以及关键计数：
 1064 ranges、114 modules、44 scalars、8 racers、8684 events、7404 draws、
 25,404 verts、29,700 indices、220 张纹理 PNG、stream.bin 1,109,456 B。
@@ -203,3 +203,16 @@ x,y,z,rhw,u,v f32 位相等、颜色相等、indices 逐个相等，并断言 or
 - fog == bool(state21)，density == state14，address == state13，blend preset == state104
 覆盖 sky_plan 100 draws 与 scene_overlay 4882 draws。输出：
 `... all vertex f32/color/index values bit-exact; slot/state flags match drawlist`。
+
+
+## round 184：plan 顶点补回 Rvx.specular 字段（u32 位级）
+
+此前 sky_plan/hud_plan/scene_overlay 的 vertex line 只有 7 列 (x y z rhw color u v)，
+`Rvx::new` 把 `specular` 置 0，等于丢掉了 stream.bin 的第 6 个 u32。shader 在
+push flags bit3 时会用 `in.spec` 做 `rgb=min(rgb+spec,1)`（thrash.wgsl），所以补回：
+- 三个 exporter 每个 vertex 增加 specular u32（float bits）。
+- 引擎 `parse_sky_plan` / `load_journal_hud_plan` 解析 8 列并赋 `v.specular`。
+- `journal_plan_check.py` 逐顶点比较 specular bits == stream.bin 原值。
+- 重生成三个 plan，extraction → **230 artifacts / 5,842,503 B**；官方 stage3 4K
+  仍 **0.538043200969696**（当前覆盖 draw 的 shader flag 未启用 bit3，故 pixel 不变，
+  但数据不再丢字段）。

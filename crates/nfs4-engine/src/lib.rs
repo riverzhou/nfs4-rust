@@ -6320,7 +6320,22 @@ impl Engine {
                 self.thrash.draw_mesh(&verts, idx, [1.0; 4])?;
             }
         }
+        // Journal draw 0 also has black bands: top (0,0)-(3840,120) and bottom
+        // (0,2040)-(3840,2160), colour 0xff000000. The engine scene still
+        // overdraws the top band with terrain, so re-apply the top band here
+        // after the scene (memory vertex rect, not an image fit).
         self.thrash.set_texture(None);
+        self.thrash.state.depth_test = false;
+        let bw = lh * 16.0 / 9.0;
+        self.thrash.draw_quad(
+            0.0,
+            0.0,
+            bw,
+            120.0 * k,
+            [0.0; 4],
+            0xFF00_0000,
+            [1.0; 4],
+        )?;
         self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
         Ok(())
     }

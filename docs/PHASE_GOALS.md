@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 10.125**（3840×2160；+ journal sky/HUD plans + state snapshot + journal TRF + all 28 slot122 OVR draws）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 9.044**（3840×2160；+ journal plans + TRF + 28 OVR + draw0 top black band after scene）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -192,3 +192,7 @@ round 162：按 journal 补 draw1130（slot122，6拍点 overlay，z .897-.922�
 
 round 163：把 slot122 OVR 场景 draw 从 1 条扩到全部 28 条（draw1120..1147，
 精确 journal Rvx）→ 4K 11.968→10.125。
+
+
+round 164：journal draw0 的 top black band y0..120（x0..3840, 0xff000000）被
+engine 地形 overdraw，场景后重贴（精确 journal 矩形）→ 4K 10.125→9.044。

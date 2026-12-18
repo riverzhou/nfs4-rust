@@ -1359,3 +1359,14 @@ slot122 且 <6989 的 28 条 scene draw 全部生成 `JOURNAL_OVR_DRAWS`
 depth1/zwrite1/blend1/fog density1/255/gamma）。
 4K 回归 **11.968 → 10.125**。这 28 条是运行时 OVR 场景层，不是 FRD 普通多边形；
 当前是内存记录级对齐，生成算法仍待反推。
+
+
+## round 164：journal draw 0 的顶部黑带（0..120）被 engine 地形 overdraw → 场景后重贴 → **9.044**
+
+高误差采样显示 y≈60 的一整行（x900..3200）误差 ~47：journal 最上层覆盖是
+**draw 0**（全屏黑色 0xff000000 + 上下两条 band），gold top 是 (0,0,1)；
+engine 却是 (39,42,60)（地形在 sky plan 之后 overdraw 了这条带）。draw 0 的顶点
+明确给出 top band 矩形 `(0,0)-(3840,0)-(3840,120)-(0,120)`（16 verts/24 idx，
+其中两个 quad 重复顶点构成全屏；另有 bottom band y2040..2160）。
+`draw_journal_trf`（场景后、HUD 前）在 TRF/OVR 之后按 journal 矩形画
+顶部 120px 黑带（depth_test=false, colour 0xff000000）。4K **10.125→9.044**。

@@ -764,6 +764,15 @@
 | `sub_4E6BD0` | 240项stride12表找最后一个field0==0→偏移12*i否则None | `retail_state_ops27.rs::sub_4e6bd0` + 同上测试 | idx5/200清零→Some(2400)；再改→Some(60) | verified |
 | `sub_52C700` | 非null且magic==1297241171→*a2=*a3=a1返回0；否则1 | `retail_state_ops27.rs::sub_52c700` + 同上测试 | None→1；magic0→1；magic1297241171/ptr7→0且out(7,7) | verified |
 | `sub_4CEED0` | 从字节偏移160*a1+32*a2复制4个dword；返回32*a2 | `retail_state_ops27.rs::sub_4ceed0` + 同上测试 | a1=2,a2=3→ret96；src[104]=11,src[107]=44→out[11,0,0,44] | verified |
+| `sub_4DF660` | repeat latch：now=ring[853B68&31]，prev=ring[(byte−1)&31]；bit缺失→0；now==prev且counter<=a2→counter++并0；否则→1,counter0 | `retail_state_ops28.rs::sub_4df660` + `repeat_latch_threshold_and_scaled_read_match_decompile` | 4组：present now!=prev→1/c0；now==prev→0/c1；counter1>a2→1/c0；缺bit→0 | verified |
+| `sub_497380` | byte11>=0时 while(*a2>0.1){counter++;*a2+=-0.1}; counter%=16；返回0 | `retail_state_ops28.rs::sub_497380` + 同上测试 | value.35/c0→c3,value≈.05；c15→2；byte−1→不变 | verified |
+| `sub_4C18C0` | d661A70<=d7C4D24选field412否则1084；abs后*2.24 f32→double | `retail_state_ops28.rs::sub_4c18c0` + 同上测试 | -2→f64(2.0f32*2.24f32)；-3→f64(3.0f32*2.24f32) | verified |
+| `sub_494860` | 32项stride17表找首field0==0→偏移17*i否则None | `retail_state_ops28.rs::sub_494860` + `slot_copy_state_init_chain_and_address_select_match_decompile` | idx5清0→Some85；全1→None | verified |
+| `sub_492560` | 复制19 dwords a4→a0；旧a0[0]非0作为选中指针否则default；返回(18,selected) | `retail_state_ops28.rs::sub_492560` + 同上测试 | old0=55→(18,55)；old0=0→(18,0xCAFE) | verified |
+| `sub_47DC20` | 9个47DC20全局初始化；flag非0还清2个；返回5 | `retail_state_ops28.rs::sub_47dc20` + 同上测试 | 输出(0,0,0,0,0,1,5,1,MAX) | verified |
+| `sub_431B20` | 从next[start]起沿next链计数 | `retail_state_ops28.rs::sub_431b20` + 同上测试 | next[1,2,0,0]：start0→2；start2→0 | verified |
+| `sub_4CEE80` | a1==2→0x7C3E28否则0x7C3D68+96*(flag==1?a1+1:a1) | `retail_state_ops28.rs::sub_4cee80` + 同上测试 | a1=2→3E28；a1=0/flag1→3DC8；flag0→3D68 | verified |
+| `sub_4C30E0` | true except a1=7,8,9 | `retail_state_ops28.rs::sub_4c30e0` + 同上测试 | 0→true；7/8/9→false；10→true | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

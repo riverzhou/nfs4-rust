@@ -10050,8 +10050,12 @@ fn add_road_surface(
     let mut indices: Vec<u32> = Vec::new();
     let half = 6.0f32;
     let mut seg = 0u32;
+    let fill_all = std::env::var("NFS4_ROAD_RIBBON_ALL").is_ok();
     for i in 1..vroad.len() {
-        if arc[i] < min_arc || arc[i] > max_arc || covered[i] || covered[i - 1] {
+        if arc[i] < min_arc
+            || arc[i] > max_arc
+            || (!fill_all && (covered[i] || covered[i - 1]))
+        {
             continue;
         }
         let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);

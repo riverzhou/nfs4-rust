@@ -176,9 +176,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   ZR01 asphalt procedural层，而不是让WEL4/白ribbon充当底层路面。
 - ribbon纹理候选改为tr:151后，ZR01从4→602 triangles(batch671旧FRD+batch673新ribbon)，
   screen_z[0.713396,1.040621], world_y[-0.533,38.075]；但full-grid/interior/probe
-  指标逐项不变（interior一致率0.975694、probe仍WEL4 line6495/6500）。因为ribbon只补
-  covered=false的28%缺口，而retail procedural ZR01有160 scene draws覆盖全路（含probe所在
-  的covered区）。下一步必须恢复retail的procedural road覆盖/生成规则，仅换纹理不够。
+  指标逐项不变。**更正**：直接原因不是covered条件，而是默认MARK_START/END=0/4000
+  不包含start_s=4908.15的起跑格（HILLS total≈5018）。新增env-gated `NFS4_ROAD_RIBBON_ALL`
+  忽略covered，仍0..4000时ribbon3464 verts指标照旧；设0..6000后ribbon4344 verts，
+  interior counts/一致率相同、z差mean0.165918，WEL4 top 121→115、SHDB17→15、
+  新ZR01 top7点(mean0.06668)；probe新增ZR01 line8421 z0.920983但top仍WEL4 z0.888541。
+  我们的ZR01 ribbon比journal ZR01 z0.517远0.40。下一步：修正默认arc窗口覆盖HILLS全段，
+  并用memory对齐retail procedural ZR01的road sample世界坐标/深度/宽度。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

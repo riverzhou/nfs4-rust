@@ -1737,11 +1737,22 @@ python tools/memory_recon/rvx_compare.py \
     [0.713396,1.040621]、world_y[-0.53329,38.075352]；日志仍有一个其它batch的
     missing ["white"]。但 full-grid / interior / probe 指标与改前**逐项相同**：
     interior both245/neither36/journal_only7、一致率0.975694、z差mean0.165997，
-    probe仍只有WEL4 line6495/6500。原因：`add_road_surface` 只为 `covered=false`
-    的28%缺口生成条带，而 probe 位于引擎认为 covered=true 的区段；retail 的
-    procedural ZR01有160个scene draws遍布整条路，远比“缺口补丁”规则更广。
-    → 仅换纹理不够；必须从逆向恢复 retail procedural road 的覆盖/生成规则
-    （不能只在WEL4缺口里补）。
+    probe仍只有WEL4 line6495/6500。
+  - **更正上述“covered=true所以ribbon跳过”的解释（实测arc范围才是直接原因）**：
+    默认 `NFS4_MARK_START/MARK_END=0/4000`，而 state_bridge_grid 的 start_s=4908.15
+    （HILLS total arc≈5018）→ **生成 ribbon/road markings 的 arc 窗口根本不包含
+    起跑格**。加 `NFS4_ROAD_RIBBON_ALL=1`（本轮新增env-gated诊断：忽略 covered
+    条件）但仍默认0..4000时 ribbon +3464 verts，指标仍与改前完全相同；
+    再加 `NFS4_MARK_START=0 NFS4_MARK_END=6000` 后 ribbon +**4344 verts**，
+    interior counts不变(245/36/7)、一致率0.975694、z差mean0.165918/max0.383351；
+    engine顶层batch分布 WEL4 121→**115**、SHDB 17→15、新出现 **ZR01 top 7点
+    (mean0.06668,max0.111067)**；probe(560,1928.57) engine hits变为
+    WEL4 line6495 z0.888541、line6500 z0.891624、**ZR01 line8421 z0.920983**。
+    但 top 仍为 WEL4（z更小=更近），我们的ZR01 ribbon z0.921反而比journal ZR01
+    (draw1177 texture192 z0.517)远0.40 → 几何/深度仍不匹配，不是换纹理或覆盖开关即可。
+    → 下一优先级：1) 默认arc窗口须覆盖整条HILLS（start4908被漏掉）；
+    2) 用 memory 对齐retail procedural ZR01的road sample世界坐标/深度/宽度，
+    当前 vroad-sweep ribbon 在起点附近太远。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

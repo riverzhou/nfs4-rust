@@ -1449,3 +1449,16 @@ HUD plan 的 sprite 带 alpha 混合，会在 engine 自己的旧表盘上再合
   (333,412) 等；部分 topmost 仍是非通用 state 的 scene draw（未导出）。
 下一步：查 TRF/overlay path 的 alpha blend state（为何 alpha 未起效）以及非通用 state
 scene draw 的逐类 state 差异（drawlist state 表）。
+
+
+## round 171：尝试“全场景 event plan 重放”替代 overlay plan — 结果 3.761，比 0.550 差，已回滚
+
+思路：从 events 0..8043 导出 NFS4EVENTPLAN1（6989 DrawMesh + 567 SetState + 479
+SetTexture，含首 draw state 快照；**8054 ops / 37,847 行 / 1,813,802 B**），想覆盖
+非通用 state 的 scene draw（例如 draw1256 这类 depth/blend 不同）。实现：
+`NFS4_JOURNAL_SCENE_PLAN` 经现有 HUD event-plan 解析，在 engine 场景后 apply；
+state kind 改为 `memjournal::state_from_kind`；有 scene plan 时不再用旧的
+scene_overlay/TRF overlay。结果 4K MAE **3.761**，显著劣于逐层 overlay 的 0.550；
+在 apply 前 `clear_depth_rect` 仍 3.761（无变化）。推断可能少了原事件流中的
+ClearWindow/SetLogicalRect 等初始化或与 engine 帧背景/深度初值交互，未继续。
+全部实验改动已 `git restore`，重跑官方 stage3 = **0.550** 不变。

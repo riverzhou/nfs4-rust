@@ -672,6 +672,21 @@
 | `sub_4337D0` | projection depth range clamp+g3c=1/(g34−g30)+g40=±1；返回a3 | `retail_state_ops16.rs::sub_4337d0` + 同上测试 | (1,2,3,4,a2=4)→g30=8,g34=12,g3c=.25,g40=1,ret77；第二组g34=3,g40=−1 | verified |
 | `sub_4392D0` | a1==a2或a2在table[378*a1+370..+378]→true | `retail_state_ops16.rs::sub_4392d0` + 同上测试 | slot378+370+7=0x1234→true；a1=5,a2=5→true；0x5555→false | verified |
 | `sub_439350` | 初始化80B记录：d0=a1,d1=a1>>3，其余指定索引清0 | `retail_state_ops16.rs::sub_439350` + 同上测试 | a1=0x100→(0x100,0x20)，索引[17,5,6,7,8,15,16,18,19]=0；rec[2]保持9 | verified |
+| `sub_45ED90` | 写记录字段6=200,7=64,50=440,51=380,53=200,54=64,55=415,56=207,57=29,58=29 | `retail_state_ops17.rs::sub_45ed90` + `record_layouts_and_slot_alloc_match_decompile` | 10字段逐项断言 | verified |
+| `sub_463C10` | flag==1→19=0,20=0,21=640,22=480；else19=50,20=0,21=1,22=1；返回0 | `retail_state_ops17.rs::sub_463c10` + 同上测试 | 两分支预设逐项 | verified |
+| `sub_463DB0` | 在10槽stride3表找空槽写入a1/a2返回0，满则-1 | `retail_state_ops17.rs::sub_463db0` + 同上测试 | 空slot idx2→act[6]=1,f10=7,f14=8；满→-1 | verified |
+| `sub_475870` | dword字节反转并返回 | `retail_state_ops17.rs::sub_475870` + 同上测试 | 0x11223344→0x44332211 | verified |
+| `sub_476E60` | 200项byte[4*i]!=-1计数 | `retail_state_ops17.rs::sub_476e60` + 同上测试 | bytes[0]=0,bytes[4]=1其余FF→2 | verified |
+| `sub_479F10` | i<d7C471C→word450=i+2465,word7EC=1,d80c=-15041429，否则word7EC=0；返回15 | `retail_state_ops17.rs::sub_479f10` + 同上测试 | 阈值3：(0,1,2)填2465..2467；idx3→(0,0)；d80c0=0xFF1A7C6B | verified |
+| `sub_47C200` | 非null非空且至少一个非空格字节→1否则0 | `retail_state_ops17.rs::sub_47c200` + `strings_keys_draw_inits_time_phases_and_clamps_match_decompile` | None/""/"   "→0；"  x "→1 | verified |
+| `sub_481F00` | byte726D08!=0时：<27→a1==13(0/1)；==27→3；==32→2 | `retail_state_ops17.rs::sub_481f00` + 同上测试 | 13→1,26→0,27→3,32→2,33→0；flag0→0 | verified |
+| `sub_482030` | 初draw状态：bfc=a1,c00=a2,c9c0=0,c14=6,byteC10=1；返回0x100\|(u8)a2 | `retail_state_ops17.rs::sub_482030` + 同上测试 | (0x1111,0x22)→ret0x122,state正确 | verified |
+| `sub_482070` | 初draw状态：c04=a1,c0c=a2,c08=a3,c9c0=0,c14=7,byteC10=1；返回0x100\|(u8)a3 | `retail_state_ops17.rs::sub_482070` + 同上测试 | (0x3333,0x4444,0x55)→ret0x155 | verified |
+| `sub_4831A0` | 若now>=next则phase=(phase+8)%512；next=now+5-(now-next0)%5；返回result | `retail_state_ops17.rs::sub_4831a0` + 同上测试 | now99<100→99不变；now100→105,phase8 | verified |
+| `sub_4AB5B0` | 同phase_advance但另一个全局next/phase | `retail_state_ops17.rs::sub_4ab5b0` + 同上测试 | now107,next105,phase8→110,phase16 | verified |
+| `sub_4B7CF0` | now!=field220→field212=clamp(field212+16,0..255)；返回==255 | `retail_state_ops17.rs::sub_4b7cf0` + 同上测试 | 240→255,true,field220=now；负→0,false | verified |
+| `sub_4B7D70` | 同上但field212−16 | `retail_state_ops17.rs::sub_4b7d70` + 同上测试 | 255→239,false | verified |
+| `sub_4A4470` | 0..=2中两个数组对应项低7均0x7F的计数 | `retail_state_ops17.rs::sub_4a4470` + 同上测试 | a=[7F,0,17F],b全7F→2 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

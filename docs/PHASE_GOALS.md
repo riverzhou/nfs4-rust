@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 25.414**（3840×2160；CPU clip + pitch=-7.2477° + HUD 黑栏 + hud_43/list_rows/best_lap）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 24.618**（3840×2160；CPU clip + pitch=-7.2477° + HUD 黑栏 + hud_43/list_rows/best_lap + sky_mode retail）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -98,3 +98,8 @@ round 144：补上 retail 3 张 4K 帧都有的 HUD 黑色底栏（y≥lh*17/18�
 round 145：state_bridge_grid 配置启用 `render.hud_43: true`（POSITION 面板改 4:3
 anchored，25.852→25.577），并加 dump 帧名单 `debug.list_rows` + `best_lap_s
 93.1875`（1:33.18 行出现）→ 4K MAE **25.414**。
+
+
+round 146：pitch 修好后重新启用 `render.sky_mode: retail`（sub_4C9C30 8 档渐变），
+4K MAE **25.414→24.618**；span×curve 扫描里默认 span 0.35 最优。
+另记录了 start-light 的 journal slot219 图集 UV/几何坐标。

@@ -1022,3 +1022,21 @@ journal slot 219（start-light 用的 256 图集，灯切片 UV u 0..0.246 / v 0
 比 RGB MAE，最佳是 HUD98.QFS 第 0 项 `4444`，**MAE 27.1**（远大于同纹理候选
 的 <5）→ 不是可直接加载的原图；slot219 可能是合成/变换后的 HUD 图集，来源仍
 UNKNOWN。发车灯 art 暂不能无据地接入。
+
+
+## round 146：pitch 修正后重新启用 `sky_mode: retail` → MAE 25.414 → **24.618**
+
+pitch 修好后，天空不再被错机位的植被挡住，sub_4C9C30 的 8 段天空渐变重新
+有意义。在 `configs/state_bridge_grid.yaml` 加 `render.sky_mode: retail`
+（代码路径 NFS4_SKY_MODE=retail：h rzSkyTopColor → sky4 8 档渐变 + cloud
+quads；不是 flat 4-band）。4K MAE **25.414→24.618**。
+
+- A/B（4K）：flat bands 25.414；retail 模式 **24.618**。
+- 对 retail 模式做 span × curve：span 0.25/0.35/0.5/0.7/1.0 得
+  24.662 / **24.618** / 24.872 / 24.876 / 24.852；curve 1.0..2.5 在本实现里
+  结果不变（p 的 pow 对值无影响）。默认 span 0.35 即最优 → 只加 `sky_mode`。
+- 分带 y360 中央从 61→29.9/40.9，右下 77.5→56.4；y720 中央 104→109/102 略差（HUD 区域）。
+- 新发现备忘：4K 帧的 start-light 用的是 journal slot219 的 256×256 图集，
+  灯 4×2 quads 的 UV 是 u 0..0.117 与 0.129..0.246、v 0.703..0.949，
+  几何 x=1008+216i, y=648..864（4K），底层 quad 颜色 0xffffffff/0xffff0000/
+  0xff00ff00。要真实还原灯 art 还需找到该图集的原图/合成来源（331 QFS 扫描已否定直接来源）。

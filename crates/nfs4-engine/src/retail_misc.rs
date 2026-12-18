@@ -95,6 +95,16 @@ pub fn init_726d_pair(d04: &mut u32, d00: &mut u32) {
     *d00 = 0;
 }
 
+/// `sub_469530` / `sub_469550`: empty functions (decompiled body is just `;`).
+pub fn noop_469530() {}
+pub fn noop_469550() {}
+
+/// `sub_4EFE80`: clear `dword_823C98` and `dword_823C94`.
+pub fn clear_823c94_98(d94: &mut u32, d98: &mut u32) {
+    *d98 = 0;
+    *d94 = 0;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,5 +175,17 @@ mod tests {
         assert_eq!((d04, d00), (1, 0));
         // pairfinal currently has both zero (sub_481E20 not applied at that moment).
         assert_eq!((0u32, 0u32), (0, 0));
+    }
+
+    #[test]
+    fn noops_and_clear_823c_pair_match_decompiled_effects() {
+        noop_469530();
+        noop_469550();
+        // pairfinal reads 0x05F7C4D4 at 823C94 and 0x05F4B40C at 823C98
+        // before this startup-only clearing helper runs.
+        let mut d94 = 0x05F7_C4D4u32;
+        let mut d98 = 0x05F4_B40Cu32;
+        clear_823c94_98(&mut d94, &mut d98);
+        assert_eq!((d94, d98), (0, 0));
     }
 }

@@ -95,6 +95,31 @@ pub fn retail_init_lighting(state: &mut LightingGlobals) -> i32 {
     -1_082_130_432
 }
 
+/// `sub_4F0370`: derive the lighting colours/tiers from a packed RGB value
+/// `a1 = R<<16 | G<<8 | B` (the high byte of color0/color1 is preserved).
+/// Returns `split_b` (the original returns dword_823CA8).
+pub fn retail_color_from_packed_rgb(state: &mut LightingGlobals, a1: u32) -> u32 {
+    let v1 = (a1 >> 16) & 0xFF;
+    let v2 = (a1 >> 8) & 0xFF;
+    let v3 = a1 & 0xFF;
+    state.split_r = v1 / 3;
+    state.split_g = v2 / 3;
+    state.split_b = v3 >> 1;
+    state.level0 = (2 * v1).min(255);
+    state.level1 = (2 * v2).min(255);
+    state.level2 = (2 * v3).min(255);
+    state.level3 = state.level0 - state.split_r;
+    state.level4 = state.level1 - state.split_g;
+    state.level5 = state.level2 - state.split_b;
+    state.color0 = (state.color0 & 0xFF00_0000) | v3 | (v1 << 16) | (v2 << 8);
+    state.color1 =
+        (state.color1 & 0xFF00_0000) | state.split_b | (state.split_r << 16) | (state.split_g << 8);
+    state.sky0 = v1;
+    state.sky1 = v2;
+    state.sky2 = v3;
+    state.split_b
+}
+
 /// `sub_4F0190`: store `(a1 != 0)` as a BOOL.
 pub fn set_nonzero_flag(state: &mut LightingGlobals, a1: u32) -> u32 {
     let result = u32::from(a1 != 0);
@@ -208,5 +233,27 @@ mod tests {
         assert_eq!(g.flag_a, 0);
         assert_eq!(g.color3, 0xFF00_0000);
         assert_eq!(g.alpha_word, 0x3F00_0000);
+    }
+
+    #[test]
+    fn sub_4f0370_packed_rgb_matches_pairfinal_derived_globals() {
+        // pairfinal sky0/1/2 = 0xA0/0xA9/0xEF => a1=0x00A0A9EF.
+        let mut g = LightingGlobals {
+            color0: 0xFF00_0000,
+            color1: 0xFF00_0000,
+            ..Default::default()
+        };
+        assert_eq!(retail_color_from_packed_rgb(&mut g, 0x00A0_A9EF), 119);
+        assert_eq!((g.sky0, g.sky1, g.sky2), (0xA0, 0xA9, 0xEF));
+        assert_eq!((g.split_r, g.split_g, g.split_b), (53, 56, 119));
+        assert_eq!(
+            (g.level0, g.level1, g.level2, g.level3, g.level4, g.level5),
+            (255, 255, 255, 202, 199, 136)
+        );
+        assert_eq!(g.color0, 0xFFA0_A9EF);
+        assert_eq!(g.color1, 0xFF35_3877);
+        // pairfinal's target globals match these 11 derived values; the
+        // 823CA0/A4/A8 split words are later overwritten by another function.
+        assert_eq!(g.color1, 0xFF35_3877);
     }
 }

@@ -286,3 +286,7 @@ round 180：plan checker 增加 sky/scene 的 texture slot 与 fog/density/addre
 
 round 182：核对 HUD hardcoded snapshot 与 drawlist state75 19/19 全等（21=0 fog off,
 106=0 zwrite off,104=0）；解释了 round174 开 fog 为何变差。仍0.538。
+
+
+round 183：排除 specular（HUD 三 draw 全0）与多帧状态累积（frames1/2 相同
+0.5380432）两个残差假设。

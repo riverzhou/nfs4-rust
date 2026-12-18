@@ -1506,3 +1506,13 @@ zwrite=1）提前写 depth .977；之后 scene_overlay 才画原顺序更早的 
 `0x3f7b9dcf` f32 → **19/19 全等**。特别注意 state75 是 `21=0`（fog disabled）、
 `106=0`（depth write off）、`4=0`（depth test off）、`104=0`（blend preset 0），
 所以 round174 尝试给 HUD 开启 baseline fog(2,1/255) 是错的方向（变差0.574）。
+
+
+## round 183：残差排查 — specular 字段与多帧状态累积均排除
+
+- 怀疑 plan 解析丢了 Rvx 第 6 字段 specular：查 stream.bin 的 25,404 个顶点，
+  HUD draw6989/7007/7078（333,412 覆盖链）specular 全为 0；其余 scene 顶点大量
+  NaN/极小值（似联合数据），非 HUD 残差原因。
+- 用 `--frames 1` 渲染与默认 `--frames 2` 逐像素相同（MAE 均 0.5380432）→ 不是多帧
+  状态累积；剩余误差在单帧的绘制的确存在。
+- 仍 0.538，未改渲染代码。

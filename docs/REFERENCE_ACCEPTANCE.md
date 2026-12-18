@@ -1787,3 +1787,17 @@ build/                      187 MB（仅必要参考数据）
 
 **净效果**：判据②（整帧）改善 0.375，判据①（子系统）略差 0.17。
 **取了整帧，并在此记录取舍。**
+
+
+## round 176 — 参考核对记录（重标定后）
+
+- 重跑 `bash scripts/check_memory_replay.sh`：**PASS pairfinal/gstatecheck/gstatecheck2，
+  MAE 0 / max 0 / rgb_exact=True，pass=3 fail=0 skip=0**（memory-verified shader 的
+  权威 oracle 仍全绿）。
+- `bash scripts/check_reference_metrics.sh`（2730×1536，2 帧）：s1_road 55.326、
+  s2_tunnel 46.500、hud_start 48.238；这三个是 **drift guard**，只能防静默回归，
+  不等于“达到参考图观感”。旧 21.16/19.15/19.82 是旧 shader 数字，已作废。
+- 当前 4K countdown vs pairfinal Vulkan present = MAE **0.538**（engine path：
+  memory sky/HUD plan + ordered common-state scene_overlay；见 STAGE3_COUNTDOWN）。
+- 未决：逐项参考图观感（R/T/H 表）没有因重标定而自动通过；旧 JPEG 与 memory
+  shader 的差异必须保留为已知限制，不能回退 2d5a305。

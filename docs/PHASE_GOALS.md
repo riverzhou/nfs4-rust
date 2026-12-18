@@ -245,3 +245,8 @@ round 174：draw_journal_trf 开头显式 cull=0 对齐 baseline（MAE仍0.538�
 round 175（阶段4开始）：运行 check_reference_metrics.sh 得旧期望全部 DRIFT
 （s1 55.326 vs21.16, s2 46.500 vs19.15, hud 48.238 vs19.82）。已重标 drift guard
 为 memory-verified shader 下的新基线并写文档：仅是回归阈值，不是观感验收。
+
+
+round 176：重跑 memory_replay gate =3 PASS MAE0 rgb_exact；reference metrics新基线
+55.326/46.500/48.238 gate exit0，并写 REFERENCE_ACCEPTANCE 核对记录（非观感通过）。
+stage3 保持0.538。

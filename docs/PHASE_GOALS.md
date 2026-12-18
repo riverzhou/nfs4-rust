@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 12.890**（3840×2160；+ journal sky plan 0..99 + HUD 尾段 event plan + draw6989 state snapshot）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 12.875**（3840×2160；+ journal sky/HUD plans + draw6989 state snapshot + TRF backdrop (journal 1695/1699)）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -160,3 +160,9 @@ round 156：journal_event_plan.py 导出 HUD 尾段 draws 6989..7393（events
 
 round 157：apply_journal_hud_plan 前加载 draw 6989 的 19 项 state 快照（state_id 75，
 含 gamma .9828767），再 apply delta ops → 4K 13.125→12.890。
+
+
+round 158：journal_cover (700,600) 的覆盖链显示 retail 用 draw1695/1699 =
+slot185/186 TRF1/TRF2（像素匹配），引擎却用 GRB1/MU11。按内存证据在 stage3
+开启 NFS4_BACKDROP=1 → 4K 12.890→12.875。下一步：查 GRB1/MU11 为何不在 retail
+该像素覆盖链（scene batch 选择/裁剪）。

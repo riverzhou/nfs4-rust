@@ -1262,3 +1262,20 @@ engine 自己的 post-scene 状态。`journal/drawlist.json` 的 state 表给出
 19=0x005c8e58,21=0,25=0x00260594,37=0,46=0x3f7b9dcf(gamma .9828767),104=0,106=0,706=1`。
 `apply_journal_hud_plan` 开头按此快照逐项 set_state，再执行 596 ops。
 4K 回归 **13.125→12.890**（验证了快照数值本身的影响）。
+
+
+## round 158：journal 覆盖链证明 (700,600) 处应有 TRF1/TRF2 backdrop → stage3 打开 `NFS4_BACKDROP=1`
+
+HUD 计划+快照后，剩余误差集中在 3D 场景。用 `journal_cover.py --x 700 --y 600`
+查内存中的覆盖链：
+
+| 来源 | 覆盖 draw / 纹理 |
+|---|---|
+| journal | 4(sky None z.999314), 61(205 CLDD), 93(204 HDC7), **1695(185)**, **1699(186)** |
+| engine `NFS4_BATCH_COVER` | tr:65 GRB1、tr:77 MU11（+ 退化 MU01） |
+
+journal slot 185/186 与 TR0.QFS 的 **TRF1/TRF2** RGB 匹配（MAE 0.9/1.0），即零售
+这里有森林 backdrop；而引擎 `flush_batches` 默认跳过 TRB/TRF（`is_backdrop` 还会
+在 200m 内跳过）。按内存证据在 `stage3_countdown_compare.sh` 导出
+`NFS4_BACKDROP=1` 后 4K 回归 12.890→**12.875**（增益小：engine 的 GRB1/MU11
+大三角形仍遮住了大部分，下一步要查这些批次为何在 retail 覆盖链里不存在）。

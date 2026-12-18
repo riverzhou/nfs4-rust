@@ -43,6 +43,10 @@ HPLAN="build/recon/extracted/pairfinal_phase1/journal/hud_plan.txt"
 if [ -f "$HPLAN" ]; then
   export NFS4_JOURNAL_HUD_PLAN="$HPLAN"
 fi
+# Journal evidence for this frame: the left hillside pixel (700,600) is covered
+# by draws 1695/1699 = texture slots 185/186, which pixel-match TRF1/TRF2
+# (the engine used to skip TRB/TRF backdrops by default). Enable them.
+export NFS4_BACKDROP=1
 
 "$BIN" --config configs/state_bridge_grid.yaml --width 3840 --height 2160 --frames 2 \
   --screenshot "$OUT" >/dev/null 2>&1

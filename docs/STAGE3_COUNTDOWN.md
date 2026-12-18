@@ -1652,6 +1652,40 @@ python tools/memory_recon/rvx_compare.py \
     在 y1928 的 z0.888 却接近远景，说明 batch655 把**远/高几何**盖到了近景地面位置。
     下一步应找出 batch655 中生成 line6495/6500 的原始 triangle/world y，判断是
     FRD ground/chunk 解析错误还是 WEL4 高墙面被当作路面。
+  - **journal 深度规律（新，对所有 22,356 个 scene 顶点拟合）**：
+    **z ≈ 1 − 0.8·rhw**（rhw=1/w），最大绝对残差 **5.96e-8**；用 f32 表达式
+    `1-0.8*rhw` 时 17,820/22,356 顶点 z bits 完全相等。draw1177 的
+    `(rhw0.625038,z0.499969)` / `(rhw0.175087,z0.859930)` 与 draw1192
+    `(rhw0.639109,z0.488713)` 等都服从该式；这是零售的 clip-depth 映射
+    （w>=约0.8，远平面近似无限），不是标准 Vulkan near0.1/far8000。
+    Rust `projection.rs::retail_depth_from_rhw` + `retail_depth_law_matches_journal_scene_vertices`
+    固定该规律（差值<1e-7）。**比较 journal z 前必须先统一深度映射，不能直接拿
+    当前 engine 标准透视 z 与 journal z 作绝对差。**
+  - **engine 默认透视差异**：当前 `Camera::projection` 用 near=0.1/far=8000；新增
+    gated dump 列 `NFS4_CLIPPED_RVX_RHW=1` 输出 clipped Rvx.rhw 后，line6495
+    的三个裁剪顶点 rhw=`0.0989611,1.4178239,1.4102416`（w很小的近裁剪结果，
+    rhw>1）；而 journal scene 顶点 rhw 范围仅 `0.010002..0.639142`（<1）。
+    这说明 engine 在 near=0.1 下会在 w<1 处切出 retail 不会提交的近景片段。
+    对照实验 `NFS4_NEAR=1.0`（只作诊断、不作调参）：clipped 132763 verts/24075
+    indices，full-grid 覆盖一致率降至0.729167（both245→221, journal_only91），
+    interior scene both221/neither36/journal_only31、一致率0.892361、z差
+    mean0.133464/max0.511779，probe(560,1928.57) engine_hits为空。单独改 near
+    既未解决深度也未保持覆盖，不能作为修复；真正要移植 retail 深度映射/裁剪。
+  - **直接 rhw 对账（245 个 interior both 点的顶层 hit，已消除 near/far 尺度差）**：
+    engine/journal rhw 绝对差 mean **0.169650**、max0.559464；按 engine顶层batch：
+    WEL4 121点 mean **0.3265**/max0.5595、SHDB 17点 mean0.0960/max0.2394；
+    而 MU11 60点 mean0.0031/max0.0114、OVR3 19点0.0017、GRB1 11点0.0147、
+    RCS5 5点0.0057、INF2 5点0.0015、STR2 2点0.0002。大多数 batch 的 rhw 极接近
+    journal，**WEL4/SHDB 的近景几何位置确实与 retail 不同**，不是全场景深度比例误差。
+  - **新增裁剪源映射列**：设 `NFS4_CLIPPED_RVX_SOURCE=1` 时 clipped TSV 行尾追加
+    “原 batch 内 triangle 序号”，旧列逐行完全不变（8028行校验）。line6495 →
+    batch655 source tri **204**（原数据行45938），line6500 → source tri **212**
+    （原数据行45946）。原三角世界坐标：
+    - tri204: (-73.133,6.255,56.307) (-70.413,6.255,60.036) (-85.300,8.551,70.820)
+    - tri212: (-80.545,7.386,61.689) (-77.839,7.386,65.428) (-81.551,7.968,68.114)
+    相机 (-79.74755,8.62852,64.19691)；tri212 围绕相机脚下，tri204 也是近地大面片。
+    下一步需在 track/FRD 中把这两个 source triangle 对应回原始 chunk/polygon 与
+    纹理层，确认它们是否应被 retail 以不同几何/裁剪提交。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

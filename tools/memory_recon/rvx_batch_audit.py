@@ -46,7 +46,9 @@ def main() -> int:
             bk, {"sx": [], "sy": [], "sz": [], "wx": [], "wy": [], "wz": []}
         )
         bg["triangles"] += 1
-        vals = list(map(float, p[7:]))
+        # Fixed 18 float columns; an optional trailing original-triangle
+        # source index may follow when NFS4_CLIPPED_RVX_SOURCE is set.
+        vals = list(map(float, p[7:25]))
         # 18 floats = three vertices of x,y,z,world_x,world_y,world_z.
         for k in range(3):
             v = vals[6 * k : 6 * k + 6]

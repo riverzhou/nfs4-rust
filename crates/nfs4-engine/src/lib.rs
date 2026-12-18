@@ -3217,13 +3217,16 @@ impl Engine {
         // is now the default; NFS4_NO_CPU_CLIP=1 restores the old path for A/B.
         let cpu_clip = std::env::var("NFS4_NO_CPU_CLIP").is_err();
         let mut clipped_indices: Vec<Vec<u32>> = Vec::new();
+        let mut clipped_sources: Vec<Vec<u32>> = Vec::new();
         if cpu_clip {
             let before_verts = self.rvx.len();
             let before_indices: usize = self.scene.batches.iter().map(|b| b.indices.len()).sum();
             clipped_indices.reserve(self.scene.batches.len());
+            clipped_sources.reserve(self.scene.batches.len());
             for batch in &self.scene.batches {
                 let mut idx = Vec::with_capacity(batch.indices.len());
-                for tri in batch.indices.as_chunks::<3>().0 {
+                let mut src = Vec::with_capacity(batch.indices.len() / 3);
+                for (tri_idx, tri) in batch.indices.as_chunks::<3>().0.iter().enumerate() {
                     let a = self.rvx[tri[0] as usize];
                     let b = self.rvx[tri[1] as usize];
                     let c = self.rvx[tri[2] as usize];
@@ -3235,9 +3238,11 @@ impl Engine {
                     self.rvx.extend_from_slice(&poly);
                     for k in 1..poly.len() - 1 {
                         idx.extend_from_slice(&[base, base + k as u32, base + k as u32 + 1]);
+                        src.push(tri_idx as u32);
                     }
                 }
                 clipped_indices.push(idx);
+                clipped_sources.push(src);
             }
             let after_indices: usize = clipped_indices.iter().map(|i| i.len()).sum();
             log::info!(
@@ -3250,6 +3255,8 @@ impl Engine {
             if let Ok(path) = std::env::var("NFS4_CLIPPED_RVX_DUMP") {
                 use std::io::Write;
                 if let Ok(mut file) = std::fs::File::create(&path) {
+                    let source_col = std::env::var("NFS4_CLIPPED_RVX_SOURCE").is_ok();
+                    let rhw_col = std::env::var("NFS4_CLIPPED_RVX_RHW").is_ok();
                     let _ = writeln!(
                         file,
                         "# NFS4RVXD1 lw={lw} lh={lh} verts={} batches={}",
@@ -3264,7 +3271,12 @@ impl Engine {
                             .and_then(|i| self.track_texture_names.get(i))
                             .map(|s| s.as_str())
                             .unwrap_or("");
-                        for tri in clipped_indices[bi].as_chunks::<3>().0 {
+                        for (tri, &src_tri) in clipped_indices[bi]
+                            .as_chunks::<3>()
+                            .0
+                            .iter()
+                            .zip(clipped_sources[bi].iter())
+                        {
                             let _ = write!(
                                 file,
                                 "{bi}\t{}\t{name}\t{}\t{}\t{}\t{}",
@@ -3281,6 +3293,14 @@ impl Engine {
                                     "\t{:.6}\t{:.6}\t{:.6}\t0\t0\t0",
                                     r.x, r.y, r.z
                                 );
+                            }
+                            if source_col {
+                                let _ = write!(file, "\t{src_tri}");
+                            }
+                            if rhw_col {
+                                for &i in tri {
+                                    let _ = write!(file, "\t{:.7}", self.rvx[i as usize].rhw);
+                                }
                             }
                             let _ = writeln!(file);
                         }

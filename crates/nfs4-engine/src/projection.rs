@@ -102,6 +102,18 @@ pub fn project_retail_points(points: &[[f32; 3]], c: &ProjectionConstants) -> Ve
     points.iter().map(|p| project_retail_point(*p, c)).collect()
 }
 
+/// Fitted depth law from 22,356 pairfinal journal scene vertices:
+/// `z ≈ 1 - 0.8 * rhw`, max absolute residual 5.96e-8. This is the retail
+/// clip-depth mapping for view-space depth w = 1/rhw (near≈0.8 with an
+/// effectively infinite far plane), unlike the engine's Vulkan default
+/// near=0.1/far=8000 mapping. Use it when comparing journal z with engine w;
+/// do not compare raw engine z under a different near plane directly.
+pub const RETAIL_DEPTH_RHW_SLOPE: f32 = 0.8;
+
+pub fn retail_depth_from_rhw(rhw: f32) -> f32 {
+    (1.0 - f64::from(RETAIL_DEPTH_RHW_SLOPE) * f64::from(rhw)) as f32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,5 +177,21 @@ mod tests {
         for (i, p) in pts.iter().enumerate() {
             assert_eq!(batch[i], project_retail_point(*p, &c));
         }
+    }
+
+    #[test]
+    fn retail_depth_law_matches_journal_scene_vertices() {
+        // draw1177 / draw1192 vertices from stream.bin (rhw,z).
+        let samples = [
+            (0.6250382661819458f32, 0.4999694228172302f32),
+            (0.17508694529533386, 0.8599303960800171),
+            (0.6391093134880066, 0.4887125492095947),
+            (0.16791915893554688, 0.8656646609306335),
+        ];
+        for (rhw, z) in samples {
+            assert!((retail_depth_from_rhw(rhw) - z).abs() < 1e-7);
+        }
+        assert_eq!(retail_depth_from_rhw(0.0), 1.0);
+        assert!(retail_depth_from_rhw(0.625) < retail_depth_from_rhw(0.175));
     }
 }

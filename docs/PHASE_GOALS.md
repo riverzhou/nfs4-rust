@@ -153,6 +153,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   其余WEL4 18批screen_z上界≈1.0，仅655覆盖近景深度；journal draw1192/1177在
   屏幕底y2040的z≈0.49-0.50（近）、顶y1305的z≈0.86（远），方向正常。下一轮找
   batch655 中生成 line6495/6500 的原始三角形，判断是高墙几何被当作路面还是FRD解析错误。
+- 2026-12-19 深度对账突破：22,356 journal scene顶点拟合 **z≈1−0.8·rhw**（残差≤5.96e-8），
+  已加入 `projection.rs::retail_depth_from_rhw` 测试；engine 当前 near0.1/far8000
+  会裁出 rhw1.41 的近景片段（journal rhw≤0.639），直接比较原始 z 不成立。
+  改为直接比较 rhw（gated dump列）后：WEL4 121点 mean0.3265/max0.5595仍最大，
+  SHDB0.096，MU11仅0.0031、其它多批≤0.015——确认是 WEL4/SHDB 几何位置问题而非
+  全局深度比例。新增 `NFS4_CLIPPED_RVX_SOURCE=1` 源映射：line6495→batch655 tri204、
+  line6500→tri212；下一步回查这两个原三角形的FRD chunk/polygon来源。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；
@@ -219,7 +226,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 阶段 | 状态 | 证据 |
 |---|---|---|
 | 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 252 artifacts / 6.46 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring、41 TEB32/线程栈）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory，63 个 verified、9 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state/retail_math/view_cache/timing 共 60 个数值测试通过；多数 untouched/unknown |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory，63 个 verified、9 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state/retail_math/view_cache/timing 共 61 个数值测试通过；多数 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **未完成** | memory replay oracle = 0 差已过；engine 独立路径未验证，旧 0.538 是 overlay 结果 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |

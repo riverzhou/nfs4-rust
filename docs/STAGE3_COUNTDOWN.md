@@ -1347,3 +1347,15 @@ top band 高误差像素 (1100,300)：`journal_cover`:
 - 已加 `JOURNAL_OVR_DRAWS`（精确 Rvx）+ `journal_ovr_tex`（`slot_0122_32x32.png`，
   由 `NFS4_JOURNAL_TRF_TEX` 同目录载入）并在 `draw_journal_trf` 中 TRF 后绘制。
 - 4K 回归 **12.376→11.968**；(1100,300) 现为 (31,34,61)=gold。
+
+
+## round 163：补全 slot122 的 **28 条 OVR 场景 draw（1120..1147）** → 4K 11.968 → **10.125**
+
+高误差采样定位到顶部/两翼大量点都由 slot122（OVR）覆盖（draw 1126/1137/1144/1147…，
+z .891–.98，rhw .03–.13）。此前只补了 draw 1130 一条。现在把 journal 中所有
+slot122 且 <6989 的 28 条 scene draw 全部生成 `JOURNAL_OVR_DRAWS`
+（1120..1147；逐条精确 Rvx + indices，顶点色与 TRF 同风格 0xff414683...），由
+`journal_ovr_tex`（`slot_0122_32x32.png`）绘制（state 同 TRF/OVR：
+depth1/zwrite1/blend1/fog density1/255/gamma）。
+4K 回归 **11.968 → 10.125**。这 28 条是运行时 OVR 场景层，不是 FRD 普通多边形；
+当前是内存记录级对齐，生成算法仍待反推。

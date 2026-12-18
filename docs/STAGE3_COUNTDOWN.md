@@ -1966,6 +1966,29 @@ python tools/memory_recon/rvx_compare.py \
       但coverage extra row是**geometry可见性/LOD**独立问题，重贴纹理无法消除。
     下一步分开处理：(a) chunk7墙面的可见性/LOD/剔除规则消16点；(b)纹理索引映射规则验证
     （为何tex77 polygons在retail显示OVR1内容）。
+  - **journal top slot → FSH texture 内容映射全表（round66，MAD=逐字节平均绝对差）**：
+    |slot|size|best FSH|MAD|次优|
+    |---:|---|---|---:|---|
+    |192|64²|151 ZR01|2.1917|153 ZR03(3.71)|
+    |122|32²|78 OVR1|2.2808|79 OVR2(5.26)|
+    |158|32²|114 SHDD|1.6372|115 SHDH(6.12)|
+    |125|64²|81 OVR4|3.3745|16 B4PB(14.72)|
+    |110|32²|65 GRB1|1.3550|64 GLB1(2.84)|
+    |114|64²|69 INF2|0.1788|68 IGAT(37.32)|
+    |111|32²|66 GRC1|1.2744|65 GRB1(3.25)|
+    |131|64²|87 RN01|2.6746|88 RN03(8.07)|
+    |90|32²|45 CAS4|2.6614|106 RN25(12.18)|
+    |167|64²|123 SN5A|2.3167|30 CA05(16.80)|
+    |186|128²|145 TRF2|0.7525|144 TRF1(27.41)|
+    |185|128²|144 TRF1|0.6774|145 TRF2(27.34)|
+    |179/180/181/182|64²|138..141 TRB1..4|<0.8|~20|
+    |7 / 1|16²|无可信匹配(MAD>97)|—|—|
+    结合engine→journal pairs：GRB1→journal110(GRB1)6点、INF2→journal114(INF2)3点
+    等是**同内容**匹配；但很多top对是**相邻变体**：OVR3(FSH80)→journal125 OVR4(FSH81)18点、
+    SHDB(FSH113)→journal158 SHDD(FSH114)24点、MU11(FSH77)→journal122 OVR1(FSH78)56点，
+    以及 WEL4(FSH147)→journal192 ZR01(FSH151)79点(+4)。→ retail顶层常是同一surface
+    的相邻纹理变体/overlay层，而engine对整批只用基础变体；下一步需恢复原版按
+    surface/chunk/texflags选纹理变体的规则（先查OVR/SHD系列相邻FSH）。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

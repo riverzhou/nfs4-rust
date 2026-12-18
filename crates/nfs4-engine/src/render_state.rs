@@ -123,6 +123,24 @@ pub fn take_pending_gamma(pending: &mut u32) -> Option<u32> {
     }
 }
 
+/// Observable call sequence of `sub_46CF80`: unconditionally flush the
+/// current window and page-flip, then optionally consume one pending gamma
+/// state update. The driver layer maps the two booleans to its THRASH calls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameStateActions {
+    pub flush_window: bool,
+    pub pageflip: bool,
+    pub gamma_bits: Option<u32>,
+}
+
+pub fn sub_46cf80_actions(pending: &mut u32) -> FrameStateActions {
+    FrameStateActions {
+        flush_window: true,
+        pageflip: true,
+        gamma_bits: take_pending_gamma(pending),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -194,5 +212,28 @@ mod tests {
         let mut negative_zero = 0x8000_0000;
         assert_eq!(take_pending_gamma(&mut negative_zero), None);
         assert!((f32::from_bits(0x3F7B_9DCF) - 0.982_876_7).abs() < 1e-6);
+    }
+
+    #[test]
+    fn sub_46cf80_actions_match_pairfinal_frame_state_sequence() {
+        let mut pending = 0x3F7B_9DCF;
+        let actions = sub_46cf80_actions(&mut pending);
+        assert_eq!(
+            actions,
+            FrameStateActions {
+                flush_window: true,
+                pageflip: true,
+                gamma_bits: Some(0x3F7B_9DCF)
+            }
+        );
+        assert_eq!(pending, 0);
+        assert_eq!(
+            sub_46cf80_actions(&mut pending),
+            FrameStateActions {
+                flush_window: true,
+                pageflip: true,
+                gamma_bits: None
+            }
+        );
     }
 }

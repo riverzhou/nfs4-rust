@@ -431,6 +431,18 @@
 | `sub_57B6C0` | field4=a2；返回0 | `retail_state_ops5.rs::sub_57b6c0` + 同上测试 | 7→写入,ret0 | verified |
 | `sub_57B810` | field4=a2；返回0 | `retail_state_ops5.rs::sub_57b810` + 同上测试 | 8→写入,ret0 | verified |
 | `sub_56C9D0` | 32..=127→table[result]否则result | `retail_state_ops5.rs::sub_56c9d0` + 同上测试 | table[i]=i+1000：32→1032,127→1127,31→31,128→128 | verified |
+| `nullsub_11` | 空函数（body仅`;`） | `retail_state_ops6.rs::nullsub_11` + `last_empty_stubs_and_postinc_getter_match_decompile` | 调用无副作用 | verified |
+| `sub_5684F1` | 空函数（body仅`;`） | `retail_state_ops6.rs::sub_5684f1` + 同上测试 | 调用无副作用 | verified |
+| `sub_57B67B` | 空函数（body仅`;`） | `retail_state_ops6.rs::sub_57b67b` + 同上测试 | 调用无副作用 | verified |
+| `sub_56E170` | 返回 *(u32*)a1 | `retail_state_ops6.rs::sub_56e170` + 同上测试 | 0x12345678→同值 | verified |
+| `sub_56C9B0` | 返回 *a1旧字节并后自增 | `retail_state_ops6.rs::sub_56c9b0` + 同上测试 | b=0xFF→返回0xFF,b=0；再→返回0,b=1 | verified |
+| `sub_568FF0` | memcpy 56B dword_5C4470 +56B unk_5C44A8 到result；返回result | `retail_state_ops6.rs::sub_568ff0` + `two_block_copy_and_write_a4_wrappers_match_decompile` | 112字节0x5A全量复制 | verified |
+| `sub_57A300` | *a4=a3；返回a3 | `retail_state_ops6.rs::write_a4_return_a3` + 同上测试 | 6个值0x1000..0x1005均写入且返回同值 | verified |
+| `sub_57A6A4` | *a4=a3；返回a3 | `retail_state_ops6.rs::write_a4_return_a3` + 同上测试 | 6个值0x1000..0x1005均写入且返回同值 | verified |
+| `sub_57AA58` | *a4=a3；返回a3 | `retail_state_ops6.rs::write_a4_return_a3` + 同上测试 | 6个值0x1000..0x1005均写入且返回同值 | verified |
+| `sub_57AE30` | *a4=a3；返回a3 | `retail_state_ops6.rs::write_a4_return_a3` + 同上测试 | 6个值0x1000..0x1005均写入且返回同值 | verified |
+| `sub_57BAD4` | *a4=a3；返回a3 | `retail_state_ops6.rs::write_a4_return_a3` + 同上测试 | 6个值0x1000..0x1005均写入且返回同值 | verified |
+| `sub_57BED0` | *a4=a3；返回a3 | `retail_state_ops6.rs::write_a4_return_a3` + 同上测试 | 6个值0x1000..0x1005均写入且返回同值 | verified |
 | `sub_4528C0` | dword_676170=1; 676174=a1;676178=a2;返回a2 | `retail_state_ops.rs::sub_4528c0` + 同上测试 | (11,22)→返回22, flag=1,a=11,b=22 | verified |
 | `sub_452910` | dword_676170=1; 67617C=a1;676180=a2;返回a2 | `retail_state_ops.rs::sub_452910` + 同上测试 | (33,44)→返回44, flag=1,a=33,b=44 | verified |
 | `sub_452940` | dword_676170=1; 67618C=result;返回result | `retail_state_ops.rs::sub_452940` + 同上测试 | result55→返回55,flag=1,v=55 | verified |

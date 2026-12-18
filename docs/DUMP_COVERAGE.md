@@ -501,6 +501,12 @@ Rust `nfs4-engine::fog::retail_fog_state` 对齐 `sub_4CA350` 核心插值：
   → `decode_driver_input` 返回 `DecodedInput{steer:0,throttle:0,brake:0,flags:7}`，
   `requested_controls` 置 `gear7_flag=true`；Rust 测试
   `nonzero_live_scan_0x11_sets_gear7_and_matches_inputlive2_dump` 固定该 dump 数值。
+- 输入环动态证据（full dump）：`dword_8574D4=337`（writer cursor），
+  `dword_8564D0` 128 个 used flags 全 0（已被 reader 消费），
+  `byte_8554D0` 玩家0 ring 的 **index 9..80 共72项全为 0x07000000**，
+  其余为0；`0x8554B0` cache[player0]=0x07000000。Rust `DriverInputRing`
+  writer/reader 模型及测试 `inputlive2_ring_has_72_repeated_flags7_entries_at_9_through_80`
+  复现从 cursor265 写72次到337、填满9..80、逐个读取并清 used 的过程。
 
 **边界**：W/scan0x11 在本次 active15 绑定里落到 flags gear7 事件，不是轴油门/转向；
 因此本次动态样本闭环了「扫描码→DECODED flags→8554B0 缓存→gstate」的非零链，

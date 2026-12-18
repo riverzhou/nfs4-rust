@@ -371,6 +371,56 @@ pub fn store_active_binding(
     }
 }
 
+/// Model of the per-player 128-entry input ring at `byte_8554D0` / used flags
+/// `dword_8564D0` / writer cursor `dword_8574D4` (single-player mode-0 empty
+/// slot branch of `sub_5211F0`, plus the cache clear done by `sub_521520`).
+/// Only the writer/reader mechanics are modeled; replay/network branches and
+/// global frame counters remain outside this helper (partial `sub_5211F0`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DriverInputRing {
+    pub ring: [[u32; 128]; 2],
+    pub used: [[bool; 128]; 2],
+    pub write_index: [u32; 2],
+}
+
+impl DriverInputRing {
+    pub fn new(write_index: [u32; 2]) -> Self {
+        Self {
+            ring: [[0; 128]; 2],
+            used: [[false; 128]; 2],
+            write_index,
+        }
+    }
+
+    /// `sub_5211F0` mode-0 empty-slot path: store 4 bytes at
+    /// `write_index & 0x7f`, mark used and advance the cursor.
+    pub fn record(&mut self, player: usize, value: u32) -> bool {
+        if player >= 2 {
+            return false;
+        }
+        let index = (self.write_index[player] & 0x7F) as usize;
+        if self.used[player][index] {
+            return false;
+        }
+        self.ring[player][index] = value;
+        self.used[player][index] = true;
+        self.write_index[player] = self.write_index[player].wrapping_add(1);
+        true
+    }
+
+    /// `sub_521520`: copy ring[player][idx & 0x7f] to the per-racer cache and
+    /// clear the consumed used flags for the active players.
+    pub fn read_at(&mut self, index: u32, active_players: usize) -> [u32; 2] {
+        let idx = (index & 0x7F) as usize;
+        let mut out = [0u32; 2];
+        for p in 0..active_players.min(2) {
+            out[p] = self.ring[p][idx];
+            self.used[p][idx] = false;
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -729,5 +779,33 @@ mod tests {
         let r = requested_controls(decoded, &identity, 0);
         assert!(r.gear7_flag);
         assert!(!r.gear1_flag && !r.gear6_flag && !r.gear8_flag && !r.gear9_flag);
+    }
+
+    #[test]
+    fn inputlive2_ring_has_72_repeated_flags7_entries_at_9_through_80() {
+        // inputlive2 full dump: write_index=337, ring[9..=80]=0x07000000,
+        // used flags all 0, cache[player0]=0x07000000.
+        let mut ring = DriverInputRing::new([265, 0]);
+        for _ in 0..72 {
+            assert!(ring.record(0, 0x0700_0000));
+        }
+        assert_eq!(ring.write_index[0], 337);
+        for i in 9..=80 {
+            assert_eq!(ring.ring[0][i], 0x0700_0000);
+            assert!(ring.used[0][i]);
+        }
+        assert_eq!(ring.ring[0][8], 0);
+        assert_eq!(ring.ring[0][81], 0);
+        let mut last = 0;
+        for i in 9..=80 {
+            let cache = ring.read_at(i as u32, 1);
+            assert_eq!(cache[0], 0x0700_0000);
+            assert!(!ring.used[0][i]);
+            last = cache[0];
+        }
+        assert_eq!(last, 0x0700_0000);
+        assert!(ring.used[0].iter().all(|v| !*v));
+        assert!(ring.record(0, 1));
+        assert_eq!(ring.ring[0][81], 1); // next cursor wraps to index 81
     }
 }

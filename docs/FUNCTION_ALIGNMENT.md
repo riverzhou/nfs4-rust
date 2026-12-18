@@ -51,6 +51,8 @@
 | `sub_46CF80` | 先 flushwindow+pageflip；再 `(dword_7274F4&0x7fffffff)!=0` 时 `set_state(46,bits)` 并清零 | `render_state.rs::sub_46cf80_actions` / `take_pending_gamma` + `pending_gamma_bits_consume_once_and_use_sign_mask` / `sub_46cf80_actions_match_pairfinal_frame_state_sequence` | `FrameStateActions` 固定 flush/pageflip=true；baseline state[46] bits=0x3f7b9dcf 对应 gamma 0.9828767；非零 bits 消费一次后清零，0x80000000 不产生 gamma | verified |
 | `sub_466A20` | 设备 id 注册：扫描 `byte_6833C8` 列表，不存在则在尾部加入 `a1`（sentinel -1 后移）；已存在则返回已有 id | `input.rs::register_device_id` + `active_binding_store_matches_pairfinal_device_list` | pairfinal `byte_6833C8` 仅 device0 + sentinel；依次写 15 个活动绑定后设备列表保持 `[0]`；合成 device5 去重、已有不重复 | verified（调用方只用副作用；返回值仅作 id/truthy） |
 | `sub_4DF780` | 写活动绑定 `dword_81AAC0[slot]=raw`；若 low-byte kind 非0且非4，则注册 `raw>>28` 设备 | `input.rs::store_active_binding` + `active_binding_store_matches_pairfinal_device_list` | 用 pairfinal 活动 15 项逐槽写入结果逐项相等；kind2 dev5 注册到设备表；kind4 不注册 | verified |
+| `sub_5211F0` | 每玩家 128 槽输入环写入：`idx=write_index&0x7f`，空槽写4B、mark used、cursor++；mode0 返回1；含 replay/网络等分支 | `input.rs::DriverInputRing::record` + `inputlive2_ring_has_72_repeated_flags7_entries_at_9_through_80` | inputlive2：从 write_index=265 写 72 次 flags7 后到337，填充 index9..=80 全 0x07000000；空槽/used 状态断言 | partial（mode0 空槽写环已对齐；replay/网络/双人模式分支未移植） |
+| `sub_521520` | 从输入环 index 读每玩家 cache 并清 used flag，递增帧计数 | `input.rs::DriverInputRing::read_at` + `inputlive2_ring_has_72_repeated_flags7_entries_at_9_through_80` | inputlive2 full dump ring[9..=80]=0x07000000、used全0、cache[0]=0x07000000；测试逐个 read_at 得相同 cache 并清 used | partial（读环/清 used 已对齐；dword_8574D0 计数与 mode 分支未接入） |
 
 ## 算法/引擎侧（用 dump 数值对齐）
 

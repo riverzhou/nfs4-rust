@@ -224,6 +224,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   用z_ret=1-0.8*rhw_engine比较journal z：差mean0.016064/max0.033318，远小于raw z
   0.187714 → z大差主要是投影depth scale不同。下一步实现retail depth映射并用rhw/z_ret
   比较，不再追WEL4让位。
+- 已实现env-gated `NFS4_RETAIL_DEPTH=1`：`Rvx::from_clip`用 `z=1-0.8*rhw`；并修正
+  rvx_compare z插值为屏幕线性（旧perspective-correct z高估，历史z只作参考）。
+  memory camera默认gap-only线性z结果：标准Vulkan z差mean0.157601/max0.402707；
+  retail depth开启后mean **0.016126**/max0.033318（=0.8×rhw差），counts/一致率不变
+  (240/16/12/20,0.902778)，top WEL4 89(0.025544/max0.033278)、SHDB33(0.027031/
+  0.033318)、MU11 60(0.004186)、OVR3 25(0.004037)、GRB1 12(0.019714)、
+  INF2 5(0.000622)、white5(0.013583)。probe WEL4 line6535 z0.577840、line6541 0.584366。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

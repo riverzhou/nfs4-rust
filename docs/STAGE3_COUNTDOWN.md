@@ -1858,6 +1858,20 @@ python tools/memory_recon/rvx_compare.py \
     → **之前的z大差主要是两套投影depth scale不同，不是几何错位**；memory camera下
     几何已经对齐到约cm级rhw误差。下一步必须把 engine depth 映射对齐为
     retail `1-0.8*rhw`（并让rvx_compare用z_ret或rhw），不再追WEL4“让位”。
+  - **已实现 gated `NFS4_RETAIL_DEPTH=1` 并修正 rvx_compare 的 z 插值（round58）**：
+    `Rvx::from_clip` 在env启用时用 `z=1-0.8*rhw`（替代标准Vulkan perspective z）。
+    该env同时改变CPU裁剪的z平面（near→w≈0.8），实测cpu clip输出字节数不变
+    （134694 verts/24552 indices），interior counts/一致率保持240/16/12/20,0.902778。
+    **同时修正 rvx_compare.sample：z_ndc 屏幕空间线性，不能对z用rhw透视矫正插值
+    （之前对journal使用了perspective-correct z，旧z数字高估）；现在两边都线性。**
+    memory camera、默认gap-only、线性z口径结果：
+    - 未开retail depth（标准Vulkan z）：z差mean **0.157601**/max0.402707
+    - **开启NFS4_RETAIL_DEPTH=1**：z差mean **0.016126**/max **0.033318**（≈0.8×rhw差
+      全对得上），top分布 WEL4 89(mean0.025544/max0.033278)、MU11 60(0.004186)、
+      SHDB33(0.027031/0.033318)、OVR3 25(0.004037)、GRB1 12(0.019714)、INF2 5
+      (0.000622)、white5(0.013583)、RCS5 3(0.005008)
+    - probe hits（retail depth）：WEL4 line6535 z0.577840、line6541 z0.584366
+    注意：历史日志里的z差若未注“linear”都是旧perspective z插值/旧camera口径，只作历史。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

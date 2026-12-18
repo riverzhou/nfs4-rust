@@ -62,7 +62,12 @@ def sample(tris, x: float, y: float):
             continue
         r = jc.bary(vv, idx, x, y)
         if r is not None:
-            hits.append((r[3], tag, tex))
+            # Depth (z_ndc) is screen-space linear in the rasterizer; both
+            # journal vertices (z = 1-0.8*rhw) and engine vertices follow that.
+            # Do not perspective-correct z with vertex rhw as if it were a
+            # texture/color attribute: use the barycentric weights on z.
+            z_linear = r[0] * vv[idx[0]][2] + r[1] * vv[idx[1]][2] + r[2] * vv[idx[2]][2]
+            hits.append((z_linear, tag, tex))
     return hits
 
 

@@ -67,16 +67,30 @@ impl Rvx {
             return Self::new(0.0, 0.0, 1.0, 0.0, color, u, v);
         }
         let ndc = clip.truncate() / clip.w;
+        let rhw = 1.0 / clip.w;
+        let z = if retail_depth_enabled() {
+            // Journal scene vertices fit z = 1 - 0.8*rhw (max residual
+            // 5.96e-8) instead of the engine's near=0.1/far=8000 mapping.
+            // Diagnostic flag for stage-4 depth reconciliation.
+            1.0 - 0.8 * rhw
+        } else {
+            ndc.z
+        };
         Self::new(
             (ndc.x * 0.5 + 0.5) * width,
             (0.5 + ndc.y * 0.5) * height,
-            ndc.z,
-            1.0 / clip.w,
+            z,
+            rhw,
             color,
             u,
             v,
         )
     }
+}
+
+fn retail_depth_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var("NFS4_RETAIL_DEPTH").is_ok())
 }
 
 pub const fn d3dcolor(a: u8, r: u8, g: u8, b: u8) -> u32 {

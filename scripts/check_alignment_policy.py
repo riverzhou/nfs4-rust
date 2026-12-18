@@ -42,7 +42,7 @@ def main() -> int:
         cells = [c.strip() for c in stripped.strip("|").split("|")]
         if len(cells) < 5 or "verified" not in cells[-1].lower():
             continue
-        names = re.findall(r"\bsub_[0-9A-Fa-f]{6}\b", cells[0])
+        names = re.findall(r"\b(?:sub|nullsub)_[0-9A-Fa-f]+\b", cells[0])
         if not names:
             continue
         rows.append((names, cells))

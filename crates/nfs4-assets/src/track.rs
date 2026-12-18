@@ -746,6 +746,15 @@ fn emit_polygon(
             return;
         }
     }
+    if src_tag == 7
+        && poly.texflags & 16 != 0
+        && std::env::var("NFS4_SKIP_CHUNK7_TF16").is_ok()
+    {
+        // Diagnostic: block133 chunk7 tf16 walls are layered MU11/OVR1/OVR2
+        // polygons that cover a sky-only journal row; test whether retail
+        // suppresses the tf16 subset while keeping other chunk7 geometry.
+        return;
+    }
     let overlay = poly.is_lane();
     // Chunk-6 HZ colour patches are ground tints; blending them naively paints
     // green/black rectangles over the road, so keep them off until the original

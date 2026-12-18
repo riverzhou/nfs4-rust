@@ -274,6 +274,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   同内容对如GRB1→110(6)、INF2→114(3)；但多组为相邻变体：OVR3→OVR4(+1)18、
   SHDB→SHDD(+1)24、MU11→OVR1(+1)56、WEL4→ZR01(+4)79。→需恢复原版按surface/
   chunk/texflags选择相邻纹理变体的规则，engine当前整批只用一个基础变体。
+- `NFS4_SKIP_CHUNK7_TF16=1`（emit_polygon跳过chunk7 tf16，默认无效果）实验：
+  engine_only16→0，但both240→217、journal_only12→35、一致率0.902778→0.878472、
+  zmean0.018003；tex122 4→27、GRB1 top12→32、MU11 43→22。→chunk7+tf16仍太粗，
+  会丢23个matched；原版选择规则更细(texture/block/uv标志或表面layering)。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

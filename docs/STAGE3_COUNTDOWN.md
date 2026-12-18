@@ -1989,6 +1989,16 @@ python tools/memory_recon/rvx_compare.py \
     以及 WEL4(FSH147)→journal192 ZR01(FSH151)79点(+4)。→ retail顶层常是同一surface
     的相邻纹理变体/overlay层，而engine对整批只用基础变体；下一步需恢复原版按
     surface/chunk/texflags选纹理变体的规则（先查OVR/SHD系列相邻FSH）。
+  - **chunk7 tf16 subset剔除实验（round69，env-gated in track.rs）**：
+    `NFS4_SKIP_CHUNK7_TF16=1` 在emit_polygon跳过 src_tag==7 && texflags&16!=0 的
+    polygons（默认无效果）。memory camera+retail depth结果：
+    - engine_only16→**0**；但 both240→**217**、journal_only12→**35**、neither36→36，
+      一致率0.902778→**0.878472**；zmean0.018003/max0.033318
+    - journal_only texture122 4→**27**、1862、1102等；top GRB1 12→32、MU1143→22、
+      OVR3 25、SHDB33等。
+    → 去掉所有chunk7 tf16会消掉MU11 extra行，但会丢23个matched点和OVR1层；
+    原版规则比“chunk7+tf16”更细（可能按texture/block/uv标志或表面上层关系），
+    还需继续在这两个方向定位。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

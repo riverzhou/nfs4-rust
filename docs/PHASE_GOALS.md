@@ -217,6 +217,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   probe WEL4 line6535 0.947243 → ZR01 line8487 0.947958 → WEL4 line6541 0.948060，
   ZR01只差0.000715（旧相机gap0.003012）。正确相机仍支持ZR01几何改善；下一步让WEL4
   正确让位/补default covered区段。
+- **memory相机下直接比rhw：几何其实已大幅对齐**：`NFS4_CLIPPED_RVX_RHW=1`导出rhw；
+  240 both顶层hit的rhw差 mean **0.020080**/max0.041648（旧derived camera同口径
+  mean0.169650/max0.559464，改善8.4x）；WEL4 89点0.0317、SHDB33点0.0338、
+  MU11 60点0.0052、OVR3 25点0.0050、GRB1 12点0.0246、INF2 5点0.0008、most tiny。
+  用z_ret=1-0.8*rhw_engine比较journal z：差mean0.016064/max0.033318，远小于raw z
+  0.187714 → z大差主要是投影depth scale不同。下一步实现retail depth映射并用rhw/z_ret
+  比较，不再追WEL4让位。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

@@ -1841,6 +1841,20 @@ python tools/memory_recon/rvx_compare.py \
     z0.948060，ZR01只差top **0.000715**（memory相机前默认old camera gap为0.003012）。
     → 正确相机下ZR01 ribbon几何仍使top次序更接近WEL4；下一步在这个正确相机基线上
     让WEL4正确让位/补default covered区段，不能回到旧相机。
+  - **memory camera 下改比 rhw（消除 near/far 深度比例）——几何其实已大幅对齐**：
+    用 `NFS4_CLIPPED_RVX_RHW=1` 导出 clipped Rvx.rhw，对 memory camera 默认（gap-only）
+    的240个 interior both 顶层hit 插值rhw后与journal顶层rhw比：
+    mean abs diff **0.020080**、max **0.041648**；旧derived camera同口径为
+    mean0.169650/max0.559464（改善8.4倍）。
+    按engine顶层batch：WEL4 89点 mean0.0317/max0.0416、SHDB33点0.0338/0.0416、
+    MU11 60点0.0052/0.0325、OVR3 25点0.0050/0.0287、GRB1 12点0.0246/0.0345、
+    INF2 5点0.0008/0.0038、white5点0.0170/0.0311、RCS5 3点0.0063/0.0185、
+    STR2 2点0.0001/0.0002。
+    用已拟合的 retail depth law `z_ret=1-0.8*rhw_engine`，与journal z的差=
+    0.8*rhw差 → mean **0.016064**/max **0.033318**（远小于直接raw z差0.187714）。
+    → **之前的z大差主要是两套投影depth scale不同，不是几何错位**；memory camera下
+    几何已经对齐到约cm级rhw误差。下一步必须把 engine depth 映射对齐为
+    retail `1-0.8*rhw`（并让rvx_compare用z_ret或rhw），不再追WEL4“让位”。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

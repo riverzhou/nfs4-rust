@@ -90,10 +90,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，18 个 `verified`，5600 个 `untouched`；很多 category 仍是
+  `out_of_scope`，22 个 `verified`，5596 个 `untouched`；很多 category 仍是
   unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前仅约 18 行
-  verified；大量函数 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 22 行
+  verified + 输入链 2 行 partial；大量函数 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”。
 - 任务顺序：
   1. 先把全量函数分成 lib/thunk（不作游戏对齐）、有明确语义、候选待读三档；
@@ -150,21 +150,25 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：让 function_inventory 用量台账自动重算并把新封闭函数升级。
-6. **P2-render**：从反编译继续对齐光照/天空/相机/倒计时/HUD 的剩余算法。
-7. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（22 verified /
+   5596 untouched / 751 out_of_scope）；继续逐批升级。
+6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
+   `sub_4DF090` 驾驶 4B 核心/`sub_4DE9B0` 阈值 partial（`input.rs` 5 个测试）；
+   下一步 `sub_460A90`/`sub_4FEB60` 平滑公式与菜单 32 项扫描。
+7. **P2-render**：从反编译继续对齐光照/天空/相机/倒计时/HUD 的剩余算法。
+8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
-   与台账 status 一致）；当前通过（18 verified / 5600 untouched / 751 out_of_scope）。
-8. **P4-engine**：消除 overlay 依赖，做 draw 级数值对账，最后才比 Vulkan 帧。
-9. **P5-reference**：前四阶段过门后才开始。
+   与台账 status 一致）；当前通过（22 verified / 5596 untouched / 751 out_of_scope）。
+9. **P4-engine**：消除 overlay 依赖，做 draw 级数值对账，最后才比 Vulkan 帧。
+10. **P5-reference**：前四阶段过门后才开始。
 
 ### 当前状态（本轮重设时）
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
 | 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 247 artifacts / 6.23 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路）；仍需非零输入新采样/活跃 AI/raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory，约 18 行 verified，多数 untouched/unknown |
-| 3 纯内存调试政策 | **active enforcement** | 本页硬规则；旧 MAE 调参不再作为任务；待加自动检查 |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory，22 个 verified、2 个输入链 partial；input.rs 5 个数值断言通过；多数 untouched/unknown |
+| 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **未完成** | memory replay oracle = 0 差已过；engine 独立路径未验证，旧 0.538 是 overlay 结果 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
 

@@ -43,12 +43,14 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
 
 | 组 | 数量 | confidence |
 |---|---:|---|
-| scalars | 44（+3 arrays） | verified 40 / inferred 4；arrays 见下 |
+| scalars | 44 | verified/inferred 逐项见 YAML |
 | pointer_arrays | 4 | racer_table / racer_by_slot / camera_slots / camera_targets |
-| layout Racer | 23 fields | verified 18 / inferred 5 |
-| layout CameraPose | 8 fields | verified 7 / inferred 1 |
-| instance racers | 8 × 23 | 0 missing |
-| instance camera_pose | 1 × 8 | 0 missing |
+| inline arrays | 4 | camera_override_slots + sky.palette/ring/band_scale |
+| layout Racer | 39 fields | 含输入/圈时/Agent 指针；见 YAML |
+| layout CameraPose | 11 fields | 0x190 对象前缀；见 YAML/下方章节 |
+| layout RacerInfo | 22 fields | 名称/车型/颜色/AI 参数/碰撞体；见下方章节 |
+| layout AgentBlock | 17 fields | AI 编组初始化/空编组；见下方章节 |
+| instances | racers 8 × 39、camera_pose 1 × 11、racer_info 8 × 22、racer_agents 8 × 17 | 0 missing |
 
 两份 numbers-only oracle：`docs/data/pairfinal_state.json`（raw full dump，frame 1455 后）、
 `docs/data/gstate_frame1435_state.json`（NFS4GST1 帧级）；`dump_state --check` 逐字段相等。

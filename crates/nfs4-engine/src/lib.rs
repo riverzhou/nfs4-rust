@@ -7,6 +7,7 @@
 
 pub mod camera;
 pub mod config;
+pub mod input;
 pub mod scene;
 pub mod timing;
 

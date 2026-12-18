@@ -1686,6 +1686,20 @@ python tools/memory_recon/rvx_compare.py \
     相机 (-79.74755,8.62852,64.19691)；tri212 围绕相机脚下，tri204 也是近地大面片。
     下一步需在 track/FRD 中把这两个 source triangle 对应回原始 chunk/polygon 与
     纹理层，确认它们是否应被 retail 以不同几何/裁剪提交。
+  - **FRD 源 polygon 已找到（`tools/research/frd.py`，HILLS TR.FRD，END=1,549,293
+    精确EOF）**：
+    - source tri204 ← **block133 chunk0 polygon13**，v=(287,305,306,286)，tex147(→WEL4)，
+      texflags272，anim0；第一扇三角 `(287,305,306)` 的世界坐标与 tri204 逐点<0.01m；
+      quad 第4点 (-87.9664,8.55095,67.0526) 被引擎扇成第二个 triangle205。
+    - source tri212 ← **block133 chunk4 polygon10**，v=(326,332,340,341)，tex147，
+      texflags16，anim0；第一扇三角 `(326,332,340)` 与 tri212 世界坐标逐点<0.01m；
+      第4点 (-84.2541,7.96791,64.3737)。
+    → 两条最深差异来源都是 **同一 block133、同一 WEL4 纹理147** 的 **chunk0 基础层**
+      与 **chunk4 近景高细节层**。当前 engine 对 chunk0 始终绘制，chunk4 在
+      dist<lod_far(4000) 也绘制（lib.rs LOD过滤），所以两块都在同一屏幕点提交；
+      同时 engine near=0.1 保留了 rhw>1 的 w<1 近裁剪片段，而 retail journal
+      的 rhw 全<1。下一步优先对照原版 chunk0/chunk4 的距离LOD与外层近裁剪阈值，
+      验证是否应在 near=1 后丢弃这些低层近景大三角形；这比调 z/顶点更接近根因。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

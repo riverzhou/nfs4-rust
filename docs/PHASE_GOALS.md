@@ -159,7 +159,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   改为直接比较 rhw（gated dump列）后：WEL4 121点 mean0.3265/max0.5595仍最大，
   SHDB0.096，MU11仅0.0031、其它多批≤0.015——确认是 WEL4/SHDB 几何位置问题而非
   全局深度比例。新增 `NFS4_CLIPPED_RVX_SOURCE=1` 源映射：line6495→batch655 tri204、
-  line6500→tri212；下一步回查这两个原三角形的FRD chunk/polygon来源。
+  line6500→tri212；已回查为HILLS TR.FRD **block133 chunk0 poly13(v287,305,306,286,
+  tex147,WEL4,texflags272)** 与 **block133 chunk4 poly10(v326,332,340,341,tex147,
+  texflags16)**。当前 engine 同画chunk0基础层与chunk4近景层，且near0.1保留了
+  rhw>1片段；下一步对照retail的外层近裁剪阈值/chunk距离LOD，判断这两块低层
+  近景大三角形是否本应被retail丢弃。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

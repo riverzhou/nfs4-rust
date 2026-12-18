@@ -922,6 +922,11 @@
 | `sub_4F44C0` | 同上但写到result[82..91]，返回82 | `retail_state_ops45.rs::sub_4f44c0` + 同上测试 | flag1→9值带符号写82；flag0→v82=1 | verified |
 | `sub_4B30D0` | v5=i16(word94+(a3−(field36>>16))/denom)；word104>v5→word92=v5并若cb返回1；否则0 | `retail_state_ops45.rs::sub_4b30d0` + 同上测试 | (1,64<<16,164,25,10)→w92=5,cb0→0/cb1→1；word104=5不写→0 | verified |
 | `sub_4A4E40` | present时out1=words[idx+17],out2=words[idx+33] | `retail_state_ops45.rs::sub_4a4e40` + 同上测试 | idx5,words22=−7,words38=9→(−7,9) | verified |
+| `sub_4AB680` | byte118!=0xFF→a2否则result指针值 | `retail_state_ops46.rs::sub_4ab680` + `pointer_choice_table_scan_and_limit_match_decompile` | 0xFE→11；0xFF→22 | verified |
+| `sub_4FC9D0` | 返回off5BD2DC[a1]表项 | `retail_state_ops46.rs::sub_4fc9d0` + 同上测试 | [100,200,300] a1=1→200 | verified |
+| `sub_5225D0` | count内找flags[i]==0→Some(objects[i])否则None | `retail_state_ops46.rs::sub_5225d0` + 同上测试 | flags[1]=0/obj200→Some200；只扫count1→None | verified |
+| `sub_4FE7A0` | field376*1184>1084且b1107>4→b1107=4,b1106=3；总返回a2 | `retail_state_ops46.rs::sub_4fe7a0` + 同上测试 | 10*2>15,9→(4,3),ret77；再调用不变(4,9)；20阈值不触发 | verified |
+| `sub_56BA10` | 每字节索引palette四字节项，输出前三字节到3B；返回最后byte0 | `retail_state_ops46.rs::sub_56ba10` + `palette_byte_triple_map_matches_decompile` | pal1/2→6B [11,22,33,44,55,66]，ret44；单输入ret11 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

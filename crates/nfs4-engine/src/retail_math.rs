@@ -45,6 +45,24 @@ pub fn retail_rotation_z(turns: f32) -> [f32; 9] {
     [c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0]
 }
 
+/// `sub_54B9E0`: row-major 3×3 matrix multiply. The original handles
+/// destination aliasing via stack copies; taking inputs by value preserves
+/// that behavior. Operation order follows the decompiled expression
+/// `a[1]*b[3] + a[0]*b[0] + a[2]*b[6]`.
+pub fn retail_mat3_mul(a: [f32; 9], b: [f32; 9]) -> [f32; 9] {
+    [
+        a[1] * b[3] + a[0] * b[0] + a[2] * b[6],
+        a[1] * b[4] + a[0] * b[1] + a[2] * b[7],
+        a[1] * b[5] + a[0] * b[2] + a[2] * b[8],
+        a[4] * b[3] + a[3] * b[0] + a[5] * b[6],
+        a[3] * b[1] + a[4] * b[4] + a[5] * b[7],
+        a[3] * b[2] + a[4] * b[5] + a[5] * b[8],
+        a[7] * b[3] + a[6] * b[0] + a[8] * b[6],
+        a[6] * b[1] + a[7] * b[4] + a[8] * b[7],
+        a[6] * b[2] + a[7] * b[5] + a[8] * b[8],
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,5 +137,23 @@ mod tests {
             retail_rotation_z(0.0),
             [1.0, -0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
         );
+    }
+
+    #[test]
+    fn mat3_mul_matches_identity_and_retail_rotation_products() {
+        let identity = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+        let m = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
+        assert_eq!(retail_mat3_mul(m, identity), m);
+        assert_eq!(retail_mat3_mul(identity, m), m);
+        let z = retail_rotation_z(0.25);
+        let x = retail_rotation_x(0.25);
+        let zx = retail_mat3_mul(z, x);
+        let zx_again = retail_mat3_mul(z, x);
+        assert_eq!(zx, zx_again);
+        // First row of z*x = z row0 * x columns; sin(z)≈1, cos(z)≈c.
+        let (s, c) = retail_sincos_turns(0.25);
+        assert!((zx[0] - c).abs() < 1e-6);
+        assert!((zx[1] + s * c).abs() < 1e-6);
+        assert!((zx[2] - s * s).abs() < 1e-6);
     }
 }

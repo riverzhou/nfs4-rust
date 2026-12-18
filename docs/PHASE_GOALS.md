@@ -97,9 +97,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，48 个 `verified`，5570 个 `untouched`；很多 category 仍是
+  `out_of_scope`，49 个 `verified`，5569 个 `untouched`；很多 category 仍是
   unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 48 行
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 49 行
   verified + 输入链 2 行 partial；大量函数 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”。
 - 任务顺序：
@@ -165,8 +165,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（48 verified /
-   5570 untouched / 751 out_of_scope）；继续逐批升级。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（49 verified /
+   5569 untouched / 751 out_of_scope）；继续逐批升级。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -185,8 +185,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    `sub_4F0240/4F0260/4F0190/4F01C0/4F01E0/4F0280/4F0350` 光照全局拷贝/setter
    已 verified（`lighting.rs` 3 tests）；
    `sub_5471B0/5471C0/5471E0/547200` sqrt/sin/cos 封装与
-   `sub_54C7D0/54C830/54C890` X/Y/Z 旋转矩阵已 verified（`retail_math.rs` 5 tests，
-   精确保留零售常数 6.283184714 与标准2π的差异）。
+   `sub_54C7D0/54C830/54C890` X/Y/Z 旋转矩阵、`sub_54B9E0` 3×3矩阵乘已
+   verified（`retail_math.rs` 6 tests，精确保留零售常数 6.283184714 与标准2π的差异）。
    `sub_546FE0/43C1C0` view cache 转置与矩阵布局已 verified（`view_cache.rs` 2 tests，
    pairfinal 0x66183C 的 24 个 f32 bits 全等）。
    `sub_4CB3E0` 天空带取色核心 partial（`sky.rs` 2 tests，几何调用未移植）。
@@ -195,7 +195,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    继续对齐天空几何/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
-   与台账 status 一致）；当前通过（48 verified / 5570 untouched / 751 out_of_scope）。
+   与台账 status 一致）；当前通过（49 verified / 5569 untouched / 751 out_of_scope）。
 9. **P4-engine**：消除 overlay 依赖，做 draw 级数值对账，最后才比 Vulkan 帧。
 10. **P5-reference**：前四阶段过门后才开始。
 
@@ -204,7 +204,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 阶段 | 状态 | 证据 |
 |---|---|---|
 | 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 252 artifacts / 6.46 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring、41 TEB32/线程栈）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory，48 个 verified、9 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state/retail_math/view_cache 共 49 个数值测试通过；多数 untouched/unknown |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory，49 个 verified、9 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state/retail_math/view_cache 共 50 个数值测试通过；多数 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **未完成** | memory replay oracle = 0 差已过；engine 独立路径未验证，旧 0.538 是 overlay 结果 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |

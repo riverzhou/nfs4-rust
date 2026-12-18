@@ -97,10 +97,13 @@ def main() -> int:
     e_top = Counter()
     scene_counts = Counter()
     scene_top = Counter()
+    scene_engine_top = Counter()
+    scene_engine_only_top = Counter()
     zdiffs = []
     scene_zdiffs = []
     samples = []
     scene_tris = [t for t in jtris if 100 <= t[3] < 6989]
+    engine_only_samples = []
     for row in range(a.rows):
         y = (row + 0.5) * jh / a.rows
         for col in range(a.cols):
@@ -137,13 +140,26 @@ def main() -> int:
             if s_has_j and s_has_e:
                 scene_counts["both"] += 1
                 sjz, _, sjtex = min(shits, key=lambda t: t[0])
-                sez, _, _ = min(ehits, key=lambda t: t[0])
+                sez, _, setex = min(ehits, key=lambda t: t[0])
                 scene_top[str(sjtex)] += 1
+                scene_engine_top[str(setex)] += 1
                 scene_zdiffs.append(abs(sjz - sez))
             elif s_has_j:
                 scene_counts["journal_only"] += 1
             elif s_has_e:
                 scene_counts["engine_only"] += 1
+                ez, etag, etex = min(ehits, key=lambda t: t[0])
+                scene_engine_only_top[str(etex)] += 1
+                if len(engine_only_samples) < 80:
+                    engine_only_samples.append(
+                        {
+                            "x": round(x, 2),
+                            "y": round(y, 2),
+                            "engine_line": etag,
+                            "engine_name": etex,
+                            "engine_top_z": round(ez, 6),
+                        }
+                    )
             else:
                 scene_counts["neither"] += 1
 
@@ -179,6 +195,9 @@ def main() -> int:
                 "max": round(max(scene_zdiffs), 6) if scene_zdiffs else None,
             },
             "top_journal_textures": scene_top.most_common(20),
+            "top_engine_textures_in_both": scene_engine_top.most_common(20),
+            "engine_only_by_texture": scene_engine_only_top.most_common(30),
+            "engine_only_samples": engine_only_samples,
         },
     }
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
@@ -193,6 +212,11 @@ def main() -> int:
         f"engine_only={counts['engine_only']} neither={counts['neither']} "
         f"coverage_agreement={report['coverage_agreement']}"
     )
+    if scene_engine_only_top:
+        print(
+            "rvx_compare scene-only engine-only batches: "
+            + ", ".join(f"{name}={n}" for name, n in scene_engine_only_top.most_common(10))
+        )
     return 0
 
 

@@ -1593,6 +1593,15 @@ python tools/memory_recon/rvx_compare.py \
   - 245 个 both 点最浅 z 差：mean **0.165997**、max **0.383351**
   - 关键诊断：engine 在 48 个没有 journal scene 覆盖的点上仍画了 scene 几何
     （额外 overdraw/错误覆盖），且同覆盖点的 z 深度选择大幅不同。
+  - **48 个 engine-only 点的 batch 归因**（`scene_only.engine_only_by_texture`）：
+    **MU11 = 24 点，全部在顶行 y=77.14**；**WEL4 = 24 点，全部在底行 y=2082.86**。
+    每个采样行 24 列整行命中，说明不是零散三角形误差，而是顶/底屏幕横带区域的
+    整行 scene 覆盖：retail 的顶带由 draw0/黑色带（sky class）或底带 HUD 覆盖，
+    而引擎的 RVX scene 提取不包含这些 immediate HUD/sky draw，所以 scene-only
+    对比把被横带遮住的 MU11/WEL4 场景额外 overdraw 暴露出来。
+  - 因此下一步必须先把引擎 immediate sky/HUD 的 Rvx/覆盖也加入同口径比较，或
+    按固定顶/底带分类隔离，不能直接把 MU11/WEL4 从 scene 删掉；剩余双方都覆盖
+    245 点的最浅 z 差（mean0.166）才是 scene 深度/状态选择的核心差异。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

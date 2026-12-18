@@ -127,8 +127,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   **0.872024**（both293/journal_only43/engine_only0），both 最浅 z 差 mean0.404/最大
   0.999648；工具 `tools/memory_recon/rvx_compare.py`，详见 STAGE3_COUNTDOWN。
   剔除 sky/HUD 后的 scene-only 一致率 **0.83631**（both245/journal_only7/
-  engine_only48/neither36），both z 差 mean0.166/最大0.383；engine 额外 overdraw
-  48 点是下一优先级。这是阶段 4 的无图像数值诊断，不是通过门槛。
+  engine_only48/neither36），both z 差 mean0.166/最大0.383；48 个 engine-only
+  已按 batch 归因：MU11=24 全部顶行 y77.14、WEL4=24 全部底行 y2082.86（顶/底
+  屏幕横带区域，需先补 immediate sky/HUD 到同口径比较）。这是阶段 4 的无图像
+  数值诊断，不是通过门槛。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

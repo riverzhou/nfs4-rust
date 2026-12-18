@@ -994,3 +994,31 @@ texture=None）。`NFS4_NO_HUD_BOTTOM_BAND=1` 可 A/B 关闭。仪表本身继�
   仪表重画）。真实实现在 HUD 之后重画仪表，结果 25.852（若连仪表也盖黑反而更
   高——说明仪表位置比全黑更接近 retail）。行 2040 起为 0.3，与 gold 完全一致。
 - 这也解释了 y1980 分带的 MAE 33→约 17 的剩余差中的一大部分（底行是黑带）。
+
+
+## round 145：倒计时配置接上已调好的 4:3 HUD 布局、dump 帧名单/BEST 行 → MAE 25.852 → **25.414**
+
+`configs/state_bridge_grid.yaml` 之前只用默认 HUD 布局，而默认 `!NFS4_HUD_43`
+的 POSITION 面板在 y=0.857h、pitch 0.0156h（=34px）——和 pairfinal 帧完全不像。
+这轮直接利用既有 HUD 对齐成果并补上 4K 帧里读出的三组数据：
+
+1. `render.hud_43: true`（= NFS4_HUD_43）：POSITION 面板改为 4:3-anchored：
+   y=0.7275h=1571、pitch=0.02865h=61.9px（与 retail 面板几何一致）。
+   单这一项 4K MAE 25.852→25.577。
+2. `debug.list_rows`: 4K 帧 POSITION 列表自上而下是
+   `Wild 1 / Sleepy / Gotcha / Bully / Scream / Bogey / Ace / River`（颜色沿用
+   HUD_ALIGNMENT 中从视觉核对过的同色表），替换原来由 rival 默认名字/进度排出的
+   `Ace/Wild1/Bogey/...`。
+3. `debug.best_lap_s: 93.1875`（=5964/64 tick）：4K 帧 TIME 面板第三行 `1:33.18`
+   出现（此前 `race.best=None` 不画）。
+
+三项 + 已有黑底栏后 `bash scripts/stage3_countdown_compare.sh` 输出
+**MAE=25.414**（25.852→25.577→25.414）。TIME 面板现在是 0:00.00 和 1:33.18 两行，
+小地图外框/路线也按 HUD_43 走，但我们的路线形状与 retail 仍不同（见下一项）。
+本轮只改 config（不动渲染代码/已有其他 reference 配置）。
+
+负结果（灯 art 来源）：扫了 `DATA` 下全部 331 个 QFS，对每个 256×256 FSH 解码后与
+journal slot 219（start-light 用的 256 图集，灯切片 UV u 0..0.246 / v 0.703..0.949）
+比 RGB MAE，最佳是 HUD98.QFS 第 0 项 `4444`，**MAE 27.1**（远大于同纹理候选
+的 <5）→ 不是可直接加载的原图；slot219 可能是合成/变换后的 HUD 图集，来源仍
+UNKNOWN。发车灯 art 暂不能无据地接入。

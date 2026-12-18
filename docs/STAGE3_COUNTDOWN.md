@@ -1885,6 +1885,20 @@ python tools/memory_recon/rvx_compare.py \
     (1840/2000,848.57,draw726/875,tex110),(2160,848.57,draw470,tex111)。
     → 下一步先消 MU11 batch308 这16点extra覆盖，再补journal top122/186/110等
     geometry层；coverage已从大范围问题缩到这两小组。
+  - **MU11 extra row的FRD来源与chunk7全关实验（round60）**：
+    用 `NFS4_CLIPPED_RVX_SOURCE=1` 映射该行 clipped lines 3123/3126/3129/3134/3141
+    → batch308 source tri indices **38/42/46/50/62**；un-clipped batch308审核：
+    100 tris、world_y[5.1898,15.7623]、screen_z[0.164588,1.219238]。
+    src38 world：(-75.506,12.704,59.614),(-71.802,12.158,56.914),(-74.187,12.160,53.645)；
+    在HILLS TR.FRD查得 **block133 chunk7 polygon39**，v=(95,96,91,88)，tex77 **MU11**，
+    texflags16，anim0（第4点(-77.887,12.706,56.341)）。
+    **NFS4_TRACK_CHUNKS=0,1,3,4,5,8,9,10（去掉chunk7）** + memory camera/retail depth：
+    engine_only16→**0**（MU11 extra消失），但 both240→**214**、journal_only12→**38**、
+    neither36→36，一致率0.902778→**0.868056**；journal_only texture122 4→**28**、
+    186 2→3、110 2→3；zmean0.020175/max0.04253，top GRB1 53、WEL4 89等。
+    → chunk7里既有这条MU11 extra，也有26个匹配所需的geometry；不能整chunk跳过，
+    需要按原版 LOD/距离/多边形规则选择性剔除（先查chunk7 polygon39的texflags16/
+    MU11类型是否有特殊可见性/距离条件）。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

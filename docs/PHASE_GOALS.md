@@ -235,6 +235,12 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   **全部MU11 batch308、全部在y385.71一行**(x560..2960, z≈0.9209)；journal_only12按
   journal top texture为122=4,186=2,110=2,185=1,131=1,181=1,111=1，集中在
   y385.71..848.57。下一步先消MU11 batch308的16点extra覆盖，再补122/186/110等顶层几何。
+- MU11 extra row source已定位：clipped lines3123/3126/3129/3134/3141 → batch308 source
+  tri38/42/46/50/62；src38 world → HILLS TR.FRD **block133 chunk7 poly39**
+  (v95,96,91,88, tex77 MU11, texflags16, anim0); batch308=100tris, world_y5.19..15.76。
+  全关chunk7后engine_only16→0，但both240→214、journal_only12→38、一致率0.902778→
+  0.868056(tex122 4→28等26点丢失)。→不能整chunk跳过，需要按原版LOD/距离/polygon规则
+  选择性剔除 chunk7 poly39 这类MU11 extra。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

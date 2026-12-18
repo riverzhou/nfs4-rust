@@ -49,6 +49,8 @@
 | `sub_4CB3E0` | 16 条天空带取色：`v26=(i+offset)%16`；`high_flag && v26>7` 时交换 per-band/ring 颜色，结果为 `[v10,v11,v12,v13,v14]` | `crates/nfs4-engine/src/sky.rs::retail_sky_band_colors` + 2 个 sky 测试 | pairfinal palette 17/ring 16：i=0→`[DCDC64,A0A0C8,A0A0C8,CDCD6E,0]`；i=15/offset15 wrap；v26=8 high_flag→`[A0A0C8,A0A0C8,ring[8],7373AA,0]` | partial（带色选择核心已对齐；几何/绘制 sub_4CB1B0→4CA9F0→4CA190 未移植，实际 v24/v23 未从 dump 取出） |
 | `sub_469170` | setstate 缓存包装：key 1/4/13/14/15/21/104/106 的命中/直通规则，key1 的 bits==0 强制调用，key106 的 cache4>0 门控 | `crates/nfs4-engine/src/render_state.rs::RetailStateCache::set_state` + 3 个 render_state cache 测试 | pairfinal cache 值 0x10d6/1/0/ff/ff9696c8/1/0/1；baseline key 4/13/14/15/21/104/106 逐值相等并返回 CachedHit；key1 cache 0x10d6 vs baseline 0x1016 差 0xC0 仍未解释 | partial（缓存语义已移植；key1 与 baseline 差异未闭环，不能算全已证） |
 | `sub_46CF80` | pending gamma：`(dword_7274F4&0x7fffffff)!=0` 时 `set_state(46,bits)` 并清零 | `render_state.rs::take_pending_gamma` + `pending_gamma_bits_consume_once_and_use_sign_mask` | baseline state[46] bits=0x3f7b9dcf 对应 gamma 0.9828767；非零 bits 消费一次后清零，0x80000000 不产生调用 | partial（pending gamma 段已对齐；前后 THRASH flush/pageflip 调用由驱动层承担） |
+| `sub_466A20` | 设备 id 注册：扫描 `byte_6833C8` 列表，不存在则在尾部加入 `a1`（sentinel -1 后移）；已存在则返回已有 id | `input.rs::register_device_id` + `active_binding_store_matches_pairfinal_device_list` | pairfinal `byte_6833C8` 仅 device0 + sentinel；依次写 15 个活动绑定后设备列表保持 `[0]`；合成 device5 去重、已有不重复 | verified（调用方只用副作用；返回值仅作 id/truthy） |
+| `sub_4DF780` | 写活动绑定 `dword_81AAC0[slot]=raw`；若 low-byte kind 非0且非4，则注册 `raw>>28` 设备 | `input.rs::store_active_binding` + `active_binding_store_matches_pairfinal_device_list` | 用 pairfinal 活动 15 项逐槽写入结果逐项相等；kind2 dev5 注册到设备表；kind4 不注册 | verified |
 
 ## 算法/引擎侧（用 dump 数值对齐）
 

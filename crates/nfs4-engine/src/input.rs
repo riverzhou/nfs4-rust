@@ -343,6 +343,34 @@ pub fn requested_controls(
     }
 }
 
+/// Side effect of `sub_466A20`: append a DirectInput device id to the
+/// two-entry list (`byte_6833C8`) if not already present. The original returns
+/// an id when found or a slot pointer when appended; its only caller ignores
+/// that return value and uses this list solely through subsequent scans.
+pub fn register_device_id(device_ids: &mut Vec<u32>, device: u32) {
+    if !device_ids.contains(&device) {
+        device_ids.push(device);
+    }
+}
+
+/// `sub_4DF780(slot, raw)`: write one active binding slot; if its low-byte
+/// kind is neither 0 nor keyboard(4), register `raw >> 28` as a device id.
+/// pairfinal's active table only has device 0 bindings plus keyboard kind 4,
+/// so writing all 15 entries leaves the device list `[0]` (sentinel `-1` is
+/// represented by the Vec end).
+pub fn store_active_binding(
+    active: &mut [u32; 15],
+    slot: usize,
+    raw: u32,
+    device_ids: &mut Vec<u32>,
+) {
+    active[slot] = raw;
+    let kind = raw & 0xFF;
+    if kind != 0 && kind != BINDING_KEYBOARD {
+        register_device_id(device_ids, raw >> 28);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -622,5 +650,39 @@ mod tests {
             )
             .gear2_selected
         );
+    }
+
+    #[test]
+    fn active_binding_store_matches_pairfinal_device_list() {
+        let expected = [
+            0x007F_0001,
+            0x0080_FF01,
+            0x017F_0001,
+            0x0180_FF01,
+            0x0000_0002,
+            0x0000_0402,
+            0x4E00_3104,
+            0x0000_0502,
+            0x0000_0202,
+            0x0000_0302,
+            0x0000_0702,
+            0x0000_0602,
+            0x5700_1104,
+            0x4A00_2404,
+            0x4B00_2504,
+        ];
+        let mut active = [0u32; 15];
+        let mut devices = vec![];
+        for (slot, raw) in expected.into_iter().enumerate() {
+            store_active_binding(&mut active, slot, raw, &mut devices);
+        }
+        assert_eq!(active, expected);
+        // pairfinal device list bytes 00 ff: only device 0 before sentinel -1.
+        assert_eq!(devices, [0]);
+
+        store_active_binding(&mut active, 0, 0x5000_0002, &mut devices);
+        assert_eq!(devices, [0, 5]);
+        store_active_binding(&mut active, 0, 0x4000_0004, &mut devices);
+        assert_eq!(devices, [0, 5]); // keyboard kind 4 never registers a device
     }
 }

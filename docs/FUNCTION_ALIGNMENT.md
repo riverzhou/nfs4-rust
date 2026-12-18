@@ -756,6 +756,14 @@
 | `sub_407040` | field672>=20.0→bits1112014848否则1108082688；加field724*0.00391 | `retail_state_ops26.rs::sub_407040` + 同上测试 | threshold20→1112014848；19.99→1108082688；+100断言 | verified |
 | `sub_4C19F0` | 读4个未对齐dword高16（=table[idx+1] as i16）；写4全局返回最后 | `retail_state_ops26.rs::sub_4c19f0` + `unaligned_word_and_nested_lookup_match_decompile` | table[0,FFFE,1234,FFFF] idx0/1/2/1→[-2,0x1234,-1,0x1234],ret0x1234 | verified |
 | `sub_40A500` | 嵌套8-stride索引：返回(arr40[map98[8i]],arr60[map9c[8i]]) | `retail_state_ops26.rs::sub_40a500` + 同上测试 | map98[0]=2,map9c[0]=1→(22,33) | verified |
+| `sub_42C510` | 2个stride2的39项表置-1；返回38 | `retail_state_ops27.rs::sub_42c510` + `pair_arrays_chain_lane_and_bit_ring_match_decompile` | a[0,76]与b[76]=MAX；[1]=0；ret38 | verified |
+| `sub_431920` | 沿next[node]直到0，返回最后node索引 | `retail_state_ops27.rs::sub_431920` + 同上测试 | next[4,0,0,0,2]：0→2；4→2 | verified |
+| `sub_43C610` | lane由7C4BEC决定；lane存在且flag6!=0→ptr4[lane]否则fallback | `retail_state_ops27.rs::sub_43c610` + 同上测试 | flag1/a1=3→20；flag0→99；a1=0 flag0→99 | verified |
+| `sub_4DF600` | ring[prev]与ring[now] OR (1<<a1)，prev=(byte(853B68)-1)&31；返回now&31 | `retail_state_ops27.rs::sub_4df600` + 同上测试 | a1=3,d=5→ring[4]=ring[5]=8,ret5；d0→ring[31]=ring[0]=1 | verified |
+| `sub_4DF6E0` | input latch/edge：keys&latched更新；a2=0返回keys!=0；a2!=0且keys≠0且latched=0→latched=FF,true | `retail_state_ops27.rs::sub_4df6e0` + `input_latch_last_zero_magic_and_copy_match_decompile` | 各类latched/keys组合断言；a1≥128→false | verified |
+| `sub_4E6BD0` | 240项stride12表找最后一个field0==0→偏移12*i否则None | `retail_state_ops27.rs::sub_4e6bd0` + 同上测试 | idx5/200清零→Some(2400)；再改→Some(60) | verified |
+| `sub_52C700` | 非null且magic==1297241171→*a2=*a3=a1返回0；否则1 | `retail_state_ops27.rs::sub_52c700` + 同上测试 | None→1；magic0→1；magic1297241171/ptr7→0且out(7,7) | verified |
+| `sub_4CEED0` | 从字节偏移160*a1+32*a2复制4个dword；返回32*a2 | `retail_state_ops27.rs::sub_4ceed0` + 同上测试 | a1=2,a2=3→ret96；src[104]=11,src[107]=44→out[11,0,0,44] | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

@@ -290,6 +290,89 @@ pub fn sub_46f940(field8: &mut u8) {
     *field8 |= 1;
 }
 
+/// `sub_46FCF0`: dword_7C3D10=689DC4, 7C3D18=689DC8, 7C3D14=689DCC; return 3.
+pub fn sub_46fcf0(
+    d3d10: &mut u32,
+    d3d18: &mut u32,
+    d3d14: &mut u32,
+    d9dc4: u32,
+    d9dc8: u32,
+    d9dcc: u32,
+) -> i32 {
+    *d3d10 = d9dc4;
+    *d3d18 = d9dc8;
+    *d3d14 = d9dcc;
+    3
+}
+
+/// `sub_46FD50`: reverse copy 7C3D10/18/14 into 689DC4/8/C; return 0.
+pub fn sub_46fd50(
+    d9dc4: &mut u32,
+    d9dc8: &mut u32,
+    d9dcc: &mut u32,
+    d3d10: u32,
+    d3d18: u32,
+    d3d14: u32,
+) -> i32 {
+    *d9dc4 = d3d10;
+    *d9dc8 = d3d18;
+    *d9dcc = d3d14;
+    0
+}
+
+/// Pointer-installer helpers returning 0.
+pub fn sub_46fd30(field44: &mut u32) -> i32 {
+    *field44 = 0x006C_9C9C; // &dword_5B2C4C
+    0
+}
+pub fn sub_4702b0(field44: &mut u32) -> i32 {
+    *field44 = 0x0068_ECB4; // &unk_5B2D2C
+    0
+}
+pub fn sub_476190(field44: &mut u32) -> i32 {
+    *field44 = 0x0069_04C4; // pairfinal dword_5B3640
+    0
+}
+
+/// `sub_473410`: dword_68A15C[a1] for signed 0<=a1<=49 else -1.
+pub fn sub_473410(a1: i32, table: &[u32]) -> i32 {
+    if !(0..=49).contains(&a1) {
+        return -1;
+    }
+    table.get(a1 as usize).copied().unwrap_or(0) as i32
+}
+
+/// `sub_473450`: same lookup with the index loaded from *a1.
+pub fn sub_473450(a1: i32, table: &[u32]) -> i32 {
+    sub_473410(a1, table)
+}
+
+/// `sub_477830`: (char)a1 != 1 || (word at table[a1>>28] & 4) != 0.
+pub fn sub_477830(a1: u32, table_slot: u32) -> bool {
+    (a1 as u8) != 1 || table_slot & 4 != 0
+}
+
+/// `sub_47F0B0`: word_4742[a1]=1; word_471A[a1]=a1+301; return a1+301.
+pub fn sub_47f0b0(a1: usize, words4742: &mut [u16], words471a: &mut [u16]) -> i32 {
+    words4742[a1] = 1;
+    let v = a1 as i32 + 301;
+    words471a[a1] = v as u16;
+    v
+}
+
+/// `sub_47F150`: word_476A[a1]=a2(i16); word_4792[a1]=a3; return a3.
+pub fn sub_47f150(
+    a1: usize,
+    a2: i16,
+    a3: i32,
+    words476a: &mut [u16],
+    words4792: &mut [u16],
+) -> i32 {
+    words476a[a1] = a2 as u16;
+    words4792[a1] = a3 as u16;
+    a3
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -466,5 +549,37 @@ mod tests {
         let mut flags = 0x80u8;
         sub_46f940(&mut flags);
         assert_eq!(flags, 0x81);
+    }
+
+    #[test]
+    fn globals_copy_installers_table_lookup_and_word_slots_match_decompile() {
+        let (mut f10, mut f18, mut f14) = (0u32, 0u32, 0u32);
+        assert_eq!(sub_46fcf0(&mut f10, &mut f18, &mut f14, 11, 22, 33), 3);
+        assert_eq!((f10, f18, f14), (11, 22, 33));
+        let (mut d4, mut d8, mut dc) = (0u32, 0u32, 0u32);
+        assert_eq!(sub_46fd50(&mut d4, &mut d8, &mut dc, 1, 3, 2), 0);
+        assert_eq!((d4, d8, dc), (1, 3, 2));
+        let mut f = 0u32;
+        assert_eq!(sub_46fd30(&mut f), 0);
+        assert_eq!(f, 0x006C_9C9C);
+        assert_eq!(sub_4702b0(&mut f), 0);
+        assert_eq!(f, 0x0068_ECB4);
+        assert_eq!(sub_476190(&mut f), 0);
+        assert_eq!(f, 0x0069_04C4);
+        let table = [10u32, 20, 30];
+        assert_eq!(sub_473410(2, &table), 30);
+        assert_eq!(sub_473410(-1, &table), -1);
+        assert_eq!(sub_473410(50, &table), -1);
+        assert_eq!(sub_473450(1, &table), 20);
+        assert!(sub_477830(2, 0)); // (char)2 != 1
+        assert!(!sub_477830(1, 0));
+        assert!(sub_477830(1, 4));
+        let mut a = [0u16; 4];
+        let mut b = [0u16; 4];
+        assert_eq!(sub_47f0b0(2, &mut a, &mut b), 303);
+        assert_eq!((a[2], b[2]), (1, 303));
+        let mut c = [0u16; 4];
+        assert_eq!(sub_47f150(1, -5, 0x1234, &mut a, &mut c), 0x1234);
+        assert_eq!((a[1], c[1]), (0xFFFB, 0x1234));
     }
 }

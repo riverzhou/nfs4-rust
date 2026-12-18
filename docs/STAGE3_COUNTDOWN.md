@@ -1698,8 +1698,19 @@ python tools/memory_recon/rvx_compare.py \
       与 **chunk4 近景高细节层**。当前 engine 对 chunk0 始终绘制，chunk4 在
       dist<lod_far(4000) 也绘制（lib.rs LOD过滤），所以两块都在同一屏幕点提交；
       同时 engine near=0.1 保留了 rhw>1 的 w<1 近裁剪片段，而 retail journal
-      的 rhw 全<1。下一步优先对照原版 chunk0/chunk4 的距离LOD与外层近裁剪阈值，
+     的 rhw 全<1。下一步优先对照原版 chunk0/chunk4 的距离LOD与外层近裁剪阈值，
       验证是否应在 near=1 后丢弃这些低层近景大三角形；这比调 z/顶点更接近根因。
+  - **chunk 全开 / near=1 对照实验（只用于数值诊断）**：
+    默认env近裁剪0.1、 `NFS4_TRACK_CHUNKS=0,1,2,3,4,5,6,7,8,9,10` 时 interior
+    counts/一致率/z差与默认完全相同（both245/neither36/journal_only7,
+    0.975694, mean0.165997），probe(560,1928.57) 只多出第三个 WEL4 覆盖
+    line8742 z0.891625；顶层仍是 line8730 WEL4 z0.888541、次层line8753 z0.891624。
+    → 默认跳过的 chunk2/6 不是该点 WEL4 顶层覆盖的来源。
+    `NFS4_NEAR=1.0` 同时 all-chunks 与只 near=1 数值完全相同：interior
+    both221/neither36/journal_only31, 一致率0.892361, z mean0.133464/max0.511779,
+    probe engine_hits为空。→ 即使打开被跳过的层，引擎仍缺少 journal 在底部的
+    texture1/192 路面层；单靠 LOD/near 开关不能补出这些层，必须回到 retail
+    几何/纹理层生成源。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

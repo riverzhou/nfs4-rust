@@ -164,6 +164,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   texflags16)**。当前 engine 同画chunk0基础层与chunk4近景层，且near0.1保留了
   rhw>1片段；下一步对照retail的外层近裁剪阈值/chunk距离LOD，判断这两块低层
   近景大三角形是否本应被retail丢弃。
+- chunk全开（含默认跳过2/6）数值不变（interior一致率0.975694、z差mean0.165997，
+  probe新增第三WEL4 line8742）；near1+chunk全开与仅near1相同（一致率0.892361、
+  z差mean0.133464、probe engine_hits空）。排除chunk2/6为缺失路面层来源；需回到
+  retail 几何/纹理层生成源补齐 journal 底部 texture1/192 路面。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

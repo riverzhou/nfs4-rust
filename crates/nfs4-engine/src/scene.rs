@@ -167,6 +167,134 @@ impl Mesh {
     }
 }
 
+/// Reconstruct homogeneous clip-space coordinates from a THRASH `Rvx`.
+///
+/// `Rvx::from_clip` stored ndc = clip.xyz / clip.w, rhw = 1/clip.w and
+/// screen = (ndc*0.5+0.5)*size; this is the exact inverse.
+fn rvx_to_clip(v: &Rvx, width: f32, height: f32) -> [f32; 4] {
+    if v.rhw.abs() < 1e-20 {
+        // from_clip's degenerate fallback (x=0,y=0,z=1,rhw=0): no finite w.
+        return [0.0, 0.0, 0.0, 0.0];
+    }
+    let w = 1.0 / v.rhw;
+    [
+        (v.x / width * 2.0 - 1.0) * w,
+        (v.y / height * 2.0 - 1.0) * w,
+        v.z * w,
+        w,
+    ]
+}
+
+fn clip_plane(p: usize, c: &[f32; 4]) -> f32 {
+    match p {
+        0 => c[2],         // z >= 0 (near)
+        1 => c[3] - c[2],  // w - z >= 0 (far)
+        2 => c[3] + c[0],  // w + x >= 0
+        3 => c[3] - c[0],  // w - x >= 0
+        4 => c[3] + c[1],  // w + y >= 0
+        _ => c[3] - c[1],  // w - y >= 0
+    }
+}
+
+/// Clip-space vertex: clip xyz/w + the linearly interpolated Rvx attributes.
+#[derive(Clone, Copy)]
+struct ClipVertex {
+    c: [f32; 4],
+    color: u32,
+    specular: u32,
+    u: f32,
+    v: f32,
+}
+
+fn from_rvx(r: &Rvx, width: f32, height: f32) -> ClipVertex {
+    ClipVertex {
+        c: rvx_to_clip(r, width, height),
+        color: r.color,
+        specular: r.specular,
+        u: r.u,
+        v: r.v,
+    }
+}
+
+fn to_rvx(v: &ClipVertex, width: f32, height: f32) -> Rvx {
+    let w = v.c[3];
+    let inv = 1.0 / w;
+    let ndc = [v.c[0] * inv, v.c[1] * inv, v.c[2] * inv];
+    Rvx::new(
+        (ndc[0] * 0.5 + 0.5) * width,
+        (0.5 + ndc[1] * 0.5) * height,
+        ndc[2],
+        inv,
+        v.color,
+        v.u,
+        v.v,
+    )
+}
+
+fn lerp_clip(a: &ClipVertex, b: &ClipVertex, t: f32) -> ClipVertex {
+    let mut c = [0.0f32; 4];
+    for i in 0..4 {
+        c[i] = a.c[i] + (b.c[i] - a.c[i]) * t;
+    }
+    let lerp_u32 = |x: u32, y: u32| -> u32 {
+        let mut out = 0u32;
+        for sh in [0u32, 8, 16, 24] {
+            let cx = ((x >> sh) & 0xFF) as f32;
+            let cy = ((y >> sh) & 0xFF) as f32;
+            out |= ((cx + (cy - cx) * t).round().clamp(0.0, 255.0) as u32) << sh;
+        }
+        out
+    };
+    ClipVertex {
+        c,
+        color: lerp_u32(a.color, b.color),
+        specular: lerp_u32(a.specular, b.specular),
+        u: a.u + (b.u - a.u) * t,
+        v: a.v + (b.v - a.v) * t,
+    }
+}
+
+/// Clip one screen-space Rvx triangle against the homogeneous view frustum
+/// (Vulkan depth 0..1, x/y within +-w), Sutherland-Hodgman in clip space.
+///
+/// The retail game submits **post-clip** Rvx to THRASH: every vertex in the
+/// pairfinal journal is inside x in [0,3840], y in [0,2160], z in [0,1).
+/// Our GPU pass cannot do that clipping itself because `thrash.wgsl` clamps z
+/// to [0,1] (needed for the driver's clamped-z contract), so we clip here
+/// before the THRASH upload. Returns 0, 3, 4 or 5 vertices (convex polygon);
+/// the caller fan-triangulates. An empty result means the triangle is outside.
+pub fn clip_rvx_triangle(a: &Rvx, b: &Rvx, c: &Rvx, width: f32, height: f32) -> Vec<Rvx> {
+    let mut poly: Vec<ClipVertex> = vec![
+        from_rvx(a, width, height),
+        from_rvx(b, width, height),
+        from_rvx(c, width, height),
+    ];
+    for plane in 0..6 {
+        let mut out: Vec<ClipVertex> = Vec::with_capacity(poly.len() + 1);
+        for i in 0..poly.len() {
+            let cur = poly[i];
+            let next = poly[(i + 1) % poly.len()];
+            let dc = clip_plane(plane, &cur.c);
+            let dn = clip_plane(plane, &next.c);
+            if dc >= 0.0 {
+                out.push(cur);
+                if dn < 0.0 {
+                    let t = dc / (dc - dn);
+                    out.push(lerp_clip(&cur, &next, t));
+                }
+            } else if dn >= 0.0 {
+                let t = dc / (dc - dn);
+                out.push(lerp_clip(&cur, &next, t));
+            }
+        }
+        poly = out;
+        if poly.len() < 3 {
+            return Vec::new();
+        }
+    }
+    poly.iter().map(|v| to_rvx(v, width, height)).collect()
+}
+
 /// Fog falloff, mirroring vulkana's fragment fog modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -689,5 +817,83 @@ mod fog_clamp_dump_tests {
         assert_eq!(retail_clamp_light_rho(0.15), 0.15);
         assert_eq!(retail_clamp_light_rho(-0.1), 0.0);
         assert_eq!(retail_clamp_light_rho(0.9), 0.5);
+    }
+}
+
+#[cfg(test)]
+mod cpu_clip_tests {
+    use super::*;
+    use glam::Vec4;
+
+    fn rvx(clip: Vec4, w: f32, h: f32) -> Rvx {
+        Rvx::from_clip(clip, w, h, 0xFF80_4020, 0.25, 0.75)
+    }
+
+    #[test]
+    fn inside_triangle_is_unchanged() {
+        let (w, h) = (100.0, 100.0);
+        let a = rvx(Vec4::new(-0.5, -0.25, 0.5, 1.0), w, h);
+        let b = rvx(Vec4::new(0.5, -0.25, 0.5, 1.0), w, h);
+        let c = rvx(Vec4::new(0.0, 0.5, 0.5, 1.0), w, h);
+        let out = clip_rvx_triangle(&a, &b, &c, w, h);
+        assert_eq!(out.len(), 3);
+        for (got, want) in out.iter().zip([a, b, c]) {
+            assert!((got.x - want.x).abs() < 1e-4);
+            assert!((got.y - want.y).abs() < 1e-4);
+            assert!((got.z - want.z).abs() < 1e-6);
+            assert_eq!(got.color, want.color);
+            assert!((got.u - want.u).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn a_triangle_crossing_the_far_plane_is_clipped_to_four_vertices() {
+        let (w, h) = (100.0, 100.0);
+        let a = rvx(Vec4::new(-0.5, 0.0, 1.5, 1.0), w, h); // beyond far (z>w)
+        let b = rvx(Vec4::new(0.0, 0.5, 0.5, 1.0), w, h);
+        let c = rvx(Vec4::new(0.5, 0.0, 0.5, 1.0), w, h);
+        let out = clip_rvx_triangle(&a, &b, &c, w, h);
+        assert_eq!(out.len(), 4, "far-plane clip must add two vertices");
+        for v in &out {
+            assert!((0.0..=w).contains(&v.x), "x {}", v.x);
+            assert!((0.0..=h).contains(&v.y), "y {}", v.y);
+            assert!((0.0..=1.0 + 1e-6).contains(&v.z), "z {}", v.z);
+            assert!(v.rhw > 0.0);
+        }
+        // The clipped boundary vertices lie exactly on the far plane.
+        let on_far = out.iter().filter(|v| (v.z - 1.0).abs() < 1e-5).count();
+        assert!(on_far >= 2, "expected a clipped far edge, got {out:?}");
+    }
+
+    #[test]
+    fn triangles_completely_outside_are_rejected() {
+        let (w, h) = (100.0, 100.0);
+        // Entirely past the far plane.
+        let a = rvx(Vec4::new(0.0, 0.0, 2.0, 1.0), w, h);
+        let b = rvx(Vec4::new(0.2, 0.0, 2.0, 1.0), w, h);
+        let c = rvx(Vec4::new(0.0, 0.2, 2.0, 1.0), w, h);
+        assert!(clip_rvx_triangle(&a, &b, &c, w, h).is_empty());
+        // Entirely left of the frustum (x < -w).
+        let a = rvx(Vec4::new(-2.0, 0.0, 0.5, 1.0), w, h);
+        let b = rvx(Vec4::new(-1.5, 0.0, 0.5, 1.0), w, h);
+        let c = rvx(Vec4::new(-1.5, 0.2, 0.5, 1.0), w, h);
+        assert!(clip_rvx_triangle(&a, &b, &c, w, h).is_empty());
+    }
+
+    #[test]
+    fn clipping_a_screen_edge_keeps_vertices_in_bounds_with_nonunit_w() {
+        let (w, h) = (3840.0, 2160.0);
+        // Vertices with w != 1: the inverse rvx->clip reconstruction is exercised.
+        let a = rvx(Vec4::new(-3.0, 0.0, 0.8, 2.0), w, h); // x=-1.5 ndc < -1
+        let b = rvx(Vec4::new(0.5, 1.0, 1.0, 2.0), w, h);
+        let c = rvx(Vec4::new(1.0, 0.2, 0.5, 2.0), w, h);
+        let out = clip_rvx_triangle(&a, &b, &c, w, h);
+        assert!(out.len() >= 3);
+        for v in &out {
+            assert!(v.x >= -1e-3 && v.x <= w + 1e-3, "x {}", v.x);
+            assert!(v.y >= -1e-3 && v.y <= h + 1e-3, "y {}", v.y);
+            assert!(v.z >= -1e-6 && v.z <= 1.0 + 1e-6, "z {}", v.z);
+            assert!(v.rhw > 0.0);
+        }
     }
 }

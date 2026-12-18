@@ -2651,6 +2651,41 @@ impl Engine {
                 log::info!("rvx dump: {path}");
             }
         }
+        // Retail's NFS4JSTR vertices are already clipped to the view frustum
+        // (25,404/25,404 inside x∈[0,w], y∈[0,h], z∈[0,1)); the engine's CPU
+        // stage previously handed raw clip-space to THRASH and relied on the
+        // GPU, whose shader clamps z and cannot far-plane-clip. CPU clipping
+        // is now the default; NFS4_NO_CPU_CLIP=1 restores the old path for A/B.
+        let cpu_clip = std::env::var("NFS4_NO_CPU_CLIP").is_err();
+        let mut clipped_indices: Vec<Vec<u32>> = Vec::new();
+        if cpu_clip {
+            let before_verts = self.rvx.len();
+            let before_indices: usize = self.scene.batches.iter().map(|b| b.indices.len()).sum();
+            clipped_indices.reserve(self.scene.batches.len());
+            for batch in &self.scene.batches {
+                let mut idx = Vec::with_capacity(batch.indices.len());
+                for tri in batch.indices.as_chunks::<3>().0 {
+                    let a = self.rvx[tri[0] as usize];
+                    let b = self.rvx[tri[1] as usize];
+                    let c = self.rvx[tri[2] as usize];
+                    let poly = crate::scene::clip_rvx_triangle(&a, &b, &c, lw, lh);
+                    if poly.len() < 3 {
+                        continue;
+                    }
+                    let base = self.rvx.len() as u32;
+                    self.rvx.extend_from_slice(&poly);
+                    for k in 1..poly.len() - 1 {
+                        idx.extend_from_slice(&[base, base + k as u32, base + k as u32 + 1]);
+                    }
+                }
+                clipped_indices.push(idx);
+            }
+            let after_indices: usize = clipped_indices.iter().map(|i| i.len()).sum();
+            log::info!(
+                "cpu clip: {before_verts} -> {} verts, {before_indices} -> {after_indices} indices",
+                self.rvx.len()
+            );
+        }
         self.thrash
             .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
         match self.alpha_test {
@@ -2670,7 +2705,7 @@ impl Engine {
         let mut drawn_batches = 0usize;
         let mut drawn_indices = 0usize;
         let no_scene = std::env::var_os("NFS4_NO_SCENE").is_some();
-        for batch in &self.scene.batches {
+        for (batch_no, batch) in self.scene.batches.iter().enumerate() {
             if no_scene {
                 break;
             }
@@ -2794,10 +2829,14 @@ impl Engine {
             } else {
                 self.batch_tint(&batch.texture)
             };
-            self.thrash
-                .draw_indices(first_vertex, &batch.indices, tint)?;
+            let indices: &[u32] = if cpu_clip {
+                &clipped_indices[batch_no]
+            } else {
+                &batch.indices
+            };
+            self.thrash.draw_indices(first_vertex, indices, tint)?;
             drawn_batches += 1;
-            drawn_indices += batch.indices.len();
+            drawn_indices += indices.len();
             log::debug!(
                 "batch {} drawn ({} indices)",
                 batch.texture,

@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 33.963**（3840×2160）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 33.586**（3840×2160；CPU clip 默认开启，旧未裁剪 33.963）。
 - 已知大差异：天空带/植被遮挡（MU11/OVR2）、发车灯、对手车位、HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -53,8 +53,13 @@ draw 级对账已落地：`NFS4_RVX_DUMP` + `tools/memory_recon/journal_cover.py
 MU11、OVR2）。关键新事实：retail NFS4JSTR 的 25,404 个顶点全部在屏幕内且
 z∈[0,1)，engine 的 159,888 个顶点有 58,284 个 x 越界、z∈[−0.915,1.717]——
 **retail 的 Rvx 是 CPU 裁剪后的顶点，engine 直接把未裁剪 clip-space 交给
-THRASH**。下一步：实现引擎的 clip-space 三角形裁剪（shader 的 z clamp 不能
-代替）。
+THRASH**。
+
+round 141 已实现 `scene::clip_rvx_triangle`（Sutherland-Hodgman，clip 空间
+z≥0 / w−z≥0 / w±x / w±y），并在 `render_scene` 默认启用（`NFS4_NO_CPU_CLIP=1`
+可 A/B 回退）。实测：场景索引 159,888→24,096（retail 29,700）、三角形
+53,296→8,032（retail 9,900），4K MAE **33.963→33.586**；中点未变，说明残余
+遮挡不是裁剪缺失。下一步：查 retail 对 GRB1/MU11/OVR2 的可见性/遮挡剔除。
 
 ## 阶段 4 —— 最后核对参考图
 

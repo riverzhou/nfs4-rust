@@ -45,6 +45,21 @@ pub fn retail_rotation_z(turns: f32) -> [f32; 9] {
     [c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0]
 }
 
+/// `sub_546C50`: row-major X rotation with the opposite sign of
+/// `retail_rotation_x` (the transpose/inverse convention used by the camera
+/// composition caller).
+pub fn retail_rotation_x_inverse(turns: f32) -> [f32; 9] {
+    let (s, c) = retail_sincos_turns(turns);
+    [1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c]
+}
+
+/// `sub_546CB0`: row-major Y rotation with the opposite sign of
+/// `retail_rotation_y`.
+pub fn retail_rotation_y_inverse(turns: f32) -> [f32; 9] {
+    let (s, c) = retail_sincos_turns(turns);
+    [c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c]
+}
+
 /// `sub_54B9E0`: row-major 3×3 matrix multiply. The original handles
 /// destination aliasing via stack copies; taking inputs by value preserves
 /// that behavior. Operation order follows the decompiled expression
@@ -163,6 +178,18 @@ mod tests {
         assert!((zx[0] - c).abs() < 1e-6);
         assert!((zx[1] + s * c).abs() < 1e-6);
         assert!((zx[2] - s * s).abs() < 1e-6);
+    }
+
+    #[test]
+    fn inverse_x_y_rotations_match_transposes_of_normal_rotations() {
+        for turn in [0.0f32, 0.125, 0.25, 0.5, 0.75, -0.25] {
+            let x = retail_rotation_x(turn);
+            let xi = retail_rotation_x_inverse(turn);
+            assert_eq!(xi, [x[0], x[3], x[6], x[1], x[4], x[7], x[2], x[5], x[8]]);
+            let y = retail_rotation_y(turn);
+            let yi = retail_rotation_y_inverse(turn);
+            assert_eq!(yi, [y[0], y[3], y[6], y[1], y[4], y[7], y[2], y[5], y[8]]);
+        }
     }
 
     #[test]

@@ -135,11 +135,25 @@ pub fn hud_scales(lw: f32, lh: f32) -> [f32; 5] {
     ]
 }
 
-// Spawn order is from the back of the field to the front, and the HUD lists
-// leader-first, so this array is stored reversed to reproduce the reference's
-// standings order (Ace, Wild 1, Bogey, Sleepy, Bully, Scream, Gotcha, River).
-const RIVAL_NAMES: [&str; 8] = [
-    "Gotcha", "Scream", "Bully", "Sleepy", "Bogey", "Wild 1", "Ace", "Ace",
+// Spawn order is from the back of the field to the front (gstate frame1435
+// racer1..7 = rank7..1). The pairfinal HUD lists rank1..8 as
+// Wild 1, Sleepy, Gotcha, Bully, Scream, Bogey, Ace, River(player), so the
+// back-to-front grid is Ace, Bogey, Scream, Bully, Gotcha, Sleepy, Wild 1.
+// (The old array was the tuner's uk_road display order, not the grid order.)
+const RIVAL_NAMES: [&str; 7] = [
+    "Ace", "Bogey", "Scream", "Bully", "Gotcha", "Sleepy", "Wild 1",
+];
+
+/// HUD name colours (HUD_ALIGNMENT / pairfinal list_rows) in the same
+/// back-to-front grid order as RIVAL_NAMES; also used as the 3D car tint.
+const RIVAL_TINTS: [u32; 7] = [
+    0xFFD1_DBDD, // Ace
+    0xFFEA_0E06, // Bogey
+    0xFFEB_C30C, // Scream
+    0xFF3C_3C4A, // Bully
+    0xFFCF_D6DF, // Gotcha
+    0xFF42_8AE5, // Sleepy
+    0xFFED_C60D, // Wild 1
 ];
 
 /// One widget from a `.MNU` page, laid out in the original 640x480 space.
@@ -1017,7 +1031,13 @@ impl Engine {
                 .chain(self.traffic.iter())
                 .chain(self.police.iter())
             {
-                let (p, right, _) = sp.sample(r.s);
+                let (p, right, fwd) = sp.sample(r.s);
+                // Rivals share the player's car mesh, whose forward axis matches
+                // spawn_car_at_start's yaw = atan2(f.x, f.z). r.yaw starts at 0
+                // during the countdown (update_rivals has not run yet) and its
+                // other assignment uses the camera convention atan2(f.x,-f.z),
+                // so the grid-car models faced sideways instead of down the road.
+                let yaw = fwd.x.atan2(fwd.z);
                 let pos = p + right * r.lane + glam::Vec3::Y * 0.55;
                 if std::env::var("NFS4_RIVAL_DEBUG").is_ok() {
                     let d = self
@@ -1025,10 +1045,19 @@ impl Engine {
                         .as_ref()
                         .map(|c| (pos - c.pos).length())
                         .unwrap_or(-1.0);
-                    log::info!("opp {} at s={:.1} dist={:.1}", r.name, r.s, d);
+                    log::info!(
+                        "opp {} at s={:.1} dist={:.1} pos=({:.3},{:.3},{:.3}) lane={:.2}",
+                        r.name,
+                        r.s,
+                        d,
+                        pos.x,
+                        pos.y,
+                        pos.z,
+                        r.lane
+                    );
                 }
 
-                let model = glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(r.yaw);
+                let model = glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(yaw);
                 let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
                 for v in &r.mesh.vertices {
                     let clip = *vp * model * v.position.extend(1.0);
@@ -2084,7 +2113,18 @@ impl Engine {
         self.thrash.set_logical_rect(ox, oy, lw as u32, lh as u32);
         self.logical_rect = (ox, oy, lw, lh);
         let aspect = lw / lh.max(1.0);
-        let vp: Mat4 = self.camera.view_projection(aspect);
+        // Retail's camera basis (gstate camera_pose.right) is the screen-right
+        // direction, i.e. NFS4 uses the Direct3D left-handed view convention.
+        // Our glam look_at_rh maps that row to screen-left (confirmed by the
+        // first rival: its dump world position projects to x=2497 with +right,
+        // matching the silver car in the capture). Negating clip x converts the
+        // main 3D view to that convention; HUD/2D draws (screen-space) are not
+        // affected. NFS4_NO_FLIP_X=1 restores the old mirrored view for A/B.
+        let vp: Mat4 = if std::env::var("NFS4_NO_FLIP_X").is_err() {
+            Mat4::from_scale(glam::Vec3::new(-1.0, 1.0, 1.0)) * self.camera.view_projection(aspect)
+        } else {
+            self.camera.view_projection(aspect)
+        };
         // Spherical sky dome: a 3D cylinder cap coloured by height and azimuth so
         // hrzSunColor can tint the sun's side, which screen-space bands cannot do.
         if self.sky_enabled {
@@ -7195,14 +7235,7 @@ impl Engine {
                 // does show a yellow and a red car: at 49 m the change is 0.003 on
                 // the frame and needs the cars moved from their default 247 m, so
                 // the neutral greys stay.
-                tint: [
-                    // uk_tunnel's three rivals are a yellow, a grey and a blue
-                    // car; the neutral greys washed them into the fog.
-                    0xFFB0_8020,
-                    0xFF88_8890,
-                    0xFF50_68A8,
-                    0xFFA8_A8B0,
-                ][i % 4],
+                tint: RIVAL_TINTS[i % RIVAL_TINTS.len()],
                 finished: false,
             });
         }

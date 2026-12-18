@@ -42,7 +42,7 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 
 - 最高 oracle：`scripts/check_memory_replay.sh`（3 个 journal 0-diff）。
 - 引擎路径：`scripts/stage3_countdown_compare.sh`，对照
-  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 24.618**（3840×2160；CPU clip + pitch=-7.2477° + HUD 黑栏 + hud_43/list_rows/best_lap + sky_mode retail）。
+  `build/recon/journals/pairfinal.rdc_4k.png`；当前 **MAE 21.831**（3840×2160；CPU clip + pitch=-7.2477° + HUD 黑栏 + hud_43/list_rows/best_lap + sky_mode retail + 3D 左手系 x-flip + rival 位置/朝向/名单）。
 - 已知大差异（pitch 修复后）：天空均匀灰紫/无云带、发车灯缺失、近处对手车位/车漆、小地图/排行榜/HUD 局部。
 - [ ] 用 journal 的逐 draw 数据做引擎路径的 draw 级对账，定位第一批偏离
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
@@ -103,3 +103,11 @@ anchored，25.852→25.577），并加 dump 帧名单 `debug.list_rows` + `best_
 round 146：pitch 修好后重新启用 `render.sky_mode: retail`（sub_4C9C30 8 档渐变），
 4K MAE **25.414→24.618**；span×curve 扫描里默认 span 0.35 最优。
 另记录了 start-light 的 journal slot219 图集 UV/几何坐标。
+
+
+round 147（第二个突破）：主 3D 视角此前是水平镜像的。dump camera `right` 是屏幕右
+（gstate racer1 投影 x=2497 = retail 右侧银车），right-handed look_at 把它投到 1343。
+主视角 vp 乘 scale(-1,1,1)（2D HUD 不动）→ 4K MAE **24.618→21.831**；
+`NFS4_NO_FLIP_X=1` 回旧镜像（24.666）。同时 rival_spacing 设 13.85（gstate
+arc 4915.44/4929.29/… 差 13.85；main fallback 是 30）、rival yaw 从 sample
+forward 取 atan2(fx,fz)、RIVAL_NAMES/TINTS 按 HUD 排名顺序修正。

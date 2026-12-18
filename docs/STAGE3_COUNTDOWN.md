@@ -1040,3 +1040,45 @@ quads；不是 flat 4-band）。4K MAE **25.414→24.618**。
   灯 4×2 quads 的 UV 是 u 0..0.117 与 0.129..0.246、v 0.703..0.949，
   几何 x=1008+216i, y=648..864（4K），底层 quad 颜色 0xffffffff/0xffff0000/
   0xff00ff00。要真实还原灯 art 还需找到该图集的原图/合成来源（331 QFS 扫描已否定直接来源）。
+
+
+## round 147（第二个突破）：主 3D 视角是 **水平镜像** 的 —— 转成 retail 的左手系 → MAE 24.618 → **21.831**
+
+### 证据
+
+1. dump 的 camera basis `right=(-0.586,0,-0.810)` 是 **屏幕右方向**：用 gstate frame1435
+   的 racer1 world pos 与 camera pose 投影 x = 1920 + (d·right)/z · 1446.83
+   → **2497**，正好是 retail 截图右侧那辆大银色车；而我们的 `glam look_at_rh`
+   把该点投到 1343（左侧）。上一轮把 rival 放在 gstate 位置时，截图里的车确实
+   出现在左边；这正是转错手性的直接后果。
+2. 只翻转引擎 3D 帧的水平方向（HUD 不动）再与 gold 比：`MAE 24.666→21.831`。
+   对纯场景截图 `A[:, ::-1]` 也比未翻（24.62→24.15，翻 HUD 的代价使其只体现部分）。
+
+### 修复
+
+`render` 主视角的 vp 改乘 `scale(-1,1,1)`（只翻 clip.x，2D HUD 不受影响）；
+`NFS4_NO_FLIP_X=1` 可回到旧镜像视角做 A/B（实测 24.666）。原因是 NFS4 为 D3D 左手系，
+dump 的 right row 是屏幕右；我们的 right-handed look_at 把符号反了。
+
+### 同时完成的 rival 对齐（dump 数值）
+
+- `main.rs` 在 config 未给 `debug.rival_spacing` 时 fallback **30.0m**（不是
+  engine 默认 13.85）。用 `build/spline_world.json` 算 gstate frame1435 racer0..7
+  的最近样条 arc：`4915.44, 4929.29, 4943.13, 4956.98, 4970.82, 4984.67,
+  4998.51, 5013.08` → 每组正好 **+13.85m**。已写入
+  `configs/state_bridge_grid.yaml: debug.rival_spacing: 13.85`（之前 opponents
+  log 是 30/60/...，几乎 2 倍远）。
+- `draw_opponents` 用 `r.yaw`，但倒计时期间 update_rivals 未运行，r.yaw=0 → 车
+  横着朝北。改为从 `spline.sample(r.s)` 的 forward 取
+  `yaw=atan2(fwd.x,fwd.z)`（与玩家 spawn 的车辆 yaw 同一约定；r.yaw 的
+  `atan2(fwd.x,-fwd.z)` 是相机约定，差 180°）。这一步 24.676→24.641。
+- `RIVAL_NAMES` 改为 pairfinal HUD 排名反推的发车格 back→front 顺序：
+  `Ace, Bogey, Scream, Bully, Gotcha, Sleepy, Wild 1`（旧数组是 uk_road 的显示
+  顺序，不是格子顺序）；`RIVAL_TINTS` 用 HUD 名单颜色。只加 rival 修正时
+  24.618→24.666（因为对手车型仍是 LDIA 克隆，车身模型/车牌等美术差异大于
+  位置收益；位置/朝向已以 dump 为准保留）。
+- 注意上述 gstate frame1435 (sim_tick 452, racer speed=0) 才是帧级倒计时状态；
+  `pairfinal_state.json` 的 racers 是 **sim_tick 559（GO 后）**的位置（speed 4–5），
+  不能拿来做发车格位置 —— 前两轮误用 pairfinal_state 得到 4929.29 等只是巧合接近。
+
+4K 官方对比：`bash scripts/stage3_countdown_compare.sh` → **MAE=21.831**。

@@ -29,6 +29,11 @@ render:
   fog_density: 0.0039215686
 debug:
   skip_countdown: false
+  # NFS4GST1 frame1435: racer1..7 arc positions (nearest spline node) are
+  # 4929.29, 4943.13, 4956.98, 4970.82, 4984.67, 4998.51, 5013.08; the player's
+  # arc is 4915.44 -> exactly +13.85 m per opponent. main.rs used its fallback
+  # 30.0 m because the config left rival_spacing unset (rivals were 2x too far).
+  rival_spacing: 13.85
   # 4K frame HUD rows (retail order top->bottom) and colours from the dump frame.
   list_rows: ["Wild 1:EDC60D", "Sleepy:428AE5", "Gotcha:CFD6DF", "Bully:3C3C4A",
               "Scream:EBC30C", "Bogey:EA0E06", "Ace:D1DBDD", "River:D2D9DC"]

@@ -32,7 +32,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - `dump_overview`：range/module 表、NFS4MEMJ 定位、dsec/模块基址。
 - `dump_state`：44 scalars、4 pointer arrays、4 inline arrays、8 Racer × 39 字段、
   1 CameraPose × 11 字段、8 RacerInfo × 22 字段、8 AgentBlock × 17 字段
-  （`racer_info`/`racer_agents`）；两份 numbers-only golden：`docs/data/pairfinal_state.json`、
+  （`racer_info`/`racer_agents`）、4 FogRegion × 15 字段；两份 numbers-only golden：`docs/data/pairfinal_state.json`、
   `docs/data/gstate_frame1435_state.json`，`--check` 完全相等。
 - `journal_extract`：220 张 CPU shadow PNG、`stream.bin`（NFS4JSTR v1，7404 draw /
   25,404 verts / 29,700 indices）、`events.json`、`baseline.json`、`manifest.json`。
@@ -161,7 +161,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    输出缩放已作为 partial 落进 `control.rs`（3 tests）。
    下一步 `sub_460A90` 动态 gear fallback/事件调用、`sub_4FEB60` gear/事件分支、`sub_4DF880` 环提交与
    `sub_4DF090` 最终 verified 收口。
-7. **P2-render**：从反编译继续对齐光照/天空/相机/倒计时/HUD 的剩余算法。
+7. **P2-render**：`sub_4CA350` 雾 region 插值核心已 partial（`fog.rs` 4 tests，
+   `fog_regions` 4×15 字段入 golden）；下一环 `sub_43ADC0` road_node 调用。
+   继续对齐光照/天空/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
    与台账 status 一致）；当前通过（27 verified / 5591 untouched / 751 out_of_scope）。

@@ -98,6 +98,8 @@ assert [r["name"] for r in state["instances"]["racer_info"]] == [
 ]
 assert state["instances"]["camera_pose"][0]["blend_to_kind"][17] == 1
 assert state["arrays"]["camera_override_slots"] == [0, 0]
+assert len(state["instances"]["fog_regions"]) == 4
+assert state["instances"]["fog_regions"][1]["center_node"] == 1066
 assert coverage["dump"]["bytes"] == overview["bytes"]
 assert coverage["dump"]["ranges"] == overview["ranges"]
 assert all(coverage["invariants"][k] for k in (

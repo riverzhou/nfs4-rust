@@ -552,4 +552,30 @@ mod tests {
             .collect();
         assert_eq!(overrides, [0, 0]);
     }
+
+    #[test]
+    fn pairfinal_fog_regions_match_dump_table() {
+        let state = golden();
+        let regions = state.instance_objects("fog_regions");
+        assert_eq!(regions.len(), 4);
+        let first = regions[0];
+        assert_eq!(first["start_b"].as_u64(), Some(200));
+        assert_eq!(first["start_g"].as_u64(), Some(150));
+        assert_eq!(first["start_r"].as_u64(), Some(150));
+        assert_eq!(first["start_density"].as_u64(), Some(30));
+        assert_eq!(first["center_density"].as_u64(), Some(90));
+        assert_eq!(first["start_node"].as_u64(), Some(850));
+        assert_eq!(first["center_node"].as_u64(), Some(910));
+        assert_eq!(first["end_node"].as_u64(), Some(1000));
+        let second = regions[1];
+        assert_eq!(second["center_density"].as_u64(), Some(50));
+        assert_eq!(second["start_node"].as_u64(), Some(1000));
+        assert_eq!(second["center_node"].as_u64(), Some(1066));
+        assert_eq!(second["end_node"].as_u64(), Some(1086));
+        let third = regions[2];
+        assert_eq!(third["center_r"].as_u64(), Some(200));
+        assert_eq!(third["center_g"].as_u64(), Some(180));
+        assert_eq!(third["center_b"].as_u64(), Some(100));
+        assert_eq!(third["center_density"].as_u64(), Some(80));
+    }
 }

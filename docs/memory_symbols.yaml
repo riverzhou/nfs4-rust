@@ -1055,6 +1055,103 @@ layouts:
         confidence: verified
         evidence: "sub_402050 selects nearest member here, sub_402210 tests it and clears it; pairfinal 0 (none selected)"
 
+  FogRegion:
+    # byte_7C85F8, dword_7C85F4 regions, 36 bytes each; sub_4CA350 reads it.
+    # Bytes 0..2 / 4..6 / 8..10 are B,G,R for start/centre/end; dwords
+    # 3/4/5 are start/centre/end density; dwords 6/7/8 are road nodes.
+    stride: 36
+    fields:
+      - name: start_b
+        offset: 0
+        type: u8
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 before-centre branch uses v28[0] as blue; pairfinal regions start [200,200,200,100]"
+      - name: start_g
+        offset: 1
+        type: u8
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 uses v28[1] as green; pairfinal [150,150,150,180]"
+      - name: start_r
+        offset: 2
+        type: u8
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 uses v28[2] as red; pairfinal [150,150,150,200]"
+      - name: center_b
+        offset: 4
+        type: u8
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 centre branch uses v28[4]; pairfinal [200,200,100,100]"
+      - name: center_g
+        offset: 5
+        type: u8
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 uses v28[5]; pairfinal [150,150,180,180]"
+      - name: center_r
+        offset: 6
+        type: u8
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 uses v28[6]; pairfinal [150,150,200,200]"
+      - name: end_b
+        offset: 8
+        type: u8
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 after-centre branch uses v28[8]; pairfinal [200,200,100,200]"
+      - name: end_g
+        offset: 9
+        type: u8
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 uses v28[9]; pairfinal [150,150,180,150]"
+      - name: end_r
+        offset: 10
+        type: u8
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 uses v28[10]; pairfinal [150,150,200,150]"
+      - name: start_density
+        offset: 12
+        type: u32
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 dwords[3] = density at start_node; pairfinal all 30"
+      - name: center_density
+        offset: 16
+        type: u32
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 dwords[4] = density at center_node; pairfinal [90,50,80,80]"
+      - name: end_density
+        offset: 20
+        type: u32
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 dwords[5] = density at end_node; pairfinal all 30"
+      - name: start_node
+        offset: 24
+        type: u32
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 coverage start dword_6; pairfinal [850,1000,140,380]"
+      - name: center_node
+        offset: 28
+        type: u32
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 coverage centre dword_7; pairfinal [910,1066,260,420]"
+      - name: end_node
+        offset: 32
+        type: u32
+        phase: frame
+        confidence: verified
+        evidence: "sub_4CA350 coverage end dword_8; pairfinal [1000,1086,380,460]"
+
 instances:
   - kind: pointer_array
     name: racers
@@ -1093,3 +1190,13 @@ instances:
     phase: race
     confidence: verified
     evidence: "8 inline RacerInfo records at 0x7C4D64 stride 0x70; Racer.info_ptr[i] equals va+i*0x70; names and car ids match pairfinal dump"
+
+  - kind: static_array
+    name: fog_regions
+    va: 0x7C85F8
+    count_va: 0x7C85F4
+    max_count: 16
+    layout: FogRegion
+    phase: frame
+    confidence: verified
+    evidence: "fog regions byte_7C85F8, count dword_7C85F4 (=4), 36 B/record, read by sub_4CA350; pairfinal start/centre/end node and density values match baseline fog state"

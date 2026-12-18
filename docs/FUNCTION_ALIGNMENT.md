@@ -42,6 +42,7 @@
 | `sub_4DF4B0` | gear fallback：低 nibble=3 时 0→1；低 nibble=4 时 1→0、>1→1；其余原样 | `input.rs::gear_request_fallback` + `gear_request_helpers_match_shift_selector_branches` | 逐分支断言 `(0,3)→1`、`(1,4)→0`、`(4,4)→1`、`(4,0)→4` | verified |
 | `sub_4DF460` | gear step：低 nibble=3 且 `current < limit-1` 则 +1；低 nibble=4 且 current!=0 则 -1 | `input.rs::gear_request_step` + `gear_request_helpers_match_shift_selector_branches` | 断言 `(2,5,3)→3`、`(3,5,3)→4`、`(4,5,4)→3`、`(0,5,4)→0`、无 selector 原样 | verified |
 | `sub_460A90` | 将解码输入映射到 racer：throttle 经 `byte_81A9C0[]`，brake，符号扩展 steer，flags bit4/5 与 gear1/2/5/6/7/8/9 事件位，+1524 mod3 计数 | `input.rs::requested_controls` + `sub_460a90_request_mapping_covers_pairfinal_zero_and_flag_cases` | pairfinal identity lookup + 全 0 解码→throttle/brake/steer 0、flags 全 false；合成 lookup/steer=-5/flags=0x36 覆盖 lookup、符号、handbrake、action、gear6；gear5 计数 2→0 | partial（请求字段映射已对齐；动态 gear fallback/事件处理/sub_40C5F0 调用未接入） |
+| `sub_4CA350` | 默认 `fog.color|0xFF000000`+`fog.density`；按 `dword_7C85F4` 个 36B region，首条覆盖 `road_node∈[start_node,end_node]` 且在 start/centre/end 之间插值 BGR+density，整数截断 | `crates/nfs4-engine/src/fog.rs::retail_fog_state` + `fog::tests`（4 个） | `fog_regions` 4 条已进 YAML/golden；node1065→RGB(150,150,200), density49；node260→(200,180,100),80；node910→90；node420→80；未命中→0xFF9696C8,30；disabled region 跳过 | partial（region 插值/默认值核心已对齐；`sub_43ADC0` 的 road_node 调用未接入，作为入参） |
 
 ## 算法/引擎侧（用 dump 数值对齐）
 

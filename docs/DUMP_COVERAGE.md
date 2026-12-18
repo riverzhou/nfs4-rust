@@ -50,7 +50,8 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
 | layout CameraPose | 11 fields | 0x190 对象前缀；见 YAML/下方章节 |
 | layout RacerInfo | 22 fields | 名称/车型/颜色/AI 参数/碰撞体；见下方章节 |
 | layout AgentBlock | 17 fields | AI 编组初始化/空编组；见下方章节 |
-| instances | racers 8 × 39、camera_pose 1 × 11、racer_info 8 × 22、racer_agents 8 × 17 | 0 missing |
+| layout FogRegion | 15 fields | `byte_7C85F8` × `fog.regions`=4，36B/条；见下方章节 |
+| instances | racers 8 × 39、camera_pose 1 × 11、racer_info 8 × 22、racer_agents 8 × 17、fog_regions 4 × 15 | 0 missing |
 
 两份 numbers-only oracle：`docs/data/pairfinal_state.json`（raw full dump，frame 1455 后）、
 `docs/data/gstate_frame1435_state.json`（NFS4GST1 帧级）；`dump_state --check` 逐字段相等。
@@ -225,7 +226,7 @@ push flags bit3 时会用 `in.spec` 做 `rgb=min(rgb+spec,1)`（thrash.wgsl）�
 新增 [tools/memory_recon/dump_coverage.py](../tools/memory_recon/dump_coverage.py)，
 `extract_memory_dump.sh` 现在自动生成 `coverage.json` 并纳入 sha 清单 / 不变量断言
 （加入 coverage 后为 231 artifacts；加入二级对象 BIN、AgentBlock/RNG/NFS4INPUT1
-后当前为 **250 artifacts / 6,235,977 B**（含 RacerInfo/CameraPose/input 字段及菜单/环导出），manifest 的 `coverage_bytes_by_class`、
+后当前为 **250 artifacts / 6,237,588 B**（含 RacerInfo/CameraPose/input/fog_regions 字段及菜单/环导出），manifest 的 `coverage_bytes_by_class`、
 `secondary_objects`、`dump_time_rng_state_hex`、`input_drive0_hex` 可复算）。
 
 对 `pairfinal.full.bin`（877,256,704 B，1064 ranges）逐字节做**不相交**分类：
@@ -423,3 +424,32 @@ blend 32 项仅 index17=1、override [0,0]。kind2 位置公式也已复核：
 （pairfinal 的 v7/right 投影≈−5e-7，应视作 0），算得 (-79.74558, 8.62822, 64.19548)，与 dump camera pos 在 float
 舍入范围内一致。未命名的 +0x10、+0x20..0x2b（kind2 无读者）、0x190 尾部其它
 kind 专用字段仍 UNKNOWN，不强行命名。
+
+
+## 阶段 1：fog region 表入 YAML/golden（`byte_7C85F8`, 4×36B）
+
+`sub_4CA350` 读取的 `dword_7C85F4=4` 个 36B 记录已提取为 `FogRegion` layout
+（15 字段）与 `fog_regions` static_array：
+
+- bytes 0..2 / 4..6 / 8..10 = start/centre/end 的 **B,G,R**；
+- dwords 3/4/5 = start/centre/end density；
+- dwords 6/7/8 = start/centre/end road node。
+
+pairfinal：`start_node/center_node/end_node` 为 `[850,910,1000]`、
+`[1000,1066,1086]`、`[140,260,380]`、`[380,420,460]`；
+`center_density=[90,50,80,80]`，start/end density 全 30；中心颜色分别为
+RGB `(150,150,200)`、`(150,150,200)`、`(200,180,100)`、`(200,180,100)`。
+两份 golden 重生后 `dump_state --check` 通过，Rust golden 测试
+`pairfinal_fog_regions_match_dump_table` 校验字段。
+
+Rust `nfs4-engine::fog::retail_fog_state` 对齐 `sub_4CA350` 核心插值：
+
+- 无 region 命中 → `fog.color|0xFF000000`、`fog.density`（pairfinal 0xFF9696C8, 30）；
+- `road_node=1065` 命中 region1（1000..1066..1086）→ **density 49**（中心 density
+  50 主导，x87 权重截断），颜色仍 0xFF9696C8。注意 30 是配置默认 density，不是
+  该 road_node 插值后的值；旧理解需区分这两个口径；
+- 910→90、260→(0xFFC8B464,80)、420→(0xFFC8B464,80)、1066→(0xFF9696C8,50)；
+  未命中节点(0/139/461/1087)回到默认(0xFF9696C8,30)。
+
+`sub_43ADC0` 的 road_node 取法尚未接入，所以 `sub_4CA350` 台账仍为 partial：
+插值核心/默认值已对齐，调用方以 road_node 入参注入。

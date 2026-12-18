@@ -836,6 +836,11 @@
 | `sub_4923B0` | 同scan但start来源72939C+22 | `retail_state_ops37.rs::sub_4923b0` + 同上测试 | start1→777 | verified |
 | `sub_49FE20` | text[*a2]==toupper(a1)+9则++a2，遇NUL返回1；否则*a2=0；余返回0 | `retail_state_ops37.rs::sub_49fe20` + `char_progress_and_word_scan_match_decompile` | "J "→1/idx1；"Jx"→0/idx1；"xJ"→0/idx0；"xxxJx"/idx3→0/idx4 | verified |
 | `sub_47F0E0` | words[result]=0；flag<=1或word82650c!=0→从start循环找非0，写回start并返回；否则返回result | `retail_state_ops37.rs::sub_47f0e0` + 同上测试 | words3=7,8=9：start0→3；清3→8；flag2不扫描→2；flag2+flag1→8 | verified |
+| `sub_439520` | a2<count读record20*a2：a4=三dword(0/4/8)，a3=i16@12；byte19&3==1>>1,==2×2；返回0；越界−1 | `retail_state_ops38.rs::sub_439520` + `record_read_and_color_average_match_decompile` | rec0 dword[11,22,33],word100：flag1→50,flag2→200；a2=2,count2→−1 | verified |
+| `sub_439880` | a2==0或field64空→0xFF7F7F7F；否则4个u16索引取表dword按通道平均得RGB，alpha=FF | `retail_state_ops38.rs::sub_439880` + 同上测试 | 表四值→0xFF405060；a2=0/无field64→0xFF7F7F7F | verified |
+| `sub_510B20` | a1,a2非0：fe0!=0→*target=a1否则fe0=a1；fe4=a2返回a2；否则0 | `retail_state_ops38.rs::sub_510b20` + `list_push_pop_globals_match_decompile` | 首调(1,2)→fe0=1,fe4=2,target保持99；次调(3,4)→target3,fe4=4 | verified |
+| `sub_510C00` | fe4!=0→*target=0；out=[fe0,fe4]；fe4不变 | `retail_state_ops38.rs::sub_510c00` + 同上测试 | [1,4]且target77→target0 | verified |
+| `sub_4EFF00` | g98!=0→*target=0；out=[g94,g98] | `retail_state_ops38.rs::sub_4eff00` + 同上测试 | (10,20)→out[10,20],target0；(10,0)→target保持77 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

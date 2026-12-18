@@ -133,6 +133,15 @@
 | `sub_401630` | field1644!=0或dword_7C4CF8==0→返回float field1764(提升double)；否则26.8218 | `retail_getters.rs::sub_401630` + `conditional_constants_and_scale_gate_match_decompiled_formulas` | 1.0f bits0x3F800000：门(1,0)/(0,0)→1.0；门(0,1)→26.8218 | verified |
 | `sub_4180F0` | 同门：true→37.997551，false→17.881201 | `retail_getters.rs::sub_4180f0` + 同上测试 | (1,0)/(0,0)→37.997551；(0,1)→17.881201 | verified |
 | `sub_43E270` | field4!=0→(a2*f32 0x3E8A60DD)转double；否则a2转double | `retail_getters.rs::sub_43e270` + 同上测试 | scale=0.2702702581882477；field4=0,a2=10→10.0；field4=1→f64::from(10f32*scale) | verified |
+| `sub_44E330` | `(float)((double)(dword_853B5C % 32) * dbl_5933B5)` | `retail_getters.rs::sub_44e330` + `timer_modulo_distance_squared_and_table_getters_match_formulas` | pairfinal 559%32=15; dbl_5933B5=0.03125→0.46875；32→0；-1→-0.03125 | verified |
+| `sub_44F0F0` | 返回a1 | `retail_getters.rs::sub_44f0f0` + 同上测试 | 0xAAAABBBB→同值 | verified |
+| `sub_44F140` | 返回a3 | `retail_getters.rs::sub_44f140` + 同上测试 | 0x11112222→同值 | verified |
+| `sub_44F170` | 返回a5 | `retail_getters.rs::sub_44f170` + 同上测试 | 0x33334444→同值 | verified |
+| `sub_45E3A0` | `(a4-a6)^2+(a2-a5)^2+(a1-a3)^2` | `retail_getters.rs::sub_45e3a0` + 同上测试 | (1,2,3,4,5,6)→17；(1,2,1,3,2,3)→0 | verified |
+| `sub_452080` | unsigned `count-1>=index`时table[index]否则0 | `retail_getters.rs::sub_452080` + 同上测试 | table[101,202,303]：idx0→101,idx2→303,idx3→0,count0 idx0→101 | verified |
+| `sub_4520B0` | f32 field+164提升double | `retail_getters.rs::sub_4520b0` + 同上测试 | bits0x3F800000→1.0 | verified |
+| `sub_453090` | 返回field+4 | `retail_getters.rs::sub_453090` + 同上测试 | 0x12345678→同值 | verified |
+| `sub_4534E0` | 常量25000 | `retail_getters.rs::sub_4534e0` + 同上测试 | 返回25000 | verified |
 | `sub_410420` | 若 byte(a1+1449)&1 则 dword(a1+2052)=0 | `retail_state_ops.rs::sub_410420` + `conditional_field_clear_and_three_global_clears` | flag0保留7；flag1→0；flag0xFE→0 | verified |
 | `sub_411890` | 清 dword_5CCE98/9C/A0 | `retail_state_ops.rs::sub_411890` + 同上测试 | 输入(11,22,33)→(0,0,0) | verified |
 | `sub_411AC0` | 各flag与对应CCE值均非0则清0 | `retail_state_ops.rs::sub_411ac0` + 同上测试 | flags(0,1,1)+值(11,22,33)→(11,0,0)；(1,0,0)→(0,0,0) | verified |

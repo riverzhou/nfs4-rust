@@ -195,6 +195,56 @@ pub fn sub_43e270(field4: u32, a2: f32) -> f64 {
     }
 }
 
+/// `sub_44E330`: f32((dword_853B5C % 32) * dbl_5933B5) widened to double.
+pub fn sub_44e330(value: i32, scale: f64) -> f64 {
+    f64::from(((i64::from(value) % 32) as f64 * scale) as f32)
+}
+
+/// Simple argument passthroughs used by variadic print wrappers.
+pub fn sub_44f0f0(a1: u32) -> u32 {
+    a1
+}
+pub fn sub_44f140(a3: u32) -> u32 {
+    a3
+}
+pub fn sub_44f170(a5: u32) -> u32 {
+    a5
+}
+
+/// `sub_45E3A0`: squared Euclidean distance of two integer 3-vectors.
+pub fn sub_45e3a0(a1: i32, a2: i32, a3: i32, a4: i32, a5: i32, a6: i32) -> i32 {
+    let x = a4.wrapping_sub(a6);
+    let y = a2.wrapping_sub(a5);
+    let z = a1.wrapping_sub(a3);
+    x.wrapping_mul(x)
+        .wrapping_add(y.wrapping_mul(y))
+        .wrapping_add(z.wrapping_mul(z))
+}
+
+/// `sub_452080`: table[index] if `count-1 >= index` else 0.
+pub fn sub_452080(index: u32, count: u32, table: &[u32]) -> u32 {
+    if count.wrapping_sub(1) >= index {
+        *table.get(index as usize).unwrap_or(&0)
+    } else {
+        0
+    }
+}
+
+/// `sub_4520B0`: f32 field+164 widened to double.
+pub fn sub_4520b0(field164_bits: u32) -> f64 {
+    f64::from(f32::from_bits(field164_bits))
+}
+
+/// `sub_453090`: returns dword field+4.
+pub fn sub_453090(field4: u32) -> u32 {
+    field4
+}
+
+/// `sub_4534E0`: constant 25000.
+pub fn sub_4534e0() -> i32 {
+    25000
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -311,5 +361,29 @@ mod tests {
         assert_eq!(scale, 0.2702702581882477);
         assert_eq!(sub_43e270(0, 10.0), 10.0);
         assert_eq!(sub_43e270(1, 10.0), f64::from(10.0f32 * scale));
+    }
+
+    #[test]
+    fn timer_modulo_distance_squared_and_table_getters_match_formulas() {
+        // pairfinal dword_853B5C=559 -> 559%32=15; dbl_5933B5=0.03125.
+        assert_eq!(sub_44e330(559, 0.03125), 0.46875);
+        assert_eq!(sub_44e330(32, 0.03125), 0.0);
+        assert_eq!(sub_44e330(-1, 0.03125), -0.03125);
+        assert_eq!(sub_44f0f0(0xAAAA_BBBB), 0xAAAA_BBBB);
+        assert_eq!(sub_44f140(0x1111_2222), 0x1111_2222);
+        assert_eq!(sub_44f170(0x3333_4444), 0x3333_4444);
+        // a=(1,2,3), b=(4,5,6): (a4-a6)^2+(a2-a5)^2+(a1-a3)^2 = 4+9+4=17.
+        assert_eq!(sub_45e3a0(1, 2, 3, 4, 5, 6), 17);
+        // (a1,a2,a4)=(1,2,3) equals (a3,a5,a6)=(1,2,3) -> 0.
+        assert_eq!(sub_45e3a0(1, 2, 1, 3, 2, 3), 0);
+        let table = [101u32, 202, 303];
+        assert_eq!(sub_452080(0, 3, &table), 101);
+        assert_eq!(sub_452080(2, 3, &table), 303);
+        assert_eq!(sub_452080(3, 3, &table), 0);
+        // unsigned count-1: count=0 wraps to u32::MAX, so index 0 passes.
+        assert_eq!(sub_452080(0, 0, &table), 101);
+        assert_eq!(sub_4520b0(0x3F80_0000), 1.0);
+        assert_eq!(sub_453090(0x1234_5678), 0x1234_5678);
+        assert_eq!(sub_4534e0(), 25000);
     }
 }

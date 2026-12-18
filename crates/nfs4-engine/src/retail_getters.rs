@@ -106,6 +106,43 @@ pub fn sub_48e720(s: &str) -> bool {
     )
 }
 
+/// `sub_41C5D0`: selector 0 or 5 -> -1, otherwise 1.
+pub fn sub_41c5d0(selector: u32) -> i32 {
+    if selector != 5 && selector != 0 {
+        1
+    } else {
+        -1
+    }
+}
+
+/// `sub_41DF30` and `sub_420DC0`: constant-1 predicates.
+pub fn sub_41df30() -> i32 {
+    1
+}
+pub fn sub_420dc0() -> i32 {
+    1
+}
+
+/// `sub_429D20`: returns `dword_7C4B28` (pairfinal 0x174C).
+pub fn sub_429d20(value: u32) -> u32 {
+    value
+}
+
+/// `sub_41F360`: `dword_5CD0BC[6*a1] != 0`.
+pub fn sub_41f360(table_slot: u32) -> bool {
+    table_slot != 0
+}
+
+/// `sub_42E310`: nibble/pitch scaling formula with signed a2 gate.
+pub fn sub_42e310(mut a1: i32, a2: i32) -> i32 {
+    if a2 <= 0 {
+        a1 = 127 - a1 + 128;
+    }
+    let t = a1.wrapping_shl(8);
+    let x = t.wrapping_sub(16382);
+    x.wrapping_add(if x < 0 { 0x1_0000 } else { 0 })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,5 +208,22 @@ mod tests {
         assert!(!sub_48e720("[abc"));
         assert!(!sub_48e720("abc]"));
         assert!(!sub_48e720(""));
+    }
+
+    #[test]
+    fn selector_and_scaling_helpers_match_decompiled_formulas() {
+        // pairfinal dword_7C4CE4=0 -> sub_41C5D0 returns -1.
+        assert_eq!(sub_41c5d0(0), -1);
+        assert_eq!(sub_41c5d0(5), -1);
+        assert_eq!(sub_41c5d0(1), 1);
+        assert_eq!(sub_41df30(), 1);
+        assert_eq!(sub_420dc0(), 1);
+        assert_eq!(sub_429d20(0x174C), 5964); // pairfinal dword_7C4B28
+        assert!(!sub_41f360(0));
+        assert!(sub_41f360(1));
+        assert_eq!(sub_42e310(0, 1), 49154);
+        assert_eq!(sub_42e310(127, 1), 16130);
+        assert_eq!(sub_42e310(0, 0), 48898);
+        assert_eq!(sub_42e310(255, 0), 49154);
     }
 }

@@ -120,6 +120,12 @@
 | `sub_488370` | 返回 `*(u32*)(a1+180)` | `retail_getters.rs::sub_488370` + 同上测试 | 输入0x89ABCDEF→返回同值 | verified |
 | `sub_488C40` | `(a>>16)+(b>>16)` int算术右移 | `retail_getters.rs::sub_488c40` + `signed_hi16_sum_and_bracket_string_predicate` | (0x10000,0x20000)→3；(0xFFFF0000,0x10000)→0；(0xFFFF0000,0)→-1 | verified |
 | `sub_48E720` | 字符串首`[`且末`]` | `retail_getters.rs::sub_48e720` + 同上测试 | "[abc]"/"[]"→true；"[abc"/"abc]"/空→false | verified |
+| `sub_41C5D0` | selector 0或5→-1，否则1 | `retail_getters.rs::sub_41c5d0` + `selector_and_scaling_helpers_match_decompiled_formulas` | pairfinal selector dword_7C4CE4=0→-1；5→-1；1→1 | verified |
+| `sub_41DF30` | 常量返回1 | `retail_getters.rs::sub_41df30` + 同上测试 | 返回1 | verified |
+| `sub_420DC0` | 常量返回1 | `retail_getters.rs::sub_420dc0` + 同上测试 | 返回1 | verified |
+| `sub_429D20` | 返回 dword_7C4B28 | `retail_getters.rs::sub_429d20` + 同上测试 | pairfinal 0x174C=5964 | verified |
+| `sub_41F360` | `dword_5CD0BC[6*a1]!=0` | `retail_getters.rs::sub_41f360` + 同上测试 | slot0→false、1→true | verified |
+| `sub_42E310` | a2<=0时 a1=127-a1+128；t=a1<<8；x=t-16382；x<0则+65536；返回x | `retail_getters.rs::sub_42e310` + 同上测试 | (0,1)→49154;(127,1)→16130;(0,0)→48898;(255,0)→49154 | verified |
 | `sub_4CB3E0` | 16 条天空带取色：`v26=(i+offset)%16`；`high_flag && v26>7` 时交换 per-band/ring 颜色，结果为 `[v10,v11,v12,v13,v14]` | `crates/nfs4-engine/src/sky.rs::retail_sky_band_colors` + 2 个 sky 测试 | pairfinal palette 17/ring 16：i=0→`[DCDC64,A0A0C8,A0A0C8,CDCD6E,0]`；i=15/offset15 wrap；v26=8 high_flag→`[A0A0C8,A0A0C8,ring[8],7373AA,0]` | partial（带色选择核心已对齐；几何/绘制 sub_4CB1B0→4CA9F0→4CA190 未移植，实际 v24/v23 未从 dump 取出） |
 | `sub_469170` | setstate 缓存包装：key 1/4/13/14/15/21/104/106 的命中/直通规则，key1 的 bits==0 强制调用，key106 的 cache4>0 门控 | `crates/nfs4-engine/src/render_state.rs::RetailStateCache::set_state` + 3 个 render_state cache 测试 | pairfinal cache 值 0x10d6/1/0/ff/ff9696c8/1/0/1；baseline key 4/13/14/15/21/104/106 逐值相等并返回 CachedHit；key1 cache 0x10d6 vs baseline 0x1016 差 0xC0 仍未解释 | partial（缓存语义已移植；key1 与 baseline 差异未闭环，不能算全已证） |
 | `sub_46CF80` | 先 flushwindow+pageflip；再 `(dword_7274F4&0x7fffffff)!=0` 时 `set_state(46,bits)` 并清零 | `render_state.rs::sub_46cf80_actions` / `take_pending_gamma` + `pending_gamma_bits_consume_once_and_use_sign_mask` / `sub_46cf80_actions_match_pairfinal_frame_state_sequence` | `FrameStateActions` 固定 flush/pageflip=true；baseline state[46] bits=0x3f7b9dcf 对应 gamma 0.9828767；非零 bits 消费一次后清零，0x80000000 不产生 gamma | verified |

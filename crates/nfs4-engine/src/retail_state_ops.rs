@@ -241,6 +241,55 @@ pub fn sub_4667b0(g68bfd4: &mut u32, g7c4b40: u32) -> i32 {
     0
 }
 
+/// Constant-zero and empty stubs in the 0x466D30..0x46FAA0 range.
+pub fn sub_466d30() -> i32 {
+    0
+}
+pub fn sub_46f8c0() -> i32 {
+    0
+}
+pub fn sub_46f900() -> i32 {
+    0
+}
+pub fn sub_46faa0() -> i32 {
+    0
+}
+pub fn sub_46fa60() {}
+pub fn sub_46fa80() {}
+
+/// `sub_46CE60`: ++dword_686378.
+pub fn sub_46ce60(g686378: &mut u32) {
+    *g686378 = g686378.wrapping_add(1);
+}
+
+/// `sub_46CF00` / `sub_46CF20`: clear the same three globals.
+pub fn clear_687bc4_bbc_bc0(bc4: &mut u32, bbc: &mut u32, bc0: &mut u32) {
+    *bc4 = 0;
+    *bbc = 0;
+    *bc0 = 0;
+}
+
+/// `sub_46F190`: true only for a1==0 or a1==1.
+pub fn sub_46f190(a1: u32) -> bool {
+    a1 == 0 || a1 == 1
+}
+
+/// `sub_46F780`: field120=a2, return a2.
+pub fn sub_46f780(field120: &mut u32, a2: u32) -> u32 {
+    *field120 = a2;
+    a2
+}
+
+/// `sub_46F910`: field116=0.
+pub fn sub_46f910(field116: &mut u32) {
+    *field116 = 0;
+}
+
+/// `sub_46F940`: byte field+8 |= 1.
+pub fn sub_46f940(field8: &mut u8) {
+    *field8 |= 1;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -389,5 +438,33 @@ mod tests {
         let mut dst = 0u32;
         assert_eq!(sub_4667b0(&mut dst, 10), 0); // pairfinal 7C4B40=0xA
         assert_eq!(dst, 10);
+    }
+
+    #[test]
+    fn zero_stubs_clears_increment_and_low_field_ops_match_decompiled_code() {
+        assert_eq!(sub_466d30(), 0);
+        assert_eq!(sub_46f8c0(), 0);
+        assert_eq!(sub_46f900(), 0);
+        assert_eq!(sub_46faa0(), 0);
+        sub_46fa60();
+        sub_46fa80();
+        let mut n = 0xFFFF_FFFFu32;
+        sub_46ce60(&mut n);
+        assert_eq!(n, 0);
+        let (mut a, mut b, mut c) = (1, 2, 3);
+        clear_687bc4_bbc_bc0(&mut a, &mut b, &mut c);
+        assert_eq!((a, b, c), (0, 0, 0));
+        assert!(sub_46f190(0));
+        assert!(sub_46f190(1));
+        assert!(!sub_46f190(2));
+        assert!(!sub_46f190(u32::MAX));
+        let mut field = 0u32;
+        assert_eq!(sub_46f780(&mut field, 0x1234_5678), 0x1234_5678);
+        assert_eq!(field, 0x1234_5678);
+        sub_46f910(&mut field);
+        assert_eq!(field, 0);
+        let mut flags = 0x80u8;
+        sub_46f940(&mut flags);
+        assert_eq!(flags, 0x81);
     }
 }

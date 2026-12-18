@@ -755,6 +755,17 @@ fn emit_polygon(
         // suppresses the tf16 subset while keeping other chunk7 geometry.
         return;
     }
+    if src_tag == 7 && std::env::var("NFS4_SKIP_CHUNK7_WALLS").is_ok() {
+        let n = texture_names
+            .get(poly.texture_index() as usize)
+            .map(String::as_str)
+            .unwrap_or("");
+        // Diagnostic: drop only the opaque wall layers (MU11/OVR2) of chunk7,
+        // keep the OVR1 overlay that journal texture122 corresponds to.
+        if n == "MU11" || n == "OVR2" {
+            return;
+        }
+    }
     let overlay = poly.is_lane();
     // Chunk-6 HZ colour patches are ground tints; blending them naively paints
     // green/black rectangles over the road, so keep them off until the original

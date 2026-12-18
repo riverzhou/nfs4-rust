@@ -284,6 +284,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   两者normal·to_cam都≈-89、同绕序 → 非culling/texflags/block/chunk差异，是更细
   区域/距离可见性或上层遮挡。`NFS4_NEAR=1.0`在memory camera+retail depth下指标
   逐项不变，near不再影响coverage，勿再调near。
+- `NFS4_SKIP_CHUNK7_WALLS=1`（仅跳chunk7 MU11/OVR2，保留OVR1）：engine_only16→0
+  但both240→216、journal_only12→36、一致率0.902778→0.875、zmean0.019883；
+  tex122 4→28，top GRB112→48。→去掉墙层只是暴露GRB1等底层继续顶替，不能修复。
+  三种过滤都不如默认：全关chunk7 .868056/both214、tf16 .878472/217、
+  MU11+OVR2 .875/216、默认 .902778/240。
 - 真正验收：
   1. 用阶段 2 对齐的函数/数据独立重建发车倒计时场景（车辆发车格、相机投影、
      天空、HUD、灯、倒计时状态）；

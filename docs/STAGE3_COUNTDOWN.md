@@ -2010,6 +2010,17 @@ python tools/memory_recon/rvx_compare.py \
     区域/距离可见性或上层遮挡规则（或许要原版 chunk7 的 per-polygon LOD）。
     另：`NFS4_NEAR=1.0` 在memory camera+retail depth下与默认逐项相同
     （240/16/12/20,0.902778,zmean0.016126）→near已不改变coverage；不要再调near。
+  - **chunk7只跳MU11/OVR2墙层的实验（round71，env-gated）**：
+    `NFS4_SKIP_CHUNK7_WALLS=1` 在emit_polygon仅跳过 src_tag==7 且texture_name为
+    MU11或OVR2的polygons（保留同chunk的OVR1）。memory camera+retail depth：
+    - engine_only16→**0**，但 both240→**216**、journal_only12→**36**、neither36，
+      一致率0.902778→**0.875**；zmean0.019883/max0.04253
+    - journal_only texture122 4→**28**；top GRB1 12→**48**、OVR3 25、SHDB33等；
+      pairs GRB1→journal122 32、GRB1→journal110 7、GRB1→journal125 4等。
+    → 去掉MU11/OVR2墙会暴露GRB1等其它底层作为top（仍非journal OVR1/OVR4），
+      虽engine_only归零但both掉24点/一致率更差；说明不是简单跳这两层纹理能修复。
+    三种过滤结果对比：全关chunk7(agree.868056,both214)、跳tf16(.878472,both217)、
+    跳MU11/OVR2(.875,both216) 都不如默认(.902778,both240)。
 - both 293 点最浅 z 绝对差：mean **0.404132**、max **0.999648**；说明即使都有覆盖，
   引擎选中的最浅三角形与 retail 仍大面积不同（overdraw/场景几何/状态选择问题，
   不是可以靠统一深度偏置解决的）。

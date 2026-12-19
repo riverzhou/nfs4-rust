@@ -968,7 +968,15 @@
           -83.23775482177734,
           7.946237564086914,
           65.48841857910156
-        ]
+        ],
+        "wheel_force_scale_0": 1.0022499561309814,
+        "wheel_force_scale_1": 1.0022499561309814,
+        "wheel_force_scale_2": 1.0022499561309814,
+        "wheel_force_scale_3": 1.0022499561309814,
+        "wheel_grip_scale_0": 1.2399673461914062,
+        "wheel_grip_scale_1": 1.2399673461914062,
+        "wheel_grip_scale_2": 1.2399673461914062,
+        "wheel_grip_scale_3": 1.2399673461914062
       },
       {
         "acceleration": [
@@ -1163,7 +1171,15 @@
           -73.70834350585938,
           6.061761856079102,
           52.10953903198242
-        ]
+        ],
+        "wheel_force_scale_0": 0.0,
+        "wheel_force_scale_1": 0.0,
+        "wheel_force_scale_2": 0.0,
+        "wheel_force_scale_3": 0.0,
+        "wheel_grip_scale_0": 0.0,
+        "wheel_grip_scale_1": 0.0,
+        "wheel_grip_scale_2": 0.0,
+        "wheel_grip_scale_3": 0.0
       },
       {
         "acceleration": [
@@ -1358,7 +1374,15 @@
           -59.922611236572266,
           4.481259346008301,
           48.55154800415039
-        ]
+        ],
+        "wheel_force_scale_0": 0.0,
+        "wheel_force_scale_1": 0.0,
+        "wheel_force_scale_2": 0.0,
+        "wheel_force_scale_3": 0.0,
+        "wheel_grip_scale_0": 0.0,
+        "wheel_grip_scale_1": 0.0,
+        "wheel_grip_scale_2": 0.0,
+        "wheel_grip_scale_3": 0.0
       },
       {
         "acceleration": [
@@ -1553,7 +1577,15 @@
           -51.59471130371094,
           2.9487433433532715,
           35.941165924072266
-        ]
+        ],
+        "wheel_force_scale_0": 0.0,
+        "wheel_force_scale_1": 0.0,
+        "wheel_force_scale_2": 0.0,
+        "wheel_force_scale_3": 0.0,
+        "wheel_grip_scale_0": 0.0,
+        "wheel_grip_scale_1": 0.0,
+        "wheel_grip_scale_2": 0.0,
+        "wheel_grip_scale_3": 0.0
       },
       {
         "acceleration": [
@@ -1748,7 +1780,15 @@
           -37.457157135009766,
           1.7939177751541138,
           32.17190933227539
-        ]
+        ],
+        "wheel_force_scale_0": 0.0,
+        "wheel_force_scale_1": 0.0,
+        "wheel_force_scale_2": 0.0,
+        "wheel_force_scale_3": 0.0,
+        "wheel_grip_scale_0": 0.0,
+        "wheel_grip_scale_1": 0.0,
+        "wheel_grip_scale_2": 0.0,
+        "wheel_grip_scale_3": 0.0
       },
       {
         "acceleration": [
@@ -1943,7 +1983,15 @@
           -29.910268783569336,
           1.0337855815887451,
           19.864948272705078
-        ]
+        ],
+        "wheel_force_scale_0": 0.0,
+        "wheel_force_scale_1": 0.0,
+        "wheel_force_scale_2": 0.0,
+        "wheel_force_scale_3": 0.0,
+        "wheel_grip_scale_0": 0.0,
+        "wheel_grip_scale_1": 0.0,
+        "wheel_grip_scale_2": 0.0,
+        "wheel_grip_scale_3": 0.0
       },
       {
         "acceleration": [
@@ -2138,7 +2186,15 @@
           -15.68548583984375,
           0.4082788825035095,
           15.415143013000488
-        ]
+        ],
+        "wheel_force_scale_0": 0.0,
+        "wheel_force_scale_1": 0.0,
+        "wheel_force_scale_2": 0.0,
+        "wheel_force_scale_3": 0.0,
+        "wheel_grip_scale_0": 0.0,
+        "wheel_grip_scale_1": 0.0,
+        "wheel_grip_scale_2": 0.0,
+        "wheel_grip_scale_3": 0.0
       },
       {
         "acceleration": [
@@ -2333,7 +2389,15 @@
           -7.762885570526123,
           -0.004212640225887299,
           2.278867721557617
-        ]
+        ],
+        "wheel_force_scale_0": 0.0,
+        "wheel_force_scale_1": 0.0,
+        "wheel_force_scale_2": 0.0,
+        "wheel_force_scale_3": 0.0,
+        "wheel_grip_scale_0": 0.0,
+        "wheel_grip_scale_1": 0.0,
+        "wheel_grip_scale_2": 0.0,
+        "wheel_grip_scale_3": 0.0
       }
     ]
   },

@@ -779,6 +779,62 @@ layouts:
         confidence: verified
         evidence: "sub_4F64E0/velocity_update_function computes sqrt(racer.velocity.x^2 + racer.velocity.z^2) from +0x14/+0x1C and stores to racer+0x19C (float[103]) after sub_4F60A0; sub_461DC0:29-39 has the identical sqrt(vx^2+vz^2) formula; readers sub_4F60A0:43 tests *(int*)(v32+412) > 10.0f before drag branch, sub_44B3E0:11-15 uses thresholds on +0x19C for wheel/road effect triggers, sub_4493F0:10 uses it, sub_44C430:780 reads it; pairfinal racer0=0.1568068, racer1=5.6736236 (planar speed in m/s, snapshot value computed before the last velocity update; sqrt(current vx^2+vz^2) is within ~0.34 of it)"
 
+      - name: wheel_force_scale_0
+        offset: 0x518
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FF6B0 (called by sub_501860/StepVehicleHandling) writes racer+1304/+1308/+1312/+1316 = 0x518/0x51C/0x520/0x524: v8=(1 - racer[1400]*flt_59BC00)*spec[516] where racer+1400=0x578, and v6=v8+1.0 in the low longitudinal-speed branch (all four same), or front/rear different factors using racer+0x43C and flt_59BC28/2C in the high-speed branch; sub_501860:231-243 reads *(float*)(racer+4*i+1304) as per-wheel force multiplier (v29/v37/v55/v46, and writes it into local wheel factor array); pairfinal racer0 all four=1.00225. Best reading: per-wheel force/traction scale; inferred label, writer/readers exact."
+
+      - name: wheel_force_scale_1
+        offset: 0x51C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FF6B0 per-wheel array +1304..1316; this slot +0x51C is read by sub_501860:233 as one of four force multipliers; pairfinal racer0=1.00225; inferred semantic label, writer exact"
+
+      - name: wheel_force_scale_2
+        offset: 0x520
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FF6B0 per-wheel array +1304..1316; this slot +0x520 is read by sub_501860:235; pairfinal racer0=1.00225; inferred semantic label, writer exact"
+
+      - name: wheel_force_scale_3
+        offset: 0x524
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FF6B0 per-wheel array +1304..1316; this slot +0x524 is read by sub_501860:237; pairfinal racer0=1.00225; inferred semantic label, writer exact"
+
+      - name: wheel_grip_scale_0
+        offset: 0x528
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FF6B0 initializes racer+1320/+1324/+1328/+1332 = 0x528..0x534 to v13=clamp(racer+0xB4 road_frame_normal.y,0.75,1.0) (if >1 ->1.0; if <0.75 ->0.75), then loops i=0..3 reading surface id from wheel context (or racer+0x1D8), v9=dword_5C0820[surface] (surface grip table), v10=v9*v13, adds v10*dbl_59BC08.. to racer+4*i+1320 and multiplies by v9; sub_501860:219 uses *(float*)(racer+4*i+1320) as the per-wheel grip multiplier; pairfinal racer0 all four=1.23997. Best reading: per-wheel grip/surface factor; inferred label, writer/readers exact."
+
+      - name: wheel_grip_scale_1
+        offset: 0x52C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FF6B0 per-wheel grip array +1320..1332; this slot +0x52C is read by sub_501860:219 loop for wheel i=1; pairfinal racer0=1.23997; inferred semantic label, writer exact"
+
+      - name: wheel_grip_scale_2
+        offset: 0x530
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FF6B0 per-wheel grip array +1320..1332; this slot +0x530 is read by sub_501860:219 loop for wheel i=2; pairfinal racer0=1.23997; inferred semantic label, writer exact"
+
+      - name: wheel_grip_scale_3
+        offset: 0x534
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FF6B0 per-wheel grip array +1320..1332; this slot +0x534 is read by sub_501860:219 loop for wheel i=3; pairfinal racer0=1.23997; inferred semantic label, writer exact"
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

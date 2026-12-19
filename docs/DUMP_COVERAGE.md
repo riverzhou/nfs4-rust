@@ -1090,3 +1090,35 @@ constant-nonzero 17、per-racer 10、**varies 181**，unaligned 4 B）。两份 
 refresh **269 artifacts / 7,383,407 B**（state +956 B）；余额 BIN
 `build/recon/agent_round340/racer_remaining_unknown.bin`（NFS4RUC2，17,792 B，
 SHA a6396c87…），报告 `build/recon/agent_round340/stage1_progress_report.md`。
+
+## 阶段 1：Racer per-wheel force/grip scale arrays（0x518..0x538，Round 341）
+
+Round340 后从 Racer 剩余 UNKNOWN 的 0x46c..0x548 段落 **8 个 f32 = 32 B/racer**，
+全部 **inferred**（writer/读法精确，语义名取最优读法）：
+
+- `0x518/0x51C/0x520/0x524 wheel_force_scale_0..3 f32`：`sub_4FF6B0`（由
+  `sub_501860`/StepVehicleHandling 调用）写 racer+1304/+1308/+1312/+1316；
+  `v8=(1-racer[1400]*flt_59BC00)*spec[516]`，低速分支给 4 轮同一 `v6=v8+1.0`，
+  高速分支按 racer+0x43C 与 flt_59BC28/2C 给前/后不同因子。
+  reader `sub_501860:231-243` 读 `*(float*)(racer+4*i+1304)` 作为每轮 force 乘数
+  （v29/v37/v55/v46 及 local wheel factor）。
+- `0x528/0x52C/0x530/0x534 wheel_grip_scale_0..3 f32`：`sub_4FF6B0` 初始化
+  racer+1320/+1324/+1328/+1332 为 v13=clamp(racer+0xB4 road_frame_normal.y,
+  0.75, 1.0)，再对 i=0..3 从 surface id（无 wheel context 时 racer+0x1D8）
+  取 v9=dword_5C0820[surface] surface grip，v10=v9*v13，将 `v10*dbl_59BC08...`
+  加到每轮 +1320 上并再乘 v9；reader `sub_501860:219` 用
+  `*(float*)(racer+4*i+1320)` 作为每轮 grip 乘数。
+- 实测 pairfinal **只有 racer0（玩家）** 非零：force scale 4×1.002249956，
+  grip scale 4×1.239967346；racers1..7 在该快照 8 个值全为0（5 个 dumps 的
+  非零 racer 也仅 racer0，说明 AI 路径未走 StepVehicleHandling 这套 player-only
+  设置；不把其余 7 车的0误当未定义）。
+
+覆盖变化：Racer fields 97→**105**，covered 552→**584 B/racer**，unknown
+2220→**2188 B/racer（78.93%）**，gaps **22→23**（0x46c..0x548 被切成
+0x46c..0x518 172 B 与 0x538..0x548 16 B），aligned words 554→**546**
+（zero 346、constant-nonzero 17、per-racer **2**、varies 181，unaligned 4 B）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **36 passed**；
+新增 `tools/memory_recon/test_racer_wheel_scales_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,385,799 B**（state +2392 B）；余额 BIN
+`build/recon/agent_round341/racer_remaining_unknown.bin`（NFS4RUC2，17,536 B，
+SHA a966ccb3…），报告 `build/recon/agent_round341/stage1_progress_report.md`。

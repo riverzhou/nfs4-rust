@@ -4435,3 +4435,38 @@ active/armed；Round16/130起继续自动推进。
   本轮新模块65个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。
   r83 snippet 4行未转义`|`修复后曾缺4条verified（sub_548A20/51CCE0/55F130/5699B0），
   已补merge并更新inventory。
+
+## Round 341：Racer wheel_force/grip scales inferred；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer wheel_force_scale×4 + wheel_grip_scale×4 inferred
+
+- 8个f32=32B/racer，全部inferred：0x518/51C/520/524 wheel_force_scale_0..3；
+  0x528/52C/530/534 wheel_grip_scale_0..3。
+- writer sub_4FF6B0（sub_501860/StepVehicleHandling调）写racer+1304..1316 force-scale
+  （v8=(1-racer[1400]*flt)*spec[516]；低速v8+1四值同、高速用+0x43C/flt_59BC28/2C
+  前后轴不同）；写+1320..1332 grip-scale（v13=clamp(road_frame_normal.y 0xB4,.75,1)，
+  逐轮surface id→dword_5C0820[surface]*v13等）。readers sub_501860:231-243 force
+  乘数复制local wheel array、219 grip乘数。
+- pairfinal racer0 force=4×1.0022499561309814、grip=4×1.2399673461914062；
+  racers1..7该8值快照全0（5 dump同，player路径；零非未定义）。
+- fields97→105，covered552→584/2772B(21.07%)，unknown2220→2188B/racer(78.93%)，
+  total17504；gaps22→23；aligned554→546(346全0/17恒定非0/2 per-racer/181变)+4B
+  unaligned；new test_racer_wheel_scales_fields.py；memory36；11文件24 tests OK；
+  extract269 artifacts/7,385,799B；dump_state --check OK。
+
+### 2. Round341最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 11文件24 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-340：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。
+- 阶段2：batch24437funcs17verified/20partial(33tests),24531funcs1verified/30partial
+  (27tests；清理与r85重名21+2项后)→**+18 verified/+50 partial**；inventory
+  **3933 verified/1685 untouched/751 out_of_scope**；纯partial1167；
+  `cargo test --workspace` **3263 passed**；本轮新模块60个数值测试(+memory1)；
+  engine/assets/memory/gfx clippy无hard error。

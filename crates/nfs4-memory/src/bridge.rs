@@ -953,6 +953,29 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_wheel_force_and_grip_scales_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        for i in 0..4 {
+            let force = racers[0][&format!("wheel_force_scale_{i}")]
+                .as_f64()
+                .unwrap();
+            let grip = racers[0][&format!("wheel_grip_scale_{i}")]
+                .as_f64()
+                .unwrap();
+            assert!((force - 1.002_249_956_130_981_4).abs() < 1e-9);
+            assert!((grip - 1.239_967_346_191_406_2).abs() < 1e-9);
+        }
+        for r in &racers[1..] {
+            for i in 0..4 {
+                assert_eq!(r[&format!("wheel_force_scale_{i}")].as_f64(), Some(0.0));
+                assert_eq!(r[&format!("wheel_grip_scale_{i}")].as_f64(), Some(0.0));
+            }
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

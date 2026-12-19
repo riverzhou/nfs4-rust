@@ -70,6 +70,12 @@ pub struct TrackBatch {
 pub struct TrackMesh {
     pub vertices: Vec<TrackVertex>,
     pub batches: Vec<TrackBatch>,
+    /// Round 318: raw FRD `block.shading[vi]` colours keyed by the block
+    /// vertex world position.  `mesh.vertices[].color` is after
+    /// smooth_terrain_normals (and skipped lane/raw147 polygons never reach
+    /// `mesh.vertices`), so procedural road/marking vertices use this table
+    /// to recover their retail shading colour by position.
+    pub frd_shading: Vec<([f32; 3], u32)>,
 }
 
 impl TrackMesh {
@@ -521,6 +527,16 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         batches.sort_by_key(|b| (b.texture, b.center[0] as i32, b.center[2] as i32));
     }
     mesh.batches = batches;
+    mesh.frd_shading = track
+        .blocks
+        .iter()
+        .flat_map(|b| {
+            b.vertices
+                .iter()
+                .zip(b.shading.iter())
+                .map(|(v, &c)| (*v, c))
+        })
+        .collect();
     smooth_terrain_normals(&mut mesh);
     log::info!(
         "track {name}: {} vertices, {} triangles, {} texture batches, {objects} props",

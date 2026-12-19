@@ -3131,3 +3131,94 @@ per-channel LSQ与lift/width定向扫均不能同时消。下一步需更精确�
   197..204 panorama/slot205/无纹理渐变）与HUD按journal plan/反编译；颜色上优先
   ZR01/MARK1/7顶点色与rival tint。全部只能用journal/内存/反编译数值，不能拿present
   差分调参。阶段4整体partial，阶段5继续关闭。
+
+## Round 318：actual scene修复、sky黑带、ZR01/MARK顶点色、HUD视口/起跑灯；present MAE 38.2→11.74
+
+仍只用journal/RVX/FRD/反编译/原版HUD98/SFX/内存数值；present数字仅report-only
+（target PASS后记录），未用于选参数。**阶段4整体仍partial，阶段5关闭。**
+
+### 1. actual scene draw-set：TRB1..4恢复，white5消失
+
+- journal TRB1..4 slot179..182(FSH138..141)，draw1638..1697，23draws/45tris，
+  z.977489..99406，普通scene states58..62(depth_test1,zwrite1,fog1)。
+  engine legacy有clipped行的11个TRB batches全被无journal依据的
+  `dist<200 && is_backdrop` 跳掉（dist8.3..153m），89f6a0b截图启发式引入。
+  **删除自动`dist<200&&is_backdrop`跳过**（保留`NFS4_NO_BACKDROP`诊断）；TRB1..4
+  现进入actual top pair TRB4 104/TRB1 92/TRB3 88/TRB2 84。
+- white/none5 actual-only全部来自`draw_tunnel_lights()` scene draw183 None纹理
+  652tris/326quads；journal scene无None-tri。5点(1864/1880/2424/2440/2456,675)
+  只由q322/323 lamp pair161覆盖，color0xFFFF4020；已默认关闭，仅
+  `NFS4_TUNNEL_LIGHTS=1` opt-in。
+- 真实4K full audit after：actual scene **both25401/eonly0/jonly0/neither7239
+  agreement1.0**；z mean1.186893e-6/max.003445605，rhw1.485044e-6/.004307007；
+  actual scene raw176draws/23885tris。仍有少数non-coverage残差/材质handle命名未全对。
+
+### 2. sky：draw0上下黑条数值精确；sky 41draws/88tris
+
+- journal draw0=16verts/24idx/8tris，其中4退化，有效几何=**top y0..120+bottom y2040..2160
+  两条黑条**，颜色0xFF000000、z0/rhw1、depth_test0/zwrite1、exp fog1/255+env fog。
+  其余sky draws1..99顶点全在y[120,2040]。旧engine44draws直接画到y[0,2160]、
+  无draw0黑条且14个亮渐变覆盖top strip。
+- 实现`sky::retail_sky_backdrop()`（draw0 16v/24i/8tri exact）+
+  `clip_sky_band([120,2040])`，draw0用exp fog1/255+env fog色；lower band用sky3/fog1/765；
+  未启用journal overlay。新单测2个。after engine sky41draws/88tris，textures none72+tex22616；
+  top/bottom1920 grid点**仅由draw0覆盖**、颜色仅0xFF000000；非draw0顶点y[120,2040]。
+- 仍缺：slot205云58draws/104tris（UV repeat/alpha114..175）、197..204 panorama18tris、
+  untextured upper15draw23tri palette、lower16draw25tri几何；engine sky内部近似/槽不同。
+  report-only：sky class MAE52.69→28.91，top strip MAE84.61→15.96。
+
+### 3. 顶点色真实来源：FRD block.shading；clip颜色屏幕线性
+
+- 不是程序生成渐变：journal clean顶点色=同世界位置FRD `block.shading`原u32。
+  ZR01 **633/633** 精确（pos mean4.10e-5m/max.00149m；240唯一顶点属raw147 chunk4，
+  156/160 ZR01 draw唯一匹配raw147 quad，余4为clip）；MARK1 **646/646**、MARK7 **324/324**
+  精确（属chunk6 lane polys texture&0x800）。MARK11独立0x6FFFFFFF不变；旧“ZR01颜色
+  NaN/0x7fc00000”注释错误，当前stream0个0x7fc00000，全是合法alpha255 D3DCOLOR。
+- 落地：`TrackMesh::frd_shading`在smooth前收集raw block.vertices/shading；
+  `FrdShadingLookup`(5cm hash/10mm tol)+`retail_road::apply_frd_shading`/
+  `retail_markings::apply_frd_shading`（只slot1/7，不slot11 shadow）；lib接assets.mesh.frd_shading。
+  visible匹配road7354/8688、marking8048/13044；其余环不可见fallback white。
+- **clip颜色插值**：journal clip顶点color/specular为屏幕空间线性；旧scene::lerp_clip用
+  clip-space t导致偏亮。改color/specular用`s=t*w_b/((1-t)w_a+t*w_b)`，uv仍用clip t。
+  例draw1177顶点0xFF858CD0→0xFF6F76B7与journal一致。
+- 数值：top-25401 engine−journal signed：ZR01 +182/+177/+115→**0,0,0**；
+  MARK7 +189/+184/+123→**0,0,0**；MARK1 +171/+166/+102→**+.024/+.234/+.001**；
+  去rival的25180点 signed−.056/−.053/−.051、meanabs.22/.23/.16、23313/25180 exact0。
+  未闭环：rival cars221 top点(slot209 +132.9/+136.8/+59.6等)、TRF2小负差、
+  TRE1/TRE2 billboard abs≈50。
+
+### 4. HUD：mirror视口、起跑灯、bezel数值修复
+
+- journal hud_tail分段：hud_main6989..7209=221/852tris、mirror7210..7391=182/324
+  （sky42/68+scene136/248+退化tail4/8）、bezel7392..7393=2/16、start lights7394..7403=
+  10/36。slot0=256²字形atlas（不是HUD背景）、slot219=仪表/图标atlas、slot21=SFX.FSH glw3。
+- 修：mirror viewport旧参考图时代(0.352,.010,.245,.143)→journal draw7210精确
+  **(1380,14,865,297)**（HUD1.POS RearView×2880+480，round防14→13）；
+  start lights默认从HUD98.QFS4444(4bit量化+纯白alpha key)+SFX.FSH glw3(alpha=R)
+  独立生成256²atlas/32²glow、8v/4tri双quad+480offset(z0x37800080/rhw0x3f7fff00)；
+  之前4K run未设NFS4_START_LIGHT_ATLAS全缺。bezel旧实色框→journal2draws/16tris
+  8quad+slot219 UV。反编译sub_4CEB30/4CEAC0/4CE9B0；HUD98全RGB100%复现(全RGBA89.9%)。
+- full audit after：**hud_tail both6476/eonly1549/jonly20/neither24595,
+  agreement.951930147**（前both5634/eonly1651/jonly862/neither24493 .923009）；
+  main+bezel+start both5450/eonly1549/jonly20/neither25621 .951930，main z mean/max
+  1.07e-5/1.5259e-5；mirror render both1026/0/0 agreement1.0；start lights842/842 both。
+  `hud_round318_audit.py`修正了R317 audit未给draws7394..7403加SetHudFitArea+480坐标的错。
+- 余：20 jonly全slot219速度表左缘x3384,y1755..2025；1549 eonly=1476底部黑条
+  （journal该黑条归sky draw0，class归属差）+67 engine HUD98 128×64表盘多盖+6白边；
+  主屏engine仍用HUD.QFS damb/FFN640等两套实现，未用slot0字体/slot219 atlas，depth_test1
+  而journal main全depth_test0；mirror raw234draws/9366tris vs journal182/324且覆盖545/953。
+
+### 5. Round318最终present report-only与阶段2
+
+- `bash scripts/check_stage4_present.sh --out-dir build/recon/agent_round318/present_final`
+  （target PASS后一次，未用于选参数）：RGB **MAE11.741812629/255**、max255、
+  diff **5,236,113 (63.128291%)**、PSNR **19.568615dB**、alpha-only0。
+  Round317 MAE38.195/94.236%/13.179→大幅改善（数值驱动：sky/顶点色/HUD/actual scene），
+  但仍63%像素不同，未闭环。
+- 阶段2：batch194 37verified/13partial(50),195 28/18(46),196 45/3(48) →
+  **+110 verified/+34 partial**；inventory **2703 verified /2915 untouched/751 out_of_scope**；
+  纯partial417；`cargo test --workspace` **1689 passed**；本轮新模块91个数值测试；
+  engine/assets/gfx clippy无hard error。
+- 下一步：sky缺层(slot205/panorama/untextured)、HUD真实font/atlas/depth/镜像几何、
+  rival tint/colors、FRD handle exact命名、TRF2/TRE色差；只用数值，不拿present调参。
+  阶段4整体partial，阶段5关闭。

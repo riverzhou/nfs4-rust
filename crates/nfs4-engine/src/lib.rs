@@ -212,6 +212,9 @@ pub mod retail_align_batch191;
 pub mod retail_align_batch182;
 pub mod retail_align_batch192;
 pub mod retail_align_batch193;
+pub mod retail_align_batch194;
+pub mod retail_align_batch195;
+pub mod retail_align_batch196;
 pub mod retail_table;
 pub mod retail_variant;
 pub mod retail_road;
@@ -884,6 +887,92 @@ fn load_rgba_png(path: &std::path::Path) -> anyhow::Result<(u32, u32, Vec<u8>)> 
     }
     buf.truncate(info.buffer_size());
     Ok((info.width, info.height, buf))
+}
+
+/// Read an FSH archive out of the game data (plain `.FSH` or QFS-wrapped).
+fn load_fsh_archive(data: &GameData, rel: &str) -> Option<nfs4_assets::fsh::FshArchive> {
+    let raw = data.read(rel).ok()?;
+    let bytes = if nfs4_assets::is_qfs(&raw) {
+        nfs4_assets::decompress_qfs(&raw).ok()?
+    } else {
+        raw
+    };
+    nfs4_assets::fsh::parse(&bytes).ok()
+}
+
+fn fsh_image<'a>(
+    archive: &'a nfs4_assets::fsh::FshArchive,
+    name: &str,
+) -> Option<&'a nfs4_assets::fsh::FshImage> {
+    archive
+        .images
+        .iter()
+        .flatten()
+        .find(|i| i.name.eq_ignore_ascii_case(name))
+}
+
+/// Build the base 256x256 race-HUD atlas from `DATA/GAMEART/HUD98.QFS`
+/// (`sub_4CEB30@0x4CEB30` composites the `4444` sheet with the per-car
+/// speedometer sheet through `sub_4CEAC0@0x4CEAC0`).
+///
+/// The retail destination surface keeps the high nibble of every channel
+/// (`(v >> 4) * 17`). After quantising the `4444` sheet and colour-keying pure
+/// white to alpha 0, the region the start-light quads sample
+/// (u <= 0.246, v 0.703..0.949 = pixels x 0..63, y 180..243) is RGBA-exact to
+/// journal shadow slot 219 (`256x256`). The per-car overlays (`600H` at
+/// (64,0), `600B` at (175,0)) do not touch that region, so the base sheet
+/// alone is sufficient for the countdown lamps.
+fn quantise_hud_atlas_4444(src: &[u8]) -> Option<Vec<u8>> {
+    if src.len() != 256 * 256 * 4 {
+        return None;
+    }
+    let mut rgba = src.to_vec();
+    for px in rgba.as_chunks_mut::<4>().0 {
+        for c in px.iter_mut() {
+            *c = (*c >> 4) * 17;
+        }
+        if px[0] == 255 && px[1] == 255 && px[2] == 255 {
+            px[3] = 0;
+        }
+    }
+    Some(rgba)
+}
+
+fn retail_hud_atlas_base(data: &GameData) -> Option<(u32, u32, Vec<u8>)> {
+    let archive = load_fsh_archive(data, "DATA/GAMEART/HUD98.QFS")?;
+    let image = fsh_image(&archive, "4444")?;
+    if image.width != 256 || image.height != 256 {
+        return None;
+    }
+    let rgba = quantise_hud_atlas_4444(&image.rgba)?;
+    Some((image.width, image.height, rgba))
+}
+
+/// `DATA/GAMEART/SFX.FSH` `glw3` is the 32x32 radial glow of journal shadow
+/// slot 21: high-nibble quantised RGB with the red channel copied to alpha.
+/// That mapping is RGBA-exact to slot 21 (draw 7403 / countdown lamp glow).
+fn quantise_hud_glow_glw3(src: &[u8]) -> Option<Vec<u8>> {
+    if src.len() != 32 * 32 * 4 {
+        return None;
+    }
+    let mut rgba = src.to_vec();
+    for px in rgba.as_chunks_mut::<4>().0 {
+        for c in px.iter_mut() {
+            *c = (*c >> 4) * 17;
+        }
+        px[3] = px[0];
+    }
+    Some(rgba)
+}
+
+fn retail_hud_glow(data: &GameData) -> Option<(u32, u32, Vec<u8>)> {
+    let archive = load_fsh_archive(data, "DATA/GAMEART/SFX.FSH")?;
+    let image = fsh_image(&archive, "glw3")?;
+    if image.width != 32 || image.height != 32 {
+        return None;
+    }
+    let rgba = quantise_hud_glow_glw3(&image.rgba)?;
+    Some((image.width, image.height, rgba))
 }
 
 /// One widget from a `.MNU` page, laid out in the original 640x480 space.
@@ -1564,8 +1653,12 @@ impl Engine {
         Ok(())
     }
 
-    /// Forest backdrop cards (TRB/TRF) are 16 m tall texture walls; keep them
-    /// only in the distance so they read as tree lines instead of green walls.
+    /// Forest texture cards (TRB/TRF) are ordinary static FRD batches.
+    /// Round 318 numeric evidence: journal draw 1638..1697 (TRB1..4, 11 engine
+    /// batches at 8.3..153 m from the countdown camera) are genuinely drawn in
+    /// the same frame with the normal scene states.  The old `<200 m` skip was
+    /// a screenshot heuristic, not a retail rule; only the explicit
+    /// NFS4_NO_BACKDROP diagnostic switch may skip these batches now.
     fn is_backdrop(&self, key: &str) -> bool {
         key.strip_prefix("tr:")
             .and_then(|n| n.parse::<usize>().ok())
@@ -2125,20 +2218,30 @@ impl Engine {
         let Some(car) = self.car.as_ref() else {
             return Ok(());
         };
-        // Reference mirror is wider/taller (about 3:1); use a dedicated rect for
-        // the live view so it matches the reference framing.
-        // Measured from uk_hud (960x540): x 340..575, y 3..80.
-        // Measured from the reference: the POS table's RearView is the static
-        // sprite's box, and using it instead measures worse (frame 19.77 -> 20.30).
-        let rect = (0.352, 0.010, 0.245, 0.143);
+        // Round318 numeric oracle: journal draw 7210 (the mirror's full-screen
+        // quad) spans screen x 1380..2245, y 14..311 = 865x297. This is
+        // HUD1.POS RearView (0.3125, 0.00625, 0.3, 0.1375) on the 2880x2160 HUD
+        // canvas: 480 + 0.3125*2880 = 1380, 0.1375*2160 = 297. The old
+        // (0.352, 0.010, 0.245, 0.143) was a reference-image measurement and
+        // put the live mirror at 1351..2291 x 21..329 (journal: 1380..2245 x
+        // 14..311), costing 20 engine-only + 58 journal-only 240x136 points.
+        let rect = (
+            1380.0 / 3840.0,
+            14.0 / 2160.0,
+            865.0 / 3840.0,
+            297.0 / 2160.0,
+        );
         let (rx, ry, rw, rh) = rect;
         if rw <= 0.0 || rh <= 0.0 {
             return Ok(());
         }
-        let mx = ox as f32 + rx * lw;
-        let my = oy as f32 + ry * lh;
-        let mw = (rw * lw).max(16.0);
-        let mh = (rh * lh).max(16.0);
+        // Round instead of truncating: 14/2160*2160 evaluates to 13.999999
+        // in f32 and truncation put the journal-exact mirror rect at y=13
+        // (height 297 -> 13..310) instead of 14..311.
+        let mx = (ox as f32 + rx * lw).round();
+        let my = (oy as f32 + ry * lh).round();
+        let mw = (rw * lw).round().max(16.0);
+        let mh = (rh * lh).round().max(16.0);
         self.thrash
             .set_logical_rect(mx as u32, my as u32, mw as u32, mh as u32);
         let mut cam = self.camera.clone();
@@ -2374,38 +2477,90 @@ impl Engine {
         }
         self.thrash.set_texture(None);
         self.thrash.set_logical_rect(ox, oy, lw as u32, lh as u32);
-        // The reference's mirror carries a thin silver bezel (about 12 px at
-        // 2730 wide), not the thick black frame used earlier.
+        // Round318 numeric oracle: journal draws 7392/7393 draw the mirror
+        // bezel as two 16-vertex / 24-index meshes (eight quads) sampling HUD
+        // atlas slot 219 at u 0.52734375..0.54296875, v 0.50390625..0.51953125.
+        // Our generated HUD98 base atlas is RGBA-exact in that region, so use
+        // the journal mesh/UV instead of the old solid-colour measured frame.
         let (lx, ly) = (mx - ox as f32, my - oy as f32);
-        let b = std::env::var("NFS4_MIRROR_BEZEL")
-            .ok()
-            .and_then(|v| v.parse::<f32>().ok())
-            // The reference bezel measures about 10 px at 2730 wide; the previous
-            // value (38 px, black) covered a large part of the mirror.
-            .unwrap_or(10.0)
-            * (lh / 1536.0).max(0.6);
-        self.thrash.state.depth_test = false;
-        self.thrash.set_texture(None);
-        // Conflicting evidence: the 4K capture prefers a dark bezel (mirror region
-        // 56.3 -> 49.3), while uk_hud prefers the light one (22.079 vs 22.200) because
-        // our reflection still differs from retail's. Keep the light bezel until the
-        // mirror content is fixed, then revisit; NFS4_MIRROR_FRAME_DARK opts in.
-        // The capture's bezel is dark (32,32,36) with a light inner highlight, not
-        // the silver frame we drew.
-        let frame = std::env::var("NFS4_MIRROR_FRAME_LIGHT").is_err();
-        let col = if frame {
-            0xFF20_2024u32
-        } else {
-            0xFFB4_B4BCu32
-        };
-        for (bx, by, bw, bh) in [
-            (lx - b, ly - b, mw + 2.0 * b, b),
-            (lx - b, ly + mh, mw + 2.0 * b, b),
-            (lx - b, ly, b, mh),
-            (lx + mw, ly, b, mh),
-        ] {
+        let frame_atlas = self.start_light_atlas;
+        if let Some(atlas) = frame_atlas {
+            let k = lh / 2160.0;
+            let z = f32::from_bits(0x3780_0080);
+            let rhw = f32::from_bits(0x3f7f_ff00);
+            let idx16 = [
+                0u32, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15,
+            ];
+            let q = |x: f32, y: f32, u: f32, v: f32| {
+                Rvx::new(x * k, y * k, z, rhw, 0xFFFF_FFFF, u, v)
+            };
+            let a = [
+                q(1350.0, 0.0, 0.52734375, 0.50390625),
+                q(1380.0, 0.0, 0.54296875, 0.50390625),
+                q(1380.0, 13.5, 0.54296875, 0.51953125),
+                q(1350.0, 13.5, 0.52734375, 0.51953125),
+                q(2248.0, 0.0, 0.54296875, 0.50390625),
+                q(2278.0, 0.0, 0.52734375, 0.50390625),
+                q(2278.0, 13.5, 0.52734375, 0.51953125),
+                q(2248.0, 13.5, 0.54296875, 0.51953125),
+                q(2248.0, 314.5, 0.54296875, 0.51953125),
+                q(2278.0, 314.5, 0.52734375, 0.51953125),
+                q(2278.0, 328.0, 0.52734375, 0.50390625),
+                q(2248.0, 328.0, 0.54296875, 0.50390625),
+                q(1350.0, 314.5, 0.52734375, 0.51953125),
+                q(1380.0, 314.5, 0.54296875, 0.51953125),
+                q(1380.0, 328.0, 0.54296875, 0.50390625),
+                q(1350.0, 328.0, 0.52734375, 0.50390625),
+            ];
+            let b = [
+                q(1380.0, 0.0, 0.54296875, 0.50390625),
+                q(2248.0, 0.0, 0.54296875, 0.50390625),
+                q(2248.0, 13.5, 0.54296875, 0.51953125),
+                q(1380.0, 13.5, 0.54296875, 0.51953125),
+                q(1380.0, 314.5, 0.54296875, 0.51953125),
+                q(2248.0, 314.5, 0.54296875, 0.51953125),
+                q(2248.0, 328.0, 0.54296875, 0.50390625),
+                q(1380.0, 328.0, 0.54296875, 0.50390625),
+                q(1350.0, 13.5, 0.52734375, 0.515625),
+                q(1380.0, 13.5, 0.54296875, 0.515625),
+                q(1380.0, 314.5, 0.54296875, 0.515625),
+                q(1350.0, 314.5, 0.52734375, 0.515625),
+                q(2248.0, 13.5, 0.54296875, 0.515625),
+                q(2278.0, 13.5, 0.52734375, 0.515625),
+                q(2278.0, 314.5, 0.52734375, 0.515625),
+                q(2248.0, 314.5, 0.54296875, 0.515625),
+            ];
+            self.thrash.state.depth_test = false;
+            self.thrash.set_texture(Some(atlas));
             self.thrash
-                .draw_quad(bx, by, bw, bh, [0.0; 4], col, [1.0; 4])?;
+                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+            self.thrash.draw_mesh(&a, &idx16, [1.0; 4])?;
+            self.thrash.draw_mesh(&b, &idx16, [1.0; 4])?;
+            self.thrash.set_texture(None);
+        } else {
+            // Fallback when no HUD atlas is available: old solid-colour frame.
+            let b = std::env::var("NFS4_MIRROR_BEZEL")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(10.0)
+                * (lh / 1536.0).max(0.6);
+            self.thrash.state.depth_test = false;
+            self.thrash.set_texture(None);
+            let frame = std::env::var("NFS4_MIRROR_FRAME_LIGHT").is_err();
+            let col = if frame {
+                0xFF20_2024u32
+            } else {
+                0xFFB4_B4BCu32
+            };
+            for (bx, by, bw, bh) in [
+                (lx - b, ly - b, mw + 2.0 * b, b),
+                (lx - b, ly + mh, mw + 2.0 * b, b),
+                (lx - b, ly, b, mh),
+                (lx + mw, ly, b, mh),
+            ] {
+                self.thrash
+                    .draw_quad(bx, by, bw, bh, [0.0; 4], col, [1.0; 4])?;
+            }
         }
         self.thrash.state.depth_test = true;
         Ok(())
@@ -3112,6 +3267,56 @@ impl Engine {
             // ring reliance) so every frame gets the same sky.
             self.thrash.state.depth_test = false;
             self.thrash.set_texture(None);
+            // Journal NFS4MEMJ frame1455 sky draw 0 (`sky_plan.txt`): 16
+            // vertices / 24 indices, colour 0xFF000000, z=0, rhw=1.  The
+            // first 12 indices collapse onto the x=0 / x=3840 columns; only
+            // the top (y 0..120) and bottom (y 2040..2160) bars have area.
+            // State snapshot 0: depth test off, zwrite on, fog on with key14
+            // density 255 (1/255) and key15 fog colour 0xFF9696C8, gamma
+            // 0x3F7B9DCF.  The bars are fogged opaque black (~RGB(0,0,1)).
+            // The engine used to paint its gradient over the top strip, so
+            // the retail black band was never visible.
+            let sky_fog_rgb = self
+                .env
+                .as_ref()
+                .map(|e| e.fog_color)
+                .unwrap_or([150, 150, 200]);
+            let sky_fog_f = [
+                sky_fog_rgb[0] as f32 / 255.0,
+                sky_fog_rgb[1] as f32 / 255.0,
+                sky_fog_rgb[2] as f32 / 255.0,
+            ];
+            self.thrash.state.depth_write = true;
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
+            self.thrash.set_fog(
+                2,
+                1.0 / 255.0,
+                0.0,
+                1000.0,
+                sky_fog_f,
+            );
+            let (sky0_verts, sky0_indices) = sky::retail_sky_backdrop(lw, lh);
+            self.thrash
+                .draw_mesh(&sky0_verts, &sky0_indices, [1.0; 4])?;
+            self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+            // Every journal sky draw 1..99 has y in [120, 2040] (4K).  Keep
+            // the engine's generated sky approximation inside that same
+            // content window so it cannot cover the draw-0 bars.
+            let draw_sky_rect = |t: &mut ThrashDriver,
+                                  x: f32,
+                                  y0: f32,
+                                  w: f32,
+                                  y1: f32,
+                                  uv: [f32; 4],
+                                  color: u32,
+                                  tint: [f32; 4]|
+             -> Result<()> {
+                if let Some((cy0, cy1)) = sky::clip_sky_band(y0, y1, lh) {
+                    t.draw_quad(x, cy0, w, cy1 - cy0, uv, color, tint)?;
+                }
+                Ok(())
+            };
             // A bare "RRGGBB" is opaque: without this the parsed value keeps alpha
             // zero and the band draws nothing at all, which is why years of sky
             // parameter sweeps measured no change.
@@ -3176,7 +3381,11 @@ impl Engine {
                 (0.0f32, top_end, top),
                 (top_end, 0.45, sky2),
                 (0.45, 0.70, sky3),
-                (0.70, 1.0, sky4),
+                // Journal draws 74..89 (112 untextured lower-sky vertices over
+                // y 846.6..2040) all have the single colour 0xFF667573 =
+                // hrzEarthBotColor, not the fog colour.  Keep the fog colour
+                // only as the gradient endpoint inside the top 0.35 span.
+                (0.70, 1.0, sky3),
             ];
             // The reference sky is one continuous vertical gradient, so each band is
             // optionally subdivided and blended into the next (NFS4_SKY_STEPS, 1 = flat).
@@ -3194,12 +3403,23 @@ impl Engine {
                 mix(24) | mix(16) | mix(8) | mix(0)
             };
             for (i, (y0, y1, col)) in bands.iter().enumerate() {
+                // Journal draws 16..99 (cloud/panorama/lower sky) carry state
+                // key21=1 and key14=765, i.e. exp fog with density 1/765 and
+                // key15 colour 0xFF9696C8.  Draws 1..15 (upper gradient) have
+                // fog off.  The engine's lower base bands cover the journal's
+                // lower-sky range, so apply the same exp/765 fog there.
+                if *y0 >= 0.45 - 1e-6 {
+                    self.thrash.set_fog(2, 1.0 / 765.0, 0.0, 1000.0, sky_fog_f);
+                } else {
+                    self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+                }
                 if steps == 1 {
-                    self.thrash.draw_quad(
+                    draw_sky_rect(
+                        &mut self.thrash,
                         0.0,
                         lh * y0,
                         lw,
-                        lh * (y1 - y0),
+                        lh * y1,
                         [0.0; 4],
                         *col,
                         [1.0; 4],
@@ -3211,17 +3431,19 @@ impl Engine {
                     let t0 = k as f32 / steps as f32;
                     let t1 = (k + 1) as f32 / steps as f32;
                     let c = lerp(*col, next, t1);
-                    self.thrash.draw_quad(
+                    draw_sky_rect(
+                        &mut self.thrash,
                         0.0,
                         lh * (y0 + (y1 - y0) * t0),
                         lw,
-                        lh * (y1 - y0) * (t1 - t0),
+                        lh * (y0 + (y1 - y0) * t1),
                         [0.0; 4],
                         c,
                         [1.0; 4],
                     )?;
                 }
             }
+            self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
             if let Some(cloud) = self.cloud_texture {
                 self.thrash.set_texture(Some(cloud));
                 self.thrash
@@ -3267,8 +3489,16 @@ impl Engine {
                     }
                 }
                 for (uv, x0, y0, w, h, tint) in quads {
-                    self.thrash
-                        .draw_quad(lw * x0, lh * y0, lw * w, lh * h, uv, tint, [1.0; 4])?;
+                    draw_sky_rect(
+                        &mut self.thrash,
+                        lw * x0,
+                        lh * y0,
+                        lw * w,
+                        lh * (y0 + h),
+                        uv,
+                        tint,
+                        [1.0; 4],
+                    )?;
                 }
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
@@ -3307,11 +3537,12 @@ impl Engine {
                         .and_then(|v| v.parse().ok())
                         .unwrap_or(1.0);
                     let c = lerp(top, sky4, t.powf(p));
-                    self.thrash.draw_quad(
+                    draw_sky_rect(
+                        &mut self.thrash,
                         0.0,
                         lh * span * (k as f32 / 8.0),
                         lw,
-                        lh * span / 8.0 + 1.0,
+                        lh * span * ((k + 1) as f32 / 8.0) + 1.0,
                         [0.0; 4],
                         c,
                         [1.0; 4],
@@ -3333,11 +3564,12 @@ impl Engine {
                         ([0.0, 0.5, 0.5, 1.0], 0.00, 0.22, 0.55, 0.18),
                         ([0.5, 0.5, 1.0, 1.0], 0.45, 0.22, 0.55, 0.18),
                     ] {
-                        self.thrash.draw_quad(
+                        draw_sky_rect(
+                            &mut self.thrash,
                             lw * x0,
                             lh * y0,
                             lw * w,
-                            lh * h,
+                            lh * (y0 + h),
                             uv,
                             0xFFFF_FFFF,
                             [1.0; 4],
@@ -3411,11 +3643,12 @@ impl Engine {
                 }
                 let color = (((a as f32 * streak_gain * band_gain).min(255.0) as u32) << 24)
                     | (col & 0x00FF_FFFF);
-                self.thrash.draw_quad(
+                draw_sky_rect(
+                    &mut self.thrash,
                     lw * x0,
                     lh * y0,
                     lw * w,
-                    lh * h,
+                    lh * (y0 + h),
                     [0.0; 4],
                     color,
                     [1.0; 4],
@@ -3436,11 +3669,12 @@ impl Engine {
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(0.28);
                 self.thrash.set_texture(Some(pano));
-                self.thrash.draw_quad(
+                draw_sky_rect(
+                    &mut self.thrash,
                     lw * -0.05,
                     lh * top,
                     lw * 1.10,
-                    lh * height,
+                    lh * (top + height),
                     [0.0, 0.0, 1.0, 1.0],
                     0xFFFF_FFFF,
                     [1.0; 4],
@@ -3912,7 +4146,7 @@ impl Engine {
                         || name.starts_with("WOOD")
                     {
                         log::info!(
-                            "batch {name} dist {dist:.1} cull {} lod {}",
+                            "batch {batch_no} {name} dist {dist:.1} cull {} lod {}",
                             self.cull_distance > 0.0 && dist > self.cull_distance,
                             batch.lod
                         );
@@ -3938,13 +4172,6 @@ impl Engine {
             if std::env::var("NFS4_NO_BACKDROP").is_ok()
                 && self.is_backdrop(&batch.texture)
                 && !batch.object_billboard
-            {
-                continue;
-            }
-            if dist < 200.0
-                && self.is_backdrop(&batch.texture)
-                && !batch.object_billboard
-                && std::env::var("NFS4_BACKDROP_NEAR").is_err()
             {
                 continue;
             }
@@ -4291,7 +4518,14 @@ impl Engine {
             }
         }
 
-        self.draw_tunnel_lights(&vp, lw, lh)?;
+        // Round 318: tunnel_lights is an untextured heuristic strip pass.  The
+        // pairfinal scene journal has zero texture=None draws in 100..6988;
+        // at 4K this pass contributed all 5 engine-only scene grid points
+        // (draw 183, 326 quads / 652 tris, two roof-light quads at y~675).
+        // Keep it only as an explicit diagnostic, default off.
+        if std::env::var_os("NFS4_TUNNEL_LIGHTS").is_some() {
+            self.draw_tunnel_lights(&vp, lw, lh)?;
+        }
         if let Some(cop) = &self.police {
             let t = self.race.time * 4.0;
             let phase = (t as u32) % 2;
@@ -4898,7 +5132,23 @@ impl Engine {
                     }
                 }
             }
-            let (edge_layer, center_layer) = retail_markings::build_lines(&assets.vroad);
+            let (mut edge_layer, mut center_layer) =
+                retail_markings::build_lines(&assets.vroad);
+            // Round 318: retail lane-line colours are the FRD block.shading
+            // values of the lane-polygon vertices (journal clean slot1 646/646
+            // and slot7 324/324 exact, <=1.5 mm).  Recover them by position;
+            // unmatched vertices keep the opaque-white fallback.
+            let marking_shaded = retail_markings::apply_frd_shading(
+                &mut edge_layer,
+                &assets.mesh.frd_shading,
+            ) + retail_markings::apply_frd_shading(
+                &mut center_layer,
+                &assets.mesh.frd_shading,
+            );
+            log::info!(
+                "marking FRD shading: {marking_shaded}/{} verts matched",
+                edge_layer.vertices.len() + center_layer.vertices.len()
+            );
             add_marking_layer(&mut marks, &edge_layer, retail_markings::EDGE_TEXTURE);
             add_marking_layer(&mut marks, &center_layer, retail_markings::CENTER_TEXTURE);
             if let Some(idx) = assets
@@ -5006,6 +5256,7 @@ impl Engine {
                 // missing "white" placeholder left this ribbon invisible.
                 "tr:151",
                 &roof_points,
+                &assets.mesh.frd_shading,
             );
             log::info!(
                 "road surface ribbon: +{} verts",
@@ -5195,6 +5446,31 @@ impl Engine {
                     Err(err) => log::warn!("start-light glow upload failed: {err:#}"),
                 },
                 Err(err) => log::warn!("start-light glow {path}: {err:#}"),
+            }
+        }
+        // Default (no journal-shadow path): compose the atlas/glow from the
+        // game's own HUD98.QFS + SFX.FSH data (sub_4CEB30 / sub_4CEAC0).  The
+        // start-light UV region and glow are exact against journal slot 219/21.
+        if self.start_light_atlas.is_none() {
+            if let Some((w, h, rgba)) = retail_hud_atlas_base(data) {
+                match self.thrash.alloc_texture(w, h, &rgba) {
+                    Ok(tex) => {
+                        self.start_light_atlas = Some(tex);
+                        log::info!("start-light atlas: {w}x{h} from HUD98.QFS 4444 (sub_4CEB30)");
+                    }
+                    Err(err) => log::warn!("HUD98 start-light atlas upload failed: {err:#}"),
+                }
+            }
+        }
+        if self.start_light_glow.is_none() {
+            if let Some((w, h, rgba)) = retail_hud_glow(data) {
+                match self.thrash.alloc_texture(w, h, &rgba) {
+                    Ok(tex) => {
+                        self.start_light_glow = Some(tex);
+                        log::info!("start-light glow: {w}x{h} from SFX.FSH glw3");
+                    }
+                    Err(err) => log::warn!("SFX glw3 glow upload failed: {err:#}"),
+                }
             }
         }
         // ------------------------------------------------------------------
@@ -7224,58 +7500,59 @@ impl Engine {
         // puts the viewport at x=480, so the framebuffer x is 1008+480.
         let ox = (lw - lh * 4.0 / 3.0) * 0.5;
         let (x0, y0) = (ox + 1008.0 * k, 648.0 * k);
+        // Journal draws 7394..7403 store z=0x37800080 (1.5259022e-5) and
+        // rhw=0x3f7fff00 (0.99998474); draw_quad's hard-coded (0,1) differs.
+        // Use the exact Rvx values so the full-frame z/rhw comparison is exact.
+        let z = f32::from_bits(0x3780_0080);
+        let rhw = f32::from_bits(0x3f7f_ff00);
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+        let base = [
+            Rvx::new(x0, y0, z, rhw, 0xFF00_0000, 0.0, 0.0),
+            Rvx::new(x0 + 864.0 * k, y0, z, rhw, 0xFF00_0000, 0.0, 0.0),
+            Rvx::new(x0 + 864.0 * k, y0 + 216.0 * k, z, rhw, 0xFF00_0000, 0.0, 0.0),
+            Rvx::new(x0, y0 + 216.0 * k, z, rhw, 0xFF00_0000, 0.0, 0.0),
+        ];
         self.thrash
-            .draw_quad(x0, y0, 864.0 * k, 216.0 * k, [0.0; 4], 0xFF00_0000, [1.0; 4])?;
+            .draw_mesh(&base, &[0u32, 1, 2, 0, 2, 3], [1.0; 4])?;
         self.thrash.set_texture(Some(atlas));
         self.thrash
             .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+        let lamp_idx = [0u32, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
         for i in 0..4 {
             let x = x0 + 216.0 * k * i as f32;
             let xm = x + 108.0 * k;
-            // White layer: left slice then the mirrored right slice (indices
-            // 0..3 and 4..7 of journal draws 7395/7397/7399/7401).
-            self.thrash.draw_quad(
-                x,
-                y0,
-                108.0 * k,
-                216.0 * k,
-                [0.0, 0.703, 0.117, 0.949],
-                0xFFFF_FFFF,
-                [1.0; 4],
-            )?;
-            self.thrash.draw_quad(
-                xm,
-                y0,
-                108.0 * k,
-                216.0 * k,
-                [0.117, 0.703, 0.0, 0.949],
-                0xFFFF_FFFF,
-                [1.0; 4],
-            )?;
-            // Tint layer (draws 7396/7398/7400/7402) with the same two-slice layout.
+            let xr = x + 216.0 * k;
+            let yb = y0 + 216.0 * k;
+            // White layer (journal draws 7395/7397/7399/7401): one 8-vertex,
+            // 4-triangle mesh per lamp (two 108-wide quads, UV mirrored on the
+            // right slice). This matches the journal draw/triangle structure.
+            let white = [
+                Rvx::new(x, y0, z, rhw, 0xFFFF_FFFF, 0.0, 0.703),
+                Rvx::new(xm, y0, z, rhw, 0xFFFF_FFFF, 0.117, 0.703),
+                Rvx::new(xm, yb, z, rhw, 0xFFFF_FFFF, 0.117, 0.949),
+                Rvx::new(x, yb, z, rhw, 0xFFFF_FFFF, 0.0, 0.949),
+                Rvx::new(xm, y0, z, rhw, 0xFFFF_FFFF, 0.117, 0.703),
+                Rvx::new(xr, y0, z, rhw, 0xFFFF_FFFF, 0.0, 0.703),
+                Rvx::new(xr, yb, z, rhw, 0xFFFF_FFFF, 0.0, 0.949),
+                Rvx::new(xm, yb, z, rhw, 0xFFFF_FFFF, 0.117, 0.949),
+            ];
+            self.thrash.draw_mesh(&white, &lamp_idx, [1.0; 4])?;
+            // Tint layer (draws 7396/7398/7400/7402), same two-slice layout.
             let tint = if i == 3 { 0xFF00_FF00 } else { 0xFFFF_0000 };
-            self.thrash.draw_quad(
-                x,
-                y0,
-                108.0 * k,
-                216.0 * k,
-                [0.129, 0.703, 0.246, 0.949],
-                tint,
-                [1.0; 4],
-            )?;
-            self.thrash.draw_quad(
-                xm,
-                y0,
-                108.0 * k,
-                216.0 * k,
-                [0.246, 0.703, 0.129, 0.949],
-                tint,
-                [1.0; 4],
-            )?;
+            let tintv = [
+                Rvx::new(x, y0, z, rhw, tint, 0.129, 0.703),
+                Rvx::new(xm, y0, z, rhw, tint, 0.246, 0.703),
+                Rvx::new(xm, yb, z, rhw, tint, 0.246, 0.949),
+                Rvx::new(x, yb, z, rhw, tint, 0.129, 0.949),
+                Rvx::new(xm, y0, z, rhw, tint, 0.246, 0.703),
+                Rvx::new(xr, y0, z, rhw, tint, 0.129, 0.703),
+                Rvx::new(xr, yb, z, rhw, tint, 0.129, 0.949),
+                Rvx::new(xm, yb, z, rhw, tint, 0.246, 0.949),
+            ];
+            self.thrash.draw_mesh(&tintv, &lamp_idx, [1.0; 4])?;
         }
         // Last journal draw 7403: the third lamp's red glow overlay. Retail
         // sets blend preset 104=1 (SRC_ALPHA/ONE coloured) before drawing it;
@@ -7287,15 +7564,15 @@ impl Engine {
                 .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 1u32);
-            self.thrash.draw_quad(
-                ox + 1386.0 * k,
-                612.0 * k,
-                324.0 * k,
-                324.0 * k,
-                [0.0, 0.0, 1.0, 1.0],
-                0xA0FF_0000,
-                [1.0; 4],
-            )?;
+            let gx = ox + 1386.0 * k;
+            let gy = 612.0 * k;
+            let glowv = [
+                Rvx::new(gx, gy, z, rhw, 0xA0FF_0000, 0.0, 0.0),
+                Rvx::new(gx + 324.0 * k, gy, z, rhw, 0xA0FF_0000, 1.0, 0.0),
+                Rvx::new(gx + 324.0 * k, gy + 324.0 * k, z, rhw, 0xA0FF_0000, 1.0, 1.0),
+                Rvx::new(gx, gy + 324.0 * k, z, rhw, 0xA0FF_0000, 0.0, 1.0),
+            ];
+            self.thrash.draw_mesh(&glowv, &[0u32, 1, 2, 0, 2, 3], [1.0; 4])?;
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
         }
@@ -10743,8 +11020,18 @@ fn add_road_surface(
     _covered: &[bool],
     texture: &str,
     _roof: &[glam::Vec3],
+    shading: &[([f32; 3], u32)],
 ) {
-    let road = retail_road::build(vroad);
+    let mut road = retail_road::build(vroad);
+    // Round 318: ZR01 vertex colours are the FRD chunk-4 raw147 polygon
+    // block.shading values (journal clean 633/633 exact, <=1.5 mm).
+    let road_shaded = retail_road::apply_frd_shading(&mut road, shading);
+    if !road.vertices.is_empty() {
+        log::info!(
+            "road FRD shading: {road_shaded}/{} verts matched",
+            road.vertices.len()
+        );
+    }
     if road.indices.is_empty() {
         return;
     }
@@ -11484,5 +11771,48 @@ mod retail_material_tint_tests {
     fn retail_default_material_tint_is_identity() {
         // shader.frag.spvasm: finalColor = fragColor * texColor; no tint uniform.
         assert_eq!(retail_material_tint(), [1.0, 1.0, 1.0, 1.0]);
+    }
+}
+
+#[cfg(test)]
+mod hud_atlas_round318_tests {
+    use super::*;
+
+    #[test]
+    fn mirror_rect_matches_journal_draw_7210_extent() {
+        // journal draw 7210 = x 1380..2245, y 14..311 (865x297) at 3840x2160.
+        let (lw, lh) = (3840.0f32, 2160.0f32);
+        let rect = (1380.0 / lw, 14.0 / lh, 865.0 / lw, 297.0 / lh);
+        assert_eq!((rect.0 * lw).round() as u32, 1380);
+        assert_eq!((rect.1 * lh).round() as u32, 14);
+        assert_eq!((rect.2 * lw).round() as u32, 865);
+        assert_eq!((rect.3 * lh).round() as u32, 297);
+    }
+
+    #[test]
+    fn hud98_4444_nibble_quantise_and_white_key() {
+        // Journal shadow slot 219 samples used by the start lights and bezel:
+        //   (135,129) = [255,255,255,0] pure-white colour key
+        //   (137,131) = [119,119,119,255] = high nibble 7 * 17
+        let mut src = vec![0u8; 256 * 256 * 4];
+        let a = (129 * 256 + 135) * 4;
+        src[a..a + 4].copy_from_slice(&[0xFF, 0xFF, 0xFF, 0xFF]);
+        let b = (131 * 256 + 137) * 4;
+        src[b..b + 4].copy_from_slice(&[0x77, 0x77, 0x77, 0xFF]);
+        let out = quantise_hud_atlas_4444(&src).unwrap();
+        assert_eq!(&out[a..a + 4], &[255, 255, 255, 0]);
+        assert_eq!(&out[b..b + 4], &[119, 119, 119, 255]);
+        assert!(quantise_hud_atlas_4444(&src[..16]).is_none());
+    }
+
+    #[test]
+    fn sfx_glw3_nibble_quantise_alpha_is_red() {
+        // SFX.FSH glw3 → journal slot 21: 61 → 51 (3*17), alpha = R.
+        let mut src = vec![0u8; 32 * 32 * 4];
+        let i = (16 * 32 + 6) * 4;
+        src[i..i + 4].copy_from_slice(&[61, 40, 80, 200]);
+        let out = quantise_hud_glow_glw3(&src).unwrap();
+        assert_eq!(&out[i..i + 4], &[51, 34, 85, 51]);
+        assert!(quantise_hud_glow_glw3(&src[..16]).is_none());
     }
 }

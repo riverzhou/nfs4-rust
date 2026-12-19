@@ -1211,6 +1211,31 @@ const SHADOW_RUNS: &[(u8, u16)] = &[
     (0, 132),
 ];
 
+/// Round 318: recover the retail vertex colour of lane-line vertices.
+///
+/// Journal clean vertices of slot1 (MARK1) and slot7 (MARK7) equal the
+/// `block.shading[vi]` colour of the FRD vertex at the same world position:
+/// slot1 646/646 and slot7 324/324 engine-screen-matched vertices, distance
+/// <= 1.5 mm.  The nearest FRD vertices are the lane polygons' own vertices
+/// (FRD `texture & 0x800` bit, chunk 6, raw index 2048): the retail
+/// "procedural" marking quads are those lane polygons, whose colours the
+/// engine's VRoad re-synthesis must copy instead of writing white.
+/// Slot11 uses its separate 0x6fffffff colour and must not be passed here.
+pub fn apply_frd_shading(layer: &mut MarkingLayer, shading: &[([f32; 3], u32)]) -> usize {
+    if shading.is_empty() {
+        return 0;
+    }
+    let lookup = crate::retail_road::FrdShadingLookup::new(shading);
+    let mut n = 0;
+    for v in &mut layer.vertices {
+        if let Some(c) = lookup.lookup(v.position) {
+            v.color = c;
+            n += 1;
+        }
+    }
+    n
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1311,5 +1336,24 @@ mod tests {
         assert_eq!(fnv(&ts[0].rgba), 0xb1a810a0fd315a4d, "slot1");
         assert_eq!(fnv(&ts[1].rgba), 0x7253d214dafa5dfe, "slot7");
         assert_eq!(fnv(&ts[2].rgba), 0x44e0033b233da109, "slot11");
+    }
+
+    #[test]
+    fn marking_frd_shading_replaces_white_with_nearest_shading() {
+        let shading = [([0.0f32, 1.0, 0.0], 0xff8d95d9u32)];
+        let mut layer = MarkingLayer::default();
+        layer.vertices.push(MarkingVertex {
+            position: [0.0001, 1.0, 0.0],
+            uv: [0.0; 2],
+            color: 0xffffffff,
+        });
+        layer.vertices.push(MarkingVertex {
+            position: [3.0, 3.0, 3.0],
+            uv: [0.0; 2],
+            color: 0xffffffff,
+        });
+        assert_eq!(apply_frd_shading(&mut layer, &shading), 1);
+        assert_eq!(layer.vertices[0].color, 0xff8d95d9);
+        assert_eq!(layer.vertices[1].color, 0xffffffff);
     }
 }

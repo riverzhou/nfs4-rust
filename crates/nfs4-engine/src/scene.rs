@@ -249,12 +249,28 @@ fn lerp_clip(a: &ClipVertex, b: &ClipVertex, t: f32) -> ClipVertex {
     for i in 0..4 {
         c[i] = a.c[i] + (b.c[i] - a.c[i]) * t;
     }
+    // Round 318: retail's clipped Rvx colour is the *screen-space* linear
+    // interpolation between the two source vertices, not the homogeneous
+    // clip-space one.  Journal draw1177's clipped vertex has colour 0xFF6F76B7
+    // = lerp_screen(0xFF414683, 0xFF8D95D9, 0.6058); interpolating the same
+    // edge with the clip-space t=0.8897 produces 0xFF858CD0 (observed in the
+    // engine trace).  UV still uses clip-space t (journal uv 0.8896 matches
+    // clip t), which is why only the colour/specular parameter is converted.
+    // s = t*w_b / ((1-t)*w_a + t*w_b) is the projected screen parameter.
+    let wa = a.c[3];
+    let wb = b.c[3];
+    let denom = (1.0 - t) * wa + t * wb;
+    let s = if denom.abs() > 1e-20 {
+        (t * wb / denom).clamp(0.0, 1.0)
+    } else {
+        t
+    };
     let lerp_u32 = |x: u32, y: u32| -> u32 {
         let mut out = 0u32;
         for sh in [0u32, 8, 16, 24] {
             let cx = ((x >> sh) & 0xFF) as f32;
             let cy = ((y >> sh) & 0xFF) as f32;
-            out |= ((cx + (cy - cx) * t).round().clamp(0.0, 255.0) as u32) << sh;
+            out |= ((cx + (cy - cx) * s).round().clamp(0.0, 255.0) as u32) << sh;
         }
         out
     };

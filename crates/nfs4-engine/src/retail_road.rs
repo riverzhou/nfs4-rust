@@ -29,10 +29,13 @@
 //!   approximation, not a bit-exact reconstruction.  The sampled VRoad data
 //!   is byte-identical to the runtime array (`dword_64F1A4`), so the residual
 //!   is in the still-unknown retail resampling formula.
-//! * vertex colours in the journal are unreliable: 158/312 centre and
-//!   140/312 edge clean vertices carry `0x7fc00000` (alpha 127 / NaN pattern),
-//!   so this module emits opaque white and lets the renderer shade the
-//!   texture.
+//! * Round 318 vertex colour: the journal scene ZR01 vertices carry 39 valid
+//!   D3DCOLOR values (alpha 255; no `0x7fc00000` in the current stream).
+//!   633/633 clean vertices equal the FRD `block.shading[vi]` of the FRD
+//!   vertex at the same world position (<=1.5 mm); the 240 unique FRD
+//!   vertices are all vertices of raw147 **chunk4** ZR01 polygons.  The
+//!   caller colourises the vertices from `TrackMesh::frd_shading`; the
+//!   module still defaults to opaque white when no lookup is applied.
 //!
 //! `build` emits the closed-ish strip for all 1086 quads (retail itself only
 //! submits the 360 m window: see `visible_window`, kept pure for a later
@@ -427,6 +430,88 @@ pub fn build(vroad: &[VRoad]) -> RetailRoad {
     build_window(vroad, &quads)
 }
 
+/// Round 318: recover the retail vertex colour of procedural road vertices.
+///
+/// The journal clean ZR01 vertices (633/633, screen-matched to the engine
+/// ribbon) have exactly the `block.shading[vi]` colour of the FRD vertex at
+/// the same world position (distance <= 1.5 mm, while the nearest FRD shading
+/// differs for no other reason).  Those 240 unique FRD vertices are all
+/// vertices of the raw147 **chunk4** ZR01 polygons (the chunk-4 LOD that the
+/// journal actually submits).  The procedural ribbon is a VRoad re-synthesis
+/// of these same vertices; its colour has to be copied from `block.shading`,
+/// not white.
+///
+/// `FrdShadingLookup` is a small spatial hash over
+/// `TrackMesh::frd_shading`.  Unmatched positions (other tracks where the
+/// chord approximation drifts more than 1 cm from the FRD vertices) keep the
+/// previous opaque-white fallback.
+const FRD_SHADING_CELL: f32 = 0.05;
+const FRD_SHADING_TOLERANCE: f32 = 0.01;
+
+pub struct FrdShadingLookup {
+    grid: std::collections::HashMap<(i32, i32, i32), Vec<([f32; 3], u32)>>,
+}
+
+impl FrdShadingLookup {
+    pub fn new(shading: &[([f32; 3], u32)]) -> Self {
+        let mut grid: std::collections::HashMap<(i32, i32, i32), Vec<([f32; 3], u32)>> =
+            std::collections::HashMap::new();
+        for &(p, c) in shading {
+            let k = (
+                (p[0] / FRD_SHADING_CELL).floor() as i32,
+                (p[1] / FRD_SHADING_CELL).floor() as i32,
+                (p[2] / FRD_SHADING_CELL).floor() as i32,
+            );
+            grid.entry(k).or_default().push((p, c));
+        }
+        Self { grid }
+    }
+
+    pub fn lookup(&self, pos: [f32; 3]) -> Option<u32> {
+        let cx = (pos[0] / FRD_SHADING_CELL).floor() as i32;
+        let cy = (pos[1] / FRD_SHADING_CELL).floor() as i32;
+        let cz = (pos[2] / FRD_SHADING_CELL).floor() as i32;
+        let tol2 = FRD_SHADING_TOLERANCE * FRD_SHADING_TOLERANCE;
+        let mut best = tol2;
+        let mut color = None;
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    if let Some(list) = self.grid.get(&(cx + dx, cy + dy, cz + dz)) {
+                        for &(p, c) in list {
+                            let d2 = (p[0] - pos[0]).powi(2)
+                                + (p[1] - pos[1]).powi(2)
+                                + (p[2] - pos[2]).powi(2);
+                            if d2 <= best {
+                                best = d2;
+                                color = Some(c);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        color
+    }
+}
+
+/// Copy the matched FRD block-shading colour into every procedural road
+/// vertex; returns how many vertices were matched.
+pub fn apply_frd_shading(road: &mut RetailRoad, shading: &[([f32; 3], u32)]) -> usize {
+    if shading.is_empty() {
+        return 0;
+    }
+    let lookup = FrdShadingLookup::new(shading);
+    let mut n = 0;
+    for v in &mut road.vertices {
+        if let Some(c) = lookup.lookup(v.position) {
+            v.color = c;
+            n += 1;
+        }
+    }
+    n
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -540,5 +625,31 @@ mod tests {
         // The measured residual is 0.0168 m (mostly the still-unknown
         // retail vertical offset).
         assert!(d < 0.02, "row residual {d}");
+    }
+
+    #[test]
+    fn frd_shading_lookup_assigns_nearest_colour_and_leaves_unmatched_white() {
+        // Round 318 numeric rule: a procedural vertex gets the FRD
+        // block.shading colour of the FRD vertex at the same position.
+        let shading = [
+            ([1.0f32, 2.0, 3.0], 0xff414683u32),
+            ([4.0f32, 5.0, 6.0], 0xffb1bbffu32),
+        ];
+        let mut road = RetailRoad::default();
+        for (p, c) in [
+            ([1.0001f32, 2.0001, 3.0001], 0xffffffffu32),
+            ([4.0002f32, 5.0, 6.0], 0xffffffffu32),
+            ([50.0f32, 50.0, 50.0], 0xffffffffu32),
+        ] {
+            road.vertices.push(RetailRoadVertex {
+                position: p,
+                uv: [0.0; 2],
+                color: c,
+            });
+        }
+        assert_eq!(apply_frd_shading(&mut road, &shading), 2);
+        assert_eq!(road.vertices[0].color, 0xff414683);
+        assert_eq!(road.vertices[1].color, 0xffb1bbff);
+        assert_eq!(road.vertices[2].color, 0xffffffff);
     }
 }

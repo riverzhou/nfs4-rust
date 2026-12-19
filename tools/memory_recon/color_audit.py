@@ -97,7 +97,7 @@ def main():
     frame, w, h, J = load_journal(a.journal)
     on = scene_trace(a.trace_on)
     off = scene_trace(a.trace_off)
-    assert len(on) == len(off) == 24480
+    assert len(on) == len(off)
     for x, y in zip(on, off):
         assert x["draw"] == y["draw"]
         assert all(abs(x["xy"][k][j] - y["xy"][k][j]) < 0.01 for k in range(3) for j in range(3))

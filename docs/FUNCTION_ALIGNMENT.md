@@ -1045,6 +1045,9 @@
 | `sub_47FE40` | switch字符集合：space/#/(/)/*/comma/−/./0..9→1，其余0 | `retail_state_ops69.rs::sub_47fe40` + `token_class_and_list_remove_match_decompile` | 19个允许字符全1；abc/:_+全0 | verified |
 | `sub_4720B0` | 单链移除：head==node→head=next[node]返回node；否则找pred使next[pred]==node→next[pred]=next[node]返回pred；未找到→0 | `retail_state_ops69.rs::sub_4720b0` + 同上测试 | 链1→2→3：删2→ret1,next1=3；删head1→ret1,head3；删5→0,head不变；1→2删2→next1=0 | verified |
 | `sub_47F060` | 名表忽略大小写匹配→flags&2!=0；未匹配→false | `retail_state_ops69.rs::sub_47f060` + 同上测试 | entries alpha2/beta1：ALPHA→true；beta→false；gamma→false | verified |
+| `sub_56070C` | 输入ARGB：v5=ta[b0],v6=tb[b3],v7=tc[b1],v8=v7+v5+tb[b2]；low=Σ(t540[s1&1FF],t9c8[(s1&FF800)>>11],t9ee[s1>>23])，high同用v8；输出low低16\|high高16 | `retail_state_ops70.rs::sub_56070c` + `palette_indexed_color_kernels_match_decompile` | 表样本/0x04030201：s1=6000→low7，v8=8000→high0x10014，result0x00010007 | verified |
+| `sub_5607DF` | 同两套通道和，但out每像素写2个dword（first=low完整和，second=high完整和），返回last high | `retail_state_ops70.rs::sub_5607df` + 同上测试 | 同输入→out[7,0x10014],ret0x10014 | verified |
+| `sub_5608A6` | 每像素v6=a+b wrap,v7=(v6>>1)&7F7F7F7F,取byte查ta/tb/tc；v9=tc[b1]+ta[b0],v10=v9+tb[b3],v11=v9+tb[b2]；out0/1为两通道和，返回last | `retail_state_ops70.rs::sub_5608a6` + 同上测试 | 两项相同0x04030201→v7同，out[7,0x10014],ret0x10014 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

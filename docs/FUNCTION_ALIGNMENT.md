@@ -1146,6 +1146,7 @@
 | `sub_57C1C0` | 同add滤镜，阈值同上，输出u16 mantissa（v6或break0x8000/0x7FFF） | `retail_state_ops111.rs::sub_57c1c0` + 同上测试 | 同输入→out[0,1,0x7FFF,0xFFFF],ret8 | verified |
 | `sub_57C0D0` | 每组f32=(float)((a+b)*0.001953125+12582912.0)，v6低20bit；v6>0x7F且<0xFFF80→break 0/FF；否则out=(v6+0x80)截byte | `retail_state_ops111.rs::sub_57c0d0` + 同上测试 | 和[0,512,1024,65536]→out[128,129,130,255],ret8；arr6=12583040 | verified |
 | `sub_565D00` | 每组f32=(float)((a+b)*0.5+12582912.0)，v6低20bit；v6在(0x7FFF,0xF8000)→break输出0x8000(v6≥0x80000)否则0x7FFF；否则输出v6低16并继续同轮；耗尽返index | `retail_state_ops112.rs::sub_565d00` + `averaged_float_pair_symbols_match_decompile` | 和[0,2,65536,131072,1048576]→[0,1,0x7FFF,0x7FFF,0x8000],ret10；arr0=12582912 | verified |
+| `sub_502600` | field1292≥0且>0：若field1252==1×0.5，再若field224∈{1,2}×0.9；field1292<0：×0.75，再若field224∈{1,2}×1.1；0不处理 | `retail_state_ops113.rs::sub_502600` + `signed_field_damping_matches_decompile` | 2/(1252=1,224=1)→0.9；2/(0,1)→1.8；2/(1,0)→1；0→0；−2/(0,0)→−1.5；−2/(0,2)→−1.65 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

@@ -191,9 +191,13 @@ pub mod retail_align_batch169;
 pub mod retail_align_batch170;
 pub mod retail_align_batch171;
 pub mod retail_align_batch172;
+pub mod retail_align_batch173;
+pub mod retail_align_batch174;
+pub mod retail_align_batch175;
 pub mod retail_table;
 pub mod retail_variant;
 pub mod retail_road;
+pub mod retail_runtime_layers;
 pub mod scene;
 pub mod sky;
 pub mod standings;
@@ -1684,11 +1688,26 @@ impl Engine {
                     .unwrap_or(0.0);
                 log::info!("player arc {pa:.1}");
             }
-            for r in self
+            let rivals_len = self.rivals.len();
+            let traffic_len = self.traffic.len();
+            let traffic_base = rivals_len;
+            let police_base = rivals_len + traffic_len;
+            for (ri, r) in self
                 .rivals
                 .iter()
-                .chain(self.traffic.iter())
-                .chain(self.police.iter())
+                .enumerate()
+                .chain(
+                    self.traffic
+                        .iter()
+                        .enumerate()
+                        .map(|(j, r)| (traffic_base + j, r)),
+                )
+                .chain(
+                    self.police
+                        .iter()
+                        .enumerate()
+                        .map(|(j, r)| (police_base + j, r)),
+                )
             {
                 let (p, right, fwd) = sp.sample(r.s);
                 // Rivals share the player's car mesh, whose forward axis matches
@@ -1735,6 +1754,46 @@ impl Engine {
                     let tex = self.textures.get(&batch.texture).copied();
                     self.thrash.set_texture(tex);
                     self.thrash.draw_indices(first, &batch.indices, [1.0; 4])?;
+                }
+                // Round 311: also emit the seven opponents' clipped screen-space
+                // triangles into the numeric RVX dump.  The old dump only wrote
+                // `self.scene.batches` (track), even though the engine already
+                // rendered the rivals here, so the dense journal audit saw the
+                // rivals only on the journal side (slots 206/209..216 = 221 top
+                // mismatches in Round 310).  Names use the journal runtime-slot
+                // identity so the pair check can match them.
+                if ri < rivals_len
+                    && std::env::var("NFS4_NO_RIVAL_RVX_DUMP").is_err()
+                {
+                    if let Ok(path) = std::env::var("NFS4_CLIPPED_RVX_DUMP") {
+                        if let Ok(mut file) =
+                            std::fs::OpenOptions::new().append(true).open(&path)
+                        {
+                            let base_batch = self.scene.batches.len();
+                            let slot =
+                                crate::retail_runtime_layers::RIVAL_MAIN_SLOTS[ri % rivals_len];
+                            for batch in &r.mesh.batches {
+                                crate::retail_runtime_layers::append_clipped_rows(
+                                    &mut file,
+                                    base_batch + ri * 3 + 1,
+                                    slot,
+                                    &rvx,
+                                    batch,
+                                    lw,
+                                    lh,
+                                );
+                            }
+                            crate::retail_runtime_layers::append_plate_rows(
+                                &mut file,
+                                base_batch + ri * 3 + 2,
+                                ri,
+                                model,
+                                *vp,
+                                lw,
+                                lh,
+                            );
+                        }
+                    }
                 }
             }
         }
@@ -8775,9 +8834,31 @@ impl Engine {
             .map(|sp| sp.arc[self_car_index(sp, position)])
             .unwrap_or(0.0);
         for i in 0..7 {
-            let mesh = mesh_clone(&mesh);
+            // Round 311: the seven grid opponents use their own retail car
+            // models (FF50/FM50/LDIA/P911/BMW5/LDIA/FM50 in grid order), not
+            // clones of the player's LDIA mesh.  Evidence: journal slots
+            // 209..215 match those FCE bodies and their car00.tga livery sheets
+            // (build/recon/agent_round311/runtime_slots_report.md).
+            let rival_car_name = crate::retail_runtime_layers::RIVAL_CARS[i];
+            let rival_mesh = match nfs4_assets::car::load(data, rival_car_name) {
+                Ok(rcar) => {
+                    for (page, image) in &rcar.textures {
+                        if let Ok(tex) =
+                            self.thrash
+                                .alloc_texture(image.width, image.height, &image.rgba)
+                        {
+                            self.textures.insert(format!("rival{i}:{page}"), tex);
+                        }
+                    }
+                    crate::retail_runtime_layers::build_rival_mesh(&rcar, &format!("rival{i}"))
+                }
+                Err(err) => {
+                    log::warn!("rival {i} car {rival_car_name}: {err}");
+                    mesh_clone(&mesh)
+                }
+            };
             self.rivals.push(Rival {
-                mesh,
+                mesh: rival_mesh,
                 name: RIVAL_NAMES[i % RIVAL_NAMES.len()].to_string(),
                 laps: 0,
                 lap_start_tick: self.sim_clock.ticks(),
@@ -8799,7 +8880,7 @@ impl Engine {
                 // alternate lateral +2.5 / -2.5 m around the centreline
                 // (racer[1..=7]: +2.5,-2.5,+2.5,-2.5,+2.5,-2.5,+2.75). The
                 // prior [-1.75,1.75,0] cycle was an unvalidated guess.
-                lane: if i % 2 == 0 { 2.5 } else { -2.5 },
+                lane: crate::retail_runtime_layers::RIVAL_LANES[i % crate::retail_runtime_layers::RIVAL_COUNT],
                 yaw: 0.0,
                 // Neutral greys, matching the cars the references actually show:
                 // bright primaries were chosen early and no reference has them.

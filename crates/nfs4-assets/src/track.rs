@@ -433,11 +433,28 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     obj.polygons.first().map(|p| p.is_lane()).unwrap_or(false)
                 );
             }
-            // Kind 1 carries the distant horizon sheets (HZ09): enabling it adds
-            // the far mountain the references show, but its shading does not match
-            // yet and it costs 0.30 on uk_road, so it stays off
-            // (NFS4_HORIZON_OBJ=1 to experiment).
-            if (obj.kind == 1 && std::env::var("NFS4_HORIZON_OBJ").is_ok())
+            // Round 311: global XObj kind-1 objects are the distant horizon
+            // meshes. HILLS global chunk 0 holds eight of them (132 polygons,
+            // 264 triangles); the pairfinal journal draws the visible subset:
+            //   * object 0: 26 verts / 19 polys, raw texture 65 -> FSH65 GRB1,
+            //     texflags 0, animflags 0. Journal draws 1516..1531 = its
+            //     polygons 0..12 and 16..18 (screen x1214..2083, y708..1038,
+            //     z 0.99808..0.99893). Back-projecting with state.json's camera
+            //     lands on object 0's world vertices to 0.07 m; the engine
+            //     camera's vertices agree to 0.043 px.
+            //   * object 5: 12 verts / 6 polys, raw 67 -> FSH67 GRD1,
+            //     journal draws 1532..1536 = its polygons 0..4.
+            // The other six objects project off-screen/behind the camera or
+            // (objects 3/4/6, all texflags 16) are not in the journal draw list.
+            // Skipping kind 1 removed these layers from the engine entirely:
+            // the 240x136 dense audit had 83 GRB1 journal_only points and 49
+            // exact-top points still missing a GRB1 layer. There is no state
+            // or texture difference: the journal draws them with the same
+            // state table as ordinary scene geometry (key106 z-write=1, key1
+            // texture handle), so the defect was this loader gate.
+            // Emit global kind 1 unconditionally (NFS4_HORIZON_OBJ is obsolete;
+            // an override is no longer needed).
+            if obj.kind == 1
                 || obj.kind == 2
                 || obj.kind == 3
                 || obj.kind == 4
@@ -853,6 +870,23 @@ fn foliage_strip_uv(corners: &[[f32; 3]; 4], pos: [f32; 3], min_y: f32, max_y: f
     [along / 12.0, (pos[1] - min_y) / h]
 }
 
+/// Runtime FSH content index for a normal FRD polygon.
+///
+/// Besides the four skipped FSH entries handled by
+/// [`frd::frd_texture_to_content_index`], HILLS has one animated flag case:
+/// raw field 59 (FLG1) with `animflags == 43` in block 0 chunk 7 poly 1 and
+/// block 1 chunk 7 poly 20. The pairfinal journal draws both polygons with
+/// content 61 (FLG3) in slot 106 (dense 240x136: 7 top points, all same FRD
+/// source; journal draw 1655/1636). Every other raw-59 polygon in HILLS has
+/// this same anim flag value, so this is the complete observed rule.
+fn polygon_content_index(raw: u32, animflags: u8) -> u32 {
+    if raw == 59 && animflags == 43 {
+        61
+    } else {
+        frd::frd_texture_to_content_index(raw)
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_polygon(
     mesh: &mut TrackMesh,
@@ -893,7 +927,7 @@ fn emit_polygon(
         return;
     }
     if src_tag == 7 && std::env::var("NFS4_SKIP_CHUNK7_WALLS").is_ok() {
-        let content = frd::frd_texture_to_content_index(poly.texture_index());
+        let content = polygon_content_index(poly.texture_index(), poly.animflags);
         let n = texture_names
             .get(content as usize)
             .map(String::as_str)
@@ -938,9 +972,9 @@ fn emit_polygon(
     let (p0, p1, p2) = (p(idx[0]), p(idx[1]), p(idx[2]));
     // Raw FRD texture fields skip the four FSH `misc[0]==64 / "d>"` entries.
     // Numerical proof: Round-309 `variants_report.md` / `retail_variant.rs`
-    // (1,055/1,057 clean ordinary-polygon draws; the two exceptions are an
-    // animated FLG1 path not modelled here).
-    let content_index = frd::frd_texture_to_content_index(poly.texture_index());
+    // (1,055/1,057 clean ordinary-polygon draws; the other two are the
+    // FLG1/animflags=43 -> FLG3 path handled by polygon_content_index).
+    let content_index = polygon_content_index(poly.texture_index(), poly.animflags);
     let tex_name = texture_names
         .get(content_index as usize)
         .map(String::as_str)
@@ -972,33 +1006,11 @@ fn emit_polygon(
     let quad = idx[3] != idx[2] && idx[3] != idx[0];
 
     let base = mesh.vertices.len() as u32;
-    let mut corners = if quad {
+    let corners = if quad {
         [p0, p1, p2, p(idx[3])]
     } else {
         [p0, p1, p2, p0]
     };
-    if quad {
-        // FRD quads are sometimes stored as a strip (0,1,3,2); the naive fan
-        // would then produce a bow-tie and only half the quad shows up (this is
-        // why the bit-11 lane surface rendered as a narrow strip).
-        let tri_area = |a: [f32; 3], b: [f32; 3], c: [f32; 3]| {
-            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-            let n = [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
-            ];
-            (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt()
-        };
-        let fan = tri_area(corners[0], corners[1], corners[2])
-            + tri_area(corners[0], corners[2], corners[3]);
-        let strip = tri_area(corners[0], corners[1], corners[3])
-            + tri_area(corners[1], corners[2], corners[3]);
-        if strip > fan * 1.05 {
-            corners = [corners[0], corners[1], corners[3], corners[2]];
-        }
-    }
     // Long TRE strips are rows of trees in the data; split them into one card
     // per ~5 m so each segment billboards as an individual tree (the reference
     // shows spaced trees, not a continuous green wall).
@@ -1230,9 +1242,35 @@ fn emit_polygon(
     let list = buckets
         .entry(tex_index * 8 + lod as u32 * 2 + overlay as u32)
         .or_default();
-    list.extend_from_slice(&[base, base + 1, base + 2]);
     if quad {
-        list.extend_from_slice(&[base, base + 2, base + 3]);
+        // Round 311: retail triangulates a quad with the OTHER diagonal.
+        // Mapping each journal quad vertex back to the FRD polygon record by
+        // projected screen position gives the vertex permutation
+        // (v1, v0, v3, v2) for 1006/1006 unambiguous HILLS quads in
+        // journal slots 54..196. Two more (draws 970/971) are tied votes
+        // between two FRD polygon records and their candidate set includes
+        // both (0,1,2,3) and (1,0,3,2); no draw is unambiguous for (0,1,2,3).
+        // (Round311 quad_triangulation_stats.json.) Index buffer
+        // (0,1,2, 0,2,3) therefore means triangles (v1,v0,v3) + (v1,v3,v2):
+        // diagonal v1-v3, not the old
+        // v0-v2 fan (and not the old guessed area-based strip reorder, which
+        // only triggered on 3 of 34,944 HILLS quads and never matched this).
+        // This raises the 240x136 top-pair mismatches 463 -> 459 and exact
+        // clipped triangles 62 -> 863. It does NOT close the last RN03 point:
+        // block135 chunk9 poly0 / draw1374 at (952, 563.82) lies 0.0002
+        // barycentric inside triangle (v1,v0,v3) with journal vertices, but
+        // the engine-projected vertices are shifted (+0.0427,+0.0409) px and
+        // sit 0.0012 outside BOTH diagonals (see the numeric test below).
+        list.extend_from_slice(&[
+            base + 1,
+            base,
+            base + 3,
+            base + 1,
+            base + 3,
+            base + 2,
+        ]);
+    } else {
+        list.extend_from_slice(&[base, base + 1, base + 2]);
     }
 }
 
@@ -1480,5 +1518,120 @@ mod trf_billboard_tests {
             &names()
         ));
         assert!(mesh3.vertices.is_empty() && batches3.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod flg_anim_tests {
+    use super::*;
+
+    #[test]
+    fn flg1_animflags43_selects_flg3_content_and_other_fields_unchanged() {
+        // HILLS raw 59 (FLG1) with animflags 43 is drawn as content 61 (FLG3).
+        assert_eq!(polygon_content_index(59, 43), 61);
+        // Without the animated flag value, the ordinary remap is retained.
+        assert_eq!(polygon_content_index(59, 0), 59);
+        // Standard skip-list mappings are untouched.
+        assert_eq!(polygon_content_index(134, 43), 138); // TRB1
+        assert_eq!(polygon_content_index(135, 43), 139); // TRB2
+        assert_eq!(polygon_content_index(136, 43), 140); // TRB3
+        assert_eq!(polygon_content_index(137, 43), 141); // TRB4
+    }
+}
+
+#[cfg(test)]
+mod retail_quad_triangulation_tests {
+    use super::*;
+
+    fn emit_quad(poly: Polygon, vertices: &[[f32; 3]], names: &[String]) -> Vec<u32> {
+        let mut mesh = TrackMesh::default();
+        let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        let shading = vec![0xFFFF_FFFFu32; vertices.len()];
+        emit_polygon(
+            &mut mesh,
+            &mut buckets,
+            &poly,
+            poly.chunk,
+            vertices,
+            &shading,
+            [0.0; 3],
+            names,
+            &[],
+            &[],
+        );
+        assert_eq!(mesh.vertices.len(), 4);
+        let mut out = Vec::new();
+        for v in buckets.values() {
+            out.extend_from_slice(v);
+        }
+        out
+    }
+
+    fn point_in_tri(p: (f64, f64), a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> bool {
+        let cross = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| {
+            (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+        };
+        let d1 = cross(a, b, p);
+        let d2 = cross(b, c, p);
+        let d3 = cross(c, a, p);
+        let neg = d1 < 0.0 || d2 < 0.0 || d3 < 0.0;
+        let pos = d1 > 0.0 || d2 > 0.0 || d3 > 0.0;
+        !(neg && pos)
+    }
+
+    #[test]
+    fn hills_quad_triangulation_uses_retail_v1_v3_diagonal() {
+        // HILLS TR.FRD block135 chunk9 poly0: v=[47,46,42,43], raw texture 87
+        // -> FSH88 RN03. Its four world vertices, in FRD order.
+        let verts = [
+            [35.688, 27.436, 58.346],
+            [34.746, 27.436, 59.901],
+            [34.746, 24.094, 59.901],
+            [35.688, 24.094, 58.346],
+        ];
+        let mut names = vec![String::new(); 89];
+        names[88] = "RN03".to_string();
+        let poly = Polygon {
+            v: [0, 1, 2, 3],
+            texture: 87,
+            texflags: 0x8004,
+            animflags: 0,
+            chunk: 9,
+        };
+        let idx = emit_quad(poly, &verts, &names);
+        assert_eq!(idx, vec![1, 0, 3, 1, 3, 2]);
+        // v1-v3 diagonal, not the old v0-v2 fan: every old-fan triangle is
+        // replaced by the retail fan from v1.
+        let tri = |a: u32, b: u32, c: u32| [idx[a as usize], idx[b as usize], idx[c as usize]];
+        assert_eq!(tri(0, 1, 2), [1, 0, 3]);
+        assert_eq!(tri(3, 4, 5), [1, 3, 2]);
+    }
+
+    #[test]
+    fn retail_diagonal_covers_rn03_dense_probe_point_with_journal_vertices() {
+        // Screen vertices of journal draw 1374 (FRD v0..v3 = 47,46,42,43),
+        // exact NFS4JSTR f32 values. Point = 240x136 interior grid
+        // (x=952, y=563.823529) where the journal has 2 RN03 hits.
+        let v0 = (950.39801_f64, 544.174683);
+        let v1 = (921.845215_f64, 538.917114);
+        let v2 = (926.386169_f64, 592.862244);
+        let v3 = (954.731567_f64, 597.146057);
+        let p = (952.0_f64, 563.8235294117648);
+        // Retail order (v1,v0,v3)+(v1,v3,v2): the point is inside the first
+        // triangle (barycentric margin ~1.9e-4) and not in the second.
+        assert!(point_in_tri(p, v1, v0, v3));
+        assert!(!point_in_tri(p, v1, v3, v2));
+        // Engine-projected vertices of the same quad (Round-311 base clipped
+        // TSV lines 2597/2598, RN03 batch353) are shifted by only
+        // (+0.0427,+0.0409) px. With those, BOTH triangulations miss p:
+        // old fan (v0,v1,v2)/(v0,v2,v3) and retail (v1,v0,v3).
+        let e0 = (950.355713_f64, 544.133911);
+        let e1 = (921.801819_f64, 538.876404);
+        let e2 = (926.342834_f64, 592.820923);
+        let e3 = (954.68927_f64, 597.104675);
+        assert!(!point_in_tri(p, e0, e1, e2));
+        assert!(!point_in_tri(p, e0, e2, e3));
+        assert!(!point_in_tri(p, e1, e0, e3));
+        assert!(!point_in_tri(p, e1, e3, e2));
     }
 }

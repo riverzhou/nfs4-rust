@@ -3,8 +3,8 @@
 
 Pure numeric / memory-derived inputs only:
   * build/recon/extracted/pairfinal_phase1/journal/{stream.bin,events.json}
-  * build/recon/agent_round310/rvx_stage4_clipped_rhw.tsv (current engine dump)
-  * build/recon/agent_round310/rvx_stage4_world.tsv
+  * build/recon/agent_round308/rvx_stage4_clipped_rhw.tsv (current engine gate dump)
+  * build/recon/agent_round308/rvx_stage4_world.tsv
   * build/recon/agent_round309/variants_slots.json (journal slot -> FSH content names)
   * build/recon/agent_round309/variants_draw_matches.json (optional source identity)
 No image / MAE / SSIM / screenshot is read.
@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
+ROOT = HERE.parents[1]  # tools/memory_recon -> repository root
 sys.path.insert(0, str(ROOT / "tools" / "memory_recon"))
 import journal_cover as jc  # noqa: E402
 
@@ -1096,12 +1096,12 @@ def write_csv(path: Path, rows, fields):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--journal-dir", type=Path, default=ROOT / "build/recon/extracted/pairfinal_phase1/journal")
-    ap.add_argument("--rvx", type=Path, default=HERE / "rvx_stage4_clipped_rhw.tsv")
-    ap.add_argument("--world", type=Path, default=HERE / "rvx_stage4_world.tsv")
+    ap.add_argument("--rvx", type=Path, default=ROOT / "build/recon/agent_round308/rvx_stage4_clipped_rhw.tsv")
+    ap.add_argument("--world", type=Path, default=ROOT / "build/recon/agent_round308/rvx_stage4_world.tsv")
     ap.add_argument("--slots", type=Path, default=ROOT / "build/recon/agent_round309/variants_slots.json")
-    ap.add_argument("--out-json", type=Path, default=HERE / "dense_audit_results.json")
-    ap.add_argument("--out-mismatch-csv", type=Path, default=HERE / "dense_audit_mismatches.csv")
-    ap.add_argument("--out-worst-csv", type=Path, default=HERE / "dense_audit_worst_both.csv")
+    ap.add_argument("--out-json", type=Path, default=ROOT / "build/recon/dense_audit_results.json")
+    ap.add_argument("--out-mismatch-csv", type=Path, default=ROOT / "build/recon/dense_audit_mismatches.csv")
+    ap.add_argument("--out-worst-csv", type=Path, default=ROOT / "build/recon/dense_audit_worst_both.csv")
     ap.add_argument("--only-validation", action="store_true")
     a = ap.parse_args()
 
@@ -1275,7 +1275,7 @@ def main():
                     "e1_in_j3": bool(ctx_fs["e1_in_j3"][loc]),
                 })
             write_csv(
-                HERE / f"dense_audit_points_{name}.csv", prows,
+                ROOT / "build" / "recon" / f"dense_audit_points_{name}.csv", prows,
                 ["x", "y", "journal_draw", "journal_tri", "journal_slot", "journal_primary",
                  "journal_z", "journal_rhw", "engine_line", "engine_batch", "engine_src",
                  "engine_name", "engine_z", "engine_rhw", "z_abs_diff", "rhw_abs_diff",

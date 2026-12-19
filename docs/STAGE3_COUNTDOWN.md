@@ -2455,3 +2455,91 @@ Round309 baseline。**基线（Round309先于Round310修复）**：
   3) GRB1 83 journal_only与hidden layer；4) TRB选层190 / other49 / FLG动画；
   5) state key1/cull；6) 最后才做同帧 Vulkan present。
 - **阶段4 partial/未过门，阶段5参考图继续关闭。**
+
+## Round 311：GRB1/对角三角化/对手车 runtime layers；dense 240×136 仅剩 1 journal-only
+
+仍只使用 journal/RVX/FRD/反编译/原始FCE+TGA数值；无参考图/MAE/SSIM/截图调参。
+**阶段4仍未过门**：dense 240×136 已从470 pair错降到294、journal_only84→1，
+但marking/runtime对手仍有相当多错配，同帧 Vulkan present 未做。
+
+### 1. GRB1 缺层完全是 global XObj kind1 默认被跳过
+
+- 83个GRB1 journal_only来自 **global XObj chunk0 / object0**（`frd.global_objects[0][0]`，
+  type=1、position(0,0,0)、26顶点/19多边形、全部 raw65→content65 GRB1，
+  texflags=0/animflags=0）；journal draws **1516..1531** 对应poly0..12,16..18
+  （poly13/14/15未画）。反投影对object0顶点最近0.051–0.074m，对任何block顶点
+  ≥56.6m。draw1516是退化画(v=(2,2,5,3))。
+- engine `track.rs::load` 的全局对象循环原先 `if obj.kind==1 && NFS4_HORIZON_OBJ ||
+  kind2/3/4/6`，默认丢弃8个global kind1；state/alpha/cull/chunk都无关
+  （draw1517 state13与scene state27只差texture key1）。**已无条件发射global kind1**。
+- 结果：dense **GRB1 journal_only 83→0**；120×68/random各采样集journal_only→0；
+  `exact-top` 中缺GRB1层的49点→0（集合相等11→60）。
+
+### 2. retail quad 三角化是对角 v1–v3（不是旧 v0–v2 fan）
+
+- journal slots54..196 的 quad draw 屏幕顶点→FRD顶点排列：**1006/1006无歧义draw
+  为 (v1,v0,v3,v2)**（另2个并列候选同时含两种排列；无一draw要求v0-v2）。
+  retail indices `(0,1,2,0,2,3)` 等价三角 `(v1,v0,v3)+(v1,v3,v2)`，对角线v1-v3；
+  旧engine的v0-v2 fan+面积启发式（仅3/34944 quad触发）已删。
+- `track.rs::emit_polygon` 改为 retail 对角线；新增测试
+  `retail_quad_triangulation_tests`。exact-top三角形62→**863**（vmax<0.05px），
+  独立证实。RN03 1点仍留：block135 chunk9 poly0 (journal draw1374)，journal顶点下
+  only (v1,v0,v3) 内 bary1.945e-4，但engine投出同一组8顶点相对journal恒定偏移
+  (+.0427,+.0409)px；换engine顶点两条对角线均不包点（margin−1.773）。跨4032匹配
+  顶点subpixel offset dy mean+.0447px；属camera/主点subpixel残差，来源UNKNOWN，
+  未动camera。
+
+### 3. runtime slots206/209–216 = 7个对手车，不是粒子/赛道
+
+- **209..215**（256²）按grid顺序对应7辆对手车：
+  209 Ace=FF50(#D1DBDD)、210 Bogey=FM50(#EA0E06)、211 Scream=LDIA(#EBC30C)、
+  212 Bully=P911(#3C3C4A)、213 Gotcha=BMW5(#CFD6DF)、214 Sleepy=LDIA(#428AE5)、
+  215 Wild1=FM50(#EDC60D)（tint对应HUD行/state.json car_id/paint；纹理与各自car00.tga
+  luma corr .82-.98，alpha二值，tint公式UNKNOWN）。journal反投影world为~4.5×2×1.2m
+  车体，沿vroad1068/1071/.../1086排列；FCE边长度匹配660–910tris/slot（med err
+  1e-4m）；主pass UV与FCE完全一致。**206**=共享128²半透明第二pass（只:HB/:ORM，
+  blend preset1）；**216**=128² 2×4车牌atlas（后车牌quad local x[-.3,.3]、
+  y=cy±.05、z=cz；5车型位置表）。205/207与车无关（sky/sun），208未用。
+- engine原状：`draw_opponents`用局部RVX已画7辆clone LDIA车，但 **RVX dump只写
+  track scene，不含opponent**；且每辆都用玩家LDIA mesh+tint（材质/车模错）。
+  新增 `retail_runtime_layers.rs` + lib.rs：7 rival 改用各自原版 `car::load`
+  (FCE+car00.tga)，lane=+2.5/-2.5,+2.5/-2.5,+2.5/-2.5,+2.75（Wild1修正）；
+  将opponent clipped RVX以 `slot209..215` 名追加到 `NFS4_CLIPPED_RVX_DUMP`
+  （`NFS4_NO_RIVAL_RVX_DUMP=1`可关），并dump `slot216` 车牌quad。
+- 结果：dense 240×136 pair_bad **459→294**（相对Round310记录470→294）、z mean/max
+  **.000755/.051763→.000582/.042387**、rhw **.000944/.064704→.000727/.052984**；
+  120×68 pair错118→75、random interior 320→196。sparse仍252/0/0/36 agreement1.0，
+  z .000537/.007888、rhw .000671/.009861、22/22 PASS（top pair 249→248/252：
+  新增1点slot209→journal11因对手层顺序）。
+- 未闭环：engine刚体位姿 vs journal拟合差 Wild1 **0.724m**（arc5013.08 vs5012.4未接）、
+  Gotcha .345m、Ace .167m，其余.03-.06m；高LOD mesh比journal多画一些三角
+  （journal winding两向都有，非简单backface cull，part选择未闭环）；**slot206
+  第二pass未画/未dump**；**slot216仅dump未实际绘制（atlas非文件资产）**；
+  tint公式UNKNOWN（渲染用原TGA+RIVAL_TINTS近似）。当前dense 294错配=约234
+  marking/other + 60 runtime-slot相关（slot209 13、slot216 7等）。
+
+### 4. FLG动画与row公式负证据
+
+- `polygon_content_index(raw,animflags)`：`raw==59 && animflags==43 → content61
+  (FLG3)`，其余走四skip remap。HILLS仅2个raw59 polygons（block0 chunk7 poly1、
+  block1 chunk7 poly20）都anim43，journal slot106 contentFLG3；dense FLG7错配→0。
+- 多帧 journal（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2）提取：
+  5帧slot192均同一80行（screen324/324相同；inputlive只整体平移[-.0909,.0133,.0658]，
+  80/80 max4.8e-5）→ **无法扩row样本**。发现 `delta_i≈delta_{i-2}+c2_i` 残差
+  mean1.125mm/max1.446mm（vs t=.522 mean48.7mm/max185.4mm），但环上缺全局anchor
+  （LSQ anchor mean.01125m），仍非可泛化闭式。**精确 row resampling UNKNOWN**；
+  `NFS4_HILLS_MEASURED_ROWS` 保持env-gated诊断，默认关闭，不用于验收。
+
+### 5. Round 311 最终实测
+
+| 240×136 interior | Round310 | Round311 |
+|---|---:|---:|
+| both / engine_only / journal_only / neither | 25317 / 0 / 84 / 3399 | **25400 / 0 / 1 / 3399** |
+| coverage agreement | .997083 | **.9999652778** |
+| z mean / max | .000762 / .051328 | **.000582 / .042387** |
+| rhw mean / max | .000952 / .064160 | **.000727 / .052984** |
+| top pair错 / both | 470 / 25317 | **294 / 25400** |
+
+sparse 24×14：**252/0/0/36 agreement1.0**，z .000537/.007888、rhw .000671/.009861、
+top pairs 248/252（仍只是sparse regression gate，22/22 PASS）。`rvx_dense_audit.py`
+已修为repo-root相对默认路径（tracked tool）。阶段4出口仍不满足，阶段5继续关闭。

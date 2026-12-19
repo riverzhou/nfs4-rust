@@ -782,6 +782,7 @@
           -1.9769295533933473e-7
         ],
         "agent_ptr": 6075784,
+        "ai_power_factor": 1.0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           -4.5197362519289186e-10,
@@ -998,6 +999,7 @@
           -3.1601715087890625
         ],
         "agent_ptr": 6075888,
+        "ai_power_factor": 0.9239999651908875,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.010554625652730465,
@@ -1214,6 +1216,7 @@
           -4.863563537597656
         ],
         "agent_ptr": 6075992,
+        "ai_power_factor": 0.8008000254631042,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           -0.0005716895684599876,
@@ -1430,6 +1433,7 @@
           -2.737480878829956
         ],
         "agent_ptr": 6076096,
+        "ai_power_factor": 0.9239999651908875,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.007976057007908821,
@@ -1646,6 +1650,7 @@
           -6.127097129821777
         ],
         "agent_ptr": 6076200,
+        "ai_power_factor": 0.8359999656677246,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           -0.000765685981605202,
@@ -1862,6 +1867,7 @@
           -3.1598873138427734
         ],
         "agent_ptr": 6076304,
+        "ai_power_factor": 0.9239999651908875,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0016469481633976102,
@@ -2078,6 +2084,7 @@
           -4.833740234375
         ],
         "agent_ptr": 6076408,
+        "ai_power_factor": 0.8109199404716492,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           -0.00003629549973993562,
@@ -2294,6 +2301,7 @@
           -3.82877779006958
         ],
         "agent_ptr": 6076512,
+        "ai_power_factor": 0.8008000254631042,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           -0.0013297488912940025,

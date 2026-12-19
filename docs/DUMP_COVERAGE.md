@@ -1309,3 +1309,29 @@ SHA 48bcf1c5…），报告 `build/recon/agent_round347/stage1_progress_report.m
 refresh **269 artifacts / 7,389,871 B**（state +224 B）；余额 BIN
 `build/recon/agent_round348/racer_remaining_unknown.bin`（NFS4RUC2，17,120 B，
 SHA ef55285f…），报告 `build/recon/agent_round348/stage1_progress_report.md`。
+
+## 阶段 1：Racer ai_power_factor（0x81C，Round 349）
+
+从 Round348 后 Racer 剩余 UNKNOWN 的 0x81C..0x820 小段落 **1 个 f32 = 4 B/racer**，
+**inferred**：
+
+- `0x81C ai_power_factor f32`：`sub_411230`（AI speed/power driver helper）
+  lines 41-63：v8=sub_4107B0(a1)（排名/时间/AI风格技能系数，ledger 已验证）、
+  v12=sub_41D820()（双人模式 ×1.05）、v10=sub_41D1F0()（selector 因子）；
+  `*(float*)(a1+2076)=v8*v8*v12*v10`，随后 clamp 1.0（普通）或1.1（limit路径），
+  乘 sub_4108E0 因子后最终 `*(float*)(a1+2052) *= *(float*)(a1+2076)`。
+  即 0x81C 是 AI 动力/速度缩放因子（0x81C × 0x804 target/limit）。
+  `sub_419530:24` 将 +2076 重置 1.0。pairfinal 8 racers
+  `[1.0,0.924,0.8008,0.924,0.836,0.924,0.81092,0.8008]`；5 dump×8 值随 AI/排名/
+  时间档变化。Confidence inferred：公式/helper 语义与 reset 可证，但除
+  sub_411230 自身外未找到独立读取存储 0x81C 的消费者；短名为最优读法。
+
+覆盖变化：Racer fields 118→**119**，covered 636→**640 B/racer**，unknown
+2136→**2132 B/racer（76.91%）**，gaps **26→25**（0x81C..0x820 4 B gap 填完），
+aligned words 533→**532**（zero 345、constant-nonzero 11、per-racer 2、
+**varies 174**，unaligned 4 B）。两份 golden 再生并通过 `--check`；
+`cargo test -p nfs4-memory` **44 passed**；新增
+`tools/memory_recon/test_racer_ai_power_factor_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,390,232 B**（state +361 B）；余额 BIN
+`build/recon/agent_round349/racer_remaining_unknown.bin`（NFS4RUC2，17,088 B，
+SHA d6425db1…），报告 `build/recon/agent_round349/stage1_progress_report.md`。

@@ -926,6 +926,13 @@ layouts:
         confidence: verified
         evidence: "sub_44E150 writes racer+520 (0x208): IDA disasm 0x44E1A8..0x44E1CF pushes [racer+0x168] and [racer+0x160] (handling_frame_forward.z/.x from Round334 f32x3 at 0x160), calls sub_547250 (= atan2(a1,a2)/(2*pi); dbl_5A9E78=0.15915494), multiplies by dbl_5933AD=1024.0 and fistp integer -> racer+0x208. So heading_q10 = int(atan2(forward.x,forward.z)/(2*pi)*1024) = vehicle heading in 1/1024 turn. pairfinal racer0=358, same as road_heading_q10 (0xD4); readers sub_401CD0:18-25 reads racer+520 (<=0 adds512, scales by dbl_591057), sub_41AC70:12 passes it to sub_4E9D20, sub_4FD580:40 reads it; all values i32."
 
+      - name: ai_power_factor
+        offset: 0x81C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_411230 (AI speed/power driver helper) lines 41-63: v8=sub_4107B0(a1) (skill factor from rank/time/style per verified ledger), v12=sub_41D820() (x1.05 in 2-player mode), v10=sub_41D1F0() selector factor, writes *(float*)(a1+2076)=v8*v8*v12*v10 then clamps to 1.0 (normal) or 1.1 (limit path), multiplies by sub_4108E0 factor and finally multiplies *(float*)(a1+2052) by this value. So 0x81C is an AI power/speed scaling factor (0x81C * 0x804 target/limit). resets to1.0 in sub_419530:24. pairfinal racers [1.0,0.924,0.8008,0.924,0.836,0.924,0.81092,0.8008]. Confidence inferred: helper chain/skill semantics from ledger, no external reader of stored 0x81C beyond sub_411230 itself."
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

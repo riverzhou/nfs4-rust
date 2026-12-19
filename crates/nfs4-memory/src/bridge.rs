@@ -1086,6 +1086,26 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_ai_power_factor_matches_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let want = [
+            1.0,
+            0.923_999_965_190_887_5,
+            0.800_800_025_463_104_2,
+            0.923_999_965_190_887_5,
+            0.835_999_965_667_724_6,
+            0.923_999_965_190_887_5,
+            0.810_919_940_471_649_2,
+            0.800_800_025_463_104_2,
+        ];
+        for (r, w) in racers.iter().zip(want) {
+            assert!((r["ai_power_factor"].as_f64().unwrap() - w).abs() < 1e-9);
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

@@ -1075,6 +1075,8 @@
 | `sub_568EC4` | a4个u16输出，每对word组成dword x：y=((x&1F001F)<<10)\|(x&83E083E0)\|((x&7C007C00)>>10)；奇数剩1 word单独同式16bit | `retail_state_ops80.rs::sub_568ec4` + `bitfield_swizzle_nibble_and_packed0555_match_decompile` | [0x5678,0x1234]→x=0x12345678→[0x6275,0x5224]；奇数[0x1234]→0x5224且第二word保持FFFF | verified |
 | `sub_56B5E0` | a3个输出：偶索引src[i/2]&F，奇索引src[i/2]>>4；返回a3 | `retail_state_ops80.rs::sub_56b5e0` + 同上测试 | src[AB,CD] a3=4→[B,A,D,C]；a3=3→[B,A,D]，第4字节保持C | verified |
 | `sub_56BBC0` | 每u16：==sentinel→out0；否则((x>>5)&3F)<<10 \| (i16(x)>>11)<<19 \| FF000000 \| 8*(x&1F) | `retail_state_ops80.rs::sub_56bbc0` + 同上测试 | sentinel0：0x1234→FF1044A0；0→0；FFFF→FFF8FCF8；8000→FF800000 | verified |
+| `sub_56AF80` | cf4=a2,cf8=result,result[1]=0,da11330=result+a2*4,result[0]=a2−2；返回result指针 | `retail_state_ops81.rs::sub_56af80` + `arena_header_and_occupancy_scan_match_decompile` | a2=4/base1000：result[0]=2,[1]=0；state(4,1000,1016)；ret1000 | verified |
+| `sub_5695D0` | a_count<b_count→0；a_count==0→1；前a_count个dword遇到0→0，全非0→1 | `retail_state_ops81.rs::sub_5695d0` + 同上测试 | (2,3)→0；(0,0)→1；(3,2)数组[1,2,0,4]→0，[1,2,3,4]→1，[0,2,3]→0 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

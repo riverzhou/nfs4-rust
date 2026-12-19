@@ -817,3 +817,36 @@ unaligned）；四组向量在 5 dump×8 racer 各 40 组值中都 25 distinct�
 **269 artifacts / 7,356,416 B**（state 增大 4281 B）。余额 BIN：
 `build/recon/agent_round332/racer_remaining_unknown.bin`（NFS4RUC2，20,232 B，
 SHA 1627134f…），报告 `build/recon/agent_round332/stage1_progress_report.md`。
+
+## 阶段 1：Racer 道路坐标系缓存（road_frame_* + road_heading_q10，Round 333）
+
+从 Round332 后 Racer 剩余的 2525 B/racer UNKNOWN 中落 **5 个字段 = 52 B/racer**，
+全部 **verified**：
+
+- `0xA4 road_frame_right f32x3`、`0xB0 road_frame_normal f32x3`、
+  `0xBC road_frame_forward f32x3`：`sub_4F4590:25-34` 从
+  `dword_64F1A4 + 84*road_node` 的 VRoad +36/+40/+44 (right)、+12/+16/+20
+  (normal)、+24/+28/+32 (forward) 写入 +164..+196；`sub_4F4130:16-24` 直接分支
+  同样复制，`sub_4395F0` 的另一分支用 racer basis/cross 重建；读者
+  `sub_4F39C0:45/57`、`sub_4F3DD0:7`、`sub_5099C0:10`（经 sub_4E9A50）与
+  `sub_40E0A0:31`。pairfinal racer0 right=(−0.586235,3.725e-7,−0.810029)、
+  normal=(0.102173,0.991974,−0.0739441)、forward=(0.803589,−0.12616,−0.581573)。
+- `0xC8 road_frame_origin f32x3`：`sub_4F4590` 调 `sub_4F3D60`，后者调
+  `sub_4395F0(a1+0xF8, a1+0xA4, v2)` 并把 v2[0..2] 写到 +200..+208；
+  `sub_4F4130:25-28` 直接分支写 VRoad +0/+4/+8；pairfinal racer0=
+  (−80.5453,7.38564,61.6894)（else 分支取 `*(racer+0x10C)` 指向的三 dword）；
+  读作 sub_4E9A50 的 origin（sub_4F3DD0:7 / sub_5099C0:10）。
+- `0xD4 road_heading_q10 i32`：`sub_4F4130:29` 与 `sub_4F3D60:19` 写
+  `sub_4F3C90(road_node)`；`sub_4F3C90` 取 VRoad[next]−VRoad[cur] 的 x/z，
+  `sub_547250` = atan2/(2π)（dbl_5A9E78=0.15915494），再乘 dbl_59A485=1024.0。
+  pairfinal 8 racer = `[358,359,359,359,361,362,364,363]`，8/8 等于
+  `round(atan2(dx,dz)/(2π)*1024)`（road_node 1065..1086）；单位=1/1024 turn。
+
+覆盖变化：Racer fields 51→**56**，covered 247→**299 B/racer**，unknown
+2525→**2473 B/racer（89.21%）**，gaps 20→**21**，aligned words 631→**618**
+（zero 347、constant-nonzero 18、per-racer 10、varies 243，另 1 B unaligned）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **28 passed**；新增
+`tools/memory_recon/test_racer_road_frame_fields.py` 3 tests OK；extraction
+refresh **269 artifacts / 7,360,840 B**（state +4424 B）。余额 BIN：
+`build/recon/agent_round333/racer_remaining_unknown.bin`（NFS4RUC2，19,816 B，
+SHA 41c99538…），报告 `build/recon/agent_round333/stage1_progress_report.md`。

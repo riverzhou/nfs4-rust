@@ -4089,3 +4089,46 @@ active/armed；Round16/130起继续自动推进。
   inventory **3542 verified/2076 untouched/751 out_of_scope**；纯partial861；
   `cargo test --workspace` **2736 passed**；本轮新模块59个数值测试(+memory1)；
   engine/assets/memory/gfx clippy无hard error。
+
+## Round 333：Racer道路坐标系5字段；rival/tex1调查负结果；present保持MAE0.00603
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer道路坐标缓存5字段verified
+
+- 新增 `0xA4 road_frame_right`、`0xB0 road_frame_normal`、`0xBC road_frame_forward`、
+  `0xC8 road_frame_origin`（f32x3），`0xD4 road_heading_q10`（i32）。
+- writer：sub_4F4590:25-34由VRoad +36/40/44 right、+12/16/20 normal、+24/28/32
+  forward写入+0xA4..0xC4；sub_4395F0/4F3D60重建origin、sub_4F4130:16-28刷新；
+  sub_4F3C90 atan2(dx,dz)/(2π)*1024→heading（1/1024 turn），pairfinal8 racers
+  [358,359,359,359,361,362,364,363] 8/8匹配。readers sub_4F39C0/4F3DD0/5099C0/40E0A0。
+- Racer fields51→56，covered247→299/2772B(10.79%)，unknown2525→2473B/racer(89.21%)，
+  8 unknown20200→19784B；aligned631→618(347全0/18恒定非0/10 per-racer/243变)
+  +1 unaligned gap21；new tracked test_racer_road_frame_fields.py；3 testset7 OK；
+  memory28 passed；extract269 artifacts/7,360,840B；golden dump_state --check OK。
+
+### 2. Round333负结果/调查
+
+- p4-color全量 Kabsch per-part/rival journal main draws：只有`:OH`需要rotation（已修
+  residual2.6e-5）；OC/OD/ODL/OLM/ORM≤2e-4；HB on209/210/212/213≤3e-4；
+  wheels大RMS是重复UV/color候选artifact（direct engine trace+dense target pair_bad0）。
+  slot216 MAE1.20是edge rounding；无新transform/缺失triangle。
+- p4-sky tex1：state29 key10=2 alpha blend/preset0，DRIVER_AUDIT证SRC_ALPHA/
+  ONE_MINUS_SRC_ALPHA一致、key106=0、key13 clamp；169226pxdiff11854、11754仅差1，
+  diff通道[+.118,+.908,+.029]G+1；高幅68中67/68 top为tex1自身、UV在内部无clamp；
+  无数值公式不改。tex11/sky cloud max2/OVR1与SHDD tail仅1级；tex125/tex7低贡献。
+
+### 3. Round333最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer road/motion/callback 7 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R332：**MAE0.006026194/255、max_abs65、diff57,540(0.693721%)、PSNR61.344909dB、
+  alpha-only0**。
+- 阶段2：batch22847funcs41verified/6partial(18tests;EA0x5224E0..0x58E38B),
+  22942/40/2(37tests;EA0x52C7B0..0x589F15)→**+81 verified/+8 partial**；
+  inventory **3623 verified/1995 untouched/751 out_of_scope**；纯partial869；
+  `cargo test --workspace` **2792 passed**；本轮新模块55个数值测试(+memory1)；
+  engine/assets/memory/gfx clippy无hard error。

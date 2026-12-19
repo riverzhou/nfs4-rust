@@ -587,6 +587,67 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_road_frame_fields_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        for r in &racers {
+            for key in [
+                "road_frame_right",
+                "road_frame_normal",
+                "road_frame_forward",
+                "road_frame_origin",
+            ] {
+                assert_eq!(r[key].as_array().unwrap().len(), 3, "{key}");
+            }
+        }
+        let close = |v: &serde_json::Value, want: [f64; 3]| {
+            let got = v.as_array().unwrap();
+            for (i, w) in want.iter().enumerate() {
+                assert!((got[i].as_f64().unwrap() - *w).abs() < 1e-7, "index {i}");
+            }
+        };
+        let r0 = &racers[0];
+        close(
+            &r0["road_frame_right"],
+            [
+                -0.586_234_509_944_915_8,
+                3.725_290_298_461_914e-7,
+                -0.810_029_268_264_770_5,
+            ],
+        );
+        close(
+            &r0["road_frame_normal"],
+            [
+                0.102_172_851_562_5,
+                0.991_973_876_953_125,
+                -0.073_944_091_796_875,
+            ],
+        );
+        close(
+            &r0["road_frame_forward"],
+            [
+                0.803_588_867_187_5,
+                -0.126_159_667_968_75,
+                -0.581_573_486_328_125,
+            ],
+        );
+        close(
+            &r0["road_frame_origin"],
+            [
+                -80.545_272_827_148_44,
+                7.385_642_051_696_777,
+                61.689_449_310_302_734,
+            ],
+        );
+        let headings: Vec<_> = racers
+            .iter()
+            .map(|r| r["road_heading_q10"].as_i64().unwrap())
+            .collect();
+        assert_eq!(headings, [358, 359, 359, 359, 361, 362, 364, 363]);
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

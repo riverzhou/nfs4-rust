@@ -1158,6 +1158,10 @@
 | `sub_54F880` | 由GetClientRect的(left,top,right,bottom)：out_w=right−left,out_h=bottom−top；返回out_h | `retail_state_ops120.rs::sub_54f880` + `client_rectangle_dimensions_match_decompile` | (10,20,110,220)→w100,h200,ret200；(−5,−7,5,13)→10,20,ret20 | verified |
 | `sub_4F7A20` | CreateMutexA结果（参数化）写入全局hObject并返回该handle；Some123→h=Some123；None→h=None | `retail_state_ops121.rs::sub_4f7a20` + `mutex_handle_wrappers_match_decompile` | Some123→bothSome123；None→bothNone | verified |
 | `sub_4F7A38` | OpenMutex非空→CloseHandle后返回1；空→返回0（OS结果参数化） | `retail_state_ops121.rs::sub_4f7a38` + 同上测试 | true→1；false→0 | verified |
+| `sub_549068` | hModule非空→FreeLibrary后置空；返回0 | `retail_state_ops122.rs::sub_549068` + `supplied_status_os_wrappers_match_decompile` | Some9→None,ret0 | verified |
+| `sub_54CE60` | CreateDirectoryA成功→0，否则返回errno值（OS结果参数化） | `retail_state_ops122.rs::sub_54ce60` + 同上测试 | success5→0；failure5→5 | verified |
+| `sub_551600` | RemoveDirectoryA成功→0否则errno值 | `retail_state_ops122.rs::sub_551600` + 同上测试 | success→0；failure5→5 | verified |
+| `sub_551790` | DeleteFileA成功→0否则errno值 | `retail_state_ops122.rs::sub_551790` + 同上测试 | success→0；failure5→5 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

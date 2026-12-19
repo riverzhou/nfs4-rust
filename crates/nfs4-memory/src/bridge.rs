@@ -1206,6 +1206,30 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_local_velocities_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let r = &racers[1];
+        let want = [
+            ("local_velocity_right", 0.418_750_047_683_715_8),
+            ("local_velocity_up", 0.000_662_297_010_421_752_9),
+            ("local_velocity_forward", 5.730_618_476_867_676),
+            ("local_angular_velocity_right", 2.533_345_764_277_328_3e-7),
+            ("local_angular_velocity_up", -0.059_561_960_399_150_85),
+            ("local_angular_velocity_forward", 0.006_936_023_943_126_202),
+        ];
+        for (key, w) in want {
+            assert!((r[key].as_f64().unwrap() - w).abs() < 1e-9, "{key}");
+        }
+        assert_eq!(racers[0]["local_velocity_right"].as_f64(), Some(0.0));
+        assert!(
+            (racers[0]["local_velocity_forward"].as_f64().unwrap() - 0.157_382_279_634_475_7).abs()
+                < 1e-9
+        );
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

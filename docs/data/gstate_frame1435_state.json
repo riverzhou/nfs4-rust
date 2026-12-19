@@ -853,11 +853,17 @@
           65.01934814453125
         ],
         "lateral_offset": -2.4987525939941406,
+        "local_angular_velocity_forward": 0.0,
+        "local_angular_velocity_right": 0.0,
+        "local_angular_velocity_up": 0.0,
         "local_road_normal": [
           0.0,
           1.0,
           0.0
         ],
+        "local_velocity_forward": 0.0,
+        "local_velocity_right": 0.0,
+        "local_velocity_up": 0.0,
         "mass": 1625.0,
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
@@ -1181,11 +1187,17 @@
           52.90006637573242
         ],
         "lateral_offset": 2.499594211578369,
+        "local_angular_velocity_forward": 0.0,
+        "local_angular_velocity_right": 0.0,
+        "local_angular_velocity_up": 0.0,
         "local_road_normal": [
           0.0,
           1.0,
           0.0
         ],
+        "local_velocity_forward": 0.0,
+        "local_velocity_right": 0.0,
+        "local_velocity_up": 0.0,
         "mass": 1625.0,
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
@@ -1509,11 +1521,17 @@
           48.83525466918945
         ],
         "lateral_offset": -2.499891757965088,
+        "local_angular_velocity_forward": 0.0,
+        "local_angular_velocity_right": 0.0,
+        "local_angular_velocity_up": 0.0,
         "local_road_normal": [
           0.0,
           1.0,
           0.0
         ],
+        "local_velocity_forward": 0.0,
+        "local_velocity_right": 0.0,
+        "local_velocity_up": 0.0,
         "mass": 1350.0,
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
@@ -1837,11 +1855,17 @@
           36.68711471557617
         ],
         "lateral_offset": 2.498016834259033,
+        "local_angular_velocity_forward": 0.0,
+        "local_angular_velocity_right": 0.0,
+        "local_angular_velocity_up": 0.0,
         "local_road_normal": [
           0.0,
           1.0,
           0.0
         ],
+        "local_velocity_forward": 0.0,
+        "local_velocity_right": 0.0,
+        "local_velocity_up": 0.0,
         "mass": 1500.0,
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
@@ -2165,11 +2189,17 @@
           32.538604736328125
         ],
         "lateral_offset": -2.500739574432373,
+        "local_angular_velocity_forward": 0.0,
+        "local_angular_velocity_right": 0.0,
+        "local_angular_velocity_up": 0.0,
         "local_road_normal": [
           0.0,
           1.0,
           0.0
         ],
+        "local_velocity_forward": 0.0,
+        "local_velocity_right": 0.0,
+        "local_velocity_up": 0.0,
         "mass": 1795.0,
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
@@ -2493,11 +2523,17 @@
           20.188810348510742
         ],
         "lateral_offset": 2.50032114982605,
+        "local_angular_velocity_forward": 0.0,
+        "local_angular_velocity_right": 0.0,
+        "local_angular_velocity_up": 0.0,
         "local_road_normal": [
           0.0,
           1.0,
           0.0
         ],
+        "local_velocity_forward": 0.0,
+        "local_velocity_right": 0.0,
+        "local_velocity_up": 0.0,
         "mass": 1690.0,
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
@@ -2821,11 +2857,17 @@
           15.677414894104004
         ],
         "lateral_offset": -2.500840663909912,
+        "local_angular_velocity_forward": 0.0,
+        "local_angular_velocity_right": 0.0,
+        "local_angular_velocity_up": 0.0,
         "local_road_normal": [
           0.0,
           1.0,
           0.0
         ],
+        "local_velocity_forward": 0.0,
+        "local_velocity_right": 0.0,
+        "local_velocity_up": 0.0,
         "mass": 1690.0,
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
@@ -3149,11 +3191,17 @@
           2.569878339767456
         ],
         "lateral_offset": 2.7472994327545166,
+        "local_angular_velocity_forward": 0.0,
+        "local_angular_velocity_right": 0.0,
+        "local_angular_velocity_up": 0.0,
         "local_road_normal": [
           0.0,
           1.0,
           0.0
         ],
+        "local_velocity_forward": 0.0,
+        "local_velocity_right": 0.0,
+        "local_velocity_up": 0.0,
         "mass": 1795.0,
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,

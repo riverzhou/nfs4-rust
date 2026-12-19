@@ -4948,3 +4948,50 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-352：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 354：Racer local velocity 6字段verified；双路升级50条partial；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer local_velocity/angular_velocity 6×f32 verified（24B/racer）
+
+- 0x434/438/43C local_velocity_right/up/forward；0x440/444/448
+  local_angular_velocity_right/up/forward，全部verified。
+- sub_40E340 lines45-59把racer+1076/1080/1084作handling-frame局部速度3分量，按
+  local0*right+local1*up+local2*forward（basis+0x34/+0x40/+0x4C）还原world velocity
+  +0x14/+0x18/+0x1C；writers sub_501860:102-104初始化+1064..72、sub_44DC60:26-37
+  碰撞/局部向量调整、sub_40E340阻尼。lines58-64把+1088/1092/1096按同basis旋转写
+  world angular_velocity+0x58；writers sub_44DC60:26-38以碰撞向量a2与basis点积写
+  +1088..1096并调整。
+- 数值：racer1 localvel(.41875005,.000662297,5.7306185)、localang(2.533e-7,
+  −.05956196,.006936024)；racer0 static(0,−6.01e-6,.15738228)。0x428..0x434 12B仍UNKNOWN。
+- fields182→188，covered972→996/2772B(**35.93%**)，unknown1800→1776B/racer(64.07%)，
+  total14208；gaps27；aligned449→443(341全0/11恒定非0/2 per-racer/89变)+4B
+  unaligned；new test_racer_local_velocity_fields.py；memory49；24文件51 tests OK；
+  extract269 artifacts/**7,424,410B**；dump_state --check OK。
+
+### 2. 阶段2：双路upgrade10/11清partial backlog +50 verified
+
+- `upgrade10`（低EA<0x4D0000）25条旧partial→verified，25 tests：sub_4010A0/4038A0/
+  40A2C0/40CD10/4160C0/41FDD0/432780/448520/44F0E0/4512C0/451320/453580/45FC90/
+  45FCC0/464450/46C7F0/46CF60/46FB70/46FBF0/46FC70/46FD90/472530/4731D0/4739E0/475E70。
+- `upgrade11`（高EA>=0x4D0000）25条旧partial→verified，20 tests：sub_548660/5493C0/
+  549F70/551FF0/552BD0/555410/555490/555510/534470/53B040/55F360/55F580/5720D0/
+  552C30/53E0B0/557550/579530/503F30/5192D0/557C30/572230/56E610/56E630/
+  551990/551E00。
+- 补证：寄存器/栈参/恢复、真实返回值/尾调、x87 ST0→f32、表槽/堆池/strncpy/
+  增益clamp等；无新partial（新名池耗尽）。
+- inventory **4348 verified / 1270 untouched / 751 out_of_scope**；纯partial **1268**；
+  `cargo test --workspace` **3958 passed**；本轮新测试46（+memory1）；
+  engine/assets/memory/gfx clippy无hard error。upgrade10的sub_46C7F0证据已用最新
+  snippet再次同步（入口push edx/pop edx恢复）。
+
+### 3. Round354最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 24文件51 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-353：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

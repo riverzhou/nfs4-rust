@@ -1447,3 +1447,33 @@ per-racer 2、**varies 95**，unaligned 4 B）。两份 golden 再生并通过 `
 refresh **269 artifacts / 7,421,657 B**（state +30384 B）；余额 BIN
 `build/recon/agent_round353/racer_remaining_unknown.bin`（NFS4RUC2，14,432 B，
 SHA ec61a681…），报告 `build/recon/agent_round353/stage1_progress_report.md`。
+
+## 阶段 1：Racer local velocity / local angular velocity（0x434..0x448，Round 354）
+
+从 Round353 后 Racer 剩余 UNKNOWN 的 0x428..0x44C 36 B 尾部落 **6 个 f32 = 24 B/racer**，
+全部 **verified**：
+
+- `0x434/0x438/0x43C local_velocity_right/up/forward f32`：`sub_40E340`
+  lines45-59 将 `*(float*)(racer+1076/1080/1084)` 作为 handling-frame 局部速度
+  三分量，按 `local0*right + local1*up + local2*forward`（basis fields at
+  +0x34/+0x40/+0x4C）还原写入 world velocity +0x14/+0x18/+0x1C；
+  writers `sub_501860:102-104` 初始化 +1064..1072、`sub_44DC60:26-37` 做碰撞/
+  局部向量调整、`sub_40E340` 做逐步阻尼。pairfinal racer1=(0.4187500,0.0006623,
+  5.7306185)，racer0=(0, -6e-6, 0.1573823)。
+- `0x440/0x444/0x448 local_angular_velocity_right/up/forward f32`：`sub_40E340`
+  lines58-64 将 `*(float*)(racer+1088/1092/1096)` 按同一 basis 旋转写入
+  world angular_velocity `v7[22..24]=+0x58`，即局部角速度三分量；writers
+  `sub_44DC60:26-38` 取碰撞向量 a2 与 basis 的 dot 到 +1088..1096 并调整，
+  `sub_501860` 清零/更新。pairfinal racer1=(2.53e-7,-0.0595620,0.0069360)。
+- 尾部剩余 `0x428..0x434` 12 B 仍 UNKNOWN（0x428/0x430 小量、0x42c=0，与
+  `sub_44DC60` 碰撞向量条件相关但未命名）。
+
+覆盖变化：Racer fields 182→**188**，covered 972→**996 B/racer（35.93%）**，
+unknown 1800→**1776 B/racer（64.07%）**，gaps 仍 **27**（0x428..0x44C 缩成
+0x428..0x434 12 B），aligned words 449→**443**（zero 341、constant-nonzero 11、
+per-racer 2、**varies 89**，unaligned 4 B）。两份 golden 再生并通过 `--check`；
+`cargo test -p nfs4-memory` **49 passed**；新增
+`tools/memory_recon/test_racer_local_velocity_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,424,410 B**（state +2753 B）；余额 BIN
+`build/recon/agent_round354/racer_remaining_unknown.bin`（NFS4RUC2，14,240 B，
+SHA 71407e20…），报告 `build/recon/agent_round354/stage1_progress_report.md`。

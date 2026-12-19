@@ -1373,6 +1373,48 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x4c: slot +0x4c i32 is fallback code (a7[19] tested by sub_4E2960; record0 racer0=0)"
+      - name: local_velocity_right
+        offset: 0x434
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_40E340 lines 45-59 reads *(float*)(racer+1076/1080/1084) and reconstructs world velocity at +0x14/+0x18/+0x1C as local0*right.x + local1*up.x + local2*forward.x (racing basis fields at +0x34/+0x40/+0x4C), i.e. these three fields are the right/up/forward components of linear velocity in the handling frame. Writers: sub_501860 lines102-104 initializes +1064..+1072 and later lines; sub_44DC60:26-37 transforms/collision-adjusts +1088..1096 (and reads +1072/+1064); sub_40E340 damps them each step. pairfinal racer1=0.4187500 (handling-frame dot of current velocity is 0.385, slight update lag); racer0=0.0."
+
+      - name: local_velocity_up
+        offset: 0x438
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "same sub_40E340 lines45-59 local-velocity vector (second component, handling_frame_up): world velocity = 1076*right +1080*up +1084*forward; this slot +0x438 (1080) is the up component. pairfinal racer1=0.00066, racer2=0.00012, racer3=0.00869 (near vertical speed); racer0=0 due static."
+
+      - name: local_velocity_forward
+        offset: 0x43C
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "same sub_40E340 lines45-59 local-velocity vector (third component, handling_frame_forward): slot +0x43C (1084) is the forward component; pairfinal racer1=5.73062 vs current speed_mps 5.69304 (snapshot written before the last velocity update). Also read by sub_401810:13 as >0.0 sign test (dword_5CB414) and damped in sub_40E340 lines25-39."
+
+      - name: local_angular_velocity_right
+        offset: 0x440
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_40E340 lines 58-64 reads v7[272..274]=*(float*)(racer+1088/1092/1096) (0x440/0x444/0x448) and writes v7[22..24] = angular_velocity at +0x58 as v7[272]*basis.col0 + v7[273]*basis.col1 + v7[274]*basis.col2; so 0x440..0x448 are the right/up/forward local angular velocity components. Writers sub_44DC60:26-38 copies dot products of collision vector a2 with racer basis (right+0x34, up+0x40, forward+0x4C) into +1088..1096 and adjusts; sub_501860 zeroes/updates. pairfinal racer1=2.53e-7 (right component)."
+
+      - name: local_angular_velocity_up
+        offset: 0x444
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "same sub_40E340 lines58-64 local-angular-velocity vector (second component, handling_frame_up); slot +0x444 (1092) rotated into angular_velocity.y. Writer sub_44DC60:27,32,38. pairfinal racer1=-0.05956 vs current world angular_velocity.y=-0.05677 (snapshot lag)."
+
+      - name: local_angular_velocity_forward
+        offset: 0x448
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "same sub_40E340 lines58-64 local-angular-velocity vector (third component, handling_frame_forward); slot +0x448 (1096) rotated into angular_velocity.z. Writer sub_44DC60:28-38. pairfinal racer1=0.00694; racer2=-0.00014; racer3=0.00532."
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

@@ -853,11 +853,17 @@
           64.95211791992188
         ],
         "lateral_offset": -2.498734712600708,
+        "local_angular_velocity_forward": -7.579660857293113e-12,
+        "local_angular_velocity_right": 2.3418766925686896e-17,
+        "local_angular_velocity_up": -7.468355794904014e-11,
         "local_road_normal": [
           -3.725290298461914e-9,
           0.9999191761016846,
           -0.00003819912672042847
         ],
+        "local_velocity_forward": 0.1573822796344757,
+        "local_velocity_right": 0.0,
+        "local_velocity_up": -6.010290235280991e-6,
         "mass": 1625.0,
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
@@ -1181,11 +1187,17 @@
           51.84956359863281
         ],
         "lateral_offset": 2.4314799308776855,
+        "local_angular_velocity_forward": 0.006936023943126202,
+        "local_angular_velocity_right": 2.5333457642773283e-7,
+        "local_angular_velocity_up": -0.05956196039915085,
         "local_road_normal": [
           0.018470533192157745,
           0.9997069239616394,
           -0.0014523714780807495
         ],
+        "local_velocity_forward": 5.730618476867676,
+        "local_velocity_right": 0.4187500476837158,
+        "local_velocity_up": 0.0006622970104217529,
         "mass": 1350.0,
         "orientation_accumulator": 0.02589079737663269,
         "orientation_renorm_timer": 213,
@@ -1509,11 +1521,17 @@
           47.92487716674805
         ],
         "lateral_offset": -2.4740138053894043,
+        "local_angular_velocity_forward": -0.0001418852189090103,
+        "local_angular_velocity_right": 1.4507992140977422e-8,
+        "local_angular_velocity_up": 0.0012190965935587883,
         "local_road_normal": [
           -0.0028449594974517822,
           0.9999154806137085,
           -0.000037942081689834595
         ],
+        "local_velocity_forward": 4.7774176597595215,
+        "local_velocity_right": -0.006369113922119141,
+        "local_velocity_up": 0.00012277066707611084,
         "mass": 1690.0,
         "orientation_accumulator": 0.004039925988763571,
         "orientation_renorm_timer": 218,
@@ -1837,11 +1855,17 @@
           35.75318908691406
         ],
         "lateral_offset": 2.4446797370910645,
+        "local_angular_velocity_forward": 0.005316528957337141,
+        "local_angular_velocity_right": 5.789986971649341e-6,
+        "local_angular_velocity_up": -0.0571899339556694,
         "local_road_normal": [
           0.01365824043750763,
           0.9998247623443604,
           -0.0010268427431583405
         ],
+        "local_velocity_forward": 4.9559855461120605,
+        "local_velocity_right": 0.34370946884155273,
+        "local_velocity_up": 0.008693002164363861,
         "mass": 1625.0,
         "orientation_accumulator": 0.023846251890063286,
         "orientation_renorm_timer": 213,
@@ -2165,11 +2189,17 @@
           31.460678100585938
         ],
         "lateral_offset": -2.4620144367218018,
+        "local_angular_velocity_forward": -0.00022877375886309892,
+        "local_angular_velocity_right": -1.3998062513564946e-6,
+        "local_angular_velocity_up": 0.0031280743423849344,
         "local_road_normal": [
           -0.002566389739513397,
           0.999890923500061,
           -0.0000361371785402298
         ],
+        "local_velocity_forward": 5.484193801879883,
+        "local_velocity_right": -0.014940500259399414,
+        "local_velocity_up": 0.054649874567985535,
         "mass": 1500.0,
         "orientation_accumulator": 0.005691764410585165,
         "orientation_renorm_timer": 213,
@@ -2493,11 +2523,17 @@
           19.405601501464844
         ],
         "lateral_offset": 2.466628313064575,
+        "local_angular_velocity_forward": 0.0031822903547436,
+        "local_angular_velocity_right": -6.533954888254812e-8,
+        "local_angular_velocity_up": -0.05987609922885895,
         "local_road_normal": [
           0.006625045090913773,
           0.9998657703399658,
           -0.0004238933324813843
         ],
+        "local_velocity_forward": 4.16291618347168,
+        "local_velocity_right": 0.2570509910583496,
+        "local_velocity_up": -0.0007467269897460938,
         "mass": 1795.0,
         "orientation_accumulator": 0.020064136013388634,
         "orientation_renorm_timer": 213,
@@ -2821,11 +2857,17 @@
           14.756340026855469
         ],
         "lateral_offset": -2.4766645431518555,
+        "local_angular_velocity_forward": -0.00004967523636878468,
+        "local_angular_velocity_right": 8.394080097673395e-9,
+        "local_angular_velocity_up": 0.001588734332472086,
         "local_road_normal": [
           -0.0007226355373859406,
           0.9998784065246582,
           -6.258487701416016e-7
         ],
+        "local_velocity_forward": 4.391442775726318,
+        "local_velocity_right": -0.002397298812866211,
+        "local_velocity_up": 0.00004830211400985718,
         "mass": 1625.0,
         "orientation_accumulator": 0.0037122946232557297,
         "orientation_renorm_timer": 220,
@@ -3149,11 +3191,17 @@
           1.9412710666656494
         ],
         "lateral_offset": 2.651548147201538,
+        "local_angular_velocity_forward": 0.0006632942240685225,
+        "local_angular_velocity_right": -6.208944341778988e-6,
+        "local_angular_velocity_up": -0.059054818004369736,
         "local_road_normal": [
           0.001395555678755045,
           0.9998809099197388,
           -0.00007929466664791107
         ],
+        "local_velocity_forward": 3.64493989944458,
+        "local_velocity_right": 0.10691618919372559,
+        "local_velocity_up": -0.2910004258155823,
         "mass": 1690.0,
         "orientation_accumulator": 0.019858742132782936,
         "orientation_renorm_timer": 215,

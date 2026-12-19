@@ -1230,6 +1230,19 @@
 | `sub_54BE00` | v1=sub54BDA0：0→0；≤1→(bswap(d2)>>16)+4；2→bswap(d12)；其它→0 | `retail_state_ops146.rs::sub_54be00` + `scan_selection_and_byte_accessors_match_decompile` | v0→0；v1=1/d2=11223344→4437；v2/d12=11223344→44332211；v3→0 | verified |
 | `sub_54C190` | v1=sub54BDA0：0→0；≤1→bswap(d4)>>16；2→bswap(d8)；其它→0 | `retail_state_ops146.rs::sub_54c190` + `scan_selection_and_byte_accessors_match_decompile` | v1=1/d4=11223344→4433；v2/d8=11223344→44332211；v3→0 | verified |
 | `sub_41E570` | v4=B.x−A.x,v3=B.z−A.z；返回sub_547250(v4,v3)即atan2(v4,v3)*scale | `retail_state_ops146.rs::sub_41e570` + `state_resets_callback_chain_and_angle_wrapper_match_decompile` | (0,0)→(1,1)得0.12500001170879804；(0,0)→(0,−1)得0.5000000468351922 | verified |
+| `sub_4534F0` | v2=float(sub_451C30)；v2<dump dbl0.33→0；<dbl0.67→1；否则2 | `retail_state_ops147.rs::sub_4534f0` + `threshold_and_fraction_helpers_match_decompile` | v0.32→0；0.33→1；0.66→1；0.67→2 | verified |
+| `sub_4217C0` | v2=sub_5474D8派生u32；rem=v2%divisor写dword5CEBB8，5CEBBC=0；返回quotient | `retail_state_ops147.rs::sub_4217c0` + `threshold_and_fraction_helpers_match_decompile` | v2=100/divisor7→quot14,rem2,5CEBBC0 | verified |
+| `sub_486CE0` | v=double(sub_4BC7E0)；global=return=trunc(v*100.0)写dword7C470C | `retail_state_ops147.rs::sub_486ce0` + `threshold_and_fraction_helpers_match_decompile` | v2.5→250 | verified |
+| `sub_486D10` | 同上但写dword7C4708 | `retail_state_ops147.rs::sub_486d10` + `threshold_and_fraction_helpers_match_decompile` | v−1.25→−125 | verified |
+| `sub_486D40` | 同上但写dword7C4710 | `retail_state_ops147.rs::sub_486d40` + `threshold_and_fraction_helpers_match_decompile` | v0.07→7 | verified |
+| `sub_470430` | enabled(dword729284==0)→v=f64(float sub_4BC7E0)*127.0截int写dword7C3CF0 | `retail_state_ops147.rs::sub_470430` + `gated_scaled_state_and_field_copies_match_decompile` | disabled v2.5→global9；enabled2.5→317 | verified |
+| `sub_470470` | v=f64(float sub_4BC7E0)*127.0截int写dword7C3CFC | `retail_state_ops147.rs::sub_470470` + `gated_scaled_state_and_field_copies_match_decompile` | v−2.5→−317 | verified |
+| `sub_470560` | v=f64(float sub_4BC7E0)*127.0截int写dword7C3D08 | `retail_state_ops147.rs::sub_470560` + `gated_scaled_state_and_field_copies_match_decompile` | v1.0→127 | verified |
+| `sub_487B20` | bits=f32(v+0.75)；若bits!=dword7C3D60→dword7C3D60=dword7274F4=bits | `retail_state_ops147.rs::sub_487b20` + `gated_scaled_state_and_field_copies_match_decompile` | v1.0→bits=1.75f32；再次相同不改d4f4=9 | verified |
+| `sub_48D8B0` | dword7C4BEC==1选first否则second；v2[18]=f32(v*3.0+1.0)；返回选择bool（原返回指针） | `retail_state_ops147.rs::sub_48d8b0` + `gated_scaled_state_and_field_copies_match_decompile` | selector1/v2.0→first=true,field18=7.0；selector0→false,7.0 | verified |
+| `sub_5464B0` | wait_result v5在0≤v5<a1→返回handles[v5]，否则0 | `retail_state_ops147.rs::sub_5464b0` + `gated_scaled_state_and_field_copies_match_decompile` | a1=3/[11,22,33]/res1→22；res3→0；res−1→0 | verified |
+| `sub_4A6160` | a1[20]=a1[6],a1[19]=a1[7],a1[22]=a1[49],a1[21]=a1[48]+v4；返回0 | `retail_state_ops147.rs::sub_4a6160` + `gated_scaled_state_and_field_copies_match_decompile` | arr6=6/7=7/48=48/49=49/v4=5→fields19=7,20=6,21=53,22=49；arr0保持9 | verified |
+| `sub_4A8020` | callback outputs v5,v4；a1[20]=a1[6],a1[19]=a1[7],a1[21]=v5,a1[22]=v4；返回0 | `retail_state_ops147.rs::sub_4a8020` + `gated_scaled_state_and_field_copies_match_decompile` | arr6=6/7=7/v5=55/v4=66→fields19=7,20=6,21=55,22=66；arr0保持9 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

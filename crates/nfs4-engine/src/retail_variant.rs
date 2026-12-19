@@ -61,6 +61,51 @@ pub const SCENE_TEXTURE_HANDLE_STATE: u32 = 1;
 /// THRASH `Z_WRITE_ENABLE` / state 106 (`0x6A`), the in-race alias of state 57.
 pub const SCENE_Z_WRITE_STATE: u32 = 0x6A;
 
+/// Journal scene constant states (`drawlist.json` draws 100..=6988, all 6889
+/// draws): key 2 cull=0, 3 material=0xffa0a0c8, 4 z-enable=1, 6 shading=1,
+/// 7 filter=1, 10 alpha-blend=2, 13 address=0, 14 fog density=255,
+/// 15 fog colour=0xff9696c8, 21 fog enable=1, 37=0.  Apply these once before
+/// the scene's fog setup, because setting 14/15/21 triggers the driver's
+/// `apply_fog` and must precede the engine's explicit `set_fog` call.
+pub const SCENE_COMMON_STATES: &[(u32, u32)] = &[
+    (2, 0),
+    (3, 0xffa0_a0c8),
+    (4, 1),
+    (6, 1),
+    (7, 1),
+    (10, 2),
+    (13, 0),
+    (14, 255),
+    (15, 0xff96_96c8),
+    (21, 1),
+    (37, 0),
+];
+
+/// Subset safe to re-apply before each rival pass (no fog-state side effect):
+/// used after the scene loop because other draw paths may have changed the
+/// blend/depth state.  Fog keys 14/15/21 stay at the values set before the
+/// engine's `set_fog` call.
+pub const SCENE_DRAW_STATES: &[(u32, u32)] = &[
+    (2, 0),
+    (3, 0xffa0_a0c8),
+    (4, 1),
+    (6, 1),
+    (7, 1),
+    (10, 2),
+    (13, 0),
+    (37, 0),
+];
+
+/// Journal-process-specific handle/lambda values which are only meaningful
+/// for numeric state reconciliation with the pairfinal capture.  Applied only
+/// when `NFS4_HILLS_JOURNAL_STATE` is on.
+pub const SCENE_JOURNAL_RUNTIME_STATES: &[(u32, u32)] =
+    &[(18, 0), (19, 0x005c_8e58), (25, 0x0026_0594)];
+
+/// THRASH `ALPHABLEND_ENABLE` (10) and `ALPHA_BLEND_PRESET` (104/0x68).
+pub const SCENE_ALPHA_BLEND_STATE: u32 = 10;
+pub const SCENE_BLEND_PRESET_STATE: u32 = 104;
+
 /// HILLS `pairfinal` journal runtime texture-cache slot for an FRD/FSH content
 /// index (the `<content>` in the engine's `tr:<content>` batch key).
 ///
@@ -73,6 +118,19 @@ pub const SCENE_Z_WRITE_STATE: u32 = 0x6A;
 /// (178/191) still follow the same load order.  This is a capture/cache-order
 /// rule, not a general track-independent slot assignment.
 pub fn hills_journal_slot_for_fsh_content(content: u32) -> Option<u32> {
+    // The engine's texture_names keeps every FSH directory entry, including
+    // the four `misc[0]==64 "d>"` duplicates at 77/127/128/131.  Those entries
+    // are not loaded into the retail runtime cache; the preceding normal entry
+    // with the same name (76/125/126/130) is what the journal slot contains.
+    // In particular `tr:127` (SS50) -> slot 169 and `tr:131` (SSMX) -> 172;
+    // both occur in the Round-315 engine scene batches.
+    let content = match content {
+        77 => 76,
+        127 => 125,
+        128 => 126,
+        131 => 130,
+        other => other,
+    };
     if !(9..=155).contains(&content) || FRD_TEXTURE_SKIPS.contains(&content) {
         return None;
     }
@@ -83,11 +141,14 @@ pub fn hills_journal_slot_for_fsh_content(content: u32) -> Option<u32> {
     Some(54 + (content - 9) - skipped)
 }
 
-/// HILLS `pairfinal` journal runtime slot for an engine scene batch texture
-/// key.  `tr:<content>` goes through the TR0 cache order above; the procedural
-/// marking/shadow layers are deliberately named after their journal runtime
-/// slots (`slot1`, `slot7`, `slot11`).  Returns `None` outside this capture's
-/// verified key set.
+/// HILLS `pairfinal` journal runtime slot for an engine scene/rival batch
+/// texture key.  `tr:<content>` goes through the TR0 cache order above; the
+/// procedural marking/shadow layers are deliberately named after their journal
+/// runtime slots (`slot1`, `slot7`, `slot11`); the seven rival livery batches
+/// are `rival<i>:<page>` → 209+i; the shared second pass is `runtime:206` and
+/// the number-plate atlas is `runtime:216`.  `slot<N>` (TSV identity names)
+/// is accepted for the same runtime slots.  Returns `None` outside this
+/// capture's verified key set.
 pub fn hills_journal_slot_for_scene_texture(texture: &str) -> Option<u32> {
     if let Some(content) = texture.strip_prefix("tr:") {
         return content
@@ -95,10 +156,23 @@ pub fn hills_journal_slot_for_scene_texture(texture: &str) -> Option<u32> {
             .ok()
             .and_then(hills_journal_slot_for_fsh_content);
     }
+    if let Some(rest) = texture.strip_prefix("slot") {
+        if let Ok(slot) = rest.parse::<u32>() {
+            if (1..=216).contains(&slot) && matches!(slot, 1 | 7 | 11 | 16 | 21 | 206 | 209..=216) {
+                return Some(slot);
+            }
+        }
+    }
+    if let Some(rest) = texture.strip_prefix("rival") {
+        if let Some(idx) = rest.split(':').next().and_then(|s| s.parse::<usize>().ok()) {
+            if idx < 7 {
+                return Some(209 + idx as u32);
+            }
+        }
+    }
     match texture {
-        "slot1" => Some(1),
-        "slot7" => Some(7),
-        "slot11" => Some(11),
+        "runtime:206" => Some(206),
+        "runtime:216" => Some(216),
         _ => None,
     }
 }
@@ -108,18 +182,25 @@ pub fn hills_journal_key1_for_scene_texture(texture: &str) -> Option<u32> {
     hills_journal_slot_for_scene_texture(texture).and_then(texture_stage_key1)
 }
 
-/// Scene-batch `Z_WRITE_ENABLE` (key 106) measured in the journal: every
-/// FSH-content batch (`tr:*`) has 1; the procedural marking/shadow layers
-/// (`slot1`, `slot7`, `slot11`) have 0.  Unknown keys return `None` so a caller
-/// leaves the driver state untouched.
+/// Scene/rival batch `Z_WRITE_ENABLE` (key 106) measured in the journal:
+/// FSH-content batches (`tr:*`) and all seven rival batches, the 206 pass and
+/// the 216 plate have 1; procedural marking/shadow layers (`slot1`, `slot7`,
+/// `slot11`) and tail slots 16/21 have 0.  Unknown keys return `None` so a
+/// caller leaves the driver state untouched.
 pub fn scene_texture_key106(texture: &str) -> Option<u32> {
-    if matches!(texture, "slot1" | "slot7" | "slot11") {
-        Some(0)
-    } else if texture.starts_with("tr:") {
-        Some(1)
-    } else {
-        None
+    if texture.starts_with("tr:") {
+        return Some(1);
     }
+    let slot = hills_journal_slot_for_scene_texture(texture)?;
+    Some(u32::from(!matches!(slot, 1 | 7 | 11 | 16 | 21)))
+}
+
+/// Scene/rival batch blend preset (state 104/0x68): journal scene draws have
+/// 0 everywhere except slot 206 (`key104=1`) and the tail HUD-adjacent slots
+/// 16/21 (`key104=1`); the 216 plate and rival main passes are 0.
+pub fn scene_texture_key104(texture: &str) -> Option<u32> {
+    let slot = hills_journal_slot_for_scene_texture(texture)?;
+    Some(u32::from(matches!(slot, 16 | 21 | 206)))
 }
 
 #[cfg(test)]
@@ -246,16 +327,31 @@ mod tests {
         for (content, slot) in verified {
             assert_eq!(hills_journal_slot_for_fsh_content(content), Some(slot));
         }
-        // The four "d>" entries are skipped by the runtime cache and the
-        // mapping is a bijection onto the 143 track slots 54..=196.
-        for skipped in FRD_TEXTURE_SKIPS {
-            assert_eq!(hills_journal_slot_for_fsh_content(skipped), None);
-        }
+        // The canonical TR0 content indices (excluding the four "d>" entries)
+        // map bijectively onto the 143 track slots 54..=196.
         let mut slots: Vec<u32> = (9..=155)
+            .filter(|c| !FRD_TEXTURE_SKIPS.contains(c))
             .filter_map(hills_journal_slot_for_fsh_content)
             .collect();
         slots.sort_unstable();
         assert_eq!(slots, (54..=196).collect::<Vec<_>>());
+        // The engine `tr:<index>` keys for the four text-attachment duplicates
+        // alias the preceding normal entry with the same name.
+        for skipped in FRD_TEXTURE_SKIPS {
+            let canonical = match skipped {
+                77 => 76,
+                127 => 125,
+                128 => 126,
+                131 => 130,
+                _ => unreachable!(),
+            };
+            assert_eq!(
+                hills_journal_slot_for_fsh_content(skipped),
+                hills_journal_slot_for_fsh_content(canonical)
+            );
+        }
+        assert_eq!(hills_journal_slot_for_fsh_content(127), Some(169));
+        assert_eq!(hills_journal_slot_for_fsh_content(131), Some(172));
         // Boundary contents outside the TR0 track-texture range are not mapped.
         assert_eq!(hills_journal_slot_for_fsh_content(8), None);
         assert_eq!(hills_journal_slot_for_fsh_content(156), None);
@@ -293,10 +389,86 @@ mod tests {
             assert_eq!(scene_texture_key106(texture), Some(key106), "{texture}");
         }
         assert_eq!(scene_texture_key106("checker"), None);
-        assert_eq!(hills_journal_slot_for_scene_texture("tr:77"), None);
+        assert_eq!(hills_journal_slot_for_scene_texture("tr:77"), Some(121));
+        assert_eq!(hills_journal_slot_for_scene_texture("tr:127"), Some(169));
+        assert_eq!(hills_journal_slot_for_scene_texture("tr:131"), Some(172));
         assert_eq!(hills_journal_key1_for_scene_texture("tr:151"), Some(0x10C1));
         assert_eq!(SCENE_TEXTURE_HANDLE_STATE, 1);
         assert_eq!(SCENE_Z_WRITE_STATE, 0x6A);
         assert_eq!(SCENE_Z_WRITE_STATE, 106);
+    }
+
+    #[test]
+    fn rival_runtime_slots_map_to_journal_handles_and_state() {
+        // Round-311/315 journal state tables 64..72: slot 206 -> 0x10CF,
+        // plate 216 -> 0x10D9, rival main slots 209..215 -> 0x10D2..0x10D8.
+        for (texture, slot, key1, key104) in [
+            ("runtime:206", 206, 0x10CF, 1),
+            ("runtime:216", 216, 0x10D9, 0),
+            ("rival0:0", 209, 0x10D2, 0),
+            ("rival1:0", 210, 0x10D3, 0),
+            ("rival2:0", 211, 0x10D4, 0),
+            ("rival3:0", 212, 0x10D5, 0),
+            ("rival4:0", 213, 0x10D6, 0),
+            ("rival5:0", 214, 0x10D7, 0),
+            ("rival6:0", 215, 0x10D8, 0),
+            ("slot206", 206, 0x10CF, 1),
+            ("slot209", 209, 0x10D2, 0),
+            ("slot215", 215, 0x10D8, 0),
+            ("slot216", 216, 0x10D9, 0),
+        ] {
+            assert_eq!(
+                hills_journal_slot_for_scene_texture(texture),
+                Some(slot),
+                "{texture}"
+            );
+            assert_eq!(
+                hills_journal_key1_for_scene_texture(texture),
+                Some(key1),
+                "{texture}"
+            );
+            assert_eq!(scene_texture_key106(texture), Some(1), "{texture}");
+            assert_eq!(scene_texture_key104(texture), Some(key104), "{texture}");
+        }
+        // Tail slots 16/21 are 0 for key106 and 1 for key104; markings are
+        // 0/0.  This captures the complete per-slot scene state classes.
+        for (texture, key106, key104) in [
+            ("slot1", 0, 0),
+            ("slot7", 0, 0),
+            ("slot11", 0, 0),
+            ("slot16", 0, 1),
+            ("slot21", 0, 1),
+            ("tr:78", 1, 0),
+            ("tr:151", 1, 0),
+        ] {
+            assert_eq!(scene_texture_key106(texture), Some(key106), "{texture}");
+            assert_eq!(scene_texture_key104(texture), Some(key104), "{texture}");
+        }
+        assert_eq!(hills_journal_slot_for_scene_texture("rival7:0"), None);
+        assert_eq!(hills_journal_slot_for_scene_texture("runtime:205"), None);
+    }
+
+    #[test]
+    fn scene_common_states_match_journal_scene_snapshot() {
+        let expect = [
+            (2, 0),
+            (3, 0xffa0_a0c8),
+            (4, 1),
+            (6, 1),
+            (7, 1),
+            (10, 2),
+            (13, 0),
+            (14, 255),
+            (15, 0xff96_96c8),
+            (21, 1),
+            (37, 0),
+        ];
+        assert_eq!(SCENE_COMMON_STATES, expect);
+        assert_eq!(
+            SCENE_JOURNAL_RUNTIME_STATES,
+            [(18, 0), (19, 0x005c_8e58), (25, 0x0026_0594)]
+        );
+        assert_eq!(SCENE_ALPHA_BLEND_STATE, 10);
+        assert_eq!(SCENE_BLEND_PRESET_STATE, 104);
     }
 }

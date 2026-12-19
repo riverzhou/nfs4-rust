@@ -5,16 +5,16 @@ Reads the JSON produced by tools/memory_recon/rvx_dense_audit.py (by default
 build/recon/dense_audit_results.json) and asserts the 240x136 grid
 `interior_scene` view (3840x2160, interior y=[120,2040), scene draws 100..6988):
 
-  --mode target      Stage-4 exit target (unchanged; currently FAIL on Round-314 data):
+  --mode target      Stage-4 exit target (unchanged; currently FAIL on Round-315 data):
                        counts.both >= 25401, engine_only == 0, journal_only == 0,
                        neither <= 3399, coverage_agreement >= 1.0,
                        pair_bad == 0, z mean <= 0.001, z max <= 0.010,
                        rhw mean <= 0.001, rhw max <= 0.0125
-  --mode regression  Round-314 safety anti-regression baseline (currently PASS):
-                       counts.both >= 25400, engine_only == 0, journal_only <= 1,
-                       neither <= 3399, coverage_agreement >= 0.99996,
-                       pair_bad <= 3, z mean <= 0.0004, z max <= 0.0110,
-                       rhw mean <= 0.0005, rhw max <= 0.0140
+  --mode regression  Round-315 safety anti-regression baseline (currently PASS):
+                       counts.both >= 25401, engine_only == 0, journal_only == 0,
+                       neither <= 3399, coverage_agreement >= 1.0,
+                       pair_bad <= 2, z mean <= 0.000007, z max <= 0.0090,
+                       rhw mean <= 0.000009, rhw max <= 0.0113
 
 Every threshold check prints actual / threshold / gap. Integrity checks (grid
 shape, counts sum, stat counts, agreement recomputation, 4K dump header) also
@@ -82,19 +82,19 @@ THRESHOLD_SPECS = {
         _check("rhw_max", "rhw max (both_rhw_abs_diff.max)", "<=", 0.0125, "float"),
     ],
     "regression": [
-        # Round-314 safety boundary: allow the small coverage boundary shift
-        # (one journal-only point, agreement .9999652778, pair_bad 3) while the
-        # old z/rhw thresholds remain deliberately loose regression guards.
-        _check("both", "counts.both", ">=", 25400, "int"),
+        # Round-315 safety boundary: coverage is back to both>=25401 /
+        # journal_only==0 / agreement==1.0; pair_bad and the z/rhw mean/max
+        # guards are tightened close to the current measured residuals.
+        _check("both", "counts.both", ">=", 25401, "int"),
         _check("engine_only", "counts.engine_only", "==", 0, "int"),
-        _check("journal_only", "counts.journal_only", "<=", 1, "int"),
+        _check("journal_only", "counts.journal_only", "==", 0, "int"),
         _check("neither", "counts.neither", "<=", 3399, "int"),
-        _check("agreement", "coverage_agreement", ">=", 0.99996, "float"),
-        _check("pair_bad", "pair_bad (top_pair.mismatch)", "<=", 3, "int"),
-        _check("z_mean", "z mean (both_z_abs_diff.mean)", "<=", 0.0004, "float"),
-        _check("z_max", "z max (both_z_abs_diff.max)", "<=", 0.0110, "float"),
-        _check("rhw_mean", "rhw mean (both_rhw_abs_diff.mean)", "<=", 0.0005, "float"),
-        _check("rhw_max", "rhw max (both_rhw_abs_diff.max)", "<=", 0.0140, "float"),
+        _check("agreement", "coverage_agreement", ">=", 1.0, "float"),
+        _check("pair_bad", "pair_bad (top_pair.mismatch)", "<=", 2, "int"),
+        _check("z_mean", "z mean (both_z_abs_diff.mean)", "<=", 0.000007, "float"),
+        _check("z_max", "z max (both_z_abs_diff.max)", "<=", 0.0090, "float"),
+        _check("rhw_mean", "rhw mean (both_rhw_abs_diff.mean)", "<=", 0.000009, "float"),
+        _check("rhw_max", "rhw max (both_rhw_abs_diff.max)", "<=", 0.0113, "float"),
     ],
 }
 
@@ -833,7 +833,7 @@ def main(argv=None) -> int:
         choices=tuple(THRESHOLD_SPECS),
         default="target",
         help=(
-            "target = Stage-4 exit thresholds; regression = Round-314 safety "
+            "target = Stage-4 exit thresholds; regression = Round-315 safety "
             "baseline (default: target)"
         ),
     )

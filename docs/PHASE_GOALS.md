@@ -97,10 +97,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，2321 个 `verified`，3297 个 `untouched`；很多 category 仍是
+  `out_of_scope`，2420 个 `verified`，3198 个 `untouched`；很多 category 仍是
   unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **2321** 个
-  verified 函数 + 229 条纯 partial 记录；3297 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **2420** 个
+  verified 函数 + 280 条纯 partial 记录；3198 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”；partial 不计入 verified。
 - 任务顺序：
   1. 先把全量函数分成 lib/thunk（不作游戏对齐）、有明确语义、候选待读三档；
@@ -325,10 +325,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**2321 verified /
-   3297 untouched / 751 out_of_scope**；Round 314 三批 batch182 36 + batch183 48 +
-   batch184 44 = **+128 verified / +25 partial**；Round307–313 的 batch159..181
-   +829 verified 仍计入）；继续逐批升级。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**2420 verified /
+   3198 untouched / 751 out_of_scope**；Round 315 三批 batch185 39 + batch186 38 +
+   batch187 22 = **+99 verified / +51 partial**；Round307–314 的 batch159..184
+   +957 verified 仍计入）；继续逐批升级。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -357,21 +357,28 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    继续对齐天空几何/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
-   与台账 status 一致）；当前通过（2321 verified / 3297 untouched / 751 out_of_scope）。
-9. **P4-engine**：Round 307 主点 → … → **Round 314**：
-   - **HILLS_VIEW_DELTA**：早期80行实测row centres是用state.json相机反投影的；journal实际对应gstate相机，位置差(−.092865,+.0135746,+.0672226)m；
-     将delta加到HILLS row centers（row_center/row_center_for_markings）；② `row_center` HILLS改recurrence（不再t=.522），与delta合用后z大降；
-     ③ harmonic改10-term parity-modulated K2 fit（83行=80实测+3递推，residual mean.775mm/max3.03mm）；④shadow HILLS lift→.0750，补5 narrow shadow quads
-     (k2..6, nodes1074/77/80/83/86, lanes+2.5/-2.5/+2.5/-2.5/+2.75, lat lane±1, UV0..1)，lib take(2)→take(7)。
-   - **final dense240×136**：both25400/eonly0/jonly1/neither3399、agreement .9999652778、pair_bad **39→3**，z **.0000131/.002740**，rhw **.0000163/.003425**。
-     zmean/zmax/rhwmean/rhwmax已达标；剩余：1 journal_only at(2072,992.647) journal ZR01 draw1430 quad1082右边界（engine预测整片y偏+.055px，点margin .057px）；
-     3 bad：3688,1294.41 MARK1→SHDD（engine MARK1 underdraw dz.00274）；1720,1151.47 ZR01→MARK1（engine slot1多盖 .00140）；
-     2648,1151.47 MARK11→slot209（shadow存在仅差2.7e-6排序/共面dz2.4e-5）。
-   - sparse：**252/0/0/36 agree1.0，top pairs252/252**，z .000013/.000071、rhw .000016/.000090；22/22 PASS。
-   - **target dense gate仍FAIL4项**：both25400<25401（-1）、jonly1、agreement-.0000347、pair_bad3；z/rhw各项已PASS。regression基线已更新Round314（both>=25400/jonly<=1/agreement>=.99996/pair_bad<=3）→PASS；26 unittest OK。
-   - runtime fidelity：tint反编译链+活C12内存表重放低alpha100% pixel-exact，overall pixel-exact92.9–99.6%/mean abs .15-.51；alpha255彩色464像素分支仍UNKNOWN，未接Rust。206UV仍UNKNOWN；210/209 part歧义仍UNKNOWN。
-   - 阶段1剩余UNKNOWN审计：CameraPose gap188B全部值有来源/0B可证padding；RacerInfo0x24/0x30跨9快照全0；非零模拟轴输入/活跃AI仍无正例（见round314 object报告）。
-   - 下一步：修1边界点+3bad（期望原版row生成器/IDA线索或更精确delta/row）；target全部PASS后才做同帧Vulkan present最终对照；**阶段4未过门，阶段5关闭**。
+   与台账 status 一致）；当前通过（2420 verified / 3198 untouched / 751 out_of_scope）。
+9. **P4-engine**：Round 307 主点 → … → **Round 315**：
+   - **proper gstate反投影根因**：旧`row measurements`把dump gstate CameraPose**非正交basis**当正交用；正确应解 `M d=[xc,yc,w]`（rows=right,up,forward）。
+     proper后 rows t mean **.5000008**、recurrence residual mean **.023mm**/max **.054mm**；old+delta vs proper差mean21.4mm/max42.2mm（1081 8.1,1082 8.6,1084 9.8,1086 10.9,row0 11.4mm）。
+     删HILLS_VIEW_DELTA与旧harmonic，改4段chain anchors（even/odd×low/high，residual mean.023-.044mm）；`HILLS_MEASURED_ROWS`全换83行proper gstate诊断表。
+     ZR01_HALF_WIDTH 4.61438→**4.615198**（proper boundary lat实测±4.615198），y偏0.055px消失、quad1082 center差≤.0002px。
+   - markings：lift `.0248`→**.02440**（global sweep选最优）；保留3通道MarkChannel结构，常量都=global最优(.24655/.02440/.5/half4.615198)。
+     per-channel LSQ/slot1left/right/slot7分别拟合、定向lift/far-near扫均未优于pair2（chan pair5等）未采用。
+   - **dense240×136**：**both25401/eonly0/jonly0/neither7239 agreement1.000000**；pair_bad **2/25401**；z **.0000065892/.0089953430**；rhw **.0000081720/.0112446306**。
+     target gate **FAIL仅pair_bad2**（9/10阈值+12/12完整性）；coverage/z/rhw全部PASS。regression（Round315 tightened）PASS、26 tests OK。
+     sparse24×14：252/0/0/36 agree1.0、top pairs252/252、z .0000058/.0002003、rhw .0000072/.0002507；22/22 PASS。
+   - 剩余2点：①(3800,1850.29) journal ZR01 draw1179 z.5930128 vs engine MARK7 line6256 z.5840175（engine MARK7过近/overdraw，dz.008995）；
+     ②(3688,1294.41) journal MARK1 draw1195 z.8626072 vs engine SHDD .8653468（engine MARK1欠覆盖/underdraw，dz.00274）。
+   - GPU state（p4-state）：修复rival key106继承bug（旧scene_texture_key106对rival/runtime返回None→rival实际depth_write=false）；
+     现rival main/runtime206/216 key106=1、key104 slot206=1其余0、key10=2；扩展scene common states(key2..37等)；tr127/131→journal slots169/172 alias。
+     默认743 rows(722scene+7main+7alpha+7plate)，13374 state值0mismatch；backdropnear754 rows13572 0mismatch；sparse top key1/key106默认cull247/252(5点被backdrop cull非state错)，backdropnear252/252。
+     draw order（per rival main→206→plate vs journal plate/main互织→206）、slot206真实子集/UV仍UNKNOWN。
+   - present对账准备：`tools/memory_recon/stage4_present_compare.py`（先gate target必须PASS，非PASS无--diagnostic拒绝且不读图）
+     + `scripts/check_stage4_present.sh` +27 selftests。唯一可信oracle=build/recon/journals/pairfinal.rdc_4k.png（RenderDoc frame1455 PresentedImage15521,3840×2160,sha4cca14…）；
+     pairfinal.replay.png/gstatecheck2.mfs.live.png不是present oracle。engine纯路径=configs/state_bridge_grid.yaml、清空所有NFS4_*、仅NFS4_RETAIL_DEPTH=1、`--config ... --width3840 --height2160 --frames2 --screenshot`。
+     当前target未PASS所以**尚未执行真实present比较**、未读参考图调参；阶段5仍关闭。
+   - 下一步：用**分slot/顶点/state**精确消最后2边界（或原版生成器），之后才允许同帧Vulkan present最终对照。
 10. **P5-reference**：前四阶段过门后才开始。
 
 ### 当前状态（本轮重设时）
@@ -379,10 +386,17 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 阶段 | 状态 | 证据 |
 |---|---|---|
 | 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` **269 artifacts / 7,349,103 B**（coverage、二级对象 BIN、AgentBlock、RNG、输入链路+menu/ring、41 TEB32/线程栈、object_refs 跨对象图/UNKNOWN gaps、**vroad 1087×84B byte-exact / 20 invariants + VRoad 尾部 28B 字段语义 / 27 invariants**）；CameraPose 尾 17 字段 + RacerInfo roster_flags 入 golden（25 tests，两个 `dump_state --check` 通过）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory：**2321 verified / 3297 untouched / 751 out_of_scope**；台账另含 229 条纯 partial 记录（不计入 verified）。Round314 三个新模块新增 **128 verified / 25 partial**：`retail_align_batch182` 36/16、`183` 48/4、`184` 44/5（Round307–313 的 159..181 +829 verified 仍计入）；工作区 `cargo test --workspace` **1345 passed / 0 failed**；本轮新模块68个数值测试；多数函数仍 untouched/unknown |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory：**2420 verified / 3198 untouched / 751 out_of_scope**；台账另含 280 条纯 partial 记录（不计入 verified）。Round315 三个新模块新增 **99 verified / 51 partial**：`retail_align_batch185` 39/11、`186` 38/12、`187` 22/28（Round307–314 的 159..184 +957 verified 仍计入）；工作区 `cargo test --workspace` **1417 passed / 0 failed**；本轮新模块70个数值测试；多数函数仍 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
-| 4 引擎倒计时 vs Vulkan | **partial / 未过门** | memory replay5/5 0差。Round314：修正 row calibration 的相机坐标偏移 `HILLS_VIEW_DELTA=gstate_pos−state_pos`（measured rows由state相机反投影，应加gstate−state≈[-.0929,+.0136,+.0672]）；ZR01/road模型与markings统一到该坐标系，harmonic K2 parity 10-term仅marking层；shadow lift .075 + 补5 narrow shadow quads(nodes1074..1086) + lib take(7)。dense 240×136 **both25400/eonly0/jonly1/neither3399 agree.999965**(1点在(2072,992.647)右边界，0.057px) pair_bad **39→3**，z **.0000131/.002740**，rhw **.0000163/.003425**（z/rhw已达标）；sparse 252/0/0/36 agree1.0 **top pairs252/252**、z .000013/.000071。target gate仍FAIL4项：both -1、jonly1、agreement-.0000347、pair_bad3；target z/rhw/most检查已过。regression基线已更新Round314→PASS（26 tests OK）。tint C12表发现逐racer运行时改写（内存copy）重放低alpha100% pixel-exact；alpha255彩色分支仍UNKNOWN未接Rust。206UV/210-209歧义仍UNKNOWN。**阶段4未过门** |
+| 4 引擎倒计时 vs Vulkan | **partial / 未过门** | Round315：**proper gstate反投影**（旧反投影把非正交basis当正交；现解M d=[xc,yc,w]）→rows t=0.5000008，recurrence残差mean.023mm/max.054mm；删HILLS_VIEW_DELTA+旧harmonic，改4段chain anchors，HILLS_MEASURED_ROWS=83行proper gstate；ZR01半宽4.615198；marking lift.02440。dense240×136 **both25401/eonly0/jonly0/neither3399 agreement1.000000**，z **.00000659/.0089953**，rhw **.00000817/.0112446**，pair_bad **2**。**target gate仅pair_bad失败**（2!=0；9/10阈值+12/12完整性）；regression Round315 baseline PASS（both>=25401,jonly0,agree1,pair<=2,zmax<=.0090,rhwmax<=.0113）；26 tests OK。sparse252/0/0/36 agree1.0 top pairs252/252 z .0000058/.0002003。剩余2点：3800,1850.29 MARK7→ZR01 engine过近(z.584017 vs journalZR01.593013)；3688,1294.41 MARK1→SHDD engine欠覆盖；per-channel LSQ/lift扫未能同时消（pair5更差）→保留2。GPU state校验修复rival key106 depth_write继承错误，743 draws state0mismatch（backdropnear754 0）、sparse top state247/252默认cull（5点被cull）。present compare/prep工具已建但未执行（target未PASS）；tint alpha255彩色/206UV/210-209仍UNKNOWN。**阶段4未过门** |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 315 本轮增量（2026-12-19）
+
+- **阶段 2**：`retail_align_batch185..187` 新增 **+99 verified / +51 partial**；inventory **2420 verified / 3198 untouched / 751 out_of_scope**；`cargo test --workspace` **1417 passed**；本轮新模块70个数值测试。
+- **阶段 3**：policy通过（2420 verified）；无参考图/MAE/SSIM；present工具仅准备/合成自测，target未PASS故未执行真实图比较。
+- **阶段 4**：proper gstate反投影修正根因→dense **25401/0/0/3399 agreement1.0**、pair_bad **3→2**、z **.00000659/.0089953**、rhw **.00000817/.0112446**。**target gate仅pair_bad2一项FAIL**（9/10+12/12）；regression PASS（Round315收紧）；sparse top pairs252/252 z .0000058。GPU state接线修复rival key106 inherit bug（743 rows state 0mismatch）。同帧present工具已备但未运行；**阶段4未过门**。
+- **阶段 5**：**未开始**。
 
 ### Round 314 本轮增量（2026-12-19）
 
@@ -447,7 +461,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 314 的当前交接与继续入口见 [HANDOFF_2026-12-19_ROUND314.md](HANDOFF_2026-12-19_ROUND314.md)；
+Round 315 的当前交接与继续入口见 [HANDOFF_2026-12-19_ROUND315.md](HANDOFF_2026-12-19_ROUND315.md)；
+Round 314 见 [HANDOFF_2026-12-19_ROUND314.md](HANDOFF_2026-12-19_ROUND314.md)；
 Round 313 见 [HANDOFF_2026-12-19_ROUND313.md](HANDOFF_2026-12-19_ROUND313.md)；
 Round 312 见 [HANDOFF_2026-12-19_ROUND312.md](HANDOFF_2026-12-19_ROUND312.md)；
 Round 311 见 [HANDOFF_2026-12-19_ROUND311.md](HANDOFF_2026-12-19_ROUND311.md)；

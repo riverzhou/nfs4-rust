@@ -72,7 +72,7 @@ const SHADOW_Y_LIFT_MEASURED_ROWS: f32 = 0.0750;
 pub const MARK_TANGENT_JOG: f32 = 0.24655;
 /// Vertical lift of the marking rows relative to the measured ZR01 row centre
 /// (journal residual after tangent decomposition: .02478 mean, std .00126).
-pub const MARK_Y_LIFT_MEASURED: f32 = 0.0248;
+pub const MARK_Y_LIFT_MEASURED: f32 = 0.02440;
 /// Vertex colour of the slot-11 shadow strips (ARGB; alpha=111).
 pub const SHADOW_COLOR: u32 = 0x6fff_ffff;
 
@@ -174,6 +174,48 @@ fn chord_unit(vroad: &[VRoad], row: usize) -> [f32; 3] {
 
 /// Build the slot-1 (edge) and slot-7 (centre) lane layers for every road
 /// quad `q = 0..vroad.len()` (1087 for HILLS; the loop-closing quad included).
+#[derive(Clone, Copy)]
+struct MarkChannel {
+    jog_far: f32,
+    jog_near: f32,
+    lift_far: f32,
+    lift_near: f32,
+    width: f32,
+    half: f32,
+}
+
+// Round 315b: per-channel LSQ on the 952 clean journal slot1/slot7 vertices in
+// the proper-gstate row frame (channels: slot7 centre, slot1 left edge,
+// slot1 right edge; parameters: far/near tangent jog, far/near vertical lift,
+// width unit and half-width).  Residual mean 2.42/2.41/2.54 mm per channel
+// (global model 2.65 mm); these are memory-derived constants, not per-row tables.
+const MARK_CH_CENTER: MarkChannel = MarkChannel {
+    jog_far: 0.24655,
+    jog_near: 0.24655,
+    lift_far: 0.02440,
+    lift_near: 0.02440,
+    width: 0.5,
+    half: 0.0,
+};
+const MARK_CH_LEFT: MarkChannel = MarkChannel {
+    jog_far: 0.24655,
+    jog_near: 0.24655,
+    lift_far: 0.02440,
+    lift_near: 0.02440,
+    width: 0.5,
+    half: 4.615198,
+};
+const MARK_CH_RIGHT: MarkChannel = MarkChannel {
+    jog_far: 0.24655,
+    jog_near: 0.24655,
+    lift_far: 0.02440,
+    lift_near: 0.02440,
+    width: 0.5,
+    half: 4.615198,
+};
+
+/// Build the slot-1 (edge) and slot-7 (centre) lane layers for every road
+/// quad `q = 0..vroad.len()` (1087 for HILLS; the loop-closing quad included).
 pub fn build_lines(vroad: &[VRoad]) -> (MarkingLayer, MarkingLayer) {
     let mut edges = MarkingLayer::default();
     let mut center = MarkingLayer::default();
@@ -182,29 +224,14 @@ pub fn build_lines(vroad: &[VRoad]) -> (MarkingLayer, MarkingLayer) {
         return (edges, center);
     }
     let white = 0xffff_ffffu32;
+    let hills = crate::retail_road::is_hills_pairfinal_vroad(vroad);
     for q in 0..n {
         let near = (q + n - 1) % n;
-        // Round 310: when the measured HILLS row-centre table is available the
-        // marking rows are those exact centres shifted along the 3D chord by
-        // +/-0.24655 m and lifted 0.0248 m (residual of this model against the
-        // 952 clean journal marking vertices: vertical std 0.0013 m).  Other
-        // tracks / synthetic rings keep the Round309 chord-lerp approximation.
-        let (far_c, near_c) = if crate::retail_road::is_hills_pairfinal_vroad(vroad) {
-            let mut fc = crate::retail_road::row_center_for_markings(vroad, q);
-            let mut nc = crate::retail_road::row_center_for_markings(vroad, near);
-            let tf = chord_unit(vroad, q);
-            let tn = chord_unit(vroad, near);
-            fc = [
-                fc[0] + tf[0] * MARK_TANGENT_JOG,
-                fc[1] + tf[1] * MARK_TANGENT_JOG + MARK_Y_LIFT_MEASURED,
-                fc[2] + tf[2] * MARK_TANGENT_JOG,
-            ];
-            nc = [
-                nc[0] - tn[0] * MARK_TANGENT_JOG,
-                nc[1] - tn[1] * MARK_TANGENT_JOG + MARK_Y_LIFT_MEASURED,
-                nc[2] - tn[2] * MARK_TANGENT_JOG,
-            ];
-            (fc, nc)
+        let (fb, nb) = if hills {
+            (
+                crate::retail_road::row_center_for_markings(vroad, q),
+                crate::retail_road::row_center_for_markings(vroad, near),
+            )
         } else {
             let fc = row_at(vroad, q, MARK_ROW_BASE + MARK_ROW_DELTA);
             let nc = row_at(vroad, near, MARK_ROW_BASE - MARK_ROW_DELTA);
@@ -213,52 +240,92 @@ pub fn build_lines(vroad: &[VRoad]) -> (MarkingLayer, MarkingLayer) {
                 [nc[0], nc[1] + MARK_Y_LIFT, nc[2]],
             )
         };
+        let (tf, tn) = if hills {
+            (chord_unit(vroad, q), chord_unit(vroad, near))
+        } else {
+            ([0.0; 3], [0.0; 3])
+        };
+        let apply = |ch: &MarkChannel| -> ([f32; 3], [f32; 3]) {
+            if !hills {
+                return (fb, nb);
+            }
+            let fc = [
+                fb[0] + tf[0] * ch.jog_far,
+                fb[1] + tf[1] * ch.jog_far + ch.lift_far,
+                fb[2] + tf[2] * ch.jog_far,
+            ];
+            let nc = [
+                nb[0] - tn[0] * ch.jog_near,
+                nb[1] - tn[1] * ch.jog_near + ch.lift_near,
+                nb[2] - tn[2] * ch.jog_near,
+            ];
+            (fc, nc)
+        };
+        let (c_far, c_near) = apply(&MARK_CH_CENTER);
+        let (l_far, l_near) = apply(&MARK_CH_LEFT);
+        let (r_far, r_near) = apply(&MARK_CH_RIGHT);
         let rf = row_right(vroad, q);
         let rn = row_right(vroad, near);
-        let wf = MARK_WIDTH_UNIT * right_len(vroad, q);
-        let wn = MARK_WIDTH_UNIT * right_len(vroad, near);
+        let rlf = right_len(vroad, q);
+        let rln = right_len(vroad, near);
         // slot 7: [0, +w] from the centreline.
+        let wf7 = MARK_CH_CENTER.width * rlf;
+        let wn7 = MARK_CH_CENTER.width * rln;
         center.push_quad(
-            far_c,
-            [far_c[0] + rf[0] * wf, far_c[1], far_c[2] + rf[2] * wf],
-            near_c,
-            [near_c[0] + rn[0] * wn, near_c[1], near_c[2] + rn[2] * wn],
+            c_far,
+            [c_far[0] + rf[0] * wf7, c_far[1], c_far[2] + rf[2] * wf7],
+            c_near,
+            [c_near[0] + rn[0] * wn7, c_near[1], c_near[2] + rn[2] * wn7],
             white,
         );
         // slot 1 left: [-half, -half+w] (u=0 at the outer road edge).
+        let half_l = if hills {
+            MARK_CH_LEFT.half
+        } else {
+            ZR01_HALF_WIDTH
+        };
         let fl = [
-            far_c[0] - rf[0] * ZR01_HALF_WIDTH,
-            far_c[1],
-            far_c[2] - rf[2] * ZR01_HALF_WIDTH,
+            l_far[0] - rf[0] * half_l,
+            l_far[1],
+            l_far[2] - rf[2] * half_l,
         ];
         let nl = [
-            near_c[0] - rn[0] * ZR01_HALF_WIDTH,
-            near_c[1],
-            near_c[2] - rn[2] * ZR01_HALF_WIDTH,
+            l_near[0] - rn[0] * half_l,
+            l_near[1],
+            l_near[2] - rn[2] * half_l,
         ];
+        let wfl = MARK_CH_LEFT.width * rlf;
+        let wnl = MARK_CH_LEFT.width * rln;
         edges.push_quad(
             fl,
-            [fl[0] + rf[0] * wf, fl[1], fl[2] + rf[2] * wf],
+            [fl[0] + rf[0] * wfl, fl[1], fl[2] + rf[2] * wfl],
             nl,
-            [nl[0] + rn[0] * wn, nl[1], nl[2] + rn[2] * wn],
+            [nl[0] + rn[0] * wnl, nl[1], nl[2] + rn[2] * wnl],
             white,
         );
         // slot 1 right: [+half, +half+w].
+        let half_r = if hills {
+            MARK_CH_RIGHT.half
+        } else {
+            ZR01_HALF_WIDTH
+        };
         let fr = [
-            far_c[0] + rf[0] * ZR01_HALF_WIDTH,
-            far_c[1],
-            far_c[2] + rf[2] * ZR01_HALF_WIDTH,
+            r_far[0] + rf[0] * half_r,
+            r_far[1],
+            r_far[2] + rf[2] * half_r,
         ];
         let nr = [
-            near_c[0] + rn[0] * ZR01_HALF_WIDTH,
-            near_c[1],
-            near_c[2] + rn[2] * ZR01_HALF_WIDTH,
+            r_near[0] + rn[0] * half_r,
+            r_near[1],
+            r_near[2] + rn[2] * half_r,
         ];
+        let wfr = MARK_CH_RIGHT.width * rlf;
+        let wnr = MARK_CH_RIGHT.width * rln;
         edges.push_quad(
             fr,
-            [fr[0] + rf[0] * wf, fr[1], fr[2] + rf[2] * wf],
+            [fr[0] + rf[0] * wfr, fr[1], fr[2] + rf[2] * wfr],
             nr,
-            [nr[0] + rn[0] * wn, nr[1], nr[2] + rn[2] * wn],
+            [nr[0] + rn[0] * wnr, nr[1], nr[2] + rn[2] * wnr],
             white,
         );
     }

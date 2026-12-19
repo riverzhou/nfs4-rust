@@ -202,6 +202,9 @@ pub mod retail_align_batch181;
 pub mod retail_align_batch180;
 pub mod retail_align_batch183;
 pub mod retail_align_batch184;
+pub mod retail_align_batch185;
+pub mod retail_align_batch186;
+pub mod retail_align_batch187;
 pub mod retail_align_batch182;
 pub mod retail_table;
 pub mod retail_variant;
@@ -225,6 +228,89 @@ use serde::{Deserialize, Serialize};
 
 use crate::camera::Camera;
 use crate::scene::{Batch, Fog, Mesh, SceneVertex};
+
+/// Round 315: apply the scene-common journal states (keys 2/3/4/6/7/10/13/
+/// 37) without touching the fog keys, which are applied once before the
+/// engine's explicit `set_fog` call.
+fn apply_scene_draw_common(thrash: &mut ThrashDriver) {
+    for &(key, bits) in crate::retail_variant::SCENE_DRAW_STATES {
+        thrash.set_state(key, bits);
+    }
+}
+
+/// Round 315: per-batch scene/rival state.  key104 is the blend preset
+/// (slot206=1, others 0), key106 the real Z-write switch, key1 the selected
+/// texture handle.  Returns the HILLS journal runtime slot (diagnostic).
+fn apply_scene_batch_state(
+    thrash: &mut ThrashDriver,
+    texture: &str,
+    tex: Option<Texture>,
+    hills_journal_state: bool,
+) -> Option<u32> {
+    if let Some(preset) = crate::retail_variant::scene_texture_key104(texture) {
+        thrash.set_state(crate::retail_variant::SCENE_BLEND_PRESET_STATE, preset);
+    }
+    if let Some(zwrite) = crate::retail_variant::scene_texture_key106(texture) {
+        thrash.set_state(crate::retail_variant::SCENE_Z_WRITE_STATE, zwrite);
+    }
+    let mapped_slot = crate::retail_variant::hills_journal_slot_for_scene_texture(texture);
+    let key1 = if hills_journal_state {
+        mapped_slot.and_then(crate::retail_variant::texture_stage_key1)
+    } else {
+        None
+    }
+    .or_else(|| tex.map(|t| 0x1000 | (t.0 + 1)))
+    .unwrap_or(0);
+    thrash.set_state(crate::retail_variant::SCENE_TEXTURE_HANDLE_STATE, key1);
+    mapped_slot
+}
+
+/// Round 315: write one actual-draw state snapshot (driver readback) to the
+/// NFS4_SCENE_STATE_DUMP JSONL.  `batch` matches the clipped-RVX TSV batch
+/// column; `scope` distinguishes track batches from rival passes.
+#[allow(clippy::too_many_arguments)]
+fn write_scene_state_dump(
+    file: &mut Option<std::fs::File>,
+    thrash: &ThrashDriver,
+    batch_id: i64,
+    texture: &str,
+    scope: &str,
+    rival: i32,
+    mapped_slot: Option<u32>,
+) {
+    if let Some(out) = file.as_mut() {
+        use std::io::Write;
+        let st = |key: u32| thrash.get_state(key);
+        let _ = writeln!(
+            out,
+            "{{\"batch\":{batch_id},\"texture\":\"{texture}\",\"scope\":\"{scope}\",\"rival\":{rival},\"key1\":{},\"key2\":{},\"key3\":{},\"key4\":{},\"key6\":{},\"key7\":{},\"key10\":{},\"key13\":{},\"key14\":{},\"key15\":{},\"key18\":{},\"key19\":{},\"key21\":{},\"key25\":{},\"key37\":{},\"key46\":{},\"key104\":{},\"key106\":{},\"depth_write\":{},\"mapped_slot\":{},\"mapped_key1\":{}}}",
+            st(1),
+            st(2),
+            st(3),
+            st(4),
+            st(6),
+            st(7),
+            st(10),
+            st(13),
+            st(14),
+            st(15),
+            st(18),
+            st(19),
+            st(21),
+            st(25),
+            st(37),
+            st(46),
+            st(104),
+            st(106),
+            thrash.state.depth_write as u8,
+            mapped_slot.map(i64::from).unwrap_or(-1),
+            mapped_slot
+                .and_then(crate::retail_variant::texture_stage_key1)
+                .map(i64::from)
+                .unwrap_or(-1)
+        );
+    }
+}
 
 /// Per-frame input, already normalised by the platform layer.
 #[derive(Debug, Clone, Copy, Default)]
@@ -1687,6 +1773,8 @@ impl Engine {
         lw: f32,
         lh: f32,
         lighting: Option<crate::scene::Lighting>,
+        hills_journal_state: bool,
+        state_dump: &mut Option<std::fs::File>,
     ) -> Result<()> {
         if self.hide_opponents {
             return Ok(());
@@ -1705,6 +1793,7 @@ impl Engine {
             let traffic_len = self.traffic.len();
             let traffic_base = rivals_len;
             let police_base = rivals_len + traffic_len;
+            let scene_batch_base = self.scene.batches.len();
             for (ri, r) in self
                 .rivals
                 .iter()
@@ -1778,26 +1867,57 @@ impl Engine {
                     rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
                 }
                 let first = self.thrash.upload_vertices(&rvx);
+                apply_scene_draw_common(&mut self.thrash);
                 for batch in &r.mesh.batches {
                     let tex = self.textures.get(&batch.texture).copied();
                     self.thrash.set_texture(tex);
+                    if ri < rivals_len {
+                        let mapped_slot = apply_scene_batch_state(
+                            &mut self.thrash,
+                            &batch.texture,
+                            tex,
+                            hills_journal_state,
+                        );
+                        write_scene_state_dump(
+                            state_dump,
+                            &self.thrash,
+                            (scene_batch_base + ri * 4 + 1) as i64,
+                            &batch.texture,
+                            "rival_main",
+                            ri as i32,
+                            mapped_slot,
+                        );
+                    }
                     self.thrash.draw_indices(first, &batch.indices, [1.0; 4])?;
                 }
                 // Round 312: shared alpha-blended second pass (journal slot 206,
-                // journal blend preset 1).  Uses the same car triangles/depth;
+                // journal blend preset 1, key106=1, key10=2).  Uses the same car
+                // triangles/depth;
                 // the exact runtime UV remap is still UNKNOWN, so this pass uses
                 // the main UVs for now (visual partial, numeric dump complete).
                 if ri < rivals_len {
                     if let Some(&tex206) = self.textures.get("runtime:206") {
-                        self.thrash
-                            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+                        apply_scene_draw_common(&mut self.thrash);
                         self.thrash.set_texture(Some(tex206));
+                        let mapped_slot = apply_scene_batch_state(
+                            &mut self.thrash,
+                            "runtime:206",
+                            Some(tex206),
+                            hills_journal_state,
+                        );
+                        write_scene_state_dump(
+                            state_dump,
+                            &self.thrash,
+                            (scene_batch_base + ri * 4 + 3) as i64,
+                            "runtime:206",
+                            "rival_alpha206",
+                            ri as i32,
+                            mapped_slot,
+                        );
                         for batch in &r.mesh.batches {
                             self.thrash
                                 .draw_indices(first, &batch.indices, [1.0; 4])?;
                         }
-                        self.thrash
-                            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
                     }
                 }
                 // Round 312: actually draw the rear number-plate quad using the
@@ -1815,7 +1935,23 @@ impl Engine {
                             ));
                         }
                         let pfirst = self.thrash.upload_vertices(&prvx);
+                        apply_scene_draw_common(&mut self.thrash);
                         self.thrash.set_texture(Some(plate_tex));
+                        let mapped_slot = apply_scene_batch_state(
+                            &mut self.thrash,
+                            "runtime:216",
+                            Some(plate_tex),
+                            hills_journal_state,
+                        );
+                        write_scene_state_dump(
+                            state_dump,
+                            &self.thrash,
+                            (scene_batch_base + ri * 4 + 2) as i64,
+                            "runtime:216",
+                            "rival_plate",
+                            ri as i32,
+                            mapped_slot,
+                        );
                         self.thrash
                             .draw_indices(pfirst, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
                     }
@@ -3470,6 +3606,20 @@ impl Engine {
                 fog.as_ref().map(|f| (f.start, f.end, f.density))
             );
         }
+        // Round 315: journal scene-common state snapshot (draws 100..=6988):
+        // key2/3/4/6/7/10/13/14/15/21/37.  Applied before the engine's
+        // explicit set_fog call so applying keys 14/15/21 cannot override the
+        // renderer's fog with stale near/far values.  Journal-specific runtime
+        // handles (keys 18/19/25) are oracle-only under NFS4_HILLS_JOURNAL_STATE.
+        let hills_journal_state = std::env::var("NFS4_HILLS_JOURNAL_STATE").is_ok();
+        for &(key, bits) in crate::retail_variant::SCENE_COMMON_STATES {
+            self.thrash.set_state(key, bits);
+        }
+        if hills_journal_state {
+            for &(key, bits) in crate::retail_variant::SCENE_JOURNAL_RUNTIME_STATES {
+                self.thrash.set_state(key, bits);
+            }
+        }
         if self.gpu_fog {
             if let Some(f) = fog.take() {
                 // TR.INI fog is stored as a density (30/50/90 in HILLS), which maps
@@ -3665,7 +3815,6 @@ impl Engine {
         // NFS4_HILLS_JOURNAL_STATE selects the HILLS pairfinal runtime-cache
         // slot mapping for key1; without it key1 carries this driver's own
         // texture handle.  See retail_variant.rs for the verified scope.
-        let hills_journal_state = std::env::var("NFS4_HILLS_JOURNAL_STATE").is_ok();
         let mut state_dump = std::env::var("NFS4_SCENE_STATE_DUMP")
             .ok()
             .and_then(|path| match std::fs::File::create(&path) {
@@ -3803,45 +3952,24 @@ impl Engine {
                 self.textures.get(&batch.texture).copied()
             };
             self.thrash.set_texture(tex);
-            // Journal top states at the 252 Round-310 interior both points:
-            // key 106 (0x6A, Z_WRITE_ENABLE) is 1 for the 234 FSH-content
-            // tops (`tr:*`) and 0 for the 18 procedural marking/shadow tops
-            // (`slot1`/`slot7`/`slot11`).  key 1 (TEXTURE_HANDLE) is the
-            // selected texture handle; its numeric value is tied to the
-            // runtime cache slot, so the HILLS pairfinal mapping is opt-in.
-            if let Some(zwrite) = crate::retail_variant::scene_texture_key106(&batch.texture) {
-                self.thrash
-                    .set_state(crate::retail_variant::SCENE_Z_WRITE_STATE, zwrite);
-            }
-            let mapped_slot =
-                crate::retail_variant::hills_journal_slot_for_scene_texture(&batch.texture);
-            let key1 = if hills_journal_state {
-                mapped_slot.and_then(crate::retail_variant::texture_stage_key1)
-            } else {
-                None
-            }
-            .or_else(|| tex.map(|t| 0x1000 | (t.0 + 1)))
-            .unwrap_or(0);
-            self.thrash
-                .set_state(crate::retail_variant::SCENE_TEXTURE_HANDLE_STATE, key1);
-            if let Some(file) = state_dump.as_mut() {
-                use std::io::Write;
-                let _ = writeln!(
-                    file,
-                    "{{\"batch\":{batch_no},\"texture\":\"{}\",\"key1\":{},\"key106\":{},\"depth_write\":{},\"mapped_slot\":{},\"mapped_key1\":{}}}",
-                    batch.texture,
-                    self.thrash
-                        .get_state(crate::retail_variant::SCENE_TEXTURE_HANDLE_STATE),
-                    self.thrash
-                        .get_state(crate::retail_variant::SCENE_Z_WRITE_STATE),
-                    self.thrash.state.depth_write as u8,
-                    mapped_slot.map(i64::from).unwrap_or(-1),
-                    mapped_slot
-                        .and_then(crate::retail_variant::texture_stage_key1)
-                        .map(i64::from)
-                        .unwrap_or(-1)
-                );
-            }
+            // Round 315: per-batch scene state from journal state class:
+            // key104 (blend preset), key106 (Z_WRITE_ENABLE) and key1
+            // (TEXTURE_HANDLE; HILLS journal mapping opt-in only).
+            let mapped_slot = apply_scene_batch_state(
+                &mut self.thrash,
+                &batch.texture,
+                tex,
+                hills_journal_state,
+            );
+            write_scene_state_dump(
+                &mut state_dump,
+                &self.thrash,
+                batch_no as i64,
+                &batch.texture,
+                "scene",
+                -1,
+                mapped_slot,
+            );
 
             let tint = if src_id_dbg {
                 [1.0; 4]
@@ -4169,7 +4297,14 @@ impl Engine {
                 .draw_indices(first, &[0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7], [1.0; 4])?;
         }
 
-        self.draw_opponents(&vp, lw, lh, lighting)?;
+        self.draw_opponents(
+            &vp,
+            lw,
+            lh,
+            lighting,
+            hills_journal_state,
+            &mut state_dump,
+        )?;
 
         if self.race.finished {
             self.thrash.state.depth_test = false;

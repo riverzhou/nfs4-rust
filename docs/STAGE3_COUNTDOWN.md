@@ -2855,3 +2855,103 @@ z/rhw阈值全部通过。regression baseline已更新Round314
   overdraw(1720)/shadow共面(2648) 三bad；3) 原版road生成器（driver return-address或
   VRoad指针helper）以替换memory-derived拟合；4) tint alpha255彩色/C4-C3 rounding、
   206UV、210/209 part；5) target PASS后才做同帧Vulkan present，阶段5继续关闭。
+
+## Round 315：proper gstate反投影修正——dense 25401/0/0/3399 agreement1.0，仅剩2个pair_bad
+
+仍只用journal/RVX/FRD/反编译/原版FCE+TGA数值；无参考图/MAE/SSIM/截图调参。
+**阶段4仍未过门**：dense target gate只剩 **pair_bad=2** 一项FAIL；其余9/10阈值+
+12/12完整性全过。同帧Vulkan present尚未执行（工具已准备，target未PASS不读图）。
+
+### 1. 根因：旧back-projection把非正交CameraPose basis当正交
+
+- Round312发现零售CameraPose basis非正交归一；Round314的HILLS_VIEW_DELTA只是
+  把state-camera反投影world点加常数差(gstate−state)≈0.115m，**不是正确透视反投影**。
+  正确应从gstate相机像素ray解 `M d = [xc, yc, w]`（M的行=right/up/forward，
+  不要归一化/正交化）；在gstate反投影下80行 measured rows 的t均值
+  **0.5000008**（几乎精确1/2）。
+- old measured+delta vs proper gstate反投影差 mean **21.4mm**/max **42.2mm**
+  （row1081 8.1、1082 8.6、1084 9.8、1086 10.9、row0 11.4mm）。proper row后
+  recurrence残差 mean **0.023mm**/max **0.054mm**（比旧harmonic .775/3.03mm小约30×）。
+- 已删 `HILLS_VIEW_DELTA` 与旧10-term harmonic；改 **4段chain anchors**
+  （even/odd×low/high，per-chain residual mean.023–.044mm，仍是memory-derived
+  anchors，不是原版生成器闭式）；`HILLS_MEASURED_ROWS`全换83行 proper gstate值
+  （env-gated诊断默认off）。
+- `ZR01_HALF_WIDTH` 4.61438→**4.615198**（proper gstate boundary lat实测±4.615198）。
+  这修复了Round314 jonly边界点(2072,992.647)：quad1082中心/边界 screen差≤.0002px，
+  y偏+0.055px消失，coverage恢复both25401/jonly0/agreement1.0。
+- marking：`MARK_Y_LIFT_MEASURED`由.0248扫到**.02440**（global最优；不是逐点）。
+  保留per-channel `MarkChannel`结构，但三通道常量都=global最优
+  (.24655/.02440/.5/half4.615198)。按slot1-left/right、slot7分别LSQ拟合
+  (lift near.02517>far.02450, width7.4971, halfL4.615506/R4.614894) 实跑dense
+  反变差到pair5/zmax.010738；定向lift/far-near扫也都>2，未采用。
+
+### 2. Round315最终实测
+
+| 240×136 interior | Round314 | Round315 |
+|---|---:|---:|
+| both / eonly / jonly / neither | 25400 / 0 / 1 / 3399 | **25401 / 0 / 0 / 3399** |
+| agreement | .9999652778 | **1.000000** |
+| z mean / max | .0000131 / .002740 | **.0000065892 / .0089953430** |
+| rhw mean / max | .0000163 / .003425 | **.0000081720 / .0112446306** |
+| top pair错 / both | 3 / 25400 | **2 / 25401** |
+
+sparse24×14：**252/0/0/36 agreement1.0，top pairs252/252**，
+z .0000058/.0002003、rhw .0000072/.0002507；22/22 PASS。
+target gate **FAIL仅1项**：pair_bad2>0（9/10阈值+12/12完整性过）；
+regression baseline已收紧Round315（both>=25401,jonly0,agreement>=1.0,pair_bad<=2,
+zmax<=.0090,rhwmax<=.0113等）→PASS；26 unittest OK。
+
+### 3. 剩余2点（一over一under，global参数无解）
+
+1. `(3800,1850.294)`：journal ZR01 draw1179 z .5930128，engine MARK7 line6256
+   z .5840175（更近，engine **MARK7 overdraw**，dz .008995）。
+2. `(3688,1294.412)`：journal MARK1 draw1195 z .8626072，engine仅SHDD
+   .8653468（engine **MARK1 underdraw**，dz .00274）。
+per-channel LSQ与lift/width定向扫均不能同时消。下一步需更精确的边界/顶点/状态或
+原版生成器，不要z-bias盲调；不能用图像调。
+
+### 4. GPU state对账（最终Vulkan present前；memory数值）
+
+- **修复rival key106继承bug**：旧`scene_texture_key106`对rival0..6:0、runtime:206/216、
+  slot209..216返回None，rival实际继承最后marking的depth_write=0（journal rivals
+  key106=1）。现rival main slots209..215/runtime206/216 key1=0x1000|(slot+1) opt-in、
+  key106=1；marking slot1/7/11 key106=0；slot206 key104=1其余0；key10=2全部。
+- scene common state(key2/3/4/6/7/10/13/14/15/21/37...)在fog设置前应用；key18/19/25
+  仅`NFS4_HILLS_JOURNAL_STATE=1`opt-in。tr:127/131 alias到journal slots169/172
+  （并补77→121、128→170），0 unmapped。
+- 实测默认743 rows=722scene+7rival_main+7alpha206+7plate：151 slots/13374 state值
+  **0 mismatch**；backdropnear754 rows/13572 **0 mismatch**；sparse top
+  key1/key106/join 默认cull247/252（5点top batch被backdrop cull未实际draw，不是state错），
+  backdropnear 252/252；texture pairs252/252。
+- 仍UNKNOWN：draw order（engine每rival main→206→plate vs journal plate/main互织→206）；
+  slot206仍是main全triangles重画，真实子集/UV未解；key706不写live state。
+  报告 `build/recon/agent_round315/state_vulkan_report.md`。
+
+### 5. 同帧Vulkan present对账准备（未执行真实比较）
+
+- 新 `tools/memory_recon/stage4_present_compare.py`（先跑dense target gate；只有
+  rc0且PASS才passed；非PASS无`--diagnostic-only`时拒绝且不打开任何PNG；拒绝
+  *.replay.png/*.mfs.live.png/engine-like命名；输出SHA/尺寸/RGB MAE/max/PSNR/直方图/
+  bbox/tile数值，无SSIM；`--self-test` 27/27通过）和 `scripts/check_stage4_present.sh`
+  （清空所有NFS4_*，仅NFS4_RETAIL_DEPTH=1，`--config configs/state_bridge_grid.yaml
+  --width3840 --height2160 --frames2 --screenshot ...`，再调compare；当前`--gate-only`
+  exit3，未启动完整路径/未做真实图比较）。
+- **唯一可信present oracle**：`build/recon/journals/pairfinal.rdc_4k.png`，
+  5,294,028B 3840×2160 RGBA，SHA256
+  `4cca14b7eb194d04fec382551653a721e0e91405152e4327c8b8eb29cbd55e9c`，
+  来自RenderDoc frame1455 presented swapchain image（vkQueuePresentKHR
+  chunk30308/PresentedImage15521，qrenderdoc TextureSave）。**不是**memory_replay产物
+  (`pairfinal.replay.png`不同)，也不是gstatecheck2.mfs.live.png（项目driver in-process live，frame1435）。
+- 帧号诚实：NFS4MEMJ/RenderDoc present=frame1455；config的camera/basis来自
+  gstatecheck2 frame1435；pairfinal.full.bin活体state更晚。不能把1435或full state
+  写成frame1455同帧。target未PASS所以**present比较未执行、阶段5关闭**。
+
+### 6. Round315阶段2/验证
+
+- batch185 39verified/11partial(50),186 38/12(50),187 22/28(50) →
+  **+99 verified/+51 partial**；inventory **2420 verified / 3198 untouched /
+  751 out_of_scope**；纯partial280；`cargo test --workspace` **1417 passed**；
+  本轮新模块70个数值测试；engine clippy `--no-deps`无hard error。
+- target gate现状：**仅pair_bad2未过**；regression PASS；26 gate tests OK；
+  present selftest27/27。下一步消最后2边界（或原版生成器）→target PASS后才允许
+  真实同帧Vulkan present比较。阶段4未过门，阶段5保持关闭。

@@ -160,7 +160,7 @@ def class_of_draw(di: int) -> int:
     return 0 if di < 100 else (2 if di >= 6989 else 1)
 
 
-def rasterize_journal(journal_dir: Path) -> tuple[np.ndarray, dict[str, Any], dict[str, Any]]:
+def rasterize_journal(journal_dir: Path, skip_from_draw: int | None = None) -> tuple[np.ndarray, dict[str, Any], dict[str, Any]]:
     """Depth-aware last-covering journal draw per pixel (draw id or -1)."""
     w, h, draws, _meta = jc.load_journal(journal_dir)
     dl = json.loads((journal_dir / "drawlist.json").read_text(encoding="utf-8"))
@@ -176,6 +176,8 @@ def rasterize_journal(journal_dir: Path) -> tuple[np.ndarray, dict[str, Any], di
     depth_draws = 0
     depth_off_draws = 0
     for di, (vs, idx, _tint) in enumerate(draws):
+        if skip_from_draw is not None and di >= skip_from_draw:
+            continue
         if len(idx) == 0:
             continue
         depth_on = int(state_of[di].get("4", 0)) == 1
@@ -316,6 +318,10 @@ def main(argv: list[str] | None = None) -> int:
         }
 
     top, drawlist, raster_meta = rasterize_journal(args.journal_dir)
+    # same rasterizer with HUD draws (>=6989) omitted: what journal scene/sky
+    # is underneath translucent HUD-main panels?  Used only for the extra
+    # "HUD main transparent panel under-scene" attribution below.
+    top_underlay, _, _ = rasterize_journal(args.journal_dir, skip_from_draw=6989)
     cls = np.where(top < 100, 0, np.where(top < 6989, 1, 2)).astype(np.int8)
     if raster_meta["pixels_uncovered"]:
         cls = np.where(top < 0, -1, cls).astype(np.int8)
@@ -593,6 +599,69 @@ def main(argv: list[str] | None = None) -> int:
     add_subgroup("scene_tex125", (cls == 1) & (scene_tex_top == 125),
                  {"texture_slot": 125}, lambda dr: dr["texture_slot"] == 125)
 
+    # ---- HUD main translucent panel: what is underneath? ----
+    hud_main_mask = (top >= 6989) & (top <= 7209)
+    under_cls = np.where(top_underlay < 100, 0, np.where(top_underlay < 6989, 1, -1))
+
+    def _pixel_err_share(mask: np.ndarray) -> float:
+        return float(100.0 * float(absD[mask].sum(dtype=np.int64)) / total_abs)
+
+    hud_underlay: dict[str, Any] = {
+        "note": "top_underlay = same journal rasterizer with HUD draws >=6989 omitted; shows what sky/scene sits under translucent HUD-main panels",
+        "hud_main_pixels": int(hud_main_mask.sum()),
+        "hud_main_error_share_pct": _pixel_err_share(hud_main_mask),
+        "underlay_classes": {},
+        "top_underlay_draws": [],
+        "top_hud_main_draws": [],
+    }
+    for k, name in ((0, "sky"), (1, "scene"), (-1, "none")):
+        m = hud_main_mask & (under_cls == k)
+        hud_underlay["underlay_classes"][name] = {
+            "pixels": int(m.sum()),
+            "error_share_pct": _pixel_err_share(m),
+        }
+    if hud_main_mask.any():
+        uids = top_underlay[hud_main_mask]
+        upe = pixerr[hud_main_mask]
+        w = np.bincount(uids, weights=upe.astype(np.float64), minlength=7404)
+        c = np.bincount(uids, minlength=7404)
+        for i in np.argsort(w)[::-1][:15]:
+            i = int(i)
+            if w[i] <= 0:
+                continue
+            hud_underlay["top_underlay_draws"].append({
+                "draw": i,
+                "texture_slot": None if tex_arr[i] < 0 else int(tex_arr[i]),
+                "pixels": int(c[i]),
+                "error_share_pct": float(100.0 * w[i] / total_abs),
+            })
+        for di in [dr["draw"] for dr in draw_rows if 6989 <= dr["draw"] <= 7209][:5]:
+            mm = hud_main_mask & (top == di)
+            entry: dict[str, Any] = {
+                "draw": int(di),
+                "pixels": int(mm.sum()),
+                "error_share_pct": _pixel_err_share(mm),
+                "underlay_class_px_err_pct": [],
+            }
+            for k, name in ((0, "sky"), (1, "scene"), (-1, "none")):
+                sub = mm & (under_cls == k)
+                entry["underlay_class_px_err_pct"].append([name, int(sub.sum()), _pixel_err_share(sub)])
+            uu = top_underlay[mm]
+            uupe = pixerr[mm]
+            if uu.size:
+                ww = np.bincount(uu, weights=uupe.astype(np.float64), minlength=7404)
+                cc = np.bincount(uu, minlength=7404)
+                entry["top_underlay_draws"] = [
+                    {
+                        "draw": int(i),
+                        "texture_slot": None if tex_arr[i] < 0 else int(tex_arr[i]),
+                        "pixels": int(cc[i]),
+                        "error_share_pct": float(100.0 * ww[i] / total_abs),
+                    }
+                    for i in np.argsort(ww)[::-1][:6] if ww[i] > 0
+                ]
+            hud_underlay["top_hud_main_draws"].append(entry)
+
     # ---- alpha / luma / gamma-linear numerical checks ----
     luma_bins = []
     edges = [0, 16, 32, 48, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256]
@@ -671,6 +740,7 @@ def main(argv: list[str] | None = None) -> int:
             "top10_error_share_pct": float(sum(x["error_share_pct"] for x in draw_rows[:10])),
         },
         "subgroups": subgroups,
+        "hud_main_underlay": hud_underlay,
         "luma_bins": luma_bins,
         "affine_fits": {
             "global_rgb": affine_global,

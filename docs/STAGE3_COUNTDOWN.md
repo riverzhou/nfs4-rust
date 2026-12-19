@@ -3562,3 +3562,69 @@ HUD main/mirror仍journal-derived编译快照，非通用生成器。
 - **下一步**：重新跑final present class诊断（旧排序已因本轮修复大变）；预期余项
   HUD半透明scene背景/TRF2边/HUD自身余项/OVR1退化点等；HUD快照泛化、206UV仍
   UNKNOWN。阶段4整体partial，阶段5关闭。
+
+## Round 323：OVR1重复顶点UV、scene point-sampler泄漏、slot206 additive快照；present MAE 0.045
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only
+（target PASS后记录），未用像素选参。**阶段4整体partial，阶段5关闭。**
+HUD main/mirror及slot206 UV为journal-derived快照/校准，非通用公式。
+**用户要求增加自动轮次**：maxGoalRounds 30→130（额外100轮），revision2，
+active/armed；Round16/130起继续自动推进。
+
+### 1. OVR1重复FRD顶点索引的UV first-occurrence
+
+- Round322 final诊断：rival51.14%、static UV8 19.92%（OVR1≈18.5含HUD underlay）、
+  HUDmain8.14%、TRF2 4.96%、mirror1.78%、sky2.12%、tex1072.84%等。
+- OVR1低幅大面误差根因：static UV表遇重复FRD顶点索引时用了后一个角；实际journal
+  重合corner都用first occurrence。
+  block133 chunk7 poly71 `v=(155,155,151,152)` texflags0→journal n0/n1都用n0(1,0)；
+  poly77 `v=(168,168,165,164)` texflags16→都用n0(0,0)。draw1143/1146各1顶点。
+- 修track.rs static分支uv_n=(0..n).find(poly.v[i]==poly.v[n])；global MAE
+  **0.087539→0.080089**，OVR1 slot122 12.28%/.081→3.54%/.021，draw1143/1146消失。
+
+### 2. scene point-sampler泄漏（最大杠杆）
+
+- 上一帧HUD留下point sampler；scene flush scene batches前从未复位point_filter。
+  retail DRIVER_AUDIT两scene sampler都linear(state7 filter mode缓存)。
+- lib.rs scene batch循环前加 `self.thrash.set_point_filter(false)`（~line4434）：
+  global MAE **0.080089→0.045024**；rival209 5.766→1.107、2108.51→3.19，
+  大量scene纹理同降（之前疑似rival color residual实际多为sampler泄漏）。
+
+### 3. slot206 additive pass：own flat color/alpha + per-triangle UV快照
+
+- journal206除flags&1==0子集（1740）外：有own flat color/alpha（每槽2色，
+  bright iff FCE flags&2，verified1740/1740）；per-triangle UV为1740-entry journal
+  table。修`retail_runtime_layers.rs` RIVAL_206_COLORS/rival_206_uv/mesh206 override，
+  lib separate rvx206 upload/draw/dump；新`retail_rival_206_uv_data.rs`。
+- draw6456 shot: engine67,76,146 oracle88,97,164；journal206 additive contribution
+  21.65,21.65,17.25=diff exact。
+- **诚实标注：UV表是journal-derived per-triangle快照，不是通用公式；真实206 UV
+  公式仍UNKNOWN→partial**。210/209 part counts仍差1-2 tri UNKNOWN。
+
+### 4. TRF2/INF2、HUD mirror camera negative证据
+
+- TRF2 186：仍0.42MAE未修。draw1699 1734个差异像素全bilinear alpha分数边
+  (A<.35 986px为主，worst alpha≤.184)；oracle暗叶子engine亮。alpha_test probe/
+  mip bias/TRF2 point filter均无效或更差，无可靠阈值公式。
+- INF2 114：0.57MAE不是INF2错误。94 unique xy的UV/RGB/rhw都exact；top-class中
+  大量alpha=0透明像素归给INF2，worst是下一层SHDD/GRB1，属alpha attenuation归因假象。
+- HUD mirror camera：新地面深度线索 horizon y104.334px、slope.0027510/px、
+  f*h363.50px·m、resid std.00187rhw；h1.25→f290.8/FOV54.1°/pitch−.1976（旧−.03错）。
+  多候选(no600 cull)both953但labmatch仅274..471/953、z差.0147-.0275，退化不能定相机；
+  反编译hrzMirror仅config reader引用，无mirror camera generation段。**通用mirror
+  camera仍未解**，snapshot保持partial。
+
+### 5. Round323最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z8.452960793555105e-7/max9.044109272027256e-5；rhw9.894512096142473e-7/
+  1.1283380397701659e-4；sparse22/22；regression PASS；26 unittest OK。
+- **present report-only final**（target PASS后一次；未选参）：RGB
+  **MAE0.045024072/255、max_abs128、diff135,483(1.633427%)、PSNR47.079318dB、
+  alpha-only0**。Round322 0.087539/2.247492%/45.442114。仍1.63%像素不同。
+- 阶段2：batch20844funcs38verified/6partial(43tests),20940/21/19(41tests) →
+  **+59 verified/+25 partial**；inventory **3230 verified/2388 untouched/751
+  out_of_scope**；纯partial466；`cargo test --workspace` **2212 passed**；本轮新模块
+  84个数值测试；engine/assets/gfx clippy无hard error。
+- 下一步：重跑Round323 final present class；TRF2 alpha edge；OVR1/INF2尾是否还有
+  可证数值项；HUD main/mirror快照泛化；206 real UV formula；Stage2继续。

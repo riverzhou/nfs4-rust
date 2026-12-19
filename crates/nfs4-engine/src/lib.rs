@@ -6,6 +6,7 @@
 //! layers work end to end.
 
 pub mod camera;
+pub mod retail_align_batch208;
 pub mod camera_lookup;
 pub mod config;
 pub mod control;
@@ -18,6 +19,7 @@ pub mod retail_math;
 pub mod retail_misc;
 mod retail_hud_main_data;
 mod retail_hud_mirror_data;
+mod retail_rival_206_uv_data;
 pub mod retail_counter;
 pub mod retail_getters;
 pub mod retail_markings;
@@ -228,6 +230,7 @@ pub mod retail_align_batch204;
 pub mod retail_align_batch205;
 pub mod retail_align_batch206;
 pub mod retail_align_batch207;
+pub mod retail_align_batch209;
 pub mod retail_table;
 pub mod retail_variant;
 pub mod retail_road;
@@ -2051,6 +2054,9 @@ impl Engine {
                     glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(yaw)
                 };
                 let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
+                // Round 323: slot206 is a separate additive pass with its own
+                // journal-derived UVs/colors (not the main RVX buffer).
+                let mut rvx206: Vec<Rvx> = Vec::new();
                 for v in &r.mesh.vertices {
                     let clip = *vp * model * v.position.extend(1.0);
                     // Round 322: rival FCE vertices carry journal-exact baked
@@ -2080,6 +2086,20 @@ impl Engine {
                     rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
                 }
                 let first = self.thrash.upload_vertices(&rvx);
+                if ri < rivals_len {
+                    rvx206.reserve(r.mesh206.vertices.len());
+                    for v in &r.mesh206.vertices {
+                        let clip = *vp * model * v.position.extend(1.0);
+                        rvx206.push(Rvx::from_clip(
+                            clip,
+                            lw,
+                            lh,
+                            v.color,
+                            v.uv[0],
+                            v.uv[1],
+                        ));
+                    }
+                }
                 apply_scene_draw_common(&mut self.thrash);
                 for batch in &r.mesh.batches {
                     let tex = self.textures.get(&batch.texture).copied();
@@ -2110,6 +2130,11 @@ impl Engine {
                 // the main UVs for now (visual partial, numeric dump complete).
                 if ri < rivals_len {
                     if let Some(&tex206) = self.textures.get("runtime:206") {
+                        let first206 = if rvx206.is_empty() {
+                            first
+                        } else {
+                            self.thrash.upload_vertices(&rvx206)
+                        };
                         apply_scene_draw_common(&mut self.thrash);
                         self.thrash.set_texture(Some(tex206));
                         let mapped_slot = apply_scene_batch_state(
@@ -2128,9 +2153,11 @@ impl Engine {
                             mapped_slot,
                         );
                         // Round 321: real journal 206 subset (flags&1==0).
+                        // Round 323: separate vertex buffer with journal 206
+                        // UV/colors (continues 206 additive pass).
                         for batch in &r.mesh206.batches {
                             self.thrash
-                                .draw_indices(first, &batch.indices, [1.0; 4])?;
+                                .draw_indices(first206, &batch.indices, [1.0; 4])?;
                         }
                     }
                 }
@@ -2226,11 +2253,12 @@ impl Engine {
                                 } else {
                                     &[][..]
                                 };
+                                let dump_rvx = if rvx206.is_empty() { &rvx } else { &rvx206 };
                                 crate::retail_runtime_layers::append_clipped_rows(
                                     &mut file,
                                     base_batch + ri * 4 + 3,
                                     206,
-                                    &rvx,
+                                    dump_rvx,
                                     batch,
                                     two_sided,
                                     lw,
@@ -4404,6 +4432,12 @@ impl Engine {
         let mut drawn_batches = 0usize;
         let mut drawn_indices = 0usize;
         let no_scene = std::env::var_os("NFS4_NO_SCENE").is_some();
+        // Round323: retail's two scene samplers are both linear
+        // (mag/min FILTER_MODE state 7 is cache-only; DRIVER_AUDIT F17/F42).
+        // The previous HUD pass leaves the point sampler selected on the
+        // shared renderer; without this reset the first scene batches sampled
+        // nearest-neighbour (and with max_lod=0).  Restore linear for scene.
+        self.thrash.set_point_filter(false);
         for (batch_no, batch) in self.scene.batches.iter().enumerate() {
             if no_scene {
                 break;

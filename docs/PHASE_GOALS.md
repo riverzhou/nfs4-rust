@@ -97,10 +97,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，3171 个 `verified`，2447 个 `untouched`；很多 category 仍是
+  `out_of_scope`，3230 个 `verified`，2388 个 `untouched`；很多 category 仍是
   unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **3171** 个
-  verified 函数 + 441 条纯 partial 记录；2447 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **3230** 个
+  verified 函数 + 466 条纯 partial 记录；2388 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”；partial 不计入 verified。
 - 任务顺序：
   1. 先把全量函数分成 lib/thunk（不作游戏对齐）、有明确语义、候选待读三档；
@@ -325,9 +325,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**3171 verified /
-   2447 untouched / 751 out_of_scope**；Round 322 两批 batch206 38 + batch207 37
-   = **+75 verified / +5 partial**；Round307–321 的 batch159..205 +1732 verified
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**3230 verified /
+   2388 untouched / 751 out_of_scope**；Round 323 两批 batch208 38 + batch209 21
+   = **+59 verified / +25 partial**；Round307–322 的 batch159..207 +1791 verified
    仍计入）；继续逐批升级。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
@@ -357,7 +357,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    继续对齐天空几何/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
-   与台账 status 一致）；当前通过（3171 verified / 2447 untouched / 751 out_of_scope）。
+   与台账 status 一致）；当前通过（3230 verified / 2388 untouched / 751 out_of_scope）。
 9. **P4-engine**：Round 307 主点 → … → Round316 marking闭式 → Round317全帧口径/颜色 → **Round318 actual scene/sky/HUD/顶点色**：
    - **actual scene draw-set**：旧`dist<200 && is_backdrop`无journal依据，actual跳过11个TRB batches(8.3..153m)；删后TRB1..4恢复（top数104/92/88/84），
      actual scene vs journal **both25401/eonly0/jonly0/neither7239 agreement1.0**，z mean1.186893e-6/max.0034456，rhw1.485e-6/.004307；
@@ -427,6 +427,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
      after present class：mirror err6.49→.232%/MAE1.67→.0502，depth_on.202%/MAE.0473，depth_off.030%/.0867，start.194%/.0488，bezel0。hud_main9.453%/.4704绝对不变；主因scene误差透过半透明panel7177(无纹理大panel内部alpha95) final error=.6275×background error；不透明边MAE.005证明blend/state正确；剔除7177 HUDmain share1.803%、再剔7179→1.198%、再剔6989→.899%；HUD自身可直接修余~.6%。**main/mirror仍journal-derived编译快照，partial/泛化未做**。
    - **Round322 others**：p4-runtime-slot 206真UV仍UNKNOWN（per-triangle permute0/204、反射/环境球面/半向量均更差）；210/209 part差仍UNKNOWN；未改part。p4-present Round321 final诊断（修前）：rival48.18%、tex1 25.64%、HUD main8.80%(draw7177 7.12%)、mirror7.18%、tex7 4.28%、static UV residual2.47%、tex11 1.27%、TRF2 .60%。本轮修rival/tex1/tex7/HUD mirror addr后final present：
      **RGB MAE0.087539183/255,max_abs128,diff186,416(2.247492%),PSNR45.442114dB,alpha-only0**；Round321 0.721569/5.626254%/32.060。仍2.25%像素差；下一轮重跑class看余项（HUD main透过场景panel/TRF2边等）。
+   - **Round323 OVR1 duplicate-index UV**：p4-sky发现static UV遇到重复FRD顶点索引需映射到同vertex index的first occurrence（block133 chunk7 poly71 v=(155,155,151,152),texflags0→journal n0/n1都用n0(1,0)；poly77 v=(168,168,165,164),texflags16→都用(0,0)）。改track.rs static分支uv_n=first occurrence；global MAE0.087539→.080089；OVR1 slot122 12.28%/MAE.081→3.54%/.021；draw1143/1146消失。
+   - **Round323 point sampler泄漏**：scene flush前上一帧HUD留下point sampler；DrvAUDIT两scene sampler linear(state7 filter cache)。lib.rs scene batch循环前加`self.thrash.set_point_filter(false)`（~4434）；global MAE0.080089→**0.045024**，rival209 5.766→1.107、2108.51→3.19，大量scene纹理同降（包括之前误以为rival color residual）。
+   - **Round323 rival slot206 additive pass**：journal206=真实flags&1子集之外还有own flat color/alpha：2 per slot bright iff FCE flags&2，verified1740/1740；per-triangle UV=1740-entry journal snapshot table（new `retail_rival_206_uv_data.rs`）。p4-color/ p4-runtime改`retail_runtime_layers.rs` RIVAL_206_COLORS/rival_206_uv/mesh206 overrides，lib separate rvx206 upload/draw/dump。draw6456 shot: engine67,76,146 oracle88,97,164，journal206 additive contribution21.65,21.65,17.25=diff exact。**UV table是journal-derived快照，非通用公式→partial；206真实UV公式仍UNKNOWN**。
+   - **Round323 TRF2/INF2**：TRF2 186 0.42MAE未修：draw1699 1734差异pixels全bilinear alpha分数边(A<.35 986px为主,worst alpha≤.184)，oracle暗叶子engine亮；alpha_test probe/mip bias/point filter均无效或更差。INF2 114 0.57MAE非INF2错误：94 unique xy UV/RGB/rhw exact，top-class中大量alpha=0透明像素归给INF2，worst是下一层SHDD/GRB1，属alpha attenuation归因假象。
+   - **Round323 HUD mirror camera**：新相机参数线索 horizon y104.334px、f*h363.50px·m、slope.0027510/px、residstd.00187rhw；h1.25→f290.8/FOV54.1°/pitch−.1976(旧−.03错)。多候选(no600cull)both953但labmatch仅274..471/953,z差.0147-.0275，退化不能定相机；反编译hrzMirror只被config reader引用，无mirror camera generation段；**通用mirror camera仍未解**，HUD main/mirror快照保持partial。
+   - **Round323 final present/fullframe**：target PASS后一次：**RGB MAE0.045024072/255、max_abs128、diff135,483(1.633427%)、PSNR47.079318dB、alpha-only0**（Round322 0.087539/2.247492%/45.442114）。p4-present Round322 final诊断曾：rival51.14%（其中多数sampler leak→本轮降）、static UV8 19.92%（OVR1≈18.5含underlay→修）、HUDmain8.14%(多数underlay scene)、TRF2 4.96%、mirror1.78%、sky2.12%等；本轮后需重跑class。
+   - **Round323 p2**：batch20844funcs38verified/6partial(43tests),20940/21/19(41tests) →+59 verified/+25 partial；inventory **3230 verified/2388 untouched/751 out_of_scope**；纯partial466；tests2212。
 10. **P5-reference**：前四阶段过门后才开始。
 
 ### 当前状态（本轮重设时）
@@ -434,10 +441,19 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 阶段 | 状态 | 证据 |
 |---|---|---|
 | 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` **269 artifacts / 7,349,103 B**（coverage、二级对象 BIN、AgentBlock、RNG、输入链路+menu/ring、41 TEB32/线程栈、object_refs 跨对象图/UNKNOWN gaps、**vroad 1087×84B byte-exact / 20 invariants + VRoad 尾部 28B 字段语义 / 27 invariants**）；CameraPose 尾 17 字段 + RacerInfo roster_flags 入 golden（25 tests，两个 `dump_state --check` 通过）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory：**3171 verified / 2447 untouched / 751 out_of_scope**；台账另含 441 条纯 partial 记录（不计入 verified）。Round322 两个新模块新增 **75 verified / 5 partial**：`retail_align_batch206` 38/2、`207` 37/3（Round307–321 的 159..205 +1732 verified 仍计入）；工作区 `cargo test --workspace` **2128 passed / 0 failed**；本轮新模块78个数值测试；多数函数仍 untouched/unknown |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory：**3230 verified / 2388 untouched / 751 out_of_scope**；台账另含 466 条纯 partial 记录（不计入 verified）。Round323 两个新模块新增 **59 verified / 25 partial**：`retail_align_batch208` 38/6、`209` 21/19（Round307–322 的 159..207 +1791 verified 仍计入）；工作区 `cargo test --workspace` **2212 passed / 0 failed**；本轮新模块84个数值测试；多数函数仍 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
-| 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round322：**rival vertex color公式解**：per-slot线性Lambert `round(a+b*max(dot(R_slot*FCE.normal,sun),0))`，LP per-slot参数/特殊parts(:ODL白/:OH local dir)/alpha=63 iff rival<5&&tri flags&8；3515 rival tri色3484exact余31≤1、alpha3515exact；plate216 per-rival色。top rival abs131/127/86→.074/.081/.118，all abs→.0033/.0111/.0029。**draw order修复**：journal ZR01(1176..1189)→slot1/7(1190..1211)，engine原来slot1→slot7→ZR01且slot1/7 key106=0 zwrite off导致被ZR01覆盖；load_track移ZR01 before markings；tex1 MAE9.068→.033(25.64%→.76%)、tex7 3.217→.016(4.28→.17)、tex11.529→.021。**HUD mirror texture address**：journal184 mirror draws 95 key13=repeat/89clamp；snapshot没set TEXTURE_ADDRESS全clamp→repeat的ZR01/slot158采样边缘；generator flags bit4 + draw mirror set_state TEXTURE_ADDRESS；mirror误差6.49→.232%,MAE1.67→.0502；depth_on0.202/0.0473。HUD main残余主要scene透过半透明panel7177(alpha95)，非HUD自身；剔除panel HUD自身余~0.6%。**present report-only final**：MAE **0.087539183**/max128,diff **186,416(2.247492%)**,PSNR **45.442114dB**,alpha0（Round321 0.721569/5.626%/32.060）。仍2.25%像素差，未用像素选参。全帧仍partial，阶段5关闭 |
+| 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round323：**scene point sampler泄漏根因**：上一帧HUD留下point filter，scene从未复位；DRIVER_AUDIT两sampler都linear；scene循环前`set_point_filter(false)`→global MAE0.080089→**0.045024**（rival209 5.766→1.107）；大量纹理同降。**OVR1重复FRD顶点索引UV**：block133 chunk7 poly71 v=(155,155,151,152) texflags0残角用first-occurrence→OVR1 MAE.081→.021、draw1143/1146消失；global0.087539→.080089。**rival slot206 additive pass**：journal206 own flat color/alpha(2/slot, bright iff flags&2,1740/1740)与per-triangle UV（1740-entry journal snapshot table）；`retail_rival_206_uv_data.rs`+runtime_layers/lib separate rvx206 upload/draw/dump；206 UV是journal-derived快照非通用公式（formula仍UNKNOWN→partial）。**TRF2 186**余0.42MAE（draw1699 1734差异像素 bilinear alpha分数边，alpha_test probe无效）；**INF2** class残差是top-draw alpha=0归因假象(UV/RGB exact)。mirror camera通用仍未解（horizon104.334/f*h363.5/pitch−.1976但多相机退化，无可靠解），HUD main/mirror仍journal快照。**present report-only final**：MAE **0.045024072**/max128,diff **135,483(1.633427%)**,PSNR **47.079318dB**,alpha0（R322 0.087539/2.247492%/45.442114）。仍1.63%像素差，未用像素选参。全帧仍partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 323 本轮增量（2026-12-19）
+
+- **阶段 2**：`retail_align_batch208..209` **+59 verified / +25 partial**；inventory **3230 verified /2388 untouched/751 out_of_scope**；纯partial466；`cargo test --workspace` **2212 passed**；本轮新模块84个数值测试。
+- **阶段 3**：policy通过（3230 verified）；无参考图/MAE/SSIM调参；present after仅report-only。
+- **阶段 4**：OVR1重复顶点UV first-occurrence修复；**scene point sampler泄漏修复**→MAE0.0801→0.0450；slot206 additive color/alpha+per-triangle UV snapshot落地（partial）；present report-only **MAE0.045024/1.633427%/PSNR47.079318/max128**（R3220.087539/2.247492%/45.442114）。仍1.63%差→**阶段4 partial，阶段5关闭**。
+- **阶段 5**：**未开始**。
+
+**用户要求增加自动轮次**：maxGoalRounds已由30上调到**130**（额外100轮），revision2，仍是active/armed；Round16/130起继续自动推进。
 
 ### Round 322 本轮增量（2026-12-19）
 
@@ -558,7 +574,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 322 的当前交接与继续入口见 [HANDOFF_2026-12-19_ROUND322.md](HANDOFF_2026-12-19_ROUND322.md)；
+Round 323 的当前交接与继续入口见 [HANDOFF_2026-12-19_ROUND323.md](HANDOFF_2026-12-19_ROUND323.md)；
+Round 322 见 [HANDOFF_2026-12-19_ROUND322.md](HANDOFF_2026-12-19_ROUND322.md)；
 Round 321 见 [HANDOFF_2026-12-19_ROUND321.md](HANDOFF_2026-12-19_ROUND321.md)；
 Round 320 见 [HANDOFF_2026-12-19_ROUND320.md](HANDOFF_2026-12-19_ROUND320.md)；
 Round 319 见 [HANDOFF_2026-12-19_ROUND319.md](HANDOFF_2026-12-19_ROUND319.md)；

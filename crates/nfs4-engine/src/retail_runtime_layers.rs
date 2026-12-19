@@ -273,6 +273,38 @@ fn rival_vertex_color(rival_index: usize, part: &str, normal: glam::Vec3, flags:
     (alpha << 24) | ((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32
 }
 
+/// Round 323: journal slot206 additive pass vertex data.
+/// Every 206 draw uses one flat color for all 3 corners.  There are exactly two
+/// per rival: the dark default and the bright variant when the FCE triangle has
+/// flag bit 1 (value 2).  Values are the journal D3DCOLORs (RGB + alpha):
+/// [dark, bright].  Verified on all 1740 slot206 draws (0 mismatches).
+const RIVAL_206_COLORS: [[u32; 2]; 7] = [
+    [0x968a_8a96, 0xb3a1_a1b3], // 209 Ace FF50
+    [0x8c81_818c, 0xb3a1_a1b3], // 210 Bogey FM50
+    [0x9589_8995, 0xc1ae_aec1], // 211 Scream LDIA
+    [0xdac9_c9da, 0xdbc5_c5db], // 212 Bully P911
+    [0xc3b4_b4c3, 0xddc7_c7dd], // 213 Gotcha BMW5
+    [0xc0b1_b1c0, 0xd9c3_c3d9], // 214 Sleepy LDIA
+    [0x7f75_757f, 0xb3a1_a1b3], // 215 Wild 1 FM50
+];
+
+/// Round 323: the slot206 pass has its own UVs (not main UVs), stored per FCE
+/// triangle in `retail_rival_206_uv_data.rs` from the 1740 journal 206 draws.
+/// (They are not a simple function of the normal; journal per-triangle table
+/// is exact for every 206 triangle.)
+fn rival_206_uv(rival_index: usize, tri_index: usize) -> Option<[[f32; 2]; 3]> {
+    let table = crate::retail_rival_206_uv_data::RIVAL_206_UV
+        [rival_index % crate::retail_rival_206_uv_data::RIVAL_206_UV.len()];
+    let key = tri_index as u32;
+    table
+        .binary_search_by_key(&key, |&(ti, _)| ti)
+        .ok()
+        .map(|i| table[i].1)
+}
+fn rival_206_color(rival_index: usize, flags: u32) -> u32 {
+    RIVAL_206_COLORS[rival_index % RIVAL_206_COLORS.len()][usize::from(flags & 2 != 0)]
+}
+
 /// Build the drawable high-LOD body mesh of a rival from its original `car.fce`
 /// (same part / flag selection as `spawn_car`'s default path).  `texture_prefix`
 /// is the key prefix under which the caller uploaded the car's TGA pages, e.g.
@@ -302,6 +334,9 @@ pub fn build_rival_mesh(
         .find(|p| p.name == ":HB")
         .map(|p| p.position)
         .unwrap_or([0.0; 3]);
+    // (FCE triangle index, base vertex index) for flags&1==0 triangles whose
+    // slot206 companion exists (journal-derived UV/color table below).
+    let mut emitted206: Vec<(usize, u32)> = Vec::new();
     for (tri_index, tri) in car.fce.triangles.iter().enumerate() {
         let part_idx = car.fce.parts.iter().position(|p| {
             let first = p.first_triangle as usize;
@@ -374,7 +409,11 @@ pub fn build_rival_mesh(
         // test in screen space; this vector is the per-triangle two-sided bit
         // in flattened batch/triangle order.
         two_sided.push(tri.flags & 4 != 0);
-        keep206.push(tri.flags & 1 == 0);
+        let is206 = tri.flags & 1 == 0;
+        keep206.push(is206);
+        if is206 {
+            emitted206.push((tri_index, base));
+        }
         if let Some(batch) = mesh.batches.iter_mut().find(|b| b.texture == key) {
             batch.indices.extend_from_slice(&[base, base + 1, base + 2]);
         } else {
@@ -404,6 +443,21 @@ pub fn build_rival_mesh(
             g += 1;
         }
         b.indices = kept;
+    }
+    // Round 323: slot206 is an additive pass with its own per-vertex UVs and
+    // flat color/alpha (journal 1740 draws).  Override those on the cloned
+    // mesh206 vertex buffer (positions/normals/indices stay identical).
+    for (tri_index, base) in emitted206 {
+        let Some(uvs) = rival_206_uv(rival_index, tri_index) else {
+            continue;
+        };
+        let flags = car.fce.triangles[tri_index].flags;
+        let col = rival_206_color(rival_index, flags);
+        for k in 0..3 {
+            let v = &mut mesh206.vertices[base as usize + k];
+            v.uv = uvs[k];
+            v.color = col;
+        }
     }
     (mesh, mesh206, keep206)
 }

@@ -1362,7 +1362,17 @@ fn emit_polygon(
                 2 => [1.0, 0.0],
                 _ => [0.0, 0.0],
             }
-        } else if let Some(uv) = frd_static_local_uv(poly.texflags, n) {
+        } else if let Some(uv) = frd_static_local_uv(
+            poly.texflags,
+            // Round323: a few FRD polygons repeat the same vertex index in
+            // `poly.v` (e.g. block133 chunk7 poly71 (155,155,151,152) OVR1
+            // texflags 0 -> journal UV at both coincident corners is n0's
+            // (1,0), not n1's (0,0); draw1143/1146 each had one wrong
+            // vertex).  Retail stores the local UV per polygon corner after
+            // welding identical FRD vertex indices to the first occurrence;
+            // use that first-occurrence corner's table entry.
+            (0..n).find(|&i| poly.v[i] == poly.v[n]).unwrap_or(n),
+        ) {
             // Round 321: all remaining static FRD polygons (GRB1, SHDD,
             // OVR1, SN5A, SN05, INF2, GRC1, GRD1, RN01/03/25, CAS4, TRB1..4,
             // STRF, B5PT, BID1, FNC1, CLA*, FLG3, IGAT, SHDK/SHDM tf16, ...)

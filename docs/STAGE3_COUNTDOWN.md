@@ -4656,3 +4656,44 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-345：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 347：Racer road_lane_index fields；22条旧partial升verified；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer road_lane_index@0x5C4 + left_extent@0x5C8 + right_extent@0x5CC inferred
+
+- 3个i32=12B/racer全inferred：sub_41D0D0 lines11-17写 `racer+1476=sub_41CCE0(
+  road_node(+248), lateral_offset(+0x818))`；+1480=sub_41CCE0(node, lateral−
+  support_radius(0x214)+dbl_591FB0)；+1484=sub_41CCE0(node, lateral+support_radius+
+  dbl_591FB8)；sub_44E150:17同写+1476。
+- sub_41CCE0按a2正负取VRoad row+60/+56、flt_591FA0缩放、dword_5CCF50索引，返回
+  int(scaled residual)+6/7 clamp0..13；reader sub_403C50:6-9比较+1476与VRoad
+  row+68/+72阈值更新计数。pairfinal racers 0,2,4,6=6；1,3,5,7=7三字段同值。
+- fields114→117，covered620→632/2772B(22.80%)，unknown2152→2140B/racer(77.20%)，
+  total17120；gaps24→25；aligned537→534(345全0/11恒定非0/2 per-racer/176变)+4B
+  unaligned；new test_racer_road_lane_fields.py；memory42；17文件37 tests OK；
+  extract269 artifacts/7,389,647B；dump_state --check OK。
+
+### 2. 阶段2：新名batch254 + 22条旧partial升级upgrade3
+
+- 新增 **26 verified**：`retail_align_batch254` 4 verified/30 partial（34 tests）；
+  `retail_align_upgrade3` 将22条旧partial替换为完整5列verified行（22 tests）。
+- 升级：sub_4757B0/476B20/566A34/513BF0/55FE80/566DA0/55E7F0/420470/52ACF0/
+  415FE0/47C810/47C980/516AD0/5047F8/5239F0/516340/465F20/475370/472620/
+  4522C0/41E4E0/556160。
+- 补证：恢复Hex-Rays丢失寄存器/栈参、roll%100/snapshot、affinity/messages、
+  dispatch全字段、memset/signal、步长4/上界0x20等；不重复旧断言。
+- inventory **4118 verified / 1500 untouched / 751 out_of_scope**；纯partial **1322**；
+  `cargo test --workspace` **3598 passed**；本轮新模块56个数值测试（+memory1）；
+  engine/assets/memory/gfx clippy无hard error。
+
+### 3. Round347最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 17文件37 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-346：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

@@ -1252,3 +1252,34 @@ per-racer 2、varies 179，unaligned 4 B）。两份 golden 再生并通过 `--c
 extraction refresh **269 artifacts / 7,388,727 B**（state +296 B）；余额 BIN
 `build/recon/agent_round346/racer_remaining_unknown.bin`（NFS4RUC2，17,248 B，
 SHA 4c718a32…），报告 `build/recon/agent_round346/stage1_progress_report.md`。
+
+## 阶段 1：Racer road_lane_index / left_extent / right_extent（0x5C4/0x5C8/0x5CC，Round 347）
+
+从 Round346 后 Racer 剩余 UNKNOWN 的 0x5B8..0x7F8 段落 **3 个 i32 = 12 B/racer**，
+全部 **inferred**：
+
+- `0x5C4 road_lane_index i32`：`sub_41D0D0` line11 与 `sub_44E150` line17 写
+  `*(DWORD*)(racer+1476)=sub_41CCE0(racer.road_node(+248), *(float*)(racer+2072)=
+  racer+0x818 lateral_offset)`。`sub_41CCE0(a1=road_node,a2)` 按 a2 正负选 VRoad
+  row 的 side offset（+60 或 +56，flt_591FA0 标度），用 `(int)(v4*flt_591FA4)` 索
+  `dword_5CCF50`，返回 `(int)(scaled residual)+6/7` 并 clamp 0..13：把有符号
+  lateral offset 映射成 road-lane/zone 索引。reader `sub_403C50:6-9` 把
+  racer+1476 与 VRoad row +68/+72 阈值比较后更新计数器；其它 road tests 也分支
+  使用它。pairfinal racers 0,2,4,6=6、1,3,5,7=7。
+- `0x5C8 road_lane_index_left_extent i32`：sub_41D0D0 写
+  racer+1480=sub_41CCE0(road_node, lateral_offset - support_radius(0x214) +
+  dbl_591FB0)，即车身盒左侧横向边界的 lane 索引；pairfinal 与中心行同值 6/7。
+- `0x5CC road_lane_index_right_extent i32`：sub_41D0D0 写
+  racer+1484=sub_41CCE0(road_node, lateral_offset + support_radius +
+  dbl_591FB8)，右侧边界 lane 索引；pairfinal 与中心行同值 6/7。
+  labels inferred（road-lane/zone 语义为最优读法，writer/公式/读者精确）。
+
+覆盖变化：Racer fields 114→**117**，covered 620→**632 B/racer**，unknown
+2152→**2140 B/racer（77.20%）**，gaps **24→25**（0x5B8..0x7F8 被切成
+0x5B8..0x5C4 12 B 与 0x5D0..0x7F8 552 B），aligned words 537→**534**
+（zero 345、constant-nonzero 11、per-racer 2、**varies 176**，unaligned 4 B）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **42 passed**；
+新增 `tools/memory_recon/test_racer_road_lane_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,389,647 B**（state +920 B）；余额 BIN
+`build/recon/agent_round347/racer_remaining_unknown.bin`（NFS4RUC2，17,152 B，
+SHA 48bcf1c5…），报告 `build/recon/agent_round347/stage1_progress_report.md`。

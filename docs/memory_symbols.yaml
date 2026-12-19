@@ -898,6 +898,27 @@ layouts:
         confidence: inferred
         evidence: "sub_44E150 lines 22-24 writes *(DWORD*)(v5+1364)= (dot(racer.forward @0x4C, VRoad[road_node].forward @+24/+28/+32) comparison with 0.0) XOR dword_7C4CF0. IDA disasm 0x44E1FD..0x44E288 confirms EAX=racer+0x4C, EDX=&VRoad.forward (loaded from +0x18/+0x1C/+0x20 of the 84-byte VRoad record), call sub_5470C0, fldz/fcompp then XOR the global reverse-direction setting; result bitfield written to racer+1364=0x554. Readers: sub_401810:16 reads *(DWORD*)(v2+1364)==0 when flags&4 to set dword_5CB418, then combines with sub_41C9C0 sector direction into dword_5CB424; sub_40BDF0:70-74 uses it to set/clear Racer flags bit 0x2 at +0x5A9 and copies it to another racer. Best reading: driving-direction/heading-alignment flag (inferred label, writer/readers exact). All observed samples (5 dumps×8 racers) are 0; writer can produce 1 via the XOR."
 
+      - name: road_lane_index
+        offset: 0x5C4
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "sub_41D0D0 line 11 and sub_44E150 line 17 write *(DWORD*)(racer+1476)=sub_41CCE0(racer.road_node(+248), *(float*)(racer+2072)=racer+0x818 lateral_offset). sub_41CCE0(a1=road_node,a2) chooses VRoad side offset (row+60 when a2>=0, row+56 when negative; flt_591FA0 scaling), indexes dword_5CCF50 via (int)(v4*flt_591FA4), returns (int)(scaled residual)+6/7 clamped 0..13; thus it maps the signed lateral offset to a road-lane/zone index. Reader sub_403C50:6-9 compares racer+1476 against VRoad row fields +68/+72 and increments counters; other road tests branch on it. pairfinal racers 0,2,4,6=6 and 1,3,5,7=7; inferred lane/zone label, writer/readers exact."
+
+      - name: road_lane_index_left_extent
+        offset: 0x5C8
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "sub_41D0D0 writes racer+1480=sub_41CCE0(road_node, lateral_offset - support_radius + dbl_591FB0) (with support_radius at 0x214, lateral_offset at 0x818); the small offset is the left edge of the body box in lateral coordinates. Same road-lane/zone mapping as road_lane_index. pairfinal racers 0,2,4,6=6 and 1,3,5,7=7 (same as center in this snapshot); inferred directional lane index, writer exact."
+
+      - name: road_lane_index_right_extent
+        offset: 0x5CC
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "sub_41D0D0 writes racer+1484=sub_41CCE0(road_node, lateral_offset + support_radius + dbl_591FB8); right edge of the body box in lateral coordinates mapped by same lane/zone function. pairfinal racers 0,2,4,6=6 and 1,3,5,7=7; inferred directional lane index, writer exact."
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

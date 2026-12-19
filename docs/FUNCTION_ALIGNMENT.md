@@ -947,6 +947,12 @@
 | `sub_57BDD0` | 同公式，flag21/hi17另一变体 | `retail_state_ops48.rs::sub_57bdd0` + 同上测试 | →2 | verified |
 | `sub_57B6D5` | y<10000→((x+(a2−1)y)>>16)+1−sub；>10000→((x+a2y)>>16)−sub；=→a2 | `retail_state_ops48.rs::sub_57b6d5` + 同上测试 | y10000→2；y8000→1；y20000/sub1→3 | verified |
 | `sub_57B825` | 同piecewise预算使用a1[4]减数 | `retail_state_ops48.rs::sub_57b825` + 同上测试 | y20000/sub1→3；y8000→1 | verified |
+| `sub_57C3F0` | 13×16 f32表：v4=(i32(j*0x10000000)>>16)>>i，写索引i*16+j+1；返回832 | `retail_state_ops49.rs::sub_57c3f0` + `fixed_point_tables_match_decompile` | f1=0,f2=4096,f16=−4096,f17=0,f18=2048,f208=−1;ret832 | verified |
+| `sub_57C43C` | 同表转int并<<8 | `retail_state_ops49.rs::sub_57c43c` + 同上测试 | d2=4096<<8,d16=−4096<<8,d18=2048<<8,d208=−256,ret832 | verified |
+| `sub_57CC40` | code==123→high；否则v2=table 的 code&7F 项（15→16），v3=high*v2；0x40类(+15)&~F否则(+7)&~7；>>3 | `retail_state_ops49.rs::sub_57cc40` + 同上测试 | 0x40/0x10 high2→4；123→−5；0x42/high5/table66=3→2 | verified |
+| `sub_4E58F0` | unlink双向链节点a2：头尾更新、邻居prev/next更新、count−−、dirty=1 | `retail_state_ops49.rs::sub_4e58f0` + `list_unlink_and_saturated_sums_match_decompile` | 删除中节点2→count2,dirty1,node1.next=3,node3.prev=1；删head1→head2,node2.prev0 | verified |
+| `sub_57B290` | a1对signed16饱和相加写u16 | `retail_state_ops49.rs::sub_57b290` + 同上测试 | 30000+30000→32767；−30000−30000→0x8000；1+2→3 | verified |
+| `sub_57B0B0` | 同饱和和^0x8000后取高字节 | `retail_state_ops49.rs::sub_57b0b0` + 同上测试 | 三组输出[FF,00,80] | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

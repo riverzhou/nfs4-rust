@@ -85,6 +85,7 @@ pub mod retail_state_ops64;
 pub mod retail_state_ops65;
 pub mod retail_state_ops66;
 pub mod retail_state_ops67;
+pub mod retail_state_ops68;
 pub mod retail_table;
 pub mod scene;
 pub mod sky;

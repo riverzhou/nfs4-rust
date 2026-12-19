@@ -1039,6 +1039,9 @@
 | `sub_431D40` | magic!=1112098630→0；否则16+Σ(strlen(name)+9)沿chain名 | `retail_state_ops67.rs::sub_431d40` + 同上测试 | ["ab","cde"]→39；magic1→0；空→16 | verified |
 | `sub_431DA0` | 沿chain累加后继node field32；任一0→0 | `retail_state_ops67.rs::sub_431da0` + 同上测试 | sizes[10,20]→30；[10,0,5]→0；空→0 | verified |
 | `sub_439D60` | 从row start=8*a2起，count内逐行平方距离取最小；返回row index | `retail_state_ops67.rs::sub_439d60` + `group_nearest_row_matches_decompile` | start0/count3：点2.1→1、点0→0；start3/count3点5.1→4；count1→0 | verified |
+| `sub_406F40` | ptr存在时byte496&4→field672=target2084；否则global>5→1.0；否则target2084+20.0；ptr空→0.0 | `retail_state_ops68.rs::sub_406f40` + `cached_field_and_member_removal_match_decompile` | 空ptr→0；byte4→5.0；global6→1.0；global5→25.0 | verified |
+| `sub_401AA0` | 找首个==a1项，之后左移一项；count−−并末槽清0（未找到仅丢末项）；返回新count | `retail_state_ops68.rs::sub_401aa0` + 同上测试 | [5,7,9,4]/a1=7→count3,[5,9,4,0]；a1=99→[5,7,9,0]；[5,7]/a1=5→[7,0] | verified |
+| `sub_41A180` | 特殊byte504&1/flag0/mode16/294<f248<361→counter8c−=40；否则若7−rowA68>f1476或rowA72+6<f1476，且self窗口覆盖：f1476≥7→8c+=40否则94+=40 | `retail_state_ops68.rs::sub_41a180` + `counter_windows_match_decompile` | 特殊→(60,50)；f1476=7覆盖→(140,50)；5覆盖→(100,90)；未覆盖/flag≠0→不变 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

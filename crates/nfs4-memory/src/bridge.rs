@@ -1426,6 +1426,14 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_camera_pose_side_probe_and_timer_match_dump() {
+        let state = golden();
+        let cam = &state.instances["camera_pose"][0];
+        assert_eq!(cam["road_side_probe_offset"].as_f64(), Some(1.5));
+        assert_eq!(cam["target_delta_refresh_timer"].as_u64(), Some(0));
+    }
+
+    #[test]
     fn pairfinal_fog_regions_match_dump_table() {
         let state = golden();
         let regions = state.instance_objects("fog_regions");

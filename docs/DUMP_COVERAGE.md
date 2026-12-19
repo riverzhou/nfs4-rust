@@ -1600,3 +1600,34 @@ extraction refresh **269 artifacts / 7,426,014 B**（state +91 B）；
 CameraPose 复算 `build/recon/agent_round360/quantify_camera_pose_coverage.py`
 → `camera_pose_coverage.json`（SHA 73b27999…），报告
 `build/recon/agent_round360/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose road_side_probe_offset / target_delta_refresh_timer（0xD4/0xE8，Round 361）
+
+CameraPose 剩余 UNKNOWN 中落 **2 个字段 = 8 B**，全部 **inferred**：
+
+- `0xD4 road_side_probe_offset f32`：`sub_43CBA0:91` 初始化 +212=1075838976（2.5f），
+  多个 kind 设为 1069547520（1.5f，:109/:120 等）；readers `sub_43B700:26-33`、
+  `sub_43B820:26-33` 取 `v19=*(float*)(pose+212)`，计算
+  `v10..v12=VRoad[pose.road_node].right(+36/+40/+44)*v19`，用 target±road_right*v19
+  的 query 点调用 sub_43B500/sub_43AEA0。即 camera 路侧采样横向探测偏移；
+  pairfinal active kind2=1.5。name inferred，writer/readers/公式精确。
+- `0xE8 target_delta_refresh_timer u32`：`sub_43CBA0:97` 零初值；
+  `sub_43F2C0:37-47` 与 `sub_440550:32-42` 当 `*(DWORD*)(pose+0xE8)==0` 时刷新
+  pose+0xD8（`target0+0xA08>0`）和 target_position_delta（0x20..0x2C，方向依分支），
+  然后置 `+0xE8=64`。即控制 target-delta 刷新的 cooldown/hysteresis 计时槽；
+  pairfinal active kind2=0；decrement site 未在 camera decompiled files 找到（可能
+  在其它链）。best reading target_delta_refresh_timer，confidence inferred。
+
+CameraPose coverage：fields 46→**48**，covered 300→**308 / 400 B（77.00%）**，
+unknown 100→**92 B/pose**，gaps 仍 **5**（0xCC..E0 20 B 被切成 0xCC..0xD4 8 B
+与 0xD8..0xE0 8 B；0xE8..EC 4 B gap 填完）。仍 UNKNOWN：0x10..14(4)、
+0xCC..D4(8)、0xD8..E0(8)、0xFC..104(8)、0x124..164(64)。
+Racer counts 未动：fields190、covered1004、unknown1768、gaps27、words441、
+varies87、unaligned4 B。
+
+两份 golden 再生并 `--check`；`cargo test -p nfs4-memory` **54 passed**；
+新增 `tools/memory_recon/test_camera_pose_probe_timer_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,426,094 B**（state +80 B）；
+CameraPose 复算 `build/recon/agent_round361/quantify_camera_pose_coverage.py`
+→ `camera_pose_coverage.json`（SHA 4f12590b…），报告
+`build/recon/agent_round361/stage1_progress_report.md`。

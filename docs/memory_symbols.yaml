@@ -1829,6 +1829,20 @@ layouts:
         confidence: verified
         evidence: "32-byte gate initialized in sub_43CBA0:89-90; case 2 sets index17=1 (:122); sub_43BF60:35 reads [targetKind] to choose hard cut vs blend; pairfinal index17=1 and all others 0"
 
+      - name: road_side_probe_offset
+        offset: 0xD4
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0:91 initializes pose+212=1075838976 (2.5f); kinds set it to 1069547520 (1.5f) at :109/:120 (also other kind cases). Readers sub_43B700:26-33 and sub_43B820:26-33: v19=*(float*)(pose+212); v10..v12=VRoad[pose.road_node].right(+36/+40/+44)*v19; then call sub_43B500/sub_43AEA0 with query points target±road_right*v19. So 0xD4 is a lateral probe offset along the road right vector for camera road sampling. pairfinal active kind2=1.5. Best reading road_side_probe_offset; inferred label, writer/readers/formula exact."
+
+      - name: target_delta_refresh_timer
+        offset: 0xE8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0:97 zeroes pose+0xE8. sub_43F2C0:37-47 and sub_440550:32-42: if (*(DWORD*)(pose+0xE8)==0) they refresh pose+0xD8 (target0+0xA08>0) and target_position_delta (0x20..0x2C; sign differs by branch), then set *(DWORD*)(pose+0xE8)=64. So 0xE8 is a cooldown/hysteresis counter gating target-position-delta refresh; pairfinal active kind2=0. No decrement site found in camera decompiled files (may happen elsewhere); best reading target_delta_refresh_timer, confidence inferred."
+
       - name: pitch_mode
         offset: 0xE0
         type: u32

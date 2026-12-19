@@ -252,9 +252,11 @@
           8.173211097717285,
           65.01934814453125
         ],
+        "road_side_probe_offset": 1.5,
         "slot": 0,
         "target0": 6692248,
         "target1": 6692248,
+        "target_delta_refresh_timer": 0,
         "target_position_delta": [
           0.0,
           0.0,

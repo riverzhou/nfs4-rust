@@ -1104,6 +1104,7 @@
 | `sub_57C560` | flag≠0→globals C4/CC/D0=586010,5861F0,5863F0；flag0→5865A8,5867B0,5869E0；返回0 | `retail_state_ops89.rs::sub_57c560` + 同上测试 | flag1→[586010,5861F0,5863F0]；flag0→[5865A8,5867B0,5869E0]；ret0 | verified |
 | `sub_56DF30` | node≠0：node.next=head；count++；head=node；若旧head==0则tail=node；dirty\|=1；node0无操作（临界区略） | `retail_state_ops90.rs::sub_56df30` + `intrusive_list_push_front_and_back_match_decompile` | 空表push1→h1,t1,c1,next1=0；push2→h2,t1,c2,next2=1；node0不变 | verified |
 | `sub_56DF70` | node≠0：oldtail=tail；node.next=0；count++；tail=node；oldtail0→head=node否则oldtail.next=node；dirty\|=1；node0无操作 | `retail_state_ops90.rs::sub_56df70` + 同上测试 | 链h2/t1/c2上push3→next1=3,t3,c3；push4→next3=4,t4,c4；node0不变 | verified |
+| `sub_57C980` | initial=sub_586A40结果；若*a2<0→result=−v4,*a2=−v4；若此时*a1≥0返result否则*a1取负返−v5；*a2≥0时若*a1<0→取负返−v5否则返initial | `retail_state_ops91.rs::sub_57c980` + `signed_normalization_matches_decompile` | initial7：(5,3)→ret7不变；(−5,3)→ret5,a1=5； (5,−3)→ret3,a2=3；(−5,−3)→ret5,a2=3,a1=5 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

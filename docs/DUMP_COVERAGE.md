@@ -976,3 +976,51 @@ per-racer 10、**varies 214**，unaligned 4 B = 0x44F + 0x89..0x8C）。
 extraction refresh **269 artifacts / 7,371,454 B**（state +1868 B）；余额 BIN
 `build/recon/agent_round337/racer_remaining_unknown.bin`（NFS4RUC2，18,880 B，
 SHA d65d8cf3…），报告 `build/recon/agent_round337/stage1_progress_report.md`。
+
+## 阶段 1：Racer QueryRoad 结果缓存（0xFC..0x144，Round 338）
+
+Round337 后从 Racer 0xFC..0x148 UNKNOWN 簇落 **12 个字段 = 72 B/racer**，全部
+**verified**。`sub_439FE0`（`QueryRoad`，a2=racer+0xF8）负责写入命中/未命中结果：
+
+- `0xFC road_query_block_index i32`：命中时写 a2+4=v18（road-block 扫描索引，
+  `dword_5E05B4[378*v18]`；pairfinal racer0=133=road_node 1065>>3；全 5 dump×8
+  racers 实测 0/133/134/135）。
+- `0x100 road_query_point f32x3`：sub_439FE0 把查询点 a1[0..2] 复制到
+  a2+8/12/16（命中行 123-125；未命中 fallback 行 160-162）；caller
+  `sub_4F3BF0`/`sub_4F3E40` 传 racer+0x08 作 a1、racer+0xF8 作 a2。
+  pairfinal racer0 保存前一次查询点 (-80.883934,8.173211,65.019348)，不同于
+  live position (-80.789093,8.288075,64.950691)。
+- `0x10C/0x110/0x114/0x118 road_hit_vertex_0..3_ptr ptr32`：sub_439FE0 命中路径
+  用多边形 index table v23[0..3] 计算 v24..v27=(float*)(12*index+v36[28])，
+  存 a2+20/24/28/32；cached fast path 重新读取并 deref 这些指针做 point-in-quad；
+  pairfinal racer0 分别=0x05DA7A85/0x05DA7ACD/0x05DA7B2D/0x05DA7B39。
+- `0x11C road_hit_normal f32x3`、`0x128 road_hit_forward f32x3`：命中时分别从
+  polygon record v22+10/+12/+14 与 +16/+18/+20 的 signed 16-bit 定点经
+  `(2*(x>>16))*flt_5929F9` 解出两个 3D 向量；racer0 为
+  (0.102173,0.991974,-0.073944) / (0.803589,-0.12616,-0.581573)。移动态
+  racer1 的 hit normal=(0.0934,0.9932,-0.0682)、hit forward=(0.8021,-0.1157,
+  -0.5858) 与 vehicle up/forward 不同，证为命中面 normal/tangent 而非车身姿态。
+- `0x134 road_block_ptr ptr32`：a2+60=v36=&dword_5E05B4[378*v18]；pairfinal
+  racer0=0x0061173C = 0x005E05B4+4*378*133，8/8 racers 满足该等式；
+  reader `sub_45D8C0:38` 取 *(racer+0x134)+1448 作为 polygon 数量。
+- `0x138 road_polygon_indices_ptr ptr32`：a2+64=v23=(u16*)(13* *(u16*)(v22+10)+
+  v36[15]) 即命中 polygon 的 4 个顶点索引表；reader `sub_4F3BF0` 检查
+  racer+0x138 !=0；racer0=0x05DA9118。
+- `0x13C road_polygon_ptr ptr32`：a2+68=v22=24*polygon_index+v36[360]，
+  24-byte polygon record；其 +8 surface byte 被 `sub_4F4310:24`、`sub_449160:11`
+  读取；racer0=0x05DA8885。
+- `0x144 road_query_fallback_code i32`：命中设0；miss 时写
+  `sub_439F10(point, *a2)`，该函数按 VRoad side test 返回 2 或 8（off-road
+  fallback codes）；readers `sub_4F3BF0`（a1[81]==0 要求）、`sub_4F3E40`
+  （v8[19]!=0 视为 invalid road）；pairfinal 全部 40 样本为 0（无 miss 实例），
+  writer 的 2/8 分支仍在反编译中明确。
+
+覆盖变化：Racer fields 76→**88**（+12），covered 416→**488 B/racer**，unknown
+2356→**2284 B/racer（82.40%）**，gaps 仍 **23**（0xFC..0x148 缩成
+0x140..0x144 4 B，对应两个 word flags 未落），aligned words 588→**570**
+（zero 346、constant-nonzero 17、per-racer 10、**varies 197**，unaligned 4 B）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **33 passed**；
+新增 `tools/memory_recon/test_racer_road_query_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,377,435 B**（state +5981 B）；余额 BIN
+`build/recon/agent_round338/racer_remaining_unknown.bin`（NFS4RUC2，18,304 B，
+SHA c8942a10…），报告 `build/recon/agent_round338/stage1_progress_report.md`。

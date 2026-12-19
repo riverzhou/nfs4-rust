@@ -4328,3 +4328,38 @@ active/armed；Round16/130起继续自动推进。
   **+29 verified/+54 partial**；inventory **3794 verified/1824 untouched/751
   out_of_scope**；纯partial1010；`cargo test --workspace` **3046 passed**；
   本轮新模块56个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。
+
+## Round 338：Racer QueryRoad 80B缓存12字段；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer+0xF8 QueryRoad 80B结果缓存12字段（72B/racer）verified
+
+- sub_439FE0 QueryRoad写 a2=racer+0xF8 的80B：落下 verified字段：
+  0xFC road_query_block_index i32=133；0x100 road_query_point f32x3；
+  0x10C/110/114/118 road_hit_vertex_0..3_ptr ptr32=0x05DA7A85/ACD/B2D/B39；
+  0x11C road_hit_normal f32x3；0x128 road_hit_forward f32x3；
+  0x134 road_block_ptr=0x61173C；0x138 road_polygon_indices_ptr=0x5DA9118；
+  0x13C road_polygon_ptr=0x5DA8885；0x144 road_query_fallback_code i32=0。
+- 顶点指针被cache fast path deref做point-in-quad；readers sub_45D8C0:38读
+  0x134+1448、sub_4F4310:24/sub_449160:11读0x13C+8 surface、4F3BF0/4F3E40读
+  0x138/13C/144；8/8 racer road_block_ptr==0x5E05B4+4*378*block_index；
+  normal/forward在移动态不等于vehicle up/forward；flags u16@0x140/142未落。
+- fields76→88，covered416→488/2772B(17.60%)，unknown2356→2284B/racer(82.40%)，
+  total18272；gaps23；aligned588→570(346全0/17恒定非0/10 per-racer/197变)+4B
+  unaligned；new test_racer_road_query_fields.py；memory33；8文件18 tests OK；
+  extract269 artifacts/7,377,435B；dump_state --check OK。
+
+### 2. Round338最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 8文件18 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-337：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。
+- 阶段2：batch23837funcs14verified/23partial(28tests),23942/17/25(20tests;EA
+  0x505970..0x580620)→**+31 verified/+48 partial**；inventory **3825 verified/1793
+  untouched/751 out_of_scope**；纯partial1058；`cargo test --workspace` **3095 passed**；
+  本轮新模块48个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。

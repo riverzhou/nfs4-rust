@@ -632,6 +632,90 @@ layouts:
         confidence: verified
         evidence: "sub_403430: *(a1+248) = *(a1+1908) >> 16; passed to sub_41C9C0 (distance helper) and sub_402A70; pairfinal 1065,1068,...,1086 (+3 per grid slot)"
 
+      - name: road_query_block_index
+        offset: 0xFC
+        type: i32
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 (QueryRoad, a2=racer+0xF8) writes a2+4=v18 on a polygon hit; v18 is the road-block scan index into dword_5E05B4[378*v18] (alternating search from old road_node>>3 across dword_655B9C blocks); pairfinal racer0=133, consistent with road_node 1065>>3=133; cached fast path leaves it unchanged"
+
+      - name: road_query_point
+        offset: 0x100
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 copies the query point a1[0..2] to a2+8/+12/+16 on polygon hit (lines 123-125) and again on the miss fallback (lines 160-162); callers sub_4F3BF0 and sub_4F3E40 pass racer+0x08 as a1 and racer+0xF8 as a2; pairfinal racer0=(-80.883934,8.173211,65.019348), a cached earlier position, while live position is (-80.789093,8.288075,64.950691); the same field is read back by the cached-polygon fast-path through the vertex pointers"
+
+      - name: road_hit_vertex_0_ptr
+        offset: 0x10C
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path computes v24=(float*)(12*v23[0]+v36[28]) from the hit polygon vertex index and stores it at a2+20 (racer+0x10C); the cached fast path reads *(float**)(a2+20) and uses its x/z for point-in-quad; pairfinal racer0=0x05DA7A85 (pointer to a float[3] vertex; 0x48 bytes after this comes vertex 1 pointer)"
+
+      - name: road_hit_vertex_1_ptr
+        offset: 0x110
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path stores v25=(float*)(12*v23[1]+v36[28]) at a2+24 (racer+0x110); read back by the QueryRoad cache check as *(float**)(a2+24); pairfinal racer0=0x05DA7ACD (float[3] vertex pointer)"
+
+      - name: road_hit_vertex_2_ptr
+        offset: 0x114
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path stores v26=(float*)(12*v23[2]+v36[28]) at a2+28 (racer+0x114); read back by the QueryRoad cache check as *(float**)(a2+28); pairfinal racer0=0x05DA7B2D (float[3] vertex pointer)"
+
+      - name: road_hit_vertex_3_ptr
+        offset: 0x118
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path stores v27=(float*)(12*v23[3]+v36[28]) at a2+32 (racer+0x118); read back by the QueryRoad cache check as *(float**)(a2+32); pairfinal racer0=0x05DA7B39 (float[3] vertex pointer)"
+
+      - name: road_hit_normal
+        offset: 0x11C
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path writes a2+36/+40/+44 = (2*(int16 at v22+10/+12/+14 >>16))*flt_5929F9, the first three components of the hit polygon record v22 (24 bytes); together with road_hit_forward these six values are the hit surface normal + tangent; pairfinal racer0=(0.10217285,0.99197388,-0.07394409) (equals road_frame_normal on the grid); for moving racer1=(0.0934,0.9932,-0.0682) differs from both vehicle up (0.1031,0.9932,-0.0524) and road_frame_normal, i.e. polygonal hit normal"
+
+      - name: road_hit_forward
+        offset: 0x128
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path writes a2+48/+52/+56 from v22+16/+18/+20 with the same *2>>16*flt_5929F9 fixed-point decode; second 3-float tangent of the hit polygon; pairfinal racer0=(0.80358887,-0.12615967,-0.58157349); moving racer1=(0.8021,-0.1157,-0.5858) differs from vehicle forward (0.8853,-0.1157,-0.4503), i.e. road-surface tangent rather than vehicle orientation"
+
+      - name: road_block_ptr
+        offset: 0x134
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path writes a2+60 = v36 = &dword_5E05B4[378*v18] (road-block record); pairfinal racer0=0x0061173C = 0x005E05B4 + 4*378*133 (matches road_query_block_index=133); reader sub_45D8C0:38 dereferences *(DWORD*)(racer+0x134)+1448 as the polygon count of the hit road block"
+
+      - name: road_polygon_indices_ptr
+        offset: 0x138
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path computes v23=(unsigned short*)(13* *(u16*)(v22+10)+v36[15]) and stores it at a2+64 (racer+0x138); it is the uint16[4] vertex-index table for the hit polygon; reader sub_4F3BF0 checks a1[78]=racer+0x138 !=0 before accepting the cached road result; pairfinal racer0=0x05DA9118"
+
+      - name: road_polygon_ptr
+        offset: 0x13C
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path sets v22=24*polygon_index+v36[360] and stores it at a2+68 (racer+0x13C); it is the hit polygon's 24-byte record, with surface byte at +8 (read by sub_4F4310:24 and sub_449160:11 as *(BYTE*)(*(DWORD*)(racer+0x13C)+8)); pairfinal racer0=0x05DA8885"
+
+      - name: road_query_fallback_code
+        offset: 0x144
+        type: i32
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 sets a2+76=0 on a polygon hit, and on a miss writes a2+76=sub_439F10(query point, *a2); sub_439F10 returns 2 or 8 from a VRoad side test (recorded road off-road fallback codes); readers sub_4F3BF0 (a1[81]==0 required for last_road_position) and sub_4F3E40 (v8[19]!=0 means invalid road); pairfinal racer0=0 (hit); all 5 dumps x 8 racers observed 0 (no miss sample), but the writer's 2/8 return paths are explicit"
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

@@ -877,6 +877,7 @@
           3.725290298461914e-7,
           -0.8100292682647705
         ],
+        "road_block_ptr": 6362940,
         "road_frame_forward": [
           0.8035888671875,
           -0.12615966796875,
@@ -898,7 +899,30 @@
           -0.8100292682647705
         ],
         "road_heading_q10": 358,
+        "road_hit_forward": [
+          0.8035888671875,
+          -0.12615966796875,
+          -0.581573486328125
+        ],
+        "road_hit_normal": [
+          0.1021728515625,
+          0.991973876953125,
+          -0.073944091796875
+        ],
+        "road_hit_vertex_0_ptr": 55343749,
+        "road_hit_vertex_1_ptr": 55343821,
+        "road_hit_vertex_2_ptr": 55343917,
+        "road_hit_vertex_3_ptr": 55343929,
         "road_node": 1065,
+        "road_polygon_indices_ptr": 55349528,
+        "road_polygon_ptr": 55347333,
+        "road_query_block_index": 133,
+        "road_query_fallback_code": 0,
+        "road_query_point": [
+          -80.8839340209961,
+          8.173211097717285,
+          65.01934814453125
+        ],
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1023,6 +1047,7 @@
           -4.2244791984558105e-6,
           -0.807433545589447
         ],
+        "road_block_ptr": 6362940,
         "road_frame_forward": [
           0.80206298828125,
           -0.11566162109375,
@@ -1044,7 +1069,30 @@
           -0.807433545589447
         ],
         "road_heading_q10": 359,
+        "road_hit_forward": [
+          0.80206298828125,
+          -0.11566162109375,
+          -0.585845947265625
+        ],
+        "road_hit_normal": [
+          0.093414306640625,
+          0.99322509765625,
+          -0.0682373046875
+        ],
+        "road_hit_vertex_0_ptr": 55344133,
+        "road_hit_vertex_1_ptr": 55344121,
+        "road_hit_vertex_2_ptr": 55343281,
+        "road_hit_vertex_3_ptr": 55343293,
         "road_node": 1068,
+        "road_polygon_indices_ptr": 55349814,
+        "road_polygon_ptr": 55347717,
+        "road_query_block_index": 133,
+        "road_query_fallback_code": 0,
+        "road_query_point": [
+          -72.70643615722656,
+          6.485560894012451,
+          52.90006637573242
+        ],
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1169,6 +1217,7 @@
           0.000011820346117019653,
           -0.8074452877044678
         ],
+        "road_block_ptr": 6362940,
         "road_frame_forward": [
           0.80206298828125,
           -0.1156005859375,
@@ -1190,7 +1239,30 @@
           -0.8074452877044678
         ],
         "road_heading_q10": 359,
+        "road_hit_forward": [
+          0.80206298828125,
+          -0.1156005859375,
+          -0.58587646484375
+        ],
+        "road_hit_normal": [
+          0.093353271484375,
+          0.993255615234375,
+          -0.06817626953125
+        ],
+        "road_hit_vertex_0_ptr": 55343089,
+        "road_hit_vertex_1_ptr": 55343185,
+        "road_hit_vertex_2_ptr": 55343593,
+        "road_hit_vertex_3_ptr": 55344169,
         "road_node": 1071,
+        "road_polygon_indices_ptr": 55350113,
+        "road_polygon_ptr": 55348053,
+        "road_query_block_index": 133,
+        "road_query_fallback_code": 0,
+        "road_query_point": [
+          -58.66509246826172,
+          4.884837627410889,
+          48.83525466918945
+        ],
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1315,6 +1387,7 @@
           -0.00010080263018608093,
           -0.8090381026268005
         ],
+        "road_block_ptr": 6364452,
         "road_frame_forward": [
           0.80560302734375,
           -0.092559814453125,
@@ -1336,7 +1409,30 @@
           -0.8090381026268005
         ],
         "road_heading_q10": 359,
+        "road_hit_forward": [
+          0.80560302734375,
+          -0.092559814453125,
+          -0.585113525390625
+        ],
+        "road_hit_normal": [
+          0.0748291015625,
+          0.99566650390625,
+          -0.054473876953125
+        ],
+        "road_hit_vertex_0_ptr": 55355316,
+        "road_hit_vertex_1_ptr": 55355304,
+        "road_hit_vertex_2_ptr": 55354764,
+        "road_hit_vertex_3_ptr": 55354776,
         "road_node": 1074,
+        "road_polygon_indices_ptr": 55360601,
+        "road_polygon_ptr": 55358152,
+        "road_query_block_index": 134,
+        "road_query_fallback_code": 0,
+        "road_query_point": [
+          -50.489540100097656,
+          3.3783557415008545,
+          36.68711471557617
+        ],
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1461,6 +1557,7 @@
           -0.0004462823271751404,
           -0.8019706010818481
         ],
+        "road_block_ptr": 6364452,
         "road_frame_forward": [
           0.799896240234375,
           -0.07293701171875,
@@ -1482,7 +1579,30 @@
           -0.8019706010818481
         ],
         "road_heading_q10": 361,
+        "road_hit_forward": [
+          0.799896240234375,
+          -0.07293701171875,
+          -0.595611572265625
+        ],
+        "road_hit_normal": [
+          0.0582275390625,
+          0.997283935546875,
+          -0.043914794921875
+        ],
+        "road_hit_vertex_0_ptr": 55354860,
+        "road_hit_vertex_1_ptr": 55354956,
+        "road_hit_vertex_2_ptr": 55355472,
+        "road_hit_vertex_3_ptr": 55355484,
         "road_node": 1077,
+        "road_polygon_indices_ptr": 55361134,
+        "road_polygon_ptr": 55358488,
+        "road_query_block_index": 134,
+        "road_query_fallback_code": 0,
+        "road_query_point": [
+          -36.42906188964844,
+          2.2498762607574463,
+          32.538604736328125
+        ],
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1607,6 +1727,7 @@
           1.0896474123001099e-6,
           -0.7947767972946167
         ],
+        "road_block_ptr": 6365964,
         "road_frame_forward": [
           0.793701171875,
           -0.053070068359375,
@@ -1628,7 +1749,30 @@
           -0.7947767972946167
         ],
         "road_heading_q10": 362,
+        "road_hit_forward": [
+          0.793701171875,
+          -0.053070068359375,
+          -0.605926513671875
+        ],
+        "road_hit_normal": [
+          0.04217529296875,
+          0.99853515625,
+          -0.032196044921875
+        ],
+        "road_hit_vertex_0_ptr": 55364207,
+        "road_hit_vertex_1_ptr": 55364195,
+        "road_hit_vertex_2_ptr": 55363163,
+        "road_hit_vertex_3_ptr": 55363199,
         "road_node": 1080,
+        "road_polygon_indices_ptr": 55369208,
+        "road_polygon_ptr": 55366767,
+        "road_query_block_index": 135,
+        "road_query_fallback_code": 0,
+        "road_query_point": [
+          -28.448976516723633,
+          1.469494104385376,
+          20.188810348510742
+        ],
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1753,6 +1897,7 @@
           5.280598998069763e-6,
           -0.7867441177368164
         ],
+        "road_block_ptr": 6365964,
         "road_frame_forward": [
           0.786407470703125,
           -0.03125,
@@ -1774,7 +1919,30 @@
           -0.7867441177368164
         ],
         "road_heading_q10": 364,
+        "road_hit_forward": [
+          0.786407470703125,
+          -0.03125,
+          -0.616851806640625
+        ],
+        "road_hit_normal": [
+          0.02459716796875,
+          0.99945068359375,
+          -0.019287109375
+        ],
+        "road_hit_vertex_0_ptr": 55363175,
+        "road_hit_vertex_1_ptr": 55363595,
+        "road_hit_vertex_2_ptr": 55364363,
+        "road_hit_vertex_3_ptr": 55364375,
         "road_node": 1083,
+        "road_polygon_indices_ptr": 55369741,
+        "road_polygon_ptr": 55367103,
+        "road_query_block_index": 135,
+        "road_query_fallback_code": 0,
+        "road_query_point": [
+          -14.444673538208008,
+          0.8832640647888184,
+          15.677414894104004
+        ],
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1899,6 +2067,7 @@
           0.00010512582957744598,
           -0.7852516770362854
         ],
+        "road_block_ptr": 6365964,
         "road_frame_forward": [
           0.785247802734375,
           -0.01123046875,
@@ -1920,7 +2089,30 @@
           -0.7852516770362854
         ],
         "road_heading_q10": 363,
+        "road_hit_forward": [
+          0.785247802734375,
+          -0.01123046875,
+          -0.618988037109375
+        ],
+        "road_hit_normal": [
+          0.008880615234375,
+          0.9998779296875,
+          -0.006866455078125
+        ],
+        "road_hit_vertex_0_ptr": 55362995,
+        "road_hit_vertex_1_ptr": 55362983,
+        "road_hit_vertex_2_ptr": 55364015,
+        "road_hit_vertex_3_ptr": 55363355,
         "road_node": 1086,
+        "road_polygon_indices_ptr": 55370274,
+        "road_polygon_ptr": 55367583,
+        "road_query_block_index": 135,
+        "road_query_fallback_code": 0,
+        "road_query_point": [
+          -6.24752140045166,
+          0.4813837707042694,
+          2.569878339767456
+        ],
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,

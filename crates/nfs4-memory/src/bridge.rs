@@ -804,6 +804,66 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_road_query_fields_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let r0 = &racers[0];
+        assert_eq!(r0["road_query_block_index"].as_i64(), Some(133));
+        assert_eq!(r0["road_query_fallback_code"].as_i64(), Some(0));
+        assert_eq!(r0["road_block_ptr"].as_u64(), Some(6_362_940));
+        assert_eq!(r0["road_polygon_indices_ptr"].as_u64(), Some(98_210_072));
+        assert_eq!(r0["road_polygon_ptr"].as_u64(), Some(98_207_877));
+        let vertex_ptrs: Vec<_> = (0..4)
+            .map(|i| r0[&format!("road_hit_vertex_{i}_ptr")].as_u64().unwrap())
+            .collect();
+        assert_eq!(
+            vertex_ptrs,
+            [98_204_293, 98_204_365, 98_204_461, 98_204_473]
+        );
+        let close3 = |key: &str, want: [f64; 3]| {
+            let got = r0[key].as_array().unwrap();
+            for (i, w) in want.iter().enumerate() {
+                assert!((got[i].as_f64().unwrap() - *w).abs() < 1e-9, "{key}[{i}]");
+            }
+        };
+        close3(
+            "road_query_point",
+            [
+                -80.883_934_020_996_1,
+                8.173_211_097_717_285,
+                65.019_348_144_531_25,
+            ],
+        );
+        close3(
+            "road_hit_normal",
+            [
+                0.102_172_851_562_5,
+                0.991_973_876_953_125,
+                -0.073_944_091_796_875,
+            ],
+        );
+        close3(
+            "road_hit_forward",
+            [
+                0.803_588_867_187_5,
+                -0.126_159_667_968_75,
+                -0.581_573_486_328_125,
+            ],
+        );
+        for r in &racers {
+            let block = r["road_query_block_index"].as_u64().unwrap();
+            let block_ptr = r["road_block_ptr"].as_u64().unwrap();
+            assert_eq!(block_ptr, 0x005E_05B4 + 4 * 378 * block);
+            for i in 0..4 {
+                assert!(r[&format!("road_hit_vertex_{i}_ptr")].as_u64().unwrap() >= 0x0100_0000);
+            }
+            assert_eq!(r["road_hit_normal"].as_array().unwrap().len(), 3);
+            assert_eq!(r["road_hit_forward"].as_array().unwrap().len(), 3);
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

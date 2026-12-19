@@ -1362,6 +1362,15 @@ fn emit_polygon(
                 2 => [1.0, 0.0],
                 _ => [0.0, 0.0],
             }
+        } else if let Some(uv) = frd_static_local_uv(poly.texflags, n) {
+            // Round 321: all remaining static FRD polygons (GRB1, SHDD,
+            // OVR1, SN5A, SN05, INF2, GRC1, GRD1, RN01/03/25, CAS4, TRB1..4,
+            // STRF, B5PT, BID1, FNC1, CLA*, FLG3, IGAT, SHDK/SHDM tf16, ...)
+            // use the local quad UV table selected by texflags bits 2..4.
+            // journal has no world-planar static UVs: 8097/8097 matched
+            // non-degenerate journal triangles are exact with this table
+            // (and 0 with the old planar_uv default).
+            uv
         } else if (tex_name.starts_with("ZR")
             || tex_name.starts_with("WEL")
             || tex_name.starts_with("INF"))
@@ -1590,6 +1599,64 @@ fn planar_uv(p: [f32; 3], n: [f32; 3]) -> [f32; 2] {
     let u = (p[0] * t[0] + p[1] * t[1] + p[2] * t[2]) * s;
     let v = (p[0] * b[0] + p[1] * b[1] + p[2] * b[2]) * s * flip;
     [u, v]
+}
+
+/// Round 321: FRD static polygon UVs are local quad tables selected by
+/// `poly.texflags` bits 2..4 (`texflags & 0x1C`), not a world planar
+/// projection.  Derived by matching 8097 non-degenerate journal scene
+/// triangles to their TR.FRD polygon vertex `n` and journal UV (all 8097
+/// exact; 0 bad).  The table for n=0..3 of each flag nibble:
+///   0x00 -> [(1,0),(0,0),(0,1),(1,1)]   (U: u mirrored)
+///   0x04 -> [(1,1),(1,0),(0,0),(0,1)]   (90-degree rotation)
+///   0x0C -> [(0,0),(0,1),(1,1),(1,0)]   (U/V swapped)
+///   0x10 -> [(0,0),(1,0),(1,1),(0,1)]   (identity; TRE 0x8010, GRB1 16...)
+///   0x14 -> [(0,1),(0,0),(1,0),(1,1)]   (V flip of 0x0C; OVR4 20/212)
+///   0x1C -> [(1,0),(1,1),(0,1),(0,0)]   (SN05 28/220)
+/// The OVR4 (0x0C/0x14) and TRE (0x10/0x00) tables implemented above are the
+/// same family and remain in their dedicated branches.  Including bit5
+/// (texflags & 0x3C, all values from all matched journal triangles):
+///   0x08 -> [(0,1),(1,1),(1,0),(0,0)]   (RN24 8, SHDM 8)
+///   0x20 -> [(1,1),(0,1),(0,0),(1,0)]   (SHDK 32/160, RN24 32, SHDJ 288)
+///   0x30 -> [(0,1),(1,1),(1,0),(0,0)]   (SHDJ 48; same as 0x08)
+/// Other bit patterns (0x18/0x24/0x28/0x2C/0x34/0x38/0x3C) were not observed
+/// in matched journal triangles; return None and keep the previous path.
+fn frd_static_local_uv(texflags: u16, n: usize) -> Option<[f32; 2]> {
+    let table: [[f32; 2]; 4] = match texflags & 0x3C {
+        0x00 => [[1.0, 0.0], [0.0, 0.0], [0.0, 1.0], [1.0, 1.0]],
+        0x04 => [[1.0, 1.0], [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]],
+        0x08 => [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
+        0x0C => [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]],
+        0x10 => [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+        0x14 => [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]],
+        0x1C => [[1.0, 0.0], [1.0, 1.0], [0.0, 1.0], [0.0, 0.0]],
+        0x20 => [[1.0, 1.0], [0.0, 1.0], [0.0, 0.0], [1.0, 0.0]],
+        0x30 => [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
+        _ => return None,
+    };
+    Some(table[n & 3])
+}
+
+#[cfg(test)]
+mod static_uv_tests {
+    use super::frd_static_local_uv;
+
+    #[test]
+    fn texflags_nibble_selects_local_uv_table() {
+        assert_eq!(frd_static_local_uv(0, 0), Some([1.0, 0.0]));
+        assert_eq!(frd_static_local_uv(256, 2), Some([0.0, 1.0]));
+        assert_eq!(frd_static_local_uv(16, 1), Some([1.0, 0.0]));
+        assert_eq!(frd_static_local_uv(32784, 0), Some([0.0, 0.0])); // TRE 0x8010
+        assert_eq!(frd_static_local_uv(4, 0), Some([1.0, 1.0]));
+        assert_eq!(frd_static_local_uv(32772, 1), Some([1.0, 0.0]));
+        assert_eq!(frd_static_local_uv(12, 2), Some([1.0, 1.0])); // OVR4 12
+        assert_eq!(frd_static_local_uv(20, 0), Some([0.0, 1.0])); // OVR4 20
+        assert_eq!(frd_static_local_uv(28, 3), Some([0.0, 0.0])); // SN05 28
+        assert_eq!(frd_static_local_uv(32, 0), Some([1.0, 1.0])); // SHDK/SHDJ 0x20
+        assert_eq!(frd_static_local_uv(8, 1), Some([1.0, 1.0])); // RN24/SHDM 0x08
+        assert_eq!(frd_static_local_uv(48, 2), Some([1.0, 0.0])); // SHDJ 0x30
+                                                                  // Not-observed bit patterns keep the old path.
+        assert_eq!(frd_static_local_uv(24, 0), None);
+    }
 }
 
 #[cfg(test)]

@@ -3408,3 +3408,83 @@ per-channel LSQ与lift/width定向扫均不能同时消。下一步需更精确�
   inventory 2967/2651）；旧stale 39行未保留。
 - 下一步：其它static材质UV(OVR1/SHDD等)按FRD poly UV规则逐类修；HUD start残余回归；
   HUD main/mirror快照泛化；remaining present class；阶段4整体partial，阶段5关闭。
+
+## Round 321：static UV通用texflags表、HUD fog残留/UV精度、rival206/216/parts；present MAE 0.722
+
+仍只用journal/RVX/FRD/内存/反编译/原版SKY.QFS/HUD98/SFX/TGA/FCE数值；present after
+仅report-only（target PASS后记录），未用像素选参。**阶段4整体partial，阶段5关闭。**
+HUD main/mirror保持journal-derived快照，泛化未做。
+
+### 1. static UV通用规则：`poly.texflags & 0x3C` 9种局部UV表
+
+- Round320 p4-present诊断：8个static槽（OVR1/SHDD/GRB1/SN5A/INF2/GRC1/RN01/RN03）
+  占42.44%总误差（25.42%px、MAE4.10），绝对值从R319未变。根因同OVR4：D3D RM UV
+  不是world-planar而是FRD polygon local UV。
+- 由journal world corner ↔ TR.FRD polygon顶点n+texflags推导：**8280/8280 nondegenerate
+  matched journal scene triangles exact预测journal UV，0 bad**。表(n0..n3)：
+  ```
+  0x00 (1,0)(0,0)(0,1)(1,1)   0x04 (1,1)(1,0)(0,0)(0,1)
+  0x08 (0,1)(1,1)(1,0)(0,0)   0x0C (0,0)(0,1)(1,1)(1,0)
+  0x10 (0,0)(1,0)(1,1)(0,1)   0x14 (0,1)(0,0)(1,0)(1,1)
+  0x1C (1,0)(1,1)(0,1)(0,0)   0x20 (1,1)(0,1)(0,0)(1,0)
+  0x30 (0,1)(1,1)(1,0)(0,0)
+  ```
+- `track.rs frd_static_local_uv`；OVR4/TRE/TRF special保留（同family）。top vclass3
+  same-triangle UV bad verts **1512/2160(31材质)→17/2160(3材质退化/重合)**：GRB1 480、
+  SHDD174、SN5A129、INF2 126、GRC1 93、RN01 72、RN03 69、OVR1 64/66、GRD1 57、
+  CAS4 33、TRB1-4 93、SN05 18、FNC1 15、FLG3 12、RN25 12全0 bad。余17=STRF12
+  (n0/n1重复坐标退化)+OVR1 2(重合)+MARK11 3(旧custom)非表失败。
+- report-only present after static UV：MAE2.4548→0.99305、PSNR30.5966、diff15.6684%。
+
+### 2. HUD fog残留+start UV精度（R320 alpha-test归因更正）
+
+- snapshot循环只写`thrash.state.fog`未调用`renderer.set_fog`→scene pass exp fog残留
+  作用于mirror skyfill/start；journal 7215/7216/7217 key21=0，但rhw≈.0008→fog坐标
+  1/rhw≈1250→exp(-density*d)≈0→像素变成fog色(150,150,200)。class实测7217 engine
+  mean(149,149,199) vs oracle(195,195,133) signed−46/−46/+66正是此原因。
+- 修：`draw_retail_hud_main`开头set_fog0；mirror每draw key21=0→set_fog0；
+  key21=1→set_fog(2,1/key14,0,1000,[150,150,200]/255)；generator mirror DRAWS第7列
+  key14 density divisor(255/765)。
+- start UV改f32精确0.703125/0.94921875/0.1171875/0.12890625/0.24609375；修前u72/v96
+  顶点错，修后36/36 start三角形x(+480)/y/u/v/color/spec全部精确相等。
+- **更正R320 alpha-test归因**：shader alpha test由`state.alpha_test`(flags&2)门控；
+  `set_alpha_test(7,.35)`只写renderer uniform不置state flag，journal无key7测试；
+  point filter默认linear。真实根因是fog残留+UV精度。(R320 start3.61已比R3189.29低)
+- after report-only：**start MAE3.61→0.05/err0.16%**（R31918.83）；**mirror depth_off
+  MAE52.33→0.09/err0.02%**；mirror整体6.37→1.67/err6.49%；hud_main .47。full
+  hud_tail coverage1.0、z9.64e-10/4.48e-9、rhw1.52e-9/4.53e-9保持；415/1228=journal。
+
+### 3. rival：206 subset/216 UV/part overdraw修；vertex color仍是UNKNOWN
+
+- p4-present Round320发现rival误差从R319 MAE50.82/16.73%变坏到61.90/signed+72/+66/+40。
+  根因**不是tint纹理**（Rust tint已0/65536 exact）：engine rival顶点色全0xFFFFFFFF，
+  journal逐顶点变色暗色：meanRGB 209(66,70,139)、210(75,80,159)、214(164,149,180)，
+  近车alpha63；journal draw tint=(1,1,1,1)；texture×white→整体变亮。FCE vertex
+  color/lighting反编译未找到，**未用近似猜参数修**。
+- **206 subset已解**：journal206=main selected tris中`FCE polygonFlags &1==0`；7槽
+  204/268/312/278/259/183/236合**1740=engine dump206行1740**（之前all-main约2706）；
+  213正确是312（Round313写302笔误）。`build_rival_mesh`返回(mesh,mesh206,keep206)，
+  draw206/dump206用真实indices子集；206真UV仍UNKNOWN。
+- **216 UV已修**：7 quad world .5999×.1；按racer cell：Ace(.5,0),Bogey(0,.25),
+  Scream(.5,.25),Bully(0,.5),Gotcha(.5,.5),Sleepy(0,.75),Wild1(.5,.75)；
+  旧i/2*.25奇数rival错band→`(i+1)/2*.25`，锁7 cells。
+- **part规则修正**：旧near all-four规则overdraw266tris（Scream+65/Bully+99/Gotcha+88/
+  Bogey+14）。`RIVAL_EXTRA_PARTS`: Ace OC+OH+OD+ODL、Bogey OC+OH+OD、
+  Scream/Bully/Gotcha OC、Sleepy/Wild1无；main counts209589(journal590)、210475(477)、
+  其余5槽exact；dense coverage仍25401/0 mismatch0。
+
+### 4. Round321最终present/p4-present诊断/阶段2
+
+- **present report-only final**（target PASS后一次，未选参）：**RGB MAE0.721568890/255、
+  max_abs225、diff466,664(5.626254%)、PSNR32.060028dB、alpha-only0**。
+  Round320 2.454821/43.542318%/28.550007→大幅改善；仍5.63%像素不同。
+- p4-present Round320（修前）remaining排序：static UV8槽42.44%→本轮修；rival16.73%
+  →vertex color UNKNOWN；TRB9.94%；mirror8.03%→本轮大部分修；tex1 7.68%；
+  HUDmain6.12%；start4.04%→本届修到.16%；TRF2 1.62%；sky/tex125已≈0。下一轮需重跑
+  present class诊断看剩5.63%集中处。
+- 阶段2：batch20344funcs41verified/3partial(42tests),20442/0(30),20546/0(25) →
+  **+129 verified/+3 partial**；inventory **3096 verified/2522 untouched/751
+  out_of_scope**；纯partial436；`cargo test --workspace` **2049 passed**；本轮新模块
+  97个数值测试；engine/assets/gfx clippy无hard error。
+- 下一步：rival vertex color/lighting（现最大已知余项）；TRB颜色；tex1未定名槽；
+  HUD main/mirror泛化；206 UV；新一轮present class诊断。

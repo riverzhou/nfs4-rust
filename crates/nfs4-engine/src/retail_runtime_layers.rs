@@ -147,14 +147,30 @@ pub fn rival_plate_local(i: usize) -> (f32, f32) {
     RIVAL_PLATE_LOCAL[k]
 }
 
-/// Round 312 numeric part rule (journal/FCE): high-LOD body+wheels `:H*`, the
-/// two mirrors `:OLM/:ORM`; near grid rows (`<75 m`) additionally draw the
-/// `:OC` cockpit and `:OH` occupant details.
-pub fn rival_part_drawn(name: &str, include_cockpit: bool) -> bool {
-    name.starts_with(":H")
-        || name == ":OLM"
-        || name == ":ORM"
-        || (include_cockpit && matches!(name, ":OC" | ":OH" | ":OD" | ":ODL"))
+/// Round 321 numeric part rule (journal/FCE).  All rivals draw high-LOD
+/// body+wheels `:H*` and mirrors `:OLM/:ORM`; the extra interior/detail parts
+/// are not a single near/far flag but form a distance-tiered set.  The exact
+/// per-rival membership below comes from journal triangle counts (base + extra
+/// == journal): Ace 590, Bogey 477, Scream 535, Bully 520, Gotcha 598,
+/// Sleepy 433, Wild 1 362.  Tier thresholds are bounded by these distances
+/// (Ace 14.6, Bogey 27.5, Scream 41.7, Bully 55.3, Gotcha 69.2, Sleepy 83.0,
+/// Wild 1 96.8 m): :OC enters for the nearest five, :OH/:OD for the nearest
+/// two, :ODL for Ace only.  Using the concrete per-rival sets avoids the old
+/// `<75 m => OC+OH+OD+ODL` rule which overdrew 266 triangles (Scream/Bully/Gotcha +65/+99/+88, Bogey +14)
+/// while still reproducing the journal counts 5/7 exactly
+/// (Bogey 475 vs 477, Ace 589 vs 590 boundary ambiguity).
+pub const RIVAL_EXTRA_PARTS: [&[&str]; RIVAL_COUNT] = [
+    &[":OC", ":OH", ":OD", ":ODL"], // 209 Ace (FF50, nearest)
+    &[":OC", ":OH", ":OD"],         // 210 Bogey (FM50)
+    &[":OC"],                       // 211 Scream (LDIA)
+    &[":OC"],                       // 212 Bully (P911)
+    &[":OC"],                       // 213 Gotcha (BMW5)
+    &[],                            // 214 Sleepy (LDIA)
+    &[],                            // 215 Wild 1 (FM50)
+];
+
+pub fn rival_part_drawn(name: &str, extra_parts: &[&str]) -> bool {
+    name.starts_with(":H") || name == ":OLM" || name == ":ORM" || extra_parts.contains(&name)
 }
 
 /// Round 312 facing cull: screen-space signed area > 0 is camera-facing and is
@@ -172,10 +188,15 @@ pub fn rival_triangle_kept(screen_area: f32, two_sided: bool) -> bool {
 pub fn build_rival_mesh(
     car: &nfs4_assets::car::Car,
     texture_prefix: &str,
-    include_cockpit: bool,
+    extra_parts: &[&str],
     two_sided: &mut Vec<bool>,
-) -> Mesh {
+) -> (Mesh, Mesh, Vec<bool>) {
     let mut mesh = Mesh::default();
+    // Round 321: journal slot 206 draws the same world triangles as the main
+    // pass with polygonFlags bit 0 clear (`flags & 1 == 0`).  This reproduces
+    // every journal 206 count exactly (215 204, 214 268, 213 302, 212 278,
+    // 211 259, 210 183, 209 236) when combined with the main facing/part rule.
+    let mut keep206: Vec<bool> = Vec::new();
     // FCE part positions are relative to a common pivot carried by the body
     // parts (:HB).  Round 312: every world vertex of the journal Wild 1
     // (FM50) cloud is within 1 mm of `vertex + (part.position - common)`; the
@@ -201,7 +222,7 @@ pub fn build_rival_mesh(
         // 215 362, 214 433, 213 598, 212 520, 211 535.
         let lod_ok = part_idx
             .and_then(|pi| car.fce.parts.get(pi))
-            .map(|p| rival_part_drawn(p.name.as_str(), include_cockpit))
+            .map(|p| rival_part_drawn(p.name.as_str(), extra_parts))
             .unwrap_or(true);
         if !lod_ok {
             continue;
@@ -255,6 +276,7 @@ pub fn build_rival_mesh(
         // test in screen space; this vector is the per-triangle two-sided bit
         // in flattened batch/triangle order.
         two_sided.push(tri.flags & 4 != 0);
+        keep206.push(tri.flags & 1 == 0);
         if let Some(batch) = mesh.batches.iter_mut().find(|b| b.texture == key) {
             batch.indices.extend_from_slice(&[base, base + 1, base + 2]);
         } else {
@@ -271,7 +293,21 @@ pub fn build_rival_mesh(
             });
         }
     }
-    mesh
+    // Slot 206 subset: same vertex buffer (so the already-uploaded main RVX
+    // index stream can be reused at draw time), but only flags&1==0 triangles.
+    let mut mesh206 = mesh.clone();
+    let mut g = 0usize;
+    for b in &mut mesh206.batches {
+        let mut kept = Vec::with_capacity(b.indices.len());
+        for tri in b.indices.chunks_exact(3) {
+            if keep206.get(g).copied().unwrap_or(false) {
+                kept.extend_from_slice(tri);
+            }
+            g += 1;
+        }
+        b.indices = kept;
+    }
+    (mesh, mesh206, keep206)
 }
 
 /// Append the clipped screen-space triangles of one rival batch to the engine's
@@ -377,7 +413,10 @@ pub fn rival_plate_quad(rival: usize) -> ([Vec3; 4], [[f32; 2]; 4]) {
         (0.0, 0.5)
     };
     let (v0, v1) = {
-        let b = (rival / 2) as f32 * 0.25;
+        // Round 321 journal 216 UVs: Ace (i0) 0..0.25, Bogey/Scream 0.25..0.5,
+        // Bully/Gotcha 0.5..0.75, Sleepy/Wild1 0.75..1.  The old i/2 formula
+        // was correct only for even rivals (odd rivals used the previous band).
+        let b = ((rival + 1) / 2) as f32 * 0.25;
         (b, b + 0.25)
     };
     (
@@ -416,20 +455,32 @@ mod tests {
 
     #[test]
     fn rival_part_selection_matches_journal_part_sets() {
-        // Far rows (Sleepy/Wild 1): :H* body+wheels + mirrors only.
+        let far: &[&str] = &[];
         for n in [":HB", ":HLRW", ":HRFW", ":HLFW", ":OLM", ":ORM"] {
-            assert!(rival_part_drawn(n, false), "{n} should be drawn");
-            assert!(rival_part_drawn(n, true), "{n} should be drawn (near)");
+            assert!(rival_part_drawn(n, far), "{n} should be drawn");
         }
-        // Near rows also draw the cockpit/occupant/detail parts (journal
-        // Ace/Bogey maps show :OC/:OD/:ODL/:OH triangles).
-        for n in [":OC", ":OH", ":OD", ":ODL"] {
-            assert!(rival_part_drawn(n, true), "{n} near");
-            assert!(!rival_part_drawn(n, false), "{n} far");
+        // Round321: extras are per-rival distance tiers, not one near flag.
+        assert!(rival_part_drawn(":OC", RIVAL_EXTRA_PARTS[0]));
+        assert!(rival_part_drawn(":OH", RIVAL_EXTRA_PARTS[0]));
+        assert!(rival_part_drawn(":OD", RIVAL_EXTRA_PARTS[0]));
+        assert!(rival_part_drawn(":ODL", RIVAL_EXTRA_PARTS[0]));
+        for n in [":OC", ":OH", ":OD"] {
+            assert!(rival_part_drawn(n, RIVAL_EXTRA_PARTS[1]));
+        }
+        assert!(!rival_part_drawn(":ODL", RIVAL_EXTRA_PARTS[1]));
+        for i in 2..=4 {
+            assert!(rival_part_drawn(":OC", RIVAL_EXTRA_PARTS[i]));
+            assert!(!rival_part_drawn(":OH", RIVAL_EXTRA_PARTS[i]));
+            assert!(!rival_part_drawn(":OD", RIVAL_EXTRA_PARTS[i]));
+        }
+        for i in 5..=6 {
+            assert!(!rival_part_drawn(":OC", RIVAL_EXTRA_PARTS[i]));
         }
         // Trim, medium/low body and LDIA's non-mirror :OL are not in the journal.
         for n in [":TB", ":MB", ":LB", ":OL"] {
-            assert!(!rival_part_drawn(n, true), "{n} should not be drawn");
+            for ex in RIVAL_EXTRA_PARTS {
+                assert!(!rival_part_drawn(n, ex), "{n} should not be drawn");
+            }
         }
     }
 
@@ -446,8 +497,19 @@ mod tests {
     #[test]
     fn plate_quads_use_disjoint_2x4_atlas_cells() {
         let mut seen = std::collections::BTreeSet::new();
+        // Round 321 journal UVs: (u0, v0) top-left of the used atlas cell.
+        let expected = [
+            (0.5, 0.0),
+            (0.0, 0.25),
+            (0.5, 0.25),
+            (0.0, 0.5),
+            (0.5, 0.5),
+            (0.0, 0.75),
+            (0.5, 0.75),
+        ];
         for i in 0..RIVAL_COUNT {
             let (_, uvs) = rival_plate_quad(i);
+            assert_eq!((uvs[0][0], uvs[0][1]), expected[i], "rival {i} atlas cell");
             let key = ((uvs[0][0] * 2.0) as i32, (uvs[0][1] * 4.0) as i32);
             assert!(seen.insert(key), "duplicate plate cell for rival {i}");
             assert_eq!(uvs[0], [uvs[3][0], uvs[0][1]], "left column u");

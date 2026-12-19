@@ -584,6 +584,12 @@ def main(argv: list[str] | None = None) -> int:
     add_subgroup("scene_trb_179_182", (cls == 1) & (scene_tex_top >= 179) & (scene_tex_top <= 182),
                  {"texture_slots": [179, 180, 181, 182]},
                  lambda dr: dr["class"] == "scene" and dr["texture_slot"] in range(179, 183))
+    static_uv_slots = (122, 158, 110, 167, 114, 111, 131, 132)
+    add_subgroup("scene_static_uv_named_8slots",
+                 (cls == 1) & np.isin(scene_tex_top, static_uv_slots),
+                 {"texture_slots": list(static_uv_slots),
+                  "content_names": ["OVR1", "SHDD", "GRB1", "SN5A", "INF2", "GRC1", "RN01", "RN03"]},
+                 lambda dr: dr["class"] == "scene" and dr["texture_slot"] in static_uv_slots)
     add_subgroup("scene_tex125", (cls == 1) & (scene_tex_top == 125),
                  {"texture_slot": 125}, lambda dr: dr["texture_slot"] == 125)
 

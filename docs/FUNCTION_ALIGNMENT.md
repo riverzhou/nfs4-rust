@@ -965,6 +965,13 @@
 | `sub_407F30` | 3步：v1=seed*state;state=u16(v1);out[39i+12]=((30*((v1&FFFF00)>>8))>>16<<6)+320+time；out0=2 | `retail_state_ops50.rs::sub_407f30` + 同上测试 | seed3/state5→state135,last135,out0=2,out12/51/90=1320 | verified |
 | `sub_409FE0` | 从head沿next走a1−1次；中途0→0；否则head=next[v3],next[v3]=0，返回旧head | `retail_state_ops50.rs::sub_409fe0` + 同上测试 | head1,a1=2,next1=2,next2=3→ret1,head3,next2=0；a1=5→0 | verified |
 | `sub_40A0C0` | 固定池pop：非空→out0,1=node0,1；head=node2；node2=free_head；free_head=idx；返回1；空→0/0/0 | `retail_state_ops50.rs::sub_40a0c0` + 同上测试 | node1=[11,22,0]→out(11,22),head0,free1,ret1；再→0 | verified |
+| `sub_4C6480` | out0=a6,out1=a5；out[2..4]=((point-row)*65536)>>8 per axis | `retail_state_ops51.rs::sub_4c6480` + `coordinate_row_record_init_and_lerp_match_decompile` | a6−2→FFFE,a5=7；delta(3,4,4)→(768,1024,1024) | verified |
+| `sub_4CE520` | 24dword记录：0=1,1=0,18=1065353216,19=1；2..17=1但6=0；20=1,21=2,22=flag?3:1,23=0 | `retail_state_ops51.rs::sub_4ce520` + 同上测试 | flag1→(1,0,1065353216,1),(2..5=1),6=0,7=1,17=1,(20,21,22,23)=(1,2,3,0)；flag0→22=1 | verified |
+| `sub_4FF580` | byte1102=2,1107=2,1103=0；17个列出的dword清0 | `retail_state_ops51.rs::sub_4ff580` + 同上测试 | bytes正确；720..724与1296..1300全0；1304..1308保持9 | verified |
+| `sub_506CA0` | a6[0..4]=lerp(a1,a2,a5)；a7[0..3]=lerp(a4,a3,a5) | `retail_state_ops51.rs::sub_506ca0` + 同上测试 | a5=.25→a6[2,3,4,5],a7[13,23,33] | verified |
+| `sub_518CD0` | copy NUL终止标签至dst；stored=a4,flag=1；返回a4 | `retail_state_ops51.rs::sub_518cd0` + `label_copy_packed_color_and_scale_match_decompile` | "abc "/a4=7→dstabc0,stored7,flag1,ret7 | verified |
+| `sub_524B90` | 6字节packed RGB→3 float（/65536），byte0..2符号位翻转符号 | `retail_state_ops51.rs::sub_524b90` + 同上测试 | src[0x81,0,0,2,3,4]→[-1.0078125,.01171875,.015625]；正符号相同 | verified |
+| `sub_5381F0` | RGB字节缩放：a2=256恒等；64特殊移位和；否则各通道a2*b/256，alpha保留 | `retail_state_ops51.rs::sub_5381f0` + 同上测试 | 0x804060A0：256→本身；128→0x80203050；64→0x80101828 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

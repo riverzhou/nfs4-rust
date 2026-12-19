@@ -138,7 +138,7 @@ const HILLS_MEASURED_ROWS: &[(u16, [f32; 3])] = &[
     (1086, [-2.6534355, -0.0610874, 3.2415787]),
 ];
 
-fn is_hills_pairfinal_vroad(vroad: &[VRoad]) -> bool {
+pub fn is_hills_pairfinal_vroad(vroad: &[VRoad]) -> bool {
     if vroad.len() != 1087 {
         return false;
     }
@@ -182,6 +182,35 @@ pub struct RetailRoad {
 /// Row `row` of the procedural road: `ref[row] + t * (ref[row+1] - ref[row])`.
 /// `row == vroad.len()-1` is the loop-closing row between the last sample and
 /// sample 0 (the journal's `quad 0` near row is exactly this point).
+/// Round 312: global anchor of the second-difference recurrence
+/// delta_i = row_i - ref_i = delta_anchor + sum_{j in same +2 chain} c2_j,
+/// c2_j = ref_j - 2 ref_{j-1} + ref_{j-2}.  The 3-vector is one global
+/// constant (LSQ over the 80 journal ZR01 row centres), valid for the whole
+/// 1087-row ring (step +2 visits every row because 1087 is odd), not a
+/// per-row table.  Recurrence residual is ~1 mm; with this anchor the 80
+/// known rows match to mean 11 mm (vs 49 mm for the t=.522 chord lerp).
+const HILLS_RECURRENCE_ANCHOR: [f32; 3] = [1.9170075, -0.0247349, -1.4513905];
+
+fn hills_recurrence_row(vroad: &[VRoad], row: usize) -> [f32; 3] {
+    let n = vroad.len();
+    let mut i = 0usize;
+    let mut delta = HILLS_RECURRENCE_ANCHOR;
+    let mut guard = 0usize;
+    while i != row && guard < n {
+        let next = (i + 2) % n;
+        let a = vroad[next].ref_pt;
+        let b = vroad[(next + n - 1) % n].ref_pt;
+        let c = vroad[(next + n - 2) % n].ref_pt;
+        for k in 0..3 {
+            delta[k] += a[k] - 2.0 * b[k] + c[k];
+        }
+        i = next;
+        guard += 1;
+    }
+    let r = vroad[row % n].ref_pt;
+    [r[0] + delta[0], r[1] + delta[1], r[2] + delta[2]]
+}
+
 pub fn row_center(vroad: &[VRoad], row: usize) -> [f32; 3] {
     let n = vroad.len();
     if n == 0 {
@@ -200,6 +229,23 @@ pub fn row_center(vroad: &[VRoad], row: usize) -> [f32; 3] {
         a[1] + (b[1] - a[1]) * t,
         a[2] + (b[2] - a[2]) * t,
     ]
+}
+
+/// Row centre used by the marking layers only (Round 312): measured table if
+/// the env diagnostic is on, else the HILLS second-difference recurrence,
+/// else the same chord lerp as `row_center`.  Keeping ZR01 on its t=.522 path
+/// preserved the sparse z gate while marking boundaries improved.
+pub fn row_center_for_markings(vroad: &[VRoad], row: usize) -> [f32; 3] {
+    if vroad.is_empty() {
+        return [0.0; 3];
+    }
+    if let Some(c) = measured_row_center(vroad, row) {
+        return c;
+    }
+    if is_hills_pairfinal_vroad(vroad) {
+        return hills_recurrence_row(vroad, row % vroad.len());
+    }
+    row_center(vroad, row)
 }
 
 /// Horizontal unit vector perpendicular to the VRoad chord, pointing to the

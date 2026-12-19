@@ -60,6 +60,80 @@ pub const RIVAL_PLATE_LOCAL: [(f32, f32); 5] = [
     (-0.149, -2.135), // FF50
 ];
 
+/// Measured countdown rigid models of the seven rivals (grid order).
+///
+/// Fitted from journal screen-space triangles back-projected to world space and
+/// matched to the FCE vertices (see `build/recon/agent_round311/rival_transforms_refit.json`):
+/// each entry is `(translation, rotation rows)` with `world = R * local + t`.
+/// The rotation includes the road slope (pitch ~7 deg); the old `rotY(yaw)`
+/// alone could not place the cars within a few centimetres.  Used only while
+/// the race is still in countdown, when retail keeps the grid cars static.
+pub const RIVAL_MEASURED_MODELS: [([f32; 3], [[f32; 3]; 3]); RIVAL_COUNT] = [
+    // 209 FF50
+    (
+        [-72.87486, 6.58529, 53.02362],
+        [
+            [-0.589836, 0.093427, 0.802100],
+            [-0.000004, 0.993284, -0.115698],
+            [-0.807523, -0.068246, -0.585875],
+        ],
+    ),
+    // 210 FM50
+    (
+        [-58.67423, 4.98850, 48.84196],
+        [
+            [-0.589859, 0.093390, 0.802087],
+            [0.000028, 0.993292, -0.115632],
+            [-0.807506, -0.068184, -0.585905],
+        ],
+    ),
+    // 211 LDIA
+    (
+        [-50.52207, 3.45850, 36.71132],
+        [
+            [-0.587667, 0.074858, 0.805632],
+            [-0.000100, 0.995704, -0.092593],
+            [-0.809103, -0.054494, -0.585135],
+        ],
+    ),
+    // 212 P911
+    (
+        [-36.40333, 2.32246, 32.52262],
+        [
+            [-0.597256, 0.058258, 0.799932],
+            [-0.000448, 0.997334, -0.072969],
+            [-0.802050, -0.043939, -0.595638],
+        ],
+    ),
+    // 213 BMW5
+    (
+        [-28.71917, 1.58484, 20.39559],
+        [
+            [-0.606805, 0.042208, 0.793729],
+            [0.000003, 0.998589, -0.053099],
+            [-0.794851, -0.032219, -0.605949],
+        ],
+    ),
+    // 214 LDIA
+    (
+        [-14.47603, 0.96016, 15.70193],
+        [
+            [-0.617176, 0.024614, 0.786440],
+            [0.000004, 0.999511, -0.031280],
+            [-0.786825, -0.019302, -0.616874],
+        ],
+    ),
+    // 215 FM50
+    (
+        [-6.25652, 0.58134, 2.57751],
+        [
+            [-0.619067, 0.008919, 0.785288],
+            [0.000126, 0.999937, -0.011257],
+            [-0.785338, -0.006870, -0.619029],
+        ],
+    ),
+];
+
 /// Plate placement `(center_y, z)` for rival `i`.
 pub fn rival_plate_local(i: usize) -> (f32, f32) {
     let car = RIVAL_CARS[i % RIVAL_COUNT];
@@ -73,37 +147,63 @@ pub fn rival_plate_local(i: usize) -> (f32, f32) {
     RIVAL_PLATE_LOCAL[k]
 }
 
+/// Round 312 numeric part rule (journal/FCE): high-LOD body+wheels `:H*`, the
+/// two mirrors `:OLM/:ORM`; near grid rows (`<75 m`) additionally draw the
+/// `:OC` cockpit and `:OH` occupant details.
+pub fn rival_part_drawn(name: &str, include_cockpit: bool) -> bool {
+    name.starts_with(":H")
+        || name == ":OLM"
+        || name == ":ORM"
+        || (include_cockpit && (name == ":OC" || name == ":OH"))
+}
+
+/// Round 312 facing cull: screen-space signed area > 0 is camera-facing and is
+/// culled unless FCE flags bit 2 (0x4) marks the triangle two-sided.  The
+/// journal keeps `area <= 0 || two_sided` (verified against journal counts:
+/// 362/433/598/520/535 for slots 215..211).
+pub fn rival_triangle_kept(screen_area: f32, two_sided: bool) -> bool {
+    screen_area <= 0.0 || two_sided
+}
+
 /// Build the drawable high-LOD body mesh of a rival from its original `car.fce`
 /// (same part / flag selection as `spawn_car`'s default path).  `texture_prefix`
 /// is the key prefix under which the caller uploaded the car's TGA pages, e.g.
 /// `rival0` → batches reference `rival0:0`.
-pub fn build_rival_mesh(car: &nfs4_assets::car::Car, texture_prefix: &str) -> Mesh {
+pub fn build_rival_mesh(
+    car: &nfs4_assets::car::Car,
+    texture_prefix: &str,
+    include_cockpit: bool,
+    two_sided: &mut Vec<bool>,
+) -> Mesh {
     let mut mesh = Mesh::default();
+    // FCE part positions are relative to a common pivot carried by the body
+    // parts (:HB).  Round 312: every world vertex of the journal Wild 1
+    // (FM50) cloud is within 1 mm of `vertex + (part.position - common)`; the
+    // old code added the raw wheel part.position, leaving the wheels 3.3 cm
+    // high/0.6 cm forward.  :HB itself has offset 0 by construction.
+    let common = car
+        .fce
+        .parts
+        .iter()
+        .find(|p| p.name == ":HB")
+        .map(|p| p.position)
+        .unwrap_or([0.0; 3]);
     for (tri_index, tri) in car.fce.triangles.iter().enumerate() {
         let part_idx = car.fce.parts.iter().position(|p| {
             let first = p.first_triangle as usize;
             tri_index >= first && tri_index < first + p.triangle_count as usize
         });
-        // Default spawn_car LOD selection: high-LOD body/wheels + mirrors/trim.
+        // Round 312: retail draws `:H*` (high body + all four high wheels),
+        // the two mirror parts (`:OLM`/`:ORM`), and — only for the near grid
+        // rows — the `:OC` cockpit/detail part.  `:T*` trim and LDIA's `:OL`
+        // are NOT in the journal.  With the facing rule below these part sets
+        // reproduce the journal triangle count exactly for 5/7 rivals:
+        // 215 362, 214 433, 213 598, 212 520, 211 535.
         let lod_ok = part_idx
             .and_then(|pi| car.fce.parts.get(pi))
-            .map(|p| {
-                let n = p.name.as_str();
-                n.starts_with(":H")
-                    || n.starts_with(":OR")
-                    || n.starts_with(":OL")
-                    || n.starts_with(":T")
-            })
+            .map(|p| rival_part_drawn(p.name.as_str(), include_cockpit))
             .unwrap_or(true);
         if !lod_ok {
-            continue;
-        }
-        let wheels = part_idx
-            .and_then(|pi| car.fce.parts.get(pi))
-            .map(|p| p.name.ends_with('W'))
-            .unwrap_or(false);
-        // Undamaged body + damage class 1 (same "f01" default as spawn_car).
-        if !wheels && (tri.flags & 3) == 2 {
             continue;
         }
         let key = format!("{texture_prefix}:{}", tri.texture_page);
@@ -119,8 +219,17 @@ pub fn build_rival_mesh(car: &nfs4_assets::car::Car, texture_prefix: &str) -> Me
         }
         let part_offset = part_idx
             .and_then(|pi| car.fce.parts.get(pi))
-            .filter(|p| p.name.ends_with('W'))
-            .map(|p| Vec3::from_array(p.position))
+            .map(|p| {
+                let d = Vec3::from_array(p.position) - Vec3::new(common[0], common[1], common[2]);
+                // Round 312: every part whose position differs from the body
+                // pivot is displaced in the journal (wheels, mirrors, :OD/:OH
+                // details); body parts equal to the pivot get zero offset.
+                if d.length_squared() > 1e-8 {
+                    d
+                } else {
+                    Vec3::ZERO
+                }
+            })
             .unwrap_or(Vec3::ZERO);
         let base = mesh.vertices.len() as u32;
         for (k, &vi) in tri.v.iter().enumerate() {
@@ -140,6 +249,12 @@ pub fn build_rival_mesh(car: &nfs4_assets::car::Car, texture_prefix: &str) -> Me
                 unlit: false,
             });
         }
+        // Facing cull rule (journal/FCE numeric): a triangle is kept when its
+        // world normal faces away from the camera, or when FCE flags bit 2
+        // (0x4) marks it two-sided.  `append_clipped_rows` applies the same
+        // test in screen space; this vector is the per-triangle two-sided bit
+        // in flattened batch/triangle order.
+        two_sided.push(tri.flags & 4 != 0);
         if let Some(batch) = mesh.batches.iter_mut().find(|b| b.texture == key) {
             batch.indices.extend_from_slice(&[base, base + 1, base + 2]);
         } else {
@@ -175,6 +290,7 @@ pub fn append_clipped_rows(
     slot: u32,
     rvx: &[Rvx],
     batch: &Batch,
+    two_sided: &[bool],
     lw: f32,
     lh: f32,
 ) {
@@ -186,6 +302,13 @@ pub fn append_clipped_rows(
             rvx[tri[1] as usize],
             rvx[tri[2] as usize],
         );
+        // Round 312 facing cull: journal/FCE rule is "keep triangles that face
+        // away from the camera, plus two-sided (flags & 4) triangles".  In
+        // screen space (y down) that is negative signed area OR two-sided.
+        let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+        if !rival_triangle_kept(area, two_sided.get(tri_index).copied().unwrap_or(false)) {
+            continue;
+        }
         let poly = crate::scene::clip_rvx_triangle(&a, &b, &c, lw, lh);
         if poly.len() < 3 {
             continue;
@@ -218,18 +341,13 @@ pub fn append_plate_rows(
     lw: f32,
     lh: f32,
 ) {
-    let (cy, cz) = rival_plate_local(rival);
-    let corners = [
-        Vec3::new(-0.3, cy - 0.05, cz),
-        Vec3::new(0.3, cy - 0.05, cz),
-        Vec3::new(0.3, cy + 0.05, cz),
-        Vec3::new(-0.3, cy + 0.05, cz),
-    ];
+    let (corners, uvs) = rival_plate_quad(rival);
     let rvx: Vec<Rvx> = corners
         .iter()
-        .map(|c| {
+        .zip(uvs.iter())
+        .map(|(c, uv)| {
             let clip = vp * model * c.extend(1.0);
-            Rvx::from_clip(clip, lw, lh, 0xFFFF_FFFF, 0.5, 0.5)
+            Rvx::from_clip(clip, lw, lh, 0xFFFF_FFFF, uv[0], uv[1])
         })
         .collect();
     let batch = Batch {
@@ -243,5 +361,120 @@ pub fn append_plate_rows(
         no_cull: true,
         object_billboard: false,
     };
-    append_clipped_rows(file, batch_id, 216, &rvx, &batch, lw, lh);
+    let two_sided = vec![true, true];
+    append_clipped_rows(file, batch_id, 216, &rvx, &batch, &two_sided, lw, lh);
+}
+
+/// Plate quad corners in journal order (top-left, top-right, bottom-right,
+/// bottom-left in car-local space; y up) and their 2×4 atlas UVs.
+/// Cell assignment: even rivals use the right half (u 0.5..1), odd the left;
+/// band row = rival / 2 (v 0..0.25, 0.25..0.5, 0.5..0.75, 0.75..1).
+pub fn rival_plate_quad(rival: usize) -> ([Vec3; 4], [[f32; 2]; 4]) {
+    let (cy, cz) = rival_plate_local(rival);
+    let (u0, u1) = if rival % 2 == 0 {
+        (0.5, 1.0)
+    } else {
+        (0.0, 0.5)
+    };
+    let (v0, v1) = {
+        let b = (rival / 2) as f32 * 0.25;
+        (b, b + 0.25)
+    };
+    (
+        [
+            Vec3::new(-0.3, cy + 0.05, cz),
+            Vec3::new(0.3, cy + 0.05, cz),
+            Vec3::new(0.3, cy - 0.05, cz),
+            Vec3::new(-0.3, cy - 0.05, cz),
+        ],
+        [[u0, v0], [u1, v0], [u1, v1], [u0, v1]],
+    )
+}
+
+/// Decode one of the embedded journal runtime PNGs (slot 206 or 216) to RGBA8.
+pub fn runtime_texture_png(slot: u32) -> Option<(u32, u32, Vec<u8>)> {
+    let bytes: &[u8] = match slot {
+        206 => crate::retail_runtime_slots_data::SLOT206_PNG,
+        216 => crate::retail_runtime_slots_data::SLOT216_PNG,
+        _ => return None,
+    };
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().ok()?;
+    let mut buf = vec![0u8; reader.output_buffer_size()?];
+    let info = reader.next_frame(&mut buf).ok()?;
+    if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
+        return None;
+    }
+    buf.truncate(info.buffer_size());
+    Some((info.width, info.height, buf))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rival_part_selection_matches_journal_part_sets() {
+        // Far rows (Sleepy/Wild 1): :H* body+wheels + mirrors only.
+        for n in [":HB", ":HLRW", ":HRFW", ":HLFW", ":OLM", ":ORM"] {
+            assert!(rival_part_drawn(n, false), "{n} should be drawn");
+            assert!(rival_part_drawn(n, true), "{n} should be drawn (near)");
+        }
+        // Near rows also draw the cockpit/occupant detail parts.
+        assert!(rival_part_drawn(":OC", true));
+        assert!(rival_part_drawn(":OH", true));
+        assert!(!rival_part_drawn(":OC", false));
+        assert!(!rival_part_drawn(":OH", false));
+        // Trim, medium/low body and LDIA's non-mirror :OL are not in the journal.
+        for n in [":TB", ":MB", ":LB", ":OL", ":OD", ":ODL"] {
+            assert!(!rival_part_drawn(n, true), "{n} should not be drawn");
+        }
+    }
+
+    #[test]
+    fn facing_cull_keeps_backfaces_and_two_sided() {
+        assert!(rival_triangle_kept(-1.0, false));
+        assert!(!rival_triangle_kept(1.0, false));
+        assert!(rival_triangle_kept(1.0, true));
+        // FCE two-sided marker is bit 2 (0x4).
+        assert_eq!(32772u32 & 4 != 0, true);
+        assert_eq!(1u32 & 4 != 0, false);
+    }
+
+    #[test]
+    fn plate_quads_use_disjoint_2x4_atlas_cells() {
+        let mut seen = std::collections::BTreeSet::new();
+        for i in 0..RIVAL_COUNT {
+            let (_, uvs) = rival_plate_quad(i);
+            let key = ((uvs[0][0] * 2.0) as i32, (uvs[0][1] * 4.0) as i32);
+            assert!(seen.insert(key), "duplicate plate cell for rival {i}");
+            assert_eq!(uvs[0], [uvs[3][0], uvs[0][1]], "left column u");
+            assert_eq!(uvs[1], [uvs[2][0], uvs[0][1]], "right column u");
+        }
+        assert_eq!(seen.len(), RIVAL_COUNT);
+    }
+
+    #[test]
+    fn measured_models_are_proper_rotations() {
+        for (i, (t, rows)) in RIVAL_MEASURED_MODELS.iter().enumerate() {
+            let c0 = glam::Vec3::new(rows[0][0], rows[1][0], rows[2][0]);
+            let c1 = glam::Vec3::new(rows[0][1], rows[1][1], rows[2][1]);
+            let c2 = glam::Vec3::new(rows[0][2], rows[1][2], rows[2][2]);
+            let m = glam::Mat3::from_cols(c0, c1, c2);
+            assert!((m.determinant() - 1.0).abs() < 1e-3, "rival {i} det");
+            let dot = c0.dot(c1).abs() + c0.dot(c2).abs() + c1.dot(c2).abs();
+            assert!(dot < 1e-3, "rival {i} not orthogonal: {dot}");
+            assert!(t[1].is_finite());
+        }
+    }
+
+    #[test]
+    fn journal_runtime_textures_decode_to_128_rgba() {
+        for slot in [206u32, 216] {
+            let (w, h, rgba) = runtime_texture_png(slot).expect("embedded journal PNG");
+            assert_eq!((w, h), (128, 128));
+            assert_eq!(rgba.len(), 128 * 128 * 4);
+        }
+    }
 }

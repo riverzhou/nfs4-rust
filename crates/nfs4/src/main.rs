@@ -598,6 +598,19 @@ fn main() -> Result<()> {
             cam[5]
         );
     }
+    if let Some(basis) = cfg.debug.countdown_camera_basis {
+        engine.set_camera_exact_basis(
+            glam::Vec3::from_array(basis[0]),
+            glam::Vec3::from_array(basis[1]),
+            glam::Vec3::from_array(basis[2]),
+        );
+        log::info!(
+            "countdown camera exact basis right [{:.9},{:.9},{:.9}] up [{:.9},{:.9},{:.9}] forward [{:.9},{:.9},{:.9}]",
+            basis[0][0], basis[0][1], basis[0][2],
+            basis[1][0], basis[1][1], basis[1][2],
+            basis[2][0], basis[2][1], basis[2][2]
+        );
+    }
 
     if let Some(replay) = args.replay.as_deref() {
         match std::fs::read(replay) {

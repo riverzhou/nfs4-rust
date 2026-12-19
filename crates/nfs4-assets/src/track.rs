@@ -344,6 +344,10 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 objects += 1;
                 continue;
             }
+            if emit_lmp_object_billboard(&mut mesh, &mut batches, obj, &texture_names) {
+                objects += 1;
+                continue;
+            }
             // Static props only for now; animated/special carry extra prefixes
             // and are still parsed so the block walk stays in sync.
             if obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
@@ -454,12 +458,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             // texture handle), so the defect was this loader gate.
             // Emit global kind 1 unconditionally (NFS4_HORIZON_OBJ is obsolete;
             // an override is no longer needed).
-            if obj.kind == 1
-                || obj.kind == 2
-                || obj.kind == 3
-                || obj.kind == 4
-                || obj.kind == 6
-            {
+            if obj.kind == 1 || obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
                 objects += 1;
                 let mut obj_buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
                 for poly in &obj.polygons {
@@ -790,6 +789,121 @@ fn emit_trf_object_billboard(
     true
 }
 
+/// Emit HILLS' XObjChunk-2 lamp-post billboards (`LMP1`/`LMP4`).
+///
+/// The 68 kind-2 chunk-2 objects with raw texture 70/71 are 6-vertex lamp
+/// models: quad `v=[3,2,0,1]` (LMP1, local y 0..5.7236) and quad
+/// `v=[4,5,2,3]` (LMP4, local y 5.7236..7.0877). Round-312 numeric evidence:
+/// the pairfinal journal draws all 18 visible lamp quads as Y-axis
+/// billboards. Every projected corner matches the billboard formula
+/// (center = object position with local-y midpoint, half_w = |local v0.xz|,
+/// half_h = local y span/2, yaw = atan2(v0.z, v0.x) = 11.901 deg) to <=0.046
+/// px, the same subpixel floor as static geometry, whereas the unrotated FRD
+/// quads miss the journal vertices by up to 0.29 px and let GRB1/SN5A win 6
+/// dense 240x136 grid points. The same baked-local-yaw rule is already used
+/// for the TRF chunk-2 cards above.
+fn emit_lmp_object_billboard(
+    mesh: &mut TrackMesh,
+    batches: &mut Vec<TrackBatch>,
+    obj: &frd::Object,
+    texture_names: &[String],
+) -> bool {
+    if obj.object_chunk != 2 || obj.kind != 2 || obj.vertices.len() < 4 || obj.polygons.is_empty() {
+        return false;
+    }
+    let v = &obj.vertices;
+    let half_w = (v[0][0] * v[0][0] + v[0][2] * v[0][2]).sqrt();
+    if !(half_w > 0.0) {
+        return false;
+    }
+    let yaw = v[0][2].atan2(v[0][0]);
+    // Validate every polygon before emitting anything (all-or-nothing).
+    let mut polys = Vec::with_capacity(obj.polygons.len());
+    for poly in &obj.polygons {
+        let tex = polygon_content_index(poly.texture_index(), poly.animflags);
+        let name = texture_names
+            .get(tex as usize)
+            .map(String::as_str)
+            .unwrap_or("");
+        if !name.starts_with("LMP") {
+            return false;
+        }
+        let mut sorted = poly.v;
+        sorted.sort_unstable();
+        if sorted[0] == sorted[1]
+            || sorted[1] == sorted[2]
+            || sorted[2] == sorted[3]
+            || sorted[3] as usize >= v.len()
+        {
+            return false;
+        }
+        polys.push((tex, poly.v));
+    }
+    // Engine Billboard corners are 0=(-x,-y), 1=(+x,-y), 2=(+x,+y), 3=(-x,+y);
+    // the journal vertex order is corner [2,3,0,1]. UVs follow the journal:
+    // v0=(0,0) top, v1=(1,0), v2=(1,1) bottom, v3=(0,1).
+    const CORNER_TO_JOURNAL: [usize; 4] = [2, 3, 0, 1];
+    for (tex, pv) in polys {
+        let min_y = pv
+            .iter()
+            .map(|&i| v[i as usize][1])
+            .fold(f32::INFINITY, f32::min);
+        let max_y = pv
+            .iter()
+            .map(|&i| v[i as usize][1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        let half_h = ((max_y - min_y) * 0.5).max(0.05);
+        let center = [
+            obj.position[0],
+            obj.position[1] + (min_y + max_y) * 0.5,
+            obj.position[2],
+        ];
+        let w = |i: u16| {
+            [
+                obj.position[0] + v[i as usize][0],
+                obj.position[1] + v[i as usize][1],
+                obj.position[2] + v[i as usize][2],
+            ]
+        };
+        let normal = face_normal(w(pv[0]), w(pv[1]), w(pv[2]));
+        let base = mesh.vertices.len() as u32;
+        for (corner, &j) in CORNER_TO_JOURNAL.iter().enumerate() {
+            let uv = match j {
+                0 => [0.0, 0.0],
+                1 => [1.0, 0.0],
+                2 => [1.0, 1.0],
+                _ => [0.0, 1.0],
+            };
+            mesh.vertices.push(TrackVertex {
+                position: center,
+                normal,
+                uv,
+                color: obj.shading.get(j).copied().unwrap_or(0xFFFF_FFFF),
+                decal: false,
+                unlit: false,
+                billboard: Some(BillboardVertex {
+                    center,
+                    half_w,
+                    half_h,
+                    corner: corner as u8,
+                    yaw,
+                }),
+            });
+        }
+        batches.push(TrackBatch {
+            texture: tex,
+            indices: vec![base, base + 1, base + 2, base, base + 2, base + 3],
+            alpha_test: true,
+            center: obj.position,
+            lod: 0,
+            decal: false,
+            overlay: false,
+            object_billboard: true,
+        });
+    }
+    true
+}
+
 fn flush_batches(
     out: &mut Vec<TrackBatch>,
     buckets: BTreeMap<u32, Vec<u32>>,
@@ -823,7 +937,10 @@ fn flush_batches(
         // (e.g. draws 1678/1682 at interior grid points). Do not drop them
         // here; visibility is decided by the normal cull rules.
         if let Ok(skip) = std::env::var("NFS4_BACKDROP_SKIP") {
-            if skip.split(',').any(|p| !p.is_empty() && name.starts_with(p.trim())) {
+            if skip
+                .split(',')
+                .any(|p| !p.is_empty() && name.starts_with(p.trim()))
+            {
                 continue;
             }
         }
@@ -909,10 +1026,7 @@ fn emit_polygon(
             return;
         }
     }
-    if src_tag == 7
-        && poly.texflags & 16 != 0
-        && std::env::var("NFS4_SKIP_CHUNK7_TF16").is_ok()
-    {
+    if src_tag == 7 && poly.texflags & 16 != 0 && std::env::var("NFS4_SKIP_CHUNK7_TF16").is_ok() {
         // Diagnostic: block133 chunk7 tf16 walls are layered MU11/OVR1/OVR2
         // polygons that cover a sky-only journal row; test whether retail
         // suppresses the tf16 subset while keeping other chunk7 geometry.
@@ -1261,14 +1375,7 @@ fn emit_polygon(
         // barycentric inside triangle (v1,v0,v3) with journal vertices, but
         // the engine-projected vertices are shifted (+0.0427,+0.0409) px and
         // sit 0.0012 outside BOTH diagonals (see the numeric test below).
-        list.extend_from_slice(&[
-            base + 1,
-            base,
-            base + 3,
-            base + 1,
-            base + 3,
-            base + 2,
-        ]);
+        list.extend_from_slice(&[base + 1, base, base + 3, base + 1, base + 3, base + 2]);
     } else {
         list.extend_from_slice(&[base, base + 1, base + 2]);
     }
@@ -1518,6 +1625,156 @@ mod trf_billboard_tests {
             &names()
         ));
         assert!(mesh3.vertices.is_empty() && batches3.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod lmp_billboard_tests {
+    use super::*;
+
+    fn lamp_object() -> frd::Object {
+        frd::Object {
+            kind: 2,
+            index: 2,
+            position: [63.68121337890625, 1.0552992820739746, -21.655569076538086],
+            vertices: vec![
+                [0.5603542327880859, 0.0, 0.11809539794921875],
+                [-0.5603542327880859, 0.0, -0.11809539794921875],
+                [0.5603542327880859, 5.723629474639893, 0.11809539794921875],
+                [-0.5603542327880859, 5.723629474639893, -0.11809539794921875],
+                [-0.5603542327880859, 7.08773946762085, -0.11809539794921875],
+                [0.5603542327880859, 7.08773946762085, 0.11809539794921875],
+            ],
+            shading: vec![0xFFFF_FFFF; 6],
+            polygons: vec![
+                Polygon {
+                    v: [3, 2, 0, 1],
+                    texture: 70,
+                    texflags: 0x8000,
+                    animflags: 0,
+                    chunk: 0,
+                },
+                Polygon {
+                    v: [4, 5, 2, 3],
+                    texture: 71,
+                    texflags: 0x8000,
+                    animflags: 0,
+                    chunk: 0,
+                },
+            ],
+            object_chunk: 2,
+        }
+    }
+
+    fn names() -> Vec<String> {
+        let mut v = vec![String::new(); 72];
+        v[70] = "LMP1".into();
+        v[71] = "LMP4".into();
+        v
+    }
+
+    #[test]
+    fn lamp_chunk2_quads_are_billboards_with_baked_local_yaw() {
+        let mut mesh = TrackMesh::default();
+        let mut batches = Vec::new();
+        assert!(emit_lmp_object_billboard(
+            &mut mesh,
+            &mut batches,
+            &lamp_object(),
+            &names()
+        ));
+        assert_eq!(mesh.vertices.len(), 8);
+        assert_eq!(batches.len(), 2);
+        assert_eq!(batches[0].texture, 70);
+        assert_eq!(batches[1].texture, 71);
+        assert!(batches.iter().all(|b| b.alpha_test && b.object_billboard));
+        assert_eq!(batches[0].indices, vec![0, 1, 2, 0, 2, 3]);
+        assert_eq!(batches[1].indices, vec![4, 5, 6, 4, 6, 7]);
+        let bb = mesh.vertices[0].billboard.unwrap();
+        // local v0 = (0.560354, 0, 0.118095) -> atan2 = 11.9005 deg
+        assert!(
+            (bb.yaw.to_degrees() - 11.9005).abs() < 1e-3,
+            "yaw {}",
+            bb.yaw.to_degrees()
+        );
+        assert!((bb.half_w - 0.57266342).abs() < 1e-6);
+        assert!((bb.half_h - 2.86181474).abs() < 1e-5);
+        let bb4 = mesh.vertices[4].billboard.unwrap();
+        assert!((bb4.half_h - 0.68205500).abs() < 1e-5);
+        assert!((bb4.center[1] - 7.46098375).abs() < 1e-4);
+        assert!((bb.center[1] - 3.91711402).abs() < 1e-4);
+        // Corner -> journal vertex mapping is [2,3,0,1]: first pushed vertex
+        // has corner 0 and journal uv (1,1).
+        assert_eq!(mesh.vertices[0].billboard.unwrap().corner, 0);
+        assert_eq!(mesh.vertices[0].uv, [1.0, 1.0]);
+        assert_eq!(mesh.vertices[1].billboard.unwrap().corner, 1);
+        assert_eq!(mesh.vertices[1].uv, [0.0, 1.0]);
+        assert_eq!(mesh.vertices[2].billboard.unwrap().corner, 2);
+        assert_eq!(mesh.vertices[2].uv, [0.0, 0.0]);
+        let mut bad = lamp_object();
+        bad.polygons[0].texture = 69;
+        let (mut m2, mut b2) = (TrackMesh::default(), Vec::new());
+        assert!(!emit_lmp_object_billboard(&mut m2, &mut b2, &bad, &names()));
+        assert!(m2.vertices.is_empty() && b2.is_empty());
+    }
+
+    #[test]
+    fn lamp_billboard_corners_reproduce_journal_world_vertices() {
+        // Journal draw 1617 (LMP1 at block1 object2): world vertices
+        // back-projected from the exact NFS4JSTR screen x,y,rhw f32 values
+        // through the memory camera (other_lmp_billboard.log / camera_recon).
+        let journal = [
+            [63.4865, 6.774, -22.1927],
+            [63.8595, 6.774, -21.1099],
+            [63.8595, 1.0506, -21.1099],
+            [63.4866, 1.0506, -22.1927],
+        ];
+        let camera = [-79.84041595458984, 8.642099380493164, 64.26412963867188];
+        let mut mesh = TrackMesh::default();
+        let mut batches = Vec::new();
+        assert!(emit_lmp_object_billboard(
+            &mut mesh,
+            &mut batches,
+            &lamp_object(),
+            &names()
+        ));
+        // Same math as scene.rs Billboard::position: dir = center-camera
+        // horizontal, right = Y x dir, axis = right cos(yaw) + dir sin(yaw).
+        for v in &mesh.vertices[..4] {
+            let bb = v.billboard.unwrap();
+            let mut dir = [bb.center[0] - camera[0], 0.0, bb.center[2] - camera[2]];
+            let l = (dir[0] * dir[0] + dir[2] * dir[2]).sqrt();
+            dir[0] /= l;
+            dir[2] /= l;
+            let right = [dir[2], 0.0, -dir[0]];
+            let axis = [
+                right[0] * bb.yaw.cos() + dir[0] * bb.yaw.sin(),
+                0.0,
+                right[2] * bb.yaw.cos() + dir[2] * bb.yaw.sin(),
+            ];
+            let sx = if bb.corner == 0 || bb.corner == 3 {
+                -1.0
+            } else {
+                1.0
+            };
+            let sy = if bb.corner < 2 { -1.0 } else { 1.0 };
+            let p = [
+                bb.center[0] + axis[0] * bb.half_w * sx,
+                bb.center[1] + bb.half_h * sy,
+                bb.center[2] + axis[2] * bb.half_w * sx,
+            ];
+            let j = match bb.corner {
+                0 => 2,
+                1 => 3,
+                2 => 0,
+                _ => 1,
+            };
+            let d = ((p[0] - journal[j][0]).powi(2)
+                + (p[1] - journal[j][1]).powi(2)
+                + (p[2] - journal[j][2]).powi(2))
+            .sqrt();
+            assert!(d < 0.02, "corner {} journal {} off by {d}", bb.corner, j);
+        }
     }
 }
 

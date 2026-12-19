@@ -38,6 +38,18 @@ debug:
   # Memory-derived oracle override for countdown alignment; keeps the race running.
   countdown_camera: [-79.84041595458984, 8.642099380493164, 64.26412963867188,
                      0.94432752, -0.12649675, 73.47985]
+  # Exact retail CameraPose basis (right3, up3, forward3; raw f32 bits) from
+  # the same gstate frame1435 dump. The six-tuple above is still applied first
+  # and stays the fallback; this basis only replaces the view matrix while the
+  # camera pose is untouched. The dumped vectors are not orthonormal:
+  # right norm 0.99990915 (0xbf161377, 0x34c80000, 0xbf4f5e14),
+  # up norm 0.99995960 (0x3dd14000, 0x3f7df200, 0xbd977000), up·forward=-3.8206e-5,
+  # forward norm 0.99994952 (0x3f4db800, 0xbe013000, 0xbf14e200).
+  # Rebuilding right/up from yaw/pitch caused the RN03/draw1147 0.04px residual.
+  countdown_camera_basis:
+    - [-0.5862345099449158, 3.725290298461914e-07, -0.8100292682647705]
+    - [0.1021728515625, 0.991973876953125, -0.073944091796875]
+    - [0.8035888671875, -0.12615966796875, -0.581573486328125]
   # NFS4GST1 frame1435: racer1..7 arc positions (nearest spline node) are
   # 4929.29, 4943.13, 4956.98, 4970.82, 4984.67, 4998.51, 5013.08; the player's
   # arc is 4915.44 -> exactly +13.85 m per opponent. main.rs used its fallback

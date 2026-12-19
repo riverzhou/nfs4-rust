@@ -231,6 +231,7 @@ mod tests {
             fov_y: 60f32.to_radians(),
             near: 0.1,
             far: 8000.0,
+            ..Camera::default()
         };
         let (w, h) = (3840.0f32, 2160.0f32);
         let shifted = with_retail_principal_point(camera.view_projection(w / h));

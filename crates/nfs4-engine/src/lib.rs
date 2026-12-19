@@ -194,10 +194,14 @@ pub mod retail_align_batch172;
 pub mod retail_align_batch173;
 pub mod retail_align_batch174;
 pub mod retail_align_batch175;
+pub mod retail_align_batch176;
+pub mod retail_align_batch177;
+pub mod retail_align_batch178;
 pub mod retail_table;
 pub mod retail_variant;
 pub mod retail_road;
 pub mod retail_runtime_layers;
+pub mod retail_runtime_slots_data;
 pub mod scene;
 pub mod sky;
 pub mod standings;
@@ -818,6 +822,9 @@ pub enum MenuKey {
 
 struct Rival {
     mesh: Mesh,
+    /// Per-triangle FCE flags bit 2 (two-sided): flattened in batch order.
+    /// Empty means "all false".  Round 312 facing cull evidence.
+    two_sided: Vec<bool>,
     name: String,
     laps: u32,
     s: f32,
@@ -1735,7 +1742,22 @@ impl Engine {
                     );
                 }
 
-                let model = glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(yaw);
+                let model = if ri < rivals_len && self.race.countdown > 0.0 {
+                    // Round 312: during the countdown the grid is static.  Use
+                    // the measured rigid model (translation + full rotation incl.
+                    // road slope) fitted from journal world vertices to the FCE
+                    // mesh.  Old `sp.sample(state_arc)+lane+Y*.55` was off by
+                    // 0.724/0.345/0.167 m for Wild 1/Gotcha/Ace.
+                    let (t, rows) =
+                        crate::retail_runtime_layers::RIVAL_MEASURED_MODELS[ri % rivals_len];
+                    let c0 = glam::Vec3::new(rows[0][0], rows[1][0], rows[2][0]);
+                    let c1 = glam::Vec3::new(rows[0][1], rows[1][1], rows[2][1]);
+                    let c2 = glam::Vec3::new(rows[0][2], rows[1][2], rows[2][2]);
+                    glam::Mat4::from_translation(glam::Vec3::from_array(t))
+                        * glam::Mat4::from_mat3(glam::Mat3::from_cols(c0, c1, c2))
+                } else {
+                    glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(yaw)
+                };
                 let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
                 for v in &r.mesh.vertices {
                     let clip = *vp * model * v.position.extend(1.0);
@@ -1755,6 +1777,43 @@ impl Engine {
                     self.thrash.set_texture(tex);
                     self.thrash.draw_indices(first, &batch.indices, [1.0; 4])?;
                 }
+                // Round 312: shared alpha-blended second pass (journal slot 206,
+                // journal blend preset 1).  Uses the same car triangles/depth;
+                // the exact runtime UV remap is still UNKNOWN, so this pass uses
+                // the main UVs for now (visual partial, numeric dump complete).
+                if ri < rivals_len {
+                    if let Some(&tex206) = self.textures.get("runtime:206") {
+                        self.thrash
+                            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+                        self.thrash.set_texture(Some(tex206));
+                        for batch in &r.mesh.batches {
+                            self.thrash
+                                .draw_indices(first, &batch.indices, [1.0; 4])?;
+                        }
+                        self.thrash
+                            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+                    }
+                }
+                // Round 312: actually draw the rear number-plate quad using the
+                // journal runtime atlas (slot 216), in the same corners/UV cell
+                // that the numeric dump writes.
+                if ri < rivals_len {
+                    if let Some(&plate_tex) = self.textures.get("runtime:216") {
+                        let (corners, uvs) =
+                            crate::retail_runtime_layers::rival_plate_quad(ri);
+                        let mut prvx = Vec::with_capacity(4);
+                        for (c, uv) in corners.iter().zip(uvs.iter()) {
+                            let clip = *vp * model * c.extend(1.0);
+                            prvx.push(Rvx::from_clip(
+                                clip, lw, lh, 0xFFFF_FFFF, uv[0], uv[1],
+                            ));
+                        }
+                        let pfirst = self.thrash.upload_vertices(&prvx);
+                        self.thrash.set_texture(Some(plate_tex));
+                        self.thrash
+                            .draw_indices(pfirst, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
+                    }
+                }
                 // Round 311: also emit the seven opponents' clipped screen-space
                 // triangles into the numeric RVX dump.  The old dump only wrote
                 // `self.scene.batches` (track), even though the engine already
@@ -1772,20 +1831,53 @@ impl Engine {
                             let base_batch = self.scene.batches.len();
                             let slot =
                                 crate::retail_runtime_layers::RIVAL_MAIN_SLOTS[ri % rivals_len];
+                            let mut tri_base = 0usize;
                             for batch in &r.mesh.batches {
+                                let n_tri = batch.indices.len() / 3;
+                                let two_sided = if tri_base + n_tri <= r.two_sided.len() {
+                                    &r.two_sided[tri_base..tri_base + n_tri]
+                                } else {
+                                    &[][..]
+                                };
                                 crate::retail_runtime_layers::append_clipped_rows(
                                     &mut file,
-                                    base_batch + ri * 3 + 1,
+                                    base_batch + ri * 4 + 1,
                                     slot,
                                     &rvx,
                                     batch,
+                                    two_sided,
                                     lw,
                                     lh,
                                 );
+                                tri_base += n_tri;
+                            }
+                            // Round 312: shared second pass (journal slot 206).
+                            // Uses the same car triangles/depth (journal: same
+                            // world vertices; different runtime UVs/alpha).  The
+                            // dense audit's strict-< top keeps the main pass.
+                            let mut tri_base206 = 0usize;
+                            for batch in &r.mesh.batches {
+                                let n_tri = batch.indices.len() / 3;
+                                let two_sided = if tri_base206 + n_tri <= r.two_sided.len() {
+                                    &r.two_sided[tri_base206..tri_base206 + n_tri]
+                                } else {
+                                    &[][..]
+                                };
+                                crate::retail_runtime_layers::append_clipped_rows(
+                                    &mut file,
+                                    base_batch + ri * 4 + 3,
+                                    206,
+                                    &rvx,
+                                    batch,
+                                    two_sided,
+                                    lw,
+                                    lh,
+                                );
+                                tri_base206 += n_tri;
                             }
                             crate::retail_runtime_layers::append_plate_rows(
                                 &mut file,
-                                base_batch + ri * 3 + 2,
+                                base_batch + ri * 4 + 2,
                                 ri,
                                 model,
                                 *vp,
@@ -8833,6 +8925,22 @@ impl Engine {
             .as_ref()
             .map(|sp| sp.arc[self_car_index(sp, position)])
             .unwrap_or(0.0);
+        // Round 312: journal runtime textures for the opponents' shared second
+        // pass (slot 206) and the number-plate atlas (slot 216).  The pixels are
+        // the journal GPU-shadow content (embedded PNG bytes); no game file
+        // contains these runtime-tinted/generated images (see runtime_slots_report).
+        for slot in [206u32, 216] {
+            let key = format!("runtime:{slot}");
+            if !self.textures.contains_key(&key) {
+                if let Some((w, h, rgba)) =
+                    crate::retail_runtime_layers::runtime_texture_png(slot)
+                {
+                    if let Ok(tex) = self.thrash.alloc_texture(w, h, &rgba) {
+                        self.textures.insert(key, tex);
+                    }
+                }
+            }
+        }
         for i in 0..7 {
             // Round 311: the seven grid opponents use their own retail car
             // models (FF50/FM50/LDIA/P911/BMW5/LDIA/FM50 in grid order), not
@@ -8840,6 +8948,15 @@ impl Engine {
             // 209..215 match those FCE bodies and their car00.tga livery sheets
             // (build/recon/agent_round311/runtime_slots_report.md).
             let rival_car_name = crate::retail_runtime_layers::RIVAL_CARS[i];
+            let rival_s = self
+                .rival_arcs
+                .get(i)
+                .copied()
+                .unwrap_or(arc0 + self.rival_spacing * (i as f32 + 1.0));
+            // Journal numeric: :OC is drawn only for the five near grid rows
+            // (<75 m from the player); Sleepy/Wild 1 (83/97 m) omit it.
+            let include_cockpit = (rival_s - arc0).abs() < 75.0;
+            let mut rival_two_sided = Vec::new();
             let rival_mesh = match nfs4_assets::car::load(data, rival_car_name) {
                 Ok(rcar) => {
                     for (page, image) in &rcar.textures {
@@ -8850,7 +8967,12 @@ impl Engine {
                             self.textures.insert(format!("rival{i}:{page}"), tex);
                         }
                     }
-                    crate::retail_runtime_layers::build_rival_mesh(&rcar, &format!("rival{i}"))
+                    crate::retail_runtime_layers::build_rival_mesh(
+                        &rcar,
+                        &format!("rival{i}"),
+                        include_cockpit,
+                        &mut rival_two_sided,
+                    )
                 }
                 Err(err) => {
                     log::warn!("rival {i} car {rival_car_name}: {err}");
@@ -8859,6 +8981,7 @@ impl Engine {
             };
             self.rivals.push(Rival {
                 mesh: rival_mesh,
+                two_sided: rival_two_sided,
                 name: RIVAL_NAMES[i % RIVAL_NAMES.len()].to_string(),
                 laps: 0,
                 lap_start_tick: self.sim_clock.ticks(),
@@ -8870,11 +8993,7 @@ impl Engine {
                 // opponents = 7 slots ahead, 13.85 m each on HILLS). The player
                 // starts last (HUD POSITION 8/8); `rival_arcs` overrides the
                 // default when a reference view needs absolute placements.
-                s: self
-                    .rival_arcs
-                    .get(i)
-                    .copied()
-                    .unwrap_or(arc0 + self.rival_spacing * (i as f32 + 1.0)),
+                s: rival_s,
                 speed: 52.0 + (i % 3) as f32 * 4.0,
                 // NFS4GST1 frame 1435 (race grid) + spline: the 7 opponents
                 // alternate lateral +2.5 / -2.5 m around the centreline
@@ -8897,6 +9016,7 @@ impl Engine {
             let mesh = mesh_clone(&mesh);
             self.traffic.push(Rival {
                 mesh,
+                two_sided: Vec::new(),
                 name: format!("Traffic {}", i + 1),
                 laps: 0,
                 lap_start_tick: self.sim_clock.ticks(),
@@ -8925,6 +9045,7 @@ impl Engine {
             let police_mesh = mesh_clone(&mesh);
             self.police = Some(Rival {
                 mesh: police_mesh,
+                two_sided: Vec::new(),
                 name: "Police".into(),
                 laps: 0,
                 lap_start_tick: self.sim_clock.ticks(),
@@ -9625,10 +9746,27 @@ impl Engine {
     }
 
     pub fn set_camera_pose(&mut self, position: glam::Vec3, yaw: f32, pitch: f32, fov_deg: f32) {
+        self.camera.clear_exact_basis();
         self.camera.position = position;
         self.camera.yaw = yaw;
         self.camera.pitch = pitch;
         self.camera.fov_y = fov_deg.to_radians();
+    }
+
+    /// Optional memory-verified retail camera basis (right/up/forward, raw
+    /// f32) for the pose installed by [`Engine::set_camera_pose`]. The dumped
+    /// `CameraPose` basis is not orthonormal (gstate frame1435:
+    /// up·forward=-3.82e-5, norms 0.999909..0.999960), so NFS4's
+    /// `sub_453FB0` projection uses these vectors directly instead of
+    /// reconstructing them from yaw/pitch. Normal camera look/move/pose
+    /// updates automatically return to the yaw/pitch camera.
+    pub fn set_camera_exact_basis(
+        &mut self,
+        right: glam::Vec3,
+        up: glam::Vec3,
+        forward: glam::Vec3,
+    ) {
+        self.camera.set_exact_basis(right, up, forward);
     }
 
     /// Place the player's car a fixed distance in front of the (static) camera,

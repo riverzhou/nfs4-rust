@@ -1,7 +1,7 @@
 //! Camera used by the viewer/engine (first person, WASD + mouse).
 
 use glam::camera::rh::{proj::vulkan, view};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec3, Vec4};
 
 /// Inverse of [`Camera::forward`]: the yaw/pitch whose forward vector is the
 /// given unit direction. `NFS4GST1` frame 1435 stores the countdown camera's
@@ -9,10 +9,25 @@ use glam::{Mat4, Vec3};
 /// (pitch -7.2477 deg), which the old pitch=0 camera ignored.
 pub fn yaw_pitch_from_forward(forward: Vec3) -> (f32, f32) {
     let f = forward.normalize_or_zero();
-    (
-        f.x.atan2(-f.z),
-        f.y.atan2(f.x.hypot(f.z)),
-    )
+    (f.x.atan2(-f.z), f.y.atan2(f.x.hypot(f.z)))
+}
+
+/// Raw retail camera basis from a memory dump's `CameraPose`.
+///
+/// The dumped basis is not orthonormal (gstate frame1435: norms
+/// 0.9999092/0.9999596/0.9999495, up·forward = -3.8206e-5), so it cannot be
+/// reconstructed exactly from yaw/pitch. The pose fields are snapshotted so a
+/// later normal camera update (direct field write, look, move, set_camera_pose)
+/// automatically drops the override and restores the yaw/pitch camera.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ExactBasis {
+    right: Vec3,
+    up: Vec3,
+    forward: Vec3,
+    position: Vec3,
+    yaw: f32,
+    pitch: f32,
+    fov_y: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -23,6 +38,7 @@ pub struct Camera {
     pub fov_y: f32,
     pub near: f32,
     pub far: f32,
+    pub(crate) exact_basis: Option<ExactBasis>,
 }
 
 impl Default for Camera {
@@ -40,6 +56,7 @@ impl Default for Camera {
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(8000.0),
+            exact_basis: None,
         }
     }
 }
@@ -54,7 +71,59 @@ impl Camera {
         Vec3::new(self.yaw.cos(), 0.0, self.yaw.sin())
     }
 
+    /// Install a raw retail basis (right/up/forward, f32) for the current pose.
+    ///
+    /// This is the memory-verified `CameraPose` basis path: NFS4's fixed
+    /// function projection uses these exact vectors (`sub_453FB0`:
+    /// `x = h*dot(d,right)/dot(d,forward)+cx`,
+    /// `y = v*dot(d,up)/dot(d,forward)+cy`). The yaw/pitch/fov fields remain
+    /// untouched and are the fallback once any normal camera update happens.
+    pub fn set_exact_basis(&mut self, right: Vec3, up: Vec3, forward: Vec3) {
+        self.exact_basis = Some(ExactBasis {
+            right,
+            up,
+            forward,
+            position: self.position,
+            yaw: self.yaw,
+            pitch: self.pitch,
+            fov_y: self.fov_y,
+        });
+    }
+
+    /// Drop a stored retail basis and return to the yaw/pitch camera.
+    pub fn clear_exact_basis(&mut self) {
+        self.exact_basis = None;
+    }
+
+    /// The active raw basis, or `None` when absent/stale.
+    pub fn exact_basis(&self) -> Option<[Vec3; 3]> {
+        let b = self.exact_basis?;
+        (b.position == self.position
+            && b.yaw == self.yaw
+            && b.pitch == self.pitch
+            && b.fov_y == self.fov_y)
+            .then_some([b.right, b.up, b.forward])
+    }
+
     pub fn view(&self) -> Mat4 {
+        if let Some([right, up, forward]) = self.exact_basis() {
+            // Match `look_to_mat4`'s column layout with s=-right, u=up,
+            // f=forward. The engine's main 3D path negates clip x (lib.rs), so
+            // the resulting ndc.x uses +right·d exactly like the retail
+            // formula; the Vulkan y-down projection gives v*up·d/z.
+            let s = -right;
+            return Mat4::from_cols(
+                Vec4::new(s.x, up.x, -forward.x, 0.0),
+                Vec4::new(s.y, up.y, -forward.y, 0.0),
+                Vec4::new(s.z, up.z, -forward.z, 0.0),
+                Vec4::new(
+                    -self.position.dot(s),
+                    -self.position.dot(up),
+                    self.position.dot(forward),
+                    1.0,
+                ),
+            );
+        }
         view::look_at_mat4(self.position, self.position + self.forward(), Vec3::Y)
     }
 
@@ -68,11 +137,13 @@ impl Camera {
     }
 
     pub fn look(&mut self, yaw_delta: f32, pitch_delta: f32) {
+        self.clear_exact_basis();
         self.yaw += yaw_delta;
         self.pitch = (self.pitch + pitch_delta).clamp(-1.5, 1.5);
     }
 
     pub fn move_local(&mut self, forward: f32, right: f32, up: f32, speed: f32) {
+        self.clear_exact_basis();
         let f = self.forward();
         let r = self.right();
         self.position += f * forward * speed + r * right * speed + Vec3::Y * up * speed;
@@ -109,7 +180,10 @@ mod projection_dump_tests {
             (sy.abs() - dumped_v).abs() < 0.1,
             "projection.v: {sy} vs dump -{dumped_v}"
         );
-        assert!(sy < 0.0, "Vulkan y-down projection must have negative y scale");
+        assert!(
+            sy < 0.0,
+            "Vulkan y-down projection must have negative y scale"
+        );
         // And the round-trip fov: 73.47985 deg at 4K
         assert!((fov_y.to_degrees() - 73.47985).abs() < 0.001);
     }
@@ -122,8 +196,7 @@ mod orientation_dump_tests {
     /// gstate frame1435: racer0 and camera_pose share the same basis.
     #[test]
     fn countdown_forward_round_trips_through_yaw_pitch() {
-        let dumped =
-            Vec3::new(0.8035888671875, -0.12615966796875, -0.581573486328125).normalize();
+        let dumped = Vec3::new(0.8035888671875, -0.12615966796875, -0.581573486328125).normalize();
         let (yaw, pitch) = yaw_pitch_from_forward(dumped);
         let cam = Camera {
             position: Vec3::ZERO,
@@ -132,6 +205,7 @@ mod orientation_dump_tests {
             fov_y: 60f32.to_radians(),
             near: 0.1,
             far: 8000.0,
+            ..Camera::default()
         };
         let got = cam.forward();
         assert!(
@@ -146,5 +220,136 @@ mod orientation_dump_tests {
         // The old camera hardcoded pitch=0, which was 7.25 deg too high.
         assert!((dumped.y - got.y).abs() < 1e-6);
         assert!(got.y < -0.12);
+    }
+}
+
+#[cfg(test)]
+mod exact_basis_dump_tests {
+    use super::*;
+    use crate::projection::with_retail_principal_point;
+
+    const POSITION: [f32; 3] = [-79.84041595458984, 8.642099380493164, 64.26412963867188];
+    const RIGHT: [f32; 3] = [
+        -0.5862345099449158,
+        3.725290298461914e-07,
+        -0.8100292682647705,
+    ];
+    const UP: [f32; 3] = [0.1021728515625, 0.991973876953125, -0.073944091796875];
+    const FORWARD: [f32; 3] = [0.8035888671875, -0.12615966796875, -0.581573486328125];
+
+    fn state_camera() -> Camera {
+        let mut camera = Camera {
+            position: Vec3::from_array(POSITION),
+            yaw: 0.94432752,
+            pitch: -0.12649675,
+            fov_y: 73.47985f32.to_radians(),
+            near: 0.1,
+            far: 8000.0,
+            exact_basis: None,
+        };
+        camera.set_exact_basis(
+            Vec3::from_array(RIGHT),
+            Vec3::from_array(UP),
+            Vec3::from_array(FORWARD),
+        );
+        camera
+    }
+
+    fn screen(camera: &Camera, world: [f32; 3]) -> (f32, f32) {
+        let (w, h) = (3840.0f32, 2160.0f32);
+        let vp = with_retail_principal_point(
+            Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0)) * camera.view_projection(w / h),
+        );
+        let clip = vp * Vec4::new(world[0], world[1], world[2], 1.0);
+        let ndc = clip.truncate() / clip.w;
+        ((ndc.x * 0.5 + 0.5) * w, (0.5 + ndc.y * 0.5) * h)
+    }
+
+    /// Memory-backed regression for the Round311 RN03 0.04px residual.
+    /// World vertices are HILLS TR.FRD block135 chunk9 poly0 v=[47,46,42,43]
+    /// (journal draw1374 order v1,v0,v3) and draw1147 block133 c7 p78
+    /// v=(170,167,165); expected screen f32 values are the NFS4JSTR journal
+    /// vertices of draw1374 / draw1147.
+    #[test]
+    fn exact_basis_restores_journal_vertices_without_yaw_pitch_roundtrip() {
+        let camera = state_camera();
+        assert_eq!(camera.exact_basis().map(|b| b[0].to_array()), Some(RIGHT));
+        let cases: &[([f32; 3], (f32, f32), &str)] = &[
+            (
+                [34.745590210, 27.435531616, 59.901191711],
+                (921.845215, 538.917114),
+                "RN03/d1374/v0",
+            ),
+            (
+                [35.688171387, 27.435531616, 58.346370697],
+                (950.398010, 544.174683),
+                "RN03/d1374/v1",
+            ),
+            (
+                [35.688171387, 24.093750000, 58.346370697],
+                (954.731567, 597.146057),
+                "RN03/d1374/v2",
+            ),
+            (
+                [-57.808349609, 13.522572517, 67.974784851],
+                (377.173370, 359.329590),
+                "d1147/v0",
+            ),
+            (
+                [-58.055206299, 10.896342278, 68.155097961],
+                (379.940125, 616.266724),
+                "d1147/v3",
+            ),
+            (
+                [-54.353919983, 10.361836433, 65.451187134],
+                (744.507507, 707.903625),
+                "d1147/v1",
+            ),
+        ];
+        for &(world, expected, label) in cases {
+            let (x, y) = screen(&camera, world);
+            assert!(
+                (x - expected.0).abs() < 0.005 && (y - expected.1).abs() < 0.005,
+                "{label}: exact basis {x},{y} vs journal {expected:?}"
+            );
+        }
+        // The yaw/pitch fallback is the old rounding path: RN03 v0 is ~0.04 px away.
+        let mut fallback = camera.clone();
+        fallback.clear_exact_basis();
+        let (fx, fy) = screen(&fallback, cases[0].0);
+        assert!(
+            (fx - cases[0].1 .0).abs() > 0.02 || (fy - cases[0].1 .1).abs() > 0.02,
+            "fallback should reproduce the old ~0.04px residual: {fx},{fy}"
+        );
+    }
+
+    /// Any normal camera update must disable the exact-basis override.
+    #[test]
+    fn exact_basis_is_dropped_by_look_move_and_direct_pose_writes() {
+        let mut look = state_camera();
+        look.look(0.0, 0.0);
+        assert!(look.exact_basis().is_none());
+
+        let mut moved = state_camera();
+        moved.move_local(1.0, 0.0, 0.0, 0.1);
+        assert!(moved.exact_basis().is_none());
+
+        let mut direct = state_camera();
+        direct.yaw += 1e-3;
+        assert!(direct.exact_basis().is_none());
+
+        let mut direct_pos = state_camera();
+        direct_pos.position.x += 1e-4;
+        assert!(direct_pos.exact_basis().is_none());
+
+        // Clearing returns to the ordinary yaw/pitch look_at view.
+        let mut cleared = state_camera();
+        cleared.clear_exact_basis();
+        let ordinary = view::look_at_mat4(
+            cleared.position,
+            cleared.position + cleared.forward(),
+            Vec3::Y,
+        );
+        assert_eq!(cleared.view(), ordinary);
     }
 }

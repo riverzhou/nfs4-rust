@@ -394,6 +394,13 @@ pub struct DebugConfig {
     /// dump (CameraPose). Unlike static_cam this keeps the countdown/race
     /// simulation alive and only replaces the derived grid camera pose.
     pub countdown_camera: Option<[f32; 6]>,
+    /// Optional raw retail camera basis `[right3, up3, forward3]` copied from
+    /// a memory dump's `CameraPose` f32 bits, paired with `countdown_camera`.
+    /// The dumped basis is not orthonormal; rebuilding it from yaw/pitch
+    /// leaves a ~0.04-0.07px vertex residual. yaw/pitch/fov stay as the
+    /// fallback and any normal look/move/pose update drops this override.
+    #[serde(default)]
+    pub countdown_camera_basis: Option<[[f32; 3]; 3]>,
     /// Spawn the car and rivals but do not draw the player car.
     pub hide_car: bool,
     /// Spawn opponents for the HUD but do not draw their cars.

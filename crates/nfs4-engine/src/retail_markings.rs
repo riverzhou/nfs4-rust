@@ -189,11 +189,9 @@ pub fn build_lines(vroad: &[VRoad]) -> (MarkingLayer, MarkingLayer) {
         // +/-0.24655 m and lifted 0.0248 m (residual of this model against the
         // 952 clean journal marking vertices: vertical std 0.0013 m).  Other
         // tracks / synthetic rings keep the Round309 chord-lerp approximation.
-        let (far_c, near_c) = if measured_row_center(vroad, q).is_some()
-            || measured_row_center(vroad, near).is_some()
-        {
-            let mut fc = row_center(vroad, q);
-            let mut nc = row_center(vroad, near);
+        let (far_c, near_c) = if crate::retail_road::is_hills_pairfinal_vroad(vroad) {
+            let mut fc = crate::retail_road::row_center_for_markings(vroad, q);
+            let mut nc = crate::retail_road::row_center_for_markings(vroad, near);
             let tf = chord_unit(vroad, q);
             let tn = chord_unit(vroad, near);
             fc = [

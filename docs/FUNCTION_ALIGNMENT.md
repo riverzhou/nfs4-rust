@@ -992,6 +992,14 @@
 | `sub_58812C` | bits>>=a2,count−=a2；若count<8→bits\|=(next<<count),count+=8,ptr+=1 | `retail_state_ops56.rs::sub_58812c` + `bit_refill_filter_and_resolution_score_match_decompile` | 初bits0b1011/count3/ptr0,a2=2→ptr1,count9,bits=(0xCA<<1)\ | 2；再a2=4→ptr2,count13,bits0xAB9 | verified |
 | `sub_58832C` | 54-tap in-place对称滤波(±1,±3,±5,系数.59738597/−.11459156/.01803268)，step2 | `retail_state_ops56.rs::sub_58832c` + 同上测试 | 全1/center5：buf5=1.00165418,buf6=1，buf111=1.00165418(容差1e−6) | verified |
 | `sub_54CBF0` | v0=(u8+7)&0xF8；score=v0*dx*dy/8+18；若v0==8再+768 | `retail_state_ops56.rs::sub_54cbf0` + 同上测试 | (0,10,20)→18；(1,10,20)→986；(240,10,20)→6018 | verified |
+| `sub_54A740` | 16项stride4 dword表查a1：命中清0返回16*i；否则256 | `retail_state_ops57.rs::sub_54a740` + `slot_search_and_byte_filters_match_decompile` | t[8]=77→32并清0；再查→256 | verified |
+| `sub_551C40` | 字节filter跳过0xFF；副本前进3格/命中copy；返回消费数 | `retail_state_ops57.rs::sub_551c40` + 同上测试 | [FF,5,FF,6],count4,dst9→[9,5,9,6…],ret4 | verified |
+| `sub_551C90` | 三字节块filter：24bit值0则跳过；非0copy并前进3 | `retail_state_ops57.rs::sub_551c90` + 同上测试 | 2块非0/2块0 count4→dst[1..3]=1,2,3等，ret0x060504 | verified |
+| `sub_554FF0` | ARGB888→RGB555：r=(63*byte1+128)/255→×32；g类似31<<11；b31；alpha原高字节保留 | `retail_state_ops57.rs::sub_554ff0` + `rgb555_mode_and_format_scale_match_decompile` | FFFFFFFF→FF00FFFF；FF000000→FF000000 | verified |
+| `sub_563A90` | dword表首0→0；否则扫stride3条目首个0→i否则−9 | `retail_state_ops57.rs::sub_563a90` + 同上测试 | all1→−9；t3=0→1；t0=0→0 | verified |
+| `sub_565298` | flag位优先级8→v410&1024，2→v408&512，4→v40c&512，1→v404&256；返回0 | `retail_state_ops57.rs::sub_565298` + 同上测试 | 0不写；8→(10,1024)；2→(20,512)；4→(30,512)；1→(40,256)；10选8 | verified |
+| `sub_5665D0` | v2=(a1[1]&3)*a1[0]；v3=a1[1]&FFFC；12→136*v2>>8；16→51*v2>>8；其他v3==0→512；8→保留低8 | `retail_state_ops57.rs::sub_5665d0` + 同上测试 | [200,9]→200；[200,13]→106；[100,17]→19；[100,2]→400；[100,21]/a2=100→39 | verified |
+| `sub_54BB10` | a1个xyz经3×3矩阵a4变换：out0=x*m0+y*m3+z*m6等；返回3a1 | `retail_state_ops57.rs::sub_54bb10` + `matrix_transform_matches_decompile` | src(1,2,3),diag(1,2,3)→(1,4,9),ret3 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

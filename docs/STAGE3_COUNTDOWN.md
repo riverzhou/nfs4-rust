@@ -5303,3 +5303,43 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-360：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 362：CameraPose target_wrong_way_flag inferred；双路升级50条partial；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：CameraPose target_wrong_way_flag @0xD8 u32 inferred（4B）
+
+- sub_43F2C0:39/sub_440550:34在pose+0xE8==0刷新块写
+  `*(DWORD*)(pose+216)=*(DWORD*)(target0+2568)>0`（随后timer=64）；sub_43CBA0:94 init0。
+- target0+2568=Racer+0xA08：sub_427710更新v4=dot(a2,VRoad[road_node].forward)，
+  dword_7C4CF0则-v4；v4>=0 counter=0；v4<0且grounded/非AI flags时++counter，
+  >=64且<148每32tick触发sub_42E170，148停止 → 持续逆行/wrong-way计数器；
+  CameraPose+0xD8=target racer是否wrong-way>0；pairfinal/gstate active kind2=0。
+  未把Racer+0xA08加入Racer layout（保持fields190）。
+- 0x124..164 16words只在kind switch写初值，无literal reader；0xCC/D0、0xFC/100、
+  0xDC同只有kind init无reader，未命名。
+- CameraPose fields48→49，covered308→312/400B(**78.00%**)，unknown92→88，gaps仍5
+  （0xD8填完，0xD8..E0缩0xDC..E0 4B）。Racer未动：fields190/covered1004B(36.22%)/
+  unknown1768B(63.78%)；BIN仍round356 ed71fec7…。
+- 更新test_camera_pose_probe_timer_fields.py；memory54；29文件61 tests OK；
+  dump_state --check OK；extraction269 artifacts/**7,426,130B**（state107808 +36B）。
+
+### 2. 阶段2：双路upgrade26/27清partial backlog +50 verified
+
+- `upgrade26`（低EA<0x4D0000）25条旧partial→verified，25 tests。
+- `upgrade27`（高EA>=0x4D0000）25条旧partial→verified，25 tests。sub_55D160证据
+  含竖线最初被validator跳过；代理修为文字后补merge，25行全入账。
+- inventory **4747 verified / 871 untouched / 751 out_of_scope**；纯partial **869**；
+  `cargo test --workspace` **4311 passed**；本轮新测试50；
+  engine/assets/memory/gfx clippy无hard error。
+
+### 3. Round362最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 29文件61 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-361：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

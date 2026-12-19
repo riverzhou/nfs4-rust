@@ -1431,6 +1431,7 @@ mod tests {
         let cam = &state.instances["camera_pose"][0];
         assert_eq!(cam["road_side_probe_offset"].as_f64(), Some(1.5));
         assert_eq!(cam["target_delta_refresh_timer"].as_u64(), Some(0));
+        assert_eq!(cam["target_wrong_way_flag"].as_u64(), Some(0));
     }
 
     #[test]

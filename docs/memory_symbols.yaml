@@ -1836,6 +1836,13 @@ layouts:
         confidence: inferred
         evidence: "sub_43CBA0:91 initializes pose+212=1075838976 (2.5f); kinds set it to 1069547520 (1.5f) at :109/:120 (also other kind cases). Readers sub_43B700:26-33 and sub_43B820:26-33: v19=*(float*)(pose+212); v10..v12=VRoad[pose.road_node].right(+36/+40/+44)*v19; then call sub_43B500/sub_43AEA0 with query points target±road_right*v19. So 0xD4 is a lateral probe offset along the road right vector for camera road sampling. pairfinal active kind2=1.5. Best reading road_side_probe_offset; inferred label, writer/readers/formula exact."
 
+      - name: target_wrong_way_flag
+        offset: 0xD8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F2C0:39 and sub_440550:34 write *(DWORD*)(pose+0xD8) = *(DWORD*)(target0+2568) > 0, inside the pose+0xE8==0 refresh block (then timer=64). target0+2568=0xA08 is updated by sub_427710: computes v4=dot(a2,VRoad[racer.road_node].forward); if dword_7C4CF0 v4=-v4; v4>=0 -> counter=0; v4<0 (and grounded, not AI flag0x20 etc) increments +2568, and at >=64/&<148 triggers sub_42E170 every32 ticks; 148 stops it. So Racer+0xA08 is a wrong-direction/sustained-reverse counter, and pose+0xD8 is the target racer's wrong-way flag (>0). pairfinal active kind2=0; sub_43CBA0:94 initializes0. Best reading target_wrong_way_flag; inferred label, writer/counter logic exact."
+
       - name: target_delta_refresh_timer
         offset: 0xE8
         type: u32

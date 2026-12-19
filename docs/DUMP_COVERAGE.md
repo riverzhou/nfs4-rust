@@ -1631,3 +1631,34 @@ extraction refresh **269 artifacts / 7,426,094 B**（state +80 B）；
 CameraPose 复算 `build/recon/agent_round361/quantify_camera_pose_coverage.py`
 → `camera_pose_coverage.json`（SHA 4f12590b…），报告
 `build/recon/agent_round361/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose target_wrong_way_flag（0xD8，Round 362）
+
+CameraPose 剩余 UNKNOWN 中落 **1 个 u32 = 4 B**，**inferred**：
+
+- `0xD8 target_wrong_way_flag u32`：`sub_43F2C0:39` 与 `sub_440550:34` 在
+  `pose+0xE8==0` 的刷新块内写 `*(DWORD*)(pose+216)=*(DWORD*)(target0+2568)>0`
+  （随后 timer+0xE8=64）；`sub_43CBA0:94` 初始化为0。
+  `target0+2568` = Racer+0xA08 由 `sub_427710` 更新：计算
+  `v4=dot(a2,VRoad[racer.road_node].forward)`，若 dword_7C4CF0 则 v4=-v4；
+  `v4>=0 -> counter=0`；`v4<0` 且（grounded、非 AI flag0x20 等）时 ++counter，
+  ≥64 且 <148 每32 tick触发 sub_42E170，148 停止。所以 Racer+0xA08 是
+  持续逆行/wrong-way 计数器，pose+0xD8 是 **target racer 正在 wrong-way 的布尔**
+  （>0）。pairfinal active kind2 = 0。
+  best reading target_wrong_way_flag；inferred label（Racer+0xA08 本身不在 Racer
+  YAML 命名，本轮不为它改 Racer counts），writer/counter 逻辑精确。
+
+CameraPose coverage：fields 48→**49**，covered 308→**312 / 400 B（78.00%）**，
+unknown 92→**88 B/pose**，gaps 仍 **5**（0xD8 填完，0xD8..E0 8 B 缩成
+0xDC..E0 4 B）。仍 UNKNOWN：0x10..14(4)、0xCC..D4(8)、0xDC..E0(4)、
+0xFC..104(8)、0x124..164(64)。
+Racer counts 未动：fields190、covered1004、unknown1768、gaps27、words441、
+varies87、unaligned4 B。
+
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **54 passed**；
+`tools/memory_recon/test_camera_pose_probe_timer_fields.py` 2 tests OK（已扩展断言
+target_wrong_way_flag）；extraction refresh **269 artifacts / 7,426,130 B**
+（state +36 B）；CameraPose 复算
+`build/recon/agent_round362/quantify_camera_pose_coverage.py` →
+`camera_pose_coverage.json`（SHA e8106a04…），报告
+`build/recon/agent_round362/stage1_progress_report.md`。

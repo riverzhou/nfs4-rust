@@ -97,10 +97,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，4697 个 `verified`，921 个 `untouched`；很多 category 仍是
+  `out_of_scope`，4747 个 `verified`，871 个 `untouched`；很多 category 仍是
   unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **4697** 个
-  verified 函数 + 919 条纯 partial 记录；921 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **4747** 个
+  verified 函数 + 869 条纯 partial 记录；871 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”；partial 不计入 verified。
 - 任务顺序：
   1. 先把全量函数分成 lib/thunk（不作游戏对齐）、有明确语义、候选待读三档；
@@ -353,9 +353,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**4697 verified /
-   921 untouched / 751 out_of_scope**；Round 361 upgrade24/25 共把50条旧partial升verified；
-   纯partial919；新名池耗尽，继续双路清partial backlog/归档缺口）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**4747 verified /
+   871 untouched / 751 out_of_scope**；Round 362 upgrade26/27 共把50条旧partial升verified；
+   纯partial869；新名池耗尽，继续双路清partial backlog/归档缺口）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -384,7 +384,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    继续对齐天空几何/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
-   与台账 status 一致）；当前通过（4697 verified / 921 untouched / 751 out_of_scope）。
+   与台账 status 一致）；当前通过（4747 verified / 871 untouched / 751 out_of_scope）。
 9. **P4-engine**：Round 307 主点 → … → Round316 marking闭式 → Round317全帧口径/颜色 → **Round318 actual scene/sky/HUD/顶点色**：
    - **actual scene draw-set**：旧`dist<200 && is_backdrop`无journal依据，actual跳过11个TRB batches(8.3..153m)；删后TRB1..4恢复（top数104/92/88/84），
      actual scene vs journal **both25401/eonly0/jonly0/neither7239 agreement1.0**，z mean1.186893e-6/max.0034456，rhw1.485e-6/.004307；
@@ -650,6 +650,14 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 362 本轮增量（2026-12-20）
+
+- **阶段 1**：CameraPose 继续落 `target_wrong_way_flag` u32 @0xD8=4B inferred。sub_43F2C0:39/sub_440550:34在pose+E8==0刷新块写`*(DWORD*)(pose+216)=*(DWORD*)(target0+2568)>0`（随后timer=64）；sub_43CBA0:94 init0。target0+2568=Racer+0xA08：sub_427710更新v4=dot(a2,VRoad[road_node].forward)，dword_7C4CF0则-v4；v4>=0 counter=0；v4<0且grounded/非AI flags时++counter，>=64且<148每32tick触发sub_42E170，148停止→持续逆行/wrong-way计数器；CameraPose+D8=target racer是否wrong-way>0；pairfinal/gstate kind2=0。未把Racer+A08加入Racer layout保持fields190。0x124..164 16words仅kind switch初值无literal reader；0xCC/D0、0xFC/100、0xDC同只有kind init/无reader，未命名。CameraPose fields48→49，covered308→312/400B(**78.00%**)，unknown92→88，gaps仍5（0xD8填完，0xD8..E0缩0xDC..E0 4B）。Racer未动。更新test_camera_pose_probe_timer_fields.py；memory54；29文件61 tests OK；extraction269 artifacts/**7,426,130B**（state107808 +36B）。
+- **阶段 2**：双路清partial backlog：`upgrade26`（低EA）25条 + `upgrade27`（高EA）25条 = **+50 verified**；upgrade27的sub_55D160证据含竖线最初被validator跳过，代理修为文字后已补merge25行全入账。inventory **4747 verified /871 untouched/751 out_of_scope**；纯partial869；`cargo test --workspace` **4311 passed**；本轮新测试50。
+- **阶段 3**：policy通过（4747 verified）；无参考图/MAE/SSIM调参；present after仅report-only。
+- **阶段 4**：无视觉源码改动；present report-only保持 **MAE0.005979295/0.693432%/PSNR61.494504/max65**→**阶段4 partial，阶段5关闭**。
+- **阶段 5**：**未开始**。
 
 ### Round 361 本轮增量（2026-12-20）
 
@@ -1077,7 +1085,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 361 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND361.md](HANDOFF_2026-12-20_ROUND361.md)；
+Round 362 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND362.md](HANDOFF_2026-12-20_ROUND362.md)；
+Round 361 见 [HANDOFF_2026-12-20_ROUND361.md](HANDOFF_2026-12-20_ROUND361.md)；
 Round 360 见 [HANDOFF_2026-12-20_ROUND360.md](HANDOFF_2026-12-20_ROUND360.md)；
 Round 359 见 [HANDOFF_2026-12-20_ROUND359.md](HANDOFF_2026-12-20_ROUND359.md)；
 Round 358 见 [HANDOFF_2026-12-20_ROUND358.md](HANDOFF_2026-12-20_ROUND358.md)；

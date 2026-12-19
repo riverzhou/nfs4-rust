@@ -1099,6 +1099,9 @@
 | `sub_579FD0` | a1+16=a2,*a2=0x57A02D；a1+20=a3,*a3=0x579FF4 | `retail_state_ops88.rs::sub_579fd0` + 同上测试 | cell100/200→buf16=100,20=200；cb=(57A02D,579FF4) | verified |
 | `sub_57A0D0` | a1+8=a2,*a2=0x57A117；a1+12=a3,*a3=0x57A0F4 | `retail_state_ops88.rs::sub_57a0d0` + 同上测试 | cell100/200→buf8=100,12=200；cb=(57A117,57A0F4) | verified |
 | `sub_57B2C0` | a1+8=a2（普通值）；a1+12=a3；*a3=0x57B2DE | `retail_state_ops88.rs::sub_57b2c0` + 同上测试 | a2=100,a3=200→buf8=100,12=200；cb=57B2DE；buf16..24保持9 | verified |
+| `sub_57C240` | flag(dword_5C3958)≠0→8个callbacks 582D30,2D50,2D80,2DA0,2DC0,2DE0,2E10,2E30；flag0→2E50,2E70,2EA0,2EC0,2EE0,2F00,2F30,2F50；返回0（先调sub_57C5C0） | `retail_state_ops89.rs::sub_57c240` + `three_callback_selectors_match_decompile` | flag1→首582D30尾582E30；flag0→首582E50尾582F50；ret0 | verified |
+| `sub_57C320` | flag≠0→582F70,2F90,2FC0,2FE0,3000,3020,3050,3070；flag0→583090,30C0,30F0,3110,3130,3160,3190,31B0；返回0 | `retail_state_ops89.rs::sub_57c320` + 同上测试 | flag1首尾(582F70,583070)；flag0(583090,5831B0)；ret0 | verified |
+| `sub_57C560` | flag≠0→globals C4/CC/D0=586010,5861F0,5863F0；flag0→5865A8,5867B0,5869E0；返回0 | `retail_state_ops89.rs::sub_57c560` + 同上测试 | flag1→[586010,5861F0,5863F0]；flag0→[5865A8,5867B0,5869E0]；ret0 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

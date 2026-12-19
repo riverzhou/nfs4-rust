@@ -528,6 +528,65 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_velocity_and_acceleration_vectors_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        for r in &racers {
+            for key in [
+                "velocity",
+                "angular_velocity",
+                "acceleration",
+                "angular_acceleration",
+            ] {
+                assert_eq!(r[key].as_array().unwrap().len(), 3, "{key}");
+            }
+        }
+        let close = |v: &serde_json::Value, want: [f64; 3]| {
+            let got = v.as_array().unwrap();
+            for (i, w) in want.iter().enumerate() {
+                assert!((got[i].as_f64().unwrap() - *w).abs() < 1e-9, "index {i}");
+            }
+        };
+        let r = &racers[0];
+        close(
+            &r["velocity"],
+            [
+                0.126_477_032_899_856_57,
+                -0.019_856_296_479_701_996,
+                -0.091_533_988_714_218_14,
+            ],
+        );
+        close(
+            &r["angular_velocity"],
+            [
+                -1.372_191_422_988_056e-11,
+                -7.312_813_549_154_029e-11,
+                9.930_762_809_307_048e-12,
+            ],
+        );
+        close(
+            &r["acceleration"],
+            [
+                -1.704_642_897_948_360_8e-7,
+                2.821_239_464_267_933e-9,
+                -1.976_929_553_393_347_3e-7,
+            ],
+        );
+        close(
+            &r["angular_acceleration"],
+            [
+                -4.519_736_251_928_918_6e-10,
+                -4.388_112_984_088_366e-9,
+                3.271_003_745_641_820_6e-10,
+            ],
+        );
+        let ai = &racers[1];
+        assert!((ai["velocity"][0].as_f64().unwrap() - 5.133_200_168_609_619).abs() < 1e-9);
+        assert!((ai["acceleration"][0].as_f64().unwrap() - 8.498_548_507_690_43).abs() < 1e-6);
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

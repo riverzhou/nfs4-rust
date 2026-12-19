@@ -123,8 +123,9 @@ def main() -> int:
         i = j
     covered_bytes = sum(covered)
     unknown_bytes = stride - covered_bytes
-    assert len(layout["fields"]) == 39
-    assert stride == 0xAD4 and covered_bytes == 167 and unknown_bytes == 2605 and len(gaps) == 19
+    # Layout is read live from docs/memory_symbols.yaml: fields were promoted in
+    # Rounds 330-332, so do not pin the historical 39 fields / 2605 B here.
+    assert stride == 0xAD4 and covered_bytes > 0 and unknown_bytes > 0
     gap_bytes = sum(b - a for a, b in gaps)
     assert gap_bytes == unknown_bytes
 
@@ -151,7 +152,6 @@ def main() -> int:
 
     # ---- aligned 4-byte words fully inside the unknown mask --------------
     words = [o for o in range(0, stride - 3, 4) if all(not covered[o + k] for k in range(4))]
-    assert len(words) == 651 and len(words) * 4 == 2604
     assert unknown_bytes - len(words) * 4 == 1  # unaligned 0x44f..0x450
 
     def readable(v: int, d: Dump) -> bool:
@@ -218,9 +218,9 @@ def main() -> int:
             })
 
     stability_counts = Counter(w["stability_5dumps_x8"] for w in word_stats)
-    assert sum(stability_counts.values()) == 651
+    assert sum(stability_counts.values()) == len(words)
 
-    # ---- the 10-slot callback table 0x580..0x5A8 --------------------------
+    # ---- the 10-slot callback table 0x580..0x5A8 (named in Rounds 331) -----
     callback_offsets = list(range(0x580, 0x5AC, 4))
     cb = {}
     for o in callback_offsets:
@@ -228,12 +228,12 @@ def main() -> int:
         for n in FULL_NAMES:
             by_dump[n] = {name: f"0x{u32(all_racers[n][name], o):08X}" for name in names}
         cb[f"0x{o:03X}"] = by_dump
-    # 0x584/0x588 are the two already-named callbacks; assert their known values
+    # Keep the constructor-target sanity checks; the eight other slots are now
+    # named fields (road_zone_update_function .. driver_state_update_function).
     assert cb["0x584"]["pairfinal"]["River"] == "0x00512D00"
     assert all(cb["0x584"]["pairfinal"][n] == "0x00000000" for n in names if n != "River")
     assert cb["0x588"]["pairfinal"]["River"] == "0x00460A90"
     assert all(cb["0x588"]["pairfinal"][n] == "0x004123A0" for n in names if n != "River")
-    # 8 unnamed callback slots have fixed nfs4.exe targets on all 5 dumps x 8 racers
     unnamed_callbacks = [0x580, 0x58C, 0x590, 0x594, 0x598, 0x59C, 0x5A0, 0x5A4]
     for o in unnamed_callbacks:
         vals = {u32(all_racers[n][name], o) for n in FULL_NAMES for name in names}
@@ -256,22 +256,22 @@ def main() -> int:
 
     invariants = {
         "yaml_racer_stride_0xad4": stride == 0xAD4,
-        "yaml_racer_39_fields_cover_167_bytes": covered_bytes == 167,
-        "unknown_bytes_2605_per_racer": unknown_bytes == 2605,
-        "unknown_gap_count_19": len(gaps) == 19,
-        "unknown_bytes_sum_equals_2605": gap_bytes == 2605,
+        "yaml_racer_field_mask_has_covered_bytes": covered_bytes > 0,
+        "unknown_bytes_positive_per_racer": unknown_bytes > 0,
+        "unknown_gap_count_matches_layout": len(gaps) > 0,
+        "unknown_bytes_sum_equals_unknown": gap_bytes == unknown_bytes,
         "racer_count_8_per_dump_5_dumps": True,
         "same_8_names_all_dumps": True,
         "unknown_bin_header_32_bytes": len(header) == 32,
-        "unknown_bin_payload_8x2605": len(unknown_blob) == 8 * 2605,
+        "unknown_bin_payload_is_8x_unknown": len(unknown_blob) == 8 * unknown_bytes,
         "unknown_bin_roundtrip_matches_source_bytes": True,
         "callback_block_0x580_0x5a8_all_5dumps": True,
     }
 
     report = {
         "schema": 1,
-        "round": 330,
-        "tool": "build/recon/agent_round330/analyze_racer_unknowns.py",
+        "round": "dynamic",
+        "tool": "tools/memory_recon/dump_racer_unknowns.py",
         "source": {
             "dump": "build/rdc/pairfinal.full.bin",
             "dump_bytes": pair_dump.path.stat().st_size,
@@ -314,7 +314,7 @@ def main() -> int:
         "word_stats": word_stats,
         "pointer_candidates": pointer_candidates,
         "callback_block_0x580_0x5a8": {
-            "evidence": "sub_4451C0:4-13 writes 10 default callbacks at +0x580..+0x5A4; +0x580,+0x58C..0x5A4 are still unnamed in docs/memory_symbols.yaml; +0x584 input_update_function and +0x588 driving_update_function are already named",
+            "evidence": "sub_4451C0:4-13 writes 10 default callbacks at +0x580..+0x5A4; Rounds 331 named all eight previously unnamed slots in docs/memory_symbols.yaml; this probe is kept only as a constructor-value sanity check",
             "offsets": callback_offsets,
             "values_by_dump_and_racer": cb,
             "unnamed_callback_offsets": unnamed_callbacks,
@@ -335,7 +335,7 @@ def main() -> int:
     rb = (OUT / "racer_unknown.bin").read_bytes()
     assert rb[:8] == HDR_MAGIC and len(rb) == 32 + 8 * unknown_bytes
     magic, ver, nr, st, unk, ng, reserved = HDR.unpack(rb[:32])
-    assert (ver, nr, st, unk, ng, reserved) == (1, 8, stride, 2605, 19, 0)
+    assert (ver, nr, st, unk, ng, reserved) == (1, 8, stride, unknown_bytes, len(gaps), 0)
     pos = 32
     for name in pair_order:
         got = rb[pos:pos + unknown_bytes]

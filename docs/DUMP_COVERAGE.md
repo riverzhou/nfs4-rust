@@ -783,3 +783,37 @@ unknown 2605→2573 B/racer，仍 19 gaps；两份 golden 重生并通过 `--che
   余额 BIN：`build/recon/agent_round331/racer_remaining_unknown.bin`（NFS4RUC2，
   20,616 B，SHA b39dc930…），详细报告
   `build/recon/agent_round331/stage1_progress_report.md`。
+
+## 阶段 1：Racer 运动状态四组 f32x3（velocity/angular_velocity/acceleration/angular_acceleration，Round 332）
+
+Round331 后 Racer 为 2573 B 未知（47 fields）；本轮再落 4 组 **f32x3（48 B/racer）**
+后为 2525 B 未知（51 fields）。均 **verified**，来源是
+Round331 callback 链的直接读者/写者与已证 position：
+
+- `0x14 velocity f32x3`：registered `position_integration_function`（sub_4F6850）
+  每 tick 执行 `position(+0x08/+0x0C/+0x10) += vector(+0x14/+0x18/+0x1C) * 1/64`
+  （dbl_59A565=0.015625）；`sub_4F60A0`（被 velocity_update_function/sub_4F64E0 调）
+  把这三值经 racer basis 旋转、减 drag、写回；`sub_4F68B0` 把 clamp 后加速度*1/64
+  加到这三值；pairfinal racer0=(0.126477,-0.0198563,-0.0915340)。
+- `0x58 angular_velocity f32x3`：registered `orientation_update_function`（sub_4F7020
+  → sub_4F6EF0）把 +0x58/+0x5C/+0x60 ×1/64 当作 X/Y/Z 旋转增量，sub_4F6DD0 造矩阵、
+  sub_54B9E0 相乘并清 +0x88/+0x8C 计时；sub_40E0A0 把 basis 旋转后的
+  angular_acceleration 加到这三值。
+- `0x2D0 acceleration f32x3`：sub_4F68B0 写
+  clamp((target-position)*0.33 x/z、*16 y, ±10/±3/±10) 到 +0x2D0/+0x2D4/+0x2D8，
+  再以 1/64 积分进 velocity；sub_40E0A0 旋转 +0x428.. 的向量、叠加 force 项后写入
+  这里并 ×dt 加到 velocity。
+- `0x2DC angular_acceleration f32x3`：sub_40E0A0 将 +0x2DC/+0x2E0/+0x2E4 经 basis
+  旋转后 ×dt 加到 angular_velocity；sub_40E610/40EBA0/40EE90/40F570 写/清这三个
+  分量。pairfinal racer0≈(-4.52e-10,-4.39e-9,3.27e-10)。
+
+覆盖变化：Racer fields 47→**51**，covered 199→**247 B/racer**，unknown 2573→
+**2525 B/racer（91.09%）**，gaps 19→**20**（新字段切开 old gaps），aligned unknown
+words 643→**631**（zero 347、constant-nonzero 18、per-racer 10、varies 256，另 1 B
+unaligned）；四组向量在 5 dump×8 racer 各 40 组值中都 25 distinct。
+
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **27 passed**；新增
+`tools/memory_recon/test_racer_motion_fields.py` 2 tests OK；extraction refresh
+**269 artifacts / 7,356,416 B**（state 增大 4281 B）。余额 BIN：
+`build/recon/agent_round332/racer_remaining_unknown.bin`（NFS4RUC2，20,232 B，
+SHA 1627134f…），报告 `build/recon/agent_round332/stage1_progress_report.md`。

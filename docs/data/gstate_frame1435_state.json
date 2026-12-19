@@ -776,8 +776,23 @@
     ],
     "racers": [
       {
+        "acceleration": [
+          0.0,
+          0.0,
+          -0.0
+        ],
         "agent_ptr": 6075784,
         "alt_progress_nodes": 0,
+        "angular_acceleration": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          -0.0
+        ],
         "brake_amount": 1.0,
         "brake_input": 255,
         "brake_request": 0,
@@ -838,11 +853,31 @@
           0.991973876953125,
           -0.073944091796875
         ],
+        "velocity": [
+          0.0,
+          0.0,
+          -0.0
+        ],
         "velocity_update_function": 5203168
       },
       {
+        "acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "agent_ptr": 6075888,
         "alt_progress_nodes": 0,
+        "angular_acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
@@ -903,11 +938,31 @@
           0.99322509765625,
           -0.0682373046875
         ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "velocity_update_function": 5203168
       },
       {
+        "acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "agent_ptr": 6075992,
         "alt_progress_nodes": 0,
+        "angular_acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
@@ -968,11 +1023,31 @@
           0.993255615234375,
           -0.06817626953125
         ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "velocity_update_function": 5203168
       },
       {
+        "acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "agent_ptr": 6076096,
         "alt_progress_nodes": 0,
+        "angular_acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
@@ -1033,11 +1108,31 @@
           0.99566650390625,
           -0.054473876953125
         ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "velocity_update_function": 5203168
       },
       {
+        "acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "agent_ptr": 6076200,
         "alt_progress_nodes": 0,
+        "angular_acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
@@ -1098,11 +1193,31 @@
           0.997283935546875,
           -0.043914794921875
         ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "velocity_update_function": 5203168
       },
       {
+        "acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "agent_ptr": 6076304,
         "alt_progress_nodes": 0,
+        "angular_acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
@@ -1163,11 +1278,31 @@
           0.99853515625,
           -0.032196044921875
         ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "velocity_update_function": 5203168
       },
       {
+        "acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "agent_ptr": 6076408,
         "alt_progress_nodes": 0,
+        "angular_acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
@@ -1228,11 +1363,31 @@
           0.99945068359375,
           -0.019287109375
         ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "velocity_update_function": 5203168
       },
       {
+        "acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "agent_ptr": 6076512,
         "alt_progress_nodes": 0,
+        "angular_acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
@@ -1292,6 +1447,11 @@
           0.008880615234375,
           0.9998779296875,
           -0.006866455078125
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
         ],
         "velocity_update_function": 5203168
       }

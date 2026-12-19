@@ -4031,3 +4031,61 @@ active/armed；Round16/130起继续自动推进。
   inventory **3473 verified/2145 untouched/751 out_of_scope**；纯partial854；
   `cargo test --workspace` **2676 passed**；本轮新模块80个数值测试(+memory1)；
   engine/assets/memory/gfx clippy无hard error。
+
+## Round 332：rival :OH local Y旋转修复；Stage1 Racer motion fields；present MAE 0.00603
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. rival :OH额外part需要local Y刚性旋转
+
+- p4-sky发现slot209 worst(2449,1024)：journal top=draw6270(slot209 z.935812,3v/3i)
+  不在engine覆盖；engine只有draw268等小tri。p4-color定位draw6270→FCE tri1553
+  part :OH存在/emitted但几何错：journal几何需要local Y rigid rotation，不在FCE
+  part translation表。
+- Kabsch fit journal32 OH tris(96 verts)：FF50 rotation cos=.929785, sin=.368103
+  around Y + existing offset residual max2.6e-5；FM50配对应矩阵。
+- retail_runtime_layers新增`RIVAL_OH_ROTATIONS [[f32;3];3];2]`+`ry_mul`，
+  build_rival_mesh在`:OH`且rivalIndex<2时旋转local FCE vertex再+part_offset。
+- slot209 .395→**.345**，slot210 .437→**.395**；draw6270/6501退出top tails；
+  pixel(2449,1024) E[47,49,56]→E=O[69,71,123]；global MAE0.006311648→
+  **0.006026194**，diff57,540(.693721%)，PSNR61.344909，max65。
+
+### 2. 阶段1：Racer运动状态4组f32x3入YAML verified
+
+- `0x14 velocity`、`0x58 angular_velocity`、`0x2D0 acceleration`、`0x2DC angular_acceleration`
+  各f32x3（48B/racer）；writer/reader链：position_integration sub_4F6850、
+  velocity_update sub_4F64E0/sub_4F60A0、orientation sub_4F7020/sub_4F6EF0、
+  acceleration sub_4F68B0/sub_40E0A0、angular accel sub_40E0A0/40E610/40EBA0/40EE90/40F570。
+- Racer fields47→51，covered199→247/2772B(8.91%)，unknown2573→2525B/racer(91.09%)，
+  8 unknown20584→20200；aligned643→631(347全0/18恒定非0/10 per-racer/256变)
+  +1 unaligned，gaps20；new tracked test_racer_motion_fields.py；dump_racer_unknowns改动态YAML；
+  extraction refresh 269 artifacts/7,356,416B；golden dump_state --check OK。
+
+### 3. Round332负结果
+
+- IGAT tex113重做仍无解：raw colors match、alpha-test on；interior .95–1 MAE6.35
+  signed−5.4/−5.1/−6.9、alpha0 n166 MAE4.99 signed+2.4；naive source product不匹配
+  E/O，疑underlay/composite；未改。
+- 采样状态核对一致：state7 cache-only/linear、scene 6889draws state13 clamp、sky41×0+58×1、
+  HUD320×0+95×1；anisotropy16x默认retail；mip仅>64 rule无LOD bias；未改。
+- HUD快照泛化证据：3帧journal比较 main221中208raw同(静态1540v/2304i)仅13变
+  (6 marker tex217+7 text tex0)；mirror182中140同42随相机变；bezel2/start10全同。
+  静态主体可模板但HUD1.POS/HUD98/font→layout公式未解、动态13需state→text、mirror42
+  需camera→仍snapshot唯一partial。
+- staticUV tail：OVR1 diff2,964中2,958仅1级；SHDD1,537中1,511仅1级；无系统错。
+
+### 4. Round332最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  zmean8.422588832426359e-7/max9.044109272027256e-5；rhw9.857074832520654e-7/
+  max1.1283380397701659e-4；sparse22/22；regression PASS；26 unittest更新后OK；
+  racer_motion+callbacks Python 4 OK。
+- **present report-only final**（target PASS后一次；未选参）：RGB
+  **MAE0.006026194/255、max_abs65、diff57,540(0.693721%)、PSNR61.344909dB、
+  alpha-only0**。R330/3310.006311648/.694625%/60.856067。
+- 阶段2：batch22634funcs30verified/4partial(19tests;EA0x510270..0x5877E0),
+  22742/39/3(40tests;EA0x506100..0x54FE30)→**+69 verified/+7 partial**；
+  inventory **3542 verified/2076 untouched/751 out_of_scope**；纯partial861；
+  `cargo test --workspace` **2736 passed**；本轮新模块59个数值测试(+memory1)；
+  engine/assets/memory/gfx clippy无hard error。

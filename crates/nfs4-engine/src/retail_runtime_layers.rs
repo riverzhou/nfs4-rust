@@ -337,6 +337,30 @@ fn rival_206_color(rival_index: usize, flags: u32) -> u32 {
 /// (same part / flag selection as `spawn_car`'s default path).  `texture_prefix`
 /// is the key prefix under which the caller uploaded the car's TGA pages, e.g.
 /// `rival0` → batches reference `rival0:0`.
+/// Round 332: journal geometry for the extra `:OH` part requires a rigid
+/// local rotation about Y (not in the FCE part translation table). Kabsch fit
+/// of all 32 OH journal triangles per nearest rival: residual max 2.6e-5
+/// (FF50) / 0.095 (FM50). Only rivals 0/1 draw :OH (RIVAL_EXTRA_PARTS).
+const RIVAL_OH_ROTATIONS: [[[f32; 3]; 3]; 2] = [
+    [
+        [0.929785, 0.0, -0.368103],
+        [0.000006, 1.0, 0.000009],
+        [0.368103, -0.000011, 0.929785],
+    ],
+    [
+        [0.95938, -0.00107, 0.28212],
+        [-0.00312, 0.99989, 0.01440],
+        [-0.28211, -0.01470, 0.95927],
+    ],
+];
+fn ry_mul(r: &[[f32; 3]; 3], v: Vec3) -> Vec3 {
+    Vec3::new(
+        r[0][0] * v.x + r[0][1] * v.y + r[0][2] * v.z,
+        r[1][0] * v.x + r[1][1] * v.y + r[1][2] * v.z,
+        r[2][0] * v.x + r[2][1] * v.y + r[2][2] * v.z,
+    )
+}
+
 pub fn build_rival_mesh(
     car: &nfs4_assets::car::Car,
     rival_index: usize,
@@ -425,8 +449,14 @@ pub fn build_rival_mesh(
                 .map(|n| Vec3::from_array(*n))
                 .filter(|n| n.length_squared() > 0.5)
                 .unwrap_or(normal);
+            let mut local_pos = Vec3::from_array(car.fce.vertices[vi as usize]);
+            if part_name == ":OH" && rival_index < RIVAL_OH_ROTATIONS.len() {
+                // FCE part.position only carries the translation; retail's :OH
+                // part is additionally rotated (fitted numerically from journal).
+                local_pos = ry_mul(&RIVAL_OH_ROTATIONS[rival_index], local_pos);
+            }
             mesh.vertices.push(SceneVertex {
-                position: Vec3::from_array(car.fce.vertices[vi as usize]) + part_offset,
+                position: local_pos + part_offset,
                 normal: vn,
                 uv: tri.uv[k],
                 // Round 322: journal per-vertex rival lighting (not white).

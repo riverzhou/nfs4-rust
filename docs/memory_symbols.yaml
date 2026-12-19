@@ -415,6 +415,13 @@ layouts:
         confidence: verified
         evidence: "sub_43A990 copies racer+8..16 to camera_pose+20..28; pairfinal racer0 = (-80.789, 8.288, 64.951), on the HILLS start grid"
 
+      - name: velocity
+        offset: 0x14
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_4F6850 (registered position_integration_function, scheduler B prio 30) adds +0x14/+0x18/+0x1C * 1/64 (dbl_59A565=0.015625) to the documented position +0x08/+0x0C/+0x10 every tick; sub_4F60A0 (called by velocity_update_function/sub_4F64E0) rotates these three by the racer basis, subtracts drag and writes back; sub_4F68B0 adds clamped acceleration (+0x2D0..) * 1/64 to them; pairfinal racer0 = (0.126477, -0.0198563, -0.0915340), 25 distinct triplets over 5 dumps x 8 racers"
+
       - name: right
         offset: 0x34
         type: f32x3
@@ -435,6 +442,13 @@ layouts:
         phase: race
         confidence: verified
         evidence: "row 2 of the same 3x3 basis; matches the HILLS VRoad tangent at road_node 1065 (pts 1065->1066 = (0.804,-0.122,-0.584)); pairfinal = (0.8036, -0.1262, -0.5816). Previously mis-labelled right"
+
+      - name: angular_velocity
+        offset: 0x58
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_4F7020 (registered orientation_update_function, scheduler B prio 30) forwards (racer,64) to sub_4F6EF0, which uses +0x58/+0x5C/+0x60 * 1/64 as X/Y/Z rotation-angle increments, builds a rotation matrix via sub_4F6DD0 and multiplies it with sub_54B9E0 (clearing timers +0x88/+0x8C); sub_40E0A0 adds basis-rotated angular acceleration (+0x2DC..+0x2E4) to these three; pairfinal racer0 at rest = (-1.37e-11,-7.31e-11,9.93e-12), 25 distinct triplets over 5 dumps x 8 racers"
 
       - name: road_node
         offset: 0xF8
@@ -659,6 +673,20 @@ layouts:
         phase: race
         confidence: verified
         evidence: "sub_460A90: throttle = min(throttleInput/255, 1); pairfinal racer0=0.0"
+
+      - name: acceleration
+        offset: 0x2D0
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_4F68B0 (mode-2/6 branch that falls back to sub_4F6850) sets +0x2D0/+0x2D4/+0x2D8 = clamp((target-position)*0.33 for x/z and *16 for y (flt_59A575/flt_59A579), +-10/+-3/+-10) then integrates them * 1/64 into velocity +0x14..; sub_40E0A0 rotates +0x428.. by the racer basis, adds force terms, writes them here and adds * dt to velocity; pairfinal racer0 ~(-1.70464e-7,2.82124e-9,-1.97693e-7), 25 distinct triplets over 5 dumps x 8 racers"
+
+      - name: angular_acceleration
+        offset: 0x2DC
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_40E0A0 rotates +0x2DC/+0x2E0/+0x2E4 by the racer basis (+0x34..+0x50) and adds the result * dt to angular_velocity +0x58..+0x60; sub_40E610/sub_40EBA0/sub_40EE90/sub_40F570 zero +0x2DC/+0x2E0/+0x2E4 or write a y component during drive-force update; pairfinal racer0 ~(-4.5197e-10,-4.3881e-9,3.2710e-10), 25 distinct triplets over 5 dumps x 8 racers"
 
       - name: road_zone_update_function
         offset: 0x580

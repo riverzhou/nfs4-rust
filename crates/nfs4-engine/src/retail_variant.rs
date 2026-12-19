@@ -245,40 +245,31 @@ mod tests {
     }
 
     #[test]
-    fn remap_advances_except_round327_sign_pair_and_skipped_indices() {
+    fn remap_advances_with_round327_sign_pair_early_skips() {
+        // Round 327/328: raw126/127 -> 129/130 (SSBK/SSMX) instead of the
+        // generic 127/129 (SS50/SSBK).  The pair skips content 127/128 at
+        // raw126; the sequence stays strictly monotone.
         let mut prev = frd_texture_to_content_index(0);
         for raw in 1..=151 {
             let now = frd_texture_to_content_index(raw);
-            if raw == 126 {
-                // Round 327: raw126 jumps to content130 SSMX (over the skipped
-                // duplicate), the back-side texture of the raw127 -> SSBK pair.
-                assert_eq!(prev, 126);
-                assert_eq!(now, 130);
-                prev = now;
-                continue;
-            }
-            if raw == 127 {
-                assert_eq!(prev, 130);
-                assert_eq!(now, 129);
-                prev = now;
-                continue;
-            }
             assert!(now > prev, "raw {raw} must advance the content index");
-            assert_eq!(
-                now - prev,
-                if FRD_TEXTURE_SKIPS.contains(&raw) {
-                    2
-                } else {
-                    1
-                }
-            );
+            // The early sign-pair jump at raw126 consumes the 127/128 skips;
+            // only the 131 skip still adds an extra step afterwards.
+            let want = if raw == 126 {
+                3
+            } else if raw == 77 || raw == 131 {
+                2
+            } else {
+                1
+            };
+            assert_eq!(now - prev, want, "raw {raw}");
             prev = now;
         }
         // No skipped content index is reachable; the previous raw maps over it.
         assert_eq!(frd_texture_to_content_index(76), 76);
         assert_eq!(frd_texture_to_content_index(77), 78);
-        assert_eq!(frd_texture_to_content_index(126), 130); // SSMX (Round 327)
-        assert_eq!(frd_texture_to_content_index(127), 129); // SSBK
+        assert_eq!(frd_texture_to_content_index(126), 129); // SSBK
+        assert_eq!(frd_texture_to_content_index(127), 130); // SSMX
         assert_eq!(frd_texture_to_content_index(128), 131);
         assert_eq!(frd_texture_to_content_index(131), 135);
         assert_eq!(frd_texture_to_content_index(132), 136);
@@ -292,9 +283,10 @@ mod tests {
             assert_eq!(content_index_to_frd_texture(content), Some(raw));
         }
         // Content entries skipped by the remap are not reachable outputs.
-        assert_eq!(content_index_to_frd_texture(127), None); // raw126 -> 130 now
+        assert_eq!(content_index_to_frd_texture(127), None);
         assert_eq!(content_index_to_frd_texture(128), None);
-        assert_eq!(content_index_to_frd_texture(130), Some(126)); // SSMX
+        assert_eq!(content_index_to_frd_texture(129), Some(126)); // SSBK
+        assert_eq!(content_index_to_frd_texture(130), Some(127)); // SSMX
         assert_eq!(content_index_to_frd_texture(131), Some(128));
     }
 

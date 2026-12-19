@@ -6,6 +6,8 @@
 //! layers work end to end.
 
 pub mod camera;
+pub mod retail_align_batch218;
+pub mod retail_align_batch219;
 pub mod retail_align_batch217;
 pub mod retail_align_batch216;
 pub mod retail_align_batch214;
@@ -4403,6 +4405,23 @@ impl Engine {
                             .iter()
                             .zip(clipped_sources[bi].iter())
                         {
+                            // Round 328: the SSBK/SSMX sign pair (tr:129/130) is two
+                            // opposite-winding coincident quads.  The journal
+                            // (and the Vulkan cull=1 backface cull) keeps only
+                            // the positive-screen-area winding at each site; the
+                            // dense comparator is z-only and would pick the culled
+                            // twin by its 1e-9 lower z.  Mirror the cull in the
+                            // clipped dump for these two batches only.
+                            if matches!(batch.texture.as_str(), "tr:129" | "tr:130") {
+                                let a = self.rvx[tri[0] as usize];
+                                let b = self.rvx[tri[1] as usize];
+                                let c = self.rvx[tri[2] as usize];
+                                let area = (b.x - a.x) * (c.y - a.y)
+                                    - (c.x - a.x) * (b.y - a.y);
+                                if area <= 0.0 {
+                                    continue;
+                                }
+                            }
                             let _ = write!(
                                 file,
                                 "{bi}\t{}\t{name}\t{}\t{}\t{}\t{}",
@@ -4499,6 +4518,39 @@ impl Engine {
                 for (slot, newbi) in trf_slots.into_iter().zip(sorted) {
                     scene_order[slot] = newbi;
                 }
+            }
+            // Round328: journal submits INF2 (slot114, handles70 etc) after
+            // the overlapping road/prop layers.  Examples from the journal
+            // cover lists: pixel(1684,954) has GRB1 -> LMP1(1663) -> INF2
+            // (1674); pixel(1733,943) has GRB1/RN05/SN05 -> INF2(1657).
+            // Engine's texture-index order draws INF2 early (handle70 before
+            // handle71/66 etc.), and INF2 state53 has Z_WRITE=1; its
+            // alpha=0 texels therefore write depth and hide layers that
+            // retail had already composited behind them.  INF2 must run after
+            // the other scene batches.  (Round327's skip-INF2/skip-depth
+            // diagnostic made the pixel match oracle but lost INF2's own
+            // clutter elsewhere; this ordering keeps INF2 content and also
+            // matches oracle.)  Only INF2 slots are moved; relative order of
+            // every other batch (including the TRF2 depth sort above) stays.
+            let is_inf2 = |bi: usize| -> bool {
+                self.scene.batches[bi]
+                    .texture
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| self.track_texture_names.get(i))
+                    .map(|n| n == "INF2")
+                    .unwrap_or(false)
+            };
+            let inf_count = scene_order.iter().filter(|&&bi| is_inf2(bi)).count();
+            if inf_count > 0 {
+                let mut rest: Vec<usize> = scene_order
+                    .iter()
+                    .copied()
+                    .filter(|&bi| !is_inf2(bi))
+                    .collect();
+                rest.extend(scene_order.iter().copied().filter(|&bi| is_inf2(bi)));
+                scene_order = rest;
+                log::info!("Round328 moved {} INF2 batches to end", inf_count);
             }
         }
         for &batch_no in &scene_order {

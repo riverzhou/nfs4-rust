@@ -6,6 +6,8 @@
 //! layers work end to end.
 
 pub mod camera;
+pub mod retail_align_batch221;
+pub mod retail_align_batch220;
 pub mod retail_align_batch218;
 pub mod retail_align_batch219;
 pub mod retail_align_batch217;
@@ -4358,6 +4360,20 @@ impl Engine {
                     let a = self.rvx[tri[0] as usize];
                     let b = self.rvx[tri[1] as usize];
                     let c = self.rvx[tri[2] as usize];
+                    // Round 329: tr:129/130 are the two opposite-winding
+                    // coincident sign quads (SSBK/SSMX).  Retail's journal
+                    // contains only the positive-screen-area winding at each
+                    // site (draw 1633 area +199.8 SSBK @2013, draw1626
+                    // +167.6 SSMX @1902); the culled twin otherwise wins the
+                    // z-tie by ~3e-9.  Filter the twin here so both the actual
+                    // draw and the clipped dump mirror retail.
+                    if matches!(batch.texture.as_str(), "tr:129" | "tr:130") {
+                        let area = (b.x - a.x) * (c.y - a.y)
+                            - (c.x - a.x) * (b.y - a.y);
+                        if area <= 0.0 {
+                            continue;
+                        }
+                    }
                     let poly = crate::scene::clip_rvx_triangle(&a, &b, &c, lw, lh);
                     if poly.len() < 3 {
                         continue;

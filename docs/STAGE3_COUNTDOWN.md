@@ -3892,3 +3892,46 @@ active/armed；Round16/130起继续自动推进。
   rival25.52%(20916.77、2102.61、2112.03)、tex1076.98%、tex171回归5.36%、
   tex1 4.88%、tex1134.05%、tex1723.68%、HUDmain2.91%、start2.63%、sky1.48%、
   mirror.18%。本轮修INF2/raw后需重跑final class。
+
+## Round 329：tex171 actual draw正面积过滤；present MAE 0.006508/max67/PSNR60.24
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. tex171：R328仅修dump，未修actual draw；本轮CPU clip同用filter
+
+- R328 raw126→129 SSBK/raw127→130 SSMX修正后只把负面积twin从clipped dump过滤，
+  actual GPU仍画raw127→SSMX(z tie)，journal1633是SSBK；tex171实际present仍9.28%。
+- 本轮把`tr:129|tr:130`的`area>0`过滤从dump-only移入CPU clip循环(clipped_indices)：
+  actual draw与dump均走clipped_indices，同用正面积winding过滤；mapping保留。
+- actual present重跑：RGB MAE0.0071941→**0.006508488**，PSNR58.621→**60.236921**，
+  diffpx57798→57612(0.694589%)，max96→67；**tex171 MAE0(208px)、tex172 MAE0(179px)**。
+- mip规则核实：retail_mip_levels仅宽高都>64才生成mip，64² IGAT/SSMX单层；
+  journal无LOD bias/mip filter state，未改sampler/mip。
+
+### 2. 剩余数值诊断（R328 final，tex171实际修前）
+
+- rival42.42%总误差（绝对贡献.00305 unchanged；share升分母效应；slot20927.88%、
+  2104.34、2113.38、2162.91）+多数±1 quantization，无结构α/order/UV错。
+  car groups far→near但组内大多FCE tri ascending(~.99 Spearman)，28 descents/part
+  transitions无简单FCE字段公式→RIVAL_MAIN_DRAW_ORDER/206 UV快照partial保留。
+- tex10711.60%(MAE3.45；1666/1661/1658/1654)、tex1719.28%（本轮修）、
+  tex1 8.10%(1193 6.87%)、tex1136.73%(1642/1645)、HUDmain4.83%（全underlay
+  tex1/SHDD）、staticUV3.93%(INF2 .11%已修)、tex11 3.21%、sky2.46%(cloud2.39、
+  draw58 2.26)、HUDstart1.55%、tex7 1.07%、tex125.68%、mirror.30%。
+- FNC1 alpha阈值：prop-alpha func7/ref.35→MAE3.446；无alpha→10.29；func5/ref0→
+  10.25；journal baseline alpha_func5/ref0/testfalse及state无key36/64，数据不足
+  UNKNOWN，不扫阈值。tex1低幅均匀差sampler/8-bit rounding。
+
+### 3. Round329最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z8.452e-7/max9.0441e-5；rhw9.894e-7/max1.1283e-4；sparse22/22；regression PASS；
+  26 unittest OK。
+- **present report-only final**（target PASS后一次；未选参）：RGB
+  **MAE0.006508488/255、max_abs67、diff57,612(0.694589%)、PSNR60.236921dB、
+  alpha-only0**。R3280.007194131/.696832%/58.620680。
+- 阶段2：batch22046funcs8verified/38partial(7tests),22142/14/28(36tests) →
+  **+22 verified/+66 partial**；inventory **3422 verified/2196 untouched/751
+  out_of_scope**；纯partial756；`cargo test --workspace` **2534 passed**；
+  本轮新模块43个数值测试；engine/assets/gfx clippy无hard error。

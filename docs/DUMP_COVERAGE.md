@@ -1200,3 +1200,28 @@ SHA f07c160c…），报告 `build/recon/agent_round343/stage1_progress_report.m
 extraction refresh **269 artifacts / 7,388,064 B**（state +504 B）；余额 BIN
 `build/recon/agent_round344/racer_remaining_unknown.bin`（NFS4RUC2，17,312 B，
 SHA bd41a2f3…），报告 `build/recon/agent_round344/stage1_progress_report.md`。
+
+## 阶段 1：Racer support_radius（0x214，Round 345）
+
+从 Round344 后 Racer 剩余 UNKNOWN 的 0x1FC..0x218 段落 **1 个 f32 = 4 B/racer**，
+**inferred**：
+
+- `0x214 support_radius f32`：`sub_44E150` line 14 写
+  `*(float*)(v5+532)=sub_44DFD0(v5,a2)`；`sub_44DFD0` 计算
+  `|dot(a2, racer+0x34 right)|*racer+0x90 body_extent_x + |dot(a2,racer+0x40 up)|*
+  racer+0x94 body_extent_y + |dot(a2,racer+0x4C forward)|*racer+0x98 body_extent_z`
+  （float 索引 13/16/19、36/37/38），即定向车身盒沿方向 a2 的 support distance；
+  存到 racer+532=0x214。best reading: oriented-box support radius；writer/公式精确，
+  未找到存储 0x214 的直接消费者，标 inferred。
+  pairfinal racers `[0.9998184,1.3071153,1.0578723,1.3145978,1.0304928,1.1821985,
+  1.0516292,1.2630308]`（5 dump×8 racers 值随方向/车身变化）。
+
+覆盖变化：Racer fields 112→**113**，covered 612→**616 B/racer**，unknown
+2160→**2156 B/racer（77.78%）**，gaps 仍 **24**（0x1FC..0x218 缩成
+0x1FC..0x214 24 B），aligned words 539→**538**（zero 346、constant-nonzero 11、
+per-racer 2、**varies 179**，unaligned 4 B）。两份 golden 再生并通过 `--check`；
+`cargo test -p nfs4-memory` **40 passed**；新增
+`tools/memory_recon/test_racer_support_radius_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,388,431 B**（state +367 B）；余额 BIN
+`build/recon/agent_round345/racer_remaining_unknown.bin`（NFS4RUC2，17,280 B，
+SHA 90eba98c…），报告 `build/recon/agent_round345/stage1_progress_report.md`。

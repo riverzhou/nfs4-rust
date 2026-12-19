@@ -884,6 +884,13 @@ layouts:
         confidence: verified
         evidence: "sub_4F4310 lines 27-29 writes *(DWORD*)(racer+0x1D8) = *(DWORD*)(racer+0x1D4) & 0x1F (5-bit surface code, 0..31). Readers: sub_4FF6B0 uses *(DWORD*)(a1+472) as fallback surface index into dword_5C0820 grip table when no per-wheel query context; sub_4F4D90 likewise reads *(DWORD*)(a1+472) for default surface; many surface/threshold functions read the 5-bit value. pairfinal racer0..7=1; matches road_surface_raw & 0x1F"
 
+      - name: support_radius
+        offset: 0x214
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E150 (per-racer road task) line 14: *(float*)(v5+532)=sub_44DFD0(v5,a2); sub_44DFD0 computes |dot(a2,racer+0x34 right)|*racer+0x90 body_extent_x + |dot(a2,racer+0x40 up)|*racer+0x94 body_extent_y + |dot(a2,racer+0x4C forward)|*racer+0x98 body_extent_z (float indices 13/16/19 and 36/37/38); that is the support distance of the oriented body box along the query direction a2, stored at racer+532=0x214. Best reading: oriented-box support radius; writer/formula exact but no direct consumer of stored 0x214 found so confidence inferred. pairfinal racer0=0.9998184; values vary per racer (0.9998..1.3146 in pairfinal; 5 dumps×8 racers)."
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

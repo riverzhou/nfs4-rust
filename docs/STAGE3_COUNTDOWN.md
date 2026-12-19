@@ -4573,3 +4573,45 @@ active/armed；Round16/130起继续自动推进。
   本轮新模块71个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。
 - 集成注意：两模块另各保留12个互相重叠的port函数（未入账，不计inventory）；
   ledger只统计不重叠的30+30行。
+
+## Round 345：Racer support_radius；20条旧partial升verified；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer support_radius @0x214 f32 inferred（4B/racer）
+
+- sub_44E150 line14写 `*(float*)(v5+532)=sub_44DFD0(v5,a2)`；sub_44DFD0公式：
+  `|dot(a2,racer+0x34 right)|*racer+0x90 extent_x + |dot(a2,racer+0x40 up)|*
+  racer+0x94 extent_y + |dot(a2,racer+0x4C forward)|*racer+0x98 extent_z`
+  （float索引13/16/19与36/37/38）= 定向车身盒沿方向a2的support radius；a2为方向向量。
+- pairfinal `[.9998184,1.3071153,1.0578723,1.3145978,1.0304928,1.1821985,1.0516292,1.2630308]`；
+  未找到存0x214第二直接读者→inferred。
+- fields112→113，covered612→616/2772B(22.22%)，unknown2160→2156B/racer(77.78%)，
+  total17248；gaps24；aligned539→538(346全0/11恒定非0/2 per-racer/179变)+4B unaligned；
+  new test_racer_support_radius_fields.py；memory40；15文件33 tests OK；
+  extract269 artifacts/7,388,431B；dump_state --check OK。
+
+### 2. 阶段2：新名batch252 + 旧partial升级upgrade1
+
+- 新增 **28 verified**：`retail_align_batch252` 8 verified/32 partial（40 tests）；
+  `retail_align_upgrade1` 把20条旧partial替换为完整5列verified行（16 tests）。
+- 升级名单：sub_431820/431860/43B940/453D30/551D10/52C340/505FF0/505400/
+  557120/5571D0/526630/541800/5669F0/54B5F0/51CC90/47C6B0/417AE0/417B50/
+  523B00/526660。补证含分配寄存器三元组/unconditional zero、释放state指针、
+  12回调参数四三元组+EAX= a2、保留EAX高24位+0x100+byte[190]、隐藏EDX+callback
+  安装/参数落点、共享缓冲、格式化器参数/返回、vtable槽+0x0C/0x2C+固定探测记录、
+  EDX默认值、临界区/reset/release状态机等。
+- inventory **4058 verified / 1560 untouched / 751 out_of_scope**；纯partial **1308**；
+  `cargo test --workspace` **3477 passed**；本轮新模块56个数值测试（+memory1）；
+  engine/assets/memory/gfx clippy无hard error。
+
+### 3. Round345最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 15文件33 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-344：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。
+- r93 cargo test曾因两个无限迭代测试挂起，主控终止后代理修为有界，40 tests过。

@@ -1435,6 +1435,14 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_camera_pose_animation_fields_match_dump() {
+        let state = golden();
+        let cam = &state.instances["camera_pose"][0];
+        assert_eq!(cam["camera_animation_id"].as_i64(), Some(0));
+        assert_eq!(cam["camera_animation_handle"].as_i64(), Some(0));
+    }
+
+    #[test]
     fn pairfinal_fog_regions_match_dump_table() {
         let state = golden();
         let regions = state.instance_objects("fog_regions");

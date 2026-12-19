@@ -190,6 +190,8 @@
           0,
           0
         ],
+        "camera_animation_handle": 0,
+        "camera_animation_id": 0,
         "forward": [
           0.8035888671875,
           -0.12615966796875,

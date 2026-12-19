@@ -1662,3 +1662,36 @@ target_wrong_way_flag）；extraction refresh **269 artifacts / 7,426,130 B**
 `build/recon/agent_round362/quantify_camera_pose_coverage.py` →
 `camera_pose_coverage.json`（SHA e8106a04…），报告
 `build/recon/agent_round362/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose camera_animation_id / camera_animation_handle（0x14C/0x150，Round 363）
+
+CameraPose 剩余 UNKNOWN 中落 **2 个 i32 = 8 B**，**inferred**：
+
+- `0x14C camera_animation_id i32`：CameraPose+332 由 `sub_43CBA0:305/307/321`
+  per-kind 初始化为5/4/0（`sub_43C870:31-32` 亦有），reader `sub_43C5D0`
+  返回 `*(DWORD*)(dword_661950[slot]+332)`（active camera slot 数组），
+  `sub_440300:70` 将 `*(DWORD*)(pose+332)` 传给 `sub_41F170`（已验证 camera-
+  animation/matrix helper）；best reading camera animation id/selector。
+  pairfinal active kind2=0。
+- `0x150 camera_animation_handle i32`：`sub_43CBA0:308/322` 初始化 pose+336=-1；
+  `sub_440300:25-45` 检查 !=-1 → 调 `sub_41F220(handle,&vec,matrix)`
+  （已验证 timed camera-animation sample helper），`sub_41F360(handle)` 查 ready，
+  `sub_41EB40(handle)` 停止并重置 -1；`sub_43A990:41-44` kind17 cleanup 同样停止
+  handle 并置 -1。所以 0x150 是 active camera-animation state/slot handle
+  （-1 未激活）。pairfinal active kind2=0（unused path）。
+- labels inferred；writer/reader/helper chain exact（sub_41F170/41F220/41F360/
+  41EB40 在 docs/FUNCTION_ALIGNMENT.md 已 verified）。
+
+CameraPose coverage：fields 49→**51**，covered 312→**320 / 400 B（80.00%）**，
+unknown 88→**80 B/pose**，gaps 5→**6**（0x14C..0x154 8 B填完，0x124..164 被切成
+0x124..0x14C 40 B 与 0x154..0x164 16 B）。仍 UNKNOWN：0x10..14(4)、
+0xCC..D4(8)、0xDC..E0(4)、0xFC..104(8)、0x124..14C(40)、0x154..164(16)。
+Racer counts 未动：fields190、covered1004、unknown1768、gaps27、words441、
+varies87、unaligned4 B；余额 BIN 仍 Round356 14,176 B SHA ed71fec7…。
+
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **55 passed**；
+新增 `tools/memory_recon/test_camera_pose_animation_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,426,202 B**（state +72 B）；CameraPose 复算
+`build/recon/agent_round363/quantify_camera_pose_coverage.py` →
+`camera_pose_coverage.json`（SHA a7bdc41f…），报告
+`build/recon/agent_round363/stage1_progress_report.md`。

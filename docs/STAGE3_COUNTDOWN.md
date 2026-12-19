@@ -5343,3 +5343,44 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-361：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 363：CameraPose animation fields inferred；upgrade28/29 +41 verified；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：CameraPose 0x14C camera_animation_id / 0x150 camera_animation_handle i32 inferred
+
+- 0x14C：sub_43CBA0:305/307/321 per-kind初值5/4/0，sub_43C870:31-32同；reader
+  sub_43C5D0返回*(DWORD*)(dword_661950[slot]+332) active camera slot，sub_440300:70
+  传*(pose+332)给已验证helper sub_41F170（timed camera-animation/matrix row swap）。
+- 0x150：sub_43CBA0:308/322 init −1；sub_440300:25-45若!=−1调sub_41F220(handle,&vec,
+  matrix)（已verified timed sample）、sub_41F360(handle)查ready、失败sub_41EB40(handle)
+  停止并置−1；sub_43A990:41-44 kind17 cleanup同stop handle并−1 → active camera-animation
+  handle（−1未激活）。pairfinal/gstate active kind2两值=0。
+- 余0x124..14C/154..164只有kind init常量；0xCC..D4、0xDC..E0、0xFC..100、0x10..14
+  仍无CameraPose reader，未命名。
+- CameraPose fields49→51，covered312→320/400B(**80.00%**)，unknown88→80，gaps5→6
+  （0x14C..154填完，0x124..164切成0x124..14C40B+0x154..16416B）。Racer未动：
+  fields190/covered1004B(36.22%)/unknown1768B(63.78%)；BIN仍round356 ed71fec7…。
+- new test_camera_pose_animation_fields.py 2 tests OK；memory55；30文件63 tests OK；
+  dump_state --check OK；extraction269 artifacts/**7,426,202B**（state107880 +72B）。
+
+### 2. 阶段2：双路upgrade28/29清partial backlog +41 verified
+
+- `upgrade28`（低EA<0x4D0000）16条旧partial→verified，16 tests（因停止指令未扩到20）。
+- `upgrade29`（高EA>=0x4D0000）25条旧partial→verified，25 tests（sub_4FB790尾i=7使
+  EDX=0x70→word_82650C/HIWORD=0x70、0x82656A=0xFFFE；0x4FF402 cmp恒等→x87不可达；
+  7参cdecl 0x86/0x87 payload a3上限250；0xDE4起32 slots；向零截断等）。
+- inventory **4788 verified / 830 untouched / 751 out_of_scope**；纯partial **828**；
+  `cargo test --workspace` **4353 passed**；本轮新测试42（+memory1）；
+  engine/assets/memory/gfx clippy无hard error。
+
+### 3. Round363最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 30文件63 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-362：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

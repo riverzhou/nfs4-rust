@@ -13,15 +13,20 @@
 //!   (same as ZR01).
 //! * slot 7 (16x16, white dashed/alpha): one centre strip per road quad,
 //!   `lat = 0 + u * 0.5*|right|`, same UV/vertex order.
-//! * The rows are not the ZR01 rows but shifted by `+/- 0.0533` of a VRoad
-//!   chord around `t=0.522`: far row at `t = 0.522 + delta`, near row at
-//!   `t = 0.522 - delta` on the previous segment (measured t far 0.5724,
-//!   near 0.4660 over 82 clean quads; delta_t mean 0.0533, stdev 0.0007).
-//!   This makes each marking quad 5.11 m long (vs 4.61 m for ZR01) and they
-//!   overlap their neighbours.  A vertical lift of 0.0038 m relative to the
-//!   engine's `retail_road::row_center` approximation matches the journal
-//!   marking vertex y (relative to the actual ZR01 row centre the measured
-//!   lift is 0.0250 m; the row approximation itself is +0.0206 m high).
+//! * Round 316: the marking row offset is NOT a chord scalar.  Back-projecting
+//!   the clean journal vertices with the proper gstate inverse and fitting
+//!   against the proper-gstate `row_center` gives (320 slot-7 vertices:
+//!   mean 0.036 mm, max 0.081 mm):
+//!   `far  = row_center(q)   + 0.25 * VRoad[q].forward + (0, 0.025, 0)`,
+//!   `near = row_center(q-1) - 0.25 * VRoad[q].forward + (0, 0.025, 0)`
+//!   where `forward` is the raw, un-normalised VRoad field.  That is why the
+//!   per-row chord parameter varies (0.5527..0.5538; rows 1084/1085 have the
+//!   long 4.976 m chords) and it is reproduced by the formula to 4e-6 mean /
+//!   1.35e-5 max.  The lateral unit is `normalize_xz(VRoad[q+1].right)` far /
+//!   `VRoad[q].right` near, strip width `0.5*|right|` of the same node; the
+//!   slot-1 `+/-4.615198` half offset runs along the chord-perpendicular
+//!   `row_right`, while the 0.5|right| width runs along the raw-right unit.
+//!   The old chord-tangent jog (.24655) left ~2.15 mm mean / 4.25 mm max.
 //! * quad set: 82 quads from camera road_node 1065 (1065..=1086, 0..=59);
 //!   the marking generator includes the loop-closing quad 1086 and one extra
 //!   quad past the ZR01 80-quad window.  `build_lines` emits all 1087 quads
@@ -67,12 +72,12 @@ pub const MARK_WIDTH_UNIT: f32 = 0.5;
 pub const SHADOW_Y_LIFT: f32 = 0.0707;
 /// Shadow lift used only with the env-gated HILLS measured-row calibration.
 const SHADOW_Y_LIFT_MEASURED_ROWS: f32 = 0.0750;
-/// Explicit tangent displacement of the marking rows relative to the measured
-/// ZR01 row centre (journal clean vertices: far +0.24649, near -0.24662).
-pub const MARK_TANGENT_JOG: f32 = 0.24655;
-/// Vertical lift of the marking rows relative to the measured ZR01 row centre
-/// (journal residual after tangent decomposition: .02478 mean, std .00126).
-pub const MARK_Y_LIFT_MEASURED: f32 = 0.02440;
+/// Round 316: step along the raw (un-normalised) VRoad `forward` for the
+/// HILLS marking rows (far `+`, near `-`, both using `forward[q]`).
+pub const MARK_FORWARD_STEP: f32 = 0.25;
+/// Round 316: world +Y lift of the HILLS marking rows (measured 0.02500
+/// +/- 0.000016 m over the 82 clean slot-7 rows).
+pub const MARK_ROW_LIFT: f32 = 0.025;
 /// Vertex colour of the slot-11 shadow strips (ARGB; alpha=111).
 pub const SHADOW_COLOR: u32 = 0x6fff_ffff;
 
@@ -159,63 +164,29 @@ fn right_len(vroad: &[VRoad], row: usize) -> f32 {
     (r[0] * r[0] + r[2] * r[2]).sqrt()
 }
 
-/// Unit 3D direction of the VRoad chord of segment `row` (wrap at n-1).
-fn chord_unit(vroad: &[VRoad], row: usize) -> [f32; 3] {
-    let n = vroad.len();
-    let a = vroad[row % n].ref_pt;
-    let b = vroad[(row + 1) % n].ref_pt;
-    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+/// Horizontal unit vector of the raw VRoad `right` field (x,z only).
+fn right_unit(vroad: &[VRoad], row: usize) -> [f32; 3] {
+    let r = vroad[row % vroad.len()].right;
+    let l = (r[0] * r[0] + r[2] * r[2]).sqrt();
     if l <= 1e-12 {
         return [0.0; 3];
     }
-    [d[0] / l, d[1] / l, d[2] / l]
+    [r[0] / l, 0.0, r[2] / l]
 }
 
 /// Build the slot-1 (edge) and slot-7 (centre) lane layers for every road
 /// quad `q = 0..vroad.len()` (1087 for HILLS; the loop-closing quad included).
-#[derive(Clone, Copy)]
-struct MarkChannel {
-    jog_far: f32,
-    jog_near: f32,
-    lift_far: f32,
-    lift_near: f32,
-    width: f32,
-    half: f32,
-}
-
-// Round 315b: per-channel LSQ on the 952 clean journal slot1/slot7 vertices in
-// the proper-gstate row frame (channels: slot7 centre, slot1 left edge,
-// slot1 right edge; parameters: far/near tangent jog, far/near vertical lift,
-// width unit and half-width).  Residual mean 2.42/2.41/2.54 mm per channel
-// (global model 2.65 mm); these are memory-derived constants, not per-row tables.
-const MARK_CH_CENTER: MarkChannel = MarkChannel {
-    jog_far: 0.24655,
-    jog_near: 0.24655,
-    lift_far: 0.02440,
-    lift_near: 0.02440,
-    width: 0.5,
-    half: 0.0,
-};
-const MARK_CH_LEFT: MarkChannel = MarkChannel {
-    jog_far: 0.24655,
-    jog_near: 0.24655,
-    lift_far: 0.02440,
-    lift_near: 0.02440,
-    width: 0.5,
-    half: 4.615198,
-};
-const MARK_CH_RIGHT: MarkChannel = MarkChannel {
-    jog_far: 0.24655,
-    jog_near: 0.24655,
-    lift_far: 0.02440,
-    lift_near: 0.02440,
-    width: 0.5,
-    half: 4.615198,
-};
-
-/// Build the slot-1 (edge) and slot-7 (centre) lane layers for every road
-/// quad `q = 0..vroad.len()` (1087 for HILLS; the loop-closing quad included).
+///
+/// Round 316 HILLS rows (proper-gstate journal clean vertices, mean 0.036 mm /
+/// max 0.081 mm on slot-7): the row offset is a raw-VRoad-forward 3-vector,
+/// not a chord scalar:
+///   `far  = row_center(q)   + 0.25 * VRoad[q].forward + (0, 0.025, 0)`
+///   `near = row_center(q-1) - 0.25 * VRoad[q].forward + (0, 0.025, 0)`
+/// Lateral unit: `normalize_xz(VRoad[q+1].right)` far / `VRoad[q].right` near,
+/// width `0.5*|right|` of the same node.  The slot-1 half offset `+-4.615198`
+/// runs along the chord-perpendicular `row_right`, while the strip width runs
+/// along the raw-right unit.  Non-HILLS synthetic roads keep the old chord
+/// lerp fallback (`MARK_ROW_BASE` / `MARK_ROW_DELTA` / `MARK_Y_LIFT`).
 pub fn build_lines(vroad: &[VRoad]) -> (MarkingLayer, MarkingLayer) {
     let mut edges = MarkingLayer::default();
     let mut center = MarkingLayer::default();
@@ -227,10 +198,25 @@ pub fn build_lines(vroad: &[VRoad]) -> (MarkingLayer, MarkingLayer) {
     let hills = crate::retail_road::is_hills_pairfinal_vroad(vroad);
     for q in 0..n {
         let near = (q + n - 1) % n;
-        let (fb, nb) = if hills {
+        let (fc, nc, lat_f, lat_n, w_f, w_n) = if hills {
+            let fw = vroad[q].forward;
+            let fb = crate::retail_road::row_center_for_markings(vroad, q);
+            let nb = crate::retail_road::row_center_for_markings(vroad, near);
             (
-                crate::retail_road::row_center_for_markings(vroad, q),
-                crate::retail_road::row_center_for_markings(vroad, near),
+                [
+                    fb[0] + fw[0] * MARK_FORWARD_STEP,
+                    fb[1] + fw[1] * MARK_FORWARD_STEP + MARK_ROW_LIFT,
+                    fb[2] + fw[2] * MARK_FORWARD_STEP,
+                ],
+                [
+                    nb[0] - fw[0] * MARK_FORWARD_STEP,
+                    nb[1] - fw[1] * MARK_FORWARD_STEP + MARK_ROW_LIFT,
+                    nb[2] - fw[2] * MARK_FORWARD_STEP,
+                ],
+                right_unit(vroad, (q + 1) % n),
+                right_unit(vroad, q),
+                MARK_WIDTH_UNIT * right_len(vroad, (q + 1) % n),
+                MARK_WIDTH_UNIT * right_len(vroad, q),
             )
         } else {
             let fc = row_at(vroad, q, MARK_ROW_BASE + MARK_ROW_DELTA);
@@ -238,94 +224,42 @@ pub fn build_lines(vroad: &[VRoad]) -> (MarkingLayer, MarkingLayer) {
             (
                 [fc[0], fc[1] + MARK_Y_LIFT, fc[2]],
                 [nc[0], nc[1] + MARK_Y_LIFT, nc[2]],
+                row_right(vroad, q),
+                row_right(vroad, near),
+                MARK_WIDTH_UNIT * right_len(vroad, q),
+                MARK_WIDTH_UNIT * right_len(vroad, near),
             )
         };
-        let (tf, tn) = if hills {
-            (chord_unit(vroad, q), chord_unit(vroad, near))
-        } else {
-            ([0.0; 3], [0.0; 3])
-        };
-        let apply = |ch: &MarkChannel| -> ([f32; 3], [f32; 3]) {
-            if !hills {
-                return (fb, nb);
-            }
-            let fc = [
-                fb[0] + tf[0] * ch.jog_far,
-                fb[1] + tf[1] * ch.jog_far + ch.lift_far,
-                fb[2] + tf[2] * ch.jog_far,
-            ];
-            let nc = [
-                nb[0] - tn[0] * ch.jog_near,
-                nb[1] - tn[1] * ch.jog_near + ch.lift_near,
-                nb[2] - tn[2] * ch.jog_near,
-            ];
-            (fc, nc)
-        };
-        let (c_far, c_near) = apply(&MARK_CH_CENTER);
-        let (l_far, l_near) = apply(&MARK_CH_LEFT);
-        let (r_far, r_near) = apply(&MARK_CH_RIGHT);
-        let rf = row_right(vroad, q);
-        let rn = row_right(vroad, near);
-        let rlf = right_len(vroad, q);
-        let rln = right_len(vroad, near);
+        // Slot-1 half-width offset direction: horizontal chord perpendicular.
+        let hp_f = row_right(vroad, q);
+        let hp_n = row_right(vroad, near);
+        let half = ZR01_HALF_WIDTH;
         // slot 7: [0, +w] from the centreline.
-        let wf7 = MARK_CH_CENTER.width * rlf;
-        let wn7 = MARK_CH_CENTER.width * rln;
         center.push_quad(
-            c_far,
-            [c_far[0] + rf[0] * wf7, c_far[1], c_far[2] + rf[2] * wf7],
-            c_near,
-            [c_near[0] + rn[0] * wn7, c_near[1], c_near[2] + rn[2] * wn7],
+            fc,
+            [fc[0] + lat_f[0] * w_f, fc[1], fc[2] + lat_f[2] * w_f],
+            nc,
+            [nc[0] + lat_n[0] * w_n, nc[1], nc[2] + lat_n[2] * w_n],
             white,
         );
         // slot 1 left: [-half, -half+w] (u=0 at the outer road edge).
-        let half_l = if hills {
-            MARK_CH_LEFT.half
-        } else {
-            ZR01_HALF_WIDTH
-        };
-        let fl = [
-            l_far[0] - rf[0] * half_l,
-            l_far[1],
-            l_far[2] - rf[2] * half_l,
-        ];
-        let nl = [
-            l_near[0] - rn[0] * half_l,
-            l_near[1],
-            l_near[2] - rn[2] * half_l,
-        ];
-        let wfl = MARK_CH_LEFT.width * rlf;
-        let wnl = MARK_CH_LEFT.width * rln;
+        let fl = [fc[0] - hp_f[0] * half, fc[1], fc[2] - hp_f[2] * half];
+        let nl = [nc[0] - hp_n[0] * half, nc[1], nc[2] - hp_n[2] * half];
         edges.push_quad(
             fl,
-            [fl[0] + rf[0] * wfl, fl[1], fl[2] + rf[2] * wfl],
+            [fl[0] + lat_f[0] * w_f, fl[1], fl[2] + lat_f[2] * w_f],
             nl,
-            [nl[0] + rn[0] * wnl, nl[1], nl[2] + rn[2] * wnl],
+            [nl[0] + lat_n[0] * w_n, nl[1], nl[2] + lat_n[2] * w_n],
             white,
         );
         // slot 1 right: [+half, +half+w].
-        let half_r = if hills {
-            MARK_CH_RIGHT.half
-        } else {
-            ZR01_HALF_WIDTH
-        };
-        let fr = [
-            r_far[0] + rf[0] * half_r,
-            r_far[1],
-            r_far[2] + rf[2] * half_r,
-        ];
-        let nr = [
-            r_near[0] + rn[0] * half_r,
-            r_near[1],
-            r_near[2] + rn[2] * half_r,
-        ];
-        let wfr = MARK_CH_RIGHT.width * rlf;
-        let wnr = MARK_CH_RIGHT.width * rln;
+        let fr = [fc[0] + hp_f[0] * half, fc[1], fc[2] + hp_f[2] * half];
+        let nr = [nc[0] + hp_n[0] * half, nc[1], nc[2] + hp_n[2] * half];
         edges.push_quad(
             fr,
-            [fr[0] + rf[0] * wfr, fr[1], fr[2] + rf[2] * wfr],
+            [fr[0] + lat_f[0] * w_f, fr[1], fr[2] + lat_f[2] * w_f],
             nr,
-            [nr[0] + rn[0] * wnr, nr[1], nr[2] + rn[2] * wnr],
+            [nr[0] + lat_n[0] * w_n, nr[1], nr[2] + lat_n[2] * w_n],
             white,
         );
     }

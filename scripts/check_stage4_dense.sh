@@ -3,9 +3,8 @@
 # Reads only memory-derived numeric JSON (no reference image, screenshot, MAE
 # or SSIM). The gate itself is tools/memory_recon/stage4_dense_gate.py.
 #
-#   --mode target      Stage-4 exit target (current Round-315 data: exit 1 FAIL;
-#                      coverage/z/rhw all pass, only pair_bad 2 != 0 remains)
-#   --mode regression  Round-315 anti-regression baseline (exit 0 PASS)
+#   --mode target      Stage-4 exit target (Round-316 data: PASS; pair_bad 0)
+#   --mode regression  Round-316 tightened anti-regression baseline (PASS)
 #
 # If the dense audit JSON is missing, or when --run is given, this wrapper runs
 # `python tools/memory_recon/rvx_dense_audit.py` with its normal default inputs

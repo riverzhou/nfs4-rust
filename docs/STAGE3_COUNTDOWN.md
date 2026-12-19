@@ -2955,3 +2955,81 @@ per-channel LSQ与lift/width定向扫均不能同时消。下一步需更精确�
 - target gate现状：**仅pair_bad2未过**；regression PASS；26 gate tests OK；
   present selftest27/27。下一步消最后2边界（或原版生成器）→target PASS后才允许
   真实同帧Vulkan present比较。阶段4未过门，阶段5保持关闭。
+
+## Round 316：VRoad.forward/right闭式取代memory-fit marking；dense target PASS；present报告大差异
+
+无参考图/MAE/SSIM调参；所有几何修复只用journal/RVX/VRoad/反编译数值。target数据级
+10/10首次PASS后才执行一次present报告（pixel数字不再用于调参）。**阶段4数据级PASS，
+画面级差异大未闭环；阶段5仍关闭。**
+
+### 1. 最后2点根因与通用闭式：marking行使用 raw VRoad.forward / right
+
+- Round315残2点(3800,1850.294 MARK7 overdraw z.584017 vs journalZR01 .593013)与
+  (3688,1294.412 MARK1 underdraw)都来自 **clipped quad q1066 的 far marking row**。
+  p4-zr01先把journal clipped draws在clip-space/UV中线性外推原始4角，得到12个角
+  override，使target PASS；p4-clip-audit随后找到**更通用闭式**并删除该q1066 override。
+- p4-clip-audit先证明 clipper无额外误差：用engine pre-clip world顶点重放
+  `scene.rs::clip_rvx_triangle`与engine clipped TSV逐点匹配max |Δx|/|Δy|：
+  slot7 .00117/.00075px、slot1 right .00224/.00037px（仅round-off）。旧模型对
+  journal q1066 far-row world差1.7647–1.8145mm（沿chord−.341mm, lateral+1.680mm,
+  up+.456mm）；只改far仍不够，near也偏1.55mm；far+near全闭式→交点差≤.006px。
+- **闭式（实际落地于 retail_markings.rs，仅HILLS）**：
+  ```
+  far  = row_center(q)   + 0.25*vroad[q].forward + (0, 0.025, 0)
+  near = row_center(q-1) - 0.25*vroad[q].forward + (0, 0.025, 0)   // near也用forward[q]
+  lateral unit far  = normalize_xz(right[q+1]); width far  = 0.5*|right[q+1]|
+  lateral unit near = normalize_xz(right[q]);   width near = 0.5*|right[q]|
+  slot1 ±half = ±4.615198 沿 row_right (chord水平垂线); ±width 沿上述 normalized right
+  ```
+  raw VRoad.forward非单位、与chord最大夹角约.1rad；这解释了旧“constant t/jog”
+  的逐行漂移（不是曲率/弧长）。clean顶点残差：slot7 320点 mean **.036mm**/max.081mm；
+  slot1 632点 mean.057mm/max1.498mm（最大仅row1085/1086的4 quads）。
+  逐行 t_avg 公式残差mean4e-6/max1.35e-5（旧模型mean−6.07e-4/max1.88e-3）。
+- 删除旧`MarkChannel`/`MARK_CH_*`/`MARK_TANGENT_JOG`/`MARK_Y_LIFT_MEASURED`/`chord_unit`
+  和Q1066_C/L/R override；非HILLS synthetic fallback保留旧常量/测试。
+  独立验证：p4-zr01的q1066外推12角与闭式12角最大差.024mm（C.018/L.015/R.024）。
+
+### 2. Round316最终dense/sparse（通用闭式，无q1066特判）
+
+| 240×136 interior | Round315 | Round316 |
+|---|---:|---:|
+| both / eonly / jonly / neither | 25401 / 0 / 0 / 3399 | **25401 / 0 / 0 / 3399** |
+| agreement | 1.0 | **1.0** |
+| z mean / max | .000006589 / .008995 | **.0000008951 / .0000904411** |
+| rhw mean / max | .000008172 / .0112446 | **.0000010526 / .0001128338** |
+| top pair错 / both | 2 / 25401 | **0 / 25401** |
+
+- `scripts/check_stage4_dense.sh --mode target`：**PASS 10/10阈值 +12/12完整性**
+  （pair_bad0,both25401,eonly0,jonly0,neither3399,agreement1.0,zmean<=1e-6,zmax<=1e-4,
+  rhwmean<=1.2e-6,rhwmax<=1.2e-4）。
+- regression已收紧Round316（pair<=0,zmean<=1e-6,zmax<=1e-4,rhwmean<=1.2e-6,rhwmax<=1.2e-4）
+  →PASS；`test_stage4_dense_gate.py` **26 tests OK**（更新真实数据期望）。
+- sparse24×14：**252/0/0/36 agreement1.0 top pairs252/252**；
+  z mean7.45e-7/max3.15e-6、rhw8.56e-7/max3.86e-6；22/22 PASS。
+- report-only sets：grid120x68 pair0；jitter pair2；random_full 5；random_interior6。
+
+### 3. 同帧Vulkan present report-only（target PASS后，一次；未用于调参）
+
+命令：`bash scripts/check_stage4_present.sh --out-dir build/recon/agent_round316/present_final`
+
+- precheck：dense target PASS；`stage4_report_eligible=True`；清空所有NFS4_*，仅
+  NFS4_RETAIL_DEPTH=1，独立engine：configs/state_bridge_grid.yaml 3840×2160 --frames2 --screenshot。
+- oracle：`build/recon/journals/pairfinal.rdc_4k.png`（RenderDoc frame1455 PresentedImage15521，
+  SHA256 4cca14b7…）；engine PNG SHA256 e09ea05d292ef725e23f1bb253fd0c1c76fe1d293e4124c2a237b3db4c429dc5。
+- **RGB MAE=41.665645737/255，max_abs=255，diff_pixels=7,894,749（95.181677%），
+  PSNR=12.981645 dB，diff bbox全屏[0,0,3839,2159]，rows=2160 cols=3840，tiles_with_diff=144/144；
+  alpha_only_diff_pixels=0；rgb_exact=false**。
+- 这些数字仅最终报告/回归证据，未选参数、未回退到旧MAE；数据级target PASS不被像素差否定，
+  但画面级差距很大，说明GPU渲染的材质/光照/纹理/颜色等仍远未还原。阶段4
+  **数据级PASS；整体/画面级仍partial**，阶段5保持关闭。
+
+### 4. 阶段2与下一步
+
+- batch188 15verified/30partial(45),189 30/20(50),190 43/2(45) →
+  **+88 verified/+52 partial**；inventory **2508 verified / 3110 untouched /
+  751 out_of_scope**；纯partial332；`cargo test --workspace` **1502 passed**；
+  本轮新模块85个数值测试；clippy engine/assets `--no-deps`无hard error。
+- 下一步应**只用数值诊断**（不可用刚才pixel指标调参）解释present大差异：tint公式两分支
+  未接Rust（alpha255彩色/C4-C3 rounding）、206真实UV/子集/部分tri、rival/场景draw
+  order、光照/颜色/天空/HUD/纹理状态等逐项对账。Stage4数据级已PASS但整体仍partial，
+  阶段5不得打开。

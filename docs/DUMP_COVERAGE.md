@@ -1361,3 +1361,28 @@ SHA d6425db1…），报告 `build/recon/agent_round349/stage1_progress_report.m
 extraction refresh **269 artifacts / 7,390,563 B**（state +331 B）；余额 BIN
 `build/recon/agent_round350/racer_remaining_unknown.bin`（NFS4RUC2，17,056 B，
 SHA ecbcd1f8…），报告 `build/recon/agent_round350/stage1_progress_report.md`。
+
+## 阶段 1：Racer lane_speed_base（0x808，Round 351）
+
+从 Round350 后 Racer 剩余 UNKNOWN 的 0x808..0x818 段落 **1 个 f32 = 4 B/racer**，
+**inferred**：
+
+- `0x808 lane_speed_base f32`：`sub_403430` lines60-110 从当前 VRoad row 计算
+  `*(float*)(a1+808)`：按行驶方向取 row+60 right_lane_width 或 row+56 left_lane_width、
+  row+72 right_lane_count 或 row+68 left_lane_count；以 local var_C 缩放 lane_count
+  并加 `var_C*dbl_5910E7`（反向/方向符号），写 racer+0x808；随后置
+  racer+0x5E0(0x5E0)=1.0、加到 racer+0x808，再调
+  `sub_401670(a1,1.19,0.0)`、把 +2052 复制到 speed_signed(0x820) 并 abs 到
+  speed_mps(0x824)。因此 0x808 是 road lane count/width 派生的速度基底项
+  （后续由 +0x5E0 调整并参与 speed target 链）；best reading lane_speed_base。
+  pairfinal racer0=0（player）、racer1..6=-2.0、racer7=-2.25（5 dump×8 变化）。
+
+覆盖变化：Racer fields 120→**121**，covered 644→**648 B/racer**，unknown
+2128→**2124 B/racer（76.62%）**，gaps 仍 **26**（0x808..0x818 缩成
+0x80C..0x818 12 B），aligned words 531→**530**（zero 345、constant-nonzero 11、
+per-racer 2、**varies 172**，unaligned 4 B）。两份 golden 再生并通过 `--check`；
+`cargo test -p nfs4-memory` **46 passed**；新增
+`tools/memory_recon/test_racer_lane_speed_base_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,390,827 B**（state +264 B）；余额 BIN
+`build/recon/agent_round351/racer_remaining_unknown.bin`（NFS4RUC2，17,024 B，
+SHA d5460945…），报告 `build/recon/agent_round351/stage1_progress_report.md`。

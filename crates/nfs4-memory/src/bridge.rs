@@ -1126,6 +1126,18 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_lane_speed_base_matches_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        assert_eq!(racers[0]["lane_speed_base"].as_f64(), Some(0.0));
+        for r in &racers[1..7] {
+            assert_eq!(r["lane_speed_base"].as_f64(), Some(-2.0));
+        }
+        assert_eq!(racers[7]["lane_speed_base"].as_f64(), Some(-2.25));
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

@@ -1145,6 +1145,7 @@
 | `sub_57BD00` | 每组两float仅第一：f32(double(x)+12582912.0)取bits&FFFFF=v6；>7FFF且<F8000→0(v6≥80000)/FF；否则out=BYTE1(v6)+80继续同轮；耗尽返consumed index | `retail_state_ops111.rs::sub_57bd00` + `float_pair_symbol_decoders_match_decompile` | xs0,1,32768,−1→out[128,128,255,127],ret8；arr0=12582912,arr6=12582911 | verified |
 | `sub_57C1C0` | 同add滤镜，阈值同上，输出u16 mantissa（v6或break0x8000/0x7FFF） | `retail_state_ops111.rs::sub_57c1c0` + 同上测试 | 同输入→out[0,1,0x7FFF,0xFFFF],ret8 | verified |
 | `sub_57C0D0` | 每组f32=(float)((a+b)*0.001953125+12582912.0)，v6低20bit；v6>0x7F且<0xFFF80→break 0/FF；否则out=(v6+0x80)截byte | `retail_state_ops111.rs::sub_57c0d0` + 同上测试 | 和[0,512,1024,65536]→out[128,129,130,255],ret8；arr6=12583040 | verified |
+| `sub_565D00` | 每组f32=(float)((a+b)*0.5+12582912.0)，v6低20bit；v6在(0x7FFF,0xF8000)→break输出0x8000(v6≥0x80000)否则0x7FFF；否则输出v6低16并继续同轮；耗尽返index | `retail_state_ops112.rs::sub_565d00` + `averaged_float_pair_symbols_match_decompile` | 和[0,2,65536,131072,1048576]→[0,1,0x7FFF,0x7FFF,0x8000],ret10；arr0=12582912 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

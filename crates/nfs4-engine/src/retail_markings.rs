@@ -1194,6 +1194,7 @@ mod tests {
                 right: [0.0, 0.0, -1.0],
                 left_wall: 19.0,
                 right_wall: 19.0,
+                ..Default::default()
             })
             .collect()
     }

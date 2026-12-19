@@ -735,3 +735,12 @@ sha256.json, SHA256SUMS}`；**27/27 invariants PASS**，round308 的 20/20 仍 P
 265 / 7,304,482；新增 4 个 tail 产物）。`vroad` 20/20 与 `vroad_tail` 27/27
 invariants 同时通过；`cargo test -p nfs4-memory` 25 passed，
 `cargo test -p nfs4-assets` 26 passed。
+
+### Round 313 集成：尾字段进入 Rust 解析器
+
+`crates/nfs4-assets/src/frd.rs` 的 `VRoad` 现为完整84 B `#[repr(C)]`，
+新增10字段（left/right_lane_width、mirror_nodes_packed + i16 accessor、
+left/right_lane_count、lane_mask、left/right_roof_zone、surface_id_a/b），
+编译期 offset/size 断言且 parser 实际读取尾28 B；HILLS/COUNTRY raw bytes
+与 mask/count/width 直方图共5 tests。HILLS TR.FRD `[36:91344]` 与 pairfinal
+`vroad.bin` 仍相等（SHA ce916c26…a1204212）；`dump_vroad_tail.py` 27/27 不变。

@@ -154,7 +154,7 @@ pub fn rival_part_drawn(name: &str, include_cockpit: bool) -> bool {
     name.starts_with(":H")
         || name == ":OLM"
         || name == ":ORM"
-        || (include_cockpit && (name == ":OC" || name == ":OH"))
+        || (include_cockpit && matches!(name, ":OC" | ":OH" | ":OD" | ":ODL"))
 }
 
 /// Round 312 facing cull: screen-space signed area > 0 is camera-facing and is
@@ -421,13 +421,14 @@ mod tests {
             assert!(rival_part_drawn(n, false), "{n} should be drawn");
             assert!(rival_part_drawn(n, true), "{n} should be drawn (near)");
         }
-        // Near rows also draw the cockpit/occupant detail parts.
-        assert!(rival_part_drawn(":OC", true));
-        assert!(rival_part_drawn(":OH", true));
-        assert!(!rival_part_drawn(":OC", false));
-        assert!(!rival_part_drawn(":OH", false));
+        // Near rows also draw the cockpit/occupant/detail parts (journal
+        // Ace/Bogey maps show :OC/:OD/:ODL/:OH triangles).
+        for n in [":OC", ":OH", ":OD", ":ODL"] {
+            assert!(rival_part_drawn(n, true), "{n} near");
+            assert!(!rival_part_drawn(n, false), "{n} far");
+        }
         // Trim, medium/low body and LDIA's non-mirror :OL are not in the journal.
-        for n in [":TB", ":MB", ":LB", ":OL", ":OD", ":ODL"] {
+        for n in [":TB", ":MB", ":LB", ":OL"] {
             assert!(!rival_part_drawn(n, true), "{n} should not be drawn");
         }
     }

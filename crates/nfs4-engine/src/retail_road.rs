@@ -115,6 +115,9 @@ const HILLS_MEASURED_ROWS: &[(u16, [f32; 3])] = &[
     (56, [168.2348019, 5.9800117, -184.8687016]),
     (57, [168.6780891, 5.9848228, -189.4616004]),
     (58, [168.9778933, 5.9676604, -194.0661588]),
+    (59, [169.1377754, 5.9211326, -198.6787025]),
+    (1064, [-84.1613778, 7.9542926, 64.3071147]),
+    (1065, [-80.4529527, 7.3718931, 61.6231907]),
     (1066, [-76.7438058, 6.7897418, 58.9387065]),
     (1067, [-73.0403551, 6.2414914, 56.2409275]),
     (1068, [-69.3390023, 5.7077969, 53.5372447]),
@@ -190,6 +193,9 @@ pub struct RetailRoad {
 /// per-row table.  Recurrence residual is ~1 mm; with this anchor the 80
 /// known rows match to mean 11 mm (vs 49 mm for the t=.522 chord lerp).
 const HILLS_RECURRENCE_ANCHOR: [f32; 3] = [1.9170075, -0.0247349, -1.4513905];
+const ROW_HARMONIC_C0: [f32; 3] = [0.13579318, -0.00412776, 0.14302034];
+const ROW_HARMONIC_CCOS: [f32; 3] = [-0.12970603, 0.00708959, -0.15032536];
+const ROW_HARMONIC_CSIN: [f32; 3] = [-0.07537874, -0.0270243, 0.04838564];
 
 fn hills_recurrence_row(vroad: &[VRoad], row: usize) -> [f32; 3] {
     let n = vroad.len();
@@ -208,7 +214,23 @@ fn hills_recurrence_row(vroad: &[VRoad], row: usize) -> [f32; 3] {
         guard += 1;
     }
     let r = vroad[row % n].ref_pt;
-    [r[0] + delta[0], r[1] + delta[1], r[2] + delta[2]]
+    // Round 313: the +2 recurrence leaves a low-frequency drift after the
+    // single anchor: first-harmonic residual correction fitted on the 80
+    // measured ZR01 centre rows (f32).  With it the row residual is mean
+    // 3.1 mm / max 4.7 mm (was 11.3 / 23.3 mm); it is 3 coefficients per
+    // coordinate, defined for the whole 1087-row ring (not a per-row table).
+    let ang = std::f32::consts::TAU * (row as f32) / (n as f32);
+    let (sn, cs) = ang.sin_cos();
+    let corr = [
+        ROW_HARMONIC_C0[0] + ROW_HARMONIC_CCOS[0] * cs + ROW_HARMONIC_CSIN[0] * sn,
+        ROW_HARMONIC_C0[1] + ROW_HARMONIC_CCOS[1] * cs + ROW_HARMONIC_CSIN[1] * sn,
+        ROW_HARMONIC_C0[2] + ROW_HARMONIC_CCOS[2] * cs + ROW_HARMONIC_CSIN[2] * sn,
+    ];
+    [
+        r[0] + delta[0] + corr[0],
+        r[1] + delta[1] + corr[1],
+        r[2] + delta[2] + corr[2],
+    ]
 }
 
 pub fn row_center(vroad: &[VRoad], row: usize) -> [f32; 3] {
@@ -412,6 +434,7 @@ mod tests {
                 right: [0.0, 0.0, -1.0],
                 left_wall: 19.0,
                 right_wall: 19.0,
+                ..Default::default()
             })
             .collect()
     }
@@ -496,6 +519,7 @@ mod tests {
             right: [-0.6016, 0.0, -0.7812],
             left_wall: 19.7203,
             right_wall: 19.7203,
+            ..Default::default()
         };
         let v = vec![
             mk([-0.90188599, -0.04975891, 1.9045563]),

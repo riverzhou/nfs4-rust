@@ -2640,3 +2640,107 @@ worst z .010953在(24,2009.1) journal MARK1 vs engine SHDD。目标门需pair_ba
 z max≤.010、rhw max≤.0125—— **仍不满足**（109错、z max超.000953、rhw max超.001193）。
 阶段4未过门，阶段5保持关闭；下一步marking剩余106/3共面、206真实UV/part、tint公式、
 210/209 part，再同帧Vulkan present最终对照。
+
+## Round 313：marking谐波修正 pair_bad 109→39；dense出口门；tint反编译链；VRoad字段落地
+
+仍只用journal/RVX/FRD/反编译/原版FCE+TGA数值；无参考图/MAE/SSIM/截图调参。
+**阶段4仍未过门**：dense target gate固定为FAIL，pair_bad39、zmax和rhwmax仍超阈；
+同帧Vulkan present未做。
+
+### 1. marking行：recurrence + 全环一阶谐波残差修正
+
+- Round312 recurrence的80行中心 residual mean **11.25mm/max23.30mm**；试过把recurrence
+  也用于ZR01 `row_center`：dense pair_bad仅109→106，z mean .000361→.000830、
+  rhw .000451→.001037，sparse z .000381→.000813，恶化集中在near-clip/grazing
+  （(3120,1465.71) ZR01差.006344），**已回退**；`row_center`仍t=.522。
+- 新默认仅marking层：在recurrence上加全环一阶谐波修正
+  `corr(row)=C0+CCOS*cos(2πrow/1087)+CSIN*sin(2πrow/1087)`（每坐标3系数，共9 float）。
+  `C0=[0.13579318,-0.00412776,0.14302034]`,
+  `CCOS=[-0.12970603,0.00708959,-0.15032536]`,
+  `CSIN=[-0.07537874,-0.02702430,0.04838564]`。
+  80行 residual mean11.25→**3.10mm**/max23.3→**4.78mm**；952 clean marking vertices
+  11.27/23.84→**3.93/12.24mm**。不是逐行表，但9系数仍由memory行LSQ拟合，
+  通用retail生成器未完全证实；`NFS4_HILLS_MEASURED_ROWS`仍default off。
+  诊断表补3个缺失行59/1064/1065（env-only，由相邻实测行+recurrence关系反推；
+  measured+3时dense pair_bad44、z .000084、sparse252/252，仅供诊断）。
+- clean marking几何再次确认：width=0.5*|raw right|（ratio.99984）、tangent jog.24655m、
+  lift.0248m、横向chord水平垂线；剩余为~mm级边界翻转（SHDD←MARK1 31等基线变成
+  MARK1←SHDD11、ZR01←MARK1 9等）。
+- **Round313最终默认dense240×136**：both25401/eonly0/jonly0/neither3399
+  **agreement1.0**；pair_bad **109→39**；z **.000261/.010732**；
+  rhw **.000326/.013415**。classes18/16/3/2；remaining top错 MARK1←SHDD11、
+  ZR01←MARK1 9、ZR01←MARK11 3、MARK11←MARK1 3、RN14←RN11 2、slot211←MARK11 2、
+  MARK1←MARK11 2、ZR01←SHDD2等。worst z .010732 at (440,2025) journal MARK1 vs engine ZR01。
+- **sparse 24×14**：252/0/0/36 agreement1.0，z **.000279/.003428**、rhw **.000349/.004285**、
+  top pairs **250/252**（2 mismatch）；22/22 PASS。
+- runtime报告点(2072,1040.29)/(2120,1040.29)/(2648,1151.47)：逐点top3显示engine MARK11
+  根本无覆盖三角（engine top为slot211/206或slot209/206），不是z-fight/深度写；
+  属marking覆盖/几何问题，留给后续。
+
+### 2. dense 数值出口门（可复现，target当前FAIL）
+
+- 新 `tools/memory_recon/stage4_dense_gate.py`：读取 `build/recon/dense_audit_results.json`
+  `grid_240x136.interior_scene`，10项阈值+12项完整性；target为阶段4出口：
+  pair_bad==0、z max≤.010、rhw max≤.0125等。regression为Round312防退化基线。
+  `scripts/check_stage4_dense.sh` 封装`--run`（先跑rvx_dense_audit）、`--json`、
+  `--mode target|regression`、缺JSON SKIP/`--require`；`test_stage4_dense_gate.py`
+  26个unittest（当前真实数据 PASS回归/FAIL target）。
+- 当前实测 **target FAIL/exit1**：pair_bad **39**（超39）、z max **.0107320012**
+  （超.0007320012）、rhw max **.0134149937**（超.0009149937）；7/10阈值+12/12完整性通过。
+  **regression PASS/exit0** 10/10+12/12。旧sparse `check_stage4_rvx.sh`仍只是回归门，
+  不能替代dense出口。
+
+### 3. stage1/2：VRoad 84B尾字段实际落地
+
+- `crates/nfs4-assets/src/frd.rs` VRoad扩为完整84B `#[repr(C)]`：
+  既有ref_pt(12)+normal(12)+forward(12)+right(12)+left_wall/right_wall(8)=56B，
+  再加 left_lane_width(+56 f32 verified), right_lane_width(+60 f32 verified),
+  mirror_nodes_packed(+64 u32 inferred; accessor mirror_node_a/b i16),
+  left_lane_count(+68 u32 verified), right_lane_count(+72 u32 verified),
+  lane_mask(+76 u32 verified), left_roof_zone(+80 u8 inferred),
+  right_roof_zone(+81 u8 inferred), surface_id_a(+82 u8 inferred),
+  surface_id_b(+83 u8 inferred)。编译期offset/size断言；parser逐字节读尾28B，
+  debug_assert每条84B；新增5 tests（HILLS/COUNTRY raw bytes、mask/count/width hist等）。
+- `cargo test -p nfs4-assets`35 passed/1 ignored（ignored全1087不变量显式也过）。
+  HILLS TR.FRD 1,549,293B numVRoad1087 nBlocks136；`[36:91344]`与pairfinal
+  `vroad.bin`相等，SHA256 `ce916c26...a1204212`；dump_vroad_tail27/27仍过。
+  engine测试literal补 `..Default::default()`（retail_road两处、retail_markings一处）。
+
+### 4. runtime fidelity（不改top coverage，供像素前完整性）
+
+- **tint RGB反编译链**：`sub_508770→4EDF60→4EF920→4EEC50→4EE620→4EE550→4EE210`。
+  paint RGB→HSV；FCE header palette(2084,n@2080)、三表2148/2212/2276；
+  `sub_4EE620`按TGA alpha分档：<0x40 C12、<0x80 C11、<0xC4 C10、==255直通、
+  其余paint HSV。`sub_4EE550`: V'=clamp(V*low5(B)*8/(255-A))，整数HSV→RGB，
+  ARGB1555；journal RGBA8 `round(q*255/31)`展开（非q<<3|q>>2）。
+  Python重放 mean abs **.25-.52/255**（209为1.35），channel-exact97.2–99.5%，
+  pixel-exact92.8–99.5%（旧线性tint mean abs8–31）。残：alpha<0x40 C12行仍不对
+  （每车颜色不同，非任一表项HSV*亮度可解释）；alpha255彩色源464像素（如190,150,100
+  →189,123,0）看似走paint-HSV路径。两分支UNKNOWN，**未接进Rust渲染器**（仍RIVAL_TINTS）。
+  dbl_59A2DC=255.0、dbl_59A2D4=6.0。
+- **206**：7辆206 tri全部是main pass几何子集（204/268/302/278/259/183/236），
+  part以HB+镜子为主（FM50有MB歧义）；UV与FCE UV corr−.034、local xyz线性rms.08-.10、
+  法线线性rms.03-.06但同法线460对中63冲突、球面/反射不精确→ **UV仍UNKNOWN**，
+  保持临时主pass UV。
+- **210/209**：journal→FCE映射显示near还需`:OD`, `:ODL`；已把near part规则扩到
+  `:OC|:OH|:OD|:ODL`（单测同步）。refit2 facing计数：base+OC+OH+OD =475(210)/
+  580(209)，+ODL =491(210)/589(209)，journal为477/590；即OD使210差2，但ODL会
+  让210多14，209加ODL后差1。part映射有歧义、21/26未映射，**精确part规则仍UNKNOWN**；
+  实跑dense109/22gate不变（不改变采样top）。
+- **measured刚体仅countdown>0**；skip_countdown临时config 960×540两帧rc0，
+  fallback位置正常（Ace(-72.746,6.538,52.929)等）。
+
+### 5. Round 313 最终实测
+
+| 240×136 interior | Round312 | Round313 |
+|---|---:|---:|
+| both / eonly / jonly / neither | 25401 / 0 / 0 / 3399 | **25401 / 0 / 0 / 3399** |
+| agreement | 1.0 | **1.0** |
+| z mean / max | .000361 / .010953 | **.000261 / .010732** |
+| rhw mean / max | .000451 / .013693 | **.000326 / .013415** |
+| top pair错 / both | 109 / 25401 | **39 / 25401** |
+
+sparse z .000381/.004618→**.000279/.003428**、rhw .000476/.005773→**.000349/.004285**、
+top pairs249→**250/252**。`check_stage4_dense.sh --mode target` **FAIL**（pair39/zmax超.000732/
+rhwmax超.000915）；regression PASS。阶段4未过门，阶段5继续关闭。下一步marking剩37+2 other、
+三共面、206UV、tint两分支、210/209映射，target gate过才做同帧Vulkan present。

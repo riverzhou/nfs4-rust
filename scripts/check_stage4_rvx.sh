@@ -12,7 +12,7 @@
 # the numeric grid tools:
 #   * tools/memory_recon/rvx_compare.py       (coverage + screen-linear top z)
 #   * tools/memory_recon/rvx_rhw_compare.py   (screen-linear rhw of the top hit)
-#   * tools/memory_recon/stage4_numeric_gate.py (asserts the Round-308 baseline)
+#   * tools/memory_recon/stage4_numeric_gate.py (asserts the Round-309 baseline)
 #
 # If the gitignored journal artifacts (or the game data needed to generate the
 # dump) are absent, prints SKIP and exits 0.
@@ -192,7 +192,7 @@ if ! "$PY" tools/memory_recon/rvx_rhw_compare.py \
   exit 1
 fi
 
-# 5) Assert the Round-308 numeric baseline and print the summary.
+# 5) Assert the Round-309 numeric baseline and print the summary.
 set +e
 "$PY" tools/memory_recon/stage4_numeric_gate.py \
   --rvx-compare "$RC_JSON" --rhw-compare "$RHW_JSON" --out "$GATE_JSON" 2>&1 \

@@ -1299,6 +1299,112 @@ layouts:
         confidence: verified
         evidence: "sub_4CA350 coverage end dword_8; pairfinal [1000,1086,380,460]"
 
+  # ---- VRoad: 84-byte HILLS TR.FRD sample in the loaded FRD image (round 308/309) ----
+  # The table is pointer-reached (dword_64F1A4 = 0x05C3702C in pairfinal, 1087
+  # entries) and has no instance kind in the extractor yet; this layout records
+  # the verified field map for a future heap-array extractor.  Field 0..56 was
+  # already nfs4_assets::frd::VRoad; 56..84 was decoded in round 309 from the
+  # readers below (tests in tools/memory_recon/dump_vroad_tail.py).
+  VRoad:
+    stride: 84
+    fields:
+      - name: ref_pt
+        offset: 0
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_401DC0 copies +0/+24/+36 as the node basis; sub_405790/sub_406D70 use +0/+8; dword_64F1A4 -> 0x05C3702C, 1087 records byte-identical to HILLS TR.FRD VRoad[1087] (round 308)"
+      - name: normal
+        offset: 12
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "read at +12..20 by sub_43F860 camera aim helpers; frd.rs name normal; HILLS norm 0.983569..0.991603"
+      - name: forward
+        offset: 24
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_401DC0 copies +24/+28/+32; sub_417260 uses +24..32 for a velocity direction; HILLS node1065=(0.796875,-0.125,-0.5703125), dot with racer.forward 0.987808"
+      - name: right
+        offset: 36
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_401DC0 copies +36/+40/+44; sub_4399D0 dots this vector with point-ref_pt to pick the left/right side byte (+80/+81); HILLS node1065=(-0.578125,0,-0.796875)"
+      - name: left_wall
+        offset: 48
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "+48 distance from centre to the left barrier; sub_41A290/sub_418FE0 compare lateral offset with +48 - left_lane_count*left_lane_width; sub_41AD10 clamps to it; HILLS 7.890114..67.068077, node1065=19.689980"
+      - name: right_wall
+        offset: 52
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "+52; boundary +52 - right_lane_count*right_lane_width (sub_41A290/sub_418FE0); HILLS 7.914090..91.063103, node1065=11.813988"
+      - name: left_lane_width
+        offset: 56
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "+56 f32: sub_41CCE0 (a2<0) maps lateral offset to lane index with it: v7=(int)((a2+0.5*w)*(4/(int)(4*w)))+6; sub_41AD10/sub_418740/sub_418FE0 use it for lane centres and wall bounds; HILLS {4.0:783, 7.0:265, 5.0:15, 6.0:15, 4.5:2, 3.0:5, 2.0:2}; all 29 FRDs 13 distinct values 0..10"
+      - name: right_lane_width
+        offset: 60
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "+60 f32: sub_41CCE0 (a2>=0) gives v7=(int)((a2-0.5*w)*(4/(int)(4*w)))+7; lane centre (k-6.5)*width; HILLS {4.0:774, 6.0:227, 7.0:41, 3.0:26, 5.0:15, 4.5:2, 2.0:2}; all 29 FRDs 11 distinct values 2..10"
+      - name: mirror_nodes_packed
+        offset: 64
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 at +64 = two i16: low (+64) is read by sub_43B500 when camera-copy field +0xC4==2, high (+66) when ==8; if the i16 >=0 that camera adjustment early-returns; -1 = none. Across all 29 TR*.FRD every nonneg value satisfies 0<=v<numVRoad and v[v[i]]==i (82 nonneg at +64, 114 at +66; symmetric intervals, e.g. COUNTRY 450<->517); HILLS both are 0xFFFF for all 1087"
+      - name: left_lane_count
+        offset: 68
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "u32 +68 lanes left of centre: bounds [6-68, 7+72] (sub_403C50/sub_418F60/sub_41A290/sub_4041E0/sub_404120), target-lane clamp [7-68, 6+72] (sub_411B30), lane centre (68-0.5)*+56 (sub_418740), wall boundary +48-68*+56 (sub_418FE0); HILLS {1:1052, 2:35}; all FRDs 0..4"
+      - name: right_lane_count
+        offset: 72
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "u32 +72 lanes right of centre: bounds [.., 7+72], target clamp [.., 6+72], lane centre (72-0.5)*+60 (sub_418740), wall boundary +52-72*+60 (sub_418FE0); HILLS {1:819, 2:268}; all FRDs 1..4"
+      - name: lane_mask
+        offset: 76
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "u32 +76: sub_41CC80/sub_41CC00 build 1<<(14-lane) for lane index 0..13 from racer+0x5C4 +/-1; sub_41DE40 returns 1 if set bits have a hole; sub_43E2A0(unsigned short) tests non-contiguity; sub_419D10 scores lanes against it; HILLS 16-bit mask, 22 distinct, bits 1..13, 27 hole nodes; all 1087 masks contain [7-68,6+72], 441 equal [6-68,7+72]; loaded SPDFA target-lane nibble sub_41C550(node) has its bit set in the mask for 1087/1087. Other tracks have bits 15..31 as sign-extension of a 16-bit mask"
+      - name: left_roof_zone
+        offset: 80
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 +80: sub_4399D0 returns (+80==2) when dot(right, point-ref_pt)<=0 (left side); sub_439AB0 wraps it; sub_43B390 then uses HEIGHTS.SIM[node]=7.692307949 as height cap instead of 25/125; sub_417260/sub_448E60 multiply a rate by 0.5; sub_41BD90 sets bit2 of its per-node 4-byte state when +80==2 or +81==2. HILLS {2:39,3:154,4:634,5:260}; only ==2 is tested true; 'roof zone' is a provisional label"
+      - name: right_roof_zone
+        offset: 81
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 +81: the dot(right, point-ref_pt)>0 branch of sub_4399D0 tests ==2; same downstream as +80. HILLS {2:41,3:157,4:770,5:119}"
+      - name: surface_id_a
+        offset: 82
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 +82: sub_42E5A0 returns +82 for lane<=7, +83 for lane>7 (special track ids 12/16 windows use >5), otherwise max(+82,+83); the result feeds sub_42E680 which looks up per-track byte table off_5AECB8[track] (HILLS track 0 -> 0x5AEC98 = [13,15,20,30,40,55,70,0]) and toggles dword_9E7F94; HILLS {0:756,1:118,2:172,4:41}, +82==+83 on all 1087 nodes"
+      - name: surface_id_b
+        offset: 83
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 +83: sub_42E5A0 right-of-lane-7 branch (and the special track-id 12/16 windows use >5); same downstream as +82; HILLS histogram equals +82"
+
 instances:
   - kind: pointer_array
     name: racers

@@ -2225,3 +2225,126 @@ rhw mean≤0.00145/max≤0.0135、matched==both、z=0.8*rhw 一致）；**22/22 
   11 个 quad），engine 当前顶面 ZR01 → 需恢复标线层的数值；以及 18 个其它
   邻接 texture variant 的配对（MU11→OVR1、SHDB→SHDD、OVR3→OVR4 等）和若干
   非顶层的纹理/state 级差异。**阶段 4 仍未过门，阶段 5 未开始。**
+
+## Round 309：journal-frame camera 使 coverage 达 1.0；标线、FRD remap 与剩余 6 个 top 配对
+
+全程仅用 journal/state/FRD/FSH 数值与反编译常数，没有参考图/MAE/SSIM/截图调参。
+**阶段 4 仍 partial / 未过门**，但本轮把 interior coverage 推到 **252/252，agreement 1.0**。
+
+### 1. 1.09 px 不是 yaw/pitch/FOV 或裁剪误差，而是相机 position 取了较晚快照
+
+- `state.json`（full dump，`sim_tick=559`, speed=0.15806）相机 position
+  `(-79.747550964,8.628524780,64.196907043)`，而 `docs/data/gstate_frame1435_state.json`
+  （`sim_tick=452`, speed=0）为 `(-79.840415955,8.642099380,64.264129639)`；两者
+  right/up/forward basis **逐位相同**，仅 position 差 `|δ|=0.11544286 m`，相机系
+  `forward=0.11543272 m`（几乎纯 dolly）。
+- 用 state basis 原样重投 draw1147 的 block133 chunk7 poly78，边距为
+  **−1.087287 px**（bary w1=−0.0058366）；引擎当前 view_projection 实测 TSV 为
+  −1.103251 px；6 元组 yaw/pitch/look_at 重建贡献仅 −0.0123 px，FOV 舍入
+  −0.000033 px，位置量化 0。用 gstate position 重投边距 **+3.423488 px**，
+  与 journal 自身 +3.423507 px 差 2e-5 px；仅拟合 journal 3 顶点的 camera 平移与
+  `gstate − state` 差 1.5e-6 m、残差 RMS 4.02e-5 px。**1px 边界来自 camera
+  position 时序差，不是 6 元组重建或裁剪/主点。**
+- 已改 `configs/state_bridge_grid.yaml:35` `debug.countdown_camera` position 为
+  gstate 值（basis/yaw/pitch/fov 不动）；旧 full-dump 相机被本次替换。
+  实测 journal frame1455 与 gstate_frame1435 的 frame/tick 因果仍 **UNKNOWN**
+  （不同 dump 的 frame 编号与 viewport 不同），只陈述数值精确对应事实。
+- 真实引擎 4K RVX：**252 both / 0 engine_only / 0 journal_only / 36 neither**，
+  agreement **1.000000**；z mean .001067 / max .009587，rhw mean .001334 /
+  max .011984（尚未含本轮标线/remap）。
+- 精确证据：`build/recon/agent_round309/one_px_report.md`、`pose_quant.{py,json,log}`。
+
+### 2. FRD texture-field 统一重映射（不是 polygon/chunk/texflag 条件）
+
+`TR0` FSH 中 `misc[0]==64` 且 text attachment `"d>"` 的 4 个条目
+**77 MU11 / 127 SS50 / 128 SS80 / 131 SSMX** 不进入 FRD texture index 空间。
+普通 block polygon 的内容索引统一为：
+
+```
+content = raw + count(skip in {77,127,128,131} with skip <= raw)
+```
+
+这解释了 MU11→OVR1(77→78)、OVR3→OVR4(80→81)、RCS5→RN01(86→87)、
+SHDB→SHDD(113→114)、SHDN→SN05(121→122)、SN05→SN5A(122→123)、
+STBK→STRF(132→136)、STR2→TRB1(134→138)、STRF→TRB3(136→140)、
+TRF object 140/141→144/145、raw151→ZR05(155)。
+所有干净普通 polygon journal draws 交叉验证 **1055/1057** 通过；仅 2 个
+FLG1 raw59 + animflags43→FLG3(61) 走未建模的贴图动画路径，记 UNKNOWN。
+251 个 top 点中只做 remap：110 原本同名、119 由规则解决、18 为标线、4 为
+几何/顺序残差。细节：`build/recon/agent_round309/variants_report.md`。
+
+已落地：
+
+- `crates/nfs4-assets/src/frd.rs::frd_texture_to_content_index`（常量拷贝自
+  `nfs4-engine/retail_variant.rs`，engine 用 `pub use` 复用，避免两套规则）；
+  `crates/nfs4-assets/src/track.rs:emit_polygon` 使用内容索引（raw 151→ZR05 等）。
+- **raw147 的旧结论纠正**：raw147 经 remap 是 content151 ZR01，旧引擎把 raw
+  字段直接当 FSH 索引错称为 WEL4。pairfinal journal 对 raw147 的 2,584 个
+  静态 coarse road polygon **0 个 static draw**（ZR01 只由 `retail_road` 的
+  160 procedural half-quads 提交），故 `emit_polygon` 显式跳过 raw147，保留
+  procedural ZR01。静态 TRB/TRF 内容不再是 generic foliage billboard（仅
+  保留 step8/9 的 `object_billboard` TRF 对象路径）；`flush_batches` 不再
+  按名字丢弃 TRB/TRF，改为正常按数值 cull。
+
+### 3. 运行期 procedural 标线 slot1 / slot7 / slot11
+
+`crates/nfs4-engine/src/retail_markings.rs`（4 tests）+ `lib.rs` 接线：
+
+- **slot1**（16×16 黄/alpha）：左右边线，164 scene draws = 82 quads ×2；
+  lat `±4.61438 .. ±(4.61438+0.5*|VRoad.right|)`，即条带宽≈0.493 m =
+  0.5×未归一化 right 长度，不是固定0.5m；横向仍为 chord 水平垂线。
+- **slot7**（16×16 白虚线/alpha）：中心带，82 draws；lat `0..+0.5*|right|`。
+- 二者 far row t≈0.5724、near row t≈0.4660（最小二乘 base t=.51925/
+  delta=.0532，952 clean顶点 RMS 3.47 cm）；对引擎近似行 lift **+0.0038 m**；
+  UV 每 quad 局部0..1；顶点序 far-inner/far-outer/near-outer/near-inner，
+  indices `[0,1,2,0,2,3]`；覆盖窗口82 quads=`1065..=1086,0..=59`（比 ZR01 多
+  quad59）。无 key24 depth bias；state28/29/63 除 key1 外相同（key10=2）。
+- **slot11**（64×64 暗 alpha）：不是车道线；6 个 full-half-road shadow strips：
+  右半 quad1067..1069（对手1 node1068）、左半1070..1072（对手2 node1071），
+  同行网格、lift+0.0707、tiled UV；另有5个车底2m宽影未恢复，未生成（不影响
+  4个 grid top点）。顶点色 `0x6fffffff`。
+- slot1/7/11 **不匹配任何 FSH/QFS**（扫描全部331 QFS+5 FSH、327个16×16 entry
+  MAD<20命中0），是运行期生成纹理。`retail_markings::textures()` 用 journal
+  像素精确 RLE 重建 RGBA（FNV 与 manifest逐项相等），batch key 为
+  `slot1/slot7/slot11`，在 engine 纹理表内上传；state 无 depth bias，共有
+  alpha blend key10=2。
+
+标线落地后（在 gstate camera 下）真实引擎：interior 252/0/0/36、agreement 1.0，
+z mean **0.000942** / max **0.007888**，rhw mean **0.001177** / max **0.009861**；
+ZR01→192=84、slot1→1=8、slot7→7=5、slot11→11=4（18 个 marking top 点17个正确）。
+
+### 4. Round 309 最终真实引擎对账（含 remap + markings）
+
+| 指标（interior 288） | Round 308 | Round 309 final |
+|---|---:|---:|
+| both / engine_only / journal_only / neither | 251 / 0 / 1 / 36 | **252 / 0 / 0 / 36** |
+| coverage agreement | 0.996528 | **1.000000** |
+| both z mean / max | 0.001030 / 0.009883 | **0.000942 / 0.007888** |
+| both rhw mean / max | 0.001288 / 0.012354 | **0.001177 / 0.009861** |
+| top texture pair 正确 | 较多相邻错配 | **246 / 252** |
+
+**仍剩的 6/252 个 top texture 配对**（均非缺覆盖）：
+
+1. `TRB1→journal181` 2点、`TRB3→journal180` 1点：journal slots181/180 内容
+   为 TRB3/TRB2，engine 顶层选错（几何重叠 z-order / LOD，未靠 z bias 调参）。
+2. `ZR01→journal158` 1点：engine procedural ZR01 比 journal SHDD 顶层近，
+   overlap/层选择残差（坐标3760,1311.43）。
+3. `ZR01→journal7` 1点、`slot1→journal192` 1点：marking 行重采样近似
+   （远/近 row t 与真实 ZR01 行有 cm 级残差，靠相机时放大成近裁剪边界
+   错位）；max z=.007888 来自底行 slot1 行 lift 近似，不是参数搜索。
+
+state 方面：journal 251 个 top 点 key1 全部=`0x1000|(slot+1)`；其余 top state
+恒定（key3=0xffa0a0c8,15=0xff9696c8,2=0,4=1,6=1,7=1,10=2,13=0,14=255,21=1,
+104=0,706=1）；key106 在233个FSH-content点=1、18个标线点=0。Engine scene
+loop 尚未 per-batch set key1/106（key3/15不是差异）。这是下一项 Vulkan 实际
+帧之前必须补的 state 数值差异。
+
+### 5. 门禁与剩余
+
+- `scripts/check_stage4_rvx.sh` + `stage4_numeric_gate.py` 阈值更新为
+  interior both≥252、engine_only=0、journal_only≤0、agreement≥1.0、
+  z mean≤.0011/max≤.010、rhw mean≤.00140/max≤.0125、matched==both、
+  z=0.8*rhw 一致≤5e-6；当前 **22/22 PASS**。无图片输入/通过条件。
+- 仍需闭环：6 个 top pair（TRB z-order/标记行近似）；state key1/106 per-batch；
+  精确 retail row resampling 公式（RMS 3.5cm）；最后才做同帧 Vulkan present 图
+  最终对照。在此之前 **阶段4 partial / 未过门，阶段5 保持关闭**。

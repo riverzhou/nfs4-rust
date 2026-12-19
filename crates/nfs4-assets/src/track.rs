@@ -466,10 +466,11 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         use std::collections::HashMap;
         let mut merged: HashMap<(u32, i32, i32, i32), TrackBatch> = HashMap::new();
         for b in batches {
-            let keep_separate = texture_names
-                .get(b.texture as usize)
-                .map(|n| n.starts_with("TRB") || n.starts_with("TRF"))
-                .unwrap_or(false);
+            // Round 309: content-correct TRB/TRF polygons are no longer special
+            // "skip" batches; merge them into the same 250 m cells as every
+            // other static polygon (the old separate-per-block rule exposed
+            // extra near-CPU geometry not submitted by the journal frame).
+            let keep_separate = false;
             if keep_separate {
                 merged.insert(
                     (
@@ -793,13 +794,11 @@ fn flush_batches(
         }
         // SHD* are baked shadow polygons; drawing them opaque produced black
         // holes. Skip them until a proper multiply/soft-shadow path exists.
-        // TRB*/TRF* are long forest-backdrop planes; with our tiling they read
-        // as flat green walls, so skip them unless explicitly requested.
-        if (name.starts_with("TRB") || name.starts_with("TRF"))
-            && std::env::var("NFS4_BACKDROP").is_err()
-        {
-            continue;
-        }
+        // Round 309: TRB*/TRF* were previously skipped as "backdrop planes",
+        // but the numeric FRD texture remap (`frd_texture_to_content_index`)
+        // shows journal-visible content TRB1..4/TRF1..2 on static polygons
+        // (e.g. draws 1678/1682 at interior grid points). Do not drop them
+        // here; visibility is decided by the normal cull rules.
         if let Ok(skip) = std::env::var("NFS4_BACKDROP_SKIP") {
             if skip.split(',').any(|p| !p.is_empty() && name.starts_with(p.trim())) {
                 continue;
@@ -879,9 +878,18 @@ fn emit_polygon(
         // suppresses the tf16 subset while keeping other chunk7 geometry.
         return;
     }
+    // Raw field 147 resolves (after the four skipped FSH entries) to FSH151
+    // ZR01. It is the batch of 2,584 coarse FRD road polygons; the pairfinal
+    // journal submits zero draws for them and instead draws the procedural
+    // ZR01 half-quads rebuilt in `retail_road`. Keeping both would add a
+    // nearer static surface over the verified procedural rows (Round 309).
+    if !poly.is_lane() && poly.texture_index() == 147 {
+        return;
+    }
     if src_tag == 7 && std::env::var("NFS4_SKIP_CHUNK7_WALLS").is_ok() {
+        let content = frd::frd_texture_to_content_index(poly.texture_index());
         let n = texture_names
-            .get(poly.texture_index() as usize)
+            .get(content as usize)
             .map(String::as_str)
             .unwrap_or("");
         // Diagnostic: drop only the opaque wall layers (MU11/OVR2) of chunk7,
@@ -922,8 +930,13 @@ fn emit_polygon(
         [v[0] + offset[0], v[1] + offset[1], v[2] + offset[2]]
     };
     let (p0, p1, p2) = (p(idx[0]), p(idx[1]), p(idx[2]));
+    // Raw FRD texture fields skip the four FSH `misc[0]==64 / "d>"` entries.
+    // Numerical proof: Round-309 `variants_report.md` / `retail_variant.rs`
+    // (1,055/1,057 clean ordinary-polygon draws; the two exceptions are an
+    // animated FLG1 path not modelled here).
+    let content_index = frd::frd_texture_to_content_index(poly.texture_index());
     let tex_name = texture_names
-        .get(poly.texture_index() as usize)
+        .get(content_index as usize)
         .map(String::as_str)
         .unwrap_or("");
     // Debug: force one ZR texture on every road surface (e.g. ZR21) to study
@@ -938,10 +951,10 @@ fn emit_polygon(
             None
         }
     });
-    let mut tex_index = road_override.unwrap_or(poly.texture_index());
+    let mut tex_index = road_override.unwrap_or(content_index);
     let ovr1_mode = std::env::var("NFS4_OVR1_ON_MU11_TF16").unwrap_or_default();
     if !ovr1_mode.is_empty()
-        && poly.texture_index() == 77
+        && content_index == 78
         && (ovr1_mode == "all" || poly.texflags & 16 != 0)
     {
         // Diagnostic: journal texture122 content matches FSH78 OVR1, and
@@ -1063,7 +1076,17 @@ fn emit_polygon(
     }
     // Lifting these limits changes nothing measurable (2.9 percent foliage either
     // way), so the 66 cards they reject are not what the reference's treeline is.
-    let billboard = if quad && is_foliage(tex_name) && card_w <= 14.0 && card_h <= 18.0 {
+    // Content-correct TRB/TRF static backdrop polygons are large world-space
+    // sheets (journal-visible TRB1/TRB3); only chunk-2 XObj TRF cards are
+    // billboards (handled in `emit_trf_object_billboard`). Do not rotate the
+    // static TRB/TRF polygons as generic foliage cards.
+    let billboard = if quad
+        && is_foliage(tex_name)
+        && !tex_name.starts_with("TRB")
+        && !tex_name.starts_with("TRF")
+        && card_w <= 14.0
+        && card_h <= 18.0
+    {
         let n = 4usize;
         let center = corners[..n].iter().fold([0.0f32; 3], |mut a, p| {
             a[0] += p[0] / n as f32;

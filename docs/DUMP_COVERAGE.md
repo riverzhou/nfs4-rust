@@ -682,3 +682,56 @@ TR.FRD 镜像，并导出独立 JSON + BIN + 20 条数值不变量：
   7,304,482 B**（上轮 260 artifacts / 6,502,180 B；新增 5 个 VRoad 产物）。
 - 结论：VRoad 源数据/解析链已 byte-exact，不是 ZR01 几何残差来源；尚未定位的是
   消费该表生成 procedural road ribbon 的原版生成器（见 STAGE3_COUNTDOWN Round308）。
+
+## 阶段 1：VRoad 尾部 28 B 字段解码（Round 309，基于 Round 308 的 84 B 记录）
+
+本轮用反编译读者 + pairfinal/其它打包文件数值把 Round 308 的 `+56..+83` 未知字节
+尽量落成字段（`docs/memory_symbols.yaml` 新增 `layouts.VRoad`，stride 84、16 字段；
+没有新 instance kind，故 `state.json` 不变）。工具
+`tools/memory_recon/dump_vroad_tail.py` 重读 dump/round308 BIN 并写
+`build/recon/extracted/pairfinal_phase1/vroad_tail/{tail.json, invariants.json,
+sha256.json, SHA256SUMS}`；**27/27 invariants PASS**，round308 的 20/20 仍 PASS。
+
+| offset | 字段 | 数值（HILLS 1087 条） | 反编译依据 |
+|---:|---|---|---|
+| +56 | `left_lane_width` f32 | {4.0:783, 7.0:265, 5.0:15, 6.0:15, 4.5:2, 3.0:5, 2.0:2} | `sub_41CCE0` 把横向偏移换 lane index：宽 w 时 `v7=(int)((a2+0.5w)*(4/(int)(4w)))+6`；`sub_41AD10/418740/418FE0` 用 lane 中心 `(k-6.5)w`、wall 边界 `+48 - 68*56` |
+| +60 | `right_lane_width` f32 | {4.0:774, 6.0:227, 7.0:41, 3.0:26, 5.0:15, 4.5:2, 2.0:2} | 同上右支 `v7=(int)((a2-0.5w)*(4/(int)(4w)))+7`；边界 `+52 - 72*60` |
+| +64 | `mirror_nodes_packed` 低 i16 `mirror_node_a` | HILLS 全 −1 | `sub_43B500`：camera copy 字段 `+0xC4 == 2` 时读 i16(+64)，≥0 则 early-return（`==8` 用高 i16 +66） |
+| +66 | 高 i16 `mirror_node_b` | HILLS 全 −1 | 同上；全 29 个 `TR*.FRD` 中非负值 82(+64)/114(+66) 个，**全部** `0<=v<nv` 且 `v[v[i]]==i`（镜像区间，如 COUNTRY 450↔517） |
+| +68 | `left_lane_count` u32 | {1:1052, 2:35} | 边界 `[6-68, 7+72]`（`sub_403C50/418F60/41A290/4041E0/404120`）、target clamp `[7-68, 6+72]`（`sub_411B30`）、lane 中心 `(68-0.5)*56`（`418740`）、边界 `48-68*56`（`418FE0`）；全 29 文件值域 0..4 |
+| +72 | `right_lane_count` u32 | {1:819, 2:268} | 同上右支；全 29 文件值域 1..4 |
+| +76 | `lane_mask` u32 | 22 distinct；bits 1..13；27 个 hole; all 1087 ⊇ `[7-68,6+72]`，441 个 == `[6-68,7+72]` | `sub_41CC80/41CC00` 由 `racer+0x5C4±1` 造 `1<<(14-lane)`（lane 0..13）；`sub_41DE40` 看 set-bit 是否空洞；`sub_43E2A0(unsigned short)` 看非连续；`sub_419D10` 逐 lane 打分。其它轨道 bit15..31 是 16-bit mask 的符号扩展 |
+| +80 | `left_roof_zone` u8 | {2:39, 3:154, 4:634, 5:260} | `sub_4399D0`：`dot(right, point-ref_pt)<=0` 的左侧看 `+80==2`；`sub_439AB0` 包装；`sub_43B390` 用 `HEIGHTS.SIM[node]=7.692307949` 作高度 cap 而非 25/125；`sub_417260/448E60` 乘 0.5；`sub_41BD90` 置 bit2 |
+| +81 | `right_roof_zone` u8 | {2:41, 3:157, 4:770, 5:119} | `sub_4399D0` 另一侧分支，同样仅 `==2` 为真 |
+| +82 / +83 | `surface_id_a` / `surface_id_b` u8 | 两者均为 {0:756, 1:118, 2:172, 4:41}（1087/1087 相等） | `sub_42E5A0`：lane≤7→+82，lane>7→+83（track 12/16 的窗口用 >5），否则 max；传给 `sub_42E680` 查 per-track 表 `off_5AECB8[track]`（HILLS → 0x5AEC98 = [13,15,20,30,40,55,70,0]）并切 `dword_9E7F94` |
+
+- `+80/+81` 的 “roof zone” 是推断名（只有值 2 被代码判真）；`+82/+83` 的
+  “surface id” 也是由 per-track 表的使用方式推断，二者在 YAML 中标 `inferred`。
+  `+56/+60/+68/+72/+76` 有公式/索引范围直接支撑，标 `verified`。
+- **SPD 交叉**：`dword_7C4CF0=0` → `sub_41C4C0` 选 `spdFA.bin`；运行态缓冲
+  `dword_5CD090=0x92D4788` 长 5979 B **逐字节等于** `SPDFA.BIN`
+  （SHA-256 `c6a4fe84b8b3bf86155042c06be56416a1dbbd372aa33c6f03705ca6fee10831`），
+  三段偏移 544 / 1631 / 4×1087 与 `sub_41C360` 的
+  `v5 = 5*n + (n+1)/2` 完全一致。`sub_41C550(node)` 的 target-lane 高 nibble
+  （1087 个全非 0：{6:492, 7:446, 8:106, 5:24, 4:13, 9:6}）**1087/1087** 都在
+  VRoad `lane_mask` 里有对应 bit，且 **1087/1087** 落在 `[6-L, 7+R]` 内
+  （`[7-L, 6+R]` 只有 1018/1087 → 说明 `[6-L,7+R]` 是 lane 号有效域）。
+- `HEIGHTS.SIM`（f32[1087], 4348 B, SHA `0fbc2937…`）再次确认等于 `dword_65A9CC`
+  → `0x05BADA50` 的运行态数组；`sub_439C10` 载入。
+- 跨轨道调查：29 个 `TR*.FRD` 共 **32,090** 条 VRoad；`+56/+60` 13/11 distinct
+  （0..10 m），`+68` {0..4}、`+72` {1..4}，`+76` 156 distinct，`+80..83` 各 6/6/7/7 个
+  值（0..6）。没有一条 VRoad 写入指令（只有 loader 把 `dword_64F1A4` 设为镜像指针
+  `sub_4327B0:33`）；运行态数组 = 文件原字节。
+- 复算：`python tools/memory_recon/dump_vroad_tail.py build/rdc/pairfinal.full.bin`
+  → 27/27 PASS；`python tools/memory_recon/dump_vroad.py build/rdc/pairfinal.full.bin`
+  → 20/20 PASS。（`docs/memory_symbols.yaml` 的 VRoad layout 为 append-only 新增，
+  不改变现有 state golden。）
+
+### Round 309 集成结果
+
+`scripts/extract_memory_dump.sh` 已自动调用 `dump_vroad_tail.py`（输出
+`vroad_tail/{tail.json,invariants.json,sha256.json,SHA256SUMS}`），manifest 断言
+`passed==27 && failed==0`。重跑结果 **269 artifacts / 7,349,103 B**（Round 308：
+265 / 7,304,482；新增 4 个 tail 产物）。`vroad` 20/20 与 `vroad_tail` 27/27
+invariants 同时通过；`cargo test -p nfs4-memory` 25 passed，
+`cargo test -p nfs4-assets` 26 passed。

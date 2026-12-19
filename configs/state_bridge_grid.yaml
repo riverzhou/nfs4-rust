@@ -29,10 +29,14 @@ render:
   fog_density: 0.0039215686
 debug:
   skip_countdown: false
-  # pairfinal CameraPose[0] (docs/data/pairfinal_state.json, gstate frame1435):
-  # pos, yaw=atan2(forward.x,-forward.z), pitch=asin(forward.y), fov_deg.
+  # Journal-frame CameraPose[0] from docs/data/gstate_frame1435_state.json (sim_tick
+  # 452): pos, yaw=atan2(forward.x,-forward.z), pitch=asin(forward.y), fov_deg.
+  # Round 309: pairfinal_state.json (sim_tick 559) is a later full-dump camera
+  # position (+0.11544 m along forward); it put the OVR1 boundary point 1.09px
+  # outside. The gstate pose projects journal draw1147 to +3.42349 px inside
+  # (journal itself +3.42351), giving interior coverage 252/252 (agreement 1.0).
   # Memory-derived oracle override for countdown alignment; keeps the race running.
-  countdown_camera: [-79.74755096, 8.62852478, 64.19690704,
+  countdown_camera: [-79.84041595458984, 8.642099380493164, 64.26412963867188,
                      0.94432752, -0.12649675, 73.47985]
   # NFS4GST1 frame1435: racer1..7 arc positions (nearest spline node) are
   # 4929.29, 4943.13, 4956.98, 4970.82, 4984.67, 4998.51, 5013.08; the player's

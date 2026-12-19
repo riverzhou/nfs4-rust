@@ -18,6 +18,7 @@ pub mod retail_math;
 pub mod retail_misc;
 pub mod retail_counter;
 pub mod retail_getters;
+pub mod retail_markings;
 pub mod retail_state_ops;
 pub mod retail_state_ops2;
 pub mod retail_state_ops3;
@@ -184,7 +185,11 @@ pub mod retail_align_batch163;
 pub mod retail_align_batch164;
 pub mod retail_align_batch165;
 pub mod retail_align_batch166;
+pub mod retail_align_batch167;
+pub mod retail_align_batch168;
+pub mod retail_align_batch169;
 pub mod retail_table;
+pub mod retail_variant;
 pub mod retail_road;
 pub mod scene;
 pub mod sky;
@@ -4328,6 +4333,17 @@ impl Engine {
             assets.fsh.len()
         );
 
+        // Round 309: journal slots 1/7/11 are runtime-generated marking
+        // textures (no FSH match); rebuild them from the journal pixel RLE.
+        for t in retail_markings::textures() {
+            match self.thrash.alloc_texture(t.width, t.height, &t.rgba) {
+                Ok(tex) => {
+                    textures.insert(t.key.to_string(), tex);
+                }
+                Err(e) => log::warn!("retail marking texture {} upload failed: {e}", t.key),
+            }
+        }
+
         if self.glow_texture.is_none() {
             if let Ok(bytes) = data.read("DATA/FEART/MMNU.QFS") {
                 if let Ok(raw) = nfs4_vfs::decompress_qfs(&bytes) {
@@ -4512,7 +4528,9 @@ impl Engine {
                     }
                 }
             }
-            add_road_markings(&mut marks, &assets.vroad, &road_pts, min_arc, max_arc);
+            let (edge_layer, center_layer) = retail_markings::build_lines(&assets.vroad);
+            add_marking_layer(&mut marks, &edge_layer, retail_markings::EDGE_TEXTURE);
+            add_marking_layer(&mut marks, &center_layer, retail_markings::CENTER_TEXTURE);
             if let Some(idx) = assets
                 .fsh
                 .images
@@ -8806,6 +8824,7 @@ impl Engine {
         log::info!(
             "spawned car {name}: {added} triangles, {verts} verts at {position:?} yaw {yaw:.3}"
         );
+        self.install_retail_shadows();
         Ok(())
     }
 
@@ -9425,6 +9444,46 @@ impl Engine {
                 self.camera.position
             );
         }
+    }
+
+    /// Round 309: the slot-11 dark shadow strips of the two nearest opponents
+    /// are full half-road quads around their VRoad road node (journal: nodes
+    /// 1068 and 1071 -> 3 quads each on the side of their lane).  Called after
+    /// `spawn_car_at_start` has populated `self.rivals`; rebuilds by removing
+    /// the old batch first.
+    fn install_retail_shadows(&mut self) {
+        self.scene.batches.retain(|b| b.texture != retail_markings::SHADOW_TEXTURE);
+        let Some(sp) = self.spline.clone() else { return };
+        let mut nodes = Vec::new();
+        let mut lanes = Vec::new();
+        for r in self.rivals.iter().take(2) {
+            let mut best = 0usize;
+            let mut best_d = f32::MAX;
+            for (i, a) in sp.arc.iter().enumerate() {
+                let d = (a - r.s).abs();
+                if d < best_d {
+                    best_d = d;
+                    best = i;
+                }
+            }
+            nodes.push(best);
+            lanes.push(r.lane);
+        }
+        if nodes.is_empty() {
+            return;
+        }
+        // build_shadow_strips only needs the ref points for its row geometry.
+        let vr: Vec<nfs4_assets::frd::VRoad> = sp
+            .pts
+            .iter()
+            .map(|(p, _, _)| nfs4_assets::frd::VRoad {
+                ref_pt: p.to_array(),
+                ..Default::default()
+            })
+            .collect();
+        let layer = retail_markings::build_shadow_strips(&vr, &nodes, &lanes);
+        log::info!("retail shadow strips: +{} verts (nodes {:?})", layer.vertices.len(), nodes);
+        add_marking_layer(&mut self.scene, &layer, retail_markings::SHADOW_TEXTURE);
     }
 
     pub fn set_camera_pose(&mut self, position: glam::Vec3, yaw: f32, pitch: f32, fov_deg: f32) {
@@ -10284,6 +10343,49 @@ fn add_road_surface(
         lod: 0,
         overlay: false,
         no_cull: false,
+        object_billboard: false,
+    });
+}
+
+/// Convert one pure `retail_markings` layer into engine vertices / a batch.
+/// No depth bias (journal marking states have no state 24); alpha blend comes
+/// from the shared THRASH state (state 10 = 2 for slots 1/7/11).
+fn add_marking_layer(mesh: &mut Mesh, layer: &retail_markings::MarkingLayer, texture: &str) {
+    if layer.indices.is_empty() {
+        return;
+    }
+    let base = mesh.vertices.len() as u32;
+    for v in &layer.vertices {
+        mesh.vertices.push(SceneVertex {
+            position: glam::Vec3::from_array(v.position),
+            normal: glam::Vec3::Y,
+            uv: v.uv,
+            color: v.color,
+            billboard: None,
+            unlit: false,
+        });
+    }
+    let indices: Vec<u32> = layer.indices.iter().map(|i| i + base).collect();
+    let mut center = glam::Vec3::ZERO;
+    let mut n = 0.0f32;
+    for i in indices.iter().step_by(97) {
+        if let Some(v) = mesh.vertices.get(*i as usize) {
+            center += v.position;
+            n += 1.0;
+        }
+    }
+    if n > 0.0 {
+        center /= n;
+    }
+    mesh.batches.push(Batch {
+        texture: texture.to_string(),
+        indices,
+        decal: false,
+        alpha_test: false,
+        center,
+        lod: 0,
+        overlay: false,
+        no_cull: true,
         object_billboard: false,
     });
 }

@@ -22,6 +22,20 @@ pub const TRACK_BLOCK_HEADER_SIZE: usize = 1512;
 pub const POLYGON_SIZE: usize = 13;
 pub const XOBJ_HEADER_SIZE: usize = 52;
 
+/// FSH directory entries with `misc[0] == 64` and the `"d>"` text attachment.
+/// The retail FRD texture field skips these four entries when addressing the
+/// loaded TR0 FSH content (Round-309 journal/FRD numeric audit).
+pub const FRD_TEXTURE_SKIPS: [u32; 4] = [77, 127, 128, 131];
+
+/// Resolve the 11-bit FRD polygon texture field to the loaded FSH content index:
+/// `raw + count(skip <= raw)` for the four skipped content entries.
+pub fn frd_texture_to_content_index(raw: u32) -> u32 {
+    raw + FRD_TEXTURE_SKIPS
+        .iter()
+        .filter(|&&skip| skip <= raw)
+        .count() as u32
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VRoad {
     pub ref_pt: [f32; 3],

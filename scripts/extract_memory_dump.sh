@@ -26,6 +26,8 @@ cargo run -q -p nfs4-tools --bin dump_overview -- "$DUMP" --out "$OUT/overview.j
 cargo run -q -p nfs4-tools --bin dump_state -- "$DUMP" --out "$OUT/state.json"
 python tools/memory_recon/dump_vroad.py "$DUMP" --state "$OUT/state.json" \
   --out-dir "$OUT/vroad" >/dev/null
+python tools/memory_recon/dump_vroad_tail.py "$DUMP" --vroad-dir "$OUT/vroad" \
+  --out-dir "$OUT/vroad_tail" --state "$OUT/state.json" >/dev/null
 cargo run -q -p nfs4-tools --bin journal_extract -- "$DUMP" --out-dir "$OUT/journal"
 python tools/memory_recon/journal_drawlist.py "$OUT/journal" >/dev/null
 python tools/memory_recon/journal_sky_plan.py "$OUT/journal" >/dev/null
@@ -75,6 +77,7 @@ rng = load("rng.json")
 inputs = load("input.json")
 threads = load("threads.json")
 vroad = load("vroad/vroad.json")
+vroad_tail = load("vroad_tail/invariants.json")
 
 files = []
 for root, _, names in os.walk(out):
@@ -145,6 +148,7 @@ assert vroad["invariant_summary"]["failed"] == 0, vroad["invariant_summary"]
 assert vroad["hashes"]["vroad_bin_sha256"] == (
     "ce916c26ab03a284549e817ed9d960c2d850bf0d3ce0c7e2525ebf00a1204212"
 )
+assert vroad_tail["passed"] == 27 and vroad_tail["failed"] == 0, vroad_tail
 
 manifest = {
     "schema": 1,
@@ -181,6 +185,7 @@ manifest = {
         "thread_stack_bytes": threads["stack_bytes_in_dump"],
         "vroad_records": len(vroad["records"]),
         "vroad_invariants_passed": vroad["invariant_summary"]["passed"],
+        "vroad_tail_invariants_passed": vroad_tail["passed"],
     },
     "artifacts": files,
     "total_artifact_bytes": sum(f["bytes"] for f in files),

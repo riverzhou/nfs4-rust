@@ -2,23 +2,23 @@
 """Stage-4 RVX numeric regression gate (memory-derived numbers only, no images).
 
 Reads the JSON reports produced by rvx_compare.py and rvx_rhw_compare.py and
-asserts the Round-308 memory-camera / retail-depth baseline on the 24x14 grid
+asserts the Round-309 journal-frame-camera / retail-depth baseline on the 24x14 grid
 over the interior band y=[120,2040) (scene draws 100..6988):
 
   rvx_compare.py (topmost screen-linear z):
-    engine_only == 0, both >= 251, journal_only <= 1
-    coverage_agreement >= 0.996528
-    interior z |diff| mean <= 0.0012, max <= 0.0110
+    engine_only == 0, both >= 252, journal_only <= 0
+    coverage_agreement >= 1.000000
+    interior z |diff| mean <= 0.0011, max <= 0.0100
   rvx_rhw_compare.py (screen-linear rhw of the same top hits):
-    both >= 251, matched == both (no skipped top hits)
-    rhw |diff| mean <= 0.00145, max <= 0.0135
-    retail-mapped z = 0.8*rhw mean <= 0.0012, max <= 0.0110
+    both >= 252, matched == both (no skipped top hits)
+    rhw |diff| mean <= 0.00140, max <= 0.0125
+    retail-mapped z = 0.8*rhw mean <= 0.0011, max <= 0.0100
   cross-check: rvx_compare interior z equals the 0.8*rhw-mapped z.
 
-Round-308 measured baseline (engine 4K dump, NFS4_RETAIL_DEPTH=1):
-  both=251 journal_only=1 engine_only=0 neither=36 agreement=0.996528
-  z mean=0.001030 max=0.009883
-  rhw mean=0.001288 max=0.012354 (matched=251)
+Round-309 measured baseline (engine 4K dump, NFS4_RETAIL_DEPTH=1, gstate camera):
+  both=252 journal_only=0 engine_only=0 neither=36 agreement=1.000000
+  z mean=0.001067 max=0.009587
+  rhw mean=0.001334 max=0.011984 (matched=252)
 
 The residual is one 1-px boundary/camera-pose point (400,385.71) plus 18
 top-texture variant pairs still being aligned; tighten again when closed.
@@ -35,16 +35,16 @@ EXPECTED_HEIGHT = 2160
 
 THRESHOLDS = {
     "interior_engine_only_max": 0,
-    "interior_both_min": 251,
-    "interior_journal_only_max": 1,
-    "interior_agreement_min": 0.996528,
-    "interior_z_mean_max": 0.0012,
-    "interior_z_max_max": 0.0110,
-    "rhw_both_min": 251,
-    "rhw_mean_max": 0.00145,
-    "rhw_max_max": 0.0135,
-    "z_retail_mean_max": 0.0012,
-    "z_retail_max_max": 0.0110,
+    "interior_both_min": 252,
+    "interior_journal_only_max": 0,
+    "interior_agreement_min": 1.0,
+    "interior_z_mean_max": 0.0011,
+    "interior_z_max_max": 0.0100,
+    "rhw_both_min": 252,
+    "rhw_mean_max": 0.00140,
+    "rhw_max_max": 0.0125,
+    "z_retail_mean_max": 0.0011,
+    "z_retail_max_max": 0.0100,
     "z_consistency_tol": 5e-6,
 }
 

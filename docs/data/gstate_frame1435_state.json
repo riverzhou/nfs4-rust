@@ -929,6 +929,8 @@
           8.173211097717285,
           65.01934814453125
         ],
+        "road_surface_code": 1,
+        "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1137,6 +1139,8 @@
           6.485560894012451,
           52.90006637573242
         ],
+        "road_surface_code": 1,
+        "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1345,6 +1349,8 @@
           4.884837627410889,
           48.83525466918945
         ],
+        "road_surface_code": 1,
+        "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1553,6 +1559,8 @@
           3.3783557415008545,
           36.68711471557617
         ],
+        "road_surface_code": 1,
+        "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1761,6 +1769,8 @@
           2.2498762607574463,
           32.538604736328125
         ],
+        "road_surface_code": 1,
+        "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -1969,6 +1979,8 @@
           1.469494104385376,
           20.188810348510742
         ],
+        "road_surface_code": 1,
+        "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -2177,6 +2189,8 @@
           0.8832640647888184,
           15.677414894104004
         ],
+        "road_surface_code": 1,
+        "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
@@ -2385,6 +2399,8 @@
           0.4813837707042694,
           2.569878339767456
         ],
+        "road_surface_code": 1,
+        "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,

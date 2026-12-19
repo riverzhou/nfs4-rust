@@ -1012,6 +1012,20 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_road_surface_fields_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        for r in &racers {
+            let raw = r["road_surface_raw"].as_u64().unwrap();
+            let code = r["road_surface_code"].as_u64().unwrap();
+            assert_eq!(raw, 1);
+            assert_eq!(code, 1);
+            assert_eq!(code, raw & 0x1F);
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

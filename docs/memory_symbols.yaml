@@ -870,6 +870,20 @@ layouts:
         confidence: verified
         evidence: "sub_44E150 (per-racer road-progress task) at lines 15-16 sets v2=sub_4F67D0(racer) and writes v2 to racer+2072 (=0x818); sub_4F67D0 IDA disasm 0x4F67FB..0x4F683A loads VRoad[road_node].refpoint, forms (racer position +0x08 - refpoint) in var_24 and calls sub_5470C0 with EAX=racer+0xA4 (road_frame_right) and EDX=&var_24, returning dot(position-refpoint, road_frame_right); pairfinal racer0=-2.4987347, racer1=2.4314799 (signs alternate left/right of road reference along grid slots); sub_44E150 further consumes v2 for +1476=sub_41CCE0(road_node,v2) and +520=(int)(v2*dbl_5933AD); snapshot value lags by <=0.009 from dot(current position-ref, current road_frame_right) for moving racers"
 
+      - name: road_surface_raw
+        offset: 0x1D4
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4310 (road_zone_update_function, scheduler A prio 6) lines 24-28: if *(DWORD*)(racer+0x138)!=0 then v1=*(BYTE*)(*(DWORD*)(racer+0x13C)+8) else v1=1; *(DWORD*)(racer+0x1D4)=v1; result=v1&0x1F; *(DWORD*)(racer+0x1D8)=result. So +0x1D4 is the raw surface byte at offset +8 of the hit polygon record (road_query_polygon_ptr); when the query pointer is null the code substitutes 1. All observed samples (5 dumps x 8 racers) are 1, but the writer reads the polygon surface byte and can produce other 0..255 values"
+
+      - name: road_surface_code
+        offset: 0x1D8
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4310 lines 27-29 writes *(DWORD*)(racer+0x1D8) = *(DWORD*)(racer+0x1D4) & 0x1F (5-bit surface code, 0..31). Readers: sub_4FF6B0 uses *(DWORD*)(a1+472) as fallback surface index into dword_5C0820 grip table when no per-wheel query context; sub_4F4D90 likewise reads *(DWORD*)(a1+472) for default surface; many surface/threshold functions read the 5-bit value. pairfinal racer0..7=1; matches road_surface_raw & 0x1F"
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

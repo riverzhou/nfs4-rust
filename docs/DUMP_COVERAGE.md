@@ -1174,3 +1174,29 @@ unaligned 4 B）。两份 golden 再生并通过 `--check`；`cargo test -p nfs4
 extraction refresh **269 artifacts / 7,387,560 B**（state +1392 B）；余额 BIN
 `build/recon/agent_round343/racer_remaining_unknown.bin`（NFS4RUC2，17,376 B，
 SHA f07c160c…），报告 `build/recon/agent_round343/stage1_progress_report.md`。
+
+## 阶段 1：Racer road_surface_raw / road_surface_code（0x1D4/0x1D8，Round 344）
+
+从 Round343 后 Racer 剩余 UNKNOWN 的 0x1A0..0x1E8 段落 **2 个 u32 = 8 B/racer**，
+全部 **verified**：
+
+- `0x1D4 road_surface_raw u32`、`0x1D8 road_surface_code u32`：`sub_4F4310`
+  （road_zone_update_function，scheduler A prio6）lines24-29：
+  if `*(DWORD*)(racer+0x138)!=0` then `v1=*(BYTE*)(*(DWORD*)(racer+0x13C)+8)`
+  else `v1=1`; `*(DWORD*)(racer+0x1D4)=v1`; `*(DWORD*)(racer+0x1D8)=v1 & 0x1F`。
+  即 +0x1D4 是 road_query_polygon_ptr 指向的 polygon 记录 +8 surface byte 的原始
+  8-bit 值（query 指针为空时代入 1），+0x1D8 是其 5-bit surface code。
+  readers：`sub_4FF6B0` 在无 wheel context 时取 `*(DWORD*)(a1+472)` 作为
+  dword_5C0820 surface grip 表的索引；`sub_4F4D90` 同样读 +0x1D8 作默认 surface；
+  多个 surface 阈值/判断函数读 +0x1D8。5 dump×8 racers 实测两字段均为 1
+  （对应的 road_surface_raw=1 且 1&0x1F=1；writer 可按 polygon+8 产生其它 0..255）。
+
+覆盖变化：Racer fields 110→**112**，covered 604→**612 B/racer**，unknown
+2168→**2160 B/racer（77.92%）**，gaps **23→24**（0x1A0..0x1E8 被切成
+0x1A0..0x1D4 52 B 与 0x1DC..0x1E8 12 B），aligned words 541→**539**
+（zero 346、constant-nonzero **11**、per-racer 2、varies 180，unaligned 4 B）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **39 passed**；
+新增 `tools/memory_recon/test_racer_road_surface_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,388,064 B**（state +504 B）；余额 BIN
+`build/recon/agent_round344/racer_remaining_unknown.bin`（NFS4RUC2，17,312 B，
+SHA bd41a2f3…），报告 `build/recon/agent_round344/stage1_progress_report.md`。

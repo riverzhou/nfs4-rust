@@ -1,16 +1,16 @@
-# 状态算子对齐交接（2026-12-19，Round 241）
+# 状态算子对齐交接（2026-12-19，Round 244）
 
-本文件记录 Round 181–241 的增量工作，不改变五阶段验收口径；阶段 4 仍未闭环，
-阶段 5 仍未开始。当前 HEAD `f6ffcdc`，工作树干净。
+本文件记录 Round 181–244 的增量工作，不改变五阶段验收口径；阶段 4 仍未闭环，
+阶段 5 仍未开始。当前 HEAD `0cbd0f6`，工作树干净。
 
 ## 本轮段结果
 
-- `function_inventory.json`：verified **1216** / untouched **4402** /
-  out_of_scope **751**（total 6369）。Round 180 结束时为 verified 1139，本段净增 77。
-- `cargo test --workspace`：**562 passed，0 failed**（日志
+- `function_inventory.json`：verified **1217** / untouched **4401** /
+  out_of_scope **751**（total 6369）。Round 180 结束时为 verified 1139，本段净增 78。
+- `cargo test --workspace`：**563 passed，0 failed**（日志
   `build/recon/test_workspace_phase_reset.log`）。
-- 文档中的数值测试计数为 **312**；phase 文档列出
-  `retail_state_ops91` … `retail_state_ops136`。
+- 文档中的数值测试计数为 **313**；phase 文档列出
+  `retail_state_ops91` … `retail_state_ops137`。
 - clippy（放行 nfs4-gfx 4 条既有 warning 后 `-D warnings`）、
   `scripts/check_alignment_policy.py`、`scripts/check_doc_links.py`、`git diff --check`
   全部通过。
@@ -35,7 +35,7 @@
 - 新增条目多数是小型纯算法、状态算子或薄wrapper。涉及外部callback/OS结果的行
   在台账末列明确写“参数化/副作用省略/返回值未定义不建模”，其已验证的是控制流与
   状态变换；并不等于这些外部行为已端到端集成验证。
-- 阶段 2 仍为 partial：仍有 4402 个 untouched 非 lib/thunk 函数。
+- 阶段 2 仍为 partial：仍有 4401 个 untouched 非 lib/thunk 函数。
 - 阶段 4 仍卡在 memory camera + retail depth 的可见性/overdraw 对账：
   baseline agree 0.902778、engine_only16、both293最浅z平均差0.404132，
   最新负证据见 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md) 末尾。

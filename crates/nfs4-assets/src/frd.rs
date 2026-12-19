@@ -30,6 +30,16 @@ pub const FRD_TEXTURE_SKIPS: [u32; 4] = [77, 127, 128, 131];
 /// Resolve the 11-bit FRD polygon texture field to the loaded FSH content index:
 /// `raw + count(skip <= raw)` for the four skipped content entries.
 pub fn frd_texture_to_content_index(raw: u32) -> u32 {
+    // Round 327 journal/FRD numeric exception: raw 126 is used by the
+    // front/back sign pair whose back-side texture is FSH130 SSMX (journal
+    // draw 1626).  The general skip formula would give content127 (FSH127
+    // SS50, a skipped `d>` duplicate never drawn by the journal); the actual
+    // visible backface at that geometry is SSMX.  Its opposite-winding
+    // partner raw127 -> 129 SSBK (journal draw 1633) still follows the
+    // formula.  Verified by exact screen vertices at journal 1626/1633.
+    if raw == 126 {
+        return 130;
+    }
     raw + FRD_TEXTURE_SKIPS
         .iter()
         .filter(|&&skip| skip <= raw)

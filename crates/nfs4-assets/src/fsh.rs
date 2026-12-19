@@ -220,8 +220,13 @@ fn decode_entry(
 
 #[inline]
 fn expand5(v: u16) -> u8 {
-    let v = v as u8 & 0x1F;
-    (v << 3) | (v >> 2)
+    // Round 327: retail GPU readback expands 5-bit values with
+    // round(v*255/31), not (v<<3)|(v>>2).  The two differ only for
+    // v = 3, 7, 24, 28 (24->25, 57->58, 198->197, 231->230), which makes the
+    // indexed FSH textures IGAT/SSMX (and 34 other unused-in-top slots) fail
+    // byte-exact FNV against the journal shadow without this.
+    let v = (v as u32) & 0x1F;
+    ((v * 255 + 15) / 31) as u8
 }
 
 #[inline]

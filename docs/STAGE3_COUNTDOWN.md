@@ -3787,3 +3787,55 @@ active/armed；Round16/130起继续自动推进。
   (INF2 22.11、SHDD4.88、OVR1.68)、ZR0115.54%、tex1074.44%、tex1 3.11%、
   tex1722.89%、tex1132.58%、tex1252.14%、HUDmain2.11%、start1.82%、sky.94%、
   mirror.11%、TRF2.06%、TRB.01%。本轮修traffic275+plate216后需重跑final class。
+
+## Round 327：FSH expand5舍入、SSMX/IGAT纹理/几何映射、rival组间far→near；present MAE 0.01196
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival main order/206 UV仍快照partial。
+
+### 1. tex172 SSMX / tex113 IGAT缺纹理：FSH 5-bit expand舍入+SSMX几何映射
+
+- p4-runtime发现两个根因：
+  1) `fsh.rs::expand5`用`(v<<3)|(v>>2)`，journal是`round(v*255/31)`；仅v=3,7,24,28
+     不同→SSMX/IGAT及共36个FSH-exact slot palette/FNV错。改round后4K trace textures.tsv
+     出现IGAT哈希`998f81ae941c393a`(id69)、SSMX`b1a08cdd7443d276`(id131)。
+  2) journal1626 SSMX/1633 SSBK screen几何在engine是raw126/raw127相反winding coincident
+     quad：raw127→129 SSBK正确(2013)，raw126原→127 SS50(journal d>重复/0draw)，
+     journal1902 visible backface是FSH130 SSMX。`frd.rs`把raw126→content130特例后
+     engine tr:130 SSMX出现4行、tr:127消失、tr:129保持。
+- 验证：dense target PASS,sparse22/22；present report-only MAE.0171924→**.0119587**，
+  PSNR54.022，diffpx91892→60129(1.1079→.7249%)。
+
+### 2. rival组间far→near（slot210 alpha63下背景错误）
+
+- journal rival groups far→near：slot215 draws1707..→214→213→212→211→210→209；
+  engine iter0..6 near→far。slot210 FM50 alpha63处需要背景slot212 P911(draw4193
+  z.984582)已画；engine后画→depth fail，alpha63混错背景。V-flip假设数值否定已弃。
+- lib rival循环`enumerate().rev()`每rival main+206+plate组内不变；slot210
+  MAE2.583→**.437**；pixel(1931,1009) E[113,94,100]≈O[112,94,101]；present
+  after rival fix (before FSH)0.0128088/1.090097%/54.5024。
+
+### 3. INF2 diagnostics/其它
+
+- skip INF2：全图MAE.01434→.07097不可取；alpha_test ref.35/func7→INF2 .533→.606
+  global.01538；func5/ref0→global.0149像素不变；原global.0143434。INF2为alpha
+  blend/depth-write/painter order合成效应，UNKNOWN无保留改动。
+- p4-present R326 final诊断（修前）：staticUV37.12%(INF2 28.95)、rival31.98%
+  (21012.88、20913.99、2161.46)、tex1075.82%、tex1 4.07%、tex1723.78%、
+  tex1133.38%、tex1252.81%、HUDmain2.76%、start2.39%、sky1.23%、mirror.15%、
+  ZR01.88%（traffic skip生效）。本轮修tex172/113与inter-rival order后需重跑class。
+
+### 4. Round327最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z8.45212e-7/max9.0441e-5；rhw9.894e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK。
+- **present report-only final**（target PASS后一次；未选参）：RGB
+  **MAE0.011958711/255、max_abs110、diff60,129(0.724935%)、PSNR54.021987dB、
+  alpha-only0**。R3260.014343412/1.091881%/53.584945。
+- 阶段2：batch21639funcs22verified/17partial(38tests),21742/5/37(42tests) →
+  **+27 verified/+54 partial**；inventory **3398 verified/2220 untouched/751
+  out_of_scope**；纯partial608；`cargo test --workspace` **2427 passed**；
+  本轮新模块80个数值测试；engine/assets/gfx clippy无hard error。
+- **Round327 p2-r57曾因测试 sub_41B400 无限循环卡住workspace**，已改有界调用/修audio
+  cue期望并终止残留 test进程；batch216最终38tests全过。p2-r57/58 snippet已并入。

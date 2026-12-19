@@ -6,6 +6,8 @@
 //! layers work end to end.
 
 pub mod camera;
+pub mod retail_align_batch217;
+pub mod retail_align_batch216;
 pub mod retail_align_batch214;
 pub mod retail_align_batch215;
 pub mod retail_align_batch208;
@@ -2021,8 +2023,15 @@ impl Engine {
             let scene_batch_base = self.scene.batches.len();
             for (ri, r) in self
                 .rivals
+                // Round 327: journal main draw ids order the car groups far-to-near:
+                // 215(1707..) ->214(2275..) ->213(3043..) ->212(3977..)
+                // ->211(4805..) ->210(5485..) ->209(6149..).  The old 0..7 order
+                // drew near cars first, so a near alpha63 triangle could blend
+                // against the track instead of the already-drawn far car. Draw
+                // rivals (and their 206/plate passes) in reversed grid order.
                 .iter()
                 .enumerate()
+                .rev()
                 .chain(
                     self.traffic
                         .iter()

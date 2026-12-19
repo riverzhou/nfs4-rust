@@ -7,6 +7,8 @@
 
 pub mod camera;
 pub mod retail_align_batch208;
+pub mod retail_align_batch210;
+pub mod retail_align_batch211;
 pub mod camera_lookup;
 pub mod config;
 pub mod control;
@@ -4438,7 +4440,36 @@ impl Engine {
         // shared renderer; without this reset the first scene batches sampled
         // nearest-neighbour (and with max_lod=0).  Restore linear for scene.
         self.thrash.set_point_filter(false);
-        for (batch_no, batch) in self.scene.batches.iter().enumerate() {
+        // Round324 diagnostic: journal TRF2 drawings are back-to-front
+        // (farthest z first; draws 1545..1623 -> 1675 -> 1699 -> 1701/1702).
+        // The engine groups TRF2 by FRD buckets and submitted the nearest
+        // cluster (draw239 z0.969) before the far cluster (draw242 z0.990),
+        // so depth write of the near quad prevented the far leaf behind it
+        // from ever being composited under the fractional-alpha edges.
+        let mut scene_order: Vec<usize> = (0..self.scene.batches.len()).collect();
+        {
+            let cam = self.camera.position;
+            let fwd = self.camera.forward();
+            let depth = |bi: usize| (self.scene.batches[bi].center - cam).dot(fwd);
+            let trf_slots: Vec<usize> = scene_order
+                .iter()
+                .copied()
+                .filter(|&i| self.scene.batches[i].texture == "tr:145")
+                .collect();
+            if trf_slots.len() > 1 {
+                let mut sorted = trf_slots.clone();
+                sorted.sort_by(|&a, &b| {
+                    depth(b)
+                        .partial_cmp(&depth(a))
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                });
+                for (slot, newbi) in trf_slots.into_iter().zip(sorted) {
+                    scene_order[slot] = newbi;
+                }
+            }
+        }
+        for &batch_no in &scene_order {
+            let batch = &self.scene.batches[batch_no];
             if no_scene {
                 break;
             }

@@ -3628,3 +3628,61 @@ active/armed；Round16/130起继续自动推进。
   84个数值测试；engine/assets/gfx clippy无hard error。
 - 下一步：重跑Round323 final present class；TRF2 alpha edge；OVR1/INF2尾是否还有
   可证数值项；HUD main/mirror快照泛化；206 real UV formula；Stage2继续。
+
+## Round 324：TRF2 far→near绘制顺序修复；OVR1 underlay归因HUD MSAA边；present MAE 0.04096
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror及slot206 UV仍快照/partial。
+
+### 1. TRF2：alpha test本OFF；真因near→far depth阻挡far叶子
+
+- journal frame1455 `alpha_test=False,alpha_ref=0.0,alpha_func=5`；全帧无SetState36/64
+  →alpha test原本OFF，不是engine漏接线；强制set_state/pointfilter/mip bias均无效。
+- journal TRF2 draw顺序严格z远→近（1545 .9977→…→1699 .9771→1701/02 .969）；
+  engine batch near先（.969）再far（.990），TRF2 state50 key106=1 ZWRITE=1：near先写
+  depth挡far leaf fractional-alpha边。worst(929.5,716.5)：journal far1675→near1699
+  oracle[50,53,65]，engine near alpha.072混天空[129,132,161]。
+- 修lib.rs scene flush前scene_order：仅对`batch.texture=="tr:145"`(TRF2)槽按
+  `(center-camera.pos)·camera.forward()`深度降序(far先)，其他batch相对顺序不变。
+  有效（Euclidean距离排序无效已弃）。
+- TRF2 186 MAE.386→**.0296**(class.02547)，diff px1734→714；global MAE
+  **0.045024→0.040956589**，diff1.620997%，PSNR47.792456；其它材质不变。
+
+### 2. OVR1 underlay 12.14%归因：实为HUD overlay glyph/separator MSAA边
+
+- p4-color证明：dense draws1132/1140/1141只1/4/1点不同，其余E=O byte-exact；6 diff点
+  都在HUD白glyph/separator边。full region x0..619,y120..616 5369diff px：2975在
+  journal HUD overlay⊆6990内、4577(85.2%)在overlay edge1px内；diff rows y149,193,237…
+  spacing44=separator draws7001..7009 bbox y144.75..149.25的1scanline覆盖差。
+  (97,145) E[127,166,127] vs O[64,122,64]方向相反，不是±.5px平移；标准MSAA4x
+  sample pattern不能解释engine（可能Vulkan sample locations/D3D edge rule组合）。
+- p4-hud复核：高差draw为texture=None无纹理vector quad/tri（7015白四边形、7165红三角），
+  内部byte-exact，边界4x MSAA partial coverage；未找到可证规则，无源码改动。
+
+### 3. HUD mirror camera / slot206 formula 仍UNKNOWN
+
+- mirror exact correspondence：world attrs 35/248 mirror tris(18draws)但UV-only候选
+  5,059(avg145/key,max1649)非唯一；候选投影mean67.8/best17.3px，优化仍7px平台；
+  普通pinhole不能复现，UNKNOWN；snapshot仍唯一路径→partial。
+- slot206 full UV拟合：main UV affine、deg normal、reflection/env/view/half-vector
+  均不成立；最佳local FCE normal线性rmsu.020-.024/v.016-.019仍非零(maxu.19)，
+  保留journal snapshot(1740/1740) partial；210/209 boundary无新证据。
+- INF2 114 .57MAE非INF2错误：94 unique xy UV/RGB/rhw exact；top-class里大量alpha=0
+  透明像素归因假象，worst为下层SHDD/GRB1。
+
+### 4. Round324最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z8.452960793555105e-7/max9.044109272027256e-5；rhw9.894512096142473e-7/
+  1.1283380397701659e-4；sparse22/22；regression PASS；26 unittest OK。
+- **present report-only final**（target PASS后一次，未选参）：RGB
+  **MAE0.040956589/255、max_abs128、diff134,452(1.620997%)、PSNR47.792456dB、
+  alpha-only0**。Round323 0.045024072/1.633427%/47.079318。
+- 阶段2：batch21036funcs28verified/8partial(9tests),21134/32/2(33tests) →
+  **+60 verified/+10 partial**；inventory **3290 verified/2328 untouched/751
+  out_of_scope**；纯partial476；`cargo test --workspace` **2254 passed**；
+  本轮新模块42个数值测试；engine/assets/gfx clippy无hard error。
+- p4-present Round323 final诊断：rival22.84%、static UV8 21.14%（OVR1≈18.44含
+  underlay，本轮归因HUD边）、HUDmain15.83%、TRF2 9.62%→本轮修、ZR01 6.97%、
+  tex1075.53%、sky4.11%、mirror3.45%、start2.83%。下一轮需重跑final class看
+  TRF2降后剩余集中；MSAA/glyph border可数值探；快照泛化/206公式待继续。

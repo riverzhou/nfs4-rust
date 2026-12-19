@@ -1035,6 +1035,10 @@
 | `sub_40D550` | byte1105!=0xFF或2052有非符号位或abs(a2)≥0.5→byte1105=FF、v3=v396，byte504&0x20/1084<0各×2，byte505&2→×3返回；f2084非零且a2≤−5→返回v3否则byte1105=0；初始条件false→0.0 | `retail_state_ops66.rs::sub_40d550` + 同上测试 | 0.1→0.0；1.0/f2084=1→10且byte=0；flags→120；−6→10且byteFF | verified |
 | `sub_41B110` | out=target_pos8 + 0.4*target_vec20 − self_pos8；f2088=target2072 | `retail_state_ops66.rs::sub_41b110` + `velocity_relative_vector_and_table_index_match_decompile` | tv(1,2,3),tp(10,20,30),sp(1,2,3)→(9.4,18.8,28.2)；f=77 | verified |
 | `sub_41CCE0` | a2≥0→v6=7,v4=row60,v2=a2−.5v4；否则v6=6,v4=row56,v2=.5v4+a2；v5=v2*table[int(4v4)]；result=trunc(v5)+v6 clamp0..13 | `retail_state_ops66.rs::sub_41cce0` + 同上测试 | a2=10→13；3→9；−3.5→3；−20→0 | verified |
+| `sub_42E820` | flag≠0：shadow_a=mirror_a,result=mirror_b,mirror_a=0,shadow_b=mirror_b,mirror_b=0,flag=0；否则 mirror_a=shadow_a,result=shadow_b,flag=1,mirror_b=shadow_b | `retail_state_ops67.rs::sub_42e820` + `shadow_toggle_and_chain_cost_match_decompile` | (flag1,ma10,mb20)→ret20,(0,0,0,10,20)；再toggle→(1,10,20),ret20 | verified |
+| `sub_431D40` | magic!=1112098630→0；否则16+Σ(strlen(name)+9)沿chain名 | `retail_state_ops67.rs::sub_431d40` + 同上测试 | ["ab","cde"]→39；magic1→0；空→16 | verified |
+| `sub_431DA0` | 沿chain累加后继node field32；任一0→0 | `retail_state_ops67.rs::sub_431da0` + 同上测试 | sizes[10,20]→30；[10,0,5]→0；空→0 | verified |
+| `sub_439D60` | 从row start=8*a2起，count内逐行平方距离取最小；返回row index | `retail_state_ops67.rs::sub_439d60` + `group_nearest_row_matches_decompile` | start0/count3：点2.1→1、点0→0；start3/count3点5.1→4；count1→0 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

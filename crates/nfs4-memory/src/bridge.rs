@@ -1257,6 +1257,27 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_road_order_index_matches_road_nodes() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let mut sorted: Vec<(u64, usize)> = racers
+            .iter()
+            .enumerate()
+            .map(|(i, r)| (r["road_node"].as_u64().unwrap(), i))
+            .collect();
+        sorted.sort();
+        for (order, (_, i)) in sorted.iter().enumerate() {
+            assert_eq!(racers[*i]["road_order_index"].as_u64(), Some(order as u64));
+        }
+        let nodes: Vec<u64> = racers
+            .iter()
+            .map(|r| r["road_node"].as_u64().unwrap())
+            .collect();
+        assert_eq!(nodes, [1065, 1068, 1071, 1074, 1077, 1080, 1083, 1086]);
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

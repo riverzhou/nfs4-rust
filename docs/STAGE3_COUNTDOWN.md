@@ -5039,3 +5039,46 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-354：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 356：Racer road_order_index verified；双路升级50条partial；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer road_order_index @0x1F4 u32 verified（4B/racer）
+
+- sub_44EE00对dword_661D18 racers按*(DWORD*)(racer+248)=road_node升序insertion-sort
+  （dword_7C4CF0 reverse模式则反转列表），然后for i=0..count-1写
+  *(DWORD*)(dword_661D18[i]+500)=i；即racer+0x1F4=按road_node进度排序0-based race order index。
+- reader sub_41DD20:13用*(a1+500)于*(a1+244)+18*index<=a2+v3比较；sub_4448D0:118 reset0。
+  与rank(0x2A4=676,sub_4CF010 standings)不同：pairfinal road_order_index[0..7]与
+  road_node[1065,1068,1071,1074,1077,1080,1083,1086]升序严格一致，rank[8..1]。
+- fields189→190，covered1000→1004/2772B(**36.22%**)，unknown1772→1768B/racer(63.78%)，
+  total14144；gaps27；aligned442→441(341全0/11恒定非0/2 per-racer/87变)+4B
+  unaligned；new test_racer_road_order_fields.py；memory51；26文件55 tests OK；
+  extract269 artifacts/**7,425,099B**；dump_state --check OK。
+
+### 2. 阶段2：双路upgrade14/15清partial backlog +50 verified
+
+- `upgrade15`（高EA>=0x4D0000）25条旧partial→verified，17 tests：sub_4F85C0/4F85E0/
+  5187C0/5187E0/518830/518B10/52A200/589810/52A1C0/511710/52C3C0/5360A0/
+  4F22B0/4F2320/566980/52DB10/52E340/52E3E0/52E420/52E380/542AB0/4FB840/
+  4E8920/52AD90/510A10。
+- `upgrade14`（低EA<0x4D0000）25条旧partial→verified，20 tests：sub_477520/47ED60/
+  4690D0/4BCBB0/453550/479820/47F3C0/4A7700/431AB0/463BB0/49D550/4C00B0/
+  4C00F0/4C0130/4BFDC0/4C6620/42E510/47A020/430410/48DF60/492F30/441C40/
+  441CA0/4B70E0/4C03B0。
+- 补证：寄存器/栈参/恢复/真实返回值、0x40D28清265512B+rep movsd1577dword、
+  20字节包保留字节、菜单常量、调用链、暂停门/STRM魔数、字节步长232等。
+- inventory **4448 verified / 1170 untouched / 751 out_of_scope**；纯partial **1168**；
+  `cargo test --workspace` **4023 passed**；本轮新测试38（+memory1）；
+  engine/assets/memory/gfx clippy无hard error。
+
+### 3. Round356最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 26文件55 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-355：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

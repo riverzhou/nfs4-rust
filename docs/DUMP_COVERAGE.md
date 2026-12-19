@@ -1504,3 +1504,28 @@ per-racer 2、**varies 88**，unaligned 4 B）。两份 golden 再生并通过 `
 extraction refresh **269 artifacts / 7,424,851 B**（state +441 B）；余额 BIN
 `build/recon/agent_round355/racer_remaining_unknown.bin`（NFS4RUC2，14,208 B，
 SHA 1c18932b…），报告 `build/recon/agent_round355/stage1_progress_report.md`。
+
+## 阶段 1：Racer road_order_index（0x1F4，Round 356）
+
+从 Round355 后 Racer 剩余 UNKNOWN 的 0x1DC..0x1FC 段落 **1 个 u32 = 4 B/racer**，
+**verified**：
+
+- `0x1F4 road_order_index u32`：`sub_44EE00` 对 `dword_661D18` 的 racers 按
+  `*(DWORD*)(racer+248)=road_node` 升序排序（若 `dword_7C4CF0` reverse-mode 则反转
+  排序结果），然后 `for i=0..count-1 *(DWORD*)(dword_661D18[i]+500)=i`；即
+  racer+500 = **按 road_node 进度排序的 0-based race order index**。
+  reader `sub_41DD20:13` 用 `*(DWORD*)(a1+500)` 于
+  `*(a1+244)+18*index <= a2+v3` 比较；`sub_4448D0:118` 重置 +500=0。
+  与 `rank`(0x2A4, sub_4CF010 standings) 区分：pairfinal ranks 8..1（racer0=8），
+  road_order_index=0..7，road_node=1065..1086 递增，顺序完全一致。
+  pairfinal racers `[0,1,2,3,4,5,6,7]`。
+
+覆盖变化：Racer fields 189→**190**，covered 1000→**1004 B/racer（36.22%）**，
+unknown 1772→**1768 B/racer（63.78%）**，gaps 仍 **27**（0x1DC..0x1E8 12 B 不变，
+0x1F0..0x1F4 4 B 保留），aligned words
+442→**441**（zero 341、constant-nonzero 11、per-racer 2、**varies 87**，unaligned
+4 B）。两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **51 passed**；
+新增 `tools/memory_recon/test_racer_road_order_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,425,099 B**（state +248 B）；余额 BIN
+`build/recon/agent_round356/racer_remaining_unknown.bin`（NFS4RUC2，14,176 B，
+SHA ed71fec7…），报告 `build/recon/agent_round356/stage1_progress_report.md`。

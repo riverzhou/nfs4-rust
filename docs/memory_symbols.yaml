@@ -1422,6 +1422,13 @@ layouts:
         confidence: inferred
         evidence: "sub_4F63D0 (called from sub_4F64E0 velocity_update_function) lines 24-35 computes diff = racer.position(+8/+0C/+10) - VRoad[racer.road_node].refpoint(3 floats), calls sub_5470C0(diff, VRoad right or racer right vector) and stores result at v11[104]=racer+416=0x1A0; sub_4F4590:39 also writes float[104] as *v14 during road-frame init. sub_448680:19 reads *(float*)(a1+416) and calls sub_41CCE0(road_node, value) to compute a lane index at reset, so this is a cached/previous lateral offset in metres. pairfinal racers [−2.393888,1.519334,−2.461003,1.473576,−2.540210,1.540209,−2.627984,1.773601], signs alternate like lateral_offset (0x818) but differ (previous tick/cached). Confidence inferred: writer formula/reader exact, exact vector/sign convention not disambiguated."
 
+      - name: road_order_index
+        offset: 0x1F4
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_44EE00 sorts racers by *(DWORD*)(racer+248)=road_node ascending (dword_661D18 array; if dword_7C4CF0 reverse-mode it reverses the sorted list), then for i=0..count-1 writes *(DWORD*)(dword_661D18[i]+500)=i. So racer+500=0x1F4 is the racer's road_node-progress sort index (0-based race order by distance along road). reader sub_41DD20:13 uses *(DWORD*)(a1+500) in `road_node + 18*index <= a2 + v3` ordering comparisons; sub_4448D0:118 resets +500=0. Distinct from rank (0x2A4, sub_4CF010 standings) — road_order_index is the road-node sort slot. pairfinal racers0..7 = [0,1,2,3,4,5,6,7] (already sorted by road_node)."
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

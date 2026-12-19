@@ -1083,6 +1083,9 @@
 | `sub_587654` | pos≥limit→−1；v4=pos,v5=limit,pos+=a2；v4+a2<v5→copy a2<<shift；否则copy (v5−v4)<<shift再余量(按a2−已copy)零填充；返回1 | `retail_state_ops83.rs::sub_587654` + `ring_read_write_match_decompile` | pos1/limit3/shift1/a2=1→dst前2=[2,3],pos2；pos2/a2=2→dst[4,5,0,0],pos4；pos3≥limit→−1 | verified |
 | `sub_587730` | while remaining>0：v4=min(end−pos+1,rem)；copy v4<<shift；pos=v4+pos，pos>end→pos=start；return1 | `retail_state_ops83.rs::sub_587730` + 同上测试 | pos1/start1/end3/shift1/a2=4→out[2,3,4,5,6,7,2,3],pos2,ret1 | verified |
 | `sub_5880D0` | 取bits低a2位（mask=(1<<a2)−1）为返回值；bits>>=a2,count−=a2；若count<8→bits\|=(next byte<<count),count+=8,ptr++ | `retail_state_ops83.rs::sub_5880d0` + `masked_bit_extract_matches_decompile` | bits0x1234/count12/a2=4→返回4,ptr0,bits0x123,count8；再→返回3,ptr1,bits0xAB2,count12；再→返回2,bits0xAB | verified |
+| `sub_587700` | 16B状态：a1[1]=0,a1[0]=a2,a1[2]=a4,a1[3]=a3>>1；*a5=0x587654,*a6=0x587650；返回16 | `retail_state_ops84.rs::sub_587700` + 同上测试 | a2=100,a3=10,a4=50→[100,0,50,5],callbacks(587654,587650),ret16 | verified |
+| `sub_5877A8` | 20B状态：a1[1]=0,a1[0]=a2,a1[2]=a4,a1[3]=a3,a1[4]=a5>>1；*a6=0x587730；返回20 | `retail_state_ops84.rs::sub_5877a8` + 同上测试 | a2=100,a3=60,a4=50,a5=12→[100,0,50,60,6],callback587730,ret20 | verified |
+| `sub_5878D4` | 16B状态[1,0,0,a2>>1]；*a3=0x5877E0；返回16 | `retail_state_ops84.rs::sub_5878d4` + 同上测试 | a2=14→[1,0,0,7],callback5877E0,ret16 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

@@ -972,6 +972,10 @@
 | `sub_518CD0` | copy NUL终止标签至dst；stored=a4,flag=1；返回a4 | `retail_state_ops51.rs::sub_518cd0` + `label_copy_packed_color_and_scale_match_decompile` | "abc "/a4=7→dstabc0,stored7,flag1,ret7 | verified |
 | `sub_524B90` | 6字节packed RGB→3 float（/65536），byte0..2符号位翻转符号 | `retail_state_ops51.rs::sub_524b90` + 同上测试 | src[0x81,0,0,2,3,4]→[-1.0078125,.01171875,.015625]；正符号相同 | verified |
 | `sub_5381F0` | RGB字节缩放：a2=256恒等；64特殊移位和；否则各通道a2*b/256，alpha保留 | `retail_state_ops51.rs::sub_5381f0` + 同上测试 | 0x804060A0：256→本身；128→0x80203050；64→0x80101828 | verified |
+| `sub_549C20` | 20B记录init：dword0=FFFFFFFF；byte4=FF,5=60,6=127,7=64,8=127,9=64,10=127,11=0；word12=4096,16=18=0；返回0 | `retail_state_ops52.rs::sub_549c20` + `struct_init_interpolation_and_key_map_match_decompile` | 关键字节序列与14..16保持9逐项断言 | verified |
+| `sub_54B360` | a1项：result=(src>>16)+i16(low)；out=(float)result；返回最后result | `retail_state_ops52.rs::sub_54b360` + 同上测试 | src[0x10002,0x20004]→out[3.0,6.0],ret6 | verified |
+| `sub_54E660` | a1非0且窗口匹配：v6=(HIWORD(a5)&0x7F)可经map；v6非42/54→keys[v6]=0；42/54→两flag=0；返回0 | `retail_state_ops52.rs::sub_54e660` + 同上测试 | key5→keys5=0；key42→a=b=0；窗口不匹配不写；map3=42→flag0 | verified |
+| `sub_54753E` | 写6个dword：a1−231928234；base=a1−2010044695；base+1039382086/+2127666611/+369367188；a1+1876900708并返回 | `retail_state_ops52.rs::sub_54753e` + `constant_derivations_match_decompile` | a1=1e9逐项u32 wrapping相等，ret=out5 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

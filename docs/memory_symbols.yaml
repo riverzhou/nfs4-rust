@@ -660,6 +660,13 @@ layouts:
         confidence: verified
         evidence: "sub_460A90: throttle = min(throttleInput/255, 1); pairfinal racer0=0.0"
 
+      - name: road_zone_update_function
+        offset: 0x580
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4451C0:4 default target sub_4F4310; sub_445560 disassembly registers [racer+0x580] into task list dword_853B94 with priority 6 and arg=racer; sub_5194F0 loads entry.arg into EAX and calls the callback; pairfinal list A entries 0..7 are (priority 6, 0x4F4310, racer VA); target calls road/roof-zone helpers sub_439AB0/sub_439FE0 and sub_4F3D60 and writes +0xE0/+0x1D4/+0x1D8; label inferred, pointer/schedule/value verified"
+
       - name: input_update_function
         offset: 0x584
         type: ptr32
@@ -673,6 +680,55 @@ layouts:
         phase: race
         confidence: verified
         evidence: "racer+0x588 function pointer: player uses sub_460A90, AI uses sub_4123A0; pairfinal racer0=0x00460A90"
+
+      - name: progress_update_function
+        offset: 0x58C
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_4451C0:7 default target sub_52B400; sub_445560 disasm registers [racer+0x58C] on task list dword_853B90 with priority 0x19 when (racer+0x1F8 & 0x0C) != 0 and arg=racer; runtime list B has 8 entries (25, 0x52B400, racer VA) in every dump; sub_5194F0 runs list B every tick and passes arg in EAX; sub_52B400 is the verified progress/lap update (progress_nodes 0x21C, lap_index 0x22C, lap_times 0x238)"
+
+      - name: physics_state_update_function
+        offset: 0x590
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4451C0:8 default target sub_502370; sub_445560 disasm registers [racer+0x590] on dword_853B94 with priority 30 and arg=racer; pairfinal list A entries 18..33 interleave 0x4F64E0 then 0x502370 per racer; sub_5194F0 runs list A only when (sim_tick & 1)==0; target transposes basis via sub_546FE0, rotates gravity and velocity fields +0x434/+0x438/+0x43C and calls sub_5017B0/501800/501860; label inferred, pointer/schedule/value verified"
+
+      - name: velocity_update_function
+        offset: 0x594
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4451C0:9 default target sub_4F64E0; sub_445560 disasm registers [racer+0x594] on dword_853B94 with priority 30 and arg=racer; pairfinal list A entries 18,20,22..32; target calls velocity response sub_4F60A0 (drag/friction), steering sub_4F5480 and speed helpers; label inferred, pointer/schedule/value verified"
+
+      - name: position_integration_function
+        offset: 0x598
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_4451C0:10 default target sub_4F6850; sub_445560 disasm registers [racer+0x598] on dword_853B90 with priority 30 and arg=racer; runtime list B has 8 entries (30, 0x4F6850, racer VA); sub_5194F0 runs list B every tick; target adds Racer +0x14/+0x18/+0x1C * 1/64 (dbl_59A565) to the three documented position f32 at +0x08/+0x0C/+0x10; sub_51BBE0 increments sim_tick dword_853B5C once per call (1/64 s)"
+
+      - name: orientation_update_function
+        offset: 0x59C
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4451C0:11 default target sub_4F7020; sub_445560 disasm registers [racer+0x59C] on dword_853B90 with priority 30 and arg=racer; runtime list B entries 10,12..24 interleave 4F6850 then 4F7020 per racer; target forwards (racer,64) to sub_4F6EF0 which scales +0x58/+0x5C/+0x60 by 1/64, builds rotation matrices via sub_4F6DD0/sub_54B9E0 and resets orientation timer +0x88/+0x8C; label inferred, pointer/schedule/value verified"
+
+      - name: collision_update_function
+        offset: 0x5A0
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4451C0:12 default target sub_45E2B0; sub_445560 disasm registers [racer+0x5A0] on dword_853B94 with priority 40 and arg=racer; pairfinal list A entries 36..43 are (40, 0x45E2B0, racer VA); target runs the +0x1CC timer, calls sub_45E1B0/sub_45D740/sub_45D8C0/sub_45CF20/sub_4F3E40 collision/impact helpers; label inferred, pointer/schedule/value verified"
+
+      - name: driver_state_update_function
+        offset: 0x5A4
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4451C0:13 default target sub_44DDD0; sub_445560 disasm registers [racer+0x5A4] on dword_853B94 with priority 50 and arg=racer; pairfinal list A entries 45..52 are (50, 0x44DDD0, racer VA); target resets per-tick Racer fields and calls sub_449960/44DC60/4496D0/449160/449B30/44DBF0 plus sub_44DA70 on inactive cleanup; label inferred, pointer/schedule/value verified"
 
       - name: alt_progress_nodes
         offset: 0x7F8

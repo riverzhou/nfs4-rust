@@ -1,0 +1,1660 @@
+//! Retail 4.50 alignment batch 224.
+//!
+//! Candidates were selected from `docs/data/function_inventory.json` entries
+//! with `status == "untouched"`, `is_lib == false`, `is_thunk == false` and
+//! `decompiled_ok == true`.  After a global scan of
+//! `docs/FUNCTION_ALIGNMENT.md` and `crates/**/*.rs`, only 22 clean names were
+//! left inside the requested `0x00401000..0x00480000` window.  The batch
+//! therefore extends into the adjacent `0x004a0000..0x004e5000` window (11
+//! functions) and the adjacent `0x00500000..0x00510000` window (9 small
+//! functions; the actual EA span is `0x00404CC0..0x00509AB0`).
+//!
+//! Each helper restates one Hex-Rays function or one clearly delimited,
+//! deterministic branch of it, with the decompiled constants, bit masks and
+//! arithmetic order pinned by assertions.  Constants named `RET_*` were read
+//! from `build/rdc/pairfinal.full.bin` (through its `ranges.json`) at the
+//! virtual address quoted in the name; no image or visual metric is used.
+//! External callees are represented by explicit inputs or closures so the
+//! tests need neither game data nor a GPU.  Functions whose remaining
+//! draw/OS/global state machine is not reconstructed stay `partial` in the
+//! ledger; only the complete pure ports are `verified`.
+
+#![allow(dead_code)]
+
+// ---------------------------------------------------------------------------
+// 0x00401000..0x00480000 window (the 22 names left unused there)
+// ---------------------------------------------------------------------------
+
+/// `dbl_591898` and `dbl_5918A0` from the pairfinal dump.
+const RET_591898: f64 = -67.0545;
+const RET_5918A0: f64 = 0.045774224105044226;
+
+/// `sub_404CC0` (`0x00404CC0`), default-state branch: the pitch field
+/// `a1+1712` is `(*(float *)(*(DWORD *)(a1+1140)+384) + dbl_591898) *
+/// dbl_5918A0`.  The rest of `sub_404CC0` is a large event state machine on
+/// `a1+1724` that calls many unrouted `sub_40xxxx` helpers.
+pub fn sub_404cc0_pitch(raw: f32) -> f32 {
+    ((raw as f64 + RET_591898) * RET_5918A0) as f32
+}
+
+/// `sub_404CC0` (`0x00404CC0`), switch cases 1..11 on `a1+1724` reduced to
+/// the transitions decided by the decompiled booleans.  Returns
+/// `(next_state, stored_state, clear_flag_0x20)`.
+pub fn sub_404cc0_transition(
+    state: u32,
+    stored_state: u32,
+    ev_403e80: bool,
+    ev_404360: bool,
+    ev_4041e0: bool,
+    ev_402400: bool,
+    ev_402a70: bool,
+    near_41e6b0: bool,
+    timer_expired: bool,
+) -> (u32, u32, bool) {
+    match state {
+        2 => {
+            if ev_403e80 {
+                (6, stored_state, false)
+            } else {
+                (2, stored_state, ev_404360)
+            }
+        }
+        3 => {
+            if ev_403e80 {
+                (6, stored_state, false)
+            } else if near_41e6b0 {
+                (stored_state, stored_state, false)
+            } else {
+                (3, stored_state, false)
+            }
+        }
+        4 => {
+            if ev_4041e0 {
+                (5, stored_state, false)
+            } else if ev_403e80 {
+                (6, stored_state, false)
+            } else {
+                (4, stored_state, false)
+            }
+        }
+        5 => {
+            if ev_403e80 {
+                (6, stored_state, false)
+            } else if !ev_4041e0 {
+                (4, stored_state, false)
+            } else {
+                (5, stored_state, false)
+            }
+        }
+        6 => {
+            if ev_402400 {
+                (8, stored_state, false)
+            } else if ev_402a70 {
+                (1, stored_state, false)
+            } else {
+                (6, stored_state, false)
+            }
+        }
+        7 => (7, stored_state, false),
+        8 => (if timer_expired { 1 } else { 8 }, stored_state, false),
+        9 => {
+            if ev_403e80 {
+                (6, stored_state, false)
+            } else {
+                (9, stored_state, false)
+            }
+        }
+        10 => {
+            if ev_403e80 {
+                (6, stored_state, false)
+            } else {
+                (10, stored_state, false)
+            }
+        }
+        11 => {
+            if timer_expired {
+                (5, stored_state, false)
+            } else {
+                (11, stored_state, false)
+            }
+        }
+        _ => (1, 1, false),
+    }
+}
+
+/// `flt_591660` = 0.0015, `dword_5CCA54` = 38.0, `dword_5CCA58` = 4.0 from
+/// the pairfinal dump.
+const RET_591660: f32 = 0.0015;
+const RET_5CCA54: f32 = 38.0;
+const RET_5CCA58: f32 = 4.0;
+
+/// `sub_40E610` (`0x0040E610`): `var_18 = 1.0 + *(a1+0x43C) * 0.0015`, and
+/// the two camera offsets `38.0 * var_18` / `4.0 * var_18`, both scaled by
+/// `*(a1+0x81C)` when that field is below 1.0.
+pub fn sub_40e610_gain(pitch_rate: f32) -> f32 {
+    1.0 + pitch_rate * RET_591660
+}
+
+pub fn sub_40e610_offsets(pitch_rate: f32, field_81c: f32) -> (f32, f32) {
+    let gain = sub_40e610_gain(pitch_rate);
+    let mut x = RET_5CCA54 * gain;
+    let mut y = RET_5CCA58 * gain;
+    if field_81c < 1.0 {
+        x *= field_81c;
+        y *= field_81c;
+    }
+    (x, y)
+}
+
+/// `sub_40EE90` (`0x0040EE90`): fixed-point step
+/// `dword_689DBC = dword_5B2C48 * dword_5B2C44`,
+/// `dword_5B2C44 = low16(product)` and the frame table index
+/// `(14 * ((product & 0xFFFF00) >> 8)) >> 16`.
+pub fn sub_40ee90_fixed_point(multiplier: u32, accumulator: u32) -> (u32, u32, u32) {
+    let product = multiplier.wrapping_mul(accumulator);
+    let next_accumulator = product & 0xFFFF;
+    let table_index = 14u32.wrapping_mul((product & 0x00FF_FF00) >> 8) >> 16;
+    (product, next_accumulator, table_index)
+}
+
+/// `sub_40F570` (`0x0040F570`): `dword_7C4D10` selects the `(var_44,
+/// var_34)` pair multiplier: 0 -> (0.8, 1.5), 1 -> (0.9, 1.25),
+/// 2 -> (0.95, 1.1); any other value leaves both unchanged.
+/// Doubles at `0x591748..0x591770` read from the pairfinal dump.
+pub fn sub_40f570_scale(mode: i32, a: f32, b: f32) -> (f32, f32) {
+    let (ka, kb): (f64, f64) = match mode {
+        0 => (0.8, 1.5),
+        1 => (0.9, 1.25),
+        2 => (0.95, 1.1),
+        _ => (1.0, 1.0),
+    };
+    ((a as f64 * ka) as f32, (b as f64 * kb) as f32)
+}
+
+/// `dbl_5918A8` = 20.11635, `dbl_5918B0` = 0.8, `dbl_5918B8` = 3.0.
+const RET_5918A8: f64 = 20.11635;
+const RET_5918B0: f64 = 0.8;
+const RET_5918B8: f64 = 3.0;
+
+/// `sub_4123A0` (`0x004123A0`): default-state field `a1+1712` uses the same
+/// `(raw + dbl_591898) * dbl_5918A0` expression as `sub_404CC0`.
+pub fn sub_4123a0_pitch(raw: f32) -> f32 {
+    sub_404cc0_pitch(raw)
+}
+
+/// `sub_4123A0` case 5: on `word[a1+420]==0`, `float[a1+128] > 0.8` and
+/// `(float[a1+2084] < 3.0 || now > race.deadline)` increment the per-car
+/// counter at `dword_5CC590[6*counter]` capped at 5, then enter state 6.
+pub fn sub_4123a0_penalty_gate(
+    word_420: u16,
+    speed: f32,
+    depth: f32,
+    now: i32,
+    deadline: i32,
+) -> bool {
+    word_420 == 0 && (speed as f64) > RET_5918B0 && ((depth as f64) < RET_5918B8 || now > deadline)
+}
+
+pub fn sub_4123a0_bump_penalty(counter: i32) -> i32 {
+    if counter + 1 <= 5 {
+        counter + 1
+    } else {
+        5
+    }
+}
+
+/// `sub_4123A0` case 2: guard `float[a1+2084] <= dbl_5918A8 && sub_41E6B0()`
+/// toggles flag bit 1 of `byte[a1+1449]`, sets bit 0x10 and restarts from the
+/// stored state.
+pub fn sub_4123a0_low_depth_guard(depth: f32, sub_41e6b0_nonzero: bool) -> bool {
+    (depth as f64) <= RET_5918A8 && sub_41e6b0_nonzero
+}
+
+/// `sub_416590` (`0x00416590`): the two door-tone rolls.  `sub_5474D8`
+/// yields a 64-bit value; the high-roll test is `(value % modulus) > 0x32`
+/// and the secondary test `(value % 100) <= 0x32` selects tone 6 instead of
+/// the mode tone (mode 0/2 -> 8, mode 1 -> 7).
+pub fn sub_416590_roll_high(roll: u64, modulus: u32) -> bool {
+    modulus != 0 && roll % u64::from(modulus) > 0x32
+}
+
+pub fn sub_416590_mode_tone(mode: i32) -> i32 {
+    if mode == 1 {
+        7
+    } else {
+        8
+    }
+}
+
+pub fn sub_416590_pick_tone(mode_tone: i32, high: bool, secondary_roll: u64) -> i32 {
+    if high {
+        if secondary_roll % 100 <= 0x32 {
+            6
+        } else {
+            mode_tone
+        }
+    } else {
+        mode_tone
+    }
+}
+
+/// `sub_422310` (`0x00422310`): `v84` is `dword_8B1BA0[v83]` capped at 100;
+/// the fade-out branch calls `sub_54ADF0(0, (55 * dword_7C3D00 * v84 / 100)
+/// >> 7)`.  `v83` is `a4` when `dword_7C4BEC == 1`, otherwise 0.
+pub fn sub_422310_capped(count: i32) -> i32 {
+    if count > 100 {
+        100
+    } else {
+        count
+    }
+}
+
+pub fn sub_422310_fade_gain(master_gain: i32, capped: i32) -> i32 {
+    let num = 55i64 * i64::from(master_gain) * i64::from(capped);
+    let quotient = (num / 100) as i32;
+    quotient >> 7
+}
+
+/// `sub_427E10` (`0x00427E10`): the pitch scalar of a sound record.
+/// `v33 = (i16)word * (i16)word`, `v30 = 127 * (v33 - field12) / v33`.
+/// Signed x86 division truncates toward zero.
+pub fn sub_427e10_pitch(word: i16, field12: i32) -> i32 {
+    let squared = i32::from(word) * i32::from(word);
+    if squared == 0 {
+        0
+    } else {
+        127 * (squared - field12) / squared
+    }
+}
+
+/// `sub_427E10`: when the computed pitch is non-zero the call receives the
+/// computed transform pointer, otherwise a null pointer.
+pub fn sub_427e10_pitch_pointer(nonzero: bool) -> Option<u8> {
+    if nonzero {
+        Some(1)
+    } else {
+        None
+    }
+}
+
+/// `sub_42AA20` (`0x0042AA20`): bank-name selection.  The outer branch is
+/// `dword_7C4BEC != 1 || a2 == 1`; the selected bank has a fixed fallback
+/// name when the file is missing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RetailBankName {
+    Careng,
+    Ocareng,
+    Scareng,
+    Engine,
+    Genocar,
+    Sengine,
+}
+
+pub fn sub_42aa20_bank_name(
+    dword_5aebf4: i32,
+    dword_7c4bec: i32,
+    a2: i32,
+) -> Option<RetailBankName> {
+    if dword_5aebf4 == 0 {
+        return None;
+    }
+    if dword_7c4bec != 1 || a2 == 1 {
+        if a2 != 0 {
+            Some(RetailBankName::Ocareng)
+        } else {
+            Some(RetailBankName::Careng)
+        }
+    } else {
+        Some(RetailBankName::Scareng)
+    }
+}
+
+pub fn sub_42aa20_bank_fallback(name: RetailBankName) -> RetailBankName {
+    match name {
+        RetailBankName::Careng => RetailBankName::Engine,
+        RetailBankName::Ocareng => RetailBankName::Genocar,
+        RetailBankName::Scareng => RetailBankName::Sengine,
+        other => other,
+    }
+}
+
+/// Eleven voice gains at `0x5BCEFC..0x5BCF24` and the twelfth at `0x5BCF28`
+/// (pairfinal dump): 0.25, 0.25, 0.5, 1, 20, 1, 35, 1, 1, 2, 19 and 10.
+pub const RET_VOICE_GAINS: [f32; 12] = [
+    0.25, 0.25, 0.5, 1.0, 20.0, 1.0, 35.0, 1.0, 1.0, 2.0, 19.0, 10.0,
+];
+
+/// The `dbl_59243D + 8*index` scale table read from the pairfinal dump.
+pub const RET_VOICE_SCALES: [f64; 9] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+
+/// `sub_42AD90` (`0x0042AD90`): after each `sub_4F7340()` the voice level
+/// is the sum of the first eleven gains (accumulated in double) plus the
+/// twelfth gain times a per-call scale.  `sub_42AD90` uses scales
+/// `0.1..0.9` at `0x59243D..0x59247D`.
+pub fn sub_42ad90_voice_gain(gains: [f32; 12], scale: f64) -> f32 {
+    let mut sum = 0.0f64;
+    for gain in gains.iter().take(11) {
+        sum += f64::from(*gain);
+    }
+    sum += f64::from(gains[11]) * scale;
+    sum as f32
+}
+
+pub fn sub_42ad90_scale(slot: usize) -> Option<f64> {
+    RET_VOICE_SCALES.get(slot).copied()
+}
+
+/// `sub_42B920` (`0x0042B920`): same voice-level sum, with the 12th-gain
+/// scales at `0x5924FD` (0.1) and `0x592505` (0.2) for the car branches.
+pub fn sub_42b920_voice_gain(gains: [f32; 12], scale: f64) -> f32 {
+    sub_42ad90_voice_gain(gains, scale)
+}
+
+/// `sub_430450` (`0x00430450`): the 3x3 transform applied to each vertex.
+/// `out[c] = v[0]*m[c] + v[1]*m[3+c] + v[2]*m[6+c]` (the decompiled x87
+/// order accumulates the three products per output component).
+pub fn sub_430450_transform(v: [f32; 3], m: [f32; 9]) -> [f32; 3] {
+    let mut out = [0.0f32; 3];
+    for c in 0..3 {
+        out[c] = v[0] * m[c] + v[1] * m[3 + c] + v[2] * m[6 + c];
+    }
+    out
+}
+
+/// `sub_432FE0` (`0x00432FE0`): `v110 = max((int)v93[33], 931135616)` where
+/// 931135616 is the float bit pattern of 1/65536, then `1.0 / (float)v110`
+/// is used as the per-record scale.
+pub fn sub_432fe0_view_depth(value: i32) -> (i32, f32) {
+    let limited = if value <= 931_135_616 {
+        931_135_616
+    } else {
+        value
+    };
+    (limited, 1.0f32 / f32::from_bits(limited as u32))
+}
+
+/// `sub_433EA0` (`0x00433EA0`): before walking `v43` records the function
+/// requires `dword_828FD8 + 192*v43 - dword_828FD0 <= dword_828FD4`.
+pub fn sub_433ea0_buffer_fits(count: i32, base: i32, cursor: i32, limit: i32) -> bool {
+    base.wrapping_add(192i32.wrapping_mul(count))
+        .wrapping_sub(cursor)
+        <= limit
+}
+
+/// `sub_436A20` (`0x00436A20`): record kind 5 culling.  With `a6 == 1` the
+/// record is culled when the squared distance of its point (`v103` against
+/// `v91+8/+12/+16`) exceeds `flt_5928BD` (810000.0 = 900^2).  Otherwise it
+/// is culled when `sub_438DE0(...) == 0` or `a6 == 0`.
+pub fn sub_436a20_type5_culled(a6: i32, distance_squared: f32, visible_check: bool) -> bool {
+    if a6 == 1 {
+        distance_squared > 810_000.0
+    } else {
+        !visible_check || a6 == 0
+    }
+}
+
+/// `sub_446AE0` (`0x00446AE0`): final clamps.  `flt_593065` =
+/// 0.1111111119389534, `flt_593075` = -0.1111111119389534,
+/// `flt_593079` = 0.05000000074505806, `flt_59307D` = -0.05000000074505806.
+const RET_593065: f32 = 0.1111111119389534;
+const RET_593079: f32 = 0.05000000074505806;
+
+pub fn sub_446ae0_clamp_pan(value: f32) -> f32 {
+    if value >= -RET_593065 {
+        if value > RET_593065 {
+            RET_593065
+        } else {
+            value
+        }
+    } else {
+        -RET_593065
+    }
+}
+
+pub fn sub_446ae0_clamp_pitch(value: f32) -> f32 {
+    if value >= -RET_593079 {
+        if value > RET_593079 {
+            RET_593079
+        } else {
+            value
+        }
+    } else {
+        -RET_593079
+    }
+}
+
+/// `sub_446AE0`: the two-step idle decay for `flt_676100`/`flt_6760FC`:
+/// subtract `delta * dbl_59306D` when positive, then add it when negative.
+/// `dbl_59306D` = 0.005 from the pairfinal dump.
+pub fn sub_446ae0_decay(value: f32, delta_us: f32) -> f32 {
+    let step = f64::from(delta_us) * 0.005;
+    let mut v = f64::from(value);
+    if v > 0.0 {
+        v -= step;
+    }
+    if v < 0.0 {
+        v += step;
+    }
+    v as f32
+}
+
+/// `sub_4584F0` (`0x004584F0`): the clipping-plane groups encoded by `a3`.
+/// Bit 0x10 uses vertex axis 2, bit 0x4 axis 1, bit 0x8 axis 1, bit 0x1
+/// axis 0 and bit 0x2 axis 0.  Each group needs at least three vertices.
+pub fn sub_4584f0_clip_axes(mask: u32) -> Vec<(u32, u8)> {
+    const ORDER: [(u32, u8); 5] = [(0x10, 2), (0x4, 1), (0x8, 1), (0x1, 0), (0x2, 0)];
+    ORDER
+        .iter()
+        .filter(|(bit, _)| mask & bit != 0)
+        .copied()
+        .collect()
+}
+
+/// `sub_46BFD0` (`0x0046BFD0`): per-node flag classification.  `common` is
+/// the decompiled `(u8)(a & b & c) != 0` test on byte offset +20; `or_bit4`
+/// is `(a|b|c) & 0x10`; `or_bit0` is `(a|b|c) & 1`.
+pub fn sub_46bfd0_classify(a: u8, b: u8, c: u8) -> (bool, u8, bool) {
+    let common = ((a & b) & c) != 0;
+    let or_bit4 = (a | b | c) & 0x10;
+    let or_bit0 = (a | b | c) & 1 != 0;
+    (common, or_bit4, or_bit0)
+}
+
+/// `sub_46BFD0`: the do/while loop continues while the next node's word at
+/// +4 equals 3 (a null next node reads as word 6).
+pub fn sub_46bfd0_continues(next_word: Option<u16>) -> bool {
+    next_word.unwrap_or(6) == 3
+}
+
+/// `sub_473D20` (`0x00473D20`): when flag bit 0x40 is clear, the 4 x 5 byte
+/// table at `&v54[2*j+451]` is made monotonic: for every row and k in 1..4,
+/// `row[k+1] = max(row[k+1], row[k])`.  The load gate is
+/// `byte[v54+902] == 10` and
+/// `(dword_825D6C == 0 || dword[v54+199] == 16)`.
+pub fn sub_473d20_prefix_max(table: &mut [[u8; 5]; 4]) {
+    for row in table.iter_mut() {
+        for k in 1..4 {
+            if row[k + 1] < row[k] {
+                row[k + 1] = row[k];
+            }
+        }
+    }
+}
+
+pub fn sub_473d20_load_gate(byte_902: u8, dword_825d6c: i32, dword_199: i32) -> bool {
+    byte_902 == 10 && (dword_825d6c == 0 || dword_199 == 16)
+}
+
+/// `sub_473D20`: the four optional status bits OR-ed into `byte[v54+889]`
+/// by `sub_473CD0` (4), `sub_473B80 != 0` (0x10), `sub_473C20` (8) and
+/// `sub_473C80` (0x20).
+pub fn sub_473d20_status_bits(f1: bool, f2: bool, f3: bool, f4: bool) -> u8 {
+    let mut bits = 0u8;
+    if f1 {
+        bits |= 4;
+    }
+    if f2 {
+        bits |= 0x10;
+    }
+    if f3 {
+        bits |= 8;
+    }
+    if f4 {
+        bits |= 0x20;
+    }
+    bits
+}
+
+/// `sub_4747E0` (`0x004747E0`): the `0x10/0x20/0x40` blocks clear
+/// `word_5B309A[i]` when the low bit (1) is set and category matches, and
+/// clear `word_5B2EA4[i]` when the next bit (2) is set, category matches and
+/// `sub_472EA0(i) == 0`.
+pub fn sub_4747e0_category_bit(category: i32) -> i32 {
+    match category {
+        0 => 0x10,
+        1 => 0x20,
+        2 => 0x40,
+        _ => 0,
+    }
+}
+
+pub fn sub_4747e0_clears(
+    flags: i32,
+    category: i32,
+    item_category: i32,
+    sub_472ea0_zero: bool,
+) -> (bool, bool) {
+    let bit = sub_4747e0_category_bit(category);
+    if bit == 0 || item_category != category {
+        return (false, false);
+    }
+    (
+        flags & bit != 0 && flags & 1 != 0,
+        flags & bit != 0 && flags & 2 != 0 && sub_472ea0_zero,
+    )
+}
+
+/// `sub_477950` (`0x00477950`): item colour.  `a5 != 0` selects -1;
+/// otherwise `dword_729284 != 0` selects -13305387 (0xFF34F9D5) and the
+/// zero case selects -16777208 (0xFF000008).
+pub fn sub_477950_item_color(a5: i32, dword_729284_zero: bool) -> i32 {
+    if a5 != 0 {
+        -1
+    } else if dword_729284_zero {
+        -16_777_208
+    } else {
+        -13_305_387
+    }
+}
+
+/// `sub_478780` (`0x00478780`): the 19-entry menu record-id table.
+pub const RET_478780_IDS: [i32; 19] = [
+    594, 593, 595, 273, 597, 598, 599, 600, 602, 601, 604, 990, 603, 79, 80, 1846, 1844, 1845, 81,
+];
+
+pub fn sub_478780_menu_id(index: usize) -> Option<i32> {
+    RET_478780_IDS.get(index).copied()
+}
+
+/// `sub_478780`: when the two-player menu is active (`dword_7C4BEC == 1`)
+/// and `x + 273 < dword_821B30`, the selected record id is incremented by 19.
+pub fn sub_478780_selected_index(two_player: bool, x: i32, limit: i32, selected: i32) -> i32 {
+    if two_player && x + 273 < limit {
+        selected + 19
+    } else {
+        selected
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x004A0000..0x004E5000 adjacent window (11 functions)
+// ---------------------------------------------------------------------------
+
+/// `sub_4AB8C0` (`0x004AB8C0`): early returns.  The function returns 0 when
+/// `dword_825D84 != 0 && dword_661980 != 0`, and when record type 19 is
+/// active while `sub_4AA050()` is false or `sub_480190() != 0`.
+pub fn sub_4ab8c0_early_reject(
+    dword_825d84: i32,
+    dword_661980: i32,
+    record_type: u16,
+    sub_4aa050: bool,
+    sub_480190_nonzero: bool,
+) -> bool {
+    if dword_825d84 != 0 && dword_661980 != 0 {
+        return true;
+    }
+    record_type == 19 && (!sub_4aa050 || sub_480190_nonzero)
+}
+
+/// `sub_4ADC30` (`0x004ADC30`): the palette constants and the `v38` alpha.
+/// The 35-palette is selected for
+/// `dword_7C4BEC == 0 && dword_7C4BF4 == 3 && (TRACKS || RECTRK)`; otherwise
+/// the palette is 15.  When `sub_4AA050()` is false, `v38 =
+/// sub_4AA380(field>>16)`, otherwise 255.
+pub fn sub_4adc30_palette(is_tracks_rectrk: bool) -> i32 {
+    if is_tracks_rectrk {
+        35
+    } else {
+        15
+    }
+}
+
+pub fn sub_4adc30_alpha(sub_4aa050: bool, seat: i32) -> i32 {
+    if sub_4aa050 {
+        255
+    } else {
+        seat
+    }
+}
+
+/// `sub_4B0080` (`0x004B0080`): same 35/15 palette rule (`v63`), and the
+/// text row `v72` is 140 when flag bit 0x10 of `byte[v60+11]` is set,
+/// otherwise 226.
+pub fn sub_4b0080_metrics(is_tracks_rectrk: bool, flag_0x10: bool) -> (i32, i32) {
+    (
+        if is_tracks_rectrk { 35 } else { 15 },
+        if flag_0x10 { 140 } else { 226 },
+    )
+}
+
+/// `sub_4B5330` (`0x004B5330`): the HUD bar width `v53` is
+/// `(155 * dword[v54+212]) >> 8` (the `__CFSHL__` expression is the
+/// decompiler's arithmetic right shift).
+pub fn sub_4b5330_bar_width(value: i32) -> i32 {
+    value.wrapping_mul(155) >> 8
+}
+
+/// `sub_4BD440` (`0x004BD440`): the slide animation.  State 2 raises the
+/// position by 20 per frame up to 680 and switches to state 3; state 1
+/// lowers it by 20 down to `base` and switches to state 0.
+pub fn sub_4bd440_anim_step(state: u16, position: u16, base: u16) -> (u16, u16) {
+    let mut s = state;
+    let mut p = position;
+    if s == 2 {
+        p = p.wrapping_add(20);
+        if p >= 680 {
+            s = 3;
+            p = 680;
+        }
+    }
+    if s == 1 {
+        p = p.wrapping_sub(20);
+        if p <= base {
+            s = 0;
+            p = base;
+        }
+    }
+    (s, p)
+}
+
+/// `sub_4BD440`: `switch (word[v55+82])` argument selection.  Kind 0/2 ->
+/// (1, 0); kind 1 -> (8, 0); kind 3 depends on `dword_7C4BF4` and
+/// `dword_82651C` exactly as in the decompiled `v2/v3` assignments.
+pub fn sub_4bd440_key_event(kind: u16, dword_7c4bf4: i32, dword_82651c: i32) -> (i32, i32) {
+    match kind {
+        0 | 2 => (1, 0),
+        1 => (8, 0),
+        3 => {
+            if dword_7c4bf4 == 3 {
+                (1, 6)
+            } else if dword_82651c != 2 || dword_7c4bf4 != 0 {
+                (1, 2)
+            } else {
+                (0, 1)
+            }
+        }
+        _ => (0, 0),
+    }
+}
+
+/// `sub_4D6080` (`0x004D6080`): the gauge percentage is
+/// `(int)(value * flt_599A8B)` with `flt_599A8B` = 100.0, capped at 100;
+/// then the bar colour is chosen by `< 33`, `< 67` and `>= 67`.
+pub fn sub_4d6080_percent(value: f32) -> i32 {
+    let v = (value * 100.0) as i32;
+    if v >= 100 {
+        100
+    } else {
+        v
+    }
+}
+
+pub fn sub_4d6080_bar_color(percent: i32) -> i32 {
+    if percent < 67 {
+        if percent >= 33 {
+            -5_024_256
+        } else {
+            -9_936_268
+        }
+    } else {
+        -5_046_272
+    }
+}
+
+/// `sub_4D8050` (`0x004D8050`): clip flags of a projected point.  The depth
+/// test is `w < 0.0 || w >= *(float*)&depth_limit_bits`; the x/y tests use
+/// `f < 0.0 || (bit-cast i32)f < min` and `(bit-cast i32)f > max` with the
+/// pairfinal limits at `0x680F78..0x680F94` (0, 3840, 120, 2040, 1.0).
+pub fn sub_4d8050_clip_flags(
+    x: f32,
+    y: f32,
+    w: f32,
+    depth_limit_bits: i32,
+    min_x_bits: i32,
+    max_x_bits: i32,
+    min_y_bits: i32,
+    max_y_bits: i32,
+) -> u32 {
+    if w < 0.0 || w >= f32::from_bits(depth_limit_bits as u32) {
+        return 16;
+    }
+    let mut flags = 0u32;
+    if y < 0.0 || (y.to_bits() as i32) < min_y_bits {
+        flags |= 8;
+    } else if (y.to_bits() as i32) > max_y_bits {
+        flags |= 4;
+    }
+    if x < 0.0 || (x.to_bits() as i32) < min_x_bits {
+        flags |= 1;
+    } else if (x.to_bits() as i32) > max_x_bits {
+        flags |= 2;
+    }
+    flags
+}
+
+/// `sub_4D9CF0` (`0x004D9CF0`): the two float bit patterns `v110`, `v103`
+/// are each replaced by 0.5 when their signed bit value is `< 1056964608`
+/// (the bit pattern of 0.5).
+pub fn sub_4d9cf0_half_floor(bits: i32) -> f32 {
+    if bits < 1_056_964_608 {
+        0.5
+    } else {
+        f32::from_bits(bits as u32)
+    }
+}
+
+/// `sub_4DC790` (`0x004DC790`): heading accumulation.  After the two 12
+/// sample sums, a value `>= 148` at `a1+2568` adds 0.5 and wraps at 1.0
+/// (`flt_599C77` = 0.5, `flt_599C7B` = -1.0); a non-zero `dword_7C4CF0`
+/// does the same.  The angle is then `v * flt_599C7F` (2*pi) and the
+/// function stores `cos`/`sin`.
+pub fn sub_4dc790_angle(mut v: f32, field_2568_ge_148: bool, flag_7c4cf0: bool) -> (f32, f32) {
+    if field_2568_ge_148 {
+        v += 0.5;
+        if v >= 1.0 {
+            v += -1.0;
+        }
+    }
+    if flag_7c4cf0 {
+        v += 0.5;
+        if v >= 1.0 {
+            v += -1.0;
+        }
+    }
+    let angle = v * 6.283_185_5_f32;
+    (angle.cos(), angle.sin())
+}
+
+/// `sub_4E3610` (`0x004E3610`): the fade sample count is clamped to 3..12:
+/// `v = (int)((1 - t) * flt_59A003)` with `flt_59A003` = 12.0.
+pub fn sub_4e3610_sample_count(x: f32) -> i32 {
+    let v = (x * 12.0) as i32;
+    if v > 12 || v >= 3 {
+        if v <= 12 {
+            v
+        } else {
+            12
+        }
+    } else {
+        3
+    }
+}
+
+/// `sub_4E3610`: the fade factor `v66 = raw * flt_59A007` (5.0) is clamped
+/// to `[flt_59A00B, 1.0]` where `flt_59A00B` = 0.05000000074505806.
+pub fn sub_4e3610_fade(raw: f32) -> f32 {
+    let t = raw * 5.0;
+    if t > 1.0 || t >= 0.050_000_001 {
+        if t <= 1.0 {
+            t
+        } else {
+            1.0
+        }
+    } else {
+        0.050_000_001
+    }
+}
+
+/// `sub_4E41B0` (`0x004E41B0`): integer-coordinate clip flags.  Depth is
+/// clipped to 16 when `dword_680F94 <= 1065352960`; otherwise x/y use the
+/// same `< 0 || < min` / `> max` rules as `sub_4D8050`.
+pub fn sub_4e41b0_clip_flags(
+    x: f32,
+    y: f32,
+    depth_limit_bits: i32,
+    min_x_bits: i32,
+    max_x_bits: i32,
+    min_y_bits: i32,
+    max_y_bits: i32,
+) -> u32 {
+    if depth_limit_bits <= 1_065_352_960 {
+        return 16;
+    }
+    let mut flags = 0u32;
+    if y < 0.0 || y < f32::from_bits(min_y_bits as u32) {
+        flags |= 8;
+    } else if y > f32::from_bits(max_y_bits as u32) {
+        flags |= 4;
+    }
+    if x < 0.0 || x < f32::from_bits(min_x_bits as u32) {
+        flags |= 1;
+    } else if x > f32::from_bits(max_x_bits as u32) {
+        flags |= 2;
+    }
+    flags
+}
+
+// ---------------------------------------------------------------------------
+// 0x00500000..0x00510000 adjacent window (9 small functions)
+// ---------------------------------------------------------------------------
+
+fn parse_decimal_prefix(token: &str) -> Option<i32> {
+    let bytes = token.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() && (bytes[i] == b' ' || bytes[i] == b'\t') {
+        i += 1;
+    }
+    let mut negative = false;
+    if i < bytes.len() && (bytes[i] == b'+' || bytes[i] == b'-') {
+        negative = bytes[i] == b'-';
+        i += 1;
+    }
+    let start = i;
+    let mut value: i64 = 0;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        value = value * 10 + i64::from(bytes[i] - b'0');
+        i += 1;
+    }
+    if i == start {
+        return None;
+    }
+    let signed = if negative { -value } else { value };
+    Some(signed as i32)
+}
+
+/// `sub_502F40` (`0x00502F40`): tokenises a comma/space/tab/CR/LF separated
+/// integer list (the dumped delimiter string at `0x59BE68` is `", \t\n\r"`),
+/// parses each token with `%d` semantics and stores the low 1/2/4 bytes
+/// according to `stride`.  Returns `true` on a parse failure or when fewer
+/// than `count` fields were available.
+pub fn sub_502f40_parse_int_fields(
+    input: &str,
+    out: &mut [u8],
+    stride: usize,
+    count: usize,
+) -> bool {
+    if stride == 0 {
+        return count != 0;
+    }
+    let mut remaining = count;
+    let mut offset = 0usize;
+    for token in input
+        .split(|c: char| c == ',' || c == ' ' || c == '\t' || c == '\n' || c == '\r')
+        .filter(|token| !token.is_empty())
+    {
+        if remaining == 0 {
+            break;
+        }
+        let Some(value) = parse_decimal_prefix(token) else {
+            return true;
+        };
+        if offset + stride <= out.len() {
+            match stride {
+                1 => out[offset] = value as u8,
+                2 => out[offset..offset + 2].copy_from_slice(&(value as u16).to_le_bytes()),
+                4 => out[offset..offset + 4].copy_from_slice(&(value as u32).to_le_bytes()),
+                _ => {}
+            }
+        }
+        offset += stride;
+        remaining -= 1;
+    }
+    remaining != 0
+}
+
+/// `sub_503160` (`0x00503160`): scans `text` (copied from `unk_828628`) for
+/// `"(%d)"` of each 20-byte table record's high word at `+2`; the first hit
+/// returns its index and stores it in `*a2`.
+pub fn sub_503160_find_paren_index(text: &str, values: &[i32]) -> Option<usize> {
+    for (index, value) in values.iter().enumerate() {
+        let needle = format!("({value})");
+        if text.contains(&needle) {
+            return Some(index);
+        }
+    }
+    None
+}
+
+/// `sub_5032B0` (`0x005032B0`): the `a2 != 0` branch copies 1124 bytes of
+/// the template at `unk_5BE344` and returns 1124.
+pub fn sub_5032b0_copy_fixed(dst: &mut [u8], template: &[u8; 1124]) -> usize {
+    let n = dst.len().min(1124);
+    dst[..n].copy_from_slice(&template[..n]);
+    1124
+}
+
+/// `sub_5032B0`: the per-record branch copies `size` bytes from
+/// `unk_5BE344 + offset` to `dst + offset`, and when `word_5BD418 == 1`
+/// copies the same range from `unk_5BDEE0` over it.
+pub fn sub_5032b0_record_copy(
+    dst: &mut [u8],
+    offset: usize,
+    size: usize,
+    primary: &[u8],
+    secondary: Option<&[u8]>,
+    overwrite_secondary: bool,
+) -> usize {
+    if let (Some(d), Some(s)) = (
+        dst.get_mut(offset..offset + size),
+        primary.get(offset..offset + size),
+    ) {
+        d.copy_from_slice(s);
+    }
+    if overwrite_secondary {
+        if let Some(second) = secondary {
+            if let (Some(d), Some(s)) = (
+                dst.get_mut(offset..offset + size),
+                second.get(offset..offset + size),
+            ) {
+                d.copy_from_slice(s);
+            }
+        }
+    }
+    size
+}
+
+/// `sub_504530` (`0x00504530`): locates `#` in the caption with the
+/// decompiled two-byte-at-a-time scan, then writes the decimal error code
+/// with `sprintf(v2 + 1, "%d", code)` (so anything after `#` is replaced).
+pub fn sub_504530_append_code(caption: &str, code: i32) -> Option<String> {
+    let pos = caption.find('#')?;
+    Some(format!("{}{}", &caption[..=pos], code))
+}
+
+/// `sub_5045C0` (`0x005045C0`): only reports the transition when the word at
+/// `*(dword_9E801C()+112)` is below `0x200000`; the function itself returns
+/// that word.
+pub fn sub_5045c0_should_report(value: i32) -> bool {
+    value < 0x20_0000
+}
+
+/// `sub_505610` (`0x00505610`): walks the non-null table at `off_5BEB50`,
+/// temporarily selects each entry different from the saved one and calls
+/// `sub_4EBB60`, then restores the saved entry.  Returns the events and the
+/// restored entry.  Also `word_5BE930 = sub_4AA4C0(130) - 181`.
+pub fn sub_505610_reset(current: i32, table: &[i32]) -> (i32, Vec<i32>) {
+    let saved = current;
+    let mut events = Vec::new();
+    for &entry in table {
+        if saved != entry {
+            events.push(entry);
+        }
+    }
+    (saved, events)
+}
+
+pub fn sub_505610_word(version: i32) -> i32 {
+    version - 181
+}
+
+/// `sub_5056C0` (`0x005056C0`): refresh decisions.  `(first, second)` is
+/// true when the (city, state) pair changed and when the third scalar
+/// changed; a refresh calls the four `sub_505xxx` helpers only on a change.
+pub fn sub_5056c0_needs_refresh(
+    last_a: i32,
+    last_b: i32,
+    current_a: i32,
+    current_b: i32,
+    last_c: i32,
+    current_c: i32,
+) -> (bool, bool) {
+    (
+        last_a != current_a || last_b != current_b,
+        last_c != current_c,
+    )
+}
+
+/// `sub_5061F0` (`0x005061F0`): the second colour/hint gate is
+/// `word[a1+104] == 0 || **(WORD**)(a1+124) != 0 || dword_8288C0 != 0`.
+pub fn sub_5061f0_hide_gate(word_104: u16, first_word_124: u16, dword_8288c0: i32) -> bool {
+    word_104 == 0 || first_word_124 != 0 || dword_8288c0 != 0
+}
+
+/// `sub_509AB0` (`0x00509AB0`): gimbal branch selection.  `a1[17] >= 0.5`
+/// takes branch 1; otherwise `a1[14] <= 0.5` takes branch 0; otherwise 2.
+/// Both comparisons are the raw signed bit patterns against 1056964608.
+pub fn sub_509ab0_gimbal_case(field_17_bits: i32, field_14_bits: i32) -> u8 {
+    if field_17_bits >= 1_056_964_608 {
+        1
+    } else if field_14_bits <= 1_056_964_608 {
+        0
+    } else {
+        2
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sub_404cc0_and_4123a0_pitch_matches_dumped_constants() {
+        let expected = 0xc044_7085u32;
+        assert_eq!(sub_404cc0_pitch(0.0).to_bits(), expected);
+        assert_eq!(sub_4123a0_pitch(0.0).to_bits(), expected);
+        assert!(sub_404cc0_pitch(100.0) > sub_404cc0_pitch(0.0));
+        assert!(sub_4123a0_low_depth_guard(20.0, true));
+        assert!(!sub_4123a0_low_depth_guard(20.2, true));
+        assert!(!sub_4123a0_low_depth_guard(20.0, false));
+    }
+
+    #[test]
+    fn sub_404cc0_state_reducer_keeps_decompiled_transitions() {
+        assert_eq!(
+            sub_404cc0_transition(2, 5, false, false, false, false, false, false, false),
+            (2, 5, false)
+        );
+        assert_eq!(
+            sub_404cc0_transition(2, 5, true, false, false, false, false, false, false).0,
+            6
+        );
+        assert!(sub_404cc0_transition(2, 5, false, true, false, false, false, false, false).2);
+        assert_eq!(
+            sub_404cc0_transition(3, 4, false, false, false, false, false, true, false).0,
+            4
+        );
+        assert_eq!(
+            sub_404cc0_transition(4, 4, false, false, true, false, false, false, false).0,
+            5
+        );
+        assert_eq!(
+            sub_404cc0_transition(5, 4, false, false, false, false, false, false, false).0,
+            4
+        );
+        assert_eq!(
+            sub_404cc0_transition(6, 1, false, false, false, true, false, false, false).0,
+            8
+        );
+        assert_eq!(
+            sub_404cc0_transition(6, 1, false, false, false, false, true, false, false).0,
+            1
+        );
+        assert_eq!(
+            sub_404cc0_transition(8, 1, false, false, false, false, false, false, true).0,
+            1
+        );
+        assert_eq!(
+            sub_404cc0_transition(11, 1, false, false, false, false, false, false, true).0,
+            5
+        );
+        assert_eq!(
+            sub_404cc0_transition(0, 0, true, true, true, true, true, true, true),
+            (1, 1, false)
+        );
+    }
+
+    #[test]
+    fn sub_40e610_gain_and_offsets_match_dumped_floats() {
+        assert_eq!(sub_40e610_gain(100.0).to_bits(), 0x3f93_3333);
+        let (x, y) = sub_40e610_offsets(100.0, 1.0);
+        assert_eq!(x.to_bits(), 0x422e_cccd);
+        assert_eq!(y.to_bits(), 0x4093_3333);
+        let (x2, y2) = sub_40e610_offsets(100.0, 0.5);
+        assert!((x2 - 21.85).abs() < 1e-5);
+        assert!((y2 - 2.3).abs() < 1e-5);
+        assert_eq!(sub_40e610_offsets(0.0, 1.0), (38.0, 4.0));
+    }
+
+    #[test]
+    fn sub_40ee90_fixed_point_uses_middle_sixteen_bits() {
+        assert_eq!(sub_40ee90_fixed_point(1000, 1000), (1_000_000, 16_960, 0));
+        let (product, next, index) = sub_40ee90_fixed_point(0x00FF_FFFF, 1);
+        assert_eq!(product, 0x00FF_FFFF);
+        assert_eq!(next, 0xFFFF);
+        assert_eq!(index, (14 * 0xFFFF) >> 16);
+        assert_eq!(sub_40ee90_fixed_point(0, 123456), (0, 0, 0));
+    }
+
+    #[test]
+    fn sub_40f570_modes_match_dumped_doubles() {
+        assert_eq!(sub_40f570_scale(0, 10.0, 10.0), (8.0, 15.0));
+        assert_eq!(sub_40f570_scale(1, 10.0, 10.0), (9.0, 12.5));
+        assert_eq!(sub_40f570_scale(2, 10.0, 10.0), (9.5, 11.0));
+        assert_eq!(sub_40f570_scale(7, 10.0, 10.0), (10.0, 10.0));
+    }
+
+    #[test]
+    fn sub_4123a0_penalty_gate_and_cap_match_constants() {
+        assert!(sub_4123a0_penalty_gate(0, 0.81, 3.0, 10, 5));
+        assert!(!sub_4123a0_penalty_gate(1, 0.81, 3.0, 10, 5));
+        assert!(!sub_4123a0_penalty_gate(0, 0.79, 3.0, 10, 5));
+        assert!(sub_4123a0_penalty_gate(0, 1.0, 2.99, 10, 5));
+        assert!(!sub_4123a0_penalty_gate(0, 1.0, 3.0, 3, 5));
+        assert!(sub_4123a0_penalty_gate(0, 1.0, 3.0, 6, 5));
+        assert_eq!(sub_4123a0_bump_penalty(0), 1);
+        assert_eq!(sub_4123a0_bump_penalty(4), 5);
+        assert_eq!(sub_4123a0_bump_penalty(5), 5);
+        assert_eq!(sub_4123a0_bump_penalty(99), 5);
+    }
+
+    #[test]
+    fn sub_416590_rolls_and_tone_selection() {
+        assert!(!sub_416590_roll_high(50, 100));
+        assert!(sub_416590_roll_high(51, 100));
+        assert!(!sub_416590_roll_high(100, 100));
+        assert!(!sub_416590_roll_high(123, 0));
+        assert_eq!(sub_416590_mode_tone(0), 8);
+        assert_eq!(sub_416590_mode_tone(1), 7);
+        assert_eq!(sub_416590_mode_tone(2), 8);
+        assert_eq!(sub_416590_pick_tone(8, true, 50), 6);
+        assert_eq!(sub_416590_pick_tone(8, true, 51), 8);
+        assert_eq!(sub_416590_pick_tone(7, false, 0), 7);
+    }
+
+    #[test]
+    fn sub_422310_cap_and_fade_formula() {
+        assert_eq!(sub_422310_capped(0), 0);
+        assert_eq!(sub_422310_capped(99), 99);
+        assert_eq!(sub_422310_capped(100), 100);
+        assert_eq!(sub_422310_capped(101), 100);
+        assert_eq!(sub_422310_capped(5000), 100);
+        assert_eq!(sub_422310_fade_gain(1000, 100), 429);
+        assert_eq!(sub_422310_fade_gain(1000, 0), 0);
+        assert_eq!(sub_422310_fade_gain(0, 100), 0);
+    }
+
+    #[test]
+    fn sub_427e10_pitch_scalar() {
+        assert_eq!(sub_427e10_pitch(100, 0), 127);
+        assert_eq!(sub_427e10_pitch(100, 10_000), 0);
+        assert_eq!(sub_427e10_pitch(50, 100), 121);
+        assert_eq!(sub_427e10_pitch(0, 5), 0);
+        assert_eq!(sub_427e10_pitch_pointer(true), Some(1));
+        assert_eq!(sub_427e10_pitch_pointer(false), None);
+    }
+
+    #[test]
+    fn sub_42aa20_bank_selection_and_fallbacks() {
+        assert_eq!(sub_42aa20_bank_name(0, 0, 0), None);
+        assert_eq!(sub_42aa20_bank_name(1, 0, 0), Some(RetailBankName::Careng));
+        assert_eq!(sub_42aa20_bank_name(1, 0, 2), Some(RetailBankName::Ocareng));
+        assert_eq!(sub_42aa20_bank_name(1, 1, 1), Some(RetailBankName::Ocareng));
+        assert_eq!(sub_42aa20_bank_name(1, 1, 2), Some(RetailBankName::Scareng));
+        assert_eq!(
+            sub_42aa20_bank_fallback(RetailBankName::Careng),
+            RetailBankName::Engine
+        );
+        assert_eq!(
+            sub_42aa20_bank_fallback(RetailBankName::Ocareng),
+            RetailBankName::Genocar
+        );
+        assert_eq!(
+            sub_42aa20_bank_fallback(RetailBankName::Scareng),
+            RetailBankName::Sengine
+        );
+    }
+
+    #[test]
+    fn sub_42ad90_and_42b920_voice_gains_match_dumped_table() {
+        assert_eq!(
+            sub_42ad90_voice_gain(RET_VOICE_GAINS, 0.1).to_bits(),
+            0x42a4_0000
+        );
+        assert_eq!(sub_42b920_voice_gain(RET_VOICE_GAINS, 0.1), 82.0);
+        assert_eq!(sub_42b920_voice_gain(RET_VOICE_GAINS, 0.2), 83.0);
+        assert_eq!(sub_42ad90_voice_gain(RET_VOICE_GAINS, 0.9), 90.0);
+        assert_eq!(sub_42ad90_scale(0), Some(0.1));
+        assert_eq!(sub_42ad90_scale(8), Some(0.9));
+        assert_eq!(sub_42ad90_scale(9), None);
+    }
+
+    #[test]
+    fn sub_430450_row_vector_transform() {
+        let identity = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+        assert_eq!(
+            sub_430450_transform([2.0, -3.0, 4.0], identity),
+            [2.0, -3.0, 4.0]
+        );
+        let scale = [2.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 4.0];
+        assert_eq!(
+            sub_430450_transform([1.0, 2.0, 3.0], scale),
+            [2.0, 6.0, 12.0]
+        );
+        let mix = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
+        assert_eq!(
+            sub_430450_transform([1.0, 1.0, 1.0], mix),
+            [12.0, 15.0, 18.0]
+        );
+    }
+
+    #[test]
+    fn sub_432fe0_depth_clamp_and_reciprocal() {
+        let (bits, scale) = sub_432fe0_view_depth(0);
+        assert_eq!(bits, 931_135_616);
+        assert_eq!(scale, 65_535.0);
+        let (bits, scale) = sub_432fe0_view_depth(1_065_353_216);
+        assert_eq!(bits, 1_065_353_216);
+        assert_eq!(scale, 1.0);
+        let (bits, scale) = sub_432fe0_view_depth(931_135_617);
+        assert_eq!(bits, 931_135_617);
+        assert!(scale < 65_535.0);
+    }
+
+    #[test]
+    fn sub_433ea0_buffer_boundary() {
+        assert!(sub_433ea0_buffer_fits(0, 100, 100, 0));
+        assert!(sub_433ea0_buffer_fits(1, 1000, 100, 1092));
+        assert!(!sub_433ea0_buffer_fits(1, 1000, 100, 1091));
+        assert!(!sub_433ea0_buffer_fits(2, 1000, 100, 1092));
+        assert!(sub_433ea0_buffer_fits(2, 1000, 100, 1284));
+    }
+
+    #[test]
+    fn sub_436a20_type5_distance_cull() {
+        assert!(!sub_436a20_type5_culled(1, 810_000.0, false));
+        assert!(sub_436a20_type5_culled(1, 810_000.0625, false));
+        assert!(!sub_436a20_type5_culled(1, 0.0, false));
+        assert!(sub_436a20_type5_culled(0, 0.0, true));
+        assert!(sub_436a20_type5_culled(2, 0.0, false));
+        assert!(!sub_436a20_type5_culled(2, 0.0, true));
+    }
+
+    #[test]
+    fn sub_446ae0_clamps_and_decay_use_dumped_constants() {
+        assert_eq!(sub_446ae0_clamp_pan(0.2), 0.1111111119389534);
+        assert_eq!(sub_446ae0_clamp_pan(-0.2), -0.1111111119389534);
+        assert_eq!(sub_446ae0_clamp_pan(0.05), 0.05);
+        assert_eq!(sub_446ae0_clamp_pitch(0.2), 0.05000000074505806);
+        assert_eq!(sub_446ae0_clamp_pitch(-0.2), -0.05000000074505806);
+        assert_eq!(sub_446ae0_clamp_pitch(0.02), 0.02);
+        assert!((sub_446ae0_decay(0.2, 10.0) - 0.15).abs() < 1e-6);
+        assert_eq!(sub_446ae0_decay(0.02, 10.0), 0.02);
+        assert!((sub_446ae0_decay(-0.2, 10.0) - (-0.15)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn sub_4584f0_clip_mask_axis_table() {
+        assert_eq!(sub_4584f0_clip_axes(0x10), vec![(0x10, 2)]);
+        assert_eq!(sub_4584f0_clip_axes(0x0), Vec::new());
+        assert_eq!(
+            sub_4584f0_clip_axes(0xD),
+            vec![(0x4, 1), (0x8, 1), (0x1, 0)]
+        );
+        assert_eq!(
+            sub_4584f0_clip_axes(0x13),
+            vec![(0x10, 2), (0x1, 0), (0x2, 0)]
+        );
+    }
+
+    #[test]
+    fn sub_46bfd0_flag_classification_and_loop() {
+        assert_eq!(sub_46bfd0_classify(0x10, 0x00, 0x00), (false, 0x10, false));
+        assert_eq!(sub_46bfd0_classify(0x11, 0x01, 0x01), (true, 0x10, true));
+        assert_eq!(sub_46bfd0_classify(0x01, 0x00, 0x00), (false, 0, true));
+        assert_eq!(sub_46bfd0_classify(0x21, 0x00, 0x00), (false, 0, true));
+        assert!(sub_46bfd0_continues(Some(3)));
+        assert!(!sub_46bfd0_continues(Some(2)));
+        assert!(!sub_46bfd0_continues(None));
+    }
+
+    #[test]
+    fn sub_473d20_prefix_max_and_gates() {
+        let mut table = [
+            [3u8, 1, 2, 0, 2],
+            [5, 4, 4, 1, 9],
+            [0, 2, 1, 3, 2],
+            [9, 1, 8, 7, 6],
+        ];
+        sub_473d20_prefix_max(&mut table);
+        assert_eq!(table[0], [3, 1, 2, 2, 2]);
+        assert_eq!(table[1], [5, 4, 4, 4, 9]);
+        assert_eq!(table[2], [0, 2, 2, 3, 3]);
+        assert_eq!(table[3], [9, 1, 8, 8, 8]);
+        assert!(sub_473d20_load_gate(10, 0, 0));
+        assert!(sub_473d20_load_gate(10, 1, 16));
+        assert!(!sub_473d20_load_gate(9, 0, 16));
+        assert!(!sub_473d20_load_gate(10, 1, 15));
+        assert_eq!(sub_473d20_status_bits(true, false, true, false), 0x0c);
+        assert_eq!(sub_473d20_status_bits(true, true, true, true), 0x3c);
+    }
+
+    #[test]
+    fn sub_4747e0_category_clears() {
+        assert_eq!(sub_4747e0_category_bit(0), 0x10);
+        assert_eq!(sub_4747e0_category_bit(1), 0x20);
+        assert_eq!(sub_4747e0_category_bit(2), 0x40);
+        assert_eq!(sub_4747e0_category_bit(3), 0);
+        assert_eq!(sub_4747e0_clears(0x11, 0, 0, false), (true, false));
+        assert_eq!(sub_4747e0_clears(0x12, 0, 0, true), (false, true));
+        assert_eq!(sub_4747e0_clears(0x12, 0, 0, false), (false, false));
+        assert_eq!(sub_4747e0_clears(0x22, 1, 1, true), (false, true));
+        assert_eq!(sub_4747e0_clears(0x40, 2, 2, true), (false, false));
+        assert_eq!(sub_4747e0_clears(0x42, 2, 2, true), (false, true));
+    }
+
+    #[test]
+    fn sub_477950_item_colors() {
+        assert_eq!(sub_477950_item_color(1, true), -1);
+        assert_eq!(sub_477950_item_color(1, false), -1);
+        assert_eq!(sub_477950_item_color(0, true), -16_777_208);
+        assert_eq!(sub_477950_item_color(0, false), -13_305_387);
+        assert_eq!(-13_305_387i32 as u32, 0xFF34_F9D5);
+        assert_eq!(-16_777_208i32 as u32, 0xFF00_0008);
+    }
+
+    #[test]
+    fn sub_478780_menu_ids_and_selection_adjust() {
+        assert_eq!(sub_478780_menu_id(0), Some(594));
+        assert_eq!(sub_478780_menu_id(1), Some(593));
+        assert_eq!(sub_478780_menu_id(2), Some(595));
+        assert_eq!(sub_478780_menu_id(3), Some(273));
+        assert_eq!(sub_478780_menu_id(11), Some(990));
+        assert_eq!(sub_478780_menu_id(15), Some(1846));
+        assert_eq!(sub_478780_menu_id(18), Some(81));
+        assert_eq!(sub_478780_menu_id(19), None);
+        assert_eq!(sub_478780_selected_index(true, 100, 1000, 3), 22);
+        assert_eq!(sub_478780_selected_index(true, 727, 1000, 3), 3);
+        assert_eq!(sub_478780_selected_index(false, 100, 1000, 3), 3);
+    }
+
+    #[test]
+    fn sub_4ab8c0_early_reject_gates() {
+        assert!(sub_4ab8c0_early_reject(1, 1, 1, true, false));
+        assert!(!sub_4ab8c0_early_reject(1, 0, 1, true, false));
+        assert!(!sub_4ab8c0_early_reject(0, 1, 1, true, false));
+        assert!(sub_4ab8c0_early_reject(0, 0, 19, false, false));
+        assert!(sub_4ab8c0_early_reject(0, 0, 19, true, true));
+        assert!(!sub_4ab8c0_early_reject(0, 0, 19, true, false));
+        assert!(!sub_4ab8c0_early_reject(0, 0, 3, false, true));
+    }
+
+    #[test]
+    fn sub_4adc30_and_4b0080_layout_constants() {
+        assert_eq!(sub_4adc30_palette(true), 35);
+        assert_eq!(sub_4adc30_palette(false), 15);
+        assert_eq!(sub_4adc30_alpha(false, 77), 77);
+        assert_eq!(sub_4adc30_alpha(false, 255), 255);
+        assert_eq!(sub_4adc30_alpha(true, 77), 255);
+        assert_eq!(sub_4b0080_metrics(true, true), (35, 140));
+        assert_eq!(sub_4b0080_metrics(false, false), (15, 226));
+        assert_eq!(sub_4b0080_metrics(true, false), (35, 226));
+    }
+
+    #[test]
+    fn sub_4b5330_bar_width_shift() {
+        assert_eq!(sub_4b5330_bar_width(0), 0);
+        assert_eq!(sub_4b5330_bar_width(1), 0);
+        assert_eq!(sub_4b5330_bar_width(2), 1);
+        assert_eq!(sub_4b5330_bar_width(100), 60);
+        assert_eq!(sub_4b5330_bar_width(255), 154);
+        assert_eq!(sub_4b5330_bar_width(-1), -1);
+        assert_eq!(sub_4b5330_bar_width(-100), -61);
+    }
+
+    #[test]
+    fn sub_4bd440_animation_and_key_events() {
+        assert_eq!(sub_4bd440_anim_step(2, 600, 100), (2, 620));
+        assert_eq!(sub_4bd440_anim_step(2, 670, 100), (3, 680));
+        assert_eq!(sub_4bd440_anim_step(2, 679, 100), (3, 680));
+        assert_eq!(sub_4bd440_anim_step(1, 150, 100), (1, 130));
+        assert_eq!(sub_4bd440_anim_step(1, 110, 100), (0, 100));
+        assert_eq!(sub_4bd440_anim_step(0, 250, 100), (0, 250));
+        assert_eq!(sub_4bd440_anim_step(3, 680, 100), (3, 680));
+        assert_eq!(sub_4bd440_key_event(0, 0, 0), (1, 0));
+        assert_eq!(sub_4bd440_key_event(2, 0, 0), (1, 0));
+        assert_eq!(sub_4bd440_key_event(1, 0, 0), (8, 0));
+        assert_eq!(sub_4bd440_key_event(3, 3, 0), (1, 6));
+        assert_eq!(sub_4bd440_key_event(3, 0, 0), (1, 2));
+        assert_eq!(sub_4bd440_key_event(3, 0, 2), (0, 1));
+        assert_eq!(sub_4bd440_key_event(3, 1, 2), (1, 2));
+        assert_eq!(sub_4bd440_key_event(9, 0, 0), (0, 0));
+    }
+
+    #[test]
+    fn sub_4d6080_percent_and_colors() {
+        assert_eq!(sub_4d6080_percent(0.0), 0);
+        assert_eq!(sub_4d6080_percent(0.5), 50);
+        assert_eq!(sub_4d6080_percent(0.999), 99);
+        assert_eq!(sub_4d6080_percent(1.0), 100);
+        assert_eq!(sub_4d6080_percent(1.5), 100);
+        assert_eq!(sub_4d6080_percent(-0.1), -10);
+        assert_eq!(sub_4d6080_bar_color(0), -9_936_268);
+        assert_eq!(sub_4d6080_bar_color(32), -9_936_268);
+        assert_eq!(sub_4d6080_bar_color(33), -5_024_256);
+        assert_eq!(sub_4d6080_bar_color(66), -5_024_256);
+        assert_eq!(sub_4d6080_bar_color(67), -5_046_272);
+        assert_eq!(sub_4d6080_bar_color(100), -5_046_272);
+    }
+
+    #[test]
+    fn sub_4d8050_clip_flags_use_pairfinal_limits() {
+        // pairfinal dword_680F78..dword_680F94 bit patterns.
+        let (min_x, max_x, min_y, max_y, depth) = (
+            0,
+            1_164_967_936,
+            1_123_024_896,
+            1_157_562_368,
+            1_065_353_216,
+        );
+        assert_eq!(
+            sub_4d8050_clip_flags(1920.0, 1020.0, 0.5, depth, min_x, max_x, min_y, max_y),
+            0
+        );
+        assert_eq!(
+            sub_4d8050_clip_flags(1920.0, 1020.0, 1.0, depth, min_x, max_x, min_y, max_y),
+            16
+        );
+        assert_eq!(
+            sub_4d8050_clip_flags(-1.0, 1020.0, 0.5, depth, min_x, max_x, min_y, max_y),
+            1
+        );
+        assert_eq!(
+            sub_4d8050_clip_flags(4000.0, 1020.0, 0.5, depth, min_x, max_x, min_y, max_y),
+            2
+        );
+        assert_eq!(
+            sub_4d8050_clip_flags(1920.0, -1.0, 0.5, depth, min_x, max_x, min_y, max_y),
+            8
+        );
+        assert_eq!(
+            sub_4d8050_clip_flags(1920.0, 3000.0, 0.5, depth, min_x, max_x, min_y, max_y),
+            4
+        );
+        assert_eq!(
+            sub_4d8050_clip_flags(-1.0, -1.0, 0.5, depth, min_x, max_x, min_y, max_y),
+            9
+        );
+    }
+
+    #[test]
+    fn sub_4d9cf0_half_floor_bits() {
+        assert_eq!(sub_4d9cf0_half_floor(0), 0.5);
+        assert_eq!(sub_4d9cf0_half_floor(0x3EFF_FFFF), 0.5);
+        assert_eq!(sub_4d9cf0_half_floor(0x3F00_0000), 0.5);
+        assert_eq!(sub_4d9cf0_half_floor(0x3F80_0000), 1.0);
+        assert_eq!(sub_4d9cf0_half_floor(0xBF80_0000u32 as i32), 0.5);
+        assert_eq!(sub_4d9cf0_half_floor(0x4040_0000), 3.0);
+    }
+
+    #[test]
+    fn sub_4dc790_heading_wraps_and_angles() {
+        let (c, s) = sub_4dc790_angle(0.25, false, false);
+        assert!(c.abs() < 1e-6);
+        assert!((s - 1.0).abs() < 1e-6);
+        let (c, s) = sub_4dc790_angle(0.5, false, true);
+        assert!((c - 1.0).abs() < 1e-6);
+        assert!(s.abs() < 1e-6);
+        let (c, s) = sub_4dc790_angle(0.75, true, false);
+        assert!(c.abs() < 1e-6);
+        assert!((s - 1.0).abs() < 1e-6);
+        let (c, s) = sub_4dc790_angle(0.75, true, true);
+        assert!(c.abs() < 1e-6);
+        assert!((s + 1.0).abs() < 1e-6);
+        let (c, s) = sub_4dc790_angle(0.0, false, false);
+        assert!((c - 1.0).abs() < 1e-6);
+        assert!(s.abs() < 1e-6);
+    }
+
+    #[test]
+    fn sub_4e3610_sample_count_and_fade() {
+        assert_eq!(sub_4e3610_sample_count(0.0), 3);
+        assert_eq!(sub_4e3610_sample_count(0.1), 3);
+        assert_eq!(sub_4e3610_sample_count(0.3), 3);
+        assert_eq!(sub_4e3610_sample_count(0.5), 6);
+        assert_eq!(sub_4e3610_sample_count(1.0), 12);
+        assert_eq!(sub_4e3610_sample_count(2.0), 12);
+        assert_eq!(sub_4e3610_fade(0.0), 0.050_000_001);
+        assert_eq!(sub_4e3610_fade(0.01), 0.05);
+        assert_eq!(sub_4e3610_fade(0.1), 0.5);
+        assert_eq!(sub_4e3610_fade(0.5), 1.0);
+        assert_eq!(sub_4e3610_fade(10.0), 1.0);
+    }
+
+    #[test]
+    fn sub_4e41b0_integer_clip_flags() {
+        let (min_x, max_x, min_y, max_y, depth) = (
+            0,
+            1_164_967_936,
+            1_123_024_896,
+            1_157_562_368,
+            1_065_353_216,
+        );
+        assert_eq!(
+            sub_4e41b0_clip_flags(1920.0, 1020.0, depth, min_x, max_x, min_y, max_y),
+            0
+        );
+        assert_eq!(
+            sub_4e41b0_clip_flags(1920.0, 1020.0, 1_065_352_960, min_x, max_x, min_y, max_y),
+            16
+        );
+        assert_eq!(
+            sub_4e41b0_clip_flags(-1.0, 1020.0, depth, min_x, max_x, min_y, max_y),
+            1
+        );
+        assert_eq!(
+            sub_4e41b0_clip_flags(4000.0, 1020.0, depth, min_x, max_x, min_y, max_y),
+            2
+        );
+        assert_eq!(
+            sub_4e41b0_clip_flags(1920.0, -1.0, depth, min_x, max_x, min_y, max_y),
+            8
+        );
+        assert_eq!(
+            sub_4e41b0_clip_flags(1920.0, 3000.0, depth, min_x, max_x, min_y, max_y),
+            4
+        );
+        assert_eq!(
+            sub_4e41b0_clip_flags(-1.0, -1.0, depth, min_x, max_x, min_y, max_y),
+            9
+        );
+    }
+
+    #[test]
+    fn sub_502f40_integer_field_parser() {
+        let mut out = [0u8; 8];
+        let fail = sub_502f40_parse_int_fields("12, -34 56\t78", &mut out, 2, 4);
+        assert!(!fail);
+        assert_eq!(
+            [
+                i16::from_le_bytes([out[0], out[1]]),
+                i16::from_le_bytes([out[2], out[3]]),
+                i16::from_le_bytes([out[4], out[5]]),
+                i16::from_le_bytes([out[6], out[7]])
+            ],
+            [12, -34, 56, 78]
+        );
+        let mut bytes = [0u8; 4];
+        assert!(!sub_502f40_parse_int_fields(
+            "300,-2,0x7f",
+            &mut bytes,
+            1,
+            2
+        ));
+        assert_eq!(bytes[0], 44);
+        assert_eq!(bytes[1], 254);
+        let mut untouched = [7u8; 4];
+        assert!(sub_502f40_parse_int_fields("abc", &mut untouched, 4, 1));
+        assert_eq!(untouched, [7, 7, 7, 7]);
+        let mut words = [0u8; 4];
+        assert!(sub_502f40_parse_int_fields("9", &mut words, 2, 2));
+        assert_eq!(u16::from_le_bytes([words[0], words[1]]), 9);
+        assert_eq!(&words[2..], &[0, 0]);
+        let mut dwords = [0u8; 4];
+        assert!(!sub_502f40_parse_int_fields("123456789", &mut dwords, 4, 1));
+        assert_eq!(i32::from_le_bytes(dwords), 123_456_789);
+    }
+
+    #[test]
+    fn sub_503160_finds_formatted_parenthesised_value() {
+        let values = [7, 42, 9];
+        assert_eq!(
+            sub_503160_find_paren_index("foo(7) bar(42)", &values),
+            Some(0)
+        );
+        assert_eq!(sub_503160_find_paren_index("bar(42)", &values), Some(1));
+        assert_eq!(sub_503160_find_paren_index("foo(43)", &values), None);
+        assert_eq!(sub_503160_find_paren_index("", &values), None);
+        assert_eq!(sub_503160_find_paren_index("(42)", &[]), None);
+    }
+
+    #[test]
+    fn sub_5032b0_copy_branches() {
+        let template = [0x5Au8; 1124];
+        let mut dst = [0u8; 1124];
+        assert_eq!(sub_5032b0_copy_fixed(&mut dst, &template), 1124);
+        assert!(dst.iter().all(|&b| b == 0x5A));
+
+        let primary = [1u8; 32];
+        let secondary = [2u8; 32];
+        let mut out = [0u8; 32];
+        assert_eq!(
+            sub_5032b0_record_copy(&mut out, 4, 8, &primary, Some(&secondary), false),
+            8
+        );
+        assert_eq!(&out[4..12], &[1u8; 8]);
+        assert_eq!(
+            sub_5032b0_record_copy(&mut out, 4, 8, &primary, Some(&secondary), true),
+            8
+        );
+        assert_eq!(&out[4..12], &[2u8; 8]);
+        assert_eq!(
+            sub_5032b0_record_copy(&mut out, 30, 8, &primary, None, false),
+            8
+        );
+        assert_eq!(out[30], 0);
+    }
+
+    #[test]
+    fn sub_504530_appends_error_code_after_hash() {
+        assert_eq!(
+            sub_504530_append_code("Error #old", 42).as_deref(),
+            Some("Error #42")
+        );
+        assert_eq!(sub_504530_append_code("#", 7).as_deref(), Some("#7"));
+        assert_eq!(
+            sub_504530_append_code("Error #x trailing", -5).as_deref(),
+            Some("Error #-5")
+        );
+        assert_eq!(sub_504530_append_code("no marker", 1), None);
+    }
+
+    #[test]
+    fn sub_5045c0_report_gate() {
+        assert!(sub_5045c0_should_report(0));
+        assert!(sub_5045c0_should_report(0x1F_FFFF));
+        assert!(!sub_5045c0_should_report(0x20_0000));
+        assert!(!sub_5045c0_should_report(0x20_0001));
+        assert!(sub_5045c0_should_report(-1));
+    }
+
+    #[test]
+    fn sub_505610_table_events_and_word() {
+        let (restored, events) = sub_505610_reset(2, &[1, 2, 3, 4]);
+        assert_eq!(restored, 2);
+        assert_eq!(events, vec![1, 3, 4]);
+        let (restored, events) = sub_505610_reset(5, &[5, 5]);
+        assert_eq!(restored, 5);
+        assert!(events.is_empty());
+        assert_eq!(sub_505610_word(181), 0);
+        assert_eq!(sub_505610_word(200), 19);
+        assert_eq!(sub_505610_word(0), -181);
+    }
+
+    #[test]
+    fn sub_5056c0_refresh_decision() {
+        assert_eq!(sub_5056c0_needs_refresh(1, 2, 1, 2, 3, 3), (false, false));
+        assert_eq!(sub_5056c0_needs_refresh(1, 2, 1, 9, 3, 3), (true, false));
+        assert_eq!(sub_5056c0_needs_refresh(1, 2, 8, 2, 3, 3), (true, false));
+        assert_eq!(sub_5056c0_needs_refresh(1, 2, 1, 2, 3, 4), (false, true));
+        assert_eq!(sub_5056c0_needs_refresh(1, 2, 3, 4, 5, 6), (true, true));
+    }
+
+    #[test]
+    fn sub_5061f0_hide_gate_matches_decompiled_condition() {
+        assert!(sub_5061f0_hide_gate(0, 0, 0));
+        assert!(sub_5061f0_hide_gate(1, 1, 0));
+        assert!(sub_5061f0_hide_gate(1, 0, 1));
+        assert!(!sub_5061f0_hide_gate(1, 0, 0));
+        assert!(!sub_5061f0_hide_gate(65535, 0, 0));
+    }
+
+    #[test]
+    fn sub_509ab0_gimbal_branch_and_bits() {
+        assert_eq!(sub_509ab0_gimbal_case(0x3F40_0000, 0), 1);
+        assert_eq!(sub_509ab0_gimbal_case(0x3F00_0000, 0), 1);
+        assert_eq!(sub_509ab0_gimbal_case(0, 0), 0);
+        assert_eq!(sub_509ab0_gimbal_case(0, 0x3F00_0000), 0);
+        assert_eq!(sub_509ab0_gimbal_case(0x3EFF_FFFF, 0x3F00_0001), 2);
+        assert_eq!(sub_509ab0_gimbal_case(0x3EFF_FFFF, 0x3F00_0000), 0);
+    }
+}

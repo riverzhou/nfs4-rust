@@ -781,7 +781,9 @@
         "brake_amount": 1.0,
         "brake_input": 255,
         "brake_request": 0,
+        "collision_update_function": 4580016,
         "current_gear": 1,
+        "driver_state_update_function": 4513232,
         "driving_update_function": 4590224,
         "finish_time_ticks": 0,
         "flags": 5,
@@ -799,15 +801,19 @@
         "lap_times": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
+        "orientation_update_function": 5206048,
+        "physics_state_update_function": 5251952,
         "player_index": 0,
         "position": [
           -80.8839340209961,
           8.301919937133789,
           65.01934814453125
         ],
+        "position_integration_function": 5204048,
         "prev_road_node": 1065,
         "previous_gear": 1,
         "progress_nodes": -22,
+        "progress_update_function": 5420032,
         "rank": 8,
         "requested_gear": 1,
         "requested_steering": 0,
@@ -817,6 +823,7 @@
           -0.8100292682647705
         ],
         "road_node": 1065,
+        "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
         "speed_signed": 0.0,
@@ -830,7 +837,8 @@
           0.1021728515625,
           0.991973876953125,
           -0.073944091796875
-        ]
+        ],
+        "velocity_update_function": 5203168
       },
       {
         "agent_ptr": 6075888,
@@ -838,7 +846,9 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "collision_update_function": 4580016,
         "current_gear": 1,
+        "driver_state_update_function": 4513232,
         "driving_update_function": 4268960,
         "finish_time_ticks": 0,
         "flags": 11,
@@ -856,15 +866,19 @@
         "lap_times": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
+        "orientation_update_function": 5206048,
+        "physics_state_update_function": 5251952,
         "player_index": -1,
         "position": [
           -72.70643615722656,
           6.613920211791992,
           52.90006637573242
         ],
+        "position_integration_function": 5204048,
         "prev_road_node": 1068,
         "previous_gear": 1,
         "progress_nodes": -19,
+        "progress_update_function": 5420032,
         "rank": 7,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -874,6 +888,7 @@
           -0.807433545589447
         ],
         "road_node": 1068,
+        "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
         "speed_signed": 0.0,
@@ -887,7 +902,8 @@
           0.093414306640625,
           0.99322509765625,
           -0.0682373046875
-        ]
+        ],
+        "velocity_update_function": 5203168
       },
       {
         "agent_ptr": 6075992,
@@ -895,7 +911,9 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "collision_update_function": 4580016,
         "current_gear": 1,
+        "driver_state_update_function": 4513232,
         "driving_update_function": 4268960,
         "finish_time_ticks": 0,
         "flags": 11,
@@ -913,15 +931,19 @@
         "lap_times": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
+        "orientation_update_function": 5206048,
+        "physics_state_update_function": 5251952,
         "player_index": -1,
         "position": [
           -58.66509246826172,
           4.935722351074219,
           48.83525466918945
         ],
+        "position_integration_function": 5204048,
         "prev_road_node": 1071,
         "previous_gear": 1,
         "progress_nodes": -16,
+        "progress_update_function": 5420032,
         "rank": 6,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -931,6 +953,7 @@
           -0.8074452877044678
         ],
         "road_node": 1071,
+        "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
         "speed_signed": 0.0,
@@ -944,7 +967,8 @@
           0.093353271484375,
           0.993255615234375,
           -0.06817626953125
-        ]
+        ],
+        "velocity_update_function": 5203168
       },
       {
         "agent_ptr": 6076096,
@@ -952,7 +976,9 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "collision_update_function": 4580016,
         "current_gear": 1,
+        "driver_state_update_function": 4513232,
         "driving_update_function": 4268960,
         "finish_time_ticks": 0,
         "flags": 11,
@@ -970,15 +996,19 @@
         "lap_times": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
+        "orientation_update_function": 5206048,
+        "physics_state_update_function": 5251952,
         "player_index": -1,
         "position": [
           -50.489540100097656,
           3.527941942214966,
           36.68711471557617
         ],
+        "position_integration_function": 5204048,
         "prev_road_node": 1074,
         "previous_gear": 1,
         "progress_nodes": -13,
+        "progress_update_function": 5420032,
         "rank": 5,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -988,6 +1018,7 @@
           -0.8090381026268005
         ],
         "road_node": 1074,
+        "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
         "speed_signed": 0.0,
@@ -1001,7 +1032,8 @@
           0.0748291015625,
           0.99566650390625,
           -0.054473876953125
-        ]
+        ],
+        "velocity_update_function": 5203168
       },
       {
         "agent_ptr": 6076200,
@@ -1009,7 +1041,9 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "collision_update_function": 4580016,
         "current_gear": 1,
+        "driver_state_update_function": 4513232,
         "driving_update_function": 4268960,
         "finish_time_ticks": 0,
         "flags": 11,
@@ -1027,15 +1061,19 @@
         "lap_times": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
+        "orientation_update_function": 5206048,
+        "physics_state_update_function": 5251952,
         "player_index": -1,
         "position": [
           -36.42906188964844,
           2.4589011669158936,
           32.538604736328125
         ],
+        "position_integration_function": 5204048,
         "prev_road_node": 1077,
         "previous_gear": 1,
         "progress_nodes": -10,
+        "progress_update_function": 5420032,
         "rank": 4,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -1045,6 +1083,7 @@
           -0.8019706010818481
         ],
         "road_node": 1077,
+        "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
         "speed_signed": 0.0,
@@ -1058,7 +1097,8 @@
           0.0582275390625,
           0.997283935546875,
           -0.043914794921875
-        ]
+        ],
+        "velocity_update_function": 5203168
       },
       {
         "agent_ptr": 6076304,
@@ -1066,7 +1106,9 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "collision_update_function": 4580016,
         "current_gear": 1,
+        "driver_state_update_function": 4513232,
         "driving_update_function": 4268960,
         "finish_time_ticks": 0,
         "flags": 11,
@@ -1084,15 +1126,19 @@
         "lap_times": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
+        "orientation_update_function": 5206048,
+        "physics_state_update_function": 5251952,
         "player_index": -1,
         "position": [
           -28.448976516723633,
           1.60495924949646,
           20.188810348510742
         ],
+        "position_integration_function": 5204048,
         "prev_road_node": 1080,
         "previous_gear": 1,
         "progress_nodes": -7,
+        "progress_update_function": 5420032,
         "rank": 3,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -1102,6 +1148,7 @@
           -0.7947767972946167
         ],
         "road_node": 1080,
+        "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
         "speed_signed": 0.0,
@@ -1115,7 +1162,8 @@
           0.04217529296875,
           0.99853515625,
           -0.032196044921875
-        ]
+        ],
+        "velocity_update_function": 5203168
       },
       {
         "agent_ptr": 6076408,
@@ -1123,7 +1171,9 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "collision_update_function": 4580016,
         "current_gear": 1,
+        "driver_state_update_function": 4513232,
         "driving_update_function": 4268960,
         "finish_time_ticks": 0,
         "flags": 11,
@@ -1141,15 +1191,19 @@
         "lap_times": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
+        "orientation_update_function": 5206048,
+        "physics_state_update_function": 5251952,
         "player_index": -1,
         "position": [
           -14.444673538208008,
           1.0180160999298096,
           15.677414894104004
         ],
+        "position_integration_function": 5204048,
         "prev_road_node": 1083,
         "previous_gear": 1,
         "progress_nodes": -4,
+        "progress_update_function": 5420032,
         "rank": 2,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -1159,6 +1213,7 @@
           -0.7867441177368164
         ],
         "road_node": 1083,
+        "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
         "speed_signed": 0.0,
@@ -1172,7 +1227,8 @@
           0.02459716796875,
           0.99945068359375,
           -0.019287109375
-        ]
+        ],
+        "velocity_update_function": 5203168
       },
       {
         "agent_ptr": 6076512,
@@ -1180,7 +1236,9 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "collision_update_function": 4580016,
         "current_gear": 1,
+        "driver_state_update_function": 4513232,
         "driving_update_function": 4268960,
         "finish_time_ticks": 0,
         "flags": 11,
@@ -1198,15 +1256,19 @@
         "lap_times": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
+        "orientation_update_function": 5206048,
+        "physics_state_update_function": 5251952,
         "player_index": -1,
         "position": [
           -6.24752140045166,
           0.6890605688095093,
           2.569878339767456
         ],
+        "position_integration_function": 5204048,
         "prev_road_node": 1086,
         "previous_gear": 1,
         "progress_nodes": -1,
+        "progress_update_function": 5420032,
         "rank": 1,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -1216,6 +1278,7 @@
           -0.7852516770362854
         ],
         "road_node": 1086,
+        "road_zone_update_function": 5194512,
         "smoothed_steering": 0,
         "speed_mps": 0.0,
         "speed_signed": 0.0,
@@ -1229,7 +1292,8 @@
           0.008880615234375,
           0.9998779296875,
           -0.006866455078125
-        ]
+        ],
+        "velocity_update_function": 5203168
       }
     ]
   },

@@ -493,6 +493,41 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_callback_table_matches_constructor_defaults() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let shared_targets = [
+            ("road_zone_update_function", 0x004F_4310),
+            ("progress_update_function", 0x0052_B400),
+            ("physics_state_update_function", 0x0050_2370),
+            ("velocity_update_function", 0x004F_64E0),
+            ("position_integration_function", 0x004F_6850),
+            ("orientation_update_function", 0x004F_7020),
+            ("collision_update_function", 0x0045_E2B0),
+            ("driver_state_update_function", 0x0044_DDD0),
+        ];
+        for r in &racers {
+            for (name, want) in shared_targets {
+                assert_eq!(r[name].as_u64(), Some(want), "{name}");
+            }
+        }
+        // The two already-named slots keep their player/AI split from sub_4451C0.
+        assert_eq!(
+            racers[0]["input_update_function"].as_u64(),
+            Some(0x0051_2D00)
+        );
+        assert_eq!(
+            racers[0]["driving_update_function"].as_u64(),
+            Some(0x0046_0A90)
+        );
+        for r in &racers[1..] {
+            assert_eq!(r["input_update_function"].as_u64(), Some(0));
+            assert_eq!(r["driving_update_function"].as_u64(), Some(0x0041_23A0));
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

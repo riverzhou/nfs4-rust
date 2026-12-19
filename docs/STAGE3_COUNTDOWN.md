@@ -3982,3 +3982,52 @@ active/armed；Round16/130起继续自动推进。
   0x493490..0x549D80)→**+19 verified/+46 partial**；inventory **3441 verified/2177
   untouched/751 out_of_scope**；纯partial802；`cargo test --workspace` **2595 passed**；
   本轮新模块61个数值测试；engine/assets/gfx clippy无hard error。
+
+## Round 331：Stage1 Racer callback表语义绑定；无视觉改动；present保持MAE0.00631
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer 0x580..0x5A4 callback表8字段入YAML
+
+- 8新ptr32字段：`0x58C progress_update_function`(verified sub_52B400)、
+  `0x598 position_integration_function`(verified sub_4F6850；+0x14/18/1C×1/64加到
+  +8/C/10)；其余6个inferred(0x580 road_zone/0x590 physics_state/0x594 velocity/
+  0x59C orientation/0x5A0 collision/0x5A4 driver_state)，pointer/schedule/value实测。
+- sub_4451C0默认target + sub_445560注册 + sub_445C30注销：A list dword_853B94只在
+  `(sim_tick&1)==0`执行5 callbacks(0x580 prio6、0x594/0x590 prio30、0x5A0 prio40、
+  0x5A4 prio50)；B list dword_853B90每tick3个(58C/598/59C prio25/30/30)；
+  sub_5194F0 load arg→EAX调用callback；5 full dumps task list一致 A cap798/count56、
+  B177/count36；8racers×8callbacks×5dumps=320实例arg=racer VA；0x5A8=0x10000不属表。
+- Racer fields39→47，covered167→199/2772B(7.18%)，unknown2605→2573B/racer(92.82%)，
+  8 racer unknown20840→20584B；aligned643(347全0/18恒定非0/10 by racer/268变)
+  +1 unaligned。新tracked `dump_racer_callbacks.py`/`test_racer_callbacks.py`；
+  bridge.rs golden/coverage更新；dump_state --check OK；extract 269 artifacts/7,352,135B。
+
+### 2. Round331负结果/数值结论
+
+- p4-runtime IGAT tex113余MAE6.59：按三角覆盖分桶内部.95–1也差、并非阈值；
+  顶点色AD-vs-ED系误读被raw NFS4JSTR纠正：journal1642/1645 raw vertex/engine均
+  0xffadb7ff，无shading bug，临时skip已revert。
+- p4-hud vulkana反编译：state36=N→enable+ref=(N&ff)/255、state64=F→funcF+1；
+  journal/dump无36/64/67记录、FNC1 alpha仅0/255且顶边带→无法取实际N/F，UNKNOWN；
+  按提醒删除present阈值探针（cfg_alpha/alpha png/log）未用其报告/落地。
+- p4-sky tex11 FNV/几何exact，141,761/143,750px exact，1,989diff多数1级（1643个）、
+  diff通道均值[-.093,-.139,-.420]为alpha blend rounding，max34；sky cloud draw58
+  diff仅2537px/max2；不可证公式未改。
+- rival±1量化（slot20931.78%等）无简单舍入/顺序公式，RIVAL_MAIN_DRAW_ORDER/206 UV
+  快照partial保留。
+
+### 3. Round331最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.452e-7/max9.0441e-5；rhw约9.894e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；`test_racer_callbacks.py` 2 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R330：**MAE0.006311648/255、max_abs67、diff57,615(0.694625%)、PSNR60.856067dB、
+  alpha-only0**。
+- 阶段2：batch22442funcs2verified/40partial(41tests;EA扩0x404CC0..0x509AB0),
+  22542/30/12(39tests;EA0x5104D0..0x54E720)→**+32 verified/+52 partial**；
+  inventory **3473 verified/2145 untouched/751 out_of_scope**；纯partial854；
+  `cargo test --workspace` **2676 passed**；本轮新模块80个数值测试(+memory1)；
+  engine/assets/memory/gfx clippy无hard error。

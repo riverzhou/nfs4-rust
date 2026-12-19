@@ -744,3 +744,42 @@ left/right_lane_count、lane_mask、left/right_roof_zone、surface_id_a/b），
 编译期 offset/size 断言且 parser 实际读取尾28 B；HILLS/COUNTRY raw bytes
 与 mask/count/width 直方图共5 tests。HILLS TR.FRD `[36:91344]` 与 pairfinal
 `vroad.bin` 仍相等（SHA ce916c26…a1204212）；`dump_vroad_tail.py` 27/27 不变。
+
+## 阶段 1：Racer 0x580..0x5A4 callback 表的调度/参数证据（Round 331）
+
+Round330 的 Racer UNKNOWN 审计在 0x580..0x5A8 发现 10 个函数指针；其中 0x584/0x588
+已命名 `input_update_function`/`driving_update_function`。本轮用 IDA 反汇编把余下
+**8 个 ptr32** 的注册器、调度器、优先级、调用参数与执行 tick 绑定，并写入
+`docs/memory_symbols.yaml`（`Racer` 从 39→47 字段；covered 167→199 B/racer，
+unknown 2605→2573 B/racer，仍 19 gaps；两份 golden 重生并通过 `--check`）：
+
+- 默认目标来自 `sub_4451C0:4-13`：+0x580 sub_4F4310、+0x58C sub_52B400、
+  +0x590 sub_502370、+0x594 sub_4F64E0、+0x598 sub_4F6850、+0x59C sub_4F7020、
+  +0x5A0 sub_45E2B0、+0x5A4 sub_44DDD0。+0x5A8=0x10000 不在这 10 个写里，也不在
+  task list 中。
+- `sub_445560` 把 8 个槽注册到两个 task list：
+  A=`dword_853B94`（0x580 prio6、0x594 prio30、0x590 prio30、0x5A0 prio40、
+  0x5A4 prio50；仅 sim_tick 偶数执行）；B=`dword_853B90`（0x58C prio25 仅当
+  racer flags&0x0C、0x598 prio30、0x59C prio30；每 tick 执行）。
+  `sub_519300` 按 priority 插入 16B entry `{priority,callback,arg}`；`sub_5193E0`
+  按 `(callback,arg)` 删除；`sub_5194F0` 反汇编把 `entry.arg` 放 EAX 后调用
+  `entry.callback`，故回调参数就是 Racer 指针。`sub_51BBE0` 确认 A 仅偶数
+  `dword_853B5C` tick 调用、B 每 tick 调用、随后 `++dword_853B5C`。
+- 运行时实证（pairfinal + gstatecheck/gstatecheck2/inputlive/inputlive2）：
+  A 列表 cap798/count56、B cap177/count36 五份完全相同；8 racer×8 callback×5
+  dump = 320 个 `(callback,arg=racer VA)` 注册，每实例恰在预期列表/优先级；
+  pairfinal flags=`[0x5,0xb,...]` 均满足 0x58C 的 flags&0x0C 条件。
+  `0x584/0x588` 不在任何 task list（直接调用路径），0x5A8 从未作为 callback。
+- 字段命名/置信度：`0x58C progress_update_function`、`0x598
+  position_integration_function` 标 **verified**（sub_52B400 的 progress/lap 更新链、
+  sub_4F6850 的 `position+=velocity/64` 都有已有字段证据）；`0x580
+  road_zone_update_function`、`0x590 physics_state_update_function`、`0x594
+  velocity_update_function`、`0x59C orientation_update_function`、`0x5A0
+  collision_update_function`、`0x5A4 driver_state_update_function` 标 **inferred**
+  （target/调度/参数是实测，短名是反编译目标的最优读法）。
+- 工具/测试：`tools/memory_recon/dump_racer_callbacks.py` 导出每 dump 两个任务队列；
+  新增 `tools/memory_recon/test_racer_callbacks.py` 2 tests OK；`cargo test -p
+  nfs4-memory` 26 passed；刷新 extraction 后 269 artifacts / 7,352,135 B。
+  余额 BIN：`build/recon/agent_round331/racer_remaining_unknown.bin`（NFS4RUC2，
+  20,616 B，SHA b39dc930…），详细报告
+  `build/recon/agent_round331/stage1_progress_report.md`。

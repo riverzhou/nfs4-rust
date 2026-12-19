@@ -1129,6 +1129,7 @@
 | `sub_567A10` | 同合法性检查但LeaveCriticalSection；合法→1否则0 | `retail_state_ops100.rs::sub_567a10` + 同上测试 | live slot1→1；a1=0→0；slot2 dead→0 | verified |
 | `sub_552B90` | obj84≠0→调用callback(a2)，obj84=0,obj188=1，返回回调结果；否则返回原对象指针（参数化） | `retail_state_ops101.rs::sub_552b90` + `one_shot_callback_and_hook_teardown_match_decompile` | obj84=5,cb77→fields0,1,ret77；obj84=0/base1000→fields不变,ret1000 | verified |
 | `sub_54F300` | flag≠0且thread handle非空→UnhookWindowsHookEx(handle)，handle=None,installed=0，返回unhook结果；否则0（原未定义） | `retail_state_ops101.rs::sub_54f300` + 同上测试 | flag1/Some5/inst1/result77→None,0,ret77；flag0→保持Some5,1,ret0；None→保持None,1,ret0 | verified（未触发返回值未定义不建模） |
+| `sub_52C1B0` | v2=dword_661AC8[0]；*(v2+684)=4；*(v2+700)=dword_853B60−dword_853B64+2；返回v2 | `retail_state_ops102.rs::sub_52c1b0` + `race_timer_reset_matches_decompile` | (12345,100,200)→f684=4,f700=102,ret12345；(77,200,100)→f700=−98,ret77 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

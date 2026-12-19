@@ -1122,6 +1122,9 @@
 | `sub_5510B0` | 同551080但request kind=2 | `retail_state_ops98.rs::sub_5510b0` + 同上测试 | a2=55/cb77→args[2,9,55],ret77 | verified |
 | `sub_5510E0` | 同551080但request kind=0x20000 | `retail_state_ops98.rs::sub_5510e0` + 同上测试 | a2=55/cb77→args[0x20000,9,55],ret77 | verified |
 | `sub_475E90` | sscanf(field24,"CIRCUIT%d",&v2)成功→dword_68AB04=v2；恒返5 | `retail_state_ops98.rs::sub_475e90` + 同上测试 | CIRCUIT12→v12；CIRCUIT−7→v−7；NOPE→保持−7；ret5 | verified |
+| `sub_557970` | 调嵌套回调得r；r≠0→(r&FFFF0000)\ \| word_5C57C0低16覆盖；r0→0 | `retail_state_ops99.rs::sub_557970` + `low_word_patch_and_rebind_callback_match_decompile` | 0x12345678/wordABCD→0x1234ABCD；0→0 | verified |
+| `sub_557AE0` | a1≠0→obj[76]=0,obj[80]=a2；调用vtable56(a3,a1)；记录回调args并返回回调结果 | `retail_state_ops99.rs::sub_557ae0` + 同上测试 | a1=11/a2=22/a3=33/cb77→fields0,22,args[33,11],ret77；a1=0→fields不变,args[33,0],ret77 | verified |
+| `sub_576AA0` | 回调返回64位r(low,high)；返回 low32 >= *(high+8)+4（指针内存field按参数提供） | `retail_state_ops99.rs::sub_576aa0` + 同上测试 | low100/field8=10→100≥14 true；low10→false | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

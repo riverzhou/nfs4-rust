@@ -5,13 +5,14 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 358 最新计数**：`status.verified = 4548`、`untouched = 1070`、
-> `out_of_scope = 751`（总 6369）。本轮新增 **50 个 verified**：`retail_align_upgrade18`
-> 与 `retail_align_upgrade19` 分别将 25 条低EA（<0x4D0000）与 25 条高EA（>=0x4D0000）
-> 旧 partial 升级为 verified；无新 partial（新名池已耗尽；台账纯 partial 共 1068 条）。
-> 阶段1本轮再次负结果（records writer仍未找到），Racer仍fields190/covered1004B。
-> 工作区 `cargo test --workspace` **4116 passed / 0 failed**；`check_alignment_policy.py`
-> 通过（4548）。以下 2026-12-18 的分项增补叙述为历史记录，最终数字以本段和 `summary` 为准。
+> **2026-12-20 Round 359 最新计数**：`status.verified = 4597`、`untouched = 1021`、
+> `out_of_scope = 751`（总 6369）。本轮新增 **49 个 verified**：`retail_align_upgrade20`
+> 低EA 25条 + `retail_align_upgrade21` 高EA 24条旧 partial 升级为 verified；无新 partial
+> （新名池已耗尽；台账纯 partial 共 1019 条）。阶段1切 CameraPose：0x7C..0xC8 14字段/
+> 76B racer0 QueryRoad context镜像 verified（CameraPose fields31→45、covered212→288/
+> 400B 72.00%、unknown112B），Racer仍fields190/covered1004B。工作区
+> `cargo test --workspace` **4162 passed / 0 failed**；`check_alignment_policy.py` 通过（4597）。
+> 以下 2026-12-18 的分项增补叙述为历史记录，最终数字以本段和 `summary` 为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、
@@ -66,8 +67,8 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
 | 有字符串引用的函数 | 699 |
 | 旧分类 `unknown` | **4946**（非 lib/thunk 仍 **4240**） |
 | 旧分类 renderer / audio / car / engine / track / files / ui | 680 / 298 / 274 / 105 / 33 / 22 / 11 |
-| status verified（台账已对齐） | **4548** |
-| status untouched | 1070 |
+| status verified（台账已对齐） | **4597** |
+| status untouched | 1021 |
 
 ## 意义与下一步
 

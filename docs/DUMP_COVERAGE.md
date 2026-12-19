@@ -1529,3 +1529,46 @@ unknown 1772→**1768 B/racer（63.78%）**，gaps 仍 **27**（0x1DC..0x1E8 12 
 refresh **269 artifacts / 7,425,099 B**（state +248 B）；余额 BIN
 `build/recon/agent_round356/racer_remaining_unknown.bin`（NFS4RUC2，14,176 B，
 SHA ed71fec7…），报告 `build/recon/agent_round356/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose road-query 镜像字段（0x7C..0xC8，Round 359）
+
+**切换目标到 CameraPose**（Racer counts 保持不变：fields 190 / covered 1004 /
+unknown 1768 / gaps 27）。CameraPose 的 0x7C..0xC8 76 B 是 target0 racer 的
+QueryRoad context 镜像：`sub_43AEA0`:
+
+```
+qmemcpy(a1+120, *(DWORD*)(a1+4)+248, 0x50);   // a1=pose; target0 racer +0xF8
+return sub_439FE0(a2, a1+120);                 // 写入同一个 CameraPose+0x78 context
+```
+
+因此 `CameraPose+0x78..0xC8` 是完整 0x50 B QueryRoadResult，字段直接对齐已证
+Racer 0xF8 context；本轮落 14 fields = 76 B（全部 **verified**）：
+
+- `0x7C road_query_block_index i32`
+- `0x80 road_query_point f32x3`
+- `0x8C/0x90/0x94/0x98 road_hit_vertex_0..3_ptr ptr32`
+- `0x9C road_hit_normal f32x3`；`0xA8 road_hit_forward f32x3`
+- `0xB4 road_block_ptr ptr32`；`0xB8 road_polygon_indices_ptr ptr32`；
+  `0xBC road_polygon_ptr ptr32`
+- `0xC0 road_node_changed_flag u16`；`0xC2 road_polygon_changed_flag u16`
+- `0xC4 road_query_fallback_code i32`
+
+pairfinal/gstate 对照：CameraPose 14 个字段与 racer0 主 context 同名值逐项相等
+（block_index=133、road_query_point=(-80.883934,8.173211,65.019348)、
+normal=(0.102173,0.991974,-0.073944)、polygon_ptr=0x5DA8885、flags=0/0、
+fallback=0）。原 CameraPose `road_node`(0x78) 即该 context 的第 0 字。
+
+CameraPose 覆盖变化：fields 31→**45**，covered 212→**288 / 400 B（72.00%）**，
+unknown 188→**112 B/racer**（per pose），gaps 7→**6**（移除 0x7C..0xC8 大 gap）。
+仍 UNKNOWN：0x10..14(4)、0x20..2C(12)、0xCC..E0(20)、0xE8..EC(4)、
+0xFC..104(8)、0x124..164(64)。Racer counts 不变：fields 190、covered 1004、
+unknown 1768、gaps 27、words441、varies87、unaligned4 B；余额 BIN 仍
+`build/recon/agent_round356/racer_remaining_unknown.bin`（14,176 B，SHA
+ed71fec7…）。
+
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **52 passed**；
+新增 `tools/memory_recon/test_camera_pose_road_query_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,425,923 B**（state +824 B）；
+CameraPose 覆盖率复算 `build/recon/agent_round359/quantify_camera_pose_coverage.py`
+→ `camera_pose_coverage.json`（SHA 0972a1ac…），报告
+`build/recon/agent_round359/stage1_progress_report.md`。

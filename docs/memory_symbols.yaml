@@ -1948,6 +1948,104 @@ layouts:
         confidence: verified
         evidence: "sub_43AEA0 copies 0x50 bytes from racer+0xF8 here; sub_43ADC0:33 falls back to v6+120 when override<0; pairfinal=1065 equals racer0.road_node"
 
+      - name: road_query_block_index
+        offset: 0x7C
+        type: i32
+        phase: race
+        confidence: verified
+        evidence: "sub_43AEA0 qmemcpy(a1+120, *(DWORD*)(a1+4)+248, 0x50) copies target0 racer's QueryRoad context (+0xF8) into CameraPose+0x78..0xC8, then calls sub_439FE0(a2, a1+120) to write the same result in place. This slot +0x7C maps to racer+0xFC road_query_block_index (sub_439FE0 a2+4); pairfinal CameraPose value equals racer0.road_query_block_index."
+
+      - name: road_query_point
+        offset: 0x80
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "same sub_43AEA0 0x50-byte copy + in-place sub_439FE0(a2,a1+120): CameraPose+0x80..0x8C = racer QueryRoad a2+8/+12/+16 query point f32x3; pairfinal equals racer0.road_query_point."
+
+      - name: road_hit_vertex_0_ptr
+        offset: 0x8C
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context at +0x78 (sub_43AEA0 copy/sub_439FE0); +0x8C maps to racer+0x10C road_hit_vertex_0_ptr, written by QueryRoad hit path v24=(float*)(12*v23[0]+v36[28]); pairfinal equals racer0.road_hit_vertex_0_ptr."
+
+      - name: road_hit_vertex_1_ptr
+        offset: 0x90
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0x90 = racer road_hit_vertex_1_ptr (a2+24), QueryRoad hit v25; pairfinal equals racer0."
+
+      - name: road_hit_vertex_2_ptr
+        offset: 0x94
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0x94 = racer road_hit_vertex_2_ptr (a2+28), QueryRoad hit v26; pairfinal equals racer0."
+
+      - name: road_hit_vertex_3_ptr
+        offset: 0x98
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0x98 = racer road_hit_vertex_3_ptr (a2+32), QueryRoad hit v27; pairfinal equals racer0."
+
+      - name: road_hit_normal
+        offset: 0x9C
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0x9C..0xA8 = racer road_hit_normal (a2+36/+40/+44 fixed-point decoded face normal); pairfinal equals racer0.road_hit_normal."
+
+      - name: road_hit_forward
+        offset: 0xA8
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0xA8..0xB4 = racer road_hit_forward (a2+48/+52/+56 decoded polygon forward); pairfinal equals racer0.road_hit_forward."
+
+      - name: road_block_ptr
+        offset: 0xB4
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0xB4 = racer road_block_ptr (a2+60 = &dword_5E05B4[378*block_idx]); pairfinal equals racer0.road_block_ptr."
+
+      - name: road_polygon_indices_ptr
+        offset: 0xB8
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0xB8 = racer road_polygon_indices_ptr (a2+64, vertex index table); pairfinal equals racer0."
+
+      - name: road_polygon_ptr
+        offset: 0xBC
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0xBC = racer road_polygon_ptr (a2+68, polygon record whose +8 byte is surface); pairfinal equals racer0."
+
+      - name: road_node_changed_flag
+        offset: 0xC0
+        type: u16
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0xC0 u16 = racer road_node_changed_flag (a2+72, low half of flags u32; sub_439FE0 sets 1 when node changes); pairfinal equals racer0."
+
+      - name: road_polygon_changed_flag
+        offset: 0xC2
+        type: u16
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0xC2 u16 = racer road_polygon_changed_flag (a2+74, high half of flags; sub_439FE0 sets 1 when polygon changes); pairfinal equals racer0."
+
+      - name: road_query_fallback_code
+        offset: 0xC4
+        type: i32
+        phase: race
+        confidence: verified
+        evidence: "same CameraPose road-query context written by sub_43AEA0/sub_439FE0; +0xC4 = racer road_query_fallback_code (a2+76; 0 on hit, miss=sub_439F10 result 2/8); pairfinal equals racer0."
+
       - name: road_node_override
         offset: 0xC8
         type: i32

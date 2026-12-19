@@ -1386,6 +1386,33 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_camera_pose_road_query_mirror_matches_racer_context() {
+        let state = golden();
+        let cam = &state.instances["camera_pose"][0];
+        let racer = &state.instance_objects("racers")[0];
+        for key in [
+            "road_query_block_index",
+            "road_query_point",
+            "road_hit_vertex_0_ptr",
+            "road_hit_vertex_1_ptr",
+            "road_hit_vertex_2_ptr",
+            "road_hit_vertex_3_ptr",
+            "road_hit_normal",
+            "road_hit_forward",
+            "road_block_ptr",
+            "road_polygon_indices_ptr",
+            "road_polygon_ptr",
+            "road_node_changed_flag",
+            "road_polygon_changed_flag",
+            "road_query_fallback_code",
+        ] {
+            assert_eq!(cam[key], racer[key], "camera pose road query mirror {key}");
+        }
+        assert_eq!(cam["road_query_block_index"].as_i64(), Some(133));
+        assert_eq!(cam["road_query_fallback_code"].as_i64(), Some(0));
+    }
+
+    #[test]
     fn pairfinal_fog_regions_match_dump_table() {
         let state = golden();
         let regions = state.instance_objects("fog_regions");

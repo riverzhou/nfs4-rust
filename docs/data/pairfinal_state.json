@@ -224,8 +224,34 @@
           3.725290298461914e-7,
           -0.8100292682647705
         ],
+        "road_block_ptr": 6362940,
+        "road_hit_forward": [
+          0.8035888671875,
+          -0.12615966796875,
+          -0.581573486328125
+        ],
+        "road_hit_normal": [
+          0.1021728515625,
+          0.991973876953125,
+          -0.073944091796875
+        ],
+        "road_hit_vertex_0_ptr": 98204293,
+        "road_hit_vertex_1_ptr": 98204365,
+        "road_hit_vertex_2_ptr": 98204461,
+        "road_hit_vertex_3_ptr": 98204473,
         "road_node": 1065,
+        "road_node_changed_flag": 0,
         "road_node_override": -1,
+        "road_polygon_changed_flag": 0,
+        "road_polygon_indices_ptr": 98210072,
+        "road_polygon_ptr": 98207877,
+        "road_query_block_index": 133,
+        "road_query_fallback_code": 0,
+        "road_query_point": [
+          -80.8839340209961,
+          8.173211097717285,
+          65.01934814453125
+        ],
         "slot": 0,
         "target0": 6692248,
         "target1": 6692248,

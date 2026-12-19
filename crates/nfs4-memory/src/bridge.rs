@@ -994,6 +994,24 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_tire_curve_params_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let want = [
+            0.050_000_000_745_058_06,
+            0.3125,
+            0.416_666_626_930_236_8,
+            8.0,
+        ];
+        for r in &racers {
+            for (i, w) in want.iter().enumerate() {
+                assert!((r[&format!("tire_curve_param_{i}")].as_f64().unwrap() - w).abs() < 1e-9);
+            }
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

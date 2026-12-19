@@ -1151,3 +1151,26 @@ SHA a966ccb3…），报告 `build/recon/agent_round341/stage1_progress_report.m
 extraction refresh **269 artifacts / 7,386,168 B**（state +369 B）；余额 BIN
 `build/recon/agent_round342/racer_remaining_unknown.bin`（NFS4RUC2，17,504 B，
 SHA 18fd6f20…），报告 `build/recon/agent_round342/stage1_progress_report.md`。
+
+## 阶段 1：Racer tire_curve_param_0..3（0x538..0x544，Round 343）
+
+从 Round342 后 Racer 剩余 UNKNOWN 的 0x538..0x548 段落 **4 个 f32 = 16 B/racer**，
+全部 **inferred**：
+
+- `0x538/0x53C/0x540/0x544 tire_curve_param_0..3 f32`：`sub_4FCAD0`
+  （CalibratePowertrain，survey §2.3.3）把三次 `sub_500750` 的 st0 返回写
+  racer+1336/+1340/+1344（0x538/0x53C/0x540），把 `sub_500860` 的返回写
+  racer+1348（0x544）。reader `sub_5008C0`（survey 名 ResolveLockedTire）
+  读取 `*(DWORD*)(v34 + 4*(v34+0xE0 mode) + 1336)`；`sub_500AD0`（survey 名
+  LimitTireForce）读 `*(float*)(a1 + 4*(a1+0xE0) + 0x538)` 并从轮胎 slip 中
+  减去 v24*value。pairfinal 8 racers 均同一组 [0.05,0.3125,0.41666663,8.0]
+  （4 个 drive-mode 的 tire slip/grip 曲线参数；label inferred，writer/readers exact）。
+
+覆盖变化：Racer fields 106→**110**，covered 588→**604 B/racer**，unknown
+2184→**2168 B/racer（78.21%）**，gaps **24→23**（0x538..0x548 gap 填完），aligned
+words 545→**541**（zero 346、constant-nonzero **13**、per-racer 2、varies 180，
+unaligned 4 B）。两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory`
+**38 passed**；新增 `tools/memory_recon/test_racer_tire_curve_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,387,560 B**（state +1392 B）；余额 BIN
+`build/recon/agent_round343/racer_remaining_unknown.bin`（NFS4RUC2，17,376 B，
+SHA f07c160c…），报告 `build/recon/agent_round343/stage1_progress_report.md`。

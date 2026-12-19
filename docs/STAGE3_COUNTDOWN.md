@@ -4506,3 +4506,36 @@ active/armed；Round16/130起继续自动推进。
 - 集成注意：r87 snippet含`pixel`标识符已改texel_origin；r88初版36项撞旧ledger
   partial rows（inventory status仍untouched≠可重复认领），重建为40个真正新名
   (26 verified/14 partial)。
+
+## Round 343：Racer tire_curve_param×4；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer tire_curve_param_0..3 @0x538..0x544（4×f32 inferred）
+
+- 16B/racer，全部 inferred：0x538/53C/540/544 tire_curve_param_0..3。
+- sub_4FCAD0（CalibratePowertrain）lines47-68三次sub_500750返回写racer+1336/
+  +1340/+1344，sub_500860返回写+1348；readers sub_5008C0（ResolveLockedTire）读
+  `*(DWORD*)(v34+4*(v34+0xE0 mode)+1336)`，sub_500AD0（LimitTireForce）读
+  `*(float*)(a1+4*(a1+0xE0)+0x538)` 并从轮胎slip减v24*value（按racer+0xE0
+  drive-mode选槽）。
+- pairfinal全8 racers同一组 `[.05,.3125,.41666663,8.0]`（原constnz words）。
+- fields106→110，covered588→604/2772B(21.79%)，unknown2184→2168B/racer(78.21%)，
+  total17344；gaps24→23（0x538..548填完）；aligned545→541（346全0/13恒定非0/
+  2 per-racer/180变）+4B unaligned；new test_racer_tire_curve_fields.py；memory38；
+  13文件29 tests OK；extract269 artifacts/7,387,560B；dump_state --check OK。
+
+### 2. Round343最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 13文件29 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-342：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。
+- 阶段2：batch24841funcs36verified/5partial(17tests),24945funcs8verified/37partial
+  (19tests；删与r89重名16并换16新名重做)→**+44 verified/+42 partial**；inventory
+  **4019 verified/1599 untouched/751 out_of_scope**；纯partial1247；
+  `cargo test --workspace` **3348 passed**；本轮新模块36个数值测试(+memory1)；
+  engine/assets/memory/gfx clippy无hard error。

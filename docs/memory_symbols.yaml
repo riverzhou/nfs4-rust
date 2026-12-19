@@ -835,6 +835,34 @@ layouts:
         confidence: inferred
         evidence: "same sub_4FF6B0 per-wheel grip array +1320..1332; this slot +0x534 is read by sub_501860:219 loop for wheel i=3; pairfinal racer0=1.23997; inferred semantic label, writer exact"
 
+      - name: tire_curve_param_0
+        offset: 0x538
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0 (CalibratePowertrain, survey §2.3.3) writes racer+1336/+1340/+1344 (0x538/0x53C/0x540) from three st0 returns of sub_500750, and racer+1348 (0x544) from sub_500860; readers sub_5008C0 (ResolveLockedTire) reads *(DWORD*)(racer + 4*(racer+0xE0 mode) + 1336) and sub_500AD0 (LimitTireForce) reads *(float*)(a1 + 4*(a1+0xE0)+0x538) and subtracts v24*value from tire slip; pairfinal racer0 values [0.05,0.3125,0.416667,8.0] for modes0..3. Best reading: per-drive-mode tire slip/grip curve parameter; inferred label, writer/reader exact."
+
+      - name: tire_curve_param_1
+        offset: 0x53C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 four-element mode array at +0x538..0x544; this slot +0x53C is the second sub_500750 result (mode1), read via sub_5008C0/500AD0 race+4*mode+1336 indexing; pairfinal racer0=0.3125; inferred semantic label"
+
+      - name: tire_curve_param_2
+        offset: 0x540
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 four-element mode array at +0x538..0x544; this slot +0x540 is the third sub_500750 result (mode2), read via sub_5008C0/500AD0 race+4*mode+1336 indexing; pairfinal racer0=0.416667; inferred semantic label"
+
+      - name: tire_curve_param_3
+        offset: 0x544
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 mode array; this slot +0x544 is the sub_500860 result (mode3), read via sub_5008C0/500AD0 race+4*mode+1336 indexing; pairfinal racer0=8.0; inferred semantic label"
+
       - name: lateral_offset
         offset: 0x818
         type: f32

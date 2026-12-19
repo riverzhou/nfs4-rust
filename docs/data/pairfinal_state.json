@@ -993,7 +993,115 @@
         "wheel_grip_scale_0": 1.2399673461914062,
         "wheel_grip_scale_1": 1.2399673461914062,
         "wheel_grip_scale_2": 1.2399673461914062,
-        "wheel_grip_scale_3": 1.2399673461914062
+        "wheel_grip_scale_3": 1.2399673461914062,
+        "wheel_query_0_block_index": 133,
+        "wheel_query_0_block_ptr": 6362940,
+        "wheel_query_0_fallback_code": 0,
+        "wheel_query_0_forward": [
+          0.8035888671875,
+          -0.12615966796875,
+          -0.581573486328125
+        ],
+        "wheel_query_0_node_changed_flag": 0,
+        "wheel_query_0_normal": [
+          0.1021728515625,
+          0.991973876953125,
+          -0.073944091796875
+        ],
+        "wheel_query_0_point": [
+          -79.60482788085938,
+          7.537024974822998,
+          65.01933288574219
+        ],
+        "wheel_query_0_polygon_changed_flag": 1,
+        "wheel_query_0_polygon_indices_ptr": 98210072,
+        "wheel_query_0_polygon_ptr": 98207877,
+        "wheel_query_0_road_node": 1065,
+        "wheel_query_0_vertex_0_ptr": 98204293,
+        "wheel_query_0_vertex_1_ptr": 98204365,
+        "wheel_query_0_vertex_2_ptr": 98204461,
+        "wheel_query_0_vertex_3_ptr": 98204473,
+        "wheel_query_1_block_index": 133,
+        "wheel_query_1_block_ptr": 6362940,
+        "wheel_query_1_fallback_code": 0,
+        "wheel_query_1_forward": [
+          0.8035888671875,
+          -0.12615966796875,
+          -0.581573486328125
+        ],
+        "wheel_query_1_node_changed_flag": 0,
+        "wheel_query_1_normal": [
+          0.1021728515625,
+          0.991973876953125,
+          -0.073944091796875
+        ],
+        "wheel_query_1_point": [
+          -80.48417663574219,
+          7.537025451660156,
+          63.804290771484375
+        ],
+        "wheel_query_1_polygon_changed_flag": 1,
+        "wheel_query_1_polygon_indices_ptr": 98210072,
+        "wheel_query_1_polygon_ptr": 98207877,
+        "wheel_query_1_road_node": 1065,
+        "wheel_query_1_vertex_0_ptr": 98204293,
+        "wheel_query_1_vertex_1_ptr": 98204365,
+        "wheel_query_1_vertex_2_ptr": 98204461,
+        "wheel_query_1_vertex_3_ptr": 98204473,
+        "wheel_query_2_block_index": 133,
+        "wheel_query_2_block_ptr": 6362940,
+        "wheel_query_2_fallback_code": 0,
+        "wheel_query_2_forward": [
+          0.8035888671875,
+          -0.12615966796875,
+          -0.581573486328125
+        ],
+        "wheel_query_2_node_changed_flag": 0,
+        "wheel_query_2_normal": [
+          0.1021728515625,
+          0.991973876953125,
+          -0.073944091796875
+        ],
+        "wheel_query_2_point": [
+          -82.19039916992188,
+          7.804867267608643,
+          65.03911590576172
+        ],
+        "wheel_query_2_polygon_changed_flag": 1,
+        "wheel_query_2_polygon_indices_ptr": 98210072,
+        "wheel_query_2_polygon_ptr": 98207877,
+        "wheel_query_2_road_node": 1065,
+        "wheel_query_2_vertex_0_ptr": 98204293,
+        "wheel_query_2_vertex_1_ptr": 98204365,
+        "wheel_query_2_vertex_2_ptr": 98204461,
+        "wheel_query_2_vertex_3_ptr": 98204473,
+        "wheel_query_3_block_index": 133,
+        "wheel_query_3_block_ptr": 6362940,
+        "wheel_query_3_fallback_code": 0,
+        "wheel_query_3_forward": [
+          0.8035888671875,
+          -0.12615966796875,
+          -0.581573486328125
+        ],
+        "wheel_query_3_node_changed_flag": 0,
+        "wheel_query_3_normal": [
+          0.1021728515625,
+          0.991973876953125,
+          -0.073944091796875
+        ],
+        "wheel_query_3_point": [
+          -81.31105041503906,
+          7.804866790771484,
+          66.25415802001953
+        ],
+        "wheel_query_3_polygon_changed_flag": 1,
+        "wheel_query_3_polygon_indices_ptr": 98210072,
+        "wheel_query_3_polygon_ptr": 98207877,
+        "wheel_query_3_road_node": 1065,
+        "wheel_query_3_vertex_0_ptr": 98204293,
+        "wheel_query_3_vertex_1_ptr": 98204365,
+        "wheel_query_3_vertex_2_ptr": 98204461,
+        "wheel_query_3_vertex_3_ptr": 98204473
       },
       {
         "acceleration": [
@@ -1213,7 +1321,115 @@
         "wheel_grip_scale_0": 0.0,
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
-        "wheel_grip_scale_3": 0.0
+        "wheel_grip_scale_3": 0.0,
+        "wheel_query_0_block_index": 133,
+        "wheel_query_0_block_ptr": 6362940,
+        "wheel_query_0_fallback_code": 0,
+        "wheel_query_0_forward": [
+          0.80206298828125,
+          -0.1156005859375,
+          -0.58587646484375
+        ],
+        "wheel_query_0_node_changed_flag": 1,
+        "wheel_query_0_normal": [
+          0.093353271484375,
+          0.993255615234375,
+          -0.06817626953125
+        ],
+        "wheel_query_0_point": [
+          -69.84461212158203,
+          5.648223876953125,
+          51.96757507324219
+        ],
+        "wheel_query_0_polygon_changed_flag": 1,
+        "wheel_query_0_polygon_indices_ptr": 98210449,
+        "wheel_query_0_polygon_ptr": 98208381,
+        "wheel_query_0_road_node": 1069,
+        "wheel_query_0_vertex_0_ptr": 98204353,
+        "wheel_query_0_vertex_1_ptr": 98204341,
+        "wheel_query_0_vertex_2_ptr": 98204665,
+        "wheel_query_0_vertex_3_ptr": 98204677,
+        "wheel_query_1_block_index": 133,
+        "wheel_query_1_block_ptr": 6362940,
+        "wheel_query_1_fallback_code": 0,
+        "wheel_query_1_forward": [
+          0.80206298828125,
+          -0.1156005859375,
+          -0.58587646484375
+        ],
+        "wheel_query_1_node_changed_flag": 1,
+        "wheel_query_1_normal": [
+          0.093353271484375,
+          0.993255615234375,
+          -0.06817626953125
+        ],
+        "wheel_query_1_point": [
+          -70.49758911132812,
+          5.623012542724609,
+          50.70116424560547
+        ],
+        "wheel_query_1_polygon_changed_flag": 1,
+        "wheel_query_1_polygon_indices_ptr": 98210449,
+        "wheel_query_1_polygon_ptr": 98208381,
+        "wheel_query_1_road_node": 1069,
+        "wheel_query_1_vertex_0_ptr": 98204353,
+        "wheel_query_1_vertex_1_ptr": 98204341,
+        "wheel_query_1_vertex_2_ptr": 98204665,
+        "wheel_query_1_vertex_3_ptr": 98204677,
+        "wheel_query_2_block_index": 133,
+        "wheel_query_2_block_ptr": 6362940,
+        "wheel_query_2_fallback_code": 0,
+        "wheel_query_2_forward": [
+          0.80206298828125,
+          -0.11566162109375,
+          -0.585845947265625
+        ],
+        "wheel_query_2_node_changed_flag": 0,
+        "wheel_query_2_normal": [
+          0.093414306640625,
+          0.99322509765625,
+          -0.0682373046875
+        ],
+        "wheel_query_2_point": [
+          -72.46320343017578,
+          5.877536296844482,
+          51.71466064453125
+        ],
+        "wheel_query_2_polygon_changed_flag": 1,
+        "wheel_query_2_polygon_indices_ptr": 98210358,
+        "wheel_query_2_polygon_ptr": 98208261,
+        "wheel_query_2_road_node": 1068,
+        "wheel_query_2_vertex_0_ptr": 98204677,
+        "wheel_query_2_vertex_1_ptr": 98204665,
+        "wheel_query_2_vertex_2_ptr": 98203825,
+        "wheel_query_2_vertex_3_ptr": 98203837,
+        "wheel_query_3_block_index": 133,
+        "wheel_query_3_block_ptr": 6362940,
+        "wheel_query_3_fallback_code": 0,
+        "wheel_query_3_forward": [
+          0.80206298828125,
+          -0.11566162109375,
+          -0.585845947265625
+        ],
+        "wheel_query_3_node_changed_flag": 0,
+        "wheel_query_3_normal": [
+          0.093414306640625,
+          0.99322509765625,
+          -0.0682373046875
+        ],
+        "wheel_query_3_point": [
+          -71.81022644042969,
+          5.9027791023254395,
+          52.98107147216797
+        ],
+        "wheel_query_3_polygon_changed_flag": 1,
+        "wheel_query_3_polygon_indices_ptr": 98210358,
+        "wheel_query_3_polygon_ptr": 98208261,
+        "wheel_query_3_road_node": 1068,
+        "wheel_query_3_vertex_0_ptr": 98204677,
+        "wheel_query_3_vertex_1_ptr": 98204665,
+        "wheel_query_3_vertex_2_ptr": 98203825,
+        "wheel_query_3_vertex_3_ptr": 98203837
       },
       {
         "acceleration": [
@@ -1433,7 +1649,115 @@
         "wheel_grip_scale_0": 0.0,
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
-        "wheel_grip_scale_3": 0.0
+        "wheel_grip_scale_3": 0.0,
+        "wheel_query_0_block_index": 134,
+        "wheel_query_0_block_ptr": 6364452,
+        "wheel_query_0_fallback_code": 0,
+        "wheel_query_0_forward": [
+          0.80206298828125,
+          -0.1156005859375,
+          -0.58587646484375
+        ],
+        "wheel_query_0_node_changed_flag": 1,
+        "wheel_query_0_normal": [
+          0.0933837890625,
+          0.993255615234375,
+          -0.068145751953125
+        ],
+        "wheel_query_0_point": [
+          -56.17500305175781,
+          4.082735538482666,
+          47.88180160522461
+        ],
+        "wheel_query_0_polygon_changed_flag": 1,
+        "wheel_query_0_polygon_indices_ptr": 98220768,
+        "wheel_query_0_polygon_ptr": 98218432,
+        "wheel_query_0_road_node": 1072,
+        "wheel_query_0_vertex_0_ptr": 98215668,
+        "wheel_query_0_vertex_1_ptr": 98215656,
+        "wheel_query_0_vertex_2_ptr": 98215152,
+        "wheel_query_0_vertex_3_ptr": 98214708,
+        "wheel_query_1_block_index": 134,
+        "wheel_query_1_block_ptr": 6364452,
+        "wheel_query_1_fallback_code": 0,
+        "wheel_query_1_forward": [
+          0.80206298828125,
+          -0.1156005859375,
+          -0.58587646484375
+        ],
+        "wheel_query_1_node_changed_flag": 1,
+        "wheel_query_1_normal": [
+          0.0933837890625,
+          0.993255615234375,
+          -0.068145751953125
+        ],
+        "wheel_query_1_point": [
+          -57.09011459350586,
+          4.087059497833252,
+          46.691654205322266
+        ],
+        "wheel_query_1_polygon_changed_flag": 1,
+        "wheel_query_1_polygon_indices_ptr": 98220768,
+        "wheel_query_1_polygon_ptr": 98218432,
+        "wheel_query_1_road_node": 1072,
+        "wheel_query_1_vertex_0_ptr": 98215668,
+        "wheel_query_1_vertex_1_ptr": 98215656,
+        "wheel_query_1_vertex_2_ptr": 98215152,
+        "wheel_query_1_vertex_3_ptr": 98214708,
+        "wheel_query_2_block_index": 133,
+        "wheel_query_2_block_ptr": 6362940,
+        "wheel_query_2_fallback_code": 0,
+        "wheel_query_2_forward": [
+          0.80206298828125,
+          -0.1156005859375,
+          -0.58587646484375
+        ],
+        "wheel_query_2_node_changed_flag": 0,
+        "wheel_query_2_normal": [
+          0.093353271484375,
+          0.993255615234375,
+          -0.06817626953125
+        ],
+        "wheel_query_2_point": [
+          -58.79117965698242,
+          4.3368635177612305,
+          47.9996223449707
+        ],
+        "wheel_query_2_polygon_changed_flag": 1,
+        "wheel_query_2_polygon_indices_ptr": 98210657,
+        "wheel_query_2_polygon_ptr": 98208597,
+        "wheel_query_2_road_node": 1071,
+        "wheel_query_2_vertex_0_ptr": 98203633,
+        "wheel_query_2_vertex_1_ptr": 98203729,
+        "wheel_query_2_vertex_2_ptr": 98204137,
+        "wheel_query_2_vertex_3_ptr": 98204713,
+        "wheel_query_3_block_index": 133,
+        "wheel_query_3_block_ptr": 6362940,
+        "wheel_query_3_fallback_code": 0,
+        "wheel_query_3_forward": [
+          0.80206298828125,
+          -0.1156005859375,
+          -0.58587646484375
+        ],
+        "wheel_query_3_node_changed_flag": 0,
+        "wheel_query_3_normal": [
+          0.093353271484375,
+          0.993255615234375,
+          -0.06817626953125
+        ],
+        "wheel_query_3_point": [
+          -57.876068115234375,
+          4.332603454589844,
+          49.18976593017578
+        ],
+        "wheel_query_3_polygon_changed_flag": 1,
+        "wheel_query_3_polygon_indices_ptr": 98210657,
+        "wheel_query_3_polygon_ptr": 98208597,
+        "wheel_query_3_road_node": 1071,
+        "wheel_query_3_vertex_0_ptr": 98203633,
+        "wheel_query_3_vertex_1_ptr": 98203729,
+        "wheel_query_3_vertex_2_ptr": 98204137,
+        "wheel_query_3_vertex_3_ptr": 98204713
       },
       {
         "acceleration": [
@@ -1653,7 +1977,115 @@
         "wheel_grip_scale_0": 0.0,
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
-        "wheel_grip_scale_3": 0.0
+        "wheel_grip_scale_3": 0.0,
+        "wheel_query_0_block_index": 134,
+        "wheel_query_0_block_ptr": 6364452,
+        "wheel_query_0_fallback_code": 0,
+        "wheel_query_0_forward": [
+          0.804473876953125,
+          -0.08917236328125,
+          -0.587188720703125
+        ],
+        "wheel_query_0_node_changed_flag": 1,
+        "wheel_query_0_normal": [
+          0.07177734375,
+          0.9959716796875,
+          -0.05291748046875
+        ],
+        "wheel_query_0_point": [
+          -47.83646774291992,
+          2.6371731758117676,
+          35.92039108276367
+        ],
+        "wheel_query_0_polygon_changed_flag": 1,
+        "wheel_query_0_polygon_indices_ptr": 98221327,
+        "wheel_query_0_polygon_ptr": 98218816,
+        "wheel_query_0_road_node": 1075,
+        "wheel_query_0_vertex_0_ptr": 98214732,
+        "wheel_query_0_vertex_1_ptr": 98214720,
+        "wheel_query_0_vertex_2_ptr": 98215848,
+        "wheel_query_0_vertex_3_ptr": 98215860,
+        "wheel_query_1_block_index": 134,
+        "wheel_query_1_block_ptr": 6364452,
+        "wheel_query_1_fallback_code": 0,
+        "wheel_query_1_forward": [
+          0.804473876953125,
+          -0.08917236328125,
+          -0.587188720703125
+        ],
+        "wheel_query_1_node_changed_flag": 1,
+        "wheel_query_1_normal": [
+          0.07177734375,
+          0.9959716796875,
+          -0.05291748046875
+        ],
+        "wheel_query_1_point": [
+          -48.536231994628906,
+          2.6172778606414795,
+          34.593753814697266
+        ],
+        "wheel_query_1_polygon_changed_flag": 1,
+        "wheel_query_1_polygon_indices_ptr": 98221327,
+        "wheel_query_1_polygon_ptr": 98218816,
+        "wheel_query_1_road_node": 1075,
+        "wheel_query_1_vertex_0_ptr": 98214732,
+        "wheel_query_1_vertex_1_ptr": 98214720,
+        "wheel_query_1_vertex_2_ptr": 98215848,
+        "wheel_query_1_vertex_3_ptr": 98215860,
+        "wheel_query_2_block_index": 134,
+        "wheel_query_2_block_ptr": 6364452,
+        "wheel_query_2_fallback_code": 0,
+        "wheel_query_2_forward": [
+          0.80560302734375,
+          -0.092559814453125,
+          -0.585113525390625
+        ],
+        "wheel_query_2_node_changed_flag": 0,
+        "wheel_query_2_normal": [
+          0.0748291015625,
+          0.99566650390625,
+          -0.054473876953125
+        ],
+        "wheel_query_2_point": [
+          -50.40611267089844,
+          2.809191942214966,
+          35.580039978027344
+        ],
+        "wheel_query_2_polygon_changed_flag": 1,
+        "wheel_query_2_polygon_indices_ptr": 98221145,
+        "wheel_query_2_polygon_ptr": 98218696,
+        "wheel_query_2_road_node": 1074,
+        "wheel_query_2_vertex_0_ptr": 98215860,
+        "wheel_query_2_vertex_1_ptr": 98215848,
+        "wheel_query_2_vertex_2_ptr": 98215308,
+        "wheel_query_2_vertex_3_ptr": 98215320,
+        "wheel_query_3_block_index": 134,
+        "wheel_query_3_block_ptr": 6364452,
+        "wheel_query_3_fallback_code": 0,
+        "wheel_query_3_forward": [
+          0.80560302734375,
+          -0.092559814453125,
+          -0.585113525390625
+        ],
+        "wheel_query_3_node_changed_flag": 0,
+        "wheel_query_3_normal": [
+          0.0748291015625,
+          0.99566650390625,
+          -0.054473876953125
+        ],
+        "wheel_query_3_point": [
+          -49.70634841918945,
+          2.829012155532837,
+          36.906681060791016
+        ],
+        "wheel_query_3_polygon_changed_flag": 1,
+        "wheel_query_3_polygon_indices_ptr": 98221145,
+        "wheel_query_3_polygon_ptr": 98218696,
+        "wheel_query_3_road_node": 1074,
+        "wheel_query_3_vertex_0_ptr": 98215860,
+        "wheel_query_3_vertex_1_ptr": 98215848,
+        "wheel_query_3_vertex_2_ptr": 98215308,
+        "wheel_query_3_vertex_3_ptr": 98215320
       },
       {
         "acceleration": [
@@ -1873,7 +2305,115 @@
         "wheel_grip_scale_0": 0.0,
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
-        "wheel_grip_scale_3": 0.0
+        "wheel_grip_scale_3": 0.0,
+        "wheel_query_0_block_index": 134,
+        "wheel_query_0_block_ptr": 6364452,
+        "wheel_query_0_fallback_code": 0,
+        "wheel_query_0_forward": [
+          0.793701171875,
+          -0.053070068359375,
+          -0.605926513671875
+        ],
+        "wheel_query_0_node_changed_flag": 1,
+        "wheel_query_0_normal": [
+          0.04217529296875,
+          0.99853515625,
+          -0.032196044921875
+        ],
+        "wheel_query_0_point": [
+          -33.742523193359375,
+          1.5523844957351685,
+          31.33042335510254
+        ],
+        "wheel_query_0_polygon_changed_flag": 1,
+        "wheel_query_0_polygon_indices_ptr": 98221860,
+        "wheel_query_0_polygon_ptr": 98219152,
+        "wheel_query_0_road_node": 1078,
+        "wheel_query_0_vertex_0_ptr": 98216124,
+        "wheel_query_0_vertex_1_ptr": 98216112,
+        "wheel_query_0_vertex_2_ptr": 98215500,
+        "wheel_query_0_vertex_3_ptr": 98215404,
+        "wheel_query_1_block_index": 134,
+        "wheel_query_1_block_ptr": 6364452,
+        "wheel_query_1_fallback_code": 0,
+        "wheel_query_1_forward": [
+          0.793701171875,
+          -0.053070068359375,
+          -0.605926513671875
+        ],
+        "wheel_query_1_node_changed_flag": 1,
+        "wheel_query_1_normal": [
+          0.04217529296875,
+          0.99853515625,
+          -0.032196044921875
+        ],
+        "wheel_query_1_point": [
+          -34.63291931152344,
+          1.5541186332702637,
+          30.218032836914062
+        ],
+        "wheel_query_1_polygon_changed_flag": 1,
+        "wheel_query_1_polygon_indices_ptr": 98221860,
+        "wheel_query_1_polygon_ptr": 98219152,
+        "wheel_query_1_road_node": 1078,
+        "wheel_query_1_vertex_0_ptr": 98216124,
+        "wheel_query_1_vertex_1_ptr": 98216112,
+        "wheel_query_1_vertex_2_ptr": 98215500,
+        "wheel_query_1_vertex_3_ptr": 98215404,
+        "wheel_query_2_block_index": 134,
+        "wheel_query_2_block_ptr": 6364452,
+        "wheel_query_2_fallback_code": 0,
+        "wheel_query_2_forward": [
+          0.799896240234375,
+          -0.07293701171875,
+          -0.595611572265625
+        ],
+        "wheel_query_2_node_changed_flag": 0,
+        "wheel_query_2_normal": [
+          0.0582275390625,
+          0.997283935546875,
+          -0.043914794921875
+        ],
+        "wheel_query_2_point": [
+          -36.3237419128418,
+          1.7011460065841675,
+          31.57133674621582
+        ],
+        "wheel_query_2_polygon_changed_flag": 1,
+        "wheel_query_2_polygon_indices_ptr": 98221678,
+        "wheel_query_2_polygon_ptr": 98219032,
+        "wheel_query_2_road_node": 1077,
+        "wheel_query_2_vertex_0_ptr": 98215404,
+        "wheel_query_2_vertex_1_ptr": 98215500,
+        "wheel_query_2_vertex_2_ptr": 98216016,
+        "wheel_query_2_vertex_3_ptr": 98216028,
+        "wheel_query_3_block_index": 134,
+        "wheel_query_3_block_ptr": 6364452,
+        "wheel_query_3_fallback_code": 0,
+        "wheel_query_3_forward": [
+          0.799896240234375,
+          -0.07293701171875,
+          -0.595611572265625
+        ],
+        "wheel_query_3_node_changed_flag": 0,
+        "wheel_query_3_normal": [
+          0.0582275390625,
+          0.997283935546875,
+          -0.043914794921875
+        ],
+        "wheel_query_3_point": [
+          -35.433345794677734,
+          1.6981619596481323,
+          32.6837272644043
+        ],
+        "wheel_query_3_polygon_changed_flag": 1,
+        "wheel_query_3_polygon_indices_ptr": 98221678,
+        "wheel_query_3_polygon_ptr": 98219032,
+        "wheel_query_3_road_node": 1077,
+        "wheel_query_3_vertex_0_ptr": 98215404,
+        "wheel_query_3_vertex_1_ptr": 98215500,
+        "wheel_query_3_vertex_2_ptr": 98216016,
+        "wheel_query_3_vertex_3_ptr": 98216028
       },
       {
         "acceleration": [
@@ -2093,7 +2633,115 @@
         "wheel_grip_scale_0": 0.0,
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
-        "wheel_grip_scale_3": 0.0
+        "wheel_grip_scale_3": 0.0,
+        "wheel_query_0_block_index": 135,
+        "wheel_query_0_block_ptr": 6365964,
+        "wheel_query_0_fallback_code": 0,
+        "wheel_query_0_forward": [
+          0.793701171875,
+          -0.05340576171875,
+          -0.60589599609375
+        ],
+        "wheel_query_0_node_changed_flag": 1,
+        "wheel_query_0_normal": [
+          0.042236328125,
+          0.99853515625,
+          -0.032684326171875
+        ],
+        "wheel_query_0_point": [
+          -26.055723190307617,
+          0.8439589738845825,
+          19.41010856628418
+        ],
+        "wheel_query_0_polygon_changed_flag": 1,
+        "wheel_query_0_polygon_indices_ptr": 98229934,
+        "wheel_query_0_polygon_ptr": 98227431,
+        "wheel_query_0_road_node": 1081,
+        "wheel_query_0_vertex_0_ptr": 98224475,
+        "wheel_query_0_vertex_1_ptr": 98224463,
+        "wheel_query_0_vertex_2_ptr": 98224739,
+        "wheel_query_0_vertex_3_ptr": 98224751,
+        "wheel_query_1_block_index": 135,
+        "wheel_query_1_block_ptr": 6365964,
+        "wheel_query_1_fallback_code": 0,
+        "wheel_query_1_forward": [
+          0.793701171875,
+          -0.05340576171875,
+          -0.60589599609375
+        ],
+        "wheel_query_1_node_changed_flag": 1,
+        "wheel_query_1_normal": [
+          0.042236328125,
+          0.99853515625,
+          -0.032684326171875
+        ],
+        "wheel_query_1_point": [
+          -26.741168975830078,
+          0.8349144458770752,
+          18.247215270996094
+        ],
+        "wheel_query_1_polygon_changed_flag": 1,
+        "wheel_query_1_polygon_indices_ptr": 98229934,
+        "wheel_query_1_polygon_ptr": 98227431,
+        "wheel_query_1_road_node": 1081,
+        "wheel_query_1_vertex_0_ptr": 98224475,
+        "wheel_query_1_vertex_1_ptr": 98224463,
+        "wheel_query_1_vertex_2_ptr": 98224739,
+        "wheel_query_1_vertex_3_ptr": 98224751,
+        "wheel_query_2_block_index": 135,
+        "wheel_query_2_block_ptr": 6365964,
+        "wheel_query_2_fallback_code": 0,
+        "wheel_query_2_forward": [
+          0.793701171875,
+          -0.053070068359375,
+          -0.605926513671875
+        ],
+        "wheel_query_2_node_changed_flag": 0,
+        "wheel_query_2_normal": [
+          0.04217529296875,
+          0.99853515625,
+          -0.032196044921875
+        ],
+        "wheel_query_2_point": [
+          -28.694337844848633,
+          0.9541993737220764,
+          19.39847183227539
+        ],
+        "wheel_query_2_polygon_changed_flag": 1,
+        "wheel_query_2_polygon_indices_ptr": 98229752,
+        "wheel_query_2_polygon_ptr": 98227311,
+        "wheel_query_2_road_node": 1080,
+        "wheel_query_2_vertex_0_ptr": 98224751,
+        "wheel_query_2_vertex_1_ptr": 98224739,
+        "wheel_query_2_vertex_2_ptr": 98223707,
+        "wheel_query_2_vertex_3_ptr": 98223743,
+        "wheel_query_3_block_index": 135,
+        "wheel_query_3_block_ptr": 6365964,
+        "wheel_query_3_fallback_code": 0,
+        "wheel_query_3_forward": [
+          0.793701171875,
+          -0.053070068359375,
+          -0.605926513671875
+        ],
+        "wheel_query_3_node_changed_flag": 0,
+        "wheel_query_3_normal": [
+          0.04217529296875,
+          0.99853515625,
+          -0.032196044921875
+        ],
+        "wheel_query_3_point": [
+          -28.008892059326172,
+          0.9627204537391663,
+          20.56136703491211
+        ],
+        "wheel_query_3_polygon_changed_flag": 1,
+        "wheel_query_3_polygon_indices_ptr": 98229752,
+        "wheel_query_3_polygon_ptr": 98227311,
+        "wheel_query_3_road_node": 1080,
+        "wheel_query_3_vertex_0_ptr": 98224751,
+        "wheel_query_3_vertex_1_ptr": 98224739,
+        "wheel_query_3_vertex_2_ptr": 98223707,
+        "wheel_query_3_vertex_3_ptr": 98223743
       },
       {
         "acceleration": [
@@ -2313,7 +2961,115 @@
         "wheel_grip_scale_0": 0.0,
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
-        "wheel_grip_scale_3": 0.0
+        "wheel_grip_scale_3": 0.0,
+        "wheel_query_0_block_index": 135,
+        "wheel_query_0_block_ptr": 6365964,
+        "wheel_query_0_fallback_code": 0,
+        "wheel_query_0_forward": [
+          0.786407470703125,
+          -0.03125,
+          -0.616851806640625
+        ],
+        "wheel_query_0_node_changed_flag": 1,
+        "wheel_query_0_normal": [
+          0.02459716796875,
+          0.99945068359375,
+          -0.019287109375
+        ],
+        "wheel_query_0_point": [
+          -11.997625350952148,
+          0.3025768995285034,
+          14.648310661315918
+        ],
+        "wheel_query_0_polygon_changed_flag": 1,
+        "wheel_query_0_polygon_indices_ptr": 98230467,
+        "wheel_query_0_polygon_ptr": 98227767,
+        "wheel_query_0_road_node": 1084,
+        "wheel_query_0_vertex_0_ptr": 98225099,
+        "wheel_query_0_vertex_1_ptr": 98225087,
+        "wheel_query_0_vertex_2_ptr": 98224139,
+        "wheel_query_0_vertex_3_ptr": 98223719,
+        "wheel_query_1_block_index": 135,
+        "wheel_query_1_block_ptr": 6365964,
+        "wheel_query_1_fallback_code": 0,
+        "wheel_query_1_forward": [
+          0.786407470703125,
+          -0.03125,
+          -0.616851806640625
+        ],
+        "wheel_query_1_node_changed_flag": 1,
+        "wheel_query_1_normal": [
+          0.02459716796875,
+          0.99945068359375,
+          -0.019287109375
+        ],
+        "wheel_query_1_point": [
+          -12.950337409973145,
+          0.30366793274879456,
+          13.489912033081055
+        ],
+        "wheel_query_1_polygon_changed_flag": 1,
+        "wheel_query_1_polygon_indices_ptr": 98230467,
+        "wheel_query_1_polygon_ptr": 98227767,
+        "wheel_query_1_road_node": 1084,
+        "wheel_query_1_vertex_0_ptr": 98225099,
+        "wheel_query_1_vertex_1_ptr": 98225087,
+        "wheel_query_1_vertex_2_ptr": 98224139,
+        "wheel_query_1_vertex_3_ptr": 98223719,
+        "wheel_query_2_block_index": 135,
+        "wheel_query_2_block_ptr": 6365964,
+        "wheel_query_2_fallback_code": 0,
+        "wheel_query_2_forward": [
+          0.786407470703125,
+          -0.03125,
+          -0.616851806640625
+        ],
+        "wheel_query_2_node_changed_flag": 0,
+        "wheel_query_2_normal": [
+          0.02459716796875,
+          0.99945068359375,
+          -0.019287109375
+        ],
+        "wheel_query_2_point": [
+          -14.589347839355469,
+          0.37014079093933105,
+          14.837900161743164
+        ],
+        "wheel_query_2_polygon_changed_flag": 1,
+        "wheel_query_2_polygon_indices_ptr": 98230285,
+        "wheel_query_2_polygon_ptr": 98227647,
+        "wheel_query_2_road_node": 1083,
+        "wheel_query_2_vertex_0_ptr": 98223719,
+        "wheel_query_2_vertex_1_ptr": 98224139,
+        "wheel_query_2_vertex_2_ptr": 98224907,
+        "wheel_query_2_vertex_3_ptr": 98224919,
+        "wheel_query_3_block_index": 135,
+        "wheel_query_3_block_ptr": 6365964,
+        "wheel_query_3_fallback_code": 0,
+        "wheel_query_3_forward": [
+          0.786407470703125,
+          -0.03125,
+          -0.616851806640625
+        ],
+        "wheel_query_3_node_changed_flag": 0,
+        "wheel_query_3_normal": [
+          0.02459716796875,
+          0.99945068359375,
+          -0.019287109375
+        ],
+        "wheel_query_3_point": [
+          -13.636635780334473,
+          0.3690497577190399,
+          15.996297836303711
+        ],
+        "wheel_query_3_polygon_changed_flag": 1,
+        "wheel_query_3_polygon_indices_ptr": 98230285,
+        "wheel_query_3_polygon_ptr": 98227647,
+        "wheel_query_3_road_node": 1083,
+        "wheel_query_3_vertex_0_ptr": 98223719,
+        "wheel_query_3_vertex_1_ptr": 98224139,
+        "wheel_query_3_vertex_2_ptr": 98224907,
+        "wheel_query_3_vertex_3_ptr": 98224919
       },
       {
         "acceleration": [
@@ -2533,7 +3289,115 @@
         "wheel_grip_scale_0": 0.0,
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
-        "wheel_grip_scale_3": 0.0
+        "wheel_grip_scale_3": 0.0,
+        "wheel_query_0_block_index": 135,
+        "wheel_query_0_block_ptr": 6365964,
+        "wheel_query_0_fallback_code": 0,
+        "wheel_query_0_forward": [
+          0.785247802734375,
+          -0.01123046875,
+          -0.618988037109375
+        ],
+        "wheel_query_0_node_changed_flag": 0,
+        "wheel_query_0_normal": [
+          0.008880615234375,
+          0.9998779296875,
+          -0.006866455078125
+        ],
+        "wheel_query_0_point": [
+          -3.969064712524414,
+          -0.042754195630550385,
+          2.0070810317993164
+        ],
+        "wheel_query_0_polygon_changed_flag": 1,
+        "wheel_query_0_polygon_indices_ptr": 98230818,
+        "wheel_query_0_polygon_ptr": 98228127,
+        "wheel_query_0_road_node": 1086,
+        "wheel_query_0_vertex_0_ptr": 98223539,
+        "wheel_query_0_vertex_1_ptr": 98223527,
+        "wheel_query_0_vertex_2_ptr": 98224559,
+        "wheel_query_0_vertex_3_ptr": 98223899,
+        "wheel_query_1_block_index": 135,
+        "wheel_query_1_block_ptr": 6365964,
+        "wheel_query_1_fallback_code": 0,
+        "wheel_query_1_forward": [
+          0.785247802734375,
+          -0.01123046875,
+          -0.618988037109375
+        ],
+        "wheel_query_1_node_changed_flag": 0,
+        "wheel_query_1_normal": [
+          0.008880615234375,
+          0.9998779296875,
+          -0.006866455078125
+        ],
+        "wheel_query_1_point": [
+          -4.752691745758057,
+          -0.044588230550289154,
+          0.7265961170196533
+        ],
+        "wheel_query_1_polygon_changed_flag": 1,
+        "wheel_query_1_polygon_indices_ptr": 98230818,
+        "wheel_query_1_polygon_ptr": 98228127,
+        "wheel_query_1_road_node": 1086,
+        "wheel_query_1_vertex_0_ptr": 98223539,
+        "wheel_query_1_vertex_1_ptr": 98223527,
+        "wheel_query_1_vertex_2_ptr": 98224559,
+        "wheel_query_1_vertex_3_ptr": 98223899,
+        "wheel_query_2_block_index": 135,
+        "wheel_query_2_block_ptr": 6365964,
+        "wheel_query_2_fallback_code": 0,
+        "wheel_query_2_forward": [
+          0.785247802734375,
+          -0.01123046875,
+          -0.618988037109375
+        ],
+        "wheel_query_2_node_changed_flag": 0,
+        "wheel_query_2_normal": [
+          0.008880615234375,
+          0.9998779296875,
+          -0.006866455078125
+        ],
+        "wheel_query_2_point": [
+          -6.595152378082275,
+          -0.020472079515457153,
+          1.854142427444458
+        ],
+        "wheel_query_2_polygon_changed_flag": 1,
+        "wheel_query_2_polygon_indices_ptr": 98230818,
+        "wheel_query_2_polygon_ptr": 98228127,
+        "wheel_query_2_road_node": 1086,
+        "wheel_query_2_vertex_0_ptr": 98223539,
+        "wheel_query_2_vertex_1_ptr": 98223527,
+        "wheel_query_2_vertex_2_ptr": 98224559,
+        "wheel_query_2_vertex_3_ptr": 98223899,
+        "wheel_query_3_block_index": 135,
+        "wheel_query_3_block_ptr": 6365964,
+        "wheel_query_3_fallback_code": 0,
+        "wheel_query_3_forward": [
+          0.785247802734375,
+          -0.01123046875,
+          -0.618988037109375
+        ],
+        "wheel_query_3_node_changed_flag": 0,
+        "wheel_query_3_normal": [
+          0.008880615234375,
+          0.9998779296875,
+          -0.006866455078125
+        ],
+        "wheel_query_3_point": [
+          -5.811525344848633,
+          -0.018638046458363533,
+          3.134627342224121
+        ],
+        "wheel_query_3_polygon_changed_flag": 1,
+        "wheel_query_3_polygon_indices_ptr": 98230818,
+        "wheel_query_3_polygon_ptr": 98228127,
+        "wheel_query_3_road_node": 1086,
+        "wheel_query_3_vertex_0_ptr": 98223539,
+        "wheel_query_3_vertex_1_ptr": 98223527,
+        "wheel_query_3_vertex_2_ptr": 98224559,
+        "wheel_query_3_vertex_3_ptr": 98223899
       }
     ]
   },

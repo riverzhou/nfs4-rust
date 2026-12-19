@@ -1411,3 +1411,39 @@ SHA d5460945…），报告 `build/recon/agent_round351/stage1_progress_report.m
 extraction refresh **269 artifacts / 7,391,273 B**（state +446 B）；余额 BIN
 `build/recon/agent_round352/racer_remaining_unknown.bin`（NFS4RUC2，16,992 B，
 SHA 8ab6099b…），报告 `build/recon/agent_round352/stage1_progress_report.md`。
+
+## 阶段 1：Racer 四个 wheel QueryRoad records（0x2E8..0x428，Round 353）
+
+从 Round352 后 Racer 剩余 UNKNOWN 的 0x2E8..0x44C 大簇中落 **4×0x50=320 B/racer
+（60 fields）**，全部 **inferred**：
+
+- `0x2E8/+0x338/+0x388/+0x3D8` 四个 **0x50-byte QueryRoadResult records**，布局与
+  Round338 已证的主 `racer+0xF8` context 完全一致：每 record 15 个字段
+  `wheel_query_{i}_road_node u32`、`..._block_index i32`、`..._point f32x3`、
+  `..._vertex_0..3_ptr ptr32`、`..._normal f32x3`、`..._forward f32x3`、
+  `..._block_ptr`、`..._polygon_indices_ptr`、`..._polygon_ptr` ptr32、
+  `..._node_changed_flag u16`、`..._polygon_changed_flag u16`、`..._fallback_code i32`。
+- 四 record 的字段语义由已验证的主 context 同 offset 对齐，且数值逐项相等：
+  racer0 四 record 的 road_node=1065、block_index=133、normal=(0.102173,0.991974,
+  -0.073944)、forward=(0.803589,-0.12616,-0.581573)、block_ptr=0x61173C、
+  polygon_indices_ptr=0x05DA9118、polygon_ptr=0x05DA8885，全与 main road_query
+  字段一致；point 为各车轮的 query 点（record0=(-79.604828,7.537025,65.019333)）。
+- reader `sub_50A3B0` 根据 hit 的 sin/cos 选择 v37=racer+0x2E8/+0x338/+0x388/+0x3D8
+  之一，传给 `sub_4E2960(...,v37,...)`；`sub_4E2960` 读取
+  a7[16]=+0x40 polygon_indices_ptr、a7[17]=+0x44 polygon_ptr、
+  a7[19]=+0x4C fallback_code，并以 *(a7[17]+8) 取 surface。记录 flags=0x10000
+  表示 polygon_changed=1、node_changed=0、fallback=0。
+- **writer 仍未找到**（与往轮一致：`sub_439FE0` 是 main context/本地 context，未见
+  向这四个槽直接写的代码；不排除整体 memcpy）。因此全部 confidence=**inferred**
+  （布局/数值/reader 实证，写路径未证）。4 records 之后的 0x428..0x44C 36 B 仍
+  UNKNOWN。
+
+覆盖变化：Racer fields 122→**182**（+60），covered 652→**972 B/racer（35.06%）**，
+unknown 2120→**1800 B/racer（64.94%）**，gaps 仍 **27**（0x2E8..0x44C 缩成
+0x428..0x44C 36 B），aligned words 529→**449**（zero **341**、constant-nonzero 11、
+per-racer 2、**varies 95**，unaligned 4 B）。两份 golden 再生并通过 `--check`；
+`cargo test -p nfs4-memory` **48 passed**；新增
+`tools/memory_recon/test_racer_wheel_query_records_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,421,657 B**（state +30384 B）；余额 BIN
+`build/recon/agent_round353/racer_remaining_unknown.bin`（NFS4RUC2，14,432 B，
+SHA ec61a681…），报告 `build/recon/agent_round353/stage1_progress_report.md`。

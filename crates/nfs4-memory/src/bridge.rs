@@ -1158,6 +1158,54 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_wheel_query_records_match_road_query_layout() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let r = &racers[0];
+        for i in 0..4 {
+            assert_eq!(r[&format!("wheel_query_{i}_road_node")], r["road_node"]);
+            assert_eq!(
+                r[&format!("wheel_query_{i}_block_index")],
+                r["road_query_block_index"]
+            );
+            assert_eq!(r[&format!("wheel_query_{i}_normal")], r["road_hit_normal"]);
+            assert_eq!(
+                r[&format!("wheel_query_{i}_forward")],
+                r["road_hit_forward"]
+            );
+            assert_eq!(
+                r[&format!("wheel_query_{i}_block_ptr")],
+                r["road_block_ptr"]
+            );
+            assert_eq!(
+                r[&format!("wheel_query_{i}_polygon_indices_ptr")],
+                r["road_polygon_indices_ptr"]
+            );
+            assert_eq!(
+                r[&format!("wheel_query_{i}_polygon_ptr")],
+                r["road_polygon_ptr"]
+            );
+            assert_eq!(
+                r[&format!("wheel_query_{i}_node_changed_flag")].as_u64(),
+                Some(0)
+            );
+            assert_eq!(
+                r[&format!("wheel_query_{i}_polygon_changed_flag")].as_u64(),
+                Some(1)
+            );
+            assert_eq!(
+                r[&format!("wheel_query_{i}_fallback_code")].as_i64(),
+                Some(0)
+            );
+        }
+        let p0 = r["wheel_query_0_point"].as_array().unwrap();
+        assert!((p0[0].as_f64().unwrap() + 79.604_827_880_859_38).abs() < 1e-9);
+        assert!((p0[1].as_f64().unwrap() - 7.537_024_974_822_998).abs() < 1e-9);
+        assert!((p0[2].as_f64().unwrap() - 65.019_332_885_742_19).abs() < 1e-9);
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

@@ -954,6 +954,425 @@ layouts:
         confidence: inferred
         evidence: "sub_4123A0 line124 writes *(float*)(a1+1712)=(*(float*)(*(DWORD*)(a1+1140)+384)+dbl_591898)*dbl_5918A0 for the default AI state (spec power limit scaled by two constants). sub_411230 lines 26-33 reads v7=*(float*)(a1+1712); if v7>1.0 and target speed v6>67.0545, it extrapolates target=(v6-67.0545)*v7+67.0545. So 0x6B0 is the factor used to extrapolate AI speed_target above the 67.0545 base cap. pairfinal racers [0,1.0642068,1.0028172,1.1901782,0.6180004,0.7197750,1.1901782,1.0028172] (racer0=0, player); reader/writer formula exact, name is best reading (inferred)."
 
+      - name: wheel_query_0_road_node
+        offset: 0x2e8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x0: value equals racer.road_node (record0 sample racer0=1065); layout slot +0 is road_node u32"
+
+      - name: wheel_query_0_block_index
+        offset: 0x2ec
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x4: slot +4 is query block index; record0 racer0=133 (main context racer0 block_index=133)"
+
+      - name: wheel_query_0_point
+        offset: 0x2f0
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x8: slot +8..+0x14 is the query point f32x3 copied on hit; record0 values are near the wheel contact position"
+
+      - name: wheel_query_0_vertex_0_ptr
+        offset: 0x2fc
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x14: slot +0x14 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_0_ptr at 0xF8 context"
+
+      - name: wheel_query_0_vertex_1_ptr
+        offset: 0x300
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x18: slot +0x18 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_1_ptr at 0xF8 context"
+
+      - name: wheel_query_0_vertex_2_ptr
+        offset: 0x304
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x1c: slot +0x1c is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_2_ptr at 0xF8 context"
+
+      - name: wheel_query_0_vertex_3_ptr
+        offset: 0x308
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x20: slot +0x20 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_3_ptr at 0xF8 context"
+
+      - name: wheel_query_0_normal
+        offset: 0x30c
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x24: slot +0x24..+0x30 is hit face normal f32x3 (record0 racer0=(0.102173,0.991974,-0.073944), identical to road_hit_normal)"
+
+      - name: wheel_query_0_forward
+        offset: 0x318
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x30: slot +0x30..+0x3c is hit face forward f32x3 (record0 racer0=(0.803589,-0.12616,-0.581573), identical to road_hit_forward)"
+
+      - name: wheel_query_0_block_ptr
+        offset: 0x324
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x3c: slot +0x3c is road block base pointer (record0 racer0=0x61173c, identical to road_block_ptr)"
+
+      - name: wheel_query_0_polygon_indices_ptr
+        offset: 0x328
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x40: slot +0x40 is polygon vertex-index table pointer (record0 racer0=0x05DA9118, identical to road_polygon_indices_ptr)"
+
+      - name: wheel_query_0_polygon_ptr
+        offset: 0x32c
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x44: slot +0x44 is polygon record pointer whose +8 byte is surface (record0 racer0=0x05DA8885, identical to road_polygon_ptr)"
+
+      - name: wheel_query_0_node_changed_flag
+        offset: 0x330
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x48: slot +0x48 u16 is node_changed flag (low half of flags u32; record0 racer0=0, flags=0x00010000)"
+
+      - name: wheel_query_0_polygon_changed_flag
+        offset: 0x332
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x4a: slot +0x4a u16 is polygon_changed flag (high half of flags u32; record0 racer0=1, flags=0x00010000)"
+
+      - name: wheel_query_0_fallback_code
+        offset: 0x334
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 0 base 0x2e8, field +0x4c: slot +0x4c i32 is fallback code (a7[19] tested by sub_4E2960; record0 racer0=0)"
+
+      - name: wheel_query_1_road_node
+        offset: 0x338
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x0: value equals racer.road_node (record1 sample racer0=1065); layout slot +0 is road_node u32"
+
+      - name: wheel_query_1_block_index
+        offset: 0x33c
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x4: slot +4 is query block index; record1 racer0=133 (main context racer0 block_index=133)"
+
+      - name: wheel_query_1_point
+        offset: 0x340
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x8: slot +8..+0x14 is the query point f32x3 copied on hit; record1 values are near the wheel contact position"
+
+      - name: wheel_query_1_vertex_0_ptr
+        offset: 0x34c
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x14: slot +0x14 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_0_ptr at 0xF8 context"
+
+      - name: wheel_query_1_vertex_1_ptr
+        offset: 0x350
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x18: slot +0x18 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_1_ptr at 0xF8 context"
+
+      - name: wheel_query_1_vertex_2_ptr
+        offset: 0x354
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x1c: slot +0x1c is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_2_ptr at 0xF8 context"
+
+      - name: wheel_query_1_vertex_3_ptr
+        offset: 0x358
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x20: slot +0x20 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_3_ptr at 0xF8 context"
+
+      - name: wheel_query_1_normal
+        offset: 0x35c
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x24: slot +0x24..+0x30 is hit face normal f32x3 (record0 racer0=(0.102173,0.991974,-0.073944), identical to road_hit_normal)"
+
+      - name: wheel_query_1_forward
+        offset: 0x368
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x30: slot +0x30..+0x3c is hit face forward f32x3 (record0 racer0=(0.803589,-0.12616,-0.581573), identical to road_hit_forward)"
+
+      - name: wheel_query_1_block_ptr
+        offset: 0x374
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x3c: slot +0x3c is road block base pointer (record0 racer0=0x61173c, identical to road_block_ptr)"
+
+      - name: wheel_query_1_polygon_indices_ptr
+        offset: 0x378
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x40: slot +0x40 is polygon vertex-index table pointer (record0 racer0=0x05DA9118, identical to road_polygon_indices_ptr)"
+
+      - name: wheel_query_1_polygon_ptr
+        offset: 0x37c
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x44: slot +0x44 is polygon record pointer whose +8 byte is surface (record0 racer0=0x05DA8885, identical to road_polygon_ptr)"
+
+      - name: wheel_query_1_node_changed_flag
+        offset: 0x380
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x48: slot +0x48 u16 is node_changed flag (low half of flags u32; record0 racer0=0, flags=0x00010000)"
+
+      - name: wheel_query_1_polygon_changed_flag
+        offset: 0x382
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x4a: slot +0x4a u16 is polygon_changed flag (high half of flags u32; record0 racer0=1, flags=0x00010000)"
+
+      - name: wheel_query_1_fallback_code
+        offset: 0x384
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 1 base 0x338, field +0x4c: slot +0x4c i32 is fallback code (a7[19] tested by sub_4E2960; record0 racer0=0)"
+
+      - name: wheel_query_2_road_node
+        offset: 0x388
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x0: value equals racer.road_node (record2 sample racer0=1065); layout slot +0 is road_node u32"
+
+      - name: wheel_query_2_block_index
+        offset: 0x38c
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x4: slot +4 is query block index; record2 racer0=133 (main context racer0 block_index=133)"
+
+      - name: wheel_query_2_point
+        offset: 0x390
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x8: slot +8..+0x14 is the query point f32x3 copied on hit; record2 values are near the wheel contact position"
+
+      - name: wheel_query_2_vertex_0_ptr
+        offset: 0x39c
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x14: slot +0x14 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_0_ptr at 0xF8 context"
+
+      - name: wheel_query_2_vertex_1_ptr
+        offset: 0x3a0
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x18: slot +0x18 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_1_ptr at 0xF8 context"
+
+      - name: wheel_query_2_vertex_2_ptr
+        offset: 0x3a4
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x1c: slot +0x1c is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_2_ptr at 0xF8 context"
+
+      - name: wheel_query_2_vertex_3_ptr
+        offset: 0x3a8
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x20: slot +0x20 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_3_ptr at 0xF8 context"
+
+      - name: wheel_query_2_normal
+        offset: 0x3ac
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x24: slot +0x24..+0x30 is hit face normal f32x3 (record0 racer0=(0.102173,0.991974,-0.073944), identical to road_hit_normal)"
+
+      - name: wheel_query_2_forward
+        offset: 0x3b8
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x30: slot +0x30..+0x3c is hit face forward f32x3 (record0 racer0=(0.803589,-0.12616,-0.581573), identical to road_hit_forward)"
+
+      - name: wheel_query_2_block_ptr
+        offset: 0x3c4
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x3c: slot +0x3c is road block base pointer (record0 racer0=0x61173c, identical to road_block_ptr)"
+
+      - name: wheel_query_2_polygon_indices_ptr
+        offset: 0x3c8
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x40: slot +0x40 is polygon vertex-index table pointer (record0 racer0=0x05DA9118, identical to road_polygon_indices_ptr)"
+
+      - name: wheel_query_2_polygon_ptr
+        offset: 0x3cc
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x44: slot +0x44 is polygon record pointer whose +8 byte is surface (record0 racer0=0x05DA8885, identical to road_polygon_ptr)"
+
+      - name: wheel_query_2_node_changed_flag
+        offset: 0x3d0
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x48: slot +0x48 u16 is node_changed flag (low half of flags u32; record0 racer0=0, flags=0x00010000)"
+
+      - name: wheel_query_2_polygon_changed_flag
+        offset: 0x3d2
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x4a: slot +0x4a u16 is polygon_changed flag (high half of flags u32; record0 racer0=1, flags=0x00010000)"
+
+      - name: wheel_query_2_fallback_code
+        offset: 0x3d4
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 2 base 0x388, field +0x4c: slot +0x4c i32 is fallback code (a7[19] tested by sub_4E2960; record0 racer0=0)"
+
+      - name: wheel_query_3_road_node
+        offset: 0x3d8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x0: value equals racer.road_node (record3 sample racer0=1065); layout slot +0 is road_node u32"
+
+      - name: wheel_query_3_block_index
+        offset: 0x3dc
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x4: slot +4 is query block index; record3 racer0=133 (main context racer0 block_index=133)"
+
+      - name: wheel_query_3_point
+        offset: 0x3e0
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x8: slot +8..+0x14 is the query point f32x3 copied on hit; record3 values are near the wheel contact position"
+
+      - name: wheel_query_3_vertex_0_ptr
+        offset: 0x3ec
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x14: slot +0x14 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_0_ptr at 0xF8 context"
+
+      - name: wheel_query_3_vertex_1_ptr
+        offset: 0x3f0
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x18: slot +0x18 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_1_ptr at 0xF8 context"
+
+      - name: wheel_query_3_vertex_2_ptr
+        offset: 0x3f4
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x1c: slot +0x1c is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_2_ptr at 0xF8 context"
+
+      - name: wheel_query_3_vertex_3_ptr
+        offset: 0x3f8
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x20: slot +0x20 is one of four hit polygon vertex pointer floats; same fixed-point/vertex pointer type as road_hit_vertex_3_ptr at 0xF8 context"
+
+      - name: wheel_query_3_normal
+        offset: 0x3fc
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x24: slot +0x24..+0x30 is hit face normal f32x3 (record0 racer0=(0.102173,0.991974,-0.073944), identical to road_hit_normal)"
+
+      - name: wheel_query_3_forward
+        offset: 0x408
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x30: slot +0x30..+0x3c is hit face forward f32x3 (record0 racer0=(0.803589,-0.12616,-0.581573), identical to road_hit_forward)"
+
+      - name: wheel_query_3_block_ptr
+        offset: 0x414
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x3c: slot +0x3c is road block base pointer (record0 racer0=0x61173c, identical to road_block_ptr)"
+
+      - name: wheel_query_3_polygon_indices_ptr
+        offset: 0x418
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x40: slot +0x40 is polygon vertex-index table pointer (record0 racer0=0x05DA9118, identical to road_polygon_indices_ptr)"
+
+      - name: wheel_query_3_polygon_ptr
+        offset: 0x41c
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x44: slot +0x44 is polygon record pointer whose +8 byte is surface (record0 racer0=0x05DA8885, identical to road_polygon_ptr)"
+
+      - name: wheel_query_3_node_changed_flag
+        offset: 0x420
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x48: slot +0x48 u16 is node_changed flag (low half of flags u32; record0 racer0=0, flags=0x00010000)"
+
+      - name: wheel_query_3_polygon_changed_flag
+        offset: 0x422
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x4a: slot +0x4a u16 is polygon_changed flag (high half of flags u32; record0 racer0=1, flags=0x00010000)"
+
+      - name: wheel_query_3_fallback_code
+        offset: 0x424
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x4c: slot +0x4c i32 is fallback code (a7[19] tested by sub_4E2960; record0 racer0=0)"
       - name: grid_slot
         offset: 0x1E8
         type: u32

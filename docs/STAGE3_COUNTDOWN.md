@@ -4900,3 +4900,51 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-351：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 353：Racer 4×QueryRoadResult records落60字段；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer 0x2E8..0x428 = 4×QueryRoadResult records，60字段/320B inferred
+
+- bases 0x2E8/0x338/0x388/0x3D8，stride0x50，与Round338 main racer+0xF8 context
+  逐项同构15字段：`wheel_query_{i}_road_node` u32、`block_index` i32、`point` f32x3、
+  `vertex_0..3_ptr` ptr32、`normal` f32x3、`forward` f32x3、`block_ptr`、
+  `polygon_indices_ptr`、`polygon_ptr`、`node_changed_flag` u16、`polygon_changed_flag`
+  u16、`fallback_code` i32。writer仍未直接找到，标inferred；读证据：
+- sub_50A3B0按hit sin/cos选v37=racer+0x2E8/+338/+388/+3D8传sub_4E2960；sub_4E2960
+  读a7[16]=+0x40 poly_indices、a7[17]=+0x44 polygon_ptr（然后*(a7[17]+8)&0x1F）、
+  a7[19]=+0x4C fallback。
+- 数值：pairfinal racer0四record road_node1065、block_index133、normal(.102173,
+  .991974,−.073944)、forward(.803589,−.12616,−.581573)、block_ptr0x61173C、
+  indices0x5DA9118、polygon0x5DA8885=main；flags0x10000(node0/poly_changed1)、
+  fallback0；points rec0(−79.604828,7.537025,65.019333)、rec1(−80.484177,7.537025,
+  63.804291)、rec2(−82.190399,7.804867,65.039116)、rec3(−81.311050,7.804867,66.254158)。
+  0x428..0x44C 36B仍UNKNOWN。
+- fields122→182，covered652→972/2772B(**35.06%**)，unknown2120→1800B/racer(64.94%)，
+  total14400；gaps27；aligned529→449(341全0/11恒定非0/2 per-racer/95变)+4B
+  unaligned；new test_racer_wheel_query_records_fields.py；memory48；23文件49 tests OK；
+  extract269 artifacts/**7,421,657B**；dump_state --check OK。
+
+### 2. 阶段2：batch260新名池最后19个 + 20条旧partial升级upgrade9
+
+- 新增 **21 verified**：`retail_align_batch260` 1 verified/18 partial（18 tests；
+  真正新名池仅余19个全取；sub_456C00 verified；含reader sub_50A3B0/501860等）；
+  `retail_align_upgrade9` 将20条旧partial替换为完整5列verified行（20 tests）。
+- 升级：sub_450220/41EC50/557390/429F20/4668E0/47CB90/511FA0/517070/521060/
+  576770/4727E0/55DC50/52E200/550CD0/477220/55C610/448FC0/4E6C30/442290/462DA0。
+- 补证：恢复丢失参数/寄存器、模式字符串、dword步长高半字、状态机/递归闭包契约、
+  cleanup路径、真实返回值等。
+- inventory **4298 verified / 1320 untouched / 751 out_of_scope**；纯partial **1318**；
+  `cargo test --workspace` **3912 passed**；本轮新模块38个数值测试（+memory1）；
+  engine/assets/memory/gfx clippy无hard error。
+
+### 3. Round353最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 23文件49 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-352：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

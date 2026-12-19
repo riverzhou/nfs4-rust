@@ -1056,6 +1056,10 @@
 | `sub_525100` | 两元素各数组清零（arr_b仅偶数下标0,2）、十个标量清0、d2b4=100000；返回1 | `retail_state_ops72.rs::sub_525100` + 同上测试 | 初始9：arr_a[0,0],arr_b[0,9,0,9],arr_c/d[0,0],标量0,d2b4=100000,ret1 | verified |
 | `sub_500E60` | v1=1.442695040888963407*((a1−0.5)*−12.56636)；返回f32(1−0.8/(2^v1+1))（x87 FPREM/FSCALE/F2XM1语义） | `retail_state_ops73.rs::sub_500e60` + `sigmoid_and_next_prime_match_decompile` | a1=.5→.6；1→.20149118；0→.99850882；−1→.99999999（1e−6） | verified |
 | `sub_57C9F0` | i=ceil((double)a1*a2)；从2试除，非质数i++直到j==i；返回该质数 | `retail_state_ops73.rs::sub_57c9f0` + 同上测试 | (10.1,1)→11；(14,1)→17；(14,2)→29；(2,1)→2 | verified |
+| `sub_459EE0` | 3×3仿射M·(a3,a4,a5)+c；a1[38]/[36]/[37]绝对界检查失败→None；成功输出plain(a2)=[a4a13+a3a16+a5a19…]三项与second(a2)=[a13a36a4+a2+a16a37a3+a19a38a5…]三项 | `retail_state_ops74.rs::sub_459ee0` + `affine_inverse_variants_match_decompile` | M=diag(2,3,4),c(1,2,3),a3=1,a4=2,a5=3→[27,33,39,550,680,810] | verified |
+| `sub_45A210` | 同仿射但以a2做界；通过时输出−plain(a1)三项与second(a1)三项 | `retail_state_ops74.rs::sub_45a210` + 同上测试 | 同输入→[−27,−33,−39,550,680,810]；a2[36]=2.5→None | verified |
+| `sub_45A550` | a1做界；通过只写second(a2)三项 | `retail_state_ops74.rs::sub_45a550` + 同上测试 | →[550,680,810]；a1[38]=14或−14界失败→None | verified |
+| `sub_45A7E0` | a2做界；通过只写second(a1)三项 | `retail_state_ops74.rs::sub_45a7e0` + 同上测试 | →[550,680,810]；a2[36]=2.5→None | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

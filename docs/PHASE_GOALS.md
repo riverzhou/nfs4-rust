@@ -97,9 +97,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，1197 个 `verified`，4421 个 `untouched`；很多 category 仍是
+  `out_of_scope`，1200 个 `verified`，4418 个 `untouched`；很多 category 仍是
   unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 1197 行
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 1200 行
   verified + 输入链 2 行 partial；大量函数 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”。
 - 任务顺序：
@@ -145,12 +145,12 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   聚合：**WEL4 占 121/245 点，z差 mean0.273953/max0.383351**；其余 MU11 60点
   mean0.06468、OVR3 19点0.056084、SHDB17点0.113601 等远小；worst24 全为 WEL4。
   `--probe 560,1928.57` 全 hit：journal scene 仅 draw1192(texture1,z0.505190) /
-  draw1197(texture192,z0.517144)，engine 仅 line6495/6500 WEL4(z0.888541/0.891624)；
+  draw1200(texture192,z0.517144)，engine 仅 line6495/6500 WEL4(z0.888541/0.891624)；
   下一优先级集中核对 WEL4 路面批次这两张巨大三角形的深度/几何/纹理层对应关系。
 - 再按顶层 engine batch 聚合：**batch655 占 interior both 的120/245点，WEL4 121点
   中120来自655**（mean0.276143）；`rvx_batch_audit.py` 得 batch655=312tri/tr:147,
   screen z[0.875796,1.027259]、world x[-263.63,0.088]/y[-0.045,19.11]/z[-0.347,119.95]。
-  其余WEL4 18批screen_z上界≈1.0，仅655覆盖近景深度；journal draw1192/1197在
+  其余WEL4 18批screen_z上界≈1.0，仅655覆盖近景深度；journal draw1192/1200在
   屏幕底y2040的z≈0.49-0.50（近）、顶y1305的z≈0.86（远），方向正常。下一轮找
   batch655 中生成 line6495/6500 的原始三角形，判断是高墙几何被当作路面还是FRD解析错误。
 - 2026-12-19 深度对账突破：22,356 journal scene顶点拟合 **z≈1−0.8·rhw**（残差≤5.96e-8），
@@ -185,7 +185,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   新ZR01 top7点(mean0.06668)；probe新增ZR01 line8421 z0.920983但top仍WEL4 z0.888541。
   我们的ZR01 ribbon比journal ZR01 z0.517远0.40。下一步：判定retail是否沿全路生成ZR01，
   并用memory对齐retail procedural ZR01的road sample世界坐标/深度/宽度。
-- journal draw1197 ZR01 顶点经retail投影×camera basis反算世界：
+- journal draw1200 ZR01 顶点经retail投影×camera basis反算世界：
   (-77.337,7.308,65.064), (-74.033,6.790,62.673), (-79.743,7.308,61.739)；
   engine all-ribbon6000 的un-clipped ZR01(6528verts)到这三target最近距离
   2.236/2.577/5.763m（最近点(-75.168,6.783,65.204),(-71.461,6.783,62.513)）。
@@ -204,7 +204,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   procedural rows。
 - **countdown camera数值未对齐（新，优先）**：engine日志
   pos(-79.71078,8.04024,64.27546),yaw0.959875,pitch-0.127073,fov1.282465,near0.1,far8000；
-  pairfinal CameraPose pos(-79.74755,8.62852,64.19691),yaw0.9442175,pitch-0.1264968。
+  pairfinal CameraPose pos(-79.74755,8.62852,64.19691),yaw0.9441875,pitch-0.1264968。
   差pos(+0.0368,-0.5883,+0.0786)≈0.594m、yaw+0.015547rad(0.891°)；fov匹配。
   → 先按dump camera basis修正countdown camera（当前仅VRoad forward+固定偏移），再重跑RVX。
 - 已加 `debug.countdown_camera`（不skip countdown的memory oracle相机）并在state_bridge_grid启用
@@ -316,8 +316,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（1197 verified /
-   4421 untouched / 751 out_of_scope）；继续逐批升级。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（1200 verified /
+   4418 untouched / 751 out_of_scope）；继续逐批升级。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -346,7 +346,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    继续对齐天空几何/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
-   与台账 status 一致）；当前通过（1197 verified / 4421 untouched / 751 out_of_scope）。
+   与台账 status 一致）；当前通过（1200 verified / 4418 untouched / 751 out_of_scope）。
 9. **P4-engine**：消除 overlay 依赖，做 draw 级数值对账，最后才比 Vulkan 帧。
 10. **P5-reference**：前四阶段过门后才开始。
 
@@ -355,7 +355,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 阶段 | 状态 | 证据 |
 |---|---|---|
 | 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 252 artifacts / 6.46 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring、41 TEB32/线程栈）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory，1197 个 verified、9 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state/retail_math/view_cache/timing/retail_misc/retail_table/retail_counter/retail_getters/retail_state_ops/retail_state_ops2/retail_state_ops3/retail_state_ops4/retail_state_ops5/retail_state_ops6/retail_state_ops7/retail_state_ops8/retail_state_ops9/retail_state_ops10/retail_state_ops11/retail_state_ops12/retail_state_ops13/retail_state_ops14/retail_state_ops15/retail_state_ops16/retail_state_ops17/retail_state_ops18/retail_state_ops19/retail_state_ops20/retail_state_ops21/retail_state_ops22/retail_state_ops23/retail_state_ops24/retail_state_ops25/retail_state_ops26/retail_state_ops27/retail_state_ops28/retail_state_ops29/retail_state_ops30/retail_state_ops31/retail_state_ops32/retail_state_ops33/retail_state_ops34/retail_state_ops35/retail_state_ops36/retail_state_ops37/retail_state_ops38/retail_state_ops39/retail_state_ops40/retail_state_ops41/retail_state_ops42/retail_state_ops43/retail_state_ops44/retail_state_ops45/retail_state_ops46/retail_state_ops47/retail_state_ops48/retail_state_ops49/retail_state_ops50/retail_state_ops51/retail_state_ops52/retail_state_ops53/retail_state_ops54/retail_state_ops55/retail_state_ops56/retail_state_ops57/retail_state_ops58/retail_state_ops59/retail_state_ops60/retail_state_ops61/retail_state_ops62/retail_state_ops63/retail_state_ops64/retail_state_ops65/retail_state_ops66/retail_state_ops67/retail_state_ops68/retail_state_ops69/retail_state_ops70/retail_state_ops71/retail_state_ops72/retail_state_ops73/retail_state_ops74/retail_state_ops75/retail_state_ops76/retail_state_ops77/retail_state_ops78/retail_state_ops79/retail_state_ops80/retail_state_ops81/retail_state_ops82/retail_state_ops83/retail_state_ops84/retail_state_ops85/retail_state_ops86/retail_state_ops87/retail_state_ops88/retail_state_ops89/retail_state_ops90/retail_state_ops91/retail_state_ops92/retail_state_ops93/retail_state_ops94/retail_state_ops95/retail_state_ops96/retail_state_ops97/retail_state_ops98/retail_state_ops99/retail_state_ops100/retail_state_ops101/retail_state_ops102/retail_state_ops103/retail_state_ops104/retail_state_ops105/retail_state_ops106/retail_state_ops107/retail_state_ops108/retail_state_ops109/retail_state_ops110/retail_state_ops111/retail_state_ops112/retail_state_ops113/retail_state_ops114/retail_state_ops115/retail_state_ops116/retail_state_ops117/retail_state_ops118/retail_state_ops119/retail_state_ops120/retail_state_ops121/retail_state_ops122 共 298 个数值测试通过；多数 untouched/unknown |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory，1200 个 verified、9 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state/retail_math/view_cache/timing/retail_misc/retail_table/retail_counter/retail_getters/retail_state_ops/retail_state_ops2/retail_state_ops3/retail_state_ops4/retail_state_ops5/retail_state_ops6/retail_state_ops7/retail_state_ops8/retail_state_ops9/retail_state_ops10/retail_state_ops11/retail_state_ops12/retail_state_ops13/retail_state_ops14/retail_state_ops15/retail_state_ops16/retail_state_ops17/retail_state_ops18/retail_state_ops19/retail_state_ops20/retail_state_ops21/retail_state_ops22/retail_state_ops23/retail_state_ops24/retail_state_ops25/retail_state_ops26/retail_state_ops27/retail_state_ops28/retail_state_ops29/retail_state_ops30/retail_state_ops31/retail_state_ops32/retail_state_ops33/retail_state_ops34/retail_state_ops35/retail_state_ops36/retail_state_ops37/retail_state_ops38/retail_state_ops39/retail_state_ops40/retail_state_ops41/retail_state_ops42/retail_state_ops43/retail_state_ops44/retail_state_ops45/retail_state_ops46/retail_state_ops47/retail_state_ops48/retail_state_ops49/retail_state_ops50/retail_state_ops51/retail_state_ops52/retail_state_ops53/retail_state_ops54/retail_state_ops55/retail_state_ops56/retail_state_ops57/retail_state_ops58/retail_state_ops59/retail_state_ops60/retail_state_ops61/retail_state_ops62/retail_state_ops63/retail_state_ops64/retail_state_ops65/retail_state_ops66/retail_state_ops67/retail_state_ops68/retail_state_ops69/retail_state_ops70/retail_state_ops71/retail_state_ops72/retail_state_ops73/retail_state_ops74/retail_state_ops75/retail_state_ops76/retail_state_ops77/retail_state_ops78/retail_state_ops79/retail_state_ops80/retail_state_ops81/retail_state_ops82/retail_state_ops83/retail_state_ops84/retail_state_ops85/retail_state_ops86/retail_state_ops87/retail_state_ops88/retail_state_ops89/retail_state_ops90/retail_state_ops91/retail_state_ops92/retail_state_ops93/retail_state_ops94/retail_state_ops95/retail_state_ops96/retail_state_ops97/retail_state_ops98/retail_state_ops99/retail_state_ops100/retail_state_ops101/retail_state_ops102/retail_state_ops103/retail_state_ops104/retail_state_ops105/retail_state_ops106/retail_state_ops107/retail_state_ops108/retail_state_ops109/retail_state_ops110/retail_state_ops111/retail_state_ops112/retail_state_ops113/retail_state_ops114/retail_state_ops115/retail_state_ops116/retail_state_ops117/retail_state_ops118/retail_state_ops119/retail_state_ops120/retail_state_ops121/retail_state_ops122/retail_state_ops123 共 299 个数值测试通过；多数 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 未过门** | memory replay oracle = 0 差；engine 用 memory CameraPose+retail depth 后：240 interior both / engine_only16 / journal_only12，coverage 一致率0.902778，linear z mean0.016126/max0.033318，rhw mean0.020080（旧derived camera为0.16965）；只剩MU11 chunk7 extra行与journal OVR1/122等gap；旧0.538是overlay结果不算验收 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |

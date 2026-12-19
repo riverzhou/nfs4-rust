@@ -858,6 +858,7 @@
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
+        "planar_speed": 0.0,
         "player_index": 0,
         "position": [
           -80.8839340209961,
@@ -878,6 +879,7 @@
           -0.8100292682647705
         ],
         "road_block_ptr": 6362940,
+        "road_clearance": 0.0,
         "road_frame_forward": [
           0.8035888671875,
           -0.12615966796875,
@@ -899,6 +901,7 @@
           -0.8100292682647705
         ],
         "road_heading_q10": 358,
+        "road_height": 7.6767730712890625,
         "road_hit_forward": [
           0.8035888671875,
           -0.12615966796875,
@@ -1050,6 +1053,7 @@
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
+        "planar_speed": 0.0,
         "player_index": -1,
         "position": [
           -72.70643615722656,
@@ -1070,6 +1074,7 @@
           -0.807433545589447
         ],
         "road_block_ptr": 6362940,
+        "road_clearance": 0.0,
         "road_frame_forward": [
           0.80206298828125,
           -0.11566162109375,
@@ -1091,6 +1096,7 @@
           -0.807433545589447
         ],
         "road_heading_q10": 359,
+        "road_height": 5.9884490966796875,
         "road_hit_forward": [
           0.80206298828125,
           -0.11566162109375,
@@ -1242,6 +1248,7 @@
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
+        "planar_speed": 0.0,
         "player_index": -1,
         "position": [
           -58.66509246826172,
@@ -1262,6 +1269,7 @@
           -0.8074452877044678
         ],
         "road_block_ptr": 6362940,
+        "road_clearance": 0.0,
         "road_frame_forward": [
           0.80206298828125,
           -0.1156005859375,
@@ -1283,6 +1291,7 @@
           -0.8074452877044678
         ],
         "road_heading_q10": 359,
+        "road_height": 4.387725830078125,
         "road_hit_forward": [
           0.80206298828125,
           -0.1156005859375,
@@ -1434,6 +1443,7 @@
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
+        "planar_speed": 0.0,
         "player_index": -1,
         "position": [
           -50.489540100097656,
@@ -1454,6 +1464,7 @@
           -0.8090381026268005
         ],
         "road_block_ptr": 6364452,
+        "road_clearance": 0.0,
         "road_frame_forward": [
           0.80560302734375,
           -0.092559814453125,
@@ -1475,6 +1486,7 @@
           -0.8090381026268005
         ],
         "road_heading_q10": 359,
+        "road_height": 2.88018798828125,
         "road_hit_forward": [
           0.80560302734375,
           -0.092559814453125,
@@ -1626,6 +1638,7 @@
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
+        "planar_speed": 0.0,
         "player_index": -1,
         "position": [
           -36.42906188964844,
@@ -1646,6 +1659,7 @@
           -0.8019706010818481
         ],
         "road_block_ptr": 6364452,
+        "road_clearance": 0.0,
         "road_frame_forward": [
           0.799896240234375,
           -0.07293701171875,
@@ -1667,6 +1681,7 @@
           -0.8019706010818481
         ],
         "road_heading_q10": 361,
+        "road_height": 1.75103759765625,
         "road_hit_forward": [
           0.799896240234375,
           -0.07293701171875,
@@ -1818,6 +1833,7 @@
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
+        "planar_speed": 0.0,
         "player_index": -1,
         "position": [
           -28.448976516723633,
@@ -1838,6 +1854,7 @@
           -0.7947767972946167
         ],
         "road_block_ptr": 6365964,
+        "road_clearance": 0.0,
         "road_frame_forward": [
           0.793701171875,
           -0.053070068359375,
@@ -1859,6 +1876,7 @@
           -0.7947767972946167
         ],
         "road_heading_q10": 362,
+        "road_height": 0.9701385498046875,
         "road_hit_forward": [
           0.793701171875,
           -0.053070068359375,
@@ -2010,6 +2028,7 @@
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
+        "planar_speed": 0.0,
         "player_index": -1,
         "position": [
           -14.444673538208008,
@@ -2030,6 +2049,7 @@
           -0.7867441177368164
         ],
         "road_block_ptr": 6365964,
+        "road_clearance": 0.0,
         "road_frame_forward": [
           0.786407470703125,
           -0.03125,
@@ -2051,6 +2071,7 @@
           -0.7867441177368164
         ],
         "road_heading_q10": 364,
+        "road_height": 0.3834686279296875,
         "road_hit_forward": [
           0.786407470703125,
           -0.03125,
@@ -2202,6 +2223,7 @@
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
+        "planar_speed": 0.0,
         "player_index": -1,
         "position": [
           -6.24752140045166,
@@ -2222,6 +2244,7 @@
           -0.7852516770362854
         ],
         "road_block_ptr": 6365964,
+        "road_clearance": 0.0,
         "road_frame_forward": [
           0.785247802734375,
           -0.01123046875,
@@ -2243,6 +2266,7 @@
           -0.7852516770362854
         ],
         "road_heading_q10": 363,
+        "road_height": -0.0186004638671875,
         "road_hit_forward": [
           0.785247802734375,
           -0.01123046875,

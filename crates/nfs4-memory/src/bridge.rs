@@ -926,6 +926,33 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_road_height_clearance_and_planar_speed_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        assert!((racers[0]["road_height"].as_f64().unwrap() - 7.664_313_793_182_373).abs() < 1e-9);
+        assert_eq!(racers[0]["road_clearance"].as_f64(), Some(0.0));
+        assert!(
+            (racers[7]["road_clearance"].as_f64().unwrap() - 0.000_320_315_361_022_949_2).abs()
+                < 1e-12
+        );
+        assert!(
+            (racers[0]["planar_speed"].as_f64().unwrap() - 0.156_806_811_690_330_5).abs() < 1e-9
+        );
+        assert!((racers[1]["planar_speed"].as_f64().unwrap() - 5.673_623_561_859_131).abs() < 1e-7);
+        for r in &racers {
+            let vx = r["velocity"][0].as_f64().unwrap();
+            let vz = r["velocity"][2].as_f64().unwrap();
+            let want = (vx * vx + vz * vz).sqrt();
+            // planar_speed was computed before the last velocity update in this snapshot.
+            assert!((r["planar_speed"].as_f64().unwrap() - want).abs() <= want.max(0.01) * 0.15);
+            assert!(r["planar_speed"].as_f64().unwrap() >= 0.0);
+            assert!(r["road_height"].as_f64().unwrap().is_finite());
+            assert!(r["road_clearance"].as_f64().unwrap() >= 0.0);
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

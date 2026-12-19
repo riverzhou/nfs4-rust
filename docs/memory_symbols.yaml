@@ -618,6 +618,20 @@ layouts:
         confidence: verified
         evidence: "same 3x3 handling frame: sub_4F4C00 copies racer+0x4C..+0x58 (forward) into +0x160..+0x16C in the a4>0.9f branch, or builds it via sub_547030 in the other branches; reader sub_501860:261-269/294-331 multiplies its vectors by this row; sub_4F4D90 reads +0x160 as the wheel-contact forward basis; pairfinal racer0=(0.80363333,-0.12612814,-0.58160573)"
 
+      - name: road_height
+        offset: 0xD8
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F64E0/velocity_update_function (scheduler A prio 30) calls sub_4F3DD0(racer) and stores its result at racer+0xD8 (float[54]) at lines 24-29; sub_461DC0:13-15 also stores sub_4E9A50(a2, racer+0xC8 road_frame_origin) there; docs/research/repo-survey-nfs4.md:680 names 0x004F3DD0/0x004E9A50 RoadHeight; reader sub_4F5FD0:27 uses v9[54]+ceiling height < position.y (v9[3]) to decide ceiling contact; pairfinal racer0=7.6643138, gstate racer0=7.67677; values vary with road height"
+
+      - name: road_clearance
+        offset: 0xDC
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F64E0/velocity_update_function calls sub_4F3FC0(racer) and stores its result at racer+0xDC (float[55]) at lines 31-35; sub_461DC0:17-19 same; docs/research/repo-survey-nfs4.md:680 names 0x004F3FC0 RoadClearance; reader sub_45D8C0:55 compares v28*flt_593931 > v24[55] when checking roadside object contact, and sub_4F4590:59-61 initializes +0xDC from sub_4F3FC0 and subtracts it from position.y; pairfinal racers0..6=0.0, racer7=0.000320315; gstate all0; value varies across 5 dump×8 racers"
+
       - name: last_road_position
         offset: 0xE4
         type: f32x3
@@ -757,6 +771,13 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "same writer sub_4F4D90: fourth of four wheel contact points at v69[100]=+0x190 (rear-centre + lateral vector in writer order); pairfinal racer0=(-83.23775,7.9462376,65.48842); no direct reader found, confidence inferred"
+
+      - name: planar_speed
+        offset: 0x19C
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F64E0/velocity_update_function computes sqrt(racer.velocity.x^2 + racer.velocity.z^2) from +0x14/+0x1C and stores to racer+0x19C (float[103]) after sub_4F60A0; sub_461DC0:29-39 has the identical sqrt(vx^2+vz^2) formula; readers sub_4F60A0:43 tests *(int*)(v32+412) > 10.0f before drag branch, sub_44B3E0:11-15 uses thresholds on +0x19C for wheel/road effect triggers, sub_4493F0:10 uses it, sub_44C430:780 reads it; pairfinal racer0=0.1568068, racer1=5.6736236 (planar speed in m/s, snapshot value computed before the last velocity update; sqrt(current vx^2+vz^2) is within ~0.34 of it)"
 
       - name: grid_slot
         offset: 0x1E8

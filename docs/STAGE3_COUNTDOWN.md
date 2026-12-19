@@ -4398,3 +4398,40 @@ active/armed；Round16/130起继续自动推进。
   24138/36/2(25tests)→**+41 verified/+31 partial**；inventory **3866 verified/1752
   untouched/751 out_of_scope**；纯partial1089；`cargo test --workspace` **3136 passed**；
   本轮新模块40个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。
+
+## Round 340：Racer road_height/clearance/planar_speed；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer road_height @0xD8 / road_clearance @0xDC / planar_speed @0x19C verified
+
+- 3个f32=12B/racer：
+  - 0xD8 road_height：sub_4F64E0调sub_4F3DD0→写racer+0xD8(float[54])；
+    sub_461DC0同写。readers sub_4F5FD0:27 ceiling contact（v9[54]+ceilingHeight
+    < position.y）、sub_45D8C0:55路边接触、sub_4F4590:59-61用+DC并清0。
+  - 0xDC road_clearance：sub_4F64E0调sub_4F3FC0→写+0xDC(float[55])。
+  - 0x19C planar_speed：sub_4F64E0在sub_4F60A0后算sqrt(velocity.x²+velocity.z²)
+    写float[103]；sub_461DC0同；readers4F60A0:43>10.0、44B3E0、4493F0、44C430。
+- 数值：racer0 road_height7.6643138、racer7−.0313410（gstate racer0 7.6767731）；
+  clearance racer7 .000320315其余0；planar_speed racer0 .1568068、racer1 5.6736236
+  （快照略小≤.34，测试≤15%相对容差）。
+- fields94→97，covered540→552/2772B(19.91%)，unknown2232→2220B/racer(80.09%)，
+  total17760；gaps22；aligned557→554(346全0/17恒定非0/10 per-racer/181变)+4B
+  unaligned；new test_racer_road_height_fields.py；memory35；10文件22 tests OK；
+  extract269 artifacts/7,383,407B；dump_state --check OK。
+
+### 2. Round340最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 10文件22 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-339：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。
+- 阶段2：batch24243funcs36verified/7partial(43tests),24334/13/21(22tests;EA
+  0x5609DE..0x56F9F0)→**+49 verified/+28 partial**；inventory **3915 verified/1703
+  untouched/751 out_of_scope**；纯partial1117；`cargo test --workspace` **3202 passed**；
+  本轮新模块65个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。
+  r83 snippet 4行未转义`|`修复后曾缺4条verified（sub_548A20/51CCE0/55F130/5699B0），
+  已补merge并更新inventory。

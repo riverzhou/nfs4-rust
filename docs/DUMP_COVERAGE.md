@@ -1057,3 +1057,36 @@ per-racer 10、**varies 184**，unaligned 4 B）。两份 golden 再生并通过
 refresh **269 artifacts / 7,382,451 B**（state +5016 B）；余额 BIN
 `build/recon/agent_round339/racer_remaining_unknown.bin`（NFS4RUC2，17,888 B，
 SHA 79ee6de6…），报告 `build/recon/agent_round339/stage1_progress_report.md`。
+
+## 阶段 1：Racer road_height / road_clearance / planar_speed（0xD8、0xDC、0x19C，Round 340）
+
+Round339 后 Racer 剩余 UNKNOWN 中落 **3 个 f32 = 12 B/racer**，全部 **verified**：
+
+- `0xD8 road_height f32`：`sub_4F64E0`（velocity_update_function，scheduler A prio30）
+  `sub_4F3DD0(racer)` 的 FPU 返回写至 racer+0xD8（float[54]，lines24-29）；
+  `sub_461DC0:13-15` 同样写 `sub_4E9A50(a2, racer+0xC8)` 的结果；
+  repo survey:680 将 0x4F3DD0/0x4E9A50 命名 RoadHeight；reader `sub_4F5FD0:27`
+  `v9[54]+ceilingHeight < position.y` 决定 ceiling contact。pairfinal racer0
+  =7.6643138（gstate=7.6767731），沿网格 7.664..-0.0313。
+- `0xDC road_clearance f32`：`sub_4F64E0` 调 `sub_4F3FC0(racer)` 写 racer+0xDC
+  （float[55]，lines31-35）；`sub_461DC0:17-19` 同；repo survey:680 名
+  RoadClearance；reader `sub_45D8C0:55` 比较 `v28*flt_593931 > v24[55]` 判定
+  路边物体接触，`sub_4F4590:59-61` 初始化时从 +0xDC 减去 position.y。
+  pairfinal racers0..6=0.0、racer7=0.000320315；gstate 全0。
+- `0x19C planar_speed f32`：`sub_4F64E0` 调完 sub_4F60A0 后用
+  `sqrt(velocity.x^2 + velocity.z^2)`（+0x14/+0x1C）写 racer+0x19C（float[103]）；
+  `sub_461DC0:29-39` 同样公式；readers `sub_4F60A0:43` 测 `*(int*)(racer+412)>10.0f`，
+  `sub_44B3E0:11-15` 用 0x19C 阈值触发轮胎/路面效果，`sub_4493F0:10`、
+  `sub_44C430:780` 读它。pairfinal racer0=0.1568068、racer1=5.6736236；该快照
+  值在最后一次速度更新前算出，因此略小于 `sqrt(current vx²+vz²)`（差 ≤0.34），
+  测试以相对误差断言而非精确等值。
+
+覆盖变化：Racer fields 94→**97**，covered 540→**552 B/racer**，unknown
+2232→**2220 B/racer（80.09%）**，gaps 仍 **22**（0xD8..0xE4 缩成 0xE0..0xE4 4 B；
+0x19C..0x1E8 缩成 0x1A0..0x1E8 72 B），aligned words 557→**554**（zero 346、
+constant-nonzero 17、per-racer 10、**varies 181**，unaligned 4 B）。两份 golden
+再生并通过 `--check`；`cargo test -p nfs4-memory` **35 passed**；新增
+`tools/memory_recon/test_racer_road_height_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,383,407 B**（state +956 B）；余额 BIN
+`build/recon/agent_round340/racer_remaining_unknown.bin`（NFS4RUC2，17,792 B，
+SHA a6396c87…），报告 `build/recon/agent_round340/stage1_progress_report.md`。

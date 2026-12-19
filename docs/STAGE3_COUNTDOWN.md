@@ -4779,3 +4779,44 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-348：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 350：Racer speed_target；20条旧partial升verified；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer speed_target @0x804 f32 inferred（4B/racer）
+
+- sub_411230 lines14-35从sub_41C500()（84.0基础/表值，双人×1.05）算*(a1+2052)，
+  >67.0545用racer+0x6B0因子外推，再由*(spec+384)*v12作cap并×1.05；line63乘
+  ai_power_factor(0x81C)写回+2052。通用writer sub_401670:
+  `*(a1+2052)=sub_41D600()*a2+a3`（sub_403430调sub_401670(a1,1.19,0)后把+2052
+  复制到已证speed_signed 0x820并abs写0x824）。
+- 多AI/road routine写同槽；best reading AI/road target speed（before speed_signed copy）。
+  pairfinal `[0,73.42761,62.69216,75.66534,59.26311,67.30922,66.40533,62.69216]`，
+  racer0=0 player。
+- fields119→120，covered640→644/2772B(23.23%)，unknown2132→2128B/racer(76.77%)，
+  total17024；gaps25→26；aligned532→531(345全0/11恒定非0/2 per-racer/173变)+4B
+  unaligned；new test_racer_speed_target_fields.py；memory45；20文件43 tests OK；
+  extract269 artifacts/7,390,563B；dump_state --check OK。
+
+### 2. 阶段2：新名batch257 + 20条旧partial升级upgrade6
+
+- 新增 **24 verified**：`retail_align_batch257` 4 verified/31 partial（34 tests）；
+  `retail_align_upgrade6` 将20条旧partial替换为完整5列verified行（20 tests）。
+- 升级：sub_5211A0/5115F0/556810/510C50/5240A0/56DAB0/56F8C0/573D50/560D48/
+  497AC0/460FC0/5261D0/472720/4E04D0/551E40/52F4F0/5104D0/460F40/5099C0/517220。
+- 补证：EDX恒0、表值算术右移22、ESI输出指针、完整寄存器包、层块布局、
+  enabled分支EAX/ECX、noreturn有界harness等。
+- inventory **4210 verified / 1408 untouched / 751 out_of_scope**；纯partial **1335**；
+  `cargo test --workspace` **3770 passed**；本轮新模块54个数值测试（+memory1）；
+  engine/assets/memory/gfx clippy无hard error。
+
+### 3. Round350最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 20文件43 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-349：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

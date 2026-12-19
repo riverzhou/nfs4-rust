@@ -933,6 +933,13 @@ layouts:
         confidence: inferred
         evidence: "sub_411230 (AI speed/power driver helper) lines 41-63: v8=sub_4107B0(a1) (skill factor from rank/time/style per verified ledger), v12=sub_41D820() (x1.05 in 2-player mode), v10=sub_41D1F0() selector factor, writes *(float*)(a1+2076)=v8*v8*v12*v10 then clamps to 1.0 (normal) or 1.1 (limit path), multiplies by sub_4108E0 factor and finally multiplies *(float*)(a1+2052) by this value. So 0x81C is an AI power/speed scaling factor (0x81C * 0x804 target/limit). resets to1.0 in sub_419530:24. pairfinal racers [1.0,0.924,0.8008,0.924,0.836,0.924,0.81092,0.8008]. Confidence inferred: helper chain/skill semantics from ledger, no external reader of stored 0x81C beyond sub_411230 itself."
 
+      - name: speed_target
+        offset: 0x804
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_411230 (AI speed/power helper) lines 14-35: computes *(float*)(a1+2052) from sub_41C500() (84.0 base or table lookup; multiplied by 1.05 in 2-player mode), when >67.0545 extrapolates using racer+0x6B0 factor, caps by *(spec+384)*v12 and multiplies by 1.05 again; then line63 multiplies *(float*)(a1+2052) by ai_power_factor(0x81C). Many AI/road routines write same offset (e.g. sub_401670 writes sub_41D600()*a2+a3); sub_403430 calls sub_401670(a1,1.19,0.0) then copies *(float*)(a1+2052) to speed_signed (0x820) and its abs to speed_mps (0x824). Reader/writer chain is exact; best reading: AI/road target speed before the speed_signed copy. pairfinal racers [0,73.42761,62.69216,75.66534,59.26311,67.30922,66.40533,62.69216]; racer0=0 (player path)."
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

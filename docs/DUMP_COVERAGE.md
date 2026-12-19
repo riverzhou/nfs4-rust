@@ -1335,3 +1335,29 @@ aligned words 533→**532**（zero 345、constant-nonzero 11、per-racer 2、
 refresh **269 artifacts / 7,390,232 B**（state +361 B）；余额 BIN
 `build/recon/agent_round349/racer_remaining_unknown.bin`（NFS4RUC2，17,088 B，
 SHA d6425db1…），报告 `build/recon/agent_round349/stage1_progress_report.md`。
+
+## 阶段 1：Racer speed_target（0x804，Round 350）
+
+从 Round349 后 Racer 剩余 UNKNOWN 的 0x7FC..0x818 段落 **1 个 f32 = 4 B/racer**，
+**inferred**：
+
+- `0x804 speed_target f32`：`sub_411230`（AI speed/power helper）lines14-35：
+  从 `sub_41C500()`（84.0 基础/表值，双人 ×1.05）算 `*(float*)(a1+2052)`；
+  当值 >67.0545 时用 `racer+0x6B0` 因子外推，再用 `*(spec+384)*v12` 作 cap 并
+  双人再 ×1.05；line63 再乘 `ai_power_factor`(0x81C)。多个 AI/道路 routine 写
+  同一 +2052（`sub_401670` 写 `sub_41D600()*a2+a3`）；`sub_403430` 调
+  sub_401670(a1,1.19,0.0) 后把 `*(float*)(a1+2052)` 复制到 `speed_signed`(0x820)
+  并取 abs 写 `speed_mps`(0x824)。公式/读写器精确；best reading: AI/road
+  target speed（target 在 speed_signed copy 前）。pairfinal racers
+  `[0,73.42761,62.69216,75.66534,59.26311,67.30922,66.40533,62.69216]`；
+  racer0=0（player path）。
+
+覆盖变化：Racer fields 119→**120**，covered 640→**644 B/racer**，unknown
+2132→**2128 B/racer（76.77%）**，gaps **25→26**（0x7FC..0x818 被切成
+0x7FC..0x804 8 B 与 0x808..0x818 16 B），aligned words 532→**531**
+（zero 345、constant-nonzero 11、per-racer 2、**varies 173**，unaligned 4 B）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **45 passed**；
+新增 `tools/memory_recon/test_racer_speed_target_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,390,563 B**（state +331 B）；余额 BIN
+`build/recon/agent_round350/racer_remaining_unknown.bin`（NFS4RUC2，17,056 B，
+SHA ecbcd1f8…），报告 `build/recon/agent_round350/stage1_progress_report.md`。

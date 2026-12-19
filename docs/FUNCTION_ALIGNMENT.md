@@ -1134,6 +1134,7 @@
 | `sub_5303C0` | 扫a2×a3个u16；任一==1984或2016→1，否则0 | `retail_state_ops103.rs::sub_5303c0` + 同上测试 | [0,100,1984,2016] a2=2→1；a2=1→0；[2016]→1；[0,1985]→0 | verified |
 | `sub_547250` | 经capstone核对x87顺序(fld a2;fld a1;fxch;fpatan)→atan2(a1,a2)；乘dump常数f64 bits3FC45F308DCD99B8 | `retail_state_ops104.rs::sub_547250` + `atan2_scale_and_table_entry_update_match_decompile` | (1,1)→0.12500001170879804；(1,0)→0.2500000234；(0,−1)→0.5000000468；(−1,0)→−0.2500000234 | verified |
 | `sub_53D690` | a1==1选bank1否则bank0；entry=36*a2；field4=a4或0；a3存在copy28B到entry+8返回28；a3空→memset entry+8 28B（asm核对）返回memset目标指针(base+entry+8) | `retail_state_ops104.rs::sub_53d690` + 同上测试 | bank0/a2=1/a4=12345678/payload→field4与28B正确,ret28；bank1/a2=0/空→field4=0,后28B=0,ret2008,前4B保持9 | verified |
+| `sub_57C9B0` | rec=base+3556*a1；callback=rec+876*4；arg0=rec+857*4；arg1=min(a2,0x80000)；返回回调结果（参数化） | `retail_state_ops105.rs::sub_57c9b0` + `record_dispatch_and_clamp_match_decompile` | a1=2/a2=0x90000/base1000→call[11616,11540,0x80000],ret77；a1=0/a2=5→[4504,4428,5],ret55 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

@@ -3739,3 +3739,51 @@ active/armed；Round16/130起继续自动推进。
   本轮新模块48个数值测试；engine/assets/gfx clippy无hard error。
 - 下一步：重跑Round325 final present class诊断；rival残余slot216/r4c10等；HUD快照
   泛化/206UV仍UNKNOWN；剩余小材质（ZR01热行、sky cloud/other）用数值继续。
+
+## Round 326：traffic handle275误画修复、slot216精确plate角点；present MAE 0.01434
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. ZR01热行实为engine-only traffic handle275；countdown应不画traffic
+
+- p4-sky逐像素：draw1429/1425/1427差异多数被handle275覆盖（1429 221/228 diff），
+  不被275覆盖MAE仅.14。handle275=5 traffic cars clone player LDIA mesh：
+  5×746可见tris分draw271..275，bboxx1922..2026,y847..1021，tints0xffc0c0c0/
+  0xffa08060，player256² texture pages；journal countdown/grid无traffic draws。
+- 修lib draw loop：countdown>0时`traffic_visible_len=0`（不再take），countdown后恢复；
+  pixel(1959,992)转E=O exact，ZR01热行消失。
+
+### 2. slot216 plate精确local角点
+
+- 旧RIVAL_PLATE_LOCAL共享(center_y,z)3位+对称x±.3近似→~0.5px屏幕平移；
+  改`RIVAL_PLATE_CORNERS`逐rival精确local corners（journal backproject
+  L=(W−t)·R；例FF50中心x+.00377旧0、y−.14521旧−.149）；append_plate_rows
+  dump color=RIVAL_PLATE_COLORS。
+- engine216 14行(7quad×2tri,42verts) vs journal：修前mean|dx|,|dy|=.146,.115px/
+  max.570,.582→**.0067,.0460px/max.030,.047**，rhw4.9e-6；slot216 MAE7.165→1.123；
+  draw6283区域8.73→1.20；present MAE.0221425→.0171924。
+
+### 3. 其它诊断（p4-sky）
+
+- tex172 SSMX/tex113 IGAT：engine 309个上传纹理FNV中完全不含这两个FNV→缺纹理/
+  映射问题（FSH130/68与skipped FSH entries/FRD→content→FSH映射待查），未硬改。
+- INF2 114仍最大非rival项；UV/色exact，bilinear alpha≈0 underlay归因；无新证据。
+- FNC1 107已由R325 props-alpha修到MAE3.45；sky只剩.94%绝对很小。
+
+### 4. Round326最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  zmean8.452122353131978e-7/max9.044109272027256e-5；rhw9.894058413088936e-7/
+  1.1283380397701659e-4；sparse22/22；regression PASS；26 unittest更新后OK。
+- **present report-only final**（target PASS后一次；未选参）：RGB
+  **MAE0.014343412/255、max_abs105、diff90,565(1.091881%)、PSNR53.584945dB、
+  alpha-only0**。R3250.018780141/1.111352%/52.010679。
+- 阶段2：batch21440funcs26verified/14partial(33tests),21542/27/15(12tests) →
+  **+53 verified/+29 partial**；inventory **3371 verified/2247 untouched/751
+  out_of_scope**；纯partial554；`cargo test --workspace` **2347 passed**；
+  本轮新模块45个数值测试；engine/assets/gfx clippy无hard error。
+- p4-present Round325 final诊断（traffic/plate修前）：rival32.98%、staticUV28.35%
+  (INF2 22.11、SHDD4.88、OVR1.68)、ZR0115.54%、tex1074.44%、tex1 3.11%、
+  tex1722.89%、tex1132.58%、tex1252.14%、HUDmain2.11%、start1.82%、sky.94%、
+  mirror.11%、TRF2.06%、TRB.01%。本轮修traffic275+plate216后需重跑final class。

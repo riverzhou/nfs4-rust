@@ -6,6 +6,8 @@
 //! layers work end to end.
 
 pub mod camera;
+pub mod retail_align_batch214;
+pub mod retail_align_batch215;
 pub mod retail_align_batch208;
 pub mod retail_align_batch210;
 pub mod retail_align_batch211;
@@ -2003,6 +2005,17 @@ impl Engine {
             }
             let rivals_len = self.rivals.len();
             let traffic_len = self.traffic.len();
+            // Round 326: the pairfinal countdown/grid journal has no traffic car
+            // draws (its top in the 1922..2026 x 847..1021 band is ZR01).  The
+            // always-populated 5-traffic layer reused the player's 256x256 LDIA
+            // textures (tex handle275, 5*746 visible tris, vertex colours
+            // 0xffc0c0c0/0xffa08060) and was drawn at z~.986, occluding ZR01.
+            // Traffic participates only after the countdown has ended.
+            let traffic_visible_len = if self.race.countdown > 0.0 {
+                0
+            } else {
+                traffic_len
+            };
             let traffic_base = rivals_len;
             let police_base = rivals_len + traffic_len;
             let scene_batch_base = self.scene.batches.len();
@@ -2013,6 +2026,7 @@ impl Engine {
                 .chain(
                     self.traffic
                         .iter()
+                        .take(traffic_visible_len)
                         .enumerate()
                         .map(|(j, r)| (traffic_base + j, r)),
                 )

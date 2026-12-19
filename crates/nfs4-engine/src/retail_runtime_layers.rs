@@ -61,17 +61,58 @@ pub const RIVAL_PLATE_COLORS: [u32; RIVAL_COUNT] = [
     0xFF41_4683, // Wild 1 (1707)
 ];
 
-/// Rear number-plate quad in car-local coordinates: `(center_y, z)`; the quad
-/// spans x in [-0.3, 0.3] and y in [center_y - 0.05, center_y + 0.05].
-/// These values come from the journal's screen-space plate quads back-projected
-/// with each rival's rigid transform (slot 216); all cars sharing a model share
-/// the same plate placement.
-pub const RIVAL_PLATE_LOCAL: [(f32, f32); 5] = [
-    (-0.097, -2.254), // FM50
-    (0.086, -2.110),  // LDIA
-    (0.152, -1.996),  // BMW5
-    (-0.216, -2.248), // P911
-    (-0.149, -2.135), // FF50
+/// Round 326: journal slot216 plate quad corners in each rival's car-local
+/// space, in journal vertex order (top-left, top-right, bottom-right,
+/// bottom-left; same UV order [u0,v0],[u1,v0],[u1,v1],[u0,v1]).
+/// Back-projected from each journal 216 draw (6283/5639/4805/3977/3043/2275/1707)
+/// with the measured rigid transform: L = (W - t) * R.  The old shared
+/// (center_y,z) table only stored 3 decimals and assumed a symmetric x range,
+/// leaving a ~0.5 px screen shift on the plate (present MAE 7.16 on slot216).
+/// These precise per-rival corners keep the real local extents, e.g. FF50
+/// x=[-0.29616,0.30371], y=[-0.19521,-0.09522], z=-2.13497.
+pub const RIVAL_PLATE_CORNERS: [[[f32; 3]; 4]; RIVAL_COUNT] = [
+    [
+        [-0.29616338, -0.09521738, -2.13497446],
+        [0.30371292, -0.09521772, -2.13497233],
+        [0.30371071, -0.19520681, -2.13496972],
+        [-0.29616541, -0.19520669, -2.13497209],
+    ],
+    [
+        [-0.30202145, -0.04735249, -2.25388818],
+        [0.29787449, -0.04736388, -2.25388003],
+        [0.29787178, -0.14735514, -2.25387714],
+        [-0.30202608, -0.14734648, -2.25388292],
+    ],
+    [
+        [-0.29601544, 0.13565786, -2.11013646],
+        [0.30387836, 0.13565795, -2.11014286],
+        [0.30387803, 0.03566532, -2.11013443],
+        [-0.29601180, 0.03566600, -2.11013323],
+    ],
+    [
+        [-0.29851974, -0.16593995, -2.24805829],
+        [0.30136495, -0.16593929, -2.24806178],
+        [0.30136500, -0.26593033, -2.24805709],
+        [-0.29852012, -0.26593087, -2.24805696],
+    ],
+    [
+        [-0.29844882, 0.20172125, -1.99603881],
+        [0.30144249, 0.20172289, -1.99603685],
+        [0.30143421, 0.10173023, -1.99602985],
+        [-0.29845284, 0.10173045, -1.99603214],
+    ],
+    [
+        [-0.29599433, 0.13565928, -2.11015584],
+        [0.30389188, 0.13565919, -2.11015648],
+        [0.30389183, 0.03567104, -2.11015834],
+        [-0.29599229, 0.03566908, -2.11015229],
+    ],
+    [
+        [-0.30201028, -0.04734999, -2.25385675],
+        [0.29786754, -0.04736316, -2.25386439],
+        [0.29786206, -0.14735162, -2.25385161],
+        [-0.30201111, -0.14733905, -2.25386257],
+    ],
 ];
 
 /// Measured countdown rigid models of the seven rivals (grid order).
@@ -147,19 +188,6 @@ pub const RIVAL_MEASURED_MODELS: [([f32; 3], [[f32; 3]; 3]); RIVAL_COUNT] = [
         ],
     ),
 ];
-
-/// Plate placement `(center_y, z)` for rival `i`.
-pub fn rival_plate_local(i: usize) -> (f32, f32) {
-    let car = RIVAL_CARS[i % RIVAL_COUNT];
-    let k = match car {
-        "FM50" => 0,
-        "LDIA" => 1,
-        "BMW5" => 2,
-        "P911" => 3,
-        _ => 4, // FF50
-    };
-    RIVAL_PLATE_LOCAL[k]
-}
 
 /// Round 321 numeric part rule (journal/FCE).  All rivals draw high-LOD
 /// body+wheels `:H*` and mirrors `:OLM/:ORM`; the extra interior/detail parts
@@ -631,7 +659,14 @@ pub fn append_plate_rows(
         .zip(uvs.iter())
         .map(|(c, uv)| {
             let clip = vp * model * c.extend(1.0);
-            Rvx::from_clip(clip, lw, lh, 0xFFFF_FFFF, uv[0], uv[1])
+            Rvx::from_clip(
+                clip,
+                lw,
+                lh,
+                RIVAL_PLATE_COLORS[rival % RIVAL_COUNT],
+                uv[0],
+                uv[1],
+            )
         })
         .collect();
     let batch = Batch {
@@ -654,7 +689,7 @@ pub fn append_plate_rows(
 /// Cell assignment: even rivals use the right half (u 0.5..1), odd the left;
 /// band row = rival / 2 (v 0..0.25, 0.25..0.5, 0.5..0.75, 0.75..1).
 pub fn rival_plate_quad(rival: usize) -> ([Vec3; 4], [[f32; 2]; 4]) {
-    let (cy, cz) = rival_plate_local(rival);
+    let c = RIVAL_PLATE_CORNERS[rival % RIVAL_COUNT];
     let (u0, u1) = if rival % 2 == 0 {
         (0.5, 1.0)
     } else {
@@ -662,17 +697,16 @@ pub fn rival_plate_quad(rival: usize) -> ([Vec3; 4], [[f32; 2]; 4]) {
     };
     let (v0, v1) = {
         // Round 321 journal 216 UVs: Ace (i0) 0..0.25, Bogey/Scream 0.25..0.5,
-        // Bully/Gotcha 0.5..0.75, Sleepy/Wild1 0.75..1.  The old i/2 formula
-        // was correct only for even rivals (odd rivals used the previous band).
+        // Bully/Gotcha 0.5..0.75, Sleepy/Wild1 0.75..1.
         let b = ((rival + 1) / 2) as f32 * 0.25;
         (b, b + 0.25)
     };
     (
         [
-            Vec3::new(-0.3, cy + 0.05, cz),
-            Vec3::new(0.3, cy + 0.05, cz),
-            Vec3::new(0.3, cy - 0.05, cz),
-            Vec3::new(-0.3, cy - 0.05, cz),
+            Vec3::from_array(c[0]),
+            Vec3::from_array(c[1]),
+            Vec3::from_array(c[2]),
+            Vec3::from_array(c[3]),
         ],
         [[u0, v0], [u1, v0], [u1, v1], [u0, v1]],
     )

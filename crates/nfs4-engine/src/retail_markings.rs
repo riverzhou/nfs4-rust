@@ -297,13 +297,42 @@ pub fn build_shadow_strips(
     if n < 2 {
         return layer;
     }
-    for k in 0..racer_nodes.len().min(2) {
+    for k in 0..racer_nodes.len().min(7) {
         let node = racer_nodes[k] % n;
-        let lift = if measured_row_center(vroad, node).is_some() {
+        let lift = if crate::retail_road::is_hills_pairfinal_vroad(vroad)
+            || measured_row_center(vroad, node).is_some()
+        {
             SHADOW_Y_LIFT_MEASURED_ROWS
         } else {
             SHADOW_Y_LIFT
         };
+        let lane = racer_lanes.get(k).copied().unwrap_or(0.0);
+        if k >= 2 {
+            // Round 314: the journal's remaining 5 slot-11 draws are 2 m-wide
+            // single-quad shadows behind the other opponents: rows node-1 -> node,
+            // lateral range lane-1 .. lane+1, UV 0..1 both ways (journal clean
+            // vertices: d4804/d3976/d3042/d2274/d1706, lanes +2.5,-2.5,+2.5,-2.5,+2.75).
+            let near_row = (node + n - 1) % n;
+            let cf = row_center(vroad, node);
+            let cn = row_center(vroad, near_row);
+            let rf = row_right(vroad, node);
+            let rn = row_right(vroad, near_row);
+            let lo = lane - 1.0;
+            let hi = lane + 1.0;
+            let f_lo = [cf[0] + rf[0] * lo, cf[1], cf[2] + rf[2] * lo];
+            let f_hi = [cf[0] + rf[0] * hi, cf[1], cf[2] + rf[2] * hi];
+            let n_lo = [cn[0] + rn[0] * lo, cn[1], cn[2] + rn[2] * lo];
+            let n_hi = [cn[0] + rn[0] * hi, cn[1], cn[2] + rn[2] * hi];
+            let base = layer.vertices.len() as u32;
+            layer.vertices.push(shadow_vertex(f_lo, 0.0, 0.0, lift));
+            layer.vertices.push(shadow_vertex(f_hi, 1.0, 0.0, lift));
+            layer.vertices.push(shadow_vertex(n_hi, 1.0, 1.0, lift));
+            layer.vertices.push(shadow_vertex(n_lo, 0.0, 1.0, lift));
+            layer
+                .indices
+                .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+            continue;
+        }
         let right = racer_lanes.get(k).copied().unwrap_or(0.0) >= 0.0;
         let (ulo, uhi) = if right {
             (SHADOW_RIGHT_U[0], SHADOW_RIGHT_U[1])

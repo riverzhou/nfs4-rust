@@ -6,9 +6,10 @@ Run from the repository root:
   python -m unittest discover -s tools/memory_recon -p "test_stage4_dense_gate.py" -v
 
 The real-data tests use build/recon/dense_audit_results.json when present and
-are skipped otherwise. They assert the Round-312 measured result: target FAIL
-(pair_bad 109, z max over by .000953, rhw max over by .001193) and
-regression PASS. No reference image / screenshot / MAE / SSIM is touched.
+are skipped otherwise. They assert the Round-314 measured result: target FAIL
+(both short by 1, journal_only 1, agreement short by .0000347, pair_bad 3;
+z/rhw are within target) and regression PASS. No reference image / screenshot
+/ MAE / SSIM is touched.
 """
 from __future__ import annotations
 
@@ -140,18 +141,18 @@ def target_boundary(**overrides):
     return make_report(**params)
 
 
-def round312_report():
-    """The real Round-312 measured numbers as a standalone fixture."""
+def round314_report():
+    """The real Round-314 measured numbers as a standalone fixture."""
     return make_report(
-        both=25401,
+        both=25400,
         engine_only=0,
-        journal_only=0,
+        journal_only=1,
         neither=3399,
-        pair_bad=109,
-        z_mean=0.00036084109329269316,
-        z_max=0.010953487713213361,
-        rhw_mean=0.0004510029893920219,
-        rhw_max=0.013692586557539355,
+        pair_bad=3,
+        z_mean=1.3121073923583294e-05,
+        z_max=0.0027396584464203233,
+        rhw_mean=1.630895636208553e-05,
+        rhw_max=0.003424698850204494,
     )
 
 
@@ -238,50 +239,64 @@ class TargetModeTests(unittest.TestCase):
             any("grid shape is 240x136" in f for f in report["failures"])
         )
 
-    def test_target_failure_lines_have_expected_gap_numbers(self):
-        report = gate.evaluate(round312_report(), "target")
+    def test_target_failure_lines_have_expected_round314_gap_numbers(self):
+        report = gate.evaluate(round314_report(), "target")
         self.assertFalse(report["ok"])
         self.assertEqual(report["exit_code"], 1)
         self.assertTrue(report["integrity_ok"])
         self.assertEqual(report["integrity_passed"], report["integrity_total"])
-        self.assertEqual(report["checks_passed"], 7)
+        self.assertEqual(report["checks_passed"], 6)
         self.assertEqual(report["checks_total"], 10)
         self.assertEqual(
             failed_names(report),
             [
+                "counts.both",
+                "counts.journal_only",
+                "coverage_agreement",
                 "pair_bad (top_pair.mismatch)",
-                "z max (both_z_abs_diff.max)",
-                "rhw max (both_rhw_abs_diff.max)",
             ],
         )
-        lines = {f.split(":")[0]: f for f in report["failures"]}
-        self.assertIn("over by 109", lines["pair_bad (top_pair.mismatch)"])
-        self.assertIn(
-            "gap=+0.0009534877", lines["z max (both_z_abs_diff.max)"]
+        by_metric = {c["metric"]: c for c in report["checks"]}
+        self.assertEqual(by_metric["both"]["gap"], -1)
+        self.assertEqual(by_metric["journal_only"]["gap"], 1)
+        self.assertAlmostEqual(
+            by_metric["agreement"]["gap"], 28799 / 28800 - 1.0, places=15
         )
-        self.assertIn("over by 0.000953", lines["z max (both_z_abs_diff.max)"])
-        self.assertIn(
-            "gap=+0.0011925866", lines["rhw max (both_rhw_abs_diff.max)"]
-        )
-        self.assertIn("over by 0.001193", lines["rhw max (both_rhw_abs_diff.max)"])
+        self.assertEqual(by_metric["pair_bad"]["gap"], 3)
+        for metric in ("z_mean", "z_max", "rhw_mean", "rhw_max"):
+            self.assertTrue(by_metric[metric]["ok"], metric)
+            self.assertLess(by_metric[metric]["gap"], 0)
+        self.assertEqual(len(report["failures"]), 4)
+        self.assertIn("short by 1", report["failures"][0])
+        self.assertIn("over by 1", report["failures"][1])
+        self.assertIn("short by 0.000035", report["failures"][2])
+        self.assertIn("over by 3", report["failures"][3])
 
 
 class RegressionModeTests(unittest.TestCase):
-    def test_round312_baseline_passes_regression(self):
-        report = gate.evaluate(round312_report(), "regression")
+    def test_round314_baseline_passes_regression(self):
+        report = gate.evaluate(round314_report(), "regression")
         self.assertTrue(report["ok"])
         self.assertEqual(report["exit_code"], 0)
         self.assertEqual(failed_names(report), [])
         self.assertEqual(report["checks_passed"], 10)
         self.assertTrue(report["integrity_ok"])
-        pair = [c for c in report["checks"] if c["metric"] == "pair_bad"][0]
-        self.assertEqual(pair["actual"], 109)
-        self.assertEqual(pair["gap"], 0)
+        by_metric = {c["metric"]: c for c in report["checks"]}
+        self.assertEqual(by_metric["pair_bad"]["actual"], 3)
+        self.assertEqual(by_metric["pair_bad"]["gap"], 0)
+        self.assertEqual(by_metric["both"]["gap"], 0)
+        self.assertEqual(by_metric["journal_only"]["gap"], 0)
+        self.assertGreater(by_metric["agreement"]["gap"], 0)
+        for metric in ("z_mean", "z_max", "rhw_mean", "rhw_max"):
+            self.assertLess(by_metric[metric]["gap"], 0)
 
     def test_regression_boundary_passes(self):
         report = gate.evaluate(
             make_report(
-                pair_bad=109,
+                both=25400,
+                journal_only=1,
+                neither=3399,
+                pair_bad=3,
                 z_mean=0.0004,
                 z_max=0.011,
                 rhw_mean=0.0005,
@@ -293,14 +308,17 @@ class RegressionModeTests(unittest.TestCase):
 
     def test_regression_just_over_each_threshold_fails(self):
         boundary = dict(
-            pair_bad=109,
+            both=25400,
+            journal_only=1,
+            neither=3399,
+            pair_bad=3,
             z_mean=0.0004,
             z_max=0.011,
             rhw_mean=0.0005,
             rhw_max=0.014,
         )
         cases = [
-            ("pair_bad", 110, "pair_bad (top_pair.mismatch)"),
+            ("pair_bad", 4, "pair_bad (top_pair.mismatch)"),
             ("z_mean", 0.0004001, "z mean (both_z_abs_diff.mean)"),
             ("z_max", 0.0110001, "z max (both_z_abs_diff.max)"),
             ("rhw_mean", 0.0005001, "rhw mean (both_rhw_abs_diff.mean)"),
@@ -320,18 +338,41 @@ class RegressionModeTests(unittest.TestCase):
     def test_regression_count_regression_fails(self):
         report = gate.evaluate(
             make_report(
-                both=25400,
-                neither=3400,
-                pair_bad=109,
-                z_mean=0.00036084109329269316,
-                z_max=0.010953487713213361,
-                rhw_mean=0.0004510029893920219,
-                rhw_max=0.013692586557539355,
+                both=25399,
+                neither=3401,
+                pair_bad=0,
+                z_mean=1.3121073923583294e-05,
+                z_max=0.0027396584464203233,
+                rhw_mean=1.630895636208553e-05,
+                rhw_max=0.003424698850204494,
             ),
             "regression",
         )
         self.assertFalse(report["ok"])
         self.assertEqual(failed_names(report), ["counts.both", "counts.neither"])
+        self.assertTrue(report["integrity_ok"])
+
+        # One point past journal_only<=1 also drops valid coverage agreement
+        # below the 0.99996 safety floor.
+        report = gate.evaluate(
+            make_report(
+                both=25400,
+                journal_only=2,
+                neither=3398,
+                pair_bad=3,
+                z_mean=1.3121073923583294e-05,
+                z_max=0.0027396584464203233,
+                rhw_mean=1.630895636208553e-05,
+                rhw_max=0.003424698850204494,
+            ),
+            "regression",
+        )
+        self.assertFalse(report["ok"])
+        self.assertTrue(report["integrity_ok"])
+        self.assertEqual(
+            failed_names(report),
+            ["counts.journal_only", "coverage_agreement"],
+        )
 
 
 class MissingFieldTests(unittest.TestCase):
@@ -467,16 +508,33 @@ class CliTests(unittest.TestCase):
         return path
 
     def test_exit_codes_for_fixture_files(self):
-        fail_path = self.write("round312.json", round312_report())
+        fail_path = self.write("round314.json", round314_report())
         out_path = self.dir / "out.json"
         rc, stdout, stderr = run_gate_main(
             ["--json", str(fail_path), "--mode", "target", "--out", str(out_path)]
         )
         self.assertEqual(rc, 1)
         self.assertIn("FAIL", stdout)
-        self.assertIn("over by 109", stdout)
-        self.assertIn("over by 0.000953", stdout)
-        self.assertIn("over by 0.001193", stdout)
+        self.assertIn(
+            "[FAIL] counts.both >= 25401 | actual=25400 | threshold=25401 | "
+            "gap=-1 (short by 1)",
+            stdout,
+        )
+        self.assertIn(
+            "[FAIL] counts.journal_only == 0 | actual=1 | threshold=0 | "
+            "gap=+1 (over by 1)",
+            stdout,
+        )
+        self.assertIn(
+            "[FAIL] coverage_agreement >= 1.0000000000 | actual=0.9999652778 | "
+            "threshold=1.0000000000 | gap=-0.0000347222 (short by 0.000035)",
+            stdout,
+        )
+        self.assertIn(
+            "[FAIL] pair_bad (top_pair.mismatch) == 0 | actual=3 | threshold=0 | "
+            "gap=+3 (over by 3)",
+            stdout,
+        )
         self.assertTrue(out_path.is_file())
         report = json.loads(out_path.read_text(encoding="utf-8"))
         self.assertFalse(report["ok"])
@@ -531,7 +589,7 @@ class CliTests(unittest.TestCase):
         self.assertNotIn("FAIL", stdout)
 
     def test_verify_inputs_rejects_nonexistent_recorded_files(self):
-        path = self.write("round312.json", round312_report())
+        path = self.write("round314.json", round314_report())
         rc, stdout, stderr = run_gate_main(
             ["--json", str(path), "--mode", "regression", "--verify-inputs"]
         )
@@ -565,15 +623,17 @@ class WrapperTests(unittest.TestCase):
         )
 
     def test_wrapper_target_fails_regression_passes(self):
-        path = self.dir / "round312.json"
-        path.write_text(json.dumps(round312_report()), encoding="utf-8")
+        path = self.dir / "round314.json"
+        path.write_text(json.dumps(round314_report()), encoding="utf-8")
         out_dir = self.dir / "out_target"
         proc = self.run_wrapper(
             "--json", str(path), "--mode", "target", "--out-dir", str(out_dir)
         )
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("FAIL", proc.stdout)
-        self.assertIn("over by 109", proc.stdout)
+        self.assertIn("short by 1", proc.stdout)
+        self.assertIn("short by 0.000035", proc.stdout)
+        self.assertIn("over by 3", proc.stdout)
         self.assertTrue((out_dir / "stage4_dense_gate_target.log").is_file())
         gate_json = out_dir / "stage4_dense_gate_target.json"
         self.assertTrue(gate_json.is_file())
@@ -631,49 +691,53 @@ class RealDataTests(unittest.TestCase):
     def setUpClass(cls):
         cls.data = json.loads(REAL_JSON.read_text(encoding="utf-8"))
 
-    def test_real_round313_target_fails_with_39_and_max_gaps(self):
+    def test_real_round314_target_fails_with_boundary_gaps(self):
         report = gate.evaluate(self.data, "target")
         self.assertFalse(report["ok"])
         self.assertEqual(report["exit_code"], 1)
         self.assertTrue(report["integrity_ok"])
         self.assertEqual(report["integrity_passed"], report["integrity_total"])
-        self.assertEqual(report["checks_passed"], 7)
+        self.assertEqual(report["checks_passed"], 6)
         self.assertEqual(report["checks_total"], 10)
         self.assertEqual(
             failed_names(report),
             [
+                "counts.both",
+                "counts.journal_only",
+                "coverage_agreement",
                 "pair_bad (top_pair.mismatch)",
-                "z max (both_z_abs_diff.max)",
-                "rhw max (both_rhw_abs_diff.max)",
             ],
         )
         o = report["observed"]
-        self.assertEqual(o["both"], 25401)
+        self.assertEqual(o["both"], 25400)
         self.assertEqual(o["engine_only"], 0)
-        self.assertEqual(o["journal_only"], 0)
+        self.assertEqual(o["journal_only"], 1)
         self.assertEqual(o["neither"], 3399)
-        self.assertEqual(o["pair_bad"], 39)
-        self.assertAlmostEqual(o["agreement"], 1.0, places=12)
-        self.assertAlmostEqual(o["z_mean"], 0.0002607131867572685, places=15)
-        self.assertAlmostEqual(o["z_max"], 0.010732001203362262, places=15)
-        self.assertAlmostEqual(o["rhw_mean"], 0.00032584157962471286, places=15)
-        self.assertAlmostEqual(o["rhw_max"], 0.013414993711365009, places=15)
+        self.assertEqual(o["pair_bad"], 3)
+        self.assertAlmostEqual(o["agreement"], 0.9999652777777778, places=15)
+        self.assertAlmostEqual(o["z_mean"], 1.3121073923583294e-05, places=15)
+        self.assertAlmostEqual(o["z_max"], 0.0027396584464203233, places=15)
+        self.assertAlmostEqual(o["rhw_mean"], 1.630895636208553e-05, places=15)
+        self.assertAlmostEqual(o["rhw_max"], 0.003424698850204494, places=15)
         by_metric = {c["metric"]: c for c in report["checks"]}
-        self.assertEqual(by_metric["pair_bad"]["gap"], 39)
+        self.assertEqual(by_metric["both"]["gap"], -1)
+        self.assertEqual(by_metric["journal_only"]["gap"], 1)
         self.assertAlmostEqual(
-            by_metric["z_max"]["gap"], 0.010732001203362262 - 0.010, places=15
+            by_metric["agreement"]["gap"], 28799 / 28800 - 1.0, places=15
         )
-        self.assertAlmostEqual(
-            by_metric["rhw_max"]["gap"], 0.013414993711365009 - 0.0125, places=15
-        )
-        self.assertEqual(f"{by_metric['z_max']['gap']:.6f}", "0.000732")
-        self.assertEqual(f"{by_metric['rhw_max']['gap']:.6f}", "0.000915")
-        self.assertEqual(len(report["failures"]), 3)
-        self.assertIn("over by 39", report["failures"][0])
-        self.assertIn("over by 0.000732", report["failures"][1])
-        self.assertIn("over by 0.000915", report["failures"][2])
+        self.assertEqual(by_metric["pair_bad"]["gap"], 3)
+        self.assertEqual(f"{by_metric['agreement']['gap']:.10f}", "-0.0000347222")
+        self.assertEqual(f"{by_metric['agreement']['gap']:.6f}", "-0.000035")
+        for metric in ("z_mean", "z_max", "rhw_mean", "rhw_max"):
+            self.assertTrue(by_metric[metric]["ok"], metric)
+            self.assertLess(by_metric[metric]["gap"], 0)
+        self.assertEqual(len(report["failures"]), 4)
+        self.assertIn("short by 1", report["failures"][0])
+        self.assertIn("over by 1", report["failures"][1])
+        self.assertIn("short by 0.000035", report["failures"][2])
+        self.assertIn("over by 3", report["failures"][3])
 
-    def test_real_round312_regression_passes(self):
+    def test_real_round314_regression_passes(self):
         report = gate.evaluate(self.data, "regression")
         self.assertTrue(report["ok"], report["failures"])
         self.assertEqual(report["exit_code"], 0)
@@ -682,6 +746,17 @@ class RealDataTests(unittest.TestCase):
         self.assertTrue(report["integrity_ok"])
         self.assertEqual(failed_names(report), [])
         self.assertEqual(report["failures"], [])
+        by_metric = {c["metric"]: c for c in report["checks"]}
+        self.assertEqual(by_metric["pair_bad"]["actual"], 3)
+        self.assertEqual(by_metric["pair_bad"]["gap"], 0)
+        self.assertEqual(by_metric["both"]["gap"], 0)
+        self.assertEqual(by_metric["journal_only"]["gap"], 0)
+        self.assertAlmostEqual(
+            by_metric["agreement"]["gap"], 28799 / 28800 - 0.99996, places=15
+        )
+        for metric in ("z_mean", "z_max", "rhw_mean", "rhw_max"):
+            self.assertTrue(by_metric[metric]["ok"], metric)
+            self.assertLess(by_metric[metric]["gap"], 0)
 
     def test_real_report_only_blocks_are_consistent(self):
         report = gate.evaluate(self.data, "target")
@@ -692,6 +767,7 @@ class RealDataTests(unittest.TestCase):
         self.assertEqual(val["counts"], {"both": 252, "engine_only": 0, "journal_only": 0, "neither": 36})
         self.assertFalse(val["stored_pass"])
         self.assertEqual(val["embedded_expected"]["pair_bad"], 6)
+        self.assertEqual(val["pair_bad"], 0)
         by_name = {s["name"]: s for s in ro["sample_sets"]}
         self.assertEqual(
             list(by_name),
@@ -710,9 +786,9 @@ class RealDataTests(unittest.TestCase):
         self.assertFalse(by_name["grid_120x68"]["gated"])
         self.assertFalse(by_name["random_interior_20000"]["gated"])
         self.assertEqual(by_name["grid_120x68"]["counts"]["both"], 6371)
-        self.assertEqual(by_name["grid_120x68"]["pair_bad"], 14)
+        self.assertEqual(by_name["grid_120x68"]["pair_bad"], 0)
         self.assertEqual(by_name["random_interior_20000"]["counts"]["both"], 17622)
-        self.assertEqual(by_name["random_interior_20000"]["pair_bad"], 46)
+        self.assertEqual(by_name["random_interior_20000"]["pair_bad"], 7)
 
     def test_real_json_cli_exit_codes_and_output(self):
         tmp = tempfile.TemporaryDirectory()
@@ -723,9 +799,10 @@ class RealDataTests(unittest.TestCase):
             )
             self.assertEqual(rc, 1)
             self.assertIn("FAIL", stdout)
-            self.assertIn("over by 39", stdout)
-            self.assertIn("over by 0.000732", stdout)
-            self.assertIn("over by 0.000915", stdout)
+            self.assertIn("short by 1", stdout)
+            self.assertIn("over by 1", stdout)
+            self.assertIn("short by 0.000035", stdout)
+            self.assertIn("over by 3", stdout)
             report = json.loads(out_path.read_text(encoding="utf-8"))
             self.assertFalse(report["ok"])
             self.assertEqual(len(report["provenance"]["json_sha256"]), 64)

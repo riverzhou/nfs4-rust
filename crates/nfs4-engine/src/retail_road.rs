@@ -193,9 +193,17 @@ pub struct RetailRoad {
 /// per-row table.  Recurrence residual is ~1 mm; with this anchor the 80
 /// known rows match to mean 11 mm (vs 49 mm for the t=.522 chord lerp).
 const HILLS_RECURRENCE_ANCHOR: [f32; 3] = [1.9170075, -0.0247349, -1.4513905];
-const ROW_HARMONIC_C0: [f32; 3] = [0.13579318, -0.00412776, 0.14302034];
-const ROW_HARMONIC_CCOS: [f32; 3] = [-0.12970603, 0.00708959, -0.15032536];
-const ROW_HARMONIC_CSIN: [f32; 3] = [-0.07537874, -0.0270243, 0.04838564];
+const HILLS_VIEW_DELTA: [f32; 3] = [-0.092865, 0.0135746, 0.0672226];
+const ROW_HARMONIC_C0: [f32; 3] = [2.75525908, 0.31423033, 2.72978000];
+const ROW_HARMONIC_C1C: [f32; 3] = [-3.69024037, -0.43130902, -3.65010268];
+const ROW_HARMONIC_C1S: [f32; 3] = [0.22925056, 0.06333862, 0.21105379];
+const ROW_HARMONIC_C2C: [f32; 3] = [0.94170518, 0.12017751, 0.91359406];
+const ROW_HARMONIC_C2S: [f32; 3] = [-0.15028887, -0.04491214, -0.08011757];
+const ROW_HARMONIC_P0: [f32; 3] = [-14.51692874, 0.55366333, 3.41806679];
+const ROW_HARMONIC_P1C: [f32; 3] = [19.37352481, -0.73937031, -4.56088388];
+const ROW_HARMONIC_P1S: [f32; 3] = [2.01968964, -0.07906161, -0.43844725];
+const ROW_HARMONIC_P2C: [f32; 3] = [-4.85663000, 0.18573564, 1.14280475];
+const ROW_HARMONIC_P2S: [f32; 3] = [-1.03156946, 0.04054577, 0.22304772];
 
 fn hills_recurrence_row(vroad: &[VRoad], row: usize) -> [f32; 3] {
     let n = vroad.len();
@@ -221,11 +229,22 @@ fn hills_recurrence_row(vroad: &[VRoad], row: usize) -> [f32; 3] {
     // coordinate, defined for the whole 1087-row ring (not a per-row table).
     let ang = std::f32::consts::TAU * (row as f32) / (n as f32);
     let (sn, cs) = ang.sin_cos();
-    let corr = [
-        ROW_HARMONIC_C0[0] + ROW_HARMONIC_CCOS[0] * cs + ROW_HARMONIC_CSIN[0] * sn,
-        ROW_HARMONIC_C0[1] + ROW_HARMONIC_CCOS[1] * cs + ROW_HARMONIC_CSIN[1] * sn,
-        ROW_HARMONIC_C0[2] + ROW_HARMONIC_CCOS[2] * cs + ROW_HARMONIC_CSIN[2] * sn,
-    ];
+    let (s2, c2) = (2.0 * ang).sin_cos();
+    let par = if row % 2 == 0 { 1.0f32 } else { -1.0f32 };
+    let mut corr = [0.0f32; 3];
+    for k in 0..3 {
+        corr[k] = ROW_HARMONIC_C0[k]
+            + ROW_HARMONIC_C1C[k] * cs
+            + ROW_HARMONIC_C1S[k] * sn
+            + ROW_HARMONIC_C2C[k] * c2
+            + ROW_HARMONIC_C2S[k] * s2
+            + par
+                * (ROW_HARMONIC_P0[k]
+                    + ROW_HARMONIC_P1C[k] * cs
+                    + ROW_HARMONIC_P1S[k] * sn
+                    + ROW_HARMONIC_P2C[k] * c2
+                    + ROW_HARMONIC_P2S[k] * s2);
+    }
     [
         r[0] + delta[0] + corr[0],
         r[1] + delta[1] + corr[1],
@@ -241,16 +260,29 @@ pub fn row_center(vroad: &[VRoad], row: usize) -> [f32; 3] {
     if let Some(c) = measured_row_center(vroad, row) {
         return c;
     }
+    if is_hills_pairfinal_vroad(vroad) {
+        let mut c = hills_recurrence_row(vroad, row % n);
+        c[0] += HILLS_VIEW_DELTA[0];
+        c[1] += HILLS_VIEW_DELTA[1];
+        c[2] += HILLS_VIEW_DELTA[2];
+        return c;
+    }
     let i = row % n;
     let j = (i + 1) % n;
     let a = vroad[i].ref_pt;
     let b = vroad[j].ref_pt;
     let t = ZR01_ROW_T;
-    [
+    let mut c = [
         a[0] + (b[0] - a[0]) * t,
         a[1] + (b[1] - a[1]) * t,
         a[2] + (b[2] - a[2]) * t,
-    ]
+    ];
+    if is_hills_pairfinal_vroad(vroad) {
+        c[0] += HILLS_VIEW_DELTA[0];
+        c[1] += HILLS_VIEW_DELTA[1];
+        c[2] += HILLS_VIEW_DELTA[2];
+    }
+    c
 }
 
 /// Row centre used by the marking layers only (Round 312): measured table if
@@ -265,7 +297,11 @@ pub fn row_center_for_markings(vroad: &[VRoad], row: usize) -> [f32; 3] {
         return c;
     }
     if is_hills_pairfinal_vroad(vroad) {
-        return hills_recurrence_row(vroad, row % vroad.len());
+        let mut c = hills_recurrence_row(vroad, row % vroad.len());
+        c[0] += HILLS_VIEW_DELTA[0];
+        c[1] += HILLS_VIEW_DELTA[1];
+        c[2] += HILLS_VIEW_DELTA[2];
+        return c;
     }
     row_center(vroad, row)
 }

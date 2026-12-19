@@ -200,6 +200,9 @@ pub mod retail_align_batch178;
 pub mod retail_align_batch179;
 pub mod retail_align_batch181;
 pub mod retail_align_batch180;
+pub mod retail_align_batch183;
+pub mod retail_align_batch184;
+pub mod retail_align_batch182;
 pub mod retail_table;
 pub mod retail_variant;
 pub mod retail_road;
@@ -9718,7 +9721,7 @@ impl Engine {
         let Some(sp) = self.spline.clone() else { return };
         let mut nodes = Vec::new();
         let mut lanes = Vec::new();
-        for r in self.rivals.iter().take(2) {
+        for r in self.rivals.iter().take(7) {
             let mut best = 0usize;
             let mut best_d = f32::MAX;
             for (i, a) in sp.arc.iter().enumerate() {

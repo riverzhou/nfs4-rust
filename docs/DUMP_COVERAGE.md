@@ -1572,3 +1572,31 @@ extraction refresh **269 artifacts / 7,425,923 B**（state +824 B）；
 CameraPose 覆盖率复算 `build/recon/agent_round359/quantify_camera_pose_coverage.py`
 → `camera_pose_coverage.json`（SHA 0972a1ac…），报告
 `build/recon/agent_round359/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose target_position_delta（0x20..0x2C，Round 360）
+
+CameraPose 剩余 UNKNOWN 中，**0x20..0x2C 12 B** 落 1 个 f32x3 字段
+`target_position_delta`，confidence **inferred**：
+
+- `sub_43F2C0` lines31-42：当 target0 active 且 camera+0xE8 timer==0 时，写
+  camera+0x20/24/28 = target0.position(+8/+12/+16) - camera.position(+0x14/+0x18/+0x1C)，
+  并置 timer+0xE8=64；
+- `sub_440550` lines35-40：orbit 分支写相反符号 camera.position - target.position；
+- `sub_43F630:46-48`：写局部 orbit offset vector (v4,v5,v6) 到同槽。
+- 因此 0x20..0x2C 是 camera/ target 偏移/轨道向量（writer/公式精确，刷新只在
+  对应 orbit 模式条件成立时）；pairfinal active kind2 = (0,0,-3.0)（该模式缓存/默认
+  值，不等于当前 target-camera）；name best reading，confidence inferred（sign/
+  语义 mode-dependent，未找到独立 reader）。
+
+CameraPose 覆盖变化：fields 45→**46**，covered 288→**300 / 400 B（75.00%）**，
+unknown 112→**100 B/pose**，gaps 6→**5**（0x20..0x2C 填完）。仍 UNKNOWN：
+0x10..14(4)、0xCC..E0(20)、0xE8..EC(4)、0xFC..104(8)、0x124..164(64)。
+Racer counts 不变：fields190、covered1004、unknown1768、gaps27、words441、
+varies87、unaligned4 B。
+
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **53 passed**；
+新增 `tools/memory_recon/test_camera_pose_target_delta_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,426,014 B**（state +91 B）；
+CameraPose 复算 `build/recon/agent_round360/quantify_camera_pose_coverage.py`
+→ `camera_pose_coverage.json`（SHA 73b27999…），报告
+`build/recon/agent_round360/stage1_progress_report.md`。

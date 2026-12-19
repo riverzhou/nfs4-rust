@@ -16,6 +16,8 @@ pub mod retail_align_batch254;
 pub mod retail_align_batch253;
 pub mod retail_align_batch252;
 pub mod retail_align_upgrade1;
+pub mod retail_align_upgrade22;
+pub mod retail_align_upgrade23;
 pub mod retail_align_upgrade2;
 pub mod retail_align_upgrade3;
 pub mod retail_align_upgrade4;

@@ -1413,6 +1413,19 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_camera_pose_target_position_delta_matches_dump() {
+        let state = golden();
+        let cam = &state.instances["camera_pose"][0];
+        let delta: Vec<f64> = cam["target_position_delta"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        assert_eq!(delta, [0.0, 0.0, -3.0]);
+    }
+
+    #[test]
     fn pairfinal_fog_regions_match_dump_table() {
         let state = golden();
         let regions = state.instance_objects("fog_regions");

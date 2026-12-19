@@ -1780,6 +1780,13 @@ layouts:
         confidence: verified
         evidence: "sub_43A990 copies racer+8..16 here (camera position); pairfinal = (-79.748, 8.629, 64.197)"
 
+      - name: target_position_delta
+        offset: 0x20
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F2C0 lines31-42 writes camera+0x20/+0x24/+0x28 = target0.position(+0x08/+0x0C/+0x10) - camera.position(+0x14/+0x18/+0x1C) when target active and timer+0xE8==0, then sets timer+0xE8=64; sub_440550:35-40 has the opposite sign (camera position - target position) in its orbit branch; sub_43F630:46-48 writes a local orbit offset vector (v4,v5,v6) to the same 0x20 slot. So 0x20..0x2C is a camera-target offset/orbit vector reused by orbit camera modes (writer/formula exact, value only refreshed when the mode's condition holds). pairfinal active kind2=(0,0,-3.0) (cached/default for this mode; not equal current target-camera). Best reading target_position_delta; confidence inferred because sign/meaning is mode-dependent and no independent reader was found."
+
       - name: right
         offset: 0x2C
         type: f32x3

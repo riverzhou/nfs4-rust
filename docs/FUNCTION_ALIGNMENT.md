@@ -933,6 +933,20 @@
 | `sub_57B950` | 同period公式另一偏移变体 | `retail_state_ops47.rs::sub_57b950` + 同上测试 | y10000→(2,0)；hiFD/flag1→(FFFFFFFF,255) | verified |
 | `sub_57BD80` | 同period公式另一变体 | `retail_state_ops47.rs::sub_57bd80` + 同上测试 | y10000→(2,0) | verified |
 | `sub_49AA50` | flag72B3E4!=0且a1<=10，val=words[a1+2]∈[0,limit]→804*val+base+4否则0 | `retail_state_ops47.rs::sub_49aa50` + `range_index_matches_decompile` | val3,limit5,base1000→3416；flag0/a1=11/limit2/val−1→0 | verified |
+| `sub_570750` | result=base+a1；写store并返回 | `retail_state_ops48.rs::sub_570750` + `add_popcount_copy_and_period_results_match_decompile` | base100+a1=5→105，store=105 | verified |
+| `sub_570790` | popcount循环 | `retail_state_ops48.rs::sub_570790` + 同上测试 | 0→0；0xF0F0→8 | verified |
+| `sub_571B00` | 指针存在→copy0x34B到dst并返回1否则0 | `retail_state_ops48.rs::sub_571b00` + 同上测试 | 存在→52字节0x5A,ret1；不存在→0 | verified |
+| `sub_577970` | 三字节各(255*b+32)/63→8bit | `retail_state_ops48.rs::sub_577970` + `channel_scalers_match_decompile` | [0,63,32,63,63,63]→[0,255,130,255,255,255] ret255 | verified |
+| `sub_577A70` | 每字节(63*b+128)/255 | `retail_state_ops48.rs::sub_577a70` + 同上测试 | [0,255,128]→[0,63,32],ret32 | verified |
+| `sub_577B30` | 4B BGRA→RGB6反向通道量化 | `retail_state_ops48.rs::sub_577b30` + 同上测试 | [10,20,30,40]→[7,5,2],ret2 | verified |
+| `sub_57A200` | v2=((x+y*(a2−1))>>16)+1；flag15==0则+2；减 signed_hi11 | `retail_state_ops48.rs::sub_57a200` + `add_popcount_copy_and_period_results_match_decompile` | flag1/0→2/3；hi0xFE(signed−2)→4 | verified |
+| `sub_57A550` | 同公式，flag17/hi13偏移变体 | `retail_state_ops48.rs::sub_57a550` + 同上测试 | y10000,a2=2→2 | verified |
+| `sub_57A940` | 同公式，flag17/hi13另一变体 | `retail_state_ops48.rs::sub_57a940` + 同上测试 | →2 | verified |
+| `sub_57ACC0` | 同公式，flag21/hi17变体 | `retail_state_ops48.rs::sub_57acc0` + 同上测试 | →2 | verified |
+| `sub_57B9A0` | 同公式，flag29/hi25变体 | `retail_state_ops48.rs::sub_57b9a0` + 同上测试 | →2 | verified |
+| `sub_57BDD0` | 同公式，flag21/hi17另一变体 | `retail_state_ops48.rs::sub_57bdd0` + 同上测试 | →2 | verified |
+| `sub_57B6D5` | y<10000→((x+(a2−1)y)>>16)+1−sub；>10000→((x+a2y)>>16)−sub；=→a2 | `retail_state_ops48.rs::sub_57b6d5` + 同上测试 | y10000→2；y8000→1；y20000/sub1→3 | verified |
+| `sub_57B825` | 同piecewise预算使用a1[4]减数 | `retail_state_ops48.rs::sub_57b825` + 同上测试 | y20000/sub1→3；y8000→1 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

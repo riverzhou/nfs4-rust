@@ -1155,6 +1155,7 @@
 | `sub_46F240` | 回调指针非空→调用六参回调（记录called flag），SetCursor(null)/ShowCursor(false)副作用省略，恒返回1 | `retail_state_ops118.rs::sub_46f240` + `cursor_callback_gate_and_opcode_dispatch_match_decompile` | false→called=false,ret1；true→called=true,ret1 | verified |
 | `sub_4FB880` | v3=*a2；word82650E==0且v3<22→以(a1,a2,4v3)调用table[v3]；恒返回1 | `retail_state_ops118.rs::sub_4fb880` + 同上测试 | flag0/code3→dispatch[100,200,12],ret1；flag1→None；code22→None | verified |
 | `sub_506620` | 4个连续signed16 lane：out=(((65536−a4)*a1+0x8000)>>16)+((a4*a2+0x8000)>>16)截u16；返回最后lane第二项 | `retail_state_ops119.rs::sub_506620` + `rounded_four_lane_interpolation_matches_decompile` | a1[100,−200,300,−400],a2[1000,−2000,3000,−4000],a4=32768→out[550,64436,1650,63336],ret−2000；a4=0/a1=a2=[1,2,3,4]→原值,ret0 | verified |
+| `sub_54F880` | 由GetClientRect的(left,top,right,bottom)：out_w=right−left,out_h=bottom−top；返回out_h | `retail_state_ops120.rs::sub_54f880` + `client_rectangle_dimensions_match_decompile` | (10,20,110,220)→w100,h200,ret200；(−5,−7,5,13)→10,20,ret20 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

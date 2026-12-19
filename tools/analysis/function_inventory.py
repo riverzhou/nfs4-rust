@@ -44,9 +44,10 @@ def main() -> int:
         cells = [c.strip() for c in stripped.strip("|").split("|")]
         if len(cells) < 5 or "verified" not in cells[-1].lower():
             continue
-        verified_names |= set(
-            re.findall(r"\b(?:sub|nullsub)_[0-9A-Fa-f]+\b", cells[0])
-        )
+        # First cell normally contains exactly the function name in backticks.
+        # Accept non-sub names too (e.g. the game's _plib_* helpers) so valid
+        # verified rows are not silently ignored by the parser.
+        verified_names |= set(re.findall(r"`([^`]+)`", cells[0]))
 
     ok_by_ea = {x["ea"]: bool(x.get("ok")) for x in manifest}
     outdeg = collections.Counter(a for a, b in edges)

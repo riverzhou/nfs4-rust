@@ -1094,6 +1094,8 @@
 | `sub_57B680` | a1[0]=a1[3]=0；callback cells *a2=57B6C0,*a3=57B6D5,*a4=57B71B；a1[4]=&a2,5=&a3,6=&a4；返回0 | `retail_state_ops86.rs::sub_57b680` + 同上测试 | addr100/200/300→a1[0,9,9,0,100,200,300]；callbacks(57B6C0,57B6D5,57B71B)；ret0 | verified |
 | `sub_57B7D0` | a1[0]=a1[4]=0；callback cells *a2=57B810,*a3=57B825,*a4=57B86B；a1[5]=&a2,6=&a3,7=&a4；返回0 | `retail_state_ops86.rs::sub_57b7d0` + 同上测试 | addr100/200/300→a1[0,9,9,9,0,100,200,300]；callbacks(57B810,57B825,57B86B)；ret0 | verified |
 | `sub_4676A0` | global callback非空→返回回调结果（作为参数传入）；否则0 | `retail_state_ops87.rs::sub_4676a0` + `optional_callback_and_pool_queries_match_decompile` | 存在/结果42→42；不存在→0 | verified |
+| `_plib_free__0_0` | v1=~a1；pool空/v1<0/v1≥cap/pool[32v1]==0→0；否则读pool+32v1+20的dword | `retail_state_ops87.rs::plib_free_query` + `optional_callback_and_pool_queries_match_decompile` | a1=!1/cap3/slot1 live→0x12345678；a1=0→0；slot2 dead→0；v1=3→0 | verified |
+| `_plib_malloc__0_0` | 同合法性；live slot返回pool+32v1+1字节，否则0 | `retail_state_ops87.rs::plib_malloc_query` + 同上测试 | slot1 live字节7→7；a1=0→0；slot2 dead→0 | verified |
 | `sub_579E00` | a1+16=a2,*a2=0x579E5D；a1+20=a3,*a3=0x579E24（返回v4未定不建模） | `retail_state_ops88.rs::sub_579e00` + `callback_link_initializers_match_decompile` | cell100/200→buf16=100,20=200；cb=(579E5D,579E24) | verified（副作用；返回值v4未定义不建模） |
 | `sub_579F00` | a1+8=a2,*a2=0x579F47；a1+12=a3,*a3=0x579F24 | `retail_state_ops88.rs::sub_579f00` + 同上测试 | cell100/200→buf8=100,12=200；cb=(579F47,579F24) | verified |
 | `sub_579FD0` | a1+16=a2,*a2=0x57A02D；a1+20=a3,*a3=0x579FF4 | `retail_state_ops88.rs::sub_579fd0` + 同上测试 | cell100/200→buf16=100,20=200；cb=(57A02D,579FF4) | verified |

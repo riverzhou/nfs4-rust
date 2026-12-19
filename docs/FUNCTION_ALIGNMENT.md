@@ -989,6 +989,9 @@
 | `sub_401530` | byte504&1!=0、field684!=3（及!=4重复门）、ptr存在、now>v14且(v11>0x40000000或v12!=0或v9!=0)→1否则0 | `retail_state_ops55.rs::sub_401530` + 同上测试 | 五行分支：1/0/0/0/0；v12=1→1 | verified |
 | `sub_49DFC0` | 用a4对24bit颜色的低3字节线性插值，每通道double运算后取int再拼RGB | `retail_state_ops55.rs::sub_49dfc0` + `color_interpolation_and_path_slash_match_decompile` | 0与0x010203 @0.5→0x000101；同色→原值；a4=0→a1 | verified |
 | `sub_4A0540` | 若路径为空或末尾非反斜线，补`\`和NUL；返回0 | `retail_state_ops55.rs::sub_4a0540` + 同上测试 | "abc "→"abc\ "；已有\不变；空→"\ " | verified |
+| `sub_58812C` | bits>>=a2,count−=a2；若count<8→bits\|=(next<<count),count+=8,ptr+=1 | `retail_state_ops56.rs::sub_58812c` + `bit_refill_filter_and_resolution_score_match_decompile` | 初bits0b1011/count3/ptr0,a2=2→ptr1,count9,bits=(0xCA<<1)\ | 2；再a2=4→ptr2,count13,bits0xAB9 | verified |
+| `sub_58832C` | 54-tap in-place对称滤波(±1,±3,±5,系数.59738597/−.11459156/.01803268)，step2 | `retail_state_ops56.rs::sub_58832c` + 同上测试 | 全1/center5：buf5=1.00165418,buf6=1，buf111=1.00165418(容差1e−6) | verified |
+| `sub_54CBF0` | v0=(u8+7)&0xF8；score=v0*dx*dy/8+18；若v0==8再+768 | `retail_state_ops56.rs::sub_54cbf0` + 同上测试 | (0,10,20)→18；(1,10,20)→986；(240,10,20)→6018 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

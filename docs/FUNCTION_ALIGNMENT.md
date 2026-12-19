@@ -1004,6 +1004,9 @@
 | `sub_54CFA0` | 同上另一副本 | `retail_state_ops58.rs::sub_54cfa0` + 同上测试 | key30→1300 | verified |
 | `sub_556950` | 8行stride8*a4，每行8个第4n字节加a5写dst偏移2+4k；返回64a4 | `retail_state_ops58.rs::sub_556950` + 同上测试 | a4=1,a5=12,src0..99→dst2=12,6=16,30=40,34=20,62=48,ret64 | verified |
 | `sub_54C3A0` | 沿节点dword的>>8步长行走；低字节111→返回off+8；步长0→None | `retail_state_ops58.rs::sub_54c3a0` + `tag_walk_matches_decompile` | off0 dword0x0C41→off12，低111→Some20；首节点111→Some8；全0→None | verified |
+| `sub_55C800` | 从调色板项a1起a2项，每项4B取[b2,b1,b0]写3B；返回a2 | `retail_state_ops59.rs::sub_55c800` + `palette_triple_and_bit_refill_match_decompile` | pal项1=AA BB CC/2=11 22 33→out[CC,BB,AA,33,22,11],ret2 | verified |
+| `sub_5567B0` | 16位bit buffer：v1=count−consume；if v1<16→取word，bits=(w<<(16−v1))\|bits<<consume,count=v1+16,ptr++；否则bits<<=consume,count−=consume；返回ptr新值/consume | `retail_state_ops59.rs::sub_5567b0` + 同上测试 | 初0/consume0→ptr1,count16,bitsABCD0000；再consume8→ptr2,count24,bitsCD123400 | verified |
+| `sub_4A5140` | 五个bit门及byte504匹配→任一不满足返0；bit0x20且field684==a3→0；否则1 | `retail_state_ops59.rs::sub_4a5140` + `flag_predicate_matches_decompile` | mask0→1；4/byte0→0,4/byte2→1；8/0→0,8/4→1；1/2→0；2/4→0；10/f4→1,f3→0；20/f4→0,f3→1 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

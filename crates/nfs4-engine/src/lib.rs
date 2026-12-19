@@ -6,6 +6,8 @@
 //! layers work end to end.
 
 pub mod camera;
+pub mod retail_align_batch223;
+pub mod retail_align_batch222;
 pub mod retail_align_batch221;
 pub mod retail_align_batch220;
 pub mod retail_align_batch218;
@@ -4693,7 +4695,7 @@ impl Engine {
                 .strip_prefix("tr:")
                 .and_then(|n| n.parse::<usize>().ok())
                 .and_then(|i| self.track_texture_names.get(i))
-                .map(|n| ["STR", "LMP", "FNC", "SGN", "FLG", "PLT", "BAN"]
+                .map(|n| ["STR", "LMP", "FNC", "SGN", "FLG", "PLT", "BAN", "IGAT"]
                     .iter().any(|p| n.starts_with(p)))
                 .unwrap_or(false);
             if prop_alpha {

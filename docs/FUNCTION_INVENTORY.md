@@ -5,13 +5,13 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-19 Round 329 最新计数**：`status.verified = 3422`、`untouched = 2196`、
-> `out_of_scope = 751`（总 6369）。本轮 2 个并行批次新增 **22 个 verified**：
-> `retail_align_batch220` 8、`221` 14；另 **66 条新 partial**
-> （`220` 38 + `221` 28；台账纯 partial 共 756 条，均不计入 verified）。
+> **2026-12-19 Round 330 最新计数**：`status.verified = 3441`、`untouched = 2177`、
+> `out_of_scope = 751`（总 6369）。本轮 2 个并行批次新增 **19 个 verified**：
+> `retail_align_batch222` 2、`223` 17；另 **46 条新 partial**
+> （`222` 28 + `223` 18；台账纯 partial 共 802 条，均不计入 verified）。
 > 此前批次 verified 仍计入。工作区
-> `cargo test --workspace` **2534 passed / 0 failed**；`check_alignment_policy.py`
-> 通过（3422）。以下 2026-12-18 的分项增补叙述为历史记录，最终数字以本段和
+> `cargo test --workspace` **2595 passed / 0 failed**；`check_alignment_policy.py`
+> 通过（3441）。以下 2026-12-18 的分项增补叙述为历史记录，最终数字以本段和
 > `summary` 为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
@@ -67,8 +67,8 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
 | 有字符串引用的函数 | 699 |
 | 旧分类 `unknown` | **4946**（非 lib/thunk 仍 **4240**） |
 | 旧分类 renderer / audio / car / engine / track / files / ui | 680 / 298 / 274 / 105 / 33 / 22 / 11 |
-| status verified（台账已对齐） | **3422** |
-| status untouched | 2196 |
+| status verified（台账已对齐） | **3441** |
+| status untouched | 2177 |
 
 ## 意义与下一步
 

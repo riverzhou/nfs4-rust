@@ -3935,3 +3935,50 @@ active/armed；Round16/130起继续自动推进。
   **+22 verified/+66 partial**；inventory **3422 verified/2196 untouched/751
   out_of_scope**；纯partial756；`cargo test --workspace` **2534 passed**；
   本轮新模块43个数值测试；engine/assets/gfx clippy无hard error。
+
+## Round 330：IGAT tex113 alpha-test；Stage1 Racer unknown量化；present MAE 0.00631
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer 0xAD4 UNKNOWN量化 + baseline审计
+
+- 新tracked工具`tools/memory_recon/dump_racer_unknowns.py`→NFS4RUC1
+  `racer_unknown.bin` 20,872B SHA79ecb64f…；Racer 0xAD4 39字段仅167/2772B(6.02%)，
+  **2605B/racer(93.98%)未定义19gaps**，8 racer 20,840B。
+- 651 aligned unknown word(2604B)+1 unaligned：347全0/26恒定非0/10 by racer/
+  **268随dump变化1072B**；不能把全0当padding。新证0x580..0x5A8十callback ptr32表
+  (8个未命名target在40/40样本恒定；只候选不写YAML)；baseline126叶字段全消费，
+  key37无名、缺alpha-test相关36/64/67/75/76；alpha阈值仍UNKNOWN。
+- coverage private_remaining540,276,568B/mapped9,945,088B；manifest269/7,349,103B。
+
+### 2. IGAT tex113 alpha-test
+
+- slot113 alpha只有0/255、50.5% alpha=0；track.rs alpha_test前缀名单与lib.rs
+  prop_alpha(state36)名单两份原都不含IGAT（只改track无效）；两份都加IGAT后
+  tex113 MAE11.097→6.587，signed−7.78/−7.00/−10.54→−1.96/−1.69/−2.86；
+  global MAE0.006508488→**0.006311648**，PSNR60.856067，diff57615(.694625%)，max67。
+- IGAT余6.59疑alpha边缘filter/threshold，无journal依据不调；FNC1 alpha阈值仍UNKNOWN。
+
+### 3. Round330 residual诊断（R329 final）
+
+- rival46.89%（abs.00305，mostly±1；slot20930.82、2104.80、2113.74、2163.22）、
+  tex10712.82%(MAE3.45)、tex1 8.96%(1193 7.59%、11,854diff中11,754只差1多为
+  G+1半透明MARK blend/8bit rounding、max18)、tex1137.44%→本轮IGAT修、
+  HUDmain5.34%(underlay tex1/SHDD)、staticUV4.34%(OVR1/SHDD/GRB1尾)、tex11 3.55%、
+  sky2.72%(cloud2.64)、HUDstart1.72%、tex7 1.19%、tex125.75%、mirror.33%。
+- rival ±1无简单floor/round/gamma/顺序公式；RIVAL_MAIN_DRAW_ORDER/206 UV快照
+  partial保留；tex1低幅non-structural；sky/HUD passthrough。
+
+### 4. Round330最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.452e-7/max9.0441e-5；rhw约9.894e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK。
+- **present report-only final**（target PASS后一次；未选参）：RGB
+  **MAE0.006311648/255、max_abs67、diff57,615(0.694625%)、PSNR60.856067dB、
+  alpha-only0**。R3290.006508488/.694589%/60.236921。
+- 阶段2：batch22230funcs2verified/28partial(32tests),22335/17/18(29tests；EA扩展
+  0x493490..0x549D80)→**+19 verified/+46 partial**；inventory **3441 verified/2177
+  untouched/751 out_of_scope**；纯partial802；`cargo test --workspace` **2595 passed**；
+  本轮新模块61个数值测试；engine/assets/gfx clippy无hard error。

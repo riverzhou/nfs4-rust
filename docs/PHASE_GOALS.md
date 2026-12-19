@@ -97,10 +97,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，3422 个 `verified`，2196 个 `untouched`；很多 category 仍是
+  `out_of_scope`，3441 个 `verified`，2177 个 `untouched`；很多 category 仍是
   unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **3422** 个
-  verified 函数 + 756 条纯 partial 记录；2196 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **3441** 个
+  verified 函数 + 802 条纯 partial 记录；2177 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”；partial 不计入 verified。
 - 任务顺序：
   1. 先把全量函数分成 lib/thunk（不作游戏对齐）、有明确语义、候选待读三档；
@@ -321,13 +321,14 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    `+80/+81 roof_zone`、`+82/+83 surface_id`（inferred，证据见 memory_symbols.yaml layouts.VRoad）；
    `dump_vroad_tail.py` 27/27 invariants，extract 现为 **269 artifacts / 7,349,103 B**。
    剩余 RacerInfo `0x24/0x30` 与 CameraPose 188/400 B 未命名区间保持 UNKNOWN 并导出原始 BIN，不能瞎命名。
+   **Round330**：新增 tracked `dump_racer_unknowns.py`，Racer 0xAD4 unknown区量化：2605/2772 B(93.98%)未定义(19 gaps)，NFS4RUC1 `racer_unknown.bin` 20,872B SHA79ecb64f…；651 aligned words分类(347全0/26恒定非0/10 by racer/268随dump变)不当padding；新证0x580..0x5A8十callback ptr32表(8个未命名target恒定，仅候选)；baseline126叶字段审计（key37未名、alpha阈值UNKNOWN）。仍缺非零模拟轴/AI/raw heap语义。
 3. **P1-input**：静止快照全链路已解析；下一步需有非零转向/油门/刹车的新同帧 dump
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**3422 verified /
-   2196 untouched / 751 out_of_scope**；Round 329 两批 batch220 8 + batch221 14
-   = **+22 verified / +66 partial**；此前批次 verified 仍计入）；继续逐批升级。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**3441 verified /
+   2177 untouched / 751 out_of_scope**；Round 330 两批 batch222 2 + batch223 17
+   = **+19 verified / +46 partial**；此前批次 verified 仍计入）；继续逐批升级。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -356,7 +357,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    继续对齐天空几何/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
-   与台账 status 一致）；当前通过（3422 verified / 2196 untouched / 751 out_of_scope）。
+   与台账 status 一致）；当前通过（3441 verified / 2177 untouched / 751 out_of_scope）。
 9. **P4-engine**：Round 307 主点 → … → Round316 marking闭式 → Round317全帧口径/颜色 → **Round318 actual scene/sky/HUD/顶点色**：
    - **actual scene draw-set**：旧`dist<200 && is_backdrop`无journal依据，actual跳过11个TRB batches(8.3..153m)；删后TRB1..4恢复（top数104/92/88/84），
      actual scene vs journal **both25401/eonly0/jonly0/neither7239 agreement1.0**，z mean1.186893e-6/max.0034456，rhw1.485e-6/.004307；
@@ -473,17 +474,32 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
      修复前后本轮主要降：tex171/172→0、max96→67；INF2/staticUV大降保持。下一轮需重跑class看新分布。
    - **Round329 other negative**：rival ±1量化无单一floor/round/gamma公式；within-car mostly FCE tri ascending(~.99 Spearman)但28 descents/part transitions不可简单sort→RIVAL_MAIN_DRAW_ORDER/206 UV快照partial保留。FNC1 alpha ref=.35 vs baseline data不足，两端点非正解→UNKNOWN无阈值调参；tex1低幅均匀差sampler/8-bit rounding。HUD start/underlay全scene pass-through。
    - **Round329 p2**：batch22046funcs8verified/38partial(7tests),22142/14/28(36tests)→+22 verified/+66 partial；inventory **3422 verified/2196 untouched/751 out_of_scope**；purepartial756；tests2534。
+   - **Round330 stage1 Racer UNKNOWN量化**：Racer 0xAD4 39字段167/2772B(6.02%)覆盖，2605B/racer(93.98%)未定义19gaps，8 racer 20,840B；新tracked工具 `tools/memory_recon/dump_racer_unknowns.py`→NFS4RUC1 `racer_unknown.bin` 20,872B SHA79ecb64f…；651 aligned unknown word (2604B)+1 unaligned：347 words全0、26恒定非0、10 by racer、**268随dump变化(1072B)**→不能把全0当padding。
+     新发现0x580..0x5A8十函数指针表：sub_4451C0写默认target，sub_445560/sub_445C30注册入调度器；8个未命名offset 0x580/58C/590/594/598/59C/5A0/5A4 target恒定(40/40样本)；只标候选不写YAML。baseline126叶字段审计全消费；19 states中18可映射state名表、key37无名；缺36/64/67/75/76；alpha阈值仍UNKNOWN。coverage unchanged private_remaining540,276,568/mapped9,945,088；manifest269/7,349,103B。
+   - **Round330 IGAT tex113 alpha-test**：slot113 alpha仅0/255、50.5%alpha0；track.rs alpha_test前缀名单与lib.rs prop_alpha(state36)名单原均不含IGAT（只改track无效）。两份都加IGAT→tex113 MAE11.097→6.587、signed−7.78/−7.00/−10.54→−1.96/−1.69/−2.86；actual present MAE0.0065085→**0.006311648**/PSNR60.237→**60.856067**/diff57615(.694625%)/max67。
+   - **Round330 residual诊断（R329 final）**：rival46.89%总误差(abs.00305 unchanged; slot20930.82、2104.80、2113.74、2163.22；draws6283/6501/6350/6451)；tex10712.82%(MAE3.45)、tex1 8.96%(1193 7.59%)、tex1137.44%(→IGAT修)、HUDmain5.34%(underlay tex1/SHDD)、staticUV4.34%(OVR1/SHDD/GRB1尾)、tex11 3.55%、sky2.72%(cloud2.64)、HUDstart1.72%、tex7 1.19%、tex125.75%、mirror.33%。
+   - **Round330 negative**：rival ±1无简单可证舍入/顺序推广；tex113余6.59疑alpha边缘filter/threshold无journal依据；tex1 11,854diff中11,754只差1，多为G+1(alpha128半透明MARK blend/8bit rounding)，max18、>3仅68 →无ROP反编译证据不改；FNC1 alpha阈值仍UNKNOWN；sky/HUD passthrough。
+   - **Round330 final present**：target PASS后一次report-only：**RGB MAE0.006311648/255、max_abs67、diff57,615(0.694625%)、PSNR60.856067dB、alpha-only0**（R3290.006508488/.694589%/60.236921）。
+   - **Round330 p2**：batch22230funcs2verified/28partial(32tests),22335/17/18(29tests；EA扩展0x493490..0x549D80)→+19 verified/+46 partial；inventory **3441 verified/2177 untouched/751 out_of_scope**；purepartial802；tests2595。
 10. **P5-reference**：前四阶段过门后才开始。
 
 ### 当前状态（本轮重设时）
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` **269 artifacts / 7,349,103 B**（coverage、二级对象 BIN、AgentBlock、RNG、输入链路+menu/ring、41 TEB32/线程栈、object_refs 跨对象图/UNKNOWN gaps、**vroad 1087×84B byte-exact / 20 invariants + VRoad 尾部 28B 字段语义 / 27 invariants**）；CameraPose 尾 17 字段 + RacerInfo roster_flags 入 golden（25 tests，两个 `dump_state --check` 通过）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory：**3422 verified / 2196 untouched / 751 out_of_scope**；台账另含 756 条纯 partial 记录（不计入 verified）。Round329 两个新模块新增 **22 verified / 66 partial**：`retail_align_batch220` 8/38、`221` 14/28（此前批次 verified 仍计入）；工作区 `cargo test --workspace` **2534 passed / 0 failed**；本轮新模块43个数值测试；多数函数仍 untouched/unknown |
+| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` **269 artifacts / 7,349,103 B**（coverage、二级对象 BIN、AgentBlock、RNG、输入链路+menu/ring、41 TEB32/线程栈、object_refs 跨对象图/UNKNOWN gaps、**vroad 1087×84B byte-exact / 20 invariants + VRoad 尾部 28B 字段语义 / 27 invariants**）；CameraPose 尾 17 字段 + RacerInfo roster_flags 入 golden（25 tests，两个 `dump_state --check` 通过）；已采 `inputlive2` 非零键盘 flags 样本；**Round330 Racer 0xAD4 UNKNOWN 区量化**：39字段仅盖167/2772B(6.02%)，2605B/racer(93.98%)未定义(19 gaps)，导出 `racer_unknown.bin` NFS4RUC1 20,872B SHA79ecb64f…；651 aligned word分类(347全0/26恒定非0/10 by racer/268随dump变)=未当padding；新证0x580..0x5A8十callback ptr32表(8个未命名 target恒定)；baseline126叶字段审计 key37未名、alpha阈值未知；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory：**3441 verified / 2177 untouched / 751 out_of_scope**；台账另含 802 条纯 partial 记录（不计入 verified）。Round330 两个新模块新增 **19 verified / 46 partial**：`retail_align_batch222` 2/28、`223` 17/18（此前批次 verified 仍计入）；工作区 `cargo test --workspace` **2595 passed / 0 failed**；本轮新模块61个数值测试；多数函数仍 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
-| 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round329：**tex171实际draw修复**：R328只过滤clipped dump负面积，GPU actual仍画raw127→SSMX；本轮把tr129/130正面积winding过滤移进CPU clip阶段`clipped_indices`（actual与dump同用），mapping仍raw126→129 SSBK、raw127→130 SSMX。tex171/172 present MAE均0（208/179px）；global MAE0.007194131→**0.006508488**/diff57612(0.694589%)/PSNR60.236921/max67。**mip**: retail_mip_levels仅宽高都>64才生成mip，64² IGAT/SSMX单层；journal无LOD bias/mip filter state未改。rival residual多数±1 quantization；main group far→near但组内28 descents/part transitions无简单FCE字段公式→order/206 UV快照仍partial；FNC1 alpha阈值数据不足UNKNOWN；HUD interpolation pass-through无自身bug。**present report-only final**：MAE **0.006508488**/max67,diff57,612(0.694589%),PSNR60.236921dB,alpha0。全帧仍partial，阶段5关闭 |
+| 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round330：**IGAT tex113 alpha-test**：slot113 alpha only0/255、50.5% alpha0；track.rs alpha_test前缀表与lib.rs prop_alpha(state36)两份名单都加IGAT，tex113 MAE11.097→6.587(signed−7.78/−7.00/−10.54→−1.96/−1.69/−2.86)；global MAE0.006508488→**0.006311648**/PSNR60.856/diff57615(.694625%)/max67。rival/Tex1/C1剩余无新可证；rival多数±1量化(无floor/round/gamma/structure)，order/206 UV快照partial保留；tex1低幅G+1 blend/sampler rounding；FNC1 alpha阈值数据不足UNKNOWN；其余staticUV/sky/HUD为scene透传，小。**present report-only final**：MAE **0.006311648**/max67,diff57,615(0.694625%),PSNR60.856067dB,alpha0。全帧仍partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 330 本轮增量（2026-12-19）
+
+- **阶段 1**：Racer 0xAD4 UNKNOWN 区量化（2605B/racer=93.98%未定义，racer_unknown.bin 20,872B，651 word跨dump统计；新callback表；baseline126叶字段审计）；新增 tracked `tools/memory_recon/dump_racer_unknowns.py`。
+- **阶段 2**：`retail_align_batch222..223` **+19 verified / +46 partial**；inventory **3441 verified /2177 untouched/751 out_of_scope**；纯partial802；`cargo test --workspace` **2595 passed**；本轮新模块61个数值测试。
+- **阶段 3**：policy通过（3441 verified）；无参考图/MAE/SSIM调参；present after仅report-only。
+- **阶段 4**：IGAT tex113 alpha-test（两份名单+IGAT）MAE11.097→6.587；present report-only **MAE0.006311648/0.694625%/PSNR60.856067/max67**（R3290.006508488/.694589%/60.236921），仍0.69%差→**阶段4 partial，阶段5关闭**。
+- **阶段 5**：**未开始**。
 
 ### Round 329 本轮增量（2026-12-19）
 
@@ -655,7 +671,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 329 的当前交接与继续入口见 [HANDOFF_2026-12-19_ROUND329.md](HANDOFF_2026-12-19_ROUND329.md)；
+Round 330 的当前交接与继续入口见 [HANDOFF_2026-12-19_ROUND330.md](HANDOFF_2026-12-19_ROUND330.md)；
+Round 329 见 [HANDOFF_2026-12-19_ROUND329.md](HANDOFF_2026-12-19_ROUND329.md)；
 Round 328 见 [HANDOFF_2026-12-19_ROUND328.md](HANDOFF_2026-12-19_ROUND328.md)；
 Round 327 见 [HANDOFF_2026-12-19_ROUND327.md](HANDOFF_2026-12-19_ROUND327.md)；
 Round 326 见 [HANDOFF_2026-12-19_ROUND326.md](HANDOFF_2026-12-19_ROUND326.md)；

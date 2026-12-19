@@ -943,8 +943,12 @@ fn flush_batches(
             || name.starts_with("HZ");
         // Cut-out props (lamp posts, fences, signs, flags) carry a binary alpha
         // channel; without the test they render as opaque black slabs.
+        // Round 330: IGAT is a binary-alpha (0/255) cutout sign sheet like
+        // FNC1/str boards; without alpha-test its 50.5% alpha=0 texels are
+        // drawn opaque-black, making the IGAT pixels darker (journal top
+        // draws 1642/1645, signed -7.78/-7.00/-10.54, MAE 11.1).
         let alpha_test = is_foliage(name)
-            || ["STR", "LMP", "FNC", "SGN", "FLG", "PLT", "BAN"]
+            || ["STR", "LMP", "FNC", "SGN", "FLG", "PLT", "BAN", "IGAT"]
                 .iter()
                 .any(|p| name.starts_with(p));
         if indices.is_empty() {

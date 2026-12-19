@@ -1415,6 +1415,13 @@ layouts:
         confidence: verified
         evidence: "same sub_40E340 lines58-64 local-angular-velocity vector (third component, handling_frame_forward); slot +0x448 (1096) rotated into angular_velocity.z. Writer sub_44DC60:28-38. pairfinal racer1=0.00694; racer2=-0.00014; racer3=0.00532."
 
+      - name: previous_lateral_offset
+        offset: 0x1A0
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4F63D0 (called from sub_4F64E0 velocity_update_function) lines 24-35 computes diff = racer.position(+8/+0C/+10) - VRoad[racer.road_node].refpoint(3 floats), calls sub_5470C0(diff, VRoad right or racer right vector) and stores result at v11[104]=racer+416=0x1A0; sub_4F4590:39 also writes float[104] as *v14 during road-frame init. sub_448680:19 reads *(float*)(a1+416) and calls sub_41CCE0(road_node, value) to compute a lane index at reset, so this is a cached/previous lateral offset in metres. pairfinal racers [−2.393888,1.519334,−2.461003,1.473576,−2.540210,1.540209,−2.627984,1.773601], signs alternate like lateral_offset (0x818) but differ (previous tick/cached). Confidence inferred: writer formula/reader exact, exact vector/sign convention not disambiguated."
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

@@ -1477,3 +1477,30 @@ per-racer 2、**varies 89**，unaligned 4 B）。两份 golden 再生并通过 `
 refresh **269 artifacts / 7,424,410 B**（state +2753 B）；余额 BIN
 `build/recon/agent_round354/racer_remaining_unknown.bin`（NFS4RUC2，14,240 B，
 SHA 71407e20…），报告 `build/recon/agent_round354/stage1_progress_report.md`。
+
+## 阶段 1：Racer previous_lateral_offset（0x1A0，Round 355）
+
+从 Round354 后 Racer 剩余 UNKNOWN 的 0x1A0..0x1D4 段落 **1 个 f32 = 4 B/racer**，
+**inferred**：
+
+- `0x1A0 previous_lateral_offset f32`：`sub_4F63D0`（由 `sub_4F64E0`
+  velocity_update_function 调用）lines24-35 计算
+  `diff = racer.position(+0x08/+0x0C/+0x10) - VRoad[road_node].refpoint`，调
+  `sub_5470C0(diff, VRoad right/racer right vector)` 的 dot，将结果存
+  `v11[104]` = racer+416 = **0x1A0**；`sub_4F4590:39` 初始化路径同样写
+  `v15[104]=*v14`。reader `sub_448680:19` 取 `*(float*)(a1+416)` 调用
+  `sub_41CCE0(road_node,value)` 计算 lane index；即缓存/上一 tick 的横向偏移
+  （m）。pairfinal racers `[-2.393888,1.519334,-2.461003,1.473576,-2.540210,
+  1.540209,-2.627984,1.773601]`，符号与 lateral_offset(0x818) 一致但数值不同
+  （cached）。confidence inferred：writer 公式/reader 精确，具体 vector/sign
+  约定未用 IDA 再消歧（0x1A0 非 0x818 same-tick lateral_offset）。
+
+覆盖变化：Racer fields 188→**189**，covered 996→**1000 B/racer（36.08%）**，
+unknown 1776→**1772 B/racer（63.92%）**，gaps 仍 **27**（0x1A0..0x1D4 缩成
+0x1A4..0x1D4 48 B），aligned words 443→**442**（zero 341、constant-nonzero 11、
+per-racer 2、**varies 88**，unaligned 4 B）。两份 golden 再生并通过 `--check`；
+`cargo test -p nfs4-memory` **50 passed**；新增
+`tools/memory_recon/test_racer_previous_lateral_offset_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,424,851 B**（state +441 B）；余额 BIN
+`build/recon/agent_round355/racer_remaining_unknown.bin`（NFS4RUC2，14,208 B，
+SHA 1c18932b…），报告 `build/recon/agent_round355/stage1_progress_report.md`。

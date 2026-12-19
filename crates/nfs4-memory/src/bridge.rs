@@ -1230,6 +1230,33 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_previous_lateral_offset_matches_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let want = [
+            -2.393_887_996_673_584,
+            1.519_333_958_625_793_5,
+            -2.461_002_588_272_094_7,
+            1.473_575_711_250_305_2,
+            -2.540_210_485_458_374,
+            1.540_208_816_528_320_3,
+            -2.627_983_570_098_877,
+            1.773_601_293_563_842_8,
+        ];
+        for (r, w) in racers.iter().zip(want) {
+            assert!((r["previous_lateral_offset"].as_f64().unwrap() - w).abs() < 1e-9);
+            assert_eq!(
+                r["previous_lateral_offset"]
+                    .as_f64()
+                    .unwrap()
+                    .is_sign_negative(),
+                r["lateral_offset"].as_f64().unwrap().is_sign_negative()
+            );
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

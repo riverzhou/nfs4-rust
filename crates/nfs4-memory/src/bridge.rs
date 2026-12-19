@@ -768,6 +768,42 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_local_road_normal_and_orientation_state_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let r0 = &racers[0];
+        let normal = r0["local_road_normal"].as_array().unwrap();
+        let want = [
+            -3.725_290_298_461_914e-9,
+            0.999_919_176_101_684_6,
+            -3.819_912_672_042_847e-5,
+        ];
+        for (i, w) in want.iter().enumerate() {
+            assert!((normal[i].as_f64().unwrap() - *w).abs() < 1e-9, "index {i}");
+        }
+        for r in &racers {
+            assert_eq!(r["local_road_normal"].as_array().unwrap().len(), 3);
+            assert!(r["orientation_renorm_timer"].is_u64());
+            assert!(r["orientation_accumulator"].is_f64());
+        }
+        assert_eq!(r0["orientation_renorm_timer"].as_u64(), Some(0));
+        assert_eq!(r0["orientation_accumulator"].as_f64(), Some(0.0));
+        assert_eq!(racers[1]["orientation_renorm_timer"].as_u64(), Some(213));
+        assert!(
+            (racers[1]["orientation_accumulator"].as_f64().unwrap() - 0.025_890_797_376_632_69)
+                .abs()
+                < 1e-9
+        );
+        assert_eq!(racers[7]["orientation_renorm_timer"].as_u64(), Some(215));
+        assert!(
+            (racers[7]["orientation_accumulator"].as_f64().unwrap() - 0.019_858_742_132_782_936)
+                .abs()
+                < 1e-9
+        );
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

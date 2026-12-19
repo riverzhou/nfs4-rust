@@ -941,3 +941,38 @@ Round335 后 Racer 剩余 UNKNOWN 中落 **13 个字段 = 52 B/racer**，全部 
 refresh **269 artifacts / 7,369,586 B**（state +4492 B）；余额 BIN
 `build/recon/agent_round336/racer_remaining_unknown.bin`（NFS4RUC2，19,016 B，
 SHA b22ae483…），报告 `build/recon/agent_round336/stage1_progress_report.md`。
+
+## 阶段 1：Racer local_road_normal + orientation renormalization state（0x7C..0x8C，Round 337）
+
+Round336 后 Racer 剩余 UNKNOWN 的 0x7C..0x90 动态簇落 **3 个字段 = 17 B/racer**，
+全部 **verified**：
+
+- `0x7C local_road_normal f32x3`：`sub_4F3640`（`sub_4F6EF0`/
+  orientation_update_function 末尾调用）用 `sub_5470C0` 做点积；IDA disasm
+  0x4F3653..0x4F3698 确认 EAX=racer+0x34 right、+0x40 up、+0x4C forward，
+  EDX=racer+0xB0 road_frame_normal，结果存 +0x7C/+0x80/+0x84。即 road normal
+  在 Racer right/up/forward 局部坐标中的 3 个分量。`sub_4F4590:54-56` 初始化为
+  (0,1,0)；reader：`sub_4F36B0:41-43` 取 abs 分量做 hull/cull 判定，
+  `sub_4F60A0:43` 测 +0x80 > 0.75，`sub_50BA00:16` 测 +0x80 <0.9 并用
+  flt_59E2C7 缩放 +0x80。pairfinal racer0=(-3.72529e-9,0.99991918,-3.81991e-5)；
+  8/8 tester 校验 local_road_normal == (dot(right,normal), dot(up,normal),
+  dot(forward,normal))。
+- `0x88 orientation_renorm_timer u8`：`sub_4F48D0` 初始置 0；`sub_4F6EF0`
+  （64 from sub_4F7020 / 32 from sub_4F7000）在 `racer+0x8C > 0.03125` 或
+  `--*(BYTE*)(racer+136)==0` 时调用 sub_5076B0、置 byte136=n（32/64）并把
+  0x8C 清 0；是周期性 orientation 重归一化倒计时（初始 0 经 pre-decrement 为
+  255，pairfinal racer0=0、racer1=213、racer7=215）。同 dword 的 0x89..0x8B
+  未被引用，保持 UNKNOWN。
+- `0x8C orientation_accumulator f32`：`sub_4F6DD0:23` `*a5 += |a2|+|a3|+|a4|`；
+  `sub_4F6EF0` 传 v7+35（float* ⇒ byte0x8C）并在 > dbl_59A58D（0.03125）时
+  清零重归一化；pairfinal racer0=0.0、racer1=0.0258908、racer7=0.0198587。
+
+覆盖变化：Racer fields 73→**76**，covered 399→**416 B/racer**，unknown
+2373→**2356 B/racer（84.99%）**，gaps 仍 **23**（0x7C..0x90 缩成 0x89..0x8C
+3 B），aligned unknown words 593→**588**（zero 347、constant-nonzero 17、
+per-racer 10、**varies 214**，unaligned 4 B = 0x44F + 0x89..0x8C）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **32 passed**；
+新增 `tools/memory_recon/test_racer_local_road_normal_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,371,454 B**（state +1868 B）；余额 BIN
+`build/recon/agent_round337/racer_remaining_unknown.bin`（NFS4RUC2，18,880 B，
+SHA d65d8cf3…），报告 `build/recon/agent_round337/stage1_progress_report.md`。

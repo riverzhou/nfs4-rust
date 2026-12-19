@@ -848,7 +848,14 @@
           8.301919937133789,
           65.01934814453125
         ],
+        "local_road_normal": [
+          0.0,
+          1.0,
+          0.0
+        ],
         "mass": 1625.0,
+        "orientation_accumulator": 0.0,
+        "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
         "player_index": 0,
@@ -987,7 +994,14 @@
           6.613920211791992,
           52.90006637573242
         ],
+        "local_road_normal": [
+          0.0,
+          1.0,
+          0.0
+        ],
         "mass": 1625.0,
+        "orientation_accumulator": 0.0,
+        "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
         "player_index": -1,
@@ -1126,7 +1140,14 @@
           4.935722351074219,
           48.83525466918945
         ],
+        "local_road_normal": [
+          0.0,
+          1.0,
+          0.0
+        ],
         "mass": 1350.0,
+        "orientation_accumulator": 0.0,
+        "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
         "player_index": -1,
@@ -1265,7 +1286,14 @@
           3.527941942214966,
           36.68711471557617
         ],
+        "local_road_normal": [
+          0.0,
+          1.0,
+          0.0
+        ],
         "mass": 1500.0,
+        "orientation_accumulator": 0.0,
+        "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
         "player_index": -1,
@@ -1404,7 +1432,14 @@
           2.4589011669158936,
           32.538604736328125
         ],
+        "local_road_normal": [
+          0.0,
+          1.0,
+          0.0
+        ],
         "mass": 1795.0,
+        "orientation_accumulator": 0.0,
+        "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
         "player_index": -1,
@@ -1543,7 +1578,14 @@
           1.60495924949646,
           20.188810348510742
         ],
+        "local_road_normal": [
+          0.0,
+          1.0,
+          0.0
+        ],
         "mass": 1690.0,
+        "orientation_accumulator": 0.0,
+        "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
         "player_index": -1,
@@ -1682,7 +1724,14 @@
           1.0180160999298096,
           15.677414894104004
         ],
+        "local_road_normal": [
+          0.0,
+          1.0,
+          0.0
+        ],
         "mass": 1690.0,
+        "orientation_accumulator": 0.0,
+        "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
         "player_index": -1,
@@ -1821,7 +1870,14 @@
           0.6890605688095093,
           2.569878339767456
         ],
+        "local_road_normal": [
+          0.0,
+          1.0,
+          0.0
+        ],
         "mass": 1795.0,
+        "orientation_accumulator": 0.0,
+        "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
         "physics_state_update_function": 5251952,
         "player_index": -1,

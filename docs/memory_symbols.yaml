@@ -506,6 +506,27 @@ layouts:
         confidence: verified
         evidence: "sub_4F4A20 writes a1+120 = 1.0 / a1+108 (inertia_zz); pairfinal racer0=0.0013226883 = 1/756.0360 (0x6C*0x78=1 within float rounding); same inertia-tensor diagonal formula as inverse_inertia_yy"
 
+      - name: local_road_normal
+        offset: 0x7C
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_4F3640 (called at the end of sub_4F6EF0/orientation_update_function) computes dot products via sub_5470C0 (a1[2]*a2[2]+a1[1]*a2[1]+*a1*  *a2): IDA disasm at 0x4F3653..0x4F3698 sets EAX=racer+0x34 right, +0x40 up, +0x4C forward with EDX=racer+0xB0 road_frame_normal and stores the three results at racer+0x7C/+0x80/+0x84; sub_4F4590:54-56 initializes (0,1,0); readers sub_4F36B0:41-43 take abs of these components for its hull/cull check, sub_4F60A0:43 tests +0x80 > 0.75, sub_50BA00:16 tests +0x80 < 0.9 and scales it by flt_59E2C7; pairfinal racer0=(-3.7252903e-9,0.99991918,-3.8199127e-5), i.e. the road normal expressed in the Racer right/up/forward frame"
+
+      - name: orientation_renorm_timer
+        offset: 0x88
+        type: u8
+        phase: race
+        confidence: verified
+        evidence: "sub_4F48D0 sets *(BYTE*)(racer+136)=0; sub_4F6EF0/orientation_update_function receives 64 from sub_4F7020 or 32 from sub_4F7000: if accumulator racer+0x8C > 0.03125 OR (--*(BYTE*)(racer+136)==0) it calls sub_5076B0, sets byte136=n (32/64) and accumulator=0; this byte is a countdown to periodic orientation renormalization (from init 0 the pre-decrement wraps to 255, so later snapshots show 213/215); pairfinal racer0=0, racer1=213, racer7=215; bytes 0x89..0x8B are not referenced and remain UNKNOWN"
+
+      - name: orientation_accumulator
+        offset: 0x8C
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F6DD0 line23 does *a5 = *a5 + (|a2|+|a3|+|a4|); sub_4F6EF0 calls sub_4F6DD0(v6, vx*1/64, vy*1/64, vz*1/64, v7+35) where v7 is float* Racer so v7+35 = racer+0x8C; sub_4F6EF0 then tests racer+0x8C > dbl_59A58D (0.03125) and resets it to 0.0 together with the timer when renormalizing; pairfinal racer0=0.0, racer1=0.025891 (nonzero), 5 dump×8 values vary"
+
       - name: body_extent_x
         offset: 0x90
         type: f32

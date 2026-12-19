@@ -4284,3 +4284,47 @@ active/armed；Round16/130起继续自动推进。
   **+33 verified/+37 partial**；inventory **3765 verified/1853 untouched/751
   out_of_scope**；纯partial956；`cargo test --workspace` **2989 passed**；
   本轮新模块66个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。
+
+## Round 337：Racer local_road_normal/orientation timer；HUD builder静态定位失败；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer local_road_normal + orientation timer/accumulator verified
+
+- 新增 `0x7C local_road_normal` f32x3、`0x88 orientation_renorm_timer` u8、
+  `0x8C orientation_accumulator` f32（17B/racer）。
+- 证据：sub_4F3640（sub_4F6EF0 orientation update末尾调用；IDA 0x4F3653..0x4F3698
+  EAX=racer+0x34/+0x40/+0x4C、EDX=racer+0xB0 road_frame_normal）用sub_5470C0点积
+  写+0x7C/+80/+84=road normal在right/up/forward局部分量；sub_4F4590 init(0,1,0)；
+  readers sub_4F36B0:41-43、4F60A0:43(>0.75)、50BA00:16(<0.9)，8/8点积校验。
+- 0x88：sub_4F48D0 init0；sub_4F6EF0在acc>.03125或--*(BYTE*)(racer+136)==0时调
+  sub_5076B0、置byte136=64(4F7020)/32(4F7000)并清0x8C（pre-decrement0→255；
+  pairfinal racer0=0,racer1=213,racer7=215）；0x89..8B仍UNKNOWN。
+  0x8C：sub_4F6DD0:23 *a5+=|a2|+|a3|+|a4|；sub_4F6EF0传v7+35=racer+0x8C，>.03125清0。
+- fields73→76，covered399→416/2772B(15.01%)，unknown2373→2356B/racer(84.99%)，
+  total18848；gaps23；aligned593→588(347/17/10/214)+4B unaligned(0x44F+0x89..8C)；
+  new test_racer_local_road_normal_fields.py；memory32；7文件16 tests OK；
+  extract269 artifacts/7,371,454B；dump_state --check OK。
+
+### 2. Round337 HUD builder 静态定位失败
+
+- hud98.qfs(0x5996b3)唯一xref sub_4CE9B0 loader；hud%d.pos(0x59972e)唯一xref
+  sub_4D0310 loader→flt_7CB0BC；sub_4CEF10→sub_519890 layout非quad draw。
+- HUD range4CE/4D百余函数筛~20候选主要timing/race逻辑；无引用heap0x1003fc00的符号/
+  表（heap MEM_PRIVATE无静态xref）；需live hardware write watchpoint/hook THRASH
+  Draw取writer EIP/backtrace后IDA；无源码改动，snapshot仍唯一partial。
+
+### 3. Round337最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 7文件16 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。
+- 阶段2：batch23640funcs6verified/34partial(16tests;EA0x513E80..0x57CCA0含
+  StartAddress/__InitAccessH__0),23743/23/20(40tests;EA0x51C5F0..0x576E60) →
+  **+29 verified/+54 partial**；inventory **3794 verified/1824 untouched/751
+  out_of_scope**；纯partial1010；`cargo test --workspace` **3046 passed**；
+  本轮新模块56个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。

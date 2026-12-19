@@ -953,6 +953,18 @@
 | `sub_4E58F0` | unlink双向链节点a2：头尾更新、邻居prev/next更新、count−−、dirty=1 | `retail_state_ops49.rs::sub_4e58f0` + `list_unlink_and_saturated_sums_match_decompile` | 删除中节点2→count2,dirty1,node1.next=3,node3.prev=1；删head1→head2,node2.prev0 | verified |
 | `sub_57B290` | a1对signed16饱和相加写u16 | `retail_state_ops49.rs::sub_57b290` + 同上测试 | 30000+30000→32767；−30000−30000→0x8000；1+2→3 | verified |
 | `sub_57B0B0` | 同饱和和^0x8000后取高字节 | `retail_state_ops49.rs::sub_57b0b0` + 同上测试 | 三组输出[FF,00,80] | verified |
+| `sub_487AA0` | b0|=1, b1|=0x81；若两flag非0→b0&=~1,b1&=0x7E；返回0 | `retail_state_ops50.rs::sub_487aa0` + `flags_bounds_and_cross_product_match_decompile` | 无flag→(0x11,0xA1)；两flag→(0x10,0x20) | verified |
+| `sub_48A830` | word100<word98→word98=word100；result=i16(w96)+i16(w98)−1；i16(w100)>result→word98=word100−word96+1并返回它 | `retail_state_ops50.rs::sub_48a830` + 同上测试 | w100=10/98=5/96=3→ret8,word98=8；5/5/10→ret14,98保持5 | verified |
+| `sub_439F10` | (a2f8−b8)*(a1x−b0) < (a1z−b8)*(a2f0−b0)→8否则2 | `retail_state_ops50.rs::sub_439f10` + 同上测试 | 左25<右50→8；改a1z6→左25<10假→2 | verified |
+| `sub_41B0A0` | out=target_pos−self_pos；f2088=target_f2072 | `retail_state_ops50.rs::sub_41b0a0` + `vectors_packet_and_selector_match_decompile` | target(4,6,9)−self(1,2,3)→(3,4,6)；f55 | verified |
+| `sub_41B1D0` | 行pos三项减self字段8/12/16→out | `retail_state_ops50.rs::sub_41b1d0` + 同上测试 | 同向量→(3,4,6) | verified |
+| `sub_41B250` | 同41B1D0另一地址副本 | `retail_state_ops50.rs::sub_41b250` + 同上测试 | →(3,4,6) | verified |
+| `sub_407B10` | 20B事件包：byte0=a2,1=0,word2=a6,word4=a7,byte6=a8,dword8=a4,12=a3,16=a5 | `retail_state_ops50.rs::sub_407b10` + 同上测试 | 前7字节及三dword逐偏移断言 | verified |
+| `sub_4721B0` | 与510AB0相同的pair选择；a3可能写入a4 | `retail_state_ops50.rs::sub_4721b0` + 同上测试 | (1,7,2,3)→[1,3],a3=2；a4=0→[1,2] | verified |
+| `sub_471F90` | 弹出head.next；head空→0；next空→head=0返回0；否则head=next返回next | `retail_state_ops50.rs::sub_471f90` + `list_pop_pool_table_and_index_pop_match_decompile` | next[0,2,0]：head1→2；再→0,head0 | verified |
+| `sub_407F30` | 3步：v1=seed*state;state=u16(v1);out[39i+12]=((30*((v1&FFFF00)>>8))>>16<<6)+320+time；out0=2 | `retail_state_ops50.rs::sub_407f30` + 同上测试 | seed3/state5→state135,last135,out0=2,out12/51/90=1320 | verified |
+| `sub_409FE0` | 从head沿next走a1−1次；中途0→0；否则head=next[v3],next[v3]=0，返回旧head | `retail_state_ops50.rs::sub_409fe0` + 同上测试 | head1,a1=2,next1=2,next2=3→ret1,head3,next2=0；a1=5→0 | verified |
+| `sub_40A0C0` | 固定池pop：非空→out0,1=node0,1；head=node2；node2=free_head；free_head=idx；返回1；空→0/0/0 | `retail_state_ops50.rs::sub_40a0c0` + 同上测试 | node1=[11,22,0]→out(11,22),head0,free1,ret1；再→0 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

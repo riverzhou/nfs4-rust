@@ -927,6 +927,12 @@
 | `sub_5225D0` | count内找flags[i]==0→Some(objects[i])否则None | `retail_state_ops46.rs::sub_5225d0` + 同上测试 | flags[1]=0/obj200→Some200；只扫count1→None | verified |
 | `sub_4FE7A0` | field376*1184>1084且b1107>4→b1107=4,b1106=3；总返回a2 | `retail_state_ops46.rs::sub_4fe7a0` + 同上测试 | 10*2>15,9→(4,3),ret77；再调用不变(4,9)；20阈值不触发 | verified |
 | `sub_56BA10` | 每字节索引palette四字节项，输出前三字节到3B；返回最后byte0 | `retail_state_ops46.rs::sub_56ba10` + `palette_byte_triple_map_matches_decompile` | pal1/2→6B [11,22,33,44,55,66]，ret44；单输入ret11 | verified |
+| `sub_57A500` | period/budget公式（同57A1B0数学）：返回(result,byte18) | `retail_state_ops47.rs::sub_57a500` + `period_formula_variants_match_decompile` | y10000,a2=2→(2,0)；y8000,a2=3,hiFD,flag1→(FFFFFFFF,255) | verified |
+| `sub_57A8F0` | 同period公式另一变体 | `retail_state_ops47.rs::sub_57a8f0` + 同上测试 | y10000→(2,0) | verified |
+| `sub_57AC70` | 同period公式另一偏移变体 | `retail_state_ops47.rs::sub_57ac70` + 同上测试 | y10000→(2,0)；hiFD/flag1→(FFFFFFFF,255) | verified |
+| `sub_57B950` | 同period公式另一偏移变体 | `retail_state_ops47.rs::sub_57b950` + 同上测试 | y10000→(2,0)；hiFD/flag1→(FFFFFFFF,255) | verified |
+| `sub_57BD80` | 同period公式另一变体 | `retail_state_ops47.rs::sub_57bd80` + 同上测试 | y10000→(2,0) | verified |
+| `sub_49AA50` | flag72B3E4!=0且a1<=10，val=words[a1+2]∈[0,limit]→804*val+base+4否则0 | `retail_state_ops47.rs::sub_49aa50` + `range_index_matches_decompile` | val3,limit5,base1000→3416；flag0/a1=11/limit2/val−1→0 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

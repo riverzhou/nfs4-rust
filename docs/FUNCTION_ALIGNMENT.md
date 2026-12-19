@@ -1118,6 +1118,10 @@
 | `sub_552010` | off_5C4454非空→返回回调结果（参数化）否则0 | `retail_state_ops97.rs::sub_552010` + `optional_callbacks_and_mode_dispatch_match_decompile` | 存在/42→42；不存在→0 | verified |
 | `sub_5572B0` | v1=*(a1+12)；v1存在且*(v1+56)非空→返回回调结果否则0 | `retail_state_ops97.rs::sub_5572b0` + 同上测试 | (true,true,55)→55；(true,false)→0；(false,true)→0 | verified |
 | `sub_57CB00` | byte(16*a1+5)==3→调用dword_9E6DB0(a1,a3)，否则sub_586AB0(a2)；返回0；记录(kind,args) | `retail_state_ops97.rs::sub_57cb00` + 同上测试 | mode3→call[1,5,9]；否则→call[2,7,0]；ret0 | verified |
+| `sub_551080` | v4[0]=4,v4[2]=a2,v3初始0；调用虚表+48后返回v3；模型写args并返回回调结果 | `retail_state_ops98.rs::sub_551080` + `com_kind_wrappers_and_circuit_parse_match_decompile` | a2=55/cb77→args[4,9,55],ret77（args1保留） | verified |
+| `sub_5510B0` | 同551080但request kind=2 | `retail_state_ops98.rs::sub_5510b0` + 同上测试 | a2=55/cb77→args[2,9,55],ret77 | verified |
+| `sub_5510E0` | 同551080但request kind=0x20000 | `retail_state_ops98.rs::sub_5510e0` + 同上测试 | a2=55/cb77→args[0x20000,9,55],ret77 | verified |
+| `sub_475E90` | sscanf(field24,"CIRCUIT%d",&v2)成功→dword_68AB04=v2；恒返5 | `retail_state_ops98.rs::sub_475e90` + 同上测试 | CIRCUIT12→v12；CIRCUIT−7→v−7；NOPE→保持−7；ret5 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

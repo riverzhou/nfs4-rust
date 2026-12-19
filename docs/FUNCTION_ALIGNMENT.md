@@ -1166,6 +1166,8 @@
 | `sub_4501E0` | fopen成功→fclose后返回1；失败→0（OS结果参数化） | `retail_state_ops123.rs::sub_4501e0` + 同上测试 | true→1；false→0 | verified |
 | `sub_54DCE0` | X=(a2,a3)；ClientToScreen成功→X+offset作为最终坐标；否则保持(a2,a3)；最终坐标返回 | `retail_state_ops123.rs::sub_54dce0` + 同上测试 | (10,20)/true/offset(−5,7)→(5,27)；false→(10,20) | verified |
 | `sub_405630` | 清两块buffer(略)；i<count取table[i]：field652=0,field656=0,field664=base+12*i；返回count | `retail_state_ops124.rs::sub_405630` + `object_table_field_reinit_matches_decompile` | count2/base1000→fields[0,0,1000],[0,0,1012],第三行保持9；ret2 | verified |
+| `sub_4917A0` | 清byte_729454=0；返回rax仅部分初始化，不建模返回值（副作用） | `retail_state_ops125.rs::sub_4917a0` + `flag_clear_and_optional_global_release_match_decompile` | flag7→0 | verified（副作用；返回值未定义不建模） |
+| `sub_451EE0` | dword67EC0C非空→释放并清0；否则仍清0；返回1（memset(0,0)为空操作） | `retail_state_ops125.rs::sub_451ee0` + 同上测试 | Some11→None,ret1；None→None,ret1 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

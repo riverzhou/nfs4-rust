@@ -12,7 +12,7 @@
 > `sub_4DF4B0/4DF460` gear fallback/step、`sub_43ADC0` 相机 road_node、
 > `sub_4CA350` 雾 region 插值、`sub_4F0240/4F0260/4F0190/4F01C0/4F01E0/4F0280/4F0350`
 > 光照全局拷贝/setter、`sub_4F0080` 光照全局初始化、`sub_4F0370` 打包RGB颜色映射、
-> `sub_41D820/41D840/41D850/41E610/460950/460990/4318B0/452260/4522A0/413330`
+> `sub_41D820/41D840/41D850/41E610/460950/460990/4318B0/452260/4522A0/413420`
 > 小getter与位谓词（共20个getter，含sub_472DE0/475A70/480190/4819F0/4826E0/492550/487C50/488370/488C40/48E720）、
 > `sub_54C348/54C355` 索引表访问器、
 > `sub_5471B0/5471C0/5471E0/547200/54C7D0/54C830/54C890`
@@ -30,9 +30,9 @@
 > `sub_466A20/4DF780` 设备/活动绑定写入；dump 数值断言见 `FUNCTION_ALIGNMENT.md` 与
 > `nfs4-engine::{input,standings,projection,control,fog,camera_lookup,lighting,sky}` 测试）；
 > `out_of_scope = 751`（lib/thunk，不作游戏函数对齐）；
-> `untouched = 4285`（非 lib/thunk，待后续批次逐条处理）。
+> `untouched = 4276`（非 lib/thunk，待后续批次逐条处理）。
 > 状态解析现在只看 Markdown 表格最后一列，不再把正文中任何含 `verified`
-> 字样的行都算通过；`missing_ledger_names=[]` 证明 1333 个台账函数名都能在
+> 字样的行都算通过；`missing_ledger_names=[]` 证明 1342 个台账函数名都能在
 > 6369 函数索引中命中。台账首列按反引号函数名解析（含 `_plib_*` 等下划线前缀名称），不再只认 `sub_`/`nullsub_`，以免已对齐行被静默漏计。后续以 `docs/data/function_inventory.json` 的 summary 为准。
 
 ## 生成

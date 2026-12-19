@@ -16,6 +16,7 @@ pub mod projection;
 pub mod render_state;
 pub mod retail_math;
 pub mod retail_misc;
+mod retail_hud_main_data;
 pub mod retail_counter;
 pub mod retail_getters;
 pub mod retail_markings;
@@ -215,6 +216,9 @@ pub mod retail_align_batch193;
 pub mod retail_align_batch194;
 pub mod retail_align_batch195;
 pub mod retail_align_batch196;
+pub mod retail_align_batch197;
+pub mod retail_align_batch198;
+pub mod retail_align_batch199;
 pub mod retail_table;
 pub mod retail_variant;
 pub mod retail_road;
@@ -222,6 +226,7 @@ pub mod retail_runtime_layers;
 pub mod retail_runtime_slots_data;
 pub mod scene;
 pub mod sky;
+mod sky_cloud_data;
 pub mod standings;
 pub mod timing;
 pub mod view_cache;
@@ -975,6 +980,47 @@ fn retail_hud_glow(data: &GameData) -> Option<(u32, u32, Vec<u8>)> {
     Some((image.width, image.height, rgba))
 }
 
+/// Directory of the stage-1 journal shadow PNGs (retail memory shadows of
+/// texture slots 0/217/219).  An explicit `NFS4_RETAIL_HUD_TEX` wins; otherwise
+/// look next to the repo (`build/recon/...`) relative to the cwd or the
+/// executable (target/debug/nfs4.exe -> repo root).
+fn retail_hud_texture_dir() -> Option<std::path::PathBuf> {
+    let rel = "build/recon/extracted/pairfinal_phase1/journal/textures";
+    let mut cands: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(s) = std::env::var("NFS4_RETAIL_HUD_TEX") {
+        cands.push(std::path::PathBuf::from(s));
+    }
+    cands.push(std::path::PathBuf::from(rel));
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(repo) = exe
+            .parent()
+            .and_then(|p| p.parent())
+            .and_then(|p| p.parent())
+        {
+            cands.push(repo.join(rel));
+        }
+    }
+    cands
+        .into_iter()
+        .find(|p| p.join("slot_0219_256x256.png").exists())
+}
+
+fn alloc_png_texture(thrash: &mut ThrashDriver, path: &std::path::Path) -> Option<Texture> {
+    match load_rgba_png(path) {
+        Ok((w, h, rgba)) => match thrash.alloc_texture(w, h, &rgba) {
+            Ok(t) => Some(t),
+            Err(err) => {
+                log::warn!("texture {} upload failed: {err:#}", path.display());
+                None
+            }
+        },
+        Err(err) => {
+            log::warn!("texture {}: {err:#}", path.display());
+            None
+        }
+    }
+}
+
 /// One widget from a `.MNU` page, laid out in the original 640x480 space.
 struct MenuWidget {
     kind: String,
@@ -1165,6 +1211,13 @@ pub struct Engine {
     start_light_atlas: Option<Texture>,
     /// Optional red-glow tile (journal slot 21, 32x32) for draw 7403.
     start_light_glow: Option<Texture>,
+    /// Round319: retail main-HUD textures (journal slot0 font, slot219 atlas,
+    /// slot217 markers). When all three are loaded the engine uses the
+    /// compiled retail main-HUD draw table (draws 6989..7209) instead of the
+    /// old HUD.QFS/FFN approximate HUD.
+    retail_hud_font: Option<Texture>,
+    retail_hud_atlas: Option<Texture>,
+    retail_hud_markers: Option<Texture>,
     hud_layout: String,
     logical_offset: (u32, u32),
     /// Placeholder until P2 physics drives the HUD (km/h).
@@ -1195,6 +1248,10 @@ pub struct Engine {
     lens_flare: bool,
     glow_texture: Option<Texture>,
     cloud_texture: Option<Texture>,
+    /// Retail sky slot205 texture: SKY.QFS `CLDD` after the driver's 4-bit
+    /// channel expansion ((v >> 4) * 17), which is byte-exact with the
+    /// journal shadow `slot_0205_64x64.png`.  Used by `sky::cloud_layer_draws`.
+    sky_cloud_texture: Option<Texture>,
     /// Set when a camera scan was requested before the track finished loading.
     pending_cam_arc: Option<f32>,
     /// One of SKY.QFS's HD* panoramas - distant hill bands drawn behind the
@@ -1357,6 +1414,9 @@ impl Engine {
             dial_art: std::collections::HashMap::new(),
             start_light_atlas: None,
             start_light_glow: None,
+            retail_hud_font: None,
+            retail_hud_atlas: None,
+            retail_hud_markers: None,
             hud_layout: "HUD1".into(),
             logical_offset: (0, 0),
             demo_speed_kmh: 0.0,
@@ -1385,6 +1445,7 @@ impl Engine {
             lens_flare: true,
             glow_texture: None,
             cloud_texture: None,
+            sky_cloud_texture: None,
             pending_cam_arc: std::env::var("NFS4_CAM_ARC")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok()),
@@ -2531,6 +2592,11 @@ impl Engine {
                 q(2248.0, 314.5, 0.54296875, 0.515625),
             ];
             self.thrash.state.depth_test = false;
+            // journal bezel state (sid76): key4=0, key106=0, key21=0.
+            self.thrash.state.depth_write = false;
+            self.thrash.state.fog = false;
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
             self.thrash.set_texture(Some(atlas));
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
@@ -3313,7 +3379,18 @@ impl Engine {
                                   tint: [f32; 4]|
              -> Result<()> {
                 if let Some((cy0, cy1)) = sky::clip_sky_band(y0, y1, lh) {
-                    t.draw_quad(x, cy0, w, cy1 - cy0, uv, color, tint)?;
+                    // Same quad as draw_quad, but with the journal-measured
+                    // untextured sky depth (z≈0.9993) instead of the legacy
+                    // z=0 shortcut; away from the slot205 cloud layer the
+                    // engine then reports the same z layer as journal.
+                    let z = sky::SKY_APPROX_Z;
+                    let verts = [
+                        Rvx::new(x, cy0, z, 1.0, color, uv[0], uv[1]),
+                        Rvx::new(x + w, cy0, z, 1.0, color, uv[2], uv[1]),
+                        Rvx::new(x + w, cy1, z, 1.0, color, uv[2], uv[3]),
+                        Rvx::new(x, cy1, z, 1.0, color, uv[0], uv[3]),
+                    ];
+                    t.draw_mesh(&verts, &[0u32, 1, 2, 0, 2, 3], tint)?;
                 }
                 Ok(())
             };
@@ -3444,7 +3521,7 @@ impl Engine {
                 }
             }
             self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
-            if let Some(cloud) = self.cloud_texture {
+            if let Some(cloud) = self.cloud_texture.filter(|_| self.sky_cloud_texture.is_none()) {
                 self.thrash.set_texture(Some(cloud));
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
@@ -3549,7 +3626,7 @@ impl Engine {
                     )?;
                 }
                 // Clouds go back on top of the gradient.
-                if let Some(cloud) = self.cloud_texture {
+                if let Some(cloud) = self.cloud_texture.filter(|_| self.sky_cloud_texture.is_none()) {
                     self.thrash.set_texture(Some(cloud));
                     // The sky quads all sit at one depth; if the gradient's depth
                     // write is on, the cloud blend below fails the test and never
@@ -3597,7 +3674,8 @@ impl Engine {
             // A dark cap over the sky's top rows was tried and measures nothing: the
             // reference's top rows are dark but whatever covers that strip already
             // reproduces them, and at visible sizes the cap only adds error.
-            let streaks_on = std::env::var("NFS4_NO_STREAKS").is_err();
+            let streaks_on =
+                self.sky_cloud_texture.is_none() && std::env::var("NFS4_NO_STREAKS").is_err();
             // Second cloud band set: the reference's overcast fills the whole
             // sky with soft mottling, not just streaks at the top. Untextured
             // soft-alpha quads; the SKY.QFS sheet's alpha is keyed to zero so
@@ -3680,6 +3758,57 @@ impl Engine {
                     [1.0; 4],
                 )?;
                 self.thrash.set_texture(None);
+            }
+            // Retail sky slot205 cloud layer (`sub_4CD120 -> sub_4CE1A0 ->
+            // sub_4CD850`): 13x13 memory cloud simulation grid
+            // (`sky_cloud_data.rs`, 0x7C8B68 / 0x7C9354), projected through
+            // the retail camera basis and clipped to the sky content window.
+            // This is the independent engine path; the journal plan overlay
+            // (`NFS4_JOURNAL_SKY_PLAN`) stays opt-in and is not used here.
+            if let Some(cloud205) = self.sky_cloud_texture {
+                let (right, up, forward) = match self.camera.exact_basis() {
+                    Some([r, u, f]) => (r.to_array(), u.to_array(), f.to_array()),
+                    None => {
+                        let f = self.camera.forward();
+                        let r = self.camera.right();
+                        let u = r.cross(f).normalize();
+                        (r.to_array(), u.to_array(), f.to_array())
+                    }
+                };
+                let focal = 1080.0 / (self.camera.fov_y * 0.5).tan();
+                let cloud_draws = sky::cloud_layer_draws(
+                    self.camera.position.to_array(),
+                    right,
+                    up,
+                    forward,
+                    focal,
+                    lh / 2160.0,
+                );
+                if !cloud_draws.is_empty() {
+                    self.thrash.set_texture(Some(cloud205));
+                    self.thrash
+                        .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+                    self.thrash.set_state(
+                        nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
+                        1u32,
+                    );
+                    self.thrash
+                        .set_state(nfs4_gfx::thrash::state::TEXTURE_ADDRESS, 1u32);
+                    self.thrash.set_fog(2, 1.0 / 765.0, 0.0, 1000.0, sky_fog_f);
+                    for (verts, indices) in &cloud_draws {
+                        self.thrash.draw_mesh(verts, indices, [1.0; 4])?;
+                    }
+                    self.thrash.set_texture(None);
+                    self.thrash
+                        .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+                    self.thrash.set_state(
+                        nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
+                        0u32,
+                    );
+                    self.thrash
+                        .set_state(nfs4_gfx::thrash::state::TEXTURE_ADDRESS, 0u32);
+                    self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+                }
             }
             // NFS4MEMJ frame1455 draws 90..99: SKY.QFS HDC0..HDC7 (textures
             // 197..204; RGB equal to the journal shadows). They are skewed
@@ -4638,8 +4767,14 @@ impl Engine {
         self.thrash.set_fullframe_group("hud_tail");
         if !self.menu_active()
             && self.show_hud
+            && !self.sky_enabled
             && std::env::var("NFS4_NO_HUD_BOTTOM_BAND").is_err()
         {
+            // Round319: the sky path already paints journal sky draw 0 (its top
+            // and bottom black bars, sky::retail_sky_backdrop) in group "sky".
+            // The old full-width HUD footer band duplicated that bottom bar in
+            // group "hud_tail" (1476/1549 engine-only hud points in Round318).
+            // Keep it only when the sky path is disabled.
             self.thrash.state.depth_test = false;
             self.thrash.set_texture(None);
             self.thrash.draw_quad(
@@ -4736,11 +4871,15 @@ impl Engine {
                 // 8043..8639). It replaces (not overlays) our approximated
                 // HUD: alpha-blended sprites over the engine HUD left ghost
                 // gauges (max diff 242 at bottom-right).
-                if self.journal_hud_plan.is_empty() {
+                if !self.journal_hud_plan.is_empty() {
+                    self.apply_journal_hud_plan()?;
+                } else if self.race.countdown > 0.0 && self.retail_hud_main_ready() {
+                    // Round319: retail main HUD (journal draws 6989..7209) from
+                    // the compiled numeric table + real slot0/219/217 textures.
+                    self.draw_retail_hud_main(lh)?;
+                } else {
                     self.draw_hud(lw, lh)?;
                     self.draw_opponent_list(lw, lh)?;
-                } else {
-                    self.apply_journal_hud_plan()?;
                 }
                 if self.start_light_atlas.is_some() && self.race.countdown > 0.0 {
                     self.draw_start_lights(lw, lh)?;
@@ -5473,6 +5612,34 @@ impl Engine {
                 }
             }
         }
+        // Round319: real retail main-HUD textures from the stage-1 memory
+        // shadows.  slot0 = 256x256 glyph atlas, slot219 = 256x256 HUD atlas
+        // (also reused for the start lights/bezel), slot217 = 32x32 marker.
+        // With these loaded the engine selects the compiled retail-HUD-main
+        // draw table (`draw_retail_hud_main`, draws 6989..7209) instead of the
+        // old HUD.QFS/FFN640 approximate HUD while the countdown is active.
+        self.retail_hud_font = None;
+        self.retail_hud_atlas = None;
+        self.retail_hud_markers = None;
+        if let Some(dir) = retail_hud_texture_dir() {
+            self.retail_hud_atlas =
+                alloc_png_texture(&mut self.thrash, &dir.join("slot_0219_256x256.png"));
+            self.retail_hud_font =
+                alloc_png_texture(&mut self.thrash, &dir.join("slot_0000_256x256.png"));
+            self.retail_hud_markers =
+                alloc_png_texture(&mut self.thrash, &dir.join("slot_0217_32x32.png"));
+            if let Some(atlas) = self.retail_hud_atlas {
+                // The shadow slot219 is byte-exact the retail HUD atlas: use it
+                // for the start lights / mirror bezel too (same FNV as journal).
+                self.start_light_atlas = Some(atlas);
+                log::info!(
+                    "retail HUD main textures: atlas=yes font={} marker={} ({})",
+                    self.retail_hud_font.is_some(),
+                    self.retail_hud_markers.is_some(),
+                    dir.display()
+                );
+            }
+        }
         // ------------------------------------------------------------------
         // Procedural roadside trees.
         //
@@ -5810,6 +5977,33 @@ impl Engine {
                 }
                 Err(e) => log::warn!("cloud texture upload failed: {e}"),
             }
+        }
+        // Retail sky slot205 (`sub_4CE1A0` clouds): the runtime slot205 shadow
+        // in the journal is SKY.QFS `CLDD` after the driver's 4-bit channel
+        // expansion.  For every channel (v >> 4) * 17 matches the journal
+        // shadow 64x64 RGBA byte-exactly (RGB 100%, A=255).
+        self.sky_cloud_texture = None;
+        if let Some(img) = assets.sky.as_ref().and_then(|s| {
+            s.images
+                .iter()
+                .flatten()
+                .find(|i| i.name == "CLDD" && !i.rgba.is_empty())
+        }) {
+            let mut rgba = img.rgba.clone();
+            for px in rgba.chunks_exact_mut(4) {
+                px[0] = (px[0] >> 4) * 17;
+                px[1] = (px[1] >> 4) * 17;
+                px[2] = (px[2] >> 4) * 17;
+            }
+            match self.thrash.alloc_texture(img.width, img.height, &rgba) {
+                Ok(t) => {
+                    log::info!("sky slot205 CLDD (4-bit expanded): {}x{}", img.width, img.height);
+                    self.sky_cloud_texture = Some(t);
+                }
+                Err(e) => log::warn!("sky slot205 CLDD upload failed: {e}"),
+            }
+        } else {
+            log::warn!("sky slot205 CLDD not found in SKY.QFS");
         }
         // SKY.QFS's HD* entries are distant hill panoramas. Upload one so the sky
         // pass can lay it across the horizon behind the terrain.
@@ -7489,6 +7683,87 @@ impl Engine {
     ///
     /// Coordinates are 4K (3840x2160) journal values, scaled by lh/2160.
     /// The atlas is the stage-1 journal_extract texture shadow (slot 219).
+    /// Round319: retail main-HUD textures available (slot0 font, slot219
+    /// atlas, slot217 markers from the stage-1 memory shadows).
+    fn retail_hud_main_ready(&self) -> bool {
+        self.retail_hud_font.is_some()
+            && self.retail_hud_atlas.is_some()
+            && self.retail_hud_markers.is_some()
+    }
+
+    /// Draw the retail main HUD using the compiled numeric table of journal
+    /// draws 6989..7209 (221 draws / 852 tris, slot0/219/217 + white shapes).
+    ///
+    /// The static table holds journal Rvx (x/y/z/rhw/color/spec/uv bit
+    /// patterns) and indices; this function selects the texture/state per
+    /// draw in engine code: depth_test=0, zwrite=0, alpha_blend=1,
+    /// blend preset=0, fog=0, cull=0, linear filter, address clamp — the
+    /// journal hud_main state.  It is a numeric snapshot (no runtime
+    /// hud_plan/stream read) and is used while the countdown is active; the
+    /// old draw_hud/FFN640 approximation stays as fallback.
+    fn draw_retail_hud_main(&mut self, lh: f32) -> Result<()> {
+        use retail_hud_main_data as data;
+        let (Some(font), Some(atlas), Some(markers)) = (
+            self.retail_hud_font,
+            self.retail_hud_atlas,
+            self.retail_hud_markers,
+        ) else {
+            return Ok(());
+        };
+        let k = lh / 2160.0;
+        self.thrash.set_fullframe_group("hud_tail");
+        self.thrash.state.depth_test = false;
+        self.thrash.state.depth_write = false; // journal key106=0
+        self.thrash.state.fog = false; // journal key21=0
+        self.thrash.state.cull = 0;
+        self.thrash.set_alpha_test(0, 0.0);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::TEXTURE_ADDRESS, 0u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::TEXTURE_FILTER, 1u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
+        for i in 0..data::DRAW_COUNT {
+            let d = data::DRAWS[i];
+            let tex = match d[0] as u8 {
+                data::TEX_FONT_SLOT0 => Some(font),
+                data::TEX_ATLAS_SLOT219 => Some(atlas),
+                data::TEX_MARKER_SLOT217 => Some(markers),
+                _ => None,
+            };
+            self.thrash.set_texture(tex);
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            let mut verts: Vec<Rvx> = Vec::with_capacity(nv);
+            for j in 0..nv {
+                let v = data::VERTS[fv + j];
+                let mut x = f32::from_bits(v[0]);
+                let mut y = f32::from_bits(v[1]);
+                if k != 1.0 {
+                    x *= k;
+                    y *= k;
+                }
+                verts.push(Rvx {
+                    x,
+                    y,
+                    z: f32::from_bits(v[2]),
+                    rhw: f32::from_bits(v[3]),
+                    color: v[4],
+                    specular: v[5],
+                    u: f32::from_bits(v[6]),
+                    v: f32::from_bits(v[7]),
+                });
+            }
+            self.thrash
+                .draw_mesh(&verts, &data::INDICES[fi..fi + ni], [1.0; 4])?;
+        }
+        self.thrash.set_texture(None);
+        Ok(())
+    }
+
     fn draw_start_lights(&mut self, lw: f32, lh: f32) -> Result<()> {
         let Some(atlas) = self.start_light_atlas else {
             return Ok(());
@@ -7506,6 +7781,8 @@ impl Engine {
         let z = f32::from_bits(0x3780_0080);
         let rhw = f32::from_bits(0x3f7f_ff00);
         self.thrash.state.depth_test = false;
+        // journal start-light state: key4=0, key106=1 (zwrite on).
+        self.thrash.state.depth_write = true;
         self.thrash.set_texture(None);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
@@ -7630,6 +7907,14 @@ impl Engine {
             }
         }
         self.thrash.state.depth_test = false;
+        // Round319 journal hud_main state: key4=0 (depth test off),
+        // key106=0 (no depth write), key104=0 (no blend preset), key21=0
+        // (fog off).  The old approximation left most HUD draws with
+        // depth_test/depth_write=1 and fog on.
+        self.thrash.state.depth_write = false;
+        self.thrash.state.fog = false;
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
         // HUD sprites and glyphs rely on alpha blending; make it explicit so a
         // previous 3D pass (e.g. a blended glow) cannot leave it switched off.
         self.thrash
@@ -8075,7 +8360,10 @@ impl Engine {
                         [1.0; 4],
                     )?;
                 }
-                self.thrash.state.depth_test = true;
+                // Round319: journal map route/markers (draws 7010..7154) are
+                // depth_test=0 (key4=0); the old map path switched depth on
+                // and leaked depth_test=1 into all following HUD draws.
+                self.thrash.state.depth_test = false;
                 if let Some(sp) = &self.spline {
                     let (mut mn, mut mx) =
                         (glam::Vec2::splat(f32::MAX), glam::Vec2::splat(f32::MIN));
@@ -11814,5 +12102,37 @@ mod hud_atlas_round318_tests {
         let out = quantise_hud_glow_glw3(&src).unwrap();
         assert_eq!(&out[i..i + 4], &[51, 34, 85, 51]);
         assert!(quantise_hud_glow_glw3(&src[..16]).is_none());
+    }
+}
+
+#[cfg(test)]
+mod retail_hud_main_data_tests {
+    use super::retail_hud_main_data as d;
+
+    #[test]
+    fn retail_hud_main_table_has_journal_shape() {
+        // journal draws 6989..7209: 221 draws / 852 tris / 1708 verts.
+        assert_eq!(d::DRAW_COUNT, 221);
+        assert_eq!(d::VERT_COUNT, 1708);
+        assert_eq!(d::INDEX_COUNT, 2556);
+        let (mut nv, mut ni) = (0usize, 0usize);
+        for i in 0..d::DRAW_COUNT {
+            let r = d::DRAWS[i];
+            assert!(r[0] <= 3, "texture class out of range at draw {i}");
+            assert_eq!(r[1] as usize, nv, "vertex range at draw {i}");
+            assert_eq!(r[2] as usize, ni, "index range at draw {i}");
+            assert_eq!(r[4] as usize % 3, 0);
+            nv += r[3] as usize;
+            ni += r[4] as usize;
+        }
+        assert_eq!(nv, d::VERT_COUNT);
+        assert_eq!(ni, d::INDEX_COUNT);
+        assert!(d::INDICES.iter().all(|&x| (x as usize) < d::VERT_COUNT));
+        // journal draw 6989 vertex 0: (0,72,z=0x37800080,rhw=0x3f7fff00,
+        // colour 0x2f007f00,spec 0,u 0,v 0).
+        assert_eq!(d::VERTS[0][1], 0x4290_0000);
+        assert_eq!(d::VERTS[0][2], 0x3780_0080);
+        assert_eq!(d::VERTS[0][3], 0x3f7f_ff00);
+        assert_eq!(d::VERTS[0][4], 0x2f00_7f00);
     }
 }

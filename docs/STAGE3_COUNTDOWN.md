@@ -3222,3 +3222,101 @@ per-channel LSQ与lift/width定向扫均不能同时消。下一步需更精确�
 - 下一步：sky缺层(slot205/panorama/untextured)、HUD真实font/atlas/depth/镜像几何、
   rival tint/colors、FRD handle exact命名、TRF2/TRE色差；只用数值，不拿present调参。
   阶段4整体partial，阶段5关闭。
+
+## Round 319：sky slot205内存云重建、HUD主屏数值快照、TRE静态quad/TRF颜色；present MAE 7.53
+
+仍只用journal/RVX/内存/反编译/原版SKY.QFS/HUD98/SFX数值；present after仅report-only
+（target PASS后记录），未用像素选参。**阶段4整体partial，阶段5仍关闭。**
+
+### 1. sky slot205：真实SKY.QFS纹理+内存云仿真数组，58draws/104tris逐点exact
+
+- slot205纹理由SKY.QFS CLDD每通道`(v>>4)*17`4bit展开，RGB 4096/4096=journal
+  slot205，alpha255；默认加载CLDD量化上传，不依赖journal PNG。
+- 几何：`pairfinal.full.bin` `0x7C8B68` 13×13 xyz f32bits +`0x7C9354` 13×13
+  uv+color f32bits（`sky_cloud_data.rs`），来自sub_4C95A0云仿真运行期数组。
+  `sky::cloud_layer_draws`按sub_454100/sub_4CA9F0：`x=1920+f*v13/v15,
+  y=1020−f*v14/v15,rhw=1/v15,z=1−.8·rhw`，out-code AND剔除，完全内→4v/6i，
+  部分越界→按THRASH拆tri+homogeneous clip；UV按clip参数透视正确插值、顶点色
+  按屏幕线性权重（journal draw17例0x9f vs clip-linear0x9c）；UV v offset
+  .71700287；ALPHA_BLEND=1/preset1(repeat)/exp fog1/765、depth_test0/zwrite1；
+  删除旧tex226/231云+24streak近似；近似无纹理sky z改journal中值.99930。
+- 数值：slot205 vs journal draws16..73 **58draws/104tris/246verts**、draw顺序/
+  vertex count序列(4v33/6v13/3v12)全等；unique vertex集合mismatch**0**；
+  240×136 coverage **9925/9925对称差0**；max x4.92e-4px/y1.45e-4px/rhw4.99e-9/
+  u2.82e-6/v9.6e-7/**8-bit colour0**。全sky engine **70draws/134tris/2槽**；
+  sky z mean|diff| **.881575→3.66e-5**、max.999397→9.71e-5；top-by-z材质
+  **32531/32640=99.666%**（white/none24554全中、slot205 8074中7977；余97点+
+  12点slot201缺panorama）。
+- 仍缺：panorama197..204 10draws/18tris（SKY.QFS HDC0..7，反投出世界top/bottom
+  y250/−80、相机前向约1200、tile间距2πR/16=471.24、槽序202,203,204,197..201；
+  tile宽/相位未移植）；untextured upper1..15/lower74..89 统一条带生成器
+  sub_4CB1B0/4CA730/4CA9F0/4CA930（仍12近似draw）。
+
+### 2. HUD主屏：journal-derived编译快照表（数值exact，但非通用算法→partial）
+
+- 新增`tools/memory_recon/gen_retail_hud_main.py`从journal draws6989..7209编译
+  `retail_hud_main_data.rs`：**221draws/1708verts raw u32 bits/2556indices**
+  （slot219 20draws/88tris、slot0字体30/402、slot217 8/16、white/none163/346）。
+  这是**journal-derived静态快照**（hud_plan仅ground truth）；不是从反编译
+  POS/FFN/atlas动态生成通用HUD；仅countdown冻结帧用，倒计时后回退旧近似。
+  必须诚实标partial/非独立泛化，不能据此宣称阶段4独立场景全过。
+- `load_track`从`NFS4_RETAIL_HUD_TEX`或`build/recon/extracted/pairfinal_phase1/
+  journal/textures`载slot0/219/217真实内存shadow贴图；`draw_retail_hud_main`
+  逐draw用正确贴图/vertex bits/state：`depth_test=0,depth_write=0,fog=0,cull=0,
+  alpha_blend=1,blend preset0,address0,linear,gamma=self.gamma,tint1`。旧近似
+  HUD路径map depth_test=true泄漏改false，函数开头显式depth_write/fog/preset0；
+  mirror bezel同样；startlights depth_write=true。sky_enabled时删除hud_tail
+  重复底部黑条（原1476/1549 engine-only）。
+- after（`hud_round318_audit.py`）：**full hud_tail both6496/eonly0/jonly0/
+  neither26144, agreement1.0**；main+bezel+start **both5470/eonly0/jonly0
+  agreement1.0**, z mean/max8.72e-10/9.78e-10、rhw1.47e-9/3.58e-9；
+  engine main viewport raw **233draws/904tris**=journal main+bezel+start233/904；
+  engine hud_tail467draws/10270tris。top材质仅30同z tie顺序点差
+  （engine white3325/slot219 1407/slot0 594/glow143/2171 vs journal
+  3315/1417/594/143/1）。
+- 未闭环：**mirror** engine234draws/9366tris vs journal182/324，depth_test1 mirror
+  scene只545/953(z.751885/.822911)，mirror sky z差.19983→full hud z mean
+  .024646/rhw.12323全来自mirror；mirror仍是下一P0。主屏快照泛化（动态文本/
+  needle/计时数字）未做。
+
+### 3. TRE/TRF颜色与几何修正（track.rs）
+
+- **TRE1/TRE2不是billboard，是static world-space FRD quads**：旧按相机旋转导致宽度
+  错（draw1573 journal6.6px vs engine23.0px，中心match0.07px）；`NFS4_NO_BILLBOARD`
+  trace验证9/9 TRE1+12/12 TRE2 full quad四角static trace与journal x/y/z/rhw/color
+  exact；排除billboard后top TRE1/TRE2 vmax22.54/23.97→.0001px、vclass3全覆盖。
+- TRE UV：base n0..n3=(0,0),(1,0),(1,1),(0,1)，texflags&0x10用base否则U镜像；
+  7/7 A型+14/14 B型全合；42/42 journal TRE tris color+uv与trace exact。
+- TRF1/2：journal顶点色=`obj.shading`逆序（17/17 full quads,34/34tris），旧直序
+  把暗角放错侧；改`emit_trf_object_billboard color=obj.shading[3-j]`。
+- top-25401：非rival25180 abs **.2215/.2309/.1606→.0026/.0105/.0019**
+  (signed−.0002/+.007/−.0017)；精确0点23313→23785；TRE1/TRE2/TRF2残差≈0；
+  ALL25401 abs1.36/1.34/.91→1.144/1.120/.750（主要余rival221点signed+1.10/+.905/+.175）。
+
+### 4. rival tint（仍未Rust落地，UNKNOWN边界）
+
+- 找到sub_508770 racer+504&8→sub_508610：若FCE C12[0]==(30,190,70,127)，按
+  racer palette idx选C12 row/v11，将TGA mask bytes(100,150,190,255)替换v11；
+  Wild1 v11=0xFFB97A04 bytes(4,122,185,255)→alpha255直通→5bit round journal
+  (189,123,0)。Python tint_reconstruct4加mask后**213 100% pixel-exact、21299.98%**；
+  余20998.30/21596.99/21497.38/21094.80/21193.25，全因c4-fe 5bit __CFSHR__
+  rounding少1级。未达7槽≥99.9%，未改Rust/未替换RIVAL_TINTS；206UV/210-209 mapping
+  UNKNOWN保持。
+
+### 5. Round319最终门禁/present/阶段2
+
+- dense target **PASS**：both25401/eonly0/jonly0/neither3399 agreement1.0
+  pair_bad0；z mean/max **8.452960793555105e-7/9.044109272027256e-5**；
+  rhw **9.894512096142473e-7/1.1283380397701659e-4**；sparse22/22；
+  regression PASS；26 unittest更新真实值后OK。
+- **present report-only final after**（target PASS后，一次；未选参）：
+  **RGB MAE7.529816061/255、max_abs230、diff5,000,956(60.293162%)、
+  PSNR22.768743dB、alpha-only0**。Round318 11.741813/63.128291%/19.568615；
+  增益来自HUD journal快照(不泛化)/sky slot205/TRE-TRF颜色，仍60.3%像素不同。
+- 阶段2：batch197 42verified/6partial(48),198 38/10(48),199 49/0(49) →
+  **+129 verified/+16 partial**；inventory **2832 verified/2786 untouched/
+  751 out_of_scope**；纯partial433；`cargo test --workspace` **1827 passed**；
+  本轮新模块135个数值测试；engine/assets/gfx clippy无hard error。
+- 下一步：mirror内容/投影(engine234/9366 vs journal182/324)；HUD快照泛化或替换为
+  真反编译生成器；sky panorama/untextured；rival tint fixed-point Rust落地。
+  阶段4整体partial，阶段5关闭。

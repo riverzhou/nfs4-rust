@@ -780,7 +780,12 @@ fn emit_trf_object_billboard(
             position: center,
             normal,
             uv,
-            color: obj.shading[j],
+            // Round 319: journal TRF quad colours are the FRD object's
+            // `obj.shading` in reverse order (17/17 full journal TRF draws:
+            // journal[0..4] == shading[3], shading[2], shading[1], shading[0]).
+            // The previous straight j mapping put the dark 0xFF414683 corner
+            // on the white side and shifted the top interpolation by ~1-2/255.
+            color: obj.shading[3 - j],
             decal: false,
             unlit: false,
             billboard: Some(BillboardVertex {
@@ -1228,8 +1233,16 @@ fn emit_polygon(
     // sheets (journal-visible TRB1/TRB3); only chunk-2 XObj TRF cards are
     // billboards (handled in `emit_trf_object_billboard`). Do not rotate the
     // static TRB/TRF polygons as generic foliage cards.
+    // Round 319 numeric evidence: journal TRE1/TRE2 are *static world-space*
+    // quads, not camera-facing billboards.  With NFS4_NO_BILLBOARD=1 all 21
+    // journal TRE full quads' four screen corners appear in the trace with
+    // identical x/y/z/rhw/color, while the billboarded engine quads have the
+    // same centre but wrong widths (e.g. journal 6.6 px vs engine 23 px at
+    // draw1573) and hence different diagonals/colours.  Keep TRF/LMP object
+    // billboards; only the generic TRE cards stay in world space.
     let billboard = if quad
         && is_foliage(tex_name)
+        && !tex_name.starts_with("TRE")
         && !tex_name.starts_with("TRB")
         && !tex_name.starts_with("TRF")
         && card_w <= 14.0
@@ -1297,6 +1310,24 @@ fn emit_polygon(
                 1 => [1.0, 1.0],
                 2 => [1.0, 0.0],
                 _ => [0.0, 0.0],
+            }
+        } else if tex_name.starts_with("TRE") {
+            // Round 319: journal static TRE card UVs, matched by world corner
+            // to the FRD polygon vertex n (journal order is [n1,n0,n3,n2]).
+            // Base table n=0..3 is [(0,0),(1,0),(1,1),(0,1)]; all 14 journal
+            // quads with texflags&0x10==0 use U mirrored [1-u,v] (draw1615:
+            // n0 is the top-right corner with uv(1,0)), while all 7 quads
+            // with texflags&0x10 set use the base table (draw1591).
+            let base = match n {
+                0 => [0.0, 0.0],
+                1 => [1.0, 0.0],
+                2 => [1.0, 1.0],
+                _ => [0.0, 1.0],
+            };
+            if poly.texflags & 0x10 != 0 {
+                base
+            } else {
+                [1.0 - base[0], base[1]]
             }
         } else if billboard.is_none() && is_foliage(tex_name) && corners[2][1] - corners[0][1] > 2.0
         {
@@ -1619,8 +1650,11 @@ mod trf_billboard_tests {
         assert_eq!(mesh.vertices[1].uv, [0.0, 1.0]);
         assert_eq!(mesh.vertices[2].uv, [0.0, 0.0]);
         assert_eq!(mesh.vertices[3].uv, [1.0, 0.0]);
+        // Round 319: journal TRF colour at this corner is the reversed
+        // obj.shading order; corner3/uv[1,0] now carries 0xff414683.
         assert_eq!(mesh.vertices[2].color, 0xff424885);
-        assert_eq!(mesh.vertices[0].color, 0xff414683);
+        assert_eq!(mesh.vertices[0].color, 0xff424885);
+        assert_eq!(mesh.vertices[3].color, 0xff414683);
 
         let mut mesh2 = TrackMesh::default();
         let mut batches2 = Vec::new();

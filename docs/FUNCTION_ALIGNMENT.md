@@ -1257,6 +1257,21 @@
 | `sub_5563D0` | dword5C4880非0→返回delay结果（参数化）；否则原返回值未定义，模型0 | `retail_state_ops148.rs::sub_5563d0` + `gates_handles_and_os_results_match_decompile` | presenttrue/33→33；false→0 | verified |
 | `sub_578CB0` | MoveFileA成功→0否则errno值（OS结果参数化） | `retail_state_ops148.rs::sub_578cb0` + `gates_handles_and_os_results_match_decompile` | successtrue/5→0；false→5 | verified |
 | `sub_5668E0` | GetModuleHandleA非空返回之，否则LoadLibraryA结果 | `retail_state_ops148.rs::sub_5668e0` + `gates_handles_and_os_results_match_decompile` | Some123/load456→123；None/456→456 | verified |
+| `sub_47FCC0` | 空/首字节0→0；逐字节到NUL，每字节sub_47FC70通过→1否则0 | `retail_state_ops149.rs::sub_47fcc0` + `string_predicates_and_flag_helpers_match_decompile` | ABC→1；A+0x01→0；空/[0]→0 | verified |
+| `sub_47FD70` | 空/首字节0→0；逐字节sub_47FD20通过→1否则0 | `retail_state_ops149.rs::sub_47fd70` + `string_predicates_and_flag_helpers_match_decompile` | "Ab "→1；"A1"→0；空→0 | verified |
+| `sub_47FE70` | 空/首字节0→0；逐字节sub_47FE40非0→1否则0 | `retail_state_ops149.rs::sub_47fe70` + `string_predicates_and_flag_helpers_match_decompile` | "123.4"→1；"abc"→0；空→0 | verified |
+| `sub_49AEF0` | mode_ok(dword7C4BF4≠3)且ptr_present：pred1&&pred2→flags&=~1，否则flags|=1；返回0 | `retail_state_ops149.rs::sub_49aef0` + `string_predicates_and_flag_helpers_match_decompile` | flagsAA/preds true→AA；pred2false→AB；modefalse→保持0 | verified |
+| `sub_490430` | first_pred真→true；否则index≠−1且flag&0x20且type∈{22,30,23,24}→true | `retail_state_ops149.rs::sub_490430` + `string_predicates_and_flag_helpers_match_decompile` | firsttrue→true；index−1→false；index0/type22→true；type25/flag0→false | verified |
+| `sub_500EB0` | field1116≤0→1.0；否则v3=f32(field/384.0)，返回f64(sub_500E60(v3)*0.75f32) | `retail_state_ops149.rs::sub_500eb0` + `composed_guards_and_result_wrappers_match_decompile` | field384→0.1511183828；field0/−5→1.0 | verified |
+| `sub_4A3150` | v2=f32(sub_4BC7E0)；调用sub_4B1980(g,v2)→g=v2+1.0；原返回值未定义不建模 | `retail_state_ops149.rs::sub_4a3150` + `composed_guards_and_result_wrappers_match_decompile` | g9/v2=2.5→g3.5 | verified |
+| `sub_5668FC` | module=sub_5668E0；非0→GetProcAddress结果（参数化），否则0 | `retail_state_ops149.rs::sub_5668fc` + `composed_guards_and_result_wrappers_match_decompile` | Some123/proc789→789；None/load0→0 | verified |
+| `sub_575B40` | sub_5759B0(a1,table)真→sub_5754D0(a1,2,slots) | `retail_state_ops149.rs::sub_575b40` + `composed_guards_and_result_wrappers_match_decompile` | table[1]=1/slot1=Some9→sub后Some2；table[2]=0→不变 | verified |
+| `sub_575B60` | 同上但写值3 | `retail_state_ops149.rs::sub_575b60` + `composed_guards_and_result_wrappers_match_decompile` | slot1由2→Some3 | verified |
+| `sub_546A40` | v3=dword5C397C或默认100；wait=1000*a2/v3；v4=sub5464B0(1,[a1,a3],wait)；返回v4==a1 | `retail_state_ops149.rs::sub_546a40` + `composed_guards_and_result_wrappers_match_decompile` | a1=5/a2=0/100→true；a2=1000→wait10000→v4=0→false | verified |
+| `sub_5590C0` | 嵌套word非0→sub_5590E0结果，否则CSyncObject::Unlock结果（结果参数化） | `retail_state_ops149.rs::sub_5590c0` + `composed_guards_and_result_wrappers_match_decompile` | true→11；false→22 | verified |
+| `sub_56631C` | enabled=false→−10；否则sub57C5F0返回0，高32=0，array[0]=0，返回0 | `retail_state_ops149.rs::sub_56631c` + `composed_guards_and_result_wrappers_match_decompile` | false/arr0=9→−10不变；true→0,arr0=0 | verified |
+| `sub_552C90` | flag≠0→callback结果（参数化），flag=callback_ecx；恒dword5C4460=0；flag0原结果未定义模型0 | `retail_state_ops149.rs::sub_552c90` + `composed_guards_and_result_wrappers_match_decompile` | flag9/cb77/ecx111/g9→flag111,g0,ret77；flag0→flag0,g0,ret0 | verified |
+| `sub_431790` | 调用GetModuleHandleA/ShellExecuteA后恒返回1 | `retail_state_ops149.rs::sub_431790` + `composed_guards_and_result_wrappers_match_decompile` | 返回1 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

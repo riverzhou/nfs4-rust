@@ -6,6 +6,8 @@
 //! layers work end to end.
 
 pub mod camera;
+pub mod retail_align_batch234;
+pub mod retail_align_batch235;
 pub mod retail_align_batch232;
 pub mod retail_align_batch233;
 pub mod retail_align_batch228;

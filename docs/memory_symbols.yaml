@@ -422,6 +422,20 @@ layouts:
         confidence: verified
         evidence: "sub_4F6850 (registered position_integration_function, scheduler B prio 30) adds +0x14/+0x18/+0x1C * 1/64 (dbl_59A565=0.015625) to the documented position +0x08/+0x0C/+0x10 every tick; sub_4F60A0 (called by velocity_update_function/sub_4F64E0) rotates these three by the racer basis, subtracts drag and writes back; sub_4F68B0 adds clamped acceleration (+0x2D0..) * 1/64 to them; pairfinal racer0 = (0.126477, -0.0198563, -0.0915340), 25 distinct triplets over 5 dumps x 8 racers"
 
+      - name: mass
+        offset: 0x20
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 (rigid-body init called from sub_4448D0) writes a1+32=a4 and replaces zero with 1000.0, then a1+36=1.0/(a1+32); sub_45AB20 impulse application reads [eax+20h] and multiplies by it; sub_45B4C0 uses v78[8] as mass in 1/(m1+m2), m1*v/..., and v80[10]*v78[10]; pairfinal racer0=1625.0 (five distinct car masses 1350..1795 across 5 dumps x 8 racers)"
+
+      - name: inverse_mass
+        offset: 0x24
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes 1.0/mass (racer+0x20) to racer+36 immediately after mass init; sub_45AB20 reads [eax+24h] for the linear and angular impulse velocity deltas (lines 107/116/125/360); pairfinal racer0=0.0006153846 = 1/1625.0"
+
       - name: right
         offset: 0x34
         type: f32x3
@@ -449,6 +463,83 @@ layouts:
         phase: race
         confidence: verified
         evidence: "sub_4F7020 (registered orientation_update_function, scheduler B prio 30) forwards (racer,64) to sub_4F6EF0, which uses +0x58/+0x5C/+0x60 * 1/64 as X/Y/Z rotation-angle increments, builds a rotation matrix via sub_4F6DD0 and multiplies it with sub_54B9E0 (clearing timers +0x88/+0x8C); sub_40E0A0 adds basis-rotated angular acceleration (+0x2DC..+0x2E4) to these three; pairfinal racer0 at rest = (-1.37e-11,-7.31e-11,9.93e-12), 25 distinct triplets over 5 dumps x 8 racers"
+
+      - name: inertia_xx
+        offset: 0x64
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 case a8=0/1/3 computes a1+100 = mass * dbl_59A49D(1/12) * (4*(a6^2) + 4*(a7^2)); case2 uses flt_59A4A5/A9/AD; a1+100 is the X diagonal of the moment-of-inertia tensor, with reciprocal at +0x70; pairfinal racer0=2920.1152, 5 distinct car values"
+
+      - name: inertia_yy
+        offset: 0x68
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes a1+104 = mass * (1/12) * (4*a5^2 + 4*a7^2) for a8=0/1/3 (case2 uses flt_59A4B1); a1+104 is the Y diagonal of the inertia tensor with reciprocal at +0x74; pairfinal racer0=3247.4119, 5 distinct car values"
+
+      - name: inertia_zz
+        offset: 0x6C
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes a1+108 = mass * (1/12) * (4*a5^2 + 4*a6^2) for a8=0/1/3 (case2 uses flt_59A4A5/A9); a1+108 is the Z diagonal of the inertia tensor with reciprocal at +0x78; pairfinal racer0=756.0360, 5 distinct car values"
+
+      - name: inverse_inertia_xx
+        offset: 0x70
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes a1+112 = 1.0 / a1+100 (inertia_xx); pairfinal racer0=0.0003424522 = 1/2920.1152 (0x64*0x70=1 within float rounding); same tensor-diagonal family as inverse_inertia_yy which is directly read by sub_501860:300"
+
+      - name: inverse_inertia_yy
+        offset: 0x74
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes a1+116 = 1.0 / a1+104 (inertia_yy); sub_501860:300 reads *(float*)(racer+116) and multiplies it by racer+32 (mass) and torque-scale constants to form v73/angular acceleration (+0x2DC..); pairfinal racer0=0.0003079375 = 1/3247.4119"
+
+      - name: inverse_inertia_zz
+        offset: 0x78
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes a1+120 = 1.0 / a1+108 (inertia_zz); pairfinal racer0=0.0013226883 = 1/756.0360 (0x6C*0x78=1 within float rounding); same inertia-tensor diagonal formula as inverse_inertia_yy"
+
+      - name: body_extent_x
+        offset: 0x90
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes a1+144=a5; sub_4448D0 pushes *(RacerInfo+0x58)=body_extent_x as that argument; sub_45DC20 CollisionHull reads racer+0x90 as +-extent of the 14-point hull; pairfinal racer0=0.99999994 equals RacerInfo.body_extent_x"
+
+      - name: body_extent_y
+        offset: 0x94
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes a1+148=a6; sub_4448D0 passes *(RacerInfo+0x5C)=body_extent_y; sub_45DC20 CollisionHull reads racer+0x94 as +-extent of the 14-point hull; pairfinal racer0=0.62909418 equals RacerInfo.body_extent_y"
+
+      - name: body_extent_z
+        offset: 0x98
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes a1+152=a7; sub_4448D0 passes *(RacerInfo+0x60)=body_extent_z; sub_45DC20 CollisionHull reads racer+0x98 as +-extent of the 14-point hull; pairfinal racer0=2.2349999 equals RacerInfo.body_extent_z"
+
+      - name: bounding_radius
+        offset: 0x9C
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes a1+156=sub_547600(extent vector); sub_547600 returns sqrt(a1[0]^2+a1[1]^2+a1[2]^2), so value=norm(extents); sub_45E1B0:22 reads *(a1+156)+*(v2+156) as broad-phase radius sum and compares |dx|,|dy|,|dz| with it before sub_45D610; pairfinal racer0=2.5280395 = sqrt(0.99999994^2+0.62909418^2+2.2349999^2)"
+
+      - name: body_shape_type
+        offset: 0xA0
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4A20 writes a1+160=a8 (switch a8: 0/1/3 use box inertia formula, 2 uses alternate constants; default leaves inertia zero); caller sub_4448D0 passes shape 1; sub_45DC20 CollisionHull switches on *(DWORD*)(a1+160) to choose hull vertex layout (cases 1..3); pairfinal all 8 racers keep value 1 across all 5 dumps"
 
       - name: road_frame_right
         offset: 0xA4

@@ -903,3 +903,41 @@ SHA 41c99538…），报告 `build/recon/agent_round333/stage1_progress_report.m
   extraction refresh **269 artifacts / 7,365,094 B**（state +1051 B）；余额 BIN
   `build/recon/agent_round335/racer_remaining_unknown.bin`（NFS4RUC2，19,432 B，
   SHA 6dc7b400…），报告 `build/recon/agent_round335/stage1_progress_report.md`。
+
+## 阶段 1：Racer rigid-body mass / inertia / extents（0x20..0xA0，Round 336）
+
+Round335 后 Racer 剩余 UNKNOWN 中落 **13 个字段 = 52 B/racer**，全部 **verified**。
+来源是 `sub_4F4A20`（被 `sub_4448D0` 调用，476B 刚体初始化）的写入公式及刚体/
+碰撞读者的直接读取：
+
+- `0x20 mass f32`、`0x24 inverse_mass f32`：`sub_4F4A20` 写 `a1+32=a4`（零→1000.0）
+  和 `a1+36=1/mass`；`sub_45AB20` 读 `[eax+20h]`/`[eax+24h]` 做线性/角冲量；
+  `sub_45B4C0` 用 `v78[8]` mass 做 `1/(m1+m2)`、动量项和 `v80[10]*v78[10]`。
+- `0x64..0x6C inertia_xx/yy/zz f32`：`sub_4F4A20` 按 `dbl_59A49D=1/12`、
+  `dbl_59A495=4.0` 及 dims a5/a6/a7 写惯量对角（a8=0/1/3 用盒体公式；a8=2
+  用 flt_59A4A5/A9/AD/B1 的替代常数）；`0x70..0x78 inverse_inertia_xx/yy/zz`
+  为严格 `1.0/inertia_*`。直接 reader：`sub_501860:300` 读 `*(v86+116)` =
+  `racer+0x74` inverse_inertia_yy，乘 `racer+0x20` mass 与扭矩常数生成 v73/
+  角加速度（+0x2DC..）。pairfinal racer0 inertia=(2920.1152,3247.4119,756.0360)，
+  inverse=(0.0003424522,0.0003079375,0.0013226883)，6 组 5 distinct car 值。
+- `0x90..0x98 body_extent_x/y/z f32`：writer `sub_4F4A20` 从 a5/a6/a7 写
+  a1+144/148/152；`sub_4448D0` 传入 `RacerInfo+0x58/0x5C/0x60` 的已证 body
+  extents；reader `sub_45DC20`（`CollisionHull`）读 +0x90/94/98 作为 ±half extent
+  构造 14-point collision hull。pairfinal racer0=(0.99999994,0.62909418,2.2349999)，
+  与 RacerInfo 完全相等。
+- `0x9C bounding_radius f32`：writer `sub_4F4A20` 写 `a1+156=sub_547600(extent)`；
+  `sub_547600` 返回 sqrt(x²+y²+z²) → norm(extents)；reader `sub_45E1B0:22`
+  读 `*(a1+156)+*(v2+156)` 作为 broad-phase radius sum 并与 |dx|/|dy|/|dz| 比较；
+  pairfinal racer0=2.5280395 = sqrt(0.99999994²+0.62909418²+2.2349999²)。
+- `0xA0 body_shape_type u32`：`sub_4F4A20` 写 `a1+160=a8`（决定惯量公式/形状），
+  caller `sub_4448D0` 传 1；reader `sub_45DC20` switch `*(DWORD*)(a1+160)` 选
+  hull 顶点布局（case1..3）；5 dump×8 racer 全为 1。
+
+覆盖变化：Racer fields 60→**73**（+13），covered 347→**399 B/racer**，unknown
+2425→**2373 B/racer（85.61%）**，gaps 仍 **23**，aligned words 606→**593**
+（zero 347、constant-nonzero 17、per-racer 10、**varies 219**，另 1 B unaligned）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **31 passed**；
+新增 `tools/memory_recon/test_racer_rigid_body_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,369,586 B**（state +4492 B）；余额 BIN
+`build/recon/agent_round336/racer_remaining_unknown.bin`（NFS4RUC2，19,016 B，
+SHA b22ae483…），报告 `build/recon/agent_round336/stage1_progress_report.md`。

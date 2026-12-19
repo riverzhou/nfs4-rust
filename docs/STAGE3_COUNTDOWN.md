@@ -4234,3 +4234,53 @@ active/armed；Round16/130起继续自动推进。
   23333/23/10(24tests)→**+41 verified/+35 partial**；inventory **3732 verified/1886
   untouched/751 out_of_scope**；纯partial919；`cargo test --workspace` **2922 passed**；
   本轮新模块59个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。
+
+## Round 336：Racer刚体13字段；rival/IGAT负结果；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer刚体13字段（52B/racer）verified
+
+- sub_4F4A20（sub_4448D0调用）初始化Racer起始476B刚体；13字段：
+  0x20 mass、0x24 inverse_mass、0x64/68/6C inertia_xx/yy/zz、
+  0x70/74/78 inverse_inertia_xx/yy/zz、0x90/94/98 body_extent_xyz、
+  0x9C bounding_radius、0xA0 body_shape_type u32。
+- 证据：mass=a4（零→1000）、inv=1/mass、box惯量公式（dbl_59A495=4.0、
+  dbl_59A49D=1/12；shape1 case0/1/3）、三组1/inertia、extents=a5/a6/a7、
+  radius=sub_547600=sqrt(extents²)、shape=a8；sub_4448D0 IDA确认参数来自
+  RacerInfo+0x58/5C/60、mass=*(racer+0x474)+8*var。readers：sub_45AB20/45B4C0
+  质量冲量、sub_501860 inverse_inertia_yy角加速度、sub_45DC20 hull extents+shape、
+  sub_45E1B0 bounding_radius broadphase。
+- Racer fields60→73，covered347→399/2772B(14.39%)，unknown2425→2373B/racer(85.61%)，
+  total18984；gaps23；aligned606→593（347全0/17恒定非0/10 per-racer/219变）+1
+  unaligned；new test_racer_rigid_body_fields.py；memory31；6文件14 tests OK；
+  extract269 artifacts/7,369,586B；dump_state --check OK。
+
+### 2. Round336负结果
+
+- rival after HB：diff>7 588px/>15 78px；sample(2532,1023) top journal6326 slot209
+  HB opaque alpha255；journal layers6326 z.924984+2066775+.9758GRB1+.9993sky，
+  engine layers268/269+116+84 match层序/geo/color（zshift4e-5）；206 UV exact；
+  screen-linear vs engine perspective差.0005算解释；无missing/extra tri或206-main
+  mixup；余>15 mostly HB 6325/6500/6328/6327/6515/6421/6556 alpha63/opaque同层
+  结构→texture/sampler rounding + alpha63 background blend precision，无新几何修。
+- p4-sky IGAT：journal1642/1645 ARGB A=0xFF（0xffadb7ff为RGB tint非alpha），重复
+  alpha假设不成立；alpha0 172px E−O5.5(+1.7)、alpha1 119px E−O5.98(−5.3/−5.1/−6.7)、
+  分数边E暗2–11；SKIP_TEX global变坏.0064258/B−O13.68；worst(1770,921)
+  E[71,73,92]/O[100,105,135]/B[119,127,162]→O在E/B之间，需部分保留；journal层
+  GRB1→RN05→RN11→GRB1→IGAT（bilinear alpha0边界）→混合下层RN05/RN11/GRB1，
+  UNKNOWN未改。
+
+### 3. Round336最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 6文件14 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。
+- 阶段2：batch23430funcs14verified/16partial(29tests),23540/19/21(37tests) →
+  **+33 verified/+37 partial**；inventory **3765 verified/1853 untouched/751
+  out_of_scope**；纯partial956；`cargo test --workspace` **2989 passed**；
+  本轮新模块66个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。

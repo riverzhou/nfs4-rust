@@ -726,6 +726,48 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_rigid_body_fields_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let r0 = &racers[0];
+        let close = |key: &str, want: f64| {
+            assert!(
+                (r0[key].as_f64().unwrap() - want).abs() < 1e-6,
+                "{key}: {:?} != {want}",
+                r0[key]
+            );
+        };
+        close("mass", 1625.0);
+        close("inverse_mass", 0.000_615_384_604_316_204_8);
+        close("inertia_xx", 2920.115_234_375);
+        close("inertia_yy", 3247.411_865_234_375);
+        close("inertia_zz", 756.036_010_742_187_5);
+        close("inverse_inertia_xx", 0.000_342_452_229_233_458_64);
+        close("inverse_inertia_yy", 0.000_307_937_531_033_530_83);
+        close("inverse_inertia_zz", 0.001_322_688_302_025_199);
+        close("body_extent_x", 0.999_999_940_395_355_2);
+        close("body_extent_y", 0.629_094_183_444_976_8);
+        close("body_extent_z", 2.234_999_895_095_825);
+        close("bounding_radius", 2.528_039_455_413_818_4);
+        assert_eq!(r0["body_shape_type"].as_u64(), Some(1));
+        for r in &racers {
+            assert_eq!(r["body_shape_type"].as_u64(), Some(1));
+            assert!(r["mass"].as_f64().unwrap() > 0.0);
+            assert!(
+                (r["mass"].as_f64().unwrap() * r["inverse_mass"].as_f64().unwrap() - 1.0).abs()
+                    < 1e-5
+            );
+            let radius = r["bounding_radius"].as_f64().unwrap();
+            let norm = (r["body_extent_x"].as_f64().unwrap().powi(2)
+                + r["body_extent_y"].as_f64().unwrap().powi(2)
+                + r["body_extent_z"].as_f64().unwrap().powi(2))
+            .sqrt();
+            assert!((radius - norm).abs() < 1e-5);
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

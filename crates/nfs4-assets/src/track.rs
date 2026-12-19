@@ -279,15 +279,21 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
     let mut objects = 0usize;
     let mut chunk_counts = [0usize; 11];
 
-    // Default: skip chunk 2 (overlapping low-detail surface layer that
-    // z-fights with chunk 4, producing brown/grey road patches) and chunk 6
-    // (horizon strip, handled by the sky). NFS4_TRACK_CHUNKS overrides this.
+    // Default: skip chunk 0 (coarse base LOD, whose TRB quads span/overlap the
+    // finer chunk-4 quads; the journal has zero chunk-0-only draws and skipping
+    // it removes the remaining TRB order mismatches - Round-310 report), chunk
+    // 2 (overlapping mid-distance layer) and chunk 6 (horizon strip, handled by
+    // the sky). NFS4_TRACK_CHUNKS overrides this.
     let chunk_filter: Option<Vec<u8>> = std::env::var("NFS4_TRACK_CHUNKS")
         .ok()
         .map(|v| v.split(',').filter_map(|p| p.trim().parse().ok()).collect())
-        // Restore the documented default (00a792d): skip chunk 2 (overlapping
-        // low-detail surface) and chunk 6 (horizon strip, handled by the sky).
-        .or_else(|| Some((0u8..11).filter(|c| *c != 2 && *c != 6).collect()));
+        .or_else(|| {
+            Some(
+                (0u8..11)
+                    .filter(|c| *c != 0 && *c != 2 && *c != 6)
+                    .collect(),
+            )
+        });
     for block in &track.blocks {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
         for poly in &block.polygons {

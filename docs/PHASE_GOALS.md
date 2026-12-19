@@ -97,10 +97,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，1728 个 `verified`，3890 个 `untouched`；很多 category 仍是
+  `out_of_scope`，1874 个 `verified`，3744 个 `untouched`；很多 category 仍是
   unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **1728** 个
-  verified 函数 + 76 条纯 partial 记录；3890 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **1874** 个
+  verified 函数 + 82 条纯 partial 记录；3744 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”；partial 不计入 verified。
 - 任务顺序：
   1. 先把全量函数分成 lib/thunk（不作游戏对齐）、有明确语义、候选待读三档；
@@ -325,10 +325,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**1728 verified /
-   3890 untouched / 751 out_of_scope**；Round 309 三批 batch167 24 + batch168 48 +
-   batch169 37 = **+109 verified / +30 partial**；Round307/308 的 batch159..166
-   +255 verified 仍计入）；继续逐批升级。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**1874 verified /
+   3744 untouched / 751 out_of_scope**；Round 310 三批 batch170 55 + batch171 51 +
+   batch172 40 = **+146 verified / +6 partial**；Round307–309 的 batch159..169
+   +401 verified 仍计入）；继续逐批升级。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -357,18 +357,22 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    继续对齐天空几何/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
-   与台账 status 一致）；当前通过（1728 verified / 3890 untouched / 751 out_of_scope）。
-9. **P4-engine**：Round 307 投影主点 + Round 308 ZR01/TRF billboards + **Round 309**：
-   - journal-frame camera position 改用 gstate_frame1435_state.json（pairfinal full dump 晚 0.11544m）：
-     real-engine RVX interior **252/0/0/36**, agreement **1.0**, z mean **.000942**/max .007888,
-     rhw mean **.001177**/max .009861。`stage4_numeric_gate.py` 门槛收紧至 252/1.0/z<=.0011/max<=.01/rhw<=.0014/.0125，22/22 PASS。
-   - `retail_markings.rs`（slot1 左右线、slot7 中心虚线、slot11 阴影 strips + 从 journal 重建 runtime 纹理）→ 17/18 marking top 正确。
-   - `frd.rs::frd_texture_to_content_index` 统一 FRD texture-field remap（skip FSH 77/127/128/131，1055/1057 普通 polygon 验证）
-     并接入 `emit_polygon`；`retail_variant.rs` 4 tests。旧 WEL4 是 raw147 的错误映射；raw147→content151 ZR01 的 2584 个静态重复
-     coarse road polygons 仍按 journal（0 draw）跳过，静态 TRB/TRF 不再做 generic foliage billboard。
-   - 剩 6/252 个 top texture 配对：3 个 TRB/TRF z-order（TRB1→journal181=2、TRB3→journal180=1）+ 3 个 near-row
-     近似（ZR01→SHDD1、ZR01→journal7 1、slot1→journal1921）；state key1/106 尚未 per-batch 接线。
-   - 下一步：修标记行重采样（RMS 3.5cm）与 TRB/TRF order、接 state key1/106，再进同帧 Vulkan present 最终对账；**阶段4未过门**。
+   与台账 status 一致）；当前通过（1874 verified / 3744 untouched / 751 out_of_scope）。
+9. **P4-engine**：Round 307 投影主点 → Round 308 ZR01/TRF billboards → Round 309 camera/markings/FRD remap → **Round 310**：
+   - 默认通用引擎（HILLS measured-row diagnostic 关闭）：`track.rs` 默认跳过 chunk0/2/6 后 interior 252/0/0/36 agreement1.0，
+     top pairs **249/252**，z mean **.000535**/max .007888，rhw mean **.000668**/max .009861；剩余3个 top pair是 road/marking行近似
+     (ZR01 vs SHDD1 / ZR01 vs slot7 1 / slot1 vs ZR01 1)。`stage4_numeric_gate` 22/22 PASS（仍只是稀疏回归门）。
+   - `retail_variant.rs` + lib.rs：key106(0x6A)=Z_WRITE_ENABLE 已 per-batch 真实接线（content=1, slot1/7/11=0）；
+     key1=TEXTURE_HANDLE 默认写本引擎driver handle；HILLS journal slot映射/结构未变的只读诊断用 `NFS4_HILLS_JOURNAL_STATE=1`；
+     `NFS4_SCENE_STATE_DUMP` 实测727 dump batches mapped key1 727/727、depth_write 跟随key106 727/727，journal top同时匹配249/252
+     （3个不匹配正是3个已知top pair残差；默认render cull多cull 4个TRB batch，是另一待对齐项）。
+   - `retail_road.rs` `NFS4_HILLS_MEASURED_ROWS=1` 的80行反投影实测表只作诊断：启用后 z .000039/max .000284、252/252 pair，
+     但它是同帧 journal反投影 calibration，不是独立算法，**不得作为阶段4通过**；默认关闭并保持通用 t=.522 公式。
+   - **高密度审计** `tools/memory_recon/rvx_dense_audit.py`：240×136 interior 28800点，Round309基线 only 25317both/2eonly/84jonly/
+     3397neither、pair错707；Round310最终 dump both25317/eonly0/jonly84/neither3399、z .000762/max .051328、pair错470。
+     稀疏6点只覆盖极小部分；第一优先是 **runtime slots205–216**(221点,z max .0505)、marking240、GRB1缺层83点、TRB选层/FLG动画。
+   - 下一步：补 runtime slots205-216 的纹理/几何/更新语义；修 GRB1 缺层与 marking 深度/层序；再完善 dense gate 并做
+     实际同帧 Vulkan present 对照。**阶段4未过门，阶段5继续关闭**。
 10. **P5-reference**：前四阶段过门后才开始。
 
 ### 当前状态（本轮重设时）
@@ -376,10 +380,18 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 阶段 | 状态 | 证据 |
 |---|---|---|
 | 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` **269 artifacts / 7,349,103 B**（coverage、二级对象 BIN、AgentBlock、RNG、输入链路+menu/ring、41 TEB32/线程栈、object_refs 跨对象图/UNKNOWN gaps、**vroad 1087×84B byte-exact / 20 invariants + VRoad 尾部 28B 字段语义 / 27 invariants**）；CameraPose 尾 17 字段 + RacerInfo roster_flags 入 golden（25 tests，两个 `dump_state --check` 通过）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory：**1728 verified / 3890 untouched / 751 out_of_scope**；台账另含 76 条纯 partial 记录（不计入 verified）。Round309 三个新模块新增 **109 verified / 30 partial**：`retail_align_batch167` 24/20、`168` 48/6、`169` 37/4（Round307/308 的 159..166 +255 verified 仍计入）；工作区 `cargo test --workspace` **935 passed / 0 failed**；本轮新模块 103 个数值测试；多数函数仍 untouched/unknown |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory：**1874 verified / 3744 untouched / 751 out_of_scope**；台账另含 82 条纯 partial 记录（不计入 verified）。Round310 三个新模块新增 **146 verified / 6 partial**：`retail_align_batch170` 55/0、`171` 51/2、`172` 40/4（Round307–309 的 159..169 +401 verified 仍计入）；工作区 `cargo test --workspace` **1029 passed / 0 failed**；本轮新模块 92 个数值测试；多数函数仍 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
-| 4 引擎倒计时 vs Vulkan | **partial / 未过门** | memory replay oracle = 0 差（5/5）。Round309：journal-frame gstate camera（pairfinal full dump 相机沿 forward 晚 0.11544m，导致1.09px边界）→真实引擎4K RVX **252 both / 0 engine_only / 0 journal_only / 36 neither，agreement 1.0**；z mean **0.000942**/max0.007888，rhw mean **0.001177**/max0.009861；FRD texture-field 统一 remap（4 个 FSH 跳过项）解决 119 个变体配对；procedural 标线 slot1/7/11 落地（17/18 top 正确）。top 配对 **246/252** 正确；剩6个为 3 个 TRB/TRF 顺序 + 3 个 near-row 标线/几何近似（max .007888）；state key1/106 per-batch 未接、同帧 Vulkan present 未做，旧0.538是overlay不算验收 |
+| 4 引擎倒计时 vs Vulkan | **partial / 未过门** | memory replay oracle 5/5 0差。Round310：默认通用引擎（HILLS measured-row calibration off）interior **252/0/0/36 agreement1.0**，chunk0 coarse base 过滤后 top pairs **249/252**、z mean **.000535**/max .007888、rhw mean **.000668**/max .009861；key106(Z_WRITE_ENABLE) per-batch 已接、key1(TEXTURE_HANDLE) journal-slot 映射仅 opt-in。**但 240×136 稠密审计暴露稀疏网格未覆盖的隐藏差异**：最终 dump interior both25317/eonly0/jonly84/neither3399, agreement .997083，z mean .000762/max .051328，rhw mean .000952/max .064160，top pair错470/25317（基线707→470）；主因 runtime slots205–216（221点）、marking边界、GRB1缺层83点、TRB选层等。测量 row 表可把 sparse z降到3.9e-5但为同帧反投影 per-frame calibration（默认 env-gated diagnostic，不算算法通过）。**阶段4未过门**；同帧 Vulkan present 未做 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 310 本轮增量（2026-12-19）
+
+- **阶段 1**：无新 dump artifact（保持269 / 7,349,103 B）；VRoad tail 20+27 invariants 保持。
+- **阶段 2**：`retail_align_batch170..172` 新增 **+146 verified / +6 partial**；inventory **1874 verified / 3744 untouched / 751 out_of_scope**；`cargo test --workspace` **1029 passed**；本轮新模块92个数值测试。
+- **阶段 3**：policy 通过（1874 verified）；无参考图/MAE/SSIM；measured-row calibration 明确降为 env-gated 诊断，不作算法通过。
+- **阶段 4**：默认通用引擎 sparse interior 仍 **252/0/0/36 agreement1.0**，chunk0 coarse过滤后 top pair **249/252**、z **.000535/.007888**、rhw **.000668/.009861**；key106 per-batch state 已接。**但 240×136 稠密审计发现隐藏差异**：both25317/eonly0/jonly84/neither3399、agreement .997083、z .000762/.051328、rhw .000952/.064160、top pair错470/25317（基线707→470）；最大项 runtime slots205–216、marking边界、GRB1缺层、TRB选层。**阶段4未过门**。
+- **阶段 5**：**未开始**。
 
 ### Round 309 本轮增量（2026-12-19）
 
@@ -407,6 +419,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 309 的当前交接与继续入口见 [HANDOFF_2026-12-19_ROUND309.md](HANDOFF_2026-12-19_ROUND309.md)；
+Round 310 的当前交接与继续入口见 [HANDOFF_2026-12-19_ROUND310.md](HANDOFF_2026-12-19_ROUND310.md)；
+Round 309 见 [HANDOFF_2026-12-19_ROUND309.md](HANDOFF_2026-12-19_ROUND309.md)；
 Round 308 见 [HANDOFF_2026-12-19_ROUND308.md](HANDOFF_2026-12-19_ROUND308.md)；
 Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)。

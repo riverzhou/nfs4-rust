@@ -44,7 +44,7 @@
 
 use nfs4_assets::frd::VRoad;
 
-use crate::retail_road::{row_center, row_right, ZR01_HALF_WIDTH, ZR01_ROW_T};
+use crate::retail_road::{measured_row_center, row_center, row_right, ZR01_HALF_WIDTH, ZR01_ROW_T};
 
 /// Journal texture slot / engine texture key for the yellow edge lines.
 pub const EDGE_TEXTURE: &str = "slot1";
@@ -62,8 +62,17 @@ pub const MARK_ROW_DELTA: f32 = 0.0532;
 pub const MARK_Y_LIFT: f32 = 0.0038;
 /// Width unit of the lane strips multiplied by the raw VRoad right length.
 pub const MARK_WIDTH_UNIT: f32 = 0.5;
-/// Vertical lift of the shadow strips relative to `retail_road::row_center`.
+/// Vertical lift of the shadow strips relative to the reconstructed
+/// `retail_road::row_center` (Round-309 baseline).
 pub const SHADOW_Y_LIFT: f32 = 0.0707;
+/// Shadow lift used only with the env-gated HILLS measured-row calibration.
+const SHADOW_Y_LIFT_MEASURED_ROWS: f32 = 0.0750;
+/// Explicit tangent displacement of the marking rows relative to the measured
+/// ZR01 row centre (journal clean vertices: far +0.24649, near -0.24662).
+pub const MARK_TANGENT_JOG: f32 = 0.24655;
+/// Vertical lift of the marking rows relative to the measured ZR01 row centre
+/// (journal residual after tangent decomposition: .02478 mean, std .00126).
+pub const MARK_Y_LIFT_MEASURED: f32 = 0.0248;
 /// Vertex colour of the slot-11 shadow strips (ARGB; alpha=111).
 pub const SHADOW_COLOR: u32 = 0x6fff_ffff;
 
@@ -150,6 +159,19 @@ fn right_len(vroad: &[VRoad], row: usize) -> f32 {
     (r[0] * r[0] + r[2] * r[2]).sqrt()
 }
 
+/// Unit 3D direction of the VRoad chord of segment `row` (wrap at n-1).
+fn chord_unit(vroad: &[VRoad], row: usize) -> [f32; 3] {
+    let n = vroad.len();
+    let a = vroad[row % n].ref_pt;
+    let b = vroad[(row + 1) % n].ref_pt;
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    if l <= 1e-12 {
+        return [0.0; 3];
+    }
+    [d[0] / l, d[1] / l, d[2] / l]
+}
+
 /// Build the slot-1 (edge) and slot-7 (centre) lane layers for every road
 /// quad `q = 0..vroad.len()` (1087 for HILLS; the loop-closing quad included).
 pub fn build_lines(vroad: &[VRoad]) -> (MarkingLayer, MarkingLayer) {
@@ -162,14 +184,41 @@ pub fn build_lines(vroad: &[VRoad]) -> (MarkingLayer, MarkingLayer) {
     let white = 0xffff_ffffu32;
     for q in 0..n {
         let near = (q + n - 1) % n;
-        let far_c = row_at(vroad, q, MARK_ROW_BASE + MARK_ROW_DELTA);
-        let near_c = row_at(vroad, near, MARK_ROW_BASE - MARK_ROW_DELTA);
+        // Round 310: when the measured HILLS row-centre table is available the
+        // marking rows are those exact centres shifted along the 3D chord by
+        // +/-0.24655 m and lifted 0.0248 m (residual of this model against the
+        // 952 clean journal marking vertices: vertical std 0.0013 m).  Other
+        // tracks / synthetic rings keep the Round309 chord-lerp approximation.
+        let (far_c, near_c) = if measured_row_center(vroad, q).is_some()
+            || measured_row_center(vroad, near).is_some()
+        {
+            let mut fc = row_center(vroad, q);
+            let mut nc = row_center(vroad, near);
+            let tf = chord_unit(vroad, q);
+            let tn = chord_unit(vroad, near);
+            fc = [
+                fc[0] + tf[0] * MARK_TANGENT_JOG,
+                fc[1] + tf[1] * MARK_TANGENT_JOG + MARK_Y_LIFT_MEASURED,
+                fc[2] + tf[2] * MARK_TANGENT_JOG,
+            ];
+            nc = [
+                nc[0] - tn[0] * MARK_TANGENT_JOG,
+                nc[1] - tn[1] * MARK_TANGENT_JOG + MARK_Y_LIFT_MEASURED,
+                nc[2] - tn[2] * MARK_TANGENT_JOG,
+            ];
+            (fc, nc)
+        } else {
+            let fc = row_at(vroad, q, MARK_ROW_BASE + MARK_ROW_DELTA);
+            let nc = row_at(vroad, near, MARK_ROW_BASE - MARK_ROW_DELTA);
+            (
+                [fc[0], fc[1] + MARK_Y_LIFT, fc[2]],
+                [nc[0], nc[1] + MARK_Y_LIFT, nc[2]],
+            )
+        };
         let rf = row_right(vroad, q);
         let rn = row_right(vroad, near);
         let wf = MARK_WIDTH_UNIT * right_len(vroad, q);
         let wn = MARK_WIDTH_UNIT * right_len(vroad, near);
-        let far_c = [far_c[0], far_c[1] + MARK_Y_LIFT, far_c[2]];
-        let near_c = [near_c[0], near_c[1] + MARK_Y_LIFT, near_c[2]];
         // slot 7: [0, +w] from the centreline.
         center.push_quad(
             far_c,
@@ -226,9 +275,9 @@ const SHADOW_LEFT_V: [f32; 4] = [-0.96727, 0.00447, 0.97622, 1.94746];
 const SHADOW_RIGHT_U: [f32; 2] = [-0.6905, 1.5074];
 const SHADOW_LEFT_U: [f32; 2] = [-0.4607, 1.6355];
 
-fn shadow_vertex(p: [f32; 3], u: f32, v: f32) -> MarkingVertex {
+fn shadow_vertex(p: [f32; 3], u: f32, v: f32, lift: f32) -> MarkingVertex {
     MarkingVertex {
-        position: [p[0], p[1] + SHADOW_Y_LIFT, p[2]],
+        position: [p[0], p[1] + lift, p[2]],
         uv: [u, v],
         color: SHADOW_COLOR,
     }
@@ -252,6 +301,11 @@ pub fn build_shadow_strips(
     }
     for k in 0..racer_nodes.len().min(2) {
         let node = racer_nodes[k] % n;
+        let lift = if measured_row_center(vroad, node).is_some() {
+            SHADOW_Y_LIFT_MEASURED_ROWS
+        } else {
+            SHADOW_Y_LIFT
+        };
         let right = racer_lanes.get(k).copied().unwrap_or(0.0) >= 0.0;
         let (ulo, uhi) = if right {
             (SHADOW_RIGHT_U[0], SHADOW_RIGHT_U[1])
@@ -283,15 +337,15 @@ pub fn build_shadow_strips(
             let n_hi = [cn[0] + rn[0] * h, cn[1], cn[2] + rn[2] * h];
             let base = layer.vertices.len() as u32;
             if right {
-                layer.vertices.push(shadow_vertex(cf, ulo, vf));
-                layer.vertices.push(shadow_vertex(f_hi, uhi, vf));
-                layer.vertices.push(shadow_vertex(n_hi, uhi, vn));
-                layer.vertices.push(shadow_vertex(cn, ulo, vn));
+                layer.vertices.push(shadow_vertex(cf, ulo, vf, lift));
+                layer.vertices.push(shadow_vertex(f_hi, uhi, vf, lift));
+                layer.vertices.push(shadow_vertex(n_hi, uhi, vn, lift));
+                layer.vertices.push(shadow_vertex(cn, ulo, vn, lift));
             } else {
-                layer.vertices.push(shadow_vertex(f_lo, ulo, vf));
-                layer.vertices.push(shadow_vertex(cf, uhi, vf));
-                layer.vertices.push(shadow_vertex(cn, uhi, vn));
-                layer.vertices.push(shadow_vertex(n_lo, ulo, vn));
+                layer.vertices.push(shadow_vertex(f_lo, ulo, vf, lift));
+                layer.vertices.push(shadow_vertex(cf, uhi, vf, lift));
+                layer.vertices.push(shadow_vertex(cn, uhi, vn, lift));
+                layer.vertices.push(shadow_vertex(n_lo, ulo, vn, lift));
             }
             layer
                 .indices

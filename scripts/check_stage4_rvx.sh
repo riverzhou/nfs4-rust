@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Stage-4 RVX numeric gate (memory-derived numbers only; no reference image and
-# no image metric is read or tuned).
+# Stage-4 RVX sparse numeric regression gate (memory-derived numbers only; no
+# reference image and no image metric is read or tuned).  This checks the
+# 24x14 grid (288 interior points); it is NOT the stage-4 exit gate -- the
+# 240x136 dense audit in build/recon/agent_round310 exposed hidden mismatches
+# on the same dump.  Passing here only guards against regression of the sparse
+# numbers.
 #
 # When the gitignored forensic inputs are present, this script really runs the
 # debug engine on the memory-camera countdown config at 4K
@@ -12,7 +16,7 @@
 # the numeric grid tools:
 #   * tools/memory_recon/rvx_compare.py       (coverage + screen-linear top z)
 #   * tools/memory_recon/rvx_rhw_compare.py   (screen-linear rhw of the top hit)
-#   * tools/memory_recon/stage4_numeric_gate.py (asserts the Round-309 baseline)
+#   * tools/memory_recon/stage4_numeric_gate.py (asserts the sparse baseline)
 #
 # If the gitignored journal artifacts (or the game data needed to generate the
 # dump) are absent, prints SKIP and exits 0.

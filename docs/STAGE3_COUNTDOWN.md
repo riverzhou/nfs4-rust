@@ -2348,3 +2348,110 @@ loop 尚未 per-batch set key1/106（key3/15不是差异）。这是下一项 Vu
 - 仍需闭环：6 个 top pair（TRB z-order/标记行近似）；state key1/106 per-batch；
   精确 retail row resampling 公式（RMS 3.5cm）；最后才做同帧 Vulkan present 图
   最终对照。在此之前 **阶段4 partial / 未过门，阶段5 保持关闭**。
+
+## Round 310：chunk0 coarse 过滤、state 语义、measured-row 诊断与稠密审计的隐藏残差
+
+仍只用 journal/RVX/FRD/状态数值与反编译常数；没有参考图/MAE/SSIM/截图调参。
+**阶段 4 仍未过门**：稀疏 24×14 网格很好，但 240×136 稠密审计证明这只覆盖了
+少量样本，仍有大量隐藏差异。
+
+### 1. TRB/TRF top 顺序：默认跳过 chunk0 coarse 基底层（通用修复）
+
+journal 干净普通 block polygon 的 chunk 分布：`{4}=638, {7}=186,
+{0,2,4}=126, {9}=78, {2,4}=13, {1,3,5}=8, {5}=8`；**`{0}` only = 0**，即没有
+journal draw 只依赖 chunk0 几何。chunk0 是 coarse base LOD，与 chunk4 fine 层
+重叠：3 个 TRB pair mismatch 的 engine coarse 四边形（block135 chunk0 poly6,
+raw134；block0 chunk0 poly14, raw136）恰跨在 journal fine chunk4 TRB3/TRB2
+draws 上，z 仅近约 9e-5~1.3e-4。
+
+`crates/nfs4-assets/src/track.rs` 默认 chunk_filter 改为跳过 `{0,2,6}`
+（`NFS4_TRACK_CHUNKS` override 不变）。默认通用引擎实测（`NFS4_HILLS_MEASURED_ROWS`
+off）：interior 252/0/0/36 agreement 1.0，**top pairs 249/252**（TRB 三点全修），
+**z mean 0.000535**/max 0.007888，**rhw mean 0.000668**/max 0.009861。
+仍有 3 个 road/marking 行近似错配：`(3760,1311.43)` ZR01 vs SHDD、
+`(3120,1465.71)` ZR01 vs slot7、`(1040,1620)` slot1 vs ZR01。
+
+### 2. row resampling：实测表只能 env-gated 诊断，不能算算法通过
+
+尝试的闭式均失败：固定 STEP=4.61438 沿 chord 递推 i=58 漂移 **1.933 m**，
+沿 forward **3.768 m**，朝 ref[i+1] 步进 **0.179 m**；Catmull-Rom /
+Hermite(forward·L) 最优 mean **0.0345/0.0346 m**；arc-length 重采样更差
+(0.11m)；局部基 LSQ RMSE .0187m、固定卷积 LSQ .0148m。**精确闭式 UNKNOWN**。
+
+可从 journal texture192 clean 顶点反投影出 80 个真实 ZR01 row 中心，并用
+`marking_row = measured_row + chord_unit*(±0.24655) + Y*0.0248` 把 952 clean
+slot1/7 顶点的残差降到 std .00126m。把这张 **80 行表**作为
+`HILLS_MEASURED_ROWS` 参数可把 sparse 结果做到 z mean **3.9e-5**/max 2.84e-4、
+rhw 4.8e-5/3.55e-4、top pairs 252/252、两个 near mispair 和 SHDD→ZR01 错配全消。
+**但它是同一帧 journal 反投影的 per-frame calibration，不是独立算法**。
+因此最终代码把它设为 **`NFS4_HILLS_MEASURED_ROWS` env-gated 诊断**（默认关闭），
+默认 `row_center` 仍用 `ref_i.lerp(ref_{i+1}, .522)`，shadow lift 恢复 .0707；
+启用时才用 measured rows/0.0750。阶段 4 验收不得使用该表，否则会变成循环自证。
+
+### 3. scene state：key106=Z_WRITE_ENABLE 已 per-batch 接线，key1=TEXTURE_HANDLE
+
+- 反编译 `vulkana/all/100202A0_sub_100202A0.c:12-14`：state 1 名称
+  `TEXTURE_HANDLE`；`:96-99` state 106 (`0x6A`) = `Z_WRITE_ENABLE`，是
+  state57/0x39 的别名，`:316-319`→`sub_10034B50`→`byte_1008BB58`，参与
+  pipeline 选择。它影响真实深度写，而非无关字段。
+- journal Round310 252 interior top：**252/252 key1=`0x1000|(slot+1)`**；
+  **234 个 FSH-content top (`tr:*`) key106=1**、**18 个 marking/shadow top
+  (`slot1/7/11`) key106=0**；其余 top state 252/252 恒定
+  (`2=0,3=0xffa0a0c8,4=1,6=1,7=1,10=2,13=0,14=255,15=0xff9696c8,21=1,104=0,
+  706=1`)。
+- 已实现：`retail_variant.rs` 新增 `SCENE_TEXTURE_HANDLE_STATE=1`、
+  `SCENE_Z_WRITE_STATE=0x6A`、`scene_texture_key106`；`lib.rs` render loop 在
+  `set_texture` 后 per-batch `set_state(0x6A, zwrite)`（默认生效）。
+  key1 默认写本 driver 自己的 texture handle `0x1000|(Texture.0+1)`，不应伪造
+  journal handle；只有 `NFS4_HILLS_JOURNAL_STATE=1` 时才用 HILLS TR0 缓存顺序
+  近似 journal slot（scope=HILLS pairfinal diagnostic），并提供
+  `NFS4_SCENE_STATE_DUMP=<path>` 每 batch JSONL（用 `get_state()` 回读）。
+- 实测 `NFS4_BACKDROP_NEAR=1`（让near TRB也进draw loop）：727/727 batch dump
+  `key1==mapped_key1`、`depth_write` 跟随 key106 727/727；journal top
+  simultaneous key1/key106 匹配 **249/252**（3 个不匹配正是3个top pair错误，
+  非状态映射错误）。默认 render cull 少画4个TRB batch（5个top点无实际state），
+  是另一待对齐项；key706 只是 stored state，不能简单置1（live flag 会被清除）。
+- 证据：`build/recon/agent_round310/state_report.md`、
+  `journal_top_states.json`、`engine_scene_state.jsonl`、`engine_state_evidence*.json`。
+
+### 4. 高密度 240×136 数值审计：稀疏 24×14 隐藏了大量差异
+
+`tools/memory_recon/rvx_dense_audit.py`（本轮 `build/recon/agent_round310/dense_audit.py` 的 tracked 副本）用同一引擎 TSV + journal 做 240×136
+网格（32,640 点，interior 28,800 点）、120×68、随机20k等；24×14 上精确复现
+Round309 baseline。**基线（Round309先于Round310修复）**：
+
+- interior **both25317 / engine_only2 / journal_only84 / neither3397**，
+  agreement **0.997014**；z mean/max **0.001138/0.050517**，rhw
+  **0.001423/0.063147**；top pair **错707/25317 → 正确率97.21%**。
+- 707 错配分类：**runtime slots 205..216=221**（z mean .025727/max .050517，
+  独占 z>.01 的179/184点；slot209 172点；这些是journal scene里数千个3顶点
+  极小三角形，x1870..2733/y949..1163，128²/256²，engine无同名材质）；
+  **marking=240**（SHDD←MARK1 91、MARK1/MARK7↔ZR01等）；**TRB family=190**
+  （z仅9e-5，选层/源多边形不同）；other49（SHDD←GRB1 etc）；flg_anim7
+  （FLG1←FLG3，animflags43路径）。覆盖分歧：84 journal_only中83个是 GRB1
+  （slot110 draws 1517..1531，x1432..1864/y722..802,z≈.9983-.9987，engine 0 hit），
+  另1个RN03；2 engine_only是TRB1 batch593（block135 chunk0 poly6，已被chunk0
+  过滤修掉）。both点平均材质覆盖 journal 1.335 / engine 1.625（overdraw×1.51）；
+  60 个 exact-top 相同三角形点中49个 journal仍多GRB1层。
+- **Round310 最终通用引擎 dump 重跑同一 dense audit**（measured-row off，
+  chunk0 filter on，state wiring）：interior **both25317 / engine_only0 /
+  journal_only84 / neither3399**，agreement **0.997083**；z mean/max
+  **0.000762/0.051328**，rhw **0.000952/0.064160**；top pair **错470**
+  （从707下降，但仍远未清零）。120×68 interior both6353/eonly0/jonly18/
+  neither829，z .000760/.051328，pair错121；random interior 20k both17567/
+  eonly0/jonly55/neither2378，z .000793/.049567，pair错328。
+- 因此 `scripts/check_stage4_rvx.sh` 的24×14 PASS 只是 **sparse regression
+  gate**，不是阶段4出口；脚本头部已明确标注。当前阶段4出口仍不满足：
+  runtime slots205–216、marking 240边界/层序、GRB1隐藏层/缺覆盖84点、
+  TRB选层、FLG动画及state/cull；同帧 Vulkan present 图对照仍未做。
+
+### 5. Round 310 结论与下一优先级
+
+- 稀疏门禁：仍 252/0/0/36 agreement1.0，通用引擎 z .000535/.007888、
+  rhw .000668/.009861、top pairs249/252；`NFS4_HILLS_MEASURED_ROWS=1` 仅诊断可达
+  252/252与~4e-5但不能用于验收。
+- 下一优先级（按影响）：1) runtime slots205–216 的纹理/几何/更新来源（稠密z max
+  主因）；2) marking 240边界/层序（需独立row resampling公式，不用实测表）；
+  3) GRB1 83 journal_only与hidden layer；4) TRB选层190 / other49 / FLG动画；
+  5) state key1/cull；6) 最后才做同帧 Vulkan present。
+- **阶段4 partial/未过门，阶段5参考图继续关闭。**

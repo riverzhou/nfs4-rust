@@ -188,6 +188,9 @@ pub mod retail_align_batch166;
 pub mod retail_align_batch167;
 pub mod retail_align_batch168;
 pub mod retail_align_batch169;
+pub mod retail_align_batch170;
+pub mod retail_align_batch171;
+pub mod retail_align_batch172;
 pub mod retail_table;
 pub mod retail_variant;
 pub mod retail_road;
@@ -3500,6 +3503,21 @@ impl Engine {
         log::debug!("vertices uploaded at {first_vertex}");
 
         let stats = std::env::var("NFS4_RENDER_STATS").is_ok();
+        // Round 310 numeric state evidence: one JSON line per actually drawn
+        // scene batch (key1/key106 read back from the driver, not predicted).
+        // NFS4_HILLS_JOURNAL_STATE selects the HILLS pairfinal runtime-cache
+        // slot mapping for key1; without it key1 carries this driver's own
+        // texture handle.  See retail_variant.rs for the verified scope.
+        let hills_journal_state = std::env::var("NFS4_HILLS_JOURNAL_STATE").is_ok();
+        let mut state_dump = std::env::var("NFS4_SCENE_STATE_DUMP")
+            .ok()
+            .and_then(|path| match std::fs::File::create(&path) {
+                Ok(file) => Some(file),
+                Err(e) => {
+                    log::warn!("NFS4_SCENE_STATE_DUMP {path}: {e}");
+                    None
+                }
+            });
         // Per-texture coverage: which sheets actually own the pixels. The tunnel
         // wall could not be identified by sampling colours (the pixel is batch
         // colour times lighting times fog), so this logs each batch by name and
@@ -3628,6 +3646,45 @@ impl Engine {
                 self.textures.get(&batch.texture).copied()
             };
             self.thrash.set_texture(tex);
+            // Journal top states at the 252 Round-310 interior both points:
+            // key 106 (0x6A, Z_WRITE_ENABLE) is 1 for the 234 FSH-content
+            // tops (`tr:*`) and 0 for the 18 procedural marking/shadow tops
+            // (`slot1`/`slot7`/`slot11`).  key 1 (TEXTURE_HANDLE) is the
+            // selected texture handle; its numeric value is tied to the
+            // runtime cache slot, so the HILLS pairfinal mapping is opt-in.
+            if let Some(zwrite) = crate::retail_variant::scene_texture_key106(&batch.texture) {
+                self.thrash
+                    .set_state(crate::retail_variant::SCENE_Z_WRITE_STATE, zwrite);
+            }
+            let mapped_slot =
+                crate::retail_variant::hills_journal_slot_for_scene_texture(&batch.texture);
+            let key1 = if hills_journal_state {
+                mapped_slot.and_then(crate::retail_variant::texture_stage_key1)
+            } else {
+                None
+            }
+            .or_else(|| tex.map(|t| 0x1000 | (t.0 + 1)))
+            .unwrap_or(0);
+            self.thrash
+                .set_state(crate::retail_variant::SCENE_TEXTURE_HANDLE_STATE, key1);
+            if let Some(file) = state_dump.as_mut() {
+                use std::io::Write;
+                let _ = writeln!(
+                    file,
+                    "{{\"batch\":{batch_no},\"texture\":\"{}\",\"key1\":{},\"key106\":{},\"depth_write\":{},\"mapped_slot\":{},\"mapped_key1\":{}}}",
+                    batch.texture,
+                    self.thrash
+                        .get_state(crate::retail_variant::SCENE_TEXTURE_HANDLE_STATE),
+                    self.thrash
+                        .get_state(crate::retail_variant::SCENE_Z_WRITE_STATE),
+                    self.thrash.state.depth_write as u8,
+                    mapped_slot.map(i64::from).unwrap_or(-1),
+                    mapped_slot
+                        .and_then(crate::retail_variant::texture_stage_key1)
+                        .map(i64::from)
+                        .unwrap_or(-1)
+                );
+            }
 
             let tint = if src_id_dbg {
                 [1.0; 4]

@@ -1000,6 +1000,10 @@
 | `sub_565298` | flag位优先级8→v410&1024，2→v408&512，4→v40c&512，1→v404&256；返回0 | `retail_state_ops57.rs::sub_565298` + 同上测试 | 0不写；8→(10,1024)；2→(20,512)；4→(30,512)；1→(40,256)；10选8 | verified |
 | `sub_5665D0` | v2=(a1[1]&3)*a1[0]；v3=a1[1]&FFFC；12→136*v2>>8；16→51*v2>>8；其他v3==0→512；8→保留低8 | `retail_state_ops57.rs::sub_5665d0` + 同上测试 | [200,9]→200；[200,13]→106；[100,17]→19；[100,2]→400；[100,21]/a2=100→39 | verified |
 | `sub_54BB10` | a1个xyz经3×3矩阵a4变换：out0=x*m0+y*m3+z*m6等；返回3a1 | `retail_state_ops57.rs::sub_54bb10` + `matrix_transform_matches_decompile` | src(1,2,3),diag(1,2,3)→(1,4,9),ret3 | verified |
+| `sub_54CF60` | 从count−1倒序匹配keys；命中返回base+offsets[k]否则0（重复key取高位） | `retail_state_ops58.rs::sub_54cf60` + `record_search_and_pattern_copy_match_decompile` | keys[10,20,30] offs[100,200,300] base1000/key20→1200；99→0；count0→0；重复5→1020 | verified |
+| `sub_54CFA0` | 同上另一副本 | `retail_state_ops58.rs::sub_54cfa0` + 同上测试 | key30→1300 | verified |
+| `sub_556950` | 8行stride8*a4，每行8个第4n字节加a5写dst偏移2+4k；返回64a4 | `retail_state_ops58.rs::sub_556950` + 同上测试 | a4=1,a5=12,src0..99→dst2=12,6=16,30=40,34=20,62=48,ret64 | verified |
+| `sub_54C3A0` | 沿节点dword的>>8步长行走；低字节111→返回off+8；步长0→None | `retail_state_ops58.rs::sub_54c3a0` + `tag_walk_matches_decompile` | off0 dword0x0C41→off12，低111→Some20；首节点111→Some8；全0→None | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

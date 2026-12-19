@@ -1060,6 +1060,9 @@
 | `sub_45A210` | 同仿射但以a2做界；通过时输出−plain(a1)三项与second(a1)三项 | `retail_state_ops74.rs::sub_45a210` + 同上测试 | 同输入→[−27,−33,−39,550,680,810]；a2[36]=2.5→None | verified |
 | `sub_45A550` | a1做界；通过只写second(a2)三项 | `retail_state_ops74.rs::sub_45a550` + 同上测试 | →[550,680,810]；a1[38]=14或−14界失败→None | verified |
 | `sub_45A7E0` | a2做界；通过只写second(a1)三项 | `retail_state_ops74.rs::sub_45a7e0` + 同上测试 | →[550,680,810]；a2[36]=2.5→None | verified |
+| `sub_4318E0` | 从start取next=v4；若v4==0或needle与node[v4]名stricmp==0→返回v4；否则继续v4 | `retail_state_ops75.rs::sub_4318e0` + `successor_and_predecessor_name_lookup_match_decompile` | 链0→1alpha→2beta→3gamma→0：alpha→1,beta→2,gamma→3,delta→0 | verified |
+| `sub_4319C0` | 当前a2；看next[a2]；若next==0或needle==node[next]名→返回当前a2；否则走到next | `retail_state_ops75.rs::sub_4319c0` + 同上测试 | alpha→0,beta→1,gamma→2,delta→3 | verified |
+| `sub_502900` | byte1109≠0：abs1084≤1且<1且byte1107==1→×0.5；abs>1，field224∈{1,2}×0.9985否则×0.9995 | `retail_state_ops75.rs::sub_502900` + `velocity_damping_match_decompile` | 禁用不变；0.5→0.25；−0.5→−0.25；byte1107=0不变；1.0不变；±2分别→2×0.9985/−2×0.9985；field224=3→2×0.9995 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

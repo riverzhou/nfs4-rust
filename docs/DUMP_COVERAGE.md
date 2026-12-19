@@ -647,3 +647,38 @@ target1_va, racer_road_node, camera_road_node)`，共 280 B。
 - `bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin
   build/recon/extracted/pairfinal_phase1` → exit 0；260 artifacts，
   6,502,180 B；manifest 含 8 个新增 object_refs 产物。
+
+## 阶段 1 本轮补齐：运行时 HILLS VRoad 数组镜像（Round 308）
+
+`tools/memory_recon/dump_vroad.py` 从 pairfinal 的 private RWX 范围
+`0x52E0000..0x92E1000`（file off `0x2738000`）定位原版已加载的完整 HILLS
+TR.FRD 镜像，并导出独立 JSON + BIN + 20 条数值不变量：
+
+- 全局 `dword_64F1A4 @0x64F1A4 = 0x05C3702C` 指向 VRoad[0]；镜像头
+  `dword_64F1B0 = 0x05C37008`；`dword_65A9D0 = 1087 = state.track.node_count`；
+  `dword_655B9C = 135 = nBlocks-1`；loader 游标 `dword_64F1AC = 0x05DB13F5`，
+  `cursor-base = 1,549,293 B`，恰好等于 HILLS TR.FRD 文件大小。
+- `VRoad[1087]` 步长 **84 B**，数组 `0x05C3702C..0x05C4D4D8`（91,308 B，
+  file off `0x308F02C`）。与 `E:/NFS4/DATA/TRACKS/HILLS/TR.FRD` 的 VRoad 切片
+  **逐字节完全相等**：BIN SHA-256
+  `ce916c26ab03a284549e817ed9d960c2d850bf0d3ce0c7e2525ebf00a1204212`；
+  36 B 头也逐字节相等（跨区其余 3810 diff 字节均在 VRoad 之后，属对象指针重写，
+  VRoad 区未改）。
+- 反编译证据：`sub_4327B0:27-35`（loader 设置 `64F1A4/64F1AC/64F1B0/65A9D0/655B9C`，
+  `cursor += 84*n`）；`sub_403C50:6`（`84*racer.road_node + dword_64F1A4`）；
+  `sub_401DC0:22-31`（+0/+24/+36 基）；`sub_403430:76-92`（+56/+60/+68/+72）。字段
+  `+0 ref_pt, +12 normal, +24 forward, +36 right, +48 left_wall, +52 right_wall`；
+  `+56 f32[2]`、`+64 u32[5]` 共 28 B/条仍 **UNKNOWN**（只证读取偏移，未编造语义）。
+- 数值核对：与引擎 `build/spline_world.json` 的 1087 个 ref_pt（3 位小数）最大差
+  0.00049987793（=三位小数舍入）；state 8 个 racer road_node
+  `[1065,1068,1071,1074,1077,1080,1083,1086]` 的 forward/right 点积 >0.97。
+  次级发现 `dword_65A9CC → 0x05BADA50` 的 f32[1087] 4348 B 与 `HEIGHTS.SIM`
+  逐字节相等（SHA `0fbc2937…`），`sub_439C10` 载入。
+- 产物（`build/recon/extracted/pairfinal_phase1/vroad/`，gitignored）：
+  `vroad.bin` 91,308 B、`vroad.json` 707,166 B、`invariants.json`、
+  `sha256.json`、`SHA256SUMS`。
+- `scripts/extract_memory_dump.sh` 已加入 `dump_vroad.py` 调用并断言
+  `len(records)==1087`、20/20 invariants、BIN SHA；重跑结果 **265 artifacts /
+  7,304,482 B**（上轮 260 artifacts / 6,502,180 B；新增 5 个 VRoad 产物）。
+- 结论：VRoad 源数据/解析链已 byte-exact，不是 ZR01 几何残差来源；尚未定位的是
+  消费该表生成 procedural road ribbon 的原版生成器（见 STAGE3_COUNTDOWN Round308）。

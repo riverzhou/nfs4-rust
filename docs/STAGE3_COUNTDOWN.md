@@ -2133,3 +2133,95 @@ backdrop/overlay quad（TRF1/TRF2 等），不再由主场景投影造成。
 - 工具注意：`tools/memory_recon/rvx_rhw_compare.py` 仍用旧的 perspective z
   匹配 journal top（round58 后已失效，只匹配 3/240）；本轮数值用
   `build/recon/agent_p4/rvx_rhw_reclip_fixed.py` 的 screen-linear 口径复现。
+
+## Round 308：ZR01 procedural road 与 TRF billboard 数值闭环，interior 仅剩 1 个边界点
+
+本轮仍只使用内存 dump/journal/反编译常数，没有参考图/MAE/SSIM/截图调参。
+阶段 4 从 248/0/4/36 提升到 **251/0/1/36（agreement 0.996528）**，但仍有 1 个
+1 px 边界残差与 18 个纹理变体 pairing 未闭环，**阶段 4 仍未过门**。
+
+### 1. VRoad 源数据被证明 byte-exact（阶段 1）
+
+`tools/memory_recon/dump_vroad.py` 在 pairfinal private RWX range 中找到完整
+HILLS TR.FRD 镜像：`dword_64F1A4=0x05C3702C` → VRoad[0]（base `0x05C37008`），
+`dword_65A9D0=1087`，`dword_655B9C=135=nBlocks-1`，`dword_64F1AC=0x05DB13F5`，
+`cursor-base=1,549,293` = TR.FRD 文件大小。VRoad 1087 条/84 B/91,308 B 与
+TR.FRD 切片逐字节相等（SHA `ce916c26…`），20/20 invariants；因此剩余 ZR01 几何差
+**不是 VRoad 源数据问题**。导出 **265 artifacts / 7,304,482 B**（见 DUMP_COVERAGE）。
+
+### 2. ZR01 procedural road：160 scene draws = 80 quads × 左右 2 半幅
+
+- journal scene texture192（FSH151 ZR01）共 160 draws / 319 tris：156 个 4v6i
+  clean quad + 4 个近平面裁剪残片（draw1176..1179 为 quad1065/1066）。
+  每段由 **两个独立半幅 quad** 组成：left `lat −4.61438..0`，right `0..+4.61438`；
+  UV 每个 quad 局部 `u:0..1`（中线→路边）、`v:0..1`（前行→后行），不再累计 `v=s/2.5`。
+- 312 个 clean 顶点测得半宽均值 **4.614389**、stdev 5.36e-5；横向量为
+  **水平垂直于 VRoad chord** (`normalize(chord.z,0,-chord.x)`)，不是 `VRoad.right`
+  （垂直残差 0.057→0.00005 m）。行点近似 `ref_i.lerp(ref_{i+1}, 0.522)`；反算
+  78 个行中心 t median0.5200/std0.0072，竖直残差 mean −0.0206 m；精确 retail
+  重采样公式未定位（Catmull-Rom/Hermite 更差，已排除）。
+- 可见窗口：camera `road_node=1065` 向前 80 quad `1065..=1085,0..=58`；quad58
+  ref 距相机 356.74 m、quad59 为 360.22 m → 规则为走到 VRoad ref 距相机 ≥360 m 停。
+- journal 里 slot188 内容匹配 FSH147 WEL4（32×32 内容逐字节比对）但 **0 个 draw**；
+  即 retail 此帧未提交 WEL4，procedural ZR01 取代静态 WEL4 路面。旧 `add_road_markings`
+  的硬编码 `white` 占位也无内存依据，已删除。
+
+实现：
+
+- `crates/nfs4-engine/src/retail_road.rs:46` `ZR01_HALF_WIDTH=4.61438`；
+  `:117 visible_window`（纯函数，精确返回 80 quad）；`:149 build_window` 按 retail
+  half-quad 顺序/UV/indices 生成。`lib.rs:10240 add_road_surface` 接线该实现，
+  `lib.rs:4419` 移除静态 WEL4 batch，`lib.rs:4644` 移除 `white` 占位标线 batch。
+- 单测覆盖半宽/局部 UV/index 顺序、窗口环绕与 360 m 截断、HILLS 首行反投影残差
+  （draw236/237 的 journal 目标值 1.0188379,-0.0712762,0.4469938；t=.522 行点误差<0.02 m）。
+
+### 3. TRF1/TRF2 不是程序 overlay：是 FRD XObjChunk#2 billboard 对象
+
+- draw1668 tex185 TRF1 = `block135.objects[2][1]`；draw1699 tex186 TRF2 =
+  `block134.objects[2][0]`；均为 type2、4v/1p、raw tex 140/141、tf=0x8000。
+  整条 HILLS 该族 137 个（78×raw140 + 59×raw141）；journal 17 个可见 TRF draws
+  全部一一匹配，journal 实际内容用 FSH144/145（raw 140/141 的 +4 变体）。
+- 所有 17 张牌验证旋转公式：
+  `phi=atan2(pt.z-cam.z, pt.x-cam.x)+pi/2`，本地顶点 `R_y(phi)*local`（保留本地 baked
+  yaw 9.91°/10.66°）；重建四角与 journal 屏幕 bbox 吻合 ≤1.3 px。
+- 代码：`frd.rs:77 object_chunk`（保留 XObjChunk 0..4 索引，global 用 u8::MAX）；
+  `track.rs:671 emit_trf_object_billboard` 识别 chunk2/type2/4v1p/raw140|141，
+  映射到纹理144/145，生成 billboard quad 并 `alpha_test=true`；
+  `scene.rs:33 Billboard.yaw` + `:42 axis=right*cos(yaw)+dir*sin(yaw)`（yaw=0 保持旧
+  foliage 行为）；`lib.rs:3591/3597` `!batch.object_billboard` 避免被 TRF/TRB 背面
+  近距过滤丢弃。
+- 新增单测：`chunk2_static_quad_maps_to_trf_billboard_with_baked_yaw`、
+  `yaw_rotates_about_camera_axis_and_zero_is_unchanged`。
+
+### 4. 真实引擎 4K RVX 最终对账（memory camera + NFS4_RETAIL_DEPTH=1）
+
+| 指标（interior 288） | Round 307 | Round 308 final |
+|---|---:|---:|
+| both / engine_only / journal_only / neither | 248 / 0 / 4 / 36 | **251 / 0 / 1 / 36** |
+| coverage agreement | 0.986111 | **0.996528** |
+| both z mean / max | 0.002465 / 0.025692 | **0.001030 / 0.009883** |
+| both rhw mean / max | 0.003081 / 0.032115 | **0.001288 / 0.012354** |
+| ZR01 → journal192 | (WEL4→192 84) | **85** |
+| TRF1→185 / TRF2→186 | 0 / 0 | **1 / 4**（mean 8e-6 / 3.9e-5） |
+
+3 个 TRF journal_only 点 `(720,540)`、`(880,540)`、`(1040,694.29)` 消失。
+唯一剩余 journal_only：`(400,385.71)` draw1147 tex122 OVR1，它是静态
+`block133 chunk7 polygon78`（v=169,170,167,165，raw tex77 MU11，journal 邻接变体
+OVR1；世界点与 FRD 差 0.113 m、颜色 0xff48488a 完全一致）。用 state camera 重投
+该 FRD 三角形只在边外 `bary w1=-0.005837` ≈ **1.09 px**（journal 自身 w1=+0.062）；
+没有为此加 overlay 或调容差/参数。
+
+### 5. 工具与剩余差距
+
+- `tools/memory_recon/rvx_rhw_compare.py` 已修（screen-linear z + screen bary RHW；
+  2e-6 top-z 容差；新增 matched/unmatched 诊断），当前 251/251 matched、无 skip。
+- 新增 `scripts/check_stage4_rvx.sh` + `tools/memory_recon/stage4_numeric_gate.py`：
+  真实跑 4K engine dump，执行两比较并断言更新后的 Round308 阈值（engine_only=0、
+both≥251、agreement≥0.996528、journal_only≤1、z mean≤0.0012/max≤0.011、
+rhw mean≤0.00145/max≤0.0135、matched==both、z=0.8*rhw 一致）；**22/22 PASS**，
+缺 artifacts 时 SKIP 退出0。无任何图片输入/通过条件。
+- 仍剩：1 个 1.09 px 静态边界的 camera 残差；18 个 both 的 journal 顶层是
+  procedural 标线层（slot7 中心 lat0..0.5 m、slot1 边线 lat≈±4.12..5.11 m、slot11
+  11 个 quad），engine 当前顶面 ZR01 → 需恢复标线层的数值；以及 18 个其它
+  邻接 texture variant 的配对（MU11→OVR1、SHDB→SHDD、OVR3→OVR4 等）和若干
+  非顶层的纹理/state 级差异。**阶段 4 仍未过门，阶段 5 未开始。**

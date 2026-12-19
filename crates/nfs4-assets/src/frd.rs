@@ -72,6 +72,9 @@ pub struct Object {
     pub vertices: Vec<[f32; 3]>,
     pub shading: Vec<u32>,
     pub polygons: Vec<Polygon>,
+    /// XObjChunk index 0..4 this object was read from; `u8::MAX` for the two
+    /// global object arrays. Retail billboards live in chunk 2.
+    pub object_chunk: u8,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -267,7 +270,9 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
         }
         for chunk in 0..4 {
             let n = h.nobj[chunk] as usize;
-            block.objects.extend(read_object_chunk(&mut r, n)?);
+            block
+                .objects
+                .extend(read_object_chunk(&mut r, n, chunk as u8)?);
         }
         blocks.push(block);
     }
@@ -281,7 +286,7 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
         if n > 4096 {
             return Err(AssetError::BadValue("FRD global object count"));
         }
-        global_objects.extend(read_object_chunk(&mut r, n)?);
+        global_objects.extend(read_object_chunk(&mut r, n, u8::MAX)?);
     }
 
     if r.pos != data.len() {
@@ -315,7 +320,11 @@ fn read_polygon(r: &mut Reader<'_>) -> Result<Polygon, AssetError> {
     Ok(p)
 }
 
-fn read_object_chunk(r: &mut Reader<'_>, n: usize) -> Result<Vec<Object>, AssetError> {
+fn read_object_chunk(
+    r: &mut Reader<'_>,
+    n: usize,
+    object_chunk: u8,
+) -> Result<Vec<Object>, AssetError> {
     if n == 0 {
         return Ok(Vec::new());
     }
@@ -343,6 +352,7 @@ fn read_object_chunk(r: &mut Reader<'_>, n: usize) -> Result<Vec<Object>, AssetE
             kind,
             index,
             position,
+            object_chunk,
             ..Default::default()
         };
         match kind {

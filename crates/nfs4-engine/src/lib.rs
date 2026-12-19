@@ -181,7 +181,11 @@ pub mod retail_align_batch160;
 pub mod retail_align_batch161;
 pub mod retail_align_batch162;
 pub mod retail_align_batch163;
+pub mod retail_align_batch164;
+pub mod retail_align_batch165;
+pub mod retail_align_batch166;
 pub mod retail_table;
+pub mod retail_road;
 pub mod scene;
 pub mod sky;
 pub mod standings;
@@ -3582,11 +3586,15 @@ impl Engine {
                     );
                 }
             }
-            if std::env::var("NFS4_NO_BACKDROP").is_ok() && self.is_backdrop(&batch.texture) {
+            if std::env::var("NFS4_NO_BACKDROP").is_ok()
+                && self.is_backdrop(&batch.texture)
+                && !batch.object_billboard
+            {
                 continue;
             }
             if dist < 200.0
                 && self.is_backdrop(&batch.texture)
+                && !batch.object_billboard
                 && std::env::var("NFS4_BACKDROP_NEAR").is_err()
             {
                 continue;
@@ -4355,6 +4363,7 @@ impl Engine {
                     half_w: b.half_w,
                     half_h: b.half_h,
                     corner: b.corner,
+                    yaw: b.yaw,
                 }),
                 unlit: v.unlit,
             })
@@ -4398,8 +4407,31 @@ impl Engine {
                 lod: b.lod,
                 overlay: b.overlay,
                 no_cull: false,
+                object_billboard: b.object_billboard,
             })
             .collect();
+        // Round 308: the pairfinal journal has ZERO draws with texture slot
+        // 188, whose 32x32 content matches HILLS FSH147 WEL4 (mean abs diff
+        // 2.93 vs 32x32 journal slots; next best > 18).  The retail frame
+        // therefore submits no WEL4 at all: the procedural ZR01 road replaces
+        // the FRD WEL4 road polygons.  Keep the FRD mesh but drop WEL4 so it
+        // cannot sit a few 1e-5 in screen z in front of the ZR01 ribbon.
+        mesh.batches.retain(|b| {
+            let name = b
+                .texture
+                .strip_prefix("tr:")
+                .and_then(|n| n.parse::<usize>().ok())
+                .and_then(|i| assets.texture_names.get(i))
+                .map(String::as_str)
+                .unwrap_or("");
+            // Round 308b: the engine-internal "white" batch is the old
+            // add_road_markings placeholder (single white texture + coloured
+            // quads).  The journal has no such layer; its procedural markings
+            // are separate textures (slot 7 centre 0..0.5 m; slot 1 both edge
+            // strips 4.12..4.62 / 4.61..5.11 m).  Without that layer the old
+            // white quads covered journal ZR01 at 3 worst points (z 0.052).
+            name != "WEL4" && b.texture != "white"
+        });
 
         let roof_points = tunnel_roof_points(&mesh, &assets.texture_names, &assets.vroad);
         self.spline = Some(Spline::from_vroad(&assets.vroad));
@@ -4606,6 +4638,10 @@ impl Engine {
             }
             mesh.vertices.extend(marks.vertices);
             mesh.batches.extend(marks.batches);
+            // The old add_road_markings batch is the engine-internal "white"
+            // placeholder: no journal layer uses it (retail markings are the
+            // slot-7 centre / slot-1 edge procedural quads, see retail_road).
+            mesh.batches.retain(|b| b.texture != "white");
         }
         self.track_texture_names = assets.texture_names.clone();
         self.tunnel_roof = tunnel_roof_points(&mesh, &assets.texture_names, &assets.vroad);
@@ -4890,6 +4926,7 @@ impl Engine {
                             half_w: h * 0.42 * aspect,
                             half_h: h * 0.5,
                             corner,
+                            yaw: 0.0,
                         }),
                         unlit: false,
                     });
@@ -4917,6 +4954,7 @@ impl Engine {
                     lod: 0,
                     overlay: false,
                     no_cull: true,
+                    object_billboard: false,
                 });
             }
         }
@@ -4958,6 +4996,7 @@ impl Engine {
                                     half_w,
                                     half_h: h * 0.5,
                                     corner,
+                                    yaw: 0.0,
                                 }),
                                 unlit: false,
                             });
@@ -4989,6 +5028,7 @@ impl Engine {
                         // The batch spans the whole track, so a single centre would
                         // fall outside the cull distance and drop every tree.
                         no_cull: true,
+                        object_billboard: false,
                     });
                 }
             }
@@ -8628,6 +8668,7 @@ impl Engine {
                     lod: 0,
                     overlay: false,
                     no_cull: false,
+                    object_billboard: false,
                 });
             }
             added += 1;
@@ -10189,101 +10230,40 @@ fn build_sky_image(
     img
 }
 
-/// Painted road lines generated from VRoad: solid yellow along the right
-/// shoulder plus dashed white lane lines. `min_arc`/`max_arc` limit the range
-/// for incremental verification.
-/// Fallback asphalt ribbon generated from the VRoad path. Some FRD blocks (e.g.
-/// the HILLS forest section) only carry the bit-11 lane detail strip, so without
-/// this the road surface is missing and the sky colour shows through.
+/// Retail procedural asphalt ribbon (ZR01) from the VRoad path.
+///
+/// Round 308: the pairfinal journal has 160 scene texture-192 draws = 80
+/// VRoad quads x 2 half-width strips.  See `retail_road` for the measured
+/// row / UV / half-width / window numbers.  The old gap-only, single-strip,
+/// `u=0..2, v=s/2.5` ribbon is replaced by the retail half-quad layout.
 #[allow(clippy::too_many_arguments)]
 fn add_road_surface(
     mesh: &mut Mesh,
     vroad: &[nfs4_assets::frd::VRoad],
-    road_pts: &[[f32; 3]],
-    min_arc: f32,
-    max_arc: f32,
-    covered: &[bool],
+    _road_pts: &[[f32; 3]],
+    _min_arc: f32,
+    _max_arc: f32,
+    _covered: &[bool],
     texture: &str,
-    roof: &[glam::Vec3],
+    _roof: &[glam::Vec3],
 ) {
-    if vroad.len() < 2 {
+    let road = retail_road::build(vroad);
+    if road.indices.is_empty() {
         return;
     }
-    let _ = road_pts; // midpoint rows use the interpolated VRoad height directly
-    let mut arc = vec![0.0f32; vroad.len()];
-    for i in 1..vroad.len() {
-        let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);
-        let b = glam::Vec3::from_array(vroad[i].ref_pt);
-        arc[i] = arc[i - 1] + (b - a).length();
+    let start = mesh.vertices.len() as u32;
+    for v in &road.vertices {
+        mesh.vertices.push(SceneVertex {
+            position: glam::Vec3::from_array(v.position),
+            normal: glam::Vec3::Y,
+            uv: v.uv,
+            color: v.color,
+            billboard: None,
+            unlit: false,
+        });
     }
-    let mut indices: Vec<u32> = Vec::new();
-    let half = 4.5f32;
-    let mut seg = 0u32;
-    let fill_all = std::env::var("NFS4_ROAD_RIBBON_ALL").is_ok();
-    // Journal-inverted ZR01 vertices put procedural road rows at t≈0.522 of
-    // each VRoad segment (median over 314 centerline vertices), lateral
-    // 0/±4.5m, with y equal to the interpolated VRoad centerline (dy≈0).
-    let row_t = 0.522f32;
-    let mut prev_row: Option<u32> = None;
-    for i in 1..vroad.len() {
-        let s = arc[i - 1] + (arc[i] - arc[i - 1]) * row_t;
-        if s < min_arc
-            || s > max_arc
-            || (!fill_all && (covered[i] || covered[i - 1]))
-        {
-            prev_row = None;
-            continue;
-        }
-        let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);
-        let b = glam::Vec3::from_array(vroad[i].ref_pt);
-        let centre = a.lerp(b, row_t);
-        let jitter = (seg.wrapping_mul(37) % 7) as i32 - 3;
-        seg += 1;
-        let under_roof = roof
-            .iter()
-            .any(|r| (r.x - centre.x).abs() < 12.0 && (r.z - centre.z).abs() < 12.0 && r.y > centre.y + 2.0);
-        // Tunnel interiors are lit by the tunnel fill, so lift the asphalt
-        // there; outdoors keep the neutral grey.
-        let base = if under_roof {
-            [0x8Ei32, 0x96, 0xA2]
-        } else {
-            [0x56i32, 0x5E, 0x6A]
-        };
-        let color = 0xFF00_0000
-            | (((base[0] + jitter).clamp(0, 255) as u32) << 16)
-            | (((base[1] + jitter).clamp(0, 255) as u32) << 8)
-            | ((base[2] + jitter).clamp(0, 255) as u32);
-        let r0 = glam::Vec3::from_array(vroad[i - 1].right).normalize_or_zero();
-        let r1 = glam::Vec3::from_array(vroad[i].right).normalize_or_zero();
-        let r = r0.lerp(r1, row_t).normalize_or_zero();
-        let v = s / 2.5;
-        // The wall fields are 11.8..19.7 m on HILLS (barrier distances), not
-        // the road half width; inverted journal ZR01 edge vertices sit at
-        // lateral +/-4.5 m from the VRoad centreline.
-        let pts = [centre - r * half, centre + r * half];
-        let uvs = [[0.0, v], [2.0, v]];
-        let start = mesh.vertices.len() as u32;
-        for (pos, uv) in pts.into_iter().zip(uvs) {
-            mesh.vertices.push(SceneVertex {
-                position: pos,
-                normal: glam::Vec3::Y,
-                uv,
-                color,
-                billboard: None,
-                unlit: false,
-            });
-        }
-        if let Some(prev) = prev_row {
-            indices.extend_from_slice(&[prev, prev + 1, start + 1, prev, start + 1, start]);
-        }
-        prev_row = Some(start);
-    }
-    if indices.is_empty() {
-        return;
-    }
-    // The batch centre drives distance sorting and culling: leaving it at the origin
-    // sorted the markings behind everything else, so the road surface painted over
-    // them (invisible lane lines inside tunnels).
+    let indices: Vec<u32> = road.indices.iter().map(|i| i + start).collect();
+    // The batch centre drives distance sorting and culling.
     let mut center = glam::Vec3::ZERO;
     let mut n = 0.0f32;
     for i in indices.iter().step_by(97) {
@@ -10304,6 +10284,7 @@ fn add_road_surface(
         lod: 0,
         overlay: false,
         no_cull: false,
+        object_billboard: false,
     });
 }
 
@@ -10463,6 +10444,7 @@ fn add_road_markings(
             lod: 0,
             overlay: false,
             no_cull: true,
+            object_billboard: false,
         });
     }
 }

@@ -24,6 +24,8 @@ mkdir -p "$OUT/journal"
 
 cargo run -q -p nfs4-tools --bin dump_overview -- "$DUMP" --out "$OUT/overview.json"
 cargo run -q -p nfs4-tools --bin dump_state -- "$DUMP" --out "$OUT/state.json"
+python tools/memory_recon/dump_vroad.py "$DUMP" --state "$OUT/state.json" \
+  --out-dir "$OUT/vroad" >/dev/null
 cargo run -q -p nfs4-tools --bin journal_extract -- "$DUMP" --out-dir "$OUT/journal"
 python tools/memory_recon/journal_drawlist.py "$OUT/journal" >/dev/null
 python tools/memory_recon/journal_sky_plan.py "$OUT/journal" >/dev/null
@@ -72,6 +74,7 @@ objects = load(os.path.join("objects", "objects.json"))
 rng = load("rng.json")
 inputs = load("input.json")
 threads = load("threads.json")
+vroad = load("vroad/vroad.json")
 
 files = []
 for root, _, names in os.walk(out):
@@ -137,6 +140,11 @@ assert inputs["menu_and_ring"]["decoded_state_81A894_hex"] == "00000000"
 assert threads["teb_count"] == 41
 assert threads["stack_bytes_in_dump"] == 2691072
 assert threads["threads_bin_bytes"] == 41 * 4096
+assert len(vroad["records"]) == 1087
+assert vroad["invariant_summary"]["failed"] == 0, vroad["invariant_summary"]
+assert vroad["hashes"]["vroad_bin_sha256"] == (
+    "ce916c26ab03a284549e817ed9d960c2d850bf0d3ce0c7e2525ebf00a1204212"
+)
 
 manifest = {
     "schema": 1,
@@ -171,6 +179,8 @@ manifest = {
         "input_menu_bindings": inputs["menu_and_ring"]["menu_bindings_count"],
         "threads_teb_count": threads["teb_count"],
         "thread_stack_bytes": threads["stack_bytes_in_dump"],
+        "vroad_records": len(vroad["records"]),
+        "vroad_invariants_passed": vroad["invariant_summary"]["passed"],
     },
     "artifacts": files,
     "total_artifact_bytes": sum(f["bytes"] for f in files),

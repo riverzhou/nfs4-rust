@@ -27,6 +27,10 @@ pub struct BillboardVertex {
     pub half_w: f32,
     pub half_h: f32,
     pub corner: u8,
+    /// Extra Y-axis rotation added to the camera-facing right vector. Zero is
+    /// the old camera-facing billboard; retail TRF cards keep the baked yaw of
+    /// their local quad (observed 9.91° / 10.66° in the journal).
+    pub yaw: f32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -57,6 +61,9 @@ pub struct TrackBatch {
     pub decal: bool,
     /// Chunk-6 ground-detail overlay (alpha-blended HZ colour patch).
     pub overlay: bool,
+    /// Retail XObjChunk-2 static billboard card (TRF1/TRF2). Must survive the
+    /// near-distance TRB/TRF backdrop filter in the engine.
+    pub object_billboard: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -321,6 +328,15 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     obj.polygons.len(),
                     &tex[..tex.len().min(6)]
                 );
+            }
+            // Round 308: retail draws the chunk-2 static XObj cards (HILLS
+            // TRF1/TRF2 trees) as Y-axis billboards. The journal contains 17
+            // such draws, each matching one `block.objects[2]` 4v/1p object
+            // bit-for-bit after the rotation in `Billboard::position`.
+            // See build/recon/agent_round308/backdrop_report.md.
+            if emit_trf_object_billboard(&mut mesh, &mut batches, obj, &texture_names) {
+                objects += 1;
+                continue;
             }
             // Static props only for now; animated/special carry extra prefixes
             // and are still parsed so the block walk stays in sync.
@@ -643,6 +659,113 @@ pub fn parse_env(text: &str) -> TrackEnv {
     env
 }
 
+/// Emit one of HILLS' retail XObjChunk-2 billboard cards.
+///
+/// Only `objects[2]`, `kind == 2`, 4 vertices / 1 polygon, raw texture field
+/// 140/141 are in this family (137 objects in HILLS). The journal renders
+/// them with the adjacent FSH content 144/145 (TRF1/TRF2), a +4 variant
+/// dereference relative to the stored field. The local quad already carries
+/// the baked yaw; the engine adds it to the camera-facing right vector via
+/// `Billboard::yaw` and rotates the *local* vertices, matching 17/17 journal
+/// quads to 0.01 degrees. Returns false for every other object.
+fn emit_trf_object_billboard(
+    mesh: &mut TrackMesh,
+    batches: &mut Vec<TrackBatch>,
+    obj: &frd::Object,
+    texture_names: &[String],
+) -> bool {
+    if obj.object_chunk != 2
+        || obj.kind != 2
+        || obj.vertices.len() != 4
+        || obj.polygons.len() != 1
+        || obj.shading.len() < 4
+    {
+        return false;
+    }
+    let actual_tex = match obj.polygons[0].texture_index() {
+        140 => 144u32,
+        141 => 145u32,
+        _ => return false,
+    };
+    let is_trf = texture_names
+        .get(actual_tex as usize)
+        .map(|n| n.starts_with("TRF"))
+        .unwrap_or(false);
+    if !is_trf {
+        return false;
+    }
+    let v = &obj.vertices;
+    let half_w = (v[0][0] * v[0][0] + v[0][2] * v[0][2]).sqrt();
+    if !(half_w > 0.0) {
+        return false;
+    }
+    let yaw = v[0][2].atan2(v[0][0]);
+    let min_y = v.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+    let max_y = v.iter().map(|p| p[1]).fold(f32::NEG_INFINITY, f32::max);
+    let half_h = ((max_y - min_y) * 0.5).max(0.05);
+    let center = [
+        obj.position[0],
+        obj.position[1] + (min_y + max_y) * 0.5,
+        obj.position[2],
+    ];
+    // Engine Billboard corners are 0=(-x,-y), 1=(+x,-y), 2=(+x,+y), 3=(-x,+y);
+    // the journal vertex order is corner [2,3,0,1] (an involution). The UVs
+    // and per-vertex shading follow the journal: v0=(0,0) top, v1=(1,0),
+    // v2=(1,1) bottom, v3=(0,1).
+    const CORNER_TO_JOURNAL: [usize; 4] = [2, 3, 0, 1];
+    let local0 = [
+        obj.position[0] + v[0][0],
+        obj.position[1] + v[0][1],
+        obj.position[2] + v[0][2],
+    ];
+    let local1 = [
+        obj.position[0] + v[1][0],
+        obj.position[1] + v[1][1],
+        obj.position[2] + v[1][2],
+    ];
+    let local2 = [
+        obj.position[0] + v[2][0],
+        obj.position[1] + v[2][1],
+        obj.position[2] + v[2][2],
+    ];
+    let normal = face_normal(local0, local1, local2);
+    let base = mesh.vertices.len() as u32;
+    for (corner, &j) in CORNER_TO_JOURNAL.iter().enumerate() {
+        let uv = match j {
+            0 => [0.0, 0.0],
+            1 => [1.0, 0.0],
+            2 => [1.0, 1.0],
+            _ => [0.0, 1.0],
+        };
+        mesh.vertices.push(TrackVertex {
+            position: center,
+            normal,
+            uv,
+            color: obj.shading[j],
+            decal: false,
+            unlit: false,
+            billboard: Some(BillboardVertex {
+                center,
+                half_w,
+                half_h,
+                corner: corner as u8,
+                yaw,
+            }),
+        });
+    }
+    batches.push(TrackBatch {
+        texture: actual_tex,
+        indices: vec![base, base + 1, base + 2, base, base + 2, base + 3],
+        alpha_test: true,
+        center: obj.position,
+        lod: 0,
+        decal: false,
+        overlay: false,
+        object_billboard: true,
+    });
+    true
+}
+
 fn flush_batches(
     out: &mut Vec<TrackBatch>,
     buckets: BTreeMap<u32, Vec<u32>>,
@@ -700,6 +823,7 @@ fn flush_batches(
             center,
             lod,
             overlay,
+            object_billboard: false,
         });
     }
 }
@@ -916,6 +1040,7 @@ fn emit_polygon(
                             half_w: half_w.max(0.2),
                             half_h,
                             corner: c as u8,
+                            yaw: 0.0,
                         }),
                     });
                 }
@@ -1062,6 +1187,7 @@ fn emit_polygon(
                 half_w,
                 half_h,
                 corner: n as u8,
+                yaw: 0.0,
             }),
         });
     }
@@ -1240,5 +1366,90 @@ e_color=[150,150,200]\ne_density=30\n\
         assert_eq!(env.fog_regions[0].start_slice, 850.0);
         assert_eq!(env.fog_regions[0].center_density, 90.0);
         assert_eq!(env.fog_regions[1].end_slice, 1086.0);
+    }
+}
+
+#[cfg(test)]
+mod trf_billboard_tests {
+    use super::*;
+
+    fn trf_object(raw_tex: u16) -> frd::Object {
+        frd::Object {
+            kind: 2,
+            index: 0,
+            position: [26.660114, 7.908004, 56.509377],
+            vertices: vec![
+                [3.4217, 0.0, 0.6442],
+                [-3.4217, 0.0, -0.6442],
+                [3.4217, 10.06, 0.6442],
+                [-3.4217, 10.06, -0.6442],
+            ],
+            shading: vec![0xff424885, 0xff424885, 0xff414683, 0xff424885],
+            polygons: vec![Polygon {
+                v: [3, 2, 0, 1],
+                texture: raw_tex,
+                texflags: 0x8000,
+                animflags: 0,
+                chunk: 0,
+            }],
+            object_chunk: 2,
+        }
+    }
+
+    fn names() -> Vec<String> {
+        let mut v = vec![String::new(); 146];
+        v[144] = "TRF1".into();
+        v[145] = "TRF2".into();
+        v
+    }
+
+    #[test]
+    fn chunk2_static_quad_maps_to_trf_billboard_with_baked_yaw() {
+        let mut mesh = TrackMesh::default();
+        let mut batches = Vec::new();
+        assert!(emit_trf_object_billboard(
+            &mut mesh,
+            &mut batches,
+            &trf_object(140),
+            &names()
+        ));
+        assert_eq!(mesh.vertices.len(), 4);
+        assert_eq!(batches.len(), 1);
+        let b = &batches[0];
+        assert_eq!(b.texture, 144, "raw 140 must dereference to FSH144 TRF1");
+        assert!(b.alpha_test && b.object_billboard);
+        assert_eq!(b.indices, vec![0, 1, 2, 0, 2, 3]);
+        let bb = mesh.vertices[2].billboard.unwrap();
+        assert!((bb.half_w - 3.4819).abs() < 1e-3);
+        assert!((bb.half_h - 5.03).abs() < 1e-5);
+        assert!((bb.yaw - 10.66f32.to_radians()).abs() < 1e-4);
+        assert!((bb.center[1] - 12.938).abs() < 1e-3);
+        // corner -> journal vertex [2,3,0,1] and journal UV table.
+        assert_eq!(mesh.vertices[0].uv, [1.0, 1.0]);
+        assert_eq!(mesh.vertices[1].uv, [0.0, 1.0]);
+        assert_eq!(mesh.vertices[2].uv, [0.0, 0.0]);
+        assert_eq!(mesh.vertices[3].uv, [1.0, 0.0]);
+        assert_eq!(mesh.vertices[2].color, 0xff424885);
+        assert_eq!(mesh.vertices[0].color, 0xff414683);
+
+        let mut mesh2 = TrackMesh::default();
+        let mut batches2 = Vec::new();
+        assert!(emit_trf_object_billboard(
+            &mut mesh2,
+            &mut batches2,
+            &trf_object(141),
+            &names()
+        ));
+        assert_eq!(batches2[0].texture, 145);
+
+        let mut mesh3 = TrackMesh::default();
+        let mut batches3 = Vec::new();
+        assert!(!emit_trf_object_billboard(
+            &mut mesh3,
+            &mut batches3,
+            &trf_object(142),
+            &names()
+        ));
+        assert!(mesh3.vertices.is_empty() && batches3.is_empty());
     }
 }

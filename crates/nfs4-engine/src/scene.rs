@@ -27,6 +27,10 @@ pub struct Billboard {
     pub half_w: f32,
     pub half_h: f32,
     pub corner: u8,
+    /// Extra rotation (radians) added to the camera-facing right vector around
+    /// Y. Zero keeps the original foliage-billboard behaviour; retail TRF
+    /// cards preserve the baked yaw of their local quad.
+    pub yaw: f32,
 }
 
 impl Billboard {
@@ -35,6 +39,7 @@ impl Billboard {
         dir.y = 0.0;
         let dir = dir.normalize_or_zero();
         let right = Vec3::Y.cross(dir).normalize_or_zero();
+        let axis = right * self.yaw.cos() + dir * self.yaw.sin();
         let sx = if self.corner == 0 || self.corner == 3 {
             -1.0
         } else {
@@ -48,7 +53,7 @@ impl Billboard {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(1.0);
-        self.center + right * (self.half_w * sx * k) + Vec3::Y * (self.half_h * sy * k)
+        self.center + axis * (self.half_w * sx * k) + Vec3::Y * (self.half_h * sy * k)
     }
 }
 
@@ -67,6 +72,9 @@ pub struct Batch {
     /// Never distance-cull this batch (road markings span the whole track, so a
     /// single centre would be far from any camera).
     pub no_cull: bool,
+    /// Retail XObjChunk-2 static billboard card (TRF1/TRF2): must not be
+    /// dropped by the near-distance TRB/TRF backdrop filter.
+    pub object_billboard: bool,
     /// 0 = always, 1 = low-detail (chunk 2), 2 = high-detail (chunk 4).
     pub lod: u8,
     /// Chunk-6 ground-detail overlay (alpha-blended colour patch).
@@ -93,6 +101,7 @@ impl Mesh {
                 lod: b.lod,
                 overlay: b.overlay,
                 no_cull: b.no_cull,
+                object_billboard: b.object_billboard,
             });
         }
     }
@@ -515,6 +524,7 @@ pub fn demo_scene() -> Mesh {
         lod: 0,
         overlay: false,
         no_cull: false,
+        object_billboard: false,
     });
 
     // Pillars to make depth and perspective visible.
@@ -574,6 +584,7 @@ pub fn demo_scene() -> Mesh {
         lod: 0,
         overlay: false,
         no_cull: false,
+        object_billboard: false,
     });
     mesh
 }
@@ -642,6 +653,7 @@ mod billboard_tests {
             half_w: 1.0,
             half_h: 1.0,
             corner: 1,
+            yaw: 0.0,
         };
         let br = b.position(Vec3::new(0.0, 1.0, -10.0));
         assert!((br.x - 1.0).abs() < 1e-5, "br {br:?}");
@@ -651,6 +663,28 @@ mod billboard_tests {
         let p = tl.position(Vec3::new(0.0, 1.0, -10.0));
         assert!((p.x + 1.0).abs() < 1e-5);
         assert!((p.y - 2.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn yaw_rotates_about_camera_axis_and_zero_is_unchanged() {
+        // Camera on -Z looking toward +Z: camera-facing right is +X, dir is +Z.
+        let b = Billboard {
+            center: Vec3::new(0.0, 1.0, 0.0),
+            half_w: 1.0,
+            half_h: 1.0,
+            corner: 2,
+            yaw: 0.0,
+        };
+        let p0 = b.position(Vec3::new(0.0, 1.0, -10.0));
+        assert!((p0.x - 1.0).abs() < 1e-5);
+        assert!((p0.z - 0.0).abs() < 1e-5);
+        // Retail TRF card yaw: axis = right*cos + dir*sin, corner 2 = +axis +Y.
+        let yaw = 10.66f32.to_radians();
+        let by = Billboard { yaw, ..b };
+        let p1 = by.position(Vec3::new(0.0, 1.0, -10.0));
+        assert!((p1.x - yaw.cos()).abs() < 1e-5);
+        assert!((p1.z - yaw.sin()).abs() < 1e-5);
+        assert!(((p1 - b.center).length() - (2.0f32).sqrt()).abs() < 1e-5);
     }
 }
 

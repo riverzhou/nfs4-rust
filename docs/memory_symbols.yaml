@@ -485,6 +485,27 @@ layouts:
         confidence: verified
         evidence: "sub_4F4130:29 and sub_4F3D60:19 write sub_4F3C90(road_node) to racer+0xD4; sub_4F3C90 reads VRoad[next]-VRoad[cur] x/z, calls sub_547250 (=atan2/2pi, dbl_5A9E78=0.15915494) and scales by dbl_59A485=1024.0; pairfinal road nodes 1065..1086 give [358,359,359,359,361,362,364,363], 8/8 equal round(atan2(dx,dz)/(2*pi)*1024); unit=1/1024 turn, racer0=358 (directional i32, never negative in these 5 dumps)"
 
+      - name: handling_frame_right
+        offset: 0x148
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_4F4C00 (called by sub_4F63D0 from sub_4F64E0/velocity_update_function) builds a 3x3 handling frame at racer+0x148..+0x16C: for a4>0.9f (racer+0x80) it qmemcpy's racer+0x34..+0x58 into +0x148, then writes the incoming road normal (road_frame_normal at +0xB0) into +0x154..; other branches construct rows with sub_547030 cross; reader sub_501860:261-269/294-331 multiplies vectors (+0x428.., +0x434.., +0x440..) by this 3x3 matrix; sub_4FF350:11 reads +0x148 and sub_4F4D90 uses the frame for wheel contacts; pairfinal racer0=(-0.5862878,3.7627e-7,-0.8101029)"
+
+      - name: handling_frame_up
+        offset: 0x154
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "same 3x3 handling frame as handling_frame_right: sub_4F4C00 writes +0x154..+0x15C from the road normal argument (sub_4F63D0 passes the value at racer+0xB0=road_frame_normal); other branches set the up row via sub_547030; reader sub_501860:261-269/294-331 uses rows at +0x148/+0x154/+0x160 as the matrix columns; pairfinal racer0=(0.10217285,0.99197388,-0.07394409)"
+
+      - name: handling_frame_forward
+        offset: 0x160
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "same 3x3 handling frame: sub_4F4C00 copies racer+0x4C..+0x58 (forward) into +0x160..+0x16C in the a4>0.9f branch, or builds it via sub_547030 in the other branches; reader sub_501860:261-269/294-331 multiplies its vectors by this row; sub_4F4D90 reads +0x160 as the wheel-contact forward basis; pairfinal racer0=(0.80363333,-0.12612814,-0.58160573)"
+
       - name: road_node
         offset: 0xF8
         type: u32

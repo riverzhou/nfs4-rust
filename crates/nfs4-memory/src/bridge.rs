@@ -648,6 +648,54 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_handling_frame_matches_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let close = |v: &serde_json::Value, want: [f64; 3]| {
+            let got = v.as_array().unwrap();
+            assert_eq!(got.len(), 3);
+            for (i, w) in want.iter().enumerate() {
+                assert!((got[i].as_f64().unwrap() - *w).abs() < 1e-9, "index {i}");
+            }
+        };
+        let r0 = &racers[0];
+        close(
+            &r0["handling_frame_right"],
+            [
+                -0.586_287_796_497_345,
+                3.762_695_257_591_986e-7,
+                -0.810_102_880_001_068_1,
+            ],
+        );
+        close(
+            &r0["handling_frame_up"],
+            [
+                0.102_172_851_562_5,
+                0.991_973_876_953_125,
+                -0.073_944_091_796_875,
+            ],
+        );
+        close(
+            &r0["handling_frame_forward"],
+            [
+                0.803_633_332_252_502_4,
+                -0.126_128_137_111_663_82,
+                -0.581_605_732_440_948_5,
+            ],
+        );
+        for r in &racers {
+            for key in [
+                "handling_frame_right",
+                "handling_frame_up",
+                "handling_frame_forward",
+            ] {
+                assert_eq!(r[key].as_array().unwrap().len(), 3, "{key}");
+            }
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

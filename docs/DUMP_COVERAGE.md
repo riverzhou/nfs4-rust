@@ -850,3 +850,32 @@ SHA 1627134f…），报告 `build/recon/agent_round332/stage1_progress_report.m
 refresh **269 artifacts / 7,360,840 B**（state +4424 B）。余额 BIN：
 `build/recon/agent_round333/racer_remaining_unknown.bin`（NFS4RUC2，19,816 B，
 SHA 41c99538…），报告 `build/recon/agent_round333/stage1_progress_report.md`。
+
+## 阶段 1：Racer handling_frame basis（0x148..0x16C，Round 334）
+
+从 Round333 后 Racer 剩余 UNKNOWN 的 0x148..0x16C 动态簇落 **3 个 f32x3
+（9 words / 36 B/racer）**，全部 **verified**：
+
+- `0x148 handling_frame_right`、`0x154 handling_frame_up`、
+  `0x160 handling_frame_forward` 是同一组 3×3 handling frame。
+  `sub_4F4C00`（由 `sub_4F63D0` 从 `sub_4F64E0/velocity_update_function` 调用）
+  构造该 frame：`a4 >0.9f`（`racer+0x80`）时 `qmemcpy(racer+0x148,
+  racer+0x34, 0x24)` 复制当前 right/up/forward，再以传入的 `road_frame_normal`
+  覆盖 `+0x154..+0x15C`（`sub_4F63D0` 的 `v7 = racer[44..46]` = +0xB0）；
+  其它分支用 `sub_547030` cross 重建。
+- 读者：`sub_501860:261-269/294-331` 用 `+0x148/+0x154/+0x160` 三行/列将
+  `+0x428..`、`+0x434..`、`+0x440..` 向量变换到 velocity / angular acceleration；
+  `sub_4FF350:11` 读取 `+0x148` 调 `sub_5470C0`；`sub_4F4D90`（repo survey 名
+  `WheelContactPoints`）用该 frame 计算 4 个 wheel contact points。
+- pairfinal racer0：right=(-0.5862878,3.7627e-7,-0.8101029)、
+  up=(0.10217285,0.99197388,-0.07394409)、forward=(0.80363333,-0.12612814,-0.58160573)。
+  注意 5 dump×8 racer 的该 frame 不是严格正交（最大 |dot−I|≈0.018），本轮不将其
+  描述为 rigid orthonormal，只标为 handling-frame basis。
+- 覆盖变化：Racer fields 56→**59**，covered 299→**335 B/racer**，unknown
+  2473→**2437 B/racer（87.91%）**，gaps 21→**22**，aligned words 618→**609**
+  （zero 347、constant-nonzero 18、per-racer 10、varies 234，另 1 B unaligned）。
+  两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **29 passed**；
+  新增 `tools/memory_recon/test_racer_handling_frame_fields.py` 2 tests OK；
+  extraction refresh **269 artifacts / 7,364,043 B**（state +3203 B）；余额 BIN
+  `build/recon/agent_round334/racer_remaining_unknown.bin`（NFS4RUC2，19,528 B，
+  SHA 667cbf25…），报告 `build/recon/agent_round334/stage1_progress_report.md`。

@@ -97,11 +97,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，1364 个 `verified`，4254 个 `untouched`；很多 category 仍是
+  `out_of_scope`，1506 个 `verified`，4112 个 `untouched`；很多 category 仍是
   unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 1364 行
-  verified + 输入链 2 行 partial；大量函数 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
-  oracle/断言”。
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **1506** 个
+  verified 函数 + 18 条纯 partial 记录；4112 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
+  oracle/断言”；partial 不计入 verified。
 - 任务顺序：
   1. 先把全量函数分成 lib/thunk（不作游戏对齐）、有明确语义、候选待读三档；
   2. 按调用图和内存证据优先：渲染/天空/光照 → 相机/发车格/倒计时/HUD → 圈时/AI
@@ -310,14 +310,18 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 ## 自动执行队列（随每轮更新）
 
 1. **P1-cover**：字节级覆盖账本已完成（见上）；剩余的是对象级审计，转入下项。
-2. **P1-objects**：RacerInfo 原始 BIN + AgentBlock 语义 layout/state 已完成；剩余
-   RacerInfo 未命名字段、camera 全字段与跨对象引用图。
+2. **P1-objects**：RacerInfo 原始 BIN + AgentBlock 语义 layout/state 已完成；本轮补
+   CameraPose 尾部 17 字段（`0x170` 纠正为 `blend_target_kind`）、RacerInfo `0x1c roster_flags`
+   （pairfinal `[1,2,2,2,2,2,2,2]`）和 NFS4REFS1 跨对象引用图（33 nodes / 61 edges，13
+   invariants）；260 artifacts / 6,502,180 B 重导通过。剩余 RacerInfo `0x24/0x30` 与
+   CameraPose 188/400 B 未命名区间保持 UNKNOWN 并导出原始 BIN，不能瞎命名。
 3. **P1-input**：静止快照全链路已解析；下一步需有非零转向/油门/刹车的新同帧 dump
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（1364 verified /
-   4254 untouched / 751 out_of_scope）；继续逐批升级。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**1506 verified /
+   4112 untouched / 751 out_of_scope**；本轮 6 个并行批次净增 142 个 verified，
+   执行 91 个新数值测试）；继续逐批升级。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -346,19 +350,33 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    继续对齐天空几何/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
-   与台账 status 一致）；当前通过（1364 verified / 4254 untouched / 751 out_of_scope）。
-9. **P4-engine**：消除 overlay 依赖，做 draw 级数值对账，最后才比 Vulkan 帧。
+   与台账 status 一致）；当前通过（1506 verified / 4112 untouched / 751 out_of_scope）。
+9. **P4-engine**：**Round 307 已完成零售投影主点/裁界修复**：从 dump `center.y=1020`、
+   `y_min=120/y_max=2040` 推得 NDC y 平移 −1/18；`projection.rs::with_retail_principal_point`
+   + `scene.rs` y 裁界接线后，真实引擎 RVX 对账 interior both/engine_only/journal_only/neither
+   = 248/0/4/36、agreement 0.986111、z mean0.002465/max0.025692、rhw mean0.003081/max0.032115。
+   下一步：补 ZR01 procedural road / TRF/OVR backdrop 的生成算法，做同帧 Vulkan present 最终对账。
 10. **P5-reference**：前四阶段过门后才开始。
 
 ### 当前状态（本轮重设时）
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` 252 artifacts / 6.46 MB（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring、41 TEB32/线程栈）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
-| 2 逐函数对齐 | **partial** | 6369 条 inventory，1364 个 verified、9 个输入/平滑/天空/状态 partial；input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state/retail_math/view_cache/timing/retail_misc/retail_table/retail_counter/retail_getters/retail_state_ops/retail_state_ops2/retail_state_ops3/retail_state_ops4/retail_state_ops5/retail_state_ops6/retail_state_ops7/retail_state_ops8/retail_state_ops9/retail_state_ops10/retail_state_ops11/retail_state_ops12/retail_state_ops13/retail_state_ops14/retail_state_ops15/retail_state_ops16/retail_state_ops17/retail_state_ops18/retail_state_ops19/retail_state_ops20/retail_state_ops21/retail_state_ops22/retail_state_ops23/retail_state_ops24/retail_state_ops25/retail_state_ops26/retail_state_ops27/retail_state_ops28/retail_state_ops29/retail_state_ops30/retail_state_ops31/retail_state_ops32/retail_state_ops33/retail_state_ops34/retail_state_ops35/retail_state_ops36/retail_state_ops37/retail_state_ops38/retail_state_ops39/retail_state_ops40/retail_state_ops41/retail_state_ops42/retail_state_ops43/retail_state_ops44/retail_state_ops45/retail_state_ops46/retail_state_ops47/retail_state_ops48/retail_state_ops49/retail_state_ops50/retail_state_ops51/retail_state_ops52/retail_state_ops53/retail_state_ops54/retail_state_ops55/retail_state_ops56/retail_state_ops57/retail_state_ops58/retail_state_ops59/retail_state_ops60/retail_state_ops61/retail_state_ops62/retail_state_ops63/retail_state_ops64/retail_state_ops65/retail_state_ops66/retail_state_ops67/retail_state_ops68/retail_state_ops69/retail_state_ops70/retail_state_ops71/retail_state_ops72/retail_state_ops73/retail_state_ops74/retail_state_ops75/retail_state_ops76/retail_state_ops77/retail_state_ops78/retail_state_ops79/retail_state_ops80/retail_state_ops81/retail_state_ops82/retail_state_ops83/retail_state_ops84/retail_state_ops85/retail_state_ops86/retail_state_ops87/retail_state_ops88/retail_state_ops89/retail_state_ops90/retail_state_ops91/retail_state_ops92/retail_state_ops93/retail_state_ops94/retail_state_ops95/retail_state_ops96/retail_state_ops97/retail_state_ops98/retail_state_ops99/retail_state_ops100/retail_state_ops101/retail_state_ops102/retail_state_ops103/retail_state_ops104/retail_state_ops105/retail_state_ops106/retail_state_ops107/retail_state_ops108/retail_state_ops109/retail_state_ops110/retail_state_ops111/retail_state_ops112/retail_state_ops113/retail_state_ops114/retail_state_ops115/retail_state_ops116/retail_state_ops117/retail_state_ops118/retail_state_ops119/retail_state_ops120/retail_state_ops121/retail_state_ops122/retail_state_ops123/retail_state_ops124/retail_state_ops125/retail_state_ops126/retail_state_ops127/retail_state_ops128/retail_state_ops129/retail_state_ops130/retail_state_ops131/retail_state_ops132/retail_state_ops133/retail_state_ops134/retail_state_ops135/retail_state_ops136/retail_state_ops137/retail_state_ops138/retail_state_ops139/retail_state_ops140/retail_state_ops141/retail_state_ops142/retail_state_ops143/retail_state_ops144/retail_state_ops145/retail_state_ops146/retail_state_ops147/retail_state_ops148/retail_state_ops149/retail_state_ops150/retail_state_ops151/retail_state_ops152/retail_state_ops153/retail_state_ops154/retail_state_ops155/retail_state_ops156/retail_state_ops157/retail_state_ops158 共 345 个数值测试通过；多数 untouched/unknown |
+| 1 内存 dump 解析 | **partial** | `extract_memory_dump.sh` **260 artifacts / 6,502,180 B**（含 coverage、二级对象 BIN、AgentBlock state、RNG、输入链路+menu/ring、41 TEB32/线程栈、新增 object_refs 跨对象图/UNKNOWN raw gaps）；CameraPose 尾 17 字段 + RacerInfo roster_flags 入 golden（25 tests，两个 `dump_state --check` 通过）；已采 `inputlive2` 非零键盘 flags 样本；仍需非零模拟轴采样/活跃 AI/剩余 raw heap 语义 |
+| 2 逐函数对齐 | **partial** | 6369 条 inventory：**1506 verified / 4112 untouched / 751 out_of_scope**；台账另含 18 条纯 partial 记录（不计入 verified）。本轮 5 个 `retail_align_batch159..163` 模块新增 142 个 verified 函数（`retail_align_batch159` 38、`160` 33、`161` 6、`162` 30、`163` 35）+ 9 条新 partial；另有 input/standings/projection/control/fog/camera_lookup/lighting/sky/render_state/retail_math/view_cache/timing/retail_misc/retail_table/retail_counter/retail_getters/retail_state_ops1..158 等模块。工作区 `cargo test --workspace` **689 passed / 0 failed**；新模块 91 个数值测试；多数函数仍 untouched/unknown |
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
-| 4 引擎倒计时 vs Vulkan | **partial / 未过门** | memory replay oracle = 0 差；engine 用 memory CameraPose+retail depth 后：240 interior both / engine_only16 / journal_only12，coverage 一致率0.902778，linear z mean0.016126/max0.033318，rhw mean0.020080（旧derived camera为0.16965）；只剩MU11 chunk7 extra行与journal OVR1/122等gap；旧0.538是overlay结果不算验收 |
+| 4 引擎倒计时 vs Vulkan | **partial / 未过门** | memory replay oracle = 0 差（5 个 dump journal 全过）；Round307 修复零售主点 1020/y 裁界120..2040 后，真实引擎 RVX 对账 **248 both / 0 engine_only / 4 journal_only / 36 neither**，agreement **0.986111**，z mean **0.002465**/max0.025692，rhw mean **0.003081**/max0.032115；MU11 extra 16点消失。剩 4 点全是 TRF/OVR backdrop，下一项是 ZR01 procedural road 84 both 点（WEL4 顶替）+ white ribbon 3 点；同帧 Vulkan present 最终对账未做，旧0.538是overlay结果不算验收 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
 
+### Round 307 本轮增量（2026-12-19）
+
+- **阶段 1**：CameraPose +17 字段（含纠正 `0x170 blend_target_kind`）、RacerInfo `0x1c roster_flags`、跨对象引用图 NFS4REFS1；260 artifacts / 6,502,180 B；25 memory tests。仍 UNKNOWN 的 raw 区间已导出 BIN（CameraPose 188/400 B、RacerInfo 0x24/0x30 等）。
+- **阶段 2**：5 个新模块共 **142 个新 verified**（168 个源码端口候选，9 条 partial）；inventory 1506 verified / 4112 untouched / 751 out_of_scope；`cargo test --workspace` 689 passed。每个 verified 行都有 `反编译地址 → Rust 函数 → dump/常量数值断言 → 测试名`。
+- **阶段 3**：`check_alignment_policy.py` 通过（1506 verified 行禁止图片指标证据）；本轮所有修复只用内存常量/顶点/UV/状态数值；没有运行任何参考图/MAE/SSIM 调参循环。
+- **阶段 4**：真实引擎已消除 60 px 垂直主点偏差并恢复 120..2040 裁界：interior 248/0/4/36、agreement 0.986111、z 0.002465、rhw 0.003081。下一批优先解析 ZR01 procedural road 与 4 个 TRF/OVR backdrop 数值来源，再做同帧 Vulkan present 对照；**阶段 4 未过门**。
+- **阶段 5**：**未开始**，等阶段 1–4 全部过门。
+
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
-[STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)。
+[STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
+Round 307 的当前交接与继续入口见
+[HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)。

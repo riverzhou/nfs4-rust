@@ -119,6 +119,16 @@ fn decode_field(bytes: &[u8], offset: usize, ty: FieldType) -> Value {
             }
             json!(out)
         }
+        FieldType::F32x4 => {
+            let mut out = Vec::with_capacity(4);
+            for k in 0..4 {
+                let b: [u8; 4] = bytes[offset + 4 * k..offset + 4 * k + 4]
+                    .try_into()
+                    .unwrap();
+                out.push(f32::from_le_bytes(b));
+            }
+            json!(out)
+        }
         FieldType::F32x7 => {
             let mut out = Vec::with_capacity(7);
             for k in 0..7 {
@@ -658,5 +668,21 @@ arrays:
         )
         .unwrap();
         assert!(extract_state(&dump, &syms).is_err());
+    }
+
+    #[test]
+    fn f32x4_field_type_round_trips_four_little_endian_floats() {
+        let values = [1.0f32, -2.5, 0.25, 3.75];
+        let mut bytes = Vec::new();
+        for v in values {
+            bytes.extend_from_slice(&v.to_le_bytes());
+        }
+        let decoded = decode_field(&bytes, 0, FieldType::F32x4);
+        let arr = decoded.as_array().unwrap();
+        assert_eq!(arr.len(), 4);
+        for (got, want) in arr.iter().zip(values) {
+            assert_eq!(got.as_f64().unwrap() as f32, want);
+        }
+        assert_eq!(FieldType::F32x4.size(), 16);
     }
 }

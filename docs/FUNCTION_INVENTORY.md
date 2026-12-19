@@ -1,12 +1,18 @@
 # 全量逆向函数清单（6369 个函数）— 2026-12-18 新建
 
 > 回答用户的问题「逆向出来的代码所有算法函数建立清单列表了吗？」：
-> 之前没有全量表；现在有了一份**地址级全量清单**（`docs/data/function_inventory.json`，6369 条），
-> 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk），
-> status=verified 只有 16 条（来自 FUNCTION_ALIGNMENT.md 台账）。
+> 有了一份**地址级全量清单**（`docs/data/function_inventory.json`，6369 条），
+> 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> 2026-12-18 五阶段重设后最新计数：`status.verified = 24`（新增 `sub_4013B0`
+> **2026-12-19 Round 307 最新计数**：`status.verified = 1506`、`untouched = 4112`、
+> `out_of_scope = 751`（总 6369）。本轮 5 个并行批次新增 142 个 verified：
+> `retail_align_batch159` 38、`160` 33、`161` 6、`162` 30、`163` 35；另有 9 条新
+> partial（台账总 18 条纯 partial，均不计入 verified）。`cargo test --workspace`
+> **689 passed / 0 failed**；`check_alignment_policy.py` 通过。以下 2026-12-18 的
+> 分项增补叙述为历史记录，最终数字以本段和 `summary` 为准。
+>
+> 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、
 > `sub_52AE40/52AF70` 排位排序/rank 重算、`sub_453FB0` 零售投影/裁界、
 > `sub_4DF4B0/4DF460` gear fallback/step、`sub_43ADC0` 相机 road_node、
@@ -59,8 +65,8 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
 | 有字符串引用的函数 | 699 |
 | 旧分类 `unknown` | **4946**（非 lib/thunk 仍 **4240**） |
 | 旧分类 renderer / audio / car / engine / track / files / ui | 680 / 298 / 274 / 105 / 33 / 22 / 11 |
-| status verified（台账已对齐） | **16** |
-| status untouched | 6353 |
+| status verified（台账已对齐） | **1506** |
+| status untouched | 4112 |
 
 ## 意义与下一步
 

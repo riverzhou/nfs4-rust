@@ -10,6 +10,30 @@
 //! negative projected coordinates and for `rhw >= 1.0`; this module preserves
 //! the bit-level comparisons rather than replacing them with float predicates.
 
+use glam::{Mat4, Vec3};
+
+/// Offset from the Vulkan/glam principal point (`h / 2`) to retail's principal
+/// point (`17h / 36`): `2 * (1020 / 2160 - 1 / 2) = -1 / 18` in NDC.
+///
+/// pairfinal: centre.y at `0x680F9C` is `0x447F0000` (1020) while the display is
+/// 3840x2160. Applying this translation in clip space moves an optical-axis
+/// point from y=1080 to y=1020 without changing the projection scale.
+pub const RETAIL_NDC_Y_SHIFT: f32 = -1.0 / 18.0;
+
+/// Retail's vertical clip window after the principal-point shift:
+/// `120..2040` at 2160p is `ndc' = -8/9 .. +8/9`
+/// (`0x680F80=120`, `0x680F84=2040`; `sub_453FB0` writes the 8/4 cull bits).
+pub const RETAIL_CLIP_NDC_Y_LIMIT: f32 = 8.0 / 9.0;
+
+/// Apply the retail principal-point shift to a homogeneous clip matrix.
+///
+/// Multiplying the emitted clip vector by `T(0, -1/18, 0)` computes
+/// `(x, y - w/18, z, w)`, which is exactly the shift `sub_453FB0` bakes into
+/// its `center.y=1020` add (`v*rhw*y + 1020` instead of `+1080`).
+pub fn with_retail_principal_point(vp: Mat4) -> Mat4 {
+    Mat4::from_translation(Vec3::new(0.0, RETAIL_NDC_Y_SHIFT, 0.0)) * vp
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ProjectionConstants {
     pub h: f32,
@@ -193,5 +217,36 @@ mod tests {
         }
         assert_eq!(retail_depth_from_rhw(0.0), 1.0);
         assert!(retail_depth_from_rhw(0.625) < retail_depth_from_rhw(0.175));
+    }
+
+    #[test]
+    fn retail_principal_point_puts_the_optical_axis_at_dump_centre_y() {
+        use crate::camera::Camera;
+        use nfs4_gfx::thrash::Rvx;
+
+        let camera = Camera {
+            position: glam::Vec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+            fov_y: 60f32.to_radians(),
+            near: 0.1,
+            far: 8000.0,
+        };
+        let (w, h) = (3840.0f32, 2160.0f32);
+        let shifted = with_retail_principal_point(camera.view_projection(w / h));
+        let clip = shifted * glam::Vec4::new(0.0, 0.0, -2.0, 1.0);
+        let rvx = Rvx::from_clip(clip, w, h, 0xFFFF_FFFF, 0.0, 0.0);
+        assert!((rvx.x - 1920.0).abs() < 1e-4, "x {}", rvx.x);
+        assert!((rvx.y - 1020.0).abs() < 1e-4, "y {}", rvx.y);
+        assert_eq!(ProjectionConstants::default().center_y, rvx.y.round());
+
+        // A x-flipped path must keep the same vertical principal point.
+        let flipped = with_retail_principal_point(
+            Mat4::from_scale(glam::Vec3::new(-1.0, 1.0, 1.0)) * camera.view_projection(w / h),
+        );
+        let clip = flipped * glam::Vec4::new(0.0, 0.0, -2.0, 1.0);
+        let rvx = Rvx::from_clip(clip, w, h, 0xFFFF_FFFF, 0.0, 0.0);
+        assert!((rvx.x - 1920.0).abs() < 1e-4, "x {}", rvx.x);
+        assert!((rvx.y - 1020.0).abs() < 1e-4, "y {}", rvx.y);
     }
 }

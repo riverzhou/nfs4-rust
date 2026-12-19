@@ -28,6 +28,8 @@ import hashlib
 import json
 import mmap
 import struct
+import subprocess
+import sys
 from pathlib import Path
 
 RACER_SIZE = 0xAD4
@@ -80,6 +82,12 @@ def main() -> int:
     ap.add_argument("dump", type=Path)
     ap.add_argument("--state", type=Path, required=True)
     ap.add_argument("--out-dir", type=Path, required=True)
+    ap.add_argument(
+        "--refs-dir",
+        type=Path,
+        default=None,
+        help="output dir for the cross-object reference graph (default: sibling object_refs/)",
+    )
     args = ap.parse_args()
 
     state = json.loads(args.state.read_text(encoding="utf-8"))
@@ -187,6 +195,26 @@ def main() -> int:
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     report_path = out / "objects.json"
     report_path.write_text(text, encoding="utf-8", newline="\n")
+
+    # Cross-object reference graph + raw BIN bundles for the UNKNOWN gaps.
+    # Kept in a separate tool so it can also be run on its own; dump_objects
+    # invokes it here because scripts/extract_memory_dump.sh only calls
+    # dump_objects.py and walks the whole output tree into its manifest.
+    refs_dir = args.refs_dir if args.refs_dir is not None else out.parent / "object_refs"
+    refs_tool = Path(__file__).resolve().with_name("dump_object_refs.py")
+    subprocess.run(
+        [
+            sys.executable,
+            str(refs_tool),
+            str(args.dump),
+            "--state",
+            str(args.state),
+            "--out-dir",
+            str(refs_dir),
+        ],
+        check=True,
+    )
+
     print(
         "dump_objects: "
         f"8 racers, 8 RacerInfo (0x70 stride, names={','.join(r['name_ascii'] for r in records)}), "

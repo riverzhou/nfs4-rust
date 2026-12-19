@@ -176,6 +176,11 @@ pub mod retail_state_ops155;
 pub mod retail_state_ops156;
 pub mod retail_state_ops157;
 pub mod retail_state_ops158;
+pub mod retail_align_batch159;
+pub mod retail_align_batch160;
+pub mod retail_align_batch161;
+pub mod retail_align_batch162;
+pub mod retail_align_batch163;
 pub mod retail_table;
 pub mod scene;
 pub mod sky;
@@ -2767,6 +2772,11 @@ impl Engine {
         } else {
             self.camera.view_projection(aspect)
         };
+        // pairfinal `projection.center.y = 0x447f0000` (1020 at 2160p), not the
+        // glam h/2 = 1080: the retail render path shifts NDC y by -1/18. The
+        // shift is memory-derived (`0x680F9C`), independent of x-flip; the
+        // matching vertical clip window is 120..2040 (see scene::clip_plane).
+        let vp = crate::projection::with_retail_principal_point(vp);
         // Spherical sky dome: a 3D cylinder cap coloured by height and azimuth so
         // hrzSunColor can tint the sun's side, which screen-space bands cannot do.
         if self.sky_enabled {

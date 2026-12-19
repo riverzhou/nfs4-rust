@@ -50,6 +50,8 @@ pub enum FieldType {
     Ptr32,
     /// Three little-endian f32 values, serialized as a JSON array.
     F32x3,
+    /// Four little-endian f32 values, serialized as a JSON array.
+    F32x4,
     /// Seven little-endian f32 values, serialized as a JSON array.
     F32x7,
     /// Four raw bytes, serialized as a JSON array of u8 values.
@@ -69,6 +71,7 @@ impl FieldType {
             FieldType::U8x4 => 4,
             FieldType::U8x32 => 32,
             FieldType::F32x3 => 12,
+            FieldType::F32x4 => 16,
             FieldType::F32x7 => 28,
             FieldType::Ascii16 => 16,
             FieldType::Ptr32x8 => 32,

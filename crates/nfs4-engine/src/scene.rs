@@ -186,13 +186,17 @@ fn rvx_to_clip(v: &Rvx, width: f32, height: f32) -> [f32; 4] {
 }
 
 fn clip_plane(p: usize, c: &[f32; 4]) -> f32 {
+    // pairfinal `sub_453FB0` / projection constants: after the principal-point
+    // shift the retail vertical window is y in [120, 2040] at 2160p, i.e.
+    // |ndc.y| <= 8/9. Horizontal clipping stays at |ndc.x| <= 1.
+    const Y_RECIP: f32 = 1.0 / crate::projection::RETAIL_CLIP_NDC_Y_LIMIT;
     match p {
-        0 => c[2],         // z >= 0 (near)
-        1 => c[3] - c[2],  // w - z >= 0 (far)
-        2 => c[3] + c[0],  // w + x >= 0
-        3 => c[3] - c[0],  // w - x >= 0
-        4 => c[3] + c[1],  // w + y >= 0
-        _ => c[3] - c[1],  // w - y >= 0
+        0 => c[2],                  // z >= 0 (near)
+        1 => c[3] - c[2],           // w - z >= 0 (far)
+        2 => c[3] + c[0],           // w + x >= 0
+        3 => c[3] - c[0],           // w - x >= 0
+        4 => c[3] + c[1] * Y_RECIP, // 8/9*w + y >= 0
+        _ => c[3] - c[1] * Y_RECIP, // 8/9*w - y >= 0
     }
 }
 
@@ -254,11 +258,14 @@ fn lerp_clip(a: &ClipVertex, b: &ClipVertex, t: f32) -> ClipVertex {
     }
 }
 
-/// Clip one screen-space Rvx triangle against the homogeneous view frustum
-/// (Vulkan depth 0..1, x/y within +-w), Sutherland-Hodgman in clip space.
+/// Clip one screen-space Rvx triangle against the homogeneous retail frustum
+/// (Vulkan depth 0..1, x within +-w, y within +-8/9*w after the principal-point
+/// shift), Sutherland-Hodgman in clip space.
 ///
-/// The retail game submits **post-clip** Rvx to THRASH: every vertex in the
-/// pairfinal journal is inside x in [0,3840], y in [0,2160], z in [0,1).
+/// The retail game submits **post-clip** Rvx to THRASH: every scene vertex in
+/// the pairfinal journal is inside x in [0,3840], y in [120,2040], z in [0,1)
+/// (the journal also contains screen-space sky/HUD draws, which do not go
+/// through this scene clipping helper).
 /// Our GPU pass cannot do that clipping itself because `thrash.wgsl` clamps z
 /// to [0,1] (needed for the driver's clamped-z contract), so we clip here
 /// before the THRASH upload. Returns 0, 3, 4 or 5 vertices (convex polygon);
@@ -891,9 +898,26 @@ mod cpu_clip_tests {
         assert!(out.len() >= 3);
         for v in &out {
             assert!(v.x >= -1e-3 && v.x <= w + 1e-3, "x {}", v.x);
-            assert!(v.y >= -1e-3 && v.y <= h + 1e-3, "y {}", v.y);
+            assert!(v.y >= 119.999 && v.y <= 2040.001, "y {}", v.y);
             assert!(v.z >= -1e-6 && v.z <= 1.0 + 1e-6, "z {}", v.z);
             assert!(v.rhw > 0.0);
         }
+    }
+
+    #[test]
+    fn vertical_clip_window_matches_pairfinal_120_to_2040() {
+        let (w, h) = (3840.0, 2160.0);
+        // These inputs already carry the retail principal-point shift (the
+        // render path applies it in `with_retail_principal_point`), so a large
+        // triangle crossing both vertical limits must be clipped to 120/2040.
+        let a = rvx(Vec4::new(-0.5, -1.5, 0.5, 1.0), w, h);
+        let b = rvx(Vec4::new(0.5, -1.5, 0.5, 1.0), w, h);
+        let c = rvx(Vec4::new(0.0, 1.5, 0.5, 1.0), w, h);
+        let out = clip_rvx_triangle(&a, &b, &c, w, h);
+        assert!(out.len() >= 3);
+        let min_y = out.iter().map(|v| v.y).fold(f32::INFINITY, f32::min);
+        let max_y = out.iter().map(|v| v.y).fold(f32::NEG_INFINITY, f32::max);
+        assert!((min_y - 120.0).abs() < 1e-3, "min_y {min_y}");
+        assert!((max_y - 2040.0).abs() < 1e-3, "max_y {max_y}");
     }
 }

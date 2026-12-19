@@ -141,6 +141,21 @@
   "instances": {
     "camera_pose": [
       {
+        "blend_from_kind": 0,
+        "blend_progress": 0.0,
+        "blend_progress_step": 0.0,
+        "blend_source_position_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "blend_start_orientation_quat": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "blend_target_kind": 0,
         "blend_to_kind": [
           0,
           0,
@@ -181,8 +196,23 @@
           -0.581573486328125
         ],
         "kind": 2,
-        "kind19_index": 0,
         "lens": 0.0,
+        "look_at_target": 0,
+        "orbit_forward_amplitude": 0.0,
+        "orbit_last_update_ms": 0,
+        "orbit_offset_local": [
+          0.0,
+          0.5,
+          0.75
+        ],
+        "orbit_phase": 0.0,
+        "orbit_phase_counter": 0,
+        "orbit_phase_period_ticks": 0,
+        "orbit_phase_step": 0.0,
+        "orbit_right_amplitude": 0.0,
+        "orbit_up_base": 0.0,
+        "orbit_yaw_rad": 0.0,
+        "pitch_mode": 2,
         "pitch_offset_turns": 0.0,
         "position": [
           -79.84041595458984,
@@ -530,6 +560,7 @@
         "driver_slot": 0,
         "driving_direction_update_enabled": 0,
         "name": "River",
+        "roster_flags": 1,
         "steering_smoothing_enabled": 0
       },
       {
@@ -559,6 +590,7 @@
         "driver_slot": 1,
         "driving_direction_update_enabled": 0,
         "name": "Scream",
+        "roster_flags": 2,
         "steering_smoothing_enabled": 0
       },
       {
@@ -588,6 +620,7 @@
         "driver_slot": 2,
         "driving_direction_update_enabled": 0,
         "name": "Ace",
+        "roster_flags": 2,
         "steering_smoothing_enabled": 0
       },
       {
@@ -617,6 +650,7 @@
         "driver_slot": 3,
         "driving_direction_update_enabled": 0,
         "name": "Wild 1",
+        "roster_flags": 2,
         "steering_smoothing_enabled": 0
       },
       {
@@ -646,6 +680,7 @@
         "driver_slot": 4,
         "driving_direction_update_enabled": 0,
         "name": "Gotcha",
+        "roster_flags": 2,
         "steering_smoothing_enabled": 0
       },
       {
@@ -675,6 +710,7 @@
         "driver_slot": 5,
         "driving_direction_update_enabled": 0,
         "name": "Bully",
+        "roster_flags": 2,
         "steering_smoothing_enabled": 0
       },
       {
@@ -704,6 +740,7 @@
         "driver_slot": 6,
         "driving_direction_update_enabled": 0,
         "name": "Sleepy",
+        "roster_flags": 2,
         "steering_smoothing_enabled": 0
       },
       {
@@ -733,6 +770,7 @@
         "driver_slot": 7,
         "driving_direction_update_enabled": 0,
         "name": "Bogey",
+        "roster_flags": 2,
         "steering_smoothing_enabled": 0
       }
     ],

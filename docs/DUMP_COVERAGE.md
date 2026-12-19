@@ -512,3 +512,138 @@ Rust `nfs4-engine::fog::retail_fog_state` 对齐 `sub_4CA350` 核心插值：
 因此本次动态样本闭环了「扫描码→DECODED flags→8554B0 缓存→gstate」的非零链，
 但 **非零 steer/throttle/brake 的模拟轴→平滑→车态链仍未采样**。需要按键选择实际
 轴/方向键绑定或手柄轴后再补一份动态样本，不能从本次样本伪造。
+
+
+## 阶段 1 本轮补齐：CameraPose 尾部字段、RacerInfo roster_flags、跨对象引用图（2026-12-19）
+
+本轮只增符号/导出/测试，不引入新采集数据。`state` 的 schema 版本仍为 1，但
+`CameraPose` 新增字段并新增 `f32x4` 字段类型；两份 numbers-only golden 已重生并
+分别通过 `dump_state --check`。`0x170` 从旧名 `kind19_index`（inferred）纠正为
+`blend_target_kind`（verified）：`sub_43BF60:43` 写入新的 kind 参数，
+`sub_43BCA0:51/70` 用 `dword_660DF0[2*targetKind+slot]` 取下一相机，
+`sub_441170:13` 切到该 kind；旧证据只看了 `sub_43ADC0` 的 kind19 重定向，名字
+误导为“index”，实际值是 kind。`crates/nfs4-engine` 未改（其自有字段名沿用旧称）。
+
+### CameraPose 0x190 新增/纠正字段
+
+pairfinal active camera 仍是 kind=2、slot=0、`0x65B030 = 0x65A9F0 + 0x320*2 + 0x190*0`；
+新字段的值均从 dump 原始字节读出（Rust 解码与 Python 重读一致）：
+
+| 偏移 | 类型 | 字段 | confidence | pairfinal | 反编译依据（re/decompiled/all） |
+|---|---|---|---|---|---|
+| 0xE0 | u32 | `pitch_mode` | inferred | 2 | `sub_43CBA0:95/106/117/243` 初值；`sub_441250:27-67` 按 ==1 分两支选 pitch 来源 |
+| 0xE4 | u32 | `look_at_target` | inferred | 0 | `sub_43CBA0` 各 kind 初值；`sub_43BE50:21` 测试，`sub_43BB50:34-62` 朝 target1 建 basis |
+| 0xEC | f32x3 | `orbit_offset_local` | verified | [0, 0.5, 0.75] | `sub_43E3B0:26-28/68-82`、`sub_43E5D0:22/37-49`、`sub_43ED80:15-49`、`sub_4406C0:13-23` 用 racer right/up/forward 基累加该偏移；`sub_43CBA0:101-103/113-115` 初值 kind1=(-0.3,0.4,-2)、kind2=(0,0.5,0.75) |
+| 0xF8 | f32 | `orbit_yaw_rad` | verified | 0.0 | `sub_43E3B0:52-62` 写 ±0.25/0.5 并调用 `sub_547340(angle, pose+0x2C basis)`；`sub_547340` 只旋转 right/forward 行，up 行不变 |
+| 0x104 | f32 | `orbit_right_amplitude` | inferred | 0.0 | `sub_43F2C0:59-85`、`sub_43F4A0:42-64`、`sub_43F630:26-37` 乘 cos(phase*scale) 后乘 racer right 轴；初值 kind7/24=4.8、kind23=4.5 |
+| 0x108 | f32 | `orbit_up_base` | inferred | 0.0 | 同三处把 sin(phase*scale) 加到该值后乘 racer up 轴；初值 kind7/24=1.6、kind23=1.5 |
+| 0x10C | f32 | `orbit_forward_amplitude` | inferred | 0.0 | 同三处乘 sin(phase*scale) 后乘 racer forward 轴；初值 kind7/24=4.8、kind23=4.5 |
+| 0x110 | f32 | `orbit_phase_step` | inferred | 0.0 | `sub_43F2C0:47-57` 在计数回绕时 `*(+0x11C) += *(+0x110)`；kind7 初值 0.001f（0x3A83126F） |
+| 0x114 | i32 | `orbit_phase_period_ticks` | inferred | 0 | `sub_43F2C0:51-53` 将旧 `+0x118` 与该值比较；kind7 初值 -1（每 tick 回绕） |
+| 0x118 | u32 | `orbit_phase_counter` | inferred | 0 | `sub_43F2C0:47-57` 每 tick 递增，超过 `+0x114` 时清零 |
+| 0x11C | f32 | `orbit_phase` | inferred | 0.0 | 同三 kind 将 `+0x11C*scale` 送入 cos/sin；`sub_43F2C0:57` 累加 `+0x110`，`sub_43F4A0:31/36/38` 累加 dword_661974 缩放量或 flt_592AB2/AB6 |
+| 0x120 | u32 | `orbit_last_update_ms` | verified | 0 | `sub_43F4A0:19-25` 计算 `dword_9E6D54 - *(pose+0x120)`，>=2 ms 时写回 dword_9E6D54（GetTickCount 毫秒时钟） |
+| 0x164 | f32 | `blend_progress` | verified | 0.0 | `sub_43BF60:59` 初值 0；`sub_4410C0:12-22` 累加 step，>1.0 切 target kind；`sub_43BCA0:53-54` 变指数权重 |
+| 0x168 | f32 | `blend_progress_step` | verified | 0.0 | `sub_4410C0:15` 加到 progress；`sub_43CBA0:340` 给 kind19 初值 0.01f（0x3C23D70A） |
+| 0x16C | u32 | `blend_from_kind` | verified | 0 | `sub_43BF60:61` 写旧 kind；`sub_43BCA0:48` 为 0 时不混合 |
+| 0x170 | u32 | `blend_target_kind` | verified | 0 | `sub_43BF60:43` 写新 kind；`sub_43BCA0:51/70` 索引指针表；`sub_441170:13` 切 kind（旧名 `kind19_index`） |
+| 0x174 | f32x4 | `blend_start_orientation_quat` | verified | [0,0,0,0] | `sub_43BF60` 反汇编：`lea eax,[ebp-0x64]; add edx,0x174; call sub_5070B0`（矩阵→四元数）；`sub_43BCA0:56-59` 拷 4 dword，`sub_506FB0` 半球对齐，`sub_506E50` 做四元数 slerp（dot/acos/sin） |
+| 0x184 | f32x3 | `blend_source_position_offset` | verified | [0,0,0] | `sub_43BF60:50-55` 写源相机世界位置（`sub_43BE50` 输出）减源 target0 racer 位置；`sub_43BCA0:70-78` 加当前 target racer 位置并按 1-weight 缩放 |
+
+注意 `sub_43BCA0` 的 blend 权重是 `1/(2^((progress+c)*k)+1)` 的指数曲线，不是
+简单线性插值；0.5/0.75 等构造常量已按 f32 位值核对（`sub_43CBA0` 的立即数不是
+十进制猜值）。
+
+仍保留 UNKNOWN、不命名的 CameraPose 字节区间（本轮共 188/400 B，上升为导出物）：
+
+| 区间 | 字节 | 说明 |
+|---|---:|---|
+| 0x10..0x14 | 4 | 构造函数写 0，未见读者 |
+| 0x20..0x2C | 12 | `sub_43F2C0`/`sub_440550`/`sub_43F630` 会写位置差，但字段名未定 |
+| 0x7C..0xC8 | 76 | `sub_43AEA0` 从 racer+0xF8 起的 0x50 B 镜像的其余部分（road_node 之后的 racer 字段） |
+| 0xCC..0xE0 | 20 | 0xCC/0xD0/0xD4 在 `sub_43BE50` 分支/`sub_43B700`/`sub_43B820`/`sub_43B0E0` 被用，语义未定；0xD8 来自 racer+0xA08 的布尔 |
+| 0xE8..0xEC | 4 | kind3-7 的计数/状态，名字未定 |
+| 0xFC..0x104 | 8 | kind3-6 的 0.25/0.2 常量参数，语义未定 |
+| 0x124..0x164 | 64 | kind8/14/16/17 的 0x124、0x138..0x15C 状态字段，证据不足 |
+
+`object_refs/raw/camera_pose.bin`（400 B）、`camera_pose_tail_0x100_0x190.bin`
+（144 B，0x100..0x190 原样）与 `camera_pose_unknown_gaps.bin`（188 B，按上表
+顺序拼接）均记录长度与 SHA-256，见 `object_refs.json.unknown_raw_extents`。
+
+### RacerInfo 0x70 本轮进展
+
+- 新增 `0x1c` `roster_flags`（u32，verified）。`sub_444420:23` 读
+  `racer.info_ptr(a1[134]=racer+0x218)->+0x1c`，按 bit0/1/2/3 分别把 racer 注册
+  进 `dword_661AC8/661A64`、`dword_661B08`、`dword_661C48/661CC8`、`dword_661C08`
+  等名册；`sub_4C3570:49` 置 1、`sub_4C3A20:11`/`sub_4C3B10:70` 置 2、
+  `sub_4C4060:5` 置 4、`sub_4C37A0:88` 置 8。pairfinal 8 条为
+  `[1,2,2,2,2,2,2,2]`（玩家 bit0，其余 bit1）。
+- `0x24` 与 `0x30` 保持 **UNKNOWN**：`sub_4C3570:23` 从模板 `byte_7C4B30/7C4B84`
+  的 dword7 写 `+36(0x24)`，`sub_4C3570:51`/`sub_4C3440:33` 写 `+48(0x30)`，
+  但当前 `re/decompiled/all` 中没有找到读者；pairfinal 8 条全 0。
+- `0x40..0x54` 六个 f32 仍是中性名字 `ai_tuning_0x40..0x54`（
+  `sub_4FCAD0` 中分别与 0.0/1.0 比较并缩放 racer 的不同字段，具体游戏参数名
+  未证）；本轮不改名。
+- `object_refs/raw/racer_info_unknown_gaps.bin` 为 8×(0x24,0x30) 原样
+  64 B 全 0（SHA `f5a5fd42…`），`racer_info_unnamed_tuning_0x40_0x58.bin` 为
+  8×6 f32 / 192 B 原样，`racer_info.bin` 为 8×0x70 / 896 B（与 `objects/bin/
+  racer_info.bin` 逐字节一致，均记录 SHA）。
+
+### 跨对象引用图（`dump_object_refs.py` / NFS4REFS1）
+
+新增 `tools/memory_recon/dump_object_refs.py`；`dump_objects.py` 末尾自动以
+`<out-dir>/../object_refs/` 调用它，因此 `extract_memory_dump.sh` 的 manifest
+自动纳入新产物（本轮实测 **260 artifacts / 6,502,180 B**，上轮 252）。
+`object_refs/object_refs.json` 共 33 个 node、61 条 edge，所有 edge 的 VA/字段
+偏移都在写出前从 dump 原始字节重读并断言：
+
+| 引用 | 条数 | 断言的实际值 |
+|---|---:|---|
+| `racer_table[i]` == `racer_by_slot[i]` | 16 | 8 对全等；racer VA `0x661D98+i*0xAD4` |
+| `Racer+0x218 info_ptr -> RacerInfo[i]` | 8 | `0x7C4D64+i*0x70`：`0x7C4D64,0x7C4DD4,0x7C4E44,…`；名字与 state 一致 |
+| `Racer+0x5B4 agent_ptr -> AgentBlock[i]` | 8 | `0x5CB588+i*0x68` |
+| `AgentBlock+0x10 owner_racer -> Racer[i]` | 8 | 8/8 回指；`agent+0x64 selected_follower` 8/8 为 0 |
+| `camera_slots[0] -> CameraPose` | 1 | `0x65B030`（=表公式）；slot1 为 null；`camera_override_slots=[0,0]` |
+| `camera_targets[0] -> Racer[0]` | 1 | `0x661D98`，slot1 为 null |
+| `CameraPose+0x04/+0x08 -> Racer[0]` | 2 | target0 = target1 = `0x661D98`；pose kind=2、slot=0 |
+| `Racer+0xF8 road_node -> road_node[index]` | 8 | `[1065,1068,1071,1074,1077,1080,1083,1086]`，步长 3；`prev_road_node(+0x224)` 逐条相等（另 8 条） |
+| `CameraPose+0x78 road_node -> road_node[1065]` | 1 | 等于 racer0.road_node=1065；`+0xC8 road_node_override=-1`；`track.node_count=1087`，所有 node < 1087 |
+
+`object_refs.bin` 是紧凑 NFS4REF1：24 B 头（magic `NFS4REF1`、version=1、
+count=8、record_size=32、reserved=0）+ 8×32 B 记录
+`(racer_va, racer_info_va, agent_block_va, camera_pose_va, target0_va,
+target1_va, racer_road_node, camera_road_node)`，共 280 B。
+
+本轮产物 SHA-256（均为 gitignored `build/` 下，不提交）：
+
+| 产物 | B | SHA-256 |
+|---|---:|---|
+| `object_refs/object_refs.bin` | 280 | `4c077f0a1911bbdbaa54814fe0e2182e75f995cb156e036ac0b8817a169b9158` |
+| `object_refs/raw/camera_pose.bin` | 400 | `dea87eff4c1293fa6ad7f2241d273cc53a84666117c32c84d0fe9c18487a61ec` |
+| `object_refs/raw/camera_pose_tail_0x100_0x190.bin` | 144 | `81c611f35bff79491538b2f7cf201c7597a661a5c549633541c62bdc8af1613f` |
+| `object_refs/raw/camera_pose_unknown_gaps.bin` | 188 | `fab22756b12f282c7f1748e110df8a82f3fc0ab2a734d1b862a9b51fbf728637` |
+| `object_refs/raw/racer_info.bin` | 896 | `b3722900d67786cf48c46ddb79a8827483cd2bbb34281040e05bd48bd45f8260` |
+| `object_refs/raw/racer_info_unknown_gaps.bin` | 64 | `f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b` |
+| `object_refs/raw/racer_info_unnamed_tuning_0x40_0x58.bin` | 192 | `06099679fb5fac2335b94bbb5a3939727e9424c13ab5de9dce80c29e44bd2a24` |
+| `object_refs/object_refs.json` | 41344 | `5700c0c6c2ba7684cfefa97bfed62ccb7e8e3c82f882f1fe837b272ccc2e0183` |
+
+验证命令与结果（2026-12-19）：
+
+- `python tools/memory_recon/dump_objects.py build/rdc/pairfinal.full.bin
+  --state build/recon/extracted/pairfinal_phase1/state.json
+  --out-dir build/recon/extracted/pairfinal_phase1/objects` → exit 0，8/8/8；
+  自动生成 `object_refs`。
+- `python tools/memory_recon/dump_object_refs.py ...` → exit 0：
+  `8/8 racer.info_ptr->RacerInfo, 8/8 racer.agent_ptr->AgentBlock, 8/8
+  agent.owner->racer; camera slot0 kind=2 -> racer0; road_node=1065; 7 BIN
+  artifacts; edge count=61`。
+- `cargo test -q -p nfs4-memory` → **25 passed, 0 failed**（含新字段 golden 断言、
+  `f32x4` 解码单测、RacerInfo `roster_flags` 断言）。
+- `cargo run -q -p nfs4-tools --bin dump_state -- build/rdc/pairfinal.full.bin
+  --check docs/data/pairfinal_state.json` → OK（44 scalars / 4 pointer arrays /
+  4 arrays / 5 instances）；`--gstate build/recon/journals/gstatecheck2.mfs.gstate
+  --check docs/data/gstate_frame1435_state.json` → OK（frame=1435, module_base
+  0x400000, 44/4/4/5）。
+- `bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin
+  build/recon/extracted/pairfinal_phase1` → exit 0；260 artifacts，
+  6,502,180 B；manifest 含 8 个新增 object_refs 产物。

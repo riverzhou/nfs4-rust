@@ -766,6 +766,125 @@ layouts:
         confidence: verified
         evidence: "32-byte gate initialized in sub_43CBA0:89-90; case 2 sets index17=1 (:122); sub_43BF60:35 reads [targetKind] to choose hard cut vs blend; pairfinal index17=1 and all others 0"
 
+      - name: pitch_mode
+        offset: 0xE0
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0:95 clears it and :106/:117/:243 set 1 (kind1), 2 (kind2), 1 (kind10); sub_441250 branches on ([pose+0xE0] == 1): the ==1 branch reads racer+0x2424 and racer+0x444 for pitch, otherwise it reads racer+0x978 scaled by flt_592B12; pairfinal kind2 = 2; label is a hint for the pitch-source selector"
+
+      - name: look_at_target
+        offset: 0xE4
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0 sets 1 for kinds 3,4,5,6,7,9,10,11,12,13,14,21,22,23,24 and 0 for kinds 1,2,8,16,17,18,19; sub_43C870 additionally sets 1 for kinds 25,28,29,30,31; sub_43BE50 tests a1[57] and calls sub_43BB50, which builds the pose+0x2C basis toward the target1 racer (a1[8]+8); pairfinal kind2 = 0"
+
+      - name: orbit_offset_local
+        offset: 0xEC
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_43E3B0:26-28/68-82, sub_43E5D0:22/37-49, sub_43ED80:15-49 and sub_4406C0:13-23 compute pos = racer.pos + basis*vec using vec = [0xEC,0xF0,0xF4] as right/up/forward local offset; sub_43CBA0 initialises kind1 = (-0.3,0.4,-2.0), kind2 = (0,0.5,0.75); pairfinal kind2 = (0,0.5,0.75)"
+
+      - name: orbit_yaw_rad
+        offset: 0xF8
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_43E3B0:52-62 updates pose+0xF8 to 0.5 / +-0.25 according to dword_661968[slot] and calls sub_547340(angle, pose+0x2C basis); sub_547340 rotates the basis right/forward rows with cos/sin (sub_547200) and leaves the up row unchanged -> yaw in radians; pairfinal 0.0"
+
+      - name: orbit_right_amplitude
+        offset: 0x104
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F2C0:59-85, sub_43F4A0:42-64 and sub_43F630:26-37 multiply pose+0x104 by cos(phase*scale) and then by the racer right axis before adding to the racer position; constructor sets kind7/24 = 4.8, kind23 = 4.5; pairfinal kind2 = 0"
+
+      - name: orbit_up_base
+        offset: 0x108
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F2C0:59-85, sub_43F4A0:42-64 and sub_43F630:26-37 add sin(phase*scale) to pose+0x108 and multiply the result by the racer up axis; constructor sets kind7/24 = 1.6, kind23 = 1.5; pairfinal kind2 = 0"
+
+      - name: orbit_forward_amplitude
+        offset: 0x10C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F2C0:59-85, sub_43F4A0:42-64 and sub_43F630:26-37 multiply pose+0x10C by sin(phase*scale) and then by the racer forward axis; constructor sets kind7/24 = 4.8, kind23 = 4.5; pairfinal kind2 = 0"
+
+      - name: orbit_phase_step
+        offset: 0x110
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F2C0:47-57: when the tick counter wraps it does *(pose+0x11C) += *(pose+0x110); constructor sets kind7 = 0.001 (bits 0x3A83126F); pairfinal kind2 = 0.0"
+
+      - name: orbit_phase_period_ticks
+        offset: 0x114
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F2C0:47-57 compares the previous counter *(pose+0x118) with *(pose+0x114); -1 (kind7 constructor) wraps on every tick; pairfinal kind2 = 0"
+
+      - name: orbit_phase_counter
+        offset: 0x118
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F2C0:47-57 increments pose+0x118 each tick when dword_853B2C==0 and clears it when the previous value exceeded pose+0x114; pairfinal kind2 = 0"
+
+      - name: orbit_phase
+        offset: 0x11C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F2C0:59, sub_43F4A0:42 and sub_43F630:26 feed pose+0x11C*scale to cos/sin; sub_43F2C0:57 accumulates pose+0x110 here, sub_43F4A0:31/36/38 accumulates dword_661974-scaled steps or flt_592AB2/AB6; pairfinal kind2 = 0.0"
+
+      - name: orbit_last_update_ms
+        offset: 0x120
+        type: u32
+        phase: frame
+        confidence: verified
+        evidence: "sub_43F4A0:19-25 computes dword_9E6D54 - *(pose+0x120), requires >= 2 ms and writes dword_9E6D54 back; dword_9E6D54 is the GetTickCount-style millisecond clock also read by sub_49EA40; pairfinal kind2 = 0"
+
+      - name: blend_progress
+        offset: 0x164
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_43BF60:59 writes 0 at transition start; sub_4410C0:12-22 adds blend_progress_step (line 15), switches to blend_target_kind when >1.0 (lines 12/20) and clears it (line 22); sub_43BCA0:53-54 uses (progress+flt_592A45)*flt_592A49 as the exponential blend weight; pairfinal kind2 = 0.0"
+
+      - name: blend_progress_step
+        offset: 0x168
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_4410C0:15 adds *(float*)(pose+0x168) to blend_progress; sub_43CBA0:340 initialises kind19 to 0.01f (0x3C23D70A); pairfinal kind2 = 0.0"
+
+      - name: blend_from_kind
+        offset: 0x16C
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_43BF60:61 writes the previous active camera kind (v17); sub_43BCA0:48 rejects the blend when zero; sub_4410C0/sub_4414E0 use the source kind for the transition; pairfinal kind2 = 0"
+
+      - name: blend_start_orientation_quat
+        offset: 0x174
+        type: f32x4
+        phase: race
+        confidence: verified
+        evidence: "IDA disassembly of sub_43BF60 does lea eax,[ebp-0x64]; add edx,0x174; call sub_5070B0 (matrix->quaternion) from the source camera basis; sub_43BCA0:56-59 copies four dwords, calls sub_506FB0 for hemisphere alignment and sub_506E50 (quaternion slerp, dot/acos/sin) against the current camera; pairfinal kind2 = [0,0,0,0]"
+
+      - name: blend_source_position_offset
+        offset: 0x184
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_43BF60:50-55 stores source camera world position (sub_43BE50 output) minus source target0 racer position; sub_43BCA0:70-73/71-78 adds current target racer position and scales by 1-weight; pairfinal kind2 = [0,0,0]"
+
       - name: road_node
         offset: 0x78
         type: u32
@@ -780,12 +899,12 @@ layouts:
         confidence: verified
         evidence: "sub_43ADC0 reads v6+200 as signed int: if >=0 returns it, else returns v6+120; pairfinal=-1 (use copied road_node)"
 
-      - name: kind19_index
+      - name: blend_target_kind
         offset: 0x170
         type: u32
         phase: race
-        confidence: inferred
-        evidence: "sub_43ADC0 kind==19 branch indexes dword_660DF0[2* *(v5+368)+slot]; pairfinal=0, name is a hint"
+        confidence: verified
+        evidence: "sub_43BF60:43 writes the new kind argument to pose+0x170; sub_43BCA0:51/70 indexes dword_660DF0[2*targetKind+slot]; sub_441170 switches to that kind; sub_43ADC0/43ACF0 kind19 redirect also uses pose+0x170; pairfinal=0"
 
   RacerInfo:
     # 8 records at 0x7C4D64, stride 0x70, referenced by racer+0x218.
@@ -819,6 +938,13 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "sub_4FCAD0:38 and sub_508D70:43-47 use it only when dword_7C4BF4==4 as car filename suffix; pairfinal all 0"
+
+      - name: roster_flags
+        offset: 0x1C
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_444420:23 reads racer.info_ptr(a1[134]=racer+0x218)->+0x1c and tests bits 1/2/4/8 to register the racer in separate tables (dword_661AC8/661A64, dword_661B08, dword_661C48/661CC8, dword_661C08); sub_4C3570:49 sets 1, sub_4C3A20/4C3B10:11/70 set 2, sub_4C4060:5 sets 4, sub_4C37A0:88 sets 8; pairfinal [1,2,2,2,2,2,2,2]"
 
       - name: driver_control_flag
         offset: 0x20

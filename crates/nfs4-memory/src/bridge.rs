@@ -532,6 +532,11 @@ mod tests {
             .map(|r| r["ai_driver_profile_id"].as_u64().unwrap())
             .collect();
         assert_eq!(profiles, [0, 0, 5, 1, 3, 2, 4, 6]);
+        let roster: Vec<_> = infos
+            .iter()
+            .map(|r| r["roster_flags"].as_u64().unwrap())
+            .collect();
+        assert_eq!(roster, [1, 2, 2, 2, 2, 2, 2, 2]);
     }
 
     #[test]
@@ -548,7 +553,46 @@ mod tests {
         assert_eq!(blend.iter().filter(|v| v.as_u64() == Some(1)).count(), 1);
         assert_eq!(cam["road_node"].as_u64(), Some(1065));
         assert_eq!(cam["road_node_override"].as_i64(), Some(-1));
-        assert_eq!(cam["kind19_index"].as_u64(), Some(0));
+        assert_eq!(cam["pitch_mode"].as_u64(), Some(2));
+        assert_eq!(cam["look_at_target"].as_u64(), Some(0));
+        let orbit_offset: Vec<f64> = cam["orbit_offset_local"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        assert_eq!(orbit_offset, [0.0, 0.5, 0.75]);
+        assert_eq!(cam["orbit_yaw_rad"].as_f64(), Some(0.0));
+        for key in [
+            "orbit_right_amplitude",
+            "orbit_up_base",
+            "orbit_forward_amplitude",
+            "orbit_phase_step",
+            "orbit_phase",
+            "orbit_last_update_ms",
+        ] {
+            assert_eq!(cam[key].as_f64(), Some(0.0), "pairfinal kind2 {key}");
+        }
+        assert_eq!(cam["orbit_phase_period_ticks"].as_i64(), Some(0));
+        assert_eq!(cam["orbit_phase_counter"].as_u64(), Some(0));
+        assert_eq!(cam["blend_progress"].as_f64(), Some(0.0));
+        assert_eq!(cam["blend_progress_step"].as_f64(), Some(0.0));
+        assert_eq!(cam["blend_from_kind"].as_u64(), Some(0));
+        assert_eq!(cam["blend_target_kind"].as_u64(), Some(0));
+        let quat: Vec<f64> = cam["blend_start_orientation_quat"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        assert_eq!(quat, [0.0, 0.0, 0.0, 0.0]);
+        let offset: Vec<f64> = cam["blend_source_position_offset"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        assert_eq!(offset, [0.0, 0.0, 0.0]);
         let overrides: Vec<_> = state.arrays["camera_override_slots"]
             .iter()
             .map(|v| v.as_u64().unwrap())

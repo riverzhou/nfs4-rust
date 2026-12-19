@@ -2037,3 +2037,99 @@ python tools/memory_recon/rvx_compare.py \
   0；其余12点没有任何 scene 三角形 bbox 覆盖。→这16点不是浮点/边界包含误差
   （放宽w>=−1e−4仍为0），是 retail 顶层确实只到sky/hud而engine确实有MU11场景
   三角形；仍需真实chunk7可见性/原版规则或实际Vulkan帧闭环。
+
+## Round 307：零售投影主点/裁界修正（阶段 4 最大单项突破，纯数值发现）
+
+**结论：此前的 MU11/OVR1 "可见性/LOD" 假象来自引擎用 glam `h/2` 主点
+（1080@2160p），而零售 `sub_453FB0` 的投影常量和 dump 是 `(1920, 1020)`。**
+没有使用图片、MAE/SSIM或参考图；发现来自内存常量、投影公式与同一批引擎
+三角形的数值重裁。
+
+### 内存常量与误差定位
+
+- pairfinal 内存：`0x5B0950/0x5B0954 = 0x44b4da6e/0xc4b4da6e`
+  = `+1446.825927734375 / -1446.825927734375`；
+  `0x680F98/0x680F9C = 0x44f00000/0x447f0000` = `1920 / 1020`；
+  `0x680F80/0x680F84 = 0x42f00000/0x44ff0000` = `120 / 2040`；
+  `0x680F7C = 0x45700000` (3840)，`0x680F94 = 0x3f800000` (1.0)。
+- `re/decompiled/all/00453FB0_sub_453FB0.c`：
+  `x = h*rhw*x + cx`，`y = v*rhw*y + cy`，`rhw = 1/z`；
+  cull flag `rhw>=1 → 16`，`y<120 → 8`，`y>2040 → 4`。
+- `projection.rs::project_retail_point` 早先已经有 `center_y=1020`，但引擎主场景
+  走的是 `Engine::render` 的 glam view-projection，`Rvx::from_clip` 的屏幕转换是
+  `y=(0.5+ndc.y*0.5)*height`，即默认主点 1080；`scene::clip_plane` 也仍按
+  `|ndc.y|<=1`（屏幕 0..2160）。
+- 对同一份 memory camera + `NFS4_RETAIL_DEPTH=1` 的未裁引擎 TSV 用
+  `state.json` 相机 basis 重投：28,893 个非 billboard 顶点（共 41,979 个 z>2m 顶点）
+  的 `dy` 中位数 **−59.9551 px**、mean −59.9558、stdev 0.0066，
+  `dx` mean −0.0255 px；不是相机旋转，而是固定 60 px 主点平移。
+  journal scene 的 22,356 个顶点 y∈[120,2040]（33 个 y=120、16 个 y=2040），
+  引擎旧 clipped y∈[0,2160]（26 个 y=0、17 个 y=2160）。
+
+### 已落地 Rust 修复（memory-verified）
+
+- `crates/nfs4-engine/src/projection.rs:21`：`RETAIL_NDC_Y_SHIFT = -1/18`
+  （`2*(1020/2160-1/2)`）；`:33` `with_retail_principal_point(vp)` 左乘
+  clip-space `T(0,-1/18,0)`，等价于把 4K 光轴从 y=1080 移到 1020。
+- `crates/nfs4-engine/src/lib.rs:2779`：主世界 `vp` 之后应用该零售主点平移
+  （x-flip 两条分支共同使用；与 `NFS4_NO_FLIP_X` 无关）。
+- `crates/nfs4-engine/src/scene.rs:192`：`clip_plane` 的垂直平面改为
+  `|ndc'.y| <= 8/9`（平移后 `120..2040`）；x 裁界保持 `|ndc.x| <= 1`。
+- 单测：`projection::tests::retail_principal_point_puts_the_optical_axis_at_dump_centre_y`
+  （光轴点落在 1920,1020，并覆盖 x-flip 路径）和
+  `scene::cpu_clip_tests::vertical_clip_window_matches_pairfinal_120_to_2040`
+  （输出 y 精确夹在 120/2040）；均通过。
+
+### 实际引擎数值对账（不是离线假想，不是像素指标）
+
+真实运行命令（debug binary；输出在 `build/recon/rvx_round307_*`）：
+
+```bash
+NFS4_RETAIL_DEPTH=1 \
+NFS4_RVX_DUMP=build/recon/rvx_round307_world.tsv \
+NFS4_CLIPPED_RVX_DUMP=build/recon/rvx_round307_center_fixed_rhw.tsv \
+NFS4_CLIPPED_RVX_RHW=1 NFS4_CLIPPED_RVX_SOURCE=1 \
+target/debug/nfs4.exe --config configs/state_bridge_grid.yaml \
+  --width 3840 --height 2160 --frames 2 \
+  --screenshot build/tmp/rvx_round307_center_fixed_rhw.png
+python tools/memory_recon/rvx_compare.py \
+  --rvx build/recon/rvx_round307_center_fixed_rhw.tsv \
+  --out build/recon/rvx_compare_round307_center_fixed_rhw.json
+python build/recon/agent_p4/rvx_rhw_reclip_fixed.py \
+  --rvx build/recon/rvx_round307_center_fixed_rhw.tsv \
+  --out build/recon/rvx_rhw_compare_round307_center_fixed.json
+```
+
+24×14 网格 / 3840×2160、interior=去 top/bottom 屏幕带后的 288 点、scene 只含
+journal draw 100..6988（sky/HUD 另计）：
+
+| 指标 | 修正前（Round 58 baseline） | 修正后（本轮实测） |
+|---|---:|---:|
+| interior counts both / engine_only / journal_only / neither | 240 / 16 / 12 / 20 | **248 / 0 / 4 / 36** |
+| interior coverage agreement `(both+neither)/288` | 0.902778 | **0.986111** |
+| scene-only 完整 336 点 agreement | 0.773810 | **0.988095**（both248/engine_only0/journal_only4/neither84） |
+| interior `both` z 绝对差 mean / max | 0.016126 / 0.033318 | **0.002465 / 0.025692** |
+| interior screen-linear rhw 绝对差 mean / max | 0.020157 / 0.041648 | **0.003081 / 0.032115** |
+| interior `both` 中引擎顶面 MU11 | 89 点（另有 WEL4/SHDB 等） | **60 点**（WEL4 101、SHDB32、OVR3 22、GRB1 15…） |
+
+实际引擎输出与独立离线同批重裁预测一致：interior 248/0/4/36、agree
+0.986111、z mean 0.002465、rhw mean 0.003081。MU11 batch308 的 16 个 extra 点
+全部消失；journal_only 的 12 点中 9 点变为 both，剩 4 点全为 journal 运行时
+backdrop/overlay quad（TRF1/TRF2 等），不再由主场景投影造成。
+
+### 下一项数值残差（仍未过阶段 4 门）
+
+- 剩余 4 个 journal_only：`(720,540)`/`(880,540)` 的 draw1699 tex186 TRF2、
+  `(1040,694.29)` 的 draw1668 tex185 TRF1，以及 `(400,385.71)` 原 both 点
+  （MU11 移走后剩 journal draw1147 tex122 OVR1）。这些是 journal 运行时
+  backdrop/overlay quad，生成算法仍未从反编译恢复，不能用引擎现有静态几何冒充。
+- 新最大 z 残差：white ribbon 3 点 mean 0.01756/max 0.03212（最差
+  `(3280,1311.43)` journal draw1178 tex192 ZR01 z0.857234 vs engine batch672
+  white z0.831543，差 0.025692）；WEL4 101 点 mean 0.00441/max0.00708；
+  SHDB 32 点 mean0.00298；ZR01 procedural road 84 个 both 点引擎顶面仍是 WEL4。
+- 因此阶段 4 仍 **partial / 未过门**：只完成"主点+裁界"单独闭环；下一步要补
+  retail procedural ZR01 的采样几何/深度层（以及 backdrop 算法），再做同帧
+  Vulkan present 的最终图对比；在此之前阶段 5 参考图仍不打开。
+- 工具注意：`tools/memory_recon/rvx_rhw_compare.py` 仍用旧的 perspective z
+  匹配 journal top（round58 后已失效，只匹配 3/240）；本轮数值用
+  `build/recon/agent_p4/rvx_rhw_reclip_fixed.py` 的 screen-linear 口径复现。

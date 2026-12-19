@@ -269,6 +269,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--present-json", type=Path, default=ROOT / DEFAULT_PRESENT_JSON)
     ap.add_argument("--out-dir", type=Path, default=ROOT / DEFAULT_OUT)
     ap.add_argument("--no-csv", action="store_true")
+    ap.add_argument(
+        "--history", action="append", default=[], metavar="LABEL=PATH",
+        help="append older present_class_stats.json snapshots for a before/after class table",
+    )
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -502,6 +506,87 @@ def main(argv: list[str] | None = None) -> int:
                   "bbox": dr["bbox"], "state_id": dr["state_id"]})
         draw_top20.append(s)
 
+    # ---- explicit subgroups (sky parts, HUD parts, mirror viewport, rival car slots) ----
+    # These labels are journal-structure definitions (draw ranges / top texture
+    # slots), not visual heuristics.  Round319/320 focus: where is the residual
+    # 60% diff / MAE 7.53: mirror, rival, sky panorama/cloud, HUD, material?
+    depth_on_draw = np.array([
+        int(drawlist["states"][d["state_id"]].get("4", 0)) == 1
+        for d in drawlist["draws"]
+    ], dtype=bool)
+    depth_top = depth_on_draw[np.clip(top, 0, len(depth_on_draw) - 1)]
+    rival_mask = (cls == 1) & (scene_tex_top >= 209) & (scene_tex_top <= 216)
+    mirror_mask = (top >= 7210) & (top <= 7391)
+    subgroups: list[dict[str, Any]] = []
+
+    def add_subgroup(name: str, mask: np.ndarray, extra: dict[str, Any] | None = None,
+                     draw_pred: Any = None) -> dict[str, Any]:
+        s = _mask_stats(mask, E[..., :3], O[..., :3], D, LE, LO, total_abs)
+        s["name"] = name
+        if extra:
+            s.update(extra)
+        if s["pixels"] > 0:
+            selected = draw_rows if draw_pred is None else [dr for dr in draw_rows if draw_pred(dr)]
+            s["top_draws"] = [
+                {k: dr[k] for k in ("draw", "class", "texture_slot", "pixels",
+                                    "pixel_pct_frame", "error_share_pct", "mae_rgb", "bbox")}
+                for dr in selected[:8]
+            ]
+        subgroups.append(s)
+        return s
+
+    for name, lo, hi in [
+        ("sky_draw0_backdrop", 0, 0),
+        ("sky_upper_untextured_1_15", 1, 15),
+        ("sky_slot205_cloud_16_73", 16, 73),
+        ("sky_lower_untextured_74_89", 74, 89),
+        ("sky_panorama_90_99", 90, 99),
+        ("hud_main_6989_7209", 6989, 7209),
+        ("hud_mirror_7210_7391", 7210, 7391),
+        ("hud_bezel_7392_7393", 7392, 7393),
+        ("hud_start_7394_7403", 7394, 7403),
+    ]:
+        add_subgroup(name, (top >= lo) & (top <= hi),
+                     {"draw_lo": lo, "draw_hi": hi},
+                     lambda dr, lo=lo, hi=hi: lo <= dr["draw"] <= hi)
+
+    mirror_rect_mask = np.zeros((H, W), dtype=bool)
+    mirror_rect_mask[14:311, 1380:2245] = True
+    add_subgroup("mirror_viewport_rect_1380_14_865_297", mirror_rect_mask,
+                 {"x0": 1380, "y0": 14, "x1": 2245, "y1": 311,
+                  "note": "journal mirror draws 7210..7391 union bbox is (1380,14)-(2245,311); identical mask here"},
+                 lambda dr: 7210 <= dr["draw"] <= 7391)
+    add_subgroup("hud_mirror_depth_on", mirror_mask & depth_top,
+                 {"draw_lo": 7210, "draw_hi": 7391, "journal_state4": 1},
+                 lambda dr: 7210 <= dr["draw"] <= 7391 and bool(depth_on_draw[dr["draw"]]))
+    add_subgroup("hud_mirror_depth_off", mirror_mask & ~depth_top,
+                 {"draw_lo": 7210, "draw_hi": 7391, "journal_state4": 0},
+                 lambda dr: 7210 <= dr["draw"] <= 7391 and not bool(depth_on_draw[dr["draw"]]))
+    top_strip_mask = np.zeros((H, W), dtype=bool)
+    top_strip_mask[:120, :] = True
+    add_subgroup("mirror_top_strip_y0_120", mirror_mask & top_strip_mask,
+                 {"draw_lo": 7210, "draw_hi": 7391, "y0": 0, "y1": 120},
+                 lambda dr: 7210 <= dr["draw"] <= 7391)
+    add_subgroup("mirror_below_y120", mirror_mask & ~top_strip_mask,
+                 {"draw_lo": 7210, "draw_hi": 7391, "y0": 120, "y1": 311},
+                 lambda dr: 7210 <= dr["draw"] <= 7391)
+    add_subgroup("scene_rival_tex_209_216", rival_mask,
+                 {"texture_slots": [209, 210, 211, 212, 213, 214, 215, 216]},
+                 lambda dr: dr["class"] == "scene" and dr["texture_slot"] in range(209, 217))
+    add_subgroup("scene_nonrival", (cls == 1) & ~rival_mask,
+                 {"note": "scene class minus rival textures 209..216"},
+                 lambda dr: dr["class"] == "scene" and dr["texture_slot"] not in range(209, 217))
+    add_subgroup("scene_nonrival_excl_tex125",
+                 (cls == 1) & ~rival_mask & (scene_tex_top != 125),
+                 {"note": "scene class minus rival textures 209..216 and minus tex125"},
+                 lambda dr: dr["class"] == "scene" and dr["texture_slot"] not in range(209, 217)
+                 and dr["texture_slot"] != 125)
+    add_subgroup("scene_trb_179_182", (cls == 1) & (scene_tex_top >= 179) & (scene_tex_top <= 182),
+                 {"texture_slots": [179, 180, 181, 182]},
+                 lambda dr: dr["class"] == "scene" and dr["texture_slot"] in range(179, 183))
+    add_subgroup("scene_tex125", (cls == 1) & (scene_tex_top == 125),
+                 {"texture_slot": 125}, lambda dr: dr["texture_slot"] == 125)
+
     # ---- alpha / luma / gamma-linear numerical checks ----
     luma_bins = []
     edges = [0, 16, 32, 48, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256]
@@ -579,6 +664,7 @@ def main(argv: list[str] | None = None) -> int:
             "top20_by_error_share": draw_top20,
             "top10_error_share_pct": float(sum(x["error_share_pct"] for x in draw_rows[:10])),
         },
+        "subgroups": subgroups,
         "luma_bins": luma_bins,
         "affine_fits": {
             "global_rgb": affine_global,
@@ -593,6 +679,50 @@ def main(argv: list[str] | None = None) -> int:
             "pixels_alpha_diff": int((alpha_diff > 0).sum()),
         },
     }
+
+    history: list[dict[str, Any]] = []
+    for spec in args.history:
+        if "=" not in spec:
+            raise SystemExit(f"--history expects LABEL=PATH, got {spec!r}")
+        label, hp_s = spec.split("=", 1)
+        hp = Path(hp_s)
+        if not hp.is_file():
+            raise SystemExit(f"--history file missing: {hp}")
+        hd = json.loads(hp.read_text(encoding="utf-8"))
+        h_classes: dict[str, Any] = {}
+        for cs in hd.get("classes", []):
+            h_classes[cs.get("class", "?")] = {
+                k: cs.get(k) for k in (
+                    "pixels", "pixel_pct", "error_share_pct", "mae_rgb",
+                    "signed_bias_rgb", "luma_signed_bias", "luma_abs_diff_mean",
+                    "different_percent_rgb", "engine_mean_rgb", "oracle_mean_rgb",
+                )
+            }
+        history.append({
+            "label": label,
+            "path": str(hp),
+            "sha256": sha256_file(hp),
+            "created_utc": hd.get("created_utc"),
+            "engine_png_sha256": hd.get("inputs", {}).get("engine_png", {}).get("sha256"),
+            "global": {k: hd.get("global", {}).get(k) for k in (
+                "mae_rgb", "different_percent_rgb", "signed_bias_rgb",
+                "luma_signed_bias", "luma_abs_diff_mean", "max_abs_rgb",
+            )},
+            "classes": h_classes,
+            "top_textures": [
+                {k: t.get(k) for k in ("texture_slot", "pixels", "error_share_pct", "mae_rgb")}
+                for t in hd.get("scene_textures", {}).get("rows", [])[:10]
+            ],
+            "top_draws": [
+                {k: t.get(k) for k in ("draw", "class", "texture_slot", "pixels", "error_share_pct")}
+                for t in hd.get("top_draws", {}).get("top20_by_error_share", [])[:10]
+            ],
+            "worst_tiles": [
+                {k: t.get(k) for k in ("row", "col", "mae_rgb", "error_share_pct", "class_sky_pct", "class_scene_pct", "class_hud_pct")}
+                for t in hd.get("tile_stats", {}).get("worst_by_mae", [])[:5]
+            ],
+        })
+    report["history_comparison"] = history
 
     out_json = args.out_dir / "present_class_stats.json"
     out_json.write_text(json.dumps(report, indent=1, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
@@ -623,6 +753,33 @@ def main(argv: list[str] | None = None) -> int:
             "draw", "class", "texture_slot", "pixels", "pixel_pct_frame", "error_share_pct",
             "mae_rgb", "bbox", "state_id",
         ])
+        _csv_write(args.out_dir / "present_class_subgroups.csv", subgroups, [
+            "name", "pixels", "pixel_pct_frame", "error_share_pct", "mae_rgb",
+            "signed_bias_rgb", "luma_signed_bias", "luma_abs_diff_mean",
+            "different_percent_rgb", "engine_mean_rgb", "oracle_mean_rgb",
+        ])
+        if history:
+            hist_rows = []
+            for h in history:
+                for cn in CLASS_NAMES:
+                    cs = h["classes"].get(cn)
+                    if not cs:
+                        continue
+                    hist_rows.append({
+                        "label": h["label"], "class": cn,
+                        **{k: cs.get(k) for k in (
+                            "pixels", "pixel_pct", "error_share_pct", "mae_rgb",
+                            "signed_bias_rgb", "luma_signed_bias",
+                            "luma_abs_diff_mean", "different_percent_rgb",
+                        )},
+                        "global_mae_rgb": h["global"].get("mae_rgb"),
+                        "global_different_percent_rgb": h["global"].get("different_percent_rgb"),
+                    })
+            _csv_write(args.out_dir / "present_class_history_classes.csv", hist_rows, [
+                "label", "class", "pixels", "pixel_pct", "error_share_pct", "mae_rgb",
+                "signed_bias_rgb", "luma_signed_bias", "luma_abs_diff_mean",
+                "different_percent_rgb", "global_mae_rgb", "global_different_percent_rgb",
+            ])
 
     # concise console summary
     print(f"present class diagnostic: {W}x{H}")
@@ -639,6 +796,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"scene tex {str(s['texture_slot']):>4s}: px={s['pixels']:7d} ({s['pixel_pct_frame']:.2f}%) err_share={s['error_share_pct']:.2f}% "
               f"MAE={s['mae_rgb']:.2f} signed={np.round(s['signed_bias_rgb'],1).tolist()}")
     print(f"top10 texture error share: {top10_tex_err:.2f}%")
+    for nm in (
+        "sky_slot205_cloud_16_73", "sky_panorama_90_99",
+        "hud_main_6989_7209", "hud_mirror_7210_7391", "hud_bezel_7392_7393",
+        "hud_start_7394_7403", "hud_mirror_depth_on", "hud_mirror_depth_off",
+        "scene_rival_tex_209_216", "scene_nonrival", "scene_tex125",
+    ):
+        s = next((x for x in subgroups if x["name"] == nm), None)
+        if s is None:
+            continue
+        if s["pixels"] == 0:
+            print(f"subgroup {nm}: pixels=0")
+        else:
+            print(f"subgroup {nm}: px={s['pixels']} ({s['pixel_pct_frame']:.2f}%) err_share={s['error_share_pct']:.2f}% "
+                  f"MAE={s['mae_rgb']:.2f} signed={np.round(s['signed_bias_rgb'],1).tolist()}")
     print(f"report: {out_json}  ({time.time()-t0:.1f}s)")
     return 0
 

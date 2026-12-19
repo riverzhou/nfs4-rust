@@ -3320,3 +3320,91 @@ per-channel LSQ与lift/width定向扫均不能同时消。下一步需更精确�
 - 下一步：mirror内容/投影(engine234/9366 vs journal182/324)；HUD快照泛化或替换为
   真反编译生成器；sky panorama/untextured；rival tint fixed-point Rust落地。
   阶段4整体partial，阶段5关闭。
+
+## Round 320：tint fixed-point闭合、sky全层100/178、HUD mirror快照、tex125 UV修复；present MAE 2.45
+
+仍只用journal/RVX/内存/反编译/原版SKY.QFS/HUD98/SFX/TGA/FCE数值；present after
+仅report-only（target PASS后记录），未用像素选参。**阶段4整体partial，阶段5关闭。**
+注意：HUD main与mirror现在是journal-derived编译期快照（数值exact但不是通用生成器）；
+必须持续披露，不能据此宣称独立场景泛化完成。
+
+### 1. rival tint完全闭合并默认接Rust
+
+- 机器码根因：`sub_4EE210`16.16乘是round-to-nearest：`imul`后`shl edx,16;shr eax,16;adc eax,edx`
+  → `term=(p>>16)+((p>>15)&1)`；S按sub_4EDF60尾部clamp255。Python tint_reconstruct5
+  7/7槽**pixel-exact100%**（meanabs0）。
+- 新`retail_car_tint.rs`：FceTintTables::parse(car.fce2080/2084/2148/2212/2276)、
+  rgb_to_hsv/hsv_to_rgb/expand5/choose_palette_index/tint_rival_texture（mask+活C12+
+  paintHSV+alpha分档+5bit）。lib：Rival.tinted_texture；spawn_car读car.fce tint page0
+  上传rival{i}:0；draw_opponents用neutral vertex tint避免RIVAL_TINTS二次；RIVAL_TINTS
+  仅HUD/fallback。206/216绘制未动。
+- Rust端到端vs journal：slots209..215每槽**0/65536 pixels differ,max ch diff0**。
+
+### 2. HUD mirror：z=0.2(1−rhw)深度律+journal快照；start alpha-test回归
+
+- journal mirror全部324tris每顶点精确**z=0.2·(1−rhw)**（主scene1−0.8rhw；旧engine
+  mirror走0.8且skyfill z0）。相机仅15–20tris可靠匹配→完整mirror camera未解。
+- 新`gen_retail_hud_mirror.py`→`retail_hud_mirror_data.rs`：journal draws7210..7393
+  **184draws/820verts/1020idx/33 shadowtex**（sky42+scene136+tail4+bezel2），raw u32
+  bit-exact+state flags。countdown+main ready时engine跳过旧draw_live_mirror（保留fallback），
+  顺序main→mirror(182 local viewport)→bezel(2 global)→start lights。
+- after：engine hud_tail**415draws/1228tris=journal**；full hud_tail
+  **both6496/eonly0/jonly0/neither26144 agree1.0**；full z mean/max**9.64e-10/4.48e-9**、
+  rhw1.52e-9/4.53e-9；mirror render1026/0/0 z1.46e-9；depth_on953/953。
+  engine main仍233/904=journal main+bezel+start。
+- start回归：R319 `draw_retail_hud_main`把alpha test从R318 set7,.35改成0,0→半透明边缘变亮；
+  恢复`set_alpha_test(7,foliage_alpha_ref)`+显式`set_point_filter(false)`；fog0保持（journal
+  key21=0正确）。present class start误差6.68%/MAE18.83→**4.04%/3.72**，仍未完全回到
+  R318 2.11%/9.29。
+- 性质：mirror快照不是camera重画/通用mirror→partial；旧draw_live_mirror仅fallback。
+
+### 3. sky全层：panorama197..204、upper1..15、lower74..89、精确z bit公式
+
+- 统一条带模型（sub_4CB1B0/4CA730/4CA9F0/4CA930）：水平前向h=1200墙面、raw right
+  （非归一化）反投、共享17列`x_i=-1939.1074+i*471.19565`。
+  - upper(15draws/23tris)：底y0/top y1300；quad TL=(x_{i+1},1300) TR=(x_{i+2},1300)
+    BR=(x_{i+1},0) BL=(x_i,0)；palette v=(i+5)%16，TL=TR=palette0=0xA0A0C8、
+    BR=palette[2+v]、BL=palette[1+v]；THRASH先T2后T1得journal nv序列。
+  - lower(16/25)：top y0/bottom−1200同列，全色0xFF667573，nv序列9,3,6,3…。
+  - panorama(10/18)：top y250/bottom−80，tile TL=(x_i−4.7117,250) TR=(x_{i+1},250)
+    BR=(x_{i+1},−80) BL=(x_i,−80)；tile i0..7，texture=(i+5)%8=HDC5,6,7,0,1,2,3,4
+    →slot202,203,204,197..201；UV0..1白顶点色。真实SKY.QFS HDC0..7无条件加载。
+  - 全部使用THRASH out-code/clip、UV perspective/color screen-linear，旧近似全no-op。
+- **精确z公式**：journal sky z=f32 `f32(1.0−rhw)+f32(0.2)*rhw`，432非draw0顶点**bit-exact**；
+  常见`1−0.8*rhw`在55点差1ULP。cloud/strip均改用该式。
+- after engine sky **100draws/178tris/10槽=journal**；per-draw vertex集合mismatch0；max
+  x.00244px/y.00855px/rhw5.54e-9/color8bit0/panoUV5e-6；各层coverage symdiff0。
+  sky z mean **3.82e-9/max5.37e-8**（R319 3.66e-5/9.71e-5），rhw1.36e-9/5.13e-9；
+  top-by-z材质**32630/32640=99.9694%**（余10点是<1e-8 z tie clipped fan对角线）。
+- R319 slot205偏亮MAE16.98根因不是CLDD/blend/fog：additive叠在旧近似upper/背景上；替换
+  upper/lower/pano exact后sky class MAE**12.346→0.05549**，signed+13.22/+13.07/+10.40→
+  +.0095/+.0088/+.0433（sky仅余总误差.36%）。
+
+### 4. tex125 OVR4：错误world-planar UV→局部UV；最大28.44%总误差消解
+
+- tex125=FSH81 OVR4 64×64，journal shadow与FSH逐字节一致；alpha全255、顶点色/tint/fog/
+  blend/槽全正常。错误在`emit_polygon`默认planar_uv给出巨大world-plane UV(-34.96等)，
+  state13=clamp→采到纹理边界暗texel，B−55尤其重。
+- 正确UV：base n0..3=(0,0),(0,1),(1,1),(1,0)；texflags&0x10则v=1−v（12→base，20→V翻转）；
+  track.rs OVR4分支。OVR4 top2256点vclass3 **1649/1649 uv+color exact**（修前0）；12/16
+  tri直接匹配，余4为边缘clip几何key舍入。
+- 附带发现：OVR1/GRB1/SHDD/SN5A/INF2/GRC1/RN01/RN03等static材质亦存在world-planar_uv
+  与journal局部UV不符（本轮严格只修OVR4；下一候选）。
+
+### 5. Round320最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z8.452960793555105e-7/max9.044109272027256e-5；rhw9.894512096142473e-7/
+  1.1283380397701659e-4；sparse22/22；regression PASS；26 unittest OK。
+- **present report-only final after**（target PASS后一次；未选参）：
+  **RGB MAE2.454820883/255、max_abs235、diff3,611,574(43.542318%)、PSNR28.550007dB、
+  alpha-only0**；Round319 7.529816/60.293162%/22.768743。大幅改善但仍43.5%像素不同。
+- 阶段2：batch20047verified/0partial(47tests),20140/0(39),20248/0(29) →
+  **+135 verified/0 partial**；inventory **2967 verified/2651 untouched/751 out_of_scope**；
+  纯partial433；`cargo test --workspace` **1950 passed**；本轮新模块115个数值测试；
+  engine/assets/gfx clippy无hard error。
+- **注意合并事故已修复**：p2-r42旧草稿41行被提前并入15分钟；最终以磁盘batch20140函数与
+  p2-r42.md40行为准，docs ledger从HEAD重建并重加r41/r42/r43=135行（核对无重复，
+  inventory 2967/2651）；旧stale 39行未保留。
+- 下一步：其它static材质UV(OVR1/SHDD等)按FRD poly UV规则逐类修；HUD start残余回归；
+  HUD main/mirror快照泛化；remaining present class；阶段4整体partial，阶段5关闭。

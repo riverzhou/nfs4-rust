@@ -1329,6 +1329,27 @@ fn emit_polygon(
             } else {
                 [1.0 - base[0], base[1]]
             }
+        } else if tex_name.starts_with("OVR4") {
+            // Round 320: tex125 = FSH81 OVR4. Journal draws 1148..1156 use
+            // local quad UVs 0..1, not a world planar projection (the engine
+            // default `planar_uv` gave huge values e.g. (-37.3, 3.6) at draw
+            // 1148, so CLAMP_TO_EDGE sampled only a border texel).  Matched by
+            // world corner: base n=0..3 -> [(0,0),(0,1),(1,1),(1,0)]; when
+            // texflags&0x10 is set the journal V is flipped (draw1153
+            // texflags 20: n0=(0,1); draw1152 texflags 12: n0=(0,0);
+            // 1154/1156 texflags12 X, 1153/1155 texflags20 Y; also the
+            // clipped 1148..1151 match the same rule on their known corners).
+            let base = match n {
+                0 => [0.0, 0.0],
+                1 => [0.0, 1.0],
+                2 => [1.0, 1.0],
+                _ => [1.0, 0.0],
+            };
+            if poly.texflags & 0x10 != 0 {
+                [base[0], 1.0 - base[1]]
+            } else {
+                base
+            }
         } else if billboard.is_none() && is_foliage(tex_name) && corners[2][1] - corners[0][1] > 2.0
         {
             foliage_strip_uv(&corners, *pos, cmin_y, cmax_y)

@@ -1,0 +1,368 @@
+//! Retail car livery tint (Round 319/320 numeric reconstruction).
+//!
+//! Decompiled chain (4.50, imagebase 0x400000):
+//!   sub_508770 -> sub_4EDF60 (RGB->HSV, clamped H/S/V)
+//!             -> sub_508610 (livery mask replace + C12 row rewrite)
+//!             -> sub_4EF920 -> sub_4EEC50 -> sub_4EE620 (alpha band dispatch)
+//!             -> sub_4EE550 (ARGB1555 colorize) -> sub_4EE210 (fixed-point HSV->RGB)
+//! The result is uploaded as ARGB1555; the journal RGBA8 is that 5-bit value
+//! expanded with round(q*255/31).  Replaying this pipeline over the original
+//! `car00.tga` reproduces journal runtime texture slots 209..215 **byte for
+//! byte** (all seven rivals; see build/recon/agent_round320 report).
+//!
+//! `sub_508610` details (also decompiled): when the FCE template C12 row is
+//! (30,190,70,127), every TGA pixel whose BGRA bytes are exactly
+//! (100,150,190,255) is replaced by the livery colour derived from the racer
+//! palette index (`*(*(racer+536)+108)`), and all 16 C12 dwords are replaced
+//! by a second table value.  Those 7x2 values were read from
+//! `pairfinal.full.bin` (dword_5ABC40/5ABC60/5ABC98/5ABC9C) and are stored in
+//! `RIVAL_LIVERY_*` below (per rival, grid order Ace..Wild 1).
+
+use super::retail_runtime_layers::RIVAL_COUNT;
+
+/// `car_paint_color` (`racer_info+0x28`) in grid order (Ace, Bogey, Scream,
+/// Bully, Gotcha, Sleepy, Wild 1) from the pairfinal memory dump.
+pub const RIVAL_PAINTS: [[u8; 4]; RIVAL_COUNT] = [
+    [110, 116, 118, 127], // Ace
+    [159, 8, 0, 127],     // Bogey
+    [178, 146, 1, 127],   // Scream
+    [5, 5, 5, 127],       // Bully
+    [95, 99, 104, 141],   // Gotcha
+    [30, 34, 100, 127],   // Sleepy
+    [215, 176, 0, 105],   // Wild 1
+];
+
+/// New C12 row written by sub_508610 for each rival (bytes = H,S,V,A).
+/// Read from `pairfinal.full.bin` runtime FCE copies (live C12): Ace
+/// (27,40,244,127), Bogey 0, Scream 0, Bully (39,250,250,127),
+/// Gotcha (6,214,210,127), Sleepy 0, Wild 1 (6,202,88,127).
+pub const RIVAL_LIVERY_C12: [[u8; 4]; RIVAL_COUNT] = [
+    [27, 40, 244, 127],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [39, 250, 250, 127],
+    [6, 214, 210, 127],
+    [0, 0, 0, 0],
+    [6, 202, 88, 127],
+];
+
+/// Replacement dword written to (B=100,G=150,R=190,A=255) TGA pixels.
+/// Stored in raw TGA dword byte order [B,G,R,A], from dword_5ABC60.
+pub const RIVAL_LIVERY_MASK_BGRA: [[u8; 4]; RIVAL_COUNT] = [
+    [115, 213, 255, 255], // Ace           -> R255 G213 B115
+    [86, 202, 210, 255],  // Bogey         -> R210 G202 B86
+    [21, 84, 125, 255],   // Scream        -> R125 G84 B21
+    [115, 213, 255, 255], // Bully         -> R255 G213 B115
+    [92, 91, 150, 255],   // Gotcha        -> R150 G91 B92
+    [4, 122, 185, 255],   // Sleepy        -> R185 G122 B4
+    [4, 122, 185, 255],   // Wild 1        -> R185 G122 B4
+];
+
+/// FCE header color tables used by the tint conversion (palette count at
+/// 2080, palette HSV+A at 2084, C10 at 2148, C11 at 2212, C12 at 2276).
+#[derive(Debug, Clone)]
+pub struct FceTintTables {
+    pub palette: Vec<[u8; 4]>,
+    pub c10: Vec<[u8; 4]>,
+    pub c11: Vec<[u8; 4]>,
+    pub c12_template: Vec<[u8; 4]>,
+}
+
+impl FceTintTables {
+    /// Parse the tables straight from the original `car.fce` bytes.
+    pub fn parse(fce: &[u8]) -> Option<Self> {
+        if fce.len() < 2340 {
+            return None;
+        }
+        let n = u32::from_le_bytes(fce[2080..2084].try_into().ok()?) as usize;
+        if n == 0 || n > 16 {
+            return None;
+        }
+        let row = |off: usize| -> Vec<[u8; 4]> {
+            (0..n)
+                .map(|i| {
+                    let p = off + 4 * i;
+                    [fce[p], fce[p + 1], fce[p + 2], fce[p + 3]]
+                })
+                .collect()
+        };
+        Some(Self {
+            palette: row(2084),
+            c10: row(2148),
+            c11: row(2212),
+            c12_template: row(2276),
+        })
+    }
+
+    /// sub_508610's guard: the template first C12 dword must be (30,190,70,127).
+    pub fn has_livery_template(&self) -> bool {
+        self.c12_template.first() == Some(&[30, 190, 70, 127])
+    }
+}
+
+/// Python `round(q*255/31)` (no exact .5 ties for q in 0..=31).
+#[inline]
+pub fn expand5(q: u8) -> u8 {
+    ((q as u32 * 255 + 15) / 31) as u8
+}
+
+/// sub_4EDF60 RGB->HSV (clamped S,V to 255). Returned as [H,S,V,0].
+/// Mirrors the integer/rounding semantics verified against journal:
+/// S = floor(delta*256/max); H = round(hue_fraction * 256 / 6).
+pub fn rgb_to_hsv(rgb: [u8; 3]) -> [u8; 4] {
+    let (r, g, b) = (rgb[0] as f64, rgb[1] as f64, rgb[2] as f64);
+    let mx = r.max(g).max(b);
+    let mn = r.min(g).min(b);
+    let d = mx - mn;
+    if mx == 0.0 || d == 0.0 {
+        return [0, 0, mx as u8, 0];
+    }
+    let s = (d * 256.0 / mx) as i32;
+    let mut h = if r == mx {
+        ((g - b) / d).rem_euclid(6.0)
+    } else if g == mx {
+        (b - r) / d + 2.0
+    } else {
+        (r - g) / d + 4.0
+    };
+    h = h.rem_euclid(6.0);
+    let hv = h * 256.0 / 6.0;
+    let hh = (hv.round() as i32) & 255;
+    [
+        hh as u8,
+        s.clamp(0, 255) as u8,
+        mx.clamp(0.0, 255.0) as u8,
+        0,
+    ]
+}
+
+/// sub_4EE210 fixed-point HSV->RGB, including the `adc` round-to-nearest
+/// of the 16.16 multiply (the exact bit that Round319 was missing).
+pub fn hsv_to_rgb(h: u8, s: u8, v: u8) -> [u8; 3] {
+    let h = h as i32;
+    let s = s as u32;
+    let v = v as u32;
+    let sector = (6 * h) >> 8;
+    let frac = (h * 6 - (sector << 8)) as u32; // 0..255
+    let frac16 = frac * 256; // var_1C (16.16 fixed)
+    let p = (v * (256 - s)) >> 8;
+    // asm 4EE210: product = var_1C * S (64-bit); term = (product>>16) + carry
+    // where carry = CF from `shr eax,16` = bit15 of the low dword.
+    let term = |a: u32, b: u32| -> u32 {
+        let prod = (a as u64) * (b as u64);
+        ((prod >> 16) as u32) + (((prod >> 15) & 1) as u32)
+    };
+    let q = (v * (256 - term(frac16, s))) >> 8;
+    let t = (v * (256 - term(65536 - frac16, s))) >> 8;
+    let (r, g, b) = match sector {
+        0 => (v, t, p),
+        1 => (q, v, p),
+        2 => (p, v, t),
+        3 => (p, q, v),
+        4 => (t, p, v),
+        _ => (v, p, q),
+    };
+    [r.min(255) as u8, g.min(255) as u8, b.min(255) as u8]
+}
+
+/// sub_4EF310 palette index choice: nearest palette HSV->RGB to paint RGB.
+/// For the seven rivals this selects the exact matching table entry.
+pub fn choose_palette_index(palette: &[[u8; 4]], paint_hsv: [u8; 4]) -> usize {
+    let pr = hsv_to_rgb(paint_hsv[0], paint_hsv[1], paint_hsv[2]);
+    let mut best = (u32::MAX, 0usize);
+    for (i, e) in palette.iter().enumerate() {
+        let c = hsv_to_rgb(e[0], e[1], e[2]);
+        let d: u32 = (0..3)
+            .map(|k| {
+                let x = c[k] as i32 - pr[k] as i32;
+                (x * x) as u32
+            })
+            .sum();
+        if d < best.0 {
+            best = (d, i);
+        }
+    }
+    best.1
+}
+
+/// Convert one original TGA RGBA8 page into the journal-equivalent runtime
+/// RGBA8 texture (ARGB1555-rounded values + 0/255 alpha) for rival `rival`.
+pub fn tint_rival_texture(
+    tga: &[u8],
+    width: u32,
+    height: u32,
+    tables: &FceTintTables,
+    rival: usize,
+) -> Vec<u8> {
+    let width = width as usize;
+    let height = height as usize;
+    let n = width * height;
+    if tga.len() < n * 4 || rival >= RIVAL_COUNT {
+        return tga.to_vec();
+    }
+    let paint = RIVAL_PAINTS[rival];
+    let ph = rgb_to_hsv([paint[0], paint[1], paint[2]]);
+    let idx = choose_palette_index(&tables.palette, ph);
+    let c10 = tables.c10.get(idx).copied().unwrap_or([0; 4]);
+    let c11 = tables.c11.get(idx).copied().unwrap_or([0; 4]);
+    let guard = tables.has_livery_template();
+    let c12 = if guard {
+        RIVAL_LIVERY_C12[rival]
+    } else {
+        tables.c12_template.get(idx).copied().unwrap_or([0; 4])
+    };
+    let mask = RIVAL_LIVERY_MASK_BGRA[rival];
+    let mut out = Vec::with_capacity(n * 4);
+    for px in tga.chunks_exact(4).take(n) {
+        let (mut r, mut g, mut b, mut a) = (px[0], px[1], px[2], px[3]);
+        // sub_508610 livery mask: raw TGA bytes B100,G150,R190,A255.
+        if guard && r == 190 && g == 150 && b == 100 && a == 255 {
+            b = mask[0];
+            g = mask[1];
+            r = mask[2];
+            a = mask[3];
+        }
+        if a == 0 {
+            out.extend_from_slice(&[0, 0, 0, 0]);
+            continue;
+        }
+        if a == 255 {
+            out.push(expand5(r >> 3));
+            out.push(expand5(g >> 3));
+            out.push(expand5(b >> 3));
+            out.push(255);
+            continue;
+        }
+        let arg: [u8; 4] = if a < 0x40 {
+            c12
+        } else if a < 0x80 {
+            c11
+        } else if a < 0xC4 {
+            c10
+        } else {
+            [ph[0], ph[1], ph[2], paint[3]]
+        };
+        let mut bright = ((b >> 3) * 8) as f64;
+        if arg[3] != 255 {
+            bright /= (255 - arg[3]) as f64;
+        }
+        let vv = ((arg[2] as f64) * bright) as u32;
+        let vv = vv.min(255) as u8;
+        let rgb = hsv_to_rgb(arg[0], arg[1], vv);
+        out.push(expand5(rgb[0] >> 3));
+        out.push(expand5(rgb[1] >> 3));
+        out.push(expand5(rgb[2] >> 3));
+        out.push(255);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fixed_point_hsv_rounding_matches_disassembly_cases() {
+        // The two boundary cases that failed with floor-based multiply.
+        // H=35,S=254,V=233: var_1C=210*256; term(frac*S)=round(210*254/256)=208? -> use 208.
+        // Round-to-nearest is exactly what the adc carry in 4EE210 does.
+        let rgb = hsv_to_rgb(35, 254, 233);
+        assert_eq!(rgb, [233, 191, 1]);
+        // H=35,S=255,V=255 -> G 209 (the 5-bit expansion is 206)
+        assert_eq!(hsv_to_rgb(35, 255, 255), [255, 209, 0]);
+    }
+
+    #[test]
+    fn paint_hsv_constants_match_python_reference() {
+        let exp = [
+            ([110u8, 116, 118], [139u8, 17, 118]),
+            ([159, 8, 0], [2, 255, 159]),
+            ([178, 146, 1], [35, 254, 178]),
+            ([5, 5, 5], [0, 0, 5]),
+            ([95, 99, 104], [152, 22, 104]),
+            ([30, 34, 100], [168, 179, 100]),
+            ([215, 176, 0], [35, 255, 215]),
+        ];
+        for p in 0..RIVAL_COUNT {
+            // grid order differs from the table order above; look up by paint
+            let paint = RIVAL_PAINTS[p];
+            let h = rgb_to_hsv([paint[0], paint[1], paint[2]]);
+            let want = exp
+                .iter()
+                .find(|e| e.0 == [paint[0], paint[1], paint[2]])
+                .unwrap();
+            assert_eq!([h[0], h[1], h[2]], want.1, "rival {p} paint {paint:?}");
+        }
+    }
+
+    #[test]
+    fn expand5_rounds_like_journal() {
+        assert_eq!(expand5(0), 0);
+        assert_eq!(expand5(1), 8);
+        assert_eq!(expand5(3), 25);
+        assert_eq!(expand5(15), 123);
+        assert_eq!(expand5(23), 189);
+        assert_eq!(expand5(31), 255);
+    }
+    fn decode_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+        decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+        let mut reader = decoder.read_info().ok()?;
+        let mut buf = vec![0u8; reader.output_buffer_size()?];
+        let info = reader.next_frame(&mut buf).ok()?;
+        buf.truncate(info.buffer_size());
+        Some((info.width, info.height, buf))
+    }
+
+    /// Numerical end-to-end check against the journal runtime texture slots
+    /// (no images are used for tuning; this is the acceptance assertion).
+    /// Silently returns when the external E:/NFS4 or local recon artifacts are
+    /// not present (CI machines without the game data).
+    #[test]
+    fn journal_runtime_slots_round320_if_assets_present() {
+        use crate::retail_runtime_layers::RIVAL_CARS;
+        use std::path::Path;
+        let game_root = Path::new("E:/NFS4");
+        if !game_root.exists() {
+            return;
+        }
+        let game = nfs4_vfs::GameData::new(game_root);
+        let journal_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../build/recon/extracted/pairfinal_phase1/journal/textures");
+        for i in 0..RIVAL_COUNT {
+            let slot = 209 + i as u32;
+            let jpath = journal_dir.join(format!("slot_{slot:04}_256x256.png"));
+            let Ok(jbytes) = std::fs::read(&jpath) else {
+                return;
+            };
+            let Some((jw, jh, jr)) = decode_png(&jbytes) else {
+                panic!("bad journal png");
+            };
+            let viv = game
+                .open_viv(&format!("DATA/CARS/{}/CAR.VIV", RIVAL_CARS[i]))
+                .unwrap();
+            let fce = viv.read_member("car.fce").unwrap();
+            let tables = FceTintTables::parse(&fce).unwrap();
+            let tga = viv.read_member("car00.tga").unwrap();
+            let img = nfs4_assets::tga::parse(&tga).unwrap();
+            assert_eq!((img.width, img.height), (jw, jh));
+            let out = tint_rival_texture(&img.rgba, img.width, img.height, &tables, i);
+            assert_eq!(out.len(), jr.len());
+            let mut bad = 0usize;
+            let mut maxd = 0i32;
+            for (a, b) in out.chunks_exact(4).zip(jr.chunks_exact(4)) {
+                if a != b {
+                    bad += 1;
+                    for k in 0..4 {
+                        maxd = maxd.max((a[k] as i32 - b[k] as i32).abs());
+                    }
+                }
+            }
+            eprintln!(
+                "slot {slot} rival {i}: {bad} / {} pixels differ (max ch diff {maxd})",
+                jw * jh
+            );
+            assert_eq!(bad, 0, "slot {slot} rival {i} is not pixel-exact");
+        }
+    }
+}

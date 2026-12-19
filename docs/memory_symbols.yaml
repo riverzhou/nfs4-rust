@@ -919,6 +919,13 @@ layouts:
         confidence: inferred
         evidence: "sub_41D0D0 writes racer+1484=sub_41CCE0(road_node, lateral_offset + support_radius + dbl_591FB8); right edge of the body box in lateral coordinates mapped by same lane/zone function. pairfinal racers 0,2,4,6=6 and 1,3,5,7=7; inferred directional lane index, writer exact."
 
+      - name: heading_q10
+        offset: 0x208
+        type: i32
+        phase: race
+        confidence: verified
+        evidence: "sub_44E150 writes racer+520 (0x208): IDA disasm 0x44E1A8..0x44E1CF pushes [racer+0x168] and [racer+0x160] (handling_frame_forward.z/.x from Round334 f32x3 at 0x160), calls sub_547250 (= atan2(a1,a2)/(2*pi); dbl_5A9E78=0.15915494), multiplies by dbl_5933AD=1024.0 and fistp integer -> racer+0x208. So heading_q10 = int(atan2(forward.x,forward.z)/(2*pi)*1024) = vehicle heading in 1/1024 turn. pairfinal racer0=358, same as road_heading_q10 (0xD4); readers sub_401CD0:18-25 reads racer+520 (<=0 adds512, scales by dbl_591057), sub_41AC70:12 passes it to sub_4E9D20, sub_4FD580:40 reads it; all values i32."
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

@@ -1283,3 +1283,29 @@ SHA 4c718a32…），报告 `build/recon/agent_round346/stage1_progress_report.m
 refresh **269 artifacts / 7,389,647 B**（state +920 B）；余额 BIN
 `build/recon/agent_round347/racer_remaining_unknown.bin`（NFS4RUC2，17,152 B，
 SHA 48bcf1c5…），报告 `build/recon/agent_round347/stage1_progress_report.md`。
+
+## 阶段 1：Racer heading_q10（0x208，Round 348）
+
+从 Round347 后 Racer 剩余 UNKNOWN 的 0x1FC..0x214 段落 **1 个 i32 = 4 B/racer**，
+**verified**：
+
+- `0x208 heading_q10 i32`：`sub_44E150` 写 racer+520；IDA 反汇编
+  0x44E1A8..0x44E1CF 确认：push [racer+0x168]、[racer+0x160]
+  （Round334 handling_frame_forward 的 z/.x）；call sub_547250
+  (=atan2(a1,a2)/(2π), dbl_5A9E78=0.15915494)，fmul dbl_5933AD=1024.0，fistp 整数，
+  存 [edx+0x208]。即 `heading_q10 = int(atan2(forward.x,forward.z)/(2π)*1024)`，
+  车辆 heading 的 1/1024 turn 整数角。pairfinal racer0=358（与 road_heading_q10 同位），
+  racers1..7=[336,363,337,366,345,368,347]；与当前 handling_frame_forward 的
+  atan2 值相差 ≤3（快照在该 tick 后续 forward 更新前写入）。
+  readers：`sub_401CD0:18-25` 读 racer+520（<=0加512，乘 dbl_591057），
+  `sub_41AC70:12` 传 sub_4E9D20，`sub_4FD580:40` 读它。
+
+覆盖变化：Racer fields 117→**118**，covered 632→**636 B/racer**，unknown
+2140→**2136 B/racer（77.06%）**，gaps **25→26**（0x1FC..0x214 被切成
+0x1FC..0x208 12 B 与 0x20C..0x214 8 B），aligned words 534→**533**
+（zero 345、constant-nonzero 11、per-racer 2、**varies 175**，unaligned 4 B）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **43 passed**；
+新增 `tools/memory_recon/test_racer_heading_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,389,871 B**（state +224 B）；余额 BIN
+`build/recon/agent_round348/racer_remaining_unknown.bin`（NFS4RUC2，17,120 B，
+SHA ef55285f…），报告 `build/recon/agent_round348/stage1_progress_report.md`。

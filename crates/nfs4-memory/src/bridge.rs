@@ -1069,6 +1069,23 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_heading_q10_matches_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        assert_eq!(racers[0]["heading_q10"].as_i64(), Some(358));
+        assert_eq!(racers[1]["heading_q10"].as_i64(), Some(336));
+        for r in &racers {
+            let fx = r["handling_frame_forward"][0].as_f64().unwrap();
+            let fz = r["handling_frame_forward"][2].as_f64().unwrap();
+            let pred = (fx.atan2(fz) / (2.0 * std::f64::consts::PI) * 1024.0) as i64;
+            let got = r["heading_q10"].as_i64().unwrap();
+            // snapshot heading was written before the last handling-frame update in a tick
+            assert!((got - pred).abs() <= 4, "got {got}, pred {pred}");
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

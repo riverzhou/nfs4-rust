@@ -1243,6 +1243,20 @@
 | `sub_5464B0` | wait_result v5在0≤v5<a1→返回handles[v5]，否则0 | `retail_state_ops147.rs::sub_5464b0` + `gated_scaled_state_and_field_copies_match_decompile` | a1=3/[11,22,33]/res1→22；res3→0；res−1→0 | verified |
 | `sub_4A6160` | a1[20]=a1[6],a1[19]=a1[7],a1[22]=a1[49],a1[21]=a1[48]+v4；返回0 | `retail_state_ops147.rs::sub_4a6160` + `gated_scaled_state_and_field_copies_match_decompile` | arr6=6/7=7/48=48/49=49/v4=5→fields19=7,20=6,21=53,22=49；arr0保持9 | verified |
 | `sub_4A8020` | callback outputs v5,v4；a1[20]=a1[6],a1[19]=a1[7],a1[21]=v5,a1[22]=v4；返回0 | `retail_state_ops147.rs::sub_4a8020` + `gated_scaled_state_and_field_copies_match_decompile` | arr6=6/7=7/v5=55/v4=66→fields19=7,20=6,21=55,22=66；arr0保持9 | verified |
+| `sub_48DF30` | v=double(sub_4BC7E0)；f32 bits of v*flt596C6C(3.0)+1.0 写dword7C3E70；返回地址0x7C3E28 | `retail_state_ops148.rs::sub_48df30` + `field_updates_and_branch_selection_match_decompile` | v1.0→bits4.0f32,ret0x7C3E28 | verified |
+| `sub_4CA2F0` | sub_51A080写全局后：dword7C54C0+=7C54BC；7C54B8+=7C54B4；返回a1 | `retail_state_ops148.rs::sub_4ca2f0` + `field_updates_and_branch_selection_match_decompile` | a1=123,c0=10,bc=5,b8=100,b4=7→c0=15,b8=107,ret123 | verified |
+| `sub_4DC200` | sub_4CEE80对象field18==1.0f且sub_4DE8F0真→slots[a1]=0，否则1；返回a1 | `retail_state_ops148.rs::sub_4dc200` + `field_updates_and_branch_selection_match_decompile` | field1.0/predtrue/a1=1→slot1=0,ret1；predfalse/a1=2→slot2=1,ret2 | verified |
+| `sub_4BCB70` | word94==2→调用sub_4BC640，否则sub_4BA960(a1)；记录分支[1,0]或[2,a1] | `retail_state_ops148.rs::sub_4bcb70` + `field_updates_and_branch_selection_match_decompile` | word2→[1,0]；word1/a1=55→[2,55] | verified |
+| `sub_48AEF0` | sub_4917C0(a2)结果v2传给sub_48AE90(a1,v2)；返回0；记录[a1,v2] | `retail_state_ops148.rs::sub_48aef0` + `field_updates_and_branch_selection_match_decompile` | a1=5/calc7→record[5,7],ret0 | verified |
+| `sub_467340` | dword686268==0且a1∈{13,27}才调用sub_484B80(a2)与dword826074(0)；恒返0 | `retail_state_ops148.rs::sub_467340` + `gates_handles_and_os_results_match_decompile` | a1=13/flag0→reset true,arg Some0；a1=27同；flag1→都不调用；ret0 | verified |
+| `sub_546A20` | sub_5464B0(1,[a1],−1)恒0 | `retail_state_ops148.rs::sub_546a20` + `gates_handles_and_os_results_match_decompile` | a1=5→0 | verified |
+| `sub_546B10` | 同sub_546A20恒0 | `retail_state_ops148.rs::sub_546b10` + `gates_handles_and_os_results_match_decompile` | a1=5→0 | verified |
+| `sub_5469F0` | sub_5464B0(1,[handle],0)==handle恒true | `retail_state_ops148.rs::sub_5469f0` + `gates_handles_and_os_results_match_decompile` | handle0→true | verified |
+| `sub_4B9110` | count由表导出；从count−1倒扫首个sub4B9060 true→i，否则−1 | `retail_state_ops148.rs::sub_4b9110` + `field_updates_and_branch_selection_match_decompile` | count3/[T,F,T]→2；全F→−1；count0→−1 | verified |
+| `sub_559700` | v4[0]=20,v4[1]=a3；返回getsockname(...)≠−1（API结果参数化） | `retail_state_ops148.rs::sub_559700` + `field_updates_and_branch_selection_match_decompile` | api0/a3=77/初值9→v[20,77,9],true；api−1→false | verified |
+| `sub_5563D0` | dword5C4880非0→返回delay结果（参数化）；否则原返回值未定义，模型0 | `retail_state_ops148.rs::sub_5563d0` + `gates_handles_and_os_results_match_decompile` | presenttrue/33→33；false→0 | verified |
+| `sub_578CB0` | MoveFileA成功→0否则errno值（OS结果参数化） | `retail_state_ops148.rs::sub_578cb0` + `gates_handles_and_os_results_match_decompile` | successtrue/5→0；false→5 | verified |
+| `sub_5668E0` | GetModuleHandleA非空返回之，否则LoadLibraryA结果 | `retail_state_ops148.rs::sub_5668e0` + `gates_handles_and_os_results_match_decompile` | Some123/load456→123；None/456→456 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

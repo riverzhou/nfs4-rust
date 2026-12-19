@@ -3030,6 +3030,104 @@ per-channel LSQ与lift/width定向扫均不能同时消。下一步需更精确�
   751 out_of_scope**；纯partial332；`cargo test --workspace` **1502 passed**；
   本轮新模块85个数值测试；clippy engine/assets `--no-deps`无hard error。
 - 下一步应**只用数值诊断**（不可用刚才pixel指标调参）解释present大差异：tint公式两分支
-  未接Rust（alpha255彩色/C4-C3 rounding）、206真实UV/子集/部分tri、rival/场景draw
-  order、光照/颜色/天空/HUD/纹理状态等逐项对账。Stage4数据级已PASS但整体仍partial，
-  阶段5不得打开。
+ 未接Rust（alpha255彩色/C4-C3 rounding）、206真实UV/子集/部分tri、rival/场景draw
+ order、光照/颜色/天空/HUD/纹理状态等逐项对账。Stage4数据级已PASS但整体仍partial，
+ 阶段5不得打开。
+
+## Round 317：全帧口径纠正（legacy scene dump≠actual全帧）；颜色数值修复；present大差异分解
+
+本轮present class/region数字及after-color报告均为**target PASS后的report-only诊断**，
+没有用它们选参数/shader/gamma；present大差异没有闭环。阶段5参考图未读。
+**必须纠正：Round316的scene-only legacy target PASS不等于全帧数据级完成。**
+
+### 1. 全帧审计：legacy RVX dump缺sky/HUD，且不等于actual scene draw set
+
+- journal全帧 **7404 draws /25404 verts /9900 tris**：
+  sky0..99=100draws/178tris/10slots、coverage32640(100%)；scene100..6988=
+  6889draws/8494tris/63slots、coverage25401；hud_tail6989..7403=415draws/1228tris、
+  coverage6496。
+- legacy `NFS4_RVX_DUMP/CLIPPED`只遍历`self.scene.batches`(+rivals在draw_opponents追加)，
+  **不含sky/HUD**，并在actual draw loop前无条件导出所有batches（不应用backdrop/cull）。
+  其对journal all draws全屏240×136：both25401/eonly0/**jonly7239**/neither0,
+  agreement **.778216912**；缺顶横带1920+interior3399+底横带1920=7239
+  （sky缺7239、hud_tail缺1894，类别有重叠）。
+- **legacy甚至不等于actual scene draw set**：actual scene group vs journal
+  `both25195 / engine_only5 / journal_only206 / neither7234`，agreement .993536；
+  **jonly206全是TRB1..4**（57/50/57/42）：actual draw loop `dist<200 && is_backdrop`
+  跳过TRB/TRF，legacy dump仍无条件写出它们，掩盖真实缺口；eonly5是white/none。
+- 新 **`NFS4_FULL_RVX_DUMP=<path>`** env-gated actual THRASH draw-boundary recorder
+  （`crates/nfs4-gfx/src/thrash.rs` + lib.rs group标记sky/scene/hud_tail，另写
+  `<path>.textures.tsv` FNV映射；不改legacy TSV/gate）。新
+  `tools/memory_recon/rvx_fullframe_audit.py`按row viewport平移裁剪并过滤
+  negative-rhw（live mirror重绘不计主屏）。
+- 真实4K countdown actual engine：**3490 draws/40114 raw tris**=sky44/88、
+  scene166/24480、hud_tail3280/15546；in-view clipped33256tris（sky88/scene23843/
+  hud_tail9325）；全帧union coverage32640=1.0 **仅覆盖union，不是语义PASS**。
+  - sky：engine44draws全`depth_test=0,z=0,rhw=1`、2槽 vs journal100draws/178tris/
+    10槽、内部z≈.999；z mean/max .881575/.999397（depth_test0层不能直接比z）。
+  - scene：actual group z mean/max7.565e-5/.025031、rhw9.456e-5/.031288；TRB缺口206。
+  - hud_tail：actual both5634/eonly1651/jonly862/neither24493，agreement **.923008578**；
+    engine3154 in-viewdraws/9325tris结构比journal415/1228多3–6×，还包含live mirror；
+    z mean/max .028428/.199840。
+  - top材质也不同：`tex#115_32x32…` vs journal SHDD、`tex#82_64x64…` vs OVR4等
+    （exact hash只匹配部分runtime变体）；sky engine主要white/none+tex#226，journal
+    top white/none24554+slot205 8074；HUD atlas句柄对不上journal slot219等。
+- **结论：Round316 target PASS仅对scene-only legacy batch dump的interior 240×136成立；
+  全帧sky/HUD/actual scene draw-set仍partial，不能写全帧完成。**
+
+### 2. 颜色数值审计与修复（from SPIR-V/内存，不是看图选参数）
+
+- 零售fragment只有 `finalColor=fragColor*texColor`，无CPU lighting/normal/tint
+  （`shader.frag.spvasm:348-350`）。engine旧默认lighting=true且HILLS起跑格被
+  `inside_tunnel()`误判（相机(-79.8404,8.6421,64.2641)距最近“屋顶”
+  (-79.1872,13.2807,62.2804)水平2.1m/dy4.6m；还生成覆盖camera arc4908m的
+  tunnel range4897..4952m）。
+- top点lighting on/off均值1.435/1.437/1.167；静态FRD14308点1.762/1.765/1.292。
+  journal顶点色在未开lighting trace中与FRD shading精确一致（GRB1 534/537、
+  SHDD214/216、SN05 234/234等）。旧`batch_tint` hardcoded按材质调色
+  （3319/25401 top点≠1：SHDD3009点×.75、RN01 123点×1.90；journal全部tint=[1,1,1,1]）。
+- 修复：`RenderConfig::default().lighting=false`、`Engine::new`默认
+  lighting_enabled=false；`batch_tint`默认identity，旧tints仅
+  `NFS4_LEGACY_MATERIAL_TINT` opt-in；`thrash.wgsl` colour-key black
+  `(r<=eps&&g<=eps&&b<=eps)`→**OR**（SPIR-V OpPhi链），并恢复specular之后
+  `a<.005 && r+g+b<.005 → discard`（旧Fix-041错删）。
+- 修后trace 24480/24480 scene三角顶点色与修前lighting-off/unlit trace完全相同，
+  tint全部[1,1,1,1]。静态FRD top点 engine−journal signed mean：
+  **+59.8/+62.5/+42.3 → +.82/+.80/+.94**；平均绝对差64.0/66.4/60.6→1.31/1.32/1.34。
+- **present report-only after fix**：RGB MAE **41.665646→38.195386968**/255，
+  diff **95.181677%→94.236063%**（7,816,316 pixels），PSNR **12.981645→13.178819dB**，
+  max255，alpha-only diff0。相对改善约8.3% MAE，但差异仍巨大；未用这些数字选参数。
+
+### 3. present class/region分解（report-only，仅定位）
+
+- 全图 alpha 两图全255且逐像素相同，不是alpha问题。有符号E−O R+31.59/G+32.81/B+18.59，
+  luma+31.52，但不同class/材质/区域方向和幅度不一，单一全局affine/gamma R²仅.257-.348。
+- **scene**：64.32% px、62.41%总误差、MAE40.43，signed+42.79/+43.92/+21.76
+  （94.5/95.3/66.5%像素R/G/B正偏），最大份额且整体偏亮。
+  - **texture slot192/ZR01**占23.95%全帧px、**36.41%总误差**，MAE63.33，
+    signed+72.3/+70.6/+47.0；engine均值[102.9,103.4,106.2] vs oracle[30.5,32.8,59.3]。
+    draw1177单独20.38%、1177+1176=29.72%。
+  - 仍UNKNOWN：procedural **ZR01/MARK1/MARK7顶点色engine写死白色**，journal均值
+    [72.6,77.9,139.5]/[83.9,89.5,152.6]/[65.7,70.7,131.7]；不是NaN，是`D3DCOLOR`位模式误读为f32（0xFFB1BBFF/0xFF414683等合法alpha255打包色）。
+  - rival car221 top点颜色仍不匹配（tint公式未闭环）。
+- **sky**：15.89%px、20.10%误差、MAE52.69；平均signed小但luma p10/p90=−56.8/+155.9，
+  双向结构差。**top strip y0..120**：5.56%面积→11.28%总误差、MAE84.61；其中sky
+  192,078px全部top draw0，oracle每个像素唯一RGB(0,0,1)，engine亮天空均值
+  [151.45,152.62,188.22]、MAE163.76，单独9.10%总误差→顶部黑带/clear/clip处理不对称
+  （底部y2040..2160 sky/oracle同黑但engine MAE仅.13）。内部y120..2040 sky却偏暗
+  signed−25.2/−22.5/−22.7、MAE49.11。
+- **HUD**：19.78%px、17.49%误差、MAE36.84；不是整体缺失而是双向差（字形/图标/纹理/
+  位置），engine HUD atlas/文字/镜像与journal资源不是同一套。
+
+### 4. 其它 & 下一优先级
+
+- tint /206UV本轮再追：alpha255彩色464像素与C4-C3 rounding仍UNKNOWN，未接近似参数
+  （runtime_tint_report.md）；206UV/210-209歧义无新证据。
+- 阶段2：batch191 40verified/5partial(45),192 19/26(45),193 26/20(46) →
+  **+85 verified/+51 partial**；inventory **2593 verified /3025 untouched/751 out_of_scope**；
+  纯partial383；`cargo test --workspace` **1591 passed**；本轮新模块87个数值测试。
+- **P0/P1下一步**：先把全帧口径写清（scene-only legacy PASS≠全帧）；修actual scene
+  draw-set（TRB1..4 206缺 vs white5多；不能只看legacy dump）；再修sky（顶部黑带/
+  197..204 panorama/slot205/无纹理渐变）与HUD按journal plan/反编译；颜色上优先
+  ZR01/MARK1/7顶点色与rival tint。全部只能用journal/内存/反编译数值，不能拿present
+  差分调参。阶段4整体partial，阶段5继续关闭。

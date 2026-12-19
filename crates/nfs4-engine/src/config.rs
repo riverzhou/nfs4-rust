@@ -514,7 +514,8 @@ impl Default for RenderConfig {
             fog_end: 0.0,
             foliage_alpha_ref: 0.35,
             billboards: true,
-            lighting: true,
+            // Retail colour path has no CPU lighting stage (see batch_tint).
+            lighting: false,
             gpu_fog: true,
             gamma: 0.68,
             sky_curve: 1.0,
@@ -564,4 +565,17 @@ fn one() -> f32 {
 
 fn default_time_alpha() -> u8 {
     255
+}
+
+#[cfg(test)]
+mod retail_color_default_tests {
+    use super::*;
+
+    #[test]
+    fn default_lighting_is_off_for_retail_color_path() {
+        // Journal vertex colours equal the FRD shading values (engine unlit
+        // trace: 99%+ of FRD static triangles identical); retail's only colour
+        // op is fragColor * texColor.  CPU lighting is explicit opt-in.
+        assert!(!RenderConfig::default().lighting);
+    }
 }

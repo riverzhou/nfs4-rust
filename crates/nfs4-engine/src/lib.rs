@@ -208,7 +208,10 @@ pub mod retail_align_batch187;
 pub mod retail_align_batch189;
 pub mod retail_align_batch188;
 pub mod retail_align_batch190;
+pub mod retail_align_batch191;
 pub mod retail_align_batch182;
+pub mod retail_align_batch192;
+pub mod retail_align_batch193;
 pub mod retail_table;
 pub mod retail_variant;
 pub mod retail_road;
@@ -1369,7 +1372,11 @@ impl Engine {
             fog_start: 300.0,
             fog_end: 0.0,
             gpu_fog: true,
-            lighting_enabled: true,
+            // Retail colour path: fragment = FRD shading colour * texture.
+            // The old directional/ambient CPU lighting was reference-image
+            // tuned and, at the HILLS grid, false-positive tunnel grading
+            // (inside_tunnel raycast hit).  Opt in with render.lighting=true.
+            lighting_enabled: false,
             billboards_enabled: true,
             foliage_alpha_ref: 0.35,
             gamma: 1.0,
@@ -1630,6 +1637,14 @@ impl Engine {
             let b = ((idx * 109) % 200 + 40) as f32 / 255.0;
             log::info!("texid {idx} {name} tint {r:.3} {g:.3} {b:.3}");
             return [r, g, b, 1.0];
+        }
+        // Retail fragment shader has no per-material tint: it multiplies the
+        // vertex diffuse colour (the FRD shading value) by the sampled texture.
+        // The name-keyed constants below were reference-screenshot tuning
+        // (SHD 0.75, WEL 1.45, RN 1.9, ...); they must not be the default.
+        // They stay available only as an explicit legacy diagnostic.
+        if std::env::var("NFS4_LEGACY_MATERIAL_TINT").is_err() {
+            return retail_material_tint();
         }
         let name = key
             .strip_prefix("tr:")
@@ -3087,6 +3102,7 @@ impl Engine {
         let vp = crate::projection::with_retail_principal_point(vp);
         // Spherical sky dome: a 3D cylinder cap coloured by height and azimuth so
         // hrzSunColor can tint the sun's side, which screen-space bands cannot do.
+        self.thrash.set_fullframe_group("sky");
         if self.sky_enabled {
             // The sky is a backdrop, not scene geometry: disable the scene fog for
             // these quads, otherwise the far-distance vertices blend towards the
@@ -3482,6 +3498,7 @@ impl Engine {
                 lh as u32,
             );
         }
+        self.thrash.set_fullframe_group("scene");
 
         let tex_id_dbg = std::env::var("NFS4_TEX_ID").is_ok();
         let src_id_dbg = std::env::var("NFS4_SRC_ID").is_ok();
@@ -4384,6 +4401,7 @@ impl Engine {
         // (pairfinal / gstatecheck / gstatecheck2) have rows 2040..2159 black in
         // the centre (2040 = 2160*17/18), with the gauges and result panels drawn
         // on top. Previously our engine left the road visible there.
+        self.thrash.set_fullframe_group("hud_tail");
         if !self.menu_active()
             && self.show_hud
             && std::env::var("NFS4_NO_HUD_BOTTOM_BAND").is_err()
@@ -11444,5 +11462,27 @@ mod hud_scale_dump_tests {
         assert!((text - 27.0).abs() < 1e-5);
         assert!((s106 - 27.0).abs() < 1e-5);
         assert!((s30 - 72.0).abs() < 1e-5);
+    }
+}
+
+
+/// Retail default material tint: identity.  The fragment shader computes
+/// `finalColor = fragColor * texColor`, where `fragColor` is the vertex
+/// diffuse colour expanded from the Rvx u32 (shader.vert.wgsl: inColor ->
+/// fragColor; shader.frag.spvasm: OpFMul fragColor*texColor).  There is no
+/// per-material uniform.  The former screenshot-tuned constants are opt-in
+/// via NFS4_LEGACY_MATERIAL_TINT only.
+pub fn retail_material_tint() -> [f32; 4] {
+    [1.0; 4]
+}
+
+#[cfg(test)]
+mod retail_material_tint_tests {
+    use super::retail_material_tint;
+
+    #[test]
+    fn retail_default_material_tint_is_identity() {
+        // shader.frag.spvasm: finalColor = fragColor * texColor; no tint uniform.
+        assert_eq!(retail_material_tint(), [1.0, 1.0, 1.0, 1.0]);
     }
 }

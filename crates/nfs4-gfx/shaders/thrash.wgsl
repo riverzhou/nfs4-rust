@@ -109,12 +109,12 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 
     // Retail flag bit 0: black/transparent colour key.
     if (flags & 1u) != 0u {
-        // Retail 0x100316D0/SPIR-V (shader.frag.spvasm:203-242): the colour
-        // key discards only pure black (r <= eps AND g <= eps AND b <= eps),
-        // not pixels whose red/green/blue channel alone is near zero.
+        // Retail 0x100316D0 / SPIR-V (shader.frag.spvasm:203-242):
+        // rgbBlack = (r<=eps) OR (g<=eps) OR (b<=eps), from the short-circuit
+        // OpPhi chain at :222-234.  (The earlier AND reading was wrong.)
         let black = t.r <= 0.00196078443
-            && t.g <= 0.00196078443
-            && t.b <= 0.00196078443;
+            || t.g <= 0.00196078443
+            || t.b <= 0.00196078443;
         if t.a <= 0.001 || black {
             discard;
         }
@@ -141,6 +141,13 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // Retail flag bit 3: add per-vertex specular.
     if (flags & 8u) != 0u {
         rgb = min(rgb + in.spec, vec3<f32>(1.0));
+    }
+
+    // Retail fragment shader (shader.frag.spvasm:362-378) has this extra
+    // discard after the specular add: finalColor.a < 0.005 AND
+    // (r+g+b) < 0.005 -> OpKill.  It was wrongly removed in Fix-041.
+    if a < 0.005 && (rgb.r + rgb.g + rgb.b) < 0.005 {
+        discard;
     }
 
     // GPU fog (vulkana modes: 1 linear, 2 exp, 3 exp2).

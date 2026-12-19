@@ -3,8 +3,10 @@
 # Reads only memory-derived numeric JSON (no reference image, screenshot, MAE
 # or SSIM). The gate itself is tools/memory_recon/stage4_dense_gate.py.
 #
-#   --mode target      Stage-4 exit target (Round-316 data: PASS; pair_bad 0)
-#   --mode regression  Round-316 tightened anti-regression baseline (PASS)
+#   --mode target      Scene-only legacy-batch numeric target (Round-316 PASS, pair_bad 0);
+#                      NOT a full-frame/sky/HUD/actual-draw-set gate -- see Round317
+#                      NFS4_FULL_RVX_DUMP audit: sky/HUD and 206 TRB legacy-only gaps remain.
+#   --mode regression  Round-316 tightened scene-only anti-regression baseline (PASS)
 #
 # If the dense audit JSON is missing, or when --run is given, this wrapper runs
 # `python tools/memory_recon/rvx_dense_audit.py` with its normal default inputs

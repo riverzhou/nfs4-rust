@@ -236,6 +236,24 @@ fn retail_depth_bias(raw: u32) -> f32 {
     raw.min(16) as f32 / 32768.0
 }
 
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for &b in bytes {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    h
+}
+
+struct FullFrameRecorder {
+    path: std::path::PathBuf,
+    file: Option<std::io::BufWriter<std::fs::File>>,
+    vertices: Vec<Rvx>,
+    next_draw: u32,
+    group: &'static str,
+    frame: u32,
+}
+
 pub struct ThrashDriver {
     renderer: Renderer,
     texture_slots: Vec<Option<TextureId>>,
@@ -276,6 +294,11 @@ pub struct ThrashDriver {
     /// CPU copies of every texture slot, kept only when the memory snapshot
     /// recorder is enabled.  They make a self-contained baseline possible.
     texture_shadow: Vec<Option<crate::memjournal::TextureShadow>>,
+    /// Env-gated full-frame numeric trace (NFS4_FULL_RVX_DUMP).  Unlike the
+    /// stage-4 scene TSV in nfs4-engine, this records every actual draw call at
+    /// the THRASH boundary, including sky and HUD.
+    fullframe: Option<FullFrameRecorder>,
+    fullframe_texture_meta: Vec<Option<(u32, u32, u64)>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -368,6 +391,17 @@ impl ThrashDriver {
             state706_live: false,
             overlay_active: false,
             texture_shadow: Vec::new(),
+            fullframe: std::env::var_os("NFS4_FULL_RVX_DUMP")
+                .filter(|p| !p.is_empty())
+                .map(|p| FullFrameRecorder {
+                    path: std::path::PathBuf::from(p),
+                    file: None,
+                    vertices: Vec::new(),
+                    next_draw: 0,
+                    group: "sky",
+                    frame: 0,
+                }),
+            fullframe_texture_meta: Vec::new(),
         }
     }
 
@@ -447,6 +481,7 @@ impl ThrashDriver {
 
         self.texture_slots.clear();
         self.texture_shadow.clear();
+        self.fullframe_texture_meta.clear();
         self.current_texture = None;
         for (i, t) in b.textures.iter().enumerate() {
             let handle = match t {
@@ -483,6 +518,12 @@ impl ThrashDriver {
             None
         };
         self.texture_shadow.push(shadow);
+        self.fullframe_texture_meta
+            .push(if self.fullframe.is_some() {
+                Some((width, height, fnv1a64(rgba)))
+            } else {
+                None
+            });
         crate::memjournal::record(crate::memjournal::Event::AllocTexture {
             slot: handle.0,
             width,
@@ -547,6 +588,11 @@ impl ThrashDriver {
             .flatten()
             .ok_or_else(|| anyhow::anyhow!("invalid THRASH texture handle"))?;
         let result = self.renderer.update_texture(slot, width, height, rgba);
+        if result.is_ok() && self.fullframe.is_some() {
+            if let Some(entry) = self.fullframe_texture_meta.get_mut(texture.0 as usize) {
+                *entry = Some((width, height, fnv1a64(rgba)));
+            }
+        }
         if result.is_ok() && crate::memjournal::enabled() {
             if let Some(entry) = self.texture_shadow.get_mut(texture.0 as usize) {
                 *entry = Some(crate::memjournal::TextureShadow {
@@ -570,6 +616,7 @@ impl ThrashDriver {
         self.renderer.reset_textures();
         self.texture_slots.clear();
         self.texture_shadow.clear();
+        self.fullframe_texture_meta.clear();
         self.current_texture = None;
         self.scratch = None;
         crate::memjournal::record(crate::memjournal::Event::ResetTextures);
@@ -584,6 +631,9 @@ impl ThrashDriver {
                 *s = None;
             }
             if let Some(s) = self.texture_shadow.get_mut(idx) {
+                *s = None;
+            }
+            if let Some(s) = self.fullframe_texture_meta.get_mut(idx) {
                 *s = None;
             }
             crate::memjournal::record(crate::memjournal::Event::FreeTexture(texture.0));
@@ -1117,11 +1167,103 @@ impl ThrashDriver {
         crate::memjournal::record(crate::memjournal::Event::ClearWindow);
     }
 
+    /// Tag subsequent draws for the opt-in full-frame RVX trace.  With the
+    /// recorder off this is a cheap no-op; the normal scene TSV path is not
+    /// touched.
+    pub fn set_fullframe_group(&mut self, group: &'static str) {
+        if let Some(r) = self.fullframe.as_mut() {
+            r.group = group;
+        }
+    }
+
+    fn fullframe_write_draw(&mut self, vertices: &[Rvx], indices: &[u32], tint: [f32; 4]) {
+        use std::io::Write as _;
+        let tex = self.current_texture.map(|t| t.0).unwrap_or(u32::MAX);
+        let st = self.state;
+        let (vox, voy, vlw, vlh) = self.renderer.logical_rect();
+        let Some(r) = self.fullframe.as_mut() else {
+            return;
+        };
+        let draw = r.next_draw;
+        let group = r.group;
+        let Some(file) = r.file.as_mut() else {
+            return;
+        };
+        for tri in indices.chunks_exact(3) {
+            let _ = write!(
+                file,
+                "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.8}\t{:.8}\t{:.8}\t{:.8}\t{}\t{}\t{}\t{}",
+                group,
+                draw,
+                tex,
+                st.depth_test as u8,
+                st.depth_write as u8,
+                st.alpha_blend as u8,
+                st.blend_mode,
+                st.cull,
+                st.fog as u8,
+                st.alpha_test as u8,
+                st.zfunc,
+                tint[0],
+                tint[1],
+                tint[2],
+                tint[3],
+                vox,
+                voy,
+                vlw,
+                vlh
+            );
+            for &i in tri {
+                let v = vertices[i as usize];
+                let _ = write!(
+                    file,
+                    "\t{:.8}\t{:.8}\t{:.8}\t{:.8}\t{:.8}\t{:.8}\t{}\t{}",
+                    v.x, v.y, v.z, v.rhw, v.u, v.v, v.color, v.specular
+                );
+            }
+            let _ = writeln!(file);
+        }
+        r.next_draw = draw + 1;
+    }
+
     pub fn begin_frame(&mut self) -> Result<bool> {
         self.upload_failed = false;
         let result = self.renderer.begin_frame();
         if result.is_ok() {
             crate::memjournal::record(crate::memjournal::Event::BeginFrame);
+            if self.fullframe.is_some() {
+                let (ox, oy, lw, lh) = self.renderer.logical_rect();
+                let extent = self.renderer.extent();
+                if let Some(r) = self.fullframe.as_mut() {
+                    r.frame += 1;
+                    r.vertices.clear();
+                    r.next_draw = 0;
+                    r.group = "sky";
+                    match std::fs::File::create(&r.path) {
+                        Ok(file) => {
+                            use std::io::Write as _;
+                            let mut w = std::io::BufWriter::new(file);
+                            let _ = writeln!(
+                                w,
+                                "# NFS4FULLRVX1 lw={lw} lh={lh} ox={ox} oy={oy} fw={} fh={} frame={}",
+                                extent.width, extent.height, r.frame
+                            );
+                            let _ = writeln!(
+                                w,
+                                "# cols\tgroup\tdraw\ttex\tdepth_test\tdepth_write\talpha_blend\tblend_mode\tcull\tfog\talpha_test\tzfunc\ttint_r\ttint_g\ttint_b\ttint_a\tvx_ox\tvx_oy\tvx_w\tvx_h\tvertices[3 x (x y z rhw u v color specular)]"
+                            );
+                            r.file = Some(w);
+                        }
+                        Err(e) => {
+                            log::warn!(
+                                "fullframe RVX dump: cannot create {}: {e}",
+                                r.path.display()
+                            );
+                            r.file = None;
+                        }
+                    }
+                }
+            }
         }
         result
     }
@@ -1136,6 +1278,34 @@ impl ThrashDriver {
         }
         if result.is_ok() {
             crate::memjournal::record(crate::memjournal::Event::EndFrame);
+            let mut tex_path = None;
+            if let Some(r) = self.fullframe.as_mut() {
+                if let Some(mut f) = r.file.take() {
+                    use std::io::Write as _;
+                    let _ = f.flush();
+                }
+                tex_path = Some(format!("{}.textures.tsv", r.path.display()));
+            }
+            if let Some(path) = tex_path {
+                use std::io::Write as _;
+                if let Ok(mut f) = std::fs::File::create(path) {
+                    let _ = writeln!(
+                        f,
+                        "# NFS4FULLTEX1 count={}",
+                        self.fullframe_texture_meta.len()
+                    );
+                    for (i, m) in self.fullframe_texture_meta.iter().enumerate() {
+                        match m {
+                            Some((w, h, fnv)) => {
+                                let _ = writeln!(f, "{i}\t{w}\t{h}\t{fnv:016x}");
+                            }
+                            None => {
+                                let _ = writeln!(f, "{i}\t0\t0\t-");
+                            }
+                        }
+                    }
+                }
+            }
         }
         result
     }
@@ -1151,13 +1321,19 @@ impl ThrashDriver {
 
     /// Upload a block of transformed vertices once (returns the first vertex).
     pub fn upload_vertices(&mut self, vertices: &[Rvx]) -> u32 {
-        match self.renderer.push_vertices(vertices) {
+        let first = match self.renderer.push_vertices(vertices) {
             Some(first) => first,
             None => {
                 self.upload_failed = true;
                 0
             }
+        };
+        if let Some(r) = self.fullframe.as_mut() {
+            if r.file.is_some() {
+                r.vertices.extend_from_slice(vertices);
+            }
         }
+        first
     }
 
     /// Draw indices against previously uploaded vertices, with the currently
@@ -1182,14 +1358,29 @@ impl ThrashDriver {
         // engine callers mutate `state.*` directly (legacy API), so reflect the
         // current struct here or those changes are silently ignored.
         self.renderer.set_view_key(self.view_state_key());
-        self.renderer.draw_range(
+        let result = self.renderer.draw_range(
             first_vertex,
             first_index,
             indices.len() as u32,
             tex,
             tint,
             !self.state.depth_test,
-        )
+        );
+        if result.is_ok() && self.fullframe.as_ref().is_some_and(|r| r.file.is_some()) {
+            let resolved = self.fullframe.as_ref().and_then(|r| {
+                let start = first_vertex as usize;
+                let mut out = Vec::with_capacity(*indices.iter().max()? as usize + 1);
+                for &i in indices {
+                    out.push(*r.vertices.get(start + i as usize)?);
+                }
+                Some(out)
+            });
+            if let Some(vs) = resolved {
+                let compact: Vec<u32> = (0..vs.len() as u32).collect();
+                self.fullframe_write_draw(&vs, &compact, tint);
+            }
+        }
+        result
     }
 
     pub fn draw_mesh(&mut self, vertices: &[Rvx], indices: &[u32], tint: [f32; 4]) -> Result<()> {
@@ -1198,8 +1389,19 @@ impl ThrashDriver {
             .and_then(|t| self.texture_slots.get(t.0 as usize).copied().flatten())
             .unwrap_or_else(|| self.renderer.white_texture());
         self.renderer.set_view_key(self.view_state_key());
-        let result = self.renderer.draw(vertices, indices, tex, tint, !self.state.depth_test);
+        let valid_indices = !vertices.is_empty()
+            && !indices.is_empty()
+            && indices.iter().all(|&i| (i as usize) < vertices.len());
+        let result = self
+            .renderer
+            .draw(vertices, indices, tex, tint, !self.state.depth_test);
         if result.is_ok() {
+            if valid_indices && self.fullframe.as_ref().is_some_and(|r| r.file.is_some()) {
+                if let Some(r) = self.fullframe.as_mut() {
+                    r.vertices.extend_from_slice(vertices);
+                }
+                self.fullframe_write_draw(vertices, indices, tint);
+            }
             crate::memjournal::record(crate::memjournal::Event::DrawMesh {
                 vertices: vertices.to_vec(),
                 indices: indices.to_vec(),

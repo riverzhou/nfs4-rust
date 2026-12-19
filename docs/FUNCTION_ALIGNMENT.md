@@ -1173,6 +1173,7 @@
 | `sub_421720` | mci close结果==0→flag=0；返回结果 | `retail_state_ops127.rs::sub_421720` + 同上测试 | result0→flag0,ret0；result7→flag保持1,ret7 | verified |
 | `sub_4208C0` | mci状态字符串atoi结果（参数化）写dword_5CEA78并返回 | `retail_state_ops127.rs::sub_4208c0` + 同上测试 | atoi−5→global−5,ret−5 | verified |
 | `sub_4194B0` | capstone确认memset(0x5cce2c,0,0x48)后dword5CCA3C=0；返回memset目标0x5CCE2C | `retail_state_ops128.rs::sub_4194b0` + `fixed_global_clear_matches_decompile` | buf全7A→全0；dword9→0；ret0x5CCE2C | verified |
+| `sub_470230` | rep movsd19=76字节src→dst；enabled(dword729284≠0)→tmp_a=val_a,tmp_b=val_b；flag(byte5AEBF2)非0→out_a=tmp_a,out_b=tmp_b；返回3 | `retail_state_ops129.rs::sub_470230` + `blocked_state_copy_and_gated_outputs_match_decompile` | disabled→dst=src,tmp/out全9,ret3；enabled+flag→tmp/out=11,22；enabled无flag→tmp=11,22,out=9,9 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

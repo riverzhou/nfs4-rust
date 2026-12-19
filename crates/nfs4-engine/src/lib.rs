@@ -9,6 +9,8 @@ pub mod camera;
 pub mod retail_align_batch208;
 pub mod retail_align_batch210;
 pub mod retail_align_batch211;
+pub mod retail_align_batch212;
+pub mod retail_align_batch213;
 pub mod camera_lookup;
 pub mod config;
 pub mod control;
@@ -22,6 +24,7 @@ pub mod retail_misc;
 mod retail_hud_main_data;
 mod retail_hud_mirror_data;
 mod retail_rival_206_uv_data;
+mod retail_rival_main_order_data;
 pub mod retail_counter;
 pub mod retail_getters;
 pub mod retail_markings;
@@ -1407,6 +1410,13 @@ pub struct Engine {
 
 impl Engine {
     pub fn new(window: &sdl3::video::Window, width: u32, height: u32) -> Result<Self> {
+        // Round325: journal baseline.json msaa_config = 8 (retail live 8x
+        // MSAA; vulkan.ini AntiAliasing=8).  The renderer default request is
+        // 4x (MSAA_LEVEL 2), which made every HUD glyph/separator edge resolve
+        // in 1/4 coverage steps instead of the journal/oracle's 1/8 steps.
+        // Apply the retail baseline before the renderer/pipelines are created
+        // (same call memory_replay.rs already makes).
+        nfs4_gfx::set_msaa_config(8);
         let mut thrash = ThrashDriver::new(window, width, height)?;
         let checker = make_checker_texture(64, 64);
         let checker = thrash.alloc_texture(64, 64, &checker)?;
@@ -4575,6 +4585,35 @@ impl Engine {
                 self.thrash.set_alpha_test(7, self.foliage_alpha_ref);
             } else {
                 self.thrash.set_alpha_test(0, 0.0);
+            }
+            // Round325: `set_alpha_test` above only writes renderer.alpha_func/ref.
+            // The shader's alpha-test flag is fragment-flags bit1, driven by
+            // thrash.state.alpha_test (state 36).  Without setting state 36,
+            // cutout props (STR/LMP/FNC/SGN/FLG/PLT/BAN) never discard their
+            // binary-alpha (0/255) transparent texels and their Z-write hides
+            // the layers behind; the same stale flag also breaks HUD/sky where
+            // set_alpha_test(7,ref) is expected to enable alpha test.
+            // Set state 36 only for the cutout-prop batches (reference is the
+            // existing engine foliage_alpha_ref, encoded in the low byte per
+            // retail sub_10034BF0); every other scene batch explicitly clears
+            // it so TRE/TRB/TRF keep their validated blend path.
+            let prop_alpha = batch
+                .texture
+                .strip_prefix("tr:")
+                .and_then(|n| n.parse::<usize>().ok())
+                .and_then(|i| self.track_texture_names.get(i))
+                .map(|n| ["STR", "LMP", "FNC", "SGN", "FLG", "PLT", "BAN"]
+                    .iter().any(|p| n.starts_with(p)))
+                .unwrap_or(false);
+            if prop_alpha {
+                let aref = (self.foliage_alpha_ref.clamp(0.0, 1.0) * 255.0).round() as u32;
+                self.thrash.set_state(
+                    nfs4_gfx::thrash::state::ALPHA_TEST,
+                    aref.max(1),
+                );
+                self.thrash.set_state(nfs4_gfx::thrash::state::ALPHA_FUNC, 6u32);
+            } else {
+                self.thrash.set_state(nfs4_gfx::thrash::state::ALPHA_TEST, 0u32);
             }
             let tex = if tex_id_dbg || src_id_dbg {
                 None

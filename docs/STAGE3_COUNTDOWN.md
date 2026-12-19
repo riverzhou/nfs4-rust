@@ -3686,3 +3686,56 @@ active/armed；Round16/130起继续自动推进。
   underlay，本轮归因HUD边）、HUDmain15.83%、TRF2 9.62%→本轮修、ZR01 6.97%、
   tex1075.53%、sky4.11%、mirror3.45%、start2.83%。下一轮需重跑final class看
   TRF2降后剩余集中；MSAA/glyph border可数值探；快照泛化/206公式待继续。
+
+## Round 325：MSAA 8x、cutout props alpha-test state、rival main draw order；present MAE 0.01878
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror及rival order/206 UV仍快照/partial。
+
+### 1. MSAA：journal baseline=8x，engine一直4x
+
+- journal baseline.json `msaa_config=8`；memory_replay.rs已set_msaa_config(baseline)，
+  但Engine::new从未调用；renderer默认MSAA_REQUEST4/LEVEL2 →实际8x vs4x。
+  HUD glyph/separator边coverage 1/4 vs1/8：例(97,145)2/4 vs2/8、(102,146)3/8、
+  (96,148)6/8；Vulkan标准4x sample positions复现4x。
+- 修lib Engine::new在ThrashDriver::new前 `nfs4_gfx::set_msaa_config(8)`；日志变
+  `MSAA=8x level=8`。HUD class MAE.05034→.003928(share24.31→3.26%)；global
+  MAE.040956589→.023864455/diff1.116488%/PSNR49.673471。
+
+### 2. cutout props alpha test：state bit1真正接线
+
+- ThrashDriver::set_alpha_test只写renderer uniform，shader flags bit1来自
+  `state.alpha_test`(state36→apply_flags)。scene flush从未设state36，FNC1等cutout
+  props透明texel未discard且写z挡后层。
+- 修lib scene loop：props(`STR/LMP/FNC/SGN/FLG/PLT/BAN`)显式
+  `set_state(ALPHA_TEST, round(foliage_alpha_ref*255))` + `ALPHA_FUNC=6`；其它scene
+  `ALPHA_TEST=0`。全局set_alpha_test坏HUD/sky已弃；INF2 ref0无效。
+- FNC1 tex107 MAE10.285→3.446；TRF2 .025→.00106、TRE~.001、TRB→0、OVR1 .021→.001、
+  HUDmain17.4→1.79%、mirror3.8→.10%、sky cloud4.14→.77%。global MAE→.02214253。
+
+### 3. rival main draw order journal快照
+
+- main batches emitted FCE triangle order→alpha63 tris blended against未绘图dst；
+  pixel(2555,1049) journal bg draw6199 before top6504，engine374先。
+- 新journal-derived `RIVAL_MAIN_DRAW_ORDER` snapshot `retail_rival_main_order_data.rs`；
+  runtime_layers build_rival_mesh reindex main batch indices + two_sided/keep206；lib
+  mod decl。**快照仅HILLS/pairfinal countdown，209/210含1-2未emit journal tris appended；
+  泛化UNKNOWN→partial**。
+- rival slot2091.107→.488、2103.193→2.585、2111.135→.667、2122.725→1.006、
+  2132.922→1.241、2141.085→.702、2151.165→.697；draw6504 before E[91,99,167]/
+  O[62,57,78]现E=O。slot216仍7.165(top6283) plate/atlas separate。
+
+### 4. Round325最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z8.452960793555105e-7/max9.044109272027256e-5；rhw9.894512096142473e-7/
+  1.1283380397701659e-4；sparse22/22；regression PASS；26 unittest OK。
+- **present report-only final**（target PASS后一次；未选参）：RGB
+  **MAE0.018780141/255、max_abs105、diff92,180(1.111352%)、PSNR52.010679dB、
+  alpha-only0**。R3240.040956589/1.620997%/47.792456。
+- 阶段2：batch21237funcs28verified/9partial(36tests),21340/0/40(12tests) →
+  **+28 verified/+49 partial**；inventory **3318 verified/2300 untouched/751
+  out_of_scope**；纯partial525；`cargo test --workspace` **2302 passed**；
+  本轮新模块48个数值测试；engine/assets/gfx clippy无hard error。
+- 下一步：重跑Round325 final present class诊断；rival残余slot216/r4c10等；HUD快照
+  泛化/206UV仍UNKNOWN；剩余小材质（ZR01热行、sky cloud/other）用数值继续。

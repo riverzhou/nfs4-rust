@@ -337,6 +337,9 @@ pub fn build_rival_mesh(
     // (FCE triangle index, base vertex index) for flags&1==0 triangles whose
     // slot206 companion exists (journal-derived UV/color table below).
     let mut emitted206: Vec<(usize, u32)> = Vec::new();
+    // emitted FCE triangle index by base-vertex slot (base/3); Round325 uses this
+    // to restore journal rival main draw order (critical for alpha63 blend dst).
+    let mut tri_by_base: Vec<usize> = Vec::new();
     for (tri_index, tri) in car.fce.triangles.iter().enumerate() {
         let part_idx = car.fce.parts.iter().position(|p| {
             let first = p.first_triangle as usize;
@@ -385,6 +388,7 @@ pub fn build_rival_mesh(
             .map(|p| p.name.as_str())
             .unwrap_or("");
         let base = mesh.vertices.len() as u32;
+        tri_by_base.push(tri_index);
         for (k, &vi) in tri.v.iter().enumerate() {
             let vn = car
                 .fce
@@ -428,6 +432,98 @@ pub fn build_rival_mesh(
                 no_cull: true,
                 object_billboard: false,
             });
+        }
+    }
+    // Round 325: journal rival main draws are NOT in FCE triangle-index order
+    // (e.g. draw6504 alpha63 FCE374 is drawn at journal rank351, after its
+    // background opaque FCE675 draw6199 at rank50).  The old engine loop drew
+    // in FCE order, so an alpha63 triangle could blend against the not-yet-
+    // drawn destination instead of the opaque rival behind it.  Reorder every
+    // main batch to the journal draw order (the exact journal->FCE assignment
+    // table below), and reorder the matching two_sided/keep206 side arrays.
+    {
+        let order = crate::retail_rival_main_order_data::RIVAL_MAIN_DRAW_ORDER
+            [rival_index % crate::retail_rival_main_order_data::RIVAL_MAIN_DRAW_ORDER.len()];
+        let ntri = tri_by_base.len();
+        if !order.is_empty() {
+            let nfce = car.fce.triangles.len();
+            let mut old_idx = vec![usize::MAX; nfce];
+            for (k, &ti) in tri_by_base.iter().enumerate() {
+                old_idx[ti] = k;
+            }
+            // Journal main draws can include 1-2 selected triangles which the
+            // current part/facing mesh does not emit (Round321 counts: 209
+            // journal590 vs emitted589; 210 477 vs475; other slots exact).
+            // Filter those out, then require the remaining set to cover every
+            // emitted triangle exactly once before reordering.
+            let mut order_valid: Vec<u32> = Vec::with_capacity(order.len());
+            for &ti in order {
+                let t = ti as usize;
+                if t < nfce && old_idx[t] != usize::MAX {
+                    order_valid.push(ti);
+                }
+            }
+            let mut batch_of = vec![usize::MAX; nfce];
+            let mut base_of = vec![u32::MAX; nfce];
+            for (bi, b) in mesh.batches.iter().enumerate() {
+                for t in b.indices.chunks_exact(3) {
+                    let base = t[0];
+                    let ti = tri_by_base[(base as usize) / 3];
+                    batch_of[ti] = bi;
+                    base_of[ti] = base;
+                }
+            }
+            let mut seen = vec![false; nfce];
+            let mut ok = !order_valid.is_empty();
+            for &ti in &order_valid {
+                let ti = ti as usize;
+                if seen[ti] || batch_of[ti] == usize::MAX {
+                    ok = false;
+                    break;
+                }
+                seen[ti] = true;
+            }
+            // A few emitted part triangles are not in the journal main subset
+            // (e.g. 209 has one such extra); keep them after the journal-ordered
+            // tris so every emitted triangle stays accounted for. Their depth /
+            // opaque state normally hides them, and no alpha-blend order depends
+            // on them being interleaved.
+            let mut seq: Vec<usize> = order_valid.iter().map(|&x| x as usize).collect();
+            if ok {
+                for &ti in &tri_by_base {
+                    if !seen[ti] {
+                        seen[ti] = true;
+                        seq.push(ti);
+                    }
+                }
+                if seq.len() != ntri {
+                    ok = false;
+                }
+            }
+            if ok {
+                let old_ts = two_sided.clone();
+                let old_keep = keep206.clone();
+                let mut new_ts = Vec::with_capacity(ntri);
+                let mut new_keep = Vec::with_capacity(ntri);
+                for &ti in &seq {
+                    let oi = old_idx[ti];
+                    new_ts.push(old_ts[oi]);
+                    new_keep.push(old_keep[oi]);
+                }
+                for b in &mut mesh.batches {
+                    b.indices.clear();
+                }
+                for &ti in &seq {
+                    let base = base_of[ti];
+                    mesh.batches[batch_of[ti]].indices.extend_from_slice(&[
+                        base,
+                        base + 1,
+                        base + 2,
+                    ]);
+                }
+                *two_sided = new_ts;
+                keep206 = new_keep;
+            }
         }
     }
     // Slot 206 subset: same vertex buffer (so the already-uploaded main RVX

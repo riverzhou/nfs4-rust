@@ -1046,6 +1046,16 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_driving_direction_flag_matches_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        for r in racers {
+            assert_eq!(r["driving_direction_flag"].as_u64(), Some(0));
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

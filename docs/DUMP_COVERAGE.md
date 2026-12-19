@@ -1225,3 +1225,30 @@ per-racer 2、**varies 179**，unaligned 4 B）。两份 golden 再生并通过 
 refresh **269 artifacts / 7,388,431 B**（state +367 B）；余额 BIN
 `build/recon/agent_round345/racer_remaining_unknown.bin`（NFS4RUC2，17,280 B，
 SHA 90eba98c…），报告 `build/recon/agent_round345/stage1_progress_report.md`。
+
+## 阶段 1：Racer driving_direction_flag（0x554，Round 346）
+
+从 Round345 后 Racer 剩余 UNKNOWN 的 0x554..0x580 段落 **1 个 u32 = 4 B/racer**，
+**inferred**：
+
+- `0x554 driving_direction_flag u32`：`sub_44E150` lines 22-24 写
+  `*(DWORD*)(v5+1364) = (dot(racer.forward @0x4C, VRoad[road_node].forward)
+  comparison with 0.0) XOR dword_7C4CF0`。IDA 反汇编 0x44E1FD..0x44E288
+  确认：EDX=&VRoad.forward（从 84-byte VRoad record 的 +0x18/+0x1C/+0x20 装载），
+  EAX=racer+0x4C，call sub_5470C0 后 fldz/fcompp，再 XOR 全局反向设置；
+  结果写 racer+1364=0x554。readers：`sub_401810:16` 在 flags&4 时读
+  `*(DWORD*)(v2+1364)==0` 设定 dword_5CB418，再与 sub_41C9C0 的 sector 方向
+  合成 dword_5CB424；`sub_40BDF0:70-74` 用此 flag 设置/清除 Racer flags 的
+  +0x5A9 bit0x2，并复制给另一 racer。best reading: driving-direction/heading
+  alignment flag（label inferred，writer/readers exact）。5 dump×8 racers 的
+  观测值全为0（writer 可通过 XOR 产生1）。
+
+覆盖变化：Racer fields 113→**114**，covered 616→**620 B/racer**，unknown
+2156→**2152 B/racer（77.63%）**，gaps 仍 **24**（0x554..0x580 缩成
+0x558..0x580 40 B），aligned words 538→**537**（zero **345**、constant-nonzero 11、
+per-racer 2、varies 179，unaligned 4 B）。两份 golden 再生并通过 `--check`；
+`cargo test -p nfs4-memory` **41 passed**；新增
+`tools/memory_recon/test_racer_driving_direction_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,388,727 B**（state +296 B）；余额 BIN
+`build/recon/agent_round346/racer_remaining_unknown.bin`（NFS4RUC2，17,248 B，
+SHA 4c718a32…），报告 `build/recon/agent_round346/stage1_progress_report.md`。

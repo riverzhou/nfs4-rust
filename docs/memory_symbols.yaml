@@ -835,6 +835,13 @@ layouts:
         confidence: inferred
         evidence: "same sub_4FF6B0 per-wheel grip array +1320..1332; this slot +0x534 is read by sub_501860:219 loop for wheel i=3; pairfinal racer0=1.23997; inferred semantic label, writer exact"
 
+      - name: lateral_offset
+        offset: 0x818
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_44E150 (per-racer road-progress task) at lines 15-16 sets v2=sub_4F67D0(racer) and writes v2 to racer+2072 (=0x818); sub_4F67D0 IDA disasm 0x4F67FB..0x4F683A loads VRoad[road_node].refpoint, forms (racer position +0x08 - refpoint) in var_24 and calls sub_5470C0 with EAX=racer+0xA4 (road_frame_right) and EDX=&var_24, returning dot(position-refpoint, road_frame_right); pairfinal racer0=-2.4987347, racer1=2.4314799 (signs alternate left/right of road reference along grid slots); sub_44E150 further consumes v2 for +1476=sub_41CCE0(road_node,v2) and +520=(int)(v2*dbl_5933AD); snapshot value lags by <=0.009 from dot(current position-ref, current road_frame_right) for moving racers"
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

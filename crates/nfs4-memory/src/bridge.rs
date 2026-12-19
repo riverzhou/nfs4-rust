@@ -976,6 +976,24 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_lateral_offset_matches_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        assert!(
+            (racers[0]["lateral_offset"].as_f64().unwrap() + 2.498_734_712_600_708).abs() < 1e-9
+        );
+        assert!(
+            (racers[1]["lateral_offset"].as_f64().unwrap() - 2.431_479_930_877_685_5).abs() < 1e-9
+        );
+        for (i, r) in racers.iter().enumerate() {
+            let v = r["lateral_offset"].as_f64().unwrap();
+            assert_eq!(v.is_sign_negative(), i % 2 == 0, "alternating grid side");
+            assert!(v.abs() > 2.0 && v.abs() < 2.7);
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

@@ -4470,3 +4470,39 @@ active/armed；Round16/130起继续自动推进。
   **3933 verified/1685 untouched/751 out_of_scope**；纯partial1167；
   `cargo test --workspace` **3263 passed**；本轮新模块60个数值测试(+memory1)；
   engine/assets/memory/gfx clippy无hard error。
+
+## Round 342：Racer lateral_offset @0x818；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer lateral_offset @0x818 f32 verified（4B/racer）
+
+- sub_44E150（per-racer road-progress task）lines15-16 调 sub_4F67D0(v5)，写
+  racer+2072(0x818)。IDA disasm 0x4F67FB..0x4F683A：复制 VRoad[road_node].refpoint，
+  racer.pos(+0x08)−ref 存var_24，EAX=racer+0xA4 road_frame_right、EDX=&var_24
+  call sub_5470C0 点积 = `dot(position−refpoint, road_frame_right)` 有符号侧向偏移。
+- sub_44E150还写 +1476=sub_41CCE0(road_node,v2)、+520=(int)(v2*dbl_5933AD)、
+  +0x554方向flag未落。pairfinal racers=[-2.4987347,2.4314799,-2.4740138,2.4446797,
+  -2.4620144,2.4666283,-2.4766645,2.6515481] 发车格左右交替；当前帧dot与快照差
+  ≤.009（一tick滞后，测试.02容差；racer0精确）。
+- fields105→106，covered584→588/2772B(21.21%)，unknown2188→2184B/racer(78.79%)，
+  total17472；gaps23→24；aligned546→545(346全0/17恒定非0/2 per-racer/180变)+4B
+  unaligned；new test_racer_lateral_offset_fields.py；memory37；12文件27 tests OK；
+  extract269 artifacts/7,386,168B；dump_state --check OK。
+
+### 2. Round342最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 12文件27 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-341：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。
+- 阶段2：batch24640funcs16verified/24partial(33tests),24740funcs26verified/14partial
+  (14tests)→**+42 verified/+38 partial**；inventory **3975 verified/1643 untouched/
+  751 out_of_scope**；纯partial1205；`cargo test --workspace` **3311 passed**；
+  本轮新模块47个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。
+- 集成注意：r87 snippet含`pixel`标识符已改texel_origin；r88初版36项撞旧ledger
+  partial rows（inventory status仍untouched≠可重复认领），重建为40个真正新名
+  (26 verified/14 partial)。

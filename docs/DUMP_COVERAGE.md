@@ -1122,3 +1122,32 @@ Round340 后从 Racer 剩余 UNKNOWN 的 0x46c..0x548 段落 **8 个 f32 = 32 B/
 extraction refresh **269 artifacts / 7,385,799 B**（state +2392 B）；余额 BIN
 `build/recon/agent_round341/racer_remaining_unknown.bin`（NFS4RUC2，17,536 B，
 SHA a966ccb3…），报告 `build/recon/agent_round341/stage1_progress_report.md`。
+
+## 阶段 1：Racer lateral_offset（0x818，Round 342）
+
+从 Round341 后 Racer 剩余 UNKNOWN 的 0x7FC..0x820 段落 **1 个 f32 = 4 B/racer**，
+**verified**：
+
+- `0x818 lateral_offset f32`：`sub_44E150`（per-racer road-progress task，
+  遍历 dword_661A88 racers）lines15-16 调用 `sub_4F67D0(v5)` 并把结果 v2 写入
+  racer+2072（0x818）。`sub_4F67D0` IDA 反汇编 0x4F67FB..0x4F683A 确认：
+  取 VRoad[road_node].refpoint（3 floats），在 var_24 形成
+  `racer.position(+0x08) - refpoint`，再以 EAX=racer+0xA4 `road_frame_right`、
+  EDX=&var_24 调 `sub_5470C0`（点积）——即
+  `dot(position - VRoad.refpoint, road_frame_right)`，道路参考点侧向有符号偏移。
+  `sub_44E150` 还把 v2 用于 `+1476=sub_41CCE0(road_node,v2)` 与
+  `+520=(int)(v2*dbl_5933AD)`。
+  pairfinal racers `[−2.4987347, 2.4314799, −2.4740138, 2.4446797, −2.4620144,
+  2.4666283, −2.4766665, 2.6515481]`（沿发车格左右交替）；当前帧
+  `dot(current position - ref, current road_frame_right)` 与快照值相差 ≤0.009（
+  一 tick 内位置更新的滞后），unittest 用 0.02 容差；racer0 精确相等。
+
+覆盖变化：Racer fields 105→**106**，covered 584→**588 B/racer**，unknown
+2188→**2184 B/racer（78.79%）**，gaps **23→24**（0x7FC..0x820 被切成
+0x7FC..0x818 28 B 与 0x81C..0x820 4 B），aligned words 546→**545**
+（zero 346、constant-nonzero 17、per-racer 2、**varies 180**，unaligned 4 B）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **37 passed**；
+新增 `tools/memory_recon/test_racer_lateral_offset_fields.py` 3 tests OK；
+extraction refresh **269 artifacts / 7,386,168 B**（state +369 B）；余额 BIN
+`build/recon/agent_round342/racer_remaining_unknown.bin`（NFS4RUC2，17,504 B，
+SHA 18fd6f20…），报告 `build/recon/agent_round342/stage1_progress_report.md`。

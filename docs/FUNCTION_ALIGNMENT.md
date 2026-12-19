@@ -1077,6 +1077,9 @@
 | `sub_56BBC0` | 每u16：==sentinel→out0；否则((x>>5)&3F)<<10 \| (i16(x)>>11)<<19 \| FF000000 \| 8*(x&1F) | `retail_state_ops80.rs::sub_56bbc0` + 同上测试 | sentinel0：0x1234→FF1044A0；0→0；FFFF→FFF8FCF8；8000→FF800000 | verified |
 | `sub_56AF80` | cf4=a2,cf8=result,result[1]=0,da11330=result+a2*4,result[0]=a2−2；返回result指针 | `retail_state_ops81.rs::sub_56af80` + `arena_header_and_occupancy_scan_match_decompile` | a2=4/base1000：result[0]=2,[1]=0；state(4,1000,1016)；ret1000 | verified |
 | `sub_5695D0` | a_count<b_count→0；a_count==0→1；前a_count个dword遇到0→0，全非0→1 | `retail_state_ops81.rs::sub_5695d0` + 同上测试 | (2,3)→0；(0,0)→1；(3,2)数组[1,2,0,4]→0，[1,2,3,4]→1，[0,2,3]→0 | verified |
+| `sub_5704F0` | 数字0-9→0-9；转小写后a-i/j-r/s-z三区间→v−87；其他→37 | `retail_state_ops82.rs::sub_5704f0` + `hex_digit_and_varint_match_decompile` | 0→0,9→9,a→10,f→15,i→18,j→19,z→35,A→10,G→16,@→37 | verified |
+| `sub_570A40` | r<field132−1扫描field80掩码首个空闲位；置位，v6=100r；copy92B a2→v6+136；v6+228=stamp,v6+232=r；返回r；无空→0 | `retail_state_ops82.rs::sub_570a40` + `slot_allocator_copy_and_stamp_match_decompile` | count4/mask1→r1,mask3,payload236..328,stamp328,index332；再→r2,mask7,stamp428,index432；maskF→0不变 | verified |
+| `sub_582910` | 大端a2字节累积i=byte+(i<<8)（wrapping）；a2==1且>127→−256；2且>7FFF→−10000；3且>7FFFFF→−1000000；返回i | `retail_state_ops82.rs::sub_582910` + 同上测试 | FF→−1,7F→127,8000→−32768,7FFF→32767,800000→−8388608,FFFFFFFF→−1 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

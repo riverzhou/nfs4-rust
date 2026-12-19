@@ -99,6 +99,7 @@ pub mod retail_state_ops78;
 pub mod retail_state_ops79;
 pub mod retail_state_ops80;
 pub mod retail_state_ops81;
+pub mod retail_state_ops82;
 pub mod retail_table;
 pub mod scene;
 pub mod sky;

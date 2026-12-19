@@ -226,6 +226,8 @@ pub mod retail_align_batch202;
 pub mod retail_align_batch203;
 pub mod retail_align_batch204;
 pub mod retail_align_batch205;
+pub mod retail_align_batch206;
+pub mod retail_align_batch207;
 pub mod retail_table;
 pub mod retail_variant;
 pub mod retail_road;
@@ -2051,17 +2053,29 @@ impl Engine {
                 let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
                 for v in &r.mesh.vertices {
                     let clip = *vp * model * v.position.extend(1.0);
-                    let color = match lighting {
-                        Some(l) => {
-                            let wn = glam::Mat3::from_mat4(model) * v.normal;
-                            crate::scene::modulate_shade(v.color, l.shade(wn))
+                    // Round 322: rival FCE vertices carry journal-exact baked
+                    // lighting colours (alpha 63 for near flags&8). Do not
+                    // modulate them again with the generic scene lighting.
+                    let color = if ri < rivals_len {
+                        v.color
+                    } else {
+                        match lighting {
+                            Some(l) => {
+                                let wn = glam::Mat3::from_mat4(model) * v.normal;
+                                crate::scene::modulate_shade(v.color, l.shade(wn))
+                            }
+                            None => v.color,
                         }
-                        None => v.color,
                     };
                     // Retail tinted rival textures already carry the paint
                     // colour (Round320 exact texture reconstruction); only the
-                    // old untinted fallback needs the vertex tint.
-                    let vtint = if r.tinted_texture { 0xFFFF_FFFF } else { r.tint };
+                    // old untinted fallback needs the vertex tint. Rivals now
+                    // carry full vertex colour, so never tint them again.
+                    let vtint = if ri < rivals_len || r.tinted_texture {
+                        0xFFFF_FFFF
+                    } else {
+                        r.tint
+                    };
                     let color = crate::scene::modulate(color, vtint);
                     rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
                 }
@@ -2131,7 +2145,12 @@ impl Engine {
                         for (c, uv) in corners.iter().zip(uvs.iter()) {
                             let clip = *vp * model * c.extend(1.0);
                             prvx.push(Rvx::from_clip(
-                                clip, lw, lh, 0xFFFF_FFFF, uv[0], uv[1],
+                                clip,
+                                lw,
+                                lh,
+                                crate::retail_runtime_layers::RIVAL_PLATE_COLORS[ri],
+                                uv[0],
+                                uv[1],
                             ));
                         }
                         let pfirst = self.thrash.upload_vertices(&prvx);
@@ -5595,6 +5614,17 @@ impl Engine {
                     *i += shift;
                 }
             }
+            // Round322: the journal draws the ZR01 road ribbon BEFORE the
+            // slot1/slot7 markings (e.g. draws 1176..1189 ZR01, then
+            // 1190..1211 slot7/slot1).  `marks` is built as [slot1, slot7,
+            // ZR01, ...], and the markings have Z_WRITE=0 (key106=0), so a
+            // later ZR01 batch overwrote their blended colour on the road.
+            // Moving the road surface ahead restores the retail painter's
+            // order; slots 1/7 then blend on top of ZR01 exactly as journal.
+            if let Some(pos) = marks.batches.iter().position(|b| b.texture == "tr:151") {
+                let road = marks.batches.remove(pos);
+                marks.batches.insert(0, road);
+            }
             mesh.vertices.extend(marks.vertices);
             mesh.batches.extend(marks.batches);
             // The old add_road_markings batch is the engine-internal "white"
@@ -8087,6 +8117,18 @@ impl Engine {
                     nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
                     if flags & 8 != 0 { 1u32 } else { 0u32 },
                 );
+                // Round322: journal key13 (texture address mode) is per-draw
+                // in the mirror: 95/184 draws use 1 = REPEAT (ground/road
+                // UVs like v=3.99, 2.61, 3.31 wrap), 89/184 use 0 = CLAMP.
+                // Round320/321 left TEXTURE_ADDRESS at the main HUD's 0 for
+                // every mirror draw, so the repeat draws sampled the atlas
+                // edge all the way across (top residual mirror draws 7357,
+                // 7355, 7356 (slot192, uv v 3.99..2.6), 7317/7316 (158)).
+                // Set it per draw from flag bit4 (key13==1).
+                self.thrash.set_state(
+                    nfs4_gfx::thrash::state::TEXTURE_ADDRESS,
+                    if flags & 16 != 0 { 1u32 } else { 0u32 },
+                );
                 self.thrash.set_texture(tex);
                 let (fv, fi, nv, ni) =
                     (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
@@ -10083,6 +10125,7 @@ impl Engine {
                     }
                     crate::retail_runtime_layers::build_rival_mesh(
                         &rcar,
+                        i,
                         &format!("rival{i}"),
                         rival_extra_parts,
                         &mut rival_two_sided,
@@ -12570,6 +12613,28 @@ mod retail_hud_mirror_data_tests {
         assert_eq!(ni, d::INDEX_COUNT);
         assert_eq!(ni / 3, 340);
         assert!(d::INDICES.iter().all(|&x| (x as usize) < d::VERT_COUNT));
+        // Round322: journal state bits of mirror draws 7210..7393.
+        let mut depth_on = 0;
+        let mut zwrite = 0;
+        let mut fog_on = 0;
+        let mut preset = 0;
+        let mut repeat_addr = 0;
+        let mut d765 = 0;
+        for r in d::DRAWS.iter() {
+            let f = r[5];
+            if f & 1 != 0 { depth_on += 1; }
+            if f & 2 != 0 { zwrite += 1; }
+            if f & 4 != 0 { fog_on += 1; }
+            if f & 8 != 0 { preset += 1; }
+            if f & 16 != 0 { repeat_addr += 1; }
+            if r[6] == 765 { d765 += 1; }
+        }
+        assert_eq!(depth_on, 140);
+        assert_eq!(zwrite, 178);
+        assert_eq!(fog_on, 165);
+        assert_eq!(preset, 5);
+        assert_eq!(repeat_addr, 95);
+        assert_eq!(d765, 26);
     }
 }
 

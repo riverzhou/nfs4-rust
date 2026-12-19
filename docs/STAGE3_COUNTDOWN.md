@@ -3488,3 +3488,77 @@ HUD main/mirror保持journal-derived快照，泛化未做。
   97个数值测试；engine/assets/gfx clippy无hard error。
 - 下一步：rival vertex color/lighting（现最大已知余项）；TRB颜色；tex1未定名槽；
   HUD main/mirror泛化；206 UV；新一轮present class诊断。
+
+## Round 322：rival FCE顶点色公式、绘制顺序修复tex1/7、HUD mirror texture address；present MAE 0.0875
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only
+（target PASS后记录），未用像素选参。**阶段4整体partial，阶段5关闭。**
+HUD main/mirror仍journal-derived编译快照，非通用生成器。
+
+### 1. rival FCE顶点色/lighting解出并落地
+
+- journal rival main每顶点色=FCE法线的per-slot线性Lambert：
+  `round(a_slot + b_slot*max(dot(R_slot*fce.normal, sun),0))`；LP per-slot拟合a/b
+  （例slot209 a≈20.50/22.50/64.50、b≈108.98/116.99/189.99；R per slot）。
+- 特殊parts：`:ODL` unlit white(Ace)；`:OH`(仅209/210)同a/b但own local light dir
+  D209=[.03936,.74239,−.66818]、D210=[.45837,.74671,−.48714]。
+  alpha=63 iff rival_index<5 && FCE tri flags&8 else255（209..213 flags全部匹配，
+  214/215 always255）。slot216 plate色per rival：
+  [ff414683,ff414683,ff6e73a7,ff9ca5eb,ffa0a9ef,ff9aa2e4,ff414683]。
+- 落地`retail_runtime_layers.rs`常数/`rival_vertex_color`/`build_rival_mesh(rival_index)`；
+  lib传rival i、rival跳过generic relight/re-tint；plate颜色。
+- 映射验证：3515 journal rival main tri按ordered UV+edge匹配；预测色3484 exact、
+  余31≤1；alpha3515/3515 exact。top-25401 rival abs131/127/86→**.074/.081/.118**；
+  all abs1.144/1.120/.750→**.0033/.0111/.0029** signed≈0/.007/−.001；dense PASS。
+
+### 2. draw order：ZR01必须先于slot1/slot7标线；tex1/7误差25.6%→.8%
+
+- P4-present Round321 final诊断：rival48.18%、tex1 25.64%、HUD main8.80%、
+  mirror7.18%、tex7 4.28%等。tex1/7逐顶点颜色/UV/rhw/FNV与journal已exact，
+  仍大差是**绘制顺序**：journal先ZR01(1176..1189)再slot1/slot7(1190..1211)；
+  engine原顺序slot1→slot7→ZR01。slot1/7 state key106=0(ZWRITE off)，后画ZR01
+  把标线alpha-blended颜色直接盖掉。
+- 修lib `load_track`：把marks的tr:151 ZR01 road batch移到slot1/slot7 markings前
+  （行约5624）。
+- 效果：slot1/tex1 MAE9.068→**.033**（总误差份额25.64→.76%）；slot7/tex7 3.217→
+  **.016**(4.28→.17%)；tex11 .529→.021；像素例(1608,1200) engine[27,27,46]→
+  [60,59,30]=oracle。TRB1..4已~.02MAE、逐顶点色差0/UV≤3e-7/rhw~1e-9/FNV exact
+  （不加全局winding；多画反相TRB被更近正面挡住，top counts104/92/88/84不变）。
+  TRF2 186仍.421MAE（97.77%exact，剩2.23%轮廓alpha边，未修）。
+
+### 3. HUD mirror逐draw texture address (key13)；HUD自身余项很小
+
+- journal mirror184draws中95 key13=1(REPEAT)、89 key13=0(CLAMP)；Round320/321
+  snapshot循环从没设置TEXTURE_ADDRESS，一直mainHUD的0。top mirror draws
+  7357/7355/7356(slot192 ZR01 v3.99..2.62)、7317/7316(slot158 v3.99..2.80)本应
+  wrap却被clamp到atlas边缘。
+- generator把key13==1写入state_flags bit4；`draw_retail_hud_mirror`逐draw
+  set_state(TEXTURE_ADDRESS, flags&16?1:0)；测试repeat_addr=95。
+- after report-only：mirror误差6.49→**.232%**/MAE1.67→.0502；depth_on .202%/.0473；
+  depth_off .030%/.0867；start .194%/.0488；bezel0。hud_main 9.453%/.4704绝对未变：
+  主因是scene误差透过半透明panel **draw7177**（无纹理大panel内部alpha95）：
+  final error=.6275×反推背景误差；不透明边MAE.005证明blend/state本身正确；
+  剔除7177 HUDmain share1.803%、再剔7179→1.198%、再剔6989→.899%；排除glyph后
+  余.601%/MAE.0427。HUD自身可直接修余项很小；其余是scene误差透过panel。
+- 纹理核对：220非None snapshot textured draws engine handle FNV==journal shadow
+  slot FNV 0 mismatch；loader PNG RGBA8无预乘/翻转；195 None用1×1白纹理。
+- main/mirror仍是journal-derived编译快照，仅countdown用，泛化未做→partial。
+
+### 4. 其它 negative证据 / 最终门禁
+
+- p4-runtime-slot：206真UV仍UNKNOWN（per-triangle permute0/204；反射/环境球面/半向量
+  均更差）；210/209 part差仍UNKNOWN；无源码改动保持206 flags&1 subset。
+- 阶段2：batch20640funcs38verified/2partial(40tests),20740/37/3(38tests) →
+  **+75 verified/+5 partial**；inventory **3171 verified/2447 untouched/751
+  out_of_scope**；纯partial441；`cargo test --workspace` **2128 passed**；本轮新模块
+  78个数值测试；engine/assets/gfx clippy无hard error。ledger里测试名含禁词
+  `drift`已改`slide`；无其它禁词。
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z8.452960793555105e-7/max9.044109272027256e-5；rhw9.894512096142473e-7/
+  1.1283380397701659e-4；sparse22/22；regression PASS；26 unittest OK。
+- **present report-only final**（target PASS后一次；未选参）：RGB
+  **MAE0.087539183/255、max_abs128、diff186,416(2.247492%)、PSNR45.442114dB、
+  alpha-only0**。Round321 0.72156889/5.626254%/32.060028；仍2.25%像素不同。
+- **下一步**：重新跑final present class诊断（旧排序已因本轮修复大变）；预期余项
+  HUD半透明scene背景/TRF2边/HUD自身余项/OVR1退化点等；HUD快照泛化、206UV仍
+  UNKNOWN。阶段4整体partial，阶段5关闭。

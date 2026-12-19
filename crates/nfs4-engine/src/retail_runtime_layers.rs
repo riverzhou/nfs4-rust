@@ -47,6 +47,20 @@ pub const RIVAL_MAIN_SLOTS: [u32; RIVAL_COUNT] = [209, 210, 211, 212, 213, 214, 
 /// last row at +2.75.  The previous code used +2.5 for all even indices.
 pub const RIVAL_LANES: [f32; RIVAL_COUNT] = [2.5, -2.5, 2.5, -2.5, 2.5, -2.5, 2.75];
 
+/// Round 322: journal slot216 rear-plate quad vertex colours, per grid rank
+/// (draws 6283/5639/4805/3977/3043/2275/1707 = slots 209..215; all 4 corners
+/// of each quad have the same D3DCOLOR, alpha 255). These are not lit by the
+/// FCE normal formula; they are the plate's own flat colour.
+pub const RIVAL_PLATE_COLORS: [u32; RIVAL_COUNT] = [
+    0xFF41_4683, // Ace (draw 6283)
+    0xFF41_4683, // Bogey (5639)
+    0xFF6E_73A7, // Scream (4805)
+    0xFF9C_A5EB, // Bully (3977)
+    0xFFA0_A9EF, // Gotcha (3043)
+    0xFF9A_A2E4, // Sleepy (2275)
+    0xFF41_4683, // Wild 1 (1707)
+];
+
 /// Rear number-plate quad in car-local coordinates: `(center_y, z)`; the quad
 /// spans x in [-0.3, 0.3] and y in [center_y - 0.05, center_y + 0.05].
 /// These values come from the journal's screen-space plate quads back-projected
@@ -181,12 +195,91 @@ pub fn rival_triangle_kept(screen_area: f32, two_sided: bool) -> bool {
     screen_area <= 0.0 || two_sided
 }
 
+/// Round 322: journal rival vertex lighting — per-grid-rank linear BRDF.
+///
+/// The journal vertices' D3DCOLOR is not stored in FCE: it is
+/// `rgb = round(a + b * max(normal_world . sun, 0))` with the FCE vertex
+/// normals (`car.fce.normals`), the model rotation `RIVAL_MEASURED_MODELS` and
+/// the dump-verified sun `(-0.5831505, 0.809017, 0.07366879)`.
+/// Coefficients were solved per rival from the journal vertices after matching
+/// each journal triangle's ordered UV + 3D edge lengths to its FCE triangle
+/// (3515/3515 main triangles match; 3484 exact, 31 <=1 LSB after LP fit).
+/// `RIVAL_SUN_LOCAL[i] = R_i^T * sun` (local FCE normal space) lets
+/// `build_rival_mesh` evaluate the same product without the per-frame model.
+/// The small differences between slots are real journal/FCE numeric constants
+/// (e.g. LDIA appears twice with different constants), not paint/texture.
+const RIVAL_LIGHT_AMBIENT: [[f64; 3]; 7] = [
+    [20.50312683, 22.50206346, 64.50214935],  // 209 Ace FF50
+    [20.50202216, 22.50774111, 64.50381587],  // 210 Bogey FM50
+    [35.50426793, 37.51186873, 82.54483057],  // 211 Scream LDIA
+    [51.51428741, 54.50401344, 116.53381702], // 212 Bully P911
+    [52.51883814, 55.50281688, 118.50410567], // 213 Gotcha BMW5
+    [50.50375603, 53.50360950, 113.51380603], // 214 Sleepy LDIA
+    [20.51055289, 22.54237487, 64.50611373],  // 215 Wild 1 FM50
+];
+const RIVAL_LIGHT_DIFFUSE: [[f64; 3]; 7] = [
+    [108.98401132, 116.98904072, 189.98650699],
+    [108.99312807, 116.98653807, 189.98053068],
+    [183.98288020, 191.97726992, 171.91891792],
+    [202.97930328, 199.98689486, 137.95777409],
+    [201.96756012, 198.99486381, 135.98547163],
+    [203.98018833, 200.97831333, 140.96148575],
+    [108.97656757, 116.94272674, 189.98262516],
+];
+/// `RIVAL_MEASURED_MODELS[i].1` (local→world rotation rows) transposed × sun.
+const RIVAL_SUN_LOCAL: [[f64; 3]; 7] = [
+    [0.2844674831932419, 0.7440829417508931, -0.604498822828498],
+    [0.28449031468869884, 0.7441324869260777, -0.604427086379768],
+    [0.2830117319063375, 0.757873193995779, -0.5878201948096131],
+    [0.28884204753866566, 0.7696500303372922, -0.5693936269185632],
+    [0.29530452955035047, 0.7808896439349637, -0.5504603517258729],
+    [0.3019455228138332, 0.7928453151834262, -0.5293630204730725],
+    [0.3032563251545852, 0.8032586659119972, -0.5126510673850335],
+];
+/// Only ranks 0/1 (slots 209 Ace, 210 Bogey) draw the `:OH` part. Its journal
+/// vertex colour uses the same ambient/diffuse constants but a *different
+/// effective light direction* (fit exactly from its unique FCE normal→colour
+/// pairs: 16 vids Ace, 5 vids Bogey; see rival_lighting_fit_lp.json).
+const RIVAL_OH_LIGHT_LOCAL: [[f64; 3]; 2] = [
+    [0.03936431085281048, 0.7423910519736571, -0.6681835125004125],
+    [0.4583728279964571, 0.7467086557000718, -0.48714094865451274],
+];
+/// `:ODL` is drawn only by Ace's near rule and is unlit white in the journal.
+/// `flags & 8` gives alpha 63 for the five near grid ranks (209..213); the two
+/// far ranks (214/215) keep alpha 255. Verified on all 3515 rival triangles:
+/// 209..213 = flags bit 8 exactly (0 exceptions); 214/215 = always 255.
+fn rival_vertex_color(rival_index: usize, part: &str, normal: glam::Vec3, flags: u32) -> u32 {
+    let ri = rival_index % RIVAL_LIGHT_AMBIENT.len();
+    if part == ":ODL" {
+        return 0xFFFF_FFFF;
+    }
+    let dir = if part == ":OH" && ri < RIVAL_OH_LIGHT_LOCAL.len() {
+        RIVAL_OH_LIGHT_LOCAL[ri]
+    } else {
+        RIVAL_SUN_LOCAL[ri]
+    };
+    let (nx, ny, nz) = (normal.x as f64, normal.y as f64, normal.z as f64);
+    let x = (nx * dir[0] + ny * dir[1] + nz * dir[2]).max(0.0);
+    let mut rgb = [0u8; 3];
+    for c in 0..3 {
+        let v = RIVAL_LIGHT_AMBIENT[ri][c] + RIVAL_LIGHT_DIFFUSE[ri][c] * x;
+        rgb[c] = v.round().clamp(0.0, 255.0) as u8;
+    }
+    let alpha: u32 = if rival_index < 5 && flags & 8 != 0 {
+        63
+    } else {
+        255
+    };
+    (alpha << 24) | ((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32
+}
+
 /// Build the drawable high-LOD body mesh of a rival from its original `car.fce`
 /// (same part / flag selection as `spawn_car`'s default path).  `texture_prefix`
 /// is the key prefix under which the caller uploaded the car's TGA pages, e.g.
 /// `rival0` → batches reference `rival0:0`.
 pub fn build_rival_mesh(
     car: &nfs4_assets::car::Car,
+    rival_index: usize,
     texture_prefix: &str,
     extra_parts: &[&str],
     two_sided: &mut Vec<bool>,
@@ -252,6 +345,10 @@ pub fn build_rival_mesh(
                 }
             })
             .unwrap_or(Vec3::ZERO);
+        let part_name = part_idx
+            .and_then(|pi| car.fce.parts.get(pi))
+            .map(|p| p.name.as_str())
+            .unwrap_or("");
         let base = mesh.vertices.len() as u32;
         for (k, &vi) in tri.v.iter().enumerate() {
             let vn = car
@@ -265,7 +362,8 @@ pub fn build_rival_mesh(
                 position: Vec3::from_array(car.fce.vertices[vi as usize]) + part_offset,
                 normal: vn,
                 uv: tri.uv[k],
-                color: 0xFFFF_FFFF,
+                // Round 322: journal per-vertex rival lighting (not white).
+                color: rival_vertex_color(rival_index, part_name, vn, tri.flags),
                 billboard: None,
                 unlit: false,
             });
@@ -482,6 +580,29 @@ mod tests {
                 assert!(!rival_part_drawn(n, ex), "{n} should not be drawn");
             }
         }
+    }
+
+    #[test]
+    fn rival_journal_lighting_formula() {
+        // Round 322: with its normal along the local sun (dot=1), Ace's body
+        // vertex gets a+b = (129,139,254); x=0 gives the ambient color.
+        let vec = |a: [f64; 3]| Vec3::new(a[0] as f32, a[1] as f32, a[2] as f32);
+        let sun0 = vec(RIVAL_SUN_LOCAL[0]);
+        let unit_sun0 = sun0 / sun0.dot(sun0); // dot(normal, direction) = 1
+        let lit = rival_vertex_color(0, ":HB", unit_sun0, 0);
+        assert_eq!(lit, 0xFF81_8B_FE);
+        let ambient = rival_vertex_color(0, ":HB", -unit_sun0, 0);
+        assert_eq!(ambient, 0xFF15_1741); // round(20.50,22.50,64.50) = (21,23,65)
+                                          // FCE flags bit 8 gives alpha 63 only for the five near grid ranks.
+        let near = rival_vertex_color(0, ":HB", unit_sun0, 8);
+        assert_eq!(near, 0x3F81_8B_FE);
+        let far = rival_vertex_color(5, ":HB", vec(RIVAL_SUN_LOCAL[5]), 8);
+        assert_eq!(far >> 24, 255);
+        // Ace's :ODL is unlit white; :OH uses its own fitted light direction.
+        assert_eq!(rival_vertex_color(0, ":ODL", Vec3::X, 0), 0xFFFF_FFFF);
+        let ohdir = vec(RIVAL_OH_LIGHT_LOCAL[1]);
+        let oh = rival_vertex_color(1, ":OH", ohdir / ohdir.dot(ohdir), 0);
+        assert_eq!(oh, 0xFF81_8B_FE);
     }
 
     #[test]

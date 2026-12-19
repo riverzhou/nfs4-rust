@@ -65,6 +65,7 @@ def main() -> int:
         if int(st.get("106", 0)) != 0: flags |= 2
         if int(st.get("21", 0)) != 0: flags |= 4
         if int(st.get("104", 0)) != 0: flags |= 8
+        if int(st.get("13", 0)) == 1: flags |= 16
         fv, fi = len(verts), len(indices)
         verts.extend(vs); indices.extend(idx)
         draws.append((tex_index[slot], fv, fi, len(vs), len(idx), flags, int(st.get("14", 255))))
@@ -84,6 +85,7 @@ def main() -> int:
     for f in tex_files:
         lines.append('    "%s",' % f)
     lines += ["];",
+              "/// state_flags: bit0 depth_test(key4) bit1 depth_write(key106) bit2 fog(key21) bit3 blend preset(key104) bit4 texture address repeat(key13==1).",
               "/// [texture_index (0=none), first_vertex, first_index, nv, ni, state_flags, fog_density_divisor]",
               "pub static DRAWS: [[u32; 7]; DRAW_COUNT] = ["]
     for t in draws:

@@ -1138,6 +1138,26 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_speed_extrapolation_factor_matches_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let want = [
+            0.0,
+            1.064_206_838_607_788,
+            1.002_817_153_930_664,
+            1.190_178_155_899_047_9,
+            0.618_000_447_750_091_6,
+            0.719_775_021_076_202_4,
+            1.190_178_155_899_047_9,
+            1.002_817_153_930_664,
+        ];
+        for (r, w) in racers.iter().zip(want) {
+            assert!((r["speed_extrapolation_factor"].as_f64().unwrap() - w).abs() < 1e-9);
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

@@ -1386,3 +1386,28 @@ per-racer 2、**varies 172**，unaligned 4 B）。两份 golden 再生并通过 
 refresh **269 artifacts / 7,390,827 B**（state +264 B）；余额 BIN
 `build/recon/agent_round351/racer_remaining_unknown.bin`（NFS4RUC2，17,024 B，
 SHA d5460945…），报告 `build/recon/agent_round351/stage1_progress_report.md`。
+
+## 阶段 1：Racer speed_extrapolation_factor（0x6B0，Round 352）
+
+从 Round351 后 Racer 剩余 UNKNOWN 的 0x5D0..0x7F8 段落 **1 个 f32 = 4 B/racer**，
+**inferred**：
+
+- `0x6B0 speed_extrapolation_factor f32`：`sub_4123A0` line124 在 default AI
+  分支写 `*(float*)(a1+1712)=(*(float*)(*(DWORD*)(a1+1140)+384)+dbl_591898)*dbl_5918A0`
+  （spec power limit 加常量后乘常量）；reader `sub_411230` lines 26-33 取
+  `v7=*(float*)(a1+1712)`，当 `v7>1.0` 且 target speed `v6>67.0545` 时做
+  `target=(v6-67.0545)*v7+67.0545` 外推。即 0x6B0 是 AI speed_target 超出
+  67.0545 基础 cap 时的外推因子。pairfinal 8 racers
+  `[0,1.0642068,1.0028172,1.1901782,0.6180004,0.7197750,1.1901782,1.0028172]`
+  （racer0=0 player path；其余随 AI 状态/spec 变化）；name best reading（inferred），
+  writer/reader/公式精确。
+
+覆盖变化：Racer fields 121→**122**，covered 648→**652 B/racer**，unknown
+2124→**2120 B/racer（76.48%）**，gaps **26→27**（0x5D0..0x7F8 被切成
+0x5D0..0x6B0 224 B 与 0x6B4..0x7F8 324 B），aligned words 530→**529**
+（zero 345、constant-nonzero 11、per-racer 2、**varies 171**，unaligned 4 B）。
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **47 passed**；
+新增 `tools/memory_recon/test_racer_speed_extrapolation_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,391,273 B**（state +446 B）；余额 BIN
+`build/recon/agent_round352/racer_remaining_unknown.bin`（NFS4RUC2，16,992 B，
+SHA 8ab6099b…），报告 `build/recon/agent_round352/stage1_progress_report.md`。

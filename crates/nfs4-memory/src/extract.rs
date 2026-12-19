@@ -93,6 +93,10 @@ fn decode_field(bytes: &[u8], offset: usize, ty: FieldType) -> Value {
     match ty {
         FieldType::U8 => json!(bytes[offset]),
         FieldType::I8 => json!(bytes[offset] as i8),
+        FieldType::U16 => {
+            let b: [u8; 2] = bytes[offset..offset + 2].try_into().unwrap();
+            json!(u16::from_le_bytes(b))
+        }
         FieldType::U32 => {
             let b: [u8; 4] = bytes[offset..offset + 4].try_into().unwrap();
             json!(u32::from_le_bytes(b))

@@ -864,6 +864,68 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_wheel_contacts_and_road_flags_match_dump() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let r0 = &racers[0];
+        let want = [
+            (
+                "wheel_contact_position_0",
+                [
+                    -78.472_938_537_597_66,
+                    7.382_443_428_039_551,
+                    64.508_850_097_656_25,
+                ],
+            ),
+            (
+                "wheel_contact_position_1",
+                [
+                    -79.645_515_441_894_53,
+                    7.382_444_381_713_867,
+                    62.888_641_357_421_875,
+                ],
+            ),
+            (
+                "wheel_contact_position_2",
+                [
+                    -82.065_177_917_480_47,
+                    7.946_236_610_412_598,
+                    67.108_627_319_335_94,
+                ],
+            ),
+            (
+                "wheel_contact_position_3",
+                [
+                    -83.237_754_821_777_34,
+                    7.946_237_564_086_914,
+                    65.488_418_579_101_56,
+                ],
+            ),
+        ];
+        for (key, vec) in want {
+            let got = r0[key].as_array().unwrap();
+            assert_eq!(got.len(), 3, "{key}");
+            for (i, w) in vec.iter().enumerate() {
+                assert!((got[i].as_f64().unwrap() - *w).abs() < 1e-7, "{key}[{i}]");
+            }
+        }
+        for r in &racers {
+            for i in 0..4 {
+                assert_eq!(
+                    r[&format!("wheel_contact_position_{i}")]
+                        .as_array()
+                        .unwrap()
+                        .len(),
+                    3
+                );
+            }
+            assert_eq!(r["road_node_changed_flag"].as_u64(), Some(0));
+            assert_eq!(r["road_polygon_changed_flag"].as_u64(), Some(0));
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

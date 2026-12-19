@@ -4363,3 +4363,38 @@ active/armed；Round16/130起继续自动推进。
   0x505970..0x580620)→**+31 verified/+48 partial**；inventory **3825 verified/1793
   untouched/751 out_of_scope**；纯partial1058；`cargo test --workspace` **3095 passed**；
   本轮新模块48个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。
+
+## Round 339：Racer wheel_contact_position/flags；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：Racer wheel_contact_position_0..3 inferred + channel flags verified
+
+- 4个 wheel_contact_position_0..3 f32x3 @0x16C/0x178/0x184/0x190 标 **inferred**：
+  writer sub_4F4D90（repo survey WheelContactPoints）由sub_4F63D0←4F64E0调；
+  用handling frame0x148/154/160+body extents0x90/94/98+front/rear centre±lateral
+  写v69[91/94/97/100]；pairfinal racer0=(-78.47294,7.38244,64.50885)/
+  (-79.64552,7.38244,62.88864)/(-82.06518,7.94624,67.10863)/(-83.23775,7.94624,65.48842)；
+  附近/碰撞路径仍无直接reader故诚实inferred。
+- 另2字段 **verified**：road_node_changed_flag u16@0x140、road_polygon_changed_flag
+  u16@0x142：sub_439FE0 hit path node改变置a2+72=1、polygon index ptr a2+64改变置
+  a2+74=1，cache fast path清0；readers sub_44E150:27/4F4310:21；pairfinal8 flags=0。
+  为落u16，memory symbols.rs FieldType加U16(size2)+extract.rs little-endian u16解码。
+- fields88→94，covered488→540/2772B(19.48%)，unknown2284→2232B/racer(80.52%)，
+  total17856；gaps23→22（0x140..144填完，0x16C..1E8缩0x19C..1E8）；aligned570→557
+  (346全0/17恒定非0/10 per-racer/184变)+4B unaligned；memory34；9文件20 tests OK；
+  extract269 artifacts/7,382,451B；dump_state --check OK。
+
+### 2. Round339最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 9文件20 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-338：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。
+- 阶段2：batch24034funcs5verified/29partial(15tests;EA0x579560..0x589810),
+  24138/36/2(25tests)→**+41 verified/+31 partial**；inventory **3866 verified/1752
+  untouched/751 out_of_scope**；纯partial1089；`cargo test --workspace` **3136 passed**；
+  本轮新模块40个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。

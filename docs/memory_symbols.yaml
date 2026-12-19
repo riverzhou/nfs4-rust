@@ -716,6 +716,48 @@ layouts:
         confidence: verified
         evidence: "sub_439FE0 sets a2+76=0 on a polygon hit, and on a miss writes a2+76=sub_439F10(query point, *a2); sub_439F10 returns 2 or 8 from a VRoad side test (recorded road off-road fallback codes); readers sub_4F3BF0 (a1[81]==0 required for last_road_position) and sub_4F3E40 (v8[19]!=0 means invalid road); pairfinal racer0=0 (hit); all 5 dumps x 8 racers observed 0 (no miss sample), but the writer's 2/8 return paths are explicit"
 
+      - name: road_node_changed_flag
+        offset: 0x140
+        type: u16
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path: if *(DWORD*)a2 != v28 then *(_WORD*)(a2+72)=1, where v28=sub_439D60(query point,block index) and old a2+0 is road_node; the cached-polygon fast path (a2+64 !=0) sets WORD a2+72 and a2+74 to 0 before returning 1; reader sub_44E150:27 loops dword_661A88 racers and when *(WORD*)(v5+320)!=0 calls sub_44DEF0 then compares racer+508 before/after and sub_44E0D0; pairfinal racer0 word=0"
+
+      - name: road_polygon_changed_flag
+        offset: 0x142
+        type: u16
+        phase: race
+        confidence: verified
+        evidence: "sub_439FE0 hit path: when *(u16**)(a2+64) != v23 it sets *(_WORD*)(a2+74)=1 and stores the new polygon index table at a2+64; cached fast path clears both WORD flags at a2+72/+74; reader sub_4F4310:21 tests *(WORD*)(racer+322)!=0 and then calls sub_4F3D60 to refresh road_frame origin (0xC8) / heading (0xD4) / frame basis; pairfinal racer0 word=0"
+
+      - name: wheel_contact_position_0
+        offset: 0x16C
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_4F4D90 (docs/research/repo-survey-nfs4.md:682 names 0x004F4D90 WheelContactPoints) is called by sub_4F63D0 from sub_4F64E0/velocity_update_function; it computes a body/contact frame from the handling-frame rows at 0x148/0x154/0x160 and the body extents at 0x90/0x94/0x98 (v69+82.., v69+88.., v69+44.. plus body-extent scalars), then writes four f32x3 points at v69[91]=+0x16C (this), [94]=+0x178, [97]=+0x184, [100]=+0x190 as combinations of front/rear centre +- lateral vector; pairfinal racer0=(-78.47294,7.38244,64.50885). Confidence inferred: writer/function name/geometry are direct, but no direct reader of these four stored points was found in re/decompiled/all (sub_4F4D90's return is the last-written v68, caller ignores it)."
+
+      - name: wheel_contact_position_1
+        offset: 0x178
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "same writer sub_4F4D90: second of four wheel contact points at v69[94]=+0x178 (front-centre + lateral vector in writer order; docs/research/repo-survey-nfs4.md says WheelContactPoints uses wheel order FL,FR,RR,RL); pairfinal racer0=(-79.6455154,7.3824444,62.8886414); no direct reader found, confidence inferred"
+
+      - name: wheel_contact_position_2
+        offset: 0x184
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "same writer sub_4F4D90: third of four wheel contact points at v69[97]=+0x184 (rear-centre - lateral vector in writer order); pairfinal racer0=(-82.06518,7.9462366,67.10863); no direct reader found, confidence inferred"
+
+      - name: wheel_contact_position_3
+        offset: 0x190
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "same writer sub_4F4D90: fourth of four wheel contact points at v69[100]=+0x190 (rear-centre + lateral vector in writer order); pairfinal racer0=(-83.23775,7.9462376,65.48842); no direct reader found, confidence inferred"
+
       - name: grid_slot
         offset: 0x1E8
         type: u32

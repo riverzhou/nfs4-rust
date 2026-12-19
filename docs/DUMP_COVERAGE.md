@@ -1024,3 +1024,36 @@ Round337 后从 Racer 0xFC..0x148 UNKNOWN 簇落 **12 个字段 = 72 B/racer**�
 refresh **269 artifacts / 7,377,435 B**（state +5981 B）；余额 BIN
 `build/recon/agent_round338/racer_remaining_unknown.bin`（NFS4RUC2，18,304 B，
 SHA c8942a10…），报告 `build/recon/agent_round338/stage1_progress_report.md`。
+
+## 阶段 1：Racer wheel contact positions（inferred）+ QueryRoad word flags（Round 339）
+
+Round338 后 Racer 剩余 UNKNOWN 中落 **6 字段 = 52 B/racer**：
+
+- `0x16C/0x178/0x184/0x190 wheel_contact_position_0..3 f32x3`（**inferred**，共48 B）：
+  `sub_4F4D90`（docs/research/repo-survey-nfs4.md:682 名 `WheelContactPoints`；
+  由 `sub_4F63D0` 从 `sub_4F64E0/velocity_update_function` 调）用 handling frame
+  (`0x148/0x154/0x160` rows)、body extents (`0x90/0x94/0x98`) 及 0x44/0x4A 等
+  方向构造四个接触点，按 writer 顺序写 v69[91]=+0x16C、[94]=+0x178、
+  [97]=+0x184、[100]=+0x190（front/rear center ± lateral vector 的四组合）。
+  pairfinal racer0 = (-78.47294,7.38244,64.50885)、(-79.64552,7.38244,62.88864)、
+  (-82.06518,7.94624,67.10863)、(-83.23775,7.94624,65.48842)。**writer/几何直接，但
+  在 re/decompiled/all 中未找到这四个存储点的直接 reader（sub_4F4D90 return 被
+  caller 忽略），因此 confidence 标 inferred**。
+- `0x140 road_node_changed_flag u16`、`0x142 road_polygon_changed_flag u16`（4 B）：
+  `sub_439FE0` QueryRoad hit path 在 road_node (`*(DWORD*)a2`) 改变时置 a2+72=1，
+  在 polygon index-table pointer `a2+64` 改变时置 a2+74=1；cached fast path 清零
+  两 word。readers：`sub_44E150:27` 当 `*(WORD*)(v5+320)!=0` 调 sub_44DEF0 并比较
+  racer+508；`sub_4F4310:21` 当 `*(WORD*)(racer+322)!=0` 调 sub_4F3D60 刷新
+  road_frame。pairfinal 全部 8 racers 两 word=0。为落该 u16 字段，本轮在
+  `crates/nfs4-memory/src/symbols.rs` 的 FieldType 加 `U16`（size2），并在
+  `extract.rs::decode_field` 加 little-endian u16 解码（crate 内建，没有 engine改动）。
+
+覆盖变化：Racer fields 88→**94**，covered 488→**540 B/racer**，unknown
+2284→**2232 B/racer（80.52%）**，gaps 23→**22**（0x140..0x144 全填；0x16C..0x1E8
+缩成 0x19C..0x1E8 76 B），aligned words 570→**557**（zero 346、constant-nonzero 17、
+per-racer 10、**varies 184**，unaligned 4 B）。两份 golden 再生并通过 `--check`；
+`cargo test -p nfs4-memory` **34 passed**；新增
+`tools/memory_recon/test_racer_wheel_contacts_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,382,451 B**（state +5016 B）；余额 BIN
+`build/recon/agent_round339/racer_remaining_unknown.bin`（NFS4RUC2，17,888 B，
+SHA 79ee6de6…），报告 `build/recon/agent_round339/stage1_progress_report.md`。

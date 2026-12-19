@@ -2030,3 +2030,10 @@ python tools/memory_recon/rvx_compare.py \
 
 该报告只用于阶段 4 的 draw/几何级定位：先修覆盖缺 43 点与最浅 z 不一致，再谈
 最终 Vulkan present 图对比；没有任何像素调参。
+
+- stage4复核（Round143）：对内存相机+retail depth 基线的 engine_only16(y=385.71) 做
+  场景三角形 barycentric 边界容差检查：仅4/16点有任意 scene bbox 候选，最佳
+  min(w0,w1,w2) 分别为−0.578460、−1.175478、−1.240445、−0.436420，全部远小于
+  0；其余12点没有任何 scene 三角形 bbox 覆盖。→这16点不是浮点/边界包含误差
+  （放宽w>=−1e−4仍为0），是 retail 顶层确实只到sky/hud而engine确实有MU11场景
+  三角形；仍需真实chunk7可见性/原版规则或实际Vulkan帧闭环。

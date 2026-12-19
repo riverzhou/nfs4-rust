@@ -976,6 +976,9 @@
 | `sub_54B360` | a1项：result=(src>>16)+i16(low)；out=(float)result；返回最后result | `retail_state_ops52.rs::sub_54b360` + 同上测试 | src[0x10002,0x20004]→out[3.0,6.0],ret6 | verified |
 | `sub_54E660` | a1非0且窗口匹配：v6=(HIWORD(a5)&0x7F)可经map；v6非42/54→keys[v6]=0；42/54→两flag=0；返回0 | `retail_state_ops52.rs::sub_54e660` + 同上测试 | key5→keys5=0；key42→a=b=0；窗口不匹配不写；map3=42→flag0 | verified |
 | `sub_54753E` | 写6个dword：a1−231928234；base=a1−2010044695；base+1039382086/+2127666611/+369367188；a1+1876900708并返回 | `retail_state_ops52.rs::sub_54753e` + `constant_derivations_match_decompile` | a1=1e9逐项u32 wrapping相等，ret=out5 | verified |
+| `sub_445380` | 写16个字体/UTF全局dword常量并返回1063172178 | `retail_state_ops53.rs::sub_445380` + `font_constants_and_slack_update_match_decompile` | idx0=1065353216,idx1=−1121724662u32,idx4=1.0bits,idx6=700,idx7=175,idx11=1063172178,idx15=1092616192,ret1063172178 | verified |
+| `sub_56190C` | flag30&8==0且byte22==48：left=field4−field32−field36−v1..v4；left>0→field36=field4−field32−v1..v4；返回field36 | `retail_state_ops53.rs::sub_56190c` + 同上测试 | (0,48,100,10,20,5×4)→70；flag8/byte49/left负→保持20/20/80 | verified |
+| `sub_5605D0` | a2次stride3：读p−1..p+2的u32>>8，写回p,p+1与高字到p+2（恒等）；返回最后高字 | `retail_state_ops53.rs::sub_5605d0` + `three_byte_stepping_helper_matches_decompile` | [AA,11..77] start1,a2=2→ret0x66且缓冲不变；1..6→ret6不变 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

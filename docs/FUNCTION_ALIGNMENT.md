@@ -1115,6 +1115,9 @@
 | `sub_580780` | a1/a2/a3为0分别默认640/480/16；写3930=a3,3928=a1,3948=a1−g3940,392c=a2,394c=a2−g3944；若g3908==0返回sub56AD80结果（参数化）否则返回g3944 | `retail_state_ops95.rs::sub_580780` + `window_defaults_and_size_cache_match_decompile` | 全0/g3940=100,g3944=50,g3908=1/尾结果999→state(16,640,540,480,430),ret50；800/600/32/g3908=0→state(32,800,700,600,550),ret999 | verified |
 | `sub_560DE0` | dword9EED34非空→nfree并清空；dword9EED38非空→nfree并清空；返回最后free结果（参数化）；两空原值不定，模型返回0 | `retail_state_ops96.rs::sub_560de0` + `allocation_release_helpers_match_decompile` | (Some11,Some22)/free7→(None,None),ret7；(Some11,None)→(None,None),ret7；(None,Some22)→(None,None),ret7 | verified（两空返回值未定义不建模） |
 | `sub_56983C` | dword5C6CE0非空→nfree并清空，返回free结果；空时原返回值不定，模型返回0 | `retail_state_ops96.rs::sub_56983c` + 同上测试 | Some99/free7→None,ret7；None→None,ret0 | verified（空值返回值未定义不建模） |
+| `sub_552010` | off_5C4454非空→返回回调结果（参数化）否则0 | `retail_state_ops97.rs::sub_552010` + `optional_callbacks_and_mode_dispatch_match_decompile` | 存在/42→42；不存在→0 | verified |
+| `sub_5572B0` | v1=*(a1+12)；v1存在且*(v1+56)非空→返回回调结果否则0 | `retail_state_ops97.rs::sub_5572b0` + 同上测试 | (true,true,55)→55；(true,false)→0；(false,true)→0 | verified |
+| `sub_57CB00` | byte(16*a1+5)==3→调用dword_9E6DB0(a1,a3)，否则sub_586AB0(a2)；返回0；记录(kind,args) | `retail_state_ops97.rs::sub_57cb00` + 同上测试 | mode3→call[1,5,9]；否则→call[2,7,0]；ret0 | verified |
 | `sub_47A070` | stride28 key=byte index；写三数组[28*idx]=a2+4/8/12；返回第三值 | `retail_state_ops21.rs::sub_47a070` + `frame_store_table_word_and_default_select_match_decompile` | idx2→[56]=(11,22,33),ret33；[0]不变 | verified |
 | `sub_4BA960` | byte89!=0→word14=table926e[idx],word12=table9258[idx]，idx=field90>>16 | `retail_state_ops21.rs::sub_4ba960` + 同上测试 | byte89=0→(0,0)；1/idx2→(30,60) | verified |
 | `sub_4C19C0` | 复制6默认，取idx写入7C3C10并返回 | `retail_state_ops21.rs::sub_4c19c0` + 同上测试 | defaults[5..10] idx3→8并写回 | verified |

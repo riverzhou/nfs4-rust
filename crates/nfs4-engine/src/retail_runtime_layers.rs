@@ -492,6 +492,11 @@ pub fn build_rival_mesh(
             });
         }
     }
+    // Round335: emitted triangles not in the journal main draw order are
+    // journal-206-only (e.g. OH tri1568 flags18): they must stay in mesh206
+    // additive but be removed from the main opaque/alpha63 pass, otherwise the
+    // extra nearer main triangle occludes the journal top (worst pixel2446,1037).
+    let mut extra_main_bases: Vec<u32> = Vec::new();
     // Round 325: journal rival main draws are NOT in FCE triangle-index order
     // (e.g. draw6504 alpha63 FCE374 is drawn at journal rank351, after its
     // background opaque FCE675 draw6199 at rank50).  The old engine loop drew
@@ -552,6 +557,7 @@ pub fn build_rival_mesh(
                     if !seen[ti] {
                         seen[ti] = true;
                         seq.push(ti);
+                        extra_main_bases.push(base_of[ti]);
                     }
                 }
                 if seq.len() != ntri {
@@ -587,6 +593,20 @@ pub fn build_rival_mesh(
     // Slot 206 subset: same vertex buffer (so the already-uploaded main RVX
     // index stream can be reused at draw time), but only flags&1==0 triangles.
     let mut mesh206 = mesh.clone();
+    // Drop journal-206-only extra triangles from the main pass only: collapse
+    // their main-mesh vertices to the first corner (zero area). mesh206 was
+    // cloned above and keeps the real geometry/additive pass.
+    for base in extra_main_bases {
+        let b = base as usize;
+        if let Some(p0) = mesh.vertices.get(b).map(|v| v.position) {
+            if let Some(v) = mesh.vertices.get_mut(b + 1) {
+                v.position = p0;
+            }
+            if let Some(v) = mesh.vertices.get_mut(b + 2) {
+                v.position = p0;
+            }
+        }
+    }
     let mut g = 0usize;
     for b in &mut mesh206.batches {
         let mut kept = Vec::with_capacity(b.indices.len());

@@ -696,6 +696,36 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_racer_last_road_position_is_snapshot_of_position() {
+        let state = golden();
+        let racers = state.instance_objects("racers");
+        assert_eq!(racers.len(), 8);
+        let r0 = &racers[0];
+        let snapshot = r0["last_road_position"].as_array().unwrap();
+        let want = [
+            -80.791_069_030_761_72,
+            8.288_383_483_886_719,
+            64.952_117_919_921_88,
+        ];
+        for (i, w) in want.iter().enumerate() {
+            assert!(
+                (snapshot[i].as_f64().unwrap() - *w).abs() < 1e-9,
+                "index {i}"
+            );
+        }
+        let position = r0["position"].as_array().unwrap();
+        assert_eq!(position.len(), 3);
+        for r in &racers {
+            let snap = r["last_road_position"].as_array().unwrap();
+            let pos = r["position"].as_array().unwrap();
+            assert_eq!(snap.len(), 3);
+            assert_eq!(pos.len(), 3);
+            // pairfinal is moving: the saved road position lags the live position.
+            assert!((snap[0].as_f64().unwrap() - pos[0].as_f64().unwrap()).abs() > 1e-6);
+        }
+    }
+
+    #[test]
     fn pairfinal_racer_info_matches_names_car_ids_and_extents() {
         let state = golden();
         let infos = state.instance_objects("racer_info");

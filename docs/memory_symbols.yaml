@@ -506,6 +506,13 @@ layouts:
         confidence: verified
         evidence: "same 3x3 handling frame: sub_4F4C00 copies racer+0x4C..+0x58 (forward) into +0x160..+0x16C in the a4>0.9f branch, or builds it via sub_547030 in the other branches; reader sub_501860:261-269/294-331 multiplies its vectors by this row; sub_4F4D90 reads +0x160 as the wheel-contact forward basis; pairfinal racer0=(0.80363333,-0.12612814,-0.58160573)"
 
+      - name: last_road_position
+        offset: 0xE4
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_4F3BF0 (called from sub_4F4310 road_zone_update_function) copies the current position float[2..4] (+0x08/+0x0C/+0x10) to float[57..59] (+0xE4/+0xE8/+0xEC) when the road query succeeds and the surface (*(a1[79]+8)&0x1F) is neither 0 nor 14 (also requires a1[78]!=0, a1[81]==0); sub_4F4590:47-49 initializes the same snapshot from position; reader sub_4F3E40 (called by collision_reaction sub_45E2B0) re-queries the road at current +0x08 and, when it is invalid (v8[16]==0 or surface 0/14 or v8[19]!=0), copies +0xE4/+0xE8/+0xEC back to position +0x08/+0x0C/+0x10 and zeroes velocity x/z (+0x14/+0x1C); pairfinal racer0=(-80.7911,8.2884,64.9521) vs current position (-80.7891,8.2881,64.9507), gstate static frames are exactly equal, inputlive snapshots lag the moving position"
+
       - name: road_node
         offset: 0xF8
         type: u32

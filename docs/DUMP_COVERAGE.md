@@ -879,3 +879,27 @@ SHA 41c99538…），报告 `build/recon/agent_round333/stage1_progress_report.m
   extraction refresh **269 artifacts / 7,364,043 B**（state +3203 B）；余额 BIN
   `build/recon/agent_round334/racer_remaining_unknown.bin`（NFS4RUC2，19,528 B，
   SHA 667cbf25…），报告 `build/recon/agent_round334/stage1_progress_report.md`。
+
+## 阶段 1：Racer last_road_position（0xE4..0xEC，Round 335）
+
+从 Round334 后 Racer 剩余 UNKNOWN 的 0xD8..0xF8 动态簇中落 **1 个 f32x3
+（12 B/racer）**，标 **verified**：
+
+- `0xE4 last_road_position`：`sub_4F3BF0`（由 `sub_4F4310`
+  road_zone_update_function 调用）在 road query 成功、surface（`*(a1[79]+8)&0x1F`）
+  非 0/14（且 a1[78]!=0、a1[81]==0）时，把当前 position
+  float[2..4]（+0x08/+0x0C/+0x10）复制到 float[57..59]
+  （+0xE4/+0xE8/+0xEC）；`sub_4F4590:47-49` 初始化时也写同一快照。
+- Reader：`sub_4F3E40`（`collision_reaction` sub_45E2B0 调用）重新在当前位置做
+  `sub_439FE0` road query；当结果无效（v8[16]==0 或 surface 0/14 或 v8[19]!=0）时，
+  把 +0xE4/+0xE8/+0xEC 复制回 position +0x08/+0x0C/+0x10，并清 velocity x/z
+  （+0x14/+0x1C）。pairfinal racer0 快照=(-80.7911,8.2884,64.9521) 相对 live
+  position (-80.7891,8.2881,64.9507) 稍有滞后；gstate 静态帧 8/8 与 position 完全相等。
+- 覆盖变化：Racer fields 59→**60**，covered 335→**347 B/racer**，unknown
+  2437→**2425 B/racer（87.48%）**，gaps 22→**23**，aligned words 609→**606**
+  （zero 347、constant-nonzero 18、per-racer 10、varies 231，另 1 B unaligned）。
+  两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **30 passed**；
+  新增 `tools/memory_recon/test_racer_last_road_position_fields.py` 3 tests OK；
+  extraction refresh **269 artifacts / 7,365,094 B**（state +1051 B）；余额 BIN
+  `build/recon/agent_round335/racer_remaining_unknown.bin`（NFS4RUC2，19,432 B，
+  SHA 6dc7b400…），报告 `build/recon/agent_round335/stage1_progress_report.md`。

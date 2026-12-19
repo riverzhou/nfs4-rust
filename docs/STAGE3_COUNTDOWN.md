@@ -4180,3 +4180,57 @@ active/armed；Round16/130起继续自动推进。
   inventory **3691 verified/1927 untouched/751 out_of_scope**；纯partial884；
   `cargo test --workspace` **2862 passed**；本轮新模块69个数值测试(+memory1)；
   engine/assets/memory/gfx clippy无hard error。
+
+## Round 335：rival journal-206-only extra main tri移除；Racer last_road_position；present MAE 0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. rival HB alpha63 worst：journal-206-only :OH tri误留在main pass
+
+- journal layers at(2446,1037)：top6515 HB flags1134 alpha63 z.94027 +2066900 same z
+  + SN5A draw1290 z.97542 + sky。engine extra near z.93614 slot209 main tri
+  color0xff151741 = FCE :OH tri1568 flags18（bit0=0→journal206-only）；因整OH part
+  都emit进main而journal main只32/46 OH；tri1568 additive-only遮住6515（E17 vs O65）。
+- 修runtime_layers `build_rival_mesh`：克隆mesh206保留完整geometry/additive后，
+  将extra_main_bases（journal main order未收的206-only tris）在main mesh顶点
+  collapse成zero-area（仅main）；worst occluder消失 E[74,73,104]/O[65,64,83]；
+  slot209 .345→.337；present MAE.006026194→**.005979295**，diff57,516(.693432%)，
+  PSNR61.494504，max65。
+
+### 2. 阶段1：Racer last_road_position @0xE4..0xEC f32x3 verified
+
+- writer sub_4F3BF0（sub_4F4310调）在road query成功、surface非0/14时
+  a1[57..59]=a1[2..4]；sub_4F4590:47-49初始化同写。reader sub_4F3E40（collision_reaction
+  sub_45E2B0调）road query invalid时copy回position+8..10并清velocity.x/z；
+  gstate静态8/8=position，pairfinal snapshot≈live(-80.79,8.288,64.95)。
+- fields59→60，covered335→347/2772B(12.52%)，unknown2437→2425B/racer(87.48%)，
+  total19400；gaps23；aligned609→606（347全0/18恒定非0/10 per-racer/231变）+1
+  unaligned；new test_racer_last_road_position_fields.py；memory30；12 tests OK；
+  extract269 artifacts/7,365,094B；dump_state --check OK。
+
+### 3. Round335负结果
+
+- IGAT tex113：362px、MAE6.587、diff237；alpha0 172px E≈O(+1.7) 但121diff MAE5.5、
+  alpha1内区119px E暗5–7、分数边暗2–11；SKIP_TEX IGAT global变坏.0064258/slot113
+  背景B−O MAE13.68；worst(1770,921) E[71,73,92]/O[100,105,135]/skipB[119,127,162]
+  →oracle在背景和engine之间；journal层GRB1→RN05→RN11/14→GRB1→IGAT（z.994006、
+  UV.643/.733；UV列41alpha0/列42alpha255边界 bilinear x40.65 alpha0）→混下层
+  RN05/RN11/GRB1合成，非单阈值/状态/UV/wrap/depth错→UNKNOWN。
+- p4-hud在pairfinal.full.bin mmap搜journal main HUD raw32B Rvx：221/221 main draws
+  找到，连续heap顶点流0x1003fc00..0x1004d180严格draw顺序6989..7209，209/221
+  bit-exact，余12预期同序列地址少量字节差；5.5MB private RW无index/descriptor/refs，
+  仅transient顶点副本；无原始layout/模板源表→snapshot仍partial。
+
+### 4. Round335最终门禁/present/阶段2
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 5文件12 OK。
+- **present report-only final**（target PASS后一次；未选参）：RGB
+  **MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、PSNR61.494504dB、
+  alpha-only0**。R332/333/3340.006026194/.693721%/61.344909。
+- 阶段2：batch23243funcs18verified/25partial(35tests;EA0x517C50..0x57FD40),
+  23333/23/10(24tests)→**+41 verified/+35 partial**；inventory **3732 verified/1886
+  untouched/751 out_of_scope**；纯partial919；`cargo test --workspace` **2922 passed**；
+  本轮新模块59个数值测试(+memory1)；engine/assets/memory/gfx clippy无hard error。

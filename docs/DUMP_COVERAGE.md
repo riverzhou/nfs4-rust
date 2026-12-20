@@ -1854,3 +1854,19 @@ position_change_hold_flag）；extraction refresh **269 artifacts / 7,426,648 B*
 `build/recon/agent_round368/quantify_camera_pose_coverage.py` →
 `camera_pose_coverage.json`（SHA 2516ef19…），报告
 `build/recon/agent_round368/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose 余 28 B 静态审计负结论（Round 369）
+
+对 CameraPose 当前剩余 4 gaps（0x10..0x14 4 B、0xDC..0xE0 4 B、0xFC..0x104 8 B、
+0x158..0x164 12 B）做了补齐的静态 reader 搜索：
+
+- 在全部引用 camera slot 表 `dword_661950` 的 35 个函数的 decompiled 文本中，
+  搜索这些 offset 及其 DWORD 索引（4/55/63/64/86/87/88），没有找到新的实际
+  reader；命中仅为 `sub_43CBA0` per-kind init（0xFC/0x100 写0.25/0.2常量等）
+  或其它 struct 同名 offset。
+- 结论：这 28 B 仅见 kind switch 初始化/构造清零，周边无 pointer-index reader；
+  没有足够证据命名，保持 UNKNOWN（不硬猜/不把未证量当padding）。
+- CameraPose 保持 fields **61** / covered **372 B（93.00%）** / unknown **28 B** /
+  gaps **4**；Racer 保持 fields190 / covered1004 / unknown1768 / gaps27。
+- 本轮未改 YAML/golden/bridge/extraction；报告
+  `build/recon/agent_round369/stage1_progress_report.md`。

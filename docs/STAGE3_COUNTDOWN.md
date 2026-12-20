@@ -5591,3 +5591,43 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-367：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 369：CameraPose余28B负审计；六路upgrade48-53净+223 verified（诚实回退19条简化模型）
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：CameraPose余28B静态审计负结果（无新字段）
+
+- 对全部引用camera slot表dword_661950的decompiled函数（0043A650..00539F80约35个）搜索
+  剩余offset literal及DWORD/float索引（[4]/[55]/[63]/[64]/[86]/[87]/[88]），无新实际
+  reader；命中仅sub_43CBA0 per-kind init常量/构造清零或别的struct同名offset。
+- 只剩init/write-only证据，不硬猜；仅docs/DUMP_COVERAGE.md追加负结论段（无YAML/golden/
+  bridge/extraction改动）。保持CameraPose fields61，covered372/400B(93.00%)，unknown28，
+  gaps4（0x10..14 4B、0xDC..E0 4B、0xFC..104 8B、0x158..164 12B）；Racer fields190/
+  covered1004B/unknown1768B未动。
+
+### 2. 阶段2：6路等量分位upgrade48-53（1+6=7子代理）
+
+- upgrade48 `0x4010E0..0x45B200`：snippet33条/12 tests；14条简化模型（部分队列/矩阵/阈值/
+  bank表假设）经代理披露后恢复partial → 净 **19 verified**。
+- upgrade49 `0x45B4C0..0x4B9540`：45条/41 tests。
+- upgrade50 `0x4B9DF0..0x4F77E0`：35条/33 tests（6条以已验证helper闭包建模，子函数
+  54B9E0/454100/4F04A0等均已verified，保留）。
+- upgrade51 `0x4F8610..0x51A9D0`：45条/45 tests。
+- upgrade52 `0x51C6D0..0x554150`：45行/15 tests；5条近似推导（投影排列/角点映射/位组合）
+  经代理披露后恢复partial → 净 **40 verified**。
+- upgrade53 `0x5548A0..0x588CE0`：39条/37 tests（余6，未硬标）。
+- 合计snippet242行verified，诚实回退19条，净 **+223**；inventory **5569 verified /
+  49 untouched / 751 out_of_scope**；纯partial **47**；`cargo test --workspace`
+  **5042 passed**；本轮新测试183；upgrade48 sub405A00的`dir*0`占位已加
+  allow(clippy::erasing_op)并注释（该行已回退partial），engine/gfx clippy rc0。
+
+### 3. Round369最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 33文件69 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-368：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

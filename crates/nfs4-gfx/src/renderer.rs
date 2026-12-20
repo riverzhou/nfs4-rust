@@ -4194,6 +4194,11 @@ impl Renderer {
                     let phase = match self.render_pass_phase { RenderPassPhase::Closed => 0u8, RenderPassPhase::Main => 1, RenderPassPhase::Overlay(n) => 2u8.saturating_add(n), RenderPassPhase::Composite => 255 };
                     let _ = f.write_all(&[phase]);
                     if let Some(r) = self.scissor { let _ = f.write_all(&r.offset.x.to_le_bytes()); let _ = f.write_all(&r.offset.y.to_le_bytes()); let _ = f.write_all(&r.extent.width.to_le_bytes()); let _ = f.write_all(&r.extent.height.to_le_bytes()); let _ = f.write_all(&[1]); } else { let _ = f.write_all(&[0u8;17]); }
+                    // v3: actual bound viewport floats, texture id/dims, descriptor hash, phase/scissor still above.
+                    let arect = self.active_layer_rect();
+                    let _ = f.write_all(&(arect.offset.x as f32).to_bits().to_le_bytes()); let _ = f.write_all(&(arect.offset.y as f32).to_bits().to_le_bytes()); let _ = f.write_all(&(arect.extent.width as f32).to_bits().to_le_bytes()); let _ = f.write_all(&(arect.extent.height as f32).to_bits().to_le_bytes());
+                    let tinfo = &self.textures[tex_id.0 as usize]; let _ = f.write_all(&tex_id.0.to_le_bytes()); let _ = f.write_all(&tinfo.width.to_le_bytes()); let _ = f.write_all(&tinfo.height.to_le_bytes());
+                    let mut dh = std::collections::hash_map::DefaultHasher::new(); std::hash::Hash::hash(&format!("{:?}", tinfo.descriptor), &mut dh); let _ = f.write_all(&std::hash::Hasher::finish(&dh).to_le_bytes());
                     let _ = f.write_all(&bytes);
                 }
                 }

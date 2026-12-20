@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round414 FPCW027F visible raw lattice x/y/rhw 0ULP exact，z law788/788 exact；**Round415 exact raw端点接入clip/fan/UV原型残差max~1.21e-4px(~1ULP)非raw exact；发现sub4543D0/sub4584F0 double clipper公式候选；sub4CA190最终color/UV规则部分**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round414 FPCW027F raw lattice exact/z law；**Round416 sub_4543D0 double clipper→upper全69 ordered x/y/rhw/z raw0ULP exact；lower仅左边界4点1–2ULP；UV/color/spec未闭→无完整Rvx row未接mirror sky**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2081,3 +2081,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 415 本轮增量（2026-12-20）
 
 离线无新抓帧/无源码改动。p4-next用FPCW027F exact raw端点(round414)接入R409 S-H clip/fan/UV原型：upper ordered maxdx1.064e-4px/dy6.01e-6px/drhw2.705e-11/dz8.44e-9/du5.19e-8/dv6.93e-7；lower maxdx1.210e-4/dy6.89e-5/drhw2.705e-11/dz8.60e-9/du4.75e-7/dv2.30e-7；仍约1ULP非raw exact。找到更精确clipper候选sub_4543D0/sub_4584F0：double `t=(out-bound)/(out-in)`, `x=x1-(x1-x0)*t`等、边界bits dword680F68..74/nearfar680F8C+flt5B0830/34 depth remap，与weighted homogeneous lerp不等价，可能为残差源。p4-hud追到sub_4CA190最终写4×32B Rvx；color=a34..a37|0xFF000000(caller sub4CB3E0从dword7C84C8/CC/D0 palette取)；spec不覆写(projected spec0)；UV固定种子(0,0)(1,0)(1,1)(0,1)常量；journal clipped中间UV来自后续clip/raster；upper final颜色有非base palette中间色baba94等最终色/混合stage未完成；clipped UV/sub456C00/sub454E60未验证；z law R412已解但inserted点待。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round415/p4_hud/REPORT.md,final_field_analysis.json,p4_rival/REPORT.md,clip_residual.json。
+
+
+### Round 416 本轮增量（2026-12-20）
+
+离线无新抓帧/无源码改动。p4-next按sub_4543D0 screen-space double插值重写clipper：`t=(out_coord-bound)/(out_coord-in_coord)` double/FPCW53; coord=out−(out−in)*t; rhw=out_rhw−(out_rhw−in_rhw)*t;坐标设bound;每个新顶点存回f32；plane顺序xmin1380→xmax2245→ymin14→ymax311;R414 FPCW027F raw端点+R409顺序/root/fan。**upper rows1..15全部69 ordered vertices x/y/rhw/z均raw0ULP exact,包括所有clip插入交点**。lower69/69x,67/69y/rhw,69/69z；rows17..29全，rows30/31左边界4点：row30j0 x1380 exact,y43824aa6 vs43824aa4(+2ULP),row31j0/j3 rhw3a6a39e2 vs3a6a39e3(-1ULP),row31j5同row30j0 y差；z=.2f32*(1−rhw) upper+lower138/138 exact。**尚未闭合**：screen-linear UV maxdu/dv.031–.034不对（retail sub456C00真实UV插值未port）；raw颜色FFFFFFFF/spec0未移植最终palette/color/UV/spec。p4-hud颜色来源：runtime palette dword7C84C8/CC/D0=gstatecheck2 base sky palette;upper69 unique colors14仅5 palette exact其余9为clip插值中间色；lower69全ff667573 hardcoded,spec0；spec upper/lower全0；pano全white但19/42 spec garbage不可确定；UV sub4CA190固定种子，journal clipped UV来自clip插值。无完整Rvx row raw exact→未接mirror_vertices；总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round416/p4_rival/REPORT.md,clip_exact_audit.json,clip_retail_test.py;p4_hud/REPORT.md,final_colors.json。

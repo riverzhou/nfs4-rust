@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 517 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。R516 present-onEnter Stalker call/ret0事件负。R517 hardware watchpoint成功命中最终VB driver writer：vulkana RVA0x3C8DC store at0x3C8D8,ECX primary0xA1BA000,EAX0,ESI mirror0x1B2A8020;return0x519C34 in sub519BC0 calls _THRASH_drawquadmesh@12(4,&flt5BEFA8,&unk5BF128);stack5113E0→51C6D0→4F77E0→4F8040→453950→main4F7E68→580440→573700。同tick buffer/RDC verify PASS tick455 seq405 Frame1422。writer是driver copy非glyph-specific；下一步看上游/glyph offsets。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 518 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。hardware watch动态glyph 4 offsets命中3：draw500/507→vulkan RVA0x3D223 via sub456C00→drawtrifan@8;draw511→RVA0x3C965 via sub4D0C10→drawquad@16;draw514无hit。最终VB writer是dispatch loops；上游glyph geometry仍待追。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

@@ -5986,7 +5986,27 @@ impl Engine {
     /// Replace the demo scene with a real track loaded from the retail data.
     pub fn load_track(&mut self, data: &GameData, name: &str) -> Result<()> {
         self.track_data = Some(data.clone());
-        let assets = nfs4_assets::track::load(data, name)?;
+        let mut assets = nfs4_assets::track::load(data, name)?;
+        // Round564: debug-only sector allowed-set also removes procedural
+        // object-billboard batches whose source block is not in the captured
+        // retail 437770 traversal union. Only batches carrying block
+        // provenance are affected; unset env does nothing.
+        if let Ok(v) = std::env::var("NFS4_FRD_SECTOR_VISIBLE_SET") {
+            let low = v.trim().to_ascii_lowercase();
+            let allowed: Option<std::collections::HashSet<u16>> = match low.as_str() {
+                "union" | "1" | "true" | "all" => Some((0u16..=7).chain(130..=135).collect()),
+                "view0" | "main" => Some((0u16..=7).chain([133,134,135]).collect()),
+                "view1" | "mirror" => Some([130u16,131,132,133].into_iter().collect()),
+                "none" | "0" | "false" | "" => None,
+                _ => Some(low.split(',').filter_map(|x| x.trim().parse::<u16>().ok()).collect()),
+            };
+            if let Some(a) = allowed {
+                let before = assets.mesh.batches.len();
+                assets.mesh.batches.retain(|b| match b.object_block_idx { Some(bl) => a.contains(&bl), None => true });
+                let dropped = before - assets.mesh.batches.len();
+                if dropped > 0 { log::info!("FRD sector visible-set object billboards: dropped {} denied-block batches ({} remain)", dropped, assets.mesh.batches.len()); }
+            }
+        }
         let mut textures = HashMap::new();
         let key_foliage = std::env::var("NFS4_FOLIAGE_KEY").is_ok();
         let contrast_prefixes: Vec<String> = std::env::var("NFS4_TEX_CONTRAST_PREFIXES")

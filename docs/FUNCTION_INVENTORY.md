@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 564 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。object billboard block provenance随sector env过滤：best D+window union e146→104(−42) matched6543/v12不变；LMP28+TRF1 8清，TRF2残2，STR3 2；true default+sector union e515→473；default noenv e300 unchanged。residual104 FNC146/GRD129/aux10/TRE27/GRB16/SNGP2/STR32/TRF2 2。无新规则不flip。workspace5251/freshgates PASS/formula271。
+>
 > **2026-12-20 Round 563 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。True default仅sector union:extra1868→515(−1353无loss),m6543/v12;best D+window+sector residual146=static accepted90(FNC146/TRE27/SNGP2 tex8000;GRD129/GRB16 acceptedfront)+special billboard/procedural/rival56(LMP28,TRF16,STR32,rival10)。sector候选待泛化未默认。workspace5251/freshgates PASS/默认mirrorON/formula271。
 >
 > **2026-12-20 Round 562 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。p1 sector gate hook确认entered sectors union0..7,130..135;RUN1/2 blocks全skipped。debug NFS4_FRD_SECTOR_VISIBLE_SET=union过滤static block_idx；best D+window full oracle m6543/v4only12/**extra300→146**(−154无loss);P328PASS。sector gate默认off；需泛化bbox/distance/v44跨camera后promote。workspace5251/freshgates/默认mirrorON/formula271。

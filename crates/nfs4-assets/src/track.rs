@@ -64,6 +64,9 @@ pub struct TrackBatch {
     /// Retail XObjChunk-2 static billboard card (TRF1/TRF2). Must survive the
     /// near-distance TRB/TRF backdrop filter in the engine.
     pub object_billboard: bool,
+    /// Round564: source FRD block index for procedural object billboard batches.
+    /// None for ordinary static/global/procedural batches without block provenance.
+    pub object_block_idx: Option<u16>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -384,11 +387,14 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             // such draws, each matching one `block.objects[2]` 4v/1p object
             // bit-for-bit after the rotation in `Billboard::position`.
             // See build/recon/agent_round308/backdrop_report.md.
+            let obj_batches_before = batches.len();
             if emit_trf_object_billboard(&mut mesh, &mut batches, obj, &texture_names) {
+                for b in batches.iter_mut().skip(obj_batches_before) { b.object_block_idx = Some(block_idx as u16); }
                 objects += 1;
                 continue;
             }
             if emit_lmp_object_billboard(&mut mesh, &mut batches, obj, &texture_names) {
+                for b in batches.iter_mut().skip(obj_batches_before) { b.object_block_idx = Some(block_idx as u16); }
                 objects += 1;
                 continue;
             }
@@ -611,12 +617,18 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 continue;
             }
             let cell = |v: f32| (v / 250.0).floor() as i32;
-            let key = (
-                b.texture,
-                cell(b.center[0]),
-                cell(b.center[1]),
-                cell(b.center[2]),
-            );
+            // Keep object-billboard provenance exact: different source blocks
+            // must never merge into one batch (same block/texture may merge).
+            let key = if std::env::var("NFS4_FRD_SECTOR_VISIBLE_SET").is_ok() {
+                if let Some(block) = b.object_block_idx {
+                    (b.texture, i32::MAX - block as i32, cell(b.center[0]), cell(b.center[2]))
+                } else {
+                    (b.texture, cell(b.center[0]), cell(b.center[1]), cell(b.center[2]))
+                }
+            } else {
+                // Default path keeps the historical grouping exactly.
+                (b.texture, cell(b.center[0]), cell(b.center[1]), cell(b.center[2]))
+            };
             merged
                 .entry(key)
                 .and_modify(|m| m.indices.extend_from_slice(&b.indices))
@@ -905,6 +917,7 @@ fn emit_trf_object_billboard(
         decal: false,
         overlay: false,
         object_billboard: true,
+        object_block_idx: None,
     });
     true
 }
@@ -1019,6 +1032,7 @@ fn emit_lmp_object_billboard(
             decal: false,
             overlay: false,
             object_billboard: true,
+            object_block_idx: None,
         });
     }
     true
@@ -1087,6 +1101,7 @@ fn flush_batches(
             lod,
             overlay,
             object_billboard: false,
+            object_block_idx: None,
         });
     }
 }

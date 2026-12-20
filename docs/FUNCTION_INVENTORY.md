@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 471 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。**per-spawn pivot反解并debug-only NFS4_CAPTURED_PIVOT_MODE=solved实现**，P328 counts7/7 exact,S400 matched518→1800/1821=98.85%,draw1/3/4/6 100%tri。solved lp:spawn0P911[-.00254164,-.07466115,+.03860190],1BMW5[0,-.10835698,-.33198737],2LDIA[-.00001,-.05086537,-.03378809],3FM50[0,-.03298386,-.00587007],4FF50[+.00001,+.02556916,-.21262507],5FF50[+.00001,+.02365754,-.19548537],6BMW5[0,-.10768419,-.33096916]。pos median≤2.7e−5NDC/draw4=0;bbox几乎同v4;colorexact457=8.37%,uvmedian多数4e−5..2.2e−4/LDIA exact728;剩余21unmatched疑量化。旧p911/all/默认保留;workspace5240/旧dense+sparse PASS/formula271;未raw PASS。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 473 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。**debug-only NFS4_CAPTURED_PRIMARY_K实装**：solved P328 bright secondary7/7 exact684v;dark primary=oldslot dark×per-rival k[draw0..6/spawn6..0]=[178/127,164/192,182/195,192/218,141/149,158/140,130/150];round byte*k28/28 exact;P328 additive色来自rival_206_color仅flags&2==0dark按spawn k。solved+k P328两色/计数全同v4,histogram5463/5463=100%,7/7draw;nearest-vertex color5010/5463=91.71%(余邻接ambiguous)。counts7/7exact;S400matched1800/1821=98.85%;pos median6e−6..2.7e−5,draw4exact0;uvmedian4e−5..2.2e−4/exact728 draw4;余仅微小UV/z/pos+21边界tri→未raw PASS。palette-by-model不采用保留oldslot bright。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

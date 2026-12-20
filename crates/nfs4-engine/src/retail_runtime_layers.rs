@@ -365,7 +365,20 @@ fn rival_vertex_color(rival_index: usize, part: &str, normal: glam::Vec3, flags:
     } else {
         255
     };
-    (alpha << 24) | ((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32
+    let base = (alpha << 24) | ((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32;
+    // Round473 debug-only captured actual-model primary (dark) scaling. Bright colors have k=1.
+    if base == RIVAL_206_COLORS[ri][0] {
+        if let Ok(spec) = std::env::var("NFS4_CAPTURED_PRIMARY_K") {
+            let ks: Vec<f64> = spec.split(',').filter_map(|x| {
+                if let Some((a,b)) = x.split_once('/') { Some(a.parse::<f64>().ok()? / b.parse::<f64>().ok()?) } else { x.parse::<f64>().ok() }
+            }).collect();
+            if let Some(k) = ks.get(rival_index % 7).copied() {
+                let ch = |s: u32| -> u32 { ((s as f64) * k).round().clamp(0.0, 255.0) as u32 };
+                return (ch((base >> 24) & 255) << 24) | (ch((base >> 16) & 255) << 16) | (ch((base >> 8) & 255) << 8) | ch(base & 255);
+            }
+        }
+    }
+    base
 }
 
 /// Round 323: journal slot206 additive pass vertex data.
@@ -416,7 +429,17 @@ fn rival_206_uv(
     Some(out)
 }
 fn rival_206_color(rival_index: usize, flags: u32) -> u32 {
-    RIVAL_206_COLORS[rival_index % RIVAL_206_COLORS.len()][usize::from(flags & 2 != 0)]
+    let base = RIVAL_206_COLORS[rival_index % RIVAL_206_COLORS.len()][usize::from(flags & 2 != 0)];
+    if flags & 2 == 0 {
+        if let Ok(spec) = std::env::var("NFS4_CAPTURED_PRIMARY_K") {
+            let ks: Vec<f64> = spec.split(',').filter_map(|x| x.parse::<f64>().ok()).collect();
+            if let Some(k) = ks.get(rival_index % 7).copied() {
+                let ch = |s: u32| -> u32 { ((s as f64) * k).round().clamp(0.0, 255.0) as u32 };
+                return (ch((base >> 24) & 255) << 24) | (ch((base >> 16) & 255) << 16) | (ch((base >> 8) & 255) << 8) | ch(base & 255);
+            }
+        }
+    }
+    base
 }
 
 /// Build the drawable high-LOD body mesh of a rival from its original `car.fce`

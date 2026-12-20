@@ -1695,3 +1695,31 @@ extraction refresh **269 artifacts / 7,426,202 B**（state +72 B）；CameraPose
 `build/recon/agent_round363/quantify_camera_pose_coverage.py` →
 `camera_pose_coverage.json`（SHA a7bdc41f…），报告
 `build/recon/agent_round363/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose kind17_transition_flag（0x154，Round 364）
+
+CameraPose 剩余 UNKNOWN 中落 **1 个 u32 = 4 B**，**inferred**：
+
+- `0x154 kind17_transition_flag u32`：`sub_441A00:44-63` 在 CameraPose kind
+  (`*(DWORD*)pose`) 为16或17时读取 `v16=*(DWORD*)(pose+340)=0x154`；若 target0
+  active、`v16==0` 且 driver/trigger 条件成立，就调用 `sub_43BF60(17,i,...)`
+  （切 kind17），然后 `v17[85]=1` 即写 `*(DWORD*)(pose+340)=1`；同时 stop
+  animation handle pose+336（也与 Round363 handle 一致）。`sub_43CBA0:309/323`
+  给 kind8/16/17 初值340=0。即 0x154 是 kind16→17 的 one-shot transition
+  latch/flag（防重复切换）。pairfinal active kind2=0。name inferred；reader/
+  writer/条件 control flow精确。
+
+CameraPose coverage：fields 51→**52**，covered 320→**324 / 400 B（81.00%）**，
+unknown 88→80→**76 B/pose**，gaps 仍 **6**（0x154 填完，0x154..164 16B 缩成
+0x158..164 12B）。仍 UNKNOWN：0x10..14(4)、0xCC..D4(8)、0xDC..E0(4)、
+0xFC..104(8)、0x124..14C(40)、0x158..164(12)。
+Racer counts 未动：fields190、covered1004、unknown1768、gaps27、words441、
+varies87、unaligned4 B。
+
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **55 passed**；
+`tools/memory_recon/test_camera_pose_animation_fields.py` 2 tests OK（已扩展断言
+kind17_transition_flag）；extraction refresh **269 artifacts / 7,426,239 B**
+（state +37 B）；CameraPose 复算
+`build/recon/agent_round364/quantify_camera_pose_coverage.py` →
+`camera_pose_coverage.json`（SHA c2819ff3…），报告
+`build/recon/agent_round364/stage1_progress_report.md`。

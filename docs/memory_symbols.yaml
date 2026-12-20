@@ -1878,6 +1878,13 @@ layouts:
         confidence: inferred
         evidence: "sub_43CBA0:308/322 initializes pose+336=-1 for animation kinds; sub_440300:25-45 checks *(DWORD*)(pose+336)!=-1 then calls sub_41F220(handle,&vec,matrix) (verified timed camera-animation sample helper; sub_41F360(handle) tests slot ready), stops via sub_41EB40(handle), and resets pose+336=-1; sub_43A990:41-44 kind17 cleanup stops handle and sets -1. So 0x150 is the active camera-animation state/slot handle (-1 when inactive). pairfinal active kind2=0 (unused path). Name inferred; writer/readers/helper chain exact."
 
+      - name: kind17_transition_flag
+        offset: 0x154
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_441A00 reads v16=*(DWORD*)(pose+340)=0x154 when CameraPose kind (*(DWORD*)pose) is 16 or 17. If target0 active and v16==0 and driver/trigger conditions hold, it calls sub_43BF60(17,i,v2,a1,a2) (switch camera to kind17), then sets v17[85]=1 i.e. *(DWORD*)(pose+340)=1; it also stops animation handle pose+336. sub_43CBA0 initializes pose+340=0 for kind8/16/17 branches (:309/:323). So 0x154 is a kind16->17 one-shot transition latch/flag. pairfinal active kind2=0. Name inferred; reader/writer/condition exact."
+
       - name: orbit_offset_local
         offset: 0xEC
         type: f32x3

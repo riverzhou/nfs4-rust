@@ -5384,3 +5384,41 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-362：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 364：CameraPose kind17_transition_flag inferred；双路升级50条partial；present保持MAE0.005979
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：CameraPose kind17_transition_flag @0x154 u32 inferred（4B）
+
+- sub_441A00:44-63当camera kind(*(DWORD*)pose)==16或17时读v16=*(DWORD*)(pose+340)=0x154；
+  若target0 active且v16==0且driver/trigger条件成立则调sub_43BF60(17,i,...)切kind17，
+  然后v17[85]=1即写pose+340=1并stop animation handle pose+336；sub_43CBA0:309/323
+  给kind8/16/17 init +340=0 → kind16→17 one-shot transition latch。
+- pairfinal/gstate active kind2=0。余0x124..14C、0x158..164仍只kind init常量无literal
+  reader；0xCC..D4/DC..E0/FC..104/10..14无reader，未命名。
+- CameraPose fields51→52，covered320→324/400B(**81.00%**)，unknown80→76，gaps仍6
+  （0x154填完，0x154..164缩0x158..164 12B）。Racer未动：fields190/covered1004B(36.22%)/
+  unknown1768B(63.78%)；BIN仍round356 ed71fec7…。
+- 修改test_camera_pose_animation_fields.py；memory55；30文件63 tests OK；
+  dump_state --check OK；extraction269 artifacts/**7,426,239B**（state107917 +37B）。
+
+### 2. 阶段2：双路upgrade30/31清partial backlog +50 verified
+
+- `upgrade30`（低EA<0x4D0000）25条旧partial→verified，25 tests。
+- `upgrade31`（高EA>=0x4D0000）25条旧partial→verified，25 tests。
+- upgrade30曾短暂语法/WIP阻塞upgrade31，代理修后全过；sub_55B1E0 env gate、
+  36*a2+12*i+3*a1+j索引、32轮除法余数、六回调参数等补证。
+- inventory **4838 verified / 780 untouched / 751 out_of_scope**；纯partial **778**；
+  `cargo test --workspace` **4403 passed**；本轮新测试50；
+  engine/assets/memory/gfx clippy无hard error。
+
+### 3. Round364最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 30文件63 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-363：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

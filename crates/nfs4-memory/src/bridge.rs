@@ -1440,6 +1440,7 @@ mod tests {
         let cam = &state.instances["camera_pose"][0];
         assert_eq!(cam["camera_animation_id"].as_i64(), Some(0));
         assert_eq!(cam["camera_animation_handle"].as_i64(), Some(0));
+        assert_eq!(cam["kind17_transition_flag"].as_u64(), Some(0));
     }
 
     #[test]

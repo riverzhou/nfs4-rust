@@ -26,12 +26,17 @@ class CameraPoseAnimationFieldsTests(unittest.TestCase):
             self.assertIn(key, anim_id["evidence"])
         for key in ("sub_440300", "sub_41F220", "sub_41F360", "sub_41EB40", "sub_43A990"):
             self.assertIn(key, handle["evidence"])
+        latch = fields["kind17_transition_flag"]
+        self.assertEqual((latch["offset"], latch["type"], latch["confidence"]), (0x154, "u32", "inferred"))
+        self.assertIn("sub_441A00", latch["evidence"])
+        self.assertIn("sub_43BF60", latch["evidence"])
 
     def test_golden_values(self):
         for path in (GOLDEN, GSTATE):
             cam = json.loads(path.read_text(encoding="utf-8"))["instances"]["camera_pose"][0]
             self.assertEqual(cam["camera_animation_id"], 0, path.name)
             self.assertEqual(cam["camera_animation_handle"], 0, path.name)
+            self.assertEqual(cam["kind17_transition_flag"], 0, path.name)
 
 
 if __name__ == "__main__":

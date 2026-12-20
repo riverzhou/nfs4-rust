@@ -198,6 +198,7 @@
           -0.581573486328125
         ],
         "kind": 2,
+        "kind17_transition_flag": 0,
         "lens": 0.0,
         "look_at_target": 0,
         "orbit_forward_amplitude": 0.0,

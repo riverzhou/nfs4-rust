@@ -5,18 +5,18 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 400 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> **2026-12-20 Round 401 最新计数**：`status.verified = 5618`、`untouched = 0`、
 > `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
-> **mirror pano wall exact homography(含rhw)求得**：main sky pano92..97↔mirror rows34..39
-> 24点拟合H_world(8dof→[Xc,Yc,W])，screen x=1920+Xc/W,y=1200−Yc/W,rhw=1/W；xmax6.8e-5px,
-> ymax8.57e-6px,rhwrel4.8e-8；inverse H解全42 mirror pano vertices24 interior精确lattice+18
-> clipped在[-80,250]一致。p4-next核验H→f32 x0/42,y0/42 mismatch，但**rhw26/42 mismatch
-> max1ULP(rows32..40,row41 exact)**；z=0.2*(1-rhw)全42 exact；19/42 spec non0(10种)、
-> 10/42 UV非0/1→非几何字段需clip/interp，未full raw u32==snapshot未接。upper/lower统一
-> screen_y=alpha+beta*rhw alpha3099716.10,beta-2458.59994 rms.00110,max.00179px；只有world
-> y=0 row未clip，不足唯一camera；pano H仅该平面不冒称universal camera。总formula237不变；
-> 5237 passed；present基线0.005283042；全程离线无新抓帧，阶段4仍partial。
-> 以下2026-12-18历史增补，最终以本段和summary为准。
+> **mirror pano full raw exact仍未达**：原H x/y42 exact,rhw26/42 1ULP；仅重解第三行rhw
+> 15/42但破坏x/y分母；joint LS x0,y21/42 max2ULP,rhw15/42→无单一H/顺序全exact。specular
+> 19/42非0 9种raw值(ffffff00,fff0f000,778e6500,712a3200,19cd00,1043300,712afb00,53a3300,
+> 19cb00)，interior rows34..39也non0且与main同纹理raw不同→像aux/uninitialized Rvx无H线性
+> 关系；UV10/42非0/1行32/33/40/41需clip；interior spec阻断full exact→pano不接入。
+> **H分解camera失败**：H2_y=.126159504==-main.forward.y(-.126159668)支持yaw+π镜像;H0_lat
+> -325.912548=focal负→水平flip线索；但sky::strip_project非线性LS best cost865.26,H coeff max
+> 残差17.53,F≈-343.44,cam_y≈-2801.9非物理,|up|≈1.306→无一致camera；需先main sky校准再
+> multi-plane fit。总formula237不变；5237 passed；present基线0.005283042；全程离线无新抓帧，
+> 阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

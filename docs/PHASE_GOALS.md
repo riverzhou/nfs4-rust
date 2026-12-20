@@ -356,9 +356,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
    4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round395
-   main HUD221/221；Round397 mirror lensflare4总237；Round399 mirror camera negative；**Round400
-   mirror pano wall exact homography含rhw求得，x/y42 exact但rhw26/42 1ULP/spec/UV未闭未接；
-   upper/lower统一投影law但camera非唯一**；workspace5237 tests；全程离线无新抓帧，阶段4仍partial）。
+   main HUD221/221；Round397 mirror lensflare4总237；**Round400-401 mirror pano H x/y exact但
+   rhw1ULP/spec/UV interior aux无法重建、H相机分解LS不一致→未接；mirror camera仍UNKNOWN**；
+   workspace5237 tests；全程离线无新抓帧，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -653,6 +653,33 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 401 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程；无源码改动**。
+- **p4-next H精化/字段来源**：p4-hud原H forward x0/42 mismatch0ULP,y0/42 0ULP,rhw26/42
+  mismatch max1ULP(rows32..40,row41 exact)，z=f32(.2*f32(1-rhw))42/42 exact。重拟合：仅
+  从24 interior exact lattice+raw rhw重解H第三行→rhw mismatch26降到15/42 max1ULP，但改第三行
+  破坏x/y分母一致性不能成单一有效H；joint三行LS→x0 mismatch,y21/42 max2ULP,rhw15/42
+  max1ULP更差。**未找到任何单一H/运算顺序使x,y,rhw42/42全exact**。specular：19/42非0，
+  9种非零raw值ffffff00,fff0f000,778e6500,712a3200,19cd00,1043300,712afb00,53a3300,19cb00；
+  interior rows34..39也有非零spec且与同纹理main92 raw不同(例mirror34 [0,ffffff00,fff0f000,
+  778e6500] vs main92 [778e6500,ffffff00,0480cb00,766b3c00])；像auxiliary/uninitialized
+  Rvx字，无H/颜色线性关系可生成。UV10/42非0/1位于clipped rows32/33/40/41可能需clip插值，
+  但interior spec已阻断full raw exact。→未接入mirror rows32..41，总formula237不变；H仅
+  pano plane不冒称universal camera。
+- **p4-hud H分解camera失败**：观察H2_y=+.126159504 == -main.forward.y(main state -.126159668)
+  →mirror forward y符号相反支持yaw+π/镜像反射；H0_lat=-325.912548=focal(负→水平flip)线索。
+  但用engine sky::strip_project完整公式(sky.rs)对H9系数非线性LS(未知F,cam_y,right/up/forward
+  单位basis,多初值含yaw+π main basis)最好cost865.26,H系数最大残差17.53；得F≈−343.44,
+  cam_y≈−2801.9非物理,|up|≈1.306，其他初值更差→不能一致分解可信camera。H_world对pano
+  x/y/rhw exact有效但camera basis/focal/universal mirror camera仍UNKNOWN；未用其预测
+  upper/lower。下一步先main sky已知main camera/focal/basis校准sky::strip_project，再联合
+  upper/lower多平面拟合，或live读mirror view-proj矩阵（不新抓帧）。
+- **Round401最终**：无源码/测试变更，Round397-400状态保持：workspace5237 passed、formula
+  tests14、总237 formula-backed=main221+mirror6+tail10、mirror剩余178rows仍snapshot、
+  present旧Rust replay基线0.005283042、inventory5618 verified+751 oos+0 untouched，purepartial0。
+  阶段4仍partial，阶段5关闭。
 
 ### Round 400 本轮增量（2026-12-20）
 
@@ -1699,7 +1726,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 400 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND400.md](HANDOFF_2026-12-20_ROUND400.md)；
+Round 401 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND401.md](HANDOFF_2026-12-20_ROUND401.md)；
+Round 400 见 [HANDOFF_2026-12-20_ROUND400.md](HANDOFF_2026-12-20_ROUND400.md)；
 Round 399 见 [HANDOFF_2026-12-20_ROUND399.md](HANDOFF_2026-12-20_ROUND399.md)；
 Round 398 见 [HANDOFF_2026-12-20_ROUND398.md](HANDOFF_2026-12-20_ROUND398.md)；
 Round 397 见 [HANDOFF_2026-12-20_ROUND397.md](HANDOFF_2026-12-20_ROUND397.md)；

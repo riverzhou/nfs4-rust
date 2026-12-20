@@ -211,6 +211,12 @@ impl FixedTick64 {
         n as u32
     }
 
+    /// Debug-only captured-state clock placement. Does not affect normal advance.
+    pub fn set_ticks(&mut self, ticks: u64) {
+        self.ticks = ticks;
+        self.accum_s = 0.0;
+    }
+
     pub fn ticks(&self) -> u64 {
         self.ticks
     }

@@ -1456,6 +1456,8 @@ pub struct Engine {
     car_scale: f32,
     car_dy: f32,
     clock_frozen: bool,
+    /// Debug-only captured-state full simulation freeze (default false).
+    captured_freeze: bool,
     time_alpha: u8,
     ghost_keys: Vec<nfs4_assets::savedata::GhostKey>,
     ghost_vroad: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
@@ -1642,6 +1644,7 @@ impl Engine {
             car_scale: 1.0,
             car_dy: 0.0,
             clock_frozen: false,
+            captured_freeze: false,
             time_alpha: 255,
             ghost_keys: Vec::new(),
             ghost_vroad: Vec::new(),
@@ -3425,6 +3428,7 @@ impl Engine {
     }
 
     pub fn update(&mut self, dt: f32, input: &Input) {
+        if self.captured_freeze { return; }
         // P2: advance the fixed 64 Hz simulation tick (retail dword_853B5C)
         // and drive the race clock / countdown from whole ticks. A frame may
         // contain 0, 1 or more ticks; the remainder stays in the accumulator.
@@ -11375,25 +11379,36 @@ impl Engine {
     /// Debug-only captured-state translation overlay. Positions are the already
     /// captured rendered centres (including y suspension). Rotations stay the
     /// existing measured countdown rotations: translation-only approximation.
-    pub fn apply_captured_state_overlay(&mut self, racers: &[[f32; 3]]) {
+    pub fn apply_captured_state_overlay(&mut self, racers: &[[f32; 3]], bases: &[[[f32; 3]; 3]]) {
         if let (Some(car), Some(p)) = (self.car.as_mut(), racers.first()) {
             car.pos = glam::Vec3::from_array(*p);
             car.y_off = 0.0;
             car.y_vel = 0.0;
+            if let Some(b) = bases.first() { car.yaw = b[2][0].atan2(b[2][2]); }
         }
         let n = self.rivals.len();
         for (i, r) in self.rivals.iter_mut().enumerate().take(7) {
             if let Some(p) = racers.get(i + 1) {
-                let (_, rows) = crate::retail_runtime_layers::RIVAL_MEASURED_MODELS[i % n.max(1)];
-                let c0 = glam::Vec3::new(rows[0][0], rows[1][0], rows[2][0]);
-                let c1 = glam::Vec3::new(rows[0][1], rows[1][1], rows[2][1]);
-                let c2 = glam::Vec3::new(rows[0][2], rows[1][2], rows[2][2]);
+                let c0 = glam::Vec3::from_array(bases.get(i + 1).map(|b| b[0]).unwrap_or([1.,0.,0.]));
+                let c1 = glam::Vec3::from_array(bases.get(i + 1).map(|b| b[1]).unwrap_or([0.,1.,0.]));
+                let c2 = glam::Vec3::from_array(bases.get(i + 1).map(|b| b[2]).unwrap_or([0.,0.,1.]));
+                let _ = n;
                 r.debug_model = Some(glam::Mat4::from_translation(glam::Vec3::from_array(*p))
                     * glam::Mat4::from_mat3(glam::Mat3::from_cols(c0, c1, c2)));
             }
         }
         self.set_clock_frozen(true);
-        log::warn!("DEBUG captured-state overlay applied: {} racer centres, translation-only rotations, clock frozen", racers.len());
+        log::warn!("DEBUG captured-state overlay applied: {} racer centres, captured raw bases ({} available)", racers.len(), bases.len());
+    }
+
+    /// Debug-only: place the 64 Hz clock at the captured tick and stop update()
+    /// before advance, so tick/countdown cannot move during debug renders.
+    pub fn set_captured_sim_tick(&mut self, tick: u64, start_tick: u64) {
+        self.sim_clock.set_ticks(tick);
+        self.set_countdown_remaining((start_tick.saturating_sub(tick)) as f32 / 64.0);
+        self.clock_frozen = true;
+        self.captured_freeze = true;
+        log::warn!("DEBUG captured sim tick {} countdown {}s physics frozen", tick, (start_tick.saturating_sub(tick)) as f32 / 64.0);
     }
 
     pub fn set_car_scale(&mut self, scale: f32) {

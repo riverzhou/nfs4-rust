@@ -617,6 +617,7 @@ fn main() -> Result<()> {
         match std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) {
             Some(v) => {
                 let mut poses = Vec::new();
+                let mut bases = Vec::new();
                 if let Some(rs) = v["tick451_racers"].as_array() {
                     for r in rs.iter() {
                         if let Some(p) = r["pos"].as_array() {
@@ -626,12 +627,28 @@ fn main() -> Result<()> {
                                             p[2].as_f64().unwrap_or(0.0) as f32]);
                             }
                         }
+                        let mut basis = [[0.0f32; 3]; 3];
+                        if let Some(raw) = r["raw_ad4"].as_str() {
+                            let hx = raw.as_bytes();
+                            let mut bytes = Vec::with_capacity(hx.len() / 2);
+                            for k in (0..hx.len()).step_by(2) {
+                                let nib = |c: u8| -> u8 { match c { b'0'..=b'9' => c-b'0', b'a'..=b'f' => c-b'a'+10, b'A'..=b'F' => c-b'A'+10, _ => 0 } };
+                                if k + 1 < hx.len() { bytes.push((nib(hx[k]) << 4) | nib(hx[k+1])); }
+                            }
+                            for (j, off) in [0x34usize, 0x40, 0x4c].iter().enumerate() {
+                                if *off + 12 <= bytes.len() {
+                                    for c in 0..3 { basis[j][c] = f32::from_le_bytes(bytes[off+c*4..off+c*4+4].try_into().unwrap()); }
+                                }
+                            }
+                        }
+                        bases.push(basis);
                     }
                 }
-                if poses.len() == 8 {
-                    engine.apply_captured_state_overlay(&poses);
-                    log::warn!("NFS4_CAPTURED_STATE_OVERLAY {path}: 8 captured racer centres applied");
-                } else { log::warn!("captured overlay {path}: expected 8 racer positions, got {}", poses.len()); }
+                if poses.len() == 8 && bases.len() == 8 {
+                    engine.apply_captured_state_overlay(&poses, &bases);
+                    engine.set_captured_sim_tick(451, 512);
+                    log::warn!("NFS4_CAPTURED_STATE_OVERLAY {path}: 8 captured racer centres+bases applied, tick451 frozen");
+                } else { log::warn!("captured overlay {path}: expected 8 racer positions/bases, got {}/{}", poses.len(), bases.len()); }
             }
             None => log::warn!("captured overlay {path}: read/json failed"),
         }

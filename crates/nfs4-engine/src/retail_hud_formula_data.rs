@@ -1722,8 +1722,7 @@ fn sky_pack(v:&SkyV)->[u32;8]{
     let mut c=[0u32;4];for k in 0..4{c[k]=((v.ch[k] as f64+0.5).floor() as i64).clamp(0,255) as u32;}
     [v.x.to_bits(),v.y.to_bits(),z.to_bits(),v.rhw.to_bits(),(c[0]<<24)|(c[1]<<16)|(c[2]<<8)|c[3],0,u.to_bits(),vv.to_bits()]
 }
-fn sky_raw_arrays(top_y_bits:u32,bottom_y_bits:u32)->(Vec<[f32;4]>,Vec<[f32;4]>) {
-    // Constants below are the recovered gstate1435 live mirror camera, not output data.
+fn sky_world_arrays(bottom_y_bits:u32,top_y_bits:u32)->(Vec<[f32;3]>,Vec<[f32;3]>) {
     let fx=-0.8035888671875f32; let fz=0.581573486328125f32;
     let norm=((fx as f64)*(fx as f64)+(fz as f64)*(fz as f64)).sqrt();
     let ux=(fx as f64/norm) as f32; let uz=(fz as f64/norm) as f32;
@@ -1732,7 +1731,6 @@ fn sky_raw_arrays(top_y_bits:u32,bottom_y_bits:u32)->(Vec<[f32;4]>,Vec<[f32;4]>)
     let frac=((v23 as f64*16.0)-9.0) as f32;
     let vb=[(1200.0f64*ux as f64) as f32,0.0f32,(1200.0f64*uz as f64) as f32];
     let ax=-ux as f64; let az=-uz as f64; let bx=-ux as f64; let by=1.0f64; let bz=-uz as f64;
-    // cross((-u), (0,1,0)-u), double exact then f32-normalize
     let cx=(-az)*by; let cy=az*bx-ax*bz; let cz=ax*by;
     let clen=(cx*cx+cy*cy+cz*cz).sqrt();
     let sd=[(cx/clen) as f32,(cy/clen) as f32,(cz/clen) as f32];
@@ -1744,25 +1742,44 @@ fn sky_raw_arrays(top_y_bits:u32,bottom_y_bits:u32)->(Vec<[f32;4]>,Vec<[f32;4]>)
     let seedz=vb[2]-(((8.0f64+frac as f64)*(step2[2] as f64)) as f32);
     let bottom_y=f32::from_bits(bottom_y_bits); let top_y=f32::from_bits(top_y_bits);
     let dx=f32::from_bits(0x438a2408); let dz=f32::from_bits(0x43bee030);
+    let mut bot=Vec::new();let mut top=Vec::new();let mut x=seedx;let mut z=seedz;
+    for _ in 0..17 { bot.push([x,bottom_y,z]);top.push([x,top_y,z]);x+=dx;z+=dz; }
+    (bot,top)
+}
+fn sky_project(world:&[[f32;3]])->Vec<[f32;4]> {
     let right=[0.5862345099449158f32,-3.725290298461914e-7f32,0.8100292682647705f32];
     let up=[0.1021728515625f32,0.991973876953125f32,-0.073944091796875f32];
-    let fwd=[fx,0.12615966796875f32,fz];
+    let fwd=[-0.8035888671875f32,0.12615966796875f32,0.581573486328125f32];
     let foc=-325.91259765625f32; let cx_screen=1812.5f32; let cy_screen=104.0f32;
-    let mut bot=Vec::new();let mut top=Vec::new();
-    let mut x=seedx;let mut z=seedz;
-    for _ in 0..17 {
-        for (arr,yw) in [(&mut bot,bottom_y),(&mut top,top_y)] {
-            let d=[x as f64,yw as f64,z as f64];
-            let dot=|a:&[f32;3]| (((a[0] as f64)*d[0])+((a[1] as f64)*d[1])+((a[2] as f64)*d[2])) as f32;
-            let v13=dot(&right);let v14=dot(&up);let v15=dot(&fwd);
-            let rhw=(1.0f64/v15 as f64) as f32;
-            let xo=((foc as f64)*(rhw as f64)*(v13 as f64)+(cx_screen as f64)) as f32;
-            let yo=((foc as f64)*(rhw as f64)*(v14 as f64)+(cy_screen as f64)) as f32;
-            arr.push([xo,yo,v15,rhw]);
-        }
-        x+=dx;z+=dz;
+    world.iter().map(|w|{
+        let d=[w[0] as f64,w[1] as f64,w[2] as f64];
+        let dot=|a:&[f32;3]| (((a[0] as f64)*d[0])+((a[1] as f64)*d[1])+((a[2] as f64)*d[2])) as f32;
+        let v13=dot(&right);let v14=dot(&up);let v15=dot(&fwd);
+        let rhw=(1.0f64/v15 as f64) as f32;
+        let xo=((foc as f64)*(rhw as f64)*(v13 as f64)+(cx_screen as f64)) as f32;
+        let yo=((foc as f64)*(rhw as f64)*(v14 as f64)+(cy_screen as f64)) as f32;
+        [xo,yo,v15,rhw]
+    }).collect()
+}
+fn sky_raw_arrays(top_y_bits:u32,bottom_y_bits:u32)->(Vec<[f32;4]>,Vec<[f32;4]>) {
+    let (botw,topw)=sky_world_arrays(bottom_y_bits,top_y_bits);
+    (sky_project(&botw),sky_project(&topw))
+}
+fn sky_pano_raw_arrays()->(Vec<[f32;4]>,Vec<[f32;4]>,Vec<[f32;4]>) {
+    // R442: v72 low world y=-88.642097473..., v69 high y=241.357910156...
+    let (v72w,v69w)=sky_world_arrays(0xc2b148c1,0x43715ba0);
+    let mut v70=Vec::new();let mut v71=Vec::new();
+    for i in 0..16 {
+        let v76=[(v69w[i][0]-v72w[i][0]),(v69w[i][1]-v72w[i][1]),(v69w[i][2]-v72w[i][2])];
+        let v77=v76; // flt_7C8B20[i] == 1.0
+        let mut p70=[v72w[i][0]+v77[0],v72w[i][1]+v77[1],v72w[i][2]+v77[2]];
+        let p71=[v72w[i+1][0]+v77[0],v72w[i+1][1]+v77[1],v72w[i+1][2]+v77[2]];
+        let v76b=[p70[0]-p71[0],p70[1]-p71[1],p70[2]-p71[2]];
+        let v77b=[v76b[0]*0.009999999776482582f32,v76b[1]*0.009999999776482582f32,v76b[2]*0.009999999776482582f32];
+        p70=[p70[0]+v77b[0],p70[1]+v77b[1],p70[2]+v77b[2]];
+        v70.push(p70);v71.push(p71);
     }
-    (bot,top)
+    (sky_project(&v72w),sky_project(&v70),sky_project(&v71))
 }
 fn sky_lower_draw(row:usize)->Option<FormulaDraw>{
     if !(17..=31).contains(&row){return None;}
@@ -1791,13 +1808,14 @@ fn sky_lower_draw(row:usize)->Option<FormulaDraw>{
     Some(FormulaDraw{indices:(0..6u32).collect(),vertices:verts})
 }
 fn sky_pano_edges_draw(row:usize)->Option<FormulaDraw>{
-    // Pano queue record raw geometry x/y/z/rhw/color (Unicorn builder oracle).
-    // Pano vertex u/v bytes are zero; actual UV seeds live in record header +0x20.
-    let rec4=[[0x4511b6f3u32,0x42a0f9aa,0x4498999a,0x3a56bb37],[0x4509c621,0x42a0f9a2,0x44989999,0x3a56bb39],[0x450aa382,0x432a2281,0x4493655a,0x3a5e5015],[0x4512c743,0x432a2284,0x4493655c,0x3a5e5012]];
-    let rec11=[[0x44b55c2b,0x42a0f975,0x4498998f,0x3a56bb47],[0x44a57a85,0x42a0f96e,0x4498998e,0x3a56bb48],[0x44a35268,0x432a226c,0x4493654f,0x3a5e5026],[0x44b399ed,0x432a226f,0x44936550,0x3a5e5024]];
-    let (rec,tri,count,rot)=match row{32=>(&rec4,0u8,2u32,1u8),33=>(&rec4,1,1,0),40=>(&rec11,0,1,0),41=>(&rec11,1,2,1),_=>return None};
+    // R442 pure pano world->v72/v70/v71 projection. Pano vertex u/v bytes zero;
+    // actual UV seeds come from record header +0x20.
+    let (o1,o2,o3)=sky_pano_raw_arrays();
+    // Each pano record uses v0=o2[i], v1=o3[i], v2=o1[i+1], v3=o1[i].
+    let recs:Vec<Vec<[f32;4]>>=vec![vec![o2[4],o3[4],o1[5],o1[4]],vec![o2[11],o3[11],o1[12],o1[11]]];
+    let (rec,tri,count,rot)=match row{32=>(&recs[0],0u8,2u32,1u8),33=>(&recs[0],1,1,0),40=>(&recs[1],0,1,0),41=>(&recs[1],1,2,1),_=>return None};
     let uv=[0u32,0,0x3f800000,0,0x3f800000,0x3f800000,0,0x3f800000];
-    let raw:Vec<[u32;8]>=(0..4).map(|k|[rec[k][0],rec[k][1],rec[k][2],rec[k][3],0xffffffff,0,uv[2*k],uv[2*k+1]]).collect();
+    let raw:Vec<[u32;8]>=(0..4).map(|k|[rec[k][0].to_bits(),rec[k][1].to_bits(),rec[k][2].to_bits(),rec[k][3].to_bits(),0xffffffff,0,uv[2*k],uv[2*k+1]]).collect();
     let sel=if tri==0{vec![raw[0],raw[1],raw[2]]}else{vec![raw[0],raw[2],raw[3]]};
     let poly:Vec<SkyV>=sel.iter().map(|v|sky_v(v)).collect();let poly=sky_clip(poly);if poly.len()<3{return None;}
     let n=poly.len();let packed:Vec<[u32;8]>=(0..n).map(|k|sky_pack(&poly[(k+n-rot as usize)%n])).collect();

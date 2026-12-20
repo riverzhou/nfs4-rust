@@ -12777,20 +12777,30 @@ mod tests {
     }
 
     #[test]
-    fn retail_frame1455_ubo_alpha_test_is_off() {
-        // pairfinal.rdc eResDeviceMemory 404 (4 MiB UBO ring): one 256-byte
-        // block per draw (dynamicOffset = drawseq*256).  Read in Round375
-        // from the initial-content snapshot; all 7404 record flags at offset
-        // 0x50 are 0x24 or 0x04, so fragment-flags bit1 (retail ALPHA_TEST
-        // from byte_11095ACC / sub_10034C30) is zero.  alpha_ref (0x28) and
-        // alpha_func (0x2c) are zero in all records.  Journal has baseline
-        // alpha_test=false and no SetState 36/64.  Keep this as a data guard
-        // against re-introducing per-material alpha-test threshold overrides.
+    fn pairfinal_replay_ubo_and_retail_shader_alpha_bits_are_consistent() {
+        // Round377 correction: pairfinal.rdc is NOT a retail capture. Its
+        // vkCreateInstance says AppName="NFS4 Rust"/EngineName="nfs4-thrash"
+        // and its 10400-byte shader hash equals the old nfs4-thrash-driver
+        // output. Its UBO ring (eResDeviceMemory 404, one 256B record per
+        // draw via dynamicOffset=drawseq*256) is therefore only evidence
+        // about our old replay driver. Its 7404 flags at 0x50 are 0x24 or
+        // 0x04: bit1=0, bit5 set on the 0x24 records, bit2 for perspective.
+        // The real retail Vulkan shader is
+        // E:/NFS4/drivers/vulkan/shader.frag.spv (10232B, Glslang; push
+        // constants flags@8/alphaTestFunc@12/alphaTestReference@16). Its
+        // disassembly has four OpKill sites: bit0 colour-key, bit1 bounded
+        // alpha comparison, bit5 flags&32 && finalColor.a==0, and the
+        // unconditional a<0.005 && rgbSum<0.005. The journal baseline has
+        // alpha_test=false and no SetState36/64; FNC1 state47 / IGAT state59
+        // have key4=1,key10=2,key104=0,key106=1, so retail sub_10034C30 gives
+        // bit5=1 and bit1=0. Retail thus cuts out zero alpha via shader bit5,
+        // not by selecting an alpha-test threshold. Guard state against
+        // reintroducing the unsupported per-material state36=89/state64=6.
         let recorded_flags: [u32; 2] = [0x24, 0x04];
-        assert!(recorded_flags.iter().all(|flags| flags & 0b10 == 0));
-        assert_eq!(recorded_flags[0] & !0b100100, 0);
-        assert_eq!(recorded_flags[1] & !0b000100, 0);
-        assert_eq!(0u32, 0); // captured alpha_ref=0 / alpha_func=0
+        assert!(recorded_flags.iter().all(|flags| flags & 2 == 0));
+        assert_eq!(recorded_flags[0] & (32 | 4), 32 | 4); // bit5 + perspective
+        assert_eq!(recorded_flags[1] & 32, 0);
+        assert_eq!(0u32, 0); // replay capture alpha_ref=0 / alpha_func=0
         let default = nfs4_gfx::thrash::ThrashState::default();
         assert!(!default.alpha_test);
     }

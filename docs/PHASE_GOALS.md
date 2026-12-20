@@ -356,8 +356,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；Round 375 upgrade73补齐sub_4C9C30全1229B/315 instr后诚实verified；
    oos审计40/40通过；Round376 rival主pass成员/顺序全部静态生成，3515/3515对账并删除snapshot；
-   RDC UBO alpha OFF证据落地移除prop_alpha补偿，present report-only回归但数据gate仍PASS；
-   HUD builder与retail cutout时alpha OFF但正确抠图机制待live证据）。
+   Round377 p4-shader纠正pairfinal.rdc是我方旧nfs4-thrash driver输出，不是retail oracle；
+   真retail vulkana shader证alpha test OFF且bit5零alpha discard，Round376移除prop_alpha补偿保留；
+   真retail同帧Vulkan capture仍缺，present数值仅旧Rust replay回归；HUD marker builder 8/8 bit-exact，206UV仍snapshot）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -652,6 +653,15 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 377 本轮增量（2026-12-20）
+
+- **重大纠错：pairfinal.rdc是我方旧nfs4-thrash driver输出，不是retail抓帧**。p4-shader：RDC vkCreateInstance AppName="NFS4 Rust"/EngineName="nfs4-thrash"（非retail ThrashVulkan/No Engine）；10400B SPV sha=6aa6788c…与旧target i686 nfs4-thrash-driver out/thrash.spv逐字节相同（naga编译旧WGSL，旧commit2d5a305 3 OpKill/无0.005，非HEAD）；pipelineLayout pushConstantRangeCount=0/无push constants，而retail片元shader是14项PushConstant block。**故Round375/376所谓“retail UBO/spirv”证据其实属于我方旧Rust replay driver；present MAE只是相对旧Rust replay capture的历史回归，不是retail像素真值。**
+- **真retail shader证据**：E:/NFS4/drivers/vulkan/shader.frag.spv 10232B sha4f73fe0e…（Glslang/GLSL450；push constants flags@8, alphaTestFunc@12, alphaTestReference@16…）。反汇编4个OpKill：bit0 color-key OR链；bit1有限alpha比较（func0保持alphaPass=true）；bit5 flags&32 && finalColor.a==0（finalColor=fragColor*texColor）；无条件a<0.005&&r+g+b<0.005。当前HEAD WGSL4个discard与retail一致（旧RDC WGSL仅3个且AND，是错误oracle）。journal baseline alpha_test=false/无36/64；FNC1 state47/IGAT state59 key4=1,key10=2,key104=0,key106=1⇒retail sub_10034C30 bit5=1/bit1=0→alpha-test OFF仍能cutout经bit5零alpha shader discard。**Round376移除prop_alpha补偿保留，不恢复89/6阈值**；p4-sky仅更新test注释/断言语义并把名称纠正为`pairfinal_replay_ubo_and_retail_shader_alpha_bits_are_consistent`（lead修正注释中误称retail SPV）。
+- **阶段4 HUD marker builder确证**：p4-hud结合p1 hook：slot217 8个marker tex217 draws7147..7154的caller=0x4D155F∈sub_4D12C0，静态链sub_4DC790→4DBB70/4DC000→4D12C0→dword_9E7FEC；arg0=0x5ba5d4/arg1=0x5ba5f4正是4个Rvx全局数组dword_5BA5D4/5F4/614/634前两个。公式sub_4DBB70: x0=cx−w/2,y0=cy−h/2,x1=w/2+cx,y1=h/2+cy,UV(.015625,.015625,.984375,.984375),color=a10；8个journal marker反推(cx,cy,w,h)回代8/8 quads x0/y0/x1/y1 **bit-exact**，UV/color全同。运行时全局flt_81A5E8..F4=84.0/flt_81A5F8..FC=60.0/dword_81A590[0..7]=8 marker colors完全对应；center由4DC790调4DBA60(racer状态)算，映射未解，未代码替换。地址更正：old full.bin file offset0x1003fc00→VA0x1e71fc00..0x1e72d100。
+- **阶段1 live watch+scan同run**：p1 hook19 exports得总3,198,497调用/45 unique calls；dynamic Rvx pattern找到2 match0x1b939ea0/0x1b93a000(diff0x160=旧pairfinal双副本间隔)。比对所有caller args与match±0x1000 **0命中**→onEnter vertex pointers均为nfs4静态/全局数组(0x5ba5d4/5bbd5c/0x5ba654等)，heap matches是vulkana内部staging copy，writer EIP在vulkana内部而非nfs4。真实HUD-range caller/API/RVA:drawquad@16 0x4D155F(RVA0xD155F)∈4D12C0 count1920 arg0=0x5ba5d4；drawquadmesh@12 0x4D2B9B/2D35/2F01各960∈4D2960 args[0]=4/args[1]=0x5ba654；drawquad@16 0x4D6B25/6BC4各960∈4D6080 args=0x5bbd5c；drawquadmesh@12 0x4D0E19/0EC7各604∈4D0D20；drawquad@16 0x4D466A/4684/469E各240∈4D4490；drawtri@12 0x4D4E0E/4E6E各240∈4D4C00；4D3A4D∈4D3950/3C7E/3CDE∈4D3A70/5E9F/606B∈4D5B60各240；4D0AC6/4D0D05各151∈4D09B0/4D0C10。下一步候选4D函数回IDA追global vertex arrays写指令，或Stalker/hook vulkana draw内部追args→match writer。
+- **阶段4 206 UV trace**：p4-next从旧Rust RDC定位draw2070(indexCount3,firstIndex11181,vertexOffset8021,pipeline143,desc17366,dynamicOffset529920=2070*256)；DeviceMemory395 at256672取3×32B24 f32与journal draw2070的Rvs逐位完全相等(exact_float_match)→206 UV在CPU写THRASH vertex ring时已决定，非GPU shader生成；main路径仍未定位写第二套UV的CPU函数。4EEE40→50DD60→4F0E00/4F1120→4F0A70等只复制main UV；local-normal rms.026–.031/octahedral/homography均不闭合。`RIVAL_206_UV`1740 snapshot保留。
+- **阶段3**：policy通过（5618 verified）；无参考图/MAE/SSIM调参；本轮仅test注释/断言更新+文档，无渲染行为改动。`cargo test --workspace` **5218 passed**；clippy rc0；dense/sparse/gates/present保持Round376状态（present MAE0.005283042/PSNR56.188884仅为旧Rust replay回归，非retail oracle）。阶段4仍partial，阶段5关闭。
 
 ### Round 376 本轮增量（2026-12-20）
 
@@ -1198,7 +1208,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 376 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND376.md](HANDOFF_2026-12-20_ROUND376.md)；
+Round 377 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND377.md](HANDOFF_2026-12-20_ROUND377.md)；
+Round 376 见 [HANDOFF_2026-12-20_ROUND376.md](HANDOFF_2026-12-20_ROUND376.md)；
 Round 375 见 [HANDOFF_2026-12-20_ROUND375.md](HANDOFF_2026-12-20_ROUND375.md)；
 Round 374 见 [HANDOFF_2026-12-20_ROUND374.md](HANDOFF_2026-12-20_ROUND374.md)；
 Round 373 见 [HANDOFF_2026-12-20_ROUND373.md](HANDOFF_2026-12-20_ROUND373.md)；

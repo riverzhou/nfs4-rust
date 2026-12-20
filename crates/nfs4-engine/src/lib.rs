@@ -4622,6 +4622,20 @@ impl Engine {
         // GPU, whose shader clamps z and cannot far-plane-clip. CPU clipping
         // is now the default; NFS4_NO_CPU_CLIP=1 restores the old path for A/B.
         let cpu_clip = std::env::var("NFS4_NO_CPU_CLIP").is_err();
+        // Round539 debug-only clip-fan alternatives.  Default (both unset)
+        // keeps the historical fan root at polygon index 0.  These only
+        // affect convex clip polygons with >=4 vertices; triangles are
+        // untouched.  `NFS4_CLIP_FAN_ROOT=3` tests the retail-observed root;
+        // `NFS4_CLIP_FAN_LAST=1` fans from the last vertex.
+        let clip_fan_last = std::env::var("NFS4_CLIP_FAN_LAST")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        let clip_fan_root: Option<usize> = std::env::var("NFS4_CLIP_FAN_ROOT")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok());
+        // Optional debug scope for the fixed-root test (e.g. tr:151 for the
+        // procedural ZR01 batch); unset means all textures.
+        let clip_fan_root_tex = std::env::var("NFS4_CLIP_FAN_ROOT_TEX").ok();
         let mut clipped_indices: Vec<Vec<u32>> = Vec::new();
         let mut clipped_sources: Vec<Vec<u32>> = Vec::new();
         if cpu_clip {
@@ -4663,9 +4677,34 @@ impl Engine {
                     }
                     let base = self.rvx.len() as u32;
                     self.rvx.extend_from_slice(&poly);
-                    for k in 1..poly.len() - 1 {
-                        idx.extend_from_slice(&[base, base + k as u32, base + k as u32 + 1]);
-                        src.push(tri_idx as u32);
+                    let alternate_root = if poly.len() >= 4
+                        && clip_fan_root_tex
+                            .as_ref()
+                            .map(|t| *t == batch.texture)
+                            .unwrap_or(true)
+                    {
+                        if clip_fan_last {
+                            Some(poly.len() - 1)
+                        } else {
+                            clip_fan_root.filter(|&r| r < poly.len())
+                        }
+                    } else {
+                        None
+                    };
+                    if let Some(root) = alternate_root {
+                        let n = poly.len();
+                        for k in 0..n - 2 {
+                            let a = base + root as u32;
+                            let b = base + ((root + 1 + k) % n) as u32;
+                            let c = base + ((root + 2 + k) % n) as u32;
+                            idx.extend_from_slice(&[a, b, c]);
+                            src.push(tri_idx as u32);
+                        }
+                    } else {
+                        for k in 1..poly.len() - 1 {
+                            idx.extend_from_slice(&[base, base + k as u32, base + k as u32 + 1]);
+                            src.push(tri_idx as u32);
+                        }
                     }
                 }
                 clipped_indices.push(idx);

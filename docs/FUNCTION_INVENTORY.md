@@ -5,16 +5,16 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 385 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；全程离线、无源码改动。**HUD builders
-> 大推进**：p4-next反推sub_4D4490/sub_4D4C00/sub_4D5B60 → journal main7158–7160 rect3 tach
-> cluster、7161–7162 pointer triangle(a2=1030)、mirror7392–7393 bezel，共7 draws **400/400 u32
-> words bit-exact**；main已解释从21→**26/221**(7158–7162新增5)。p4-hud sub_4D0D20起跑灯tail
-> draws7395–7402（8draws×8 output verts x/y/UV bit-exact，colors/index重排也同），属tail非
-> main221。p4-sky：旧draw_lens_flare在HILLS target不active（cloud_bright>100，HILLS
-> cloudBright=180→early return），无额外旧glow quad；p4-shader：journal7403 red glow path
-> tracked positive，与retail draw537匹配（pipeline538/slot21 glw3/colorA0FF0000/bbox同，
-> core100 MAE0.000）。无新抓帧/retail进程。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 386 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**HUD公式真正接入engine**：
+> p4-next新增`retail_hud_formula_data.rs`，`sub_4d4490_quads()`→main7158–7160(snapshot rows
+> 169–171)、`sub_4d4c00_needles(1030.0)`→main7161–7162(rows172–173)、`sub_4d5b60_bezels()`→
+> mirror7392–7393(rows182–183)；`draw_retail_hud_main`/mirror仅这些row用公式生成raw vertices/
+> indices，其他HUD原snapshot不变；4新tests逐u32==snapshot+journal证据，全workspace **5227
+> passed**；trace公式draw出现且dense target/regression/sparse PASS，present基线0.005283042
+> 不变。**p4-hud补齐start-light tail**：sub_4D09B0背景draw7394 rect formula、sub_4D0C10 GO灯
+> draw7403 rect/UV/color bit-exact→tail7394..7403全10draws闭合；main已解释仍26/221。
+> 全程离线无新抓帧/retail进程。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

@@ -356,10 +356,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
    4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative/0面积0fragment
-   无native展开；Round385 HUD builders：sub4D4490/sub4D4C00/sub4D5B60 7draws 400/400u32 words
-   bit-exact→main已解释26/221；sub4D0D20起跑灯tail8draws全bit-exact；旧draw_lens_flare在HILLS
-   cloud_bright180>100不active；journal7403 red glow path tracked positive匹配retail draw537。
-   全程离线无新抓帧，阶段4仍partial）。
+   无native展开；Round385 HUD数值公式main26/221+tail；**Round386把sub4D4490/4D4C00/4D5B60
+   公式接入engine**：新retail_hud_formula_data.rs替换main rows169–173(7158–7162)和mirror rows
+   182–183(7392–7393)的运行时vertices/indices，逐u32==snapshot/journal，workspace5227 passed、
+   4新tests；p4-hud补齐start-light tail draw7394 bg/7403 GO→tail7394..7403十draws闭合；
+   无新抓帧，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -654,6 +655,37 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 386 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程**。
+- **HUD公式真正接入engine**（p4-next）：新增`crates/nfs4-engine/src/retail_hud_formula_data.rs`：
+  `sub_4d4490_quads()`→journal main **7158–7160**（main snapshot rows169–171）；
+  `sub_4d4c00_needles(1030.0)`→main **7161–7162**（rows172–173）；`sub_4d5b60_bezels()`→
+  mirror **7392–7393**（mirror rows182–183）。生成raw `[u32;8]`顶点+indices，保留原UV/color/z/rhw/
+  position；`lib.rs`声明mod并在`draw_retail_hud_main`/`draw_retail_hud_mirror`仅当对应row公式返回
+  Some时使用生成vertices/indices，其他HUD row仍走原snapshot（texture/state/order仍原DRAWS
+  metadata与循环控制），snapshot被替换7行保留作证据基准但运行时vertices/indices不再使用。
+  4新测试全过：生成vertices+indices对snapshot对应行逐u32全等；显式journal证据words：7158–7160
+  矩形边界/共享边/UV/color，7161 dark0xff202020 y−1、7162 red0xffff0000/三顶点bits，7392/7393
+  bezel首末角及24个索引；非替换rows返回None。离线fullframe trace确认公式draw出现：main HUD
+  `hud_tail draw448..452`（3 tex219 quad+dark/red needle），mirror `draw682/683`（tex263 bezel），
+  坐标/UV/color/state与snapshot一致。**边界**：sub_4D4C00输入a2=1030.0是journal输出反推精确
+  数值，上游racer/state动态接线未完成；其他rect3/rect4/常量/UV/color模板已证。
+- **p4-hud start-light tail补齐**：sub_4D09B0 p1caller0x4D0AC6 count160=1/frame背景 **draw7394**：
+  rect x0=4.5*224=1008,y0=4.5*144=648,x1=4.5*(flt_59979B192+224)=1872,y1=4.5*(flt_59979F48+144)=864；
+  color/uv为0x5BA334 .data初值0xff000000/uv0,z/rhw标准→journal7394 4v全bit-exact；p1 args
+  0x5ba334/0x5ba354对上。sub_4D09B0随后sub_4D0D20(224,144)+48步长×4→8lights；然后sub_4D0C10。
+  sub_4D0C10 p1caller0x4D0D05 count160 GO灯 **draw7403**：a1=0xa0ff0000(4顶点color),a2=72,
+  a3=308,a4=136→v9=1386,v10=612,v7=v8=324→rect[1386,612,1710,936]；UV .data初值(0,0)(1,0)
+  (1,1)(0,1)→journal7403 4v xy/color/uv全bit-exact。→加Round385 8lights，**start-light tail
+  7394..7403十draws全部闭合**（tail415内，不属main221）；main221仍**26/221**。
+- **Round386门禁**：`cargo test --workspace` **5227 passed/0 failed**（含4新公式tests，p4-next
+  full log；lead重跑同5227）；clippy engine/assets/memory+gfx rc0；fresh sparse **22/22 PASS**；
+  fresh dense target PASS(10/10+12/12 integrity,both25401/eonly0/jonly0/neither3399,agreement1.0,
+  pair_bad0,zmax1.607e-5,rhwmax1.996e-5)；dense regression PASS；present report-only target PASS后
+  仍**MAE0.005283042/max111/diff37,924(0.457224%)/PSNR56.188884/alpha0**（等价重构，未用present
+  选参）；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。
 
 ### Round 385 本轮增量（2026-12-20）
 
@@ -1280,7 +1312,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 385 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND385.md](HANDOFF_2026-12-20_ROUND385.md)；
+Round 386 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND386.md](HANDOFF_2026-12-20_ROUND386.md)；
+Round 385 见 [HANDOFF_2026-12-20_ROUND385.md](HANDOFF_2026-12-20_ROUND385.md)；
 Round 384 见 [HANDOFF_2026-12-20_ROUND384.md](HANDOFF_2026-12-20_ROUND384.md)；
 Round 383 见 [HANDOFF_2026-12-20_ROUND383.md](HANDOFF_2026-12-20_ROUND383.md)；
 Round 382 见 [HANDOFF_2026-12-20_ROUND382.md](HANDOFF_2026-12-20_ROUND382.md)；

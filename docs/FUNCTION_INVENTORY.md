@@ -5,17 +5,17 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 391 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**slot0_font全部30条main HUD
-> draws已反推并接入**：rows191–220→journal7180–7209，FFN640 42字符度量/30条文本/pen/base/
-> scale/color，804v/402tris/201 glyph quads生成raw逐u32==snapshot；bearing u:i8 signed x
-> offset, v:u8 y offset；scale2.7实际f32 bits0x402cccc0=2.699996948；space advance6不产quad。
-> `retail_hud_formula_data.rs` +161/-4/新增FFN640_GLYPHS/DRAWS/ffn640_text；累计**70条
-> formula-backed draws=main58+mirror2+tail10**。formula tests9；workspace **5232 passed**；
-> trace同SHA337a4bfb…；dense/sparse PASS；present基线0.005283042不变。**p4-hud**slot219剩余8
-> rows=sub4D2960 same-function second/third blocks；second4 rows6990/7156/7167/7178已bit-exact
-> 未接，third4 next easiest。p4-sky覆盖审计HEAD3d0ba58时28 formula-backed; 剩snapshot193=
-> none155/font30/atlas8，经本轮font30接入后剩163=atlas8+none155。全程离线无新抓帧，阶段4仍partial。
+> **2026-12-20 Round 392 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**slot219 atlas剩余8 rows全部
+> 公式接入**：rows1/2/167/168/178/179/189/190→journal6990/6991,7156/7157,7167/7168,
+> 7178/7179；sub_4D2960 second-block16v四角cap+third-block重排索引
+> [1,4,7,2,13,8,11,14,3,2,13,12,7,6,9,8]+静态UV_SECOND/THIRD；8rows128vertices逐u32==
+> snapshot/journal；formula tests10；workspace **5233 passed**；trace同SHA337a4bfb…；
+> **累计78条 formula-backed=main66+mirror2+tail10**；剩main155 rows全none。p4-hud green grid
+> none rows3..20(draws6992..7009)18draws/72verts affine formula18/18 bit-exact（8竖线xL=30.25
+> +47i..xR+4.5,y81..522;10横线yBottom=105.25+44j,yTop-4.5,x9..387;color0xff005000,UV0），
+> 但原builder code来源未定位(no p1 caller18/frame,no0xff005000 immediate)，只journal-data
+> affine未接。剩none~137 white tiny quads未解。全程离线无新抓帧，阶段4仍partial。
 > 以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`

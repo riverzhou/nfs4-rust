@@ -355,11 +355,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
-   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round386-389
-   HUD公式接入40draws；Round390动态输入审计negative保持固定；**Round391 FFN640解码slot0_font
-   30draws并接入→70 formula-backed draws(main58+mirror2+tail10)**，804v/402tris/201glyph quads，
-   workspace5232 tests；文本内容仍固定本帧；p4-hud slot219 second-block4draws bit-exact待接；
-   全程离线无新抓帧，阶段4仍partial）。
+   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round386-391
+   HUD公式70draws；**Round392 atlas8公式接入→78 formula-backed(main66+mirror2+tail10)**，
+   workspace5233 tests；green grid18draws affine18/18 bit-exact但builder来源未知未接；剩main155
+   rows全none；动态inputs需engine state/同state oracle需同意；全程离线，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -654,6 +653,36 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 392 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程**。
+- **slot219 atlas剩余8 rows全部公式接入**（p4-next）：只改`retail_hud_formula_data.rs`+123/-7；
+  新增`PANEL_ATLAS_UV_SECOND/THIRD`、`sub_4d2960_atlas_blocks(a1,a2,a3,a4)`，`main_vertices`
+  新arms 1|167|178|189(second)和2|168|179|190(third)。映射：row1→6990 second(0,0,396,558)；
+  row2→6991 third；row167→7156 second(405,0,369,342)；row168→7157 third；row178→7167 second
+  (3282,0,549,342)；row179→7168 third；row189→7178 second(0,1571,500,585)；row190→7179
+  third。second：v8=v9=27f32，按decompile生成四角cap16vertices，静态PANEL_ATLAS_UV_SECOND，
+  全白,z0x37800080,rhw0x3f7fff00；third：从decompile第三段赋值读出second-block顶点重排
+  `[1,4,7,2,13,8,11,14,3,2,13,12,7,6,9,8]`配PANEL_ATLAS_UV_THIRD；bottom panel rows189/190
+  用a2=1571不可误用0。8rows共128vertices全部raw u32与snapshot/journal一致。新test
+  `atlas_panel_rows_equal_journal_snapshot_6990_6991_and_friends`8rows vertices/indices逐word
+  比较+6990首顶点/6991重排环坐标journal bits。formula tests**10 passed**；workspace **5233
+  passed/0 failed**；fullframe `fullframe_atlas.tsv` SHA337a4bfb…与Round391 cmp=0；sparse22/22,
+  dense target/regression PASS；present report-only基线0.005283042/max111/diff37924/
+  PSNR56.188884/alpha0。**累计78条 formula-backed draws=main66+mirror2+tail10**；剩main155
+  rows全none；atlas8用固定panel inputs/静态UV尚未动态从engine HUD layout取rect。
+- **p4-hud green grid none rows3..20公式**：draws6992..7009 18×4v/6i color0xff005000 UV0。
+  8竖线i=0..7 xL=30.25+47i,xR=xL+4.5,y81..522，verts(xL,81),(xL,522),(xR,522),(xR,81)；
+  10横线j=0..9 yBottom=105.25+44j,yTop=yBottom−4.5,x9..387，verts(9,yBottom),(387,yBottom),
+  (387,yTop),(9,yTop)；**18/18 draws/72顶点bit-exact回代**。全color0xff005000,UV0,z/rhw标准；
+  可用3组常量循环生成。**原版builder未定位**：p1 HUD caller counts无18/frame未归属候选，
+  decompiled搜0xff005000 immediate无命中→只声称journal-data affine公式，不是code来源；
+  尚未接入engine。剩none约137 white tiny quads未解。
+- **Round392最终**：lead重跑`cargo test --workspace` **5233 passed/0 failed**；formula tests10；
+  clippy engine/assets/memory+gfx rc0；fresh sparse22/22,dense target/regression PASS；
+  present report-only基线不变；inventory5618 verified+751 oos+0 untouched，purepartial0。
+  阶段4仍partial，阶段5关闭。
 
 ### Round 391 本轮增量（2026-12-20）
 
@@ -1427,7 +1456,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 391 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND391.md](HANDOFF_2026-12-20_ROUND391.md)；
+Round 392 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND392.md](HANDOFF_2026-12-20_ROUND392.md)；
+Round 391 见 [HANDOFF_2026-12-20_ROUND391.md](HANDOFF_2026-12-20_ROUND391.md)；
 Round 390 见 [HANDOFF_2026-12-20_ROUND390.md](HANDOFF_2026-12-20_ROUND390.md)；
 Round 389 见 [HANDOFF_2026-12-20_ROUND389.md](HANDOFF_2026-12-20_ROUND389.md)；
 Round 388 见 [HANDOFF_2026-12-20_ROUND388.md](HANDOFF_2026-12-20_ROUND388.md)；

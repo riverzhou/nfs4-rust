@@ -352,6 +352,87 @@ fn sub_4d2960_panel(a1: f32, a2: f32, a3: f32, a4: f32, color: u32, tall: bool) 
         .collect()
 }
 
+const PANEL_ATLAS_UV_SECOND: [(u32, u32); 16] = [
+    (0x3efc_0000, 0x3f07_0000),
+    (0x3f03_0000, 0x3f07_0000),
+    (0x3f03_0000, 0x3f02_0000),
+    (0x3efc_0000, 0x3f02_0000),
+    (0x3f03_0000, 0x3f07_0000),
+    (0x3efc_0000, 0x3f07_0000),
+    (0x3efc_0000, 0x3f02_0000),
+    (0x3f03_0000, 0x3f02_0000),
+    (0x3f03_0000, 0x3f02_0000),
+    (0x3efc_0000, 0x3f02_0000),
+    (0x3efc_0000, 0x3f07_0000),
+    (0x3f03_0000, 0x3f07_0000),
+    (0x3efc_0000, 0x3f02_0000),
+    (0x3f03_0000, 0x3f02_0000),
+    (0x3f03_0000, 0x3f07_0000),
+    (0x3efc_0000, 0x3f07_0000),
+];
+const PANEL_ATLAS_UV_THIRD: [(u32, u32); 16] = [
+    (0x3f03_0000, 0x3f07_0000),
+    (0x3f03_0000, 0x3f07_0000),
+    (0x3f03_0000, 0x3f02_0000),
+    (0x3f03_0000, 0x3f02_0000),
+    (0x3f03_0000, 0x3f03_0000),
+    (0x3f03_0000, 0x3f03_0000),
+    (0x3f03_0000, 0x3f07_0000),
+    (0x3f03_0000, 0x3f07_0000),
+    (0x3efc_0000, 0x3f09_0000),
+    (0x3f03_0000, 0x3f09_0000),
+    (0x3f03_0000, 0x3f09_0000),
+    (0x3efc_0000, 0x3f09_0000),
+    (0x3f02_0000, 0x3f09_0000),
+    (0x3efc_0000, 0x3f09_0000),
+    (0x3efc_0000, 0x3f09_0000),
+    (0x3f02_0000, 0x3f09_0000),
+];
+
+/// `sub_4D2960` second (0x5BA854, corner caps) and third (0x5BAA54,
+/// reordered/interior ring) 16-vertex atlas meshes. Both use the same panel
+/// inputs as `sub_4d2960_panel`, white vertices and static UV tables.
+fn sub_4d2960_atlas_blocks(a1: f32, a2: f32, a3: f32, a4: f32) -> (Vec<[u32; 8]>, Vec<[u32; 8]>) {
+    let (v8, v9) = (27.0f32, 27.0f32);
+    let points = [
+        (a1, a2),
+        (a1 + v8, a2),
+        (a1 + v8, a2 + v9),
+        (a1, a2 + v9),
+        (a1 + a3 - v8, a2),
+        (a1 + a3, a2),
+        (a1 + a3, a2 + v9),
+        (a1 + a3 - v8, a2 + v9),
+        (a1 + a3 - v8, a2 + a4 - v9),
+        (a1 + a3, a2 + a4 - v9),
+        (a1 + a3, a2 + a4),
+        (a1 + a3 - v8, a2 + a4),
+        (a1, a2 + a4 - v9),
+        (a1 + v8, a2 + a4 - v9),
+        (a1 + v8, a2 + a4),
+        (a1, a2 + a4),
+    ];
+    let second: Vec<[u32; 8]> = points
+        .iter()
+        .zip(PANEL_ATLAS_UV_SECOND.iter())
+        .map(|(&(x, y), &(u, v))| raw(x, y, WHITE, u, v))
+        .collect();
+    // 0x5BAA54 third block copies second-block vertices in this exact order:
+    // v1,v4,v7,v2, v13,v8,v11,v14, v3,v2,v13,v12, v7,v6,v9,v8.
+    let order = [1usize, 4, 7, 2, 13, 8, 11, 14, 3, 2, 13, 12, 7, 6, 9, 8];
+    let third: Vec<[u32; 8]> = order
+        .iter()
+        .zip(PANEL_ATLAS_UV_THIRD.iter())
+        .map(|(&i, &(u, v))| {
+            let mut g = second[i];
+            g[6] = u;
+            g[7] = v;
+            g
+        })
+        .collect();
+    (second, third)
+}
+
 /// `sub_4D3950`: BigSpeedometer background quad (journal7163, rect index2).
 fn sub_4d3950_speedo_bg() -> Vec<[u32; 8]> {
     let (y0, x0, y1, x1) = (1755.0f32, 3381.0f32, 2151.0f32, 3827.0f32);
@@ -1202,6 +1283,25 @@ pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
             sub_4d2960_panel(0.0, 0.0, 396.0, 558.0, 0x2f00_7f00, true),
             16,
         ),
+        // sub_4D2960 second/third atlas passes: rows1/2,167/168,178/179,189/190.
+        1 | 167 | 178 | 189 => {
+            let (a1, a2, a3, a4) = match row {
+                1 => (0.0, 0.0, 396.0, 558.0),
+                167 => (405.0, 0.0, 369.0, 342.0),
+                178 => (3282.0, 0.0, 549.0, 342.0),
+                _ => (0.0, 1571.0, 500.0, 585.0),
+            };
+            (sub_4d2960_atlas_blocks(a1, a2, a3, a4).0, 16)
+        }
+        2 | 168 | 179 | 190 => {
+            let (a1, a2, a3, a4) = match row {
+                2 => (0.0, 0.0, 396.0, 558.0),
+                168 => (405.0, 0.0, 369.0, 342.0),
+                179 => (3282.0, 0.0, 549.0, 342.0),
+                _ => (0.0, 1571.0, 500.0, 585.0),
+            };
+            (sub_4d2960_atlas_blocks(a1, a2, a3, a4).1, 16)
+        }
         166 => (
             sub_4d2960_panel(405.0, 0.0, 369.0, 342.0, 0x5f10_063f, true),
             16,
@@ -1666,22 +1766,63 @@ mod tests {
     }
 
     #[test]
+    fn atlas_panel_rows_equal_journal_snapshot_6990_6991_and_friends() {
+        // Rows1/2,167/168,178/179,189/190 = journal6990/6991,7156/7157,
+        // 7167/7168,7178/7179: sub_4D2960 second/third atlas blocks.
+        let rows = [1usize, 2, 167, 168, 178, 179, 189, 190];
+        for &row in &rows {
+            let g = main_vertices(row).expect("atlas formula row");
+            let d = main_data::DRAWS[row];
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            assert_eq!((nv, ni), (16, 24));
+            assert_eq!(d[0], 2); // atlas slot219 texture class
+            assert_eq!(
+                g.vertices,
+                &main_data::VERTS[fv..fv + nv],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &main_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
+            assert!(g.vertices.iter().all(|v| v[4] == 0xffff_ffff));
+        }
+        // Journal6990 second-block first/last raw words.
+        let s = main_vertices(1).unwrap().vertices;
+        assert_eq!(
+            s[0],
+            [0, 0, 0x37800080, 0x3f7fff00, 0xffffffff, 0, 0x3efc0000, 0x3f070000]
+        );
+        assert_eq!(s[1][0..2], [0x41d80000, 0]);
+        assert_eq!(s[15][0..2], [0, 0x440b8000]);
+        // Journal6991 third-block reordered/interior ring.
+        let t = main_vertices(2).unwrap().vertices;
+        assert_eq!(
+            t[0],
+            [0x41d80000, 0, 0x37800080, 0x3f7fff00, 0xffffffff, 0, 0x3f030000, 0x3f070000]
+        );
+        assert_eq!(t[1][0..2], [0x43b88000, 0]);
+        assert_eq!(t[4][0..2], [0x41d80000, 0x4404c000]);
+        assert_eq!(t[6][0..2], [0x43b88000, 0x440b8000]);
+        assert_eq!(t[12][0..2], [0x43b88000, 0x41d80000]);
+        assert_eq!(t[15][0..2], [0x43b88000, 0x4404c000]);
+    }
+
+    #[test]
     fn formula_rows_leave_other_hud_rows_untouched() {
-        assert!(main_vertices(1).is_none());
-        assert!(main_vertices(167).is_none());
-        assert!(main_vertices(178).is_none());
-        assert!(main_vertices(179).is_none());
-        assert!(main_vertices(189).is_none());
+        assert!(main_vertices(3).is_none());
+        assert!(main_vertices(4).is_none());
         assert!(mirror_vertices(181).is_none());
         assert!(mirror_vertices(184).is_none());
         assert_eq!(main_data::DRAW_COUNT, 221);
         assert_eq!(mirror_data::DRAW_COUNT, 184);
-        // 58 main rows formula-backed: 28 + 30 640.FFN glyph draws.
+        // 66 main rows formula-backed: 28 + 30 FFN + 8 sub_4D2960 atlas.
         assert_eq!(
             (0..main_data::DRAW_COUNT)
                 .filter(|&r| main_vertices(r).is_some())
                 .count(),
-            58
+            66
         );
     }
 }

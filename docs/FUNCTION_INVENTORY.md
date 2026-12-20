@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 478 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug env NFS4_CAPTURED_PIVOT_F64=1实跑与R475 f32逐位相同:counts7exact,S4001821/1821,pos same,rhw exact[942,0,695,0,17,0,17]=1671,z3779,color5010,UV728→pivot累加舍入非根因;误差更早captured basis/pos/pivot或后续projection f32/x87。p4-hud二轮Newton pivot表(spawn0P911[-.00253735,-.07471381,.03862794],BMW5[-.000000199,-.108787785,-.331275195],LDIA[-.000012049,-.05086562,-.033819977],FM50[+.000003747,-.032491746,-.006236035],FF50[-.000000486,+.026322295,-.212708401],FF50[+.000007795,+.026338606,-.212977616],BMW5[-.000000135,-.108811238,-.331269081])待测。正确z顺序未装;P327v4only342细分未完成。workspace5240/旧dense+sparse PASS/formula271;未raw PASS。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 479 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug solved2 second-Newton pivots实跑：counts7/7exact,pos max≤1.26e−6NDC,rhw exact2108/5463(旧1671),z正确顺序4702/5463=86.07%(旧3779);draw1 posmedian1.215e−5→6.33e−8/rhwmax→4.38e−8,draw5 rhw exact0→251/z0→877;color5010 UV728。p4-hud建议debug-only f64/x87投影重建206顶点(R/F double dot→f32 single store,v19=f32(1/v15))需后续。未raw PASS;workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

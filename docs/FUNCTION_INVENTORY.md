@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 500 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。**v5 full rw dump找到v4 P327全部最终顶点流两套完整镜像**：primary VA0xA18A000..A2B49F8(range141 base0x9240000,33.5MB);mirror0x1B2CB020..1B3F5A18(range213 base1B2CB000,4MB);各801600B=20040v×40B,顺序v4 P327308draw;VA=0xA18A000+fileOffset;指针0x479B800/804→primary/mirror。tick450vs v4tick452:equal vertices4226/20040=21.088%,equal bytes448218/801600=55.915%,308/308部分exact,15draws全部exact,53零整vertex,240部分→非transient,formatter输出可读;2tick动态差。not oracle-copy;需分析生成/formatter/动态一致。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 501 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。修正R500：两副本各1,223,160B=全v4_all_vb9pipeline，非仅P327；P327切片801600B。0x479b800/804是heap登记record非已证D3DVB本体，writer/owner未找到需watch。tick450vsv4tick452 raw21.088%,S40052.86%;engineR492对tick45298.95%对tick450仅52.05%→engine对齐452非450,直接替换450会回归；需frame瞬间dump/写watch/重放更新。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

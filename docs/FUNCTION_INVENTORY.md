@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 553 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。用户更正后**默认mirror ON恢复**并回归：cargo **5248passed**，fresh mirror-ON sparse22/22/fresh dense target PASS。p1 sub434690 threshold pointer修正→**500/500 exact formula**：v1.z<=threshold(main500/mirror150)；four common vertexflags AND非零→SKIP；texflags0x8000→EMIT bypass；任一vertex byte+20&0x10→EMIT；否则b1/b2 cross emit iff ==mode(main0/mirror1)；accepted front13237+tex8000 2207+orflag10 380=15824,skip back2760+common2182,zfail0。下一步engine exact mapping。默认debug最佳仍extra321(pre-exact filter)；workspace5248/defaultgates/formula271。
+>
 > **2026-12-20 Round 550 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug NFS4_FRD_QUAD_BACKFACE_CULL=1 + provenance实现R549 any-front(>=0)规则，texflags8000 bypass/conservative vertex guard。D+window base extra1010→321(−689),matched6295/v4only12/coverage不变;P328PASS。默认off；需hook434690验证byte+20/mode后promote。workspace5248/默认gates PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`

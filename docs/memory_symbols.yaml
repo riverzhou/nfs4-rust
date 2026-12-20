@@ -1878,6 +1878,20 @@ layouts:
         confidence: inferred
         evidence: "sub_43CBA0 sets 1 for kinds 3,4,5,6,7,9,10,11,12,13,14,21,22,23,24 and 0 for kinds 1,2,8,16,17,18,19; sub_43C870 additionally sets 1 for kinds 25,28,29,30,31; sub_43BE50 tests a1[57] and calls sub_43BB50, which builds the pose+0x2C basis toward the target1 racer (a1[8]+8); pairfinal kind2 = 0"
 
+      - name: lens_distance_scale
+        offset: 0x124
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0:219 and sub_43C870:23 initialize pose+292 (0x124)=1086324736 (3.5f) for certain camera kinds. sub_43FB50 last line calls sub_43ECA0(v8,v6,v2,v7[73]) where v7 is float* -> v7[73]=byte292=0x124 is the fourth float arg a4. sub_43ECA0 sets pose.position=a2; computes v6=sub_4E9830(a3,a2); if v6>a4 && a4!=0 then *(float*)(pose+84)=v6/a4 (pose+84=0x54 lens f32), else lens=0. So 0x124 is the distance scale/normalizer used to derive lens from obstacle distance; when 0 (pairfinal active kind2) lens=0. Best reading lens_distance_scale; inferred label, reader/helper formula exact."
+
+      - name: road_lane_side_flag
+        offset: 0x144
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43FB50 lines 23-33: *((_DWORD *)v7 + 81)=*(DWORD*)(target0+1476)<7 (v7 float* → byte324=0x144); target0+1476=verified Racer road_lane_index, so flag=1 when target is on lanes with index<7. It then calls sub_43F860(v10,v6,*(DWORD*)(v7+81)): inside sub_43F860 a3!=0 branch uses right lane count (+72) and right lane width (+60) along VRoad right vector; a3==0 branch uses left lane count (+68) / left lane width (+56) minus right vector. So 0x144 is the lane-side selector (1=right side geometry) for the camera's road-lane anchor/probe. pairfinal active kind2=0 (sub_43FB50 not active for this kind). Name inferred; reader/a3 branch exact."
+
       - name: camera_animation_id
         offset: 0x14C
         type: i32

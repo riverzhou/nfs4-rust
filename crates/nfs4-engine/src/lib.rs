@@ -6,12 +6,18 @@
 //! layers work end to end.
 
 pub mod camera;
+pub mod retail_align_upgrade40;
+pub mod retail_align_upgrade39;
+pub mod retail_align_upgrade37;
+pub mod retail_align_upgrade41;
 pub mod retail_align_upgrade29;
 pub mod retail_align_upgrade30;
 pub mod retail_align_upgrade31;
 pub mod retail_align_upgrade32;
 pub mod retail_align_upgrade33;
 pub mod retail_align_upgrade35;
+pub mod retail_align_upgrade36;
+pub mod retail_align_upgrade38;
 pub mod retail_align_upgrade34;
 pub mod retail_align_upgrade28;
 pub mod retail_align_upgrade24;

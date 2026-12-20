@@ -1791,3 +1791,38 @@ extraction refresh **269 artifacts / 7,426,538 B**（state +230 B）；CameraPos
 `build/recon/agent_round366/quantify_camera_pose_coverage.py` →
 `camera_pose_coverage.json`（SHA 3ab62bec…），报告
 `build/recon/agent_round366/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose lens_distance_scale / road_lane_side_flag（0x124/0x144，Round 367）
+
+CameraPose 剩余 UNKNOWN 中落 **2 fields = 8 B**，**inferred**：
+
+- `0x124 lens_distance_scale f32`：`sub_43CBA0:219` 与 `sub_43C870:23` 初始化
+  pose+292（0x124）=1086324736（3.5f，某些 kind）；`sub_43FB50` 最后调
+  `sub_43ECA0(v8,v6,v2,v7[73])`，v7 为 float* → v7[73]=byte292=0x124，为第四
+  float 参数 a4。`sub_43ECA0` 设 pose.position=a2，计算
+  `v6=sub_4E9830(a3,a2)`，当 v6>a4 && a4!=0 时 `*(float*)(pose+84)=v6/a4`
+  （pose+84=0x54 lens），否则 lens=0。即0x124 是用障碍距离推导 lens 的
+  distance scale/normalizer；pairfinal active kind2=0（lens同为0）。
+  best reading lens_distance_scale；inferred label，reader/helper公式精确。
+- `0x144 road_lane_side_flag u32`：`sub_43FB50:23-33`：
+  `*((DWORD*)v7+81)=*(DWORD*)(target0+1476)<7`（v7 float* → byte324=0x144）；
+  target0+1476=已证 Racer `road_lane_index`，故 flag=1 当 target 的 lane index<7。
+  随后 `sub_43F860(v10,v6,*(DWORD*)(v7+81))`：sub_43F860 内 a3!=0 分支使用
+  right lane count(+72) / right lane width(+60) 沿 VRoad right vector；a3==0 分支用
+  left lane count(+68)/left lane width(+56) 减 right vector。即 0x144 是 camera
+  road-lane anchor/probe 的 lane-side selector（1=right side）。pairfinal active
+  kind2=0（sub_43FB50 对kind2不运行）。inferred label，reader/a3分支精确。
+
+CameraPose coverage：fields 58→**60**，covered 360→**368 / 400 B（92.00%）**，
+unknown 40→**32 B/pose**，gaps 6→**5**（0x124 填完消除 0x124..0x128 4B；
+0x140..0x148 缩成0x140..0x144 4B）。仍 UNKNOWN：0x10..14(4)、0xDC..E0(4)、
+0xFC..104(8)、0x140..144(4)、0x158..164(12)。
+Racer counts 未动：fields190、covered1004、unknown1768、gaps27、words441、
+varies87、unaligned4 B。
+
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **58 passed**；
+新增 `tools/memory_recon/test_camera_pose_lens_lane_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,426,608 B**（state +70 B）；CameraPose 复算
+`build/recon/agent_round367/quantify_camera_pose_coverage.py` →
+`camera_pose_coverage.json`（SHA 50e0bd9e…），报告
+`build/recon/agent_round367/stage1_progress_report.md`。

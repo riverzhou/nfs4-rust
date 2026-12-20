@@ -1468,6 +1468,15 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_camera_pose_lens_distance_and_lane_side_match_dump() {
+        let state = golden();
+        let cam = &state.instances["camera_pose"][0];
+        assert_eq!(cam["lens_distance_scale"].as_f64(), Some(0.0));
+        assert_eq!(cam["road_lane_side_flag"].as_u64(), Some(0));
+        assert_eq!(cam["lens"].as_f64(), Some(0.0));
+    }
+
+    #[test]
     fn pairfinal_fog_regions_match_dump_table() {
         let state = golden();
         let regions = state.instance_objects("fog_regions");

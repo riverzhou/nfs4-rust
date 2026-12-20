@@ -391,8 +391,12 @@ const RIVAL_206_COLORS: [[u32; 2]; 7] = [
 /// `retail_rival_206_uv_data.rs`.  Replaces the 1740-entry UV snapshot.
 #[allow(clippy::approx_constant)] // exact retail truncated double 0.707106 at 0x59A36C, not std FRAC_1_SQRT_2
 fn rival_206_uv_from_normal(rival_index: usize, n: [f32; 3]) -> [f32; 2] {
-    let m = &crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES
-        [rival_index % crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES.len()];
+    // Round477 debug-only: captured actual model chooses the normal matrix; default old slot index.
+    let mut mat_index = rival_index % crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES.len();
+    if let Ok(spec) = std::env::var("NFS4_CAPTURED_NORMAL_MATRIX_INDEX") {
+        if let Some(v) = spec.split(',').nth(rival_index % 7).and_then(|x| x.parse::<usize>().ok()) { mat_index = v % crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES.len(); }
+    }
+    let m = &crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES[mat_index];
     let (nx, ny, nz) = (n[0], n[1], n[2]);
     let i = [
         (m[0][0] as f32 * nx + m[0][1] as f32 * ny + m[0][2] as f32 * nz),

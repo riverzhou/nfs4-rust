@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 475 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。**P328 refined solved pivots实装；counts7/7 exact,S400 matched1821/1821=100%全tri,pos median mostly1e−7..6.6e−7/draw1max1.244e−5NDC,color nearest5010/5463=91.71%/hist100%,uvAffine exact728仅LDIA**；R473 primary-k误污染main rival_vertex_color已删，仅rival_206_color dark生效→P327颜色不被debug污染。P327 solved+k(R474含副作色)全局signature matched6304/6680=94.37%(旧3183),295draw组overlap6297,v4only376,engine额外7668;counts295/29769vs308/20040;尚未在修复后重算attrs。z candidate f32(1−.8rhw) only3077/5463exact/≤1ULP4557,max13→未启用。workspace5240/旧dense+sparse PASS/formula271;未raw PASS。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 477 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。P327干净颜色+refined：S400 matched6338/6680=94.88%,v4only342,engonly7634;matched19014v color98.91%/uvAffine99.20%/rhw中位4.66e−10/spec64.56%/z0;colorglobal99.10%.z公式v4rhw order `f32(f32(1−rhw)+f32(rhw*.2))`5463/5463exact;engine rhw exact1671→z3779exact;差因rhw投影bits1–5ULP/draw1max1.56e−5非公式。normal-matrix-by-model debug候选令UV坏100–200×拒绝。下一步f64/x87 pivot/rhw pad精修draw1/draw5。workspace5240/旧dense+sparse PASS/formula271;未raw PASS。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

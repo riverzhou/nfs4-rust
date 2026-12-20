@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 483 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。最佳组合P327：S400matched6347/6680=95.013%,v4only333;matched19041v color98.923%/uv99.207%/rhw64.45%/spec64.608%/z0,gcolor99.097%。P328 dotmode无改善baseline3532rhw/5334z最佳;残余1931 rhw±1ULP，mean误差rhw1.148e−9 max2.235e−8,z mean1.407e−9 max5.96e−8,NDC max2.53e−7→低于gate阈值约1000×，不是gate blocker只差rawbit/无v4gate。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 484 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。新增tools/memory_recon/stage4_v4_gate.py（纯数字v4 oracle;复用旧dense阈值literal,selftest PASS；两种tier raw exact vs numeric）：**P328 numeric_gate PASS** counts7/7/5463/1821 matched1821 coverage1,v4/eng/pairbad0;color100%,uvAffine14.22%,rhw64.67% mean1.15e−9 max2.24e−8,z97.60% mean1.43e−9 max5.96e−8;但raw全字段exact仅674/12.34%NOT_EXACT;**P327 FAIL/partial** matched6347/6680 co.95015 v4only333 engonly3576 pairbad3909;color98.923%/uv99.207%/spec64.608%/rhw64.45% mean2.51e−7 max6.5e−4/z0 mean.015651 max.43754→fail coverage/counts/z/rhwmax。Overall PARTIAL_NOT_READY exit1。tool仅新增；workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 549 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。重大：sub_434690真实retail静态FRD quad filter：0x8000→EMIT bypass；vertex&0x10→EMIT；否则mode=dword7C4CF4 xor(view1) any-front criterion b1(v1,v0,v3)==mode OR b2(v1,v3,v2)==mode，仅both back skip；caller5113E0→511120(view0/1)→510E30→435080→437770→flush435A30→510CD0→46C970→46C900→46AFA0→drawquad@16。将可实现debug quad winding cull，无损负extra候选。workspace5248/fresh default gates/formula271/默认mirroroff保持。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 550 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug NFS4_FRD_QUAD_BACKFACE_CULL=1 + provenance实现R549 any-front(>=0)规则，texflags8000 bypass/conservative vertex guard。D+window base extra1010→321(−689),matched6295/v4only12/coverage不变;P328PASS。默认off；需hook434690验证byte+20/mode后promote。workspace5248/默认gates PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

@@ -82,6 +82,8 @@ pub struct TrackMesh {
     /// unique quads, one for repeated-vertex unique triangles) used by the
     /// debug-only runtime front-face filter.
     pub global_horizon_polys: Vec<GlobalHorizonPolyDebug>,
+    /// Round550 diagnostic provenance for raw static FRD quads.
+    pub static_frd_quads: Vec<StaticFrdQuadDebug>,
 }
 
 #[derive(Debug, Clone)]
@@ -90,6 +92,16 @@ pub struct GlobalHorizonPolyDebug {
     pub polygon_idx: u16,
     pub vertex_base: u32,
     pub triangles: Vec<[u32; 3]>,
+}
+
+#[derive(Debug, Clone)]
+pub struct StaticFrdQuadDebug {
+    pub block_idx: u16,
+    pub polygon_idx: u16,
+    pub chunk: u8,
+    pub texflags: u16,
+    pub animflags: u8,
+    pub vertex_base: u32,
 }
 
 impl TrackMesh {
@@ -314,15 +326,16 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     .collect(),
             )
         });
-    for block in &track.blocks {
+    for (block_idx, block) in track.blocks.iter().enumerate() {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
-        for poly in &block.polygons {
+        for (poly_idx, poly) in block.polygons.iter().enumerate() {
             chunk_counts[poly.chunk as usize] += 1;
             if let Some(filter) = &chunk_filter {
                 if !filter.contains(&poly.chunk) {
                     continue;
                 }
             }
+            let old_vertices = mesh.vertices.len();
             emit_polygon(
                 &mut mesh,
                 &mut buckets,
@@ -335,6 +348,17 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 &road,
                 &arc,
             );
+            let unique4 = poly.v.iter().enumerate().all(|(i, v)| !poly.v[..i].contains(v));
+            if unique4 && mesh.vertices.len() == old_vertices + 4 {
+                mesh.static_frd_quads.push(StaticFrdQuadDebug {
+                    block_idx: block_idx as u16,
+                    polygon_idx: poly_idx as u16,
+                    chunk: poly.chunk,
+                    texflags: poly.texflags,
+                    animflags: poly.animflags,
+                    vertex_base: old_vertices as u32,
+                });
+            }
         }
         for obj in &block.objects {
             if std::env::var("NFS4_OBJ_KINDS").is_ok() && obj.kind == 1 {

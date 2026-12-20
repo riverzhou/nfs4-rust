@@ -1483,6 +1483,10 @@ pub struct Engine {
     global_horizon_original_indices_debug: HashMap<usize, Vec<u32>>,
     global_horizon_front_filter_debug: bool,
     global_horizon_front_logged_debug: bool,
+    static_frd_quad_debug: Vec<nfs4_assets::track::StaticFrdQuadDebug>,
+    static_frd_quad_original_indices_debug: HashMap<usize, Vec<u32>>,
+    static_frd_quad_filter_debug: bool,
+    static_frd_quad_logged_debug: bool,
     ghost_active: bool,
     ghost_t: f32,
     reverb_active: bool,
@@ -1675,6 +1679,10 @@ impl Engine {
             global_horizon_original_indices_debug: HashMap::new(),
             global_horizon_front_filter_debug: false,
             global_horizon_front_logged_debug: false,
+            static_frd_quad_debug: Vec::new(),
+            static_frd_quad_original_indices_debug: HashMap::new(),
+            static_frd_quad_filter_debug: false,
+            static_frd_quad_logged_debug: false,
             ghost_active: false,
             ghost_t: 0.0,
             reverb_active: false,
@@ -3738,6 +3746,89 @@ impl Engine {
         }
     }
 
+    /// Round550 debug-only `NFS4_FRD_QUAD_BACKFACE_CULL=1`: conservative
+    /// main-view (view_idx=0, mode=0) version of retail sub_434690 for raw
+    /// static FRD quads. raw texflags 0x8000 bypasses winding; any vertex that
+    /// is non-finite/outside the viewport or has rhw<=0 is treated like the
+    /// retail vertex+20 validity-flag bypass and kept for CPU clip. Only
+    /// fully-inside unflagged quads with both retail-oriented child areas <=0
+    /// are culled. Exact runtime byte+20 guard-band thresholds remain a p1
+    /// validation target, so this is diagnostic-only (default off).
+    fn debug_apply_static_frd_quad_backface_filter(&mut self, width: f32, height: f32) {
+        if !self.static_frd_quad_filter_debug || self.static_frd_quad_debug.is_empty() {
+            return;
+        }
+        let mut cull_vertices = std::collections::HashSet::new();
+        let mut tested = 0usize;
+        let mut bypass_flags = 0usize;
+        let mut bypass_guard = 0usize;
+        let mut culled = 0usize;
+        for q in &self.static_frd_quad_debug {
+            if q.texflags & 0x8000 != 0 {
+                bypass_flags += 1;
+                continue;
+            }
+            let base = q.vertex_base;
+            let mut safe = true;
+            for v in base..base + 4 {
+                let p = self.rvx[v as usize];
+                if !p.x.is_finite()
+                    || !p.y.is_finite()
+                    || !p.rhw.is_finite()
+                    || p.rhw <= 0.0
+                    || p.x < 0.0
+                    || p.x > width
+                    || p.y < 0.0
+                    || p.y > height
+                {
+                    safe = false;
+                    break;
+                }
+            }
+            if !safe {
+                bypass_guard += 1;
+                continue;
+            }
+            tested += 1;
+            let tri = [[base + 1, base, base + 3], [base + 1, base + 3, base + 2]];
+            let area = |t: [u32; 3]| {
+                let a = self.rvx[t[0] as usize];
+                let b = self.rvx[t[1] as usize];
+                let c = self.rvx[t[2] as usize];
+                (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
+            };
+            let a1 = area(tri[0]);
+            let a2 = area(tri[1]);
+            // Main view mode is 0; retail cross boolean is false for a
+            // positive or zero-area child, and false == mode accepts it.
+            if a1 >= 0.0 || a2 >= 0.0 {
+                continue;
+            }
+            culled += 1;
+            for v in base..base + 4 {
+                cull_vertices.insert(v);
+            }
+        }
+        for (&bi, original) in &self.static_frd_quad_original_indices_debug {
+            let filtered: Vec<u32> = original
+                .chunks_exact(3)
+                .filter(|tri| !tri.iter().any(|v| cull_vertices.contains(v)))
+                .flatten()
+                .copied()
+                .collect();
+            if let Some(batch) = self.scene.batches.get_mut(bi) {
+                batch.indices = filtered;
+            }
+        }
+        if !self.static_frd_quad_logged_debug {
+            log::info!(
+                "static FRD quad backface diagnostic: {} quads, tested={} culled_polys={} culled_orig_tris={} bypass_texflags8000={} bypass_vertex_guard={}",
+                self.static_frd_quad_debug.len(), tested, culled, cull_vertices.len() / 4 * 2, bypass_flags, bypass_guard
+            );
+            self.static_frd_quad_logged_debug = true;
+        }
+    }
+
     pub fn render(&mut self) -> Result<bool> {
         log::debug!("frame begin");
         if !self.thrash.begin_frame()? {
@@ -4630,6 +4721,7 @@ impl Engine {
             &mut self.rvx,
         );
         self.debug_apply_global_horizon_front_filter();
+        self.debug_apply_static_frd_quad_backface_filter(lw, lh);
         // Round320: opt-in world-space scene triangle dump WITH UV/color so
         // journal mirror triangles can be attributed to engine world geometry
         // (camera fitting).  Only reads scene.vertices; no effect on rendering.
@@ -6839,6 +6931,30 @@ impl Engine {
                 self.global_horizon_polys_debug.len(),
                 self.global_horizon_original_indices_debug.len(),
                 self.global_horizon_original_indices_debug.keys().collect::<Vec<_>>()
+            );
+        }
+        // Round550 debug-only raw static FRD quad CPU backface diagnostic.
+        let static_quad_filter = std::env::var("NFS4_FRD_QUAD_BACKFACE_CULL")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        self.static_frd_quad_debug = assets.mesh.static_frd_quads.clone();
+        self.static_frd_quad_filter_debug = static_quad_filter;
+        if static_quad_filter && !self.static_frd_quad_debug.is_empty() {
+            let mut owners = std::collections::HashSet::new();
+            for q in &self.static_frd_quad_debug {
+                for v in q.vertex_base..q.vertex_base + 4 {
+                    owners.insert(v);
+                }
+            }
+            for (bi, b) in self.scene.batches.iter().enumerate() {
+                if b.indices.chunks_exact(3).any(|tri| tri.iter().any(|v| owners.contains(v))) {
+                    self.static_frd_quad_original_indices_debug.insert(bi, b.indices.clone());
+                }
+            }
+            log::info!(
+                "static FRD quad backface diagnostic enabled: {} raw quads, {} affected batches",
+                self.static_frd_quad_debug.len(),
+                self.static_frd_quad_original_indices_debug.len()
             );
         }
         self.textures = textures;

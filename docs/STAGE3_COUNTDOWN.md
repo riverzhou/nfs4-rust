@@ -7567,3 +7567,8 @@ p4-hud x87：Windows numpy.longdouble=float64；/e/mingw64/bin/gcc16.2+objdump�
 ## Round 410：MinGW long-double原型证明f80精度非残差源；闭合d≠x87 builder a4→需逐指令port
 
 离线无新抓帧/无源码改动。p4-hud实际编译运行MinGW GCC long-double C prototype(-O0 -mfpmath=387 -fno-fast-math，volatile long double)，live context+pano interior24闭合d→f32结果与double同：x6/24 exact,y0,rhw0；point0 x pred4509da41 exp4509da42(-1ULP),y42a0f994 exp42a0f9a2(-14),rhw3a56bb32 exp3a56bb39(-7)。→f80精度不是残差源；闭合d与retail x87 builder构造的v13/v14/v15不同，必须逐指令port sub4CB1B0/sub4CA730构造a4（flt5995BB=8/5995BF=16 fistp等、动态constants live值）。0ULP未达，总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。
+
+
+## Round 427：pure builder仍差1–3ULP；world arrays线性化简确认；未改engine
+
+离线无新抓帧/无源码改动。p4-hud：a6_world bottom/a5_world top线性：a6[0]=[-3214.2273,-8.642099,-2394.4797] bits c548e3a3/c10a460a/c515a7ad；a5[0]=同x,z,y1291.3579=a6.y+1300 exact；step=[276.2815,0,381.75146] bits438a2408/0/43bee030；sub4CA930 prev+step double→f32递推。用exact world arrays纯sub4CA9F0投影out1 x15/17,y12/17,rhw12/17(max1/1/2ULP);out2 x15/17,y4/17,rhw13/17(max1/3/2ULP)→projection x87运算顺序未全复刻，pose/focal→world seed/step→project pure builder未完成；lower world未推导。p4-next：queue attrs可纯Rust生成；a4→projection用Unicorn world arrays out1 12/17 full exact,z/rhw17/17,out2 14/17 exact,z/rhw17/17；dot/括号/store未全复刻；缺pose/focal→a4 pure公式；未接engine。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial，阶段5关闭。

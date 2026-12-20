@@ -356,10 +356,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
    4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round395
-   main HUD221/221；Round397 mirror lensflare4接入总237；**Round398-399 mirror camera tracked
-   negative**：untextured sky依赖clip/UV/mirror depth；sky lattice homography rank-deficient/
-   rejected；重复billboard不能作stereo对应；full.bin只有main projection(focal1446.8259)；
-   mirror剩余178rows仍snapshot，5237 tests；全程离线无新抓帧，阶段4仍partial）。
+   main HUD221/221；Round397 mirror lensflare4总237；Round399 mirror camera negative；**Round400
+   mirror pano wall exact homography含rhw求得，x/y42 exact但rhw26/42 1ULP/spec/UV未闭未接；
+   upper/lower统一投影law但camera非唯一**；workspace5237 tests；全程离线无新抓帧，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -654,6 +653,38 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 400 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程；无源码改动**。
+- **p4-hud mirror panorama wall exact homography(含rhw)求得**：用main sky pano draws92..97↔
+  mirror rows34..39(fully inside4v,UV同)推出tiles i=1..6，lattice lat=[x0+shift,x1,x1,x0],
+  x0=X0+iW,X0=-1939.1074,W=471.19565,shift=-4.7117;y=[250,250,-80,-80]。24点含rhw=72约束
+  拟合8dof H_world(lattice→[Xc,Yc,W])：H=[[-325.912548,-13.5619019,-127845.367],
+  [-0.000365116802,461.567601,1251308.32],[-4.62138353e-7,0.126159504,1189.25944]]；
+  screen x=1920+Xc/W,y=1200−Yc/W,rhw=1/W。fit residual xmax6.80e-5px,ymax8.57e-6px,
+  rhw rel~4.8e-8；inverse H解全42 mirror pano vertices：24 interior回精确lattice+18 clipped
+  y均落`[-80,250]`(部分插值如−3.99/85.05) lat在tile内→一致。R399的xy-only affine6.7px/DLT
+  秩亏已解决(rhw打破退化)。→mirror pano rows32..41有exact plane homography可生成(x,y,rhw)；
+  尚未分解camera basis/focal/up/lower，universal mirror camera仍part。
+- **p4-next核验/边界**：对mirror pano rows32..41全42v，用raw x,y,rhw inverse H→(lat,y)→
+  forward H f64→f32 compare：**x0/42 mismatch,y0/42 mismatch；rhw26/42 mismatch max1ULP
+  (rows32..40,row41 exact)**；z=0.2*(1-rhw)用raw rhw全42 exact。H不能产生非几何字段：pano
+  color全white但**19/42 specular非0**(10种值0,ffffff00,fff0f000,778e6500,712a3200,19cd00,
+  1043300,712afb00,53a3300,19cb00)，**10/42 UV非0/1**。故未达full raw u32==snapshot，pano
+  仍未接入；已记录maxULP。H仅pano plane不冒称universal camera。总formula237不变。
+- **p4-next upper/lower统一投影law numeric partial**：mirror upper rows1..15 + lower rows17..31
+  共142v统一满足`screen_y=alpha+beta*rhw`：alpha≈3,099,716.10,beta≈−2,458.59994，
+  rms≈.00110px,max≈.00179px(f32量化级)；upper/lower各自给同系数；main同form alpha
+  −13,760,590,beta12,396.166。world y=0原始lattice row mirror y147.8256,rhw.00084086,x间距
+  129.1296；main y846.6207,rhw.00083932,x间距572.1967；ratio.2256734,bx1408.98188(仅原始row
+  fit,max.00029px)。只有y=0原lattice row未被clip，upper y1300/lower y-1200均出viewport；
+  一个row不足分离focal/pitch/cam_y/up scaling；upper/lower clipped vertices不能main raw直接
+  affine；pano H才非退化。无camera唯一解、未接(mirror rows0..41仍snapshot)。
+- **Round400最终**：无源码/测试变更，Round397-399状态保持：workspace5237 passed、formula
+  tests14、总237 formula-backed=main221+mirror6+tail10、mirror剩余178rows仍snapshot、
+  present旧Rust replay基线0.005283042、inventory5618 verified+751 oos+0 untouched，purepartial0。
+  阶段4仍partial，阶段5关闭。
 
 ### Round 399 本轮增量（2026-12-20）
 
@@ -1668,7 +1699,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 399 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND399.md](HANDOFF_2026-12-20_ROUND399.md)；
+Round 400 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND400.md](HANDOFF_2026-12-20_ROUND400.md)；
+Round 399 见 [HANDOFF_2026-12-20_ROUND399.md](HANDOFF_2026-12-20_ROUND399.md)；
 Round 398 见 [HANDOFF_2026-12-20_ROUND398.md](HANDOFF_2026-12-20_ROUND398.md)；
 Round 397 见 [HANDOFF_2026-12-20_ROUND397.md](HANDOFF_2026-12-20_ROUND397.md)；
 Round 396 见 [HANDOFF_2026-12-20_ROUND396.md](HANDOFF_2026-12-20_ROUND396.md)；

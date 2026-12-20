@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round414 FPCW027F raw lattice exact；Round416 geometry；**Round420 Unicorn direct-sub456C00 upper rows1..15全字段raw exact oracle；待port纯公式/lower direct-call/engine接入**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round420 Unicorn direct sub456C00 upper15rows全字段exact oracle；**Round421 lower15rows同exact→mirror sky upper/lower30/30 rows oracle全闭；p4-hud纯Python port sub456C00 11/15 calls exact,剩3顶点UV1ULP；待port完善+接入engine**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2101,3 +2101,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 420 本轮增量（2026-12-20）
 
 离线无新抓帧/无源码改动。p4-next按p4-hud调用约定在Unicorn FPCW027F直接执行retail sub456C00成功：最终unk680660输出逐raw u32验证，**upper rows1..15全部15行所有字段(x/y/z/rhw/color/spec/u/v含clip插入点/palette)与journal逐bit exact**。配方：R419 upper queue records(每record+0x40 4输入)；**patch mirror bounds0x680F68=1380,6C=2245,70=14,74=311**(gstatecheck2原main fullscreen)；__usercall a1@eax ptr-array,a2@edx flags bytes,a3@bl OR outcode x<1380→1,x>2245→2,y<14→8,y>311→4；从456C00 FPCW027F执行；末尾global0x680660+call dword9E8000；截停EAX=count,输出唯一final顶点count+2；count2 flatten[v0,v1,v2,v0,v2,v3]。rec04_023→row1,rec05_012→row2,rec05_023→row3,...rec11_012→row14,rec11_023→row15；15有效调用逐8u32×nv全等；records0–3/12–15全屏外无draw。尚未接engine：需port sub456C00纯公式或oracle验证port；lower未直调。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round420/p4_rival/REPORT.md,upper_exact_final_rows.json,call_upper_all.py。
+
+
+### Round 421 本轮增量（2026-12-20）
+
+离线无新抓帧/无源码改动。p4-next lower direct-call sub456C00成功：lower builder sub4CB610队列16records同址/stride；每record [top i,top i+1,bottom i+1,bottom i]；patch bounds + flags/count；映射rec04_012→row17,rec05_012→18,rec05_023→19,...rec11_012→30,rec11_023→31；**lower rows17..31全部15行全8字段raw exact**；upper15+lower15=**30/30 mirror sky rows全字段raw u32 0ULP oracle闭合**（Unicorn零售代码oracle，非纯Rust runtime公式）。p4-hud写纯Python port sub456C00并用Round420 upper queue+oracle验证：init uh=f32(u*rhw),vh=f32(v*rhw),channels floats；clip顺序ymax,ymin,xmin,xmax；t=f32((out-bound)/(out-in));uh=out-(out-in)*t f32;z=f32(.2*(1-rhw)),inv=1/rhw,u=f32(uh*inv),v=f32(vh*inv),color round-to-nearest floor(x+.5)非截断,spec0。11/15 calls全u32 exact,48/53 final vertices全8字段exact；逐字段x/y/z/rhw/color/spec53/53,u/v50/53；剩3顶点UV差1ULP(rec04_023 v idx2/3,rec06_023 u/v,rec07_012 u,rec08_012 u)未full exact不声称完成。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round421/p4_rival/REPORT.md,lower_exact_final_rows.json,mirror_sky_upper_lower_oracle_raw.json,p4_hud/REPORT.md,port_result.json,port_sub456c00.py。

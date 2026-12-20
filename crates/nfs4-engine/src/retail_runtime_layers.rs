@@ -554,10 +554,33 @@ pub fn build_rival_mesh(
                 .filter(|n| n.length_squared() > 0.5)
                 .unwrap_or(normal);
             let mut local_pos = Vec3::from_array(car.fce.vertices[vi as usize]);
-            if part_name == ":OH" && rival_index < RIVAL_OH_ROTATIONS.len() {
-                // FCE part.position only carries the translation; retail's :OH
-                // part is additionally rotated (fitted numerically from journal).
-                local_pos = ry_mul(&RIVAL_OH_ROTATIONS[rival_index], local_pos);
+            if part_name == ":OH" {
+                let mut bmw5_y18_done = false;
+                // Round495 debug-only: captured ri1 is actual BMW5; p4-hud R494 Kabsch gives pure Y18 for its :OH.
+                let captured_active = std::env::var("NFS4_CAPTURED_RIVAL_MODELS").is_ok()
+                    || std::env::var("NFS4_CAPTURED_PIVOT_MODE").map(|m| m == "solved3").unwrap_or(false);
+                if rival_index == 1 && captured_active && std::env::var("NFS4_CAPTURED_BMW5_OH18").is_ok() {
+                    let c = 0.9510565162951535f32; let s = 0.30901699437494745f32;
+                    let p = local_pos;
+                    local_pos = Vec3::new(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
+                    // skip old-slot matrix below
+                    bmw5_y18_done = true;
+                }
+                // Round494 debug-only OH rotation policy. Old table was fit on old-slot FF50/FM50.
+                let oh_mode = std::env::var("NFS4_CAPTURED_OH_MODE").unwrap_or_default();
+                let rot_idx: Option<usize> = if oh_mode == "identity" { None }
+                    else if oh_mode == "swap" { Some(1usize.saturating_sub(rival_index)) }
+                    else if oh_mode == "all0" { Some(0) }
+                    else if oh_mode == "all1" { Some(1) }
+                    else if let Ok(spec) = std::env::var("NFS4_CAPTURED_OH_ROT_INDEX") { spec.split(',').nth(rival_index).and_then(|x| x.parse::<i32>().ok()).and_then(|v| if v < 0 { None } else { Some(v as usize) }) }
+                    else if rival_index < RIVAL_OH_ROTATIONS.len() { Some(rival_index) } else { None };
+                if let Some(idx) = rot_idx {
+                    if !bmw5_y18_done {
+                    // FCE part.position only carries the translation; retail's :OH
+                    // part is additionally rotated (fitted numerically from journal).
+                    local_pos = ry_mul(&RIVAL_OH_ROTATIONS[idx % RIVAL_OH_ROTATIONS.len()], local_pos);
+                    }
+                }
             }
             mesh.vertices.push(SceneVertex {
                 position: local_pos + part_offset,

@@ -3798,7 +3798,9 @@ impl Engine {
             }
         }
         if trace_path.is_some() { log::info!("frd quad trace owners={} vbase? {} affected={} rvxlen={}", owners.len(), self.static_frd_quad_debug.len(), self.static_frd_quad_original_indices_debug.len(), self.rvx.len()); }
+        let object4_exact = std::env::var("NFS4_FRD_OBJECT4_EXACT").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
         for (qi, q) in self.static_frd_quad_debug.iter().enumerate() {
+            if q.object_origin && !object4_exact { continue; }
             let b = q.vertex_base as usize;
             let v0 = self.rvx[b];
             let v1 = self.rvx[b + 1];
@@ -3886,6 +3888,7 @@ impl Engine {
         let mut bypass_guard = 0usize;
         let mut culled = 0usize;
         for q in &self.static_frd_quad_debug {
+            if q.object_origin { continue; }
             if q.texflags & 0x8000 != 0 {
                 bypass_flags += 1;
                 continue;
@@ -4966,15 +4969,18 @@ impl Engine {
         // Round579 debug-only: bypass CPU S-H clipping for eligible normal
         // static FRD quads and emit the raw four screen vertices in retail
         // drawquad order [a=v1,b=v0,c=v3,a,c,d=v2] => [a,b,c,a,c,d].
-        let bypass_cpu_clip = std::env::var("NFS4_FRD_QUAD_BYPASS_CPU_CLIP").map(|v| v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("all")).unwrap_or(false);
-        let bypass_all_flags = std::env::var("NFS4_FRD_QUAD_BYPASS_CPU_CLIP").map(|v| v.eq_ignore_ascii_case("all")).unwrap_or(false);
+        let bypass_mode = std::env::var("NFS4_FRD_QUAD_BYPASS_CPU_CLIP").unwrap_or_default();
+        let bypass_cpu_clip = bypass_mode == "1" || bypass_mode.eq_ignore_ascii_case("true") || bypass_mode.eq_ignore_ascii_case("all") || bypass_mode.eq_ignore_ascii_case("object4");
+        let bypass_all_flags = bypass_mode.eq_ignore_ascii_case("all");
+        let bypass_object4 = bypass_mode.eq_ignore_ascii_case("object4");
         let mut raw_quad_first: HashMap<(u32,u32,u32),(u32,u32,u32)> = HashMap::new();
         let mut raw_quad_second: std::collections::HashSet<(u32,u32,u32)> = std::collections::HashSet::new();
         if bypass_cpu_clip {
             for q in &self.static_frd_quad_debug {
                 let b = q.vertex_base as usize;
                 if b + 3 >= self.rvx.len() { continue; }
-                if !bypass_all_flags {
+                if bypass_object4 && !q.object_origin { continue; }
+                if !bypass_all_flags && !bypass_object4 {
                     if q.texflags & 0x8000 != 0 { continue; }
                     if self.rvx[b..b+4].iter().any(|v| crate::scene::frd_quad_byte20_main(*v, lw, lh) != 0) { continue; }
                 }

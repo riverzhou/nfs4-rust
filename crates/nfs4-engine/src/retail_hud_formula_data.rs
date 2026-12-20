@@ -1637,7 +1637,61 @@ pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
 
 /// Mirror snapshot row index -> generated draw.  Rows 182/183 are journal
 /// draws 7392/7393 (draw 7210 is row 0).
+/// Mirror lens-flare rows178..181 (journal7388..7391 = true-retail RDC
+/// draws530..533): two slot21(glw3)+slot16(glw0) pairs.  The 4-corner UV
+/// template, shared point x/y/z/rhw/spec and alternating texture layout are
+/// the same as the main-view lens flare.  Per-pair projected point/depth and
+/// colours below are captured THRASH VBO/RDC constants (private VA
+/// 0x2d487399.., records stride0xc4); the mirror-camera projection formula
+/// that originally produced them is NOT recovered.  This is an exact template
+/// expansion of the captured pair parameters, not a derived camera formula.
+fn mirror_lens_flare_sprites(row: usize) -> Option<Vec<[u32; 8]>> {
+    // (point x,y,z,rhw,specular, yellow slot21 ARGB, glow slot16 ARGB)
+    let pairs = [
+        (
+            0x44e1dd18u32,
+            0x4291c8db,
+            0x3e49cc37,
+            0x3c702ef3,
+            0x41193c00,
+            0xffe0e027,
+            0xb7a1a11c,
+        ),
+        (
+            0x44ed54b1u32,
+            0x4297e022,
+            0x3e498cd9,
+            0x3c81fe1e,
+            0x41193c00,
+            0xffe0e027,
+            0xbda6a61c,
+        ),
+    ];
+    let (pair, second) = match row {
+        178 => (0usize, false),
+        179 => (0, true),
+        180 => (1, false),
+        181 => (1, true),
+        _ => return None,
+    };
+    let (x, y, z, rhw, spec, yellow, glow) = pairs[pair];
+    let color = if second { glow } else { yellow };
+    let v = |u, v| [x, y, z, rhw, color, spec, u, v];
+    Some(vec![
+        v(0, 0),
+        v(0x3f80_0000, 0),
+        v(0x3f80_0000, 0x3f80_0000),
+        v(0, 0x3f80_0000),
+    ])
+}
+
 pub fn mirror_vertices(row: usize) -> Option<FormulaDraw> {
+    if let Some(vertices) = mirror_lens_flare_sprites(row) {
+        return Some(FormulaDraw {
+            indices: indices(4),
+            vertices,
+        });
+    }
     let (a, b) = sub_4d5b60_bezels();
     let vertices = match row {
         182 => a,
@@ -1717,6 +1771,73 @@ mod tests {
         assert_eq!(dark[0][1], 0x44ce58ed);
         assert_eq!(dark[0][4], 0xff202020);
         assert_eq!(main_vertices(173).unwrap().indices, [0, 1, 2]);
+    }
+
+    #[test]
+    fn mirror_lens_flare_rows_equal_journal_snapshot_7388_to_7391() {
+        // Two pairs; true-retail RDC draws530..533. Shared UV template/index.
+        let expect = [
+            (
+                0x44e1dd18u32,
+                0x4291c8db,
+                0x3e49cc37,
+                0x3c702ef3,
+                0x41193c00,
+                0xffe0e027,
+            ),
+            (
+                0x44e1dd18u32,
+                0x4291c8db,
+                0x3e49cc37,
+                0x3c702ef3,
+                0x41193c00,
+                0xb7a1a11c,
+            ),
+            (
+                0x44ed54b1u32,
+                0x4297e022,
+                0x3e498cd9,
+                0x3c81fe1e,
+                0x41193c00,
+                0xffe0e027,
+            ),
+            (
+                0x44ed54b1u32,
+                0x4297e022,
+                0x3e498cd9,
+                0x3c81fe1e,
+                0x41193c00,
+                0xbda6a61c,
+            ),
+        ];
+        for row in 178..=181 {
+            let g = mirror_vertices(row).expect("mirror flare template");
+            let d = mirror_data::DRAWS[row];
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            assert_eq!((nv, ni), (4, 6));
+            assert_eq!(
+                g.vertices,
+                &mirror_data::VERTS[fv..fv + nv],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &mirror_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
+            let (x, y, z, rhw, spec, color) = expect[row - 178];
+            assert_eq!(g.vertices[0], [x, y, z, rhw, color, spec, 0, 0]);
+            assert_eq!(g.vertices[1][6..8], [0x3f800000, 0]);
+            assert_eq!(g.vertices[2][6..8], [0x3f800000, 0x3f800000]);
+            assert_eq!(g.vertices[3][6..8], [0, 0x3f800000]);
+            // all four corners share the degenerate point/colour/spec.
+            assert!(g
+                .vertices
+                .iter()
+                .all(|v| v[0..6] == [x, y, z, rhw, color, spec]));
+        }
+        assert!(mirror_vertices(177).is_none());
+        assert!(mirror_vertices(184).is_none());
     }
 
     #[test]
@@ -2203,7 +2324,8 @@ mod tests {
     #[test]
     fn formula_rows_leave_other_hud_rows_untouched() {
         assert!(main_vertices(222).is_none()); // out of HUD main range
-        assert!(mirror_vertices(181).is_none());
+        assert!(mirror_vertices(0).is_none());
+        assert!(mirror_vertices(177).is_none());
         assert!(mirror_vertices(184).is_none());
         assert_eq!(main_data::DRAW_COUNT, 221);
         assert_eq!(mirror_data::DRAW_COUNT, 184);
@@ -2213,6 +2335,13 @@ mod tests {
                 .filter(|&r| main_vertices(r).is_some())
                 .count(),
             221
+        );
+        // Mirror formula rows: 4 lens-flare templates + 2 bezels.
+        assert_eq!(
+            (0..mirror_data::DRAW_COUNT)
+                .filter(|&r| mirror_vertices(r).is_some())
+                .count(),
+            6
         );
     }
 }

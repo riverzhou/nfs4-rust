@@ -5,18 +5,18 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 396 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
-> **mirror viewport rows0..181审计完成：是独立rear-view世界场景，不是main HUD镜像变换**。
-> 182rows/788v/972i/324tri：rows0..41 sky/far bg42draws/68tri；rows42..177 reflected3D
-> scene136draws/248tri（33纹理类，多与main scene世界纹理同；18/182row与main scene某draw
-> texture/UV/color序列全同→rear camera重投影）；rows178..181 tail/light sprites4draws/8tri
-> 同点(1898.65,75.94)4v6i退化quads slot21/16 state13 additive；rows182/183bezel已formula。
-> 0 mirror vertex命中main HUD任意vertex；112/182 mirror rows逐顶点渐变(main214/221uniform)；
-> 788/788 mirror vertex满足z=0.2*(1-rhw)(<1e-7)，mainHUD screen-space不同投影。mirror camera
-> UNKNOWN；rear-view scene136难，sky42/tail4可下一轮离线探。main221/221 formula不变，总233
-> formula-backed；5236 passed；present基线0.005283042。全程离线无新抓帧，阶段4仍partial。
-> 以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 397 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**mirror lensflare rows178..181
+> 模板公式接入**：修正R396“4条同一点”错误，实际2对2中心 (1806.90918,72.892296) rows178/179、
+> (1898.64661,75.93776) rows180/181；每对slot21黄0xffe0e027+slot16 glow(0xb7a1a11c/
+> 0xbda6a61c)，同对4v同xy/z/rhw/color/spec(0x41193c00)；z/rhw pairA3e49cc37/3c702ef3
+> pairB3e498cd9/3c81fe1e；UV四角/indices/state13/fog255。同main lensflare模板/builder重调但
+> 非main raw表副本(main spec0等)；仅captured2pair per-pair常量模板展开，mirror camera/sun
+> 投影/alpha公式仍未恢复。formula tests14；workspace **5237 passed**；总**237 formula-backed=
+> main221+mirror6(flare4+bezel2)+tail10**；剩mirror178=sky42+scene136。p4-hud sky rows0..41=
+> same sky renderer mirror-camera版本（upper palette rows0..15、lower0xff667573 rows17..31、
+> panorama order202..201 rows32..41、row16 tex207 glare未归），mirror camera UNKNOWN。
+> 全程离线无新抓帧，阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

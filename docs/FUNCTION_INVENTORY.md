@@ -5,18 +5,21 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 401 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> **2026-12-20 Round 402 最新计数**：`status.verified = 5618`、`untouched = 0`、
 > `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
-> **mirror pano full raw exact仍未达**：原H x/y42 exact,rhw26/42 1ULP；仅重解第三行rhw
-> 15/42但破坏x/y分母；joint LS x0,y21/42 max2ULP,rhw15/42→无单一H/顺序全exact。specular
-> 19/42非0 9种raw值(ffffff00,fff0f000,778e6500,712a3200,19cd00,1043300,712afb00,53a3300,
-> 19cb00)，interior rows34..39也non0且与main同纹理raw不同→像aux/uninitialized Rvx无H线性
-> 关系；UV10/42非0/1行32/33/40/41需clip；interior spec阻断full exact→pano不接入。
-> **H分解camera失败**：H2_y=.126159504==-main.forward.y(-.126159668)支持yaw+π镜像;H0_lat
-> -325.912548=focal负→水平flip线索；但sky::strip_project非线性LS best cost865.26,H coeff max
-> 残差17.53,F≈-343.44,cam_y≈-2801.9非物理,|up|≈1.306→无一致camera；需先main sky校准再
-> multi-plane fit。总formula237不变；5237 passed；present基线0.005283042；全程离线无新抓帧，
-> 阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
+> **mirror camera有可用统一投影参数**：p4-hud纠正sky::strip_project CY实际1020(非1200)，用main
+> camera basis+focal1446.825927734375校准main pano92..97 x/y误差~2.2e-3px/rhw1.3e-9；R400 H
+> 需H1'=H1−180H2对齐CY1020。对mirror pano H自由basis LS（残差0.0006 on H）得物理一致解：
+> F=-325.912548(负=水平flip),cam_y=8.6166736,right[-11.26309324,.04161209,-20.30038561],
+> up[2.32665124,-1.34655414,-1.29365961],forward[-.87409153,.12615945,.46897715],CX1920,
+> CY1020；预测mirror upper/lower lattice角点viewport内各14/14，与journal最近mean.3903px/
+> max.6964px全<1px(残差来源H8位小数)；另一gauge解预测upper/lower inside0→被排除→
+> upper+lower+pano三平面选出物理branch。仍非bit-exact，full precision H+多平面联合LS待做。
+> **engine main sky仅coverage-class非raw exact**：draw0 exact；upper geommaxx.00244/y.00528px,
+> UVmax差1.0(canonical vs journal noncanonical)；cloud geom~.0005px;lower y.00854px;
+> pano24 trace-vertex spec mismatch(engine0/journal部分非0)；color全一致；无可落地安全修正。
+> 总formula237；5237 passed；present基线0.005283042；全程离线无新抓帧，阶段4仍partial。
+> 以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

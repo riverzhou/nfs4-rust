@@ -1487,6 +1487,7 @@ pub struct Engine {
     static_frd_quad_original_indices_debug: HashMap<usize, Vec<u32>>,
     static_frd_quad_filter_debug: bool,
     static_frd_quad_exact_debug: bool,
+    static_frd_sector_allowed_debug: Option<std::collections::HashSet<u16>>,
     static_frd_quad_logged_debug: bool,
     ghost_active: bool,
     ghost_t: f32,
@@ -1684,6 +1685,7 @@ impl Engine {
             static_frd_quad_original_indices_debug: HashMap::new(),
             static_frd_quad_filter_debug: false,
             static_frd_quad_exact_debug: false,
+            static_frd_sector_allowed_debug: None,
             static_frd_quad_logged_debug: false,
             ghost_active: false,
             ghost_t: 0.0,
@@ -3759,6 +3761,7 @@ impl Engine {
         let mut cull_vertices = std::collections::HashSet::new();
         let (mut n_front, mut n_tex, mut n_or10, mut n_zskip, mut n_common, mut n_back) =
             (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
+        let mut n_sector_skip = 0usize;
         let flag_of = |p: Rvx| -> u8 {
             if !p.rhw.is_finite() || p.rhw < 0.0 || p.rhw >= 1.0 {
                 return 16;
@@ -3799,7 +3802,8 @@ impl Engine {
             let or10 = ((f0 | f1 | f2 | f3) & 0x10) != 0;
             let b1 = (v1.y - v0.y) * (v3.x - v0.x) < (v3.y - v0.y) * (v1.x - v0.x);
             let b2 = (v1.y - v3.y) * (v2.x - v3.x) < (v2.y - v3.y) * (v1.x - v3.x);
-            let exact_reason = crate::scene::frd_quad_exact_decision([v0, v1, v2, v3], q.texflags, width, height, 500.0, 0).as_str();
+            let sector_skip = self.static_frd_sector_allowed_debug.as_ref().map(|a| !a.contains(&q.block_idx)).unwrap_or(false);
+            let exact_reason = if sector_skip { "skip_sector" } else { crate::scene::frd_quad_exact_decision([v0, v1, v2, v3], q.texflags, width, height, 500.0, 0).as_str() };
             let approx_safe = [v0, v1, v2, v3].iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.rhw.is_finite() && p.rhw > 0.0 && p.x >= 0.0 && p.x <= width && p.y >= 0.0 && p.y <= height);
             let area = |t: [usize; 3]| { let a = self.rvx[b + t[0]]; let bb = self.rvx[b + t[1]]; let c = self.rvx[b + t[2]]; (bb.x - a.x) * (c.y - a.y) - (c.x - a.x) * (bb.y - a.y) };
             let a1 = area([1, 0, 3]); let a2 = area([1, 3, 2]);
@@ -3812,6 +3816,7 @@ impl Engine {
                 trace_lines.push(format!("{{\"qi\":{qi},\"base\":{},\"block\":{},\"poly\":{},\"chunk\":{},\"raw_texflags\":{},\"anim\":{},\"batch_no\":{},\"batch_texture\":\"{tex}\",\"texture_name\":\"{texname}\",\"f0\":{f0},\"f1\":{f1},\"f2\":{f2},\"f3\":{f3},\"w1\":{ww},\"rhw1\":{},\"engine_z1\":{},\"x0\":{},\"y0\":{},\"x1\":{},\"y1\":{},\"x2\":{},\"y2\":{},\"x3\":{},\"y3\":{},\"b1\":{},\"b2\":{},\"mode\":0,\"exact\":\"{exact_reason}\",\"approx_safe\":{},\"a1\":{},\"a2\":{},\"approx\":\"{approx_reason}\"}}", q.vertex_base, q.block_idx, q.polygon_idx, q.chunk, q.texflags, q.animflags, if bi == Some(usize::MAX) { usize::MAX } else { batch }, v1.rhw, v1.z, v0.x, v0.y, v1.x, v1.y, v2.x, v2.y, v3.x, v3.y, b1, b2, approx_safe, a1, a2));
             }
             match exact_reason {
+                "skip_sector" => { n_sector_skip += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
                 "skip_z" => { n_zskip += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
                 "skip_common" => { n_common += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
                 "emit_tex8000" => { n_tex += 1; }
@@ -3830,8 +3835,8 @@ impl Engine {
             if let Some(batch) = self.scene.batches.get_mut(bi) { batch.indices = filtered; }
         }
         if !self.static_frd_quad_logged_debug {
-            log::info!("static FRD quad EXACT main: {} quads emit_front={} emit_tex8000={} emit_or10={} skip_common={} skip_back={} zskip={} culled_polys={}",
-                self.static_frd_quad_debug.len(), n_front, n_tex, n_or10, n_common, n_back, n_zskip, cull_vertices.len()/4);
+            log::info!("static FRD quad EXACT main: {} quads emit_front={} emit_tex8000={} emit_or10={} skip_common={} skip_back={} zskip={} sector_skip={} culled_polys={}",
+                self.static_frd_quad_debug.len(), n_front, n_tex, n_or10, n_common, n_back, n_zskip, n_sector_skip, cull_vertices.len()/4);
             self.static_frd_quad_logged_debug = true;
         }
     }
@@ -7042,6 +7047,27 @@ impl Engine {
         self.static_frd_quad_debug = assets.mesh.static_frd_quads.clone();
         self.static_frd_quad_filter_debug = static_quad_filter || static_quad_exact;
         self.static_frd_quad_exact_debug = static_quad_exact;
+        // Round562 offline diagnostic: retail captured 434690 entered-sector
+        // union (p1 R561). Default unset => no sector filtering at all.
+        //   union/1/true : {0..=7,130..=135} both retail views
+        //   view0/main   : {0..=7,133,134,135} primary view only
+        //   view1        : {130,131,132,133} mirror view only
+        //   none/0/false : disabled; numeric comma list accepted for experiments.
+        if let Ok(v) = std::env::var("NFS4_FRD_SECTOR_VISIBLE_SET") {
+            let low = v.trim().to_ascii_lowercase();
+            let allowed: Option<std::collections::HashSet<u16>> = match low.as_str() {
+                "union" | "1" | "true" | "all" => Some((0u16..=7).chain(130..=135).collect()),
+                "view0" | "main" => Some((0u16..=7).chain([133,134,135]).collect()),
+                "view1" | "mirror" => Some([130u16,131,132,133].into_iter().collect()),
+                "none" | "0" | "false" | "" => None,
+                _ => Some(low.split(',').filter_map(|x| x.trim().parse::<u16>().ok()).collect()),
+            };
+            if let Some(a) = allowed {
+                let mut sorted: Vec<u16> = a.iter().copied().collect(); sorted.sort_unstable();
+                log::info!("FRD sector visible-set diagnostic: {} blocks allowed {:?}", a.len(), sorted);
+                self.static_frd_sector_allowed_debug = Some(a);
+            }
+        }
         if (static_quad_filter || static_quad_exact) && !self.static_frd_quad_debug.is_empty() {
             let mut owners = std::collections::HashSet::new();
             for q in &self.static_frd_quad_debug {

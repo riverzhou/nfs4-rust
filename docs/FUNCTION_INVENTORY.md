@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 562 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。p1 sector gate hook确认entered sectors union0..7,130..135;RUN1/2 blocks全skipped。debug NFS4_FRD_SECTOR_VISIBLE_SET=union过滤static block_idx；best D+window full oracle m6543/v4only12/**extra300→146**(−154无loss);P328PASS。sector gate默认off；需泛化bbox/distance/v44跨camera后promote。workspace5251/freshgates/默认mirrorON/formula271。
+>
 > **2026-12-20 Round 560 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。R553 vertices↔R556 static quads 1443 mapped；mapped residual accepted front/tex8000;SHDK/SN05 residual0。**RUN1 48+RUN2 36=84正pure在tick450 retail details0映射→疑437770 sector upstream gate(sub435280/v44)未遍历**；LMP/TRF/STR3不走static quad池billboard另案。sector gate细节与阈值offset+0x30修正记录。next p1 all sector/hook确认可无损−84。workspace5251/freshgates PASS/formula271。
 >
 > **2026-12-20 Round 559 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。True default(mirrorON+retailorder+guardhorizon+exact quad) full gate m6543/v4only12/**extra1868**(exact前3222,−1354无loss);P328PASS。best D+window exact residual300=track pure133+mixed157+rival10;pos197/neg103多数front-ish;无更多both-back可删。Roadwindow env alone −361 e1507未default。workspace5251/freshgates PASS/formula271。

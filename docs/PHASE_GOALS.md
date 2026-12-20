@@ -355,11 +355,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
-   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round386-392
-   HUD公式78draws；**Round393 green grid rows3..20 journal-affine接入→96 formula-backed
-   (main84+mirror2+tail10)**，但builder code未定位不称decompile-verified；workspace5234 tests；
-   剩余137 none=连续map-route折线带width4.5/138points，无源point array命中未解；动态inputs需
-   engine state/同state oracle需同意；全程离线，阶段4仍partial）。
+   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round386-393
+   HUD公式96draws；**Round394 map-route源闭合VRoad**：sub4DC260每8取ref_pt136pts+append首点,
+   sub4DC790 normalize/rotate/scale→136/136 journal loop centers exact；最后draw7146 closure
+   19.72px特殊未解；engine已有Spline::from_vroad可复算但未接，5234 tests；全程离线无新抓帧，
+   阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -654,6 +654,35 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 394 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程；无源码改动**。
+- **map-route源闭合到VRoad**：
+  - p4-hud：full.bin搜centerpoint pair命中nfs4.exe .data VA0x811570（非staging）；反编译
+    sub_4DC260(0x4DC260)从VRoad数组(dword_64F1A4=0x5c3702c,stride84,count dword_65A9D0=1087)
+    每count>>7=8取点i=0,8,…,1080(136pts)+append首点→137：写dword_810D3C[2j]=ref.x,
+    dword_810D40[2j]=ref.z；flt811544=722.88708496,flt811548=104.09143066 midrange,
+    flt811540=.00108244095463归一化。sub_4DC790读810D3C/D40：v138=x*flt81A574−y*flt81A570;
+    v139=y*flt81A574+x*flt81A570; cx=193.5*v138+198;cy=301.5−193.5*v139→写unk_811570 Rvx
+    center(137pts)；dword81153C=137。VRoad0(-.901886,1.904556)→(x+722.887)*.00108244=
+    .78150636,(z+104.091)*...=.1147344=memory810D3C0/D40 exact。**由810D3C/D40 137点
+    transformed centers与journal draws7010..7145的C0[0..135]136/136精确相等**；c136=c0 wrap。
+    但journal最后draw7146长19.72 closure segment center(104.094,189.815)→(84.404,188.715)
+    不在source list(nearest9.86)→**最后一条特殊闭段未解**。即136/137 white route segments
+    源已全闭：VRoad.ref_pt x/z每8点→normalize→rotate/scale constants→centers；width4.5/
+    colorffffffff/state75/UV0已知。engine已有Spline::from_vroad可复算；只需处理最后closure段。
+  - p4-next独立：136中心点恰对应VRoad ref_pt indices0,8,..,1080；2D affine fit
+    screen_x=-.1183293525*ref.x−.1728248949*ref.z+94.47164845；screen_y=
+    −.1728248943*ref.x+.1183293504*ref.z+188.88418729；rms7.5e-6/8.6e-6px,max2.4e-5px
+    (1–2 f32ULP)，step8 unique；row157/draw7146不是loop延续，是独立起点/终点横线bar；
+    反投影中点[-.9019123,1.9045692]≈VRoad0.ref_pt[-.901886,1.904556]，方向与VRoad0.right
+    [-.6015625,0,-.78125]一致约±halfwidth。现有live minimap轴对齐minmax/stride1/smooth80/
+    宽4.0不等价，不能替代；需精确f32常量/运算顺序（可能x87 extended）+ribbon法线舍入+
+    finish bar halfwidth/right映射才能raw==snapshot。未接入，无源码改动。
+- **Round394最终**：无源码/测试变更，Round393状态保持：workspace5234 passed、formula tests11、
+  96 formula-backed draws(main84+mirror2+tail10)、present旧Rust replay基线0.005283042、
+  inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。
 
 ### Round 393 本轮增量（2026-12-20）
 
@@ -1486,7 +1515,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 393 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND393.md](HANDOFF_2026-12-20_ROUND393.md)；
+Round 394 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND394.md](HANDOFF_2026-12-20_ROUND394.md)；
+Round 393 见 [HANDOFF_2026-12-20_ROUND393.md](HANDOFF_2026-12-20_ROUND393.md)；
 Round 392 见 [HANDOFF_2026-12-20_ROUND392.md](HANDOFF_2026-12-20_ROUND392.md)；
 Round 391 见 [HANDOFF_2026-12-20_ROUND391.md](HANDOFF_2026-12-20_ROUND391.md)；
 Round 390 见 [HANDOFF_2026-12-20_ROUND390.md](HANDOFF_2026-12-20_ROUND390.md)；

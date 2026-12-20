@@ -5,18 +5,17 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 393 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**green grid rows3..20公式接入**：
-> p4-next新增green_grid_affine→journal6992..7009，18draws/72verts raw逐u32==snapshot；注明仅
-> journal-data affine拟合、retail builder代码/出处未定位不称decompile-verified。formula tests11；
-> workspace **5234 passed**；trace同SHA337a4bfb…；**累计96条 formula-backed draws=main84+
-> mirror2+tail10**；剩main137全部none rows21..157。**p4-hud统计剩余137**=draws7010..7146全
-> texNone/state75/4v6i/color0xffffffff/UV0；短边4.49997..4.50003；前136段首尾gap0仅最后
-> closuregap9.86/长19.72；138点连续曲线mean段长7.768min6.913；bboxx84.40..369.93,
-> y129.98..492.05→连续map-route折线带(width4.5)不是小矩形集合；未找到builder常量/源point
-> array，p1无137/frame caller，full.bin first-vertexpair hits仅3已知staging副本/firstcenterpoint
-> 无hit，可能runtime map projection。未bit-exact。全程离线无新抓帧，阶段4仍partial。
-> 以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 394 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
+> **map-route源闭合到VRoad**：p4-hud反编译sub_4DC260从VRoad数组(dword_64F1A4,
+> stride84,count dword_65A9D0=1087)每count>>7=8取point i=0,8..1080(136pts)+append首点→137，
+> 写dword_810D3C/810D40 ref.x/z；sub_4DC790用flt811544=722.887,811548=104.0914,
+> flt811540=.00108244,81A570=.8251276,81A574=-.564946等 rotate/scale→centers；
+> dword81153C=137。**136/136 journal loop centers与公式精确相等**，最后的draw7146
+> closure(19.72px)不属于list，特殊未解。p4-next独立VRoad step8 affine rms7e-6px/max2.4e-5px
+> 且确认最后是独立finish bar与VRoad0 right方向一致。engine已有Spline::from_vroad可复算；
+> 需接136 loop段+解最后closure。formula-backed仍96(main84+mirror2+tail10)，5234 passed。
+> 全程离线无新抓帧，阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

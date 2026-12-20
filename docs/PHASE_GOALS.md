@@ -354,12 +354,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
-   0 untouched / 751 out_of_scope**；oos审计40/40；Round375 sub_4C9C30全函数；Round376 rival
-   main-pass snapshot删除；Round378 206UV snapshot→sub_4F09D0法线公式；Round379 true retail
-   frame1455捕获；Round380提取4K PNG report-only engine MAE1.430664；Round381证1455/1493非rival
-   4645与journal全等但rival counts不同→state差；tick452 capture位置匹配gstate但counts仍差；
-   需同run内存+journal+StartFrameCapture锁同帧；depth bias底层API实现默认off无caller；HUD
-   marker+damage bars16/221全数值闭合；PNG颜色空间审计negative；阶段4仍partial）。
+   0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
+   4K PNG report-only engine MAE1.430664；Round381证差异仅rival counts/位置tick不唯一；Round382
+   确认14条p448 depth-bias draws=lens flare sprites(journal6979–6988/7388–7391)，自动state
+   combo启用depthbias默认bias-1命中mirror4星芒；HUD panel-border sub_4D2960 4/4×16verts
+   bit-exact(已解释20/221 main draws)；用户叫停重复抓帧，p1探测及进程已终止；阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -654,6 +653,14 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 382 本轮增量（2026-12-20）
+
+- **用户叫停重复抓帧**：p1为找同state真retail capture逐tick探测多个menu-settle，用户指出“怎么在不停的抓帧？？？”。已立即发送停止指令并taskkill残留nfs4.exe(20988等)/renderdoccmd(14264等)，确认无残留；不再启动任何自动抓帧/探测。已有证据保留；p1在叫停前 probe_m5.5 best.json显示tick559 positions与pairfinal maxdiff=0.0并已保存`retail_sync/tick559_menu5.5_run/retail_sync.rdc`3,280,445B，但未完成verify/counts，不再自动重试。以后若需新抓帧先征得用户同意。
+- **pipeline448 depth-bias draws身份确认**（p4-next+p4-sky）：14条draw (465–474,530–533)对应journal **lens flare/sun glow sprites** draws6979–6988（主视图5对）、7388–7391（mirror2对）：texture slot21 `SFX.FSH glw3`32² /slot16 `glw0`64²；每draw6顶点同屏幕点退化quad、成对中心相同；RDC DeviceMemory107 stride40真实顶点与journal x/y/z/rhw/U/V最大差2.575e-5，14/14 identity；真capture image1163/1119 RGBA SHA=journal slot21/slot16。顺序：前10在主视图rival206 draw6978后HUD main6989前；后4在mirror_tail末尾bezel7392前。state73/74 key4=1 depthtest,key106=0 zwriteoff,key10=2 alpha blend,key104=1 additive；真retail539draw只有这14条该状态组合且只有pipeline448。engine mirror4已由retail_hud_mirror_data::DRAWS绘制(trace hud_tail draws668–671 handle261/262 state组合唯一4draw/8tris)；main10 engine尚无路径(retail_hud_main_data从6989起;old draw_lens_flare仅4单层quad/depth_test false/MMNU plag glow，不等retail5pair双层/depthtest on/writeoff/additive)。
+- **gfx自动depth-bias启用**（p4-sky，保工作树）：新增纯helper `retail_depth_bias_enable(state)=state.depth_test && !state.depth_write && state.alpha_blend && state.blend_mode==2`；`ThrashDriver::view_state_key()`自动把depth_bias_enable=explicit||helper；Renderer dynamic默认constant **−1.0**,slope0,clamp0（真capture chunks1685/1833；1709/1845归0）。现有engine mirror4星芒自动走pipeline变体；dense target/regression/sparse PASS、workspace **5222 passed**、present report-only仍MAE0.005283042/max111/diff37924/PSNR56.188884/alpha0（行为无可见变化）。main10缺失/ draw_lens_flare重建为下一缺口。clippy模块modulo-one预存lint因重编译触发，改成if frame==MAX_FRAMES_IN_FLIGHT归0等价，gfx clippy rc0。
+- **HUD第三类 builder panel border闭合**（p4-hud）：sub_4D2960 p1caller0x4D2B9B/4D2D35/4D2F01各1052=4×263，arg0=4,arg1=0x5BA654/5BA854/5BAA54 →journal main4个16v/24i texNone面板框 draws6989,7155,7166,7177。v8=v9=v11=27;v10=(a6?72:27);4 quad inset/top/mid/bottom16verts；反演输入6989=(0,0,396,558,1),7155=(405,0,369,342,1),7166=(3282,0,549,342,0),7177=(0,1571,500,585,1)→f32回代4/4 draws全16/16 (x,y) bits相等。colors q0=a5(0x2f007f00/0x5f10063f/0xff100020/0x5f10063f),q1-3=.data静态0xff100020；UV全0,z0x37800080,rhw0x3f7fff00;flt_7CB07C=72,080=27,084=27。**首个整draw16/16顶点bit-exact公式**；已解释 **20/221** main draws(marker8+damage8+panel4)。
+- **Round382最终**：本轮仅gfx `thrash.rs/renderer.rs`改动（自动depth-bias + modulo-one等价改写）；`cargo test --workspace` **5222 passed**；gfx clippy rc0；p4-sky dense/sparse/PASS present不变；inventory5618 verified+751 oos+0 untouched、purepartial0。阶段4仍partial，阶段5关闭。
 
 ### Round 381 本轮增量（2026-12-20）
 
@@ -1244,7 +1251,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 381 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND381.md](HANDOFF_2026-12-20_ROUND381.md)；
+Round 382 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND382.md](HANDOFF_2026-12-20_ROUND382.md)；
+Round 381 见 [HANDOFF_2026-12-20_ROUND381.md](HANDOFF_2026-12-20_ROUND381.md)；
 Round 380 见 [HANDOFF_2026-12-20_ROUND380.md](HANDOFF_2026-12-20_ROUND380.md)；
 Round 379 见 [HANDOFF_2026-12-20_ROUND379.md](HANDOFF_2026-12-20_ROUND379.md)；
 Round 378 见 [HANDOFF_2026-12-20_ROUND378.md](HANDOFF_2026-12-20_ROUND378.md)；

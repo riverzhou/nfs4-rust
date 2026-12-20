@@ -1799,7 +1799,12 @@ impl Renderer {
 
         let mut renderer = Self {
             depth_bias: 0.0,
-            depth_bias_constant: 0.0,
+            // Round382: retail frame1455/1493 pipeline448 dynamic values are
+            // vkCmdSetDepthBias(constant=-1, slope=0, clamp=0) (XML chunks
+            // 1685/1833; reset 0 at1709/1845).  Only pipelines with
+            // depthBiasEnable=true (ThrashDriver::view_state_key auto rule)
+            // consume these; all other pipelines ignore them.
+            depth_bias_constant: -1.0,
             depth_bias_slope: 0.0,
             depth_bias_clamp: 0.0,
             gamma: 1.0,
@@ -4813,7 +4818,10 @@ impl Renderer {
                 self.recreate_swapchain()?;
             }
             self.acquire_suboptimal = false;
-            self.frame = (self.frame + 1) % MAX_FRAMES_IN_FLIGHT;
+            self.frame += 1;
+            if self.frame == MAX_FRAMES_IN_FLIGHT {
+                self.frame = 0;
+            }
             self.frame_index += 1;
             if self.recreate {
                 self.recreate_swapchain()?;

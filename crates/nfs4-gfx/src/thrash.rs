@@ -323,6 +323,19 @@ pub struct ThrashState {
     pub depth_bias_enable: bool,
 }
 
+/// Round382: the only true-retail pipelines with rasterizer.depthBiasEnable=1
+/// (frame1455/1493 pipeline448, 14 draws) are the additive (blend preset 1),
+/// depth-test-on, depth-write-off star sprites: they correspond exactly to
+/// journal draws 6979..6988 / 7388..7391 (state73/74 key4=1,key106=0,key104=1,
+/// key10=2).  No other retail pipeline in those captures has this state combo.
+/// Derive the pipeline enable bit from that state combination so engine draws
+/// which reproduce the state (the existing mirror star quads) select retail
+/// pipeline448 without any HUD-side caller.  Explicit `depth_bias_enable`
+/// remains OR-ed in for future callers.
+fn retail_depth_bias_enable(state: &ThrashState) -> bool {
+    state.depth_test && !state.depth_write && state.alpha_blend && state.blend_mode == 2
+}
+
 impl Default for ThrashState {
     fn default() -> Self {
         Self {
@@ -1166,7 +1179,8 @@ impl ThrashDriver {
             } else {
                 0
             },
-            depth_bias_enable: self.state.depth_bias_enable,
+            depth_bias_enable: self.state.depth_bias_enable
+                || retail_depth_bias_enable(&self.state),
         }
     }
 
@@ -1664,6 +1678,22 @@ mod tests {
         };
         assert_ne!(base, biased);
         assert!(!ThrashState::default().depth_bias_enable);
+        // True retail pipeline448 = depth test on, depth write off, additive
+        // blend (state73/74 of journal star draws6979..6988/7388..7391).
+        let mut star = ThrashState::default();
+        assert!(!retail_depth_bias_enable(&star));
+        star.depth_write = false;
+        star.alpha_blend = true;
+        star.blend_mode = 2;
+        assert!(retail_depth_bias_enable(&star));
+        assert!(!retail_depth_bias_enable(&ThrashState {
+            depth_write: true,
+            ..star
+        }));
+        assert!(!retail_depth_bias_enable(&ThrashState {
+            blend_mode: 1,
+            ..star
+        }));
     }
 
     #[test]

@@ -190,10 +190,11 @@ def main() -> int:
     ledger_verified_list = [n for _, names, _ in verified_rows for n in names]
     ledger_verified_names = set(ledger_verified_list)
     inv_verified_names = {r["name"] for r in verified}
-    # Round 373: upgrade72 verified the final two untouched entries
-    # (sub_470590, fptc), so the 6369-row inventory is now 5618 verified +
-    # 751 out_of_scope and has no untouched rows.
-    add("ledger.verified_rows", len(verified_rows) == 5618, str(len(verified_rows)))
+    # Round 373 verified sub_470590/fptc. Round 374's honesty audit then found
+    # that legacy sub_4C9C30 had only its sky-palette subset implemented and
+    # restored that row to partial: 5617 verified + 751 out_of_scope + 1
+    # untouched(partial) = 6369.
+    add("ledger.verified_rows", len(verified_rows) == 5617, str(len(verified_rows)))
     add("ledger.verified_names_equal_inventory", ledger_verified_names == inv_verified_names,
         f"ledger={len(ledger_verified_names)} inv={len(inv_verified_names)} "
         f"ledger_only={len(ledger_verified_names - inv_verified_names)} "
@@ -219,14 +220,16 @@ def main() -> int:
     add("ledger.no_duplicate_lines", not dup_lines, f"{len(dup_lines)}")
 
     # ledger has no row whose final cell is pure partial/unknown
-    pure_partial = [(ln, c[-1]) for ln, c, _ in all_rows if len(c) >= 5 and "partial" in c[-1].lower()
+    pure_partial = [(ln, c[-1], names) for ln, c, names in all_rows if len(c) >= 5 and "partial" in c[-1].lower()
                     and "verified" not in c[-1].lower()]
-    add("ledger.no_pure_partial_rows", not pure_partial, f"{len(pure_partial)}")
+    add("ledger.only_known_legacy_partial",
+        len(pure_partial) == 1 and pure_partial[0][2] == ["sub_4C9C30"],
+        f"{len(pure_partial)} {[x[2] for x in pure_partial]}")
     partial_note_rows = [(ln, names, c[-1]) for ln, c, names in all_rows
                          if len(c) >= 5 and "partial" in c[-1].lower() and "verified" in c[-1].lower()]
     # (the single row whose cell starts with "palette verified..." is listed for review)
 
-    add("ledger.no_untouched_rows", not untouched,
+    add("ledger.known_untouched_rows", {r["name"] for r in untouched} == {"sub_4C9C30"},
         str(sorted(r["name"] for r in untouched)))
 
     # raw sub_/nullsub_ tokens in ledger that are not literal inventory names

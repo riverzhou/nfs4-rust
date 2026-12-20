@@ -5,18 +5,17 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 373 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）。本轮 `retail_align_upgrade72` 补齐最后2条untouched：
-> `sub_470590`（audio，48 instr/13 blocks）与 `fptc`（timer，69 instr/13 blocks），
-> inventory **6369 = 5618 verified + 751 out_of_scope + 0 untouched**；751审计确认
-> 508 lib-only+237 thunk-only+6 both，无非lib/thunk混入；台账无重复/纯partial/缺名。
-> 阶段1新增 `docs/DUMP_UNKNOWN_GAPS.md` 与量化脚本（unknown：Racer1768/CameraPose28等，
-> inferred命名项清单）。阶段4审计：HUD main/mirror仍journal-derived快照（static208屏幕
-> 坐标/UV非exe字面常量，需live retail watchpoint）；rival main order/206UV快照仍不可替代
-> （新增形状/关系回归护栏）。剩余present误差审计tracked negative：主要±1与少数边界像素，
-> 无新可证错误；阶段4仍partial。工作区 `cargo test --workspace` **5212 passed / 0 failed**；
-> `check_alignment_policy.py` 通过（5618）。以下 2026-12-18 的分项增补叙述为历史记录，
-> 最终数字以本段和 `summary` 为准。
+> **2026-12-20 Round 374 最新计数**：`status.verified = 5617`、`untouched = 1`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **1**。Round373曾把最后2条untouched
+> (sub_470590/fptc)补齐到5618/0，但Round374诚实审计发现legacy `sub_4C9C30`的verified行
+> 仅覆盖天空渐变子集（palette 17色），其余fog/光角度/`light.sun_x/y/z`/band_scale/17次回调
+> 等分支未移植/未测；已将`sub_4C9C30`恢复为partial。**台账真实状态=5617 verified +
+> 751 out_of_scope + 1 partial(即inventory untouched1)**，不overclaim。751全量审计40/40 PASS。
+> 阶段4：HUD静态反查结论仍需live retail watchpoint；rival静态定位main-pass生成机制
+> (50DD60 part硬编码顺序→4F0A70 FCE升序 append)，旧snapshot slot209轮组段有24/142错误映射，
+> 下轮按静态规则重建main order；206 UV来源仍UNKNOWN。工作区`cargo test --workspace`
+> **5212 passed / 0 failed**（本轮无Rust改动）。以下 2026-12-18 的分项增补叙述为历史记录，
+> 最终数字以本段和`summary`为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、
@@ -71,8 +70,8 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
 | 有字符串引用的函数 | 699 |
 | 旧分类 `unknown` | **4946**（非 lib/thunk 仍 **4240**） |
 | 旧分类 renderer / audio / car / engine / track / files / ui | 680 / 298 / 274 / 105 / 33 / 22 / 11 |
-| status verified（台账已对齐） | **5618** |
-| status untouched | 0 |
+| status verified（台账已对齐） | **5617** |
+| status untouched | 1 |
 
 ## 意义与下一步
 

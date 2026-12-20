@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 501 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。修正R500：两副本各1,223,160B=全v4_all_vb9pipeline，非仅P327；P327切片801600B。0x479b800/804是heap登记record非已证D3DVB本体，writer/owner未找到需watch。tick450vsv4tick452 raw21.088%,S40052.86%;engineR492对tick45298.95%对tick450仅52.05%→engine对齐452非450,直接替换450会回归；需frame瞬间dump/写watch/重放更新。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 503 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。两次same-tick HUD buffer采集失败：R502 API typo/record跨run变，无buffer；R503修复API但tick111过早scan8签名79.9s2.3GB无命中fail-stop无RDC。v5 memory tick450/v4/v5 RDC仍可用但same-tick HUD buffer未取得；HUD dynamic frame-state/writer gap未闭。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

@@ -5,19 +5,19 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 404 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
-> **mirror camera候选被正交约束否证**：R402 basis非正交(Gram r·f=.0142,u·f≈−.942,r·u≈0,
-> norms23.22/2.98/.9999)，最近SO3后upper/lower inside matched0；从SO3初值LS pano24
-> cost481.72,max11.245px,mean5.506px vs unconstrainedmax1.514e-3，F−334.93,cam_y−3241.5
-> 非物理→strict unit-orthogonal与mirror H不相容；先前好残差仅非正交gauge overfit，不能当
-> camera→mirror camera仍UNKNOWN。**完整lower原型仍差**：triangles23=23,verts69=69,near
-> mean.330px max1.467px,within1px66/69,maxdx.476,maxdy1.467,maxdrhw9.12e-7,maxdz1.91e-7,
-> maxdu1.0,maxdv.00226,unique xy0.001px交集2/25；tile0 journal对角bottom-left→top-right
-> (2239.96,311)↔(2245,147.826) vs proto bottom-right→top-left; journal lower8条nv6/ni6
-> 合draw+7条nv3/ni3 vs proto逐tri23条3v→clipper/triangulation/topology不同。总formula237；
-> 5237 passed；present基线0.005283042；全程离线无新抓帧，阶段4仍partial。
-> 以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 405 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**用户批准后完成一次受控单run
+> live mirror采集**（只启动retail副本一次pid11560，无重试、无F12/RDC；finally清理）。捕获mirror
+> clip [1380,14,2245,311]x1480 caller0x51A1C9→sub_51A120；mirror active draws128,239有4key:
+> drawquad0x46B319 sub46AFA0 63,303; drawtrifan0x457ED7 sub456C00 62,459; drawtri0x4555C5/
+> 4552D7 sub454E60 2193/284。view path sub510E30→sub511120(index1)→…；stack出现view context
+> 指针0x828FE8/0x828FF0/0x829050/0x853A70但**只地址无内容**。唯一正交3x3候选0x19D3DC是
+> main/road碰撞helper残留(det−1, main[right,up,-forward]maxdiff8e-5,fit pano max143.7px)→
+> 非mirror camera。capture draw args→journal rows映射：drawquad[0,16,34..39];drawtrifan rows1..8
+> (upper sky用fan非逐tri);drawtri4555C5[56,58,101,158];drawtri4552D7 later dynamic无journal匹配。
+> 72匹配顶点53全8word exact/19仅spec不同。需要未来授权再单run读0x828FE8..0x829050(0x100B,
+> view index/0x60 camera pose struct+translation/rotation)才可恢复mirror matrix；本轮未重试。
+> workspace5237 tests保持；格式/代码无改动。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

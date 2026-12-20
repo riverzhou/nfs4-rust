@@ -354,12 +354,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
-   0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
-   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round395
-   main HUD221/221；Round397 mirror lensflare4总237；Round402 mirror camera候选；**Round404
-   严格SO3约束否证候选（非正交gauge overfit；LS残差11px）；lower sky完整原型仍有拓扑差异
-   (对角线/3v vs 6v分组)及~1.47px残差；mirror camera仍UNKNOWN；离线源已穷尽，下一步需
-   用户同意targeted capture或new matrix data**；workspace5237 tests，阶段4仍partial）。
+   0 untouched / 751 out_of_scope**；oos审计40/40；Round395 main HUD221/221；Round397 mirror
+   lensflare4总237；Round404 offline mirror camera路径穷尽；**Round405用户批准后单run live
+   mirror采集成功：mirror clip×1480、4 draw callers/args/stacks、view path sub510E30→
+   sub511120(1)；矩阵内容未读到(指针0x828FE8等只出现地址)，需用户再批准一次受控短run读
+   0x828FE8..0x829050 0x100B；无新代码**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -654,6 +653,41 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 405 本轮增量（2026-12-20）
+
+- **用户明确批准一次受控非循环mirror camera采集**，goal resume；p1执行并完成单run（只启动
+  retail副本一次pid11560，无重试、无参数扫描、无F12/RDC；finally清理无残留）。采集
+  `build/recon/agent_round405/live_mirror_camera/live_mirror_capture.json`(3.39MB, 44samples)
+  + summary/capture脚本。
+- **单run采集成果**：`_THRASH_clip@16` mirror rect **[1380,14,2245,311]** 调用 **1480次**，
+  caller return0x51A1C9→sub_51A120；mirror active下draw共128,239次4key：
+  `_THRASH_drawquad@16` ret0x46B319→sub_46AFA0 63,303；`_THRASH_drawtrifan@8` ret0x457ED7→
+  sub_456C00 62,459；`_THRASH_drawtri@12` ret0x4555C5→sub_454E60 2,193；ret0x4552D7→
+  sub_454E60 284。deeper stack path mirror draw→sub_510E30→sub_511120(index1)→…；stack出现
+  view context指针**0x828FE8/0x828FF0/0x829050/0x853A70**，但只是地址字面量，其指向内容
+  本轮未读（argReads/stack不覆盖0x828xxx）。
+- **候选矩阵被否证**：0x19D3DC tick320偶samples 3x3=`[-.586299896,.102136031,-.803630114;
+  0,.99202019,.126079232;-.810094059,-.073920242,.581620753]`，det−1正交，转置行≈main
+  [right,up,−forward] gstate diff8e-5；来自even clip samples栈sub_4E9A50范围(road/collision
+  helper/main相邻basis)，套sky::strip_project拟合pano24最好max143.7px(cost285k)→**不是
+  mirror camera**。p4-hud扫描44samples 114,688B+regs/args无其它正交3x3/4x4 view矩阵、无
+  focal1446.8259/±325.9125/mirror pose/translation；1920/1080只是scratch。
+- **captured args→journal mapping**：drawquad samples rows[0,16,34,35,36,37,38,39]；
+  drawtrifan rows1..8(args pattern对应nv6/3)；drawtri4555C5 rows[56,58,101,158](ticks320/
+  328)；drawtri4552D7 later dynamic ticks832..839不匹配journal snapshot row。72匹配顶点中53
+  全8word exact、19仅spec不同。**关键发现：mirror upper sky用`_THRASH_drawtrifan`，不是
+  R404原型逐triangle输出**→解释topology/grouping差异；后续生成必须按trifan/fan实现。
+- **最窄下一步需用户再次批准（不自动）**：在mirror clip hit时读 `0x828FE8..0x829050`建议
+  0x100 bytes：+0 view index u32(mirror期待1)+4 a2；`0x828FF0..0x82904F` 0x60 camera pose
+  struct(sub_43A620→sub_43C260 qmemcpy0x60)；`0x829020`+0x38 translation3f、`0x82902C`+0x44
+  rotation/basis9f；`0x829050..0x82905F` scratch。同时sub_510E30 entry记dword828FE8/context
+  确认mirror pass中view1；0x853A70低优先是HUD/clip rect结构指针。focal/projection若不在pose
+  struct，下一次可在sub_510E30 entry/draw时扩大stack dump。本轮不重试，等待许可。
+- **Round405最终**：无源码/测试变更，workspace5237 passed/formula14/237 formula-backed不变；
+  present旧Rust replay基线0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。
+  阶段4仍partial，阶段5关闭。**live采集证明mirror clip/view路径/调用者/args，尚未拿到矩阵
+  内容；需用户批准第二次受控短run读指定0x828FE8内存。**
 
 ### Round 404 本轮增量（2026-12-20）
 
@@ -1833,7 +1867,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 404 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND404.md](HANDOFF_2026-12-20_ROUND404.md)；
+Round 405 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND405.md](HANDOFF_2026-12-20_ROUND405.md)；
+Round 404 见 [HANDOFF_2026-12-20_ROUND404.md](HANDOFF_2026-12-20_ROUND404.md)；
 Round 403 见 [HANDOFF_2026-12-20_ROUND403.md](HANDOFF_2026-12-20_ROUND403.md)；
 Round 402 见 [HANDOFF_2026-12-20_ROUND402.md](HANDOFF_2026-12-20_ROUND402.md)；
 Round 401 见 [HANDOFF_2026-12-20_ROUND401.md](HANDOFF_2026-12-20_ROUND401.md)；

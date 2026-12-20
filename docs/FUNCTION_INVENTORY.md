@@ -5,20 +5,19 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 377 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**（库存本轮无变更）。
-> **关键更正**：p4-shader证明`pairfinal.rdc`不是retail抓帧，而是我方旧`nfs4-thrash`
-> driver输出（AppName=NFS4 Rust；10400B SPV与旧target nfs4-thrash-driver产物同SHA）。
-> 因而Round375/376基于它的"retail UBO/spirv"措辞不成立，present数值只是相对旧Rust
-> replay capture的历史回归，不是retail像素真值。真实retail shader在E:/NFS4/drivers/vulkan/
-> shader.frag.spv(10232B Glslang；push constants flags@8/alphaTestFunc@12/alphaTestReference@16)。
-> 其反汇编4个OpKill=bit0 colour-key OR、bit1有限alpha比较、bit5 flags&32&&finalColor.a==0、
-> 无条件a<0.005&&rgbsum<0.005；journal baseline alpha_test=false/noSetState36/64、
-> FNC1 state47/IGAT state59(key4=1,key10=2,key104=0,key106=1)→sub_10034C30 bit5=1 bit1=0。
-> 所以alpha-test OFF/bit5 cutout结论成立，Round376移除prop_alpha补偿保留；当前HEAD WGSL
-> 4个discard与retail一致。Stage4 HUD marker builder已对8/8 quads bit-exact；206UV仍snapshot；
-> 真retail同帧Vulkan capture仍缺。工作区`cargo test --workspace` **5218 passed**。
-> 以下2026-12-18分项增补为历史记录，最终数字以本段和`summary`为准。
+> **2026-12-20 Round 378 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**真retail Vulkan capture已抓到**：
+> `build/recon/agent_round378/retail_capture/retail_hills.rdc` frame1493（AppName=ThrashVulkan/
+> EngineName=No Engine；10232B frag sha4f73fe0e…+3356B vert sha6da12edb…，entry main；
+> PushConstant14 members=60B/15u32, 50 vkCmdPushConstants,539 draw/0 indexed,9 pipelines）；
+> secondary frame1674也PASS；旧pairfinal(Rust)判FAIL。真retail frame1493 flags无bit1、
+> alphaTestFunc8/ref0全50条→alpha test OFF由真capture独立证实，cutout=shader bit5。
+> **阶段4**：206 UV来源公式找回(`sub_4F09D0`: v7=1/sqrt((|i.z|+1)*2)*0.707106,u=i.x*v7+.5,
+> v=i.y*v7+.5,i=M*rivalNormal)，`retail_rival_206_uv_data.rs`从1740条/13,970行snapshot改为
+> 7个3×3矩阵(48行)；5220 corners max1.192e-7；`RIVAL_206_UV` snapshot删除。HUD marker center
+> 公式结构/输入源确证(cx误差≤0.026px,cy−0.024..−0.412px未bit-exact，未替换)。工作区
+> `cargo test --workspace` **5218 passed**。以下2026-12-18分项增补为历史记录，最终数字以本段
+> 和`summary`为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

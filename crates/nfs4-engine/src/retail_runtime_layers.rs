@@ -383,18 +383,37 @@ const RIVAL_206_COLORS: [[u32; 2]; 7] = [
     [0x7f75_757f, 0xb3a1_a1b3], // 215 Wild 1 FM50
 ];
 
-/// Round 323: the slot206 pass has its own UVs (not main UVs), stored per FCE
-/// triangle in `retail_rival_206_uv_data.rs` from the 1740 journal 206 draws.
-/// (They are not a simple function of the normal; journal per-triangle table
-/// is exact for every 206 triangle.)
-fn rival_206_uv(rival_index: usize, tri_index: usize) -> Option<[[f32; 2]; 3]> {
-    let table = crate::retail_rival_206_uv_data::RIVAL_206_UV
-        [rival_index % crate::retail_rival_206_uv_data::RIVAL_206_UV.len()];
-    let key = tri_index as u32;
-    table
-        .binary_search_by_key(&key, |&(ti, _)| ti)
-        .ok()
-        .map(|i| table[i].1)
+/// Round 378: retail `sub_4F09D0` (0x4F09D0) alternate-UV formula.  Its input
+/// is the per-part transformed FCE vertex normal `i = M * n`; it writes
+/// `(i.x*v7 + .5, i.y*v7 + .5)` with
+/// `v7 = 1/sqrt((abs(i.z)+1)*2) * 0.707106` (the truncated double constant at
+/// `0x59A36C`). `M` is the per-rival orientation matrix in
+/// `retail_rival_206_uv_data.rs`.  Replaces the 1740-entry UV snapshot.
+#[allow(clippy::approx_constant)] // exact retail truncated double 0.707106 at 0x59A36C, not std FRAC_1_SQRT_2
+fn rival_206_uv_from_normal(rival_index: usize, n: [f32; 3]) -> [f32; 2] {
+    let m = &crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES
+        [rival_index % crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES.len()];
+    let (nx, ny, nz) = (n[0], n[1], n[2]);
+    let i = [
+        (m[0][0] as f32 * nx + m[0][1] as f32 * ny + m[0][2] as f32 * nz),
+        (m[1][0] as f32 * nx + m[1][1] as f32 * ny + m[1][2] as f32 * nz),
+        (m[2][0] as f32 * nx + m[2][1] as f32 * ny + m[2][2] as f32 * nz),
+    ];
+    let v7 = 1.0 / ((i[2].abs() + 1.0) * 2.0).sqrt() * 0.707106;
+    [i[0] * v7 + 0.5, i[1] * v7 + 0.5]
+}
+
+fn rival_206_uv(
+    car: &nfs4_assets::car::Car,
+    rival_index: usize,
+    tri_index: usize,
+) -> Option<[[f32; 2]; 3]> {
+    let tri = car.fce.triangles.get(tri_index)?;
+    let mut out = [[0.0f32; 2]; 3];
+    for (k, &vi) in tri.v.iter().enumerate() {
+        out[k] = rival_206_uv_from_normal(rival_index, *car.fce.normals.get(vi as usize)?);
+    }
+    Some(out)
 }
 fn rival_206_color(rival_index: usize, flags: u32) -> u32 {
     RIVAL_206_COLORS[rival_index % RIVAL_206_COLORS.len()][usize::from(flags & 2 != 0)]
@@ -639,7 +658,7 @@ pub fn build_rival_mesh(
     // flat color/alpha (journal 1740 draws).  Override those on the cloned
     // mesh206 vertex buffer (positions/normals/indices stay identical).
     for (tri_index, base) in emitted206 {
-        let Some(uvs) = rival_206_uv(rival_index, tri_index) else {
+        let Some(uvs) = rival_206_uv(car, rival_index, tri_index) else {
             continue;
         };
         let flags = car.fce.triangles[tri_index].flags;
@@ -934,34 +953,44 @@ mod tests {
     }
 
     #[test]
-    fn rival_206_uv_snapshot_shape() {
-        // Round373/376 negative audit: the second-pass UV table is still
-        // journal-derived (no source formula located). Keep its shape guarded;
-        // main draw order no longer has a snapshot table.
-        let uv206_counts = [236usize, 183, 259, 278, 312, 268, 204];
-        for (rival, &expected) in uv206_counts.iter().enumerate() {
-            let entries = crate::retail_rival_206_uv_data::RIVAL_206_UV[rival];
-            assert_eq!(
-                entries.len(),
-                uv206_counts[rival],
-                "rival {rival} 206 count"
-            );
-            let mut prev = None;
-            for &(tri, uvs) in entries {
+    fn rival_206_uv_formula_matches_journal_samples() {
+        // Round378: retail sub_4F09D0 formula with per-rival orientation
+        // matrices. Reference = FF50 slot209 FCE tri4 corner UVs (journal
+        // slot206 draw snapped to tri4), exact to <=1 f32 ULP.
+        let normals = [
+            [
+                -0.7132040858268738f32,
+                0.6955562829971313,
+                -0.0868411734700203,
+            ],
+            [
+                -0.8181958198547363,
+                0.5714007019996643,
+                -0.06369306147098541,
+            ],
+            [-0.540608823299408, 0.5995386838912964, 0.5901656150817871],
+        ];
+        let expected = [
+            [0.483547151f32, 0.716175854],
+            [0.478109539, 0.660298824],
+            [0.223829076, 0.677357912],
+        ];
+        for k in 0..3 {
+            let got = rival_206_uv_from_normal(0, normals[k]);
+            for c in 0..2 {
                 assert!(
-                    prev.is_none_or(|p| tri > p),
-                    "rival {rival} 206 keys sorted"
+                    (got[c] - expected[k][c]).abs() <= 1.2e-7,
+                    "corner {k} c{c}: {got:?}"
                 );
-                prev = Some(tri);
-                for [u, v] in uvs {
-                    assert!(
-                        u.is_finite()
-                            && v.is_finite()
-                            && (0.0..=1.0).contains(&u)
-                            && (0.0..=1.0).contains(&v),
-                        "rival {rival} 206 tri {tri} UV out of range"
-                    );
-                }
+            }
+        }
+        for m in crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES {
+            for (a, b) in [(0, 1), (0, 2), (1, 2)] {
+                let dot: f64 = (0..3).map(|k| m[a][k] * m[b][k]).sum();
+                assert!(
+                    dot.abs() < 1e-4,
+                    "matrix rows {a},{b} not orthogonal: {dot}"
+                );
             }
         }
     }

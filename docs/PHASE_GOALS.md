@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round425 pureRust clipper；Round428 projection exact；Round430 recurrence；**Round431 Unicorn trace得seed组合公式vB/vA→step/vB8→frac→seed；仍缺vA旋转角源与frac输入源；未接engine**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round425 pureRust clipper；Round428 projection exact；Round430 recurrence；Round431 seed组合；**Round432 frac=atan2(forward.x,forward.z)/(2π)+.5+.22 exact bits3f11d83a，seed=vB−(8+frac)*(vA−vB)；仍缺vA旋转公式，未接engine**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2151,3 +2151,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 431 本轮增量（2026-12-20）
 
 离线无新抓帧/无源码改动。p4-hud：hook sub4CA930 entry得p0/p1；memory write trace sub4CA730/sub4CB1B0命中全部中间world vector。组合式：vB=1200*normalized_horizontal_forward=[−972.12347,0,703.54535];vA(rotated)=[−695.84204,0,1085.297];step=vA−vB=[276.281433,0,381.751648];step*8=[2210.251,0,3054.013];vB8=vB−8step=[−3182.375,−8.642099,−2350.4678];读float[ebp+0x24]*16→round→frac≈.1152895;temp=frac*step;seed=vB8−frac*step=[−3214.2273,−8.642099,−2394.4797] exact;a5=a6+up*1300。trace EIPs4ca858 vB,4ca8f5 vA,4cb20d step,4cb252 vB8,4cb29c frac read,4cb2fe seed。**仍缺**：vA从ctx如何旋转(sub547250 atan2+angle约22.5°)和frac输入*(float*)(ebp+0x24)来源/值(≈.1152895)。p4-next未得pose闭式（step方向≈normalized right，dot(step,right)=471.1956≈W但差1e-6）；sub4CA730 helper链x87 trig/axis需port。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round431/p4_hud/REPORT.md,seed_trace.json,trace_seed_writes.log;p4_rival/REPORT.md。
+
+
+### Round 432 本轮增量（2026-12-20）
+
+离线无新抓帧/无源码改动。p4-hud hook sub547250 args=(-.810102880,.586287796497)=normalized forward;sub547070/sub547030有args/returns；frac输入[ebp+0x24] pointer0x1effd8→v23=0.569705605506897,*16=9.115289688→frac=.115289688;ptr=sub4CB3E0 local &v23，caller之后×16int=9作palette offset。p4-next追到v23 bits0x3f11d83a：eip4ca7a6 call sub547090;4ca7b6 call sub547250(a4[0],a4[8]);4ca7bb fadd[0x5995a3=.5];4ca7c1 fld[0x7c857c=.22];4ca7cc fstp[v23]。验证 `v23=f32(atan2(forward.x,forward.z)/(2π)+0.5+0.22)` double→f32=3f11d83a exact；frac=v23*16−round_nearest(v23*16)≈.115289688；seed=vB−(8+frac)*(vA−vB)。仍缺vA：vB=1200*normalized_horizontal_forward=[−972.123474,0,703.545349];vA=[−695.842041,0,1085.296997],|vA|≈1289.211非1200,方向角122.666°vs vB144.106°Δ≈−21.4399°；经sub547070/sub547090旋转/变换未decode；下一步trace4ca7d6..4ca8f5 helper返回/a4写入。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round432/p4_hud/REPORT.md,trace_args_result.json,trace_args.py/log;p4_rival/REPORT.md,trace_frac.py/log,trace_v23.py/log。

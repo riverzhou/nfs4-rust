@@ -1337,6 +1337,17 @@ impl Spline {
     }
 }
 
+/// Debug-only state for `NFS4_ROAD_VISIBLE_WINDOW`: keep the original VRoad
+/// samples and the procedural-road batch location so the full-loop ZR01
+/// ribbon can be replaced with retail's 360 m visible window at render time
+/// (after the captured camera pose has been applied).
+struct RoadVisibleWindowDebug {
+    vroad: Vec<nfs4_assets::frd::VRoad>,
+    batch_no: usize,
+    vertex_base: u32,
+    last_window: Option<(usize, usize)>,
+}
+
 pub struct Engine {
     pub thrash: ThrashDriver,
     pub camera: Camera,
@@ -1465,6 +1476,7 @@ pub struct Engine {
     ghost_vroad: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
     /// VRoad reference points, used to locate the camera's slice for TR.INI fog.
     vroad_pts: Vec<glam::Vec3>,
+    road_visible_window_debug: Option<RoadVisibleWindowDebug>,
     ghost_active: bool,
     ghost_t: f32,
     reverb_active: bool,
@@ -1652,6 +1664,7 @@ impl Engine {
             ghost_keys: Vec::new(),
             ghost_vroad: Vec::new(),
             vroad_pts: Vec::new(),
+            road_visible_window_debug: None,
             ghost_active: false,
             ghost_t: 0.0,
             reverb_active: false,
@@ -3556,11 +3569,91 @@ impl Engine {
         self.camera.look(input.yaw, input.pitch);
     }
 
+    /// Debug-only `NFS4_ROAD_VISIBLE_WINDOW=1`: rebuild the ZR01 procedural
+    /// ribbon as retail's documented 360 m visible window at render time.
+    /// `retail_road::build` emits the whole 1086-quad loop at load time because
+    /// the captured camera pose is applied afterwards.  Here the final camera
+    /// position selects the nearest VRoad node; `visible_window` walks forward
+    /// from it and `build_window` emits the window's indices.  The original
+    /// full-loop vertices (already FRD-shaded) are retained and remapped by
+    /// quad, so this only changes which existing vertices the ZR01 batch
+    /// indexes.  With no debug env this method is a no-op.
+    fn debug_apply_road_visible_window(&mut self) {
+        let Some(dbg) = self.road_visible_window_debug.as_mut() else {
+            return;
+        };
+        let camera = self.camera.position.to_array();
+        let Some((start_node, camera_d2)) = dbg
+            .vroad
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                let d = glam::Vec3::from_array(v.ref_pt) - self.camera.position;
+                (i, d.length_squared())
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+        else {
+            return;
+        };
+        let car_nearest = self.car.as_ref().and_then(|car| {
+            dbg.vroad
+                .iter()
+                .enumerate()
+                .map(|(i, v)| {
+                    let d = glam::Vec3::from_array(v.ref_pt) - car.pos;
+                    (i, d.length_squared())
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+        });
+        // The captured car is the best fallback when a debug camera is not on
+        // the road; the retail definition is the camera's road node.
+        let start_node = car_nearest
+            .filter(|&(_, d2)| d2 < camera_d2)
+            .map(|(i, _)| i)
+            .unwrap_or(start_node);
+        let quads = crate::retail_road::visible_window(
+            &dbg.vroad,
+            start_node,
+            camera,
+            crate::retail_road::ZR01_DRAW_DISTANCE,
+        );
+        let window = crate::retail_road::build_window(&dbg.vroad, &quads);
+        // build_window emits eight vertices per accepted quad in the same
+        // order as add_road_surface's full-loop build.  Reuse the original
+        // vertices (and their FRD shading), remapping each window-local
+        // vertex back to its quad's slot in the full-loop vertex block.
+        let mut indices = Vec::with_capacity(window.indices.len());
+        for &local in &window.indices {
+            let lv = local as usize;
+            let pos = lv / 8;
+            let within = (lv % 8) as u32;
+            if let Some(&q) = quads.get(pos) {
+                indices.push(dbg.vertex_base + q as u32 * 8 + within);
+            }
+        }
+        if let Some(batch) = self.scene.batches.get_mut(dbg.batch_no) {
+            batch.indices = indices;
+        }
+        let sig = (start_node, quads.len());
+        if dbg.last_window != Some(sig) {
+            let first = quads.first().copied().unwrap_or(0);
+            let last = quads.last().copied().unwrap_or(0);
+            log::info!(
+                "road visible window: camera_nearest={start_node} (d2 {camera_d2:.3}) car_nearest={car_nearest:?} quads={} range {first}..{last} dist_limit={} -> {} indices",
+                quads.len(),
+                crate::retail_road::ZR01_DRAW_DISTANCE,
+                window.indices.len()
+            );
+            dbg.last_window = Some(sig);
+        }
+    }
+
     pub fn render(&mut self) -> Result<bool> {
         log::debug!("frame begin");
         if !self.thrash.begin_frame()? {
             return Ok(false);
         }
+        self.debug_apply_road_visible_window();
         log::debug!("frame acquired");
         self.thrash.set_clear_color(self.clear_color);
         self.thrash.clear_window();
@@ -6514,6 +6607,35 @@ impl Engine {
             }
         }
         self.scene = mesh;
+        let road_window_debug = std::env::var("NFS4_ROAD_VISIBLE_WINDOW")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        if road_window_debug {
+            if let Some((batch_no, vertex_base, full_tris)) = self
+                .scene
+                .batches
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| b.texture == "tr:151")
+                .max_by_key(|(_, b)| b.indices.len())
+                .and_then(|(i, b)| b.indices.first().map(|&base| (i, base, b.indices.len() / 3)))
+            {
+                log::info!(
+                    "road visible window debug enabled: ZR01 batch{bi} base={base} full_tris={tris} vr",
+                    bi = batch_no,
+                    base = vertex_base,
+                    tris = full_tris
+                );
+                self.road_visible_window_debug = Some(RoadVisibleWindowDebug {
+                    vroad: assets.vroad.clone(),
+                    batch_no,
+                    vertex_base,
+                    last_window: None,
+                });
+            } else {
+                log::warn!("road visible window debug enabled but no tr:151 batch found");
+            }
+        }
         self.textures = textures;
         self.env = Some(assets.env.clone());
         let sky = assets.env.clone();

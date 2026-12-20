@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 535 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。D remaining extra1458=pure293+mixed1155+rival10;单batch distance/radius/orig/clip/ratio均无无损规则;cull300/400损matched325/315换extra628/410→停扫参。混合34每batch含matched1929需per-triangle/遮挡;ZR01m315/e365优先。workspace5241/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。 **p4-hud补：backface非充分；extra neg1618但pos1677，global cull误删288matched；texflags0x8000 raw在部分chunk7/9存在但GR*主力flags0；需source_tri/raw winding逐tri诊断。**
+> **2026-12-20 Round 537 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。新增debug NFS4_ROAD_VISIBLE_WINDOW=1：ZR01 batch729全环路4344tri→retail visible_window start1065 360m80quad/320tri；D extra1458→1097(−361),default3309→2948；matched6243/v4only64/attrs完全不变；ZR01自身extra365→4(q1066 clipfan边界异常)。有效未闭；noenv/default不变；tests5241/dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

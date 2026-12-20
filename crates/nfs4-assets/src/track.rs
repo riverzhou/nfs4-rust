@@ -105,7 +105,6 @@ pub struct StaticFrdQuadDebug {
     pub texflags: u16,
     pub animflags: u8,
     pub vertex_base: u32,
-    pub object_origin: bool,
 }
 
 impl TrackMesh {
@@ -361,7 +360,6 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     texflags: poly.texflags,
                     animflags: poly.animflags,
                     vertex_base: old_vertices as u32,
-                    object_origin: false,
                 });
             }
         }
@@ -425,10 +423,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         set
                     );
                 }
-                let skip_obj4_raw = obj.kind == 4 && std::env::var("NFS4_FRD_SKIP_OBJECT4_RAW").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
-                for (poly_idx, poly) in obj.polygons.iter().enumerate() {
-                    if skip_obj4_raw { continue; }
-                    let old_vertices = mesh.vertices.len();
+                for poly in &obj.polygons {
                     emit_polygon(
                         &mut mesh,
                         &mut buckets,
@@ -441,20 +436,6 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         &road,
                         &arc,
                     );
-                    if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 {
-                        let unique4 = poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v));
-                        if unique4 {
-                            mesh.static_frd_quads.push(StaticFrdQuadDebug {
-                                block_idx: block_idx as u16,
-                                polygon_idx: poly_idx as u16,
-                                chunk: poly.chunk,
-                                texflags: poly.texflags,
-                                animflags: poly.animflags,
-                                vertex_base: old_vertices as u32,
-                                object_origin: true,
-                            });
-                        }
-                    }
                 }
             }
         }
@@ -558,7 +539,6 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                             continue;
                         }
                     }
-                    if obj.kind == 4 && std::env::var("NFS4_FRD_SKIP_OBJECT4_RAW").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false) { continue; }
                     let old_vertices = mesh.vertices.len();
                     emit_polygon(
                         &mut mesh,
@@ -577,16 +557,6 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     // kind-1 polygon.  Normal/quad emission adds exactly four
                     // vertex slots (p0..p3 in raw order); repeated-vertex
                     // polygons use their unique raw-order triangle instead.
-                    if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 {
-                        let unique4 = poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v));
-                        if unique4 {
-                            mesh.static_frd_quads.push(StaticFrdQuadDebug {
-                                block_idx: obj_idx as u16, polygon_idx: poly_idx as u16,
-                                chunk: poly.chunk, texflags: poly.texflags, animflags: poly.animflags,
-                                vertex_base: old_vertices as u32, object_origin: true,
-                            });
-                        }
-                    }
                     if obj.kind == 1 && mesh.vertices.len() == old_vertices + 4 {
                         let mut unique_slots: Vec<usize> = Vec::new();
                         for slot in 0..4usize {

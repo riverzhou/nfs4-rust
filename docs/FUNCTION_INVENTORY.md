@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 534 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。跨pipeline路由假设否决：E327 extra3309 only4tri hits other oracle(P447),3305/3299=99.88% globally unmatched;missing64 union all engine groups0。P328numericPASS保持;track世界可见性仍是问题。workspace5241/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 535 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。D remaining extra1458=pure293+mixed1155+rival10;单batch distance/radius/orig/clip/ratio均无无损规则;cull300/400损matched325/315换extra628/410→停扫参。混合34每batch含matched1929需per-triangle/遮挡;ZR01m315/e365优先。workspace5241/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

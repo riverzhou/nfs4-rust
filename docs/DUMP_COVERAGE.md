@@ -1870,3 +1870,25 @@ position_change_hold_flag）；extraction refresh **269 artifacts / 7,426,648 B*
   gaps **4**；Racer 保持 fields190 / covered1004 / unknown1768 / gaps27。
 - 本轮未改 YAML/golden/bridge/extraction；报告
   `build/recon/agent_round369/stage1_progress_report.md`。
+
+## 阶段 1：其它整体对象剩余小 gap 负审计（Round 370）
+
+暂停 CameraPose 余 28 B 后，按 lead 改查其它 YAML layout 的剩余 UNKNOWN：
+
+- `RacerInfo` 0x24/0x30（8×0x70 每条各4B）：raw `racer_info.bin` 8 条均0；
+  `sub_4A4E90/sub_4A5220/sub_4FCAD0/sub_508D70` 等已解析链仅读写已命名字段，
+  未找到这两槽的 writer/reader；无 reader/语义证据，不命名。
+- `AgentBlock` 0x24/0x60（8×0x68 每条各4B）：raw `agent_blocks.bin` 8 条均0；
+  DUMP_COVERAGE Round AgentBlock 段落本已注明 `+0x24/+0x60 不映射`；状态机
+  `sub_4013B0/401770/401940/401AA0/402050/402210/402A70/4102F0` 只用已命名
+  fields，未找到这两槽 writer/reader；不命名。
+- `FogRegion` gaps 0x03/0x07/0x0B（每记录3个1B）：位于 start/center/end
+  三元 RGB 字节与下一个 u32 density 之间，仅有对齐间隙形态；未找到单独 writer/
+  reader；按不猜 padding 保持 UNKNOWN。
+- 四个 `scalars`（input.menu.flag/timer_a/b/c）及 `arrays.sky.band_scale`
+  仍 inferred：写入/读取证据已在既有 input/sky 章节；本轮没有足够新证据可
+  上调 confidence，未修改。
+- 结论：没有找到另一对象具备完整 writer+reader 新字段批次；不硬猜。
+  CameraPose 保持 fields61/covered372/unknown28/gaps4；Racer 保持
+  fields190/covered1004/unknown1768/gaps27。报告
+  `build/recon/agent_round370/stage1_progress_report.md`。

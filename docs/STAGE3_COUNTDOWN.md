@@ -5631,3 +5631,40 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-368：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 370：阶段1其它对象负审计；六路收尾upgrade54-59 +27 verified（余20条复杂partial诚实保留）
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：其它对象小gap负审计（无新字段）
+
+- 按指示暂停CameraPose（余28B上轮已无reader）；查RacerInfo 0x24/0x30 raw8均0且
+  已解析链只读写named fields；AgentBlock0x24/0x60 raw8均0不映射；FogRegion gaps
+  0x03/0x07/0x0B是RGB3字节与后u32 density间对齐间隙无独立reader/writer；
+  4个input.menu inferred scalars+sky.band_scale无新证据；VRoad0gaps；raw heap无layout候选。
+- 仅docs/DUMP_COVERAGE.md追加负结论。CameraPose保持fields61/covered372/400B(93.00%)/
+  unknown28/gaps4；Racer fields190/covered1004B(36.22%)/unknown1768B(63.78%)未动。
+
+### 2. 阶段2：6路收尾upgrade54-59（只做剩余47条，1+6=7子代理）
+
+- upgrade54组0：8条（7 sub+legacy `__InitAccessH__0`）/8 tests；补实405A00/407180/
+  40AE70/40D6B0等前轮简化模型。
+- upgrade55组1：4条/7 tests（40EBA0/413550/4200A0/41BD90；余40EE90/422310/42AD90/42B920）。
+- upgrade56组2：4条/4 tests（43E7D0/43EE70/42CE90/435280；余42D2E0/435BD0/437770/449B30）。
+- upgrade57组3：2条/7 tests（44BD80/4BB410；余44C430/4BEB60/4C4F40/4C5A30/4D1C80）。
+- upgrade58组4：6条/11 tests（4ED390/4EDD70/4EF920/521B00/521E80/5354F0；余4D3CF0/4F5480）。
+- upgrade59组5：3条/8 tests（537F30/56B140/56CEC0；余54FED0/5619B4/56C3A0/570AC0/57CE90）。
+- 合计 **+27 verified**；剩余纯partial **20**（复杂队列/状态机/大函数，未闭合不硬标）。
+  inventory **5596 verified /22 untouched/751 out_of_scope**；`cargo test --workspace`
+  **5087 passed**；本轮新测试45；upgrade55零售f64常量6.2831853加allow保留精确值、
+  upgrade59测试`6*0`化简，clippy rc0。
+
+### 3. Round370最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 33文件69 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-369：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

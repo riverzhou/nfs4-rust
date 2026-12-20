@@ -1723,3 +1723,34 @@ kind17_transition_flag）；extraction refresh **269 artifacts / 7,426,239 B**
 `build/recon/agent_round364/quantify_camera_pose_coverage.py` →
 `camera_pose_coverage.json`（SHA c2819ff3…），报告
 `build/recon/agent_round364/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose road_clamp_mode / camera_collision_enabled（0xCC/0xD0，Round 365）
+
+CameraPose 剩余 UNKNOWN 中落 **2 个 u32 = 8 B**，**inferred**：
+
+- `0xCC road_clamp_mode u32`：sub_43CBA0 per-kind switch 写 pose+204 初值
+  0/1/2（:92/:108/:119/:133…）；reader `sub_43BE50:10-18` 用
+  `a1[51]=*(DWORD*)(pose+204)`：!=0 调用道路修正流水线 sub_43B700（road probe）/
+  sub_43B820/sub_43B500/sub_43B390；若 a1[51]!=2 或 target speed < 阈值则调用
+  sub_43B940（gated road clamp）。即 0xCC 是道路修正/clamp 的模式选择
+  （0 off,1/2 变体）。pairfinal active kind2=2（同 sub_43CBA0 kind2设2）。
+- `0xD0 camera_collision_enabled u32`：sub_43CBA0 per-kind 写 pose+208=0/1
+  （:93/:121=0；:134/:156/:174=1 等）；reader `sub_43BE50:19-20`
+  `if (a1[52]!=0) sub_43B0E0((float*)a4,a1[31],v4);`；`sub_43B0E0` 遍历世界
+  collision 对象/网格（dword_86FA60、dword_5E05B0、dword_64F1A8）按距离<=半径
+  调用 sub_43AEE0 camera collision adjust。即 0xD0 是相机障碍碰撞修正使能布尔。
+  pairfinal active kind2=0（kind2设0）。
+- labels inferred（语义读法），writer/reader/branch/helper exact。
+
+CameraPose coverage：fields 52→**54**，covered 324→**332 / 400 B（83.00%）**，
+unknown 76→**68 B/pose**，gaps 6→**5**（0xCC..0xD4 8B消失）。
+仍 UNKNOWN：0x10..14(4)、0xDC..E0(4)、0xFC..104(8)、0x124..14C(40)、
+0x158..164(12)。Racer counts 未动：fields190、covered1004、unknown1768、gaps27、
+words441、varies87、unaligned4 B。
+
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **56 passed**；
+新增 `tools/memory_recon/test_camera_pose_mode_fields.py` 2 tests OK；extraction
+refresh **269 artifacts / 7,426,308 B**（state +69 B）；CameraPose 复算
+`build/recon/agent_round365/quantify_camera_pose_coverage.py` →
+`camera_pose_coverage.json`（SHA acabedba…），报告
+`build/recon/agent_round365/stage1_progress_report.md`。

@@ -9,6 +9,8 @@ pub mod camera;
 pub mod retail_align_upgrade29;
 pub mod retail_align_upgrade30;
 pub mod retail_align_upgrade31;
+pub mod retail_align_upgrade32;
+pub mod retail_align_upgrade33;
 pub mod retail_align_upgrade28;
 pub mod retail_align_upgrade24;
 pub mod retail_align_batch260;

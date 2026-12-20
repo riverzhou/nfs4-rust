@@ -192,6 +192,7 @@
         ],
         "camera_animation_handle": 0,
         "camera_animation_id": 0,
+        "camera_collision_enabled": 0,
         "forward": [
           0.8035888671875,
           -0.12615966796875,
@@ -228,6 +229,7 @@
           -0.8100292682647705
         ],
         "road_block_ptr": 6362940,
+        "road_clamp_mode": 2,
         "road_hit_forward": [
           0.8035888671875,
           -0.12615966796875,

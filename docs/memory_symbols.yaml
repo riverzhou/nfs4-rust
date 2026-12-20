@@ -1829,6 +1829,20 @@ layouts:
         confidence: verified
         evidence: "32-byte gate initialized in sub_43CBA0:89-90; case 2 sets index17=1 (:122); sub_43BF60:35 reads [targetKind] to choose hard cut vs blend; pairfinal index17=1 and all others 0"
 
+      - name: road_clamp_mode
+        offset: 0xCC
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0 per-kind switch writes pose+204 (0xCC) initial values 0/1/2 (e.g. lines92/108/119/133...); reader sub_43BE50:10-18 uses a1[51]=*(DWORD*)(pose+204): if !=0 it calls road correction pipeline sub_43B700(road side probe), sub_43B820, sub_43B500, sub_43B390; if a1[51]!=2 or target speed < threshold it calls sub_43B940 (gated road clamp). So 0xCC is a mode selector for road-correction/clamping (0 off, 1/2 variants). pairfinal active kind2=2 (matches sub_43CBA0 kind2 set2). Name inferred; writer/reader/branch exact."
+
+      - name: camera_collision_enabled
+        offset: 0xD0
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0 per-kind switch writes pose+208 (0xD0) 0/1 (e.g. lines93/121 set0, lines134/156/174 set1); reader sub_43BE50:19-20 `if (a1[52] != 0) sub_43B0E0((float*)a4, a1[31], v4);`. sub_43B0E0 iterates world collision objects/meshes (dword_86FA60, dword_5E05B0, dword_64F1A8) and calls sub_43AEE0 camera collision adjust when distance <= radius. So 0xD0 is camera-collision/obstacle correction enable flag. pairfinal active kind2=0 (sub_43CBA0 kind2 sets0). Name inferred; writer/reader/helper exact."
+
       - name: road_side_probe_offset
         offset: 0xD4
         type: f32

@@ -5422,3 +5422,44 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-363：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 365：CameraPose road_clamp_mode / camera_collision_enabled inferred；双路升级50条partial
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：CameraPose 0xCC road_clamp_mode / 0xD0 camera_collision_enabled u32 inferred
+
+- 0xCC road_clamp_mode：sub_43CBA0 per-kind写pose+204初值0/1/2；reader
+  sub_43BE50:10-18 a1[51]=*(pose+204)：!=0调sub_43B700(road probe)/sub_43B820/
+  sub_43B500/sub_43B390，若a1[51]!=2或target speed<threshold则调sub_43B940
+  → 0/1/2 road correction/clamp mode；pairfinal kind2=2。
+- 0xD0 camera_collision_enabled：sub_43CBA0 per-kind写pose+208=0/1；sub_43BE50:19-20
+  `if(a1[52]!=0) sub_43B0E0((float*)a4,a1[31],v4)`；sub_43B0E0遍历world collision
+  对象/网格(dword_86FA60/5E05B0/64F1A8)按距离<=半径调sub_43AEE0 → camera obstacle
+  collision enable flag；pairfinal kind2=0。
+- CameraPose fields52→54，covered324→332/400B(**83.00%**)，unknown76→68，gaps6→5
+  （0xCC..D4填完）。Racer未动：fields190/covered1004B(36.22%)/unknown1768B(63.78%)；
+  BIN仍round356 ed71fec7…。
+- new test_camera_pose_mode_fields.py 2 tests OK；memory56；31文件65 tests OK；
+  dump_state --check OK；extraction269 artifacts/**7,426,308B**（state107986 +69B）。
+
+### 2. 阶段2：双路upgrade32/33清partial backlog +50 verified
+
+- `upgrade32`（低EA<0x4D0000）25条旧partial→verified，25 tests。
+- `upgrade33`（高EA>=0x4D0000）25条旧partial→verified，25 tests（RegOpenKeyExA/
+  RegQueryValueExA/RegSetValueExA完整参数；index4→5递归；flags0x78/模式0x7E；
+  CommProp+0x3C地址；450有符号idiv商+400/余数；PMADDWD/paddw/64位进位等）。
+- 集成注意：upgrade32 snippet先出20行、后补25行；补merge5条后全入账。
+- inventory **4888 verified / 730 untouched / 751 out_of_scope**；纯partial **728**；
+  `cargo test --workspace` **4454 passed**；本轮新测试51（+memory1）；
+  engine/assets/memory/gfx clippy无hard error。
+
+### 3. Round365最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 31文件65 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-364：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

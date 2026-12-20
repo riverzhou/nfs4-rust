@@ -1444,6 +1444,14 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_camera_pose_mode_flags_match_dump() {
+        let state = golden();
+        let cam = &state.instances["camera_pose"][0];
+        assert_eq!(cam["road_clamp_mode"].as_u64(), Some(2));
+        assert_eq!(cam["camera_collision_enabled"].as_u64(), Some(0));
+    }
+
+    #[test]
     fn pairfinal_fog_regions_match_dump_table() {
         let state = golden();
         let regions = state.instance_objects("fog_regions");

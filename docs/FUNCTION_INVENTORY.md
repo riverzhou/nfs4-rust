@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 582 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。修horizon/static exact interaction bug（union cull set，不恢复BackCull vertices）。best debug D+window+union+object+layer exact extra58→23(−35),m6543/v12;true default extra1868→1833;residual23 TRE27,SNGP2,TRF2 2,STR32,rival10。workspace **5251passed** after fix;fresh dense/sparse需重验(pending)。默认3 filters+mirrorON;formula271。
+>
 > **2026-12-20 Round 580 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；debug provenance env默认off。Residual58 track48全qi=-1 NO_STATIC_QUAD_PROVENANCE;GRD129b256 globalGRD1,GRB16b225 globalGRB1,TRE27,SNGP2,TRF22,STR32,rival10 notclipped。Staticexact误accept假设否；next追globalkind1 GuardKeep/object路径。workspace5251/freshgates/formula271。
 >
 > **2026-12-20 Round 579 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；debug bypass env默认off。R576 oracle triples正确/residual unordered仍0；R577 retail draw dualtri∩residual full0,target quads inside; residual likely engine accepted/rejected mismatch。R578 clipped TSV maps58/58 but raw provenance gap;R579 normal f0 bypass843无gatechange/all1111 loss86→stopclip false.workspace5251/freshgates/formula271。

@@ -1483,6 +1483,7 @@ pub struct Engine {
     global_horizon_original_indices_debug: HashMap<usize, Vec<u32>>,
     global_horizon_front_filter_debug: bool,
     global_horizon_front_logged_debug: bool,
+    global_horizon_cull_vertices_debug: std::collections::HashSet<u32>,
     static_frd_quad_debug: Vec<nfs4_assets::track::StaticFrdQuadDebug>,
     static_frd_quad_original_indices_debug: HashMap<usize, Vec<u32>>,
     static_frd_quad_filter_debug: bool,
@@ -1682,6 +1683,7 @@ impl Engine {
             global_horizon_original_indices_debug: HashMap::new(),
             global_horizon_front_filter_debug: false,
             global_horizon_front_logged_debug: false,
+            global_horizon_cull_vertices_debug: std::collections::HashSet::new(),
             static_frd_quad_debug: Vec::new(),
             static_frd_quad_original_indices_debug: HashMap::new(),
             static_frd_quad_filter_debug: false,
@@ -3683,6 +3685,7 @@ impl Engine {
     /// each frame is re-evaluated from the unfiltered polygon set.
     fn debug_apply_global_horizon_front_filter(&mut self) {
         if !self.global_horizon_front_filter_debug || self.global_horizon_polys_debug.is_empty() {
+            self.global_horizon_cull_vertices_debug.clear();
             return;
         }
         let mut cull_vertices = std::collections::HashSet::new();
@@ -3715,6 +3718,10 @@ impl Engine {
                 );
             }
         }
+        // R582: persist this frame's horizon cull vertices so the static-quad
+        // filter rebuilding from its own load-time original indices never
+        // restores a polygon already culled here.
+        self.global_horizon_cull_vertices_debug = cull_vertices.clone();
         let mut total_before = 0usize;
         let mut total_after = 0usize;
         for (&bi, original) in &self.global_horizon_original_indices_debug {
@@ -3842,9 +3849,11 @@ impl Engine {
         if let Some(path) = trace_path {
             let _ = std::fs::write(path, trace_lines.join("\n"));
         }
+        let mut union_cull = cull_vertices.clone();
+        union_cull.extend(self.global_horizon_cull_vertices_debug.iter().copied());
         for (&bi, original) in &self.static_frd_quad_original_indices_debug {
             let filtered: Vec<u32> = original.chunks_exact(3)
-                .filter(|tri| !tri.iter().any(|v| cull_vertices.contains(v)))
+                .filter(|tri| !tri.iter().any(|v| union_cull.contains(v)))
                 .flatten().copied().collect();
             if let Some(batch) = self.scene.batches.get_mut(bi) { batch.indices = filtered; }
         }
@@ -3922,10 +3931,12 @@ impl Engine {
                 cull_vertices.insert(v);
             }
         }
+        let mut union_cull = cull_vertices.clone();
+        union_cull.extend(self.global_horizon_cull_vertices_debug.iter().copied());
         for (&bi, original) in &self.static_frd_quad_original_indices_debug {
             let filtered: Vec<u32> = original
                 .chunks_exact(3)
-                .filter(|tri| !tri.iter().any(|v| cull_vertices.contains(v)))
+                .filter(|tri| !tri.iter().any(|v| union_cull.contains(v)))
                 .flatten()
                 .copied()
                 .collect();
@@ -5099,6 +5110,27 @@ impl Engine {
                             } else {
                                 let _=writeln!(file,"{bi}	{}	{name}	{src}	-1	-1	-1	-1	-1	-1	-1	-1	-1	-1	NO_STATIC_QUAD_PROVENANCE	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}",batch.texture,self.rvx[tri[0] as usize].x,self.rvx[tri[0] as usize].y,self.rvx[tri[1] as usize].x,self.rvx[tri[1] as usize].y,self.rvx[tri[2] as usize].x,self.rvx[tri[2] as usize].y);
                             }
+                        }
+                    }
+                }
+            }
+            if let Ok(path) = std::env::var("NFS4_FRD_HORIZON_META_FILE") {
+                use std::io::Write;
+                if let Ok(mut file) = std::fs::File::create(&path) {
+                    for p in &self.global_horizon_polys_debug {
+                        let tr: Vec<String> = p.triangles.iter().map(|t| format!("{},{}",t[0],t[1])).collect();
+                        let _=writeln!(file,"{}	{}	{}	{}",p.object_idx,p.polygon_idx,p.vertex_base,tr.join(";"));
+                    }
+                }
+            }
+            if let Ok(path) = std::env::var("NFS4_FRD_QUAD_ORIG_VERTEX_FILE") {
+                use std::io::Write;
+                if let Ok(mut file) = std::fs::File::create(&path) {
+                    let _=writeln!(file,"# R581ORIGTRIV1");
+                    for (bi,batch) in self.scene.batches.iter().enumerate() {
+                        for src in clipped_sources[bi].iter() {
+                            let o=&batch.indices[*src as usize*3..*src as usize*3+3];
+                            let _=writeln!(file,"{bi}	{}	{src}	{}	{}	{}",batch.texture,o[0],o[1],o[2]);
                         }
                     }
                 }

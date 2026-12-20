@@ -355,10 +355,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round395 main HUD221/221；Round397 mirror
-   lensflare4总237；Round404 offline mirror camera路径穷尽；**Round405用户批准后单run live
-   mirror采集成功：mirror clip×1480、4 draw callers/args/stacks、view path sub510E30→
-   sub511120(1)；矩阵内容未读到(指针0x828FE8等只出现地址)，需用户再批准一次受控短run读
-   0x828FE8..0x829050 0x100B；无新代码**；workspace5237 tests，阶段4仍partial）。
+   lensflare4总237；**Round405-406用户批准两次受控单run成功恢复live mirror view context**：
+   view_index1,pos/right/up/forward/translation/rotation; mirror focal=-325.9125977, CX1812.5,
+   effective CY104；真实pose/projection预测mirror sky残差<0.00115px f32级；R406 topology
+   drawquad/drawtrifan/fan全部映射；仍待接入rows0..41，总formula237；workspace5237 tests；
+   阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -653,6 +654,48 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 406 本轮增量（2026-12-20）
+
+- **用户批准第二次受控单run，完成pid21336（只一次，cleanup无残留）**：采集
+  `build/recon/agent_round406/live_mirror_context/live_mirror_context_capture.json`4,245,332B
+  sha44bf15b3…；64 mirrorClipContext全部**view_index1,arg1=0**；f510E30 view1样本673。
+- **view context布局/值**：p4-hud静态解出 B=0x828FE8 layout：+0 view_index,+4 slot；+8 pos3；
+  +0x14 basis rows right/up/forward9；+0x38 view_translation3=-basis@pos；+0x44 view_rotation9
+  =transpose(basis)。live tick320 mirror：pos[-79.840416,8.6420994,64.2641296]；right
+  [.58623451,−3.725e-7,.81002927]；up[.10217285,.99197388,−.07394409]；forward
+  [−.80358887,.12615967,.58157349]；translation[-5.2506156,4.3367391,-102.6234665]；
+  rotation=[.5862345,.1021729,−.8035889,−4e-7,.9919739,.1261597,.8100293,−.0739441,.5815735]
+  ==transpose(right/up/forward) exact；translation==−basis@pos max5e-6。相对main：
+  right_m=−right_main, up_m=up_main, forward_m=−forward_main, pos同→绕up 180° proper
+  rotation(det+.9998)，不是R405 det−1 candidate。
+- **focal投影live证据**：main stack ±1446.825927734375 bits44b4da6e；mirror四份在sub_510E30 entry
+  stack0x19d390/a0/b0/c0 = **−325.91259765625 bitsc3a2f4d0** = −1446.8259277*865/3840
+  (float rounding)，负号示意水平flip。p4-hud恢复公式：x=1812.5+F*v13/v15,
+  y=104.0+F*v14/v15, rhw=1/v15, F=−325.91259765625；**有效CY=104.0**（不是viewport center
+  162.5/main CY1020），y也用同号F；v13=right·d,v14=up·d,v15=forward·d,
+  d=fh*1200+right*(lat/r2)+(0,yw−pos_y,0)。验证pano视口内28 lattice mean.000237px/max.000581px,
+  rhwmax1.29e-9；upper14/lower14 mean.000214/max.000566px,rhw1.31e-9→f32 rounding级。
+  R402非正交候选根因=错误pose/CY约定吸收成arbitrary gauge overfit。
+- **p4-next用真pose/focal/CY104原型**：upper rows1..15 69v/23tri mean.000166px max.000552px,
+  maxdrhw1.32e-9,dz8.18e-9,du6.3e-7,dv1.0(UV错来自旧per-tri);lower rows17..31 69v/23tri
+  mean.000224px max.001145px,rhwmax1.44e-9,dz8.31e-9,du1.0,dv3.74e-6。残差已f32级但
+  原型f64非raw exact；魔术CY104来源尚未在projection matrix/反编译直接确认，仅角点反解
+  104.0000024/103.9999899/104.0000079/104.0000106；engine当前CLOUD_CY_4K=1020不能直接用。
+- **R406 topology全映射（p4-next）**：`_THRASH_drawtrifan@8`真参数(triangle_count,fanptr)，count2
+  读4源顶点→triangles(v0,v1,v2),(v0,v2,v3)；journal flatten [v0,v1,v2,v0,v2,v3]6v6i indices
+  0..5；count1→3v3i；全部50/50个6v row验证v3=v0,v4=v2。mirror182rows=**92 drawquad4v6i**
+  indices[0,1,2,0,2,3]+**50 drawtrifan count2 6v6i**+**36 drawtrifan count1 3v3i**+**4 drawtri
+  3v3i(rows56,58,101,158)**。sky rows0..41：drawquad8 [0,16,34,35,36,37,38,39]；trifan
+  count2 18 [1,3,5,7,9,11,13,15,17,18,20,22,24,26,28,31,32,41]；count1 16 [2,4,6,8,10,12,14,
+  19,21,23,25,27,29,30,33,40]；upper rows1..15=8 count2+7 count1；lower17..31同；pano32..41
+  =6 drawquad+count2 rows32,41+count1 rows33,40。R404拓扑错误根因=把clipped triangle独立3v，
+  retail实际用drawtrifan batch。capture args映射也验证drawquad8 samples rows0,16,34..39；
+  drawtri4555c5 rows56,58,101,158。
+- **仍未接入**：mirror sky rows0..41仍snapshot；需要按真实pose/focal/CY104+fan拓扑+f32/x87
+  舍入实现并验证raw；pano仍有spec/UV/rhw细节。总formula237；workspace5237；present基线
+  0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，
+  阶段5关闭。
 
 ### Round 405 本轮增量（2026-12-20）
 
@@ -1867,7 +1910,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 405 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND405.md](HANDOFF_2026-12-20_ROUND405.md)；
+Round 406 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND406.md](HANDOFF_2026-12-20_ROUND406.md)；
+Round 405 见 [HANDOFF_2026-12-20_ROUND405.md](HANDOFF_2026-12-20_ROUND405.md)；
 Round 404 见 [HANDOFF_2026-12-20_ROUND404.md](HANDOFF_2026-12-20_ROUND404.md)；
 Round 403 见 [HANDOFF_2026-12-20_ROUND403.md](HANDOFF_2026-12-20_ROUND403.md)；
 Round 402 见 [HANDOFF_2026-12-20_ROUND402.md](HANDOFF_2026-12-20_ROUND402.md)；

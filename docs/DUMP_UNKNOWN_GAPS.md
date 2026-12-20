@@ -1,0 +1,213 @@
+# DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
+
+基线 HEAD：`5172556`（2026-12-20）。范围：`docs/memory_symbols.yaml` 的全部 **layout**
+以及仍为 `inferred` 的已命名字段。这里不改变任何 YAML/golden/计数；只记录
+"仍为 UNKNOWN 的字节 / 为什不能安全命名 / 还缺什么运行时证据"。
+
+## 0. 一键复算
+
+```bash
+python tools/memory_recon/quantify_unknown_gaps.py --json /tmp/unknown_gaps_quant.json
+```
+
+脚本：[tools/memory_recon/quantify_unknown_gaps.py](../tools/memory_recon/quantify_unknown_gaps.py)
+（SHA-256 `3eeb5e8b8a6ea6b33daac049a613f0aed8f09803fb3e9dfb41472a3386450eda`）。
+它只读 `docs/memory_symbols.yaml` 和既有 `build/recon` 产物，计算每个 layout 的
+covered/unknown/gaps 并附关键产物 SHA；不会修改 YAML/golden。
+
+### 0.1 Layout 未知字节总表（按记录 stride）
+
+| layout | fields | stride | covered B | covered % | unknown B | gaps |
+|---|---:|---:|---:|---:|---:|---:|
+| Racer | 190 | 2772 | 1004 | 36.22% | **1768** | **27** |
+| CameraPose | 61 | 400 | 372 | 93.00% | **28** | **4** |
+| RacerInfo | 23 | 112 | 104 | 92.86% | **8** | **2** |
+| AgentBlock | 17 | 104 | 96 | 92.31% | **8** | **2** |
+| FogRegion | 15 | 36 | 33 | 91.67% | **3** | **3** |
+| VRoad | 16 | 84 | 84 | 100.00% | **0** | **0** |
+
+- 布局单条字节：covered 1693 / unknown **1815** / 总 3508 B。
+- 按当前实例数乘：Racer 8×1768=14144 B；CameraPose 1×28=28 B；RacerInfo
+  8×8=64 B；AgentBlock 8×8=64 B；FogRegion 4×3=12 B → **实例级未知 14312 B**。
+- Racer remaining BIN = 32 B NFS4RUC2 header + 8×1768 = **14,176 B**
+  (`build/recon/agent_round356/racer_remaining_unknown.bin`)；SHA-256
+  `ed71fec7ffef2f83e0acc704d060ffcbd423e1e79c9c7bc9728dc866a348312e`。
+- CameraPose 量化：`build/recon/agent_round368/camera_pose_coverage.json`
+  SHA-256 `2516ef19960c82cb35fb9e2593a07727f1c7e9aa3e84c0e2ec9e7e92574ab507`。
+- Golden 快照（供比数）：`docs/data/pairfinal_state.json` SHA-256
+  `5795a52e8d72c518684dc8a59a5ed6b94450943c5fbf8ffef56ce22725115eb6`；
+  `docs/data/gstate_frame1435_state.json` SHA-256
+  `c0208b53151bb8d391d0fc271a3596058abb159797c9600d94a97d71cde07cdd`。
+- 本轮量化 JSON：`build/recon/agent_round373/unknown_gaps_quant.json`，SHA-256
+  `f5a176ef9ec07dcb579b8956209636db39da714245324a9c517d85facfd80cd7`。
+
+## 1. Racer：1768 B / 27 gaps
+
+YAML：`docs/memory_symbols.yaml` layout `Racer`（stride 0xAD4 = 2772）。
+现有负/审计记录：`docs/DUMP_COVERAGE.md` Round330–369（全零/const/vars 统计、
+Racer 负结果、查询记录、速度场等）。下表的 offset 均相对 Racer 起点。
+
+| offset 区间 | B | 观测/已有搜索证据 | 为何不能命名 / 缺什么 |
+|---|---:|---|---|
+| 0x000..0x008 | 8 | 起点未命名头；无 writer/reader closure | 需写 watch 确认写点 |
+| 0x028..0x034 | 12 | pairfinal 值 0.87/0.98/0；无 closed writer/reader | 需 writer 指向 |
+| 0x089..0x08C | 3 | 未对齐 3 B；位于 byte flag 区旁；不是已证 padding | 需字节级写/读 watch |
+| 0x0E0..0x0E4 | 4 | 0；无 writer/reader | 需写 watch；不能套 padding |
+| 0x0F0..0x0F8 | 8 | 0xF0 由 `sub_4448D0:110` 写 `*(+240)=*(+248)` (road_node 拷贝)，无消费者；0xF4=0 | 只有拷贝、无 reader/语义 |
+| 0x1A4..0x1D4 | 48 | 全零（zero_all 统计）；无 writer/reader closure | 需写入/读取点 |
+| 0x1DC..0x1E8 | 12 | 0x1DC per-car f32 值（racer0=12.579174，racer1≈6.59e-10，racer2≈6.60e-10）；未定位写该 f32 的 instruction | 需 watchpoint/来源 car spec |
+| 0x1F0..0x1F4 | 4 | 全零；无 writer/reader | 需写 watch |
+| 0x1FC..0x208 | 12 | pairfinal 0/1/1.0；与 `sub_4448D0:108-120` reset 默认值一致 | reset only，无公式/consumer |
+| 0x20C..0x214 | 8 | 0x20C=0、0x210=256；reset 常量 | reset only，无语义 |
+| 0x228..0x22C | 4 | 全零 | 需写 watch |
+| 0x23C..0x2A4 | 104 | 大多数 0；0x258(仅racer0=558)、0x27C/0x29C 非零。0x27C/0x29C racers1..7 恰等于 `local_velocity_forward`，但racer0不相等（0.276067 vs 0.157382）；无 writer | 相同数值不足以命名（无写点/快照语义） |
+| 0x2A8..0x2AC | 4 | 全零 | 需写 watch |
+| 0x2B4..0x2BC | 8 | 全零 | 需写 watch |
+| 0x2C0..0x2D0 | 16 | 全零 | 需写 watch |
+| 0x428..0x434 | 12 | `sub_44DC60` 的 `(r+0x428&0x7fffffff)==0` collision 条件和局部角速度修正；`sub_501860:255` 写 0x430；无独立 consumer 名称 | 需从 `sub_44DC60` caller 确认 a2 向量/碰撞语义 |
+| 0x44F..0x450 | 1 | 未对齐 1 B；无独立证据 | 需字节 watch；不能猜 padding |
+| 0x454..0x460 | 12 | 全零；无 writer/reader | 需写 watch |
+| 0x46C..0x518 | 172 | 含 0x474 spec pointer 及大量按车调参 f32；有候选写入但无单一闭合组 | 需选字段/watchpoint，按车 spec 关系未证 |
+| 0x558..0x580 | 40 | pairfinal 全零（5dump 统计亦多以零为主）；`sub_449B30` 写部分槽（候选），未闭合到 reader/语义 | 需语义链/活跃碰撞样例 |
+| 0x5A8..0x5B4 | 12 | 0x5A8=0x10000；其余0；无 writer/reader | 候选常数，无语义 |
+| 0x5B8..0x5C4 | 12 | 0x5B8=1(racers1..7)、0x5BC=2；writer/reader 未闭合 | 需写 watch |
+| 0x5D0..0x6B0 | 224 | 大多0；`sub_41BB30` 写 0x5D0 now+64 timer 等候选、其他多槽候选 | 只有零散 writer，无稳定 reader/语义 |
+| 0x6B4..0x7F8 | 324 | pairfinal 此段基本全0；有候选写入（sub_4122A0/433..等）但无 closed reader | 需写 watch/活跃样本 |
+| 0x7FC..0x804 | 8 | 全零；reset/init only | 需写 watch |
+| 0x80C..0x818 | 12 | AI 非零三 f32 (racer1=(15.8573,-2.4828,-6.0953) 等)；只见 `sub_419530` reset 清零，无生成 writer | 需找实际生成函数/写 watch |
+| 0x828..0xAD4 | 684 | 大 AI/物理/动画内部区块（sub_508000 等）；尚无完整字段级 closed reader/writer 组 | 本表最大块；先 watchpoint 划分写域 |
+
+Racer 有 **93 verified / 97 inferred** 个已命名字段。97 个 inferred 不是 unknown
+字节，但仍是待 watchpoint 升级项，主要有：
+
+- `wheel_contact_position_0..3` @0x16C..0x19C（writer `sub_4F4D90`，无 direct reader；
+  Round339 以来未找到 literal/IDA 立即数读点）。
+- 60 个 `wheel_query_{i}_*` 四段 0x2E8..0x428 QueryRoadResult 镜像（reader
+  `sub_50A3B0`→`sub_4E2960`，writer 未定位；Round353 落 inferred，Round358 继续
+  负结果）。
+- 逐轮 scale/参数组：`wheel_force_scale_0..3`(0x518..524)、`wheel_grip_scale_0..3`
+  (0x528..534)、`tire_curve_param_0..3`(0x538..544)、`support_radius`(0x214)、
+  `driving_direction_flag`(0x554)、`road_lane_index*`(0x5C4/C8/CC)、
+  `ai_power_factor`(0x81C)、`speed_target`(0x804)、`lane_speed_base`(0x808)、
+  `speed_extrapolation_factor`(0x6B0)、`previous_lateral_offset`(0x1A0)、
+  以及既有 `grid_slot/info_ptr/speed_signed/steering_accumulator/alt_progress_nodes`
+  与 6 个 callback 函数指针（`road_zone_update_function` 等），都是 writer/公式较明
+  但 consumer 或名称仍 inferred 的字段。
+
+**待 watchpoint 建议**：在 Racer 创建/复位与每 tick 入口设置 0x2E8..0x428、
+0x16C..0x19C、0x80C..0x818、0x428..0x434 的 first-write/last-read 记录；
+对 0x1DC/0x27C 这类 per-car 值跟踪来源 car-spec 表。
+
+## 2. CameraPose：28 B / 4 gaps
+
+YAML layout `CameraPose`（stride 0x190 = 400）；剩余全部位于未命名槽。
+Round369 已做全 camera-slot（`dword_661950`）函数与 offset/索引搜索的负审计。
+
+| offset 区间 | B | 现有证据/搜索 | 为何不能命名 / 缺什么 |
+|---|---:|---|---|
+| 0x010..0x014 | 4 | 仅 `sub_43CBA0` 构造清零；无 reader | 无 consumer/公式；需写读 watch |
+| 0x0DC..0x0E0 | 4 | 仅 `sub_43CBA0` per-kind 写 0/1/2 初值；无 reader 命中 | 仅 init 常量；需 pointer-index reader/watch |
+| 0x0FC..0x104 | 8 | `sub_43CBA0` kind3-6 写 0.25f/0.2f 等常量（252/256）；无 CameraPose reader | kind tuning 初值，无 consumer |
+| 0x158..0x164 | 12 | `sub_43CBA0`/`sub_43C870` per-kind 写 1.5f/0.075 等常数；无 reader | 同上 |
+
+- CameraPose 有 **35 verified / 26 inferred** 个已命名字段。inferred 包括：
+  `orbit_*` 参数（0x104..0x11C 一组）、`pitch_mode`/`look_at_target`、以及
+  Round359–368 的 `target_position_delta`/`road_*probe`/`camera_animation_*`/
+  `cached_orientation_*` 等（writer/公式多为精确，但缺 independent reader 或
+  label best-reading）。这些可作 watchpoint 升级候选，而非 unknown bytes。
+- 已确认 removed/covered chunk：0x78..0xC8 QueryRoad context mirror（Round359），
+  0xCC/0xD0 flags，0xD4 probe offset，0xD8 wrong-way flag，0xE8 timer，
+  0x124 lens scale，0x128..0x13C orientation cache，0x140 hold flag，0x144 lane side，
+  0x148 initialized，0x14C/0x150 animation id/handle，0x154 kind17 flag。
+- 运行时缺口：need watchpoint 在 CameraPose 字段写入（kind switch 旧 kind 可能持续
+  只初始化不读）与 camera-slot array index 访问；CameraPose active kind=2 不会
+  覆盖 kind8/14/16/17 的初始化分支，需 kind8/14/16/17 样本。
+
+## 3. RacerInfo：8 B / 2 gaps
+
+layout `RacerInfo`（stride 0x70 = 112，8 条 `racer_info` @0x7C4D64）。
+
+| offset | B | 现状 | 缺什么 |
+|---|---:|---|---|
+| 0x024..0x028 | 4 | raw `racer_info.bin` 8 条均 0；现有构造/语义链只读已命名字段；无 writer/reader | 需写 watch 或 car-info 初始化来源 |
+| 0x030..0x034 | 4 | 8 条均 0；无 writer/reader | 同上 |
+
+- 已命名 23 fields（verified 8 / inferred 15）。inferred 15 是：
+  `car_catalog_id, car_variant_id, driver_control_flag, car_paint_color,
+  steering_smoothing_enabled, brake_smoothing_enabled, driving_direction_update_enabled,
+  ai_torque_scale, ai_tuning_0x40..0x54 (6), car_special_bit3`。
+  这些有 writer/consumer 证据但 label/枚举仍有读法成分，可 watch 升级。
+- 0x24/0x30 全零不能当作已证 padding；见 `docs/DUMP_COVERAGE.md` Round370。
+
+## 4. AgentBlock：8 B / 2 gaps
+
+layout `AgentBlock`（stride 0x68 = 104，8 条 @0x5CB588；owner_racer 等）。
+
+| offset | B | 现状 | 缺什么 |
+|---|---:|---|---|
+| 0x024..0x028 | 4 | raw `objects/bin/agent_blocks.bin` 8 条均 0；状态机家族只有 named fields，无 writer/reader；DUMP_COVERAGE 已注 `+0x24/+0x60 不映射` | 需活跃组队状态样本/写 watch |
+| 0x060..0x064 | 4 | 8 条均 0；同上；selected_follower 在 0x64 (不是 gap) | 同上 |
+
+- 已命名 17 fields：verified 7 / inferred 10（`formed_tick`, `state_deadline_tick`,
+  `finish_tick`, `lap_event_count`, `max_excess_int`, `join_count_mode0/2`,
+  `disband_count`, `mode1_counter`, `wait_deadline_tick`）。这些是状态机链推断
+  label / 活跃计数器，需 active group 样例 watch 确认，不是静态未知字节。
+- pairfinal/gstate 全是未接组 state=0，因此活跃组队 AI 行为在本快照不可证。
+
+## 5. FogRegion：3 B / 3 gaps
+
+layout `FogRegion`（stride 36 = 0x24；4 条 @0x7C85F8；15 fields 全 verified）。
+
+| offset | B | 现状 | 缺什么 |
+|---|---:|---|---|
+| 0x003..0x004 | 1 | start_b/g/r(0..2) 与 center_b(4) 之间；raw 0；仅有对齐间隙形态 | 无单独 writer/reader；按规则不猜 padding，需字节写读 watch |
+| 0x007..0x008 | 1 | center_r(6) 与 end_b(8) 之间；raw 0 | 同上 |
+| 0x00B..0x00C | 1 | end_r(A) 与 start_density(C) 之间；raw 0 | 同上 |
+
+## 6. VRoad：0 gaps
+
+layout `VRoad`（84 B）+ 尾字段已在 Round309/313 完成；16 fields，11 verified /
+5 inferred（`mirror_nodes_packed`, `left_roof_zone`, `right_roof_zone`,
+`surface_id_a`, `surface_id_b`）。无字节 unknown；5 inferred 是 byte/bit 语义读法，
+可用写读 watch 升级。
+
+## 7. 非 layout / 全局符号与 raw 域
+
+- `scalars` 44 个：40 verified、4 inferred（`input.menu.flag`,
+  `input.menu.timer_a`, `input.menu.timer_b`, `input.menu.timer_c`）。
+- `arrays` 4 个：3 verified、1 inferred（`sky.band_scale` 16×f32）。
+- `pointer_arrays` 4 个全 verified（racer_table, racer_by_slot, camera_slots,
+  camera_targets）。
+- 其它 raw 域（`docs/DUMP_COVERAGE.md` byte-level coverage）：journal 6,265,000 B、
+  named module 318,078,976 B、private 未分类 542,967,640 B、mapped 未分类
+  9,945,088 B。private/mapped raw heap 没有已建立 layout/writer-reader 候选，
+  不能按字段命名，属"无法静态恢复、需对象分配/写 watch"的域。
+
+## 8. 运行时 watchpoint / 样本需求（优先级）
+
+1. **Racer 0x2E8..0x428 wheel QueryRoad records writer**（60 fields 已 inferred）：
+   需要 Racer 创建/复位/首写记录，定位整块 copy（`memcpy`）或写循环；当前静态
+   搜索只找到 main context `0x78..0xC8` 的 copy（`sub_43AEA0`）和 reader
+   `sub_50A3B0`→`sub_4E2960`。
+2. **Racer 0x16C..0x19C wheel contact positions direct reader**：writer
+   `sub_4F4D90` 已知，静态 literal/IDA 立即数无 reader 命中；需 read watchpoint。
+3. **Racer 0x80C..0x818 / 0x428..0x434 / 0x1DC / 0x27C..0x29C**：需样本或
+   first-write 追到生成函数/来源。
+4. **Racer 0x828..0xAD4 大块 AI/物理内部**：需按函数/写域切分，逐个 watchpoint。
+5. **CameraPose 余 4 gaps + 26 inferred**：需 kind8/14/16/17 样本与写入/索引读
+   watch（active kind2 不触发这些初始化分支）。
+6. **AgentBlock 活跃组队 + RacerInfo 0x24/0x30**：需 active group / 车信息初始化
+   watch 样本；当前 pairfinal 全零不提供语义。
+7. **私有/mapped raw heap**：需 allocation map / malloc/free hook 与对象类型识别。
+
+## 9. 结论与边界
+
+- 本清单是 **阶段 1 剩余缺口** 的当前可复现快照（HEAD `5172556`）；不是声称这些
+  字节不可恢复——静态可命中部分已命名，剩下的是"无 writer/reader closure、
+  不能安全命名、需运行时 watchpoint 或新样本"的项。
+- 本文件不修改 `docs/memory_symbols.yaml`、旧 `docs/DUMP_COVERAGE.md`、golden 或
+  counts。相关历史正/负证据见 `docs/DUMP_COVERAGE.md` Round308–370 与
+  `docs/memory_symbols.yaml` 每字段 evidence。
+- Racer / CameraPose / RacerInfo / AgentBlock / FogRegion / VRoad 的 covered 数
+  见 §0.1；任何后续 YAML 改动须重生两份 golden、跑 `dump_state --check`、
+  `cargo test -p nfs4-memory` 与 extraction refresh，并更新覆盖计数。

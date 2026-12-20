@@ -5,17 +5,18 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 372 最新计数**：`status.verified = 5616`、`untouched = 2`、
-> `out_of_scope = 751`（总 6369）。本轮 **6路深补upgrade66–71收尾最后13条复杂partial**，
-> 全部补齐并verified：upgrade66 1（422310）、67 2（42AD90/42B920）、68 2（449B30/44C430）、
-> 69 2（4C4F40/4C5A30）、70 3（4D1C80/4D3CF0/4F5480）、71 3（5619B4/56C3A0/57CE90）。
-> **台账 pure partial = 0**（剩余 untouched 2条为 `sub_470590`/`fptc`，非纯partial）。
-> **阶段4**：RIVAL_MEASURED_MODELS 用 exact CameraPose basis 重拟合全部7辆对手并重算
-> RIVAL_SUN_LOCAL；唯一 MARK1/rival dense report-only mismatch 1→0（全部 sample sets pair_bad0），
-> target z_max 9.0441e-5→1.607459e-5、rhw_max 1.128338e-4→1.995524e-5，target/regression/
-> sparse PASS；阶段4仍partial。工作区 `cargo test --workspace` **5203 passed / 0 failed**；
-> `check_alignment_policy.py` 通过（5616）。以下 2026-12-18 的分项增补叙述为历史记录，最终
-> 数字以本段和 `summary` 为准。
+> **2026-12-20 Round 373 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）。本轮 `retail_align_upgrade72` 补齐最后2条untouched：
+> `sub_470590`（audio，48 instr/13 blocks）与 `fptc`（timer，69 instr/13 blocks），
+> inventory **6369 = 5618 verified + 751 out_of_scope + 0 untouched**；751审计确认
+> 508 lib-only+237 thunk-only+6 both，无非lib/thunk混入；台账无重复/纯partial/缺名。
+> 阶段1新增 `docs/DUMP_UNKNOWN_GAPS.md` 与量化脚本（unknown：Racer1768/CameraPose28等，
+> inferred命名项清单）。阶段4审计：HUD main/mirror仍journal-derived快照（static208屏幕
+> 坐标/UV非exe字面常量，需live retail watchpoint）；rival main order/206UV快照仍不可替代
+> （新增形状/关系回归护栏）。剩余present误差审计tracked negative：主要±1与少数边界像素，
+> 无新可证错误；阶段4仍partial。工作区 `cargo test --workspace` **5212 passed / 0 failed**；
+> `check_alignment_policy.py` 通过（5618）。以下 2026-12-18 的分项增补叙述为历史记录，
+> 最终数字以本段和 `summary` 为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、
@@ -70,8 +71,8 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
 | 有字符串引用的函数 | 699 |
 | 旧分类 `unknown` | **4946**（非 lib/thunk 仍 **4240**） |
 | 旧分类 renderer / audio / car / engine / track / files / ui | 680 / 298 / 274 / 105 / 33 / 22 / 11 |
-| status verified（台账已对齐） | **5616** |
-| status untouched | 2 |
+| status verified（台账已对齐） | **5618** |
+| status untouched | 0 |
 
 ## 意义与下一步
 

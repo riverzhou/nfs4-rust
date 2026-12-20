@@ -925,4 +925,49 @@ mod tests {
             assert_eq!(rgba.len(), 128 * 128 * 4);
         }
     }
+
+    #[test]
+    fn rival_journal_snapshot_shapes_and_206_subset() {
+        // Round373 negative audit: neither camera/model nor the visible FCE
+        // fields reproduce these tables yet.  Keep them explicitly guarded:
+        // order is a journal main-pass permutation, and every 206 entry is one
+        // of the emitted main triangles with an independent UV triple.
+        let main_counts = [590usize, 477, 535, 520, 598, 433, 362];
+        let uv206_counts = [236usize, 183, 259, 278, 312, 268, 204];
+        for (rival, &expected) in main_counts.iter().enumerate() {
+            let entries = crate::retail_rival_206_uv_data::RIVAL_206_UV[rival];
+            let main = crate::retail_rival_main_order_data::RIVAL_MAIN_DRAW_ORDER[rival];
+            assert_eq!(main.len(), expected, "rival {rival} main order length");
+            let mut seen = std::collections::BTreeSet::new();
+            for &tri in main {
+                assert!(seen.insert(tri), "rival {rival} duplicate main tri {tri}");
+            }
+            assert_eq!(
+                entries.len(),
+                uv206_counts[rival],
+                "rival {rival} 206 count"
+            );
+            let mut prev = None;
+            for &(tri, uvs) in entries {
+                assert!(
+                    prev.is_none_or(|p| tri > p),
+                    "rival {rival} 206 keys sorted"
+                );
+                prev = Some(tri);
+                assert!(
+                    seen.contains(&tri),
+                    "rival {rival} 206 tri {tri} not in main"
+                );
+                for [u, v] in uvs {
+                    assert!(
+                        u.is_finite()
+                            && v.is_finite()
+                            && (0.0..=1.0).contains(&u)
+                            && (0.0..=1.0).contains(&v),
+                        "rival {rival} 206 tri {tri} UV out of range"
+                    );
+                }
+            }
+        }
+    }
 }

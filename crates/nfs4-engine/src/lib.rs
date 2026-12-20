@@ -4692,6 +4692,9 @@ impl Engine {
         // colour times lighting times fog), so this logs each batch by name and
         // distance instead (NFS4_BATCH_STATS).
         let batch_stats = std::env::var("NFS4_BATCH_STATS").is_ok();
+        // Round531 debug-only track emission trace (default off): one JSONL row per batch reaching emit.
+        let mut scene_batch_trace = std::env::var("NFS4_SCENE_BATCH_TRACE").ok().and_then(|path| match std::fs::File::create(&path) { Ok(f) => Some(f), Err(e) => { log::warn!("NFS4_SCENE_BATCH_TRACE {path}: {e}"); None } });
+        let mut scene_batch_trace_seq = 0usize;
         let mut drawn_batches = 0usize;
         let mut drawn_indices = 0usize;
         let no_scene = std::env::var_os("NFS4_NO_SCENE").is_some();
@@ -4915,6 +4918,26 @@ impl Engine {
             } else {
                 &batch.indices
             };
+            if let Some(out) = scene_batch_trace.as_mut() {
+                use std::io::Write;
+                use std::hash::{Hash, Hasher};
+                let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                for k in [1u32,2,3,4,6,7,10,13,14,15,18,19,21,25,37,46,104,106] { self.thrash.get_state(k).hash(&mut hasher); }
+                self.thrash.state.depth_test.hash(&mut hasher); self.thrash.state.depth_write.hash(&mut hasher);
+                self.thrash.state.alpha_blend.hash(&mut hasher); self.thrash.state.cull.hash(&mut hasher);
+                self.thrash.state.blend_mode.hash(&mut hasher); self.thrash.state.zfunc.hash(&mut hasher);
+                self.thrash.state.depth_bias_enable.hash(&mut hasher); self.thrash.state.alpha_test.hash(&mut hasher);
+                let vmin = batch.indices.iter().copied().min().unwrap_or(0);
+                let vmax = batch.indices.iter().copied().max().unwrap_or(0);
+                let radius = batch.indices.iter().map(|&i| (self.scene.vertices[i as usize].position - batch.center).length()).fold(0.0f32, f32::max);
+                let texture_name = batch.texture.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok()).and_then(|i| self.track_texture_names.get(i)).map(|s| s.as_str()).unwrap_or(batch.texture.as_str());
+                let _ = writeln!(out, r#"{{"pass_seq":{},"drawn_seq_before":{},"batch_no":{},"texture":{:?},"texture_name":{:?},"tex_handle":{},"orig_indices":{},"orig_tris":{},"vmin":{},"vmax":{},"clipped_indices":{},"clipped_tris":{},"clipped_sources":{},"center":[{:.6},{:.6},{:.6}],"dist":{:.6},"radius":{:.6},"decal":{},"alpha_test":{},"no_cull":{},"object_billboard":{},"lod":{},"overlay":{},"is_backdrop":{},"mapped_slot":{},"state_hash":{}}}"#,
+                    scene_batch_trace_seq, drawn_batches, batch_no, batch.texture, texture_name, tex.map(|t| t.0).unwrap_or(u32::MAX), batch.indices.len(), batch.indices.len()/3, vmin, vmax,
+                    indices.len(), indices.len()/3, if cpu_clip { clipped_sources[batch_no].len() } else { batch.indices.len()/3 },
+                    batch.center.x, batch.center.y, batch.center.z, dist, radius,
+                    batch.decal, batch.alpha_test, batch.no_cull, batch.object_billboard, batch.lod, batch.overlay, self.is_backdrop(&batch.texture), mapped_slot.map(i64::from).unwrap_or(-1), hasher.finish());
+                scene_batch_trace_seq += 1;
+            }
             self.thrash.draw_indices(first_vertex, indices, tint)?;
             drawn_batches += 1;
             drawn_indices += indices.len();

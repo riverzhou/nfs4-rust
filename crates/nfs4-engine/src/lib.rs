@@ -3799,7 +3799,7 @@ impl Engine {
             let or10 = ((f0 | f1 | f2 | f3) & 0x10) != 0;
             let b1 = (v1.y - v0.y) * (v3.x - v0.x) < (v3.y - v0.y) * (v1.x - v0.x);
             let b2 = (v1.y - v3.y) * (v2.x - v3.x) < (v2.y - v3.y) * (v1.x - v3.x);
-            let exact_reason = if !z_ok { "skip_z" } else if common != 0 { "skip_common" } else if tex_bypass { "emit_tex8000" } else if or10 { "emit_or10" } else if !b1 || !b2 { "emit_front" } else { "skip_back" };
+            let exact_reason = crate::scene::frd_quad_exact_decision([v0, v1, v2, v3], q.texflags, width, height, 500.0, 0).as_str();
             let approx_safe = [v0, v1, v2, v3].iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.rhw.is_finite() && p.rhw > 0.0 && p.x >= 0.0 && p.x <= width && p.y >= 0.0 && p.y <= height);
             let area = |t: [usize; 3]| { let a = self.rvx[b + t[0]]; let bb = self.rvx[b + t[1]]; let c = self.rvx[b + t[2]]; (bb.x - a.x) * (c.y - a.y) - (c.x - a.x) * (bb.y - a.y) };
             let a1 = area([1, 0, 3]); let a2 = area([1, 3, 2]);
@@ -7032,9 +7032,13 @@ impl Engine {
         let static_quad_filter = std::env::var("NFS4_FRD_QUAD_BACKFACE_CULL")
             .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
             .unwrap_or(false);
-        let static_quad_exact = std::env::var("NFS4_FRD_QUAD_CULL_EXACT")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false);
+        // Round558 default-on: exact main-view sub_434690 diagnostic is active
+        // unless explicitly disabled. NFS4_FRD_QUAD_CULL_LEGACY=1 rolls back
+        // to no culling; the old NFS4_FRD_QUAD_BACKFACE_CULL=1 env alone keeps
+        // its approximate semantics. Explicit EXACT=1 still selects exact.
+        let static_quad_exact_explicit = std::env::var("NFS4_FRD_QUAD_CULL_EXACT").ok().map(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        let static_quad_legacy = std::env::var("NFS4_FRD_QUAD_CULL_LEGACY").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
+        let static_quad_exact = !static_quad_legacy && static_quad_exact_explicit.unwrap_or(!static_quad_filter);
         self.static_frd_quad_debug = assets.mesh.static_frd_quads.clone();
         self.static_frd_quad_filter_debug = static_quad_filter || static_quad_exact;
         self.static_frd_quad_exact_debug = static_quad_exact;

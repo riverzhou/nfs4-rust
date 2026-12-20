@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 558 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。**exact FRD quad cull正式默认-on**(mirrorON保留;roadwindow/D仍debug;legacy env回退)。纯helper+tests workspace **5251passed**；full mirror-on D+window gate default exact m6543/v4only12/**extra300**(legacy1010,−710无loss);P328PASS；fresh default-on sparse22/22/dense target PASS。mirror mode1 only helper/tests未接render。默认mirrorON/freshgates PASS/formula271。
+>
 > **2026-12-20 Round 557 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。修exact FRD quad cull activation bug+debug trace跨process append truncation；corrected full mirror-on oracle D+window exact env=matched6543/v4only12/**extra300**(vs approx321/base1010,−710无loss),P328PASS。R553 p1 500/500 exact；engine byte20重建方向支持。exact/approx默认off；defaults retail-order+guarded horizon+mirrorON。workspace5248/默认gates PASS/formula271。
 >
 > **2026-12-20 Round 555 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。mirror默认ON必须用full mirror-on oracle P3276555tris；纠正R554 filtered口径：D+window baseline m6543/v4only12/extra1010/cov.998169；FRD approx env(FRD_QUAD_BACKFACE_CULL=1) m6543/v12/e321(−689),color/rhw↑;R554 exact scaffold(env default off)无额外improvement e1010。noD default mirrorON actual m6543/v12/e3222，较旧mirroroff default6243/64/3309 +300m/−52v/−87e。P328PASS,workspace5248/defaultmirrorON/fresh dense+sparse PASS/formula271。

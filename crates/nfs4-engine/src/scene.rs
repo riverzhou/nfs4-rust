@@ -446,6 +446,40 @@ pub fn horizon_front_decision(
     }
 }
 
+/// R553/554 retail static FRD quad selector decision (sub_434690).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrdQuadDecision { SkipZ, SkipCommon, EmitTex8000, EmitTwoSided, EmitFront, SkipBack }
+impl FrdQuadDecision {
+    pub fn as_str(self) -> &'static str { match self { Self::SkipZ => "skip_z", Self::SkipCommon => "skip_common", Self::EmitTex8000 => "emit_tex8000", Self::EmitTwoSided => "emit_or10", Self::EmitFront => "emit_front", Self::SkipBack => "skip_back" } }
+}
+/// Reconstruct the transformed-vertex `byte20` validity flags used by the
+/// retail selector for the main 4:3 view (R553 captured vertices).
+pub fn frd_quad_byte20_main(p: Rvx, width: f32, height: f32) -> u8 {
+    if !p.rhw.is_finite() || p.rhw < 0.0 || p.rhw >= 1.0 { return 16; }
+    let mut f = 0u8;
+    let ylo = height / 18.0;
+    let yhi = height * 17.0 / 18.0;
+    if p.y < 0.0 || p.y < ylo { f |= 8; } else if p.y > yhi { f |= 4; }
+    if p.x < 0.0 { f |= 1; } else if p.x > width { f |= 2; }
+    f
+}
+/// Pure R553 p1-validated sub_434690 predicate. `z_threshold` is 500 main /
+/// 150 mirror; `mode` is 0 main / 1 mirror. The byte20 reconstruction is the
+/// main-view boundary mapping (the runtime engine path filters main view).
+pub fn frd_quad_exact_decision(vertices: [Rvx; 4], raw_texflags: u16, width: f32, height: f32, z_threshold: f32, mode: u8) -> FrdQuadDecision {
+    let [v0, v1, v2, v3] = vertices;
+    let w1 = 1.0 / v1.rhw;
+    if !(w1 <= z_threshold) { return FrdQuadDecision::SkipZ; }
+    let flags = [frd_quad_byte20_main(v0,width,height), frd_quad_byte20_main(v1,width,height), frd_quad_byte20_main(v2,width,height), frd_quad_byte20_main(v3,width,height)];
+    if (flags[0] & flags[1] & flags[2] & flags[3]) != 0 { return FrdQuadDecision::SkipCommon; }
+    if raw_texflags & 0x8000 != 0 { return FrdQuadDecision::EmitTex8000; }
+    if flags.iter().any(|f| f & 0x10 != 0) { return FrdQuadDecision::EmitTwoSided; }
+    let b1 = (v1.y - v0.y) * (v3.x - v0.x) < (v3.y - v0.y) * (v1.x - v0.x);
+    let b2 = (v1.y - v3.y) * (v2.x - v3.x) < (v2.y - v3.y) * (v1.x - v3.x);
+    let matches = |b: bool| if mode == 0 { !b } else { b };
+    if matches(b1) || matches(b2) { FrdQuadDecision::EmitFront } else { FrdQuadDecision::SkipBack }
+}
+
 /// Fog falloff, mirroring vulkana's fragment fog modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -1302,4 +1336,61 @@ mod cpu_clip_tests {
             HorizonFrontDecision::GuardKeep
         );
     }
+    #[test]
+    fn frd_quad_exact_r553_z_common_and_bypass_rules() {
+        let w=960.0; let h=540.0;
+        let back=[(378.9966,224.9283),(294.68622,223.48904),(287.60605,217.98698),(374.91583,221.53677)];
+        let mk=|p:&[(f32,f32)], rhw:f32| -> [Rvx;4] { [Rvx::new(p[0].0,p[0].1,0.5,rhw,0,0.0,0.0),Rvx::new(p[1].0,p[1].1,0.5,rhw,0,0.0,0.0),Rvx::new(p[2].0,p[2].1,0.5,rhw,0,0.0,0.0),Rvx::new(p[3].0,p[3].1,0.5,rhw,0,0.0,0.0)] };
+        // w=1/rhw: main500 passes at 500, fails at 501; mirror150 passes150 fails151.
+        let r500=1.0/500.0; let r501=1.0/501.0; let r150=1.0/150.0; let r151=1.0/151.0;
+        let v=mk(&back,r500); assert_eq!(frd_quad_exact_decision(v,0,w,h,500.0,0),FrdQuadDecision::SkipBack);
+        let v=mk(&back,r501); assert_eq!(frd_quad_exact_decision(v,0,w,h,500.0,0),FrdQuadDecision::SkipZ);
+        let v=mk(&back,r150); assert_eq!(frd_quad_exact_decision(v,0,w,h,150.0,1),FrdQuadDecision::EmitFront);
+        let v=mk(&back,r151); assert_eq!(frd_quad_exact_decision(v,0,w,h,150.0,1),FrdQuadDecision::SkipZ);
+        // Common four flags AND nonzero => SKIP before texflags bypass.
+        let common=[(10.0,10.0),(20.0,10.0),(20.0,20.0),(10.0,20.0)]; let v=mk(&common,r500);
+        assert_eq!(frd_quad_exact_decision(v,0x8000,w,h,500.0,0),FrdQuadDecision::SkipCommon);
+        // texflags0x8000 bypass emits even both children back.
+        let v=mk(&back,r500); assert_eq!(frd_quad_exact_decision(v,0x8000,w,h,500.0,0),FrdQuadDecision::EmitTex8000);
+        // any vertex byte20 bit0x10 (rhw>=1.0 reconstructs flag16) emits bypass.
+        let mut v=mk(&back,r500); v[0].rhw=1.0; assert_eq!(frd_quad_byte20_main(v[0],w,h),16);
+        assert_eq!(frd_quad_exact_decision(v,0,w,h,500.0,0),FrdQuadDecision::EmitTwoSided);
+    }
+    #[test]
+    fn frd_quad_exact_r553_winding_modes_zero_area_and_any_front() {
+        let (w,h)=(960.0,540.0); let rhw=1.0/118.0;
+        let back=[(378.9966,224.9283),(294.68622,223.48904),(287.60605,217.98698),(374.91583,221.53677)];
+        let front=[(365.03336,218.5012),(271.12238,218.86224),(262.38757,219.25797),(359.69174,218.58679)];
+        let mixed=[(370.32294,218.95782),(280.17792,218.33084),(271.12238,218.86224),(365.03336,218.5012)];
+        let mk=|p:&[(f32,f32)]| -> [Rvx;4] { [Rvx::new(p[0].0,p[0].1,0.5,rhw,0,0.0,0.0),Rvx::new(p[1].0,p[1].1,0.5,rhw,0,0.0,0.0),Rvx::new(p[2].0,p[2].1,0.5,rhw,0,0.0,0.0),Rvx::new(p[3].0,p[3].1,0.5,rhw,0,0.0,0.0)] };
+        // both-back: mode0 culls, mirror mode1 emits.
+        assert_eq!(frd_quad_exact_decision(mk(&back),0,w,h,500.0,0),FrdQuadDecision::SkipBack);
+        assert_eq!(frd_quad_exact_decision(mk(&back),0,w,h,150.0,1),FrdQuadDecision::EmitFront);
+        // both-front: mode0 emits, mode1 culls.
+        assert_eq!(frd_quad_exact_decision(mk(&front),0,w,h,500.0,0),FrdQuadDecision::EmitFront);
+        assert_eq!(frd_quad_exact_decision(mk(&front),0,w,h,150.0,1),FrdQuadDecision::SkipBack);
+        // mixed b1=true,b2=false: either mode has a matching child => emit.
+        assert_eq!(frd_quad_exact_decision(mk(&mixed),0,w,h,500.0,0),FrdQuadDecision::EmitFront);
+        assert_eq!(frd_quad_exact_decision(mk(&mixed),0,w,h,150.0,1),FrdQuadDecision::EmitFront);
+        // zero-area comparisons are strict '<' => both false. mode0 false==mode emits; mirror culls.
+        let line=[(100.0,100.0),(110.0,100.0),(120.0,100.0),(130.0,100.0)];
+        assert_eq!(frd_quad_exact_decision(mk(&line),0,w,h,500.0,0),FrdQuadDecision::EmitFront);
+        assert_eq!(frd_quad_exact_decision(mk(&line),0,w,h,150.0,1),FrdQuadDecision::SkipBack);
+    }
+    #[test]
+    fn frd_quad_byte20_main_boundaries() {
+        let (w,h)=(960.0,540.0); let mk=|x,y,rhw| Rvx::new(x,y,0.5,rhw,0,0.0,0.0);
+        assert_eq!(frd_quad_byte20_main(mk(-0.01,100.0,0.01),w,h),1);
+        assert_eq!(frd_quad_byte20_main(mk(0.0,100.0,0.01),w,h),0);
+        assert_eq!(frd_quad_byte20_main(mk(960.01,100.0,0.01),w,h),2);
+        assert_eq!(frd_quad_byte20_main(mk(100.0,29.99,0.01),w,h),8);
+        assert_eq!(frd_quad_byte20_main(mk(100.0,30.0,0.01),w,h),0);
+        assert_eq!(frd_quad_byte20_main(mk(100.0,510.0,0.01),w,h),0);
+        assert_eq!(frd_quad_byte20_main(mk(100.0,510.01,0.01),w,h),4);
+        assert_eq!(frd_quad_byte20_main(mk(-1.0,-1.0,0.01),w,h),9);
+        assert_eq!(frd_quad_byte20_main(mk(100.0,100.0,-0.1),w,h),16);
+        assert_eq!(frd_quad_byte20_main(mk(100.0,100.0,1.0),w,h),16);
+        assert_eq!(frd_quad_byte20_main(mk(100.0,100.0,f32::NAN),w,h),16);
+    }
+
 }

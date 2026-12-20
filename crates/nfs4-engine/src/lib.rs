@@ -11458,9 +11458,10 @@ impl Engine {
                 if pmode == "solved3" || pmode == "solved2" || pmode == "solved" || pmode == "all" || (pmode == "p911" && i == 0) {
                     let lp = if pmode == "solved3" {
                         let mut ti = i % 7;
-                        if std::env::var("NFS4_CAPTURED_PIVOT_BY_MODEL").is_ok() {
+                        if let Ok(pmap) = std::env::var("NFS4_CAPTURED_PIVOT_BY_MODEL") {
+                            let second = pmap == "second";
                             let model = std::env::var("NFS4_CAPTURED_RIVAL_MODELS").ok().and_then(|s| s.split(',').nth(i % 7).map(|x| x.to_string())).unwrap_or_default();
-                            ti = match model.as_str() { "P911" => 0, "BMW5" => 1, "LDIA" => 2, "FM50" => 3, "FF50" => 4, _ => i % 7 };
+                            ti = match model.as_str() { "P911" => 0, "BMW5" => if second { 6 } else { 1 }, "LDIA" => 2, "FM50" => 3, "FF50" => if second { 5 } else { 4 }, _ => i % 7 };
                         }
                         solved3_pivots[ti]
                     } else if pmode == "solved2" { solved2_pivots[i % 7] } else if pmode == "solved" { solved_pivots[i % 7] } else { pivots[old_model_for_spawn[i % 7]] };

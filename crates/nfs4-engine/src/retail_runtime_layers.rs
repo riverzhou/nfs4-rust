@@ -559,13 +559,10 @@ pub fn build_rival_mesh(
                 // Round495 debug-only: captured ri1 is actual BMW5; p4-hud R494 Kabsch gives pure Y18 for its :OH.
                 let captured_active = std::env::var("NFS4_CAPTURED_RIVAL_MODELS").is_ok()
                     || std::env::var("NFS4_CAPTURED_PIVOT_MODE").map(|m| m == "solved3").unwrap_or(false);
-                // Round508: gate by actual captured model, not old-slot index. If env list absent,
-                // retain the legacy index==1 diagnostic behavior for R495 traces.
-                let actual_is_bmw5 = match std::env::var("NFS4_CAPTURED_RIVAL_MODELS") {
-                    Ok(v) => v.split(',').nth(rival_index).map(|m| m == "BMW5").unwrap_or(false),
-                    Err(_) => rival_index == 1,
-                };
-                if actual_is_bmw5 && captured_active && std::env::var("NFS4_CAPTURED_BMW5_OH18").is_ok() {
+                // Round511 correction: OH rotation is a slot/ri rule, not a model rule.
+                // ri0 always uses source RIVAL_OH_ROTATIONS[0]; ri1 uses R_y(18deg) here,
+                // regardless of which actual model is in the captured slot (v4 ri1 BMW5, v6d ri1 FF50).
+                if rival_index == 1 && captured_active && std::env::var("NFS4_CAPTURED_BMW5_OH18").is_ok() {
                     let c = 0.9510565162951535f32; let s = 0.30901699437494745f32;
                     let p = local_pos;
                     local_pos = Vec3::new(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);

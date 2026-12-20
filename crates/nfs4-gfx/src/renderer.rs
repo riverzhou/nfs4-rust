@@ -4162,6 +4162,8 @@ impl Renderer {
                 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
                 static STARTED: AtomicBool = AtomicBool::new(false);
                 static ORDER: AtomicU64 = AtomicU64::new(0);
+                let frame_ok = std::env::var("NFS4_ACTUAL_DRAW_TRACE_FRAME").ok().and_then(|x| x.parse::<u64>().ok()).map(|f| f == self.frame_index).unwrap_or(true);
+                if frame_ok {
                 let first = !STARTED.swap(true, Ordering::Relaxed);
                 if let Ok(mut f) = std::fs::OpenOptions::new().create(true).write(true).append(!first).open(&path) {
                     let order = ORDER.fetch_add(1, Ordering::Relaxed);
@@ -4183,7 +4185,17 @@ impl Renderer {
                     let _ = f.write_all(&first_vertex.to_le_bytes());
                     let _ = f.write_all(&(self.extent.width).to_le_bytes());
                     let _ = f.write_all(&(self.extent.height).to_le_bytes());
+                    // v2 state tuple: view_key6, flags4, gamma4, alpha4, phase1, scissor(4i32+1), viewport(4f32)
+                    let _ = f.write_all(&[self.view_key.depth as u8, self.view_key.zwrite as u8, self.view_key.cull, self.view_key.blend, self.view_key.zfunc, self.view_key.depth_bias_enable as u8]);
+                    let _ = f.write_all(&self.flags.to_le_bytes());
+                    let _ = f.write_all(&self.gamma.to_bits().to_le_bytes());
+                    let _ = f.write_all(&self.alpha_func.to_le_bytes());
+                    let _ = f.write_all(&self.alpha_reference.to_bits().to_le_bytes());
+                    let phase = match self.render_pass_phase { RenderPassPhase::Closed => 0u8, RenderPassPhase::Main => 1, RenderPassPhase::Overlay(n) => 2u8.saturating_add(n), RenderPassPhase::Composite => 255 };
+                    let _ = f.write_all(&[phase]);
+                    if let Some(r) = self.scissor { let _ = f.write_all(&r.offset.x.to_le_bytes()); let _ = f.write_all(&r.offset.y.to_le_bytes()); let _ = f.write_all(&r.extent.width.to_le_bytes()); let _ = f.write_all(&r.extent.height.to_le_bytes()); let _ = f.write_all(&[1]); } else { let _ = f.write_all(&[0u8;17]); }
                     let _ = f.write_all(&bytes);
+                }
                 }
             }
             self.device

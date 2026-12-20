@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 566 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug NFS4_FRD_SECTOR_LAYER_MASK=1按block/chunk captured allowed layers；best D+window+union+object+exact full gate m6543/v4only12/**extra104→58**(−46 zero loss,FNC1全清);true-default +union+object+layer e473→427。Residual58=static accepted44(GRD129,GRB16,TRE27,SNGP2)+special14(TRF2M1/E2 2,STR32,rival10)。default env off。workspace5251/freshgates/默认mirrorON/formula271。
+>
 > **2026-12-20 Round 565 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。p4-hud证实retail layer==engine FRD chunk；captured per-sector allowed layer matrix→next R566 static q.chunk mask预期解释残余FNC46/GRD9/GRB6/SNGP2/TRE7~70。p4-next tuple map1451 removed0仅次因。workspace5251/freshgates PASS/formula271。
 >
 > **2026-12-20 Round 564 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。object billboard block provenance随sector env过滤：best D+window union e146→104(−42) matched6543/v12不变；LMP28+TRF1 8清，TRF2残2，STR3 2；true default+sector union e515→473；default noenv e300 unchanged。residual104 FNC146/GRD129/aux10/TRE27/GRB16/SNGP2/STR32/TRF2 2。无新规则不flip。workspace5251/freshgates PASS/formula271。

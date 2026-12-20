@@ -1488,6 +1488,7 @@ pub struct Engine {
     static_frd_quad_filter_debug: bool,
     static_frd_quad_exact_debug: bool,
     static_frd_sector_allowed_debug: Option<std::collections::HashSet<u16>>,
+    static_frd_sector_layer_mask_debug: bool,
     static_frd_quad_logged_debug: bool,
     ghost_active: bool,
     ghost_t: f32,
@@ -1686,6 +1687,7 @@ impl Engine {
             static_frd_quad_filter_debug: false,
             static_frd_quad_exact_debug: false,
             static_frd_sector_allowed_debug: None,
+            static_frd_sector_layer_mask_debug: false,
             static_frd_quad_logged_debug: false,
             ghost_active: false,
             ghost_t: 0.0,
@@ -3762,6 +3764,7 @@ impl Engine {
         let (mut n_front, mut n_tex, mut n_or10, mut n_zskip, mut n_common, mut n_back) =
             (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
         let mut n_sector_skip = 0usize;
+        let mut n_layer_skip = 0usize;
         let flag_of = |p: Rvx| -> u8 {
             if !p.rhw.is_finite() || p.rhw < 0.0 || p.rhw >= 1.0 {
                 return 16;
@@ -3803,7 +3806,17 @@ impl Engine {
             let b1 = (v1.y - v0.y) * (v3.x - v0.x) < (v3.y - v0.y) * (v1.x - v0.x);
             let b2 = (v1.y - v3.y) * (v2.x - v3.x) < (v2.y - v3.y) * (v1.x - v3.x);
             let sector_skip = self.static_frd_sector_allowed_debug.as_ref().map(|a| !a.contains(&q.block_idx)).unwrap_or(false);
-            let exact_reason = if sector_skip { "skip_sector" } else { crate::scene::frd_quad_exact_decision([v0, v1, v2, v3], q.texflags, width, height, 500.0, 0).as_str() };
+            let layer_skip = self.static_frd_sector_layer_mask_debug && !sector_skip && match q.block_idx {
+                0 | 1 | 135 => ![4u8,5,6,7,9].contains(&q.chunk),
+                2..=6 => ![4u8,6,7,9].contains(&q.chunk),
+                7 => ![4u8,6].contains(&q.chunk),
+                130 | 132 => q.chunk != 0,
+                131 => ![0u8,7,9].contains(&q.chunk),
+                133 => ![0u8,4,6,7,9].contains(&q.chunk),
+                134 => ![4u8,6,7].contains(&q.chunk),
+                _ => false,
+            };
+            let exact_reason = if sector_skip { "skip_sector" } else if layer_skip { "skip_layer" } else { crate::scene::frd_quad_exact_decision([v0, v1, v2, v3], q.texflags, width, height, 500.0, 0).as_str() };
             let approx_safe = [v0, v1, v2, v3].iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.rhw.is_finite() && p.rhw > 0.0 && p.x >= 0.0 && p.x <= width && p.y >= 0.0 && p.y <= height);
             let area = |t: [usize; 3]| { let a = self.rvx[b + t[0]]; let bb = self.rvx[b + t[1]]; let c = self.rvx[b + t[2]]; (bb.x - a.x) * (c.y - a.y) - (c.x - a.x) * (bb.y - a.y) };
             let a1 = area([1, 0, 3]); let a2 = area([1, 3, 2]);
@@ -3817,6 +3830,7 @@ impl Engine {
             }
             match exact_reason {
                 "skip_sector" => { n_sector_skip += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
+                "skip_layer" => { n_layer_skip += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
                 "skip_z" => { n_zskip += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
                 "skip_common" => { n_common += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
                 "emit_tex8000" => { n_tex += 1; }
@@ -3835,8 +3849,8 @@ impl Engine {
             if let Some(batch) = self.scene.batches.get_mut(bi) { batch.indices = filtered; }
         }
         if !self.static_frd_quad_logged_debug {
-            log::info!("static FRD quad EXACT main: {} quads emit_front={} emit_tex8000={} emit_or10={} skip_common={} skip_back={} zskip={} sector_skip={} culled_polys={}",
-                self.static_frd_quad_debug.len(), n_front, n_tex, n_or10, n_common, n_back, n_zskip, n_sector_skip, cull_vertices.len()/4);
+            log::info!("static FRD quad EXACT main: {} quads emit_front={} emit_tex8000={} emit_or10={} skip_common={} skip_back={} zskip={} sector_skip={} layer_skip={} culled_polys={}",
+                self.static_frd_quad_debug.len(), n_front, n_tex, n_or10, n_common, n_back, n_zskip, n_sector_skip, n_layer_skip, cull_vertices.len()/4);
             self.static_frd_quad_logged_debug = true;
         }
     }
@@ -7067,6 +7081,8 @@ impl Engine {
         self.static_frd_quad_debug = assets.mesh.static_frd_quads.clone();
         self.static_frd_quad_filter_debug = static_quad_filter || static_quad_exact;
         self.static_frd_quad_exact_debug = static_quad_exact;
+        self.static_frd_sector_layer_mask_debug = std::env::var("NFS4_FRD_SECTOR_LAYER_MASK").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
+        if self.static_frd_sector_layer_mask_debug { log::info!("FRD sector-layer chunk mask diagnostic enabled (requires captured visible-set table)"); }
         // Round562 offline diagnostic: retail captured 434690 entered-sector
         // union (p1 R561). Default unset => no sector filtering at all.
         //   union/1/true : {0..=7,130..=135} both retail views

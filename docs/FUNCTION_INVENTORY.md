@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 507 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无Rust/default改（gate tool更新）。撤回R506跨run失败：v6d tick451另一物理state/models不同；重建v6d_state_overlay后同run engine P328 matched467→638/1805,P3273951→4160/6555仍FAIL。P328 counts总相同但三draw小差;old primaryK/pivots/OH18需按v6d actual models适配未做，R507中间结果。旧v4结论有效。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 508 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。v6d ownstate/roster适配成功(新增debug PIVOT_BY_MODEL=1,OH18按actualmodel,K env v6d)。strict v6d tick451 P328 numeric PASS matched1805/1805,counts7exact,color100%,rhw68.20%,z93.41%,uv29.75%,raw-all1389NOT;P327 matched6444/6555=98.31%,color99.31%,uv99.23%,rhw68.51%,z54.03%仍FAIL coverage111/3361;整体PARTIAL。gate默认strict v6d；workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

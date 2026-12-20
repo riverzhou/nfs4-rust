@@ -134,6 +134,85 @@ fn sub_4d3a70_speedo_needles(a2: f32) -> Vec<[u32; 8]> {
     out
 }
 
+/// `sub_4DBA60`: project the eight gstate_frame1435 racer X/Z positions to
+/// slot217 marker centers.  The original x87 keeps each multiply/add chain in
+/// extended precision and rounds to f32 at the C float assignment; reproducing
+/// that gives all 8 journal centers bit-exact.
+fn sub_4dba60_centers() -> [(f32, f32); 8] {
+    const POS_XZ: [(f32, f32); 8] = [
+        (-80.8839340209961, 65.01934814453125),
+        (-72.70643615722656, 52.90006637573242),
+        (-58.66509246826172, 48.83525466918945),
+        (-50.489540100097656, 36.68711471557617),
+        (-36.42906188964844, 32.538604736328125),
+        (-28.448976516723633, 20.188810348510742),
+        (-14.444673538208008, 15.677414894104004),
+        (-6.24752140045166, 2.569878339767456),
+    ];
+    const C: f32 = 0.0010824409546330571;
+    const P: f32 = 722.8870849609375;
+    const Z: f32 = 104.0914306640625;
+    const A: f32 = -0.5649464726448059;
+    const B: f32 = 0.8251276016235352;
+    let mut out = [(0.0f32, 0.0f32); 8];
+    for (i, &(x, z)) in POS_XZ.iter().enumerate() {
+        // Values below are exact f32, so promoting to f64 models the x87
+        // extended intermediates; each cast is one C `float` assignment.
+        let v10 = (((x as f64) + P as f64) * C as f64) as f32;
+        let v11 = (C as f64 * ((z as f64) + Z as f64)) as f32;
+        let v9 = ((v10 as f64) * A as f64 - (v11 as f64) * B as f64) as f32;
+        let v6 = (A as f64 * (v11 as f64) + B as f64 * (v10 as f64)) as f32;
+        // dword_7C4CF4=0 -> v8=1; index0 layout constants for all markers.
+        let cx = (193.5f64 * v9 as f64 + 198.0f64) as f32;
+        let cy = (301.5f64 - 193.5f64 * v6 as f64) as f32;
+        out[i] = (cx, cy);
+    }
+    out
+}
+
+/// `sub_4DBB70` / `sub_4D12C0`: slot217 markers in journal draw order
+/// 7147..7154.  Racer1..7 come first (60px, colors1..7), racer0 last
+/// (84px, color0); quad order is UL,UR,LR,LL with static UVs.
+fn sub_4dbb70_markers() -> Vec<Vec<[u32; 8]>> {
+    let centers = sub_4dba60_centers();
+    let colors = [
+        0xfff1_fbffu32,
+        0xffee_fbff,
+        0xffff_0c00,
+        0xffff_d101,
+        0xff18_1818,
+        0xffe9_f3ff,
+        0xff4c_57ff,
+        0xffff_d100,
+    ];
+    let racer_order = [1usize, 2, 3, 4, 5, 6, 7, 0];
+    let uv = [
+        (0x3c80_0000, 0x3c80_0000),
+        (0x3f7c_0000, 0x3c80_0000),
+        (0x3f7c_0000, 0x3f7c_0000),
+        (0x3c80_0000, 0x3f7c_0000),
+    ];
+    racer_order
+        .iter()
+        .map(|&r| {
+            let (cx, cy) = centers[r];
+            let size = if r == 0 { 84.0f32 } else { 60.0f32 };
+            let (w, h) = (size, size);
+            let x0 = cx - w * 0.5f32;
+            let y0 = cy - h * 0.5f32;
+            let x1 = w * 0.5f32 + cx;
+            let y1 = 0.5f32 * h + cy;
+            let color = colors[r];
+            vec![
+                raw(x0, y0, color, uv[0].0, uv[0].1),
+                raw(x1, y0, color, uv[1].0, uv[1].1),
+                raw(x1, y1, color, uv[2].0, uv[2].1),
+                raw(x0, y1, color, uv[3].0, uv[3].1),
+            ]
+        })
+        .collect()
+}
+
 const BEZEL_UV_A: [(u32, u32); 16] = [
     (0x3f07_0000, 0x3f01_0000),
     (0x3f0b_0000, 0x3f01_0000),
@@ -477,6 +556,11 @@ pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
             let bars = sub_4d6080_damage_bars();
             (bars[row - 180].clone(), 4)
         }
+        // sub_4DBB70 / sub_4DC790 slot217 markers, journal7147..7154.
+        158..=165 => {
+            let markers = sub_4dbb70_markers();
+            (markers[row - 158].clone(), 4)
+        }
         169 => {
             let q = sub_4d4490_quads();
             let mut it = q.into_iter();
@@ -806,6 +890,59 @@ mod tests {
     }
 
     #[test]
+    fn marker_rows_equal_journal_snapshot_7147_to_7154() {
+        // Rows158..165 = journal7147..7154, tex217 (snapshot texture class3).
+        let color_by_row = [
+            0xffeefbffu32,
+            0xffff0c00,
+            0xffffd101,
+            0xff181818,
+            0xffe9f3ff,
+            0xff4c57ff,
+            0xffffd100,
+            0xfff1fbff,
+        ];
+        for row in 158..=165 {
+            let g = main_vertices(row).expect("marker formula");
+            let d = main_data::DRAWS[row];
+            assert_eq!(d[0], 3); // TEX_MARKER_SLOT217
+            assert_eq!((d[3], d[4]), (4, 6));
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            assert_eq!(
+                g.vertices,
+                &main_data::VERTS[fv..fv + nv],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &main_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
+            assert!(g.vertices.iter().all(|v| v[4] == color_by_row[row - 158]));
+            assert_eq!(g.vertices[0][6..8], [0x3c800000, 0x3c800000]);
+            assert_eq!(g.vertices[2][6..8], [0x3f7c0000, 0x3f7c0000]);
+        }
+        // Explicit journal7147 (racer1,60px) and7148 (racer2) boundary words.
+        let a = main_vertices(158).unwrap().vertices;
+        assert_eq!(a[0][0..2], [0x427fbae4, 0x4331b595]);
+        assert_eq!(a[1][0..2], [0x42f7dd72, 0x4331b595]);
+        assert_eq!(a[2][0..2], [0x42f7dd72, 0x436db595]);
+        let last = main_vertices(165).unwrap().vertices; // racer0,84px
+        assert_eq!(last[0][0..2], [0x424b38f8, 0x43288e80]);
+        assert_eq!(last[2][0..2], [0x4306ce3e, 0x437c8e80]);
+        // Centers at f32 exact: racer1 (93.93251,207.70930), racer0 (92.80563,210.55664).
+        let c = sub_4dba60_centers();
+        assert_eq!(
+            (c[1].0.to_bits(), c[1].1.to_bits()),
+            (0x42bbdd72, 0x434fb595)
+        );
+        assert_eq!(
+            (c[0].0.to_bits(), c[0].1.to_bits()),
+            (0x42b99c7c, 0x43528e80)
+        );
+    }
+
+    #[test]
     fn formula_rows_leave_other_hud_rows_untouched() {
         assert!(main_vertices(1).is_none());
         assert!(main_vertices(167).is_none());
@@ -816,13 +953,13 @@ mod tests {
         assert!(mirror_vertices(184).is_none());
         assert_eq!(main_data::DRAW_COUNT, 221);
         assert_eq!(mirror_data::DRAW_COUNT, 184);
-        // 20 main rows formula-backed: Round386 five + panels4 + speedo bg1
-        // + speedo needles2 + damage bars8.
+        // 28 main rows formula-backed: Round386 five + panels4 + speedo bg1
+        // + speedo needles2 + damage bars8 + slot217 markers8.
         assert_eq!(
             (0..main_data::DRAW_COUNT)
                 .filter(|&r| main_vertices(r).is_some())
                 .count(),
-            20
+            28
         );
     }
 }

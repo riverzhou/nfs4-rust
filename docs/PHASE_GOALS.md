@@ -355,11 +355,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
-   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative/0面积0fragment；
-   Round386-387 HUD公式接入30draws；**Round388 needle7164/7165公式接入→32 formula-backed
-   draws(main20+mirror2+tail10)**，workspace5230 tests，trace字节同；p4-hud追到speed a2=
-   min(abs(racer+1084 local_velocity_forward),spec+384)，gstate1435 a2=0链匹配但非零未证、
-   engine缺per-racer state；动态POS/damage/marker输入仍未全接；全程离线无新抓帧，阶段4仍partial）。
+   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round386-388
+   HUD公式接入32draws；**Round389 marker8公式接入→40 formula-backed draws(main28+mirror2+
+   tail10)**：x87 extended中间精度用f64+caster→8/8 centers同bits，256words==snapshot，
+   workspace5231 tests；p4-hud追damage v70..v73动态源=racer+1404等aggregate fields，gstate
+   全0；动态POS/speed/damage/racer state仍未接，全程离线无新抓帧，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -654,6 +654,41 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 389 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程**。
+- **marker8公式接入engine**（p4-next）：只改`retail_hud_formula_data.rs`(+120/-3)，新增
+  `sub_4dba60_centers()`使用`gstate_frame1435_state.json`8 racer position.x/z+固定常量/颜色表；
+  关键发现：Round379 strict-f32 center 1–2ULP差异来自**x87 extended中间精度**，Rust用
+  **f64 intermediates、每个C float赋值处cast f32**，8/8 centers与journal完全同bits
+  （racer1(0x42bbdd72,0x434fb595)=(93.93251037597656,207.7093048095703)；racer0
+  (0x42b99c7c,0x43528e80)=(92.80563354492188,210.556640625)）。新`sub_4dbb70_markers()`：
+  racer顺序 rows158..165=**racer1..7(60px)→racer0(84px)**；x0=cx−w/2,y0=cy−h/2,x1=w/2+cx,
+  y1=h/2+cy；静态UV`.015625/.984375` bits3c800000/3f7c0000、8色表、spec0、z0x37800080、
+  rhw0x3f7fff00；每draw4v/6i [0,1,2,0,2,3],texture class3(slot217)。`main_vertices(row)`新增
+  rows158..165分支，生成vertices/indices与snapshot全部**256 raw words逐u32一致**；其它rows
+  保持snapshot。**累计40条 formula-backed draws=main28+mirror2+tail10**。
+- 新测试`marker_rows_equal_journal_snapshot_7147_to_7154`：8rows对snapshot逐word相等，显式
+  断言颜色/UV/首末边界words/centers bits。formula tests**8 passed**；workspace **5231 passed**；
+  fullframe `fullframe_markers.tsv` SHA337a4bfb…与Round388 cmp=0；sparse22/22,dense target/
+  regression PASS；present report-only基线0.005283042/max111/diff37924/PSNR56.188884/alpha0。
+  **边界**：marker公式使用gstate_frame1435固定8 racer位置/静态尺寸颜色表；尚未动态接engine
+  当前racer state到sub_4DBA60投影/racing变化逻辑。
+- **p4-hud追damage bars8动态输入源**：sub_4D6080 a2=v75=player racer ptr；IDA sub_4CF560 call
+  前mov edx,[var_14]=v6，v6=sub_43C660(v5)返回dword_661950[camera]+8 racer ptr/fallback
+  dword_661A88[0]。v70=(int)(racer+1404 *100); v71=(int)((racer+1384+1388+1392+1396)*.25*100);
+  v72=(int)(racer+1400 *100); v73=(int)((racer+1368+1372+1376+1380)*.25*100)。gstatecheck2
+  (frame1435)/pairfinal full.bin全8racers这10字段(raw1368..1404)全0→v70..73=0→v96=0→journal
+  fill quad宽0 ✓。这些offset memory_symbols未命名(damage aggregates)，不能证具体damage类别
+  但字段路径公式确定。v66..69=7CB0CC[5][1]=`[0,3282,342,3831]`(R384),v87=3309,v88=69.75,v94=18,
+  v95=495(R381),v93=sub_52FB30()=51.75(row height)。engine CarInstance/RaceState目前没有这些
+  damage fields(hud_damage只是UI bool)→dynamic bar需加racer1368..1404或4aggregate。
+  marker/needle缺口仍engine无per-racer positions/local_velocity_forward。
+- **Round389最终**：lead重跑`cargo test --workspace` **5231 passed/0 failed**；formula tests8；
+  clippy engine/assets/memory+gfx rc0；fresh sparse22/22,dense target/regression PASS(p4-next)；
+  present report-only基线不变；inventory5618 verified+751 oos+0 untouched，purepartial0。
+  阶段4仍partial，阶段5关闭。
 
 ### Round 388 本轮增量（2026-12-20）
 
@@ -1334,7 +1369,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 388 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND388.md](HANDOFF_2026-12-20_ROUND388.md)；
+Round 389 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND389.md](HANDOFF_2026-12-20_ROUND389.md)；
+Round 388 见 [HANDOFF_2026-12-20_ROUND388.md](HANDOFF_2026-12-20_ROUND388.md)；
 Round 387 见 [HANDOFF_2026-12-20_ROUND387.md](HANDOFF_2026-12-20_ROUND387.md)；
 Round 386 见 [HANDOFF_2026-12-20_ROUND386.md](HANDOFF_2026-12-20_ROUND386.md)；
 Round 385 见 [HANDOFF_2026-12-20_ROUND385.md](HANDOFF_2026-12-20_ROUND385.md)；

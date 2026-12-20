@@ -5,18 +5,18 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 388 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**needle公式接入engine**：
-> p4-next新增`sub_4d3a70_speedo_needles(a2=0.0)`→main rows175/176→journal7164/7165，
-> 累积**32条 formula-backed draws**=main20+mirror2+tail10；新测试生成vertices/indices逐word
-> ==snapshot/journal且6组x/y bits/color/z/rhw对照；formula tests7；full workspace **5230
-> passed**；fullframe trace同SHA337a4bfb…，dense/sparse PASS，present基线0.005283042不变。
-> **p4-hud追到speed动态输入**：a2=min(abs(racer+1084 local_velocity_forward), spec+384上限)，
-> racer+1084=0x43C由sub40E340处理+1076/1080/1084 right/up/forward；gstate1435 all0→a2=0→
-> v8=.35 angle2.1991148匹配；chain v8=a2*.00639114296+.35→angle→cos/sin→sub4D3A70。仅
-> a2=0验证；engine无local_velocity_forward/per-racer state，non-zero等价未证；marker racer
-> positions/damage v70..v73动态源仍缺。全程离线无新抓帧，阶段4仍partial。以下2026-12-18
-> 历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 389 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**marker8公式接入engine**：
+> p4-next新增sub_4dba60_centers/sub_4dbb70_markers→main rows158..165→journal7147..7154，
+> 累计**40条 formula-backed draws**=main28+mirror2+tail10。关键：x87 extended中间精度要求
+> f64 intermediates且每个C float赋值处cast f32→8/8 centers与journal完全同bits(旧strict-f32有
+> 1–2ULP)；racer顺序rows158..165=racer1..7(60px)→racer0(84px)；生成256 raw words逐u32==
+> snapshot。formula tests8；workspace **5231 passed**；trace同SHA337a4bfb…；dense/sparse PASS；
+> present基线0.005283042不变。**p4-hud追damage动态输入**：v70=(int)((racer+1404)*100);
+> v71=(int)((racer+1384+1388+1392+1396)*.25*100);v72=(int)((racer+1400)*100);
+> v73=(int)((racer+1368+1372+1376+1380)*.25*100)；gstate/pairfinal8racers这些fields全0→
+> v70..73=0→fill退化；engine缺这些damage fields。全程离线无新抓帧，阶段4仍partial。
+> 以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

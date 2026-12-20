@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 512 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。HUD writer追踪run：同tick buffer成功primary0xA1FA000 tick453 seq403 Frame1419;6个tick buffers SHA不同证明在写；但hook4D24C0/4D5100/4CE9B0 tick7后0事件,MemoryAccessMonitor0→writer/owner未识别负证据。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 514 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。R513/R514 late attach后4CE720/候选4F0A70/4F09D0/4F0E00/4DDF90/4F7340全0调用；同tick buffer/RDC仍成功(primary0xA25A000/0xA2BA000 tick453/454 Frame1416/1420,6buffers SHA互异)；writer未识别，需更早attach或other定位。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

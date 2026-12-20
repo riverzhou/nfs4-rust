@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round395 main HUD221/221；Round397 mirror lensflare4总237；Round406真实mirror view context；Round409 fan根/顺序全解；Round411 Unicorn执行retail5/17 upper triple exact；**Round412 mirror z law exact=0.2f32*(1−rhw)，rows0..181全部788/788 z bits exact；gstatecheck2 tick468是自然mirror dump**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round395 main HUD221/221；Round397 mirror lensflare4总237；Round406真实mirror view context；Round409 fan根/顺序全解；Round411-413 Unicorn；**Round413-414 FPCW=027F(53bit) 后所有visible原始lattice角点x/y/rhw 0ULP exact，R412 z law 788/788 exact；仍差clip交点/UV/color/spec→无整行raw exact未接mirror sky**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2056,6 +2056,12 @@ Round 309 见 [HANDOFF_2026-12-19_ROUND309.md](HANDOFF_2026-12-19_ROUND309.md)�
 Round 308 见 [HANDOFF_2026-12-19_ROUND308.md](HANDOFF_2026-12-19_ROUND308.md)；
 Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)。
 
+
+### Round 413-414 本轮增量（2026-12-20）
+
+- **Unicorn FPCW发现0ULP根因**：p4-hud trace sub4CB3E0全部50 global reads；两dump/patch后值相同，无缺失tick globals。默认FPCW037F(64bit)仅5/17 triple exact；设**UC_X86_REG_FPCW=0x027F(x87 precision=53-bit)** 后 upper_out1 visible idx5..11 **7/7 x/y/rhw raw bits exact0ULP**。p4-next R413确认out2是upper顶行world y1300→screen−168正常投影，不是坏tick；lower输出sub4CB610 stop0x4CB6B4；pano sub4CB810 stop0x4CBAE6。
+- **FPCW027F全可见原始点**（p4-hud+p4-next）：upper_out1 idx5..11 7/7；lower_out2 top idx5..11 7/7；pano_out1/2 idx5..11、out3 idx4..10各7/7；所有visible原始lattice角点x/y/rhw raw0ULP exact。R412 z law `z=0.2f32*(1−rhw)`788/788 exact。原始格点x/y/rhw/z全闭。
+- **仍未整行raw exact**：clip交点/插值未逐bit验收；最终color/palette/spec未闭(Unicorn raw中间FFFFFFFF/0,后续sub456C00生成)；UV未0ULP(raw u=v0、clip插值、upper even triangle seeds仅~1e-6–1e-5)；R409 fan根/顺序已解但需用FPCW027F raw实际clipper算术收敛。无完整row全字段raw u32相等→未接mirror_vertices、无tests/gates/present；总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round413,p4_hud/p4_rival；agent_round414 p4_hud/p4_rival REPORT/raw。
 
 ### Round 410 本轮增量（2026-12-20）
 

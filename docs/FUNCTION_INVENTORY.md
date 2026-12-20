@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 487 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。gate扩9pipeline并修viewport-local normalize(global=raw+vp.offset)；P448↔0xadb0真实1:1 28/28 MAPPED_FULL_CANDIDATE，x_ndc/y/z/rhw/color/u/v normalized exact84/84,spec24/84余ignore；P327 matched6595/6680=98.7275%(旧6347),v4only85(旧333),extra3328,color.989639,uv.992368,rhw13016=65.79%,z744=3.76%仍FAIL；P328 numericPASS raw674exact。其余P207/208/447/537/538 UNTRACKED,P551presentation候选；overall PARTIAL_NOT_READY exit1。tool仅改Python/默认旧target不变；workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 488 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。未映射pipeline分类更新：P207/P447/P537 MAPPED_SUBSET_PARTIAL,P538 subset(2tri背景),P208 UNTRACKED,P551 OUT_OF_SCOPE_PRESENT。p4-hud语义P537/538=minimap/radar HUD独立renderpass130必须full-frame计;P551presentation blit可排除;P447=HUD gauge/tick/trail + per-rival glow billboard未映射;P207/208 renderpass125真实scene/HUD不能排除。P327 v4only85 dims32²42/256²19/128²14/64²10,19draws top21622/44011等。P327仍FAIL;overall PARTIAL_NOT_READY。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

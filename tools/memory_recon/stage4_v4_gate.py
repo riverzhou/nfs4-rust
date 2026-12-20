@@ -144,12 +144,18 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
         exact_counts=(len(V)==edraws and len(vpts)==everts)
         fully=(m==nv4tris==etris)
         if pid==551:
-            status="UNTRACKED_PRESENTATION_BLIT_CANDIDATE"; classification="fullscreen BGRA8 flags0; likely swapchain final copy/presentation, not a THRASH indexed scene draw"
+            status="OUT_OF_SCOPE_PRESENT"; classification="fullscreen BGRA8 flags0; likely swapchain final copy/presentation, not a THRASH indexed scene draw"
         elif exact_counts:
             status="PARTIAL_MAPPING_CANDIDATE_FAIL" if not fully else "MAPPED_FULL_CANDIDATE"
             classification="draw/vert counts equal; not full signature coverage" if not fully else "full signature coverage"
+        elif pid==551:
+            status="OUT_OF_SCOPE_PRESENT"; classification="presentation/final blit candidate, not THRASH scene draw"
+        elif m==nv4tris and m>0 and etris>m:
+            status="MAPPED_SUBSET"; classification="all v4 tris found inside larger engine group; counts unequal, absorbed/aggregated pass"
+        elif m/nv4tris >= 0.4:
+            status="MAPPED_SUBSET_PARTIAL"; classification="substantial genuine subset shared with larger engine group; counts and some attrs differ, not a full 1:1 PASS"
         else:
-            status="UNTRACKED_NOT_COMPARED"; classification="no engine group with matching draw+vertex counts; best signature overlap only background similarity, cannot PASS"
+            status="UNTRACKED_NOT_COMPARED"; classification="no engine group with matching draw+vertex counts and low overlap; only background similarity, cannot PASS"
         attrs=None
         if fully:
             ep=[p2 for d in groups[p] for p2 in d["pts"]]; VB=collections.defaultdict(list); EB=collections.defaultdict(list)
@@ -172,7 +178,7 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
             "attribute_basic_status":("MAPPED_ATTR_EXACT_NORMALIZED" if fully and attrs else ("NOT_COMPUTED_PARTIAL_CANDIDATE" if exact_counts else "NOT_COMPUTED_UNMAPPED")),"numeric_gate_status":"FAIL" if exact_counts else "NOT_COMPARED",
             "status":status,"classification":classification,"note":"Best-overlap is screening only unless counts equal; untracked pipelines cannot PASS."}
     result["all_v4_pipelines_present"]=sorted([int(k[1:]) for k in result["pipelines"] if k.startswith("P")])
-    result["all_pipeline_conclusion"]="Only P328 numeric PASS and P327 is mapped-but-FAIL. P448 is fully mapped 28/28 with equal counts and normalized attrs exact (spec ignored where flags bit3 clear). P207/208/447/537/538 remain untracked/not compared; P551 is untracked presentation blit candidate."
+    result["all_pipeline_conclusion"]="Only P328 numeric PASS and P327 is mapped-but-FAIL. P448 is fully mapped 28/28 with equal counts and normalized attrs exact (spec ignored where flags bit3 clear). P207/208/447/537/538 remain untracked/not compared; P207/P447/P537 are partial subsets inside larger engine HUD groups; P538 is fully covered as a subset inside engine 0x3129 group; P208 remains untracked; P551 is OUT_OF_SCOPE_PRESENT."
     result["status"]="stage4_v4_gate PARTIAL_NOT_READY"; result["ready"]=False
     return result
 
@@ -194,7 +200,7 @@ def self_test():
     print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression)")
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round487/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round488/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()
     if a.self_test: self_test(); return 0
     r = evaluate(a.trace, a.v4_vb, a.meta); r = evaluate_remaining(a.trace,a.v4_vb,a.meta,r); Path(a.out_json).parent.mkdir(parents=True, exist_ok=True); Path(a.out_json).write_text(json.dumps(r, indent=1), encoding="utf-8")
     for name in ("P328", "P327"):

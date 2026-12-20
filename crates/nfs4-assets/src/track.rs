@@ -412,7 +412,20 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         // Global props: flush per object so each batch carries its own centre.
         // A single merged batch would average to the origin and then be culled
         // as "far away", which is why roadside trees/bushes never appeared.
-        for obj in &track.global_objects {
+        // Round542 debug-only visibility for the R311 journal-proven horizon
+        // kind-1 objects.  Unset keeps the historical unconditional emission
+        // of every kind-1 object/polygon.
+        //   "1"/"true"/"all": full R311 journal-visible subset:
+        //      obj0 (raw65 GRB1, texflags0): polys 0..=12,16..=18 (13..=15
+        //          are the three quads absent from journal draws 1516..1531)
+        //      obj5 (raw67 GRD1, texflags0): polys 0..=4 (poly5 absent from
+        //          journal draws 1532..1536)
+        //      all other kind-1 objects: no journal draw (off-screen/behind or
+        //          texflags16 no vertex-set match) -> skip.
+        //   "grb1_obj0": only apply the R311-proven obj0 polygon mask;
+        //      every other global object remains as before.
+        let journal_visible = std::env::var("NFS4_GLOBAL_OBJECTS_JOURNAL_VISIBLE").unwrap_or_default();
+        for (obj_idx, obj) in track.global_objects.iter().enumerate() {
             if std::env::var("NFS4_OBJ_KINDS").is_ok() && obj.kind == 1 {
                 let tex: Vec<&str> = obj
                     .polygons
@@ -467,7 +480,21 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             if obj.kind == 1 || obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
                 objects += 1;
                 let mut obj_buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
-                for poly in &obj.polygons {
+                for (poly_idx, poly) in obj.polygons.iter().enumerate() {
+                    if obj.kind == 1 {
+                        let skip = match journal_visible.as_str() {
+                            "1" | "true" | "all" => match obj_idx {
+                                0 => !(poly_idx <= 12 || (16..=18).contains(&poly_idx)),
+                                5 => poly_idx > 4,
+                                _ => true,
+                            },
+                            "grb1_obj0" => obj_idx == 0 && (13..=15).contains(&poly_idx),
+                            _ => false,
+                        };
+                        if skip {
+                            continue;
+                        }
+                    }
                     emit_polygon(
                         &mut mesh,
                         &mut obj_buckets,

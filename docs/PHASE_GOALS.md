@@ -355,12 +355,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
-   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative/0面积0fragment
-   无native展开；Round385 HUD数值公式main26/221+tail；**Round386把sub4D4490/4D4C00/4D5B60
-   公式接入engine**：新retail_hud_formula_data.rs替换main rows169–173(7158–7162)和mirror rows
-   182–183(7392–7393)的运行时vertices/indices，逐u32==snapshot/journal，workspace5227 passed、
-   4新tests；p4-hud补齐start-light tail draw7394 bg/7403 GO→tail7394..7403十draws闭合；
-   无新抓帧，阶段4仍partial）。
+   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative/0面积0fragment；
+   Round386 HUD公式首次接入engine7draws；**Round387扩到30 formula-backed draws**：main18 rows
+   (+panel4/speedo bg/damage8)+mirror2+start-light tail10全由公式生成，5229 tests，trace与
+   R386逐字节同；p4-hud再解sub4D3A70 needles7164/7165 xy bit-exact→已解释main28/221（2条
+   公式未接）；动态POS/speed/damage输入未接；全程离线，无新抓帧，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -655,6 +654,22 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 387 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程**。
+- **HUD公式接入扩到30条**（p4-next）：在Round386 7条基础上本轮新增 **23条 formula-backed draws**：
+  - `sub_4D2960` panel-border 16v四quad：main rows0,166,177,188 → journal **6989,7155,7166,7177**（4）；全16v×4逐u32==snapshot。
+  - `sub_4D3950` speedo bg：row174→**7163**（1）；rect2 quad逐u32一致。
+  - `sub_4D6080` damage bars outline/fill：rows180..187→**7169..7176**（8）；4行×2quad，初始fill宽度0，逐u32一致。
+  - `sub_4D09B0` start-light bg tail**7394**（4v/6i）；`sub_4D0D20` start lights tail**7395..7402**（4列×white/tint，6 source verts→index[0,1,2,3,1,4,5,2]→8v）；`sub_4D0C10` GO glow tail**7403**（4v/6i）共10。
+  - `draw_retail_hud_main`对新增rows使用`main_vertices(row)`生成vertices/indices，其他snapshot不变；`draw_start_lights`原手工base/white/tint/glow数组全部替换成`tail_vertices(7394..7403)`，保留overlay origin/scale/texture/state顺序。只改`retail_hud_formula_data.rs`+`lib.rs`；未改gfx/snapshot原表。
+  - 现在main snapshot **18行formula-backed** + mirror2 + tail10 =**30条draw**。formula Rust tests **6 passed**（panels/speedo/damage逐word、tail10 journal证据）；外置audit tail10/10 0 mismatch。
+  - 离线engine fullframe trace `fullframe_formulas.tsv`与Round386 trace **SHA256完全相同/`cmp=0`**（337a4bfb…），新增公式输出与snapshot/旧tail逐值逐顺序一致。
+  - **边界**：公式用本轮已验证固定输入（rect2/3/4、a2=1030.0、damage初始fill宽0、起跑灯固定颜色/4列）；尚未动态接`0x7CB0CC` POS缩放rect/实时speed a2/damage_i伤害输入。
+- **p4-hud再解sub_4D3A70 speedo needle 7164(dark)/7165(red)**：输入a1 rect=7CB0CC[2][1]=[y0=1755,x0=3381,y1=2151,x1=3827]（Round383 draw7163同BigSpeedometer rect），a2=speed=0（countdown clipped abs speed）→v8=.35,v2=.35*2π=2.1991148rad,cos−.5877853/sin.809017；decompile+float32步进v11=4.46,v12=3604,v13=1972.8,p0/p1/p2后dark y全部−1.0(flt599927=−1)red恢复base；7164 dark0xff202020、7165 red0xffff0000；两draw各3顶点(x,y)逐bit同journal。p1 4D3C7E/3CDE各263=1/frame对应两dword9E8014调用；sub_4D3950画7163 bg后以v10(speed)调用。**speedo全路径bg7163+needle7164/7165=3draws闭合**；已解释main→**28/221**（+7164/7165；但这两条公式尚未接engine，p4-next本轮接入的main18不含它们）。
+- **p4-sky覆盖率审计（HEAD5a8370b时点）**：Round386运行时仅7 formula draws(main rows169..173 5+mirror rows182..183 2)；snapshot main216/221 rows0..168,174..220(1690v/844tris) all common state depth0/write0/alpha1/blend1/fog0, by tex none161/font30/atlas17/marker8；mirror rows0..181 snapshot182(788v/324tris)；hud_tail425=main221+mirror184+lensflare raw10+startlights handcoded10+formula7。solved-but-unwired at HEAD：damage8 rows180..187/panel4 rows0,166,177,188/speedo bg row174=13P0；tail startlight10已手写正确P1重构。上述13本轮p4-next已接入；p4-hud新needle2仍未接。审计快照本身为HEAD5a8370b，不覆盖后续并发改动。
+- **Round387门禁**：lead重跑`cargo test --workspace` **5229 passed/0 failed**（含6 formula tests）；clippy engine/assets/memory+gfx rc0；p4-next fresh sparse **22/22 PASS**；fresh dense target PASS(10/10+12/12 integrity,both25401/eonly0/jonly0/neither3399,agreement1.0,pair_bad0,zmax1.607e-5,rhwmax1.996e-5)；dense regression PASS；present report-only target PASS后仍**MAE0.005283042/max111/diff37,924(0.457224%)/PSNR56.188884/alpha0**（等价重构）；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。
 
 ### Round 386 本轮增量（2026-12-20）
 
@@ -1312,7 +1327,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 386 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND386.md](HANDOFF_2026-12-20_ROUND386.md)；
+Round 387 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND387.md](HANDOFF_2026-12-20_ROUND387.md)；
+Round 386 见 [HANDOFF_2026-12-20_ROUND386.md](HANDOFF_2026-12-20_ROUND386.md)；
 Round 385 见 [HANDOFF_2026-12-20_ROUND385.md](HANDOFF_2026-12-20_ROUND385.md)；
 Round 384 见 [HANDOFF_2026-12-20_ROUND384.md](HANDOFF_2026-12-20_ROUND384.md)；
 Round 383 见 [HANDOFF_2026-12-20_ROUND383.md](HANDOFF_2026-12-20_ROUND383.md)；

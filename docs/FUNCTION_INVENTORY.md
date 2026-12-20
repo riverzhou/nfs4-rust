@@ -5,16 +5,18 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 386 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**HUD公式真正接入engine**：
-> p4-next新增`retail_hud_formula_data.rs`，`sub_4d4490_quads()`→main7158–7160(snapshot rows
-> 169–171)、`sub_4d4c00_needles(1030.0)`→main7161–7162(rows172–173)、`sub_4d5b60_bezels()`→
-> mirror7392–7393(rows182–183)；`draw_retail_hud_main`/mirror仅这些row用公式生成raw vertices/
-> indices，其他HUD原snapshot不变；4新tests逐u32==snapshot+journal证据，全workspace **5227
-> passed**；trace公式draw出现且dense target/regression/sparse PASS，present基线0.005283042
-> 不变。**p4-hud补齐start-light tail**：sub_4D09B0背景draw7394 rect formula、sub_4D0C10 GO灯
-> draw7403 rect/UV/color bit-exact→tail7394..7403全10draws闭合；main已解释仍26/221。
-> 全程离线无新抓帧/retail进程。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 387 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**HUD公式接入扩到30条**
+> （main18 rows+mirror2+tail10）：新增panel4 rows0/166/177/188→6989/7155/7166/7177；
+> speedo bg row174→7163；damage bars8 rows180..187→7169..7176；start-light tail10
+> (bg7394,lights7395..7402,GO7403)由`tail_vertices`公式替代手写数组。formula tests6；full
+> workspace **5229 passed**；fullframe trace与R386逐字节相同SHA337a4bfb…；dense/sparse PASS；
+> present旧基线0.005283042不变。**p4-hud再解sub_4D3A70 speedo needle7164/7165 xy bit-exact**
+> （speedo bg7163+needle2=3 draws闭合；已解释main→28/221，但7164/7165公式尚未接入engine）。
+> 公式固定输入边界：rect2/3/4,a2=1030,damage fill width0,静态颜色；动态0x7CB0CC POS缩放/
+> realtime speed/damage_i未接。**p4-sky审计**HEAD5a8370b时点公式7条、snapshot main216/221等；
+> 现更新为main18 formula-backed/已解释28/221。全程离线无新抓帧/retail进程，阶段4仍partial。
+> 以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

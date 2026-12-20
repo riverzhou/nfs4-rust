@@ -202,6 +202,195 @@ fn sub_4d5b60_bezels() -> (Vec<[u32; 8]>, Vec<[u32; 8]>) {
     (bezel_mesh(&a, &BEZEL_UV_A), bezel_mesh(&b, &BEZEL_UV_B))
 }
 
+/// `sub_4D2960`: four 16-vertex panels (journal6989,7155,7166,7177).
+/// q0 is the interior tinted by `color`; q1..q3 are three static-colour border
+/// strips. UVs are all zero, and only x/y (plus q0's colour) are written.
+fn sub_4d2960_panel(a1: f32, a2: f32, a3: f32, a4: f32, color: u32, tall: bool) -> Vec<[u32; 8]> {
+    let (v8, v9, v11) = (27.0f32, 27.0f32, 27.0f32);
+    let v10 = if tall { 72.0f32 } else { 27.0f32 };
+    let border = 0xff10_0020;
+    let points = [
+        // q0 interior
+        (a1, a2 + v10),
+        (a1 + a3, a2 + v10),
+        (a1 + a3, a2 + a4 - v11),
+        (a1, a2 + a4 - v11),
+        // q1 top strip
+        (a1 + v8, a2),
+        (a1 + a3 - v8, a2),
+        (a1 + a3 - v8, a2 + v9),
+        (a1 + v8, a2 + v9),
+        // q2 middle strip
+        (a1, a2 + v9),
+        (a1 + a3, a2 + v9),
+        (a1 + a3, a2 + v10),
+        (a1, a2 + v10),
+        // q3 bottom strip
+        (a1 + v8, a2 + a4 - v11),
+        (a1 + a3 - v8, a2 + a4 - v11),
+        (a1 + a3 - v8, a2 + a4),
+        (a1 + v8, a2 + a4),
+    ];
+    points
+        .iter()
+        .enumerate()
+        .map(|(i, &(x, y))| raw(x, y, if i < 4 { color } else { border }, 0, 0))
+        .collect()
+}
+
+/// `sub_4D3950`: BigSpeedometer background quad (journal7163, rect index2).
+fn sub_4d3950_speedo_bg() -> Vec<[u32; 8]> {
+    let (y0, x0, y1, x1) = (1755.0f32, 3381.0f32, 2151.0f32, 3827.0f32);
+    quad(
+        x0,
+        y0,
+        x1,
+        y1,
+        WHITE,
+        &[
+            (0x3f1d_0000, 0x3e92_0000),
+            (0x3f80_0000, 0x3e92_0000),
+            (0x3f80_0000, 0x3f21_0000),
+            (0x3f1d_0000, 0x3f21_0000),
+        ],
+    )
+}
+
+/// `sub_4D6080`: four rows of damage-meter outline/fill quads (journal
+/// 7169..7176). Initial damage fill is zero width; UVs are static .data.
+fn sub_4d6080_damage_bars() -> Vec<Vec<[u32; 8]>> {
+    let (u0, u1) = (0x3f13_0000u32, 0x3f1a_0000u32);
+    let (v0, v1) = (0x3f65_0000u32, 0x3f68_0000u32);
+    let uv = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)];
+    let mut out = Vec::new();
+    for row in 0..4i32 {
+        let x = 3309.0f32;
+        let y = 69.75f32 + 74.25f32 * row as f32;
+        let w = 495.0f32;
+        let h = 18.0f32;
+        out.push(quad(x, y, x + w, y + h, 0xff00_00ff, &uv));
+        let fill = vec![
+            raw(x, y, 0xffff_8010, uv[0].0, uv[0].1),
+            raw(x, y, 0xffff_0000, uv[1].0, uv[1].1),
+            raw(x, y + h, 0xffff_0000, uv[2].0, uv[2].1),
+            raw(x, y + h, 0xffff_8010, uv[3].0, uv[3].1),
+        ];
+        out.push(fill);
+    }
+    out
+}
+
+/// Start-light HUD tail formulas: journal draws 7394..7403.
+/// Coordinates stay in journal HUD-fit-local pixels; the caller adds the
+/// overlay-layer origin/scale just like the previous hand-built arrays.
+fn sub_4d09b0_background() -> Vec<[u32; 8]> {
+    let (x0, y0) = (4.5f32 * 224.0, 4.5f32 * 144.0);
+    let (x1, y1) = (4.5f32 * (192.0f32 + 224.0), 4.5f32 * (48.0f32 + 144.0));
+    vec![
+        raw(x0, y0, 0xff00_0000, 0, 0),
+        raw(x1, y0, 0xff00_0000, 0, 0),
+        raw(x1, y1, 0xff00_0000, 0, 0),
+        raw(x0, y1, 0xff00_0000, 0, 0),
+    ]
+}
+
+/// `sub_4D0D20`: one start-light column, 6 source vertices reordered by
+/// `[0,1,2,3,1,4,5,2]` into an 8-vertex mesh. `tint=False` is the white layer
+/// (7395/7397/7399/7401), `tint=True` the colour layer (7396/7398/7400/7402).
+fn sub_4d0d20_light(column: usize, tint: bool) -> Vec<[u32; 8]> {
+    let x0 = (4.5f32 * (224.0f32 + 48.0f32 * column as f32));
+    let y0 = 4.5f32 * 144.0f32;
+    let w = 4.5f32 * 48.0f32 * 0.5f32;
+    let h = 4.5f32 * 48.0f32;
+    let src_xy = [
+        (x0, y0),
+        (x0 + w, y0),
+        (x0 + w, y0 + h),
+        (x0, y0 + h),
+        (x0 + w + w, y0),
+        (x0 + w + w, y0 + h),
+    ];
+    let (u, v, color) = if !tint {
+        (
+            [0u32, 0x3df0_0000, 0x3df0_0000, 0, 0, 0],
+            [
+                0x3f34_0000u32,
+                0x3f34_0000,
+                0x3f73_0000,
+                0x3f73_0000,
+                0x3f34_0000,
+                0x3f73_0000,
+            ],
+            WHITE,
+        )
+    } else {
+        (
+            [
+                0x3e04_0000u32,
+                0x3e7c_0000,
+                0x3e7c_0000,
+                0x3e04_0000,
+                0x3e04_0000,
+                0x3e04_0000,
+            ],
+            [
+                0x3f34_0000u32,
+                0x3f34_0000,
+                0x3f73_0000,
+                0x3f73_0000,
+                0x3f34_0000,
+                0x3f73_0000,
+            ],
+            if column == 3 {
+                0xff00_ff00
+            } else {
+                0xffff_0000
+            },
+        )
+    };
+    let src: Vec<[u32; 8]> = (0..6)
+        .map(|i| raw(src_xy[i].0, src_xy[i].1, color, u[i], v[i]))
+        .collect();
+    [0usize, 1, 2, 3, 1, 4, 5, 2]
+        .iter()
+        .map(|&i| src[i])
+        .collect()
+}
+
+fn sub_4d0c10_go_glow() -> Vec<[u32; 8]> {
+    // sub_4D0C10(a1=0xa0ff0000, a2=72, a3=308, a4=136), scale 4.5.
+    let (v9, v10) = (4.5f32 * 308.0, 4.5f32 * 136.0);
+    let (v7, v8) = (4.5f32 * 72.0, 4.5f32 * 72.0);
+    vec![
+        raw(v9, v10, 0xa0ff_0000, 0, 0),
+        raw(v9 + v7, v10, 0xa0ff_0000, 0x3f80_0000, 0),
+        raw(v9 + v7, v10 + v8, 0xa0ff_0000, 0x3f80_0000, 0x3f80_0000),
+        raw(v9, v10 + v8, 0xa0ff_0000, 0, 0x3f80_0000),
+    ]
+}
+
+/// Journal draw id 7394..7403 -> generated start-light tail draw.
+pub fn tail_vertices(draw: u32) -> Option<FormulaDraw> {
+    let (vertices, nv) = match draw {
+        7394 => (sub_4d09b0_background(), 4),
+        7395..=7402 => {
+            let rel = (draw - 7395) as usize;
+            (sub_4d0d20_light(rel / 2, rel % 2 == 1), 8)
+        }
+        7403 => (sub_4d0c10_go_glow(), 4),
+        _ => return None,
+    };
+    let idx = if nv == 8 {
+        vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]
+    } else {
+        vec![0, 1, 2, 0, 2, 3]
+    };
+    Some(FormulaDraw {
+        vertices,
+        indices: idx,
+    })
+}
+
 fn indices(nv: usize) -> Vec<u32> {
     match nv {
         4 => vec![0, 1, 2, 0, 2, 3],
@@ -220,6 +409,30 @@ fn indices(nv: usize) -> Vec<u32> {
 /// draws 7158..7162 (draw 6989 is row 0).
 pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
     let (vertices, nv) = match row {
+        // sub_4D2960 panels: journal6989/7155/7166/7177.
+        0 => (
+            sub_4d2960_panel(0.0, 0.0, 396.0, 558.0, 0x2f00_7f00, true),
+            16,
+        ),
+        166 => (
+            sub_4d2960_panel(405.0, 0.0, 369.0, 342.0, 0x5f10_063f, true),
+            16,
+        ),
+        177 => (
+            sub_4d2960_panel(3282.0, 0.0, 549.0, 342.0, 0xff10_0020, false),
+            16,
+        ),
+        188 => (
+            sub_4d2960_panel(0.0, 1571.0, 500.0, 585.0, 0x5f10_063f, true),
+            16,
+        ),
+        // sub_4D3950 speedometer background, journal7163.
+        174 => (sub_4d3950_speedo_bg(), 4),
+        // sub_4D6080 damage meter outline/fill rows, journal7169..7176.
+        180..=187 => {
+            let bars = sub_4d6080_damage_bars();
+            (bars[row - 180].clone(), 4)
+        }
         169 => {
             let q = sub_4d4490_quads();
             let mut it = q.into_iter();
@@ -373,12 +586,161 @@ mod tests {
     }
 
     #[test]
+    fn additional_main_formula_rows_equal_journal_snapshot() {
+        // journal6989/7155/7166/7177 panels, 7163 speedo, 7169..7176 bars.
+        let rows = [
+            0usize, 166, 174, 177, 180, 181, 182, 183, 184, 185, 186, 187, 188,
+        ];
+        for &row in &rows {
+            let g = main_vertices(row).expect("formula row");
+            let d = main_data::DRAWS[row];
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            assert_eq!(
+                g.vertices,
+                &main_data::VERTS[fv..fv + nv],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &main_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
+        }
+        // Journal6989 first/last words; row166/177/188 first words.
+        assert_eq!(
+            main_vertices(0).unwrap().vertices[0],
+            [0, 0x42900000, 0x37800080, 0x3f7fff00, 0x2f007f00, 0, 0, 0]
+        );
+        assert_eq!(
+            main_vertices(166).unwrap().vertices[0][0..5],
+            [0x43ca8000, 0x42900000, 0x37800080, 0x3f7fff00, 0x5f10063f]
+        );
+        assert_eq!(
+            main_vertices(177).unwrap().vertices[0][0..5],
+            [0x454d2000, 0x41d80000, 0x37800080, 0x3f7fff00, 0xff100020]
+        );
+        assert_eq!(
+            main_vertices(188).unwrap().vertices[15][0..2],
+            [0x41d80000, 0x4506c000]
+        );
+        // Journal7163 speedo bg corners.
+        let s = main_vertices(174).unwrap().vertices;
+        assert_eq!(
+            s[0][0..8],
+            [
+                0x45535000, 0x44db6000, 0x37800080, 0x3f7fff00, 0xffffffff, 0, 0x3f1d0000,
+                0x3e920000
+            ]
+        );
+        assert_eq!(s[2][0..2], [0x456f3000, 0x45067000]);
+        // Journal7169 outline / 7170 zero-width fill /7169..7176 row y bits.
+        let o = main_vertices(180).unwrap().vertices;
+        assert_eq!(
+            o[0][0..8],
+            [
+                0x454ed000, 0x428b8000, 0x37800080, 0x3f7fff00, 0xff0000ff, 0, 0x3f130000,
+                0x3f650000
+            ]
+        );
+        let f = main_vertices(181).unwrap().vertices;
+        assert_eq!(f[0][4], 0xffff8010);
+        assert_eq!(f[1][4], 0xffff0000);
+        assert_eq!(f[0][0], f[1][0]); // zero-width fill at initial damage
+        assert_eq!(
+            [180usize, 182, 184, 186].map(|r| main_vertices(r).unwrap().vertices[0][1]),
+            [0x428b8000, 0x43100000, 0x435a4000, 0x43924000]
+        );
+    }
+
+    #[test]
+    fn start_light_tail_formula_matches_journal_7394_to_7403() {
+        assert!(tail_vertices(7393).is_none());
+        assert!(tail_vertices(7404).is_none());
+        let bg = tail_vertices(7394).unwrap();
+        assert_eq!(bg.indices, [0, 1, 2, 0, 2, 3]);
+        assert_eq!(
+            bg.vertices[0],
+            [0x447c0000, 0x44220000, 0x37800080, 0x3f7fff00, 0xff000000, 0, 0, 0]
+        );
+        assert_eq!(
+            bg.vertices[1],
+            [0x44ea0000, 0x44220000, 0x37800080, 0x3f7fff00, 0xff000000, 0, 0, 0]
+        );
+        for d in 7395u32..=7402 {
+            let g = tail_vertices(d).unwrap();
+            assert_eq!(g.vertices.len(), 8);
+            assert_eq!(g.indices, [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+            // Each column pair has identical geometry; UV/color differs.
+            let col = ((d - 7395) / 2) as usize;
+            let first_x = match col {
+                0 => 0x447c0000,
+                1 => 0x44990000,
+                2 => 0x44b40000,
+                _ => 0x44cf0000,
+            };
+            assert_eq!(g.vertices[0][0], first_x);
+            assert_eq!(g.vertices[0][1], 0x44220000); // y=648
+            assert_eq!(
+                g.vertices[6][0],
+                match col {
+                    0 => 0x44990000,
+                    1 => 0x44b40000,
+                    2 => 0x44cf0000,
+                    _ => 0x44ea0000,
+                }
+            );
+            assert_eq!(g.vertices[6][1], 0x44580000); // y=864
+        }
+        let white = tail_vertices(7395).unwrap().vertices;
+        assert_eq!(
+            white[0],
+            [0x447c0000, 0x44220000, 0x37800080, 0x3f7fff00, 0xffffffff, 0, 0, 0x3f340000]
+        );
+        assert_eq!(white[6][6..8], [0, 0x3f730000]);
+        let red = tail_vertices(7396).unwrap().vertices;
+        assert_eq!(
+            red[0],
+            [
+                0x447c0000, 0x44220000, 0x37800080, 0x3f7fff00, 0xffff0000, 0, 0x3e040000,
+                0x3f340000
+            ]
+        );
+        assert_eq!(red[5][6..8], [0x3e040000, 0x3f340000]);
+        let green = tail_vertices(7402).unwrap().vertices;
+        assert_eq!(green[0][4], 0xff00ff00);
+        assert_eq!(green[0][6..8], [0x3e040000, 0x3f340000]);
+        let go = tail_vertices(7403).unwrap();
+        assert_eq!(go.indices, [0, 1, 2, 0, 2, 3]);
+        assert_eq!(
+            go.vertices[0],
+            [0x44ad4000, 0x44190000, 0x37800080, 0x3f7fff00, 0xa0ff0000, 0, 0, 0]
+        );
+        assert_eq!(
+            go.vertices[2],
+            [
+                0x44d5c000, 0x446a0000, 0x37800080, 0x3f7fff00, 0xa0ff0000, 0, 0x3f800000,
+                0x3f800000
+            ]
+        );
+    }
+
+    #[test]
     fn formula_rows_leave_other_hud_rows_untouched() {
-        assert!(main_vertices(168).is_none());
-        assert!(main_vertices(174).is_none());
+        assert!(main_vertices(1).is_none());
+        assert!(main_vertices(167).is_none());
+        assert!(main_vertices(175).is_none());
+        assert!(main_vertices(179).is_none());
+        assert!(main_vertices(189).is_none());
         assert!(mirror_vertices(181).is_none());
         assert!(mirror_vertices(184).is_none());
         assert_eq!(main_data::DRAW_COUNT, 221);
         assert_eq!(mirror_data::DRAW_COUNT, 184);
+        // 18 main rows now formula-backed: 5 (Round386) + 4 panels + 1 speedo + 8 bars.
+        assert_eq!(
+            (0..main_data::DRAW_COUNT)
+                .filter(|&r| main_vertices(r).is_some())
+                .count(),
+            18
+        );
     }
 }

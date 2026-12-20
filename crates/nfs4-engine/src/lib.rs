@@ -11405,7 +11405,14 @@ impl Engine {
                 let solved_pivots = [[-0.00253470f32,-0.07471182,0.03862994],[0.000004,-0.10879512,-0.33180866],[-0.00001673,-0.05086606,-0.03382],[0.0000043,-0.03250853,-0.00624739],[0.00000152,0.02631672,-0.21270876],[0.00001158,0.02560993,-0.21305942],[-0.00000010,-0.10881806,-0.33126987]];
                 if pmode == "solved" || pmode == "all" || (pmode == "p911" && i == 0) {
                     let lp = if pmode == "solved" { solved_pivots[i % 7] } else { pivots[old_model_for_spawn[i % 7]] };
-                    mesh_origin += c0 * lp[0] + c1 * lp[1] + c2 * lp[2];
+                    if std::env::var("NFS4_CAPTURED_PIVOT_F64").is_ok() {
+                        let (c0a, c1a, c2a) = (c0.to_array(), c1.to_array(), c2.to_array());
+                        let mut mo = [0.0f32; 3];
+                        for k in 0..3 { mo[k] = (p[k] as f64 + c0a[k] as f64 * lp[0] as f64 + c1a[k] as f64 * lp[1] as f64 + c2a[k] as f64 * lp[2] as f64) as f32; }
+                        mesh_origin = glam::Vec3::from_array(mo);
+                    } else {
+                        mesh_origin += c0 * lp[0] + c1 * lp[1] + c2 * lp[2];
+                    }
                 }
                 r.debug_model = Some(glam::Mat4::from_translation(mesh_origin)
                     * glam::Mat4::from_mat3(glam::Mat3::from_cols(c0, c1, c2)));

@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 531 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；新增debug NFS4_SCENE_BATCH_TRACE默认off，tests5241。extra3299:dist≥350贡献2479=75.14%，pure-only56/60≥350=98.5%，matched51全≤265;lod2 2505=75.9%extra;默认max_detail=true绕过LOD band+cull_distance20000/lod_far4000→LOD/far覆盖为首选修复。额外名GRB1/GRC1/SN5A/SN05/SHDK/SHDD/RUN1/SHDB等环境层。不能按state/alpha/tid/rhw阈值删。workspace旧gates/dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 532 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。A默认max_detail=true/B false lod4000/C旧6001200：P327全同matched6243/v4only64/engineonly3309。D诊断max_detail=false lod_far300删39远lod2batch/1851tri全extra，matched/v4only不变→engineonly1458未闭；lod2=HIGH-detail chunk4纠正；300仅灵敏度探针非retail常量。默认不改；workspace5241/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

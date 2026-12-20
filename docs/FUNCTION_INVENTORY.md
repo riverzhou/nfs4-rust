@@ -5,21 +5,19 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 402 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> **2026-12-20 Round 403 最新计数**：`status.verified = 5618`、`untouched = 0`、
 > `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
-> **mirror camera有可用统一投影参数**：p4-hud纠正sky::strip_project CY实际1020(非1200)，用main
-> camera basis+focal1446.825927734375校准main pano92..97 x/y误差~2.2e-3px/rhw1.3e-9；R400 H
-> 需H1'=H1−180H2对齐CY1020。对mirror pano H自由basis LS（残差0.0006 on H）得物理一致解：
-> F=-325.912548(负=水平flip),cam_y=8.6166736,right[-11.26309324,.04161209,-20.30038561],
-> up[2.32665124,-1.34655414,-1.29365961],forward[-.87409153,.12615945,.46897715],CX1920,
-> CY1020；预测mirror upper/lower lattice角点viewport内各14/14，与journal最近mean.3903px/
-> max.6964px全<1px(残差来源H8位小数)；另一gauge解预测upper/lower inside0→被排除→
-> upper+lower+pano三平面选出物理branch。仍非bit-exact，full precision H+多平面联合LS待做。
-> **engine main sky仅coverage-class非raw exact**：draw0 exact；upper geommaxx.00244/y.00528px,
-> UVmax差1.0(canonical vs journal noncanonical)；cloud geom~.0005px;lower y.00854px;
-> pano24 trace-vertex spec mismatch(engine0/journal部分非0)；color全一致；无可落地安全修正。
-> 总formula237；5237 passed；present基线0.005283042；全程离线无新抓帧，阶段4仍partial。
-> 以下2026-12-18历史增补，最终以本段和summary为准。
+> **mirror camera候选精修**：p4-next用候选预测upper/lower mean.406/max.725px,maxdx.3316,
+> maxdy.6911,drhw6.26e-7≈10752ULP; worst upper tile0 corner2 predicted(2214.9943,147.1347)
+> vs observed(2214.7761,147.8258) dy−.691; 远非f32级。engine sky路径额外gaps: z law
+> (1-rhw)+.2rhw→.9993 vs mirror raw .1998=.2*(1-rhw)差.7995；main clip窗口硬编码
+> x0..3840,y120..2040 vs mirror x1380..2245,y14..311；upper UV noncanonical/spec garbage。
+> p4-hud full H(CY1020)+52点joint LS(upper14+lower14+pano24) cost2.1858e-5 max1.514e-3px
+> mean8.24e-4px，但gauge漂移：F−325.91255→−325.895585,camy8.61667→5.241788,
+> right norm23.22→258.33,up2.98→2.9796,f.9999→.99954同样fit→参数欠定/gauge family非唯一。
+> 未完整clip/UV/color生成，未raw u32 compare，未接入；总formula237；5237 passed；present
+> 基线0.005283042。全程离线无新抓帧，阶段4仍partial。以下2026-12-18历史增补，最终以本段和
+> summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

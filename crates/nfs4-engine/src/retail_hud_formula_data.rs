@@ -505,11 +505,685 @@ pub fn tail_vertices(draw: u32) -> Option<FormulaDraw> {
     })
 }
 
+#[derive(Clone, Copy)]
+struct FfnGlyph {
+    w: u8,
+    h: u8,
+    x: u8,
+    y: u8,
+    adv: u8,
+    u: i8,
+    v: u8,
+}
+
+// Exact 640.FFN records used by journal font draws 7180..7209 (bytes: w,h,x,y,adv,u:i8,v).
+const FFN640_GLYPHS: &[(u8, FfnGlyph)] = &[
+    (
+        32,
+        FfnGlyph {
+            w: 1,
+            h: 1,
+            x: 0,
+            y: 0,
+            adv: 6,
+            u: -4,
+            v: 248,
+        },
+    ),
+    (
+        45,
+        FfnGlyph {
+            w: 8,
+            h: 6,
+            x: 95,
+            y: 0,
+            adv: 6,
+            u: 0,
+            v: 12,
+        },
+    ),
+    (
+        46,
+        FfnGlyph {
+            w: 7,
+            h: 7,
+            x: 183,
+            y: 0,
+            adv: 6,
+            u: 0,
+            v: 16,
+        },
+    ),
+    (
+        47,
+        FfnGlyph {
+            w: 16,
+            h: 21,
+            x: 0,
+            y: 195,
+            adv: 13,
+            u: -1,
+            v: 5,
+        },
+    ),
+    (
+        48,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 0,
+            y: 114,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        49,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 241,
+            y: 95,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        50,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 225,
+            y: 95,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        51,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 209,
+            y: 95,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        56,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 129,
+            y: 95,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        58,
+        FfnGlyph {
+            w: 7,
+            h: 14,
+            x: 81,
+            y: 23,
+            adv: 6,
+            u: 0,
+            v: 9,
+        },
+    ),
+    (
+        65,
+        FfnGlyph {
+            w: 17,
+            h: 18,
+            x: 205,
+            y: 76,
+            adv: 15,
+            u: -1,
+            v: 5,
+        },
+    ),
+    (
+        66,
+        FfnGlyph {
+            w: 16,
+            h: 18,
+            x: 127,
+            y: 114,
+            adv: 15,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        69,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 137,
+            y: 76,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        71,
+        FfnGlyph {
+            w: 16,
+            h: 18,
+            x: 61,
+            y: 76,
+            adv: 15,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        73,
+        FfnGlyph {
+            w: 7,
+            h: 18,
+            x: 57,
+            y: 57,
+            adv: 8,
+            u: 1,
+            v: 5,
+        },
+    ),
+    (
+        76,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 111,
+            y: 57,
+            adv: 12,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        77,
+        FfnGlyph {
+            w: 19,
+            h: 18,
+            x: 25,
+            y: 57,
+            adv: 18,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        78,
+        FfnGlyph {
+            w: 15,
+            h: 18,
+            x: 65,
+            y: 57,
+            adv: 16,
+            u: 1,
+            v: 5,
+        },
+    ),
+    (
+        79,
+        FfnGlyph {
+            w: 17,
+            h: 18,
+            x: 173,
+            y: 57,
+            adv: 16,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        80,
+        FfnGlyph {
+            w: 16,
+            h: 18,
+            x: 127,
+            y: 57,
+            adv: 15,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        82,
+        FfnGlyph {
+            w: 17,
+            h: 18,
+            x: 177,
+            y: 114,
+            adv: 15,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        83,
+        FfnGlyph {
+            w: 16,
+            h: 18,
+            x: 109,
+            y: 114,
+            adv: 15,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        84,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 51,
+            y: 114,
+            adv: 11,
+            u: -1,
+            v: 5,
+        },
+    ),
+    (
+        87,
+        FfnGlyph {
+            w: 23,
+            h: 18,
+            x: 209,
+            y: 57,
+            adv: 20,
+            u: -1,
+            v: 5,
+        },
+    ),
+    (
+        97,
+        FfnGlyph {
+            w: 14,
+            h: 14,
+            x: 0,
+            y: 38,
+            adv: 13,
+            u: 0,
+            v: 9,
+        },
+    ),
+    (
+        99,
+        FfnGlyph {
+            w: 14,
+            h: 14,
+            x: 79,
+            y: 38,
+            adv: 12,
+            u: -1,
+            v: 9,
+        },
+    ),
+    (
+        100,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 81,
+            y: 57,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        101,
+        FfnGlyph {
+            w: 14,
+            h: 14,
+            x: 105,
+            y: 23,
+            adv: 13,
+            u: 0,
+            v: 9,
+        },
+    ),
+    (
+        103,
+        FfnGlyph {
+            w: 15,
+            h: 20,
+            x: 149,
+            y: 173,
+            adv: 13,
+            u: 0,
+            v: 6,
+        },
+    ),
+    (
+        104,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 233,
+            y: 38,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        105,
+        FfnGlyph {
+            w: 7,
+            h: 18,
+            x: 225,
+            y: 38,
+            adv: 7,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        108,
+        FfnGlyph {
+            w: 7,
+            h: 18,
+            x: 17,
+            y: 57,
+            adv: 6,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        109,
+        FfnGlyph {
+            w: 19,
+            h: 14,
+            x: 15,
+            y: 38,
+            adv: 18,
+            u: 0,
+            v: 9,
+        },
+    ),
+    (
+        110,
+        FfnGlyph {
+            w: 14,
+            h: 14,
+            x: 63,
+            y: 38,
+            adv: 13,
+            u: 0,
+            v: 9,
+        },
+    ),
+    (
+        111,
+        FfnGlyph {
+            w: 14,
+            h: 14,
+            x: 47,
+            y: 38,
+            adv: 13,
+            u: 0,
+            v: 9,
+        },
+    ),
+    (
+        112,
+        FfnGlyph {
+            w: 14,
+            h: 17,
+            x: 159,
+            y: 38,
+            adv: 13,
+            u: 0,
+            v: 9,
+        },
+    ),
+    (
+        114,
+        FfnGlyph {
+            w: 10,
+            h: 14,
+            x: 35,
+            y: 38,
+            adv: 8,
+            u: 0,
+            v: 9,
+        },
+    ),
+    (
+        115,
+        FfnGlyph {
+            w: 14,
+            h: 14,
+            x: 191,
+            y: 23,
+            adv: 12,
+            u: 0,
+            v: 9,
+        },
+    ),
+    (
+        116,
+        FfnGlyph {
+            w: 11,
+            h: 18,
+            x: 145,
+            y: 57,
+            adv: 8,
+            u: -1,
+            v: 5,
+        },
+    ),
+    (
+        117,
+        FfnGlyph {
+            w: 14,
+            h: 14,
+            x: 153,
+            y: 23,
+            adv: 13,
+            u: 0,
+            v: 9,
+        },
+    ),
+    (
+        118,
+        FfnGlyph {
+            w: 14,
+            h: 14,
+            x: 121,
+            y: 23,
+            adv: 12,
+            u: -1,
+            v: 9,
+        },
+    ),
+    (
+        121,
+        FfnGlyph {
+            w: 15,
+            h: 17,
+            x: 201,
+            y: 38,
+            adv: 12,
+            u: -1,
+            v: 9,
+        },
+    ),
+];
+
+// (main row, text incl. non-drawing space advance, pen_x bits, base_y bits, scale bits, ARGB)
+const FFN640_DRAWS: &[(usize, &str, u32, u32, u32, u32)] = &[
+    (191, "LAP", 0x42100000, 0x00000000, 0x402cccc0, 0xff084ac6),
+    (192, "/2", 0x43988000, 0x00000000, 0x402cccc0, 0xff808080),
+    (193, "1", 0x43720000, 0xc1500000, 0x40900000, 0xffc0c0c0),
+    (194, "TIME", 0x44024000, 0x00000000, 0x402cccc0, 0xff084ac6),
+    (
+        195, "0:00.00", 0x43f20000, 0x42fc0000, 0x402cccc0, 0xffc0c0c0,
+    ),
+    (
+        196, "1:33.18", 0x43f20000, 0x437d0001, 0x402cccc0, 0xff808080,
+    ),
+    (197, "N", 0x456b8000, 0x44d9c000, 0x40100000, 0xffc0c0c0),
+    (
+        198, "Engine", 0x454ed000, 0x41900000, 0x40100000, 0xff9c9c9c,
+    ),
+    (
+        199, "Steering", 0x454ed000, 0x42b80000, 0x40100000, 0xff9c9c9c,
+    ),
+    (200, "Body", 0x454ed000, 0x43260000, 0x40100000, 0xff9c9c9c),
+    (
+        201,
+        "Suspension",
+        0x454ed000,
+        0x43700000,
+        0x40100000,
+        0xff9c9c9c,
+    ),
+    (
+        202, "POSITION", 0x41900000, 0x44c46000, 0x402cccc0, 0xff084ac6,
+    ),
+    (
+        203, "Wild 1", 0x41900000, 0x44cd6000, 0x40100000, 0xffffd100,
+    ),
+    (
+        204,
+        "------------",
+        0x43848000,
+        0x44cd6000,
+        0x40100000,
+        0xffa01010,
+    ),
+    (
+        205, "Sleepy", 0x41900000, 0x44d4e000, 0x40100000, 0xff4c57ff,
+    ),
+    (
+        206,
+        "------------",
+        0x43848000,
+        0x44d4e000,
+        0x40100000,
+        0xffa01010,
+    ),
+    (
+        207, "Gotcha", 0x41900000, 0x44dc8000, 0x40100000, 0xffe9f3ff,
+    ),
+    (
+        208,
+        "------------",
+        0x43848000,
+        0x44dc8000,
+        0x40100000,
+        0xffa01010,
+    ),
+    (209, "Bully", 0x41900000, 0x44e42000, 0x40100000, 0xff505050),
+    (
+        210,
+        "------------",
+        0x43848000,
+        0x44e42000,
+        0x40100000,
+        0xffa01010,
+    ),
+    (
+        211, "Scream", 0x41900000, 0x44ebc000, 0x40100000, 0xffffd101,
+    ),
+    (
+        212,
+        "------------",
+        0x43848000,
+        0x44ebc000,
+        0x40100000,
+        0xffa01010,
+    ),
+    (213, "Bogey", 0x41900000, 0x44f34000, 0x40100000, 0xffff0c00),
+    (
+        214,
+        "------------",
+        0x43848000,
+        0x44f34000,
+        0x40100000,
+        0xffa01010,
+    ),
+    (215, "Ace", 0x41900000, 0x44fae000, 0x40100000, 0xffeefbff),
+    (
+        216,
+        "------------",
+        0x43848000,
+        0x44fae000,
+        0x40100000,
+        0xffa01010,
+    ),
+    (217, "River", 0x41900000, 0x45014000, 0x40100000, 0xfff1fbff),
+    (
+        218,
+        "------------",
+        0x43848000,
+        0x45014000,
+        0x40100000,
+        0xfff0f0f0,
+    ),
+    (219, "/8", 0x43cc8000, 0x44c46000, 0x402cccc0, 0xff808080),
+    (220, "8", 0x43ad0000, 0x44c2a000, 0x40900000, 0xffc0c0c0),
+];
+
+fn ffn640_glyph(ch: u8) -> Option<FfnGlyph> {
+    FFN640_GLYPHS
+        .iter()
+        .find(|&&(c, _)| c == ch)
+        .map(|&(_, g)| g)
+}
+
+/// Generic 640.FFN glyph-quad renderer for journal font draws 7180..7209.
+fn ffn640_text(row: usize) -> Option<Vec<[u32; 8]>> {
+    let &(_, text, pen_bits, base_bits, scale_bits, color) =
+        FFN640_DRAWS.iter().find(|&&(r, _, _, _, _, _)| r == row)?;
+    let scale = f32::from_bits(scale_bits);
+    let base_y = f32::from_bits(base_bits);
+    let mut pen = f32::from_bits(pen_bits);
+    let mut out = Vec::new();
+    for ch in text.bytes() {
+        let g = ffn640_glyph(ch)?;
+        if ch != b' ' {
+            let x0 = pen + (g.u as f32) * scale;
+            let x1 = x0 + (g.w as f32) * scale;
+            let y0 = base_y + (g.v as f32) * scale;
+            let y1 = y0 + (g.h as f32) * scale;
+            let u0 = (g.x as f32 / 256.0).to_bits();
+            let v0 = (g.y as f32 / 256.0).to_bits();
+            let u1 = ((g.x as u16 + g.w as u16) as f32 / 256.0).to_bits();
+            let v1 = ((g.y as u16 + g.h as u16) as f32 / 256.0).to_bits();
+            let col = color;
+            let make = |x: f32, y: f32, u: u32, v: u32| -> [u32; 8] {
+                [x.to_bits(), y.to_bits(), 0, 0x3f7fff58, col, 0, u, v]
+            };
+            out.push(make(x0, y0, u0, v0));
+            out.push(make(x1, y0, u1, v0));
+            out.push(make(x1, y1, u1, v1));
+            out.push(make(x0, y1, u0, v1));
+        }
+        pen = pen + (g.adv as f32) * scale;
+    }
+    Some(out)
+}
+
 fn indices(nv: usize) -> Vec<u32> {
     match nv {
         4 => vec![0, 1, 2, 0, 2, 3],
         3 => vec![0, 1, 2],
-        16 => (0u32..4)
+        n if n % 4 == 0 => (0u32..(n as u32 / 4))
             .flat_map(|q| {
                 let b = q * 4;
                 [b, b + 1, b + 2, b, b + 2, b + 3]
@@ -555,6 +1229,12 @@ pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
         180..=187 => {
             let bars = sub_4d6080_damage_bars();
             (bars[row - 180].clone(), 4)
+        }
+        // 640.FFN glyph-quad draws, journal7180..7209 (main rows191..220).
+        191..=220 => {
+            let glyphs = ffn640_text(row).expect("FFN640 text row");
+            let nv = glyphs.len();
+            (glyphs, nv)
         }
         // sub_4DBB70 / sub_4DC790 slot217 markers, journal7147..7154.
         158..=165 => {
@@ -943,6 +1623,49 @@ mod tests {
     }
 
     #[test]
+    fn font_rows_equal_journal_snapshot_7180_to_7209() {
+        // Rows191..220 = journal7180..7209: 201 glyph quads (804 vertices /402 tris).
+        let mut total_vertices = 0usize;
+        for row in 191..=220 {
+            let g = main_vertices(row).expect("FFN640 text formula");
+            let d = main_data::DRAWS[row];
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            assert_eq!(g.vertices.len(), nv, "nv row {row}");
+            assert_eq!(
+                g.vertices,
+                &main_data::VERTS[fv..fv + nv],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &main_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
+            assert!(g.vertices.iter().all(|v| v[2] == 0 && v[3] == 0x3f7fff58));
+            total_vertices += nv;
+        }
+        assert_eq!(total_vertices, 804);
+        // Journal7180 = "LAP": first glyph L at x/y bits from 640.FFN metric.
+        let lap = main_vertices(191).unwrap().vertices;
+        assert_eq!(
+            lap[0],
+            [0x42100000, 0x4157fff0, 0, 0x3f7fff58, 0xff084ac6, 0, 0x3ede0000, 0x3e640000]
+        );
+        assert_eq!(lap[1][0], 0x42939994); // x1 = 36 + 14*2.699996948
+        assert_eq!(lap[2][1], 0x42786654); // y1 = 5*scale + 18*scale
+                                           // Journal7192 = "Wild 1": space is non-drawing but its advance=6 units shifts '1'.
+        let wild = main_vertices(203).unwrap().vertices;
+        assert_eq!(wild.len(), 20); // five glyphs; space draws no quad
+        assert_eq!(wild[16][0], 0x43070000); // x0 of final '1' = 135.0
+        assert_eq!(wild[16][4], 0xffffd100);
+        // Journal7193 dashes and7194 "Sleepy" have different colors but same row baseline.
+        assert_eq!(main_vertices(204).unwrap().vertices.len(), 48);
+        assert_eq!(main_vertices(195).unwrap().vertices[0][4], 0xffc0c0c0);
+        assert_eq!(main_vertices(205).unwrap().vertices[0][4], 0xff4c57ff);
+        assert_eq!(main_vertices(204).unwrap().vertices[0][4], 0xffa01010);
+    }
+
+    #[test]
     fn formula_rows_leave_other_hud_rows_untouched() {
         assert!(main_vertices(1).is_none());
         assert!(main_vertices(167).is_none());
@@ -953,13 +1676,12 @@ mod tests {
         assert!(mirror_vertices(184).is_none());
         assert_eq!(main_data::DRAW_COUNT, 221);
         assert_eq!(mirror_data::DRAW_COUNT, 184);
-        // 28 main rows formula-backed: Round386 five + panels4 + speedo bg1
-        // + speedo needles2 + damage bars8 + slot217 markers8.
+        // 58 main rows formula-backed: 28 + 30 640.FFN glyph draws.
         assert_eq!(
             (0..main_data::DRAW_COUNT)
                 .filter(|&r| main_vertices(r).is_some())
                 .count(),
-            28
+            58
         );
     }
 }

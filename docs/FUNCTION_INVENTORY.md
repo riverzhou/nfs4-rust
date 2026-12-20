@@ -5,16 +5,17 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 390 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、无新抓帧。
-> **动态输入审计negative**（p4-next）：marker centers engine Rival{s,lane,yaw,speed}/近似
-> spline→position与gstate1435不等价（玩家center差约−.0131,−.0214px；racer7(−.0089,+.1446)px，
-> 其余.0003–.0103px；位置日志3位小数近似）；needle a2 car.speed/demo_speed/rival.speed
-> 非零单位/scale未证（target全0）；tach a2=1030无对应字段；damage无per-racer fields；
-> 7CB0CC scaled POS缓存缺失仅原始PosLayout/近似hud_rect；state_bridge单向不加载gstate→Engine。
-> 结论：不能证明等价，**保持固定输入不改源码**，避免破坏当前bit-exact target。p4-hud重审
-> 已解sub4D5B60确认v9 f32 327.5000004→RNE328（若double327.5会差1px）；Round385/387已用
-> 精确f32/RNE接入无误，无新draw。formula-backed仍40条(main28+mirror2+tail10)，5231 passed。
+> **2026-12-20 Round 391 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**slot0_font全部30条main HUD
+> draws已反推并接入**：rows191–220→journal7180–7209，FFN640 42字符度量/30条文本/pen/base/
+> scale/color，804v/402tris/201 glyph quads生成raw逐u32==snapshot；bearing u:i8 signed x
+> offset, v:u8 y offset；scale2.7实际f32 bits0x402cccc0=2.699996948；space advance6不产quad。
+> `retail_hud_formula_data.rs` +161/-4/新增FFN640_GLYPHS/DRAWS/ffn640_text；累计**70条
+> formula-backed draws=main58+mirror2+tail10**。formula tests9；workspace **5232 passed**；
+> trace同SHA337a4bfb…；dense/sparse PASS；present基线0.005283042不变。**p4-hud**slot219剩余8
+> rows=sub4D2960 same-function second/third blocks；second4 rows6990/7156/7167/7178已bit-exact
+> 未接，third4 next easiest。p4-sky覆盖审计HEAD3d0ba58时28 formula-backed; 剩snapshot193=
+> none155/font30/atlas8，经本轮font30接入后剩163=atlas8+none155。全程离线无新抓帧，阶段4仍partial。
 > 以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`

@@ -5,18 +5,20 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 397 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**mirror lensflare rows178..181
-> 模板公式接入**：修正R396“4条同一点”错误，实际2对2中心 (1806.90918,72.892296) rows178/179、
-> (1898.64661,75.93776) rows180/181；每对slot21黄0xffe0e027+slot16 glow(0xb7a1a11c/
-> 0xbda6a61c)，同对4v同xy/z/rhw/color/spec(0x41193c00)；z/rhw pairA3e49cc37/3c702ef3
-> pairB3e498cd9/3c81fe1e；UV四角/indices/state13/fog255。同main lensflare模板/builder重调但
-> 非main raw表副本(main spec0等)；仅captured2pair per-pair常量模板展开，mirror camera/sun
-> 投影/alpha公式仍未恢复。formula tests14；workspace **5237 passed**；总**237 formula-backed=
-> main221+mirror6(flare4+bezel2)+tail10**；剩mirror178=sky42+scene136。p4-hud sky rows0..41=
-> same sky renderer mirror-camera版本（upper palette rows0..15、lower0xff667573 rows17..31、
-> panorama order202..201 rows32..41、row16 tex207 glare未归），mirror camera UNKNOWN。
-> 全程离线无新抓帧，阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 398 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
+> **mirror sky rows0..41不能bit-exact接入**：upper rows0..15 73v（row0 specular non0
+> ff969600/ffffff00/0019d400/71221300，engine Rvx spec0；rows1..15 69v 14 colors只有5个
+> palette exact、9个clip插值；nv不同main）；lower rows17..31 69v全ff667573/spec0，nv不同main；
+> 142/142 untextured满足mirror law z≈0.2*(1-rhw)（engine cloud_to_rvx不命中），83/142 UV
+> 非0/1→依赖未知mirror camera+clipping，非camera-independent。**mirror camera仍UNKNOWN**：
+> viewport rect仅HUD1.POS RearView/7CB0CC[4][1]outer非投影；pairfinal_state只有main chase pose；
+> memory_symbols无mirror camera全局；hrzMirror只config reader；engine draw_live_mirror
+> cam.yaw=car.yaw+π,pitch−.03,fov55 optional xflip是旧heuristic/pixel调参非retail公式；
+> pinhole残差~7px。下一静态路径：R397 sky lattice配mirror rows1..15/17..31/32..41 observed
+> xy拟合2D homography分解camera basis/focal/flip。总formula仍237=main221+mirror6+tail10；
+> 5237 passed；present基线0.005283042。全程离线无新抓帧，阶段4仍partial。
+> 以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

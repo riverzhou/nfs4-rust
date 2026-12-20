@@ -356,9 +356,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
    4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round395
-   main HUD221/221/总233；Round396 mirror independent rear-view；**Round397 mirror lensflare
-   rows178..181模板公式接入→237 formula-backed=main221+mirror6+tail10**，仅captured2pair常量
-   模板非camera formula；workspace5237 tests；剩mirror178=sky42+scene136；全程离线，阶段4仍partial）。
+   main HUD221/221；Round397 mirror lensflare4接入总237；**Round398 mirror sky rows0..41不能
+   bit-exact接入（clip插值/UV/z需未知mirror camera）；mirror camera仍UNKNOWN**，viewport rect
+   只有POS、engine draw_live_mirror旧heuristic非retail；下一步homography拟合sky lattice；
+   workspace5237 tests；全程离线无新抓帧，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -653,6 +654,39 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 398 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程；无源码改动**。
+- **p4-next mirror sky rows0..15 upper + rows17..31 lower审计negative**：palette/色类确认但
+  **仍依赖未知mirror camera+clipping，无法bit-exact接入**，mirror_vertices不动，总formula237不变。
+  数据：upper rows0..15共73v；row0 color全ffa0a0c8(sky_top)四角但specular逐顶点非0
+  ff969600/ffffff00/0019d400/71221300（engine Rvx::new写spec0）；rows1..15共69v，14 unique
+  colors仅5个palette精确(dcdc64/a0a08c等)，9个clip插值非palette色(baba94,c9c970,b4b498,
+  c3c38e,b1b19a,a9a9a0,a0a0a5,999991,9c9ca8)。lower rows17..31共69v全color ff667573（命中
+  engine lower常量）/spec0。row16 tex207 glare不在untextured组未归因。与main sky：nv序列
+  不同（mirror upper rows1..15 [6,3..,6] vs main [6,3..,6,6,3]；lower mirror[6,6,3..,6] vs
+  main[9,3,6..,3,3]），非copy。**z：142/142 mirror untextured满足mirror law
+  z≈0.2*(1-rhw)，engine cloud_to_rvx `(1-rhw)+0.2*rhw`逐bit命中0/142**。**83/142 untextured
+  vertices UV非0/1**（row1 u=3ec8f0eb,v=3f4414ba等），非engine固定UV模板，需clip插值/未知。
+  故untextured≠camera-independent；palette只能解释部分，x/y/rhw/UV/z/插值色仍需mirror
+  camera pose+clip。最窄顺序先lower17..31（色constant/spec0最简单）但需mirror cam,right,up,
+  forward,focal/scale+mirror depth law/UV clip；再upper1..15；row0 spec垃圾最后；row16 glare
+  另UNKNOWN。现有sky::upper_layer_draws/lower_layer_draws+retail_sky_palette可作拿到camera后
+  候选入口，现无安全subset不接。
+- **p4-hud mirror camera/投影仍UNKNOWN**：viewport rect [1380,14,865,297]=HUD1.POS RearView
+  480+2880×2160 / 7CB0CC[4][1]outer（仅rect非投影）。pairfinal_state camera_pose list len1
+  只有主chase pose，无第二mirror pose/camera字段；memory_symbols无mirror/rearview camera全局；
+  hrzMirror仅config reader无generation段（R323/324已证）。engine draw_live_mirror(lib.rs2536)
+  cam.yaw=car.yaw+π,pitch−.03,fov55,optional x-flip是旧heuristic/pixel调参（环境NFS4_MIRROR_*
+  注释明说），非retail公式不可用；prior pinhole属性候选残差~7px仍退化。下一静态路径：用R397
+  sky lattice已知(lat=X0+iW,y)(upper y1300..0/lower0..-1200/pano250..-80)对mirror rows1..15/
+  17..31/32..41 observed(x,y)拟合2D homography→分解camera basis/focal/flip，再比engine
+  sky::strip_project；本轮未完成求解。或live读mirror matrix globals/watchpoint（不新抓帧，
+  本轮不做）。
+- **Round398最终**：无源码/测试变更，Round397状态保持：workspace5237 passed、formula tests14、
+  总237 formula-backed=main221+mirror6+tail10、present旧Rust replay基线0.005283042、inventory
+  5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。
 
 ### Round 397 本轮增量（2026-12-20）
 
@@ -1607,7 +1641,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 397 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND397.md](HANDOFF_2026-12-20_ROUND397.md)；
+Round 398 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND398.md](HANDOFF_2026-12-20_ROUND398.md)；
+Round 397 见 [HANDOFF_2026-12-20_ROUND397.md](HANDOFF_2026-12-20_ROUND397.md)；
 Round 396 见 [HANDOFF_2026-12-20_ROUND396.md](HANDOFF_2026-12-20_ROUND396.md)；
 Round 395 见 [HANDOFF_2026-12-20_ROUND395.md](HANDOFF_2026-12-20_ROUND395.md)；
 Round 394 见 [HANDOFF_2026-12-20_ROUND394.md](HANDOFF_2026-12-20_ROUND394.md)；

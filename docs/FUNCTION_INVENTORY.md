@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 521 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。纠正R519-520：watch的draw500/507/511不是HUD glyph，而是sky/weather粒子quads。draw500链510E30→4CF3C0→52F810→55B780→drawquadmesh;draw507/511链510E30(view0)→4CD4A0 sky builder→4CA690→510C90→46C970→46C900→46AFA0 generic quad→drawquad。无font/glyph/text。真正HUD digit text生成仍未识别；HUD gap仍unclosed。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 522 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。p4-hud选HUD text候选214/216/217/218/221/234/235(UV/color大改,bbox保持)。R522 hardware watch3/3hit：216 tick514 RVA0x3D223 via sub456C00→drawtrifan@8;214 tick515同；234 tick517 RVA0x3C8DC via46AFA0←510CD0←435A30←437770(road/sector builder非HUD重分类)。真正glyph writer仍未识别，需hook sub456C00 entry caller。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

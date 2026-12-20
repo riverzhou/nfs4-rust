@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round425 pureRust clipper；Round428 pureRust projection17/17 exact；**Round429 world a4 seed/step/lattice反推、pure recurrence16/16 exact；闭式candidate仅21/51bits exact，x/z余ULT未解；未接engine**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round425 pureRust clipper；Round428 pureRust projection17/17 exact；**Round430 sub4CA930 world f32递推全解17/17exact，缺口缩到每层首两seed vectors生成的x87序列；未接engine**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2141,3 +2141,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 429 本轮增量（2026-12-20）
 
 离线无新抓帧/无源码改动。p4-hud确认a4 world arrays pure recurrence：a6 seed bits c548e3a3/c10a460a/c515a7ad；a5 seed same x/z,y bits44a16b74;step bits438a2408/0/43bee030；for i=1..16 p[i]=f32(p[i−1]+step)16/16 exact；R428 projection17/17→R426 fields→R424 clipper53/53 upper全链。仍缺pose/context→seed/step闭式。p4-next反推lattice lat_i=X0+(i−4)W X0−1939.1074,W471.19565→seed lat−3823.8904,step≈471.1959；闭式world_bottom=(fh.x*1200+right.x*q,−cam_y,fh.z*1200+right.z*q),world_top same x/z,y=1300−cam_y,q=lat_i/dot(right,right)，double→f32仅21/51components bits exact（y全exact,x/z余1–若干ULP例i0 x c548e3a2 vs actuala3,i5 z差7ULP）→sub4CB1B0/sub4CA730 x87矩阵/顺序未全复刻需trace。全链其他段pureRust exact；仅剩pose→world a4舍入。未接engine总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round429/p4_hud/REPORT.md,seed_step_recurrence.json;p4_rival/REPORT.md。
+
+
+### Round 430 本轮增量（2026-12-20）
+
+离线无新抓帧/无源码改动。p4-next sub4CA930：step=f32(a2[3]−a2[0]),f32(a2[4]−a2[1]),f32(a2[5]−a2[2]);out[0..5]=a2[0..5];for i=2..16 out[i]=f32(out[i−1]+step)。用R414 world first2+f32 step：a6/a5 x/z各17/17 raw bits exact,y exact。仅剩sub4CB1B0生成每层首两seed vectors(6floats)的x87序列未复刻：a6 seed0(-3214.227294921875,-8.642099380493164,-2394.479736328125),seed1(-2937.94580078125,同y,-2012.728271484375);a5同x/z,y1291.35791015625;step bits x438a2408,z43bee030,y0。下一步Unicorn hook sub4CA930 entry读EDX六floats+watch sub4CB1B0/v74/v75写。p4-hud读sub4CA730 helper链（sub547090归一化/sub547250 atan2/sub547070/sub547030/sub4E99D0 wrap）但未完成闭式。R428 projection17/17exact,R425 clipper30/30calls106verts exact,R426 attrs明确。未改engine总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round430/p4_rival/REPORT.md;p4_hud/REPORT.md,seed_formula_progress.json。

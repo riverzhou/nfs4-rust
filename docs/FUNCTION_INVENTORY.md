@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 520 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。R519证tick515前draw500/507/511仅spec垃圾变，真动态tick515起。R520 delayed hardware watch tick>=513命中3/3：draw500 tick514 via drawquadmesh@12←55B780←52F810←4CF3C0←510E30;draw507 tick515 via drawquad@16←46AFA0←...←510E30；draw511 tick517 via drawquad@16←46AFA0。动态上游路径明确；optional tick520 Frame1480 buffer/RDC verify PASS。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 521 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。纠正R519-520：watch的draw500/507/511不是HUD glyph，而是sky/weather粒子quads。draw500链510E30→4CF3C0→52F810→55B780→drawquadmesh;draw507/511链510E30(view0)→4CD4A0 sky builder→4CA690→510C90→46C970→46C900→46AFA0 generic quad→drawquad。无font/glyph/text。真正HUD digit text生成仍未识别；HUD gap仍unclosed。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

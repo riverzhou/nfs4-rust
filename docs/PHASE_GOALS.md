@@ -355,10 +355,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
-   4K PNG report-only engine MAE1.430664；Round381差异仅rival counts；Round382 p448 depth-bias=
-   lens flare sprites/自动depthbias mirror4/HUD panel4；Round383全离线补齐main lens flare10 raw
-   drawlist(14/28tris命中p448)但无vulkana展开可见像素；p4-sky state census无另一错误；HUD
-   speedometer bg第4类builder全字段对上，已解释21/221 main draws；无新抓帧，阶段4仍partial）。
+   4K PNG report-only engine MAE1.430664；Round381差异仅rival counts；Round383 main lens flare10
+   raw drawlist补齐；**Round384 tracked negative：p448 14条全为0面积退化tri/6顶点同值/VS纯
+   pass-through/无geom tess，根本不产生fragment，不能再假设native展开可见光晕**；HUD scaled
+   POS rect表0x7CB0CC来源接通；13个既有RDC离线全verify但均非journal同state；无新抓帧，阶段4
+   仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -653,6 +654,14 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 384 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧、无retail进程**：只对已有RDC做offline convert/解析；无源码改动。
+- **lens flare tracked negative（p4-next+p4-shader独立确认）**：真retail1455 pipeline448 topology **VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST(3)**/FILL/cullNONE/仅VS+FS(modules154/155)，无geometry/tess/mesh shader；14条draw×6顶点 x_ndc,y_ndc,z,rhw,color完全相同（仅UV/u*rhw/v*rhw不同）→两三角面积严格**0 px²**、0 fragment；depth bias(-1)只改z不能产生coverage。retail VS纯pass-through：`gl_Position=vec4(inScreenPositionRhw.x,inScreenPositionRhw.y,z+UMin(depthBiasRaw,16)/32768−compatOffset,1)`，不读push.screenSize、不用flags/UV改xy、不写gl_PointSize、无clip。vulkana0x10017B90/DD0/EBA/F40仅读状态/写日志/读packet，不修改顶点、不提交draw；通用`_THRASH_drawsprite@8`/`drawspritemesh@12`可2-corner→quad，但捕获14条已全同点6顶点输出不走可见展开。p4-shader仅可见性数值：14中心±64平均MAE0.1206 vs全图1.4307；draw465/466/467/468中心±16/32/64 MAE全0.000；530/5310.001，532/5330.004/0.006，473/4740.140/0.080；top error contributors无6979..6988/7388..7391→真retail这14条也不可见。**纠正Round383假设“retail原生展开成可见sprite”：无native展开；raw table是正确draw/state parity，不应编造可见公式/尺寸。** 可见red glow另是draw537/journal7403 324×324 bbox[1866,612,2190,936] color0xa0ff0000 pipeline538，engine已有路径，不属14条。
+- **HUD scaled POS rect来源接通**（p4-hud）：sub_4CEED0(a1,a2,&out)只拷贝flt_7CB0BC[40*a1+4+8*a2..+7]=0x7CB0CC+160*a1+32*a2记录[y0,x0,y1,x1]；该数组是sub_4D0550用dword_853A98/853A9C从HUD*.POS缩放写回（Round374已读）。full.bin实测0x7CB0CC: a1=2,a2=1=[1755,3381,2151,3827]=Round383 draw7163 v3,v4,v5,v6；a1=5,a2=1=[0,3282,342,3831]=damage v66=0,v67=3282,v68=342,v69=3831→v87=3309；a1=3,a2=1=[1435,3480,1755,3839]。speedo/damage rect输入从孤立常数升级到7CB0CC scaled POS表。另sub_4D3A70 speedo/tach指针三角：journal7161(dark ff202020)↔7162(red ffff0000)坐标y+1、7164↔7165同理；p1 4D3C7E/3CDE各263=1/frame对应两个dword9E8014调用；颜色/两遍结构确认，angle a2/rect输入未反推未bit-exact。并发p4-next raw flare使engine hud_tail draws/tris增多但full hud audit仍6496/0/0 agree1.0，dense target/regression PASS，workspace5223。
+- **13个已保存RDC离线全审计**（p4-sky）：retail_sync下13个已保存retail_sync.rdc全转换XML成功、13/13verify_true_retail PASS；全**536 draws**，总tris9825–10152，**非rival tris全部4604（不是journal4645）**，49有效push record，实际7 pipelines。共同缺41 nonrival tris=p447少5+缺HUD pipeline537(34tris)+538(2);其它非rival pipeline tris与true1455同(207:1008,208:106,448:28,551:2)。与journal：**无任何一帧counts全等**；13/13 sync_memory tick559/start512但counts不同，tick非同步键。最佳rival L1 **capture_env_r3** `main[357,467,518,548,533,490,640]` (L1=212) + 206`[199,243,274,266,239,182,297]` (L1=162)=L1 374,total9859,nonrival4604；次优tick559_menu5.5_run L1=480，capture_menu5.5_r4=576。旧真1455 L1=752、1493=801但nonrival4645完整；没有fully-synchronized capture。原RDC未覆盖、未改源码/docs/ledger、未commit。
+- **Round384最终**：无源码/测试变更，前轮**5223 passed**与dense/sparse/PASS/present基线保持（未重跑新的present）；present旧Rust replay0.005283042非retail oracle；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。
 
 ### Round 383 本轮增量（2026-12-20）
 
@@ -1259,7 +1268,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 383 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND383.md](HANDOFF_2026-12-20_ROUND383.md)；
+Round 384 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND384.md](HANDOFF_2026-12-20_ROUND384.md)；
+Round 383 见 [HANDOFF_2026-12-20_ROUND383.md](HANDOFF_2026-12-20_ROUND383.md)；
 Round 382 见 [HANDOFF_2026-12-20_ROUND382.md](HANDOFF_2026-12-20_ROUND382.md)；
 Round 381 见 [HANDOFF_2026-12-20_ROUND381.md](HANDOFF_2026-12-20_ROUND381.md)；
 Round 380 见 [HANDOFF_2026-12-20_ROUND380.md](HANDOFF_2026-12-20_ROUND380.md)；

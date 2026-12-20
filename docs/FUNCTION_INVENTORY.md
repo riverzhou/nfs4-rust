@@ -5,18 +5,18 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 383 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**全程离线，无新抓帧/retail进程**。
-> **p4-next补齐main lens flare10 draws**：新`retail_lens_flare_main_data.rs`(194行)从journal
-> draws6979–6988→真retail draw465–474，10 draws/40verts/60indices/20tris，raw Rvx位模式；
-> 5对交替texture idx31→slot21 glw3 32²、idx32→slot16 glw0 64²；flags13 depthtest1/writeoff/
-> fog1/additive1；在HUD main前调用，经retail_depth_bias_enable自动pipeline448 bias-1；engine
-> fullframe trace 14/28tris命中mirror4+main10。raw退化quads(顶点同屏坐标)，未实现vulkana
-> 原生flare展开算法→无新增可见像素，属drawlist/state/UV/color/order补齐而非完整视觉实现。
-> **p4-sky离线state census**：除main lens flare缺失外无另一处可证state错误。**p4-hud第四类
-> builder sub_4D3950 speedometer bg draw7163**全字段对上；HUD已解释marker8+damage8+panel4+
-> speedo1=21/221 main draws。工作区`cargo test --workspace` **5223 passed**；present旧Rust
-> replay基线0.005283042不变。以下2026-12-18分项增补为历史记录，最终数字以本段和`summary`为准。
+> **2026-12-20 Round 384 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮仅离线文档/证据，无源码改动、
+> 无新抓帧。**p4-next+p4-shader独立确认lens flare tracked negative**：p448 topology
+> TRIANGLE_LIST/FILL/仅VS+FS，无geom/tess；14条draw×6顶点xyz/rhw/color完全相同只UV不同→任意
+> 三角面积严格0px²、0 fragment；retail VS纯pass-through不读screenSize/UV改xy/不写PointSize；
+> vulkana 0x10017B90/DD0/EBA/F40只是日志probe；中心±64 MAE0.1206且多中心0.000→原文假设
+> “retail把退化点展开成可见sprite”纠正为negative。Round383 raw表是正确draw/state parity，
+> 不应编造可见公式。**HUD**：sub_4CEED0 rect=scaled POS表0x7CB0CC+160a1+32a2
+> [y0,x0,y1,x1]，speedo/damage rect来源接通；4D3A70两遍指针三角颜色对上但angle未反推。
+> **p4-sky离线13个已保存RDC**全verify PASS，全536draws/nonrival4604(非4645)，无任何同state
+> capture；最佳rival L1 capture_env_r3=374但nonrival缺41(HUD537/538+p4475)。present未变。
+> 以下2026-12-18分项增补为历史记录，最终数字以本段和`summary`为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

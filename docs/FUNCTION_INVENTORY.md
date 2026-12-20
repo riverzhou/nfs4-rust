@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 488 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。未映射pipeline分类更新：P207/P447/P537 MAPPED_SUBSET_PARTIAL,P538 subset(2tri背景),P208 UNTRACKED,P551 OUT_OF_SCOPE_PRESENT。p4-hud语义P537/538=minimap/radar HUD独立renderpass130必须full-frame计;P551presentation blit可排除;P447=HUD gauge/tick/trail + per-rival glow billboard未映射;P207/208 renderpass125真实scene/HUD不能排除。P327 v4only85 dims32²42/256²19/128²14/64²10,19draws top21622/44011等。P327仍FAIL;overall PARTIAL_NOT_READY。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 489 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug main rival z env实装：P327 z exact744→11096/19041=56.08%(+10352),rhw/color/UV/matched不变;P328/P448无回归;stillFAIL coverage.987/v4only85/extra3328/z/rhwmax;gate ignore bit3clear spec。main7draws seqidx145..157↔ri6..0/v4 draws434..463,counts v4 sum9483 vseng [1614,1389,1572,1293,1605,1908,1788],另5条HUD256不在loop。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

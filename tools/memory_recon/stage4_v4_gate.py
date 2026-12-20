@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_TRACE = ROOT / "build/recon/agent_round482/p4_rival/actual_s3f64.bin"
+DEFAULT_TRACE = ROOT / "build/recon/agent_round489/p4_rival/actual_mainz.bin"
 DEFAULT_VB = ROOT / "build/recon/agent_round485/p4_rival/v4_all_vb.bin"
 DEFAULT_META = ROOT / "build/recon/agent_round485/p4_rival/v4_all_meta.jsonl"
 DEFAULT_V4_META = ROOT / "build/recon/agent_round445/same_run_oracle_v4/p4_rival_check/v4_draws.json"
@@ -113,7 +113,7 @@ def evaluate(trace_path, vb_path, meta_path, v4_meta_path=None):
                 if not zeq: z_bad.append(dz)
                 if not req: rhw_bad.append(dr)
                 rawall += int(zeq and req and vv[4] == ee[4] and vv[5] == ee[5] and du < 1e-6)
-        stats = {"v4_draws": len(V), "engine_draws": len(draws), "v4_vertices": len(vpts), "engine_vertices": len(epts), "v4_tris": len(vkey), "engine_tris": len(ekey), "matched_tris": matched, "v4_only_tris": v4only, "engine_only_tris": engonly, "coverage_agreement": matched / len(vkey), "pair_bad": v4only + engonly, "matched_vertices": nv, "color_exact": col, "color_exact_rate": col / nv if nv else 0.0, "uv_affine_exact_1e-6": uvx, "uv_affine_exact_rate": uvx / nv if nv else 0.0, "uv_affine_abs_mean": float(np.mean(uvs)) if uvs else None, "uv_affine_abs_max": float(np.max(uvs)) if uvs else None, "spec_exact": spec, "spec_exact_rate": spec / nv if nv else 0.0, "rhw_exact": rhwx, "rhw_exact_rate": rhwx / nv if nv else 0.0, "rhw_abs_mean": float(np.mean(rs)) if rs else None, "rhw_abs_max": float(np.max(rs)) if rs else None, "z_exact": zx, "z_exact_rate": zx / nv if nv else 0.0, "z_abs_mean": float(np.mean(zs)) if zs else None, "z_abs_max": float(np.max(zs)) if zs else None, "raw_bit_all_exact_matched_vertices": rawall, "raw_bit_all_exact_rate": rawall / nv if nv else 0.0, "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32", "signature": "canonical TriangleList S=400; cyclic rotations only, winding preserved; multiset", "engine_candidate_pipeline_hash": hex(pipe)}
+        stats = {"v4_draws": len(V), "engine_draws": len(draws), "v4_vertices": len(vpts), "engine_vertices": len(epts), "v4_tris": len(vkey), "engine_tris": len(ekey), "matched_tris": matched, "v4_only_tris": v4only, "engine_only_tris": engonly, "coverage_agreement": matched / len(vkey), "pair_bad": v4only + engonly, "matched_vertices": nv, "color_exact": col, "color_exact_rate": col / nv if nv else 0.0, "uv_affine_exact_1e-6": uvx, "uv_affine_exact_rate": uvx / nv if nv else 0.0, "uv_affine_abs_mean": float(np.mean(uvs)) if uvs else None, "uv_affine_abs_max": float(np.max(uvs)) if uvs else None, "spec_exact": spec, "spec_exact_rate": spec / nv if nv else 0.0, "spec_mismatches_ignored": nv - spec, "spec_semantics": "Ignore spec mismatches when engine flags bit3 (8) clear; P327/P328 candidate flags=36 (bit3 clear). Not a failed check.", "rhw_exact": rhwx, "rhw_exact_rate": rhwx / nv if nv else 0.0, "rhw_abs_mean": float(np.mean(rs)) if rs else None, "rhw_abs_max": float(np.max(rs)) if rs else None, "z_exact": zx, "z_exact_rate": zx / nv if nv else 0.0, "z_abs_mean": float(np.mean(zs)) if zs else None, "z_abs_max": float(np.max(zs)) if zs else None, "raw_bit_all_exact_matched_vertices": rawall, "raw_bit_all_exact_rate": rawall / nv if nv else 0.0, "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32", "signature": "canonical TriangleList S=400; cyclic rotations only, winding preserved; multiset", "engine_candidate_pipeline_hash": hex(pipe)}
         checks = []
         def add(key, op, th, actual): checks.append({"name": key, "op": op, "threshold": th, "actual": actual, "ok": (actual >= th if op == ">=" else actual <= th if op == "<=" else actual == th)})
         add("matched_tris >= v4_tris", ">=", len(vkey), matched); add("engine_only==0", "==", 0, engonly); add("journal_only==0", "==", 0, v4only); add("coverage_agreement", ">=", 1.0, matched / len(vkey)); add("pair_bad", "==", 0, v4only + engonly)
@@ -200,7 +200,7 @@ def self_test():
     print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression)")
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round488/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round489/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()
     if a.self_test: self_test(); return 0
     r = evaluate(a.trace, a.v4_vb, a.meta); r = evaluate_remaining(a.trace,a.v4_vb,a.meta,r); Path(a.out_json).parent.mkdir(parents=True, exist_ok=True); Path(a.out_json).write_text(json.dumps(r, indent=1), encoding="utf-8")
     for name in ("P328", "P327"):

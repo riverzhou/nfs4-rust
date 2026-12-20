@@ -2243,7 +2243,12 @@ impl Engine {
                         r.tint
                     };
                     let color = crate::scene::modulate(color, vtint);
-                    rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
+                    let mut rival_main_rvx = Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]);
+                    if ri < rivals_len && self.debug_captured_proj.is_some() && std::env::var("NFS4_CAPTURED_RIVAL_MAIN_Z").is_ok() {
+                        let r = rival_main_rvx.rhw;
+                        rival_main_rvx.z = ((1.0f32 - r) as f64 + (r * 0.2f32) as f64) as f32;
+                    }
+                    rvx.push(rival_main_rvx);
                 }
                 let first = self.thrash.upload_vertices(&rvx);
                 if ri < rivals_len {

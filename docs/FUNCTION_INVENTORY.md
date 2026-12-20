@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 525 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。修正nfs4 hook ptr0x456c00成功total162931；draw216/214 hardware hit direct caller sub_454E60 callsite0x4552F6 (0x4555F3 second), tid22632；detail cap只前1500 tick500-508未取hit源指针；proxy stack两分支sky链/road链，hit branch未知；glyph writer仍未闭。默认mirror off修复 a7ca1443/workspace5241。workspace旧gates/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 526 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。修正hook+d tail>=513成功取hits：draw216/214/234实际road/sector链510C90→435080→437770→435A30→510CD0→46C970→46C900→46AFA0→454E60→456C00；world-scale vertices非HUD glyph。此前draw216/214 HUD候选推翻；R519-521 sky/weather也一样。P327残差64/3309不能统称HUD，包含动态road/sector/sky世界几何；需重分类。strict v6d P328numericPASS/P327matched6491保持。默认mirror off a7ca1443/workspace5241。workspace旧gates/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

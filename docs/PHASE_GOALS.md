@@ -356,10 +356,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
    4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative/0面积0fragment；
-   Round386 HUD公式首次接入engine7draws；**Round387扩到30 formula-backed draws**：main18 rows
-   (+panel4/speedo bg/damage8)+mirror2+start-light tail10全由公式生成，5229 tests，trace与
-   R386逐字节同；p4-hud再解sub4D3A70 needles7164/7165 xy bit-exact→已解释main28/221（2条
-   公式未接）；动态POS/speed/damage输入未接；全程离线，无新抓帧，阶段4仍partial）。
+   Round386-387 HUD公式接入30draws；**Round388 needle7164/7165公式接入→32 formula-backed
+   draws(main20+mirror2+tail10)**，workspace5230 tests，trace字节同；p4-hud追到speed a2=
+   min(abs(racer+1084 local_velocity_forward),spec+384)，gstate1435 a2=0链匹配但非零未证、
+   engine缺per-racer state；动态POS/damage/marker输入仍未全接；全程离线无新抓帧，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -654,6 +654,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 388 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程**。
+- **needle公式接入engine**（p4-next）：只改`retail_hud_formula_data.rs`(+71/-3)，新增`sub_4d3a70_speedo_needles(a2=0.0)`：rect2 `[y0=1755,x0=3381,y1=2151,x1=3827]`，已证常数/严格f32顺序算三顶点；dark pass y−1.0,color0xff202020→**7164/row175**；red pass y恢复base,color0xffff0000→**7165/row176**；UV0,spec0,z0x37800080,rhw0x3f7fff00,indices[0,1,2]。`main_vertices`新增rows175/176，`draw_retail_hud_main`自动使用，无需改lib.rs/gfx/HUD表。新test`speedometer_needle_rows_equal_journal_snapshot_7164_7165`：生成vertices对snapshot rows175/176逐word相等、indices相等、6组x/y bits/color/z/rhw显式断言；`formula_rows_leave_other_hud_rows_untouched`更新main formula rows=**20**；总**32条 formula-backed**=main20+mirror2+tail10。formula tests**7 passed**；full workspace **5230 passed/0 failed**；fullframe trace `fullframe_needle.tsv` SHA337a4bfb…与Round387 cmp=0（输出与snapshot完全等价、其他HUD不变）；fresh sparse22/22、dense target PASS、regression PASS；present report-only基线0.005283042/max111/diff37924/PSNR56.188884/alpha0。**边界**：输入固定speed=0.0/rect2数值，未动态接实时abs(speed)/运行期7CB0CC；本轮未额外接marker8/动态POS。
+- **p4-hud追speedometer needle动态输入路径**：sub_4D3950调sub_4D3A70(v10)前 `v10=min(abs(*(float*)(v7+1084)), *(float*)(*(DWORD*)(v7+1140)+384))`，v7=racer ptr；racer+1084=0x43C `local_velocity_forward`（sub_40E340处理+1076/1080/1084 right/up/forward局部速度；pairfinal racer1=5.73062）；+1140→spec+384速度上限（本轮未取具体值，a2=0时不作用）。gstate1435 8 racers local_velocity_forward全0→a2=0→v8=.35,angle=.35*2π=2.1991148rad与Round387 bit-exact公式符。动态链路 racer+0x43C→abs→clamp spec+384→a2→v8=a2*.00639114296+.35→angle→cos/sin→sub_4D3A70。**仅a2=0数值验证；非零角未验证(无同tick非零journal sample)**。engine `CarInstance`(lib.rs1221)有speed/vx/vz但无local_velocity_forward；`RaceState`无per-racer velocity/position；动态speed接入可先用self.car.speed(countdown0一致)，非零与retail等价待证。marker8 racer positions engine缺(仅玩家CarInstance.pos)，damage v70..v73字段来源未解。
+- **Round388最终**：lead重跑`cargo test --workspace` **5230 passed/0 failed**；formula tests7；clippy engine/assets/memory+gfx rc0；fresh sparse22/22、dense target/regression PASS（p4-next）；present report-only基线不变；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。
 
 ### Round 387 本轮增量（2026-12-20）
 
@@ -1327,7 +1334,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 387 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND387.md](HANDOFF_2026-12-20_ROUND387.md)；
+Round 388 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND388.md](HANDOFF_2026-12-20_ROUND388.md)；
+Round 387 见 [HANDOFF_2026-12-20_ROUND387.md](HANDOFF_2026-12-20_ROUND387.md)；
 Round 386 见 [HANDOFF_2026-12-20_ROUND386.md](HANDOFF_2026-12-20_ROUND386.md)；
 Round 385 见 [HANDOFF_2026-12-20_ROUND385.md](HANDOFF_2026-12-20_ROUND385.md)；
 Round 384 见 [HANDOFF_2026-12-20_ROUND384.md](HANDOFF_2026-12-20_ROUND384.md)；

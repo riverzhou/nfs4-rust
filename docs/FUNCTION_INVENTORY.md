@@ -5,18 +5,18 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 387 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**HUD公式接入扩到30条**
-> （main18 rows+mirror2+tail10）：新增panel4 rows0/166/177/188→6989/7155/7166/7177；
-> speedo bg row174→7163；damage bars8 rows180..187→7169..7176；start-light tail10
-> (bg7394,lights7395..7402,GO7403)由`tail_vertices`公式替代手写数组。formula tests6；full
-> workspace **5229 passed**；fullframe trace与R386逐字节相同SHA337a4bfb…；dense/sparse PASS；
-> present旧基线0.005283042不变。**p4-hud再解sub_4D3A70 speedo needle7164/7165 xy bit-exact**
-> （speedo bg7163+needle2=3 draws闭合；已解释main→28/221，但7164/7165公式尚未接入engine）。
-> 公式固定输入边界：rect2/3/4,a2=1030,damage fill width0,静态颜色；动态0x7CB0CC POS缩放/
-> realtime speed/damage_i未接。**p4-sky审计**HEAD5a8370b时点公式7条、snapshot main216/221等；
-> 现更新为main18 formula-backed/已解释28/221。全程离线无新抓帧/retail进程，阶段4仍partial。
-> 以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 388 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**needle公式接入engine**：
+> p4-next新增`sub_4d3a70_speedo_needles(a2=0.0)`→main rows175/176→journal7164/7165，
+> 累积**32条 formula-backed draws**=main20+mirror2+tail10；新测试生成vertices/indices逐word
+> ==snapshot/journal且6组x/y bits/color/z/rhw对照；formula tests7；full workspace **5230
+> passed**；fullframe trace同SHA337a4bfb…，dense/sparse PASS，present基线0.005283042不变。
+> **p4-hud追到speed动态输入**：a2=min(abs(racer+1084 local_velocity_forward), spec+384上限)，
+> racer+1084=0x43C由sub40E340处理+1076/1080/1084 right/up/forward；gstate1435 all0→a2=0→
+> v8=.35 angle2.1991148匹配；chain v8=a2*.00639114296+.35→angle→cos/sin→sub4D3A70。仅
+> a2=0验证；engine无local_velocity_forward/per-racer state，non-zero等价未证；marker racer
+> positions/damage v70..v73动态源仍缺。全程离线无新抓帧，阶段4仍partial。以下2026-12-18
+> 历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

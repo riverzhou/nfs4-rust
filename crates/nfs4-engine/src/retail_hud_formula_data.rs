@@ -99,6 +99,41 @@ fn sub_4d4c00_needles(a2: f32) -> Vec<[u32; 8]> {
     out
 }
 
+/// `sub_4D3A70`: BigSpeedometer needle for rect index2 at countdown speed=0.
+/// Same two-pass dark(y-1)/red(base) structure as the tachometer needle, but
+/// different rect (row175/176 journal7164/7165) and constants.
+fn sub_4d3a70_speedo_needles(a2: f32) -> Vec<[u32; 8]> {
+    let a = [1755.0f32, 3381.0f32, 2151.0f32, 3827.0f32];
+    let v11 = (a[3] - a[1]) * 0.009999999776482582f32;
+    let v12 = (a[3] - a[1]) * 0.5f32 + a[1];
+    let v13 = (a[2] - a[0]) * 0.550000011920929f32 + a[0];
+    let v8 = a2 * 0.006391142960637808f32 + 0.3499999940395355f32;
+    let v2 = v8 * 6.2831854820251465f32;
+    let c = (v2 as f64).cos() as f32;
+    let s = (v2 as f64).sin() as f32;
+    let k = 1.25f32 * 33.33333206176758f32;
+    let tip_x = v11 * k * c + v12;
+    let tip_y = v11 * k * s + v13;
+    let ratio = c / s;
+    let v10 = ((ratio * ratio + 1.0f32) as f64).sqrt() as f32;
+    let v5 = v11 * 4.0f32 * 0.5f32 / v10;
+    let v7 = 4.0f32 * v11 * 0.5f32 / v10 * (-ratio);
+    let bx1 = v12 + v5 - c * 33.33333206176758f32 * 0.5f32;
+    let by1 = v13 + v7 - s * 33.33333206176758f32 * 0.5f32;
+    let bx2 = v12 - v5 - c * 33.33333206176758f32 * 0.5f32;
+    let by2 = v13 - v7 - s * 33.33333206176758f32 * 0.5f32;
+    let base = [(tip_x, tip_y), (bx1, by1), (bx2, by2)];
+    let mut out = Vec::with_capacity(6);
+    for &(x, y) in &base {
+        out.push(raw(x, y + (-1.0f32), 0xff20_2020, 0, 0));
+    }
+    for &(x, y) in &base {
+        let darkened = y + (-1.0f32);
+        out.push(raw(x, darkened + 1.0f32, 0xffff_0000, 0, 0));
+    }
+    out
+}
+
 const BEZEL_UV_A: [(u32, u32); 16] = [
     (0x3f07_0000, 0x3f01_0000),
     (0x3f0b_0000, 0x3f01_0000),
@@ -428,6 +463,15 @@ pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
         ),
         // sub_4D3950 speedometer background, journal7163.
         174 => (sub_4d3950_speedo_bg(), 4),
+        // sub_4D3A70 speedometer needle, journal7164/7165 (speed input 0).
+        175 => {
+            let n = sub_4d3a70_speedo_needles(0.0);
+            (n[0..3].to_vec(), 3)
+        }
+        176 => {
+            let n = sub_4d3a70_speedo_needles(0.0);
+            (n[3..6].to_vec(), 3)
+        }
         // sub_4D6080 damage meter outline/fill rows, journal7169..7176.
         180..=187 => {
             let bars = sub_4d6080_damage_bars();
@@ -725,22 +769,60 @@ mod tests {
     }
 
     #[test]
+    fn speedometer_needle_rows_equal_journal_snapshot_7164_7165() {
+        // main rows175/176 = journal7164 dark /7165 red, rect2 at speed=0.
+        assert_eq!(main_data::DRAWS[175][0..5], [0, 770, 1152, 3, 3]);
+        assert_eq!(main_data::DRAWS[176][0..5], [0, 773, 1155, 3, 3]);
+        for row in 175..=176 {
+            let g = main_vertices(row).expect("speedo needle formula");
+            let d = main_data::DRAWS[row];
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            assert_eq!(
+                g.vertices,
+                &main_data::VERTS[fv..fv + nv],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &main_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
+        }
+        let dark = main_vertices(175).unwrap();
+        assert_eq!(dark.indices, [0, 1, 2]);
+        assert_eq!(
+            dark.vertices[0],
+            [0x455a6c52, 0x4504a247, 0x37800080, 0x3f7fff00, 0xff202020, 0, 0, 0]
+        );
+        assert_eq!(dark.vertices[1][0..2], [0x45625035, 0x44f571e7]);
+        assert_eq!(dark.vertices[2][0..2], [0x45616947, 0x44f42259]);
+        let red = main_vertices(176).unwrap();
+        assert_eq!(
+            red.vertices[0],
+            [0x455a6c52, 0x4504b247, 0x37800080, 0x3f7fff00, 0xffff0000, 0, 0, 0]
+        );
+        assert_eq!(red.vertices[1][0..2], [0x45625035, 0x44f591e7]);
+        assert_eq!(red.vertices[2][0..2], [0x45616947, 0x44f44259]);
+    }
+
+    #[test]
     fn formula_rows_leave_other_hud_rows_untouched() {
         assert!(main_vertices(1).is_none());
         assert!(main_vertices(167).is_none());
-        assert!(main_vertices(175).is_none());
+        assert!(main_vertices(178).is_none());
         assert!(main_vertices(179).is_none());
         assert!(main_vertices(189).is_none());
         assert!(mirror_vertices(181).is_none());
         assert!(mirror_vertices(184).is_none());
         assert_eq!(main_data::DRAW_COUNT, 221);
         assert_eq!(mirror_data::DRAW_COUNT, 184);
-        // 18 main rows now formula-backed: 5 (Round386) + 4 panels + 1 speedo + 8 bars.
+        // 20 main rows formula-backed: Round386 five + panels4 + speedo bg1
+        // + speedo needles2 + damage bars8.
         assert_eq!(
             (0..main_data::DRAW_COUNT)
                 .filter(|&r| main_vertices(r).is_some())
                 .count(),
-            18
+            20
         );
     }
 }

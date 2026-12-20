@@ -1486,6 +1486,7 @@ pub struct Engine {
     static_frd_quad_debug: Vec<nfs4_assets::track::StaticFrdQuadDebug>,
     static_frd_quad_original_indices_debug: HashMap<usize, Vec<u32>>,
     static_frd_quad_filter_debug: bool,
+    static_frd_quad_exact_debug: bool,
     static_frd_quad_logged_debug: bool,
     ghost_active: bool,
     ghost_t: f32,
@@ -1682,6 +1683,7 @@ impl Engine {
             static_frd_quad_debug: Vec::new(),
             static_frd_quad_original_indices_debug: HashMap::new(),
             static_frd_quad_filter_debug: false,
+            static_frd_quad_exact_debug: false,
             static_frd_quad_logged_debug: false,
             ghost_active: false,
             ghost_t: 0.0,
@@ -3746,6 +3748,59 @@ impl Engine {
         }
     }
 
+    /// Round554 debug-only `NFS4_FRD_QUAD_CULL_EXACT=1`: R553 p1-validated
+    /// sub_434690 formula for main view (view_idx0,mode0). Rvx rhw gives
+    /// retail transformed z=w=1/rhw; byte20 flags are reconstructed from
+    /// transformed screen/rhw against the main-view guard bands inferred from
+    /// R553 captured vertex data (x[0,w], y[h/18,17h/18], rhw<1). Runtime
+    /// threshold-pointer values in retail are 500 main /150 mirror; engine
+    /// render here is the main view and uses 500.
+    fn debug_apply_static_frd_quad_exact_main(&mut self, width: f32, height: f32) {
+        let mut cull_vertices = std::collections::HashSet::new();
+        let (mut n_front, mut n_tex, mut n_or10, mut n_zskip, mut n_common, mut n_back) =
+            (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
+        let flag_of = |p: Rvx| -> u8 {
+            if !p.rhw.is_finite() || p.rhw < 0.0 || p.rhw >= 1.0 {
+                return 16;
+            }
+            let mut f = 0u8;
+            let ylo = height / 18.0;
+            let yhi = height * 17.0 / 18.0;
+            if p.y < 0.0 || p.y < ylo { f |= 8; } else if p.y > yhi { f |= 4; }
+            if p.x < 0.0 { f |= 1; } else if p.x > width { f |= 2; }
+            f
+        };
+        for q in &self.static_frd_quad_debug {
+            let b = q.vertex_base as usize;
+            let v0 = self.rvx[b];
+            let v1 = self.rvx[b + 1];
+            let v2 = self.rvx[b + 2];
+            let v3 = self.rvx[b + 3];
+            let w1 = 1.0 / v1.rhw;
+            if !(w1 <= 500.0) { n_zskip += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } continue; }
+            let f0 = flag_of(v0); let f1 = flag_of(v1); let f2 = flag_of(v2); let f3 = flag_of(v3);
+            if (f0 & f1 & f2 & f3) != 0 { n_common += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } continue; }
+            if q.texflags & 0x8000 != 0 { n_tex += 1; continue; }
+            if ((f0 | f1 | f2 | f3) & 0x10) != 0 { n_or10 += 1; continue; }
+            let b1 = (v1.y - v0.y) * (v3.x - v0.x) < (v3.y - v0.y) * (v1.x - v0.x);
+            let b2 = (v1.y - v3.y) * (v2.x - v3.x) < (v2.y - v3.y) * (v1.x - v3.x);
+            if !b1 || !b2 { n_front += 1; continue; }
+            n_back += 1;
+            for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); }
+        }
+        for (&bi, original) in &self.static_frd_quad_original_indices_debug {
+            let filtered: Vec<u32> = original.chunks_exact(3)
+                .filter(|tri| !tri.iter().any(|v| cull_vertices.contains(v)))
+                .flatten().copied().collect();
+            if let Some(batch) = self.scene.batches.get_mut(bi) { batch.indices = filtered; }
+        }
+        if !self.static_frd_quad_logged_debug {
+            log::info!("static FRD quad EXACT main: {} quads emit_front={} emit_tex8000={} emit_or10={} skip_common={} skip_back={} zskip={} culled_polys={}",
+                self.static_frd_quad_debug.len(), n_front, n_tex, n_or10, n_common, n_back, n_zskip, cull_vertices.len()/4);
+            self.static_frd_quad_logged_debug = true;
+        }
+    }
+
     /// Round550 debug-only `NFS4_FRD_QUAD_BACKFACE_CULL=1`: conservative
     /// main-view (view_idx=0, mode=0) version of retail sub_434690 for raw
     /// static FRD quads. raw texflags 0x8000 bypasses winding; any vertex that
@@ -3756,6 +3811,10 @@ impl Engine {
     /// validation target, so this is diagnostic-only (default off).
     fn debug_apply_static_frd_quad_backface_filter(&mut self, width: f32, height: f32) {
         if !self.static_frd_quad_filter_debug || self.static_frd_quad_debug.is_empty() {
+            return;
+        }
+        if self.static_frd_quad_exact_debug {
+            self.debug_apply_static_frd_quad_exact_main(width, height);
             return;
         }
         let mut cull_vertices = std::collections::HashSet::new();
@@ -6938,8 +6997,12 @@ impl Engine {
         let static_quad_filter = std::env::var("NFS4_FRD_QUAD_BACKFACE_CULL")
             .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
             .unwrap_or(false);
+        let static_quad_exact = std::env::var("NFS4_FRD_QUAD_CULL_EXACT")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
         self.static_frd_quad_debug = assets.mesh.static_frd_quads.clone();
-        self.static_frd_quad_filter_debug = static_quad_filter;
+        self.static_frd_quad_filter_debug = static_quad_filter || static_quad_exact;
+        self.static_frd_quad_exact_debug = static_quad_exact;
         if static_quad_filter && !self.static_frd_quad_debug.is_empty() {
             let mut owners = std::collections::HashSet::new();
             for q in &self.static_frd_quad_debug {

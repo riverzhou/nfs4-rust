@@ -355,11 +355,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
-   4K PNG report-only engine MAE1.430664；Round381差异仅rival counts；Round383 main lens flare10
-   raw drawlist补齐；**Round384 tracked negative：p448 14条全为0面积退化tri/6顶点同值/VS纯
-   pass-through/无geom tess，根本不产生fragment，不能再假设native展开可见光晕**；HUD scaled
-   POS rect表0x7CB0CC来源接通；13个既有RDC离线全verify但均非journal同state；无新抓帧，阶段4
-   仍partial）。
+   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative/0面积0fragment
+   无native展开；Round385 HUD builders：sub4D4490/sub4D4C00/sub4D5B60 7draws 400/400u32 words
+   bit-exact→main已解释26/221；sub4D0D20起跑灯tail8draws全bit-exact；旧draw_lens_flare在HILLS
+   cloud_bright180>100不active；journal7403 red glow path tracked positive匹配retail draw537。
+   全程离线无新抓帧，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -654,6 +654,18 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 385 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程，无源码改动**。HUD builders大推进：
+- **p4-next：sub_4D4490/sub_4D4C00/sub_4D5B60 共7 draws 400/400 u32 words bit-exact**：
+  - sub_4D4490 p1caller0x4D466A/4684/469E drawquad@16 →journal main **7158,7159,7160** rect3 tach cluster tex219。rect3 `[y0,x0,y1,x1]=[1435,3480,1755,3839]`，常量4.5/57/66/10/18/2：7158 `(3480,1435),(3839,1435),(3839,1755),(3480,1755)`；7159 x=3480+4.5*57=3736.5,y=1435+4.5*66=1732,w=4.5*10=45,h=4.5*18=81→(3736.5,1732)..(3781.5,1813)；7160 x1=3736.5+2*45=3826.5→(3781.5,1732)..(3826.5,1813)。UV/白color/z/rhw来自global Rvx，0 mismatch。
+  - sub_4D4C00（由4D46B0调用）p1caller0x4D4E0E/4E6E drawtri@12 →journal main**7161,7162** rect3 pointer triangles（非4D3A70直接）：v11=(3839-3480)/81=4.4320988655,center=(3659.5,1595.0)；v8=1030*8.547008474e-5+0.349999994=0.4380341768，angle=v8*2π=2.7522499561,cos=-0.92515874,sin=0.37958038；严格f32得三点(3521.111572,1651.778931),(3675.354492,1598.076416),(3668.625,1581.674805)；7161全部y−1/color0xff202020，7162 y+0/0xffff0000；a2=1030.0由输出精确反推，上游racer/state字段未追。
+  - sub_4D5B60 p1caller0x4D5E9F args4/0x5BB5DC、0x4D606B args1=0x5BB7DC drawquadmesh@12 →mirror-tail **7392,7393** bezel tex219：rect4 `[y0,x0,y1,x1]=[14,1380,310,2244]`，dword853A98=3840,853A9C=2160；常量.0078125,.00625,.00625,2.0,4.5,4.5；v10=30,v11=13.5000002,v6=1350,v7=0,v8=928,v9=328（浮点→int round-to-nearest-even 928.5→928,327.5000004→328）；两group16vertices x∈{1350,1380,2248,2278},y∈{0,13.5,314.5,328}；full-memory0x5BB5DC/0x5BB7DC16+16vertices与journal7392/7393全words一致；uniq indices0..15。主HUD新增5/221→**已解释26/221 main draws**(+7158–7162)，另2条mirror-tail。
+- **p4-hud：sub_4D0D20起跑灯8draws tail7395..7402全bit-exact**：p1caller0x4D0E19/0x4D0EC7各count640=4call/frame×160countdown帧，arg0=2,arg1=0x5BA434/0x5BA4F4；每call造2个6-source-vertex Rvx数组(白组0x5BA434,色组0x5BA4F4)，dword9E7FD0(2,&array,&unk5BA5B4)drawquadmesh；index buffer unk5BA5B4(exe .data)=[0,1,2,3,1,4,5,2]→8顶点/2quads。x0=1008,1224,1440,1656(+216),y0=648,W=108,H=216；flt7CB088=4.5,7CB08C=4.5,flt5997B3=48,7B7=.5→v5=108,v6=216,v7=a2*4.5(a2=224/272/320/368),v8=a3*4.5(a3=144)。source uv/color是.data初值：first u0/.1171875,v.703125/.94921875白；second u.12890625/.24609375,a1色(前3列f0000红,末列ff00ff00绿;dword5BA504[8*i]=a1 i<6)。**8/8 draws×8output vertices(x,y,UV) bit-exact，颜色逐位同，index重排后journal v4-7来自src1/4/5/2**。tail startlights8draws非main221，main已解释仍26/221。
+- **p4-sky：旧Engine::draw_lens_flare在countdown HILLS target不active**：config.dat lensflare=1但旧函数自身`if env.cloud_bright>100 { return Ok(()) }`；HILLS TR.INI:20 `cloudBright=180`→early return于4个旧glow quads前。trace差仅Round383新增10main+mirror4共14条(1,0,1,2,fog1)，没有额外4个depthtest0旧glow quad→无需移除，无源码改动。
+- **p4-shader：journal7403 red glow path tracked positive**：RDC draw537=journal7403最后一条，pipeline538 1×MSAA depthTest0/write0 ALWAYS/no bias，blend color SRC_ALPHA/ONE ADD,alpha ZERO/ONE；engine overlay_key blend2匹配有效pipeline；RDC vertices1866..2190×612..936（journal local1386..1710+ox480）同4 corners+[012][023]；UV0/1,z0x37800080,rhw0x3f7fff00,color0xA0FF0000,spec0同；engine trace最大几何差2.29e-5px（f32打印舍入）。**texture=slot21 glw3 32×32（不是slot16）** image1163；engine handle227 FNV1a64=2287f069c1873ba5=journal slot21；slot16是lens flare glw0。state journal91 key4=0,key10=2,key104=1,key106=1,key13=0,key21=0；push flags4/alphaTestFunc8/ref0；engine trace depth_test0,depth_write1raw,alpha_blend1,blend_mode2,cull0,fog0,alpha0,zfunc3；depthtest off write无效/alpha_func0 flags bit1 off无效，像素等价。顺序最后startlight base+8lamps+glow(draw693),随后overlay composite。bbox324² vs engine MAE0.06343,exact93.84%,**core100×100 MAE0.000逐像素相同**,core200 MAE0.0031,center(2028,774)两边[183,0,0],(2000,800)都[114,0,0]→匹配正确不删。
+- **Round385最终**：无源码/测试改动，前轮workspace5223 passed、dense target/regression/PASS/present旧基线0.005283042保持不变。inventory5618 verified+751 oos+0 untouched，purepartial0；阶段4仍partial，阶段5关闭。
 
 ### Round 384 本轮增量（2026-12-20）
 
@@ -1268,7 +1280,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 384 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND384.md](HANDOFF_2026-12-20_ROUND384.md)；
+Round 385 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND385.md](HANDOFF_2026-12-20_ROUND385.md)；
+Round 384 见 [HANDOFF_2026-12-20_ROUND384.md](HANDOFF_2026-12-20_ROUND384.md)；
 Round 383 见 [HANDOFF_2026-12-20_ROUND383.md](HANDOFF_2026-12-20_ROUND383.md)；
 Round 382 见 [HANDOFF_2026-12-20_ROUND382.md](HANDOFF_2026-12-20_ROUND382.md)；
 Round 381 见 [HANDOFF_2026-12-20_ROUND381.md](HANDOFF_2026-12-20_ROUND381.md)；

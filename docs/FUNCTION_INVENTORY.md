@@ -5,18 +5,16 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 384 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮仅离线文档/证据，无源码改动、
-> 无新抓帧。**p4-next+p4-shader独立确认lens flare tracked negative**：p448 topology
-> TRIANGLE_LIST/FILL/仅VS+FS，无geom/tess；14条draw×6顶点xyz/rhw/color完全相同只UV不同→任意
-> 三角面积严格0px²、0 fragment；retail VS纯pass-through不读screenSize/UV改xy/不写PointSize；
-> vulkana 0x10017B90/DD0/EBA/F40只是日志probe；中心±64 MAE0.1206且多中心0.000→原文假设
-> “retail把退化点展开成可见sprite”纠正为negative。Round383 raw表是正确draw/state parity，
-> 不应编造可见公式。**HUD**：sub_4CEED0 rect=scaled POS表0x7CB0CC+160a1+32a2
-> [y0,x0,y1,x1]，speedo/damage rect来源接通；4D3A70两遍指针三角颜色对上但angle未反推。
-> **p4-sky离线13个已保存RDC**全verify PASS，全536draws/nonrival4604(非4645)，无任何同state
-> capture；最佳rival L1 capture_env_r3=374但nonrival缺41(HUD537/538+p4475)。present未变。
-> 以下2026-12-18分项增补为历史记录，最终数字以本段和`summary`为准。
+> **2026-12-20 Round 385 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；全程离线、无源码改动。**HUD builders
+> 大推进**：p4-next反推sub_4D4490/sub_4D4C00/sub_4D5B60 → journal main7158–7160 rect3 tach
+> cluster、7161–7162 pointer triangle(a2=1030)、mirror7392–7393 bezel，共7 draws **400/400 u32
+> words bit-exact**；main已解释从21→**26/221**(7158–7162新增5)。p4-hud sub_4D0D20起跑灯tail
+> draws7395–7402（8draws×8 output verts x/y/UV bit-exact，colors/index重排也同），属tail非
+> main221。p4-sky：旧draw_lens_flare在HILLS target不active（cloud_bright>100，HILLS
+> cloudBright=180→early return），无额外旧glow quad；p4-shader：journal7403 red glow path
+> tracked positive，与retail draw537匹配（pipeline538/slot21 glw3/colorA0FF0000/bbox同，
+> core100 MAE0.000）。无新抓帧/retail进程。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

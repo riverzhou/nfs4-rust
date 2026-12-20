@@ -43,8 +43,8 @@ maxGoalRounds=130，revision2，active/armed。**全程离线，无新抓帧、�
   49有效push record，实际7 pipelines。共同缺41 nonrival tris=p447少5+缺HUD pipeline537
   (34tris)+538(2);其它nonrival pipeline tris与true1455同(207:1008,208:106,448:28,551:2)。
 - 与journal：**无任何一帧counts全等**；13/13 sync_memory tick559/start512但counts不同，
-  tick非同步键。最佳rival L1 **capture_env_r3** main[357,467,518,548,533,490,640]
-  (L1=212)+206[199,243,274,266,239,182,297](L1=162)=L1 374,total9859,nonrival4604；
+  tick非同步键。最佳rival L1 **capture_env_r3** `main[357,467,518,548,533,490,640]`
+  (L1=212) + 206`[199,243,274,266,239,182,297]` (L1=162)=L1 374,total9859,nonrival4604；
   次优tick559_menu5.5_run L1=480，capture_menu5.5_r4=576。旧真1455 L1=752、
   1493=801但nonrival4645完整；没有fully-synchronized capture。原RDC未覆盖、未改源码。
 

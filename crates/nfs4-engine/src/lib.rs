@@ -1458,6 +1458,8 @@ pub struct Engine {
     clock_frozen: bool,
     /// Debug-only captured-state full simulation freeze (default false).
     captured_freeze: bool,
+    /// Debug-only captured-camera high precision rival206 inputs: (pos, RUF, local pivot).
+    debug_captured_proj: Option<Vec<([f64;3], [[f64;3];3], [f64;3])>>,
     time_alpha: u8,
     ghost_keys: Vec<nfs4_assets::savedata::GhostKey>,
     ghost_vroad: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
@@ -1645,6 +1647,7 @@ impl Engine {
             car_dy: 0.0,
             clock_frozen: false,
             captured_freeze: false,
+            debug_captured_proj: None,
             time_alpha: 255,
             ghost_keys: Vec::new(),
             ghost_vroad: Vec::new(),
@@ -2246,15 +2249,29 @@ impl Engine {
                 if ri < rivals_len {
                     rvx206.reserve(r.mesh206.vertices.len());
                     for v in &r.mesh206.vertices {
-                        let clip = *vp * model * v.position.extend(1.0);
-                        rvx206.push(Rvx::from_clip(
-                            clip,
-                            lw,
-                            lh,
-                            v.color,
-                            v.uv[0],
-                            v.uv[1],
-                        ));
+                        if let Some(pd) = self.debug_captured_proj.as_ref().and_then(|d| d.get(ri)) {
+                            // Round480 debug-only: rebuild the captured rival206 vertex using retail
+                            // double-accumulated dot -> single f32 stores, never the f32 glam VP chain.
+                            let (pos, m, lp) = pd;
+                            let cam = [-79.84041595458984f64, 8.642099380493164, 64.26412963867188];
+                            let cr = [-0.5862345099449158f64, 3.725290298461914e-7, -0.8100292682647705];
+                            let cu = [0.1021728515625f64, 0.991973876953125, -0.073944091796875];
+                            let cf = [0.8035888671875f64, -0.12615966796875, -0.581573486328125];
+                            let l = [v.position.x as f64, v.position.y as f64, v.position.z as f64];
+                            let mut world = [0.0f64; 3];
+                            for a in 0..3 { world[a] = pos[a] + m[0][a] * lp[0] + m[1][a] * lp[1] + m[2][a] * lp[2] + m[0][a] * l[0] + m[1][a] * l[1] + m[2][a] * l[2] - cam[a]; }
+                            let dot = |c: &[f64;3]| -> f32 { let mut s=0.0f64; for a in 0..3 { s += world[a] * c[a]; } s as f32 };
+                            let v13=dot(&cr); let v14=dot(&cu); let v15=dot(&cf);
+                            let rhw=(1.0f64 / v15 as f64) as f32;
+                            let f=361.70648193359375f64;
+                            let x=((f)*(rhw as f64)*(v13 as f64)+480.0f64) as f32;
+                            let y=(255.0f64-(f)*(rhw as f64)*(v14 as f64)) as f32;
+                            let z=((1.0f32-rhw) as f64 + ((rhw*0.2f32) as f64)) as f32;
+                            rvx206.push(Rvx{x,y,z,rhw,color:v.color,specular:0,u:v.uv[0],v:v.uv[1]});
+                        } else {
+                            let clip = *vp * model * v.position.extend(1.0);
+                            rvx206.push(Rvx::from_clip(clip, lw, lh, v.color, v.uv[0], v.uv[1]));
+                        }
                     }
                 }
                 apply_scene_draw_common(&mut self.thrash);
@@ -11389,6 +11406,7 @@ impl Engine {
             if let Some(b) = bases.first() { car.yaw = b[2][0].atan2(b[2][2]); }
         }
         let n = self.rivals.len();
+        let mut debug_proj_data: Vec<([f64;3], [[f64;3];3], [f64;3])> = Vec::new();
         for (i, r) in self.rivals.iter_mut().enumerate().take(7) {
             if let Some(p) = racers.get(i + 1) {
                 let c0 = glam::Vec3::from_array(bases.get(i + 1).map(|b| b[0]).unwrap_or([1.,0.,0.]));
@@ -11402,10 +11420,12 @@ impl Engine {
                 let old_model_for_spawn = [3usize,4,2,1,0,0,4];
                 let pmode = std::env::var("NFS4_CAPTURED_PIVOT_MODE").unwrap_or_default();
                 let mut mesh_origin = glam::Vec3::from_array(*p);
+                let mut used_lp = [0.0f32;3];
                 let solved_pivots = [[-0.00253470f32,-0.07471182,0.03862994],[0.000004,-0.10879512,-0.33180866],[-0.00001673,-0.05086606,-0.03382],[0.0000043,-0.03250853,-0.00624739],[0.00000152,0.02631672,-0.21270876],[0.00001158,0.02560993,-0.21305942],[-0.00000010,-0.10881806,-0.33126987]];
                 let solved2_pivots = [[-0.00253735f32,-0.07471381,0.03862794],[-0.000000199,-0.108787785,-0.331275195],[-0.000012049,-0.05086562,-0.033819977],[0.000003747,-0.032491746,-0.006236035],[-0.000000486,0.026322295,-0.212708401],[0.000007795,0.026338606,-0.212977616],[-0.000000135,-0.108811238,-0.331269081]];
                 if pmode == "solved2" || pmode == "solved" || pmode == "all" || (pmode == "p911" && i == 0) {
                     let lp = if pmode == "solved2" { solved2_pivots[i % 7] } else if pmode == "solved" { solved_pivots[i % 7] } else { pivots[old_model_for_spawn[i % 7]] };
+                    used_lp = lp;
                     if std::env::var("NFS4_CAPTURED_PIVOT_F64").is_ok() {
                         let (c0a, c1a, c2a) = (c0.to_array(), c1.to_array(), c2.to_array());
                         let mut mo = [0.0f32; 3];
@@ -11417,8 +11437,15 @@ impl Engine {
                 }
                 r.debug_model = Some(glam::Mat4::from_translation(mesh_origin)
                     * glam::Mat4::from_mat3(glam::Mat3::from_cols(c0, c1, c2)));
+                if std::env::var("NFS4_CAPTURED_F64_PROJ").is_ok() {
+                    let m = bases.get(i + 1).unwrap_or(&[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]]);
+                    let mut mm = [[0.0f64;3];3];
+                    for a in 0..3 { for b in 0..3 { mm[a][b] = m[a][b] as f64; } }
+                    debug_proj_data.push(([p[0] as f64, p[1] as f64, p[2] as f64], mm, [used_lp[0] as f64, used_lp[1] as f64, used_lp[2] as f64]));
+                }
             }
         }
+        self.debug_captured_proj = if debug_proj_data.is_empty() { None } else { Some(debug_proj_data) };
         self.set_clock_frozen(true);
         log::warn!("DEBUG captured-state overlay applied: {} racer centres, captured raw bases ({} available)", racers.len(), bases.len());
     }

@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 重算 **5618 verified / 0 untouched / 751 out_of_scope**；Round433-436 upper+lower mirror sky30rows纯Rust engine接入,全字段raw exact,workspace5239,dense/sparse PASS,formula267; **Round437 pano builder sub4CB810 Unicorn完整执行dump16queue records(white/spec0/uv0)；journal pano UV分数/spec garbage≠queue，pano特定draw/UV路径未解→rows32..41仍snapshot**；阶段4仍partial。
+5. **P2-ledger**：function_inventory 重算 **5618 verified / 0 untouched / 751 out_of_scope**；upper+lower sky30rows及pano边界rows32,33,40,41已纯Rust engine接入全字段raw exact；**R438 pano header UV seeds=[0,0,1,0,1,1,0,1],R439 edges4rows公式接入;rows34..39仍snapshot因spec非零garbage**；workspace5240 tests,dense target/regression+sparse22/22 PASS；mirror formula40,total271；阶段4仍partial。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2171,3 +2171,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 437 本轮增量（2026-12-20）
 
 离线无新抓帧/无源码改动。p4-hud/p4-next：Unicorn FPCW027F完整pano sub4CB810 return EAX0xf;pano不走sub4CA190而sub510B60(&v85,192)bump分配16条0xC0 records base0x2acce80+i*0xc0;hook4cbbf1确认v0ptr=rec+0x40;dump pano_records.bin/pano_queue_vectors.json（文件起点0x2acce40,vertex在rec*0xc0+0x80）。每rec4顶点order v0 top-left,v1 top-right,v2 bottom-right,v3 bottom-left;全16rec×4 colorffffffff,spec0,u=v0。映射row32=rec4 clip(x>2245)nv6(count2),row33=rec4另一poly nv3,row34..39=rec5..10,row40=rec11 nx3,row41=rec11 clip(xmin)nv6;rec0-3/12-15全out。**pano attrs不同**：journal rows32/33/40/41 colorwhite spec0 UV非0分数(row32(1,1),(.7697,.7697),(.6803,0)...;row40(.4999,.4999),(0,0),(.5579,0)...);rows34..39 UV canonical但spec非零garbage(fff0f000,712a3200,19cb00等)；queue全white/spec0/uv0→pano最终UV/spec来自pano特定draw/UV路径，不能套通用sub456C00 attrs；spec garbage不应硬造。pano world seed/step纯公式未推；rows32..41仍snapshot总formula267；5239 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round437/p4_hud/REPORT.md,pano_builder_result.json,pano_queue_vectors.json;p4_rival/REPORT.md,unicorn_pano_full_queue.py/log,pano_heap_0x2acc000_0x8000.bin。
+
+
+### Round 438-439 本轮增量（2026-12-20）
+
+离线无新抓帧。p4-next R438实际Unicorn direct sub456C00 pano16有效calls输出全white/spec0/uv0，对journal 0/16完整row匹配。p4-hud发现pano fractional UV来自record header+0x20..0x3c 8floats=[0,0,1,0,1,1,0,1]4顶点UV seeds(全16rec同,从off5B036C拷)，vertex自身uv=0未用；用R424 prev-first pure clipper/header UV：rec4 tri(0,1,2)→row32nv6;tri(0,2,3)→row33nv3;rec11 tri(0,1,2)→row40nv3;tri(0,2,3)→row41nv6；全字段raw exact。rows34..39 inside geometry/color/UV exact但spec非零garbage(19/42)不可从queue生成→留snapshot。R439 p4-next改retail_hud_formula_data.rs新增sky_pano_edges_draw rows32,33,40,41：用R437pano queue rec4/rec11 raw geometry x/y/z/rhw bits(colorffffffff,spec0;中间geometry常量非pose推导pano world公式)，header UV seeds，SkyV/sky_clip；mirror_vertices返回4行。new test mirror_sky_pano_edges_rows32_33_40_41_match_journal_full_raw_u32 PASS;targeted mirror_sky3 tests PASS;workspace5240passed;dense target/regression PASS;sparse22/22 PASS;mirror formula rows36→40;总formula267→271。pano rows34..39仍snapshot;reflected scene136等未解;阶段4partial。

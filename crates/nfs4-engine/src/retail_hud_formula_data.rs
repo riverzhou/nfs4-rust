@@ -1790,6 +1790,20 @@ fn sky_lower_draw(row:usize)->Option<FormulaDraw>{
     let verts=vec![packed[0],packed[1],packed[2],packed[0],packed[2],packed[3]];
     Some(FormulaDraw{indices:(0..6u32).collect(),vertices:verts})
 }
+fn sky_pano_edges_draw(row:usize)->Option<FormulaDraw>{
+    // Pano queue record raw geometry x/y/z/rhw/color (Unicorn builder oracle).
+    // Pano vertex u/v bytes are zero; actual UV seeds live in record header +0x20.
+    let rec4=[[0x4511b6f3u32,0x42a0f9aa,0x4498999a,0x3a56bb37],[0x4509c621,0x42a0f9a2,0x44989999,0x3a56bb39],[0x450aa382,0x432a2281,0x4493655a,0x3a5e5015],[0x4512c743,0x432a2284,0x4493655c,0x3a5e5012]];
+    let rec11=[[0x44b55c2b,0x42a0f975,0x4498998f,0x3a56bb47],[0x44a57a85,0x42a0f96e,0x4498998e,0x3a56bb48],[0x44a35268,0x432a226c,0x4493654f,0x3a5e5026],[0x44b399ed,0x432a226f,0x44936550,0x3a5e5024]];
+    let (rec,tri,count,rot)=match row{32=>(&rec4,0u8,2u32,1u8),33=>(&rec4,1,1,0),40=>(&rec11,0,1,0),41=>(&rec11,1,2,1),_=>return None};
+    let uv=[0u32,0,0x3f800000,0,0x3f800000,0x3f800000,0,0x3f800000];
+    let raw:Vec<[u32;8]>=(0..4).map(|k|[rec[k][0],rec[k][1],rec[k][2],rec[k][3],0xffffffff,0,uv[2*k],uv[2*k+1]]).collect();
+    let sel=if tri==0{vec![raw[0],raw[1],raw[2]]}else{vec![raw[0],raw[2],raw[3]]};
+    let poly:Vec<SkyV>=sel.iter().map(|v|sky_v(v)).collect();let poly=sky_clip(poly);if poly.len()<3{return None;}
+    let n=poly.len();let packed:Vec<[u32;8]>=(0..n).map(|k|sky_pack(&poly[(k+n-rot as usize)%n])).collect();
+    if count==1{return Some(FormulaDraw{indices:(0..3u32).collect(),vertices:packed});}
+    let verts=vec![packed[0],packed[1],packed[2],packed[0],packed[2],packed[3]];Some(FormulaDraw{indices:(0..6u32).collect(),vertices:verts})
+}
 fn sky_upper_draw(row:usize)->Option<FormulaDraw>{
     if !(1..=15).contains(&row){return None;}
     let (bot,top)=sky_raw_arrays(0x44a16b74,0xc10a460a);
@@ -1820,6 +1834,7 @@ fn sky_upper_draw(row:usize)->Option<FormulaDraw>{
 
 pub fn mirror_vertices(row: usize) -> Option<FormulaDraw> {
     if let Some(g) = sky_upper_draw(row) { return Some(g); }
+    if let Some(g) = sky_pano_edges_draw(row) { return Some(g); }
     if let Some(g) = sky_lower_draw(row) { return Some(g); }
     if let Some(vertices) = mirror_lens_flare_sprites(row) {
         return Some(FormulaDraw {
@@ -2471,18 +2486,29 @@ mod tests {
                 .count(),
             221
         );
-        // Mirror formula rows: upper+lower sky 30 + 4 lens-flare templates + 2 bezels.
+        // Mirror formula rows: upper+lower sky 30 + pano edges 4 + 4 lens-flare + 2 bezels.
         assert_eq!(
             (0..mirror_data::DRAW_COUNT)
                 .filter(|&r| mirror_vertices(r).is_some())
                 .count(),
-            36
+            40
         );
     }
     #[test]
     fn mirror_sky_lower_rows17_to_31_match_journal_full_raw_u32() {
         for row in 17..=31 {
             let g = mirror_vertices(row).expect("lower sky formula row");
+            let d = mirror_data::DRAWS[row];
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            assert_eq!(g.vertices, &mirror_data::VERTS[fv..fv + nv], "vertices row {row}");
+            assert_eq!(g.indices, &mirror_data::INDICES[fi..fi + ni], "indices row {row}");
+        }
+    }
+
+    #[test]
+    fn mirror_sky_pano_edges_rows32_33_40_41_match_journal_full_raw_u32() {
+        for row in [32usize,33,40,41] {
+            let g = mirror_vertices(row).expect("pano edge formula row");
             let d = mirror_data::DRAWS[row];
             let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
             assert_eq!(g.vertices, &mirror_data::VERTS[fv..fv + nv], "vertices row {row}");

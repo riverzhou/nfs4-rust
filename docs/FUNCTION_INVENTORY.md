@@ -5,23 +5,22 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 406 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**用户批准第二次单run(pid21336)
-> 成功读完mirror view context**：0x828FE8..+0x120 raw；view_index1 all64，pos[-79.840416,
-> 8.6420994,64.2641296],right[.58623451,-3.725e-7,.81002927],up[.10217285,.99197388,
-> -.07394409],forward[-.80358887,.12615967,.58157349],view_rotation=transpose,translation=
-> -basis@pos max5e-6；相对main right_m=-right_main,up同,fwd=-fwd_main,pos同→proper180°about
-> up det+.9998。p1在sub510E30 stack0x19d390..c0读mirror focal **-325.91259765625 bitsc3a2f4d0**
-> = -1446.8259277*865/3840；main±1446.8259277 bits44b4da6e。p4-hud公式: F负，x=1812.5+
-> F*v13/v15,y=104+F*v14/v15,rhw=1/v15（**有效CY104非viewport center162.5，同号F**）；
-> v13=right·d,v14=up·d,v15=forward·d,d=fh*1200+right*(lat/r2)+(0,yw-pos_y,0)。pano28
-> lattice mean.000237/max.000581px,rhw1.29e-9;upper14/lower14 mean.000214/max.000566px,
-> rhw1.31e-9→f32 rounding级。p4-next真pose/focal/CY104原型upper mean.000166/max.000552px,
-> lower mean.000224/max.001145px,rhw1.44e-9；仍f64非raw exact且必须用R406 fan topology
-> (R404 per-tri UV错)。**R406 topology全映射**：mirror182rows=92 drawquad 4v6i+50
-> drawtrifan count2→flatten[v0,v1,v2,v0,v2,v3]6v6i+36 count1→3v3i+4 drawtri3v。仍未接入
-> engine;总formula237；workspace5237 tests；present基线0.005283042。全程无新代码改动；
-> 阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 407 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
+> **mirror投影公式/中心确认、找到sub_4CA9F0精确顺序**：用live rotation+pano raw24反解FX
+> −325.91259765625→CXmean1812.49998(±4e-4),CYmean103.999985(±2e-4)→CX1812.5,CY104.0；
+> x/y都用same negative focal(flt5B0950=flt5B0954=-325.9126)，main则+h/−v。sub_4CA9F0：
+> v13/v15/v14=a4 dot ctxrot columns(f[15..23]); v19=(float)(1/v15); v6=double(flt5B0950)*
+> v19; v7=double(flt5B0954)*v19*v14; x=(float)(v6*v13+flt680F98); y=(float)(v7+flt680F9C);
+> rhw=v19,z=v15。真实pose+basis闭合d公式mean2.37e-4/max5.81e-4px,rhw1.3e-9；bits仍差x
+> 1–4ULP,y/rhw最多~30ULP(例xobs4509da42 vs4509da41,y42a0f9a2 vs42a0f994,rhw3a56bb39 vs
+> 3a56bb32)。原因不在投影块，而上游sub_4CB1B0/sub_4CA730等用x87 FLD/FMUL/FSUB extended
+> 构造a4 world vectors；要0ULP需逐指令复现x87 builder。clip完整Sutherland-Hodgman未实现，
+> upper/lower只验unclipped corners；spec upper/lower全0,pano spec非canonical garbage
+> (0xffffff00等同位置duplicates有0有garbage)像uninitialized不宜确定性生成；UV clipped边
+> 插值未重推。p4-next无任何可诚实逐word全等组→未接入mirror sky，总formula237；5237 passed；
+> present基线0.005283042；全程离线无新抓帧，阶段4仍partial。以下2026-12-18历史增补，最终以
+> 本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

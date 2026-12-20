@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 492 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。captured parts Candidate C整合为debug自动默认(显式parts env优先，无overlay仍旧)，无手工parts env验证P327 main7合并counts exact11175/gate6610。P327仍FAIL/overall PARTIAL_NOT_READY;P328 numericPASS/P448full。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 493 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。P327最终残差分类：v4only70=66HUD glyph+4mainaux(draw455 ri1 BMW5/tid286配对)；engineonly3315=3311旧HUD snapshot surplus≈2.1×v4HUD+4main；matche dcolor mismatch202(1.02%)/UV145(132>0.01)真实材质/glyph差;rhw6769/z8683系统。需same-run captured HUD state替换旧快照→blocked gap。gate PARTIAL_NOT_READY。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

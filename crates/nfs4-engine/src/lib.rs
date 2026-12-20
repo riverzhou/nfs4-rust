@@ -2264,9 +2264,13 @@ impl Engine {
                                 let wa = pos[a] + m[0][a] * lp[0] + m[1][a] * lp[1] + m[2][a] * lp[2] + m[0][a] * l[0] + m[1][a] * l[1] + m[2][a] * l[2];
                                 world[a] = if world32 { (wa as f32) as f64 } else { wa } - cam[a];
                             }
-                            let dot = |c: &[f64;3]| -> f32 { let mut s=0.0f64; for a in 0..3 { s += world[a] * c[a]; } s as f32 };
-                            let v13=dot(&cr); let v14=dot(&cu); let v15=dot(&cf);
-                            let rhw=(1.0f64 / v15 as f64) as f32;
+                            let dotmode = std::env::var("NFS4_CAPTURED_F64_DOT_MODE").unwrap_or_default();
+                            let dot64 = |c: &[f64;3]| -> f64 {
+                                let p0=world[0]*c[0]; let p1=world[1]*c[1]; let p2=world[2]*c[2];
+                                if dotmode == "right" { p0 + (p1 + p2) } else if dotmode == "pair01" { (p0+p1)+p2 } else { ((0.0+p0)+p1)+p2 }
+                            };
+                            let v13=dot64(&cr) as f32; let v14=dot64(&cu) as f32; let v15=dot64(&cf) as f32;
+                            let rhw=if dotmode == "rawv15" { (1.0f64 / dot64(&cf)) as f32 } else if dotmode == "right" || dotmode == "pair01" { (1.0f64 / v15 as f64) as f32 } else { (1.0f64 / v15 as f64) as f32 };
                             let f=361.70648193359375f64;
                             let x=((f)*(rhw as f64)*(v13 as f64)+480.0f64) as f32;
                             let y=(255.0f64-(f)*(rhw as f64)*(v14 as f64)) as f32;

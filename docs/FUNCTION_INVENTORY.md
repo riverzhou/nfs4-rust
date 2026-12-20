@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 482 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。R481 P327v4only342 dims32²170/64²87/128²51/256²28/8²6;sampler158 REPEAT176=51.5%主HUD小纹理,256²仅28;engine额外5815=main295额外3587+其它2228(HUD glyph/panel多tri/LOD)。R482 debug solved3全数组mean-Newton pivots+可选F64_WORLD32实跑：solved3+F64world64最佳rhw3532/5463=64.65%(旧2108),z公式5334/5463=97.64%(旧4702),draw5 z906/906全,pos多数e−9/max2.38e−7;WORLD32降rhw2883不采用;solved3+f32 zam0因路径不同。counts7/7exact保持;未raw PASS。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 483 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。最佳组合P327：S400matched6347/6680=95.013%,v4only333;matched19041v color98.923%/uv99.207%/rhw64.45%/spec64.608%/z0,gcolor99.097%。P328 dotmode无改善baseline3532rhw/5334z最佳;残余1931 rhw±1ULP，mean误差rhw1.148e−9 max2.235e−8,z mean1.407e−9 max5.96e−8,NDC max2.53e−7→低于gate阈值约1000×，不是gate blocker只差rawbit/无v4gate。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

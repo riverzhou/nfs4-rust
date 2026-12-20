@@ -1477,6 +1477,12 @@ pub struct Engine {
     /// VRoad reference points, used to locate the camera's slice for TR.INI fog.
     vroad_pts: Vec<glam::Vec3>,
     road_visible_window_debug: Option<RoadVisibleWindowDebug>,
+    /// Round543 debug-only provenance for FRD global kind-1 horizon polygons
+    /// plus the unfiltered indices of batches that contain them.
+    global_horizon_polys_debug: Vec<nfs4_assets::track::GlobalHorizonPolyDebug>,
+    global_horizon_original_indices_debug: HashMap<usize, Vec<u32>>,
+    global_horizon_front_filter_debug: bool,
+    global_horizon_front_logged_debug: bool,
     ghost_active: bool,
     ghost_t: f32,
     reverb_active: bool,
@@ -1665,6 +1671,10 @@ impl Engine {
             ghost_vroad: Vec::new(),
             vroad_pts: Vec::new(),
             road_visible_window_debug: None,
+            global_horizon_polys_debug: Vec::new(),
+            global_horizon_original_indices_debug: HashMap::new(),
+            global_horizon_front_filter_debug: false,
+            global_horizon_front_logged_debug: false,
             ghost_active: false,
             ghost_t: 0.0,
             reverb_active: false,
@@ -3648,6 +3658,80 @@ impl Engine {
         }
     }
 
+    /// Debug-only `NFS4_GLOBAL_HORIZON_FRONT_FILTER=1`: for FRD global
+    /// kind-1 horizon polygons only, cull a whole polygon when every
+    /// retail-oriented effective child triangle has signed screen area <= 0.
+    /// Runs after the final camera projection (self.rvx screen vertices) and
+    /// before CPU clipping; the original batch indices are kept separately so
+    /// each frame is re-evaluated from the unfiltered polygon set.
+    fn debug_apply_global_horizon_front_filter(&mut self) {
+        if !self.global_horizon_front_filter_debug || self.global_horizon_polys_debug.is_empty() {
+            return;
+        }
+        let mut cull_vertices = std::collections::HashSet::new();
+        let log_once = !self.global_horizon_front_logged_debug;
+        for p in &self.global_horizon_polys_debug {
+            let mut areas = Vec::with_capacity(p.triangles.len());
+            for tri in &p.triangles {
+                let a = self.rvx[tri[0] as usize];
+                let b = self.rvx[tri[1] as usize];
+                let c = self.rvx[tri[2] as usize];
+                let area2 = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+                areas.push(area2);
+            }
+            let keep = areas.iter().any(|&a| a > 0.0);
+            if !keep {
+                for v in p.vertex_base..p.vertex_base + 4 {
+                    cull_vertices.insert(v);
+                }
+            }
+            if log_once {
+                log::info!(
+                    "global horizon front: obj={} poly={} areas2={:?} keep={}",
+                    p.object_idx,
+                    p.polygon_idx,
+                    areas,
+                    keep
+                );
+            }
+        }
+        let mut total_before = 0usize;
+        let mut total_after = 0usize;
+        for (&bi, original) in &self.global_horizon_original_indices_debug {
+            let before = original.len() / 3;
+            let filtered: Vec<u32> = original
+                .chunks_exact(3)
+                .filter(|tri| !tri.iter().any(|v| cull_vertices.contains(v)))
+                .flatten()
+                .copied()
+                .collect();
+            total_before += before;
+            total_after += filtered.len() / 3;
+            if let Some(batch) = self.scene.batches.get_mut(bi) {
+                batch.indices = filtered;
+            }
+        }
+        if log_once {
+            log::info!(
+                "global horizon front filter: kept {}/{} polygons, {} batches triangles {} -> {} (culled {})",
+                self.global_horizon_polys_debug
+                    .iter()
+                    .filter(|p| {
+                        !p.triangles.iter().any(|tri| {
+                            tri.iter().all(|v| cull_vertices.contains(v))
+                        })
+                    })
+                    .count(),
+                self.global_horizon_polys_debug.len(),
+                self.global_horizon_original_indices_debug.len(),
+                total_before,
+                total_after,
+                total_before.saturating_sub(total_after)
+            );
+            self.global_horizon_front_logged_debug = true;
+        }
+    }
+
     pub fn render(&mut self) -> Result<bool> {
         log::debug!("frame begin");
         if !self.thrash.begin_frame()? {
@@ -4539,6 +4623,7 @@ impl Engine {
             self.billboards_enabled,
             &mut self.rvx,
         );
+        self.debug_apply_global_horizon_front_filter();
         // Round320: opt-in world-space scene triangle dump WITH UV/color so
         // journal mirror triangles can be attributed to engine world geometry
         // (camera fitting).  Only reads scene.vertices; no effect on rendering.
@@ -6691,6 +6776,30 @@ impl Engine {
             } else {
                 log::warn!("road visible window debug enabled but no tr:151 batch found");
             }
+        }
+        let horizon_front_debug = std::env::var("NFS4_GLOBAL_HORIZON_FRONT_FILTER")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        self.global_horizon_polys_debug = assets.mesh.global_horizon_polys.clone();
+        self.global_horizon_front_filter_debug = horizon_front_debug;
+        if horizon_front_debug && !self.global_horizon_polys_debug.is_empty() {
+            let mut owners = std::collections::HashSet::new();
+            for p in &self.global_horizon_polys_debug {
+                for v in p.vertex_base..p.vertex_base + 4 {
+                    owners.insert(v);
+                }
+            }
+            for (bi, b) in self.scene.batches.iter().enumerate() {
+                if b.indices.chunks_exact(3).any(|tri| tri.iter().any(|v| owners.contains(v))) {
+                    self.global_horizon_original_indices_debug.insert(bi, b.indices.clone());
+                }
+            }
+            log::info!(
+                "global horizon front filter enabled: {} kind1 polys, {} affected batches {:?}",
+                self.global_horizon_polys_debug.len(),
+                self.global_horizon_original_indices_debug.len(),
+                self.global_horizon_original_indices_debug.keys().collect::<Vec<_>>()
+            );
         }
         self.textures = textures;
         self.env = Some(assets.env.clone());

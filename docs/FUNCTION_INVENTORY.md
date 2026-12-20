@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 542 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug NFS4_GLOBAL_OBJECTS_JOURNAL_VISIBLE：scoped b225−6extra;full R311 mask−35extra→1010,matched6295/v4only12/attrs不变;P328PASS保持。p4-hud通用候选global kind1 any child signed area>0 keep；需实现/跨帧验证。tests5241/dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 543 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug NFS4_GLOBAL_HORIZON_FRONT_FILTER=1通用global kind1 signed child area>0 keep;extra1045→1010(−35),matched6295/v4only12/quality不变;与R542 mask逐draw同但通用动态camera per-frame recompute；R311 in-screen21/22 100%match。建议R537window+R540order+本filter正式候选(先多帧验证);P328PASS/P327FAIL。tests5241/dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

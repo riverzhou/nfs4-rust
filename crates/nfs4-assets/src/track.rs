@@ -76,6 +76,20 @@ pub struct TrackMesh {
     /// `mesh.vertices`), so procedural road/marking vertices use this table
     /// to recover their retail shading colour by position.
     pub frd_shading: Vec<([f32; 3], u32)>,
+    /// Round543 debug provenance for FRD global kind-1 horizon polygons.
+    /// Each entry owns four emitted TrackMesh vertex slots at `vertex_base`;
+    /// `triangles` are the effective retail-oriented child triangles (two for
+    /// unique quads, one for repeated-vertex unique triangles) used by the
+    /// debug-only runtime front-face filter.
+    pub global_horizon_polys: Vec<GlobalHorizonPolyDebug>,
+}
+
+#[derive(Debug, Clone)]
+pub struct GlobalHorizonPolyDebug {
+    pub object_idx: u16,
+    pub polygon_idx: u16,
+    pub vertex_base: u32,
+    pub triangles: Vec<[u32; 3]>,
 }
 
 impl TrackMesh {
@@ -495,6 +509,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                             continue;
                         }
                     }
+                    let old_vertices = mesh.vertices.len();
                     emit_polygon(
                         &mut mesh,
                         &mut obj_buckets,
@@ -507,6 +522,39 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         &road,
                         &arc,
                     );
+                    // Round543 debug provenance: capture the effective
+                    // retail-oriented child triangles of each emitted global
+                    // kind-1 polygon.  Normal/quad emission adds exactly four
+                    // vertex slots (p0..p3 in raw order); repeated-vertex
+                    // polygons use their unique raw-order triangle instead.
+                    if obj.kind == 1 && mesh.vertices.len() == old_vertices + 4 {
+                        let mut unique_slots: Vec<usize> = Vec::new();
+                        for slot in 0..4usize {
+                            if !poly.v[..slot].iter().any(|&v| v == poly.v[slot]) {
+                                unique_slots.push(slot);
+                            }
+                        }
+                        let base = old_vertices as u32;
+                        let triangles = if unique_slots.len() == 4 {
+                            vec![[base + 1, base, base + 3], [base + 1, base + 3, base + 2]]
+                        } else if unique_slots.len() == 3 {
+                            vec![[
+                                base + unique_slots[0] as u32,
+                                base + unique_slots[1] as u32,
+                                base + unique_slots[2] as u32,
+                            ]]
+                        } else {
+                            Vec::new()
+                        };
+                        if !triangles.is_empty() {
+                            mesh.global_horizon_polys.push(GlobalHorizonPolyDebug {
+                                object_idx: obj_idx as u16,
+                                polygon_idx: poly_idx as u16,
+                                vertex_base: base,
+                                triangles,
+                            });
+                        }
+                    }
                 }
                 flush_batches(&mut batches, obj_buckets, &texture_names, obj.position);
             }

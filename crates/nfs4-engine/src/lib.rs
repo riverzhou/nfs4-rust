@@ -5074,6 +5074,35 @@ impl Engine {
                 clipped_indices.push(idx);
                 clipped_sources.push(src);
             }
+            if let Ok(path) = std::env::var("NFS4_FRD_QUAD_PROVENANCE_FILE") {
+                use std::io::Write;
+                if let Ok(mut file) = std::fs::File::create(&path) {
+                    let mut owner: HashMap<(u32,u32,u32),usize> = HashMap::new();
+                    for (qi,q) in self.static_frd_quad_debug.iter().enumerate() {
+                        let b=q.vertex_base;
+                        owner.insert((b+1,b,b+3),qi); owner.insert((b+1,b+3,b+2),qi);
+                    }
+                    let _=writeln!(file,"# R580FRDQPROV1 lw={lw} lh={lh}");
+                    let _=writeln!(file,"batch_no	tex	texture	src_tri	qi	block	poly	chunk	raw_texflags	f0	f1	f2	f3	w1	exact	x0	y0	x1	y1	x2	y2");
+                    for (bi,batch) in self.scene.batches.iter().enumerate() {
+                        let name=self.track_texture_names.get(batch.texture.strip_prefix("tr:").and_then(|n|n.parse::<usize>().ok()).unwrap_or(usize::MAX)).map(String::as_str).unwrap_or("");
+                        for (ti,src) in clipped_sources[bi].iter().enumerate() {
+                            let tri=&clipped_indices[bi][ti*3..ti*3+3];
+                            let orig=&batch.indices[*src as usize*3..*src as usize*3+3];
+                            let key=(orig[0],orig[1],orig[2]); let qi=owner.get(&key).copied();
+                            if let Some(qi)=qi {
+                                let q=&self.static_frd_quad_debug[qi]; let b=q.vertex_base as usize;
+                                let v0=self.rvx[b]; let v1=self.rvx[b+1]; let v2=self.rvx[b+2]; let v3=self.rvx[b+3];
+                                let f=[v0,v1,v2,v3].map(|v|crate::scene::frd_quad_byte20_main(v,lw,lh));
+                                let ex=crate::scene::frd_quad_exact_decision([v0,v1,v2,v3],q.texflags,lw,lh,500.0,0).as_str();
+                                let _=writeln!(file,"{bi}	{}	{name}	{src}	{qi}	{}	{}	{}	{}	{}	{}	{}	{}	{:.6}	{ex}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}",batch.texture,q.block_idx,q.polygon_idx,q.chunk,q.texflags,f[0],f[1],f[2],f[3],1.0/v1.rhw,self.rvx[tri[0] as usize].x,self.rvx[tri[0] as usize].y,self.rvx[tri[1] as usize].x,self.rvx[tri[1] as usize].y,self.rvx[tri[2] as usize].x,self.rvx[tri[2] as usize].y);
+                            } else {
+                                let _=writeln!(file,"{bi}	{}	{name}	{src}	-1	-1	-1	-1	-1	-1	-1	-1	-1	-1	NO_STATIC_QUAD_PROVENANCE	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}",batch.texture,self.rvx[tri[0] as usize].x,self.rvx[tri[0] as usize].y,self.rvx[tri[1] as usize].x,self.rvx[tri[1] as usize].y,self.rvx[tri[2] as usize].x,self.rvx[tri[2] as usize].y);
+                            }
+                        }
+                    }
+                }
+            }
             if bypass_cpu_clip { log::info!("FRD quad CPU-clip bypass: {} raw static quads emitted as raw4 dual-tri (6 vertices each)", bypass_quads); }
             let after_indices: usize = clipped_indices.iter().map(|i| i.len()).sum();
             log::info!(

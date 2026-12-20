@@ -4165,7 +4165,14 @@ impl Renderer {
                 let frame_ok = std::env::var("NFS4_ACTUAL_DRAW_TRACE_FRAME").ok().and_then(|x| x.parse::<u64>().ok()).map(|f| f == self.frame_index).unwrap_or(true);
                 if frame_ok {
                 let first = !STARTED.swap(true, Ordering::Relaxed);
-                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).write(true).append(!first).open(&path) {
+                // Round557: a fresh process starts a fresh capture file.  The
+                // old first-open append left the previous process's records
+                // concatenated ahead of this run (same frame/order reset),
+                // which made the gate see two captures as one duplicate group.
+                let mut opts = std::fs::OpenOptions::new();
+                opts.create(true).write(true);
+                if first { opts.truncate(true); } else { opts.append(true); }
+                if let Ok(mut f) = opts.open(&path) {
                     let order = ORDER.fetch_add(1, Ordering::Relaxed);
                     let idx_ptr = self.index_buffers[self.frame].mapped as *const u32;
                     let vb_ptr = self.vertex_buffers[self.frame].mapped;

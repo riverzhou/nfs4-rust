@@ -5,22 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 407 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
-> **mirror投影公式/中心确认、找到sub_4CA9F0精确顺序**：用live rotation+pano raw24反解FX
-> −325.91259765625→CXmean1812.49998(±4e-4),CYmean103.999985(±2e-4)→CX1812.5,CY104.0；
-> x/y都用same negative focal(flt5B0950=flt5B0954=-325.9126)，main则+h/−v。sub_4CA9F0：
-> v13/v15/v14=a4 dot ctxrot columns(f[15..23]); v19=(float)(1/v15); v6=double(flt5B0950)*
-> v19; v7=double(flt5B0954)*v19*v14; x=(float)(v6*v13+flt680F98); y=(float)(v7+flt680F9C);
-> rhw=v19,z=v15。真实pose+basis闭合d公式mean2.37e-4/max5.81e-4px,rhw1.3e-9；bits仍差x
-> 1–4ULP,y/rhw最多~30ULP(例xobs4509da42 vs4509da41,y42a0f9a2 vs42a0f994,rhw3a56bb39 vs
-> 3a56bb32)。原因不在投影块，而上游sub_4CB1B0/sub_4CA730等用x87 FLD/FMUL/FSUB extended
-> 构造a4 world vectors；要0ULP需逐指令复现x87 builder。clip完整Sutherland-Hodgman未实现，
-> upper/lower只验unclipped corners；spec upper/lower全0,pano spec非canonical garbage
-> (0xffffff00等同位置duplicates有0有garbage)像uninitialized不宜确定性生成；UV clipped边
-> 插值未重推。p4-next无任何可诚实逐word全等组→未接入mirror sky，总formula237；5237 passed；
-> present基线0.005283042；全程离线无新抓帧，阶段4仍partial。以下2026-12-18历史增补，最终以
-> 本段和summary为准。
+> **2026-12-20 Round 408 最新计数**：`status.verified = 5618`、`untouched = 0`、`out_of_scope = 751`（总6369）；pure partial=0；无源码改动离线。**mirror sky完整投影+clip+fan原型**：真实pose/focal/CX1812.5/CY104；upper23/23tri mean.000166/max.000552px,rhw1.32e-9；lower23/23 mean.000224/max.001145px,rhw1.44e-9；21/23 upper triangles/19/23 lower triangle-set <0.0013px，但upper row1 fan根/对角线、lower row17/30/31边界clip fan根/顺序不符；全quad S-H clip也不给journal fan顺序。仍f64非raw exact(x4–9ULP,rhw~25ULP)。p4-hud读x87 builder sub4CB1B0 inline FLD/FMUL/FADD/FSUB/FSTP v74..v80+sub4CA930 17点double累加,sub4CA730 view basis dot+flt7C8518/5995A7/AB/A3/7C857C等但未完成f80 emulation；pano未重跑H rhw1ULP/spec缺。无任何row raw全等→未改mirror_vertices，总formula237；5237 passed；present基线0.005283042；阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

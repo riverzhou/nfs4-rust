@@ -353,11 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
-   0 untouched / 751 out_of_scope**；oos审计40/40；Round395 main HUD221/221；Round397 mirror
-   lensflare4总237；Round406真实mirror view context/focal/CX1812.5/CY104/fan topology恢复；
-   **Round407找到sub_4CA9F0精确投影顺序但x87上游builder仍致x1–4ULP,y/rhw~30ULP未0ULP，
-   pano spec garbage/clip未闭→无raw全等组未接入mirror sky**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round395 main HUD221/221；Round397 mirror lensflare4总237；Round406真实mirror pose/focal/CX1812.5/CY104/fan topology；**Round407-408完整投影+clip+fan原型残差<0.00115px/rhw1.4e-9仍f64非raw exact，x87 builder/fan根边界/UV/pano spec未闭→未接入mirror sky**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -652,6 +648,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 408 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程；无源码改动**。
+- **p4-next完整upper/lower天空原型**：真实pose/basis、F−325.91259765625,CX1812.5,CY104; x=1812.5+F*v13/v15,y=104+F*v14/v15,rhw=1/v15,clip x1380..2245,y14..311;逐quad三角形clip按R406 fan规则合并,z=.2*(1-rhw)。upper23/23tri mean.000166/max.000552px,maxdrhw1.32e-9,dz8.18e-9;lower23/23 mean.000224/max.001145px,drhw1.44e-9,dz8.31e-9。triangle-set匹配upper21/23 triangles<.001px，仅i=0两tri(row1)fan根/diagonal不同；lower19/23<.0013px覆盖rows18..29，失败i=0两tri(row17)及i=7三tri(rows30/31)；whole-quad S-H clip不能直接给journal fan顺序。仍f64非raw exact(约4–9ULP坐标/~25ULP rhw)，UV大差源自重复顶点配对/fan根；pano未重跑（rhw1ULP/spec缺）。**无任何row证明全raw u32一致→未改mirror_vertices/未加tests/gates/present。**
+- **p4-hud x87 builder部分解剖**：double闭式真实pose/F−325.91259765625/CX1812.5/CY104对pano interior24: x6/24 exact,y0/24,rhw0/24;maxULP x5/y30/rhw21(mean2.37e-4,max5.81e-4px,rhw1.3e-9)。sub_4CB1B0 inline x87 FLD/FMUL/FADD/FSUB/FSTP v74..v80（flt5995BB缩放、flt5995BF+fistp/fsubr取小数等），sub_4CA930 17点线性（v8=a2[3]-a2[0]+step double累加赋f32）；sub_4CA730用view context a1[5..13]与unk5BA2E4/E8/EC点积得轴、flt7C8518缩放、flt5995A7*AB、加unk5BA2D8/DC/E0*a3、7C54A8/AC/B0、flt5995A3/7C857C等常量。**未完成f80逐指令emulation,0ULP未达**；需从full dump/exe取常量后真f80重放。clip/UV/spec未推进，pano spec仍uninitialized。
+- **Round408最终**：workspace5237/formula14/237 formula-backed不变；present旧Rust replay基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial，阶段5关闭；后续需f80 builder/fan root边界/pano spec等。
 
 ### Round 407 本轮增量（2026-12-20）
 
@@ -1934,7 +1937,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 407 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND407.md](HANDOFF_2026-12-20_ROUND407.md)；
+Round 408 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND408.md](HANDOFF_2026-12-20_ROUND408.md)；
+Round 407 见 [HANDOFF_2026-12-20_ROUND407.md](HANDOFF_2026-12-20_ROUND407.md)；
 Round 406 见 [HANDOFF_2026-12-20_ROUND406.md](HANDOFF_2026-12-20_ROUND406.md)；
 Round 405 见 [HANDOFF_2026-12-20_ROUND405.md](HANDOFF_2026-12-20_ROUND405.md)；
 Round 404 见 [HANDOFF_2026-12-20_ROUND404.md](HANDOFF_2026-12-20_ROUND404.md)；

@@ -7541,3 +7541,18 @@ active/armed；Round16/130起继续自动推进。
   0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，
   阶段5关闭。下一轮仍需复现x87 world-vector builder/完整clip+fan+UV/spec才能raw exact
   接入mirror sky；scene136未解。
+
+## Round 408：真实pose/focal/CY104+完整clip+fan天空原型残差<0.00115px但非raw exact；x87 builder部分解剖；未接mirror sky
+
+仍离线无新抓帧/无源码改动。**阶段4仍partial：f80 builder/fan root边界/pano spec未闭，mirror sky0..41仍snapshot，总formula237，workspace5237，present基线0.005283042。**
+
+- p4-next完整upper/lower原型：upper23/23tri mean.000166/max.000552px,rhw1.32e-9；lower23/23
+  mean.000224/max.001145px,rhw1.44e-9；triangle-set匹配upper21/23(<.001px,row1两tri fan根
+  /diag不同),lower19/23(<.0013px rows18..29; rows17/30/31边界clip fan根/顺序不符)；
+  whole-quad S-H也非journal fan顺序；f64约4–9ULP坐标/~25ULP rhw，pano未重跑。
+  无任何row raw u32全等→未改mirror_vertices/无tests/gates/present。
+- p4-hud x87 builder：sub4CB1B0 inline FLD/FMUL/FADD/FSUB/FSTP v74..v80, sub4CA930 17点
+  double累加, sub4CA730 basis dot/constant缩放；double闭式pano24 x6/24 exact,y0,rhw0,
+  maxULP x5/y30/rhw21；未完成f80 emulation，clip/UV/spec未推进。
+- 证据：`build/recon/agent_round408/p4_hud/REPORT.md`、`x87_partial.json`、
+  `p4_rival/REPORT.md`、`sky_proto_residual.json`。

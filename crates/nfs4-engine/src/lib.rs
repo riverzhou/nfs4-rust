@@ -142,6 +142,7 @@ pub mod render_state;
 pub mod retail_math;
 pub mod retail_misc;
 mod retail_hud_main_data;
+mod retail_lens_flare_main_data;
 mod retail_hud_mirror_data;
 mod retail_rival_206_uv_data;
 pub mod retail_counter;
@@ -5397,6 +5398,11 @@ impl Engine {
                 if !self.journal_hud_plan.is_empty() {
                     self.apply_journal_hud_plan()?;
                 } else if self.race.countdown > 0.0 && self.retail_hud_main_ready() {
+                    // Round383: journal draws 6979..6988 (true-retail1455 RDC
+                    // draws465..474, pipeline448) are the main-view lens-flare
+                    // star sprites.  They precede the main HUD snapshot and
+                    // use the same glw3/glw0 textures as the mirror stars.
+                    self.draw_retail_lens_flare_main(lh)?;
                     // Round319: retail main HUD (journal draws 6989..7209) from
                     // the compiled numeric table + real slot0/219/217 textures.
                     self.draw_retail_hud_main(lh)?;
@@ -8279,6 +8285,86 @@ impl Engine {
         self.retail_hud_font.is_some()
             && self.retail_hud_atlas.is_some()
             && self.retail_hud_markers.is_some()
+    }
+
+    /// Round383: journal draws 6979..6988 = true-retail1455 RDC draws465..474
+    /// (pipeline448, depth test ON/write OFF/additive, dynamic depth bias -1).
+    /// Ten raw four-corner sprite rows in journal order: five pairs of
+    /// slot21 SFX.FSH glw3 (32x32) and slot16 glw0 (64x64).  The journal
+    /// vertices keep the original screen-space pixels, z/rhw, colour, spec
+    /// and UV bits; no image-derived placement or tuning.
+    ///
+    /// These are the main-view counterparts of the four mirror star rows
+    /// already present in `draw_retail_hud_mirror` (journal7388..7391).
+    /// They must run before `draw_retail_hud_main`, which switches the
+    /// snapshot HUD to depth-test off.  The state below makes
+    /// `retail_depth_bias_enable` select the pipeline448 variant in nfs4-gfx.
+    fn draw_retail_lens_flare_main(&mut self, lh: f32) -> Result<()> {
+        use retail_lens_flare_main_data as data;
+        if !self.retail_hud_mirror_ready() {
+            return Ok(());
+        }
+        // The textures are the same stage-1 shadow PNGs as mirror slot21/16.
+        // Keep the check explicit so a partially loaded snapshot can never
+        // draw ten orphaned star rows with the wrong texture state.
+        if self.retail_hud_mirror_tex[data::TEX_GLW3_SLOT21 as usize].is_none()
+            || self.retail_hud_mirror_tex[data::TEX_GLW0_SLOT16 as usize].is_none()
+        {
+            return Ok(());
+        }
+        let k = lh / 2160.0;
+        self.thrash.set_fullframe_group("hud_tail");
+        self.thrash.state.cull = 0;
+        self.thrash.state.alpha_blend = true;
+        for i in 0..data::DRAW_COUNT {
+            let d = data::DRAWS[i];
+            let flags = d[5];
+            self.thrash.state.depth_test = flags & 1 != 0;
+            self.thrash.state.depth_write = flags & 2 != 0;
+            let fog_on = flags & 4 != 0;
+            self.thrash.state.fog = fog_on;
+            if fog_on {
+                self.thrash.set_fog(
+                    2,
+                    1.0 / d[6].max(1) as f32,
+                    0.0,
+                    1000.0,
+                    [150.0 / 255.0, 150.0 / 255.0, 200.0 / 255.0],
+                );
+            } else {
+                self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+            }
+            self.thrash.set_state(
+                nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
+                if flags & 8 != 0 { 1u32 } else { 0u32 },
+            );
+            self.thrash.set_state(
+                nfs4_gfx::thrash::state::TEXTURE_ADDRESS,
+                if flags & 16 != 0 { 1u32 } else { 0u32 },
+            );
+            self.thrash
+                .set_texture(self.retail_hud_mirror_tex[d[0] as usize]);
+            let (fv, fi, nv, ni) =
+                (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            let mut verts: Vec<Rvx> = Vec::with_capacity(nv);
+            for j in 0..nv {
+                let v = data::VERTS[fv + j];
+                verts.push(Rvx {
+                    x: f32::from_bits(v[0]) * k,
+                    y: f32::from_bits(v[1]) * k,
+                    z: f32::from_bits(v[2]),
+                    rhw: f32::from_bits(v[3]),
+                    color: v[4],
+                    specular: v[5],
+                    u: f32::from_bits(v[6]),
+                    v: f32::from_bits(v[7]),
+                });
+            }
+            self.thrash
+                .draw_mesh(&verts, &data::INDICES[fi..fi + ni], [1.0; 4])?;
+        }
+        self.thrash.set_texture(None);
+        Ok(())
     }
 
     /// Draw the retail main HUD using the compiled numeric table of journal
@@ -12993,6 +13079,67 @@ mod retail_hud_mirror_data_tests {
         assert_eq!(preset, 5);
         assert_eq!(repeat_addr, 95);
         assert_eq!(d765, 26);
+    }
+}
+
+#[cfg(test)]
+mod retail_lens_flare_main_data_tests {
+    use super::retail_hud_mirror_data as mirror;
+    use super::retail_lens_flare_main_data as d;
+
+    #[test]
+    fn main_flare_table_matches_retail_draws_465_to_474() {
+        // True-retail1455 draws465..474 = journal draws6979..6988:
+        // ten state73/74 rows, four corner vertices / six indices each.
+        assert_eq!(d::DRAW_COUNT, 10);
+        assert_eq!(d::VERT_COUNT, 40);
+        assert_eq!(d::INDEX_COUNT, 60);
+        assert_eq!(d::TEX_GLW3_SLOT21, 31);
+        assert_eq!(d::TEX_GLW0_SLOT16, 32);
+        assert_eq!(mirror::TEXTURE_FILES[30], "slot_0021_32x32.png");
+        assert_eq!(mirror::TEXTURE_FILES[31], "slot_0016_64x64.png");
+        let (mut nv, mut ni) = (0usize, 0usize);
+        for i in 0..d::DRAW_COUNT {
+            let r = d::DRAWS[i];
+            assert_eq!(r[0], if i % 2 == 0 { 31 } else { 32 });
+            assert_eq!(r[1] as usize, nv);
+            assert_eq!(r[2] as usize, ni);
+            assert_eq!((r[3], r[4]), (4, 6));
+            // state73/74: depth_test=1, depth_write=0, fog=1, preset1 additive.
+            // With alpha_blend=true/blend_mode=2 nfs4-gfx selects pipeline448.
+            assert_eq!(r[5], 13);
+            assert_eq!(r[6], 255);
+            nv += r[3] as usize;
+            ni += r[4] as usize;
+        }
+        assert_eq!((nv, ni), (d::VERT_COUNT, d::INDEX_COUNT));
+        for (k, &idx) in d::INDICES.iter().enumerate() {
+            assert_eq!(idx as usize, [0, 1, 2, 0, 2, 3][k % 6]);
+        }
+        // journal draw6979 (slot21 glw3) vertex0 raw f32 bits / colour.
+        assert_eq!(d::VERTS[0][0], 0x44ed_3f9d);
+        assert_eq!(d::VERTS[0][1], 0x444f_359f);
+        assert_eq!(d::VERTS[0][2], 0x3f7f_1b28);
+        assert_eq!(d::VERTS[0][3], 0x3b8f_070b);
+        assert_eq!(d::VERTS[0][4], 0xffe0_e027);
+        assert_eq!(d::VERTS[4][4], 0x0e0d_0d02);
+        // Every quad is four coincident screen points with UV 0..1 corners.
+        for i in 0..d::DRAW_COUNT {
+            let fv = d::DRAWS[i][1] as usize;
+            let p = &d::VERTS[fv..fv + 4];
+            for v in p {
+                assert_eq!(&v[..6], &p[0][..6]);
+            }
+            assert_eq!(
+                p.iter().map(|v| (v[6], v[7])).collect::<Vec<_>>(),
+                vec![
+                    (0, 0),
+                    (0x3f80_0000, 0),
+                    (0x3f80_0000, 0x3f80_0000),
+                    (0, 0x3f80_0000),
+                ]
+            );
+        }
     }
 }
 

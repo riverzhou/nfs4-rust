@@ -6389,3 +6389,58 @@ active/armed；Round16/130起继续自动推进。
 - 本轮仅gfx `thrash.rs/renderer.rs`改动（自动depth-bias + modulo-one等价改写）；
   `cargo test --workspace` **5222 passed**；gfx clippy rc0；p4-sky dense/sparse/PASS
   present不变；inventory5618 verified+751 oos+0 untouched、purepartial0。阶段4仍partial。
+
+## Round 383：全程离线补齐main lens flare10 raw drawlist（14/28tris命中p448）；state census无另一错误；HUD speedometer bg第4类builder
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**遵守用户叫停：全程无新抓帧、无retail进程；阶段4整体仍partial，阶段5关闭。**
+
+### 1. main lens flare10补齐（p4-next）
+
+- 新增`crates/nfs4-engine/src/retail_lens_flare_main_data.rs`(194行)，来源离线journal
+  draws6979–6988=真retail RDC draw465–474。**10 draws/40 vertices/60 indices/20 tris**，
+  raw x,y,z,rhw,color,spec,u,v位模式原样；5对严格交替texture index31→slot21
+  `SFX.FSH glw3`32²、index32→slot16 `glw0`64²；每行state flags=13（depth_test1,
+  depth_write0,fog1,additive preset1）。
+- `lib.rs`声明mod并新增`Engine::draw_retail_lens_flare_main`，在countdown retail snapshot
+  路径`draw_retail_hud_main`之前调用，保持journal6979..6988→HUD6989顺序；复用
+  retail_hud_mirror_tex slot21/16，逐行设state/fog/texture，raw VERTS/INDICES draw_mesh；
+  自动经`retail_depth_bias_enable`命中pipeline448 bias-1，未改gfx。新测试
+  `retail_lens_flare_main_data_tests::main_flare_table_matches_retail_draws_465_to_474`校验
+  shape/texture映射/state/raw bits/UV。engine fullframe trace现新增main flare为hud_tail
+  draws269..278(tex261/262各14行)；加已有mirror678..681，共**14 draws/28 tris**命中
+  depth_test1/depth_write0/alpha_blend1/blend_mode2/fog1。
+- **边界**：新增10条仍是raw退化star quads（四顶点同屏坐标），engine尚无vulkana原生flare
+  展开算法→无新增可见像素；关闭的是drawlist/state/UV/color/position/order及p448命中缺口，
+  不能宣称完整视觉lens flare。
+
+### 2. p4-sky离线state census
+
+- 真retail1455 539draw/10082tris;engine fullframe13663 triangle rows/684 unique draws
+  (scene169,hud_tail415,sky100)。未发现另一处可证且可最小修正的engine state错：
+  sky/hud depth_test0/zwrite1因depth off无效且zfunc0等效；alpha_blend0旧trace列已Round379
+  blendEnable恒1修正；scene组合对应p327/328/447;hud_tail对应207/537;depth-off additive208
+  等效；**(1,0,1,2)唯一组合4条mirror draws=auto depth-bias命中**。旧`draw_lens_flare`是4
+  单层非additive不等retail；主10条缺失已由p4-next raw drawlist补齐但视觉展开算法仍缺。
+  本p4-sky轮无代码改动。
+
+### 3. HUD第四类builder BigSpeedometer背景quad（p4-hud）
+
+- sub_4D3950 p1 hook caller0x4D3A4D count263=1×263，从sub_4CEED0(2,v8,&v3)取
+  BigSpeedometer rect(v4,v6,v3,v5)，写4个global Rvx0x5BAFC4/5BAFE4/5BB004/5BB024
+  x/y=(v4,v3),(v6,v3),(v6,v5),(v4,v5)后drawquad；对应journal main draw7163 tex219 nv4
+  state76 bbox[3381,1755,3827,2151] v4=3381,v6=3827,v3=1755,v5=2151→4 xy bit-exact。
+  UV/color/z/rhw全来自0x5BAFC4 .data初值(exe foff0x1B95C4):u .61328125/.61328125/1/1,
+  v .28515625/.28515625/.62890625/.62890625,color0xffffffff,z0x37800080,rhw0x3f7fff00
+  与journal逐位同。p1 args0x5bafc4/0x5bafe4对上。sub_4CEED0 rect POS缩放未继续。
+  已解释**21/221 main draws**(marker8+damage8+panel4+speedo1)；其他4D0D20/4D4490/
+  4D4C00/4D5B60/4D3A70未解。
+
+### 4. Round383最终门禁/present
+
+- `cargo test --workspace` **5223 passed/0 failed**；clippy engine/assets/memory+gfx rc0；
+  fresh dense target/regression PASS（both25401/eonly0/jonly0/neither3399,pair0,zmax1.607e-5,
+  rhwmax1.996e-5）；sparse22/22（p4-next fresh）；26 unittest OK；memory replay5/5 0差；
+  present report-only target PASS后仍**MAE0.005283042/max111/diff37,924(0.457224%)/
+  PSNR56.188884/alpha0**（raw退化quads无可见变化；旧Rust replay非retail oracle）。
+  inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。

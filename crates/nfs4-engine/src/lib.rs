@@ -1193,6 +1193,8 @@ pub enum MenuKey {
 }
 
 struct Rival {
+    /// Debug-only captured-state model override; never set in normal play.
+    debug_model: Option<glam::Mat4>,
     mesh: Mesh,
     /// Per-triangle FCE flags bit 2 (two-sided): flattened in batch order.
     /// Empty means "all false".  Round 312 facing cull evidence.
@@ -2189,7 +2191,7 @@ impl Engine {
                     );
                 }
 
-                let model = if ri < rivals_len && self.race.countdown > 0.0 {
+                let model = if let Some(m) = r.debug_model { m } else if ri < rivals_len && self.race.countdown > 0.0 {
                     // Round 312: during the countdown the grid is static.  Use
                     // the measured rigid model (translation + full rotation incl.
                     // road slope) fitted from journal world vertices to the FCE
@@ -10545,6 +10547,7 @@ impl Engine {
                 }
             }
             self.rivals.push(Rival {
+                debug_model: None,
                 mesh: rival_mesh,
                 two_sided: rival_two_sided,
                 mesh206: rival_mesh206,
@@ -10583,6 +10586,7 @@ impl Engine {
         for i in 0..5 {
             let mesh = mesh_clone(&mesh);
             self.traffic.push(Rival {
+                debug_model: None,
                 mesh,
                 two_sided: Vec::new(),
                 mesh206: Mesh::default(),
@@ -10615,6 +10619,7 @@ impl Engine {
         if self.police_enabled {
             let police_mesh = mesh_clone(&mesh);
             self.police = Some(Rival {
+                debug_model: None,
                 mesh: police_mesh,
                 two_sided: Vec::new(),
                 mesh206: Mesh::default(),
@@ -11365,6 +11370,30 @@ impl Engine {
 
     pub fn set_car_dy(&mut self, dy: f32) {
         self.car_dy = dy;
+    }
+
+    /// Debug-only captured-state translation overlay. Positions are the already
+    /// captured rendered centres (including y suspension). Rotations stay the
+    /// existing measured countdown rotations: translation-only approximation.
+    pub fn apply_captured_state_overlay(&mut self, racers: &[[f32; 3]]) {
+        if let (Some(car), Some(p)) = (self.car.as_mut(), racers.first()) {
+            car.pos = glam::Vec3::from_array(*p);
+            car.y_off = 0.0;
+            car.y_vel = 0.0;
+        }
+        let n = self.rivals.len();
+        for (i, r) in self.rivals.iter_mut().enumerate().take(7) {
+            if let Some(p) = racers.get(i + 1) {
+                let (_, rows) = crate::retail_runtime_layers::RIVAL_MEASURED_MODELS[i % n.max(1)];
+                let c0 = glam::Vec3::new(rows[0][0], rows[1][0], rows[2][0]);
+                let c1 = glam::Vec3::new(rows[0][1], rows[1][1], rows[2][1]);
+                let c2 = glam::Vec3::new(rows[0][2], rows[1][2], rows[2][2]);
+                r.debug_model = Some(glam::Mat4::from_translation(glam::Vec3::from_array(*p))
+                    * glam::Mat4::from_mat3(glam::Mat3::from_cols(c0, c1, c2)));
+            }
+        }
+        self.set_clock_frozen(true);
+        log::warn!("DEBUG captured-state overlay applied: {} racer centres, translation-only rotations, clock frozen", racers.len());
     }
 
     pub fn set_car_scale(&mut self, scale: f32) {

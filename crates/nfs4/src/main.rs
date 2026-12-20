@@ -612,6 +612,30 @@ fn main() -> Result<()> {
         );
     }
 
+    // Round449 debug-only v4 captured-state overlay (env activated; default untouched).
+    if let Ok(path) = std::env::var("NFS4_CAPTURED_STATE_OVERLAY") {
+        match std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) {
+            Some(v) => {
+                let mut poses = Vec::new();
+                if let Some(rs) = v["tick451_racers"].as_array() {
+                    for r in rs.iter() {
+                        if let Some(p) = r["pos"].as_array() {
+                            if p.len() == 3 {
+                                poses.push([p[0].as_f64().unwrap_or(0.0) as f32,
+                                            p[1].as_f64().unwrap_or(0.0) as f32,
+                                            p[2].as_f64().unwrap_or(0.0) as f32]);
+                            }
+                        }
+                    }
+                }
+                if poses.len() == 8 {
+                    engine.apply_captured_state_overlay(&poses);
+                    log::warn!("NFS4_CAPTURED_STATE_OVERLAY {path}: 8 captured racer centres applied");
+                } else { log::warn!("captured overlay {path}: expected 8 racer positions, got {}", poses.len()); }
+            }
+            None => log::warn!("captured overlay {path}: read/json failed"),
+        }
+    }
     if let Some(replay) = args.replay.as_deref() {
         match std::fs::read(replay) {
             Ok(data) => match engine.load_ghost(&data) {

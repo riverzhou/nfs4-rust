@@ -5,17 +5,17 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 395 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**main HUD 221/221全部公式生成**
-> （总计233 formula-backed=main221+mirror2+tail10）。map-route 136 loop rows21..156+
-> finish bar row157全接入：VRoad ref_pt.x/z indices0,8..1080 raw bits→sub4DC260两阶段f32
-> normalize→sub4DC790 f64 extended中间→f32 centers；ribbon f32 dx/dy/len/ox/oy,ox=(-dy/len)*2.25,
-> oy=(dx/len)*2.25,c0±o/c1±o，1088 xy words0 mismatch0ULP。draw7146 finish bar非closure：
-> center=c0(94.249214,189.26543),VRoad0.right rotated v104.984481551/v80-.055001391,
-> endpoints=center±10*(v104,v80) bits相等；half-length9.86017,total19.7203,width4.5;4v与
-> row157 snapshot逐word equal。formula tests13；workspace **5236 passed**；trace同SHA337a4bfb…；
-> dense/sparse PASS；present基线0.005283042不变。mirror viewport182 rows仍snapshot；动态
-> inputs需engine state；同state oracle需同意；全程离线无新抓帧，阶段4仍partial。
+> **2026-12-20 Round 396 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
+> **mirror viewport rows0..181审计完成：是独立rear-view世界场景，不是main HUD镜像变换**。
+> 182rows/788v/972i/324tri：rows0..41 sky/far bg42draws/68tri；rows42..177 reflected3D
+> scene136draws/248tri（33纹理类，多与main scene世界纹理同；18/182row与main scene某draw
+> texture/UV/color序列全同→rear camera重投影）；rows178..181 tail/light sprites4draws/8tri
+> 同点(1898.65,75.94)4v6i退化quads slot21/16 state13 additive；rows182/183bezel已formula。
+> 0 mirror vertex命中main HUD任意vertex；112/182 mirror rows逐顶点渐变(main214/221uniform)；
+> 788/788 mirror vertex满足z=0.2*(1-rhw)(<1e-7)，mainHUD screen-space不同投影。mirror camera
+> UNKNOWN；rear-view scene136难，sky42/tail4可下一轮离线探。main221/221 formula不变，总233
+> formula-backed；5236 passed；present基线0.005283042。全程离线无新抓帧，阶段4仍partial。
 > 以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`

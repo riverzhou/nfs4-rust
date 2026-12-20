@@ -455,7 +455,9 @@ impl Default for RenderConfig {
             sky: true,
             fog: true,
             hud: true,
-            live_mirror: true,
+            // The retail game ships with Rear-view OFF; only explicit demos or
+            // saved settings requesting it should draw the mirror.
+            live_mirror: false,
             widescreen: Some(true),
             lens_flare: None,
             ambient_tint: None,
@@ -556,6 +558,17 @@ impl Config {
             }
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod default_setting_tests {
+    use super::RenderConfig;
+
+    #[test]
+    fn rear_view_mirror_is_off_by_default() {
+        // Retail ships with Rear-view disabled; demos opt in explicitly.
+        assert!(!RenderConfig::default().live_mirror);
     }
 }
 

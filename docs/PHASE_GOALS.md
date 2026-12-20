@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round395 main HUD221/221；Round397 mirror lensflare4总237；Round406真实mirror view context；Round409 fan根/顺序全解；**Round410 MinGW long-double prototype证明f80精度非残差源，闭式d≠retail x87 builder构造，必须逐指令port**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round395 main HUD221/221；Round397 mirror lensflare4总237；Round406真实mirror view context；Round409 fan根/顺序全解；Round410 long-double证明闭式差；**Round411 Unicorn直接执行retail sub4CB3E0得upper5/17点x/y/rhw 0ULP exact，剩余near因tick globals未patch；z后处理待找**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2060,3 +2060,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 410 本轮增量（2026-12-20）
 
 离线无新抓帧/无源码改动。p4-hud实际编译运行MinGW GCC long-double C prototype `-O0 -mfpmath=387 -fno-fast-math` volatile long double，用live context精确f32+pano interior24闭合d公式→f32：结果与double相同，x6/24 exact,y0,rhw0；point0 x pred4509da41 exp4509da42(-1ULP),y pred42a0f994 exp42a0f9a2(-14ULP),rhw pred3a56bb32 exp3a56bb39(-7ULP)。→**f80精度不是残差源；闭合d与retail x87 builder构造的v13/v14/v15本就不同**，必须逐指令port sub4CB1B0/sub4CA730构造a4（含flt5995BB=8/5995BF=16 fistp等、动态constants live值）。0ULP未达，总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。证据build/recon/agent_round410/p4_hud/REPORT.md,ld_proto_result.json,ld_proto.c。
+
+
+### Round 411 本轮增量（2026-12-20）
+
+离线无新抓帧/无源码改动。p4-hud用Unicorn CPU emulator直接执行retail `sub_4CB3E0`：安装unicorn2.1.4；映射pairfinal.full.bin 0x400000..0x900000，写Round406 live mirror context raw到0x828FE8；patch projection globals 0x5B0950=0x5B0954=−325.91259765625,0x680F98=1812.5,0x680F9C=104.0；EAX=828fe8从0x4CB3E0跑实际x87 sub4CB1B0+4CA730+4CA9F0，停在0x4CB48C(draw前)，dump stack out1@ebp−0x3d6,out2@ebp−0x5f6。**upper out1 5/17点 x/y/rhw原始bits与journal全等**：index5,8,9,10,11→upper rows1..3 vertex1、row7v0、row9v0、row11v0、row13v0。剩余12点near非exact因full.bin是另一tick sky globals(7C84A4..D0等)未patch；out2 y偏同因；不是指令错。out z=4494a852(~1189 v15)尚未做depth/z变换→journal z≈.1998需找后续公式。clip/UV/spec未做。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。证据build/recon/agent_round411/p4_hud/REPORT.md,unicorn_result.json,unicorn_try.py。

@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 410 最新计数**：`status.verified = 5618`、`untouched = 0`、`out_of_scope = 751`（总6369）；pure partial=0；无源码改动离线。**MinGW GCC long-double C prototype实际编译运行**：-O0 -mfpmath=387 -fno-fast-math volatile long double, live context+pano interior24闭合d→f32结果与double同：x6/24 exact,y0/24,rhw0/24；point0 x pred4509da41 vs exp4509da42(-1ULP),y pred42a0f994 vs42a0f9a2(-14ULP),rhw pred3a56bb32 vs3a56bb39(-7ULP)。**f80精度不是残差源；闭合d与retail x87 builder构造的v13/v14/v15本就不同，必须逐指令port sub4CB1B0/sub4CA730构造a4**（含flt5995BB=8/5995BF=16 fistp等、动态constants live值）。0ULP未达；mirror sky未接，总formula237；5237 passed；present基线0.005283042；阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 411 最新计数**：`status.verified = 5618`、`untouched = 0`、`out_of_scope = 751`（总6369）；pure partial=0；无源码改动离线。**Unicorn CPU emulator直接执行retail sub_4CB3E0重大进展**：pip unicorn2.1.4；映射pairfinal.full.bin 0x400000..0x900000到Unicorn，写Round406 live mirror context raw到0x828FE8，patch projection globals 0x5B0950=0x5B0954=−325.91259765625,0x680F98=1812.5,0x680F9C=104（full原main值）；EAX=828fe8从0x4CB3E0跑实际x87 sub4CB1B0+4CA730+4CA9F0，停0x4CB48C，dump stack out1@ebp−0x3d6,out2@ebp−0x5f6。**upper out1 5/17点 x/y/rhw原始bits与journal全等**(index5,8,9,10,11→upper rows1..3v1,7v0,9v0,11v0,13v0)。未match因full.bin另一tick sky globals(7C84A4..D0)未patch；12点near非exact/out2 y偏；不是指令错。out z4494a852(~1189 v15)后续depth→journal z.1998需找公式。clip/UV/spec未做；0ULP未全，mirror sky未接总formula237；5237 passed；present基线0.005283042；阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

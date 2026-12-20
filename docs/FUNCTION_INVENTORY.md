@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 503 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。两次same-tick HUD buffer采集失败：R502 API typo/record跨run变，无buffer；R503修复API但tick111过早scan8签名79.9s2.3GB无命中fail-stop无RDC。v5 memory tick450/v4/v5 RDC仍可用但same-tick HUD buffer未取得；HUD dynamic frame-state/writer gap未闭。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 505 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。v6d same-run same-tick HUD primary buffer成功：tick451 seq403 Frame1417同tick,primary_seq403_tick451.bin1,223,160B(全9pipeline stride40),base0xA1BA000,8/8static signatures exact；RDC/4KverifyPASS;capture/buffer delta0。v4tick452/oldv5tick450仍现有。下一步v6d tick451 oracle对engine tick451。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

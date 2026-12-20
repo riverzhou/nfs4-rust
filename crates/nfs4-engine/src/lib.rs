@@ -11395,7 +11395,18 @@ impl Engine {
                 let c1 = glam::Vec3::from_array(bases.get(i + 1).map(|b| b[1]).unwrap_or([0.,1.,0.]));
                 let c2 = glam::Vec3::from_array(bases.get(i + 1).map(|b| b[2]).unwrap_or([0.,0.,1.]));
                 let _ = n;
-                r.debug_model = Some(glam::Mat4::from_translation(glam::Vec3::from_array(*p))
+                // Round469 debug-only: old measured-model translations encode the model's local mesh pivot.
+                // captured_pos is the racer centre, so mesh origin = captured_pos + M*local_pivot.
+                let pivots = [[0.00001f32,-0.07299,-0.20112],[0.0,-0.10472,0.00219],[-0.00001,-0.05087,-0.03381],[-0.00254164,-0.0597565,0.03755708],[0.0,0.04868,-0.33962],[-0.00002,0.02817,-0.03627],[-0.00003,-0.10521,-0.00538]];
+                // captured spawn order -> old measured model index (actual model, not old spawn slot)
+                let old_model_for_spawn = [3usize,4,2,1,0,0,4];
+                let pmode = std::env::var("NFS4_CAPTURED_PIVOT_MODE").unwrap_or_default();
+                let mut mesh_origin = glam::Vec3::from_array(*p);
+                if pmode == "all" || (pmode == "p911" && i == 0) {
+                    let lp = pivots[old_model_for_spawn[i % 7]];
+                    mesh_origin += c0 * lp[0] + c1 * lp[1] + c2 * lp[2];
+                }
+                r.debug_model = Some(glam::Mat4::from_translation(mesh_origin)
                     * glam::Mat4::from_mat3(glam::Mat3::from_cols(c0, c1, c2)));
             }
         }

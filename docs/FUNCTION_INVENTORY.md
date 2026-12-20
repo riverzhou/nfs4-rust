@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 467 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。FCE parts flags：FF50总1584tri,HB542 elig399,OC89/0,OH74/4,etc；P911总1834tri,HB600/478,all allowed extras elig0。p4-next实测:OH证伪：只给racer5 FF50加:OH或全部rivals :OH，P328 counts仍[951,717,717,588,777,906,801]不变；全部rivals :OH使P327最大295组29760→30486(+726v)→:OH属另一rival main/transparent pass，不在P3287draw组；不采用。P328 draw2欠bright ddc7c7dd16tri vsengine15tri;draw6 P911几何全不匹配darkpalette不对→优先orientation/palette非parts。workspace5240/dense+sparse PASS/formula271;未raw PASS。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 469 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。**per-model local pivot翻译缺失诊断并debug-only实装NFS4_CAPTURED_PIVOT_MODE=p911|all**：mesh_origin=captured_pos+M*local_pivot(fromold measured translations−rawcentre,oldmodelidx map[3,4,2,1,0,0,4]);用翻译*mat3(M)。P328 counts baseline[951,717,717,588,777,906,801]→p911-only结尾804→all-mode[951,717,720,588,777,906,804]5463==v4 **7/7 exact**(−6v解决)。LDIA spawn2 all-mode259/259tri S400全match/pos exact/rhw0/uvAffine728/777强锚;P911 p911-only match0→17,posmedian.005102→.001720,colorexact27→55,bbox残余.0016NDC;all-mode其它BMW5/FF50/FM50 draw1/2/3/5过补偿总match518→535(p911)→501(all),color288 vsbaseline291;旧offset不能一致套captured spawn需逐model variant验证。cargo test5240/旧dense+sparse PASS/formula271;未raw PASS。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

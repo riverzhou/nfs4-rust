@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round395 main HUD221/221；Round397 mirror lensflare4总237；Round406真实mirror pose/focal/CX1812.5/CY104/fan topology；**Round407-408完整投影+clip+fan原型残差<0.00115px/rhw1.4e-9仍f64非raw exact，x87 builder/fan根边界/UV/pano spec未闭→未接入mirror sky**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round395 main HUD221/221；Round397 mirror lensflare4总237；Round406真实mirror view context；**Round409 fan根/顺序全解，upper/lower46tri ordered topology闭合；x87 f80 emulation未完成→仍无raw-exact mirror sky rows未接**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -648,6 +648,21 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 409 本轮增量（2026-12-20）
+
+- **离线无新抓帧/无源码改动**。p4-next fan根/顺序全解：per-triangle S-H clip P→journal源fan S为循环右旋
+  `S[j]=P[(j−offset) mod n]`；lower offsets=[1,0×13,1]；upper=[3,2×14]；upper处理顺序swapped
+  [(0,2,3),(0,1,2)]→row映射[1,0,3,2,5,4,7,6,9,8,11,10,13,12,14]；n4 flatten[S0,S1,S2,S0,
+  S2,S3]6v6i,n3 3v3i；upper8条n4+7条n3/lower同→**46tri ordered topology全部闭合**。
+  upper even rows UV seeds需q0=(1,0),q1=(1,1),q2=(0,0)，odd原seeds；uv≤6.3e-7/lower≤5.02e-6。
+  ordered残差upper maxdx.000552,dy1.09e-5,rhw1.316e-9,dz8.18e-9；lower maxdx.000613,
+  dy.001145,rhw1.442e-9,dz8.32e-9。仍f64非raw exact未接。
+- p4-hud x87：Windows numpy.longdouble=float64；/e/mingw64/bin/gcc16.2+objdump可用。sub4CB1B0
+  x87 flds/fsubs/fstps等；常量5BA2D8=[0,1,0,0,0],5995A3=.5,5995A7=6.2831802368,5995AB=.0625,
+  5995BB=8,5995BF=16,7C8518=1200,7C857C=.2199999988,7C54A8=`[0,0,0]`(dynamic pairfinal0需live值)。
+  f80逐指令重放未完成，0ULP未达。总formula237；5237 passed；present基线0.005283042；
+  inventory5618 verified+751 oos+0 untouched。阶段4仍partial，阶段5关闭。
 
 ### Round 408 本轮增量（2026-12-20）
 
@@ -1937,7 +1952,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 408 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND408.md](HANDOFF_2026-12-20_ROUND408.md)；
+Round 409 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND409.md](HANDOFF_2026-12-20_ROUND409.md)；
+Round 408 见 [HANDOFF_2026-12-20_ROUND408.md](HANDOFF_2026-12-20_ROUND408.md)；
 Round 407 见 [HANDOFF_2026-12-20_ROUND407.md](HANDOFF_2026-12-20_ROUND407.md)；
 Round 406 见 [HANDOFF_2026-12-20_ROUND406.md](HANDOFF_2026-12-20_ROUND406.md)；
 Round 405 见 [HANDOFF_2026-12-20_ROUND405.md](HANDOFF_2026-12-20_ROUND405.md)；

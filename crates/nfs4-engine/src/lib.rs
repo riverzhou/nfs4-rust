@@ -1620,7 +1620,7 @@ impl Engine {
             hud_speedo: true,
             hud_tach: true,
             hud_map: true,
-            hud_mirror: false,
+            hud_mirror: true,
             hud_times: true,
             hud_damage: true,
             hud_cop: false,
@@ -1649,7 +1649,7 @@ impl Engine {
             sfx_scale: 1.0,
             cull_distance: 20000.0,
             max_detail: true,
-            live_mirror: false,
+            live_mirror: true,
             logical_rect: (0, 0, 0.0, 0.0),
             wrong_way_timer: 0.0,
             wrong_way: false,
@@ -5819,9 +5819,10 @@ impl Engine {
                     // Round320: journal mirror draws 7210..7393 (sky 42 +
                     // scene 136 + tail 4 + bezel 2 = 184 draws / 340 tris) in
                     // journal order: after main HUD, before start lights.
-                    // Rear-view is an option in retail and is OFF by default.
-                    // The compiled HUD snapshot replaces the live fallback, so
-                    // it must obey the same setting as `draw_live_mirror`.
+                    // Retail installs default to Rear-view ON. The compiled
+                    // HUD snapshot replaces the live fallback, so it obeys the
+                    // same saved setting as `draw_live_mirror` (and can be
+                    // disabled explicitly).
                     if self.live_mirror && self.retail_hud_mirror_ready() {
                         self.draw_retail_hud_mirror(lh)?;
                     }

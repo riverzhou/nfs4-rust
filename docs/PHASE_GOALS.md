@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round420-421 upper+lower30/30 raw exact oracle；**Round424 pure sub456C00 port upper15/15calls53/53verts全8字段raw exact（prev-first crossing修复）；lower待验，Rust engine接入待做**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round420-421 upper+lower30/30 raw exact oracle；Round424 prev-first upper pure exact；**Round425 double-UV链变体+纯Rust clipper upper+lower30/30calls106/106vertices全字段raw exact；尚缺camera→queue builder纯Rust生成器，未改engine**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2121,3 +2121,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 424 本轮增量（2026-12-20）
 
 离线无新抓帧/无源码改动。**p4-hud pure sub456C00 port修复成功**：upper15/15calls、53/53vertices全8字段raw u32 exact，0 mismatch。根因：crossing交点必须始终用polygon遍历顺序intersect(prev,cur)，不能因cur outside swap成outside-first；Retail循环v116=prev,v121=cur(即使prev inside),t=(prev.coord−bound)/(prev.coord−cur.coord),new=prev−(prev−cur)*t；代数等价但f32舍入不同。Round423 trace rec06第一个ymin交点actual t=3ed8e97d(0.4236564,prev inside rv0)非old3f138b42；改prev-first后uh39a42274 matches oracle。其余：uh=f32(u*rhw),vh=f32(v*rhw);f32 t/f32 stores;plane ymax,ymin,xmin,xmax;final inv=f32(1/rhw),u=f32(uh*inv),v=f32(vh*inv),z=f32(.2*(1-rhw)),color round-nearest floor(x+.5) pack,spec0;对比需cyclic rotate poly(同R420)。逐字段x/y/z/rhw/color/spec/u/v全53/53exact。lower direct oracle本轮未验证。未改Rust engine/未接mirror sky，总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round424/p4_hud/REPORT.md,final_result.json,port_sub456c00.py；p4_rival/REPORT.md,test_uv_variants_ext.py。
+
+
+### Round 425 本轮增量（2026-12-20）
+
+离线无新抓帧/无engine源码改动。p4-hud验证lower prev-first原样仍8/15calls；p4-next再加**double-UV链变体**：p4-hud原样更新port upper15/15calls53/53verts exact,lower8/15u49/v45→加double-UV链后**upper+lower30/30calls、106/106ordered vertices全8字段raw u32 exact**。最终公式：所有clip交点严格prev-first；t=f32((prev.coord−bound)/(prev.coord−cur.coord));field=f32(prev.field−(prev.field−cur.field)*t)；uh/vh插值保留double链最终仅存f32 `z.uh=f32(out.uh−(out.uh−in.uh)*t)` 不先round乘积；final inv=f32(1/rhw),u=f32(uh*inv),v同,z=f32((0.2f32 as f64)*(1−rhw)),color round-nearest floor(x+.5),spec0。**独立纯Rust `mirror_sky_clip_port.rs`**编译运行验证 upper/lower calls各15/15 exact,0failed；z必须`0.2f32 as f64`否则1ULP。**仍未改engine**：pure Rust clipper只接3×32B raw queue input；这些queue records目前来自Unicorn FPCW027F零售builder，camera/pose/focal→queue纯Rust生成器尚未port，不能拿固定中间records冒充动态formula。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round425/p4_hud/REPORT.md,lower_validation.json,trace_lower.py/log;p4_rival/REPORT.md,pure_port_final.py,final_pure_oracle_eval.json,mirror_sky_clip_port.rs,rust_port_validation.log。

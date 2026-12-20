@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 529 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。P327 main-group全部track scene145draws5938tri (tids15..153 track set2..157)＋rival main/aux14draws3614tri(tids281..306)，无tid158..274/HUD→HUD residual0，compactHUD232撤回也是track/aux。默认mirrorOFF filtered：track matched2639,extra3299,missing54;rival matched3604,extra10,missing10;total matched6243,v4only64,engonly3309。P328numericPASS保持。下一步track batches scene_order/old FRD LOD/alpha差异。默认mirroroff/workspace5241。workspace旧gates/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 530 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。145 P327 track draws全同state→非alpha/state错分；完全extra60draw2144tri、部分extra34draw1155、全match51/710；extra top tr65/66/123/151/122/118/67/114/107/113等。Next debug batch_no selection/FRD chunk LOD coverage。默认mirroroff/workspace5241。workspace旧gates/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

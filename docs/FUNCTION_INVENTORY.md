@@ -5,14 +5,15 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 370 最新计数**：`status.verified = 5596`、`untouched = 22`、
-> `out_of_scope = 751`（总 6369）。本轮 **6路收尾upgrade54–59并行**，净新增 **27 verified**
-> （upgrade54 8含legacy `__InitAccessH__0`、55 4、56 4、57 2、58 6、59 3；其中54/55/56/58
-> 补实了前轮回退的部分简化模型，其余未能完整闭合的函数诚实保持partial）；台账纯partial
-> **20**。阶段1转查其它对象/小gap，无新可信字段，仅DUMP_COVERAGE追加负结论；CameraPose
-> 保持fields61/covered372/400B=93.00%/unknown28B。工作区
-> `cargo test --workspace` **5087 passed / 0 failed**；`check_alignment_policy.py` 通过（5596）。
-> 以下 2026-12-18 的分项增补叙述为历史记录，最终数字以本段和 `summary` 为准。
+> **2026-12-20 Round 371 最新计数**：`status.verified = 5603`、`untouched = 15`、
+> `out_of_scope = 751`（总 6369）。本轮 **6路深补最后复杂partial**（upgrade60–65），净新增
+> **7 verified**：upgrade60 1（40EE90）、61 1（42D2E0）、62 2（435BD0/437770）、63 1
+> （4BEB60）、64 1（54FED0）、65 1（570AC0）；未能完整闭合的诚实保持partial，纯partial
+> 仅剩 **13**。**阶段4重大数据修复**：FRD raw128..131→FSH132..135纠正（STBK/STR1/STR2/STR3），
+> draw1600 slot174 FSH133 STR1 对上；tr132/133 twin culling延伸；dense report-only mismatch
+> 4→1，gated target/regression/sparse PASS。工作区 `cargo test --workspace` **5133 passed /
+> 0 failed**；`check_alignment_policy.py` 通过（5603）。以下 2026-12-18 的分项增补叙述为历史
+> 记录，最终数字以本段和 `summary` 为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、
@@ -67,8 +68,8 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
 | 有字符串引用的函数 | 699 |
 | 旧分类 `unknown` | **4946**（非 lib/thunk 仍 **4240**） |
 | 旧分类 renderer / audio / car / engine / track / files / ui | 680 / 298 / 274 / 105 / 33 / 22 / 11 |
-| status verified（台账已对齐） | **5596** |
-| status untouched | 22 |
+| status verified（台账已对齐） | **5603** |
+| status untouched | 15 |
 
 ## 意义与下一步
 

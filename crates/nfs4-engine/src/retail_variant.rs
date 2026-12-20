@@ -245,19 +245,21 @@ mod tests {
     }
 
     #[test]
-    fn remap_advances_with_round327_sign_pair_early_skips() {
+    fn remap_advances_with_sign_pair_early_skips() {
         // Round 327/328: raw126/127 -> 129/130 (SSBK/SSMX) instead of the
         // generic 127/129 (SS50/SSBK).  The pair skips content 127/128 at
-        // raw126; the sequence stays strictly monotone.
+        // raw126.  Round 371: raw128/129 are the next HILLS sign pair and must
+        // reach 132/133 (STBK/STR1); content131 is a skipped `d>` duplicate.
+        // The sequence stays strictly monotone.
         let mut prev = frd_texture_to_content_index(0);
         for raw in 1..=151 {
             let now = frd_texture_to_content_index(raw);
             assert!(now > prev, "raw {raw} must advance the content index");
-            // The early sign-pair jump at raw126 consumes the 127/128 skips;
-            // only the 131 skip still adds an extra step afterwards.
+            // The sign-pair jumps at raw126 and raw128 consume the skipped
+            // 127/128 and 131 content entries respectively.
             let want = if raw == 126 {
                 3
-            } else if raw == 77 || raw == 131 {
+            } else if raw == 77 || raw == 128 {
                 2
             } else {
                 1
@@ -270,7 +272,9 @@ mod tests {
         assert_eq!(frd_texture_to_content_index(77), 78);
         assert_eq!(frd_texture_to_content_index(126), 129); // SSBK
         assert_eq!(frd_texture_to_content_index(127), 130); // SSMX
-        assert_eq!(frd_texture_to_content_index(128), 131);
+        assert_eq!(frd_texture_to_content_index(128), 132); // STBK (culled twin)
+        assert_eq!(frd_texture_to_content_index(129), 133); // STR1 draw1600
+        assert_eq!(frd_texture_to_content_index(130), 134); // STR2
         assert_eq!(frd_texture_to_content_index(131), 135);
         assert_eq!(frd_texture_to_content_index(132), 136);
         assert_eq!(frd_texture_to_content_index(132) - 132, 4);
@@ -287,7 +291,11 @@ mod tests {
         assert_eq!(content_index_to_frd_texture(128), None);
         assert_eq!(content_index_to_frd_texture(129), Some(126)); // SSBK
         assert_eq!(content_index_to_frd_texture(130), Some(127)); // SSMX
-        assert_eq!(content_index_to_frd_texture(131), Some(128));
+        assert_eq!(content_index_to_frd_texture(131), None);
+        assert_eq!(content_index_to_frd_texture(132), Some(128)); // STBK
+        assert_eq!(content_index_to_frd_texture(133), Some(129)); // STR1
+        assert_eq!(content_index_to_frd_texture(134), Some(130)); // STR2
+        assert_eq!(content_index_to_frd_texture(135), Some(131)); // STR3
     }
 
     #[test]

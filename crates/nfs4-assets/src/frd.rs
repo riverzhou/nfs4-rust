@@ -28,22 +28,35 @@ pub const XOBJ_HEADER_SIZE: usize = 52;
 pub const FRD_TEXTURE_SKIPS: [u32; 4] = [77, 127, 128, 131];
 
 /// Resolve the 11-bit FRD polygon texture field to the loaded FSH content index:
-/// `raw + count(skip <= raw)` for the four skipped content entries.
+/// the general rule is `raw + count(skip <= raw)` for the four skipped content
+/// entries, with the journal-verified sign-pair shifts at raw 126..=130.
 pub fn frd_texture_to_content_index(raw: u32) -> u32 {
     // Round 327/328 journal/FRD numeric exception: raw 126/127 are the
-    // front/back sign pair at the SSMX/SSBK geometry.  The Vulkan cull=1
-    // (FrontFace CLOCKWISE in y-down screen coords) keeps the positive-area
-    // winding: at screen 2013 that is raw126 -> journal draw 1633 SSBK
-    // (FSH129); at screen 1902 raw127 -> journal draw 1626 SSMX (FSH130).
-    // The general skip formula gave 126->127 (SS50, a `d>` duplicate with 0
-    // journal draws), 127->129; the pair needs 126->129, 127->130 (it inserts
-    // the skipped 127/128 slots one raw earlier).  Verified by exact screen
-    // vertices/winding at journal 1626/1633.
+    // front/back sign pair at the SSMX/SSBK geometry.  At screen 2013 that is
+    // raw126 -> journal draw 1633 SSBK (FSH129); at screen 1902 raw127 ->
+    // journal draw 1626 SSMX (FSH130).  The general skip formula gave
+    // 126->127 (SS50, a `d>` duplicate with 0 journal draws), 127->129; the
+    // pair needs 126->129, 127->130 (it inserts the skipped 127/128 slots one
+    // raw earlier).  Verified by exact screen vertices/winding at journal
+    // 1626/1633.
     if raw == 126 {
         return 129;
     }
     if raw == 127 {
         return 130;
+    }
+    // Round 371: the next pair has the same bug, compounded by the skipped
+    // FSH131 (`d>` duplicate).  Journal draw 1600 (four vertices/two triangles
+    // at x1912.11..1923.08, y853.20..863.17) is slot174 = FSH133 STR1.
+    // variants_draw_matches maps its coincident front/back FRD polygons to raw
+    // fields 128/129 (HILLS block3 chunk12 poly0/1).  The positive-area twin
+    // (raw129) is engine batch `tr:132 STBK`, geometrically exact to draw1600,
+    // but STBK is FSH132.  Counting only `skip <= raw` yields 131 for raw128;
+    // FSH131 is itself skipped, and the old sequence also sends raw130 to the
+    // already-used FSH133.  Starting at raw128 all four skipped entries lie in
+    // the output range, giving 128..131 -> 132..135 (STBK/STR1/STR2/STR3).
+    if raw >= 128 {
+        return raw + 4;
     }
     raw + FRD_TEXTURE_SKIPS
         .iter()

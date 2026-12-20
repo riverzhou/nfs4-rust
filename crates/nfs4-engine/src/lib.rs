@@ -5,6 +5,12 @@
 //! first milestone is a viewer that proves the platform, driver and asset
 //! layers work end to end.
 
+pub mod retail_align_upgrade62;
+pub mod retail_align_upgrade65;
+pub mod retail_align_upgrade60;
+pub mod retail_align_upgrade63;
+pub mod retail_align_upgrade61;
+pub mod retail_align_upgrade64;
 pub mod retail_align_upgrade57;
 pub mod retail_align_upgrade58;
 pub mod camera;
@@ -4465,7 +4471,14 @@ impl Engine {
                     // +167.6 SSMX @1902); the culled twin otherwise wins the
                     // z-tie by ~3e-9.  Filter the twin here so both the actual
                     // draw and the clipped dump mirror retail.
-                    if matches!(batch.texture.as_str(), "tr:129" | "tr:130") {
+                    // Round 371: raw128/129 are the next coincident sign pair;
+                    // after the remap fix they are tr:132/133 (STBK/STR1,
+                    // positive STR1 equals journal draw1600 exactly), so cull
+                    // its negative-winding twin the same way.
+                    if matches!(
+                        batch.texture.as_str(),
+                        "tr:129" | "tr:130" | "tr:132" | "tr:133"
+                    ) {
                         let area = (b.x - a.x) * (c.y - a.y)
                             - (c.x - a.x) * (b.y - a.y);
                         if area <= 0.0 {
@@ -4524,9 +4537,12 @@ impl Engine {
                             // (and the Vulkan cull=1 backface cull) keeps only
                             // the positive-screen-area winding at each site; the
                             // dense comparator is z-only and would pick the culled
-                            // twin by its 1e-9 lower z.  Mirror the cull in the
-                            // clipped dump for these two batches only.
-                            if matches!(batch.texture.as_str(), "tr:129" | "tr:130") {
+                            // twin by its 1e-9 lower z.  Round 371 extends the
+                            // same rule to tr:132/133 (raw128/129 STBK/STR1).
+                            if matches!(
+                                batch.texture.as_str(),
+                                "tr:129" | "tr:130" | "tr:132" | "tr:133"
+                            ) {
                                 let a = self.rvx[tri[0] as usize];
                                 let b = self.rvx[tri[1] as usize];
                                 let c = self.rvx[tri[2] as usize];

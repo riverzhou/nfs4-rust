@@ -799,7 +799,10 @@ class RealDataTests(unittest.TestCase):
         self.assertEqual(by_name["grid_120x68"]["counts"]["both"], 6371)
         self.assertEqual(by_name["grid_120x68"]["pair_bad"], 0)
         self.assertEqual(by_name["random_interior_20000"]["counts"]["both"], 17622)
-        self.assertEqual(by_name["random_interior_20000"]["pair_bad"], 1)
+        # Round 371: raw128..131 -> FSH132..135 remap removes the mistaken
+        # STBK/STR1 sign-pair mismatch; only the MARK1/rival residual remains.
+        self.assertEqual(by_name["random_interior_20000"]["pair_bad"], 0)
+        self.assertEqual(by_name["random_full_20000"]["pair_bad"], 1)
 
     def test_real_json_cli_exit_codes_and_output(self):
         tmp = tempfile.TemporaryDirectory()

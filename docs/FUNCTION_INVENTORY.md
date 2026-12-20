@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 495 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug NFS4_CAPTURED_BMW5_OH18=1修正captured ri1 BMW5 :OH旧rotation为纯Y18°;P327 matched6614/6680,v4only66全HUD,engonly3311全HUD;rival-main七draw全几何匹配/main11175覆盖;P327仍FAIL因HUD旧snapshot3311+66+z/rhw。P328 numericPASS/P448full保持;overall PARTIAL_NOT_READY;workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 498 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。v5b same-run完整rw dump成功(33.3MB gz/332MB/603ranges,Frame1422 seq408 tick452RDC verifyPASS/4K;dump tick450,frida482present);离线读HUD static anchors640/640同pairfinal,scales/state同;动态v5tick450 racertable全0速/ranks8..1/progress;live formatted text/glyph/page handles未找到,derived buffers非text;v5 ram可用于旧静态/racer动态源但不足生成captured HUD triangles;旧HUD surplus3311/v4only66仍未闭。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

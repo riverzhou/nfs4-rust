@@ -10492,8 +10492,9 @@ impl Engine {
             // the nearest five grid rows, :OH/:OD for the nearest two, :ODL
             // for Ace only (see RIVAL_EXTRA_PARTS; replaces the old <75 m flag
             // which overdrew 219 triangles on Scream/Bully/Gotcha).
-            let rival_extra_parts =
-                crate::retail_runtime_layers::RIVAL_EXTRA_PARTS[i % crate::retail_runtime_layers::RIVAL_COUNT];
+            let captured_parts: Option<Vec<Vec<String>>> = std::env::var("NFS4_CAPTURED_RIVAL_EXTRA_PARTS").ok().map(|s| s.split(';').map(|seg| seg.split(',').filter(|x| !x.is_empty()).map(|x| x.to_string()).collect()).collect());
+            let rival_extra_owned: Vec<String> = captured_parts.as_ref().and_then(|v| v.get(i)).cloned().unwrap_or_else(|| crate::retail_runtime_layers::RIVAL_EXTRA_PARTS[i % crate::retail_runtime_layers::RIVAL_COUNT].iter().map(|x| x.to_string()).collect());
+            let rival_extra_parts: Vec<&str> = rival_extra_owned.iter().map(|x| x.as_str()).collect();
             let mut rival_two_sided = Vec::new();
             let mut rival_tinted_texture = false;
             let rival_tint_tables = data
@@ -10533,7 +10534,7 @@ impl Engine {
                         &rcar,
                         i,
                         &format!("rival{i}"),
-                        rival_extra_parts,
+                        &rival_extra_parts,
                         &mut rival_two_sided,
                     )
                 }

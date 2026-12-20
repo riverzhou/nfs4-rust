@@ -455,6 +455,10 @@ pub fn build_rival_mesh(
     two_sided: &mut Vec<bool>,
 ) -> (Mesh, Mesh, Vec<bool>) {
     let mut mesh = Mesh::default();
+    // Debug-only candidate: captured models reuse the old per-rival palette by model.
+    let palette_index = if std::env::var("NFS4_CAPTURED_PALETTE_BY_MODEL").is_ok() {
+        match rival_index { 0 => 3, 1 => 4, 2 => 2, 3 => 1, 4 => 0, 5 => 0, 6 => 4, _ => rival_index }
+    } else { rival_index };
     // Round 321: journal slot 206 draws the same world triangles as the main
     // pass with polygonFlags bit 0 clear (`flags & 1 == 0`).  This reproduces
     // every journal 206 count exactly (215 204, 214 268, 213 302, 212 278,
@@ -546,7 +550,7 @@ pub fn build_rival_mesh(
                 normal: vn,
                 uv: tri.uv[k],
                 // Round 322: journal per-vertex rival lighting (not white).
-                color: rival_vertex_color(rival_index, part_name, vn, tri.flags),
+                color: rival_vertex_color(palette_index, part_name, vn, tri.flags),
                 billboard: None,
                 unlit: false,
             });

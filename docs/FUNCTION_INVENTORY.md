@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 464 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。更正P328残差身份：render i0..6 models [BMW5,FF50,FF50,FM50,LDIA,BMW5,P911]→短的是i2 FF50(racer5/listidx4,parts[:OC])与i6 P911(racer1/listidx0,inherits full OC,OH,OD,ODL,OLB)各1tri，不是racer3LDIA/racer7BMW5。同modelBMW5 i1 partsOC,OH,OD906 exact/i6[]951 exact→parts按slot/tier继承非model唯一。i2可试:ODL候选;i6无part可加可能facing边界1tri residual。captured-model后color4.91%,uvmedian.0367/.0282;palette可能按actual model旧index(P9113,BMW5 4,LDIA2/5,FM50 1/6,FF50 0)而非旧slot;v4色可旧灰度palette×各uniform scalar,旧slot exact是假象;k非tint不调参。workspace5240/旧dense+sparse PASS/formula271;未raw PASS。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 465 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug-only captured parts/palette override新增（lib.rs NFS4_CAPTURED_RIVAL_EXTRA_PARTS 7段；retail_runtime_layers.rs NFS4_CAPTURED_PALETTE_BY_MODEL mappingP9113/BMW5 4/LDIA2/FM501/FF500/FF500/BMW54；默认关闭）。parts试验给FF50加ODL/full extras counts仍[951,717,717,588,777,906,801]vs v4仅−6v无变化→盲加无效,需FF50 FCE part表/确认draw→spawn映射。palette-by-model color268→289(4.91→5.29%)但unique12→64更散不采用默认,当前最佳仍R463无palette(color268,uvmedian.0367/.0282,sig518)。workspace5240/旧dense+sparse PASS/formula271;未raw PASS。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

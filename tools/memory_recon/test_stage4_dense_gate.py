@@ -721,10 +721,12 @@ class RealDataTests(unittest.TestCase):
         self.assertEqual(o["neither"], 3399)
         self.assertEqual(o["pair_bad"], 0)
         self.assertAlmostEqual(o["agreement"], 1.0, places=15)
-        self.assertAlmostEqual(o["z_mean"], 8.422588832426359e-07, places=17)
-        self.assertAlmostEqual(o["z_max"], 9.044109272027256e-05, places=17)
-        self.assertAlmostEqual(o["rhw_mean"], 9.857074832520654e-07, places=17)
-        self.assertAlmostEqual(o["rhw_max"], 0.00011283380397701659, places=17)
+        # Round 372: RIVAL_MEASURED_MODELS refit against the exact CameraPose
+        # basis; the rival-only ~0.048 px bias disappears from dense depth.
+        self.assertAlmostEqual(o["z_mean"], 7.875004210223398e-07, places=17)
+        self.assertAlmostEqual(o["z_max"], 1.6074592016801503e-05, places=17)
+        self.assertAlmostEqual(o["rhw_mean"], 9.175442762059586e-07, places=17)
+        self.assertAlmostEqual(o["rhw_max"], 1.9955241684589328e-05, places=17)
         by_metric = {c["metric"]: c for c in report["checks"]}
         self.assertEqual(by_metric["pair_bad"]["gap"], 0)
         self.assertTrue(by_metric["both"]["ok"])
@@ -757,16 +759,16 @@ class RealDataTests(unittest.TestCase):
         self.assertTrue(by_metric["rhw_mean"]["ok"])
         self.assertTrue(by_metric["rhw_max"]["ok"])
         self.assertAlmostEqual(
-            -by_metric["z_mean"]["gap"], 0.000001 - 8.422588832426359e-07, places=17
+            -by_metric["z_mean"]["gap"], 0.000001 - 7.875004210223398e-07, places=17
         )
         self.assertAlmostEqual(
-            -by_metric["z_max"]["gap"], 0.0001 - 9.044109272027256e-05, places=17
+            -by_metric["z_max"]["gap"], 0.0001 - 1.6074592016801503e-05, places=17
         )
         self.assertAlmostEqual(
-            -by_metric["rhw_mean"]["gap"], 0.0000012 - 9.857074832520654e-07, places=17
+            -by_metric["rhw_mean"]["gap"], 0.0000012 - 9.175442762059586e-07, places=17
         )
         self.assertAlmostEqual(
-            -by_metric["rhw_max"]["gap"], 0.00012 - 0.00011283380397701659, places=17
+            -by_metric["rhw_max"]["gap"], 0.00012 - 1.9955241684589328e-05, places=17
         )
 
     def test_real_report_only_blocks_are_consistent(self):
@@ -799,10 +801,10 @@ class RealDataTests(unittest.TestCase):
         self.assertEqual(by_name["grid_120x68"]["counts"]["both"], 6371)
         self.assertEqual(by_name["grid_120x68"]["pair_bad"], 0)
         self.assertEqual(by_name["random_interior_20000"]["counts"]["both"], 17622)
-        # Round 371: raw128..131 -> FSH132..135 remap removes the mistaken
-        # STBK/STR1 sign-pair mismatch; only the MARK1/rival residual remains.
+        # Round 371 removed the STBK/STR1 sign-pair mismatch; Round 372 refit
+        # the rival models to the exact camera so all report-only sets agree.
         self.assertEqual(by_name["random_interior_20000"]["pair_bad"], 0)
-        self.assertEqual(by_name["random_full_20000"]["pair_bad"], 1)
+        self.assertEqual(by_name["random_full_20000"]["pair_bad"], 0)
 
     def test_real_json_cli_exit_codes_and_output(self):
         tmp = tempfile.TemporaryDirectory()

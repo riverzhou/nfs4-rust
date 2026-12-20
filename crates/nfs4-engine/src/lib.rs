@@ -5,7 +5,13 @@
 //! first milestone is a viewer that proves the platform, driver and asset
 //! layers work end to end.
 
+pub mod retail_align_upgrade71;
+pub mod retail_align_upgrade68;
+pub mod retail_align_upgrade69;
+pub mod retail_align_upgrade70;
+pub mod retail_align_upgrade67;
 pub mod retail_align_upgrade62;
+pub mod retail_align_upgrade66;
 pub mod retail_align_upgrade65;
 pub mod retail_align_upgrade60;
 pub mod retail_align_upgrade63;

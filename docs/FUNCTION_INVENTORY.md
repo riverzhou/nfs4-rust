@@ -5,15 +5,17 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 371 最新计数**：`status.verified = 5603`、`untouched = 15`、
-> `out_of_scope = 751`（总 6369）。本轮 **6路深补最后复杂partial**（upgrade60–65），净新增
-> **7 verified**：upgrade60 1（40EE90）、61 1（42D2E0）、62 2（435BD0/437770）、63 1
-> （4BEB60）、64 1（54FED0）、65 1（570AC0）；未能完整闭合的诚实保持partial，纯partial
-> 仅剩 **13**。**阶段4重大数据修复**：FRD raw128..131→FSH132..135纠正（STBK/STR1/STR2/STR3），
-> draw1600 slot174 FSH133 STR1 对上；tr132/133 twin culling延伸；dense report-only mismatch
-> 4→1，gated target/regression/sparse PASS。工作区 `cargo test --workspace` **5133 passed /
-> 0 failed**；`check_alignment_policy.py` 通过（5603）。以下 2026-12-18 的分项增补叙述为历史
-> 记录，最终数字以本段和 `summary` 为准。
+> **2026-12-20 Round 372 最新计数**：`status.verified = 5616`、`untouched = 2`、
+> `out_of_scope = 751`（总 6369）。本轮 **6路深补upgrade66–71收尾最后13条复杂partial**，
+> 全部补齐并verified：upgrade66 1（422310）、67 2（42AD90/42B920）、68 2（449B30/44C430）、
+> 69 2（4C4F40/4C5A30）、70 3（4D1C80/4D3CF0/4F5480）、71 3（5619B4/56C3A0/57CE90）。
+> **台账 pure partial = 0**（剩余 untouched 2条为 `sub_470590`/`fptc`，非纯partial）。
+> **阶段4**：RIVAL_MEASURED_MODELS 用 exact CameraPose basis 重拟合全部7辆对手并重算
+> RIVAL_SUN_LOCAL；唯一 MARK1/rival dense report-only mismatch 1→0（全部 sample sets pair_bad0），
+> target z_max 9.0441e-5→1.607459e-5、rhw_max 1.128338e-4→1.995524e-5，target/regression/
+> sparse PASS；阶段4仍partial。工作区 `cargo test --workspace` **5203 passed / 0 failed**；
+> `check_alignment_policy.py` 通过（5616）。以下 2026-12-18 的分项增补叙述为历史记录，最终
+> 数字以本段和 `summary` 为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、
@@ -68,8 +70,8 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
 | 有字符串引用的函数 | 699 |
 | 旧分类 `unknown` | **4946**（非 lib/thunk 仍 **4240**） |
 | 旧分类 renderer / audio / car / engine / track / files / ui | 680 / 298 / 274 / 105 / 33 / 22 / 11 |
-| status verified（台账已对齐） | **5603** |
-| status untouched | 15 |
+| status verified（台账已对齐） | **5616** |
+| status untouched | 2 |
 
 ## 意义与下一步
 

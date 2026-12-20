@@ -6758,3 +6758,44 @@ active/armed；Round16/130起继续自动推进。
   engine/assets/memory+gfx rc0；fresh sparse22/22,dense target/regression PASS(p4-next)；
   present report-only基线不变；inventory5618 verified+751 oos+0 untouched，purepartial0。
   阶段4仍partial，阶段5关闭。
+
+## Round 390：动态输入只读审计negative（engine Rival近似位置/damage/scaledPOS字段不能等价）；保持固定输入；无源码改动
+
+仍离线已有journal/RVX/RDC/反汇编/源码；无新抓帧、无retail进程。
+**阶段4整体仍partial（动态inputs不能证等价保持固定、剩余builder、同state oracle需用户同意才新抓帧），阶段5关闭。**
+
+### 1. p4-next动态输入只读审计negative
+
+- 四类公式当前engine state都不能数据证明与retail动态输入等价，直接接线会破坏已bit-exact
+  target输出，保持固定输入：
+  - marker centers：engine `Rival{s,lane,yaw,speed}`，绘制时近似`spline.sample(s)+right*lane`；
+    玩家`CarInstance.pos`。离线debug engine(`NFS4_RIVAL_DEBUG=1,state_bridge_grid`) vs
+    gstate1435：玩家engine spawn(−80.7641,65.013084) vs racer0 gstate(−80.883934,65.019348)
+    Δpos(+.1198,−.0063)m center约(−.0131,−.0214)px；racer7 engine(−6.793,2.995) vs
+    gstate(−6.247521,2.569878) Δ(−.5455,+.4251)m center约(−.0089,+.1446)px；其余racer center
+    差约.0003–.0103px；日志3位小数近似但明显非bit-equivalent。**不等价→保持固定gstate8位置**。
+  - speedo needle a2：engine CarInstance.speed/demo_speed_kmh/Rival.speed，target均0；
+    非零单位/scale等价未证→保持固定0.0。
+  - tach needle a2=1030：无已证对应字段→保持1030.0。
+  - damage bars：仅hud_damage bool/wall_hits u64，无per-racer damage/1368..1404 aggregates→
+    保持damage_i0/零宽fill。
+  - 7CB0CC scaled rect：仅原始PosLayout normalized POS+近似hud_rect()，无整数scale/clamp表/
+    layout索引桥→保持固定rect常量。
+  - 缺口：无per-racer world position/physics fields；RaceState无racer位置/速度；damage
+    aggregates缺；scaled POS cache缺；`--state-json`只写HudRaceView，state_bridge单向diff，
+    没有gstate/retail racer JSON加载Engine路径；gstate_frame1435只被离线公式/常量使用。
+    **本轮无代码改动，无gate重跑**。
+
+### 2. p4-hud重审已解sub_4D5B60
+
+- 确认mirror bezel tail7392/7393，rect=7CB0CC[4][1]=[14,1380,310,2244] RearView；
+  v10=30,v11=13.5→outer[1350,0,2278,328]；UV/color .data静态表journal逐位同。指出v9
+  f32=327.5000004→round-nearest-even328；若用double exact327.5会得到327差1px。
+  Round385/387已用精确f32/RNE接入无误（integrated formula生成 snapshot exact），无新draw，
+  main仍28/221。
+
+### 3. Round390最终
+
+- 无源码/测试变更，Round389状态保持：workspace5231 passed、formula tests8、40
+  formula-backed draws(main28+mirror2+tail10)、present旧Rust replay基线0.005283042、
+  inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。

@@ -355,11 +355,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
-   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round386-388
-   HUD公式接入32draws；**Round389 marker8公式接入→40 formula-backed draws(main28+mirror2+
-   tail10)**：x87 extended中间精度用f64+caster→8/8 centers同bits，256words==snapshot，
-   workspace5231 tests；p4-hud追damage v70..v73动态源=racer+1404等aggregate fields，gstate
-   全0；动态POS/speed/damage/racer state仍未接，全程离线无新抓帧，阶段4仍partial）。
+   4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round386-389
+   HUD公式接入40draws(main28+mirror2+tail10)；**Round390动态输入审计negative**：engine Rival
+   近似位置与gstate center差.0003–.145px不等价、needle非零scale未证、tach a2无字段、damage
+   per-racer fields缺、7CB0CC cached rect缺、state_bridge单向→保持固定输入不改源码，5231 tests；
+   全程离线无新抓帧，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -654,6 +654,19 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 390 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程；无源码改动**。
+- **p4-next动态输入只读审计negative**：四类公式当前engine state都不能数据证明与retail动态输入等价，直接接线会破坏已bit-exact target输出，保持固定输入：
+  - marker centers：engine `Rival{s,lane,yaw,speed}`，绘制时近似`spline.sample(s)+right*lane`；玩家`CarInstance.pos`。离线debug engine(`NFS4_RIVAL_DEBUG=1,state_bridge_grid`) vs gstate1435：玩家engine spawn(−80.7641,65.013084) vs racer0 gstate(−80.883934,65.019348) Δpos(+.1198,−.0063)m center约(−.0131,−.0214)px；racer7 engine(−6.793,2.995) vs gstate(−6.247521,2.569878) Δ(−.5455,+.4251)m center约(−.0089,+.1446)px；其余racer center差约.0003–.0103px；日志3位小数近似但明显非bit-equivalent。**不等价→保持固定gstate8位置**。
+  - speedo needle a2：engine CarInstance.speed/demo_speed_kmh/Rival.speed，target均0；非零单位/scale等价未证→保持固定0.0。
+  - tach needle a2=1030：无已证对应字段→保持1030.0。
+  - damage bars：仅hud_damage bool/wall_hits u64，无per-racer damage/1368..1404 aggregates→保持damage_i0/零宽fill。
+  - 7CB0CC scaled rect：仅原始PosLayout normalized POS+近似hud_rect()，无整数scale/clamp表/layout索引桥→保持固定rect常量。
+  - 缺口：无per-racer world position/physics fields；RaceState无racer位置/速度；damage aggregates缺；scaled POS cache缺；`--state-json`只写HudRaceView，state_bridge单向diff，没有gstate/retail racer JSON加载Engine路径；gstate_frame1435只被离线公式/常量使用。**本轮无代码改动，无gate重跑**。
+- **p4-hud重审已解sub_4D5B60**：确认mirror bezel tail7392/7393，rect=7CB0CC[4][1]=[14,1380,310,2244] RearView；v10=30,v11=13.5→outer[1350,0,2278,328]；UV/color .data静态表journal逐位同。指出v9 f32=327.5000004→round-nearest-even328；若用double exact327.5会得到327差1px。Round385/387已用精确f32/RNE接入无误（integrated formula生成 snapshot exact），无新draw，main仍28/221。
+- **Round390最终**：无源码/测试变更，Round389状态保持：workspace5231 passed、formula tests8、40 formula-backed draws(main28+mirror2+tail10)、present旧Rust replay基线0.005283042、inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。
 
 ### Round 389 本轮增量（2026-12-20）
 
@@ -1369,7 +1382,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 389 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND389.md](HANDOFF_2026-12-20_ROUND389.md)；
+Round 390 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND390.md](HANDOFF_2026-12-20_ROUND390.md)；
+Round 389 见 [HANDOFF_2026-12-20_ROUND389.md](HANDOFF_2026-12-20_ROUND389.md)；
 Round 388 见 [HANDOFF_2026-12-20_ROUND388.md](HANDOFF_2026-12-20_ROUND388.md)；
 Round 387 见 [HANDOFF_2026-12-20_ROUND387.md](HANDOFF_2026-12-20_ROUND387.md)；
 Round 386 见 [HANDOFF_2026-12-20_ROUND386.md](HANDOFF_2026-12-20_ROUND386.md)；

@@ -5,17 +5,16 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 389 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**marker8公式接入engine**：
-> p4-next新增sub_4dba60_centers/sub_4dbb70_markers→main rows158..165→journal7147..7154，
-> 累计**40条 formula-backed draws**=main28+mirror2+tail10。关键：x87 extended中间精度要求
-> f64 intermediates且每个C float赋值处cast f32→8/8 centers与journal完全同bits(旧strict-f32有
-> 1–2ULP)；racer顺序rows158..165=racer1..7(60px)→racer0(84px)；生成256 raw words逐u32==
-> snapshot。formula tests8；workspace **5231 passed**；trace同SHA337a4bfb…；dense/sparse PASS；
-> present基线0.005283042不变。**p4-hud追damage动态输入**：v70=(int)((racer+1404)*100);
-> v71=(int)((racer+1384+1388+1392+1396)*.25*100);v72=(int)((racer+1400)*100);
-> v73=(int)((racer+1368+1372+1376+1380)*.25*100)；gstate/pairfinal8racers这些fields全0→
-> v70..73=0→fill退化；engine缺这些damage fields。全程离线无新抓帧，阶段4仍partial。
+> **2026-12-20 Round 390 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、无新抓帧。
+> **动态输入审计negative**（p4-next）：marker centers engine Rival{s,lane,yaw,speed}/近似
+> spline→position与gstate1435不等价（玩家center差约−.0131,−.0214px；racer7(−.0089,+.1446)px，
+> 其余.0003–.0103px；位置日志3位小数近似）；needle a2 car.speed/demo_speed/rival.speed
+> 非零单位/scale未证（target全0）；tach a2=1030无对应字段；damage无per-racer fields；
+> 7CB0CC scaled POS缓存缺失仅原始PosLayout/近似hud_rect；state_bridge单向不加载gstate→Engine。
+> 结论：不能证明等价，**保持固定输入不改源码**，避免破坏当前bit-exact target。p4-hud重审
+> 已解sub4D5B60确认v9 f32 327.5000004→RNE328（若double327.5会差1px）；Round385/387已用
+> 精确f32/RNE接入无误，无新draw。formula-backed仍40条(main28+mirror2+tail10)，5231 passed。
 > 以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`

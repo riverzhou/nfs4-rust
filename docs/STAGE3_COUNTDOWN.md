@@ -7562,3 +7562,8 @@ active/armed；Round16/130起继续自动推进。
 
 离线无新抓帧/无源码改动。p4-next：per-triangle S-H clip P→journal源fan S为循环右旋`S[j]=P[(j−offset) mod n]`；lower offsets=[1,0×13,1]；upper=[3,2×14]；upper处理顺序swapped[(0,2,3),(0,1,2)]→row映射[1,0,3,2,5,4,7,6,9,8,11,10,13,12,14]；n4 flatten[S0,S1,S2,S0,S2,S3]6v6i,n3 3v3i；upper/lower各8条n4+7条n3→**46tri ordered topology全部闭合**。upper even rows UV seeds需q0=(1,0),q1=(1,1),q2=(0,0)，odd原seeds；uv≤6.3e-7/lower≤5.02e-6。ordered残差upper maxdx.000552/dy1.09e-5/rhw1.316e-9/dz8.18e-9；lower maxdx.000613/dy.001145/rhw1.442e-9/dz8.32e-9，仍f64非raw exact未接。
 p4-hud x87：Windows numpy.longdouble=float64；/e/mingw64/bin/gcc16.2+objdump可用。sub4CB1B0 x87 flds/fsubs/fstps等；常量5BA2D8=[0,1,0,0,0],5995A3=.5,5995A7=6.2831802368,5995AB=.0625,5995BB=8,5995BF=16,7C8518=1200,7C857C=.2199999988,7C54A8=`[0,0,0]`(dynamic pairfinal0需live值)。f80逐指令重放未完成，0ULP未达。总formula237；workspace5237；present基线0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。
+
+
+## Round 410：MinGW long-double原型证明f80精度非残差源；闭合d≠x87 builder a4→需逐指令port
+
+离线无新抓帧/无源码改动。p4-hud实际编译运行MinGW GCC long-double C prototype(-O0 -mfpmath=387 -fno-fast-math，volatile long double)，live context+pano interior24闭合d→f32结果与double同：x6/24 exact,y0,rhw0；point0 x pred4509da41 exp4509da42(-1ULP),y42a0f994 exp42a0f9a2(-14),rhw3a56bb32 exp3a56bb39(-7)。→f80精度不是残差源；闭合d与retail x87 builder构造的v13/v14/v15不同，必须逐指令port sub4CB1B0/sub4CA730构造a4（flt5995BB=8/5995BF=16 fistp等、动态constants live值）。0ULP未达，总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。

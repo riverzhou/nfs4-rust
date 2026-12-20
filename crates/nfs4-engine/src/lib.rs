@@ -3658,9 +3658,12 @@ impl Engine {
         }
     }
 
-    /// Debug-only `NFS4_GLOBAL_HORIZON_FRONT_FILTER=1`: for FRD global
-    /// kind-1 horizon polygons only, cull a whole polygon when every
-    /// retail-oriented effective child triangle has signed screen area <= 0.
+    /// Default-on FRD global kind-1 horizon front-face filter (disable with
+    /// `NFS4_GLOBAL_HORIZON_FRONT_FILTER=0/false` or `NFS4_HORIZON_FRONT_LEGACY=1`):
+    /// cull a whole horizon polygon only when every retail-oriented effective
+    /// child triangle has signed screen area <= 0 AND every vertex passed the
+    /// finite/front-of-near-plane guard in `scene::horizon_front_decision`.
+    /// A guarded polygon is kept and handed to the normal CPU clipper.
     /// Runs after the final camera projection (self.rvx screen vertices) and
     /// before CPU clipping; the original batch indices are kept separately so
     /// each frame is re-evaluated from the unfiltered polygon set.
@@ -3671,6 +3674,8 @@ impl Engine {
         let mut cull_vertices = std::collections::HashSet::new();
         let log_once = !self.global_horizon_front_logged_debug;
         for p in &self.global_horizon_polys_debug {
+            let decision =
+                crate::scene::horizon_front_decision(&self.rvx, p.vertex_base, &p.triangles);
             let mut areas = Vec::with_capacity(p.triangles.len());
             for tri in &p.triangles {
                 let a = self.rvx[tri[0] as usize];
@@ -3679,7 +3684,7 @@ impl Engine {
                 let area2 = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
                 areas.push(area2);
             }
-            let keep = areas.iter().any(|&a| a > 0.0);
+            let keep = decision != crate::scene::HorizonFrontDecision::BackCull;
             if !keep {
                 for v in p.vertex_base..p.vertex_base + 4 {
                     cull_vertices.insert(v);
@@ -3687,11 +3692,12 @@ impl Engine {
             }
             if log_once {
                 log::info!(
-                    "global horizon front: obj={} poly={} areas2={:?} keep={}",
+                    "global horizon front: obj={} poly={} areas2={:?} keep={} decision={:?}",
                     p.object_idx,
                     p.polygon_idx,
                     areas,
-                    keep
+                    keep,
+                    decision
                 );
             }
         }
@@ -6795,9 +6801,25 @@ impl Engine {
                 log::warn!("road visible window debug enabled but no tr:151 batch found");
             }
         }
-        let horizon_front_debug = std::env::var("NFS4_GLOBAL_HORIZON_FRONT_FILTER")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false);
+        // Round546: guarded horizon front-face filter is default-on.  Explicit
+        // =0/false disables it; the named rollback switches also disable it.
+        // =1/true remains accepted for old debug invocations.
+        let horizon_front_env = std::env::var("NFS4_GLOBAL_HORIZON_FRONT_FILTER").ok();
+        let horizon_front_legacy = ["NFS4_HORIZON_FRONT_LEGACY", "NFS4_HORIZON_FRONT_CULL_DISABLE"]
+            .iter()
+            .any(|k| {
+                std::env::var(k)
+                    .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                    .unwrap_or(false)
+            });
+        let horizon_front_debug = if horizon_front_legacy {
+            false
+        } else {
+            horizon_front_env
+                .as_deref()
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(true)
+        };
         self.global_horizon_polys_debug = assets.mesh.global_horizon_polys.clone();
         self.global_horizon_front_filter_debug = horizon_front_debug;
         if horizon_front_debug && !self.global_horizon_polys_debug.is_empty() {

@@ -380,6 +380,72 @@ pub fn retail_fan_triangles(n: usize) -> Vec<[usize; 3]> {
     (1..n - 1).rev().map(|k| [0, k, k + 1]).collect()
 }
 
+/// Decision for a FRD global kind-1 horizon polygon from its already projected
+/// screen-space Rvx vertices and effective retail-oriented child triangles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HorizonFrontDecision {
+    /// At least one child has positive signed screen area; keep the polygon.
+    FrontKeep,
+    /// All child triangles have signed area <= 0 and all vertices passed the
+    /// safety guard; the whole polygon is back-facing.
+    BackCull,
+    /// A vertex is non-finite, behind/on the camera plane (`rhw <= 0`), or at
+    /// or behind the near plane (`z <= 0`).  Do not cull: hand the polygon to
+    /// the normal CPU clipper instead of trusting a potentially unstable
+    /// projected signed area.
+    GuardKeep,
+}
+
+/// Pure front/back predicate for global kind-1 horizon polygons.
+/// `screen_vertices` is the full projected Rvx array; `vertex_base` points at
+/// the four emitted vertex slots of this polygon and `triangles` are absolute
+/// indices into that array (retail-oriented child triangles).
+pub fn horizon_front_decision(
+    screen_vertices: &[Rvx],
+    vertex_base: u32,
+    triangles: &[[u32; 3]],
+) -> HorizonFrontDecision {
+    let start = vertex_base as usize;
+    let Some(poly) = screen_vertices.get(start..start + 4) else {
+        return HorizonFrontDecision::GuardKeep;
+    };
+    for v in poly {
+        if !v.x.is_finite()
+            || !v.y.is_finite()
+            || !v.z.is_finite()
+            || !v.rhw.is_finite()
+            || v.rhw <= 0.0
+            || v.z <= 0.0
+        {
+            return HorizonFrontDecision::GuardKeep;
+        }
+    }
+    let mut any_front = false;
+    for tri in triangles {
+        let (Some(a), Some(b), Some(c)) = (
+            screen_vertices.get(tri[0] as usize),
+            screen_vertices.get(tri[1] as usize),
+            screen_vertices.get(tri[2] as usize),
+        ) else {
+            return HorizonFrontDecision::GuardKeep;
+        };
+        let area2 = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+        if !area2.is_finite() {
+            return HorizonFrontDecision::GuardKeep;
+        }
+        if area2 > 0.0 {
+            any_front = true;
+        }
+    }
+    if triangles.is_empty() {
+        HorizonFrontDecision::GuardKeep
+    } else if any_front {
+        HorizonFrontDecision::FrontKeep
+    } else {
+        HorizonFrontDecision::BackCull
+    }
+}
+
 /// Fog falloff, mirroring vulkana's fragment fog modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -1110,5 +1176,130 @@ mod cpu_clip_tests {
         assert!((out[2].x - a.x).abs() < 1e-3 && (out[2].y - a.y).abs() < 1e-3);
         assert!((out[3].x - b.x).abs() < 1e-3 && (out[3].y - b.y).abs() < 1e-3);
         assert!((out[4].x - x_upper).abs() < 0.05 && (out[4].y - h * 0.75).abs() < 0.05);
+    }
+
+    fn horizon_v(x: f32, y: f32) -> Rvx {
+        Rvx::new(x, y, 0.5, 1.0, 0xFFFF_FFFF, 0.0, 0.0)
+    }
+
+    #[test]
+    fn horizon_front_p0_unique_triangle_and_mixed_children_keep() {
+        // obj0 p0 raw (2,2,5,3): unique triangle slots (0,2,3), positive
+        // area +471 px^2-equivalent in the capture -> FrontKeep.
+        let p0 = vec![
+            horizon_v(0.0, 0.0),
+            horizon_v(0.0, 0.0),
+            horizon_v(10.0, 0.0),
+            horizon_v(0.0, 10.0),
+        ];
+        assert_eq!(
+            horizon_front_decision(&p0, 0, &[[0, 2, 3]]),
+            HorizonFrontDecision::FrontKeep
+        );
+        // obj0 p3/p12/p18 and obj5 p2 are mixed-sign child pairs: one
+        // positive child is enough to keep the whole polygon.
+        let mixed = vec![
+            horizon_v(0.0, 0.0),
+            horizon_v(10.0, 0.0),
+            horizon_v(0.0, 10.0),
+            horizon_v(10.0, 0.0),
+        ];
+        assert_eq!(
+            horizon_front_decision(&mixed, 0, &[[0, 1, 2], [0, 2, 3]]),
+            HorizonFrontDecision::FrontKeep
+        );
+    }
+
+    #[test]
+    fn horizon_front_all_negative_children_cull() {
+        // obj0 p13/p14/p15, obj3/4/6 all polygons, and obj5 p5 all have both
+        // retail-oriented child areas <= 0 -> whole-polygon BackCull.
+        let negative = vec![
+            horizon_v(0.0, 0.0),
+            horizon_v(0.0, 10.0),
+            horizon_v(10.0, 10.0),
+            horizon_v(10.0, 0.0),
+        ];
+        assert_eq!(
+            horizon_front_decision(&negative, 0, &[[0, 1, 2], [0, 2, 3]]),
+            HorizonFrontDecision::BackCull
+        );
+        // Degenerate zero-area children are also not front-facing.
+        let collinear = vec![
+            horizon_v(0.0, 0.0),
+            horizon_v(5.0, 0.0),
+            horizon_v(10.0, 0.0),
+            horizon_v(15.0, 0.0),
+        ];
+        assert_eq!(
+            horizon_front_decision(&collinear, 0, &[[0, 1, 2], [0, 3, 2]]),
+            HorizonFrontDecision::BackCull
+        );
+    }
+
+    #[test]
+    fn horizon_front_guard_keeps_behind_camera_near_cross_and_nonfinite() {
+        let negative = || {
+            vec![
+                horizon_v(0.0, 0.0),
+                horizon_v(0.0, 10.0),
+                horizon_v(10.0, 10.0),
+                horizon_v(10.0, 0.0),
+            ]
+        };
+        // rhw <= 0: behind camera / on camera plane.
+        for rhw in [0.0, -0.25] {
+            let mut v = negative();
+            v[3].rhw = rhw;
+            assert_eq!(
+                horizon_front_decision(&v, 0, &[[0, 1, 2], [0, 2, 3]]),
+                HorizonFrontDecision::GuardKeep,
+                "rhw={rhw}"
+            );
+        }
+        // Non-finite vertex fields.
+        let mut v = negative();
+        v[1].rhw = f32::NAN;
+        assert_eq!(
+            horizon_front_decision(&v, 0, &[[0, 1, 2], [0, 2, 3]]),
+            HorizonFrontDecision::GuardKeep
+        );
+        let mut v = negative();
+        v[2].x = f32::INFINITY;
+        assert_eq!(
+            horizon_front_decision(&v, 0, &[[0, 1, 2], [0, 2, 3]]),
+            HorizonFrontDecision::GuardKeep
+        );
+        // Near-plane crossing: one vertex has z <= 0 while others are in
+        // front.  Even though both child areas are negative, do not cull;
+        // hand it to the normal CPU clip.  Same for an all-outside polygon.
+        for z in [-0.1, 0.0] {
+            let mut v = negative();
+            v[1].z = z;
+            assert_eq!(
+                horizon_front_decision(&v, 0, &[[0, 1, 2], [0, 2, 3]]),
+                HorizonFrontDecision::GuardKeep,
+                "z={z}"
+            );
+        }
+        let mut outside = negative();
+        for v in &mut outside {
+            v.z = -0.5;
+        }
+        assert_eq!(
+            horizon_front_decision(&outside, 0, &[[0, 1, 2], [0, 2, 3]]),
+            HorizonFrontDecision::GuardKeep
+        );
+        // Overflowing projected area is also not trusted for a cull.
+        let huge = vec![
+            horizon_v(0.0, 0.0),
+            horizon_v(0.0, 3.0e38),
+            horizon_v(3.0e38, 3.0e38),
+            horizon_v(3.0e38, 0.0),
+        ];
+        assert_eq!(
+            horizon_front_decision(&huge, 0, &[[0, 1, 2], [0, 2, 3]]),
+            HorizonFrontDecision::GuardKeep
+        );
     }
 }

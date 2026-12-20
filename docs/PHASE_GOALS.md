@@ -354,11 +354,11 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
-   0 untouched / 751 out_of_scope**；Round 375 upgrade73补齐sub_4C9C30全1229B/315 instr后诚实verified；
-   oos审计40/40通过；Round376 rival主pass snapshot删除；Round378 206UV snapshot删除→sub_4F09D0
-   法线公式7矩阵(5220 corners max1.192e-7 ULP)；真retail capture frame1493/1674已验证
-   ThrashVulkan/No Engine、原版shader sha4f73fe0e/6da12edb、alpha test OFF独立证实；
-   真retail frame1455仍缺，present数值仅旧Rust replay回归；HUD marker center公式结构确证未bit-exact）。
+   0 untouched / 751 out_of_scope**；oos审计40/40；Round375 sub_4C9C30全函数补齐；Round376 rival
+   main-pass snapshot删除；Round378 206UV snapshot删除→sub_4F09D0法线公式7矩阵；Round379
+   真retail frame1455精确抓到并verify PASS(ThrashVulkan/No Engine/SPV4f73fe0e)；HUD marker
+   center用gstate1435 positions闭合到0/−1 ULP；WGSL对齐retail alpha eps/gamma guard，blendEnable
+   恒1；present仍是旧Rust replay回归，真retail全分辨率图像同帧比较待做；阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -653,6 +653,14 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 379 本轮增量（2026-12-20）
+
+- **真retail frame1455精确捕获并verify PASS**：p1在target/tmp/retail378用原版exe+retail vulkana backup+orig shaders/ini，capture_tuned.py `race-load14.40/menu-settle0.3`+F12一次命中，RenderDoc app log `Finished capture, Frame 1455`。`build/recon/agent_round379/retail_frame1455/retail_hills.rdc`3,575,358B sha89bb1aa3…；XML2,098,781B shaca3029b8…；thumb2,035,077B sha59a6b8b0…；extracted fragment10232B sha4f73fe0e…/vert3356B sha6da12edb…；verify PASS：ThrashVulkan/No Engine、push_constant50、range[1]60B、9 pipelines、539 draw/0 indexed。E:/NFS4未写、清理进程。
+- **阶段4 HUD marker全链闭合**：p4-hud确认Round378 cy小偏因误用pairfinal_state positions(另一capture tick)；改用`docs/data/gstate_frame1435_state.json` racer positions，sub_4DBA60同公式对journal8 markers：**cy6/8精确0ULP、2/8 −1ULP；cx全部±2ULP；max误差1.53e-5px**。全链racer_table→racer+8/+16 position.x,z→sub_4DBA60(center)→sub_4DBB70(±.5size,UV.015625/.984375,color)→sub_4D12C0→drawquad dword_9E7FEC；slots217 8/8 quads bit-exact、center到ULP。未engine实现（需要engine同tick racer pos）；其它HUD caller/static208仍未解。
+- **阶段4 WGSL对齐真retail**：p4-shader改`crates/nfs4-gfx/shaders/thrash.wgsl`：alpha_pass func3/6 epsilon0.00196→**0.00196078443**（retail SPIR-V `%float_0_00196078443`=0.5/255；旧f32 0x3b007358→0x3b008081）；bit0阈值写0.00100000005（f32 bits同0x3a83126f，source parity无数值变化）；gamma guard `gamma!=1.0 && gamma>0`→仅`gamma!=1.0`（retail只FUnordNotEqual(gamma,1)，gamma≤0也pow(rgb,.25)）；4个OpKill(bit0/bit1/bit5/.005)未动。新增`thrash_shader_alpha_literals_match_true_retail_spirv`断言WGSL+OUT_DIR/thrash.spv 4 OpKill/exact constants（new SPV10664B sha61759ffe…，旧10840 c1a2f95d…）。residual：naga FOrdNotEqual vs retail FUnord NaN edge未改。
+- **阶段4 gfx pipeline blendEnable恒1**：p4-sky据真retail1493 9/9 pipelines blendEnable=1改renderer主scene/overlay两处`.blend_enable(key.blend !=0)`→`retail_blend_enable()`恒true；blend factors表不变。此前`key.blend==0`会发明blend-disabled pipeline，零售不存在；新增`retail_frame1493_pipelines_all_enable_blending`测试。本轮未做bit2 perspective(engine永远1/零售1条flags0 HUD affine)、dynamic depth bias(-1)/depthBiasEnable、point sampler等，仅记录。
+- **Round379最终门禁/present**：`cargo test --workspace` **5220 passed**；clippy rc0；sparse22/22 PASS；dense target/regression PASS（both25401/eonly0/jonly0/neither3399,pair0,zmax1.607e-5,rhwmax1.996e-5）；26 unittest OK；racer69 OK；memory replay5/5 0差；oos审计40/40；inventory 5618 verified+751 oos+0 untouched、purepartial0。present report-only target PASS后：**MAE0.005283042/max111/diff37,924(0.457224%)/PSNR56.188884/alpha0**不变（WGSL常量/blend fix当前帧未触发视觉变化）；仍是相对旧Rust replay capture，不是retail oracle；真retail frame1455 RDC已抓到但尚未提取全分辨率present PNG做同帧像素比较。阶段4仍partial，阶段5关闭。
 
 ### Round 378 本轮增量（2026-12-20）
 
@@ -1217,7 +1225,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 378 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND378.md](HANDOFF_2026-12-20_ROUND378.md)；
+Round 379 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND379.md](HANDOFF_2026-12-20_ROUND379.md)；
+Round 378 见 [HANDOFF_2026-12-20_ROUND378.md](HANDOFF_2026-12-20_ROUND378.md)；
 Round 377 见 [HANDOFF_2026-12-20_ROUND377.md](HANDOFF_2026-12-20_ROUND377.md)；
 Round 376 见 [HANDOFF_2026-12-20_ROUND376.md](HANDOFF_2026-12-20_ROUND376.md)；
 Round 375 见 [HANDOFF_2026-12-20_ROUND375.md](HANDOFF_2026-12-20_ROUND375.md)；

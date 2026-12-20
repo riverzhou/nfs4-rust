@@ -5,19 +5,18 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 378 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**真retail Vulkan capture已抓到**：
-> `build/recon/agent_round378/retail_capture/retail_hills.rdc` frame1493（AppName=ThrashVulkan/
-> EngineName=No Engine；10232B frag sha4f73fe0e…+3356B vert sha6da12edb…，entry main；
-> PushConstant14 members=60B/15u32, 50 vkCmdPushConstants,539 draw/0 indexed,9 pipelines）；
-> secondary frame1674也PASS；旧pairfinal(Rust)判FAIL。真retail frame1493 flags无bit1、
-> alphaTestFunc8/ref0全50条→alpha test OFF由真capture独立证实，cutout=shader bit5。
-> **阶段4**：206 UV来源公式找回(`sub_4F09D0`: v7=1/sqrt((|i.z|+1)*2)*0.707106,u=i.x*v7+.5,
-> v=i.y*v7+.5,i=M*rivalNormal)，`retail_rival_206_uv_data.rs`从1740条/13,970行snapshot改为
-> 7个3×3矩阵(48行)；5220 corners max1.192e-7；`RIVAL_206_UV` snapshot删除。HUD marker center
-> 公式结构/输入源确证(cx误差≤0.026px,cy−0.024..−0.412px未bit-exact，未替换)。工作区
-> `cargo test --workspace` **5218 passed**。以下2026-12-18分项增补为历史记录，最终数字以本段
-> 和`summary`为准。
+> **2026-12-20 Round 379 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**真retail frame1455精确抓到并PASS**：
+> `build/recon/agent_round379/retail_frame1455/retail_hills.rdc`3,575,358B sha89bb1aa3…；
+> AppName ThrashVulkan/EngineName No Engine；SPV10232 frag sha4f73fe0e…/3356 vert sha6da12edb…；
+> push constants50次/9 pipelines/539 draws；verify PASS。**WGSL对齐真retail**：alpha_pass eps
+> 0.00196→0.00196078443、bit0阈值0.00100000005(source parity f32 same bits)、gamma guard
+> 改为仅gamma!=1；4个OpKill保持；新test校验naga SPV常量/4 OpKill。**gfx blendEnable恒1**
+> (真retail1493 9/9 pipelines全1，engine无blend-disabled pipeline；测试+1)。HUD marker full
+> chain用gstate1435 positions闭合：cy6/8 0ULP、2/8 −1ULP；cx±2ULP max1.53e-5px。工作区
+> `cargo test --workspace` **5220 passed**；present相对旧Rust replay capture仍MAE0.005283042/
+> PSNR56.188884，8帧真retail同帧像素比较尚待提取全分辨率图像。详情见PHASE_GOALS Round379。
+> 以下2026-12-18分项增补为历史记录，最终数字以本段和`summary`为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

@@ -1059,6 +1059,17 @@ fn retail_msaa_samples(value: i32) -> u32 {
     }
 }
 
+/// True retail Vulkan frame1493 (ThrashVulkan/pass-verified) created 9/9
+/// graphics pipelines with `blendEnable=1` (including the HUD pipelines and
+/// all blend presets); there is no blend-disabled pipeline in the retail table.
+/// The engine previously used `blendEnable = key.blend != 0`, inventing an off
+/// pipeline for state 10 ALPHABLEND_ENABLE=0.  Retail selects blend factors by
+/// preset (state 10/baseline remains enabled); keep blendEnable=1 for every
+/// captured preset and let the factor table decide the result.
+fn retail_blend_enable(_blend: u8) -> bool {
+    true
+}
+
 /// Retail 0x100238B0: `[Display] AnisotropicFiltering` 0/1/2/3/>=4 maps to
 /// 1x/2x/4x/8x/16x; missing key defaults to 4 (16x) in the caller.
 fn retail_anisotropy_level(value: i32) -> u32 {
@@ -6005,7 +6016,7 @@ fn create_overlay_pipelines(
             };
             let color_attachment = [vk::PipelineColorBlendAttachmentState::default()
                 .color_write_mask(vk::ColorComponentFlags::RGBA)
-                .blend_enable(key.blend != 0)
+                .blend_enable(retail_blend_enable(key.blend))
                 .src_color_blend_factor(src)
                 .dst_color_blend_factor(dst)
                 .color_blend_op(vk::BlendOp::ADD)
@@ -6260,7 +6271,7 @@ fn create_pipelines(
             };
             let color_blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
                 .color_write_mask(vk::ColorComponentFlags::RGBA)
-                .blend_enable(key.blend != 0)
+                .blend_enable(retail_blend_enable(key.blend))
                 .src_color_blend_factor(src)
                 .dst_color_blend_factor(dst)
                 .color_blend_op(vk::BlendOp::ADD)
@@ -6739,8 +6750,8 @@ mod tests {
     use super::{
         alternate_present_mode, choose_present_mode, desired_swapchain_images,
         overlay_composite_layers, overlay_layer_pass_mode, plan_overlay_completion,
-        retail_anisotropy_level, retail_mip_levels, retail_msaa_samples, OverlayFrameState,
-        OverlayLayerPassMode, PastPresentationTimingGoogle, PresentPacingWindow,
+        retail_anisotropy_level, retail_blend_enable, retail_mip_levels, retail_msaa_samples,
+        OverlayFrameState, OverlayLayerPassMode, PastPresentationTimingGoogle, PresentPacingWindow,
         PresentTimingWindow, RenderPassPhase,
     };
     use ash::vk;
@@ -6755,6 +6766,20 @@ mod tests {
         assert_eq!(retail_mip_levels(256, 256), 9);
         assert_eq!(retail_mip_levels(256, 128), 9);
         assert_eq!(retail_mip_levels(512, 512), 10);
+    }
+
+    #[test]
+    fn retail_frame1493_pipelines_all_enable_blending() {
+        // True retail frame1493: all 9 graphics pipelines created with
+        // blendEnable=1 across every blend preset (standard, additive,
+        // premultiplied HUD).  Engine must not create a blend-disabled
+        // pipeline for key.blend == 0.
+        for blend in 0u8..=4 {
+            assert!(
+                retail_blend_enable(blend),
+                "pipeline blendEnable for {blend}"
+            );
+        }
     }
 
     #[test]
@@ -6985,5 +7010,65 @@ mod tests {
         assert_eq!(pacing.completed, 0);
         assert_eq!(pacing.timeouts, 0);
         assert_eq!(pacing.errors, 0);
+    }
+
+    #[test]
+    fn thrash_shader_alpha_literals_match_true_retail_spirv() {
+        // Round379: compare against the verified retail vulkana shader
+        // (`E:/NFS4/drivers/vulkan/shader.frag.spv`, SHA-256 4f73fe0e...).
+        // Its SPIR-V immediates: EQUAL/NOTEQUAL tolerance 0.00196078443
+        // (0x3b008081), bit0 alpha threshold printed 0.00100000005, and the
+        // gamma guard is only FUnordNotEqual(gamma, 1.0) (no gamma > 0).
+        let wgsl = include_str!("../shaders/thrash.wgsl");
+        assert!(wgsl.contains("<= 0.00196078443;"));
+        assert!(wgsl.contains("> 0.00196078443;"));
+        assert!(!wgsl.contains("0.00196;"));
+        assert!(wgsl.contains("t.a <= 0.00100000005 || black"));
+        assert!(wgsl.contains("if gamma != 1.0 {"));
+        assert!(!wgsl.contains("gamma > 0.0"));
+        // `0.00100000005` is the exact decimal print of the same f32 as
+        // `0.001`; spelling it out is source-parity only, not a numeric change.
+        assert_eq!(0.001f32.to_bits(), 0.00100000005f32.to_bits());
+
+        // Check the naga-compiled SPIR-V that the renderer actually loads:
+        // the four retail OpKill sites stay, the old rounded epsilon is gone,
+        // and the exact retail f32 immediates are present.
+        let spv = include_bytes!(concat!(env!("OUT_DIR"), "/thrash.spv"));
+        assert_eq!(spv.len() % 4, 0);
+        let words: Vec<u32> = spv
+            .chunks_exact(4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect();
+        assert_eq!(words.first().copied(), Some(0x0723_0203));
+        let mut kills = 0usize;
+        let mut float_consts = Vec::new();
+        let mut i = 5usize;
+        while i < words.len() {
+            let wc = words[i];
+            let cnt = (wc >> 16) as usize;
+            let op = wc & 0xffff;
+            assert!(cnt != 0, "zero SPIR-V word count at {i}");
+            if op == 252 {
+                // OpKill
+                kills += 1;
+            }
+            if op == 43 && cnt >= 4 {
+                // OpConstant (encoding, result type, result id, literal)
+                float_consts.push(words[i + 3]);
+            }
+            i += cnt;
+        }
+        assert_eq!(i, words.len(), "SPIR-V instruction stream must end cleanly");
+        assert_eq!(kills, 4, "retail four-discard set must stay intact");
+        assert!(float_consts.contains(&0x3b00_8081), "0.00196078443 missing");
+        assert!(
+            !float_consts.contains(&0x3b00_7358),
+            "old 0.00196 still present"
+        );
+        assert!(
+            float_consts.contains(&0x3a83_126f),
+            "0.00100000005/0.001 missing"
+        );
+        assert!(float_consts.contains(&0x3ba3_d70a), "0.00499999989 missing");
     }
 }

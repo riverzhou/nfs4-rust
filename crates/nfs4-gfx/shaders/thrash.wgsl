@@ -84,14 +84,18 @@ fn vs_main(in: VsIn) -> VsOut {
 
 fn alpha_pass(func: u32, a: f32, reference: f32) -> bool {
     // D3D CMP_* encoding: 1 NEVER, 2 LESS, 3 EQUAL, 4 LESSEQUAL, 5 GREATER,
-    // 6 NOTEQUAL, 7 GREATEREQUAL, 8 ALWAYS.
+    // 6 NOTEQUAL, 7 GREATEREQUAL, 8 ALWAYS.  The EQUAL/NOTEQUAL epsilon is the
+    // retail vulkana SPIR-V immediate `%float_0_00196078443` (0.00196078443,
+    // = 0.5/255; shader.frag.spvasm:133,278,309), the same constant used for
+    // the colour-key RGB threshold.  The old 0.00196 was the naga-compiled
+    // replay shader's rounded value, not retail.
     switch func {
         case 1u: { return false; }
         case 2u: { return a < reference; }
-        case 3u: { return abs(a - reference) <= 0.00196; }
+        case 3u: { return abs(a - reference) <= 0.00196078443; }
         case 4u: { return a <= reference; }
         case 5u: { return a > reference; }
-        case 6u: { return abs(a - reference) > 0.00196; }
+        case 6u: { return abs(a - reference) > 0.00196078443; }
         case 7u: { return a >= reference; }
         case 8u: { return true; }
         default: { return true; }
@@ -115,7 +119,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         let black = t.r <= 0.00196078443
             || t.g <= 0.00196078443
             || t.b <= 0.00196078443;
-        if t.a <= 0.001 || black {
+        // Retail alpha threshold immediate is %float_0_00100000005.
+        if t.a <= 0.00100000005 || black {
             discard;
         }
     }
@@ -185,9 +190,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
 
     // Gamma (state 46, float bit pattern; 1.0 = off).  Retail applies the
-    // INVERSE exponent: pow(rgb, 1 / max(gamma, 0.25)).
+    // INVERSE exponent: pow(rgb, 1 / max(gamma, 0.25)).  Its guard is only
+    // FUnordNotEqual(gamma, 1.0), so gamma <= 0 still runs with max(gamma,0.25).
     let gamma = push.params.y;
-    if gamma != 1.0 && gamma > 0.0 {
+    if gamma != 1.0 {
         rgb = pow(
             clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)),
             vec3<f32>(1.0 / max(gamma, 0.25)),

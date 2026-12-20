@@ -958,6 +958,11 @@ pub struct Renderer {
     _extensions: Vec<CString>,
     /// NDC depth bias applied to subsequent draws (THRASH state 24).
     depth_bias: f32,
+    /// Round381 retail pipeline448 dynamic Vulkan depth bias, issued with
+    /// vkCmdSetDepthBias before each draw (constant factor, slope factor, clamp).
+    depth_bias_constant: f32,
+    depth_bias_slope: f32,
+    depth_bias_clamp: f32,
     gamma: f32,
     alpha_func: u32,
     alpha_reference: f32,
@@ -1794,6 +1799,9 @@ impl Renderer {
 
         let mut renderer = Self {
             depth_bias: 0.0,
+            depth_bias_constant: 0.0,
+            depth_bias_slope: 0.0,
+            depth_bias_clamp: 0.0,
             gamma: 1.0,
             alpha_func: 0,
             alpha_reference: 0.0,
@@ -1848,6 +1856,7 @@ impl Renderer {
                 cull: 0,
                 blend: 1,
                 zfunc: 3,
+                depth_bias_enable: false,
             },
             depth_image,
             depth_memory,
@@ -3096,6 +3105,16 @@ impl Renderer {
         self.depth_bias = bias;
     }
 
+    /// Round381: values for Vulkan vkCmdSetDepthBias (retail pipeline448).
+    /// Signature matches Vk: (constantFactor, slopeFactor, clamp).  Whether
+    /// bias is enabled is part of ViewStateKey.depth_bias_enable (pipeline
+    /// rasterization state); these values are dynamic state applied every draw.
+    pub fn set_dynamic_depth_bias(&mut self, constant_factor: f32, slope_factor: f32, clamp: f32) {
+        self.depth_bias_constant = constant_factor;
+        self.depth_bias_slope = slope_factor;
+        self.depth_bias_clamp = clamp;
+    }
+
     /// Enable/disable the per-frame colour+depth clear (`THRASH_clearwindow`
     /// decides; the load slide presents without clearing).
     pub fn set_clear_enabled(&mut self, enabled: bool) {
@@ -3972,6 +3991,7 @@ impl Renderer {
                     cull: base_key.cull,
                     blend: base_key.blend,
                     zfunc: 3,
+                    depth_bias_enable: false,
                 };
                 let fallback_key = crate::thrash::ViewStateKey {
                     depth: false,
@@ -3979,6 +3999,7 @@ impl Renderer {
                     cull: 0,
                     blend: 1,
                     zfunc: 3,
+                    depth_bias_enable: false,
                 };
                 match self
                     .overlay_pipelines
@@ -3995,6 +4016,7 @@ impl Renderer {
                     cull: 0,
                     blend: 1,
                     zfunc: 3,
+                    depth_bias_enable: false,
                 };
                 *self
                     .pipelines
@@ -4119,6 +4141,16 @@ impl Renderer {
                 self.index_bind_dirty = false;
             }
             log::trace!("draw_range: draw {index_count} idx at {first_index}/{first_vertex}");
+            // Round381: retail sets dynamic depth bias for pipeline448
+            // (vkCmdSetDepthBias constant=-1,slope=0,clamp=0) and resets to 0
+            // after those draws.  BiasEnable is a pipeline variant selected by
+            // ViewStateKey.depth_bias_enable; dynamic values apply to all draws.
+            self.device.cmd_set_depth_bias(
+                cb,
+                self.depth_bias_constant,
+                self.depth_bias_clamp,
+                self.depth_bias_slope,
+            );
             self.device
                 .cmd_draw_indexed(cb, index_count, 1, first_index, first_vertex as i32, 0);
         }
@@ -4191,6 +4223,7 @@ impl Renderer {
             cull: 0,
             blend: 0,
             zfunc: 0,
+            depth_bias_enable: false,
         };
         // Keep bit2 (Perspective poll, 0x10034C30) and clear colour-key,
         // alpha-test, specular, opaque-force and discard-alpha bits.
@@ -5871,7 +5904,11 @@ fn create_overlay_composite_pipeline(
             .dst_alpha_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
             .alpha_blend_op(vk::BlendOp::ADD)];
         let color_blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend);
-        let dynamic_states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
+        let dynamic_states = [
+            vk::DynamicState::DEPTH_BIAS,
+            vk::DynamicState::VIEWPORT,
+            vk::DynamicState::SCISSOR,
+        ];
         let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic_states);
         let info = vk::GraphicsPipelineCreateInfo::default()
             .stages(&stages)
@@ -5957,7 +5994,11 @@ fn create_overlay_pipelines(
         let multisample = vk::PipelineMultisampleStateCreateInfo::default()
             .sample_shading_enable(false)
             .rasterization_samples(vk::SampleCountFlags::TYPE_1);
-        let dynamic_states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
+        let dynamic_states = [
+            vk::DynamicState::DEPTH_BIAS,
+            vk::DynamicState::VIEWPORT,
+            vk::DynamicState::SCISSOR,
+        ];
         let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic_states);
         let depth_stencil = vk::PipelineDepthStencilStateCreateInfo::default()
             .depth_test_enable(false)
@@ -5983,7 +6024,7 @@ fn create_overlay_pipelines(
                 } else {
                     vk::FrontFace::COUNTER_CLOCKWISE
                 })
-                .depth_bias_enable(false)
+                .depth_bias_enable(key.depth_bias_enable)
                 .line_width(1.0);
             // Retail 0x1002F820 layer pipeline table (cull 0..2 x blend 0..4):
             // 0 disabled; 1 SRC_ALPHA/ONE_MINUS_SRC_ALPHA; 2 SRC_ALPHA/ONE
@@ -6052,6 +6093,7 @@ fn create_overlay_pipelines(
                     cull,
                     blend,
                     zfunc: 3,
+                    depth_bias_enable: false,
                 };
                 map.insert(key, make(key)?);
             }
@@ -6218,7 +6260,11 @@ fn create_pipelines(
         let multisample = vk::PipelineMultisampleStateCreateInfo::default()
             .sample_shading_enable(false)
             .rasterization_samples(samples);
-        let dynamic_states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
+        let dynamic_states = [
+            vk::DynamicState::DEPTH_BIAS,
+            vk::DynamicState::VIEWPORT,
+            vk::DynamicState::SCISSOR,
+        ];
         let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic_states);
 
         let make = |key: ViewStateKey| -> Result<vk::Pipeline> {
@@ -6237,7 +6283,7 @@ fn create_pipelines(
                 } else {
                     vk::FrontFace::COUNTER_CLOCKWISE
                 })
-                .depth_bias_enable(false)
+                .depth_bias_enable(key.depth_bias_enable)
                 .line_width(1.0);
             // Factor sets match retail's four presets (sub_1002F820 normal
             // pipeline table, xmmword_1007D900..980):
@@ -6334,14 +6380,17 @@ fn create_pipelines(
                             &[0]
                         };
                         for &zfunc in zfuncs {
-                            let key = ViewStateKey {
-                                depth,
-                                zwrite,
-                                cull,
-                                blend,
-                                zfunc,
-                            };
-                            map.insert(key, make(key)?);
+                            for depth_bias_enable in [false, true] {
+                                let key = ViewStateKey {
+                                    depth,
+                                    zwrite,
+                                    cull,
+                                    blend,
+                                    zfunc,
+                                    depth_bias_enable,
+                                };
+                                map.insert(key, make(key)?);
+                            }
                         }
                     }
                 }

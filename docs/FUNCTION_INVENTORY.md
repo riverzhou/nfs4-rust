@@ -5,18 +5,20 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 380 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**真retail frame1455全分辨率present PNG已提取**
-> (`retail_present_4k.png`,3840x2160 RGBA,5,255,729B sha8e21b3c7…; RDC resource4701/B8G8R8A8_UNORM)。
-> target PASS后report-only engine vs真retail: **MAE1.430664103/max255/diff920,379(11.096390%)/
-> PSNR28.035743**, RGBA MAE1.072998,alpha0；class sky44.83%err/hud41.96%/scene13.21%。
-> **但p4-next真retail RDC几何计数与journal不同**：rival main RDC3596 vs journal3515；206-pass
-> RDC1839 vs1740；all RDC10082 tris vs journal9900；仅2/7对手相等→该RenderDoc Frame1455
-> 与journal/engine不同模拟tick/vehicle状态，MAE1.43不是同状态像素误差。仍需按state/tick同步。
-> **WGSL NaN对齐**：5处float!=改`ne_unord=!(a==b)`(FOrdEqual+Not→FUnordNotEqual真值表)；
-> 4 OpKill/eps/阈值不动；新test+1，总 **5221 passed**。bit2 perspective negative(唯一flags0是
-> overlay composite engine已有)；HUD damage bars第二类builder几何/color/行公式对上16/221 draws。
-> 以下2026-12-18分项增补为历史记录，最终数字以本段和`summary`为准。
+> **2026-12-20 Round 381 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**Stage4 state同步推进**：
+> p1在retail副本ReadProcessMemory轮询sim_tick，tick==452时F12抓真retail frame1451 PASS——
+> live memory racer positions与gstate_frame1435 tick452 match≤4.83e-7(x/z)但RDC counts p3281706/
+> p3273586仍≠journal1740/3515；tick559 run frame1550 PASS但live positions vs pairfinal gold
+> 差0.325m→AI/physics不由tick唯一决定。现有真retail captures1455/1493/1674无任何一帧
+> rival counts全等；1455/1493非rival4645与journal完全相同→差异仅在7 rival main+206。
+> 需同run读内存+export journal+API StartFrameCapture锁同帧。**p4-sky实现depth bias底层API**
+> (retail1455 vkCmdSetDepthBias -1→14 draws pipeline448 depthBiasEnable1+dynamic DEPTH_BIAS，
+> 无caller身份映射未wire，默认disabled)。**HUD damage bars全数值闭合**8 draws x/y/UV/color/
+> z/rhw全对上（marker8+damage8=16/221）。**p4-shader colorspace审计negative**：PNG/DDS/BMP
+> 通道/格式/颜色空间无错，真retail MAE1.430664为内容/state差非gamma。工作区
+> `cargo test --workspace` **5222 passed**。详情见PHASE_GOALS Round381。以下2026-12-18分项
+> 增补为历史记录，最终数字以本段和`summary`为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

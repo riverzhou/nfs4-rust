@@ -538,6 +538,7 @@ fn r_view(r: &mut Reader) -> Option<ViewStateKey> {
         cull: r.u8()?,
         blend: r.u8()?,
         zfunc: r.u8()?,
+        depth_bias_enable: false,
     })
 }
 fn w_state(w: &mut Writer, s: &ThrashState) {
@@ -562,6 +563,7 @@ fn r_state(r: &mut Reader) -> Option<ThrashState> {
         alpha_test: r.u8()? != 0,
         blend_mode: r.u8()?,
         zfunc: r.u8()?,
+        depth_bias_enable: false,
     })
 }
 
@@ -1081,6 +1083,7 @@ mod tests {
                     cull: 0,
                     blend: 1,
                     zfunc: 3,
+                    depth_bias_enable: false,
                 },
                 depth_bias: 0.0001,
                 gamma: 0.98,

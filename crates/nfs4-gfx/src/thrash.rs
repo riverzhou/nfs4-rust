@@ -171,6 +171,9 @@ pub struct ViewStateKey {
     pub blend: u8,
     /// D3D/Vulkan compare op 0..7 for state 40 (default 3 = LESS_EQUAL).
     pub zfunc: u8,
+    /// Round381: rasterizer.depthBiasEnable (retail pipeline448) and
+    /// VK_DYNAMIC_STATE_DEPTH_BIAS.  Independent of the VS NDC bias state 24.
+    pub depth_bias_enable: bool,
 }
 
 pub mod state {
@@ -313,6 +316,11 @@ pub struct ThrashState {
     pub blend_mode: u8,
     /// State 40 depth compare op (0..7, default 3 = LESS_OR_EQUAL).
     pub zfunc: u8,
+    /// Round381: true dynamic Vulkan depth bias (retail pipeline448:
+    /// rasterizer.depthBiasEnable=1, VK_DYNAMIC_STATE_DEPTH_BIAS, and
+    /// vkCmdSetDepthBias(-1,0,0)).  This is independent of the THRASH state 24
+    /// vertex-shader NDC offset (`depth_bias`).  False for all other captures.
+    pub depth_bias_enable: bool,
 }
 
 impl Default for ThrashState {
@@ -327,6 +335,7 @@ impl Default for ThrashState {
             alpha_test: false,
             blend_mode: 1,
             zfunc: 3,
+            depth_bias_enable: false,
         }
     }
 }
@@ -1125,6 +1134,23 @@ impl ThrashDriver {
     }
 
     /// Pipeline-relevant render state (vulkana keys pipelines by these four).
+    /// Round381: retail pipeline448 dynamic depth bias.  `enable` also selects
+    /// the pipeline variant with rasterizer.depthBiasEnable=1; the values are
+    /// applied by vkCmdSetDepthBias before every draw (retail frame1455:
+    /// constant=-1.0, clamp=0.0, slope=0.0; captured in XML at chunks1685/1833,
+    /// reset to 0 at1709/1845).  Independent of THRASH state24 NDC bias.
+    pub fn set_dynamic_depth_bias(
+        &mut self,
+        enable: bool,
+        constant_factor: f32,
+        slope_scaled_factor: f32,
+        clamp: f32,
+    ) {
+        self.state.depth_bias_enable = enable;
+        self.renderer
+            .set_dynamic_depth_bias(constant_factor, slope_scaled_factor, clamp);
+    }
+
     pub fn view_state_key(&self) -> ViewStateKey {
         ViewStateKey {
             depth: self.state.depth_test,
@@ -1140,6 +1166,7 @@ impl ThrashDriver {
             } else {
                 0
             },
+            depth_bias_enable: self.state.depth_bias_enable,
         }
     }
 
@@ -1615,6 +1642,28 @@ mod tests {
         assert_eq!(state::TOGGLE, 60);
         assert_eq!(state::ALPHA_BLEND_PRESET, 0x68);
         assert_eq!(state::ALPHA_BLEND_PRESET_ALT, 0x38);
+    }
+
+    #[test]
+    fn depth_bias_enable_is_a_pipeline_key_and_defaults_off() {
+        // Round381: retail true frame1455 has exactly one pipeline family
+        // (448) with rasterizer.depthBiasEnable=1; every other pipeline has 0.
+        // The enable bit must therefore be part of the pipeline cache key and
+        // default off, while the constant/slope/clamp values are dynamic state.
+        let base = ViewStateKey {
+            depth: true,
+            zwrite: false,
+            cull: 0,
+            blend: 2,
+            zfunc: 3,
+            depth_bias_enable: false,
+        };
+        let biased = ViewStateKey {
+            depth_bias_enable: true,
+            ..base
+        };
+        assert_ne!(base, biased);
+        assert!(!ThrashState::default().depth_bias_enable);
     }
 
     #[test]

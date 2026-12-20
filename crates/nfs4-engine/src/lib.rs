@@ -4636,6 +4636,12 @@ impl Engine {
         // Optional debug scope for the fixed-root test (e.g. tr:151 for the
         // procedural ZR01 batch); unset means all textures.
         let clip_fan_root_tex = std::env::var("NFS4_CLIP_FAN_ROOT_TEX").ok();
+        // Round540 debug-only: retail sub_4584F0 reverse-start S-H polygon
+        // order, followed by its first-root fan emitted from the tail
+        // backwards.  Takes precedence over the fan-root experiments above.
+        let clip_retail_order = std::env::var("NFS4_CLIP_RETAIL_ORDER")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
         let mut clipped_indices: Vec<Vec<u32>> = Vec::new();
         let mut clipped_sources: Vec<Vec<u32>> = Vec::new();
         if cpu_clip {
@@ -4671,7 +4677,11 @@ impl Engine {
                             continue;
                         }
                     }
-                    let poly = crate::scene::clip_rvx_triangle(&a, &b, &c, lw, lh);
+                    let poly = if clip_retail_order {
+                        crate::scene::clip_rvx_triangle_retail_order(&a, &b, &c, lw, lh)
+                    } else {
+                        crate::scene::clip_rvx_triangle(&a, &b, &c, lw, lh)
+                    };
                     if poly.len() < 3 {
                         continue;
                     }
@@ -4691,7 +4701,14 @@ impl Engine {
                     } else {
                         None
                     };
-                    if let Some(root) = alternate_root {
+                    if clip_retail_order {
+                        // Retail keeps poly[0] as root and emits
+                        // (0,n-2,n-1), (0,n-3,n-2), ... (0,1,2).
+                        for k in (1..poly.len() - 1).rev() {
+                            idx.extend_from_slice(&[base, base + k as u32, base + k as u32 + 1]);
+                            src.push(tri_idx as u32);
+                        }
+                    } else if let Some(root) = alternate_root {
                         let n = poly.len();
                         for k in 0..n - 2 {
                             let a = base + root as u32;

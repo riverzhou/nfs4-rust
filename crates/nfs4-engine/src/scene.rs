@@ -295,15 +295,40 @@ fn lerp_clip(a: &ClipVertex, b: &ClipVertex, t: f32) -> ClipVertex {
 /// to [0,1] (needed for the driver's clamped-z contract), so we clip here
 /// before the THRASH upload. Returns 0, 3, 4 or 5 vertices (convex polygon);
 /// the caller fan-triangulates. An empty result means the triangle is outside.
-pub fn clip_rvx_triangle(a: &Rvx, b: &Rvx, c: &Rvx, width: f32, height: f32) -> Vec<Rvx> {
+fn clip_rvx_triangle_impl(
+    a: &Rvx,
+    b: &Rvx,
+    c: &Rvx,
+    width: f32,
+    height: f32,
+    reverse_start: bool,
+) -> Vec<Rvx> {
     let mut poly: Vec<ClipVertex> = vec![
         from_rvx(a, width, height),
         from_rvx(b, width, height),
         from_rvx(c, width, height),
     ];
-    for plane in 0..6 {
+    // Retail's branch flag order (sub_4584F0): z-near (0x10), upper y
+    // (0x4), lower y (0x8), lower x (0x1), upper x (0x2).  The explicit
+    // far-plane pass is kept last for the debug-order experiment.
+    let plane_order: [usize; 6] = if reverse_start {
+        [0, 5, 4, 2, 3, 1]
+    } else {
+        [0, 1, 2, 3, 4, 5]
+    };
+    for plane in plane_order {
+        if reverse_start && !(0..poly.len()).any(|i| clip_plane(plane, &poly[i].c) < 0.0) {
+            // Retail sub_4584F0 only enters a plane's clipping loop when at
+            // least one current vertex carries that plane's outside flag.
+            // All-inside planes therefore keep the array order untouched.
+            continue;
+        }
         let mut out: Vec<ClipVertex> = Vec::with_capacity(poly.len() + 1);
-        for i in 0..poly.len() {
+        let n = poly.len();
+        for step in 0..n {
+            // Retail sub_4584F0 starts each plane's edge walk at the current
+            // array's last vertex (cur=v[n-1], next=v[0]) rather than at 0.
+            let i = if reverse_start { (n - 1 + step) % n } else { step };
             let cur = poly[i];
             let next = poly[(i + 1) % poly.len()];
             let dc = clip_plane(plane, &cur.c);
@@ -325,6 +350,24 @@ pub fn clip_rvx_triangle(a: &Rvx, b: &Rvx, c: &Rvx, width: f32, height: f32) -> 
         }
     }
     poly.iter().map(|v| to_rvx(v, width, height)).collect()
+}
+
+/// Debug-only alternative matching the per-plane reverse-start edge traversal
+/// observed in retail `sub_4584F0`: each plane begins at the current output
+/// polygon's last vertex and walks forward cyclically.  Default callers keep
+/// using `clip_rvx_triangle` (start at index 0).
+pub fn clip_rvx_triangle_retail_order(
+    a: &Rvx,
+    b: &Rvx,
+    c: &Rvx,
+    width: f32,
+    height: f32,
+) -> Vec<Rvx> {
+    clip_rvx_triangle_impl(a, b, c, width, height, true)
+}
+
+pub fn clip_rvx_triangle(a: &Rvx, b: &Rvx, c: &Rvx, width: f32, height: f32) -> Vec<Rvx> {
+    clip_rvx_triangle_impl(a, b, c, width, height, false)
 }
 
 /// Fog falloff, mirroring vulkana's fragment fog modes.

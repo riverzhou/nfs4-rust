@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 586 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。**回滚R585** object-origin metadata（非behavior-neutral→默认exact自动cull kind4 object raw quads, matched6543→6531 loss12）；源文件恢复64b2419b/R582状态，默认应回m6543/v4only12/e23。workspace5251此前通过。下一步debug object4需opt-in metadata不得进default exact。fresh gates预计同R583 PASS未重跑；默认mirrorON/formula271。
+>
 > **2026-12-20 Round 585 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。纠正TRE2 residual=block.objects kind4 raw quads不是TREsplit;SNGP/STR3亦kind4。debug object_origin provenance+SKIP_OBJECT4_RAW+bypass object4默认off。skip gate extra23→12但matched6543→6531 −12 loss不可用；同池有合法matched。bypass=object4待R586。workspace5251 before instrument;freshgates PASS/formula271。
 >
 > **2026-12-20 Round 584 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。最终默认fresh sparse22/dense target PASS沿用。Residual23 source_kind:TRE2 7 generated TRE split cards;TRF2 2 object billboard;SNGP2/STR3 2 nonunique raw polygon not yet parent;rival10。需扩展StaticFrdPolyDebug/TRE provenance;无retail proof不调split。workspace5251/freshgates/默认mirrorON/formula271。

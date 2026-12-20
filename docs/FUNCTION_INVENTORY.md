@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 422 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动离线。**pure Python sub456C00 port仍11/15 calls全u32 exact,48/53 vertices全8字段exact**；逐字段x/y/z/rhw/color/spec53/53,u/v50/53；剩3顶点UV差1ULP(rec04_023 v idx2/3,rec06_023 u/v,rec07_012 u,rec08_012 u)均在clip插入点xmax/ymin UV分子最后舍入；试double t/f32 per-op/double final inv等变体均未改善(best仍f32 per-op)。orig角点全exact；需Unicorn在v88[3]/v88[4]写store处trace x87中间值/指令。p4-next确认upper+lower30/30 rows全字段raw exact oracle已闭合但纯port未全exact→未改Rust engine/未替换snapshot；builder→queue纯Rust公式也尚未port(当前Unicorn中间queue records是固定gstate1435 oracle)。无tests/gates/present；总formula237；5237 passed；present基线0.005283042；阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 423 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动离线。**lower pureport验证**：x/y/z/rhw/color/spec全53/53exact,u45/53,v39/53;仅5/15calls全exact,10calls14bad顶点只UV1ULP；变体uh=f32(out.uh-(out.uh-in.uh)*t)不先round乘积→lower9/15calls,u50,v47,bad14→6，但upper仍11/15(u50/v50)。final inv=f32(1/rhw)正确，double inv退化。**Unicorn trace rec06_023**：写0x457588 t3f138b42,0x4575a3 uh写两次dest0x67f3d4/67f3f8均39a42274,0x4575be vh均39a42274;rhw3a511bc7/3a511bc9;pure第二交点t3f138b42/uh39a42274一致,第一交点t3f138b41→uh39a42275(+1ULP),actual两次39a42274且两次uh写间只观察一次t store；套用同triangle两UV交点最后t会坏多个exact(36/53)非通用。仍48/53 vertices全8字段exact,11/15calls;未full exact→未接mirror sky总formula237；5237 passed；present基线0.005283042；阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

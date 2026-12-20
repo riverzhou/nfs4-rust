@@ -135,6 +135,9 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
     groups = parse_actual_trace(trace_path)
     for pid in (207,208,447,448,537,538,551):
         V = parse_v4(vb_path, meta_path, pid); vpts = [p for d in V for p in d["pts"]]
+        if not V:
+            result["pipelines"][f"P{pid}"]={"v4_draws":0,"v4_vertices":0,"v4_tris":0,"attribute_basic_status":"NOT_CONTAINED_IN_ORACLE_BUFFER","numeric_gate_status":"NOT_COMPARED","status":"UNTRACKED_NOT_COMPARED", "note":"No draws for this pipeline are present in supplied VB/meta; not compared, cannot PASS."}
+            continue
         A = collections.Counter(canonical(vpts,i)[0] for i in range(0,len(vpts),3)); best=None
         for p,rs in groups.items():
             ep=[p2 for d in rs for p2 in d["pts"]]; B=collections.Counter(canonical(ep,i)[0] for i in range(0,len(ep),3)); m=sum((A&B).values())
@@ -178,7 +181,8 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
             "attribute_basic_status":("MAPPED_ATTR_EXACT_NORMALIZED" if fully and attrs else ("NOT_COMPUTED_PARTIAL_CANDIDATE" if exact_counts else "NOT_COMPUTED_UNMAPPED")),"numeric_gate_status":"FAIL" if exact_counts else "NOT_COMPARED",
             "status":status,"classification":classification,"note":"Best-overlap is screening only unless counts equal; untracked pipelines cannot PASS."}
     result["all_v4_pipelines_present"]=sorted([int(k[1:]) for k in result["pipelines"] if k.startswith("P")])
-    result["all_pipeline_conclusion"]="Only P328 numeric PASS and P327 is mapped-but-FAIL. P448 is fully mapped 28/28 with equal counts and normalized attrs exact (spec ignored where flags bit3 clear). P207/208/447/537/538 remain untracked/not compared; P207/P447/P537 are partial subsets inside larger engine HUD groups; P538 is fully covered as a subset inside engine 0x3129 group; P208 remains untracked; P551 is OUT_OF_SCOPE_PRESENT."
+    _ps = {k:result["pipelines"][k].get("numeric_gate_status") for k in ("P328","P327")}
+    result["all_pipeline_conclusion"] = f"numeric status: P328={_ps.get('P328')}, P327={_ps.get('P327')}; other pipelines are subset/untracked/not contained and cannot PASS. Numeric PASS is not raw-bit exact. Overall is not ready unless P327 also passes."
     result["status"]="stage4_v4_gate PARTIAL_NOT_READY"; result["ready"]=False
     return result
 
@@ -206,6 +210,6 @@ def main():
     for name in ("P328", "P327"):
         s = r["pipelines"][name]; print(f"{name}: numeric_gate={s['numeric_gate_status']} raw_bit={s['raw_bit_exact_status']} matched_tris={s['matched_tris']}/{s['v4_tris']} engine_only={s['engine_only_tris']} color={s['color_exact_rate']:.4f} uv={s['uv_affine_exact_rate']:.4f} rhw_exact={s['rhw_exact']} z_exact={s['z_exact']} failed={s['failed_checks'][:4]}")
     for name in ("P448","P207","P208","P447","P537","P538","P551"):
-        q=r["pipelines"][name]; print(name,q["status"],q["best_overlap_matched_tris"],"/",q["v4_tris"],"engine",q["engine_best_overlap_pipeline_hash"])
+        q=r["pipelines"][name]; print(name,q["status"],q.get("best_overlap_matched_tris",q.get("matched_tris",0)),"/",q.get("v4_tris",0),"engine",q.get("engine_best_overlap_pipeline_hash","-"))
     print("all v4 pipelines:",r["all_v4_pipelines_present"]); print("overall:", r["status"]); return 0 if r["ready"] else 1
 if __name__ == "__main__": sys.exit(main())

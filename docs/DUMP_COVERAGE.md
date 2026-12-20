@@ -1826,3 +1826,31 @@ extraction refresh **269 artifacts / 7,426,608 B**（state +70 B）；CameraPose
 `build/recon/agent_round367/quantify_camera_pose_coverage.py` →
 `camera_pose_coverage.json`（SHA 50e0bd9e…），报告
 `build/recon/agent_round367/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose position_change_hold_flag（0x140，Round 368）
+
+CameraPose 剩余 UNKNOWN 中落 **1 个 u32 = 4 B**，**inferred**：
+
+- `0x140 position_change_hold_flag u32`：`sub_43FB50`（kind8 camera update）
+  lines24-39：计算 point v6 后若 pose.position(+0x14..1C) 与 v6 不同，则
+  `v7[78](0x138)=0`、`++dword_661960`；若 dword_661960<3 写
+  `*((DWORD*)v7+80)=1`（v7 float*→byte320=0x140），否则 `v7[80]=0.0`、
+  `v8[21](pose+0x54 lens)=0`、dword_661960=0，随后 `sub_512880()`。
+  即 0x140 是 camera position 发生跳变/重置后前两帧的 hold 布尔，第三帧清零；
+  pairfinal active kind2=0（kind8路径未启用）。best reading
+  position_change_hold_flag；inferred（label，writer/condition/counter精确，
+  未找到独立 reader）。
+
+CameraPose coverage：fields 60→**61**，covered 368→**372 / 400 B（93.00%）**，
+unknown 32→**28 B/pose**，gaps 5→**4**（0x140..0x144 4B 填完）。
+仍 UNKNOWN：0x10..14(4)、0xDC..E0(4)、0xFC..104(8)、0x158..164(12)。
+Racer counts 未动：fields190、covered1004、unknown1768、gaps27、words441、
+varies87、unaligned4 B。
+
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **58 passed**；
+`tools/memory_recon/test_camera_pose_lens_lane_fields.py` 2 tests OK（已扩展断言
+position_change_hold_flag）；extraction refresh **269 artifacts / 7,426,648 B**
+（state +40 B）；CameraPose 复算
+`build/recon/agent_round368/quantify_camera_pose_coverage.py` →
+`camera_pose_coverage.json`（SHA 2516ef19…），报告
+`build/recon/agent_round368/stage1_progress_report.md`。

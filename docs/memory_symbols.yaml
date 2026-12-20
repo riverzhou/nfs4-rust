@@ -1878,6 +1878,13 @@ layouts:
         confidence: inferred
         evidence: "sub_43CBA0 sets 1 for kinds 3,4,5,6,7,9,10,11,12,13,14,21,22,23,24 and 0 for kinds 1,2,8,16,17,18,19; sub_43C870 additionally sets 1 for kinds 25,28,29,30,31; sub_43BE50 tests a1[57] and calls sub_43BB50, which builds the pose+0x2C basis toward the target1 racer (a1[8]+8); pairfinal kind2 = 0"
 
+      - name: position_change_hold_flag
+        offset: 0x140
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43FB50 (kind8 camera update) lines24-39: after computing point v6 from sub_43F860, if pose.position(+0x14..1C) differs from v6, it sets v7[78](0x138)=0, increments dword_661960; if dword_661960<3 it writes *((DWORD*)v7+80)=1 (v7 float* → byte320=0x140), else it writes v7[80]=0.0, v8[21](pose+0x54 lens)=0 and dword_661960=0; then sub_512880(). So 0x140 is a boolean hold flag for the first two frames after a camera position jump/change (teleport/recenter), cleared on the third. pairfinal active kind2=0 (this kind8 path not active). Best reading position_change_hold_flag; inferred label, writer/condition/counter exact; no separate reader found."
+
       - name: lens_distance_scale
         offset: 0x124
         type: f32

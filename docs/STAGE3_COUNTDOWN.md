@@ -5551,3 +5551,43 @@ active/armed；Round16/130起继续自动推进。
 - **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
   同R335-366：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
   PSNR61.494504dB、alpha-only0**。
+
+## Round 368：CameraPose position_change_hold_flag；六路等量分位upgrade +250净verified
+
+仍只用journal/RVX/FRD/FCE/内存/反编译/原版资源数值；present after仅report-only。
+**阶段4整体partial，阶段5关闭。** HUD/main/mirror、rival order/206 UV仍快照partial。
+
+### 1. 阶段1：CameraPose position_change_hold_flag @0x140 u32 inferred（4B）
+
+- sub_43FB50（kind8 update，sub_4414E0 case8调）若pose.position(+0x14..1C) != road
+  lane anchor v6：v7[78]=0x138=0、++dword_661960；若counter<3写v7[80]=1
+  （byte320=0x140），else v7[80]=0.0、v8[21]（pose+0x54 lens）=0、dword_661960=0，
+  再sub_512880；随后sub_43ECA0(...v7[73]=lens_distance_scale)、sub_43BB50、sub_43F790。
+- 即position jump/reset后前两帧hold flag第三帧清零，pairfinal active kind2=0
+  （路径未启用），无独立reader故inferred。
+- 余0x158..164只kind init，0xDC..E0/FC..104/10..14无reader未命名。
+- CameraPose fields60→61，covered368→372/400B(**93.00%**)，unknown32→28，gaps5→4
+  （0x140..144 4B填完）。Racer未动fields190/covered1004B/unknown1768B。
+- 修改test_camera_pose_lens_lane_fields.py；memory58；33文件69 tests OK；
+  extraction269 artifacts/**7,426,648B**（state108326 +40B）。
+
+### 2. 阶段2：6个等量分位EA区间upgrade并行（1+6=7子代理）
+
+- upgrade42 `0x4010E0..0x44BD80`：45条/45 tests。
+- upgrade43 `0x44C430..0x4A6F90`：50条/6 tests；clippy u8 alpha>=255永真比较改==255。
+- upgrade44 `0x4A8480..0x4EB320`：48条/47 tests。
+- upgrade45 `0x4EB5D0..0x520B90`：15条/19 tests；sub_51B890旧malformed行原已计verified。
+- upgrade46 `0x5211F0..0x55A580`：45条/45 tests；first-col 36项规范大小写已纠正。
+- upgrade47 `0x55B3A0..0x588CE0`：48条/26 tests。
+- 合计251条verified行，净新增 **250**；inventory **5346 verified /272 untouched/
+  751 out_of_scope**；纯partial **270**；`cargo test --workspace` **4859 passed**；
+  本轮新测试188；engine/assets/memory/gfx clippy无hard error。
+
+### 3. Round368最终门禁/present
+
+- dense target PASS：both25401/eonly0/jonly0/neither3399 agree1.0 pair_bad0；
+  z约8.423e-7/max9.0441e-5；rhw约9.857e-7/max1.1283e-4；sparse22/22；regression
+  PASS；26 unittest OK；racer 33文件69 OK。
+- **present report-only final**（target PASS后一次；未选参）：无视觉源码改动，
+  同R335-367：**MAE0.005979295/255、max_abs65、diff57,516(0.693432%)、
+  PSNR61.494504dB、alpha-only0**。

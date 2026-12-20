@@ -1474,6 +1474,7 @@ mod tests {
         assert_eq!(cam["lens_distance_scale"].as_f64(), Some(0.0));
         assert_eq!(cam["road_lane_side_flag"].as_u64(), Some(0));
         assert_eq!(cam["lens"].as_f64(), Some(0.0));
+        assert_eq!(cam["position_change_hold_flag"].as_u64(), Some(0));
     }
 
     #[test]

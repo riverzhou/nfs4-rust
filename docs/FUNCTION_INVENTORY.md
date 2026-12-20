@@ -5,15 +5,14 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 367 最新计数**：`status.verified = 5096`、`untouched = 522`、
-> `out_of_scope = 751`（总 6369）。本轮 **6 个互斥EA区间 upgrade 并行**新增 **163 个 verified**：
-> upgrade36 25 + upgrade37 28 + upgrade38 25 + upgrade39 25 + upgrade40 30 + upgrade41 30；
-> 无新 partial（新名池耗尽；台账纯 partial 共 520 条）。阶段1继续 CameraPose：
-> 0x124 lens_distance_scale f32、0x144 road_lane_side_flag u32 2字段8B inferred
-> （CameraPose fields58→60、covered360→368/400B 92.00%、unknown40→32B），Racer仍fields190/
-> covered1004B。工作区 `cargo test --workspace` **4671 passed / 0 failed**；
-> `check_alignment_policy.py` 通过（5096）。以下 2026-12-18 的分项增补叙述为历史记录，
-> 最终数字以本段和 `summary` 为准。
+> **2026-12-20 Round 368 最新计数**：`status.verified = 5346`、`untouched = 272`、
+> `out_of_scope = 751`（总 6369）。本轮 **6 个等量分位EA区间 upgrade 并行**，共251条
+> verified行（upgrade42 45 +43 50 +44 48 +45 15 +46 45 +47 48；其中upgrade45的sub_51B890
+> 旧malformed行原本已计verified，净新增 **250**）；无新partial（新名池耗尽；台账纯partial
+> 共270条）。阶段1继续CameraPose：0x140 position_change_hold_flag u32 inferred（fields60→61、
+> covered368→372/400B 93.00%、unknown32→28B），Racer仍fields190/covered1004B。工作区
+> `cargo test --workspace` **4859 passed / 0 failed**；`check_alignment_policy.py` 通过（5346）。
+> 以下 2026-12-18 的分项增补叙述为历史记录，最终数字以本段和 `summary` 为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、
@@ -68,8 +67,8 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
 | 有字符串引用的函数 | 699 |
 | 旧分类 `unknown` | **4946**（非 lib/thunk 仍 **4240**） |
 | 旧分类 renderer / audio / car / engine / track / files / ui | 680 / 298 / 274 / 105 / 33 / 22 / 11 |
-| status verified（台账已对齐） | **5096** |
-| status untouched | 522 |
+| status verified（台账已对齐） | **5346** |
+| status untouched | 272 |
 
 ## 意义与下一步
 

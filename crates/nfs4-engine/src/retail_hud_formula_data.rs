@@ -1294,6 +1294,223 @@ fn green_grid_affine(row: usize) -> Option<Vec<[u32; 8]>> {
     )
 }
 
+// Exact VRoad ref_pt x/z for indices 0,8,...,1080 (136 samples) from vroad.json,
+// raw f32 bits. Together with sub4DC260/sub4DC790 constants this generates the
+// 136 closed map-route centers; no snapshot vertex words are stored here.
+const MAP_ROUTE_VROAD_XZ: [(u32, u32); 136] = [
+    (0xbf66e200, 0x3ff3c880),
+    (0x41e5fc08, 0xc1a0c0b8),
+    (0x426b6cec, 0xc225d5bc),
+    (0x42b1cc48, 0xc27b8f1c),
+    (0x42ea1708, 0xc2ad6744),
+    (0x430d2a78, 0xc2e5160c),
+    (0x431ec714, 0xc312deb7),
+    (0x4327e04a, 0xc3368b07),
+    (0x43280f73, 0xc35b5c74),
+    (0x431fb05d, 0xc37f29a9),
+    (0x430f92c3, 0xc3900e53),
+    (0x42ee2394, 0xc39d955a),
+    (0x42aba6c2, 0xc3a57e18),
+    (0x42549f70, 0xc3adf8a4),
+    (0x4205343c, 0xc3bd028e),
+    (0x41e54468, 0xc3cf4eb6),
+    (0x416d6aa0, 0xc3e059f4),
+    (0xc188e8e0, 0xc3e9d716),
+    (0xc2518910, 0xc3ef1bc0),
+    (0xc2ae6d96, 0xc3f4ee2a),
+    (0xc2e5de94, 0xc4004eab),
+    (0xc30c37f3, 0xc406dfa2),
+    (0xc32b7839, 0xc40b98e0),
+    (0xc34e96eb, 0xc40e5405),
+    (0xc3732ef2, 0xc40f4d9e),
+    (0xc38be73c, 0xc40f5f66),
+    (0xc39e4aa2, 0xc40f881d),
+    (0xc3b093c0, 0xc4106310),
+    (0xc3c2996e, 0xc4120db3),
+    (0xc3d3fc1c, 0xc414d817),
+    (0xc3e41c00, 0xc4192d36),
+    (0xc3f54495, 0xc41cda48),
+    (0xc403cf08, 0xc41e97f8),
+    (0xc40d2438, 0xc41e3e04),
+    (0xc4162a44, 0xc41bd94a),
+    (0xc41e7f86, 0xc417a7a2),
+    (0xc4265a78, 0xc4130a92),
+    (0xc42f2138, 0xc410e115),
+    (0xc43849cc, 0xc410700b),
+    (0xc4418e83, 0xc41001a6),
+    (0xc44aad31, 0xc40df724),
+    (0xc452ee4a, 0xc409b48c),
+    (0xc45b84e7, 0xc4072359),
+    (0xc46498fe, 0xc4072d1a),
+    (0xc46d9524, 0xc408db0a),
+    (0xc47657ba, 0xc40b9346),
+    (0xc47ee0fc, 0xc40efc37),
+    (0xc483c723, 0xc4123128),
+    (0xc487e4a8, 0xc415fa28),
+    (0xc48b766e, 0xc41b8afd),
+    (0xc48ec8f6, 0xc421e7b8),
+    (0xc4922a94, 0xc4283698),
+    (0xc4963f8c, 0xc42c852d),
+    (0xc49adad0, 0xc42c764c),
+    (0xc49f7063, 0xc42b6a60),
+    (0xc4a3ff10, 0xc429fae8),
+    (0xc4a7e766, 0xc4257fc4),
+    (0xc4aa9be2, 0xc41e09cf),
+    (0xc4ad364c, 0xc4166c88),
+    (0xc4b10c78, 0xc411f817),
+    (0xc4b5a13e, 0xc4117146),
+    (0xc4ba07d4, 0xc40f0df9),
+    (0xc4bdeebf, 0xc40a616a),
+    (0xc4c050fd, 0xc402a306),
+    (0xc4c124cb, 0xc3f332aa),
+    (0xc4c07042, 0xc3e10a32),
+    (0xc4bf2360, 0xc3cf6248),
+    (0xc4be9319, 0xc3bd367a),
+    (0xc4bf72fa, 0xc3ab461a),
+    (0xc4c182e3, 0xc39ace54),
+    (0xc4c40e08, 0xc38b685d),
+    (0xc4c693d1, 0xc377f0da),
+    (0xc4c8a06f, 0xc356fa68),
+    (0xc4c9bab4, 0xc3334827),
+    (0xc4c984cd, 0xc30e8f8e),
+    (0xc4c7f7e8, 0xc2d7e0c2),
+    (0xc4c53142, 0xc29d68f2),
+    (0xc4c1bfe2, 0xc25970d4),
+    (0xc4be8302, 0xc1e267c0),
+    (0xc4bc7b88, 0x4092aae0),
+    (0xc4bbcd1c, 0x4223ebc0),
+    (0xc4bc31d2, 0x429b57a2),
+    (0xc4bd7470, 0x42e2377a),
+    (0xc4bf6830, 0x43127d01),
+    (0xc4c1ecb5, 0x43315a37),
+    (0xc4c491fe, 0x434f7b69),
+    (0xc4c53926, 0x43737138),
+    (0xc4c389a8, 0x438aacdc),
+    (0xc4c02a0e, 0x4396fc21),
+    (0xc4bc01e7, 0x439ef769),
+    (0xc4b7b138, 0x43a56104),
+    (0xc4b35689, 0x43aab70a),
+    (0xc4aee38a, 0x43af0c4a),
+    (0xc4aa6ecc, 0x43b31418),
+    (0xc4a5ed8e, 0x43b6c375),
+    (0xc4a16e0a, 0x43bad9bd),
+    (0xc49ced6a, 0x43beaf3f),
+    (0xc498adfc, 0x43c4cddb),
+    (0xc495f024, 0x43d35a42),
+    (0xc4934484, 0x43e24a96),
+    (0xc48f2e4a, 0x43ea7424),
+    (0xc48ab432, 0x43eee8b6),
+    (0xc4861f5c, 0x43f0f2f2),
+    (0xc4818791, 0x43efafcc),
+    (0xc47a013a, 0x43ec926e),
+    (0xc471264f, 0x43e7c028),
+    (0xc469c2bc, 0x43dcfe25),
+    (0xc4637e42, 0x43cf81ee),
+    (0xc45b0f30, 0x43c94c68),
+    (0xc451da32, 0x43c8f412),
+    (0xc448a246, 0x43c8af75),
+    (0xc43f8e79, 0x43c5daf2),
+    (0xc4369c23, 0x43c1e76e),
+    (0xc42daea2, 0x43bda828),
+    (0xc424b898, 0x43b948d7),
+    (0xc41bc8c0, 0x43b4dfc0),
+    (0xc41303bb, 0x43afe55c),
+    (0xc40a5c79, 0x43aa09d9),
+    (0xc402370a, 0x43a1b24c),
+    (0xc3fbec0c, 0x43922b52),
+    (0xc3faf3a6, 0x437fadec),
+    (0xc3ed0ae0, 0x43696ec6),
+    (0xc3dae882, 0x43647f79),
+    (0xc3c8a9ca, 0x4361fd89),
+    (0xc3b77312, 0x43566403),
+    (0xc3a9e4d0, 0x433dbdac),
+    (0xc39dad3d, 0x43221277),
+    (0xc390f9bf, 0x430761fc),
+    (0xc381d62b, 0x42e5c254),
+    (0xc35f775b, 0x42d8855c),
+    (0xc33aaa52, 0x42d2aa72),
+    (0xc31613b5, 0x42c961e6),
+    (0xc2e94212, 0x42abc0cc),
+    (0xc2ac3870, 0x42836d20),
+    (0xc261e638, 0x42308ea0),
+    (0xc1d78c68, 0x41b17be0),
+];
+
+fn map_route_centers() -> [(f32, f32); 136] {
+    const C: f32 = 0.0010824409546330571;
+    const P: f32 = 722.8870849609375;
+    const Z: f32 = 104.0914306640625;
+    const A: f32 = -0.5649464726448059;
+    const B: f32 = 0.8251276016235352;
+    let mut out = [(0.0f32, 0.0f32); 136];
+    for (i, &(xb, zb)) in MAP_ROUTE_VROAD_XZ.iter().enumerate() {
+        let x = f32::from_bits(xb);
+        let z = f32::from_bits(zb);
+        // sub_4DC260 writes raw, adds offset (f32 store), then multiplies by C (f32 store).
+        let nx = ((x + P) * C) as f32;
+        let nz = (C * (z + Z)) as f32;
+        // sub_4DC790 rotates/scales with x87-extended intermediates, f32 assignments.
+        let v138 = (nx as f64 * A as f64 - nz as f64 * B as f64) as f32;
+        let v139 = (nz as f64 * A as f64 + nx as f64 * B as f64) as f32;
+        out[i] = (
+            (193.5f64 * v138 as f64 + 198.0f64) as f32,
+            (301.5f64 - 193.5f64 * v139 as f64) as f32,
+        );
+    }
+    out
+}
+
+/// Map-route loop segments rows21..156 (draws7010..7145), 136 closed ribbon quads.
+/// Data chain is decompile-verified: sub_4DC260 VRoad every8th ref_pt -> normalized
+/// 810D3C/D40 -> sub_4DC790 rotation/scale center -> ribbon half-width 2.25.
+fn map_route_loop(row: usize) -> Option<Vec<[u32; 8]>> {
+    let i = row.checked_sub(21)?;
+    if i >= 136 {
+        return None;
+    }
+    let c = map_route_centers();
+    let (c0, c1) = (c[i], c[(i + 1) % 136]);
+    let (dx, dy) = (c1.0 - c0.0, c1.1 - c0.1);
+    let len = (dx * dx + dy * dy).sqrt();
+    let ox = (-dy / len) * 2.25f32;
+    let oy = (dx / len) * 2.25f32;
+    Some(vec![
+        raw(c0.0 + ox, c0.1 + oy, WHITE, 0, 0),
+        raw(c1.0 + ox, c1.1 + oy, WHITE, 0, 0),
+        raw(c1.0 - ox, c1.1 - oy, WHITE, 0, 0),
+        raw(c0.0 - ox, c0.1 - oy, WHITE, 0, 0),
+    ])
+}
+
+/// Row157 / journal7146: start/finish bar across VRoad0. sub_4DBA60 gives the
+/// same center as route point0; rotate VRoad0.right with the same constants,
+/// extend +/-10 units along it, then draw a 4.5px ribbon across that bar.
+fn map_route_finish_bar(row: usize) -> Option<Vec<[u32; 8]>> {
+    if row != 157 {
+        return None;
+    }
+    const A: f32 = -0.5649464726448059;
+    const B: f32 = 0.8251276016235352;
+    let center = map_route_centers()[0];
+    let rx = -0.6015625f32;
+    let rz = -0.78125f32;
+    // sub_4DC790 x87-extended rotation of VRoad0.right(x,z).
+    let v104 = (rx as f64 * A as f64 - rz as f64 * B as f64) as f32;
+    let v80 = (rz as f64 * A as f64 + rx as f64 * B as f64) as f32;
+    let plus = (center.0 + 10.0f32 * v104, center.1 - 10.0f32 * v80);
+    let minus = (center.0 - 10.0f32 * v104, center.1 + 10.0f32 * v80);
+    let (dx, dy) = (minus.0 - plus.0, minus.1 - plus.1);
+    let len = (dx * dx + dy * dy).sqrt();
+    let ox = (-dy / len) * 2.25f32;
+    let oy = (dx / len) * 2.25f32;
+    Some(vec![
+        raw(plus.0 + ox, plus.1 + oy, WHITE, 0, 0),
+        raw(minus.0 + ox, minus.1 + oy, WHITE, 0, 0),
+        raw(minus.0 - ox, minus.1 - oy, WHITE, 0, 0),
+        raw(plus.0 - ox, plus.1 - oy, WHITE, 0, 0),
+    ])
+}
+
 fn indices(nv: usize) -> Vec<u32> {
     match nv {
         4 => vec![0, 1, 2, 0, 2, 3],
@@ -1317,6 +1534,10 @@ pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
             sub_4d2960_panel(0.0, 0.0, 396.0, 558.0, 0x2f00_7f00, true),
             16,
         ),
+        // Map-route closed ribbon loop journal7010..7145 (136 segments), sub4DC260/sub4DC790.
+        21..=156 => (map_route_loop(row).expect("map route loop"), 4),
+        // Start/finish bar across VRoad0, journal7146.
+        157 => (map_route_finish_bar(row).expect("map finish bar"), 4),
         // Green grid journal6992..7009: journal-affine geometry, builder unknown.
         3..=20 => (green_grid_affine(row).expect("green grid row"), 4),
         // sub_4D2960 second/third atlas passes: rows1/2,167/168,178/179,189/190.
@@ -1902,19 +2123,96 @@ mod tests {
     }
 
     #[test]
+    fn map_route_loop_rows_equal_journal_snapshot_7010_to_7145() {
+        // 136 closed ribbon segments from VRoad every8th ref_pt via sub4DC260/sub4DC790.
+        let centers = map_route_centers();
+        assert_eq!(
+            centers[0],
+            (f32::from_bits(0x42bc7f99), f32::from_bits(0x433d43f3))
+        );
+        assert_eq!(
+            centers[1],
+            (f32::from_bits(0x42bd15d9), f32::from_bits(0x433589c0))
+        );
+        assert_eq!(
+            centers[2],
+            (f32::from_bits(0x42bd5839), f32::from_bits(0x432dce7b))
+        );
+        let mut nv = 0usize;
+        for row in 21..=156 {
+            let g = main_vertices(row).expect("map route loop row");
+            let d = main_data::DRAWS[row];
+            let (fv, fi, n, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            assert_eq!((n, ni), (4, 6));
+            assert_eq!(
+                g.vertices,
+                &main_data::VERTS[fv..fv + n],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &main_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
+            assert!(g
+                .vertices
+                .iter()
+                .all(|v| v[4] == 0xffff_ffff && v[6] == 0 && v[7] == 0));
+            nv += n;
+        }
+        assert_eq!(nv, 544);
+        // Journal7010 first/last raw screen words.
+        let first = main_vertices(21).unwrap().vertices;
+        assert_eq!(
+            first[0][0..5],
+            [0x42c0fec5, 0x433d59cf, 0x37800080, 0x3f7fff00, 0xffffffff]
+        );
+        assert_eq!(first[1][0..2], [0x42c19505, 0x43359f9c]);
+        assert_eq!(first[2][0..2], [0x42b896ad, 0x433573e4]);
+        assert_eq!(first[3][0..2], [0x42b8006d, 0x433d2e17]);
+        // Last loop segment journal7145.
+        let last = main_vertices(156).unwrap().vertices;
+        assert_eq!(last[0][0..2], [0x42c02492, 0x43444dc3]);
+        assert_eq!(last[2][0..2], [0x42b801c3, 0x433d20a9]);
+    }
+
+    #[test]
+    fn map_route_finish_bar_matches_journal_snapshot_7146() {
+        let g = main_vertices(157).expect("finish bar formula");
+        let d = main_data::DRAWS[157];
+        let (fv, fi, n, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+        assert_eq!((n, ni), (4, 6));
+        assert_eq!(g.vertices, &main_data::VERTS[fv..fv + n]);
+        assert_eq!(g.indices, &main_data::INDICES[fi..fi + ni]);
+        assert!(g
+            .vertices
+            .iter()
+            .all(|v| v[4] == 0xffff_ffff && v[6] == 0 && v[7] == 0));
+        // Journal7146 ribbon vertices (surface endpoints incl +/-2.25px width).
+        assert_eq!(
+            g.vertices[0][0..5],
+            [0x42d07068, 0x433b91a7, 0x37800080, 0x3f7fff00, 0xffffffff]
+        );
+        assert_eq!(g.vertices[1][0..2], [0x42a90f50, 0x433a780b]);
+        assert_eq!(g.vertices[2][0..2], [0x42a88eca, 0x433ef63f]);
+        assert_eq!(g.vertices[3][0..2], [0x42cfefe2, 0x43400fdb]);
+        assert_eq!(map_route_finish_bar(156), None);
+        assert_eq!(map_route_finish_bar(158), None);
+    }
+
+    #[test]
     fn formula_rows_leave_other_hud_rows_untouched() {
-        assert!(main_vertices(21).is_none());
-        assert!(main_vertices(157).is_none());
+        assert!(main_vertices(222).is_none()); // out of HUD main range
         assert!(mirror_vertices(181).is_none());
         assert!(mirror_vertices(184).is_none());
         assert_eq!(main_data::DRAW_COUNT, 221);
         assert_eq!(mirror_data::DRAW_COUNT, 184);
-        // 84 main rows formula-backed: + 18 green-grid journal-affine rows.
+        // All 221 main rows are now formula-backed (220 + finish bar row157).
         assert_eq!(
             (0..main_data::DRAW_COUNT)
                 .filter(|&r| main_vertices(r).is_some())
                 .count(),
-            84
+            221
         );
     }
 }

@@ -5,17 +5,18 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 394 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
-> **map-route源闭合到VRoad**：p4-hud反编译sub_4DC260从VRoad数组(dword_64F1A4,
-> stride84,count dword_65A9D0=1087)每count>>7=8取point i=0,8..1080(136pts)+append首点→137，
-> 写dword_810D3C/810D40 ref.x/z；sub_4DC790用flt811544=722.887,811548=104.0914,
-> flt811540=.00108244,81A570=.8251276,81A574=-.564946等 rotate/scale→centers；
-> dword81153C=137。**136/136 journal loop centers与公式精确相等**，最后的draw7146
-> closure(19.72px)不属于list，特殊未解。p4-next独立VRoad step8 affine rms7e-6px/max2.4e-5px
-> 且确认最后是独立finish bar与VRoad0 right方向一致。engine已有Spline::from_vroad可复算；
-> 需接136 loop段+解最后closure。formula-backed仍96(main84+mirror2+tail10)，5234 passed。
-> 全程离线无新抓帧，阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 395 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**main HUD 221/221全部公式生成**
+> （总计233 formula-backed=main221+mirror2+tail10）。map-route 136 loop rows21..156+
+> finish bar row157全接入：VRoad ref_pt.x/z indices0,8..1080 raw bits→sub4DC260两阶段f32
+> normalize→sub4DC790 f64 extended中间→f32 centers；ribbon f32 dx/dy/len/ox/oy,ox=(-dy/len)*2.25,
+> oy=(dx/len)*2.25,c0±o/c1±o，1088 xy words0 mismatch0ULP。draw7146 finish bar非closure：
+> center=c0(94.249214,189.26543),VRoad0.right rotated v104.984481551/v80-.055001391,
+> endpoints=center±10*(v104,v80) bits相等；half-length9.86017,total19.7203,width4.5;4v与
+> row157 snapshot逐word equal。formula tests13；workspace **5236 passed**；trace同SHA337a4bfb…；
+> dense/sparse PASS；present基线0.005283042不变。mirror viewport182 rows仍snapshot；动态
+> inputs需engine state；同state oracle需同意；全程离线无新抓帧，阶段4仍partial。
+> 以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

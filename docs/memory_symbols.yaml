@@ -1892,6 +1892,34 @@ layouts:
         confidence: inferred
         evidence: "sub_43CBA0:308/322 initializes pose+336=-1 for animation kinds; sub_440300:25-45 checks *(DWORD*)(pose+336)!=-1 then calls sub_41F220(handle,&vec,matrix) (verified timed camera-animation sample helper; sub_41F360(handle) tests slot ready), stops via sub_41EB40(handle), and resets pose+336=-1; sub_43A990:41-44 kind17 cleanup stops handle and sets -1. So 0x150 is the active camera-animation state/slot handle (-1 when inactive). pairfinal active kind2=0 (unused path). Name inferred; writer/readers/helper chain exact."
 
+      - name: cached_orientation_quat
+        offset: 0x128
+        type: f32x4
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F790 lines 15-40 uses v7[74..77]=DWORD* base +296..308 = CameraPose+0x128..0x138 as a f32x4 quaternion cache: it calls sub_5070B0 (matrix->quaternion, verified), if v7[78](0x138)!=0 blends via sub_506E50(v9=*(float*)(v7+79)=0x13C,(int)v6) and stores result back to v7[74..77], else copies v6[4..7] to v7[74..77] and sets v7[78]=1; then sub_5072D0. Best reading cached_orientation_quat (slerped orientation cache). pairfinal active kind2 raw all zeros. Writer/reader/helper formula exact, name inferred."
+
+      - name: cached_orientation_valid
+        offset: 0x138
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F790 v7[78]=*(DWORD*)(pose+0x138): if !=0 uses sub_506E50 slerp of cached quaternion and new v6, else stores v6[4..7] and sets flag=1; when dword_8290A0==2 && dword_8290B0<2 resets it to0. sub_43FB50:28 also clears it. So 0x138 is cached_orientation_quat initialized/valid flag. pairfinal active kind2=0. Name inferred; reader/writer exact."
+
+      - name: cached_orientation_blend
+        offset: 0x13C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43F790:17 reads v9=*((float*)v7+79)=*(float*)(pose+316)=0x13C and passes it as weight to sub_506E50(v9,(int)v6) (verified quaternion slerp helper, dot/acos/sin) when cached_orientation_valid!=0, before storing blended quaternion to 0x128..0x138. So 0x13C is the orientation-cache slerp blend factor. pairfinal active kind2=0.0. Name inferred; writer/reader/helper exact."
+
+      - name: camera_animation_initialized
+        offset: 0x148
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_440030:31-51 uses a1[82]=*(DWORD*)(pose+328)=0x148: if a1[82]==0 it calls v42[84]=sub_41E9F0(v42[83]) (handle=sub_41E9F0(camera_animation_id 0x14C)); if handle==-1 it switches camera kind via sub_43BF60 and returns; else sets v42[82]=1 (0x148 initialized). Then if v42[84]!=-1 it samples via sub_41F220/sub_41F360. So 0x148 is one-time camera-animation-lookup initialized flag. pairfinal active kind2=0. Name inferred; reader/writer exact."
+
       - name: kind17_transition_flag
         offset: 0x154
         type: u32

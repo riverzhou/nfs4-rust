@@ -5,13 +5,14 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 365 最新计数**：`status.verified = 4888`、`untouched = 730`、
-> `out_of_scope = 751`（总 6369）。本轮新增 **50 个 verified**：`retail_align_upgrade32`
-> 与 `retail_align_upgrade33` 各25条旧 partial 升级为 verified；无新 partial（新名池耗尽；
-> 台账纯 partial 共 728 条）。阶段1继续 CameraPose：0xCC road_clamp_mode u32与0xD0
-> camera_collision_enabled u32 2字段8B inferred（CameraPose fields52→54、covered324→332/
-> 400B 83.00%、unknown76→68B），Racer仍fields190/covered1004B。工作区
-> `cargo test --workspace` **4454 passed / 0 failed**；`check_alignment_policy.py` 通过（4888）。
+> **2026-12-20 Round 366 最新计数**：`status.verified = 4933`、`untouched = 685`、
+> `out_of_scope = 751`（总 6369）。本轮新增 **45 个 verified**：`retail_align_upgrade34`
+> 20条 + `retail_align_upgrade35` 25条旧 partial 升级为 verified；无新 partial（新名池耗尽；
+> 台账纯 partial 共 683 条）。阶段1继续 CameraPose：0x128 cached_orientation_quat f32x4、
+> 0x138 cached_orientation_valid u32、0x13C cached_orientation_blend f32、0x148
+> camera_animation_initialized u32 4字段28B inferred（CameraPose fields54→58、covered332→
+> 360/400B 90.00%、unknown68→40B），Racer仍fields190/covered1004B。工作区
+> `cargo test --workspace` **4506 passed / 0 failed**；`check_alignment_policy.py` 通过（4933）。
 > 以下 2026-12-18 的分项增补叙述为历史记录，最终数字以本段和 `summary` 为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
@@ -67,8 +68,8 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
 | 有字符串引用的函数 | 699 |
 | 旧分类 `unknown` | **4946**（非 lib/thunk 仍 **4240**） |
 | 旧分类 renderer / audio / car / engine / track / files / ui | 680 / 298 / 274 / 105 / 33 / 22 / 11 |
-| status verified（台账已对齐） | **4888** |
-| status untouched | 730 |
+| status verified（台账已对齐） | **4933** |
+| status untouched | 685 |
 
 ## 意义与下一步
 

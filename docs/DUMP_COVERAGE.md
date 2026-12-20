@@ -1754,3 +1754,40 @@ refresh **269 artifacts / 7,426,308 B**（state +69 B）；CameraPose 复算
 `build/recon/agent_round365/quantify_camera_pose_coverage.py` →
 `camera_pose_coverage.json`（SHA acabedba…），报告
 `build/recon/agent_round365/stage1_progress_report.md`。
+
+## 阶段 1：CameraPose orientation cache / animation-init flag（0x128..0x13C，0x148，Round 366）
+
+CameraPose 剩余 UNKNOWN 中落 **4 fields = 28 B**，**inferred**：
+
+- `0x128 cached_orientation_quat f32x4`：`sub_43F790` lines15-40 用
+  `v7[74..77]`=byte 296..308 = pose+0x128..0x138 作为四元数缓存：调 `sub_5070B0`
+  （matrix→quaternion，verified）；若 `v7[78]` (0x138)!=0，用
+  `sub_506E50(v9=*(float*)(v7+79)=0x13C,(int)v6)` 混合并写回 v7[74..77]，
+  否则把 v6[4..7]拷入并置 flag1；最后 `sub_5072D0`。best reading
+  cached_orientation_quat（slerp 朝向缓存），pairfinal active kind2 全0。
+- `0x138 cached_orientation_valid u32`：`sub_43F790` v7[78]=pose+0x138：非0时
+  slerp，否则初始化写1；`dword_8290A0==2 && dword_8290B0<2` 清0；
+  `sub_43FB50:28` 亦清0。即 quaternion cache valid/initialized flag；pairfinal 0。
+- `0x13C cached_orientation_blend f32`：`sub_43F790:17` 读 v9=*((float*)v7+79)
+  =*(float*)(pose+316)=0x13C 作为 `sub_506E50` slerp weight；pairfinal 0.0。
+- `0x148 camera_animation_initialized u32`：`sub_440030:31-51` 使用
+  a1[82]=*(DWORD*)(pose+328)=0x148：若==0则 `v42[84]=sub_41E9F0(v42[83])`
+  （handle=sub_41E9F0(camera_animation_id 0x14C)）；若 handle==-1 则
+  sub_43BF60 切 kind 返回，否则 v42[82]=1; 之后 if handle!=-1 用
+  sub_41F220/sub_41F360 sample。即 camera-animation lookup 的一次性 initialized flag；
+  pairfinal active kind2=0。
+
+CameraPose coverage：fields 54→**58**，covered 332→**360 / 400 B（90.00%）**，
+unknown 68→**40 B/pose**，gaps 5→**6**（0x128..0x140 16B、0x138..0x140 4B、
+0x13C..0x140 4B 与 0x148..0x14C 4B 填完；旧 0x124..14C 40B 被切成
+0x124..0x128 4B、0x140..0x148 8B）。仍 UNKNOWN：0x10..14(4)、0xDC..E0(4)、
+0xFC..104(8)、0x124..0x128(4)、0x140..0x148(8)、0x158..0x164(12)。
+Racer counts 未动：fields190、covered1004、unknown1768、gaps27、words441、
+varies87、unaligned4 B。
+
+两份 golden 再生并通过 `--check`；`cargo test -p nfs4-memory` **57 passed**；
+新增 `tools/memory_recon/test_camera_pose_orientation_cache_fields.py` 2 tests OK；
+extraction refresh **269 artifacts / 7,426,538 B**（state +230 B）；CameraPose 复算
+`build/recon/agent_round366/quantify_camera_pose_coverage.py` →
+`camera_pose_coverage.json`（SHA 3ab62bec…），报告
+`build/recon/agent_round366/stage1_progress_report.md`。

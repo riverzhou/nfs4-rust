@@ -190,8 +190,17 @@
           0,
           0
         ],
+        "cached_orientation_blend": 0.0,
+        "cached_orientation_quat": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cached_orientation_valid": 0,
         "camera_animation_handle": 0,
         "camera_animation_id": 0,
+        "camera_animation_initialized": 0,
         "camera_collision_enabled": 0,
         "forward": [
           0.8035888671875,

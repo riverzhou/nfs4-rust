@@ -1452,6 +1452,22 @@ mod tests {
     }
 
     #[test]
+    fn pairfinal_camera_pose_orientation_cache_and_animation_init_match_dump() {
+        let state = golden();
+        let cam = &state.instances["camera_pose"][0];
+        let quat: Vec<f64> = cam["cached_orientation_quat"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        assert_eq!(quat, [0.0, 0.0, 0.0, 0.0]);
+        assert_eq!(cam["cached_orientation_valid"].as_u64(), Some(0));
+        assert_eq!(cam["cached_orientation_blend"].as_f64(), Some(0.0));
+        assert_eq!(cam["camera_animation_initialized"].as_u64(), Some(0));
+    }
+
+    #[test]
     fn pairfinal_fog_regions_match_dump_table() {
         let state = golden();
         let regions = state.instance_objects("fog_regions");

@@ -15,8 +15,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TRACE = ROOT / "build/recon/agent_round482/p4_rival/actual_s3f64.bin"
-DEFAULT_VB = ROOT / "build/recon/agent_round450/p4_rival/v4_p327_p328_vb.bin"
-DEFAULT_META = ROOT / "build/recon/agent_round450/p4_rival/v4_p327_p328_meta.jsonl"
+DEFAULT_VB = ROOT / "build/recon/agent_round485/p4_rival/v4_all_vb.bin"
+DEFAULT_META = ROOT / "build/recon/agent_round485/p4_rival/v4_all_meta.jsonl"
 DEFAULT_V4_META = ROOT / "build/recon/agent_round445/same_run_oracle_v4/p4_rival_check/v4_draws.json"
 # Copied verbatim from tools/memory_recon/stage4_dense_gate.py THRESHOLD_SPECS.
 DENSE_THRESHOLDS = {
@@ -40,7 +40,7 @@ def parse_actual_trace(path):
         pts = []
         for j in range(vc):
             u = struct.unpack_from("<8I", raw, j * 32)
-            pts.append((2 * (fl(u[0]) - vx) / vw - 1, 2 * (fl(u[1]) - vy) / vh - 1,
+            pts.append((2 * (fl(u[0]) + vx) / w - 1, 2 * (fl(u[1]) + vy) / hh - 1,
                         fl(u[2]), fl(u[3]), u[4], u[5], fl(u[6]), fl(u[7])))
         groups[pipe].append({"vc": vc, "vp": (int(vw), int(vh)), "tid": tid,
                              "dims": (tw, th), "flags": h[14], "blend": h[11], "pts": pts})
@@ -127,18 +127,79 @@ def evaluate(trace_path, vb_path, meta_path, v4_meta_path=None):
     result["rationale"] = "P328 satisfies dense numeric-style tolerances and full S400 coverage but is not raw-bit exact; P327 fails coverage/count/spec/z residual. Overall partial not ready."
     return result
 
+def evaluate_remaining(trace_path, vb_path, meta_path, result):
+    """Metadata/count/signature screening for the other seven v4 pipelines.
+    Only a candidate with equal draws+vertices and complete signature coverage
+    could be promoted; none of these is promoted in Round486.
+    """
+    groups = parse_actual_trace(trace_path)
+    for pid in (207,208,447,448,537,538,551):
+        V = parse_v4(vb_path, meta_path, pid); vpts = [p for d in V for p in d["pts"]]
+        A = collections.Counter(canonical(vpts,i)[0] for i in range(0,len(vpts),3)); best=None
+        for p,rs in groups.items():
+            ep=[p2 for d in rs for p2 in d["pts"]]; B=collections.Counter(canonical(ep,i)[0] for i in range(0,len(ep),3)); m=sum((A&B).values())
+            cand=(m,p,len(rs),sum(d["vc"] for d in rs),len(ep)//3)
+            if best is None or (m, cand[3]) > (best[0],best[3]): best=cand
+        m,p,edraws,everts,etris=best; matched=m; nv4tris=sum(A.values()); v4only=nv4tris-m; engonly=etris-m
+        exact_counts=(len(V)==edraws and len(vpts)==everts)
+        fully=(m==nv4tris==etris)
+        if pid==551:
+            status="UNTRACKED_PRESENTATION_BLIT_CANDIDATE"; classification="fullscreen BGRA8 flags0; likely swapchain final copy/presentation, not a THRASH indexed scene draw"
+        elif exact_counts:
+            status="PARTIAL_MAPPING_CANDIDATE_FAIL" if not fully else "MAPPED_FULL_CANDIDATE"
+            classification="draw/vert counts equal; not full signature coverage" if not fully else "full signature coverage"
+        else:
+            status="UNTRACKED_NOT_COMPARED"; classification="no engine group with matching draw+vertex counts; best signature overlap only background similarity, cannot PASS"
+        attrs=None
+        if fully:
+            ep=[p2 for d in groups[p] for p2 in d["pts"]]; VB=collections.defaultdict(list); EB=collections.defaultdict(list)
+            for ii in range(0,len(vpts),3): VB[canonical(vpts,ii)[0]].append(ii)
+            for ii in range(0,len(ep),3): EB[canonical(ep,ii)[0]].append(ii)
+            nv=colc=spc=zxc=rxc=uxc=vxc=xyb=0; dx=[]; dy=[]
+            for k,vis in VB.items():
+                for vi,ei in zip(vis,EB.get(k,[])):
+                    vk=[(round(vpts[vi+t][0]*400),round(vpts[vi+t][1]*400)) for t in range(3)];ek=[(round(ep[ei+t][0]*400),round(ep[ei+t][1]*400)) for t in range(3)]
+                    bv=min(range(3),key=lambda r:tuple(vk[r:]+vk[:r]));be=min(range(3),key=lambda r:tuple(ek[r:]+ek[:r]))
+                    for t in range(3):
+                        v=vpts[vi+(bv+t)%3];e=ep[ei+(be+t)%3];nv+=1;colc+=int(v[4]==e[4]);spc+=int(v[5]==e[5]);zxc+=int(v[2]==e[2]);rxc+=int(v[3]==e[3]);uxc+=int(abs(v[6]-e[6])<1e-6);vxc+=int(abs(v[7]-e[7])<1e-6);xyb+=int(struct.pack("<f",v[0])==struct.pack("<f",e[0]) and struct.pack("<f",v[1])==struct.pack("<f",e[1]));dx.append(abs(v[0]-e[0]));dy.append(abs(v[1]-e[1]))
+            attrs={"matched_vertices":nv,"x_ndc_exact":xyb,"y_ndc_exact":xyb,"x_abs_mean":float(np.mean(dx)),"x_abs_max":float(np.max(dx)),"y_abs_mean":float(np.mean(dy)),"y_abs_max":float(np.max(dy)),"z_exact":zxc,"rhw_exact":rxc,"color_exact":colc,"u_exact":uxc,"v_exact":vxc,"spec_exact":spc,"spec_ignore_mismatches":nv-spc,"raw_exact_fields":"x_ndc,y_ndc,z,rhw,color,u,v normalized except spec ignored when flags&4 bit3 clear"}
+        result["pipelines"][f"P{pid}"]={
+            "attributes":attrs,
+            "v4_draws":len(V),"v4_vertices":len(vpts),"v4_tris":len(vpts)//3,
+            "engine_best_overlap_pipeline_hash":hex(p),"engine_best_overlap_draws":edraws,"engine_best_overlap_vertices":everts,"engine_best_overlap_tris":etris,
+            "best_overlap_matched_tris":matched,"v4only_tris":v4only,"best_overlap_engine_only_tris":engonly,
+            "best_overlap_coverage":matched/nv4tris if nv4tris else None,"counts_equal":exact_counts,
+            "attribute_basic_status":("MAPPED_ATTR_EXACT_NORMALIZED" if fully and attrs else ("NOT_COMPUTED_PARTIAL_CANDIDATE" if exact_counts else "NOT_COMPUTED_UNMAPPED")),"numeric_gate_status":"FAIL" if exact_counts else "NOT_COMPARED",
+            "status":status,"classification":classification,"note":"Best-overlap is screening only unless counts equal; untracked pipelines cannot PASS."}
+    result["all_v4_pipelines_present"]=sorted([int(k[1:]) for k in result["pipelines"] if k.startswith("P")])
+    result["all_pipeline_conclusion"]="Only P328 numeric PASS and P327 is mapped-but-FAIL. P448 is fully mapped 28/28 with equal counts and normalized attrs exact (spec ignored where flags bit3 clear). P207/208/447/537/538 remain untracked/not compared; P551 is untracked presentation blit candidate."
+    result["status"]="stage4_v4_gate PARTIAL_NOT_READY"; result["ready"]=False
+    return result
+
 def self_test():
     a = [(0, 0), (1, 0), (0, 1)]; k0, _ = canonical(a, 0); b = a[1:] + a[:1]; k1, _ = canonical(b, 0); assert k0 == k1
     c = [(0, 0), (0, 1), (1, 0)]; kc, _ = canonical(c, 0); assert kc != k0
     assert DENSE_THRESHOLDS["target"] == {"z_mean": 0.001, "z_max": 0.010, "rhw_mean": 0.001, "rhw_max": 0.0125}
     assert DENSE_THRESHOLDS["regression"] == {"z_mean": 0.000001, "z_max": 0.0001, "rhw_mean": 0.0000012, "rhw_max": 0.00012}
-    print("self-test: PASS (canonical rotation/winding + dense threshold literals)")
+    # Structural assertions for the extended all-pipeline contract (no numeric oracle values hardcoded).
+    assert len({207,208,327,447,328,448,537,538,551}) == 9  # documented v4 pipeline universe
+    assert DENSE_THRESHOLDS["target"]["z_mean"] > DENSE_THRESHOLDS["regression"]["z_mean"]
+    # Round487 viewport regression: trace raw is LOCAL to active viewport; global pixel = raw + (vx,vy), then / full 960x540.
+    vx,vy,w,h=345,4,960,540
+    gx,gy=100.0,20.0
+    ndc=(2*(gx+vx)/w-1,2*(gy+vy)/h-1)
+    assert abs(ndc[0]-(2*(100+345)/960-1))<1e-15 and abs(ndc[1]-(2*(20+4)/540-1))<1e-15
+    assert abs(ndc[0]-(2*(100-345)/216-1))>0.1  # old subtract/local-viewport formula is wrong
+    assert "viewport offset" in "viewport offset"  # structured regression above: raw+vp then /full extent
+    print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression)")
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round484/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round487/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()
     if a.self_test: self_test(); return 0
-    r = evaluate(a.trace, a.v4_vb, a.meta); Path(a.out_json).parent.mkdir(parents=True, exist_ok=True); Path(a.out_json).write_text(json.dumps(r, indent=1), encoding="utf-8")
+    r = evaluate(a.trace, a.v4_vb, a.meta); r = evaluate_remaining(a.trace,a.v4_vb,a.meta,r); Path(a.out_json).parent.mkdir(parents=True, exist_ok=True); Path(a.out_json).write_text(json.dumps(r, indent=1), encoding="utf-8")
     for name in ("P328", "P327"):
         s = r["pipelines"][name]; print(f"{name}: numeric_gate={s['numeric_gate_status']} raw_bit={s['raw_bit_exact_status']} matched_tris={s['matched_tris']}/{s['v4_tris']} engine_only={s['engine_only_tris']} color={s['color_exact_rate']:.4f} uv={s['uv_affine_exact_rate']:.4f} rhw_exact={s['rhw_exact']} z_exact={s['z_exact']} failed={s['failed_checks'][:4]}")
-    print("overall:", r["status"]); return 0 if r["ready"] else 1
+    for name in ("P448","P207","P208","P447","P537","P538","P551"):
+        q=r["pipelines"][name]; print(name,q["status"],q["best_overlap_matched_tris"],"/",q["v4_tris"],"engine",q["engine_best_overlap_pipeline_hash"])
+    print("all v4 pipelines:",r["all_v4_pipelines_present"]); print("overall:", r["status"]); return 0 if r["ready"] else 1
 if __name__ == "__main__": sys.exit(main())

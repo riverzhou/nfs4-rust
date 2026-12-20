@@ -5,20 +5,17 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 398 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> **2026-12-20 Round 399 最新计数**：`status.verified = 5618`、`untouched = 0`、
 > `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
-> **mirror sky rows0..41不能bit-exact接入**：upper rows0..15 73v（row0 specular non0
-> ff969600/ffffff00/0019d400/71221300，engine Rvx spec0；rows1..15 69v 14 colors只有5个
-> palette exact、9个clip插值；nv不同main）；lower rows17..31 69v全ff667573/spec0，nv不同main；
-> 142/142 untextured满足mirror law z≈0.2*(1-rhw)（engine cloud_to_rvx不命中），83/142 UV
-> 非0/1→依赖未知mirror camera+clipping，非camera-independent。**mirror camera仍UNKNOWN**：
-> viewport rect仅HUD1.POS RearView/7CB0CC[4][1]outer非投影；pairfinal_state只有main chase pose；
-> memory_symbols无mirror camera全局；hrzMirror只config reader；engine draw_live_mirror
-> cam.yaw=car.yaw+π,pitch−.03,fov55 optional xflip是旧heuristic/pixel调参非retail公式；
-> pinhole残差~7px。下一静态路径：R397 sky lattice配mirror rows1..15/17..31/32..41 observed
-> xy拟合2D homography分解camera basis/focal/flip。总formula仍237=main221+mirror6+tail10；
-> 5237 passed；present基线0.005283042。全程离线无新抓帧，阶段4仍partial。
-> 以下2026-12-18历史增补，最终以本段和summary为准。
+> **mirror camera/projection tracked negative**：p4-hud sky lattice→mirror homography拟合失败
+> （pano内部6quads24点 affine residual mean6.718/max13.676；DLT虽3.8e-5但点全在两水平线
+> y532.56/943.64秩亏；全42 nearest mean2.543/max21.575仅32/42<.1px拒绝；upper/lower UV色/
+> nv/clipping不匹配无confirmed correspondences）。p4-next严格ordered signature只10mirror
+> rows匹配且重复billboard一对多(rows134–136 tex168→main382/383/669; rows152/154 tex116→9候;
+> rows153/155 tex115→9候)非立体对应；full.bin main projection VA0x5b0900 focal
+> 1446.825927734375/cx1920/cy1080仅一处，没有coherent mirror pose/matrix；VBO仅verts无matrix。
+> mirror剩余178rows仍snapshot；总formula237不变；5237 passed；present基线0.005283042。
+> 全程离线无新抓帧，阶段4仍partial。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

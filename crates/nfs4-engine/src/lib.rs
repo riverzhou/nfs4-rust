@@ -10523,7 +10523,25 @@ impl Engine {
             // for Ace only (see RIVAL_EXTRA_PARTS; replaces the old <75 m flag
             // which overdrew 219 triangles on Scream/Bully/Gotcha).
             let captured_parts: Option<Vec<Vec<String>>> = std::env::var("NFS4_CAPTURED_RIVAL_EXTRA_PARTS").ok().map(|s| s.split(';').map(|seg| seg.split(',').filter(|x| !x.is_empty()).map(|x| x.to_string()).collect()).collect());
-            let rival_extra_owned: Vec<String> = captured_parts.as_ref().and_then(|v| v.get(i)).cloned().unwrap_or_else(|| crate::retail_runtime_layers::RIVAL_EXTRA_PARTS[i % crate::retail_runtime_layers::RIVAL_COUNT].iter().map(|x| x.to_string()).collect());
+            // Round492 debug-only captured-overlay default (Candidate C, p4 R490/R491):
+            // actual-model parts differ from the old distance-tiered slot table. Only applies
+            // when captured-model overrides are active and no explicit parts env is present.
+            let captured_overlay_active = std::env::var("NFS4_CAPTURED_RIVAL_MODELS").is_ok()
+                || std::env::var("NFS4_CAPTURED_PIVOT_MODE").map(|m| m == "solved3").unwrap_or(false);
+            let captured_parts_default: &[&str] = match i % 7 {
+                0 | 1 => &[":OC", ":OH", ":OD"],
+                2 | 3 => &[":OC"],
+                4 => &[":OC", ":ODL", ":OLB", ":ORB"],
+                5 => &[":ORB"],
+                _ => &[],
+            };
+            let rival_extra_owned: Vec<String> = captured_parts.as_ref().and_then(|v| v.get(i)).cloned().unwrap_or_else(|| {
+                if captured_overlay_active {
+                    captured_parts_default.iter().map(|x| x.to_string()).collect()
+                } else {
+                    crate::retail_runtime_layers::RIVAL_EXTRA_PARTS[i % crate::retail_runtime_layers::RIVAL_COUNT].iter().map(|x| x.to_string()).collect()
+                }
+            });
             let rival_extra_parts: Vec<&str> = rival_extra_owned.iter().map(|x| x.as_str()).collect();
             let mut rival_two_sided = Vec::new();
             let mut rival_tinted_texture = false;

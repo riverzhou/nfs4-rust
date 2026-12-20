@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_TRACE = ROOT / "build/recon/agent_round491/p4_rival/actual_candC.bin"
+DEFAULT_TRACE = ROOT / "build/recon/agent_round492/p4_rival/actual_autoparts.bin"
 DEFAULT_VB = ROOT / "build/recon/agent_round485/p4_rival/v4_all_vb.bin"
 DEFAULT_META = ROOT / "build/recon/agent_round485/p4_rival/v4_all_meta.jsonl"
 DEFAULT_V4_META = ROOT / "build/recon/agent_round445/same_run_oracle_v4/p4_rival_check/v4_draws.json"
@@ -200,7 +200,7 @@ def self_test():
     print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression)")
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round491/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round492/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()
     if a.self_test: self_test(); return 0
     r = evaluate(a.trace, a.v4_vb, a.meta); r = evaluate_remaining(a.trace,a.v4_vb,a.meta,r); Path(a.out_json).parent.mkdir(parents=True, exist_ok=True); Path(a.out_json).write_text(json.dumps(r, indent=1), encoding="utf-8")
     for name in ("P328", "P327"):

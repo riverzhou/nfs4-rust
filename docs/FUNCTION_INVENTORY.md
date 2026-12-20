@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 491 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。撤回R490错误exact；正确v4 main合并ri6..0[1614,1395,1611,1293,1605,1908,1749]11175；候选C env parts spawn0..6 [OC,OH,OD],[OC,OH,OD],[OC],[OC],[OC,ODL,OLB,ORB],[ORB],[]实跑7/7合并counts exact；gate最佳matched6610/v4only70/engonly3315/coverage.989521/rhw13061/rhwmax.000105通过reg/z11147 still FAIL。P328 numericPASS/P448 full保持;overall PARTIAL_NOT_READY。仅gate tool改变/旧target equiv;workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 492 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。captured parts Candidate C整合为debug自动默认(显式parts env优先，无overlay仍旧)，无手工parts env验证P327 main7合并counts exact11175/gate6610。P327仍FAIL/overall PARTIAL_NOT_READY;P328 numericPASS/P448full。workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

@@ -1260,6 +1260,40 @@ fn ffn640_text(row: usize) -> Option<Vec<[u32; 8]>> {
     Some(out)
 }
 
+/// Green HUD grid: journal draws6992..7009 (rows3..20), 18 raw quads.
+/// IMPORTANT: this is a **journal-data affine fit only** (18/18 x/y words
+/// bit-exact); its retail builder/code site was NOT located. Do not describe
+/// these constants as decompile-verified. Vertical i=0..7: xL=30.25+47*i,
+/// xR=xL+4.5, y=81..522. Horizontal j=0..9: yBottom=105.25+44*j,
+/// yTop=yBottom-4.5, x=9..387. Color0xff005000, UV0, default Z/RHW.
+fn green_grid_affine(row: usize) -> Option<Vec<[u32; 8]>> {
+    let i = row.checked_sub(3)?;
+    let color = 0xff00_5000;
+    let points = if i < 8 {
+        let xl = 30.25f32 + 47.0f32 * i as f32;
+        let xr = xl + 4.5f32;
+        [(xl, 81.0f32), (xl, 522.0f32), (xr, 522.0f32), (xr, 81.0f32)]
+    } else if i < 18 {
+        let j = i - 8;
+        let bottom = 105.25f32 + 44.0f32 * j as f32;
+        let top = bottom - 4.5f32;
+        [
+            (9.0f32, bottom),
+            (387.0f32, bottom),
+            (387.0f32, top),
+            (9.0f32, top),
+        ]
+    } else {
+        return None;
+    };
+    Some(
+        points
+            .iter()
+            .map(|&(x, y)| raw(x, y, color, 0, 0))
+            .collect(),
+    )
+}
+
 fn indices(nv: usize) -> Vec<u32> {
     match nv {
         4 => vec![0, 1, 2, 0, 2, 3],
@@ -1283,6 +1317,8 @@ pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
             sub_4d2960_panel(0.0, 0.0, 396.0, 558.0, 0x2f00_7f00, true),
             16,
         ),
+        // Green grid journal6992..7009: journal-affine geometry, builder unknown.
+        3..=20 => (green_grid_affine(row).expect("green grid row"), 4),
         // sub_4D2960 second/third atlas passes: rows1/2,167/168,178/179,189/190.
         1 | 167 | 178 | 189 => {
             let (a1, a2, a3, a4) = match row {
@@ -1810,19 +1846,75 @@ mod tests {
     }
 
     #[test]
+    fn green_grid_rows_equal_journal_snapshot_6992_to_7009() {
+        // Journal-affine geometry only (builder code is UNKNOWN), rows3..20.
+        let mut nv = 0usize;
+        for row in 3..=20 {
+            let g = main_vertices(row).expect("green grid row");
+            let d = main_data::DRAWS[row];
+            let (fv, fi, n, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            assert_eq!((n, ni), (4, 6));
+            assert_eq!(
+                g.vertices,
+                &main_data::VERTS[fv..fv + n],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &main_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
+            assert!(g
+                .vertices
+                .iter()
+                .all(|v| v[4] == 0xff00_5000 && v[6] == 0 && v[7] == 0));
+            nv += n;
+        }
+        assert_eq!(nv, 72);
+        // Vertical i=0 (journal6992).
+        let v = main_vertices(3).unwrap().vertices;
+        assert_eq!(
+            v[0],
+            [0x41f20000, 0x42a20000, 0x37800080, 0x3f7fff00, 0xff005000, 0, 0, 0]
+        );
+        assert_eq!(v[1][0..2], [0x41f20000, 0x44028000]);
+        assert_eq!(v[2][0..2], [0x420b0000, 0x44028000]);
+        assert_eq!(v[3][0..2], [0x420b0000, 0x42a20000]);
+        // Vertical i=7 (journal6999): xL359.25,xR363.75.
+        assert_eq!(
+            main_vertices(10).unwrap().vertices[2][0..2],
+            [0x43b5e000, 0x44028000]
+        );
+        // Horizontal j=0 (journal7000): bottom105.25, top100.75, x9..387.
+        let h = main_vertices(11).unwrap().vertices;
+        assert_eq!(
+            h[0],
+            [0x41100000, 0x42d28000, 0x37800080, 0x3f7fff00, 0xff005000, 0, 0, 0]
+        );
+        assert_eq!(h[1][0..2], [0x43c18000, 0x42d28000]);
+        assert_eq!(h[2][0..2], [0x43c18000, 0x42c98000]);
+        assert_eq!(h[3][0..2], [0x41100000, 0x42c98000]);
+        // Horizontal j=9 (journal7009): bottom501.25, top496.75.
+        let last = main_vertices(20).unwrap().vertices;
+        assert_eq!(last[0][0..2], [0x41100000, 0x43faa000]);
+        assert_eq!(last[2][0..2], [0x43c18000, 0x43f86000]);
+        assert!(main_vertices(2).is_some()); // row2 atlas still present
+    }
+
+    #[test]
     fn formula_rows_leave_other_hud_rows_untouched() {
-        assert!(main_vertices(3).is_none());
-        assert!(main_vertices(4).is_none());
+        assert!(main_vertices(21).is_none());
+        assert!(main_vertices(157).is_none());
         assert!(mirror_vertices(181).is_none());
         assert!(mirror_vertices(184).is_none());
         assert_eq!(main_data::DRAW_COUNT, 221);
         assert_eq!(mirror_data::DRAW_COUNT, 184);
-        // 66 main rows formula-backed: 28 + 30 FFN + 8 sub_4D2960 atlas.
+        // 84 main rows formula-backed: + 18 green-grid journal-affine rows.
         assert_eq!(
             (0..main_data::DRAW_COUNT)
                 .filter(|&r| main_vertices(r).is_some())
                 .count(),
-            66
+            84
         );
     }
 }

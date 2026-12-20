@@ -1722,9 +1722,9 @@ fn sky_pack(v:&SkyV)->[u32;8]{
     let mut c=[0u32;4];for k in 0..4{c[k]=((v.ch[k] as f64+0.5).floor() as i64).clamp(0,255) as u32;}
     [v.x.to_bits(),v.y.to_bits(),z.to_bits(),v.rhw.to_bits(),(c[0]<<24)|(c[1]<<16)|(c[2]<<8)|c[3],0,u.to_bits(),vv.to_bits()]
 }
-fn sky_upper_raw_arrays()->(Vec<[f32;4]>,Vec<[f32;4]>) {
+fn sky_raw_arrays(top_y_bits:u32,bottom_y_bits:u32)->(Vec<[f32;4]>,Vec<[f32;4]>) {
     // Constants below are the recovered gstate1435 live mirror camera, not output data.
-    let fx=-0.8035888671875f32; let fz=0.581573486328125f32; let cam_y=8.642099380493164f32;
+    let fx=-0.8035888671875f32; let fz=0.581573486328125f32;
     let norm=((fx as f64)*(fx as f64)+(fz as f64)*(fz as f64)).sqrt();
     let ux=(fx as f64/norm) as f32; let uz=(fz as f64/norm) as f32;
     let angle=(ux as f64).atan2(uz as f64)*0.159154958f64;
@@ -1742,7 +1742,7 @@ fn sky_upper_raw_arrays()->(Vec<[f32;4]>,Vec<[f32;4]>) {
     let step2=[va[0]-vb[0],va[1]-vb[1],va[2]-vb[2]];
     let seedx=vb[0]-(((8.0f64+frac as f64)*(step2[0] as f64)) as f32);
     let seedz=vb[2]-(((8.0f64+frac as f64)*(step2[2] as f64)) as f32);
-    let bottom_y=-cam_y; let top_y=bottom_y+1300.0f32;
+    let bottom_y=f32::from_bits(bottom_y_bits); let top_y=f32::from_bits(top_y_bits);
     let dx=f32::from_bits(0x438a2408); let dz=f32::from_bits(0x43bee030);
     let right=[0.5862345099449158f32,-3.725290298461914e-7f32,0.8100292682647705f32];
     let up=[0.1021728515625f32,0.991973876953125f32,-0.073944091796875f32];
@@ -1764,9 +1764,35 @@ fn sky_upper_raw_arrays()->(Vec<[f32;4]>,Vec<[f32;4]>) {
     }
     (bot,top)
 }
+fn sky_lower_draw(row:usize)->Option<FormulaDraw>{
+    if !(17..=31).contains(&row){return None;}
+    // Lower builder independently rounds world Y; bits recovered from its Unicorn
+    // sub_4CA930 inputs: top=-8.64208984375, bottom=-1208.64208984375.
+    let (bot,top)=sky_raw_arrays(0xc10a4600,0xc497148c);
+    let mut recs=Vec::new();
+    for i in 0..16 {
+        let mut rec=[[0u32;8];4];
+        let cols=[(top[i],0u32,0u32),(top[i+1],0x3f800000,0),(bot[i+1],0x3f800000,0x3f800000),(bot[i],0,0x3f800000)];
+        for (k,(p,u,v)) in cols.into_iter().enumerate(){
+            rec[k]=[p[0].to_bits(),p[1].to_bits(),p[2].to_bits(),p[3].to_bits(),0xff667573,0,u,v];
+        }
+        recs.push(rec);
+    }
+    let map:[(usize,u8,u32,u8);15]=[
+        (4,0,2,1),(5,0,2,0),(5,1,1,0),(6,0,2,0),(6,1,1,0),(7,0,2,0),(7,1,1,0),
+        (8,0,2,0),(8,1,1,0),(9,0,2,0),(9,1,1,0),(10,0,2,0),(10,1,1,0),(11,0,1,0),(11,1,2,0)];
+    let (ri,tri,count,rot)=map[row-17];
+    let r=&recs[ri];let sel=if tri==0{[r[0],r[1],r[2]]}else{[r[0],r[2],r[3]]};
+    let poly:Vec<SkyV>=sel.iter().map(|v|sky_v(v)).collect();
+    let poly=sky_clip(poly);if poly.len()<3{return None;}
+    let n=poly.len();let packed:Vec<[u32;8]>=(0..n).map(|k|sky_pack(&poly[(k+n-rot as usize)%n])).collect();
+    if count==1{return Some(FormulaDraw{indices:(0..3u32).collect(),vertices:packed});}
+    let verts=vec![packed[0],packed[1],packed[2],packed[0],packed[2],packed[3]];
+    Some(FormulaDraw{indices:(0..6u32).collect(),vertices:verts})
+}
 fn sky_upper_draw(row:usize)->Option<FormulaDraw>{
     if !(1..=15).contains(&row){return None;}
-    let (bot,top)=sky_upper_raw_arrays();
+    let (bot,top)=sky_raw_arrays(0x44a16b74,0xc10a460a);
     const B0:[u32;16]=[0xff8282a0,0xff919196,0xffa0a08c,0xffafaf82,0xffbebe78,0xffcdcd6e,0xffdcdc64,0xffdcdc64,0xffcdcd6e,0xffbebe78,0xffafaf82,0xffa0a08c,0xff919196,0xff8282a0,0xff7373aa,0xff7373aa];
     const B3:[u32;16]=[0xff919196,0xffa0a08c,0xffafaf82,0xffbebe78,0xffcdcd6e,0xffdcdc64,0xffdcdc64,0xffcdcd6e,0xffbebe78,0xffafaf82,0xffa0a08c,0xff919196,0xff8282a0,0xff7373aa,0xff7373aa,0xff8282a0];
     let mut recs=Vec::new();
@@ -1794,6 +1820,7 @@ fn sky_upper_draw(row:usize)->Option<FormulaDraw>{
 
 pub fn mirror_vertices(row: usize) -> Option<FormulaDraw> {
     if let Some(g) = sky_upper_draw(row) { return Some(g); }
+    if let Some(g) = sky_lower_draw(row) { return Some(g); }
     if let Some(vertices) = mirror_lens_flare_sprites(row) {
         return Some(FormulaDraw {
             indices: indices(4),
@@ -2444,14 +2471,25 @@ mod tests {
                 .count(),
             221
         );
-        // Mirror formula rows: upper sky 15 + 4 lens-flare templates + 2 bezels.
+        // Mirror formula rows: upper+lower sky 30 + 4 lens-flare templates + 2 bezels.
         assert_eq!(
             (0..mirror_data::DRAW_COUNT)
                 .filter(|&r| mirror_vertices(r).is_some())
                 .count(),
-            21
+            36
         );
     }
+    #[test]
+    fn mirror_sky_lower_rows17_to_31_match_journal_full_raw_u32() {
+        for row in 17..=31 {
+            let g = mirror_vertices(row).expect("lower sky formula row");
+            let d = mirror_data::DRAWS[row];
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            assert_eq!(g.vertices, &mirror_data::VERTS[fv..fv + nv], "vertices row {row}");
+            assert_eq!(g.indices, &mirror_data::INDICES[fi..fi + ni], "indices row {row}");
+        }
+    }
+
     #[test]
     fn mirror_sky_upper_rows1_to_15_match_journal_full_raw_u32() {
         for row in 1..=15 {

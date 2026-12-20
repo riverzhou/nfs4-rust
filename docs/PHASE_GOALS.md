@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 重算 **5618 verified / 0 untouched / 751 out_of_scope**；**Round433-435闭合upper mirror sky纯Rust公式并实际接入engine**：vA=cross/normalize→step→v23=atan2(forward.x,forward.z)/(2π)+.72→frac→seed；recurrence→projection→attrs→clipper；rows1..15全字段raw u32 exact&indices，workspace5238 tests，dense target/regression+sparse22/22 PASS，mirror formula6→21，总252；lower17..31/pano仍snapshot（lower独立y舍入未闭）；阶段4仍partial。
+5. **P2-ledger**：function_inventory 重算 **5618 verified / 0 untouched / 751 out_of_scope**；**Round433-436闭合并在engine接入upper+lower mirror sky30rows纯Rust公式**：upper vA/seed/R428 projection/R426 attrs/R425 clipper；lower独立Y bits topc10a4600/bottomc497148c,复用x/z seed/delta/clipper；rows1..15/17..31全字段raw u32 exact&indices；workspace5239 tests,dense target/regression+sparse22/22 PASS；mirror formula6→36;总267；lower/pano? lower已接入；pano32..41仍snapshot；阶段4仍partial。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2161,3 +2161,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 433-435 本轮增量（2026-12-20）
 
 离线无新抓帧。p4-hud R433闭合upper pure公式：u=normalize([fx,0,fz]);angle=atan2(u.x,u.z)*0.159154958;v23=f32(f32(angle+0.5)+0.22);frac=f32(v23*16−9);vB=f32(1200*u);stepdir=normalize(cross(−u,[0,1,0]−u));v27=f32(f32(1200*6.2831802368)*.0625)=471.2385254;step=f32(stepdir*v27);vA=f32(vB+step);step2=f32(vA−vB);seed_xz=f32(vB−f32((8+frac)*step2)),seed_y=−cam_y,top seed_y+1300;所有bits与R414 exact。R434 p4-next核对lower有独立y舍入(lo_out2 vs fp279_out1差4bytes y at vertices0/7/8/14)，lower bottom y=−1200−cam_y;不能复用upper raw；lower仍snapshot。**R435实际改`crates/nfs4-engine/src/retail_hud_formula_data.rs`(+122/-2，后移除未用q变量)**：新增SkyV/sky_lerp/sky_cut/sky_clip/sky_pack/sky_upper_raw_arrays/sky_upper_draw，mirror_vertices rows1..15公式；其余lower17..31/pano32..41 snapshot、lensflare/bezel不变。新增test `mirror_sky_upper_rows1_to_15_match_journal_full_raw_u32` 15行vertices全u32==journal VERTS且indices==INDICES；targeted verify PASS；workspace **5238passed**；dense target/regression PASS；sparse22/22 PASS；mirror formula6→21总237→252。全程无retail/新抓帧；不看参考图/MAE选择；阶段4仍partial。
+
+
+### Round 436 本轮增量（2026-12-20）
+
+离线无新抓帧。p4-hud解lower独立Y seed：lower sub4CB610→sub4CA930 entry seeds call1 bottom ybitsc497148c=−1208.64208984375;call2 top ybitsc10a4600=−8.64208984375；公式lower a2=−1200,a3=1200;y_bottom=f32(f32(0+(−cam_y))−1200),y_top=f32(f32(1200+(−cam_y))−1200)；upper a2=0,a3=1300得−8.64209938/1291.3579。lower world→R428 projection lower_out1/lower_out2均17/17 x,y,rhw exact。R425 Rust clipper lower exact30calls106verts (p4-hud old pure had UV mismatch但p4-next doubleUV链变体修正)。p4-next实际改retail_hud_formula_data.rs：sky_raw_arrays(top_y_bits,bottom_y_bits)参数化upper/lower world Y；sky_lower_draw rows17..31 lower records order [out2i,out2i+1,out1i+1,out1i],colorff667573,spec0,UVcanonical；mirror_vertices lower分支。新增test mirror_sky_lower_rows17_to_31_match_journal_full_raw_u32 15/15全字段raw exact&indices；workspace5239passed；dense target/regression PASS；sparse22/22 PASS；mirror formula rows21→36；总formula-backed252→267。仍pano32..41 snapshot、reflected scene136等未解；阶段4仍partial。

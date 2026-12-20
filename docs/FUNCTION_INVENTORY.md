@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 569 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。Residual58对full oracle all9 pipelines S400/S1000 overlap全0→非routing,oracle final不含。after434690最重要候选driver drawquad CPU state2 winding cull;GRD1/TRE/SNGP normal drawquad state2待p1实测;descriptor flags route无丢;unordered reversed交集0。workspace5251/freshgates PASS/formula271。
+>
 > **2026-12-20 Round 568 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。R567 full tick450 all101calls/52positive/2155records/4062verts; formula exact1628/1628 mismatch0。R568 static residual44(GRD129/GRB16/TRE27/SNGP2)全部raw存在retail accepted非重建错；非static14 TRF2 2/STR32/rival10不走raw；需alpha/occlusion/driver或aux证据，CPU predicate已无可无损删。best debug extra58,true default+union/object/layer427。workspace5251/freshgates PASS/formula271。
 >
 > **2026-12-20 Round 566 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug NFS4_FRD_SECTOR_LAYER_MASK=1按block/chunk captured allowed layers；best D+window+union+object+exact full gate m6543/v4only12/**extra104→58**(−46 zero loss,FNC1全清);true-default +union+object+layer e473→427。Residual58=static accepted44(GRD129,GRB16,TRE27,SNGP2)+special14(TRF2M1/E2 2,STR32,rival10)。default env off。workspace5251/freshgates/默认mirrorON/formula271。

@@ -370,6 +370,16 @@ pub fn clip_rvx_triangle(a: &Rvx, b: &Rvx, c: &Rvx, width: f32, height: f32) -> 
     clip_rvx_triangle_impl(a, b, c, width, height, false)
 }
 
+/// Retail sub_4584F0 fan order for an already ordered convex clip polygon:
+/// root stays poly[0] and triangles are emitted from the tail backwards:
+/// (0,n-2,n-1), (0,n-3,n-2), ..., (0,1,2).  Returns local index triples.
+pub fn retail_fan_triangles(n: usize) -> Vec<[usize; 3]> {
+    if n < 3 {
+        return Vec::new();
+    }
+    (1..n - 1).rev().map(|k| [0, k, k + 1]).collect()
+}
+
 /// Fog falloff, mirroring vulkana's fragment fog modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -1012,5 +1022,93 @@ mod cpu_clip_tests {
         let max_y = out.iter().map(|v| v.y).fold(f32::NEG_INFINITY, f32::max);
         assert!((min_y - 120.0).abs() < 1e-3, "min_y {min_y}");
         assert!((max_y - 2040.0).abs() < 1e-3, "max_y {max_y}");
+    }
+
+    #[test]
+    fn retail_fan_is_descending_and_matches_q1066_expected_orders() {
+        // Retail fan root is poly[0], emitted from the tail backwards.
+        assert_eq!(retail_fan_triangles(3), vec![[0, 1, 2]]);
+        assert_eq!(retail_fan_triangles(4), vec![[0, 2, 3], [0, 1, 2]]);
+        assert_eq!(
+            retail_fan_triangles(5),
+            vec![[0, 3, 4], [0, 2, 3], [0, 1, 2]]
+        );
+        // R540 q1066: retail rotated pentagon order [P3,P4,P0,P1,P2]
+        // (root P3) gives O2=(P3,P1,P2), O1=(P3,P0,P1), oldM=(P3,P4,P0).
+        let pent = ["P3", "P4", "P0", "P1", "P2"];
+        let got_pent: Vec<[&str; 3]> = retail_fan_triangles(pent.len())
+            .into_iter()
+            .map(|t| [pent[t[0]], pent[t[1]], pent[t[2]]])
+            .collect();
+        assert_eq!(
+            got_pent,
+            vec![
+                ["P3", "P1", "P2"],
+                ["P3", "P0", "P1"],
+                ["P3", "P4", "P0"]
+            ]
+        );
+        // R540 q1066 rotated quad [S,P1,Q,R] gives (S,Q,R),(S,P1,Q).
+        let quad = ["S", "P1", "Q", "R"];
+        let got_quad: Vec<[&str; 3]> = retail_fan_triangles(quad.len())
+            .into_iter()
+            .map(|t| [quad[t[0]], quad[t[1]], quad[t[2]]])
+            .collect();
+        assert_eq!(got_quad, vec![["S", "Q", "R"], ["S", "P1", "Q"]]);
+    }
+
+    #[test]
+    fn retail_order_all_inside_triangle_does_not_rotate() {
+        let (w, h) = (100.0, 100.0);
+        let a = rvx(Vec4::new(-0.5, -0.25, 0.5, 1.0), w, h);
+        let b = rvx(Vec4::new(0.5, -0.25, 0.5, 1.0), w, h);
+        let c = rvx(Vec4::new(0.0, 0.5, 0.5, 1.0), w, h);
+        let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
+        assert_eq!(out.len(), 3);
+        for (got, want) in out.iter().zip([a, b, c]) {
+            assert!((got.x - want.x).abs() < 1e-4);
+            assert!((got.y - want.y).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn retail_order_reverse_start_rotates_upper_x_clipped_triangle() {
+        let (w, h) = (100.0, 100.0);
+        let a = rvx(Vec4::new(-0.5, -0.5, 0.5, 1.0), w, h);
+        let b = rvx(Vec4::new(0.5, -0.5, 0.5, 1.0), w, h);
+        let c = rvx(Vec4::new(1.5, 0.0, 0.5, 1.0), w, h);
+        let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
+        assert_eq!(out.len(), 4);
+        // Forward order would be [a,b,crossing_bc,crossing_ca].  Retail
+        // reverse-start begins at the c->a crossing, then original a,b, and
+        // finally the b->c crossing.
+        assert!((out[0].x - w).abs() < 1e-3);
+        assert!((out[1].x - a.x).abs() < 1e-3 && (out[1].y - a.y).abs() < 1e-3);
+        assert!((out[2].x - b.x).abs() < 1e-3 && (out[2].y - b.y).abs() < 1e-3);
+        assert!((out[3].x - w).abs() < 1e-3);
+        assert!(out[0].y > out[3].y, "reverse-start order, got {out:?}");
+    }
+
+    #[test]
+    fn retail_branch_order_clips_upper_y_before_upper_x() {
+        let (w, h) = (100.0, 100.0);
+        let a = rvx(Vec4::new(-0.5, -0.5, 0.5, 1.0), w, h);
+        let b = rvx(Vec4::new(0.5, -0.5, 0.5, 1.0), w, h);
+        let c = rvx(Vec4::new(1.5, 1.5, 0.5, 1.0), w, h);
+        let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
+        assert_eq!(out.len(), 5);
+        let y_upper = h * (0.5 + 0.5 * (8.0 / 9.0));
+        let x_upper = w;
+        let x_at_y_upper = w * (0.5 + 0.5 * (8.0 / 9.0));
+        // Retail branch order 0x4 upper-y before 0x2 upper-x produces two
+        // consecutive y=upper edge vertices first (x=w then x=8/9*w).
+        assert!((out[0].y - y_upper).abs() < 0.05 && (out[0].x - x_upper).abs() < 0.05);
+        assert!(
+            (out[1].y - y_upper).abs() < 0.05 && (out[1].x - x_at_y_upper).abs() < 0.05,
+            "upper-y must be clipped before upper-x, got {out:?}"
+        );
+        assert!((out[2].x - a.x).abs() < 1e-3 && (out[2].y - a.y).abs() < 1e-3);
+        assert!((out[3].x - b.x).abs() < 1e-3 && (out[3].y - b.y).abs() < 1e-3);
+        assert!((out[4].x - x_upper).abs() < 0.05 && (out[4].y - h * 0.75).abs() < 0.05);
     }
 }

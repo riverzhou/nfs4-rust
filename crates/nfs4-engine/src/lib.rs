@@ -4721,12 +4721,26 @@ impl Engine {
         // Optional debug scope for the fixed-root test (e.g. tr:151 for the
         // procedural ZR01 batch); unset means all textures.
         let clip_fan_root_tex = std::env::var("NFS4_CLIP_FAN_ROOT_TEX").ok();
-        // Round540 debug-only: retail sub_4584F0 reverse-start S-H polygon
-        // order, followed by its first-root fan emitted from the tail
-        // backwards.  Takes precedence over the fan-root experiments above.
-        let clip_retail_order = std::env::var("NFS4_CLIP_RETAIL_ORDER")
+        // Round545: retail sub_4584F0 reverse-start S-H polygon order plus
+        // first-root tail-to-head fan is the DEFAULT.  Explicit
+        // NFS4_CLIP_LEGACY_ORDER=1 is the rollback to the old forward order;
+        // NFS4_CLIP_RETAIL_ORDER=1 remains compatible (and =0 explicitly
+        // selects legacy).  The fan-root experiments below keep their old
+        // meaning when no explicit retail-order env is given.
+        let clip_retail_explicit = std::env::var("NFS4_CLIP_RETAIL_ORDER")
+            .ok()
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        let clip_legacy_order = std::env::var("NFS4_CLIP_LEGACY_ORDER")
             .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
             .unwrap_or(false);
+        let clip_fan_experiment = clip_fan_last || clip_fan_root.is_some();
+        let clip_retail_order = if clip_legacy_order {
+            false
+        } else if let Some(explicit) = clip_retail_explicit {
+            explicit
+        } else {
+            !clip_fan_experiment
+        };
         let mut clipped_indices: Vec<Vec<u32>> = Vec::new();
         let mut clipped_sources: Vec<Vec<u32>> = Vec::new();
         if cpu_clip {
@@ -4789,8 +4803,12 @@ impl Engine {
                     if clip_retail_order {
                         // Retail keeps poly[0] as root and emits
                         // (0,n-2,n-1), (0,n-3,n-2), ... (0,1,2).
-                        for k in (1..poly.len() - 1).rev() {
-                            idx.extend_from_slice(&[base, base + k as u32, base + k as u32 + 1]);
+                        for tri in crate::scene::retail_fan_triangles(poly.len()) {
+                            idx.extend_from_slice(&[
+                                base + tri[0] as u32,
+                                base + tri[1] as u32,
+                                base + tri[2] as u32,
+                            ]);
                             src.push(tri_idx as u32);
                         }
                     } else if let Some(root) = alternate_root {

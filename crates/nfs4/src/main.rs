@@ -212,6 +212,24 @@ fn main() -> Result<()> {
     }
 
     let (pw, ph) = window.size_in_pixels();
+    // Round463 debug-only: before spawn, decode v4 captured rival model IDs from overlay raw_ad4+0x1dc.
+    if let Ok(path) = std::env::var("NFS4_CAPTURED_STATE_OVERLAY") {
+        if let Some(v) = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) {
+            if let Some(rs) = v["tick451_racers"].as_array() {
+                let mut names = Vec::new();
+                for r in rs.iter().skip(1) {
+                    let raw = r["raw_ad4"].as_str().unwrap_or("");
+                    let hx = raw.as_bytes(); let mut bytes = Vec::new();
+                    for k in (0..hx.len()).step_by(2) {
+                        let nib = |c: u8| -> u8 { match c { b'0'..=b'9' => c-b'0', b'a'..=b'f' => c-b'a'+10, b'A'..=b'F' => c-b'A'+10, _ => 0 } };
+                        if k+1<hx.len() { bytes.push((nib(hx[k])<<4)|nib(hx[k+1])); }
+                    }
+                    if bytes.len() >= 480 { let id = String::from_utf8_lossy(&bytes[476..480]).to_string(); names.push(id); }
+                }
+                if names.len() == 7 { std::env::set_var("NFS4_CAPTURED_RIVAL_MODELS", names.join(",")); log::warn!("DEBUG captured rival model IDs: {:?}", names); }
+            }
+        }
+    }
     let mut engine = Engine::new(&window, pw, ph)?;
     if let Some(audio) = &audio_engine {
         engine.attach_audio(audio.state.clone());

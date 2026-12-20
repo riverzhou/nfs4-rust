@@ -10481,7 +10481,8 @@ impl Engine {
             // clones of the player's LDIA mesh.  Evidence: journal slots
             // 209..215 match those FCE bodies and their car00.tga livery sheets
             // (build/recon/agent_round311/runtime_slots_report.md).
-            let rival_car_name = crate::retail_runtime_layers::RIVAL_CARS[i];
+            let captured_rivals: Option<Vec<String>> = std::env::var("NFS4_CAPTURED_RIVAL_MODELS").ok().map(|s| s.split(',').map(|x| x.to_string()).collect());
+            let rival_car_name = captured_rivals.as_ref().and_then(|v| v.get(i)).map(|s| s.as_str()).unwrap_or(crate::retail_runtime_layers::RIVAL_CARS[i]);
             let rival_s = self
                 .rival_arcs
                 .get(i)

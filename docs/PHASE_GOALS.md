@@ -354,9 +354,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
-   0 untouched / 751 out_of_scope**；Round 374诚实回退sub_4C9C30后，Round375 upgrade73补齐其全1229B/
-   315 instr分支并诚实重新verified；upgrade72的sub_470590/fptc保留verified；oos审计40/40通过；
-   阶段4 rival main-order已按静态优先级+FCE排序，仍保留成员snapshot；HUD/alpha待live证据）。
+   0 untouched / 751 out_of_scope**；Round 375 upgrade73补齐sub_4C9C30全1229B/315 instr后诚实verified；
+   oos审计40/40通过；Round376 rival主pass成员/顺序全部静态生成，3515/3515对账并删除snapshot；
+   RDC UBO alpha OFF证据落地移除prop_alpha补偿，present report-only回归但数据gate仍PASS；
+   HUD builder与retail cutout时alpha OFF但正确抠图机制待live证据）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -651,6 +652,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 376 本轮增量（2026-12-20）
+
+- **阶段4 rival main-order完全通用化**：p4-next删除`RIVAL_MAIN_DRAW_ORDER`旧3515-index snapshot与文件`retail_rival_main_order_data.rs`；`build_rival_mesh`全部emitted FCE triangles按sub_50DD60高LOD part priority+FCE triangle index升序；新增`rival_facing_indices()`让actual draw与RVX dump共用`rival_triangle_kept` facing规则。补齐：slot209 journal draw6599/6600实际FCE1506/1507`:OLB`投影0.0113px加入RIVAL_EXTRA_PARTS[0]（旧MB1244/1245错误占位）；slot210 draw5628 FCE1606`:OH`近退化边界screen area+0.208px²单一边界保留；OC607/ODL847等旧greedy唯一映射误配由静态part顺序消解。新4K clipped main counts590/477/535/520/598/433/362=3515；逐rank对journal最大误差209:0.021094、210:0.232591、211:0.003790、212:0.002766、213:0.002065、214:0.002021、215:0.002118px；**3515/3515 count/order全等,bad>0.25px=0**。`RIVAL_206_UV`1740 snapshot保留。dense target/regression/sparse+26 unittest全PASS。
+- **阶段4 alpha数据证据落地**：p4-sky据Round375 RDC UBO（7404 draw flags bit1恒0/ref/func0）删除scene flush的prop_alpha名称表与state36=89/state64=6硬编码补偿；scene每batch `set_alpha_test(0,0.0)`，alpha test仅由THRASH state36/64决定。新增`retail_frame1455_ubo_alpha_test_is_off`数据护栏。dense target/regression/sparse仍PASS；`cargo test --workspace` **5218 passed**。**present report-only回归（未用于选参）**：MAE0.003398679→**0.005283042**，diff37,993→**37,924(0.457224%)**，PSNR62.579193→**56.188884dB**，max65→**111**，alpha0；regression集中FNC1 46.7%误差/IGAT9.15%等此前补偿掩盖的binary-alpha cutout。数据证据alpha test OFF优先于像素；retail在alpha-test OFF仍正确cutout的shader/blend/纹理解码机制未知，留作下一阶段4数据缺口，不能按MAE把阈值加回。
+- **阶段1 live draw caller成功**：p1静态pefile取vulkana.dll19个draw/clear/flush export RVA，fresh Frida attach(vulkana base0x73190000) Interceptor.attach19 exports，auto_race进入HILLS，onEnter聚合this.returnAddress+args：总3,453,451调用、**45个unique return addresses全在nfs4.exe**并映射decompiled函数。top:0x46C4EC/1,604,500∈sub_46C310、0x46C6DB/781,434∈sub_46C310、0x46B319/689,293∈sub_46AFA0、0x455023/224,255∈sub_454E60、0x457ED7/112,967∈sub_456C00、0x55B811/21,667∈sub_55B780。HUD-range候选caller:0x4D155F/2104∈sub_4D12C0；0x4D2B9B/4D2D35/4D2F01各1052∈sub_4D2960；0x4D6B25/4D6BC4各1052∈sub_4D6080；0x4D0E19/4D0EC7各640∈sub_4D0D20；0x4D0AC6/160∈sub_4D09B0；0x4D0D05/160∈sub_4D0C10；0x4D466A/4684/469E各263∈sub_4D4490；0x4D4E0E/4E6E各263∈sub_4D4C00；0x4D3A4D/263∈sub_4D3950；0x4D3C7E/3CDE各263∈sub_4D3A70；0x4D5E9F/4D606B各263∈sub_4D5B60。未直接拿到HUD stream写指令EIP；下一步同run dynamic Rvx scan匹配onEnter args指针，或按caller回IDA追static208 builder。
+- **阶段3**：policy通过（5618 verified）；无参考图/MAE/SSIM调参；数据gate始终先于present。**阶段4整体仍partial**（206 UV snapshot保留、HUD builder/runtime cutout机制UNKNOWN、present回归留作未解），阶段5关闭。
 
 ### Round 375 本轮增量（2026-12-20）
 
@@ -1190,7 +1198,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 375 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND375.md](HANDOFF_2026-12-20_ROUND375.md)；
+Round 376 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND376.md](HANDOFF_2026-12-20_ROUND376.md)；
+Round 375 见 [HANDOFF_2026-12-20_ROUND375.md](HANDOFF_2026-12-20_ROUND375.md)；
 Round 374 见 [HANDOFF_2026-12-20_ROUND374.md](HANDOFF_2026-12-20_ROUND374.md)；
 Round 373 见 [HANDOFF_2026-12-20_ROUND373.md](HANDOFF_2026-12-20_ROUND373.md)；
 Round 372 见 [HANDOFF_2026-12-20_ROUND372.md](HANDOFF_2026-12-20_ROUND372.md)；

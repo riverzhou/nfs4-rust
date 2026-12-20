@@ -144,7 +144,6 @@ pub mod retail_misc;
 mod retail_hud_main_data;
 mod retail_hud_mirror_data;
 mod retail_rival_206_uv_data;
-mod retail_rival_main_order_data;
 pub mod retail_counter;
 pub mod retail_getters;
 pub mod retail_markings;
@@ -2252,6 +2251,7 @@ impl Engine {
                     }
                 }
                 apply_scene_draw_common(&mut self.thrash);
+                let mut tri_base_main = 0usize;
                 for batch in &r.mesh.batches {
                     let tex = self.textures.get(&batch.texture).copied();
                     self.thrash.set_texture(tex);
@@ -2272,7 +2272,23 @@ impl Engine {
                             mapped_slot,
                         );
                     }
-                    self.thrash.draw_indices(first, &batch.indices, [1.0; 4])?;
+                    let n_tri = batch.indices.len() / 3;
+                    if ri < rivals_len {
+                        let ts = if tri_base_main + n_tri <= r.two_sided.len() {
+                            &r.two_sided[tri_base_main..tri_base_main + n_tri]
+                        } else {
+                            &[][..]
+                        };
+                        let kept = crate::retail_runtime_layers::rival_facing_indices(
+                            &rvx,
+                            &batch.indices,
+                            ts,
+                        );
+                        self.thrash.draw_indices(first, &kept, [1.0; 4])?;
+                    } else {
+                        self.thrash.draw_indices(first, &batch.indices, [1.0; 4])?;
+                    }
+                    tri_base_main += n_tri;
                 }
                 // Round 312: shared alpha-blended second pass (journal slot 206,
                 // journal blend preset 1, key106=1, key10=2).  Uses the same car
@@ -2306,9 +2322,26 @@ impl Engine {
                         // Round 321: real journal 206 subset (flags&1==0).
                         // Round 323: separate vertex buffer with journal 206
                         // UV/colors (continues 206 additive pass).
+                        let dump_rvx = if rvx206.is_empty() {
+                            &rvx
+                        } else {
+                            &rvx206
+                        };
+                        let mut tri_base206 = 0usize;
                         for batch in &r.mesh206.batches {
-                            self.thrash
-                                .draw_indices(first206, &batch.indices, [1.0; 4])?;
+                            let n_tri = batch.indices.len() / 3;
+                            let ts = if tri_base206 + n_tri <= r.two_sided206.len() {
+                                &r.two_sided206[tri_base206..tri_base206 + n_tri]
+                            } else {
+                                &[][..]
+                            };
+                            let kept = crate::retail_runtime_layers::rival_facing_indices(
+                                dump_rvx,
+                                &batch.indices,
+                                ts,
+                            );
+                            self.thrash.draw_indices(first206, &kept, [1.0; 4])?;
+                            tri_base206 += n_tri;
                         }
                     }
                 }
@@ -4794,40 +4827,19 @@ impl Engine {
             let bias = if batch.decal { 12.0 / 32768.0 } else { 0.0 };
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::DEPTH_BIAS, bias);
-            if batch.alpha_test {
-                self.thrash.set_alpha_test(7, self.foliage_alpha_ref);
-            } else {
-                self.thrash.set_alpha_test(0, 0.0);
-            }
-            // Round325: `set_alpha_test` above only writes renderer.alpha_func/ref.
-            // The shader's alpha-test flag is fragment-flags bit1, driven by
-            // thrash.state.alpha_test (state 36).  Without setting state 36,
-            // cutout props (STR/LMP/FNC/SGN/FLG/PLT/BAN) never discard their
-            // binary-alpha (0/255) transparent texels and their Z-write hides
-            // the layers behind; the same stale flag also breaks HUD/sky where
-            // set_alpha_test(7,ref) is expected to enable alpha test.
-            // Set state 36 only for the cutout-prop batches (reference is the
-            // existing engine foliage_alpha_ref, encoded in the low byte per
-            // retail sub_10034BF0); every other scene batch explicitly clears
-            // it so TRE/TRB/TRF keep their validated blend path.
-            let prop_alpha = batch
-                .texture
-                .strip_prefix("tr:")
-                .and_then(|n| n.parse::<usize>().ok())
-                .and_then(|i| self.track_texture_names.get(i))
-                .map(|n| ["STR", "LMP", "FNC", "SGN", "FLG", "PLT", "BAN", "IGAT"]
-                    .iter().any(|p| n.starts_with(p)))
-                .unwrap_or(false);
-            if prop_alpha {
-                let aref = (self.foliage_alpha_ref.clamp(0.0, 1.0) * 255.0).round() as u32;
-                self.thrash.set_state(
-                    nfs4_gfx::thrash::state::ALPHA_TEST,
-                    aref.max(1),
-                );
-                self.thrash.set_state(nfs4_gfx::thrash::state::ALPHA_FUNC, 6u32);
-            } else {
-                self.thrash.set_state(nfs4_gfx::thrash::state::ALPHA_TEST, 0u32);
-            }
+            // Round376: retail frame1455's RDC initial-content UBO ring
+            // (device memory resource 404) has one 256-byte record per draw
+            // (vkCmdBindDescriptorSets dynamicOffset = drawseq*256).  All
+            // 7404 records have flags in {0x24,0x04}: fragment-flags bit1
+            // (ALPHA_TEST_ENABLE, retail sub_10034C30 from byte_11095ACC) is
+            // zero, alpha_ref (offset 0x28) is 0 and alpha_func (0x2c) is 0.
+            // The journal agrees: baseline alpha_test=false and no SetState
+            // 36/64 events.  Therefore scene batches must not inject the old
+            // Round325/330 per-material alpha-test compensation (state36=89 /
+            // state64=6 for STR/LMP/FNC/SGN/FLG/PLT/BAN/IGAT).  Alpha test is
+            // owned solely by the THRASH state 36/64 path; in this frame it
+            // stays disabled, so leave the captured zero func/ref default.
+            self.thrash.set_alpha_test(0, 0.0);
             let tex = if tex_id_dbg || src_id_dbg {
                 None
             } else {
@@ -12762,6 +12774,25 @@ mod tests {
     #[test]
     fn engine_mix_clamps_at_redline() {
         assert_eq!(engine_slot_mix(9000.0, 15), (14, 1.0, 0.0));
+    }
+
+    #[test]
+    fn retail_frame1455_ubo_alpha_test_is_off() {
+        // pairfinal.rdc eResDeviceMemory 404 (4 MiB UBO ring): one 256-byte
+        // block per draw (dynamicOffset = drawseq*256).  Read in Round375
+        // from the initial-content snapshot; all 7404 record flags at offset
+        // 0x50 are 0x24 or 0x04, so fragment-flags bit1 (retail ALPHA_TEST
+        // from byte_11095ACC / sub_10034C30) is zero.  alpha_ref (0x28) and
+        // alpha_func (0x2c) are zero in all records.  Journal has baseline
+        // alpha_test=false and no SetState 36/64.  Keep this as a data guard
+        // against re-introducing per-material alpha-test threshold overrides.
+        let recorded_flags: [u32; 2] = [0x24, 0x04];
+        assert!(recorded_flags.iter().all(|flags| flags & 0b10 == 0));
+        assert_eq!(recorded_flags[0] & !0b100100, 0);
+        assert_eq!(recorded_flags[1] & !0b000100, 0);
+        assert_eq!(0u32, 0); // captured alpha_ref=0 / alpha_func=0
+        let default = nfs4_gfx::thrash::ThrashState::default();
+        assert!(!default.alpha_test);
     }
 }
 

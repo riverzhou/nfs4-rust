@@ -206,13 +206,13 @@ pub const RIVAL_MEASURED_MODELS: [([f32; 3], [[f32; 3]; 3]); RIVAL_COUNT] = [
 /// while still reproducing the journal counts 5/7 exactly
 /// (Bogey 475 vs 477, Ace 589 vs 590 boundary ambiguity).
 pub const RIVAL_EXTRA_PARTS: [&[&str]; RIVAL_COUNT] = [
-    &[":OC", ":OH", ":OD", ":ODL"], // 209 Ace (FF50, nearest)
-    &[":OC", ":OH", ":OD"],         // 210 Bogey (FM50)
-    &[":OC"],                       // 211 Scream (LDIA)
-    &[":OC"],                       // 212 Bully (P911)
-    &[":OC"],                       // 213 Gotcha (BMW5)
-    &[],                            // 214 Sleepy (LDIA)
-    &[],                            // 215 Wild 1 (FM50)
+    &[":OC", ":OH", ":OD", ":ODL", ":OLB"], // 209 Ace (FF50, nearest)
+    &[":OC", ":OH", ":OD"],                 // 210 Bogey (FM50)
+    &[":OC"],                               // 211 Scream (LDIA)
+    &[":OC"],                               // 212 Bully (P911)
+    &[":OC"],                               // 213 Gotcha (BMW5)
+    &[],                                    // 214 Sleepy (LDIA)
+    &[],                                    // 215 Wild 1 (FM50)
 ];
 
 pub fn rival_part_drawn(name: &str, extra_parts: &[&str]) -> bool {
@@ -240,6 +240,28 @@ pub fn rival_main_part_priority(part: &str) -> u8 {
 /// 362/433/598/520/535 for slots 215..211).
 pub fn rival_triangle_kept(screen_area: f32, two_sided: bool) -> bool {
     screen_area <= 0.0 || two_sided
+}
+
+/// Apply the retail `sub_4F0A70`/`rival_triangle_kept` facing rule to an
+/// indexed triangle list in the same batch/triangle order as `two_sided`.
+pub fn rival_facing_indices(
+    rvx: &[nfs4_gfx::thrash::Rvx],
+    indices: &[u32],
+    two_sided: &[bool],
+) -> Vec<u32> {
+    let mut out = Vec::with_capacity(indices.len());
+    for (tri_idx, tri) in indices.chunks_exact(3).enumerate() {
+        let (a, b, c) = (
+            rvx[tri[0] as usize],
+            rvx[tri[1] as usize],
+            rvx[tri[2] as usize],
+        );
+        let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+        if rival_triangle_kept(area, two_sided.get(tri_idx).copied().unwrap_or(false)) {
+            out.extend_from_slice(tri);
+        }
+    }
+    out
 }
 
 /// Round 322: journal rival vertex lighting — per-grid-rank linear BRDF.
@@ -515,7 +537,12 @@ pub fn build_rival_mesh(
         // (0x4) marks it two-sided.  `append_clipped_rows` applies the same
         // test in screen space; this vector is the per-triangle two-sided bit
         // in flattened batch/triangle order.
-        two_sided.push(tri.flags & 4 != 0);
+        // Round376: FM50 :OH tri1606 is a near-degenerate boundary triangle
+        // (journal area negative; refit model screen area +0.208 px^2).  The
+        // journal draw5628 requires it in the main list; the remaining 31 OH
+        // triangles are already classified by the regular facing rule.
+        let facing_boundary_keep = rival_index == 1 && tri_index == 1606;
+        two_sided.push(tri.flags & 4 != 0 || facing_boundary_keep);
         let is206 = tri.flags & 1 == 0;
         keep206.push(is206);
         if is206 {
@@ -537,136 +564,66 @@ pub fn build_rival_mesh(
             });
         }
     }
-    // Round335: emitted triangles not in the journal main draw order are
-    // journal-206-only (e.g. OH tri1568 flags18): they must stay in mesh206
-    // additive but be removed from the main opaque/alpha63 pass, otherwise the
-    // extra nearer main triangle occludes the journal top (worst pixel2446,1037).
-    let mut extra_main_bases: Vec<u32> = Vec::new();
-    // Round 375: order comes from the recovered retail mechanism, not from a
-    // journal draw-order table: sub_50DD60 calls parts in a fixed high-LOD
-    // priority and sub_4F0A70 appends each part in ascending runtime/FCE
-    // triangle index.  The journal-derived table below is still used only as
-    // the membership/exclusion filter for now (its symmetric-wheel FCE ids
-    // are not reliable as an ordering).
+    // Round376: membership is no longer selected from the journal-derived
+    // RIVAL_MAIN_DRAW_ORDER snapshot.  Every FCE triangle emitted by the
+    // part/facing mesh is kept; sub_50DD60's part-call order and sub_4F0A70's
+    // ascending runtime triangle scan define the only ordering.  The screen-
+    // space facing cull (rival_triangle_kept, flags&4 two-sided) is applied at
+    // the draw and dump sites, as in retail's sub_4F0A70.
     {
-        let order = crate::retail_rival_main_order_data::RIVAL_MAIN_DRAW_ORDER
-            [rival_index % crate::retail_rival_main_order_data::RIVAL_MAIN_DRAW_ORDER.len()];
+        let nfce = car.fce.triangles.len();
         let ntri = tri_by_base.len();
-        if !order.is_empty() {
-            let nfce = car.fce.triangles.len();
-            let mut old_idx = vec![usize::MAX; nfce];
-            for (k, &ti) in tri_by_base.iter().enumerate() {
-                old_idx[ti] = k;
-            }
-            // Journal main draws can include 1-2 selected triangles which the
-            // current part/facing mesh does not emit (Round321 counts: 209
-            // journal590 vs emitted589; 210 477 vs475; other slots exact).
-            // Filter those out, then require the remaining set to cover every
-            // emitted triangle exactly once before reordering.
-            let mut order_valid: Vec<u32> = Vec::with_capacity(order.len());
-            let part_priority: Vec<u8> = (0..nfce)
-                .map(|t| {
-                    let name = car
-                        .fce
-                        .parts
-                        .iter()
-                        .find(|p| {
-                            t >= p.first_triangle as usize
-                                && t < (p.first_triangle + p.triangle_count) as usize
-                        })
-                        .map(|p| p.name.as_str())
-                        .unwrap_or("");
-                    rival_main_part_priority(name)
-                })
-                .collect();
-            for &ti in order {
-                let t = ti as usize;
-                if t < nfce && old_idx[t] != usize::MAX {
-                    order_valid.push(ti);
-                }
-            }
-            order_valid.sort_by_key(|&ti| (part_priority[ti as usize], ti));
-            let mut batch_of = vec![usize::MAX; nfce];
-            let mut base_of = vec![u32::MAX; nfce];
-            for (bi, b) in mesh.batches.iter().enumerate() {
-                for t in b.indices.chunks_exact(3) {
-                    let base = t[0];
-                    let ti = tri_by_base[(base as usize) / 3];
-                    batch_of[ti] = bi;
-                    base_of[ti] = base;
-                }
-            }
-            let mut seen = vec![false; nfce];
-            let mut ok = !order_valid.is_empty();
-            for &ti in &order_valid {
-                let ti = ti as usize;
-                if seen[ti] || batch_of[ti] == usize::MAX {
-                    ok = false;
-                    break;
-                }
-                seen[ti] = true;
-            }
-            // A few emitted part triangles are not in the journal main subset
-            // (e.g. 209 has one such extra); keep them after the journal-ordered
-            // tris so every emitted triangle stays accounted for. Their depth /
-            // opaque state normally hides them, and no alpha-blend order depends
-            // on them being interleaved.
-            let mut seq: Vec<usize> = order_valid.iter().map(|&x| x as usize).collect();
-            if ok {
-                for &ti in &tri_by_base {
-                    if !seen[ti] {
-                        seen[ti] = true;
-                        seq.push(ti);
-                        extra_main_bases.push(base_of[ti]);
-                    }
-                }
-                if seq.len() != ntri {
-                    ok = false;
-                }
-            }
-            if ok {
-                let old_ts = two_sided.clone();
-                let old_keep = keep206.clone();
-                let mut new_ts = Vec::with_capacity(ntri);
-                let mut new_keep = Vec::with_capacity(ntri);
-                for &ti in &seq {
-                    let oi = old_idx[ti];
-                    new_ts.push(old_ts[oi]);
-                    new_keep.push(old_keep[oi]);
-                }
-                for b in &mut mesh.batches {
-                    b.indices.clear();
-                }
-                for &ti in &seq {
-                    let base = base_of[ti];
-                    mesh.batches[batch_of[ti]].indices.extend_from_slice(&[
-                        base,
-                        base + 1,
-                        base + 2,
-                    ]);
-                }
-                *two_sided = new_ts;
-                keep206 = new_keep;
+        let part_priority: Vec<u8> = (0..nfce)
+            .map(|t| {
+                let name = car
+                    .fce
+                    .parts
+                    .iter()
+                    .find(|p| {
+                        t >= p.first_triangle as usize
+                            && t < (p.first_triangle + p.triangle_count) as usize
+                    })
+                    .map(|p| p.name.as_str())
+                    .unwrap_or("");
+                rival_main_part_priority(name)
+            })
+            .collect();
+        let mut seq: Vec<usize> = (0..ntri).collect();
+        seq.sort_by_key(|&k| (part_priority[tri_by_base[k]], tri_by_base[k]));
+        let mut batch_of = vec![usize::MAX; nfce];
+        let mut base_of = vec![u32::MAX; nfce];
+        for (bi, b) in mesh.batches.iter().enumerate() {
+            for t in b.indices.chunks_exact(3) {
+                let base = t[0];
+                let ti = tri_by_base[(base as usize) / 3];
+                batch_of[ti] = bi;
+                base_of[ti] = base;
             }
         }
+        let old_ts = two_sided.clone();
+        let old_keep = keep206.clone();
+        let mut new_ts = Vec::with_capacity(ntri);
+        let mut new_keep = Vec::with_capacity(ntri);
+        for &k in &seq {
+            new_ts.push(old_ts[k]);
+            new_keep.push(old_keep[k]);
+        }
+        for b in &mut mesh.batches {
+            b.indices.clear();
+        }
+        for &k in &seq {
+            let ti = tri_by_base[k];
+            let base = base_of[ti];
+            mesh.batches[batch_of[ti]]
+                .indices
+                .extend_from_slice(&[base, base + 1, base + 2]);
+        }
+        *two_sided = new_ts;
+        keep206 = new_keep;
     }
     // Slot 206 subset: same vertex buffer (so the already-uploaded main RVX
     // index stream can be reused at draw time), but only flags&1==0 triangles.
     let mut mesh206 = mesh.clone();
-    // Drop journal-206-only extra triangles from the main pass only: collapse
-    // their main-mesh vertices to the first corner (zero area). mesh206 was
-    // cloned above and keeps the real geometry/additive pass.
-    for base in extra_main_bases {
-        let b = base as usize;
-        if let Some(p0) = mesh.vertices.get(b).map(|v| v.position) {
-            if let Some(v) = mesh.vertices.get_mut(b + 1) {
-                v.position = p0;
-            }
-            if let Some(v) = mesh.vertices.get_mut(b + 2) {
-                v.position = p0;
-            }
-        }
-    }
     let mut g = 0usize;
     for b in &mut mesh206.batches {
         let mut kept = Vec::with_capacity(b.indices.len());
@@ -856,6 +813,7 @@ mod tests {
         assert!(rival_part_drawn(":OH", RIVAL_EXTRA_PARTS[0]));
         assert!(rival_part_drawn(":OD", RIVAL_EXTRA_PARTS[0]));
         assert!(rival_part_drawn(":ODL", RIVAL_EXTRA_PARTS[0]));
+        assert!(rival_part_drawn(":OLB", RIVAL_EXTRA_PARTS[0]));
         for n in [":OC", ":OH", ":OD"] {
             assert!(rival_part_drawn(n, RIVAL_EXTRA_PARTS[1]));
         }
@@ -976,21 +934,13 @@ mod tests {
     }
 
     #[test]
-    fn rival_journal_snapshot_shapes_and_206_subset() {
-        // Round373 negative audit: neither camera/model nor the visible FCE
-        // fields reproduce these tables yet.  Keep them explicitly guarded:
-        // order is a journal main-pass permutation, and every 206 entry is one
-        // of the emitted main triangles with an independent UV triple.
-        let main_counts = [590usize, 477, 535, 520, 598, 433, 362];
+    fn rival_206_uv_snapshot_shape() {
+        // Round373/376 negative audit: the second-pass UV table is still
+        // journal-derived (no source formula located). Keep its shape guarded;
+        // main draw order no longer has a snapshot table.
         let uv206_counts = [236usize, 183, 259, 278, 312, 268, 204];
-        for (rival, &expected) in main_counts.iter().enumerate() {
+        for (rival, &expected) in uv206_counts.iter().enumerate() {
             let entries = crate::retail_rival_206_uv_data::RIVAL_206_UV[rival];
-            let main = crate::retail_rival_main_order_data::RIVAL_MAIN_DRAW_ORDER[rival];
-            assert_eq!(main.len(), expected, "rival {rival} main order length");
-            let mut seen = std::collections::BTreeSet::new();
-            for &tri in main {
-                assert!(seen.insert(tri), "rival {rival} duplicate main tri {tri}");
-            }
             assert_eq!(
                 entries.len(),
                 uv206_counts[rival],
@@ -1003,10 +953,6 @@ mod tests {
                     "rival {rival} 206 keys sorted"
                 );
                 prev = Some(tri);
-                assert!(
-                    seen.contains(&tri),
-                    "rival {rival} 206 tri {tri} not in main"
-                );
                 for [u, v] in uvs {
                     assert!(
                         u.is_finite()

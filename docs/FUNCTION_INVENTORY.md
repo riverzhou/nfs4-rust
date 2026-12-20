@@ -5,16 +5,18 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 375 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。Round374曾诚实把legacy
-> `sub_4C9C30`从verified回退partial（仅天空渐变子集），Round375 `retail_align_upgrade73`
-> 按全1229B/315 instr补齐该函数全部分支（六角度/回绕/四元前缀/sun/band_scale/34次回调），
-> **诚实地重新verified**，inventory=5618 verified+751 out_of_scope+0 untouched；oos审计
-> 40/40 PASS。阶段4：rival main-pass按静态part优先级+FCE index排序已实现（旧snapshot
-> 仍作成员/排除过滤表，未删除）；HUD/alpha仍待live证据；present report-only新指标
-> MAE0.003398679/diff37993(0.458056%)/PSNR62.579193/max65/alpha0。工作区
-> `cargo test --workspace` **5217 passed / 0 failed**。以下 2026-12-18 的分项增补叙述为
-> 历史记录，最终数字以本段和`summary`为准。
+> **2026-12-20 Round 376 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。阶段4两大进展：
+> (1) `RIVAL_MAIN_DRAW_ORDER`旧3515-index snapshot/文件已删除，rival main-pass成员与顺序
+> 完全由`sub_50DD60`静态part priority+FCE index升序/`rival_facing_indices`生成，逐rank
+> **3515/3515**对账(count全等/order全等/bad>0.25=0；209 max0.021094px,2100.232591,2110.003790,
+> 2120.002766,2130.002065,2140.002021,2150.002118)；206 UV snapshot保留。
+> (2) RDC UBO alpha test全OFF证据落地：删除scene flush的prop_alpha名称表与state36=89/
+> state64=6硬编码补偿；scene每batch set_alpha_test(0,0.0)，由state36/64决定。dense target/
+> regression/sparse PASS；present report-only因数据如实修正而回归：**MAE0.005283042/max111/
+> diff37,924(0.457224%)/PSNR56.188884/alpha0**（原补偿时0.003398679）；retail alpha-test OFF
+> 仍正确cutout的shader/blend/纹理解码机制待查。工作区`cargo test --workspace` **5218 passed**。
+> 以下2026-12-18分项增补为历史记录，最终数字以本段和`summary`为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

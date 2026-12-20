@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 572 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。Raw→R570 drawquad crossmatch:GRD1 accepted47/47,TRE2 12/12,SNGP2/2,tick450 worlddraw args+descflags4/68,state2=0→driver收到。GRB1 front265/279+or100/15未direct可能其它route;FNC1 38/38;back/common0。Residual GRD1/TRE/SNGP不能是pre-draw丢失/state2；drop在drawquad entry之后需R573 tick451 drawquad+VB capture。workspace5251/freshgates/formula271。
+>
 > **2026-12-20 Round 571 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。R570 state2=0全部1716 tick450 drawquad,全run state2 events0→driver CPU winding cull排除;world1694/descriptor5794 args match。R571 tick451 raw434690捕获101/52/2155/4062 accepted1628 exact匹配formula同tick450,residual44仍accepted→非tick错配。Next trace residual44 inR570 drawquad args/descriptor route还是post434690丢。workspace5251/freshgates PASS/formula271。
 >
 > **2026-12-20 Round 569 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。Residual58对full oracle all9 pipelines S400/S1000 overlap全0→非routing,oracle final不含。after434690最重要候选driver drawquad CPU state2 winding cull;GRD1/TRE/SNGP normal drawquad state2待p1实测;descriptor flags route无丢;unordered reversed交集0。workspace5251/freshgates PASS/formula271。

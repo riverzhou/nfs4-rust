@@ -97,10 +97,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，5617 个 `verified`，1 个 `untouched`；很多 category 仍是
+  `out_of_scope`，5618 个 `verified`，0 个 `untouched`；很多 category 仍是
   unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **5617** 个
-  verified 函数 + **1 条纯 partial** 记录（sub_4C9C30）；1 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **5618** 个
+  verified 函数 + **0 条纯 partial** 记录；0 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”；partial 不计入 verified。
 - 任务顺序：
   1. 先把全量函数分成 lib/thunk（不作游戏对齐）、有明确语义、候选待读三档；
@@ -353,10 +353,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5617 verified /
-   1 untouched / 751 out_of_scope**；Round 374诚实审计发现legacy sub_4C9C30仅天空渐变子集
-   有实现/测试，已从verified恢复partial；Round373的upgrade72两条sub_470590/fptc保留verified；
-   oos审计508lib-only+237thunk-only+6both通过；阶段4 HUD/rival快照仍partial，残余present无新可证错误）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
+   0 untouched / 751 out_of_scope**；Round 374诚实回退sub_4C9C30后，Round375 upgrade73补齐其全1229B/
+   315 instr分支并诚实重新verified；upgrade72的sub_470590/fptc保留verified；oos审计40/40通过；
+   阶段4 rival main-order已按静态优先级+FCE排序，仍保留成员snapshot；HUD/alpha待live证据）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -385,7 +385,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    继续对齐天空几何/相机/倒计时/HUD 的剩余算法。
 8. **P3-policy**：已加入 `scripts/check_alignment_policy.py`（检查五阶段文本、
    verified 行必须有数值证据、不得引用 MAE/SSIM/参考图/截图，并核对 inventory
-   与台账 status 一致）；当前通过（5617 verified / 1 untouched / 751 out_of_scope）。
+   与台账 status 一致）；当前通过（5618 verified / 0 untouched / 751 out_of_scope）。
 9. **P4-engine**：Round 307 主点 → … → Round316 marking闭式 → Round317全帧口径/颜色 → **Round318 actual scene/sky/HUD/顶点色**：
    - **actual scene draw-set**：旧`dist<200 && is_backdrop`无journal依据，actual跳过11个TRB batches(8.3..153m)；删后TRB1..4恢复（top数104/92/88/84），
      actual scene vs journal **both25401/eonly0/jonly0/neither7239 agreement1.0**，z mean1.186893e-6/max.0034456，rhw1.485e-6/.004307；
@@ -651,6 +651,14 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 375 本轮增量（2026-12-20）
+
+- **阶段2：sub_4C9C30全函数补齐，诚实恢复verified**：upgrade73按0x4C9C30..0x4CA0FD全1229B/315 instr建模：六角度sin/cos、倒数/夹取/零默认/两重回绕、flt_7C859C/A0、四元前缀、sub_546CB0/sub_547270→light.sun_x/y/z、16.16 palette渐变、dword_7C84A0/7C8B64、dword_7C8ADC/v12/max→flt_7C8B20、dword_7C8B64=0xFFA0A0C8、sub_4F7340 **1+16+17=34次**回调顺序与EAX16；未初始化v12[16]显式作为输入避免把栈垃圾定值。4新tests（pairfinal palette/ring/sun、branch gates/defaults/wrap、band_scale/f7340 seq、sun axes）; 行替换为verified。inventory **5618 verified /0 untouched /751 out_of_scope**，purepartial0；oos审计40/40 PASS。
+- **阶段4 rival main order通用排序落地**：p4-next在`retail_runtime_layers.rs`新增`rival_main_part_priority()`按sub_50DD60高LOD part顺序OC→ODL→OD→OH→OLM→ORM→OS→HB→OT→OL→ORB→OLB→HLFW→HRFW→HLRW→HRRW→HRMW→HLMW；`build_rival_mesh`的`order_valid`改按`(part priority, FCE index)`排序，不再用旧journal数组顺序；新测试`rival_main_order_is_static_part_priority_then_fce_index`，runtime_layers 8 passed。旧`RIVAL_MAIN_DRAW_ORDER`仍用于成员/排除过滤，未删除（209/210/211重复/缺失FCE映射/OH ties待消歧）；206 UV snapshot保留。fresh dense target/regression PASS、sparse22/22、全部采样pair_bad0；dense z/rhw不变。
+- **阶段4 p4-sky RDC UBO直接证据**：解压pairfinal.rdc从Internal::Initial Contents找到3个eResDeviceMemory；resource404 4MB是UBO ring，按XML vkCmdBindDescriptorSets pDynamicOffsets每draw offset=drawseq*256，定位7404条256B record；布局0x28 alpha_ref/0x2C alpha_func/0x50 flags与engine renderer push constants一致。**全部7404 records flags仅0x24×6758/0x04×646，bit1(ALPHA_TEST_ENABLE)=0恒为0；全部alpha_ref=0/alpha_func=0**；FNC1 draw1666/1661/1658/1654与IGAT draw1642/1645 flags0x24/ref0/func0。结合journal无SetState36/64与反编译唯一入口→**frame1455 alpha test明确OFF，没有可恢复的FNC1/IGAT阈值；engine prop_alpha state36=89/state64=6是无capture证据的补偿**（本轮未改，下轮据数据证据决定移除/替换并验证）；仍缺当前帧driver .data写回值、RDC UBO是capture-start snapshot且journal当帧无alpha state。
+- **阶段1 live HUD定位进展**：纠正R374误判：旧pairfinal 0x1003fc00..1004d180是full.bin文件偏移非VA；file offset→VA0x1e71fc00(range0x1e670000..0x20670000)。用旧stream16B Rvx pattern `00000000000090428000803700ff7f3f`在fresh进程Frida enumerate rw ranges+Memory.scanSync成功动态定位（run1 pid12904 match4 in0x1b8c0000；watch pid13756 match4 in0x198e...；最后run match15 in0x180b...），ASLR/heap每run变。在最后run armed0x180bcbe8页MemoryAccessMonitor 2s抓到23 access(46 msg)：22 read from D3D12Core.dll@+0x6b701148 addr0x180bc86c、1 read ntdll；write0（页粒度被driver读先占，未捕获target写EIP）。monitor/rearm可用；下一步运行中scan一出现就arm抢首次写、或安装cdb硬件watch、或hook vulkana _THRASH_drawtristrip@8取caller/bt。
+- **阶段3**：policy通过（5618 verified）；无参考图/MAE/SSIM调参。**阶段4最终门禁/present**：`cargo test --workspace` **5217 passed**；clippy rc0；sparse22/22 PASS；dense target/regression PASS；26 unittest OK；racer69 OK；memory replay5/5 0差。present target PASS后report-only新指标：engine PNG SHA `33c760860fd36a99cd9e1e13e0692df266d6b49512ad27bca7e47c2b30a56a38`；**MAE0.003398679/max65/diff37,993(0.458056%)/PSNR62.579193dB/alpha0**（R372 0.003405752/38031）。仅report-only记录。阶段4仍partial，阶段5关闭。
 
 ### Round 374 本轮增量（2026-12-20）
 
@@ -1182,7 +1190,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 374 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND374.md](HANDOFF_2026-12-20_ROUND374.md)；
+Round 375 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND375.md](HANDOFF_2026-12-20_ROUND375.md)；
+Round 374 见 [HANDOFF_2026-12-20_ROUND374.md](HANDOFF_2026-12-20_ROUND374.md)；
 Round 373 见 [HANDOFF_2026-12-20_ROUND373.md](HANDOFF_2026-12-20_ROUND373.md)；
 Round 372 见 [HANDOFF_2026-12-20_ROUND372.md](HANDOFF_2026-12-20_ROUND372.md)；
 Round 371 见 [HANDOFF_2026-12-20_ROUND371.md](HANDOFF_2026-12-20_ROUND371.md)；

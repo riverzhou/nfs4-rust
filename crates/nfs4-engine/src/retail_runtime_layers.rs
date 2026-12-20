@@ -219,6 +219,21 @@ pub fn rival_part_drawn(name: &str, extra_parts: &[&str]) -> bool {
     name.starts_with(":H") || name == ":OLM" || name == ":ORM" || extra_parts.contains(&name)
 }
 
+/// Round 375: static main-pass part priority recovered from `sub_50DD60`
+/// (v63=0 high-LOD call order).  `sub_4F0A70` appends each part's runtime
+/// triangles in ascending FCE index order, so no per-triangle draw-order
+/// formula is needed.  Unknown parts sort last.
+pub fn rival_main_part_priority(part: &str) -> u8 {
+    const ORDER: [&str; 18] = [
+        ":OC", ":ODL", ":OD", ":OH", ":OLM", ":ORM", ":OS", ":HB", ":OT", ":OL", ":ORB", ":OLB",
+        ":HLFW", ":HRFW", ":HLRW", ":HRRW", ":HRMW", ":HLMW",
+    ];
+    ORDER
+        .iter()
+        .position(|&name| name == part)
+        .map_or(u8::MAX, |i| i as u8)
+}
+
 /// Round 312 facing cull: screen-space signed area > 0 is camera-facing and is
 /// culled unless FCE flags bit 2 (0x4) marks the triangle two-sided.  The
 /// journal keeps `area <= 0 || two_sided` (verified against journal counts:
@@ -527,13 +542,12 @@ pub fn build_rival_mesh(
     // additive but be removed from the main opaque/alpha63 pass, otherwise the
     // extra nearer main triangle occludes the journal top (worst pixel2446,1037).
     let mut extra_main_bases: Vec<u32> = Vec::new();
-    // Round 325: journal rival main draws are NOT in FCE triangle-index order
-    // (e.g. draw6504 alpha63 FCE374 is drawn at journal rank351, after its
-    // background opaque FCE675 draw6199 at rank50).  The old engine loop drew
-    // in FCE order, so an alpha63 triangle could blend against the not-yet-
-    // drawn destination instead of the opaque rival behind it.  Reorder every
-    // main batch to the journal draw order (the exact journal->FCE assignment
-    // table below), and reorder the matching two_sided/keep206 side arrays.
+    // Round 375: order comes from the recovered retail mechanism, not from a
+    // journal draw-order table: sub_50DD60 calls parts in a fixed high-LOD
+    // priority and sub_4F0A70 appends each part in ascending runtime/FCE
+    // triangle index.  The journal-derived table below is still used only as
+    // the membership/exclusion filter for now (its symmetric-wheel FCE ids
+    // are not reliable as an ordering).
     {
         let order = crate::retail_rival_main_order_data::RIVAL_MAIN_DRAW_ORDER
             [rival_index % crate::retail_rival_main_order_data::RIVAL_MAIN_DRAW_ORDER.len()];
@@ -550,12 +564,28 @@ pub fn build_rival_mesh(
             // Filter those out, then require the remaining set to cover every
             // emitted triangle exactly once before reordering.
             let mut order_valid: Vec<u32> = Vec::with_capacity(order.len());
+            let part_priority: Vec<u8> = (0..nfce)
+                .map(|t| {
+                    let name = car
+                        .fce
+                        .parts
+                        .iter()
+                        .find(|p| {
+                            t >= p.first_triangle as usize
+                                && t < (p.first_triangle + p.triangle_count) as usize
+                        })
+                        .map(|p| p.name.as_str())
+                        .unwrap_or("");
+                    rival_main_part_priority(name)
+                })
+                .collect();
             for &ti in order {
                 let t = ti as usize;
                 if t < nfce && old_idx[t] != usize::MAX {
                     order_valid.push(ti);
                 }
             }
+            order_valid.sort_by_key(|&ti| (part_priority[ti as usize], ti));
             let mut batch_of = vec![usize::MAX; nfce];
             let mut base_of = vec![u32::MAX; nfce];
             for (bi, b) in mesh.batches.iter().enumerate() {
@@ -877,6 +907,25 @@ mod tests {
         // FCE two-sided marker is bit 2 (0x4).
         assert_eq!(32772u32 & 4 != 0, true);
         assert_eq!(1u32 & 4 != 0, false);
+    }
+
+    #[test]
+    fn rival_main_order_is_static_part_priority_then_fce_index() {
+        // Round 374 static decompile: sub_50DD60 high-LOD calls + sub_4F0A70
+        // ascending runtime triangle scan.  Unknown part names fall last.
+        let order = [
+            ":OC", ":ODL", ":OD", ":OH", ":OLM", ":ORM", ":OS", ":HB", ":OT", ":OL", ":ORB",
+            ":OLB", ":HLFW", ":HRFW", ":HLRW", ":HRRW", ":HRMW", ":HLMW",
+        ];
+        for (i, part) in order.iter().enumerate() {
+            assert_eq!(rival_main_part_priority(part), i as u8, "{part}");
+        }
+        assert_eq!(rival_main_part_priority(":UNKNOWN"), u8::MAX);
+        assert!(rival_main_part_priority(":OC") < rival_main_part_priority(":HB"));
+        assert!(rival_main_part_priority(":HB") < rival_main_part_priority(":HLFW"));
+        assert!(rival_main_part_priority(":HLFW") < rival_main_part_priority(":HRFW"));
+        assert!(rival_main_part_priority(":HRFW") < rival_main_part_priority(":HLRW"));
+        assert!(rival_main_part_priority(":HLRW") < rival_main_part_priority(":HRRW"));
     }
 
     #[test]

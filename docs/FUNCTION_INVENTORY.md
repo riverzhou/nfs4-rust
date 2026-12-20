@@ -5,17 +5,16 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 374 最新计数**：`status.verified = 5617`、`untouched = 1`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **1**。Round373曾把最后2条untouched
-> (sub_470590/fptc)补齐到5618/0，但Round374诚实审计发现legacy `sub_4C9C30`的verified行
-> 仅覆盖天空渐变子集（palette 17色），其余fog/光角度/`light.sun_x/y/z`/band_scale/17次回调
-> 等分支未移植/未测；已将`sub_4C9C30`恢复为partial。**台账真实状态=5617 verified +
-> 751 out_of_scope + 1 partial(即inventory untouched1)**，不overclaim。751全量审计40/40 PASS。
-> 阶段4：HUD静态反查结论仍需live retail watchpoint；rival静态定位main-pass生成机制
-> (50DD60 part硬编码顺序→4F0A70 FCE升序 append)，旧snapshot slot209轮组段有24/142错误映射，
-> 下轮按静态规则重建main order；206 UV来源仍UNKNOWN。工作区`cargo test --workspace`
-> **5212 passed / 0 failed**（本轮无Rust改动）。以下 2026-12-18 的分项增补叙述为历史记录，
-> 最终数字以本段和`summary`为准。
+> **2026-12-20 Round 375 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。Round374曾诚实把legacy
+> `sub_4C9C30`从verified回退partial（仅天空渐变子集），Round375 `retail_align_upgrade73`
+> 按全1229B/315 instr补齐该函数全部分支（六角度/回绕/四元前缀/sun/band_scale/34次回调），
+> **诚实地重新verified**，inventory=5618 verified+751 out_of_scope+0 untouched；oos审计
+> 40/40 PASS。阶段4：rival main-pass按静态part优先级+FCE index排序已实现（旧snapshot
+> 仍作成员/排除过滤表，未删除）；HUD/alpha仍待live证据；present report-only新指标
+> MAE0.003398679/diff37993(0.458056%)/PSNR62.579193/max65/alpha0。工作区
+> `cargo test --workspace` **5217 passed / 0 failed**。以下 2026-12-18 的分项增补叙述为
+> 历史记录，最终数字以本段和`summary`为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、
@@ -70,8 +69,8 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
 | 有字符串引用的函数 | 699 |
 | 旧分类 `unknown` | **4946**（非 lib/thunk 仍 **4240**） |
 | 旧分类 renderer / audio / car / engine / track / files / ui | 680 / 298 / 274 / 105 / 33 / 22 / 11 |
-| status verified（台账已对齐） | **5617** |
-| status untouched | 1 |
+| status verified（台账已对齐） | **5618** |
+| status untouched | 0 |
 
 ## 意义与下一步
 

@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 527 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。撤回HUD-only：strict v6d P327 residual world-projected/road-sector-like3131/3373=92.82%（v4only54+engonly3077）；compact HUD-like仅242/3373=7.18%（v4only10+engineonly232）。v4only road draws214/216/217/218/221/234/235/426/430；compact433/437/442/457/462。engineonly clipped691/wide2328/large-other58unknown/HUD232。数值gate保持P328numericPASS/P327matched6491;需road/sector engine对照。默认mirroroff/workspace5241。workspace旧gates/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 527 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。撤回HUD-only：strict v6d P327 residual world-projected/road-sector-like3131/3373=92.82%（v4only54+engonly3077）；compact HUD-like仅242/3373=7.18%（v4only10+engineonly232）。v4only road draws214/216/217/218/221/234/235/426/430；compact433/437/442/457/462。engineonly clipped691/wide2328/large-other58unknown/HUD232。数值gate保持P328numericPASS/P327matched6491;需road/sector engine对照。默认mirroroff/workspace5241。workspace旧gates/formula271。以下2026-12-18历史增补，最终以本段和summary为准。 **p4-hud补正：trace tid即texture ID；engineonly3281/3309=99.15%属id25..153 track textures，仅28tri aux未知；v4only64中50 road/sector+4 unknown+10 vehicle aux→HUD text残差=0；旧“HUD snapshot surplus”完全撤回，主残差为track/world scene几何。**
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

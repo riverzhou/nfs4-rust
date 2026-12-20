@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 584 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。最终默认fresh sparse22/dense target PASS沿用。Residual23 source_kind:TRE2 7 generated TRE split cards;TRF2 2 object billboard;SNGP2/STR3 2 nonunique raw polygon not yet parent;rival10。需扩展StaticFrdPolyDebug/TRE provenance;无retail proof不调split。workspace5251/freshgates/默认mirrorON/formula271。
+>
 > **2026-12-20 Round 583 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。修复后fresh default-on mirrorON dense target/sparse22/22 PASS；best residual23全non-static: TRE2 7 generated TRE split foliage,SNGP2/STR3 2 nonunique4 raw triangle/repeated,T RF2 2 object billboard,rival10。不再动static exact；next their generator rules。workspace5251/freshgates/默认mirrorON/formula271。
 >
 > **2026-12-20 Round 582 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。修horizon/static exact interaction bug（union cull set，不恢复BackCull vertices）。best debug D+window+union+object+layer exact extra58→23(−35),m6543/v12;true default extra1868→1833;residual23 TRE27,SNGP2,TRF2 2,STR32,rival10。workspace **5251passed** after fix;fresh dense/sparse需重验(pending)。默认3 filters+mirrorON;formula271。

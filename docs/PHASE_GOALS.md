@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round425 pure Rust clipper30calls106verts全字段exact；**Round426 builder→queue规格+128 exact验证向量整理；attrs/palette/spec/UV可纯Rust生成，尚缺pose/focal→unclipped queue顶点的x87 FPCW027F builder纯Rust公式→未改engine**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round425 pureRust clipper30calls106verts exact；**Round428 pureRust projection a4→out1/out2全部17/17 x/y/z/rhw exact；queue attrs可纯Rust；仅剩pose/focal→a6/a5 world arrays的x87 builder纯公式未port→未接engine**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2131,3 +2131,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 426 本轮增量（2026-12-20）
 
 离线无新抓帧/无源码改动。p4-hud整理builder→queue规格+128 exact vectors：upper/lower各16rec，stride0xC0 ptr0x2acce80+i*0xc0；+08/0c/10/14→v0..v3=+0x40+32k；vertex[x,y,zraw v15,rhw,color,spec,u,v]。Upper order v0=out1[i]bottom(y147),v1=out2[i]top(y−168),v2=out2[i+1]top,v3=out1[i+1]bottom；spec[0,8,8,0],UV(0,0)(1,0)(1,1)(0,1)，top color ffa0a0c8，bottom color序列[...]；lower order v0=out2[i]top,v1=out2[i+1]top,v2=out1[i+1]bottom(y528),v3=out1[i]bottom；spec0,colorff667573,UV同。Pose/constants live context/FPCW027F/projection−325.91259765625,cx1812.5,cy104;const7C84AC−1200,B0 2500,B4 1200,5995A3.5,5995A7 6.28318,5995AB.0625,5995BB8,5995BF/5C3 16,7C8518 1200,7C857C.22,5BA2D8..E0[0,1,0],5BA2E4..EC[0,0,1],7C54A8..B0 0;a4 builder x87 FPCW027F。p4-next：quantized attributes可纯Rust生；真正缺的是真实pose/focal→unclipped queue顶点x/y/rhw的精确builder公式（sub4CB1B0/sub4CA730），闭式仅.0005px不能raw exact；不能拿固定中间records冒充formula→未改engine。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round426/p4_hud/REPORT.md,builder_spec.json,queue_records_vectors.json;p4_rival/REPORT.md。
+
+
+### Round 428 本轮增量（2026-12-20）
+
+离线无新抓帧/无源码改动。p4-next/p4-hud修正projection纯Rust：R427 1ULP差因过早cast F*rhw。正确：v13/v14/v15分别dot double left-assoc RIGHT/UP/FWD;rhw=f32(1.0f64/v15 as f64);x=f32((F as f64)*(rhw as f64)*(v13 as f64)+(CX as f64));y同CY;z=v15;F−325.91259765625,CX1812.5,CY104；中间不先round f32只最终写输出cast。独立`projection_port.rs`:a6_world→out1、a5_world→out2 x/y/z/rhw全17/17 bits exact,0bad（之前错比R411默认FPCW旧out）。当前三段：pose/focal→a6/a5 world arrays纯Rust仍缺（sub4CB1B0/sub4CA730 x87 FPCW027F）；world→out1/out2纯Rust exact；queue attrs/palette/spec/UV可纯Rust；R425纯Rustclipper30calls106verts全字段exact。未用固定oracle嵌engine，mirror sky未接总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round428/p4_rival/REPORT.md,projection_port.rs;p4_hud/REPORT.md,projection_exact.json。

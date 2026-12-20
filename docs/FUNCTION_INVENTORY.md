@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 427 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动离线。pure builder仍差1–3ULP：world arrays线性a6[0]=[-3214.2273,-8.642099,-2394.4797] bitsc548e3a3/c10a460a/c515a7ad;step[276.2815,0,381.75146]bits438a2408/0/43bee030;sub4CA930 prev+step double→f32。exact world arrays经纯sub4CA9F0:out1 x15/17,y12/17,rhw12/17(max1/1/2ULP),out2 x15/17,y4/17,rhw13/17(max1/3/2ULP);projection x87顺序未全复刻;pose/focal→world seed/step未完成;lower world未推导。p4-next queue attrs可纯Rust;缺pose/focal→a4公式;未接engine。总formula237;5237 passed;present基线0.005283042;阶段4仍partial。
+> **2026-12-20 Round 428 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动离线。**sub4CA9F0纯Rust projection exact**：先前1ULP因过早cast F*rhw；正确：v13=f32(dot double left-assoc RIGHT),v14 UP,v15 FWD;rhw=f32(1.0f64/v15 as f64);x=f32((F as f64)*(rhw as f64)*(v13 as f64)+(CX as f64));y同CY;z=v15。F−325.91259765625,CX1812.5,CY104;乘积/中间不先round f32只最终写输出cast。独立Rust`projection_port.rs`:a6_world→out1和a5_world→out2 x/y/z/rhw全17/17 exact,0bad。当前三段：pose/focal→a6/a5 world arrays **仍缺pureRust**;world→out1/out2纯Rust exact;queue attrs可纯Rust;clipper R425 pureRust 30/30calls106/106vert全字段exact。仅剩sub4CB1B0/sub4CA730 pose→world x87公式；未用固定a4嵌engine，mirror sky未接总formula237；5237 passed；present基线0.005283042；阶段4仍partial。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

@@ -2258,8 +2258,12 @@ impl Engine {
                             let cu = [0.1021728515625f64, 0.991973876953125, -0.073944091796875];
                             let cf = [0.8035888671875f64, -0.12615966796875, -0.581573486328125];
                             let l = [v.position.x as f64, v.position.y as f64, v.position.z as f64];
+                            let world32 = std::env::var("NFS4_CAPTURED_F64_WORLD32").is_ok();
                             let mut world = [0.0f64; 3];
-                            for a in 0..3 { world[a] = pos[a] + m[0][a] * lp[0] + m[1][a] * lp[1] + m[2][a] * lp[2] + m[0][a] * l[0] + m[1][a] * l[1] + m[2][a] * l[2] - cam[a]; }
+                            for a in 0..3 {
+                                let wa = pos[a] + m[0][a] * lp[0] + m[1][a] * lp[1] + m[2][a] * lp[2] + m[0][a] * l[0] + m[1][a] * l[1] + m[2][a] * l[2];
+                                world[a] = if world32 { (wa as f32) as f64 } else { wa } - cam[a];
+                            }
                             let dot = |c: &[f64;3]| -> f32 { let mut s=0.0f64; for a in 0..3 { s += world[a] * c[a]; } s as f32 };
                             let v13=dot(&cr); let v14=dot(&cu); let v15=dot(&cf);
                             let rhw=(1.0f64 / v15 as f64) as f32;
@@ -11423,8 +11427,9 @@ impl Engine {
                 let mut used_lp = [0.0f32;3];
                 let solved_pivots = [[-0.00253470f32,-0.07471182,0.03862994],[0.000004,-0.10879512,-0.33180866],[-0.00001673,-0.05086606,-0.03382],[0.0000043,-0.03250853,-0.00624739],[0.00000152,0.02631672,-0.21270876],[0.00001158,0.02560993,-0.21305942],[-0.00000010,-0.10881806,-0.33126987]];
                 let solved2_pivots = [[-0.00253735f32,-0.07471381,0.03862794],[-0.000000199,-0.108787785,-0.331275195],[-0.000012049,-0.05086562,-0.033819977],[0.000003747,-0.032491746,-0.006236035],[-0.000000486,0.026322295,-0.212708401],[0.000007795,0.026338606,-0.212977616],[-0.000000135,-0.108811238,-0.331269081]];
-                if pmode == "solved2" || pmode == "solved" || pmode == "all" || (pmode == "p911" && i == 0) {
-                    let lp = if pmode == "solved2" { solved2_pivots[i % 7] } else if pmode == "solved" { solved_pivots[i % 7] } else { pivots[old_model_for_spawn[i % 7]] };
+                let solved3_pivots = [[-0.002535760f32,-0.074714140,0.038626280],[-0.000000078,-0.108809868,-0.331274988],[-0.000013618,-0.050865073,-0.033820032],[0.000000128,-0.032492348,-0.006241392],[-0.000000386,0.026322278,-0.212706599],[-0.000000342,0.026334187,-0.212697474],[0.000000336,-0.108809673,-0.331268560]];
+                if pmode == "solved3" || pmode == "solved2" || pmode == "solved" || pmode == "all" || (pmode == "p911" && i == 0) {
+                    let lp = if pmode == "solved3" { solved3_pivots[i % 7] } else if pmode == "solved2" { solved2_pivots[i % 7] } else if pmode == "solved" { solved_pivots[i % 7] } else { pivots[old_model_for_spawn[i % 7]] };
                     used_lp = lp;
                     if std::env::var("NFS4_CAPTURED_PIVOT_F64").is_ok() {
                         let (c0a, c1a, c2a) = (c0.to_array(), c1.to_array(), c2.to_array());

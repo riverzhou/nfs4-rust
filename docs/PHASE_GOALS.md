@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round420-421 upper+lower30/30 rows全字段raw exact oracle；**Round423 pure port upper11/15calls48/53verts,lower9/15calls变体仍UV1ULP；Unicorn trace rec06_023显示UV交点重用t/写顺序异常，未全exact未改engine**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round420-421 upper+lower30/30 raw exact oracle；**Round424 pure sub456C00 port upper15/15calls53/53verts全8字段raw exact（prev-first crossing修复）；lower待验，Rust engine接入待做**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2116,3 +2116,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 423 本轮增量（2026-12-20）
 
 离线无新抓帧/无源码改动。p4-next用p4-hud pure port对lower oracle：x/y/z/rhw/color/spec全53/53exact,u45/53,v39/53;仅5/15calls全exact,10calls14bad顶点只差UV1ULP。变体`uh=f32(out.uh-(out.uh-in.uh)*t)`不先round乘积→lower9/15calls,u50,v47,bad14→6，upper仍11/15(u50/v50)。final inv=f32(1/rhw)正确，double inv退化。p4-hud Unicorn mem-write trace rec06_023：0x457588 t=`3f138b42`；0x4575a3 uh写两次dest0x67f3d4/67f3f8均`39a42274`；0x4575be vh均`39a42274`;rhw3a511bc7/3a511bc9；pure第二交点t3f138b42/uh39a42274一致，第一交点t3f138b41→uh39a42275(+1ULP)，actual两次都39a42274且两次uh写间只观察一次t store；全局套用同triangle最后t会坏多个exact(36/53)非通用。仍48/53 vertices全8字段exact,11/15calls；未full exact→未接mirror sky总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round423/p4_hud/REPORT.md,uv_trace.json,trace_rec06.py/log,p4_rival/REPORT.md,lower_pureport_eval.json,eval_lower.py,test_uv_variants.py。
+
+
+### Round 424 本轮增量（2026-12-20）
+
+离线无新抓帧/无源码改动。**p4-hud pure sub456C00 port修复成功**：upper15/15calls、53/53vertices全8字段raw u32 exact，0 mismatch。根因：crossing交点必须始终用polygon遍历顺序intersect(prev,cur)，不能因cur outside swap成outside-first；Retail循环v116=prev,v121=cur(即使prev inside),t=(prev.coord−bound)/(prev.coord−cur.coord),new=prev−(prev−cur)*t；代数等价但f32舍入不同。Round423 trace rec06第一个ymin交点actual t=3ed8e97d(0.4236564,prev inside rv0)非old3f138b42；改prev-first后uh39a42274 matches oracle。其余：uh=f32(u*rhw),vh=f32(v*rhw);f32 t/f32 stores;plane ymax,ymin,xmin,xmax;final inv=f32(1/rhw),u=f32(uh*inv),v=f32(vh*inv),z=f32(.2*(1-rhw)),color round-nearest floor(x+.5) pack,spec0;对比需cyclic rotate poly(同R420)。逐字段x/y/z/rhw/color/spec/u/v全53/53exact。lower direct oracle本轮未验证。未改Rust engine/未接mirror sky，总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round424/p4_hud/REPORT.md,final_result.json,port_sub456c00.py；p4_rival/REPORT.md,test_uv_variants_ext.py。

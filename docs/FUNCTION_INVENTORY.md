@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 548 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。R547 oracle bulk targets GRC1 draw47/GRD1d48/SN5A d141/SHDK d139 clean。R548 hardware watch 4/4 hit同vulkan RVA3C8DC→first nfs4 caller sub46AFA0 ret46B319 callsite46B313 call_drawquad@16; stack→46C900→46C970→510CD0→435A30→437770(ret437C3C) generic world route chain;更外selector未抓全；需p4-hud再反编译/更外stack。facts同原workspace5248/default gates/默认mirroroff保持。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 549 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。重大：sub_434690真实retail静态FRD quad filter：0x8000→EMIT bypass；vertex&0x10→EMIT；否则mode=dword7C4CF4 xor(view1) any-front criterion b1(v1,v0,v3)==mode OR b2(v1,v3,v2)==mode，仅both back skip；caller5113E0→511120(view0/1)→510E30→435080→437770→flush435A30→510CD0→46C970→46C900→46AFA0→drawquad@16。将可实现debug quad winding cull，无损负extra候选。workspace5248/fresh default gates/formula271/默认mirroroff保持。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

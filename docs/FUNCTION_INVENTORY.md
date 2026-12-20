@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 459 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。v4P3276680tri vs engine全8组13668tri全局signature:S100match5121/v4only1559/engonly8547(295组单4785);S4003183/3497/10485(295组单3117);其它7组只增S400+66,S1000+0→无第二显著组,不支持多组HUD拼接;295主导match属性color88.65%,uv84.17%,spec28%,z报.004593仍raw0。P3287draw全same pipeline,counts/attrs仍不同→LOD/parts/tint。p4-hud k:primary每byte=round(old dark byte*k)28/28 residual0;k=alpha比(Wild1 178/127=1.401575,Sleepy.854167,Gotcha.933333,Bully.880734,Scream.946309,Bogey1.128571,Ace.866667);bright k1 exact;非gamma/距离/suspension/BRDF,整色flat系数含A未知来源;counts差大不快单纯dy→LOD/parts。未raw PASS;workspace5240/旧dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 460 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。**v4 P327非纯HUD**：12个256²mip9 sampler159 rival main/aux pass=11175v/3725tri55.8%(draw434Wild1,438Sleepy,443+440Gotcha,448+445Bully,453+450Scream,458+455Bogey,463+460Ace;主counts[1614,1395,1392,1017,1260,1557,1248]+5aux)，engine295 S400只match478=12.8%;其余296draw8865v2955tri HUD-ish match2639=89.3%（32²77draw4659v match1496;64²162/3240 match1056;128²43/390 match77/130;sampler158repeat10draw528v176tri match0 draws499..513 bbox顶左长条UV3.99多色;8²4/48 match10）。Engine295不是纯HUD:260draw<=200v5463+35draw>200v23652;只matchHUD2639tri另6588tri大draw= rival main/scene共用flags36 blend1混同组;13draw差不能读缺13HUD。workspace5240/旧dense+sparse PASS/formula271;未raw PASS。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

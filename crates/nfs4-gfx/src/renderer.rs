@@ -4156,6 +4156,36 @@ impl Renderer {
                 self.depth_bias_clamp,
                 self.depth_bias_slope,
             );
+            // Round453 debug-only actual Vulkan draw trace (env activated; default untouched).
+            if let Ok(path) = std::env::var("NFS4_ACTUAL_DRAW_TRACE") {
+                use std::io::Write;
+                use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+                static STARTED: AtomicBool = AtomicBool::new(false);
+                static ORDER: AtomicU64 = AtomicU64::new(0);
+                let first = !STARTED.swap(true, Ordering::Relaxed);
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).write(true).append(!first).open(&path) {
+                    let order = ORDER.fetch_add(1, Ordering::Relaxed);
+                    let idx_ptr = self.index_buffers[self.frame].mapped as *const u32;
+                    let vb_ptr = self.vertex_buffers[self.frame].mapped;
+                    let mut bytes: Vec<u8> = Vec::with_capacity(index_count as usize * 32);
+                    for k in 0..index_count as usize {
+                        let idx = unsafe { *idx_ptr.add(first_index as usize + k) } as usize;
+                        let vi = first_vertex as usize + idx;
+                        let src = unsafe { vb_ptr.add(vi * std::mem::size_of::<crate::Rvx>()) };
+                        let raw = unsafe { std::slice::from_raw_parts(src, 32) };
+                        bytes.extend_from_slice(raw);
+                    }
+                    let _ = f.write_all(&(self.frame_index as u64).to_le_bytes());
+                    let _ = f.write_all(&order.to_le_bytes());
+                    let mut ph = std::collections::hash_map::DefaultHasher::new(); std::hash::Hash::hash(&format!("{p:?}"), &mut ph); let pint = std::hash::Hasher::finish(&ph); let _ = f.write_all(&pint.to_le_bytes());
+                    let _ = f.write_all(&(index_count).to_le_bytes());
+                    let _ = f.write_all(&first_index.to_le_bytes());
+                    let _ = f.write_all(&first_vertex.to_le_bytes());
+                    let _ = f.write_all(&(self.extent.width).to_le_bytes());
+                    let _ = f.write_all(&(self.extent.height).to_le_bytes());
+                    let _ = f.write_all(&bytes);
+                }
+            }
             self.device
                 .cmd_draw_indexed(cb, index_count, 1, first_index, first_vertex as i32, 0);
         }

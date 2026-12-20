@@ -353,7 +353,7 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
    验证过渡；旧 `pairfinal` 无法单独证明动态端到端。
 4. **P1-boundary**：RNG/GPU-only/raw heap 的字节边界已有结论；剩余是采集器改进
    （同帧 RNG、线程/TEB sidecar）与 raw private heap 对象级解析。
-5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified / 0 untouched / 751 out_of_scope**；oos审计40/40；Round425 pureRust clipper；Round428 projection exact；Round430 recurrence；Round431 seed组合；**Round432 frac=atan2(forward.x,forward.z)/(2π)+.5+.22 exact bits3f11d83a，seed=vB−(8+frac)*(vA−vB)；仍缺vA旋转公式，未接engine**；workspace5237 tests，阶段4仍partial）。
+5. **P2-ledger**：function_inventory 重算 **5618 verified / 0 untouched / 751 out_of_scope**；**Round433-435闭合upper mirror sky纯Rust公式并实际接入engine**：vA=cross/normalize→step→v23=atan2(forward.x,forward.z)/(2π)+.72→frac→seed；recurrence→projection→attrs→clipper；rows1..15全字段raw u32 exact&indices，workspace5238 tests，dense target/regression+sparse22/22 PASS，mirror formula6→21，总252；lower17..31/pano仍snapshot（lower独立y舍入未闭）；阶段4仍partial。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -2156,3 +2156,8 @@ Round 307 见 [HANDOFF_2026-12-19_ROUND307.md](HANDOFF_2026-12-19_ROUND307.md)�
 ### Round 432 本轮增量（2026-12-20）
 
 离线无新抓帧/无源码改动。p4-hud hook sub547250 args=(-.810102880,.586287796497)=normalized forward;sub547070/sub547030有args/returns；frac输入[ebp+0x24] pointer0x1effd8→v23=0.569705605506897,*16=9.115289688→frac=.115289688;ptr=sub4CB3E0 local &v23，caller之后×16int=9作palette offset。p4-next追到v23 bits0x3f11d83a：eip4ca7a6 call sub547090;4ca7b6 call sub547250(a4[0],a4[8]);4ca7bb fadd[0x5995a3=.5];4ca7c1 fld[0x7c857c=.22];4ca7cc fstp[v23]。验证 `v23=f32(atan2(forward.x,forward.z)/(2π)+0.5+0.22)` double→f32=3f11d83a exact；frac=v23*16−round_nearest(v23*16)≈.115289688；seed=vB−(8+frac)*(vA−vB)。仍缺vA：vB=1200*normalized_horizontal_forward=[−972.123474,0,703.545349];vA=[−695.842041,0,1085.296997],|vA|≈1289.211非1200,方向角122.666°vs vB144.106°Δ≈−21.4399°；经sub547070/sub547090旋转/变换未decode；下一步trace4ca7d6..4ca8f5 helper返回/a4写入。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched。阶段4仍partial。证据build/recon/agent_round432/p4_hud/REPORT.md,trace_args_result.json,trace_args.py/log;p4_rival/REPORT.md,trace_frac.py/log,trace_v23.py/log。
+
+
+### Round 433-435 本轮增量（2026-12-20）
+
+离线无新抓帧。p4-hud R433闭合upper pure公式：u=normalize([fx,0,fz]);angle=atan2(u.x,u.z)*0.159154958;v23=f32(f32(angle+0.5)+0.22);frac=f32(v23*16−9);vB=f32(1200*u);stepdir=normalize(cross(−u,[0,1,0]−u));v27=f32(f32(1200*6.2831802368)*.0625)=471.2385254;step=f32(stepdir*v27);vA=f32(vB+step);step2=f32(vA−vB);seed_xz=f32(vB−f32((8+frac)*step2)),seed_y=−cam_y,top seed_y+1300;所有bits与R414 exact。R434 p4-next核对lower有独立y舍入(lo_out2 vs fp279_out1差4bytes y at vertices0/7/8/14)，lower bottom y=−1200−cam_y;不能复用upper raw；lower仍snapshot。**R435实际改`crates/nfs4-engine/src/retail_hud_formula_data.rs`(+122/-2，后移除未用q变量)**：新增SkyV/sky_lerp/sky_cut/sky_clip/sky_pack/sky_upper_raw_arrays/sky_upper_draw，mirror_vertices rows1..15公式；其余lower17..31/pano32..41 snapshot、lensflare/bezel不变。新增test `mirror_sky_upper_rows1_to_15_match_journal_full_raw_u32` 15行vertices全u32==journal VERTS且indices==INDICES；targeted verify PASS；workspace **5238passed**；dense target/regression PASS；sparse22/22 PASS；mirror formula6→21总237→252。全程无retail/新抓帧；不看参考图/MAE选择；阶段4仍partial。

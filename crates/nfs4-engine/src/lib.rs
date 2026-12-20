@@ -4952,6 +4952,27 @@ impl Engine {
         } else {
             !clip_fan_experiment
         };
+        // Round579 debug-only: bypass CPU S-H clipping for eligible normal
+        // static FRD quads and emit the raw four screen vertices in retail
+        // drawquad order [a=v1,b=v0,c=v3,a,c,d=v2] => [a,b,c,a,c,d].
+        let bypass_cpu_clip = std::env::var("NFS4_FRD_QUAD_BYPASS_CPU_CLIP").map(|v| v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("all")).unwrap_or(false);
+        let bypass_all_flags = std::env::var("NFS4_FRD_QUAD_BYPASS_CPU_CLIP").map(|v| v.eq_ignore_ascii_case("all")).unwrap_or(false);
+        let mut raw_quad_first: HashMap<(u32,u32,u32),(u32,u32,u32)> = HashMap::new();
+        let mut raw_quad_second: std::collections::HashSet<(u32,u32,u32)> = std::collections::HashSet::new();
+        if bypass_cpu_clip {
+            for q in &self.static_frd_quad_debug {
+                let b = q.vertex_base as usize;
+                if b + 3 >= self.rvx.len() { continue; }
+                if !bypass_all_flags {
+                    if q.texflags & 0x8000 != 0 { continue; }
+                    if self.rvx[b..b+4].iter().any(|v| crate::scene::frd_quad_byte20_main(*v, lw, lh) != 0) { continue; }
+                }
+                let (a,v0,c,d)=((b+1) as u32,b as u32,(b+3) as u32,(b+2) as u32);
+                raw_quad_first.insert((a,v0,c),(d,a,c));
+                raw_quad_second.insert((a,c,d));
+            }
+        }
+        let mut bypass_quads = 0usize;
         let mut clipped_indices: Vec<Vec<u32>> = Vec::new();
         let mut clipped_sources: Vec<Vec<u32>> = Vec::new();
         if cpu_clip {
@@ -4963,6 +4984,18 @@ impl Engine {
                 let mut idx = Vec::with_capacity(batch.indices.len());
                 let mut src = Vec::with_capacity(batch.indices.len() / 3);
                 for (tri_idx, tri) in batch.indices.as_chunks::<3>().0.iter().enumerate() {
+                    if bypass_cpu_clip {
+                        if let Some(&(d, aa, cc)) = raw_quad_first.get(&(tri[0],tri[1],tri[2])) {
+                            let (a,b,c)=(self.rvx[tri[0] as usize],self.rvx[tri[1] as usize],self.rvx[tri[2] as usize]);
+                            let vd=self.rvx[d as usize];
+                            let nb=self.rvx.len() as u32;
+                            self.rvx.extend_from_slice(&[a,b,c,a,c,vd]);
+                            idx.extend_from_slice(&[nb,nb+1,nb+2,nb+3,nb+4,nb+5]);
+                            src.push(tri_idx as u32); src.push(tri_idx as u32+1);
+                            let _=(aa,cc); bypass_quads+=1; continue;
+                        }
+                        if raw_quad_second.contains(&(tri[0],tri[1],tri[2])) { continue; }
+                    }
                     let a = self.rvx[tri[0] as usize];
                     let b = self.rvx[tri[1] as usize];
                     let c = self.rvx[tri[2] as usize];
@@ -5041,6 +5074,7 @@ impl Engine {
                 clipped_indices.push(idx);
                 clipped_sources.push(src);
             }
+            if bypass_cpu_clip { log::info!("FRD quad CPU-clip bypass: {} raw static quads emitted as raw4 dual-tri (6 vertices each)", bypass_quads); }
             let after_indices: usize = clipped_indices.iter().map(|i| i.len()).sum();
             log::info!(
                 "cpu clip: {before_verts} -> {} verts, {before_indices} -> {after_indices} indices",

@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-20 Round 579 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；debug bypass env默认off。R576 oracle triples正确/residual unordered仍0；R577 retail draw dualtri∩residual full0,target quads inside; residual likely engine accepted/rejected mismatch。R578 clipped TSV maps58/58 but raw provenance gap;R579 normal f0 bypass843无gatechange/all1111 loss86→stopclip false.workspace5251/freshgates/formula271。
+>
 > **2026-12-20 Round 575 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。R574 tick451 drawquad1715全量+finalVB afterdraw451成功；R575解析finalbuffer6772/6772 worldvertices全present;GRD147/47,TRE212/12,SNGP2/2,FNC138/38,GRB1265found全写。非driver丢vertices；残差疑似drawquad index/triangulation/diagonal或跨run oracle差，需R576 inspect oracle ranges triples。workspace5251/freshgates/formula271。
 >
 > **2026-12-20 Round 573 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。tick451 drawquad1715全收state2=0;GRD1 47/47,TRE2 12/12,SNGP2/2,FNC1 38/38再次在451direct drawquad args;GRB1front265/279 same;finalVB451buffer未捕(onPresent timing),drop afterdrawquadentry confirmed;next R574 capture next present buffer。workspace5251/freshgates/formula271。

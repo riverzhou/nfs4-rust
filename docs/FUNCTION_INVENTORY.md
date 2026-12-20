@@ -5,7 +5,7 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 540 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0。debug NFS4_CLIP_RETAIL_ORDER=1实现retail active-plane reverse S-H+branch order[0,5,4,2,3,1]+root0 descending fan。D+window P327 matched6243→6295(+52无loss),v4only64→12,extra1097→1045,cov.9898525→.9980974;q1066 exact/zero extra;7rows positive。P328PASS保持;P327FAIL未闭。noenv默认不变;tests5241/dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
+> **2026-12-20 Round 541 最新计数**：`status.verified=5618`,`untouched=0`,`out_of_scope=751`（总6369）；pure partial=0；无源码改动。v3 residual1045/v4only12:track1035全onlyE（mixed742+pure293）；negative-area extra81.55%vsmatch10.78%但290合法neg/globalcull伤；无raw可证cull。GRB1 provenance=global_objects并入b225(static58+obj0 38+...)→R311 journal可见global subset候选。v4only12=draw430world2+aux10。workspace5241/dense+sparse PASS/formula271。以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

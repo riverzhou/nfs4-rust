@@ -5,17 +5,17 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 379 最新计数**：`status.verified = 5618`、`untouched = 0`、
-> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**真retail frame1455精确抓到并PASS**：
-> `build/recon/agent_round379/retail_frame1455/retail_hills.rdc`3,575,358B sha89bb1aa3…；
-> AppName ThrashVulkan/EngineName No Engine；SPV10232 frag sha4f73fe0e…/3356 vert sha6da12edb…；
-> push constants50次/9 pipelines/539 draws；verify PASS。**WGSL对齐真retail**：alpha_pass eps
-> 0.00196→0.00196078443、bit0阈值0.00100000005(source parity f32 same bits)、gamma guard
-> 改为仅gamma!=1；4个OpKill保持；新test校验naga SPV常量/4 OpKill。**gfx blendEnable恒1**
-> (真retail1493 9/9 pipelines全1，engine无blend-disabled pipeline；测试+1)。HUD marker full
-> chain用gstate1435 positions闭合：cy6/8 0ULP、2/8 −1ULP；cx±2ULP max1.53e-5px。工作区
-> `cargo test --workspace` **5220 passed**；present相对旧Rust replay capture仍MAE0.005283042/
-> PSNR56.188884，8帧真retail同帧像素比较尚待提取全分辨率图像。详情见PHASE_GOALS Round379。
+> **2026-12-20 Round 380 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> `out_of_scope = 751`（总 6369）；台账 pure partial = **0**。**真retail frame1455全分辨率present PNG已提取**
+> (`retail_present_4k.png`,3840x2160 RGBA,5,255,729B sha8e21b3c7…; RDC resource4701/B8G8R8A8_UNORM)。
+> target PASS后report-only engine vs真retail: **MAE1.430664103/max255/diff920,379(11.096390%)/
+> PSNR28.035743**, RGBA MAE1.072998,alpha0；class sky44.83%err/hud41.96%/scene13.21%。
+> **但p4-next真retail RDC几何计数与journal不同**：rival main RDC3596 vs journal3515；206-pass
+> RDC1839 vs1740；all RDC10082 tris vs journal9900；仅2/7对手相等→该RenderDoc Frame1455
+> 与journal/engine不同模拟tick/vehicle状态，MAE1.43不是同状态像素误差。仍需按state/tick同步。
+> **WGSL NaN对齐**：5处float!=改`ne_unord=!(a==b)`(FOrdEqual+Not→FUnordNotEqual真值表)；
+> 4 OpKill/eps/阈值不动；新test+1，总 **5221 passed**。bit2 perspective negative(唯一flags0是
+> overlay composite engine已有)；HUD damage bars第二类builder几何/color/行公式对上16/221 draws。
 > 以下2026-12-18分项增补为历史记录，最终数字以本段和`summary`为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`

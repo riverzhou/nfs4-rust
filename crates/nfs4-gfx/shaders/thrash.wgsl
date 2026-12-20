@@ -102,6 +102,16 @@ fn alpha_pass(func: u32, a: f32, reference: f32) -> bool {
     }
 }
 
+/// Float `!=` in WGSL is compiled by naga to OpFOrdNotEqual (ordered: false
+/// when either operand is NaN), but the retail vulkana SPIR-V uses
+/// OpFUnordNotEqual for its five float "not equal" tests (gamma at
+/// shader.frag.spvasm:444, fogDepthNear/Far at :511/:518, fog near/far at
+/// :545/:552).  `==` is OpFOrdEqual (false for NaN), so negating it has
+/// exactly the FUnordNotEqual truth table, including NaN.
+fn ne_unord(a: f32, b: f32) -> bool {
+    return !(a == b);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let flags = push.flags;
@@ -163,7 +173,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         let near_depth = push.fog_depth.x;
         let far_depth = push.fog_depth.y;
         let depth_range = far_depth - near_depth;
-        if ((near_depth != 0.0 || far_depth != 1.0) && depth_range > 0.0) {
+        if ((ne_unord(near_depth, 0.0) || ne_unord(far_depth, 1.0)) && depth_range > 0.0) {
             d = (d - near_depth) / depth_range;
         }
         let density = push.fog_params.y;
@@ -175,7 +185,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
             let near = push.fog_params.z;
             let far = push.fog_params.w;
             var clear = 1.0;
-            if (near != 0.0 || far != 1.0) && (far - near) > 0.0 {
+            if (ne_unord(near, 0.0) || ne_unord(far, 1.0)) && (far - near) > 0.0 {
                 clear = clamp((far - d) / (far - near), 0.0, 1.0);
             }
             vis = 1.0 - clear;
@@ -191,9 +201,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 
     // Gamma (state 46, float bit pattern; 1.0 = off).  Retail applies the
     // INVERSE exponent: pow(rgb, 1 / max(gamma, 0.25)).  Its guard is only
-    // FUnordNotEqual(gamma, 1.0), so gamma <= 0 still runs with max(gamma,0.25).
+    // FUnordNotEqual(gamma, 1.0), so gamma <= 0 still runs with max(gamma,0.25)
+    // and a NaN gamma also takes the pow branch.
     let gamma = push.params.y;
-    if gamma != 1.0 {
+    if ne_unord(gamma, 1.0) {
         rgb = pow(
             clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)),
             vec3<f32>(1.0 / max(gamma, 0.25)),

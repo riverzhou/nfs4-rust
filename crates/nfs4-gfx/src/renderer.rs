@@ -7024,7 +7024,9 @@ mod tests {
         assert!(wgsl.contains("> 0.00196078443;"));
         assert!(!wgsl.contains("0.00196;"));
         assert!(wgsl.contains("t.a <= 0.00100000005 || black"));
-        assert!(wgsl.contains("if gamma != 1.0 {"));
+        assert!(wgsl.contains("if ne_unord(gamma, 1.0) {"));
+        assert!(wgsl.contains("fn ne_unord(a: f32, b: f32) -> bool"));
+        assert!(wgsl.contains("return !(a == b);"));
         assert!(!wgsl.contains("gamma > 0.0"));
         // `0.00100000005` is the exact decimal print of the same f32 as
         // `0.001`; spelling it out is source-parity only, not a numeric change.
@@ -7070,5 +7072,60 @@ mod tests {
             "0.00100000005/0.001 missing"
         );
         assert!(float_consts.contains(&0x3ba3_d70a), "0.00499999989 missing");
+    }
+
+    #[test]
+    fn thrash_shader_float_not_equal_is_unordered_for_nan() {
+        // True retail vulkana SPIR-V has exactly five float `not equal`
+        // comparisons (gamma at shader.frag.spvasm:444, fogDepthNear/Far at
+        // :511/:518, fog near/far at :545/:552), all OpFUnordNotEqual
+        // (opcode 183).  naga compiles WGSL `a != b` to ordered
+        // OpFOrdNotEqual (182), which is false for NaN, so the WGSL uses
+        // `!(a == b)` (OpFOrdEqual + OpLogicalNot) to get the unordered
+        // truth table: NaN != anything is true.
+        let wgsl = include_str!("../shaders/thrash.wgsl");
+        assert_eq!(wgsl.matches("ne_unord(").count(), 6, "definition + 5 calls");
+        assert!(wgsl.contains("ne_unord(near_depth, 0.0) || ne_unord(far_depth, 1.0)"));
+        assert!(wgsl.contains("ne_unord(near, 0.0) || ne_unord(far, 1.0)"));
+        assert!(wgsl.contains("if ne_unord(gamma, 1.0) {"));
+        assert!(!wgsl.contains("!= 0.0"));
+        assert!(!wgsl.contains("!= 1.0"));
+
+        fn rust_unord_ne(a: f32, b: f32) -> bool {
+            !(a == b)
+        }
+        assert!(rust_unord_ne(f32::NAN, 1.0));
+        assert!(rust_unord_ne(1.0, f32::NAN));
+        assert!(rust_unord_ne(f32::NAN, f32::NAN));
+        assert!(rust_unord_ne(0.0, 1.0));
+        assert!(!rust_unord_ne(0.0, -0.0));
+        assert!(rust_unord_ne(f32::INFINITY, 1.0));
+        assert!(!rust_unord_ne(f32::INFINITY, f32::INFINITY));
+
+        let spv = include_bytes!(concat!(env!("OUT_DIR"), "/thrash.spv"));
+        let words: Vec<u32> = spv
+            .chunks_exact(4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect();
+        let (mut ord_ne, mut unord_ne, mut logical_not, mut kills) =
+            (0usize, 0usize, 0usize, 0usize);
+        let mut i = 5usize;
+        while i < words.len() {
+            let cnt = (words[i] >> 16) as usize;
+            let op = words[i] & 0xffff;
+            match op {
+                182 => ord_ne += 1,      // OpFOrdNotEqual
+                183 => unord_ne += 1,    // OpFUnordNotEqual
+                168 => logical_not += 1, // OpLogicalNot
+                252 => kills += 1,       // OpKill
+                _ => {}
+            }
+            i += cnt;
+        }
+        assert_eq!(ord_ne, 0, "WGSL `!=`/naga OpFOrdNotEqual must not remain");
+        // Implemented by `!(a == b)` -> OpFOrdEqual + OpLogicalNot.
+        assert!(logical_not >= 5, "negated equality lowering missing");
+        assert_eq!(kills, 4, "retail four-discard set must stay intact");
+        let _ = unord_ne;
     }
 }

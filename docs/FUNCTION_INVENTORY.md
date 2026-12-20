@@ -5,19 +5,19 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
-> **2026-12-20 Round 403 最新计数**：`status.verified = 5618`、`untouched = 0`、
+> **2026-12-20 Round 404 最新计数**：`status.verified = 5618`、`untouched = 0`、
 > `out_of_scope = 751`（总 6369）；台账 pure partial = **0**；本轮无源码改动、离线。
-> **mirror camera候选精修**：p4-next用候选预测upper/lower mean.406/max.725px,maxdx.3316,
-> maxdy.6911,drhw6.26e-7≈10752ULP; worst upper tile0 corner2 predicted(2214.9943,147.1347)
-> vs observed(2214.7761,147.8258) dy−.691; 远非f32级。engine sky路径额外gaps: z law
-> (1-rhw)+.2rhw→.9993 vs mirror raw .1998=.2*(1-rhw)差.7995；main clip窗口硬编码
-> x0..3840,y120..2040 vs mirror x1380..2245,y14..311；upper UV noncanonical/spec garbage。
-> p4-hud full H(CY1020)+52点joint LS(upper14+lower14+pano24) cost2.1858e-5 max1.514e-3px
-> mean8.24e-4px，但gauge漂移：F−325.91255→−325.895585,camy8.61667→5.241788,
-> right norm23.22→258.33,up2.98→2.9796,f.9999→.99954同样fit→参数欠定/gauge family非唯一。
-> 未完整clip/UV/color生成，未raw u32 compare，未接入；总formula237；5237 passed；present
-> 基线0.005283042。全程离线无新抓帧，阶段4仍partial。以下2026-12-18历史增补，最终以本段和
-> summary为准。
+> **mirror camera候选被正交约束否证**：R402 basis非正交(Gram r·f=.0142,u·f≈−.942,r·u≈0,
+> norms23.22/2.98/.9999)，最近SO3后upper/lower inside matched0；从SO3初值LS pano24
+> cost481.72,max11.245px,mean5.506px vs unconstrainedmax1.514e-3，F−334.93,cam_y−3241.5
+> 非物理→strict unit-orthogonal与mirror H不相容；先前好残差仅非正交gauge overfit，不能当
+> camera→mirror camera仍UNKNOWN。**完整lower原型仍差**：triangles23=23,verts69=69,near
+> mean.330px max1.467px,within1px66/69,maxdx.476,maxdy1.467,maxdrhw9.12e-7,maxdz1.91e-7,
+> maxdu1.0,maxdv.00226,unique xy0.001px交集2/25；tile0 journal对角bottom-left→top-right
+> (2239.96,311)↔(2245,147.826) vs proto bottom-right→top-left; journal lower8条nv6/ni6
+> 合draw+7条nv3/ni3 vs proto逐tri23条3v→clipper/triangulation/topology不同。总formula237；
+> 5237 passed；present基线0.005283042；全程离线无新抓帧，阶段4仍partial。
+> 以下2026-12-18历史增补，最终以本段和summary为准。
 >
 > 2026-12-18 增量记录：`status.verified = 24`（新增 `sub_4013B0`
 > AgentBlock 初始化、`sub_466B00/466A70/466C00/4E0330` 输入求值器/表选择、

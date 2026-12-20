@@ -356,9 +356,10 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 5. **P2-ledger**：function_inventory 已改为表格状态解析并重算（**5618 verified /
    0 untouched / 751 out_of_scope**；oos审计40/40；Round379 true retail frame1455捕获；Round380
    4K PNG report-only engine MAE1.430664；Round384 p448 lens flare tracked negative；Round395
-   main HUD221/221；Round397 mirror lensflare4总237；Round402 mirror camera候选mean.39/max.70px；
-   **Round403精修52点max1.51e-3px但gauge不唯一/引擎sky z law与clip窗口不同→仍非bit-exact
-   未接**；workspace5237 tests；全程离线无新抓帧，阶段4仍partial）。
+   main HUD221/221；Round397 mirror lensflare4总237；Round402 mirror camera候选；**Round404
+   严格SO3约束否证候选（非正交gauge overfit；LS残差11px）；lower sky完整原型仍有拓扑差异
+   (对角线/3v vs 6v分组)及~1.47px残差；mirror camera仍UNKNOWN；离线源已穷尽，下一步需
+   用户同意targeted capture或new matrix data**；workspace5237 tests，阶段4仍partial）。
 6. **P2-input**：已启动并完成 `sub_466B00/466A70/466C00/4E0330` 对齐 +
    `sub_4DF090` 驾驶 4B+菜单 mask/ring 索引/`sub_4DE9B0` 阈值 partial、`sub_466C40`
    菜单求值 partial（`input.rs` 12 个测试，含 inputlive2 非零 flags 动态样本）；
@@ -653,6 +654,42 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 | 3 纯内存调试政策 | **active enforcement** | 本页硬规则 + `scripts/check_alignment_policy.py` 已运行通过；旧 MAE 调参不再作为任务 |
 | 4 引擎倒计时 vs Vulkan | **partial / 全帧未过门** | Round357：无视觉源码改动（Round335 HB206-only修复保持）；present report-only保持 **MAE0.005979295/max65/diff57,516(0.693432%)/PSNR61.494504dB/alpha0**。Stage4未过：HUD main/mirror快照非通用、rival main order/206 UV journal-derived快照、余0.69%多属纹理/sampler/alpha63 rounding无逐像素可证错。Round358：阶段1 records writer再次负结果（无新字段）；双路upgrade18/19 +50verified。全帧partial，阶段5关闭 |
 | 5 参考图 | **未开始** | 等 1–4 完成；旧 metrics 仅历史 |
+
+### Round 404 本轮增量（2026-12-20）
+
+- **全程离线无新抓帧/无retail进程；无源码改动**。
+- **p4-hud严格单位/正交SO3约束否证mirror camera候选**：R402解basis远非正交：Gram r·f=.0142,
+  u·f≈−.942,r·u≈0,norms23.22/2.98/.9999。取最近SO3旋转后upper/lower inside matched0
+  （unconstrained14/14）。从该SO3初值LS pano24：cost481.72,max11.245px,mean5.506px
+  （vs R403 unconstrained max1.514e-3px），F−334.93,cam_y−3241.5非物理,
+  r[-.417,.119,-.901],u[-.0588,-.993,-.1039],f[-.9068,.0096,.4213] unit det1。
+  →**strict unit-orthogonal与mirror H不相容；R402/R403好残差只是非正交gauge overfit，
+  不能当camera；mirror camera仍UNKNOWN**。要么mirror sky basis非orthonormal upstream，
+  要么strip_project mirror模型缺transform；下一步仅能reflection/linear relation或live matrix
+  唯一化。
+- **p4-next用候选camera做完整mirror lower sky rows17..31 Python原型仍非bit-exact且拓扑不同**：
+  原型实现候选strip_project参数(F≈−325.912548,cam_y≈8.616674,right/up/forward,CX1920/
+  CY1020)、lower16quads逐原始triangle clip、mirror clip x1380..2245,y14..311、
+  homogeneous plane clip+透视插值(rhw/x/y,线性UV)、mirror depth z=.2*(1-rhw)、const color
+  .FF667573/spec0。对照journal69 vertex occurrences：triangles23vs23,occurrences69vs69,
+  unique25vs25,mean nearest距离.330px,max1.467px,within1px66/69,max|dx|.476px,max|dy|
+  1.467px,max|drhw|9.12e-7,max|dz|1.91e-7,max|du|1.0,max|dv|.00226,unique xy交集(.001px)
+  2/25；color/spec按构造匹配；z law用raw rhw本来exact但candidate rhw误差传播到z。
+  - **关键新发现：三角拆分/分组不一致**：tile0 journal用bottom-left→top-right对角线
+    `(2239.96,311)↔(2245,147.826)`；原型按engine式逐原triangle clip得bottom-right→
+    top-left对角线。journal lower15 rows中8条nv6/ni6(两个triangle合一条draw)与7条nv3/ni3；
+    原型逐tri得23条3v draw。即使camera精修exact，现有engine per-triangle clipper/emit方式
+    不能raw match topology/indices/grouping；需复现retail整quad polygon clip/fan起点/合并规则。
+  - 缺口：full-precision H+upper/lower原始角点+clip交点联合LS精修camera（当前.7px corner在
+    clip交点放大1.47px,rhw相对.1%）；反推retail clipper/triangulation/6v组合规则；修正
+    topology后比较UV插值/raw ULP；upper/pano另有palette/UV/spec/noncanonical问题未做完整原型。
+- **Round404最终**：无源码/测试变更，Round397-403状态保持：workspace5237 passed、formula
+  tests14、总237 formula-backed=main221+mirror6+tail10、mirror剩余178rows仍snapshot、present
+  旧Rust replay基线0.005283042、inventory5618 verified+751 oos+0 untouched，purepartial0。
+  阶段4仍partial，阶段5关闭。
+  **离线数据已穷尽mirror camera可行路径（非正交gauge/正交约束失败/重复材质不可配/无matrix/
+  H非full exact/sky引擎拓扑不同）；继续需用户同意targeted capture(new view-proj matrix)
+  或新数据；否则mirror178rows为已记录不可恢复缺口。**
 
 ### Round 403 本轮增量（2026-12-20）
 
@@ -1796,7 +1833,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 历史详细轮次记录见 [4 阶段归档](PHASE_GOALS_4STAGE_ARCHIVE.md)、
 [STAGE3_COUNTDOWN.md](STAGE3_COUNTDOWN.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)；
-Round 403 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND403.md](HANDOFF_2026-12-20_ROUND403.md)；
+Round 404 的当前交接与继续入口见 [HANDOFF_2026-12-20_ROUND404.md](HANDOFF_2026-12-20_ROUND404.md)；
+Round 403 见 [HANDOFF_2026-12-20_ROUND403.md](HANDOFF_2026-12-20_ROUND403.md)；
 Round 402 见 [HANDOFF_2026-12-20_ROUND402.md](HANDOFF_2026-12-20_ROUND402.md)；
 Round 401 见 [HANDOFF_2026-12-20_ROUND401.md](HANDOFF_2026-12-20_ROUND401.md)；
 Round 400 见 [HANDOFF_2026-12-20_ROUND400.md](HANDOFF_2026-12-20_ROUND400.md)；

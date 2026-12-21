@@ -72,6 +72,7 @@ pub mod retail_dump_align594_w4b2;
 pub mod retail_dump_align594_a;
 pub mod retail_dump_align594_c;
 pub mod retail_dump_align594_w4b1;
+pub mod retail_dump_align594_d;
 pub mod retail_dump_align593_w3b;
 pub mod retail_dump_align593_w3c;
 pub mod retail_align_batch259;

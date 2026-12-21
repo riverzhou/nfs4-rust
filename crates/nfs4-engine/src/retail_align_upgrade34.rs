@@ -1448,8 +1448,10 @@ pub struct Sub40d2e0State {
 
 /// `sub_40D2E0`.  `limit` is the return value of `sub_41D600(field_248)`.
 /// The band compare uses `fcompl` + `jbe`, so an unordered (NaN) comparison
-/// also selects the low band.  `v9` conversions use `_CHP` (rint / ties to
-/// even) as shown by the call to 0x00546C28 before every `fistp`.
+/// also selects the low band.  `v9` conversions call `_CHP` (0x00546C28) before
+/// every `fistp`: it sets the x87 CW high byte to 0x1F → CW=0x1F7F, RC bits
+/// 10-11 = 11 → truncate toward zero (NOT rint/ties-to-even; verified by the
+/// dumped bytes and Round 608 batch BU's dump-code oracle).
 pub fn sub_40d2e0_upgrade(
     state: &mut Sub40d2e0State,
     a1_token: i32,
@@ -1476,11 +1478,11 @@ pub fn sub_40d2e0_upgrade(
     let v9: i32;
     if state.field_1496 > 0 {
         state.field_1496 -= dword_5cca44;
-        v9 = (f64::from(v14)).round_ties_even() as i32;
+        v9 = (f64::from(v14)).trunc() as i32;
     } else if state.field_2100 == 1 {
         v6 = 0;
         let v13 = -state.table_speeds.first().copied().unwrap_or(0.0) * state.field_2084;
-        v9 = (f64::from(v13)).round_ties_even() as i32;
+        v9 = (f64::from(v13)).trunc() as i32;
     } else {
         let mut v7 = 100000.0_f32;
         let mut chosen = 0i32;
@@ -1491,7 +1493,7 @@ pub fn sub_40d2e0_upgrade(
             if v11 < v7 {
                 v7 = v11;
                 chosen = i;
-                chosen_v9 = (f64::from(v13)).round_ties_even() as i32;
+                chosen_v9 = (f64::from(v13)).trunc() as i32;
             }
         }
         v6 = chosen;

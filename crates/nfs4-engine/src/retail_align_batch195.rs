@@ -840,16 +840,30 @@ pub struct HudQuadDraw {
     pub color: u32,
 }
 
+/// `flt_599713` at `0x599713` (dump f32 bits `0x3F000000`) = 0.5; the C
+/// expression `(double)dword_853A9C * flt_599713` multiplies in double.
+pub const SUB_4CFA30_SHIFT_SCALE: f64 = 0.5;
+
 /// `sub_4CFA30` (0x004CFA30): compute the HUD rectangle(s) for a racer view.
 ///
 /// `rect6`/`rect9` are the four floats filled by `sub_4CEED0(6, ...)` and
 /// `sub_4CEED0(9, ...)`: the quad uses `(rect[1], rect[0])` as its origin and
 /// `(rect[3] - rect[1], rect[2] - rect[0])` as width/height.  In single-player
-/// mode (`dword_7C4BEC == 1`) and view 1, `time * 0.5` (`flt_599713` = 0.5)
-/// is added to both x endpoints.  The first rectangle uses colour `0x2F007F00`
-/// (788561664); when no first rectangle was produced and the track is not in
-/// the blocked state, the second rectangle uses colour `0x5F10063F`
-/// (1594885695).  Returns `(first, second)`.
+/// mode (`dword_7C4BEC == 1`) and view 1 the pairfinal decompile adds
+/// `dword_853A9C * flt_599713` to `rect[0]` and `rect[2]`
+/// (`(double)dword_853A9C * flt_599713`, dump: 2160 * 0.5 = 1080), **not**
+/// `time * 0.5`; the `dword_853a9c` parameter stands for that screen-height
+/// global.  The first rectangle uses colour `0x2F007F00` (788561664); when no
+/// first rectangle was produced and the track is not in the blocked state,
+/// the second rectangle uses colour `0x5F10063F` (1594885695).
+///
+/// Attribution note for pairfinal tick 559 (`hud_plan.txt`): the first
+/// rectangle path runs with `rect6 = [0,0,558,396]` (`v16 = 1`), so the rect9
+/// branch is skipped.  The two `0x5F10063F` quads in the HUD plan, draws 7155
+/// and 7177, are **not** this function's rect9 output: draw 7155 is
+/// `sub_4D4E80` slot 10 idx 1 (`[0,405,342,774]`) and draw 7177 is
+/// `sub_4D6FE0` slot 7 idx 0/1 (`[1571,0,2156,500]`).  Rect9 stays as the
+/// decompiled fallback branch (`!(track3 && ca0_one) && !v16`).
 pub fn sub_4cfa30(
     view: i32,
     a3: i32,
@@ -858,19 +872,21 @@ pub fn sub_4cfa30(
     gate6: bool,
     rect6: [f32; 4],
     rect9: [f32; 4],
-    time: f32,
+    dword_853a9c: f32,
     track3: bool,
     ca0_one: bool,
 ) -> (Option<HudQuadDraw>, Option<HudQuadDraw>) {
     let shift = if single_player && view == 1 {
-        time * 0.5
+        f64::from(dword_853a9c) * SUB_4CFA30_SHIFT_SCALE
     } else {
         0.0
     };
     let mut first = None;
     let mut v16 = false;
     if has_rect8 && gate6 {
-        let r = [rect6[0] + shift, rect6[1], rect6[2] + shift, rect6[3]];
+        let mut r = rect6;
+        r[0] = (f64::from(r[0]) + shift) as f32;
+        r[2] = (f64::from(r[2]) + shift) as f32;
         first = Some(HudQuadDraw {
             x0: r[1],
             y0: r[0],
@@ -882,7 +898,9 @@ pub fn sub_4cfa30(
     }
     let mut second = None;
     if !(track3 && ca0_one) && !v16 {
-        let r = [rect9[0] + shift, rect9[1], rect9[2] + shift, rect9[3]];
+        let mut r = rect9;
+        r[0] = (f64::from(r[0]) + shift) as f32;
+        r[2] = (f64::from(r[2]) + shift) as f32;
         second = Some(HudQuadDraw {
             x0: r[1],
             y0: r[0],
@@ -2636,9 +2654,12 @@ mod tests {
     fn sub_4cfa30_hud_rectangles() {
         let rect6 = [10.0, 20.0, 110.0, 80.0];
         let rect9 = [5.0, 6.0, 25.0, 16.0];
+        // 100.0 is used as the dword_853A9C screen-height input here, so the
+        // single-player view-1 shift is 100.0 * 0.5 = 50.0.
         let (first, second) = sub_4cfa30(1, 1, true, true, true, rect6, rect9, 100.0, false, false);
         let f = first.expect("first quad");
-        // rect [10,20,110,80] shifted +50 in x: origin (rect[1], rect[0]) = (20, 60)
+        // rect [10,20,110,80] with rect[0]/rect[2] shifted +50:
+        // origin (rect[1], rect[0]) = (20, 60)
         assert_eq!((f.x0, f.y0), (20.0, 60.0));
         assert_eq!((f.w, f.h), (60.0, 100.0));
         assert_eq!(f.color, 0x2f00_7f00);
@@ -2662,6 +2683,67 @@ mod tests {
         let f = first.expect("first quad");
         assert_eq!((f.x0, f.y0), (20.0, 10.0));
         assert_eq!((f.w, f.h), (60.0, 100.0));
+    }
+
+    #[test]
+    fn sub_4cfa30_dump_rect6_quad_and_rect9_not_attributed() {
+        // pairfinal tick 559: dword_7C4BEC=0 (not single-player, so no shift
+        // even for view 1), 7C4BF4=0, 7C4CA0=0, dword_853A9C=2160,
+        // flt_599713=0.5.  sub_4CEED0(6, 1) = [0,0,558,396].
+        let rect6 = [0.0f32, 0.0, 558.0, 396.0];
+        let rect9 = [0.0f32, 0.0, 99.0, 396.0];
+        let (first, second) =
+            sub_4cfa30(1, 0, false, true, true, rect6, rect9, 2160.0, false, false);
+        let f = first.expect("rect6 first quad");
+        assert_eq!((f.x0, f.y0, f.w, f.h), (0.0, 0.0, 396.0, 558.0));
+        assert_eq!(f.color, 0x2F00_7F00);
+        // The old helper's rect6 parameters feed the same sub_4D2960 layout
+        // that reproduces hud_plan draw 6989 (journal draw 6989 / event 8043)
+        // all 16 vertices bit-exactly (see r593_4cfa30_quad tests).
+        let quad = crate::retail_dump_align593_w4a::r593_quad_4d2960(f.x0, f.y0, f.w, f.h);
+        assert_eq!(
+            quad,
+            crate::retail_dump_align593_w4a::r593_4cfa30_quad(rect6)
+        );
+        assert_eq!(
+            (quad[0][0].to_bits(), quad[0][1].to_bits()),
+            (0x0000_0000, 0x4290_0000)
+        );
+        assert_eq!(
+            (quad[15][0].to_bits(), quad[15][1].to_bits()),
+            (0x41D8_0000, 0x440B_8000)
+        );
+        // v16=1: the rect9 branch is not taken in this frame.
+        assert!(second.is_none());
+        assert_eq!(SUB_4CFA30_SHIFT_SCALE.to_bits(), 0x3FE0_0000_0000_0000);
+        assert_eq!((SUB_4CFA30_SHIFT_SCALE as f32).to_bits(), 0x3F00_0000);
+
+        // The shift is dword_853A9C * 0.5 (= 2160 * 0.5 = 1080 for the dump
+        // constant), not the frame time.  It is added to rect[0]/rect[2].
+        let (shifted, _) = sub_4cfa30(1, 0, true, true, true, rect6, rect9, 2160.0, false, false);
+        let s = shifted.unwrap();
+        assert_eq!((s.x0, s.y0, s.w, s.h), (0.0, 1080.0, 396.0, 558.0));
+
+        // Rect9 fallback is still the decompiled formula, but it is not the
+        // source of the two 0x5F10063F HUD-plan quads: those are
+        // sub_4D4E80 slot10 idx1 (draw 7155) and sub_4D6FE0 slot7 (draw 7177).
+        let (first, second) = sub_4cfa30(
+            1, 0, false, false, false, rect6, rect9, 2160.0, false, false,
+        );
+        assert!(first.is_none());
+        let s = second.expect("rect9 fallback");
+        assert_eq!((s.x0, s.y0, s.w, s.h), (0.0, 0.0, 396.0, 99.0));
+        assert_eq!(s.color, 0x5F10_063F);
+
+        // The two 0x5F10063F quads actually in hud_plan are produced by the
+        // sub_4D4E80 slot-10 idx-1 rect [0,405,342,774] (draw 7155) and the
+        // sub_4D6FE0 slot-7 rect [1571,0,2156,500] (draw 7177).
+        let q7155 = crate::retail_dump_align593_w4a::r593_4cfa30_quad([0.0, 405.0, 342.0, 774.0]);
+        assert_eq!(q7155[0], [405.0, 72.0]);
+        assert_eq!(q7155[2], [774.0, 315.0]);
+        let q7177 = crate::retail_dump_align593_w4a::r593_4cfa30_quad([1571.0, 0.0, 2156.0, 500.0]);
+        assert_eq!(q7177[0], [0.0, 1643.0]);
+        assert_eq!(q7177[2], [500.0, 2129.0]);
     }
 
     #[test]

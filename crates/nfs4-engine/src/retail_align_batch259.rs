@@ -902,14 +902,21 @@ pub fn sub_4e1f10_depth_ok(depth: f32) -> bool {
     (1065353216..=1132462080).contains(&bits)
 }
 
-/// `1 / depth`, with the shared zero guard.
+/// `1 / depth`, with the shared zero guard, then the retail `× dbl_599FB7`
+/// (`1.05`).  The decompiled body computes `v51 = (float)(1.0 / v48)` and
+/// stores `(float)((double)v51 * dbl_599FB7)` (004E1F10 lines 95-98), so the
+/// reciprocal is first rounded to f32 and only then multiplied in double
+/// before the final f32 store.  The two-step rounding is required by the
+/// pairfinal tick 559 depths: `0x436E2E2D` gives `0x3B907489` (dump rhw),
+/// while an unrounded `1.05/depth` gives `0x3B90748A`.
 pub fn sub_4e1f10_inv_depth(depth: f32) -> f32 {
     let depth = if depth.abs() == 0.0 {
         0.000015259022
     } else {
         depth
     };
-    1.0 / depth
+    let inv = 1.0f32 / depth;
+    (f64::from(inv) * 1.05) as f32
 }
 
 /// `256 - round_to_nearest_even(depth)`, shifted left eight and saturated to
@@ -1224,11 +1231,15 @@ pub struct EmblemPlan {
 
 /// Filename policy of `sub_53F490`.
 ///
-/// Kinds 1, 2 and 4 use model `shp2`, kind 5 and the default car path use
-/// `shp1`.  Downloaded content lives under `Cars\<folder>\`, while the
-/// local path is `prefix + model + ".qfs"`.  Kind 5's local name adds the
-/// toggling digit (`1 <-> 2`), kind 6 uses `T%02d.qfs`, kind 7 uses
-/// `black.qfs`, and the default negative argument returns `None`.
+/// `layout24` is always `shp1`; the separate `model26` field is `shp2` for
+/// kinds 1, 2 and 4, `shp1` for kind 5 and the default car path, and `None`
+/// for kinds 6/7.  The **local** QFS filename is built from the car model
+/// name, not from `shp1`/`shp2`: `local_prefix + car_model + ".qfs"`, and
+/// kind 5 uses `local_prefix + car_model + toggle + ".qfs"` (the toggle
+/// flips `2 <-> anything else -> 2`).  Downloaded content lives under
+/// `remote_prefix + "Cars\\" + folder + "\\" + car_model + ".qfs"`.  Kind 6
+/// uses `T%02d.qfs`, kind 7 uses `black.qfs` and leaves `path27` empty; a
+/// negative kind returns `None`.
 pub fn sub_53f490_plan(
     kind: i32,
     downloaded: bool,
@@ -1251,7 +1262,11 @@ pub fn sub_53f490_plan(
     let mut next_toggle = None;
     let (path25, path27) = match kind {
         1 | 2 | 4 => {
-            let p = if downloaded { remote() } else { local("shp2") };
+            let p = if downloaded {
+                remote()
+            } else {
+                local(car_model)
+            };
             (p.clone(), p)
         }
         5 => {
@@ -1259,7 +1274,7 @@ pub fn sub_53f490_plan(
                 let p = remote();
                 (p.clone(), p)
             } else {
-                let p = format!("{local_prefix}shp1{toggle}.qfs");
+                let p = format!("{local_prefix}{car_model}{toggle}.qfs");
                 next_toggle = Some(if toggle == 2 { 1 } else { 2 });
                 (p.clone(), p)
             }
@@ -1275,7 +1290,7 @@ pub fn sub_53f490_plan(
                 let p = remote();
                 (p.clone(), p)
             } else {
-                let p = local("shp1");
+                let p = local(car_model);
                 (p.clone(), p)
             }
         }
@@ -1964,8 +1979,25 @@ mod tests {
         assert!(!sub_4e1f10_depth_ok(256.1));
         assert!(!sub_4e1f10_depth_ok(0.0));
         assert!(!sub_4e1f10_depth_ok(-1.0));
-        assert_eq!(sub_4e1f10_inv_depth(2.0), 0.5);
-        assert_eq!(sub_4e1f10_inv_depth(0.0), 65535.0);
+        // rhw = f32(f32(1/depth) * 1.05), with the shared zero guard.
+        assert_eq!(sub_4e1f10_inv_depth(2.0), 0.525);
+        assert_eq!(sub_4e1f10_inv_depth(0.0).to_bits(), 0x4786_65E0);
+        assert_eq!(sub_4e1f10_inv_depth(0.0), 68811.75);
+        // All five pairfinal tick 559 a5=13 light sprites: the dump's rhw
+        // words are reproduced bit-exactly from the dump's depth words.
+        for (depth_bits, rhw_bits) in [
+            (0x4325_5607u32, 0x3BD0_198Du32),
+            (0x436E_2E2Du32, 0x3B90_7489u32),
+            (0x4370_6F65u32, 0x3B8F_19BEu32),
+            (0x42AD_C9D1u32, 0x3C45_FA90u32),
+            (0x42BA_9E20u32, 0x3C38_5E4Fu32),
+        ] {
+            assert_eq!(
+                sub_4e1f10_inv_depth(f32::from_bits(depth_bits)).to_bits(),
+                rhw_bits,
+                "pairfinal tick 559 rhw for depth {depth_bits:#010x}"
+            );
+        }
         assert_eq!(sub_4e1f10_alpha_scale(1.0), 0xFF00);
         // x87 fistp rounds ties to even: 1.5 -> 2, 2.5 -> 2.
         assert_eq!(sub_4e1f10_alpha_scale(1.5), 0xFE00);
@@ -2120,15 +2152,17 @@ mod tests {
         assert_eq!(p.next_toggle, None);
 
         let p = sub_53f490_plan(1, false, "R\\", "L\\", "F", "CM", 1, 0).unwrap();
-        assert_eq!(p.path25, "L\\shp2.qfs");
+        // The local branch uses the car model name ("CM"), not "shp2";
+        // "shp2" is only the v49[26] model field.
+        assert_eq!(p.path25, "L\\CM.qfs");
         assert_eq!(p.model26, Some("shp2"));
 
         let p = sub_53f490_plan(5, false, "R\\", "L\\", "F", "CM", 1, 0).unwrap();
-        assert_eq!(p.path25, "L\\shp11.qfs");
+        assert_eq!(p.path25, "L\\CM1.qfs");
         assert_eq!(p.model26, Some("shp1"));
         assert_eq!(p.next_toggle, Some(2));
         let p = sub_53f490_plan(5, false, "R\\", "L\\", "F", "CM", 2, 0).unwrap();
-        assert_eq!(p.path25, "L\\shp12.qfs");
+        assert_eq!(p.path25, "L\\CM2.qfs");
         assert_eq!(p.next_toggle, Some(1));
         let p = sub_53f490_plan(5, true, "R\\", "L\\", "F", "CM", 1, 0).unwrap();
         assert_eq!(p.path25, "R\\Cars\\F\\CM.qfs");
@@ -2143,6 +2177,50 @@ mod tests {
         assert_eq!(p.path27, "");
         assert_eq!(p.model26, None);
         assert!(sub_53f490_plan(-1, false, "R\\", "L\\", "F", "CM", 1, 0).is_none());
+    }
+
+    #[test]
+    fn sub_53f490_emblem_paths_match_wave4a_dump_strings() {
+        // pairfinal.full.bin (identical in all five dumps):
+        // off_5BD2DC[1]="SaveData\\", off_5BD2DC[14]="Data\\FeArt\\VidWall\\";
+        // dword_7C4B40=10 -> cache[10] model "Ldia", folder "LDIA",
+        // u32@+888 & 4 == 0 (not downloaded);
+        // dword_7C4B94=0/dword_68BFD4[0]=0 -> "Bmw5"/"BMW5";
+        // dword_72B830=0 -> "Bmw5" for kind 5; dword_5BA1D0[0]=1.
+        let remote = "SaveData\\";
+        let local = "Data\\FeArt\\VidWall\\";
+
+        let k1 = sub_53f490_plan(1, false, remote, local, "LDIA", "Ldia", 1, 1).unwrap();
+        assert_eq!(k1.path25, "Data\\FeArt\\VidWall\\Ldia.qfs");
+        assert_eq!(k1.path27, k1.path25);
+        assert_eq!(k1.model26, Some("shp2"));
+        let k1d = sub_53f490_plan(1, true, remote, local, "LDIA", "Ldia", 1, 1).unwrap();
+        assert_eq!(k1d.path25, "SaveData\\Cars\\LDIA\\Ldia.qfs");
+
+        for kind in [2, 4] {
+            let k = sub_53f490_plan(kind, false, remote, local, "BMW5", "Bmw5", 1, 1).unwrap();
+            assert_eq!(k.path25, "Data\\FeArt\\VidWall\\Bmw5.qfs");
+            assert_eq!(k.model26, Some("shp2"));
+        }
+        let k5 = sub_53f490_plan(5, false, remote, local, "BMW5", "Bmw5", 1, 1).unwrap();
+        assert_eq!(k5.path25, "Data\\FeArt\\VidWall\\Bmw51.qfs");
+        assert_eq!(k5.model26, Some("shp1"));
+        assert_eq!(k5.next_toggle, Some(2));
+        let k5b = sub_53f490_plan(5, false, remote, local, "BMW5", "Bmw5", 2, 1).unwrap();
+        assert_eq!(k5b.path25, "Data\\FeArt\\VidWall\\Bmw52.qfs");
+        assert_eq!(k5b.next_toggle, Some(1));
+        let k5d = sub_53f490_plan(5, true, remote, local, "BMW5", "Bmw5", 1, 1).unwrap();
+        assert_eq!(k5d.path25, "SaveData\\Cars\\BMW5\\Bmw5.qfs");
+        assert_eq!(k5d.model26, Some("shp1"));
+        assert_eq!(k5d.next_toggle, None);
+
+        let k6 = sub_53f490_plan(6, false, remote, local, "", "", 1, 1).unwrap();
+        assert_eq!(k6.path25, "Data\\FeArt\\VidWall\\T01.qfs");
+        assert_eq!(k6.model26, None);
+        let k7 = sub_53f490_plan(7, false, remote, local, "", "", 1, 1).unwrap();
+        assert_eq!(k7.path25, "Data\\FeArt\\VidWall\\black.qfs");
+        assert_eq!(k7.path27, "");
+        assert_eq!(k7.model26, None);
     }
 
     #[test]

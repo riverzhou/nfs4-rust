@@ -8,6 +8,16 @@
 > 自本轮起，旧文里围绕 `pairfinal.rdc_4k.png` 的 MAE 调参记录只算历史证据，
 > **不再是工作目标、通过条件或调参信号**。
 
+> **2026-12-21 用户重申（Round591 起）**：仍按本页五阶段顺序，不得跳步：
+> 1) 先把内存 dump 的数据彻底、透彻地解析成 JSON+BIN（含纹理），补齐并量化剩余 UNKNOWN；
+> 2) 把所有源码与逆向代码逐函数一一对齐、算法对齐，用内存 dump 数据验证，逐函数对比，一个一个过；
+> 3) 禁止用参考图调参，debug 只用内存数据；
+> 4) 用实际发车倒计时场景与内存 dump 同帧抓的 Vulkan 帧做对比；
+> 5) 最最后才核对参考图。
+> **原则（用户指定）**：用内存数据 + 算法对齐的方式验证，不要用图片验证——数据对齐能指出错在哪，图片对齐非常模糊。
+> 执行要求：加快进度，每一批并行处理尽可能多的内存 dump 与源码函数；阶段 1/2/4 仍 partial、阶段 5 未开始，不提前宣告完成。
+> 当前（Round590 末）：best-debug gate（D config+captured-state+ROAD window+sector union+layer mask+`NFS4_RETAIL_DEPTH=1`）P327/P328 numeric PASS（matched6555/6555, v4only0, extra0, coverage1.0），raw-bit NOT_EXACT；真 default 仍 m6555/v0/e1821；全部 debug env 默认 off 未 promote。
+
 ## 硬规则（阶段 3 从此刻起生效，不能等到最后）
 
 1. **禁止用参考图调参**：不扫参数看 MAE/SSIM/直方图像素是否变好，不因截图更像

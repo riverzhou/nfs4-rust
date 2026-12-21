@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-21 Round 623 末最新计数**：`verified=3639`,`partial=301`,`analysis_only=1678`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 T1 65–256 B 分层批量：8 子代 ×14 = 112 个函数（165–191 B，callers=1 段）**全部 verified**（HA–HH）。新模块 retail_dump_align623_{ha,hb,hc,hd,he,hf,hg,hh}.rs（120 tests）；`cargo test --workspace` **8591 passed / 0 failed**。T1 剩 737 个。阶段4仍 partial、阶段5未开始。
+>
 > **2026-12-21 Round 622 末最新计数**：`verified=3527`,`partial=301`,`analysis_only=1790`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 T1 65–256 B 分层批量：8 子代 ×14 = 112 个函数（134–165 B，callers=1 段）**全部 verified**（GS–GZ）。新模块 retail_dump_align622_{gs,gt,gu,gv,gw,gx,gy,gz}.rs（120 tests）；`cargo test --workspace` **8471 passed / 0 failed**。T1 剩 849 个。阶段4仍 partial、阶段5未开始。
 >
 > **2026-12-21 Round 621 末最新计数**：`verified=3415`,`partial=301`,`analysis_only=1902`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 T1 65–256 B 分层批量：8 子代 ×14 = 112 个函数（111–133 B，callers=1 段）**全部 verified**（GK–GR）。新模块 retail_dump_align621_{gk,gl,gm,gn,go,gp,gq,gr}.rs（118 tests）；`cargo test --workspace` **8351 passed / 0 failed**。T1 剩 961 个。阶段4仍 partial、阶段5未开始。

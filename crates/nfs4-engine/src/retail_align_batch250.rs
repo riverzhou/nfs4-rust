@@ -20,10 +20,18 @@ fn round_mul_fixed(value: i32, multiplier: i32) -> i32 {
 
 // ---------------------------------------------------------------------------
 // sub_454100 (0x00454100): affine transform, reciprocal-Z projection and the
-// 3D clip flag byte.  flt_5B0950/flt_5B0954 are both 1.0 at run time; the
+// 3D clip flag byte.  flt_5B0950/flt_5B0954 are the real projection scales
+// 1446.825927734375 / -1446.825927734375 in the pairfinal dump (not 1.0); the
 // viewport offsets and bounds live in dword_680F68..dword_680F94 and are
 // passed in explicitly here.
 // ---------------------------------------------------------------------------
+
+/// `flt_5B0950` @ 0x005B0950: horizontal projection scale (bits `0x44B4DA6E`,
+/// 1446.825927734375), read by `sub_454100` lines 49/92.
+const SUB454100_PROJ_H: f32 = f32::from_bits(0x44B4_DA6E);
+/// `flt_5B0954` @ 0x005B0954: vertical projection scale (bits `0xC4B4DA6E`,
+/// -1446.825927734375), read by `sub_454100` lines 50/93.
+const SUB454100_PROJ_V: f32 = f32::from_bits(0xC4B4_DA6E);
 
 /// Projected output written by `sub_454100`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -49,7 +57,8 @@ pub struct Sub454100Clip {
 /// Port of `sub_454100` (`0x00454100`).
 ///
 /// `points[i]` is transformed with the row-major 3x3 matrix in `matrix` plus
-/// `translation`, divided by Z, shifted by `offsets` (the two
+/// `translation`, divided by Z, scaled by `flt_5B0950/flt_5B0954`
+/// (`SUB454100_PROJ_H` / `SUB454100_PROJ_V`), shifted by `offsets` (the two
 /// `flt_680F98/flt_680F9C` globals), and classified against `clip`.
 pub fn sub_454100_transform(
     points: &[[f32; 3]],
@@ -78,8 +87,8 @@ pub fn sub_454100_transform(
             z = f32::from_bits(931_135_616);
         }
         let rhw = 1.0f32 / z;
-        let sx = rhw * x + offsets[0];
-        let sy = rhw * y + offsets[1];
+        let sx = SUB454100_PROJ_H * rhw * x + offsets[0];
+        let sy = SUB454100_PROJ_V * rhw * y + offsets[1];
 
         let mut flags = 0u8;
         if rhw < 0.0 || rhw >= clip.z_max {
@@ -1887,44 +1896,127 @@ mod tests {
     #[test]
     fn sub_454100_transform_matches_decompiled_formula() {
         let identity = [1.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+        // Same guard band and inverse-z limit as pairfinal.full.bin
+        // (dword_680F78..dword_680F94).
         let clip = Sub454100Clip {
             x_min: 0.0,
-            x_max: 4.0,
-            y_min: 0.0,
-            y_max: 4.0,
-            z_max: 10.0,
+            x_max: 3840.0,
+            y_min: 120.0,
+            y_max: 2040.0,
+            z_max: 1.0,
         };
+        let offsets = [1920.0f32, 1020.0];
         let points = [
-            [1.0f32, 2.0, 0.5],
-            [3.0, 0.5, 0.5],
-            [-0.5, 0.5, 0.5],
-            [0.5, 3.0, 0.5],
-            [0.5, -0.5, 0.5],
-            [0.5, 0.5, -1.0],
-            [0.5, 0.5, 1.0],
+            [0.0f32, 0.0, 2.0], // centre at rhw 0.5: in bounds
+            [3.0, 0.0, 2.0],    // x > 3840 -> 2
+            [-3.0, 0.0, 2.0],   // x < 0 -> 1
+            [0.0, -2.0, 2.0],   // y > 2040 -> 4
+            [0.0, 2.0, 2.0],    // y < 0 -> 8
+            [0.0, 0.0, -1.0],   // rhw < 0 -> 16
+            [0.0, 0.0, 1.0],    // z == 1.0 -> 0x37800080
         ];
         let mut out = [Sub454100Vertex::default(); 7];
-        let n = sub_454100_transform(&points, [0.0; 3], &identity, clip, [0.0; 2], &mut out);
+        let n = sub_454100_transform(&points, [0.0; 3], &identity, clip, offsets, &mut out);
         assert_eq!(n, 7);
         assert_eq!(
             out[0],
             Sub454100Vertex {
-                x: 2.0,
-                y: 4.0,
-                z: 0.5,
-                rhw: 2.0,
+                x: 1920.0,
+                y: 1020.0,
+                z: 2.0,
+                rhw: 0.5,
                 flags: 0
             }
         );
+        // The decompiled product order is (proj_h * rhw) * x + offset.
+        assert_eq!(
+            out[1].x,
+            SUB454100_PROJ_H * 0.5 * 3.0 + offsets[0],
+            "projection multiplier must be flt_5B0950, not 1.0"
+        );
         assert_eq!(out[1].flags, 2);
+        assert_eq!(out[1].y, 1020.0);
+        assert_eq!(out[2].x, SUB454100_PROJ_H * 0.5 * -3.0 + offsets[0]);
         assert_eq!(out[2].flags, 1);
+        assert_eq!(out[3].y, SUB454100_PROJ_V * 0.5 * -2.0 + offsets[1]);
         assert_eq!(out[3].flags, 4);
+        assert_eq!(out[4].y, SUB454100_PROJ_V * 0.5 * 2.0 + offsets[1]);
         assert_eq!(out[4].flags, 8);
         assert_eq!(out[5].flags, 16);
         assert_eq!(out[6].z.to_bits(), 931_135_616);
         let expected_rhw = 1.0f32 / out[6].z;
         assert_eq!(out[6].rhw.to_bits(), expected_rhw.to_bits());
-        assert_eq!(out[6].x.to_bits(), (expected_rhw * 0.5).to_bits());
+        assert_eq!(
+            out[6].x.to_bits(),
+            (SUB454100_PROJ_H * expected_rhw * 0.0 + offsets[0]).to_bits()
+        );
+        assert_eq!(out[6].flags, 16);
+    }
+
+    #[test]
+    fn sub_454100_transform_matches_pairfinal_block133_projection() {
+        use crate::retail_dump_align592_a::{
+            R592_PAIRFINAL_VIEW_MATRIX, R592_PAIRFINAL_VIEW_TRANSLATION, R592_PROJ_H, R592_PROJ_V,
+        };
+        assert_eq!(SUB454100_PROJ_H.to_bits(), R592_PROJ_H.to_bits());
+        assert_eq!(SUB454100_PROJ_V.to_bits(), R592_PROJ_V.to_bits());
+
+        // Block 133 `ptBounding` at 0x005E05B4 + 1512*133 + 132 (pairfinal
+        // tick 559).  This is the same dump observation pinned by
+        // retail_dump_align592_a::r592_sub_454100_projects_dump_block_bbox_corners.
+        let points = [
+            [-32.252288818359375, 6.0, 174.83041381835938],
+            [-157.12921142578125, 6.0, 1.7822723388671875],
+            [-102.3028564453125, 6.0, -37.7821044921875],
+            [22.57403564453125, 6.0, 135.26602172851562],
+        ];
+        let clip = Sub454100Clip {
+            x_min: 0.0,
+            x_max: 3840.0,
+            y_min: 120.0,
+            y_max: 2040.0,
+            z_max: 1.0,
+        };
+        let mut out = [Sub454100Vertex::default(); 4];
+        let n = sub_454100_transform(
+            &points,
+            R592_PAIRFINAL_VIEW_TRANSLATION,
+            &R592_PAIRFINAL_VIEW_MATRIX,
+            clip,
+            [1920.0, 1020.0],
+            &mut out,
+        );
+        assert_eq!(n, 4);
+        let want = [
+            (8495.9482421875f32, 687.7086181640625f32),
+            (-3511.18505859375, 686.017822265625),
+            (5259.7177734375, 928.3847045898438),
+            (-2205.68505859375, 929.0326538085938),
+        ];
+        let mut and = 0xFFu8;
+        for (i, v) in out.iter().enumerate() {
+            assert!(
+                (v.x - want[i].0).abs() < 0.01,
+                "corner {i} sx {} vs {}",
+                v.x,
+                want[i].0
+            );
+            assert!(
+                (v.y - want[i].1).abs() < 0.01,
+                "corner {i} sy {} vs {}",
+                v.y,
+                want[i].1
+            );
+            and &= v.flags;
+        }
+        // Two corners are behind the camera (clip bit 16), the two in front
+        // are outside opposite x guard bounds (codes 2/1).  Their AND is zero,
+        // matching the tick 450/559 block gate capture.
+        assert_eq!(out[0].flags, 16);
+        assert_eq!(out[1].flags, 16);
+        assert_eq!(out[2].flags, 2);
+        assert_eq!(out[3].flags, 1);
+        assert_eq!(and, 0);
     }
 
     #[test]

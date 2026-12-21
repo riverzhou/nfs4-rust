@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-21 Round 607 末最新计数**：`verified=1395`,`partial=254`,`analysis_only=3969`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch BI–BP 各 8 函数（64 个 analysis_only → 53 verified + 11 partial）。新模块 retail_dump_align607_{bi,bj,bk,bl,bm,bn,bo,bp}.rs（+consts，72 tests）；`cargo test --workspace` **6406 passed / 0 failed**。阶段4仍 partial、阶段5未开始。
+>
 > **2026-12-21 Round 606 末最新计数**：`verified=1342`,`partial=243`,`analysis_only=4033`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch BA–BH 各 8 函数（64 个 analysis_only → 59 verified + 5 partial）。新模块 retail_dump_align606_{ba,bb,bc,bd,be,bf,bg,bh}.rs（72 tests）；`cargo test --workspace` **6334 passed / 0 failed**。阶段4仍 partial、阶段5未开始。
 >
 > **2026-12-21 Round 605 末最新计数**：`verified=1283`,`partial=238`,`analysis_only=4097`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch AS–AZ 各 8 函数（64 个 analysis_only → 53 verified + 11 partial）。新模块 retail_dump_align605_{as,at,au,av,aw,ax,ay,az}.rs（75 tests）；`cargo test --workspace` **6262 passed / 0 failed**。阶段4仍 partial、阶段5未开始。

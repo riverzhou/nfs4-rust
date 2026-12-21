@@ -54,7 +54,7 @@
 - `sub_49F4F0`：0x5979A5/0x5979AA 常量；dialog 0x0321799E="Select race type:"；capture_A events #560 x=330,y=146,sel=0,align=2,color=0x2834f9d5→#562 width=85→#563 final_x=288；caller 0x44FC0E push 0x5A=90，85<90 不截断。缺口：无 49F4F0 入口 hook，截断分支用合成测宽闭包。
 - `sub_519FA0`：五 dump 853A90..9C=[0,0,3840,2160]；dialog snapshot=[0,0,640,480]；寄存器映射 EDX<-src0, EBX<-src1, ECX<-src2, stack<-src3。
 - `sub_4CEED0`：五 dump 7CB0CC 16×5 表 2560B 同 SHA eae9d4e0…；80 记录逐 dword；返回 32*a2（(0,0)->[0,0x43BF0000,0x43AB0000,0x443BC000] EAX=0；(4,4)->(99,1380,396,2244) EAX=128）。
-- `sub_54CFA0`：dialog snapshot 0x729290=0x0321D740 SHPI count=324；首项 key 0x32676267→0x0321E170、末项 0x6E6F6472→0x0389CB68；重复键 0x74696C72→entry[27](0x436F60)；五 gameplay dump 729290=0。
+- `sub_54CFA0`：dialog snapshot 0x729290=0x0321D740 SHPI count=324；首项 key 0x32676267→0x0321E170、末项 0x6E6F6472→0x0389CB68；重复键 0x74696C72→entry[27] (0x436F60)；五 gameplay dump 729290=0。
 - `sub_451090`：包装层 asm 映射 category=4、key1=EAX、key2=EDX、ordinal=EBX、out=ECX；五 dump 5B0718[4]=2、7C4B80=1、7C4CE0=1；二键过滤 arity=2。缺口：未重建 sub_4536F0 枚举。
 - `sub_555510`：五 dump 5C4750 头=[0xB40CE0,0x1F0CE0,0x1F0CE0,0x28F0CE0,0x1F0CE0]；各 104 节点、node+0x1C=0x46524545、next=node−0x20。
 - `sub_484B80`：五 dump+dialog snapshot 726BF4/726C18/byte726C10/726C14=0，726C9C=255（sub_484B70）。

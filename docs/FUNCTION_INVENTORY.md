@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-21 Round 613 末最新计数**：`verified=2372`,`partial=301`,`analysis_only=2945`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 T0 分层批量：8 子代 ×28 = 224 个 ≤64 B tiny 函数（callers=0 段）**全部 verified**（DY–EF）。新模块 retail_dump_align613_{dy,dz,ea,eb,ec,ed,ee,ef}.rs（125 tests）；`cargo test --workspace` **7327 passed / 0 failed**。T0 剩余 315 个。阶段4仍 partial、阶段5未开始。
+>
 > **2026-12-21 Round 612 末最新计数**：`verified=2148`,`partial=301`,`analysis_only=3169`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 T0 分层批量：8 子代 ×28 = 224 个 ≤64 B tiny 函数 → 223 verified + 1 partial（43A620）。新模块 retail_dump_align612_{dq,dr,ds,dt,du,dv,dw,dx}.rs（228 tests）；`cargo test --workspace` **7202 passed / 0 failed**；子代 cargo 加 CARGO_BUILD_JOBS=2（CPU 负载 ~59%）。T0 剩余 539 个。阶段4仍 partial、阶段5未开始。
 >
 > **2026-12-21 Round 611 末最新计数**：`verified=1925`,`partial=300`,`analysis_only=3393`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 T0 分层批量：8 子代 ×28 = 224 个 ≤64 B tiny 函数**全部 verified**（DI–DP）。新模块 retail_dump_align611_{di,dj,dk,dl,dm,dn,do,dp}.rs（229 tests）；`cargo test --workspace` **6974 passed / 0 failed**。T0 剩余 763 个。阶段4仍 partial、阶段5未开始。

@@ -1529,7 +1529,9 @@ fn indices(nv: usize) -> Vec<u32> {
 /// draws 7158..7162 (draw 6989 is row 0).
 pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
     let (vertices, nv) = match row {
-        // sub_4D2960 panels: journal6989/7155/7166/7177.
+        // sub_4D2960 panels: journal6989/7155/7166/7177.  Only 6989 is the
+        // sub_4CFA30 rect6 path; 7155 is sub_4D4E80 slot10 idx1 and 7177 is
+        // sub_4D6FE0 slot7 idx0/1 (not sub_4CFA30 rect9, which is skipped).
         0 => (
             sub_4d2960_panel(0.0, 0.0, 396.0, 558.0, 0x2f00_7f00, true),
             16,

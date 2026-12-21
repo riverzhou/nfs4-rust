@@ -266,21 +266,26 @@ pub fn sub_4925b0_record(
     value
 }
 
-/// `sub_49A940`: after the in-place qsort, map every original menu slot
-/// (stride 804, first slot at base + 4) to its sorted position.  The raw
-/// `word_72B3F4[10]` table is initialised to -1 and written for the first
-/// `count` sorted entries.  Returns `(map, count)`.
+/// `sub_49A940`: the disassembly at `0x49A990..0x49A9A6` calls
+/// `qsort(v2, count, sub_49A710, 4)` on the **stack array of slot pointers**
+/// `v2`, where `v2[i] = dword_72B3E8 + 4 + 804*i` before the sort.  After
+/// the sort (`0x49A9CA..0x49AA00`) each sorted pointer `v2[i]` is compared
+/// with `dword_72B3E8 + 4 + 804*j` and the matching *original* slot index `j`
+/// is written to `word_72B3F4[i]`: the table is `sorted_pos -> original_slot`.
+///
+/// `sorted_original_slots[i]` is therefore the original slot index now at
+/// sorted position `i` (a permutation of `0..count` for a real run).  The
+/// raw `word_72B3F4[10]` table starts as ten -1 words and the first `count`
+/// positions are filled.  Returns `(map, count)`.
 pub fn sub_49a940_remap_slots(count: i32, sorted_original_slots: &[i32]) -> (Vec<i32>, i32) {
     let mut map = vec![-1i32; 10];
     let n = count.max(0) as usize;
-    for i in 0..n {
-        for j in 0..n.min(sorted_original_slots.len()) {
-            if sorted_original_slots[j] == i as i32 {
-                if i < map.len() {
-                    map[i] = j as i32;
-                }
-            }
-        }
+    for (i, original_slot) in sorted_original_slots
+        .iter()
+        .take(n.min(map.len()))
+        .enumerate()
+    {
+        map[i] = *original_slot;
     }
     (map, count)
 }
@@ -1095,13 +1100,31 @@ mod tests {
 
     #[test]
     fn sub_49a940_remaps_after_sort_permutation() {
+        // qsort(v2, count, sub_49A710, 4) sorts the local array of slot
+        // pointers; the asm loop writes word_72B3F4[sorted_pos] =
+        // original_slot_index.  The value is copied, not inverted.
         let (map, count) = sub_49a940_remap_slots(4, &[2, 0, 3, 1]);
         assert_eq!(count, 4);
-        assert_eq!(map, vec![1, 3, 0, 2, -1, -1, -1, -1, -1, -1]);
+        assert_eq!(map, vec![2, 0, 3, 1, -1, -1, -1, -1, -1, -1]);
         let (identity, _) = sub_49a940_remap_slots(3, &[0, 1, 2]);
         assert_eq!(&identity[..3], &[0, 1, 2]);
         let (empty, _) = sub_49a940_remap_slots(0, &[]);
         assert_eq!(empty, vec![-1; 10]);
+
+        // pairfinal tick 559 (also the other four dumps): dword_72B3E8
+        // count=10, stride 804, first dwords at 0x52FE844+804*i are
+        // [4,8,1,0,9,5,6,7,3,2] (a permutation).  word_72B3F4[0..10] is
+        // still zero and dword_72B408=0, i.e. the function has not run since
+        // the table was cleared.  A real run writes the slot indices
+        // themselves into sorted positions (never the inverse mapping).
+        let dumped_original_at_sorted_pos = [4i32, 8, 1, 0, 9, 5, 6, 7, 3, 2];
+        let (predicted, count) = sub_49a940_remap_slots(10, &dumped_original_at_sorted_pos);
+        assert_eq!(count, 10);
+        assert_eq!(predicted, dumped_original_at_sorted_pos.to_vec());
+        assert_eq!(predicted.iter().sum::<i32>(), 45);
+        let mut sorted = predicted.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, (0..10).collect::<Vec<_>>());
     }
 
     #[test]

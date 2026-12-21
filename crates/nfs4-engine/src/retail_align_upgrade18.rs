@@ -854,9 +854,15 @@ pub struct Sub49f240FontOut {
 /// `dword_729284 != 0`: `sub_52F9D0(EAX=text)` gives the raw width; the
 /// x87 chain multiplies by 640.0 and divides by 3840, then truncates.
 /// Else `dword_5C3998` is set to 16, `sub_552840` gets
-/// `EAX=dword_5B8490[16*normalised]`, `EDX=text`, `ECX/EBX` output pointers
+/// `EAX = dword_5B8490[4*normalised]`, `EDX=text`, `ECX/EBX` output pointers
 /// (two int32 outputs) plus two stacked float outputs; the first float is
 /// truncated into the result and `dword_5C3998` is restored.
+///
+/// The font lookup index comes from the asm at `0x49F28F..0x49F2A3`:
+/// `shl eax,4; mov eax,[eax+0x5B8490]`.  `selector << 4` is a **byte**
+/// offset into the `dword_5B8490` table, so the dword index is
+/// `4 * selector`, not `16 * selector`.  `font_lookup` receives that dword
+/// index (`normalised << 2`).
 pub fn sub_49f240_upgrade(
     text: Option<&str>,
     selector: u32,
@@ -882,7 +888,7 @@ pub fn sub_49f240_upgrade(
     }
     let previous = *dword_5c3998;
     *dword_5c3998 = 16;
-    let font = font_lookup(normalised);
+    let font = font_lookup(normalised.wrapping_shl(2));
     let out = font_measure(text, font, *dword_5c3998, normalised);
     *dword_5c3998 = previous;
     out.width as i32
@@ -2043,8 +2049,38 @@ mod tests {
         assert_eq!(got, 12);
         assert_eq!(probe, 0x99);
         assert_eq!(selector, 2);
-        assert_eq!(lookup_arg, vec![2]);
+        // selector 2 -> asm byte offset 2<<4 = 32 -> dword index 8; the old
+        // code passed 2 (which would mean dword_5B8490[2], and a documented
+        // 16*selector dword indexing would mean 32 dwords/128 bytes).
+        assert_eq!(lookup_arg, vec![8]);
         assert_eq!(measure, Some(("text".to_string(), 0x5555, 16, 2)));
+
+        // Pin the dword index for selector 1: byte offset 16 -> dword 4.
+        let mut probe = 0u32;
+        let mut selector = 0u32;
+        let mut lookup_arg = 0u32;
+        let got = sub_49f240_upgrade(
+            Some("x"),
+            1,
+            0,
+            &mut probe,
+            &mut selector,
+            |index| {
+                lookup_arg = index;
+                0
+            },
+            |_| panic!("flag 0 must not call 52F9D0"),
+            |_, _, _, _| Sub49f240FontOut {
+                ecx_out: 0,
+                ebx_out: 0,
+                width: 5.5,
+                height: 0.0,
+            },
+        );
+        assert_eq!(lookup_arg, 4);
+        assert_eq!(got, 5);
+        assert_eq!(probe, 0);
+        assert_eq!(selector, 1);
 
         let mut probe = 0u32;
         let mut selector = 0u32;

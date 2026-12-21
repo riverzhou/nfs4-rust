@@ -245,15 +245,23 @@ pub fn sub_47b5b0_hit_test(hit: &RetailHitBox, x: i32, y: i32, active: bool) -> 
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetailUvTable {
-    /// Frames at handle+816, each four bytes.
+    /// Frames at handle+816, each four bytes; `len()` is the retail count
+    /// `u32@handle+812 + 1` (`sub_473090`).
     pub frames: Vec<[u8; 4]>,
+    /// The one-past word at `handle+816+4*count`.  The retail guard is
+    /// `index > count` (not `>=`), so `index == count` reads this word.
+    pub one_past: [u8; 4],
     /// Last-frame variants at handle+880, two four-byte rows.
     pub last: [[u8; 4]; 2],
 }
 
 /// `sub_473250`: read a four-byte UV/color entry.  The final table index has
-/// two special variants at +880; every earlier index reads +816.  `index ==
-/// count` falls through the original bounds check and fails the slice lookup.
+/// two special variants at +880; every earlier index reads +816.  The bound
+/// check in the decompiled body is `if (a2 > v12) return -1`, so `index ==
+/// count` is *accepted* and reads the one-past word at `+816+4*count`
+/// (verified in pairfinal: non-zero for cached objects 2 and 3).  Only
+/// `index == count+1` and beyond are rejected.  A negative index is rejected
+/// defensively (retail does not test it and would read before +816).
 pub fn sub_473250_uv(table: &RetailUvTable, index: i32, variant: u32) -> Option<[u8; 4]> {
     let count = table.frames.len() as i32;
     if index > count || index < 0 {
@@ -264,6 +272,9 @@ pub fn sub_473250_uv(table: &RetailUvTable, index: i32, variant: u32) -> Option<
             return None;
         }
         return Some(table.last[variant as usize]);
+    }
+    if index == count {
+        return Some(table.one_past);
     }
     table.frames.get(index as usize).copied()
 }
@@ -653,15 +664,47 @@ mod tests_179_a {
     fn uv_choice_prefers_last_two_variants_only_for_final_index() {
         let table = RetailUvTable {
             frames: vec![[10, 20, 30, 40], [50, 60, 70, 80]],
+            one_past: [9, 10, 11, 12],
             last: [[1, 2, 3, 4], [5, 6, 7, 8]],
         };
         assert_eq!(sub_473250_uv(&table, 0, 0), Some([10, 20, 30, 40]));
         assert_eq!(sub_473250_uv(&table, 1, 0), Some([1, 2, 3, 4]));
         assert_eq!(sub_473250_uv(&table, 1, 1), Some([5, 6, 7, 8]));
         assert_eq!(sub_473250_uv(&table, 1, 2), None);
-        assert_eq!(sub_473250_uv(&table, 2, 0), None);
+        // a2 == count is accepted by `a2 > count` and reads +816+4*count;
+        // the variant argument only matters at the last real index.
+        assert_eq!(sub_473250_uv(&table, 2, 0), Some([9, 10, 11, 12]));
+        assert_eq!(sub_473250_uv(&table, 2, 1), Some([9, 10, 11, 12]));
         assert_eq!(sub_473250_uv(&table, 3, 0), None);
         assert_eq!(sub_473250_uv(&table, -1, 0), None);
+    }
+
+    #[test]
+    fn uv_one_past_word_matches_pairfinal_objects_2_and_3() {
+        // pairfinal: 23 cached objects, counts from u32@+812+1 are
+        // [9,8,2,2,10,9,7,6,9,6,5,8,8,8,9,9,2,2,1,1,1,2,3] (sum 127 words at
+        // +816).  All +880/+884 variants are zero.  The dword at
+        // +816+4*count is zero for 21 objects; objects 2 and 3 are
+        // [5,51,71,127] and [89,116,151,127].
+        let make = |count: usize, one_past: [u8; 4]| RetailUvTable {
+            frames: vec![[0; 4]; count],
+            one_past,
+            last: [[0; 4], [0; 4]],
+        };
+        let obj2 = make(2, [5, 51, 71, 127]);
+        let obj3 = make(2, [89, 116, 151, 127]);
+        for table in [&obj2, &obj3] {
+            assert_eq!(sub_473250_uv(table, 1, 0), Some([0; 4]));
+            assert_eq!(sub_473250_uv(table, 1, 1), Some([0; 4]));
+            assert_eq!(sub_473250_uv(table, 1, 2), None);
+        }
+        assert_eq!(sub_473250_uv(&obj2, 2, 0), Some([5, 51, 71, 127]));
+        assert_eq!(sub_473250_uv(&obj3, 2, 0), Some([89, 116, 151, 127]));
+        assert_eq!(sub_473250_uv(&obj2, 2, 2), Some([5, 51, 71, 127]));
+        assert_eq!(sub_473250_uv(&obj2, 3, 0), None);
+        let zero = make(9, [0; 4]);
+        assert_eq!(sub_473250_uv(&zero, 9, 0), Some([0; 4]));
+        assert_eq!(sub_473250_uv(&zero, 10, 0), None);
     }
 
     #[test]

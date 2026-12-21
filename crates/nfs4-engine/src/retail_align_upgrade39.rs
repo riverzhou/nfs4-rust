@@ -1104,7 +1104,8 @@ pub struct Sub4cfa30State {
     pub v19: i32,
     pub component: i32,
     pub single_player: bool,
-    pub time: i32,
+    /// `dword_853A9C`: screen height (dump value 2160), NOT a frame time.
+    pub dword_853a9c: i32,
     pub rect6: [f32; 4],
     pub rect9: [f32; 4],
     pub dword_7c4bf4: i32,
@@ -1122,14 +1123,22 @@ pub struct Sub4cfa30Outcome {
 /// `sub_4CFA30`: draws rect 6 with colour `0x2F007F00` when the rect-8 flag
 /// and `sub_4DE8F0` are set, always calls `4DC790`, and when the track is
 /// not blocked (or state was not drawn) draws rect 9 with `0x5F10063F`.
-/// In single-player view 1 both x endpoints are shifted by `time * 0.5`.
+/// In single-player view 1 `rect[0]`/`rect[2]` are shifted by
+/// `dword_853A9C * flt_599713` = screen height * 0.5 (dump: 2160 * 0.5 =
+/// 1080), not by a frame time.  `flt_599713` at 0x599713 is 0.5 (bits
+/// `0x3F000000`).
+///
+/// In the pairfinal tick-559 HUD plan the rect-6 path runs (`v16 = 1`) and
+/// the rect-9 branch is skipped; the two `0x5F10063F` quads there (draws
+/// 7155 and 7177) come from `sub_4D4E80` slot 10 idx 1 and `sub_4D6FE0`
+/// slot 7 idx 0/1, not from this function.
 pub fn sub_4cfa30_upgrade(st: &Sub4cfa30State) -> Sub4cfa30Outcome {
     let mut ev = vec![
         "sub_4CEE80".to_string(),
         format!("sub_43C660:{}", st.component),
     ];
     let shift = if st.single_player && st.view == 1 {
-        f64::from(st.time) * f64::from_bits(0x3fe0_0000_0000_0000)
+        f64::from(st.dword_853a9c) * f64::from_bits(0x3fe0_0000_0000_0000)
     } else {
         0.0
     };
@@ -2985,7 +2994,9 @@ mod tests {
             v19: 3,
             component: 9,
             single_player: true,
-            time: 100,
+            // pairfinal tick 559: dword_853A9C = 2160, flt_599713 = 0.5
+            // => shift 2160 * 0.5 = 1080.
+            dword_853a9c: 2160,
             rect6: [10.0, 20.0, 110.0, 80.0],
             rect9: [1.0, 2.0, 3.0, 4.0],
             dword_7c4bf4: 0,
@@ -2996,7 +3007,7 @@ mod tests {
         let first = out.first.unwrap();
         assert_eq!(
             (first.x0, first.y0, first.w, first.h),
-            (20.0, 60.0, 60.0, 100.0)
+            (20.0, 1090.0, 60.0, 100.0)
         );
         assert_eq!(first.color, 0x2F00_7F00);
         assert!(out.second.is_none());
@@ -3014,7 +3025,7 @@ mod tests {
         let second = out.second.unwrap();
         assert_eq!(
             (second.x0, second.y0, second.w, second.h),
-            (2.0, 51.0, 2.0, 2.0)
+            (2.0, 1081.0, 2.0, 2.0)
         );
         assert_eq!(second.color, 0x5F10_063F);
         assert!(out.events.iter().any(|e| e == "sub_4CEED0:9:3"));

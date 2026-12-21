@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-21 Round 604 末最新计数**：`verified=1230`,`partial=227`,`analysis_only=4161`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch AK–AR 各 8 函数（64 个 analysis_only → 37 verified + 27 partial）+ 修 sub_4B9290 舍入（0x546C28 CW=0x1F7F RC=11 → truncate 不是 rint；−41×0.511811→−20）。新模块 retail_dump_align604_{ak,al,am,an,ao,ap,aq,ar}.rs（78 tests）；`cargo test --workspace` **6187 passed / 0 failed**。阶段4仍 partial、阶段5未开始。
+>
 > **2026-12-21 Round 603 末最新计数**：`verified=1193`,`partial=200`,`analysis_only=4225`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch AC–AJ 各 8 函数（64 个 analysis_only → 41 verified + 23 partial）。新模块 retail_dump_align603_{ac,ad,ae,af,ag,ah,ai,aj}.rs（+consts，76 tests）；`cargo test --workspace` **6109 passed / 0 failed**。阶段4仍 partial、阶段5未开始。
 >
 > **2026-12-21 Round 602 末最新计数**：`verified=1152`,`partial=177`,`analysis_only=4289`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch AC–AI 各 8 函数（56 个 analysis_only → 43 verified + 13 partial）+ bugfix-old 修 4 个旧 helper（SUB_481A00_DWORD_5CEBA0→0x5CEBA0、sub_567300 lane+0x40、sub_4ef160 漏清零、upgrade54 table+0x20C f32 48/48 bit-exact，+3 tests）。新模块 retail_dump_align602_{ac,ad,ae,af,ag,ah,ai}.rs（+consts，64 tests）；`cargo test --workspace` **6033 passed / 0 failed**。阶段4仍 partial、阶段5未开始。

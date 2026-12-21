@@ -2252,6 +2252,22 @@ impl Engine {
                 } else {
                     glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(yaw)
                 };
+                // Round 590: the plate corners belong to the car model that is
+                // actually loaded in this grid slot.  Default play uses
+                // RIVAL_CARS; the v6d captured-model override changes 5 of 7
+                // slot models, so the plate template must follow the override.
+                let plate_car_model: String = if ri < rivals_len {
+                    std::env::var("NFS4_CAPTURED_RIVAL_MODELS")
+                        .ok()
+                        .and_then(|s| s.split(',').nth(ri % 7).map(|x| x.to_string()))
+                        .unwrap_or_else(|| {
+                            crate::retail_runtime_layers::RIVAL_CARS
+                                [ri % crate::retail_runtime_layers::RIVAL_COUNT]
+                                .to_string()
+                        })
+                } else {
+                    String::new()
+                };
                 let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
                 // Round 323: slot206 is a separate additive pass with its own
                 // journal-derived UVs/colors (not the main RVX buffer).
@@ -2427,7 +2443,10 @@ impl Engine {
                 if ri < rivals_len {
                     if let Some(&plate_tex) = self.textures.get("runtime:216") {
                         let (corners, uvs) =
-                            crate::retail_runtime_layers::rival_plate_quad(ri);
+                            crate::retail_runtime_layers::rival_plate_quad_for_model(
+                                ri,
+                                &plate_car_model,
+                            );
                         let mut prvx = Vec::with_capacity(4);
                         for (c, uv) in corners.iter().zip(uvs.iter()) {
                             let clip = *vp * model * c.extend(1.0);
@@ -2530,6 +2549,7 @@ impl Engine {
                                 &mut file,
                                 base_batch + ri * 4 + 2,
                                 ri,
+                                &plate_car_model,
                                 model,
                                 *vp,
                                 lw,

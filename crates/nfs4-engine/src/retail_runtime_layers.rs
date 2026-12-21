@@ -115,6 +115,31 @@ pub const RIVAL_PLATE_CORNERS: [[[f32; 3]; 4]; RIVAL_COUNT] = [
     ],
 ];
 
+/// Which `RIVAL_PLATE_CORNERS` template belongs to a car model.
+///
+/// Round 590: the R326 plate corners were back-projected per car model (the
+/// FF50/FM50/LDIA/P911/BMW5 entries are distinct; the LDIA and FM50 entries
+/// repeat for the second grid slot that shares the model).  `RIVAL_CARS` used
+/// to map grid slot -> model one-to-one, so indexing the table by rival slot
+/// was equivalent.  The v6d captured-state overlay overrides the per-slot
+/// model list (`NFS4_CAPTURED_RIVAL_MODELS`, decoded from raw_ad4+0x1dc in
+/// main.rs), and for 5 of 7 slots the model differs from `RIVAL_CARS`:
+/// v6d `[BMW5, FF50, LDIA, P911, FM50, P911, LDIA]` vs static
+/// `[FF50, FM50, LDIA, P911, BMW5, LDIA, FM50]`.  Only slots 2 (LDIA) and
+/// 3 (P911) keep their model — exactly the two plate quads that matched the
+/// tick451 primary oracle.  The plate geometry follows the *car model*, not
+/// the grid slot, so select the corner template by model name.
+pub fn plate_corner_template_index(car_model: &str) -> usize {
+    match car_model {
+        "FF50" => 0,
+        "FM50" => 1,
+        "LDIA" => 2,
+        "P911" => 3,
+        "BMW5" => 4,
+        _ => 0,
+    }
+}
+
 /// Measured countdown rigid models of the seven rivals (grid order).
 ///
 /// Fitted from journal screen-space triangles back-projected to world space and
@@ -778,12 +803,13 @@ pub fn append_plate_rows(
     file: &mut impl std::io::Write,
     batch_id: usize,
     rival: usize,
+    car_model: &str,
     model: glam::Mat4,
     vp: glam::Mat4,
     lw: f32,
     lh: f32,
 ) {
-    let (corners, uvs) = rival_plate_quad(rival);
+    let (corners, uvs) = rival_plate_quad_for_model(rival, car_model);
     let rvx: Vec<Rvx> = corners
         .iter()
         .zip(uvs.iter())
@@ -819,7 +845,21 @@ pub fn append_plate_rows(
 /// Cell assignment: even rivals use the right half (u 0.5..1), odd the left;
 /// band row = rival / 2 (v 0..0.25, 0.25..0.5, 0.5..0.75, 0.75..1).
 pub fn rival_plate_quad(rival: usize) -> ([Vec3; 4], [[f32; 2]; 4]) {
-    let c = RIVAL_PLATE_CORNERS[rival % RIVAL_COUNT];
+    rival_plate_quad_for_model(rival, RIVAL_CARS[rival % RIVAL_COUNT])
+}
+
+/// Plate quad corners/UVs for the car model actually loaded into grid slot
+/// `rival`.  Default play uses `RIVAL_CARS` and is identical to
+/// `rival_plate_quad`; debug captured-model overrides pass the override name.
+pub fn rival_plate_quad_for_model(rival: usize, car_model: &str) -> ([Vec3; 4], [[f32; 2]; 4]) {
+    let slot = rival % RIVAL_COUNT;
+    // Default play (model == RIVAL_CARS[slot]) keeps the exact slot-indexed
+    // table entries bit-for-bit; only a model override uses the model template.
+    let c = if RIVAL_CARS[slot] == car_model {
+        RIVAL_PLATE_CORNERS[slot]
+    } else {
+        RIVAL_PLATE_CORNERS[plate_corner_template_index(car_model)]
+    };
     let (u0, u1) = if rival % 2 == 0 {
         (0.5, 1.0)
     } else {
@@ -971,6 +1011,40 @@ mod tests {
             assert_eq!(uvs[1], [uvs[2][0], uvs[0][1]], "right column u");
         }
         assert_eq!(seen.len(), RIVAL_COUNT);
+    }
+
+    #[test]
+    fn plate_corners_follow_the_loaded_car_model() {
+        // Default grid (RIVAL_CARS) keeps the exact slot-indexed corner table.
+        for i in 0..RIVAL_COUNT {
+            let (c, uv) = rival_plate_quad(i);
+            let (cm, uvm) = rival_plate_quad_for_model(i, RIVAL_CARS[i]);
+            assert_eq!(uv, uvm);
+            for k in 0..4 {
+                assert_eq!(c[k].to_array(), RIVAL_PLATE_CORNERS[i][k], "slot {i} corner {k}");
+                assert_eq!(c[k], cm[k]);
+            }
+        }
+        // Round 590: v6d captured-model override (raw_ad4+0x1dc) vs static slots.
+        // slot -> model: 0 BMW5, 1 FF50, 2 LDIA, 3 P911, 4 FM50, 5 P911, 6 LDIA
+        let captured = ["BMW5", "FF50", "LDIA", "P911", "FM50", "P911", "LDIA"];
+        let expect = [4usize, 0, 2, 3, 1, 3, 2];
+        for i in 0..RIVAL_COUNT {
+            assert_eq!(plate_corner_template_index(captured[i]), expect[i], "slot {i}");
+            let (c, _) = rival_plate_quad_for_model(i, captured[i]);
+            for k in 0..4 {
+                assert_eq!(c[k].to_array(), RIVAL_PLATE_CORNERS[expect[i]][k]);
+            }
+        }
+        // Only slots 2 (LDIA) and 3 (P911) are model-identical to RIVAL_CARS;
+        // these are the two plate quads that matched the tick451 primary oracle.
+        let same: Vec<usize> = (0..RIVAL_COUNT)
+            .filter(|&i| RIVAL_CARS[i] == captured[i])
+            .collect();
+        assert_eq!(same, vec![2, 3]);
+        // UV atlas cells stay keyed by grid rank (HUD order), not by model.
+        let (_, uv_slot0) = rival_plate_quad_for_model(0, "BMW5");
+        assert_eq!((uv_slot0[0][0], uv_slot0[0][1]), (0.5, 0.0));
     }
 
     #[test]

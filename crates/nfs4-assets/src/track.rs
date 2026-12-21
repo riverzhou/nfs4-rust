@@ -872,6 +872,12 @@ fn emit_trf_object_billboard(
     // the journal vertex order is corner [2,3,0,1] (an involution). The UVs
     // and per-vertex shading follow the journal: v0=(0,0) top, v1=(1,0),
     // v2=(1,1) bottom, v3=(0,1).
+    // Round 590: push the vertices in that journal order (v0..v3) instead of
+    // engine-corner order.  The unordered triangle set is unchanged (cyclic
+    // rotations), so unclipped quads stay matched; but the CPU clip polygon
+    // starts from the source triangle's last vertex, and the tick451 TRF2
+    // clipped quad (oracle P327 draw430, 9v/3tri) only reproduces the retail
+    // triangles when the source triangles are (j0,j1,j2)/(j0,j2,j3).
     const CORNER_TO_JOURNAL: [usize; 4] = [2, 3, 0, 1];
     let local0 = [
         obj.position[0] + v[0][0],
@@ -890,7 +896,8 @@ fn emit_trf_object_billboard(
     ];
     let normal = face_normal(local0, local1, local2);
     let base = mesh.vertices.len() as u32;
-    for (corner, &j) in CORNER_TO_JOURNAL.iter().enumerate() {
+    for j in 0..4usize {
+        let corner = CORNER_TO_JOURNAL[j];
         let uv = match j {
             0 => [0.0, 0.0],
             1 => [1.0, 0.0],
@@ -1871,16 +1878,22 @@ mod trf_billboard_tests {
         assert!((bb.half_h - 5.03).abs() < 1e-5);
         assert!((bb.yaw - 10.66f32.to_radians()).abs() < 1e-4);
         assert!((bb.center[1] - 12.938).abs() < 1e-3);
-        // corner -> journal vertex [2,3,0,1] and journal UV table.
-        assert_eq!(mesh.vertices[0].uv, [1.0, 1.0]);
-        assert_eq!(mesh.vertices[1].uv, [0.0, 1.0]);
-        assert_eq!(mesh.vertices[2].uv, [0.0, 0.0]);
-        assert_eq!(mesh.vertices[3].uv, [1.0, 0.0]);
+        // Round 590: vertices are pushed in journal vertex order v0..v3; each
+        // vertex's billboard corner is the involution CORNER_TO_JOURNAL[j]
+        // ([2,3,0,1]).  Journal UV table stays (0,0),(1,0),(1,1),(0,1).
+        assert_eq!(mesh.vertices[0].uv, [0.0, 0.0]);
+        assert_eq!(mesh.vertices[1].uv, [1.0, 0.0]);
+        assert_eq!(mesh.vertices[2].uv, [1.0, 1.0]);
+        assert_eq!(mesh.vertices[3].uv, [0.0, 1.0]);
+        assert_eq!(mesh.vertices[0].billboard.unwrap().corner, 2);
+        assert_eq!(mesh.vertices[1].billboard.unwrap().corner, 3);
+        assert_eq!(mesh.vertices[2].billboard.unwrap().corner, 0);
+        assert_eq!(mesh.vertices[3].billboard.unwrap().corner, 1);
         // Round 319: journal TRF colour at this corner is the reversed
         // obj.shading order; corner3/uv[1,0] now carries 0xff414683.
         assert_eq!(mesh.vertices[2].color, 0xff424885);
         assert_eq!(mesh.vertices[0].color, 0xff424885);
-        assert_eq!(mesh.vertices[3].color, 0xff414683);
+        assert_eq!(mesh.vertices[1].color, 0xff414683);
 
         let mut mesh2 = TrackMesh::default();
         let mut batches2 = Vec::new();

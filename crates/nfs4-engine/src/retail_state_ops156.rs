@@ -39,13 +39,21 @@ pub fn sub_566914(proc_ptr: u32, call_result: u32) -> u32 {
         0
     }
 }
-/// `sub_54AFB0`: enabled=byte9EF370!=0; disabled→−10; enabled→calls three
-/// helpers and returns v1 (supplied).
-pub fn sub_54afb0(enabled: bool, return_value: i32) -> i32 {
+/// `sub_54AFB0`: gate on `byte_9EF370` (enabled != 0); disabled -> -10.
+/// On the enabled path the critical section/refcount wrappers run
+/// (`sub_54B904` / `sub_54B91C`, net zero) and `handle_lookup_result` is
+/// `sub_564F18(handle)`: a non-negative slot index returns 0 (valid), any
+/// negative result (-8) returns 1 (invalid).  Hex-Rays' `return v1` is an
+/// uninitialised artifact; the disassembly at 0x54AFC8..0x54AFE6 explicitly
+/// sets EDX to 1 when the lookup failed and to 0 on success before returning
+/// EAX=EDX.
+pub fn sub_54afb0(enabled: bool, handle_lookup_result: i32) -> i32 {
     if !enabled {
         -10
+    } else if handle_lookup_result < 0 {
+        1
     } else {
-        return_value
+        0
     }
 }
 /// `sub_493F60`: if word88!=1 or (byte8&1)==0: call sub48F150, then return
@@ -103,7 +111,8 @@ mod tests {
         assert_eq!(sub_566914(0, 77), 0);
         assert_eq!(sub_566914(12, 77), 77);
         assert_eq!(sub_54afb0(false, 8), -10);
-        assert_eq!(sub_54afb0(true, 8), 8);
+        assert_eq!(sub_54afb0(true, 8), 0);
+        assert_eq!(sub_54afb0(true, -8), 1);
         let mut called = false;
         assert_eq!(sub_493f60(1, 1, 1234, 77, &mut called), 1234);
         assert!(!called);
@@ -115,5 +124,33 @@ mod tests {
         let (mut a, mut b, mut c) = (0u32, 0u32, 0u32);
         assert_eq!(sub_46ce70(55, 77, &mut a, &mut b, &mut c), 55);
         assert_eq!((a, b, c), (77, 77, 77));
+    }
+
+    #[test]
+    fn sub_54afb0_uses_round596_dump_handle_table() {
+        use crate::retail_dump_align596_q::{
+            r596q_564f18, R596Q_54AFB0_PAIRFINAL_HANDLES, R596Q_54AFB0_PAIRFINAL_VALID,
+        };
+
+        let handles = &R596Q_54AFB0_PAIRFINAL_HANDLES;
+        let valid = &R596Q_54AFB0_PAIRFINAL_VALID;
+        let mut active = 0;
+        for slot in 0..32 {
+            // sub_564F18 returns the 0..31 slot index, or -8 when invalid.
+            let lookup = r596q_564f18(handles[slot] as i32, handles, valid);
+            if valid[slot] != 0 {
+                assert_eq!(lookup, slot as i32);
+                assert_eq!(sub_54afb0(true, lookup), 0, "active slot {slot}");
+                active += 1;
+            } else {
+                assert_eq!(lookup, -8);
+                assert_eq!(sub_54afb0(true, lookup), 1, "inactive slot {slot}");
+            }
+        }
+        // pairfinal dump: 10 active of 32.
+        assert_eq!(active, 10);
+        // The disabled gate must not consult the lookup result.
+        assert_eq!(sub_54afb0(false, 0), -10);
+        assert_eq!(sub_54afb0(false, -8), -10);
     }
 }

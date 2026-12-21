@@ -44,20 +44,27 @@ pub fn sub_41d9e0(d7c4ce4: u32, field248: i32) -> bool {
         || (d7c4ce4 == 12 && ((800..=905).contains(&field248) || (219..=338).contains(&field248)))
         || (d7c4ce4 == 16 && (280..=380).contains(&field248))
 }
-/// `sub_43C660`: choose lanes by 7C4BEC; if flag6!=0 return ptr8 else fallback.
+/// `sub_43C660` (`0x0043C660`): choose the local player/control lane object.
+/// `lane = dword_7C4BEC == 1 ? a1 & 1 : 0`; `lane_ptr = dword_661950[lane]`;
+/// `inner = *(u32*)(lane_ptr + 8)`; if `*(u8*)(inner + 6) != 0` return inner,
+/// else return `dword_661A88[0]`.  Retail has no null guard: `None` marks the
+/// missing-lane-pointer precondition rather than inventing a fallback branch.
 pub fn sub_43c660(
     a1: u8,
     d7c4bec: u32,
-    has_lane: &[bool; 2],
-    flag6: &[u8; 2],
-    ptr8: &[u32; 2],
+    slot_ptrs: &[u32; 2],
+    inner_ptrs: &[u32; 2],
+    inner_flag6: &[u8; 2],
     fallback: u32,
-) -> u32 {
+) -> Option<u32> {
     let lane = if d7c4bec == 1 { usize::from(a1 & 1) } else { 0 };
-    if has_lane[lane] && flag6[lane] != 0 {
-        ptr8[lane]
+    if slot_ptrs[lane] == 0 || inner_ptrs[lane] == 0 {
+        return None;
+    }
+    if inner_flag6[lane] != 0 {
+        Some(inner_ptrs[lane])
     } else {
-        fallback
+        Some(fallback)
     }
 }
 /// `sub_477540`: search values[0..count] for a1, remember index in selected and
@@ -114,12 +121,42 @@ mod tests {
 
     #[test]
     fn lane_select_and_list_search_match_decompile() {
-        let has = [true, true];
+        let slots = [1u32, 2];
+        let inner = [10u32, 20];
         let flag = [0u8, 1];
-        let ptr = [10u32, 20];
-        assert_eq!(sub_43c660(3, 1, &has, &flag, &ptr, 99), 20);
-        assert_eq!(sub_43c660(3, 0, &has, &flag, &ptr, 99), 99);
-        assert_eq!(sub_43c660(0, 1, &has, &flag, &ptr, 99), 99);
+        assert_eq!(sub_43c660(3, 1, &slots, &inner, &flag, 99), Some(20));
+        assert_eq!(sub_43c660(3, 0, &slots, &inner, &flag, 99), Some(99));
+        assert_eq!(sub_43c660(0, 1, &slots, &inner, &flag, 99), Some(99));
+        // Retail dereferences dword_661950[1] without a guard; a null lane
+        // slot is an unrepresentable precondition (None), not a fallback.
+        let missing = [1u32, 0];
+        assert_eq!(sub_43c660(1, 1, &missing, &inner, &flag, 99), None);
+        // lane1 with flag6 set returns its inner pointer.
+        let both = [0u8, 1];
+        assert_eq!(sub_43c660(1, 1, &slots, &inner, &both, 99), Some(20));
+        // Round596 dump: 7C4BEC=0, 661950=[0x65B030,0], inner0=0x661D98,
+        // flag6[0]=1 (0x661D98+6 byte = 1) -> inner0 for all a1.
+        let dumped_slots = crate::retail_dump_align596_q::R596Q_43C660_661950;
+        let dumped_inner = crate::retail_dump_align596_q::R596Q_43C660_INNER;
+        let dumped_flag = crate::retail_dump_align596_q::R596Q_43C660_FLAG6;
+        let fallback = crate::retail_dump_align596_q::R596Q_43C660_FALLBACK;
+        assert_eq!(dumped_slots, [0x0065_B030, 0]);
+        assert_eq!(dumped_inner[0], 0x0066_1D98);
+        assert_eq!(dumped_flag[0], 1);
+        assert_eq!(fallback, 0x0066_1D98);
+        for a1 in [0u8, 1, 0xFF] {
+            assert_eq!(
+                sub_43c660(
+                    a1,
+                    crate::retail_dump_align596_q::R596Q_43C660_7C4BEC,
+                    &dumped_slots,
+                    &dumped_inner,
+                    &dumped_flag,
+                    fallback
+                ),
+                Some(0x0066_1D98)
+            );
+        }
         let values = [11u32, 22, 33];
         let mut sel = 0usize;
         let mut out = 0u32;

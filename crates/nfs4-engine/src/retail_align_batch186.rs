@@ -1083,18 +1083,51 @@ pub fn sub_488ff0_copy_entry(entries: &[&str], index: usize) -> Option<String> {
     entries.get(index).map(|s| (*s).to_string())
 }
 
-/// `sub_489410`: register a node and report the previous list length - 1.
-pub fn sub_489410_register(
-    list_len: usize,
-    existed: bool,
-    node_value: i32,
-    mut store: impl FnMut(i32),
-) -> Option<i32> {
-    if !existed {
-        return None;
+/// Table fields touched by `sub_489410`: row count @+0x84, columns @+0x88,
+/// row head @+0xD4, index array @+0xE0.  Row pointers are represented by
+/// their append order only.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sub489410Table {
+    pub columns: u32,
+    pub row_values: Vec<u32>,
+    pub child_counts: Vec<u32>,
+    pub index_array: Vec<u32>,
+}
+
+impl Sub489410Table {
+    pub fn row_count(&self) -> u32 {
+        self.row_values.len() as u32
     }
-    store(node_value);
-    Some(list_len as i32 - 1)
+}
+
+/// `sub_489410` (`0x00489410`): append a row to a table object.
+///
+/// `sub_488960` really allocates a fresh 12-byte row plus one 12-byte child
+/// per column (`+0x88`) every time; there is no "existed"/dedup input and no
+/// pre-lookup.  `alloc_budget` is the number of 12-byte allocations still
+/// available.  Returns 1 after appending the row, rebuilding the index array
+/// (`sub_488700` + `sub_488620`) and, when `index_out` is non-null, storing
+/// `count - 1` there.  Returns 0 and leaves the table untouched if the row or
+/// a child allocation fails.
+pub fn sub_489410_register(
+    table: &mut Sub489410Table,
+    node_value: u32,
+    alloc_budget: &mut u32,
+    index_out: Option<&mut i32>,
+) -> i32 {
+    let needed = 1u32 + table.columns;
+    if *alloc_budget < needed {
+        return 0;
+    }
+    *alloc_budget -= needed;
+    let index = table.row_count();
+    table.row_values.push(node_value);
+    table.child_counts.push(table.columns);
+    table.index_array.push(index);
+    if let Some(out) = index_out {
+        *out = index as i32;
+    }
+    1
 }
 
 /// `sub_4A1560`: return the `index`-th enumerated entry.
@@ -1972,16 +2005,72 @@ mod tests {
         assert_eq!(sub_488ff0_copy_entry(&entries, 1), Some("bb".to_string()));
         assert_eq!(sub_488ff0_copy_entry(&entries, 3), None);
 
-        let mut stored = Vec::new();
+        // 0x00489410 appends unconditionally (no `existed`/dedup gate),
+        // returns 0/1 and reports count-1 through its out argument.
+        let mut table = Sub489410Table {
+            columns: 2,
+            ..Sub489410Table::default()
+        };
+        let mut budget = 3; // one 12-byte row + two 12-byte children
+        let mut index = -1;
         assert_eq!(
-            sub_489410_register(5, true, 0x1234, |v| stored.push(v)),
-            Some(4)
+            sub_489410_register(&mut table, 0x1234, &mut budget, Some(&mut index)),
+            1
         );
-        assert_eq!(stored, vec![0x1234]);
+        assert_eq!(index, 0);
+        assert_eq!((budget, table.row_count()), (0, 1));
+        assert_eq!(table.row_values, vec![0x1234]);
+        assert_eq!(table.child_counts, vec![2]);
+        assert_eq!(table.index_array, vec![0]);
+
+        // Same value appended again: retail allocates another row (no dedup).
+        let mut budget = 3;
         assert_eq!(
-            sub_489410_register(5, false, 0x1234, |v| stored.push(v)),
-            None
+            sub_489410_register(&mut table, 0x1234, &mut budget, None),
+            1
         );
+        assert_eq!(table.row_values, vec![0x1234, 0x1234]);
+        assert_eq!(table.child_counts, vec![2, 2]);
+        assert_eq!(table.index_array, vec![0, 1]);
+
+        // The dialogue table in the dump is 3 rows x 2 children, index [0,1,2].
+        let mut budget = 3;
+        assert_eq!(
+            sub_489410_register(&mut table, 0x55, &mut budget, Some(&mut index)),
+            1
+        );
+        assert_eq!(index, 2);
+        assert_eq!(table.row_count(), 3);
+        assert_eq!(table.child_counts, vec![2, 2, 2]);
+        assert_eq!(table.index_array, vec![0, 1, 2]);
+
+        // A second dumped dialogue table has 2 rows x 4 children, [0,1].
+        let mut wide = Sub489410Table {
+            columns: 4,
+            ..Sub489410Table::default()
+        };
+        for expected in 0..2i32 {
+            let mut budget = 5; // one row + four children
+            let mut index = -1;
+            assert_eq!(
+                sub_489410_register(&mut wide, 0, &mut budget, Some(&mut index)),
+                1
+            );
+            assert_eq!(index, expected);
+        }
+        assert_eq!(wide.child_counts, vec![4, 4]);
+        assert_eq!(wide.index_array, vec![0, 1]);
+
+        // Allocation failure (only 2 of the needed 3 blocks) is a no-op.
+        let before = table.clone();
+        let mut small_budget = 2;
+        let mut index = -99;
+        assert_eq!(
+            sub_489410_register(&mut table, 0x77, &mut small_budget, Some(&mut index)),
+            0
+        );
+        assert_eq!(table, before);
+        assert_eq!((small_budget, index), (2, -99));
 
         let strings: Vec<String> = entries.iter().map(|s| s.to_string()).collect();
         assert_eq!(

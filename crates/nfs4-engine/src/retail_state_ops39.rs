@@ -168,11 +168,16 @@ pub fn sub_52caa0(mask: u32, count: usize, table: &[u32]) -> i32 {
     }
     -2
 }
-/// `sub_535480`: a1>=0 → *a2=words[10*a1], *a3=dwords[5*a1]; else0/0.
-pub fn sub_535480(a1: i32, a2: &mut u16, a3: &mut u32, words: &[u16], dwords: &[u32]) {
+/// `sub_535480`: for `a1 >= 0`, read the two independent u16 fields of the
+/// 20-byte entry `a1` at `0x8ACEC8`: `*a2 = u16@+0`, `*a3 = u16@+2`;
+/// `a1 < 0` writes (0, 0).  The second store is a WORD load at +2
+/// (`mov ax,[..8ACECA]`), not the dword `dword_8ACECA[5*a1]` the Hex-Rays
+/// expression suggests; the old u32 model also swallowed the next two bytes.
+pub fn sub_535480(a1: i32, a2: &mut u16, a3: &mut u16, entries: &[(u16, u16)]) {
     if a1 >= 0 {
-        *a2 = words[10 * a1 as usize];
-        *a3 = dwords[5 * a1 as usize];
+        let (w0, w2) = entries[a1 as usize];
+        *a2 = w0;
+        *a3 = w2;
     } else {
         *a2 = 0;
         *a3 = 0;
@@ -311,14 +316,24 @@ mod tests {
         assert_eq!(sub_52caa0(0b0110, 2, &table), 77);
         assert_eq!(sub_52caa0(0b0011, 1, &table), -2);
         let mut w = 0u16;
-        let mut d = 0u32;
-        let words = [0u16; 20];
-        let mut dws = vec![0u32; 10];
-        dws[5] = 0xCAFE;
-        sub_535480(1, &mut w, &mut d, &words, &dws);
-        assert_eq!((w, d), (0, 0xCAFE));
-        sub_535480(-1, &mut w, &mut d, &words, &dws);
-        assert_eq!((w, d), (0, 0));
+        let mut w2 = 0u16;
+        let entries = [(0u16, 0u16), (7, 9), (11, 12)];
+        sub_535480(1, &mut w, &mut w2, &entries);
+        assert_eq!((w, w2), (7, 9));
+        sub_535480(-1, &mut w, &mut w2, &entries);
+        assert_eq!((w, w2), (0, 0));
+        // Round596 dump: all 43 entries of 0x8ACEC8 are (u16@+0, u16@+2).
+        let dumped = crate::retail_dump_align596_n::R596_8ACEC8_XY;
+        assert_eq!(dumped.len(), 43);
+        assert_eq!(dumped[1], (116, 53));
+        assert_eq!(dumped[30], (640, 480));
+        assert_eq!(dumped[42], (160, 160));
+        for (i, &(expect0, expect2)) in dumped.iter().enumerate() {
+            sub_535480(i as i32, &mut w, &mut w2, &dumped);
+            assert_eq!((w, w2), (expect0, expect2), "entry {i}");
+        }
+        sub_535480(-1, &mut w, &mut w2, &dumped);
+        assert_eq!((w, w2), (0, 0));
         assert_eq!(sub_539e10(0, 0), 90);
         assert_eq!(sub_539e10(1, 0), 75);
         assert_eq!(sub_539e10(2, 0), 90);

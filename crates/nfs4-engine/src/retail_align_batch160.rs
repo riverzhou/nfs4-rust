@@ -1891,6 +1891,33 @@ mod tests {
     }
 
     #[test]
+    fn sub_473180_matches_round596_dump_record_dwords() {
+        use crate::retail_dump_align596_q::R596Q_473180_RECORD_DWORDS;
+
+        for (i, &(d806, d810)) in R596Q_473180_RECORD_DWORDS.iter().enumerate() {
+            let mut rec = vec![0u8; 814];
+            rec[806..810].copy_from_slice(&d806.to_le_bytes());
+            rec[810..814].copy_from_slice(&d810.to_le_bytes());
+            // a2=0 reads dword@806>>16; a2=1 reads the unaligned dword
+            // @808>>16 == word@810.  Both are zero for all 23 dumped records.
+            assert_eq!(sub_473180(Some(&rec), 0), 0, "record {i} a2=0");
+            assert_eq!(sub_473180(Some(&rec), 1), 0, "record {i} a2=1");
+            assert_eq!(sub_473180(Some(&rec), 2), -1);
+            assert_eq!(sub_473180(Some(&rec), 0x8000_0000), -1);
+        }
+        // Discriminating record 0: dword@810=0x00080000, so the naive
+        // "dword@810 >> 16" model would return 8; the real unaligned read at
+        // 808 has its high half at bytes 810..811 = 0.
+        assert_eq!(R596Q_473180_RECORD_DWORDS[0], (0, 0x0008_0000));
+        let (d806, d810) = R596Q_473180_RECORD_DWORDS[0];
+        let mut rec = vec![0u8; 814];
+        rec[806..810].copy_from_slice(&d806.to_le_bytes());
+        rec[810..814].copy_from_slice(&d810.to_le_bytes());
+        assert_eq!(d810 >> 16, 8);
+        assert_eq!(sub_473180(Some(&rec), 1), 0);
+    }
+
+    #[test]
     fn mode_two_table_lookup_uses_pairfinal_5b07e0_values() {
         assert_eq!(sub_451a70(1, 3.0), -1);
         assert_eq!(sub_451a70(2, 0.0), -1);

@@ -1846,6 +1846,41 @@ mod tests {
         );
     }
 
+    #[test]
+    fn sub_51a360_clip_args_match_round596_dump_records() {
+        use crate::retail_dump_align596_r::{
+            R596_51A360_DUMP_CLIP_FULL, R596_51A360_DUMP_CLIP_LETTERBOX, R596_51A360_REC_8539D0,
+            R596_51A360_REC_853A10, R596_51A360_REC_853A30, R596_51A360_REC_853A90,
+        };
+
+        let clip = |rec: &[u32; 8]| -> [i32; 4] {
+            let record = rec.map(|v| v as i32);
+            let args = sub_51a360_clip_args(&record);
+            // wrapper passes (x, y, height=args[2], width=args[3]) to
+            // sub_51A120, whose parameters are (x, y, width_limit, height_limit).
+            sub_51a120_clip_rect(args[0], args[1], 3840, 2160, args[3], args[2])
+        };
+
+        // Dumped record fields [4],[5],[7],[6] -> (x,y,height,width).
+        let r = R596_51A360_REC_853A10;
+        assert_eq!(
+            sub_51a360_clip_args(&r.map(|v| v as i32)),
+            [0, 120, 1920, 3840]
+        );
+        assert_eq!(
+            clip(&R596_51A360_REC_853A10),
+            R596_51A360_DUMP_CLIP_LETTERBOX
+        );
+        assert_eq!(clip(&R596_51A360_REC_853A90), R596_51A360_DUMP_CLIP_FULL);
+        assert_eq!(clip(&R596_51A360_REC_853A30), [0, 0, 3840, 1080]);
+        assert_eq!(clip(&R596_51A360_REC_8539D0), [0, 0, 640, 480]);
+        // Width/height swapped would turn 853A30 into [0,0,1080,2160].
+        assert_eq!(
+            sub_51a120_clip_rect(0, 0, 3840, 2160, 1080, 2160),
+            [0, 0, 1080, 2160]
+        );
+    }
+
     // 0x00551F20
     #[test]
     fn scancode_translation_matches_pairfinal_table_and_extended_shift() {

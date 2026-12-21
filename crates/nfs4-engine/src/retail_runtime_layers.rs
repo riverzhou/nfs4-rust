@@ -1021,7 +1021,11 @@ mod tests {
             let (cm, uvm) = rival_plate_quad_for_model(i, RIVAL_CARS[i]);
             assert_eq!(uv, uvm);
             for k in 0..4 {
-                assert_eq!(c[k].to_array(), RIVAL_PLATE_CORNERS[i][k], "slot {i} corner {k}");
+                assert_eq!(
+                    c[k].to_array(),
+                    RIVAL_PLATE_CORNERS[i][k],
+                    "slot {i} corner {k}"
+                );
                 assert_eq!(c[k], cm[k]);
             }
         }
@@ -1030,7 +1034,11 @@ mod tests {
         let captured = ["BMW5", "FF50", "LDIA", "P911", "FM50", "P911", "LDIA"];
         let expect = [4usize, 0, 2, 3, 1, 3, 2];
         for i in 0..RIVAL_COUNT {
-            assert_eq!(plate_corner_template_index(captured[i]), expect[i], "slot {i}");
+            assert_eq!(
+                plate_corner_template_index(captured[i]),
+                expect[i],
+                "slot {i}"
+            );
             let (c, _) = rival_plate_quad_for_model(i, captured[i]);
             for k in 0..4 {
                 assert_eq!(c[k].to_array(), RIVAL_PLATE_CORNERS[expect[i]][k]);

@@ -973,7 +973,11 @@ fn sector_visible_allowed_debug() -> Option<std::collections::HashSet<u16>> {
         "view0" | "main" => Some((0u16..=7).chain([133, 134, 135]).collect()),
         "view1" | "mirror" => Some([130u16, 131, 132, 133].into_iter().collect()),
         "none" | "0" | "false" | "" => None,
-        _ => Some(low.split(',').filter_map(|x| x.trim().parse::<u16>().ok()).collect()),
+        _ => Some(
+            low.split(',')
+                .filter_map(|x| x.trim().parse::<u16>().ok())
+                .collect(),
+        ),
     }
 }
 

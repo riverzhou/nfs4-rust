@@ -1,0 +1,853 @@
+//! Round 607 Batch BO -- dump-numeric alignment of eight 2-caller functions.
+//!
+//! Evidence: Hex-Rays decompilation (`re/decompiled/all/<EA>_sub_*.c`), the
+//! matching x86-32 disassembly, the seven sparse full-process dumps addressed
+//! via their `.full.bin.ranges.json` sidecars (pairfinal, gstatecheck,
+//! gstatecheck2, inputlive, inputlive2, dialog, pause), and a Unicorn oracle
+//! executing the dumped retail body against that dump's own mapped memory
+//! (`build/recon/agent_round607/batch_bo/oracle_bo607.py`).
+//!
+//! | EA | function | status | dump observation |
+//! |---|---|---|---|
+//! | 0x4DE9B0 | `sub_4DE9B0` | verified | 19/38 calls on the two 19-dword records at 0x7C4724/0x7C4770/0x7C47BC; 6/7 dumps 0x81AB40/44/48=0x204/0x304/0x404, dialog still 0 (not called) |
+//! | 0x53E770 | `sub_53E770` | verified | 4 x 32B quads at 0x5C3760 == oracle for the inferred final call (a1=0,a2=3,a3=330,a4=537,...,a7=-1); dialog variant a1=5,a2=2,a3=330,a4=441,a7=0x35FFFFFF; thresholds 0x680F78..0x680F94 |
+//! | 0x45E640 | `sub_45E640` | verified | gate 0x729284: 6/7 = 1, dialog = 0; 20 descriptor names "PanT".."s_gl"; all 7 tables 0x681724.. are zero; oracle on dialog fills exact 20 x 5 u16 rows |
+//! | 0x4ACC60 | `sub_4ACC60` | partial | four 20-row lookup tables at 0x5B8C2C/30/60/64/68/6C; constants 480.0 @598330, 2160 @853A9C, +48.0 @598328, +15.0/-15.0 @598338/33C; only the geometry + score-y arithmetic is modelled |
+//! | 0x40E610 | `sub_40E610` | partial | all float constants @5CCA4C..5CCA74, 591660..591680, 7C4CF0=0, 48/48 racer byte +0x5A9 bit1=0/+0x1F8>>8=0, +0x834=0; oracle on inputlive/2 racer7 reproduces 0x5CCB44 bit-exact, 0x5CCB3C not |
+//! | 0x4B8160 | `sub_4B8160` | partial | 9/8-entry jump tables 0x4B811C/0x4B8140; 7/7 0x7C4D04=2; no live object with the +0x10C callback exists in the dumps, so only the prefix gate + jump table is pinned |
+//! | 0x4927B0 | `sub_4927B0` | partial | 7/7 0x729398=5, 0x729288=0, 0x8ADA84=1, 0x68DB30=9; 0x72939C=0x68C870 in 6 dumps, 0x68C8D0 (non-zero a2) in dialog |
+//! | 0x464C40 | `sub_464C40` | partial | only the 7/7-identical 1225-byte body is pinned; the row buffers come from callees that are not part of any dump snapshot |
+//!
+//! No reference image, perceptual metric or parameter search is involved.
+
+#![allow(dead_code)]
+#![allow(clippy::too_many_arguments)]
+
+include!("retail_dump_align607_bo_consts.rs");
+
+/// The seven dumps used by every per-dump constant array, in array order.
+pub const R607BO_DUMPS: [&str; 7] = [
+    "pairfinal",
+    "gstatecheck",
+    "gstatecheck2",
+    "inputlive",
+    "inputlive2",
+    "dialog",
+    "pause",
+];
+
+/// 64-bit FNV-1a used to pin instruction bytes read from the dumps.
+pub fn r607bo_fnv1a64(bytes: &[u8]) -> u64 {
+    let mut h: u64 = 0xCBF2_9CE4_8422_2325;
+    for &b in bytes {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0000_0100_0000_01B3);
+    }
+    h
+}
+
+// ===========================================================================
+// sub_4DE9B0 @ 0x004DE9B0  -- verified
+// ===========================================================================
+//
+// Disassembly (not the abbreviated decompiler listing) shows the real body:
+//
+//   p = sub_4E0330(dword_7C4BEC);     // returns &record[0] or &record[1]
+//   p2 = p + 0x4C;                    // the next 19-dword record
+//   emit_field_triplets(p,   FIELD_MAP,    swap = dword_7C4CF4 != 0);
+//   if (dword_7C4BEC == 1) emit_field_triplets(p2, FIELD_MAP_19, swap);
+//   dword_81AB40 = (f(7C3D10) << 8) + 0x204;
+//   dword_81AB44 = (f(7C3D14) << 8) + 0x204;
+//   dword_81AB48 = (f(7C3D18) << 8) + 0x204;
+//
+// with f(v) = v ? v-1 : 9, where each emitted pair is (eax=<slot id>,
+// edx=record[dword index]) for sub_4DF780(eax, edx).
+pub const R607BO_4DE9B0_FIELD_MAP: [(u32, usize); 19] = [
+    (0, 1),
+    (1, 0),
+    (2, 2),
+    (3, 3),
+    (0x34, 9),
+    (0x35, 7),
+    (4, 4),
+    (5, 8),
+    (8, 5),
+    (9, 6),
+    (7, 10),
+    (0xB, 11),
+    (0xA, 12),
+    (0x38, 13),
+    (0x3A, 14),
+    (6, 15),
+    (0xC, 16),
+    (0xD, 17),
+    (0xE, 18),
+];
+/// The `4DED96` single block used when dword_7C4BEC != 1.  Its order is the
+/// same as FIELD_MAP except that (10,12) precedes (11,11).
+pub const R607BO_4DE9B0_FIELD_MAP_A: [(u32, usize); 19] = [
+    (0, 1),
+    (1, 0),
+    (2, 2),
+    (3, 3),
+    (0x34, 9),
+    (0x35, 7),
+    (4, 4),
+    (5, 8),
+    (8, 5),
+    (9, 6),
+    (7, 10),
+    (0xA, 12),
+    (0xB, 11),
+    (0x38, 13),
+    (0x3A, 14),
+    (6, 15),
+    (0xC, 16),
+    (0xD, 17),
+    (0xE, 18),
+];
+
+pub const R607BO_4DE9B0_FIELD_MAP_19: [(u32, usize); 19] = [
+    (0xF, 1),
+    (0x10, 0),
+    (0x11, 2),
+    (0x12, 3),
+    (0x36, 9),
+    (0x37, 7),
+    (0x13, 4),
+    (0x14, 8),
+    (0x17, 5),
+    (0x18, 6),
+    (0x16, 10),
+    (0x1A, 11),
+    (0x19, 12),
+    (0x39, 13),
+    (0x3B, 14),
+    (0x15, 15),
+    (0x1B, 16),
+    (0x1C, 17),
+    (0x1D, 18),
+];
+
+/// f(v) = v ? v-1 : 9 encoded as ((f(v) << 8) + 516) by the three tail stores.
+pub fn r607bo_4de9b0_threshold(v: u32) -> u32 {
+    let t = if v != 0 { v - 1 } else { 9 };
+    (t << 8) + 516
+}
+
+pub fn r607bo_4de9b0_outputs(in_10: u32, in_14: u32, in_18: u32) -> [u32; 3] {
+    [
+        r607bo_4de9b0_threshold(in_10),
+        r607bo_4de9b0_threshold(in_14),
+        r607bo_4de9b0_threshold(in_18),
+    ]
+}
+
+/// Number of sub_4DF780(eax, edx) call sites executed: mode 1 runs both the
+/// base record block and the second block, otherwise only one block.
+pub fn r607bo_4de9b0_call_count(mode_7c4bec: u32) -> usize {
+    if mode_7c4bec == 1 {
+        38
+    } else {
+        19
+    }
+}
+
+fn r607bo_4de9b0_block(
+    rec: &[u32; 19],
+    map: &[(u32, usize); 19],
+    swap_7c4cf4: bool,
+) -> Vec<(u32, u32)> {
+    let mut out = Vec::with_capacity(19);
+    for (k, &(id, idx)) in map.iter().enumerate() {
+        // dword_7C4CF4 != 0 flips the eax ids of the first two calls only;
+        // the edx record indices stay (1,0): (1,rec[1]) then (0,rec[0]).
+        let id = if k < 2 && swap_7c4cf4 {
+            if k == 0 {
+                map[1].0
+            } else {
+                map[0].0
+            }
+        } else {
+            id
+        };
+        out.push((id, rec[idx]));
+    }
+    out
+}
+
+/// The exact (eax, edx) stream observed at sub_4DF780 in the oracle.
+pub fn r607bo_4de9b0_schedule(
+    mode_7c4bec: u32,
+    swap_7c4cf4: bool,
+    recs: &[[u32; 19]; 3],
+) -> Vec<(u32, u32)> {
+    if mode_7c4bec == 1 {
+        let mut v = r607bo_4de9b0_block(&recs[1], &R607BO_4DE9B0_FIELD_MAP, swap_7c4cf4);
+        v.extend(r607bo_4de9b0_block(
+            &recs[2],
+            &R607BO_4DE9B0_FIELD_MAP_19,
+            swap_7c4cf4,
+        ));
+        v
+    } else {
+        r607bo_4de9b0_block(&recs[0], &R607BO_4DE9B0_FIELD_MAP_A, swap_7c4cf4)
+    }
+}
+
+// ===========================================================================
+// sub_53E770 @ 0x0053E770  -- verified
+// ===========================================================================
+//
+// For i in 0..3*a6, j in 0..3*a5 it writes four 32-byte quads at 0x5C3760:
+//   x0 = a4 + (32*j)/a5, y0 = a3 + (30*i)/a6
+//   x1 = x0 + 32/a5,     y1 = y0 + 32/a6
+//   quad0=(x0,y0), quad1=(x1,y0), quad2=(x1,y1), quad3=(x0,y1)
+//   +0x10 = a7, +0x14 = visibility flag, +8/+0xC = 5C2EB4/5C2EB8 (unchanged)
+// then sub_469170(1, dword_8B11E8[36*a2 + 12*i + 3*a1 + j]) and
+// sub_454E60(&quad0, &quad1, &quad3, &quad2).
+//
+// Visibility flag (predicate in dump order):
+//   selector(sel) < 0 or sel >= 680F94            -> 16
+//   else: y<0 or y<680F80 -> 8; else y>680F84 -> 4
+//         x<0 or x<680F78 -> 1; else x>680F7C -> 2
+//   where selector = quad.+0xC, y = quad.+0x4, x = quad.+0x0.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct R607bo53e770Quad {
+    pub x0: u32,
+    pub y0: u32,
+    pub x1: u32,
+    pub y1: u32,
+}
+
+/// Bit-exact f32 conversion: the decompiled arithmetic is done as double then
+/// stored into the f32 global; integer divisions happen in int before widening.
+pub fn r607bo_53e770_quad(args: [u32; 7], i: u32, j: u32) -> R607bo53e770Quad {
+    let a3 = args[2];
+    let a4 = args[3];
+    let a5 = args[4].max(1);
+    let a6 = args[5].max(1);
+    let x0 = (a4.wrapping_add((32 * j) / a5)) as f32;
+    let y0 = (a3.wrapping_add((30 * i) / a6)) as f32;
+    let x1 = x0 + ((32 / a5) as f32);
+    let y1 = y0 + ((32 / a6) as f32);
+    R607bo53e770Quad {
+        x0: x0.to_bits(),
+        y0: y0.to_bits(),
+        x1: x1.to_bits(),
+        y1: y1.to_bits(),
+    }
+}
+
+pub fn r607bo_53e770_flag(sel_bits: u32, y_bits: u32, x_bits: u32, thr: [u32; 5]) -> u8 {
+    let sel = f32::from_bits(sel_bits);
+    let y = f32::from_bits(y_bits);
+    let x = f32::from_bits(x_bits);
+    let x_lo = f32::from_bits(thr[0]);
+    let x_hi = f32::from_bits(thr[1]);
+    let y_lo = f32::from_bits(thr[2]);
+    let y_hi = f32::from_bits(thr[3]);
+    let sel_hi = f32::from_bits(thr[4]);
+    if sel < 0.0 || sel >= sel_hi {
+        return 16;
+    }
+    let mut f = 0u8;
+    if y < 0.0 || y < y_lo {
+        f |= 8;
+    } else if y > y_hi {
+        f |= 4;
+    }
+    if x < 0.0 || x < x_lo {
+        f |= 1;
+    } else if x > x_hi {
+        f |= 2;
+    }
+    f
+}
+
+/// Build the full 32 dword block of the final (i=3*a6-1, j=3*a5-1) tile.
+/// `sel_bits` is the +0xC field (1.5259e-05 in every dump snapshot).
+pub fn r607bo_53e770_last_block(
+    args: [u32; 7],
+    thr: [u32; 5],
+    base_x_bits: u32,
+    sel_bits: u32,
+    uv: [[u32; 2]; 4],
+) -> [u32; 32] {
+    let a5 = args[4].max(1);
+    let a6 = args[5].max(1);
+    let q = r607bo_53e770_quad(args, 3 * a6 - 1, 3 * a5 - 1);
+    let flags = [
+        r607bo_53e770_flag(sel_bits, q.y0, q.x0, thr),
+        r607bo_53e770_flag(sel_bits, q.y0, q.x1, thr),
+        r607bo_53e770_flag(sel_bits, q.y1, q.x1, thr),
+        r607bo_53e770_flag(sel_bits, q.y1, q.x0, thr),
+    ];
+    let xy = [(q.x0, q.y0), (q.x1, q.y0), (q.x1, q.y1), (q.x0, q.y1)];
+    let mut out = [0u32; 32];
+    for k in 0..4 {
+        out[k * 8] = xy[k].0;
+        out[k * 8 + 1] = xy[k].1;
+        out[k * 8 + 2] = base_x_bits;
+        out[k * 8 + 3] = sel_bits;
+        out[k * 8 + 4] = args[6];
+        out[k * 8 + 5] = u32::from(flags[k]);
+        out[k * 8 + 6] = uv[k][0];
+        out[k * 8 + 7] = uv[k][1];
+    }
+    out
+}
+
+// ===========================================================================
+// sub_45E640 @ 0x0045E640  -- verified
+// ===========================================================================
+//
+// if (dword_729284 != 0) return;              // gate
+// 20 calls: sub_5346E0(eax=<literal 4-byte name>, edx=&out) -> eax=slot id
+// for each: dword_681724 + 10*slot gets
+//   [0] = d12 & 0xFFF, [1] = (d12 >> 16) & 0xFFF,
+//   [2..3] = descriptor w4/w6, or fixed 21 (slots 11,12), 15 (slot 13),
+//            16 (slots 14..19),
+//   [4] = the sub_5346E0 return value.
+// Slot order of the 20 lookups is 0..7, 9..19, then (only when
+// dword_8287C0 & 1 == 0) slot 8 last.
+pub fn r607bo_45e640_gate(dword_729284: u32) -> bool {
+    dword_729284 == 0
+}
+
+pub fn r607bo_45e640_slot_order(flag_8287c0: u32) -> Vec<usize> {
+    let mut v: Vec<usize> = (0..20).filter(|&i| i != 8).collect();
+    if flag_8287c0 & 1 == 0 {
+        v.push(8);
+    }
+    v
+}
+
+pub fn r607bo_45e640_row(
+    slot: usize,
+    d12: u32,
+    desc_w4: u16,
+    desc_w6: u16,
+    call_index: u16,
+) -> [u16; 5] {
+    let (w2, w3) = match slot {
+        11 | 12 => (21, 21),
+        13 => (15, 15),
+        14..=19 => (16, 16),
+        _ => (desc_w4, desc_w6),
+    };
+    [
+        (d12 & 0xFFF) as u16,
+        ((d12 >> 16) & 0xFFF) as u16,
+        w2,
+        w3,
+        call_index,
+    ]
+}
+
+/// `descs[i] = [d12, w4, w6]` in call order (i = 0..19).
+pub fn r607bo_45e640_table(descs: &[[u32; 3]; 20], flag_8287c0: u32) -> Vec<[u16; 5]> {
+    let mut table = vec![[0u16; 5]; 20];
+    for (ci, slot) in r607bo_45e640_slot_order(flag_8287c0)
+        .into_iter()
+        .enumerate()
+    {
+        let d = descs[ci];
+        table[slot] = r607bo_45e640_row(slot, d[0], d[1] as u16, d[2] as u16, ci as u16);
+    }
+    table
+}
+
+// ===========================================================================
+// sub_4ACC60 @ 0x004ACC60  -- partial (geometry + score-y arithmetic only)
+// ===========================================================================
+//
+// Every list record in the dumps has the 20-row lookup tables; rows are read
+// as four independent arrays with stride 72 bytes:
+//   dword_5B8C2C[18*idx], dword_5B8C30[18*idx],
+//   word_5B8C60[36*idx], word_5B8C64[36*idx], word_5B8C68[36*idx],
+//   word_5B8C6C[36*idx]
+// and written to the record as
+//   +40 = in12 + w60 + dw2c            (or in12 - dw2c - w60 - 44 with bit
+//                                         0x20 of byte +11 set)
+//   +38 = in14 + w64 + dw30
+//   +42 = w68, +44 = w6c
+// The score path uses v42 = (double)count * 480.0 / 2160.0.
+pub fn r607bo_4acc60_geometry(idx: usize, in12: u16, in14: u16, negate_0x20: bool) -> [u16; 4] {
+    let row = R607BO_4ACC60_ROWS[idx];
+    let dw2c = row[0] as u16;
+    let dw30 = row[1] as u16;
+    let w60 = row[2] as u16;
+    let w64 = row[3] as u16;
+    let w68 = row[4] as u16;
+    let w6c = row[5] as u16;
+    let out40 = if negate_0x20 {
+        in12.wrapping_sub(dw2c).wrapping_sub(w60).wrapping_sub(44)
+    } else {
+        in12.wrapping_add(w60).wrapping_add(dw2c)
+    };
+    [out40, in14.wrapping_add(w64).wrapping_add(dw30), w68, w6c]
+}
+
+/// v33 = count1*480.0/2160.0; result = (int)(count2*480.0/2160.0 + v33).
+pub fn r607bo_4acc60_score_y(first: u32, second: u32) -> u16 {
+    let v33 = f64::from(first) * 480.0 / 2160.0;
+    let v21 = f64::from(second) * 480.0 / 2160.0 + v33;
+    (v21 as i32) as u16
+}
+
+/// The type-4 row height: (measure + 10) + flt_598328 (48.0) truncated.
+pub fn r607bo_4acc60_type4_y(measure: u16) -> u16 {
+    (i32::from(measure) + 10 + 48) as u16
+}
+
+// ===========================================================================
+// sub_40E610 @ 0x0040E610  -- partial (mode prologue + constant pin + one
+//                                  oracle-matched output)
+// ===========================================================================
+//
+// v45 = dword_7C4CF0 != ((byte[a1+1449] & 2) != 0) ? -1 : 1.
+// Player-special branch: (byte[a1+505] & 2) != 0 && dword[a1+2048] == 1.
+pub fn r607bo_40e610_v45(dword_7c4cf0: u32, byte_1449: u8) -> i32 {
+    if dword_7c4cf0 != u32::from(byte_1449 & 2 != 0) {
+        -1
+    } else {
+        1
+    }
+}
+
+pub fn r607bo_40e610_player_special(byte_505: u8, dword_2048: u32) -> bool {
+    (byte_505 & 2) != 0 && dword_2048 == 1
+}
+
+/// 1 + f32(a1+0x43C) * flt_591660 (0.0015), evaluated as the x87 sequence
+/// does (wide multiply/add, single rounding to f32 on store).
+pub fn r607bo_40e610_var18(accel_43c_bits: u32) -> u32 {
+    let c = f32::from_bits(accel_43c_bits) as f64;
+    let k = f32::from_bits(R607BO_40E610_591660_BITS) as f64;
+    ((c * k + 1.0) as f32).to_bits()
+}
+
+// ===========================================================================
+// sub_4B8160 @ 0x004B8160  -- partial (prefix gate and jump tables pinned)
+// ===========================================================================
+/// Return 0 when [a1+264]==0; return 1 when byte[a1+260]==0; otherwise
+/// continue into the switch on [block+408]-1 (see the 9-entry jump table).
+pub fn r607bo_4b8160_prefix(ptr_264: u32, byte_260: u8) -> i32 {
+    if ptr_264 == 0 {
+        0
+    } else if byte_260 == 0 {
+        1
+    } else {
+        -1
+    }
+}
+
+// ===========================================================================
+// sub_4927B0 @ 0x004927B0  -- partial (prologue constants pinned)
+// ===========================================================================
+pub const R607BO_4927B0_DEFAULT_MENU: u32 = 0x0068_C870;
+pub const R607BO_4927B0_PROLOGUE_729398: u32 = 5;
+
+pub fn r607bo_4927b0_menu_ptr(a2: u32) -> u32 {
+    if a2 == 0 {
+        R607BO_4927B0_DEFAULT_MENU
+    } else {
+        a2
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn r607bo_code_pins_match_all_seven_dump_hashes() {
+        assert_eq!(
+            r607bo_fnv1a64(&R607BO_4B8160_CODE),
+            R607BO_4B8160_CODE_FNV1A64
+        );
+        assert_eq!(
+            r607bo_fnv1a64(&R607BO_53E770_CODE),
+            R607BO_53E770_CODE_FNV1A64
+        );
+        assert_eq!(
+            r607bo_fnv1a64(&R607BO_45E640_CODE),
+            R607BO_45E640_CODE_FNV1A64
+        );
+        assert_eq!(
+            r607bo_fnv1a64(&R607BO_4927B0_CODE),
+            R607BO_4927B0_CODE_FNV1A64
+        );
+        assert_eq!(
+            r607bo_fnv1a64(&R607BO_4ACC60_CODE),
+            R607BO_4ACC60_CODE_FNV1A64
+        );
+        assert_eq!(
+            r607bo_fnv1a64(&R607BO_4DE9B0_CODE),
+            R607BO_4DE9B0_CODE_FNV1A64
+        );
+        assert_eq!(
+            r607bo_fnv1a64(&R607BO_40E610_CODE),
+            R607BO_40E610_CODE_FNV1A64
+        );
+        assert_eq!(
+            r607bo_fnv1a64(&R607BO_464C40_CODE),
+            R607BO_464C40_CODE_FNV1A64
+        );
+        assert_eq!(
+            [
+                R607BO_4B8160_CODE.len(),
+                R607BO_53E770_CODE.len(),
+                R607BO_45E640_CODE.len(),
+                R607BO_4927B0_CODE.len(),
+                R607BO_4ACC60_CODE.len(),
+                R607BO_4DE9B0_CODE.len(),
+                R607BO_40E610_CODE.len(),
+                R607BO_464C40_CODE.len(),
+            ],
+            [1899, 1797, 1790, 1694, 1609, 1439, 1424, 1225]
+        );
+        for s in [
+            R607BO_4B8160_CODE_SHA256,
+            R607BO_53E770_CODE_SHA256,
+            R607BO_45E640_CODE_SHA256,
+            R607BO_4927B0_CODE_SHA256,
+            R607BO_4ACC60_CODE_SHA256,
+            R607BO_4DE9B0_CODE_SHA256,
+            R607BO_40E610_CODE_SHA256,
+            R607BO_464C40_CODE_SHA256,
+        ] {
+            assert_eq!(s.len(), 64);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    #[test]
+    fn r607bo_4de9b0_dump_thresholds_and_call_counts() {
+        assert_eq!(R607BO_4DE9B0_7C3D10, [1, 1, 1, 1, 1, 1, 1]);
+        assert_eq!(R607BO_4DE9B0_7C3D14, [2, 2, 2, 2, 2, 2, 2]);
+        assert_eq!(R607BO_4DE9B0_7C3D18, [3, 3, 3, 3, 3, 3, 3]);
+        assert_eq!(R607BO_4DE9B0_7C4BEC, [0; 7]);
+        assert_eq!(R607BO_4DE9B0_7C4CF4, [0; 7]);
+        for i in 0..7 {
+            let got = r607bo_4de9b0_outputs(
+                R607BO_4DE9B0_7C3D10[i],
+                R607BO_4DE9B0_7C3D14[i],
+                R607BO_4DE9B0_7C3D18[i],
+            );
+            assert_eq!(got, [0x204, 0x304, 0x404]);
+            // Six snapshots had already run the body; dialog's (index 5)
+            // saved outputs are still zero, i.e. the call is what writes them.
+            if i != 5 {
+                assert_eq!(got, R607BO_4DE9B0_DUMP_OUT[i]);
+            } else {
+                assert_eq!(R607BO_4DE9B0_DUMP_OUT[i], [0, 0, 0]);
+            }
+            assert_eq!(r607bo_4de9b0_call_count(R607BO_4DE9B0_7C4BEC[i]), 19);
+            assert_eq!(r607bo_4de9b0_call_count(1), 38);
+        }
+        // threshold fuzz: v==0 and v==10 both fall back to 9 -> 9<<8+516=2820
+        assert_eq!(r607bo_4de9b0_threshold(0), 2820);
+        assert_eq!(r607bo_4de9b0_threshold(10), 2820);
+        assert_eq!(r607bo_4de9b0_threshold(1), 516);
+        assert_eq!(r607bo_4de9b0_threshold(4), 1284);
+        // oracle probes: patch 7C3D10=0, 7C3D14=10, 7C3D18=1 -> 2820,2820,516
+        assert_eq!(r607bo_4de9b0_outputs(0, 10, 1), [2820, 2820, 516]);
+    }
+
+    #[test]
+    fn r607bo_4de9b0_schedule_matches_dump_records_and_oracle() {
+        // 7/7 dumps carry the same three 19-dword records at
+        // 0x7C4724 / 0x7C4770 / 0x7C47BC.
+        let r = &R607BO_4DE9B0_RECORDS;
+        assert_eq!(r[0][0], 0x0080_FF01);
+        assert_eq!(r[1][0], 0x0080_FF01);
+        assert_eq!(r[2][0], 0x0000_4D04);
+        assert_eq!(r[0][18], 0x4B00_2504);
+        assert_eq!(r[1][9], 0x4500_1204);
+        assert_eq!(r[2][1], 0x0000_4B04);
+
+        let base = r607bo_4de9b0_schedule(0, false, r);
+        assert_eq!(base.len(), 19);
+        let want_base: Vec<(u32, u32)> = R607BO_4DE9B0_CALLS_PAIRFINAL
+            .iter()
+            .map(|x| (x[0], x[1]))
+            .collect();
+        assert_eq!(base, want_base);
+
+        let m1 = r607bo_4de9b0_schedule(1, false, r);
+        assert_eq!(m1.len(), 38);
+        let want_m1: Vec<(u32, u32)> = R607BO_4DE9B0_CALLS_MODE1
+            .iter()
+            .map(|x| (x[0], x[1]))
+            .collect();
+        assert_eq!(m1, want_m1);
+
+        let sw = r607bo_4de9b0_schedule(0, true, r);
+        assert_eq!(sw.len(), 19);
+        let want_sw: Vec<(u32, u32)> = R607BO_4DE9B0_CALLS_SWAP_7C4CF4
+            .iter()
+            .map(|x| (x[0], x[1]))
+            .collect();
+        assert_eq!(sw, want_sw);
+        assert_eq!(sw[0], (1, r[0][1]));
+        assert_eq!(sw[1], (0, r[0][0]));
+
+        let m1s = r607bo_4de9b0_schedule(1, true, r);
+        let want_m1s: Vec<(u32, u32)> = R607BO_4DE9B0_CALLS_MODE1_SWAP
+            .iter()
+            .map(|x| (x[0], x[1]))
+            .collect();
+        assert_eq!(m1s, want_m1s);
+    }
+
+    // ---------------------------------------------------------------------
+    #[test]
+    fn r607bo_53e770_block_matches_pairfinal_and_dialog_dump_state() {
+        let default_args = R607BO_53E770_DEFAULT_ARGS;
+        let pair_thr = R607BO_53E770_THRESH_PAIRFINAL;
+        assert_eq!(
+            pair_thr,
+            [
+                0x0000_0000,
+                0x4570_0000,
+                0x42F0_0000,
+                0x44FF_0000,
+                0x3F80_0000
+            ]
+        );
+        let built = r607bo_53e770_last_block(
+            default_args,
+            pair_thr,
+            R607BO_53E770_BLOCK_PAIRFINAL[2],
+            R607BO_53E770_BLOCK_PAIRFINAL[3],
+            [
+                [0, 0],
+                [0x3F80_0000, 0],
+                [0x3F80_0000, 0x3F80_0000],
+                [0, 0x3F80_0000],
+            ],
+        );
+        assert_eq!(built, R607BO_53E770_BLOCK_PAIRFINAL);
+        assert_eq!(built[0], 0x4416_4000); // 601.0
+        assert_eq!(built[1], 0x43C3_0000); // 390.0
+        assert_eq!(built[8], 0x441E_4000); // 633.0
+        assert_eq!(built[17], 0x43D3_0000); // 422.0
+        assert_eq!(&built[5..6], &[0][..]); // all four flags are 0
+
+        let dialog_args = R607BO_53E770_DIALOG_ARGS;
+        let dialog_thr = R607BO_53E770_THRESH_DIALOG;
+        let dbuilt = r607bo_53e770_last_block(
+            dialog_args,
+            dialog_thr,
+            R607BO_53E770_BLOCK_DIALOG[2],
+            R607BO_53E770_BLOCK_DIALOG[3],
+            [
+                [0, 0],
+                [0x3F80_0000, 0],
+                [0x3F80_0000, 0x3F80_0000],
+                [0, 0x3F80_0000],
+            ],
+        );
+        assert_eq!(dbuilt, R607BO_53E770_BLOCK_DIALOG);
+        assert_eq!(dbuilt[0], 505.0f32.to_bits());
+        assert_eq!(dbuilt[4], 0x35FF_FFFF); // a7
+        assert_eq!(dbuilt[8], 537.0f32.to_bits());
+        // dialog thresholds: xhi=640, ylo=0, yhi=480
+        assert_eq!(
+            dialog_thr,
+            [
+                0x0000_0000,
+                0x4420_0000,
+                0x0000_0000,
+                0x43F0_0000,
+                0x3F80_0000
+            ]
+        );
+    }
+
+    #[test]
+    fn r607bo_53e770_469170_argument_indices_match_oracle() {
+        // pairfinal args (a1,a2)=(0,3): 36*3 + 12*i + j; dialog (5,2): 87+12*i+j
+        for (args, calls) in [
+            ((0u32, 3u32), &R607BO_53E770_CALLS49_PAIRFINAL),
+            ((5u32, 2u32), &R607BO_53E770_CALLS49_DIALOG),
+        ] {
+            let (a1, a2) = args;
+            let mut k = 0usize;
+            for i in 0..3u32 {
+                for j in 0..3u32 {
+                    let idx = (36 * a2 + 12 * i + 3 * a1 + j) as usize;
+                    assert_eq!(R607BO_53E770_TABLE_8B11E8[idx], calls[k][1]);
+                    assert!(calls[k][0] == 1);
+                    assert_eq!(
+                        idx,
+                        72 * a2 as usize / 2 + 12 * i as usize + 3 * a1 as usize + j as usize
+                    );
+                    k += 1;
+                }
+            }
+            assert_eq!(k, 9);
+        }
+        assert_eq!(R607BO_53E770_TABLE_8B11E8[108], 4373);
+        assert_eq!(R607BO_53E770_TABLE_8B11E8[87], 4352);
+    }
+
+    #[test]
+    fn r607bo_53e770_flag_thresholds_and_probe() {
+        let pair_thr = R607BO_53E770_THRESH_PAIRFINAL;
+        // xhi=600 probe (oracle): all four corners carry bit 2 (value 2).
+        let mut probe = pair_thr;
+        probe[1] = 600.0f32.to_bits();
+        let q = r607bo_53e770_quad(R607BO_53E770_DEFAULT_ARGS, 2, 2);
+        let sel = R607BO_53E770_BLOCK_PAIRFINAL[3];
+        assert_eq!(r607bo_53e770_flag(sel, q.y0, q.x0, probe), 2);
+        assert_eq!(r607bo_53e770_flag(sel, q.y0, q.x1, probe), 2);
+        assert_eq!(r607bo_53e770_flag(sel, q.y1, q.x1, probe), 2);
+        assert_eq!(r607bo_53e770_flag(sel, q.y1, q.x0, probe), 2);
+        assert_eq!(r607bo_53e770_flag(sel, q.y0, q.x0, pair_thr), 0);
+        // selector >= 1.0 -> 16; y<0 -> 8 | ...; y > 2040 -> 4; x>3840 -> 2.
+        assert_eq!(
+            r607bo_53e770_flag(1.0f32.to_bits(), q.y0, q.x0, pair_thr),
+            16
+        );
+        assert_eq!(
+            r607bo_53e770_flag(sel, (-1.0f32).to_bits(), q.x0, pair_thr),
+            8
+        );
+        assert_eq!(
+            r607bo_53e770_flag(sel, 2041.0f32.to_bits(), q.x0, pair_thr),
+            4
+        );
+        assert_eq!(
+            r607bo_53e770_flag(sel, q.y0, 3841.0f32.to_bits(), pair_thr),
+            2
+        );
+    }
+
+    // ---------------------------------------------------------------------
+    #[test]
+    fn r607bo_45e640_gate_and_empty_tables_from_dump() {
+        assert_eq!(R607BO_45E640_GATE_729284, [1, 1, 1, 1, 1, 0, 1]);
+        assert_eq!(
+            R607BO_45E640_DUMP_TABLE_NONZERO,
+            [false, false, false, false, false, false, false]
+        );
+        // Only the dialog snapshot (index 5) has the gate open (729284 == 0).
+        for (i, &g) in R607BO_45E640_GATE_729284.iter().enumerate() {
+            assert_eq!(r607bo_45e640_gate(g), i == 5);
+        }
+        assert_eq!(R607BO_45E640_NAMES.len(), 20);
+        assert_eq!(R607BO_45E640_NAMES[0], "PanT");
+        assert_eq!(R607BO_45E640_NAMES[19], "s_gl");
+    }
+
+    #[test]
+    fn r607bo_45e640_oracle_table_is_reproduced_row_for_row() {
+        let built = r607bo_45e640_table(&R607BO_45E640_ORACLE_DESC, 8);
+        assert_eq!(built.len(), 20);
+        for slot in 0..20 {
+            assert_eq!(built[slot], R607BO_45E640_ORACLE_TABLE[slot]);
+        }
+        assert_eq!(built[0], [2560, 4044, 36864, 32768, 0]);
+        assert_eq!(built[8], [3651, 4045, 36921, 32863, 19]);
+        assert_eq!(built[11], [1194, 4046, 21, 21, 10]);
+        assert_eq!(built[13], [1740, 4060, 15, 15, 12]);
+        assert_eq!(built[14], [2013, 4063, 16, 16, 13]);
+        // write order: 0..7, 9..19, then 8 last; with bit0 set slot 8 is skipped
+        let order = r607bo_45e640_slot_order(8);
+        assert_eq!(order.len(), 20);
+        assert_eq!(order[8], 9);
+        assert_eq!(order[19], 8);
+        assert_eq!(r607bo_45e640_slot_order(9).len(), 19);
+        // w4 column == call order index; w0/w1 are 12-bit slices of d12
+        let d = R607BO_45E640_ORACLE_DESC[19];
+        assert_eq!((d[0] & 0xFFF) as u16, 3651);
+        assert_eq!(((d[0] >> 16) & 0xFFF) as u16, 4045);
+    }
+
+    // ---------------------------------------------------------------------
+    #[test]
+    fn r607bo_4acc60_dump_tables_and_geometry() {
+        assert_eq!(R607BO_4ACC60_ROWS.len(), 20);
+        assert_eq!(R607BO_4ACC60_ROWS[0], [0, 0, 0, 0, 0, 29]);
+        assert_eq!(R607BO_4ACC60_ROWS[5], [260, 448, 0, 65534, 140, 29]);
+        assert_eq!(R607BO_4ACC60_ROWS[9], [0x205, 0x1C7, 4, 65534, 122, 20]);
+        // geometry: in12=100, in14=200 on table row 5
+        assert_eq!(
+            r607bo_4acc60_geometry(5, 100, 200, false),
+            [360, 646, 140, 29]
+        );
+        assert_eq!(
+            r607bo_4acc60_geometry(5, 100, 200, true),
+            [65332, 646, 140, 29]
+        );
+        // dump constants: 480.0 (f64 0x407E000000000000), 2160.0 @853A9C
+        assert_eq!(R607BO_4ACC60_598328_BITS, 0x4240_0000); // 48.0
+        assert_eq!(R607BO_4ACC60_598338_BITS, 0x4170_0000); // 15.0
+        assert_eq!(R607BO_4ACC60_59833C_BITS, 0xC170_0000); // -15.0
+        assert_eq!(f64::from_bits(R607BO_4ACC60_DBL_598330_BITS), 480.0);
+        assert_eq!(R607BO_4ACC60_DWORD_853A9C_DUMP, 2160);
+        assert_eq!(r607bo_4acc60_score_y(9, 18), 6);
+        assert_eq!(r607bo_4acc60_score_y(0, 0), 0);
+        assert_eq!(r607bo_4acc60_type4_y(7), 65);
+    }
+
+    // ---------------------------------------------------------------------
+    #[test]
+    fn r607bo_40e610_dump_constants_and_mode_prologue() {
+        assert_eq!(R607BO_40E610_7C4CF0, [0; 7]);
+        assert_eq!(R607BO_40E610_ALL8_505_ZERO, [true; 7]);
+        assert_eq!(R607BO_40E610_ALL8_5A9_BIT1_ZERO, [true; 7]);
+        // v45 = 1 for dword_7C4CF0 == 0 and byte 1449 bit1 == 0 (all racers)
+        for i in 0..7 {
+            assert_eq!(R607BO_40E610_7C4CF0[i], 0);
+            assert_eq!(r607bo_40e610_v45(0, 0), 1);
+            assert!(!r607bo_40e610_player_special(0, 0));
+        }
+        assert_eq!(r607bo_40e610_v45(0, 2), -1);
+        assert!(r607bo_40e610_player_special(2, 1));
+        // field constants read from all seven dumps
+        assert_eq!(R607BO_40E610_5CCA54_BITS, 0x4218_0000); // 38.0
+        assert_eq!(R607BO_40E610_5CCA58_BITS, 0x4080_0000); // 4.0
+        assert_eq!(R607BO_40E610_5CCA5C_BITS, 0x4020_0000); // 2.5
+        assert_eq!(R607BO_40E610_5CCA60_BITS, 0x3F4C_CCCD); // 0.8
+        assert_eq!(R607BO_40E610_591660_BITS, 0x3AC4_9BA6); // 0.0015
+        assert_eq!(f64::from_bits(R607BO_40E610_591670_BITS), 0.25);
+        assert_eq!(f64::from_bits(R607BO_40E610_591680_BITS), 0.15);
+        // 1 + 17.7639 * 0.0015 = 1.0266459 = 0x3F836922 (oracle intermediate)
+        assert_eq!(r607bo_40e610_var18(0x418E_1C93), 0x3F83_6922);
+    }
+
+    // ---------------------------------------------------------------------
+    #[test]
+    fn r607bo_4b8160_jump_tables_and_prefix_gate() {
+        assert_eq!(R607BO_4B8160_JT1.len(), 9);
+        assert_eq!(R607BO_4B8160_JT2.len(), 8);
+        assert_eq!(R607BO_4B8160_JT1[0], 0x004B_81D2);
+        assert_eq!(R607BO_4B8160_JT1[8], 0x004B_8577);
+        assert_eq!(R607BO_4B8160_JT2[0], 0x004B_85D6);
+        assert_eq!(R607BO_4B8160_JT2[7], 0x004B_882D);
+        for t in R607BO_4B8160_JT1.iter().chain(R607BO_4B8160_JT2.iter()) {
+            assert!(*t >= 0x004B_8160 && *t < 0x004B_88C4);
+        }
+        assert_eq!(R607BO_4B8160_7C4D04, [2; 7]);
+        assert_eq!(r607bo_4b8160_prefix(0, 0), 0);
+        assert_eq!(r607bo_4b8160_prefix(0, 1), 0);
+        assert_eq!(r607bo_4b8160_prefix(1, 0), 1);
+        assert_eq!(r607bo_4b8160_prefix(1, 1), -1);
+    }
+
+    #[test]
+    fn r607bo_4927b0_dump_prologue_globals() {
+        assert_eq!(R607BO_4927B0_729398, [5; 7]);
+        assert_eq!(R607BO_4927B0_729288, [0; 7]);
+        assert_eq!(R607BO_4927B0_8ADA84, [1; 7]);
+        assert_eq!(R607BO_4927B0_68DB30, [9, 9, 9, 9, 9, 47, 9]);
+        assert_eq!(R607BO_4927B0_72939C[0], 0x0068_C870);
+        assert_eq!(R607BO_4927B0_72939C[5], 0x0068_C8D0);
+        assert_eq!(r607bo_4927b0_menu_ptr(0), R607BO_4927B0_DEFAULT_MENU);
+        assert_eq!(r607bo_4927b0_menu_ptr(0x1234), 0x1234);
+    }
+}

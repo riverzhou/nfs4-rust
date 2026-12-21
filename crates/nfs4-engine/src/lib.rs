@@ -155,6 +155,7 @@ pub mod retail_dump_align609_cf;
 pub mod retail_dump_align610_da;
 pub mod retail_dump_align610_db;
 pub mod retail_dump_align610_dg;
+pub mod retail_dump_align610_dd;
 pub mod retail_dump_align609_bz;
 pub mod retail_dump_align609_by;
 pub mod retail_dump_align609_ca;

@@ -144,6 +144,7 @@ pub mod retail_dump_align605_av;
 pub mod retail_dump_align605_au;
 pub mod retail_dump_align605_az;
 pub mod retail_dump_align606_be;
+pub mod retail_dump_align606_bf;
 pub mod retail_dump_align603_ag;
 pub mod retail_dump_align603_ad;
 pub mod retail_dump_align603_aj;

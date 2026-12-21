@@ -426,6 +426,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     );
                 }
                 for (poly_idx, poly) in obj.polygons.iter().enumerate() {
+                    if obj.kind == 4 && skip_object4_raw_texture(poly) { continue; }
                     let old_vertices = mesh.vertices.len();
                     emit_polygon(&mut mesh, &mut buckets, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, &texture_names, &road, &arc);
                     if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 && poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v)) {
@@ -816,6 +817,17 @@ pub fn parse_env(text: &str) -> TrackEnv {
 /// the baked yaw; the engine adds it to the camera-facing right vector via
 /// `Billboard::yaw` and rotates the *local* vertices, matching 17/17 journal
 /// quads to 0.01 degrees. Returns false for every other object.
+fn skip_object4_raw_texture(poly: &Polygon) -> bool {
+    match std::env::var("NFS4_FRD_SKIP_OBJECT4_RAW_TEX") {
+        Ok(v) => {
+            let low = v.trim().to_ascii_lowercase();
+            if low == "1" || low == "true" { return matches!(poly.texture_index(), 139 | 123 | 131); }
+            low.split(',').filter_map(|x| x.trim().parse::<u16>().ok()).any(|t| t == poly.texture_index() as u16)
+        }
+        Err(_) => false,
+    }
+}
+
 fn emit_trf_object_billboard(
     mesh: &mut TrackMesh,
     batches: &mut Vec<TrackBatch>,

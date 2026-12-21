@@ -230,6 +230,7 @@ pub mod retail_dump_align624_hj;
 pub mod retail_dump_align624_hl;
 pub mod retail_dump_align624_hi;
 pub mod retail_dump_align624_hm;
+pub mod retail_dump_align624_hp;
 pub mod retail_dump_align623_hc;
 pub mod retail_dump_align623_he;
 

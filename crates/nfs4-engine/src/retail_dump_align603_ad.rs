@@ -941,10 +941,14 @@ pub fn r603ad_4b9260(g_729284: bool, kind_5e: u16, d8c: u32, d8e: u32, d94: u32,
         - r603ad_4b9170(g_729284, kind_5e, d8c, d94)
 }
 
-/// x87 fild/fmul/rint/fistp: nearest-integer with ties to even.
+/// x87 fild/fmul/_CHP/fistp: 0x546C28 does `fnstcw [esp]; mov byte [esp+1],0x1F;
+/// fldcw; frndint; fldcw old` → CW=0x1F7F has RC bits 10-11 = 11 = truncate
+/// (toward zero), NOT nearest/ties-even.  Verified by the dumped bytes at
+/// 0x546C28 (Round 604 batch AR oracle: pairfinal widget 0x6D11A4 +112 =
+/// 0.511811, diff −41 → −20, not −21).
 pub fn r603ad_4b9290(diff: i32, f112_bits: u32) -> i32 {
     let scale = f32::from_bits(f112_bits) as f64;
-    (f64::from(diff) * scale).round_ties_even() as i32
+    (f64::from(diff) * scale).trunc() as i32
 }
 
 // ---------------------------------------------------------------------------
@@ -1339,7 +1343,7 @@ mod tests {
     }
 
     #[test]
-    fn r603ad_4b9290_slider_states_round_with_ties_even() {
+    fn r603ad_4b9290_slider_states_truncate_toward_zero() {
         assert_eq!(R603AD_4B9290_G729284, [1u32, 1, 1, 1, 1, 0, 1]);
         assert_eq!(R603AD_4B9290_WIDGETS.len(), 18);
         assert_eq!(
@@ -1362,7 +1366,7 @@ mod tests {
                 let got = r603ad_4b9290(diff, fbits);
                 let want = if di == 5 {
                     match (kind, fbits) {
-                        (2, 0x3DCC_CCCD) => -2,
+                        (2, 0x3DCC_CCCD) => -1,
                         (1, 0x3F80_0000) => -59,
                         (1, 0x3F03_060C) => -30,
                         other => panic!("dialog widget {other:?}"),
@@ -1371,7 +1375,7 @@ mod tests {
                     match (kind, fbits) {
                         (2, 0x3DCC_CCCD) => -4,
                         (1, 0x3F80_0000) => -41,
-                        (1, 0x3F03_060C) => -21,
+                        (1, 0x3F03_060C) => -20,
                         other => panic!("widget {other:?}"),
                     }
                 };
@@ -1387,15 +1391,15 @@ mod tests {
             }
         }
         assert_eq!(outputs, 118);
-        // rounding is rint (nearest, ties even), not truncation:
-        // -41 * 0.5118110179901123 = -20.984251737594604 -> -21 (trunc would be -20)
+        // rounding is truncate (FPU CW 0x1F7F, RC=11), not nearest:
+        // -41 * 0.5118110179901123 = -20.984251737594604 -> -20
         let v = -41.0_f64 * f64::from(f32::from_bits(0x3F03_060C));
         assert!(v < -20.98 && v > -20.99);
         assert_eq!(v.round_ties_even() as i32, -21);
         assert_eq!(v.trunc() as i32, -20);
-        assert_eq!(r603ad_4b9290(-41, 0x3F03_060C), -21);
+        assert_eq!(r603ad_4b9290(-41, 0x3F03_060C), -20);
         assert_eq!(r603ad_4b9290(-41, 0x3F80_0000), -41);
-        assert_eq!(r603ad_4b9290(-15, 0x3DCC_CCCD), -2);
+        assert_eq!(r603ad_4b9290(-15, 0x3DCC_CCCD), -1);
         let p15 = f64::from(-15) * f64::from(f32::from_bits(0x3DCC_CCCD));
         assert!((p15 + 1.5000000223517418).abs() < 1e-12);
         let p41 = f64::from(-41) * f64::from(f32::from_bits(0x3DCC_CCCD));

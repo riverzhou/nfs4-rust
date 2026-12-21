@@ -29,7 +29,7 @@
 - `sub_4EE210`：6 非 dialog dump ×16=96/96 精确：byte_7C4D8C RGB→4EDF60 HSV→V*4 clamp[24,255]→4EE210==dword_81A590[j]；18 个唯一常量。**旧 retail_align_batch221::sub_4ee210_hsv 用纯 >>16（无 adc 半入）只命中 69/96（如 0xFFF1FCFF vs dump 0xFFF1FBFF）→旧 bug 待修**；新模块用 round-half-up。
 - `sub_53DE60`：7 dumps 5C37DE=0x23f80(hi2), 5C37E4=4, 5C37E8=360, 5C37F0=1；names off_5C3618=T0_03..T6_02；16 槽 word@+14=1、dword@+24==8B0FA4；8B0F78 七值 [0,0,3,3,3,2,3]。
 - `sub_5334F0`：19 个 12B 描述符 8AA354..8AA484：dims/handle 0x100c..0x1034/flags 4 或 0x0c（533A80 事后 |=8）/serial 0xff 或 1；lin0..9 16×16 handles 0x1002..0x100b；dialog 全 0。
-- `sub_43DB90`：660DF0[2*s] s=1..24 首 dword==s（23=0x65f1d0）；pairfinal slot0 958=0,950=0x65b030(kind2)；pause 958[0]=0x65f1d0==table[46](kind23),950[0]=0x65b030,950[2]=0x65f1d0；660F70 全 0。
+- `sub_43DB90`：660DF0[2*s] s=1..24 首 dword==s（23=0x65f1d0）；pairfinal slot0 958=0,950=0x65b030(kind2)；pause 958[0]=0x65f1d0==table[46] (kind23),950[0]=0x65b030,950[2]=0x65f1d0；660F70 全 0。
 - partial：`sub_4E5630`（list callbacks 53bea0/53be20/53bfa0；+28 count=0、+40/+44 head=0、+32 CS=0xb40e00；非空遍历/模式1–3排序未触发）。
 
 ### batch N（7 verified / 1 partial）

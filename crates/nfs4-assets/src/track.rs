@@ -97,15 +97,113 @@ pub struct GlobalHorizonPolyDebug {
     pub triangles: Vec<[u32; 3]>,
 }
 
-#[derive(Debug, Clone)]
+/// Debug-only provenance for one raw static FRD quad (four emitted TrackMesh
+/// slots starting at `vertex_base`).
+///
+/// `object_origin` is the *only* field the runtime exact/approx quad selector
+/// reads: it skips object-origin quads unless `NFS4_FRD_OBJECT4_EXACT=1`.
+/// Every other field below (including the Round590 `object_*` / texture
+/// fields) is metadata for the `NFS4_FRD_QUAD_PROVENANCE_FILE` / JSONL
+/// sidecars and never takes part in emission or culling decisions.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct StaticFrdQuadDebug {
+    /// Raw FRD block index for ordinary block polygons and `block.objects`
+    /// quads. For global object quads this is the global object index, as
+    /// before Round590 (`object_idx` is the authoritative value there).
     pub block_idx: u16,
     pub polygon_idx: u16,
     pub chunk: u8,
     pub texflags: u16,
     pub animflags: u8,
     pub vertex_base: u32,
+    /// True for kind-4 quads emitted from `block.objects`/`global_objects`.
     pub object_origin: bool,
+    /// Round590: owning `obj_idx` inside `block.objects`, or inside
+    /// `track.global_objects` when `object_global` is true. `None` for
+    /// ordinary block polygons.
+    pub object_idx: Option<u32>,
+    /// `obj.position` (object placement offset); `[0.0; 3]` for ordinary
+    /// quads.
+    pub object_position: [f32; 3],
+    /// Raw FRD `obj.kind`; 0 for ordinary quads.
+    pub object_kind: u32,
+    /// Raw FRD `obj.object_chunk` (0..=4, or `u8::MAX` for the two global
+    /// object arrays); `None` for ordinary quads.
+    pub object_chunk: Option<u8>,
+    /// True when `object_idx` indexes `track.global_objects`, false when it
+    /// indexes `block.objects` (and false for ordinary quads).
+    pub object_global: bool,
+    /// Raw FRD object record index (`obj.index`); 0 for ordinary quads.
+    pub object_record_index: u32,
+    /// `obj.vertices.len()` at load time; 0 for ordinary quads.
+    pub object_vertex_count: u32,
+    /// `obj.polygons.len()` at load time; 0 for ordinary quads.
+    pub object_polygon_count: u32,
+    /// Raw 11-bit FSH texture index (`poly.texture_index()`), for ordinary
+    /// and object quads alike.
+    pub raw_texture_index: u32,
+    /// Raw `poly.texture` u16 field (includes the lane bit 0x0800), for
+    /// ordinary and object quads alike.
+    pub poly_texture_raw: u16,
+}
+
+impl StaticFrdQuadDebug {
+    /// Provenance for a quad emitted directly from `block.polygons`.
+    fn ordinary(block_idx: u16, polygon_idx: u16, poly: &Polygon, vertex_base: u32) -> Self {
+        Self {
+            block_idx,
+            polygon_idx,
+            chunk: poly.chunk,
+            texflags: poly.texflags,
+            animflags: poly.animflags,
+            vertex_base,
+            object_origin: false,
+            object_idx: None,
+            object_position: [0.0; 3],
+            object_kind: 0,
+            object_chunk: None,
+            object_global: false,
+            object_record_index: 0,
+            object_vertex_count: 0,
+            object_polygon_count: 0,
+            raw_texture_index: poly.texture_index(),
+            poly_texture_raw: poly.texture,
+        }
+    }
+
+    /// Provenance for a kind-4 quad emitted from `block.objects`
+    /// (`object_global == false`, `block_idx` = raw block index) or
+    /// `track.global_objects` (`object_global == true`, `block_idx` = global
+    /// object index, matching the pre-Round590 meaning of that column).
+    fn object(
+        block_idx: u16,
+        object_idx: u32,
+        object_global: bool,
+        obj: &frd::Object,
+        polygon_idx: u16,
+        poly: &Polygon,
+        vertex_base: u32,
+    ) -> Self {
+        Self {
+            block_idx,
+            polygon_idx,
+            chunk: poly.chunk,
+            texflags: poly.texflags,
+            animflags: poly.animflags,
+            vertex_base,
+            object_origin: true,
+            object_idx: Some(object_idx),
+            object_position: obj.position,
+            object_kind: obj.kind,
+            object_chunk: Some(obj.object_chunk),
+            object_global,
+            object_record_index: obj.index,
+            object_vertex_count: obj.vertices.len() as u32,
+            object_polygon_count: obj.polygons.len() as u32,
+            raw_texture_index: poly.texture_index(),
+            poly_texture_raw: poly.texture,
+        }
+    }
 }
 
 impl TrackMesh {
@@ -354,18 +452,15 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             );
             let unique4 = poly.v.iter().enumerate().all(|(i, v)| !poly.v[..i].contains(v));
             if unique4 && mesh.vertices.len() == old_vertices + 4 {
-                mesh.static_frd_quads.push(StaticFrdQuadDebug {
-                    block_idx: block_idx as u16,
-                    polygon_idx: poly_idx as u16,
-                    chunk: poly.chunk,
-                    texflags: poly.texflags,
-                    animflags: poly.animflags,
-                    vertex_base: old_vertices as u32,
-                    object_origin: false,
-                });
+                mesh.static_frd_quads.push(StaticFrdQuadDebug::ordinary(
+                    block_idx as u16,
+                    poly_idx as u16,
+                    poly,
+                    old_vertices as u32,
+                ));
             }
         }
-        for obj in &block.objects {
+        for (obj_idx, obj) in block.objects.iter().enumerate() {
             if std::env::var("NFS4_OBJ_KINDS").is_ok() && obj.kind == 1 {
                 let tex: Vec<&str> = obj
                     .polygons
@@ -430,7 +525,17 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     let old_vertices = mesh.vertices.len();
                     emit_polygon(&mut mesh, &mut buckets, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, &texture_names, &road, &arc);
                     if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 && poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v)) {
-                        mesh.static_frd_quads.push(StaticFrdQuadDebug { block_idx: block_idx as u16, polygon_idx: poly_idx as u16, chunk: poly.chunk, texflags: poly.texflags, animflags: poly.animflags, vertex_base: old_vertices as u32, object_origin: true });
+                        // Round590 debug-only provenance: object_idx is the
+                        // position inside this block's `objects` array.
+                        mesh.static_frd_quads.push(StaticFrdQuadDebug::object(
+                            block_idx as u16,
+                            obj_idx as u32,
+                            false,
+                            obj,
+                            poly_idx as u16,
+                            poly,
+                            old_vertices as u32,
+                        ));
                     }
                 }
             }
@@ -554,7 +659,17 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     // vertex slots (p0..p3 in raw order); repeated-vertex
                     // polygons use their unique raw-order triangle instead.
                     if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 && poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v)) {
-                        mesh.static_frd_quads.push(StaticFrdQuadDebug { block_idx: obj_idx as u16, polygon_idx: poly_idx as u16, chunk: poly.chunk, texflags: poly.texflags, animflags: poly.animflags, vertex_base: old_vertices as u32, object_origin: true });
+                        // Round590 debug-only provenance: object_idx and
+                        // block_idx both hold the global object index here.
+                        mesh.static_frd_quads.push(StaticFrdQuadDebug::object(
+                            obj_idx as u16,
+                            obj_idx as u32,
+                            true,
+                            obj,
+                            poly_idx as u16,
+                            poly,
+                            old_vertices as u32,
+                        ));
                     }
                     if obj.kind == 1 && mesh.vertices.len() == old_vertices + 4 {
                         let mut unique_slots: Vec<usize> = Vec::new();
@@ -2166,5 +2281,135 @@ mod retail_quad_triangulation_tests {
         assert!(!point_in_tri(p, e0, e2, e3));
         assert!(!point_in_tri(p, e1, e0, e3));
         assert!(!point_in_tri(p, e1, e3, e2));
+    }
+}
+
+#[cfg(test)]
+mod static_frd_quad_debug_tests {
+    use super::*;
+
+    fn object() -> frd::Object {
+        frd::Object {
+            kind: 4,
+            index: 7,
+            position: [1.5, -2.25, 3.0],
+            vertices: vec![[0.0; 3]; 5],
+            shading: vec![0xFFFF_FFFF; 5],
+            polygons: Vec::new(),
+            object_chunk: 3,
+        }
+    }
+
+    fn object_poly() -> Polygon {
+        Polygon {
+            v: [0, 1, 2, 0],
+            texture: 123,
+            texflags: 0x8000,
+            animflags: 0,
+            chunk: 7,
+        }
+    }
+
+    #[test]
+    fn ordinary_quads_keep_neutral_object_defaults_and_raw_texture() {
+        let poly = Polygon {
+            v: [0, 1, 2, 3],
+            texture: 0x0800 | 123,
+            texflags: 0x8004,
+            animflags: 43,
+            chunk: 9,
+        };
+        let q = StaticFrdQuadDebug::ordinary(12, 34, &poly, 100);
+        assert!(!q.object_origin);
+        assert_eq!(q.block_idx, 12);
+        assert_eq!(q.polygon_idx, 34);
+        assert_eq!(q.chunk, 9);
+        assert_eq!(q.texflags, 0x8004);
+        assert_eq!(q.animflags, 43);
+        assert_eq!(q.vertex_base, 100);
+        assert_eq!(q.object_idx, None);
+        assert_eq!(q.object_position, [0.0; 3]);
+        assert_eq!(q.object_kind, 0);
+        assert_eq!(q.object_chunk, None);
+        assert!(!q.object_global);
+        assert_eq!(q.object_record_index, 0);
+        assert_eq!(q.object_vertex_count, 0);
+        assert_eq!(q.object_polygon_count, 0);
+        // Texture fields describe the polygon for ordinary quads too; the
+        // raw u16 keeps the lane bit (0x0800) that texture_index() masks off.
+        assert_eq!(q.raw_texture_index, 123);
+        assert_eq!(q.poly_texture_raw, 0x0800 | 123);
+    }
+
+    #[test]
+    fn object_quads_carry_instance_provenance_for_block_and_global() {
+        let mut obj = object();
+        obj.polygons.push(object_poly());
+        let poly = obj.polygons[0];
+        let q = StaticFrdQuadDebug::object(45, 3, false, &obj, 2, &poly, 128);
+        assert!(q.object_origin);
+        assert_eq!(q.block_idx, 45);
+        assert_eq!(q.object_idx, Some(3));
+        assert!(!q.object_global);
+        assert_eq!(q.object_position, [1.5, -2.25, 3.0]);
+        assert_eq!(q.object_kind, 4);
+        assert_eq!(q.object_chunk, Some(3));
+        assert_eq!(q.object_record_index, 7);
+        assert_eq!(q.object_vertex_count, 5);
+        assert_eq!(q.object_polygon_count, 1);
+        assert_eq!(q.raw_texture_index, 123);
+        assert_eq!(q.poly_texture_raw, 123);
+        assert_eq!(q.polygon_idx, 2);
+        assert_eq!(q.chunk, 7);
+        assert_eq!(q.texflags, 0x8000);
+        assert_eq!(q.animflags, 0);
+        assert_eq!(q.vertex_base, 128);
+
+        // Global object quads: object_idx is the global array index and
+        // object_global distinguishes it from block.objects even though the
+        // legacy block_idx column carries the same number.
+        let g = StaticFrdQuadDebug::object(19, 19, true, &obj, 2, &poly, 128);
+        assert!(g.object_global);
+        assert_eq!(g.object_idx, Some(19));
+        assert_eq!(g.block_idx, 19);
+        assert_eq!(g.object_chunk, Some(3));
+    }
+
+    #[test]
+    fn serialized_metadata_contains_round590_fields() {
+        let mut obj = object();
+        obj.polygons.push(object_poly());
+        let poly = obj.polygons[0];
+        let q = StaticFrdQuadDebug::object(45, 3, false, &obj, 2, &poly, 128);
+        let v = serde_json::to_value(&q).unwrap();
+        assert_eq!(v["object_origin"], true);
+        assert_eq!(v["object_idx"], 3);
+        assert_eq!(v["object_kind"], 4);
+        assert_eq!(v["object_chunk"], 3);
+        assert_eq!(v["object_global"], false);
+        assert_eq!(v["object_record_index"], 7);
+        assert_eq!(v["object_vertex_count"], 5);
+        assert_eq!(v["object_polygon_count"], 1);
+        assert_eq!(v["raw_texture_index"], 123);
+        assert_eq!(v["poly_texture_raw"], 123);
+        assert_eq!(
+            v["object_position"],
+            serde_json::json!([1.5, -2.25, 3.0])
+        );
+        // Sidecar consumers deserialize the same JSON back into the struct.
+        let back: StaticFrdQuadDebug = serde_json::from_value(v).unwrap();
+        assert_eq!(back.object_idx, Some(3));
+        assert_eq!(back.object_position, [1.5, -2.25, 3.0]);
+        assert_eq!(back.object_vertex_count, 5);
+        assert_eq!(back.raw_texture_index, 123);
+
+        let ordinary = StaticFrdQuadDebug::ordinary(45, 2, &poly, 128);
+        let ov = serde_json::to_value(&ordinary).unwrap();
+        assert_eq!(ov["object_origin"], false);
+        assert!(ov["object_idx"].is_null());
+        assert!(ov["object_chunk"].is_null());
+        assert_eq!(ov["object_position"], serde_json::json!([0.0, 0.0, 0.0]));
+        assert_eq!(ov["object_vertex_count"], 0);
+        assert_eq!(ov["raw_texture_index"], 123);
     }
 }

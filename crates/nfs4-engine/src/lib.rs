@@ -5099,8 +5099,8 @@ impl Engine {
                         let b=q.vertex_base;
                         owner.insert((b+1,b,b+3),qi); owner.insert((b+1,b+3,b+2),qi);
                     }
-                    let _=writeln!(file,"# R580FRDQPROV1 lw={lw} lh={lh}");
-                    let _=writeln!(file,"batch_no	tex	texture	src_tri	qi	block	poly	chunk	raw_texflags	f0	f1	f2	f3	w1	exact	x0	y0	x1	y1	x2	y2");
+                    let _=writeln!(file,"# R590FRDQPROV2 lw={lw} lh={lh}");
+                    let _=writeln!(file,"batch_no	tex	texture	src_tri	qi	block	poly	chunk	raw_texflags	f0	f1	f2	f3	w1	exact	x0	y0	x1	y1	x2	y2	object_origin	object_idx	object_global	object_kind	object_chunk	obj_x	obj_y	obj_z	obj_nverts	obj_npolys	obj_record	raw_tex_index	poly_texture_raw");
                     for (bi,batch) in self.scene.batches.iter().enumerate() {
                         let name=self.track_texture_names.get(batch.texture.strip_prefix("tr:").and_then(|n|n.parse::<usize>().ok()).unwrap_or(usize::MAX)).map(String::as_str).unwrap_or("");
                         for (ti,src) in clipped_sources[bi].iter().enumerate() {
@@ -5112,9 +5112,109 @@ impl Engine {
                                 let v0=self.rvx[b]; let v1=self.rvx[b+1]; let v2=self.rvx[b+2]; let v3=self.rvx[b+3];
                                 let f=[v0,v1,v2,v3].map(|v|crate::scene::frd_quad_byte20_main(v,lw,lh));
                                 let ex=crate::scene::frd_quad_exact_decision([v0,v1,v2,v3],q.texflags,lw,lh,500.0,0).as_str();
-                                let _=writeln!(file,"{bi}	{}	{name}	{src}	{qi}	{}	{}	{}	{}	{}	{}	{}	{}	{:.6}	{ex}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}",batch.texture,q.block_idx,q.polygon_idx,q.chunk,q.texflags,f[0],f[1],f[2],f[3],1.0/v1.rhw,self.rvx[tri[0] as usize].x,self.rvx[tri[0] as usize].y,self.rvx[tri[1] as usize].x,self.rvx[tri[1] as usize].y,self.rvx[tri[2] as usize].x,self.rvx[tri[2] as usize].y);
+                                let _=writeln!(file,"{bi}	{}	{name}	{src}	{qi}	{}	{}	{}	{}	{}	{}	{}	{}	{:.6}	{ex}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{}	{}	{}	{}	{}	{:.6}	{:.6}	{:.6}	{}	{}	{}	{}	{}",batch.texture,q.block_idx,q.polygon_idx,q.chunk,q.texflags,f[0],f[1],f[2],f[3],1.0/v1.rhw,self.rvx[tri[0] as usize].x,self.rvx[tri[0] as usize].y,self.rvx[tri[1] as usize].x,self.rvx[tri[1] as usize].y,self.rvx[tri[2] as usize].x,self.rvx[tri[2] as usize].y,q.object_origin as u8,q.object_idx.map(|v|v as i64).unwrap_or(-1),q.object_global as u8,q.object_kind,q.object_chunk.map(|v|v as i64).unwrap_or(-1),q.object_position[0],q.object_position[1],q.object_position[2],q.object_vertex_count,q.object_polygon_count,q.object_record_index,q.raw_texture_index,q.poly_texture_raw);
                             } else {
-                                let _=writeln!(file,"{bi}	{}	{name}	{src}	-1	-1	-1	-1	-1	-1	-1	-1	-1	-1	NO_STATIC_QUAD_PROVENANCE	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}",batch.texture,self.rvx[tri[0] as usize].x,self.rvx[tri[0] as usize].y,self.rvx[tri[1] as usize].x,self.rvx[tri[1] as usize].y,self.rvx[tri[2] as usize].x,self.rvx[tri[2] as usize].y);
+                                let _=writeln!(file,"{bi}	{}	{name}	{src}	-1	-1	-1	-1	-1	-1	-1	-1	-1	-1	NO_STATIC_QUAD_PROVENANCE	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	0	-1	0	-1	-1	{:.6}	{:.6}	{:.6}	-1	-1	-1	-1	-1",batch.texture,self.rvx[tri[0] as usize].x,self.rvx[tri[0] as usize].y,self.rvx[tri[1] as usize].x,self.rvx[tri[1] as usize].y,self.rvx[tri[2] as usize].x,self.rvx[tri[2] as usize].y,0.0,0.0,0.0);
+                            }
+                        }
+                    }
+                }
+            }
+            // Round590 debug-only JSONL sidecar (default off): one JSON object
+            // per clipped triangle emitted by the TSV writer above, carrying
+            // every StaticFrdQuadDebug field (serde names) plus the observed
+            // triangle coordinates/byte20 flags. Object-origin rows expose
+            // object_idx/object_global/object_position/... so SNGP instances
+            // can be isolated per object, not just per raw texture.
+            if let Ok(path) = std::env::var("NFS4_FRD_QUAD_PROVENANCE_JSONL") {
+                use std::io::Write;
+                if let Ok(mut file) = std::fs::File::create(&path) {
+                    let mut owner: HashMap<(u32, u32, u32), usize> = HashMap::new();
+                    for (qi, q) in self.static_frd_quad_debug.iter().enumerate() {
+                        let b = q.vertex_base;
+                        owner.insert((b + 1, b, b + 3), qi);
+                        owner.insert((b + 1, b + 3, b + 2), qi);
+                    }
+                    let finite = |x: f32| -> serde_json::Value {
+                        if x.is_finite() {
+                            serde_json::Value::from(x)
+                        } else {
+                            serde_json::Value::Null
+                        }
+                    };
+                    for (bi, batch) in self.scene.batches.iter().enumerate() {
+                        let name = self
+                            .track_texture_names
+                            .get(
+                                batch
+                                    .texture
+                                    .strip_prefix("tr:")
+                                    .and_then(|n| n.parse::<usize>().ok())
+                                    .unwrap_or(usize::MAX),
+                            )
+                            .map(String::as_str)
+                            .unwrap_or("");
+                        for (ti, src) in clipped_sources[bi].iter().enumerate() {
+                            let tri = &clipped_indices[bi][ti * 3..ti * 3 + 3];
+                            let orig = &batch.indices[*src as usize * 3..*src as usize * 3 + 3];
+                            let key = (orig[0], orig[1], orig[2]);
+                            let mut row = match owner.get(&key).copied() {
+                                Some(qi) => {
+                                    let q = &self.static_frd_quad_debug[qi];
+                                    let b = q.vertex_base as usize;
+                                    let v0 = self.rvx[b];
+                                    let v1 = self.rvx[b + 1];
+                                    let v2 = self.rvx[b + 2];
+                                    let v3 = self.rvx[b + 3];
+                                    let f = [v0, v1, v2, v3].map(|v| {
+                                        crate::scene::frd_quad_byte20_main(v, lw, lh) as f32
+                                    });
+                                    let ex = crate::scene::frd_quad_exact_decision(
+                                        [v0, v1, v2, v3],
+                                        q.texflags,
+                                        lw,
+                                        lh,
+                                        500.0,
+                                        0,
+                                    )
+                                    .as_str();
+                                    let mut row = serde_json::to_value(q)
+                                        .unwrap_or_else(|_| serde_json::json!({}));
+                                    if let Some(map) = row.as_object_mut() {
+                                        map.insert("qi".into(), serde_json::Value::from(qi));
+                                        for (k, fv) in ["f0", "f1", "f2", "f3"].iter().zip(f) {
+                                            map.insert((*k).into(), finite(fv));
+                                        }
+                                        map.insert("w1".into(), finite(1.0 / v1.rhw));
+                                        map.insert("exact".into(), serde_json::Value::from(ex));
+                                    }
+                                    row
+                                }
+                                None => serde_json::json!({
+                                    "qi": -1i64,
+                                    "exact": "NO_STATIC_QUAD_PROVENANCE"
+                                }),
+                            };
+                            if let Some(map) = row.as_object_mut() {
+                                map.insert("batch_no".into(), serde_json::Value::from(bi));
+                                map.insert(
+                                    "tex".into(),
+                                    serde_json::Value::from(batch.texture.clone()),
+                                );
+                                map.insert(
+                                    "texture_name".into(),
+                                    serde_json::Value::from(name),
+                                );
+                                map.insert("src_tri".into(), serde_json::Value::from(*src));
+                                map.insert("x0".into(), finite(self.rvx[tri[0] as usize].x));
+                                map.insert("y0".into(), finite(self.rvx[tri[0] as usize].y));
+                                map.insert("x1".into(), finite(self.rvx[tri[1] as usize].x));
+                                map.insert("y1".into(), finite(self.rvx[tri[1] as usize].y));
+                                map.insert("x2".into(), finite(self.rvx[tri[2] as usize].x));
+                                map.insert("y2".into(), finite(self.rvx[tri[2] as usize].y));
+                            }
+                            if let Ok(line) = serde_json::to_string(&row) {
+                                let _ = writeln!(file, "{line}");
                             }
                         }
                     }

@@ -542,6 +542,7 @@ dependencies = [
  "nfs4-vfs",
  "png",
  "serde",
+ "serde_json",
  "serde_yaml",
  "thiserror",
 ]
@@ -570,6 +571,7 @@ dependencies = [
  "png",
  "sdl3",
  "serde",
+ "serde_json",
  "serde_yaml",
 ]
 

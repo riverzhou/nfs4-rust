@@ -206,6 +206,7 @@ pub mod retail_dump_align618_ft;
 pub mod retail_dump_align618_fp;
 pub mod retail_dump_align618_fs;
 pub mod retail_dump_align618_fn;
+pub mod retail_dump_align618_fo;
 pub mod retail_dump_align617_ff;
 pub mod retail_dump_align617_fh;
 pub mod retail_dump_align616_fc;

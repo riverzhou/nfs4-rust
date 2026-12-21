@@ -208,6 +208,7 @@ pub mod retail_dump_align619_gb;
 pub mod retail_dump_align620_gj;
 pub mod retail_dump_align620_ge;
 pub mod retail_dump_align620_gh;
+pub mod retail_dump_align620_gg;
 pub mod retail_dump_align619_fw;
 pub mod retail_dump_align619_ga;
 pub mod retail_dump_align619_fv;

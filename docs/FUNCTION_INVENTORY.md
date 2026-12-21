@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-21 Round 600 末最新计数**：`verified=1077`,`partial=140`,`analysis_only=4401`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch O–U 各 8 函数（56 个 analysis_only → 42 verified + 14 partial）+ driver 修复 readrect frame_active 早退（ce8f7dc9：2×2 deferred read 允许在 open frame 内运行）+ 重建 i686 driver 重试 R593-D 成功：readrect 返回1 → 687BBC=0xFFFFFF → 4E41B0 gate 打开5次，捕获 args（colour 0x003B451D, x 894.67468, y 873.60034, radius 0.16118068）+ pool delta 4032B=21×192B descriptors → sub_4E41B0 partial→verified。新模块 retail_dump_align600_{o,p,q,r,s,t,u}.rs（71 tests）+ 1 driver test；`cargo test --workspace` **5893 passed / 0 failed**。阶段4仍 partial、阶段5未开始。
+>
 > **2026-12-21 Round 599 末最新计数**：`verified=1034`,`partial=127`,`analysis_only=4457`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch H–N 各 8 函数（56 个 analysis_only → 30 verified + 26 partial）+ 受控采集 R593-D（4CCCF0 太阳输出捕获：view1 4923 + view0 look-behind 2412 命中，4E41B0 调用约定修正为 __userpurge x/y/radius；4E41B0 gate 因 nfs4-thrash-driver gpu.rs:465 readrect frame_active 早退而 5082 样本全 0 → 4CCCF0/4E41B0 保持 partial）。新模块 retail_dump_align599_{h,i,j,k,l,m,n}.rs（75 tests）；`cargo test --workspace` **5821 passed / 0 failed**。阶段4仍 partial、阶段5未开始。
 >
 > **2026-12-21 Round 598 末最新计数**：`verified=1004`,`partial=101`,`analysis_only=4513`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch A–G 各 8 函数（56 个 analysis_only → 42 verified + 14 partial）+ near509be0（用 R593-B 捕获数据对齐 sub_509BE0 near：10236/10236 uv bit-exact、15 type-130 descriptors → partial→verified；修正 near 不调用 510A70，type-128 是 far LABEL_23）。新模块 retail_dump_align598_{a,b,c,d,e,f,g,near}.rs（80 tests）；`cargo test --workspace` **5746 passed / 0 failed**。阶段4仍 partial、阶段5未开始。

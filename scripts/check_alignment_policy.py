@@ -3,7 +3,10 @@
 
 This is intentionally a static policy check, not a proof of correctness:
 - the canonical roadmap must contain all five stages and the stage-3 ban;
-- every verified ledger table row must mention dump/state/journal/test evidence;
+- every verified ledger table row must cite a memory-dump source token
+  (dump|gstate|pairfinal|journal|golden|state.json|oracle|inputlive|snapshot|内存)
+  and a numeric assertion; synthetic tests/disassembly alone are NOT verified
+  (Round592 reclassified those rows to analysis_only);
 - no verified row may use image MAE/SSIM/reference-image tuning as evidence;
 - function_inventory.json status must agree with the Markdown table parser.
 """
@@ -20,6 +23,9 @@ LEDGER = ROOT / "docs" / "FUNCTION_ALIGNMENT.md"
 INVENTORY = ROOT / "docs" / "data" / "function_inventory.json"
 
 IMAGE_TUNING = ("MAE", "SSIM", "参考图", "截图", "drift", "pixel")
+# Round592: a verified row must cite a memory-dump source.  Synthetic tests or
+# disassembly-only rows are tagged analysis_only in the ledger.
+DUMP_RE = re.compile(r"dump|gstate|pairfinal|journal|golden|state\.json|oracle|inputlive|snapshot|内存", re.I)
 
 
 def main() -> int:
@@ -51,6 +57,8 @@ def main() -> int:
         evidence = " ".join(cells[2:-1])
         if not re.search(r"\d", evidence):
             errors.append(f"verified row without numeric dump/state evidence: {cells[0]}")
+        if not DUMP_RE.search(evidence):
+            errors.append(f"verified row without memory-dump reference (use analysis_only): {cells[0]}")
         for bad in IMAGE_TUNING:
             if bad.lower() in evidence.lower():
                 errors.append(f"verified row cites image metric/reference token {bad!r}: {cells[0]}")

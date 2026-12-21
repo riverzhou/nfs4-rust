@@ -36,18 +36,29 @@ def main() -> int:
     # word, including "not verified") wrongly marks functions. This table-cell
     # parser also tolerates a verified row that notes a remaining partial part
     # in parentheses (e.g. "verified（首次进赛事清零仍 partial）").
+    # Round592: verified = ledger row whose final status says verified AND
+    # whose evidence cites a memory-dump source (policy check enforces the
+    # dump token).  Rows downgraded to analysis_only (synthetic tests or
+    # disassembly only, no dump reference) and partial rows get their own
+    # status so the inventory no longer reports them as dump-verified.
     verified_names = set()
+    analysis_only_names = set()
+    partial_names = set()
     for line in ledger.splitlines():
         stripped = line.strip()
         if not (stripped.startswith("|") and stripped.endswith("|")):
             continue
         cells = [c.strip() for c in stripped.strip("|").split("|")]
-        if len(cells) < 5 or "verified" not in cells[-1].lower():
+        if len(cells) < 5:
             continue
-        # First cell normally contains exactly the function name in backticks.
-        # Accept non-sub names too (e.g. the game's _plib_* helpers) so valid
-        # verified rows are not silently ignored by the parser.
-        verified_names |= set(re.findall(r"`([^`]+)`", cells[0]))
+        last = cells[-1].lower()
+        names = set(re.findall(r"`([^`]+)`", cells[0]))
+        if "verified" in last:
+            verified_names |= names
+        elif "analysis_only" in last:
+            analysis_only_names |= names
+        elif "partial" in last:
+            partial_names |= names
 
     ok_by_ea = {x["ea"]: bool(x.get("ok")) for x in manifest}
     outdeg = collections.Counter(a for a, b in edges)
@@ -62,6 +73,10 @@ def main() -> int:
             status = "out_of_scope"
         elif n in verified_names:
             status = "verified"
+        elif n in partial_names:
+            status = "partial"
+        elif n in analysis_only_names:
+            status = "analysis_only"
         else:
             status = "untouched"
         rows.append({
@@ -177,7 +192,7 @@ def main() -> int:
     libs = sum(1 for r in rows if r["is_lib"])
     thunks = sum(1 for r in rows if r["is_thunk"])
     summary = {
-        "note": "Addresses/names/call counts only; no game strings. Verified = in docs/FUNCTION_ALIGNMENT.md ledger.",
+        "note": "Addresses/names/call counts only; no game strings. Verified = ledger row with memory-dump-referenced evidence (Round592); analysis_only = ledger row without dump reference (synthetic tests/disasm only); partial = ledger row marked partial.",
         "total": len(rows),
         "decompiled_ok": sum(1 for r in rows if r["decompiled_ok"]),
         "library": libs,
@@ -185,6 +200,8 @@ def main() -> int:
         "categories": dict(cats.most_common()),
         "status": dict(statuses),
         "ledger_verified_names": sorted(verified_names),
+        "ledger_analysis_only_names": sorted(analysis_only_names),
+        "ledger_partial_names": sorted(partial_names),
         "missing_ledger_names": missing_ledger_names,
         "edges": len(edges),
         "with_strings": sum(1 for r in rows if r["strings"] > 0),

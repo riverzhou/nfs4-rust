@@ -49,8 +49,11 @@ pub fn sub_4f3c90(a1: usize, count: usize, x: &[f32], z: &[f32]) -> i32 {
     }
     let v4 = x[v1] - x[a1];
     let v6 = z[v1] - z[a1];
-    let _ = super::retail_state_ops104::sub_547250(v4, v6);
-    (f64::from(v4) * f64::from_bits(0x4090_0000_0000_0000)) as i32
+    // The x87 code multiplies the atan2(turns) return by dbl_59A485 (1024.0)
+    // and converts it with `fistp` (round to nearest).  Round 591 dump check:
+    // 8/8 racers of pairfinal (nodes 1065..1086) match round(turns*1024).
+    let turns = super::retail_state_ops104::sub_547250(v4, v6);
+    (turns * 1024.0).round_ties_even() as i32
 }
 /// `sub_56DEC0`: result[0..4]=0; result6=field24, result5=a4,
 /// result4=a2 if nonzero else nullsub7 address (supplied). Returns result pointer (in-place).
@@ -158,14 +161,8 @@ mod tests {
         assert!(!sub_4132e0(true, 0, 3));
         assert!(!sub_4132e0(true, 0, 0));
         assert!(!sub_4132e0(false, 1, 0));
-        assert_eq!(
-            sub_4f3c90(0, 3, &[0.0, 10.0, 10.0], &[0.0, 1.0, 0.0]),
-            10240
-        );
-        assert_eq!(
-            sub_4f3c90(2, 3, &[0.0, 10.0, 10.0], &[0.0, 1.0, 0.0]),
-            -10240
-        );
+        assert_eq!(sub_4f3c90(0, 3, &[0.0, 10.0, 10.0], &[0.0, 1.0, 0.0]), 240);
+        assert_eq!(sub_4f3c90(2, 3, &[0.0, 10.0, 10.0], &[0.0, 1.0, 0.0]), -256);
     }
 
     #[test]

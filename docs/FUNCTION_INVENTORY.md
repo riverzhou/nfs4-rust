@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-21 Round 598 末最新计数**：`verified=1004`,`partial=101`,`analysis_only=4513`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch A–G 各 8 函数（56 个 analysis_only → 42 verified + 14 partial）+ near509be0（用 R593-B 捕获数据对齐 sub_509BE0 near：10236/10236 uv bit-exact、15 type-130 descriptors → partial→verified；修正 near 不调用 510A70，type-128 是 far LABEL_23）。新模块 retail_dump_align598_{a,b,c,d,e,f,g,near}.rs（80 tests）；`cargo test --workspace` **5746 passed / 0 failed**。阶段4仍 partial、阶段5未开始。
+>
 > **2026-12-21 Round 597 末最新计数**：`verified=961`,`partial=88`,`analysis_only=4569`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch S–Y 各 8 函数（56 个 analysis_only → 46 verified + 10 partial）+ bugfix-old 修 6 个旧 helper（4ee210_hsv round-half-up 96/96、54afb0 return、535480 u16x2、489410 register、43c660 Option、545990 max(size,8) clamp，+5 tests）。新模块 retail_dump_align597_{s,t,u,v,w,x,y}.rs（69 tests）；`cargo test --workspace` **5666 passed / 0 failed**。阶段4仍 partial、阶段5未开始。
 >
 > **2026-12-21 Round 596 末最新计数**：`verified=915`,`partial=78`,`analysis_only=4625`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 8 子代：batch L–R 各 8 函数（56 个 analysis_only → 49 verified + 7 partial）+ 受控采集 R593-B（normal race hooks：54BB10 out=src·matrix 5190/5190 f32 逐位相等→verified；435280 view1 返回码 10/10 复算一致；454CD0 clip fallback 30 对 pre/post 90/90 字节全等；509BE0 near 输出已捕获公式未对齐→保持 partial）。新模块 retail_dump_align596_{l,m,n,o,p,q,r}.rs（81 tests）；`cargo test --workspace` **5592 passed / 0 failed**。注意 full.bin 是范围打包稀疏 dump，VA 必须经 *.ranges.json 映射。旧 bug 待修：retail_align_batch221::sub_4ee210_hsv 纯 >>16（应 round-half-up，dump 96/96 vs 69/96）。阶段4仍 partial、阶段5未开始。

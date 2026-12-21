@@ -18,7 +18,7 @@
 - `sub_4200A0`：7/7 7C3CE4/7C3CE8/7C3CF4/5CEA5C=0,5AEBF8=1,5ADCE8=32,5CEA70=[2,2,2,2,2,1,2]；5CEA90 字符串 game10/game4/game1/game7/game11/menu3/game4.asf（长度 27/26/26/26/27/26/26）与 choice→filename 一致；420084 跳表 7 项。相机分支 7C3CE4==1 未取（静态核对）。
 - `sub_4414E0`：6 份 race/pause 的 660DF0 对象表相同（31 指针；kinds1..24 live obj[0]=kind,+4=0x661D98,byte+6=1,+0x138=0；+0xE0 仅 kind1,2,10=1,2,1；25..31 零模板），660E30(20 项)/660EC8(5 项)偶 dword 状态表，dialog 三表全 0；跳表 441480 24 项+handler 目标逐项。
 - `sub_52F810`：6 份 898B40 的 29 个三元组 [3*i]=0 尾词非 0，29..31 全 0；89A338=0,5C3998=0,8287C0=8→gated 469170 跳过；pairfinal 尾部精确 29 对；dialog 全表 0。
-- `sub_450EC0`：5B0718=[1,2,2,2,2,1,1,40]，5B0734 大小表，5B076C→FILE* 7/7；7C4B80=67BE74[0]=1 不 resync；class6 缓冲首词 3..11(0x150)、class5 2..11(108B)、class2 [1,1](12B) 用真实记录 find（key7→idx4 等）；反编译 4536F0 实参实为 (a1,v10,a5)。
+- `sub_450EC0`：5B0718=[1,2,2,2,2,1,1,40]，5B0734 大小表，5B076C→FILE* 7/7；7C4B80=67BE74[0]=1 不 resync；class6 缓冲首词 3..11(0x150)、class5 2..11(108B)、class2 [1,1] (12B) 用真实记录 find（key7→idx4 等）；反编译 4536F0 实参实为 (a1,v10,a5)。
 - partial：`sub_517680`（89A34C 消息表 id 0x21..0x28 偏移+文本，-106 width=1024 余640；但 7/7 8528C4=0 且 852860 全零 → sprintf/481E40 输出未观测；530080(a2) 是误标，实为常量 id）；`sub_55DB00`（9EDAF0→32×104B 记录全 kind=0；活跃 slot0/4，flags=1,+0x2C=0x55CEC0；+0x40 链表头=0→56E3A0 NULL；kind0 eval 可跑）；`sub_54D640`（7/7 5C4308/5C430C/5C4310/5C4304/byte_5C4284=0，5C39B0=1,5C6240=0x40,5C6244 heap 指针；flags=0x205；alt-provider 不可达；*a2/*a3/*a4 栈局部无观测）；`sub_537B20`（729284=[1,1,1,1,1,0,1] 仅 dialog 开函数体；4 次 537F30 寄存器/颜色按汇编（0xFF727EB3/0xFF000000 各 4 次）；dialog scratch f32 355/233/233/387 白/白非本函数第4 tuple → strip 输出未直接观测）。
 
 ### batch T（5 verified / 3 partial）

@@ -446,10 +446,25 @@ pub fn mode_size() -> (u32, u32) {
     ((packed >> 32) as u32, (packed & 0xFFFF_FFFF) as u32)
 }
 
+/// Whether `readrect` may run while a frame is open.  Only the deferred 2x2
+/// form reads the persistent frame copy (previous present) and queues a
+/// capture for the next present; the synchronous forms need a closed frame.
+pub(crate) fn readrect_allowed_during_frame(w: u32, h: u32) -> bool {
+    w == 2 && h == 2
+}
+
 /// Retail 0x100373C0 / 0x10037AB0: copy the persistent frame image back and
 /// sample the requested logical rectangle into the caller's 32-bit buffer.
 /// Returns false when the GPU path is unavailable (caller falls back to the
 /// CPU shadow).
+///
+/// The 2x2 form is a *deferred* read of the persistent frame copy: it returns
+/// the 16 bytes captured at the previous present and queues the next sample
+/// (`service_readrect_2x2`, retail 0x1003D590).  Retail lets the game call it
+/// from inside an open frame — the sun sampler at 0x46CA20 does so between
+/// `THRASH_flushwindow` and the page flip (R593-D capture, Round 599).  Only
+/// the synchronous paths need the frame to be closed (they read the frame copy
+/// image directly), so keep the frame_active guard for those.
 pub fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> bool {
     if pixels == 0 || w == 0 || h == 0 {
         return false;
@@ -462,7 +477,7 @@ pub fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> bool {
         let Some(gpu) = guard.as_mut() else {
             return false;
         };
-        if gpu.frame_active {
+        if gpu.frame_active && !readrect_allowed_during_frame(w, h) {
             return false;
         }
         let (mw, mh) = (gpu.mode_w, gpu.mode_h);
@@ -3366,5 +3381,22 @@ mod overlay_fallback_tests {
         }
         overlay_fallback_3b640(&mut vertices, &gate(), &ws, false, false, false);
         assert!((vertices[0].x - 40.0).abs() < 1e-4);
+    }
+}
+
+#[cfg(test)]
+mod readrect_frame_gate_tests {
+    use super::readrect_allowed_during_frame;
+
+    /// R593-D capture (Round 599): 0x46CA20 calls THRASH_readrect(2,2) between
+    /// flushwindow and pageflip, i.e. while `frame_active` is true; the old
+    /// unconditional guard made every such call fail and left 687BBC at 0.
+    #[test]
+    fn deferred_2x2_readrect_is_allowed_inside_an_open_frame() {
+        assert!(readrect_allowed_during_frame(2, 2));
+        assert!(!readrect_allowed_during_frame(4, 4));
+        assert!(!readrect_allowed_during_frame(2, 3));
+        assert!(!readrect_allowed_during_frame(1, 1));
+        assert!(!readrect_allowed_during_frame(64, 64));
     }
 }

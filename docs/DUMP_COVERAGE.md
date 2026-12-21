@@ -1892,3 +1892,39 @@ position_change_hold_flag）；extraction refresh **269 artifacts / 7,426,648 B*
   CameraPose 保持 fields61/covered372/unknown28/gaps4；Racer 保持
   fields190/covered1004/unknown1768/gaps27。报告
   `build/recon/agent_round370/stage1_progress_report.md`。
+
+
+## 阶段 1：Racer glow/light 描述块、滑移数组、AI 限速等 55 字段（Round 591）
+
+Round 591 从已有 `pairfinal.full.bin` 的 `pairfinal_state` 产出 + `re/decompiled/all/`
+文本里补齐 Racer 的 **55 个 inferred 字段 / 348 B**：
+
+- **两个 136 B glow/light 描述块**（`sub_44E620` 写 0x5F4..0x67C、`sub_44E380` 写
+  0x6EC..0x774；`sub_50C580:55-106` 按两个 3x3 矩阵 + 局部中心 + range 三值 +
+  packed RGB 累加权重 `1-z/rmax` 并读取颜色；`sub_533A80:48-49` 把纹理指针
+  0x66C/0x764 的 `&unk_8AA3B8`/`&unk_8AA3DC` 注册为 glw2 128 / glw5 64 sprite）。
+  新增 33 个 `glow_a_*`/`glow_b_*`（mode、basis r/u/f、matrix row0..2、world/local
+  center、range min/mid/max、color (+color_secondary)、texture_ptr、texture_variant、
+  intensity_scale）；每块 132/136 B 被命名字节（spare 的 0x668/0x674/0x76C 留 UNKNOWN）。
+- **滑移数组**：0x558..0x564 四个 `wheel_slip_channel_0..3`，0x568..0x574 四个
+  `wheel_slip_coupled_0..3`，0x57C `wheel_slip_quadrant`，0x578 `wheel_slip_amount`
+  （`sub_449B30` 写；`sub_501860:210-221` / `sub_418DC0:12-14` / `sub_44D7E0:44-58`
+  读；与 `retail_align_upgrade68.rs` 的 slip_558/coupled_568/field_57c 对应）。
+- **车身份/模型/颜色**：0x1DC `car_model_code` u8x4（`sub_444420:32-44` 拷
+  `sub_472720(a1)`；pairfinal=LDIA/FF50/FM50/LDIA/P911/BMW5/LDIA/FM50）；
+  0xA18 `fce_model_ptr`、0xA1C `cop_model_ptr`（`sub_508D70:94,103,34-37`）；
+  0xA20/24/28 `paint_hsv_h/s/v`（`sub_508770:101-106` → `sub_4EDF60` RGB→HSV，
+  v=max、s=(max-min)*256/max 钳 255）；0xA5C..0xA68 4x f32
+  `license_plate_rect_{u0,v0,u1,v1}`（`sub_508000:137-141`，pairfinal 8 车恰为 2x4
+  的 64x32 cell 边框）。
+- **AI**：0x6E4 `ai_speed_limit` f32（`sub_40D910:19-33` flags504&0x20 分支的限速、
+  `sub_419530:41` 初始化）；0x800 `ai_state` u32（`sub_4176E0` 1..6 状态机、
+  `sub_40D910:25` 的 1.05 因子、`sub_4CF010:52-70` HUD 颜色）。
+
+计数：Racer fields **190→245**，covered **1004→1352/2772 (48.77%)**，unknown
+**1768→1420**，gaps **27→34**；全 layout 单条 unknown 1815→**1467**，实例级
+14312→**11528**。其余 45 gap 台账在本轮 ignored 目录
+`build/recon/agent_round591/s1_layout_gaps/gap_ledger.json`（44 个 needs_new_capture）。
+两份 golden 已重生并通过 `--check`；`cargo test -p nfs4-memory` 与 95 个
+memory_recon unittest 通过；`check_alignment_policy.py` 与 `check_doc_links.py` 通过。
+详见 `build/recon/agent_round591/s1_layout_gaps/REPORT.md`。

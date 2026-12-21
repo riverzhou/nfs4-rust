@@ -1,5 +1,18 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round 591 更新（2026-12-21）**：在既有 dump 的 `sub_50C580` / `sub_44E620` /
+> `sub_44E380` / `sub_5241C0` / `sub_508000` / `sub_508770` / `sub_44C430` 等反编译
+> 路径里找到 Racer 两个 glow/light 描述块 (0x5F4..0x67C, 0x6EC..0x774)、车牌 atlas
+> rect、车漆 HSV、FCE/cop model 指针、AI 限速/状态、两个四通道滑移数组 +
+> 共享象限值等 **55 个 inferred 字段 (+348 B/Racer)** 的 writer+reader+数值证据。
+> Racer: fields 190→**245**, covered 1004→**1352**/2772 (48.77%), unknown 1768→
+> **1420**, gaps 27→**34**；全 layout 单条 unknown 1815→**1467**，实例级
+> **14312→11528**。新台账/剩余 unknown BIN 见
+> `build/recon/agent_round591/s1_layout_gaps/`（`REPORT.md`, `gap_ledger.json`,
+> `remaining_unknown.bin`, `remaining_unknown_manifest.json`, `gap_table.md`）。
+> §0.1/§1 的旧数字是 Round373 基线；剩余 34 个 Racer gap 的更新明细以新台账为准
+> （`gap_ledger.json` 每个 gap 有 observed / next_step / needs_new_capture）。
+
 基线 HEAD：`5172556`（2026-12-20）。范围：`docs/memory_symbols.yaml` 的全部 **layout**
 以及仍为 `inferred` 的已命名字段。这里不改变任何 YAML/golden/计数；只记录
 "仍为 UNKNOWN 的字节 / 为什不能安全命名 / 还缺什么运行时证据"。

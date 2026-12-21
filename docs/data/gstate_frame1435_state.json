@@ -834,6 +834,8 @@
         ],
         "agent_ptr": 6075784,
         "ai_power_factor": 1.0,
+        "ai_speed_limit": 0.0,
+        "ai_state": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -853,11 +855,19 @@
         "brake_amount": 1.0,
         "brake_input": 255,
         "brake_request": 0,
+        "car_model_code": [
+          76,
+          68,
+          73,
+          65
+        ],
         "collision_update_function": 4580016,
+        "cop_model_ptr": 0,
         "current_gear": 1,
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4590224,
+        "fce_model_ptr": 53275488,
         "finish_time_ticks": 0,
         "flags": 5,
         "forward": [
@@ -866,6 +876,103 @@
           -0.581573486328125
         ],
         "gap_to_leader_ticks": 0,
+        "glow_a_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_color": 0,
+        "glow_a_color_secondary": 0,
+        "glow_a_intensity_scale": 0.0,
+        "glow_a_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_mode": 0,
+        "glow_a_range_max": 0.0,
+        "glow_a_range_mid": 0.0,
+        "glow_a_range_min": 0.0,
+        "glow_a_texture_ptr": 0,
+        "glow_a_texture_variant": 0,
+        "glow_a_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_color": 0,
+        "glow_b_intensity_scale": 0.0,
+        "glow_b_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_mode": 0,
+        "glow_b_range_max": 0.0,
+        "glow_b_range_mid": 0.0,
+        "glow_b_range_min": 0.0,
+        "glow_b_texture_ptr": 0,
+        "glow_b_texture_variant": 0,
+        "glow_b_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "grid_slot": 0,
         "handling_frame_forward": [
           0.8035888671875,
@@ -904,6 +1011,10 @@
           65.01934814453125
         ],
         "lateral_offset": -2.4987525939941406,
+        "license_plate_rect_u0": 0.0,
+        "license_plate_rect_u1": 0.5,
+        "license_plate_rect_v0": 0.0,
+        "license_plate_rect_v1": 0.25,
         "local_angular_velocity_forward": 0.0,
         "local_angular_velocity_right": 0.0,
         "local_angular_velocity_up": 0.0,
@@ -919,6 +1030,9 @@
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
+        "paint_hsv_h": 139,
+        "paint_hsv_s": 14,
+        "paint_hsv_v": 210,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": 0,
@@ -1160,7 +1274,17 @@
         "wheel_query_3_vertex_0_ptr": 55343749,
         "wheel_query_3_vertex_1_ptr": 55343821,
         "wheel_query_3_vertex_2_ptr": 55343917,
-        "wheel_query_3_vertex_3_ptr": 55343929
+        "wheel_query_3_vertex_3_ptr": 55343929,
+        "wheel_slip_amount": 0.0,
+        "wheel_slip_channel_0": 0.0,
+        "wheel_slip_channel_1": 0.0,
+        "wheel_slip_channel_2": 0.0,
+        "wheel_slip_channel_3": 0.0,
+        "wheel_slip_coupled_0": 0.0,
+        "wheel_slip_coupled_1": 0.0,
+        "wheel_slip_coupled_2": 0.0,
+        "wheel_slip_coupled_3": 0.0,
+        "wheel_slip_quadrant": 0.0
       },
       {
         "acceleration": [
@@ -1170,6 +1294,8 @@
         ],
         "agent_ptr": 6075888,
         "ai_power_factor": 0.9239999651908875,
+        "ai_speed_limit": 0.0,
+        "ai_state": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -1189,11 +1315,19 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "car_model_code": [
+          76,
+          68,
+          73,
+          65
+        ],
         "collision_update_function": 4580016,
+        "cop_model_ptr": 0,
         "current_gear": 1,
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "fce_model_ptr": 55727920,
         "finish_time_ticks": 0,
         "flags": 11,
         "forward": [
@@ -1202,6 +1336,103 @@
           -0.585845947265625
         ],
         "gap_to_leader_ticks": 0,
+        "glow_a_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_color": 0,
+        "glow_a_color_secondary": 0,
+        "glow_a_intensity_scale": 0.0,
+        "glow_a_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_mode": 0,
+        "glow_a_range_max": 0.0,
+        "glow_a_range_mid": 0.0,
+        "glow_a_range_min": 0.0,
+        "glow_a_texture_ptr": 0,
+        "glow_a_texture_variant": 0,
+        "glow_a_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_color": 0,
+        "glow_b_intensity_scale": 0.0,
+        "glow_b_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_mode": 0,
+        "glow_b_range_max": 0.0,
+        "glow_b_range_mid": 0.0,
+        "glow_b_range_min": 0.0,
+        "glow_b_texture_ptr": 0,
+        "glow_b_texture_variant": 0,
+        "glow_b_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "grid_slot": 1,
         "handling_frame_forward": [
           0.80206298828125,
@@ -1240,6 +1471,10 @@
           52.90006637573242
         ],
         "lateral_offset": 2.499594211578369,
+        "license_plate_rect_u0": 0.5,
+        "license_plate_rect_u1": 1.0,
+        "license_plate_rect_v0": 0.0,
+        "license_plate_rect_v1": 0.25,
         "local_angular_velocity_forward": 0.0,
         "local_angular_velocity_right": 0.0,
         "local_angular_velocity_up": 0.0,
@@ -1255,6 +1490,9 @@
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
+        "paint_hsv_h": 35,
+        "paint_hsv_s": 254,
+        "paint_hsv_v": 178,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -1496,7 +1734,17 @@
         "wheel_query_3_vertex_0_ptr": 55344133,
         "wheel_query_3_vertex_1_ptr": 55344121,
         "wheel_query_3_vertex_2_ptr": 55343281,
-        "wheel_query_3_vertex_3_ptr": 55343293
+        "wheel_query_3_vertex_3_ptr": 55343293,
+        "wheel_slip_amount": 0.0,
+        "wheel_slip_channel_0": 0.0,
+        "wheel_slip_channel_1": 0.0,
+        "wheel_slip_channel_2": 0.0,
+        "wheel_slip_channel_3": 0.0,
+        "wheel_slip_coupled_0": 0.0,
+        "wheel_slip_coupled_1": 0.0,
+        "wheel_slip_coupled_2": 0.0,
+        "wheel_slip_coupled_3": 0.0,
+        "wheel_slip_quadrant": 0.0
       },
       {
         "acceleration": [
@@ -1506,6 +1754,8 @@
         ],
         "agent_ptr": 6075992,
         "ai_power_factor": 0.9239999651908875,
+        "ai_speed_limit": 0.0,
+        "ai_state": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -1525,11 +1775,19 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "car_model_code": [
+          70,
+          70,
+          53,
+          48
+        ],
         "collision_update_function": 4580016,
+        "cop_model_ptr": 0,
         "current_gear": 1,
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "fce_model_ptr": 56245144,
         "finish_time_ticks": 0,
         "flags": 11,
         "forward": [
@@ -1538,6 +1796,103 @@
           -0.58587646484375
         ],
         "gap_to_leader_ticks": 0,
+        "glow_a_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_color": 0,
+        "glow_a_color_secondary": 0,
+        "glow_a_intensity_scale": 0.0,
+        "glow_a_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_mode": 0,
+        "glow_a_range_max": 0.0,
+        "glow_a_range_mid": 0.0,
+        "glow_a_range_min": 0.0,
+        "glow_a_texture_ptr": 0,
+        "glow_a_texture_variant": 0,
+        "glow_a_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_color": 0,
+        "glow_b_intensity_scale": 0.0,
+        "glow_b_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_mode": 0,
+        "glow_b_range_max": 0.0,
+        "glow_b_range_mid": 0.0,
+        "glow_b_range_min": 0.0,
+        "glow_b_texture_ptr": 0,
+        "glow_b_texture_variant": 0,
+        "glow_b_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "grid_slot": 2,
         "handling_frame_forward": [
           0.80206298828125,
@@ -1576,6 +1931,10 @@
           48.83525466918945
         ],
         "lateral_offset": -2.499891757965088,
+        "license_plate_rect_u0": 0.0,
+        "license_plate_rect_u1": 0.5,
+        "license_plate_rect_v0": 0.25,
+        "license_plate_rect_v1": 0.5,
         "local_angular_velocity_forward": 0.0,
         "local_angular_velocity_right": 0.0,
         "local_angular_velocity_up": 0.0,
@@ -1591,6 +1950,9 @@
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
+        "paint_hsv_h": 139,
+        "paint_hsv_s": 17,
+        "paint_hsv_v": 118,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -1832,7 +2194,17 @@
         "wheel_query_3_vertex_0_ptr": 55343089,
         "wheel_query_3_vertex_1_ptr": 55343185,
         "wheel_query_3_vertex_2_ptr": 55343593,
-        "wheel_query_3_vertex_3_ptr": 55344169
+        "wheel_query_3_vertex_3_ptr": 55344169,
+        "wheel_slip_amount": 0.0,
+        "wheel_slip_channel_0": 0.0,
+        "wheel_slip_channel_1": 0.0,
+        "wheel_slip_channel_2": 0.0,
+        "wheel_slip_channel_3": 0.0,
+        "wheel_slip_coupled_0": 0.0,
+        "wheel_slip_coupled_1": 0.0,
+        "wheel_slip_coupled_2": 0.0,
+        "wheel_slip_coupled_3": 0.0,
+        "wheel_slip_quadrant": 0.0
       },
       {
         "acceleration": [
@@ -1842,6 +2214,8 @@
         ],
         "agent_ptr": 6076096,
         "ai_power_factor": 0.7607600092887878,
+        "ai_speed_limit": 0.0,
+        "ai_state": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -1861,11 +2235,19 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "car_model_code": [
+          80,
+          57,
+          49,
+          49
+        ],
         "collision_update_function": 4580016,
+        "cop_model_ptr": 0,
         "current_gear": 1,
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "fce_model_ptr": 56771536,
         "finish_time_ticks": 0,
         "flags": 11,
         "forward": [
@@ -1874,6 +2256,103 @@
           -0.585113525390625
         ],
         "gap_to_leader_ticks": 0,
+        "glow_a_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_color": 0,
+        "glow_a_color_secondary": 0,
+        "glow_a_intensity_scale": 0.0,
+        "glow_a_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_mode": 0,
+        "glow_a_range_max": 0.0,
+        "glow_a_range_mid": 0.0,
+        "glow_a_range_min": 0.0,
+        "glow_a_texture_ptr": 0,
+        "glow_a_texture_variant": 0,
+        "glow_a_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_color": 0,
+        "glow_b_intensity_scale": 0.0,
+        "glow_b_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_mode": 0,
+        "glow_b_range_max": 0.0,
+        "glow_b_range_mid": 0.0,
+        "glow_b_range_min": 0.0,
+        "glow_b_texture_ptr": 0,
+        "glow_b_texture_variant": 0,
+        "glow_b_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "grid_slot": 3,
         "handling_frame_forward": [
           0.80560302734375,
@@ -1912,6 +2391,10 @@
           36.68711471557617
         ],
         "lateral_offset": 2.498016834259033,
+        "license_plate_rect_u0": 0.5,
+        "license_plate_rect_u1": 1.0,
+        "license_plate_rect_v0": 0.25,
+        "license_plate_rect_v1": 0.5,
         "local_angular_velocity_forward": 0.0,
         "local_angular_velocity_right": 0.0,
         "local_angular_velocity_up": 0.0,
@@ -1927,6 +2410,9 @@
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
+        "paint_hsv_h": 37,
+        "paint_hsv_s": 231,
+        "paint_hsv_v": 198,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -2168,7 +2654,17 @@
         "wheel_query_3_vertex_0_ptr": 55355316,
         "wheel_query_3_vertex_1_ptr": 55355304,
         "wheel_query_3_vertex_2_ptr": 55354764,
-        "wheel_query_3_vertex_3_ptr": 55354776
+        "wheel_query_3_vertex_3_ptr": 55354776,
+        "wheel_slip_amount": 0.0,
+        "wheel_slip_channel_0": 0.0,
+        "wheel_slip_channel_1": 0.0,
+        "wheel_slip_channel_2": 0.0,
+        "wheel_slip_channel_3": 0.0,
+        "wheel_slip_coupled_0": 0.0,
+        "wheel_slip_coupled_1": 0.0,
+        "wheel_slip_coupled_2": 0.0,
+        "wheel_slip_coupled_3": 0.0,
+        "wheel_slip_quadrant": 0.0
       },
       {
         "acceleration": [
@@ -2178,6 +2674,8 @@
         ],
         "agent_ptr": 6076200,
         "ai_power_factor": 0.9239999651908875,
+        "ai_speed_limit": 0.0,
+        "ai_state": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -2197,11 +2695,19 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "car_model_code": [
+          66,
+          77,
+          87,
+          53
+        ],
         "collision_update_function": 4580016,
+        "cop_model_ptr": 0,
         "current_gear": 1,
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "fce_model_ptr": 57321432,
         "finish_time_ticks": 0,
         "flags": 11,
         "forward": [
@@ -2210,6 +2716,103 @@
           -0.595611572265625
         ],
         "gap_to_leader_ticks": 0,
+        "glow_a_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_color": 0,
+        "glow_a_color_secondary": 0,
+        "glow_a_intensity_scale": 0.0,
+        "glow_a_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_mode": 0,
+        "glow_a_range_max": 0.0,
+        "glow_a_range_mid": 0.0,
+        "glow_a_range_min": 0.0,
+        "glow_a_texture_ptr": 0,
+        "glow_a_texture_variant": 0,
+        "glow_a_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_color": 0,
+        "glow_b_intensity_scale": 0.0,
+        "glow_b_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_mode": 0,
+        "glow_b_range_max": 0.0,
+        "glow_b_range_mid": 0.0,
+        "glow_b_range_min": 0.0,
+        "glow_b_texture_ptr": 0,
+        "glow_b_texture_variant": 0,
+        "glow_b_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "grid_slot": 4,
         "handling_frame_forward": [
           0.799896240234375,
@@ -2248,6 +2851,10 @@
           32.538604736328125
         ],
         "lateral_offset": -2.500739574432373,
+        "license_plate_rect_u0": 0.0,
+        "license_plate_rect_u1": 0.5,
+        "license_plate_rect_v0": 0.5,
+        "license_plate_rect_v1": 0.75,
         "local_angular_velocity_forward": 0.0,
         "local_angular_velocity_right": 0.0,
         "local_angular_velocity_up": 0.0,
@@ -2263,6 +2870,9 @@
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
+        "paint_hsv_h": 152,
+        "paint_hsv_s": 22,
+        "paint_hsv_v": 104,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -2504,7 +3114,17 @@
         "wheel_query_3_vertex_0_ptr": 55354860,
         "wheel_query_3_vertex_1_ptr": 55354956,
         "wheel_query_3_vertex_2_ptr": 55355472,
-        "wheel_query_3_vertex_3_ptr": 55355484
+        "wheel_query_3_vertex_3_ptr": 55355484,
+        "wheel_slip_amount": 0.0,
+        "wheel_slip_channel_0": 0.0,
+        "wheel_slip_channel_1": 0.0,
+        "wheel_slip_channel_2": 0.0,
+        "wheel_slip_channel_3": 0.0,
+        "wheel_slip_coupled_0": 0.0,
+        "wheel_slip_coupled_1": 0.0,
+        "wheel_slip_coupled_2": 0.0,
+        "wheel_slip_coupled_3": 0.0,
+        "wheel_slip_quadrant": 0.0
       },
       {
         "acceleration": [
@@ -2514,6 +3134,8 @@
         ],
         "agent_ptr": 6076304,
         "ai_power_factor": 0.8359999656677246,
+        "ai_speed_limit": 0.0,
+        "ai_state": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -2533,11 +3155,19 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "car_model_code": [
+          70,
+          77,
+          53,
+          48
+        ],
         "collision_update_function": 4580016,
+        "cop_model_ptr": 0,
         "current_gear": 1,
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "fce_model_ptr": 57872240,
         "finish_time_ticks": 0,
         "flags": 11,
         "forward": [
@@ -2546,6 +3176,103 @@
           -0.605926513671875
         ],
         "gap_to_leader_ticks": 0,
+        "glow_a_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_color": 0,
+        "glow_a_color_secondary": 0,
+        "glow_a_intensity_scale": 0.0,
+        "glow_a_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_mode": 0,
+        "glow_a_range_max": 0.0,
+        "glow_a_range_mid": 0.0,
+        "glow_a_range_min": 0.0,
+        "glow_a_texture_ptr": 0,
+        "glow_a_texture_variant": 0,
+        "glow_a_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_color": 0,
+        "glow_b_intensity_scale": 0.0,
+        "glow_b_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_mode": 0,
+        "glow_b_range_max": 0.0,
+        "glow_b_range_mid": 0.0,
+        "glow_b_range_min": 0.0,
+        "glow_b_texture_ptr": 0,
+        "glow_b_texture_variant": 0,
+        "glow_b_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "grid_slot": 5,
         "handling_frame_forward": [
           0.793701171875,
@@ -2584,6 +3311,10 @@
           20.188810348510742
         ],
         "lateral_offset": 2.50032114982605,
+        "license_plate_rect_u0": 0.5,
+        "license_plate_rect_u1": 1.0,
+        "license_plate_rect_v0": 0.5,
+        "license_plate_rect_v1": 0.75,
         "local_angular_velocity_forward": 0.0,
         "local_angular_velocity_right": 0.0,
         "local_angular_velocity_up": 0.0,
@@ -2599,6 +3330,9 @@
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
+        "paint_hsv_h": 171,
+        "paint_hsv_s": 51,
+        "paint_hsv_v": 5,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -2840,7 +3574,17 @@
         "wheel_query_3_vertex_0_ptr": 55364207,
         "wheel_query_3_vertex_1_ptr": 55364195,
         "wheel_query_3_vertex_2_ptr": 55363163,
-        "wheel_query_3_vertex_3_ptr": 55363199
+        "wheel_query_3_vertex_3_ptr": 55363199,
+        "wheel_slip_amount": 0.0,
+        "wheel_slip_channel_0": 0.0,
+        "wheel_slip_channel_1": 0.0,
+        "wheel_slip_channel_2": 0.0,
+        "wheel_slip_channel_3": 0.0,
+        "wheel_slip_coupled_0": 0.0,
+        "wheel_slip_coupled_1": 0.0,
+        "wheel_slip_coupled_2": 0.0,
+        "wheel_slip_coupled_3": 0.0,
+        "wheel_slip_quadrant": 0.0
       },
       {
         "acceleration": [
@@ -2850,6 +3594,8 @@
         ],
         "agent_ptr": 6076408,
         "ai_power_factor": 0.7703740000724792,
+        "ai_speed_limit": 0.0,
+        "ai_state": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -2869,11 +3615,19 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "car_model_code": [
+          70,
+          77,
+          53,
+          48
+        ],
         "collision_update_function": 4580016,
+        "cop_model_ptr": 0,
         "current_gear": 1,
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "fce_model_ptr": 58371392,
         "finish_time_ticks": 0,
         "flags": 11,
         "forward": [
@@ -2882,6 +3636,103 @@
           -0.616851806640625
         ],
         "gap_to_leader_ticks": 0,
+        "glow_a_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_color": 0,
+        "glow_a_color_secondary": 0,
+        "glow_a_intensity_scale": 0.0,
+        "glow_a_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_mode": 0,
+        "glow_a_range_max": 0.0,
+        "glow_a_range_mid": 0.0,
+        "glow_a_range_min": 0.0,
+        "glow_a_texture_ptr": 0,
+        "glow_a_texture_variant": 0,
+        "glow_a_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_color": 0,
+        "glow_b_intensity_scale": 0.0,
+        "glow_b_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_mode": 0,
+        "glow_b_range_max": 0.0,
+        "glow_b_range_mid": 0.0,
+        "glow_b_range_min": 0.0,
+        "glow_b_texture_ptr": 0,
+        "glow_b_texture_variant": 0,
+        "glow_b_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "grid_slot": 6,
         "handling_frame_forward": [
           0.786407470703125,
@@ -2920,6 +3771,10 @@
           15.677414894104004
         ],
         "lateral_offset": -2.500840663909912,
+        "license_plate_rect_u0": 0.0,
+        "license_plate_rect_u1": 0.5,
+        "license_plate_rect_v0": 0.75,
+        "license_plate_rect_v1": 1.0,
         "local_angular_velocity_forward": 0.0,
         "local_angular_velocity_right": 0.0,
         "local_angular_velocity_up": 0.0,
@@ -2935,6 +3790,9 @@
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
+        "paint_hsv_h": 171,
+        "paint_hsv_s": 190,
+        "paint_hsv_v": 70,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -3176,7 +4034,17 @@
         "wheel_query_3_vertex_0_ptr": 55363175,
         "wheel_query_3_vertex_1_ptr": 55363595,
         "wheel_query_3_vertex_2_ptr": 55364363,
-        "wheel_query_3_vertex_3_ptr": 55364375
+        "wheel_query_3_vertex_3_ptr": 55364375,
+        "wheel_slip_amount": 0.0,
+        "wheel_slip_channel_0": 0.0,
+        "wheel_slip_channel_1": 0.0,
+        "wheel_slip_channel_2": 0.0,
+        "wheel_slip_channel_3": 0.0,
+        "wheel_slip_coupled_0": 0.0,
+        "wheel_slip_coupled_1": 0.0,
+        "wheel_slip_coupled_2": 0.0,
+        "wheel_slip_coupled_3": 0.0,
+        "wheel_slip_quadrant": 0.0
       },
       {
         "acceleration": [
@@ -3186,6 +4054,8 @@
         ],
         "agent_ptr": 6076512,
         "ai_power_factor": 0.7607600092887878,
+        "ai_speed_limit": 0.0,
+        "ai_state": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -3205,11 +4075,19 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
+        "car_model_code": [
+          66,
+          77,
+          87,
+          53
+        ],
         "collision_update_function": 4580016,
+        "cop_model_ptr": 0,
         "current_gear": 1,
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "fce_model_ptr": 58870544,
         "finish_time_ticks": 0,
         "flags": 11,
         "forward": [
@@ -3218,6 +4096,103 @@
           -0.618988037109375
         ],
         "gap_to_leader_ticks": 0,
+        "glow_a_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_color": 0,
+        "glow_a_color_secondary": 0,
+        "glow_a_intensity_scale": 0.0,
+        "glow_a_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_a_mode": 0,
+        "glow_a_range_max": 0.0,
+        "glow_a_range_mid": 0.0,
+        "glow_a_range_min": 0.0,
+        "glow_a_texture_ptr": 0,
+        "glow_a_texture_variant": 0,
+        "glow_a_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_forward": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_right": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_basis_up": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_color": 0,
+        "glow_b_intensity_scale": 0.0,
+        "glow_b_local_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row0": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_matrix_row2": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "glow_b_mode": 0,
+        "glow_b_range_max": 0.0,
+        "glow_b_range_mid": 0.0,
+        "glow_b_range_min": 0.0,
+        "glow_b_texture_ptr": 0,
+        "glow_b_texture_variant": 0,
+        "glow_b_world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "grid_slot": 7,
         "handling_frame_forward": [
           0.785247802734375,
@@ -3256,6 +4231,10 @@
           2.569878339767456
         ],
         "lateral_offset": 2.7472994327545166,
+        "license_plate_rect_u0": 0.5,
+        "license_plate_rect_u1": 1.0,
+        "license_plate_rect_v0": 0.75,
+        "license_plate_rect_v1": 1.0,
         "local_angular_velocity_forward": 0.0,
         "local_angular_velocity_right": 0.0,
         "local_angular_velocity_up": 0.0,
@@ -3271,6 +4250,9 @@
         "orientation_accumulator": 0.0,
         "orientation_renorm_timer": 0,
         "orientation_update_function": 5206048,
+        "paint_hsv_h": 35,
+        "paint_hsv_s": 255,
+        "paint_hsv_v": 160,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -3512,7 +4494,17 @@
         "wheel_query_3_vertex_0_ptr": 55362995,
         "wheel_query_3_vertex_1_ptr": 55362983,
         "wheel_query_3_vertex_2_ptr": 55364015,
-        "wheel_query_3_vertex_3_ptr": 55363355
+        "wheel_query_3_vertex_3_ptr": 55363355,
+        "wheel_slip_amount": 0.0,
+        "wheel_slip_channel_0": 0.0,
+        "wheel_slip_channel_1": 0.0,
+        "wheel_slip_channel_2": 0.0,
+        "wheel_slip_channel_3": 0.0,
+        "wheel_slip_coupled_0": 0.0,
+        "wheel_slip_coupled_1": 0.0,
+        "wheel_slip_coupled_2": 0.0,
+        "wheel_slip_coupled_3": 0.0,
+        "wheel_slip_quadrant": 0.0
       }
     ]
   },

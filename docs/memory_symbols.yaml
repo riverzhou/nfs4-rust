@@ -1737,6 +1737,391 @@ layouts:
         confidence: inferred
         evidence: "sub_52B400 / sub_4D0760: when byte +505 bit2 is set, progress comes from +2040 instead of +540; 0 at the grid"
 
+      - name: glow_b_mode
+        offset: 0x5F4
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:52,74-103 reads *(u32*)(racer+0x5F4) as the glow descriptor mode (0=off); mode 2 takes the wide range; sub_5241C0:54 writes the low 2 bits of word_87E408[64*grid_slot] there; sub_50C580:84,94 gates on it. pairfinal all 0"
+
+      - name: glow_b_basis_right
+        offset: 0x5F8
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:73 qmemcpy(racer+0x5F8, racer+0x34, 0x24) copies racer right/up/forward, then sub_547270(0, racer+0x5F8) rotates the copy in place; writer-only basis copy"
+
+      - name: glow_b_basis_up
+        offset: 0x604
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "middle row of the 0x24-byte basis copy at racer+0x5F8 (sub_44E620:73, sub_547270 at :105)"
+
+      - name: glow_b_basis_forward
+        offset: 0x610
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "third row of the 0x24-byte basis copy at racer+0x5F8 (sub_44E620:73, sub_547270 at :105); sub_44E620:63-65 scales these floats as the local offset vector"
+
+      - name: glow_b_matrix_row0
+        offset: 0x61C
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:109 sub_546FE0(v5, racer+0x61C) fills a 3x3 matrix; sub_50C580:86-99 multiplies the probe point by it (local x=dot(p,col0)+0x64C, y=dot(p,col1)+0x650, z=dot(p,col2)+0x654) and requires |x|<=z, |y|<=z, z in [0x658,0x660]"
+
+      - name: glow_b_matrix_row1
+        offset: 0x628
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "row 1 of the 3x3 matrix filled by sub_44E620:109 sub_546FE0; sub_50C580:66-75,86-99 consumes its entries (0x628/0x62C/0x630) in the cone test"
+
+      - name: glow_b_matrix_row2
+        offset: 0x634
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "row 2 of the 3x3 matrix filled by sub_44E620:109 sub_546FE0; sub_50C580:90-93 consumes 0x634/0x638/0x63C; row2 produces the local z compared with the range pair"
+
+      - name: glow_b_world_center
+        offset: 0x640
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:55-72 writes racer+0x640..0x648 = position(0x08..0x10) + 0x40-vector * f32(0x80) + 0x610-vector * (f32(0x98)*0.075); sub_44E620:110-112 then negates it to derive the local center"
+
+      - name: glow_b_local_center
+        offset: 0x64C
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:110-117 transforms -glow_b_world_center by the 0x61C, 0x628, 0x634 matrix and stores the local x/y/z at 0x64C..0x654; sub_50C580:89,93,99 adds them to the three dot products"
+
+      - name: glow_b_range_min
+        offset: 0x658
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:78,85,93,100 writes 1.0f in every branch; sub_50C580:94,64 requires local z >= this value before lighting is counted"
+
+      - name: glow_b_range_mid
+        offset: 0x65C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:79,86,94,101 writes the middle distance literal (0x41A00000=20.0, 0x41C80000=25.0, 0x42200000=40.0, 0x41100000=9.0) selected with the other two ranges; no reader found in the decompiled corpus"
+
+      - name: glow_b_range_max
+        offset: 0x660
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:80,87,95,102 writes 60.0f or 40.0f; sub_50C580:94-102 clamps local z to [range_min, this] and weights each channel by 1 - z/this"
+
+      - name: glow_b_color
+        offset: 0x664
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:81,88,96,103 stores a packed 0xRRGGBB colour (0xE0E0E0E0 / 0xFFFFFFFF / 0xB0B0B0B0); sub_50C580:104-106 unpacks BYTE2/BYTE1/low byte as R/G/B and accumulates (int)(channel*weight)"
+
+      - name: glow_b_texture_ptr
+        offset: 0x66C
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:201-216 sets &unk_8AA3B8 (glw2, 128x128) or &unk_8AA3DC (glw5, 64x64) or 0; sub_533A80:48-49 registers those addresses as the glow sprite textures; sub_50C580:84,90 gates on the non-null pointer"
+
+      - name: glow_b_texture_variant
+        offset: 0x670
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:208-218 writes 1 only when v40!=0 and v39==0 (the glw5 texture branch), otherwise 0; writer-only selector stored beside the texture pointer"
+
+      - name: glow_b_intensity_scale
+        offset: 0x678
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E620:108 writes 1.0f; symmetric slot of glow_a_intensity_scale (sub_44E380:36); no reader found in the decompiled corpus"
+
+      - name: glow_a_mode
+        offset: 0x6EC
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:21 gates the whole descriptor on *(u32*)(racer+0x6EC)!=0 plus flags504&0x20 and dword_7C4CF8; sub_419530:44 zeroes it; sub_50C580:52,84 reads it; sub_435BD0:80-84 and sub_436430:63-66 pass &racer+0x6EC to sub_432FE0"
+
+      - name: glow_a_basis_right
+        offset: 0x6F0
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:29 qmemcpy(racer+0x6F0, racer+0x34, 0x24) copies racer right/up/forward; sub_547340(v7, racer+0x6F0) transforms the copy in place; writer-only basis"
+
+      - name: glow_a_basis_up
+        offset: 0x6FC
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "middle row of the 0x24-byte basis copy at racer+0x6F0 (sub_44E380:29, sub_547340 at :38)"
+
+      - name: glow_a_basis_forward
+        offset: 0x708
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "third row of the 0x24-byte basis copy at racer+0x6F0 (sub_44E380:29, sub_547340 at :38)"
+
+      - name: glow_a_matrix_row0
+        offset: 0x714
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:39 sub_546FE0(v3, racer+0x714) fills a 3x3 matrix; sub_50C580:55-78 multiplies the probe point by it (row-major dot products with 0x714/0x720/0x72C rows) and requires |x|<=z, |y|<=z, z in [0x750,0x758]"
+
+      - name: glow_a_matrix_row1
+        offset: 0x720
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "row 1 of the 3x3 matrix filled by sub_44E380:39 sub_546FE0; sub_50C580:55-75 reads its entries at 0x720/0x724/0x728 in the cone test"
+
+      - name: glow_a_matrix_row2
+        offset: 0x72C
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "row 2 of the 3x3 matrix filled by sub_44E380:39 sub_546FE0; sub_50C580:55-63,90-93 reads its entries at 0x72C/0x730/0x734 as the local z basis"
+
+      - name: glow_a_world_center
+        offset: 0x738
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:23-28 writes racer+0x738..0x740 = position(0x08..0x10) + f32 vector at 0x40..0x48; sub_44E380:40-42 negates it to derive the local center"
+
+      - name: glow_a_local_center
+        offset: 0x744
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:40-47 applies the 0x714/0x720/0x72C matrix to -glow_a_world_center and stores local x/y/z at 0x744..0x74C; sub_50C580:58,69,75,89 adds them in the three dot products"
+
+      - name: glow_a_range_min
+        offset: 0x750
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:30 writes 3.5f (0x40600000); sub_50C580:64 requires local z >= this value"
+
+      - name: glow_a_range_mid
+        offset: 0x754
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:31 writes 15.0f (0x41700000); no reader found in the decompiled corpus (slot sits between min and max written by the same function)"
+
+      - name: glow_a_range_max
+        offset: 0x758
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:32 writes 30.0f (0x41F00000); sub_50C580:64-78 checks z <= this and weights channels by 1 - z/this"
+
+      - name: glow_a_color
+        offset: 0x75C
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:33 copies racer+0xA6C here; sub_50C580:54,104-106 unpacks BYTE2/BYTE1/low byte as R/G/B (the before-axis colour)"
+
+      - name: glow_a_color_secondary
+        offset: 0x760
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:34 copies racer+0xA70 here; sub_50C580:61-62 selects it when the local z is negative"
+
+      - name: glow_a_texture_ptr
+        offset: 0x764
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:48 sets &unk_8AA3B8 (glw2, 128x128); :70 clears it when the part gate fails; sub_533A80:48 registers that address as the glow sprite texture; sub_50C580:84,90 requires it non-null"
+
+      - name: glow_a_texture_variant
+        offset: 0x768
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:49 writes 0 (writer-only; the glow_a path always uses glw2)"
+
+      - name: glow_a_intensity_scale
+        offset: 0x770
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_44E380:36 writes 1.0f; symmetric slot of glow_b_intensity_scale (sub_44E620:108); no reader found"
+
+      - name: car_model_code
+        offset: 0x1DC
+        type: u8x4
+        phase: race
+        confidence: inferred
+        evidence: "sub_444420:32-44 copies the NUL-terminated string returned by sub_472720(a1) into racer+0x1DC; pairfinal racer0..7 first 4 bytes = LDIA/FF50/FM50/LDIA/P911/BMW5/LDIA/FM50 (4-char car code; bytes 0x1E0..0x1E8 remain zero tail)"
+
+      - name: fce_model_ptr
+        offset: 0xA18
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_508D70:90,94,103,129 assigns the sub_508770/sub_508AD0 FCE model object to racer+0xA18; sub_508000:58 uses it with the license plate lookup; sub_44E620:132,139 and sub_44E380:52 read its part-name/colour tables; sub_509220:25-30 releases it via sub_4EFE50; pairfinal 8 distinct pointers 0x5BAEB60..0x61091A8"
+
+      - name: cop_model_ptr
+        offset: 0xA1C
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_508D70:34-37 sets racer+0xA1C = sub_508C30(v21) which loads cop.fce when flags504&0x20 and the slot is still null; sub_509220:25-29 releases it via sub_4EFE50 and zeroes it; pairfinal all 0 (no cop racer in this snapshot)"
+
+      - name: paint_hsv_h
+        offset: 0xA20
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_508770:101-106 calls sub_4EDF60(RacerInfo.car_paint_color) and stores the 3 outputs at racer+0xA20/0xA24/0xA28; sub_4EDF60 computes HSV: [0]=hue word, [1]=(max-min)*256/max, [2]=max; pairfinal racer0 RGBA(198,207,210,128) -> (139,14,210)"
+
+      - name: paint_hsv_s
+        offset: 0xA24
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "second output of sub_4EDF60 in sub_508770:104; saturation = (max-min)*256/max; pairfinal racer2 RGBA(159,8,0,127) -> 255"
+
+      - name: paint_hsv_v
+        offset: 0xA28
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "third output of sub_4EDF60 in sub_508770:105; value = max(R,G,B); pairfinal racer4 RGB(5,5,5) -> 5, racer7 RGB(215,176,0) -> 215"
+
+      - name: ai_speed_limit
+        offset: 0x6E4
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_40D910:19-33 uses *(float*)(racer+0x6E4) as the speed limit when flags504&0x20; otherwise it falls back to model+0x180 or *1.05; sub_419530:41 initialises it from the model+0x180 value; sub_403430:170-172 recomputes it"
+
+      - name: ai_state
+        offset: 0x800
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4176E0 is a switch that transitions *(u32*)(racer+0x800) between 1..6 from AI progress/offset; sub_40D910:25 and sub_40E610:240 test ==1 to apply the 1.05 speed-table factor; sub_4CF010:52-70 maps 1..6 to HUD colours"
+
+      - name: wheel_slip_amount
+        offset: 0x578
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_449B30:150-212 accumulates and clamps a 0..1 slip value at racer+0x578; sub_40D910:62-66 multiplies the speed limit by (1-0x578*0.46), sub_4F60A0:46-49 and sub_4FF6B0:58 scale handling by (1-0x578*const) when nonzero; pairfinal 0"
+
+      - name: license_plate_rect_u0
+        offset: 0xA5C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_508000:137-141 writes the 128x128 plate atlas rect from the per-racer slot (i&1 ? 0.5 : 0 plus digit extents): pairfinal racer0..7 = (0,0,0.5,0.25),(0.5,0,1,0.25),(0,0.25,0.5,0.5),... 2x4 grid of 64x32 cells"
+
+      - name: license_plate_rect_v0
+        offset: 0xA60
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_508000:138-140 second atlas coordinate (row origin), 0/0.25/0.5/0.75 by slot; pairfinal matches the 2x4 128x128 layout"
+
+      - name: license_plate_rect_u1
+        offset: 0xA64
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_508000:140-141 atlas u1 = u0 + 0.5 (or the digit extents); pairfinal racer0 = 0.5, racer1 = 1.0"
+
+      - name: license_plate_rect_v1
+        offset: 0xA68
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_508000:141 atlas v1 = v0 + 0.25; pairfinal racer0 = 0.25, racer7 = 1.0"
+
+      - name: wheel_slip_channel_0
+        offset: 0x558
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_449B30:240-300 accumulates and clamps wheel-slip channels 0 at racer+0x558 (four channels 0x558..0x564); sub_501860:210-213 scales the four wheel forces by (1 - 0x558[i]*const) when dword_7C4CD4 is 0 or 2; model names in retail_align_upgrade68.rs slip_558"
+
+      - name: wheel_slip_channel_1
+        offset: 0x55C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "second wheel-slip channel at racer+0x55C; sub_449B30 and sub_501860:211 read the same 4-float block (slip_558 in retail_align_upgrade68.rs)"
+
+      - name: wheel_slip_channel_2
+        offset: 0x560
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "third wheel-slip channel at racer+0x560; same 4-float block written by sub_449B30 and read by sub_501860:212, sub_418DC0:14"
+
+      - name: wheel_slip_channel_3
+        offset: 0x564
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "fourth wheel-slip channel at racer+0x564; same 4-float block written by sub_449B30 and read by sub_501860:213, sub_418DC0:12"
+
+      - name: wheel_slip_coupled_0
+        offset: 0x568
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_449B30:300-360 accumulates the second four-float block at racer+0x568 (model calls it coupled_568); sub_418DC0:12 checks the same >0.1 thresholds and sub_40A9A0:27 sums 0x568..0x574"
+
+      - name: wheel_slip_coupled_1
+        offset: 0x56C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "second of the 4 coupled slip channels at racer+0x56C (sub_449B30, sub_418DC0:12, sub_40A9A0:27); model name coupled_568"
+
+      - name: wheel_slip_coupled_2
+        offset: 0x570
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "third of the 4 coupled slip channels at racer+0x570 (sub_449B30, sub_418DC0:12, sub_40A9A0:27)"
+
+      - name: wheel_slip_coupled_3
+        offset: 0x574
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "fourth of the 4 coupled slip channels at racer+0x574 (sub_449B30, sub_418DC0:12, sub_40A9A0:27)"
+
+      - name: wheel_slip_quadrant
+        offset: 0x57C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_449B30:400-430 and :600-800 update the shared quadrant accumulator at racer+0x57C; sub_44D7E0:44-58 tests >0.5 and passes it to sub_527F60 (flame emit value); model name field_57c in retail_align_upgrade68.rs"
+
   CameraPose:
     # 32 camera modes x 2 slots, 0x190 (400 B) per object:
     #   unk_65A9F0 + 0x320*kind + 0x190*slot; pointer table dword_660DF0[2*kind+slot].

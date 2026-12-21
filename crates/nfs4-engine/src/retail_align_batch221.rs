@@ -455,11 +455,20 @@ pub fn sub_49afa0_metric(a1: i32, a2: i32) -> Option<i32> {
 /// For `v <= 0` all three channels are zero; for `s <= 0` all three are
 /// clamped `v`.  Otherwise sector = `(6*h) >> 8`, the 16-bit fraction
 /// `v11 = (6*h - sector*256) << 8`, and
-/// `p = v*(256-s) >> 8`, `q = v*(256-(v11*s >> 16)) >> 8`,
-/// `t = v*(256-((65536-v11)*s >> 16)) >> 8`.  Sectors 0..5 assign
+/// `p = v*(256-s) >> 8`,
+/// `q = v*(256 - round_half_up(v11*s / 65536)) >> 8`,
+/// `t = v*(256 - round_half_up((65536-v11)*s / 65536)) >> 8`.  The 64-bit
+/// products use the `imul; shl edx,16; shr eax,16; adc` sequence at
+/// 0x4EE315..0x4EE319 (`(p >> 16) + ((p >> 15) & 1)`), i.e. round-half-up,
+/// not a plain floor shift.  Sectors 0..5 assign
 /// `(v,t,p)`, `(q,v,p)`, `(p,v,t)`, `(p,q,v)`, `(t,p,v)`, `(v,p,q)`, and
 /// every channel is finally clamped to 0..=255.  The returned value is the
 /// final blue channel (`out[2]`).
+///
+/// Round596 dump check: all 18 unique `(rgb, dword_81A590)` rows (96/96
+/// across the six non-dialog dumps) match only with the half-up term; the
+/// old floor-shift version matched 69/96 (e.g. rgb (198,207,210) gave
+/// 0xFFF1FCFF instead of the dumped 0xFFF1FBFF).
 pub fn sub_4ee210_hsv(hsv: [i32; 4], out: &mut [i32; 4]) -> i32 {
     out[3] = hsv[3];
     let (h, s, v) = (hsv[0], hsv[1], hsv[2]);
@@ -469,8 +478,8 @@ pub fn sub_4ee210_hsv(hsv: [i32; 4], out: &mut [i32; 4]) -> i32 {
             let v3 = (f64::from(h) * 6.0 - f64::from((sector << 8) as i32)) as i32;
             let v11 = (v3 * 256) as i64;
             let v15 = (v * (256 - s)) >> 8;
-            let v16 = (v * (256 - ((v11 * i64::from(s)) >> 16) as i32)) >> 8;
-            let v13 = (v * (256 - (((0x10000 - v11) * i64::from(s)) >> 16) as i32)) >> 8;
+            let v16 = (v * (256 - hsv_round_mul16(v11, i64::from(s)) as i32)) >> 8;
+            let v13 = (v * (256 - hsv_round_mul16(0x10000 - v11, i64::from(s)) as i32)) >> 8;
             match sector {
                 0 => {
                     out[0] = v;
@@ -518,6 +527,14 @@ pub fn sub_4ee210_hsv(hsv: [i32; 4], out: &mut [i32; 4]) -> i32 {
     out[1] = out[1].clamp(0, 255);
     out[2] = out[2].clamp(0, 255);
     out[2]
+}
+
+/// The `imul; shl edx,16; shr eax,16; adc` sequence at 0x4EE315..0x4EE319:
+/// round the 64-bit product to nearest with half-up (`adc` adds bit 15).
+/// All inputs reaching the two calls above are non-negative.
+fn hsv_round_mul16(a: i64, b: i64) -> i64 {
+    let p = a * b;
+    (p >> 16) + ((p >> 15) & 1)
 }
 
 /// `sub_4EE620` (`0x004EE620`): converts a strided RGBA8 source to 15-bit
@@ -2942,7 +2959,8 @@ mod tests {
         assert_eq!(sub_4ee210_hsv([170, 255, 255, 0], &mut out), 255);
         assert_eq!(out, [0, 4, 255, 0]);
         assert_eq!(sub_4ee210_hsv([213, 255, 255, 0], &mut out), 255);
-        assert_eq!(out, [254, 0, 255, 0]);
+        // Round-half-up (not floor): 0x4EE315..0x4EE319 carry the adc bit.
+        assert_eq!(out, [253, 0, 255, 0]);
         assert_eq!(sub_4ee210_hsv([255, 255, 255, 0], &mut out), 6);
         assert_eq!(out, [255, 0, 6, 0]);
         assert_eq!(sub_4ee210_hsv([100, 0, 200, 3], &mut out), 200);
@@ -2955,6 +2973,39 @@ mod tests {
         assert_eq!(out, [10, 10, 10, 5]);
         assert_eq!(sub_4ee210_hsv([50, 100, -5, 11], &mut out), 0);
         assert_eq!(out, [0, 0, 0, 11]);
+    }
+
+    #[test]
+    fn sub_4ee210_hsv_matches_round596_dump_rows() {
+        use crate::retail_dump_align596_m::{r596_rgb_to_hsv, R596_4DC260_ROWS};
+
+        let mut out = [0i32; 4];
+        let mut matched = 0;
+        for (rgb, want) in R596_4DC260_ROWS {
+            let hsv = r596_rgb_to_hsv(i32::from(rgb[0]), i32::from(rgb[1]), i32::from(rgb[2]), 0);
+            // sub_4DC260: V *= 4, clamp to [24, 255].
+            let v = (hsv[2] * 4).clamp(24, 255);
+            sub_4ee210_hsv([hsv[0], hsv[1], v, hsv[3]], &mut out);
+            let got =
+                0xFF00_0000u32 | ((out[0] as u32) << 16) | ((out[1] as u32) << 8) | out[2] as u32;
+            assert_eq!(got, want, "rgb {rgb:?} hsv {hsv:?}");
+            matched += 1;
+        }
+        assert_eq!(
+            matched, 18,
+            "18 unique rows across six dumps / 96 observations"
+        );
+
+        // The rounding-sensitive example from Round596 batch M: the old
+        // floor-shift formula returned 0xFFF1FCFF for this row.
+        let hsv = r596_rgb_to_hsv(198, 207, 210, 0);
+        assert_eq!(hsv[..3], [139, 14, 210]);
+        assert_eq!(sub_4ee210_hsv([139, 14, 255, 0], &mut out), 255);
+        assert_eq!(out[..3], [241, 251, 255]);
+        assert_eq!(
+            0xFF00_0000u32 | ((out[0] as u32) << 16) | ((out[1] as u32) << 8) | out[2] as u32,
+            0xFFF1_FBFF
+        );
     }
 
     fn pixels_for_4ee620() -> Vec<u32> {

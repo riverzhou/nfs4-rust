@@ -1366,6 +1366,53 @@ mod tests {
     }
 
     #[test]
+    fn retail_align_batch219_rounded_panel_edges_match_round596_dump_quad() {
+        use crate::retail_dump_align596_o::{
+            r596_4d2960_quads, R596_4D2960_DUMP_FILL_COLOR, R596_4D2960_DUMP_H, R596_4D2960_DUMP_W,
+            R596_4D2960_DUMP_X0, R596_4D2960_DUMP_Y0, R596_4D2960_INSET_7CB080_BITS,
+            R596_4D2960_INSET_7CB084_BITS, R596_4D2960_RAISED_7CB07C_BITS,
+        };
+
+        // Dumped call: (x0,y0,w,h,colour,raised=true) =
+        // (0,1571,500,585,0x5F10063F,true).  The first quad's 4 vertices in
+        // the dump are (0,1643),(500,1643),(500,2129),(0,2129).
+        assert_eq!(sub_4d2960_vertical_insets(1), (72.0, 27.0));
+        assert_eq!(
+            sub_4d2960_edges(
+                R596_4D2960_DUMP_X0,
+                R596_4D2960_DUMP_Y0,
+                R596_4D2960_DUMP_W,
+                R596_4D2960_DUMP_H,
+                1,
+            ),
+            [0.0, 500.0, 1643.0, 2129.0]
+        );
+        assert_eq!(R596_4D2960_DUMP_FILL_COLOR, 0x5F10_063F);
+        let v = r596_4d2960_quads(
+            R596_4D2960_DUMP_X0,
+            R596_4D2960_DUMP_Y0,
+            R596_4D2960_DUMP_W,
+            R596_4D2960_DUMP_H,
+            true,
+            R596_4D2960_RAISED_7CB07C_BITS,
+            R596_4D2960_INSET_7CB080_BITS,
+            R596_4D2960_INSET_7CB084_BITS,
+        );
+        let edges = sub_4d2960_edges(
+            R596_4D2960_DUMP_X0,
+            R596_4D2960_DUMP_Y0,
+            R596_4D2960_DUMP_W,
+            R596_4D2960_DUMP_H,
+            1,
+        );
+        assert_eq!(
+            edges,
+            [v[0][0], v[1][0], v[0][1], v[3][1]],
+            "old helper is the first block quad's bounding rectangle"
+        );
+    }
+
+    #[test]
     fn retail_align_batch219_hover_hit_test_and_zoom_gate() {
         let rects = [[100.0, 100.0, 500.0, 400.0], [0.0, 0.0, 10.0, 10.0]];
         assert_eq!(sub_4d7d40_hit_index(&rects, 200, 150), Some(0));

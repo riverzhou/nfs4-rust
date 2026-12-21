@@ -1504,12 +1504,16 @@ pub fn sub_44e380_update(input: &NameTagInput) -> Option<NameTagState> {
 
 /// `sub_545990` (`0x00545990`): block header size rounding.
 ///
+/// The request size is first clamped to `max(size, 8)` (asm
+/// 0x5459ba..0x5459cb; negative sizes return NULL in retail and are not
+/// representable here).  Then
 /// `v18 = *(v3+40) - 1` and
 /// `v7 = (~v18 & (v18 + v6 + v5 + 16)) - 16`. The returned user pointer is
 /// the 16-byte header plus the block address. `sub_545990_flags` forms
 /// `(block_flags & 0x700) | request_flags` and clears bit 8 when the name is
 /// null (the decompiled `BYTE1(v21) &= ~1u`).
 pub fn sub_545990_round(mask: u32, extra: u32, size: u32) -> u32 {
+    let size = size.max(8);
     let total = mask.wrapping_add(extra).wrapping_add(size).wrapping_add(16);
     (!mask & total).wrapping_sub(16)
 }
@@ -3267,6 +3271,12 @@ mod tests {
     fn sub_545990_rounding_and_flags() {
         assert_eq!(sub_545990_round(0xF, 0, 10), 16);
         assert_eq!(sub_545990_round(0x7, 1, 22), 24);
+        // asm 0x5459ba..0x5459cb: a2 is clamped to max(a2, 8) before adding
+        // the 16-byte header and rounding to the descriptor's alignment.
+        assert_eq!(sub_545990_round(0x7, 0, 0), 8);
+        assert_eq!(sub_545990_round(0x7, 0, 7), 8);
+        assert_eq!(sub_545990_round(0x7, 0, 8), 8);
+        assert_eq!(sub_545990_round(0x7, 0, 956), 960);
         assert_eq!(sub_545990_flags(0x300, 0x13, true), 0x313);
         assert_eq!(sub_545990_flags(0x300, 0x13, false), 0x213);
         assert_eq!(sub_545990_user_ptr(0x1000), 0x1010);

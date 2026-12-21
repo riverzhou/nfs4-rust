@@ -1928,3 +1928,73 @@ Round 591 从已有 `pairfinal.full.bin` 的 `pairfinal_state` 产出 + `re/deco
 两份 golden 已重生并通过 `--check`；`cargo test -p nfs4-memory` 与 95 个
 memory_recon unittest 通过；`check_alignment_policy.py` 与 `check_doc_links.py` 通过。
 详见 `build/recon/agent_round591/s1_layout_gaps/REPORT.md`。
+
+## 阶段 1：未分类字节的内容账本（Round591 s1_regions）
+
+> 证据与脚本：`build/recon/agent_round591/s1_regions/`（未纳入 git，二进制产物）。
+
+基线 `coverage.json` 的未分类总量仍是 **550,221,656 B / 293 ranges**（private
+540,276,568 B 含 journal 尾 1,880 B，mapped 9,945,088 B；当前 `thread_stack`
+2,691,072 B 已另计，任务背景的 542,967,640 B 是旧口径）。2026-12-21 对 293 个
+未分类 slice 做全量内容扫描（mmap + numpy；无图片/MAE 信号）：
+
+| 项 | 字节 | 占比 |
+|---|---:|---:|
+| 逐字节 `0x00` | 486,181,185 | **88.361%** |
+| 实际非零字节 | 64,040,471 | 11.639% |
+| 4 KiB 整页全零 | 385,572,864（94,134 页） | **70.076%** |
+
+互斥的 **page-primary** 归因（全零页先归类，其余字节按解析块或 range 类，
+`page_attribution.json` 29 类合计 = 550,221,656 B）：大块分配器链 payload
+45,051,904 B（8.188%）、GPU driver runtime heap 22,614,016 B（4.110%）、
+SPIR-V driver heap 12,730,368 B（2.314%）、NFS4 game heap/data 12,124,160 B
+（2.204%）、NFS4 MB cache 残余 11,621,700 B（2.112%）、GPU write-combine 缓冲
+9,326,592 B（1.695%）、Windows runtime heap 7,774,208 B（1.413%）、
+FSH 纹理归档 1,312,960 B（0.239%）、其它 MB payload 4,485,628 B（0.815%）、
+其它图形运行时 2,011,136 B（0.366%）、其余未知/小类见
+`summary.json`。**严格 page 级 UNKNOWN = 43,134,976 B（7.840%）**；若把
+已确认属于 NFS4 MB cache 但尚未逐块解析的 11,621,700 B 也计入则为
+54,756,676 B（9.951%）。range 级 confidence：VERIFIED 40 / 250,503,168 B、
+INFERRED 172 / 163,233,792 B、LOW-CONFIDENCE 15 / 19,337,216 B、UNKNOWN 66 /
+117,147,480 B（按整 range 含零页字节加权）。
+
+新解析的结构：
+
+- **大块分配器链**：24 个未分类 range 开头同形 32 B header：`+0x00 next`、
+  `+0x04 prev`、`+0x08/+0x0c=0`、`+0x10 size == 该 range 字节数`、`+0x14 size+Δ`、
+  `+0x18 cookie`（含固定字节 0x5B）、`+0x1c 0x04000000`。24 个未分类节点合
+  **216,129,536 B（39.28%）**；再含同形的 journal 块 `0x2CE8F000`
+  （+0x20 为 NFS4MEMJ）共 25 个 / 222,396,416 B。`next` 与 `prev` 在 23/23
+  个落在 dump 内的相邻节点上互为逆；body：4 个全零（132,726,784 B）、
+  1 个 8,290,304×float32 1.0（33,181,696 B，U0253）、19 个 populated
+  （50,221,056 B）。owner 未由反编译闭包确认。
+- **U0086 `0x052E0000` NFS4 MB asset cache**：64 个 `MB\x10\x00`+size+end_ptr+tag
+  的 16 B header；payload 并集 6,007,484 B（含 1 个 FSH 归档）；64/64 的
+  end_ptr 与 `header+16+size` 差 ∈ {0,4,5}。FNTF×3、BIGF×2、原始 QFS `10 FB`×2、
+  SHPI×1、BNKl×1，其余 55 个为短指针/控制记录。
+- **唯一有效 FSH 归档**：VA `0x090BA838`，文件偏移 `0x6512838`，`0x1408C0` B，
+  sha256 `0fcf230e…78cf15`；40 entries 全为 `0x7D` ARGB8888，全部解码导出
+  40 PNG + 整归档 BIN（`exports/fsh/`）。39/40 条目与只读 HUD98.QFS 的解压
+  流完全相等；仅条目 0 `4444` 的 29,059 B 在内存中不同（按内存字节导出）。
+  另两个 `SHPI` 字面命中 `0x092363D6`/`0x092BC486` 是原始 QFS 压缩流中的
+  literal-run 字节（分别与 HILLS SKY.QFS 前 523,002 B、HUD98.QFS 前 66,920 B
+  相等后被子块覆盖），**不是**第二个 FSH。
+- GPU write-combine 区域：U0204（`0x1E670000`）里 422 个 32 B 记录逐字节等于
+  journal `stream.bin` 的 Rvx 顶点（INFERRED staging）；U0139（21 个匹配，
+  不足）/U0087（0 个匹配）仍 UNKNOWN，不称纹理。
+- 117 个通过 SPIR-V header/指令 word-count 校验的模块（6,943,172 B）在
+  U0081/U0089/U0090/U0115/U0116，导出 `exports/spirv/`。4 个 resource-only
+  PE（`.rdata+.rsrc`、entry=0，i386）导出 `exports/pe/`。41 个 32 KiB
+  WOW64 64-bit 栈候选（1,343,488 B），U0285=`KUSER_SHARED_DATA`，
+  U0008=进程环境块，U0024/U0293=字体 cmap 表候选，U0105/U0136/U0165/U0197
+  为 4 份同一 512 KiB opaque blob。
+
+复算：`scan_features.py → scan_regions.py → export_assets.py → verify_outputs.py`；
+`verification.json` 19/19 布尔检查通过（重算 293 range SHA/零字节、40 PNG
+回读 RGBA 哈希、4 PE、117 SPIR-V、64 MB payload）。`regions_unclassified.json`
+逐 range 列出 classification/confidence/evidence/top_signatures/entropy/sha256；
+`page_attribution.json` 给出互斥归因；`REPORT.md` 是完整报告。
+
+**边界**：range 类的占比包含范围内的零字节，不能当“驱动池占 6.424%” headline；
+归因比例以 page-primary 的 29 类为准。所有 owner/family 推断均为 INFERRED，
+未给任何驱动对象臆造名称；未用参考图/MAE/SSIM。

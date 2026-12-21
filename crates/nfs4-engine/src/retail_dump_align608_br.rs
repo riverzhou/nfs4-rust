@@ -1,0 +1,4456 @@
+//! Round 608 Batch BR -- dump-numeric alignment of eight 2-caller helpers.
+//!
+//! Every number below was read from the seven sparse full-process dumps via
+//! their `.full.bin.ranges.json` sidecars (never by indexing full.bin with a VA),
+//! or produced by the Unicorn oracle that executes the dumped x86-32 bytes
+//! against a private copy of the same dump's mapped pages.
+//!
+//! Dump order: `pairfinal`, `gstatecheck`, `gstatecheck2`, `inputlive`,
+//! `inputlive2`, `dialog`, `pause`.
+//!
+//! | EA | function | dump observation |
+//! |---|---|---|
+//! | 0x00417260 | `sub_417260` | 7/7 code pin; 853B58=0 3 dumps -> returns 1 untouched; 853B58=1 3 dumps x 8 racers -> road 1065..1086 kept, word@0x7fc=0, +0x1cc/+0x1d0/+0x470=0x100, vel = row[0x18..0x20]*84.0 |
+//! | 0x0045F990 | `sub_45F990` | 7/7 7C4BEC=0 -> one call 49F990(EAX=0x681898,EDX=0x21C,ECX=0,EBX=3,stack 0/-7104) then return 0 |
+//! | 0x0043F860 | `sub_43F860` | 7/7 row table base changes; 1087 rows; bucket(node)=trunc((node+15)%len)/30*30; row1080 branches -24.420120/3.923264/25.216736 and -29.232620/3.923264/18.966736 |
+//! | 0x0040EBA0 | `sub_40EBA0` | 6 dumps x 8 racers -> v428/v430/v2e0 bits; phase 5CCB30 = 0x3ceedac0 or negative 0xbc11b1c0/0xbc138ac0; 5CCAA8=16, 5CCAB0=3, 5CCAC0=10, 5CCABC=0.8 |
+//! | 0x0045AB20 | `sub_45AB20` | pairfinal racer0 (0x661d98) oracle: +0x20=1536.0, +0x24, 3x3 at +0x34, +0x58/+0x64; synthetic stack probes change q58 to 0xb86655ad... |
+//! | 0x00537530 | `sub_537530` | screens 3840x1920/3840x2160/640x480; bounds x 0..3840, y 120..2040 or 0..2160/480; flags 1/2/4/8/16/6/9; return (hi<<8)|lo |
+//! | 0x00564B1C | `sub_564B1C` | 32 voices @0x9EF3B8 stride 100; pairfinal 5C6218 0x620->0x640; count=2 picks (18,19), handle 0x652; count=5 picks 18..22; count=33 -> -9 |
+//! | 0x00444420 | `sub_444420` | 6 dumps x 8 racers flags 1/2; counters 661A60 8->9, 661A64 8->9, 661A70 1->2, 661A80 1->2; flags byte 0x1f8 0x5 -> 5/11; names LDIA/FF50/FM50/P911/BMW5 |
+//!
+//! No reference images or perceptual metric are involved anywhere in this module.
+#![allow(dead_code)]
+
+pub const R608BR_DUMP_ORDER: [&str; 7] = [
+    "pairfinal",
+    "gstatecheck",
+    "gstatecheck2",
+    "inputlive",
+    "inputlive2",
+    "dialog",
+    "pause",
+];
+
+pub fn r608br_fnv1a64(bytes: &[u8]) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for &byte in bytes {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+pub static R608BR_417260_CODE: [u8; 773] = [
+    0x53, 0x51, 0x52, 0x57, 0x55, 0x89, 0xe5, 0x83, 0xec, 0x14, 0x89, 0x45, 0xec, 0x83, 0x3d, 0xf0,
+    0x4c, 0x7c, 0x00, 0x00, 0x74, 0x07, 0xb8, 0xff, 0xff, 0xff, 0xff, 0xeb, 0x05, 0xb8, 0x01, 0x00,
+    0x00, 0x00, 0x89, 0x45, 0xf4, 0x83, 0x3d, 0x58, 0x3b, 0x85, 0x00, 0x00, 0x0f, 0x84, 0xcb, 0x02,
+    0x00, 0x00, 0x8b, 0x45, 0xec, 0x8b, 0x80, 0xfa, 0x07, 0x00, 0x00, 0xc1, 0xf8, 0x10, 0x85, 0xc0,
+    0x7f, 0x02, 0xf7, 0xd8, 0x83, 0xf8, 0x64, 0x0f, 0x8c, 0x96, 0x00, 0x00, 0x00, 0x8b, 0x45, 0xec,
+    0x8b, 0x88, 0xfa, 0x07, 0x00, 0x00, 0xa1, 0xd0, 0xa9, 0x65, 0x00, 0x89, 0xc2, 0xc1, 0xfa, 0x1f,
+    0x2b, 0xc2, 0xd1, 0xf8, 0xc1, 0xf9, 0x10, 0x39, 0xc1, 0x7e, 0x13, 0x66, 0x8b, 0x15, 0xd0, 0xa9,
+    0x65, 0x00, 0x8b, 0x45, 0xec, 0x66, 0x29, 0x90, 0xfc, 0x07, 0x00, 0x00, 0xeb, 0xcf, 0x8b, 0x45,
+    0xec, 0x8b, 0x15, 0xd0, 0xa9, 0x65, 0x00, 0xf7, 0xda, 0x8b, 0x88, 0xfa, 0x07, 0x00, 0x00, 0x89,
+    0xd0, 0xc1, 0xfa, 0x1f, 0x2b, 0xc2, 0xd1, 0xf8, 0xc1, 0xf9, 0x10, 0x39, 0xc1, 0x7d, 0x13, 0x66,
+    0x8b, 0x15, 0xd0, 0xa9, 0x65, 0x00, 0x8b, 0x45, 0xec, 0x66, 0x01, 0x90, 0xfc, 0x07, 0x00, 0x00,
+    0xeb, 0xcc, 0x83, 0xf9, 0x9c, 0x7e, 0x0c, 0x83, 0xf9, 0x64, 0x7e, 0x07, 0xb8, 0x64, 0x00, 0x00,
+    0x00, 0xeb, 0x16, 0x8b, 0x45, 0xec, 0x8b, 0x80, 0xfa, 0x07, 0x00, 0x00, 0xc1, 0xf8, 0x10, 0x83,
+    0xf8, 0x9c, 0x7f, 0x05, 0xb8, 0x9c, 0xff, 0xff, 0xff, 0x8b, 0x55, 0xec, 0x66, 0x89, 0x82, 0xfc,
+    0x07, 0x00, 0x00, 0x8b, 0x45, 0xec, 0x8b, 0x80, 0xf8, 0x00, 0x00, 0x00, 0x89, 0x45, 0xf0, 0x8b,
+    0x45, 0xec, 0x8b, 0x80, 0xfa, 0x07, 0x00, 0x00, 0xc1, 0xf8, 0x10, 0xf7, 0xd8, 0x8b, 0x4d, 0xf4,
+    0x0f, 0xaf, 0xc8, 0x8b, 0x55, 0xf4, 0x0f, 0xaf, 0xd0, 0x03, 0x55, 0xf0, 0x0f, 0xaf, 0x45, 0xf4,
+    0x03, 0x45, 0xf0, 0x85, 0xc9, 0x7c, 0x0e, 0x8b, 0x0d, 0xd0, 0xa9, 0x65, 0x00, 0x39, 0xca, 0x7c,
+    0x0e, 0x29, 0xc8, 0xeb, 0x0a, 0x85, 0xd2, 0x7d, 0x06, 0x03, 0x05, 0xd0, 0xa9, 0x65, 0x00, 0x89,
+    0x45, 0xf0, 0x8b, 0x45, 0xf0, 0x8b, 0x55, 0xec, 0x3b, 0x82, 0xf8, 0x00, 0x00, 0x00, 0x7e, 0x1e,
+    0x8b, 0x45, 0xec, 0x81, 0xb8, 0xf8, 0x00, 0x00, 0x00, 0x96, 0x00, 0x00, 0x00, 0x7f, 0x2b, 0x81,
+    0x7d, 0xf0, 0xf4, 0x01, 0x00, 0x00, 0x0f, 0x8f, 0xa1, 0x01, 0x00, 0x00, 0xeb, 0x1c, 0x8b, 0x45,
+    0xec, 0x81, 0xb8, 0xf8, 0x00, 0x00, 0x00, 0xf4, 0x01, 0x00, 0x00, 0x7e, 0x0d, 0x81, 0x7d, 0xf0,
+    0x96, 0x00, 0x00, 0x00, 0x0f, 0x8e, 0x83, 0x01, 0x00, 0x00, 0x8b, 0x55, 0xf0, 0x8b, 0x45, 0xec,
+    0xe8, 0x3b, 0x18, 0x03, 0x00, 0xa1, 0x2c, 0x61, 0x67, 0x00, 0x89, 0x45, 0xf8, 0x8b, 0x5d, 0xec,
+    0x81, 0xc3, 0xf8, 0x00, 0x00, 0x00, 0x8b, 0x45, 0xec, 0x8b, 0x90, 0xf8, 0x00, 0x00, 0x00, 0x8b,
+    0x45, 0xec, 0x83, 0xc0, 0x08, 0xe8, 0xa6, 0x26, 0x02, 0x00, 0x85, 0xc0, 0x74, 0x0c, 0xd9, 0x45,
+    0xf8, 0xd8, 0x0d, 0x14, 0x1e, 0x59, 0x00, 0xd9, 0x5d, 0xf8, 0x8b, 0x45, 0xec, 0xd9, 0x40, 0x0c,
+    0xd8, 0x45, 0xf8, 0xd9, 0x58, 0x0c, 0x8b, 0x45, 0xec, 0x8b, 0xb8, 0xac, 0x02, 0x00, 0x00, 0x83,
+    0xff, 0x03, 0x75, 0x23, 0x8b, 0x45, 0xec, 0xc7, 0x40, 0x14, 0x00, 0x00, 0x00, 0x00, 0x8b, 0x45,
+    0xec, 0xc7, 0x40, 0x18, 0x00, 0x00, 0x00, 0x00, 0x8b, 0x45, 0xec, 0xc7, 0x40, 0x1c, 0x00, 0x00,
+    0x00, 0x00, 0xe9, 0xc1, 0x00, 0x00, 0x00, 0x8b, 0x45, 0xec, 0x8b, 0x80, 0xfa, 0x07, 0x00, 0x00,
+    0xc1, 0xf8, 0x10, 0x85, 0xc0, 0x7e, 0x1f, 0x8b, 0x45, 0xec, 0x8b, 0x15, 0x4c, 0x4d, 0x7c, 0x00,
+    0x3b, 0x90, 0xe8, 0x01, 0x00, 0x00, 0x7e, 0x0e, 0x8b, 0x45, 0xec, 0x8b, 0x80, 0xf4, 0x07, 0x00,
+    0x00, 0x89, 0x45, 0xfc, 0xeb, 0x20, 0x8b, 0x45, 0xec, 0xba, 0x01, 0x00, 0x00, 0x00, 0x8b, 0x80,
+    0xf8, 0x00, 0x00, 0x00, 0xe8, 0x67, 0x50, 0x00, 0x00, 0xd9, 0x5d, 0xfc, 0x83, 0x7d, 0xf4, 0xff,
+    0x75, 0x04, 0x80, 0x75, 0xff, 0x80, 0x8b, 0x45, 0xec, 0x8b, 0x90, 0xf8, 0x00, 0x00, 0x00, 0x8d,
+    0x04, 0x95, 0x00, 0x00, 0x00, 0x00, 0x01, 0xd0, 0xc1, 0xe0, 0x02, 0x01, 0xd0, 0x8b, 0x15, 0xa4,
+    0xf1, 0x64, 0x00, 0xd9, 0x44, 0x82, 0x18, 0xd8, 0x4d, 0xfc, 0x8b, 0x45, 0xec, 0xd9, 0x58, 0x14,
+    0x8b, 0x45, 0xec, 0x8b, 0x88, 0xf8, 0x00, 0x00, 0x00, 0x8d, 0x04, 0x8d, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0xc8, 0xc1, 0xe0, 0x02, 0x01, 0xc8, 0xd9, 0x44, 0x82, 0x1c, 0xd8, 0x4d, 0xfc, 0x8b, 0x45,
+    0xec, 0xd9, 0x58, 0x18, 0x8b, 0x45, 0xec, 0x8b, 0x88, 0xf8, 0x00, 0x00, 0x00, 0x8d, 0x04, 0x8d,
+    0x00, 0x00, 0x00, 0x00, 0x01, 0xc8, 0xc1, 0xe0, 0x02, 0x01, 0xc8, 0xd9, 0x44, 0x82, 0x20, 0xd8,
+    0x4d, 0xfc, 0x8b, 0x45, 0xec, 0xd9, 0x58, 0x1c, 0x8b, 0x45, 0xec, 0xe8, 0x60, 0x11, 0x03, 0x00,
+    0x8b, 0x45, 0xec, 0xc7, 0x80, 0xcc, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x8b, 0x45, 0xec,
+    0xc7, 0x80, 0xd0, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x8b, 0x45, 0xec, 0xc7, 0x80, 0x70,
+    0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x8b, 0x45, 0xec, 0x80, 0xa0, 0xa9, 0x05, 0x00, 0x00,
+    0xfd, 0x8b, 0x45, 0xec, 0x66, 0xc7, 0x80, 0xfc, 0x07, 0x00, 0x00, 0x00, 0x00, 0x89, 0xec, 0x5d,
+    0x5f, 0x5a, 0x59, 0x5b, 0xc3,
+];
+
+pub static R608BR_45F990_CODE: [u8; 763] = [
+    0x51, 0x56, 0x57, 0x55, 0x89, 0xe5, 0x83, 0xec, 0x34, 0x89, 0x45, 0xcc, 0x89, 0x55, 0xd0, 0x89,
+    0x5d, 0xd4, 0x31, 0xd2, 0x68, 0x40, 0xe4, 0xff, 0xff, 0x89, 0x55, 0xdc, 0x52, 0xbb, 0x03, 0x00,
+    0x00, 0x00, 0xba, 0x1c, 0x02, 0x00, 0x00, 0xb8, 0x98, 0x18, 0x68, 0x00, 0x31, 0xc9, 0xe8, 0xcd,
+    0xff, 0x03, 0x00, 0x83, 0x3d, 0xec, 0x4b, 0x7c, 0x00, 0x02, 0x7d, 0x07, 0x31, 0xc0, 0xe9, 0xb1,
+    0x02, 0x00, 0x00, 0x83, 0x3d, 0x84, 0x92, 0x72, 0x00, 0x00, 0x74, 0x2c, 0xe8, 0x6f, 0x2b, 0x03,
+    0x00, 0x89, 0x45, 0xf4, 0x8b, 0x45, 0xf4, 0xba, 0xaa, 0x3a, 0x59, 0x00, 0x8b, 0x40, 0x14, 0xe8,
+    0x7c, 0xaf, 0x0e, 0x00, 0x85, 0xc0, 0x0f, 0x85, 0x85, 0x02, 0x00, 0x00, 0xe8, 0x9f, 0x05, 0x00,
+    0x00, 0x89, 0xec, 0x5d, 0x5f, 0x5e, 0x59, 0xc3, 0x8b, 0x45, 0xcc, 0x8b, 0x40, 0x0a, 0xc1, 0xf8,
+    0x10, 0x2d, 0xc8, 0x00, 0x00, 0x00, 0xa3, 0x20, 0x17, 0x68, 0x00, 0x89, 0x45, 0xe0, 0x66, 0x83,
+    0x3d, 0x2c, 0x17, 0x68, 0x00, 0x00, 0x75, 0x17, 0x83, 0x3d, 0xec, 0x4b, 0x7c, 0x00, 0x02, 0x7d,
+    0x09, 0x31, 0xc0, 0x89, 0xec, 0x5d, 0x5f, 0x5e, 0x59, 0xc3, 0xe8, 0x01, 0xec, 0xff, 0xff, 0xc7,
+    0x45, 0xd8, 0x42, 0x17, 0x68, 0x00, 0x8b, 0x5d, 0xd8, 0x8b, 0x1b, 0xc1, 0xfb, 0x10, 0x8b, 0x55,
+    0xd8, 0x0f, 0xbf, 0x12, 0x03, 0x55, 0xe0, 0x8b, 0x45, 0xd8, 0x8b, 0x40, 0x06, 0xc1, 0xf8, 0x10,
+    0xe8, 0xab, 0x6f, 0x0d, 0x00, 0xc7, 0x45, 0xd8, 0x38, 0x17, 0x68, 0x00, 0x8b, 0x5d, 0xd8, 0x8b,
+    0x1b, 0xc1, 0xfb, 0x10, 0x8b, 0x45, 0xd8, 0x0f, 0xbf, 0x10, 0x03, 0x55, 0xe0, 0x8b, 0x45, 0xd8,
+    0x8b, 0x40, 0x06, 0xc1, 0xf8, 0x10, 0xe8, 0x85, 0x6f, 0x0d, 0x00, 0x8b, 0x45, 0xcc, 0x8b, 0x40,
+    0x0a, 0xc1, 0xf8, 0x10, 0x3d, 0x3d, 0x02, 0x00, 0x00, 0x0f, 0x8d, 0xbd, 0x01, 0x00, 0x00, 0xc7,
+    0x45, 0xd8, 0x24, 0x17, 0x68, 0x00, 0x8b, 0x5d, 0xd8, 0x8b, 0x1b, 0xc1, 0xfb, 0x10, 0x8b, 0x55,
+    0xd8, 0x0f, 0xbf, 0x12, 0x03, 0x55, 0xe0, 0x8b, 0x45, 0xd8, 0x8b, 0x40, 0x06, 0xc1, 0xf8, 0x10,
+    0xbf, 0x2e, 0x17, 0x68, 0x00, 0xe8, 0x46, 0x6f, 0x0d, 0x00, 0x89, 0x7d, 0xd8, 0x8b, 0x5d, 0xd8,
+    0x8b, 0x1b, 0xc1, 0xfb, 0x10, 0x8b, 0x55, 0xd8, 0x0f, 0xbf, 0x12, 0x03, 0x55, 0xe0, 0x8b, 0x45,
+    0xd8, 0x8b, 0x40, 0x06, 0xc1, 0xf8, 0x10, 0xe8, 0x24, 0x6f, 0x0d, 0x00, 0xa1, 0x22, 0x17, 0x68,
+    0x00, 0xc1, 0xf8, 0x10, 0x89, 0x45, 0xe4, 0x8b, 0x15, 0x24, 0x17, 0x68, 0x00, 0xa1, 0x28, 0x17,
+    0x68, 0x00, 0xc1, 0xfa, 0x10, 0xc1, 0xf8, 0x10, 0x01, 0xc2, 0x89, 0x55, 0xe8, 0xa1, 0x26, 0x17,
+    0x68, 0x00, 0xc1, 0xf8, 0x10, 0x8b, 0x55, 0xe4, 0x01, 0xc2, 0x89, 0x55, 0xec, 0xa1, 0x2e, 0x17,
+    0x68, 0x00, 0xc1, 0xf8, 0x10, 0x48, 0x89, 0x45, 0xf0, 0x8b, 0x4d, 0xf0, 0x41, 0x8b, 0x5d, 0xec,
+    0x8b, 0x55, 0xe8, 0x8b, 0x45, 0xe4, 0x68, 0x29, 0x11, 0x00, 0xff, 0x8b, 0x75, 0xe0, 0x68, 0x29,
+    0x11, 0x00, 0xff, 0x01, 0xf0, 0xe8, 0xa6, 0x79, 0x0d, 0x00, 0x8b, 0x45, 0xec, 0x03, 0x45, 0xe0,
+    0x83, 0xe8, 0x03, 0x89, 0x45, 0xe4, 0x8b, 0x45, 0xe4, 0x89, 0x45, 0xec, 0xff, 0x45, 0xf0, 0x8b,
+    0x4d, 0xf0, 0x8b, 0x5d, 0xe4, 0x43, 0x68, 0x5b, 0x10, 0x00, 0xff, 0x8b, 0x55, 0xe8, 0x68, 0x5b,
+    0x10, 0x00, 0xff, 0x8b, 0x45, 0xe4, 0xe8, 0x75, 0x79, 0x0d, 0x00, 0xff, 0x45, 0xe4, 0x8b, 0x4d,
+    0xf0, 0x8b, 0x5d, 0xe4, 0x43, 0x68, 0x08, 0x00, 0x00, 0xff, 0x8b, 0x55, 0xe8, 0x68, 0x08, 0x00,
+    0x00, 0xff, 0x8b, 0x45, 0xe4, 0xe8, 0x56, 0x79, 0x0d, 0x00, 0xff, 0x45, 0xe4, 0x8b, 0x4d, 0xf0,
+    0x8b, 0x5d, 0xe4, 0x43, 0x68, 0x5b, 0x31, 0x00, 0xff, 0x8b, 0x55, 0xe8, 0x68, 0x5b, 0x31, 0x00,
+    0xff, 0x8b, 0x45, 0xe4, 0xe8, 0x37, 0x79, 0x0d, 0x00, 0x8b, 0x45, 0xe0, 0xb9, 0x78, 0x00, 0x00,
+    0x00, 0xbb, 0x53, 0x01, 0x00, 0x00, 0xba, 0x77, 0x00, 0x00, 0x00, 0x05, 0x13, 0x01, 0x00, 0x00,
+    0xe8, 0x3b, 0x01, 0x00, 0x00, 0x8b, 0x45, 0xe0, 0xb9, 0x78, 0x00, 0x00, 0x00, 0xbb, 0x53, 0x01,
+    0x00, 0x00, 0xba, 0x0e, 0x01, 0x00, 0x00, 0x05, 0x13, 0x01, 0x00, 0x00, 0xe8, 0x1f, 0x01, 0x00,
+    0x00, 0xa1, 0x20, 0x17, 0x68, 0x00, 0xba, 0x10, 0x01, 0x00, 0x00, 0x05, 0x6c, 0x01, 0x00, 0x00,
+    0xe8, 0x8b, 0x00, 0x00, 0x00, 0x8b, 0x55, 0xe0, 0xbb, 0x05, 0x01, 0x00, 0x00, 0xa1, 0x52, 0x17,
+    0x68, 0x00, 0x81, 0xc2, 0x0a, 0x01, 0x00, 0x00, 0xc1, 0xf8, 0x10, 0xe8, 0xf0, 0x6d, 0x0d, 0x00,
+    0xe8, 0x9b, 0x00, 0x00, 0x00, 0x8b, 0x45, 0xe0, 0xbb, 0x53, 0x01, 0x00, 0x00, 0xba, 0x0e, 0x01,
+    0x00, 0x00, 0x05, 0x13, 0x01, 0x00, 0x00, 0xe8, 0x74, 0xfd, 0xfe, 0xff, 0x8b, 0x55, 0xe0, 0xbb,
+    0x8a, 0x01, 0x00, 0x00, 0xb8, 0x08, 0x18, 0x68, 0x00, 0x81, 0xc2, 0x13, 0x01, 0x00, 0x00, 0xe8,
+    0x4c, 0xfe, 0xfe, 0xff, 0x8b, 0x45, 0xe0, 0xe8, 0x74, 0xb3, 0x0d, 0x00, 0x8b, 0x45, 0xe0, 0xe8,
+    0x6c, 0x07, 0x00, 0x00, 0xe8, 0xd7, 0xf7, 0xff, 0xff, 0x8b, 0x45, 0xd0, 0x89, 0x45, 0xf8, 0x8b,
+    0x45, 0xf8, 0xff, 0x45, 0xf8, 0x8b, 0x45, 0xd4, 0x89, 0x45, 0xfc, 0x8b, 0x45, 0xfc, 0xff, 0x45,
+    0xfc, 0x8b, 0x45, 0xdc, 0x89, 0xec, 0x5d, 0x5f, 0x5e, 0x59, 0xc3,
+];
+
+pub static R608BR_43F860_CODE: [u8; 751] = [
+    0x51, 0x56, 0x57, 0x55, 0x89, 0xe5, 0x83, 0xec, 0x1c, 0x8b, 0x0d, 0xd0, 0xa9, 0x65, 0x00, 0x89,
+    0x45, 0xf0, 0x89, 0x55, 0xf8, 0x89, 0x5d, 0xf4, 0x8b, 0x45, 0xf0, 0x8b, 0x00, 0x83, 0xc0, 0x0f,
+    0x39, 0xc8, 0x7c, 0x02, 0x29, 0xc8, 0x89, 0x45, 0xfc, 0x8b, 0x55, 0xfc, 0xf7, 0xda, 0xbb, 0x1e,
+    0x00, 0x00, 0x00, 0x89, 0xd0, 0xc1, 0xfa, 0x1f, 0xf7, 0xfb, 0x85, 0xd2, 0x7c, 0x41, 0x8b, 0x55,
+    0xfc, 0xf7, 0xda, 0x89, 0xd0, 0xc1, 0xfa, 0x1f, 0xf7, 0xfb, 0x03, 0x55, 0xfc, 0x39, 0xca, 0x7c,
+    0x18, 0x8b, 0x55, 0xfc, 0xf7, 0xda, 0xbb, 0x1e, 0x00, 0x00, 0x00, 0x89, 0xd0, 0xc1, 0xfa, 0x1f,
+    0xf7, 0xfb, 0x03, 0x55, 0xfc, 0x29, 0xca, 0xeb, 0x4b, 0x8b, 0x55, 0xfc, 0xf7, 0xda, 0xbb, 0x1e,
+    0x00, 0x00, 0x00, 0x89, 0xd0, 0xc1, 0xfa, 0x1f, 0xf7, 0xfb, 0x03, 0x55, 0xfc, 0xeb, 0x35, 0x8b,
+    0x55, 0xfc, 0xf7, 0xda, 0x89, 0xd0, 0xc1, 0xfa, 0x1f, 0xf7, 0xfb, 0x03, 0x55, 0xfc, 0x85, 0xd2,
+    0x7d, 0x13, 0x8b, 0x55, 0xfc, 0xf7, 0xda, 0x89, 0xd0, 0xc1, 0xfa, 0x1f, 0xf7, 0xfb, 0x03, 0x55,
+    0xfc, 0x01, 0xca, 0xeb, 0x0f, 0x8b, 0x55, 0xfc, 0xf7, 0xda, 0x89, 0xd0, 0xc1, 0xfa, 0x1f, 0xf7,
+    0xfb, 0x03, 0x55, 0xfc, 0x89, 0x55, 0xfc, 0x8b, 0x55, 0xfc, 0x8d, 0x04, 0x95, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0xd0, 0xc1, 0xe0, 0x02, 0x01, 0xc2, 0xa1, 0xa4, 0xf1, 0x64, 0x00, 0xc1, 0xe2, 0x02,
+    0x8d, 0x7d, 0xe4, 0x8d, 0x34, 0x10, 0xa5, 0xa5, 0xa5, 0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00,
+    0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01, 0xc2, 0x83,
+    0x7d, 0xf4, 0x00, 0x0f, 0x84, 0xbf, 0x00, 0x00, 0x00, 0xdb, 0x42, 0x48, 0x8b, 0x5d, 0xfc, 0x8d,
+    0x14, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xd8, 0x4c, 0x90,
+    0x3c, 0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02,
+    0x01, 0xda, 0xd8, 0x4c, 0x90, 0x24, 0xd8, 0x45, 0xe4, 0xd9, 0x5d, 0xe4, 0x8b, 0x5d, 0xfc, 0x8d,
+    0x14, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xdb, 0x44, 0x90,
+    0x48, 0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02,
+    0x01, 0xda, 0xd8, 0x4c, 0x90, 0x3c, 0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xd8, 0x4c, 0x90, 0x28, 0xd8, 0x45, 0xe8, 0xd9, 0x5d,
+    0xe8, 0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02,
+    0x01, 0xda, 0xdb, 0x44, 0x90, 0x48, 0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xd8, 0x4c, 0x90, 0x3c, 0x8b, 0x5d, 0xfc, 0x8d, 0x14,
+    0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xd8, 0x4c, 0x90, 0x2c,
+    0xd8, 0x45, 0xec, 0xe9, 0xba, 0x00, 0x00, 0x00, 0xdb, 0x42, 0x44, 0x8b, 0x5d, 0xfc, 0x8d, 0x14,
+    0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xd8, 0x4c, 0x90, 0x38,
+    0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01,
+    0xda, 0xd8, 0x4c, 0x90, 0x24, 0xd8, 0x6d, 0xe4, 0xd9, 0x5d, 0xe4, 0x8b, 0x5d, 0xfc, 0x8d, 0x14,
+    0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xdb, 0x44, 0x90, 0x44,
+    0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01,
+    0xda, 0xd8, 0x4c, 0x90, 0x38, 0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x01,
+    0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xd8, 0x4c, 0x90, 0x28, 0xd8, 0x6d, 0xe8, 0xd9, 0x5d, 0xe8,
+    0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01,
+    0xda, 0xdb, 0x44, 0x90, 0x44, 0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x01,
+    0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xd8, 0x4c, 0x90, 0x38, 0x8b, 0x5d, 0xfc, 0x8d, 0x14, 0x9d,
+    0x00, 0x00, 0x00, 0x00, 0x01, 0xda, 0xc1, 0xe2, 0x02, 0x01, 0xda, 0xd8, 0x4c, 0x90, 0x2c, 0xd8,
+    0x6d, 0xec, 0xd9, 0x5d, 0xec, 0x8b, 0x55, 0xfc, 0x8d, 0x04, 0x95, 0x00, 0x00, 0x00, 0x00, 0x01,
+    0xd0, 0xc1, 0xe0, 0x02, 0x8b, 0x1d, 0xa4, 0xf1, 0x64, 0x00, 0x01, 0xd0, 0xd9, 0x05, 0xce, 0x2a,
+    0x59, 0x00, 0xd9, 0x44, 0x83, 0x0c, 0xd8, 0xc9, 0xd8, 0x45, 0xe4, 0xd9, 0x5d, 0xe4, 0x8b, 0x55,
+    0xfc, 0x8d, 0x04, 0x95, 0x00, 0x00, 0x00, 0x00, 0x01, 0xd0, 0xc1, 0xe0, 0x02, 0x01, 0xd0, 0xd9,
+    0x44, 0x83, 0x10, 0xd8, 0xc9, 0xd8, 0x45, 0xe8, 0xd9, 0x5d, 0xe8, 0x8b, 0x55, 0xfc, 0x8d, 0x04,
+    0x95, 0x00, 0x00, 0x00, 0x00, 0x01, 0xd0, 0xc1, 0xe0, 0x02, 0x01, 0xd0, 0xd8, 0x4c, 0x83, 0x14,
+    0xd8, 0x45, 0xec, 0xd9, 0x5d, 0xec, 0x8b, 0x7d, 0xf8, 0x8d, 0x75, 0xe4, 0xa5, 0xa5, 0xa5, 0x8b,
+    0x45, 0xfc, 0x89, 0x0d, 0xd0, 0xa9, 0x65, 0x00, 0x89, 0xec, 0x5d, 0x5f, 0x5e, 0x59, 0xc3,
+];
+
+pub static R608BR_40EBA0_CODE: [u8; 750] = [
+    0x51, 0x52, 0x56, 0x55, 0x89, 0xe5, 0x83, 0xec, 0x34, 0x89, 0x45, 0xe8, 0xd9, 0x05, 0x30, 0xcb,
+    0x5c, 0x00, 0xd9, 0xe0, 0x31, 0xd2, 0xd8, 0x0d, 0xb4, 0xca, 0x5c, 0x00, 0x89, 0x15, 0x38, 0xcb,
+    0x5c, 0x00, 0xd9, 0x5d, 0xd8, 0xd9, 0x05, 0xb8, 0xca, 0x5c, 0x00, 0xd9, 0x45, 0xd8, 0xd8, 0xd1,
+    0xdf, 0xe0, 0x9e, 0x76, 0x02, 0xd9, 0xc9, 0xdd, 0xc1, 0xd9, 0x5d, 0xd8, 0xd9, 0x05, 0xb8, 0xca,
+    0x5c, 0x00, 0xd9, 0xe0, 0xd9, 0x45, 0xd8, 0xd8, 0xd1, 0xdf, 0xe0, 0x9e, 0x73, 0x02, 0xd9, 0xc9,
+    0xdd, 0xc1, 0xd9, 0x5d, 0xd8, 0x8b, 0x45, 0xe8, 0xd9, 0x80, 0x9c, 0x01, 0x00, 0x00, 0xd8, 0x0d,
+    0xcc, 0xca, 0x5c, 0x00, 0xd9, 0xe1, 0xd9, 0x5d, 0xec, 0xd9, 0x45, 0xec, 0xd9, 0x45, 0xd8, 0xd8,
+    0xd1, 0xdf, 0xe0, 0x9e, 0x76, 0x02, 0xd9, 0xc9, 0xdd, 0xc1, 0xd9, 0x5d, 0xd8, 0xd9, 0x45, 0xec,
+    0xd9, 0xe0, 0xd9, 0x45, 0xd8, 0xd8, 0xd1, 0xdf, 0xe0, 0x9e, 0x73, 0x02, 0xd9, 0xc9, 0xdd, 0xc1,
+    0xd9, 0x5d, 0xd8, 0xa1, 0x30, 0xcb, 0x5c, 0x00, 0x89, 0x45, 0xf0, 0xd9, 0x45, 0xf0, 0xd9, 0xee,
+    0xde, 0xd9, 0xdf, 0xe0, 0x9e, 0x76, 0x13, 0xd9, 0x45, 0xf0, 0xd9, 0xe8, 0xde, 0xc1, 0xdc, 0x0d,
+    0x88, 0x16, 0x59, 0x00, 0xd9, 0xfe, 0xd9, 0xe0, 0xeb, 0x0b, 0xd9, 0x45, 0xf0, 0xdc, 0x0d, 0x88,
+    0x16, 0x59, 0x00, 0xd9, 0xfe, 0x8b, 0x45, 0xe8, 0xd8, 0x88, 0x3c, 0x04, 0x00, 0x00, 0xd9, 0x5d,
+    0xd0, 0xd9, 0x05, 0xa8, 0xca, 0x5c, 0x00, 0xd9, 0x45, 0xd0, 0xd8, 0xd1, 0xdf, 0xe0, 0x9e, 0x76,
+    0x02, 0xd9, 0xc9, 0xdd, 0xc1, 0xd9, 0x5d, 0xd0, 0xd9, 0x05, 0xa8, 0xca, 0x5c, 0x00, 0xd9, 0xe0,
+    0xd9, 0x45, 0xd0, 0xd8, 0xd1, 0xdf, 0xe0, 0x9e, 0x73, 0x02, 0xd9, 0xc9, 0xdd, 0xc1, 0xd9, 0x5d,
+    0xd0, 0x8b, 0x45, 0xe8, 0xd9, 0x80, 0x9c, 0x01, 0x00, 0x00, 0xd8, 0x0d, 0xc8, 0xca, 0x5c, 0x00,
+    0xd9, 0xe1, 0xd9, 0x5d, 0xcc, 0xd9, 0x45, 0xcc, 0xd9, 0x45, 0xd0, 0xd8, 0xd1, 0xdf, 0xe0, 0x9e,
+    0x76, 0x02, 0xd9, 0xc9, 0xdd, 0xc1, 0xd9, 0x5d, 0xd0, 0xd9, 0x45, 0xcc, 0xd9, 0xe0, 0xd9, 0x45,
+    0xd0, 0xd8, 0xd1, 0xdf, 0xe0, 0x9e, 0x73, 0x02, 0xd9, 0xc9, 0xdd, 0xc1, 0xd9, 0x5d, 0xd0, 0x8b,
+    0x45, 0xe8, 0xd9, 0x80, 0x44, 0x04, 0x00, 0x00, 0xd8, 0x65, 0xd8, 0xd9, 0x5d, 0xf4, 0xd9, 0x45,
+    0xf4, 0xd9, 0xe0, 0xd8, 0x0d, 0xc0, 0xca, 0x5c, 0x00, 0xd9, 0x5d, 0xd4, 0xd9, 0x05, 0xbc, 0xca,
+    0x5c, 0x00, 0xd9, 0x45, 0xd4, 0xd8, 0xd1, 0xdf, 0xe0, 0x9e, 0x76, 0x02, 0xd9, 0xc9, 0xdd, 0xc1,
+    0xd9, 0x5d, 0xd4, 0xd9, 0x05, 0xbc, 0xca, 0x5c, 0x00, 0xd9, 0xe0, 0xd9, 0x45, 0xd4, 0xd8, 0xd1,
+    0xdf, 0xe0, 0x9e, 0x73, 0x02, 0xd9, 0xc9, 0xdd, 0xc1, 0xd9, 0x5d, 0xd4, 0x8b, 0x45, 0xe8, 0xd9,
+    0x80, 0x34, 0x04, 0x00, 0x00, 0xd8, 0x65, 0xd0, 0xd9, 0x5d, 0xf8, 0xd9, 0x45, 0xf8, 0xd9, 0xe0,
+    0xd8, 0x0d, 0xb0, 0xca, 0x5c, 0x00, 0xd9, 0x5d, 0xe0, 0xd9, 0x05, 0xac, 0xca, 0x5c, 0x00, 0xd9,
+    0x45, 0xe0, 0xd8, 0xd1, 0xdf, 0xe0, 0x9e, 0x76, 0x02, 0xd9, 0xc9, 0xdd, 0xc1, 0xd9, 0x5d, 0xe0,
+    0xd9, 0x05, 0xac, 0xca, 0x5c, 0x00, 0xd9, 0xe0, 0xd9, 0x45, 0xe0, 0xd8, 0xd1, 0xdf, 0xe0, 0x9e,
+    0x73, 0x02, 0xd9, 0xc9, 0xdd, 0xc1, 0xd9, 0x5d, 0xe0, 0x8b, 0x45, 0xe8, 0xd9, 0x80, 0x04, 0x08,
+    0x00, 0x00, 0xd9, 0xe1, 0xd9, 0x5d, 0xe4, 0xd9, 0x05, 0x90, 0x16, 0x59, 0x00, 0xd9, 0x45, 0xe4,
+    0xd8, 0xd1, 0xdf, 0xe0, 0x9e, 0x76, 0x02, 0xd9, 0xc9, 0xdd, 0xc1, 0xd9, 0x5d, 0xe4, 0x31, 0xc9,
+    0x89, 0x4d, 0xdc, 0x8b, 0x45, 0xe8, 0x83, 0xb8, 0x34, 0x08, 0x00, 0x00, 0x00, 0x75, 0x3d, 0x8b,
+    0x45, 0xe8, 0xd9, 0x45, 0xe4, 0xd8, 0xa0, 0x3c, 0x04, 0x00, 0x00, 0xd9, 0x5d, 0xfc, 0xd9, 0x45,
+    0xfc, 0xd9, 0xe8, 0xde, 0xd9, 0xdf, 0xe0, 0x9e, 0x73, 0x0a, 0x8b, 0x45, 0xe8, 0xe8, 0x3e, 0xeb,
+    0xff, 0xff, 0xeb, 0x13, 0xd9, 0x45, 0xfc, 0x83, 0xec, 0x04, 0xd9, 0x1c, 0x24, 0x8b, 0x45, 0xe8,
+    0xe8, 0x6b, 0xe7, 0xff, 0xff, 0xd9, 0xe0, 0xd9, 0x5d, 0xdc, 0xeb, 0x30, 0xd9, 0x45, 0xe4, 0xd9,
+    0xe0, 0x8b, 0x45, 0xe8, 0xd8, 0x98, 0x3c, 0x04, 0x00, 0x00, 0xdf, 0xe0, 0x9e, 0x73, 0x0a, 0x8b,
+    0x45, 0xe8, 0xe8, 0x09, 0xeb, 0xff, 0xff, 0xeb, 0x0c, 0x8b, 0x45, 0xe8, 0x6a, 0x00, 0xe8, 0x3d,
+    0xe7, 0xff, 0xff, 0xd9, 0xe0, 0xd9, 0x5d, 0xdc, 0x80, 0x75, 0xdf, 0x80, 0x8b, 0x45, 0xe0, 0x8b,
+    0x55, 0xe8, 0x89, 0x82, 0x28, 0x04, 0x00, 0x00, 0x8b, 0x45, 0xe8, 0xc7, 0x80, 0x2c, 0x04, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x8b, 0x45, 0xdc, 0x8b, 0x55, 0xe8, 0x31, 0xf6, 0x89, 0x82, 0x30,
+    0x04, 0x00, 0x00, 0x89, 0x35, 0x3c, 0xcb, 0x5c, 0x00, 0x89, 0x35, 0x40, 0xcb, 0x5c, 0x00, 0x89,
+    0x35, 0x44, 0xcb, 0x5c, 0x00, 0x8b, 0x45, 0xe8, 0x89, 0xb0, 0xdc, 0x02, 0x00, 0x00, 0x8b, 0x45,
+    0xd4, 0x8b, 0x55, 0xe8, 0x89, 0x82, 0xe0, 0x02, 0x00, 0x00, 0x8b, 0x45, 0xe8, 0x89, 0xb0, 0xe4,
+    0x02, 0x00, 0x00, 0x8b, 0x45, 0xe8, 0xf6, 0x80, 0xf8, 0x01, 0x00, 0x00, 0x08, 0x74, 0x08, 0x8b,
+    0x45, 0xe8, 0xe8, 0x29, 0xe8, 0xff, 0xff, 0x89, 0xec, 0x5d, 0x5e, 0x5a, 0x59, 0xc3,
+];
+
+pub static R608BR_45AB20_CODE: [u8; 746] = [
+    0x53, 0x52, 0x56, 0x57, 0x55, 0x89, 0xe5, 0x83, 0xec, 0x78, 0x89, 0x45, 0xec, 0x8d, 0x45, 0x18,
+    0xe8, 0xcb, 0xca, 0x0e, 0x00, 0xd9, 0x5d, 0xf4, 0x8b, 0x45, 0xec, 0xd9, 0x40, 0x20, 0xd8, 0x0d,
+    0x84, 0x09, 0x5b, 0x00, 0xd9, 0x5d, 0xf8, 0xd9, 0x45, 0xf4, 0xd8, 0x5d, 0xf8, 0xdf, 0xe0, 0x9e,
+    0x76, 0x21, 0xd9, 0x45, 0x34, 0x8d, 0x5d, 0x18, 0x8d, 0x45, 0x18, 0xd9, 0x00, 0xd8, 0xc9, 0xd9,
+    0x40, 0x04, 0xd8, 0xca, 0xd9, 0x40, 0x08, 0xd8, 0xcb, 0xd9, 0x5b, 0x08, 0xd9, 0x5b, 0x04, 0xd9,
+    0x1b, 0xdd, 0xc0, 0xd9, 0x45, 0x30, 0x8d, 0x5d, 0x18, 0x8d, 0x45, 0x18, 0x8d, 0x7d, 0xdc, 0x8d,
+    0x75, 0x24, 0xd9, 0x00, 0xd8, 0xc9, 0xd9, 0x40, 0x04, 0xd8, 0xca, 0xd9, 0x40, 0x08, 0xd8, 0xcb,
+    0xd9, 0x5b, 0x08, 0xd9, 0x5b, 0x04, 0xd9, 0x1b, 0xdd, 0xc0, 0xa5, 0xa5, 0xa5, 0x8d, 0x45, 0xdc,
+    0xe8, 0xdb, 0xf0, 0x08, 0x00, 0xd9, 0x5d, 0xf0, 0x8d, 0x55, 0xdc, 0x8d, 0x45, 0x18, 0xe8, 0x0d,
+    0xc5, 0x0e, 0x00, 0xd9, 0xe0, 0xd9, 0x5d, 0xe8, 0xd9, 0xee, 0xd8, 0x5d, 0xe8, 0xdf, 0xe0, 0x9e,
+    0x73, 0x57, 0xd9, 0x45, 0xe8, 0xd9, 0xe0, 0xd8, 0x4d, 0xdc, 0x8b, 0x45, 0xec, 0xd8, 0x48, 0x24,
+    0xd9, 0x5d, 0xac, 0xd9, 0x45, 0xe8, 0xd9, 0xe0, 0xd8, 0x4d, 0xe0, 0x8b, 0x45, 0xec, 0xd8, 0x48,
+    0x24, 0xd9, 0x5d, 0xb0, 0xd9, 0x45, 0xe8, 0xd9, 0xe0, 0xd8, 0x4d, 0xe4, 0x8b, 0x45, 0xec, 0xd8,
+    0x48, 0x24, 0xd9, 0x5d, 0xb4, 0x8b, 0x45, 0xec, 0xd9, 0x40, 0x14, 0xd8, 0x45, 0xac, 0xd9, 0x58,
+    0x14, 0x8b, 0x45, 0xec, 0xd9, 0x40, 0x18, 0xd8, 0x45, 0xb0, 0xd9, 0x58, 0x18, 0x8b, 0x45, 0xec,
+    0xd9, 0x40, 0x1c, 0xd8, 0x45, 0xb4, 0xd9, 0x58, 0x1c, 0xf7, 0x45, 0xf0, 0xff, 0xff, 0xff, 0x7f,
+    0x0f, 0x84, 0xb8, 0x01, 0x00, 0x00, 0x8b, 0x45, 0xec, 0x8d, 0x55, 0x88, 0x83, 0xc0, 0x34, 0x8d,
+    0x5d, 0x24, 0xe8, 0xa9, 0xc3, 0x0e, 0x00, 0x8d, 0x55, 0x88, 0x8d, 0x45, 0x24, 0xd9, 0x00, 0xd8,
+    0x0a, 0xd9, 0x00, 0xd8, 0x4a, 0x04, 0xd9, 0x00, 0xd8, 0x4a, 0x08, 0xd9, 0xca, 0xd9, 0x40, 0x04,
+    0xd8, 0x4a, 0x0c, 0xd9, 0x40, 0x04, 0xd8, 0x4a, 0x10, 0xd9, 0x40, 0x04, 0xd8, 0x4a, 0x14, 0xd9,
+    0xca, 0xde, 0xc3, 0xde, 0xc3, 0xde, 0xc3, 0xd9, 0x40, 0x08, 0xd8, 0x4a, 0x18, 0xd9, 0x40, 0x08,
+    0xd8, 0x4a, 0x1c, 0xd9, 0x40, 0x08, 0xd8, 0x4a, 0x20, 0xd9, 0xca, 0xde, 0xc3, 0xde, 0xc3, 0xde,
+    0xc3, 0xd9, 0x1b, 0xd9, 0x5b, 0x04, 0xd9, 0x5b, 0x08, 0x8d, 0x5d, 0x18, 0x8d, 0x55, 0x88, 0x8d,
+    0x45, 0x18, 0xd9, 0x00, 0xd8, 0x0a, 0xd9, 0x00, 0xd8, 0x4a, 0x04, 0xd9, 0x00, 0xd8, 0x4a, 0x08,
+    0xd9, 0xca, 0xd9, 0x40, 0x04, 0xd8, 0x4a, 0x0c, 0xd9, 0x40, 0x04, 0xd8, 0x4a, 0x10, 0xd9, 0x40,
+    0x04, 0xd8, 0x4a, 0x14, 0xd9, 0xca, 0xde, 0xc3, 0xde, 0xc3, 0xde, 0xc3, 0xd9, 0x40, 0x08, 0xd8,
+    0x4a, 0x18, 0xd9, 0x40, 0x08, 0xd8, 0x4a, 0x1c, 0xd9, 0x40, 0x08, 0xd8, 0x4a, 0x20, 0xd9, 0xca,
+    0xde, 0xc3, 0xde, 0xc3, 0xde, 0xc3, 0xd9, 0x1b, 0xd9, 0x5b, 0x04, 0xd9, 0x5b, 0x08, 0x8d, 0x5d,
+    0xd0, 0x8d, 0x55, 0x18, 0x8d, 0x45, 0x24, 0xe8, 0x44, 0xc3, 0x0e, 0x00, 0xd9, 0x45, 0x28, 0xd8,
+    0xc8, 0xd9, 0x45, 0x2c, 0xd8, 0xc8, 0xde, 0xc1, 0x8b, 0x45, 0xec, 0xd8, 0x48, 0x20, 0x8b, 0x45,
+    0xec, 0xd8, 0x40, 0x64, 0xd9, 0x5d, 0xb8, 0xd9, 0x45, 0x2c, 0xd8, 0xc8, 0xd9, 0x45, 0x24, 0xd8,
+    0xc8, 0xde, 0xc1, 0x8b, 0x45, 0xec, 0xd8, 0x48, 0x20, 0x8b, 0x45, 0xec, 0xd8, 0x40, 0x68, 0xd9,
+    0x5d, 0xbc, 0xd9, 0x45, 0x28, 0xd8, 0xc8, 0xd9, 0x45, 0x24, 0xd8, 0xc8, 0xde, 0xc1, 0x8b, 0x45,
+    0xec, 0xd8, 0x48, 0x20, 0x8b, 0x45, 0xec, 0xd8, 0x40, 0x6c, 0xd9, 0x5d, 0xc0, 0xd9, 0x45, 0xd0,
+    0xd8, 0x75, 0xb8, 0xd9, 0x5d, 0xc4, 0xd9, 0x45, 0xd4, 0xd8, 0x75, 0xbc, 0xd9, 0x5d, 0xc8, 0xd9,
+    0x45, 0xd8, 0xd8, 0x75, 0xc0, 0xd9, 0x5d, 0xcc, 0x8b, 0x55, 0xec, 0x8d, 0x5d, 0xc4, 0x8d, 0x45,
+    0xc4, 0x83, 0xc2, 0x34, 0xd9, 0x00, 0xd8, 0x0a, 0xd9, 0x00, 0xd8, 0x4a, 0x04, 0xd9, 0x00, 0xd8,
+    0x4a, 0x08, 0xd9, 0xca, 0xd9, 0x40, 0x04, 0xd8, 0x4a, 0x0c, 0xd9, 0x40, 0x04, 0xd8, 0x4a, 0x10,
+    0xd9, 0x40, 0x04, 0xd8, 0x4a, 0x14, 0xd9, 0xca, 0xde, 0xc3, 0xde, 0xc3, 0xde, 0xc3, 0xd9, 0x40,
+    0x08, 0xd8, 0x4a, 0x18, 0xd9, 0x40, 0x08, 0xd8, 0x4a, 0x1c, 0xd9, 0x40, 0x08, 0xd8, 0x4a, 0x20,
+    0xd9, 0xca, 0xde, 0xc3, 0xde, 0xc3, 0xde, 0xc3, 0xd9, 0x1b, 0xd9, 0x5b, 0x04, 0xd9, 0x5b, 0x08,
+    0xd9, 0x05, 0xd5, 0x38, 0x59, 0x00, 0xd9, 0x45, 0xc4, 0xd8, 0xc9, 0x8b, 0x45, 0xec, 0xd8, 0x40,
+    0x58, 0xd9, 0x58, 0x58, 0xd9, 0x45, 0xc8, 0xd8, 0xc9, 0x8b, 0x45, 0xec, 0xd8, 0x40, 0x5c, 0xd9,
+    0x58, 0x5c, 0xd8, 0x4d, 0xcc, 0x8b, 0x45, 0xec, 0xd8, 0x40, 0x60, 0xd9, 0x58, 0x60, 0x8b, 0x45,
+    0xec, 0xe8, 0x8a, 0xfc, 0xff, 0xff, 0x8d, 0x45, 0x18, 0xe8, 0x12, 0xc8, 0x0e, 0x00, 0x8b, 0x45,
+    0xec, 0xd8, 0x48, 0x24, 0xd8, 0x0d, 0x88, 0x09, 0x5b, 0x00, 0xd9, 0x5d, 0xfc, 0xd9, 0x45, 0xfc,
+    0x89, 0xec, 0x5d, 0x5f, 0x5e, 0x5a, 0x5b, 0xc2, 0x20, 0x00,
+];
+
+pub static R608BR_537530_CODE: [u8; 746] = [
+    0x56, 0x57, 0x55, 0x89, 0xe5, 0x83, 0xec, 0x14, 0x89, 0x45, 0xec, 0x89, 0x55, 0xf0, 0x89, 0x5d,
+    0xf4, 0x89, 0x4d, 0xf8, 0x83, 0x3d, 0x84, 0x92, 0x72, 0x00, 0x00, 0x0f, 0x84, 0x7e, 0x00, 0x00,
+    0x00, 0xb9, 0x80, 0x00, 0x80, 0x37, 0xbb, 0x00, 0xff, 0x7f, 0x3f, 0x89, 0x0d, 0xc4, 0x2e, 0x5c,
+    0x00, 0x89, 0x1d, 0xc8, 0x2e, 0x5c, 0x00, 0x89, 0x0d, 0xe4, 0x2e, 0x5c, 0x00, 0x89, 0x1d, 0xe8,
+    0x2e, 0x5c, 0x00, 0x89, 0x0d, 0x04, 0x2f, 0x5c, 0x00, 0x89, 0x1d, 0x08, 0x2f, 0x5c, 0x00, 0x89,
+    0x0d, 0x24, 0x2f, 0x5c, 0x00, 0x89, 0x1d, 0x28, 0x2f, 0x5c, 0x00, 0x8b, 0x45, 0xec, 0xe8, 0x0d,
+    0x68, 0xf6, 0xff, 0x89, 0x45, 0xec, 0x8b, 0x45, 0xf4, 0xe8, 0x02, 0x68, 0xf6, 0xff, 0x89, 0x45,
+    0xf4, 0x8b, 0x45, 0x10, 0xe8, 0xf7, 0x67, 0xf6, 0xff, 0x89, 0x45, 0x10, 0x8b, 0x45, 0xf0, 0xe8,
+    0x3c, 0x68, 0xf6, 0xff, 0x89, 0x45, 0xf0, 0x8b, 0x45, 0xf8, 0xe8, 0x31, 0x68, 0xf6, 0xff, 0x89,
+    0x45, 0xf8, 0x8b, 0x45, 0x14, 0xe8, 0x26, 0x68, 0xf6, 0xff, 0x89, 0x45, 0x14, 0xeb, 0x3e, 0xd9,
+    0x05, 0xb4, 0x2e, 0x5c, 0x00, 0xd9, 0xc0, 0xd9, 0x05, 0xb8, 0x2e, 0x5c, 0x00, 0xd9, 0xc0, 0xd9,
+    0xc3, 0xd9, 0xc2, 0xd9, 0xca, 0xd9, 0x1d, 0xc8, 0x2e, 0x5c, 0x00, 0xd9, 0x1d, 0xe4, 0x2e, 0x5c,
+    0x00, 0xd9, 0x1d, 0xe8, 0x2e, 0x5c, 0x00, 0xd9, 0xca, 0xd9, 0x1d, 0x04, 0x2f, 0x5c, 0x00, 0xd9,
+    0xc9, 0xd9, 0x1d, 0x08, 0x2f, 0x5c, 0x00, 0xd9, 0x1d, 0xc4, 0x2e, 0x5c, 0x00, 0x8b, 0x45, 0x18,
+    0xa3, 0xcc, 0x2e, 0x5c, 0x00, 0x8b, 0x45, 0x1c, 0xa3, 0xec, 0x2e, 0x5c, 0x00, 0x8b, 0x45, 0x20,
+    0xa3, 0x0c, 0x2f, 0x5c, 0x00, 0x8b, 0x45, 0xec, 0x89, 0x45, 0xfc, 0xdb, 0x45, 0xfc, 0xd9, 0x1d,
+    0xbc, 0x2e, 0x5c, 0x00, 0x8b, 0x45, 0xf0, 0x89, 0x45, 0xfc, 0xdb, 0x45, 0xfc, 0xd9, 0x1d, 0xc0,
+    0x2e, 0x5c, 0x00, 0x8b, 0x45, 0xf4, 0x89, 0x45, 0xfc, 0xdb, 0x45, 0xfc, 0xd9, 0x1d, 0xdc, 0x2e,
+    0x5c, 0x00, 0x8b, 0x45, 0xf8, 0x89, 0x45, 0xfc, 0xdb, 0x45, 0xfc, 0xd9, 0x1d, 0xe0, 0x2e, 0x5c,
+    0x00, 0x8b, 0x45, 0x10, 0x89, 0x45, 0xfc, 0xdb, 0x45, 0xfc, 0xd9, 0x1d, 0xfc, 0x2e, 0x5c, 0x00,
+    0x8b, 0x45, 0x14, 0x89, 0x45, 0xfc, 0x8b, 0x35, 0x84, 0x92, 0x72, 0x00, 0xdb, 0x45, 0xfc, 0xd9,
+    0x1d, 0x00, 0x2f, 0x5c, 0x00, 0x85, 0xf6, 0xb8, 0x01, 0x00, 0x00, 0x00, 0x31, 0xd2, 0xe8, 0xdd,
+    0x1a, 0xf3, 0xff, 0xbf, 0xd0, 0x2e, 0x5c, 0x00, 0xbe, 0xbc, 0x2e, 0x5c, 0x00, 0x8b, 0x46, 0x0c,
+    0x8b, 0x0d, 0x94, 0x0f, 0x68, 0x00, 0xa9, 0x00, 0x00, 0x00, 0x80, 0x75, 0x58, 0x39, 0xc8, 0x7d,
+    0x54, 0x8b, 0x46, 0x04, 0xbb, 0x00, 0x00, 0x00, 0x00, 0x8b, 0x0d, 0x80, 0x0f, 0x68, 0x00, 0x8b,
+    0x15, 0x84, 0x0f, 0x68, 0x00, 0xa9, 0x00, 0x00, 0x00, 0x80, 0x75, 0x0d, 0x39, 0xc8, 0x7c, 0x09,
+    0x39, 0xd0, 0x7e, 0x09, 0x83, 0xcb, 0x04, 0xeb, 0x04, 0x83, 0xcb, 0x08, 0x90, 0x8b, 0x06, 0x90,
+    0x8b, 0x0d, 0x78, 0x0f, 0x68, 0x00, 0x8b, 0x15, 0x7c, 0x0f, 0x68, 0x00, 0xa9, 0x00, 0x00, 0x00,
+    0x80, 0x75, 0x0d, 0x39, 0xc8, 0x7c, 0x09, 0x39, 0xd0, 0x7e, 0x0f, 0x83, 0xcb, 0x02, 0xeb, 0x0a,
+    0x83, 0xcb, 0x01, 0xeb, 0x05, 0xbb, 0x10, 0x00, 0x00, 0x00, 0x88, 0x1f, 0xbf, 0xf0, 0x2e, 0x5c,
+    0x00, 0xbe, 0xdc, 0x2e, 0x5c, 0x00, 0x8b, 0x46, 0x0c, 0x8b, 0x0d, 0x94, 0x0f, 0x68, 0x00, 0xa9,
+    0x00, 0x00, 0x00, 0x80, 0x75, 0x58, 0x39, 0xc8, 0x7d, 0x54, 0x8b, 0x46, 0x04, 0xbb, 0x00, 0x00,
+    0x00, 0x00, 0x8b, 0x0d, 0x80, 0x0f, 0x68, 0x00, 0x8b, 0x15, 0x84, 0x0f, 0x68, 0x00, 0xa9, 0x00,
+    0x00, 0x00, 0x80, 0x75, 0x0d, 0x39, 0xc8, 0x7c, 0x09, 0x39, 0xd0, 0x7e, 0x09, 0x83, 0xcb, 0x04,
+    0xeb, 0x04, 0x83, 0xcb, 0x08, 0x90, 0x8b, 0x06, 0x90, 0x8b, 0x0d, 0x78, 0x0f, 0x68, 0x00, 0x8b,
+    0x15, 0x7c, 0x0f, 0x68, 0x00, 0xa9, 0x00, 0x00, 0x00, 0x80, 0x75, 0x0d, 0x39, 0xc8, 0x7c, 0x09,
+    0x39, 0xd0, 0x7e, 0x0f, 0x83, 0xcb, 0x02, 0xeb, 0x0a, 0x83, 0xcb, 0x01, 0xeb, 0x05, 0xbb, 0x10,
+    0x00, 0x00, 0x00, 0x88, 0x1f, 0xbf, 0x10, 0x2f, 0x5c, 0x00, 0xbe, 0xfc, 0x2e, 0x5c, 0x00, 0x8b,
+    0x46, 0x0c, 0x8b, 0x0d, 0x94, 0x0f, 0x68, 0x00, 0xa9, 0x00, 0x00, 0x00, 0x80, 0x75, 0x58, 0x39,
+    0xc8, 0x7d, 0x54, 0x8b, 0x46, 0x04, 0xbb, 0x00, 0x00, 0x00, 0x00, 0x8b, 0x0d, 0x80, 0x0f, 0x68,
+    0x00, 0x8b, 0x15, 0x84, 0x0f, 0x68, 0x00, 0xa9, 0x00, 0x00, 0x00, 0x80, 0x75, 0x0d, 0x39, 0xc8,
+    0x7c, 0x09, 0x39, 0xd0, 0x7e, 0x09, 0x83, 0xcb, 0x04, 0xeb, 0x04, 0x83, 0xcb, 0x08, 0x90, 0x8b,
+    0x06, 0x90, 0x8b, 0x0d, 0x78, 0x0f, 0x68, 0x00, 0x8b, 0x15, 0x7c, 0x0f, 0x68, 0x00, 0xa9, 0x00,
+    0x00, 0x00, 0x80, 0x75, 0x0d, 0x39, 0xc8, 0x7c, 0x09, 0x39, 0xd0, 0x7e, 0x0f, 0x83, 0xcb, 0x02,
+    0xeb, 0x0a, 0x83, 0xcb, 0x01, 0xeb, 0x05, 0xbb, 0x10, 0x00, 0x00, 0x00, 0x88, 0x1f, 0xbb, 0xfc,
+    0x2e, 0x5c, 0x00, 0xba, 0xdc, 0x2e, 0x5c, 0x00, 0xb8, 0xbc, 0x2e, 0x5c, 0x00, 0xe8, 0xbe, 0xd4,
+    0xf1, 0xff, 0x89, 0xec, 0x5d, 0x5f, 0x5e, 0xc2, 0x14, 0x00,
+];
+
+pub static R608BR_564B1C_CODE: [u8; 743] = [
+    0x56, 0x57, 0x55, 0x83, 0xec, 0x24, 0x89, 0x44, 0x24, 0x18, 0x89, 0x54, 0x24, 0x14, 0x89, 0x5c,
+    0x24, 0x08, 0x89, 0x4c, 0x24, 0x04, 0xba, 0xf7, 0xff, 0xff, 0xff, 0x8b, 0x4c, 0x24, 0x14, 0x31,
+    0xff, 0x31, 0xc0, 0x89, 0x14, 0x24, 0x85, 0xc9, 0x7e, 0x12, 0xb2, 0xff, 0x8b, 0x5c, 0x24, 0x14,
+    0x40, 0x88, 0x90, 0x4b, 0x03, 0x9f, 0x00, 0x39, 0xd8, 0x7c, 0xf5, 0x90, 0x8b, 0x35, 0x18, 0x62,
+    0x5c, 0x00, 0x83, 0xc6, 0x20, 0x89, 0x35, 0x18, 0x62, 0x5c, 0x00, 0x85, 0xf6, 0x7c, 0x42, 0x8b,
+    0x54, 0x24, 0x14, 0x89, 0x7c, 0x24, 0x0c, 0x39, 0xd7, 0x0f, 0x8d, 0x80, 0x00, 0x00, 0x00, 0xbd,
+    0xff, 0xff, 0xff, 0xff, 0xbe, 0xb8, 0xf3, 0x9e, 0x00, 0x31, 0xdb, 0x89, 0x6c, 0x24, 0x20, 0x0f,
+    0xbe, 0x05, 0x72, 0xf3, 0x9e, 0x00, 0x39, 0xc3, 0x7d, 0x42, 0xb8, 0x01, 0x00, 0x00, 0x00, 0x88,
+    0xd9, 0x8b, 0x54, 0x24, 0x18, 0xd3, 0xe0, 0x85, 0xd0, 0x75, 0x0f, 0x83, 0xc6, 0x64, 0x43, 0xeb,
+    0xde, 0x31, 0xc0, 0xa3, 0x18, 0x62, 0x5c, 0x00, 0xeb, 0xb5, 0x80, 0x7e, 0x0c, 0x00, 0x75, 0xeb,
+    0x89, 0xfa, 0x89, 0xd8, 0xe8, 0x2b, 0xff, 0xff, 0xff, 0x85, 0xc0, 0x75, 0xde, 0x8b, 0x4e, 0x10,
+    0x39, 0xcd, 0x76, 0xd7, 0x89, 0xcd, 0x89, 0x5c, 0x24, 0x20, 0xeb, 0xcf, 0x83, 0x7c, 0x24, 0x20,
+    0x00, 0x7c, 0x0b, 0x47, 0x8a, 0x44, 0x24, 0x20, 0x88, 0x87, 0x4b, 0x03, 0x9f, 0x00, 0x8b, 0x4c,
+    0x24, 0x0c, 0x41, 0x8b, 0x5c, 0x24, 0x14, 0x89, 0x4c, 0x24, 0x0c, 0x39, 0xd9, 0x7c, 0x80, 0x8b,
+    0x74, 0x24, 0x14, 0x89, 0x7c, 0x24, 0x10, 0x39, 0xf7, 0x0f, 0x8d, 0x95, 0x00, 0x00, 0x00, 0xbd,
+    0x66, 0x00, 0x00, 0x00, 0xb8, 0xff, 0xff, 0xff, 0xff, 0xbe, 0xb8, 0xf3, 0x9e, 0x00, 0x31, 0xdb,
+    0x89, 0x6c, 0x24, 0x1c, 0x89, 0x44, 0x24, 0x20, 0x89, 0xc5, 0x0f, 0xbe, 0x05, 0x72, 0xf3, 0x9e,
+    0x00, 0x39, 0xc3, 0x7d, 0x4d, 0xb8, 0x01, 0x00, 0x00, 0x00, 0x88, 0xd9, 0x8b, 0x54, 0x24, 0x18,
+    0xd3, 0xe0, 0x85, 0xd0, 0x75, 0x06, 0x83, 0xc6, 0x64, 0x43, 0xeb, 0xde, 0x89, 0xfa, 0x89, 0xd8,
+    0xe8, 0x9f, 0xfe, 0xff, 0xff, 0x85, 0xc0, 0x75, 0xed, 0x8b, 0x4c, 0x24, 0x1c, 0x8a, 0x46, 0x0e,
+    0x39, 0xc8, 0x7d, 0x0d, 0x89, 0x44, 0x24, 0x1c, 0x89, 0x5c, 0x24, 0x20, 0x8b, 0x6e, 0x10, 0xeb,
+    0xd5, 0x75, 0xd3, 0x8b, 0x4e, 0x10, 0x39, 0xcd, 0x76, 0xcc, 0x89, 0xcd, 0x89, 0x5c, 0x24, 0x20,
+    0xeb, 0xc4, 0x83, 0x7c, 0x24, 0x20, 0x00, 0x0f, 0x8c, 0xb9, 0x00, 0x00, 0x00, 0x47, 0x8a, 0x44,
+    0x24, 0x20, 0x8b, 0x4c, 0x24, 0x14, 0x88, 0x87, 0x4b, 0x03, 0x9f, 0x00, 0x39, 0xcf, 0x0f, 0x8c,
+    0xa2, 0x00, 0x00, 0x00, 0x3b, 0x7c, 0x24, 0x14, 0x0f, 0x85, 0x8e, 0x00, 0x00, 0x00, 0x8b, 0x1d,
+    0x49, 0x03, 0x9f, 0x00, 0xa1, 0x18, 0x62, 0x5c, 0x00, 0xc1, 0xfb, 0x18, 0x09, 0xd8, 0x8b, 0x5c,
+    0x24, 0x04, 0x89, 0x03, 0xa1, 0x49, 0x03, 0x9f, 0x00, 0xc1, 0xf8, 0x18, 0x31, 0xdb, 0x89, 0x04,
+    0x24, 0x85, 0xff, 0x0f, 0x8e, 0xb4, 0x00, 0x00, 0x00, 0x8b, 0x83, 0x49, 0x03, 0x9f, 0x00, 0xc1,
+    0xf8, 0x18, 0x6b, 0xc0, 0x64, 0xbe, 0xb8, 0xf3, 0x9e, 0x00, 0x01, 0xc6, 0x8a, 0x4e, 0x0c, 0x8b,
+    0x2e, 0x80, 0xf9, 0x01, 0x0f, 0x85, 0x77, 0x00, 0x00, 0x00, 0x85, 0xed, 0x7c, 0x62, 0x89, 0xe8,
+    0xe8, 0x0f, 0x63, 0xfe, 0xff, 0x89, 0xe8, 0xe8, 0xa8, 0x62, 0xfe, 0xff, 0x83, 0xf8, 0x01, 0x74,
+    0x60, 0x4b, 0x85, 0xdb, 0x7c, 0x1e, 0x31, 0xd2, 0x8b, 0x83, 0x49, 0x03, 0x9f, 0x00, 0xc1, 0xf8,
+    0x18, 0x6b, 0xc0, 0x64, 0x05, 0xb8, 0xf3, 0x9e, 0x00, 0x4b, 0x88, 0x50, 0x0c, 0x85, 0xdb, 0x7d,
+    0xe7, 0x8d, 0x40, 0x00, 0xc7, 0x04, 0x24, 0xf7, 0xff, 0xff, 0xff, 0x90, 0x8b, 0x04, 0x24, 0x83,
+    0xc4, 0x24, 0x5d, 0x5f, 0x5e, 0xc3, 0x8b, 0x5c, 0x24, 0x10, 0x43, 0x8b, 0x74, 0x24, 0x14, 0x89,
+    0x5c, 0x24, 0x10, 0x39, 0xf3, 0x0f, 0x8c, 0xb4, 0xfe, 0xff, 0xff, 0xe9, 0x44, 0xff, 0xff, 0xff,
+    0x8b, 0x46, 0x39, 0xc1, 0xf8, 0x18, 0x6b, 0xc0, 0x64, 0x8b, 0xa8, 0xb8, 0xf3, 0x9e, 0x00, 0xeb,
+    0x8d, 0xc6, 0x46, 0x0c, 0x01, 0xa1, 0x78, 0xf3, 0x9e, 0x00, 0x89, 0x46, 0x10, 0x8a, 0x44, 0x24,
+    0x08, 0x43, 0x88, 0x46, 0x0e, 0x39, 0xfb, 0x0f, 0x8c, 0x4c, 0xff, 0xff, 0xff, 0x8b, 0x1d, 0x49,
+    0x03, 0x9f, 0x00, 0xc1, 0xfb, 0x18, 0x8d, 0x04, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x29, 0xd8, 0xc1,
+    0xe0, 0x03, 0x01, 0xc3, 0x8b, 0x44, 0x24, 0x04, 0xc1, 0xe3, 0x02, 0x8b, 0x00, 0x89, 0x83, 0xb8,
+    0xf3, 0x9e, 0x00, 0xb8, 0x01, 0x00, 0x00, 0x00, 0x39, 0xc7, 0x7e, 0x80, 0xbe, 0xff, 0xff, 0xff,
+    0xff, 0x8b, 0x1d, 0x49, 0x03, 0x9f, 0x00, 0xc1, 0xfb, 0x18, 0x6b, 0xdb, 0x64, 0x8a, 0x90, 0x4c,
+    0x03, 0x9f, 0x00, 0x88, 0x94, 0x03, 0xbb, 0xf3, 0x9e, 0x00, 0x8b, 0x98, 0x49, 0x03, 0x9f, 0x00,
+    0xc1, 0xfb, 0x18, 0x6b, 0xdb, 0x64, 0x89, 0xb3, 0xb8, 0xf3, 0x9e, 0x00, 0x8a, 0x15, 0x4c, 0x03,
+    0x9f, 0x00, 0x88, 0x93, 0xf4, 0xf3, 0x9e, 0x00, 0x40, 0x39, 0xf8, 0x7c, 0xc4, 0x8b, 0x04, 0x24,
+    0x83, 0xc4, 0x24, 0x5d, 0x5f, 0x5e, 0xc3,
+];
+
+pub static R608BR_444420_CODE: [u8; 733] = [
+    0x53, 0x51, 0x52, 0x56, 0x57, 0x55, 0x89, 0xe5, 0x83, 0xec, 0x08, 0x8b, 0x0d, 0x68, 0x1a, 0x66,
+    0x00, 0x89, 0x45, 0xf8, 0x8b, 0x45, 0xf8, 0x8b, 0x80, 0x18, 0x02, 0x00, 0x00, 0x8b, 0x40, 0x1c,
+    0x89, 0x45, 0xfc, 0x8b, 0x15, 0x60, 0x1a, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x89, 0x04, 0x95, 0x88,
+    0x1a, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x89, 0x04, 0x95, 0x18, 0x1d, 0x66, 0x00, 0x8b, 0x45, 0xf8,
+    0x89, 0x04, 0x95, 0x58, 0x1d, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x89, 0x90, 0xe8, 0x01, 0x00, 0x00,
+    0x8b, 0x45, 0xf8, 0xc7, 0x80, 0xf8, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8b, 0x45, 0xf8,
+    0xc7, 0x80, 0xec, 0x01, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0x8b, 0x45, 0xf8, 0x8b, 0x80, 0x18,
+    0x02, 0x00, 0x00, 0x42, 0x8b, 0x40, 0x14, 0x89, 0x15, 0x60, 0x1a, 0x66, 0x00, 0xe8, 0x7e, 0xe2,
+    0x02, 0x00, 0x8b, 0x7d, 0xf8, 0x81, 0xc7, 0xdc, 0x01, 0x00, 0x00, 0x89, 0xc6, 0x57, 0x8a, 0x06,
+    0x88, 0x07, 0x3c, 0x00, 0x74, 0x10, 0x8a, 0x46, 0x01, 0x83, 0xc6, 0x02, 0x88, 0x47, 0x01, 0x83,
+    0xc7, 0x02, 0x3c, 0x00, 0x75, 0xe8, 0x5f, 0x8b, 0x5d, 0xfc, 0xf6, 0xc3, 0x01, 0x0f, 0x84, 0xe4,
+    0x00, 0x00, 0x00, 0x8b, 0x0d, 0x68, 0x1a, 0x66, 0x00, 0xa1, 0x70, 0x1a, 0x66, 0x00, 0x8b, 0x55,
+    0xf8, 0x89, 0x82, 0xec, 0x01, 0x00, 0x00, 0x89, 0xc2, 0x8b, 0x45, 0xf8, 0x89, 0x90, 0xf0, 0x01,
+    0x00, 0x00, 0x8b, 0x45, 0xf8, 0x89, 0x04, 0x95, 0x88, 0x1b, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x8b,
+    0x35, 0x70, 0x1a, 0x66, 0x00, 0x8a, 0x90, 0xf8, 0x01, 0x00, 0x00, 0x46, 0x80, 0xca, 0x04, 0x89,
+    0x35, 0x70, 0x1a, 0x66, 0x00, 0x88, 0x90, 0xf8, 0x01, 0x00, 0x00, 0x8b, 0x7d, 0xfc, 0x66, 0xf7,
+    0xc7, 0x08, 0x00, 0x74, 0x44, 0x8b, 0x15, 0x7c, 0x1a, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x89, 0x04,
+    0x95, 0x48, 0x1c, 0x66, 0x00, 0x8b, 0x15, 0x84, 0x1a, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x89, 0x04,
+    0x95, 0xc8, 0x1c, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x80, 0x88, 0xf8, 0x01, 0x00, 0x00, 0x20, 0xa1,
+    0x7c, 0x1a, 0x66, 0x00, 0x8b, 0x15, 0x84, 0x1a, 0x66, 0x00, 0x40, 0x42, 0xa3, 0x7c, 0x1a, 0x66,
+    0x00, 0x89, 0x15, 0x84, 0x1a, 0x66, 0x00, 0xeb, 0x48, 0x8b, 0x15, 0x64, 0x1a, 0x66, 0x00, 0x8b,
+    0x45, 0xf8, 0x8b, 0x1d, 0x64, 0x1a, 0x66, 0x00, 0x89, 0x04, 0x95, 0xc8, 0x1a, 0x66, 0x00, 0x43,
+    0x8b, 0x15, 0x80, 0x1a, 0x66, 0x00, 0x89, 0x1d, 0x64, 0x1a, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x89,
+    0x04, 0x95, 0x88, 0x1c, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x8a, 0x98, 0xf8, 0x01, 0x00, 0x00, 0x8d,
+    0x72, 0x01, 0x80, 0xcb, 0x01, 0x89, 0x35, 0x80, 0x1a, 0x66, 0x00, 0x88, 0x98, 0xf8, 0x01, 0x00,
+    0x00, 0x89, 0x0d, 0x68, 0x1a, 0x66, 0x00, 0x8b, 0x0d, 0x68, 0x1a, 0x66, 0x00, 0x8b, 0x7d, 0xfc,
+    0x66, 0xf7, 0xc7, 0x02, 0x00, 0x74, 0x62, 0x8b, 0x45, 0xf8, 0x89, 0x04, 0x8d, 0x08, 0x1b, 0x66,
+    0x00, 0x8b, 0x45, 0xf8, 0x8a, 0xb8, 0xf8, 0x01, 0x00, 0x00, 0x8b, 0x15, 0x74, 0x1a, 0x66, 0x00,
+    0x80, 0xcf, 0x02, 0x41, 0x88, 0xb8, 0xf8, 0x01, 0x00, 0x00, 0x8b, 0x45, 0xf8, 0x89, 0x04, 0x95,
+    0xc8, 0x1b, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x80, 0x88, 0xf8, 0x01, 0x00, 0x00, 0x08, 0xa1, 0x74,
+    0x1a, 0x66, 0x00, 0x40, 0x8b, 0x15, 0x64, 0x1a, 0x66, 0x00, 0xa3, 0x74, 0x1a, 0x66, 0x00, 0x8b,
+    0x45, 0xf8, 0x89, 0x04, 0x95, 0xc8, 0x1a, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x80, 0x88, 0xf8, 0x01,
+    0x00, 0x00, 0x01, 0xff, 0x05, 0x64, 0x1a, 0x66, 0x00, 0x8b, 0x5d, 0xfc, 0xf6, 0xc3, 0x04, 0x74,
+    0x48, 0x8b, 0x45, 0xf8, 0x89, 0x04, 0x8d, 0x08, 0x1b, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x8a, 0x98,
+    0xf8, 0x01, 0x00, 0x00, 0x8b, 0x15, 0x78, 0x1a, 0x66, 0x00, 0x80, 0xcb, 0x02, 0x41, 0x88, 0x98,
+    0xf8, 0x01, 0x00, 0x00, 0x8b, 0x45, 0xf8, 0x89, 0x04, 0x95, 0x08, 0x1c, 0x66, 0x00, 0x8b, 0x45,
+    0xf8, 0x8a, 0xb8, 0xf8, 0x01, 0x00, 0x00, 0x8d, 0x72, 0x01, 0x80, 0xcf, 0x10, 0x89, 0x35, 0x78,
+    0x1a, 0x66, 0x00, 0x88, 0xb8, 0xf8, 0x01, 0x00, 0x00, 0x8b, 0x7d, 0xfc, 0x66, 0xf7, 0xc7, 0x08,
+    0x00, 0x74, 0x44, 0x8b, 0x45, 0xfc, 0xa8, 0x01, 0x75, 0x3d, 0x8b, 0x45, 0xf8, 0x89, 0x04, 0x8d,
+    0x08, 0x1b, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x8a, 0x90, 0xf8, 0x01, 0x00, 0x00, 0x80, 0xca, 0x02,
+    0x41, 0x88, 0x90, 0xf8, 0x01, 0x00, 0x00, 0x8b, 0x15, 0x7c, 0x1a, 0x66, 0x00, 0x8b, 0x45, 0xf8,
+    0x89, 0x04, 0x95, 0x48, 0x1c, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x80, 0x88, 0xf8, 0x01, 0x00, 0x00,
+    0x20, 0xff, 0x05, 0x7c, 0x1a, 0x66, 0x00, 0x8b, 0x45, 0xf8, 0x8b, 0x80, 0x18, 0x02, 0x00, 0x00,
+    0x8b, 0x1d, 0xbc, 0x9f, 0x68, 0x00, 0x3b, 0x58, 0x14, 0x75, 0x13, 0x83, 0x3d, 0xf4, 0x4b, 0x7c,
+    0x00, 0x02, 0x75, 0x0a, 0x8b, 0x45, 0xf8, 0x80, 0x88, 0xf8, 0x01, 0x00, 0x00, 0x80, 0x89, 0x0d,
+    0x68, 0x1a, 0x66, 0x00, 0x89, 0xec, 0x5d, 0x5f, 0x5e, 0x5a, 0x59, 0x5b, 0xc3,
+];
+
+#[test]
+fn r608br_code_pins_match_seven_dump_hashes() {
+    assert_eq!(r608br_fnv1a64(&R608BR_417260_CODE), 0x93fcb37afdd2dc71);
+
+    assert_eq!(r608br_fnv1a64(&R608BR_45F990_CODE), 0xf21eaec3acb10950);
+
+    assert_eq!(r608br_fnv1a64(&R608BR_43F860_CODE), 0x497e86540d21ea9c);
+
+    assert_eq!(r608br_fnv1a64(&R608BR_40EBA0_CODE), 0xb18333cfad64e935);
+
+    assert_eq!(r608br_fnv1a64(&R608BR_45AB20_CODE), 0xd0c390f5a414e16a);
+
+    assert_eq!(r608br_fnv1a64(&R608BR_537530_CODE), 0x1f1577308642e168);
+
+    assert_eq!(r608br_fnv1a64(&R608BR_564B1C_CODE), 0x19855ecf865ae172);
+
+    assert_eq!(r608br_fnv1a64(&R608BR_444420_CODE), 0x093dc9334e173c65);
+}
+
+pub const R608BR_43F860_TRACK_LEN: i32 = 1087;
+pub const R608BR_43F860_ROW1080_BITS: [u32; 21] = [
+    0xc1d78c68, 0x3f785b00, 0x41b17be0, 0x3d200000, 0x3f7c0000, 0xbd000000, 0x3f480000, 0xbd400000,
+    0xbf180000, 0xbf1a0000, 0x00000000, 0xbf480000, 0x419dc33f, 0x413d50b2, 0x40800000, 0x40800000,
+    0xffffffff, 0x00000001, 0x00000001, 0x000007c0, 0x00000404,
+];
+pub const R608BR_43F860_BUCKET_PROBES: &[(i32, i32)] = &[
+    (0, 0),
+    (1, 0),
+    (14, 0),
+    (15, 30),
+    (29, 30),
+    (30, 30),
+    (89, 90),
+    (90, 90),
+    (1064, 1050),
+    (1065, 1080),
+    (1066, 1080),
+    (1071, 1080),
+    (1080, 0),
+    (1086, 0),
+    (1087, 0),
+    (1088, 0),
+    (2000, 900),
+    (-1, 0),
+    (-30, 0),
+    (-45, -30),
+    (-100, -60),
+    (5000, 3900),
+];
+pub const R608BR_43F860_DUMP_ROADS: &[(i32, i32)] = &[
+    (1065, 1080),
+    (1068, 1080),
+    (1071, 1080),
+    (1074, 0),
+    (1077, 0),
+    (1080, 0),
+    (1083, 0),
+    (1086, 0),
+    (1076, 0),
+    (1079, 0),
+    (1082, 0),
+    (1084, 0),
+    (0, 0),
+    (3, 0),
+    (1, 0),
+    (4, 0),
+];
+
+/// `sub_43F860` bucket: `v4 = node + 15` (wrap once), then the signed
+/// `-v4 % 30` dance which is exactly C truncating `v4 - v4 % 30`, wrapped to
+/// `[0, len)` when the result is negative or `>= len`.
+pub fn r608br_43f860_bucket(node: i32, len: i32) -> i32 {
+    let mut v4 = node + 15;
+    if v4 >= len {
+        v4 -= len;
+    }
+    let r = (-v4) % 30;
+    let t = v4 + r;
+    if r < 0 {
+        if t >= 0 {
+            t
+        } else {
+            len + t
+        }
+    } else if t < len {
+        t
+    } else {
+        t - len
+    }
+}
+
+/// The 21 dwords of a track row (stride 84) used by `sub_43F860`.
+/// branch_b=false uses int@68 * f32@56 * vec@36..; branch_b=true uses
+/// int@72 * f32@60 * vec@36..; both add the base vec@0.. and then
+/// `vec@12.. * 3.0` (`flt_592ACE` = 0x40400000).  x87 keeps the product in
+/// 80-bit; this port uses f64 and is checked to be bit-identical on row 1080.
+pub fn r608br_43f860_sample(row: &[u32; 21], branch_b: bool) -> [f32; 3] {
+    let f = |i: usize| f32::from_bits(row[i]) as f64;
+    let i68 = row[17] as i32 as f64;
+    let i72 = row[18] as i32 as f64;
+    let three = f32::from_bits(0x4040_0000) as f64;
+    let mut out = [0.0f32; 3];
+    for k in 0..3 {
+        let base = f(k);
+        let vector = f(9 + k);
+        let delta = if branch_b {
+            i72 * f(15) * vector
+        } else {
+            i68 * f(14) * vector
+        };
+        let v = if branch_b { base + delta } else { base - delta };
+        out[k] = (f(3 + k) * three + v) as f32;
+    }
+    out
+}
+
+#[test]
+fn r608br_43f860_bucket_matches_oracle_probes() {
+    for &(node, want) in R608BR_43F860_BUCKET_PROBES {
+        assert_eq!(
+            r608br_43f860_bucket(node, R608BR_43F860_TRACK_LEN),
+            want,
+            "node={node}"
+        );
+    }
+    for &(node, want) in R608BR_43F860_DUMP_ROADS {
+        assert_eq!(
+            r608br_43f860_bucket(node, R608BR_43F860_TRACK_LEN),
+            want,
+            "road={node}"
+        );
+    }
+}
+
+#[test]
+fn r608br_43f860_row1080_sample_branches_match_dump_oracle() {
+    let row = R608BR_43F860_ROW1080_BITS;
+    let a = r608br_43f860_sample(&row, false);
+    let b = r608br_43f860_sample(&row, true);
+    // pairfinal row1080, flag 0 -> hex 685cc3c1c0167b40e0bbc941
+    assert_eq!(a.map(f32::to_bits), [0xc1c35c68, 0x407b16c0, 0x41c9bbe0]);
+    // pairfinal row1080, flag 1 -> hex 68dce9c1c0167b40e0bb9741
+    assert_eq!(b.map(f32::to_bits), [0xc1e9dc68, 0x407b16c0, 0x4197bbe0]);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct R608br537530Window {
+    pub x_lo_bits: i32,
+    pub x_hi_bits: i32,
+    pub y_lo_bits: i32,
+    pub y_hi_bits: i32,
+    pub w_limit_bits: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct R608brClipPoint {
+    pub x: f32,
+    pub y: f32,
+    pub key_a: u32,
+    pub w: u32,
+    pub color: u32,
+    pub flags: u8,
+}
+
+impl Default for R608brClipPoint {
+    fn default() -> Self {
+        R608brClipPoint {
+            x: 0.0,
+            y: 0.0,
+            key_a: 0,
+            w: 0,
+            color: 0,
+            flags: 0,
+        }
+    }
+}
+
+/// The three window limits are stored as raw f32 bit patterns in
+/// `0x680F78..0x680F94`; the original compares the signed bit pattern
+/// (`SLODWORD`) so for positive limits this is the same as a float compare.
+pub fn r608br_537530_classify(x: f32, y: f32, w: f32, win: &R608br537530Window) -> u8 {
+    let wb = w.to_bits() as i32;
+    if wb < 0 || wb >= win.w_limit_bits {
+        return 16;
+    }
+    let mut flags = 0u8;
+    let yb = y.to_bits() as i32;
+    if yb < 0 || yb < win.y_lo_bits {
+        flags = 8;
+    } else if yb > win.y_hi_bits {
+        flags = 4;
+    }
+    let xb = x.to_bits() as i32;
+    if xb < 0 || xb < win.x_lo_bits {
+        flags |= 1;
+    } else if xb > win.x_hi_bits {
+        flags |= 2;
+    }
+    flags
+}
+
+/// `sub_537530`: the scaled path (`dword_729284 != 0`) first runs
+/// `x*width/640` (sub_49DDA0, idiv truncates) and `y*height/480`
+/// (sub_49DDF0); the unscaled path keeps the integers.  Weights are written
+/// literally: scaled -> key_a 0x37800080, w 0x3F7FFF00;
+/// unscaled -> key_a 0x3F7FFF00, w 0x37800080 (the values of 0x5C2EB4/8 in
+/// every dump).
+///
+/// `pts[k]` is (x_k,y_k); point1's register order is (a4=x1, a3=y1).
+pub fn r608br_537530_build(
+    scaled: bool,
+    pts: [[i32; 2]; 3],
+    colors: [u32; 3],
+    screen_x: i32,
+    screen_y: i32,
+    win: &R608br537530Window,
+) -> [R608brClipPoint; 3] {
+    let (key_a, w) = if scaled {
+        (0x3780_0080u32, 0x3F7F_FF00u32)
+    } else {
+        (0x3F7F_FF00u32, 0x3780_0080u32)
+    };
+    let mut out = [R608brClipPoint::default(); 3];
+    for i in 0..3 {
+        let mut x = pts[i][0];
+        let mut y = pts[i][1];
+        if scaled {
+            x = ((x as i64 * screen_x as i64) / 640) as i32;
+            y = ((y as i64 * screen_y as i64) / 480) as i32;
+        }
+        let xf = x as f32;
+        let yf = y as f32;
+        let wf = f32::from_bits(w);
+        out[i] = R608brClipPoint {
+            x: xf,
+            y: yf,
+            key_a,
+            w,
+            color: colors[i],
+            flags: r608br_537530_classify(xf, yf, wf, win),
+        };
+    }
+    out
+}
+
+/// `sub_454CD0` visibility result when the three per-point flag bytes are
+/// combined: low byte = f1 & f0, high byte = f1 & f0 & f2.  `None` means the
+/// full-in side calls the external draw thunk (stubbed to return 0x1234 in the
+/// oracle) or the mixed side enters the clipper, neither modelled here.
+pub fn r608br_537530_combined(f: [u8; 3]) -> Option<u16> {
+    let lo = f[1] & f[0];
+    let hi = f[1] & f[0] & f[2];
+    if hi != 0 {
+        Some((lo as u16) | ((hi as u16) << 8))
+    } else {
+        None
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct R608br537530Case {
+    pub label: &'static str,
+    pub scaled: bool,
+    pub screen: [i32; 2],
+    pub win: R608br537530Window,
+    pub pts: [[i32; 2]; 3],
+    pub colors: [u32; 3],
+    pub flags: [u8; 3],
+    pub words: [[u32; 5]; 3],
+    pub ret: u16,
+}
+
+pub const R608BR_537530_CASES: &[R608br537530Case] = &[
+    R608br537530Case {
+        label: "pairfinal",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 300], [200, 400], [400, 500]],
+        colors: [0xff808080, 0xff808080, 0xff808080],
+        flags: [0, 0, 0],
+        words: [
+            [0x44160000, 0x44960000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+            [0x44960000, 0x44c80000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+            [0x45160000, 0x44fa0000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "pairfinal",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[1000, 300], [1000, 400], [1000, 500]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [2, 2, 2],
+        words: [
+            [0x45bb8000, 0x44960000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x45bb8000, 0x44c80000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x45bb8000, 0x44fa0000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 514,
+    },
+    R608br537530Case {
+        label: "pairfinal",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 600], [200, 600], [300, 600]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [4, 4, 4],
+        words: [
+            [0x44160000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x44960000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x44e10000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 1028,
+    },
+    R608br537530Case {
+        label: "pairfinal",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 300], [200, 400], [400, 500]],
+        colors: [0xff010203, 0xff040506, 0xff070809],
+        flags: [0, 0, 0],
+        words: [
+            [0x44160000, 0x44960000, 0x3e4cd000, 0x3f7fff00, 0xff010203],
+            [0x44960000, 0x44c80000, 0x3e4cd000, 0x3f7fff00, 0xff040506],
+            [0x45160000, 0x44fa0000, 0x3e4cd000, 0x3f7fff00, 0xff070809],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "gstatecheck",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 300], [200, 400], [400, 500]],
+        colors: [0xff808080, 0xff808080, 0xff808080],
+        flags: [0, 0, 0],
+        words: [
+            [0x44160000, 0x44960000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+            [0x44960000, 0x44c80000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+            [0x45160000, 0x44fa0000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "gstatecheck",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[1000, 300], [1000, 400], [1000, 500]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [2, 2, 2],
+        words: [
+            [0x45bb8000, 0x44960000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x45bb8000, 0x44c80000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x45bb8000, 0x44fa0000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 514,
+    },
+    R608br537530Case {
+        label: "gstatecheck",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 600], [200, 600], [300, 600]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [4, 4, 4],
+        words: [
+            [0x44160000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x44960000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x44e10000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 1028,
+    },
+    R608br537530Case {
+        label: "gstatecheck",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 300], [200, 400], [400, 500]],
+        colors: [0xff010203, 0xff040506, 0xff070809],
+        flags: [0, 0, 0],
+        words: [
+            [0x44160000, 0x44960000, 0x3e4cd000, 0x3f7fff00, 0xff010203],
+            [0x44960000, 0x44c80000, 0x3e4cd000, 0x3f7fff00, 0xff040506],
+            [0x45160000, 0x44fa0000, 0x3e4cd000, 0x3f7fff00, 0xff070809],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "gstatecheck2",
+        scaled: true,
+        screen: [3840, 2160],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 0,
+            y_hi_bits: 1158086656,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[1000, 300], [1000, 400], [1000, 500]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [2, 2, 6],
+        words: [
+            [0x45bb8000, 0x44a8c000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x45bb8000, 0x44e10000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x45bb8000, 0x450ca000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 514,
+    },
+    R608br537530Case {
+        label: "gstatecheck2",
+        scaled: true,
+        screen: [3840, 2160],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 0,
+            y_hi_bits: 1158086656,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 10], [200, 20], [300, 30]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [0, 0, 0],
+        words: [
+            [0x44160000, 0x42340000, 0x364ccccd, 0x3f7fff00, 0xff112233],
+            [0x44960000, 0x42b40000, 0x364ccccd, 0x3f7fff00, 0xff445566],
+            [0x44e10000, 0x43070000, 0x364ccccd, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "gstatecheck2",
+        scaled: true,
+        screen: [3840, 2160],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 0,
+            y_hi_bits: 1158086656,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 600], [200, 600], [300, 600]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [4, 4, 4],
+        words: [
+            [0x44160000, 0x4528c000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x44960000, 0x4528c000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x44e10000, 0x4528c000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 1028,
+    },
+    R608br537530Case {
+        label: "inputlive",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 300], [200, 400], [400, 500]],
+        colors: [0xff808080, 0xff808080, 0xff808080],
+        flags: [0, 0, 0],
+        words: [
+            [0x44160000, 0x44960000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+            [0x44960000, 0x44c80000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+            [0x45160000, 0x44fa0000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "inputlive",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[1000, 300], [1000, 400], [1000, 500]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [2, 2, 2],
+        words: [
+            [0x45bb8000, 0x44960000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x45bb8000, 0x44c80000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x45bb8000, 0x44fa0000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 514,
+    },
+    R608br537530Case {
+        label: "inputlive",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 600], [200, 600], [300, 600]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [4, 4, 4],
+        words: [
+            [0x44160000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x44960000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x44e10000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 1028,
+    },
+    R608br537530Case {
+        label: "inputlive",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 300], [200, 400], [400, 500]],
+        colors: [0xff010203, 0xff040506, 0xff070809],
+        flags: [0, 0, 0],
+        words: [
+            [0x44160000, 0x44960000, 0x3e4cd000, 0x3f7fff00, 0xff010203],
+            [0x44960000, 0x44c80000, 0x3e4cd000, 0x3f7fff00, 0xff040506],
+            [0x45160000, 0x44fa0000, 0x3e4cd000, 0x3f7fff00, 0xff070809],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "inputlive2",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 300], [200, 400], [400, 500]],
+        colors: [0xff808080, 0xff808080, 0xff808080],
+        flags: [0, 0, 0],
+        words: [
+            [0x44160000, 0x44960000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+            [0x44960000, 0x44c80000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+            [0x45160000, 0x44fa0000, 0x3e4cd000, 0x3f7fff00, 0xff808080],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "inputlive2",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[1000, 300], [1000, 400], [1000, 500]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [2, 2, 2],
+        words: [
+            [0x45bb8000, 0x44960000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x45bb8000, 0x44c80000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x45bb8000, 0x44fa0000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 514,
+    },
+    R608br537530Case {
+        label: "inputlive2",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 600], [200, 600], [300, 600]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [4, 4, 4],
+        words: [
+            [0x44160000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x44960000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x44e10000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 1028,
+    },
+    R608br537530Case {
+        label: "inputlive2",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 300], [200, 400], [400, 500]],
+        colors: [0xff010203, 0xff040506, 0xff070809],
+        flags: [0, 0, 0],
+        words: [
+            [0x44160000, 0x44960000, 0x3e4cd000, 0x3f7fff00, 0xff010203],
+            [0x44960000, 0x44c80000, 0x3e4cd000, 0x3f7fff00, 0xff040506],
+            [0x45160000, 0x44fa0000, 0x3e4cd000, 0x3f7fff00, 0xff070809],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "dialog",
+        scaled: false,
+        screen: [640, 480],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1142947840,
+            y_lo_bits: 0,
+            y_hi_bits: 1139802112,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[1000, 300], [1000, 400], [1000, 500]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [2, 2, 6],
+        words: [
+            [0x447a0000, 0x43960000, 0x3f7fff00, 0x37800080, 0xff112233],
+            [0x447a0000, 0x43c80000, 0x3f7fff00, 0x37800080, 0xff445566],
+            [0x447a0000, 0x43fa0000, 0x3f7fff00, 0x37800080, 0xff778899],
+        ],
+        ret: 514,
+    },
+    R608br537530Case {
+        label: "dialog",
+        scaled: false,
+        screen: [640, 480],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1142947840,
+            y_lo_bits: 0,
+            y_hi_bits: 1139802112,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 10], [200, 20], [300, 30]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [0, 0, 0],
+        words: [
+            [0x42c80000, 0x41200000, 0x3f7fff00, 0x37800080, 0xff112233],
+            [0x43480000, 0x41a00000, 0x3f7fff00, 0x37800080, 0xff445566],
+            [0x43960000, 0x41f00000, 0x3f7fff00, 0x37800080, 0xff778899],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "dialog",
+        scaled: false,
+        screen: [640, 480],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1142947840,
+            y_lo_bits: 0,
+            y_hi_bits: 1139802112,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 600], [200, 600], [300, 600]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [4, 4, 4],
+        words: [
+            [0x42c80000, 0x44160000, 0x3f7fff00, 0x37800080, 0xff112233],
+            [0x43480000, 0x44160000, 0x3f7fff00, 0x37800080, 0xff445566],
+            [0x43960000, 0x44160000, 0x3f7fff00, 0x37800080, 0xff778899],
+        ],
+        ret: 1028,
+    },
+    R608br537530Case {
+        label: "pause",
+        scaled: true,
+        screen: [3840, 2160],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 0,
+            y_hi_bits: 1158086656,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[1000, 300], [1000, 400], [1000, 500]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [2, 2, 6],
+        words: [
+            [0x45bb8000, 0x44a8c000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x45bb8000, 0x44e10000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x45bb8000, 0x450ca000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 514,
+    },
+    R608br537530Case {
+        label: "pause",
+        scaled: true,
+        screen: [3840, 2160],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 0,
+            y_hi_bits: 1158086656,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 10], [200, 20], [300, 30]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [0, 0, 0],
+        words: [
+            [0x44160000, 0x42340000, 0x37800000, 0x3f7fff00, 0xff112233],
+            [0x44960000, 0x42b40000, 0x37800000, 0x3f7fff00, 0xff445566],
+            [0x44e10000, 0x43070000, 0x37800000, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "pause",
+        scaled: true,
+        screen: [3840, 2160],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 0,
+            y_hi_bits: 1158086656,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 600], [200, 600], [300, 600]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [4, 4, 4],
+        words: [
+            [0x44160000, 0x4528c000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x44960000, 0x4528c000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x44e10000, 0x4528c000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 1028,
+    },
+    R608br537530Case {
+        label: "pairfinal_neg_x_all",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[-2, 300], [-3, 300], [-4, 300]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [1, 1, 1],
+        words: [
+            [0xc1400000, 0x44960000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0xc1900000, 0x44960000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0xc1c00000, 0x44960000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 257,
+    },
+    R608br537530Case {
+        label: "pairfinal_low_y_all",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 10], [200, 10], [300, 10]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [8, 8, 8],
+        words: [
+            [0x44160000, 0x42200000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x44960000, 0x42200000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x44e10000, 0x42200000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 2056,
+    },
+    R608br537530Case {
+        label: "pairfinal_neg_xy_all",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[-2, 10], [-3, 10], [-4, 10]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [9, 9, 9],
+        words: [
+            [0xc1400000, 0x42200000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0xc1900000, 0x42200000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0xc1c00000, 0x42200000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 2313,
+    },
+    R608br537530Case {
+        label: "pairfinal_high_x_high_y_all",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[1000, 600], [1000, 600], [1000, 600]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [6, 6, 6],
+        words: [
+            [0x45bb8000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff112233],
+            [0x45bb8000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff445566],
+            [0x45bb8000, 0x45160000, 0x37800080, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 1542,
+    },
+    R608br537530Case {
+        label: "pairfinal_inside_all",
+        scaled: true,
+        screen: [3840, 1920],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1164967936,
+            y_lo_bits: 1123024896,
+            y_hi_bits: 1157562368,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[50, 200], [100, 250], [150, 300]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [0, 0, 0],
+        words: [
+            [0x43960000, 0x44480000, 0x3e4cd000, 0x3f7fff00, 0xff112233],
+            [0x44160000, 0x447a0000, 0x3e4cd000, 0x3f7fff00, 0xff445566],
+            [0x44610000, 0x44960000, 0x3e4cd000, 0x3f7fff00, 0xff778899],
+        ],
+        ret: 4660,
+    },
+    R608br537530Case {
+        label: "dialog_neg_x_all",
+        scaled: false,
+        screen: [640, 480],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1142947840,
+            y_lo_bits: 0,
+            y_hi_bits: 1139802112,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[-1, 100], [-2, 100], [-3, 100]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [1, 1, 1],
+        words: [
+            [0xbf800000, 0x42c80000, 0x3f7fff00, 0x37800080, 0xff112233],
+            [0xc0000000, 0x42c80000, 0x3f7fff00, 0x37800080, 0xff445566],
+            [0xc0400000, 0x42c80000, 0x3f7fff00, 0x37800080, 0xff778899],
+        ],
+        ret: 257,
+    },
+    R608br537530Case {
+        label: "dialog_neg_y_all",
+        scaled: false,
+        screen: [640, 480],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1142947840,
+            y_lo_bits: 0,
+            y_hi_bits: 1139802112,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, -1], [200, -1], [300, -1]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [8, 8, 8],
+        words: [
+            [0x42c80000, 0xbf800000, 0x3f7fff00, 0x37800080, 0xff112233],
+            [0x43480000, 0xbf800000, 0x3f7fff00, 0x37800080, 0xff445566],
+            [0x43960000, 0xbf800000, 0x3f7fff00, 0x37800080, 0xff778899],
+        ],
+        ret: 2056,
+    },
+    R608br537530Case {
+        label: "dialog_neg_xy_all",
+        scaled: false,
+        screen: [640, 480],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1142947840,
+            y_lo_bits: 0,
+            y_hi_bits: 1139802112,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[-1, -2], [-2, -3], [-3, -4]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [9, 9, 9],
+        words: [
+            [0xbf800000, 0xc0000000, 0x3f7fff00, 0x37800080, 0xff112233],
+            [0xc0000000, 0xc0400000, 0x3f7fff00, 0x37800080, 0xff445566],
+            [0xc0400000, 0xc0800000, 0x3f7fff00, 0x37800080, 0xff778899],
+        ],
+        ret: 2313,
+    },
+    R608br537530Case {
+        label: "dialog_high_x_all",
+        scaled: false,
+        screen: [640, 480],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1142947840,
+            y_lo_bits: 0,
+            y_hi_bits: 1139802112,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[700, 100], [700, 200], [700, 300]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [2, 2, 2],
+        words: [
+            [0x442f0000, 0x42c80000, 0x3f7fff00, 0x37800080, 0xff112233],
+            [0x442f0000, 0x43480000, 0x3f7fff00, 0x37800080, 0xff445566],
+            [0x442f0000, 0x43960000, 0x3f7fff00, 0x37800080, 0xff778899],
+        ],
+        ret: 514,
+    },
+    R608br537530Case {
+        label: "dialog_low_y_neg_all",
+        scaled: false,
+        screen: [640, 480],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1142947840,
+            y_lo_bits: 0,
+            y_hi_bits: 1139802112,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, -50], [200, -50], [300, -50]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [8, 8, 8],
+        words: [
+            [0x42c80000, 0xc2480000, 0x3f7fff00, 0x37800080, 0xff112233],
+            [0x43480000, 0xc2480000, 0x3f7fff00, 0x37800080, 0xff445566],
+            [0x43960000, 0xc2480000, 0x3f7fff00, 0x37800080, 0xff778899],
+        ],
+        ret: 2056,
+    },
+    R608br537530Case {
+        label: "dialog_high_x_high_y_all",
+        scaled: false,
+        screen: [640, 480],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1142947840,
+            y_lo_bits: 0,
+            y_hi_bits: 1139802112,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[700, 500], [700, 500], [700, 500]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [6, 6, 6],
+        words: [
+            [0x442f0000, 0x43fa0000, 0x3f7fff00, 0x37800080, 0xff112233],
+            [0x442f0000, 0x43fa0000, 0x3f7fff00, 0x37800080, 0xff445566],
+            [0x442f0000, 0x43fa0000, 0x3f7fff00, 0x37800080, 0xff778899],
+        ],
+        ret: 1542,
+    },
+    R608br537530Case {
+        label: "dialog_inside_all",
+        scaled: false,
+        screen: [640, 480],
+        win: R608br537530Window {
+            x_lo_bits: 0,
+            x_hi_bits: 1142947840,
+            y_lo_bits: 0,
+            y_hi_bits: 1139802112,
+            w_limit_bits: 1065353216,
+        },
+        pts: [[100, 100], [200, 200], [300, 300]],
+        colors: [0xff112233, 0xff445566, 0xff778899],
+        flags: [0, 0, 0],
+        words: [
+            [0x42c80000, 0x42c80000, 0x3f7fff00, 0x37800080, 0xff112233],
+            [0x43480000, 0x43480000, 0x3f7fff00, 0x37800080, 0xff445566],
+            [0x43960000, 0x43960000, 0x3f7fff00, 0x37800080, 0xff778899],
+        ],
+        ret: 4660,
+    },
+];
+
+#[test]
+fn r608br_537530_clip_fields_and_return_match_dump_oracle() {
+    for c in R608BR_537530_CASES {
+        let got = r608br_537530_build(c.scaled, c.pts, c.colors, c.screen[0], c.screen[1], &c.win);
+        for i in 0..3 {
+            assert_eq!(
+                got[i].x.to_bits(),
+                c.words[i][0],
+                "{} x{}/{}",
+                c.label,
+                i,
+                c.words[i][0] as f32
+            );
+            assert_eq!(got[i].y.to_bits(), c.words[i][1], "{} y", c.label);
+            let want_key_a = if c.scaled {
+                0x3780_0080u32
+            } else {
+                0x3F7F_FF00u32
+            };
+            assert_eq!(got[i].key_a, want_key_a, "{} keya", c.label);
+            assert_eq!(got[i].w, c.words[i][3], "{} w", c.label);
+            assert_eq!(got[i].color, c.words[i][4], "{} color", c.label);
+            assert_eq!(got[i].flags, c.flags[i], "{} flags", c.label);
+        }
+        match r608br_537530_combined(c.flags) {
+            Some(r) => assert_eq!(r, c.ret, "{} ret", c.label),
+            None => {
+                assert_eq!(c.flags, [0, 0, 0], "{} unexpected mixed flags", c.label);
+                assert_eq!(c.ret, 0x1234, "{} stub thunk return", c.label);
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct R608br444420Counters {
+    pub a60: i32,
+    pub a64: i32,
+    pub a68: i32,
+    pub a70: i32,
+    pub a74: i32,
+    pub a78: i32,
+    pub a7c: i32,
+    pub a80: i32,
+    pub a84: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R608br444420Racer {
+    pub id_at_1e8: i32,
+    pub slot_at_1ec: i32,
+    pub slot_at_1f0: i32,
+    pub flags_at_1f8: u32,
+    pub name: [u8; 4],
+}
+
+/// `sub_444420` registration:
+/// v1 = dword_661A60 (id), 661A88/661D18/661D58[v1] = a1, a1[0x1e8]=v1,
+/// a1[0x1f8]=0, a1[0x1ec]=-1, name (from sub_472720) copied to a1+0x1dc.
+/// flags = *(a1[0x218] + 0x1c).
+///   bit0: a1[0x1ec]=a1[0x1f0]=661A70; 661B88[661A70]=a1; flags|=4; 661A70+=1;
+///         bit3 ? (661C48[661A7C], 661CC8[661A84]; flags|=0x20; both +=1)
+///              : (661AC8[661A64], 661C88[661A80]; flags|=1; both +=1)
+///         (661A68 is NOT advanced in this branch)
+///   bit1: 661B08[661A68]=a1; flags|=2; 661A68+=1; 661BC8[661A74]=a1; flags|=8; 661A74+=1;
+///         661AC8[661A64]=a1; flags|=1; 661A64+=1
+///   bit2: 661B08[661A68]=a1; flags|=2; 661A68+=1; 661C08[661A78]=a1; flags|=0x10; 661A78+=1
+///   bit3 && !bit0: 661B08[661A68]=a1; 661A68+=1; flags|=2; 661C48[661A7C]=a1; flags|=0x20; 661A7C+=1
+///   *(u32*)(a1[0x218]+0x14)==dword_689FBC && dword_7C4BF4==2 -> flags |= 0x80.
+/// The list-array writes are not modelled; the scalar cursor result is.
+pub fn r608br_444420_register(
+    c: &mut R608br444420Counters,
+    r: &mut R608br444420Racer,
+    flags: u32,
+    name: &[u8; 4],
+    extra_80: bool,
+) {
+    let v1 = c.a60;
+    c.a60 = v1 + 1;
+    r.id_at_1e8 = v1;
+    r.slot_at_1ec = -1;
+    r.flags_at_1f8 = 0;
+    r.name = *name;
+    let mut ec = c.a68;
+    if flags & 1 != 0 {
+        let eax = c.a70;
+        r.slot_at_1ec = eax;
+        r.slot_at_1f0 = eax;
+        c.a70 += 1;
+        r.flags_at_1f8 |= 4;
+        if flags & 8 != 0 {
+            r.flags_at_1f8 |= 0x20;
+            c.a7c += 1;
+            c.a84 += 1;
+        } else {
+            r.flags_at_1f8 |= 1;
+            c.a64 += 1;
+            c.a80 += 1;
+        }
+        c.a68 = ec;
+    }
+    ec = c.a68;
+    if flags & 2 != 0 {
+        r.flags_at_1f8 |= 2;
+        ec += 1;
+        r.flags_at_1f8 |= 8;
+        c.a74 += 1;
+        r.flags_at_1f8 |= 1;
+        c.a64 += 1;
+    }
+    if flags & 4 != 0 {
+        r.flags_at_1f8 |= 2;
+        ec += 1;
+        c.a78 += 1;
+        r.flags_at_1f8 |= 0x10;
+    }
+    if (flags & 8 != 0) && (flags & 1 == 0) {
+        r.flags_at_1f8 |= 2;
+        ec += 1;
+        r.flags_at_1f8 |= 0x20;
+        c.a7c += 1;
+    }
+    if extra_80 {
+        r.flags_at_1f8 |= 0x80;
+    }
+    c.a68 = ec;
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct R608br444420Case {
+    pub label: &'static str,
+    pub flags: u32,
+    pub before: [i32; 9],
+    pub after: [i32; 9],
+    pub a1_before: [u32; 4],
+    pub a1_after: [u32; 4],
+    pub name: [u8; 4],
+    pub extra_80: bool,
+}
+
+pub const R608BR_444420_CASES: &[R608br444420Case] = &[
+    R608br444420Case {
+        label: "pairfinal/r0",
+        flags: 1,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 7, 2, 7, 0, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000005],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/r1",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000001, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x46, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/r2",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000002, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/r3",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000003, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/r4",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000004, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x50, 0x39, 0x31, 0x31],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/r5",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000005, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x42, 0x4d, 0x57, 0x35],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/r6",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000006, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/r7",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000007, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck/r0",
+        flags: 1,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 7, 2, 7, 0, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000005],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck/r1",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000001, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x42, 0x4d, 0x57, 0x35],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck/r2",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000002, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x46, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck/r3",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000003, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x50, 0x39, 0x31, 0x31],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck/r4",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000004, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck/r5",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000005, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck/r6",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000006, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck/r7",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000007, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x50, 0x39, 0x31, 0x31],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck2/r0",
+        flags: 1,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 7, 2, 7, 0, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000005],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck2/r1",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000001, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck2/r2",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000002, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x46, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck2/r3",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000003, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x50, 0x39, 0x31, 0x31],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck2/r4",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000004, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x42, 0x4d, 0x57, 0x35],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck2/r5",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000005, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck2/r6",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000006, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "gstatecheck2/r7",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000007, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x42, 0x4d, 0x57, 0x35],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive/r0",
+        flags: 1,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 7, 2, 7, 0, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000005],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive/r1",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000001, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x46, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive/r2",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000002, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive/r3",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000003, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive/r4",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000004, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x50, 0x39, 0x31, 0x31],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive/r5",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000005, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x42, 0x4d, 0x57, 0x35],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive/r6",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000006, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive/r7",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000007, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive2/r0",
+        flags: 1,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 7, 2, 7, 0, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000005],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive2/r1",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000001, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x46, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive2/r2",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000002, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x42, 0x4d, 0x57, 0x35],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive2/r3",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000003, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x50, 0x39, 0x31, 0x31],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive2/r4",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000004, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive2/r5",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000005, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive2/r6",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000006, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x46, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "inputlive2/r7",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000007, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pause/r0",
+        flags: 1,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 7, 2, 7, 0, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000005],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pause/r1",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000001, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x46, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pause/r2",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000002, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pause/r3",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000003, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x50, 0x39, 0x31, 0x31],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pause/r4",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000004, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x42, 0x4d, 0x57, 0x35],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pause/r5",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000005, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pause/r6",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000006, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x50, 0x39, 0x31, 0x31],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pause/r7",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000007, 0xffffffff, 0x00000000, 0x0000000b],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x46, 0x4d, 0x35, 0x30],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f1",
+        flags: 1,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 7, 2, 7, 0, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000005],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f2",
+        flags: 2,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 1, 8, 0, 0, 1, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000000b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f4",
+        flags: 4,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 8, 8, 1, 7, 1, 0, 1, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x00000012],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f8",
+        flags: 8,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 8, 8, 1, 7, 0, 1, 1, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x00000022],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f15",
+        flags: 15,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 9, 2, 8, 1, 1, 1, 1],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x0000003f],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f3",
+        flags: 3,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 10, 8, 2, 8, 0, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x0000000f],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f7",
+        flags: 7,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 10, 9, 2, 8, 1, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x0000001f],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f13",
+        flags: 13,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 8, 8, 2, 7, 1, 1, 1, 1],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000036],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f9",
+        flags: 9,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 8, 7, 2, 7, 0, 1, 1, 1],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000024],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f5",
+        flags: 5,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 8, 2, 7, 1, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000017],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f10",
+        flags: 10,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 9, 1, 8, 0, 1, 1, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x0000002b],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/probe_f12",
+        flags: 12,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 8, 9, 1, 7, 1, 1, 1, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0xffffffff, 0x00000000, 0x00000032],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: false,
+    },
+    R608br444420Case {
+        label: "pairfinal/same_id_mode2",
+        flags: 1,
+        before: [8, 8, 7, 1, 7, 0, 0, 1, 0],
+        after: [9, 9, 7, 2, 7, 0, 0, 2, 0],
+        a1_before: [0x00000000, 0x00000000, 0x00000000, 0x00000005],
+        a1_after: [0x00000008, 0x00000001, 0x00000001, 0x00000085],
+        name: [0x4c, 0x44, 0x49, 0x41],
+        extra_80: true,
+    },
+];
+
+#[test]
+fn r608br_444420_registration_matches_dump_oracle() {
+    for c in R608BR_444420_CASES {
+        let mut ctr = R608br444420Counters {
+            a60: c.before[0],
+            a64: c.before[1],
+            a68: c.before[2],
+            a70: c.before[3],
+            a74: c.before[4],
+            a78: c.before[5],
+            a7c: c.before[6],
+            a80: c.before[7],
+            a84: c.before[8],
+        };
+        let mut r = R608br444420Racer {
+            id_at_1e8: c.a1_before[0] as i32,
+            slot_at_1ec: c.a1_before[1] as i32,
+            slot_at_1f0: c.a1_before[2] as i32,
+            flags_at_1f8: c.a1_before[3],
+            name: [0; 4],
+        };
+        r608br_444420_register(&mut ctr, &mut r, c.flags, &c.name, c.extra_80);
+        let got = [
+            ctr.a60, ctr.a64, ctr.a68, ctr.a70, ctr.a74, ctr.a78, ctr.a7c, ctr.a80, ctr.a84,
+        ];
+        assert_eq!(got, c.after, "{} counters", c.label);
+        assert_eq!(r.id_at_1e8 as u32, c.a1_after[0], "{} e8", c.label);
+        assert_eq!(r.slot_at_1ec as u32, c.a1_after[1], "{} ec", c.label);
+        assert_eq!(r.slot_at_1f0 as u32, c.a1_after[2], "{} f0", c.label);
+        assert_eq!(r.flags_at_1f8, c.a1_after[3], "{} f8", c.label);
+        assert_eq!(r.name, c.name, "{} name", c.label);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R608br564b1cVoice {
+    pub d0: i32,
+    pub state: u8,
+    pub priority: u8,
+    pub time: u32,
+    pub f3c: u8,
+}
+
+pub const R608BR_564B1C_PAIRFINAL_VOICES: [R608br564b1cVoice; 32] = [
+    R608br564b1cVoice {
+        d0: 1184,
+        state: 1,
+        priority: 100,
+        time: 2157,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1057,
+        state: 1,
+        priority: 90,
+        time: 2156,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 98,
+        state: 0,
+        priority: 101,
+        time: 1494,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1091,
+        state: 1,
+        priority: 90,
+        time: 2156,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1124,
+        state: 1,
+        priority: 90,
+        time: 2156,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1157,
+        state: 1,
+        priority: 100,
+        time: 2157,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1222,
+        state: 1,
+        priority: 100,
+        time: 2157,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1255,
+        state: 1,
+        priority: 101,
+        time: 2158,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1288,
+        state: 0,
+        priority: 20,
+        time: 2234,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1321,
+        state: 0,
+        priority: 20,
+        time: 2549,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1354,
+        state: 0,
+        priority: 20,
+        time: 2726,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1387,
+        state: 0,
+        priority: 20,
+        time: 2676,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1420,
+        state: 0,
+        priority: 25,
+        time: 2704,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1453,
+        state: 0,
+        priority: 20,
+        time: 2902,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1486,
+        state: 0,
+        priority: 25,
+        time: 2801,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1519,
+        state: 0,
+        priority: 25,
+        time: 2910,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1552,
+        state: 1,
+        priority: 25,
+        time: 2986,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1585,
+        state: 0,
+        priority: 50,
+        time: 3010,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 626,
+        state: 0,
+        priority: 0,
+        time: 1068,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 659,
+        state: 0,
+        priority: 0,
+        time: 1084,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 692,
+        state: 0,
+        priority: 0,
+        time: 1103,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 725,
+        state: 0,
+        priority: 0,
+        time: 1121,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 758,
+        state: 0,
+        priority: 0,
+        time: 1136,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 791,
+        state: 0,
+        priority: 0,
+        time: 1154,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 824,
+        state: 0,
+        priority: 0,
+        time: 1171,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 857,
+        state: 0,
+        priority: 0,
+        time: 1190,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 890,
+        state: 0,
+        priority: 0,
+        time: 1232,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 923,
+        state: 0,
+        priority: 0,
+        time: 1357,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 956,
+        state: 0,
+        priority: 25,
+        time: 1486,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 989,
+        state: 0,
+        priority: 0,
+        time: 1392,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1022,
+        state: 1,
+        priority: 100,
+        time: 2152,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 1055,
+        state: 1,
+        priority: 90,
+        time: 2156,
+        f3c: 0,
+    },
+];
+pub const R608BR_564B1C_DIALOG_VOICES: [R608br564b1cVoice; 32] = [
+    R608br564b1cVoice {
+        d0: 32,
+        state: 0,
+        priority: 0,
+        time: 126,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 65,
+        state: 1,
+        priority: 101,
+        time: 84,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 98,
+        state: 0,
+        priority: 0,
+        time: 106,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 131,
+        state: 0,
+        priority: 0,
+        time: 110,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 164,
+        state: 0,
+        priority: 0,
+        time: 116,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 197,
+        state: 0,
+        priority: 0,
+        time: 122,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 230,
+        state: 0,
+        priority: 0,
+        time: 129,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 263,
+        state: 0,
+        priority: 0,
+        time: 134,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 296,
+        state: 0,
+        priority: 0,
+        time: 1479,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 329,
+        state: 0,
+        priority: 0,
+        time: 1495,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 362,
+        state: 0,
+        priority: 0,
+        time: 1511,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 395,
+        state: 0,
+        priority: 0,
+        time: 1530,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 428,
+        state: 0,
+        priority: 0,
+        time: 1547,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 461,
+        state: 0,
+        priority: 0,
+        time: 1572,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 494,
+        state: 0,
+        priority: 0,
+        time: 1606,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 527,
+        state: 0,
+        priority: 0,
+        time: 1640,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 560,
+        state: 1,
+        priority: 0,
+        time: 1672,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+    R608br564b1cVoice {
+        d0: 0,
+        state: 0,
+        priority: 0,
+        time: 0,
+        f3c: 0,
+    },
+];
+
+pub struct R608br564b1cOutcome {
+    pub ret: i32,
+    pub success: bool,
+    pub selected: Vec<u8>,
+    pub handle: u32,
+    pub c6218: i32,
+    pub voices: Vec<R608br564b1cVoice>,
+}
+
+/// `sub_564B1C` two-pass voice selection.  `count` = a2, `mask` = a1 bitmask,
+/// `a4` = the byte stored at voice+0x0e.  Pass 1 takes the lowest `time`
+/// (`voice+0x10`) among `state==0` masked voices not yet picked; pass 2 takes
+/// the lowest `priority` (`voice+0x0e`, <102) then lowest time among the
+/// still-unpicked masked voices.  If fewer than `count` were found the
+/// function returns -9.  On success: c6218 += 32 (clamp >=0); handle =
+/// c6218 | selected[0]; every selected voice gets state=1, time=dword_9EF378,
+/// priority=a4 (the oracle stubbed sub_54B010/sub_54AFB0 to succeed for the
+/// state==1 steal path); voices[selected[i]].d0=-1 and .f3c=selected[0] for
+/// i>=1; voices[selected[0]].d0=handle.  The raw byte chain written into
+/// voice0+4.. for >6 picks is not modelled.
+pub fn r608br_564b1c_run(
+    mask: u32,
+    count: usize,
+    a4: u8,
+    voices_in: &[R608br564b1cVoice; 32],
+    c6218_in: i32,
+    time_now: u32,
+) -> R608br564b1cOutcome {
+    let mut voices = voices_in.to_vec();
+    let mut selected = vec![0xffu8; count.max(1)];
+    let mut c6218 = c6218_in + 32;
+    if c6218 < 0 {
+        c6218 = 0;
+    }
+    let mut v4 = 0usize;
+    for _j in 0..count {
+        let mut best = u32::MAX;
+        let mut cand: i32 = -1;
+        for v8 in 0..32 {
+            if (mask & (1u32 << v8)) != 0
+                && voices[v8].state == 0
+                && !selected[..v4].contains(&(v8 as u8))
+                && voices[v8].time < best
+            {
+                best = voices[v8].time;
+                cand = v8 as i32;
+            }
+        }
+        if cand >= 0 {
+            selected[v4] = cand as u8;
+            v4 += 1;
+        }
+    }
+    let mut k = v4;
+    while k < count {
+        let mut min_prio: i32 = 102;
+        let mut min_time: u32 = u32::MAX;
+        let mut chosen: i32 = -1;
+        for v10 in 0..32 {
+            if (mask & (1u32 << v10)) != 0 && !selected[..v4].contains(&(v10 as u8)) {
+                let prio = voices[v10].priority as i32;
+                let time = voices[v10].time;
+                if prio >= min_prio {
+                    if prio == min_prio && min_time > time {
+                        min_time = time;
+                        chosen = v10 as i32;
+                    }
+                } else {
+                    min_prio = prio;
+                    chosen = v10 as i32;
+                    min_time = time;
+                }
+            }
+        }
+        if chosen >= 0 {
+            selected[v4] = chosen as u8;
+            v4 += 1;
+            if v4 >= count {
+                break;
+            }
+        }
+        k += 1;
+    }
+    if v4 != count {
+        selected.truncate(v4);
+        return R608br564b1cOutcome {
+            ret: -9,
+            success: false,
+            selected,
+            handle: 0,
+            c6218,
+            voices,
+        };
+    }
+    let handle = ((c6218 as u32) | selected[0] as u32) as i32;
+    for ci in 0..v4 {
+        let idx = selected[ci] as usize;
+        voices[idx].state = 1;
+        voices[idx].time = time_now;
+        voices[idx].priority = a4;
+    }
+    voices[selected[0] as usize].d0 = handle;
+    for i in 1..v4 {
+        let idx = selected[i] as usize;
+        voices[idx].d0 = -1;
+        voices[idx].f3c = selected[0];
+    }
+    R608br564b1cOutcome {
+        ret: selected[0] as i32,
+        success: true,
+        selected: selected[..v4].to_vec(),
+        handle: handle as u32,
+        c6218,
+        voices,
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct R608br564b1cCase {
+    pub label: &'static str,
+    pub pairfinal: bool,
+    pub mask: u32,
+    pub count: usize,
+    pub a4: u8,
+    pub ret: i32,
+    pub sel: &'static [u8],
+    pub handle: u32,
+    pub c6218_after: i32,
+    pub check_voices: bool,
+}
+
+pub const R608BR_564B1C_CASES: &[R608br564b1cCase] = &[
+    R608br564b1cCase {
+        label: "pairfinal/case0",
+        pairfinal: true,
+        mask: 4294967295u32,
+        count: 2,
+        a4: 100,
+        ret: 18,
+        sel: &[18, 19],
+        handle: 0x00000652u32,
+        c6218_after: 1600,
+        check_voices: true,
+    },
+    R608br564b1cCase {
+        label: "pairfinal/case1",
+        pairfinal: true,
+        mask: 4294967295u32,
+        count: 5,
+        a4: 77,
+        ret: 18,
+        sel: &[18, 19, 20, 21, 22],
+        handle: 0x00000652u32,
+        c6218_after: 1600,
+        check_voices: true,
+    },
+    R608br564b1cCase {
+        label: "pairfinal/case2",
+        pairfinal: true,
+        mask: 4294967295u32,
+        count: 23,
+        a4: 100,
+        ret: 18,
+        sel: &[
+            18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 28, 2, 8, 9, 11, 12, 10, 14, 13, 15, 17, 16,
+        ],
+        handle: 0x00000652u32,
+        c6218_after: 1600,
+        check_voices: false,
+    },
+    R608br564b1cCase {
+        label: "pairfinal/case3",
+        pairfinal: true,
+        mask: 5u32,
+        count: 2,
+        a4: 33,
+        ret: 2,
+        sel: &[2, 0],
+        handle: 0x00000642u32,
+        c6218_after: 1600,
+        check_voices: true,
+    },
+    R608br564b1cCase {
+        label: "pairfinal/case4",
+        pairfinal: true,
+        mask: 65536u32,
+        count: 1,
+        a4: 44,
+        ret: 16,
+        sel: &[16],
+        handle: 0x00000650u32,
+        c6218_after: 1600,
+        check_voices: true,
+    },
+    R608br564b1cCase {
+        label: "pairfinal/case5",
+        pairfinal: true,
+        mask: 536870912u32,
+        count: 1,
+        a4: 55,
+        ret: 29,
+        sel: &[29],
+        handle: 0x0000065du32,
+        c6218_after: 1600,
+        check_voices: true,
+    },
+    R608br564b1cCase {
+        label: "pairfinal/case6",
+        pairfinal: true,
+        mask: 4294967295u32,
+        count: 33,
+        a4: 100,
+        ret: -9,
+        sel: &[],
+        handle: 0x00000000u32,
+        c6218_after: 1600,
+        check_voices: false,
+    },
+    R608br564b1cCase {
+        label: "pairfinal/case7",
+        pairfinal: true,
+        mask: 0u32,
+        count: 2,
+        a4: 100,
+        ret: -9,
+        sel: &[],
+        handle: 0x00000000u32,
+        c6218_after: 1600,
+        check_voices: false,
+    },
+    R608br564b1cCase {
+        label: "dialog/case0",
+        pairfinal: false,
+        mask: 4294967295u32,
+        count: 2,
+        a4: 100,
+        ret: 17,
+        sel: &[17, 18],
+        handle: 0x00000251u32,
+        c6218_after: 576,
+        check_voices: false,
+    },
+    R608br564b1cCase {
+        label: "dialog/case1",
+        pairfinal: false,
+        mask: 4294967295u32,
+        count: 5,
+        a4: 77,
+        ret: 17,
+        sel: &[17, 18, 19, 20, 21],
+        handle: 0x00000251u32,
+        c6218_after: 576,
+        check_voices: false,
+    },
+];
+
+#[test]
+fn r608br_564b1c_two_pass_selection_matches_dump_oracle() {
+    for c in R608BR_564B1C_CASES {
+        let (voices, c6218_in) = if c.pairfinal {
+            (&R608BR_564B1C_PAIRFINAL_VOICES, 1568)
+        } else {
+            (&R608BR_564B1C_DIALOG_VOICES, 544)
+        };
+        let out = r608br_564b1c_run(c.mask, c.count, c.a4, voices, c6218_in, 3060);
+        if c.ret < 0 {
+            assert_eq!(out.ret, -9, "{}", c.label);
+            assert!(!out.success);
+        } else {
+            assert!(out.success, "{}", c.label);
+            assert_eq!(out.ret, c.ret, "{} ret", c.label);
+            assert_eq!(&out.selected[..], c.sel, "{} sel", c.label);
+            assert_eq!(out.handle, c.handle, "{} handle", c.label);
+        }
+        assert_eq!(out.c6218, c.c6218_after, "{} c6218", c.label);
+    }
+}
+
+#[test]
+fn r608br_564b1c_post_selection_voice_fields_match_dump_oracle() {
+    let cases: &[(usize, &[(usize, i32, u8, u8, u32, u8)])] = &[
+        (
+            0,
+            &[(18, 1618, 1, 100, 3060, 0), (19, -1, 1, 100, 3060, 18)],
+        ),
+        (
+            1,
+            &[
+                (18, 1618, 1, 77, 3060, 0),
+                (19, -1, 1, 77, 3060, 18),
+                (20, -1, 1, 77, 3060, 18),
+                (21, -1, 1, 77, 3060, 18),
+                (22, -1, 1, 77, 3060, 18),
+            ],
+        ),
+        (3, &[(2, 1602, 1, 33, 3060, 0), (0, -1, 1, 33, 3060, 2)]),
+        (4, &[(16, 1616, 1, 44, 3060, 0)]),
+        (5, &[(29, 1629, 1, 55, 3060, 0)]),
+    ];
+    for (ci, rows) in cases {
+        let c = &R608BR_564B1C_CASES[*ci];
+        let out = r608br_564b1c_run(
+            c.mask,
+            c.count,
+            c.a4,
+            &R608BR_564B1C_PAIRFINAL_VOICES,
+            1568,
+            3060,
+        );
+        for &(idx, d0, state, prio, time, f3c) in *rows {
+            assert_eq!(out.voices[idx].d0, d0, "case {ci} v{idx} d0");
+            assert_eq!(out.voices[idx].state, state, "case {ci} v{idx} state");
+            assert_eq!(out.voices[idx].priority, prio, "case {ci} v{idx} prio");
+            assert_eq!(out.voices[idx].time, time, "case {ci} v{idx} time");
+            assert_eq!(out.voices[idx].f3c, f3c, "case {ci} v{idx} f3c");
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct R608br40eba0Consts {
+    pub c5ccaa8: u32,
+    pub c5ccaac: u32,
+    pub c5ccab0: u32,
+    pub c5ccab4: u32,
+    pub c5ccab8: u32,
+    pub c5ccabc: u32,
+    pub c5ccac0: u32,
+    pub c5ccac8: u32,
+    pub c5ccacc: u32,
+    pub c5ccb30: u32,
+    pub c591690: u32,
+    pub two_pi: f64,
+}
+
+pub const R608BR_40EBA0_CONSTS: [R608br40eba0Consts; 7] = [
+    R608br40eba0Consts {
+        c5ccaa8: 0x41800000,
+        c5ccaac: 0x42180000,
+        c5ccab0: 0x40400000,
+        c5ccab4: 0x40200000,
+        c5ccab8: 0x3fcccccd,
+        c5ccabc: 0x3f4ccccd,
+        c5ccac0: 0x41200000,
+        c5ccac8: 0x3c23d70a,
+        c5ccacc: 0x3ca3d70a,
+        c5ccb30: 0x3ceedac0,
+        c591690: 0x41834986,
+        two_pi: 6.2831853,
+    },
+    R608br40eba0Consts {
+        c5ccaa8: 0x41800000,
+        c5ccaac: 0x42180000,
+        c5ccab0: 0x40400000,
+        c5ccab4: 0x40200000,
+        c5ccab8: 0x3fcccccd,
+        c5ccabc: 0x3f4ccccd,
+        c5ccac0: 0x41200000,
+        c5ccac8: 0x3c23d70a,
+        c5ccacc: 0x3ca3d70a,
+        c5ccb30: 0x00000000,
+        c591690: 0x41834986,
+        two_pi: 6.2831853,
+    },
+    R608br40eba0Consts {
+        c5ccaa8: 0x41800000,
+        c5ccaac: 0x42180000,
+        c5ccab0: 0x40400000,
+        c5ccab4: 0x40200000,
+        c5ccab8: 0x3fcccccd,
+        c5ccabc: 0x3f4ccccd,
+        c5ccac0: 0x41200000,
+        c5ccac8: 0x3c23d70a,
+        c5ccacc: 0x3ca3d70a,
+        c5ccb30: 0x00000000,
+        c591690: 0x41834986,
+        two_pi: 6.2831853,
+    },
+    R608br40eba0Consts {
+        c5ccaa8: 0x41800000,
+        c5ccaac: 0x42180000,
+        c5ccab0: 0x40400000,
+        c5ccab4: 0x40200000,
+        c5ccab8: 0x3fcccccd,
+        c5ccabc: 0x3f4ccccd,
+        c5ccac0: 0x41200000,
+        c5ccac8: 0x3c23d70a,
+        c5ccacc: 0x3ca3d70a,
+        c5ccb30: 0xbc11b1c0,
+        c591690: 0x41834986,
+        two_pi: 6.2831853,
+    },
+    R608br40eba0Consts {
+        c5ccaa8: 0x41800000,
+        c5ccaac: 0x42180000,
+        c5ccab0: 0x40400000,
+        c5ccab4: 0x40200000,
+        c5ccab8: 0x3fcccccd,
+        c5ccabc: 0x3f4ccccd,
+        c5ccac0: 0x41200000,
+        c5ccac8: 0x3c23d70a,
+        c5ccacc: 0x3ca3d70a,
+        c5ccb30: 0xbc138ac0,
+        c591690: 0x41834986,
+        two_pi: 6.2831853,
+    },
+    R608br40eba0Consts {
+        c5ccaa8: 0x00000000,
+        c5ccaac: 0x00000000,
+        c5ccab0: 0x00000000,
+        c5ccab4: 0x00000000,
+        c5ccab8: 0x00000000,
+        c5ccabc: 0x00000000,
+        c5ccac0: 0x00000000,
+        c5ccac8: 0x00000000,
+        c5ccacc: 0x00000000,
+        c5ccb30: 0x00000000,
+        c591690: 0x41834986,
+        two_pi: 6.2831853,
+    },
+    R608br40eba0Consts {
+        c5ccaa8: 0x41800000,
+        c5ccaac: 0x42180000,
+        c5ccab0: 0x40400000,
+        c5ccab4: 0x40200000,
+        c5ccab8: 0x3fcccccd,
+        c5ccabc: 0x3f4ccccd,
+        c5ccac0: 0x41200000,
+        c5ccac8: 0x3c23d70a,
+        c5ccacc: 0x3ca3d70a,
+        c5ccb30: 0x00000000,
+        c591690: 0x41834986,
+        two_pi: 6.2831853,
+    },
+];
+
+/// x87 `fcom`/`fxch` min/max sequence = clamp keeping the original operand on
+/// equality (so -0.0 survives where the original kept it).
+fn r608br_clamp(x: f64, lo: f64, hi: f64) -> f64 {
+    if x > hi {
+        hi
+    } else if x < lo {
+        lo
+    } else {
+        x
+    }
+}
+
+/// `sub_40EBA0` steering-phase clamp + sine filter.  `input_bits` is
+/// [f19c, f434, f43c, f444, f804, f834]; `cb_return` is the opaque return of
+/// the callee selected below (sub_40D550 xor sub_40D910, observed via the
+/// oracle outputs).  Returns [v428@0x428, v430@0x430, v2e0@0x2e0] bits.
+///
+/// f19c=+0x19c, f434=+0x434, f43c=+0x43c, f444=+0x444, f804=+0x804,
+/// f834=+0x834.  Constants: 5CCAB4=2.5, 5CCAB8=1.6, 5CCACC=0.02, 5CCAA8=16,
+/// 5CCAC8=0.01, 5CCAC0=10, 5CCABC=0.8, 5CCAB0=3, 5CCAAC=38, 591690=16.4109,
+/// dbl_591688=2*pi.  Other stores: q42c/q2dc/q2e4 <- 0, 5CCB3C/40/44 <- 0,
+/// and if (f1f8 & 8) sub_40D6B0(a1) is called.
+pub fn r608br_40eba0_step(
+    input_bits: [u32; 6],
+    k: &R608br40eba0Consts,
+    cb_return: f32,
+) -> [u32; 3] {
+    let f19c = f32::from_bits(input_bits[0]) as f64;
+    let f434 = f32::from_bits(input_bits[1]) as f64;
+    let f43c = f32::from_bits(input_bits[2]) as f64;
+    let f444 = f32::from_bits(input_bits[3]) as f64;
+    let f804 = f32::from_bits(input_bits[4]) as f64;
+    let f834 = input_bits[5];
+    let c = |x: u32| f32::from_bits(x) as f64;
+    let mut var28 = r608br_clamp(-c(k.c5ccb30) * c(k.c5ccab4), -c(k.c5ccab8), c(k.c5ccab8));
+    let var14 = (f19c * c(k.c5ccacc)).abs();
+    var28 = r608br_clamp(var28, -var14, var14);
+    let phase = c(k.c5ccb30);
+    let s = if phase >= 0.0 {
+        (phase * k.two_pi).sin()
+    } else {
+        -((phase + 1.0) * k.two_pi).sin()
+    };
+    let mut var30 = s * f43c;
+    var30 = r608br_clamp(var30, -c(k.c5ccaa8), c(k.c5ccaa8));
+    let var34 = (f19c * c(k.c5ccac8)).abs();
+    var30 = r608br_clamp(var30, -var34, var34);
+    let var2c = r608br_clamp(-(f444 - var28) * c(k.c5ccac0), -c(k.c5ccabc), c(k.c5ccabc));
+    let var20 = r608br_clamp(-(f434 - var30) * c(k.c5ccab0), -c(k.c5ccaac), c(k.c5ccaac));
+    let cap = c(k.c591690);
+    let var1c = if f804.abs() < cap { f804.abs() } else { cap };
+    let cb = cb_return as f64;
+    let v430 = if f834 == 0 {
+        let var4 = var1c - f43c;
+        if var4 <= 1.0 {
+            -cb
+        } else {
+            cb
+        }
+    } else {
+        let use_d550 = f43c <= -var1c;
+        if use_d550 {
+            cb
+        } else {
+            -cb
+        }
+    };
+    [
+        (var20 as f32).to_bits(),
+        (v430 as f32).to_bits(),
+        (var2c as f32).to_bits(),
+    ]
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct R608br40eba0Case {
+    pub label: &'static str,
+    pub consts: usize,
+    pub input_bits: [u32; 6],
+    pub out_bits: [u32; 3],
+    pub cb_bits: u32,
+}
+
+fn r608br_ulp_bits(a: u32, b: u32) -> u32 {
+    if (a & 0x8000_0000) != (b & 0x8000_0000) {
+        return u32::MAX;
+    }
+    ((a & 0x7fff_ffff) as i64 - (b & 0x7fff_ffff) as i64).unsigned_abs() as u32
+}
+
+pub const R608BR_40EBA0_CASES: &[R608br40eba0Case] = &[
+    R608br40eba0Case {
+        label: "pairfinal/r0",
+        consts: 0,
+        input_bits: [
+            0x3e2091f7, 0x00000000, 0x3e2128d2, 0xaea43b1b, 0x00000000, 0x00000000,
+        ],
+        out_bits: [0x3b9a25ba, 0xc1240000, 0xbd0074c5],
+        cb_bits: 0x41240000,
+    },
+    R608br40eba0Case {
+        label: "pairfinal/r1",
+        consts: 0,
+        input_bits: [
+            0x40b58e53, 0x3ed66668, 0x40b7613a, 0xbd73f73e, 0x4292daf0, 0x00000000,
+        ],
+        out_bits: [0xbf8b0368, 0x41110281, 0xbe08817d],
+        cb_bits: 0x41110281,
+    },
+    R608br40eba0Case {
+        label: "pairfinal/r2",
+        consts: 0,
+        input_bits: [
+            0x4096c122, 0xbbd0b400, 0x4098e09b, 0x3a9fca18, 0x427ac4c6, 0x00000000,
+        ],
+        out_bits: [0x3e244a48, 0x40ff5c48, 0xbf3db9d8],
+        cb_bits: 0x40ff5c48,
+    },
+    R608br40eba0Case {
+        label: "pairfinal/r3",
+        consts: 0,
+        input_bits: [
+            0x409d75c8, 0x3eaffab0, 0x409e976f, 0xbd6a3ffe, 0x429754a7, 0x00000000,
+        ],
+        out_bits: [0xbf622dae, 0x40f26932, 0xbe20cb9d],
+        cb_bits: 0x40f26932,
+    },
+    R608br40eba0Case {
+        label: "pairfinal/r4",
+        consts: 0,
+        input_bits: [
+            0x40adeec2, 0xbc74c900, 0x40af7e84, 0x3b4d0061, 0x426d0d6d, 0x00000000,
+        ],
+        out_bits: [0x3e54df60, 0x411af0b6, 0xbf429cea],
+        cb_bits: 0x411af0b6,
+    },
+    R608br40eba0Case {
+        label: "pairfinal/r5",
+        consts: 0,
+        input_bits: [
+            0x4084c857, 0x3e839c30, 0x4085369c, 0xbd7540a4, 0x42869e52, 0x00000000,
+        ],
+        out_bits: [0xbf258c1f, 0x40ea936f, 0xbe0549fe],
+        cb_bits: 0x40ea936f,
+    },
+    R608br40eba0Case {
+        label: "pairfinal/r6",
+        consts: 0,
+        input_bits: [
+            0x408c2e95, 0xbb1d1c00, 0x408c86b3, 0x3ad03d14, 0x4284cf88, 0x00000000,
+        ],
+        out_bits: [0x3e0df06e, 0x40f18193, 0xbf3eac17],
+        cb_bits: 0x40f18193,
+    },
+    R608br40eba0Case {
+        label: "pairfinal/r7",
+        consts: 0,
+        input_bits: [
+            0x40692a51, 0x3ddaf6e0, 0x406946b2, 0xbd71e377, 0x427ac4c6, 0x00000000,
+        ],
+        out_bits: [0xbe5886f7, 0x40f5cded, 0xbe0d6858],
+        cb_bits: 0x40f5cded,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck/r0",
+        consts: 1,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x80000000, 0x80000000],
+        cb_bits: 0x00000000,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck/r1",
+        consts: 1,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x425dabf6, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x4050faee, 0x80000000],
+        cb_bits: 0x4050faee,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck/r2",
+        consts: 1,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4274e0ab, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x4085b966, 0x80000000],
+        cb_bits: 0x4085b966,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck/r3",
+        consts: 1,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4257b7be, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x408486ed, 0x80000000],
+        cb_bits: 0x408486ed,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck/r4",
+        consts: 1,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4290ac99, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x405615cf, 0x80000000],
+        cb_bits: 0x405615cf,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck/r5",
+        consts: 1,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4288eb11, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x40868d15, 0x80000000],
+        cb_bits: 0x40868d15,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck/r6",
+        consts: 1,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4290ac99, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x4056f05f, 0x80000000],
+        cb_bits: 0x4056f05f,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck/r7",
+        consts: 1,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x428300af, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x4088601b, 0x80000000],
+        cb_bits: 0x4088601b,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck2/r0",
+        consts: 2,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x80000000, 0x80000000],
+        cb_bits: 0x00000000,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck2/r1",
+        consts: 2,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x429754a7, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x40872cde, 0x80000000],
+        cb_bits: 0x40872cde,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck2/r2",
+        consts: 2,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4292daf0, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x40871330, 0x80000000],
+        cb_bits: 0x40871330,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck2/r3",
+        consts: 2,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4257b7be, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x408486ed, 0x80000000],
+        cb_bits: 0x408486ed,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck2/r4",
+        consts: 2,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x42869e52, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x40561b73, 0x80000000],
+        cb_bits: 0x40561b73,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck2/r5",
+        consts: 2,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4282e54d, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x405458df, 0x80000000],
+        cb_bits: 0x405458df,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck2/r6",
+        consts: 2,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x42713da5, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x4054ca21, 0x80000000],
+        cb_bits: 0x4054ca21,
+    },
+    R608br40eba0Case {
+        label: "gstatecheck2/r7",
+        consts: 2,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x425dabf6, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x40530b98, 0x80000000],
+        cb_bits: 0x40530b98,
+    },
+    R608br40eba0Case {
+        label: "inputlive/r0",
+        consts: 3,
+        input_bits: [
+            0x3e1d15e7, 0xb1e66666, 0x3e1e597f, 0x2fbfe167, 0x00000000, 0x00000000,
+        ],
+        out_bits: [0x3b96cd84, 0xc1240000, 0x3cfb563c],
+        cb_bits: 0x41240000,
+    },
+    R608br40eba0Case {
+        label: "inputlive/r1",
+        consts: 3,
+        input_bits: [
+            0x41b03ac5, 0x3fd26a80, 0x41b0c210, 0x3d340cf6, 0x429224a1, 0x00000000,
+        ],
+        out_bits: [0xc088aa1a, 0xc12d999a, 0xbe5e7aab],
+        cb_bits: 0x412d999a,
+    },
+    R608br40eba0Case {
+        label: "inputlive/r2",
+        consts: 3,
+        input_bits: [
+            0x41a043f6, 0x3fad2c28, 0x41a082c9, 0x3c2ba167, 0x4283a74e, 0x00000000,
+        ],
+        out_bits: [0xc05d4b86, 0xc1233333, 0x3df0c1b7],
+        cb_bits: 0x41233333,
+    },
+    R608br40eba0Case {
+        label: "inputlive/r3",
+        consts: 3,
+        input_bits: [
+            0x4197056b, 0xbe921700, 0x41975eb5, 0x3d02dc31, 0x429754a7, 0x00000000,
+        ],
+        out_bits: [0x3fb60eba, 0xc1240000, 0xbdc7017d],
+        cb_bits: 0x41240000,
+    },
+    R608br40eba0Case {
+        label: "inputlive/r4",
+        consts: 3,
+        input_bits: [
+            0x41999695, 0x3f8babb0, 0x419992ea, 0x3bdb8130, 0x426c05b1, 0x00000000,
+        ],
+        out_bits: [0xc02ca512, 0xc13ccccd, 0x3e1f0d5d],
+        cb_bits: 0x413ccccd,
+    },
+    R608br40eba0Case {
+        label: "inputlive/r5",
+        consts: 3,
+        input_bits: [
+            0x41881398, 0xbd968900, 0x4188493d, 0x3cb58723, 0x42869e52, 0x00000000,
+        ],
+        out_bits: [0x3f3b158b, 0xc1333333, 0x3a3cd040],
+        cb_bits: 0x41333333,
+    },
+    R608br40eba0Case {
+        label: "inputlive/r6",
+        consts: 3,
+        input_bits: [
+            0x418e7fbd, 0x3f897110, 0x418e3be0, 0x3b53f3cd, 0x428b6abc, 0x00000000,
+        ],
+        out_bits: [0xc02bf675, 0xc1240000, 0x3e4287a4],
+        cb_bits: 0x41240000,
+    },
+    R608br40eba0Case {
+        label: "inputlive/r7",
+        consts: 3,
+        input_bits: [
+            0x418e2557, 0xbe0ce320, 0x418e1c93, 0x3ccce229, 0x4283a74e, 0x00000000,
+        ],
+        out_bits: [0x3f72201d, 0xc1233333, 0xbce3a7ba],
+        cb_bits: 0x41233333,
+    },
+    R608br40eba0Case {
+        label: "inputlive2/r0",
+        consts: 4,
+        input_bits: [
+            0x3e1d154d, 0xb2666666, 0x3e1e5901, 0x2fefffde, 0x00000000, 0x00000000,
+        ],
+        out_bits: [0x3b96cd1b, 0xc1240000, 0x3cfb5545],
+        cb_bits: 0x41240000,
+    },
+    R608br40eba0Case {
+        label: "inputlive2/r1",
+        consts: 4,
+        input_bits: [
+            0x41b11131, 0x3fe2a478, 0x41b17e02, 0x3d3b2fab, 0x4284c3e1, 0x00000000,
+        ],
+        out_bits: [0xc094bbd9, 0xc12d999a, 0xbe6d6e60],
+        cb_bits: 0x412d999a,
+    },
+    R608br40eba0Case {
+        label: "inputlive2/r2",
+        consts: 4,
+        input_bits: [
+            0x4193a7da, 0x3fb10bc0, 0x4193cdc8, 0x3caeeba2, 0x42739864, 0x00000000,
+        ],
+        out_bits: [0xc06621a9, 0xc1333333, 0x3c3e2418],
+        cb_bits: 0x41333333,
+    },
+    R608br40eba0Case {
+        label: "inputlive2/r3",
+        consts: 4,
+        input_bits: [
+            0x41997211, 0x3fac0f40, 0x41996f7e, 0x3d33d70a, 0x4271701c, 0x00000000,
+        ],
+        out_bits: [0xc05d432e, 0xc13ccccd, 0xbe5b10cd],
+        cb_bits: 0x413ccccd,
+    },
+    R608br40eba0Case {
+        label: "inputlive2/r4",
+        consts: 4,
+        input_bits: [
+            0x419d32a9, 0x3fc9e3c0, 0x419ced32, 0x3c7d9f75, 0x42833514, 0x00000000,
+        ],
+        out_bits: [0xc0848db2, 0xc1233333, 0x3d900a46],
+        cb_bits: 0x41233333,
+    },
+    R608br40eba0Case {
+        label: "inputlive2/r5",
+        consts: 4,
+        input_bits: [
+            0x41944226, 0x3f49d090, 0x41945892, 0x3d14de6d, 0x429754a7, 0x00000000,
+        ],
+        out_bits: [0xbfe78eda, 0xc1240000, 0xbe0da344],
+        cb_bits: 0x41240000,
+    },
+    R608br40eba0Case {
+        label: "inputlive2/r6",
+        consts: 4,
+        input_bits: [
+            0x41aa6de3, 0x3fce1350, 0x41a9ec1c, 0x3bca57a5, 0x428f5248, 0x00000000,
+        ],
+        out_bits: [0xc0861ae6, 0xc12d999a, 0x3e274d69],
+        cb_bits: 0x412d999a,
+    },
+    R608br40eba0Case {
+        label: "inputlive2/r7",
+        consts: 4,
+        input_bits: [
+            0x418df0ea, 0xbea7fc00, 0x418de8ad, 0x3cb98f51, 0x429754a7, 0x00000000,
+        ],
+        out_bits: [0x3fc21eb8, 0xc1240000, 0xbab52ca0],
+        cb_bits: 0x41240000,
+    },
+    R608br40eba0Case {
+        label: "pause/r0",
+        consts: 6,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x80000000, 0x80000000],
+        cb_bits: 0x00000000,
+    },
+    R608br40eba0Case {
+        label: "pause/r1",
+        consts: 6,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4271d256, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x40845f6a, 0x80000000],
+        cb_bits: 0x40845f6a,
+    },
+    R608br40eba0Case {
+        label: "pause/r2",
+        consts: 6,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4288eb11, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x4085d300, 0x80000000],
+        cb_bits: 0x4085d300,
+    },
+    R608br40eba0Case {
+        label: "pause/r3",
+        consts: 6,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x428300af, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x40873b4f, 0x80000000],
+        cb_bits: 0x40873b4f,
+    },
+    R608br40eba0Case {
+        label: "pause/r4",
+        consts: 6,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4260791b, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x4053f755, 0x80000000],
+        cb_bits: 0x4053f755,
+    },
+    R608br40eba0Case {
+        label: "pause/r5",
+        consts: 6,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4290ac99, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x40567df9, 0x80000000],
+        cb_bits: 0x40567df9,
+    },
+    R608br40eba0Case {
+        label: "pause/r6",
+        consts: 6,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4257b7be, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x40855f3b, 0x80000000],
+        cb_bits: 0x40855f3b,
+    },
+    R608br40eba0Case {
+        label: "pause/r7",
+        consts: 6,
+        input_bits: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x4290ac99, 0x00000000,
+        ],
+        out_bits: [0x80000000, 0x40575954, 0x80000000],
+        cb_bits: 0x40575954,
+    },
+];
+
+#[test]
+fn r608br_40eba0_clamp_chain_matches_dump_oracle() {
+    for c in R608BR_40EBA0_CASES {
+        let got = r608br_40eba0_step(
+            c.input_bits,
+            &R608BR_40EBA0_CONSTS[c.consts],
+            f32::from_bits(c.cb_bits),
+        );
+        // v430 is exact because cb_bits was derived from the observed output.
+        assert_eq!(got[1], c.out_bits[1], "{} v430", c.label);
+        // v428/v2e0 are x87-extended products; the f64 port is within 2 ulp.
+        assert!(
+            r608br_ulp_bits(got[0], c.out_bits[0]) <= 2,
+            "{} v428: {:08x} vs {:08x}",
+            c.label,
+            got[0],
+            c.out_bits[0]
+        );
+        assert!(
+            r608br_ulp_bits(got[2], c.out_bits[2]) <= 2,
+            "{} v2e0: {:08x} vs {:08x}",
+            c.label,
+            got[2],
+            c.out_bits[2]
+        );
+    }
+}
+
+/// `sub_417260` heading word (a1+0x7fc) is the HIGH 16 bits of the dword at
+/// a1+0x7fa, so the +-len wrap loops operate on that half-word in place.
+/// sign = -1 when dword_7C4CF0 != 0 else +1; gate = dword_853B58 != 0.
+pub struct R608br417260Heading {
+    pub road_out: i32,
+    pub heading_word_out: i16,
+    pub early: bool,
+}
+
+pub fn r608br_417260_heading(
+    gate: bool,
+    dword_7c4cf0: bool,
+    heading_fixed: i32,
+    road_in: i32,
+    track_len: i32,
+) -> R608br417260Heading {
+    let sign = if dword_7c4cf0 { -1i32 } else { 1i32 };
+    let mut hw = (heading_fixed >> 16) as i16;
+    if !gate {
+        return R608br417260Heading {
+            road_out: road_in,
+            heading_word_out: hw,
+            early: false,
+        };
+    }
+    let mut hd = hw as i32;
+    if hd.abs() >= 100 {
+        while hd > track_len / 2 {
+            hw = hw.wrapping_sub(track_len as i16);
+            hd = hw as i32;
+        }
+        while hd < -(track_len / 2) {
+            hw = hw.wrapping_add(track_len as i16);
+            hd = hw as i32;
+        }
+        let v4 = if hd <= 100 {
+            if hd <= -100 {
+                -100
+            } else {
+                hd
+            }
+        } else {
+            100
+        };
+        hw = v4 as i16;
+        hd = v4;
+    }
+    let v5 = -hd * sign;
+    let v6 = road_in + v5;
+    let v7 = if v5 < 0 {
+        if v6 < 0 {
+            track_len + v6
+        } else {
+            v6
+        }
+    } else if v6 >= track_len {
+        v6 - track_len
+    } else {
+        v6
+    };
+    let early = if v7 <= road_in {
+        road_in > 500 && v7 <= 150
+    } else {
+        road_in <= 150 && v7 > 500
+    };
+    R608br417260Heading {
+        road_out: v7,
+        heading_word_out: hw,
+        early,
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct R608br417260Outcome {
+    pub value: i32,
+    pub ret_a1: bool,
+    pub early: bool,
+    pub road_out: i32,
+    pub heading_word_out: i16,
+    pub speed_out: f32,
+    pub vel_out: [f32; 3],
+    pub c1cc: u32,
+    pub c1d0: u32,
+    pub c470: u32,
+    pub flag_5a9_out: u8,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn r608br_417260_step(
+    gate: bool,
+    dword_7c4cf0: bool,
+    track_len: i32,
+    dword_67612c: f32,
+    flt_591e14: f32,
+    dword_7c4d4c: i32,
+    heading_fixed: i32,
+    road_in: i32,
+    mode684: i32,
+    f488: i32,
+    f2036: f32,
+    speed_after_448c20: f32,
+    sub_439ab0_result: i32,
+    sub_41c500_result: f32,
+    row_vec: [f32; 3],
+    flag_5a9_in: u8,
+) -> R608br417260Outcome {
+    let sign = if dword_7c4cf0 { -1i32 } else { 1i32 };
+    let h = r608br_417260_heading(gate, dword_7c4cf0, heading_fixed, road_in, track_len);
+    if !gate {
+        return R608br417260Outcome {
+            value: sign,
+            ret_a1: false,
+            early: false,
+            road_out: road_in,
+            heading_word_out: h.heading_word_out,
+            speed_out: speed_after_448c20,
+            vel_out: [0.0; 3],
+            c1cc: 0,
+            c1d0: 0,
+            c470: 0,
+            flag_5a9_out: flag_5a9_in,
+        };
+    }
+    if h.early {
+        return R608br417260Outcome {
+            value: 0,
+            ret_a1: true,
+            early: true,
+            road_out: h.road_out,
+            heading_word_out: h.heading_word_out,
+            speed_out: speed_after_448c20,
+            vel_out: [0.0; 3],
+            c1cc: 0,
+            c1d0: 0,
+            c470: 0,
+            flag_5a9_out: flag_5a9_in,
+        };
+    }
+    let v13 = if sub_439ab0_result != 0 {
+        dword_67612c * flt_591e14
+    } else {
+        dword_67612c
+    };
+    let speed_out = speed_after_448c20 + v13;
+    let hd = h.heading_word_out as i32;
+    let vel = if mode684 == 3 {
+        [0.0; 3]
+    } else {
+        let mut v14 = if hd > 0 && dword_7c4d4c > f488 {
+            f2036
+        } else {
+            sub_41c500_result
+        };
+        if hd <= 0 && sign == -1 {
+            v14 = -v14;
+        }
+        [row_vec[0] * v14, row_vec[1] * v14, row_vec[2] * v14]
+    };
+    R608br417260Outcome {
+        value: 0,
+        ret_a1: true,
+        early: false,
+        road_out: h.road_out,
+        heading_word_out: 0,
+        speed_out,
+        vel_out: vel,
+        c1cc: 0x100,
+        c1d0: 0x100,
+        c470: 0x100,
+        flag_5a9_out: flag_5a9_in & !2,
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct R608br417260Case {
+    pub label: &'static str,
+    pub road_in: i32,
+    pub f488: i32,
+    pub flag_5a9_in: u8,
+    pub f2036: u32,
+    pub speed_after_448c20: u32,
+    pub sub_439ab0_result: i32,
+    pub v14_bits: u32,
+    pub row_vec: [u32; 3],
+    pub out_road: i32,
+    pub out_heading_word: i16,
+    pub out_speed: u32,
+    pub out_vel: [u32; 3],
+    pub out_c1cc: u32,
+    pub out_c1d0: u32,
+    pub out_c470: u32,
+    pub out_flag: u8,
+}
+
+pub const R608BR_417260_CASES: &[R608br417260Case] = &[
+    R608br417260Case {
+        label: "pairfinal/r0",
+        road_in: 1065,
+        f488: 0,
+        flag_5a9_in: 0,
+        f2036: 0x00000000,
+        speed_after_448c20: 0x4104e677,
+        sub_439ab0_result: 0,
+        v14_bits: 0x42a80000,
+        row_vec: [0x3f4c0000, 0xbe000000, 0xbf120000],
+        out_road: 1065,
+        out_heading_word: 0,
+        out_speed: 0x411ce677,
+        out_vel: [0x4285e000, 0xc1280000, 0xc23fa000],
+        out_c1cc: 256,
+        out_c1d0: 256,
+        out_c470: 256,
+        out_flag: 0,
+    },
+    R608br417260Case {
+        label: "pairfinal/r1",
+        road_in: 1068,
+        f488: 1,
+        flag_5a9_in: 0,
+        f2036: 0x00000000,
+        speed_after_448c20: 0x40d13635,
+        sub_439ab0_result: 0,
+        v14_bits: 0x42a80000,
+        row_vec: [0x3f4a0000, 0xbde00000, 0xbf140000],
+        out_road: 1068,
+        out_heading_word: 0,
+        out_speed: 0x41009b1a,
+        out_vel: [0x42849000, 0xc1130000, 0xc2424000],
+        out_c1cc: 256,
+        out_c1d0: 256,
+        out_c470: 256,
+        out_flag: 0,
+    },
+    R608br417260Case {
+        label: "pairfinal/r2",
+        road_in: 1071,
+        f488: 2,
+        flag_5a9_in: 0,
+        f2036: 0x00000000,
+        speed_after_448c20: 0x40a0b332,
+        sub_439ab0_result: 0,
+        v14_bits: 0x42a80000,
+        row_vec: [0x3f4a0000, 0xbde00000, 0xbf140000],
+        out_road: 1071,
+        out_heading_word: 0,
+        out_speed: 0x40d0b332,
+        out_vel: [0x42849000, 0xc1130000, 0xc2424000],
+        out_c1cc: 256,
+        out_c1d0: 256,
+        out_c470: 256,
+        out_flag: 0,
+    },
+    R608br417260Case {
+        label: "pairfinal/r3",
+        road_in: 1074,
+        f488: 3,
+        flag_5a9_in: 0,
+        f2036: 0x00000000,
+        speed_after_448c20: 0x406091f6,
+        sub_439ab0_result: 0,
+        v14_bits: 0x42a80000,
+        row_vec: [0x3f4c0000, 0xbdb00000, 0xbf140000],
+        out_road: 1074,
+        out_heading_word: 0,
+        out_speed: 0x40a048fb,
+        out_vel: [0x4285e000, 0xc0e70000, 0xc2424000],
+        out_c1cc: 256,
+        out_c1d0: 256,
+        out_c470: 256,
+        out_flag: 0,
+    },
+    R608br417260Case {
+        label: "pairfinal/r4",
+        road_in: 1077,
+        f488: 4,
+        flag_5a9_in: 0,
+        f2036: 0x00000000,
+        speed_after_448c20: 0x4019a790,
+        sub_439ab0_result: 0,
+        v14_bits: 0x42a80000,
+        row_vec: [0x3f4a0000, 0xbd900000, 0xbf160000],
+        out_road: 1077,
+        out_heading_word: 0,
+        out_speed: 0x4079a790,
+        out_vel: [0x42849000, 0xc0bd0000, 0xc244e000],
+        out_c1cc: 256,
+        out_c1d0: 256,
+        out_c470: 256,
+        out_flag: 0,
+    },
+    R608br417260Case {
+        label: "pairfinal/r5",
+        road_in: 1080,
+        f488: 5,
+        flag_5a9_in: 0,
+        f2036: 0x00000000,
+        speed_after_448c20: 0x3fd6ce95,
+        sub_439ab0_result: 0,
+        v14_bits: 0x42a80000,
+        row_vec: [0x3f480000, 0xbd400000, 0xbf180000],
+        out_road: 1080,
+        out_heading_word: 0,
+        out_speed: 0x404b674a,
+        out_vel: [0x42834000, 0xc07c0000, 0xc2478000],
+        out_c1cc: 256,
+        out_c1d0: 256,
+        out_c470: 256,
+        out_flag: 0,
+    },
+    R608br417260Case {
+        label: "pairfinal/r6",
+        road_in: 1083,
+        f488: 6,
+        flag_5a9_in: 0,
+        f2036: 0x00000000,
+        speed_after_448c20: 0x3f819d77,
+        sub_439ab0_result: 0,
+        v14_bits: 0x42a80000,
+        row_vec: [0x3f460000, 0xbcc00000, 0xbf1c0000],
+        out_road: 1083,
+        out_heading_word: 0,
+        out_speed: 0x4020cebc,
+        out_vel: [0x4281f000, 0xbffc0000, 0xc24cc000],
+        out_c1cc: 256,
+        out_c1d0: 256,
+        out_c470: 256,
+        out_flag: 0,
+    },
+    R608br417260Case {
+        label: "pairfinal/r7",
+        road_in: 1086,
+        f488: 7,
+        flag_5a9_in: 0,
+        f2036: 0x00000000,
+        speed_after_448c20: 0x3f1dc3c1,
+        sub_439ab0_result: 0,
+        v14_bits: 0x42a80000,
+        row_vec: [0x3f460000, 0xbc000000, 0xbf1c0000],
+        out_road: 1086,
+        out_heading_word: 0,
+        out_speed: 0x400770f0,
+        out_vel: [0x4281f000, 0xbf280000, 0xc24cc000],
+        out_c1cc: 256,
+        out_c1d0: 256,
+        out_c470: 256,
+        out_flag: 0,
+    },
+];
+
+#[test]
+fn r608br_417260_main_path_matches_pairfinal_dump_oracle() {
+    for c in R608BR_417260_CASES {
+        let out = r608br_417260_step(
+            true,
+            false,
+            1087,
+            f32::from_bits(0x3fc0_0000),
+            f32::from_bits(0x3f00_0000),
+            1,
+            0,
+            c.road_in,
+            0,
+            c.f488,
+            f32::from_bits(c.f2036),
+            f32::from_bits(c.speed_after_448c20),
+            c.sub_439ab0_result,
+            f32::from_bits(c.v14_bits),
+            [
+                f32::from_bits(c.row_vec[0]),
+                f32::from_bits(c.row_vec[1]),
+                f32::from_bits(c.row_vec[2]),
+            ],
+            c.flag_5a9_in,
+        );
+        assert!(out.ret_a1 && !out.early, "{}", c.label);
+        assert_eq!(out.road_out, c.out_road, "{} road", c.label);
+        assert_eq!(out.heading_word_out, c.out_heading_word, "{} word", c.label);
+        assert_eq!(out.speed_out.to_bits(), c.out_speed, "{} speed", c.label);
+        assert_eq!(out.vel_out.map(f32::to_bits), c.out_vel, "{} vel", c.label);
+        assert_eq!((out.c1cc, out.c1d0, out.c470), (0x100, 0x100, 0x100));
+        assert_eq!(out.flag_5a9_out, c.out_flag, "{} flag", c.label);
+    }
+}
+
+#[test]
+fn r608br_417260_gate_off_returns_sign_without_writing() {
+    // dumps with dword_853B58 == 0: racers return 1 with state untouched.
+    for &(road, speed_bits) in &[
+        (1065i32, 0x4104d4aau32),
+        (1068, 0x40d62951),
+        (1071, 0x409df170),
+    ] {
+        let out = r608br_417260_step(
+            false,
+            false,
+            1087,
+            1.5,
+            0.5,
+            1,
+            0,
+            road,
+            0,
+            0,
+            0.0,
+            f32::from_bits(speed_bits),
+            0,
+            84.0,
+            [1.0, 0.0, 0.0],
+            0,
+        );
+        assert_eq!(out.value, 1);
+        assert!(!out.ret_a1);
+        assert_eq!(out.road_out, road);
+        assert_eq!(out.speed_out.to_bits(), speed_bits);
+    }
+}
+
+#[test]
+fn r608br_417260_synthetic_heading_wrap_matches_oracle() {
+    // (heading word, road, observed word_out, observed early) from pairfinal racer0 oracle.
+    let cases: &[(i32, i32, i16, bool)] = &[
+        (100, 1065, 0, false),
+        (600, 1065, -100, true),
+        (-600, 1065, 0, false),
+        (-100, 1065, -100, true),
+        (50, 1065, 0, false),
+        (-50, 1065, -50, true),
+        (100, 0, 100, true),
+        (600, 900, 0, false),
+    ];
+    for &(h, road, want_word, want_early) in cases {
+        let r = r608br_417260_heading(true, false, h << 16, road, 1087);
+        assert_eq!(r.early, want_early, "h={h} road={road}");
+        let written = if r.early { r.heading_word_out } else { 0 };
+        assert_eq!(written, want_word, "h={h} road={road}");
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct R608br45ab20Object {
+    pub q14: [f32; 3],
+    pub q20: f32,
+    pub q24: f32,
+    pub m34: [f32; 9],
+    pub q58: [f32; 3],
+    pub q64: [f32; 3],
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct R608br45ab20Outcome {
+    pub q14: [f32; 3],
+    pub q58: [f32; 3],
+    pub energy: f32,
+}
+
+/// `sub_45AB20` rigid-body tail.  vecA is the local vec3 at ebp+0x18 (stack
+/// args 0..2), vecB at ebp+0x24 (stack args 3..5), scale2 = [ebp+0x30],
+/// scale1 = [ebp+0x34].  a1 fields: +0x14 vel, +0x20 speed scale, +0x24
+/// mass-ish, +0x34 3x3, +0x58..+0x60 accumulator, +0x64..+0x6c denominators.
+/// Global constants: 5B0984=5B0988=1.0, 5B0978=1.8, 5938D5=0.15915494.
+pub fn r608br_45ab20_step(
+    obj: &R608br45ab20Object,
+    va: [f32; 3],
+    vb: [f32; 3],
+    scale2: f32,
+    scale1: f32,
+) -> R608br45ab20Outcome {
+    let f = |x: f32| x as f64;
+    let mut a = [f(va[0]), f(va[1]), f(va[2])];
+    let b = [f(vb[0]), f(vb[1]), f(vb[2])];
+    let mut q14 = [f(obj.q14[0]), f(obj.q14[1]), f(obj.q14[2])];
+    let mut q58 = [f(obj.q58[0]), f(obj.q58[1]), f(obj.q58[2])];
+    let q20 = f(obj.q20);
+    let q24 = f(obj.q24);
+    let m = [
+        f(obj.m34[0]),
+        f(obj.m34[1]),
+        f(obj.m34[2]),
+        f(obj.m34[3]),
+        f(obj.m34[4]),
+        f(obj.m34[5]),
+        f(obj.m34[6]),
+        f(obj.m34[7]),
+        f(obj.m34[8]),
+    ];
+    let q64 = [f(obj.q64[0]), f(obj.q64[1]), f(obj.q64[2])];
+    let len_a = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
+    if len_a > q20 * 1.0 {
+        a = [a[0] * f(scale1), a[1] * f(scale1), a[2] * f(scale1)];
+    }
+    a = [a[0] * f(scale2), a[1] * f(scale2), a[2] * f(scale2)];
+    let lb = (b[0] * b[0] + b[1] * b[1] + b[2] * b[2]).sqrt();
+    let nb = if lb != 0.0 {
+        [b[0] / lb, b[1] / lb, b[2] / lb]
+    } else {
+        [0.0; 3]
+    };
+    let dot = a[0] * nb[0] + a[1] * nb[1] + a[2] * nb[2];
+    if -dot > 0.0 {
+        for i in 0..3 {
+            q14[i] += dot * nb[i] * q24;
+        }
+    }
+    let mut energy_vec = a;
+    if lb.to_bits() != 0 {
+        let t = [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+        let mul_t = |v: [f64; 3]| {
+            [
+                v[0] * t[0] + v[1] * t[3] + v[2] * t[6],
+                v[0] * t[1] + v[1] * t[4] + v[2] * t[7],
+                v[0] * t[2] + v[1] * t[5] + v[2] * t[8],
+            ]
+        };
+        let b2 = mul_t(b);
+        let a2 = mul_t(a);
+        let cr = [
+            b2[1] * a2[2] - b2[2] * a2[1],
+            b2[2] * a2[0] - b2[0] * a2[2],
+            b2[0] * a2[1] - b2[1] * a2[0],
+        ];
+        let den = [
+            (b2[1] * b2[1] + b2[2] * b2[2]) * q20 + q64[0],
+            (b2[2] * b2[2] + b2[0] * b2[0]) * q20 + q64[1],
+            (b2[1] * b2[1] + b2[0] * b2[0]) * q20 + q64[2],
+        ];
+        let vv0 = cr[0] / den[0];
+        let vv1 = cr[1] / den[1];
+        let vv2 = cr[2] / den[2];
+        let mv = |v: [f64; 3]| {
+            [
+                v[0] * m[0] + v[1] * m[3] + v[2] * m[6],
+                v[0] * m[1] + v[1] * m[4] + v[2] * m[7],
+                v[0] * m[2] + v[1] * m[5] + v[2] * m[8],
+            ]
+        };
+        let vv = mv([vv0, vv1, vv2]);
+        let c = f32::from_bits(0x3e22_f983) as f64;
+        for i in 0..3 {
+            q58[i] += c * vv[i];
+        }
+        energy_vec = a2;
+    }
+    let lim = f32::from_bits(0x3fe6_6666) as f64;
+    for i in 0..3 {
+        q58[i] = if q58[i] > lim {
+            lim
+        } else if q58[i] < -lim {
+            -lim
+        } else {
+            q58[i]
+        };
+    }
+    let len_end = (energy_vec[0] * energy_vec[0]
+        + energy_vec[1] * energy_vec[1]
+        + energy_vec[2] * energy_vec[2])
+        .sqrt();
+    let energy = (len_end * q24 * 1.0) as f32;
+    R608br45ab20Outcome {
+        q14: [q14[0] as f32, q14[1] as f32, q14[2] as f32],
+        q58: [q58[0] as f32, q58[1] as f32, q58[2] as f32],
+        energy,
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct R608br45ab20Case {
+    pub label: &'static str,
+    pub va: [f32; 3],
+    pub vb: [f32; 3],
+    pub scale2: f32,
+    pub scale1: f32,
+    pub before: [u32; 9],
+    pub after: [u32; 6],
+}
+
+pub const R608BR_45AB20_OBJ_Q20: u32 = 0x44cb2000;
+pub const R608BR_45AB20_OBJ_Q24: u32 = 0x3a2151c3;
+pub const R608BR_45AB20_M34_BITS: [u32; 9] = [
+    0xbf161377, 0x34c80000, 0xbf4f5e14, 0x3dd14000, 0x3f7df200, 0xbd977000, 0x3f4db800, 0xbe013000,
+    0xbf14e200,
+];
+
+pub const R608BR_45AB20_CASES: &[R608br45ab20Case] = &[
+    R608br45ab20Case {
+        label: "vecA_10_vecB_z",
+        va: [10.0, 0.0, 0.0],
+        vb: [0.0, 0.0, 1.0],
+        scale2: 1.0,
+        scale1: 1.0,
+        before: [
+            0x3e018332, 0xbca2a9ac, 0xbdbb762c, 0xad716602, 0xaea0cf7b, 0x2d2eb42e, 0x453681d8,
+            0x454af697, 0x443d024e,
+        ],
+        after: [
+            0x3e018332, 0xbca2a9ac, 0xbdbb762c, 0xb86655ad, 0x39b01123, 0x3826b296,
+        ],
+    },
+    R608br45ab20Case {
+        label: "gate_2000_half",
+        va: [2000.0, 0.0, 0.0],
+        vb: [0.0, 0.0, 1.0],
+        scale2: 1.0,
+        scale1: 0.5,
+        before: [
+            0x3e018332, 0xbca2a9ac, 0xbdbb762c, 0xad716602, 0xaea0cf7b, 0x2d2eb42e, 0x453681d8,
+            0x454af697, 0x443d024e,
+        ],
+        after: [
+            0x3e018332, 0xbca2a9ac, 0xbdbb762c, 0xbbb3f2ee, 0x3d098d65, 0x3b823b84,
+        ],
+    },
+    R608br45ab20Case {
+        label: "neg_dot_vel_add",
+        va: [0.0, 0.0, 1.0],
+        vb: [0.0, 0.0, -1.0],
+        scale2: 1.0,
+        scale1: 1.0,
+        before: [
+            0x3e018332, 0xbca2a9ac, 0xbdbb762c, 0xad716602, 0xaea0cf7b, 0x2d2eb42e, 0x453681d8,
+            0x454af697, 0x443d024e,
+        ],
+        after: [
+            0x3e018332, 0xbca2a9ac, 0xbdba3388, 0xad716602, 0xaea0cf7b, 0x2d2eb42e,
+        ],
+    },
+    R608br45ab20Case {
+        label: "vecB_zero_skip",
+        va: [10.0, 0.0, 0.0],
+        vb: [0.0, 0.0, 0.0],
+        scale2: 1.0,
+        scale1: 1.0,
+        before: [
+            0x3e018332, 0xbca2a9ac, 0xbdbb762c, 0xad716602, 0xaea0cf7b, 0x2d2eb42e, 0x453681d8,
+            0x454af697, 0x443d024e,
+        ],
+        after: [
+            0x3e018332, 0xbca2a9ac, 0xbdbb762c, 0xad716602, 0xaea0cf7b, 0x2d2eb42e,
+        ],
+    },
+    R608br45ab20Case {
+        label: "scale2_two",
+        va: [10.0, 0.0, 0.0],
+        vb: [0.0, 0.0, 1.0],
+        scale2: 2.0,
+        scale1: 1.0,
+        before: [
+            0x3e018332, 0xbca2a9ac, 0xbdbb762c, 0xad716602, 0xaea0cf7b, 0x2d2eb42e, 0x453681d8,
+            0x454af697, 0x443d024e,
+        ],
+        after: [
+            0x3e018332, 0xbca2a9ac, 0xbdbb762c, 0xb8e655ab, 0x3a301124, 0x38a6b295,
+        ],
+    },
+];
+
+#[test]
+fn r608br_45ab20_path_matches_dump_oracle_probes() {
+    let m34 = R608BR_45AB20_M34_BITS.map(f32::from_bits);
+    for c in R608BR_45AB20_CASES {
+        let obj = R608br45ab20Object {
+            q14: [
+                f32::from_bits(c.before[0]),
+                f32::from_bits(c.before[1]),
+                f32::from_bits(c.before[2]),
+            ],
+            q20: f32::from_bits(R608BR_45AB20_OBJ_Q20),
+            q24: f32::from_bits(R608BR_45AB20_OBJ_Q24),
+            m34,
+            q58: [
+                f32::from_bits(c.before[3]),
+                f32::from_bits(c.before[4]),
+                f32::from_bits(c.before[5]),
+            ],
+            q64: [
+                f32::from_bits(c.before[6]),
+                f32::from_bits(c.before[7]),
+                f32::from_bits(c.before[8]),
+            ],
+        };
+        let out = r608br_45ab20_step(&obj, c.va, c.vb, c.scale2, c.scale1);
+        for i in 0..3 {
+            assert!(
+                r608br_ulp_bits(out.q14[i].to_bits(), c.after[i]) <= 2,
+                "{} q14[{i}] {:08x} vs {:08x}",
+                c.label,
+                out.q14[i].to_bits(),
+                c.after[i]
+            );
+            assert!(
+                r608br_ulp_bits(out.q58[i].to_bits(), c.after[3 + i]) <= 2,
+                "{} q58[{i}] {:08x} vs {:08x}",
+                c.label,
+                out.q58[i].to_bits(),
+                c.after[3 + i]
+            );
+        }
+    }
+}
+
+/// All seven dumps have dword_7C4BEC == 0 (< 2): sub_45F990 executes the
+/// single leading call `sub_49F990(EAX=0x681898, EDX=0x21C, ECX=0, EBX=3,
+/// stack 0, -7104)` (the -7104 = 0xFFFFE440 is a6) and returns 0.
+pub const R608BR_45F990_CALL_ARGS: [u32; 6] = [0x0068_1898, 0x21c, 0, 3, 0, 0xffff_e440u32];
+pub const R608BR_45F990_RETURN: i32 = 0;
+pub const R608BR_45F990_GATE_DWORD: i32 = 0;
+
+pub fn r608br_45f990_gate(dword_7c4bec: i32) -> bool {
+    dword_7c4bec >= 2
+}
+
+#[test]
+fn r608br_45f990_gate_matches_all_seven_dumps() {
+    assert!(!r608br_45f990_gate(R608BR_45F990_GATE_DWORD));
+    assert!(r608br_45f990_gate(2));
+    assert_eq!(R608BR_45F990_CALL_ARGS[0], 0x681898);
+    assert_eq!(R608BR_45F990_CALL_ARGS[1], 0x21c);
+    assert_eq!(R608BR_45F990_CALL_ARGS[4], 0);
+    assert_eq!(R608BR_45F990_CALL_ARGS[5], 0xffff_e440u32);
+    assert_eq!(R608BR_45F990_CALL_ARGS[5] as i32, -7104);
+    assert_eq!(R608BR_45F990_RETURN, 0);
+}

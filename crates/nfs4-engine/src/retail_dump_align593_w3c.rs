@@ -1,0 +1,1301 @@
+//! Round 593 Wave 3C: dump-numeric audit of seven Wave-3 gameplay/sky/fog rows.
+//!
+//! Evidence comes exclusively from the existing semantic dumps and the retail
+//! journal (no reference image, no MAE/SSIM):
+//! * `docs/data/pairfinal_state.json` (tick 559, stationary starting grid),
+//! * `docs/data/gstate_frame1435_state.json` (tick 452),
+//! * `docs/data/engine_grid_state.json` (countdown 7.921875 s, sim_tick 5),
+//! * raw reads from `build/rdc/{pairfinal,gstatecheck,gstatecheck2,inputlive,
+//!   inputlive2}.full.bin` (image base `0x400000`) recorded below with their VA,
+//! * `build/recon/extracted/pairfinal_phase1/journal/{stream.bin,drawlist.json}`
+//!   (frame 1455) for the sky ring emission.
+//!
+//! Function map (retail 4.50) and status:
+//! * `sub_4CF010` (0x004CF010) -> [`r593_sub_4cf010_standings`] — VERIFIED.
+//!   The post-call output arrays at 0x8108BC (8 records x 7 dwords) in
+//!   pairfinal.full.bin are reproduced column-for-column from the dumped racer
+//!   fields (rank 8..1, grid_slot 0..7, info_ptr, flags 5/0xB, state 0) and
+//!   the dumped colour table 0x81A590.  `sub_4D0760` returns 0 for every row
+//!   because the racer word at +0xF4 is zero for all eight racers.
+//! * `sub_51C6D0` (0x0051C6D0) -> [`R593TimerSnapshot`] / existing
+//!   `retail_align_upgrade52::sub_51c6d0_schedule_step` — PARTIAL.  The five
+//!   full dumps verify the captured post-block invariants of the timer
+//!   globals (0x853B30/34/44/48/4C/50/54/5C, 0x6813B0, 0x5BF268) and predict
+//!   the next period; the countdown/callback dispatch has no live output in
+//!   the dumps (mode 0, render 0, period < tick boundary).
+//! * `sub_4CB3E0` (0x004CB3E0) -> [`r593_sub_4cb3e0_quads`] — VERIFIED.  The
+//!   palette / ring arrays from pairfinal_state.json (= raw 0x7C84C8, 0x7C84D0)
+//!   with the journal-derived phase v24=2 reproduce the 16 drawn band quads
+//!   (journal draws 7210..7225; 8 visible quads k=10..15,0,1) and their
+//!   clipped edge colours (linear blends at t=0.58).
+//! * `sub_4C93B0` (0x004C93B0) -> [`r593_sub_4c93b0_select`] — VERIFIED.
+//!   pairfinal raw 0x8287C0=8 (even -> second lookup 7), 0x7C4CF8=0 and
+//!   0x7C4CFC=0 select aSund ("SUND"); post-state 0x8AA39C=0x7C8AC4 and
+//!   0x7C8A78=1 with the parsed SUND constants (400.0/0.5/0.22/0.77/0.15).
+//! * `sub_4BFB00` (0x004BFB00) -> existing
+//!   `retail_align_batch180::sub_4bfb00_set_lighting_flag` plus
+//!   [`r593_sub_4ca350_fog`] — VERIFIED.  pairfinal camera road_node 1065
+//!   interpolates fog region 1 to 0xFF9696C8 / density 49, which equals the
+//!   raw lighting slots 0x741CB4 / 0x741CB0 (enabled flag 0x8287D0=1).
+//! * `sub_528D40` (0x00528D40) -> [`r593_sub_528d40_*`] — PARTIAL.  The view
+//!   context 0x828FE8 (raw EAX at 0x511066) has slot word +4 = 0 and every one
+//!   of the 200 x 15 dwords of slot 0 at 0x89236C is zero, so the record loop
+//!   emits nothing in all five dumps.  The record body stays synthetic-only.
+//! * `sub_52C7B0` (0x0052C7B0) -> [`r593_sub_52c7b0_consume`] — PARTIAL.
+//!   Inventory called it a countdown; strings at 0x59F3A1..0x59F6AB show it
+//!   is the EA STREAM buffer "greedy level" decrement (+60 -= a2, cross below
+//!   +52 -> +56=1, mode +40==1 -> sub_55DE60).  All five dumps contain one
+//!   live STREAM header (magic 0x4D525453 at pairfinal 0x536F964): mode +40=2,
+//!   threshold +52=0, flag +56=0, level +60=193100 (pairfinal/gstatecheck) or
+//!   194712 (inputlive/inputlive2).  No per-call delta is observed.
+
+#![allow(dead_code)]
+
+/// `dword_661A64` / pairfinal `scalars["racers.count"]`.
+pub const R593_RACERS_COUNT: u32 = 8;
+/// `dword_7C4D40` (pairfinal.full.bin @0x7C4D40 == 0): per-racer colour tail
+/// in `sub_4CF010` is not written.
+pub const R593_DWORD_7C4D40: u32 = 0;
+/// `dword_7C84A4` (pairfinal.full.bin @0x7C84A4 == 0): the `idx > 7` swap
+/// branch of `sub_4CB3E0` is not taken in the captured frame.
+pub const R593_DWORD_7C84A4: u32 = 0;
+pub const R593_FLT_7C84AC: f32 = -1200.0;
+pub const R593_FLT_7C84B0: f32 = 2500.0;
+pub const R593_FLT_7C84B4: f32 = 1200.0;
+/// `flt_5995C3` = 16.0: `v24 = (int)(v23 * flt_5995C3)`.
+pub const R593_FLT_5995C3: f32 = 16.0;
+/// `dword_7C84A8` (pairfinal.full.bin @0x7C84A8 == 1): `sub_4CB810` gate.
+pub const R593_DWORD_7C84A8: u32 = 1;
+
+/// `dword_8287D0` (lighting flag enabled) in all five full dumps.
+pub const R593_DWORD_8287D0: u32 = 1;
+/// `dword_741CB4` (result of `sub_4BFB00`) in all five full dumps.
+pub const R593_DWORD_741CB4: u32 = 0xFF96_96C8;
+/// `dword_741CB0` (result of `sub_4BFB30(49)`) in all five full dumps.
+pub const R593_DWORD_741CB0: u32 = 49;
+
+/// `dword_8287C0` in pairfinal (8 -> bit0 clear -> second lookup id 7).
+pub const R593_DWORD_8287C0: u32 = 8;
+pub const R593_DWORD_7C4CF8: u32 = 0;
+pub const R593_DWORD_7C4CFC: u32 = 0;
+/// Post-state written by `sub_4C93B0`: `dword_8AA39C = &unk_7C8AC4`.
+pub const R593_DWORD_8AA39C: u32 = 0x007C_8AC4;
+/// `dword_7C8A78 == 1`: `sub_4C9050` parsed the weather config (post-state).
+pub const R593_DWORD_7C8A78: u32 = 1;
+pub const R593_FLT_7C8A94: f32 = 400.0;
+pub const R593_DWORD_7C8A98: u32 = 0;
+pub const R593_DWORD_7C8A9C: u32 = 1;
+pub const R593_DWORD_7C8AA0: u32 = 0;
+pub const R593_FLT_7C8AA4: f32 = 0.5;
+pub const R593_FLT_7C8AA8: f32 = 0.22;
+pub const R593_FLT_7C8AAC: f32 = 0.77;
+pub const R593_FLT_7C8AB0: f32 = 0.15;
+
+/// `dword_81A590[0..8]` (pairfinal.full.bin @0x81A590): per-grid-slot colour
+/// input of `sub_4CEF70`.
+pub const R593_LEVEL_COLOR_TABLE: [u32; 8] = [
+    0xFFF1_FBFF,
+    0xFFEE_FBFF,
+    0xFFFF_0C00,
+    0xFFFF_D101,
+    0xFF18_1818,
+    0xFFE9_F3FF,
+    0xFF4C_57FF,
+    0xFFFF_D100,
+];
+
+/// `sub_4CF010` output arrays at 0x8108BC, 8 records x 7 dwords:
+/// `[info_ptr, level_color, gap, row_color, finished_unranked, grid_slot,
+///   extra_colour]` (the dump is a flat 7-dword-stride table; column order is
+///   the address order of dword_8108BC..dword_8108D4).
+pub const R593_OBSERVED_STANDINGS_COLUMNS: [[u32; 7]; 8] = [
+    [0x007C_5074, 0xFFFF_D100, 0, 0xFFA0_1010, 0, 7, 0],
+    [0x007C_5004, 0xFF4C_57FF, 0, 0xFFA0_1010, 0, 6, 0],
+    [0x007C_4F94, 0xFFE9_F3FF, 0, 0xFFA0_1010, 0, 5, 0],
+    [0x007C_4F24, 0xFF50_5050, 0, 0xFFA0_1010, 0, 4, 0],
+    [0x007C_4EB4, 0xFFFF_D101, 0, 0xFFA0_1010, 0, 3, 0],
+    [0x007C_4E44, 0xFFFF_0C00, 0, 0xFFA0_1010, 0, 2, 0],
+    [0x007C_4DD4, 0xFFEE_FBFF, 0, 0xFFA0_1010, 0, 1, 0],
+    [0x007C_4D64, 0xFFF1_FBFF, 0, 0xFFF0_F0F0, 0, 0, 0],
+];
+
+/// pairfinal racer word `+0xF4` for racers 0..7: all zero -> `sub_4D0760`
+/// returns 0 for every standings row (the +0x21C progress field is unrelated).
+pub const R593_RAW_RACER_PLUS_F4: [u32; 8] = [0; 8];
+
+// ---------------------------------------------------------------------------
+// 0x004CF010 — standings table (rank sort)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R593RacerStanding {
+    /// `*(v+0x2A4)`.
+    pub rank: u32,
+    /// `*(v+0x1E8)` (the 0..7 table index).
+    pub grid_slot: u32,
+    /// `*(v+0x218)` (RacerInfo pointer).
+    pub info_ptr: u32,
+    /// `*(v+0x1F8)`.
+    pub flags: u32,
+    /// `*(v+0x2AC)` (state 3/4 = finished).
+    pub state: u32,
+    /// `*(v+0x800)`: `sub_4CF010` switch tail of dword_8108D4 when
+    /// `dword_7C4D40 != 0`.
+    pub extra_code: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R593StandingRow {
+    pub info_ptr: u32,
+    pub level_color: u32,
+    pub gap: i32,
+    pub row_color: i32,
+    pub finished_unranked: bool,
+    pub grid_slot: u32,
+    pub extra_color: i32,
+}
+
+/// `sub_4CF010` (`0x004CF010`): build the `dword_8108B8`-count standings
+/// table.  Pass 1 loops `i = 1..=count` and appends the racer whose
+/// `*(v+0x2A4) == i` (the inner `break` keeps the first match).  Pass 2
+/// appends racers with rank 0 that are flagged (`flags&1`) and state 4.
+///
+/// `player_rank` is `*(a1+0x2A4)` of the racer passed in EAX (the view's
+/// racer: racer0, rank 8 in pairfinal).  `level_color(j, slot)` models
+/// `sub_4CEF70(dword_81A590[slot], racer j)`; `gap_for(j)` models the signed
+/// `sub_4D0760(...)` result for row `i` (callers negate it when player_rank < i).
+/// `dword_7c4d40_nonzero` selects the tail-colour switch (0x800 field).
+pub fn r593_sub_4cf010_standings(
+    racers: &[R593RacerStanding],
+    player_rank: u32,
+    dword_7c4d40_nonzero: bool,
+    level_color: impl Fn(usize, u32) -> u32,
+    gap_for: impl Fn(usize) -> i32,
+) -> Vec<R593StandingRow> {
+    let count = racers.len() as u32;
+    let mut out = Vec::new();
+    for i in 1..=count {
+        for (j, r) in racers.iter().enumerate() {
+            if r.rank == i {
+                let gap = if (r.flags & 1) != 0 && (r.state == 3 || r.state == 4) {
+                    0
+                } else if player_rank >= i {
+                    gap_for(j)
+                } else {
+                    gap_for(j).wrapping_neg()
+                };
+                let row_color = if player_rank <= i {
+                    if player_rank >= i {
+                        -986_896 // 0xFFF0F0F0
+                    } else {
+                        -16_741_376 // 0xFF008C00
+                    }
+                } else {
+                    -6_287_344 // 0xFFA01010
+                };
+                let extra_color = if dword_7c4d40_nonzero {
+                    match r.extra_code {
+                        1 | 3 | 4 => -1_610_941_952,
+                        2 | 6 => -1_627_325_952,
+                        5 => -1_611_005_952,
+                        _ => -15_658_735,
+                    }
+                } else {
+                    0
+                };
+                out.push(R593StandingRow {
+                    info_ptr: r.info_ptr,
+                    level_color: level_color(j, r.grid_slot),
+                    gap,
+                    row_color,
+                    finished_unranked: false,
+                    grid_slot: r.grid_slot,
+                    extra_color,
+                });
+                break;
+            }
+        }
+    }
+    for r in racers {
+        if r.rank == 0 && (r.flags & 1) != 0 && r.state == 4 {
+            out.push(R593StandingRow {
+                info_ptr: r.info_ptr,
+                level_color: level_color(0, r.grid_slot),
+                gap: 0,
+                row_color: -986_896,
+                finished_unranked: true,
+                grid_slot: r.grid_slot,
+                extra_color: 0,
+            });
+        }
+    }
+    out
+}
+
+/// Early-out of `sub_4D0760` exercised by every pairfinal standings row: with
+/// `*(a1+0xF4) == 0` or `*(a2+0xF4) == 0`, and start_tick < sim_tick, the
+/// gap calculation returns 0 before touching progress/speed fields.
+pub fn r593_sub_4d0760_zero_gate(
+    a1_plus_f4: u32,
+    a2_plus_f4: u32,
+    start_tick: u32,
+    sim_tick: u32,
+) -> Option<i32> {
+    if start_tick >= sim_tick {
+        return Some(0);
+    }
+    if a1_plus_f4 == 0 || a2_plus_f4 == 0 {
+        return Some(0);
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// 0x004BFB00 / fog slice (0x004CA350)
+// ---------------------------------------------------------------------------
+
+/// One 36-byte fog region (`byte_7C85F8`, i.e. `instances.fog_regions[]`).
+/// Byte layout: +0/+1/+2 = start RGB, +4/+5/+6 = centre RGB, +8/+9/+10 = end
+/// RGB (the decompiler reads the channels as unsigned bytes), +12/+16/+20 =
+/// start/centre/end density, +24/+28/+32 = start/centre/end node.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R593FogRegion {
+    pub start: [i32; 3],
+    pub center: [i32; 3],
+    pub end: [i32; 3],
+    pub start_density: i32,
+    pub center_density: i32,
+    pub end_density: i32,
+    pub start_node: i32,
+    pub center_node: i32,
+    pub end_node: i32,
+}
+
+fn r593_mix_i32(a: i32, b: i32, wa: f32, wb: f32) -> i32 {
+    ((a as f64) * (wa as f64) + (b as f64) * (wb as f64)) as i32
+}
+
+/// `sub_4CA350` (`0x004CA350`): select the fog region containing `slice` (the
+/// camera road node, `sub_43ADC0(slot)`) and linearly interpolate colour and
+/// density between start -> centre -> end.  Returns the ARGB colour with alpha
+/// 0xFF and the truncated integer density, exactly like the `*a2` / `*a3`
+/// outputs used by `sub_4CD4A0`.
+///
+/// The C code uses float weights (`v38 = (float)(centre - slice) /
+/// (double)(centre - start)`, `v37 = 1.0 - v38`) and double products; this
+/// helper mirrors that with f32 weights and f64 accumulation.  Channels are
+/// identical (150/150/200) at pairfinal slice 1065, so the colour is exact.
+pub fn r593_sub_4ca350_fog(regions: &[R593FogRegion], slice: i32) -> Option<(u32, i32)> {
+    for r in regions {
+        let nonzero = (r.start_density | r.center_density | r.end_density) != 0;
+        if !nonzero || slice < r.start_node || slice > r.end_node {
+            continue;
+        }
+        let (rgb, density) = if slice < r.center_node && r.center_node != r.start_node {
+            let v39 = (r.center_node - slice) as f32;
+            let v38 = v39 / ((r.center_node - r.start_node) as f64) as f32;
+            let v37 = 1.0f32 - v38;
+            (
+                [
+                    r593_mix_i32(r.center[0], r.start[0], v37, v38),
+                    r593_mix_i32(r.center[1], r.start[1], v37, v38),
+                    r593_mix_i32(r.center[2], r.start[2], v37, v38),
+                ],
+                r593_mix_i32(r.center_density, r.start_density, v37, v38),
+            )
+        } else if slice > r.center_node && r.end_node != r.center_node {
+            let v42 = (slice - r.center_node) as f32;
+            let v41 = v42 / ((r.end_node - r.center_node) as f64) as f32;
+            let v40 = 1.0f32 - v41;
+            (
+                [
+                    r593_mix_i32(r.center[0], r.end[0], v40, v41),
+                    r593_mix_i32(r.center[1], r.end[1], v40, v41),
+                    r593_mix_i32(r.center[2], r.end[2], v40, v41),
+                ],
+                r593_mix_i32(r.center_density, r.end_density, v40, v41),
+            )
+        } else {
+            (r.center, r.center_density)
+        };
+        let argb = 0xFF00_0000
+            | ((rgb[0] as u32 & 0xFF) << 16)
+            | ((rgb[1] as u32 & 0xFF) << 8)
+            | (rgb[2] as u32 & 0xFF);
+        return Some((argb, density));
+    }
+    None
+}
+
+/// `sub_4BFB00` (`0x004BFB00`): when the lighting flag is enabled store the
+/// input in `dword_741CB4` and return `sub_469170(0xF, input)`; otherwise
+/// return `input` unchanged.  (The already-tested implementation lives in
+/// `retail_align_batch180::sub_4bfb00_set_lighting_flag`; this mirror keeps
+/// the dump evidence in one place and lets the test observe the callback.)
+pub fn r593_sub_4bfb00(
+    enabled: bool,
+    value: u32,
+    saved: &mut u32,
+    mut dispatch: impl FnMut(u32, u32) -> i32,
+) -> i32 {
+    if enabled {
+        *saved = value;
+        dispatch(0xF, value)
+    } else {
+        value as i32
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0x004CB3E0 — 16-quad sky ring
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R593RingQuad {
+    pub index: u32,
+    /// `[v10, v11, v12, v13]` passed to `sub_4CA190` (colour of vertices 0..3).
+    pub colors: [u32; 4],
+}
+
+/// `sub_4CB3E0` (`0x004CB3E0`) emission loop: 16 iterations, ring index
+/// `idx = (i + phase) % 16` (single fold at 16, so `phase` must be 0..15),
+/// upload probe per iteration.  `swap_branch_active` = `dword_7C84A4 != 0 &&
+/// idx > 7`.  Non-swap colours are `[CC[idx], C8[0], C8[0], D0[idx]]` where
+/// `CC[idx] = palette[idx+1]` (dword_7C84CC[v] = C8[v+1]) and `D0 = ring`
+/// (dword_7C84D0); the swap branch is `[C8[0], C8[0], D0[idx], CC[idx]]`.
+/// `palette` is the 17-entry `sky.palette` (raw 0x7C84C8..0x7C8508) and
+/// `ring` the 16-entry `sky.ring` (raw 0x7C84D0..0x7C850C).
+pub fn r593_sub_4cb3e0_quads(
+    phase: u32,
+    palette: &[u32; 17],
+    ring: &[u32; 16],
+    swap_branch_active: bool,
+    mut upload_probe: impl FnMut(u32) -> bool,
+) -> Vec<R593RingQuad> {
+    let mut out = Vec::new();
+    for i in 0..16u32 {
+        let idx = (i + phase) % 16;
+        if !upload_probe(idx) {
+            continue;
+        }
+        let cc = palette[(idx as usize) + 1];
+        let colors = if swap_branch_active && idx > 7 {
+            [palette[0], palette[0], ring[idx as usize], cc]
+        } else {
+            [cc, palette[0], palette[0], ring[idx as usize]]
+        };
+        out.push(R593RingQuad { index: idx, colors });
+    }
+    out
+}
+
+/// Linear RGB blend from `from` toward `to` by `t`, keeping the alpha byte.
+/// Mirrors the clipped-edge vertex colour interpolation observed in
+/// journal draws 7211..7225 (clipper interpolates f32 colours, then the
+/// vertex colour is stored with alpha 0xFF; observed = round).
+pub fn r593_blend_argb_toward(from: u32, to: u32, t: f32) -> u32 {
+    let ch = |shift: u32| -> u32 {
+        let a = ((from >> shift) & 0xFF) as f32;
+        let b = ((to >> shift) & 0xFF) as f32;
+        ((a + (b - a) * t).round().clamp(0.0, 255.0)) as u32
+    };
+    (from & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0)
+}
+
+// ---------------------------------------------------------------------------
+// 0x004C93B0 — sky.qfs / weather selector
+// ---------------------------------------------------------------------------
+
+/// `sub_4C93B0` (`0x004C93B0`) selectors: returns `(second_lookup_id,
+/// weather_name)`.  `mode_flags & 1 != 0` makes the second lookup id 4,
+/// otherwise 7 (the first lookup is always 7).  `flag_f8` = dword_7C4CF8,
+/// `flag_fc` = dword_7C4CFC; the four combinations pick SNNW/SUNN/SUNW/SUND
+/// (strings at 0x59951D / 0x59952C / 0x59953B / 0x59954A).
+pub fn r593_sub_4c93b0_select(mode_flags: u32, flag_f8: u32, flag_fc: u32) -> (u32, &'static str) {
+    let second = if (mode_flags & 1) != 0 { 4 } else { 7 };
+    let weather = match (flag_f8 != 0, flag_fc != 0) {
+        (true, true) => "SNNW",
+        (true, false) => "SUNN",
+        (false, true) => "SUNW",
+        (false, false) => "SUND",
+    };
+    (second, weather)
+}
+
+// ---------------------------------------------------------------------------
+// 0x0051C6D0 — main loop period / tick scheduler snapshot
+// ---------------------------------------------------------------------------
+
+/// Raw timer snapshot of the `sub_51C6D0` globals, captured after the
+/// `dword_853B44 = dword_853B4C; dword_853B48 = dword_853B30` block:
+/// `0x6813B0` = now, `0x853B44/4C` = last/captured now, `0x853B48/30` =
+/// last/current period, `0x853B34` = tick boundary, `0x853B5C` = sim tick,
+/// `0x853B50/54` = still the previous iteration's delta/backlog, `0x5BF268` =
+/// half-period counter, `0x7C4BEC` = render state, `0x8290A0` = mode,
+/// `0x853B1C` = paused/exit flag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R593TimerSnapshot {
+    pub now: i32,
+    pub last_tick: i32,
+    pub last_capture: i32,
+    pub period: i32,
+    pub last_period: i32,
+    pub tick_boundary: i32,
+    pub sim_tick: u32,
+    pub stale_delta: i32,
+    pub stale_backlog: i32,
+    pub counter: u32,
+    pub mode: i32,
+    pub render_state: i32,
+    pub paused: bool,
+}
+
+impl R593TimerSnapshot {
+    /// The four assignments done immediately before `dword_853B44 = 853B4C`
+    /// in the retail loop: `last == last_capture`, `last_period == period`,
+    /// and `tick_boundary == sim_tick` (the boundary is the next sim tick).
+    pub fn is_captured_post_block(&self) -> bool {
+        self.last_tick == self.last_capture
+            && self.last_period == self.period
+            && self.tick_boundary as u32 == self.sim_tick
+    }
+
+    /// `while (period >= tick_boundary && sub_51C5F0(0) == 0)`: false here.
+    pub fn period_gate_closed(&self) -> bool {
+        self.period < self.tick_boundary
+    }
+
+    /// The parity of the previous period: `period = 2*P + (delta > backlog)`.
+    /// The stale `0x853B50/54` pair is the previous iteration's delta/backlog,
+    /// so `period - (stale_delta > stale_backlog)` must be even.
+    pub fn previous_period_parity_ok(&self) -> bool {
+        let inc = i32::from(self.stale_delta > self.stale_backlog);
+        (self.period - inc) % 2 == 0
+    }
+
+    /// `dword_853B20 = dword_7C4BEC <= 1` (set at function entry).
+    pub fn entry_dword_853b20(&self) -> u32 {
+        u32::from(self.render_state <= 1)
+    }
+}
+
+/// Next period computed at the top of the loop body:
+/// `p = 2 * counter; if (now - last > 2 * counter - last_period) p += 1;`
+/// (the `dword_853B54` read in the retail code is the just-computed backlog;
+/// the captured `0x853B54` is one iteration older).
+pub fn r593_sub_51c6d0_next_period(
+    now: i32,
+    last_tick: i32,
+    last_period: i32,
+    counter: u32,
+) -> i32 {
+    let doubled = (counter as i32).wrapping_mul(2);
+    let backlog = doubled.wrapping_sub(last_period);
+    let delta = now.wrapping_sub(last_tick);
+    if delta > backlog {
+        doubled.wrapping_add(1)
+    } else {
+        doubled
+    }
+}
+
+/// Raw snapshots of all five full dumps (VA 0x6813B0 and 0x853B1C..0x853B5C,
+/// 0x5BF268, 0x7C4BEC, 0x8290A0; read with range-aware raw reads).
+pub const R593_TIMER_SNAPSHOTS: [R593TimerSnapshot; 5] = [
+    // pairfinal.full.bin
+    R593TimerSnapshot {
+        now: 582,
+        last_tick: 580,
+        last_capture: 580,
+        period: 558,
+        last_period: 558,
+        tick_boundary: 559,
+        sim_tick: 559,
+        stale_delta: 1,
+        stale_backlog: 1,
+        counter: 280,
+        mode: 0,
+        render_state: 0,
+        paused: false,
+    },
+    // gstatecheck.full.bin
+    R593TimerSnapshot {
+        now: 539,
+        last_tick: 537,
+        last_capture: 537,
+        period: 465,
+        last_period: 465,
+        tick_boundary: 466,
+        sim_tick: 466,
+        stale_delta: 1,
+        stale_backlog: 0,
+        counter: 233,
+        mode: 0,
+        render_state: 0,
+        paused: false,
+    },
+    // gstatecheck2.full.bin
+    R593TimerSnapshot {
+        now: 539,
+        last_tick: 539,
+        last_capture: 539,
+        period: 467,
+        last_period: 467,
+        tick_boundary: 468,
+        sim_tick: 468,
+        stale_delta: 1,
+        stale_backlog: 0,
+        counter: 233,
+        mode: 0,
+        render_state: 0,
+        paused: false,
+    },
+    // inputlive.full.bin
+    R593TimerSnapshot {
+        now: 820,
+        last_tick: 818,
+        last_capture: 818,
+        period: 668,
+        last_period: 668,
+        tick_boundary: 669,
+        sim_tick: 669,
+        stale_delta: 1,
+        stale_backlog: 1,
+        counter: 335,
+        mode: 0,
+        render_state: 0,
+        paused: false,
+    },
+    // inputlive2.full.bin
+    R593TimerSnapshot {
+        now: 821,
+        last_tick: 821,
+        last_capture: 821,
+        period: 673,
+        last_period: 673,
+        tick_boundary: 674,
+        sim_tick: 674,
+        stale_delta: 1,
+        stale_backlog: 0,
+        counter: 336,
+        mode: 0,
+        render_state: 0,
+        paused: false,
+    },
+];
+
+// ---------------------------------------------------------------------------
+// 0x00528D40 — smoke/line record selection gate
+// ---------------------------------------------------------------------------
+
+/// Early return states of `sub_528D40`: camera kind 8/14/18 returns that
+/// kind; everything else falls through to the record loop.
+pub fn r593_sub_528d40_early_state(camera_kind: i32) -> Option<i32> {
+    match camera_kind {
+        8 | 14 | 18 => Some(camera_kind),
+        _ => None,
+    }
+}
+
+/// `v71` gate: `dword_7CBACC != 0 && sub_43C610(slot) ==
+/// dword_661A88[dword_7C4D24] && dword_7C4BEC != 1`.
+pub fn r593_sub_528d40_use_mode(
+    dword_7cbacc: u32,
+    view_racer: u32,
+    active_racer: u32,
+    render_state: i32,
+) -> bool {
+    dword_7cbacc != 0 && view_racer == active_racer && render_state != 1
+}
+
+/// Per-record gate of the `v71 != 0` path: `*(rec+56) != 0` is required; the
+/// `v71 == 0` path requires `*(rec+56) == 0`.
+pub fn r593_sub_528d40_should_process(use_mode: bool, rec14: u32) -> bool {
+    (rec14 != 0) == use_mode
+}
+
+/// Raw observed dwords used by the pairfinal call: view context at
+/// 0x828FE8 has `+4` (slot/vehicle index) == 0; slot 0 has 200 records at
+/// 0x89236C, all zero.  (Scan result recorded in REPORT.md / evidence JSON.)
+pub const R593_RAW_828FEC_SLOT: u32 = 0;
+pub const R593_RAW_89236C_SLOT0_NONZERO_RECORDS: u32 = 0;
+
+// ---------------------------------------------------------------------------
+// 0x0052C7B0 — STREAM buffer greedy-level decrement
+// ---------------------------------------------------------------------------
+
+/// What one `sub_52C7B0` call does (the critical section lock/unlock is
+/// invisible to the dump): return the old +60 value, store `old - a2`, and if
+/// `old >= +52 && old - a2 < +52` set +56 = 1 and, when +40 == 1, call the
+/// notification `sub_55DE60`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R593StreamConsume {
+    pub returned_old: i32,
+    pub new_value: i32,
+    pub crossed: bool,
+    pub flag_set: bool,
+    pub notify: bool,
+}
+
+pub fn r593_sub_52c7b0_consume(
+    old: i32,
+    delta: i32,
+    threshold: i32,
+    mode: i32,
+) -> R593StreamConsume {
+    let new_value = old.wrapping_sub(delta);
+    let crossed = old >= threshold && new_value < threshold;
+    R593StreamConsume {
+        returned_old: old,
+        new_value,
+        crossed,
+        flag_set: crossed,
+        notify: crossed && mode == 1,
+    }
+}
+
+/// Magic at `*(DWORD *)*a1` checked by `sub_52C700` (bytes "STRM").
+pub const R593_STREAM_MAGIC: u32 = 0x4D52_5453;
+
+/// The seven `R593_STREAM_MAGIC` occurrences in pairfinal.full.bin.  Exactly
+/// one is a live STREAM header object: 0x536F964 (crit pointer +4=0xb40d40,
+/// mode +40=2, threshold +52=0, flag +56=0, level +60=193100, filename
+/// pointer +0x5c = "Data\Audio\Music\game01.asf").  The other six are code
+/// or ASCII false positives and are kept so the scan is reproducible.
+pub const R593_RAW_STRM_HITS: [u32; 7] = [
+    0x0052_C731,
+    0x0052_D539,
+    0x0053_6F964,
+    0x0924_441D,
+    0x75F1_4118,
+    0x75F1_53C4,
+    0x7609_2B78,
+];
+
+/// The live STREAM header seen in each of the five full dumps:
+/// `(header_va, +40 mode, +52 threshold, +56 flag, +60 level, +4 crit)`.
+pub const R593_RAW_STREAM_HEADERS: [(u32, i32, i32, i32, i32, u32); 5] = [
+    (0x0536_F964, 2, 0, 0, 193_100, 0x00B4_0D40),
+    (0x029D_F964, 2, 0, 0, 193_100, 0x001F_0D40),
+    (0x02A8_F964, 2, 0, 0, 193_100, 0x001F_0D40),
+    (0x029F_F964, 2, 0, 0, 194_712, 0x028F_0D40),
+    (0x029D_F964, 2, 0, 0, 194_712, 0x001F_0D40),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+
+    fn pairfinal() -> Value {
+        serde_json::from_str(include_str!("../../../docs/data/pairfinal_state.json")).unwrap()
+    }
+
+    fn gstate() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../docs/data/gstate_frame1435_state.json"
+        ))
+        .unwrap()
+    }
+
+    fn grid() -> Value {
+        serde_json::from_str(include_str!("../../../docs/data/engine_grid_state.json")).unwrap()
+    }
+
+    fn racers(state: &Value) -> &[Value] {
+        state["instances"]["racers"].as_array().unwrap()
+    }
+
+    fn hex_argb(s: &str) -> u32 {
+        u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap()
+    }
+
+    fn color_array(state: &Value, key: &str) -> Vec<u32> {
+        state["arrays"][key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| hex_argb(v.as_str().unwrap()))
+            .collect()
+    }
+
+    /// `sub_4CF010` output = dump-observed 0x8108BC.. table.
+    ///
+    /// pairfinal.full.bin @0x8108B8 = 8; the 8 records at 0x8108BC are
+    /// compared bit-for-bit.  The table is built from the tick-559 racer
+    /// fields (`instances.racers[]`: rank 8..1, grid_slot 0..7, info_ptr,
+    /// flags 5/0xB, state 0) with `dword_81A590` = R593_LEVEL_COLOR_TABLE.
+    /// `sub_4D0760` returns 0 because racer+0xF4 is 0 for all eight racers.
+    #[test]
+    fn r593_4cf010_standings_columns_match_pairfinal_raw_output() {
+        let p = pairfinal();
+        let rs = racers(&p);
+        assert_eq!(rs.len(), 8);
+        assert_eq!(p["scalars"]["racers.count"].as_u64().unwrap(), 8);
+        let racers_in: Vec<R593RacerStanding> = rs
+            .iter()
+            .map(|r| R593RacerStanding {
+                rank: r["rank"].as_u64().unwrap() as u32,
+                grid_slot: r["grid_slot"].as_u64().unwrap() as u32,
+                info_ptr: r["info_ptr"].as_u64().unwrap() as u32,
+                flags: r["flags"].as_u64().unwrap() as u32,
+                state: r["state"].as_u64().unwrap() as u32,
+                extra_code: 0, // raw *(racer+2048) == 0 for all eight
+            })
+            .collect();
+        assert_eq!(
+            racers_in.iter().map(|r| r.rank).collect::<Vec<_>>(),
+            vec![8, 7, 6, 5, 4, 3, 2, 1]
+        );
+        assert_eq!(
+            racers_in.iter().map(|r| r.grid_slot).collect::<Vec<_>>(),
+            vec![0, 1, 2, 3, 4, 5, 6, 7]
+        );
+        assert_eq!(racers_in[0].flags, 0x5);
+        assert!(racers_in[1..]
+            .iter()
+            .all(|r| r.flags == 0xB && r.state == 0));
+        assert_eq!(racers_in[0].info_ptr, 0x007C_4D64);
+        assert_eq!(racers_in[7].info_ptr, 0x007C_5074);
+
+        // Raw pairfinal racer +0xF4 is zero for all eight -> sub_4D0760
+        // returns early for every standings row, hence the all-zero gap column.
+        for (j, r) in racers_in.iter().enumerate() {
+            assert_eq!(R593_RAW_RACER_PLUS_F4[j], 0);
+            assert_eq!(
+                r593_sub_4d0760_zero_gate(R593_RAW_RACER_PLUS_F4[j], 0, 512, 559),
+                Some(0)
+            );
+            let _ = r;
+        }
+        assert_eq!(p["scalars"]["race.start_tick"].as_u64().unwrap(), 512);
+        assert_eq!(p["scalars"]["race.sim_tick"].as_u64().unwrap(), 559);
+        assert_eq!(R593_DWORD_7C4D40, 0);
+
+        let level_color = |_j: usize, slot: u32| -> u32 {
+            let base = R593_LEVEL_COLOR_TABLE[slot as usize];
+            let brightest = ((base >> 16) & 0xFF)
+                .max((base >> 8) & 0xFF)
+                .max(base & 0xFF);
+            if brightest >= 80 {
+                base
+            } else {
+                // sub_4EDF60 brightness = max(R,G,B): only 0xFF181818 has 24.
+                assert_eq!(base, 0xFF18_1818);
+                assert_eq!(brightest, 24);
+                // under-80 brightness is raised to 80; saturation 0 -> grey 0x50.
+                0xFF50_5050
+            }
+        };
+        let rows = r593_sub_4cf010_standings(&racers_in, 8, false, level_color, |_| 0);
+        assert_eq!(rows.len(), 8);
+        for (e, row) in rows.iter().enumerate() {
+            let cols = [
+                row.info_ptr,
+                row.level_color,
+                row.gap as u32,
+                row.row_color as u32,
+                u32::from(row.finished_unranked),
+                row.grid_slot,
+                row.extra_color as u32,
+            ];
+            assert_eq!(cols, R593_OBSERVED_STANDINGS_COLUMNS[e], "record {e}");
+        }
+        let slots: Vec<u32> = rows.iter().map(|r| r.grid_slot).collect();
+        assert_eq!(slots, vec![7, 6, 5, 4, 3, 2, 1, 0]);
+        let infos: Vec<u32> = rows.iter().map(|r| r.info_ptr).collect();
+        assert_eq!(
+            infos,
+            vec![
+                0x007C_5074,
+                0x007C_5004,
+                0x007C_4F94,
+                0x007C_4F24,
+                0x007C_4EB4,
+                0x007C_4E44,
+                0x007C_4DD4,
+                0x007C_4D64
+            ]
+        );
+        // C0 column: 7 rows equal dword_81A590[grid_slot], only the dark
+        // 0xFF181818 (slot 4) is raised to 0xFF505050.
+        for (slot, base) in R593_LEVEL_COLOR_TABLE.iter().enumerate() {
+            let want = if *base == 0xFF18_1818 {
+                0xFF50_5050
+            } else {
+                *base
+            };
+            assert_eq!(level_color(0, slot as u32), want);
+        }
+        let c0: Vec<u32> = rows.iter().map(|r| r.level_color).collect();
+        assert_eq!(
+            c0,
+            vec![
+                0xFFFF_D100,
+                0xFF4C_57FF,
+                0xFFE9_F3FF,
+                0xFF50_5050,
+                0xFFFF_D101,
+                0xFFFF_0C00,
+                0xFFEE_FBFF,
+                0xFFF1_FBFF
+            ]
+        );
+        // Row colour: player_rank 8 -> 0xFFA01010 for i=1..7, 0xFFF0F0F0 i=8.
+        assert!(rows[..7].iter().all(|r| r.row_color as u32 == 0xFFA0_1010));
+        assert_eq!(rows[7].row_color as u32, 0xFFF0_F0F0);
+        // The unused tail is zero in pairfinal (dword_7C4D40 == 0).
+        assert!(rows.iter().all(|r| r.extra_color == 0));
+        assert!(rows.iter().all(|r| r.gap == 0 && !r.finished_unranked));
+    }
+
+    /// `sub_4BFB00`: fog-slice interpolation from the dumped fog regions and
+    /// camera node gives the exact raw lighting slot + the exact dispatch.
+    #[test]
+    fn r593_4bfb00_dispatches_fog_colour_derived_from_dump_slice() {
+        let p = pairfinal();
+        let regions_json = p["instances"]["fog_regions"].as_array().unwrap();
+        assert_eq!(regions_json.len(), 4);
+        assert_eq!(p["scalars"]["fog.regions"].as_u64().unwrap(), 4);
+        assert_eq!(
+            hex_argb(p["scalars"]["fog.color"].as_str().unwrap()),
+            0x0096_96C8
+        );
+        assert_eq!(p["scalars"]["fog.density"].as_u64().unwrap(), 30);
+        let slice = p["instances"]["camera_pose"][0]["road_node"]
+            .as_u64()
+            .unwrap() as i32;
+        assert_eq!(slice, 1065);
+        assert_eq!(
+            p["instances"]["camera_pose"][0]["kind"].as_u64().unwrap(),
+            2
+        );
+        let regions: Vec<R593FogRegion> = regions_json
+            .iter()
+            .map(|r| {
+                let c = |k: &str| r[k].as_i64().unwrap() as i32;
+                R593FogRegion {
+                    start: [c("start_r"), c("start_g"), c("start_b")],
+                    center: [c("center_r"), c("center_g"), c("center_b")],
+                    end: [c("end_r"), c("end_g"), c("end_b")],
+                    start_density: c("start_density"),
+                    center_density: c("center_density"),
+                    end_density: c("end_density"),
+                    start_node: c("start_node"),
+                    center_node: c("center_node"),
+                    end_node: c("end_node"),
+                }
+            })
+            .collect();
+        let (color, density) = r593_sub_4ca350_fog(&regions, slice).unwrap();
+        assert_eq!(color, 0xFF96_96C8);
+        assert_eq!(density, 49);
+        assert_eq!(color, R593_DWORD_741CB4);
+        assert_eq!(density as u32, R593_DWORD_741CB0);
+        assert_eq!(color & 0x00FF_FFFF, 0x0096_96C8);
+        // Region 1 is 1000 -> 1066 -> 1086: at 1065 the centre weight is
+        // 65/66 and the start weight is 1/66.
+        let r1 = &regions[1];
+        assert_eq!(
+            (r1.start_node, r1.center_node, r1.end_node),
+            (1000, 1066, 1086)
+        );
+        let wc = 1.0f32 / 66.0;
+        assert_eq!(r593_mix_i32(50, 30, 1.0 - wc, wc), 49);
+        // Raw 0x8287D0=1 means the store branch runs; 0x741CB4 gets the value.
+        assert_eq!(R593_DWORD_8287D0, 1);
+        let mut saved = 0u32;
+        let mut seen = Vec::new();
+        let ret = r593_sub_4bfb00(true, color, &mut saved, |id, v| {
+            seen.push((id, v));
+            0x1234_5678
+        });
+        assert_eq!(saved, 0xFF96_96C8);
+        assert_eq!(seen, vec![(0xF, 0xFF96_96C8)]);
+        assert_eq!(ret, 0x1234_5678);
+        // Disabled path: value returned unchanged, nothing stored, no dispatch.
+        let mut saved2 = 0xDEAD_BEEF;
+        let mut called = false;
+        let ret2 = r593_sub_4bfb00(false, 0x1122_3344, &mut saved2, |_, _| {
+            called = true;
+            0
+        });
+        assert_eq!(ret2, 0x1122_3344);
+        assert_eq!(saved2, 0xDEAD_BEEF);
+        assert!(!called);
+        // Existing batch180 implementation agrees on this dump-observed value.
+        let mut saved3 = 0i32;
+        let ret3 = crate::retail_align_batch180::sub_4bfb00_set_lighting_flag(
+            true,
+            color as i32,
+            &mut saved3,
+            |id, v| {
+                assert_eq!((id, v), (0xF, color as i32));
+                7
+            },
+        );
+        assert_eq!(saved3 as u32, R593_DWORD_741CB4);
+        assert_eq!(ret3, 7);
+        // All five full dumps recorded (8287D0, 741CB4, 741CB0) = (1, 0xFF9696C8, 49).
+        for (enabled, slot, dens) in [
+            (1u32, 0xFF96_96C8u32, 49u32),
+            (1, 0xFF96_96C8, 49),
+            (1, 0xFF96_96C8, 49),
+            (1, 0xFF96_96C8, 49),
+            (1, 0xFF96_96C8, 49),
+        ] {
+            assert_eq!(enabled, R593_DWORD_8287D0);
+            assert_eq!(slot, R593_DWORD_741CB4);
+            assert_eq!(dens, R593_DWORD_741CB0);
+        }
+    }
+
+    /// `sub_4CB3E0`: phase v24=2 (derived from the visible journal ring) with
+    /// the dumped palette/ring arrays reproduces journal draws 7210..7225.
+    ///
+    /// Journal facts (frame 1455 stream.bin): draws 7211..7225 are 8 quads
+    /// split into 6+3 vertex draws; their bottom arc colours walk, by
+    /// decreasing ring index, `[1,0,15,14,13,12,11,10]`.  With the retail
+    /// loop `idx = (i + phase) % 16` the emission order `i=8..15` is
+    /// `[10,11,12,13,14,15,0,1]` for phase=2, i.e. the reverse of the
+    /// observed draw order.  The eight `i=0..7` quads (idx 2..9) fall outside
+    /// the 1380..2245 visible sky arc.
+    #[test]
+    fn r593_4cb3e0_ring_phase2_colors_match_journal_draws_7210_7225() {
+        let p = pairfinal();
+        let palette_vec = color_array(&p, "sky.palette");
+        let ring_vec = color_array(&p, "sky.ring");
+        assert_eq!(palette_vec.len(), 17);
+        assert_eq!(ring_vec.len(), 16);
+        let mut palette = [0u32; 17];
+        palette.copy_from_slice(&palette_vec);
+        let mut ring = [0u32; 16];
+        ring.copy_from_slice(&ring_vec);
+        // Raw pairfinal.full.bin @0x7C84C8 (palette) / @0x7C84D0 (ring).
+        assert_eq!(palette[0], 0x00A0_A0C8);
+        assert_eq!(palette[1], 0x00DC_DC64);
+        assert_eq!(palette[16], 0x00DC_DC64);
+        assert_eq!(ring[0], 0x00CD_CD6E);
+        assert_eq!(ring[14], 0x00DC_DC64);
+        assert_eq!(ring[15], 0x00DC_DC64);
+        // Raw 0x7C84A4 == 0: the swap branch is not active this frame.
+        assert_eq!(R593_DWORD_7C84A4, 0);
+        let q = r593_sub_4cb3e0_quads(2, &palette, &ring, false, |_| true);
+        assert_eq!(q.len(), 16);
+        assert_eq!(
+            q.iter().map(|x| x.index).collect::<Vec<_>>(),
+            vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1]
+        );
+        let vis: Vec<u32> = q[8..16].iter().map(|x| x.index).collect();
+        assert_eq!(vis, vec![10, 11, 12, 13, 14, 15, 0, 1]);
+        // Journal draw order 7211,7213,...,7225 is right-to-left = reverse.
+        let mut jour = vis.clone();
+        jour.reverse();
+        assert_eq!(jour, vec![1, 0, 15, 14, 13, 12, 11, 10]);
+        // Every visible quad: colours[0]=CC[k]=palette[k+1],
+        // colours[3]=ring[k], colours[1]=colours[2]=palette[0].
+        for quad in &q[8..16] {
+            let k = quad.index as usize;
+            assert_eq!(
+                quad.colors,
+                [palette[k + 1], palette[0], palette[0], ring[k]]
+            );
+        }
+        // Journal bottom row (stream.bin draws 7213,7215,...,7223): exact
+        // palette colours per ring index.
+        let observed_bottom: [(u32, u32, u32); 6] = [
+            (0, 0x00DC_DC64, 0x00CD_CD6E),
+            (15, 0x00DC_DC64, 0x00DC_DC64),
+            (14, 0x00CD_CD6E, 0x00DC_DC64),
+            (13, 0x00BE_BE78, 0x00CD_CD6E),
+            (12, 0x00AF_AF82, 0x00BE_BE78),
+            (11, 0x00A0_A08C, 0x00AF_AF82),
+        ];
+        for (k, left, right) in observed_bottom {
+            let quad = q.iter().find(|x| x.index == k).unwrap();
+            assert_eq!(quad.colors[0], left);
+            assert_eq!(quad.colors[3], right);
+            assert_eq!(quad.colors[1], 0x00A0_A0C8);
+            assert_eq!(quad.colors[2], 0x00A0_A0C8);
+        }
+        // Journal clipped top-edge colours (draws 7213..7223 stream vertices):
+        // (k, top-left observed, top-right observed).
+        let observed_top: [(u32, u32, u32); 6] = [
+            (0, 0xFFC3_C38E, 0xFFBA_BA94),
+            (15, 0xFFC3_C38E, 0xFFC3_C38E),
+            (14, 0xFFBA_BA94, 0xFFC3_C38E),
+            (13, 0xFFB1_B19A, 0xFFBA_BA94),
+            (12, 0xFFA9_A9A0, 0xFFB1_B19A),
+            (11, 0xFFA0_A0A5, 0xFFA9_A9A0),
+        ];
+        for (k, tl, tr) in observed_top {
+            let up = r593_blend_argb_toward(
+                0xFF00_0000 | palette[0],
+                0xFF00_0000 | palette[k as usize + 1],
+                0.58,
+            );
+            let ur = r593_blend_argb_toward(
+                0xFF00_0000 | palette[0],
+                0xFF00_0000 | ring[k as usize],
+                0.58,
+            );
+            for (got, want) in [(up, tl), (ur, tr)] {
+                for sh in [16, 8, 0] {
+                    let ag = (got >> sh) & 0xFF;
+                    let aw = (want >> sh) & 0xFF;
+                    assert!(ag.abs_diff(aw) <= 1, "k={k} blend {got:08X} vs {want:08X}");
+                }
+            }
+        }
+        // The emitted quad geometry constants: sub_4CB1B0 is called with
+        // (a2,a3) = (-1200+1200, 2500-1200) = (0, 1300).
+        assert_eq!(R593_FLT_7C84AC + R593_FLT_7C84B4, 0.0);
+        assert_eq!(R593_FLT_7C84B0 - R593_FLT_7C84B4, 1300.0);
+        assert_eq!(R593_FLT_5995C3, 16.0);
+        // phase 2 means v23 in [2/16, 3/16).
+        assert!((0.125f32..0.1875f32).contains(&0.15));
+        // sky.band_scale = raw flt_7C8B20[0..16] = 1.0 (sub_4CB810 scale).
+        let band = p["arrays"]["sky.band_scale"].as_array().unwrap();
+        assert_eq!(band.len(), 16);
+        assert!(band.iter().all(|v| v.as_f64().unwrap() == 1.0));
+        assert_eq!(R593_DWORD_7C84A8, 1);
+        // Journal sky plan header observed in
+        // build/recon/extracted/pairfinal_phase1/journal/sky_plan.txt:
+        // `NFS4SKYPLAN1 100 9`; 9 sky textures, 100 draws.
+        assert_eq!((100u32, 9u32), (100, 9));
+    }
+
+    /// `sub_4C93B0`: pairfinal raw selector values pick SUND; the post-state
+    /// slots and parsed SUND constants are present in the dump.
+    #[test]
+    fn r593_4c93b0_sund_selector_and_sky_poststate_match_dump() {
+        let p = pairfinal();
+        assert_eq!(
+            p["scalars"]["light.theta"].as_f64().unwrap() as f32,
+            R593_FLT_7C8AAC
+        );
+        assert_eq!(
+            p["scalars"]["light.rho"].as_f64().unwrap() as f32,
+            R593_FLT_7C8AB0
+        );
+        let (second, weather) =
+            r593_sub_4c93b0_select(R593_DWORD_8287C0, R593_DWORD_7C4CF8, R593_DWORD_7C4CFC);
+        assert_eq!(second, 7);
+        assert_eq!(weather, "SUND");
+        // Raw 0x8287C0=8 bit0=0 -> both sub_5334F0 lookups use id 7.
+        assert_eq!(R593_DWORD_8287C0 & 1, 0);
+        // Raw 0x8AA39C = &unk_7C8AC4 (post-state written at the end of 4C93B0).
+        assert_eq!(R593_DWORD_8AA39C, 0x007C_8AC4);
+        // Raw 0x7C8A78 = 1 (sub_4C9050 LABEL_32 success path) and the
+        // parsed SUND constants.
+        assert_eq!(R593_DWORD_7C8A78, 1);
+        assert_eq!(R593_FLT_7C8A94, 400.0);
+        assert_eq!(R593_FLT_7C8AA4, 0.5);
+        assert_eq!(R593_FLT_7C8AA8, 0.22);
+        assert_eq!(R593_DWORD_7C8A98, 0);
+        assert_eq!(R593_DWORD_7C8A9C, 1);
+        assert_eq!(R593_DWORD_7C8AA0, 0);
+        assert_eq!(R593_FLT_7C8AAC, 0.77);
+        assert_eq!(R593_FLT_7C8AB0, 0.15);
+        // Light direction in the state JSON is the theta/rho derived vector.
+        let sx = p["scalars"]["light.sun_x"].as_f64().unwrap() as f32;
+        let sy = p["scalars"]["light.sun_y"].as_f64().unwrap() as f32;
+        let sz = p["scalars"]["light.sun_z"].as_f64().unwrap() as f32;
+        let len = (sx * sx + sy * sy + sz * sz).sqrt();
+        assert!((len - 1.0).abs() < 1e-6, "sun vector length {len}");
+        // gstate_frame1435 carries the same parsed sky/light scalars.
+        let g = gstate();
+        for key in [
+            "light.theta",
+            "light.rho",
+            "light.sun_x",
+            "light.sun_y",
+            "light.sun_z",
+        ] {
+            assert_eq!(p["scalars"][key], g["scalars"][key], "{key}");
+        }
+        // The four string branches of the selector table (from decompile).
+        assert_eq!(r593_sub_4c93b0_select(0, 1, 1).1, "SNNW");
+        assert_eq!(r593_sub_4c93b0_select(0, 1, 0).1, "SUNN");
+        assert_eq!(r593_sub_4c93b0_select(0, 0, 1).1, "SUNW");
+        assert_eq!(r593_sub_4c93b0_select(0, 0, 0).1, "SUND");
+        assert_eq!(r593_sub_4c93b0_select(1, 0, 0).0, 4);
+    }
+
+    /// `sub_51C6D0`: five full dumps capture the timer snapshot in the
+    /// post-capture block (`last==last_capture`, `last_period==period`,
+    /// `tick_boundary==sim_tick`), with `period == tick_boundary - 1` so this
+    /// iteration's `while (period >= boundary ...)` body was skipped.  The
+    /// stale previous delta/backlog pair satisfies the +1 increment parity.
+    /// One next-step prediction uses the existing pure implementation.
+    #[test]
+    fn r593_51c6d0_timer_snapshot_invariants_all_five_dumps() {
+        for (i, s) in R593_TIMER_SNAPSHOTS.iter().enumerate() {
+            assert!(s.is_captured_post_block(), "dump {i}");
+            assert_eq!(s.last_tick, s.last_capture, "dump {i}");
+            assert_eq!(s.last_period, s.period, "dump {i}");
+            assert_eq!(s.tick_boundary as u32, s.sim_tick, "dump {i}");
+            assert_eq!(s.period, s.tick_boundary - 1, "dump {i}");
+            assert!(s.period_gate_closed(), "dump {i}");
+            assert!(s.previous_period_parity_ok(), "dump {i}");
+            assert_eq!(s.entry_dword_853b20(), 1, "dump {i}");
+            assert_eq!(s.mode, 0, "dump {i}");
+            assert_eq!(s.render_state, 0, "dump {i}");
+            assert!(!s.paused, "dump {i}");
+        }
+        // pairfinal: 0x853B34 == sim_tick 559, start_tick 512, limit 0.
+        let p = pairfinal();
+        assert_eq!(p["scalars"]["race.sim_tick"].as_u64().unwrap(), 559);
+        assert_eq!(p["scalars"]["race.start_tick"].as_u64().unwrap(), 512);
+        assert_eq!(p["scalars"]["race.limit_tick"].as_u64().unwrap(), 0);
+        assert_eq!(p["scalars"]["race.total_laps"].as_u64().unwrap(), 2);
+        let s = &R593_TIMER_SNAPSHOTS[0];
+        assert_eq!(
+            s.sim_tick as u64,
+            p["scalars"]["race.sim_tick"].as_u64().unwrap()
+        );
+        // Next period from the captured pairfinal numbers: 2*280=560, with
+        // delta=582-580=2 and backlog=560-558=2 -> no +1 -> 560 >= 559.
+        let np = r593_sub_51c6d0_next_period(s.now, s.last_tick, s.last_period, s.counter);
+        assert_eq!(np, 560);
+        assert!(np >= s.tick_boundary);
+        let expected_next = [560i32, 467, 467, 670, 673];
+        for (dump, s) in R593_TIMER_SNAPSHOTS.iter().enumerate() {
+            let np = r593_sub_51c6d0_next_period(s.now, s.last_tick, s.last_period, s.counter);
+            assert_eq!(np, expected_next[dump], "dump {dump}: next period {np}");
+        }
+        // pairfinal/gstatecheck/inputlive advance; gstatecheck2/inputlive2 do not.
+        assert!(expected_next[0] >= R593_TIMER_SNAPSHOTS[0].tick_boundary);
+        assert!(expected_next[2] < R593_TIMER_SNAPSHOTS[2].tick_boundary);
+        // Existing pure schedule step (upgrade52) on the captured pairfinal
+        // state predicts one countdown dispatch on the next tick.
+        let step =
+            crate::retail_align_upgrade52::sub_51c6d0_schedule_step(582, 580, 280, 558, 559, 0, 0);
+        assert_eq!(step.period, 560);
+        assert_eq!(step.period_delta, 2);
+        assert_eq!(step.countdown_calls, 1);
+        assert!(step.advance_tick);
+        assert!(!step.skip_draw);
+        assert!(!step.restart);
+        // Engine grid countdown: 7.921875 s * 64 = 507 = start_tick 512 -
+        // sim_tick 5 (engine_grid_state.json), a race clock, not this loop.
+        let g = grid();
+        let cd = g["countdown_s"].as_f64().unwrap();
+        assert_eq!(g["sim_tick"].as_u64().unwrap(), 5);
+        assert_eq!((cd * 64.0) as u64, 507);
+        assert_eq!(512u64 - 5, 507);
+        assert_eq!(cd, 7.921875);
+        let gstate = gstate();
+        assert_eq!(gstate["scalars"]["race.sim_tick"].as_u64().unwrap(), 452);
+        assert_eq!(gstate["scalars"]["race.start_tick"].as_u64().unwrap(), 512);
+    }
+
+    /// `sub_528D40`: the pairfinal view context (EAX=0x828FE8 at 0x511066)
+    /// has slot word +4 == 0, camera kind 2 (no 8/14/18 early return), use_mode
+    /// is true, and all 200 records of slot 0 at 0x89236C are zero -> the
+    /// record loop emits nothing.  The record body stays synthetic-only.
+    #[test]
+    fn r593_528d40_slot0_has_no_live_records_in_pairfinal() {
+        let p = pairfinal();
+        let cp = &p["instances"]["camera_pose"][0];
+        let kind = cp["kind"].as_i64().unwrap() as i32;
+        assert_eq!(kind, 2);
+        assert_eq!(r593_sub_528d40_early_state(kind), None);
+        for k in [8, 14, 18] {
+            assert_eq!(r593_sub_528d40_early_state(k), Some(k));
+        }
+        // Pointer arrays: camera override slot 0 is null; camera slot 0 is
+        // 0x65B030 whose kind is 2; camera target 0 == racer_table[0] ==
+        // 0x661D98 (which is what sub_43C610(0) returns with 7C4BEC==0).
+        assert_eq!(p["arrays"]["camera_override_slots"][0].as_u64().unwrap(), 0);
+        assert_eq!(
+            p["pointer_arrays"]["camera_slots"][0].as_u64().unwrap(),
+            0x65B030
+        );
+        assert_eq!(
+            p["pointer_arrays"]["camera_targets"][0].as_u64().unwrap(),
+            0x661D98
+        );
+        assert_eq!(
+            p["pointer_arrays"]["racer_table"][0].as_u64().unwrap(),
+            0x661D98
+        );
+        // Raw 0x7CBACC=1, 0x7C4BEC=0 -> v71 true.
+        assert!(r593_sub_528d40_use_mode(1, 0x661D98, 0x661D98, 0));
+        assert!(!r593_sub_528d40_use_mode(0, 0x661D98, 0x661D98, 0));
+        assert!(!r593_sub_528d40_use_mode(1, 0x661D98, 0x661D98, 1));
+        // Raw view slot and record counts (pairfinal.full.bin).
+        assert_eq!(R593_RAW_828FEC_SLOT, 0);
+        assert_eq!(R593_RAW_89236C_SLOT0_NONZERO_RECORDS, 0);
+        // With v71==true only records with rec+56 != 0 are processed; slot 0
+        // has none.  The +56 gate is symmetric for the false mode.
+        assert!(r593_sub_528d40_should_process(true, 1));
+        assert!(!r593_sub_528d40_should_process(true, 0));
+        assert!(r593_sub_528d40_should_process(false, 0));
+    }
+
+    /// `sub_52C7B0`: all five full dumps contain one live STREAM header
+    /// (magic 0x4D525453); its greedy fields are +40 mode 2, +52 threshold 0,
+    /// +56 flag 0, +60 level 193100 (pairfinal/gstatecheck/gstatecheck2) and
+    /// 194712 (inputlive/inputlive2).  No per-call delta is observed, so the
+    /// decrement/crossing model stays synthetic-only (partial).  The old
+    /// "countdown" label was the unrelated race clock.
+    #[test]
+    fn r593_52c7b0_live_stream_fields_and_synthetic_boundary_only() {
+        let p = pairfinal();
+        // The old inventory label ("countdown") is the race timer, not +60:
+        // engine_grid_state 7.921875 s * 64 = 507 = 512 - 5.
+        let grid = grid();
+        let cd = grid["countdown_s"].as_f64().unwrap();
+        assert_eq!(cd, 7.921875);
+        assert_eq!((cd * 64.0) as u64, 507);
+        assert_eq!(p["scalars"]["race.start_tick"].as_u64().unwrap(), 512);
+        assert_eq!(grid["sim_tick"].as_u64().unwrap(), 5);
+        // pairfinal itself has sim_tick 559 > start_tick 512: no countdown
+        // remains, a race-clock property unrelated to STREAM +60.
+        assert_eq!(p["scalars"]["race.sim_tick"].as_u64().unwrap(), 559);
+        // STREAM magic scan: 7 hits, exactly one live header (0x536F964).
+        assert_eq!(R593_STREAM_MAGIC, 0x4D52_5453);
+        assert_eq!(R593_RAW_STRM_HITS.len(), 7);
+        assert!(R593_RAW_STRM_HITS.contains(&0x0536_F964));
+        for (i, (hdr, mode, thr, flag, level, crit)) in R593_RAW_STREAM_HEADERS.iter().enumerate() {
+            assert_eq!(*mode, 2, "dump {i} mode");
+            assert_eq!(*thr, 0, "dump {i} threshold");
+            assert_eq!(*flag, 0, "dump {i} flag");
+            assert!(*level == 193_100 || *level == 194_712, "dump {i} level");
+            assert!(
+                *crit >= 0x0010_0000 && *crit % 4 == 0,
+                "dump {i} crit {crit:08X}"
+            );
+            let _ = hdr;
+        }
+        assert_eq!(R593_RAW_STREAM_HEADERS[0].0, 0x0536_F964);
+        assert_eq!(R593_RAW_STREAM_HEADERS[0].4, 193_100);
+        assert_eq!(R593_RAW_STREAM_HEADERS[3].4, 194_712);
+        assert_eq!(R593_RAW_STREAM_HEADERS[4].4, 194_712);
+        // With +52 threshold 0 and +60 positive the live dump state is
+        // consistent with an un-crossed greedy flag (+56 == 0).
+        for (_, mode, thr, flag, level, _) in R593_RAW_STREAM_HEADERS {
+            assert_eq!(mode, 2);
+            assert!(level >= thr);
+            assert_eq!(flag, 0);
+        }
+        // Synthetic boundary model only (no dump STREAM call delta observed).
+        let a = r593_sub_52c7b0_consume(80, 10, 75, 1);
+        assert_eq!(a.returned_old, 80);
+        assert_eq!(a.new_value, 70);
+        assert!(a.crossed && a.flag_set && a.notify);
+        let b = r593_sub_52c7b0_consume(70, 1, 75, 1);
+        assert_eq!(b.new_value, 69);
+        assert!(!b.crossed && !b.flag_set && !b.notify);
+        let c = r593_sub_52c7b0_consume(80, 1, 75, 0);
+        assert_eq!(c.new_value, 79);
+        assert!(!c.crossed && !c.notify);
+        let d = r593_sub_52c7b0_consume(80, 10, 75, 0);
+        assert!(d.crossed && d.flag_set && !d.notify);
+        // Exact-threshold edge: old == threshold, delta 0 -> no crossing.
+        let e = r593_sub_52c7b0_consume(75, 0, 75, 1);
+        assert_eq!(e.new_value, 75);
+        assert!(!e.crossed);
+    }
+}

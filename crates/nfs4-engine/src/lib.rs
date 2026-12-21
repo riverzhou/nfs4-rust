@@ -220,6 +220,7 @@ pub mod retail_dump_align622_gv;
 pub mod retail_dump_align622_gy;
 pub mod retail_dump_align622_gz;
 pub mod retail_dump_align623_hf;
+pub mod retail_dump_align623_hd;
 pub mod retail_dump_align622_gt;
 pub mod retail_dump_align622_gs;
 pub mod retail_dump_align621_gl;

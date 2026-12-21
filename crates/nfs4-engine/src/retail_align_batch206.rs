@@ -595,7 +595,9 @@ pub struct Sub481a00Call {
 }
 
 pub const SUB_481A00_QWORD_5CEB98: i32 = 0x005C_EB98;
-pub const SUB_481A00_DWORD_5CEBA0: i32 = 0x005C_EB94;
+/// Dump code bytes at `0x421622` and `0x42167B` are `b9 a0 eb 5c 00`
+/// (`mov ecx, 0x5CEBA0`); the previous `0x5CEB94` value was wrong.
+pub const SUB_481A00_DWORD_5CEBA0: i32 = 0x005C_EBA0;
 pub const SUB_421130: i32 = 0x0042_1130;
 pub const SUB_420E90: i32 = 0x0042_0E90;
 pub const SUB_462DA0: i32 = 0x0046_2DA0;
@@ -2548,7 +2550,7 @@ mod tests {
         assert_eq!(state.dword_a4, 0x12A0);
         assert_eq!(
             scheduled,
-            vec![[2, 0x005C_EB98, 0x005C_EB94, 2, 0, 0, 0, 0x0042_0E90]]
+            vec![[2, 0x005C_EB98, 0x005C_EBA0, 2, 0, 0, 0, 0x0042_0E90]]
         );
 
         // Second call does not initialize again but does retouch text.
@@ -2644,7 +2646,7 @@ mod tests {
         assert_eq!(state.qword_high, 0x0059_2288);
         assert_eq!(
             scheduled,
-            vec![[2, 0x005C_EB98, 0x005C_EB94, 2, 0, 0, 0, 0x0042_0E90]]
+            vec![[2, 0x005C_EB98, 0x005C_EBA0, 2, 0, 0, 0, 0x0042_0E90]]
         );
 
         // any other mode (1/4/...) -> 0xE0, text 0x2A0/0x2A1, callback 421130.
@@ -2670,7 +2672,7 @@ mod tests {
         assert_eq!(state.dword_a4, 0x22A1);
         assert_eq!(
             scheduled,
-            vec![[2, 0x005C_EB98, 0x005C_EB94, 2, 0, 0, 0, 0x0042_1130]]
+            vec![[2, 0x005C_EB98, 0x005C_EBA0, 2, 0, 0, 0, 0x0042_1130]]
         );
     }
 

@@ -796,8 +796,9 @@ pub fn sub_555380(selector: &mut u32, worker: impl FnOnce(u32) -> (usize, u32)) 
 ///
 /// Queries the 32-byte file slot identified by negated index `~index`.
 /// On success fills the out values from slot offsets `+8`, `+28`, `+12` and
-/// (optionally) asks `get_disk_free` for the drive letter `lane + 'A'`
-/// (drive string `X:\`).  Returns true unless the optional disk query fails.
+/// (optionally) asks `get_disk_free` for the drive letter `lane + 0x40`
+/// (the original executes `add al, 0x40`; drive string `X:\`).  Returns true
+/// unless the optional disk query fails.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Retail567300Slot {
     pub open: bool,
@@ -822,7 +823,7 @@ pub fn sub_567300(
         return None;
     }
     let disk = if want_disk_free {
-        let drive = char::from(slot.lane.wrapping_add(b'A'));
+        let drive = char::from(slot.lane.wrapping_add(0x40));
         match get_disk_free(drive) {
             Some(bytes) => Some(bytes),
             None => return None,
@@ -1799,15 +1800,17 @@ mod tests {
 
     #[test]
     fn sub_567300_reads_slot_fields_and_drive_free_space() {
+        // Dump evidence: `0x567300` contains `add al, 0x40`; the only open
+        // slot has lane 4 and must query drive 'D' (not 'E').
         let slots = [Retail567300Slot {
             open: true,
-            lane: 2,
+            lane: 4,
             field8: 0x1111,
             field12: 0x3333,
             field28: 0x2222,
         }];
         let got = sub_567300(-1, &slots, true, |drive| {
-            assert_eq!(drive, 'C');
+            assert_eq!(drive, 'D');
             Some(0x1234_5678)
         });
         assert_eq!(got, Some((0x1111, 0x2222, 0x3333, Some(0x1234_5678))));

@@ -510,7 +510,8 @@ pub struct Sub40d910Input {
     pub table384: f32,
     pub table184: f32,
     pub table1fc: f32,
-    pub table20c: i32,
+    /// `table+0x20C` is an f32 in the dump (bits `0x3EDC28F6..0x3F03D70A`).
+    pub table20c: f32,
     pub dword_7c4cd4: i32,
     pub field1400: i32,
     pub a578: f32,
@@ -543,7 +544,7 @@ impl Default for Sub40d910Input {
             table384: 0.0,
             table184: 0.0,
             table1fc: 0.0,
-            table20c: 0,
+            table20c: 0.0,
             dword_7c4cd4: 0,
             field1400: 0,
             a578: 0.0,
@@ -574,26 +575,17 @@ impl Default for Sub40d910Input {
 /// player lane/position multipliers, the 12.0 cap, the 0.98/0.99 assist
 /// scales, the (1-0.25*avg)(1-0.25*a57c)(1-0.1*a578) chain and the final
 /// `1 - |x|*clamp(|x-table184-(-0.5)|,0,0.1)*table20c` correction.
+///
+/// `table+0x20C` is an f32 (`0x3EDC28F6..0x3F03D70A` = 0.43..0.515 in the
+/// dumps).  The original x87 code evaluates the chain in extended precision
+/// with double constants; the explicit f64 intermediates below reproduce all
+/// 48 dump output bit patterns exactly.
 pub fn sub_40d910_upgrade(a: &Sub40d910Input) -> (f32, u8) {
-    if a.flags504 & 0x20 != 0 {
-        let _ = a.table384;
-        let mut limit = a.a1764;
-        if a.flags505 & 2 != 0 {
-            if a.flags504 & 1 != 0 && a.a824 > limit {
-                return (0.0, 0);
-            }
-        } else {
-            if (a.dword_7c4cd4 == 0 || a.dword_7c4cd4 == 2) && (a.field1400 & 0x7fff_ffff) != 0 {
-                limit *= 1.0 - a.a578 * 0.46;
-            }
-            if a.flags504 & 1 != 0 && limit * a.a81c < a.a824 {
-                return (0.0, 0);
-            }
-        }
-        return finish_40d910(a, limit);
-    }
-    let mut limit = if a.flags505 & 2 != 0 && a.a2048 == 1 {
-        a.table180 * 1.05
+    let _ = a.table384;
+    let mut limit = if a.flags504 & 0x20 != 0 {
+        a.a1764
+    } else if a.flags505 & 2 != 0 && a.a2048 == 1 {
+        (a.table180 as f64 * 1.05_f64) as f32
     } else {
         a.table180
     };
@@ -603,9 +595,9 @@ pub fn sub_40d910_upgrade(a: &Sub40d910Input) -> (f32, u8) {
         }
     } else {
         if (a.dword_7c4cd4 == 0 || a.dword_7c4cd4 == 2) && (a.field1400 & 0x7fff_ffff) != 0 {
-            limit *= 1.0 - a.a578 * 0.46;
+            limit = ((1.0_f64 - a.a578 as f64 * 0.46_f64) * limit as f64) as f32;
         }
-        if a.flags504 & 1 != 0 && limit * a.a81c < a.a824 {
+        if a.flags504 & 1 != 0 && (limit as f64) * (a.a81c as f64) < a.a824 as f64 {
             return (0.0, 0);
         }
     }
@@ -614,68 +606,74 @@ pub fn sub_40d910_upgrade(a: &Sub40d910Input) -> (f32, u8) {
 
 fn finish_40d910(a: &Sub40d910Input, limit: f32) -> (f32, u8) {
     if a.a824 > limit {
-        return (a.a824 * -0.01, 0);
+        return ((a.a824 as f64 * -0.01_f64) as f32, 0);
     }
-    let raw = (a.a824 - 0.5) as i32;
+    let raw = (a.a824 as f64 - 0.5_f64) as i32;
     let idx = raw.clamp(0, 111) as usize;
     let mut v = a.speed_table[idx];
     if a.a244 > 100 {
         if a.dword_7c4d10 == 0 {
-            v *= 0.9;
+            v = (v as f64 * 0.9_f64) as f32;
         } else if a.dword_7c4d10 == 1 {
-            v *= 0.95;
+            v = (v as f64 * 0.95_f64) as f32;
         }
         if a.dword_82651c == 2 {
-            v *= 1.05;
+            v = (v as f64 * 1.05_f64) as f32;
         }
     }
-    v *= a.sub40d650;
+    v = (v as f64 * a.sub40d650 as f64) as f32;
     if a.a1680 > 0 {
-        v *= 1.3;
+        v = (v as f64 * 1.3_f64) as f32;
     }
     if a.flags505 & 2 != 0 && a.a2048 == 1 {
-        let diff = a.a248 - a.leader248;
+        let diff = a.a248.wrapping_sub(a.leader248);
         if (a.flags504 as i8) >= 0 {
             if diff > -8 && diff < 20 {
                 let lane_abs = (a.a2042 >> 16).abs();
-                v *= if lane_abs <= 10 {
+                let k = if lane_abs <= 10 {
                     if lane_abs <= 5 {
-                        1.2
+                        1.2_f64
                     } else {
-                        1.3
+                        1.3_f64
                     }
                 } else {
-                    1.4
+                    1.4_f64
                 };
+                v = (v as f64 * k) as f32;
             } else {
-                v *= 1.5;
+                v = (v as f64 * 1.5_f64) as f32;
             }
         } else {
-            v *= 1.15;
+            v = (v as f64 * 1.15_f64) as f32;
         }
     }
-    if a.flags504 & 0x10 != 0 && idx < 2 {
-        v = v.min(12.0);
+    if a.flags504 & 0x10 != 0 && idx < 2 && v > 12.0 {
+        v = 12.0;
     }
     if a.flags504 & 8 != 0 && a.flags505 & 2 == 0 {
         if a.sub40a140 == 0 {
-            v *= 0.98;
+            v = (v as f64 * 0.98_f64) as f32;
         } else if a.sub40a140 == 1 {
-            v *= 0.99;
+            v = (v as f64 * 0.99_f64) as f32;
         }
     }
     if (a.dword_7c4cd4 == 0 || a.dword_7c4cd4 == 2) && a.flags505 & 2 == 0 {
-        let avg = (a.a560 + a.a564) * 0.5;
-        v *= 1.0 - avg * 0.25;
-        v *= 1.0 - a.a57c * 0.25;
-        v *= 1.0 - a.a578 * 0.1;
+        let avg = ((a.a560 as f64 + a.a564 as f64) * 0.5_f64) as f32;
+        let p = (0.25_f64 * avg as f64) as f32;
+        v = ((1.0_f64 - p as f64) * v as f64) as f32;
+        let q = (0.25_f64 * a.a57c as f64) as f32;
+        v = ((1.0_f64 - q as f64) * v as f64) as f32;
+        let r = (a.a578 as f64 * 0.1_f64) as f32;
+        v = ((1.0_f64 - r as f64) * v as f64) as f32;
     }
     if a.flags504 & 1 != 0 {
-        let center = a.table184 - 0.5;
-        let var18 = -a.a50 * 2.0;
-        let clamped = (var18 - center).abs().clamp(0.0, 0.1);
-        let var14 = var18.abs() * clamped;
-        v *= 1.0 - var14 * a.table20c as f32;
+        let center = (a.table184 as f64 - 0.5_f64) as f32;
+        let var18 = (-(a.a50 as f64) * 2.0_f64) as f32;
+        let var14 = (var18 as f64 - center as f64).abs() as f32;
+        let clamped = var14.clamp(0.0_f32, 0.1_f32);
+        let var14b = ((var18 as f64).abs() * clamped as f64) as f32;
+        let var10 = (1.0_f64 - var14b as f64 * a.table20c as f64) as f32;
+        v = (v as f64 * var10 as f64) as f32;
     }
     let _ = a.table1fc;
     (v, 0)
@@ -1660,6 +1658,356 @@ mod tests {
         cap.flags504 = 0x10;
         let (v, _) = sub_40d910_upgrade(&cap);
         assert_eq!(v, 12.0);
+    }
+
+    #[test]
+    fn retail_align_upgrade54_sub_40d910_dump_table20c_is_f32_bits() {
+        // Pairfinal racer rows 0/1/2/4/5: all fields below are raw dump bits
+        // (see round601 batch V dump_observations_v.json), including the
+        // table+0x20C values 0.43/0.462/0.475/0.515/0.468 as f32.
+        struct Case {
+            flags504: u8,
+            a81c: u32,
+            a50: u32,
+            t180: u32,
+            t184: u32,
+            t20c: u32,
+            speed: u32,
+            idx: usize,
+            v0: u32,
+            assist: i32,
+            out_bits: u32,
+        }
+        let cases = [
+            Case {
+                flags504: 5,
+                a81c: 0x3F80_0000,
+                a50: 0xBE01_3000,
+                t180: 0x42BA_1C72,
+                t184: 0x3F00_0000,
+                t20c: 0x3EDC_28F6,
+                speed: 0x3E21_DAFE,
+                idx: 0,
+                v0: 0x4088_8889,
+                assist: 2,
+                out_bits: 0x4087_0D4F,
+            },
+            Case {
+                flags504: 11,
+                a81c: 0x3F6C_8B43,
+                a50: 0xBDEC_E000,
+                t180: 0x42B4_9B6A,
+                t184: 0,
+                t20c: 0x3EEC_8B44,
+                speed: 0x40B6_2D60,
+                idx: 5,
+                v0: 0x4112_9386,
+                assist: 2,
+                out_bits: 0x4111_0281,
+            },
+            Case {
+                flags504: 11,
+                a81c: 0x3F4D_013B,
+                a50: 0xBDEC_C000,
+                t180: 0x42B1_ECC0,
+                t184: 0,
+                t20c: 0x3EF3_3333,
+                speed: 0x4097_B996,
+                idx: 4,
+                v0: 0x4103_BB8F,
+                assist: 0,
+                out_bits: 0x40FF_5C48,
+            },
+            Case {
+                flags504: 11,
+                a81c: 0x3F56_0418,
+                a50: 0xBD95_6000,
+                t180: 0x42A1_1C72,
+                t184: 0,
+                t20c: 0x3F03_D70A,
+                speed: 0x40AE_E6AE,
+                idx: 4,
+                v0: 0x4118_7144,
+                assist: 1,
+                out_bits: 0x4115_C8C4,
+            },
+            Case {
+                flags504: 11,
+                a81c: 0x3F6C_8B43,
+                a50: 0xBD59_6000,
+                t180: 0x42A5_8ED4,
+                t184: 0,
+                t20c: 0x3EEF_9DB2,
+                speed: 0x4084_BF29,
+                idx: 3,
+                v0: 0x40E4_0575,
+                assist: 2,
+                out_bits: 0x40E2_E37F,
+            },
+        ];
+        for case in cases {
+            let mut speed_table = [0.0f32; 112];
+            speed_table[case.idx] = f32::from_bits(case.v0);
+            let input = Sub40d910Input {
+                flags504: case.flags504,
+                flags505: 0,
+                a2048: 0,
+                a1764: 0.0,
+                table180: f32::from_bits(case.t180),
+                table184: f32::from_bits(case.t184),
+                table20c: f32::from_bits(case.t20c),
+                dword_7c4cd4: 0,
+                dword_7c4d10: 1,
+                dword_82651c: 0,
+                a81c: f32::from_bits(case.a81c),
+                a824: f32::from_bits(case.speed),
+                speed_table,
+                sub40d650: 1.0,
+                sub40a140: case.assist,
+                a50: f32::from_bits(case.a50),
+                ..Default::default()
+            };
+            let (value, cleared) = sub_40d910_upgrade(&input);
+            assert_eq!(value.to_bits(), case.out_bits, "t20c bits {:#x}", case.t20c);
+            assert_eq!(cleared, 0);
+        }
+        assert_eq!(f32::from_bits(0x3EDC_28F6), 0.43_f32);
+    }
+
+    #[test]
+    fn retail_align_upgrade54_sub_40d910_all_48_dump_rows_bit_exact() {
+        // Six dumps x eight racers (dialog has no racers).  Columns are raw
+        // dump bits: flags504, a81c, a50, table+0x180, table+0x184,
+        // table+0x20C (f32), speed, speed-table index, table[+0x2A4+4*idx],
+        // clamped assist (sub_40A140), expected output f32 bits.
+        let cases: [(u8, u32, u32, u32, u32, u32, u32, usize, u32, i32, u32); 48] = [
+            (
+                5, 0x3F800000, 0xBE013000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x3E21DAFE, 0,
+                0x40888889, 2, 0x40870D4F,
+            ), // pairfinal[0]
+            (
+                11, 0x3F6C8B43, 0xBDECE000, 0x42B49B6A, 0x00000000, 0x3EEC8B44, 0x40B62D60, 5,
+                0x41129386, 2, 0x41110281,
+            ), // pairfinal[1]
+            (
+                11, 0x3F4D013B, 0xBDECC000, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x4097B996, 4,
+                0x4103BB8F, 0, 0x40FF5C48,
+            ), // pairfinal[2]
+            (
+                11, 0x3F6C8B43, 0xBDBD9000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x409DB095, 4,
+                0x40F45B25, 2, 0x40F26932,
+            ), // pairfinal[3]
+            (
+                11, 0x3F560418, 0xBD956000, 0x42A11C72, 0x00000000, 0x3F03D70A, 0x40AEE6AE, 4,
+                0x41187144, 1, 0x4115C8C4,
+            ), // pairfinal[4]
+            (
+                11, 0x3F6C8B43, 0xBD596000, 0x42A58ED4, 0x00000000, 0x3EEF9DB2, 0x4084BF29, 3,
+                0x40E40575, 2, 0x40E2E37F,
+            ), // pairfinal[5]
+            (
+                11, 0x3F4F9873, 0xBD000000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x408C3588, 3,
+                0x40ED98DF, 1, 0x40EAD37A,
+            ), // pairfinal[6]
+            (
+                11, 0x3F4D013B, 0xBC380000, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x40683C14, 3,
+                0x40FB16B5, 0, 0x40F5CDED,
+            ), // pairfinal[7]
+            (
+                5, 0x3F800000, 0xBE013000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x00000000, 0,
+                0x40888889, 2, 0x40870D4F,
+            ), // gstatecheck[0]
+            (
+                11, 0x3F42C12B, 0xBDECE000, 0x42A58ED4, 0x00000000, 0x3EEF9DB2, 0x00000000, 0,
+                0x40579436, 0, 0x4050FAEE,
+            ), // gstatecheck[1]
+            (
+                11, 0x3F45373B, 0xBDECC000, 0x42B49B6A, 0x00000000, 0x3EEC8B44, 0x00000000, 0,
+                0x40888889, 1, 0x4085B966,
+            ), // gstatecheck[2]
+            (
+                11, 0x3F42C12B, 0xBDBD9000, 0x42A11C72, 0x00000000, 0x3F03D70A, 0x00000000, 0,
+                0x40888889, 0, 0x408486ED,
+            ), // gstatecheck[3]
+            (
+                11, 0x3F6C8B43, 0xBD956000, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x00000000, 0,
+                0x40579436, 2, 0x405615CF,
+            ), // gstatecheck[4]
+            (
+                11, 0x3F560418, 0xBD596000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x00000000, 0,
+                0x40888889, 1, 0x40868D15,
+            ), // gstatecheck[5]
+            (
+                11, 0x3F6C8B43, 0xBD000000, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x00000000, 0,
+                0x40579436, 2, 0x4056F05F,
+            ), // gstatecheck[6]
+            (
+                11, 0x3F6C8B43, 0xBC380000, 0x42A11C72, 0x00000000, 0x3F03D70A, 0x00000000, 0,
+                0x40888889, 2, 0x4088601B,
+            ), // gstatecheck[7]
+            (
+                5, 0x3F800000, 0xBE013000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x00000000, 0,
+                0x40888889, 2, 0x40870D4F,
+            ), // gstatecheck2[0]
+            (
+                11, 0x3F6C8B43, 0xBDECE000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x00000000, 0,
+                0x40888889, 2, 0x40872CDE,
+            ), // gstatecheck2[1]
+            (
+                11, 0x3F6C8B43, 0xBDECC000, 0x42B49B6A, 0x00000000, 0x3EEC8B44, 0x00000000, 0,
+                0x40888889, 2, 0x40871330,
+            ), // gstatecheck2[2]
+            (
+                11, 0x3F42C12B, 0xBDBD9000, 0x42A11C72, 0x00000000, 0x3F03D70A, 0x00000000, 0,
+                0x40888889, 0, 0x408486ED,
+            ), // gstatecheck2[3]
+            (
+                11, 0x3F6C8B43, 0xBD956000, 0x42A58ED4, 0x00000000, 0x3EEF9DB2, 0x00000000, 0,
+                0x40579436, 2, 0x40561B73,
+            ), // gstatecheck2[4]
+            (
+                11, 0x3F560418, 0xBD596000, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x00000000, 0,
+                0x40579436, 1, 0x405458DF,
+            ), // gstatecheck2[5]
+            (
+                11, 0x3F45373B, 0xBD000000, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x00000000, 0,
+                0x40579436, 1, 0x4054CA21,
+            ), // gstatecheck2[6]
+            (
+                11, 0x3F42C12B, 0xBC380000, 0x42A58ED4, 0x00000000, 0x3EEF9DB2, 0x00000000, 0,
+                0x40579436, 0, 0x40530B98,
+            ), // gstatecheck2[7]
+            (
+                5, 0x3F800000, 0xBE013000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x3E1E57CA, 0,
+                0x40888889, 2, 0x40870D4F,
+            ), // inputlive[0]
+            (
+                11, 0x3F6C8B43, 0xBDEBEEBB, 0x42B49B6A, 0x00000000, 0x3EEC8B44, 0x41B0E087, 21,
+                0x40EB998F, 2, 0x40E9178B,
+            ), // inputlive[1]
+            (
+                11, 0x3F57414A, 0xBDBF8DFA, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x41A03686, 19,
+                0x40BBA774, 0, 0x40B64458,
+            ), // inputlive[2]
+            (
+                11, 0x3F6C8B43, 0xBD90F633, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x41964BE6, 18,
+                0x40EF7FE1, 2, 0x40EE0AA9,
+            ), // inputlive[3]
+            (
+                11, 0x3F560418, 0xBD5F6910, 0x42A11C72, 0x00000000, 0x3F03D70A, 0x41998330, 18,
+                0x409F1C54, 1, 0x409CA276,
+            ), // inputlive[4]
+            (
+                11, 0x3F6C8B43, 0xBD47DD4A, 0x42A58ED4, 0x00000000, 0x3EEF9DB2, 0x418808DC, 16,
+                0x40AB0C74, 2, 0x40AA4476,
+            ), // inputlive[5]
+            (
+                11, 0x3F59F9AD, 0xBCD13090, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x418E1F91, 17,
+                0x40EF9F86, 1, 0x40ECF5FA,
+            ), // inputlive[6]
+            (
+                11, 0x3F57414A, 0xBC37F770, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x418D0B4F, 17,
+                0x40F32B24, 0, 0x40EE0D0B,
+            ), // inputlive[7]
+            (
+                5, 0x3F800000, 0xBE013000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x3E1E572F, 0,
+                0x40888889, 2, 0x40870D4F,
+            ), // inputlive2[0]
+            (
+                11, 0x3F57414A, 0xBDEBEFE9, 0x42B49B6A, 0x00000000, 0x3EEC8B44, 0x41B18A36, 21,
+                0x40EB998F, 0, 0x40E46E1B,
+            ), // inputlive2[1]
+            (
+                11, 0x3F560418, 0xBDC9ABEA, 0x42A58ED4, 0x00000000, 0x3EEF9DB2, 0x41932FEA, 17,
+                0x408FAD4D, 1, 0x408CEDDD,
+            ), // inputlive2[2]
+            (
+                11, 0x3F59F9AD, 0xBD9A484C, 0x42A11C72, 0x00000000, 0x3F03D70A, 0x4199441D, 18,
+                0x409F1C54, 1, 0x409C4C1C,
+            ), // inputlive2[3]
+            (
+                11, 0x3F57414A, 0xBD5F7097, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x419C7D54, 19,
+                0x40BBA774, 0, 0x40B6F2B0,
+            ), // inputlive2[4]
+            (
+                11, 0x3F6C8B43, 0xBD47E074, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x41942E46, 18,
+                0x40EF7FE1, 2, 0x40EE84C3,
+            ), // inputlive2[5]
+            (
+                11, 0x3F6C8B43, 0xBCD1308E, 0x42B49B6A, 0x00000000, 0x3EEC8B44, 0x41A9E4C8, 20,
+                0x41050FA9, 2, 0x4104BF49,
+            ), // inputlive2[6]
+            (
+                11, 0x3F6C8B43, 0xBC37F76D, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x418CE849, 17,
+                0x40EF9F86, 2, 0x40EF9239,
+            ), // inputlive2[7]
+            (
+                5, 0x3F800000, 0xBE013000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x00000000, 0,
+                0x40888889, 2, 0x40870D4F,
+            ), // pause[0]
+            (
+                11, 0x3F42C12B, 0xBDECE000, 0x42B49B6A, 0x00000000, 0x3EEC8B44, 0x00000000, 0,
+                0x40888889, 0, 0x40845F6A,
+            ), // pause[1]
+            (
+                11, 0x3F560418, 0xBDECC000, 0x42BA1C72, 0x3F000000, 0x3EDC28F6, 0x00000000, 0,
+                0x40888889, 1, 0x4085D300,
+            ), // pause[2]
+            (
+                11, 0x3F6C8B43, 0xBDBD9000, 0x42A11C72, 0x00000000, 0x3F03D70A, 0x00000000, 0,
+                0x40888889, 2, 0x40873B4F,
+            ), // pause[3]
+            (
+                11, 0x3F45373B, 0xBD956000, 0x42A58ED4, 0x00000000, 0x3EEF9DB2, 0x00000000, 0,
+                0x40579436, 1, 0x4053F755,
+            ), // pause[4]
+            (
+                11, 0x3F6C8B43, 0xBD596000, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x00000000, 0,
+                0x40579436, 2, 0x40567DF9,
+            ), // pause[5]
+            (
+                11, 0x3F42C12B, 0xBD000000, 0x42A11C72, 0x00000000, 0x3F03D70A, 0x00000000, 0,
+                0x40888889, 0, 0x40855F3B,
+            ), // pause[6]
+            (
+                11, 0x3F6C8B43, 0xBC380000, 0x42B1ECC0, 0x00000000, 0x3EF33333, 0x00000000, 0,
+                0x40579436, 2, 0x40575954,
+            ), // pause[7]
+        ];
+        let mut f32_rows = 0usize;
+        for (i, &(flags504, a81c, a50, t180, t184, t20c, speed, idx, v0, assist, out_bits)) in
+            cases.iter().enumerate()
+        {
+            let mut speed_table = [0.0f32; 112];
+            speed_table[idx] = f32::from_bits(v0);
+            let input = Sub40d910Input {
+                flags504,
+                flags505: 0,
+                a2048: 0,
+                a1764: 0.0,
+                table180: f32::from_bits(t180),
+                table184: f32::from_bits(t184),
+                table20c: f32::from_bits(t20c),
+                dword_7c4cd4: 0,
+                dword_7c4d10: 1,
+                dword_82651c: 0,
+                a81c: f32::from_bits(a81c),
+                a824: f32::from_bits(speed),
+                speed_table,
+                sub40d650: 1.0,
+                sub40a140: assist,
+                a50: f32::from_bits(a50),
+                ..Default::default()
+            };
+            let (value, cleared) = sub_40d910_upgrade(&input);
+            assert_eq!(value.to_bits(), out_bits, "row {i}");
+            assert_eq!(cleared, 0, "row {i}");
+            let t = f32::from_bits(t20c);
+            if (0.43_f32..=0.515_f32).contains(&t) {
+                f32_rows += 1;
+            }
+        }
+        assert_eq!(f32_rows, 48);
     }
 
     fn e610_base() -> Sub40e610Input {

@@ -107,11 +107,13 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`，5618 个 `verified`，0 个 `untouched`；很多 category 仍是
-  unknown/hint，待逐批处理）。
-- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（当前 **5618** 个
-  verified 函数 + **0 条纯 partial** 记录；0 个 untouched）。每条必须是“反编译函数 → Rust 实现 → dump
-  oracle/断言”；partial 不计入 verified。
+  `out_of_scope`；Round592 证据重分级后 **verified=760, partial=5,
+  analysis_only=4853, untouched=0**；很多 category 仍是 unknown/hint，待逐批处理）。
+- 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（Round592 起 **verified 只算证据列引用内存 dump 源
+  （dump|gstate|pairfinal|journal|golden|state.json|oracle|inputlive|snapshot|内存）的行**；
+  原 5618 名义 verified 中 4873 行只有合成测试/反汇编、无 dump 引用 → 已降为 `analysis_only`；
+  `scripts/check_alignment_policy.py` 已加强要求 dump 源 token + 数字）。每条必须是“反编译函数 → Rust 实现 → dump
+  oracle/断言”；partial/analysis_only 不计入 verified。
 - 任务顺序：
   1. 先把全量函数分成 lib/thunk（不作游戏对齐）、有明确语义、候选待读三档；
   2. 按调用图和内存证据优先：渲染/天空/光照 → 相机/发车格/倒计时/HUD → 圈时/AI

@@ -166,6 +166,7 @@ pub mod retail_dump_align609_cb;
 pub mod retail_dump_align609_cc;
 pub mod retail_dump_align609_cd;
 pub mod retail_dump_align610_dh;
+pub mod retail_dump_align611_do;
 pub mod retail_dump_align608_bw;
 pub mod retail_dump_align606_bd;
 pub mod retail_dump_align606_ba;

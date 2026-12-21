@@ -104,6 +104,7 @@ pub mod retail_dump_align593_w3b;
 pub mod retail_dump_align593_w3c;
 pub mod retail_dump_align598_f;
 pub mod retail_dump_align598_near;
+pub mod retail_dump_align599_j;
 pub mod retail_align_batch259;
 pub mod retail_align_batch258;
 pub mod retail_align_batch257;

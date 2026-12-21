@@ -111,6 +111,7 @@ pub mod retail_dump_align598_f;
 pub mod retail_dump_align598_near;
 pub mod retail_dump_align600_u;
 pub mod retail_dump_align599_h;
+pub mod retail_dump_align600_q;
 pub mod retail_dump_align599_j;
 pub mod retail_dump_align600_t;
 pub mod retail_align_batch259;

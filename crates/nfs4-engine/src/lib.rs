@@ -189,6 +189,7 @@ pub mod retail_dump_align615_er;
 pub mod retail_dump_align615_eu;
 pub mod retail_dump_align615_et;
 pub mod retail_dump_align615_ev;
+pub mod retail_dump_align616_ew;
 pub mod retail_dump_align615_eq;
 pub mod retail_dump_align614_eh;
 pub mod retail_dump_align614_el;

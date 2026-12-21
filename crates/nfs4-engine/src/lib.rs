@@ -150,6 +150,7 @@ pub mod retail_dump_align606_bc;
 pub mod retail_dump_align606_bh;
 pub mod retail_dump_align606_bd;
 pub mod retail_dump_align606_ba;
+pub mod retail_dump_align607_bo;
 pub mod retail_dump_align606_bb;
 pub mod retail_dump_align603_ag;
 pub mod retail_dump_align603_ad;

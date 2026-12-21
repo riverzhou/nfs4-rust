@@ -605,9 +605,11 @@ pub fn sub_484930_read_gauge_defaults(
 // 0x004EF160: FCE face/vertex array copy and flag clear
 // ---------------------------------------------------------------------------
 
-/// `sub_4EF160`: copies the two 12-byte-per-face arrays and clears bit 0 of
-/// every 4-byte vertex flag.  All offsets are relative to +8248 and are taken
-/// from the FCE header words described by `docs/FCE_STRUCTS.md`.
+/// `sub_4EF160`: copies the two 12-byte-per-face arrays, zeroes the
+/// 4-byte-per-face array at `a1[15]` (`0x4EF228` calls `sub_547C8C` with
+/// `EAX=base+a1[15]`, `EDX=4*n`, `EBX=0`), and clears bit 0 of every
+/// 4-byte vertex flag.  All offsets are relative to +8248 and are taken from
+/// the FCE header words described by `docs/FCE_STRUCTS.md`.
 pub fn sub_4ef160_copy_face_arrays(
     data: &mut [u8],
     face_count: usize,
@@ -615,6 +617,7 @@ pub fn sub_4ef160_copy_face_arrays(
     src_a: usize,
     dst_b: usize,
     src_b: usize,
+    zero_off: usize,
     flags_off: usize,
 ) -> bool {
     if face_count == 0 {
@@ -622,11 +625,13 @@ pub fn sub_4ef160_copy_face_arrays(
     }
     let bytes = face_count * 12;
     let base = 8248usize;
-    let keep = data.to_vec();
-    data[base + dst_a..base + dst_a + bytes]
-        .copy_from_slice(&keep[base + src_a..base + src_a + bytes]);
-    data[base + dst_b..base + dst_b + bytes]
-        .copy_from_slice(&keep[base + src_b..base + src_b + bytes]);
+    // Two sequential qmemcpy calls in the original; snapshot each source at
+    // its own copy point (matches `r601z_4ef160_apply` for overlapping spans).
+    let a = data[base + src_a..base + src_a + bytes].to_vec();
+    data[base + dst_a..base + dst_a + bytes].copy_from_slice(&a);
+    let b = data[base + src_b..base + src_b + bytes].to_vec();
+    data[base + dst_b..base + dst_b + bytes].copy_from_slice(&b);
+    data[base + zero_off..base + zero_off + 4 * face_count].fill(0);
     for i in 0..face_count {
         data[base + flags_off + 4 * i] &= !1;
     }
@@ -1680,9 +1685,12 @@ mod tests {
         for i in 0..3 {
             data[8248 + 200 + 4 * i] = 0xff;
         }
+        for i in 0..12 {
+            data[8248 + 60 + i] = 0xaa;
+        }
         let original = data.clone();
         assert!(sub_4ef160_copy_face_arrays(
-            &mut data, 3, 0, 100, 24, 140, 200
+            &mut data, 3, 0, 100, 24, 140, 60, 200
         ));
         assert_eq!(&data[8248..8248 + 24], &original[8248 + 100..8248 + 124]);
         assert_eq!(
@@ -1692,7 +1700,51 @@ mod tests {
         for i in 0..3 {
             assert_eq!(data[8248 + 200 + 4 * i], 0xfe);
         }
-        assert!(sub_4ef160_copy_face_arrays(&mut data, 0, 0, 0, 0, 0, 0));
+        assert!(data[8248 + 60..8248 + 72].iter().all(|&b| b == 0));
+        assert!(sub_4ef160_copy_face_arrays(&mut data, 0, 0, 0, 0, 0, 0, 0));
+    }
+
+    #[test]
+    fn fce_copy_dump_shape_zeroes_a15_four_byte_array() {
+        // Pairfinal FCE0 shape from the dump: 1244 faces, off5=0, off6=14928,
+        // off11=191864, off12=206792, off15=251576, off16=256552.
+        let n = 1244usize;
+        let base = 8248usize;
+        let off5 = 0usize;
+        let off6 = 14928usize;
+        let off11 = 191864usize;
+        let off12 = 206792usize;
+        let off15 = 251576usize;
+        let off16 = 256552usize;
+        let mut data = vec![0u8; base + off16 + 4 * n];
+        for i in 0..12 * n {
+            data[base + off11 + i] = (i.wrapping_mul(37).wrapping_add(11)) as u8;
+            data[base + off12 + i] = (i.wrapping_mul(73).wrapping_add(29)) as u8;
+        }
+        // The dump has this 4*n array all zero after the call; fill it with
+        // nonzero bytes first to prove the memset runs.
+        data[base + off15..base + off15 + 4 * n].fill(0xee);
+        for i in 0..n {
+            data[base + off16 + 4 * i] = 0xff;
+        }
+        let original = data.clone();
+        assert!(sub_4ef160_copy_face_arrays(
+            &mut data, n, off5, off11, off6, off12, off15, off16
+        ));
+        assert_eq!(
+            &data[base + off5..base + off5 + 12 * n],
+            &original[base + off11..base + off11 + 12 * n]
+        );
+        assert_eq!(
+            &data[base + off6..base + off6 + 12 * n],
+            &original[base + off12..base + off12 + 12 * n]
+        );
+        assert!(data[base + off15..base + off15 + 4 * n]
+            .iter()
+            .all(|&b| b == 0));
+        for i in 0..n {
+            assert_eq!(data[base + off16 + 4 * i], 0xfe);
+        }
     }
 
     #[test]

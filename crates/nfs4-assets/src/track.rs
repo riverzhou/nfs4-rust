@@ -428,6 +428,11 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     .collect(),
             )
         });
+    // Round 590 debug-only: kind4 block.objects are also skipped when their
+    // source block is outside the captured retail sector-visible set.  This
+    // mirrors the existing static-quad and object-billboard sector filters;
+    // unset env leaves the historical emission untouched.
+    let sector_allowed_debug = sector_visible_allowed_debug();
     for (block_idx, block) in track.blocks.iter().enumerate() {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
         for (poly_idx, poly) in block.polygons.iter().enumerate() {
@@ -522,6 +527,14 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 }
                 for (poly_idx, poly) in obj.polygons.iter().enumerate() {
                     if obj.kind == 4 && skip_object4_raw_texture(poly) { continue; }
+                    if obj.kind == 4
+                        && sector_allowed_debug
+                            .as_ref()
+                            .map(|a| !a.contains(&(block_idx as u16)))
+                            .unwrap_or(false)
+                    {
+                        continue;
+                    }
                     let old_vertices = mesh.vertices.len();
                     emit_polygon(&mut mesh, &mut buckets, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, &texture_names, &road, &arc);
                     if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 && poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v)) {
@@ -940,6 +953,27 @@ fn skip_object4_raw_texture(poly: &Polygon) -> bool {
             low.split(',').filter_map(|x| x.trim().parse::<u16>().ok()).any(|t| t == poly.texture_index() as u16)
         }
         Err(_) => false,
+    }
+}
+
+/// Round 590 debug-only: parse `NFS4_FRD_SECTOR_VISIBLE_SET` into the allowed
+/// block set.  Mirrors the engine's existing parsing for the static-quad
+/// sector filter and the object-billboard block filter:
+///   union/1/true/all -> 0..=7 + 130..=135
+///   view0/main       -> 0..=7 + 133..=135
+///   view1/mirror     -> 130..=133
+///   none/0/false/""  -> disabled
+///   anything else    -> comma separated numeric block list
+/// Unset returns None (default behavior unchanged).
+fn sector_visible_allowed_debug() -> Option<std::collections::HashSet<u16>> {
+    let v = std::env::var("NFS4_FRD_SECTOR_VISIBLE_SET").ok()?;
+    let low = v.trim().to_ascii_lowercase();
+    match low.as_str() {
+        "union" | "1" | "true" | "all" => Some((0u16..=7).chain(130..=135).collect()),
+        "view0" | "main" => Some((0u16..=7).chain([133, 134, 135]).collect()),
+        "view1" | "mirror" => Some([130u16, 131, 132, 133].into_iter().collect()),
+        "none" | "0" | "false" | "" => None,
+        _ => Some(low.split(',').filter_map(|x| x.trim().parse::<u16>().ok()).collect()),
     }
 }
 

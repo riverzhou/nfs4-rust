@@ -1257,8 +1257,11 @@ pub fn sub_5354f0_grid_origin(
 ///
 /// `v24 = a6 * 32.0`, `v18 = a5 / 360.0`, `v25`/`v16` come from
 /// `sub_5354f0_grid_origin`. The arrays are row-major basis columns:
-/// X = cos*v14 + a2 - sin*v12, Y = sin*v12 + (sin*v14 + a4), in the exact
-/// pair order of the decompiled `flt_5C2EBC`..`flt_5C2F20` temporaries.
+/// X = cos*v14 + a2 - sin*v12, Y = cos*v12 + (sin*v14 + a4), in the exact
+/// pair order and rounding order of the decompiled `flt_5C2EBC`..`flt_5C2F20`
+/// temporaries (decompiled lines 84-98: `v29 = sin*v14 + a4;
+/// flt_5C2EC0 = cos*v12 + v29`).  In particular angle 0 gives Y = v12 + a4,
+/// not a4, so a cell at v12 = 20 and a4 = 200 lands at y = 220.
 #[allow(clippy::too_many_arguments)]
 pub fn sub_5354f0_cell_quad(
     v24: f32,
@@ -1281,10 +1284,10 @@ pub fn sub_5354f0_cell_quad(
         c * v13 + a2 - s * v12,
         c * v13 + a2 - s * v15,
         c * v14 + a2 - s * v15,
-        s * v12 + (s * v14 + a4),
-        s * v12 + (s * v13 + a4),
-        s * v15 + (s * v13 + a4),
-        s * v15 + (s * v14 + a4),
+        c * v12 + (s * v14 + a4),
+        c * v12 + (s * v13 + a4),
+        c * v15 + (s * v13 + a4),
+        c * v15 + (s * v14 + a4),
     ]
 }
 
@@ -2513,7 +2516,7 @@ mod tests {
         );
         assert_eq!(
             sub_5354f0_cell_quad(1.0, 10.0, 20.0, 0.0, 0, 0, 100.0, 200.0),
-            [110.0, 111.0, 111.0, 110.0, 200.0, 200.0, 200.0, 200.0]
+            [110.0, 111.0, 111.0, 110.0, 220.0, 220.0, 221.0, 221.0]
         );
         let q = sub_5354f0_cell_quad(
             1.0,
@@ -2525,7 +2528,7 @@ mod tests {
             100.0,
             200.0,
         );
-        let exp = [80.0, 80.0, 79.0, 79.0, 230.0, 231.0, 232.0, 231.0];
+        let exp = [80.0, 80.0, 79.0, 79.0, 210.0, 211.0, 211.0, 210.0];
         for i in 0..8 {
             close(q[i], exp[i], 1e-4);
         }

@@ -912,10 +912,18 @@ pub fn sub_4e1f10_inv_depth(depth: f32) -> f32 {
     1.0 / depth
 }
 
-/// `256 - (int)depth`, shifted left eight and saturated to the high byte
-/// when the shifted value reaches `0x10000`.
+/// `256 - round_to_nearest_even(depth)`, shifted left eight and saturated to
+/// the high byte when the shifted value reaches `0x10000`.
+///
+/// The retail conversion is `fld [depth]` at 0x004E2197 followed by
+/// `fistp [esp]` at 0x004E21A2 with the default x87 control word (no
+/// `fnstcw`/`fldcw` around it), so the cast rounds to nearest-even instead of
+/// truncating.  Pairfinal tick 559 confirms the rounding: depth
+/// 86.89417266845703 (bits `0x42ADC9D1`) gives `256 - 87 = 169`, which scales
+/// colour `0xffe0e027` to `0xa8939319`; truncation would use 170 and produce
+/// `0xa9949419`, which no captured descriptor has.
 pub fn sub_4e1f10_alpha_scale(depth: f32) -> u16 {
-    let v54 = 256 - depth as i32;
+    let v54 = 256 - depth.round_ties_even() as i32;
     let shifted = v54 << 8;
     if shifted >= 0x10000 {
         0xFF00
@@ -1959,9 +1967,24 @@ mod tests {
         assert_eq!(sub_4e1f10_inv_depth(2.0), 0.5);
         assert_eq!(sub_4e1f10_inv_depth(0.0), 65535.0);
         assert_eq!(sub_4e1f10_alpha_scale(1.0), 0xFF00);
-        assert_eq!(sub_4e1f10_alpha_scale(1.5), 0xFF00);
+        // x87 fistp rounds ties to even: 1.5 -> 2, 2.5 -> 2.
+        assert_eq!(sub_4e1f10_alpha_scale(1.5), 0xFE00);
+        assert_eq!(sub_4e1f10_alpha_scale(2.5), 0xFE00);
         assert_eq!(sub_4e1f10_alpha_scale(2.0), 0xFE00);
         assert_eq!(sub_4e1f10_alpha_scale(0.0), 0xFF00);
+        // The five pairfinal tick 559 a5=13 light depths (bits from the dump):
+        // 0x42ADC9D1 is the one where truncation and round-nearest disagree.
+        assert_eq!(
+            sub_4e1f10_alpha_scale(f32::from_bits(0x42AD_C9D1)),
+            169 << 8
+        );
+        assert_eq!(sub_4e1f10_alpha_scale(f32::from_bits(0x4325_5607)), 91 << 8);
+        assert_eq!(sub_4e1f10_alpha_scale(f32::from_bits(0x436E_2E2D)), 18 << 8);
+        assert_eq!(sub_4e1f10_alpha_scale(f32::from_bits(0x4370_6F65)), 16 << 8);
+        assert_eq!(
+            sub_4e1f10_alpha_scale(f32::from_bits(0x42BA_9E20)),
+            163 << 8
+        );
         assert_eq!(
             sub_4e1f10_apply_quad_offsets([0.0; 8], 1.0, 2.0),
             [-1.0, 2.0, 2.0, 1.0, 1.0, -2.0, -2.0, -1.0]

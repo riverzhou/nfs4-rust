@@ -450,6 +450,14 @@ pub fn sub_42ce90_upgrade(
 // sub_435280 @ 0x00435280 - projected triangle edge test and 3D clip code.
 // ---------------------------------------------------------------------------
 
+/// `flt_5B0950` @ 0x005B0950: horizontal projection scale (bits `0x44B4DA6E`,
+/// 1446.825927734375), multiplied into every corner x at lines 168/198/228/242
+/// of the decompiled `sub_435280`.
+const SUB435280_PROJ_H: f32 = f32::from_bits(0x44B4_DA6E);
+/// `flt_5B0954` @ 0x005B0954: vertical projection scale (bits `0xC4B4DA6E`,
+/// -1446.825927734375), multiplied into every corner y at lines 159/189/219/243.
+const SUB435280_PROJ_V: f32 = f32::from_bits(0xC4B4_DA6E);
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sub435280Viewport {
     /// `dword_680F78`.
@@ -462,9 +470,9 @@ pub struct Sub435280Viewport {
     pub max_y: f32,
     /// `dword_680F94`, the `>=` rejection on `1/z`.
     pub inv_z_limit: f32,
-    /// `flt_680F98` x offset (flt_5B0950 is 1.0).
+    /// `flt_680F98` x offset; screen x is `flt_5B0950 * (1/z) * x + offset`.
     pub offset_x: f32,
-    /// `flt_680F9C` y offset (flt_5B0954 is 1.0).
+    /// `flt_680F9C` y offset; screen y is `flt_5B0954 * (1/z) * y + offset`.
     pub offset_y: f32,
 }
 
@@ -493,13 +501,13 @@ fn clip_code(p: [f32; 3], vp: &Sub435280Viewport) -> u8 {
         return 16;
     }
     let mut code = 0u8;
-    let yscreen = inv * p[1] + vp.offset_y;
+    let yscreen = SUB435280_PROJ_V * inv * p[1] + vp.offset_y;
     if yscreen < 0.0 || yscreen < vp.min_y {
         code = 8;
     } else if yscreen > vp.max_y {
         code = 4;
     }
-    let xscreen = inv * p[0] + vp.offset_x;
+    let xscreen = SUB435280_PROJ_H * inv * p[0] + vp.offset_x;
     if xscreen < 0.0 || xscreen < vp.min_x {
         code |= 1;
     } else if xscreen > vp.max_x {
@@ -897,14 +905,18 @@ mod tests {
     }
 
     fn vp() -> Sub435280Viewport {
+        // Wide guard band centred on the dump projection centre so the
+        // synthetic clip-code cases below can isolate each x/y clip bit after
+        // the flt_5B0950/flt_5B0954 projection.  The real pairfinal guard
+        // band is exercised by sub_435280_upgrade_projection_uses_pairfinal_dump.
         Sub435280Viewport {
             min_x: 0.0,
-            max_x: 100.0,
+            max_x: 5000.0,
             min_y: 0.0,
-            max_y: 100.0,
+            max_y: 5000.0,
             inv_z_limit: 1000.0,
-            offset_x: 0.0,
-            offset_y: 0.0,
+            offset_x: 1920.0,
+            offset_y: 1020.0,
         }
     }
 
@@ -941,41 +953,59 @@ mod tests {
         let o = sub_435280_upgrade(50.0, 0.0, &small, [0.0; 3], &ID, 1.0, &vp());
         assert_eq!(o.result, Sub435280Result::DepthCull);
 
-        // Four non-degenerate points all outside max_x -> code 2.
+        // All clip cases use z=0.1 -> 1/z=10 and the decompiled projection
+        // x = flt_5B0950*(1/z)*x + 1920, y = flt_5B0954*(1/z)*y + 1020.
+        // (0.1, -0.1, 0.1) -> (3366.8, 2466.8): inside the wide band -> 0.
         let r = flat(&[
-            [101.0, 0.2, 0.1],
-            [102.0, 0.4, 0.1],
-            [101.5, 0.6, 0.1],
-            [101.2, 0.8, 0.1],
+            [0.1, -0.1, 0.1],
+            [0.2, -0.1, 0.1],
+            [0.2, -0.2, 0.1],
+            [0.1, -0.2, 0.1],
+        ]);
+        assert_eq!(
+            sub_435280_upgrade(0.0, 0.0, &r, [0.0; 3], &ID, 1.0, &vp()).result,
+            Sub435280Result::Clip(0)
+        );
+        // x=0.3 -> 6260.5 > max_x 5000 -> code 2; without flt_5B0950 the
+        // projected x would be 1923 and the result would be Clip(0).
+        let r = flat(&[
+            [0.3, -0.1, 0.1],
+            [0.4, -0.1, 0.1],
+            [0.4, -0.2, 0.1],
+            [0.3, -0.2, 0.1],
         ]);
         let o = sub_435280_upgrade(0.0, 0.0, &r, [0.0; 3], &ID, 1.0, &vp());
         assert_eq!(o.result, Sub435280Result::Clip(2));
 
+        // x=-0.3 -> -2420.5 < 0 -> code 1.
         let r = flat(&[
-            [-1.0, 0.2, 0.1],
-            [-2.0, 0.4, 0.1],
-            [-1.5, 0.6, 0.1],
-            [-1.2, 0.8, 0.1],
+            [-0.3, -0.1, 0.1],
+            [-0.4, -0.1, 0.1],
+            [-0.4, -0.2, 0.1],
+            [-0.3, -0.2, 0.1],
         ]);
         assert_eq!(
             sub_435280_upgrade(0.0, 0.0, &r, [0.0; 3], &ID, 1.0, &vp()).result,
             Sub435280Result::Clip(1)
         );
+        // y=-0.3 -> 5360.5 > max_y 5000 -> code 4; without flt_5B0954 the
+        // projected y would be 1023 and the result would be Clip(0).
         let r = flat(&[
-            [0.2, 101.0, 0.1],
-            [0.4, 102.0, 0.1],
-            [0.6, 101.5, 0.1],
-            [0.8, 101.2, 0.1],
+            [0.1, -0.3, 0.1],
+            [0.2, -0.3, 0.1],
+            [0.2, -0.4, 0.1],
+            [0.1, -0.4, 0.1],
         ]);
         assert_eq!(
             sub_435280_upgrade(0.0, 0.0, &r, [0.0; 3], &ID, 1.0, &vp()).result,
             Sub435280Result::Clip(4)
         );
+        // y=0.1 -> -426.8 < 0 -> code 8.
         let r = flat(&[
-            [0.2, -1.0, 0.1],
-            [0.4, -2.0, 0.1],
-            [0.6, -1.5, 0.1],
-            [0.8, -1.2, 0.1],
+            [0.1, 0.1, 0.1],
+            [0.2, 0.1, 0.1],
+            [0.2, 0.12, 0.1],
+            [0.1, 0.12, 0.1],
         ]);
         assert_eq!(
             sub_435280_upgrade(0.0, 0.0, &r, [0.0; 3], &ID, 1.0, &vp()).result,
@@ -1004,5 +1034,70 @@ mod tests {
         let o = sub_435280_upgrade(100.0, 100.0, &one, [10.0, 20.0, 30.0], &m, 1.0, &vp());
         // out = [-2+10, 1+20, 4+30] = [8, 21, 34]
         assert_eq!(o.points[0], [8.0, 21.0, 34.0]);
+    }
+
+    #[test]
+    fn sub_435280_upgrade_projection_uses_pairfinal_dump() {
+        use crate::retail_dump_align592_a::{
+            R592_PAIRFINAL_VIEW_MATRIX, R592_PAIRFINAL_VIEW_TRANSLATION, R592_PROJ_H, R592_PROJ_V,
+        };
+        // pairfinal scalar projection.h / projection.v, flt_5B0950/flt_5B0954.
+        assert_eq!(SUB435280_PROJ_H.to_bits(), 0x44B4_DA6E);
+        assert_eq!(SUB435280_PROJ_V.to_bits(), 0xC4B4_DA6E);
+        assert_eq!(SUB435280_PROJ_H.to_bits(), R592_PROJ_H.to_bits());
+        assert_eq!(SUB435280_PROJ_V.to_bits(), R592_PROJ_V.to_bits());
+
+        // The real pairfinal guard band and projection centre
+        // (0x680F78..0x680F9C, 0x680F94).
+        let vp = Sub435280Viewport {
+            min_x: 0.0,
+            max_x: 3840.0,
+            min_y: 120.0,
+            max_y: 2040.0,
+            inv_z_limit: 1.0,
+            offset_x: 1920.0,
+            offset_y: 1020.0,
+        };
+        // z=1.2 -> 1/z=0.8333; the four corners are inside the x band
+        // (3427..3728) but project to y=2587..2828 > 2040 -> code 4.
+        // With the old flt=1.0 assumption they would be (1921..1922,
+        // 1021..1022) -> Clip(0).
+        let r = flat(&[
+            [1.25, -1.3, 1.2],
+            [1.5, -1.3, 1.2],
+            [1.5, -1.5, 1.2],
+            [1.25, -1.5, 1.2],
+        ]);
+        let o = sub_435280_upgrade(0.0, 0.0, &r, [0.0; 3], &ID, 1.0, &vp);
+        assert_eq!(o.result, Sub435280Result::Clip(4));
+
+        // Sanity: the same function still reproduces the pairfinal view0
+        // block-133 early half-plane accept (the tick 559 gate capture has
+        // block 133 in the PASS list; new module test
+        // r592_sub_435280_gate_paths_are_dump_derived pins the variant).
+        let bbox = [
+            -32.252288818359375,
+            6.0,
+            174.83041381835938,
+            -157.12921142578125,
+            6.0,
+            1.7822723388671875,
+            -102.3028564453125,
+            6.0,
+            -37.7821044921875,
+            22.57403564453125,
+            6.0,
+            135.26602172851562,
+        ];
+        let o = sub_435280_upgrade(
+            -79.74755096435547, // pairfinal view position x
+            64.19690704345703,  // pairfinal view position z
+            &bbox,
+            R592_PAIRFINAL_VIEW_TRANSLATION,
+            &R592_PAIRFINAL_VIEW_MATRIX,
+            1.0,
+            &vp,
+        );
+        assert_eq!(o.result, Sub435280Result::EarlyCull);
     }
 }

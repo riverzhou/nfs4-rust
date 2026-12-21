@@ -128,6 +128,7 @@ pub mod retail_dump_align601_v;
 pub mod retail_dump_align602_ai;
 pub mod retail_dump_align603_ai;
 pub mod retail_dump_align604_ao;
+pub mod retail_dump_align604_am;
 pub mod retail_dump_align603_ag;
 pub mod retail_dump_align603_ad;
 pub mod retail_dump_align603_aj;

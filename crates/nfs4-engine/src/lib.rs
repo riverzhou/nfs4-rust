@@ -234,6 +234,7 @@ pub mod retail_dump_align624_hp;
 pub mod retail_dump_align625_hx;
 pub mod retail_dump_align625_hu;
 pub mod retail_dump_align625_hv;
+pub mod retail_dump_align625_ht;
 pub mod retail_dump_align623_hc;
 pub mod retail_dump_align623_he;
 

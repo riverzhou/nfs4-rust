@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-22 Round 626 末最新计数**：`verified=4164`,`partial=304`,`analysis_only=1150`,`out_of_scope=751`,`untouched=0`（总6369）。8 子代 ×26 = 208 个 T1 函数（callers=0 段，85–139 B）**全部 verified**（HY–IF）。新模块 retail_dump_align626_{hy,hz,ia,ib,ic,id,ie,if}.rs（185 tests）；`cargo test --workspace` **9086 passed / 0 failed**。T1 剩 209 个（下轮 208 → 余 1，然后转 T2 ≥257 B）。阶段4仍 partial、阶段5未开始。
+>
 > **2026-12-22 Round 625 末最新计数**：`verified=3956`,`partial=304`,`analysis_only=1358`,`out_of_scope=751`,`untouched=0`（总6369）。按用户指示放大批次：8 子代 ×26 = 208 个 T1 函数（HQ–HX）→ **206 verified + 2 partial**（`sub_4E5CF0`、`sub_4EADA0` 栈残留 → partial）。新模块 retail_dump_align625_{hq,hr,hs,ht,hu,hv,hw,hx}.rs（197 tests）；`cargo test --workspace` **8901 passed / 0 failed**。T1 剩 417 个。注：hw 子代上下文耗尽，接手子代 hw2 同 worktree 完成（26/26 verified）。阶段4仍 partial、阶段5未开始。
 >
 > **2026-12-21 Round 624 末最新计数**：`verified=3750`,`partial=302`,`analysis_only=1566`,`out_of_scope=751`,`untouched=0`（总6369）。本轮 T1 65–256 B：8 子代 ×14 = 112 个函数（192–228 B，callers=1 段）→ **111 verified + 1 partial**（HI–HP；`sub_588378` 首轮读未初始化栈槽 → partial）。新模块 retail_dump_align624_{hi,hj,hk,hl,hm,hn,ho,hp}.rs（113 tests）；`cargo test --workspace` **8704 passed / 0 failed**。T1 剩 625 个。**用户指示：每子代多处理函数、每批跑长一点** → 下轮起 8×26=208/轮。阶段4仍 partial、阶段5未开始。

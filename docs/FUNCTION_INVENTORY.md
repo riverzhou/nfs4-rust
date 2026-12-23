@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-24 Round 631 末最新计数**：`verified=4768`,`partial=305`,`analysis_only=545`,`out_of_scope=751`,`untouched=0`（总6369）。Round 631：T2 继续 8 子代 ×12 = 96（JZ–KG，446–573 B，callers=2）→ **95 verified + 1 partial**（`sub_51BEC0` pause 入口 hook → partial）。新模块 retail_dump_align631_{jz,ka,kb,kc,kd,ke,kf,kg}.rs（104 tests）；`cargo test --workspace` **9728 passed / 0 failed**。T2 已做 397/941，剩 545。阶段4仍 partial、阶段5未开始。
+>
 > **2026-12-24 Round 630 末最新计数**：`verified=4673`,`partial=304`,`analysis_only=641`,`out_of_scope=751`,`untouched=0`（总6369）。Round 630：T2 继续 8 子代 ×12 = 96（JR–JY，370–446 B，callers=2）**全部 verified**。新模块 retail_dump_align630_{jr,js,jt,ju,jv,jw,jx,jy}.rs（104 tests）；`cargo test --workspace` **9624 passed / 0 failed**。T2 已做 301/941，剩 641。阶段4仍 partial、阶段5未开始。
 >
 > **2026-12-24 Round 629 末最新计数**：`verified=4577`,`partial=304`,`analysis_only=737`,`out_of_scope=751`,`untouched=0`（总6369）。Round 629：T2 继续 8 子代 ×12 = 96（JJ–JQ，302–370 B，callers=2）**全部 verified**。新模块 retail_dump_align629_{jj,jk,jl,jm,jn,jo,jp,jq}.rs（104 tests）；`cargo test --workspace` **9520 passed / 0 failed**。T2 已做 205/941，剩 737。阶段4仍 partial、阶段5未开始。

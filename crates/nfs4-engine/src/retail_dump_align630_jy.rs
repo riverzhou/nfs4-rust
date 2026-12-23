@@ -1975,14 +1975,14 @@ pub struct R630Jy441Case {
 // sub_531730 -- alpha-scaled ARGB8888 -> RGB565 resample
 // ---------------------------------------------------------------------------
 
-pub fn r630jy_531730_pixel(pixel: u32) -> (u16, bool) {
-    if pixel == 0xFF00_F800 || pixel == 0xFF00_FB00 {
+pub fn r630jy_531730_texel(texel: u32) -> (u16, bool) {
+    if texel == 0xFF00_F800 || texel == 0xFF00_FB00 {
         return (0, true);
     }
-    let a = (pixel >> 24) & 0xFF;
-    let r = (a * (pixel & 0xFF_0000)) >> 27;
-    let g = (a * (pixel & 0xFF00)) >> 18;
-    let b = (a * (pixel & 0xFF)) >> 11;
+    let a = (texel >> 24) & 0xFF;
+    let r = (a * (texel & 0xFF_0000)) >> 27;
+    let g = (a * (texel & 0xFF00)) >> 18;
+    let b = (a * (texel & 0xFF)) >> 11;
     (((r as u16) << 11) | ((g as u16) << 5) | b as u16, false)
 }
 
@@ -1991,7 +1991,7 @@ pub fn r630jy_531730_coord(i: u32, src: u32, dst: u32) -> i32 {
     r630jy_rint_i32((i as f32) * step)
 }
 
-pub const R630JY_531730_PIXELS: &[(u32, u16, bool)] = &[
+pub const R630JY_531730_TEXELS: &[(u32, u16, bool)] = &[
     (0xFFFF_FFFF, 0xFFFF, false),
     (0xFF00_0000, 0x0000, false),
     (0xFFFF_0000, 0xF800, false),
@@ -2892,8 +2892,8 @@ mod tests {
     fn r630jy_531730_argb565() {
         assert_eq!(0xFF00_F800u32, (-16713728i32) as u32);
         assert_eq!(0xFF00_FB00u32, (-16712960i32) as u32);
-        for &(p, want, flag) in R630JY_531730_PIXELS {
-            assert_eq!(r630jy_531730_pixel(p), (want, flag), "texel {:#010x}", p);
+        for &(p, want, flag) in R630JY_531730_TEXELS {
+            assert_eq!(r630jy_531730_texel(p), (want, flag), "texel {:#010x}", p);
         }
         for &(i, src, dst, want) in R630JY_531730_COORDS {
             assert_eq!(

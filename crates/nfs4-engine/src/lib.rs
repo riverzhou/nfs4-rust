@@ -258,6 +258,7 @@ pub mod retail_dump_align630_js;
 pub mod retail_dump_align630_ju;
 pub mod retail_dump_align630_jt;
 pub mod retail_dump_align630_jx;
+pub mod retail_dump_align630_jv;
 pub mod retail_dump_align629_jl;
 pub mod retail_dump_align629_jm;
 pub mod retail_dump_align629_jp;

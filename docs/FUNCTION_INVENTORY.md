@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-24 Round 627 末（中断恢复）最新计数**：`verified=4372`,`partial=304`,`analysis_only=942`,`out_of_scope=751`,`untouched=0`（总6369）。Round 627 的 8 子代（IG–IN，各 26 个 T1，callers=0，139–255 B）在 12-22 中断后由 7 个 takeover 子代补齐 ledger/测试并集成 → **+208 verified**（全部 verified，0 partial）。`cargo test --workspace` **9306 passed / 0 failed**（含 Round628 ja 模块）。随后 Round 628 首批 batch-ja（12 个 T2，257–270 B）→ **verified=4384**, analysis_only=930；Round628 jb–ji（8 子代×12，jb 含最后 T1 `sub_514E50`）进行中。阶段4仍 partial、阶段5未开始。
+>
 > **2026-12-22 Round 626 末最新计数**：`verified=4164`,`partial=304`,`analysis_only=1150`,`out_of_scope=751`,`untouched=0`（总6369）。8 子代 ×26 = 208 个 T1 函数（callers=0 段，85–139 B）**全部 verified**（HY–IF）。新模块 retail_dump_align626_{hy,hz,ia,ib,ic,id,ie,if}.rs（185 tests）；`cargo test --workspace` **9086 passed / 0 failed**。T1 剩 209 个（下轮 208 → 余 1，然后转 T2 ≥257 B）。阶段4仍 partial、阶段5未开始。
 >
 > **2026-12-22 Round 625 末最新计数**：`verified=3956`,`partial=304`,`analysis_only=1358`,`out_of_scope=751`,`untouched=0`（总6369）。按用户指示放大批次：8 子代 ×26 = 208 个 T1 函数（HQ–HX）→ **206 verified + 2 partial**（`sub_4E5CF0`、`sub_4EADA0` 栈残留 → partial）。新模块 retail_dump_align625_{hq,hr,hs,ht,hu,hv,hw,hx}.rs（197 tests）；`cargo test --workspace` **8901 passed / 0 failed**。T1 剩 417 个。注：hw 子代上下文耗尽，接手子代 hw2 同 worktree 完成（26/26 verified）。阶段4仍 partial、阶段5未开始。

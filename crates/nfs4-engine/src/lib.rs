@@ -242,6 +242,7 @@ pub mod retail_dump_align626_id;
 pub mod retail_dump_align626_if;
 pub mod retail_dump_align627_ig;
 pub mod retail_dump_align627_in;
+pub mod retail_dump_align627_ik;
 pub mod retail_dump_align625_hu;
 pub mod retail_dump_align625_hv;
 pub mod retail_dump_align625_ht;

@@ -14,8 +14,8 @@
 //! | 48F190 | partial | menu table 9/106 in 6 dumps, 47/1085 in dialog |
 //! | 50C580 | verified (observed-state) | all 48 dumped racers fail every light gate; list2=0 -> returns a2 for any a1 |
 //! | 53B610 | verified (observed-state) | all seven dumps return early with 8AF544=0 (8AF548=0) |
-//! | 556A60 | partial | header gate clears all six block flags in 7/7 dumps |
-//! | 52A5A0 | partial | showroom slots 0..2: gates, centres, 16.16 step |
+//! | 556A60 | verified (observed-state) | Round646 oracle: header modes incl. Negative v17=0x3FF, all six block paths, 16 tail calls |
+//! | 52A5A0 | verified (observed-state) | Round646 oracle: slot flow, centers, 36 tile calls, 529FD0 center args |
 //!
 //! None of these pure functions is wired into engine behaviour.
 
@@ -377,21 +377,23 @@ pub enum R603ah556a60Mode {
     ClearBits,
     /// dword_9EC2EC >= 0: v17 = HIBYTE(dword_9EC2EC), sub_5567B0(8).
     HighByte,
-    /// dword_9EC2EC < 0 with high bits set: sub_5567B0(1), flags unknown.
+    /// dword_9EC2EC < 0 with high bits set: sub_5567B0(1); the code sets
+    /// ECX=0x3FF before the call and 5567B0 preserves ECX, so v17=0x3FF
+    /// (all six block flags set) at 0x556cd6.
     Negative,
 }
 
 /// 0x556A60 header dispatch. Returns the mode and, for HighByte, the flag
-/// byte (v17); the other modes have no deterministic flags here.
-pub fn r603ah_556a60_mode(ec2f0: u32, ec2ec: u32) -> (R603ah556a60Mode, Option<u8>) {
+/// byte (v17).  ZeroHeader/ClearBits yield v17=0; Negative yields v17=0x3FF.
+pub fn r603ah_556a60_mode(ec2f0: u32, ec2ec: u32) -> (R603ah556a60Mode, Option<u32>) {
     if ec2f0 == 0 {
         (R603ah556a60Mode::ZeroHeader, None)
     } else if ec2ec & 0xC000_0000 == 0 {
         (R603ah556a60Mode::ClearBits, None)
     } else if (ec2ec as i32) >= 0 {
-        (R603ah556a60Mode::HighByte, Some((ec2ec >> 24) as u8))
+        (R603ah556a60Mode::HighByte, Some((ec2ec >> 24) as u32))
     } else {
-        (R603ah556a60Mode::Negative, None)
+        (R603ah556a60Mode::Negative, Some(0x3FF))
     }
 }
 
@@ -478,6 +480,501 @@ pub fn r603ah_52a5a0_tile_count(width: i32, height: i32) -> usize {
     let rows = (height + 15) / 16;
     (cols * rows) as usize
 }
+
+// Round646 dump-code observed-state oracle on all seven dumps: the dump's
+// 0x556A60 body ran with a scratch buffer, ec2f0/ec2ec probe headers and
+// recorders for 5567B0/556810/56F2D0/556840/56F147/556880/556950/56F480.
+// 556880 and 556950 are stdcall (ret 4); the others have no stack args.
+// Per-call 556810 returns were (0x15, 5, 0x40, 0x41, ...), half_width=96.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct R646556a60HeaderProbe {
+    pub name: &'static str,
+    pub ec2f0: u32,
+    pub ec2ec: u32,
+    pub arg_5567b0: u32,
+    pub flags: u32,
+    pub n810: u32,
+    pub nf2d0: u32,
+    pub n840: u32,
+    pub nf147: u32,
+    pub n880: u32,
+    pub n950: u32,
+}
+pub const R646_556A60_ORACLE_HEADERS: [R646556a60HeaderProbe; 13] = [
+    R646556a60HeaderProbe {
+        name: "zero_header",
+        ec2f0: 0,
+        ec2ec: 0x00000000,
+        arg_5567b0: 0,
+        flags: 0x0,
+        n810: 0,
+        nf2d0: 6,
+        n840: 6,
+        nf147: 0,
+        n880: 0,
+        n950: 0,
+    },
+    R646556a60HeaderProbe {
+        name: "clear_bits",
+        ec2f0: 1,
+        ec2ec: 0x00000000,
+        arg_5567b0: 2,
+        flags: 0x0,
+        n810: 0,
+        nf2d0: 6,
+        n840: 6,
+        nf147: 0,
+        n880: 0,
+        n950: 0,
+    },
+    R646556a60HeaderProbe {
+        name: "high_byte_bit0",
+        ec2f0: 1,
+        ec2ec: 0x41000000,
+        arg_5567b0: 8,
+        flags: 0x41,
+        n810: 3,
+        nf2d0: 5,
+        n840: 5,
+        nf147: 0,
+        n880: 1,
+        n950: 0,
+    },
+    R646556a60HeaderProbe {
+        name: "high_byte_bit1",
+        ec2f0: 1,
+        ec2ec: 0x42000000,
+        arg_5567b0: 8,
+        flags: 0x42,
+        n810: 3,
+        nf2d0: 5,
+        n840: 5,
+        nf147: 0,
+        n880: 1,
+        n950: 0,
+    },
+    R646556a60HeaderProbe {
+        name: "high_byte_bit2",
+        ec2f0: 1,
+        ec2ec: 0x44000000,
+        arg_5567b0: 8,
+        flags: 0x44,
+        n810: 3,
+        nf2d0: 5,
+        n840: 5,
+        nf147: 0,
+        n880: 1,
+        n950: 0,
+    },
+    R646556a60HeaderProbe {
+        name: "high_byte_bit3",
+        ec2f0: 1,
+        ec2ec: 0x48000000,
+        arg_5567b0: 8,
+        flags: 0x48,
+        n810: 3,
+        nf2d0: 5,
+        n840: 5,
+        nf147: 0,
+        n880: 1,
+        n950: 0,
+    },
+    R646556a60HeaderProbe {
+        name: "high_byte_bit4",
+        ec2f0: 1,
+        ec2ec: 0x50000000,
+        arg_5567b0: 8,
+        flags: 0x50,
+        n810: 3,
+        nf2d0: 5,
+        n840: 5,
+        nf147: 0,
+        n880: 0,
+        n950: 1,
+    },
+    R646556a60HeaderProbe {
+        name: "high_byte_bit5",
+        ec2f0: 1,
+        ec2ec: 0x60000000,
+        arg_5567b0: 8,
+        flags: 0x60,
+        n810: 3,
+        nf2d0: 5,
+        n840: 5,
+        nf147: 0,
+        n880: 0,
+        n950: 1,
+    },
+    R646556a60HeaderProbe {
+        name: "high_byte_all6",
+        ec2f0: 1,
+        ec2ec: 0x7f000000,
+        arg_5567b0: 8,
+        flags: 0x7f,
+        n810: 8,
+        nf2d0: 0,
+        n840: 0,
+        nf147: 0,
+        n880: 4,
+        n950: 2,
+    },
+    R646556a60HeaderProbe {
+        name: "high_byte_0x40",
+        ec2f0: 1,
+        ec2ec: 0x40000000,
+        arg_5567b0: 8,
+        flags: 0x40,
+        n810: 2,
+        nf2d0: 6,
+        n840: 6,
+        nf147: 0,
+        n880: 0,
+        n950: 0,
+    },
+    R646556a60HeaderProbe {
+        name: "negative_80000000",
+        ec2f0: 1,
+        ec2ec: 0x80000000,
+        arg_5567b0: 1,
+        flags: 0x3ff,
+        n810: 8,
+        nf2d0: 0,
+        n840: 0,
+        nf147: 0,
+        n880: 4,
+        n950: 2,
+    },
+    R646556a60HeaderProbe {
+        name: "negative_80000001",
+        ec2f0: 1,
+        ec2ec: 0x80000001,
+        arg_5567b0: 1,
+        flags: 0x3ff,
+        n810: 8,
+        nf2d0: 0,
+        n840: 0,
+        nf147: 0,
+        n880: 4,
+        n950: 2,
+    },
+    R646556a60HeaderProbe {
+        name: "negative_ffffffff",
+        ec2f0: 1,
+        ec2ec: 0xffffffff,
+        arg_5567b0: 1,
+        flags: 0x3ff,
+        n810: 8,
+        nf2d0: 0,
+        n840: 0,
+        nf147: 0,
+        n880: 4,
+        n950: 2,
+    },
+];
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct R646556a60BlockCall {
+    pub which: &'static str,
+    pub base_off: u32,
+    pub edx: u32,
+    pub ecx: u32,
+    pub ebx: u32,
+    pub stack_arg: u32,
+}
+pub const R646_556A60_ORACLE_BLOCKS: [R646556a60BlockCall; 6] = [
+    R646556a60BlockCall {
+        which: "556880",
+        base_off: 0x7a8,
+        edx: 1,
+        ecx: 0x9ebee8,
+        ebx: 96,
+        stack_arg: 0,
+    },
+    R646556a60BlockCall {
+        which: "556880",
+        base_off: 0x7b8,
+        edx: 1,
+        ecx: 0x9ebf08,
+        ebx: 96,
+        stack_arg: 1,
+    },
+    R646556a60BlockCall {
+        which: "556880",
+        base_off: 0x13a8,
+        edx: 1,
+        ecx: 0x9ec0e8,
+        ebx: 96,
+        stack_arg: 2,
+    },
+    R646556a60BlockCall {
+        which: "556880",
+        base_off: 0x13b8,
+        edx: 1,
+        ecx: 0x9ec108,
+        ebx: 96,
+        stack_arg: 3,
+    },
+    R646556a60BlockCall {
+        which: "556950",
+        base_off: 0x7a8,
+        edx: 1,
+        ecx: 0x9eabe8,
+        ebx: 96,
+        stack_arg: 4,
+    },
+    R646556a60BlockCall {
+        which: "556950",
+        base_off: 0x7a8,
+        edx: 0,
+        ecx: 0x9eace8,
+        ebx: 96,
+        stack_arg: 5,
+    },
+];
+pub const R646_556A60_ORACLE_TAIL_EBX: [u32; 16] = [
+    0x33445566, 0x334456e6, 0x33445866, 0x334459e6, 0x33445b66, 0x33445ce6, 0x33445e66, 0x33445fe6,
+    0x33446166, 0x334462e6, 0x33446466, 0x334465e6, 0x33446766, 0x334468e6, 0x33446a66, 0x33446be6,
+];
+pub const R646_556A60_ORACLE_TAIL_EAX: [u32; 16] = [
+    0x9ebee8, 0x9ebf28, 0x9ebf68, 0x9ebfa8, 0x9ebfe8, 0x9ec028, 0x9ec068, 0x9ec0a8, 0x9ec0e8,
+    0x9ec128, 0x9ec168, 0x9ec1a8, 0x9ec1e8, 0x9ec228, 0x9ec268, 0x9ec2a8,
+];
+pub const R646_556A60_ORACLE_TAIL_EDX: [u32; 16] = [
+    0x9eabe8, 0x9eabe8, 0x9eac08, 0x9eac08, 0x9eac28, 0x9eac28, 0x9eac48, 0x9eac48, 0x9eac68,
+    0x9eac68, 0x9eac88, 0x9eac88, 0x9eaca8, 0x9eaca8, 0x9eacc8, 0x9eacc8,
+];
+pub const R646_556A60_ORACLE_TAIL_STRIDE: u32 = 384;
+pub const R646_556A60_ORACLE_HALF_WIDTH: u32 = 96;
+pub const R646_556A60_ORACLE_BASE_SHIFT: u32 = 1960;
+pub const R646_556A60_ORACLE_V16: u32 = 1;
+pub const R646_556A60_ORACLE_A2: u32 = 0x3344_5566;
+pub const R646_556A60_ORACLE_A3: u32 = 192;
+pub const R646_556A60_ORACLE_CLEAR_N810: u32 = 0;
+
+// Round646 dump-code observed-state oracle on all seven dumps: 0x52A5A0 ran
+// with the real slot-0 record at 0x8981C4 rewritten as synthetic state, a
+// scratch sprite at 0x10039000 and stubs for every callee (52ACF0, 4FC9D0,
+// 545990, 52D470 pop4, 52DAA0, 52D7B0 pop4, 52DB50, 52A260, 52A0E0, 4010E0,
+// 529FD0 pop 0x14, 5569C0, 556A60, 52E200, 52A120, 52A1C0).  One loop
+// iteration per case; the sprite is returned by the first 52A260 call and 0
+// by the next, so the loop ends after one frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct R64652a5a0Case {
+    pub name: &'static str,
+    pub slot0: u32,
+    pub byte4: u8,
+    pub gate_825d44: u32,
+    pub half: u8,
+    pub step: u32,
+    pub width: u32,
+    pub height: u32,
+    pub magic: u32,
+    pub ret: u32,
+    pub n_cleanup: u32,
+    pub n_556a60: u32,
+    pub center_x: i32,
+    pub center_y: i32,
+    pub slot6_after: u32,
+    pub slot7_after: u32,
+    pub slot12_after: u32,
+    pub edx_5569c0: u32,
+}
+pub const R646_52A5A0_ORACLE_CASES: [R64652a5a0Case; 9] = [
+    R64652a5a0Case {
+        name: "magic_6544_one_loop",
+        slot0: 0,
+        byte4: 1,
+        gate_825d44: 0,
+        half: 0,
+        step: 0x10000,
+        width: 96,
+        height: 96,
+        magic: 0x6544414d,
+        ret: 1,
+        n_cleanup: 0,
+        n_556a60: 36,
+        center_x: 272,
+        center_y: 192,
+        slot6_after: 1,
+        slot7_after: 0,
+        slot12_after: 26214,
+        edx_5569c0: 1,
+    },
+    R64652a5a0Case {
+        name: "magic_6b44_one_loop",
+        slot0: 0,
+        byte4: 1,
+        gate_825d44: 0,
+        half: 0,
+        step: 0x10000,
+        width: 96,
+        height: 96,
+        magic: 0x6b44414d,
+        ret: 1,
+        n_cleanup: 0,
+        n_556a60: 36,
+        center_x: 272,
+        center_y: 192,
+        slot6_after: 1,
+        slot7_after: 0,
+        slot12_after: 21845,
+        edx_5569c0: 0,
+    },
+    R64652a5a0Case {
+        name: "other_magic_one_loop",
+        slot0: 0,
+        byte4: 1,
+        gate_825d44: 0,
+        half: 0,
+        step: 0x10000,
+        width: 96,
+        height: 96,
+        magic: 0x12345678,
+        ret: 1,
+        n_cleanup: 0,
+        n_556a60: 36,
+        center_x: 272,
+        center_y: 192,
+        slot6_after: 1,
+        slot7_after: 0,
+        slot12_after: 21845,
+        edx_5569c0: 1,
+    },
+    R64652a5a0Case {
+        name: "cleanup_slot0",
+        slot0: 1,
+        byte4: 1,
+        gate_825d44: 0,
+        half: 0,
+        step: 0x10000,
+        width: 96,
+        height: 96,
+        magic: 0x6544414d,
+        ret: 1,
+        n_cleanup: 1,
+        n_556a60: 36,
+        center_x: 272,
+        center_y: 192,
+        slot6_after: 1,
+        slot7_after: 0,
+        slot12_after: 26214,
+        edx_5569c0: 1,
+    },
+    R64652a5a0Case {
+        name: "gate_825d44",
+        slot0: 0,
+        byte4: 1,
+        gate_825d44: 1,
+        half: 0,
+        step: 0x10000,
+        width: 96,
+        height: 96,
+        magic: 0x6544414d,
+        ret: 1,
+        n_cleanup: 0,
+        n_556a60: 0,
+        center_x: 0,
+        center_y: 0,
+        slot6_after: 305419896,
+        slot7_after: 2271560481,
+        slot12_after: 26214,
+        edx_5569c0: 0,
+    },
+    R64652a5a0Case {
+        name: "byte4_zero",
+        slot0: 0,
+        byte4: 0,
+        gate_825d44: 0,
+        half: 0,
+        step: 0x10000,
+        width: 96,
+        height: 96,
+        magic: 0x6544414d,
+        ret: 1,
+        n_cleanup: 0,
+        n_556a60: 0,
+        center_x: 0,
+        center_y: 0,
+        slot6_after: 305419896,
+        slot7_after: 2271560481,
+        slot12_after: 26214,
+        edx_5569c0: 0,
+    },
+    R64652a5a0Case {
+        name: "half_center",
+        slot0: 0,
+        byte4: 1,
+        gate_825d44: 0,
+        half: 1,
+        step: 0x10000,
+        width: 96,
+        height: 96,
+        magic: 0x6544414d,
+        ret: 1,
+        n_cleanup: 0,
+        n_556a60: 36,
+        center_x: 224,
+        center_y: 144,
+        slot6_after: 1,
+        slot7_after: 0,
+        slot12_after: 26214,
+        edx_5569c0: 1,
+    },
+    R64652a5a0Case {
+        name: "odd_step",
+        slot0: 0,
+        byte4: 1,
+        gate_825d44: 0,
+        half: 0,
+        step: 0x18000,
+        width: 96,
+        height: 96,
+        magic: 0x6544414d,
+        ret: 1,
+        n_cleanup: 0,
+        n_556a60: 36,
+        center_x: 272,
+        center_y: 192,
+        slot6_after: 1,
+        slot7_after: 32768,
+        slot12_after: 26214,
+        edx_5569c0: 1,
+    },
+    R64652a5a0Case {
+        name: "small_sprite",
+        slot0: 0,
+        byte4: 1,
+        gate_825d44: 0,
+        half: 0,
+        step: 0x10000,
+        width: 20,
+        height: 20,
+        magic: 0x6544414d,
+        ret: 1,
+        n_cleanup: 0,
+        n_556a60: 4,
+        center_x: 310,
+        center_y: 230,
+        slot6_after: 1,
+        slot7_after: 0,
+        slot12_after: 26214,
+        edx_5569c0: 1,
+    },
+];
+pub const R646_52A5A0_ORACLE_SLOT12: u32 = 0x6666;
+pub const R646_52A5A0_ORACLE_V22: u32 = 0x5555;
+pub const R646_52A5A0_ORACLE_LAST_V25: u32 = 3880;
+pub const R646_52A5A0_ORACLE_LAST_EAX: u32 = 0x6666 + 4 * 3880;
+pub const R646_52A5A0_ORACLE_LAST_EDX: u32 = 0x5555 + 4 * 3880;
+pub const R646_52A5A0_ORACLE_SPRITE_EAX_OFF: u32 = 0x18;
+pub const R646_52A5A0_ORACLE_SPRITE_EBX: u32 = 7;
+pub const R646_52A5A0_ORACLE_MAGIC_SKIP: u32 = 0x6544_414D;
+pub const R646_52A5A0_ORACLE_MAGIC_ZERO_EDX: u32 = 0x6B44_414D;
+/// 529FD0 stack args [height,6,0,half,1] for the 96x96 probe, half=0 / 1.
+pub const R646_52A5A0_ORACLE_529FD0_TAIL: [u32; 5] = [96, 6, 0, 0, 1];
+pub const R646_52A5A0_ORACLE_529FD0_HALF_TAIL: [u32; 5] = [96, 6, 0, 1, 1];
+pub const R646_52A5A0_ORACLE_529FD0_ECX_WIDTH: u32 = 96;
+pub const R646_52A5A0_ORACLE_529FD0_EDX_CENTER: u32 = 272;
+pub const R646_52A5A0_ORACLE_529FD0_EBX_CENTER: u32 = 192;
 
 #[cfg(test)]
 mod tests {
@@ -1071,7 +1568,7 @@ mod tests {
         );
         assert_eq!(
             r603ah_556a60_mode(1, 0x8000_0000),
-            (R603ah556a60Mode::Negative, None)
+            (R603ah556a60Mode::Negative, Some(0x3FF))
         );
         assert_eq!(
             r603ah_556a60_mode(1, 0x4000_0000),
@@ -1089,6 +1586,180 @@ mod tests {
             r603ah_556a60_base_shift(96, 5, 0x15),
             4 * 96 * 5 + 4 * (0x15 >> 1)
         );
+    }
+
+    #[test]
+    fn r646_556a60_dump_code_oracle_flags_blocks_and_tail() {
+        for (i, c) in R646_556A60_ORACLE_HEADERS.iter().enumerate() {
+            let (mode, flags) = r603ah_556a60_mode(c.ec2f0, c.ec2ec);
+            let f = flags.unwrap_or(0);
+            assert_eq!(f, c.flags, "{} flags", c.name);
+            let arg = if mode == R603ah556a60Mode::ZeroHeader {
+                0
+            } else {
+                r603ah_556a60_sub_5567b0_arg(mode)
+            };
+            assert_eq!(arg, c.arg_5567b0, "{} 5567b0 arg", c.name);
+            let high = matches!(
+                mode,
+                R603ah556a60Mode::HighByte | R603ah556a60Mode::Negative
+            );
+            let n810 = if high { 2 + (f & 0x3F).count_ones() } else { 0 };
+            assert_eq!(n810, c.n810, "{} n810", c.name);
+            assert_eq!((f & 0x0F).count_ones(), c.n880, "{} n880", c.name);
+            assert_eq!(((f >> 4) & 3).count_ones(), c.n950, "{} n950", c.name);
+            assert_eq!(6 - (f & 0x3F).count_ones(), c.nf2d0, "{} nf2d0", c.name);
+            assert_eq!(c.nf2d0, c.n840 + c.nf147, "{} fallback split", c.name);
+            assert_eq!(c.n840, c.nf2d0, "{} default f2d0=1", c.name);
+            assert_eq!(
+                c.n950 + c.n880,
+                (f & 0x3F).count_ones(),
+                "{} block bits",
+                c.name
+            );
+        }
+
+        // Negative header: ECX=0x3FF is stored as v17, so every block bit is set.
+        assert_eq!(
+            r603ah_556a60_mode(1, 0x8000_0000),
+            (R603ah556a60Mode::Negative, Some(0x3FF))
+        );
+        assert_eq!(R646_556A60_ORACLE_HEADERS[10].flags, 0x3FF);
+        assert_eq!(R646_556A60_ORACLE_HEADERS[9].flags, 0x40);
+        assert_eq!(R646_556A60_ORACLE_HEADERS[9].n810, 2);
+
+        assert_eq!(R646_556A60_ORACLE_HALF_WIDTH, 96);
+        assert_eq!(R646_556A60_ORACLE_A3, 192);
+        assert_eq!(R646_556A60_ORACLE_A2, 0x3344_5566);
+        assert_eq!(
+            r603ah_556a60_base_shift(R646_556A60_ORACLE_HALF_WIDTH as i32, 5, 0x15),
+            R646_556A60_ORACLE_BASE_SHIFT as i32
+        );
+        assert_eq!(0x15 & 1, R646_556A60_ORACLE_V16);
+        for (i, b) in R646_556A60_ORACLE_BLOCKS.iter().enumerate() {
+            let block_bit = 1i32 << (i.min(3));
+            let want = if b.which == "556880" {
+                R646_556A60_ORACLE_BASE_SHIFT
+                    + r603ah_556a60_block_offset(block_bit, 96).unwrap() as u32
+            } else {
+                R646_556A60_ORACLE_BASE_SHIFT
+            };
+            assert_eq!(b.base_off, want, "block {i} offset");
+            assert_eq!(b.ebx, 96, "block {i} ebx");
+            assert_eq!(b.stack_arg, i as u32, "block {i} stack arg");
+        }
+        assert_eq!(R646_556A60_ORACLE_BLOCKS[0].ecx, 0x009E_BEE8);
+        assert_eq!(R646_556A60_ORACLE_BLOCKS[1].ecx, 0x009E_BF08);
+        assert_eq!(R646_556A60_ORACLE_BLOCKS[2].ecx, 0x009E_C0E8);
+        assert_eq!(R646_556A60_ORACLE_BLOCKS[3].ecx, 0x009E_C108);
+        assert_eq!(R646_556A60_ORACLE_BLOCKS[4].ecx, 0x009E_ABE8);
+        assert_eq!(R646_556A60_ORACLE_BLOCKS[4].edx, 1);
+        assert_eq!(R646_556A60_ORACLE_BLOCKS[5].ecx, 0x009E_ACE8);
+        assert_eq!(R646_556A60_ORACLE_BLOCKS[5].edx, 0);
+
+        // Sixteen sub_56F480 flushes: EBX = a2 + k*half_width*4,
+        // EAX/EDX walk the fixed 16-entry global-pointer table.
+        for k in 0..16u32 {
+            assert_eq!(
+                R646_556A60_ORACLE_TAIL_EBX[k as usize],
+                R646_556A60_ORACLE_A2 + k * R646_556A60_ORACLE_TAIL_STRIDE
+            );
+        }
+        assert_eq!(R646_556A60_ORACLE_TAIL_STRIDE, 4 * 96);
+        assert_eq!(R646_556A60_ORACLE_TAIL_EAX[0], 0x009E_BEE8);
+        assert_eq!(R646_556A60_ORACLE_TAIL_EAX[15], 0x009E_C2A8);
+        assert_eq!(R646_556A60_ORACLE_TAIL_EDX[0], 0x009E_ABE8);
+        assert_eq!(R646_556A60_ORACLE_TAIL_EDX[15], 0x009E_ACC8);
+    }
+
+    #[test]
+    fn r646_52a5a0_dump_code_oracle_loop_center_and_tail() {
+        for (i, c) in R646_52A5A0_ORACLE_CASES.iter().enumerate() {
+            assert_eq!(c.ret, 1, "case {i} {}", c.name);
+            assert_eq!(c.n_cleanup, u32::from(c.slot0 != 0), "{} cleanup", c.name);
+            let body = r603ah_52a5a0_body_runs(c.byte4, c.gate_825d44);
+            if !body {
+                assert_eq!(c.n_556a60, 0, "{} no body", c.name);
+                assert_eq!(c.slot6_after, 0x1234_5678, "{} slot6 untouched", c.name);
+                assert_eq!(c.slot7_after, 0x8765_4321, "{} slot7 untouched", c.name);
+                assert_eq!(c.slot12_after, R646_52A5A0_ORACLE_SLOT12);
+                continue;
+            }
+            assert_eq!(
+                c.n_556a60,
+                r603ah_52a5a0_tile_count(c.width as i32, c.height as i32) as u32,
+                "{} tiles",
+                c.name
+            );
+            assert_eq!(
+                r603ah_52a5a0_center((640, 480), (c.width as i32, c.height as i32), c.half != 0),
+                (c.center_x, c.center_y),
+                "{} center",
+                c.name
+            );
+            let (pos, frac) = r603ah_52a5a0_step(0, 0, c.step as i32);
+            assert_eq!(c.slot6_after, pos as u32, "{} slot6", c.name);
+            assert_eq!(c.slot7_after, frac as u32, "{} slot7", c.name);
+            assert_eq!(
+                c.slot12_after,
+                if c.magic == R646_52A5A0_ORACLE_MAGIC_SKIP {
+                    R646_52A5A0_ORACLE_SLOT12
+                } else {
+                    R646_52A5A0_ORACLE_V22
+                },
+                "{} slot12",
+                c.name
+            );
+            assert_eq!(
+                c.edx_5569c0,
+                if c.magic == R646_52A5A0_ORACLE_MAGIC_ZERO_EDX {
+                    0
+                } else {
+                    1
+                },
+                "{} 5569c0 edx",
+                c.name
+            );
+        }
+
+        assert_eq!(R646_52A5A0_ORACLE_MAGIC_SKIP, 0x6544_414D);
+        assert_eq!(R646_52A5A0_ORACLE_MAGIC_ZERO_EDX, 0x6B44_414D);
+        assert_eq!(R646_52A5A0_ORACLE_SLOT12, 0x6666);
+        assert_eq!(R646_52A5A0_ORACLE_V22, 0x5555);
+        assert_eq!(r603ah_52a5a0_tile_count(96, 96), 36);
+        assert_eq!(r603ah_52a5a0_tile_count(20, 20), 4);
+        assert_eq!(r603ah_52a5a0_tile_offset(80, 80, 96), 3880);
+        assert_eq!(
+            R646_52A5A0_ORACLE_LAST_V25,
+            r603ah_52a5a0_tile_offset(80, 80, 96) as u32
+        );
+        assert_eq!(
+            R646_52A5A0_ORACLE_LAST_EAX,
+            R646_52A5A0_ORACLE_SLOT12 + 4 * R646_52A5A0_ORACLE_LAST_V25
+        );
+        assert_eq!(
+            R646_52A5A0_ORACLE_LAST_EDX,
+            R646_52A5A0_ORACLE_V22 + 4 * R646_52A5A0_ORACLE_LAST_V25
+        );
+        assert_eq!(R646_52A5A0_ORACLE_SPRITE_EAX_OFF, 0x18);
+        assert_eq!(R646_52A5A0_ORACLE_SPRITE_EBX, 7);
+        assert_eq!(R646_52A5A0_ORACLE_529FD0_TAIL, [96, 6, 0, 0, 1]);
+        assert_eq!(R646_52A5A0_ORACLE_529FD0_HALF_TAIL, [96, 6, 0, 1, 1]);
+        assert_eq!(R646_52A5A0_ORACLE_529FD0_ECX_WIDTH, 96);
+        // The oracle's 529FD0 call also carried the center in EDX/EBX.
+        assert_eq!(
+            r603ah_52a5a0_center((640, 480), (96, 96), false),
+            (272, 192)
+        );
+        assert_eq!(
+            (
+                R646_52A5A0_ORACLE_529FD0_EDX_CENTER,
+                R646_52A5A0_ORACLE_529FD0_EBX_CENTER
+            ),
+            (272, 192)
+        );
+        assert_eq!(r603ah_52a5a0_step(0, 0, 0x18000), (1, 0x8000));
+        assert_eq!(r603ah_52a5a0_step(0, 0, 0x10000), (1, 0));
     }
 
     #[test]

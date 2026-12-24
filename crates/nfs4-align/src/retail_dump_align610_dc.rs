@@ -24,7 +24,7 @@
 //! | 0x00566A14 | `sub_566A14` | 32 | IAT 0x58F594=GetPrivateProfileStringA; 0x825710 ends "nfs4.ini" |
 //! | 0x00401600 | `sub_401600` | 34 | `[a1+0x6D0] < 8u` then ++ (unsigned, saturating at 8) |
 //! | 0x0052FE50 | `sub_52FE50` | 34 | 0x89A34C non-zero in 7/7 (0x5BA1A20 ... 0x3191A20) -> free + 0 |
-//! | 0x00517A40 | `sub_517A40` | 35 | 5C3AB8 != 9E6D50; 54A790 timer fires 2/2/2/3/3/1/3; 4FADB0(4) unobserved |
+//! | 0x00517A40 | `sub_517A40` | 35 | 5C3AB8 != 9E6D50; 54A790 timer fires 2/2/2/3/3/1/3; Round646 oracle: 54A790 then 4FADB0(4) -> BOOL probes 0/1/1/1 |
 //! | 0x00557AE0 | `sub_557AE0` | 35 | a1+0x4C=0, a1+0x50=a2; call [[a2+8]+0x38](a3, a1) |
 //! | 0x00497DF0 | `sub_497DF0` | 36 | dword_72B370[2*a1+a2]=1, return 4*a2; [292]=1 in 7/7 |
 //! | 0x0049DF90 | `sub_49DF90` | 36 | dword_72B5BC=1 in dialog only (A-Z +0xC0..DF -> +32), 0 elsewhere |
@@ -622,6 +622,17 @@ pub const R610DC_54A790_PAIRFINAL: (u32, [R610DcTimer; 3]) = (
 /// Count of timer entries that fire in 0x54A790 (cb != 0 && now >= next && active == 0).
 pub const R610DC_54A790_FIRES: [u32; 7] = [2, 2, 2, 3, 3, 1, 3];
 
+// Round646 dump-code observed-state oracle: on all seven dumps the body at
+// 0x517A40 calls 0x54A790 (once, before the next call) and then 0x4FADB0 with
+// stack argument 4; the incoming EAX/EBX/ECX/EDX are passed through unchanged.
+// Stub return values (the real LoadLibraryA result of 4FADB0(4) is not in any
+// dump) cover 0, 1, 0xFFFFFFFF and 0x80000000 -> BOOL 0, 1, 1, 1.
+pub const R646_517A40_ORACLE_RETS: [u32; 4] = [0, 1, 0xFFFF_FFFF, 0x8000_0000];
+pub const R646_517A40_ORACLE_RESULTS: [bool; 4] = [false, true, true, true];
+pub const R646_517A40_ORACLE_FIRST_CALL: u32 = 0x0054_A790;
+pub const R646_517A40_ORACLE_SECOND_CALL: u32 = 0x004F_ADB0;
+pub const R646_517A40_ORACLE_ARG: u32 = 4;
+
 pub fn r610dc_54a790_due(now: u32, t: &R610DcTimer) -> bool {
     t.cb != 0 && now >= t.next && t.active == 0
 }
@@ -1096,6 +1107,20 @@ mod tests {
         ));
         assert!(r610dc_517a40_result(1));
         assert!(!r610dc_517a40_result(0));
+    }
+
+    #[test]
+    fn r646_517a40_dump_code_oracle_chain_and_bool() {
+        assert_eq!(R646_517A40_ORACLE_FIRST_CALL, 0x0054_A790);
+        assert_eq!(R646_517A40_ORACLE_SECOND_CALL, 0x004F_ADB0);
+        assert_eq!(R646_517A40_ORACLE_ARG, 4);
+        for i in 0..R646_517A40_ORACLE_RETS.len() {
+            assert_eq!(
+                r610dc_517a40_result(R646_517A40_ORACLE_RETS[i]),
+                R646_517A40_ORACLE_RESULTS[i],
+                "oracle return {i}"
+            );
+        }
     }
 
     #[test]

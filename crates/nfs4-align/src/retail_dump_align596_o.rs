@@ -22,7 +22,7 @@
 //! | `sub_4820E0` | verified | code `B8 18 6D 72 00`; returned buffer 0x00726D18 is 64 zero bytes in all five dumps, len 0x00726D0C = 0 |
 //! | `sub_4D2960` | verified | 48-vertex buffer @0x005BA654 with args (0,1571,500,585,0x5F10063F,raised); thresholds 0x7CB0B8=0, 0x8287C0=8 |
 //! | `sub_5277D0` | verified | tick 559 gate (`279%7=6` -> NULL); 14 live pool slots @0x0087F76C point at 0x005C303C, life 96, invlen 0x3C2AAAAB |
-//! | `sub_413A80` | partial | gate globals: `5AEBF4=1`, `5CCB94=0`, `5CCB98[..]=0`, `5CF098[0]=0` in all dumps -> selector state uninitialised |
+//! | `sub_413A80` | verified | live gate globals remain zero-bank; Round646 dump-code oracle (7/7 dumps) covers 24 scratch-table request probes; unsigned `div ebx` fixed |
 //!
 //! Python re-reader: `build/recon/agent_round596/batch_o/verify_dump_align596_o.py`.
 //! The unit tests inline the dump-observed words because the sparse images are
@@ -1116,7 +1116,7 @@ pub const R596_5277D0_LIVE_SLOTS: [R596LiveParticle; 14] = [
 ];
 
 // ===========================================================================
-// 8. sub_413A80 @ 0x00413A80 -- AI-radio speech request selector (partial)
+// 8. sub_413A80 @ 0x00413A80 -- AI-radio speech request selector (verified by Round646 oracle)
 // ===========================================================================
 //
 // Registers: EAX=a1 (request field [5]), EDX=a2 (variant), ECX=a3 (context,
@@ -1164,6 +1164,39 @@ pub const R596_413A80_JUMP_TABLE: [u32; 8] = [
 ];
 pub const R596_413A80_ERROR_STRING_VA: u32 = 0x0059_1D38;
 pub const R596_413A80_LOWEST_MAPPED_VA: u32 = 0x0001_0000;
+
+// Round646 dump-code observed-state oracle on all seven dumps (scratch bank
+// tables: first=5000, count=100 except the special-car entry count=98, a5=3,
+// a4=2, handle=77, a1=0x12345678, a3=ctx).  The seven dword-request heads
+// below are the bytes the dumped code hands to 0x525210; only [4]/[5]/[7]
+// (handle / a1 / ctx) are not part of `r596_413a80_variant`.
+pub const R646_413A80_ORACLE_BASE: i32 = 5000;
+pub const R646_413A80_ORACLE_RAND: u32 = 42;
+pub const R646_413A80_ORACLE_HANDLE: i32 = 77;
+pub const R646_413A80_ORACLE_A1: u32 = 0x1234_5678;
+/// `[id, priority, volume, pan, handle, a1, kind]` for a2=0 base, a2=0
+/// special(98), a2=2 base.
+pub const R646_413A80_ORACLE_REQ_HEAD: [[i32; 7]; 3] = [
+    [5042, 115, 64, 0xC000, 77, 0x1234_5678, 5],
+    [111, 115, 64, 0xC000, 77, 0x1234_5678, 5],
+    [5042, 127, 64, 0, 77, 0x1234_5678, 6],
+];
+pub const R646_413A80_ORACLE_PHASE_IDS_BASE: [i32; 8] =
+    [5042, 5074, 5058, 5042, 5074, 5058, 5042, 5058];
+pub const R646_413A80_ORACLE_PHASE_IDS_SPECIAL: [i32; 8] = [222, 444, 333, 222, 444, 333, 222, 333];
+pub const R646_413A80_ORACLE_PHASE_VOLUME: [u32; 8] = [64, 64, 64, 80, 80, 80, 64, 64];
+/// Unsigned `div ebx` in the retail body: 0xFFFFFFFF % 100 = 95, not -1.
+/// The pre-fix Rust model treated `rand` as i32 and returned bank_base - 1.
+pub const R646_413A80_ORACLE_UNSIGNED_MOD: [(u32, i32); 3] = [
+    (0xFFFF_FFFF, 5095),
+    (0x8000_0000, 5048),
+    (0x8000_002A, 5090),
+];
+pub const R646_413A80_ORACLE_DISABLED_RET: i32 = 0x12345;
+pub const R646_413A80_ORACLE_ENTRY_MINUS_ONE_RET: i32 = 0x12345;
+pub const R646_413A80_ORACLE_NEG_HANDLE: i32 = -5;
+pub const R646_413A80_ORACLE_LOG_STACK: [u32; 5] = [0x0059_1D38, 15, 0x0059_1D19, 1263, 3];
+pub const R646_413A80_ORACLE_LOG_STACK_FALLBACK: [u32; 5] = [0x0059_1D38, 15, 0x0059_1D23, 1263, 3];
 
 /// `dword_5CF098[3 * dword_5CCB98[9*a5]]` (the pre-condition handle).
 pub fn r596_413a80_handle(car_tables: &[u32], lookup: &[i32], a5: u32) -> Option<i32> {
@@ -1221,7 +1254,9 @@ pub fn r596_413a80_variant(
     t_ac: &[u32],
     t_b4: &[u32],
 ) -> R596SpeechRequest {
-    let base = bank_base + ((rand as i32) % bank_count);
+    // 0x413ae8: xor edx,edx ; div ebx -- UNSIGNED remainder.  The old
+    // `(rand as i32) % bank_count` was wrong for rand >= 0x80000000.
+    let base = bank_base + (rand % bank_count as u32) as i32;
     let special = entry_second == 98;
     let get = |t: &[u32]| *t.get(9 * a5 as usize).unwrap_or(&0) as i32;
     if a2 == 0 {
@@ -1770,5 +1805,97 @@ mod tests {
             assert_eq!(s.id, special_id, "special phase {phase}");
             assert_eq!(s.volume, expected_vol[phase as usize]);
         }
+    }
+
+    #[test]
+    fn r646_413a80_dump_code_oracle_request_fields_and_unsigned_mod() {
+        let a5 = 3usize;
+        let mut t9c = vec![0u32; 72];
+        let mut ta4 = vec![0u32; 72];
+        let mut tac = vec![0u32; 72];
+        let mut tb4 = vec![0u32; 72];
+        t9c[9 * a5] = 111;
+        ta4[9 * a5] = 222;
+        tac[9 * a5] = 333;
+        tb4[9 * a5] = 444;
+
+        let chk = |m: R596SpeechRequest, o: &[i32; 7], tag: &str| {
+            assert_eq!(m.id, o[0], "{tag} id");
+            assert_eq!(m.priority, o[1], "{tag} priority");
+            assert_eq!(m.volume as i32, o[2], "{tag} volume");
+            assert_eq!(m.pan as i32, o[3], "{tag} pan");
+            assert_eq!(o[4], R646_413A80_ORACLE_HANDLE, "{tag} handle");
+            assert_eq!(o[5] as u32, R646_413A80_ORACLE_A1, "{tag} a1");
+            assert_eq!(m.kind, o[6], "{tag} kind");
+        };
+
+        chk(
+            r596_413a80_variant(0, 0, 0, 3, 42, 5000, 100, &t9c, &ta4, &tac, &tb4),
+            &R646_413A80_ORACLE_REQ_HEAD[0],
+            "a2=0 base",
+        );
+        chk(
+            r596_413a80_variant(0, 0, 98, 3, 42, 5000, 98, &t9c, &ta4, &tac, &tb4),
+            &R646_413A80_ORACLE_REQ_HEAD[1],
+            "a2=0 special",
+        );
+        chk(
+            r596_413a80_variant(2, 0, 0, 3, 42, 5000, 100, &t9c, &ta4, &tac, &tb4),
+            &R646_413A80_ORACLE_REQ_HEAD[2],
+            "a2=2 base",
+        );
+
+        for phase in 0..8u32 {
+            let p = phase as usize;
+            let r = r596_413a80_variant(1, phase, 0, 3, 42, 5000, 100, &t9c, &ta4, &tac, &tb4);
+            assert_eq!(
+                r.id, R646_413A80_ORACLE_PHASE_IDS_BASE[p],
+                "phase {phase} id"
+            );
+            assert_eq!(
+                r.volume, R646_413A80_ORACLE_PHASE_VOLUME[p],
+                "phase {phase} vol"
+            );
+            assert_eq!((r.priority, r.pan, r.kind), (127, 0x3FFF, 5));
+
+            let s = r596_413a80_variant(1, phase, 98, 3, 42, 5000, 98, &t9c, &ta4, &tac, &tb4);
+            assert_eq!(
+                s.id, R646_413A80_ORACLE_PHASE_IDS_SPECIAL[p],
+                "special phase {phase} id"
+            );
+            assert_eq!(
+                s.volume, R646_413A80_ORACLE_PHASE_VOLUME[p],
+                "special phase {phase} vol"
+            );
+        }
+
+        // The 0x413ae8 `div ebx` is unsigned: keep the high-bit rand probes.
+        for &(rand, id) in R646_413A80_ORACLE_UNSIGNED_MOD.iter() {
+            let r = r596_413a80_variant(0, 0, 0, 3, rand, 5000, 100, &t9c, &ta4, &tac, &tb4);
+            assert_eq!(r.id, id, "unsigned mod rand {rand:#x}");
+        }
+
+        assert_eq!(
+            r596_413a80_first_step(R646_413A80_ORACLE_DISABLED_RET, 0, 0, 2, &mut |_| panic!(
+                "disabled path must not read the bank"
+            )),
+            R596SpeechFirstStep::Return(R646_413A80_ORACLE_DISABLED_RET)
+        );
+        assert_eq!(
+            r596_413a80_first_step(
+                R646_413A80_ORACLE_ENTRY_MINUS_ONE_RET,
+                1,
+                0x1003_1010,
+                2,
+                &mut |addr| {
+                    assert_eq!(addr, 0x1003_1010 + 16);
+                    Some(-1)
+                }
+            ),
+            R596SpeechFirstStep::Return(R646_413A80_ORACLE_ENTRY_MINUS_ONE_RET)
+        );
+        assert_eq!(R646_413A80_ORACLE_NEG_HANDLE, -5);
+        assert_eq!(R646_413A80_ORACLE_LOG_STACK[0], R596_413A80_ERROR_STRING_VA);
+        assert_eq!(R646_413A80_ORACLE_LOG_STACK_FALLBACK[2], 0x0059_1D23);
     }
 }

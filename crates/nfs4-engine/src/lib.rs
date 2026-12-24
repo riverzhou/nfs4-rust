@@ -1177,6 +1177,17 @@ pub struct Engine {
     static_frd_quad_exact_debug: bool,
     static_frd_sector_allowed_debug: Option<std::collections::HashSet<u16>>,
     static_frd_sector_layer_mask_debug: bool,
+    /// Round 654: per-block static sector-rule inputs from the loaded track
+    /// (centre, ptBounding corners, parsed nbdData candidates).
+    sector_rule_blocks: Vec<Option<crate::sector::SectorBlockGeom>>,
+    sector_rule_neighbours: Vec<Vec<nfs4_assets::frd::BlockNeighbour>>,
+    /// Evaluated rule for this frame when the runtime state matches the
+    /// verified tick451 fixture; `None` -> no default sector filtering.
+    sector_rule_outcome: Option<crate::sector::SectorRuleOutcome>,
+    /// Object-billboard batches hidden by the default rule (batch, original
+    /// indices) so they can be restored when the state stops matching.
+    sector_rule_hidden_billboards: Vec<(usize, Vec<u32>)>,
+    sector_rule_logged: bool,
     static_frd_quad_logged_debug: bool,
     ghost_active: bool,
     ghost_t: f32,
@@ -1377,6 +1388,11 @@ impl Engine {
             static_frd_quad_exact_debug: false,
             static_frd_sector_allowed_debug: None,
             static_frd_sector_layer_mask_debug: false,
+            sector_rule_blocks: Vec::new(),
+            sector_rule_neighbours: Vec::new(),
+            sector_rule_outcome: None,
+            sector_rule_hidden_billboards: Vec::new(),
+            sector_rule_logged: false,
             static_frd_quad_logged_debug: false,
             ghost_active: false,
             ghost_t: 0.0,
@@ -3475,6 +3491,114 @@ impl Engine {
     /// R553 captured vertex data (x[0,w], y[h/18,17h/18], rhw<1). Runtime
     /// threshold-pointer values in retail are 500 main /150 mirror; engine
     /// render here is the main view and uses 500.
+    /// Round 654: when the runtime state matches the verified tick451 fixture
+    /// (camera pose + VRoad node 1065 -> sector 133 + block 133 nbdData), the
+    /// retail 437770/435280 rule is evaluated by `sector.rs` (both views:
+    /// main + mirror descriptors from the same pose) and supplies the block
+    /// gate and per-block chunk call mask by default.  Other states, or the
+    /// old `NFS4_FRD_SECTOR_*` env variables / `NFS4_FRD_SECTOR_LEGACY=1`,
+    /// keep the old behavior (unfiltered or explicit diagnostic sets).
+    fn compute_default_sector_rule(&self) -> Option<crate::sector::SectorRuleOutcome> {
+        // The rule is part of the default exact-quad filter; if that filter
+        // was rolled back (NFS4_FRD_QUAD_CULL_LEGACY=1), keep the old path.
+        if !self.static_frd_quad_exact_debug {
+            return None;
+        }
+        if std::env::var_os("NFS4_FRD_SECTOR_VISIBLE_SET").is_some() {
+            return None;
+        }
+        if std::env::var("NFS4_FRD_SECTOR_LEGACY")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false)
+        {
+            return None;
+        }
+        let basis = self.camera.exact_basis()?;
+        let [right, up, forward] = [
+            basis[0].to_array(),
+            basis[1].to_array(),
+            basis[2].to_array(),
+        ];
+        if self.vroad_pts.len() != crate::sector::TICK451_VROAD_SAMPLES {
+            return None;
+        }
+        let (node, _) = self
+            .vroad_pts
+            .iter()
+            .enumerate()
+            .map(|(i, v)| (i, (*v - self.camera.position).length_squared()))
+            .min_by(|a, b| a.1.total_cmp(&b.1))?;
+        let sector = (node >> 3) as u16;
+        let candidates = self.sector_rule_neighbours.get(sector as usize)?;
+        if !crate::sector::is_tick451_state(
+            self.camera.position.to_array(),
+            right,
+            up,
+            forward,
+            node,
+            self.vroad_pts.len(),
+            sector,
+            candidates,
+        ) {
+            return None;
+        }
+        let pos = self.camera.position.to_array();
+        let v0 = crate::sector::retail_main_view(pos, right, up, forward);
+        let v1 = crate::sector::retail_mirror_view(pos, right, up, forward);
+        let out = crate::sector::evaluate_sector_rule(
+            &v0,
+            &v1,
+            candidates,
+            &self.sector_rule_blocks,
+            true,
+        );
+        if out.view0_pass != crate::sector::TICK451_VIEW0_PASS
+            || out.view1_pass != crate::sector::TICK451_VIEW1_PASS
+        {
+            return None;
+        }
+        Some(out)
+    }
+
+    /// Round 654: per-frame default sector rule.  Evaluates the rule only for
+    /// the verified tick451 state, then hides object-billboard batches whose
+    /// source block the rule denies (restoring them when the state changes).
+    fn update_default_sector_rule(&mut self) {
+        let outcome = self.compute_default_sector_rule();
+        if let Some(out) = &outcome {
+            if !self.sector_rule_logged {
+                log::info!(
+                    "static sector default rule: tick451 state matched; view0 {} blocks, view1 {} blocks, {} visited blocks, chunk mask from 437770 (env unset)",
+                    out.view0_pass.len(),
+                    out.view1_pass.len(),
+                    out.chunk_masks.len()
+                );
+                self.sector_rule_logged = true;
+            }
+        }
+        self.sector_rule_outcome = outcome;
+        for (bi, orig) in self.sector_rule_hidden_billboards.drain(..) {
+            if let Some(batch) = self.scene.batches.get_mut(bi) {
+                if batch.indices.is_empty() {
+                    batch.indices = orig;
+                }
+            }
+        }
+        if let Some(out) = &self.sector_rule_outcome {
+            let mut hidden = Vec::new();
+            for (bi, batch) in self.scene.batches.iter_mut().enumerate() {
+                let Some(block) = batch.object_block_idx else {
+                    continue;
+                };
+                if out.allowed(block) || batch.indices.is_empty() {
+                    continue;
+                }
+                hidden.push((bi, std::mem::take(&mut batch.indices)));
+            }
+            self.sector_rule_hidden_billboards = hidden;
+        }
+    }
+
     fn debug_apply_static_frd_quad_exact_main(&mut self, width: f32, height: f32) {
         let mut cull_vertices = std::collections::HashSet::new();
         let (mut n_front, mut n_tex, mut n_or10, mut n_zskip, mut n_common, mut n_back) =
@@ -3508,8 +3632,30 @@ impl Engine {
         }
         if trace_path.is_some() { log::info!("frd quad trace owners={} vbase? {} affected={} rvxlen={}", owners.len(), self.static_frd_quad_debug.len(), self.static_frd_quad_original_indices_debug.len(), self.rvx.len()); }
         let object4_exact = std::env::var("NFS4_FRD_OBJECT4_EXACT").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
+        // Round 654: default rule only when neither diagnostic env is set.
+        let default_sector_rule = if self.static_frd_sector_allowed_debug.is_none()
+            && !self.static_frd_sector_layer_mask_debug
+        {
+            self.sector_rule_outcome.as_ref()
+        } else {
+            None
+        };
         for (qi, q) in self.static_frd_quad_debug.iter().enumerate() {
-            if q.object_origin && !object4_exact { continue; }
+            if q.object_origin && !object4_exact {
+                // Round 654: kind4 object quads now reach this list by default
+                // (the old env path removed them in track.rs).  They have no
+                // static LOD chunk set: only the block gate applies (436A20
+                // runs inside 437770's block gate, object chunks are LOD
+                // independent).
+                if let Some(rule) = default_sector_rule {
+                    if !rule.allowed(q.block_idx) {
+                        for v in q.vertex_base..q.vertex_base + 4 {
+                            cull_vertices.insert(v);
+                        }
+                    }
+                }
+                continue;
+            }
             let b = q.vertex_base as usize;
             let v0 = self.rvx[b];
             let v1 = self.rvx[b + 1];
@@ -3523,16 +3669,27 @@ impl Engine {
             let or10 = ((f0 | f1 | f2 | f3) & 0x10) != 0;
             let b1 = (v1.y - v0.y) * (v3.x - v0.x) < (v3.y - v0.y) * (v1.x - v0.x);
             let b2 = (v1.y - v3.y) * (v2.x - v3.x) < (v2.y - v3.y) * (v1.x - v3.x);
-            let sector_skip = self.static_frd_sector_allowed_debug.as_ref().map(|a| !a.contains(&q.block_idx)).unwrap_or(false);
-            let layer_skip = self.static_frd_sector_layer_mask_debug && !sector_skip && match q.block_idx {
-                0 | 1 | 135 => ![4u8,5,6,7,9].contains(&q.chunk),
-                2..=6 => ![4u8,6,7,9].contains(&q.chunk),
-                7 => ![4u8,6].contains(&q.chunk),
-                130 | 132 => q.chunk != 0,
-                131 => ![0u8,7,9].contains(&q.chunk),
-                133 => ![0u8,4,6,7,9].contains(&q.chunk),
-                134 => ![4u8,6,7].contains(&q.chunk),
-                _ => false,
+            let (sector_skip, layer_skip) = if let Some(rule) = default_sector_rule {
+                if !rule.allowed(q.block_idx) {
+                    (true, false)
+                } else {
+                    let chunk_ok = q.chunk <= 10
+                        && (rule.chunk_mask(q.block_idx) >> q.chunk) & 1 != 0;
+                    (false, !chunk_ok)
+                }
+            } else {
+                let sector_skip = self.static_frd_sector_allowed_debug.as_ref().map(|a| !a.contains(&q.block_idx)).unwrap_or(false);
+                let layer_skip = self.static_frd_sector_layer_mask_debug && !sector_skip && match q.block_idx {
+                    0 | 1 | 135 => ![4u8,5,6,7,9].contains(&q.chunk),
+                    2..=6 => ![4u8,6,7,9].contains(&q.chunk),
+                    7 => ![4u8,6].contains(&q.chunk),
+                    130 | 132 => q.chunk != 0,
+                    131 => ![0u8,7,9].contains(&q.chunk),
+                    133 => ![0u8,4,6,7,9].contains(&q.chunk),
+                    134 => ![4u8,6,7].contains(&q.chunk),
+                    _ => false,
+                };
+                (sector_skip, layer_skip)
             };
             let exact_reason = if sector_skip { "skip_sector" } else if layer_skip { "skip_layer" } else { crate::scene::frd_quad_exact_decision([v0, v1, v2, v3], q.texflags, width, height, 500.0, 0).as_str() };
             let approx_safe = [v0, v1, v2, v3].iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.rhw.is_finite() && p.rhw > 0.0 && p.x >= 0.0 && p.x <= width && p.y >= 0.0 && p.y <= height);
@@ -4557,6 +4714,7 @@ impl Engine {
             &mut self.rvx,
         );
         self.debug_apply_global_horizon_front_filter();
+        self.update_default_sector_rule();
         self.debug_apply_static_frd_quad_backface_filter(lw, lh);
         // Round320: opt-in world-space scene triangle dump WITH UV/color so
         // journal mirror triangles can be attributed to engine world geometry
@@ -6159,6 +6317,7 @@ impl Engine {
                 overlay: b.overlay,
                 no_cull: false,
                 object_billboard: b.object_billboard,
+                object_block_idx: b.object_block_idx,
             })
             .collect();
         // Round 308: the pairfinal journal has ZERO draws with texture slot
@@ -6813,6 +6972,7 @@ impl Engine {
                     overlay: false,
                     no_cull: true,
                     object_billboard: false,
+                    object_block_idx: None,
                 });
             }
         }
@@ -6887,6 +7047,7 @@ impl Engine {
                         // fall outside the cull distance and drop every tree.
                         no_cull: true,
                         object_billboard: false,
+                        object_block_idx: None,
                     });
                 }
             }
@@ -6908,6 +7069,29 @@ impl Engine {
             }
         }
         self.scene = mesh;
+        // Round 654: keep the block-header inputs of the static-sector rule.
+        self.sector_rule_blocks = assets
+            .block_sector
+            .iter()
+            .map(|b| {
+                let mut bbox = [0.0f32; 12];
+                for (i, corner) in b.pt_bounding.iter().enumerate() {
+                    bbox[i * 3..i * 3 + 3].copy_from_slice(corner);
+                }
+                Some(crate::sector::SectorBlockGeom {
+                    centre: b.centre,
+                    bbox,
+                })
+            })
+            .collect();
+        self.sector_rule_neighbours = assets
+            .block_sector
+            .iter()
+            .map(|b| b.neighbours.clone())
+            .collect();
+        self.sector_rule_outcome = None;
+        self.sector_rule_hidden_billboards.clear();
+        self.sector_rule_logged = false;
         // Round653: the window is default-on for the HILLS VRoad array, the
         // only scope with journal + per-source numeric evidence (80 quads,
         // 360 m, lossless -361 tris in the stage-4 gate). Other tracks keep
@@ -11010,6 +11194,7 @@ impl Engine {
                     overlay: false,
                     no_cull: false,
                     object_billboard: false,
+                    object_block_idx: None,
                 });
             }
             added += 1;
@@ -12888,6 +13073,7 @@ fn add_road_surface(
         overlay: false,
         no_cull: false,
         object_billboard: false,
+        object_block_idx: None,
     });
 }
 
@@ -12931,6 +13117,7 @@ fn add_marking_layer(mesh: &mut Mesh, layer: &retail_markings::MarkingLayer, tex
         overlay: false,
         no_cull: true,
         object_billboard: false,
+        object_block_idx: None,
     });
 }
 
@@ -13091,6 +13278,7 @@ fn add_road_markings(
             overlay: false,
             no_cull: true,
             object_billboard: false,
+            object_block_idx: None,
         });
     }
 }

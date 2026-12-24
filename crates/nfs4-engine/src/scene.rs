@@ -75,6 +75,9 @@ pub struct Batch {
     /// Retail XObjChunk-2 static billboard card (TRF1/TRF2): must not be
     /// dropped by the near-distance TRB/TRF backdrop filter.
     pub object_billboard: bool,
+    /// Round 654: source FRD block of an object-billboard batch (provenance
+    /// for the default static-sector rule).  `None` for non-billboard/global.
+    pub object_block_idx: Option<u16>,
     /// 0 = always, 1 = low-detail (chunk 2), 2 = high-detail (chunk 4).
     pub lod: u8,
     /// Chunk-6 ground-detail overlay (alpha-blended colour patch).
@@ -102,6 +105,7 @@ impl Mesh {
                 overlay: b.overlay,
                 no_cull: b.no_cull,
                 object_billboard: b.object_billboard,
+                object_block_idx: b.object_block_idx,
             });
         }
     }
@@ -694,6 +698,7 @@ pub fn demo_scene() -> Mesh {
         overlay: false,
         no_cull: false,
         object_billboard: false,
+        object_block_idx: None,
     });
 
     // Pillars to make depth and perspective visible.
@@ -754,6 +759,7 @@ pub fn demo_scene() -> Mesh {
         overlay: false,
         no_cull: false,
         object_billboard: false,
+        object_block_idx: None,
     });
     mesh
 }

@@ -213,6 +213,11 @@ pub struct Block {
     pub centre: [f32; 3],
     pub pt_min: [f32; 3],
     pub pt_max: [f32; 3],
+    /// Four bbox corners (`ptBounding`, block header +132, 12 floats): the
+    /// input to `sub_435280`'s block frustum gate (`437770` passes
+    /// `&block[33]` as its `a2`).  Round 654: HILLS header +132 is
+    /// byte-identical to the Round 592 `R592_TICK559_BBOXES` dump fixture.
+    pub pt_bounding: [[f32; 3]; 4],
     /// Valid entries of the 300-slot `nbdData` table at block header +180,
     /// in table order (`{ i16 block, i16 lod }`). `sub_437770` walks exactly
     /// this table when the block is the camera's current sector
@@ -306,6 +311,7 @@ struct Header {
     centre: [f32; 3],
     pt_min: [f32; 3],
     pt_max: [f32; 3],
+    pt_bounding: [[f32; 3]; 4],
     neighbours: Vec<BlockNeighbour>,
 }
 
@@ -380,6 +386,12 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
         let _obj_vert = r.u32()?;
         r.pos = start + 120;
         let centre = r.vec3()?;
+        // Round 654: `sub_435280`'s `a2 = &block + 132` (4 corner points).
+        r.pos = start + 132;
+        let mut pt_bounding = [[0.0f32; 3]; 4];
+        for corner in &mut pt_bounding {
+            *corner = r.vec3()?;
+        }
         // Round 653: the 300-entry nbdData table at +180 (i16 block, i16 lod).
         // `sub_437770` skips exactly `block == -1`; anything else negative is
         // malformed data, which we ignore instead of indexing out of bounds.
@@ -427,6 +439,7 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
             centre,
             pt_min,
             pt_max,
+            pt_bounding,
             neighbours,
         });
     }
@@ -443,6 +456,7 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
             centre: h.centre,
             pt_min: h.pt_min,
             pt_max: h.pt_max,
+            pt_bounding: h.pt_bounding,
             neighbours: h.neighbours,
             ..Default::default()
         };
@@ -610,6 +624,11 @@ mod tests {
         put(2, -1, 5); // empty block index wins over any lod
         put(3, 130, 2); // valid, explicit LOD override
         put(299, 0, 0);
+        // Round 654: ptBounding at block header +132 (4 x vec3).
+        for (i, v) in [11.0f32, 22.0, 33.0, 44.0].iter().enumerate() {
+            frd[hdr + 132 + i * 4..hdr + 136 + i * 4]
+                .copy_from_slice(&v.to_le_bytes());
+        }
         let track = parse(&frd).expect("synthetic FRD with one block header");
         assert_eq!(
             track.blocks[0].neighbours,
@@ -619,6 +638,8 @@ mod tests {
                 BlockNeighbour { block: 0, lod: 0 },
             ]
         );
+        assert_eq!(track.blocks[0].pt_bounding[0], [11.0, 22.0, 33.0]);
+        assert_eq!(track.blocks[0].pt_bounding[1], [44.0, 0.0, 0.0]);
     }
 
     #[test]

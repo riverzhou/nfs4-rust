@@ -649,6 +649,7 @@ pub fn build_rival_mesh(
                 overlay: false,
                 no_cull: true,
                 object_billboard: false,
+                object_block_idx: None,
             });
         }
     }
@@ -835,6 +836,7 @@ pub fn append_plate_rows(
         overlay: false,
         no_cull: true,
         object_billboard: false,
+        object_block_idx: None,
     };
     let two_sided = vec![true, true];
     append_clipped_rows(file, batch_id, 216, &rvx, &batch, &two_sided, lw, lh);

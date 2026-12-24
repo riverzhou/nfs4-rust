@@ -436,6 +436,87 @@ fn rival_206_uv_from_normal(rival_index: usize, n: [f32; 3]) -> [f32; 2] {
     [i[0] * v7 + 0.5, i[1] * v7 + 0.5]
 }
 
+/// Round 658: live alternate-UV normal matrix `a5 * G` of the rival slot206
+/// pass, replacing the journal-fitted per-slot constants at draw time.
+///
+/// Retail `sub_50DD60` (0x0050DD60) builds `a5 = v47 * v46` at
+/// 0x50DFAB..0x50DFBD (`sub_54B9E0(eax=&v47, edx=&v46, ebx=&v43)` is the
+/// row-major 3×3 product `v47 * v46`).  `v46` is copied from `racer+0x34`
+/// (0x50DF82..0x50DF8D: the three orientation rows R, U, F of racer+0x34 /
+/// +0x40 / +0x4C), `v47` is the identity matrix `0x5C3A3C` for the high-LOD
+/// body modes (`v63 >= 2`, so `sub_50BFA0` leaves it untouched).
+/// `sub_50D6F0` (called for `v63 < 3`, before the part draws) computes
+/// `d = view_ctx[+0x08] - racer[+0x08]` (camera position minus racer centre)
+/// and calls `sub_4F02B0(d, d.x)`, which writes
+/// `G = R_y^-1(yaw) * R_x^-1(pitch)` into `dword_5BD018`:
+/// `yaw = atan2(dx,dz)/(2π) - 0.5`, `pitch = atan2(sqrt(dx²+dz²),dy)/(2π) - 0.25`
+/// (all in turns; the double `a2` argument is an x87 stack leftover, not used —
+/// 0x4F02C6..0x4F02D1 only `fadd dword 0x59A350` = -0.5, 0x4F0307 `fadd qword
+/// 0x59A354` = -0.25; callers `fstp st(0)` the leftover after the call).
+/// `sub_4F0E00(..., a9 = v64 != 0)` then multiplies `v19 = a4*a5` by `G`
+/// (0x4F10C5..0x4F10D0; a4 = ebx = the optional part matrix, NULL → identity
+/// at the rival body call sites) and `sub_4F09D0` runs `sub_54BB10` on the
+/// FCE normals, i.e. `i = (a5*G)^T n` (0x54BB10 loads `n.x*M[0] + n.y*M[3] +
+/// n.z*M[6]` for i.x).  `model_rotation` is the engine's local→world Mat3
+/// (columns R,U,F), so `a5` (rows R,U,F) is its transpose.
+///
+/// Round651 numeric check at the tick451 captured state: the resulting
+/// `i`/UV reproduces all 5415 P328 oracle vertices within 3 f32 ULP.
+pub fn rival_206_live_normal_matrix(
+    model_rotation: &glam::Mat3,
+    camera_pos: glam::Vec3,
+    racer_pos: glam::Vec3,
+) -> [[f32; 3]; 3] {
+    // sub_50D6F0: v8/v9/v36 = view_ctx[2..4] - racer[2..4], each an f32 sub.
+    let dx = camera_pos.x - racer_pos.x;
+    let dy = camera_pos.y - racer_pos.y;
+    let dz = camera_pos.z - racer_pos.z;
+    // sub_547250: f64 atan2 * f64(1/(2π)) then sub_4F02B0's f32 -0.5 in x87,
+    // one f32 store (dword 0x59A350 = -0.5).
+    const INV_TWO_PI: f64 = f64::from_bits(0x3FC4_5F30_8DCD_99B8);
+    let yaw = (f64::from(dx).atan2(f64::from(dz)) * INV_TWO_PI - 0.5f64) as f32;
+    // 0x4F02D4..0x4F02F0: x87 z²+x² rounded once to f32 (fstp dword), then
+    // sub_5471B0 sqrt (fsqrt) stored to f32.
+    let r2 = (f64::from(dx) * f64::from(dx) + f64::from(dz) * f64::from(dz)) as f32;
+    let radius = f64::from(r2).sqrt() as f32;
+    // 0x4F02F3..0x4F030D: atan2(radius, dy), f64 -0.25 (qword 0x59A354).
+    let pitch = (f64::from(radius).atan2(f64::from(dy)) * INV_TWO_PI - 0.25f64) as f32;
+    let g = crate::retail_math::retail_mat3_mul(
+        crate::retail_math::retail_rotation_y_inverse(yaw),
+        crate::retail_math::retail_rotation_x_inverse(pitch),
+    );
+    // a5 = [R; U; F] rows = transpose of the engine's column-major rotation.
+    let mut a5 = [0.0f32; 9];
+    for row in 0..3 {
+        let col = model_rotation.col(row);
+        a5[row * 3..row * 3 + 3].copy_from_slice(&[col.x, col.y, col.z]);
+    }
+    // sub_54B9E0: M = a5 * G (row-major).  sub_54BB10 uses M column-wise,
+    // i.e. the effective normal matrix is M^T: i[k] = sum_j M[j*3+k] * n[j].
+    let m = crate::retail_math::retail_mat3_mul(a5, g);
+    let mut eff = [[0.0f32; 3]; 3];
+    for k in 0..3 {
+        for j in 0..3 {
+            eff[k][j] = m[j * 3 + k];
+        }
+    }
+    eff
+}
+
+/// Round 658: `sub_4F09D0` parabola for a normal already through the live
+/// `(a5*G)^T` matrix (see [`rival_206_live_normal_matrix`]).
+#[allow(clippy::approx_constant)] // exact retail truncated double 0.707106 at 0x59A36C
+pub fn rival_206_uv_from_matrix(m: &[[f32; 3]; 3], n: [f32; 3]) -> [f32; 2] {
+    let (nx, ny, nz) = (n[0], n[1], n[2]);
+    let i = [
+        m[0][0] * nx + m[0][1] * ny + m[0][2] * nz,
+        m[1][0] * nx + m[1][1] * ny + m[1][2] * nz,
+        m[2][0] * nx + m[2][1] * ny + m[2][2] * nz,
+    ];
+    let v7 = 1.0f32 / ((i[2].abs() + 1.0) * 2.0).sqrt() * 0.707106;
+    [i[0] * v7 + 0.5, i[1] * v7 + 0.5]
+}
+
 fn rival_206_uv(
     car: &nfs4_assets::car::Car,
     rival_index: usize,
@@ -1146,5 +1227,44 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Round 658: `sub_50DD60` builds the slot206 matrix live at the draw:
+    /// `(a5 * G)^T` with `a5` the racer basis rows (`racer+0x34` = R,U,F) and
+    /// `G = sub_4F02B0(camera - racer)`.  Constants below are the tick451
+    /// captured-state values (v6d overlay racer 7 = draw 0 LDIA):
+    /// camera (-79.84041595458984, 8.642099380493164, 64.26412963867188),
+    /// racer centre (-6.24752140045166, 0.6104398965835571, 2.569878339767456),
+    /// basis rows R,U,F from raw_ad4 +0x34/+0x40/+0x4C.  i/uv bit patterns
+    /// come from the retail x87 order (see the function docs).
+    #[test]
+    fn rival_206_live_matrix_matches_tick451_state() {
+        let r = glam::Vec3::new(-0.6189895868301392f32, 0.00010512582957744598, -0.7852516770362854);
+        let u = glam::Vec3::new(0.008880615234375, 0.9998779296875, -0.006866455078125);
+        let f = glam::Vec3::new(0.785247802734375, -0.01123046875, -0.618988037109375);
+        let rot = glam::Mat3::from_cols(r, u, f);
+        let m = rival_206_live_normal_matrix(
+            &rot,
+            glam::Vec3::new(-79.84041595458984, 8.642099380493164, 64.26412963867188),
+            glam::Vec3::new(-6.24752140045166, 0.6104398965835571, 2.569878339767456),
+        );
+        let expect = [
+            [-0.2041076123714447f32, -0.010967263020575047, -0.9788265228271484],
+            [0.08168470859527588, 0.9961996078491211, -0.028202444314956665],
+            [0.9754158854484558, -0.08572012931108475, -0.20245957374572754],
+        ];
+        for k in 0..3 {
+            for j in 0..3 {
+                assert!(
+                    (m[k][j] - expect[k][j]).abs() <= 6e-8,
+                    "m[{k}][{j}] = {} expected {}",
+                    m[k][j],
+                    expect[k][j]
+                );
+            }
+        }
+        let uv = rival_206_uv_from_matrix(&m, [1.0, 0.0, 0.0]);
+        assert!((uv[0] - 0.4273895025253296).abs() <= 1.2e-7, "u = {}", uv[0]);
+        assert!((uv[1] - 0.5290590524673462).abs() <= 1.2e-7, "v = {}", uv[1]);
     }
 }

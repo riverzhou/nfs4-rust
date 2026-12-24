@@ -13,8 +13,8 @@
 #![allow(dead_code)]
 
 use crate::retail_align_batch161::retail_screen_name_matches;
-use nfs4_engine::retail_getters::sub_480190;
 use crate::retail_state_ops11::sub_4eca00;
+use nfs4_engine::retail_getters::sub_480190;
 
 // ---------------------------------------------------------------------------
 // 0x00402FB0
@@ -4050,5 +4050,94 @@ mod tests {
         assert_eq!(flags.main_location_cascade, 0x7F);
         assert_eq!(flags.main_opponent_button, 0xFF);
         assert_eq!(flags.main_opponent_cascade, 0x7F);
+    }
+
+    #[test]
+    fn r644_u0_421550_dump_code_oracle_modes() {
+        // Round644 observed-state oracle: Unicorn ran 0x00421550 from all 7
+        // dumps with recording stubs for 0x4216E0 / 0x530080 (returns
+        // 0x2000+id) / 0x481A00 (returns 0x777), and the dump's
+        // mciSendStringA IAT slot.  All seven dumps agreed: init x1,
+        // 0x5CEA60:=1, mci "set cdaudio door open" (ecx=1) x1 and the four
+        // dispatch variants below; mode 1/4/-1 are byte-identical.
+        let cases: [(i32, u32, u32, u32, u32, Option<u32>, &[u32], u32); 5] = [
+            (
+                0,
+                0x20E0,
+                0x0059_2288,
+                0x22A1,
+                0x22A0,
+                Some(0x0042_0E90),
+                &[0xE0, 0x2A1, 0x2A0],
+                0x777,
+            ),
+            (
+                1,
+                0x20E0,
+                0x0059_2289,
+                0x22A0,
+                0x22A1,
+                Some(0x0042_1130),
+                &[0xE0, 0x2A0, 0x2A1],
+                0x777,
+            ),
+            (2, 0x20E2, 0x20E0, 0, 0, None, &[0xE2, 0xE0], 0x20E0),
+            (3, 0x20E1, 0x20E0, 0, 0, None, &[0xE1, 0xE0], 0x20E0),
+            (
+                4,
+                0x20E0,
+                0x0059_2289,
+                0x22A0,
+                0x22A1,
+                Some(0x0042_1130),
+                &[0xE0, 0x2A0, 0x2A1],
+                0x777,
+            ),
+        ];
+        for (mode, low, high, a0, a4, callback, ids, want_ret) in cases {
+            let mut state = Sub421xState::default();
+            let mut init_calls = 0;
+            let mut text_calls = Vec::new();
+            let mut mci_calls = Vec::new();
+            let mut scheduled = Vec::new();
+            let ret = sub_421550(
+                mode,
+                &mut state,
+                || init_calls += 1,
+                |cmd, a, b, c| {
+                    mci_calls.push((cmd.to_string(), a, b, c));
+                    0
+                },
+                |id| {
+                    text_calls.push(id);
+                    0x2000 + id as i32
+                },
+                |call| {
+                    scheduled.push(call.words);
+                    0x777
+                },
+            );
+            assert_eq!(ret as u32, want_ret, "mode {mode}");
+            assert_eq!(init_calls, 1, "mode {mode}");
+            assert!(state.active, "mode {mode}");
+            assert_eq!(state.qword_low as u32, low, "mode {mode}");
+            assert_eq!(state.qword_high as u32, high, "mode {mode}");
+            assert_eq!(state.dword_a0 as u32, a0, "mode {mode}");
+            assert_eq!(state.dword_a4 as u32, a4, "mode {mode}");
+            assert_eq!(text_calls, ids.to_vec(), "mode {mode}");
+            assert_eq!(
+                mci_calls,
+                vec![("set cdaudio door open".to_string(), 0, 0, 0)],
+                "mode {mode}"
+            );
+            match callback {
+                Some(cb) => assert_eq!(
+                    scheduled,
+                    vec![[2, 0x005C_EB98, 0x005C_EBA0, 2, 0, 0, 0, cb as i32]],
+                    "mode {mode}"
+                ),
+                None => assert!(scheduled.is_empty(), "mode {mode}"),
+            }
+        }
     }
 }

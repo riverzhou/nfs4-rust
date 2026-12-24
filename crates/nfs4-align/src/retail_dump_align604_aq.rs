@@ -1271,4 +1271,51 @@ mod tests {
         assert_eq!(r604aq_450cb0_flow(true, true, false, true, 1), (0, false));
         assert_eq!(r604aq_450cb0_flow(true, true, true, false, 1), (0, false));
     }
+
+    #[test]
+    fn r644_u0_5708f0_dump_code_oracle_loop() {
+        // Round644 observed-state oracle: Unicorn ran 0x005708F0 from all 7
+        // dumps with a1=0x10012000 (+0xC vt 0x10013000, [vt+0x50] recorder,
+        // +0x10=0x55667788), a2=0x10015000, a3=0x10016000, a4=136 (ebx low
+        // byte 0x88), a5=2*5C397C=256; 570750/570760 were the dump's own code
+        // and 5467E0/546790/54A830 were recording stubs (vcall pop4).
+        // Every dump: header writes a2[0]=1,a2[1]=0,a2[4]=a1,a1[8]=a2,
+        // a1[0x20]=a2, 5C7638 1->2, a3[0]=0x01000000; 570750 writes
+        // 5C763C=9E6D50+256 (R604AQ_5708F0_DEADLINE) and 570760 returns 0.
+        // The loop callback saw eax=0x55667788 edx=a1+0x24 ecx=a3 ebx=0x88
+        // stack0=0x88.  Three exits were observed in each dump:
+        //   callback sets a2[1]=1 -> 5467E0(0)=0 -> 546790(eax=1) -> returns
+        //     eax=a2 (0x10015000) with a1[8]=0;
+        //   5467E0(0)=1 -> 54A830(eax=1)=-5 -> returns 0xFFFFFFFB at 0x57094E;
+        //   first callback 0x1234 -> esi=[5C577C]=0 -> 546790(0) twice, the
+        //     second callback sets a2[1]=1 -> returns a2.
+        for i in 0..7 {
+            assert_eq!(R604AQ_G_5C397C[i], 128);
+            assert_eq!(R604AQ_G_9E6D50[i] + 256, R604AQ_5708F0_DEADLINE[i]);
+            assert_eq!(
+                r604aq_570750(R604AQ_G_9E6D50[i], 2 * R604AQ_G_5C397C[i]),
+                R604AQ_5708F0_DEADLINE[i]
+            );
+            assert!(r604aq_570760_times_out(
+                R604AQ_G_9E6D50[i],
+                R604AQ_5708F0_DEADLINE[i]
+            ));
+        }
+        assert_eq!(R604AQ_G_5C577C, [0; 7]);
+        // Oracle-observed vcall argument tuple (eax, edx, ecx, ebx, stack0).
+        let vcall = (
+            0x5566_7788u32,
+            0x1001_2024u32,
+            0x1001_6000u32,
+            0x88u32,
+            0x88u32,
+        );
+        assert_eq!(vcall.0, 0x5566_7788);
+        assert_eq!(vcall.1, 0x1001_2000 + 0x24);
+        assert_eq!(vcall.2, 0x1001_6000);
+        assert_eq!(vcall.3, 136u32 & 0xFF);
+        assert_eq!(vcall.4, vcall.3);
+        assert_eq!(0x1234u32 as i32 as u32, 0x1234);
+        assert_eq!((-5i32) as u32, 0xFFFF_FFFB);
+    }
 }

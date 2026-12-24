@@ -1020,4 +1020,66 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn r644_u0_5754d0_dump_code_oracle_locked_write() {
+        // Round644 observed-state oracle: Unicorn ran 0x005754D0 from all 7
+        // dumps with the dump's IAT targets recorded (EnterCriticalSection
+        // 0x58F4F0, LeaveCriticalSection 0x58F5D0, both stdcall pop4) and a
+        // 0x5469E0 delay recorder.  Synthetic scratch: 5C79B0=0x1111,
+        // 5C79AC=0x2222, A11EB0[3]=0x10012000 (initial 0xAAAA5555), edx=77.
+        // All seven: enter(0x1111) -> *slot=0x4D -> delay(eax=0x2222) ->
+        // leave(0x1111); a null slot (index 5) gives enter/leave only.
+        let calls = std::cell::RefCell::new(Vec::new());
+        let mut slot = 0xAAAA_5555u32;
+        let outcome = r599_5754d0(
+            0x1111,
+            0x2222,
+            0x1001_2000,
+            77,
+            |a| calls.borrow_mut().push(('e', a)),
+            |a, v| {
+                slot = v;
+                calls.borrow_mut().push(('w', a));
+            },
+            |a| calls.borrow_mut().push(('d', a)),
+            |a| calls.borrow_mut().push(('l', a)),
+        );
+        assert_eq!(outcome, R5995754D0Outcome::Wrote);
+        assert_eq!(slot, 77);
+        assert_eq!(
+            calls.borrow().as_slice(),
+            &[
+                ('e', 0x1111u32),
+                ('w', 0x1001_2000),
+                ('d', 0x2222),
+                ('l', 0x1111),
+            ]
+        );
+
+        let calls2 = std::cell::RefCell::new(Vec::new());
+        let outcome2 = r599_5754d0(
+            0x1111,
+            0x2222,
+            0,
+            77,
+            |a| calls2.borrow_mut().push(('e', a)),
+            |a, _v| calls2.borrow_mut().push(('w', a)),
+            |a| calls2.borrow_mut().push(('d', a)),
+            |a| calls2.borrow_mut().push(('l', a)),
+        );
+        assert_eq!(outcome2, R5995754D0Outcome::NoSlot);
+        assert_eq!(
+            calls2.borrow().as_slice(),
+            &[('e', 0x1111u32), ('l', 0x1111)]
+        );
+
+        // The dumped state itself has lock pointer 0 and all 16 slots null.
+        assert_eq!(R599_5754D0_LOCK_5C79B0, [0; 7]);
+        assert_eq!(R599_5754D0_SLOTS_A11EB0, [[0u32; 16]; 7]);
+        assert_eq!(
+            r599_5754d0(0, 0, 0, 0, |_| {}, |_, _| {}, |_| {}, |_| {}),
+            R5995754D0Outcome::UninitializedLock
+        );
+    }
 }

@@ -12,7 +12,7 @@
 //! | 4CB1B0 | verified | gstatecheck2 Unicorn probe: post-4CA730 9 f32 -> 102 f32 outputs bit-exact; 0x5995BB=8.0 / 0x5995BF=16.0 in 7/7 dumps |
 //! | 53E520 | verified | 7/7 dump dword_8B11E8[0..288] = 4265+i (24x12 handles); two 12x12 tile passes reproduce the grid |
 //! | 549400 | verified | 7/7 dump CPUID decode globals: family=6 model=7 stepping=1, "GenuineIntel", feature gates 1, tier count 5 |
-//! | 51B210 | partial | 7/7 selector/gate globals all zero (7C4BEC=0, 826518=0, 5C3998=0, ...) -> only the no-selector posture observed |
+//! | 51B210 | partial | 7/7 selector/gate globals all zero (7C4BEC=0, 68C804=0, 826518=0, 5C3998=0, 853AF0/853AF4=0) -> network-connect UI never ran; status ids 0x216/0x215 ("Connecting..."/"Press escape to cancel") from disasm + message table |
 //! | 44F530 | partial | 7/7 82651C=0, 67616C=0, 7C4B30="River"; no post-call name/mode state in any dump |
 //! | 550E30 | partial | 7/7 *0x9ED650=0 (object vtable pointer null) -> function cannot be called in any captured state |
 //! | 43B500 | verified (observed-state, R641) | 6/7 early return (mask 1, w49=0); dialog zero pose executes all 10 loop iterations (10x 439FE0 status 2, reject path) + sub_43AEA0 tail (11 calls), *a2 stays a3..a5, EAX=0 |
@@ -678,24 +678,32 @@ pub const R603AJ_549400_STEPPING_BY_DUMP: [u32; 7] = [1; 7];
 pub const R603AJ_549400_TIER_BY_DUMP: [u32; 7] = [5; 7];
 
 // ===========================================================================
-// sub_51B210 @ 0x0051B210 -- mode selector / pause-flow state machine
+// sub_51B210 @ 0x0051B210 -- network connect UI state machine
 // ===========================================================================
 //
-// On entry saves dword_5C3998 into v9 and sets dword_5C3998=16, restores v9
-// at exit.  Selector dword_7C4BEC: ==2 -> dword_826518=1; ==3 ->
-// dword_7C4D40=0, dword_82651C=0, dword_826518=2.  Then always
-// 853AF0=sub_530080(1); 853AF4=sub_530080(?); sub_481E40(2,..,333,0);
-// 15x sub_492760(); sub_51B530().  If dword_826518==1: (word_82650C==0 ->
-// sub_420500), v7=sub_55F360(), (word_82650C==0 -> sub_4200A0(93,7C3CF0,1));
-// ==2: v7=sub_55F580().  v7!=0 enters a critical section and branches on
+// Callers 47CA10/47CB90/47CC50 are the online connect flow: each sets
+// dword_7C4BEC (2 or 3) and then calls 51B210.  On entry saves dword_5C3998
+// into v9 and sets dword_5C3998=16, restores v9 at exit.  Selector
+// dword_7C4BEC: ==2 -> dword_826518=1; ==3 -> dword_7C4D40=0,
+// dword_82651C=0, dword_826518=2.  Then always (disasm 0x51B247..0x51B280):
+//   eax=0x216, ecx=1, ebx=0x14d; call 530080; [0x853af0]=eax   ("Connecting...")
+//   eax=0x215, edx=0x853af0, ecx=1, ebx=0x14d; call 530080; [0x853af4]=eax
+//       ("Press escape to cancel")
+//   eax=2, edx=0x853af0, ecx=0, push 0; call 481e40   (ebx still 0x14d)
+//   15x call 492760; call 51b530.
+// The old text "530080(1)" / "530080(?)" was a Hex-Rays __usercall artifact:
+// the first argument is EAX (0x216 / 0x215), see R603AJ_51B210_STATUS_*.
+// If dword_826518==1: (word_82650C==0 -> sub_420500), v7=sub_55F360(),
+// (word_82650C==0 -> sub_4200A0(93,7C3CF0,1)); ==2: v7=sub_55F580().
+// v7!=0 enters a critical section and branches on
 // sub_51B610()/82650C/8264C2/4FBAB0/82650E/557510, writes 82651C=82657C.
 // v7==0 drains byte_5C3AD1 and calls sub_481FF0 / sub_4FBAE0.
 //
-// Dump: 7/7 dword_7C4BEC=0 (selector branches not taken) and all of
-// 5C3998, 826518, 82651C, 7C4D40, 853AF0, 853AF4, 82657C, 8264C2,
-// 82650E, 826512, 5C3AD1 are 0; word_82650C=1 in all seven.  This is the
-// no-selector posture only: no snapshot records the 853AF0/853AF4 handles or
-// any return value, so the full flow is not observed -> partial.
+// Dump: 7/7 dword_7C4BEC=0, dword_68C804=0, and all of 5C3998, 826518,
+// 82651C, 7C4D40, 853AF0, 853AF4, 82657C, 8264C2, 82650E, 826512, 5C3AD1
+// are 0; word_82650C=1 in all seven.  If the function had ever run, 853AF0
+// and 853AF4 would be pointers to the two live message strings; they are 0
+// in every snapshot -> the network-connect flow was not entered.  Partial.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct R603ajSelectorGlobals {
@@ -723,6 +731,16 @@ pub const R603AJ_51B210_7C4BEC_BY_DUMP: [u32; 7] = [0; 7];
 pub const R603AJ_51B210_826518_BY_DUMP: [u32; 7] = [0; 7];
 pub const R603AJ_51B210_5C3998_BY_DUMP: [u32; 7] = [0; 7];
 pub const R603AJ_51B210_82650C_BY_DUMP: [u16; 7] = [1; 7];
+/// Message ids passed in EAX to sub_530080: 0x216="Connecting...",
+/// 0x215="Press escape to cancel" (live message table, 7/7 dumps).
+pub const R603AJ_51B210_STATUS_CONNECTING_ID: u32 = 0x216;
+pub const R603AJ_51B210_STATUS_CANCEL_ID: u32 = 0x215;
+pub const R603AJ_51B210_STATUS_ECX: u32 = 1;
+pub const R603AJ_51B210_STATUS_EBX: u32 = 0x14d;
+pub const R603AJ_51B210_LAYOUT_EAX: u32 = 2;
+pub const R603AJ_51B210_853AF0_BY_DUMP: [u32; 7] = [0; 7];
+pub const R603AJ_51B210_853AF4_BY_DUMP: [u32; 7] = [0; 7];
+pub const R603AJ_51B210_68C804_BY_DUMP: [u32; 7] = [0; 7];
 
 pub const R603AJ_44F530_NAME_7C4B30_16: [u8; 16] = [
     0x52, 0x69, 0x76, 0x65, 0x72, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00,
@@ -1144,6 +1162,27 @@ mod tests {
             (0, 0, 2)
         );
         assert_eq!(R603AJ_51B210_5C3998_SCRATCH, 16);
+    }
+
+    /// Round 644 group 4: the two `sub_530080` calls in 51B210 were recorded
+    /// by Hex-Rays as `(1)` and `(?)`; the dump instruction stream pins the
+    /// real EAX ids (0x216 "Connecting...", 0x215 "Press escape to cancel")
+    /// and the 481E40 register triple.  Since 853AF0/853AF4 stay 0 in all
+    /// seven dumps (and 68C804=0, 7C4BEC=0), the connect flow never ran: the
+    /// ids are still unobserved as live pointers.
+    #[test]
+    fn r603aj_51b210_status_ids_from_dump_disasm_and_never_run_state() {
+        assert_eq!(R603AJ_51B210_STATUS_CONNECTING_ID, 0x216);
+        assert_eq!(R603AJ_51B210_STATUS_CANCEL_ID, 0x215);
+        assert_eq!(R603AJ_51B210_STATUS_ECX, 1);
+        assert_eq!(R603AJ_51B210_STATUS_EBX, 0x14d);
+        assert_eq!(R603AJ_51B210_LAYOUT_EAX, 2);
+        for d in 0..7 {
+            assert_eq!(R603AJ_51B210_7C4BEC_BY_DUMP[d], 0);
+            assert_eq!(R603AJ_51B210_68C804_BY_DUMP[d], 0);
+            assert_eq!(R603AJ_51B210_853AF0_BY_DUMP[d], 0);
+            assert_eq!(R603AJ_51B210_853AF4_BY_DUMP[d], 0);
+        }
     }
 
     #[test]

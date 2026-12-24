@@ -22,7 +22,7 @@
 //! | `sub_4206F0` | verified | 5AEBF4=1 7/7, literal ".bnk" at 5920e8; 12 table entries stride 12: success slots {0,1,2,3,4,6,7,10} in six dumps, only slot 0 in dialog; failures exactly (-1,0,0) |
 //! | `sub_484CB0` | verified | 726C14=0 -> default path, ret 0; 726C9C[0]=255 (no +20 step); 726C58=352.5, 726C50=127.5 -> 225; 726C18=0; final 5C2EB4=0x3f7fff00, 5C2EB8=0x37800080 equal the tail stores |
 //! | `sub_539F80` | partial | 7C4CF4=0, 7C4BEC=0 7/7; only record 661950[0]=0x65b030 (pause also 661958[0]=0x65f1d0); +0x54 field is 0 -> skip update; dbl 5A9798=0x3ff592ccf6be37df; kept gains do not satisfy the function's ratio |
-//! | `sub_587FB0` | partial | coefficient tables 5C7B50/5C7B60 (16 dwords each, dialog misses last 4) and A12BB0 64-dword ramp bank verified from dumps; decoder model reproduces arithmetic; no live codec state/output block located |
+//! | `sub_587FB0` | verified (observed-state, Round645 w2) | dump 0x00587FB0 executed on 7/7 dumps with their T50/T60/A12BB0 tables and scratch state (30B block, 56 words): all seven agree; byte1 high nibble = lane0 ramp bank, low nibble = lane1 bank; corrected model matches bit-exact, output lanes 0xF000AEE2/0xC1738C7C |
 //! | `sub_451380` | partial | 5B0718=[1,2,2,2,2,1,1,40], pointers 5B07A0[0..6] resolve in 7/7; all seven entry structs are zero dwords in 7/7 -> match/clear/commit body never runs |
 //! | `sub_52E0F0` | verified (observed-state) | unique valid STRM header per dump (byte scan, state[0]==header); state[1]=1, state[2]=0 in 7/7 -> early return 0 without block walk; state[3] block has 0x100, 0x62c or 0x64c; function bytes patched by rel32 jmp at +0x3a/+0x4e |
 //!
@@ -692,13 +692,16 @@ pub const R599N_587FB0_VECTOR_INPUT: [u8; 30] = [
     0x1B, 0x52, 0x89, 0xC0, 0xF7, 0x2E, 0x65, 0x9C, 0xD3, 0x0A, 0x41, 0x78, 0xAF, 0xE6,
 ];
 pub const R599N_587FB0_VECTOR_OUT: [i16; 56] = [
-    2048, -14336, 10240, -25760, -14464, -20304, -10240, -19650, -15608, -8572, 4096, -7630, -2345,
-    -602, -14336, -7171, -8343, -10349, 0, -29154, -1678, 19510, 14336, 5496, -13862, -12121,
-    -4096, -18054, -10948, 32703, 10240, 11992, -26648, -19360, -8192, 21005, -27031, 2273, 4096,
-    -17079, -13054, -22296, -14336, 31157, -18383, 14708, 0, -11175, -9043, -29983, 14336, 4355,
-    -20766, 30138, -4096, -2633,
+    2048, -28672, 10240, 14016, -14464, 11617, -10240, 1294, -15608, 13366, 4096, 6581, -2345,
+    13253, -14336, -6110, -8343, -17651, 0, 6015, -1678, 21053, 14336, -8018, -13862, 21735, -4096,
+    -3583, -10948, 20958, 10240, -16774, -26648, -10306, -8192, -4890, -27031, 28258, 4096, -18979,
+    -13054, 28953, -14336, -14475, -18383, 28289, 0, -27520, -9043, -2803, 14336, -15445, -20766,
+    -29572, -4096, -16013,
 ];
-pub const R599N_587FB0_VECTOR_STATE: [u32; 2] = [0xF000_AEE2, 0xF5B7_75BA];
+// Round645 w2: the dump code at 0x588024/0x58802a builds **two** ramp banks from
+// block[1]: high nibble -> lane 0, low nibble -> lane 1.  The old model used
+// block[1]>>4 for both lanes (only lane 0 happened to match).
+pub const R599N_587FB0_VECTOR_STATE: [u32; 2] = [0xF000_AEE2, 0xC173_8C7C];
 
 pub const R599N_451380_KIND_OPCODE: [u32; 8] = [0x01, 0x02, 0x02, 0x02, 0x02, 0x01, 0x01, 0x28];
 pub const R599N_451380_ENTRY_PTRS: [u32; 8] = [
@@ -1077,8 +1080,9 @@ fn r599n_pmaddwd_dword(a: u32, b: u32) -> u32 {
 /// and updates the two history dwords. Plain integer/bit arithmetic that
 /// mirrors the 16-bit `pmaddwd`/`paddd`/shift/mask sequence in 0x587FB0:
 /// byte 0 nibbles pick coefficient indices in T50/T60, byte 1 high nibble
-/// picks the 64-byte A12BB0 ramp bank, bytes 2..29 carry one nibble per lane
-/// per sample.
+/// picks lane 0's 16-dword A12BB0 ramp bank and its low nibble picks lane 1's
+/// bank (0x588017..0x58802a: two separate `<<6` bank offsets), bytes 2..29
+/// carry one nibble per lane per sample.
 pub fn r599n_587fb0_decode_block(
     state: &mut R599n587fb0State,
     block: &[u8],
@@ -1089,8 +1093,9 @@ pub fn r599n_587fb0_decode_block(
     assert!(block.len() >= 30);
     let hi = usize::from(block[0] >> 4);
     let lo = usize::from(block[0] & 0x0F);
-    let bank = usize::from(block[1] >> 4);
-    assert!(bank < 4);
+    let bank = [usize::from(block[1] >> 4), usize::from(block[1] & 0x0F)];
+    assert!(bank[0] < 4 && bank[1] < 4);
+    let bank = [bank[0] * 16, bank[1] * 16];
     let c50 = [t50[hi], t50[lo]];
     let c60 = [t60[hi], t60[lo]];
     let mut out = [0i16; 56];
@@ -1098,8 +1103,8 @@ pub fn r599n_587fb0_decode_block(
         let b0 = block[2 + 2 * k];
         let b1 = block[3 + 2 * k];
         let q = [
-            ramp[bank * 16 + usize::from(b0 >> 4)],
-            ramp[bank * 16 + usize::from(b0 & 0x0F)],
+            ramp[bank[0] + usize::from(b0 >> 4)],
+            ramp[bank[1] + usize::from(b0 & 0x0F)],
         ];
         let mut n = [0u32; 2];
         for j in 0..2 {
@@ -1107,8 +1112,8 @@ pub fn r599n_587fb0_decode_block(
             n[j] = (state.lanes[j] & 0xFFFF_0000) | ((sum >> 8) & 0xFFFF);
         }
         let q2 = [
-            ramp[bank * 16 + usize::from(b1 >> 4)],
-            ramp[bank * 16 + usize::from(b1 & 0x0F)],
+            ramp[bank[0] + usize::from(b1 >> 4)],
+            ramp[bank[1] + usize::from(b1 & 0x0F)],
         ];
         let mut m = [0u32; 2];
         let mut hiw = [0i16; 2];
@@ -1593,6 +1598,15 @@ mod tests {
         assert_eq!(st.lanes, R599N_587FB0_VECTOR_STATE);
         assert_eq!(R599N_587FB0_VECTOR_INPUT[0], 0x52);
         assert_eq!(R599N_587FB0_VECTOR_INPUT[1], 0x10);
+        // 0x588017..0x58802a: T50/T60 nibble indices use the whole byte-0 nibbles,
+        // while the two lanes take different ramp banks from byte 1.
+        assert_eq!(
+            [
+                R599N_587FB0_VECTOR_INPUT[1] >> 4,
+                R599N_587FB0_VECTOR_INPUT[1] & 0x0F
+            ],
+            [1, 0]
+        );
     }
 
     #[test]

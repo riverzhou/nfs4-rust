@@ -396,6 +396,15 @@ impl SectorRuleOutcome {
             .map(|i| self.chunk_masks[i].1)
             .unwrap_or(0)
     }
+
+    /// Round 655: does `437770`'s block gate + `434690` chunk call set submit
+    /// this chunk of this block?  The rule is per block and per chunk, so it
+    /// governs every static FRD polygon of the block (quads, non-quad
+    /// triangles and repeated-corner quads alike), not only
+    /// `static_frd_quad_debug`'s unique-vertex quads.
+    pub fn chunk_allowed(&self, block: u16, chunk: u8) -> bool {
+        self.allowed(block) && chunk <= 10 && (self.chunk_mask(block) >> chunk) & 1 != 0
+    }
 }
 
 /// Evaluate `437770` for both retail views from one camera pose:
@@ -1076,6 +1085,35 @@ mod tests {
                 .filter(|c| out.chunk_mask(block) & (1 << c) != 0 && sz[*c as usize] > 0)
                 .collect();
             assert_eq!(chunks, expected, "block {block} layer call set");
+        }
+    }
+
+    #[test]
+    fn tick451_chunk_allowed_covers_every_block_chunk_not_only_quads() {
+        let (v0, v1) = tick451_views();
+        let blocks = tick451_blocks();
+        let candidates: Vec<BlockNeighbour> = SECTOR_133_NBD
+            .iter()
+            .map(|&(block, lod)| BlockNeighbour { block, lod })
+            .collect();
+        let out = evaluate_sector_rule(&v0, &v1, &candidates, &blocks, true);
+        // view0 LOD2 block: chunk 4 (and its siblings) yes; chunk 2 never called.
+        assert!(out.chunk_allowed(0, 4));
+        assert!(!out.chunk_allowed(0, 2));
+        assert!(!out.chunk_allowed(0, 3));
+        // view1-only LOD0 block: chunk 0 is called, chunk 4 is not.
+        assert!(out.chunk_allowed(130, 0));
+        assert!(!out.chunk_allowed(130, 4));
+        // block 133 is visited by both views: union includes 0,1 and 4..10.
+        assert!(out.chunk_allowed(133, 0));
+        assert!(out.chunk_allowed(133, 4));
+        assert!(!out.chunk_allowed(133, 2));
+        // Blocks outside the sector's nbdData candidate table (e.g. 11..19,
+        // 128/129) are never visited by 437770: no chunk may be submitted.
+        for b in [11u16, 12, 13, 15, 16, 17, 18, 19, 128, 129] {
+            for c in 0..=10u8 {
+                assert!(!out.chunk_allowed(b, c), "block {b} chunk {c}");
+            }
         }
     }
 

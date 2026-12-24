@@ -88,12 +88,26 @@ pub struct Batch {
 pub struct Mesh {
     pub vertices: Vec<SceneVertex>,
     pub batches: Vec<Batch>,
+    /// Round 655: per-vertex `(block_idx, chunk)` provenance of ordinary FRD
+    /// block polygons (`u16::MAX` = no block provenance).  Parallel to
+    /// `vertices`; shorter/empty for scenes without track provenance.
+    pub static_poly_sources: Vec<(u16, u8)>,
 }
 
 impl Mesh {
     pub fn append(&mut self, other: &Mesh) {
         let base = self.vertices.len() as u32;
+        if self.static_poly_sources.len() < base as usize {
+            self.static_poly_sources
+                .resize(base as usize, (u16::MAX, 0));
+        }
         self.vertices.extend_from_slice(&other.vertices);
+        self.static_poly_sources
+            .extend_from_slice(&other.static_poly_sources);
+        if self.static_poly_sources.len() < self.vertices.len() {
+            self.static_poly_sources
+                .resize(self.vertices.len(), (u16::MAX, 0));
+        }
         for b in &other.batches {
             self.batches.push(Batch {
                 texture: b.texture.clone(),

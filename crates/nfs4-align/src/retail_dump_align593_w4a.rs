@@ -69,14 +69,13 @@
 //!   [4,8,1,0,9,5,6,7,3,2], but word_72B3F4[0..10]=0 and dword_72B408=0:
 //!   the function has not run since the table was cleared, and [0;10] is
 //!   not a permutation.
-//! * `sub_53F490` (0x0053F490) — partial: the dump resolves every input
-//!   (off_5BD2DC[1]="SaveData\\", [14]="Data\\FeArt\\VidWall\\",
-//!   dword_7C4B40=10 -> cache[10] "Ldia"/"LDIA"/flag 0x3802 (not
-//!   downloaded), dword_7C4B94=0 -> "Bmw5"/"BMW5", dword_5BA1D0[0]=1,
-//!   dword_7C4CE4=0, dword_5C375C=1); no built path string appears in any
-//!   dump (the buffers are heap/stack temporaries freed after the call).
-//!   Note the local branches use the car's model name, not "shp1"/"shp2"
-//!   (the old port was wrong there).
+//! * `sub_53F490` (0x0053F490) — verified (Round 641 observed-state): executing
+//!   the dumped 1831-byte body on all 7 dumps (only the 5611B0 formatter's
+//!   segment-register epilogues rewritten for Unicorn flat mode) materialises
+//!   "Data\FeArt\VidWall\Ldia.qfs"/"Bmw5.qfs"/"Bmw51.qfs"/"T01.qfs"/
+//!   "black.qfs" and the returned model field shp1/shp2 in the scratch
+//!   buffers; kind5 flips dword_5C375C 1→2.  Note the local branches use the
+//!   car's model name, not "shp1"/"shp2" (the old port was wrong there).
 //! * `sub_49F240` (0x0049F240) — partial: the five dialog row widths
 //!   (0x726CA4 low words 66,63,53,67,40) minus 5 give the real return
 //!   values 61,58,48,62,35 for the five dumped label strings with
@@ -1054,6 +1053,121 @@ mod tests {
                 R593_REMOTE_PREFIX,
                 "Ldia",
                 "LDIA",
+                1,
+                1,
+                -1
+            ),
+            None
+        );
+    }
+
+    /// Round 641 observed-state: the real 0x53F490 body ran on all seven
+    /// dumps (only the 5611B0 formatter's `pop es` / `mov es,reg` instructions
+    /// were rewritten as flat-mode equivalents; no data stubs).  With the
+    /// dump's own strings/tables (dword_7C4B40=10 -> "Ldia", dword_7C4B94=0
+    /// -> "Bmw5", dword_5BA1D0[0]=1, dword_5C375C=1) the observed output
+    /// pairs are: kind1 Ldia.qfs/shp2, kind2/4 Bmw5.qfs/shp2, kind5
+    /// Bmw51.qfs/shp1 (+ toggle 1→2), kind6 T01.qfs/null, kind7 black.qfs/null
+    /// (path27 untouched), default kind3 (a3=0) Bmw5.qfs/shp1, default a3=-1
+    /// returns 0 and writes nothing.  All 7 dumps give identical strings.
+    #[test]
+    fn r641_53f490_dump_code_builds_all_emblem_paths_in_all_seven_dumps() {
+        const CASES: [(i32, &str, &str, &str, Option<&str>, Option<i32>, &str); 7] = [
+            (
+                1,
+                "Ldia",
+                "LDIA",
+                "Data\\FeArt\\VidWall\\Ldia.qfs",
+                Some("shp2"),
+                None,
+                "shp1",
+            ),
+            (
+                2,
+                "Bmw5",
+                "BMW5",
+                "Data\\FeArt\\VidWall\\Bmw5.qfs",
+                Some("shp2"),
+                None,
+                "shp1",
+            ),
+            (
+                4,
+                "Bmw5",
+                "BMW5",
+                "Data\\FeArt\\VidWall\\Bmw5.qfs",
+                Some("shp2"),
+                None,
+                "shp1",
+            ),
+            (
+                5,
+                "Bmw5",
+                "BMW5",
+                "Data\\FeArt\\VidWall\\Bmw51.qfs",
+                Some("shp1"),
+                Some(2),
+                "shp1",
+            ),
+            (
+                6,
+                "Bmw5",
+                "BMW5",
+                "Data\\FeArt\\VidWall\\T01.qfs",
+                None,
+                None,
+                "shp1",
+            ),
+            (
+                7,
+                "Bmw5",
+                "BMW5",
+                "Data\\FeArt\\VidWall\\black.qfs",
+                None,
+                None,
+                "shp1",
+            ),
+            (
+                3,
+                "Bmw5",
+                "BMW5",
+                "Data\\FeArt\\VidWall\\Bmw5.qfs",
+                Some("shp1"),
+                None,
+                "shp1",
+            ),
+        ];
+        for (kind, model, folder, path, model26, next_toggle, layout24) in CASES {
+            let plan = r593_emblem_plan(
+                kind,
+                false,
+                R593_LOCAL_PREFIX,
+                R593_REMOTE_PREFIX,
+                model,
+                folder,
+                1,
+                1,
+                0,
+            )
+            .unwrap();
+            assert_eq!(plan.layout24, layout24, "kind {kind} layout");
+            assert_eq!(plan.path25, path, "kind {kind} path25");
+            if kind == 7 {
+                assert_eq!(plan.path27, "", "kind 7 leaves slot 27 untouched");
+            } else {
+                assert_eq!(plan.path27, path, "kind {kind} path27");
+            }
+            assert_eq!(plan.model26, model26, "kind {kind} model26");
+            assert_eq!(plan.next_toggle, next_toggle, "kind {kind} toggle");
+        }
+        assert_eq!(
+            r593_emblem_plan(
+                3,
+                false,
+                R593_LOCAL_PREFIX,
+                R593_REMOTE_PREFIX,
+                "Bmw5",
+                "BMW5",
                 1,
                 1,
                 -1

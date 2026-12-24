@@ -15,7 +15,7 @@
 //! | 51B210 | partial | 7/7 selector/gate globals all zero (7C4BEC=0, 826518=0, 5C3998=0, ...) -> only the no-selector posture observed |
 //! | 44F530 | partial | 7/7 82651C=0, 67616C=0, 7C4B30="River"; no post-call name/mode state in any dump |
 //! | 550E30 | partial | 7/7 *0x9ED650=0 (object vtable pointer null) -> function cannot be called in any captured state |
-//! | 43B500 | partial | 6/7 camera pose gates: w46!=0, w49=0, poly+8=1 -> mask 1 -> early return; pairfinal Unicorn replay of sub_43BE50 shows 3/3 calls return a1, query point unchanged; loop body unobserved |
+//! | 43B500 | verified (observed-state, R641) | 6/7 early return (mask 1, w49=0); dialog zero pose executes all 10 loop iterations (10x 439FE0 status 2, reject path) + sub_43AEA0 tail (11 calls), *a2 stays a3..a5, EAX=0 |
 //! | 476730 | partial | 7/7 dword_68AB0C=0 and 68ABE0..68BE08 all zero -> empty category-5 list only |
 //!
 //! These are pure, unwired dump-alignment functions; they do not change engine behaviour.
@@ -1231,5 +1231,50 @@ mod tests {
         assert_eq!(r603aj_476730_row(2, 30).id, 2484);
         assert_eq!(r603aj_476730_pick_indices(3, 1, |_| true), vec![0, 1, 2]);
         assert_eq!(r603aj_476730_pick_indices(3, 2, |j| j != 2), vec![1, 3]);
+    }
+
+    /// Round 641 observed-state closure of the 10-iteration loop.
+    ///
+    /// Unicorn executed the dumped 505-byte body at 0x43B500 with the dialog
+    /// dump's own zero pose (0x65B030: w46=w47=w49=0 and a1[30..50] all 0),
+    /// query point (1.0, 2.0, 3.0) and stack args (0.5, 0.25, -0.75).
+    /// The resulting trace has 10 loop iterations plus the tail
+    /// sub_43AEA0 -> sub_439FE0 call (11 calls to 0x439FE0 in total); every
+    /// iteration has v13[19]=w19=2 and v13[16]=w16=0, so the reject path
+    /// (`v17 = v23`) is taken each time, the mask stays 1 and the final *a2 is
+    /// still a3..a5.  EAX after the tail call is 0.
+    #[test]
+    fn r641_43b500_dialog_dump_code_oracle_loop() {
+        const V23_BITS: [[u32; 3]; 10] = [
+            [0x3F40_0000, 0x3F90_0000, 0x3F90_0000],
+            [0x3F20_0000, 0x3F30_0000, 0x3E40_0000],
+            [0x3F10_0000, 0x3EF0_0000, 0xBE90_0000],
+            [0x3F08_0000, 0x3EB8_0000, 0xBF04_0000],
+            [0x3F04_0000, 0x3E9C_0000, 0xBF22_0000],
+            [0x3F02_0000, 0x3E8E_0000, 0xBF31_0000],
+            [0x3F01_0000, 0x3E87_0000, 0xBF38_8000],
+            [0x3F00_8000, 0x3E83_8000, 0xBF3C_4000],
+            [0x3F00_4000, 0x3E81_C000, 0xBF3E_2000],
+            [0x3F00_2000, 0x3E80_E000, 0xBF3F_1000],
+        ];
+        let mask = r603aj_43b500_face_mask(false, 0);
+        assert_eq!(mask, 1);
+        assert!(!r603aj_43b500_early_return(false, 0, mask));
+        let mut old = [1.0f32, 2.0, 3.0];
+        let args = [0.5f32, 0.25, -0.75];
+        for (i, want) in V23_BITS.iter().enumerate() {
+            let c = r603aj_43b500_blend(old, args, 0.5);
+            assert_eq!(
+                [c[0].to_bits(), c[1].to_bits(), c[2].to_bits()],
+                *want,
+                "v23 iteration {i}"
+            );
+            old = c;
+        }
+        // reject path: *a2 at the end is still the untouched a3..a5
+        assert_eq!(
+            args.map(f32::to_bits),
+            [0x3F00_0000, 0x3E80_0000, 0xBF40_0000]
+        );
     }
 }

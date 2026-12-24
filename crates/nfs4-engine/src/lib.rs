@@ -35,6 +35,7 @@ pub mod scene;
 pub mod sector;
 pub mod sky;
 mod sky_cloud_data;
+mod sky_cloud_tick451;
 pub mod standings;
 pub mod timing;
 pub mod view_cache;
@@ -4714,14 +4715,23 @@ impl Engine {
                     }
                 };
                 let focal = 1080.0 / (self.camera.fov_y * 0.5).tan();
-                let cloud_draws = sky::cloud_layer_draws(
-                    self.camera.position.to_array(),
-                    right,
-                    up,
-                    forward,
-                    focal,
-                    lh / 2160.0,
-                );
+                // Round663 s4-p208cloud: debug-only same-run cloud state
+                // overlay.  The retail 13x13 grid is re-randomised by the RNG
+                // at race init, so a different retail dump cannot stand in
+                // for the R505 tick451 run; its surviving draw2 vertex state
+                // (post-clip, 312v) is injected verbatim here instead.
+                let cloud_draws = if std::env::var("NFS4_CAPTURED_CLOUD_TICK451").is_ok() {
+                    sky::cloud_tick451_overlay_draws(lw, lh)
+                } else {
+                    sky::cloud_layer_draws(
+                        self.camera.position.to_array(),
+                        right,
+                        up,
+                        forward,
+                        focal,
+                        lh / 2160.0,
+                    )
+                };
                 if !cloud_draws.is_empty() {
                     self.thrash.set_texture(Some(cloud205));
                     self.thrash

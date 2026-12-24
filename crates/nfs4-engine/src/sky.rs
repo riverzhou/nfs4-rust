@@ -28,6 +28,9 @@ use nfs4_gfx::thrash::Rvx;
 use crate::sky_cloud_data::{
     CLOUD_GRID_COLORS, CLOUD_GRID_N, CLOUD_GRID_POINTS, CLOUD_GRID_POS_BITS, CLOUD_GRID_UV_BITS,
 };
+use crate::sky_cloud_tick451::{
+    CLOUD_TICK451_OVERLAY_BITS, CLOUD_TICK451_OVERLAY_STRIDE, CLOUD_TICK451_OVERLAY_VERTS,
+};
 
 /// Journal frame height the two sky constants below were measured at.
 pub const SKY_JOURNAL_HEIGHT: f32 = 2160.0;
@@ -288,6 +291,46 @@ fn cloud_to_rvx(v: &CloudVert, scale: f32) -> Rvx {
     // (enough to flip z-min tie ordering between the depth_test=0 sky layers).
     let z = (1.0 - v.rhw) + 0.2 * v.rhw;
     Rvx::new(v.x * scale, v.y * scale, z, v.rhw, v.color_u32(), v.u, v.v)
+}
+
+/// Round663 s4-p208cloud: debug-only same-run tick451 cloud state overlay.
+///
+/// The retail 13x13 cloud grid is written by `sub_4C95A0` from the
+/// process-global 160-bit additive RNG (`sub_5474D8`), i.e. every retail race
+/// starts with a different random cloud field.  The R505 tick451 run (the v4
+/// oracle's source) never dumped `0x7C8B68` / `0x7C9354`, so its grid cannot be
+/// recovered from any other process' dump or from a tick formula.  The only
+/// surviving same-run cloud state is the retail draw2 vertex buffer (312
+/// post-clip vertices).  This returns that state as one indexed draw so the
+/// debug gate can test the pipeline state/ordering; it is NOT an algorithmic
+/// match and is off unless `NFS4_CAPTURED_CLOUD_TICK451` is set.
+///
+/// NDC x/y are converted back to engine pixel coordinates with the current
+/// logical viewport so the THRASH trace round-trips to the same NDC values.
+pub fn cloud_tick451_overlay_draws(width: f32, height: f32) -> Vec<(Vec<Rvx>, Vec<u32>)> {
+    let mut verts = Vec::with_capacity(CLOUD_TICK451_OVERLAY_VERTS);
+    let f = |b: u32| f32::from_bits(b);
+    for k in 0..CLOUD_TICK451_OVERLAY_VERTS {
+        let base = k * CLOUD_TICK451_OVERLAY_STRIDE;
+        let x = f(CLOUD_TICK451_OVERLAY_BITS[base]);
+        let y = f(CLOUD_TICK451_OVERLAY_BITS[base + 1]);
+        let z = f(CLOUD_TICK451_OVERLAY_BITS[base + 2]);
+        let rhw = f(CLOUD_TICK451_OVERLAY_BITS[base + 3]);
+        let color = CLOUD_TICK451_OVERLAY_BITS[base + 4];
+        let u = f(CLOUD_TICK451_OVERLAY_BITS[base + 5]);
+        let v = f(CLOUD_TICK451_OVERLAY_BITS[base + 6]);
+        verts.push(Rvx::new(
+            (x * 0.5 + 0.5) * width,
+            (y * 0.5 + 0.5) * height,
+            z,
+            rhw,
+            color,
+            u,
+            v,
+        ));
+    }
+    let indices: Vec<u32> = (0..CLOUD_TICK451_OVERLAY_VERTS as u32).collect();
+    vec![(verts, indices)]
 }
 
 /// Generate the retail sky slot205 cloud layer (`sub_4CD120 -> sub_4CE1A0 ->
@@ -1075,5 +1118,27 @@ mod tests {
         assert!(v0.iter().any(|p| (p.y - 532.5664).abs() < 0.03
             && (p.u - 0.850125134).abs() < 2e-3
             && p.v.abs() < 1e-3));
+    }
+
+    /// Round663 s4-p208cloud: the debug tick451 cloud overlay is the R505
+    /// draw2 state (312v) and round-trips the first vertex's NDC through the
+    /// 960x540 THRASH pixel contract.
+    #[test]
+    fn cloud_tick451_overlay_is_the_r505_draw2_state() {
+        let draws = cloud_tick451_overlay_draws(960.0, 540.0);
+        assert_eq!(draws.len(), 1);
+        let (v, idx) = &draws[0];
+        assert_eq!(v.len(), 312);
+        assert_eq!(idx.len(), 312);
+        assert_eq!(*idx.first().unwrap(), 0);
+        assert_eq!(*idx.last().unwrap(), 311);
+        let ndc_x = 2.0 * v[0].x / 960.0 - 1.0;
+        let ndc_y = 2.0 * v[0].y / 540.0 - 1.0;
+        assert!((ndc_x - 0.936037).abs() < 1e-6, "ndc_x {ndc_x}");
+        assert!((ndc_y + 0.302903).abs() < 1e-6, "ndc_y {ndc_y}");
+        assert_eq!(v[0].color, 0xACACACAC);
+        assert_eq!(v[0].u, 7.0);
+        assert_eq!(v[0].v.to_bits(), 0x3FD6667D);
+        assert_eq!(v.len() % 3, 0);
     }
 }

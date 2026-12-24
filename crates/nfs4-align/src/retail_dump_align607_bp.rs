@@ -1276,6 +1276,22 @@ pub fn r607bp_5732e4_is_bat_tail(tail: &[u8]) -> bool {
 // or Unicorn oracle of the dumped code on that dump's own memory).
 // ===========================================================================
 
+
+// ---- Round 648 z0: live auto-patch state machine / spawn argument buffers ----
+
+/// Round 648: `dword_825820` (the 4F82A0 switch) is 0 in 7/7 dumps.  It is
+/// only ever set to 1/2/3 (4A11D0) or 4 (4673B0); nothing resets it to 0,
+/// so the auto-patch state machine and its spawnl_ branch never ran.
+pub const R607BP_648_AUTOPATCH_STATE_825820: [u32; 7] = [0; 7];
+/// Round 648: 0x686068/0x686168 (the two 256-byte buffers filled by
+/// 466D50 for spawnl_) have 0 non-zero bytes in every dump.
+pub const R607BP_648_ARG_BUFFERS_NONZERO: [[u32; 2]; 7] = [[0, 0]; 7];
+/// Round 648: whole-memory occurrence counts of the four auto-patch
+/// literals: exactly one each, always the static .rdata sprintf format.
+pub const R607BP_648_FORMAT_LITERAL_COUNTS: [[u32; 4]; 7] = [[1; 4]; 7];
+pub const R607BP_648_FORMAT_LITERAL_VAS: [u32; 4] =
+    [0x0059_4020, 0x0059_4032, 0x0059_403E, 0x0059_4048];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1623,5 +1639,20 @@ mod tests {
         assert!(!r607bp_5732e4_is_bat_tail(b"x.BAT"));
         assert!(!r607bp_5732e4_is_bat_tail(b".cmd"));
         assert_eq!(R607BP_5732E4_DOSPAWN_ARG_CHAIN, *b".bat");
+    }
+
+    #[test]
+    fn r648_z0_5732e4_autopatch_state_and_arg_buffers_are_dormant() {
+        for di in 0..7 {
+            assert_eq!(R607BP_648_AUTOPATCH_STATE_825820[di], 0);
+            assert_eq!(R607BP_648_ARG_BUFFERS_NONZERO[di], [0, 0]);
+            assert_eq!(R607BP_648_FORMAT_LITERAL_COUNTS[di], [1, 1, 1, 1]);
+        }
+        assert_eq!(
+            R607BP_648_FORMAT_LITERAL_VAS,
+            [0x0059_4020, 0x0059_4032, 0x0059_403E, 0x0059_4048]
+        );
+        assert_eq!(R607BP_5732E4_5C8E50_ALL7, [1; 7]);
+        assert!(r607bp_5732e4_is_bat_tail(b".bat"));
     }
 }

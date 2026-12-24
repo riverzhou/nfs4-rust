@@ -1047,6 +1047,212 @@ pub const R604AM_647_NET_SCAN_NONZERO: [u32; 7] = [0; 7];
 /// range boundaries): 0 in 7/7 dumps (dialog/pause included).
 pub const R604AM_647_SAVE_RECORD_NONZERO_BYTES: [u32; 7] = [0; 7];
 
+
+// ---- Round 648 z0: seven-dump observed-state oracle + fresh live scans ----
+
+/// Round 648: 16 candidate-scoring scenarios replayed on every dump by
+/// executing each dump's own 0x004085C0 bytes on its own memory (the real
+/// 41C9C0 / 41CA10 callees, candidates = the dump's 8 racer objects with
+/// scratch state pointers and candidate-list entries).  All six race dumps
+/// return the same 16 racer pointers; the dialog dump has no racer object
+/// and only the two count-zero gates (encoded as `u32::MAX`).
+pub const R604AM_648_4085C0_ORACLE_RET: [[u32; 16]; 7] = [
+    [
+        0x0066286C, 0x00000000, 0x0066286C, 0x0066286C, 0x00000000, 0x0066286C, 0x0066286C,
+        0x0066286C, 0x0066286C, 0x00663340, 0x00663340, 0x00663E14, 0x0066286C, 0x00661D98,
+        0x00665E90, 0x00666964,
+    ],
+    [
+        0x0066286C, 0x00000000, 0x0066286C, 0x0066286C, 0x00000000, 0x0066286C, 0x0066286C,
+        0x0066286C, 0x0066286C, 0x00663340, 0x00663340, 0x00663E14, 0x0066286C, 0x00661D98,
+        0x00665E90, 0x00666964,
+    ],
+    [
+        0x0066286C, 0x00000000, 0x0066286C, 0x0066286C, 0x00000000, 0x0066286C, 0x0066286C,
+        0x0066286C, 0x0066286C, 0x00663340, 0x00663340, 0x00663E14, 0x0066286C, 0x00661D98,
+        0x00665E90, 0x00666964,
+    ],
+    [
+        0x0066286C, 0x00000000, 0x0066286C, 0x0066286C, 0x00000000, 0x0066286C, 0x0066286C,
+        0x0066286C, 0x0066286C, 0x00663340, 0x00663340, 0x00663E14, 0x0066286C, 0x00661D98,
+        0x00665E90, 0x00666964,
+    ],
+    [
+        0x0066286C, 0x00000000, 0x0066286C, 0x0066286C, 0x00000000, 0x0066286C, 0x0066286C,
+        0x0066286C, 0x0066286C, 0x00663340, 0x00663340, 0x00663E14, 0x0066286C, 0x00661D98,
+        0x00665E90, 0x00666964,
+    ],
+    [
+        0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+        0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+        0xFFFFFFFF, 0xFFFFFFFF,
+    ],
+    [
+        0x0066286C, 0x00000000, 0x0066286C, 0x0066286C, 0x00000000, 0x0066286C, 0x0066286C,
+        0x0066286C, 0x0066286C, 0x00663340, 0x00663340, 0x00663E14, 0x0066286C, 0x00661D98,
+        0x00665E90, 0x00666964,
+    ],
+];
+pub const R604AM_648_4085C0_ORACLE_CASES: [u32; 7] = [16, 16, 16, 16, 16, 0, 16];
+
+/// Round 648: the 401940 attach oracle on 6 race dumps x 10 cases
+/// (8 mode x a5 attach, the early-return gate and the two-attach run).
+pub const R604AM_648_401940_ORACLE_CASES: [u32; 7] = [10, 10, 10, 10, 10, 0, 10];
+pub const R604AM_648_401940_TWO_ATTACH_MAX_EXCESS: u32 = 0x40F8_E218;
+pub const R604AM_648_401940_TWO_ATTACH_COUNT: [u32; 2] = [1, 2];
+
+/// Round 648: caller-side formation arena `dword_5CBD4C[132*i]` (4 slots,
+/// 528 dwords) is all zero in 7/7 dumps: `sub_4084B0` never handed out a
+/// slot, so the 408C40 caller never scored a live candidate.
+pub const R604AM_648_AI_RING_ARENA_NONZERO: [u32; 7] = [0; 7];
+pub const R604AM_648_AI_FLAG20_OR: [u32; 7] = [0; 7];
+pub const R604AM_648_CANDIDATE_LIST2_16: [[u32; 16]; 7] = [[0; 16]; 7];
+/// Round 648: racer+0x1F8 flags (bit 5 = the candidate marker written by
+/// sub_444420); dialog has no racer and is all zero.
+pub const R604AM_648_RACER_FLAGS504: [[u32; 8]; 7] = [
+    [0x5, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB],
+    [0x5, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB],
+    [0x5, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB],
+    [0x5, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB],
+    [0x5, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB],
+    [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    [0x5, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB, 0xB],
+];
+/// Round 648: the three racer alias tables (661A88, 661D18, 661D58): every
+/// dump holds the same 8 racer pointers (inputlive/2 reverse order in
+/// 661D18 only); there is no ninth racer object.
+pub const R604AM_648_RACER_ALIASES: [[[u32; 8]; 3]; 7] = [
+    [
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+    ],
+    [
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+    ],
+    [
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+    ],
+    [
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+        [
+            0x00665E90, 0x00666964, 0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8,
+            0x006653BC,
+        ],
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+    ],
+    [
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+        [
+            0x00665E90, 0x00666964, 0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8,
+            0x006653BC,
+        ],
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+    ],
+    [
+        [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+            0x00000000,
+        ],
+        [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+            0x00000000,
+        ],
+        [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+            0x00000000,
+        ],
+    ],
+    [
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+        [
+            0x00661D98, 0x0066286C, 0x00663340, 0x00663E14, 0x006648E8, 0x006653BC, 0x00665E90,
+            0x00666964,
+        ],
+    ],
+];
+/// Round 648: network registration gates 5C5824/5C58F4/5C5788/5C577C/5C5784
+/// all zero 7/7; widened table scan 9EC2FC[64]+9EC31C[64]+9EC33C[32] has
+/// 0 non-zero dwords in every dump.
+pub const R604AM_648_NET_INIT_GATES: [[u32; 5]; 7] = [[0; 5]; 7];
+pub const R604AM_648_NET_TABLE_NONZERO_DWORDS: [u32; 7] = [0; 7];
+/// Round 648: live save-file read-header scratch at 0x67966C is
+/// [5, 1, 172] = [marker[kind 4], 1, size[kind 4]] in all seven dumps.
+pub const R604AM_648_SAVE_READ_HEADER: [[u32; 3]; 7] = [[5, 1, 172]; 7];
+/// Round 648: occurrences of the exact [marker,1,size] header triple below
+/// 0x01000000 per kind: kinds 1,2,3 once and kind 4 twice (FILE buffer +
+/// 0x67966C scratch); 0/5/6 never.
+pub const R604AM_648_SAVE_HEADER_HIT_COUNTS: [[u32; 7]; 7] = [[0, 1, 1, 1, 2, 0, 0]; 7];
+pub const R604AM_648_SAVE_RECORD_FIRST_DWORDS: [[u32; 7]; 7] = [[0; 7]; 7];
+/// Round 648: 556FD0 dump-code oracle returns of the six table-loop
+/// scenarios [direct, second-wins, both-zero, mismatch-then-direct,
+/// real-556EA0-args-match, direct-short-circuit]; df/ea call counts.
+pub const R604AM_648_556FD0_ORACLE_LOOP_RETS: [u32; 6] =
+    [0x1234, 0x2222, 0, 0x3333, 0x4444, 0x5555];
+pub const R604AM_648_556FD0_ORACLE_DF_CALLS: [u32; 6] = [1, 1, 0, 1, 1, 1];
+pub const R604AM_648_556FD0_ORACLE_EA_CALLS: [u32; 6] = [0, 0, 0, 0, 1, 0];
+pub const R604AM_648_556FD0_ORACLE_A1_1: [u32; 6] = [0x5A5A_5A5A, 0, 0, 0, 0, 0];
+pub const R604AM_648_556FD0_ORACLE_2ND_VT: u32 = 0x1001_1040;
+pub const R604AM_648_556FD0_ORACLE_2ND_ARGS: u32 = 0x1001_2040;
+/// Round 648: 453800 dump-code oracle: all 7 kinds return 1 on all seven
+/// dumps; recorded call args for kind 0 (memset/chsize/seek/fwrite);
+/// kind 1 with one DAM -> sprintf x2, delete x1, enum x1; failures -> 0.
+pub const R604AM_648_453800_ORACLE_KIND_RETS: [u32; 7] = [1; 7];
+pub const R604AM_648_453800_ORACLE_WRITE_FAIL_HEADER: [u32; 3] = [1, 1, 12];
+pub const R604AM_648_453800_KIND0_FWRITE_ARGS: [u32; 4] = [0x0067_9678, 40, 0x005C_45BE, 1];
+pub const R604AM_648_453800_KIND1_DAM_CALLS: [u32; 3] = [2, 1, 1];
+pub const R604AM_648_453800_ORACLE_FAIL_RETS: [u32; 2] = [0, 0];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1599,5 +1805,152 @@ mod tests {
         }
         assert_eq!(R604AM_647_NET_SCAN_NONZERO, [0; 7]);
         assert_eq!(R604AM_647_SAVE_RECORD_NONZERO_BYTES, [0; 7]);
+    }
+
+    #[test]
+    fn r648_z0_seven_dump_oracle_and_live_rescans() {
+        // 4085C0: 16 oracle scenarios agree across the six race dumps.
+        assert_eq!(R604AM_648_4085C0_ORACLE_CASES, [16, 16, 16, 16, 16, 0, 16]);
+        assert_eq!(R604AM_648_4085C0_ORACLE_RET[5], [u32::MAX; 16]);
+        for di in [0usize, 1, 2, 3, 4, 6] {
+            assert_eq!(
+                R604AM_648_4085C0_ORACLE_RET[di],
+                R604AM_648_4085C0_ORACLE_RET[0]
+            );
+            for i in 0..16 {
+                let sel = R604AM_4085C0_SYNTH_SELECTED[i];
+                let want = if sel < 0 {
+                    0
+                } else {
+                    R604AM_RACER_PTRS[0][sel as usize]
+                };
+                assert_eq!(
+                    R604AM_648_4085C0_ORACLE_RET[di][i], want,
+                    "di {di} case {i}"
+                );
+            }
+        }
+        // Fresh live scans: caller-side arena, flags, alias tables, counts.
+        assert_eq!(R604AM_648_AI_RING_ARENA_NONZERO, [0; 7]);
+        assert_eq!(R604AM_648_AI_FLAG20_OR, [0; 7]);
+        assert!(R604AM_648_CANDIDATE_LIST2_16
+            .iter()
+            .all(|a| a.iter().all(|&w| w == 0)));
+        for di in 0..7 {
+            assert_eq!(
+                R604AM_648_RACER_FLAGS504[di][0],
+                if di == 5 { 0 } else { 5 }
+            );
+            if di != 5 {
+                for ri in 1..8 {
+                    assert_eq!(R604AM_648_RACER_FLAGS504[di][ri], 0xB);
+                }
+            }
+            for t in 0..3 {
+                let mut a = R604AM_648_RACER_ALIASES[di][t];
+                a.sort_unstable();
+                let mut r = R604AM_RACER_PTRS[di];
+                r.sort_unstable();
+                assert_eq!(a, r, "alias {di}/{t}");
+            }
+        }
+        assert_eq!(
+            R604AM_648_RACER_ALIASES[3][1],
+            [
+                0x0066_5E90,
+                0x0066_6964,
+                0x0066_1D98,
+                0x0066_286C,
+                0x0066_3340,
+                0x0066_3E14,
+                0x0066_48E8,
+                0x0066_53BC
+            ]
+        );
+        assert_eq!(
+            R604AM_648_RACER_ALIASES[4][1],
+            R604AM_648_RACER_ALIASES[3][1]
+        );
+
+        // 401940: 10 scenarios per race dump; the dump's own tick and the
+        // retained dword14 (0x280) stay as observed.
+        assert_eq!(R604AM_648_401940_ORACLE_CASES, [10, 10, 10, 10, 10, 0, 10]);
+        assert_eq!(R604AM_648_401940_TWO_ATTACH_COUNT, [1, 2]);
+        assert_eq!(R604AM_648_401940_TWO_ATTACH_MAX_EXCESS, 0x40F8_E218);
+        assert_eq!(R604AM_401940_ORACLE_BLOCK[0][1], R604AM_TICK_853B5C[0]);
+        assert_eq!(R604AM_401940_ORACLE_BLOCK[0][14], 0x280);
+        assert_eq!(R604AM_TICK_853B5C, [559, 466, 468, 669, 674, 0, 470]);
+
+        // 556FD0: the six table-loop oracle scenarios match the Rust model.
+        let vts = [0x1001_1000u32, 0x1001_1040];
+        let args = [0x1001_2000u32, 0x1001_2040];
+        let defs: [(&[(bool, bool, u32)], u32); 6] = [
+            (&[(true, false, 0x1234)], 0x1234),
+            (&[(true, false, 0), (true, false, 0x2222)], 0x2222),
+            (&[(true, false, 0), (true, false, 0)], 0),
+            (&[(false, false, 0), (true, false, 0x3333)], 0x3333),
+            (&[(false, true, 0x4444)], 0x4444),
+            (&[(true, false, 0x5555)], 0x5555),
+        ];
+        for i in 0..6 {
+            let one = i == 0 || i >= 4;
+            let mut g = R604amNetPollGlobals {
+                init_5c5788: 1,
+                timeout_5c577c: 13,
+                count_5c5784: defs[i].0.len() as u32,
+                tick_5c397c: 128,
+                field_5c3980: 11932,
+                a1_1: if i == 0 { 0x5A5A_5A5A } else { 0 },
+                a1_2: 0,
+                a1_3: 0,
+                a1_5: 0,
+            };
+            let entries: Vec<R604amNetEntry> = defs[i]
+                .0
+                .iter()
+                .enumerate()
+                .map(|(j, &(direct, args_match, hr))| R604amNetEntry {
+                    vtable: vts[if one { 0 } else { j }],
+                    args: args[if one { 0 } else { j }],
+                    direct_handler: direct,
+                    args_match,
+                    handler_result: hr,
+                })
+                .collect();
+            let ret = r604am_556fd0_poll(&mut g, 0x11, &entries);
+            assert_eq!(
+                ret, R604AM_648_556FD0_ORACLE_LOOP_RETS[i],
+                "556fd0 case {i}"
+            );
+            assert_eq!(g.a1_1, R604AM_648_556FD0_ORACLE_A1_1[i]);
+            assert_eq!(g.a1_5, 0x11);
+            let last = if one { 0 } else { defs[i].0.len() - 1 };
+            assert_eq!(g.a1_2, vts[last], "556fd0 vt case {i}");
+            assert_eq!(g.a1_3, args[last], "556fd0 args case {i}");
+        }
+        assert_eq!(R604AM_648_556FD0_ORACLE_DF_CALLS, [1, 1, 0, 1, 1, 1]);
+        assert_eq!(R604AM_648_556FD0_ORACLE_EA_CALLS, [0, 0, 0, 0, 1, 0]);
+        assert_eq!(R604AM_648_556FD0_ORACLE_2ND_VT, 0x1001_1040);
+        assert_eq!(R604AM_648_556FD0_ORACLE_2ND_ARGS, 0x1001_2040);
+
+        // 453800: 7 kinds x 7 dumps plus the failure / DAM-enumeration cases.
+        assert_eq!(R604AM_648_453800_ORACLE_KIND_RETS, [1; 7]);
+        assert_eq!(R604AM_648_453800_ORACLE_WRITE_FAIL_HEADER, [1, 1, 12]);
+        assert_eq!(
+            R604AM_648_453800_KIND0_FWRITE_ARGS,
+            [0x0067_9678, 40, 0x005C_45BE, 1]
+        );
+        assert_eq!(R604AM_648_453800_KIND1_DAM_CALLS, [2, 1, 1]);
+        assert_eq!(R604AM_648_453800_ORACLE_FAIL_RETS, [0, 0]);
+        for di in 0..7 {
+            assert_eq!(R604AM_648_NET_INIT_GATES[di], [0; 5]);
+            assert_eq!(R604AM_648_NET_TABLE_NONZERO_DWORDS[di], 0);
+            assert_eq!(
+                R604AM_648_SAVE_READ_HEADER[di],
+                [R604AM_453800_MARKERS[4], 1, R604AM_453800_SIZES[4]]
+            );
+            assert_eq!(R604AM_648_SAVE_HEADER_HIT_COUNTS[di], [0, 1, 1, 1, 2, 0, 0]);
+            assert_eq!(R604AM_648_SAVE_RECORD_FIRST_DWORDS[di], [0; 7]);
+        }
     }
 }

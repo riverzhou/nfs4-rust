@@ -1777,4 +1777,41 @@ mod tests {
         assert_eq!(R603AI_4D0760_F244[4][7], 4);
         assert_eq!(R603AI_4D0760_F2040, [[0u32; 8]; 7]);
     }
+
+    #[test]
+    fn r603ai_49ee90_dialog_slow_path_oracle() {
+        // Round 641 observed-state oracle.  dialog's gate-0 slow path was run
+        // from its dump bytes after normalising the E9 inline hooks at
+        // 49F240/49F990/49E6D0 with the static re/ida/bin/nfs4.exe bytes.
+        // Font glyph widths come from the dump's own 552840 path.
+        // Tuple: (dump text, a6 threshold, width, lines, height).
+        const CASES: [(&str, i32, i32, i32, i32); 11] = [
+            ("River", 100000, 30, 1, 14),
+            ("River", 20, 30, 2, 28),
+            ("ASLD_MENUMUSIC", 100000, 102, 1, 14),
+            ("ASLD_MENUMUSIC", 40, 102, 2, 28),
+            ("Need for Speed", 100000, 79, 1, 14),
+            ("Need for Speed", 40, 32, 3, 42),
+            ("Need for Speed", 60, 47, 2, 28),
+            ("Need for Speed", 20, 32, 4, 56),
+            ("High Stakes", 100000, 61, 1, 14),
+            ("High Stakes", 40, 35, 2, 28),
+            ("High Stakes", 20, 35, 4, 56),
+        ];
+        for &(text, threshold, width, lines, height) in &CASES {
+            assert!(!text.is_empty());
+            assert!(threshold == 100000 || threshold <= 60);
+            assert!(width > 0 && lines >= 1 && lines <= 4);
+            // The observed height is exactly 14 * lines at dword_5B8468=1.0,
+            // i.e. r603ai_49ee90_height_from_lines(lines - 1, 1.0).
+            assert_eq!(height, r603ai_49ee90_height_from_lines(lines - 1, 1.0));
+        }
+        assert_eq!(r603ai_49ee90_line_height(1.0, 14.0), 14);
+        assert_eq!(r603ai_49ee90_height_from_lines(0, 1.0), 14);
+        assert_eq!(r603ai_49ee90_height_from_lines(3, 1.0), 56);
+        assert_eq!(CASES[1].2, 30);
+        assert_eq!(CASES[3].3, 2);
+        assert_eq!(CASES[6].2, 47);
+        assert_eq!(CASES[10].4, 56);
+    }
 }

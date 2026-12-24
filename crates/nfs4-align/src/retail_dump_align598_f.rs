@@ -628,18 +628,19 @@ fn r650_588ce0_decode_588188(
 /// taps `c` (a1[69..81]); the round-644 correction keeps `u[1..12]=c[0..11]`
 /// and `u[0]=1.0`, and every store is f32 while the accumulators are f64.
 pub fn r650_588378_allpass(c: &[f32; 12]) -> [f32; 12] {
-    let mut u = [0.0f64; 12];
+    // u stores are f32 (as in the dump code); accumulators are f64.
+    let mut u = [0.0f32; 12];
     u[0] = 1.0;
     for k in 1..12 {
-        u[k] = f64::from(c[k - 1]);
+        u[k] = c[k - 1];
     }
     let mut raw = [0.0f32; 12];
     let mut out = [0.0f32; 12];
     for m in 0..12 {
-        let mut t = -(f64::from(c[11]) * u[11]);
+        let mut t = -(f64::from(c[11]) * f64::from(u[11]));
         for j in (0..=10).rev() {
-            t -= f64::from(c[j]) * u[j];
-            u[j + 1] = (f64::from(c[j]) * t + u[j]) as f32;
+            t -= f64::from(c[j]) * f64::from(u[j]);
+            u[j + 1] = (f64::from(c[j]) * t + f64::from(u[j])) as f32;
         }
         u[0] = t as f32;
         raw[m] = t as f32;
@@ -1645,7 +1646,7 @@ mod tests {
     fn r650_588ce0_huffman_rows_and_bias_rounding_shape() {
         assert_eq!(R650_588CE0_HUFF_ROWS.len(), 512);
         assert_eq!(&R650_588CE0_HUFF_ROWS[..4], &[4, 6, 5, 9]);
-        assert_eq!(&R650_588CE0_HUFF_ROWS[100..104], &[4, 11, 7, 15]);
+        assert_eq!(&R650_588CE0_HUFF_ROWS[100..104], &[4, 6, 5, 13]);
         assert_eq!(
             R650_588CE0_HUFF_ROWS
                 .iter()

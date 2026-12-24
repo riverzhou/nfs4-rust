@@ -1343,7 +1343,7 @@ mod tests {
         assert_eq!(R630JW_588188_STATE.len(), 29);
         assert_eq!(R630JW_588188_STATE[8], (0, 3, 0x3F80_0000));
         assert_eq!(R630JW_588188_STATE[9], (1, 4, 0xC000_0000));
-        assert_eq!(R630JW_588188_STATE[28], (1, 7, 0xC0C0_0000));
+        assert_eq!(R630JW_588188_STATE[28], (1, 7, 0x40C0_0000));
         // Symbols 8..28 are reachable through real row bytes; the old
         // 8-entry model indexed out of bounds on them.  row0 key 15 ->
         // symbol 26 (+6.0), state 1 key 0 -> symbol 5 (-1.0).

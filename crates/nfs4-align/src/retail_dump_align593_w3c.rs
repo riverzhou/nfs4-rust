@@ -40,7 +40,10 @@
 //! * `sub_528D40` (0x00528D40) -> [`r593_sub_528d40_*`] — PARTIAL.  The view
 //!   context 0x828FE8 (raw EAX at 0x511066) has slot word +4 = 0 and every one
 //!   of the 200 x 15 dwords of slot 0 at 0x89236C is zero, so the record loop
-//!   emits nothing in all five dumps.  The record body stays synthetic-only.
+//!   emits nothing in all seven dumps.  Round 646 corrected the v71 gate: its
+//!   base condition is `camera_kind == 1`; slot 0 resolves to kind
+//!   [2,2,2,2,2,0,23], hence v71 is false in all seven dumps.  The record body
+//!   stays synthetic-only.
 //! * `sub_52C7B0` (0x0052C7B0) -> [`r593_sub_52c7b0_consume`] — VERIFIED
 //!   (Round 641).  Inventory called it a countdown; strings at 0x59F3A1..
 //!   0x59F6AB show it is the EA STREAM buffer "greedy level" decrement
@@ -617,15 +620,19 @@ pub fn r593_sub_528d40_early_state(camera_kind: i32) -> Option<i32> {
     }
 }
 
-/// `v71` gate: `dword_7CBACC != 0 && sub_43C610(slot) ==
-/// dword_661A88[dword_7C4D24] && dword_7C4BEC != 1`.
+/// `v71` gate.  The dumped head (0x528D6E..0x528DD0) first seeds v71 from
+/// `camera_kind == 1` and only then zeroes it when `dword_7CBACC == 0`, when
+/// `sub_43C610(slot) != dword_661A88[dword_7C4D24]`, or when `dword_7C4BEC
+/// == 1`.  Round 646 fixed the model: v71 is *not* just the three global
+/// comparisons; a camera kind other than 1 keeps it false.
 pub fn r593_sub_528d40_use_mode(
+    camera_kind: i32,
     dword_7cbacc: u32,
     view_racer: u32,
     active_racer: u32,
     render_state: i32,
 ) -> bool {
-    dword_7cbacc != 0 && view_racer == active_racer && render_state != 1
+    camera_kind == 1 && dword_7cbacc != 0 && view_racer == active_racer && render_state != 1
 }
 
 /// Per-record gate of the `v71 != 0` path: `*(rec+56) != 0` is required; the
@@ -639,6 +646,14 @@ pub fn r593_sub_528d40_should_process(use_mode: bool, rec14: u32) -> bool {
 /// 0x89236C, all zero.  (Scan result recorded in REPORT.md / evidence JSON.)
 pub const R593_RAW_828FEC_SLOT: u32 = 0;
 pub const R593_RAW_89236C_SLOT0_NONZERO_RECORDS: u32 = 0;
+
+/// Resolved slot-0 camera kind (`dword_661958[0]` override first, else
+/// `dword_661950[0]`) in the seven dumps (pairfinal, gstatecheck,
+/// gstatecheck2, inputlive, inputlive2, dialog, pause).  Only value 1 seeds
+/// v71; this vector is [2,2,2,2,2,0,23], so v71 is false in all seven dumps
+/// even though 0x7CBACC=1 and 7C4BEC=0 in the six race dumps.
+pub const R593_528D40_SLOT0_CAMERA_KIND: [i32; 7] = [2, 2, 2, 2, 2, 0, 23];
+pub const R593_528D40_SLOT0_V71: [bool; 7] = [false; 7];
 
 // ---------------------------------------------------------------------------
 // 0x0052C7B0 — STREAM buffer greedy-level decrement
@@ -1238,9 +1253,11 @@ mod tests {
     }
 
     /// `sub_528D40`: the pairfinal view context (EAX=0x828FE8 at 0x511066)
-    /// has slot word +4 == 0, camera kind 2 (no 8/14/18 early return), use_mode
-    /// is true, and all 200 records of slot 0 at 0x89236C are zero -> the
-    /// record loop emits nothing.  The record body stays synthetic-only.
+    /// has slot word +4 == 0, camera kind 2 (no 8/14/18 early return); since
+    /// the kind is not 1 the v71 gate is false (Round 646 fix; the old test
+    /// wrongly asserted v71 true from the three globals alone).  All 200
+    /// records of slot 0 at 0x89236C are zero -> the record loop emits nothing.
+    /// The record body stays synthetic-only.
     #[test]
     fn r593_528d40_slot0_has_no_live_records_in_pairfinal() {
         let p = pairfinal();
@@ -1267,15 +1284,24 @@ mod tests {
             p["pointer_arrays"]["racer_table"][0].as_u64().unwrap(),
             0x661D98
         );
-        // Raw 0x7CBACC=1, 0x7C4BEC=0 -> v71 true.
-        assert!(r593_sub_528d40_use_mode(1, 0x661D98, 0x661D98, 0));
-        assert!(!r593_sub_528d40_use_mode(0, 0x661D98, 0x661D98, 0));
-        assert!(!r593_sub_528d40_use_mode(1, 0x661D98, 0x661D98, 1));
+        // Raw 0x7CBACC=1 and 7C4BEC=0 but the resolved slot-0 camera kind is
+        // 2 -> v71 is FALSE.  v71 requires camera_kind == 1 (0x528DA0..DD0).
+        assert!(!r593_sub_528d40_use_mode(kind, 1, 0x661D98, 0x661D98, 0));
+        assert!(r593_sub_528d40_use_mode(1, 1, 0x661D98, 0x661D98, 0));
+        assert!(!r593_sub_528d40_use_mode(1, 0, 0x661D98, 0x661D98, 0));
+        assert!(!r593_sub_528d40_use_mode(1, 1, 0x661D98, 0x661D98, 1));
+        assert!(!r593_sub_528d40_use_mode(1, 1, 0, 0x661D98, 0));
+        // Seven-dump raw scan: override-first camera kind is never 1.
+        for i in 0..7 {
+            assert_ne!(R593_528D40_SLOT0_CAMERA_KIND[i], 1);
+            assert!(!R593_528D40_SLOT0_V71[i]);
+        }
+        assert_eq!(R593_528D40_SLOT0_CAMERA_KIND, [2, 2, 2, 2, 2, 0, 23]);
         // Raw view slot and record counts (pairfinal.full.bin).
         assert_eq!(R593_RAW_828FEC_SLOT, 0);
         assert_eq!(R593_RAW_89236C_SLOT0_NONZERO_RECORDS, 0);
-        // With v71==true only records with rec+56 != 0 are processed; slot 0
-        // has none.  The +56 gate is symmetric for the false mode.
+        // With v71==false a record with rec+56 == 0 is processed; rec+56 != 0
+        // is skipped.  Slot 0 has no rec[1]!=0 record either way.
         assert!(r593_sub_528d40_should_process(true, 1));
         assert!(!r593_sub_528d40_should_process(true, 0));
         assert!(r593_sub_528d40_should_process(false, 0));

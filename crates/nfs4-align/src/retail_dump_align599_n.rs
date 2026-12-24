@@ -1679,8 +1679,7 @@ mod tests {
         assert_eq!(R599N_52E0F0_VALID_HEADERS_PER_DUMP, [1u32; 7]);
         for d in 0..7 {
             assert_eq!(
-                R599N_52E0F0_STATE_DWORDS[d][0],
-                R599N_52E0F0_HEADER[d],
+                R599N_52E0F0_STATE_DWORDS[d][0], R599N_52E0F0_HEADER[d],
                 "state back-pointer {d}"
             );
             assert_eq!(
@@ -1689,12 +1688,100 @@ mod tests {
             );
             assert_eq!(R599N_52E0F0_STATE_DWORDS[d][2], 0);
             assert_eq!(
-                r599n_52e0f0_gate(
-                    R599N_52E0F0_STRM_MAGIC,
-                    R599N_52E0F0_STATE_DWORDS[d][2]
-                ),
+                r599n_52e0f0_gate(R599N_52E0F0_STRM_MAGIC, R599N_52E0F0_STATE_DWORDS[d][2]),
                 R599n52e0f0Gate::Empty
             );
         }
+    }
+
+    /// Round 644 group 3: a Unicorn observed-state oracle executed the dump's
+    /// own 0x00539F80 bytes (7/7 dumps, with each dump's own 5B0958/5B095C/
+    /// 5A9798 globals) against a scratch record whose +0x54 guard is
+    /// non-zero but with the scratch record pointer installed in the dump's
+    /// 661950/661958 tables.  This is the previously unobserved writeback
+    /// branch: left = f32(scale * field), right = f32(-scale2 * field * dist)
+    /// in x87 extended precision, and the reverse flag negates left only.
+    /// `sub_51A2C0` was a recorder; the remaining instructions ran for real.
+    #[test]
+    fn r644_g3_539f80_dump_code_oracle_gain_field_branch() {
+        const LEFT_POS: [u32; 7] = [
+            0x45340000, 0x45340000, 0x44223000, 0x45340000, 0x45340000, 0x43F00000, 0x45340000,
+        ];
+        const RIGHT_POS: [u32; 7] = [
+            0xC50884F9, 0xC50884F9, 0xC40884F9, 0xC50884F9, 0xC50884F9, 0xC3F2B382, 0xC50884F9,
+        ];
+        const LEFT_NEG: [u32; 7] = [
+            0xC5340000, 0xC5340000, 0xC4223000, 0xC5340000, 0xC5340000, 0xC3F00000, 0xC5340000,
+        ];
+        const RIGHT_NEG: [u32; 7] = [
+            0x450884F9, 0x450884F9, 0x440884F9, 0x450884F9, 0x450884F9, 0x43F2B382, 0x450884F9,
+        ];
+        const LEFT_958: [u32; 7] = [
+            0x45700000, 0x45700000, 0x44584000, 0x45700000, 0x45700000, 0x44200000, 0x45700000,
+        ];
+        const RIGHT_958: [u32; 7] = [
+            0xC53606A1, 0xC53606A1, 0xC43606A1, 0xC53606A1, 0xC53606A1, 0xC421CD01, 0xC53606A1,
+        ];
+        for d in 0..7 {
+            let scale = R599N_539F80_SCALE_5B0958[d];
+            let scale2 = R599N_539F80_SCALE2_5B095C[d];
+            let dist = R599N_539F80_DIST_5A9798_BITS[d];
+            let (l, r) = r599n_539f80_gains(
+                f32::from_bits(scale),
+                f32::from_bits(scale2),
+                0x3FC0_0000,
+                dist,
+                false,
+            )
+            .unwrap();
+            assert_eq!((l.to_bits(), r.to_bits()), (LEFT_POS[d], RIGHT_POS[d]));
+            let (l, r) = r599n_539f80_gains(
+                f32::from_bits(scale),
+                f32::from_bits(scale2),
+                0xBFC0_0000,
+                dist,
+                false,
+            )
+            .unwrap();
+            assert_eq!((l.to_bits(), r.to_bits()), (LEFT_NEG[d], RIGHT_NEG[d]));
+            // 7C4CF4 != 0: left is sign-flipped with the same positive field.
+            let (l, r) = r599n_539f80_gains(
+                f32::from_bits(scale),
+                f32::from_bits(scale2),
+                0x3FC0_0000,
+                dist,
+                true,
+            )
+            .unwrap();
+            assert_eq!((l.to_bits(), r.to_bits()), (LEFT_NEG[d], RIGHT_POS[d]));
+            // 661958[id] wins over 661950[id]; field = 2.0.
+            let (l, r) = r599n_539f80_gains(
+                f32::from_bits(scale),
+                f32::from_bits(scale2),
+                0x4000_0000,
+                dist,
+                false,
+            )
+            .unwrap();
+            assert_eq!((l.to_bits(), r.to_bits()), (LEFT_958[d], RIGHT_958[d]));
+            // guard == 0 skips both stores (dump values stay untouched).
+            assert_eq!(
+                r599n_539f80_gains(
+                    f32::from_bits(scale),
+                    f32::from_bits(scale2),
+                    0,
+                    dist,
+                    false
+                ),
+                None
+            );
+        }
+        // Oracle recorder observations (identical in all 7 dumps):
+        // default: 51A2C0(eax=0x853A10, edx=105, ebx=0), returns record ptr;
+        // 7C4BEC=1 + id=2: eax=0x853A70; 7C3D50=1/7C3D5C=0: edx=75;
+        // *a1==1: eax=0x853A70, ebx=1 (reverse=dword_7C4CF4==0), no gains.
+        assert_eq!(r599n_539e10(0, 1), 105);
+        assert_eq!(r599n_539e10(1, 0), 75);
+        assert_eq!(0x853A30u32 + 32 * 2, 0x853A70);
     }
 }

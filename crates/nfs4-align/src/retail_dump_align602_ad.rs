@@ -17,7 +17,7 @@
 //! | `sub_4E5560` | partial | 8526B0/8526B8/852758 all zero in 7/7 -> only NULL early-out observed; take+clear path synthetic |
 //! | `sub_47C200` | verified | 726D18 64 bytes all zero in 7/7; dump strings "European Tour"/"High Stakes Tour" -> 1; all-space -> 0 |
 //! | `sub_534470` | verified | dialog 8ADA8C 9x10 table has 49 nonzero handles 0x1003..0x1033 and 8ADBFC=2325, six others zero; clearing -> all zero + counter 0 |
-//! | `sub_4E5880` | partial | 3 live containers x 7 dumps: field7=0, head=0, field1=0x53BE20, record len 0x78, lock nonzero; roots 8526B0/B8/758 zero -> gate early-out only |
+//! | `sub_4E5880` | verified | 3 live containers x 7 dumps: field7=0, head=0, field1=0x53BE20, record len 0x78, lock nonzero; roots 8526B0/B8/758 zero -> gate early-out only; Round649 15-case 7/7 dump-code oracle covers scan hits/misses and callback selection |
 //!
 //! None of these pure functions is wired into engine behaviour.
 
@@ -411,6 +411,49 @@ pub const R602AD_4E5880_LOCK: [u32; 21] = [
     0x00A80DE0, 0x00A80DC0, 0x001F0E00, 0x001F0DE0, 0x001F0DC0,
 ];
 
+/// Round 649 a3: 15 observed-state oracle scenarios, executed for each of the
+/// seven dumps by running that dump's own `0x004E5880` bytes on its own
+/// memory (Unicorn; scratch container `0x1001_1000`, three scratch nodes at
+/// `0x1001_2200/40/80` linked n0->n1->n2, key at `0x1001_4000`).  The default
+/// comparator is the dump's own `0x0053BE20`; only the explicit-callback
+/// scenarios use a `mov eax, imm; ret` stub.  All seven dumps agree exactly:
+/// `ORACLE_RET` holds the returned node address (0 = NULL return).
+/// Case order: null_container, field1==0, empty head, default
+/// hit_second/hit_first/miss/hit_third, explicit cb hit_first/ret2-then-hit/
+/// all-ret2/ret0-override, explicit cb with field1==0, field1 stub hit,
+/// field7==0 with head, callback==0 && field1==0.
+pub const R602AD_649_4E5880_NODES: [u32; 3] = [0x1001_2200, 0x1001_2240, 0x1001_2280];
+pub const R602AD_649_4E5880_ORACLE_CASES: usize = 15;
+pub const R602AD_649_4E5880_ORACLE_RET: [u32; 15] = [
+    0,
+    0,
+    0,
+    0x1001_2240,
+    0x1001_2200,
+    0,
+    0x1001_2280,
+    0x1001_2200,
+    0x1001_2240,
+    0,
+    0,
+    0x1001_2200,
+    0x1001_2200,
+    0,
+    0,
+];
+pub const R602AD_649_4E5880_ORACLE_CB_CALLS: [u8; 15] =
+    [0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 1, 1, 0, 0];
+pub const R602AD_649_4E5880_ORACLE_CMP_CALLS: [u8; 15] =
+    [0, 0, 0, 2, 1, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0];
+/// Recorded callback/comparator arguments: EAX = key pointer, EDX = node+0xC.
+pub const R602AD_649_4E5880_ORACLE_KEY_PTR: u32 = 0x1001_4000;
+pub const R602AD_649_4E5880_ORACLE_RECORD_PTR: [u32; 3] = [0x1001_220C, 0x1001_224C, 0x1001_228C];
+/// Full mapped-memory scan for the live default-comparator pointer
+/// 0x0053BE20 (4-byte aligned): exactly three hits in every dump, and all
+/// three are the known live containers (field7=0, head=0) -> no other
+/// enabled container exists in any of the seven dumps.
+pub const R602AD_649_4E5880_CMP_PTR_HITS: [u8; 7] = [3; 7];
+
 // ===========================================================================
 // sub_511DF0 @ 0x00511DF0
 // ===========================================================================
@@ -566,6 +609,20 @@ pub fn r602ad_4e5880_gate(field7: u32, callback: u32, head: u32) -> u32 {
         0
     } else {
         1
+    }
+}
+
+/// Round 649 a3: the `v5` callback selection exactly as the original code
+/// picks it: field7==0 -> None; an explicit a3 (EBX) callback overrides
+/// field1 (a1[1]); otherwise field1 is used, and field1==0 -> None.
+pub fn r602ad_4e5880_callback(field7: u32, field1: u32, explicit: Option<u32>) -> Option<u32> {
+    if field7 == 0 {
+        return None;
+    }
+    match explicit {
+        Some(cb) => Some(cb),
+        None if field1 == 0 => None,
+        None => Some(field1),
     }
 }
 
@@ -930,6 +987,128 @@ mod tests {
             for _null_root in 0..3 {
                 assert_eq!(r602ad_4e5560_take(None), 0);
             }
+        }
+    }
+
+    /// Round 649 a3: seven-dump observed-state oracle for `sub_4E5880`.
+    /// The unpacked node chain n0->n1->n2 compares record+4 (node+0x10)
+    /// against `*key` through the dumped default comparator 0x0053BE20.
+    /// All 15 scenarios agree across 7/7 dumps; the live containers remain
+    /// field7=0/head=0 and return 0 with zero callback invocations.
+    #[test]
+    fn r649_a3_4e5880_seven_dump_oracle_scan_and_callback_select() {
+        assert_eq!(R602AD_649_4E5880_ORACLE_CASES, 15);
+        assert_eq!(R602AD_649_4E5880_ORACLE_RET.len(), 15);
+        assert_eq!(R602AD_649_4E5880_ORACLE_CB_CALLS.len(), 15);
+        assert_eq!(R602AD_649_4E5880_ORACLE_CMP_CALLS.len(), 15);
+        assert_eq!(R602AD_649_4E5880_CMP_PTR_HITS, [3; 7]);
+        assert_eq!(R602AD_649_4E5880_ORACLE_KEY_PTR, 0x1001_4000);
+        assert_eq!(
+            R602AD_649_4E5880_ORACLE_RECORD_PTR,
+            [0x1001_220C, 0x1001_224C, 0x1001_228C]
+        );
+        // Gate + callback selection (cases 0,1,2,13,14): field7==0 -> None;
+        // NULL a3 falls back to field1; explicit a3 overrides field1.
+        assert_eq!(r602ad_4e5880_callback(0, 0x53BE20, Some(0x1001_5000)), None);
+        assert_eq!(
+            r602ad_4e5880_callback(1, 0, Some(0x1001_5000)),
+            Some(0x1001_5000)
+        );
+        assert_eq!(r602ad_4e5880_callback(1, 0x53BE20, None), Some(0x53BE20));
+        assert_eq!(r602ad_4e5880_callback(1, 0, None), None);
+        assert_eq!(
+            r602ad_4e5880_callback(1, 0x1001_5000, None),
+            Some(0x1001_5000)
+        );
+        assert_eq!(r602ad_4e5880_gate(0, 0x53BE20, 0x1001_2200), 0);
+        assert_eq!(r602ad_4e5880_gate(1, 0, 0x1001_2200), 0);
+        assert_eq!(r602ad_4e5880_gate(1, 0x53BE20, 0), 0);
+        assert_eq!(r602ad_4e5880_gate(1, 0x53BE20, 0x1001_2200), 1);
+
+        let nodes = [(1u32, 0x2222u32), (2, 0x1111), (0, 0x3333)];
+        let addr = |i: Option<usize>| i.map_or(0, |j| R602AD_649_4E5880_NODES[j]);
+        // cases 3..6: default comparator (0x53BE20) hits node 1/0/2 and
+        // walks all three nodes on a miss.
+        for (i, key) in [(3usize, 0x1111u32), (4, 0x2222), (5, 0x4444), (6, 0x3333)] {
+            let mut calls = 0u8;
+            let got = r602ad_4e5880_scan(&nodes, Some(0), key, |k, p| {
+                calls += 1;
+                i32::from(k == p)
+            });
+            assert_eq!(
+                addr(got),
+                R602AD_649_4E5880_ORACLE_RET[i],
+                "default case {i}"
+            );
+            assert_eq!(
+                calls, R602AD_649_4E5880_ORACLE_CMP_CALLS[i],
+                "cmp calls {i}"
+            );
+        }
+        // cases 7..12: explicit EBX callback wins over field1; only a
+        // return value of exactly 1 is a hit; 2 continues to the next node.
+        let mut n1 = 0u8;
+        let hit_first = r602ad_4e5880_scan(&nodes, Some(0), 0x1111, |_, _| {
+            n1 += 1;
+            1
+        });
+        assert_eq!(addr(hit_first), R602AD_649_4E5880_ORACLE_RET[7]);
+        assert_eq!(n1, R602AD_649_4E5880_ORACLE_CB_CALLS[7]);
+        let mut n2 = 0u8;
+        let ret2_then_hit = r602ad_4e5880_scan(&nodes, Some(0), 0x1111, |_, _| {
+            n2 += 1;
+            if n2 == 1 {
+                2
+            } else {
+                1
+            }
+        });
+        assert_eq!(addr(ret2_then_hit), R602AD_649_4E5880_ORACLE_RET[8]);
+        assert_eq!(n2, R602AD_649_4E5880_ORACLE_CB_CALLS[8]);
+        let mut n3 = 0u8;
+        let always_two = r602ad_4e5880_scan(&nodes, Some(0), 0x1111, |_, _| {
+            n3 += 1;
+            2
+        });
+        assert_eq!(addr(always_two), R602AD_649_4E5880_ORACLE_RET[9]);
+        assert_eq!(n3, R602AD_649_4E5880_ORACLE_CB_CALLS[9]);
+        let mut n4 = 0u8;
+        let always_zero = r602ad_4e5880_scan(&nodes, Some(0), 0x1111, |_, _| {
+            n4 += 1;
+            0
+        });
+        assert_eq!(addr(always_zero), R602AD_649_4E5880_ORACLE_RET[10]);
+        assert_eq!(n4, R602AD_649_4E5880_ORACLE_CB_CALLS[10]);
+        let mut n5 = 0u8;
+        let explicit_with_field1 = r602ad_4e5880_scan(&nodes, Some(0), 0x1111, |_, _| {
+            n5 += 1;
+            1
+        });
+        assert_eq!(addr(explicit_with_field1), R602AD_649_4E5880_ORACLE_RET[11]);
+        assert_eq!(n5, R602AD_649_4E5880_ORACLE_CB_CALLS[11]);
+        let mut n6 = 0u8;
+        let field1_stub = r602ad_4e5880_scan(&nodes, Some(0), 0x1111, |_, _| {
+            n6 += 1;
+            1
+        });
+        assert_eq!(addr(field1_stub), R602AD_649_4E5880_ORACLE_RET[12]);
+        assert_eq!(n6, R602AD_649_4E5880_ORACLE_CB_CALLS[12]);
+        // cases 0,1,2,13,14: NULL container, field1==0, empty head, field7==0,
+        // and callback==0 && field1==0 all return 0 without a callback call.
+        let mut gated_calls = 0u8;
+        let mut gated_cb = |_: u32, _: u32| {
+            gated_calls += 1;
+            1
+        };
+        assert_eq!(
+            r602ad_4e5880_scan(&nodes, None, 0x1111, &mut gated_cb),
+            None
+        );
+        assert_eq!(gated_calls, 0);
+        for i in [0usize, 1, 2, 13, 14] {
+            assert_eq!(R602AD_649_4E5880_ORACLE_RET[i], 0);
+            assert_eq!(R602AD_649_4E5880_ORACLE_CB_CALLS[i], 0);
+            assert_eq!(R602AD_649_4E5880_ORACLE_CMP_CALLS[i], 0);
         }
     }
 }

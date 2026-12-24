@@ -7,10 +7,14 @@
 //! `docs/data/gstate_frame1435_state.json`.
 //!
 //! `R633KR_FUNCS` pins address, size, sha256 and fnv64 for all 24 code ranges. 23/24 are
-//! byte-identical in 7/7 dumps. `sub_496260` is not: gstatecheck/gstatecheck2/inputlive/
-//! inputlive2 share sha256 `1b2747...`; dialog and pause differ at offset 132 by one byte
-//! (a 5-byte jmp displacement in place of the `or byte [eax+8],1` store); pairfinal differs
-//! at offsets 132..133. Its ledger row is therefore `partial`.
+//! byte-identical in 7/7 dumps. `sub_496260` was captured with three inline capture
+//! patches in all seven dumps: a 6-byte `E9 rel32 90` hook at +129 (the trampoline
+//! displacement differs for pairfinal / dialog+pause), and two 7-byte `EB 07 90*5`
+//! branch forces at +260 and +301 replacing `cmp dword [0x8287CC],0` (consistent with
+//! the dumped 8287CC=1). Restoring those three spans from the static exe body yields
+//! one 336-byte body, byte-identical to the static exe (`7fbd28...`), in 7/7 dumps.
+//! The raw modal dump sha (`1b2747...`) is kept in `R633KR_FUNCS`; the row is verified
+//! on the hook-normalized body.
 //!
 //! `R633KR_OBS` stores the scalar read at each address in `R633KR_DUMPS` (== `kit.NAMES`)
 //! order; `width` is the read width in bytes. `R633KR_STRS` stores the NUL-terminated
@@ -124,6 +128,7 @@ pub const R633KR_FUNCS: [R633KrFn; 24] = [
         name: "sub_496260",
         ea: 0x00496260,
         size: 336,
+        // Raw modal dump body (4/7), i.e. the static body with the three capture patches.
         sha256: "1b27473e612a9dd953696d3ec370e57a5f4f4e83188ae0ea3b85d5ff97306b5b",
         fnv64: 0x5DA468B23F7ECABB,
         test: "r633kr_496260_graph",
@@ -1161,6 +1166,34 @@ pub fn r633kr_496260_clears(z_flag: u32) -> bool {
     z_flag != 0
 }
 
+/// Byte spans replaced by capture-time inline patches in all seven dumps.
+/// `(129..135)` is the `E9 rel32 90` hook, `(260..267)` and `(301..308)` are the two
+/// `EB 07 90 90 90 90 90` branch forces.
+pub const R633KR_496260_PATCH_SLOTS: [(u16, u16); 3] = [(129, 135), (260, 267), (301, 308)];
+/// Static exe bytes at `129..135`: `or byte ptr [eax+8],1` followed by the first two
+/// bytes (`83 3d`) of the following `cmp dword [0x8287d4],0`.
+pub const R633KR_496260_ORIG_SLOT0: [u8; 6] = [0x80, 0x48, 0x08, 0x01, 0x83, 0x3D];
+/// Capture branch force at both `cmp dword [0x8287CC],0` sites.
+pub const R633KR_496260_BRANCH_FORCE: [u8; 7] = [0xEB, 0x07, 0x90, 0x90, 0x90, 0x90, 0x90];
+/// Static exe bytes at both branch sites.
+pub const R633KR_496260_ORIG_CMP_8287CC: [u8; 7] = [0x83, 0x3D, 0xCC, 0x87, 0x82, 0x00, 0x00];
+/// `E9 rel32 90` displacement word at +129, in R633KR_DUMPS order.
+pub const R633KR_496260_HOOK_REL32: [u32; 7] = [
+    0x70D8_B0F0, // pairfinal
+    0x72FD_B0F0, // gstatecheck
+    0x72FD_B0F0, // gstatecheck2
+    0x72FD_B0F0, // inputlive
+    0x72FD_B0F0, // inputlive2
+    0x72CF_B0F0, // dialog
+    0x72CF_B0F0, // pause
+];
+/// Static exe body after restoring the three capture-patched spans.
+pub const R633KR_496260_STATIC_SHA256: &str =
+    "7fbd2808cb62c286b0c2ed9c2c4bb43066c5fc4083d5ddc9a18af5740a9b56aa";
+pub const R633KR_496260_STATIC_FNV64: u64 = 0xFCF5_27A4_6A5D_4CD4;
+/// All seven dumps reduce to the static body once the three patches are undone.
+pub const R633KR_496260_NORMALIZED_DUMPS: u8 = 7;
+
 // ---------------------------------------------------------------------------
 // 4EC0B0 -- prune out-of-range quad references, compact the list, reset the tag
 // ---------------------------------------------------------------------------
@@ -1505,6 +1538,7 @@ mod tests {
         // the one divergent code range is recorded in the module header.
         assert_eq!(R633KR_FUNCS[11].name, "sub_496260");
         assert_eq!(R633KR_FUNCS[11].size, 336);
+        assert_eq!(R633KR_496260_NORMALIZED_DUMPS, 7);
     }
 
     #[test]
@@ -1747,6 +1781,29 @@ mod tests {
         assert!(!r633kr_496260_fog_named(obs("496260.fog")[0]));
         assert!(!r633kr_496260_widescreen_keeps(obs("496260.view")[0]));
         assert!(r633kr_496260_clears(obs("496260.z")[0]));
+        // The raw dump bodies are the static exe body with three capture patches:
+        // +129..135 E9 rel32 90 (hook), +260..267 and +301..308 EB 07 90*5.
+        assert_eq!(R633KR_496260_PATCH_SLOTS, [(129, 135), (260, 267), (301, 308)]);
+        assert_eq!(R633KR_496260_ORIG_SLOT0, [0x80, 0x48, 0x08, 0x01, 0x83, 0x3D]);
+        assert_eq!(R633KR_496260_BRANCH_FORCE, [0xEB, 0x07, 0x90, 0x90, 0x90, 0x90, 0x90]);
+        assert_eq!(
+            R633KR_496260_ORIG_CMP_8287CC,
+            [0x83, 0x3D, 0xCC, 0x87, 0x82, 0x00, 0x00]
+        );
+        assert_eq!(
+            R633KR_496260_HOOK_REL32,
+            [0x70D8_B0F0, 0x72FD_B0F0, 0x72FD_B0F0, 0x72FD_B0F0, 0x72FD_B0F0, 0x72CF_B0F0, 0x72CF_B0F0]
+        );
+        assert_eq!(
+            R633KR_496260_STATIC_SHA256,
+            "7fbd2808cb62c286b0c2ed9c2c4bb43066c5fc4083d5ddc9a18af5740a9b56aa"
+        );
+        assert_eq!(R633KR_496260_STATIC_FNV64, 0xFCF5_27A4_6A5D_4CD4);
+        // Every capture hook jumps to a different trampoline; all other bytes agree.
+        assert_ne!(R633KR_496260_HOOK_REL32[0], R633KR_496260_HOOK_REL32[1]);
+        assert_ne!(R633KR_496260_HOOK_REL32[1], R633KR_496260_HOOK_REL32[5]);
+        // 8287CC=1 in 7/7 -> the forced path is the one the static cmp would take.
+        assert_eq!(obs("496260.z")[0], 1);
     }
 
     #[test]

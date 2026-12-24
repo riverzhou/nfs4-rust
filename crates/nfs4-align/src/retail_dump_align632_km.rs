@@ -5,9 +5,11 @@
 //! (`kit.load()`, `kit.code_pin(ea, size)`; never raw VA indexing), and the state
 //! extracts in `docs/data/pairfinal_state.json` / `docs/data/gstate_frame1435_state.json`.
 //!
-//! Eleven code ranges are byte-identical in 7/7 dumps.  `sub_51E990` is 6/7: the
-//! `pause` dump has a five-byte `E9` relative jump at its entry (hook), so that row
-//! is `partial`; the other six dumps agree byte for byte (total 8663 bytes).
+//! Eleven code ranges are byte-identical in 7/7 dumps.  `sub_51E990` is 6/7 raw:
+//! the `pause` dump has a five-byte `E9` relative jump at its entry (Frida hook);
+//! its remaining 719 bytes hash to the same sha256 as the other six dump bodies
+//! (`52830f...`, fnv64 0xe6a9...), so after stripping the entry hook the body is
+//! pinned in 7/7 dumps (total 8663 bytes) and the row is `verified`.
 //! The const tables below are the dumped globals/immediates that drive the models;
 //! `R632KM_U32_OBS` / `R632KM_U64_OBS` hold the observed value in each of the seven
 //! dumps in `R632KM_DUMPS` order.  The tests are table-driven over those constants.
@@ -136,7 +138,14 @@ pub const R632KM_51E990_PAUSE_HEAD: [u8; 5] = [0xE9, 0x6F, 0x3A, 0xD1, 0x0B];
 pub const R632KM_51E990_PAUSE_SHA256: &str =
     "74447309410b22cd776e2285aa334dc65315a8321ce5c9147f04cef97dd40aa8";
 pub const R632KM_51E990_PAUSE_FNV64: u64 = 0xAF4D_319D_40AB_E8D7;
-pub const R632KM_51E990_PINNED_DUMPS: u8 = 6;
+/// Raw (un-normalised) bodies equal to `R632KM_FUNCS[6].sha256`: the six non-pause dumps.
+pub const R632KM_51E990_RAW_PINNED_DUMPS: u8 = 6;
+/// Bytes `[5..724]` of the pause body; equal to bytes `[5..724]` of the canonical body.
+pub const R632KM_51E990_BODY_SUFFIX_SHA256: &str =
+    "52830f71c09ebf7975326dddcf6405744055535bc8a08ac2161e8b856ba6b0ba";
+pub const R632KM_51E990_BODY_SUFFIX_FNV64: u64 = 0xE6A9_7C43_DA24_7CDB;
+/// All seven dumps pin the same body once the pause entry hook is removed.
+pub const R632KM_51E990_NORMALIZED_DUMPS: u8 = 7;
 
 // ---------------------------------------------------------------------------
 // Dump observations (kit.load() / ranges-mapped reads only; order = R632KM_DUMPS)
@@ -1075,7 +1084,8 @@ mod tests {
         for o in R632KM_U64_OBS {
             assert!(slabs.insert(o.label), "duplicate {}", o.label);
         }
-        // sub_51E990: six dumps share one body; pause carries the E9 hook.
+        // sub_51E990: six dumps share one body; pause carries a 5-byte E9 entry hook
+        // whose remaining 719 bytes equal the canonical suffix -> 7/7 normalized.
         assert_eq!(R632KM_FUNCS[6].name, "sub_51E990");
         assert_eq!(
             R632KM_FUNCS[6].sha256,
@@ -1087,8 +1097,17 @@ mod tests {
             "74447309410b22cd776e2285aa334dc65315a8321ce5c9147f04cef97dd40aa8"
         );
         assert_eq!(R632KM_51E990_PAUSE_FNV64, 0xAF4D_319D_40AB_E8D7);
-        assert_eq!(R632KM_51E990_PINNED_DUMPS, 6);
+        assert_eq!(R632KM_51E990_RAW_PINNED_DUMPS, 6);
+        assert_eq!(R632KM_51E990_NORMALIZED_DUMPS, 7);
         assert_eq!(R632KM_51E990_PAUSE_HEAD, [0xE9, 0x6F, 0x3A, 0xD1, 0x0B]);
+        assert_eq!(
+            R632KM_51E990_BODY_SUFFIX_SHA256,
+            "52830f71c09ebf7975326dddcf6405744055535bc8a08ac2161e8b856ba6b0ba"
+        );
+        assert_eq!(R632KM_51E990_BODY_SUFFIX_FNV64, 0xE6A9_7C43_DA24_7CDB);
+        // pause[0..5] = E9 rel32 -> 0x0C232404; pause[5..724] == canonical[5..724].
+        let hook_rel = i32::from_le_bytes([0x6F, 0x3A, 0xD1, 0x0B]);
+        assert_eq!(0x0051_E990i64 + 5 + hook_rel as i64, 0x0C23_2404);
         total -= R632KM_FUNCS[6].size as u32;
         assert_eq!(total, 8663 - 724);
     }

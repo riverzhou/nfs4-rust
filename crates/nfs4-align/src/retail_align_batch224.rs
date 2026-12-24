@@ -350,9 +350,11 @@ pub fn sub_42b920_voice_gain(gains: [f32; 12], scale: f64) -> f32 {
     sub_42ad90_voice_gain(gains, scale)
 }
 
-/// `sub_430450` (`0x00430450`): the 3x3 transform applied to each vertex.
-/// `out[c] = v[0]*m[c] + v[1]*m[3+c] + v[2]*m[6+c]` (the decompiled x87
-/// order accumulates the three products per output component).
+/// Inner step of `sub_430450` (`0x00430450`): the 3x3 transform applied to each
+/// vertex inside the full G12 pursuit-block emitter.  `out[c] = v[0]*m[c] +
+/// v[1]*m[3+c] + v[2]*m[6+c]` (the decompiled x87 order accumulates the three
+/// products per output component).  Only this inner slice is modeled here; the
+/// ledger row stays `partial` with no full-function rust_impl.
 pub fn sub_430450_transform(v: [f32; 3], m: [f32; 9]) -> [f32; 3] {
     let mut out = [0.0f32; 3];
     for c in 0..3 {
@@ -691,10 +693,13 @@ pub fn sub_4d6080_bar_color(percent: i32) -> i32 {
     }
 }
 
-/// `sub_4D8050` (`0x004D8050`): clip flags of a projected point.  The depth
-/// test is `w < 0.0 || w >= *(float*)&depth_limit_bits`; the x/y tests use
-/// `f < 0.0 || (bit-cast i32)f < min` and `(bit-cast i32)f > max` with the
-/// pairfinal limits at `0x680F78..0x680F94` (0, 3840, 120, 2040, 1.0).
+/// Inner step of `sub_4D8050` (`0x004D8050`): clip flags of one projected point.
+/// The full body is the 6972 B G11 Hot Pursuit quad/HUD emitter; only its
+/// per-corner clip rule is modeled here, so the ledger row stays `partial` with
+/// no full-function rust_impl.  The depth test is `w < 0.0 || w >=
+/// *(float*)&depth_limit_bits`; the x/y tests use `f < 0.0 || (bit-cast i32)f <
+/// min` and `(bit-cast i32)f > max` with the pairfinal limits at
+/// `0x680F78..0x680F94` (0, 3840, 120, 2040, 1.0).
 pub fn sub_4d8050_clip_flags(
     x: f32,
     y: f32,

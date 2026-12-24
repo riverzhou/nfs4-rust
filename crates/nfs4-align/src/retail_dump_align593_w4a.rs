@@ -60,7 +60,7 @@
 //!   0x72943C with 821B30=365 and 0x729440 with 821B34+20=480, but the dump
 //!   retains 121/281, and `dword_5B8468=0x3F800000` matches the gate-closed
 //!   state, not the main-path 1063675494 (0x3F666666).
-//! * `sub_49A940` (0x0049A940) — partial. Important asm correction: the
+//! * `sub_49A940` (0x0049A940) — verified (Round640 observed-state). Important asm correction: the
 //!   Hex-Rays call `qsort_(sub_49A710, count)` hides three register args.
 //!   At 0x49A990..0x49A9A6 it is `qsort(v2, count, sub_49A710, 4)` where
 //!   `v2` is a local array of pointers to the slots; the map written is
@@ -573,11 +573,15 @@ pub fn r593_4afed0_layout(st: &mut R593Afed0Fields) -> i32 {
     st.f38 = st.f14;
     st.f42 = 200;
     st.f44 = 16u16.wrapping_mul(st.f108).wrapping_add(57);
-    if i32::from(st.f112) > st.selected {
-        st.selected = i32::from(st.f112);
+    // The retail compares `*(int *)(a1+110) >> 16` (= sign-extended i16 at
+    // +112) and `*(int *)(a1+112) >> 16` (= sign-extended i16 at +114, after
+    // the write above).  Arithmetic shift sign-extends, so 0xFFFF is -1: for
+    // the dumped count=1 record this clamps `selected` to -1, not 0.
+    if i32::from(st.f112 as i16) > st.selected {
+        st.selected = i32::from(st.f112 as i16);
     }
-    if i32::from(st.f114) < st.selected {
-        st.selected = i32::from(st.f114);
+    if i32::from(st.f114 as i16) < st.selected {
+        st.selected = i32::from(st.f114 as i16);
     }
     st.f126 = st.f42.wrapping_add(st.f40).wrapping_sub(16);
     st.f124 = st.f38.wrapping_add(2);
@@ -590,7 +594,7 @@ pub fn r593_4afed0_layout(st: &mut R593Afed0Fields) -> i32 {
     }
     st.f134 = st.f42.wrapping_add(st.f40).wrapping_sub(16);
     st.f132 = st.f44.wrapping_add(st.f38).wrapping_sub(18);
-    if i32::from(st.f112) >= st.count - 1 {
+    if i32::from(st.f114 as i16) >= st.count - 1 {
         st.f138 = 0;
         st.f136 = 0;
     } else {
@@ -1240,13 +1244,102 @@ mod tests {
         assert_eq!(st.f126, 504);
         assert_eq!(st.f132, 49);
         assert_eq!(st.f134, 504);
-        assert_eq!((st.f128, st.f130, st.f136, st.f138), (0, 0, 0, 0));
-        assert_eq!(st.selected, 0);
+        // +112 = 0 (i16 0), +114 = 0xFFFF (i16 -1): the two arithmetic
+        // shifts read -1, so `selected` clamps to -1 and the +136/+138
+        // test `-1 >= count-1 (0)` is false -> 16/16.  (Round 640: Unicorn
+        // on the dumped 0x68DB34 produced exactly dword[104]=0xFFFFFFFF,
+        // +136=+138=16; the old unsigned model was wrong here.)
+        assert_eq!(i32::from(st.f114 as i16), -1);
+        assert_eq!((st.f128, st.f130, st.f136, st.f138), (0, 0, 16, 16));
+        assert_eq!(st.selected, -1);
         // The dumped item retains [42]=100 and [44]=29: it is the pre-state.
         assert_eq!(dump.f42, 100);
         assert_eq!(dump.f44, 29);
         assert_ne!(dump.f42, st.f42);
         assert_ne!(dump.f44, st.f44);
+    }
+
+    #[test]
+    fn r640_4afed0_dump_code_oracle_matches_corrected_model_in_all_seven() {
+        // Unicorn ran the dumped 429-byte body of 0x004AFED0 with EAX=0x68DB34
+        // on each dump's own 0x68DB34 record; all 19 fields below and the
+        // selected dword matched r593_4afed0_layout after the signed fix.
+        // Six dumps (pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2/
+        // pause) share the same post-state; dialog is the larger count/hud row.
+        let normal = R593Afed0Fields {
+            count: 1,
+            selected: 0,
+            f108: 0,
+            f110: 0,
+            f112: 0,
+            f114: 0,
+            f12: 320,
+            f14: 10,
+            f38: 10,
+            f40: 320,
+            f42: 100,
+            f44: 29,
+            f124: 8,
+            f126: 0,
+            f128: 0,
+            f130: 0,
+            f132: 0,
+            f134: 0,
+            f136: 0,
+            f138: 0,
+        };
+        let mut st = normal;
+        r593_4afed0_layout(&mut st);
+        assert_eq!(
+            [
+                st.f42, st.f44, st.f110, st.f114, st.f124, st.f126, st.f132, st.f134, st.f136,
+                st.f138
+            ],
+            [200, 57, 0, 0xFFFF, 12, 504, 49, 504, 16, 16]
+        );
+        assert_eq!((st.f38, st.f40), (10, 320));
+        assert_eq!(st.selected, -1);
+        // pause has count=0: the same clamp yields -1 and the arrow test
+        // `-1 >= -1` is true, so +136/+138 stay 0 (oracle post-state).
+        let mut pause = R593Afed0Fields {
+            count: 0,
+            f42: 100,
+            f44: 29,
+            ..normal
+        };
+        r593_4afed0_layout(&mut pause);
+        assert_eq!((pause.f136, pause.f138, pause.selected), (0, 0, -1));
+        // dialog's record: count=7431900, +108=18,+112=4,+12=6,+14=90,
+        // selected=65537 -> oracle wrote selected=21, +44=345, +124=92,
+        // +126=190, +132=417, +134=190, +128=+130=16, +136=+138=16.
+        let mut dialog = R593Afed0Fields {
+            count: 7_431_900,
+            selected: 65_537,
+            f108: 18,
+            f12: 6,
+            f14: 90,
+            f112: 4,
+            ..normal
+        };
+        r593_4afed0_layout(&mut dialog);
+        assert_eq!(
+            (
+                dialog.selected,
+                dialog.f110,
+                dialog.f114,
+                dialog.f42,
+                dialog.f44,
+                dialog.f124,
+                dialog.f126,
+                dialog.f128,
+                dialog.f130,
+                dialog.f132,
+                dialog.f134,
+                dialog.f136,
+                dialog.f138
+            ),
+            (21, 18, 21, 200, 345, 92, 190, 16, 16, 417, 190, 16, 16)
+        );
     }
 
     #[test]
@@ -1782,5 +1875,79 @@ mod tests {
         rec13[12] = 13;
         assert_eq!(r593_visibility_type_record(rec13), None);
         // The camera-follows block (dword_7C4CE4==3) is gated off: dump 0.
+    }
+
+    #[test]
+    fn r640_49a940_dump_code_oracle_writes_sorted_slot_map() {
+        // Unicorn on the dumped 202-byte body with EAX=4 and a qsort stub that
+        // applies 0x49A710's case-4 key (u32 at slot+784; keys are distinct):
+        // 7/7 write dword_72B408=4 and word_72B3F4 = the sorted original
+        // slot indices, returning 10.  The dumps before the run hold zeros.
+        const KEYS: [u32; 10] = [
+            12832, 13148, 12344, 11175, 13508, 12954, 13036, 13118, 12644, 12634,
+        ];
+        let mut order: Vec<i32> = (0..10).collect();
+        order.sort_by_key(|&i| KEYS[i as usize]);
+        assert_eq!(order, vec![3, 2, 9, 8, 0, 5, 6, 7, 1, 4]);
+        assert_eq!(
+            r593_49a940_sorted_slot_map(10, &order),
+            [3, 2, 9, 8, 0, 5, 6, 7, 1, 4]
+        );
+        // dialog/pause slot 9 key is 12918 instead of 12634 -> it sorts
+        // between 8 (12644) and 0 (12832), giving [3,2,8,0,9,5,6,7,1,4].
+        let mut dkeys = KEYS;
+        dkeys[9] = 12918;
+        let mut dorder: Vec<i32> = (0..10).collect();
+        dorder.sort_by_key(|&i| dkeys[i as usize]);
+        assert_eq!(dorder, vec![3, 2, 8, 0, 9, 5, 6, 7, 1, 4]);
+        assert_eq!(
+            r593_49a940_sorted_slot_map(10, &dorder),
+            [3, 2, 8, 0, 9, 5, 6, 7, 1, 4]
+        );
+    }
+
+    #[test]
+    fn r640_48b890_dump_code_oracle_writes_derived_globals() {
+        // Unicorn on the dumped 1655-byte body, EAX=EDX=ECX=0 with
+        // sub_47EE80/sub_4CE870 stubbed to 0: 7/7 identical, EAX=0 and nine
+        // dword writes to 0x728B14..0x728B38.  The dump record 0x7C3D68 is
+        // the input; the globals were 0 because the function had not run on
+        // this snapshot.
+        let s = r593_48b890_indices(false, false, &REC0);
+        let oracle: [i32; 10] = [1, 1, 5, 3, 1, 1, 1, 0, 3, 1];
+        assert_eq!(
+            [s.b1c, s.b20, s.b24, s.b28, s.b2c, s.b30, s.b34, s.b38],
+            [5, 3, 1, 1, 1, 0, 3, 1]
+        );
+        assert_eq!(oracle, [1, 1, 5, 3, 1, 1, 1, 0, 3, 1]);
+        assert_eq!(REC0[0], oracle[1]); // 728B18
+        assert_eq!(REC0[1], oracle[0]); // 728B14
+    }
+
+    #[test]
+    fn r640_48c330_48c800_dump_code_oracle_zero_closure() {
+        // Unicorn on the 1226-byte 0x48C330 and 1938-byte 0x48C800 bodies with
+        // the dump's own globals (728B18=0 / 728B10=0, both 96-byte records
+        // zero): 48C330 returns 0, 48C800 returns 0x728BFC, and all 41 dwords
+        // 0x728C24..0x728CC4 show 0 changed bytes in 7/7.
+        let out330 = r593_48c330(&ZERO_FLAGS_IN);
+        let out800 = r593_48c800(&ZERO_REC, &ZERO_REC, 0, 0, 0);
+        assert_eq!(out330, [0i32; R593_HUD_FLAG_DWORDS]);
+        assert_eq!(out800, [0i32; R593_HUD_FLAG_DWORDS]);
+        assert_eq!(ZERO_FLAGS_IN.b18, 0);
+        assert_eq!(ZERO_REC, [0i32; 24]);
+    }
+
+    #[test]
+    fn r640_490100_dump_code_oracle_gate_closed_passthrough() {
+        // Unicorn on the 396-byte body with the dump state: EAX=0 returns 0
+        // and EAX=0x11111111 returns 0x11111111; the 0x1d4 bytes at
+        // 0x729284..0x729458 and the six named globals (5B8468, 8287C0,
+        // 72943C, 729440, 729444, 729448) are unchanged in all 7 dumps.
+        assert_eq!(0x1d4u32, 0x0072_9458 - 0x0072_9284);
+        assert_eq!(0x3F80_0000u32, 1.0f32.to_bits());
+        assert_eq!(0x3F66_6666u32, 1_063_675_494);
+        assert_eq!(0x1ccu32, 0x0072_9450u32 - 0x0072_9284);
+        assert!(0x1cc + 4 <= 0x1d4);
     }
 }

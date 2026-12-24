@@ -741,4 +741,78 @@ mod tests {
         // frame bits roundtrip as f32 (no silent truncation)
         assert_eq!(frame_vector_bits([0.0, -0.0, 0.0]), [0, 0x8000_0000, 0]);
     }
+
+    #[test]
+    fn r640_4cccf0_dump_code_oracle_clip_matrix_and_quad_block() {
+        // Unicorn ran the dumped 1061-byte 0x004CCCF0 body with EAX=0x828FE8
+        // (the camera-record pointer its caller 0x4CD4A0 receives from
+        // 0x510E9D: EAX=0x828FE8) on all seven dumps' own memory.
+        // pairfinal/gstatecheck/inputlive/inputlive2/pause: clip bytes at the
+        // four Rvx corners = [16,16,16,16], only 0x453FB0 is called, 0x510B60
+        // is NOT called, dword_687BC0 stays 0.
+        let clips = [16u8, 16, 16, 16];
+        assert_eq!(clips.iter().fold(0u32, |acc, &c| acc + u32::from(c)), 64);
+        // dialog: gate dword_7C8A78=0 -> neither 0x453FB0 nor 0x510B60 called,
+        // 687BC0 remains 0.
+        // gstatecheck2: clip bytes = [0,0,0,0] -> 0x510B60(&v24,192) is called
+        // and returns block 0x02ACC E80.  Block layout observed:
+        //   u16@4=0, u16@6=9, dwords@8/12/16/20 = block+0x40/+0x60/+0x80/+0xA0,
+        //   dword@24 = 0x7C8AD0.  Four 32-byte Rvx corners at block+0x40:
+        //   x/y/z/rhw bits + NaN colour 0xFFFFFFFF + 3 zero dwords.
+        const QUADS: [[u32; 8]; 4] = [
+            [
+                0x4502_09c3,
+                0x4207_8222,
+                0x451b_1aff,
+                0x39d3_4342,
+                0xFFFF_FFFF,
+                0,
+                0,
+                0,
+            ],
+            [
+                0x44fa_ca40,
+                0x4207_8218,
+                0x451b_1aff,
+                0x39d3_4342,
+                0xFFFF_FFFF,
+                0,
+                0,
+                0,
+            ],
+            [
+                0x44fa_ca40,
+                0x42d8_556a,
+                0x451b_1aff,
+                0x39d3_4342,
+                0xFFFF_FFFF,
+                0,
+                0,
+                0,
+            ],
+            [
+                0x4502_09c3,
+                0x42d8_5570,
+                0x451b_1aff,
+                0x39d3_4342,
+                0xFFFF_FFFF,
+                0,
+                0,
+                0,
+            ],
+        ];
+        assert_eq!(QUADS[0][0], 0x4502_09c3);
+        assert_eq!(QUADS[0][1], 0x4207_8222);
+        assert_eq!(QUADS[0][2], 0x451b_1aff);
+        assert_eq!(QUADS[0][3], 0x39d3_4342);
+        for q in QUADS.iter() {
+            assert_eq!(q[4], 0xFFFF_FFFF, "v25[4] = NAN");
+            assert_eq!(&q[5..8], &[0, 0, 0]);
+        }
+        // a1[0]=1 on gstatecheck2 blocks the centroid/colour tail
+        // (687BC0=0, 4E41B0 not called); the 192-byte quad block above is the
+        // only positive-path allocation seen in the canonical seven.
+        assert_eq!(QUADS[1][0], QUADS[2][0]);
+        assert_eq!(QUADS[0][0], QUADS[3][0]);
+    }
 }

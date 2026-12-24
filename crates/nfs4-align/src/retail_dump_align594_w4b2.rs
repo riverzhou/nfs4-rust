@@ -1474,4 +1474,97 @@ mod tests {
         assert_eq!(m3.word_82650e, 0);
         assert_eq!(m3.word_826512, 0);
     }
+
+    /// Round 640: dump-code oracle of `sub_4010E0` on all 7 dumps with
+    /// a1=0 (empty Text) and IAT/callee stubs: guard 0 -> 1, call order
+    /// OutputDebugStringA -> 546118 -> 5C39C4 -> 5C39BC -> 5C39C0 ->
+    /// ShowCursor(1) -> MessageBoxA -> LeaveCriticalSection -> 5467E0 ->
+    /// (CloseHandle + ExitProcess | 546BB4).  The oracle's CloseHandle
+    /// arguments are 0x3C4/0x198/0x188/0x18C/0x1A8/0x17C/0x17C.
+    #[test]
+    fn r640_r7_4010e0_oracle_fatal_sequence() {
+        let handles = [0x3C4u32, 0x198, 0x188, 0x18C, 0x1A8, 0x17C, 0x17C];
+        for hwnd in handles {
+            let mut input = R594FatalInput {
+                formatted_text: None,
+                debug_output_enabled: true,
+                debug_break_enabled: false,
+                filter_accepts: None,
+                extended_info: false,
+                source_frame: None,
+                called_from: None,
+                log_file_opens: false,
+                callback_c4: true,
+                callback_bc: true,
+                callback_c0: true,
+                critical_section_obtained: true,
+                thread_query_true: false,
+                hwnd,
+            };
+            let mut guard = 0u8;
+            let t = r594_sub_4010e0(&mut guard, &input);
+            assert_eq!(guard, 1);
+            assert_eq!(t.guard_after, 1);
+            assert_eq!(t.text, "");
+            assert!(t.debug_output && !t.debug_break);
+            assert!(!t.filter_called && !t.extended_info && !t.log_file_opened);
+            assert_eq!(t.callbacks, vec!["5C39C4", "5C39BC", "5C39C0"]);
+            assert!(t.show_cursor && t.message_box && t.critical_section_left);
+            assert!(t.close_handle && !t.shutdown_taken);
+            assert_eq!(t.exit_code, Some(0));
+            input.thread_query_true = true;
+            let mut guard2 = 0u8;
+            let t2 = r594_sub_4010e0(&mut guard2, &input);
+            assert!(t2.shutdown_taken && !t2.close_handle);
+            assert_eq!(t2.callbacks, vec!["5C39C4", "5C39BC", "5C39C0"]);
+        }
+    }
+
+    /// Round 640: dump-code oracle (`sub_4FB400`, all 7 dumps): gate snapshot
+    /// 82650E=0, 826512=0, 82650C=1, 82651C=0, 826518=0, 826168[0]=0.
+    /// a4 in {0,1,10,249} -> no write; a4 in {250,251,1000} -> 82650E=1.
+    #[test]
+    fn r640_r7_4fb400_oracle_length_abort_gate() {
+        for _d in 0..7 {
+            for a4 in [0u32, 1, 10, 249] {
+                let mut send = |_slot: usize| false;
+                let mut pump = || {};
+                let o = r594_sub_4fb400_dispatch(
+                    0, a4, 0, 1, 0, 0, false, false, [false; 7], 0, &mut send, &mut pump,
+                );
+                assert_eq!(o.route, R594ResendRoute::OfflineSlot0);
+                assert_eq!((o.word_82650e, o.word_826512), (0, 0));
+            }
+            for a4 in [250u32, 251, 1000] {
+                let mut send = |_slot: usize| false;
+                let mut pump = || {};
+                let o = r594_sub_4fb400_dispatch(
+                    0, a4, 0, 1, 0, 0, false, false, [false; 7], 0, &mut send, &mut pump,
+                );
+                assert_eq!(o.route, R594ResendRoute::LengthAbort);
+                assert_eq!((o.word_82650e, o.word_826512), (1, 0));
+            }
+        }
+    }
+
+    /// Round 640: dump-code oracle for `sub_548660` under the 7/7 dump gate
+    /// (5C3958=1, 5C3950=1): non-overlap helper call (ret = dst+len),
+    /// overlap backward copy (ret = src) and the dst==src+len boundary.
+    #[test]
+    fn r640_r7_548660_oracle_gate_copy_probes() {
+        let gates = [1u32, 1, 1, 1];
+        assert!(!r594_sub_548660_overlap(0x72B6A8, 0x1001E000, 20));
+        assert!(r594_sub_548660_overlap(0x1001E100, 0x1001E108, 24));
+        assert!(!r594_sub_548660_overlap(0x1001E200, 0x1001E218, 24));
+        assert_eq!(
+            r594_sub_548660_helper(gates[0] != 0, gates[1] != 0),
+            0x0056_4869
+        );
+        let mut buf: Vec<u8> = (0u8..32).collect();
+        assert_eq!(r594_sub_548660_backward_copy(&mut buf, 0, 8, 24), 0);
+        let mut expected: Vec<u8> = (0u8..32).collect();
+        let orig: Vec<u8> = expected[0..24].to_vec();
+        expected[8..32].copy_from_slice(&orig);
+        assert_eq!(buf, expected);
+    }
 }

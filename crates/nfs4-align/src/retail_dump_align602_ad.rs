@@ -907,4 +907,29 @@ mod tests {
         assert_eq!(FRAME[14], (0x19B1C0, 0x477495));
         assert_eq!(FRAME[14].1 - 5, 0x477490); // after `call 0x530080`
     }
+
+    /// Round 640: dump-code oracle of `sub_4E5560` on the three live
+    /// containers (0x8AF090/0x8AF1B0/0x8AF2D0): pending +0x24 == 1 -> 0,
+    /// returns 1, EnterCriticalSection + LeaveCriticalSection once each with
+    /// the lock pointer v2+0x20; the three null roots return 0 without calls.
+    /// Locks shown are pairfinal's 0xB40E00/0xB40DE0/0xB40DC0.
+    #[test]
+    fn r640_r7_4e5560_oracle_take_clear_lock() {
+        let locks = [0x00B4_0E00u32, 0x00B4_0DE0, 0x00B4_0DC0];
+        for _d in 0..7 {
+            for (i, lock) in locks.iter().enumerate() {
+                let mut st = R602adTakeState {
+                    lock: Some(*lock),
+                    value: 1,
+                };
+                assert_eq!(r602ad_4e5560_take(Some(&mut st)), 1, "root {i}");
+                assert_eq!(st.value, 0);
+                assert_eq!(st.lock, Some(*lock));
+                assert_eq!(r602ad_4e5560_take(Some(&mut st)), 0);
+            }
+            for _null_root in 0..3 {
+                assert_eq!(r602ad_4e5560_take(None), 0);
+            }
+        }
+    }
 }

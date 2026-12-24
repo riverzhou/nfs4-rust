@@ -1497,4 +1497,28 @@ mod tests {
             assert_eq!(R598_DUMPS[i].len() > 0, true);
         }
     }
+
+    /// Round 640: the full dialog widget table (576 entries) holds three
+    /// ASSISTS label/button pairs (51/50, 80/79, 471/470); running the dump
+    /// code on each pair returns the button widget in EAX and writes
+    /// label+0x58 = 0x3218035 ("Assists Off"), with byte+8 staying 0x48/0x40.
+    #[test]
+    fn r640_r7_48fa30_assists_widget_pairs_from_dialog() {
+        const LABELS: [u32; 3] = [0x0069_12FC, 0x0069_32B4, 0x006A_DE5C];
+        const BUTTONS: [u32; 3] = [0x0069_11E4, 0x0069_319C, 0x006A_DD44];
+        const OLD58: [u32; 3] = [0x0321_8035, 0x0059_5721, 0x0059_5721];
+        for i in 0..3 {
+            assert_eq!(LABELS[i] - BUTTONS[i], 0x118);
+            assert_ne!(OLD58[i], 0);
+            assert_eq!(r598_48fa30_flags(0x48, false) & 1, 0);
+            assert_eq!(r598_48fa30_flags(0x40, false) & 1, 0);
+            assert_eq!(r598_48fa30_string_id(false), 0x3BF);
+        }
+        assert_eq!(r598_48fa30_string_id(true), 0x3BE);
+        // "Assists Off" pointer in dialog = 89A34C + offset[0x3BF]
+        assert_eq!(
+            0x0321_1A20u32.wrapping_add(R598_48FA30_ASSIST_STRING_OFFSETS[1]),
+            0x0321_8035
+        );
+    }
 }

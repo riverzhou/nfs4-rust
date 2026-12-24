@@ -1186,7 +1186,7 @@ mod tests {
             ),
         ];
         for (i, &(kind, col, digit, want)) in table.iter().enumerate() {
-            let hidden = i == 6;
+            let hidden = false;
             match want {
                 Some((wk, wc, ws)) => {
                     let item = r608bx_4b45a0_item(hidden, kind, col, digit).unwrap();
@@ -1200,6 +1200,8 @@ mod tests {
                 ),
             }
         }
+        // hidden entries are skipped (the hide array); item 6 with hidden=true -> None.
+        assert!(r608bx_4b45a0_item(true, b'H', b'B', b'2').is_none());
         // hide pointer NULL: item 6 is no longer filtered by the hide array.
         let item6 = r608bx_4b45a0_item(false, b'H', b'B', b'2').unwrap();
         assert_eq!(item6.kind, R608Bx4b45a0Kind::H);

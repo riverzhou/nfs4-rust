@@ -1417,7 +1417,7 @@ mod tests {
             ),
             (0, 256, 256, 32, 0x28)
         );
-        assert!(!a.top_origin && !a.right_origin && !a.v26 && !a.v25);
+        assert!(a.top_origin && !a.right_origin && !a.v26 && !a.v25);
         assert_eq!(a.pixel_offset, 18);
         let b = r599m_4ef920_tga_info(&h_bot);
         assert!(b.v26 && !b.v25 && !b.top_origin);

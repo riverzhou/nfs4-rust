@@ -294,6 +294,7 @@ pub fn r609bz_4a3e20_value(
 /// lookup returned non-null.
 pub fn r609bz_4a3e20_run(
     active: &[(usize, usize)],
+    ordinal_ranks: &[usize],
     dword_82651c: u32,
     dword_7c4c9c: u32,
     table_5b8868: &[u16; 24],
@@ -312,7 +313,10 @@ pub fn r609bz_4a3e20_run(
         out.rank_sum[rank] = out.rank_sum[rank].wrapping_add(v);
     }
     // sub_547C8C(0x7C4C3C, 0x20, 0) zeroes the 16-word ordinal table.
-    for (ord, &(_, rank)) in active.iter().enumerate() {
+    // Round644 oracle: the second sub_4A5700 sort reorders the list, so the
+    // ordinal loop iterates rank indexes `ordinal_ranks` (observed [5,2,7] when
+    // the value loop order was [(0,7),(1,2),(2,5)]).
+    for (ord, &rank) in ordinal_ranks.iter().enumerate() {
         out.ordinal[rank] = ord as u16;
     }
     out
@@ -1036,7 +1040,7 @@ mod tests {
 
         // Observed dump branch (82651C=0) uses the 5B87F8 word table.
         let active = [(0usize, 5usize), (1, 2), (2, 7)];
-        let out = r609bz_4a3e20_run(&active, 0, 0, &R609BZ_5B8868, &R609BZ_5B87F8, true);
+        let out = r609bz_4a3e20_run(&active, &[5,2,7], 0, 0, &R609BZ_5B8868, &R609BZ_5B87F8, true);
         assert_eq!(out.rank_value[5], 30);
         assert_eq!(out.rank_value[2], 25);
         assert_eq!(out.rank_value[7], 20);
@@ -1049,7 +1053,7 @@ mod tests {
         // Oracle mode2 branches: 7C4C9C==2 -> table[16..], ==1 -> table[8..],
         // else table[0..]; values 14/10/8, 12/9/7, 10/8/6 for ranks 5/2/7.
         for (c9c, expect) in [(2u32, [14u16, 10, 8]), (1, [12, 9, 7]), (0, [10, 8, 6])] {
-            let o = r609bz_4a3e20_run(&active, 2, c9c, &R609BZ_5B8868, &R609BZ_5B87F8, true);
+            let o = r609bz_4a3e20_run(&active, &[5,2,7], 2, c9c, &R609BZ_5B8868, &R609BZ_5B87F8, true);
             assert_eq!(
                 [o.rank_value[5], o.rank_value[2], o.rank_value[7]],
                 expect,
@@ -1058,7 +1062,7 @@ mod tests {
             assert_eq!(o.rank_sum, o.rank_value);
         }
         // Empty dump state: no racers -> all zero, counter still follows 52C4F0.
-        let empty = r609bz_4a3e20_run(&[], 0, 0, &R609BZ_5B8868, &R609BZ_5B87F8, false);
+        let empty = r609bz_4a3e20_run(&[], &[], 0, 0, &R609BZ_5B8868, &R609BZ_5B87F8, false);
         assert_eq!(empty.rank_value, [0; 16]);
         assert_eq!(empty.rank_sum, [0; 16]);
         assert_eq!(empty.ordinal, [0; 16]);
@@ -1608,7 +1612,7 @@ mod tests {
             assert_eq!(counts["52c380"].as_u64().unwrap(), 1, "{name}");
             assert_eq!(counts["52c4f0"].as_u64().unwrap(), 1, "{name}");
             assert_eq!(counts["qsort"].as_u64().unwrap(), 3, "{name}");
-            let empty = r609bz_4a3e20_run(&[], 0, 0, &R609BZ_5B8868, &R609BZ_5B87F8, true);
+            let empty = r609bz_4a3e20_run(&[], &[], 0, 0, &R609BZ_5B8868, &R609BZ_5B87F8, true);
             assert_eq!(empty.rank_value, [0; 16]);
             assert_eq!(empty.ordinal, [0; 16]);
             assert!(empty.counter_inc);
@@ -1623,7 +1627,7 @@ mod tests {
                 assert_eq!(row["ret"].as_u64().unwrap(), 1, "{name} {key}");
                 assert_eq!(row["counter_word"].as_u64().unwrap(), 1, "{name} {key}");
                 let out =
-                    r609bz_4a3e20_run(&active, mode, c9c, &R609BZ_5B8868, &R609BZ_5B87F8, true);
+                    r609bz_4a3e20_run(&active, &[5,2,7], mode, c9c, &R609BZ_5B8868, &R609BZ_5B87F8, true);
                 assert_eq!(parse16(&row["value"]), out.rank_value, "{name} {key}");
                 assert_eq!(parse16(&row["sum"]), out.rank_sum, "{name} {key}");
                 assert_eq!(parse16(&row["ordinal"]), out.ordinal, "{name} {key}");

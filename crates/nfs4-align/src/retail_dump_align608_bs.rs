@@ -2186,7 +2186,7 @@ pub const R644_553340_STYLE_B: R644553Style = R644553Style {
     f72: 0,
     table_count76: 0,
     table_ptr80: 0,
-    slot16: [0xff34_f9d5; 4],
+    slot16: [0xffc0_c0c0; 4],
     clip208: 0.0,
     clip212: 3840.0,
     clip216: 0.0,

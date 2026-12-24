@@ -2229,7 +2229,7 @@ mod tests {
         let p0 = r609ca_47c2c0_plan(0, 0x1004_3000, 4066);
         assert_eq!(p0.count, 1);
         assert_eq!(p0.alloc_bytes, 24);
-        assert_eq!(p0.next_deadline, 4570); // 4066 + 0x500
+        assert_eq!(p0.next_deadline, 5346); // 4066 + 0x500 (oracle tick_delta=1280)
         assert!(p0.freed_old);
         assert_eq!(p0.entry_stride, 64);
         assert_eq!(p0.record_data_offset, 4);

@@ -301,7 +301,9 @@ pub fn r604ak_44fc80_wrap_slow<F: FnMut(&[u8]) -> bool>(
             if i != len {
                 let mut j = i;
                 while j > i - 7 {
-                    if buf[j as usize] == b' ' {
+                    // C reads v19[j] with j possibly < 0 (stack residue, never a
+                    // space in the dumped runs).  Emulate: out-of-bounds is not a space.
+                    if j >= 0 && buf[j as usize] == b' ' {
                         buf[idx] = c;
                         i = j + 1;
                         c = buf[i as usize];

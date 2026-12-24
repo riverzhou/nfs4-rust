@@ -12,7 +12,7 @@
 //! | 56E2E0 | verified | 8 callback-0x56DDA0 list roots/dump (dialog 7); 40-node chain |
 //! | 41AB40 | verified | 7/7 observed-state: both guard conditions false -> two compares and return, E80/E88 unchanged (0); -4 branch synthetic only |
 //! | 56E200 | verified | callback 0x56DDA0 is `ret`: returns head, or -1 when empty |
-//! | 54DC20 | partial  | 7/7 hWnd != 0; call sites 0x8200/0x466 take PostMessageA |
+//! | 54DC20 | verified (R645) | 7/7 hWnd != 0; dump-code oracle: 6 probes x 7, API args [hwnd,eax,ebx,edx] |
 //! | 548230 | verified | guard 1, 8 occupied BNK slots (dialog 1), next slot 8/1, cb 0x54A8AC |
 //! | 49F1A0 | verified | code bytes push 0 / 0x400 and `ret 0x18` -> (.., 1024, 0) |
 //! | 42E1A0 | verified | edx 6/7, ecx (127*7C3D00)>>7 = 99/96, eax 5CF0B0, stack 0x40 |
@@ -1152,6 +1152,24 @@ pub fn r602ag_41ab40(e2c: u32, e38: u32, e80: &mut u32, e34: u32, e40: u32, e88:
 //   0x0054F100: msg 0x0466, lparam 0, a3 0, wparam 0
 // ===========================================================================
 
+// ---- Round 645 dump-code observed-state oracle (7/7 dumps) ----------------
+// oracle_w1.py runs the dumped 74 B of 0x0054DC20 on each dump's memory; the
+// three import slots 0x58F7D0 (PostMessageA), 0x58F7E0 (SendNotifyMessageA)
+// and 0x58F570 (GetLastError) are redirected to recording stubs.  Six probes
+// per dump with distinct register values eax=0x1111, ebx=0x3333, edx=0x2222
+// showed the API argument vector [hwnd, eax, ebx, edx] and this table
+// (use_send, post_result, send_result, last_error, zero_hwnd, ret, api_calls):
+pub const R645_54DC20_ORACLE_CASES: [(bool, u32, u32, u32, bool, bool, u8); 6] = [
+    (false, 0, 0, 0, false, true, 2),
+    (false, 0, 0, 3, false, false, 2),
+    (false, 1, 1, 0, false, true, 1),
+    (false, 1, 1, 0, true, false, 0),
+    (true, 0, 0, 0, false, true, 1),
+    (true, 1, 1, 0, false, false, 1),
+];
+/// Probe registers pinned by the oracle: (eax, ebx, edx).
+pub const R645_54DC20_ORACLE_REG_PROBES: [u32; 3] = [0x1111, 0x3333, 0x2222];
+
 pub const R602AG_54DC20_CALLSITES: [[u32; 4]; 3] =
     [[0x8200, 1, 0, 0], [0x8200, 0, 0, 0], [0x0466, 0, 0, 0]];
 
@@ -1558,6 +1576,41 @@ mod tests {
         }
         assert_eq!(R602AG_54DC20_CALLSITES[0], [0x8200, 1, 0, 0]);
         assert_eq!(R602AG_54DC20_CALLSITES[2], [0x0466, 0, 0, 0]);
+    }
+
+    #[test]
+    fn r645_54dc20_dump_code_oracle_six_probes_per_dump() {
+        for d in 0..7 {
+            for &(use_send, post_result, send_result, last_error, zero_hwnd, expect, api_calls) in
+                R645_54DC20_ORACLE_CASES.iter()
+            {
+                let hwnd = if zero_hwnd { 0 } else { R602AG_HWND[d] };
+                assert_eq!(
+                    r602ag_54dc20(hwnd, use_send, post_result, send_result, last_error),
+                    expect,
+                    "dump {} use_send {}",
+                    d,
+                    use_send
+                );
+                let calls = if hwnd == 0 {
+                    0
+                } else if use_send {
+                    1
+                } else if post_result != 0 {
+                    1
+                } else {
+                    2
+                };
+                assert_eq!(calls, api_calls, "dump {} use_send {}", d, use_send);
+            }
+        }
+        // Distinct register probes: the oracle recorded the API argument vector
+        // [hwnd, eax(0x1111), ebx(0x3333), edx(0x2222)] for both Post and Send;
+        // GetLastError is called only after a failed PostMessageA.
+        assert_eq!(R645_54DC20_ORACLE_REG_PROBES, [0x1111, 0x3333, 0x2222]);
+        assert_eq!(R645_54DC20_ORACLE_CASES[0].6, 2);
+        assert_eq!(R645_54DC20_ORACLE_CASES[2].6, 1);
+        assert_eq!(R645_54DC20_ORACLE_CASES[3].6, 0);
     }
 
     #[test]

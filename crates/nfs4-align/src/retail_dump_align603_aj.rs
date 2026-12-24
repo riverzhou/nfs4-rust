@@ -13,10 +13,10 @@
 //! | 53E520 | verified | 7/7 dump dword_8B11E8[0..288] = 4265+i (24x12 handles); two 12x12 tile passes reproduce the grid |
 //! | 549400 | verified | 7/7 dump CPUID decode globals: family=6 model=7 stepping=1, "GenuineIntel", feature gates 1, tier count 5 |
 //! | 51B210 | partial | 7/7 selector/gate globals all zero (7C4BEC=0, 68C804=0, 826518=0, 5C3998=0, 853AF0/853AF4=0) -> network-connect UI never ran; status ids 0x216/0x215 ("Connecting..."/"Press escape to cancel") from disasm + message table |
-//! | 44F530 | partial | 7/7 82651C=0, 67616C=0, 7C4B30="River"; no post-call name/mode state in any dump |
+//! | 44F530 | verified (R645) | 7/7 82651C=0; dump-code oracle 15 probes x 7: slot0/1/2 dispatch, mask, queue |
 //! | 550E30 | partial | 7/7 *0x9ED650=0 (object vtable pointer null) -> function cannot be called in any captured state |
 //! | 43B500 | verified (observed-state, R641) | 6/7 early return (mask 1, w49=0); dialog zero pose executes all 10 loop iterations (10x 439FE0 status 2, reject path) + sub_43AEA0 tail (11 calls), *a2 stays a3..a5, EAX=0 |
-//! | 476730 | partial | 7/7 dword_68AB0C=0 and 68ABE0..68BE08 all zero -> empty category-5 list only |
+//! | 476730 | verified (R645) | 7/7 dword_68AB0C=0 empty list; dump-code oracle 8 probes x 7 (list writers) |
 //!
 //! These are pure, unwired dump-alignment functions; they do not change engine behaviour.
 
@@ -746,6 +746,62 @@ pub const R603AJ_44F530_NAME_7C4B30_16: [u8; 16] = [
     0x52, 0x69, 0x76, 0x65, 0x72, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00,
 ];
 
+// ---- Round 645 dump-code observed-state oracle (7/7 dumps) -----------------
+// oracle_w1.py runs the dumped 534 B of 0x0044F530 on every dump's memory.
+// The scratch copy redirects 825FC4/825FCC/825FD4 to recording thunks, stubs
+// 4FB400 and 44FC80 (return 0x5151) and probes 15 scenarios: name "NAME"
+// (len1=5) or a 0x78-byte truncated name (len1=121), mode 82651C=0 (live) or
+// patched to 2, a3 record first dword 0 or 0x33334444, and mask entries
+// [0,3,7,-1,4] / zeros / [-1].  Identical in 7/7 dumps.
+// Inputs: (mode, slot, a3_first, len1).
+pub const R645_44F530_ORACLE_INPUTS: [(u32, u32, u32, u32); 15] = [
+    (2, 0, 0, 5),
+    (2, 1, 0, 5),
+    (2, 1, 0x3333_4444, 5),
+    (2, 2, 0, 5),
+    (2, 2, 0x3333_4444, 5),
+    (2, 3, 0, 5),
+    (0, 2, 0, 5),
+    (0, 1, 0, 5),
+    (0, 0, 0, 5),
+    (0, 3, 0, 5),
+    (0, 1, 0, 5),
+    (0, 1, 0, 5),
+    (2, 0, 0, 121),
+    (0, 0, 0, 121),
+    (0, 0xFFFF_FFFF, 0, 5),
+];
+pub const R645_44F530_ORACLE_ACTIONS: [&str; 15] = [
+    "S0", "", "S1 F", "", "S2 F", "F", "", "Q F", "Q F", "Q F", "Q F", "Q F", "S0", "Q F", "Q F",
+];
+pub const R645_44F530_ORACLE_RETS: [u32; 15] = [
+    0x1111,
+    0x1002_5200,
+    0x5151,
+    0x1002_5200,
+    0x5151,
+    0x5151,
+    0,
+    0x5151,
+    0x5151,
+    0x5151,
+    0x5151,
+    0x5151,
+    0x1111,
+    0x5151,
+    0x5151,
+];
+pub const R645_44F530_ORACLE_SET: [u8; 15] = [0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1];
+pub const R645_44F530_ORACLE_V22: [u32; 15] =
+    [0, 0, 1, 0, 2, 3, 0, 1, 0, 3, 1, 1, 0, 0, 0xFFFF_FFFF];
+pub const R645_44F530_ORACLE_MASK: [u8; 15] = [0, 0, 0, 0, 0, 0, 0, 0x89, 0, 0, 0x01, 0, 0, 0, 0];
+pub const R645_44F530_ORACLE_QUEUE_ECX: [u32; 15] = [0, 0, 0, 0, 0, 0, 0, 7, 4, 4, 0, 0, 0, 120, 4];
+/// bytes 8..19 of the 44FC80 argument (v23): copy_name11 of "River".
+pub const R645_44F530_ORACLE_V23: [u8; 11] = [82, 105, 118, 101, 114, 0, 0, 0, 0, 0, 0];
+/// bytes 19..30 of the same local (v24) for the "NAME" probes / 0x78 A probe.
+pub const R645_44F530_ORACLE_V24_NAME: [u8; 11] = [78, 65, 77, 69, 0, 0, 0, 0, 0, 0, 0];
+pub const R645_44F530_ORACLE_V24_TRUNC: [u8; 11] = [65; 11];
+
 // ===========================================================================
 // sub_44F530 @ 0x0044F530 -- save-slot name dispatcher / network mode
 // ===========================================================================
@@ -807,6 +863,88 @@ pub fn r603aj_44f530_slot1_mask(entries: &[u32]) -> u8 {
         i += 1;
     }
     mask
+}
+
+/// Branch-level model of sub_44F530 confirmed by Round 645 dump-code oracle.
+///
+/// `mode` is dword_82651C (2 = network), `slot` is EAX (a1), `a3` is the EBX
+/// record pointer, `a3_first` is its first dword (0 for an empty record),
+/// `len1` is strlen(name)+1 after the >0x77 truncation, `entries` are the
+/// dwords seen by the non-network slot-1 mask loop.  Actions are one letter:
+/// S0 = call [0x825FC4](name,len1), S1 = [0x825FCC](a3,name,len1),
+/// S2 = [0x825FD4](*a3,name,len1), Q = 4FB400(0,&v21,queue_ecx,0x8C),
+/// F = 44FC80(&v21).  v22 is the slot word stored at v21+4 and v21_mask is
+/// byte1 of v21 (0x0d is byte0).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct R603aj44f530Dispatch {
+    pub actions: Vec<&'static str>,
+    pub ret: u32,
+    pub set67616c: u32,
+    pub v22: u32,
+    pub v21_mask: u8,
+    pub queue_ecx: u32,
+}
+
+pub fn r603aj_44f530_dispatch(
+    mode: u32,
+    slot: u32,
+    a3: u32,
+    a3_first: u32,
+    len1: u32,
+    entries: &[u32],
+    slot0_ret: u32,
+    fmt_ret: u32,
+) -> R603aj44f530Dispatch {
+    let mut out = R603aj44f530Dispatch {
+        actions: Vec::new(),
+        ret: 0,
+        set67616c: 0,
+        v22: 0,
+        v21_mask: 0,
+        queue_ecx: 0,
+    };
+    if mode == 2 {
+        if slot == 0 {
+            out.actions.push("S0");
+            out.ret = slot0_ret;
+            return out;
+        }
+        if slot == 1 || slot == 2 {
+            if a3_first == 0 {
+                out.ret = a3;
+                return out;
+            }
+            out.actions.push(if slot == 1 { "S1" } else { "S2" });
+        }
+        out.actions.push("F");
+        out.ret = fmt_ret;
+        out.set67616c = 1;
+        out.v22 = slot;
+        return out;
+    }
+    if slot == 2 {
+        return out;
+    }
+    let mut mask = 0u8;
+    let mut last = 0u8;
+    if slot == 1 {
+        mask = r603aj_44f530_slot1_mask(entries);
+        for i in 0..11 {
+            let Some(&e) = entries.get(i) else { break };
+            if e == 0xFFFF_FFFF {
+                break;
+            }
+            last = e as u8;
+        }
+    }
+    out.queue_ecx = if slot == 1 { u32::from(last) } else { len1 - 1 };
+    out.actions.push("Q");
+    out.actions.push("F");
+    out.v21_mask = mask;
+    out.v22 = slot;
+    out.ret = fmt_ret;
+    out.set67616c = 1;
+    out
 }
 
 // ===========================================================================
@@ -994,6 +1132,53 @@ pub fn r603aj_476730_pick_indices(
     }
     out
 }
+
+// ---- Round 645 dump-code observed-state oracle (7/7 dumps) -----------------
+// oracle_w1.py runs the dumped 500 B of 0x00476730 on every dump's memory; the
+// only stubs are 450FC0 (writes the probe count to 0x68AB0C), 451120 (fills v10
+// with 0x5000+idx and the name "ITEMnn") and 4510C0 (accepts the names of j=1,3
+// and writes v12[1]=0x7000+j).  Eight probe scenarios, identical in 7/7 dumps:
+pub const R645_476730_ORACLE_SCENARIOS: [(u32, u32, &[u32]); 8] = [
+    (0x0, 0, &[]),
+    (0x1, 0, &[]),
+    (0x1, 3, &[]),
+    (0x2, 3, &[1, 3]),
+    (0x2, 3, &[]),
+    (0x2, 0, &[]),
+    (0x10, 0, &[]),
+    (0x3, 2, &[]),
+];
+pub const R645_476730_ORACLE_RETS: [u32; 8] = [0, 0, 3, 2, 0, 0, 16, 2];
+pub const R645_476730_ORACLE_IDS: [[u16; 4]; 8] = [
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [2482, 2483, 2484, 0],
+    [2482, 2483, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [2482, 2483, 0, 0],
+];
+pub const R645_476730_ORACLE_VALUES: [[i32; 4]; 8] = [
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0x5000, 0x5001, 0x5002, 0],
+    [0x7001, 0x7003, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0x5000, 0x5001, 0, 0],
+];
+pub const R645_476730_ORACLE_NAMES: [[&str; 4]; 8] = [
+    ["", "", "", ""],
+    ["", "", "", ""],
+    ["ITEM00", "ITEM01", "ITEM02", ""],
+    ["ITEM01", "ITEM03", "", ""],
+    ["", "", "", ""],
+    ["", "", "", ""],
+    ["", "", "", ""],
+    ["ITEM00", "ITEM01", "", ""],
+];
 
 #[cfg(test)]
 mod tests {
@@ -1204,6 +1389,57 @@ mod tests {
     }
 
     #[test]
+    fn r645_44f530_dump_code_oracle_dispatch_and_struct() {
+        // 7/7 dumps; only dword_82651C is patched 0 -> 2 for the network probes.
+        let entries_mask: [u32; 5] = [0, 3, 7, 0xFFFF_FFFF, 4];
+        let entries_zero = [0u32; 11];
+        let entries_minus1 = [0xFFFF_FFFFu32];
+        for (i, &(mode, slot, a3_first, len1)) in R645_44F530_ORACLE_INPUTS.iter().enumerate() {
+            let entries: &[u32] = match i {
+                7 => &entries_mask,
+                10 => &entries_zero,
+                11 => &entries_minus1,
+                _ => &[],
+            };
+            let o = r603aj_44f530_dispatch(
+                mode,
+                slot,
+                0x1002_5200,
+                a3_first,
+                len1,
+                entries,
+                0x1111,
+                0x5151,
+            );
+            assert_eq!(
+                o.actions.join(" "),
+                R645_44F530_ORACLE_ACTIONS[i],
+                "case {i}"
+            );
+            assert_eq!(o.ret, R645_44F530_ORACLE_RETS[i], "case {i}");
+            assert_eq!(
+                o.set67616c,
+                u32::from(R645_44F530_ORACLE_SET[i]),
+                "case {i}"
+            );
+            assert_eq!(o.v22, R645_44F530_ORACLE_V22[i], "case {i}");
+            assert_eq!(o.v21_mask, R645_44F530_ORACLE_MASK[i], "case {i}");
+            assert_eq!(o.queue_ecx, R645_44F530_ORACLE_QUEUE_ECX[i], "case {i}");
+        }
+        // 44FC80's argument local: byte0=0x0d, byte1=mask, +4 slot, +8 the
+        // 11-byte copy of 7C4B30, +19 the 11-byte name prefix.
+        assert_eq!(
+            r603aj_44f530_copy_name11(&R603AJ_44F530_NAME_7C4B30_16),
+            R645_44F530_ORACLE_V23
+        );
+        assert_eq!(&R645_44F530_ORACLE_V23[..6], b"River\0");
+        assert_eq!(R645_44F530_ORACLE_V24_NAME[..5], b"NAME\0"[..]);
+        assert_eq!(R645_44F530_ORACLE_V24_TRUNC, [b'A'; 11]);
+        assert_eq!(R645_44F530_ORACLE_INPUTS[12].3, 121);
+        assert!(R603AJ_44F530_NAME_7C4B30_16[..6] == b"River\0"[..]);
+    }
+
+    #[test]
     fn r603aj_550e30_uninitialized_object_state_and_descriptor_bits() {
         for d in 0..7 {
             assert_eq!(R603AJ_550E30_9ED650_PTR_BY_DUMP[d], 0);
@@ -1254,6 +1490,66 @@ mod tests {
             r603aj_43b500_blend([1.0, 2.0, 3.0], [4.0, 1.0, 2.0], 0.5),
             [2.5, 1.5, 2.5]
         );
+    }
+
+    #[test]
+    fn r645_476730_dump_code_oracle_list_builders() {
+        // 7/7 dumps, eight probe scenarios (see R645_476730_ORACLE_SCENARIOS).
+        for (si, &(mode, count, accepted)) in R645_476730_ORACLE_SCENARIOS.iter().enumerate() {
+            let picked = r603aj_476730_pick_indices(count, mode, |j| accepted.contains(&j));
+            assert_eq!(
+                picked.len() as u32,
+                R645_476730_ORACLE_IDS[si]
+                    .iter()
+                    .filter(|&&x| x != 0)
+                    .count() as u32,
+                "scenario {si}"
+            );
+            let mut rows = Vec::new();
+            for (k, &idx) in picked.iter().enumerate() {
+                // bit0 rows carry 451120's v10 = 0x5000+i (i == idx); the
+                // bit1 branch appends accepted j with 4510C0's v12[1]=0x7000+j.
+                let value = if mode & 1 != 0 {
+                    0x5000 + idx as i32
+                } else {
+                    0x7000 + idx as i32
+                };
+                let row = r603aj_476730_row(k as u32, value);
+                assert_eq!(
+                    row.id, R645_476730_ORACLE_IDS[si][k],
+                    "scenario {si} row {k}"
+                );
+                assert_eq!(
+                    row.value, R645_476730_ORACLE_VALUES[si][k],
+                    "scenario {si} row {k}"
+                );
+                assert_eq!(row.enabled, 1);
+                assert_eq!(row.color, R603AJ_476730_COLOR);
+                rows.push(row);
+            }
+            // terminator id 0 right after the appended rows; rest untouched
+            assert_eq!(R645_476730_ORACLE_IDS[si][rows.len()], 0, "scenario {si}");
+            for k in 0..rows.len() {
+                let name = match (mode & 1 != 0, picked[k]) {
+                    (true, i) => format!("ITEM{:02}", i),
+                    (false, j) => format!("ITEM{:02}", j),
+                };
+                assert_eq!(
+                    name.as_str(),
+                    R645_476730_ORACLE_NAMES[si][k],
+                    "scenario {si} row {k}"
+                );
+            }
+            let ret = if mode & 3 != 0 {
+                rows.len() as u32
+            } else {
+                mode
+            };
+            assert_eq!(ret, R645_476730_ORACLE_RETS[si], "scenario {si}");
+        }
+        // the 0x10 flag returns EAX unchanged and performed no 451120/4510C0 call
+        assert_eq!(R645_476730_ORACLE_RETS[6], 0x10);
+        assert_eq!(R645_476730_ORACLE_IDS[6], [0; 4]);
     }
 
     #[test]

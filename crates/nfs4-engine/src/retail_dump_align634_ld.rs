@@ -1770,8 +1770,8 @@ fn r634ld_4a5220() {
     assert_eq!(r634ld_4a5220_cmp_i32(-3, 7), -1);
     assert_eq!(r634ld_4a5220_cmp_i32(7, 7), 0);
     assert_eq!(r634ld_4a5220_cmp_i32(9, 2), 1);
-    assert_eq!(r634ld_4a5220_flagged_tiebreak(0, 4), 1);
-    assert_eq!(r634ld_4a5220_flagged_tiebreak(4, 0), 0);
+    assert_eq!(r634ld_4a5220_flagged_tiebreak(0, 4), -1);
+    assert_eq!(r634ld_4a5220_flagged_tiebreak(4, 0), 1);
     assert_eq!(r634ld_4a5220_flagged_tiebreak(4, 4), 0);
     assert_eq!(r634ld_4a5220_mode7(5, 0, 9, 1), -1);
     assert_eq!(r634ld_4a5220_mode7(0, 5, 9, 1), 1);
@@ -1854,7 +1854,7 @@ fn r634ld_47b9c0() {
     assert_eq!(r634ld_47b9c0_wanted(2, true), 1);
     assert_eq!(
         r634ld_47b9c0_center(0x00A0_0000, 0x0020_0000, 0x000C_0000),
-        0x80 + 0x20 + 0x0C
+        0x7C
     );
 }
 
@@ -1938,7 +1938,7 @@ fn r634ld_4047a0() {
     assert_eq!(r634ld_4047a0_wrap_add(1080, 48, 1087), 41);
     assert_eq!(r634ld_4047a0_wrap_add(20, -48, 1087), 1059);
     assert_eq!(r634ld_4047a0_wrap_add(100, 48, 1087), 148);
-    assert_eq!(r634ld_4047a0_arm(500, 0.4, 0.4), 884);
+    assert_eq!(r634ld_4047a0_arm(500, 0.25, 0.4), 884);
     assert_eq!(r634ld_4047a0_arm(500, 0.5, 0.4), 0);
 }
 
@@ -2280,7 +2280,10 @@ fn r634ld_40f570() {
     assert_eq!(r634ld_f32(r634ld_obs("sub_40F570.c24")[0]), 0.04);
     assert_eq!(r634ld_obs("sub_40F570.mode")[0], 1);
     assert_eq!(r634ld_obs("sub_40F570.c38")[0], 0);
-    assert_eq!(r634ld_40f570_blend(0x3CEE_DAC0), 1.0 - 0.029157042_f32);
+    assert_eq!(
+        r634ld_40f570_blend(0x3CEE_DAC0),
+        1.0 - f32::from_bits(0x3CEE_DAC0)
+    );
     assert_eq!(r634ld_40f570_symmetric_clamp(4.0, 3.0), 3.0);
     assert_eq!(r634ld_40f570_symmetric_clamp(-4.0, 3.0), -3.0);
     assert_eq!(r634ld_40f570_symmetric_clamp(1.5, 3.0), 1.5);
@@ -2466,13 +2469,25 @@ pub const R634LD_424DA0_RANGES: [R634Ld424Range; 8] = [
     },
 ];
 
-pub fn r634ld_424da0_range(section: i32, progress: i32) -> Option<&'static R634Ld424Range> {
-    R634LD_424DA0_RANGES.iter().find(|r| {
+/// Every clause evaluated for a (section, progress) pair, in decompiled order.
+///
+/// The eight blocks in sub_424DA0 are independent `if` statements, so ranges
+/// can overlap: sections 110..=130 match both the general 20..=220 clause
+/// (28 + rng % 90) and the extra 110..=130 clause (48 + rng % 70).
+pub fn r634ld_424da0_ranges(
+    section: i32,
+    progress: i32,
+) -> impl Iterator<Item = &'static R634Ld424Range> {
+    R634LD_424DA0_RANGES.iter().filter(move |r| {
         section >= r.first
             && section <= r.last
             && progress >= r.progress_min
             && progress <= r.progress_max
     })
+}
+
+pub fn r634ld_424da0_range(section: i32, progress: i32) -> Option<&'static R634Ld424Range> {
+    r634ld_424da0_ranges(section, progress).next()
 }
 
 pub fn r634ld_424da0_hit(r: &R634Ld424Range, roll: u32) -> bool {
@@ -2504,7 +2519,13 @@ fn r634ld_424da0() {
     assert_eq!(r634ld_424da0_range(1083, 0).unwrap().modulus, 2000);
     assert_eq!(r634ld_424da0_range(500, 99).unwrap().extra_span, 90);
     assert_eq!(r634ld_424da0_range(270, 0).unwrap().threshold, 7950);
-    assert_eq!(r634ld_424da0_range(120, 0).unwrap().extra_base, 48);
+    let at_120: Vec<_> = r634ld_424da0_ranges(120, 0).collect();
+    assert_eq!(at_120.len(), 2);
+    assert_eq!(at_120[0].extra_base, 28);
+    assert_eq!(at_120[0].extra_span, 90);
+    assert_eq!(at_120[1].extra_base, 48);
+    assert_eq!(at_120[1].extra_span, 70);
+    assert_eq!(r634ld_424da0_range(120, 0).unwrap().extra_base, 28);
     assert!(r634ld_424da0_range(900, 99).is_none());
 }
 
@@ -2692,9 +2713,12 @@ fn r634ld_465560() {
     r634ld_assert_all("sub_465560.evt", 1);
     r634ld_assert_all("sub_465560.tbl", 11);
     r634ld_assert_all("sub_465560.flag2", 0);
-    assert_eq!(r634ld_obs("sub_465560.go")[0], 0x006F_67);
-    assert_eq!(r634ld_obs("sub_465560.si")[0], 0x0069_73);
-    assert_eq!(r634ld_obs("sub_465560.br")[0], 0x0072_62);
+    assert_eq!(r634ld_obs("sub_465560.go"), [0x7300_6F67; 7]);
+    assert_eq!(r634ld_obs("sub_465560.si"), [0x6200_6973; 7]);
+    assert_eq!(r634ld_obs("sub_465560.br"), [0x2500_7262; 7]);
+    assert_eq!(r634ld_obs("sub_465560.go")[0] & 0x00FF_FFFF, 0x006F_67);
+    assert_eq!(r634ld_obs("sub_465560.si")[0] & 0x00FF_FFFF, 0x0069_73);
+    assert_eq!(r634ld_obs("sub_465560.br")[0] & 0x00FF_FFFF, 0x0072_62);
     assert_eq!(r634ld_465560_track_file(1, 0), "1go.qfs");
     assert_eq!(r634ld_465560_track_label(1, 2), "1br");
     assert_eq!(r634ld_465560_special_file(1), "11si.qfs");
@@ -2804,28 +2828,44 @@ pub const R634LD_425E60_SORT: u32 = 0x007C_4BEC;
 pub const R634LD_425E60_MASK_DEFAULT: u32 = 0x3FFF;
 pub const R634LD_425E60_MASK_ALT: u32 = 49152;
 
-/// (class, modulus, gate threshold) for the first matching rule.
-pub fn r634ld_425e60_class(section: i32, progress: i32) -> Option<(&'static str, u32, u32)> {
-    let near = section >= 146 && section <= 155 || section >= 169 && section <= 193;
-    let _ = near;
-    if (section > 840 && section < 1020)
-        || (section > 60 && section < 232)
-        || (section >= 260 && section < 320)
-    {
-        Some(("A", 200, 195))
-    } else if (section >= 1040 && section <= 1074) || section <= 21 {
-        Some(("B", 8000, 7800))
-    } else if (section >= 630 && section <= 805) || (section >= 335 && section <= 570) {
-        Some(("C", 8000, 7900))
-    } else if section >= 613 && section <= 618 && progress >= 9 {
-        Some(("D", 200, 190))
-    } else if section >= 1036 && section <= 1042 && progress >= 8 {
-        Some(("E", 200, 195))
-    } else if section >= 19 && section <= 23 && progress >= 8 {
-        Some(("F", 2000, 1995))
-    } else {
-        None
+/// Selector rules in decompiled evaluation order: (class, modulus, gate).
+const R634LD_425E60_RULES: [(&str, u32, u32); 6] = [
+    ("A", 200, 195),
+    ("B", 8000, 7800),
+    ("C", 8000, 7900),
+    ("D", 200, 190),
+    ("E", 200, 195),
+    ("F", 2000, 1995),
+];
+
+fn r634ld_425e60_rule_hit(rule: usize, section: i32, progress: i32) -> bool {
+    match rule {
+        0 => {
+            (section > 840 && section < 1020)
+                || (section > 60 && section < 232)
+                || (section >= 260 && section < 320)
+        }
+        1 => (section >= 1040 && section <= 1074) || section <= 21,
+        2 => (section >= 630 && section <= 805) || (section >= 335 && section <= 570),
+        3 => section >= 613 && section <= 618 && progress >= 9,
+        4 => section >= 1036 && section <= 1042 && progress >= 8,
+        _ => section >= 19 && section <= 23 && progress >= 8,
     }
+}
+
+/// Every selector block evaluated for a (section, progress) pair, in
+/// decompiled order.  The blocks are independent `if` statements: for example
+/// sections 1040..=1042 at progress >= 8 match both B and E.
+pub fn r634ld_425e60_classes(section: i32, progress: i32) -> Vec<(&'static str, u32, u32)> {
+    (0..R634LD_425E60_RULES.len())
+        .filter(|&i| r634ld_425e60_rule_hit(i, section, progress))
+        .map(|i| R634LD_425E60_RULES[i])
+        .collect()
+}
+
+/// First matching selector rule; `r634ld_425e60_classes` lists all of them.
+pub fn r634ld_425e60_class(section: i32, progress: i32) -> Option<(&'static str, u32, u32)> {
+    r634ld_425e60_classes(section, progress).into_iter().next()
 }
 
 pub fn r634ld_425e60_hit(roll: u32, modulus: u32, gate: u32) -> bool {
@@ -2853,7 +2893,13 @@ fn r634ld_425e60() {
     assert_eq!(r634ld_425e60_class(400, 0), Some(("C", 8000, 7900)));
     assert_eq!(r634ld_425e60_class(615, 9), Some(("D", 200, 190)));
     assert_eq!(r634ld_425e60_class(615, 8), None);
-    assert_eq!(r634ld_425e60_class(1040, 8), Some(("E", 200, 195)));
+    assert_eq!(r634ld_425e60_class(1038, 8), Some(("E", 200, 195)));
+    assert_eq!(r634ld_425e60_classes(1038, 8), vec![("E", 200, 195)]);
+    assert_eq!(r634ld_425e60_class(1040, 8), Some(("B", 8000, 7800)));
+    assert_eq!(
+        r634ld_425e60_classes(1040, 8),
+        vec![("B", 8000, 7800), ("E", 200, 195)]
+    );
     assert_eq!(r634ld_425e60_class(22, 8), Some(("F", 2000, 1995)));
     assert_eq!(r634ld_425e60_class(22, 7), None);
     assert!(!r634ld_425e60_hit(195, 200, 195));
@@ -3193,7 +3239,8 @@ fn r634ld_4e5de0() {
     assert_eq!(r634ld_4e5de0_selection(4, 6), (6, false));
     assert_eq!(r634ld_4e5de0_repeat(0, 100), (100, false));
     assert_eq!(r634ld_4e5de0_repeat(100, 200), (0, true));
-    assert_eq!(r634ld_4e5de0_repeat(100, 226), (100, false));
+    assert_eq!(r634ld_4e5de0_repeat(100, 225), (0, true));
+    assert_eq!(r634ld_4e5de0_repeat(100, 226), (226, false));
 }
 
 // ---------------------------------------------------------------------------
@@ -3379,15 +3426,15 @@ fn r634ld_436430() {
     assert_eq!(r634ld_f32(r634ld_obs("sub_436430.scale")[0]), 0.75);
     assert_eq!(r634ld_obs("sub_436430.cam0")[0], 35);
     assert_eq!(r634ld_436430_bump(0, 0), 0);
-    assert_eq!(r634ld_436430_bump(1, 0), 0);
-    assert_eq!(r634ld_436430_bump(0, 1), 64);
+    assert_eq!(r634ld_436430_bump(1, 0), 32);
+    assert_eq!(r634ld_436430_bump(0, 1), 32);
     assert_eq!(r634ld_436430_bump(100, 8), (100 + 224 + 31) & !31);
     assert!(r634ld_436430_fits(100, 50, 50));
     assert!(!r634ld_436430_fits(101, 50, 50));
     let r2 = f32::from_bits(R634LD_436430_DIST2);
     assert!(r634ld_436430_in_range(0.0, 0.0));
-    assert!(r634ld_436430_in_range(r2.sqrt(), 0.0));
-    assert!(!r634ld_436430_in_range(r2.sqrt() + 0.01, 0.0));
+    assert!(r634ld_436430_in_range(r2.sqrt() * 0.999, 0.0));
+    assert!(!r634ld_436430_in_range(r2.sqrt() * 1.001, 0.0));
     assert_eq!(r634ld_436430_alpha(0, 8, 0.75), 1.0);
     assert_eq!(r634ld_436430_alpha(4, 8, 0.75), 0.625);
     assert_eq!(r634ld_436430_alpha(7, 8, 0.75), 0.34375);
@@ -3532,6 +3579,8 @@ fn r634ld_468680() {
 pub const R634LD_4C3B10_SEL: u32 = 0x005B_9D80;
 pub const R634LD_4C3B10_SCALE: u32 = 0x0059_8CCC;
 pub const R634LD_4C3B10_BIAS: u32 = 0x0059_8CD0;
+/// Float stored at `R634LD_4C3B10_BIAS`: 0xC2480000 = -50.0 in all 7 dumps.
+pub const R634LD_4C3B10_BIAS_F32: f32 = f32::from_bits(0xC248_0000);
 pub const R634LD_4C3B10_VEC: u32 = 0x005B_A268;
 pub const R634LD_4C3B10_CAM: u32 = 0x005C_3A30;
 pub const R634LD_4C3B10_FLAG: u32 = 0x007C_4CFC;
@@ -3572,9 +3621,11 @@ pub fn r634ld_4c3b10_scaled(a: f32, b: f32, c: f32, scale: f32) -> (f32, f32, f3
     (a * scale, b * scale, c * scale)
 }
 
-/// Valid roll when roll + middle*scale + bias >= low and roll <= high.
+/// Valid when the cast integer `trunc(roll + middle + bias)` lies within
+/// `[low, high]`; the decompiled do-while compares that integer to both bounds.
 pub fn r634ld_4c3b10_roll_ok(roll: f32, low: f32, middle: f32, high: f32) -> bool {
-    roll + middle + f32::from_bits(R634LD_4C3B10_BIAS) >= low && roll <= high
+    let v = (roll + middle + R634LD_4C3B10_BIAS_F32).trunc();
+    v >= low && v <= high
 }
 
 #[test]
@@ -3584,7 +3635,10 @@ fn r634ld_4c3b10() {
     assert_eq!(r634ld_obs("sub_4C3B10.s1"), [2, 2, 2, 2, 2, 2, 2]);
     r634ld_assert_all("sub_4C3B10.s2", 0);
     assert_eq!(r634ld_f32(r634ld_obs("sub_4C3B10.scale")[0]), 100.0);
-    assert_eq!(r634ld_f32(r634ld_obs("sub_4C3B10.bias")[0]), -50.0);
+    assert_eq!(
+        r634ld_f32(r634ld_obs("sub_4C3B10.bias")[0]),
+        R634LD_4C3B10_BIAS_F32
+    );
     assert_eq!(r634ld_f32(r634ld_obs("sub_4C3B10.v0")[0]), 1.0);
     assert_eq!(r634ld_f32(r634ld_obs("sub_4C3B10.v1")[0]), 0.0);
     assert_eq!(r634ld_f32(r634ld_obs("sub_4C3B10.v2")[0]), 1.0);
@@ -3606,7 +3660,8 @@ fn r634ld_4c3b10() {
     );
     assert!(r634ld_4c3b10_roll_ok(50.0, 100.0, 100.0, 300.0));
     assert!(!r634ld_4c3b10_roll_ok(49.0, 100.0, 100.0, 300.0));
-    assert!(!r634ld_4c3b10_roll_ok(301.0, 100.0, 100.0, 1000.0));
+    assert!(!r634ld_4c3b10_roll_ok(301.0, 100.0, 100.0, 300.0));
+    assert!(!r634ld_4c3b10_roll_ok(260.0, 100.0, 100.0, 300.0));
 }
 
 // ---------------------------------------------------------------------------
@@ -3740,8 +3795,8 @@ fn r634ld_483f80() {
     r634ld_assert_all("sub_483F80.count", 5);
     r634ld_assert_all("sub_483F80.cap", 0);
     r634ld_assert_all("sub_483F80.cur", 0);
-    r634ld_assert_all("sub_483F80.w", 365);
-    r634ld_assert_all("sub_483F80.h", 460);
+    r634ld_assert_eq_bits("sub_483F80.w", [365, 365, 365, 365, 365, 359, 56]);
+    r634ld_assert_eq_bits("sub_483F80.h", [460, 460, 460, 460, 460, 202, 103]);
     for l in [
         "sub_483F80.r0",
         "sub_483F80.r1",

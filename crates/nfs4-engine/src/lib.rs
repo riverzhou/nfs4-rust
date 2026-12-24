@@ -934,6 +934,9 @@ struct Rival {
     /// `debug_model`'s translation is the mesh origin (includes the pivot).
     debug_centre: Option<glam::Vec3>,
     mesh: Mesh,
+    /// Round 663: FCE header shadow box `[half_width, height, half_length]`
+    /// (+0x4c/+0x50/+0x54) used by the slot-11 single-quad car shadows.
+    shadow_box: [f32; 3],
     /// Per-triangle FCE flags bit 2 (two-sided): flattened in batch order.
     /// Empty means "all false".  Round 312 facing cull evidence.
     two_sided: Vec<bool>,
@@ -1086,6 +1089,25 @@ struct RoadVisibleWindowDebug {
     vroad: Vec<nfs4_assets::frd::VRoad>,
     batch_no: usize,
     vertex_base: u32,
+    last_window: Option<(usize, usize)>,
+}
+
+/// Round 663: one slot1/slot7 road-marking batch with its full (all-quad)
+/// index list and vertex layout (`per_quad` vertices per road quad: slot1
+/// pushes two 4-vertex strips = 8, slot7 one = 4).
+struct MarkingWindowBatch {
+    batch_no: usize,
+    vertex_base: u32,
+    per_quad: usize,
+    full_indices: Vec<u32>,
+}
+
+/// Round 663: visible-window state for the procedural road markings.  Retail
+/// draws the lane strips of the road's 360 m node window plus the one extra
+/// quad at its end; re-evaluated after the final camera pose.
+struct MarkingVisibleWindowDebug {
+    vroad: Vec<nfs4_assets::frd::VRoad>,
+    batches: Vec<MarkingWindowBatch>,
     last_window: Option<(usize, usize)>,
 }
 
@@ -1246,6 +1268,7 @@ pub struct Engine {
     /// VRoad reference points, used to locate the camera's slice for TR.INI fog.
     vroad_pts: Vec<glam::Vec3>,
     road_visible_window_debug: Option<RoadVisibleWindowDebug>,
+    marking_visible_window_debug: Option<MarkingVisibleWindowDebug>,
     /// Round543 debug-only provenance for FRD global kind-1 horizon polygons
     /// plus the unfiltered indices of batches that contain them.
     global_horizon_polys_debug: Vec<nfs4_assets::track::GlobalHorizonPolyDebug>,
@@ -1460,6 +1483,7 @@ impl Engine {
             ghost_vroad: Vec::new(),
             vroad_pts: Vec::new(),
             road_visible_window_debug: None,
+            marking_visible_window_debug: None,
             global_horizon_polys_debug: Vec::new(),
             global_horizon_original_indices_debug: HashMap::new(),
             global_horizon_front_filter_debug: false,
@@ -3640,6 +3664,85 @@ impl Engine {
         }
     }
 
+    /// Round 663: procedural road marking visible window (slot1/slot7).
+    ///
+    /// Retail's lane strips cover the road node window W (the same 360 m
+    /// forward walk from the camera's road node that `visible_window` returns)
+    /// plus one further quad at its end: tick451's v4 marking geometry is
+    /// exactly `1065..=1086, 0..=59` (82 quads; quad 1065 is fully clipped).
+    /// At render time rebuild each marking batch from its full index list by
+    /// keeping only quads in that window.  Rollback:
+    /// `NFS4_MARKING_VISIBLE_WINDOW=0/false`.
+    fn debug_apply_marking_visible_window(&mut self) {
+        let camera = self.camera.position.to_array();
+        let updates: Vec<(usize, Vec<u32>)> = {
+            let Some(dbg) = self.marking_visible_window_debug.as_mut() else {
+                return;
+            };
+            let Some((start_node, _)) = dbg
+                .vroad
+                .iter()
+                .enumerate()
+                .map(|(i, v)| {
+                    let d = glam::Vec3::from_array(v.ref_pt) - self.camera.position;
+                    (i, d.length_squared())
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+            else {
+                return;
+            };
+            let road_window = crate::retail_road::visible_window(
+                &dbg.vroad,
+                start_node,
+                camera,
+                crate::retail_road::ZR01_DRAW_DISTANCE,
+            );
+            let n = dbg.vroad.len();
+            let mut selected = vec![false; n];
+            for &q in &road_window {
+                if q < n {
+                    selected[q] = true;
+                }
+                if q + 1 < n {
+                    selected[q + 1] = true;
+                }
+            }
+            let sig = (start_node, road_window.len());
+            if dbg.last_window != Some(sig) {
+                let first = road_window.first().copied().unwrap_or(0);
+                let last = road_window.last().copied().unwrap_or(0);
+                log::info!(
+                    "marking visible window: camera_nearest={start_node} road_quads={} range {first}..{last} -> {} quads",
+                    road_window.len(),
+                    selected.iter().filter(|x| **x).count()
+                );
+                dbg.last_window = Some(sig);
+            }
+            dbg.batches
+                .iter()
+                .map(|b| {
+                    let per = b.per_quad as u32;
+                    let vb = b.vertex_base;
+                    let indices = b
+                        .full_indices
+                        .iter()
+                        .copied()
+                        .filter(|&i| {
+                            let q = ((i - vb) / per) as usize;
+                            selected.get(q).copied().unwrap_or(false)
+                        })
+                        .collect();
+                    (b.batch_no, indices)
+                })
+                .collect()
+        };
+        for (batch_no, indices) in updates {
+            if let Some(batch) = self.scene.batches.get_mut(batch_no) {
+                batch.indices = indices;
+            }
+        }
+    }
+
     /// Default-on FRD global kind-1 horizon front-face filter (disable with
     /// `NFS4_GLOBAL_HORIZON_FRONT_FILTER=0/false` or `NFS4_HORIZON_FRONT_LEGACY=1`):
     /// cull a whole horizon polygon only when every retail-oriented effective
@@ -4149,6 +4252,7 @@ impl Engine {
             return Ok(false);
         }
         self.debug_apply_road_visible_window();
+        self.debug_apply_marking_visible_window();
         log::debug!("frame acquired");
         self.thrash.set_clear_color(self.clear_color);
         self.thrash.clear_window();
@@ -5217,7 +5321,41 @@ impl Engine {
             for batch in &self.scene.batches {
                 let mut idx = Vec::with_capacity(batch.indices.len());
                 let mut src = Vec::with_capacity(batch.indices.len() / 3);
+                // Round 663: retail's quad-list marking path drops a strip whose
+                // first triangle is screen-space back-facing.  The tick451 v4
+                // data proves it at q59: its centre quad (first triangle
+                // +7.09e-10) emits both triangles, while its right edge strip
+                // (first triangle -2.82e-9) is absent.  Drop the whole strip
+                // (both triangles) when the first triangle's signed area <= 0.
+                let mut skip_tri: Vec<bool> = Vec::new();
+                if batch.texture == retail_markings::EDGE_TEXTURE
+                    || batch.texture == retail_markings::CENTER_TEXTURE
+                {
+                    let ntri = batch.indices.len() / 3;
+                    skip_tri = vec![false; ntri];
+                    let mut g = 0usize;
+                    while g + 1 < ntri {
+                        let ia = batch.indices[g * 3] as usize;
+                        let ib = batch.indices[g * 3 + 1] as usize;
+                        let ic = batch.indices[g * 3 + 2] as usize;
+                        if ia < self.rvx.len() && ib < self.rvx.len() && ic < self.rvx.len() {
+                            let a = self.rvx[ia];
+                            let b = self.rvx[ib];
+                            let c = self.rvx[ic];
+                            let area = (b.x - a.x) * (c.y - a.y)
+                                - (c.x - a.x) * (b.y - a.y);
+                            if area <= 0.0 {
+                                skip_tri[g] = true;
+                                skip_tri[g + 1] = true;
+                            }
+                        }
+                        g += 2;
+                    }
+                }
                 for (tri_idx, tri) in batch.indices.as_chunks::<3>().0.iter().enumerate() {
+                    if skip_tri.get(tri_idx).copied().unwrap_or(false) {
+                        continue;
+                    }
                     if bypass_cpu_clip {
                         if let Some(&(d, aa, cc)) = raw_quad_first.get(&(tri[0],tri[1],tri[2])) {
                             let (a,b,c)=(self.rvx[tri[0] as usize],self.rvx[tri[1] as usize],self.rvx[tri[2] as usize]);
@@ -7507,6 +7645,41 @@ impl Engine {
                 });
             } else {
                 log::warn!("road visible window enabled but no tr:151 batch found");
+            }
+        }
+        // Round 663: HILLS procedural road-marking visible window (see
+        // debug_apply_marking_visible_window).  Default on for the verified
+        // HILLS pairfinal VRoad array only.
+        let marking_window_enabled = match std::env::var("NFS4_MARKING_VISIBLE_WINDOW").ok().as_deref() {
+            Some("0") => false,
+            Some(v) if v.eq_ignore_ascii_case("false") => false,
+            _ => crate::retail_road::is_hills_pairfinal_vroad(&assets.vroad),
+        };
+        if marking_window_enabled && std::env::var("NFS4_NO_MARKINGS").is_err() {
+            let mut batches = Vec::new();
+            for (bi, b) in self.scene.batches.iter().enumerate() {
+                let per_quad = if b.texture == retail_markings::EDGE_TEXTURE {
+                    8usize
+                } else if b.texture == retail_markings::CENTER_TEXTURE {
+                    4usize
+                } else {
+                    continue;
+                };
+                if let Some(&vb) = b.indices.first() {
+                    batches.push(MarkingWindowBatch {
+                        batch_no: bi,
+                        vertex_base: vb,
+                        per_quad,
+                        full_indices: b.indices.clone(),
+                    });
+                }
+            }
+            if !batches.is_empty() {
+                self.marking_visible_window_debug = Some(MarkingVisibleWindowDebug {
+                    vroad: assets.vroad.clone(),
+                    batches,
+                    last_window: None,
+                });
             }
         }
         // Round546: guarded horizon front-face filter is default-on.  Explicit
@@ -11679,6 +11852,7 @@ impl Engine {
                 rival_odl_flags,
                 rival_license_dummy,
                 rival_license_euro,
+                rival_shadow_box,
             ) = match nfs4_assets::car::load(data, rival_car_name) {
                 Ok(rcar) => {
                     for (page, image) in &rcar.textures {
@@ -11717,6 +11891,11 @@ impl Engine {
                             &rival_extra_parts,
                             &mut rival_two_sided,
                         );
+                    let shadow_box = [
+                        rcar.fce.shadow_half_width,
+                        rcar.fce.shadow_height,
+                        rcar.fce.shadow_half_length,
+                    ];
                     (
                         m,
                         m206,
@@ -11728,6 +11907,7 @@ impl Engine {
                         odl,
                         license.map(|l| l.0),
                         license.map(|l| l.1).unwrap_or(false),
+                        shadow_box,
                     )
                 }
                 Err(err) => {
@@ -11744,6 +11924,7 @@ impl Engine {
                         Vec::new(),
                         None,
                         false,
+                        [0.0f32; 3],
                     )
                 }
             };
@@ -11764,6 +11945,7 @@ impl Engine {
                 odl_flags: rival_odl_flags,
                 license_dummy: rival_license_dummy,
                 license_euro: rival_license_euro,
+                shadow_box: rival_shadow_box,
                 captured_origin: None,
                 captured_oh_turn: None,
                 debug_centre: None,
@@ -11817,6 +11999,7 @@ impl Engine {
                 captured_oh_turn: None,
                 debug_centre: None,
                 mesh,
+                shadow_box: [0.0; 3],
                 two_sided: Vec::new(),
                 mesh206: Mesh::default(),
                 two_sided206: Vec::new(),
@@ -11860,6 +12043,7 @@ impl Engine {
                 captured_oh_turn: None,
                 debug_centre: None,
                 mesh: police_mesh,
+                shadow_box: [0.0; 3],
                 two_sided: Vec::new(),
                 mesh206: Mesh::default(),
                 two_sided206: Vec::new(),
@@ -12558,8 +12742,57 @@ impl Engine {
                 ..Default::default()
             })
             .collect();
-        let layer = retail_markings::build_shadow_strips(&vr, &nodes, &lanes);
-        log::info!("retail shadow strips: +{} verts (nodes {:?})", layer.vertices.len(), nodes);
+        let mut layer = retail_markings::build_shadow_strips(&vr, &nodes, &lanes);
+        // Round 663: the remaining five opponents' slot-11 draws are not road
+        // rows — they are per-model rectangles in the racer's own basis, sized
+        // by the FCE header shadow box (+0x4c/+0x50/+0x54), centred on the
+        // racer origin (tick451 v4 back-projection).  The captured overlay
+        // provides that exact origin and basis; otherwise fall back to the
+        // spline sample at the rival's arc + lane.
+        let mut cars = Vec::new();
+        for r in self.rivals.iter().skip(2) {
+            let (centre, right, up, forward) = if let (Some(c), Some(m)) =
+                (r.debug_centre.or(r.captured_origin), r.debug_model)
+            {
+                (
+                    c.to_array(),
+                    m.x_axis.truncate().to_array(),
+                    m.y_axis.truncate().to_array(),
+                    m.z_axis.truncate().to_array(),
+                )
+            } else {
+                let (p, right, f) = sp.sample(r.s);
+                let centre = p + right * r.lane;
+                let fwd = glam::Vec3::new(r.yaw.sin(), 0.0, -r.yaw.cos());
+                (
+                    centre.to_array(),
+                    [fwd.z, 0.0, -fwd.x],
+                    [0.0, 1.0, 0.0],
+                    fwd.to_array(),
+                )
+            };
+            cars.push(retail_markings::ShadowCarQuad {
+                centre,
+                right,
+                up,
+                forward,
+                half_width: r.shadow_box[0],
+                height: r.shadow_box[1],
+                half_length: r.shadow_box[2],
+            });
+        }
+        let extra = retail_markings::build_shadow_car_quads(&cars);
+        let extra_base = layer.vertices.len() as u32;
+        layer.vertices.extend(extra.vertices);
+        layer
+            .indices
+            .extend(extra.indices.iter().map(|i| i + extra_base));
+        log::info!(
+            "retail shadow strips: +{} verts (nodes {:?}) +{} car-shadow verts",
+            extra_base,
+            nodes,
+            layer.vertices.len() - extra_base as usize
+        );
         add_marking_layer(&mut self.scene, &layer, retail_markings::SHADOW_TEXTURE);
     }
 
@@ -12675,6 +12908,10 @@ impl Engine {
             }
         }
         self.debug_captured_proj = if debug_proj_data.is_empty() { None } else { Some(debug_proj_data) };
+        // Round 663: the slot-11 single-quad car shadows follow the captured
+        // racer centres/bases (FCE shadow box in the racer's local frame), so
+        // rebuild the shadow batch now that debug_centre/debug_model are set.
+        self.install_retail_shadows();
         self.set_clock_frozen(true);
         log::warn!("DEBUG captured-state overlay applied: {} racer centres, captured raw bases ({} available)", racers.len(), bases.len());
     }

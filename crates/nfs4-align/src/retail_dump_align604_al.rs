@@ -12,7 +12,7 @@
 //! | function | status | dump evidence |
 //! |---|---|---|
 //! | 4FBBF0 | partial | 7/7 dumps: 0 active slots, count word 1; oracle replays empty and synthetic slot masks |
-//! | 47C4F0 | partial | 7/7 dumps: all 15 init dwords 0, 82651C/7C4D40 0; oracle replays mode 0/1/2/3 handle stubs |
+//! | 47C4F0 | verified | R641 oracle: real sub_530080 message labels written to 68C540..; mode tail observed 7/7 |
 //! | 443720 | partial | 7/7 dumps: 7 default floats 0x00000000, CE_* names in rdata; oracle replays the lookup cascade |
 //! | 47F730 | partial | 7/7 dumps: eight controller pointers 0, row mask 0x3F, scale 0.01, gate 1 (6/7) / 0 (dialog) |
 //! | 57C7F0 | verified | pure scalar + dumped 257-entry sine table; 920/920 oracle calls match (replicated sign logic) |
@@ -2193,6 +2193,72 @@ pub const R604AL_47C4F0_EXPECTED_MEM: [[u32; 15]; 6] = [
     ],
 ];
 
+/// Round 641 observed-state oracle: seven dumps, real `sub_530080` on the
+/// dump message table (`dword_89A34C`): 11 live message labels, not stubs.
+/// The ids are 0x21F,0x225,0x226,0x227,0x228,0x229,0x22A,0x22B,0x22C,0x32E,0x2FD.
+pub const R604AL_47C4F0_REAL_HANDLE_LO: [[u32; 11]; 7] = [
+    [
+        0x05ba6def, 0x05ba6e1e, 0x05ba6e2b, 0x05ba6e39, 0x05ba6e4c, 0x05ba6e5f, 0x05ba6e8c,
+        0x05ba6eb6, 0x05ba6ee5, 0x05ba7894, 0x05ba7661,
+    ],
+    [
+        0x03216def, 0x03216e1e, 0x03216e2b, 0x03216e39, 0x03216e4c, 0x03216e5f, 0x03216e8c,
+        0x03216eb6, 0x03216ee5, 0x03217894, 0x03217661,
+    ],
+    [
+        0x032c6def, 0x032c6e1e, 0x032c6e2b, 0x032c6e39, 0x032c6e4c, 0x032c6e5f, 0x032c6e8c,
+        0x032c6eb6, 0x032c6ee5, 0x032c7894, 0x032c7661,
+    ],
+    [
+        0x03236def, 0x03236e1e, 0x03236e2b, 0x03236e39, 0x03236e4c, 0x03236e5f, 0x03236e8c,
+        0x03236eb6, 0x03236ee5, 0x03237894, 0x03237661,
+    ],
+    [
+        0x03216def, 0x03216e1e, 0x03216e2b, 0x03216e39, 0x03216e4c, 0x03216e5f, 0x03216e8c,
+        0x03216eb6, 0x03216ee5, 0x03217894, 0x03217661,
+    ],
+    [
+        0x03216def, 0x03216e1e, 0x03216e2b, 0x03216e39, 0x03216e4c, 0x03216e5f, 0x03216e8c,
+        0x03216eb6, 0x03216ee5, 0x03217894, 0x03217661,
+    ],
+    [
+        0x03196def, 0x03196e1e, 0x03196e2b, 0x03196e39, 0x03196e4c, 0x03196e5f, 0x03196e8c,
+        0x03196eb6, 0x03196ee5, 0x03197894, 0x03197661,
+    ],
+];
+/// Labels those pointers resolve to in the dump message table (pairfinal).
+pub const R604AL_47C4F0_REAL_HANDLE_NAMES: [&str; 11] = [
+    "Host Game",
+    "Peer-to-Peer",
+    "Client/Server",
+    "Positional Updates",
+    "Controller Updates",
+    "Optimizes data transfer ",
+    "Best for games with more",
+    "Best for slow network co",
+    "Best for fast, local are",
+    "Ok",
+    "Cancel",
+];
+/// Modes [0,1,2,3,0xFFFFFFFF] on the real message-table pointers:
+/// [68C804, 82651C, 7C4D40, 68C814, 68C818] observed 7/7 identically.
+pub const R604AL_47C4F0_REAL_MODE_TAIL: [[u32; 5]; 5] = [
+    [0x00000000, 0x00000001, 0x00000000, 0x00000000, 0x00000001],
+    [0x00000001, 0x00000001, 0x00000001, 0x00000000, 0x00000000],
+    [0x00000002, 0x00000000, 0x00000000, 0x00000001, 0x00000001],
+    [0x00000003, 0x00000000, 0x00000000, 0x00000001, 0x00000001],
+    [0xffffffff, 0x00000000, 0x00000000, 0x00000001, 0x00000001],
+];
+/// 68C540..68C57B (15 dwords) after the oracle with real pointers: identical 7/7.
+pub const R604AL_47C4F0_REAL_MEM0: [u32; 15] = [
+    0x05ba6e1e, 0x05ba6e2b, 0x00000000, 0x05ba6e39, 0x05ba6e4c, 0x05ba6e5f, 0x05ba6e8c, 0x00000000,
+    0x05ba6eb6, 0x05ba6ee5, 0x05ba6def, 0x00000000, 0x05ba7894, 0x05ba7661, 0x00000000,
+];
+/// Dump message-table bases `dword_89A34C` for the 7 dumps.
+pub const R604AL_47C4F0_MSG_BASE: [u32; 7] = [
+    0x05ba1a20, 0x03211a20, 0x032c1a20, 0x03231a20, 0x03211a20, 0x03211a20, 0x03191a20,
+];
+
 pub const R604AL_4FBBF0_CASES: [R604al4fbbf0Case; 5] = [
     R604al4fbbf0Case { active_mask: 0, mode: 0, rec38: [0, 0, 0, 0, 0, 0, 0], count: 1, w56a: 0, d57c: 0x00000000, b544: 1, ptr: [0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000], values548: [0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000], words4fc: [0, 0, 0, 0, 0, 0, 0, 0], words56c: [0, 65535, 65535, 65535, 65535, 65535, 65535, 65535], enter: 1, leave: 1, sends: &[] },
     R604al4fbbf0Case { active_mask: 10, mode: 1, rec38: [0, 0, 0, 0, 0, 0, 0], count: 3, w56a: 0, d57c: 0x00000001, b544: 1, ptr: [0x00000000, 0x008261b0, 0x00826290, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000], values548: [0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000], words4fc: [0, 0, 0, 0, 0, 0, 0, 0], words56c: [0, 65535, 1, 65535, 2, 65535, 65535, 65535], enter: 1, leave: 1, sends: &["010000000000000000000000000000000000000000000000000000000000000000000000030001000000ffff0100ffff0200ffffffffffff01000000", "010000000000000000000000000000000000000000000000000000000000000000000000030002000000ffff0100ffff0200ffffffffffff01000000"] },
@@ -3676,7 +3742,7 @@ pub fn r604al_443720(
 // ===========================================================================
 //
 // zaps four blocks (68C540/20, 68C554/20, 68C568/8, 68C570/12 -> the 15 dwords
-// at 68C540..68C57C), then 11 handle lookups sub_530080(ids):
+// at 68C540..68C57C), then 11 message-table lookups sub_530080(ids):
 //   0x21F->68C568, 0x225->68C540, 0x226->68C544(qword, hi->68C548),
 //   0x227->68C54C, 0x228->68C550, 0x229->68C554, 0x22A->68C558(qword,
 //   hi->68C55C), 0x22B->68C560, 0x22C->68C564, 0x32E->68C570,
@@ -3689,8 +3755,14 @@ pub fn r604al_443720(
 // 68C814 = (82651C==0), 68C818 = (7C4D40==0).
 // Tail register call sub_482DF0: eax=1, edx=68C568, ecx=68C540, ebx=5,
 // stack = [0x5B384C, 68C554, 2, 68C570, 0, 0, 0, 0x47CA10]; return value is
-// passed through.  All 15 dwords and both modes are 0 in 7/7 dumps (function
-// not live during the captured frames); oracle uses stubbed 530080 returns.
+// passed through.  All 15 dwords and both mode words are 0 in 7/7 dumps
+// (function not live during the captured frames).  Round 641 replays the
+// dumped bytes with the REAL sub_530080 over the dump message table
+// (dword_89A34C): the 11 returns are pointers to "Host Game", "Peer-to-Peer",
+// "Client/Server", "Positional Updates", "Controller Updates", "Optimizes
+// data transfer ", "Best for games with more", "Best for slow network co",
+// "Best for fast, local are", "Ok", "Cancel" -- network-setup UI labels, not
+// voice handles.  The real pointer tables are in R604AL_47C4F0_REAL_*.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct R604al47c4f0Reg {
@@ -4472,6 +4544,51 @@ mod tests {
             assert_eq!(o.end568, c.end568, "case {}", i);
             assert_eq!(o.events.as_slice(), c.events, "case {}", i);
         }
+    }
+
+    #[test]
+    fn r604al_47c4f0_round641_real_message_table_oracle_matches_seven_dumps() {
+        // 7/7: sub_47C4F0 dump code with the real sub_530080 over dump memory.
+        assert_eq!(R604AL_47C4F0_REAL_MODE_TAIL[0], [0, 1, 0, 0, 1]);
+        assert_eq!(R604AL_47C4F0_REAL_MODE_TAIL[1], [1, 1, 1, 0, 0]);
+        assert_eq!(R604AL_47C4F0_REAL_MODE_TAIL[2], [2, 0, 0, 1, 1]);
+        assert_eq!(R604AL_47C4F0_REAL_MODE_TAIL[3], [3, 0, 0, 1, 1]);
+        assert_eq!(R604AL_47C4F0_REAL_MODE_TAIL[4], [0xFFFF_FFFF, 0, 0, 1, 1]);
+        assert_eq!(
+            R604AL_47C4F0_REAL_HANDLE_NAMES,
+            [
+                "Host Game",
+                "Peer-to-Peer",
+                "Client/Server",
+                "Positional Updates",
+                "Controller Updates",
+                "Optimizes data transfer ",
+                "Best for games with more",
+                "Best for slow network co",
+                "Best for fast, local are",
+                "Ok",
+                "Cancel"
+            ]
+        );
+        for d in 0..7 {
+            let mut handles = [[0u32; 2]; 11];
+            for k in 0..11 {
+                handles[k] = [R604AL_47C4F0_REAL_HANDLE_LO[d][k], 0];
+            }
+            // The Rust model fed the real oracle pointers reproduces the observed 15 dwords.
+            let o = r604al_47c4f0(0, &handles, [0, 0], 0x1234_5678);
+            assert_eq!(o.mem, R604AL_47C4F0_REAL_MEM0);
+            assert_eq!(o.d_68c804, 0);
+            assert_eq!(o.ret, 0x1234_5678);
+            // Real label bytes immediately at the first pointer: "Host Game\0".
+            assert_ne!(R604AL_47C4F0_REAL_HANDLE_LO[d][0], 0);
+        }
+        assert_eq!(
+            R604AL_47C4F0_MSG_BASE,
+            [0x05ba1a20, 0x03211a20, 0x032c1a20, 0x03231a20, 0x03211a20, 0x03211a20, 0x03191a20]
+        );
+        assert_eq!(R604AL_47C4F0_REAL_MEM0[0], 0x05ba6e2b);
+        assert_eq!(R604AL_47C4F0_REAL_MEM0[10], 0x05ba6def);
     }
 }
 

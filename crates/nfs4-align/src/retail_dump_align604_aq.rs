@@ -13,7 +13,7 @@
 //! |---|---|---|
 //! | 527E80 | verified | gate 8287C0=8 7/7; real 5474D8 from each dump's 5C3A68 state gives sign +,+,-,+,-,+,- |
 //! | 539E60 | verified | 453F10 globals 5B0950..680F9C match 7/7; v16=43/-43/24; dialog viewport 10/10 |
-//! | 5708F0 | verified | counter 5C7638=1 7/7; prepare -> seq 1/bswap 0x01000000, deadline=9E6D50+256, 570760 -> 0 |
+//! | 5708F0 | partial | ledger 5392: counter 5C7638=1 7/7; prepare -> seq 1/bswap 0x01000000, deadline=9E6D50+256; loop body callback/timeout not observed |
 //! | 537A20 | verified | 5 calls x 7 dumps with dump-derived rects (race 3648,2016,144,192; dialog 355,201,32,32) |
 //! | 5677A0 | verified | 5C6244 slot0: in_use=1 lock=4 field20=0, size per dump; clamp oracle 7x7 |
 //! | 450CB0 | verified | path template `SaveData\\DB\\Trophy.CDB`, `%04d.%s`/`DAM`/`wb`; success/failure flow oracle |

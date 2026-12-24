@@ -420,10 +420,238 @@ fn clip_rvx_triangle_impl(
         .collect()
 }
 
-/// Debug-only alternative matching the per-plane reverse-start edge traversal
-/// observed in retail `sub_4584F0`: each plane begins at the current output
-/// polygon's last vertex and walks forward cyclically.  Default callers keep
-/// using `clip_rvx_triangle` (start at index 0).
+/// Retail `sub_4584F0` clip vertex.  The function works on the pre-clip
+/// screen-space layout: `x,y` are pixels, `+8` holds the reciprocal of the
+/// output `rhw` (`+12`) at entry (sub_4584F0 immediately replaces it with
+/// its reciprocal, which is exactly `rhw`, so after entry both words carry the
+/// same value), the colour is at `+16`, the clip flag byte at `+20`, and the
+/// UV words at `+24`/`+28` are **premultiplied by rhw** at entry.
+#[derive(Clone, Copy)]
+struct RetailScreenVertex {
+    x: f32,
+    y: f32,
+    /// `+8`, after the entry reciprocal: the clip-space rhw used by the
+    /// depth plane (and set to the limit `1.0` by it).
+    z_slot: f32,
+    /// `+12`, the rhw written to the output Rvx.
+    rhw: f32,
+    color: u32,
+    /// `+24` = u * rhw.
+    u: f32,
+    /// `+28` = v * rhw.
+    v: f32,
+    flags: u8,
+}
+
+/// `sub_453FB0` flag byte, minus the `0x10` word: the x/y order and bounds
+/// are the shared `sub_453E60` rectangle (`680F78/7C`, `680F80/84`).
+/// On the 960x540 main view that is x in [0,960] and y in [30,510]
+/// (`sub_51A120` turns the integer viewport into the float clip bounds; at
+/// 2160p the dumps show 120/2040).
+fn retail_screen_flags(x: f32, y: f32, width: f32, height: f32) -> u8 {
+    let ymin = height / 18.0;
+    let ymax = height - ymin;
+    let mut f = 0u8;
+    if y < ymin {
+        f |= 8;
+    } else if y > ymax {
+        f |= 4;
+    }
+    if x < 0.0 {
+        f |= 1;
+    } else if x > width {
+        f |= 2;
+    }
+    f
+}
+
+fn retail_screen_input(r: &Rvx, width: f32, height: f32) -> RetailScreenVertex {
+    let flags = if r.rhw < 0.0 || r.rhw >= 1.0 {
+        // sub_453FB0: `v < 0 || v >= dword_680F94` (680F94 = the 1.0 near limit).
+        0x10
+    } else {
+        retail_screen_flags(r.x, r.y, width, height)
+    };
+    RetailScreenVertex {
+        x: r.x,
+        y: r.y,
+        z_slot: r.rhw,
+        rhw: r.rhw,
+        color: r.color,
+        u: r.u * r.rhw,
+        v: r.v * r.rhw,
+        flags,
+    }
+}
+
+/// One interpolated word of sub_4584F0: the difference is rounded to f32 and
+/// the product/subtraction stay in x87 (the MSVC CRT leaves x87 at 53-bit
+/// precision), so evaluate in f64 and round once when storing back to f32.
+#[inline]
+fn retail_screen_lerp(a: f32, b: f32, t: f32) -> f32 {
+    let d = (a as f64 - b as f64) as f32;
+    (a as f64 - d as f64 * t as f64) as f32
+}
+
+/// Per-byte colour interpolation of sub_4584F0: `fild` the byte difference,
+/// `fmul` by t, then `fistp` (round according to the by-default nearest-even
+/// x87 control word), and subtract from the current byte.
+fn retail_screen_lerp_color(a: u32, b: u32, t: f32) -> u32 {
+    let mut out = 0u32;
+    for sh in [0u32, 8, 16, 24] {
+        let ca = ((a >> sh) & 0xFF) as i32;
+        let cb = ((b >> sh) & 0xFF) as i32;
+        let d = (ca - cb) as f32;
+        let delta = (d as f64 * t as f64).round_ties_even() as i32;
+        out |= (((ca - delta) as u32) & 0xFF) << sh;
+    }
+    out
+}
+
+/// One `sub_4584F0` plane block.
+///
+/// `bit` is the outside flag the block filters on (`0x10` depth, `4` y>max,
+/// `8` y<min, `1` x<min, `2` x>max), `limit` the value the clipped coordinate
+/// is set to, and `axis` 0=x, 1=y, 2=depth-slot.  Each block walks the
+/// current polygon edges from the LAST vertex (`cur=i, next=i+1 cyclically`
+/// starting at i=n-1), keeps every inside vertex and creates one intersection
+/// per flag change, exactly like the decompiled do/while loops.
+fn retail_screen_plane(
+    poly: &[RetailScreenVertex],
+    bit: u8,
+    limit: f32,
+    axis: u8,
+    width: f32,
+    height: f32,
+) -> Vec<RetailScreenVertex> {
+    let n = poly.len();
+    let mut out: Vec<RetailScreenVertex> = Vec::with_capacity(n + 1);
+    for k in 0..n {
+        let cur = poly[(k + n - 1) % n];
+        let next = poly[k % n];
+        let cur_out = cur.flags & bit != 0;
+        let next_out = next.flags & bit != 0;
+        if !cur_out {
+            out.push(cur);
+        }
+        if cur_out != next_out {
+            let (a, b) = match axis {
+                0 => (cur.x, next.x),
+                1 => (cur.y, next.y),
+                _ => (cur.z_slot, next.z_slot),
+            };
+            let t = ((a as f64 - limit as f64) / (a as f64 - b as f64)) as f32;
+            // sub_4584F0 computes the geometry/UV words with the t above,
+            // *then* checks `if (t > 1 || t < 0)` and recomputes t for the
+            // colour channels only (`cur / (cur - next)`, the w=0 crossing).
+            // The decompiled assignment to v62 sits between the geometry writes
+            // and the colour block, so the two parameters must be kept apart.
+            let t_color = if bit == 0x10 && (t > 1.0 || t < 0.0) {
+                (a as f64 / (a as f64 - b as f64)) as f32
+            } else {
+                t
+            };
+            let mut nv = RetailScreenVertex {
+                x: retail_screen_lerp(cur.x, next.x, t),
+                y: retail_screen_lerp(cur.y, next.y, t),
+                z_slot: retail_screen_lerp(cur.z_slot, next.z_slot, t),
+                rhw: retail_screen_lerp(cur.rhw, next.rhw, t),
+                color: retail_screen_lerp_color(cur.color, next.color, t_color),
+                u: retail_screen_lerp(cur.u, next.u, t),
+                v: retail_screen_lerp(cur.v, next.v, t),
+                flags: cur.flags,
+            };
+            match bit {
+                0x10 => {
+                    nv.z_slot = limit;
+                    nv.flags = 0x10 | retail_screen_flags(nv.x, nv.y, width, height);
+                }
+                4 | 8 => {
+                    nv.y = limit;
+                    nv.flags = (cur.flags & 0xF0)
+                        | bit
+                        | (retail_screen_flags(nv.x, nv.y, width, height) & 0x03);
+                }
+                1 | 2 => {
+                    nv.x = limit;
+                    nv.flags = (cur.flags & 0xFC) | bit;
+                }
+                _ => unreachable!(),
+            }
+            out.push(nv);
+        }
+    }
+    out
+}
+
+/// Full retail `sub_4584F0` clipper: clip in screen space, order the polygon
+/// as the retail depth/y/x plane blocks do, then apply the per-vertex tail
+/// (rhw reciprocal UV restore, specular clear, depth law on the depth slot).
+///
+/// sub_4584F0 is only entered (`sub_455870 -> sub_4584F0`) when at least one
+/// of the three flag bytes is non-zero; an all-inside triangle is passed
+/// through untouched and is returned bit-identical here.
+fn clip_rvx_triangle_retail_screen(a: &Rvx, b: &Rvx, c: &Rvx, width: f32, height: f32) -> Vec<Rvx> {
+    let mut poly = vec![
+        retail_screen_input(a, width, height),
+        retail_screen_input(b, width, height),
+        retail_screen_input(c, width, height),
+    ];
+    let mut any = poly.iter().fold(0u8, |acc, v| acc | v.flags);
+    if any == 0 {
+        return vec![*a, *b, *c];
+    }
+    let ymin = height / 18.0;
+    let ymax = height - ymin;
+    if any & 0x10 != 0 {
+        poly = retail_screen_plane(&poly, 0x10, 1.0, 2, width, height);
+        if poly.len() < 3 {
+            return Vec::new();
+        }
+        any = poly.iter().fold(0u8, |acc, v| acc | v.flags);
+    }
+    if any & 0x0C != 0 {
+        // 0x4 (below the bottom limit, flag 4) is handled before 0x8 (top).
+        for (bit, limit) in [(4u8, ymax), (8u8, ymin)] {
+            if any & bit != 0 {
+                poly = retail_screen_plane(&poly, bit, limit, 1, width, height);
+                if poly.len() < 3 {
+                    return Vec::new();
+                }
+            }
+        }
+        any = poly.iter().fold(0u8, |acc, v| acc | v.flags);
+    }
+    if any & 0x03 != 0 {
+        for (bit, limit) in [(1u8, 0.0f32), (2u8, width)] {
+            if any & bit != 0 {
+                poly = retail_screen_plane(&poly, bit, limit, 0, width, height);
+                if poly.len() < 3 {
+                    return Vec::new();
+                }
+            }
+        }
+    }
+    poly.iter()
+        .map(|v| {
+            let inv = 1.0f32 / v.rhw;
+            let z = if v.z_slot.to_bits() <= 0x3F80_0000 {
+                nfs4_gfx::thrash::retail_depth_from_rhw(v.z_slot)
+            } else {
+                // sub_4584F0's guard (`sign || bits > 1.0f`) sets the pre-law
+                // value to 0, i.e. `0.2f + 0.8f * 0`.
+                0.2f32
+            };
+            Rvx::new(v.x, v.y, z, v.rhw, v.color, v.u * inv, v.v * inv)
+        })
+        .collect()
+}
+
+/// Retail `sub_4584F0` clipper used by the default scene path: clip in
+/// screen space with the decompiled per-plane order and x87 (53-bit)
+/// rounding, exactly as the retail routine does.  With the retail depth law
+/// disabled (`NFS4_RETAIL_DEPTH=0`) the old clip-space reconstruction is kept
+/// for that diagnostic mode.
 pub fn clip_rvx_triangle_retail_order(
     a: &Rvx,
     b: &Rvx,
@@ -431,15 +659,11 @@ pub fn clip_rvx_triangle_retail_order(
     width: f32,
     height: f32,
 ) -> Vec<Rvx> {
-    clip_rvx_triangle_impl(
-        a,
-        b,
-        c,
-        width,
-        height,
-        true,
-        nfs4_gfx::thrash::retail_depth_remap_enabled(),
-    )
+    if nfs4_gfx::thrash::retail_depth_remap_enabled() {
+        clip_rvx_triangle_retail_screen(a, b, c, width, height)
+    } else {
+        clip_rvx_triangle_impl(a, b, c, width, height, true, false)
+    }
 }
 
 pub fn clip_rvx_triangle(a: &Rvx, b: &Rvx, c: &Rvx, width: f32, height: f32) -> Vec<Rvx> {
@@ -1276,9 +1500,11 @@ mod cpu_clip_tests {
     #[test]
     fn retail_order_all_inside_triangle_does_not_rotate() {
         let (w, h) = (100.0, 100.0);
-        let a = rvx(Vec4::new(-0.5, -0.25, 0.5, 1.0), w, h);
-        let b = rvx(Vec4::new(0.5, -0.25, 0.5, 1.0), w, h);
-        let c = rvx(Vec4::new(0.0, 0.5, 0.5, 1.0), w, h);
+        // w=2 (rhw=0.5): sub_453FB0 flags `rhw >= 1.0` as the near plane, so
+        // a w=1 vertex is outside retail's window and must not be used here.
+        let a = rvx(Vec4::new(-1.0, -0.5, 1.0, 2.0), w, h);
+        let b = rvx(Vec4::new(1.0, -0.5, 1.0, 2.0), w, h);
+        let c = rvx(Vec4::new(0.0, 1.0, 1.0, 2.0), w, h);
         let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
         assert_eq!(out.len(), 3);
         for (got, want) in out.iter().zip([a, b, c]) {
@@ -1290,9 +1516,9 @@ mod cpu_clip_tests {
     #[test]
     fn retail_order_reverse_start_rotates_upper_x_clipped_triangle() {
         let (w, h) = (100.0, 100.0);
-        let a = rvx(Vec4::new(-0.5, -0.5, 0.5, 1.0), w, h);
-        let b = rvx(Vec4::new(0.5, -0.5, 0.5, 1.0), w, h);
-        let c = rvx(Vec4::new(1.5, 0.0, 0.5, 1.0), w, h);
+        let a = rvx(Vec4::new(-1.0, -1.0, 1.0, 2.0), w, h);
+        let b = rvx(Vec4::new(1.0, -1.0, 1.0, 2.0), w, h);
+        let c = rvx(Vec4::new(3.0, 0.0, 1.0, 2.0), w, h);
         let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
         assert_eq!(out.len(), 4);
         // Forward order would be [a,b,crossing_bc,crossing_ca].  Retail
@@ -1308,9 +1534,9 @@ mod cpu_clip_tests {
     #[test]
     fn retail_branch_order_clips_upper_y_before_upper_x() {
         let (w, h) = (100.0, 100.0);
-        let a = rvx(Vec4::new(-0.5, -0.5, 0.5, 1.0), w, h);
-        let b = rvx(Vec4::new(0.5, -0.5, 0.5, 1.0), w, h);
-        let c = rvx(Vec4::new(1.5, 1.5, 0.5, 1.0), w, h);
+        let a = rvx(Vec4::new(-1.0, -1.0, 1.0, 2.0), w, h);
+        let b = rvx(Vec4::new(1.0, -1.0, 1.0, 2.0), w, h);
+        let c = rvx(Vec4::new(3.0, 3.0, 1.0, 2.0), w, h);
         let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
         assert_eq!(out.len(), 5);
         let y_upper = h * (0.5 + 0.5 * (8.0 / 9.0));
@@ -1326,6 +1552,178 @@ mod cpu_clip_tests {
         assert!((out[2].x - a.x).abs() < 1e-3 && (out[2].y - a.y).abs() < 1e-3);
         assert!((out[3].x - b.x).abs() < 1e-3 && (out[3].y - b.y).abs() < 1e-3);
         assert!((out[4].x - x_upper).abs() < 0.05 && (out[4].y - h * 0.75).abs() < 0.05);
+    }
+
+    /// sub_4584F0 works directly on the screen-space vertex words: the clip
+    /// parameter is `(cur.axis - limit) / (cur.axis - next.axis)`, the new
+    /// word is `cur - (cur - next) * t` (53-bit x87 arithmetic rounded to f32
+    /// on every store), UV is premultiplied by rhw at entry and divided by the
+    /// final rhw at the tail, the colour byte uses the same t with the x87
+    /// `fistp` round-to-nearest-even, and every vertex that goes through the
+    /// routine has specular cleared (`v36[i][5] = 0`).  The literal bit
+    /// patterns below were computed from that decompiled sequence.
+    #[test]
+    fn retail_screen_clip_matches_sub_4584f0_interpolation_bits() {
+        let (w, h) = (960.0, 540.0);
+        let mut a = Rvx::new(
+            -100.0,
+            200.0,
+            crate::projection::retail_depth_from_rhw(0.8),
+            0.8,
+            0xFF11_2233,
+            0.5,
+            0.25,
+        );
+        let mut b = Rvx::new(
+            100.0,
+            200.0,
+            crate::projection::retail_depth_from_rhw(0.4),
+            0.4,
+            0xFF44_5566,
+            0.75,
+            0.5,
+        );
+        let mut c = Rvx::new(
+            100.0,
+            300.0,
+            crate::projection::retail_depth_from_rhw(0.2),
+            0.2,
+            0xFF77_8899,
+            1.0,
+            0.75,
+        );
+        for v in [&mut a, &mut b, &mut c] {
+            v.specular = 0x1234_5678;
+        }
+        let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
+        assert_eq!(out.len(), 4);
+        assert!(out.iter().all(|v| v.specular == 0), "tail clears specular");
+        // Reverse-start order: c, cross(c->a), cross(a->b), b.
+        assert_eq!(out[0].x.to_bits(), c.x.to_bits());
+        assert_eq!(out[3].x.to_bits(), b.x.to_bits());
+        // cross(c->a), t = 0.5, clipped exactly to x = 0.
+        assert_eq!(out[1].x.to_bits(), 0.0f32.to_bits());
+        assert_eq!(out[1].y.to_bits(), 0x437A_0000); // 250.0
+        assert_eq!(out[1].rhw.to_bits(), 0x3F00_0000); // 0.5
+        assert_eq!(out[1].color, 0xFF44_5566);
+        assert_eq!(out[1].u.to_bits(), 0x3F19_999A);
+        assert_eq!(out[1].v.to_bits(), 0x3EB3_3334);
+        assert_eq!(
+            out[1].z.to_bits(),
+            crate::projection::retail_depth_from_rhw(0.5).to_bits()
+        );
+        // cross(a->b), t = 0.5, clipped exactly to x = 0.
+        assert_eq!(out[2].x.to_bits(), 0.0f32.to_bits());
+        assert_eq!(out[2].y.to_bits(), 0x4348_0000); // 200.0
+        assert_eq!(out[2].rhw.to_bits(), 0x3F19_999A);
+        assert_eq!(out[2].color, 0xFF2B_3C4D);
+        assert_eq!(out[2].u.to_bits(), 0x3F15_5556);
+        assert_eq!(out[2].v.to_bits(), 0x3EAA_AAAB);
+        // Surviving originals still go through the tail: u=u_h/rhw in f32.
+        assert_eq!(out[0].u.to_bits(), 1.0f32.to_bits());
+        assert_eq!(out[0].v.to_bits(), 0.75f32.to_bits());
+        assert_eq!(out[3].u.to_bits(), 0.75f32.to_bits());
+        assert_eq!(out[3].v.to_bits(), 0.5f32.to_bits());
+    }
+
+    /// The `if (t > 1 || t < 0) t = cur / (cur - next)` reassignment in
+    /// sub_4584F0 sits after the geometry/UV stores and before the colour
+    /// block: geometry keeps the out-of-range t (extrapolation), only the
+    /// colour bytes use the w=0 crossing t.
+    #[test]
+    fn retail_screen_clip_near_plane_keeps_geometry_t_for_colour_t() {
+        let (w, h) = (960.0, 540.0);
+        let a = Rvx::new(
+            100.0,
+            100.0,
+            crate::projection::retail_depth_from_rhw(-1.0),
+            -1.0, // behind the camera -> sub_453FB0 sets flag 0x10
+            0xFF00_0000,
+            0.0,
+            0.0,
+        );
+        let b = Rvx::new(
+            200.0,
+            100.0,
+            crate::projection::retail_depth_from_rhw(0.5),
+            0.5,
+            0xFF80_8080,
+            0.5,
+            0.5,
+        );
+        let c = Rvx::new(
+            200.0,
+            200.0,
+            crate::projection::retail_depth_from_rhw(0.5),
+            0.5,
+            0xFFFF_FFFF,
+            1.0,
+            1.0,
+        );
+        let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
+        assert_eq!(out.len(), 4);
+        // cross(c->a): geometry t = -1/3 gives x=y=200+(100/3), rhw=1.0;
+        // colour uses t=+1/3.
+        assert_eq!(out[1].x.to_bits(), 0x4369_5555);
+        assert_eq!(out[1].y.to_bits(), 0x4369_5555);
+        assert_eq!(out[1].rhw.to_bits(), 0x3F80_0000);
+        assert_eq!(out[1].color, 0xFFAA_AAAA);
+        assert_eq!(out[1].z.to_bits(), 0.2f32.to_bits());
+        assert_eq!(out[1].u.to_bits(), 0x3F2A_AAAB);
+        // cross(a->b): geometry t = 4/3 extrapolates, colour t = 2/3.
+        assert_eq!(out[2].x.to_bits(), 0x4369_5556);
+        assert_eq!(out[2].y.to_bits(), 100.0f32.to_bits());
+        assert_eq!(out[2].rhw.to_bits(), 0x3F80_0000);
+        assert_eq!(out[2].color, 0xFF55_5555);
+        assert_eq!(out[2].u.to_bits(), 0x3EAA_AAAB);
+    }
+
+    /// An all-inside triangle never enters sub_455870's clip call (the flag
+    /// union is zero); sub_4584F0 is only reached when a flag byte is set.
+    /// The default path must hand the three Rvx through bit-identically
+    /// rather than clip-space round-tripping them.
+    #[test]
+    fn retail_screen_clip_all_inside_is_bit_identical() {
+        let (w, h) = (960.0, 540.0);
+        let a = Rvx::new(
+            200.0,
+            150.0,
+            crate::projection::retail_depth_from_rhw(0.8),
+            0.8,
+            0xFF11_2233,
+            0.5,
+            0.25,
+        );
+        let b = Rvx::new(
+            300.0,
+            150.0,
+            crate::projection::retail_depth_from_rhw(0.4),
+            0.4,
+            0xFF44_5566,
+            0.75,
+            0.5,
+        );
+        let c = Rvx::new(
+            250.0,
+            200.0,
+            crate::projection::retail_depth_from_rhw(0.2),
+            0.2,
+            0xFF77_8899,
+            1.0,
+            0.75,
+        );
+        let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
+        assert_eq!(out.len(), 3);
+        for (got, want) in out.iter().zip([a, b, c]) {
+            assert_eq!(got.x.to_bits(), want.x.to_bits());
+            assert_eq!(got.y.to_bits(), want.y.to_bits());
+            assert_eq!(got.z.to_bits(), want.z.to_bits());
+            assert_eq!(got.rhw.to_bits(), want.rhw.to_bits());
+            assert_eq!(got.color, want.color);
+            assert_eq!(got.specular, want.specular);
+            assert_eq!(got.u.to_bits(), want.u.to_bits());
+            assert_eq!(got.v.to_bits(), want.v.to_bits());
+        }
     }
 
     fn horizon_v(x: f32, y: f32) -> Rvx {

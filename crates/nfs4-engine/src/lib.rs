@@ -870,6 +870,13 @@ struct Rival {
     fce_positions: Vec<[f32; 3]>,
     /// Round 658: per main-mesh vertex `:OH` marker (`sub_4F1120` + a4).
     oh_flags: Vec<bool>,
+    /// Round 659: per main-mesh vertex FCE triangle flags (`sub_4F0860` alpha).
+    shade_flags: Vec<u32>,
+    /// Round 659: per main-mesh vertex `:ODL` marker (unlit white 0xFFFFFFFF).
+    odl_flags: Vec<bool>,
+    /// Round 659: FCE `:LICENSE` dummy anchor (`sub_507900` v44) + EURO name.
+    license_dummy: Option<[f32; 3]>,
+    license_euro: bool,
     /// Round 658: captured racer origin (`racer+8`, a6) from the state overlay.
     captured_origin: Option<glam::Vec3>,
     /// Round 658: captured `racer+0x988` :OH Y-rotation (turns), state overlay only.
@@ -2023,7 +2030,24 @@ impl Engine {
                     // lighting colours (alpha 63 for near flags&8). Do not
                     // modulate them again with the generic scene lighting.
                     let color = if ri < rivals_len {
-                        v.color
+                        match retail_rival_ctx.as_ref() {
+                            // Round 659: exact `sub_4F0860` / `sub_4F0580` ramp
+                            // (integer shading, racer basis a5, captured sun).
+                            Some((_, basis, _, oh_rot))
+                                if vi < r.shade_flags.len() && vi < r.odl_flags.len() =>
+                            {
+                                crate::retail_runtime_layers::rival_vertex_color_retail(
+                                    ri,
+                                    [v.normal.x, v.normal.y, v.normal.z],
+                                    r.shade_flags[vi],
+                                    r.odl_flags[vi],
+                                    r.oh_flags.get(vi).copied().unwrap_or(false),
+                                    oh_rot.as_ref(),
+                                    basis,
+                                )
+                            }
+                            _ => v.color,
+                        }
                     } else {
                         match lighting {
                             Some(l) => {
@@ -2257,22 +2281,66 @@ impl Engine {
                 // that the numeric dump writes.
                 if ri < rivals_len {
                     if let Some(&plate_tex) = self.textures.get("runtime:216") {
-                        let (corners, uvs) =
+                        let (old_corners, uvs) =
                             crate::retail_runtime_layers::rival_plate_quad_for_model(
                                 ri,
                                 &plate_car_model,
                             );
+                        // Round 659: retail `sub_507900` builds the four plate
+                        // corners from the loaded model's FCE `:LICENSE` dummy:
+                        // (cx ± 0.3, cy ± 0.05 EURO / 0.08, cz) with the x sign
+                        // set by cz, then `sub_54BB90` (corner*basis + racer
+                        // origin) and `sub_454100` (view affine).  The old
+                        // back-projected RIVAL_PLATE_CORNERS only reproduce the
+                        // oracle to ~1e-4 and miss every rhw bit.
+                        let exact_plate = retail_rival_ctx.is_some() && r.license_dummy.is_some();
+                        let plate_corners: [[f32; 3]; 4] = if exact_plate {
+                            crate::retail_runtime_layers::rival_plate_local_corners(
+                                r.license_dummy.unwrap(),
+                                r.license_euro,
+                            )
+                        } else {
+                            [
+                                old_corners[0].to_array(),
+                                old_corners[1].to_array(),
+                                old_corners[2].to_array(),
+                                old_corners[3].to_array(),
+                            ]
+                        };
                         let mut prvx = Vec::with_capacity(4);
-                        for (c, uv) in corners.iter().zip(uvs.iter()) {
-                            let clip = *vp * model * c.extend(1.0);
-                            prvx.push(Rvx::from_clip(
-                                clip,
-                                lw,
-                                lh,
-                                crate::retail_runtime_layers::RIVAL_PLATE_COLORS[ri],
-                                uv[0],
-                                uv[1],
-                            ));
+                        for (k, uv) in uvs.iter().enumerate() {
+                            let rvx = if exact_plate {
+                                let (view, basis, _, _) = retail_rival_ctx.as_ref().unwrap();
+                                let world = crate::retail_runtime_layers::rival_plate_world(
+                                    plate_corners[k],
+                                    basis,
+                                    r.captured_origin.unwrap().to_array(),
+                                );
+                                let cam = crate::projection::rival_camera_space(
+                                    world,
+                                    view.translation,
+                                    &view.matrix9(),
+                                );
+                                view.project_camera_rvx(
+                                    cam,
+                                    crate::retail_runtime_layers::RIVAL_PLATE_COLORS[ri],
+                                    uv[0],
+                                    uv[1],
+                                )
+                            } else {
+                                let clip = *vp
+                                    * model
+                                    * glam::Vec3::from_array(plate_corners[k]).extend(1.0);
+                                Rvx::from_clip(
+                                    clip,
+                                    lw,
+                                    lh,
+                                    crate::retail_runtime_layers::RIVAL_PLATE_COLORS[ri],
+                                    uv[0],
+                                    uv[1],
+                                )
+                            };
+                            prvx.push(rvx);
                         }
                         let pfirst = self.thrash.upload_vertices(&prvx);
                         apply_scene_draw_common(&mut self.thrash);
@@ -11507,6 +11575,10 @@ impl Engine {
                 rival_part_origins,
                 rival_fce_positions,
                 rival_oh_flags,
+                rival_shade_flags,
+                rival_odl_flags,
+                rival_license_dummy,
+                rival_license_euro,
             ) = match nfs4_assets::car::load(data, rival_car_name) {
                 Ok(rcar) => {
                     for (page, image) in &rcar.textures {
@@ -11536,18 +11608,43 @@ impl Engine {
                             self.textures.insert(format!("rival{i}:{page}"), tex);
                         }
                     }
-                    crate::retail_runtime_layers::build_rival_mesh(
-                        &rcar,
-                        i,
-                        &format!("rival{i}"),
-                        &rival_extra_parts,
-                        &mut rival_two_sided,
+                    let license = crate::retail_runtime_layers::license_dummy(&rcar);
+                    let (m, m206, keep, origins, fce_pos, oh, shade, odl) =
+                        crate::retail_runtime_layers::build_rival_mesh(
+                            &rcar,
+                            i,
+                            &format!("rival{i}"),
+                            &rival_extra_parts,
+                            &mut rival_two_sided,
+                        );
+                    (
+                        m,
+                        m206,
+                        keep,
+                        origins,
+                        fce_pos,
+                        oh,
+                        shade,
+                        odl,
+                        license.map(|l| l.0),
+                        license.map(|l| l.1).unwrap_or(false),
                     )
                 }
                 Err(err) => {
                     log::warn!("rival {i} car {rival_car_name}: {err}");
                     let m = mesh_clone(&mesh);
-                    (m.clone(), m, Vec::new(), Vec::new(), Vec::new(), Vec::new())
+                    (
+                        m.clone(),
+                        m,
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        None,
+                        false,
+                    )
                 }
             };
             // Round 321: two-sided flags filtered in the same triangle order as
@@ -11563,6 +11660,10 @@ impl Engine {
                 part_origins: rival_part_origins,
                 fce_positions: rival_fce_positions,
                 oh_flags: rival_oh_flags,
+                shade_flags: rival_shade_flags,
+                odl_flags: rival_odl_flags,
+                license_dummy: rival_license_dummy,
+                license_euro: rival_license_euro,
                 captured_origin: None,
                 captured_oh_turn: None,
                 debug_centre: None,
@@ -11608,6 +11709,10 @@ impl Engine {
                 part_origins: Vec::new(),
                 fce_positions: Vec::new(),
                 oh_flags: Vec::new(),
+                shade_flags: Vec::new(),
+                odl_flags: Vec::new(),
+                license_dummy: None,
+                license_euro: false,
                 captured_origin: None,
                 captured_oh_turn: None,
                 debug_centre: None,
@@ -11647,6 +11752,10 @@ impl Engine {
                 part_origins: Vec::new(),
                 fce_positions: Vec::new(),
                 oh_flags: Vec::new(),
+                shade_flags: Vec::new(),
+                odl_flags: Vec::new(),
+                license_dummy: None,
+                license_euro: false,
                 captured_origin: None,
                 captured_oh_turn: None,
                 debug_centre: None,

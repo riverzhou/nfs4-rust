@@ -12,7 +12,7 @@
 //! | 417DC0 | verified | 56/56 racer flags@1918=0 & target@1920..1928=0; R640 dump-code oracle 56/56 matches model |
 //! | 4ED8A0 | verified | 54 live FCEs: 0/54 weight arrays nonzero, 0 flags bit0; R640 dump-code oracle 54/54 EAX=1, 0 bytes changed |
 //! | 45BA50 | partial | 48/48 active racers use the 8-point fast path; 45B200 output fields all 0 |
-//! | 5283A0 | partial | 16 sound rows read; 224/224 wheel-slip fields 0 and 5BFE0C[9]=0 |
+//! | 5283A0 | verified | R649 7-dump dump-code oracle: volumes/positions/direction/voice post-scale; live gates still 0 |
 //! | 41A950 | verified | 5 dumps: 5CCED4 equals formula(phase,word), incl. halved variants |
 //! | 43BF60 | verified | R642 dump-code oracle: (17,0,0) writes anchor +0x170=17/+0x16C=2/+0x184..; dialog anchor null -> 43DB90(0,17) |
 //! | 4EF730 | partial | 9 live FCEs store 0x10D1..0x10D8 at +7992; 4EF920 TGA path shares +7992 |
@@ -1454,6 +1454,166 @@ pub const R601X_5283A0_VOICE_POOL_ACTIVE: [usize; 7] = [13, 14, 14, 13, 14, 0, 1
 pub const R601X_5283A0_VOICE_ROW_REFS: usize = 0;
 pub const R601X_5283A0_VOICE_ROW_OFF: usize = 124;
 
+// Round649 a0: dump-code observed-state oracle (sub_5283A0, 7 dumps).
+pub const R601X_649_5283A0_ORACLE_SPEED_BITS: [u32; 7] = [
+    0x40B58E53, 0x00000000, 0x00000000, 0x41B03AC5, 0x41B11131, 0x00000000, 0x00000000,
+];
+pub const R601X_649_5283A0_ORACLE_VEL_BITS: [[u32; 3]; 7] = [
+    [0x40A4432D, 0xBF31F2C8, 0xC0451A80],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0x418A58E2, 0xC0043C8E, 0xC16056CA],
+    [0x418911AE, 0xC001F7B4, 0xC1660726],
+    [0, 0, 0],
+    [0, 0, 0],
+];
+pub const R601X_649_5283A0_ORACLE_FWD_BITS: [[u32; 3]; 7] = [
+    [0xBEE812BD, 0xB68DC000, 0xBF6428E8],
+    [0xBF16FB1F, 0xB68DC000, 0xBF4EB3F7],
+    [0xBF16FB1F, 0xB68DC000, 0xBF4EB3F7],
+    [0xBF108123, 0xBB8FC470, 0xBF53501D],
+    [0xBF1470C1, 0xBB8EEF8E, 0xBF50911F],
+    [0, 0, 0],
+    [0xBF16FB1F, 0xB68DC000, 0xBF4EB3F7],
+];
+pub const R601X_649_5283A0_ORACLE_WHEEL0_BITS: [[u32; 3]; 7] = [
+    [0xC28BB071, 0x40B4BE40, 0x424FDECC],
+    [0xC28F060F, 0x40BBBA55, 0x42537405],
+    [0xC28F084B, 0x40BBF3CC, 0x4253D661],
+    [0xC240B55C, 0x403768A3, 0x421EB374],
+    [0xC23E6CE8, 0x4032A7D2, 0x421C6747],
+    [0, 0, 0],
+    [0xC28EFBBC, 0x40BBBCC1, 0x4253947C],
+];
+pub const R601X_649_5283A0_ORACLE_WHEEL2_BITS: [[u32; 3]; 7] = [
+    [0xC290ED29, 0x40BC14C7, 0x424EDBD0],
+    [0xC294421A, 0x40C4215D, 0x425469E9],
+    [0xC294352A, 0x40C3CF52, 0x4253F7EA],
+    [0xC24B3B7D, 0x40444CB3, 0x421EF0B6],
+    [0xC248F1E6, 0x403FAB1D, 0x421CCA80],
+    [0, 0, 0],
+    [0xC2943C64, 0x40C3FA2D, 0x42543204],
+];
+pub const R601X_649_5283A0_ORACLE_POS0_BITS: [[u32; 3]; 7] = [
+    [0xC28C0293, 0x40B57033, 0x42504159],
+    [0xC28F060F, 0x40BBBA55, 0x42537405],
+    [0xC28F084B, 0x40BBF3CC, 0x4253D661],
+    [0xC242DEC0, 0x403B8A87, 0x42207422],
+    [0xC240912F, 0x4036B790, 0x421E3355],
+    [0, 0, 0],
+    [0xC28EFBBC, 0x40BBBCC1, 0x4253947C],
+];
+pub const R601X_649_5283A0_ORACLE_POS2_BITS: [[u32; 3]; 7] = [
+    [0xC290ED29, 0x40BC14C7, 0x424EDBD0],
+    [0xC294421A, 0x40C4215D, 0x425469E9],
+    [0xC294352A, 0x40C3CF52, 0x4253F7EA],
+    [0xC24B3B7D, 0x40444CB3, 0x421EF0B6],
+    [0xC248F1E6, 0x403FAB1D, 0x421CCA80],
+    [0, 0, 0],
+    [0xC2943C64, 0x40C3FA2D, 0x42543204],
+];
+pub const R601X_649_5283A0_ORACLE_DIR0_BITS: [[u32; 3]; 7] = [
+    [0x3EE812BD, 0x368DC000, 0x3F6428E8],
+    [0x3F16FB1F, 0x368DC000, 0x3F4EB3F7],
+    [0x3F16FB1F, 0x368DC000, 0x3F4EB3F7],
+    [0x3F108123, 0x3B8FC470, 0x3F53501D],
+    [0x3F1470C1, 0x3B8EEF8E, 0x3F50911F],
+    [0x80000000, 0x80000000, 0x80000000],
+    [0x3F16FB1F, 0x368DC000, 0x3F4EB3F7],
+];
+pub const R601X_649_5283A0_ORACLE_DIR1_BITS: [[u32; 3]; 7] = [
+    [0xBEE812BD, 0xB68DC000, 0xBF6428E8],
+    [0xBF16FB1F, 0xB68DC000, 0xBF4EB3F7],
+    [0xBF16FB1F, 0xB68DC000, 0xBF4EB3F7],
+    [0xBF108123, 0xBB8FC470, 0xBF53501D],
+    [0xBF1470C1, 0xBB8EEF8E, 0xBF50911F],
+    [0, 0, 0],
+    [0xBF16FB1F, 0xB68DC000, 0xBF4EB3F7],
+];
+pub const R601X_649_5283A0_ORACLE_VEL_UNIT_BITS: [[u32; 3]; 7] = [
+    [0x3F5A0E6E, 0xBDEC396C, 0xBF02D386],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0x3F460057, 0xBDBD417D, 0xBF20893A],
+    [0x3F434DF2, 0xBDB92F94, 0xBF23E106],
+    [0, 0, 0],
+    [0, 0, 0],
+];
+pub const R601X_649_5283A0_ORACLE_VEL_HALF_BITS: [[u32; 3]; 7] = [
+    [0x4024432D, 0xBEB1F2C8, 0xBFC51A80],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0x410A58E2, 0xBF843C8E, 0xC0E056CA],
+    [0x410911AE, 0xBF81F7B4, 0xC0E60726],
+    [0, 0, 0],
+    [0, 0, 0],
+];
+pub const R601X_649_5283A0_ORACLE_VOL_BITS: [[u32; 16]; 7] = [
+    [
+        0x3DC1A8E1, 0x3DC1A8E1, 0x3E41A8E1, 0x3F000000, 0x3DC1A8E1, 0x3DC1A8E1, 0x3E41A8E1,
+        0x3F000000, 0x3E41A8E1, 0x3E41A8E1, 0x3EC1A8E1, 0x3F800000, 0x3E41A8E1, 0x3E41A8E1,
+        0x3EC1A8E1, 0x3F800000,
+    ],
+    [
+        0, 0, 0, 0x3F000000, 0, 0, 0, 0x3F000000, 0, 0, 0, 0x3F800000, 0, 0, 0, 0x3F800000,
+    ],
+    [
+        0, 0, 0, 0x3F000000, 0, 0, 0, 0x3F000000, 0, 0, 0, 0x3F800000, 0, 0, 0, 0x3F800000,
+    ],
+    [
+        0x3EBBFA6C, 0x3EBBFA6C, 0x3F000000, 0x3F000000, 0x3EBBFA6C, 0x3EBBFA6C, 0x3F000000,
+        0x3F000000, 0x3F3BFA6C, 0x3F3BFA6C, 0x3F800000, 0x3F800000, 0x3F3BFA6C, 0x3F3BFA6C,
+        0x3F800000, 0x3F800000,
+    ],
+    [
+        0x3EBCDF23, 0x3EBCDF23, 0x3F000000, 0x3F000000, 0x3EBCDF23, 0x3EBCDF23, 0x3F000000,
+        0x3F000000, 0x3F3CDF23, 0x3F3CDF23, 0x3F800000, 0x3F800000, 0x3F3CDF23, 0x3F3CDF23,
+        0x3F800000, 0x3F800000,
+    ],
+    [
+        0, 0, 0, 0x3F000000, 0, 0, 0, 0x3F000000, 0, 0, 0, 0x3F800000, 0, 0, 0, 0x3F800000,
+    ],
+    [
+        0, 0, 0, 0x3F000000, 0, 0, 0, 0x3F000000, 0, 0, 0, 0x3F800000, 0, 0, 0, 0x3F800000,
+    ],
+];
+pub const R601X_649_5283A0_ORACLE_FLAG_VOL_BITS: [u32; 7] = [
+    0x3F306A38, 0x3F000000, 0x3F000000, 0x3F800000, 0x3F800000, 0x3F000000, 0x3F000000,
+];
+pub const R601X_649_5283A0_ORACLE_VOICE_AFTER_BITS: [[u32; 2]; 7] = [
+    [0xBF400000, 0x3F400000],
+    [0xBF400000, 0x3F400000],
+    [0xBF400000, 0x3F400000],
+    [0xBF400000, 0x3F400000],
+    [0xBF400000, 0x3F400000],
+    [0xBF400000, 0x3F400000],
+    [0xBF400000, 0x3F400000],
+];
+pub const R601X_649_5283A0_ORACLE_NCALLS: [[u32; 16]; 7] = [
+    [
+        1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3,
+    ],
+    [
+        1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3,
+    ],
+    [
+        1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3,
+    ],
+    [
+        1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3,
+    ],
+    [
+        1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3,
+    ],
+    [
+        1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3,
+    ],
+    [
+        1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3, 1, 0x0000001E, 2, 3,
+    ],
+];
+pub const R601X_649_5283A0_ORACLE_A3: [u32; 4] = [1, 3, 12, 13];
+
 // ===========================================================================
 // sub_41A950 @ 0x0041A950: three-slot pressure counter correction
 // ===========================================================================
@@ -2774,6 +2934,104 @@ mod tests {
             assert_eq!(st.scale_1300, 0);
             assert_eq!(st.cleared_20_24_28, [0; 3]);
             assert_eq!(st.cleared_2036, 0);
+        }
+    }
+
+    #[test]
+    fn r649_a0_5283a0_observed_state_oracle_all_seven_dumps() {
+        // Round649 a0: each dump's own 0x005283A0 bytes run on its own mapped
+        // memory with a scripted sub_5277D0 argument recorder (sub_4E9C80 is
+        // real dumped code).  Racer index 1 for the six race dumps; dialog has
+        // no racer and runs a zeroed scratch racer.  All numbers below are the
+        // observed 5277D0 arguments / return values of those executions.
+        assert_eq!(R601X_649_5283A0_ORACLE_A3, [1, 3, 12, 13]);
+        let console = 8u32;
+        for di in 0..7 {
+            let speed = bits_to_f32(R601X_649_5283A0_ORACLE_SPEED_BITS[di]);
+            for a2 in 0..4usize {
+                for (k, &a3) in R601X_649_5283A0_ORACLE_A3.iter().enumerate() {
+                    let ref_bits = R601X_5283A0_TABLE_REF_BITS[a3 as usize];
+                    let count = R601X_5283A0_TABLE_COUNTS[a3 as usize];
+                    let o = r601x_5283a0_volume(a2 as i32, a3, console, speed, 0, count, ref_bits)
+                        .unwrap();
+                    assert_eq!(
+                        o.volume.to_bits(),
+                        R601X_649_5283A0_ORACLE_VOL_BITS[di][a2 * 4 + k],
+                        "di {di} a2 {a2} a3 {a3}"
+                    );
+                    assert_eq!(o.voices, count);
+                    assert_eq!(
+                        R601X_649_5283A0_ORACLE_NCALLS[di][a2 * 4 + k],
+                        count,
+                        "calls di {di} a2 {a2} a3 {a3}"
+                    );
+                }
+            }
+            assert_eq!(R601X_649_5283A0_ORACLE_NCALLS[di][0], 1);
+            // gate-forced synthetic branch: flag1252=1, a2=2, a3=1
+            let o = r601x_5283a0_volume(2, 1, console, speed, 1, 1, 0x41F0_0000).unwrap();
+            assert_eq!(
+                o.volume.to_bits(),
+                R601X_649_5283A0_ORACLE_FLAG_VOL_BITS[di],
+                "flag volume di {di}"
+            );
+            let vel = [
+                bits_to_f32(R601X_649_5283A0_ORACLE_VEL_BITS[di][0]),
+                bits_to_f32(R601X_649_5283A0_ORACLE_VEL_BITS[di][1]),
+                bits_to_f32(R601X_649_5283A0_ORACLE_VEL_BITS[di][2]),
+            ];
+            let fwd = [
+                bits_to_f32(R601X_649_5283A0_ORACLE_FWD_BITS[di][0]),
+                bits_to_f32(R601X_649_5283A0_ORACLE_FWD_BITS[di][1]),
+                bits_to_f32(R601X_649_5283A0_ORACLE_FWD_BITS[di][2]),
+            ];
+            let wheel0 = [
+                bits_to_f32(R601X_649_5283A0_ORACLE_WHEEL0_BITS[di][0]),
+                bits_to_f32(R601X_649_5283A0_ORACLE_WHEEL0_BITS[di][1]),
+                bits_to_f32(R601X_649_5283A0_ORACLE_WHEEL0_BITS[di][2]),
+            ];
+            let wheel2 = [
+                bits_to_f32(R601X_649_5283A0_ORACLE_WHEEL2_BITS[di][0]),
+                bits_to_f32(R601X_649_5283A0_ORACLE_WHEEL2_BITS[di][1]),
+                bits_to_f32(R601X_649_5283A0_ORACLE_WHEEL2_BITS[di][2]),
+            ];
+            let p0 = r601x_5283a0_source_position(wheel0, vel, 0);
+            let p2 = r601x_5283a0_source_position(wheel2, vel, 2);
+            for i in 0..3 {
+                assert_eq!(p0[i].to_bits(), R601X_649_5283A0_ORACLE_POS0_BITS[di][i]);
+                assert_eq!(p2[i].to_bits(), R601X_649_5283A0_ORACLE_POS2_BITS[di][i]);
+                assert_eq!(p0[i].to_bits(), R601X_649_5283A0_ORACLE_POS0_BITS[di][i]);
+            }
+            let u = r601x_5283a0_velocity_unit(vel);
+            let h = r601x_5283a0_velocity_half(vel);
+            let (d0, s0) = r601x_5283a0_direction(fwd, 0);
+            let (d1, s1) = r601x_5283a0_direction(fwd, 1);
+            for i in 0..3 {
+                assert_eq!(u[i].to_bits(), R601X_649_5283A0_ORACLE_VEL_UNIT_BITS[di][i]);
+                assert_eq!(h[i].to_bits(), R601X_649_5283A0_ORACLE_VEL_HALF_BITS[di][i]);
+                assert_eq!(d0[i].to_bits(), R601X_649_5283A0_ORACLE_DIR0_BITS[di][i]);
+                assert_eq!(d1[i].to_bits(), R601X_649_5283A0_ORACLE_DIR1_BITS[di][i]);
+            }
+            assert_eq!(s0, -1.0);
+            assert_eq!(s1, 1.0);
+            let count1 = R601X_5283A0_TABLE_COUNTS[1] as usize;
+            let count3 = R601X_5283A0_TABLE_COUNTS[3] as usize;
+            let mut voice = 0.75f32;
+            for _ in 0..count1 {
+                voice = r601x_5283a0_voice_volume_after_trigger(voice, s0);
+            }
+            assert_eq!(
+                voice.to_bits(),
+                R601X_649_5283A0_ORACLE_VOICE_AFTER_BITS[di][0]
+            );
+            let mut voice = 0.75f32;
+            for _ in 0..count3 {
+                voice = r601x_5283a0_voice_volume_after_trigger(voice, s0);
+            }
+            assert_eq!(
+                voice.to_bits(),
+                R601X_649_5283A0_ORACLE_VOICE_AFTER_BITS[di][1]
+            );
         }
     }
 }

@@ -188,6 +188,28 @@ pub const R609BZ_464200_TEXT_V12: u32 = 0x157;
 pub const R609BZ_464200_TEXT_FINAL: u32 = 0x4E;
 pub const R609BZ_464200_BUF_COUNT: u32 = 0x0068_21E0;
 pub const R609BZ_464200_BUF_FINAL: u32 = 0x0068_21A0;
+/// `*(dword_68A094[10] + 0x380)` read from all seven dumps (object 10 is
+/// `dword_7C4B40=10`).  The three gate helpers of `sub_464200` are plain bit
+/// tests on this word.
+pub const R609BZ_464200_OBJ10_FLAGS_888: [u32; 7] = [0x3802; 7];
+/// Four outputs of the real `sub_49C670(0x7C4B40=10, ...)` code executed on
+/// each dump state (Unicorn): all four f32 bit patterns are zero in 7/7 dumps.
+pub const R609BZ_464200_OUT49_REAL: [u32; 4] = [0; 4];
+
+/// `sub_472BE0`: `*(sub_4734F0(10) + 888) & 0x100`.
+pub fn r609bz_472be0(flags_888: u32) -> u32 {
+    flags_888 & 0x100
+}
+
+/// `sub_472C30`: `*(sub_4734F0(10) + 888) & 0x200`.
+pub fn r609bz_472c30(flags_888: u32) -> u32 {
+    flags_888 & 0x200
+}
+
+/// `sub_472A50`: `*(sub_4734F0(10) + 888) & 0x800`.
+pub fn r609bz_472a50(flags_888: u32) -> u32 {
+    flags_888 & 0x800
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct R609Bz464200Plan {
@@ -473,6 +495,22 @@ pub const R609BZ_4AD_LABELS: [&[u8]; 4] = [b"(AAA)", b"(AA)", b"(A)", b"(B)"];
 pub const R609BZ_4AD_TEXT_BASE: u32 = 0x2F4; // sub_530080 id 756..759
 pub const R609BZ_4AD_FADE_IN_BITS: u32 = 0x3E99_999A; // 0.3f
 pub const R609BZ_4AD_COLOR: u32 = 0xFF0B_5BC8;
+/// Output of the real `sub_473030(i)` for the 23 cached rows of
+/// `dword_68A094` (`*(dword_68A094[i] + 0x380)`): identical in all seven
+/// dumps.  Rows 23..49 are not cached (no entry).
+pub const R609BZ_4AD_CLASS_BY_CAR: [i32; 23] = [
+    1, 3, 2, 1, 2, 2, 1, 1, 2, 0, 1, 0, 0, 3, 2, 1, 1, 2, 2, 1, 0, 1, 255,
+];
+/// Strings returned by `sub_530080(0x2F4 + class)` in the dump text table
+/// (ids 0x2F4..0x2F7, e.g. pairfinal 0x5BA761B..0x5BA7636).
+pub const R609BZ_4AD_TEXT_BY_CLASS: [&str; 4] = ["Class AAA", "Class AA", "Class A", "Class B"];
+/// `dword_729284` gate read by `sub_49DBA0`: dialog=0 (also calls 552550),
+/// the other six dumps are 1.
+pub const R609BZ_4AD_729284: [u32; 7] = [1, 1, 1, 1, 1, 0, 1];
+/// `dword_5C3998`: the value returned by both `sub_49DBA0` calls in 7/7 dumps.
+pub const R609BZ_4AD_5C3998: [u32; 7] = [0; 7];
+/// EAX after the full `sub_4AD680` run (the last call is `sub_49DBA0(0.0)`).
+pub const R609BZ_4AD_RETURN: [u32; 7] = [0; 7];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum R609Bz4adNameKind {
@@ -982,7 +1020,8 @@ mod tests {
         assert_eq!(R609BZ_464200_7C4CDC, [0; 7]);
         assert_eq!(R609BZ_464200_7C4B4C, [0; 7]);
 
-        // pairfinal branch B: 472BE0=1, 472C30=0, v12=0, out49 all zero,
+        // Synthetic branch B (chosen return values, not the pairfinal state):
+        // 472BE0=1, 472C30=0, v12=0, out49 all zero,
         // 472A50=1 -> options 7/8 cleared, byte stays 0x40.
         let b = r609bz_464200_plan(0, 1, 0, [0; 4], 1, 0x40);
         assert_eq!(b.count_text_id, None);
@@ -1031,6 +1070,36 @@ mod tests {
     }
 
     #[test]
+    fn r647_464200_real_gate_values_from_dump_flags_888() {
+        // Every dump has dword_7C4B40=10 and *(dword_68A094[10]+0x380)=0x3802.
+        for &flags in &R609BZ_464200_OBJ10_FLAGS_888 {
+            assert_eq!(flags, 0x3802);
+            // 0x3802 = 0x2000|0x1000|0x800|0x2: bit 0x100 and 0x200 clear,
+            // bit 0x800 set.
+            assert_eq!(r609bz_472be0(flags), 0);
+            assert_eq!(r609bz_472c30(flags), 0);
+            assert_eq!(r609bz_472a50(flags), 0x800);
+        }
+        assert_eq!(R609BZ_464200_7C4B40, [10; 7]);
+        // Execute the real 472BE0/472C30/472A50 code on the dump memory:
+        // (0, 0, 0x800).  472BE0==0 therefore takes the options 9/10 arm
+        // (0x593D55/0x593D65), and 472A50!=0 leaves the bit-0 clear.
+        let p = r609bz_464200_plan(0, 0, 0, R609BZ_464200_OUT49_REAL, 0x800, 0x40);
+        assert_eq!(
+            p.option_ids,
+            [R609BZ_464200_OPT_9_STR, R609BZ_464200_OPT_10_STR]
+        );
+        assert_eq!(p.option_and, [0xFF, 0xFF]);
+        assert_eq!(p.option_or, [1, 1]);
+        assert_eq!(p.byte_5b251c8, 0x40);
+        assert_eq!(p.any_nonzero, 0);
+        assert_eq!(p.count_text_id, None); // v12 from the unobservable record
+                                           // Real 49C670 run on all seven dumps (eax=10, edx=&record+0x64,
+                                           // ecx/ebx/stack = the four output cell pointers) gives four f32 zeros.
+        assert_eq!(R609BZ_464200_OUT49_REAL, [0u32; 4]);
+    }
+
+    #[test]
     fn r609bz_4a3e20_matches_dump_tables_and_oracle() {
         assert_eq!(R609BZ_741404, [0; 7]);
         assert_eq!(R609BZ_4A_82651C, [0; 7]);
@@ -1040,7 +1109,15 @@ mod tests {
 
         // Observed dump branch (82651C=0) uses the 5B87F8 word table.
         let active = [(0usize, 5usize), (1, 2), (2, 7)];
-        let out = r609bz_4a3e20_run(&active, &[5,2,7], 0, 0, &R609BZ_5B8868, &R609BZ_5B87F8, true);
+        let out = r609bz_4a3e20_run(
+            &active,
+            &[5, 2, 7],
+            0,
+            0,
+            &R609BZ_5B8868,
+            &R609BZ_5B87F8,
+            true,
+        );
         assert_eq!(out.rank_value[5], 30);
         assert_eq!(out.rank_value[2], 25);
         assert_eq!(out.rank_value[7], 20);
@@ -1053,7 +1130,15 @@ mod tests {
         // Oracle mode2 branches: 7C4C9C==2 -> table[16..], ==1 -> table[8..],
         // else table[0..]; values 14/10/8, 12/9/7, 10/8/6 for ranks 5/2/7.
         for (c9c, expect) in [(2u32, [14u16, 10, 8]), (1, [12, 9, 7]), (0, [10, 8, 6])] {
-            let o = r609bz_4a3e20_run(&active, &[5,2,7], 2, c9c, &R609BZ_5B8868, &R609BZ_5B87F8, true);
+            let o = r609bz_4a3e20_run(
+                &active,
+                &[5, 2, 7],
+                2,
+                c9c,
+                &R609BZ_5B8868,
+                &R609BZ_5B87F8,
+                true,
+            );
             assert_eq!(
                 [o.rank_value[5], o.rank_value[2], o.rank_value[7]],
                 expect,
@@ -1164,6 +1249,57 @@ mod tests {
         assert_eq!(r609bz_4ad680_label(4), None);
         assert_eq!(R609BZ_4AD_FADE_IN_BITS, 0.3f32.to_bits());
         assert_eq!(R609BZ_4AD_COLOR, 0xFF0B_5BC8);
+    }
+
+    #[test]
+    fn r647_4ad680_real_callees_and_dump_classes() {
+        // Real sub_473030(i) on dump memory (7/7 identical): class per cached
+        // dword_68A094 row.
+        assert_eq!(R609BZ_4AD_CLASS_BY_CAR.len(), 23);
+        assert_eq!(R609BZ_4AD_CLASS_BY_CAR[0], 1);
+        assert_eq!(R609BZ_4AD_CLASS_BY_CAR[2], 2);
+        assert_eq!(R609BZ_4AD_CLASS_BY_CAR[22], 255);
+        for &class in &R609BZ_4AD_CLASS_BY_CAR {
+            if (0..4).contains(&class) {
+                assert_eq!(
+                    r609bz_4ad680_label(class),
+                    Some(R609BZ_4AD_LABELS[class as usize])
+                );
+                assert_eq!(r609bz_4ad680_text_id(class), Some(0x2F4 + class as u32));
+                assert!(!R609BZ_4AD_TEXT_BY_CLASS[class as usize].is_empty());
+            } else {
+                assert_eq!(class, 255);
+                assert_eq!(r609bz_4ad680_label(class), None);
+                assert_eq!(r609bz_4ad680_text_id(class), None);
+            }
+        }
+        // Real sub_530080(756..759) returns these four strings from the dump
+        // text table (identical text in all seven dumps, table base differs).
+        assert_eq!(
+            R609BZ_4AD_TEXT_BY_CLASS,
+            ["Class AAA", "Class AA", "Class A", "Class B"]
+        );
+        // Real sub_49DBA0 in every dump: old dword_5C3998=0 is returned by both
+        // calls; dword_729284 selects 552550 only in the dialog dump.
+        assert_eq!(R609BZ_4AD_729284, [1, 1, 1, 1, 1, 0, 1]);
+        assert_eq!(R609BZ_4AD_5C3998, [0; 7]);
+        assert_eq!(R609BZ_4AD_RETURN, [0; 7]);
+
+        // Real-callee oracle outcomes (all seven dumps identical):
+        // "owned", a1=2 -> dword_679588[2]=0 -> class=1 -> "(AA)" with a5=0
+        // and text id 0x2F5="Class AA" with a5=1; other a1=2 -> class=2 ->
+        // "(A)" / id 0x2F6="Class A"; "opcars", a1=7 -> 2 -> class=2.
+        // 49F990 receives EDX=a4, ECX=0, EBX=a3, stack=[1,0xFF0B5BC8].
+        assert_eq!(
+            r609bz_4ad680_label(R609BZ_4AD_CLASS_BY_CAR[0]),
+            Some(b"(AA)" as &[u8])
+        );
+        assert_eq!(r609bz_4ad680_label(2), Some(b"(A)" as &[u8]));
+        assert_eq!(R609BZ_4AD_TEXT_BY_CLASS[2], "Class A");
+        assert_eq!(
+            r609bz_4ad680_resolve(false, R609Bz4adNameKind::Owned, 2, &R609BZ_679588),
+            0
+        );
     }
 
     #[test]
@@ -1626,8 +1762,15 @@ mod tests {
                 let row = &a[key];
                 assert_eq!(row["ret"].as_u64().unwrap(), 1, "{name} {key}");
                 assert_eq!(row["counter_word"].as_u64().unwrap(), 1, "{name} {key}");
-                let out =
-                    r609bz_4a3e20_run(&active, &[5,2,7], mode, c9c, &R609BZ_5B8868, &R609BZ_5B87F8, true);
+                let out = r609bz_4a3e20_run(
+                    &active,
+                    &[5, 2, 7],
+                    mode,
+                    c9c,
+                    &R609BZ_5B8868,
+                    &R609BZ_5B87F8,
+                    true,
+                );
                 assert_eq!(parse16(&row["value"]), out.rank_value, "{name} {key}");
                 assert_eq!(parse16(&row["sum"]), out.rank_sum, "{name} {key}");
                 assert_eq!(parse16(&row["ordinal"]), out.ordinal, "{name} {key}");

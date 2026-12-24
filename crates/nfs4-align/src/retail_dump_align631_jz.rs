@@ -139,6 +139,7 @@ pub const R631JZ_TOTAL_BYTES: u32 = 5432;
 
 pub type R631JzObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R631JZ_U32_OBS: &[R631JzObs] = &[
     crate::obs_row!("821B30", 0x00821B30, [ 0x0000016D, 0x0000016D, 0x0000016D, 0x0000016D, 0x0000016D, 0x00000167, 0x00000038, ]),
     crate::obs_row!("7C4CDC", 0x007C4CDC, [ 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, ]),

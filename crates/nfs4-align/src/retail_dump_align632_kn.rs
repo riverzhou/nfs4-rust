@@ -135,6 +135,7 @@ pub const R632KN_TOTAL_BYTES: u32 = 9128;
 
 pub type R632KnU32Obs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R632KN_U32_OBS: &[R632KnU32Obs] = &[
     crate::obs_row!("5CCA40", 0x005C_CA40, [ 0x3D00_0000, 0x3D00_0000, 0x3D00_0000, 0x3D00_0000, 0x3D00_0000, 0, 0x3D00_0000, ]),
     crate::obs_row!("5CCA44", 0x005C_CA44, [1, 1, 1, 1, 1, 0, 1]),

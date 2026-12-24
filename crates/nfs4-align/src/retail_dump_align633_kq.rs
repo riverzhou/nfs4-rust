@@ -244,6 +244,7 @@ pub const R633KQ_TOTAL_BYTES: u32 = 7097;
 
 pub type R633KqObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R633KQ_OBS: &[R633KqObs] = &[
     crate::obs_row!("4F7040.blend_lo", 0x0059_A595, [0x0; 7]),
     crate::obs_row!("4F7040.blend_hi", 0x0059_A599, [0x3F900000; 7]),

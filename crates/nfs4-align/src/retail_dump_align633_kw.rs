@@ -236,6 +236,7 @@ pub const R633KW_FUNCS: [R633KwFn; 24] = [
 
 pub type R633KwObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R633KW_OBS: [R633KwObs; 145] = [
     crate::obs_row!("48FEA0.flag", 0x007C4BEC, [0; 7]),
     crate::obs_row!("48FEA0.mode", 0x007C4BF4, [0; 7]),

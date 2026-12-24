@@ -148,6 +148,7 @@ pub struct R629JlObs8 {
     pub vals: [u8; 7],
 }
 
+#[rustfmt::skip]
 pub const R629JL_U32_OBS: &[R629JlObs] = &[
     // 64F1A4 is the shared 84-byte record table; dialog has it null.
     crate::obs_row!("64F1A4.ptr", 0x0064_F1A4, [ 0x05C3_702C, 0x032A_702C, 0x0335_702C, 0x032C_702C, 0x032A_702C, 0, 0x0322_702C, ]),

@@ -160,6 +160,7 @@ pub const R628JC_TOTAL_PINNED: u32 = 7 * 3200 - 257; // pause copy of sub_51E420
 
 pub type R628JcObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R628JC_U32_OBS: &[R628JcObs] = &[
     crate::obs_row!("41B2D0.7C4CF0", 0x007C_4CF0, [0; 7]),
     crate::obs_row!("41B2D0.7C4CE4", 0x007C_4CE4, [0; 7]),

@@ -138,6 +138,7 @@ pub const R628JA_TOTAL_BYTES: u32 = 3157;
 
 pub type R628JaU32Obs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R628JA_U32_OBS: &[R628JaU32Obs] = &[
     // sub_4084B0: 4 slots, stride 132 dwords = 528 bytes, state@+0, field2@+8, count@+512
     crate::obs_row!("4084B0.state[0]", 0x005C_BD4C, [0; 7]),

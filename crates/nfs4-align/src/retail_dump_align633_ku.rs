@@ -239,6 +239,7 @@ pub const R633KU_TOTAL_BYTES: u32 = 11411;
 
 pub type R633KuObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R633KU_OBS: &[R633KuObs] = &[
     crate::obs_row!("5865F0.fnptr", 0x005C_8F8C, [0x0; 7]),
     crate::obs_row!("4C1570.obj", 0x0074_1CC8, [0x0; 7]),

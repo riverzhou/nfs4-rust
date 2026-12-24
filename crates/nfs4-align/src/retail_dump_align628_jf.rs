@@ -139,6 +139,7 @@ pub const R628JF_TOTAL_BYTES: u32 = 3320;
 
 pub type R628JfU32Obs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R628JF_U32_OBS: &[R628JfU32Obs] = &[
     // sub_5382E0: glyph arrays (first row, even index 0)
     crate::obs_row!("5382E0.glyph_id0", 0x008A_DA8C, [0, 0, 0, 0, 0, 0x1003, 0]),

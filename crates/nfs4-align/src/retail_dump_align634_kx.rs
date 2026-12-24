@@ -236,6 +236,7 @@ pub const R634KX_FUNCS: [R634KxFn; 24] = [
 
 pub type R634KxObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R634KX_OBS: [R634KxObs; 272] = [
     crate::obs_row!("48FB30.code", 0x0048FB30, [ 1448235347, 1448235347, 1448235347, 1448235347, 1448235347, 1448235347, 1448235347, ]),
     crate::obs_row!("48FB30.mode", 0x007C4BF4, [0, 0, 0, 0, 0, 0, 0]),

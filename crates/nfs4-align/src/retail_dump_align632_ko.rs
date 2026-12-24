@@ -135,6 +135,7 @@ pub const R632KO_TOTAL_BYTES: u32 = 9518;
 
 pub type R632KoObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R632KO_OBS: &[R632KoObs] = &[
     crate::obs_row!("520880.alpha", 0x007CB074, [ 0x402CCCCD, 0x402CCCCD, 0x402CCCCD, 0x402CCCCD, 0x402CCCCD, 0x0, 0x402CCCCD, ]),
     crate::obs_row!("520880.count", 0x00741404, [0x0; 7]),

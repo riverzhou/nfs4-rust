@@ -60,6 +60,7 @@ pub const R635LL_FUNCS: [R635LlFn; 4] = [
 // gstatecheck2, inputlive, inputlive2, dialog, pause.
 pub type R635LlObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R635LL_OBS: &[R635LlObs] = &[
     crate::obs_row!("422310.enabled8", 0x005AEBF2, [0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001]),
     crate::obs_row!("422310.flag8", 0x005CECC0, [0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000]),

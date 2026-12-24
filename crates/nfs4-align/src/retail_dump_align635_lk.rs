@@ -74,6 +74,7 @@ pub const R635LK_FUNCS: [R635LkFn; 6] = [
 
 pub type R635LkObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R635LK_OBS: [R635LkObs; 133] = [
     crate::obs_row!("4747E0.5b31d4", 0x005b31d4, [0x00000001; 7]),
     crate::obs_row!("4747E0.82651c", 0x0082651c, [0x00000000; 7]),

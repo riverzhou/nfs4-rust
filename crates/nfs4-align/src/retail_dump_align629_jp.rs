@@ -147,6 +147,7 @@ pub struct R629JpBytesObs {
     pub bytes: &'static [u8],
 }
 
+#[rustfmt::skip]
 pub const R629JP_U32_OBS: &[R629JpU32Obs] = &[
     // sub_415E70
     crate::obs_row!("415E70.5CCE24", 0x005C_CE24, [0; 7]),

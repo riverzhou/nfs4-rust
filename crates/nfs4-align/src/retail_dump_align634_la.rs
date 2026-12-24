@@ -239,6 +239,7 @@ pub const R634LA_FUNCS: [R634LaFn; 24] = [
 
 pub type R634LaObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R634LA_OBS: [R634LaObs; 253] = [
     crate::obs_row!("4B7290.g4B40", 0x007C4B40, [0x0000000A, 0x0000000A, 0x0000000A, 0x0000000A, 0x0000000A, 0x0000000A, 0x0000000A]),
     crate::obs_row!("4B7290.g4B94", 0x007C4B94, [0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000]),

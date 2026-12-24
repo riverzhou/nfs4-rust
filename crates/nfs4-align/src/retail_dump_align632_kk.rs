@@ -146,6 +146,7 @@ pub struct R632KkObs64 {
     pub vals: [u64; 7],
 }
 
+#[rustfmt::skip]
 pub const R632KK_U32_OBS: &[R632KkObs] = &[
     crate::obs_row!("7C4B80", 0x007C4B80, [1; 7]),
     crate::obs_row!("5946A6", 0x005946A6, [0x41A00000; 7]),

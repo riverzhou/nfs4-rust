@@ -135,6 +135,7 @@ pub const R631KG_TOTAL_BYTES: u32 = 6770;
 
 pub type R631KgObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R631KG_U32_OBS: &[R631KgObs] = &[
     crate::obs_row!("7C3CC4", 0x007C3CC4, [0, 0, 0, 0, 0, 0, 0]),
     crate::obs_row!("7C3CC8", 0x007C3CC8, [0x44, 0x44, 0x44, 0x44, 0x44, 0xFFFFFDD8, 0xFFFFFDD8]),

@@ -133,6 +133,7 @@ pub const R629JQ_PIN_DUMPS_AGREE: u8 = 7;
 
 pub type R629JqU32Obs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R629JQ_U32_OBS: &[R629JqU32Obs] = &[
     // sub_5657C8
     crate::obs_row!("5657C8.9F55A0", 0x009F_55A0, [0x009F_0420; 7]),

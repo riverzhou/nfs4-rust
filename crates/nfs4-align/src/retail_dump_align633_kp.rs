@@ -50,6 +50,7 @@ pub const R633KP_TOTAL_BYTES: u32 = 6455;
 
 pub type R633KpObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R633KP_OBS: &[R633KpObs] = &[
     crate::obs_row!("514340.err_target", 0x008526AC, [0; 7]),
     crate::obs_row!("514340.prompt_flag", 0x0085292C, [0; 7]),

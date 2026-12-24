@@ -136,6 +136,7 @@ pub const R629JO_TOTAL_BYTES: u32 = 4154;
 
 pub type R629JoU32Obs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R629JO_U32_OBS: &[R629JoU32Obs] = &[
     // doubles / floats are recorded as their exact bit patterns
     crate::obs_row!("591117.lo", 0x0059_1117, [0x3333_3333; 7]),

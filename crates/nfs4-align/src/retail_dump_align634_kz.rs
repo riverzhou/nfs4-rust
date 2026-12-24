@@ -237,6 +237,7 @@ pub const R634KZ_FUNCS: [R634KzFn; 24] = [
 
 pub type R634KzObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R634KZ_OBS: [R634KzObs; 315] = [
     crate::obs_row!("4980C0.mode", 0x007C4BEC, [0, 0, 0, 0, 0, 0, 0]),
     crate::obs_row!("4980C0.t370", 0x0072B370, [0, 0, 0, 0, 0, 0, 0]),

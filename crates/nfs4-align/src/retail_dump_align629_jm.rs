@@ -135,6 +135,7 @@ pub const R629JM_TOTAL_BYTES: u32 = 3952;
 
 pub type R629JmObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R629JM_U32_OBS: &[R629JmObs] = &[
     // shared branch globals
     crate::obs_row!("7C4CF0", 0x007C_4CF0, [0; 7]),

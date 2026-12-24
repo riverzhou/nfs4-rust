@@ -118,6 +118,7 @@ pub const R628JE_TOTAL_BYTES: u32 = 3224;
 
 pub type U32Obs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R628JE_U32_OBS: &[U32Obs] = &[
     crate::obs_row!("4154E0.87EE74", 0x0087_EE74, [0; 7]),
     crate::obs_row!("4156D0.87EE74", 0x0087_EE74, [0; 7]),

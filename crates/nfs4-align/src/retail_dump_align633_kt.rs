@@ -238,6 +238,7 @@ pub const R633KT_TOTAL_BYTES: u32 = 10132;
 /// Dump observations: label, virtual address, seven dwords (order = R633KT_DUMPS).
 pub type R633KtObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R633KT_OBS: &[R633KtObs] = &[
     crate::obs_row!("47F990.mode", 0x00729284, [ 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000000, 0x00000001, ]),
     crate::obs_row!("47F990.count", 0x007C471C, [ 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001, ]),

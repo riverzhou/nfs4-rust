@@ -132,6 +132,7 @@ pub const R632KL_FUNCS: [R632KlFn; 12] = [
 pub type R632KlU32Obs = crate::common::ObsRow;
 
 // @@U32@@
+#[rustfmt::skip]
 pub const R632KL_U32_OBS: &[R632KlU32Obs] = &[
     crate::obs_row!("853B5C", 0x00853B5C, [0x22f, 0x1d2, 0x1d4, 0x29d, 0x2a2, 0, 0x1d6]),
     crate::obs_row!("853B60", 0x00853B60, [0, 0, 0, 0, 0, 0, 0]),

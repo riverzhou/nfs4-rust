@@ -236,6 +236,7 @@ pub const R634LE_FUNCS: [R634LeFn; 24] = [
 
 pub type R634LeObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R634LE_OBS: [R634LeObs; 327] = [
     crate::obs_row!("543640.count", 0x008B1C18, [0; 7]),
     crate::obs_row!("543640.num", 0x008B1C24, [0; 7]),

@@ -236,6 +236,7 @@ pub const R633KS_FUNCS: [R633KsFn; 24] = [
 // Dump observations (kit.load() / ranges-mapped reads only; order = R633KS_DUMPS)
 pub type R633KsObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R633KS_OBS: &[R633KsObs] = &[
     crate::obs_row!("541110.tag", 0x005A9CD8, [ 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, ]),
     crate::obs_row!("541270.tag", 0x005A9CDD, [ 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, ]),

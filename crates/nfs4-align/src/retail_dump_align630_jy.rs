@@ -136,6 +136,7 @@ pub const R630JY_TOTAL_BYTES: u32 = 5258;
 
 pub type R630JyObs = crate::common::ObsRow;
 
+#[rustfmt::skip]
 pub const R630JY_U32_OBS: &[R630JyObs] = &[
     crate::obs_row!("9EC2F8", 0x009EC2F8, [ 0x062A4790, 0x03914B1E, 0x039C3C50, 0x039348C6, 0x039148C6, 0x03909B56, 0x0388F356, ]),
     crate::obs_row!("9EC2EC", 0x009EC2EC, [ 0x00000000, 0x00105340, 0x00000000, 0x00010534, 0x00010534, 0x10534000, 0x0414D000, ]),

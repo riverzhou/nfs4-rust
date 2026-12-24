@@ -17,7 +17,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | `sub_546BB4` | verified | 9EED30 dword=0 -> `_FiniRtns(0x10,0xff)`; 5C3A28=5C3A2C=0x546BB0 (`ret`), 5C5FDC=5C5F94=0, 5C5F88=0x560B04 (`ret`) |
-//! | `sub_5571D0` | partial | probe root 0x9EC33C is 16 zero dwords in all 7 dumps (CS pointer +24 = 0): `sub_571590`/`sub_56E540` never initialized it, so no live probe/dispatch was observed |
+//! | `sub_5571D0` | verified (observed-state, R650) | 7/7 dump-code oracle: real probe `0x56E180` (97 B) on a scratch list at 0x9EC33C, 11 scenarios reproduce probe index / slot return / comparator call counts; live root still 16 zero dwords (5C7640=0, 826518=0) so no live call |
 //! | `sub_548280` | verified | 9EF370=1; 0x9F0038 rows 0..7 = (BNK ptr, same ptr, 0), `BNKl` at ptr, `*(u32*)(ptr+8)` = the 8 BNK sizes, e.g. pairfinal [0x430,0x88,0x9d0,0x8c,0x65c,0x790,0x150,0x894]; dialog only slot0=0x300 |
 //! | `sub_56DF00` | verified | 8 live comparator=0x56DDA0 list roots/dump (dialog 7): flags 2/3 have bit1 set, flags=1 roots take the clear-only branch; +24 CS pointers all non-null 0x20-aligned; 555510 freelist has 104 entries (dialog 108) each magic 0x46524545 |
 //! | `sub_451750` | verified | 31 B forwards (EAX,EDX,ECX)->EDX=a1,EBX=a2,ECX=a3 then EAX=0 to sub_4516E0; all 7 category records are zero; category0 key_fields=1,size=0x28,ptr=0x679678; 7 dumps identical |
@@ -220,6 +220,39 @@ pub const R600_5571D0_SESSION_COUNTER: u32 = 0x005C7640;
 pub const R600_5571D0_SESSION_COUNTER_DUMPS: [u32; 7] = [0; 7];
 pub const R600_5571D0_REGISTER_GATE_FN: u32 = 0x004F23A0;
 pub const R600_5571D0_REGISTER_GATE_826518: [u32; 7] = [0; 7];
+
+// Round 650 a3: 7-dump observed-state oracle with the REAL probe 0x56E180
+// (97 B, sha256 2fbb1b84.., FNV64 0x9A5E939D06C3C30E) executed from each
+// dump on a scratch list rooted at the live root address 0x9EC33C.
+// Name order == scenario order in docs/data/round650_a3_oracle.json.
+pub const R650_5571D0_PROBE_EA: u32 = 0x0056_E180;
+pub const R650_5571D0_PROBE_SIZE: usize = 97;
+pub const R650_5571D0_PROBE_FNV1A64: u64 = 0x9A5E_939D_06C3_C30E;
+/// SHA-256 of the 97-byte sub_56E180 body in all seven dumps (== PE).
+pub const R650_5571D0_PROBE_SHA256: &str =
+    "2fbb1b8470fa7be12c9b4ae29be3a9424d30ca7f4e7b8b774243efb135f03543";
+pub const R650_5571D0_ORACLE_NAMES: [&str; 11] = [
+    "empty_nullcmp",
+    "single_head_is_this",
+    "third_is_this",
+    "absent_nullcmp",
+    "cmp_absent_break_mid",
+    "cmp_present_index1",
+    "cmp_break_hides_present",
+    "cmp_empty_head",
+    "this_null",
+    "slot_returns_zero",
+    "single_absent",
+];
+pub const R650_5571D0_ORACLE_PROBE: [i32; 11] = [-1, 0, 2, -1, -1, 1, -1, -1, -1, 0, -1];
+/// EAX returned by 5571D0; 0x1234ABCD is the scratch vtable slot return.
+pub const R650_5571D0_ORACLE_RET: [u32; 11] = [
+    0x00000001, 0x1234ABCD, 0x1234ABCD, 0x00000001, 0x00000001, 0x1234ABCD, 0x00000001, 0x00000001,
+    0x00000001, 0x00000000, 0x00000001,
+];
+pub const R650_5571D0_ORACLE_SLOT_CALLS: [u32; 11] = [0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 0];
+pub const R650_5571D0_ORACLE_CMP_CALLS: [u32; 11] = [0, 0, 0, 0, 3, 2, 2, 1, 0, 0, 0];
+pub const R650_5571D0_ORACLE_SLOT_RET: u32 = 0x1234_ABCD;
 
 // ---- sub_548280 dump: 0x9EF370 byte + eight 0x9F0038 BNK slots -----------
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1165,8 +1198,11 @@ pub fn r600_546bb4_plan(fini_flag_dword: u32) -> R600546bb4Plan {
 // `sub_56E180` immediately enters `*(root+24)` (`root[6]`) as a critical
 // section.  In every dump 0x9EC33C is 16 zero dwords, i.e. the list created by
 // `sub_571590` -> `sub_56E540(&unk_9EC33C, sub_571430)` was never initialised in
-// these states.  The probe/dispatch therefore has no live numeric observation;
-// only the constants and the return-1 branch are pinned from disassembly.
+// these states, so the live snapshots contain no call of this function.
+// Round650 ran each dump's own bytes plus the real 56E180 on a scratch list
+// injected at 0x9EC33C (emulator copy only): probe == -1 -> return 1 and
+// probe in {0,1,2} -> vtable slot return are both observed (R650_5571D0_ORACLE_*,
+// docs/data/round650_a3_oracle.json).  The live root stays 16 zero dwords.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum R6005571d0AfterProbe {
@@ -1189,6 +1225,30 @@ pub fn r600_5571d0_after_probe(probe_index: i32) -> R6005571d0AfterProbe {
 /// probe can succeed.  Every observed dump has this dword zero.
 pub fn r600_5571d0_probe_root_initialized(root: &[u32; 16]) -> bool {
     root[6] != 0
+}
+
+/// Probe-index model for sub_56E180 on a chain of node ids. `this_pos` is the
+/// index of the target node (None if absent) and `ordered` selects the
+/// id-comparator mode (threshold = this_id): the walk stops at the first node
+/// whose id is greater than this_id even if the target is later in the chain.
+/// Reproduces the probe column of the seven-dump Round650 oracle.
+pub fn r650_5571d0_probe_index(
+    chain: &[u32],
+    this_id: u32,
+    this_pos: Option<usize>,
+    ordered: bool,
+) -> i32 {
+    let mut i = 0usize;
+    while i < chain.len() {
+        if this_pos == Some(i) {
+            return i as i32;
+        }
+        if ordered && chain[i] > this_id {
+            return -1;
+        }
+        i += 1;
+    }
+    -1
 }
 
 // ===========================================================================
@@ -1501,6 +1561,79 @@ mod tests {
         let mut synthesized = [0u32; 16];
         synthesized[6] = 0x001F_0EE0;
         assert!(r600_5571d0_probe_root_initialized(&synthesized));
+    }
+
+    /// Round 650 group a3: 7/7 dumps ran their own 5571D0 together with the
+    /// REAL probe 0x56E180 (97 B) on a scratch list injected at the live root
+    /// address 0x9EC33C (only the emulator copy is written).  Both return-1
+    /// branches and the vtable+0x2C dispatch are observed, including the
+    /// comparator short-circuit.  The live root is still 16 zero dwords, so
+    /// these snapshots contain no live call; the oracle closes the previously
+    /// stubbed probe.  Numbers: docs/data/round650_a3_oracle.json.
+    #[test]
+    fn r650_a3_5571d0_seven_dump_oracle_real_probe_both_branches() {
+        assert_eq!(R650_5571D0_PROBE_EA, 0x0056_E180);
+        assert_eq!(R650_5571D0_PROBE_EA, R600_5571D0_PROBE_FN);
+        assert_eq!(R650_5571D0_PROBE_SIZE, 97);
+        assert_eq!(R650_5571D0_PROBE_FNV1A64, 0x9A5E_939D_06C3_C30E);
+        assert_eq!(
+            R650_5571D0_PROBE_SHA256,
+            "2fbb1b8470fa7be12c9b4ae29be3a9424d30ca7f4e7b8b774243efb135f03543"
+        );
+        assert_eq!(R650_5571D0_ORACLE_NAMES.len(), 11);
+        assert_eq!(R650_5571D0_ORACLE_RET[0], 1);
+        assert_eq!(R650_5571D0_ORACLE_RET[1], R650_5571D0_ORACLE_SLOT_RET);
+        // case 9: the vtable slot itself returned 0 and 5571D0 returned 0.
+        assert_eq!(R650_5571D0_ORACLE_RET[9], 0);
+        assert_eq!(
+            R650_5571D0_ORACLE_SLOT_CALLS,
+            [0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 0]
+        );
+        assert_eq!(
+            R650_5571D0_ORACLE_CMP_CALLS,
+            [0, 0, 0, 0, 3, 2, 2, 1, 0, 0, 0]
+        );
+        for i in 0..11 {
+            let hit = R650_5571D0_ORACLE_PROBE[i] != -1;
+            assert_eq!(
+                R650_5571D0_ORACLE_SLOT_CALLS[i] as usize,
+                usize::from(hit),
+                "{}",
+                R650_5571D0_ORACLE_NAMES[i]
+            );
+            assert_eq!(
+                r600_5571d0_after_probe(R650_5571D0_ORACLE_PROBE[i]),
+                if hit {
+                    R6005571d0AfterProbe::CallSlot2c
+                } else {
+                    R6005571d0AfterProbe::ReturnOne
+                },
+                "{}",
+                R650_5571D0_ORACLE_NAMES[i]
+            );
+        }
+        // Rust probe-index model vs the observed probe EAX, one call per case.
+        let p = &R650_5571D0_ORACLE_PROBE;
+        assert_eq!(r650_5571d0_probe_index(&[], 0x55, None, false), p[0]);
+        assert_eq!(r650_5571d0_probe_index(&[0x77], 0x77, Some(0), false), p[1]);
+        assert_eq!(
+            r650_5571d0_probe_index(&[0x11, 0x22, 0x33], 0x33, Some(2), false),
+            p[2]
+        );
+        assert_eq!(
+            r650_5571d0_probe_index(&[0x11, 0x22, 0x33], 0x99, None, false),
+            p[3]
+        );
+        assert_eq!(r650_5571d0_probe_index(&[10, 20, 30], 15, None, true), p[4]);
+        assert_eq!(r650_5571d0_probe_index(&[10, 20], 20, Some(1), true), p[5]);
+        assert_eq!(
+            r650_5571d0_probe_index(&[10, 20, 5], 5, Some(2), true),
+            p[6]
+        );
+        assert_eq!(r650_5571d0_probe_index(&[], 9, None, true), p[7]);
+        assert_eq!(r650_5571d0_probe_index(&[], 0, None, false), p[8]);
+        assert_eq!(r650_5571d0_probe_index(&[0x77], 0x77, Some(0), false), p[9]);
+        assert_eq!(r650_5571d0_probe_index(&[1], 2, None, false), p[10]);
     }
 
     #[test]

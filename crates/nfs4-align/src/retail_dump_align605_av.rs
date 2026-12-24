@@ -12,7 +12,7 @@
 //! |---|---|---|---|---|
 //! | 43A8A0 | 0x0043A8A0 | 134 | verified | basis at 0x661D98+0x34 == camera_pose right/up/forward; sign flips on 0,1,2,6,7,8 |
 //! | 52D8C0 | 0x0052D8C0 | 133 | verified (observed-state, R639) | 7/7 live STRM state=2 (loop gate false); tail calls (field1) and (-1,100), then *base=0 |
-//! | 576DA0 | 0x00576DA0 | 133 | partial | 0xFE/6/0x7F code constants; Round649: 5C7A10=1 == PE .data initial (only ctor 577471/57747A read+inc) -> 577360 never ran; 9EC340..9EC3A0 all zero, no writable class-record refs 5C7A14/5C79F8, 304 TEB stacks 0 post-call PC hits |
+//! | 576DA0 | 0x00576DA0 | 133 | verified (observed-state, R650) | 7/7 dump-code oracle: real 576DA0 + 576C80/56E200/576C20/574A60 (CRC table 0x5C76A0) + caller 576E30, 14 direct + 5 caller scenarios on scratch voice/header; live 5C7A10=1, 9EC374=0 (no live voice) |
 //! | 47F1C0 | 0x0047F1C0 | 132 | verified | 99-entry table at 0x5B482C, +0xC value, null terminator at 99 |
 //! | 476DD0 | 0x00476DD0 | 129 | verified | 23 live records in 0x68A094, +896/+796/+800 accessor values, 12-case oracle |
 //! | 477590 | 0x00477590 | 129 | verified | 7/7 flag 0x7C4BEC=0, limit 0x68C340=0, 19/38 low-byte arrays all nonzero -> 1 |
@@ -276,6 +276,15 @@ pub fn r605av_576da0_header8(transport_result: i32, value: u32, sound_word: u16)
     }
 }
 
+/// The low byte returned by the verified helper sub_576C80 (0x576C80):
+/// `(v - 1) & 0x7F`, with `v` = the 56E200 comparator result when the voice
+/// list at voice+0x78 has a head, otherwise the voice+0x74 fallback.
+/// Round650's oracle drives the real helper code instead of the old 0x2A stub.
+pub fn r650_576da0_v3(list_cmp: Option<u32>, fallback: u32) -> u8 {
+    let v = list_cmp.unwrap_or(fallback);
+    (v.wrapping_sub(1) & 0x7F) as u8
+}
+
 /// (value, ret, header+8) for the 5 dump-code oracle runs; the voice was a
 /// scratch structure (sub_576C80 stubbed to 0x2A) because 7/7 dumps have
 /// dword_9EC374=dword_9EC358=0 and dword_5C7A10=1 (no live voice object).
@@ -317,6 +326,94 @@ pub const R649_576DA0_WRITABLE_CLASS_REFS: [[u32; 3]; 7] = [[0; 3]; 7];
 /// Post-call return addresses 0x576E59 / 0x57782E / 0x5778A7 in the 304 TEB
 /// stacks (19,695,720 bytes): 0 hits.
 pub const R649_576DA0_STACK_RET_HITS: [u32; 7] = [0; 7];
+
+// ---- Round 650 a3: 7-dump observed-state oracle with the REAL helpers ------
+// 576DA0 + 576C80 + 56E200 + 576C20 + 574A60 (CRC) all execute from the
+// dump bytes; only the IAT critical sections, the transport and the 56E200
+// comparator are stubs.  cmp = -1 means the voice list head is NULL (then
+// voice+0x74 fallback is used).  Name order == docs/data/round650_a3_oracle.json.
+pub const R650_576DA0_HELPER_EA: [u32; 5] = [
+    0x0057_6C80,
+    0x0056_E200,
+    0x0057_6C20,
+    0x0057_4A60,
+    0x0057_6E30,
+];
+pub const R650_576DA0_ORACLE_NAMES: [&str; 14] = [
+    "empty_list_fallback_2b",
+    "cmp_returns_01",
+    "cmp_returns_81",
+    "cmp_returns_80",
+    "cmp_returns_00",
+    "cmp_returns_100",
+    "fallback_80",
+    "value_80_ok_no_header8",
+    "value_ff_ok_no_header8",
+    "transport_5",
+    "desc2e_zero",
+    "desc2e_ffff",
+    "value_17f",
+    "value_180",
+];
+pub const R650_576DA0_ORACLE_VALUES: [u32; 14] = [
+    0x7F, 0x10, 0x7F, 0x0, 0x7F, 0x7F, 0x7F, 0x80, 0xFF, 0x7F, 0x7F, 0x7F, 0x17F, 0x180,
+];
+pub const R650_576DA0_ORACLE_TRANSPORT: [i32; 14] = [6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 6, 6, 6, 6];
+/// Comparator return (56E200); -1 = empty list -> voice+0x74 fallback.
+pub const R650_576DA0_ORACLE_CMP: [i32; 14] =
+    [-1, 1, 129, 128, 0, 256, -1, -1, -1, -1, -1, -1, -1, -1];
+pub const R650_576DA0_ORACLE_FALLBACK: [u32; 14] = [
+    0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x80, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B,
+];
+pub const R650_576DA0_ORACLE_DESC2E: [u32; 14] = [
+    0x1234, 0xAB, 0xCD, 0xEF, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x0, 0xFFFF, 0x7, 0x8,
+];
+pub const R650_576DA0_ORACLE_DESC30: [u32; 14] = [
+    0x43F, 0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666, 0x7777, 0x8888, 0x9999, 0xAAAA, 0xBBBB,
+    0xCCCC, 0xDDDD,
+];
+pub const R650_576DA0_ORACLE_V3: [u8; 14] = [
+    0x2A, 0x00, 0x00, 0x7F, 0x7F, 0x7F, 0x7F, 0x2A, 0x2A, 0x2A, 0x2A, 0x2A, 0x2A, 0x2A,
+];
+pub const R650_576DA0_ORACLE_RET: [u32; 14] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1];
+pub const R650_576DA0_ORACLE_HEADER8: [u32; 14] = [
+    0x43F, 0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666, 0x0, 0x0, 0x0, 0xAAAA, 0xBBBB, 0x0, 0x0,
+];
+pub const R650_576DA0_ORACLE_VOICE28: [u32; 14] = [
+    0x1234, 0xAB, 0xCD, 0xEF, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x0, 0xFFFF, 0x7, 0x8,
+];
+pub const R650_576DA0_ORACLE_MSG: [[u8; 6]; 14] = [
+    [254, 0, 127, 42, 220, 222],
+    [254, 0, 16, 0, 0, 226],
+    [254, 0, 127, 0, 20, 255],
+    [254, 0, 0, 127, 24, 215],
+    [254, 0, 127, 127, 204, 206],
+    [254, 0, 127, 127, 204, 206],
+    [254, 0, 127, 127, 204, 206],
+    [254, 0, 128, 42, 200, 238],
+    [254, 0, 255, 42, 28, 247],
+    [254, 0, 127, 42, 220, 222],
+    [254, 0, 127, 42, 220, 222],
+    [254, 0, 127, 42, 220, 222],
+    [254, 0, 127, 42, 220, 222],
+    [254, 0, 128, 42, 200, 238],
+];
+/// Caller 576E30 (44 B, sha256 b97af193..): refcount write-back observed in the
+/// same 7-dump oracle; 0xFFFFFFFF is old=0 minus 1.
+pub const R650_576DA0_CALLER_NAMES: [&str; 5] = [
+    "refcount0_sends",
+    "refcount1_no_call",
+    "refcount5_no_call",
+    "refcount0_transport5",
+    "null_request",
+];
+pub const R650_576DA0_CALLER_OLD: [u32; 5] = [0, 1, 5, 0, 0];
+pub const R650_576DA0_CALLER_VALUE: [u32; 5] = [0x1234, 0x1234, 0x1234, 0x7F, 0x0];
+pub const R650_576DA0_CALLER_RET: [u32; 5] = [1, 1, 1, 0, 1];
+pub const R650_576DA0_CALLER_REQ8: [u32; 5] =
+    [0xFFFFFFFF, 0x00000000, 0x00000004, 0xFFFFFFFF, 0x00000000];
+pub const R650_576DA0_CALLER_HEADER8: [u32; 5] = [0x43F, 0x0, 0x0, 0x0, 0x0];
+pub const R650_576DA0_CALLER_TRANSPORT_CALLS: [u32; 5] = [1, 0, 0, 1, 0];
 
 // ===================== sub_47F1C0 @ 0x0047F1C0 =====================
 // Name lookup in the 99-entry table at 0x5B482C (5 dwords/entry: name ptr,
@@ -913,6 +1010,93 @@ mod tests {
         assert!(!r605av_576da0_result(5));
         assert_eq!(r605av_576da0_header8(6, 0x7F, 0x043F), 0x043F);
         assert_eq!(r605av_576da0_header8(6, 0x80, 0x043F), 0);
+    }
+
+    /// Round 650 group a3: 7/7 dumps ran their own 576DA0 with the REAL helper
+    /// chain 576C80 -> 56E200 and 576C20 -> 574A60 (CRC table read from the dump
+    /// at 0x5C76A0) and the real caller 576E30, on a scratch voice/descriptor/
+    /// header.  14 direct cases + 5 caller cases are identical in all seven
+    /// dumps; v3 is now produced by real code instead of the old 0x2A stub.
+    /// Live state still has no voice (5C7A10=1, 9EC374=0).
+    /// Numbers: docs/data/round650_a3_oracle.json.
+    #[test]
+    fn r650_a3_576da0_seven_dump_oracle_real_helpers_and_caller() {
+        assert_eq!(R605AV_576DA0_CRC_TABLE[1], 0xC0C1);
+        assert_eq!(R605AV_576DA0_CRC_TABLE[255], 0x4040);
+        assert_eq!(R650_576DA0_ORACLE_NAMES.len(), 14);
+        for i in 0..14 {
+            let cmp = R650_576DA0_ORACLE_CMP[i];
+            let v3 = r650_576da0_v3(
+                if cmp == -1 { None } else { Some(cmp as u32) },
+                R650_576DA0_ORACLE_FALLBACK[i],
+            );
+            assert_eq!(
+                v3, R650_576DA0_ORACLE_V3[i],
+                "{}",
+                R650_576DA0_ORACLE_NAMES[i]
+            );
+            let msg =
+                r605av_576da0_message(R650_576DA0_ORACLE_VALUES[i], v3, &R605AV_576DA0_CRC_TABLE);
+            assert_eq!(
+                msg, R650_576DA0_ORACLE_MSG[i],
+                "{}",
+                R650_576DA0_ORACLE_NAMES[i]
+            );
+            assert_eq!(
+                r605av_576da0_result(R650_576DA0_ORACLE_TRANSPORT[i]),
+                R650_576DA0_ORACLE_RET[i] != 0,
+                "{}",
+                R650_576DA0_ORACLE_NAMES[i]
+            );
+            assert_eq!(
+                r605av_576da0_header8(
+                    R650_576DA0_ORACLE_TRANSPORT[i],
+                    R650_576DA0_ORACLE_VALUES[i],
+                    R650_576DA0_ORACLE_DESC30[i] as u16
+                ),
+                R650_576DA0_ORACLE_HEADER8[i],
+                "{}",
+                R650_576DA0_ORACLE_NAMES[i]
+            );
+            // 576C80 also stores u16[desc+0x2e] into voice+0x28.
+            assert_eq!(
+                R650_576DA0_ORACLE_VOICE28[i],
+                R650_576DA0_ORACLE_DESC2E[i] & 0xFFFF,
+                "{}",
+                R650_576DA0_ORACLE_NAMES[i]
+            );
+        }
+        // Real 576C80 semantics: (v - 1) & 0x7F, v = comparator or fallback.
+        assert_eq!(r650_576da0_v3(None, 0x2B), 0x2A);
+        assert_eq!(r650_576da0_v3(Some(0), 0), 0x7F);
+        assert_eq!(r650_576da0_v3(Some(0x80), 0), 0x7F);
+        assert_eq!(r650_576da0_v3(Some(0x81), 0), 0x00);
+        assert_eq!(r650_576da0_v3(None, 0x80), 0x7F);
+
+        assert_eq!(R650_576DA0_CALLER_NAMES.len(), 5);
+        for i in 0..5 {
+            let null = R650_576DA0_CALLER_NAMES[i] == "null_request";
+            let sends = !null && R650_576DA0_CALLER_OLD[i] == 0;
+            assert_eq!(
+                R650_576DA0_CALLER_TRANSPORT_CALLS[i] as usize,
+                usize::from(sends),
+                "{}",
+                R650_576DA0_CALLER_NAMES[i]
+            );
+            assert_eq!(
+                R650_576DA0_CALLER_REQ8[i],
+                if null {
+                    0
+                } else {
+                    R650_576DA0_CALLER_OLD[i].wrapping_sub(1)
+                },
+                "{}",
+                R650_576DA0_CALLER_NAMES[i]
+            );
+        }
+        assert_eq!(R650_576DA0_CALLER_REQ8[0], 0xFFFF_FFFF);
+        assert_eq!(R650_576DA0_CALLER_HEADER8, [0x43F, 0, 0, 0, 0]);
+        assert_eq!(R650_576DA0_CALLER_RET, [1, 1, 1, 0, 1]);
     }
 
     #[test]

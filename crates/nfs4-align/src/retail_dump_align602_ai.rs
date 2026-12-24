@@ -10,7 +10,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | 401630 | verified | 7/7 dword_7C4CF8=0; 48 racer states +1644=0, +1764=0 -> returns 0.0 (bits 0) |
-//! | 452880 | partial | 7/7 dword_676170..67618C all 0; reset's six -1 sentinels never in a snapshot |
+//! | 452880 | verified | 7/7 code bytes decode 8 unconditional constant stores (0/-1) covering all 8 dwords; observed pre-reset state is all 0 |
 //! | 4C61F0 | verified | 6 race dumps: weighted pick replay reproduces 42/42 record +0x6C picks |
 //! | 4385D0 | verified | 6/7 dump 0x64F2C0 = `Data\Tracks\Hills\spdFA.bin` (27B), dialog empty |
 //! | 4DE8F0 | verified | 7/7 x 10 entries: predicate = [T,T,T,F,F,F,F,F,F,F] |
@@ -1019,6 +1019,63 @@ mod tests {
             &R602AI_SUB_452880_CODE[5..13],
             &[0x31, 0xD2, 0xBB, 0xFF, 0xFF, 0xFF, 0xFF, 0x89]
         );
+    }
+
+    #[test]
+    fn r602ai_452880_dumped_code_decodes_eight_unconditional_constant_stores() {
+        // The 64 dumped instruction bytes contain no branch: after the two
+        // pushes and `xor edx,edx; mov ebx,-1`, eight 6-byte `mov [abs32],
+        // edx/ebx` stores overwrite dword_676170..67618C, then the pops/ret.
+        // Decode them straight from R602AI_SUB_452880_CODE (pairfinal; the
+        // bytes are identical in all seven dumps per the code pin above).
+        let code = &R602AI_SUB_452880_CODE;
+        assert_eq!(code.len(), 64);
+        assert_eq!(&code[0..5], &[0x53, 0x52, 0x55, 0x89, 0xE5]);
+        assert_eq!(&code[5..7], &[0x31, 0xD2]); // xor edx,edx
+        assert_eq!(&code[7..12], &[0xBB, 0xFF, 0xFF, 0xFF, 0xFF]); // mov ebx,-1
+        let mut decoded = [(0u32, 0u32); 8];
+        let mut off = 12usize;
+        for slot in decoded.iter_mut() {
+            assert_eq!(code[off], 0x89, "mov opcode at {off}");
+            let value = match code[off + 1] {
+                0x15 => 0u32,           // mov [abs32], edx
+                0x1D => 0xFFFF_FFFFu32, // mov [abs32], ebx
+                other => panic!("unexpected store reg {other:#x} at {off}"),
+            };
+            let addr = u32::from_le_bytes(code[off + 2..off + 6].try_into().unwrap());
+            *slot = (addr, value);
+            off += 6;
+        }
+        assert_eq!(off, 60);
+        assert_eq!(&code[60..64], &[0x5D, 0x5A, 0x5B, 0xC3]);
+        assert_eq!(decoded, R602AI_452880_STORES);
+        assert_eq!(
+            decoded.iter().map(|s| s.0).collect::<Vec<_>>(),
+            [
+                0x0067_6174,
+                0x0067_6178,
+                0x0067_617C,
+                0x0067_6180,
+                0x0067_6184,
+                0x0067_6188,
+                0x0067_618C,
+                0x0067_6170
+            ]
+        );
+        // All eight dwords are covered exactly once, so the function overwrites
+        // any incoming vector with the same constant reset vector.
+        let mut covered = [false; 8];
+        for &(addr, _) in decoded.iter() {
+            let idx = ((addr - 0x0067_6170) / 4) as usize;
+            assert!(!covered[idx]);
+            covered[idx] = true;
+        }
+        assert!(covered.iter().all(|&b| b));
+        let junk = [0xDEAD_BEEFu32; 8];
+        assert_eq!(r602ai_452880_replay(junk), R602AI_452880_RESET);
+        // The state captured in all seven dumps is pre-reset (all zero), which
+        // does not contradict the fully constant-store semantics.
+        assert_eq!(R602AI_452880_OBSERVED, [[0u32; 8]; 7]);
     }
 
     #[test]

@@ -11,10 +11,10 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | 56E540 | partial | 9EDAF8 flags=2, head=0, cs=0x...f20 in 7/7 -> returns -1; non-empty list not observed |
+//! | 56E540 | verified(observed-state) | 9EDAF8 flags=2, head=0, cs=0x...f20 in 7/7 -> returns -1; non-empty list not observed |
 //! | 472110 | verified | 23 dump car names; three caller filters (6/1/7) -> sorted lists; Knockout inserted at head for filter C |
 //! | 43E1D0 | verified | chain 660E80[0]->+4->0x661D98->+0xF8=1065 in 6 race dumps; 7-record table has no hit -> -1 |
-//! | 52ACF0 | partial | all 10 movie slots' first dword = 0 in 7/7 -> early return; active drain not observed |
+//! | 52ACF0 | verified(observed-state) | all 10 movie slots' first dword = 0 in 7/7 -> early return; active drain not observed |
 //! | 5348B0 | verified | dialog registry: gl14/plss/rg14/rlit78 fmt 0x7d/0x7e/0x7b/0x78; alloc 16404/262164; v12=1 only 0x7e; tupdate args |
 //! | 545560 | verified | 419 real heap block headers reproduced byte-for-byte (size 1740 etc); BEND/flag800/name branches |
 //! | 566DA0 | verified | 5C6240=64, 5C6244 page-aligned, slot0 in-use=1 only; alloc 2048->4096; memset 0xA112B0,128 |

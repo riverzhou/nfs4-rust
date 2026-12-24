@@ -864,6 +864,10 @@ pub enum MenuKey {
 struct Rival {
     /// Debug-only captured-state model override; never set in normal play.
     debug_model: Option<glam::Mat4>,
+    /// Round 658: captured racer centre (`tick451_racers[i+1].pos`, retail
+    /// racer+0x08) used by the live slot206 `camera - racer` yaw/pitch matrix.
+    /// `debug_model`'s translation is the mesh origin (includes the pivot).
+    debug_centre: Option<glam::Vec3>,
     mesh: Mesh,
     /// Per-triangle FCE flags bit 2 (two-sided): flattened in batch order.
     /// Empty means "all false".  Round 312 facing cull evidence.
@@ -2011,8 +2015,30 @@ impl Engine {
                 }
                 let first = self.thrash.upload_vertices(&rvx);
                 if ri < rivals_len {
+                    // Round 658: live retail slot206 normal matrix (a5*G)^T =
+                    // (racer basis * sub_4F02B0(camera - racer))^T, replacing
+                    // the journal-fitted per-slot constants at draw time.
+                    // `NFS4_RIVAL_206_LIVE_UV=0` restores the static matrices.
+                    let live_uv_matrix = if std::env::var("NFS4_RIVAL_206_LIVE_UV").map(|v| v != "0").unwrap_or(true) {
+                        let rot = glam::Mat3::from_mat4(model);
+                        let centre = r.debug_centre.unwrap_or_else(|| model.w_axis.truncate());
+                        Some(crate::retail_runtime_layers::rival_206_live_normal_matrix(
+                            &rot,
+                            self.camera.position,
+                            centre,
+                        ))
+                    } else {
+                        None
+                    };
                     rvx206.reserve(r.mesh206.vertices.len());
                     for v in &r.mesh206.vertices {
+                        let uv = match &live_uv_matrix {
+                            Some(m) => crate::retail_runtime_layers::rival_206_uv_from_matrix(
+                                m,
+                                [v.normal.x, v.normal.y, v.normal.z],
+                            ),
+                            None => v.uv,
+                        };
                         if let Some(pd) = self.debug_captured_proj.as_ref().and_then(|d| d.get(ri)) {
                             // Round480 debug-only: rebuild the captured rival206 vertex using retail
                             // double-accumulated dot -> single f32 stores, never the f32 glam VP chain.
@@ -2039,10 +2065,10 @@ impl Engine {
                             let x=((f)*(rhw as f64)*(v13 as f64)+480.0f64) as f32;
                             let y=(255.0f64-(f)*(rhw as f64)*(v14 as f64)) as f32;
                             let z=((1.0f32-rhw) as f64 + ((rhw*0.2f32) as f64)) as f32;
-                            rvx206.push(Rvx{x,y,z,rhw,color:v.color,specular:0,u:v.uv[0],v:v.uv[1]});
+                            rvx206.push(Rvx{x,y,z,rhw,color:v.color,specular:0,u:uv[0],v:uv[1]});
                         } else {
                             let clip = *vp * model * v.position.extend(1.0);
-                            rvx206.push(Rvx::from_clip(clip, lw, lh, v.color, v.uv[0], v.uv[1]));
+                            rvx206.push(Rvx::from_clip(clip, lw, lh, v.color, uv[0], uv[1]));
                         }
                     }
                 }
@@ -11445,6 +11471,7 @@ impl Engine {
             }
             self.rivals.push(Rival {
                 debug_model: None,
+                debug_centre: None,
                 mesh: rival_mesh,
                 two_sided: rival_two_sided,
                 mesh206: rival_mesh206,
@@ -11484,6 +11511,7 @@ impl Engine {
             let mesh = mesh_clone(&mesh);
             self.traffic.push(Rival {
                 debug_model: None,
+                debug_centre: None,
                 mesh,
                 two_sided: Vec::new(),
                 mesh206: Mesh::default(),
@@ -11517,6 +11545,7 @@ impl Engine {
             let police_mesh = mesh_clone(&mesh);
             self.police = Some(Rival {
                 debug_model: None,
+                debug_centre: None,
                 mesh: police_mesh,
                 two_sided: Vec::new(),
                 mesh206: Mesh::default(),
@@ -12320,6 +12349,7 @@ impl Engine {
                 }
                 r.debug_model = Some(glam::Mat4::from_translation(mesh_origin)
                     * glam::Mat4::from_mat3(glam::Mat3::from_cols(c0, c1, c2)));
+                r.debug_centre = Some(glam::Vec3::from_array(*p));
                 if std::env::var("NFS4_CAPTURED_F64_PROJ").is_ok() {
                     let m = bases.get(i + 1).unwrap_or(&[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]]);
                     let mut mm = [[0.0f64;3];3];

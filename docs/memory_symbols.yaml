@@ -1970,10 +1970,10 @@ layouts:
 
       - name: car_model_code
         offset: 0x1DC
-        type: u8x4
+        type: ascii12
         phase: race
         confidence: inferred
-        evidence: "sub_444420:32-44 copies the NUL-terminated string returned by sub_472720(a1) into racer+0x1DC; pairfinal racer0..7 first 4 bytes = LDIA/FF50/FM50/LDIA/P911/BMW5/LDIA/FM50 (4-char car code; bytes 0x1E0..0x1E8 remain zero tail)"
+        evidence: "sub_444420 (disasm 44448d..4444c4): eax=info_ptr(racer+0x218); eax=[eax+0x14]=RacerInfo.car_id; call 0x472720; edi=racer+0x1DC; NUL-terminated byte loop, no length constant. Next independent field is grid_slot at 0x1E8 (written at 44446a from the racer slot index), so the char buffer spans 0x1DC..0x1E8 = 12 B; 0x1E0 is the NUL and 0x1E1..0x1E8 are unused capacity. All 23 nonzero dword_68A094 car objects return a 4-char code at +0x110 (LDIA/FF50/FM50/P911/BMW5/...); dword_68A15C maps every valid RacerInfo.car_catalog_id to one of those 0..22 ids (bijection over the 23 codes). 6 initialized dumps x 8 racers: code at 0x1DC equals code(dword_68A094[RacerInfo.car_id]+0x110), 4 ASCII + NUL, and the 8 gap bytes 0x1E0..0x1E8 are zero in all 7 dumps (dialog racers are uninitialized zero). No direct displacement access to Racer+0x1E0/+0x1E4 in the exe disassembly: the 9 +0x1E0 hits are 0x5226D0/0x522780's other object (uses +0x300/+0x1F38) or esp stack slots, and +0x1E4 has 0 hits. Inferred: buffer extent is bounded by the next field, not by a length constant."
 
       - name: fce_model_ptr
         offset: 0xA18

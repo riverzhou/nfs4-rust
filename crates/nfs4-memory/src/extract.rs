@@ -152,6 +152,11 @@ fn decode_field(bytes: &[u8], offset: usize, ty: FieldType) -> Value {
             ])
         }
         FieldType::U8x32 => json!(bytes[offset..offset + 32].to_vec()),
+        FieldType::Ascii12 => {
+            let field = &bytes[offset..offset + 12];
+            let end = field.iter().position(|b| *b == 0).unwrap_or(12);
+            json!(String::from_utf8_lossy(&field[..end]))
+        }
         FieldType::Ascii16 => {
             let field = &bytes[offset..offset + 16];
             let end = field.iter().position(|b| *b == 0).unwrap_or(16);
@@ -688,5 +693,27 @@ arrays:
             assert_eq!(got.as_f64().unwrap() as f32, want);
         }
         assert_eq!(FieldType::F32x4.size(), 16);
+    }
+
+    #[test]
+    fn ascii12_field_type_decodes_nul_terminated_twelve_byte_text() {
+        let mut car_code = [0u8; 12];
+        car_code[..4].copy_from_slice(b"LDIA");
+        assert_eq!(FieldType::Ascii12.size(), 12);
+        assert_eq!(
+            decode_field(&car_code, 0, FieldType::Ascii12).as_str(),
+            Some("LDIA")
+        );
+        // A NUL ends the string and the remaining capacity bytes are ignored.
+        car_code[6..].copy_from_slice(b"XXXXXX");
+        assert_eq!(
+            decode_field(&car_code, 0, FieldType::Ascii12).as_str(),
+            Some("LDIA")
+        );
+        // Full-width text without a NUL is kept byte-for-byte.
+        assert_eq!(
+            decode_field(b"ABCDEFGHIJKL", 0, FieldType::Ascii12).as_str(),
+            Some("ABCDEFGHIJKL")
+        );
     }
 }

@@ -1,5 +1,22 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round 655 更新（2026-12-25）**：唯一 `needs_new_capture=false` 的
+> `Racer:0x1E0..0x1E8` 已闭合 —— 这 8 B 不是新的语义字段，而是 NUL 结尾的
+> `car_model_code` ASCII 缓冲区的尾部容量。`sub_444420` 在 44449d 以
+> `RacerInfo.car_id` 调 `sub_472720`，4444a5 起把返回字符串逐字节复制进 racer+0x1DC
+> （无长度常量的 `strcpy` 形循环）；下一个独立写入的字段是 +0x1E8 的 `grid_slot`
+> （44446a），所以缓冲区至多 0x1DC..0x1E8 = 12 B：0x1E0 是结束 NUL，0x1E1..0x1E8
+> 是未用容量。23 个非空 `dword_68A094` 车辆对象的 +0x110 车码全为 4 字符
+> （LDIA/FF50/FM50/P911/BMW5/...），`dword_68A15C` 把每个有效 catalog id 映射到
+> 这 23 个 car_id；6 份已初始化 dump × 8 racer 的 0x1DC 文本都等于对应车码，
+> 7 份 dump 的 0x1E0..0x1E8 全 0（dialog 的 racer 未初始化）。全 exe 反汇编没有
+> 针对 Racer+0x1E0/+0x1E4 的直接 displacement 访问。故 `car_model_code` 的类型由 `u8x4` 扩为新增的
+> `ascii12`（仍 inferred；容量由下一字段界定，不是长度常量）。计数：Racer 字段
+> 245 不变，covered 1352→**1360** / 2772（**49.06%**），unknown 1420→**1412**，
+> gaps 34→**33**；全 layout unknown 1467→**1459**，实例级
+> 11528→**11464**。余 44 gap，全部 `needs_new_capture=true`。详见
+> `build/recon/round655/s1_gap_REPORT.md`。
+
 > **Round 591 更新（2026-12-21）**：在既有 dump 的 `sub_50C580` / `sub_44E620` /
 > `sub_44E380` / `sub_5241C0` / `sub_508000` / `sub_508770` / `sub_44C430` 等反编译
 > 路径里找到 Racer 两个 glow/light 描述块 (0x5F4..0x67C, 0x6EC..0x774)、车牌 atlas

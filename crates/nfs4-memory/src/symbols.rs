@@ -59,6 +59,8 @@ pub enum FieldType {
     U8x4,
     /// 32 raw bytes, serialized as a JSON array of u8 values.
     U8x32,
+    /// NUL-terminated ASCII text in a fixed 12-byte field.
+    Ascii12,
     /// NUL-terminated ASCII text in a fixed 16-byte field.
     Ascii16,
     /// Eight little-endian u32 values, serialized as a JSON array.
@@ -75,6 +77,7 @@ impl FieldType {
             FieldType::F32x3 => 12,
             FieldType::F32x4 => 16,
             FieldType::F32x7 => 28,
+            FieldType::Ascii12 => 12,
             FieldType::Ascii16 => 16,
             FieldType::Ptr32x8 => 32,
             _ => 4,

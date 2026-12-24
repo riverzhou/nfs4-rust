@@ -1998,3 +1998,36 @@ INFERRED 172 / 163,233,792 B、LOW-CONFIDENCE 15 / 19,337,216 B、UNKNOWN 66 /
 **边界**：range 类的占比包含范围内的零字节，不能当“驱动池占 6.424%” headline；
 归因比例以 page-primary 的 29 类为准。所有 owner/family 推断均为 INFERRED，
 未给任何驱动对象臆造名称；未用参考图/MAE/SSIM。
+
+## 阶段 1：Racer 0x1E0..0x1E8 归入 `ascii12` car_model_code（Round 655）
+
+Round 655 把 Round591 留下的唯一 `needs_new_capture=false` gap
+`Racer:0x1E0..0x1E8` 闭合，没有新采集、没有图片信号。
+`docs/memory_symbols.yaml` 的 `car_model_code` 从 `u8x4` 改为新字段类型
+`ascii12`：整个 0x1DC..0x1E8 是 12 B NUL 结尾 ASCII 缓冲区，`confidence: inferred`。
+
+- **writer**：`sub_444420`（disasm 44443d..4444c4）取 `racer+0x218` 的 RacerInfo，
+  读 `[info_ptr+0x14]` = `car_id`，`call 0x472720` 取车码，4444a5 的
+  `edi=racer+0x1DC` 起逐字节复制到 NUL（无长度参数）。
+- **容量边界**：下一个独立写入的字段为 0x1E8 `grid_slot`（44446a 写入 racer slot
+  索引），所以 0x1E0 是 NUL，0x1E1..0x1E8 是未用容量。Racer+0x1E0/+0x1E4 没有
+  任何直接 displacement 访问（全 exe 反汇编里 0x5226d0/0x522780 的 `+0x1E0` 命中属于带
+  +0x300/+0x1F38 的另一对象；0x5641xx 为 esp 栈访存）。
+- **数值**：23 个非空 `dword_68A094` 车辆对象的 +0x110 车码全为 4 字符
+  （LDIA/FF50/FM50/P911/BMW5/BZ3R/BCAM/...）；`dword_68A15C` 的 23 个有效
+  catalog 值恰好是 0..22 的置换。6 份已初始化 dump × 8 racer 的 0x1DC 文本都等于
+  `code(dword_68A094[RacerInfo.car_id]+0x110)`；7 份 dump（含未初始化的 dialog）
+  的 0x1E0..0x1E8 均全 0。
+- **计数**：Racer fields 245（同字段改类型），covered 1352→**1360** / 2772
+  （48.77%→**49.06%**），unknown **1420→1412**，gaps **34→33**；全 layout
+  unknown 1467→**1459**，实例级 11528→**11464**；剩余 44 gap 全部
+  `needs_new_capture=true`。
+- **类型**：`crates/nfs4-memory/src/symbols.rs` 新增 `FieldType::Ascii12`（size 12），
+  `extract.rs` 按 NUL 截止解码为 JSON string（新增单测）；清单
+  `tools/memory_recon/quantify_unknown_gaps.py`、`dump_racer_unknowns.py` 的
+  size 表加入 `ascii12`。两份 golden 的 8 个 Racer `car_model_code` 已由 u8 数组
+  改为字符串（LDIA/...）。
+- **复算**：`python tools/memory_recon/quantify_unknown_gaps.py --json
+  build/recon/round655/s1_gap_unknown_gaps_quant.json`；逐 dump 数值验证
+  `build/recon/round655/s1_gap_verify.py` → `s1_gap_evidence.json`；完整报告
+  `build/recon/round655/s1_gap_REPORT.md`。

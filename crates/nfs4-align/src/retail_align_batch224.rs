@@ -1045,10 +1045,22 @@ pub fn sub_4d6080_bar_color(percent: i32) -> i32 {
 /// Inner step of `sub_4D8050` (`0x004D8050`): clip flags of one projected point.
 /// The full body is the 6972 B G11 Hot Pursuit quad/HUD emitter; only its
 /// per-corner clip rule is modeled here, so the ledger row stays `partial` with
-/// no full-function rust_impl.  The depth test is `w < 0.0 || w >=
-/// *(float*)&depth_limit_bits`; the x/y tests use `f < 0.0 || (bit-cast i32)f <
-/// min` and `(bit-cast i32)f > max` with the pairfinal limits at
-/// `0x680F78..0x680F94` (0, 3840, 120, 2040, 1.0).
+/// no full-function rust_impl.
+///
+/// Round 650: the disassembly (`0x4D8223..0x4D8290`) shows that all three
+/// tests are **signed integer comparisons on the raw float bit patterns**, not
+/// floating-point compares:
+/// * `w`: `mov eax,[esi+0xc]; mov ecx,[0x680F94]; test eax,0x80000000;
+///   jne -> 16; cmp eax,ecx; jge -> 16` (i.e. `wbits < 0 || wbits >= limit`);
+/// * `y`: sign bit or `ybits < dword_680F80` -> 8, else `ybits > dword_680F84`
+///   -> 4;
+/// * `x`: sign bit or `xbits < dword_680F78` -> 1, else `xbits > dword_680F7C`
+///   -> 2.
+///
+/// The pairfinal limits are `0x680F78..0x680F94` = (0, 3840, 120, 2040, 1.0).
+/// The old float-compare form was wrong for `w = -0.0` (sign bit set but
+/// `-0.0 < 0.0` is false) and for a positive NaN (`NaN >= 1.0` is false but
+/// its bit pattern is `>= 0x3F800000`): both must return 16.
 pub fn sub_4d8050_clip_flags(
     x: f32,
     y: f32,
@@ -1059,18 +1071,21 @@ pub fn sub_4d8050_clip_flags(
     min_y_bits: i32,
     max_y_bits: i32,
 ) -> u32 {
-    if w < 0.0 || w >= f32::from_bits(depth_limit_bits as u32) {
+    let wbits = w.to_bits() as i32;
+    if wbits < 0 || wbits >= depth_limit_bits {
         return 16;
     }
     let mut flags = 0u32;
-    if y < 0.0 || (y.to_bits() as i32) < min_y_bits {
+    let ybits = y.to_bits() as i32;
+    if ybits < 0 || ybits < min_y_bits {
         flags |= 8;
-    } else if (y.to_bits() as i32) > max_y_bits {
+    } else if ybits > max_y_bits {
         flags |= 4;
     }
-    if x < 0.0 || (x.to_bits() as i32) < min_x_bits {
+    let xbits = x.to_bits() as i32;
+    if xbits < 0 || xbits < min_x_bits {
         flags |= 1;
-    } else if (x.to_bits() as i32) > max_x_bits {
+    } else if xbits > max_x_bits {
         flags |= 2;
     }
     flags
@@ -1805,6 +1820,39 @@ mod tests {
             sub_4d8050_clip_flags(-1.0, -1.0, 0.5, depth, min_x, max_x, min_y, max_y),
             9
         );
+    }
+
+    /// Round 650: the `sub_4D8050` clip tests are signed-bit comparisons
+    /// (`0x4D822C test eax,0x80000000; jne` / `0x4D8233 cmp eax,ecx; jge`).
+    /// A float compare would accept `-0.0` and a positive NaN as in-range
+    /// depth; the retail code returns 16 for both.  The x/y branches also
+    /// start from the sign bit, so `-0.0` is out on both axes.
+    #[test]
+    fn r650_a2_4d8050_clip_uses_signed_bits_for_depth_and_axes() {
+        let (min_x, max_x, min_y, max_y, depth) = (
+            0,
+            1_164_967_936,
+            1_123_024_896,
+            1_157_562_368,
+            1_065_353_216,
+        );
+        let clip = |x: f32, y: f32, w: f32| {
+            sub_4d8050_clip_flags(x, y, w, depth, min_x, max_x, min_y, max_y)
+        };
+        // w = -0.0 (0x80000000) and positive/negative NaN set the sign test
+        // or exceed the 1.0 bit pattern: all return 16 before any x/y test.
+        assert_eq!(clip(1920.0, 1020.0, -0.0), 16);
+        assert_eq!(clip(1920.0, 1020.0, f32::NAN), 16);
+        assert_eq!(clip(1920.0, 1020.0, f32::from_bits(0xFFC0_0000)), 16);
+        // Just below the 1.0 limit still projects; exponent 0x3F7FFFFF is the
+        // largest finite bit pattern under 0x3F800000.
+        assert_eq!(clip(1920.0, 1020.0, f32::from_bits(0x3F7F_FFFF)), 0);
+        // Sign-bit axis tests: -0.0 has bit pattern 0x80000000 (< min / <0).
+        assert_eq!(clip(-0.0, 1020.0, 0.5), 1);
+        assert_eq!(clip(1920.0, -0.0, 0.5), 8);
+        assert_eq!(clip(-0.0, -0.0, 0.5), 9);
+        // A positive NaN bit pattern is > the 3840 / 2040 maxima -> 2 | 4.
+        assert_eq!(clip(f32::NAN, f32::NAN, 0.5), 6);
     }
 
     #[test]

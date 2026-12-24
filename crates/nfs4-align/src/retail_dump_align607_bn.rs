@@ -12,7 +12,7 @@
 //! | 0x00552130 | `sub_552130` | `0x9E6D54` = [4066,3960,3962,4527,4527,2328,5712]; pairfinal == `input.menu.tick_ms` 4066 |
 //! | 0x0057C5F0 | `sub_57C5F0` | 7/7 code `31 C0 C3` (`xor eax,eax; ret`) |
 //! | 0x00546BB0 | `nullsub_1` | 7/7 code `C3`; `0x5C3A28 = 0x5C3A2C = 0x546BB0` in all dumps |
-//! | 0x004F8610 | `sub_4F8610` | 172 global slots `0x825DE0..0x82608C` all zero in 7/7 dumps; slot counts 45/42/10/66/9; case 3 calls GetProcAddress 67x (0x825FAC written twice) |
+//! | 0x004F8610 | `sub_4F8610` | verified (Round648) | 172 global slots `0x825DE0..0x82608C` all zero in 7/7 dumps; slot counts 45/42/10/66/9; case 3 calls GetProcAddress 67x (0x825FAC written twice); Round648 full bind oracle captures all 173 call names + per-call slot map on 7/7 dumps |
 //! | 0x0043CBA0 | `sub_43CBA0` | 6/7 dumps: `0x660DF0[2*i] = 0x65A9F0 + 800*i` for i=1..31, odd entries 0; records carry the decompiled per-slot constants |
 //! | 0x00456000 | `sub_456000` | `flt_5B0830/flt_5B0834` = 0.8/0.2 (4 dumps), 0.2/0.0 (gstatecheck2), 1.0/0.0 (dialog,pause); Round642 live material-node pools (flags=4) give 78 observed-state oracle runs, route(byte vis)/weight bit-exact |
 //! | 0x004D6080 | `sub_4D6080` | `flt_599A87..` = 0.5/100/0.25/24/6/4/110/0.01 in 7/7; layout 72/27/4.5/4.5/4316 in 6/7; HUD item 0 gate = (1,1,type 0); racer[0]+1368 floats all 0 |
@@ -187,6 +187,234 @@ pub const R607BN_4F8610_SENTINEL: u32 = 0x004F_85E0;
 pub const R607BN_4F8610_MISSING: u32 = 0x004F_85C0;
 pub const R607BN_4F8610_DUP_SLOT: u32 = 0x0082_5FAC;
 pub const R607BN_4F8610_DUP_CALLS: usize = 2;
+
+/// Round648 full-path oracle: for each case 0..4 the names handed to
+/// `GetProcAddress` in call order (173 calls, 67 in case 3).  Captured by
+/// running the dumped 0x4F8610 with a recording GetProcAddress stub; all
+/// seven dumps produced the same pointer/string sequence.
+pub const R607BN_4F8610_CALL_NAMES: [&[&str]; 5] = [
+    &[
+        "NPSDLL_CheckVersionString",
+        "NPSConnectToServer",
+        "NPSInitIdleCallback",
+        "NPSAddCommChannel",
+        "NPSAddCommChannelAtSlot",
+        "NPSRequestSlotPosition",
+        "NPSFreeSlotPosition",
+        "NPSSetChannelClosed",
+        "NPSGetSlotList",
+        "NPSQueryCommChannel",
+        "NPSCloseCommChannel",
+        "NPSLogOffServer",
+        "NPSGetUserList",
+        "NPSStartGame",
+        "NPSGetMyUserData",
+        "NPSSetMyUserData",
+        "NPSGetUserData",
+        "NPSSendMessage",
+        "NPSSendLoggedMessage",
+        "NPSSendCommand",
+        "NPSGetUserCount",
+        "NPSGetCommChannelCount",
+        "NPSGetLastCommError",
+        "NPSInitializeCommProfile",
+        "NPSGetCommProfile",
+        "NPSStartGameServer",
+        "NPSGetUsersOnServer",
+        "NPSGetRIFFList",
+        "NPSGetServerInfo",
+        "NPSGetReadyList",
+        "NPSSetCommChannelFlags",
+        "NPSSetServerFlags",
+        "NPSReadGameMessage",
+        "NPSGetServerList",
+        "NPSSetHeartbeatTimeout",
+        "NPSGetHeartbeatTimeout",
+        "NPSSetCommChannelData",
+        "NPSGetCommChannelData",
+        "NPSSendFileToPlugIn",
+        "NPSBootUserFromChannel",
+        "NPSLocatePlayer",
+        "NPSTerminateGameServer",
+        "NPSGetGameServersList",
+        "NPSStartGameServerOnHost",
+        "NPSSetTimeoutRate",
+    ],
+    &[
+        "NPSUserLogin",
+        "NPSLogOutUser",
+        "NPSLogOutGameUser",
+        "NPSCreateEaAccount",
+        "NPSUpdateEaAccount",
+        "NPSGetFirstGamePersona",
+        "NPSGetNextGamePersona",
+        "NPSSelectGamePersona",
+        "NPSCreateGamePersona",
+        "NPSUpdateGamePersona",
+        "NPSDeleteGamePersona",
+        "NPSGetPersonaInfo",
+        "NPSGetPersonaInfoByName",
+        "NPSUpdateGameBlob",
+        "NPSGetFirstBuddy",
+        "NPSGetNextBuddy",
+        "NPSAddToBuddyList",
+        "NPSAddToBuddyListByName",
+        "NPSRemoveFromBuddyList",
+        "NPSClearBuddyList",
+        "NPSGetBuddyInfo",
+        "NPSGetBuddyInfoByName",
+        "NPSGetGameVersion",
+        "NPSGetNextServer",
+        "NPSGetFirstServerData",
+        "NPSGetNextServerData",
+        "NPSGetGenericHighScoreData",
+        "NPSPutGenericHighScoreData",
+        "NPSGetPlayerRank",
+        "NPSGetGenericFieldRanking",
+        "NPSGetFirstTopPlayer",
+        "NPSGetNextTopPlayer",
+        "NPSGetFirstLeaderBoard",
+        "NPSGetNextLeaderBoard",
+        "NPSFileBugReport",
+        "NPSDeleteGenericHighScoreData",
+        "NPSLOGINCLIENTDLL_CheckVersionString",
+        "NPSGetMail",
+        "NPSSendMail",
+        "NPSGetFirstMail",
+        "NPSGetNextMail",
+        "NPSDeleteMail",
+    ],
+    &[
+        "AnalyzeInit",
+        "AnalyzeClose",
+        "AnalyzeSetInternals",
+        "AnalyzeSetProtocol",
+        "AnalyzeProtocolInit",
+        "AnalyzeProtocolClose",
+        "AnalyzeProtocolPing",
+        "AnalyzeLatency",
+        "AnalyzeThroughput",
+        "AnalyzeHops",
+    ],
+    &[
+        "SetVerboseMode",
+        "SetLobbyMode",
+        "GetLastNPSError",
+        "GetErrorString",
+        "ConnectToLobbyServer",
+        "DisconnectFromLobbyServer",
+        "ChangeUserInformation",
+        "GetLobbyUserInformation",
+        "SetLobbyUserInformation",
+        "RequestPingUpdate",
+        "FindLobbyCommID",
+        "ConnectToRoomServer",
+        "SetRoomServerSleep",
+        "SetRoomClosed",
+        "SetLobbyServerSleep",
+        "DisconnectFromRoomServer",
+        "ChangeToRoom",
+        "ChangeToRoomAtSlot",
+        "ConnectToRoomLobby",
+        "ChangeToCreatedRoom",
+        "ChangeToCreatedRoomAtSlot",
+        "ChangeRoomInformation",
+        "BootUserFromRoom",
+        "LeaveRoom",
+        "SendChatToRoom",
+        "SendChatToUserInRoom",
+        "SendChatToUsersInRoom",
+        "SendChatToLobby",
+        "SendChatToBuddy",
+        "SendLoggedChatToRoom",
+        "SendLoggedChatToUserInRoom",
+        "SendLoggedChatToUsersInRoom",
+        "SendLoggedChatToLobby",
+        "SendLoggedChatToBuddy",
+        "RoomReadyPlayer",
+        "StartGameServer",
+        "GetGameServerInfo",
+        "RegisterChatCallbacks",
+        "RegisterListCallbacks",
+        "RegisterStatusCallbacks",
+        "RegisterFindCallbacks",
+        "GetCurrentRoomName",
+        "GetLobbyUserCount",
+        "GetRoomServerUserCount",
+        "GetRoomUserCount",
+        "GetFirstLobby",
+        "ConnectToRoomLobby",
+        "StartSinglePlayerGame",
+        "KickUserOutOfSystem",
+        "KickUserOutOfRoom",
+        "SendSystemMessageToRoom",
+        "SendChatToAllUsersLoggedIn",
+        "SendLoggedChatToAllUsersLoggedIn",
+        "ExitCommunicate",
+        "InitCommunicate",
+        "NPSClientDLL_CheckVersionString",
+        "GetRoomListFromPartialName",
+        "GetLobbyListFromPartialName",
+        "GetUserListFromPartialName",
+        "UpdateLobbyList",
+        "UpdateRoomList",
+        "UpdateRoomUserList",
+        "GetRoomUpdate",
+        "SetAnalyzeConnectionRange",
+        "UpdateRoomSlotList",
+        "RoomRequestSlot",
+        "RoomFreeSlot",
+    ],
+    &[
+        "NPSPush_EnQPatch",
+        "NPSPush_EnQSystemPatch",
+        "NPSPush_DeQPatch",
+        "NPSPush_StartUpdates",
+        "NPSPush_GetStatus",
+        "NPSPush_GetUpdateStatus",
+        "NPSPush_GetPath_PBA",
+        "NPSPush_Cancel",
+        "NPSPush_Abort",
+    ],
+];
+
+/// Slot index (within the case slice, 0-based) written by each call of
+/// `R607BN_4F8610_CALL_NAMES`; derived from the per-case unique resolver
+/// values in the oracle run.  Case 3 call 18 is overwritten by call 46 (both
+/// are `ConnectToRoomLobby` and both write slot 0x825FAC = local index 18).
+pub const R607BN_4F8610_CALL_SLOTS: [&[u8]; 5] = [
+    &[
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 22, 17, 18, 19, 20, 21, 23, 25, 26,
+        14, 24, 40, 41, 27, 42, 43, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 44,
+    ],
+    &[
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 27,
+        28, 24, 25, 29, 30, 31, 32, 33, 34, 35, 26, 36, 37, 38, 39, 40, 41,
+    ],
+    &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    &[
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+        25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 18, 46,
+        47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65,
+    ],
+    &[0, 1, 2, 3, 4, 5, 6, 7, 8],
+];
+
+/// Oracle index of the call that finally wins a case-local slot.  For the
+/// duplicated case-3 slot this is call 46, not call 18.
+pub fn r607bn_4f8610_call_slot(case: u32, call: usize) -> Option<u8> {
+    R607BN_4F8610_CALL_SLOTS
+        .get(case as usize)?
+        .get(call)
+        .copied()
+}
+
+pub fn r607bn_4f8610_call_name(case: u32, call: usize) -> Option<&'static str> {
+    R607BN_4F8610_CALL_NAMES
+        .get(case as usize)?
+        .get(call)
+        .copied()
+}
 
 pub fn r607bn_4f8610_slot_start(case: u32) -> Option<u32> {
     if case >= 5 {
@@ -3031,5 +3259,110 @@ mod tests {
             assert_eq!(hit.popup_remembered, 0, "confirm branch only reads it");
             assert_ne!(live.addr, 0);
         }
+    }
+
+    #[test]
+    fn r648_4f8610_full_bind_oracle_matches_all_172_slots() {
+        // Dumped 0x4F8610 executed by the Round648 oracle with EDX=0x12345678
+        // and a recording GetProcAddress stub returning per-(case,call) values:
+        //   ok      : 0x2000_0000 | case<<16 | (call*0x11)
+        //   missing : 0
+        //   unbind  : EDX=0xFFFFFFFF
+        // The 173 call names and their slot indices are the captured tables.
+        let slot_base = R607BN_4F8610_SLOT_BASE;
+        let mut all_final_names: Vec<&str> = Vec::new();
+        for case in 0..5usize {
+            let names = R607BN_4F8610_CALL_NAMES[case];
+            let slot_map = R607BN_4F8610_CALL_SLOTS[case];
+            assert_eq!(names.len(), R607BN_4F8610_GETPROC_CALLS[case]);
+            assert_eq!(slot_map.len(), names.len());
+            assert_eq!(r607bn_4f8610_call_name(case as u32, 0), Some(names[0]));
+            assert_eq!(r607bn_4f8610_call_name(case as u32, names.len()), None);
+            assert_eq!(r607bn_4f8610_call_slot(case as u32, names.len()), None);
+            // Every local slot is covered; only case 3's slot 18 is written twice.
+            let mut hits = [0u8; 66];
+            for &s in slot_map {
+                hits[s as usize] += 1;
+            }
+            for (i, &h) in hits
+                .iter()
+                .enumerate()
+                .take(R607BN_4F8610_SLOT_COUNTS[case])
+            {
+                assert_eq!(h, 1, "case {case} slot {i}");
+            }
+            if case == 3 {
+                assert_eq!(slot_map[18], 18);
+                assert_eq!(slot_map[46], 18);
+                assert_eq!(names[18], "ConnectToRoomLobby");
+                assert_eq!(names[46], "ConnectToRoomLobby");
+                assert_eq!(r607bn_4f8610_call_slot(3, 18), Some(18));
+                assert_eq!(r607bn_4f8610_call_slot(3, 46), Some(18));
+            } else {
+                assert_eq!(
+                    slot_map.iter().copied().max(),
+                    Some((names.len() - 1) as u8)
+                );
+            }
+            // Simulate the "ok" oracle run: last writer wins each slot.
+            let mut final_slots: Vec<(u8, &str)> = Vec::new();
+            for (call, &s) in slot_map.iter().enumerate() {
+                let name = names[call];
+                assert_eq!(r607bn_4f8610_call_slot(case as u32, call), Some(s));
+                let pos = final_slots.iter().position(|&(x, _)| x == s);
+                match pos {
+                    Some(p) => final_slots[p] = (s, name),
+                    None => final_slots.push((s, name)),
+                }
+            }
+            assert_eq!(final_slots.len(), R607BN_4F8610_SLOT_COUNTS[case]);
+            let count = R607BN_4F8610_SLOT_COUNTS[case];
+            assert_eq!(
+                r607bn_4f8610_slot_start(case as u32),
+                Some(slot_base + 4 * all_final_names.len() as u32)
+            );
+            for &(s, name) in &final_slots {
+                all_final_names.push(name);
+                assert!((s as usize) < count);
+            }
+            if case == 3 {
+                assert_eq!(
+                    final_slots.iter().find(|&&(s, _)| s == 18).map(|&(_, n)| n),
+                    Some("ConnectToRoomLobby")
+                );
+            }
+        }
+        assert_eq!(all_final_names.len(), R607BN_4F8610_SLOT_TOTAL);
+        let mut distinct = all_final_names.clone();
+        distinct.sort_unstable();
+        distinct.dedup();
+        assert_eq!(distinct.len(), 172); // the two ConnectToRoomLobby names are the only text duplicate
+        assert_eq!(R607BN_4F8610_CALL_NAMES[0][0], "NPSDLL_CheckVersionString");
+        assert_eq!(R607BN_4F8610_CALL_NAMES[0][44], "NPSSetTimeoutRate");
+        assert_eq!(R607BN_4F8610_CALL_NAMES[1][0], "NPSUserLogin");
+        assert_eq!(R607BN_4F8610_CALL_NAMES[1][41], "NPSDeleteMail");
+        assert_eq!(R607BN_4F8610_CALL_NAMES[2][0], "AnalyzeInit");
+        assert_eq!(R607BN_4F8610_CALL_NAMES[2][9], "AnalyzeHops");
+        assert_eq!(R607BN_4F8610_CALL_NAMES[3][0], "SetVerboseMode");
+        assert_eq!(R607BN_4F8610_CALL_NAMES[3][66], "RoomFreeSlot");
+        assert_eq!(R607BN_4F8610_CALL_NAMES[4][0], "NPSPush_EnQPatch");
+        assert_eq!(R607BN_4F8610_CALL_NAMES[4][8], "NPSPush_Abort");
+        // Oracle value witnesses (dump code, synthetic resolver):
+        // case 3 ok: slot 0x825FAC (= global 115) finally holds call 46's value
+        //   (0x2003_0000 | 46*0x11) = 0x2003_030E; call 18's 0x2003_0132 is lost.
+        // case 0 ok: slot 14 holds call 25's value 0x2000_01A9, call 14 writes
+        //   slot 15 (0x2000_00EE), and call 23 writes slot 25 (the scalar ladder
+        //   is not in address order).
+        let v18 = 0x2000_0000u32 | 3u32 << 16 | 18 * 0x11;
+        let v46 = 0x2000_0000u32 | 3u32 << 16 | 46 * 0x11;
+        assert_eq!((v18, v46), (0x2003_0132, 0x2003_030E));
+        assert_eq!(
+            R607BN_4F8610_CALL_SLOTS[3][46] as u32 * 4 + 0x0082_5F64,
+            0x0082_5FAC
+        );
+        assert_eq!(R607BN_4F8610_DUP_SLOT, 0x0082_5FAC);
+        assert_eq!(R607BN_4F8610_CALL_SLOTS[0][25], 14);
+        assert_eq!(R607BN_4F8610_CALL_SLOTS[0][14], 15);
+        assert_eq!(R607BN_4F8610_CALL_SLOTS[0][23], 25);
     }
 }

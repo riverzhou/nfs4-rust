@@ -452,6 +452,17 @@ pub const R592_HUD_SLOT0_MODE20: u32 = 2;
 /// `v70[3]` / `v70[1]` for slot 0.
 pub const R592_HUD_SLOT0_FIELD3: u32 = 0;
 pub const R592_HUD_SLOT0_FIELD1: u32 = 1;
+/// Round 638 re-read of slots 1 and 2 (`0x7C3D68 + 96*slot`) in all seven
+/// dumps.  Unlike slot 0 (mode-2 delegate), both have `v70[20]=1`, `v70[3]=1`,
+/// `v70[1]=0`: the gate would select the gauge body with `v56=true` (mode 1).
+/// The body's named output globals (`0x5BB0A4..`) remain zero in every dump,
+/// so this only records the mode-1 slot configuration, not a body execution.
+pub const R592_HUD_SLOT1_MODE20: [u32; 7] = [1; 7];
+pub const R592_HUD_SLOT1_FIELD3: [u32; 7] = [1; 7];
+pub const R592_HUD_SLOT1_FIELD1: [u32; 7] = [0; 7];
+pub const R592_HUD_SLOT2_MODE20: [u32; 7] = [1; 7];
+pub const R592_HUD_SLOT2_FIELD3: [u32; 7] = [1; 7];
+pub const R592_HUD_SLOT2_FIELD1: [u32; 7] = [0; 7];
 /// `dword_5C09A0` at tick 559 (0xFFC0C0C0, the mode-1 default colour).
 pub const R592_DWORD_5C09A0: u32 = 0xFFC0_C0C0;
 /// `flt_7CB088` / `flt_7CB08C` = 4.5 = hud.scale_x / hud.scale_y.
@@ -5059,5 +5070,43 @@ mod tests {
         // (0x5BB0A4/A8/C4/C8/E4/E8/104/108 and 0x5BB0BC/C0/DC/E0/FC/100/11C/120 == 0)
         assert!(R592_HUD_BODY_GLOBALS_ZERO);
         assert_eq!(R592_DWORD_5C09A0, 0xFFC0_C0C0);
+    }
+
+    /// Round 638 re-read: slots 1 and 2 of the 96-byte HUD table are
+    /// mode-1 configured in all seven dumps.  Their gate is `Body` (not the
+    /// slot-0 mode-2 delegate), so the earlier sentence "the dump only walks
+    /// the mode-2 early exit" is true only for slot 0.  The body outputs were
+    /// still not captured (named 5BB0xx body words stay 0), so partial stays.
+    #[test]
+    fn r592_4d3cf0_slots_1_and_2_have_mode1_body_gate_in_seven_dumps() {
+        for i in 0..7 {
+            assert_eq!(R592_HUD_SLOT1_MODE20[i], 1);
+            assert_eq!(R592_HUD_SLOT1_FIELD3[i], 1);
+            assert_eq!(R592_HUD_SLOT1_FIELD1[i], 0);
+            assert_eq!(R592_HUD_SLOT2_MODE20[i], 1);
+            assert_eq!(R592_HUD_SLOT2_FIELD3[i], 1);
+            assert_eq!(R592_HUD_SLOT2_FIELD1[i], 0);
+            assert_eq!(
+                r592_4d3cf0_gate(
+                    R592_HUD_SLOT1_MODE20[i],
+                    R592_HUD_SLOT1_FIELD3[i],
+                    R592_HUD_SLOT1_FIELD1[i]
+                ),
+                R592HudGate::Body
+            );
+            assert_eq!(
+                r592_4d3cf0_gate(
+                    R592_HUD_SLOT2_MODE20[i],
+                    R592_HUD_SLOT2_FIELD3[i],
+                    R592_HUD_SLOT2_FIELD1[i]
+                ),
+                R592HudGate::Body
+            );
+        }
+        // v56 = (v70[20] == 1) selects the mode-1 branch for both slots.
+        assert_eq!(R592_HUD_SLOT1_MODE20[0], 1);
+        assert_eq!(R592_HUD_SLOT2_MODE20[0], 1);
+        // Body outputs stay unattributed in the capture.
+        assert!(R592_HUD_BODY_GLOBALS_ZERO);
     }
 }

@@ -789,9 +789,38 @@ fn retail_hud_glow(data: &GameData) -> Option<(u32, u32, Vec<u8>)> {
 }
 
 /// Directory of the stage-1 journal shadow PNGs (retail memory shadows of
+/// Round663: resolve the *main* checkout root when `git_entry` is a git
+/// worktree `.git` file (`gitdir: <main>/.git/worktrees/<name>`).  A worktree
+/// has its own repo root but the stage-1 shadows only exist in the main
+/// checkout; without this a `cargo run` from a worktree silently misses them
+/// and the countdown HUD falls back to `draw_hud`/`draw_opponent_list`.  A
+/// plain `.git` directory (normal checkout) resolves to its parent.
+fn repo_root_from_dot_git(git_entry: &std::path::Path) -> Option<std::path::PathBuf> {
+    let parent = git_entry.parent()?;
+    if git_entry.is_dir() {
+        return Some(parent.to_path_buf());
+    }
+    let text = std::fs::read_to_string(git_entry).ok()?;
+    let line = text.lines().find_map(|l| l.strip_prefix("gitdir:"))?.trim();
+    let mut gitdir = std::path::PathBuf::from(line);
+    if gitdir.is_relative() {
+        gitdir = parent.join(gitdir);
+    }
+    // <main>/.git/worktrees/<name> -> <main>
+    if gitdir
+        .parent()
+        .and_then(|p| p.file_name())
+        .is_some_and(|n| n == "worktrees")
+    {
+        return gitdir.parent()?.parent()?.parent().map(|p| p.to_path_buf());
+    }
+    gitdir.parent().map(|p| p.to_path_buf())
+}
+
 /// texture slots 0/217/219).  An explicit `NFS4_RETAIL_HUD_TEX` wins; otherwise
-/// look next to the repo (`build/recon/...`) relative to the cwd or the
-/// executable (target/debug/nfs4.exe -> repo root).
+/// look next to the repo (`build/recon/...`) relative to the cwd, the
+/// executable (target/debug/nfs4.exe -> repo root), or — for a git worktree —
+/// the main checkout's repo root.
 fn retail_hud_texture_dir() -> Option<std::path::PathBuf> {
     let rel = "build/recon/extracted/pairfinal_phase1/journal/textures";
     let mut cands: Vec<std::path::PathBuf> = Vec::new();
@@ -799,13 +828,31 @@ fn retail_hud_texture_dir() -> Option<std::path::PathBuf> {
         cands.push(std::path::PathBuf::from(s));
     }
     cands.push(std::path::PathBuf::from(rel));
+    let mut starts: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        starts.push(cwd);
+    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(repo) = exe
             .parent()
             .and_then(|p| p.parent())
             .and_then(|p| p.parent())
         {
-            cands.push(repo.join(rel));
+            starts.push(repo.to_path_buf());
+        }
+    }
+    for start in &starts {
+        let mut dir: Option<&std::path::Path> = Some(start.as_path());
+        let mut depth = 0;
+        while let Some(d) = dir {
+            if let Some(root) = repo_root_from_dot_git(&d.join(".git")) {
+                cands.push(root.join(rel));
+            }
+            dir = d.parent();
+            depth += 1;
+            if depth > 8 {
+                break;
+            }
         }
     }
     cands
@@ -6301,6 +6348,22 @@ impl Engine {
                         self.draw_retail_hud_mirror(lh)?;
                     }
                 } else {
+                    // Round663: the countdown retail-HUD snapshot table is only
+                    // drawn when its stage-1 memory-shadow textures were found.
+                    // If they are missing (e.g. a run from a git worktree whose
+                    // build/recon is absent) the fallback HUD is a completely
+                    // different renderer (live POSITION/list, approximated
+                    // gauges).  Say so once instead of silently changing the
+                    // comparison target.
+                    if self.race.countdown > 0.0 {
+                        static WARNED: std::sync::atomic::AtomicBool =
+                            std::sync::atomic::AtomicBool::new(false);
+                        if !WARNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                            log::warn!(
+                                "countdown HUD: retail snapshot textures not found (set NFS4_RETAIL_HUD_TEX or run from the main checkout); using fallback draw_hud + draw_opponent_list"
+                            );
+                        }
+                    }
                     self.draw_hud(lw, lh)?;
                     self.draw_opponent_list(lw, lh)?;
                 }
@@ -14425,5 +14488,32 @@ mod start_light_uv_tests {
         assert_eq!(0.12890625f32.to_bits(), 0x3e04_0000);
         assert_eq!(0.24609375f32.to_bits(), 0x3e7c_0000);
         assert_eq!(1.0f32.to_bits(), 0x3f80_0000);
+    }
+}
+
+#[cfg(test)]
+mod retail_hud_dir_tests {
+    use super::repo_root_from_dot_git;
+
+    /// Round663: a worktree `.git` file must resolve to the main checkout so
+    /// the stage-1 HUD shadows (which only live there) are still found.
+    #[test]
+    fn worktree_git_file_resolves_to_main_checkout_root() {
+        let base = std::env::temp_dir().join(format!("nfs4-hud-dir-{}", std::process::id()));
+        let main = base.join("main");
+        let wt_gitdir = main.join(".git").join("worktrees").join("wt");
+        let wt = base.join("wt");
+        std::fs::create_dir_all(&wt_gitdir).unwrap();
+        std::fs::create_dir_all(&wt).unwrap();
+        std::fs::write(
+            wt.join(".git"),
+            format!("gitdir: {}
+", wt_gitdir.display()),
+        )
+        .unwrap();
+        assert_eq!(repo_root_from_dot_git(&wt.join(".git")), Some(main.clone()));
+        // A normal checkout (.git directory) resolves to its parent.
+        assert_eq!(repo_root_from_dot_git(&main.join(".git")), Some(main));
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

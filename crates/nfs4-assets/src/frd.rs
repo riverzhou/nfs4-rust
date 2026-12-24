@@ -213,6 +213,23 @@ pub struct Block {
     pub centre: [f32; 3],
     pub pt_min: [f32; 3],
     pub pt_max: [f32; 3],
+    /// Valid entries of the 300-slot `nbdData` table at block header +180,
+    /// in table order (`{ i16 block, i16 lod }`). `sub_437770` walks exactly
+    /// this table when the block is the camera's current sector
+    /// (`*(dword_655B94+0x10)`); an entry's `lod` is either an explicit LOD
+    /// index into `unk_5AEF48` or `-1` to fall back to the distance LOD
+    /// (`sub_433890`). Round 653: only the static loader copies this table
+    /// (4327B0), so it is track data, not a runtime/capture-derived set.
+    pub neighbours: Vec<BlockNeighbour>,
+}
+
+/// One valid `nbdData` entry (block header +180, 300 x 4 bytes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlockNeighbour {
+    /// Block index `sub_437770` visits. Only non-negative entries are valid.
+    pub block: u16,
+    /// Explicit LOD index, or `-1` for the distance LOD (`sub_433890`).
+    pub lod: i16,
 }
 
 #[derive(Debug, Clone)]
@@ -257,6 +274,13 @@ impl<'a> Reader<'a> {
         Ok(f32::from_bits(self.u32()?))
     }
 
+    fn i16(&mut self) -> Result<i16, AssetError> {
+        self.need(2)?;
+        let v = i16::from_le_bytes(self.data[self.pos..self.pos + 2].try_into().unwrap());
+        self.pos += 2;
+        Ok(v)
+    }
+
     #[allow(dead_code)]
     fn skip(&mut self, n: usize) -> Result<(), AssetError> {
         self.need(n)?;
@@ -269,7 +293,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 struct Header {
     sz: [u32; 11],
     n_vertices: u32,
@@ -282,6 +306,7 @@ struct Header {
     centre: [f32; 3],
     pt_min: [f32; 3],
     pt_max: [f32; 3],
+    neighbours: Vec<BlockNeighbour>,
 }
 
 pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
@@ -355,6 +380,21 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
         let _obj_vert = r.u32()?;
         r.pos = start + 120;
         let centre = r.vec3()?;
+        // Round 653: the 300-entry nbdData table at +180 (i16 block, i16 lod).
+        // `sub_437770` skips exactly `block == -1`; anything else negative is
+        // malformed data, which we ignore instead of indexing out of bounds.
+        r.pos = start + 180;
+        let mut neighbours = Vec::new();
+        for _ in 0..300 {
+            let block = r.i16()?;
+            let lod = r.i16()?;
+            if block >= 0 {
+                neighbours.push(BlockNeighbour {
+                    block: block as u16,
+                    lod,
+                });
+            }
+        }
         r.pos = start + 1380;
         let mut nobj = [0u32; 4];
         for n in &mut nobj {
@@ -387,6 +427,7 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
             centre,
             pt_min,
             pt_max,
+            neighbours,
         });
     }
 
@@ -402,6 +443,7 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
             centre: h.centre,
             pt_min: h.pt_min,
             pt_max: h.pt_max,
+            neighbours: h.neighbours,
             ..Default::default()
         };
         for _ in 0..h.n_vertices {
@@ -541,6 +583,42 @@ mod tests {
     #[test]
     fn rejects_garbage() {
         assert!(parse(&[0u8; 64]).is_err());
+    }
+
+    #[test]
+    fn block_header_parses_valid_nbd_data_entries_in_table_order() {
+        // Round 653: nbdData[300] at block header +180 (i16 block, i16 lod).
+        let mut frd = vec![0u8; 36];
+        frd[..4].copy_from_slice(&[0x58, 0x00, 0xEF, 0xBE]);
+        frd[32..36].copy_from_slice(&8u32.to_le_bytes()); // 8 VRoad -> 1 block
+        frd.resize(36 + 8 * VROAD_BLOCK_SIZE, 0);
+        let hdr = frd.len();
+        frd.resize(hdr + TRACK_BLOCK_HEADER_SIZE, 0);
+        let mut put = |slot: usize, block: i16, lod: i16| {
+            frd[hdr + 180 + 4 * slot..hdr + 180 + 4 * slot + 2]
+                .copy_from_slice(&block.to_le_bytes());
+            frd[hdr + 180 + 4 * slot + 2..hdr + 180 + 4 * slot + 4]
+                .copy_from_slice(&lod.to_le_bytes());
+        };
+        // Real unused slots are (-1,-1); the zero-filled synthetic header must
+        // start from that, otherwise every remaining slot is a valid (0,0).
+        for slot in 0..300 {
+            put(slot, -1, -1);
+        }
+        put(0, -1, -1); // empty slot
+        put(1, 3, -1); // valid, distance LOD
+        put(2, -1, 5); // empty block index wins over any lod
+        put(3, 130, 2); // valid, explicit LOD override
+        put(299, 0, 0);
+        let track = parse(&frd).expect("synthetic FRD with one block header");
+        assert_eq!(
+            track.blocks[0].neighbours,
+            vec![
+                BlockNeighbour { block: 3, lod: -1 },
+                BlockNeighbour { block: 130, lod: 2 },
+                BlockNeighbour { block: 0, lod: 0 },
+            ]
+        );
     }
 
     #[test]

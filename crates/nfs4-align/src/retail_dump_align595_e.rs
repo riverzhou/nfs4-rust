@@ -970,4 +970,45 @@ mod tests {
         assert_eq!(R595_FIVE_5C44D8[0], 0x052E_0830);
         assert_eq!(R595_FIVE_5C44D8[3], 0x0297_0830);
     }
+
+    /// Round 640: dump-code oracle of `sub_413DA0` with each dump's own
+    /// 6-dword RNG state (0x5C3A68).  The captured sub_413550 EBX ids equal
+    /// r595_413da0_plan(0, a2_nonzero, a1_nonzero, rng1, rng2) for
+    /// a1 in {0, 0x5AC940} and a2 in {0, 1}.
+    #[test]
+    fn r640_r7_413da0_oracle_dump_rng_call_sequences() {
+        let draws: [[u32; 2]; 7] = [
+            [0xA71C_CCE5, 0xE8D3_8254],
+            [0x3272_8A59, 0x2C88_D93D],
+            [0xA299_8627, 0xD36C_883F],
+            [0x0137_5402, 0xA0D1_B70E],
+            [0xED3D_34B1, 0x39E2_7D12],
+            [0xAE63_B85C, 0x795E_A953],
+            [0x7160_87EA, 0x56F3_894F],
+        ];
+        let mode0: [&[u32]; 7] = [&[3, 13], &[13], &[13], &[13], &[11], &[3, 13], &[11]];
+        assert_eq!(r595_413da0_ids(0), Some((3, 11)));
+        for (i, d) in draws.iter().enumerate() {
+            let r1 = d[0];
+            let r2 = d[1];
+            assert_eq!(
+                r595_413da0_plan(0, false, false, r1, r2).unwrap(),
+                mode0[i].to_vec()
+            );
+            assert_eq!(
+                r595_413da0_plan(0, false, true, r1, r2).unwrap(),
+                mode0[i].to_vec()
+            );
+            assert_eq!(r595_413da0_plan(0, true, false, r1, r2).unwrap(), vec![10]);
+            let expected_mode1 = if i == 4 || i == 6 {
+                vec![3, 10]
+            } else {
+                vec![10]
+            };
+            assert_eq!(
+                r595_413da0_plan(0, true, true, r1, r2).unwrap(),
+                expected_mode1
+            );
+        }
+    }
 }

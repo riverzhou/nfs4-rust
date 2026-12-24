@@ -1364,4 +1364,59 @@ mod tests {
             Some(0x52efc50 + 0x651)
         );
     }
+
+    /// Round 640: `sub_409600` dump-code oracle (racer0 = 0x661D98,
+    /// a1=a4=racer0, ECX=0, a2=0..29) on the six racer dumps.  MASKS is the
+    /// gstatecheck oracle's +0x5AC result per a2; u32::MAX = oracle stopped
+    /// at a null read (case 7 / 22 on all six; case 27 additionally on
+    /// pairfinal/gstatecheck2 because the dump LCG branch is 0 there).
+    #[test]
+    fn r640_r7_409600_oracle_cases() {
+        const MASKS: [u32; 30] = [
+            0x1,
+            0x2,
+            0x4,
+            0,
+            0x10,
+            0x20,
+            0x40,
+            u32::MAX,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0x4000,
+            0x8000,
+            0x10000,
+            0x20000,
+            0,
+            0x80000,
+            0,
+            0,
+            u32::MAX,
+            0,
+            0x1000000,
+            0,
+            0,
+            0x8000000,
+            0x10000000,
+            0x20000000,
+        ];
+        for (k, &m) in MASKS.iter().enumerate() {
+            if m == u32::MAX {
+                assert!(k == 7 || k == 22 || k == 27);
+                continue;
+            }
+            assert!(m == 0 || m == R595_409600_MASKS[k], "event {k}");
+        }
+        // case 27 branch: pairfinal/gstatecheck2 product -> 0 (falls into the
+        // racer+0x774==0 null read), the others -> non-zero and succeed.
+        assert_eq!(r595_sub_409600_case27_branch(3, 0xDD39_B1B5), 0);
+        assert_eq!(r595_sub_409600_case27_branch(3, 0x7D0C_0D9B), 0);
+        assert_eq!(r595_sub_409600_case27_branch(3, 0x5F62_E213), 1);
+        assert_eq!(r595_sub_409600_case27_branch(3, 0x4B60_A1CB), 1);
+        assert_eq!(R595_409600_CASE27_BRANCH, [0, 1, 0, 1, 2]);
+    }
 }

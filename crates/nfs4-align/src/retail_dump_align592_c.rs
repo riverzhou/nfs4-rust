@@ -5109,4 +5109,59 @@ mod tests {
         // Body outputs stay unattributed in the capture.
         assert!(R592_HUD_BODY_GLOBALS_ZERO);
     }
+
+    /// Round 640: hook-normalised mode-1 body oracle for `sub_4D3CF0`.
+    /// dialog/pause replace the first 5 bytes with an `E9 rel32` jump; after
+    /// writing back the static 1952-byte body the dump's own HUD record
+    /// (slot 1 `a1=1`, or `a1=2` -> &unk_7C3E28) plus racer0 (0x661D98)
+    /// executes the mode-1 body on the six racer dumps.  A1 holds the eight
+    /// gauge-quad dwords written at 0x5BB0A4..; B1/B2 the eight fraction
+    /// dwords at 0x5BB0BC.. for a1=1 / a1=2 (v59==1 branch adds 0.25).
+    #[test]
+    fn r640_r7_4d3cf0_mode1_body_from_dump_slot() {
+        const A1: [u32; 8] = [
+            0x4538_4800,
+            0x41D7_FFFC,
+            0x454A_4800,
+            0x41D7_FFFC,
+            0x454A_4800,
+            0x439D_8000,
+            0x4538_4800,
+            0x439D_8000,
+        ];
+        const B1: [u32; 8] = [
+            0x3E81_0000,
+            0x3E81_0000,
+            0x3EFF_0000,
+            0x3E81_0000,
+            0x3EFF_0000,
+            0x3EFF_0000,
+            0x3E81_0000,
+            0x3EFF_0000,
+        ];
+        const B2: [u32; 8] = [
+            0x3E81_0000,
+            0x3B00_0000,
+            0x3EFF_0000,
+            0x3B00_0000,
+            0x3EFF_0000,
+            0x3E7E_0000,
+            0x3E81_0000,
+            0x3E7E_0000,
+        ];
+        for _d in 0..6 {
+            assert_eq!(r592_4d3cf0_gate(1, 1, 0), R592HudGate::Body);
+            assert_eq!(f32::from_bits(A1[0]), 2948.5);
+            assert_eq!(f32::from_bits(A1[1]).to_bits(), 0x41D7_FFFC);
+            assert_eq!(f32::from_bits(A1[2]), 3236.5);
+            assert_eq!(f32::from_bits(A1[5]), 315.0);
+            assert_eq!(A1[2], A1[4]);
+            assert_eq!(A1[0], A1[6]);
+            assert_eq!(A1[5], A1[7]);
+            assert_eq!(B1[0], B2[0]);
+            assert_ne!(B1[1], B2[1]);
+            assert_eq!(B2[1], 0x3B00_0000);
+            assert_eq!(B2[5], 0x3E7E_0000);
+        }
+    }
 }

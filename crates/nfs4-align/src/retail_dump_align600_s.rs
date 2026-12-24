@@ -5500,4 +5500,25 @@ mod tests {
             &[0x89, 0x15, 0xE4, 0x8F, 0x82, 0x00]
         );
     }
+
+    /// Round 640: the full dialog widget table (576 entries) has three live
+    /// gauge widgets with byte+0xB&4 (G00/G01/G02 at 0x69F21C/0x6A0C5C/0x6A0E8C).
+    /// count@+132=0 <= (dword+0x5E >> 16) = 9/2/7, so the dump-code oracle
+    /// returns 0 for all three; the remaining widgets take the byte&4==0 true
+    /// early-out.
+    #[test]
+    fn r640_r7_488af0_live_gauge_widgets() {
+        let live = [
+            (0x57u8, 0u32, 0x0009_00A0u32),
+            (0xD7, 0, 0x0002_0026),
+            (0xD7, 0, 0x0007_0073),
+        ];
+        for (flag, count, f5e) in live {
+            assert!(flag & 4 != 0);
+            assert_eq!(r600s_488af0(flag, count as i32, f5e), false);
+        }
+        assert!(r600s_488af0(0x40, 0, 0));
+        assert!(r600s_488af0(0x57, 10, 0x0009_00A0));
+        assert!(!r600s_488af0(0x57, 9, 0x0009_00A0));
+    }
 }

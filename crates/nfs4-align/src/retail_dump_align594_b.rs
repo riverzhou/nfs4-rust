@@ -1011,7 +1011,7 @@ mod tests {
         assert_eq!(p[1] & 0xFF, R594_SEVEN_5CF098_0[5]); // LOBYTE(5CF098[0])
         assert_eq!((p[2] & 0xFF) as u8, 37);
         assert_eq!(((p[2] >> 8) & 0xFF) as u8, 64);
-        assert_eq!((p[2] >> 12) & 0xF, 1);
+        assert_eq!((p[2] >> 12) & 0xF, 4); // observed packet word 0x017F4025
         assert_eq!(r594_42e0f0_pack(127, 97), (37, 64));
         assert_eq!(
             r594_42e0f0(true, 127, 97),

@@ -1322,6 +1322,7 @@ mod tests {
             ..normal
         };
         r593_4afed0_layout(&mut dialog);
+        // (13-tuple has no Debug impl; split the last field out.)
         assert_eq!(
             (
                 dialog.selected,
@@ -1335,11 +1336,11 @@ mod tests {
                 dialog.f130,
                 dialog.f132,
                 dialog.f134,
-                dialog.f136,
-                dialog.f138
+                dialog.f136
             ),
-            (21, 18, 21, 200, 345, 92, 190, 16, 16, 417, 190, 16, 16)
+            (21, 18, 21, 200, 345, 92, 190, 16, 16, 417, 190, 16)
         );
+        assert_eq!(dialog.f138, 16);
     }
 
     #[test]

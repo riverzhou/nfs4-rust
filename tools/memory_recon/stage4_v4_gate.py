@@ -7,6 +7,11 @@ is a numeric data-level gate only.  The numeric guards and their exact values
 are copied from stage4_dense_gate.py (target and regression); nothing is
 relaxed for v4.  Raw-bit exactness is reported separately and is NOT required
 for this numeric gate.
+
+Round 664: the S=400 canonical triangle signature uses half-integer-stable
+rounding (floor(v*S + 0.5 + 1e-5)) on both sides.  The old ties-to-even key is
+kept only in the legacy_exact_round_* diagnostic fields; numeric thresholds
+and the raw-bit criterion are unchanged.
 """
 from __future__ import annotations
 import argparse, collections, json, math, struct, sys
@@ -69,26 +74,53 @@ def parse_v4(vb_path, meta_path, pipeline):
         out.append({"vc": m["vertexCount"], "pts": pts})
     return out
 
-def canonical(pts, i, S=400):
+def canonical_round_bankers(pts, i, S=400):
+    """Legacy (Round 663 and earlier) primary key: Python round(), i.e. ties
+    to even.  Kept only for the diagnostic 'legacy_exact_round_*' fields.
+
+    It is unstable at an exact half-integer bucket: a start-light lamp edge
+    is 0.05625000596 NDC in the v4 oracle (bucket 23) but the same vertex in
+    the engine's pixel-space Rvx ABI is 507.0 px -> 2*507/960-1 evaluated in
+    double = 0.05625 exactly -> *400 = 22.5 -> ties-to-even -> bucket 22.
+    """
     keys = [(round(pts[i + k][0] * S), round(pts[i + k][1] * S)) for k in range(3)]
     rots = [tuple(keys[t:] + keys[:t]) for t in range(3)]
     best = min(range(3), key=lambda t: rots[t])
     return rots[best], best
 
-def canonical_round_stable(pts, i, S=400, eps=1e-5):
-    """Round 663 (s4-other2): `canonical` with a half-integer boundary that
-    survives a 1-ULP round trip.
+def canonical(pts, i, S=400):
+    """Round 664 primary key: S=400 bucket signature with half-integer-stable
+    rounding (`floor(v*S + 0.5 + 1e-5)`).
 
-    The S=400 bucket index is a signature, not a tolerance.  A vertex whose
-    NDC x is exactly the half-integer bucket boundary is fragile: the v4
-    oracle stores NDC directly (e.g. the start-light lamp edge
-    0.05625000596046448 -> 22.500002 -> bucket 23) while the engine Rvx ABI
-    stores pixels (507.0 -> 2*507/960-1 = 0.05625 -> 22.4999996 -> bucket
-    22).  Both are the same geometry to 1 ULP, yet the triangle keys differ.
-    Biasing the rounding by eps (1e-5 bucket = 2.5e-8 NDC, ~1 ULP) moves the
-    cut off the half-integer.  This variant is reported only as an extra
-    diagnostic; the primary `canonical` keys and every numeric threshold are
-    unchanged.
+    Round 663 had this rule only as a diagnostic because the previous
+    pipelines did not land on an exact bucket boundary.  P537
+    (countdown start-light lamp mesh) does: the v4 tick451 oracle stores NDC
+    directly (the lamp edge is f32 0x3d666668 = 0.05625000596 -> 22.5000024
+    -> bucket 23) while the engine Rvx ABI stores pixel-space vertices
+    (507.0 px -> double 0.05625 -> 22.5 -> Python round() ties-to-even -> 22).
+    507.0 is also the NEAREST f32 pixel to the v4 NDC (507.00000286; the next
+    f32 pixel is 507.0000305, ~10x farther), so no engine vertex value can
+    satisfy the old tie.  The mismatch is the unavoidable 1-ULP NDC<->pixel
+    representation difference of the same geometry.
+
+    Biasing the rounding by eps=1e-5 bucket (2.5e-8 NDC, below the NDC ULP
+    at this magnitude) moves the cut off the half-integer; both sides use
+    the SAME rule.  This is a signature tie-break, not a tolerance: all
+    numeric thresholds, the attribute comparisons and the raw-bit criterion
+    are unchanged.
+    """
+    def q(v):
+        return int(math.floor(v * S + 0.5 + 1e-5))
+    keys = [(q(pts[i + k][0]), q(pts[i + k][1])) for k in range(3)]
+    rots = [tuple(keys[t:] + keys[:t]) for t in range(3)]
+    best = min(range(3), key=lambda t: rots[t])
+    return rots[best], best
+
+def canonical_round_stable(pts, i, S=400, eps=1e-5):
+    """Round 663 (s4-other2) diagnostic name for the boundary-stable key.
+
+    Round 664 promotes that rule to `canonical` (the primary key); this
+    wrapper is kept so the Round 663 diagnostic fields still have a name.
     """
     def q(v):
         return int(math.floor(v * S + 0.5 + eps))
@@ -249,7 +281,7 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
              "legacy_first_occurrence_rhw_exact": legacy_sc["rhwx"], "legacy_first_occurrence_z_exact": legacy_sc["zx"],
              "legacy_first_occurrence_color_exact": legacy_sc["color"],
              "legacy_first_occurrence_uv_affine_exact_1e-6": legacy_sc["uvx"],
-             "signature": "canonical TriangleList S=400; cyclic rotations only, winding preserved; multiset; coincident-layer tie-break by texture dims+flags"}
+             "signature": "Round 664 canonical TriangleList S=400 with half-integer-stable rounding floor(v*S+0.5+1e-5); cyclic rotations only, winding preserved; multiset; coincident-layer tie-break by texture dims+flags"}
     checks = []
     def add(key, op, th, actual):
         checks.append({"name": key, "op": op, "threshold": th, "actual": actual,
@@ -389,10 +421,12 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
     all_meta = [json.loads(l) for l in Path(meta_path).read_text(encoding="utf-8").splitlines() if l.strip()]
     union = collections.Counter()
     union_stable = collections.Counter()
+    union_bankers = collections.Counter()
     for _p, _rs in groups.items():
         _ep = [q for d in _rs for q in d["pts"]]
         union.update(canonical(_ep, i)[0] for i in range(0, len(_ep), 3))
         union_stable.update(canonical_round_stable(_ep, i)[0] for i in range(0, len(_ep), 3))
+        union_bankers.update(canonical_round_bankers(_ep, i)[0] for i in range(0, len(_ep), 3))
     for pid in (207,208,447,448,537,538,551):
         V = parse_v4(vb_path, meta_path, pid); vpts = [p for d in V for p in d["pts"]]
         if not V:
@@ -407,6 +441,10 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
         union_matched = sum(min(n, union[k]) for k, n in A.items())
         A_stable = collections.Counter(canonical_round_stable(vpts, i)[0] for i in range(0, len(vpts), 3))
         union_stable_matched = sum(min(n, union_stable[k]) for k, n in A_stable.items())
+        # Round 664: the pre-change ties-to-even key is retained as a
+        # diagnostic so the Round 663 numbers can still be reproduced.
+        A_bankers = collections.Counter(canonical_round_bankers(vpts, i)[0] for i in range(0, len(vpts), 3))
+        union_bankers_matched = sum(min(n, union_bankers[k]) for k, n in A_bankers.items())
         # Round 663 (s4-other2): the best *single* group under the same
         # boundary-stable key.  P537 = countdown start-light lamp mesh lives
         # in the 90-draw normal-alpha group whose S=400 overlap is otherwise
@@ -416,6 +454,11 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
             _ep = [q2 for d in _rs for q2 in d["pts"]]
             _B = collections.Counter(canonical_round_stable(_ep, i)[0] for i in range(0, len(_ep), 3))
             best_stable = max(best_stable, sum(min(n, _B[k]) for k, n in A_stable.items()))
+        best_bankers = 0
+        for _pp, _rs in groups.items():
+            _ep = [q2 for d in _rs for q2 in d["pts"]]
+            _B = collections.Counter(canonical_round_bankers(_ep, i)[0] for i in range(0, len(_ep), 3))
+            best_bankers = max(best_bankers, sum(min(n, _B[k]) for k, n in A_bankers.items()))
         exact_counts=(len(V)==edraws and len(vpts)==everts)
         fully=(m==nv4tris==etris)
         if pid==551:
@@ -467,6 +510,9 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
         entry["all_engine_groups_boundary_stable_coverage"]=union_stable_matched/nv4tris if nv4tris else None
         entry["best_overlap_boundary_stable_matched_tris"]=best_stable
         entry["boundary_stable_extra_tris"]=union_stable_matched-union_matched
+        entry["legacy_exact_round_all_engine_groups_matched_tris"]=union_bankers_matched
+        entry["legacy_exact_round_best_overlap_matched_tris"]=best_bankers
+        entry["legacy_exact_round_boundary_loss_tris"]=union_stable_matched-union_bankers_matched
         if fully:
             # Round 663: equal-count, full-coverage candidate -> run the real
             # dense-style numeric gate (identical thresholds to P327/P328).
@@ -527,16 +573,27 @@ def self_test():
     # Round 663 (s4-other2): a vertex on the S=400 half-integer boundary is
     # bucket 23 in the v4 NDC float and bucket 22 after the engine's Rvx
     # pixel round trip (1 ULP).  The boundary-stable key must give both 23.
+    # Round 664: that boundary-stable key is now the PRIMARY `canonical`;
+    # the old ties-to-even key stays available as a diagnostic only.
     import struct as _st
     x_v4 = 0.05625000596046448           # v4 NDC float 0x3d666668
     x_eng = 2.0 * 507.0 / 960.0 - 1.0    # engine Rvx pixel 507 at 960 wide
     t_v4 = [(x_v4, 0.0), (x_v4 + 0.25, 0.0), (x_v4, 0.25)]
     t_eng = [(x_eng, 0.0), (x_eng + 0.25, 0.0), (x_eng, 0.25)]
     assert canonical(t_v4, 0)[0][0] == (23, 0)
-    assert canonical(t_eng, 0)[0][0] == (22, 0)
+    assert canonical(t_eng, 0)[0][0] == (23, 0)
+    assert canonical_round_bankers(t_v4, 0)[0][0] == (23, 0)
+    assert canonical_round_bankers(t_eng, 0)[0][0] == (22, 0)
     assert canonical_round_stable(t_v4, 0)[0][0] == (23, 0)
     assert canonical_round_stable(t_eng, 0)[0][0] == (23, 0)
     assert _st.pack("<f", x_v4) != _st.pack("<f", x_eng)
+    # 507.0 is the nearest f32 pixel to the v4 NDC back-conversion
+    # (507.00000286); the next f32 pixel is ~10x farther, i.e. no "real"
+    # engine pixel value can satisfy the legacy half-integer tie.
+    px_v4 = (x_v4 + 1.0) * 0.5 * 960.0
+    f32 = float(np.float32(px_v4))
+    up = float(np.nextafter(np.float32(px_v4), np.float32(1e9)))
+    assert abs(f32 - px_v4) < abs(up - px_v4) and f32 == 507.0
     # Round 663: full-candidate evaluation extracted from the P327/P328 path.
     # Equal draw/vertex counts alone must NOT be enough: the z tolerance and
     # the raw-bit criterion still decide PASS/FAIL on their own.

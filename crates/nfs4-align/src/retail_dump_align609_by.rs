@@ -14,9 +14,9 @@
 //! | 0x004C2030 | `sub_4C2030` | 7/7 dumps 7C3C04=6308, 7C3D1C=8287C0=8, 741D70=0, 7C4BF4=0, 5AEBFC=7C3D00 (0x64 / dialog,pause 0x61) |
 //! | 0x004209D0 | `sub_4209D0` | 7/7 dumps 7C3CE4=0 -> early return; oracle with gate patched to 1 + dump strings produces all six "play cdaudio" commands |
 //! | 0x00548A20 | `sub_548A20` | 7/7 dumps 9E6D00=512000, 9E6D34=5C397C=128, uPeriod=1, 5C39C0=0x54D5F0 |
-//! | 0x00402050 | `sub_402050` | 8 racers pairfinal: flags 5/11, v7[15]=0, v7[25]=0, v8=0; oracle synthetic v7 with real racer positions selects 0x663340 |
+//! | 0x00402050 | `sub_402050` | Round646 oracle: 16 scratch-v7 cases on 7/7 dumps (strict 10000.0, both passes, target branch, seq/ret) |
 //! | 0x0054DF20 | `sub_54DF20` | controller 260/256 oracle over 300 scancodes: 32 non-zero entries; other controllers 0 |
-//! | 0x00550A80 | `sub_550A80` | 7/7 dumps ctx[271]=0, 5C398C=0, 5C4384=1, 5C437C=0, ctx[1121]=1; oracle covers success/failure |
+//! | 0x00550A80 | `sub_550A80` | Round646 oracle: full event tree on 7/7 dumps, incl. the 56AA90 EAX/EBX tail hidden by Hex-Rays |
 //!
 //! No reference image, perceptual metric or parameter search is involved.
 #![allow(dead_code)]
@@ -3166,6 +3166,1124 @@ pub fn r609by_550a80_outcome(
     }
 }
 
+/// Event tags observed at the instrumented callees of the 0x550A80 body.
+/// `r609by_550a80_events` returns them in execution order.
+pub const R609BY_550A80_EV_550C30: u16 = 0;
+pub const R609BY_550A80_EV_ENTER_CRIT: u16 = 1;
+pub const R609BY_550A80_EV_55B040: u16 = 2;
+pub const R609BY_550A80_EV_ISICONIC: u16 = 3;
+pub const R609BY_550A80_EV_54F4E0: u16 = 4;
+pub const R609BY_550A80_EV_GET_TICK: u16 = 5;
+pub const R609BY_550A80_EV_56AA90: u16 = 6;
+pub const R609BY_550A80_EV_LEAVE_CRIT: u16 = 7;
+
+/// Callee sequence of `sub_550A80` for a non-zero mode, including the
+/// `sub_550C30` cleanup when an old mode is still installed.
+pub fn r609by_550a80_events(
+    a2: u32,
+    a3: u32,
+    ctx271_in: u32,
+    b1121: u8,
+    b55b040: bool,
+    isiconic: bool,
+    f4e0_ok: bool,
+) -> Vec<u16> {
+    let mut ev = Vec::new();
+    if a2 != 0 && a2 == ctx271_in {
+        return ev;
+    }
+    if ctx271_in != 0 {
+        ev.push(R609BY_550A80_EV_550C30);
+    }
+    if a2 == 0 {
+        return ev;
+    }
+    ev.push(R609BY_550A80_EV_ENTER_CRIT);
+    let called_f4e0 = if b1121 != 0 {
+        ev.push(R609BY_550A80_EV_55B040);
+        if b55b040 {
+            ev.push(R609BY_550A80_EV_ISICONIC);
+            !isiconic
+        } else {
+            false
+        }
+    } else {
+        true
+    };
+    if called_f4e0 {
+        ev.push(R609BY_550A80_EV_54F4E0);
+    }
+    ev.push(R609BY_550A80_EV_GET_TICK);
+    if called_f4e0 && f4e0_ok {
+        if a3 != 0 {
+            ev.push(R609BY_550A80_EV_56AA90);
+        }
+    } else {
+        ev.push(R609BY_550A80_EV_LEAVE_CRIT);
+    }
+    ev
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct R609ByDisplayTail {
+    /// Byte at ctx+0x444 after the successful path.  Both the b1126==0
+    /// (`xor eax,eax`) and b1126!=0 (`and eax,0x4000; mov [ctx+0x444],al`)
+    /// writes store 0.
+    pub b1092: u8,
+    /// (EAX, EBX) at the optional `sub_56AA90` call, only when a3 != 0.
+    pub arg_56aa90: Option<[u32; 2]>,
+}
+
+/// Tail of the successful path that the Hex-Rays C hides: when a3 != 0 the
+/// body calls `sub_56AA90` with EAX=a3; EBX is `v10[9]` normally, but when
+/// ctx[1121]==0 and a2==ctx[0x448] it is
+/// `v10[9] + ((v10[0x54] >> 3) * ctx[0x468]) + ctx[0x46C] * v10[4]`.
+/// (0x550ba9..0x550c1c; this is independent of ctx[1126].)
+pub fn r609by_550a80_success_tail(
+    a2: u32,
+    a3: u32,
+    b1121: u8,
+    b1126: u8,
+    ctx448: u32,
+    ctx468: u32,
+    ctx46c: u32,
+    buf4: u32,
+    buf9: u32,
+    buf54: u32,
+    buf68: u32,
+) -> R609ByDisplayTail {
+    let b1092 = if b1126 != 0 {
+        (buf68 & 0x4000) as u8
+    } else {
+        0
+    };
+    let arg_56aa90 = if a3 != 0 {
+        let mut ebx = buf9;
+        if b1121 == 0 && a2 == ctx448 {
+            ebx = buf9
+                .wrapping_add((buf54 >> 3).wrapping_mul(ctx468))
+                .wrapping_add(ctx46c.wrapping_mul(buf4));
+        }
+        Some([a3, ebx])
+    } else {
+        None
+    };
+    R609ByDisplayTail { b1092, arg_56aa90 }
+}
+
+// Round646 dump-code observed-state oracle on all seven dumps: the original
+// 0x550A80 bytes ran with the dump's 0x9ED650 ctx, Win32 imports redirected
+// to recorders, and 550C30/55B040/54F4E0/56AA90 stubbed.  The per-dump live
+// a2=0 case was identical in all seven dumps (ret 1, no events).  The 17
+// synthetic probes below are pairfinal; the other six dumps gave identical
+// results.  They cover the full branch tree including the EBX calculation of
+// the 56AA90 call (independent of ctx[1126]) and the ctx[1126] byte store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct R646550A80OracleCase {
+    pub name: &'static str,
+    pub a2: u32,
+    pub a3: u32,
+    pub ctx271_in: u32,
+    pub b1121: u8,
+    pub b1126: u8,
+    pub b55b040: bool,
+    pub isiconic: bool,
+    pub f4e0_ok: bool,
+    pub aux: u32,
+    pub buf4: u32,
+    pub buf54: u32,
+    pub buf68: u32,
+    pub ctx448: u32,
+    pub ctx468: u32,
+    pub ctx46c: u32,
+    pub ret: u32,
+    pub ctx271_out: u32,
+    pub ctx272_out: u32,
+    pub ok: u32,
+    pub fail: u32,
+    pub flag: u32,
+    pub tick: u32,
+    pub b1092: u8,
+    pub events: &'static [u16],
+    pub arg56: Option<[u32; 2]>,
+}
+pub const R646_550A80_ORACLE_CASES: [R646550A80OracleCase; 17] = [
+    R646550A80OracleCase {
+        name: "same_mode_early",
+        a2: 2,
+        a3: 0,
+        ctx271_in: 2,
+        b1121: 1,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x0,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x0,
+        b1092: 0,
+        events: &[],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "old_mode_clears",
+        a2: 2,
+        a3: 0,
+        ctx271_in: 5,
+        b1121: 1,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x1234,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[0, 1, 2, 3, 4, 5],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "success_mode2",
+        a2: 2,
+        a3: 0,
+        ctx271_in: 0,
+        b1121: 1,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x1234,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 2, 3, 4, 5],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "success_b1121_zero",
+        a2: 2,
+        a3: 0,
+        ctx271_in: 0,
+        b1121: 0,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x1234,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 4, 5],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "fail_55b040",
+        a2: 2,
+        a3: 0,
+        ctx271_in: 0,
+        b1121: 1,
+        b1126: 0,
+        b55b040: false,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 0,
+        ctx271_out: 0,
+        ctx272_out: 0x0,
+        ok: 0,
+        fail: 0xffffffff,
+        flag: 1,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 2, 5, 7],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "fail_isiconic",
+        a2: 2,
+        a3: 0,
+        ctx271_in: 0,
+        b1121: 1,
+        b1126: 0,
+        b55b040: true,
+        isiconic: true,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 0,
+        ctx271_out: 0,
+        ctx272_out: 0x0,
+        ok: 0,
+        fail: 0xffffffff,
+        flag: 1,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 2, 3, 5, 7],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "fail_54f4e0",
+        a2: 2,
+        a3: 0,
+        ctx271_in: 0,
+        b1121: 1,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: false,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 0,
+        ctx271_out: 0,
+        ctx272_out: 0x0,
+        ok: 0,
+        fail: 0xffffffff,
+        flag: 1,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 2, 3, 4, 5, 7],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "success_a3",
+        a2: 2,
+        a3: 1,
+        ctx271_in: 0,
+        b1121: 1,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x1234,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 2, 3, 4, 5, 6],
+        arg56: Some([1, 4660]),
+    },
+    R646550A80OracleCase {
+        name: "success_a3_tail_formula",
+        a2: 2,
+        a3: 1,
+        ctx271_in: 0,
+        b1121: 0,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x10,
+        buf54: 0x80,
+        buf68: 0x0,
+        ctx448: 2,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x1234,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 4, 5, 6],
+        arg56: Some([1, 214372]),
+    },
+    R646550A80OracleCase {
+        name: "success_a3_tail_a2_ne_448",
+        a2: 2,
+        a3: 1,
+        ctx271_in: 0,
+        b1121: 0,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x10,
+        buf54: 0x80,
+        buf68: 0x0,
+        ctx448: 3,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x1234,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 4, 5, 6],
+        arg56: Some([1, 4660]),
+    },
+    R646550A80OracleCase {
+        name: "success_a3_tail_b1126",
+        a2: 2,
+        a3: 1,
+        ctx271_in: 0,
+        b1121: 0,
+        b1126: 1,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x10,
+        buf54: 0x80,
+        buf68: 0x4000,
+        ctx448: 2,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x1234,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 4, 5, 6],
+        arg56: Some([1, 214372]),
+    },
+    R646550A80OracleCase {
+        name: "success_a3_b1121",
+        a2: 2,
+        a3: 1,
+        ctx271_in: 0,
+        b1121: 1,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x10,
+        buf54: 0x80,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x1234,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 2, 3, 4, 5, 6],
+        arg56: Some([1, 4660]),
+    },
+    R646550A80OracleCase {
+        name: "success_a3_zero",
+        a2: 2,
+        a3: 0,
+        ctx271_in: 0,
+        b1121: 1,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x1234,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 2, 3, 4, 5],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "fail_a3",
+        a2: 2,
+        a3: 1,
+        ctx271_in: 0,
+        b1121: 1,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: false,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 0,
+        ctx271_out: 0,
+        ctx272_out: 0x0,
+        ok: 0,
+        fail: 0xffffffff,
+        flag: 1,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 2, 3, 4, 5, 7],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "success_b1126_plain",
+        a2: 2,
+        a3: 0,
+        ctx271_in: 0,
+        b1121: 1,
+        b1126: 1,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x4000,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x1234,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x11223344,
+        b1092: 0,
+        events: &[1, 2, 3, 4, 5],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "same_mode_early_b1126",
+        a2: 2,
+        a3: 0,
+        ctx271_in: 2,
+        b1121: 1,
+        b1126: 1,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x4000,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 2,
+        ctx272_out: 0x0,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x0,
+        b1092: 0,
+        events: &[],
+        arg56: None,
+    },
+    R646550A80OracleCase {
+        name: "a2_zero_ctx271_nonzero",
+        a2: 0,
+        a3: 0,
+        ctx271_in: 5,
+        b1121: 1,
+        b1126: 0,
+        b55b040: true,
+        isiconic: false,
+        f4e0_ok: true,
+        aux: 0x1234,
+        buf4: 0x0,
+        buf54: 0x0,
+        buf68: 0x0,
+        ctx448: 0,
+        ctx468: 0x1111,
+        ctx46c: 0x2222,
+        ret: 1,
+        ctx271_out: 5,
+        ctx272_out: 0x0,
+        ok: 1,
+        fail: 0x0,
+        flag: 0,
+        tick: 0x0,
+        b1092: 0,
+        events: &[0],
+        arg56: None,
+    },
+];
+
+// Round646 dump-code observed-state oracle on all seven dumps: 402050 ran on
+// the dumped memory with sub_4E9830 replaced by a scratch x87 f32 return
+// (the stub records the EAX=racer+8 / EDX=v8+8 args), and 409600 / 402000 /
+// 401BF0 as recorders.  A scratch v7 (copied from the dump, then count /
+// entry pointers / +25 overwritten) and patched racer flags cover the
+// selection loops, the strict `<` 10000.0 sentinel, both passes and the
+// self-target / preferred / plain return branches.  Dialog has no live v7
+// template (all racer slots zero), so its v7 scratch started zero and the
+// same racer flag layout was written to make the scenarios comparable.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct R646402050Entry {
+    pub ptr: u32,
+    pub preferred: bool,
+    pub dist: f32,
+}
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct R646402050Case {
+    pub name: &'static str,
+    pub count: u8,
+    pub entries: [R646402050Entry; 3],
+    pub initial_target: u32,
+    pub a1: u32,
+    pub flags_a1: u32,
+    pub expected_target: u32,
+    pub expected_v7_2: u32,
+    pub expected_v7_3: u32,
+    pub expected_ret: u32,
+    /// bit0 409600(...,9), bit1 409600(...,10), bit2 402000, bit3 401BF0.
+    pub seq_bits: u8,
+}
+pub const R646_402050_ORACLE_CASES: [R646402050Case; 16] = [
+    R646402050Case {
+        name: "pref_first",
+        count: 2,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x661d98,
+                preferred: true,
+                dist: 5.0,
+            },
+            R646402050Entry {
+                ptr: 0x66286c,
+                preferred: false,
+                dist: 1.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x661d98,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x22f,
+        expected_ret: 0x22f,
+        seq_bits: 7,
+    },
+    R646402050Case {
+        name: "pref_tie_both_pref",
+        count: 2,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x661d98,
+                preferred: true,
+                dist: 5.0,
+            },
+            R646402050Entry {
+                ptr: 0x66286c,
+                preferred: true,
+                dist: 5.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x661d98,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x22f,
+        expected_ret: 0x22f,
+        seq_bits: 7,
+    },
+    R646402050Case {
+        name: "pref_10000_not_selected",
+        count: 1,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x661d98,
+                preferred: true,
+                dist: 10000.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x0,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x0,
+        expected_ret: 0x1234,
+        seq_bits: 9,
+    },
+    R646402050Case {
+        name: "fallback_after_pref_10000",
+        count: 2,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x661d98,
+                preferred: true,
+                dist: 10000.0,
+            },
+            R646402050Entry {
+                ptr: 0x66286c,
+                preferred: false,
+                dist: 4.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x66286c,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x0,
+        expected_ret: 0x1234,
+        seq_bits: 9,
+    },
+    R646402050Case {
+        name: "nonpref_tie_keeps_first",
+        count: 2,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x66286c,
+                preferred: false,
+                dist: 2.0,
+            },
+            R646402050Entry {
+                ptr: 0x663340,
+                preferred: false,
+                dist: 2.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x66286c,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x0,
+        expected_ret: 0x1234,
+        seq_bits: 9,
+    },
+    R646402050Case {
+        name: "nonpref_first_wins",
+        count: 2,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x66286c,
+                preferred: false,
+                dist: 2.0,
+            },
+            R646402050Entry {
+                ptr: 0x663340,
+                preferred: false,
+                dist: 3.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x66286c,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x0,
+        expected_ret: 0x1234,
+        seq_bits: 9,
+    },
+    R646402050Case {
+        name: "nonpref_second_wins",
+        count: 2,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x66286c,
+                preferred: false,
+                dist: 3.0,
+            },
+            R646402050Entry {
+                ptr: 0x663340,
+                preferred: false,
+                dist: 2.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x663340,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x0,
+        expected_ret: 0x1234,
+        seq_bits: 9,
+    },
+    R646402050Case {
+        name: "empty_count",
+        count: 0,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x0,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x0,
+        expected_ret: 0x1234,
+        seq_bits: 9,
+    },
+    R646402050Case {
+        name: "initial_target_skips_loop",
+        count: 2,
+        initial_target: 0x663340,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x66286c,
+                preferred: false,
+                dist: 1.0,
+            },
+            R646402050Entry {
+                ptr: 0x663340,
+                preferred: false,
+                dist: 2.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x663340,
+        expected_v7_2: 0x0,
+        expected_v7_3: 0x0,
+        expected_ret: 0x1234,
+        seq_bits: 9,
+    },
+    R646402050Case {
+        name: "self_target_nonpref",
+        count: 0,
+        initial_target: 0x66286c,
+        a1: 0x66286c,
+        flags_a1: 11,
+        entries: [
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x66286c,
+        expected_v7_2: 0x0,
+        expected_v7_3: 0x22f,
+        expected_ret: 0x22f,
+        seq_bits: 7,
+    },
+    R646402050Case {
+        name: "self_target_sets_flag",
+        count: 0,
+        initial_target: 0x66286c,
+        a1: 0x66286c,
+        flags_a1: 11,
+        entries: [
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x66286c,
+        expected_v7_2: 0x0,
+        expected_v7_3: 0x22f,
+        expected_ret: 0x22f,
+        seq_bits: 7,
+    },
+    R646402050Case {
+        name: "self_target_pref",
+        count: 0,
+        initial_target: 0x661d98,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x661d98,
+        expected_v7_2: 0x0,
+        expected_v7_3: 0x22f,
+        expected_ret: 0x22f,
+        seq_bits: 7,
+    },
+    R646402050Case {
+        name: "a1_pref_not_target",
+        count: 1,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x66286c,
+                preferred: false,
+                dist: 1.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x66286c,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x0,
+        expected_ret: 0x1234,
+        seq_bits: 9,
+    },
+    R646402050Case {
+        name: "a1_nonpref_not_target",
+        count: 1,
+        initial_target: 0x0,
+        a1: 0x66286c,
+        flags_a1: 11,
+        entries: [
+            R646402050Entry {
+                ptr: 0x663340,
+                preferred: false,
+                dist: 1.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x663340,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x0,
+        expected_ret: 0x66286c,
+        seq_bits: 1,
+    },
+    R646402050Case {
+        name: "all_nonpref",
+        count: 2,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x66286c,
+                preferred: false,
+                dist: 1.0,
+            },
+            R646402050Entry {
+                ptr: 0x663340,
+                preferred: false,
+                dist: 2.0,
+            },
+            R646402050Entry {
+                ptr: 0x0,
+                preferred: false,
+                dist: 0.0,
+            },
+        ],
+        expected_target: 0x66286c,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x0,
+        expected_ret: 0x1234,
+        seq_bits: 9,
+    },
+    R646402050Case {
+        name: "count3_first_two_equal",
+        count: 3,
+        initial_target: 0x0,
+        a1: 0x661d98,
+        flags_a1: 5,
+        entries: [
+            R646402050Entry {
+                ptr: 0x66286c,
+                preferred: false,
+                dist: 2.0,
+            },
+            R646402050Entry {
+                ptr: 0x663340,
+                preferred: false,
+                dist: 2.0,
+            },
+            R646402050Entry {
+                ptr: 0x663e14,
+                preferred: false,
+                dist: 3.0,
+            },
+        ],
+        expected_target: 0x66286c,
+        expected_v7_2: 0x3af,
+        expected_v7_3: 0x0,
+        expected_ret: 0x1234,
+        seq_bits: 9,
+    },
+];
+pub const R646_402050_ORACLE_BYTE1732: u8 = 0x80;
+pub const R646_402050_ORACLE_SELF_FLAG_GLOBALS: [u32; 3] = [559, 1, 1];
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3680,5 +4798,164 @@ mod tests {
         assert_eq!(fail.ctx272_out, 0);
         assert_eq!(fail.c437c_out, 0xFFFF_FFFF);
         assert_eq!(fail.c398c_out, 1);
+    }
+
+    #[test]
+    fn r646_550a80_dump_code_oracle_full_tree_and_tail() {
+        let g = R609BY_550A80_OBS[0];
+        for (i, c) in R646_550A80_ORACLE_CASES.iter().enumerate() {
+            let o = r609by_550a80_outcome(
+                c.a2,
+                c.a3,
+                c.ctx271_in,
+                g.ctx272,
+                c.b1121,
+                c.b55b040,
+                c.isiconic,
+                c.f4e0_ok,
+                c.aux,
+                g.ok_5c4384,
+                g.fail_5c437c,
+                g.flag_5c398c,
+            );
+            assert_eq!(o.returned, c.ret, "{} ret", c.name);
+            assert_eq!(o.ctx271, c.ctx271_out, "{} ctx271", c.name);
+            assert_eq!(o.ctx272, c.ctx272_out, "{} ctx272", c.name);
+            assert_eq!(o.five_c398c, c.flag, "{} 5c398c", c.name);
+            assert_eq!(o.five_c4384, c.ok, "{} 5c4384", c.name);
+            assert_eq!(o.five_c437c, c.fail, "{} 5c437c", c.name);
+
+            let ev = r609by_550a80_events(
+                c.a2,
+                c.a3,
+                c.ctx271_in,
+                c.b1121,
+                c.b55b040,
+                c.isiconic,
+                c.f4e0_ok,
+            );
+            assert_eq!(ev.as_slice(), c.events, "{} events", c.name);
+
+            let tail = r609by_550a80_success_tail(
+                c.a2, c.a3, c.b1121, c.b1126, c.ctx448, c.ctx468, c.ctx46c, c.buf4, c.aux, c.buf54,
+                c.buf68,
+            );
+            assert_eq!(tail.b1092, c.b1092, "{} b1092", c.name);
+            assert_eq!(tail.arg_56aa90, c.arg56, "{} 56aa90 args", c.name);
+        }
+
+        // Per-dump live state: ctx271=0, b1121=1, a2=0 -> ret 1, no event.
+        for (i, g) in R609BY_550A80_OBS.iter().enumerate() {
+            let o = r609by_550a80_outcome(
+                0,
+                0,
+                g.ctx271,
+                g.ctx272,
+                g.b1121,
+                true,
+                false,
+                true,
+                0x1234,
+                g.ok_5c4384,
+                g.fail_5c437c,
+                g.flag_5c398c,
+            );
+            assert_eq!(o.returned, 1, "live dump {i}");
+            assert_eq!(o.ctx271, g.ctx271, "live ctx271 {i}");
+            assert_eq!(o.ctx272, g.ctx272, "live ctx272 {i}");
+            assert_eq!(o.five_c398c, 0, "live 5c398c {i}");
+            assert!(r609by_550a80_events(0, 0, g.ctx271, g.b1121, true, false, true).is_empty());
+        }
+
+        let tail = R646_550A80_ORACLE_CASES
+            .iter()
+            .find(|c| c.name == "success_a3_tail_formula")
+            .unwrap();
+        assert_eq!(tail.arg56, Some([1, 214_372]));
+        assert_eq!(tail.events, &[1, 4, 5, 6]);
+        let b1126 = R646_550A80_ORACLE_CASES
+            .iter()
+            .find(|c| c.name == "success_a3_tail_b1126")
+            .unwrap();
+        assert_eq!(b1126.b1092, 0);
+        assert_eq!(b1126.arg56, Some([1, 214_372]));
+        assert_eq!(R609BY_550A80_EV_56AA90, 6);
+    }
+
+    #[test]
+    fn r646_402050_dump_code_oracle_selection_branches_and_fields() {
+        assert_eq!(R646_402050_ORACLE_BYTE1732, 0x80);
+        assert_eq!(R646_402050_ORACLE_SELF_FLAG_GLOBALS, [559, 1, 1]);
+        for (i, c) in R646_402050_ORACLE_CASES.iter().enumerate() {
+            let n = c.count as usize;
+            let entries: Vec<(u32, bool, f32)> = c.entries[..n]
+                .iter()
+                .map(|e| (e.ptr, e.preferred, e.dist))
+                .collect();
+            assert_eq!(
+                r609by_402050_select(c.initial_target, &entries),
+                c.expected_target,
+                "{} select",
+                c.name
+            );
+            let br = r609by_402050_branch(c.a1, c.expected_target, c.flags_a1);
+            let mut bits = 1u8; // sub_409600(a1, 9) is unconditional
+            if br == R609ByRivalBranch::SelfTarget {
+                bits |= 2 | 4;
+            }
+            if br == R609ByRivalBranch::PreferredCall {
+                bits |= 8;
+            }
+            assert_eq!(bits, c.seq_bits, "{} seq", c.name);
+            assert_eq!(
+                c.expected_v7_2,
+                if c.initial_target == 0 {
+                    559 + 0x180
+                } else {
+                    0
+                },
+                "{} v7[2]",
+                c.name
+            );
+            assert_eq!(
+                c.expected_v7_3,
+                if br == R609ByRivalBranch::SelfTarget {
+                    559
+                } else {
+                    0
+                },
+                "{} v7[3]",
+                c.name
+            );
+            assert_eq!(
+                c.expected_ret,
+                match br {
+                    R609ByRivalBranch::SelfTarget => 559,
+                    R609ByRivalBranch::PreferredCall => 0x1234,
+                    R609ByRivalBranch::ReturnSelf => c.a1,
+                },
+                "{} ret",
+                c.name
+            );
+        }
+        let tie = R646_402050_ORACLE_CASES
+            .iter()
+            .find(|c| c.name == "pref_tie_both_pref")
+            .unwrap();
+        assert!(tie.entries[0].preferred && tie.entries[1].preferred);
+        assert_eq!(tie.entries[0].dist, tie.entries[1].dist);
+        assert_eq!(tie.expected_target, 0x0066_1D98);
+        let sentinel = R646_402050_ORACLE_CASES
+            .iter()
+            .find(|c| c.name == "pref_10000_not_selected")
+            .unwrap();
+        assert_eq!(sentinel.entries[0].dist, 10000.0);
+        assert_eq!(sentinel.expected_target, 0);
+        let flag = R646_402050_ORACLE_CASES
+            .iter()
+            .find(|c| c.name == "self_target_sets_flag")
+            .unwrap();
+        assert_eq!(flag.expected_ret, 559);
+        assert_eq!(flag.seq_bits, 7);
     }
 }

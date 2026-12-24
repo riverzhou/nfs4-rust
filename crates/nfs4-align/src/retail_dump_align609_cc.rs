@@ -12,8 +12,8 @@
 //! |---|---|---|---|
 //! | 0x00506720 | `sub_506720` | 6/6 animation-keyframe Q14 quaternions -> Q16 matrix, Unicorn == formula | verified |
 //! | 0x0046F430 | `sub_46F430` | 7/7 device obj+vt14/vt18; get path 0/100 for ch 0..5, -1 for 6..8 | verified |
-//! | 0x00406D70 | `sub_406D70` | 7/7 AI table empty; VRoad 1087 nodes; oracle on dump VRoad+racer data | partial |
-//! | 0x004A1670 | `sub_4A1670` | 7/7 profile strings (A8/1EF/1EC/1EE/2FD/32F), pre globals 0, name River | partial |
+//! | 0x00406D70 | `sub_406D70` | 7/7 AI table empty; Round646 oracle on dump VRoad+scratch AI object (speed/wrap/threshold q10 probes) | verified |
+//! | 0x004A1670 | `sub_4A1670` | 7/7 profile strings; Round646 oracle enumerates entries and records 483A20 dialog args | verified |
 //! | 0x00448E60 | `sub_448E60` | 48/48 live racers gate false; Unicorn oracle call returns racer, +0x2A8 0->1, +0x92C=0 | verified |
 //! | 0x0050DC00 | `sub_50DC00` | 47/48 racer +0x98C == avg4(four wheel colours) | verified |
 //! | 0x004FF350 | `sub_4FF350` | 15/48 exact dot bits; racer0 chk1/chk2/pause exact | verified |
@@ -161,6 +161,164 @@ pub const R609CC_406D70_ORACLE_MAIN_RACER0_BITS: u32 = 0x3f1c726e;
 pub const R609CC_406D70_ORACLE_MAIN_RACER1_BITS: u32 = 0x3ea2cc61;
 pub const R609CC_406D70_ORACLE_ELSE_RACER0_BITS: u32 = 0x3eb2ffe2;
 
+// Round646 dump-code observed-state oracle on all seven dumps.  A scratch AI
+// object (fields +0x19C speed / +0x144 flag / +0xF8 node / +8,+0x10 x,z /
+// +0xD4 heading) ran the dumped 0x406D70 body against the dump's real VRoad
+// table: 6 dumps have the table (dialog has VRoad=0 and only ran the else
+// branch).  The offset probes below avoid the exact-half products whose x87
+// result depends on the active FPU precision-control bits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct R646406D70Probe {
+    pub speed_bits: u32,
+    pub offset: u32,
+    pub dx_bits: u32,
+    pub dz_bits: u32,
+    pub out_bits: u32,
+}
+pub const R646_406D70_PAIRFINAL_PROBES: [R646406D70Probe; 11] = [
+    R646406D70Probe {
+        speed_bits: 0x3e20_91f7,
+        offset: 0,
+        dx_bits: 0xbfce_2700,
+        dz_bits: 0xbff5_a6c0,
+        out_bits: 0x3f1c_726e,
+    },
+    R646406D70Probe {
+        speed_bits: 0x0000_0000,
+        offset: 0,
+        dx_bits: 0xbfce_2700,
+        dz_bits: 0xbff5_a6c0,
+        out_bits: 0x3f1c_726e,
+    },
+    R646406D70Probe {
+        speed_bits: 0x4080_0000,
+        offset: 2,
+        dx_bits: 0x40b9_bea0,
+        dz_bits: 0xc0e9_6c70,
+        out_bits: 0x3ec9_3ab1,
+    },
+    R646406D70Probe {
+        speed_bits: 0x40a0_0000,
+        offset: 2,
+        dx_bits: 0x40b9_bea0,
+        dz_bits: 0xc0e9_6c70,
+        out_bits: 0x3ec9_3ab1,
+    },
+    R646406D70Probe {
+        speed_bits: 0x4120_0000,
+        offset: 5,
+        dx_bits: 0x4187_4950,
+        dz_bits: 0xc176_7488,
+        out_bits: 0x3ebc_33a1,
+    },
+    R646406D70Probe {
+        speed_bits: 0x4188_0000,
+        offset: 8,
+        dx_bits: 0x41e0_2710,
+        dz_bits: 0xc1bc_1e2c,
+        out_bits: 0x3eb8_e548,
+    },
+    R646406D70Probe {
+        speed_bits: 0x418f_0cb3,
+        offset: 9,
+        dx_bits: 0x41fd_db38,
+        dz_bits: 0xc1d1_bafc,
+        out_bits: 0x3eb8_445d,
+    },
+    R646406D70Probe {
+        speed_bits: 0x4193_0000,
+        offset: 9,
+        dx_bits: 0x41fd_db38,
+        dz_bits: 0xc1d1_bafc,
+        out_bits: 0x3eb8_445d,
+    },
+    R646406D70Probe {
+        speed_bits: 0x42c8_0000,
+        offset: 50,
+        dx_bits: 0x4338_21f3,
+        dz_bits: 0xc30b_4f64,
+        out_bits: 0x3eb4_c76e,
+    },
+    R646406D70Probe {
+        speed_bits: 0x3f00_0000,
+        offset: 0,
+        dx_bits: 0xbfce_2700,
+        dz_bits: 0xbff5_a6c0,
+        out_bits: 0x3f1c_726e,
+    },
+    R646406D70Probe {
+        speed_bits: 0x3f9e_0419,
+        offset: 1,
+        dx_bits: 0x4006_4940,
+        dz_bits: 0xc093_4eb0,
+        out_bits: 0x3edd_2683,
+    },
+];
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct R646406D70Wrap {
+    pub node_before: u32,
+    pub speed_bits: u32,
+    pub offset: u32,
+    pub node_after: u32,
+    pub dx_bits: u32,
+    pub dz_bits: u32,
+    pub out_bits: u32,
+}
+pub const R646_406D70_WRAP_PROBES: [R646406D70Wrap; 3] = [
+    R646406D70Wrap {
+        node_before: 1086,
+        speed_bits: 0x4120_0000,
+        offset: 5,
+        node_after: 4,
+        dx_bits: 0x415d_aef0,
+        dz_bits: 0xc112_f9f0,
+        out_bits: 0x3eaf_b528,
+    },
+    R646406D70Wrap {
+        node_before: 2,
+        speed_bits: 0x4080_0000,
+        offset: 2,
+        node_after: 4,
+        dx_bits: 0x415d_aef0,
+        dz_bits: 0xc112_f9f0,
+        out_bits: 0x3eaf_b528,
+    },
+    R646406D70Wrap {
+        node_before: 100,
+        speed_bits: 0x42c8_0000,
+        offset: 50,
+        node_after: 150,
+        dx_bits: 0xc29d_5c9e,
+        dz_bits: 0xc3f3_3a64,
+        out_bits: 0x3f06_888e,
+    },
+];
+/// Scratch-object heading probes (fallback flag 0 -> sub_406D20).
+pub const R646_406D70_ORACLE_Q10: [i32; 7] = [0, 1, -1, 358, -2, 0x1000_0000, 0x4000_0000];
+pub const R646_406D70_ORACLE_Q10_BITS: [u32; 7] = [
+    0x0000_0000,
+    0x3a7f_ffd5,
+    0x3f7f_c000,
+    0x3eb2_ffe2,
+    0x3f7f_8000,
+    0x487f_ffd5,
+    0x497f_ffd5,
+];
+/// Largest f32 strictly below dbl_5911A7 / smallest f32 >= it.
+pub const R646_406D70_GATE_BELOW_BITS: u32 = 0x418f_0cb2;
+pub const R646_406D70_GATE_AT_BITS: u32 = 0x418f_0cb3;
+/// Boundary speed 0x418f0cb3 -> main output in the six table-bearing dumps.
+pub const R646_406D70_GATE_AT_MAIN_OUT: [u32; 6] = [
+    0x3eb8_445d,
+    0x3eb8_4096,
+    0x3eb8_4096,
+    0x3eb8_4d22,
+    0x3eb8_4d89,
+    0x3eb8_4096,
+];
+/// Boundary speed 0x418f0cb2 -> else branch output (same in all seven dumps).
+pub const R646_406D70_GATE_BELOW_OUT: u32 = 0x3eb2_ffe2;
+
 // ---- sub_4A1670: profile-select dialog setup ----
 pub const R609CC_4A1670_IDXS: [u32; 6] = [
     0x000000a8, 0x000001ef, 0x000001ec, 0x000001ee, 0x000002fd, 0x0000032f,
@@ -186,6 +344,74 @@ pub const R609CC_4A1670_PLAYER: [&str; 7] = [
     "River", "River", "River", "River", "River", "River", "River",
 ];
 pub const R609CC_4A1670_NAMES_NONZERO: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
+
+// Round646 dump-code observed-state oracle on all seven dumps.  `sub_530080`
+// returned the six probe strings, `sub_4515A0/451750` enumerated entries with
+// inline name buffers, `sub_4522A0` rejected the mask bits, and `sub_483A20`
+// was a recorder.  The seven dumps produced identical call counts, copied
+// name, count argument and dialog argument vector.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct R6464A1670Case {
+    pub entry_count: u32,
+    /// bit i == 1 -> sub_4522A0(entry i) returns 1 (rejected).
+    pub reject_mask: u32,
+    pub counted: u32,
+    pub copied_first_valid: &'static str,
+    pub n_4515a0: u32,
+    pub n_451750: u32,
+    pub n_4522a0: u32,
+    pub dialog_ret: u32,
+    pub dialog_stack: [u32; 11],
+}
+pub const R646_4A1670_ORACLE_CASES: [R6464A1670Case; 4] = [
+    R6464A1670Case {
+        entry_count: 3,
+        reject_mask: 0b010,
+        counted: 2,
+        copied_first_valid: "Alice",
+        n_4515a0: 2,
+        n_451750: 3,
+        n_4522a0: 4,
+        dialog_ret: 0x1234,
+        dialog_stack: [0, 0x7C4B30, 7, 1, 0x4A0990, 2, 0, 0, 6, 0x4A1560, 0x4A1510],
+    },
+    R6464A1670Case {
+        entry_count: 3,
+        reject_mask: 0b111,
+        counted: 0,
+        copied_first_valid: "Player1",
+        n_4515a0: 2,
+        n_451750: 6,
+        n_4522a0: 6,
+        dialog_ret: 0,
+        dialog_stack: [0, 0x7C4B30, 7, 1, 0x4A0990, 0, 0, 0, 6, 0x4A1560, 0x4A1510],
+    },
+    R6464A1670Case {
+        entry_count: 0,
+        reject_mask: 0,
+        counted: 0,
+        copied_first_valid: "Player1",
+        n_4515a0: 2,
+        n_451750: 0,
+        n_4522a0: 0,
+        dialog_ret: 0xABCD,
+        dialog_stack: [0, 0x7C4B30, 7, 1, 0x4A0990, 0, 0, 0, 6, 0x4A1560, 0x4A1510],
+    },
+    R6464A1670Case {
+        entry_count: 2,
+        reject_mask: 0b001,
+        counted: 1,
+        copied_first_valid: "Bob",
+        n_4515a0: 2,
+        n_451750: 3,
+        n_4522a0: 4,
+        dialog_ret: 0x55,
+        dialog_stack: [0, 0x7C4B30, 7, 1, 0x4A0990, 1, 0, 0, 6, 0x4A1560, 0x4A1510],
+    },
+];
+pub const R646_4A1670_ORACLE_IDS: [u32; 6] = [0xA8, 0x1EF, 0x1EC, 0x1EE, 0x2FD, 0x32F];
+pub const R646_4A1670_ORACLE_DIALOG_REGS: [u32; 4] = [1, 4, 0x72B6F0, 0x72B6E4];
+pub const R646_4A1670_ORACLE_DIALOG_RETS: [u32; 4] = [0x1234, 0, 0xABCD, 0x55];
 
 // ---- sub_448E60: racer ground-contact / stop branch ----
 // 6 dumps x 8 racers = 48 rows; every row's OR gate is false in the captures,
@@ -1289,6 +1515,52 @@ mod tests {
     }
 
     #[test]
+    fn r646_406d70_dump_code_oracle_more_speeds_wrap_and_threshold() {
+        for p in R646_406D70_PAIRFINAL_PROBES.iter() {
+            assert_eq!(
+                r609cc_406d70_offset(p.speed_bits),
+                p.offset as i32,
+                "offset for {:#x}",
+                p.speed_bits
+            );
+            assert_eq!(
+                r609cc_406d70_angle(p.dx_bits, p.dz_bits),
+                p.out_bits,
+                "angle for {:#x}",
+                p.speed_bits
+            );
+        }
+        for w in R646_406D70_WRAP_PROBES.iter() {
+            assert_eq!(r609cc_406d70_offset(w.speed_bits), w.offset as i32);
+            assert_eq!(
+                r609cc_406d70_wrap_node(w.node_before as i32, w.offset as i32, 1087),
+                w.node_after as i32
+            );
+            assert_eq!(r609cc_406d70_angle(w.dx_bits, w.dz_bits), w.out_bits);
+        }
+        for i in 0..R646_406D70_ORACLE_Q10.len() {
+            assert_eq!(
+                r609cc_406d70_else_heading(R646_406D70_ORACLE_Q10[i]),
+                R646_406D70_ORACLE_Q10_BITS[i],
+                "q10 {i}"
+            );
+        }
+        let threshold = f64::from_bits(R609CC_406D70_DBL_5911A7_BITS);
+        assert!((f32::from_bits(R646_406D70_GATE_BELOW_BITS) as f64) < threshold);
+        assert!((f32::from_bits(R646_406D70_GATE_AT_BITS) as f64) >= threshold);
+        assert_eq!(
+            r609cc_406d70_else_heading(R609CC_406D70_SAMPLE_HEADING_Q10),
+            R646_406D70_GATE_BELOW_OUT
+        );
+        assert_eq!(
+            r609cc_406d70_angle(0x41fd_db38, 0xc1d1_bafc),
+            R646_406D70_GATE_AT_MAIN_OUT[0]
+        );
+        assert_eq!(R646_406D70_GATE_AT_MAIN_OUT.len(), 6);
+        assert_eq!(R646_406D70_PAIRFINAL_PROBES.len(), 11);
+    }
+
+    #[test]
     fn r609cc_4a1670_profile_dialog_strings() {
         assert_eq!(
             R609CC_4A1670_IDXS,
@@ -1318,6 +1590,43 @@ mod tests {
             );
         }
         assert_eq!(R609CC_4A1670_ROLES.len(), 6);
+    }
+
+    #[test]
+    fn r646_4a1670_dump_code_oracle_enumeration_and_dialog_args() {
+        assert_eq!(R646_4A1670_ORACLE_IDS, R609CC_4A1670_IDXS);
+        let names = ["Alice", "Bob", "Charlotte"];
+        for (i, c) in R646_4A1670_ORACLE_CASES.iter().enumerate() {
+            let valid: Vec<u32> = (0..c.entry_count)
+                .filter(|j| c.reject_mask & (1 << j) == 0)
+                .collect();
+            assert_eq!(valid.len() as u32, c.counted, "case {i} counted");
+            let copied = valid
+                .first()
+                .map(|&j| names[j as usize])
+                .unwrap_or("Player1");
+            assert_eq!(copied, c.copied_first_valid, "case {i} copied");
+            assert_eq!(c.dialog_stack[5], c.counted, "case {i} dialog count arg");
+            assert_eq!(
+                &c.dialog_stack[..5],
+                &[0, 0x7C4B30, 7, 1, 0x4A0990],
+                "case {i} dialog head"
+            );
+            assert_eq!(
+                &c.dialog_stack[8..],
+                &[6, 0x4A1560, 0x4A1510],
+                "case {i} dialog tail"
+            );
+            assert_eq!(c.dialog_ret, R646_4A1670_ORACLE_DIALOG_RETS[i]);
+        }
+        assert_eq!(R646_4A1670_ORACLE_CASES[0].n_4515a0, 2);
+        assert_eq!(R646_4A1670_ORACLE_CASES[0].n_451750, 3);
+        assert_eq!(R646_4A1670_ORACLE_CASES[0].n_4522a0, 4);
+        assert_eq!(R646_4A1670_ORACLE_CASES[1].n_451750, 6);
+        assert_eq!(R646_4A1670_ORACLE_CASES[2].n_4515a0, 2);
+        assert_eq!(R646_4A1670_ORACLE_CASES[2].n_4522a0, 0);
+        assert_eq!(R646_4A1670_ORACLE_CASES[3].copied_first_valid, "Bob");
+        assert_eq!(R646_4A1670_ORACLE_DIALOG_REGS, [1, 4, 0x72B6F0, 0x72B6E4]);
     }
 
     #[test]

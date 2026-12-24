@@ -414,6 +414,10 @@ const RIVAL_206_COLORS: [[u32; 2]; 7] = [
 /// `v7 = 1/sqrt((abs(i.z)+1)*2) * 0.707106` (the truncated double constant at
 /// `0x59A36C`). `M` is the per-rival orientation matrix in
 /// `retail_rival_206_uv_data.rs`.  Replaces the 1740-entry UV snapshot.
+/// Round657: `M` is `(a8*a5) * dword_5BD018` at the draw (sub_4F0E00: the
+/// model/part basis times the camera->racer yaw/pitch basis from sub_4F02B0),
+/// so these seven journal-fitted constants only match the state they were
+/// fitted at (P328 tick451: 1611/5415 vertices exact, rest up to 4.04e-3).
 #[allow(clippy::approx_constant)] // exact retail truncated double 0.707106 at 0x59A36C, not std FRAC_1_SQRT_2
 fn rival_206_uv_from_normal(rival_index: usize, n: [f32; 3]) -> [f32; 2] {
     // Round477 debug-only: captured actual model chooses the normal matrix; default old slot index.

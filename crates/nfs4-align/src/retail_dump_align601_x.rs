@@ -1404,6 +1404,56 @@ pub fn r601x_5283a0_source_position(wheel_pos: [f32; 3], velocity: [f32; 3], a2:
     }
 }
 
+/// Direction argument (`a5` of sub_5277D0 = locals v21..v23): the racer's
+/// +0x34..+0x3c vector, negated for wheel slots a2 in {0, 3}.  The second
+/// return value is `v28` (+1.0 / -1.0) which is applied to every produced
+/// voice's +0x34 float after sub_5277D0 returns (`fmul [ebp-0x10]` at
+/// 0x005285A2).
+pub fn r601x_5283a0_direction(forward: [f32; 3], a2: i32) -> ([f32; 3], f32) {
+    if a2 == 0 || a2 == 3 {
+        ([-forward[0], -forward[1], -forward[2]], -1.0)
+    } else {
+        (forward, 1.0)
+    }
+}
+
+/// `a6` of sub_5277D0: half of the racer velocity (+0x14..+0x1c) * 0.5
+/// (0x00528467..0x0052848c).
+pub fn r601x_5283a0_velocity_half(velocity: [f32; 3]) -> [f32; 3] {
+    let k = f32::from_bits(R601X_5283A0_FLT_59EF85_BITS);
+    [velocity[0] * k, velocity[1] * k, velocity[2] * k]
+}
+
+/// `a4` of sub_5277D0: sub_4E9C80 normalises the copied velocity in place
+/// (|v| = sqrt(v1*v1 + v0*v0 + v2*v2), zero stays zero).
+pub fn r601x_5283a0_velocity_unit(velocity: [f32; 3]) -> [f32; 3] {
+    let l2 = velocity[1] * velocity[1] + velocity[0] * velocity[0] + velocity[2] * velocity[2];
+    let len = l2.sqrt();
+    if len.abs() != 0.0 {
+        let k = 1.0 / len;
+        [velocity[0] * k, velocity[1] * k, velocity[2] * k]
+    } else {
+        velocity
+    }
+}
+
+/// Per-voice post step after sub_5277D0 returns non-null:
+/// `voice[+0x34] *= sign` (0x0052859C..0x005285A5), sign = f32 from
+/// r601x_5283a0_direction.
+pub fn r601x_5283a0_voice_volume_after_trigger(voice_volume: f32, sign: f32) -> f32 {
+    voice_volume * sign
+}
+
+// Round 648 z3: live 600-slot sound-object pool at 0x87F76C (stride 128 B).
+// Active slots (first dword != 0) per dump; none of them carries a pointer
+// into the 16 sound rows 0x5BF310.. at +124 (`a1` slot of sub_5277D0).
+pub const R601X_5283A0_VOICE_POOL_BASE: u32 = 0x0087_F76C;
+pub const R601X_5283A0_VOICE_POOL_SLOTS: usize = 600;
+pub const R601X_5283A0_VOICE_POOL_STRIDE: usize = 128;
+pub const R601X_5283A0_VOICE_POOL_ACTIVE: [usize; 7] = [13, 14, 14, 13, 14, 0, 14];
+pub const R601X_5283A0_VOICE_ROW_REFS: usize = 0;
+pub const R601X_5283A0_VOICE_ROW_OFF: usize = 124;
+
 // ===========================================================================
 // sub_41A950 @ 0x0041A950: three-slot pressure counter correction
 // ===========================================================================
@@ -2285,6 +2335,51 @@ mod tests {
         assert_eq!(R646_45BA50_ORACLE_B200_CALLS, 0);
         assert_eq!(R646_45BA50_ORACLE_RET, 0);
         assert_eq!(R646_45BA50_CALLER_GUARD_HOLDS, 0);
+    }
+
+    #[test]
+    fn r648_z3_5283a0_direction_unit_and_voice_post_scale() {
+        assert_eq!(R601X_5283A0_VOICE_POOL_BASE, 0x0087_F76C);
+        assert_eq!(R601X_5283A0_VOICE_POOL_SLOTS, 600);
+        assert_eq!(R601X_5283A0_VOICE_POOL_STRIDE, 128);
+        assert_eq!(R601X_5283A0_VOICE_POOL_ACTIVE, [13, 14, 14, 13, 14, 0, 14]);
+        assert_eq!(R601X_5283A0_VOICE_ROW_OFF, 124);
+        assert_eq!(R601X_5283A0_VOICE_ROW_REFS, 0);
+        // pairfinal racer0 forward (+0x34..+0x3c): slots 0/3 negate and sign=-1.
+        let fwd = [
+            bits_to_f32(0xBF16_1377),
+            bits_to_f32(0x34C8_0000),
+            bits_to_f32(0xBF4F_5E14),
+        ];
+        let (dir, sign) = r601x_5283a0_direction(fwd, 0);
+        assert_eq!(sign, -1.0);
+        assert_eq!(dir, [-fwd[0], -fwd[1], -fwd[2]]);
+        let (dir, sign) = r601x_5283a0_direction(fwd, 3);
+        assert_eq!(sign, -1.0);
+        assert_eq!(dir, [-fwd[0], -fwd[1], -fwd[2]]);
+        for slot in [1, 2] {
+            let (dir, sign) = r601x_5283a0_direction(fwd, slot);
+            assert_eq!(sign, 1.0);
+            assert_eq!(dir, fwd);
+        }
+        // pairfinal racer1 velocity (+0x14..+0x1c) from the dump.
+        let vel = [
+            bits_to_f32(0x40A4_432D),
+            bits_to_f32(0xBF31_F2C8),
+            bits_to_f32(0xC045_1A80),
+        ];
+        let half = r601x_5283a0_velocity_half(vel);
+        assert_eq!(half, [vel[0] * 0.5, vel[1] * 0.5, vel[2] * 0.5]);
+        let unit = r601x_5283a0_velocity_unit(vel);
+        let len = (vel[1] * vel[1] + vel[0] * vel[0] + vel[2] * vel[2]).sqrt();
+        assert!(close(unit[0], vel[0] / len, 1e-6));
+        assert!(close(unit[1], vel[1] / len, 1e-6));
+        assert!(close(unit[2], vel[2] / len, 1e-6));
+        assert_eq!(r601x_5283a0_velocity_unit([0.0; 3]), [0.0; 3]);
+        assert_eq!(r601x_5283a0_velocity_unit([3.0, 4.0, 0.0]), [0.6, 0.8, 0.0]);
+        // 0x005285A2 `fmul [ebp-0x10]` on the voice written by sub_5277D0.
+        assert_eq!(r601x_5283a0_voice_volume_after_trigger(0.75, -1.0), -0.75);
+        assert_eq!(r601x_5283a0_voice_volume_after_trigger(0.75, 1.0), 0.75);
     }
 
     #[test]

@@ -6566,6 +6566,8 @@ impl Engine {
                     half_h: b.half_h,
                     corner: b.corner,
                     yaw: b.yaw,
+                    retail_local: b.retail_local,
+                    retail_origin: b.retail_origin,
                 }),
                 unlit: v.unlit,
             })
@@ -7240,6 +7242,8 @@ impl Engine {
                             half_h: h * 0.5,
                             corner,
                             yaw: 0.0,
+                            retail_local: None,
+                            retail_origin: None,
                         }),
                         unlit: false,
                     });
@@ -7311,6 +7315,8 @@ impl Engine {
                                     half_h: h * 0.5,
                                     corner,
                                     yaw: 0.0,
+                                    retail_local: None,
+                                    retail_origin: None,
                                 }),
                                 unlit: false,
                             });

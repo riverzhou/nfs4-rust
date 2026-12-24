@@ -53,6 +53,13 @@ pub struct BillboardVertex {
     /// the old camera-facing billboard; retail TRF cards keep the baked yaw of
     /// their local quad (observed 9.91° / 10.66° in the journal).
     pub yaw: f32,
+    /// Round 660: raw XObjChunk-2 kind-2 billboard (`sub_436A20` type 2) data.
+    /// Retail rotates the object's *raw local vertex* with the per-object Y
+    /// matrix from `sub_547250`/`sub_546CB0` and translates it by the
+    /// object position (`sub_53A0A0`); it never builds the `half_w`/`half_h`
+    /// card below. `None` for the foliage/generic billboards.
+    pub retail_local: Option<[f32; 3]>,
+    pub retail_origin: Option<[f32; 3]>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1156,6 +1163,12 @@ fn emit_trf_object_billboard(
                 half_h,
                 corner: corner as u8,
                 yaw,
+                // Round 660: retail record order is [poly.v[1], poly.v[0],
+                // poly.v[3], poly.v[2]] (= the journal vertex order [j0..j3]
+                // verified in Round 590). The raw local vertex is the one the
+                // billboard rotation actually transforms (sub_53A0A0).
+                retail_local: Some(v[obj.polygons[0].v[[1, 0, 3, 2][j]] as usize]),
+                retail_origin: Some(obj.position),
             }),
         });
     }
@@ -1272,6 +1285,10 @@ fn emit_lmp_object_billboard(
                     half_h,
                     corner: corner as u8,
                     yaw,
+                    // Round 660: same record order as TRF; `j` is the journal
+                    // vertex index for this emitted corner.
+                    retail_local: Some(v[pv[[1, 0, 3, 2][j]] as usize]),
+                    retail_origin: Some(obj.position),
                 }),
             });
         }
@@ -1599,6 +1616,8 @@ fn emit_polygon(
                             half_h,
                             corner: c as u8,
                             yaw: 0.0,
+                            retail_local: None,
+                            retail_origin: None,
                         }),
                     });
                 }
@@ -1828,6 +1847,8 @@ fn emit_polygon(
                 half_h,
                 corner: n as u8,
                 yaw: 0.0,
+                retail_local: None,
+                retail_origin: None,
             }),
         });
     }

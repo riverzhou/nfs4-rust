@@ -19,7 +19,7 @@
 //! | `sub_4EF920` | partial | five TGA headers at 0x8EDDBA0,0x8F1DBB4,0x8F5DBE0,0x8F9DC0C,0x8FDDC38: 256x256,32bpp; desc 0x28 / 0x08; header fields reproduced |
 //! | `sub_4395F0` | partial | dword_64F1A4=0x5C3702C, dword_65A9D0=1087; record 0/1065/1086 passed through the branch-A field mapping; branch B cross formula exercised on record 1065 |
 //! | `sub_4A6BC0` | partial | dword_7C4B40=10, dword_68A094[10]=0x52F5120, palette +812=4 (5 colours), +816=0xC6CFD280 equals racer_info[0].car_paint_color |
-//! | `sub_49C730` | partial | all seven dumps have 72B590..72B5A0=0 and 72B4B4..72B4D8=0, thresholds=0 -> no channel touched; active switching only unit-tested synthetically |
+//! | `sub_49C730` | partial (Round 639 correction) | all seven dumps have 72B590..72B5A0=0 and 72B4B4..72B4D8=0, thresholds=0 -> no channel touched; disassembly leaves EAX untouched when every branch is skipped (model now takes eax_in); active switching only unit-tested synthetically |
 //! | `sub_46DDA0` | partial | dword_689448[0]!=0 and [1..15]=0; 689564=0xFFFF buttons, 689568=0 POV mask, 68956C=0x3F axes, 68952C=1; vtable +36/+100 are DINPUT.DLL RVAs 0x7390/0x7690; 687C4C mapped prefix (full 512 dwords in four dumps, first 237 in the other three) all 0 |
 //!
 //! The eight code bodies were not changed.  None of these pure functions is
@@ -535,10 +535,19 @@ impl R599m49c730Globals {
 /// Reproduces the five channel blocks.  `bits` is the byte at each object's
 /// +8 (only bit 0 is touched).  Returns `(v2, result)` where v2 counts how
 /// many channels switched off and result is the last value left in eax.
-pub fn r599m_49c730_step(g: &R599m49c730Globals, metric: f32, bits: &mut [u8; 5]) -> (i32, u32) {
+/// `eax_in` is the caller's EAX at entry: disassembly 0x49c737..0x49c743 only
+/// clears EDX and [ebp-8]; it never initialises EAX, so when every object
+/// pointer is zero the function returns the incoming EAX unchanged (the old
+/// model wrongly defaulted to 0).
+pub fn r599m_49c730_step(
+    g: &R599m49c730Globals,
+    metric: f32,
+    bits: &mut [u8; 5],
+    eax_in: u32,
+) -> (i32, u32) {
     let any = |m: u32| m & 0x7FFF_FFFF != 0;
     let mut v2 = 0i32;
-    let mut result = 0u32;
+    let mut result = eax_in;
 
     if g.objects[0] != 0 {
         if any(g.masks[8]) && metric >= g.thresholds[0] {
@@ -1020,9 +1029,9 @@ mod tests {
         assert_eq!(g.thresholds, [0.0; 4]);
         let mut bits = [0u8; 5];
         for metric in [0.0f32, 1.0, 100.0, f32::MAX] {
-            let (v2, result) = r599m_49c730_step(&g, metric, &mut bits);
+            let (v2, result) = r599m_49c730_step(&g, metric, &mut bits, 0x1234_5678);
             assert_eq!(v2, 0);
-            assert_eq!(result, 0);
+            assert_eq!(result, 0x1234_5678);
             assert_eq!(bits, [0u8; 5]);
         }
     }
@@ -1034,7 +1043,7 @@ mod tests {
         // Sign bit alone is masked out (& 0x7FFFFFFF).
         g.masks[8] = 0x8000_0000;
         let mut bits = [0u8; 5];
-        let (v2, _result) = r599m_49c730_step(&g, 1.0, &mut bits);
+        let (v2, _result) = r599m_49c730_step(&g, 1.0, &mut bits, 0);
         assert_eq!(v2, 0);
         assert!(bits.iter().all(|b| b & 1 == 1));
 
@@ -1043,7 +1052,7 @@ mod tests {
         g.masks[0] = 1; // B4 block
                         // C8/CC/D0 and B8/BC/C0 remain zero.
         let mut bits = [1u8; 5];
-        let (v2, result) = r599m_49c730_step(&g, 1.0, &mut bits);
+        let (v2, result) = r599m_49c730_step(&g, 1.0, &mut bits, 0);
         assert_eq!(v2, 3);
         assert_eq!(result, 0x500);
         assert_eq!(bits, [0, 1, 0, 0, 0]);
@@ -1052,7 +1061,7 @@ mod tests {
         // gates because metric < each individual threshold, so bits get set.
         g.thresholds = [10.0, 10.0, 10.0, 10.0];
         let mut bits = [0u8; 5];
-        let (v2, result) = r599m_49c730_step(&g, 9.0, &mut bits);
+        let (v2, result) = r599m_49c730_step(&g, 9.0, &mut bits, 0);
         assert_eq!(v2, 0);
         assert_eq!(result, 0x500);
         assert_eq!(bits, [1, 1, 1, 1, 1]);

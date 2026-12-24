@@ -10,10 +10,10 @@
 //! | EA | function | dump observation |
 //! |---|---|---|
 //! | 0x00407FD0 | `sub_407FD0` | 6/7: 8 real car objects, angles 1065..1086, 65A9D0=1087 -> score 2178, best sub 0x5CB588; dialog count=0 -> two action-3 calls |
-//! | 0x0055C610 | `sub_55C610` | 7/7 gate 5C3908=1: counter 1->2, return a1; gate-7 palette unpack checked with dump A1133C bytes |
+//! | 0x0055C610 | `sub_55C610` | **verified (observed-state, Round 639)** 7/7 gate 5C3908=1 (not 7): counter 1->2 and return eax untouched, no sub-call; gate-7 palette unpack only by patched oracle |
 //! | 0x00533370 | `sub_533370` | 7/7 THRASH_About pointer slots; About struct absent -> partial |
 //! | 0x00429D70 | `sub_429D70` | 7/7 reset: 8 buckets 5CF020=853B64, 5CF087=64, probes 0x13,0x26,0x24,0x24,0x2E,0x11 -> 0xC0 |
-//! | 0x004B4420 | `sub_4B4420` | 7/7 flt_59885A=0.2f, 8 script objects (15/16 items) contain zero 'S' -> partial |
+//! | 0x004B4420 | `sub_4B4420` | **verified (observed-state, Round 639)** 7/7 flt_59885A=0.2f; all live script objects (8 per race dump, 0 in dialog, 15/16 items) contain zero 'S' -> 0 calls and qword 0 |
 //! | 0x0045FE20 | `sub_45FE20` | 7/7 origin 681720=0 -> y=615, widths (270,374)/(119,223), quad color 0xFF0851BD |
 //! | 0x004EA5E0 | `sub_4EA5E0` | 7/7 slot 0, name River, text Lamborghini Diablo SV, 60-byte record identical in all dumps |
 //! | 0x00575C60 | `sub_575C60` | 7/7 pristine serial state -> first open at index 15, timeout 25, record fields 1/10/147 |
@@ -367,6 +367,20 @@ pub const R609CB_4B_SCRIPT_PTRS: [u32; 8] = [
 ];
 pub const R609CB_4B_SCRIPT_COUNTS: [u32; 8] = [15, 15, 15, 15, 15, 16, 15, 15];
 pub const R609CB_4B_SCRIPT_S_COUNTS: [u32; 8] = [0; 8];
+/// Per-dump item counts enumerated from the live `0x661AC8` racer array:
+/// car `+2584` -> script object, count at `+0x58`.  Dump 5 (dialog) has no
+/// live racers, so all eight slots are zero.
+pub const R609CB_4B_SCRIPT_COUNTS_BY_DUMP: [[u8; 8]; 7] = [
+    [15, 15, 15, 15, 15, 16, 15, 15],
+    [15, 16, 15, 15, 15, 15, 15, 15],
+    [15, 15, 15, 15, 16, 15, 15, 16],
+    [15, 15, 15, 15, 15, 16, 15, 15],
+    [15, 15, 16, 15, 15, 15, 15, 15],
+    [0, 0, 0, 0, 0, 0, 0, 0],
+    [15, 15, 15, 15, 16, 15, 15, 15],
+];
+/// Number of `'S'` kind bytes per live script per dump (all zero).
+pub const R609CB_4B_SCRIPT_S_COUNTS_BY_DUMP: [[u8; 8]; 7] = [[0; 8]; 7];
 pub const R609CB_4B_SCRIPT_HIDDEN_PTRS: [u32; 8] = [
     0x05DA7B2D, 0x05DA78B1, 0x05DA79E9, 0x05DAA58C, 0x05DAA850, 0x05DAC65B, 0x05DACB0B, 0x05DAC9AF,
 ];
@@ -1461,6 +1475,32 @@ mod tests {
     }
 
     #[test]
+    fn r609cb_55c610_seven_dump_closed_gate_matrix() {
+        // Unicorn oracle on 7/7 dumped 379-byte bodies: the dumped gate is
+        // 5C3908=1 (never 7), so only `++dword_5C3988` (1 -> 2) and the
+        // untouched EAX return are observable.  No palette access, no call.
+        for i in 0..7 {
+            assert_eq!(R609CB_55C_GATE[i], 1);
+            assert_ne!(R609CB_55C_GATE[i], 7);
+            assert_eq!(R609CB_55C_COUNTER[i], 1);
+            assert_eq!(R609CB_55C_FIELD7[i], 0);
+            assert_eq!(R609CB_55C_FLAG271[i], 0);
+            assert_eq!(R609CB_55C_BYTE461[i], 1);
+            for a1 in [0u32, 0x1001_C000, 0xFFFF_FFFF] {
+                assert_eq!(
+                    r609cb_55c610_gate_closed(
+                        R609CB_55C_GATE[i],
+                        R609CB_55C_COUNTER[i],
+                        a1
+                    ),
+                    Some((2, a1)),
+                    "dump {i} a1 {a1:#x}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn r609cb_575c60_first_open_matches_dump_oracle_all_seven() {
         for i in 0..7 {
             assert_eq!(R609CB_575_IN_A11EEC[i], 0);
@@ -1547,6 +1587,32 @@ mod tests {
         assert_eq!(r609cb_4b4420_color(b'Y'), 16_776_960);
         assert_eq!(r609cb_4b4420_digit(b'x', &R609CB_4B_ISTABLE_DIGIT), 5);
         assert_eq!(R609CB_4B_ISTABLE_DIGIT[0] & 0x20, 0x20);
+    }
+
+    #[test]
+    fn r609cb_4b4420_seven_dump_scripts_have_zero_s() {
+        // Per-dump enumeration (0x661AC8 racer array -> car+2584 script ->
+        // script+0x58 count): six race dumps have 8 live scripts, dialog has
+        // none.  No live script item kind byte is 'S' in any dump, so the
+        // function's 4B3F30 dispatch is never reached: the qword accumulator
+        // stays qword_829058 = 0 and the 8-byte output is 0.
+        for d in 0..7 {
+            let counts = R609CB_4B_SCRIPT_COUNTS_BY_DUMP[d];
+            if d == 5 {
+                assert_eq!(counts, [0u8; 8]);
+                continue;
+            }
+            for s in 0..8 {
+                assert!(
+                    counts[s] == 15 || counts[s] == 16,
+                    "dump {d} script {s} count {}",
+                    counts[s]
+                );
+                assert_eq!(R609CB_4B_SCRIPT_S_COUNTS_BY_DUMP[d][s], 0);
+            }
+        }
+        assert_eq!(R609CB_4B_SCRIPT_S_COUNTS_BY_DUMP, [[0u8; 8]; 7]);
+        assert_eq!(R609CB_4B_829058, [0u32; 7]);
     }
 
     #[test]

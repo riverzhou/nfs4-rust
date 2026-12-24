@@ -10,7 +10,7 @@
 //!
 //! | EA | function | dump observation |
 //! |---|---|---|
-//! | 0x005256A0 | `sub_5256A0` | 87EE4C[0..4]=0 7/7 -> early exit returns arg; 7C3D08=100 (dialog/pause 97), 5AEC04=1; patched voice slot: rate 98/62/0, vol 12, play (voice,0x2222,0) |
+//! | 0x005256A0 | `sub_5256A0` | **verified (observed-state, Round 639)** 87EE4C/87EE44/87EE5C/87F314/87F318 5 slots = 0 7/7 -> early exit returns arg, no call; 7C3D08=100 (dialog/pause 97), 5AEC04=1; patched voice slot: rate 98/62/0, vol 12, play (voice,0x2222,0) |
 //! | 0x004E94A0 | `sub_4E94A0` | 7/7 825D44=0, 8287C0=8, 5C3AAC=5 -> "Data\\Movies\\NFStitle.mad", level 3, flags [0,0], v20=0, v19=1 |
 //! | 0x00474640 | `sub_474640` | 7/7 68A090=23, 5B31D4=1 -> 22 iterations; counts [13,2,5,4,2]; 13 racer pointers; 5 qsort_ calls |
 //! | 0x005563F0 | `sub_5563F0` | 7/7 9EF370=1, 9E6FC4[0] table count 1 (dialog 2); span 22050; entry id 256 -> out [2,9039,119074,8027] |
@@ -54,6 +54,10 @@ pub const R609CD_CODE_SHA256: [&str; 8] = [
 ];
 pub const R609CD_7C3D08: [i32; 7] = [100, 100, 100, 100, 100, 97, 97];
 pub const R609CD_5AEC04: [u32; 7] = [1, 1, 1, 1, 1, 1, 1];
+/// The five parallel voice-slot arrays read by `sub_5256A0`, and the five
+/// dwords of each in every dump (all zero, verified by the 7-dump reader).
+pub const R609CD_5256_VOICE_ADDRS: [u32; 5] = [0x0087_EE4C, 0x0087_EE44, 0x0087_EE5C, 0x0087_F314, 0x0087_F318];
+pub const R609CD_5256_VOICE_DWORDS: [[[u32; 5]; 5]; 7] = [[[0; 5]; 5]; 7];
 pub const R609CD_825D44: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R609CD_8287C0: [u32; 7] = [8, 8, 8, 8, 8, 8, 8];
 pub const R609CD_5C3AAC: [u32; 7] = [5, 5, 5, 5, 5, 5, 5];
@@ -1095,6 +1099,43 @@ mod tests {
         assert_eq!(r609cd_5256a0_volume(0xFFFF_FBFF), -1);
         assert_eq!(r609cd_5256a0_volume(0x3333), 12);
         assert_eq!(r609cd_5256a0_volume(0x7FFF_FFFF), 0);
+    }
+
+    #[test]
+    fn r609cd_5256a0_seven_dump_zero_voice_matrix() {
+        // 7 dumps x (5 arrays x 5 slots) dwords are all zero in the dump
+        // snapshot, so the whole body takes the early exit for every voice
+        // slot 0..=4 and returns its stack arg unchanged without any call.
+        assert_eq!(R609CD_5256_VOICE_DWORDS, [[[0u32; 5]; 5]; 7]);
+        assert_eq!(R609CD_5256_VOICE_ADDRS.len(), 5);
+        let dump_state = R609cd5256State {
+            voice: 0,
+            rate_src: 0,
+            fade_enabled: false,
+            check_id: 0,
+            active: false,
+        };
+        for i in 0..7 {
+            assert_eq!(R609CD_5AEC04[i], 1);
+            assert_eq!(R609CD_7C3D08[i], if i < 5 { 100 } else { 97 });
+            for a in 0..5u32 {
+                let out = r609cd_5256a0(
+                    a,
+                    0x1111,
+                    0x2222,
+                    0x3333,
+                    0x4444,
+                    R609CD_7C3D08[i],
+                    R609CD_5AEC04[i] != 0,
+                    dump_state,
+                    false,
+                    0,
+                );
+                assert_eq!(out.ret, a, "dump {i} a {a}");
+                assert!(out.events.is_empty());
+                assert!(!out.active_after);
+            }
+        }
     }
 
     #[test]

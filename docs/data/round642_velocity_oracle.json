@@ -1,0 +1,1021 @@
+{
+ "schema": "round642_velocity_oracle",
+ "fpcw": 639,
+ "description": "Unicorn observed-state oracle: dump code bytes on dump memory; FPCW=0x027F (Windows default); 56=7 dumps x 8 racers",
+ "dumps": {
+  "pairfinal": [
+   {
+    "racer": 0,
+    "velocity_bits": [
+     1040286514,
+     3164776876,
+     3183179308
+    ],
+    "road_forward_bits": [
+     1062057984,
+     3187748864,
+     3205816832
+    ],
+    "stored_planar_bits": 1042321911,
+    "stored_speed_signed_bits": 1042406142,
+    "oracle_4f64e0_planar_bits": 1042276133,
+    "oracle_44e070_bits": 1042359997,
+    "sqrt_input_vx_bits": 1040286514,
+    "sqrt_input_vz_bits": 3183179308
+   },
+   {
+    "racer": 1,
+    "velocity_bits": [
+     1084506925,
+     3207721672,
+     3225754240
+    ],
+    "road_forward_bits": [
+     1062032384,
+     3186417664,
+     3205888512
+    ],
+    "stored_planar_bits": 1085640275,
+    "stored_speed_signed_bits": 1085680992,
+    "oracle_4f64e0_planar_bits": 1086295790,
+    "oracle_44e070_bits": 1086328515,
+    "sqrt_input_vx_bits": 1084506925,
+    "sqrt_input_vz_bits": 3225754240
+   },
+   {
+    "racer": 2,
+    "velocity_bits": [
+     1081969042,
+     3205807366,
+     3225585951
+    ],
+    "road_forward_bits": [
+     1062032384,
+     3186409472,
+     3205889024
+    ],
+    "stored_planar_bits": 1083621666,
+    "stored_speed_signed_bits": 1083685270,
+    "oracle_4f64e0_planar_bits": 1084213511,
+    "oracle_44e070_bits": 1084280844,
+    "sqrt_input_vx_bits": 1081969042,
+    "sqrt_input_vz_bits": 3225585951
+   },
+   {
+    "racer": 3,
+    "velocity_bits": [
+     1083025137,
+     3203509908,
+     3224129100
+    ],
+    "road_forward_bits": [
+     1062091776,
+     3183316992,
+     3205876224
+    ],
+    "stored_planar_bits": 1084061128,
+    "stored_speed_signed_bits": 1084076181,
+    "oracle_4f64e0_planar_bits": 1084607299,
+    "oracle_44e070_bits": 1084615737,
+    "sqrt_input_vx_bits": 1083025137,
+    "sqrt_input_vz_bits": 3224129100
+   },
+   {
+    "racer": 4,
+    "velocity_bits": [
+     1083212943,
+     3200004333,
+     3227937598
+    ],
+    "road_forward_bits": [
+     1061996032,
+     3180683264,
+     3206052352
+    ],
+    "stored_planar_bits": 1085140674,
+    "stored_speed_signed_bits": 1085204142,
+    "oracle_4f64e0_planar_bits": 1085854220,
+    "oracle_44e070_bits": 1085871044,
+    "sqrt_input_vx_bits": 1083212943,
+    "sqrt_input_vz_bits": 3227937598
+   },
+   {
+    "racer": 5,
+    "velocity_bits": [
+     1080696474,
+     3194972938,
+     3223033889
+    ],
+    "road_forward_bits": [
+     1061892096,
+     3176751104,
+     3206225408
+    ],
+    "stored_planar_bits": 1082443863,
+    "stored_speed_signed_bits": 1082441513,
+    "oracle_4f64e0_planar_bits": 1082953161,
+    "oracle_44e070_bits": 1082946151,
+    "sqrt_input_vx_bits": 1080696474,
+    "sqrt_input_vz_bits": 3223033889
+   },
+   {
+    "racer": 6,
+    "velocity_bits": [
+     1080338095,
+     3188986375,
+     3225157305
+    ],
+    "road_forward_bits": [
+     1061769728,
+     3170893824,
+     3206408704
+    ],
+    "stored_planar_bits": 1082928789,
+    "stored_speed_signed_bits": 1082930568,
+    "oracle_4f64e0_planar_bits": 1083441565,
+    "oracle_44e070_bits": 1083443354,
+    "sqrt_input_vx_bits": 1080338095,
+    "sqrt_input_vz_bits": 3225157305
+   },
+   {
+    "racer": 7,
+    "velocity_bits": [
+     1079020322,
+     3198898486,
+     3221694311
+    ],
+    "road_forward_bits": [
+     1061750272,
+     3157786624,
+     3206444544
+    ],
+    "stored_planar_bits": 1080633937,
+    "stored_speed_signed_bits": 1080572948,
+    "oracle_4f64e0_planar_bits": 1081639534,
+    "oracle_44e070_bits": 1081583696,
+    "sqrt_input_vx_bits": 1079020322,
+    "sqrt_input_vz_bits": 3221694311
+   }
+  ],
+  "gstatecheck": [
+   {
+    "racer": 0,
+    "velocity_bits": [
+     0,
+     0,
+     2147483648
+    ],
+    "road_forward_bits": [
+     1062057984,
+     3187748864,
+     3205816832
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 1,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1062032384,
+     3186417664,
+     3205888512
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 2,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1062032384,
+     3186409472,
+     3205889024
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 3,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1062091776,
+     3183316992,
+     3205876224
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 4,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061996032,
+     3180683264,
+     3206052352
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 5,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061892096,
+     3176751104,
+     3206225408
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 6,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061769728,
+     3170893824,
+     3206408704
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 7,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061750272,
+     3157786624,
+     3206444544
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   }
+  ],
+  "gstatecheck2": [
+   {
+    "racer": 0,
+    "velocity_bits": [
+     0,
+     0,
+     2147483648
+    ],
+    "road_forward_bits": [
+     1062057984,
+     3187748864,
+     3205816832
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 1,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1062032384,
+     3186417664,
+     3205888512
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 2,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1062032384,
+     3186409472,
+     3205889024
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 3,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1062091776,
+     3183316992,
+     3205876224
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 4,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061996032,
+     3180683264,
+     3206052352
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 5,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061892096,
+     3176751104,
+     3206225408
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 6,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061769728,
+     3170893824,
+     3206408704
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 7,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061750272,
+     3157786624,
+     3206444544
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   }
+  ],
+  "inputlive": [
+   {
+    "racer": 0,
+    "velocity_bits": [
+     1040089665,
+     3164591012,
+     3182965107
+    ],
+    "road_forward_bits": [
+     1062057984,
+     3187748864,
+     3205816832
+    ],
+    "stored_planar_bits": 1042093543,
+    "stored_speed_signed_bits": 1042175946,
+    "oracle_4f64e0_planar_bits": 1042093458,
+    "oracle_44e070_bits": 1042175860,
+    "sqrt_input_vx_bits": 1040089665,
+    "sqrt_input_vz_bits": 3182965107
+   },
+   {
+    "racer": 1,
+    "velocity_bits": [
+     1099585762,
+     3221503118,
+     3244316362
+    ],
+    "road_forward_bits": [
+     1062091776,
+     3183312896,
+     3205876224
+    ],
+    "stored_planar_bits": 1102068421,
+    "stored_speed_signed_bits": 1102110855,
+    "oracle_4f64e0_planar_bits": 1102188241,
+    "oracle_44e070_bits": 1102224706,
+    "sqrt_input_vx_bits": 1099583198,
+    "sqrt_input_vz_bits": 3244312554
+   },
+   {
+    "racer": 2,
+    "velocity_bits": [
+     1097987037,
+     3216836904,
+     3243698837
+    ],
+    "road_forward_bits": [
+     1061997056,
+     3180720128,
+     3206049792
+    ],
+    "stored_planar_bits": 1101022198,
+    "stored_speed_signed_bits": 1101018758,
+    "oracle_4f64e0_planar_bits": 1101120510,
+    "oracle_44e070_bits": 1101111478,
+    "sqrt_input_vx_bits": 1097982547,
+    "sqrt_input_vz_bits": 3243695101
+   },
+   {
+    "racer": 3,
+    "velocity_bits": [
+     1099027452,
+     3212915758,
+     3240143698
+    ],
+    "road_forward_bits": [
+     1061892096,
+     3176751104,
+     3206225408
+    ],
+    "stored_planar_bits": 1100416363,
+    "stored_speed_signed_bits": 1100368870,
+    "oracle_4f64e0_planar_bits": 1100523009,
+    "oracle_44e070_bits": 1100490349,
+    "sqrt_input_vx_bits": 1099026184,
+    "sqrt_input_vz_bits": 3240141737
+   },
+   {
+    "racer": 4,
+    "velocity_bits": [
+     1097236382,
+     3206296813,
+     3243204532
+    ],
+    "road_forward_bits": [
+     1061772800,
+     3171049472,
+     3206404096
+    ],
+    "stored_planar_bits": 1100584597,
+    "stored_speed_signed_bits": 1100579632,
+    "oracle_4f64e0_planar_bits": 1100676674,
+    "oracle_44e070_bits": 1100660103,
+    "sqrt_input_vx_bits": 1097233079,
+    "sqrt_input_vz_bits": 3243201579
+   },
+   {
+    "racer": 5,
+    "velocity_bits": [
+     1096460581,
+     3210309528,
+     3240448506
+    ],
+    "road_forward_bits": [
+     1061769728,
+     3170893824,
+     3206408704
+    ],
+    "stored_planar_bits": 1099436952,
+    "stored_speed_signed_bits": 1099434204,
+    "oracle_4f64e0_planar_bits": 1099501011,
+    "oracle_44e070_bits": 1099509242,
+    "sqrt_input_vx_bits": 1096459817,
+    "sqrt_input_vz_bits": 3240447914
+   },
+   {
+    "racer": 6,
+    "velocity_bits": [
+     1096233155,
+     3172945648,
+     3242232572
+    ],
+    "road_forward_bits": [
+     1061926400,
+     3138256896,
+     3206219264
+    ],
+    "stored_planar_bits": 1099857853,
+    "stored_speed_signed_bits": 1099833233,
+    "oracle_4f64e0_planar_bits": 1099979675,
+    "oracle_44e070_bits": 1099950804,
+    "sqrt_input_vx_bits": 1096231262,
+    "sqrt_input_vz_bits": 3242230778
+   },
+   {
+    "racer": 7,
+    "velocity_bits": [
+     1098575467,
+     1035428907,
+     3238855095
+    ],
+    "road_forward_bits": [
+     1062081024,
+     999686144,
+     3206012416
+    ],
+    "stored_planar_bits": 1099834711,
+    "stored_speed_signed_bits": 1099762511,
+    "oracle_4f64e0_planar_bits": 1099950615,
+    "oracle_44e070_bits": 1099879100,
+    "sqrt_input_vx_bits": 1098575073,
+    "sqrt_input_vz_bits": 3238854871
+   }
+  ],
+  "inputlive2": [
+   {
+    "racer": 0,
+    "velocity_bits": [
+     1040089462,
+     3164590885,
+     3182964960
+    ],
+    "road_forward_bits": [
+     1062057984,
+     3187748864,
+     3205816832
+    ],
+    "stored_planar_bits": 1042093389,
+    "stored_speed_signed_bits": 1042175791,
+    "oracle_4f64e0_planar_bits": 1042093332,
+    "oracle_44e070_bits": 1042175734,
+    "sqrt_input_vx_bits": 1040089462,
+    "sqrt_input_vz_bits": 3182964960
+   },
+   {
+    "racer": 1,
+    "velocity_bits": [
+     1099501998,
+     3221354420,
+     3244689190
+    ],
+    "road_forward_bits": [
+     1062091776,
+     3183312896,
+     3205876224
+    ],
+    "stored_planar_bits": 1102123313,
+    "stored_speed_signed_bits": 1102154294,
+    "oracle_4f64e0_planar_bits": 1102242228,
+    "oracle_44e070_bits": 1102264579,
+    "sqrt_input_vx_bits": 1099499458,
+    "sqrt_input_vz_bits": 3244685275
+   },
+   {
+    "racer": 2,
+    "velocity_bits": [
+     1096385099,
+     3215817676,
+     3242936711
+    ],
+    "road_forward_bits": [
+     1061997056,
+     3180720128,
+     3206049792
+    ],
+    "stored_planar_bits": 1100195802,
+    "stored_speed_signed_bits": 1100165098,
+    "oracle_4f64e0_planar_bits": 1100272791,
+    "oracle_44e070_bits": 1100239166,
+    "sqrt_input_vx_bits": 1096382334,
+    "sqrt_input_vz_bits": 3242934211
+   },
+   {
+    "racer": 3,
+    "velocity_bits": [
+     1097212108,
+     3213046439,
+     3243185184
+    ],
+    "road_forward_bits": [
+     1061892096,
+     3176751104,
+     3206225408
+    ],
+    "stored_planar_bits": 1100575249,
+    "stored_speed_signed_bits": 1100563485,
+    "oracle_4f64e0_planar_bits": 1100661671,
+    "oracle_44e070_bits": 1100644277,
+    "sqrt_input_vx_bits": 1097209582,
+    "sqrt_input_vz_bits": 3243182834
+   },
+   {
+    "racer": 4,
+    "velocity_bits": [
+     1097067802,
+     3212338422,
+     3244083865
+    ],
+    "road_forward_bits": [
+     1061772800,
+     3171049472,
+     3206404096
+    ],
+    "stored_planar_bits": 1100821161,
+    "stored_speed_signed_bits": 1100774740,
+    "oracle_4f64e0_planar_bits": 1100915192,
+    "oracle_44e070_bits": 1100870898,
+    "sqrt_input_vx_bits": 1097064688,
+    "sqrt_input_vz_bits": 3244080866
+   },
+   {
+    "racer": 5,
+    "velocity_bits": [
+     1097854774,
+     3211289588,
+     3241388005
+    ],
+    "road_forward_bits": [
+     1061770240,
+     3170140160,
+     3206408704
+    ],
+    "stored_planar_bits": 1100235302,
+    "stored_speed_signed_bits": 1100230214,
+    "oracle_4f64e0_planar_bits": 1100339880,
+    "oracle_44e070_bits": 1100347738,
+    "sqrt_input_vx_bits": 1097853006,
+    "sqrt_input_vz_bits": 3241386772
+   },
+   {
+    "racer": 6,
+    "velocity_bits": [
+     1098877989,
+     3174961842,
+     3244777249
+    ],
+    "road_forward_bits": [
+     1061926400,
+     3138256896,
+     3206219264
+    ],
+    "stored_planar_bits": 1101688291,
+    "stored_speed_signed_bits": 1101653192,
+    "oracle_4f64e0_planar_bits": 1101813465,
+    "oracle_44e070_bits": 1101773599,
+    "sqrt_input_vx_bits": 1098875656,
+    "sqrt_input_vz_bits": 3244775004
+   },
+   {
+    "racer": 7,
+    "velocity_bits": [
+     1098546524,
+     1036487642,
+     3238860257
+    ],
+    "road_forward_bits": [
+     1062100480,
+     1001586688,
+     3205985792
+    ],
+    "stored_planar_bits": 1099821290,
+    "stored_speed_signed_bits": 1099753545,
+    "oracle_4f64e0_planar_bits": 1099939261,
+    "oracle_44e070_bits": 1099871228,
+    "sqrt_input_vx_bits": 1098546120,
+    "sqrt_input_vz_bits": 3238860021
+   }
+  ],
+  "dialog": [
+   {
+    "racer": 0,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     0,
+     0,
+     0
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 1,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     0,
+     0,
+     0
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 2,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     0,
+     0,
+     0
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 3,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     0,
+     0,
+     0
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 4,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     0,
+     0,
+     0
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 5,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     0,
+     0,
+     0
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 6,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     0,
+     0,
+     0
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 7,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     0,
+     0,
+     0
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   }
+  ],
+  "pause": [
+   {
+    "racer": 0,
+    "velocity_bits": [
+     0,
+     0,
+     2147483648
+    ],
+    "road_forward_bits": [
+     1062057984,
+     3187748864,
+     3205816832
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 1,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1062032384,
+     3186417664,
+     3205888512
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 2,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1062032384,
+     3186409472,
+     3205889024
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 3,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1062091776,
+     3183316992,
+     3205876224
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 4,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061996032,
+     3180683264,
+     3206052352
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 5,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061892096,
+     3176751104,
+     3206225408
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 6,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061769728,
+     3170893824,
+     3206408704
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   },
+   {
+    "racer": 7,
+    "velocity_bits": [
+     0,
+     0,
+     0
+    ],
+    "road_forward_bits": [
+     1061750272,
+     3157786624,
+     3206444544
+    ],
+    "stored_planar_bits": 0,
+    "stored_speed_signed_bits": 0,
+    "oracle_4f64e0_planar_bits": 0,
+    "oracle_44e070_bits": 0
+   }
+  ]
+ }
+}

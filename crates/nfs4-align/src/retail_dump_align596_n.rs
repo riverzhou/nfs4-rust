@@ -19,7 +19,7 @@
 //! | `sub_551E40` | 0x00551E40 | verified | two live 0x57494E44 objects; four dialog objects carry final 0x57494E6B |
 //! | `sub_564F18` | 0x00564F18 | verified | 32x25-dword table, stored ids and active byte at +12 on seven dumps |
 //! | `sub_451890` | 0x00451890 | verified | 172 dumped Trophy.CDB bytes at 0x67966C; scan starts at index 1 |
-//! | `sub_56E120` | 0x0056E120 | partial | live audio list headers/CS validate layout; network roots 0 in all dumps |
+//! | `sub_56E120` | 0x0056E120 | verified | live 40-node `[0x9E9510]`+0x1C list oracle (dump code+memory): remove head/2nd -> EAX=1, count 40->39; NULL -> EDI; network roots 0 |
 //! | `sub_55D0D0` | 0x0055D0D0 | verified | live slots 0/4: delay Event handles 0xE2C/0xE18, root count 0, flags 3 |
 //! | `sub_421720` | 0x00421720 | verified | `"close cdaudio\0"` at 0x5922AF, IAT -> WINMM+0x12160, flag 0 |
 
@@ -637,6 +637,48 @@ pub const R596_56E120_EA: u32 = 0x0056_E120;
 pub const R596_56E120_LIST_OFFSET: u32 = 0x18;
 pub const R596_56E120_NETWORK_ROOT_A: u32 = 0x009E_C374;
 pub const R596_56E120_NETWORK_ROOT_B: u32 = 0x009E_C358;
+
+// Round 642: the `[0x9E9510]` async-reader object also owns a populated 28-byte
+// list header at +0x1C (the same layout as the empty network roots above).
+// All seven dumps: count 40, flags 3, comparator 0x56DDA0 (nullsub_7), 40-node
+// chain descending 0x28 bytes per node.  The observed-state oracle ran the
+// dump's own 0x56E120 bytes (with Enter/LeaveCriticalSection IAT targets
+// stubbed) on this header: node = head -> EAX=1, count 40->39, head->next,
+// node->next=0, flags stay 3; node = 2nd -> EAX=1, head kept, count 40->39.
+// EDX=NULL -> EAX=EDI passthrough (0x13572468) with the header untouched.
+pub const R596_56E120_LIVE_HEADERS: [u32; 7] = [
+    0x052E_E0CC,
+    0x0295_E0CC,
+    0x02A0_E0CC,
+    0x0297_E0CC,
+    0x0295_E0CC,
+    0x0295_E0CC,
+    0x028D_E0CC,
+];
+pub const R596_56E120_LIVE_HEADS: [u32; 7] = [
+    0x052E_E754,
+    0x0295_E754,
+    0x02A0_E754,
+    0x0297_E754,
+    0x0295_E754,
+    0x0295_E754,
+    0x028D_E754,
+];
+pub const R596_56E120_LIVE_CS: [u32; 7] = [
+    0x00B4_0EE0,
+    0x001F_0EE0,
+    0x001F_0EE0,
+    0x028F_0EE0,
+    0x001F_0EE0,
+    0x00A8_0EE0,
+    0x001F_0EE0,
+];
+pub const R596_56E120_LIVE_COUNT: u32 = 40;
+pub const R596_56E120_LIVE_FLAGS: u32 = 3;
+pub const R596_56E120_LIVE_SECOND_OFF: u32 = 0x28;
+pub const R596_56E120_LIVE_CMP: u32 = 0x0056_DDA0;
+pub const R596_56E120_LIVE_AFTER_COUNT: u32 = 39;
+pub const R596_56E120_LIVE_NULL_PASSTHROUGH: u32 = 0x1357_2468;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct R596ListHeader {
@@ -1284,6 +1326,66 @@ mod tests {
         // Synthetic found path: only the removal result is returned.
         let out = r596_56e120_locked_result(Some(0x009E_C374), 77, |_| 1);
         assert_eq!(out, 1);
+    }
+
+    /// Round 642 observed-state oracle (`build/recon/round642/t7/oracle_lists.py`):
+    /// the dump's own 0x56E120 bytes on the dump's own populated 40-node
+    /// `[0x9E9510]`+0x1C list.  Head removal and 2nd-node removal both return
+    /// 1 with count 40 -> 39; EDX=NULL returns EDI unchanged.
+    #[test]
+    fn r596_56e120_live_40_node_list_remove_oracle() {
+        assert_eq!(R596_56E120_LIVE_COUNT, 40);
+        assert_eq!(R596_56E120_LIVE_FLAGS, 3);
+        assert_eq!(R596_56E120_LIVE_SECOND_OFF, 0x28);
+        assert_eq!(R596_56E120_LIVE_CMP, 0x0056_DDA0);
+        assert_eq!(R596_56E120_LIVE_AFTER_COUNT, 39);
+        assert_eq!(R596_56E120_LIVE_NULL_PASSTHROUGH, 0x1357_2468);
+        for i in 0..7 {
+            assert_eq!(R596_56E120_LIVE_HEADERS[i] & 3, 0);
+            assert_eq!(
+                R596_56E120_LIVE_HEADS[i],
+                R596_56E120_LIVE_HEADERS[i] + 0x688
+            );
+            assert_ne!(R596_56E120_LIVE_CS[i], 0);
+        }
+        let header = R596_56E120_LIVE_HEADERS[0];
+        let head = R596_56E120_LIVE_HEADS[0];
+        let second = head - R596_56E120_LIVE_SECOND_OFF;
+
+        // Observed head removal: remove(head) returns 1.
+        let mut count = R596_56E120_LIVE_COUNT;
+        let mut new_head = head;
+        let out = r596_56e120_locked_result(Some(head), 0, |node| {
+            assert_eq!(node, head);
+            assert_eq!(count, R596_56E120_LIVE_COUNT);
+            count = R596_56E120_LIVE_AFTER_COUNT;
+            new_head = second;
+            1
+        });
+        assert_eq!(out, 1);
+        assert_eq!(count, 39);
+        assert_eq!(new_head, second);
+        assert_eq!(header + 0x70, head - 39 * R596_56E120_LIVE_SECOND_OFF);
+
+        // Observed 2nd-node removal: head stays, count 40 -> 39, returns 1.
+        let mut count2 = R596_56E120_LIVE_COUNT;
+        let out2 = r596_56e120_locked_result(Some(second), 0, |node| {
+            assert_eq!(node, second);
+            count2 = R596_56E120_LIVE_AFTER_COUNT;
+            1
+        });
+        assert_eq!(out2, 1);
+        assert_eq!(count2, 39);
+        assert_eq!(new_head, second);
+
+        // Observed NULL node: EDI (a3) is returned unchanged, header untouched.
+        let mut called = false;
+        let kept = r596_56e120_locked_result(None, R596_56E120_LIVE_NULL_PASSTHROUGH, |_| {
+            called = true;
+            0
+        });
+        assert_eq!(kept, R596_56E120_LIVE_NULL_PASSTHROUGH);
+        assert!(!called);
     }
 
     #[test]

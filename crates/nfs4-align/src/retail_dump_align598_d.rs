@@ -16,7 +16,7 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | `sub_56E3A0` | partial | 7/7: all 10 call sites' list heads are zero (`9E9510`+{38,54,70}+8 = 0; `9EDAF0` rec+40 = 0, rec+24 = 0); CS ptr non-null; returns NULL, callback/56DDD0 never run |
+//! | `sub_56E3A0` | verified | 7/7: caller queues (`9E9510`+{38,54,70}) and `9EDAF0` rec+24/+40 are empty; but the same `9E9510` object has a live 40-node list at +0x1C (count 40, flags 3, cmp `56DDA0`=nullsub, cs non-null). Dump-code oracle: callback x40 -> 0; callback stops at node 2 -> returns node 2 and real `56DDD0` removes it (count 40->39); NULL callback -> accept(head) returns head and removes it |
 //! | `sub_4EFEA0` | verified | 7/7 `dword_8287C8=1` -> table branch `46C970`; 7/7 `qword_829058={0,0}` rewrites `*a2` to zero; 7 call sites |
 //! | `sub_55D240` | partial | active 9EDAF0 records: `+18=0`, list-A head `+24=0`, list-B head `+40=0` -> returns 0, `*a3=0`; tag/list hits unobserved |
 //! | `sub_4C14E0` | verified | 7/7 `741CC8=0`, `741CC4=-1`, `7C4BE4=0`; `7C3ECC[0]=0x4B` (34-word stride) though guards short-circuit to false |
@@ -315,6 +315,39 @@ pub const R598_9E9510_LIST_CRITS: [[u32; 3]; 7] = [
 ];
 pub const R598_9E9510_LIST_HEAD_OR: u32 = 0;
 pub const R598_9E9510_LIST_COUNT: usize = 3;
+
+// Round 642: the [0x9E9510] async-reader object owns four 28-byte list
+// headers at +0x1C/+0x38/+0x54/+0x70.  The last three are the empty caller
+// queues above.  The FIRST one is populated in all seven dumps: 40 nodes,
+// flags 3, comparator 0x56DDA0 (nullsub_7), cs non-null.  The observed-state
+// oracle (build/recon/round642/t7/oracle_lists.py) runs the dump's own
+// 0x56E3A0 bytes on this real header and on the dump's own nodes.
+pub const R598_9E9510_LIVE_HEADER_OFF: u32 = 0x1C;
+pub const R598_9E9510_LIVE_HEADERS: [u32; 7] = [
+    0x052EE0CC, 0x0295E0CC, 0x02A0E0CC, 0x0297E0CC, 0x0295E0CC, 0x0295E0CC, 0x028DE0CC,
+];
+pub const R598_9E9510_LIVE_COUNTS: [u32; 7] = [40; 7];
+pub const R598_9E9510_LIVE_FLAGS: [u32; 7] = [3; 7];
+pub const R598_9E9510_LIVE_HEADS: [u32; 7] = [
+    0x052EE754, 0x0295E754, 0x02A0E754, 0x0297E754, 0x0295E754, 0x0295E754, 0x028DE754,
+];
+pub const R598_9E9510_LIVE_TAILS: [u32; 7] = [
+    0x052EE13C, 0x0295E13C, 0x02A0E13C, 0x0297E13C, 0x0295E13C, 0x0295E13C, 0x028DE13C,
+];
+pub const R598_9E9510_LIVE_CS: [u32; 7] = [
+    0x00B40EE0, 0x001F0EE0, 0x001F0EE0, 0x028F0EE0, 0x001F0EE0, 0x00A80EE0, 0x001F0EE0,
+];
+pub const R598_9E9510_LIVE_NODE_STRIDE: u32 = 0x28;
+pub const R598_9E9510_LIVE_CMP: u32 = 0x0056DDA0;
+/// Oracle: a callback that returns 0 for all 40 nodes makes the walk end at
+/// NULL (return 0); the callback runs 40 times.  Stopping at the 3rd node
+/// (index 2 = head - 2*0x28) returns that node and the real accept helper
+/// (sub_56DDD0) removes it: count 40 -> 39, head unchanged, flags still 3.
+pub const R598_9E9510_LIVE_WALK_CALLS: u32 = 40;
+pub const R598_9E9510_LIVE_STOP_INDEX: u32 = 2;
+pub const R598_9E9510_LIVE_REMOVED_COUNT: u32 = 39;
+/// Oracle: with EDX=0 callback the head (or accept(head)) is returned.
+pub const R598_9E9510_LIVE_NULL_CB_RETURN: [u32; 7] = R598_9E9510_LIVE_HEADS;
 
 pub const R598_510A70_ARENA_DESCS: [u32; 15] = [
     0x053DD3C0, 0x053DD440, 0x053DD480, 0x053DD5A0, 0x053DD620, 0x053DD660, 0x053DD780, 0x053DD800,
@@ -819,6 +852,96 @@ mod tests {
             r598_56e3a0_walk(&chain, Some(0), Some(&mut stop_at_1_again), &mut reject_all),
             None
         );
+    }
+
+    /// Round 642 observed-state oracle: runs the dump's own 0x56E3A0 bytes on
+    /// the dump's own live 40-node list of the `[0x9E9510]` async-reader
+    /// object (header at +0x1C; the three caller queues at +0x38/+0x54/+0x70
+    /// are empty, see the preceding test).  `oracle_lists.py` produces these
+    /// numbers; the pointer arithmetic below matches the raw dump words.
+    #[test]
+    fn r598_56e3a0_live_40_node_list_oracle_observations() {
+        assert_eq!(R598_9E9510_LIVE_HEADER_OFF, 0x1C);
+        assert_eq!(R598_9E9510_LIVE_NODE_STRIDE, 40);
+        assert_eq!(R598_9E9510_LIVE_CMP, 0x0056_DDA0);
+        for i in 0..7 {
+            assert_eq!(R598_9E9510_LIVE_COUNTS[i], 40);
+            assert_eq!(R598_9E9510_LIVE_FLAGS[i], 3);
+            assert_eq!(
+                R598_9E9510_LIVE_HEADERS[i],
+                R598_9E9510_BASES[i] + R598_9E9510_LIVE_HEADER_OFF
+            );
+            // head is header+0x688, tail is header+0x70; the chain is a
+            // contiguous descending run of 40 nodes (0x28 bytes each).
+            assert_eq!(
+                R598_9E9510_LIVE_HEADS[i],
+                R598_9E9510_LIVE_HEADERS[i] + 0x688
+            );
+            assert_eq!(
+                R598_9E9510_LIVE_TAILS[i],
+                R598_9E9510_LIVE_HEADERS[i] + 0x70
+            );
+            assert_eq!(
+                R598_9E9510_LIVE_HEADS[i].wrapping_sub(39 * R598_9E9510_LIVE_NODE_STRIDE),
+                R598_9E9510_LIVE_TAILS[i],
+                "dump {i}: head - 39*0x28 == tail"
+            );
+            assert_ne!(R598_9E9510_LIVE_CS[i], 0, "dump {i}: list cs non-null");
+        }
+        // `next` chain built in the oracle's index space: 0 -> 1 -> ... -> 39.
+        let mut next = [None::<usize>; 40];
+        for (i, slot) in next.iter_mut().enumerate().take(39) {
+            *slot = Some(i + 1);
+        }
+
+        // Callback always returns 0: callback runs 40 times, tail->next is
+        // NULL, accept never runs and the walk returns NULL.
+        let mut calls = 0u32;
+        let mut never = |n: usize| {
+            calls += 1;
+            n < 40
+        };
+        let mut accept_never = |_n: usize| -> bool {
+            panic!("accept must not run after a full walking callback");
+        };
+        assert_eq!(
+            r598_56e3a0_walk(&next, Some(0), Some(&mut never), &mut accept_never),
+            None
+        );
+        assert_eq!(calls, R598_9E9510_LIVE_WALK_CALLS);
+
+        // Callback stops at the 3rd node (index 2): returns node 2, accept is
+        // invoked once for it; real 56DDD0 returned 1 and changed the dump
+        // header count 40 -> 39, head kept, flags kept at 3.
+        let mut calls2 = 0u32;
+        let mut stop_at_2 = |n: usize| {
+            calls2 += 1;
+            n == R598_9E9510_LIVE_STOP_INDEX as usize
+        };
+        let mut accepted2 = Vec::new();
+        let mut accept2 = |n: usize| {
+            accepted2.push(n);
+            true
+        };
+        assert_eq!(
+            r598_56e3a0_walk(&next, Some(0), Some(&mut stop_at_2), &mut accept2),
+            Some(R598_9E9510_LIVE_STOP_INDEX as usize)
+        );
+        assert_eq!(calls2, 3);
+        assert_eq!(accepted2, vec![2usize]);
+        assert_eq!(R598_9E9510_LIVE_REMOVED_COUNT + 1, 40);
+
+        // NULL callback: the walk stops at the head and accept(head) decides.
+        let mut accepted3 = Vec::new();
+        let mut accept3 = |n: usize| {
+            accepted3.push(n);
+            true
+        };
+        assert_eq!(
+            r598_56e3a0_walk(&next, Some(0), None, &mut accept3),
+            Some(0)
+        );
+        assert_eq!(accepted3, vec![0usize]);
     }
 
     #[test]

@@ -1049,6 +1049,19 @@ fn road_visible_window_enabled(value: Option<&str>, hills_verified: bool) -> boo
     }
 }
 
+/// Round 659: on HILLS the original FRD raw-147 road mesh replaces the rebuilt
+/// procedural ZR01 ribbon (`retail_road::build`). Rollback:
+/// `NFS4_ROAD_FRD_GEOM=0` (also accepted as `false`).
+fn hills_frd_road_geom_enabled(vroad: &[nfs4_assets::frd::VRoad]) -> bool {
+    if std::env::var("NFS4_ROAD_FRD_GEOM")
+        .map(|v| v == "0" || v.eq_ignore_ascii_case("false"))
+        .unwrap_or(false)
+    {
+        return false;
+    }
+    crate::retail_road::is_hills_pairfinal_vroad(vroad)
+}
+
 pub struct Engine {
     pub thrash: ThrashDriver,
     pub camera: Camera,
@@ -7291,7 +7304,7 @@ impl Engine {
         let road_window_enabled = road_visible_window_enabled(
             road_window_value.as_deref(),
             crate::retail_road::is_hills_pairfinal_vroad(&assets.vroad),
-        );
+        ) && !hills_frd_road_geom_enabled(&assets.vroad);
         if road_window_enabled {
             if let Some((batch_no, vertex_base, full_tris)) = self
                 .scene
@@ -13254,6 +13267,9 @@ fn add_road_surface(
     _roof: &[glam::Vec3],
     shading: &[([f32; 3], u32)],
 ) {
+    if hills_frd_road_geom_enabled(vroad) {
+        return;
+    }
     let mut road = retail_road::build(vroad);
     // Round 318: ZR01 vertex colours are the FRD chunk-4 raw147 polygon
     // block.shading values (journal clean 633/633 exact, <=1.5 mm).

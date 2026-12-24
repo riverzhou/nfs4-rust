@@ -15,7 +15,7 @@
 //! | 5283A0 | verified | R649 7-dump dump-code oracle: volumes/positions/direction/voice post-scale; live gates still 0 |
 //! | 41A950 | verified | 5 dumps: 5CCED4 equals formula(phase,word), incl. halved variants |
 //! | 43BF60 | verified | R642 dump-code oracle: (17,0,0) writes anchor +0x170=17/+0x16C=2/+0x184..; dialog anchor null -> 43DB90(0,17) |
-//! | 4EF730 | partial | 9 live FCEs store 0x10D1..0x10D8 at +7992; 4EF920 TGA path shares +7992 |
+//! | 4EF730 | verified | R649 7-dump dump-code oracle: 6 scenarios (alloc/4EEC50/4EDBF0/4EDC50/slot); live +7992 handles still 4EF920-shared |
 //!
 //! None of these pure functions is wired into engine behaviour.
 
@@ -1818,6 +1818,164 @@ pub fn r601x_4ef440_halve_quality(widths: &[i32], mut quality: i32, budget: i32)
     quality
 }
 
+// Round649 a0: sub_4EF730 dump-code observed-state oracle (7 dumps).
+pub const R601X_649_4EF730_ORACLE_ALLOCS: [[u32; 6]; 7] = [
+    [
+        0x00000808, 0x00000808, 0x00000808, 0x00000808, 0x00000208, 0x00008008,
+    ],
+    [
+        0x00000808, 0x00000808, 0x00000808, 0x00000808, 0x00000208, 0x00008008,
+    ],
+    [
+        0x00000808, 0x00000808, 0x00000808, 0x00000808, 0x00000208, 0x00008008,
+    ],
+    [
+        0x00000808, 0x00000808, 0x00000808, 0x00000808, 0x00000208, 0x00008008,
+    ],
+    [
+        0x00000808, 0x00000808, 0x00000808, 0x00000808, 0x00000208, 0x00008008,
+    ],
+    [
+        0x00000808, 0x00000808, 0x00000808, 0x00000808, 0x00000208, 0x00008008,
+    ],
+    [
+        0x00000808, 0x00000808, 0x00000808, 0x00000808, 0x00000208, 0x00008008,
+    ],
+];
+pub const R601X_649_4EF730_ORACLE_NBUILDS: [[u32; 6]; 7] = [
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+];
+pub const R601X_649_4EF730_ORACLE_QUALITY: [[u32; 6]; 7] = [
+    [
+        0x00000020, 0x00000020, 0x00000020, 0x00000020, 0x00000010, 0x00000080,
+    ],
+    [
+        0x00000020, 0x00000020, 0x00000020, 0x00000020, 0x00000010, 0x00000080,
+    ],
+    [
+        0x00000020, 0x00000020, 0x00000020, 0x00000020, 0x00000010, 0x00000080,
+    ],
+    [
+        0x00000020, 0x00000020, 0x00000020, 0x00000020, 0x00000010, 0x00000080,
+    ],
+    [
+        0x00000020, 0x00000020, 0x00000020, 0x00000020, 0x00000010, 0x00000080,
+    ],
+    [
+        0x00000020, 0x00000020, 0x00000020, 0x00000020, 0x00000010, 0x00000080,
+    ],
+    [
+        0x00000020, 0x00000020, 0x00000020, 0x00000020, 0x00000010, 0x00000080,
+    ],
+];
+pub const R601X_649_4EF730_ORACLE_NTEX: [[u32; 6]; 7] = [
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+];
+pub const R601X_649_4EF730_ORACLE_NUP: [[u32; 6]; 7] = [
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+    [1, 1, 3, 1, 0x00000041, 2],
+];
+pub const R601X_649_4EF730_ORACLE_NFREE: [[u32; 6]; 7] = [
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+];
+pub const R601X_649_4EF730_ORACLE_PIXEL_MULTI: [[u32; 3]; 7] = [
+    [8, 0x00004010, 0x00008018],
+    [8, 0x00004010, 0x00008018],
+    [8, 0x00004010, 0x00008018],
+    [8, 0x00004010, 0x00008018],
+    [8, 0x00004010, 0x00008018],
+    [8, 0x00004010, 0x00008018],
+    [8, 0x00004010, 0x00008018],
+];
+pub const R601X_649_4EF730_ORACLE_PIXEL_SKIP: [[u32; 1]; 7] = [
+    [0x00000018],
+    [0x00000018],
+    [0x00000018],
+    [0x00000018],
+    [0x00000018],
+    [0x00000018],
+    [0x00000018],
+];
+pub const R601X_649_4EF730_ORACLE_PAL_POINTED: [[u32; 4]; 7] = [
+    [0x0D090501, 0x7F49027F, 0x7FC20B86, 0x7F46BE1E],
+    [0x0D090501, 0x7F49027F, 0x7FC20B86, 0x7F46BE1E],
+    [0x0D090501, 0x7F49027F, 0x7FC20B86, 0x7F46BE1E],
+    [0x0D090501, 0x7F49027F, 0x7FC20B86, 0x7F46BE1E],
+    [0x0D090501, 0x7F49027F, 0x7FC20B86, 0x7F46BE1E],
+    [0x0D090501, 0, 0, 0],
+    [0x0D090501, 0x7F49027F, 0x7FC20B86, 0x7F46BE1E],
+];
+pub const R601X_649_4EF730_ORACLE_LIVE_SLOT0: [u32; 7] = [
+    0x31002000, 0x31002000, 0x31002000, 0x31002000, 0x31002000, 0x31002000, 0x31002000,
+];
+pub const R601X_649_4EF730_ORACLE_MULTI_SLOTS: [[u32; 3]; 7] = [
+    [0x31002000, 0x31002001, 0x31002002],
+    [0x31002000, 0x31002001, 0x31002002],
+    [0x31002000, 0x31002001, 0x31002002],
+    [0x31002000, 0x31002001, 0x31002002],
+    [0x31002000, 0x31002001, 0x31002002],
+    [0x31002000, 0x31002001, 0x31002002],
+    [0x31002000, 0x31002001, 0x31002002],
+];
+pub const R601X_649_4EF730_ORACLE_SKIP_SLOTS: [[u32; 3]; 7] = [
+    [0, 0, 0x31002000],
+    [0, 0, 0x31002000],
+    [0, 0, 0x31002000],
+    [0, 0, 0x31002000],
+    [0, 0, 0x31002000],
+    [0, 0, 0x31002000],
+    [0, 0, 0x31002000],
+];
+pub const R601X_649_4EF730_ORACLE_Q256_SLOTS: [[u32; 2]; 7] = [
+    [0x31008000, 0x31008001],
+    [0x31008000, 0x31008001],
+    [0x31008000, 0x31008001],
+    [0x31008000, 0x31008001],
+    [0x31008000, 0x31008001],
+    [0x31008000, 0x31008001],
+    [0x31008000, 0x31008001],
+];
+pub const R601X_649_4EF730_ORACLE_65FIRST: [[u32; 4]; 7] = [
+    [0x31001000, 0x31001001, 0x31001002, 0x31001003],
+    [0x31001000, 0x31001001, 0x31001002, 0x31001003],
+    [0x31001000, 0x31001001, 0x31001002, 0x31001003],
+    [0x31001000, 0x31001001, 0x31001002, 0x31001003],
+    [0x31001000, 0x31001001, 0x31001002, 0x31001003],
+    [0x31001000, 0x31001001, 0x31001002, 0x31001003],
+    [0x31001000, 0x31001001, 0x31001002, 0x31001003],
+];
+pub const R601X_649_4EF730_ORACLE_65LAST: [u32; 7] = [
+    0x31001040, 0x31001040, 0x31001040, 0x31001040, 0x31001040, 0x31001040, 0x31001040,
+];
+pub const R601X_649_4EF730_ORACLE_PAL_BYTES: u32 = 0x0D090501;
+pub const R601X_649_4EF730_ORACLE_65STRIDE: u32 = 0x808;
+
+pub const R601X_649_4EF730_ORACLE_LIVE_NARTS: [u32; 7] = [1, 1, 1, 1, 1, 0, 1];
+pub const R601X_649_4EF730_ORACLE_BUDGET: [u32; 7] = [0x20000; 7];
+
 // ---- dump-aggregate constants (collect_observations_x.py) ----------------
 
 pub const R601X_417DC0_FLAGS_NONZERO: usize = 0;
@@ -3032,6 +3190,107 @@ mod tests {
                 voice.to_bits(),
                 R601X_649_5283A0_ORACLE_VOICE_AFTER_BITS[di][1]
             );
+        }
+    }
+
+    #[test]
+    fn r649_a0_4ef730_observed_state_oracle_all_seven_dumps() {
+        // Round649 a0: each dump's own 0x004EF730 + real 0x004EF440 /
+        // 0x004EEBA0 run on its own memory.  Scripted callees record args:
+        //   0x545990 alloc(size) -> 0x10090000
+        //   0x4EEC50(buf, pixels, height@ecx, width@ebx, 0, 0, q, ...)
+        //   0x4EDBF0(q, q) -> scripted handle 0x31000000 + (q<<8) + seq
+        //   0x4EDC50(handle, buf+8, q, q), 0x545B30(buf)
+        // Scenario order: live 32x16, palette 32x16, 3x256x16, zero-dim skip,
+        // 65 pages (halve), a4=256 two pages (halve).
+        let widths: [&[i32]; 6] = [
+            &[32],
+            &[32],
+            &[256, 256, 256],
+            &[0, 32, 32],
+            &[32; 65],
+            &[256, 256],
+        ];
+        let qin: [i32; 6] = [32, 32, 32, 32, 32, 256];
+        let expected_q: [u32; 6] = [32, 32, 32, 32, 16, 128];
+        let expected_alloc: [u32; 6] = [2056, 2056, 2056, 2056, 520, 32776];
+        let expected_builds: [u32; 6] = [1, 1, 3, 1, 65, 2];
+        for di in 0..7 {
+            assert_eq!(
+                R601X_649_4EF730_ORACLE_LIVE_NARTS[di],
+                if di == 5 { 0 } else { 1 }
+            );
+            assert_eq!(R601X_649_4EF730_ORACLE_BUDGET[di], 0x0002_0000);
+            for s in 0..6 {
+                let q = r601x_4ef440_halve_quality(widths[s], qin[s], 0x2_0000);
+                assert_eq!(q as u32, expected_q[s], "di {di} sc {s}");
+                assert_eq!(q as u32, R601X_649_4EF730_ORACLE_QUALITY[di][s]);
+                assert_eq!(
+                    (2 * q * q + 8) as u32,
+                    R601X_649_4EF730_ORACLE_ALLOCS[di][s],
+                    "alloc di {di} sc {s}"
+                );
+                assert_eq!(R601X_649_4EF730_ORACLE_ALLOCS[di][s], expected_alloc[s]);
+                assert_eq!(R601X_649_4EF730_ORACLE_NBUILDS[di][s], expected_builds[s]);
+                assert_eq!(R601X_649_4EF730_ORACLE_NTEX[di][s], expected_builds[s]);
+                assert_eq!(R601X_649_4EF730_ORACLE_NUP[di][s], expected_builds[s]);
+                assert_eq!(R601X_649_4EF730_ORACLE_NFREE[di][s], 1);
+            }
+            // multi3: three 256x16 records; stride 4098 dwords; pixels at +8.
+            let stride = r601x_4ef730_art_stride_dwords(256, 16);
+            assert_eq!(stride, 4098);
+            for k in 0..3 {
+                assert_eq!(
+                    R601X_649_4EF730_ORACLE_PIXEL_MULTI[di][k],
+                    8 + (k as u32) * (stride as u32) * 4
+                );
+            }
+            // zero-dim skip: (0,16) and (32,0) each consume 2 dwords; the
+            // surviving record's pixels start at 8 + (2+2)*4 = 24.
+            assert_eq!(r601x_4ef730_art_stride_dwords(0, 16), 2);
+            assert_eq!(r601x_4ef730_art_stride_dwords(32, 0), 2);
+            assert_eq!(R601X_649_4EF730_ORACLE_PIXEL_SKIP[di][0], 24);
+            // handle slot addresses (a1 + 7992 + 4*i).
+            assert_eq!(r601x_4ef730_handle_slot(0), 7992);
+            assert_eq!(r601x_4ef730_handle_slot(1), 7996);
+            assert_eq!(r601x_4ef730_handle_slot(2), 8000);
+            assert_eq!(R601X_649_4EF730_ORACLE_LIVE_SLOT0[di], 0x31002000);
+            assert_eq!(
+                R601X_649_4EF730_ORACLE_MULTI_SLOTS[di],
+                [0x31002000, 0x31002001, 0x31002002]
+            );
+            assert_eq!(R601X_649_4EF730_ORACLE_SKIP_SLOTS[di], [0, 0, 0x31002000]);
+            assert_eq!(
+                R601X_649_4EF730_ORACLE_Q256_SLOTS[di],
+                [0x31008000, 0x31008001]
+            );
+            assert_eq!(
+                R601X_649_4EF730_ORACLE_65FIRST[di],
+                [0x31001000, 0x31001001, 0x31001002, 0x31001003]
+            );
+            assert_eq!(R601X_649_4EF730_ORACLE_65LAST[di], 0x31001040);
+            assert_eq!(
+                R601X_649_4EF730_ORACLE_65STRIDE,
+                r601x_4ef730_art_stride_dwords(32, 16) as u32 * 4
+            );
+            // palette path: v16 = bytes at pal[0], pal[4], pal[8], pal[12];
+            // v17..v19 = fce[4*idx+2148], [2212], [2276] with idx = 2.
+            assert_eq!(
+                R601X_649_4EF730_ORACLE_PAL_POINTED[di][0],
+                R601X_649_4EF730_ORACLE_PAL_BYTES
+            );
+            if di == 5 {
+                // dialog: zero scratch FCE -> the three fce dwords are 0.
+                assert_eq!(
+                    R601X_649_4EF730_ORACLE_PAL_POINTED[di],
+                    [0x0D090501, 0, 0, 0]
+                );
+            } else {
+                assert_eq!(
+                    R601X_649_4EF730_ORACLE_PAL_POINTED[di],
+                    [0x0D090501, 0x7F49027F, 0x7FC20B86, 0x7F46BE1E]
+                );
+            }
         }
     }
 }

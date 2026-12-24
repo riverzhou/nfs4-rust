@@ -98,18 +98,15 @@ class RacerHandlingRound664Tests(unittest.TestCase):
         g = json.loads(GSTATE.read_text(encoding="utf-8"))["instances"]["racers"]
         self.assertEqual([r["local_planar_speed_signed"] for r in g], [0.0] * 8)
 
-    def test_gap_shape_and_counts_after_round664(self):
+    def test_gap_shape_and_counts_after_round665(self):
         syms = yaml.safe_load(YAML.read_text(encoding="utf-8"))
         layout = syms["layouts"]["Racer"]
         covered, gaps = coverage(layout)
-        self.assertEqual(len(layout["fields"]), 276)
-        self.assertEqual(covered, 1472)
-        self.assertEqual((0x494, 0x498), gaps[17])
-        self.assertEqual((0x4B4, 0x4B8), gaps[18])
-        self.assertEqual((0x4D4, 0x4D8), gaps[19])
-        self.assertEqual((0x4DC, 0x4E0), gaps[20])
-        self.assertEqual((0x4E4, 0x4F4), gaps[21])
-        self.assertEqual((0x4F8, 0x518), gaps[22])
+        self.assertEqual(len(layout["fields"]), 287)
+        self.assertEqual(covered, 1516)
+        self.assertEqual((0x4F0, 0x4F4), gaps[17])
+        self.assertEqual((0x4F8, 0x500), gaps[18])
+        self.assertEqual((0x504, 0x50C), gaps[19])
         total_covered = 0
         total_fields = 0
         total_gaps = 0
@@ -118,10 +115,9 @@ class RacerHandlingRound664Tests(unittest.TestCase):
             total_covered += cov
             total_fields += len(lay["fields"])
             total_gaps += len(gs)
-        self.assertEqual(total_fields, 412)
-        self.assertEqual(total_covered, 2177)
-        self.assertEqual(total_gaps, 48)
-
+        self.assertEqual(total_fields, 426)
+        self.assertEqual(total_covered, 2224)
+        self.assertEqual(total_gaps, 42)
 
 if __name__ == "__main__":
     unittest.main()

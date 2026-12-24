@@ -1,5 +1,8 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round665 合并计数（lead；fogpad + handling2）：全 layout fields 426、covered 2224、unknown 1284、gaps 42**（两块下面的 415/2180/1328/45 与 423/2221/1287/45 都是各自相对 Round664 的单独增量；合并后以本行为准）。
+
+
 > **Round 665 更新（2026-12-25）**：`FogRegion:0x003..0x004` / `0x007..0x008` /
 > `0x00B..0x00C` 三个 1 B gap 已静态证明是 **4B 对齐 padding**（不是语义字段），
 > 从 UNKNOWN/gap 台账移除。证据：整个 exe 对 `0x7C85F8..0x7C8A5B`
@@ -20,6 +23,61 @@
 > 新台账 `build/recon/round665/s1_gap_ledger_after_round665.json`，证据
 > `build/recon/round665/s1_fogpad_evidence.json`，完整报告
 > `build/recon/round665/s1_fogpad_REPORT.md`。
+
+> **Round 665 更新（2026-12-25）**：续做 `Racer:0x46C..0x518` 余下 64 B，闭合
+> **11 个字段 / 44 B**（全部 `inferred`，无新增 `verified`）。6 份已初始化
+> dump（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2/pause）的 48 个
+> racer 全量对照；未新采集，未改 Rust，未跑 cargo。
+> - **纠正 Round664 的 slot 7 判断**：`sub_4FCAD0:424-514` 的 per-gear 循环按
+>   `m < spec.gear_count` 执行，而 gear_count 实测为 7 或 8（**33/48 个 racer 为 8**：
+>   pairfinal racers1/2/4/5/7 等）；三行数组的 slot 7（0x494/0x4B4/0x4D4）在
+>   gear_count=8 的 racer 上确实被同一个循环写入，且三条公式 **369/369** 全匹配
+>   （Round664 evidence 的 369 已经包含这些 m=7 条目，只是当时没有给它们命名）。
+>   15 个 gear_count=7 的 racer 该槽保持 0。新增
+>   `gear_rpm_ratio_7`/`gear_speed_per_rpm_7`/`gear_torque_scale_7`。
+> - **`blend_surface_grip_flag` @0x4DC（u32）**：`sub_4FCAD0:35-45` 写 0/1；
+>   `sub_4FF6B0:38-39` 读到非零时把该车轮的 surface grip 改成 `(grip+1)*0.5`
+>   （`flt_59BC00`）。对应 OpenNFS `CalculateRoadGrip` 的 `blendSurfaceGrip` 分支。
+>   48/48 值为 0，谓词在现有快照里未触发。
+> - **`wheelspin` @0x4E4（i32）**：`sub_4FFA20:494/611` 两个分支置 1（最高档
+>   超速、rpm 差/反向运动）；`sub_4FFA20:190/292/543/731`、`sub_40E340:18` 等清零；
+>   `sub_500AD0:62/314`、`sub_502600:8`、`sub_5283A0:41` 读。对应 OpenNFS
+>   `PowertrainState.wheelspin`。48/48 值为 0。
+> - **`engine_braking_state` @0x4E8（i32）**：与 wheelspin 成对清零
+>   （`sub_4FFA20:188/293/730`、`sub_4448D0:138` 等）；`sub_50BBB0:27` 把它当整数
+>   乘 0.1 混入 slip/粒子强度。名称来自 OpenNFS `PowertrainState.engineBrakingState`。
+>   48/48 值为 0。
+> - **`slip_counter` @0x4EC（i32）**：`sub_5008C0:14-16` 前轮（`a2+40!=0`）`++`、
+>   后轮 `+=2`，正是 OpenNFS `TireState.slipCounter += front?1:2`；`sub_501860:240`
+>   在四轮循环前清零，`sub_40E340:25` `|=2`；`sub_50BBB0:45` 查 bit0、
+>   `sub_50BDD0:91` 查 bit1 来抑制同一轴重复累加。48/48 值为 0。
+> - **`slip_ratio` @0x500（f32）**：`sub_5017B0:5-8` 在 `|forward| > 5.0`
+>   （`flt_59BD68`，dump 读出 5.0）时写 `local_velocity_right/local_velocity_forward`，
+>   否则 0；`sub_4FDBF0:37`、`sub_4FE130:38`、`sub_4FFA20:353`、`sub_5014E0:73`、
+>   `sub_500AD0:258` 读。对应 OpenNFS `slipRatio`。48/48 值为 0（其中 26/48
+>   的 forward>5，说明 writer 晚于当前快照的 velocity 写入；racer0 预测 0，6/6 匹配）。
+> - **`load_transfer` @0x50C（f32）**：`sub_501860:255-259` 写
+>   `racer[0x430]*spec[0x20C] - flt_82861C*0.1`（`0.43` / 重力前向分量×0.1）；
+>   `sub_502600:4-18` 按符号和 wheelspin 阻尼，`sub_501860:230-236` 从前轮力
+>   减去、后轮力加上。对应 OpenNFS `loadTransfer`。**6/6 racer0 数值匹配**（各 dump
+>   用自己的 `flt_82861C`）；其余 42 个 racer 为 0，因为该快照只步进了 racer0。
+> - **`front_slip` @0x510 / `rear_slip` @0x514（f32）**：`sub_5008C0:18-20` 按
+>   前/后轮取用并 `:192-199` 写回，`sub_500F20:482/516` 也写回；
+>   `sub_501860:253-254` 乘 `(2.0 - racer+0x158)`；`sub_40E610`/`sub_40EE90`/
+>   `sub_40F570`/`sub_417BC0`/`sub_417DC0` 在特殊路径复位或置 10.0。对应 OpenNFS
+>   `TireState.frontSlip/rearSlip`。48/48 值为 0。
+> - 余下 **20 B / 3 gap**：`0x4F0..0x4F4`（仅 `sub_4448D0:140` 清零）、
+>   `0x4F8..0x500`（仅 `sub_4448D0:142-143` 清零）、`0x504..0x50C`
+>   （`sub_4448D0:145-146/193-194` 的清零；byte+u32）。在既有反编译里都找不到
+>   reader 或非零 writer，也没有数组下标别名，下一步需要 watchpoint / 新采集。
+>
+> 计数：Racer fields 276→**287**，covered 1472→**1516**/2772
+> （53.10%→**54.69%**），unknown 1300→**1256**，gaps 38→**35**；全 layout
+> fields 412→**423**、covered 2177→**2221**、unknown 1331→**1287**、
+> gaps 48→**45**；实例级 unknown 10552→**10200** B。台账
+> `build/recon/round665/s1_handling2_gap_ledger_after_round665.json`，证据
+> `build/recon/round665/s1_handling2_evidence.json`，完整报告
+> `build/recon/round665/s1_handling2_REPORT.md`。
 
 > **Round 664 更新（2026-12-25）**：对 `Racer:0x46C..0x518` 的 172 B 做 handling-spec
 > 静态字段级映射，闭合 **30 个字段 / 108 B**（`inferred` 28 个、`verified` 2 个），

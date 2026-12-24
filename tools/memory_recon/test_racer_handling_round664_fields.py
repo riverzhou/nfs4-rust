@@ -102,8 +102,8 @@ class RacerHandlingRound664Tests(unittest.TestCase):
         syms = yaml.safe_load(YAML.read_text(encoding="utf-8"))
         layout = syms["layouts"]["Racer"]
         covered, gaps = coverage(layout)
-        self.assertEqual(len(layout["fields"]), 287)
-        self.assertEqual(covered, 1516)
+        self.assertEqual(len(layout["fields"]), 341)
+        self.assertEqual(covered, 1764)
         self.assertEqual((0x4F0, 0x4F4), gaps[17])
         self.assertEqual((0x4F8, 0x500), gaps[18])
         self.assertEqual((0x504, 0x50C), gaps[19])
@@ -115,9 +115,9 @@ class RacerHandlingRound664Tests(unittest.TestCase):
             total_covered += cov
             total_fields += len(lay["fields"])
             total_gaps += len(gs)
-        self.assertEqual(total_fields, 426)
-        self.assertEqual(total_covered, 2224)
-        self.assertEqual(total_gaps, 42)
+        self.assertEqual(total_fields, 480)
+        self.assertEqual(total_covered, 2472)
+        self.assertEqual(total_gaps, 44)
 
 if __name__ == "__main__":
     unittest.main()

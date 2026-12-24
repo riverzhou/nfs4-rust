@@ -1,5 +1,7 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round666 合并计数（s1-gap666）：全 layout fields 480、covered 2472、unknown 1036、gaps 44**（Racer 341 fields / covered 1764 / unknown 1008 / gaps 37；其它 layout 不变）。
+
 > **Round665 合并计数（lead；fogpad + handling2）：全 layout fields 426、covered 2224、unknown 1284、gaps 42**（两块下面的 415/2180/1328/45 与 423/2221/1287/45 都是各自相对 Round664 的单独增量；合并后以本行为准）。
 
 
@@ -2234,3 +2236,71 @@ gaps 48→**45**；实例级 unknown 10552→**10200** B。两份 golden 的 8 �
 `build/recon/round665/s1_handling2_gap_ledger_after_round665.json`、
 `build/recon/round665/s1_handling2_REPORT.md`。新增回归
 `tools/memory_recon/test_racer_handling_round665_fields.py`。
+
+## 阶段 1：Racer sound-event queue + wheel-particle latch（Round 666）
+
+Round 666 在 `Racer:0x82C..0xA18`（492 B）里静态闭合 **54 字段 / 248 B**（全部
+`inferred`）：sound-event FIFO（`0x83C..0x900`，196 B）与 wheel-particle 快照点
+（`0x9CC..0xA00`，52 B）。只读既有 5 份 full dump（pairfinal/gstatecheck/
+gstatecheck2/inputlive/inputlive2，40 个 racer）、两份 golden、Hex-Rays 反编译与
+全 exe 反汇编；未新采集、未跑 cargo、未改 `nfs4-align`。
+
+### sound-event FIFO（0x83C..0x900，196 B）
+
+- **`sound_event_count` @0x83C（u32）**：`sub_448540:8-49` 只在 count<8 时追加、
+  随后 `++count`；`sub_427810:63` 与 `sub_428C40:46` 按 count 遍历；`sub_4448D0:200`
+  与 `sub_44DDD0:8` 只把 count 清 0（不清 records）。
+- **8×24 B records `sound_event_0..7_*` @0x840..0x900**：`sub_448540:38-49` 的 6 个
+  dword 依次是 `a2,a4,a3,a5,int(clamp(a6,0,10)*65536),a7`，与字段
+  `action,id,group,variant,volume_q16,aux` 逐字节对应：
+  - `action`（+0）= writer arg a2；`sub_427810:83` 在 action∈{3,5} 且 id>=0 时走
+    `sub_42CDF0` 停声，否则 `sub_42CB70` 刷新。caller 传 1 one-shot、2/4 前/后轮
+    声开始、3/5 停止（`sub_44B0F0:18-65` 等 25 个 decompiled callsite 全为 0 的 a7）。
+  - `id`（+4）= writer arg a4；`sub_427810:63-82` 在 v11!=0 时 8→9、10→11，再把
+    eax=id 传给 `sub_42CB70`（39 槽音频表 `dword_5CF1F4`）或 `sub_42CDF0`；caller 传
+    8/10（前/后轮面声）、-1（按 group+variant 动态查找）、12/13/20/21/22。
+  - `group`（+8）= writer arg a3（5/6），`variant`（+0xC）= writer arg a5；readers
+    分别装入 edx/ebx 作 `sub_42CB70` 的 a2/a4（反汇编 0x427ae8/0x427ad3、0x428f98/
+    0x428f80）与 `sub_42DEC0` 实参；`sub_42CA90(group,variant)` 选 40..47 号声库，
+    `sub_42C6F0` 按 (group,variant) 选动态 id（如 (5,13)→48、(5,12)→49..51）。
+  - `volume_q16`（+0x10）= clamp(a6,0,10)（`flt_593115`=10.0f）后乘 65536.0
+    （`flt_593119`，Round598 7/7 读出）取 int，写入 `sub_448540:48`；readers 装入
+    ecx 作 `sub_42CB70` 的 a3，`sub_42C5E0` 以 `127*q16/655360` 得 0..127 音量。
+  - `aux`（+0x14）= writer arg a7，25 个 decompiled callsite 全传 0；grep `2132`
+    仅命中 writer，无 reader 引用，保留为只占位辅助字（值语义未命名）。
+- **数值（纠正 Round663 audit 的“记录槽全 0”）**：5 dumps×8 racer 的 count 全 0
+  （40/40），但 pairfinal/inputlive/inputlive2 的 racer0 slot0 保留 stale
+  `[5,10,6,0,0,0]`，逐项等于 `sub_44B0F0:65` 的调用
+  `sub_448540(a1,5,6,10,0,0.0,0)`；其余 317 槽为 0。count=0 而槽内旧值保留与
+  “clear 只写 count”一致，说明不能仅凭 count==0 否证记录语义。
+
+### wheel-particle latch（0x9CC..0xA00，52 B）
+
+- **`wheel_particle_state` @0x9CC（u8x4，每轮 1 B，0/1/2）**：`sub_44AEA0:26/41/48`
+  读写；caller `sub_44B820:17/24` 在槽的 `dword_5BFE10` surface 表项为 1 或 2 时
+  传 a3=1/2；`sub_44ADA0:12` 把非零当 active 并在 :22 清 0；`sub_4448D0:174`、
+  `sub_44BB90:39`、`sub_44DA70:9` 也清 0。40/40 个 racer ×4 轮为 0（160 B，effect 未激活）。
+- **`wheel_particle_point_0..3` @0x9D0..0xA00（各 f32x3，12 B stride）**：
+  `sub_44AEA0:23-25` 读 `wheel_query_N_point`（0x2F0/0x340/0x390/0x3E0），
+  `:37-40` 按 `0x9D0+12*wheel` 写 3 个 dword；`sub_44ADA0` 反汇编 0x44adf0 用
+  `movs` 把该 12 B 搬到栈上，0x44ae72 调 `sub_539A70`（Round608 verified 的
+  particle sprite row update）作粒子位置。**数值**：3 份 dump 的 racer0 wheel2/3
+  latched point 各完全相同（wheel2=(-82.26984405517578, 7.817258834838867,
+  65.09663391113281)，wheel3=(-81.39049530029297, 7.817258358001709,
+  66.31167602539062)），而 live `wheel_query_2/3_point` 与它相差
+  0.099/0.365/0.375 m；其余 154 个 latched point 为 0 → 是快照（latch）而非别名。
+
+### 计数与产物
+
+- `quantify_unknown_gaps.py` 复算：Racer fields 287→**341**，covered 1516→**1764**/
+  2772（54.69%→**63.64%**），unknown 1256→**1008**，gaps 35→**37**
+  （0x82C..0xA18 裂为 0x82C..0x83C 16 B、0x900..0x9CC 204 B、0xA00..0xA18 24 B）；
+  全 layout fields 426→**480**、covered 2224→**2472**、unknown 1284→**1036**、
+  gaps 42→**44**；实例级 unknown 10188→**8204** B。
+- 两份 golden 的 8 个 racer 各按字母序插入 54 个新键（432 值/文件），现有键/
+  字节不变；golden 与 pairfinal、gstatecheck2 原始 dump 的新字段逐值相等。
+- YAML evidence；回归 `tools/memory_recon/test_racer_round666_sound_wheel_fields.py`
+  （3 tests）并更新 round664/665 测试的累计计数；证据/台账/报告见
+  `build/recon/round666/s1_gap666_evidence.json`、
+  `build/recon/round666/s1_gap666_gap_ledger_after_round666.json`、
+  `build/recon/round666/s1_gap666_REPORT.md`。

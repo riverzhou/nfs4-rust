@@ -1380,6 +1380,36 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "four 0x50-byte QueryRoadResult records at racer+0x2E8..0x428 mirror the verified racer+0xF8 context layout: sub_50A3B0 selects v37 = racer+0x2E8/+0x338/+0x388/+0x3D8 (sin/cos of hit) and calls sub_4E2960(..., v37, ...); sub_4E2960 reads a7[16]=+0x40 polygon_indices_ptr, a7[17]=+0x44 polygon_ptr and a7[19]=+0x4C fallback_code, plus surface byte *(a7[17]+8). Writer not located, so confidence inferred from exact QueryRoadResult layout/match to main context. record 3 base 0x3d8, field +0x4c: slot +0x4c i32 is fallback code (a7[19] tested by sub_4E2960; record0 racer0=0)"
+      - name: wheel_particle_state
+        offset: 0x9cc
+        type: u8x4
+        phase: race
+        confidence: inferred
+        evidence: "per-wheel particle/effect state (one u8 per wheel, 4 wheels): sub_44AEA0:41 stores a3 at racer+0x9CC+wheel after a successful wheel_query; caller sub_44B820:17/24 passes 1 or 2 when the slot's dword_5BFE10 surface-table entry is 1 or 2; sub_44AEA0:26 compares old state, sub_44ADA0:12 treats nonzero as active and clears at :22; cleared to 0 by sub_44AEA0:48, sub_4448D0:174, sub_44BB90:39, sub_44DA70:9. 40/40 dump racers x4 wheels are zero (160 bytes; effect inactive), so confidence stays inferred."
+      - name: wheel_particle_point_0
+        offset: 0x9d0
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44AEA0:23-25 reads wheel_query_0_point (racer+0x2F0) and :37-40 copies it to racer+0x9D0+12*wheel; reader sub_44ADA0 (disasm 0x44adf0 movs 3 dwords, 0x44ae72 call sub_539A70) passes this latched 12B as the particle position argument; sub_539A70 is the verified particle sprite row update from Round608. The copy persists after wheel_particle_state returns to 0: pairfinal/inputlive/inputlive2 racer0 wheels 2/3 hold identical latched values (-82.26984405517578, 7.817258834838867, 65.09663391113281) and (-81.39049530029297, 7.817258358001709, 66.31167602539062) while the live wheel_query_2/3_point moves 0.099/0.365/0.375 m away, proving a latch snapshot (not an alias)."
+      - name: wheel_particle_point_1
+        offset: 0x9dc
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44AEA0:23-25 reads wheel_query_1_point (racer+0x340) and :37-40 copies it to racer+0x9DC+12*wheel; reader sub_44ADA0 (disasm 0x44adf0 movs 3 dwords, 0x44ae72 call sub_539A70) passes this latched 12B as the particle position argument; sub_539A70 is the verified particle sprite row update from Round608. The copy persists after wheel_particle_state returns to 0: pairfinal/inputlive/inputlive2 racer0 wheels 2/3 hold identical latched values (-82.26984405517578, 7.817258834838867, 65.09663391113281) and (-81.39049530029297, 7.817258358001709, 66.31167602539062) while the live wheel_query_2/3_point moves 0.099/0.365/0.375 m away, proving a latch snapshot (not an alias)."
+      - name: wheel_particle_point_2
+        offset: 0x9e8
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44AEA0:23-25 reads wheel_query_2_point (racer+0x390) and :37-40 copies it to racer+0x9E8+12*wheel; reader sub_44ADA0 (disasm 0x44adf0 movs 3 dwords, 0x44ae72 call sub_539A70) passes this latched 12B as the particle position argument; sub_539A70 is the verified particle sprite row update from Round608. The copy persists after wheel_particle_state returns to 0: pairfinal/inputlive/inputlive2 racer0 wheels 2/3 hold identical latched values (-82.26984405517578, 7.817258834838867, 65.09663391113281) and (-81.39049530029297, 7.817258358001709, 66.31167602539062) while the live wheel_query_2/3_point moves 0.099/0.365/0.375 m away, proving a latch snapshot (not an alias)."
+      - name: wheel_particle_point_3
+        offset: 0x9f4
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_44AEA0:23-25 reads wheel_query_3_point (racer+0x3E0) and :37-40 copies it to racer+0x9F4+12*wheel; reader sub_44ADA0 (disasm 0x44adf0 movs 3 dwords, 0x44ae72 call sub_539A70) passes this latched 12B as the particle position argument; sub_539A70 is the verified particle sprite row update from Round608. The copy persists after wheel_particle_state returns to 0: pairfinal/inputlive/inputlive2 racer0 wheels 2/3 hold identical latched values (-82.26984405517578, 7.817258834838867, 65.09663391113281) and (-81.39049530029297, 7.817258358001709, 66.31167602539062) while the live wheel_query_2/3_point moves 0.099/0.365/0.375 m away, proving a latch snapshot (not an alias)."
       - name: local_velocity_right
         offset: 0x434
         type: f32
@@ -1744,6 +1774,300 @@ layouts:
         confidence: inferred
         evidence: "sub_52B400 / sub_4D0760: when byte +505 bit2 is set, progress comes from +2040 instead of +540; 0 at the grid"
 
+      - name: sound_event_count
+        offset: 0x83c
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "racer sound-event FIFO count: sub_448540:8-49 appends only while count<8 into stride-24 records at +0x840 then increments; sub_427810:63 and sub_428C40:46 iterate count; sub_4448D0:200 and sub_44DDD0:8 clear it. 40/40 dump racers (5 dumps) have count=0, but pairfinal/inputlive/inputlive2 racer0 retain stale slot0 [5,10,6,0,0,0]."
+      - name: sound_event_0_action
+        offset: 0x840
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x0 (0x840+24*i) = sub_448540 arg a2 (line 38); sub_427810:83 stops the sound (sub_42CDF0) when action is 3 or 5 and the id is >=0, otherwise refreshes it via sub_42CB70; callers pass 1 one-shot, 2/4 start a wheel sound, 3/5 stop it (sub_44B0F0:18-65, sub_44A510:152/217, sub_44B3E0:24, sub_44BB90:23)."
+      - name: sound_event_0_id
+        offset: 0x844
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x4 (0x844+24*i) = sub_448540 arg a4 (line 39); sub_427810:63-82 maps id 8->9 and 10->11 when v11!=0, then dispatches eax=id to sub_42CB70 (sound dispatch, 39-slot table dword_5CF1F4) or sub_42CDF0 stop; callers pass 8/10 for front/rear wheel surface sounds, -1 for dynamic lookup by group+variant, and 12/13/20/21/22 constants."
+      - name: sound_event_0_group
+        offset: 0x848
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x8 (0x848+24*i) = sub_448540 arg a3 (line 40); readers load it into edx for sub_42CB70 a2 (0x427ae8/0x428f98) and sub_42DEC0; sub_42CA90(group,variant) selects sound banks 40..47 and sub_42C6F0 maps (group,variant) to dynamic ids; callers pass 5 or 6."
+      - name: sound_event_0_variant
+        offset: 0x84c
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0xC (0x84C+24*i) = sub_448540 arg a5 (line 41); readers load it into ebx for sub_42CB70 a4 (0x427ad3/0x428f80) and sub_42DEC0; sub_42CA90/sub_42C6F0 select the surface/impact sound by (group,variant); callers pass the wheel surface byte (0xA00..0xA03 via sub_44B0F0) or 12/13/20/21/22."
+      - name: sound_event_0_volume_q16
+        offset: 0x850
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x10 (0x850+24*i) = sub_448540 arg a6: clamp to [0.0,10.0] (flt_593115=10.0f, lines 10-36) then int(a6*65536.0) (flt_593119=65536.0f) stored at line 48; readers load it into ecx for sub_42CB70 a3 (0x427abb/0x428f68); sub_42C5E0 scales it to 0..127 volume as 127*q16/655360."
+      - name: sound_event_0_aux
+        offset: 0x854
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x14 (0x854+24*i) = sub_448540 arg a7 stored at line 49; every decompiled caller passes 0 and no reader references +2132 (grep 2132 only hits the writer); occupancy-only auxiliary word, value semantics unnamed."
+      - name: sound_event_1_action
+        offset: 0x858
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x0 (0x840+24*i) = sub_448540 arg a2 (line 38); sub_427810:83 stops the sound (sub_42CDF0) when action is 3 or 5 and the id is >=0, otherwise refreshes it via sub_42CB70; callers pass 1 one-shot, 2/4 start a wheel sound, 3/5 stop it (sub_44B0F0:18-65, sub_44A510:152/217, sub_44B3E0:24, sub_44BB90:23)."
+      - name: sound_event_1_id
+        offset: 0x85c
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x4 (0x844+24*i) = sub_448540 arg a4 (line 39); sub_427810:63-82 maps id 8->9 and 10->11 when v11!=0, then dispatches eax=id to sub_42CB70 (sound dispatch, 39-slot table dword_5CF1F4) or sub_42CDF0 stop; callers pass 8/10 for front/rear wheel surface sounds, -1 for dynamic lookup by group+variant, and 12/13/20/21/22 constants."
+      - name: sound_event_1_group
+        offset: 0x860
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x8 (0x848+24*i) = sub_448540 arg a3 (line 40); readers load it into edx for sub_42CB70 a2 (0x427ae8/0x428f98) and sub_42DEC0; sub_42CA90(group,variant) selects sound banks 40..47 and sub_42C6F0 maps (group,variant) to dynamic ids; callers pass 5 or 6."
+      - name: sound_event_1_variant
+        offset: 0x864
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0xC (0x84C+24*i) = sub_448540 arg a5 (line 41); readers load it into ebx for sub_42CB70 a4 (0x427ad3/0x428f80) and sub_42DEC0; sub_42CA90/sub_42C6F0 select the surface/impact sound by (group,variant); callers pass the wheel surface byte (0xA00..0xA03 via sub_44B0F0) or 12/13/20/21/22."
+      - name: sound_event_1_volume_q16
+        offset: 0x868
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x10 (0x850+24*i) = sub_448540 arg a6: clamp to [0.0,10.0] (flt_593115=10.0f, lines 10-36) then int(a6*65536.0) (flt_593119=65536.0f) stored at line 48; readers load it into ecx for sub_42CB70 a3 (0x427abb/0x428f68); sub_42C5E0 scales it to 0..127 volume as 127*q16/655360."
+      - name: sound_event_1_aux
+        offset: 0x86c
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x14 (0x854+24*i) = sub_448540 arg a7 stored at line 49; every decompiled caller passes 0 and no reader references +2132 (grep 2132 only hits the writer); occupancy-only auxiliary word, value semantics unnamed."
+      - name: sound_event_2_action
+        offset: 0x870
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x0 (0x840+24*i) = sub_448540 arg a2 (line 38); sub_427810:83 stops the sound (sub_42CDF0) when action is 3 or 5 and the id is >=0, otherwise refreshes it via sub_42CB70; callers pass 1 one-shot, 2/4 start a wheel sound, 3/5 stop it (sub_44B0F0:18-65, sub_44A510:152/217, sub_44B3E0:24, sub_44BB90:23)."
+      - name: sound_event_2_id
+        offset: 0x874
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x4 (0x844+24*i) = sub_448540 arg a4 (line 39); sub_427810:63-82 maps id 8->9 and 10->11 when v11!=0, then dispatches eax=id to sub_42CB70 (sound dispatch, 39-slot table dword_5CF1F4) or sub_42CDF0 stop; callers pass 8/10 for front/rear wheel surface sounds, -1 for dynamic lookup by group+variant, and 12/13/20/21/22 constants."
+      - name: sound_event_2_group
+        offset: 0x878
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x8 (0x848+24*i) = sub_448540 arg a3 (line 40); readers load it into edx for sub_42CB70 a2 (0x427ae8/0x428f98) and sub_42DEC0; sub_42CA90(group,variant) selects sound banks 40..47 and sub_42C6F0 maps (group,variant) to dynamic ids; callers pass 5 or 6."
+      - name: sound_event_2_variant
+        offset: 0x87c
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0xC (0x84C+24*i) = sub_448540 arg a5 (line 41); readers load it into ebx for sub_42CB70 a4 (0x427ad3/0x428f80) and sub_42DEC0; sub_42CA90/sub_42C6F0 select the surface/impact sound by (group,variant); callers pass the wheel surface byte (0xA00..0xA03 via sub_44B0F0) or 12/13/20/21/22."
+      - name: sound_event_2_volume_q16
+        offset: 0x880
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x10 (0x850+24*i) = sub_448540 arg a6: clamp to [0.0,10.0] (flt_593115=10.0f, lines 10-36) then int(a6*65536.0) (flt_593119=65536.0f) stored at line 48; readers load it into ecx for sub_42CB70 a3 (0x427abb/0x428f68); sub_42C5E0 scales it to 0..127 volume as 127*q16/655360."
+      - name: sound_event_2_aux
+        offset: 0x884
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x14 (0x854+24*i) = sub_448540 arg a7 stored at line 49; every decompiled caller passes 0 and no reader references +2132 (grep 2132 only hits the writer); occupancy-only auxiliary word, value semantics unnamed."
+      - name: sound_event_3_action
+        offset: 0x888
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x0 (0x840+24*i) = sub_448540 arg a2 (line 38); sub_427810:83 stops the sound (sub_42CDF0) when action is 3 or 5 and the id is >=0, otherwise refreshes it via sub_42CB70; callers pass 1 one-shot, 2/4 start a wheel sound, 3/5 stop it (sub_44B0F0:18-65, sub_44A510:152/217, sub_44B3E0:24, sub_44BB90:23)."
+      - name: sound_event_3_id
+        offset: 0x88c
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x4 (0x844+24*i) = sub_448540 arg a4 (line 39); sub_427810:63-82 maps id 8->9 and 10->11 when v11!=0, then dispatches eax=id to sub_42CB70 (sound dispatch, 39-slot table dword_5CF1F4) or sub_42CDF0 stop; callers pass 8/10 for front/rear wheel surface sounds, -1 for dynamic lookup by group+variant, and 12/13/20/21/22 constants."
+      - name: sound_event_3_group
+        offset: 0x890
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x8 (0x848+24*i) = sub_448540 arg a3 (line 40); readers load it into edx for sub_42CB70 a2 (0x427ae8/0x428f98) and sub_42DEC0; sub_42CA90(group,variant) selects sound banks 40..47 and sub_42C6F0 maps (group,variant) to dynamic ids; callers pass 5 or 6."
+      - name: sound_event_3_variant
+        offset: 0x894
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0xC (0x84C+24*i) = sub_448540 arg a5 (line 41); readers load it into ebx for sub_42CB70 a4 (0x427ad3/0x428f80) and sub_42DEC0; sub_42CA90/sub_42C6F0 select the surface/impact sound by (group,variant); callers pass the wheel surface byte (0xA00..0xA03 via sub_44B0F0) or 12/13/20/21/22."
+      - name: sound_event_3_volume_q16
+        offset: 0x898
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x10 (0x850+24*i) = sub_448540 arg a6: clamp to [0.0,10.0] (flt_593115=10.0f, lines 10-36) then int(a6*65536.0) (flt_593119=65536.0f) stored at line 48; readers load it into ecx for sub_42CB70 a3 (0x427abb/0x428f68); sub_42C5E0 scales it to 0..127 volume as 127*q16/655360."
+      - name: sound_event_3_aux
+        offset: 0x89c
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x14 (0x854+24*i) = sub_448540 arg a7 stored at line 49; every decompiled caller passes 0 and no reader references +2132 (grep 2132 only hits the writer); occupancy-only auxiliary word, value semantics unnamed."
+      - name: sound_event_4_action
+        offset: 0x8a0
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x0 (0x840+24*i) = sub_448540 arg a2 (line 38); sub_427810:83 stops the sound (sub_42CDF0) when action is 3 or 5 and the id is >=0, otherwise refreshes it via sub_42CB70; callers pass 1 one-shot, 2/4 start a wheel sound, 3/5 stop it (sub_44B0F0:18-65, sub_44A510:152/217, sub_44B3E0:24, sub_44BB90:23)."
+      - name: sound_event_4_id
+        offset: 0x8a4
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x4 (0x844+24*i) = sub_448540 arg a4 (line 39); sub_427810:63-82 maps id 8->9 and 10->11 when v11!=0, then dispatches eax=id to sub_42CB70 (sound dispatch, 39-slot table dword_5CF1F4) or sub_42CDF0 stop; callers pass 8/10 for front/rear wheel surface sounds, -1 for dynamic lookup by group+variant, and 12/13/20/21/22 constants."
+      - name: sound_event_4_group
+        offset: 0x8a8
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x8 (0x848+24*i) = sub_448540 arg a3 (line 40); readers load it into edx for sub_42CB70 a2 (0x427ae8/0x428f98) and sub_42DEC0; sub_42CA90(group,variant) selects sound banks 40..47 and sub_42C6F0 maps (group,variant) to dynamic ids; callers pass 5 or 6."
+      - name: sound_event_4_variant
+        offset: 0x8ac
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0xC (0x84C+24*i) = sub_448540 arg a5 (line 41); readers load it into ebx for sub_42CB70 a4 (0x427ad3/0x428f80) and sub_42DEC0; sub_42CA90/sub_42C6F0 select the surface/impact sound by (group,variant); callers pass the wheel surface byte (0xA00..0xA03 via sub_44B0F0) or 12/13/20/21/22."
+      - name: sound_event_4_volume_q16
+        offset: 0x8b0
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x10 (0x850+24*i) = sub_448540 arg a6: clamp to [0.0,10.0] (flt_593115=10.0f, lines 10-36) then int(a6*65536.0) (flt_593119=65536.0f) stored at line 48; readers load it into ecx for sub_42CB70 a3 (0x427abb/0x428f68); sub_42C5E0 scales it to 0..127 volume as 127*q16/655360."
+      - name: sound_event_4_aux
+        offset: 0x8b4
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x14 (0x854+24*i) = sub_448540 arg a7 stored at line 49; every decompiled caller passes 0 and no reader references +2132 (grep 2132 only hits the writer); occupancy-only auxiliary word, value semantics unnamed."
+      - name: sound_event_5_action
+        offset: 0x8b8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x0 (0x840+24*i) = sub_448540 arg a2 (line 38); sub_427810:83 stops the sound (sub_42CDF0) when action is 3 or 5 and the id is >=0, otherwise refreshes it via sub_42CB70; callers pass 1 one-shot, 2/4 start a wheel sound, 3/5 stop it (sub_44B0F0:18-65, sub_44A510:152/217, sub_44B3E0:24, sub_44BB90:23)."
+      - name: sound_event_5_id
+        offset: 0x8bc
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x4 (0x844+24*i) = sub_448540 arg a4 (line 39); sub_427810:63-82 maps id 8->9 and 10->11 when v11!=0, then dispatches eax=id to sub_42CB70 (sound dispatch, 39-slot table dword_5CF1F4) or sub_42CDF0 stop; callers pass 8/10 for front/rear wheel surface sounds, -1 for dynamic lookup by group+variant, and 12/13/20/21/22 constants."
+      - name: sound_event_5_group
+        offset: 0x8c0
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x8 (0x848+24*i) = sub_448540 arg a3 (line 40); readers load it into edx for sub_42CB70 a2 (0x427ae8/0x428f98) and sub_42DEC0; sub_42CA90(group,variant) selects sound banks 40..47 and sub_42C6F0 maps (group,variant) to dynamic ids; callers pass 5 or 6."
+      - name: sound_event_5_variant
+        offset: 0x8c4
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0xC (0x84C+24*i) = sub_448540 arg a5 (line 41); readers load it into ebx for sub_42CB70 a4 (0x427ad3/0x428f80) and sub_42DEC0; sub_42CA90/sub_42C6F0 select the surface/impact sound by (group,variant); callers pass the wheel surface byte (0xA00..0xA03 via sub_44B0F0) or 12/13/20/21/22."
+      - name: sound_event_5_volume_q16
+        offset: 0x8c8
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x10 (0x850+24*i) = sub_448540 arg a6: clamp to [0.0,10.0] (flt_593115=10.0f, lines 10-36) then int(a6*65536.0) (flt_593119=65536.0f) stored at line 48; readers load it into ecx for sub_42CB70 a3 (0x427abb/0x428f68); sub_42C5E0 scales it to 0..127 volume as 127*q16/655360."
+      - name: sound_event_5_aux
+        offset: 0x8cc
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x14 (0x854+24*i) = sub_448540 arg a7 stored at line 49; every decompiled caller passes 0 and no reader references +2132 (grep 2132 only hits the writer); occupancy-only auxiliary word, value semantics unnamed."
+      - name: sound_event_6_action
+        offset: 0x8d0
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x0 (0x840+24*i) = sub_448540 arg a2 (line 38); sub_427810:83 stops the sound (sub_42CDF0) when action is 3 or 5 and the id is >=0, otherwise refreshes it via sub_42CB70; callers pass 1 one-shot, 2/4 start a wheel sound, 3/5 stop it (sub_44B0F0:18-65, sub_44A510:152/217, sub_44B3E0:24, sub_44BB90:23)."
+      - name: sound_event_6_id
+        offset: 0x8d4
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x4 (0x844+24*i) = sub_448540 arg a4 (line 39); sub_427810:63-82 maps id 8->9 and 10->11 when v11!=0, then dispatches eax=id to sub_42CB70 (sound dispatch, 39-slot table dword_5CF1F4) or sub_42CDF0 stop; callers pass 8/10 for front/rear wheel surface sounds, -1 for dynamic lookup by group+variant, and 12/13/20/21/22 constants."
+      - name: sound_event_6_group
+        offset: 0x8d8
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x8 (0x848+24*i) = sub_448540 arg a3 (line 40); readers load it into edx for sub_42CB70 a2 (0x427ae8/0x428f98) and sub_42DEC0; sub_42CA90(group,variant) selects sound banks 40..47 and sub_42C6F0 maps (group,variant) to dynamic ids; callers pass 5 or 6."
+      - name: sound_event_6_variant
+        offset: 0x8dc
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0xC (0x84C+24*i) = sub_448540 arg a5 (line 41); readers load it into ebx for sub_42CB70 a4 (0x427ad3/0x428f80) and sub_42DEC0; sub_42CA90/sub_42C6F0 select the surface/impact sound by (group,variant); callers pass the wheel surface byte (0xA00..0xA03 via sub_44B0F0) or 12/13/20/21/22."
+      - name: sound_event_6_volume_q16
+        offset: 0x8e0
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x10 (0x850+24*i) = sub_448540 arg a6: clamp to [0.0,10.0] (flt_593115=10.0f, lines 10-36) then int(a6*65536.0) (flt_593119=65536.0f) stored at line 48; readers load it into ecx for sub_42CB70 a3 (0x427abb/0x428f68); sub_42C5E0 scales it to 0..127 volume as 127*q16/655360."
+      - name: sound_event_6_aux
+        offset: 0x8e4
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x14 (0x854+24*i) = sub_448540 arg a7 stored at line 49; every decompiled caller passes 0 and no reader references +2132 (grep 2132 only hits the writer); occupancy-only auxiliary word, value semantics unnamed."
+      - name: sound_event_7_action
+        offset: 0x8e8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x0 (0x840+24*i) = sub_448540 arg a2 (line 38); sub_427810:83 stops the sound (sub_42CDF0) when action is 3 or 5 and the id is >=0, otherwise refreshes it via sub_42CB70; callers pass 1 one-shot, 2/4 start a wheel sound, 3/5 stop it (sub_44B0F0:18-65, sub_44A510:152/217, sub_44B3E0:24, sub_44BB90:23)."
+      - name: sound_event_7_id
+        offset: 0x8ec
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x4 (0x844+24*i) = sub_448540 arg a4 (line 39); sub_427810:63-82 maps id 8->9 and 10->11 when v11!=0, then dispatches eax=id to sub_42CB70 (sound dispatch, 39-slot table dword_5CF1F4) or sub_42CDF0 stop; callers pass 8/10 for front/rear wheel surface sounds, -1 for dynamic lookup by group+variant, and 12/13/20/21/22 constants."
+      - name: sound_event_7_group
+        offset: 0x8f0
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x8 (0x848+24*i) = sub_448540 arg a3 (line 40); readers load it into edx for sub_42CB70 a2 (0x427ae8/0x428f98) and sub_42DEC0; sub_42CA90(group,variant) selects sound banks 40..47 and sub_42C6F0 maps (group,variant) to dynamic ids; callers pass 5 or 6."
+      - name: sound_event_7_variant
+        offset: 0x8f4
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0xC (0x84C+24*i) = sub_448540 arg a5 (line 41); readers load it into ebx for sub_42CB70 a4 (0x427ad3/0x428f80) and sub_42DEC0; sub_42CA90/sub_42C6F0 select the surface/impact sound by (group,variant); callers pass the wheel surface byte (0xA00..0xA03 via sub_44B0F0) or 12/13/20/21/22."
+      - name: sound_event_7_volume_q16
+        offset: 0x8f8
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x10 (0x850+24*i) = sub_448540 arg a6: clamp to [0.0,10.0] (flt_593115=10.0f, lines 10-36) then int(a6*65536.0) (flt_593119=65536.0f) stored at line 48; readers load it into ecx for sub_42CB70 a3 (0x427abb/0x428f68); sub_42C5E0 scales it to 0..127 volume as 127*q16/655360."
+      - name: sound_event_7_aux
+        offset: 0x8fc
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "record +0x14 (0x854+24*i) = sub_448540 arg a7 stored at line 49; every decompiled caller passes 0 and no reader references +2132 (grep 2132 only hits the writer); occupancy-only auxiliary word, value semantics unnamed."
       - name: glow_b_mode
         offset: 0x5F4
         type: u32

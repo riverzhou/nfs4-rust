@@ -472,6 +472,13 @@ struct RetailScreenVertex {
     /// `+12`, the rhw written to the output Rvx.
     rhw: f32,
     color: u32,
+    /// Round 662: `sub_456C00` keeps the four colour channels as **floats**
+    /// across every plane (`+20/+24/+28/+32` of its 36-byte record) and only
+    /// packs them once at the end (`fistp` -> byte at 0x457dd2..0x457e1a).
+    /// `sub_4584F0` instead interpolates integer bytes per plane.  When the
+    /// inline (456C00) arithmetic is active these float channels are used;
+    /// `color` above stays the integer/4584F0 value.
+    color_f: [f32; 4],
     /// `+24` = u * rhw.
     u: f32,
     /// `+28` = v * rhw.
@@ -514,6 +521,7 @@ fn retail_screen_input(r: &Rvx, width: f32, height: f32) -> RetailScreenVertex {
         z_slot: r.rhw,
         rhw: r.rhw,
         color: r.color,
+        color_f: retail_screen_color_channels(r.color),
         u: r.u * r.rhw,
         v: r.v * r.rhw,
         flags,
@@ -569,6 +577,32 @@ fn retail_screen_lerp_color(a: u32, b: u32, t: f32) -> u32 {
     out
 }
 
+/// `sub_456C00` colour channels: unpack the packed ARGB word to the four
+/// float fields (`+20` alpha, `+24` red, `+28` green, `+32` blue).
+#[inline]
+fn retail_screen_color_channels(c: u32) -> [f32; 4] {
+    [
+        ((c >> 24) & 0xFF) as f32,
+        ((c >> 16) & 0xFF) as f32,
+        ((c >> 8) & 0xFF) as f32,
+        (c & 0xFF) as f32,
+    ]
+}
+
+/// Final `sub_456C00` pack: `fld [rec+0x14..0x20]; fistp` (nearest-even by the
+/// default x87 control word), then `& 0xFF` and shift into the Rvx colour.
+/// Verified with the double-clipped SHDD corner: the intermediate channels
+/// are NOT rounded between the two planes (unlike `sub_4584F0` bytes).
+#[inline]
+fn retail_screen_color_pack(c: [f32; 4]) -> u32 {
+    let mut out = 0u32;
+    for (i, &x) in c.iter().enumerate() {
+        let b = (x.round_ties_even().clamp(0.0, 255.0)) as u32;
+        out |= (b & 0xFF) << (24 - 8 * i as u32);
+    }
+    out
+}
+
 /// One `sub_4584F0` plane block.
 ///
 /// `bit` is the outside flag the block filters on (`0x10` depth, `4` y>max,
@@ -612,12 +646,24 @@ fn retail_screen_plane(
             } else {
                 t
             };
+            let color = retail_screen_lerp_color(cur.color, next.color, t_color);
+            let color_f = if crate::projection::retail_clip_nodiff_enabled() {
+                // sub_456C00: x87 float channels, one f32 store per plane.
+                let mut cf = [0.0f32; 4];
+                for k in 0..4 {
+                    cf[k] = retail_screen_lerp_nodiff_f32(cur.color_f[k], next.color_f[k], t_color);
+                }
+                cf
+            } else {
+                retail_screen_color_channels(color)
+            };
             let mut nv = RetailScreenVertex {
                 x: retail_screen_lerp(cur.x, next.x, t),
                 y: retail_screen_lerp(cur.y, next.y, t),
                 z_slot: retail_screen_lerp(cur.z_slot, next.z_slot, t),
                 rhw: retail_screen_lerp(cur.rhw, next.rhw, t),
-                color: retail_screen_lerp_color(cur.color, next.color, t_color),
+                color,
+                color_f,
                 u: retail_screen_lerp(cur.u, next.u, t),
                 v: retail_screen_lerp(cur.v, next.v, t),
                 flags: cur.flags,
@@ -703,7 +749,12 @@ fn clip_rvx_triangle_retail_screen(a: &Rvx, b: &Rvx, c: &Rvx, width: f32, height
                 // value to 0, i.e. `0.2f + 0.8f * 0`.
                 0.2f32
             };
-            Rvx::new(v.x, v.y, z, v.rhw, v.color, v.u * inv, v.v * inv)
+            let color = if crate::projection::retail_clip_nodiff_enabled() {
+                retail_screen_color_pack(v.color_f)
+            } else {
+                v.color
+            };
+            Rvx::new(v.x, v.y, z, v.rhw, color, v.u * inv, v.v * inv)
         })
         .collect()
 }
@@ -1638,6 +1689,51 @@ mod cpu_clip_tests {
         );
     }
 
+    /// Round 662: the SHDD batch 491 tri 4 corner is clipped by y>510 and then
+    /// by x<0.  sub_456C00 keeps the four colour channels as floats across
+    /// both planes and calls `fistp` only when packing the Rvx colour
+    /// (0x457dd2..0x457e1a); its corner is 0xFF6F76B8.  Rounding the bytes
+    /// after the first plane (sub_4584F0 style) gives 0xFF6F76B7, which was
+    /// the last P327 colour miss before this change.
+    #[test]
+    fn retail_screen_clip_456c00_keeps_float_colour_channels_across_planes() {
+        let (w, h) = (960.0, 540.0);
+        let a = Rvx::new(
+            54.23089599609375,
+            326.4642028808594,
+            crate::projection::retail_depth_from_rhw(0.17486780881881714),
+            0.17486780881881714,
+            0xFF8E_97DA,
+            1.0,
+            0.0,
+        );
+        let b = Rvx::new(
+            345.99822998046875,
+            326.39044189453125,
+            crate::projection::retail_depth_from_rhw(0.17508694529533386),
+            0.17508694529533386,
+            0xFF41_4683,
+            0.0,
+            0.0,
+        );
+        let c = Rvx::new(
+            -222.4794158935547,
+            629.4761352539062,
+            crate::projection::retail_depth_from_rhw(0.9178250432014465),
+            0.9178250432014465,
+            0xFF8D_95D9,
+            0.0,
+            1.0,
+        );
+        let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
+        let corner = out
+            .iter()
+            .find(|v| v.x == 0.0 && v.y == 510.0)
+            .expect("the y=510 then x=0 corner vertex");
+        assert_eq!(corner.rhw.to_bits(), 0x3F20_025D);
+        assert_eq!(corner.color, 0xFF6F_76B8);
+    }
+
     /// sub_4584F0 works directly on the screen-space vertex words: the clip
     /// parameter is `(cur.axis - limit) / (cur.axis - next.axis)`, the new
     /// word is `cur - (cur - next) * t` (53-bit x87 arithmetic rounded to f32
@@ -1700,7 +1796,18 @@ mod cpu_clip_tests {
         assert_eq!(out[2].x.to_bits(), 0.0f32.to_bits());
         assert_eq!(out[2].y.to_bits(), 0x4348_0000); // 200.0
         assert_eq!(out[2].rhw.to_bits(), 0x3F19_999A);
-        assert_eq!(out[2].color, 0xFF2B_3C4D);
+        // Round 662: the default clipper is the sub_456C00 form, whose colour
+        // channels are floats across planes and packed with one `fistp`
+        // (0x457dd2..0x457e1a).  At t=0.5 the red/blue channels are exact
+        // .5 ties (42.5 -> 42, 76.5 -> 76), so round-to-even gives 0x2A/0x4C.
+        // sub_4584F0's per-byte `a - round((a-b)*t)` gives 0x2B/0x4D; that
+        // form is still asserted directly below and is selected by
+        // NFS4_RETAIL_CLIP_DIFF_F32=1.
+        assert_eq!(out[2].color, 0xFF2A_3C4C);
+        assert_eq!(
+            retail_screen_lerp_color(0xFF11_2233, 0xFF44_5566, 0.5),
+            0xFF2B_3C4D
+        );
         assert_eq!(out[2].u.to_bits(), 0x3F15_5556);
         assert_eq!(out[2].v.to_bits(), 0x3EAA_AAAB);
         // Surviving originals still go through the tail: u=u_h/rhw in f32.

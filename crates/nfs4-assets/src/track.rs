@@ -1384,11 +1384,30 @@ fn is_foliage(name: &str) -> bool {
 }
 
 /// Round 660: the sign/banner card table in `emit_polygon` applies to
-/// STR1/STR2/STR3 (not STRF).
+/// STR2/STR3 (not STRF).
 /// HILLS STRF (FSH136, raw FRD texture 132) is not a banner: its polygons use
 /// the ordinary `frd_static_local_uv` table (texflags 0 -> table 0x00).
+///
+/// Round 662: HILLS STR1 is not a banner either.  TR.FRD block 3 object chunk
+/// 0, kind 4, polygon 1 (texture raw 129 -> FSH133 STR1) has texflags 0x10.
+/// The retail journal draw 1600 (`slot 174`) contains the same quad unclipped
+/// at 4K with vertex order (slot1, slot0, slot3, slot2) and UVs
+/// (1,0) (0,0) (0,1) (1,1) -> by slot n=0..3 that is exactly
+/// `frd_static_local_uv(0x10, n)` = (0,0)(1,0)(1,1)(0,1), not the sign table.
+/// The gate's 6 remaining STR1 UV misses were all this clipped quad.
 fn is_sign_card_texture(name: &str) -> bool {
-    name.starts_with("STR") && !name.eq_ignore_ascii_case("STRF")
+    name.starts_with("STR")
+        && !name.eq_ignore_ascii_case("STRF")
+        && !name.eq_ignore_ascii_case("STR1")
+}
+
+/// Round 662 rollback switch: `NFS4_STR1_FIX=0` puts STR1 back on the old
+/// sign-card UV table (the Round 661 numbers).
+fn str1_fix_enabled() -> bool {
+    match std::env::var("NFS4_STR1_FIX") {
+        Ok(v) => !(v == "0" || v.eq_ignore_ascii_case("false")),
+        Err(_) => true,
+    }
 }
 
 /// Round 660 rollback switch: `NFS4_STRF_FIX=0` restores the old sign-card UV
@@ -1522,6 +1541,7 @@ fn emit_polygon(
         .map(String::as_str)
         .unwrap_or("");
     let strf_fix = strf_fix_enabled();
+    let str1_fix = str1_fix_enabled();
     // Debug: force one ZR texture on every road surface (e.g. ZR21) to study
     // marking tiles; env-only so it cannot leak into shipped YAML config.
     let road_override: Option<u32> = std::env::var("NFS4_ROAD_TEXTURE").ok().and_then(|want| {
@@ -1713,7 +1733,10 @@ fn emit_polygon(
             ];
             color = Some(palette[(src_tag as usize) % palette.len()]);
         }
-        let uv = if is_sign_card_texture(tex_name) || (tex_name == "STRF" && !strf_fix) {
+        let uv = if is_sign_card_texture(tex_name)
+            || (!str1_fix && tex_name.eq_ignore_ascii_case("STR1"))
+            || (tex_name == "STRF" && !strf_fix)
+        {
             // Signs/banners: the texture is one picture per quad, not a tiled
             // material (tiling turned sign boards into patterned walls).
             // Round 660: STRF is NOT a banner.  HILLS raw132 -> FSH136 STRF
@@ -2115,7 +2138,7 @@ mod static_uv_tests {
     #[test]
     fn strf_is_not_a_sign_card_and_uses_the_texflags_table() {
         use super::is_sign_card_texture;
-        assert!(is_sign_card_texture("STR1"));
+        assert!(!is_sign_card_texture("STR1")); // Round 662: STR1 uses texflags 0x10
         assert!(is_sign_card_texture("STR2"));
         assert!(is_sign_card_texture("STR3"));
         assert!(!is_sign_card_texture("STRF"));
@@ -2125,6 +2148,21 @@ mod static_uv_tests {
         assert_eq!(frd_static_local_uv(0, 1), Some([0.0, 0.0]));
         assert_eq!(frd_static_local_uv(0, 2), Some([0.0, 1.0]));
         assert_eq!(frd_static_local_uv(0, 3), Some([1.0, 1.0]));
+    }
+
+    #[test]
+    fn str1_is_not_a_sign_card_and_uses_the_texflags_table() {
+        use super::is_sign_card_texture;
+        assert!(!is_sign_card_texture("STR1"));
+        assert!(!is_sign_card_texture("str1"));
+        assert!(is_sign_card_texture("STR2"));
+        // HILLS TR.FRD block3 obj chunk0 kind4 poly1 (raw tex129, texflags
+        // 0x10): journal draw1600 at 4K has slot order (v1,v0,v3,v2) with UV
+        // (1,0)(0,0)(0,1)(1,1); by slot that is the 0x10 table below.
+        assert_eq!(frd_static_local_uv(0x10, 0), Some([0.0, 0.0]));
+        assert_eq!(frd_static_local_uv(0x10, 1), Some([1.0, 0.0]));
+        assert_eq!(frd_static_local_uv(0x10, 2), Some([1.0, 1.0]));
+        assert_eq!(frd_static_local_uv(0x10, 3), Some([0.0, 1.0]));
     }
 
     #[test]

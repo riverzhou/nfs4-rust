@@ -37,13 +37,15 @@
 //!   [`r593_sub_4ca350_fog`] — VERIFIED.  pairfinal camera road_node 1065
 //!   interpolates fog region 1 to 0xFF9696C8 / density 49, which equals the
 //!   raw lighting slots 0x741CB4 / 0x741CB0 (enabled flag 0x8287D0=1).
-//! * `sub_528D40` (0x00528D40) -> [`r593_sub_528d40_*`] — PARTIAL.  The view
-//!   context 0x828FE8 (raw EAX at 0x511066) has slot word +4 = 0 and every one
-//!   of the 200 x 15 dwords of slot 0 at 0x89236C is zero, so the record loop
-//!   emits nothing in all seven dumps.  Round 646 corrected the v71 gate: its
-//!   base condition is `camera_kind == 1`; slot 0 resolves to kind
-//!   [2,2,2,2,2,0,23], hence v71 is false in all seven dumps.  The record body
-//!   stays synthetic-only.
+//! * `sub_528D40` (0x00528D40) -> [`r593_sub_528d40_*`] — VERIFIED (Round 649).
+//!   The view context 0x828FE8 (raw EAX at 0x511066) has slot word +4 = 0 and
+//!   every one of the 200 x 15 dwords of slot 0 at 0x89236C is zero, so the
+//!   live record loop emits nothing in all seven dumps.  Round 646 corrected
+//!   the v71 gate (base condition `camera_kind == 1`, slot 0 kind
+//!   [2,2,2,2,2,0,23]).  Round 649 runs the dump's own 0x00528D40 on all seven
+//!   dumps with a scratch record/camera injection: the full v71==0 record
+//!   projection/clip and the v71==1 scaled 3x3 matrix path (real sub_54B9E0)
+//!   both reproduce the oracle bits.
 //! * `sub_52C7B0` (0x0052C7B0) -> [`r593_sub_52c7b0_consume`] — VERIFIED
 //!   (Round 641).  Inventory called it a countdown; strings at 0x59F3A1..
 //!   0x59F6AB show it is the EA STREAM buffer "greedy level" decrement
@@ -654,6 +656,280 @@ pub const R593_RAW_89236C_SLOT0_NONZERO_RECORDS: u32 = 0;
 /// even though 0x7CBACC=1 and 7C4BEC=0 in the six race dumps.
 pub const R593_528D40_SLOT0_CAMERA_KIND: [i32; 7] = [2, 2, 2, 2, 2, 0, 23];
 pub const R593_528D40_SLOT0_V71: [bool; 7] = [false; 7];
+
+// Round649 a0: sub_528D40 dump-code observed-state oracle (7 dumps).
+pub const R593_649_528D40_ORACLE_SCREEN_BITS: [[u32; 4]; 7] = [
+    [0x44B4DA6E, 0xC4B4DA6E, 0x44F00000, 0x447F0000],
+    [0x44B4DA6E, 0xC4B4DA6E, 0x44F00000, 0x447F0000],
+    [0xC3A2F4D0, 0xC3A2F4D0, 0x44E29000, 0x42D00000],
+    [0x44B4DA6E, 0xC4B4DA6E, 0x44F00000, 0x447F0000],
+    [0x44B4DA6E, 0xC4B4DA6E, 0x44F00000, 0x447F0000],
+    [0x440A906F, 0xC40A906F, 0x43A00000, 0x43700000],
+    [0x44B4DA6E, 0xC4B4DA6E, 0x44F00000, 0x447F0000],
+];
+pub const R593_649_528D40_ORACLE_LIMITS: [[i32; 5]; 7] = [
+    [0, 0x45700000, 0x42F00000, 0x44FF0000, 0x3F800000],
+    [0, 0x45700000, 0x42F00000, 0x44FF0000, 0x3F800000],
+    [0, 0x45700000, 0, 0x45070000, 0x3F800000],
+    [0, 0x45700000, 0x42F00000, 0x44FF0000, 0x3F800000],
+    [0, 0x45700000, 0x42F00000, 0x44FF0000, 0x3F800000],
+    [0, 0x44200000, 0, 0x43F00000, 0x3F800000],
+    [0, 0x45700000, 0, 0x45070000, 0x3F800000],
+];
+pub const R593_649_528D40_ORACLE_V0_ONE_VERT_BITS: [[u32; 8]; 7] = [
+    [
+        0x457FA3D2, 0x45859ADE, 0x45E58CC7, 0xC5AB95BC, 0xC5B15EB0, 0xC5F50E78, 0x463C3F20,
+        0x46501815,
+    ],
+    [
+        0x457FA3D2, 0x45859ADE, 0x45E58CC7, 0xC5AB95BC, 0xC5B15EB0, 0xC5F50E78, 0x463C3F20,
+        0x46501815,
+    ],
+    [
+        0x44A57432, 0x4451536A, 0x441394FA, 0xC4AA536A, 0x455C38A8, 0xC4EC86DE, 0xC3EA71B0,
+        0x4533A41D,
+    ],
+    [
+        0x457FA3D2, 0x45859ADE, 0x45E58CC7, 0xC5AB95BC, 0xC5B15EB0, 0xC5F50E78, 0x463C3F20,
+        0x46501815,
+    ],
+    [
+        0x457FA3D2, 0x45859ADE, 0x45E58CC7, 0xC5AB95BC, 0xC5B15EB0, 0xC5F50E78, 0x463C3F20,
+        0x46501815,
+    ],
+    [
+        0x448FEC53, 0x44B9E27D, 0x4515E768, 0xC50CE27D, 0xC521DD92, 0xC5452D2A, 0x45833E61,
+        0x459AB976,
+    ],
+    [
+        0x457FA3D2, 0x45859ADE, 0x45E58CC7, 0xC5AB95BC, 0xC5B15EB0, 0xC5F50E78, 0x463C3F20,
+        0x46501815,
+    ],
+];
+pub const R593_649_528D40_ORACLE_V0_ONE_CLIP: [[u8; 4]; 7] = [
+    [6, 0x0000000A, 9, 6],
+    [6, 0x0000000A, 9, 6],
+    [0, 8, 8, 5],
+    [6, 0x0000000A, 9, 6],
+    [6, 0x0000000A, 9, 6],
+    [6, 0x0000000A, 9, 6],
+    [6, 0x0000000A, 9, 6],
+];
+pub const R593_649_528D40_ORACLE_V1_ONE_VERT_BITS: [[u32; 8]; 7] = [
+    [
+        0x45745063, 0x4541BB31, 0x45C670CB, 0xC584021E, 0xC5556339, 0xC5BB1B88, 0x461A5063,
+        0x461A6497,
+    ],
+    [
+        0x45745063, 0x4541BB31, 0x45C670CB, 0xC584021E, 0xC5556339, 0xC5BB1B88, 0x461A5063,
+        0x461A6497,
+    ],
+    [
+        0x450D48C6, 0x440F1E55, 0x452FA6D1, 0xC486AA68, 0x4418BA9A, 0xC4B84FF9, 0x45614B19,
+        0x4503410D,
+    ],
+    [
+        0x45745063, 0x4541BB31, 0x45C670CB, 0xC584021E, 0xC5556339, 0xC5BB1B88, 0x461A5063,
+        0x461A6497,
+    ],
+    [
+        0x45745063, 0x4541BB31, 0x45C670CB, 0xC584021E, 0xC5556339, 0xC5BB1B88, 0x461A5063,
+        0x461A6497,
+    ],
+    [
+        0x43A00000, 0x43700000, 0x43A00000, 0x43700000, 0x43A00000, 0x43700000, 0x43A00000,
+        0x43700000,
+    ],
+    [
+        0x44DF696D, 0x4575537C, 0x449580F8, 0xC4FB4044, 0x45D4FE88, 0xC5C892AD, 0xC50C4BF0,
+        0x46383310,
+    ],
+];
+pub const R593_649_528D40_ORACLE_V1_ONE_CLIP: [[u8; 4]; 7] = [
+    [6, 0x0000000A, 9, 6],
+    [6, 0x0000000A, 9, 6],
+    [0, 8, 8, 0],
+    [6, 0x0000000A, 9, 6],
+    [6, 0x0000000A, 9, 6],
+    [0, 0, 0, 0],
+    [4, 8, 0x0000000A, 5],
+];
+pub const R593_649_528D40_ORACLE_V1_MATRIX_BITS: [[u32; 12]; 7] = [
+    [
+        0x3F7FF418, 0xB16D7800, 0xB2E97600, 0xB16D7800, 0x3F7FFAB4, 0xB8203F00, 0xB2E97600,
+        0xB8203F00, 0x3F7FF962, 0x3E800000, 0x3E800000, 0,
+    ],
+    [
+        0x3F7FF418, 0xB16D7800, 0xB2E97600, 0xB16D7800, 0x3F7FFAB4, 0xB8203F00, 0xB2E97600,
+        0xB8203F00, 0x3F7FF962, 0x3E800000, 0x3E800000, 0,
+    ],
+    [
+        0xBF7FF418, 0xB16D7800, 0x32E97600, 0x316D7800, 0x3F7FFAB4, 0x38203F00, 0x32E97600,
+        0xB8203F00, 0xBF7FF962, 0x3E800000, 0x3E800000, 0,
+    ],
+    [
+        0x3F7FF418, 0xB16D7800, 0xB2E97600, 0xB16D7800, 0x3F7FFAB4, 0xB8203F00, 0xB2E97600,
+        0xB8203F00, 0x3F7FF962, 0x3E800000, 0x3E800000, 0,
+    ],
+    [
+        0x3F7FF418, 0xB16D7800, 0xB2E97600, 0xB16D7800, 0x3F7FFAB4, 0xB8203F00, 0xB2E97600,
+        0xB8203F00, 0x3F7FF962, 0x3E800000, 0x3E800000, 0,
+    ],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0x3E800000, 0x3E800000, 0],
+    [
+        0xBF0E781F, 0xBE9355F2, 0xBF477F9F, 0x3DD69899, 0x3F67FF61, 0xBED1A665, 0x3F52F982,
+        0xBE9E8362, 0xBEF2CBC8, 0x3E800000, 0x3E800000, 0,
+    ],
+];
+pub const R593_649_528D40_ORACLE_V0_TWO_VERT_BITS: [[u32; 8]; 7] = [
+    [
+        0x46F1110A, 0xC72590C7, 0xC75A910A, 0xC78B4CA6, 0x47AD4CC7, 0x47C7CCE8, 0x47E5D10A,
+        0xC7FC552B,
+    ],
+    [
+        0x46F1110A, 0xC72590C7, 0xC75A910A, 0xC78B4CA6, 0x47AD4CC7, 0x47C7CCE8, 0x47E5D10A,
+        0xC7FC552B,
+    ],
+    [
+        0xC5930E04, 0xC6172583, 0x46680404, 0xC67CFE85, 0xC68A9C83, 0x46B30BC4, 0xC6BD8904,
+        0xC6E45844,
+    ],
+    [
+        0x46F1110A, 0xC72590C7, 0xC75A910A, 0xC78B4CA6, 0x47AD4CC7, 0x47C7CCE8, 0x47E5D10A,
+        0xC7FC552B,
+    ],
+    [
+        0x46F1110A, 0xC72590C7, 0xC75A910A, 0xC78B4CA6, 0x47AD4CC7, 0x47C7CCE8, 0x47E5D10A,
+        0xC7FC552B,
+    ],
+    [
+        0x4632348B, 0xC6800768, 0xC6AAB48B, 0xC6D6A1AD, 0x47032768, 0x47187DF9, 0x472E748B,
+        0xC741EB1C,
+    ],
+    [
+        0x46F1110A, 0xC72590C7, 0xC75A910A, 0xC78B4CA6, 0x47AD4CC7, 0x47C7CCE8, 0x47E5D10A,
+        0xC7FC552B,
+    ],
+];
+pub const R593_649_528D40_ORACLE_V0_TWO_CLIP: [[u8; 4]; 7] = [
+    [0x0000000A, 9, 6, 0x0000000A],
+    [0x0000000A, 9, 6, 0x0000000A],
+    [9, 0x0000000A, 5, 9],
+    [0x0000000A, 9, 6, 0x0000000A],
+    [0x0000000A, 9, 6, 0x0000000A],
+    [0x0000000A, 9, 6, 0x0000000A],
+    [0x0000000A, 9, 6, 0x0000000A],
+];
+pub const R593_649_528D40_ORACLE_V1_TWO_VERT_BITS: [[u32; 8]; 7] = [
+    [
+        0x46BB582D, 0xC6F92926, 0xC7209B40, 0xC7515935, 0x4783987D, 0x4795A14D, 0x47ADF9B7,
+        0xC7BD713D,
+    ],
+    [
+        0x46BB582D, 0xC6F92926, 0xC7209B40, 0xC7515935, 0x4783987D, 0x4795A14D, 0x47ADF9B7,
+        0xC7BD713D,
+    ],
+    [
+        0x45D3EE1D, 0xC5E46F33, 0xC5F64D1B, 0xC63E98C6, 0x46815ABB, 0x4685D724, 0x46A78A56,
+        0xC6ABAD90,
+    ],
+    [
+        0x46BB582D, 0xC6F92926, 0xC7209B40, 0xC7515935, 0x4783987D, 0x4795A14D, 0x47ADF9B7,
+        0xC7BD713D,
+    ],
+    [
+        0x46BB582D, 0xC6F92926, 0xC7209B40, 0xC7515935, 0x4783987D, 0x4795A14D, 0x47ADF9B7,
+        0xC7BD713D,
+    ],
+    [
+        0x43A00000, 0x43700000, 0x43A00000, 0x43700000, 0x43A00000, 0x43700000, 0x43A00000,
+        0x43700000,
+    ],
+    [
+        0xC5B2AE53, 0xC6ABF7ED, 0x470015B9, 0xC76BFF1D, 0xC7211BAB, 0x47AD782B, 0xC709391E,
+        0xC7734726,
+    ],
+];
+pub const R593_649_528D40_ORACLE_V1_TWO_CLIP: [[u8; 4]; 7] = [
+    [0x0000000A, 9, 6, 0x0000000A],
+    [0x0000000A, 9, 6, 0x0000000A],
+    [0x0000000A, 9, 6, 0x0000000A],
+    [0x0000000A, 9, 6, 0x0000000A],
+    [0x0000000A, 9, 6, 0x0000000A],
+    [0, 0, 0, 0],
+    [9, 0x0000000A, 5, 9],
+];
+pub const R593_649_528D40_ORACLE_EARLY: [u32; 4] = [199, 8, 14, 18];
+pub const R593_649_528D40_ORACLE_SUBKIND_RET: [u32; 7] = [0; 7];
+pub const R593_649_528D40_ORACLE_CLIP16: [u8; 7] = [16; 7];
+pub const R593_649_528D40_ORACLE_RHW_BITS: u32 = 0x3F7FFF00;
+pub const R593_649_528D40_ORACLE_VPTR_OFFSETS: [u32; 4] = [64, 96, 128, 160];
+
+/// Round 649: `flt_59EFCD` (0x3F400000 = 0.75) scales the eight record floats
+/// on the `v71 != 0` path before the 3x3 transform.
+pub const R593_528D40_FLT_59EFCD_BITS: u32 = 0x3F40_0000;
+/// The fixed rhw dword written to every projected vertex (`1065352960`).
+pub const R593_528D40_RHW_BITS: u32 = 0x3F7F_FF00;
+
+/// Project one record coordinate (`x`/`y`) to screen space.  The original
+/// does `fld v; fmul [flt_5B0950]; fadd [flt_680F98]; fstp [vertex]` in x87,
+/// rounding once to f32 at the store; the f64 intermediate reproduces that.
+pub fn r593_sub_528d40_project(v: f32, scale: f32, offset: f32) -> f32 {
+    (f64::from(v) * f64::from(scale) + f64::from(offset)) as f32
+}
+
+/// The `v71 != 0` record transform (decompile lines 186..214, asm
+/// 0x528F8D..0x5291B7).  `m` is the 12-dword block built by `sub_54B9E0`:
+/// three input rows of a 3x3 matrix (`m[0..3]`, `m[3..6]`, `m[6..9]`) plus
+/// the three bias floats at `m[9..12]`.  The eight record floats are scaled
+/// by `flt_59EFCD`, the bias is added to (x, y) and 1.0 to z, then the matrix
+/// is applied.  Returns the four (x, y) pairs in record order.
+pub fn r593_sub_528d40_transform(rec: &[f32; 8], m: &[f32; 12]) -> [f32; 8] {
+    let scale = f32::from_bits(R593_528D40_FLT_59EFCD_BITS);
+    let mut out = [0.0f32; 8];
+    for j in 0..4 {
+        let xin = rec[2 * j] * scale + m[9];
+        let yin = rec[2 * j + 1] * scale + m[10];
+        let zin = 1.0f32 + m[11];
+        out[2 * j] = (f64::from(xin) * f64::from(m[0])
+            + f64::from(yin) * f64::from(m[3])
+            + f64::from(zin) * f64::from(m[6])) as f32;
+        out[2 * j + 1] = (f64::from(xin) * f64::from(m[1])
+            + f64::from(yin) * f64::from(m[4])
+            + f64::from(zin) * f64::from(m[7])) as f32;
+    }
+    out
+}
+
+/// Per-vertex clip byte written to `vertex + 20` (asm 0x5294D5..0x52954B):
+/// bit4 (16) when the rhw dword is negative or >= limits[4]; otherwise
+/// bit3 y-below / bit2 y-above and bit1 x-below / bit0 x-above.  All
+/// comparisons are signed dword compares on the float bits.
+pub fn r593_sub_528d40_clip_bits(
+    px_bits: u32,
+    py_bits: u32,
+    rhw_bits: u32,
+    limits: &[i32; 5],
+) -> u8 {
+    let sx = px_bits as i32;
+    let sy = py_bits as i32;
+    let rhw = rhw_bits as i32;
+    if rhw < 0 || rhw >= limits[4] {
+        return 16;
+    }
+    let mut c = 0u8;
+    if sy < 0 || sy < limits[2] {
+        c = 8;
+    } else if sy > limits[3] {
+        c = 4;
+    }
+    if sx < 0 || sx < limits[0] {
+        c |= 1;
+    } else if sx > limits[1] {
+        c |= 2;
+    }
+    c
+}
 
 // ---------------------------------------------------------------------------
 // 0x0052C7B0 — STREAM buffer greedy-level decrement
@@ -1433,5 +1709,110 @@ mod tests {
         assert_eq!(R593_51C6D0_STACK_FRAME[2].1, 0);
         assert_eq!(R593_51C6D0_STACK_FRAME[1].1, 0x51CB88);
         assert_eq!(R593_51C6D0_STACK_FRAME[4].1, 0x4F78F7);
+    }
+
+    #[test]
+    fn r649_a0_528d40_observed_state_oracle_all_seven_dumps() {
+        // Synthetic record floats injected into slot 0 at 0x89236C (same
+        // values in all 7 dumps); sub_528D40 itself is the dump's own code.
+        let vals: [[f32; 8]; 3] = [
+            [1.5, -2.25, 3.75, 4.5, -5.25, 6.125, 7.0, -8.5],
+            [-11.25, 9.5, -0.875, 12.0, 3.25, -6.5, -1.75, 2.5],
+            [20.0, 30.0, -40.0, 50.0, 60.0, -70.0, 80.0, 90.0],
+        ];
+        assert_eq!(R593_649_528D40_ORACLE_EARLY, [199, 8, 14, 18]);
+        assert_eq!(R593_649_528D40_ORACLE_VPTR_OFFSETS, [64, 96, 128, 160]);
+        assert_eq!(R593_649_528D40_ORACLE_RHW_BITS, R593_528D40_RHW_BITS);
+        for di in 0..7 {
+            let s = R593_649_528D40_ORACLE_SCREEN_BITS[di];
+            let (c1, c2) = (f32::from_bits(s[0]), f32::from_bits(s[1]));
+            let (o1, o2) = (f32::from_bits(s[2]), f32::from_bits(s[3]));
+            let lim = R593_649_528D40_ORACLE_LIMITS[di];
+            // v71 == 0: raw record floats projected by the two affine lines.
+            for j in 0..4 {
+                let x = r593_sub_528d40_project(vals[0][2 * j], c1, o1);
+                let y = r593_sub_528d40_project(vals[0][2 * j + 1], c2, o2);
+                assert_eq!(
+                    x.to_bits(),
+                    R593_649_528D40_ORACLE_V0_ONE_VERT_BITS[di][2 * j]
+                );
+                assert_eq!(
+                    y.to_bits(),
+                    R593_649_528D40_ORACLE_V0_ONE_VERT_BITS[di][2 * j + 1]
+                );
+                assert_eq!(
+                    r593_sub_528d40_clip_bits(x.to_bits(), y.to_bits(), R593_528D40_RHW_BITS, &lim),
+                    R593_649_528D40_ORACLE_V0_ONE_CLIP[di][j]
+                );
+            }
+            // v71 == 1: scaled + biased + 3x3 matrix (real sub_54B9E0 block).
+            let m = R593_649_528D40_ORACLE_V1_MATRIX_BITS[di];
+            let mut mf = [0.0f32; 12];
+            for k in 0..12 {
+                mf[k] = f32::from_bits(m[k]);
+            }
+            let t = r593_sub_528d40_transform(&vals[0], &mf);
+            for j in 0..4 {
+                let x = r593_sub_528d40_project(t[2 * j], c1, o1);
+                let y = r593_sub_528d40_project(t[2 * j + 1], c2, o2);
+                assert_eq!(
+                    x.to_bits(),
+                    R593_649_528D40_ORACLE_V1_ONE_VERT_BITS[di][2 * j]
+                );
+                assert_eq!(
+                    y.to_bits(),
+                    R593_649_528D40_ORACLE_V1_ONE_VERT_BITS[di][2 * j + 1]
+                );
+                assert_eq!(
+                    r593_sub_528d40_clip_bits(x.to_bits(), y.to_bits(), R593_528D40_RHW_BITS, &lim),
+                    R593_649_528D40_ORACLE_V1_ONE_CLIP[di][j]
+                );
+            }
+            // Second emitted record in the three-record scenario is record 2.
+            let t2 = r593_sub_528d40_transform(&vals[2], &mf);
+            for j in 0..4 {
+                let x = r593_sub_528d40_project(vals[2][2 * j], c1, o1);
+                let y = r593_sub_528d40_project(vals[2][2 * j + 1], c2, o2);
+                assert_eq!(
+                    x.to_bits(),
+                    R593_649_528D40_ORACLE_V0_TWO_VERT_BITS[di][2 * j]
+                );
+                assert_eq!(
+                    y.to_bits(),
+                    R593_649_528D40_ORACLE_V0_TWO_VERT_BITS[di][2 * j + 1]
+                );
+                assert_eq!(
+                    r593_sub_528d40_clip_bits(x.to_bits(), y.to_bits(), R593_528D40_RHW_BITS, &lim),
+                    R593_649_528D40_ORACLE_V0_TWO_CLIP[di][j]
+                );
+                let x = r593_sub_528d40_project(t2[2 * j], c1, o1);
+                let y = r593_sub_528d40_project(t2[2 * j + 1], c2, o2);
+                assert_eq!(
+                    x.to_bits(),
+                    R593_649_528D40_ORACLE_V1_TWO_VERT_BITS[di][2 * j]
+                );
+                assert_eq!(
+                    y.to_bits(),
+                    R593_649_528D40_ORACLE_V1_TWO_VERT_BITS[di][2 * j + 1]
+                );
+                assert_eq!(
+                    r593_sub_528d40_clip_bits(x.to_bits(), y.to_bits(), R593_528D40_RHW_BITS, &lim),
+                    R593_649_528D40_ORACLE_V1_TWO_CLIP[di][j]
+                );
+            }
+            // Clip bit4 (rhw >= limit) is only reachable by lowering the limit.
+            let mut low = lim;
+            low[4] = 0x3F00_0000;
+            for j in 0..4 {
+                let x = f32::from_bits(R593_649_528D40_ORACLE_V0_ONE_VERT_BITS[di][2 * j]);
+                let y = f32::from_bits(R593_649_528D40_ORACLE_V0_ONE_VERT_BITS[di][2 * j + 1]);
+                assert_eq!(
+                    r593_sub_528d40_clip_bits(x.to_bits(), y.to_bits(), R593_528D40_RHW_BITS, &low),
+                    R593_649_528D40_ORACLE_CLIP16[di]
+                );
+            }
+        }
+        // v71==1 with 661968[slot] in {1,2,3}: early return EAX=4*slot (0).
+        assert_eq!(R593_649_528D40_ORACLE_SUBKIND_RET, [0; 7]);
     }
 }

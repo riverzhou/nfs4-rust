@@ -1,0 +1,2377 @@
+{
+ "round": 649,
+ "group": 5,
+ "dumps": [
+  "pairfinal",
+  "gstatecheck",
+  "gstatecheck2",
+  "inputlive",
+  "inputlive2",
+  "dialog",
+  "pause"
+ ],
+ "stacks": {
+  "pairfinal": {
+   "bytes": 2758656,
+   "threads": 42,
+   "450B50_ret_hits": [],
+   "576DA0_ret_hits": []
+  },
+  "gstatecheck": {
+   "bytes": 2515232,
+   "threads": 39,
+   "450B50_ret_hits": [],
+   "576DA0_ret_hits": []
+  },
+  "gstatecheck2": {
+   "bytes": 2524416,
+   "threads": 40,
+   "450B50_ret_hits": [],
+   "576DA0_ret_hits": []
+  },
+  "inputlive": {
+   "bytes": 2494464,
+   "threads": 38,
+   "450B50_ret_hits": [],
+   "576DA0_ret_hits": []
+  },
+  "inputlive2": {
+   "bytes": 2494464,
+   "threads": 38,
+   "450B50_ret_hits": [],
+   "576DA0_ret_hits": []
+  },
+  "dialog": {
+   "bytes": 3398948,
+   "threads": 53,
+   "450B50_ret_hits": [],
+   "576DA0_ret_hits": []
+  },
+  "pause": {
+   "bytes": 3509540,
+   "threads": 54,
+   "450B50_ret_hits": [],
+   "576DA0_ret_hits": []
+  }
+ },
+ "450B50": {
+  "pairfinal": {
+   "cache_head": [
+    -1,
+    1
+   ],
+   "cache_nonempty_rows": 0,
+   "class_widths": [
+    40,
+    168
+   ],
+   "car_first_record_head": [
+    8,
+    1,
+    168
+   ],
+   "car_first_record_sha256": "d842ce02ec68d75b735f1be7c88dd8633ae7b8f2d770da31d8741f0c898cd18e",
+   "sel0_p50": 1,
+   "caller_66198c_nonzero_bytes": 0,
+   "caller_6619dc_nonzero_bytes": 0,
+   "caller_72b448_nonzero_dwords": 0,
+   "racer_a74_558_nonzero_dwords": 0,
+   "racer_a74_558": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "stack_ret_hits": []
+  },
+  "gstatecheck": {
+   "cache_head": [
+    -1,
+    1
+   ],
+   "cache_nonempty_rows": 0,
+   "class_widths": [
+    40,
+    168
+   ],
+   "car_first_record_head": [
+    8,
+    1,
+    168
+   ],
+   "car_first_record_sha256": "d842ce02ec68d75b735f1be7c88dd8633ae7b8f2d770da31d8741f0c898cd18e",
+   "sel0_p50": 1,
+   "caller_66198c_nonzero_bytes": 0,
+   "caller_6619dc_nonzero_bytes": 0,
+   "caller_72b448_nonzero_dwords": 0,
+   "racer_a74_558_nonzero_dwords": 0,
+   "racer_a74_558": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "stack_ret_hits": []
+  },
+  "gstatecheck2": {
+   "cache_head": [
+    -1,
+    1
+   ],
+   "cache_nonempty_rows": 0,
+   "class_widths": [
+    40,
+    168
+   ],
+   "car_first_record_head": [
+    8,
+    1,
+    168
+   ],
+   "car_first_record_sha256": "d842ce02ec68d75b735f1be7c88dd8633ae7b8f2d770da31d8741f0c898cd18e",
+   "sel0_p50": 1,
+   "caller_66198c_nonzero_bytes": 0,
+   "caller_6619dc_nonzero_bytes": 0,
+   "caller_72b448_nonzero_dwords": 0,
+   "racer_a74_558_nonzero_dwords": 0,
+   "racer_a74_558": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "stack_ret_hits": []
+  },
+  "inputlive": {
+   "cache_head": [
+    -1,
+    1
+   ],
+   "cache_nonempty_rows": 0,
+   "class_widths": [
+    40,
+    168
+   ],
+   "car_first_record_head": [
+    8,
+    1,
+    168
+   ],
+   "car_first_record_sha256": "d842ce02ec68d75b735f1be7c88dd8633ae7b8f2d770da31d8741f0c898cd18e",
+   "sel0_p50": 1,
+   "caller_66198c_nonzero_bytes": 0,
+   "caller_6619dc_nonzero_bytes": 0,
+   "caller_72b448_nonzero_dwords": 0,
+   "racer_a74_558_nonzero_dwords": 0,
+   "racer_a74_558": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "stack_ret_hits": []
+  },
+  "inputlive2": {
+   "cache_head": [
+    -1,
+    1
+   ],
+   "cache_nonempty_rows": 0,
+   "class_widths": [
+    40,
+    168
+   ],
+   "car_first_record_head": [
+    8,
+    1,
+    168
+   ],
+   "car_first_record_sha256": "d842ce02ec68d75b735f1be7c88dd8633ae7b8f2d770da31d8741f0c898cd18e",
+   "sel0_p50": 1,
+   "caller_66198c_nonzero_bytes": 0,
+   "caller_6619dc_nonzero_bytes": 0,
+   "caller_72b448_nonzero_dwords": 0,
+   "racer_a74_558_nonzero_dwords": 0,
+   "racer_a74_558": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "stack_ret_hits": []
+  },
+  "dialog": {
+   "cache_head": [
+    -1,
+    1
+   ],
+   "cache_nonempty_rows": 0,
+   "class_widths": [
+    40,
+    168
+   ],
+   "car_first_record_head": [
+    8,
+    1,
+    168
+   ],
+   "car_first_record_sha256": "d842ce02ec68d75b735f1be7c88dd8633ae7b8f2d770da31d8741f0c898cd18e",
+   "sel0_p50": 1,
+   "caller_66198c_nonzero_bytes": 0,
+   "caller_6619dc_nonzero_bytes": 0,
+   "caller_72b448_nonzero_dwords": 0,
+   "racer_a74_558_nonzero_dwords": 0,
+   "racer_a74_558": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "stack_ret_hits": []
+  },
+  "pause": {
+   "cache_head": [
+    -1,
+    1
+   ],
+   "cache_nonempty_rows": 0,
+   "class_widths": [
+    40,
+    168
+   ],
+   "car_first_record_head": [
+    8,
+    1,
+    168
+   ],
+   "car_first_record_sha256": "d842ce02ec68d75b735f1be7c88dd8633ae7b8f2d770da31d8741f0c898cd18e",
+   "sel0_p50": 1,
+   "caller_66198c_nonzero_bytes": 0,
+   "caller_6619dc_nonzero_bytes": 0,
+   "caller_72b448_nonzero_dwords": 0,
+   "racer_a74_558_nonzero_dwords": 0,
+   "racer_a74_558": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "stack_ret_hits": []
+  }
+ },
+ "576DA0": {
+  "pairfinal": {
+   "voice_counter_5c7a10": 1,
+   "active_list_count_9ec374": 0,
+   "free_list_count_9ec358": 0,
+   "list_area_nonzero_dwords": 0,
+   "writable_refs_5c7a14": 0,
+   "writable_refs_5c79f8": 0,
+   "writable_refs_5c7a18": 0,
+   "all_memory_pointers_to_577360": [
+    "0x5c7a18"
+   ],
+   "stack_ret_hits": []
+  },
+  "gstatecheck": {
+   "voice_counter_5c7a10": 1,
+   "active_list_count_9ec374": 0,
+   "free_list_count_9ec358": 0,
+   "list_area_nonzero_dwords": 0,
+   "writable_refs_5c7a14": 0,
+   "writable_refs_5c79f8": 0,
+   "writable_refs_5c7a18": 0,
+   "all_memory_pointers_to_577360": [
+    "0x5c7a18"
+   ],
+   "stack_ret_hits": []
+  },
+  "gstatecheck2": {
+   "voice_counter_5c7a10": 1,
+   "active_list_count_9ec374": 0,
+   "free_list_count_9ec358": 0,
+   "list_area_nonzero_dwords": 0,
+   "writable_refs_5c7a14": 0,
+   "writable_refs_5c79f8": 0,
+   "writable_refs_5c7a18": 0,
+   "all_memory_pointers_to_577360": [
+    "0x5c7a18"
+   ],
+   "stack_ret_hits": []
+  },
+  "inputlive": {
+   "voice_counter_5c7a10": 1,
+   "active_list_count_9ec374": 0,
+   "free_list_count_9ec358": 0,
+   "list_area_nonzero_dwords": 0,
+   "writable_refs_5c7a14": 0,
+   "writable_refs_5c79f8": 0,
+   "writable_refs_5c7a18": 0,
+   "all_memory_pointers_to_577360": [
+    "0x5c7a18"
+   ],
+   "stack_ret_hits": []
+  },
+  "inputlive2": {
+   "voice_counter_5c7a10": 1,
+   "active_list_count_9ec374": 0,
+   "free_list_count_9ec358": 0,
+   "list_area_nonzero_dwords": 0,
+   "writable_refs_5c7a14": 0,
+   "writable_refs_5c79f8": 0,
+   "writable_refs_5c7a18": 0,
+   "all_memory_pointers_to_577360": [
+    "0x5c7a18"
+   ],
+   "stack_ret_hits": []
+  },
+  "dialog": {
+   "voice_counter_5c7a10": 1,
+   "active_list_count_9ec374": 0,
+   "free_list_count_9ec358": 0,
+   "list_area_nonzero_dwords": 0,
+   "writable_refs_5c7a14": 0,
+   "writable_refs_5c79f8": 0,
+   "writable_refs_5c7a18": 0,
+   "all_memory_pointers_to_577360": [
+    "0x5c7a18",
+    "0x735f1e2a",
+    "0x735fbe6a"
+   ],
+   "stack_ret_hits": []
+  },
+  "pause": {
+   "voice_counter_5c7a10": 1,
+   "active_list_count_9ec374": 0,
+   "free_list_count_9ec358": 0,
+   "list_area_nonzero_dwords": 0,
+   "writable_refs_5c7a14": 0,
+   "writable_refs_5c79f8": 0,
+   "writable_refs_5c7a18": 0,
+   "all_memory_pointers_to_577360": [
+    "0x5c7a18",
+    "0x735f1e2a",
+    "0x735fbe6a"
+   ],
+   "stack_ret_hits": []
+  }
+ },
+ "oracle": {
+  "pairfinal": {
+   "4510F0_keys": [
+    {
+     "key": [
+      1,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      0,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      1,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    }
+   ],
+   "451890_8": {
+    "ret": 0,
+    "rec0": 1,
+    "log": [
+     [
+      "seek",
+      6047166,
+      40
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      80,
+      false
+     ]
+    ]
+   },
+   "full_450B50": {
+    "1,0": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "1,1": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "8,1": {
+     "ret": 0,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047166,
+       80
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       80,
+       false
+      ]
+     ]
+    }
+   }
+  },
+  "gstatecheck": {
+   "4510F0_keys": [
+    {
+     "key": [
+      1,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      0,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      1,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    }
+   ],
+   "451890_8": {
+    "ret": 0,
+    "rec0": 1,
+    "log": [
+     [
+      "seek",
+      6047166,
+      40
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      80,
+      false
+     ]
+    ]
+   },
+   "full_450B50": {
+    "1,0": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "1,1": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "8,1": {
+     "ret": 0,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047166,
+       80
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       80,
+       false
+      ]
+     ]
+    }
+   }
+  },
+  "gstatecheck2": {
+   "4510F0_keys": [
+    {
+     "key": [
+      1,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      0,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      1,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    }
+   ],
+   "451890_8": {
+    "ret": 0,
+    "rec0": 1,
+    "log": [
+     [
+      "seek",
+      6047166,
+      40
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      80,
+      false
+     ]
+    ]
+   },
+   "full_450B50": {
+    "1,0": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "1,1": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "8,1": {
+     "ret": 0,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047166,
+       80
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       80,
+       false
+      ]
+     ]
+    }
+   }
+  },
+  "inputlive": {
+   "4510F0_keys": [
+    {
+     "key": [
+      1,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      0,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      1,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    }
+   ],
+   "451890_8": {
+    "ret": 0,
+    "rec0": 1,
+    "log": [
+     [
+      "seek",
+      6047166,
+      40
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      80,
+      false
+     ]
+    ]
+   },
+   "full_450B50": {
+    "1,0": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "1,1": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "8,1": {
+     "ret": 0,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047166,
+       80
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       80,
+       false
+      ]
+     ]
+    }
+   }
+  },
+  "inputlive2": {
+   "4510F0_keys": [
+    {
+     "key": [
+      1,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      0,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      1,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    }
+   ],
+   "451890_8": {
+    "ret": 0,
+    "rec0": 1,
+    "log": [
+     [
+      "seek",
+      6047166,
+      40
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      80,
+      false
+     ]
+    ]
+   },
+   "full_450B50": {
+    "1,0": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "1,1": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "8,1": {
+     "ret": 0,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047166,
+       80
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       80,
+       false
+      ]
+     ]
+    }
+   }
+  },
+  "dialog": {
+   "4510F0_keys": [
+    {
+     "key": [
+      1,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      0,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      1,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    }
+   ],
+   "451890_8": {
+    "ret": 0,
+    "rec0": 1,
+    "log": [
+     [
+      "seek",
+      6047166,
+      40
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      80,
+      false
+     ]
+    ]
+   },
+   "full_450B50": {
+    "1,0": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "1,1": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "8,1": {
+     "ret": 0,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047166,
+       80
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       80,
+       false
+      ]
+     ]
+    }
+   }
+  },
+  "pause": {
+   "4510F0_keys": [
+    {
+     "key": [
+      1,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      0,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      8,
+      0
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    {
+     "key": [
+      1,
+      1
+     ],
+     "ret": 0,
+     "log": [
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268564992,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    }
+   ],
+   "451890_8": {
+    "ret": 0,
+    "rec0": 1,
+    "log": [
+     [
+      "seek",
+      6047166,
+      40
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80
+     ],
+     [
+      "fread",
+      0,
+      268563456,
+      40,
+      1,
+      80,
+      false
+     ]
+    ]
+   },
+   "full_450B50": {
+    "1,0": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "1,1": {
+     "ret": 1,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047192,
+       168
+      ],
+      [
+       "fread",
+       1,
+       268563456,
+       168,
+       1,
+       168,
+       false
+      ]
+     ]
+    },
+    "8,1": {
+     "ret": 0,
+     "out3": 0,
+     "out5": 0,
+     "log": [
+      [
+       "seek",
+       6047166,
+       40
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       40,
+       true
+      ],
+      [
+       "seek",
+       6047166,
+       80
+      ],
+      [
+       "fread",
+       0,
+       268533688,
+       40,
+       1,
+       80,
+       false
+      ]
+     ]
+    }
+   }
+  }
+ }
+}

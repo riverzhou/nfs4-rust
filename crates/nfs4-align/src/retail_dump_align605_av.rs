@@ -12,7 +12,7 @@
 //! |---|---|---|---|---|
 //! | 43A8A0 | 0x0043A8A0 | 134 | verified | basis at 0x661D98+0x34 == camera_pose right/up/forward; sign flips on 0,1,2,6,7,8 |
 //! | 52D8C0 | 0x0052D8C0 | 133 | verified (observed-state, R639) | 7/7 live STRM state=2 (loop gate false); tail calls (field1) and (-1,100), then *base=0 |
-//! | 576DA0 | 0x00576DA0 | 133 | partial | 0xFE/6/0x7F code constants; 7/7 audio lists empty, no live voice object |
+//! | 576DA0 | 0x00576DA0 | 133 | partial | 0xFE/6/0x7F code constants; Round649: 5C7A10=1 == PE .data initial (only ctor 577471/57747A read+inc) -> 577360 never ran; 9EC340..9EC3A0 all zero, no writable class-record refs 5C7A14/5C79F8, 304 TEB stacks 0 post-call PC hits |
 //! | 47F1C0 | 0x0047F1C0 | 132 | verified | 99-entry table at 0x5B482C, +0xC value, null terminator at 99 |
 //! | 476DD0 | 0x00476DD0 | 129 | verified | 23 live records in 0x68A094, +896/+796/+800 accessor values, 12-case oracle |
 //! | 477590 | 0x00477590 | 129 | verified | 7/7 flag 0x7C4BEC=0, limit 0x68C340=0, 19/38 low-byte arrays all nonzero -> 1 |
@@ -300,6 +300,23 @@ pub const R605AV_576DA0_SHORT_RET: [i32; 2] = [0, 0];
 pub const R605AV_576DA0_FE_BYTES: [u8; 4] = [0xC6, 0x41, 0x0C, 0xFE];
 pub const R605AV_576DA0_CMP7F_BYTES: [u8; 4] = [0x83, 0x3C, 0x24, 0x7F];
 pub const R605AV_576DA0_NO_VOICE_ID_COUNTER: u32 = 1;
+
+// ---- Round 649: the voice ctor never ran in any of the seven dumps --------
+/// 0x5C7A10 is 1 in the PE .data image (VA 0x5C7A10, file offset 0x1C6010)
+/// and is only read + incremented by the voice ctor at 0x577471 / 0x57747A.
+/// It is still 1 in 7/7 dumps, so sub_577360 was never called: the two lists
+/// 0x9EC374 / 0x9EC358 and the whole 0x9EC340..0x9EC3A0 area are zero.
+pub const R649_576DA0_VOICE_COUNTER: [u32; 7] = [1; 7];
+pub const R649_576DA0_COUNTER_PE_INITIAL: u32 = 1;
+pub const R649_576DA0_LIST_AREA_NONZERO_DWORDS: [u32; 7] = [0; 7];
+/// Writable-memory references to the sound-descriptor class records
+/// 0x5C7A14 / 0x5C79F8 (0x557390 stores the class pointer at [object+8])
+/// and to 0x5C7A18: 0 / 0 / 0 in 7/7.  The three 0x5C7A14 hits in the whole
+/// image are code immediates (0x55F3F5, 0x55F620, 0x572170) only.
+pub const R649_576DA0_WRITABLE_CLASS_REFS: [[u32; 3]; 7] = [[0; 3]; 7];
+/// Post-call return addresses 0x576E59 / 0x57782E / 0x5778A7 in the 304 TEB
+/// stacks (19,695,720 bytes): 0 hits.
+pub const R649_576DA0_STACK_RET_HITS: [u32; 7] = [0; 7];
 
 // ===================== sub_47F1C0 @ 0x0047F1C0 =====================
 // Name lookup in the 99-entry table at 0x5B482C (5 dwords/entry: name ptr,
@@ -876,6 +893,26 @@ mod tests {
         }
         assert_eq!(R605AV_576DA0_FE_BYTES, [0xC6, 0x41, 0x0C, 0xFE]);
         assert_eq!(R605AV_576DA0_CMP7F_BYTES, [0x83, 0x3C, 0x24, 0x7F]);
+    }
+
+    /// Round 649 group a5: 0x5C7A10 == 1 is the PE .data initial value and the
+    /// ctor is its only writer (read+inc at 0x577471/0x57747A), so sub_577360
+    /// never ran in these seven process lifetimes.  The voice lists and the
+    /// whole list area are zero, and no object carries a class pointer.
+    /// Numbers: docs/data/round649_a5_probe.json (7/7 dumps).
+    #[test]
+    fn r649_a5_576da0_voice_ctor_never_ran_in_seven_dumps() {
+        assert_eq!(R605AV_576DA0_NO_VOICE_ID_COUNTER, 1);
+        assert_eq!(R649_576DA0_VOICE_COUNTER, [1; 7]);
+        assert_eq!(R649_576DA0_COUNTER_PE_INITIAL, 1);
+        assert_eq!(R649_576DA0_LIST_AREA_NONZERO_DWORDS, [0; 7]);
+        assert_eq!(R649_576DA0_WRITABLE_CLASS_REFS, [[0; 3]; 7]);
+        assert_eq!(R649_576DA0_STACK_RET_HITS, [0; 7]);
+        // The statements the scratch-voice oracle pinned still hold.
+        assert!(r605av_576da0_result(6));
+        assert!(!r605av_576da0_result(5));
+        assert_eq!(r605av_576da0_header8(6, 0x7F, 0x043F), 0x043F);
+        assert_eq!(r605av_576da0_header8(6, 0x80, 0x043F), 0);
     }
 
     #[test]

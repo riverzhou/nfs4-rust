@@ -22,7 +22,7 @@
 //! | `sub_480700` | partial | current menu 0x726CF4 has 5 non-null strings; 729284=1/0 -> spacing 48/60; 8287C0=8 -> 726C9C=0 expected but dump holds 0xFF, rect bits imply width 190 not >=330 (stale) |
 //! | `sub_49FA40` | partial | 729284=1 (6) / 0 (dialog); font15=0x5B84D0, font16=0x5B84F0; 59799D=640.0f, 853A98=3840/640; glyph widths come from the engine, not from a dump scalar |
 //! | `sub_56AFAC` | verified | 355-byte body pinned; copy of the dump-observed 355-byte source bytes reproduces them for all 8 destination alignments and all lengths 0..=355 |
-//! | `sub_450B50` | partial | 7C4CDC=0, 7C4CE0=1, sel0+0x50=1, sel1+0x50=0; 450190 overwrites the basename with "%04d.DAM" (aDam=0x5B06B8), so the dumped 67BC70="SaveData\DB\Trophy.CDB" is sub_450220(4)'s sub_450120(4) output, not a 450B50 path; file existence is not in dumps |
+//! | `sub_450B50` | partial | 7C4CDC=0, 7C4CE0=1, sel0+0x50=1, sel1+0x50=0; 450190 overwrites the basename with "%04d.DAM" (aDam=0x5B06B8), so the dumped 67BC70="SaveData\DB\Trophy.CDB" is sub_450220(4)'s sub_450120(4) output, not a 450B50 path; Round649: cache 60 rows empty (row0=[-1,1], 7C4B80=1 gate on), 4510F0 starts at record index 1 -> fseek 168 EOF for keys (1,0)/(8,1)/(0,0)/(8,0)/(1,1), four callers' persistent outputs (66198C/6619DC/72B448/racer +0xA74 +0x558) all zero 7/7, 304 TEB stacks 0 return-PC hits -> success branch unreachable |
 //!
 //! None of these pure functions is wired into engine behaviour.
 
@@ -1351,6 +1351,45 @@ pub const R601Y_450B50_CDB_EA: u32 = 0x005B06B4;
 pub const R601Y_450B50_DAM_EA: u32 = 0x005B06B8;
 pub const R601Y_450B50_TMPL_EA: u32 = 0x005B07BC;
 pub const R601Y_450B50_PATH_EA: u32 = 0x0067BC70;
+
+// ---- Round 649: the 450B50 success branch cannot be reached in any dump ----
+/// 60-row Car cache at 0x67BE70 (172 B per row).  Row 0 is
+/// `[index = -1, 1, ...]`: `nonempty_rows` counts rows whose first dword
+/// is not -1; all seven dumps have zero such rows.
+pub const R649_450B50_CACHE_NONEMPTY_ROWS: [u32; 7] = [0; 7];
+pub const R649_450B50_CACHE_ROW0: [i32; 2] = [-1, 1];
+/// sub_44FEE0 scans the cache only while dword_7C4B80 == dword_67BE74 (1 == 1).
+pub const R649_450B50_CACHE_GATE_EQUAL: bool = true;
+/// dword_5B0734 = [0x28 (Players), 0xA8 (Car)].  Car.CDB has one 168 B record
+/// at FILE._ptr(0x5C45D8); 7/7 same head [8, 1, 0xA8] and same SHA-256.
+pub const R649_450B50_CLASS_WIDTH: [u32; 2] = [0x28, 0xA8];
+pub const R649_450B50_CAR_RECORD_HEAD: [u32; 3] = [8, 1, 0xA8];
+/// sub_450EC0 starts the Car scan at record index 1 (v10 = 1), so 4536F0
+/// fseek()s to 168 and fread()s 168 B -> EOF.  4510F0 returns 0 for every
+/// tested key, including the only live record's own key (8, 1).
+pub const R649_450B50_4510F0_START_INDEX: u32 = 1;
+pub const R649_450B50_4510F0_KEYS: [[u32; 2]; 5] = [[1, 0], [8, 1], [0, 0], [8, 0], [1, 1]];
+pub const R649_450B50_4510F0_RET: [i32; 7] = [0; 7];
+/// Full 450B50 with caller-shaped args on the dumps' own code and memory:
+/// (a1=1, a2=0) and (1, 1) return 1 with *a3 = *a5 = 0 (RecordNotFound);
+/// (8, 1) returns 0 at 451890 (Players has only record 1, field0 == 1).
+pub const R649_450B50_FULL_1_0_RET: [i32; 7] = [1; 7];
+pub const R649_450B50_FULL_1_1_RET: [i32; 7] = [1; 7];
+pub const R649_450B50_FULL_8_1_RET: [i32; 7] = [0; 7];
+/// Nothing the four callers would persist after a 450B50 call is nonzero:
+/// columns = [0x66198C nonzero bytes (80 B after 0x442290),
+///            0x6619DC nonzero bytes (40 B),
+///            0x72B448..0x72B580 nonzero dwords (0x138 B after 0x49CD70),
+///            8 racers x (+0xA74, +0x558) nonzero dwords (after 0x4458B0)].
+pub const R649_450B50_CALLER_RESIDUE_NONZERO: [[u32; 4]; 7] = [[0; 4]; 7];
+/// TEB stack scan for the four post-call return addresses
+/// 0x4422FC / 0x445AFC / 0x49CDD3 / 0x4C5860: 0 hits in 304 stacks,
+/// 19,695,720 bytes (per-dump thread counts and bytes below).
+pub const R649_450B50_STACK_RET_HITS: [u32; 7] = [0; 7];
+pub const R649_450B50_TEB_THREADS: [u32; 7] = [42, 39, 40, 38, 38, 53, 54];
+pub const R649_450B50_TEB_BYTES: [u32; 7] = [
+    2_758_656, 2_515_232, 2_524_416, 2_494_464, 2_494_464, 3_398_948, 3_509_540,
+];
 
 // ===========================================================================
 // sub_4C3570 @ 0x004C3570 — car-selection entry initialisation (470 B, 4 callers)
@@ -3128,6 +3167,46 @@ mod tests {
             assert!(p.ends_with(".DAM"), "{p}");
             assert!(!p.ends_with(".CDB"), "{p}");
         }
+    }
+
+    /// Round 649 group a5: the 450B50 success branch is not just missing from
+    /// the snapshots - it is unreachable with the live state.  All numbers are
+    /// from docs/data/round649_a5_probe.json (dump_align_kit + Unicorn, 7/7).
+    #[test]
+    fn r649_a5_450b50_live_state_cannot_reach_success_branch() {
+        // 60-row cache: row0 = [index -1, 1, ...], every row empty.
+        assert_eq!(R649_450B50_CACHE_NONEMPTY_ROWS, [0; 7]);
+        assert_eq!(R649_450B50_CACHE_ROW0, [-1, 1]);
+        assert!(R649_450B50_CACHE_GATE_EQUAL);
+        for d in R601Y_450B50_DUMP {
+            assert_eq!(d.sel0_p50, R649_450B50_CACHE_ROW0[1] as u32);
+        }
+        // Car.CDB: one 168 B record only, head [8, 1, 0xa8, ...].
+        assert_eq!(R649_450B50_CLASS_WIDTH, [0x28, 0xA8]);
+        assert_eq!(R649_450B50_CAR_RECORD_HEAD, [8, 1, 0xA8]);
+        // sub_450EC0 starts the record scan at index 1 -> fseek(168) -> EOF.
+        assert_eq!(R649_450B50_4510F0_START_INDEX, 1);
+        assert_eq!(
+            R649_450B50_4510F0_KEYS,
+            [[1, 0], [8, 1], [0, 0], [8, 0], [1, 1]]
+        );
+        assert_eq!(R649_450B50_4510F0_RET, [0; 7]);
+        // Full dump-code 450B50: both live selector values stall at 4510F0.
+        assert_eq!(R649_450B50_FULL_1_0_RET, [1; 7]);
+        assert_eq!(R649_450B50_FULL_1_1_RET, [1; 7]);
+        assert_eq!(R649_450B50_FULL_8_1_RET, [0; 7]);
+        let live = r601y_450b50_outcome(true, false, false, false, false, false, 0);
+        assert_eq!(live, R601y450b50Outcome::RecordNotFound);
+        assert_eq!(r601y_450b50_return_value(live), 1);
+        assert_eq!(r601y_450b50_outputs(live), (1, 0, false));
+        // The four callers' persistent outputs are zero in 7/7 dumps.
+        for row in R649_450B50_CALLER_RESIDUE_NONZERO {
+            assert_eq!(row, [0; 4]);
+        }
+        // 304 TEB stacks (19,695,720 B) contain none of the four return PCs.
+        assert_eq!(R649_450B50_STACK_RET_HITS, [0; 7]);
+        assert_eq!(R649_450B50_TEB_THREADS.iter().sum::<u32>(), 304);
+        assert_eq!(R649_450B50_TEB_BYTES.iter().sum::<u32>(), 19_695_720);
     }
 
     // ---- Round 641 observed-state oracle (build/recon/round641/s5_oracle.py) ----

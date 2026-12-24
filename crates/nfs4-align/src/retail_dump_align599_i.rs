@@ -1525,4 +1525,84 @@ mod tests {
         assert!(!r599_420500_tail_54a448_active(0, 0, 0x100));
         assert!(!r599_420500_tail_54a448_active(0, 1, 0));
     }
+
+    /// Round 643 group 2 — dump-code observed-state oracle for `sub_407B10`.
+    ///
+    /// Every dump's own `0x00407B10` bytes ran on that dump's own memory with
+    /// a scratch racer whose `+0x774` points at a zeroed 20-byte record and
+    /// `edx=6, ecx=0x11223344, ebx=0x55667788`, stack `[0x99aabbcc, 0x1234,
+    /// 0x5678, 0x9a]`. All seven dumps returned the record pointer and wrote
+    /// `06 00 34 12 78 56 9a 00 88 77 66 55 44 33 22 11 cc bb aa 99`.
+    #[test]
+    fn r643_u2_407b10_dump_code_oracle_write() {
+        let args = R599407b10Args {
+            a2: 6,
+            a3: 0x1122_3344,
+            a4: 0x5566_7788,
+            a5: 0x99AA_BBCC,
+            a6: 0x1234,
+            a7: 0x5678,
+            a8: 0x9A,
+        };
+        assert_eq!(
+            r599_407b10_encode(args),
+            [
+                0x06, 0x00, 0x34, 0x12, 0x78, 0x56, 0x9A, 0x00, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33,
+                0x22, 0x11, 0xCC, 0xBB, 0xAA, 0x99
+            ]
+        );
+        assert_eq!(r599_407b10_target(0), None);
+        assert_eq!(r599_407b10_target(0x1001_3000), Some(0x1001_3000));
+    }
+
+    /// Round 643 group 2 — dump-code observed-state oracle for `sub_56E0A0`.
+    ///
+    /// Unicorn executed each dump's own `0x0056E0A0` bytes against a live
+    /// empty list root from that dump (`R599_56E0A0_DUMP_ROOTS`: count 0,
+    /// flags 3, head=tail=0, cmp=0x55CEC0, ctx=0, cs!=0; the critical-section
+    /// helpers were replaced by recording stubs). Six scratch nodes with
+    /// `node[4]=key<<5` and keys `[10, 20, 30, 25, 5, 40]` produced chain
+    /// keys `[5, 10, 20, 25, 30, 40]` (node ids `[5, 1, 2, 4, 3, 6]`),
+    /// count 6, tail 6, flags 3, on all seven dumps. A seventh node with key
+    /// 20 landed before the existing 20 (ids `[5,1,7,2,4,3,6]`), count 7.
+    #[test]
+    fn r643_u2_56e0a0_dump_code_oracle_live_root_insert() {
+        let keys = [10u32, 20, 30, 25, 5, 40];
+        let mut list = R599_56E0A0_DUMP_ROOTS[0];
+        let mut next = [0u32; 8];
+        for node in 1..=6u32 {
+            assert!(r599_56e0a0_insert(&mut list, &mut next, node, |n| {
+                keys[(n - 1) as usize]
+            }));
+        }
+        assert_eq!((list.count, list.tail, list.head, list.flags), (6, 6, 5, 3));
+        let mut order = Vec::new();
+        let mut cur = list.head;
+        while cur != 0 {
+            order.push(cur);
+            cur = next[cur as usize];
+        }
+        assert_eq!(order, vec![5, 1, 2, 4, 3, 6]);
+
+        let mut list7 = R599_56E0A0_DUMP_ROOTS[0];
+        let mut next7 = [0u32; 8];
+        for node in 1..=7u32 {
+            let key = if node == 7 {
+                20
+            } else {
+                keys[(node - 1) as usize]
+            };
+            assert!(r599_56e0a0_insert(&mut list7, &mut next7, node, |_| key));
+        }
+        assert_eq!((list7.count, list7.tail), (7, 6));
+        let mut order7 = Vec::new();
+        let mut cur7 = list7.head;
+        while cur7 != 0 {
+            order7.push(cur7);
+            cur7 = next7[cur7 as usize];
+        }
+        assert_eq!(order7, vec![5, 1, 7, 2, 4, 3, 6]);
+        let node = [0u8, 0, 0, 0, 0x78, 0x56, 0x34, 0x12];
+        assert_eq!(r599_56e0a0_key_5771c0(&node), 0x1234_5678);
+    }
 }

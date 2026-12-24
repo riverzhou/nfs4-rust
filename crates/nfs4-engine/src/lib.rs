@@ -1181,8 +1181,9 @@ pub struct Engine {
     /// (centre, ptBounding corners, parsed nbdData candidates).
     sector_rule_blocks: Vec<Option<crate::sector::SectorBlockGeom>>,
     sector_rule_neighbours: Vec<Vec<nfs4_assets::frd::BlockNeighbour>>,
-    /// Evaluated rule for this frame when the runtime state matches the
-    /// verified tick451 fixture; `None` -> no default sector filtering.
+    /// Evaluated rule for this frame from the current camera state (Round 656:
+    /// every state, no tick451 fixture gate); `None` -> no default sector
+    /// filtering.
     sector_rule_outcome: Option<crate::sector::SectorRuleOutcome>,
     /// Object-billboard batches hidden by the default rule (batch, original
     /// indices) so they can be restored when the state stops matching.
@@ -3491,13 +3492,13 @@ impl Engine {
     /// R553 captured vertex data (x[0,w], y[h/18,17h/18], rhw<1). Runtime
     /// threshold-pointer values in retail are 500 main /150 mirror; engine
     /// render here is the main view and uses 500.
-    /// Round 654: when the runtime state matches the verified tick451 fixture
-    /// (camera pose + VRoad node 1065 -> sector 133 + block 133 nbdData), the
-    /// retail 437770/435280 rule is evaluated by `sector.rs` (both views:
-    /// main + mirror descriptors from the same pose) and supplies the block
-    /// gate and per-block chunk call mask by default.  Other states, or the
-    /// old `NFS4_FRD_SECTOR_*` env variables / `NFS4_FRD_SECTOR_LEGACY=1`,
-    /// keep the old behavior (unfiltered or explicit diagnostic sets).
+    /// Round 654/656: the retail 437770/435280 rule is evaluated by
+    /// `sector.rs` from the current camera pose/basis and the current logical
+    /// viewport + fov (global view settings: max detail, the tick451 values),
+    /// for every camera state; both views (main + mirror) are built from the
+    /// same pose.  The old `NFS4_FRD_SECTOR_*` env variables /
+    /// `NFS4_FRD_SECTOR_LEGACY=1` keep the old behavior (unfiltered or
+    /// explicit diagnostic sets).
     fn compute_default_sector_rule(&self) -> Option<crate::sector::SectorRuleOutcome> {
         // The rule is part of the default exact-quad filter; if that filter
         // was rolled back (NFS4_FRD_QUAD_CULL_LEGACY=1), keep the old path.
@@ -3513,15 +3514,11 @@ impl Engine {
         {
             return None;
         }
-        let basis = self.camera.exact_basis()?;
-        let [right, up, forward] = [
-            basis[0].to_array(),
-            basis[1].to_array(),
-            basis[2].to_array(),
-        ];
-        if self.vroad_pts.len() != crate::sector::TICK451_VROAD_SAMPLES {
+        if self.vroad_pts.is_empty() {
             return None;
         }
+        let [right, up, forward] = self.camera.retail_basis();
+        let [right, up, forward] = [right.to_array(), up.to_array(), forward.to_array()];
         let (node, _) = self
             .vroad_pts
             .iter()
@@ -3530,45 +3527,68 @@ impl Engine {
             .min_by(|a, b| a.1.total_cmp(&b.1))?;
         let sector = (node >> 3) as u16;
         let candidates = self.sector_rule_neighbours.get(sector as usize)?;
-        if !crate::sector::is_tick451_state(
-            self.camera.position.to_array(),
+        // No parsed sector table -> no rule (never hide every billboard by
+        // accident on a track whose block headers did not load).
+        if candidates.is_empty() || self.sector_rule_blocks.is_empty() {
+            return None;
+        }
+        let (lw, lh) = if self.logical_rect.2 > 0.0 && self.logical_rect.3 > 0.0 {
+            (self.logical_rect.2, self.logical_rect.3)
+        } else {
+            let (w, h) = self.thrash.extent();
+            (w as f32, h as f32)
+        };
+        let fov_y = self.camera.fov_y;
+        if lw <= 0.0
+            || lh <= 0.0
+            || !fov_y.is_finite()
+            || fov_y <= 0.0
+            || fov_y >= std::f32::consts::PI
+        {
+            return None;
+        }
+        // Round 656: view descriptor = current camera pose/basis + the current
+        // logical viewport/fov (`SectorViewport`) + the retail global view
+        // settings (`sub_438250`: detail level 0 = the tick451 capture).
+        // Only the pose/basis are camera state; guard/fov/thresholds are the
+        // global render settings (see sector.rs).
+        let settings = crate::sector::RetailViewSettings::default();
+        let pos = self.camera.position.to_array();
+        let v0 = crate::sector::main_view_with_viewport(
+            pos,
             right,
             up,
             forward,
-            node,
-            self.vroad_pts.len(),
-            sector,
-            candidates,
-        ) {
-            return None;
-        }
-        let pos = self.camera.position.to_array();
-        let v0 = crate::sector::retail_main_view(pos, right, up, forward);
-        let v1 = crate::sector::retail_mirror_view(pos, right, up, forward);
+            crate::sector::SectorViewport::main_for_frame(lw, lh, fov_y),
+            settings,
+        );
+        let v1 = crate::sector::mirror_view_with_viewport(
+            pos,
+            right,
+            up,
+            forward,
+            crate::sector::SectorViewport::mirror_for_frame(lw, lh, fov_y),
+            settings,
+        );
         let out = crate::sector::evaluate_sector_rule(
             &v0,
             &v1,
             candidates,
             &self.sector_rule_blocks,
-            true,
+            settings.chunk10_enabled,
         );
-        if out.view0_pass != crate::sector::TICK451_VIEW0_PASS
-            || out.view1_pass != crate::sector::TICK451_VIEW1_PASS
-        {
-            return None;
-        }
         Some(out)
     }
 
-    /// Round 654: per-frame default sector rule.  Evaluates the rule only for
-    /// the verified tick451 state, then hides object-billboard batches whose
+    /// Round 654/656: per-frame default sector rule.  Evaluates the rule from
+    /// the current camera state, then hides object-billboard batches whose
     /// source block the rule denies (restoring them when the state changes).
     fn update_default_sector_rule(&mut self) {
         let outcome = self.compute_default_sector_rule();
         if let Some(out) = &outcome {
             if !self.sector_rule_logged {
                 log::info!(
-                    "static sector default rule: tick451 state matched; view0 {} blocks, view1 {} blocks, {} visited blocks, chunk mask from 437770 (env unset)",
+                    "static sector default rule: evaluated from current camera state/viewport; view0 {} blocks, view1 {} blocks, {} visited blocks, chunk mask from 437770 (env unset)",
                     out.view0_pass.len(),
                     out.view1_pass.len(),
                     out.chunk_masks.len()

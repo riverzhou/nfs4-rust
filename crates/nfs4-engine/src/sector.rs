@@ -23,9 +23,17 @@
 //! (Round 596 `S01`, 0x435280 view1 input blobs) has `view1` at the same
 //! position as `view0` with basis `(-right, up, -forward)` and its own
 //! thresholds (block distance 100, LOD 40/80, LOD forced to 0).  The engine
-//! draws its rear-view mirror from a different (approximate) camera, so the
-//! default path uses the rule only when the runtime state matches the
-//! verified tick451 fixture and otherwise keeps the old unfiltered output.
+//! draws its rear-view mirror from a different (approximate) camera; Round
+//! 654 first enabled the rule only for the verified tick451 fixture.
+//!
+//! Round 656 generalizes the descriptor to any camera state: only pose and
+//! basis come from the camera; the guard/fov numbers are global render state
+//! (`sub_453E60` / `sub_453F10`, the tick451 capture being the 4K instance)
+//! and the radii/LOD thresholds are global view settings (`sub_438C30` /
+//! `sub_438250`: the tick451 capture has detail level 0, which collapses the
+//! main LOD thresholds onto its 500 m radius).  `SectorViewport::main_for_frame`
+//! / `mirror_for_frame` rebuild those fields from the engine's current logical
+//! viewport and fov; `RetailViewSettings` models the detail-level tables.
 
 use nfs4_assets::frd::BlockNeighbour;
 
@@ -134,6 +142,11 @@ pub struct SectorView {
     pub max_y: f32,
     pub offset_x: f32,
     pub offset_y: f32,
+    /// `flt_5B0950` / `flt_5B0954` written by `sub_453F10` for the current
+    /// view rectangle and fov.  They are render state, not camera pose: the
+    /// tick451 values are +1446.825927734375 / -1446.825927734375.
+    pub proj_h: f32,
+    pub proj_v: f32,
     /// Square of `view+0x30` (block distance gate in `437770`).
     pub radius2: f32,
     /// Squares of `view+0x3c` / `view+0x40` for `sub_433890`.
@@ -143,6 +156,183 @@ pub struct SectorView {
     pub inv_z_limit: f32,
     /// `*(view) == 1`: `sub_433890`/`437770` force LOD 0.
     pub mirror: bool,
+}
+
+/// Viewport guard band + projection constants read by `sub_435280`
+/// (`dword_680F78..84`, `flt_680F98/9C`, `flt_5B0950/54`).  They are set per
+/// render pass by `sub_453E60` (guard) and `sub_453F10` (projection), i.e.
+/// global render state, not part of the camera pose.  `TICK451_MAIN` and
+/// `TICK451_MIRROR` are the captured instances; `main_for_frame` /
+/// `mirror_for_frame` rebuild the same fields from the engine's current
+/// logical viewport and vertical fov.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SectorViewport {
+    pub min_x: f32,
+    pub max_x: f32,
+    pub min_y: f32,
+    pub max_y: f32,
+    pub offset_x: f32,
+    pub offset_y: f32,
+    pub proj_h: f32,
+    pub proj_v: f32,
+}
+
+impl SectorViewport {
+    /// Tick451 main pass: `0x680F78..84 = 0/3840/120/2040`,
+    /// `flt_680F98/9C = 1920/1020`, `flt_5B0950/54 = ±1446.8259`.
+    pub const TICK451_MAIN: Self = Self {
+        min_x: 0.0,
+        max_x: 3840.0,
+        min_y: 120.0,
+        max_y: 2040.0,
+        offset_x: MAIN_OFFSET_X,
+        offset_y: MAIN_OFFSET_Y,
+        proj_h: PROJ_H,
+        proj_v: PROJ_V,
+    };
+    /// Tick320 mirror pass (R596 S01): `0x680F78..84 = 1380/2245/14/311`,
+    /// x centre 1812.5, y centre taken as the guard midpoint 162.5
+    /// (`0x680F9C` was not captured).  The projection scale is the main one
+    /// (Round 654 reproduced the tick451 view1 PASS set with it).
+    pub const TICK451_MIRROR: Self = Self {
+        min_x: 1380.0,
+        max_x: 2245.0,
+        min_y: 14.0,
+        max_y: 311.0,
+        offset_x: 1812.5,
+        offset_y: 162.5,
+        proj_h: PROJ_H,
+        proj_v: PROJ_V,
+    };
+
+    /// Main 3D pass for a `width`x`height` logical viewport with vertical fov
+    /// `fov_y` (radians).  `sub_453E60`/`51A120` set the main guard to the
+    /// inner 1/18 band (`[0,W] x [H/18,17H/18]` at the tick451 3840x2160
+    /// frame); `sub_453F10` gives `proj = 0.5*H/tan(fov_y/2)`; `flt_680F9C`
+    /// is the retail principal point `17H/36` (1020 at 2160p, i.e. the
+    /// `projection::RETAIL_NDC_Y_SHIFT` fraction).  These are all the tick451
+    /// values scaled to the current frame.
+    pub fn main_for_frame(width: f32, height: f32, fov_y: f32) -> Self {
+        let proj = 0.5 * height / (0.5 * fov_y).tan();
+        Self {
+            min_x: 0.0,
+            max_x: width,
+            min_y: height / 18.0,
+            max_y: height * 17.0 / 18.0,
+            offset_x: width * 0.5,
+            offset_y: height * 17.0 / 36.0,
+            proj_h: proj,
+            proj_v: -proj,
+        }
+    }
+
+    /// Mirror pass: the rear-view-mirror HUD quad.  Journal draw 7210 puts it
+    /// at 1380..2245 x 14..311 on the 3840x2160 HUD canvas (= the geometry
+    /// `draw_live_mirror` uses).  Centre = the rect centre; projection scale =
+    /// the main pass (the tick320 capture only pinned the guard numbers).
+    pub fn mirror_for_frame(width: f32, height: f32, fov_y: f32) -> Self {
+        let proj = 0.5 * height / (0.5 * fov_y).tan();
+        let min_x = 1380.0 / 3840.0 * width;
+        let max_x = 2245.0 / 3840.0 * width;
+        let min_y = 14.0 / 2160.0 * height;
+        let max_y = 311.0 / 2160.0 * height;
+        Self {
+            min_x,
+            max_x,
+            min_y,
+            max_y,
+            offset_x: (min_x + max_x) * 0.5,
+            offset_y: (min_y + max_y) * 0.5,
+            proj_h: proj,
+            proj_v: -proj,
+        }
+    }
+}
+
+/// `unk_5B0394..9C` (16.16 fixed point): detail factors when
+/// `dword_7C4CF8 != 0`.  `unk_5B03A0..A8`: when `dword_7C4CF8 == 0`
+/// (the tick451 value).  Read by `sub_438250`.
+pub const DETAIL_FACTORS_ALT: [u32; 3] = [49152, 26869, 19660];
+pub const DETAIL_FACTORS_DEFAULT: [u32; 3] = [65536, 36044, 26214];
+
+/// Global view/detail settings read by `sub_438250` / `sub_438C30`
+/// (`dword_7C3D3C`, `dword_7C4CF8`, `dword_7C4CFC`, `dword_7C4BEC`).
+/// These are graphics settings, not camera state.  The tick451 capture has
+/// all of them zero: `detail_level == 0` makes `sub_438250` collapse the
+/// main record's two LOD thresholds onto its distance radius, which is why
+/// the tick451 main view is 500/500/500/500.  Higher detail levels scale
+/// radius and thresholds by the tables above; the mirror record keeps the
+/// `sub_438C30` case-3 values 100/40/80 unless `shared_lod_thresholds`
+/// (`dword_7C4BEC == 1`) makes both records use 440/60/92.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RetailViewSettings {
+    /// `dword_7C3D3C`: 0 (tick451) or 1..3; cycled by `sub_438550`.
+    pub detail_level: i32,
+    /// `dword_7C4CF8 != 0` (tick451 = false).
+    pub alt_detail_table: bool,
+    /// `dword_7C4BEC == 1` (tick451 = false).
+    pub shared_lod_thresholds: bool,
+    /// `dword_7C4CF8 == 0 && dword_7C4CFC == 0` (tick451 = true).
+    pub chunk10_enabled: bool,
+}
+
+impl Default for RetailViewSettings {
+    fn default() -> Self {
+        Self {
+            detail_level: 0,
+            alt_detail_table: false,
+            shared_lod_thresholds: false,
+            chunk10_enabled: true,
+        }
+    }
+}
+
+impl RetailViewSettings {
+    fn detail_factor(&self) -> i64 {
+        let idx = (self.detail_level - 1).clamp(0, 2) as usize;
+        let table = if self.alt_detail_table {
+            DETAIL_FACTORS_ALT
+        } else {
+            DETAIL_FACTORS_DEFAULT
+        };
+        i64::from(table[idx])
+    }
+
+    /// `sub_438250`'s 16.16 fixed-point product (`(a*v)>>16`).
+    fn fixed_mul(raw: i64, factor: i64) -> i64 {
+        (raw * factor) >> 16
+    }
+
+    fn scaled(base: i64, factor: i64) -> f32 {
+        Self::fixed_mul(base << 16, factor) as f32 / 65536.0
+    }
+
+    /// `(radius, inner, outer)` in metres for the main view record.
+    pub fn main_thresholds(&self) -> (f32, f32, f32) {
+        let factor = self.detail_factor();
+        let (radius, inner, outer) = if self.shared_lod_thresholds {
+            (440, 60, 92)
+        } else {
+            (500, 110, 150)
+        };
+        let radius = Self::scaled(radius, factor);
+        if self.detail_level == 0 {
+            return (radius, radius, radius);
+        }
+        (
+            radius,
+            Self::scaled(inner, factor),
+            Self::scaled(outer, factor),
+        )
+    }
+
+    /// `(radius, inner, outer)` in metres for the mirror view record.
+    pub fn mirror_thresholds(&self) -> (f32, f32, f32) {
+        if self.shared_lod_thresholds {
+            return self.main_thresholds();
+        }
+        (100.0, 40.0, 80.0)
+    }
 }
 
 /// `-view` starting from the camera pose's right/up/forward vectors.
@@ -160,15 +350,18 @@ fn neg_dot(position: [f32; 3], basis: [f32; 3]) -> f32 {
         + position[2] as f64 * basis[2] as f64)) as f32
 }
 
-/// Main view (`view0`) at the tick451 capture: 500 m block radius and
-/// 500/500 LOD thresholds, full-screen guard band with the 120..2040 y window.
-pub fn retail_main_view(
+/// Main view (`view0`) for an arbitrary camera pose, with the guard band and
+/// projection of the current render pass and the retail global view
+/// settings.
+pub fn main_view_with_viewport(
     position: [f32; 3],
     right: [f32; 3],
     up: [f32; 3],
     forward: [f32; 3],
+    viewport: SectorViewport,
+    settings: RetailViewSettings,
 ) -> SectorView {
-    let r2 = 500.0f32 * 500.0;
+    let (radius, inner, outer) = settings.main_thresholds();
     SectorView {
         position,
         translation: [
@@ -177,31 +370,36 @@ pub fn retail_main_view(
             neg_dot(position, forward),
         ],
         matrix: matrix_of(right, up, forward),
-        min_x: 0.0,
-        max_x: 3840.0,
-        min_y: 120.0,
-        max_y: 2040.0,
-        offset_x: MAIN_OFFSET_X,
-        offset_y: MAIN_OFFSET_Y,
-        radius2: r2,
-        inner2: r2,
-        outer2: r2,
+        min_x: viewport.min_x,
+        max_x: viewport.max_x,
+        min_y: viewport.min_y,
+        max_y: viewport.max_y,
+        offset_x: viewport.offset_x,
+        offset_y: viewport.offset_y,
+        proj_h: viewport.proj_h,
+        proj_v: viewport.proj_v,
+        radius2: radius * radius,
+        inner2: inner * inner,
+        outer2: outer * outer,
         inv_z_limit: 1.0,
         mirror: false,
     }
 }
 
 /// Mirror view (`view1`): same position, basis `(-right, up, -forward)`
-/// (Round 596 tick320 view1 blobs), block radius 100, LOD thresholds 40/80
+/// (Round 596 tick320 view1 blobs), with the mirror record's own thresholds
 /// (LOD is forced to 0 anyway) and the mirror sub-viewport guard band.
-pub fn retail_mirror_view(
+pub fn mirror_view_with_viewport(
     position: [f32; 3],
     right: [f32; 3],
     up: [f32; 3],
     forward: [f32; 3],
+    viewport: SectorViewport,
+    settings: RetailViewSettings,
 ) -> SectorView {
     let right1 = [-right[0], -right[1], -right[2]];
     let forward1 = [-forward[0], -forward[1], -forward[2]];
+    let (radius, inner, outer) = settings.mirror_thresholds();
     SectorView {
         position,
         translation: [
@@ -210,18 +408,57 @@ pub fn retail_mirror_view(
             neg_dot(position, forward1),
         ],
         matrix: matrix_of(right1, up, forward1),
-        min_x: 1380.0,
-        max_x: 2245.0,
-        min_y: 14.0,
-        max_y: 311.0,
-        offset_x: 1812.5,
-        offset_y: 162.5,
-        radius2: 100.0 * 100.0,
-        inner2: 40.0 * 40.0,
-        outer2: 80.0 * 80.0,
+        min_x: viewport.min_x,
+        max_x: viewport.max_x,
+        min_y: viewport.min_y,
+        max_y: viewport.max_y,
+        offset_x: viewport.offset_x,
+        offset_y: viewport.offset_y,
+        proj_h: viewport.proj_h,
+        proj_v: viewport.proj_v,
+        radius2: radius * radius,
+        inner2: inner * inner,
+        outer2: outer * outer,
         inv_z_limit: 1.0,
         mirror: true,
     }
+}
+
+/// Main view (`view0`) at the tick451 capture: 500 m block radius and
+/// 500/500 LOD thresholds, full-screen guard band with the 120..2040 y window.
+pub fn retail_main_view(
+    position: [f32; 3],
+    right: [f32; 3],
+    up: [f32; 3],
+    forward: [f32; 3],
+) -> SectorView {
+    main_view_with_viewport(
+        position,
+        right,
+        up,
+        forward,
+        SectorViewport::TICK451_MAIN,
+        RetailViewSettings::default(),
+    )
+}
+
+/// Mirror view (`view1`) at the tick451 capture: same position, basis
+/// `(-right, up, -forward)` (Round 596 tick320 view1 blobs), block radius
+/// 100, LOD thresholds 40/80 and the mirror sub-viewport guard band.
+pub fn retail_mirror_view(
+    position: [f32; 3],
+    right: [f32; 3],
+    up: [f32; 3],
+    forward: [f32; 3],
+) -> SectorView {
+    mirror_view_with_viewport(
+        position,
+        right,
+        up,
+        forward,
+        SectorViewport::TICK451_MIRROR,
+        RetailViewSettings::default(),
+    )
 }
 
 /// Return value of the `sub_435280` block-bbox gate (0 = pass).
@@ -298,8 +535,8 @@ pub fn block_bbox_gate(bbox: &[f32; 12], view: &SectorView, scale_in: f32) -> Bb
             code = 16;
         } else {
             code = 0;
-            let sx = PROJ_H * inv * t[0] + view.offset_x;
-            let sy = PROJ_V * inv * t[1] + view.offset_y;
+            let sx = view.proj_h * inv * t[0] + view.offset_x;
+            let sy = view.proj_v * inv * t[1] + view.offset_y;
             if sy < 0.0 || sy < view.min_y {
                 code = 8;
             } else if sy > view.max_y {
@@ -507,10 +744,10 @@ pub const TICK451_CANDIDATES: &[(u16, i16)] = &[
     (7, -1),
 ];
 
-/// Does the runtime state equal the verified tick451 fixture?  The default
-/// path only enables the sector rule when this holds and the evaluated rule
-/// reproduces both captured PASS sets; any other camera/track state keeps
-/// the old unfiltered output.
+/// Does the runtime state equal the verified tick451 fixture?  Round 654
+/// used this as the default-path gate; Round 656 removed that gate (every
+/// camera state is evaluated).  Kept as the fixture predicate for tests and
+/// diagnostics.
 pub fn is_tick451_state(
     position: [f32; 3],
     right: [f32; 3],
@@ -1151,5 +1388,172 @@ mod tests {
         let mut other = cands.clone();
         other[1].lod = 1;
         assert!(!ok(TICK451_POSITION, 1065, 1087, 133, &other));
+    }
+
+    // ---- Round 656: global view settings + general camera-state descriptors ----
+
+    #[test]
+    fn retail_view_settings_default_reproduce_the_tick451_thresholds() {
+        let s = RetailViewSettings::default();
+        assert_eq!(s.main_thresholds(), (500.0, 500.0, 500.0));
+        assert_eq!(s.mirror_thresholds(), (100.0, 40.0, 80.0));
+        assert!(s.chunk10_enabled);
+        // `sub_438250`: `v14 = clamp(7C3D3C - 1, 0, 2)` indexes the 16.16
+        // table (`unk_5B03A0..A8 = 1.0 / 0.55 / 0.40` when 7C4CF8 == 0), so
+        // levels 0 and 1 use factor 1.0 and levels 2 / 3 use 0.55 / 0.40.
+        let s1 = RetailViewSettings {
+            detail_level: 2,
+            ..s
+        };
+        let (r, i, o) = s1.main_thresholds();
+        assert!((r - 500.0 * 36044.0 / 65536.0).abs() < 1e-3);
+        assert!((i - 110.0 * 36044.0 / 65536.0).abs() < 1e-3);
+        assert!((o - 150.0 * 36044.0 / 65536.0).abs() < 1e-3);
+        // The mirror record keeps its `sub_438C30` case-3 values.
+        assert_eq!(s1.mirror_thresholds(), (100.0, 40.0, 80.0));
+        // dword_7C4BEC == 1: both records share 440/60/92, collapsed to the
+        // radius at detail level 0.
+        let shared0 = RetailViewSettings {
+            shared_lod_thresholds: true,
+            ..s
+        };
+        assert_eq!(shared0.main_thresholds(), (440.0, 440.0, 440.0));
+        assert_eq!(shared0.mirror_thresholds(), (440.0, 440.0, 440.0));
+        // unk_5B0394..9C (dword_7C4CF8 != 0) = 0.75 / 0.41 / 0.30.
+        let alt = RetailViewSettings {
+            detail_level: 2,
+            alt_detail_table: true,
+            ..s
+        };
+        let (r, _, _) = alt.main_thresholds();
+        assert!((r - 500.0 * 26869.0 / 65536.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn tick451_viewports_are_the_4k_instance_of_the_frame_formulas() {
+        let fov = 73.47985f32.to_radians();
+        let m = SectorViewport::main_for_frame(3840.0, 2160.0, fov);
+        assert_eq!(
+            (m.min_x, m.max_x, m.min_y, m.max_y, m.offset_x, m.offset_y),
+            (0.0, 3840.0, 120.0, 2040.0, 1920.0, 1020.0)
+        );
+        assert!((m.proj_h - PROJ_H).abs() < 1e-2);
+        assert_eq!(m.proj_v, -m.proj_h);
+        let r = SectorViewport::mirror_for_frame(3840.0, 2160.0, fov);
+        assert_eq!(r.min_x, 1380.0);
+        assert_eq!(r.max_x, 2245.0);
+        assert!((r.min_y - 14.0).abs() < 1e-3);
+        assert!((r.max_y - 311.0).abs() < 1e-3);
+        assert_eq!(r.offset_x, 1812.5);
+        assert!((r.offset_y - 162.5).abs() < 1e-3);
+    }
+
+    #[test]
+    fn tick451_pass_sets_survive_engine_state_viewports() {
+        // The gate's logical viewport is 960x540 -> 4:3 720x540, with the
+        // countdown camera's vertical fov 73.47985 deg.  The descriptors are
+        // built from that state (guard [0,W]x[H/18,17H/18], centre (W/2,H/2),
+        // proj = 0.5 H / tan(fov_y/2)) instead of the 4K fixture numbers.
+        let fov = 73.47985f32.to_radians();
+        let setting = RetailViewSettings::default();
+        let v0 = main_view_with_viewport(
+            TICK451_VIEW_POS,
+            TICK451_RIGHT,
+            TICK451_UP,
+            TICK451_FORWARD,
+            SectorViewport::main_for_frame(720.0, 540.0, fov),
+            setting,
+        );
+        let v1 = mirror_view_with_viewport(
+            TICK451_VIEW_POS,
+            TICK451_RIGHT,
+            TICK451_UP,
+            TICK451_FORWARD,
+            SectorViewport::mirror_for_frame(720.0, 540.0, fov),
+            setting,
+        );
+        assert_eq!((v0.min_y, v0.max_y), (30.0, 510.0));
+        assert_eq!((v0.offset_x, v0.offset_y), (360.0, 255.0));
+        let proj = 0.5 * 540.0 / (0.5 * fov).tan();
+        assert!((v0.proj_h - proj).abs() < 1e-3);
+        assert_eq!(v0.proj_v, -v0.proj_h);
+        let close = |a: f32, b: f32| (a - b).abs() < 1e-4;
+        assert!(close(v1.min_x, 258.75) && close(v1.max_x, 420.9375));
+        assert!(close(v1.min_y, 3.5) && close(v1.max_y, 77.75));
+        let blocks = tick451_blocks();
+        let candidates: Vec<BlockNeighbour> = SECTOR_133_NBD
+            .iter()
+            .map(|&(block, lod)| BlockNeighbour { block, lod })
+            .collect();
+        let out = evaluate_sector_rule(&v0, &v1, &candidates, &blocks, true);
+        assert_eq!(out.view0_pass, VIEW0_PASS);
+        assert_eq!(out.view1_pass, VIEW1_PASS);
+        assert_eq!(out.chunk_mask(0), 0x7F0);
+        assert_eq!(out.chunk_mask(130), 0x783);
+        assert_eq!(out.chunk_mask(133), 0x7F3);
+    }
+
+    #[test]
+    fn arbitrary_camera_state_is_evaluated_without_the_tick451_fixture_gate() {
+        // Same sector data, camera yaw + 0.4 rad.  The old state-equality
+        // guard (`is_tick451_state`) would return None; the generalized rule
+        // evaluates the pose directly and yields the rotated PASS set (block
+        // 132 enters view0, 133 stays).
+        let yaw = 0.94432752_f64 + 0.4;
+        let pitch = -0.12649675_f64;
+        let (sy, cy) = yaw.sin_cos();
+        let (sp, cp) = pitch.sin_cos();
+        let forward = [sy * cp, sp, -cy * cp];
+        let re = [cy, 0.0, sy];
+        let right = [-re[0], -re[1], -re[2]];
+        let up = [
+            re[1] * forward[2] - re[2] * forward[1],
+            re[2] * forward[0] - re[0] * forward[2],
+            re[0] * forward[1] - re[1] * forward[0],
+        ];
+        let forward = [forward[0] as f32, forward[1] as f32, forward[2] as f32];
+        let right = [right[0] as f32, right[1] as f32, right[2] as f32];
+        let up = [up[0] as f32, up[1] as f32, up[2] as f32];
+        let fov = 73.47985f32.to_radians();
+        let setting = RetailViewSettings::default();
+        let v0 = main_view_with_viewport(
+            TICK451_VIEW_POS,
+            right,
+            up,
+            forward,
+            SectorViewport::main_for_frame(720.0, 540.0, fov),
+            setting,
+        );
+        let v1 = mirror_view_with_viewport(
+            TICK451_VIEW_POS,
+            right,
+            up,
+            forward,
+            SectorViewport::mirror_for_frame(720.0, 540.0, fov),
+            setting,
+        );
+        let blocks = tick451_blocks();
+        let candidates: Vec<BlockNeighbour> = SECTOR_133_NBD
+            .iter()
+            .map(|&(block, lod)| BlockNeighbour { block, lod })
+            .collect();
+        let out = evaluate_sector_rule(&v0, &v1, &candidates, &blocks, true);
+        assert_ne!(out.view0_pass, VIEW0_PASS);
+        assert_eq!(
+            out.view0_pass,
+            vec![0, 1, 2, 3, 4, 5, 6, 7, 132, 133, 134, 135]
+        );
+        assert_eq!(out.view1_pass, VIEW1_PASS);
+        let cands: Vec<BlockNeighbour> = candidates.clone();
+        assert!(!is_tick451_state(
+            TICK451_VIEW_POS,
+            right,
+            up,
+            forward,
+            1065,
+            1087,
+            133,
+            &cands
+        ));
     }
 }

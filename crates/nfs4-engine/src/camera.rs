@@ -71,6 +71,24 @@ impl Camera {
         Vec3::new(self.yaw.cos(), 0.0, self.yaw.sin())
     }
 
+    /// Retail screen basis `[right, up, forward]` in the `0x828FE8` view
+    /// context convention (`sub_437770` reads the matrix from context+0x44,
+    /// whose rows are these three vectors).  The memory-captured basis wins
+    /// while it is valid; otherwise the yaw/pitch camera produces
+    /// `right = -(cos yaw, 0, sin yaw)`, `up = right_engine x forward`,
+    /// `forward = forward()`.  With the tick451 yaw/pitch
+    /// (0.94432752, -0.12649675) this reproduces the captured
+    /// right/up/forward to ~1e-4 (the capture itself is only orthonormal
+    /// to ~1e-4).
+    pub fn retail_basis(&self) -> [Vec3; 3] {
+        if let Some(basis) = self.exact_basis() {
+            return basis;
+        }
+        let forward = self.forward();
+        let engine_right = self.right();
+        [-engine_right, engine_right.cross(forward), forward]
+    }
+
     /// Install a raw retail basis (right/up/forward, f32) for the current pose.
     ///
     /// This is the memory-verified `CameraPose` basis path: NFS4's fixed
@@ -351,5 +369,31 @@ mod exact_basis_dump_tests {
             Vec3::Y,
         );
         assert_eq!(cleared.view(), ordinary);
+    }
+
+    /// Round 656: the sector rule's view descriptor needs the retail
+    /// `[right, up, forward]` basis for general (non-fixture) camera states.
+    /// The exact captured basis wins while valid; the yaw/pitch fallback
+    /// reproduces the tick451 capture to the capture's own ~1e-4 orthonormality
+    /// error.
+    #[test]
+    fn retail_basis_uses_exact_capture_or_yaw_pitch_fallback() {
+        let camera = state_camera();
+        let basis = camera.retail_basis();
+        assert_eq!(basis[0].to_array(), RIGHT);
+        assert_eq!(basis[1].to_array(), UP);
+        assert_eq!(basis[2].to_array(), FORWARD);
+
+        let mut fallback = camera.clone();
+        fallback.clear_exact_basis();
+        let [r, u, f] = fallback.retail_basis();
+        let close = |a: Vec3, b: [f32; 3]| (a - Vec3::from_array(b)).length() < 1e-4;
+        assert!(close(r, RIGHT), "retail right {r:?} vs {RIGHT:?}");
+        assert!(close(u, UP), "retail up {u:?} vs {UP:?}");
+        assert!(close(f, FORWARD), "retail forward {f:?} vs {FORWARD:?}");
+        // Same handedness as the capture: right = -(cos yaw, 0, sin yaw),
+        // up = right_engine x forward.
+        assert!(r.to_array()[1].abs() < 1e-6);
+        assert!((u - fallback.right().cross(fallback.forward())).length() < 1e-5);
     }
 }

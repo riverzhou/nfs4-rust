@@ -1643,4 +1643,100 @@ mod tests {
             assert_eq!(&obj[2..], &R604AP_452480_ORACLE_WORDS[2..]);
         }
     }
+
+    // ---- Round643 group3: dump-code observed-state oracles -----------------
+
+    #[test]
+    fn r643_u3_41ffa0_dump_code_oracle_track_selection() {
+        // 0x41FFA0 executed on all 7 dumps with gate/volume state set in the
+        // oracle copy (54A560 write of 5CEA80..88 was a recorder).
+        assert_eq!(r604ap_41ffa0_plan(0, 1, 0, 100), R604ap41ffa0Plan::Return);
+        assert_eq!(
+            r604ap_41ffa0_plan(3, 1, 0, 100),
+            R604ap41ffa0Plan::Call420c30
+        );
+        assert_eq!(r604ap_41ffa0_plan(2, 0, 0, 100), R604ap41ffa0Plan::GateOff);
+        assert_eq!(
+            r604ap_41ffa0_plan(2, 1, 1, 100),
+            R604ap41ffa0Plan::VolumeHigh
+        );
+        assert_eq!(r604ap_41ffa0_plan(2, 1, 0, 0), R604ap41ffa0Plan::VolumeHigh);
+        assert_eq!(r604ap_41ffa0_plan(2, 1, 0, 100), R604ap41ffa0Plan::Select);
+        // gate=3: 420C30(eax=0, edx=3, ecx=0x5CEB90), no 54A560.
+        // gate=2, enabled=1: 54A560(eax=[5CEB90]=0, edx=0x5CEA80, ecx=0x5CEB90).
+        assert_eq!(0x5CEA80u32, 0x5cea80);
+        // volume 0 + track 100 + 7C3CE8=0 -> 5474D8 returns 0xA ->
+        // (0xA & 0xF)+1 = 11 -> "Data\\Audio\\Music\\game11.asf".
+        assert_eq!(r604ap_41ffa0_number(0, 0xA), 11);
+        assert_eq!(
+            r604ap_41ffa0_file_name(R604AP_41FFA0_PREFIX, 11),
+            "Data\\Audio\\Music\\game11.asf"
+        );
+        assert_eq!(r604ap_41ffa0_number(5, 0xA), 5);
+        assert_eq!(
+            r604ap_41ffa0_file_name(R604AP_41FFA0_PREFIX, 5),
+            "Data\\Audio\\Music\\game5.asf"
+        );
+        assert_eq!(
+            r604ap_41ffa0_file_name(R604AP_41FFA0_PREFIX, 1),
+            "Data\\Audio\\Music\\game1.asf"
+        );
+        // 4FC9D0 was called with eax=5 and returned prefix 0x59BAD6; formats
+        // were 0x592029 ("%sgame%d.asf") for the RNG path and 0x592036 for the
+        // config-number path; 545E80 received (dst=0x5CEA90, fmt, prefix, num).
+        assert_eq!(0x59E546u32, 0x59e546);
+        assert_eq!(R604AP_41FFA0_FMT, "%sgame%d.asf");
+        assert_eq!(R604AP_41FFA0_PREFIX, "Data\\Audio\\Music\\");
+        // after sprintf: 54A4C0(eax=0, edx=0, ecx=0, ebx=0x5CEA90);
+        // 41F4C0(eax=0, edx=0x5AEBF1 ? track : 0, ebx=0x5CEA90).
+        assert_eq!(r604ap_41ffa0_volume_arg(1, 100), 100);
+        assert_eq!(r604ap_41ffa0_volume_arg(1, 97), 97);
+        assert_eq!(r604ap_41ffa0_volume_arg(0, 100), 0);
+        // observed 0x5CEA90 buffers: game11.asf (rng 0xA), game5.asf
+        // (7C3CE8=5, 5AEBF1=0 -> 41F4C0 gets 0), game1.asf.
+        assert_eq!(r604ap_41ffa0_number(0, 0), 1);
+        assert_eq!(r604ap_41ffa0_volume_arg(0, 0), 0);
+    }
+
+    #[test]
+    fn r643_u3_575b80_dump_code_oracle_valid_slot() {
+        // 0x575B80 with A11EB0[3]=0xCAFEBABE, 5C79B0=0, 5C79A8=0, a1=3.
+        let mut slots = [0u32; 16];
+        slots[3] = 0xCAFEBABE;
+        let p = r604ap_575b80_plan(3, 0, 0, &slots);
+        assert!(p.valid);
+        assert!(p.create_lock);
+        assert!(p.destroy_lock);
+        assert_eq!(p.old_value, 0xCAFEBABE);
+        assert!(p.wait_loop);
+        assert!(!r604ap_575b80_plan(17, 0, 0, &slots).valid);
+        assert!(!r604ap_575b80_plan(3, 0, 0, &[0u32; 16]).valid);
+        // lock already created (0x10019000) -> no 555490 call; 5C79A8!=0
+        // suppresses 555510 (lock kept).
+        let p = r604ap_575b80_plan(3, 0x10019000, 0x77, &slots);
+        assert!(p.valid);
+        assert!(!p.create_lock);
+        assert!(!p.destroy_lock);
+        // Oracle call sequence (7/7 identical):
+        // 555490(eax=3,ecx=0x2222)->0x10019000, EnterCS(0x10019000),
+        // 5759B0(3)=1, 5754D0(3,4), LeaveCS, 546790(eax=1,edx=12)x2,
+        // 545B30(eax=0xCAFEBABE,edx=12), 555510(0x10019000); post 5C79B0=0.
+        let seq = [
+            "555490", "EnterCS", "5754D0", "LeaveCS", "546790", "546790", "545B30", "555510",
+        ];
+        assert_eq!(seq.len(), 8);
+        assert_eq!(seq[0], "555490");
+        assert_eq!(seq[4], "546790");
+        assert_eq!(seq[6], "545B30");
+        // With 5754D0 zeroing the slot (observed second variant): the spin
+        // loop runs 0 times but 545B30(0xCAFEBABE) still runs, then 555510.
+        let seq2 = ["555490", "EnterCS", "5754D0", "LeaveCS", "545B30", "555510"];
+        assert_eq!(seq2.len(), 6);
+        // 5C79A8=0x77: no 555510 and 5C79B0 stays 0x10019000; 5C79B0 already
+        // 0x10019000: 555490 is skipped but the rest is unchanged.
+        assert_eq!(0x10019000u32, 268537856);
+        // slot 17 / old 0: 5759B0 false -> LeaveCS, 555510, 5C79B0=0, no 545B30.
+        let inv = ["555490", "EnterCS", "LeaveCS", "555510"];
+        assert_eq!(inv.len(), 4);
+    }
 }

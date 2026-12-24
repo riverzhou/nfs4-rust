@@ -609,6 +609,65 @@ pub const R593_51C6D0_STACK_FRAME: [(u32, u32); 6] = [
     (0x19FD64, 0x4F81ED),   // 4F77E0's return into its caller
 ];
 
+// ---- Round 650: pause dump timer state + inline-hook-normalized code pin ----
+
+/// Round 650: `sub_51C6D0` (`0x0051C6D0`, 1398 B) code pin.  Six dumps
+/// (pairfinal, gstatecheck, gstatecheck2, inputlive, inputlive2, dialog) hold
+/// the static body: sha256 below, fnv64 `0x766598e13c6e954d`.
+///
+/// In the pause dump the first five bytes are `E9 2F 59 D1 0B`, a Frida
+/// Interceptor jump to `0x0051C6D0 + 5 + 0x0BD1592F = 0x0C232004` left by the
+/// pause capture's counter-only hook on this address
+/// (`build/recon/agent_round595/capture_C/r595_hooks.js`, `installCounters`;
+/// the pause modules list includes `frida-agent.dll`).  Bytes `[5..1398]` are
+/// byte-identical in all seven dumps: normalized sha256 below, fnv64
+/// `0x2dca3e41c0282ee4`.  So the normalized code pin is 7/7.
+pub const R650_51C6D0_CODE_SHA256: &str =
+    "9deeec820ac7d18676591476fd81f130740d91064867542185996169c881b524";
+pub const R650_51C6D0_CODE_FNV64: u64 = 0x7665_98E1_3C6E_954D;
+pub const R650_51C6D0_PAUSE_HOOK: [u8; 5] = [0xE9, 0x2F, 0x59, 0xD1, 0x0B];
+pub const R650_51C6D0_PAUSE_HOOK_REL32: i32 = 0x0BD1_592F;
+pub const R650_51C6D0_PAUSE_HOOK_TARGET: u32 = 0x0C23_2004;
+pub const R650_51C6D0_NORMALIZED_SHA256: &str =
+    "ec62bc08504e375993dc79ad9af9874b2485e2b8d43d60a94516d206ada399d3";
+pub const R650_51C6D0_NORMALIZED_FNV64: u64 = 0x2DCA_3E41_C028_2EE4;
+pub const R650_51C6D0_NORMALIZED_SIZE: usize = 1393;
+
+/// Round 650: the pause dump holds the same mid-loop timer block as
+/// [`R593_TIMER_SNAPSHOTS`] but with `dword_853B24 = 1` (the pause arm).
+///
+/// The captured period is 471 while the tick boundary is 470, i.e. the
+/// "period < boundary" state seen in the five race dumps does NOT hold here.
+/// The countdown dispatch still does not run: `if (dword_853B24 != 0 ||
+/// dword_853B2C != 0 || dword_853B1C != 0)` selects the pause arm first, so
+/// the `while (853B30 >= 853B34 && sub_51C5F0(0) == 0)` loop is skipped.
+///
+/// Reading the block backwards also exercises the increment branch with a
+/// negative backlog: at the top of this iteration `5BF268 = 235`
+/// (`2*235 = 470`), the previous period was 471 so `853B54 = 470 - 471 = -1`,
+/// and `853B50 = 1` (=== `853B44` was 617 before the capture) is `> -1`, so
+/// `++853B30` gives 471.  The snapshot is taken inside the `sub_5113E0` call
+/// of this iteration, so `5BF268` is still the top-of-block value 235; the
+/// pause arm (`51C4B0`/`51BDA0`) does not change it.  (The dialog dump, which
+/// has no `51C6D0` frame, holds `5BF268 = 0xFFFFFFFF` with `853B20 = 0` and
+/// every `853B3x` zero: the function never ran there in this state.)
+/// Stack (TEB) still shows the live `sub_5113E0` frame with `[EBP-4] = 0`.
+pub const R650_51C6D0_PAUSE_TIMER: R593TimerSnapshot = R593TimerSnapshot {
+    now: 620,
+    last_tick: 618,
+    last_capture: 618,
+    period: 471,
+    last_period: 471,
+    tick_boundary: 470,
+    sim_tick: 470,
+    stale_delta: 1,
+    stale_backlog: -1,
+    counter: 235,
+    mode: 0,
+    render_state: 0,
+    paused: true,
+};
+
 // ---------------------------------------------------------------------------
 // 0x00528D40 — smoke/line record selection gate
 // ---------------------------------------------------------------------------
@@ -1526,6 +1585,79 @@ mod tests {
         let gstate = gstate();
         assert_eq!(gstate["scalars"]["race.sim_tick"].as_u64().unwrap(), 452);
         assert_eq!(gstate["scalars"]["race.start_tick"].as_u64().unwrap(), 512);
+    }
+
+    /// Round 650: the pause dump holds the same timer snapshot block but with
+    /// `853B24 = 1` (pause arm).  Its period 471 is one *above* the tick
+    /// boundary 470 (the five race dumps all have period == boundary - 1), so
+    /// the `while (period >= boundary && sub_51C5F0(0) == 0)` dispatch gate is
+    /// open; the `if (853B24 != 0 || 853B2C != 0 || 853B1C != 0)` arm still
+    /// routes past it into the pause calls.  Reconstructing the top of the
+    /// block: counter 235 (`2*235+1=471`), previous period 471 so
+    /// backlog = 470 - 471 = -1, delta = 1 -> increment taken.
+    #[test]
+    fn r650_a2_51c6d0_pause_snapshot_period_above_boundary_skips_dispatch() {
+        let p = R650_51C6D0_PAUSE_TIMER;
+        assert!(p.is_captured_post_block());
+        assert_eq!((p.now, p.last_tick, p.last_capture), (620, 618, 618));
+        assert_eq!(
+            (p.period, p.last_period, p.tick_boundary, p.sim_tick),
+            (471, 471, 470, 470)
+        );
+        assert_eq!((p.stale_delta, p.stale_backlog, p.counter), (1, -1, 235));
+        assert!(p.paused);
+        assert_eq!((p.mode, p.render_state), (0, 0));
+        // Initialisation writes 853B20 = (7C4BEC <= 1) = 1, as dumped.
+        assert_eq!(p.entry_dword_853b20(), 1);
+        // Unlike the five race dumps the period gate is OPEN here ...
+        assert!(!p.period_gate_closed());
+        assert!(p.period >= p.tick_boundary);
+        assert_ne!(p.period, p.tick_boundary - 1);
+        // ... but 853B24 != 0 takes the pause arm, so no 51C5F0(0) dispatch.
+        let dispatch_arm = !p.paused && p.period >= p.tick_boundary;
+        assert!(!dispatch_arm);
+        // Period/backlog rule reconstructed from the captured block:
+        // counter at the top was 235, previous period 471, old last capture
+        // 617, top now 618 -> (2*235 - 471) = -1 < delta 1 -> 471.
+        let top_counter = 235u32;
+        let prev_period = 471;
+        let top_now = p.last_capture;
+        let old_last_capture = p.last_capture - p.stale_delta;
+        assert_eq!(p.last_capture - old_last_capture, p.stale_delta);
+        let top_backlog = 2 * top_counter as i32 - prev_period;
+        assert_eq!(top_backlog, p.stale_backlog);
+        assert_eq!(
+            r593_sub_51c6d0_next_period(top_now, old_last_capture, prev_period, top_counter),
+            p.period
+        );
+        // Parity invariant: period - (delta > backlog) = 470 is even.
+        assert!(p.previous_period_parity_ok());
+        // The snapshot is inside the sub_5113E0 call, so the counter is still
+        // the top-of-block value 235 used by the period formula above.
+        assert_eq!(p.counter as i32, top_counter as i32);
+        for s in R593_TIMER_SNAPSHOTS.iter() {
+            assert!(s.counter > 0);
+            assert!(!s.paused);
+        }
+    }
+
+    /// Round 650: `sub_51C6D0` code identity, including the pause dump's
+    /// 5-byte Frida inline hook.  The static 1398 B body is shared by six
+    /// dumps; pause replaces only bytes 0..5 with
+    /// `E9 2F 59 D1 0B -> 0x0C232004`, and its `[5..1398]` normalized body is
+    /// byte-identical to the static tail (sha256/fnv64 below).
+    #[test]
+    fn r650_a2_51c6d0_code_pin_normalized_after_pause_inline_hook() {
+        assert_eq!(R650_51C6D0_CODE_SHA256.len(), 64);
+        assert_eq!(R650_51C6D0_NORMALIZED_SHA256.len(), 64);
+        assert_eq!(R650_51C6D0_PAUSE_HOOK[0], 0xE9);
+        assert_eq!(R650_51C6D0_PAUSE_HOOK_REL32, 0x0BD1_592F);
+        assert_eq!(
+            0x0051C6D0u32 + 5 + R650_51C6D0_PAUSE_HOOK_REL32 as u32,
+            R650_51C6D0_PAUSE_HOOK_TARGET
+        );
+        assert_eq!(R650_51C6D0_PAUSE_HOOK_TARGET, 0x0C23_2004);
+        assert_eq!(R650_51C6D0_NORMALIZED_SIZE, 1398 - 5);
     }
 
     /// `sub_528D40`: the pairfinal view context (EAX=0x828FE8 at 0x511066)

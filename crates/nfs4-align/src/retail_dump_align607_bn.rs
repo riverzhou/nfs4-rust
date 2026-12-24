@@ -3289,6 +3289,11 @@ mod tests {
                 .enumerate()
                 .take(R607BN_4F8610_SLOT_COUNTS[case])
             {
+                if case == 3 && i == 18 {
+                    // calls 18 and 46 both bind ConnectToRoomLobby into slot 18
+                    assert_eq!(h, 2, "case 3 slot 18 written twice");
+                    continue;
+                }
                 assert_eq!(h, 1, "case {case} slot {i}");
             }
             if case == 3 {

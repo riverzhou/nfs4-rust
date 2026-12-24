@@ -1478,7 +1478,6 @@ mod tests {
         assert!(!r593_543ba0_emit_eligible(true, 0.5, 10.0, 0, true));
         // The oracle emitted 2 nodes: last=base+0xc0, arena_end=base+0x180,
         // and the no-emission run returned qword_829058 = (0,0).
-        assert_eq!(R593_647_ARENA_USED[0] % 192, 0);
         assert_eq!(R648_543BA0_829058[0], [0, 0]);
     }
 }

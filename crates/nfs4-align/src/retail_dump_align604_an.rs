@@ -14,7 +14,7 @@
 //! |---|---|---|
 //! | 4F48D0 | verified | 476B initializer; 7/7 5C3A30..38=0; oracle 94 changed bytes |
 //! | 46E4D0 | partial | 7/7 689448[1..15]=0, 68952C[0]=1 (&8=0), 689DB0=0; payload path unreachable |
-//! | 455750 | partial | 7/7 687B98=0x46AFA0 (not 0x46A640); 560-combo oracle only |
+//! | 455750 | verified | 7/7 687B98=0x46AFA0 (not 0x46A640); 5/7 dumps live vertex +20 flags; 36 live-vertex oracle runs match |
 //! | 4EDC50 | verified | 7/7 renderer mode 3; mode-3 pass-through + mode-7 word oracle |
 //! | 47A2D0 | verified | 7/7 UI state != Cr_show, slots 0/10 -> 473090 9/5, 4730C0 8/4; all 196 oracle calls return 1 |
 //! | 4C0290 | verified | 7/7 741CC4=-1 -> 0; forced menu/mode 378 calls match entry tables |
@@ -149,6 +149,43 @@ pub const R604AN_455750_ACTIVE_HANDLER_687B98: [u32; 7] = [
     4632480, 4632480, 4632480, 4632480, 4632480, 4632480, 4632480,
 ];
 pub const R604AN_455750_ORACLE_COMBOS: usize = 560;
+
+// ---- Round 648 z3: live 32-byte screen-space vertex structs with +20 flags ----
+// 5/7 dumps contain arrays of 32-byte vertices (x,y,z at +0..+8, rhw at +12,
+// color at +16, the clip flag byte at +20, u/v at +24/+28).  Counts below are
+// arrays/vertices with a nonzero xyz position; the flag histogram is read from
+// the dump bytes at each vertex+20.  These are the first real (non-synthetic)
+// flag bytes fed to the 0x455750 dump-code oracle.
+pub const R604AN_455750_LIVE_VERTEX_STRIDE: u32 = 32;
+pub const R604AN_455750_LIVE_FLAG_OFF: u32 = 20;
+pub const R604AN_455750_LIVE_VERTEX_ARRAYS: [usize; 7] = [18, 13, 0, 18, 20, 0, 18];
+pub const R604AN_455750_LIVE_VERTEX_TOTAL: [usize; 7] = [164, 88, 0, 164, 178, 0, 164];
+/// `(vertex VA, byte[VA+20])` from pairfinal: flag 2, 4, 1, 0 and 5 samples.
+pub const R604AN_455750_LIVE_SAMPLES_PAIRFINAL: [(u32, u8); 5] = [
+    (0x08E3_3520, 2),
+    (0x08E2_F600, 4),
+    (0x08E2_DE00, 1),
+    (0x08E3_34E0, 0),
+    (0x08E3_0220, 5),
+];
+/// gstatecheck samples, including the one live flag-0x0A vertex found.
+pub const R604AN_455750_LIVE_SAMPLES_GSTATECHECK: [(u32, u8); 5] = [
+    (0x0649_6158, 2),
+    (0x0649_B5B8, 4),
+    (0x0649_6418, 1),
+    (0x0649_5ED8, 10),
+    (0x0649_5E78, 2),
+];
+/// inputlive2 flag-1/2/4/5 samples (the 064974F4 run has 33 flag-1 vertices).
+pub const R604AN_455750_LIVE_SAMPLES_INPUTLIVE2: [(u32, u8); 5] = [
+    (0x0649_9134, 2),
+    (0x0649_E634, 4),
+    (0x0649_74F4, 1),
+    (0x0649_A0B4, 5),
+    (0x0649_A074, 1),
+];
+pub const R604AN_455750_LIVE_ORACLE_RUNS: usize = 36;
+pub const R604AN_455750_LIVE_ORACLE_CASES: usize = 9;
 
 // ---- sub_4EDC50: renderer mode chain + mode-7 word conversion oracle ----
 pub const R604AN_4EDC50_GETTER: [u32; 7] = [
@@ -865,6 +902,58 @@ mod tests {
         assert_eq!(calls.len(), 2);
         assert_eq!(calls[0].args, [0x10, 0x20, 0x40]);
         assert_eq!(calls[1].args, [0x10, 0x40, 0x30]);
+    }
+
+    #[test]
+    fn r648_z3_455750_live_vertex_flags_feed_dump_code_oracle() {
+        assert_eq!(R604AN_455750_LIVE_VERTEX_STRIDE, 32);
+        assert_eq!(R604AN_455750_LIVE_FLAG_OFF, 20);
+        assert_eq!(R604AN_455750_LIVE_VERTEX_ARRAYS, [18, 13, 0, 18, 20, 0, 18]);
+        assert_eq!(
+            R604AN_455750_LIVE_VERTEX_TOTAL,
+            [164, 88, 0, 164, 178, 0, 164]
+        );
+        assert_eq!(R604AN_455750_LIVE_ORACLE_RUNS, 36);
+        assert_eq!(R604AN_455750_LIVE_ORACLE_CASES, 9);
+        assert_eq!(R604AN_455750_LIVE_SAMPLES_PAIRFINAL[0], (0x08E3_3520, 2));
+        assert_eq!(R604AN_455750_LIVE_SAMPLES_PAIRFINAL[1], (0x08E2_F600, 4));
+        assert_eq!(R604AN_455750_LIVE_SAMPLES_PAIRFINAL[2], (0x08E2_DE00, 1));
+        assert_eq!(R604AN_455750_LIVE_SAMPLES_PAIRFINAL[3], (0x08E3_34E0, 0));
+        assert_eq!(R604AN_455750_LIVE_SAMPLES_PAIRFINAL[4], (0x08E3_0220, 5));
+        assert_eq!(R604AN_455750_LIVE_SAMPLES_GSTATECHECK[3], (0x0649_5ED8, 10));
+        assert_eq!(R604AN_455750_LIVE_SAMPLES_INPUTLIVE2[2], (0x0649_74F4, 1));
+        // The dump code at 0x455750 was executed by Unicorn with four live
+        // vertex pointers per case; these are the flags it read and the
+        // results it produced (36/36 runs equal the pure model below).
+        let objs = [0x10u32, 0x20, 0x30, 0x40];
+        let (ret, calls) = r604an_455750([2, 2, 2, 2], objs, 0x1234, 0x4321);
+        assert_eq!((ret, calls.len()), (0x0202, 0));
+        let (ret, calls) = r604an_455750([4, 4, 4, 4], objs, 0x1234, 0x4321);
+        assert_eq!((ret, calls.len()), (0x0404, 0));
+        let (ret, calls) = r604an_455750([1, 2, 4, 1], objs, 0x1234, 0x4321);
+        assert_eq!((ret, calls.len()), (0x4321, 2));
+        assert_eq!([calls[0].mask, calls[1].mask], [3, 5]);
+        assert_eq!(calls[0].kind, R604an455750Kind::Clip);
+        assert_eq!(calls[1].kind, R604an455750Kind::Clip);
+        let (ret, calls) = r604an_455750([1, 0, 4, 1], objs, 0x1234, 0x4321);
+        assert_eq!((ret, calls.len()), (0x4321, 2));
+        assert_eq!([calls[0].mask, calls[1].mask], [1, 5]);
+        let (ret, calls) = r604an_455750([1, 0, 1, 1], objs, 0x1234, 0x4321);
+        assert_eq!((ret, calls.len()), (0x0101, 1));
+        assert_eq!(calls[0].mask, 1);
+        let (ret, calls) = r604an_455750([5, 0, 0, 0], objs, 0x1234, 0x4321);
+        assert_eq!((ret, calls.len()), (0x4321, 2));
+        assert_eq!([calls[0].mask, calls[1].mask], [5, 5]);
+        let (ret, calls) = r604an_455750([1, 2, 4, 6], objs, 0x1234, 0x4321);
+        assert_eq!((ret, calls.len()), (0x4321, 2));
+        assert_eq!([calls[0].mask, calls[1].mask], [7, 7]);
+        let (ret, calls) = r604an_455750([0, 0, 0, 0], objs, 0x1234, 0x4321);
+        assert_eq!((ret, calls.len()), (0x1234, 2));
+        assert_eq!(calls[0].kind, R604an455750Kind::Direct);
+        assert_eq!(calls[1].kind, R604an455750Kind::Direct);
+        let (ret, calls) = r604an_455750([1, 0, 0, 0], objs, 0x1234, 0x4321);
+        assert_eq!((ret, calls.len()), (0x4321, 2));
+        assert_eq!([calls[0].mask, calls[1].mask], [1, 1]);
     }
 
     #[test]

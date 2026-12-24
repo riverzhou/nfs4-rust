@@ -213,6 +213,14 @@ pub const R600_5571D0_PROBE_FN: u32 = 0x0056E180;
 pub const R600_5571D0_VTABLE_SLOT: u32 = 0x2C;
 pub const R600_5571D0_ROOT_INIT_FN: u32 = 0x00571590;
 
+// Round 648 z3: the network-session counter that registers/unregisters the
+// list-init callback (5715B0/571670) is 0 in every dump, so 571590 -> 56E540
+// was never registered; the other direct caller 4F23A0's entry gate is 0 too.
+pub const R600_5571D0_SESSION_COUNTER: u32 = 0x005C7640;
+pub const R600_5571D0_SESSION_COUNTER_DUMPS: [u32; 7] = [0; 7];
+pub const R600_5571D0_REGISTER_GATE_FN: u32 = 0x004F23A0;
+pub const R600_5571D0_REGISTER_GATE_826518: [u32; 7] = [0; 7];
+
 // ---- sub_548280 dump: 0x9EF370 byte + eight 0x9F0038 BNK slots -----------
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct R600548280Dump {
@@ -1450,6 +1458,19 @@ mod tests {
             Some((0x10, 0xFF))
         );
         assert_eq!(r600_546bb4_plan(0x0000_0001).fini_rtns_args, None);
+    }
+
+    #[test]
+    fn r648_z3_5571d0_session_counter_and_caller_gate_zero() {
+        assert_eq!(R600_5571D0_SESSION_COUNTER, 0x005C_7640);
+        assert_eq!(R600_5571D0_SESSION_COUNTER_DUMPS, [0; 7]);
+        assert_eq!(R600_5571D0_REGISTER_GATE_FN, 0x004F_23A0);
+        assert_eq!(R600_5571D0_REGISTER_GATE_826518, [0; 7]);
+        // 5715B0 does `if (++dword_5C7640 == 1) sub_5562A0(sub_571590)`;
+        // with the counter 0 in all dumps the init callback was never added.
+        assert!(R600_5571D0_SESSION_COUNTER_DUMPS.iter().all(|&v| v == 0));
+        // 4F23A0 only enters its body when dword_826518 == 3.
+        assert!(R600_5571D0_REGISTER_GATE_826518.iter().all(|&v| v != 3));
     }
 
     #[test]

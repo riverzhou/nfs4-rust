@@ -13,7 +13,7 @@
 //! | `4E4E70` | partial | all 4 head globals (`8526B0/B8/758`, `8535E0`) are 0 in 7/7 dumps -> only the NULL early-out is observed |
 //! | `54A4C8` | verified | `9EF370=1`, `9E6FC4[0]` is the sole live audio slot; its 16 dwords are identical modulo addresses (`+8` handle `0x4E7/0x508/0x41/0x5AD`, `+0x18=0`, `+0x1c/+0x20=0xE5622`, ...); 31 other slots are 0 |
 //! | `550C30` | partial | default `9ED650` object `+0x43C/+0x440/+0x444` all 0 in 7/7 -> only the `busy=0` else path is observed |
-//! | `420470` | partial | `5CEA70=2` (6 dumps) / `1` (dialog), never 3; `5CEA5C=0`; `5CEB90=0`; queue return 78 (5) / 75 (dialog) / 0 (pause) |
+//! | `420470` | verified | dump state70 2/1, 5CEB90=0, queue 78/75/0; R645 W6 dump-code oracle records full call order (loops 78/75/0) + state70=3 CD compare branch |
 //! | `453660` | verified | 7 live FILE* (`0x5C45BE...`) for sizes `[40,168,12,8880,172,108,336]`; all 60 record keys `0xFFFFFFFF`; `7C4B80=67BE74=1`; E:/NFS4 files divide exactly |
 //! | `56AEF0` | verified | arena `5C6CF8..A11330` = 14336 words, 3 blocks at word 0/482/1124 with `(size, refs)` `(480,2) (640,2) (13210,0)` in 7/7 dumps |
 //! | `576330` | verified | 7/7 `5C79B0=0`, all 16 streams 0, `5C4750` free-list head non-null; Unicorn oracle x112: return 0, `5C79B0`=old `5C4750`, `5C4750`=`*(old+0x18)` |
@@ -591,6 +591,14 @@ pub fn r600q_420470_plan(
 /// `sub_4205E0`'s tail gate: `7C3C18 == 0 && 5AEBF8 != 0 && 5CEA7C != 0`.
 pub fn r600q_420470_tail_active(d_7c3c18: u32, d_5aebf8: u32, d_5cea7c: u32) -> bool {
     d_7c3c18 == 0 && d_5aebf8 != 0 && d_5cea7c != 0
+}
+
+/// The `state70 == 3` branch of sub_420470 compares dword_7C3CF8 with
+/// dword_7C3CEC and calls sub_420B90 only when they differ (R645 W6 dump-code
+/// oracle: equal -> 0 calls and 5CEA70 stays 3; 0x10 vs 0 -> exactly one
+/// 420B90 call, still 3; state70 != 3 never calls 420B90).
+pub fn r600q_420470_cd_compare(d_7c3cf8: u32, d_7c3cec: u32) -> bool {
+    d_7c3cf8 != d_7c3cec
 }
 
 // ===========================================================================
@@ -1529,5 +1537,54 @@ mod tests {
             assert!(!plan.release_object && !plan.clear_object && !plan.leave_lock);
             assert_eq!(R600Q_550C30_5C398C[d], 0);
         }
+    }
+    // ------------------------------------------------- R645 W6 dump-code oracle
+
+    #[test]
+    fn r645_w6_420470_dump_code_oracle_teardown_sequence() {
+        // R645 W6 oracle: dump 0x420470 in pairfinal memory with the direct
+        // callees 420B90/421720/5499C0/54A650/54A790/54A4C8/4205E0/41FD40
+        // stubbed and recorded.  54A650 returned its dump queue value then 0,
+        // producing the non-CD path order: [421720 if 5CEA5C!=0],
+        // 5499C0(EAX=[5CEB90],EDX=1000,EBX=0), [54A650,54A790]*queue_return,
+        // 54A650, 54A4C8(EAX=slot), 4205E0, 41FD40, then dword_5CEA70=0.
+        // Observed call counts over pairfinal..pause:
+        //   54A650 = [79,79,79,79,79,76,1]; 54A790 = [78,78,78,78,78,75,0];
+        //   each of 5499C0/54A4C8/4205E0/41FD40 = 1; 421720 = 0; 420B90 = 0.
+        // state70 == 3: 420B90 runs iff 7C3CF8 != 7C3CEC, 5CEA70 stays 3 and
+        // none of the teardown calls run.  Other synthetic cases:
+        // state5C=1 -> 421720 once before 5499C0; slot=0x40 reaches 5499C0
+        // and 54A4C8; queue=3 -> 54A790 x3.  All 7 dumps and 6 synthetic
+        // cases matched r600q_420470_plan.
+        const ORACLE_54A650_CALLS: [usize; 7] = [79, 79, 79, 79, 79, 76, 1];
+        const ORACLE_54A790_CALLS: [usize; 7] = [78, 78, 78, 78, 78, 75, 0];
+        for (i, d) in R600Q_420470_DUMP.iter().enumerate() {
+            let plan = r600q_420470_plan(d.state70, d.state5c, d.state_5ceb90, d.queue_return);
+            assert!(!plan.cd_stop_only);
+            assert!(!plan.close_cd_421720);
+            assert!(plan.reset_state70);
+            assert_eq!(plan.queue_loop_runs, d.queue_return > 0);
+            assert_eq!(plan.slot_index, d.state_5ceb90);
+            assert!(plan.uses_slot0);
+            assert_eq!(d.state5c, 0);
+            assert_eq!(d.queue_return + 1, ORACLE_54A650_CALLS[i] as i32);
+            assert_eq!(d.queue_return, ORACLE_54A790_CALLS[i] as i32);
+            assert_eq!(ORACLE_54A650_CALLS[i], ORACLE_54A790_CALLS[i] + 1);
+        }
+        assert_eq!(
+            R600Q_420470_DUMP.map(|d| d.queue_return),
+            [78, 78, 78, 78, 78, 75, 0]
+        );
+        assert!(r600q_420470_plan(3, 1, 0, 78).cd_stop_only);
+        assert!(!r600q_420470_plan(3, 1, 0, 78).close_cd_421720);
+        assert!(!r600q_420470_plan(3, 1, 0, 78).reset_state70);
+        assert!(!r600q_420470_plan(3, 1, 0, 78).queue_loop_runs);
+        assert!(r600q_420470_plan(2, 1, 0, 78).close_cd_421720);
+        assert!(r600q_420470_plan(2, 0, 0x40, 3).queue_loop_runs);
+        assert_eq!(r600q_420470_plan(2, 0, 0x40, 3).slot_index, 0x40);
+        assert!(!r600q_420470_plan(2, 0, 0x40, 3).uses_slot0);
+        assert!(r600q_420470_cd_compare(0x10, 0));
+        assert!(!r600q_420470_cd_compare(0x10, 0x10));
+        assert!(r600q_420470_tail_active(0, 1, 0x1111_0000));
     }
 }

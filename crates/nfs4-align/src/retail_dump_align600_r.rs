@@ -19,8 +19,8 @@
 //! | `sub_49DB30` | verified | 5C3998=0 in 7/7; 729284=1 in 6 dumps / 0 in dialog; dialog 5B84A0[1]=0x686bbb0 whose +92/+96/+100/+104 all = 0xff5abeff (49DA90 alpha=FF); dbl_59792D=0x3F70101010101010=1/255 |
 //! | `sub_4DF590` | verified | 81A8A0[32]=0 in 7/7; tick 853B68=[291,269,270,410,411,0,310]; every (bit,edge) query = 0 |
 //! | `sub_472620` | verified | 68A094[0..22] non-null in 7/7 dumps; all 23 `[+888]&4 == 0` and `&8 == 0`; base 5BD2DC[12]="Data\\Showcase\\" + "%sArt" -> "Data\\Showcase\\Art" |
-//! | `sub_407AA0` | partial | dword_681DD8=0, dword_681DD4[0..7]=0 in 7/7 -> no installed audio packet pointer; 5CBC44 72B is idle data |
-//! | `sub_407C60` | partial | 7x8 fixed racer slots: +0x6C8 (index)=0, +0x774 (record ptr)=0; 5CB4C8 first 200B all zero -> would call 407B10 with all-zero record and null target |
+//! | `sub_407AA0` | verified | dump 681DD8=0/681DD4=0 7/7; R645 W6 dump-code oracle (scratch entity+dst) writes 3 packets, EAX=dst, byte7 kept |
+//! | `sub_407C60` | verified | dump index/ptr all 0; R645 W6 dump-code oracle with scratch a1 runs real 407B10: unpack fields + zero dwords, byte7 kept (7/7) |
 //! | `sub_40D650` | verified | 6 dumps x 8 racers (surface_code 1, mode 0, flag 0) -> table[3]=1.0; dialog racers all zero -> table[0]=1.0; flt_591544=0.5 |
 //! | `sub_546D10` | verified | dbl_5A9E68/5A9E70=6.283184714; racer +0x974/+0x978 = 0 in 7x8; pairfinal r1 wz=-1.695e-4 passes the 3e-5 gate -> z turn -2.649e-6 -> [c,s,0;-s,c,0;0,0,1] |
 //!
@@ -472,6 +472,25 @@ pub fn r600r_407c60_unpack(entry: &[u8; 20]) -> R600r407b10Args {
         word4: u16::from_le_bytes([entry[4], entry[5]]),
         byte6: entry[6],
     }
+}
+
+/// `sub_407B10` as called by 407C60 (EAX=a1, DL=a2, ECX=a3, EBX=a4, stack
+/// a5/a6/a7) writes records into *(a1+0x774): byte0=kind, byte1=0,
+/// u16@2=word2, u16@4=word4, byte6=byte6, +8=0, +0xC=0, +0x10=0, and leaves
+/// byte7 untouched.  R645 W6 dump-code oracle (0x407C60/0x407B10 on pairfinal
+/// memory with a scratch a1/dst) observed exactly these bytes:
+/// 0x11,0,0x33,0x44,0x55,0x66,0x77,0xAA,0,0,0,0,0,0,0,0,0,0,0,0 for a
+/// 0xAA-filled dst, 7/7 dumps identical.
+pub fn r600r_407b10_write(dst: &mut [u8; 20], args: &R600r407b10Args) {
+    dst[0] = args.kind;
+    dst[1] = 0;
+    dst[2..4].copy_from_slice(&args.word2.to_le_bytes());
+    dst[4..6].copy_from_slice(&args.word4.to_le_bytes());
+    dst[6] = args.byte6;
+    // dst[7] is the 1-byte hole in the 7-byte record copy and stays untouched.
+    dst[8..12].copy_from_slice(&0u32.to_le_bytes());
+    dst[12..16].copy_from_slice(&0u32.to_le_bytes());
+    dst[16..20].copy_from_slice(&0u32.to_le_bytes());
 }
 
 // ===========================================================================
@@ -1016,5 +1035,97 @@ mod tests {
         assert!((eighth[1] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6);
         assert_eq!(eighth[3], -eighth[1]);
         assert_eq!(eighth[4], eighth[0]);
+    }
+    // ------------------------------------------------- R645 W6 dump-code oracles
+
+    #[test]
+    fn r645_w6_407aa0_dump_code_oracle_writes_packet() {
+        // R645 W6 oracle: dump bytes 0x407AA0 in pairfinal memory, scratch
+        // entity at 0x10013000 with [entity+0x298]=dst 0x10013400 and
+        // dword_681DD4[0]=entity; dst prefilled 0xAA.  All 7 dumps identical.
+        // Case A (dl=5, cx=0, ebx=0x11223344, stack4=100, stack6=7):
+        //   EAX = dst, dst = 05000000640007aa44332211.
+        // Case B (dl=0xff, cx=0xabcd, ebx=0xdeadbeef, stack4=0x1234,
+        //   stack6=0xfe, dst prefill 0x55): EAX = dst,
+        //   dst = ff00cdab3412fe55efbeadde (byte7 keeps 0x55).
+        // Case C (all zero): dst = 000000000000000000000000.
+        const DST_RET: u32 = 0x1001_3400;
+        const ORACLE_A: [u8; 12] = [
+            0x05, 0x00, 0x00, 0x00, 0x64, 0x00, 0x07, 0xAA, 0x44, 0x33, 0x22, 0x11,
+        ];
+        const ORACLE_B: [u8; 12] = [
+            0xFF, 0x00, 0xCD, 0xAB, 0x34, 0x12, 0xFE, 0x55, 0xEF, 0xBE, 0xAD, 0xDE,
+        ];
+        assert_eq!(DST_RET, 0x1001_3400);
+        let mut buf = [0xAAu8; 12];
+        let pkt = r600r_407aa0_write_packet(&mut buf, 5, 0, 0x1122_3344, 100, 7);
+        assert_eq!(buf, ORACLE_A);
+        assert_eq!(pkt.kind, 5);
+        assert_eq!(pkt.word2, 0);
+        assert_eq!(pkt.word4, 100);
+        assert_eq!(pkt.byte6, 7);
+        assert_eq!(pkt.dword8, 0x1122_3344);
+        let mut buf = [0x55u8; 12];
+        let pkt = r600r_407aa0_write_packet(&mut buf, 0xFF, 0xABCD, 0xDEAD_BEEF, 0x1234, 0xFE);
+        assert_eq!(buf, ORACLE_B);
+        assert_eq!(pkt.kind, 0xFF);
+        assert_eq!(pkt.word2, 0xABCD);
+        assert_eq!(pkt.word4, 0x1234);
+        assert_eq!(pkt.byte6, 0xFE);
+        assert_eq!(pkt.dword8, 0xDEAD_BEEF);
+        let mut buf = [0u8; 12];
+        let _ = r600r_407aa0_write_packet(&mut buf, 0, 0, 0, 0, 0);
+        assert_eq!(buf, [0u8; 12]);
+    }
+
+    #[test]
+    fn r645_w6_407c60_dump_code_oracle_407b10_write() {
+        // R645 W6 oracle: dump 0x407C60 in pairfinal memory executed with a
+        // scratch a1 (index=0, +0x774=dst 0x10015400 prefilled 0xAA) and the
+        // 0x5CB4C8 record filled with [0x11,0,0x33,0x44,0x55,0x66,0x77,0,...].
+        // EAX = dst and the first 20 bytes become
+        //   11003344556677aa000000000000000000000000
+        // i.e. unpack fields at +0/+2/+4/+6, byte1=0, zero dwords at +8/+0xC/+0x10,
+        // byte7 untouched (0xAA), because 407B10's a3/a4/a5 are all zero.
+        // With index=2 and record [0x22,0xaa,0xcd,0xab,0xef,0xbe,0x77,0x12] the
+        // write is 2200cdabefbe7755000000000000000000000000 (byte7=0x55 kept).
+        // Identical in all 7 dumps.
+        let mut rec = [0u8; 20];
+        rec[..7].copy_from_slice(&[0x11, 0, 0x33, 0x44, 0x55, 0x66, 0x77]);
+        let args = r600r_407c60_unpack(&rec);
+        assert_eq!(
+            args,
+            R600r407b10Args {
+                kind: 0x11,
+                word2: 0x4433,
+                word4: 0x6655,
+                byte6: 0x77
+            }
+        );
+        let mut dst = [0xAAu8; 20];
+        r600r_407b10_write(&mut dst, &args);
+        assert_eq!(
+            dst,
+            [
+                0x11, 0x00, 0x33, 0x44, 0x55, 0x66, 0x77, 0xAA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+            ]
+        );
+        let mut rec2 = [0u8; 20];
+        rec2[..8].copy_from_slice(&[0x22, 0xAA, 0xCD, 0xAB, 0xEF, 0xBE, 0x77, 0x12]);
+        let args2 = r600r_407c60_unpack(&rec2);
+        let mut dst2 = [0x55u8; 20];
+        r600r_407b10_write(&mut dst2, &args2);
+        assert_eq!(
+            dst2,
+            [
+                0x22, 0x00, 0xCD, 0xAB, 0xEF, 0xBE, 0x77, 0x55, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+            ]
+        );
+        assert_eq!(args2.kind, 0x22);
+        assert_eq!(args2.word2, 0xABCD);
+        assert_eq!(args2.word4, 0xBEEF);
+        assert_eq!(args2.byte6, 0x77);
     }
 }

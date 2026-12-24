@@ -1,5 +1,39 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round666 合并计数（s1-gap666）：全 layout fields 480、covered 2472、unknown 1036、gaps 44**（Racer 341 fields / covered 1764 / unknown 1008 / gaps 37；其它 layout 不变）。
+
+
+> **Round 666 更新（2026-12-25）**：在 `Racer:0x82C..0xA18`（492 B）里静态闭合
+> **54 字段 / 248 B**（全部 `inferred`）。
+> - **sound-event queue**：`sound_event_count`@0x83C (u32) + 8×24 B records
+>   `sound_event_0..7_{action,id,group,variant,volume_q16,aux}`@0x840..0x900。
+>   writer `sub_448540:8-49`（count<8 才追加；record 内 6 个 dword 依次取
+>   a2,a4,a3,a5,clamp(a6,0,10)×65536,a7）；readers `sub_427810:63-94` 与
+>   `sub_428C40:46-64` 按 count 遍历（+4 的 8/10 在 v11!=0 时重映射为 9/11），
+>   action∈{3,5} 且 id>=0 走 `sub_42CDF0` 停声，否则 `sub_42CB70` 音频派发；
+>   `sub_42CA90`/`sub_42C6F0` 用 (group,variant) 选声，`sub_42C5E0` 把 q16
+>   音量换成 0..127；`sub_4448D0:200`/`sub_44DDD0:8` 只清 count。
+> - **wheel-query latch**：`wheel_particle_state`@0x9CC (u8x4，每轮 0/1/2) +
+>   `wheel_particle_point_0..3`@0x9D0..0xA00 (各 f32x3)。`sub_44AEA0:23-25/37-41`
+>   从 `wheel_query_N_point` 拷贝并写 state，`sub_44ADA0`（反汇编 0x44adf0/0x44ae72）
+>   把 latched 12 B 作为粒子位置实参传给 `sub_539A70`（Round608 verified 的
+>   particle sprite row update）。
+> - **数值**：5 dumps×8 racer（40 个）的 count 都 0。**纠正 Round663 audit 的
+>   “记录槽全 0”**：pairfinal/inputlive/inputlive2 的 racer0 slot0 保留
+>   stale `[5,10,6,0,0,0]`，与 `sub_44B0F0:65` 的
+>   `sub_448540(a1,5,6,10,0,0.0,0)` 逐参一致（其它 317 槽为 0）。
+>   `wheel_particle_state` 40/40 个 racer 的 4 个 per-wheel byte 全 0（160 B）；3 份 dump 的 racer0 wheel2/3 的 latched
+>   point 各完全相同（(-82.26984405517578, 7.817258834838867, 65.09663391113281) 与
+>   (-81.39049530029297, 7.817258358001709, 66.31167602539062)），而 live
+>   `wheel_query_2/3_point` 已漂移 0.099/0.365/0.375 m → 证明是快照而非别名。
+> - 计数：Racer fields 287→**341**，covered 1516→**1764**/2772
+>   （54.69%→**63.64%**），unknown 1256→**1008**，gaps 35→**37**；全 layout
+>   fields 426→**480**、covered 2224→**2472**、unknown 1284→**1036**、
+>   gaps 42→**44**；实例级 unknown 10188→**8204** B。两份 golden 的 8 个 racer
+>   各 +54 键；新台账 `build/recon/round666/s1_gap666_gap_ledger_after_round666.json`，
+>   证据 `build/recon/round666/s1_gap666_evidence.json`，完整报告
+>   `build/recon/round666/s1_gap666_REPORT.md`。
+
 > **Round665 合并计数（lead；fogpad + handling2）：全 layout fields 426、covered 2224、unknown 1284、gaps 42**（两块下面的 415/2180/1328/45 与 423/2221/1287/45 都是各自相对 Round664 的单独增量；合并后以本行为准）。
 
 

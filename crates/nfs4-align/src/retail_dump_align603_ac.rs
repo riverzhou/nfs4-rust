@@ -10,7 +10,7 @@
 //!
 //! | function | status | dump evidence |
 //! |---|---|---|
-//! | `sub_557510` | partial | 7/7 `dword_5C5794=0`; both queues at 0x9EC374/0x9EC358 are all-zero 0x50 bytes; disabled path returns entry EAX |
+//! | `sub_557510` | verified (observed-state, R639) | 7/7 `dword_5C5794=0`; both queues at 0x9EC374/0x9EC358 are all-zero 0x50 bytes; the disabled path is `pop edx; ret` and returns entry EAX with zero calls |
 //! | `sub_56F930` | partial | 7/7 network gate `dword_5C5794=0`, `dword_5C5798=0`, `dword_5C5790=400`; no live dispatch object found |
 //! | `sub_55E220` | partial | 20-entry modem result-string table (0x5C78A8/0x5C78B0) has no `|`; `ATH0` at 0x5AAEBC; no live dial string with `|` in the offline dumps |
 //! | `sub_488C00` | verified | dialog dump: 11 live HUD text objects (vtable at +0x34 = 0x5B5930 template); 4 flag-set -> 90/295/261/295, 7 flag-clear -> +14 -> 208/208/69/69/199/99/113 |
@@ -887,6 +887,44 @@ mod tests {
         });
         assert_eq!(r2, 0);
         assert_eq!(drains2.get(), 0);
+    }
+
+    /// Round 639 observed-state: `dword_5C5794==0` in 7/7 dumps makes the
+    /// function the pure `pop edx; ret` at 0x55753A.  EAX is untouched from
+    /// entry, so the return value is the caller's EAX, with zero polls and
+    /// zero drains.
+    #[test]
+    fn r603ac_557510_observed_gate_zero_is_pure_ret() {
+        let code = &R603AC_SUB_557510_CODE;
+        // 557511: 83 3D 94 57 5C 00 00 = cmp dword [0x5C5794], 0
+        assert_eq!(&code[1..8], &[0x83, 0x3d, 0x94, 0x57, 0x5c, 0x00, 0x00]);
+        // 557518: 74 20 = je +0x20 -> 55753A; 55753A: 5A C3 = pop edx; ret
+        assert_eq!(&code[8..10], &[0x74, 0x20]);
+        assert_eq!(code[42], 0x5a);
+        assert_eq!(code[43], 0xc3);
+        for d in 0..7 {
+            assert_eq!(R603AC_557510_GATE_5C5794[d], 0, "dump {d}");
+            let polls = std::cell::Cell::new(0u32);
+            let drains = std::cell::Cell::new(0u32);
+            let r = r603ac_557510(
+                R603AC_557510_GATE_5C5794[d],
+                0x1234_5678,
+                &mut || {
+                    polls.set(polls.get() + 1);
+                    true
+                },
+                &mut || {
+                    polls.set(polls.get() + 1);
+                    true
+                },
+                &mut || {
+                    drains.set(drains.get() + 1);
+                },
+            );
+            assert_eq!(r, 0x1234_5678, "dump {d}: EAX returned unchanged");
+            assert_eq!(polls.get(), 0, "dump {d}");
+            assert_eq!(drains.get(), 0, "dump {d}");
+        }
     }
 
     #[test]

@@ -11,7 +11,7 @@
 //!
 //! | function | status | dump observation |
 //! |---|---|---|
-//! | `sub_401B30` | partial | 7/7: all 8 Racer `+0x6c8` indexes are 0, the 8×20-dword `0x87F364` table is all zero -> early `return 0` only |
+//! | `sub_401B30` | verified (observed-state, R639) | 7/7: all 8 Racer `+0x6c8` indexes are 0, the 8×20-dword `0x87F364` table is all zero -> every one of the 56 observed calls is the early `return 0` with no flag write/call |
 //! | `sub_511D90` | verified | `0x853B5C`/`0x853B64` = 559/512, 466/512, 468/512, 669/512, 674/512, 0/0, 470/512; all 16 rows × 36 dwords scanned, `rows[0]=rows[2]=0`; predicate true in pairfinal/inputlive/inputlive2 only |
 //! | `sub_4C18C0` | verified | `0x661A70` = 1 (six dumps) / 0 (dialog), `0x7C4D24` = 0; selects Racer `+0x43c` or `+0x19c`; `abs(f32) * 0x400F5C29` reproduced bit-exact for 56 observed values |
 //! | `sub_419880` | verified | `dbl_591ED8` bits = `0x3FECCCCCCCCCCCCD` (0.9); 56/56 word `+0x1a4` = 0; 48 fired, dialog's 8 do not; gstatecheck/gstatecheck2/pause racer 0 hold byte `+0x451` = 0xFF, field `+0x5d8` = 0 |
@@ -550,6 +550,39 @@ mod tests {
         let out = r602af_401b30(0x661D98, 3, false, 0xFF, 0x661D98);
         assert_eq!(out.value, 240);
         assert_eq!(out.flags_6c5, 0xFF);
+    }
+
+    /// Round 639 observed-state: in all seven dumps every one of the eight
+    /// Racer records has index 0 and the 0x87F364 slot table is all zero, so
+    /// the early `return 80*index` path is fully determined: value 0, no
+    /// flag write, no 0x526D90 call, no 0x661D08 compare and no 0x42F150 call.
+    #[test]
+    fn r602af_401b30_observed_state_return_zero_no_writes() {
+        for d in 0..7 {
+            assert_eq!(R602AF_401B30_TABLE_NONZERO_DWORDS[d], 0, "dump {d}");
+            assert_eq!(R602AF_401B30_TABLE_ENTRY0_DWORDS[d], [0u32; 8], "dump {d}");
+            for r in 0..8 {
+                let index = R602AF_401B30_RACER_INDEX[d][r];
+                let flags = R602AF_401B30_RACER_FLAGS_6C5[d][r];
+                assert_eq!(index, 0, "dump {d} racer {r}");
+                assert_eq!(flags, 0, "dump {d} racer {r} flags_6c5");
+                let out = r602af_401b30(0x661D98, index, false, flags, 0x661D98);
+                assert_eq!(
+                    out,
+                    R602af401b30Out {
+                        value: 0,
+                        flags_6c5: flags,
+                        cleared_slot: false,
+                        event_42f150_arg: None,
+                        direct_return: true,
+                    },
+                    "dump {d} racer {r}"
+                );
+            }
+        }
+        // 7 dumps * 8 records = 56 observed calls; all early-exit.
+        assert_eq!(R602AF_401B30_RACER_INDEX.iter().flatten().count(), 56);
+        assert!(R602AF_401B30_RACER_INDEX.iter().flatten().all(|&i| i == 0));
     }
 
     #[test]

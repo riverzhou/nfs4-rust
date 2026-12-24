@@ -14,7 +14,7 @@
 //! |---|---|---|
 //! | `sub_54CF60` | verified | dialog dump `dword_729290` = 0x321D740: SHPI header `[SHPI,0x67FA78,0x144,GIMX]`, 324 8-byte `(key,offset)` entries; all 324 last-match lookups + 6 duplicates + `pla0..3` caller keys + missing `drc2` |
 //! | `sub_547090` | verified | `state.json` racer 0 `handling_frame_up/forward` cross-normalised == `handling_frame_right`: x bit-equal, z 1 ulp, y |Δ| 3.0e-9, max |Δ| 5.96e-8 |
-//! | `sub_5759B0` | partial | `dword_A11EB0[0..15]` = all 0 in all five race dumps and the dialog dump, so predicate false for every index; non-zero branch only from disassembly |
+//! | `sub_5759B0` | verified (observed-state, R639) | `dword_A11EB0[0..15]` = all 0 in 7/7 dumps (pause added), so predicate false for every i32 input; non-zero branch only from disassembly |
 //! | `sub_473030` | verified | `dword_68A094[0..22]` are 23 live objects, `+0x380` dwords = exact 23-value vector (same in all five dumps); rows 23..49 cached 0 |
 //! | `sub_546CB0` | verified | `flt_7C8AAC` bits 0x3F451EB8 (0.77), `flt_7C8AB0` 0x3E19999A (0.15) → Y matrix → X compose row 2 matches dumped `0x5BA2FC..304` within 8.3e-8 |
 //! | `sub_5374F0` | partial | dump last `sub_537150` call record: `5C2F1C/5C2EE0/5C2F20/5C2EFC` = 3648/2016/2160/3840 and `5C2ECC/5C2EEC/5C2F0C/5C2F2C` = −1; a7==a6, a8==a5 consistent, but all four colours equal so the reorder is not distinguishable from this record alone |
@@ -466,6 +466,10 @@ pub fn r595_547030_cross_x87(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
 /// `dword_A11EB0[0..16]` in every one of the six dumps (all zero).
 pub const R595_5759B0_TABLE: [u32; 16] = [0; 16];
 
+/// Round 639: the same 16 dwords re-read from all seven dumps (the original
+/// row omitted `pause`); every entry is zero in every dump.
+pub const R595_5759B0_TABLES: [[u32; 16]; 7] = [[0; 16]; 7];
+
 /// Pure model of `sub_5759B0` (EAX = signed index).
 pub fn r595_5759b0_present(index: i32, table: &[u32; 16]) -> bool {
     index >= 0 && index < 16 && table[index as usize] != 0
@@ -893,6 +897,22 @@ mod tests {
         assert!(!r595_5759b0_present(16, &t));
     }
 
+    /// Round 639 observed-state: the 7/7 all-zero table makes the predicate
+    /// false for every possible i32 input, with no dependency on the dumps
+    /// carrying a live non-zero slot.
+    #[test]
+    fn r595_5759b0_observed_state_returns_false_for_all_inputs() {
+        for d in 0..7 {
+            assert_eq!(R595_5759B0_TABLES[d], [0u32; 16], "dump {d}");
+            for i in -2i32..=17 {
+                assert!(!r595_5759b0_present(i, &R595_5759B0_TABLES[d]));
+            }
+            assert!(!r595_5759b0_present(i32::MIN, &R595_5759B0_TABLES[d]));
+            assert!(!r595_5759b0_present(i32::MAX, &R595_5759B0_TABLES[d]));
+        }
+        assert!(R595_5759B0_TABLES.iter().flatten().all(|&v| v == 0));
+    }
+
     /// `sub_473030`: for all 23 cached rows in the pairfinal dump the returned
     /// word equals the observed `*(dword_68A094[i]+0x380)`.
     #[test]
@@ -942,7 +962,10 @@ mod tests {
         assert_eq!(m[7], 0.0);
         assert_eq!(m[0].to_bits(), m[8].to_bits());
         assert_eq!(m[2], -m[6]);
-        assert_eq!(m, nfs4_engine::retail_math::retail_rotation_y_inverse(y_turns));
+        assert_eq!(
+            m,
+            nfs4_engine::retail_math::retail_rotation_y_inverse(y_turns)
+        );
 
         let light = crate::retail_align_batch184::sub_547270_left_rotate_x_inverse(m, -x_turns);
         let sun = f32s(R595_546CB0_SUN_BITS);

@@ -13,7 +13,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | `sub_526230` | verified (R648 z6 oracle) | dump-code oracle: 7/7 observed `87F338=87F340=87F344=0`; constructed 87F338/87F340/probe branches give `Data\Showcase\Audio\English\Bmw5CDes`, 87F344=50/51/52, 41F4C0(100,50|48); path helpers 472D40/4725F0/4FC9D0 from dump code |
-//! | `sub_486500` | partial | 7/7 `7273A8=0` (list object never instantiated, so the function cannot be called); `5B7620` kinds `rp4/gst/kot/trn`; templates, iteration cap 200 |
+//! | `sub_486500` | verified (R649 a7 oracle) | 13-scenario dump-code oracle on 7 dumps (bounded by live `7273A8=0`); the 16-bit wide copy stops at a zero high byte, so an ASCII UTF-16 path keeps only the first char |
 //! | `sub_4E5110` | verified | 3 null holders `8526B0/8526B8/852758=0`; 3 live holders `8AF090/8AF1B0/8AF2D0` -> objects with `+0x10=0x78`, `+0x20!=0`, `+0x24=1`, `+0x28/+0x2C=0`, `+0xC=0` (insert block gated off) |
 //! | `sub_4509D0` | partial | 7/7 `7C4B80=67BE74[0]=1`; class-1 FILE count `+4 = 0` (0 records), all row arrays zero, `7C4BF4=0` (no mode-4 tail) |
 //! | `sub_5113E0` | verified | 7/7 `8287DC=0`; x87 CW `821564=0x37F`, `821560=0x07F`; `828FDC` only pause=1; `511120` outputs `828FE8/828FEC` + `5B0834/5B0830` = 0.2/0.8, 0.0/0.2, 0.0/1.0 |
@@ -1044,6 +1044,162 @@ pub fn r598_48fa30_flags(flags: u8, on: bool) -> u8 {
     }
 }
 
+// ===========================================================================
+// Round 649 a7: dump-code observed-state oracle for sub_486500
+// ===========================================================================
+
+// ---- 486500 oracle (generated) ----
+/// Stub call names in the order of `R649486500Oracle::calls`.
+pub const R649_486500_CALL_NAMES: [&'static str; 14] = [
+    "489520", "488FB0", "4FC9D0", "545E80", "54A970", "547DE0", "530080", "489410", "489200",
+    "54AC30", "54AB80", "486A50", "487C50", "489580",
+];
+pub const R649_486500_ORACLE_SCENARIOS: usize = 13;
+pub const R649_486500_ORACLE_DIFFS: u32 = 0;
+
+/// One dump-code observed-state oracle case for sub_486500.  `calls` is the
+/// number of entries of each stub (order = R649_486500_CALL_NAMES);
+/// `trim_edx` is EDX on the 489580 call (0xFFFF_FFFF when it was not called).
+#[derive(Clone, Copy, Debug)]
+pub struct R649486500Case {
+    pub scenario: &'static str,
+    pub eax: u32,
+    pub v13: &'static str,
+    pub v12_utf16: &'static str,
+    pub calls: [u16; 14],
+    pub trim_edx: u32,
+}
+
+pub const R649_486500_ORACLE: [R649486500Case; 13] = [
+    R649486500Case {
+        scenario: "rp4_nospecial_empty",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.rp4",
+        v12_utf16: "",
+        calls: [1, 1, 2, 2, 1, 1, 0, 0, 0, 1, 0, 0, 1, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+    R649486500Case {
+        scenario: "rp4_special_empty",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.rp4",
+        v12_utf16: "X",
+        calls: [1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+    R649486500Case {
+        scenario: "gst_special_empty",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.gst",
+        v12_utf16: "",
+        calls: [1, 1, 2, 2, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+    R649486500Case {
+        scenario: "trn_nospecial_items3",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.trn",
+        v12_utf16: "",
+        calls: [1, 1, 2, 2, 1, 0, 0, 3, 3, 1, 3, 3, 1, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+    R649486500Case {
+        scenario: "rp4_special_items3",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.rp4",
+        v12_utf16: "X",
+        calls: [1, 1, 2, 2, 1, 1, 1, 4, 4, 1, 3, 3, 1, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+    R649486500Case {
+        scenario: "rp4_items2_trim",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.rp4",
+        v12_utf16: "",
+        calls: [1, 1, 2, 2, 1, 1, 0, 2, 2, 1, 2, 2, 2, 1],
+        trim_edx: 0x00000004,
+    },
+    R649486500Case {
+        scenario: "rp4_items2_cureq",
+        eax: 0x00000005,
+        v13: "X:/nfs4/Saves\\*.rp4",
+        v12_utf16: "",
+        calls: [1, 1, 2, 2, 1, 1, 0, 2, 2, 1, 2, 2, 2, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+    R649486500Case {
+        scenario: "rp4_items2_curgt",
+        eax: 0x00000008,
+        v13: "X:/nfs4/Saves\\*.rp4",
+        v12_utf16: "",
+        calls: [1, 1, 2, 2, 1, 1, 0, 2, 2, 1, 2, 2, 2, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+    R649486500Case {
+        scenario: "rp4_one_item_trim",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.rp4",
+        v12_utf16: "",
+        calls: [1, 1, 2, 2, 1, 1, 0, 1, 1, 1, 1, 1, 2, 1],
+        trim_edx: 0x00000004,
+    },
+    R649486500Case {
+        scenario: "rp4_cap200",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.rp4",
+        v12_utf16: "",
+        calls: [1, 1, 2, 2, 1, 1, 0, 200, 200, 1, 199, 200, 1, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+    R649486500Case {
+        scenario: "rp4_count199",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.rp4",
+        v12_utf16: "",
+        calls: [1, 1, 2, 2, 1, 1, 0, 199, 199, 1, 199, 199, 1, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+    R649486500Case {
+        scenario: "gst_one_item_cur0_init0",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.gst",
+        v12_utf16: "",
+        calls: [1, 1, 2, 2, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+    R649486500Case {
+        scenario: "rp4_special_wide_cjk",
+        eax: 0x00000000,
+        v13: "X:/nfs4/Saves\\*.rp4",
+        v12_utf16: "\u{5b58}\u{6863}\u{8def}\u{5f84}",
+        calls: [1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0],
+        trim_edx: 0xFFFFFFFF,
+    },
+];
+/// FNV-1a64 over the canonical JSON of all 7 dumps x 13 scenarios.
+pub const R649_486500_ORACLE_FNV64: u64 = 0xD1E28A87CCE07A5D;
+
+pub const R649_486500_ORACLE_SAMPLE_V13: &str = "X:/nfs4/Saves\\*.rp4";
+
+/// Six direct E8 call sites of 0x486500 in the retail .code: four one-line
+/// kind wrappers 485A70 (EDX=3, "trn"), 485AA0 (EDX=2, "kot"), 485AD0 (EDX=0,
+/// "rp4"), 485AF0 (EDX=1, "gst"); 485DF0 (save select); 4863F0 (file-manager
+/// screen init, EAX="rp4", which first installs dword_7273A8 = widget v8[32]).
+pub const R649_486500_CALLSITES: [u32; 6] = [
+    0x0048_5A7E,
+    0x0048_5AAE,
+    0x0048_5ADB,
+    0x0048_5AFE,
+    0x0048_5EAB,
+    0x0048_64AF,
+];
+/// Runtime formatted save-file globs would remain in the stack buffer; 0 hits
+/// in all seven dumps for "Saves\*.rp4" and "Saves\*.gst".
+pub const R649_486500_SAVES_PATTERN_HITS: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
+/// The only "replay.rp4" hits in 7/7 dumps are the unrelated static literals
+/// inside "%sreplay.rp4" format strings at these two addresses.
+pub const R649_486500_STATIC_REPLAY_STRINGS: [u32; 2] = [0x0059_61AA, 0x0059_6263];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1859,6 +2015,107 @@ mod tests {
         assert_eq!(
             0x0321_1A20u32.wrapping_add(R598_48FA30_ASSIST_STRING_OFFSETS[1]),
             0x0321_8035
+        );
+    }
+
+    #[test]
+    fn r649_a7_486500_seven_dump_oracle_and_live_scan() {
+        assert_eq!(R649_486500_ORACLE.len(), 13);
+        assert_eq!(R649_486500_ORACLE_SCENARIOS, 13);
+        assert_eq!(R649_486500_ORACLE_DIFFS, 0);
+        assert_eq!(R649_486500_CALL_NAMES.len(), 14);
+        let case = |name: &str| {
+            R649_486500_ORACLE
+                .iter()
+                .find(|s| s.scenario == name)
+                .unwrap_or_else(|| panic!("missing oracle scenario {name}"))
+        };
+        let idx = |stub: &str| {
+            R649_486500_CALL_NAMES
+                .iter()
+                .position(|n| *n == stub)
+                .unwrap()
+        };
+        let n = |name: &str, stub: &str| case(name).calls[idx(stub)];
+
+        // Final stack-buffer contents of the two formatted templates.  The
+        // format strings and the directory / extension / wide strings are
+        // the dump's own bytes; only the list this and callee returns are
+        // injected scratch state (the list object is 0 in all 7 dumps).
+        assert_eq!(case("rp4_nospecial_empty").v13, "X:/nfs4/Saves\\*.rp4");
+        assert_eq!(case("gst_special_empty").v13, "X:/nfs4/Saves\\*.gst");
+        assert_eq!(case("trn_nospecial_items3").v13, "X:/nfs4/Saves\\*.trn");
+        assert_eq!(case("rp4_special_empty").v12_utf16, "X");
+        assert_eq!(case("rp4_special_items3").v12_utf16, "X");
+        assert_eq!(case("gst_special_empty").v12_utf16, "");
+
+        // The 16-bit copy loop stops at the first code unit whose HIGH byte is
+        // zero: an ASCII UTF-16 path is truncated to its first char ("X"),
+        // while a full-width CJK UTF-16 path is copied completely.
+        assert_eq!(
+            case("rp4_special_wide_cjk").v12_utf16,
+            "\u{5b58}\u{6863}\u{8def}\u{5f84}"
+        );
+        assert_eq!(n("rp4_special_wide_cjk", "530080"), 1);
+        assert_eq!(n("rp4_special_wide_cjk", "489410"), 1);
+        assert_eq!(n("rp4_special_wide_cjk", "489200"), 1);
+
+        // The wide replay-path branch only opens for ext "rp4" with
+        // sub_547DE0() != 0: 530080(0x376) + one 489410/489200 pair.
+        assert_eq!(n("rp4_special_empty", "530080"), 1);
+        assert_eq!(n("rp4_special_empty", "489410"), 1);
+        assert_eq!(n("rp4_special_empty", "489200"), 1);
+        assert_eq!(n("rp4_special_empty", "547DE0"), 1);
+        assert_eq!(n("gst_special_empty", "530080"), 0);
+        assert_eq!(n("gst_special_empty", "547DE0"), 0);
+        assert_eq!(n("gst_special_empty", "489410"), 0);
+        assert_eq!(n("rp4_nospecial_empty", "547DE0"), 1);
+        assert_eq!(n("rp4_nospecial_empty", "530080"), 0);
+
+        // Enumeration: one 486A50 / 489410 / 489200 triple per returned item,
+        // plus one 54AB80 to fetch the next handle.
+        for s in ["trn_nospecial_items3", "rp4_special_items3"] {
+            assert_eq!(n(s, "486A50"), 3);
+            assert_eq!(n(s, "489410"), 3 + u16::from(s == "rp4_special_items3"));
+            assert_eq!(n(s, "489200"), 3 + u16::from(s == "rp4_special_items3"));
+            assert_eq!(n(s, "54AB80"), 3);
+        }
+        // 200-item cap: 200 items processed, only 199 next-iterator calls.
+        assert_eq!(n("rp4_cap200", "486A50"), 200);
+        assert_eq!(n("rp4_cap200", "489410"), 200);
+        assert_eq!(n("rp4_cap200", "489200"), 200);
+        assert_eq!(n("rp4_cap200", "54AB80"), 199);
+        assert_eq!(n("rp4_count199", "486A50"), 199);
+        assert_eq!(n("rp4_count199", "54AB80"), 199);
+
+        // Final trim: 487C50 is called twice only when non-zero; 489580 gets
+        // EDX = initial-1 = 4 only when 0 < cur < initial.
+        assert_eq!(case("rp4_items2_trim").trim_edx, 4);
+        assert_eq!(n("rp4_items2_trim", "489580"), 1);
+        assert_eq!(n("rp4_items2_trim", "487C50"), 2);
+        assert_eq!(case("rp4_items2_cureq").trim_edx, 0xffff_ffff);
+        assert_eq!(n("rp4_items2_cureq", "489580"), 0);
+        assert_eq!(case("rp4_items2_cureq").eax, 5);
+        assert_eq!(n("rp4_items2_cureq", "487C50"), 2);
+        assert_eq!(case("rp4_items2_curgt").eax, 8);
+        assert_eq!(case("rp4_items2_curgt").trim_edx, 0xffff_ffff);
+        assert_eq!(n("rp4_items2_curgt", "489580"), 0);
+        assert_eq!(case("rp4_one_item_trim").trim_edx, 4);
+        assert_eq!(n("rp4_one_item_trim", "489580"), 1);
+        assert_eq!(case("rp4_nospecial_empty").eax, 0);
+        assert_eq!(n("rp4_nospecial_empty", "487C50"), 1);
+
+        // Live scan: the caller-local runtime pattern never exists (only the
+        // unrelated static "%sreplay.rp4" literals at 0x5961AA / 0x596263).
+        assert_eq!(R649_486500_SAVES_PATTERN_HITS, [0u32; 7]);
+        assert_eq!(
+            R649_486500_STATIC_REPLAY_STRINGS,
+            [0x0059_61AA, 0x0059_6263]
+        );
+        assert_eq!(R598_486500_7273A8, [0u32; 7]);
+        assert_eq!(
+            R649_486500_CALLSITES,
+            [0x485a7e, 0x485aae, 0x485adb, 0x485afe, 0x485eab, 0x4864af]
         );
     }
 }

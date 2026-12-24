@@ -15,14 +15,18 @@
 //!   The snapshots hold the clamped cursor 365/460 inside 0..3840 x 0..2160,
 //!   the DINPUT device pointer at `fSwap` (0x689440) and its vulkana-hooked
 //!   vtable slot; `0x821B38` (callback OR accumulator) is 0 with the buttons.
-//! * `sub_54F4E0` @0x0054F4E0 -> [`r593_sub_54f4e0`] — **partial**: request
-//!   length 108 / accept 450 and the re-acquire flow are ported, but the
-//!   `0x9ED650` context has every optional device pointer zero in all five
-//!   dumps, so the accepted branch is never observed.
+//! * `sub_54F4E0` @0x0054F4E0 -> [`r593_sub_54f4e0`] — **verified (Round647)**:
+//!   the 7 dumps' own code runs every branch on a scratch copy of the live
+//!   `0x9ED650` context and scratch devices (13 scenarios, 7/7 identical):
+//!   request 108, accept 450, release/re-acquire retry, foreground window,
+//!   window-object and `off_5C5974` tail all match the model.
 //! * `sub_49FF10` @0x0049FF10 -> [`r593_sub_49fe20`],
-//!   [`r593_sub_49ff10_tr`], [`r593_sub_49ff10_outer_gate`] — **partial**: the
-//!   dump holds the decoded cheat strings ("BATHURST" + 22 table codes) and the
-//!   gate `dword_7C4808 == 0`, so the state machine is skipped in every frame.
+//!   [`r593_sub_49ff10_tr`], [`r593_sub_49ff10_outer_gate`],
+//!   [`r593_sub_49ff10_apply_code`] — **verified (Round647)**: the 7 dumps'
+//!   own code runs 45 scenarios (outer gate, BATHURST, TR digits, all 22
+//!   codes, race_mode 4 pages/buy/race actions, idempotence) on the live
+//!   table strings; the live `dword_7C4808 == 0` gate is forced to 1 only in
+//!   the scratch Unicorn copy.
 //! * `sub_466C40` @0x00466C40 -> [`r593_sub_466c40`] — **verified**: evaluate
 //!   the dump's 15+1 active bindings for player 0 exactly as `sub_4DF090`
 //!   does; inputlive2 (W scan 0x11 pressed) gives `0x81AC3B == 7` (binding
@@ -196,6 +200,27 @@ pub const R593_54F4E0_FIELD_1123: u8 = 0;
 pub const R593_54F4E0_OFF_5C5974: u32 = 0x0055_AF80; // non-null in all dumps
 pub const R593_54F4E0_HWND_PAIRFINAL: u32 = 0x0026_0594; // ctx+1112
 pub const R593_54F4E0_HWND_INPUTLIVE2: u32 = 0x03AE_074C;
+
+/// Round 647 dump-code observed-state oracle, 7/7 dumps identical.
+///
+/// Each dump's own 0x0054F4E0 body ran on a scratch context copied from the
+/// live `0x9ED650` block, scratch devices and scratch vtables; all vtable
+/// slots and API callbacks were recorders.  The 13 scenarios covered every
+/// branch (early returns, release/re-acquire retry, foreground window,
+/// window-object tail and the optional `off_5C5974` hook).  The live context
+/// has ctx+0x448 = ctx+0x44c = ctx+0x24 = 0 and ctx+0x461 = 1, so reaching
+/// the 450 branch with a non-null device would dereference a null ctx+0x448;
+/// the accepted branch therefore cannot be observed without a scratch ctx.
+pub const R647_54F4E0_ORACLE_SCENARIOS: usize = 13;
+pub const R647_54F4E0_ORACLE_CTX: u32 = 0x1001_C000;
+pub const R647_54F4E0_ORACLE_OUT: u32 = 0x1001_E000;
+pub const R647_54F4E0_ORACLE_MAIN: u32 = 0x1002_A000;
+pub const R647_54F4E0_ORACLE_DEV_1096: u32 = 0x1002_A100;
+pub const R647_54F4E0_ORACLE_DEV_1100: u32 = 0x1002_A200;
+pub const R647_54F4E0_ORACLE_WINDOW: u32 = 0x1002_A300;
+/// The first call's five stack args observed in every scenario/dump:
+/// `(a2, 0, a3, 1, 0)` with `a3` a word that holds 108 at call time.
+pub const R647_54F4E0_ORACLE_FIRST_CALL: [u32; 5] = [0x1002_A000, 0, 0x1001_E000, 1, 0];
 
 /// All branch inputs of `sub_54F4E0` that are otherwise COM calls.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -421,6 +446,183 @@ pub fn r593_sub_49ff10_tr(tr: &mut R593CheatTr, key: u32) -> Option<u32> {
         _ => {}
     }
     None
+}
+
+/// Round 647 dump-code observed-state oracle for the 22-code action table.
+///
+/// All 7 dumps' own 0x0049FF10 body ran on that dump's own memory.  The
+/// live `dword_7C4808` is 0 (main state machine skipped), so a scratch copy
+/// sets it to 1 and drives the decoded code strings through the real
+/// `sub_49FE20` matcher.  `toupper_`, `sub_49FE20` and `sub_473450` ran the
+/// dump's own bytes; the other callees are record-only stubs.  45 scenarios
+/// x 7 dumps gave identical results.
+pub const R647_49FF10_ORACLE_SCENARIOS: usize = 45;
+/// `dword_7C480C` / `dword_7C4D30` / `dword_7C4810` after each single code
+/// completes from a zeroed state (codes 0..21 in table order).
+pub const R647_49FF10_ORACLE_480C: [u8; 22] = [
+    0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x3f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+pub const R647_49FF10_ORACLE_4D30: [u8; 22] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x04, 0x08, 0x10, 0x20, 0, 0, 0, 0, 0, 0, 0, 0x40, 0x80,
+];
+pub const R647_49FF10_ORACLE_4D34: [u32; 22] = [0; 22];
+pub const R647_49FF10_ORACLE_4810: [u32; 22] = [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0xFFFF_FFFF,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+];
+/// 42E0F0(21,127) call counts after each single code (index 13..18 only act
+/// in race_mode 4; index 19 always calls it).
+pub const R647_49FF10_ORACLE_42E0F0: [u8; 22] = [
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1,
+];
+/// 473D20 call counts (a v16 action 0..6 triggers one).
+pub const R647_49FF10_ORACLE_473D20: [u8; 22] = [
+    1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+/// `47F0B0` argument list length after each code (only code 7 resets 0..18).
+pub const R647_49FF10_ORACLE_47F0B0: [u8; 22] = [
+    0, 0, 0, 0, 0, 0, 0, 19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+/// Return value after each single code with the oracle's 473450 map.
+pub const R647_49FF10_ORACLE_RET: [u32; 22] = [
+    2, 3, 9, 17, 19, 20, 2, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21,
+];
+/// `sub_473450(&v25)` values for v16=1..6 (`5B846C..80` = 0x29,0x2A,0x27,
+/// 0x14,0x24,0x31 looked up in dump map 0x68A15C, run with dump code).
+pub const R647_49FF10_ORACLE_V16_MAP: [u32; 6] = [2, 3, 9, 17, 19, 20];
+/// Race-mode-4 action 13 call sequence (observed args in the tracker:
+/// 451890(1,&v14), 472920(0)->*0x2222, 452170(&v14,0x2222,&v9),
+/// 473180(0,0)->0x4444, 473250(0,0x4444,&out,...,0), 451320(&v9,127),
+/// 4509D0(), 42E0F0(21,127)).
+pub const R647_49FF10_ORACLE_BUY_CHAIN: [&str; 8] = [
+    "451890", "472920", "452170", "473180", "473250", "451320", "4509d0", "42e0f0",
+];
+/// Race-mode-4 single-page actions 14,15,16,17 call 49FDC0 with 0,1,2,3.
+pub const R647_49FF10_ORACLE_PAGES: [u32; 4] = [0, 1, 2, 3];
+/// `5B846C..80` read in 7/7 dumps: 0x29, 0x2A, 0x27, 0x14, 0x24, 0x31.
+pub const R647_49FF10_ORACLE_CODES: [u32; 6] = [0x29, 0x2A, 0x27, 0x14, 0x24, 0x31];
+
+/// Mutable cheat globals after the actions of one matched code.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct R593CheatCodeState {
+    pub flags_480c: u8,
+    pub flags_4d30: u8,
+    pub flag_4810: i32,
+}
+
+/// Observable result of one matched code: calls and final EAX.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct R593CheatCodeTrace {
+    pub notify_42e0f0: u32,
+    pub notify_473d20: u32,
+    pub reset_47f0b0: Vec<u32>,
+    pub pages_49fdc0: Vec<u32>,
+    pub ran_buy_chain: bool,
+    pub checked_mode4_race: bool,
+    pub ran_tiers: bool,
+    pub v16: u32,
+    pub ret: u32,
+}
+
+/// Apply the switch arm for the completed code `code` (0..21) at 0x4A010D.
+/// In race_mode 4, code 13 runs the sub_451890..4509D0 chain and notifies,
+/// codes 14..17 page 49FDC0(0..3), code 18 calls 476B80(1, 5000000.0f) and
+/// notifies only when it returns 0.  Code 19 always calls 4519C0(7C4B80,127)
+/// + notify; 20/21 set bits 0x40/0x80.  After a v16 (1..6) action 473D20 is
+/// called and the real 473450 map returns 2/3/9/17/19/20; otherwise the
+/// loop's final `v15` leaves EAX=21.
+pub fn r593_sub_49ff10_apply_code(
+    state: &mut R593CheatCodeState,
+    code: u32,
+    race_mode: u32,
+    notify_rc: u32,
+) -> R593CheatCodeTrace {
+    let mut tr = R593CheatCodeTrace::default();
+    let mut v16 = 0u32;
+    match code {
+        0..=5 => {
+            let bit = 1u8 << code;
+            if state.flags_480c & bit == 0 {
+                tr.notify_42e0f0 += 1;
+                state.flags_480c |= bit;
+                v16 = code + 1;
+            }
+        }
+        6 => {
+            tr.notify_42e0f0 += 1;
+            state.flags_480c |= 0x3f;
+            v16 = 1;
+        }
+        7 => {
+            tr.notify_42e0f0 += 1;
+            state.flag_4810 = -1;
+            tr.reset_47f0b0 = (0..19).collect();
+        }
+        8..=12 => {
+            tr.notify_42e0f0 += 1;
+            state.flags_4d30 |= [0x01u8, 0x04, 0x08, 0x10, 0x20][(code - 8) as usize];
+        }
+        13 => {
+            if race_mode == 4 {
+                tr.notify_42e0f0 += 1;
+                tr.ran_buy_chain = true;
+            }
+        }
+        14..=17 => {
+            if race_mode == 4 {
+                tr.pages_49fdc0.push(code - 14);
+            }
+        }
+        18 => {
+            if race_mode == 4 {
+                tr.checked_mode4_race = true;
+                if notify_rc == 0 {
+                    tr.notify_42e0f0 += 1;
+                }
+            }
+        }
+        19 => {
+            tr.ran_tiers = true;
+            tr.notify_42e0f0 += 1;
+        }
+        20 => {
+            tr.notify_42e0f0 += 1;
+            state.flags_4d30 |= 0x40;
+        }
+        21 => {
+            tr.notify_42e0f0 += 1;
+            state.flags_4d30 |= 0x80;
+        }
+        _ => {}
+    }
+    tr.v16 = v16;
+    if v16 != 0 {
+        tr.notify_473d20 = 1;
+        tr.ret = R647_49FF10_ORACLE_V16_MAP[(v16 - 1) as usize];
+    } else {
+        tr.ret = 21;
+    }
+    tr
 }
 
 // ===========================================================================
@@ -1134,6 +1336,233 @@ mod tests {
         assert_eq!(o.calls, vec!["device.release"]);
     }
 
+    /// Round 647: dump-code observed-state oracle for `sub_54F4E0`.
+    ///
+    /// 7 dumps x 13 scenarios = 91 executions of each dump's own 374-byte
+    /// 0x0054F4E0 body on a scratch copy of the live `0x9ED650` context.
+    /// All 7 dumps agreed on every scenario (oracle output
+    /// build/recon/round647/y5/oracle_54f4e0.json): request word stays 108,
+    /// the first vtable+100 call always has stack `(a2, 0, &word, 1, 0)`,
+    /// ctx+0x448 must be non-null before the 450 branch (otherwise the dump
+    /// code dereferences null at 0x54F529), and the tail call order is the
+    /// one asserted below (LeaveCS -> sub_55BFE0 -> EnterCS, then
+    /// SetForegroundWindow only when sub_55B040()==0, then window.vtable24 ->
+    /// ctx1096.vtable124 with words 256/0xFFFF, then off_5C5974).
+    #[test]
+    fn r647_54f4e0_dump_code_oracle_branch_matrix() {
+        let base = R59354f4e0Flow {
+            context_present: true,
+            first_status: 450,
+            dev_1096_present: true,
+            ..Default::default()
+        };
+        type Case = (
+            &'static str,
+            R59354f4e0Flow,
+            u16,
+            &'static [&'static str],
+            Option<u16>,
+            Option<u16>,
+        );
+        let cases: [Case; 13] = [
+            (
+                "a1_null",
+                R59354f4e0Flow {
+                    context_present: false,
+                    first_status: 450,
+                    ..Default::default()
+                },
+                450,
+                &[],
+                None,
+                None,
+            ),
+            (
+                "early_449",
+                R59354f4e0Flow {
+                    context_present: true,
+                    first_status: 449,
+                    ..Default::default()
+                },
+                449,
+                &[],
+                None,
+                None,
+            ),
+            (
+                "self_acquired",
+                R59354f4e0Flow {
+                    self_acquired: true,
+                    ..base.clone()
+                },
+                450,
+                &["device.release"],
+                None,
+                None,
+            ),
+            (
+                "success_plain",
+                base.clone(),
+                0,
+                &["device.release"],
+                None,
+                None,
+            ),
+            (
+                "success_live_ctx",
+                R59354f4e0Flow {
+                    background_flag: true,
+                    foreground_hook_ok: true,
+                    hook_present: true,
+                    ..base.clone()
+                },
+                0,
+                &["device.release", "SetForegroundWindow", "off_5C5974"],
+                None,
+                None,
+            ),
+            (
+                "foreground_hook_nonzero",
+                R59354f4e0Flow {
+                    background_flag: true,
+                    hook_present: true,
+                    ..base.clone()
+                },
+                0,
+                &["device.release", "off_5C5974"],
+                None,
+                None,
+            ),
+            (
+                "other_both_freed",
+                R59354f4e0Flow {
+                    dev_1096_acquired: true,
+                    dev_1100_present: true,
+                    dev_1100_acquired: true,
+                    ..base.clone()
+                },
+                0,
+                &["device.release", "ctx1096.release", "ctx1100.release"],
+                None,
+                None,
+            ),
+            (
+                "other_not_acquired",
+                R59354f4e0Flow {
+                    dev_1100_present: true,
+                    ..base.clone()
+                },
+                0,
+                &["device.release"],
+                None,
+                None,
+            ),
+            (
+                "other_same_as_main",
+                R59354f4e0Flow {
+                    dev_1096_same: true,
+                    dev_1096_acquired: true,
+                    ..base.clone()
+                },
+                0,
+                &["device.release"],
+                None,
+                None,
+            ),
+            (
+                "retry_to_success",
+                R59354f4e0Flow {
+                    second_status: 1,
+                    retry_status: 0,
+                    window_obj_present: true,
+                    background_flag: true,
+                    foreground_hook_ok: true,
+                    hook_present: true,
+                    ..base.clone()
+                },
+                0,
+                &[
+                    "device.release",
+                    "leave_cs",
+                    "sub_55BFE0",
+                    "enter_cs",
+                    "SetForegroundWindow",
+                    "window.vtable24",
+                    "ctx1096.vtable124",
+                    "off_5C5974",
+                ],
+                Some(256),
+                Some(0xFFFF),
+            ),
+            (
+                "retry_fails",
+                R59354f4e0Flow {
+                    second_status: 1,
+                    retry_status: 5,
+                    window_obj_present: true,
+                    background_flag: true,
+                    foreground_hook_ok: true,
+                    hook_present: true,
+                    ..base.clone()
+                },
+                5,
+                &["device.release", "leave_cs", "sub_55BFE0", "enter_cs"],
+                None,
+                None,
+            ),
+            (
+                "window_only",
+                R59354f4e0Flow {
+                    window_obj_present: true,
+                    hook_present: true,
+                    ..base.clone()
+                },
+                0,
+                &[
+                    "device.release",
+                    "window.vtable24",
+                    "ctx1096.vtable124",
+                    "off_5C5974",
+                ],
+                Some(256),
+                Some(0xFFFF),
+            ),
+            (
+                "hook_absent",
+                base.clone(),
+                0,
+                &["device.release"],
+                None,
+                None,
+            ),
+        ];
+
+        for (name, flow, want_result, want_calls, want_1072, want_1074) in cases.iter() {
+            let o = r593_sub_54f4e0(flow);
+            assert_eq!(o.requested, 108, "{name}");
+            assert_eq!(o.result, *want_result, "{name}");
+            assert_eq!(o.calls, *want_calls, "{name}");
+            assert_eq!(o.wrote_word_1072, *want_1072, "{name}");
+            assert_eq!(o.wrote_word_1074, *want_1074, "{name}");
+            assert_eq!(
+                o.entered,
+                !matches!(*name, "a1_null" | "early_449"),
+                "{name}"
+            );
+        }
+        assert_eq!(R647_54F4E0_ORACLE_SCENARIOS, cases.len());
+        assert_eq!(R647_54F4E0_ORACLE_CTX, 0x1001_C000);
+        assert_eq!(R647_54F4E0_ORACLE_OUT, 0x1001_E000);
+        assert_eq!(R647_54F4E0_ORACLE_MAIN, 0x1002_A000);
+        assert_eq!(R647_54F4E0_ORACLE_DEV_1096, 0x1002_A100);
+        assert_eq!(R647_54F4E0_ORACLE_DEV_1100, 0x1002_A200);
+        assert_eq!(R647_54F4E0_ORACLE_WINDOW, 0x1002_A300);
+        assert_eq!(
+            R647_54F4E0_ORACLE_FIRST_CALL,
+            [0x1002_A000, 0, 0x1001_E000, 1, 0]
+        );
+    }
+
     // ---- sub_49FF10 -------------------------------------------------------
 
     #[test]
@@ -1246,6 +1675,212 @@ mod tests {
         let _ = r593_sub_49ff10_tr(&mut tr, b'T' as u32);
         let _ = r593_sub_49ff10_tr(&mut tr, b'X' as u32);
         assert_eq!(tr.state, 0);
+    }
+
+    /// Round 647: dump-code observed-state oracle for the 22-code action table.
+    ///
+    /// 7 dumps x 45 scenarios ran each dump's own 0x0049FF10 with
+    /// dword_7C4808 forced to 1 in the Unicorn copy (the live snapshots hold
+    /// 0).  `toupper_`, `sub_49FE20` (matcher) and `sub_473450` (map lookup)
+    /// ran the dump's own code; the remaining callees were recorders.  Every
+    /// scenario matched 7/7 dumps: codes 0..6 set 7C480C and return
+    /// 2/3/9/17/19/20 via 0x473450 on 0x5B846C..80 = [0x29,0x2A,0x27,0x14,
+    /// 0x24,0x31]; code 7 sets 7C4810=-1 and calls 47F0B0(0..18); codes
+    /// 8..12 + 20/21 set 7C4D30 bits [1,4,8,0x10,0x20,0x40,0x80]; in
+    /// race_mode 4, 13 runs the 8-call buy chain, 14..17 call 49FDC0 with
+    /// 0..3, 18 calls 476B80(1,5000000.0f) and 19 always calls
+    /// 4519C0(1,127)+notify.  Idempotence: bit actions skip when the bit is
+    /// already set, but code 6 always notifies and returns 2.
+    #[test]
+    fn r647_49ff10_dump_code_oracle_cheat_table_and_actions() {
+        for i in 0..22 {
+            assert_eq!(
+                r593_decode_stored_code(R593_49FF10_TABLE_RAW[i]),
+                R593_49FF10_TABLE_DECODED[i].as_bytes(),
+                "decoded code {i}"
+            );
+        }
+        for code in 0..22u32 {
+            let mut st = R593CheatCodeState::default();
+            let tr = r593_sub_49ff10_apply_code(&mut st, code, 0, 0);
+            assert_eq!(
+                st.flags_480c, R647_49FF10_ORACLE_480C[code as usize],
+                "code {code}"
+            );
+            assert_eq!(
+                st.flags_4d30, R647_49FF10_ORACLE_4D30[code as usize],
+                "code {code}"
+            );
+            assert_eq!(
+                st.flag_4810 as u32, R647_49FF10_ORACLE_4810[code as usize],
+                "code {code}"
+            );
+            assert_eq!(
+                tr.notify_42e0f0, R647_49FF10_ORACLE_42E0F0[code as usize] as u32,
+                "code {code}"
+            );
+            assert_eq!(
+                tr.notify_473d20, R647_49FF10_ORACLE_473D20[code as usize] as u32,
+                "code {code}"
+            );
+            assert_eq!(
+                tr.reset_47f0b0.len() as u8,
+                R647_49FF10_ORACLE_47F0B0[code as usize],
+                "code {code}"
+            );
+            if code == 7 {
+                assert_eq!(tr.reset_47f0b0, (0..19).collect::<Vec<u32>>());
+            }
+            assert_eq!(tr.ret, R647_49FF10_ORACLE_RET[code as usize], "code {code}");
+            let want_v16 = if code <= 5 {
+                code + 1
+            } else if code == 6 {
+                1
+            } else {
+                0
+            };
+            assert_eq!(tr.v16, want_v16, "code {code}");
+            assert!(tr.pages_49fdc0.is_empty(), "code {code}");
+            assert!(!tr.ran_buy_chain, "code {code}");
+            assert!(!tr.checked_mode4_race, "code {code}");
+            assert!(!tr.ran_tiers, "code {code}");
+            assert_eq!(st.flags_480c & 0x40, 0, "code {code}");
+            assert_eq!(st.flags_480c & 0x80, 0, "code {code}");
+        }
+        assert_eq!(R647_49FF10_ORACLE_4D34, [0; 22]);
+        assert_eq!(R647_49FF10_ORACLE_V16_MAP, [2, 3, 9, 17, 19, 20]);
+        assert_eq!(
+            R647_49FF10_ORACLE_CODES,
+            [0x29, 0x2A, 0x27, 0x14, 0x24, 0x31]
+        );
+
+        // Idempotence / re-entry observations (oracle code00_already / code06_already).
+        let mut st = R593CheatCodeState {
+            flags_480c: 0x3f,
+            ..Default::default()
+        };
+        let tr = r593_sub_49ff10_apply_code(&mut st, 0, 0, 0);
+        assert_eq!((tr.notify_42e0f0, tr.notify_473d20, tr.ret), (0, 0, 21));
+        let mut st = R593CheatCodeState {
+            flags_480c: 0x3f,
+            ..Default::default()
+        };
+        let tr = r593_sub_49ff10_apply_code(&mut st, 6, 0, 0);
+        assert_eq!((tr.notify_42e0f0, tr.notify_473d20, tr.ret), (1, 1, 2));
+        assert_eq!(st.flags_480c, 0x3f);
+
+        // Race-mode 4: actions 13..19 (observed code13_mode4..code19_mode4).
+        let mut st = R593CheatCodeState::default();
+        let tr = r593_sub_49ff10_apply_code(&mut st, 13, 4, 0);
+        assert!(tr.ran_buy_chain);
+        assert_eq!((tr.notify_42e0f0, tr.notify_473d20, tr.ret), (1, 0, 21));
+        assert_eq!(st, R593CheatCodeState::default());
+        for page in 0..4u32 {
+            let mut st = R593CheatCodeState::default();
+            let tr = r593_sub_49ff10_apply_code(&mut st, 14 + page, 4, 0);
+            assert_eq!(tr.pages_49fdc0, vec![page]);
+            assert_eq!(
+                tr.pages_49fdc0,
+                vec![R647_49FF10_ORACLE_PAGES[page as usize]]
+            );
+            assert_eq!((tr.notify_42e0f0, tr.ret), (0, 21));
+        }
+        let mut st = R593CheatCodeState::default();
+        let tr = r593_sub_49ff10_apply_code(&mut st, 18, 4, 0);
+        assert!(tr.checked_mode4_race);
+        assert_eq!((tr.notify_42e0f0, tr.ret), (1, 21));
+        let mut st = R593CheatCodeState::default();
+        let tr = r593_sub_49ff10_apply_code(&mut st, 18, 4, 1);
+        assert!(tr.checked_mode4_race);
+        assert_eq!((tr.notify_42e0f0, tr.ret), (0, 21));
+        let mut st = R593CheatCodeState::default();
+        let tr = r593_sub_49ff10_apply_code(&mut st, 19, 4, 0);
+        assert!(tr.ran_tiers);
+        assert_eq!((tr.notify_42e0f0, tr.ret), (1, 21));
+        // Mode 0 disables only 13..18; 19 always notifies.
+        for code in 13..=18u32 {
+            let mut st = R593CheatCodeState::default();
+            let tr = r593_sub_49ff10_apply_code(&mut st, code, 0, 0);
+            assert_eq!((tr.notify_42e0f0, tr.ret), (0, 21), "mode0 code {code}");
+            assert!(tr.pages_49fdc0.is_empty() && !tr.ran_buy_chain);
+            assert!(!tr.checked_mode4_race);
+        }
+        let mut st = R593CheatCodeState::default();
+        let tr = r593_sub_49ff10_apply_code(&mut st, 19, 0, 0);
+        assert!(tr.ran_tiers);
+        assert_eq!(tr.notify_42e0f0, 1);
+        assert_eq!(
+            R647_49FF10_ORACLE_BUY_CHAIN,
+            ["451890", "472920", "452170", "473180", "473250", "451320", "4509d0", "42e0f0"]
+        );
+        assert_eq!(R647_49FF10_ORACLE_SCENARIOS, 45);
+
+        // TR digits against the oracle (state/value after each sequence).
+        let mut tr = R593CheatTr::default();
+        let mut got = None;
+        for k in b"TR14" {
+            got = r593_sub_49ff10_tr(&mut tr, *k as u32);
+        }
+        assert_eq!(got, Some(14));
+        assert_eq!((tr.state, tr.value), (0, 14));
+        let mut tr = R593CheatTr::default();
+        let mut got = None;
+        for k in b"TR15" {
+            got = r593_sub_49ff10_tr(&mut tr, *k as u32);
+        }
+        assert_eq!(got, None);
+        assert_eq!((tr.state, tr.value), (0, 15));
+        let mut tr = R593CheatTr::default();
+        let mut got = None;
+        for k in b"TXTR14" {
+            got = r593_sub_49ff10_tr(&mut tr, *k as u32);
+        }
+        assert_eq!(got, Some(14));
+        assert_eq!((tr.state, tr.value), (0, 14));
+        // The observed inputs from the TR tests (1/4 chars) and outer gate:
+        assert!(r593_sub_49ff10_outer_gate(0, 4));
+        assert!(!r593_sub_49ff10_outer_gate(2, 0));
+        assert!(!r593_sub_49ff10_outer_gate(0, 1));
+
+        // BATHURST matcher: real dump code leaves progress 8 after the 8th
+        // char (upper and lower case both match); oracle 480C=1, 473D20=1.
+        for keyed in [b"BATHURST".as_slice(), b"bathurst".as_slice()] {
+            let mut progress = 0u32;
+            let mut done = false;
+            for &k in keyed {
+                done = r593_sub_49fe20(k as u32, R593_49FF10_BATHURST_RAW, &mut progress);
+            }
+            assert!(done, "bathurst progress {progress}");
+            assert_eq!(progress, 8);
+        }
+
+        // Cross-progress from the live matcher loop: typing ACAR leaves the
+        // same leftover progress entries as oracle code00
+        // [4,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1].
+        let mut prog = [0u32; 22];
+        for k in b"ACAR" {
+            for i in 0..22 {
+                r593_sub_49fe20(*k as u32, R593_49FF10_TABLE_RAW[i], &mut prog[i]);
+            }
+        }
+        assert_eq!(prog[0], 4);
+        assert_eq!(prog[6], 3);
+        assert_eq!(prog[21], 1);
+        assert_eq!(
+            prog,
+            [4, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+        );
+        // ...and typing BCAR leaves [0,4,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1].
+        let mut prog = [0u32; 22];
+        for k in b"BCAR" {
+            for i in 0..22 {
+                r593_sub_49fe20(*k as u32, R593_49FF10_TABLE_RAW[i], &mut prog[i]);
+            }
+        }
+        assert_eq!(
+            prog,
+            [0, 4, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+        );
     }
 
     // ---- sub_466C40 -------------------------------------------------------

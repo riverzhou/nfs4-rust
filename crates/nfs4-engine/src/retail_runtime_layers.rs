@@ -393,6 +393,170 @@ fn rival_vertex_color(rival_index: usize, part: &str, normal: glam::Vec3, flags:
     (alpha << 24) | ((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32
 }
 
+/// Round 659: exact retail rival main-pass vertex shading.
+///
+/// `sub_4F0370` (0x4F0370) builds the lighting ramp from one packed paint
+/// colour per racer: for R/G `ambient = channel / 3`, for B
+/// `ambient = channel >> 1`; `max = min(2 * channel, 255)` and
+/// `diffuse = max - ambient`.  `sub_4F0860` (0x4F0860, used by `sub_4F0E00`)
+/// first rotates the FCE vertex normal by the racer basis `a5`; `sub_4F0580`
+/// (0x4F0580, used by `sub_4F1120`) additionally rotates it by the per-part
+/// rotation `a6` first (the `:OH` Y rotation from `sub_546CB0`) before `a7=a5`.
+/// `sub_5470E0` then dots the result with the world sun at 0x5BCFCC
+/// (x87 order `((o1*s1 + o0*s0) + o2*s2)`, one f32 store).  The colour is
+/// integer arithmetic: when `dot <= 0` the ambient colour is used, otherwise
+/// `t = fistp_round_even(dot * 65536)` and each channel is
+/// `min(ambient + ((t * diffuse) >> 16), max)`.
+///
+/// The Round 322 LP fit `round(a + b*dot)` is a float approximation of this
+/// ramp and was off by one LSB on 117 of the 10800 matched tick451 vertices.
+/// The per-slot packed colours below reproduce the oracle ramp exactly: slot 0
+/// is the captured racer paint `0xff414683` (also the snapshot at
+/// 0x5BCFD8..0x5BCFE0), slots 1/6 share it (the fitted (ambient, diffuse)
+/// pairs are identical); the other slots are the unique integer ramps matching
+/// their fitted (ambient, diffuse) pair.
+pub const RIVAL_SHADE_COLOR: [[u8; 3]; RIVAL_COUNT] = [
+    [0x41, 0x46, 0x83], // 209 Ace / FF50
+    [0x41, 0x46, 0x83], // 210 Bogey / FM50
+    [0x6e, 0x73, 0xa7], // 211 Scream / LDIA
+    [0x9d, 0xa6, 0xeb], // 212 Bully / P911
+    [0xa0, 0xa9, 0xef], // 213 Gotcha / BMW5
+    [0x9a, 0xa3, 0xe5], // 214 Sleepy / LDIA
+    [0x41, 0x46, 0x83], // 215 Wild 1 / FM50
+];
+
+/// Round 659: captured world sun from 0x5BCFCC (`sub_5470E0`'s `ebx`),
+/// f32 bits 0xbf15495a / 0x3f4f1bbd / 0x3d96dfa9.
+pub const RIVAL_SUN_WORLD: [f32; 3] = [
+    f32::from_bits(0xbf15_495a),
+    f32::from_bits(0x3f4f_1bbd),
+    f32::from_bits(0x3d96_dfa9),
+];
+
+/// Round 659: exact `sub_4F0860` / `sub_4F0580` vertex colour for one rival
+/// main-pass vertex.  `basis` is the captured racer basis (`a5`, row-major
+/// rows = model x/y/z axes as in `rival_part_view`), `oh_rot` the `:OH` a4
+/// rotation. `odl` is the unlit white `:ODL` rule, `flags` the FCE triangle
+/// flags (bit 8 selects alpha 63 for the five near grid ranks).
+#[allow(clippy::too_many_arguments)]
+pub fn rival_vertex_color_retail(
+    rival_index: usize,
+    normal: [f32; 3],
+    flags: u32,
+    odl: bool,
+    oh: bool,
+    oh_rot: Option<&[f32; 9]>,
+    basis: &[f32; 9],
+) -> u32 {
+    if odl {
+        return 0xFFFF_FFFF;
+    }
+    let ri = rival_index % RIVAL_COUNT;
+    let (mut x, mut y, mut z) = (
+        f64::from(normal[0]),
+        f64::from(normal[1]),
+        f64::from(normal[2]),
+    );
+    // sub_4F0580: the per-part a6 rotation runs first (flag byte bit 2 clear).
+    if oh && flags & 4 == 0 {
+        if let Some(m) = oh_rot {
+            let o = [
+                ((x * f64::from(m[0]) + y * f64::from(m[3])) + z * f64::from(m[6])) as f32,
+                ((x * f64::from(m[1]) + y * f64::from(m[4])) + z * f64::from(m[7])) as f32,
+                ((x * f64::from(m[2]) + y * f64::from(m[5])) + z * f64::from(m[8])) as f32,
+            ];
+            x = f64::from(o[0]);
+            y = f64::from(o[1]);
+            z = f64::from(o[2]);
+        }
+    }
+    // sub_54BB10: out_i = ((x*M[i] + y*M[3+i]) + z*M[6+i]), one f32 store.
+    let mut o = [0.0f32; 3];
+    for i in 0..3 {
+        o[i] = ((x * f64::from(basis[i]) + y * f64::from(basis[3 + i]))
+            + z * f64::from(basis[6 + i])) as f32;
+    }
+    let dot = ((f64::from(o[1]) * f64::from(RIVAL_SUN_WORLD[1])
+        + f64::from(o[0]) * f64::from(RIVAL_SUN_WORLD[0]))
+        + f64::from(o[2]) * f64::from(RIVAL_SUN_WORLD[2])) as f32;
+    let alpha: u32 = if ri < 5 && flags & 8 != 0 { 63 } else { 255 };
+    let c = RIVAL_SHADE_COLOR[ri];
+    let amb = [
+        u32::from(c[0]) / 3,
+        u32::from(c[1]) / 3,
+        u32::from(c[2]) >> 1,
+    ];
+    let max = [
+        (u32::from(c[0]) * 2).min(255),
+        (u32::from(c[1]) * 2).min(255),
+        (u32::from(c[2]) * 2).min(255),
+    ];
+    if dot <= 0.0 {
+        return (alpha << 24) | (amb[0] << 16) | (amb[1] << 8) | amb[2];
+    }
+    // 0x4F08E3: fld dot; fmul [0x59A360]=65536; sub esp,4; fistp dword [esp]
+    // (x87 control word: round-to-nearest-even), then 32-bit imul + shr 16.
+    let t = (f64::from(dot) * 65536.0).round_ties_even() as u32;
+    let mut rgb = [0u32; 3];
+    for i in 0..3 {
+        let diff = max[i] - amb[i];
+        rgb[i] = (amb[i] + ((t * diff) >> 16)).min(max[i]);
+    }
+    (alpha << 24) | (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]
+}
+
+/// Round 659: `sub_507900`'s plate anchor: the first FCE dummy whose name
+/// contains `:LICENSE` (the retail lookup uses `strstr`, so `:LICENSE_EURO` /
+/// `:LICENSE EURO` / `:LICENSE-_EURO` all match) and whether its name contains
+/// `EURO` (0.05 half height instead of 0.08).  The `:LICMED`/`:LICLOW` LOD
+/// overrides (racer+0x904) are not modelled: tick451 racers all hold -1 there.
+pub fn license_dummy(car: &nfs4_assets::car::Car) -> Option<([f32; 3], bool)> {
+    let (k, name) = car
+        .fce
+        .dummy_names
+        .iter()
+        .enumerate()
+        .find(|(_, n)| n.contains(":LICENSE"))?;
+    Some((*car.fce.dummies.get(k)?, name.contains("EURO")))
+}
+
+/// Round 659: `sub_507900`'s four local plate corners.  `half_x` is +0.3
+/// when the dummy z is negative (all captured models) and -0.3 otherwise;
+/// `half_y` is 0.05 for EURO names, 0.08 otherwise.  Each expression is a
+/// single f32 add/sub, matching the function's x87 `fadd/fsub + fstp f32`.
+pub fn rival_plate_local_corners(dummy: [f32; 3], euro: bool) -> [[f32; 3]; 4] {
+    let [cx, cy, cz] = dummy;
+    let half_x: f32 = if cz >= 0.0 { -0.3 } else { 0.3 };
+    let half_y: f32 = if euro { 0.05 } else { 0.08 };
+    [
+        [cx - half_x, cy + half_y, cz],
+        [cx + half_x, cy + half_y, cz],
+        [cx + half_x, cy - half_y, cz],
+        [cx - half_x, cy - half_y, cz],
+    ]
+}
+
+/// Round 659: `sub_54BB90`'s plate local→world transform.  The 3x3 product is
+/// rounded to f32 first (`*a5 = ...`), then the racer origin is added in a
+/// second x87 step with its own f32 store (the plate helper differs from
+/// `sub_4F0E00`'s single-rounded `p = ... + a6`).
+pub fn rival_plate_world(corner: [f32; 3], basis: &[f32; 9], origin: [f32; 3]) -> [f32; 3] {
+    let (x, y, z) = (
+        f64::from(corner[0]),
+        f64::from(corner[1]),
+        f64::from(corner[2]),
+    );
+    let mut w = [0.0f32; 3];
+    for i in 0..3 {
+        w[i] = ((x * f64::from(basis[i]) + y * f64::from(basis[3 + i]))
+            + z * f64::from(basis[6 + i])) as f32;
+    }
+    for i in 0..3 {
+        w[i] = (f64::from(w[i]) + f64::from(origin[i])) as f32;
+    }
+    w
+}
+
 /// Round 323: journal slot206 additive pass vertex data.
 /// Every 206 draw uses one flat color for all 3 corners.  There are exactly two
 /// per rival: the dark default and the bright variant when the FCE triangle has
@@ -584,6 +748,8 @@ pub fn build_rival_mesh(
     Vec<[f32; 3]>,
     Vec<[f32; 3]>,
     Vec<bool>,
+    Vec<u32>,
+    Vec<bool>,
 ) {
     let mut mesh = Mesh::default();
     // Round 658: per emitted main-mesh vertex, `sub_4F0E00`'s inputs:
@@ -593,6 +759,10 @@ pub fn build_rival_mesh(
     let mut part_origins: Vec<[f32; 3]> = Vec::new();
     let mut fce_positions: Vec<[f32; 3]> = Vec::new();
     let mut oh_flags: Vec<bool> = Vec::new();
+    // Round 659: per-vertex FCE triangle flags (retail alpha ramp) and the
+    // :ODL unlit-white marker for the exact captured `sub_4F0860` shading.
+    let mut shade_flags: Vec<u32> = Vec::new();
+    let mut odl_flags: Vec<bool> = Vec::new();
     // Debug-only candidate: captured models reuse the old per-rival palette by model.
     let palette_index = if std::env::var("NFS4_CAPTURED_PALETTE_BY_MODEL").is_ok() {
         match rival_index { 0 => 3, 1 => 4, 2 => 2, 3 => 1, 4 => 0, 5 => 0, 6 => 4, _ => rival_index }
@@ -725,6 +895,8 @@ pub fn build_rival_mesh(
             part_origins.push(fce_part_pos);
             fce_positions.push(car.fce.vertices[vi as usize]);
             oh_flags.push(part_name == ":OH");
+            shade_flags.push(tri.flags);
+            odl_flags.push(part_name == ":ODL");
         }
         // Facing cull rule (journal/FCE numeric): a triangle is kept when its
         // world normal faces away from the camera, or when FCE flags bit 2
@@ -845,7 +1017,16 @@ pub fn build_rival_mesh(
             v.color = col;
         }
     }
-    (mesh, mesh206, keep206, part_origins, fce_positions, oh_flags)
+    (
+        mesh,
+        mesh206,
+        keep206,
+        part_origins,
+        fce_positions,
+        oh_flags,
+        shade_flags,
+        odl_flags,
+    )
 }
 
 /// Append the clipped screen-space triangles of one rival batch to the engine's
@@ -1266,5 +1447,158 @@ mod tests {
         let uv = rival_206_uv_from_matrix(&m, [1.0, 0.0, 0.0]);
         assert!((uv[0] - 0.4273895025253296).abs() <= 1.2e-7, "u = {}", uv[0]);
         assert!((uv[1] - 0.5290590524673462).abs() <= 1.2e-7, "v = {}", uv[1]);
+    }
+
+    /// Round 659: tick451 `tick451_racers[1].raw_ad4+0x34` (racer 0 = gang
+    /// slot 0), the captured racer basis `a5` consumed by `sub_4F0860`.
+    const RACE0_BASIS_659: [f32; 9] = [
+        -0.5897693037986755,
+        -4.2244791984558105e-06,
+        -0.807433545589447,
+        0.093414306640625,
+        0.99322509765625,
+        -0.0682373046875,
+        0.80206298828125,
+        -0.11566162109375,
+        -0.585845947265625,
+    ];
+
+    #[test]
+    fn rival_shade_retail_ramp_matches_tick451_vertex() {
+        // Round 659: a previously off-by-one captured rival vertex (slot 0,
+        // :OC, FCE vertex 1101): the old LP fit returned 0xff6b74d8 while the
+        // oracle/tick451 colour is 0xff6c74d8.  The integer ramp
+        // (`sub_4F0370` 0x414683 → ambient 21/23/65, diffuse 109/117/190)
+        // with `sub_4F0860`'s f32 normal transform + dot gives the oracle.
+        let c = rival_vertex_color_retail(
+            0,
+            [0.6631810069084167, 0.24458099901676178, -0.7073699831962585],
+            1,
+            false,
+            false,
+            None,
+            &RACE0_BASIS_659,
+        );
+        assert_eq!(c, 0xff6c_74d8);
+        assert_eq!(RIVAL_SHADE_COLOR[0], [0x41, 0x46, 0x83]);
+        // :ODL is unlit white; alpha 63 follows FCE flag bit 8 for slots < 5.
+        assert_eq!(
+            rival_vertex_color_retail(0, [0.0, 0.0, 1.0], 1, true, false, None, &RACE0_BASIS_659),
+            0xFFFF_FFFF
+        );
+        let dark = rival_vertex_color_retail(
+            0,
+            [
+                -0.6631810069084167,
+                -0.24458099901676178,
+                0.7073699831962585,
+            ],
+            0x108,
+            false,
+            false,
+            None,
+            &RACE0_BASIS_659,
+        );
+        assert_eq!(dark >> 24, 63, "alpha from FCE flag bit 8");
+        // The sign-flipped normal has dot <= 0 → `dword_5BD004` ambient.
+        assert_eq!((dark >> 16) & 0xFF, 21);
+        assert_eq!((dark >> 8) & 0xFF, 23);
+        assert_eq!(dark & 0xFF, 65);
+    }
+
+    #[test]
+    fn rival_shade_retail_oh_rotation_matches_tick451_vertex() {
+        // Round 659: slot 1 (:OH, FCE vertex 1364, flags 17, +0.05 turns):
+        // `sub_4F0580` rotates the normal by the `sub_546CB0` Y matrix (a6=w49)
+        // before the racer basis a7=a5.  Oracle 0xff41468d (old fit 0xff41468e).
+        let oh = crate::projection::rival_oh_rotation(f32::from_bits(0x3d4c_cccd));
+        let basis = [
+            -0.589806318283081,
+            1.1820346117019653e-05,
+            -0.8074452877044678,
+            0.093353271484375,
+            0.993255615234375,
+            -0.06817626953125,
+            0.80206298828125,
+            -0.1156005859375,
+            -0.58587646484375,
+        ];
+        let c = rival_vertex_color_retail(
+            1,
+            [-0.6241007447242737, 0.6972116827964783, -0.3526955544948578],
+            17,
+            false,
+            true,
+            Some(&oh),
+            &basis,
+        );
+        assert_eq!(c, 0xff41_468d);
+    }
+
+    #[test]
+    fn plate_local_corners_follow_license_dummy() {
+        // Round 659: FF50 `:LICENSE_EURO` dummy (header +92 + 12*10).
+        let dummy = [
+            0.0037909240927547216,
+            -0.1189056858420372,
+            -2.347886562347412,
+        ];
+        let c = rival_plate_local_corners(dummy, true);
+        // cz < 0 → half_x +0.3; EURO → half_y 0.05.
+        assert_eq!(
+            c[0],
+            [
+                -0.29620909690856934f32,
+                -0.06890568137168884,
+                -2.347886562347412
+            ]
+        );
+        assert_eq!(
+            c[1],
+            [
+                0.3037909269332886f32,
+                -0.06890568137168884,
+                -2.347886562347412
+            ]
+        );
+        assert_eq!(
+            c[2],
+            [
+                0.3037909269332886f32,
+                -0.16890569031238556,
+                -2.347886562347412
+            ]
+        );
+        assert_eq!(
+            c[3],
+            [
+                -0.29620909690856934f32,
+                -0.16890569031238556,
+                -2.347886562347412
+            ]
+        );
+        // Non-EURO names use 0.08 and a positive cz flips the x sign.
+        let non_euro = rival_plate_local_corners([0.0, 0.0, 1.0], false);
+        assert_eq!(non_euro[0][0], 0.3f32);
+        assert_eq!(non_euro[1][0], -0.3f32);
+        assert_eq!(non_euro[0][1], 0.08f32);
+    }
+
+    #[test]
+    fn plate_world_matches_54bb90_two_stage_rounding() {
+        // Round 659: `sub_54BB90` stores the rotated corner to f32, then adds
+        // the racer origin and stores f32 again (unlike `sub_4F0E00`'s single
+        // rounding).  Values from FF50 corner 0 * captured racer-1 basis +
+        // tick451 racer-1 origin ([-72.706436, 6.6925435, 52.900066]).
+        let corner = [
+            -0.29620909690856934f32,
+            -0.06890568137168884,
+            -2.347886562347412,
+        ];
+        let origin = [-72.70643615722656, 6.6925435066223145, 52.90006637573242];
+        let w = rival_plate_world(corner, &RACE0_BASIS_659, origin);
+        assert_eq!(w[0].to_bits(), 0xc294_d7b9);
+        assert_eq!(w[1].to_bits(), 0x40dc_a94c);
+        assert_eq!(w[2].to_bits(), 0x425a_13e7);
     }
 }

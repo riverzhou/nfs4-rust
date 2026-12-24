@@ -42,6 +42,9 @@ pub struct Fce {
     pub triangles: Vec<FceTriangle>,
     pub parts: Vec<FcePart>,
     pub dummies: Vec<[f32; 3]>,
+    /// Round 659: the 64-byte ASCII name of each dummy (header +2600 + 64*i),
+    /// e.g. `:LICENSE_EURO` used by `sub_507900`'s plate anchor lookup.
+    pub dummy_names: Vec<String>,
     pub texture_pages: u32,
 }
 
@@ -171,9 +174,11 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
 
     let n_dummies = (u32_at(h, 88)? as usize).min(16);
     let mut dummies = Vec::with_capacity(n_dummies);
+    let mut dummy_names = Vec::with_capacity(n_dummies);
     for d in 0..n_dummies {
         let o = 92 + d * 12;
         dummies.push([f32_at(h, o)?, f32_at(h, o + 4)?, f32_at(h, o + 8)?]);
+        dummy_names.push(name_at(h, 2600 + d * 64));
     }
 
     Ok(Fce {
@@ -182,6 +187,7 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
         triangles,
         parts,
         dummies,
+        dummy_names,
         texture_pages,
     })
 }

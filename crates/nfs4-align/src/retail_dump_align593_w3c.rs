@@ -2254,7 +2254,7 @@ mod tests {
             let s = R593_TIMER_SNAPSHOTS[i];
             assert_eq!(s.sim_tick, sim_after[i]);
             assert_eq!(s.period + 1, s.tick_boundary);
-            assert_eq!(s.sim_tick, s.tick_boundary);
+            assert_eq!(s.sim_tick, s.tick_boundary as u32);
             assert_eq!(s.last_period, s.period);
             assert_eq!((s.mode, s.render_state), (0, 0));
             assert!(!s.paused);
@@ -2263,7 +2263,7 @@ mod tests {
             // to period+1 by the dispatch loop, whose last body ran sub_51BBE0
             // at sim_tick == period.
             let sim_before = s.sim_tick - 1;
-            assert_eq!(sim_before, s.period);
+            assert_eq!(sim_before as i32, s.period);
             let band = if sim_before >= R651_51C6D0_START_TICK {
                 0
             } else if sim_before >= R651_51C6D0_START_TICK - 64 {

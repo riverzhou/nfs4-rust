@@ -353,8 +353,8 @@ pub fn sub_42b920_voice_gain(gains: [f32; 12], scale: f64) -> f32 {
 /// Inner step of `sub_430450` (`0x00430450`): the 3x3 transform applied to each
 /// vertex inside the full G12 pursuit-block emitter.  `out[c] = v[0]*m[c] +
 /// v[1]*m[3+c] + v[2]*m[6+c]` (the decompiled x87 order accumulates the three
-/// products per output component).  Only this inner slice is modeled here; the
-/// ledger row stays `partial` with no full-function rust_impl.
+/// products per output component).  Round 649 completes the whole body in
+/// [`sub_430450_emit`]; this helper is kept as the standalone transform slice.
 pub fn sub_430450_transform(v: [f32; 3], m: [f32; 9]) -> [f32; 3] {
     let mut out = [0.0f32; 3];
     for c in 0..3 {
@@ -399,6 +399,318 @@ pub const R647_430450_BLOCK_NONZERO: [u32; 7] = [0; 7];
 /// `planar_speed <= 2.0` the return is the `fnstsw` status word 0x0100.
 pub const R647_430450_ORACLE_AX_LOOP: u16 = 3;
 pub const R647_430450_ORACLE_AX_CLOSED: u16 = 0x0100;
+
+// ---------------------------------------------------------------------------
+// Round 649: complete model of sub_430450 (0x00430450, 865 B)
+// ---------------------------------------------------------------------------
+
+/// Byte stride of the four 132-dword work blocks at `0x5CBD4C`
+/// (`dword_5CBD4C[132 * i]`; 132 dwords = 528 B = 0x210).
+pub const R649_430450_BLOCK_BYTES: usize = 132 * 4;
+/// Byte offset of the first of the three 39-dword entries in a block
+/// (`&dword_5CBD4C[132*i + 11]` = block + 0x2C).
+pub const R649_430450_ENTRY_BASE: usize = 0x2C;
+/// Byte stride of the three entries (`39` dwords = 0x9C).
+pub const R649_430450_ENTRY_BYTES: usize = 39 * 4;
+/// `dbl_5927AC` = 2.0: the planar-speed gate (`fcomp dbl_5927AC`) and the
+/// clamp of `planar_speed * 0.02`.
+pub const R649_430450_SPEED_GATE: f64 = 2.0;
+/// `flt_5927B4` = 4.0: scales the racer's basis row zero (`+0x34..+0x3C`).
+pub const R649_430450_ROW0_SCALE: f64 = 4.0;
+/// `flt_5927B8` = -1.0: applied to the scaled row zero when `out[0] < 0`.
+pub const R649_430450_ROW0_NEGATE: f64 = -1.0;
+/// `dbl_5927BC` = 0.02: the planar-speed factor before the 2.0 clamp.
+pub const R649_430450_HEIGHT_FACTOR: f64 = 0.02;
+/// `dbl_5927C4` = 10.0: multiplier of the clamped factor added to `out[1]`.
+pub const R649_430450_HEIGHT_SCALE: f64 = 10.0;
+/// `flt_5AA0F4` = 2^-16 (bits `0x37800000`): `sub_54B9B0` scales the u16
+/// returned by `sub_5474D8` into a turn value.
+pub const R649_430450_RANDOM_UNIT: f64 = 1.0 / 65536.0;
+/// `0x41700000` = 15.0f32 written to racer+0x1AC in the re-init branch.
+pub const R649_430450_REINIT_MARKER_BITS: u32 = 0x4170_0000;
+/// Immediate `0x60009` written to racer+0x1C8 in the re-init branch.
+pub const R649_430450_REINIT_FLAG: u32 = 0x60009;
+
+/// Racer fields read/written by the full `sub_430450` body.  Field names keep
+/// the retail offsets where the structure meaning is not established.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct R649430450Racer {
+    /// `+0x08..+0x10`: position (also copied to `+0x1BC..+0x1C4`).
+    pub position: [f32; 3],
+    /// `+0x14..+0x1C`: velocity vector added to the emitted position.
+    pub velocity: [f32; 3],
+    /// `+0x34..+0x58`: 3x3 basis, row-major (right, up, forward).
+    pub basis: [f32; 9],
+    /// `+0x90..+0x98`: cull half extents for out[0], out[1], out[2].
+    pub extents: [f32; 3],
+    /// `+0x19C`: planar speed used by the entry gate and the height term.
+    pub planar_speed: f32,
+    /// `+0x1A8`: cleared in the re-init branch.
+    pub field_1a8: u32,
+    /// `+0x1AC`: tested as `& 0x7FFFFFFF`; set to 15.0f32 when zero.
+    pub field_1ac: u32,
+    /// `+0x1B0..+0x1B8`: cleared in the re-init branch (dump `5C3A30` = 0).
+    pub field_1b0: [f32; 3],
+    /// `+0x1BC..+0x1C4`: set to `position` in the re-init branch.
+    pub field_1bc: [f32; 3],
+    /// `+0x1C8`: set to `0x60009` in the re-init branch.
+    pub field_1c8: u32,
+}
+
+/// One of the three 39-dword entries of a work block.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct R649430450Entry {
+    /// `v69[0]` (`entry+0x00`): only zero entries are filled.
+    pub state: u32,
+    /// `entry+0x08..+0x2C`: 3x3 matrix rotated in place by the 3 turn values.
+    pub basis: [f32; 9],
+    /// `entry+0x2C..+0x38`: anchor subtracted from the racer position.
+    pub anchor: [f32; 3],
+    /// `entry+0x38..+0x44`: emitted position (out[1] gets the height term).
+    pub out: [f32; 3],
+}
+
+/// One 132-dword work block of `dword_5CBD4C`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct R649430450Block {
+    /// `dword_5CBD4C[132*i]`: zero blocks are skipped.
+    pub state: u32,
+    /// The three 39-dword entries at `block + 0x2C + 0x9C*j`.
+    pub entries: [R649430450Entry; 3],
+}
+
+/// Complete model of `sub_430450` (`0x00430450`, 865 B, EAX = racer).
+///
+/// Returns the AX value of the function: `0x0100` when the planar-speed gate
+/// is closed (`!(planar_speed > 2.0)`, the `fnstsw` status word), otherwise 3
+/// (the last loop index `i` moved to AX at `0x43048c`).
+///
+/// `next_random_u16` stands for the return value of `sub_5474D8`; the three
+/// draws per accepted entry are converted by `sub_54B9B0` to
+/// `u16 * 2^-16` turns and passed to the X / Y / Z inverse rotation helpers
+/// `sub_547270` / `sub_547340` / `sub_547410` in that order.  The arithmetic
+/// that the retail x87 code keeps in 80-bit registers is evaluated in f64 and
+/// stored back as f32 at exactly the points where the original uses `fstp
+/// dword` (`out[c]`, each placed component, and out[1] after the height add).
+#[allow(clippy::needless_range_loop)]
+pub fn sub_430450_emit(
+    racer: &mut R649430450Racer,
+    blocks: &mut [R649430450Block; 4],
+    mut next_random_u16: impl FnMut() -> u16,
+) -> u16 {
+    if racer.planar_speed.is_nan() || racer.planar_speed <= R649_430450_SPEED_GATE as f32 {
+        return 0x0100;
+    }
+    for block in blocks.iter_mut() {
+        if block.state == 0 {
+            continue;
+        }
+        for entry in block.entries.iter_mut() {
+            if entry.state != 0 {
+                continue;
+            }
+            let mut delta = [0.0_f64; 3];
+            for k in 0..3 {
+                delta[k] = f64::from(racer.position[k]) - f64::from(entry.anchor[k]);
+            }
+            let mut transformed = [0.0_f32; 3];
+            for c in 0..3 {
+                let v = delta[0] * f64::from(racer.basis[c])
+                    + delta[1] * f64::from(racer.basis[3 + c])
+                    + delta[2] * f64::from(racer.basis[6 + c]);
+                transformed[c] = v as f32;
+            }
+            if !(transformed[0].abs() < racer.extents[0]
+                && transformed[1].abs() < racer.extents[1]
+                && transformed[2].abs() < racer.extents[2])
+            {
+                continue;
+            }
+            let mut row0 = [
+                f64::from(racer.basis[0]) * R649_430450_ROW0_SCALE,
+                f64::from(racer.basis[1]) * R649_430450_ROW0_SCALE,
+                f64::from(racer.basis[2]) * R649_430450_ROW0_SCALE,
+            ];
+            if transformed[0] < 0.0 {
+                for v in row0.iter_mut() {
+                    *v *= R649_430450_ROW0_NEGATE;
+                }
+            }
+            let mut placed = [0.0_f32; 3];
+            for k in 0..3 {
+                placed[k] = (row0[k] + f64::from(racer.velocity[k])) as f32;
+            }
+            let height = f64::from(racer.planar_speed) * R649_430450_HEIGHT_FACTOR;
+            let height = if height <= 2.0 { height } else { 2.0 };
+            placed[1] = (f64::from(placed[1]) + height * R649_430450_HEIGHT_SCALE) as f32;
+            entry.out = placed;
+            entry.state = 1;
+
+            let turns_x = (f64::from(next_random_u16()) * R649_430450_RANDOM_UNIT) as f32;
+            let turns_y = (f64::from(next_random_u16()) * R649_430450_RANDOM_UNIT) as f32;
+            let turns_z = (f64::from(next_random_u16()) * R649_430450_RANDOM_UNIT) as f32;
+            entry.basis = crate::retail_align_batch184::sub_547270_left_rotate_x_inverse(
+                entry.basis,
+                turns_x,
+            );
+            entry.basis =
+                crate::retail_align_batch161::retail_left_mul_y_inverse(entry.basis, turns_y);
+            entry.basis =
+                crate::retail_align_batch161::retail_left_mul_z_inverse(entry.basis, turns_z);
+
+            if racer.field_1ac & 0x7FFF_FFFF == 0 {
+                racer.field_1ac = R649_430450_REINIT_MARKER_BITS;
+                racer.field_1b0 = [0.0; 3];
+                racer.field_1c8 = R649_430450_REINIT_FLAG;
+                racer.field_1a8 = 0;
+                racer.field_1bc = racer.position;
+            }
+        }
+    }
+    3
+}
+
+// ---- Round 649 observed-state oracle constants (7/7 dump code, pairfinal
+// racer 1 scratch state written into Unicorn's private memory copy only) ----
+
+/// Round 649: natural call `sub_430450(racer)` on every dumped racer with the
+/// untouched (all-zero) `0x5CBD4C` arena.  `0xFFFF` marks dialog's absent
+/// racers (dword_661A60 == 0).  For the 21 racers whose planar_speed > 2.0
+/// (pairfinal / inputlive / inputlive2 racers 1..7) the empty four-block loop
+/// returns 3; the other 27 racers return the fnstsw status 0x0100.
+pub const R649_430450_ORACLE_NATURAL_RET: [[u16; 8]; 7] = [
+    [
+        0x0100, 0x0003, 0x0003, 0x0003, 0x0003, 0x0003, 0x0003, 0x0003,
+    ],
+    [
+        0x0100, 0x0100, 0x0100, 0x0100, 0x0100, 0x0100, 0x0100, 0x0100,
+    ],
+    [
+        0x0100, 0x0100, 0x0100, 0x0100, 0x0100, 0x0100, 0x0100, 0x0100,
+    ],
+    [
+        0x0100, 0x0003, 0x0003, 0x0003, 0x0003, 0x0003, 0x0003, 0x0003,
+    ],
+    [
+        0x0100, 0x0003, 0x0003, 0x0003, 0x0003, 0x0003, 0x0003, 0x0003,
+    ],
+    [
+        0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF,
+    ],
+    [
+        0x0100, 0x0100, 0x0100, 0x0100, 0x0100, 0x0100, 0x0100, 0x0100,
+    ],
+];
+/// Round 649 oracle: the 12 `sub_5474D8` u16 returns consumed by the four
+/// accepted entries of the rich injected scenario.
+pub const R649_430450_ORACLE_RICH_SEQ: [u16; 12] = [
+    0x4000, 0x1234, 0x8000, 0x2000, 0x1800, 0x9000, 0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666,
+];
+/// Round 649 oracle: the three `sub_5474D8` returns of the clamp scenario.
+pub const R649_430450_ORACLE_CLAMP_SEQ: [u16; 3] = [0x0000, 0x8000, 0xC000];
+/// Round 649 oracle: block states of the rich injected 0x5CBD4C image.
+pub const R649_430450_ORACLE_BLOCK_STATES: [u32; 4] = [1, 0, 1, 1];
+/// Round 649 oracle: initial entry states of the rich injected image.
+pub const R649_430450_ORACLE_ENTRY_STATES: [[u32; 3]; 4] =
+    [[0, 1, 0], [1, 1, 1], [0, 0, 0], [0, 1, 0]];
+/// Round 649 oracle: anchor f32 bits for the 12 entries (entry-major).  Entries
+/// 6/7/8 deliberately push one transformed component past its cull extent.
+pub const R649_430450_ORACLE_ANCHOR_BITS: [[u32; 3]; 12] = [
+    [0xC28DF1DA, 0x40CA6F5E, 0x424F348E],
+    [0x00000000, 0x00000000, 0x00000000],
+    [0xC28E5840, 0x40CA6F5E, 0x424F348E],
+    [0x00000000, 0x00000000, 0x00000000],
+    [0x00000000, 0x00000000, 0x00000000],
+    [0x00000000, 0x00000000, 0x00000000],
+    [0xC285142D, 0x40A96FEB, 0x422BCA50],
+    [0xC28E2507, 0xC066D58B, 0x4253D501],
+    [0xC278A2CF, 0x40DB3815, 0x42613798],
+    [0xC28E250D, 0x40CA6F5E, 0x424F348E],
+    [0x00000000, 0x00000000, 0x00000000],
+    [0xC28E5840, 0x40CA6F5E, 0x424F348E],
+];
+/// Round 649 oracle: flat entry indices (i*3+j) accepted by the rich scenario.
+pub const R649_430450_ORACLE_RICH_PASS: [usize; 4] = [0, 2, 9, 11];
+/// Round 649 oracle: final `out` bits of the four accepted entries.
+pub const R649_430450_ORACLE_RICH_OUT: [[u32; 3]; 4] = [
+    [0x40547CFC, 0x3EE112DB, 0xC0D4A1B4],
+    [0x40DE47DC, 0x3EE1174B, 0x3EF87340],
+    [0x40547CFC, 0x3EE112DB, 0xC0D4A1B4],
+    [0x40DE47DC, 0x3EE1174B, 0x3EF87340],
+];
+/// Round 649 oracle: final entry basis bits of the four accepted entries.
+/// These come out of the real dump code (fsin/fcos + the 3 inverse rotations).
+pub const R649_430450_ORACLE_RICH_MATRIX: [[u32; 9]; 4] = [
+    [
+        0xBF66DF6A, 0xBEDD3683, 0x34C1A0F3, 0xB48F99F7, 0xB494696A, 0xBF800000, 0x3EDD3683,
+        0xBF66DF6A, 0x340F99F7,
+    ],
+    [
+        0xBF44A74F, 0xBF222FC8, 0x3DBD1FE6, 0x3EA2E9B9, 0xBF00C10A, 0xBF4DB9E2, 0x3F0E39D9,
+        0xBF168317, 0x3F168319,
+    ],
+    [
+        0x3E53C038, 0x3F765540, 0x3E3544D2, 0xBF22EA34, 0xBBA88238, 0x3F45776D, 0x3F3E3E2D,
+        0xBE8B588B, 0x3F1C7D9D,
+    ],
+    [
+        0x3ECF174C, 0xBF421A60, 0x3F02E9DB, 0x3E9678FF, 0xBED7EECF, 0xBF5B9672, 0x3F5DB4E5,
+        0x3EFE9589, 0x3D56028E,
+    ],
+];
+/// Round 649 oracle: final entry states after the rich scenario.
+pub const R649_430450_ORACLE_RICH_ENTRY_STATE: [u32; 12] = [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1];
+/// Round 649 oracle: racer dwords at `+0x1A8, +0x1AC, +0x1B0, +0x1B4,
+/// +0x1B8, +0x1BC, +0x1C0, +0x1C4, +0x1C8` after either accepted scenario.
+/// The first accepted entry runs the re-init branch: marker 0->15.0f32,
+/// flag -> 0x60009, +0x1BC.. gets the racer's position.
+pub const R649_430450_ORACLE_RICH_RACER: [u32; 9] = [
+    0x00000000, 0x41700000, 0x00000000, 0x00000000, 0x00000000, 0xC28E250D, 0x40CA6F5E, 0x424F348E,
+    0x00060009,
+];
+/// Round 649 oracle: clamp scenario (planar_speed = 200.0f32, bits
+/// `0x43480000`) -> `min(200*0.02, 2.0)*10 = 20.0` added to out[1].
+pub const R649_430450_ORACLE_CLAMP_OUT: [u32; 3] = [0x40547CFC, 0x419A7061, 0xC0D4A1B4];
+/// Round 649 oracle: entry basis after the clamp scenario's three turns
+/// (0.0, 0.5, 0.75).
+pub const R649_430450_ORACLE_CLAMP_MATRIX: [u32; 9] = [
+    0x34EED87C, 0xBF800000, 0x2A148F7F, 0xBF800000, 0xB4EED87C, 0xB49F3AFE, 0x349F3AFE, 0x00000000,
+    0xBF800000,
+];
+/// Round 649 oracle: pairfinal racer 1 (`0x0066286C`) input bits.
+pub const R649_430450_RACER_POSITION_BITS: [u32; 3] = [0xC28E250D, 0x40CA6F5E, 0x424F348E];
+pub const R649_430450_RACER_VELOCITY_BITS: [u32; 3] = [0x40A4432D, 0xBF31F2C8, 0xC0451A80];
+pub const R649_430450_RACER_BASIS_BITS: [u32; 9] = [
+    0xBEE812BD, 0xB68DC000, 0xBF6428E8, 0x3DD32C5F, 0x3F7E4400, 0xBD56D08A, 0x3F62A467, 0xBDECE000,
+    0xBEE68778,
+];
+pub const R649_430450_RACER_EXTENT_BITS: [u32; 3] = [0x3F733332, 0x3F0CCCCD, 0x4016004B];
+pub const R649_430450_RACER_SPEED_BITS: u32 = 0x40B58E53;
+pub const R649_430450_ORACLE_CLAMP_SPEED_BITS: u32 = 0x43480000;
+
+// ---- Round 649 rescan of the G11 Hot Pursuit caller gate of sub_4D8050 ------
+
+/// Round 649: `*(u32*)(0x828FE8 + 4)` = `dword_828FEC`, the `v8` index used by
+/// `sub_4CF750`'s `810ABC[80*v8 + 10*i]` test.  `sub_510E30` passes
+/// `&dword_828FE8` to `sub_4CF3C0`; all seven dumps have v8 == 0.
+pub const R649_4D8050_VIEW_INDEX_828FEC: [u32; 7] = [0; 7];
+/// Round 649: `dword_828FDC`, the `sub_4CF3C0` early-return gate.  Only pause
+/// has it nonzero, where 4CF3C0 returns before 4CF750.
+pub const R649_4D8050_CALLER_GATE_828FDC: [u32; 7] = [0, 0, 0, 0, 0, 0, 1];
+/// Round 649: `dword_661A64`, the iteration count of the `810A7C[i]` loop.
+pub const R649_4D8050_HP_COUNT_661A64: [u32; 7] = [8, 8, 8, 8, 8, 0, 8];
+/// Round 649: `dword_7C4BF4 == 3` is the first caller gate; 0 in all seven.
+pub const R649_4D8050_RACE_KIND_7C4BF4: [u32; 7] = [0; 7];
+/// Round 649: non-zero words in `dword_810A7C[0..8]` (the nonzero held-slot
+/// test).  Zero in all seven dumps.
+pub const R649_4D8050_A7C_NONZERO: [u32; 7] = [0; 7];
+/// Round 649: non-zero words in the v8 == 0 row `810ABC[10*i]`, i=0..7.
+pub const R649_4D8050_ROW0_ABC_NONZERO: [u32; 7] = [0; 7];
+/// Round 649: non-zero words in the v8 == 0 row `810AE0[10*i]`, i=0..7.
+pub const R649_4D8050_ROW0_AE0_NONZERO: [u32; 7] = [0; 7];
+/// Round 649: words equal to 7 over the whole 8x8 `810ABC` / `810AE0` grids
+/// (the caller's `== 7` hold test; zero in both grids of all seven dumps).
+pub const R649_4D8050_GRID_EQ7: [u32; 7] = [0; 7];
 
 /// `sub_432FE0` (`0x00432FE0`): `v110 = max((int)v93[33], 931135616)` where
 /// 931135616 is the float bit pattern of 1/65536, then `1.0 / (float)v110`
@@ -1715,5 +2027,207 @@ mod tests {
         assert_eq!(sub_509ab0_gimbal_case(0, 0x3F00_0000), 0);
         assert_eq!(sub_509ab0_gimbal_case(0x3EFF_FFFF, 0x3F00_0001), 2);
         assert_eq!(sub_509ab0_gimbal_case(0x3EFF_FFFF, 0x3F00_0000), 0);
+    }
+
+    fn r649_bits3(bits: [u32; 3]) -> [f32; 3] {
+        [
+            f32::from_bits(bits[0]),
+            f32::from_bits(bits[1]),
+            f32::from_bits(bits[2]),
+        ]
+    }
+
+    fn r649_bits9(bits: [u32; 9]) -> [f32; 9] {
+        let mut out = [0.0f32; 9];
+        for i in 0..9 {
+            out[i] = f32::from_bits(bits[i]);
+        }
+        out
+    }
+
+    fn r649_identity9() -> [f32; 9] {
+        [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+    }
+
+    fn r649_zero_entry() -> R649430450Entry {
+        R649430450Entry {
+            state: 0,
+            basis: [0.0; 9],
+            anchor: [0.0; 3],
+            out: [0.0; 3],
+        }
+    }
+
+    fn r649_zero_blocks() -> [R649430450Block; 4] {
+        [R649430450Block {
+            state: 0,
+            entries: [r649_zero_entry(); 3],
+        }; 4]
+    }
+
+    fn r649_oracle_racer() -> R649430450Racer {
+        R649430450Racer {
+            position: r649_bits3(R649_430450_RACER_POSITION_BITS),
+            velocity: r649_bits3(R649_430450_RACER_VELOCITY_BITS),
+            basis: r649_bits9(R649_430450_RACER_BASIS_BITS),
+            extents: r649_bits3(R649_430450_RACER_EXTENT_BITS),
+            planar_speed: f32::from_bits(R649_430450_RACER_SPEED_BITS),
+            field_1a8: 0,
+            field_1ac: 0,
+            field_1b0: [0.0; 3],
+            field_1bc: [0.0; 3],
+            field_1c8: 0,
+        }
+    }
+
+    fn r649_rich_blocks() -> [R649430450Block; 4] {
+        let mut blocks = r649_zero_blocks();
+        for i in 0..4 {
+            blocks[i].state = R649_430450_ORACLE_BLOCK_STATES[i];
+            for j in 0..3 {
+                let idx = 3 * i + j;
+                let entry = &mut blocks[i].entries[j];
+                entry.state = R649_430450_ORACLE_ENTRY_STATES[i][j];
+                entry.anchor = r649_bits3(R649_430450_ORACLE_ANCHOR_BITS[idx]);
+                // The oracle image wrote identity bases to blocks 0, 2 and 3
+                // and left block 1 (never scanned) zero.
+                if i != 1 {
+                    entry.basis = r649_identity9();
+                }
+            }
+        }
+        blocks
+    }
+
+    fn r649_racer_words(racer: &R649430450Racer) -> [u32; 9] {
+        [
+            racer.field_1a8,
+            racer.field_1ac,
+            racer.field_1b0[0].to_bits(),
+            racer.field_1b0[1].to_bits(),
+            racer.field_1b0[2].to_bits(),
+            racer.field_1bc[0].to_bits(),
+            racer.field_1bc[1].to_bits(),
+            racer.field_1bc[2].to_bits(),
+            racer.field_1c8,
+        ]
+    }
+
+    #[test]
+    fn r649_a2_430450_full_body_oracle_and_natural_gate() {
+        // Natural 7-dump family: the arena is zero, so only the speed gate and
+        // the empty loop are reachable. The oracle's per-racer returns match.
+        for di in 0..7 {
+            for j in 0..8 {
+                let want = R649_430450_ORACLE_NATURAL_RET[di][j];
+                if want == 0xFFFF {
+                    assert_eq!(R647_430450_PLANAR_SPEED_BITS[di][j], 0);
+                    continue;
+                }
+                let mut racer = r649_oracle_racer();
+                racer.planar_speed = f32::from_bits(R647_430450_PLANAR_SPEED_BITS[di][j]);
+                let mut blocks = r649_zero_blocks();
+                let got = sub_430450_emit(&mut racer, &mut blocks, || {
+                    panic!("RNG consumed with the empty arena")
+                });
+                assert_eq!(got, want, "natural dump {di} racer {j}");
+            }
+        }
+
+        // Injected branch-only state, executed by the dump's own 0x00430450
+        // in Unicorn on pairfinal racer 1: four accepted entries out of 12,
+        // with culled, occupied and zero-state-block entries left alone.
+        let mut racer = r649_oracle_racer();
+        let mut blocks = r649_rich_blocks();
+        let mut drawn = 0usize;
+        let ret = sub_430450_emit(&mut racer, &mut blocks, || {
+            let v = R649_430450_ORACLE_RICH_SEQ[drawn];
+            drawn += 1;
+            v
+        });
+        assert_eq!(ret, 3);
+        assert_eq!(drawn, 12);
+        for i in 0..4 {
+            for j in 0..3 {
+                let idx = 3 * i + j;
+                assert_eq!(
+                    blocks[i].entries[j].state, R649_430450_ORACLE_RICH_ENTRY_STATE[idx],
+                    "rich state[{idx}]"
+                );
+            }
+        }
+        for (p, &idx) in R649_430450_ORACLE_RICH_PASS.iter().enumerate() {
+            let entry = &blocks[idx / 3].entries[idx % 3];
+            assert_eq!(
+                entry.out.map(f32::to_bits),
+                R649_430450_ORACLE_RICH_OUT[p],
+                "rich out[{idx}]"
+            );
+            assert_eq!(
+                entry.basis.map(f32::to_bits),
+                R649_430450_ORACLE_RICH_MATRIX[p],
+                "rich basis[{idx}]"
+            );
+        }
+        for i in 0..4 {
+            for j in 0..3 {
+                let idx = 3 * i + j;
+                if R649_430450_ORACLE_RICH_PASS.contains(&idx) {
+                    continue;
+                }
+                let entry = &blocks[i].entries[j];
+                assert_eq!(entry.state, R649_430450_ORACLE_ENTRY_STATES[i][j]);
+                assert_eq!(entry.out, [0.0f32; 3]);
+                let want_basis = if i == 1 {
+                    [0.0f32; 9]
+                } else {
+                    r649_identity9()
+                };
+                assert_eq!(entry.basis, want_basis);
+            }
+        }
+        assert_eq!(r649_racer_words(&racer), R649_430450_ORACLE_RICH_RACER);
+
+        // Clamp branch: planar_speed = 200.0 -> min(200*0.02, 2.0)*10 = 20.0.
+        // Entries 1 and 2 stay state 0 (their zero anchor is culled), so the
+        // call consumes exactly three u16 draws.
+        let mut racer = r649_oracle_racer();
+        racer.planar_speed = f32::from_bits(R649_430450_ORACLE_CLAMP_SPEED_BITS);
+        let mut blocks = r649_zero_blocks();
+        blocks[0].state = 1;
+        blocks[0].entries[0].basis = r649_identity9();
+        blocks[0].entries[0].anchor = r649_bits3(R649_430450_ORACLE_ANCHOR_BITS[0]);
+        let mut drawn = 0usize;
+        let ret = sub_430450_emit(&mut racer, &mut blocks, || {
+            let v = R649_430450_ORACLE_CLAMP_SEQ[drawn];
+            drawn += 1;
+            v
+        });
+        assert_eq!(ret, 3);
+        assert_eq!(drawn, 3);
+        let entry = &blocks[0].entries[0];
+        assert_eq!(entry.state, 1);
+        assert_eq!(entry.out.map(f32::to_bits), R649_430450_ORACLE_CLAMP_OUT);
+        assert_eq!(
+            entry.basis.map(f32::to_bits),
+            R649_430450_ORACLE_CLAMP_MATRIX
+        );
+        assert_eq!(blocks[0].entries[1].state, 0);
+        assert_eq!(blocks[0].entries[2].state, 0);
+        assert_eq!(r649_racer_words(&racer), R649_430450_ORACLE_RICH_RACER);
+    }
+
+    #[test]
+    fn r649_a2_4d8050_caller_gate_row_zero_stays_closed() {
+        // 510E30 passes &828FE8 to 4CF3C0; 4CF750 indexes 810A7C/810ABC by
+        // v8 = *(828FE8+4) = 828FEC, which is 0 in all seven dumps.
+        assert_eq!(R649_4D8050_VIEW_INDEX_828FEC, [0; 7]);
+        assert_eq!(R649_4D8050_CALLER_GATE_828FDC, [0, 0, 0, 0, 0, 0, 1]);
+        assert_eq!(R649_4D8050_HP_COUNT_661A64, [8, 8, 8, 8, 8, 0, 8]);
+        assert_eq!(R649_4D8050_RACE_KIND_7C4BF4, [0; 7]);
+        assert_eq!(R649_4D8050_A7C_NONZERO, [0; 7]);
+        assert_eq!(R649_4D8050_ROW0_ABC_NONZERO, [0; 7]);
+        assert_eq!(R649_4D8050_ROW0_AE0_NONZERO, [0; 7]);
+        assert_eq!(R649_4D8050_GRID_EQ7, [0; 7]);
     }
 }

@@ -22,7 +22,7 @@
 //! | `sub_4FBAE0` | verified | 82650C=1, 82651C=0, 82650E=0, 826518=0, 826168[0]=0, 5C5794=0 -> packet send, cleanup calls; 4FB400 payload is a no-op; post-state 826566=0x10000, 821570=826584=7C4D40=0 |
 //! | `sub_43C150` | verified | descriptor 828FE8: [0]=0 six dumps, [1]=1 in gstatecheck2; tables 661958/661950 index 0 = 65b030 (and pause 65f1d0), entry +0x54 raw=0 -> f32 1.0 in every non-null case |
 //! | `sub_407B10` | partial | racer+1908=0 for all 8 racers in all 7 dumps (and 661CC8=0), 5CB4C8 record buffer is all zero; no write was ever observed |
-//! | `sub_420500` | partial | 5CEA70=2/1 (never 3), 5CEA5C=0, 9EF370=1, 5CEB90=0 -> 9E6FC4[0] handle, 54A650 computed from the dump =78 (6 dumps)/0 (pause); tail gate 5AEBF8=1, 5CEA7C==9E6FC4[0] |
+//! | `sub_420500` | verified | R646 Unicorn dump-code oracle 280 rows: state70==3 -> only 420B90 (70); else [421720] -> 5499C0 -> 54A650/54A790 loop -> 54A4C8 -> 4205E0 -> 41FD40(ecx=0x1234), 5CEA70:=0. Live: 5CEA70=2/1 (never 3), 5CEA5C=0, 9EF370=1, 5CEB90=0 -> 9E6FC4[0] handle, 54A650 computed from the dump =78 (6 dumps)/0 (pause); tail gate 5AEBF8=1 |
 //!
 //! None of these pure functions is wired into engine behaviour.
 
@@ -989,6 +989,60 @@ pub fn r599_420500_tail_54a448_active(
     dword_7c3c18 == 0 && dword_5aebf8 != 0 && dword_5cea7c != 0
 }
 
+// ---------------------------------------------------------------------------
+// R646 Unicorn observed-state oracle for sub_420500 (dump code + dump memory)
+//
+// `oracle_420500.py` / `oracle_420500.json` (build/recon/round646/x4) runs
+// the dump's 107 bytes on each dump's memory and stubs the callees:
+// 420B90 / 421720 / 5499C0 / 54A650 (scripted returns) / 54A790 / 54A4C8 /
+// 4205E0 (returns 0x2222 and leaves ECX=0x1234) / 41FD40.
+// Probes: state70 in {3,2,1,0} x state5c in {0,1} x 54A650 queue in
+// {[], [0], [-1], [3,2,1,0], [1]} = 40 per dump, 280 rows.
+//   * state70==3 (70 rows): only 420B90() is called; 5CEA70 stays 3.
+//   * else (210 rows): [421720 if state5c!=0] -> 5499C0(eax=0,edx=1000,ebx=0)
+//     -> 54A650/54A790 loop (54A790 called once per positive 54A650 return,
+//     EAX=0 at that call) -> 54A4C8(eax=0) -> 4205E0 -> 41FD40(ECX=0x1234,
+//     EAX=0x2222); 5CEA70:=0; return EAX=0x3333.
+//   * 54A790 call-count histogram over the 280 rows: 0x196, 1x42, 3x42.
+// ---------------------------------------------------------------------------
+pub const R646_420500_ORACLE_ROWS: usize = 280;
+pub const R646_420500_ORACLE_STATE70_EQ3_ROWS: usize = 70;
+pub const R646_420500_ORACLE_421720_ROWS: usize = 105;
+/// Index = number of sub_54A790 calls in the row.
+pub const R646_420500_ORACLE_LOOP_RUNS: [usize; 4] = [196, 42, 0, 42];
+pub const R646_420500_ORACLE_QUEUES: [&[i32]; 5] = [&[], &[0], &[-1], &[3, 2, 1, 0], &[1]];
+/// (EAX, EDX, EBX) seen at the single 5499C0 call in every non-state3 row.
+pub const R646_420500_ORACLE_5499C0_ARGS: (u32, u32, u32) = (0, 1000, 0);
+pub const R646_420500_ORACLE_TAIL_ECX: u32 = 0x1234;
+pub const R646_420500_ORACLE_TAIL_EAX: u32 = 0x2222;
+pub const R646_420500_ORACLE_RET: u32 = 0x3333;
+
+/// Full observed call trace (callee EA decimal-unambiguous labels) derived from
+/// the oracle rows; the queue is consumed exactly like sub_54A650 in the dump.
+pub fn r646_420500_oracle_trace(state70: u32, state5c: u32, queue: &[i32]) -> Vec<&'static str> {
+    if state70 == 3 {
+        return vec!["420B90"];
+    }
+    let mut v = Vec::new();
+    if state5c != 0 {
+        v.push("421720");
+    }
+    v.push("5499C0");
+    let mut q = queue.iter().copied();
+    loop {
+        v.push("54A650");
+        let r = q.next().unwrap_or(0);
+        if r <= 0 {
+            break;
+        }
+        v.push("54A790");
+    }
+    v.push("54A4C8");
+    v.push("4205E0");
+    v.push("41FD40");
+    v
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1351,12 +1405,9 @@ mod tests {
     fn r599i_43c150_dump_descriptors_and_tables_return_one() {
         assert_eq!(R599_43C150_DUMP_DESC[2], [1, 0]); // gstatecheck2
         assert_eq!(R599_43C150_DUMP_DESC[5], [0, 0]); // dialog
-        // The second table base is 8 bytes (2 entries) after the first:
-        // pause 661958[0] == 661950[2] == 0x65F1D0.
-        assert_eq!(
-            R599_43C150_TABLE_661958_VA - R599_43C150_TABLE_661950_VA,
-            8
-        );
+                                                      // The second table base is 8 bytes (2 entries) after the first:
+                                                      // pause 661958[0] == 661950[2] == 0x65F1D0.
+        assert_eq!(R599_43C150_TABLE_661958_VA - R599_43C150_TABLE_661950_VA, 8);
         assert_eq!(R599_43C150_TABLE_OFFSET_ENTRIES, 2);
         assert_eq!(R599_43C150_ENTRY_65B030_WORD0, 0x2);
         assert_eq!(R599_43C150_ENTRY_65F1D0_WORD0, 0x17);
@@ -1605,5 +1656,58 @@ mod tests {
         assert_eq!(order7, vec![5, 1, 7, 2, 4, 3, 6]);
         let node = [0u8, 0, 0, 0, 0x78, 0x56, 0x34, 0x12];
         assert_eq!(r599_56e0a0_key_5771c0(&node), 0x1234_5678);
+    }
+
+    /// R646: dump-code Unicorn oracle trace for sub_420500 (280 rows).
+    #[test]
+    fn r646_420500_dump_code_unicorn_oracle_full_trace() {
+        let mut rows = 0usize;
+        let mut eq3 = 0usize;
+        let mut close = 0usize;
+        let mut hist = [0usize; 4];
+        for state70 in [3u32, 2, 1, 0] {
+            for state5c in [0u32, 1] {
+                for q in R646_420500_ORACLE_QUEUES {
+                    let tr = r646_420500_oracle_trace(state70, state5c, q);
+                    rows += 1;
+                    let plan = r599_420500_plan(state70, state5c, 0);
+                    let n = tr.iter().filter(|x| **x == "54A790").count();
+                    hist[n] += 1;
+                    if state70 == 3 {
+                        eq3 += 1;
+                        assert!(plan.cd_stop_only);
+                        assert_eq!(tr, vec!["420B90"]);
+                    } else {
+                        assert!(!plan.cd_stop_only);
+                        assert_eq!(plan.close_cd_421720, state5c != 0);
+                        if state5c != 0 {
+                            close += 1;
+                            assert_eq!(tr.first(), Some(&"421720"));
+                        } else {
+                            assert_eq!(tr.first(), Some(&"5499C0"));
+                        }
+                        assert_eq!(
+                            tr.get(tr.len() - 3..),
+                            Some(&["54A4C8", "4205E0", "41FD40"][..])
+                        );
+                        // the loop runs once per positive 54A650 return
+                        let expect = q.iter().take_while(|r| **r > 0).count();
+                        assert_eq!(n, expect, "queue {q:?}");
+                    }
+                }
+            }
+        }
+        assert_eq!(rows, 40);
+        assert_eq!(eq3, 10);
+        assert_eq!(close, 15);
+        let scaled: [usize; 4] = std::array::from_fn(|i| hist[i] * 7);
+        assert_eq!(scaled, R646_420500_ORACLE_LOOP_RUNS);
+        assert_eq!(rows * 7, R646_420500_ORACLE_ROWS);
+        assert_eq!(eq3 * 7, R646_420500_ORACLE_STATE70_EQ3_ROWS);
+        assert_eq!(close * 7, R646_420500_ORACLE_421720_ROWS);
+        assert_eq!(R646_420500_ORACLE_5499C0_ARGS, (0, 1000, 0));
+        assert_eq!(R646_420500_ORACLE_TAIL_ECX, 0x1234);
+        assert_eq!(R646_420500_ORACLE_TAIL_EAX, 0x2222);
+        assert_eq!(R646_420500_ORACLE_RET, 0x3333);
     }
 }

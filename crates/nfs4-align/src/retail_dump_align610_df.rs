@@ -493,10 +493,20 @@ pub fn r610df_4730e0(record: &[u8], a2: u32) -> i32 {
 
 pub const R610DF_489_BUFSIZE: usize = 0x404;
 
-/// This is the thin variadic wrapper: format into the 1028-byte stack buffer via
-/// vsprintf_ (0x545E64, with format at stack arg 4 and va_list at arg 5), then
-/// tail-call sub_489200(a1, a2, buf, a3).  `formatted` is the already-rendered
-/// text; the sink receives (a1, a2, 0x404-byte zero-terminated buffer, a3).
+/// Number of characters in the 0x404-byte stack allocation: [ebp-0x404] is the
+/// formatting buffer, the trailing dword at [ebp-4] is the `va_list` cursor that
+/// 0x489280 stores before calling vsprintf_ (0x545E64 -> 0x5611B0).
+pub const R610DF_489_TEXT_CAP: usize = 0x400;
+
+/// This is the thin variadic wrapper: format into the stack buffer via
+/// vsprintf_ (format at stack arg 4, va_list at arg 5), then tail-call
+/// sub_489200(a1, a2, buf, a3).  The sink's register ABI is measured on the
+/// dumps: EAX=a1, EDX=a2, ECX=buf, EBX=a3.  `formatted` is the already-rendered
+/// text; the formatter writes only text + NUL and has no destination bound
+/// (a 0x400-byte text overwrites the va_list cursor, a longer one the saved
+/// frame), so the model accepts only `formatted.len() < R610DF_489_TEXT_CAP`.
+/// It zero-fills the rest for determinism; the real vsprintf_ leaves the bytes
+/// after the NUL untouched.
 pub fn r610df_489280(
     a1: i32,
     a2: i32,
@@ -504,9 +514,12 @@ pub fn r610df_489280(
     formatted: &[u8],
     sink: impl FnOnce(i32, i32, &[u8; R610DF_489_BUFSIZE], i32) -> i32,
 ) -> i32 {
+    assert!(
+        formatted.len() < R610DF_489_TEXT_CAP,
+        "vsprintf_ has no destination bound; >= 0x400 bytes overflow the buffer"
+    );
     let mut buf = [0u8; R610DF_489_BUFSIZE];
-    let n = formatted.len().min(R610DF_489_BUFSIZE - 1);
-    buf[..n].copy_from_slice(&formatted[..n]);
+    buf[..formatted.len()].copy_from_slice(formatted);
     sink(a1, a2, &buf, a3)
 }
 
@@ -1066,6 +1079,7 @@ mod tests {
     #[test]
     fn r610df_489280_stack_buffer_and_dispatch() {
         assert_eq!(R610DF_489_BUFSIZE, 1028);
+        assert_eq!(R610DF_489_TEXT_CAP, 1024);
         let ret = r610df_489280(11, 22, 33, b"7.", |a1, a2, buf, a3| {
             assert_eq!((a1, a2, a3), (11, 22, 33));
             assert_eq!(buf[0], b'7');
@@ -1075,13 +1089,45 @@ mod tests {
             77
         });
         assert_eq!(ret, 77);
-        let long = vec![b'x'; 2000];
+        // 0x3FF text bytes + its NUL fill the 0x400-byte text area.
+        let long = vec![b'x'; R610DF_489_TEXT_CAP - 1];
         let r = r610df_489280(0, 0, 0, &long, |_, _, buf, _| {
-            assert_eq!(buf[1027], 0);
-            assert_eq!(buf[1026], b'x');
+            assert_eq!(buf[1023], 0);
+            assert_eq!(buf[1022], b'x');
             1
         });
         assert_eq!(r, 1);
+        // 0x400 text bytes already overwrite [ebp-4] (the va_list cursor)
+        // in the observed-state oracle; the model treats that as a contract
+        // violation instead of emulating the stack overflow.
+        assert!(std::panic::catch_unwind(|| {
+            r610df_489280(0, 0, 0, &[b'x'; R610DF_489_TEXT_CAP], |_, _, _, _| 0)
+        })
+        .is_err());
+    }
+
+    #[test]
+    fn r646_x6_489280_dump_code_oracle_outputs() {
+        // Round 646 observed-state oracle: Unicorn 2.1 executed the dump's own
+        // 0x489280 body on all 7 dump images; 0x545E64 -> 0x5611B0 was the
+        // dump's real formatter.  Only 0x489200 was a capture sink:
+        // EAX=a1=0, EDX=a2=0, ECX=&buf (0x10017bec), EBX=a3=0 in 7/7.
+        // Dump format strings: 0x593C4F="%d.", 0x593C53="%s".
+        //   "%d." with -42 / 0 / 123456789 -> "-42." / "0." / "123456789."
+        //   "%s" with 0x596368 ("rp4")       -> "rp4"
+        // NUL index 4 / 2 / 10 / 3; bytes after the NUL are untouched.
+        // [ebp-4] (buf+0x400) ends as the va_list cursor 0x10018018
+        // (vararg address + 4 after one consumed argument).
+        let rendered: [&[u8]; 4] = [b"-42.", b"0.", b"123456789.", b"rp4"];
+        for text in rendered {
+            let ret = r610df_489280(0, 0, 0, text, |a1, a2, buf, a3| {
+                assert_eq!((a1, a2, a3), (0, 0, 0));
+                assert_eq!(&buf[..text.len()], text);
+                assert_eq!(buf[text.len()], 0);
+                0x1357
+            });
+            assert_eq!(ret, 0x1357);
+        }
     }
 
     #[test]

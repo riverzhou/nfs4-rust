@@ -28,7 +28,7 @@
 
 #![allow(dead_code)]
 
-use crate::retail_math::{retail_cos_turns, retail_sin_turns};
+use nfs4_engine::retail_math::{retail_cos_turns, retail_sin_turns};
 
 // ===========================================================================
 // 1. sub_54CF60 @ 0x0054CF60 -- reverse fourcc search in an 8-byte-entry table
@@ -942,7 +942,7 @@ mod tests {
         assert_eq!(m[7], 0.0);
         assert_eq!(m[0].to_bits(), m[8].to_bits());
         assert_eq!(m[2], -m[6]);
-        assert_eq!(m, crate::retail_math::retail_rotation_y_inverse(y_turns));
+        assert_eq!(m, nfs4_engine::retail_math::retail_rotation_y_inverse(y_turns));
 
         let light = crate::retail_align_batch184::sub_547270_left_rotate_x_inverse(m, -x_turns);
         let sun = f32s(R595_546CB0_SUN_BITS);

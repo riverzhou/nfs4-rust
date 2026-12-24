@@ -12,7 +12,7 @@
 //! contains deterministic numeric or bit-level assertions and no rendering
 //! metric was used.
 
-use crate::retail_math::{retail_cos_turns, retail_sin_turns};
+use nfs4_engine::retail_math::{retail_cos_turns, retail_sin_turns};
 
 // ---------------------------------------------------------------------------
 // 0x00491390 / 0x004911E0 / 0x004915B0 — layered UI callback dispatch

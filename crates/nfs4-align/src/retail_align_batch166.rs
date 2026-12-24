@@ -5,7 +5,7 @@
 //! numeric values read from `build/rdc/pairfinal.full.bin`.
 #![allow(dead_code)]
 
-use crate::retail_math::{retail_float_div, retail_sincos_turns};
+use nfs4_engine::retail_math::{retail_float_div, retail_sincos_turns};
 
 /// `sub_4F07E0`: minimum of the `f32` at offset 8 of every 32-byte entry.
 /// The retail loop starts at `65535.0`.  The raw `fcom st(1); fnstsw ax; sahf;

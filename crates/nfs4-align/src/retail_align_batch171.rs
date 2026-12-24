@@ -7,7 +7,7 @@
 //! callback or dispatch table are marked `partial` in the ledger snippet.
 #![allow(dead_code)]
 
-use crate::retail_math::retail_dot3;
+use nfs4_engine::retail_math::retail_dot3;
 
 // ---------------------------------------------------------------------------
 // Path / command-line flag helpers (0x486A50 .. 0x486FF0)

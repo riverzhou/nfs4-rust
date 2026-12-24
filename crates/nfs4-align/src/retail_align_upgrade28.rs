@@ -8,7 +8,7 @@
 
 #![allow(dead_code, clippy::too_many_arguments)]
 
-use crate::retail_math::{retail_mat3_mul, retail_rotation_x_inverse, retail_rotation_y_inverse};
+use nfs4_engine::retail_math::{retail_mat3_mul, retail_rotation_x_inverse, retail_rotation_y_inverse};
 
 /// One observed external call of a retail model: the target address plus the
 /// arguments in the order fixed by the disassembly (`eax`, `edx`, `ebx`, ...).
@@ -1562,7 +1562,7 @@ mod tests {
 
         // Quarter-turn y rotation has sin == 1, so 1 - t*t == 0 and the
         // zero-remainder branch writes (-mat[5], mat[4], 0, 1).
-        let ry = crate::retail_math::retail_rotation_y(0.25);
+        let ry = nfs4_engine::retail_math::retail_rotation_y(0.25);
         let out = sub_460de0_upgrade(ry, 0.0);
         assert_close(out[0], -0.25, 1e-6);
         assert_close(out[1], -0.25, 1e-6);

@@ -5,7 +5,7 @@
 //! read from the process-memory dump (`build/rdc/pairfinal.full.bin`); the
 //! comments carry the virtual address of the original global.
 
-use crate::retail_math::{
+use nfs4_engine::retail_math::{
     retail_dot3, retail_normalize3, retail_sincos_turns, retail_sqrt, retail_vec3_length,
 };
 
@@ -794,7 +794,7 @@ pub fn sub_557190_vcall28(this: i32, call: impl FnOnce() -> i32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::retail_math::{
+    use nfs4_engine::retail_math::{
         retail_mat3_mul, retail_rotation_x, retail_rotation_x_inverse, retail_rotation_y,
         retail_rotation_z,
     };

@@ -1217,7 +1217,7 @@ pub fn sub_522ad0_finish(field_496: &mut f32, computed: f32, field_220: f32) -> 
 /// `sub_539090`: `v4 = [cos, 0, sin]`, `v5 = [sin, 0, cos]` / the `sub_5277D0`
 /// loop runs at most `count` times and stops at the first null result.
 pub fn sub_539090_axes(angle_turns: f32) -> ([f32; 3], [f32; 3]) {
-    let (sin, cos) = crate::retail_math::retail_sincos_turns(angle_turns);
+    let (sin, cos) = nfs4_engine::retail_math::retail_sincos_turns(angle_turns);
     ([cos, 0.0, sin], [sin, 0.0, cos])
 }
 

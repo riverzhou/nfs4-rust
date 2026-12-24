@@ -8,7 +8,7 @@
 
 #![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop)]
 
-use crate::retail_math::retail_sin_turns;
+use nfs4_engine::retail_math::retail_sin_turns;
 
 // ---------------------------------------------------------------------------
 // 0x0044BD80 -- steering/velocity profile state update

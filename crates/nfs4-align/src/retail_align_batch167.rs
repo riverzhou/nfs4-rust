@@ -6,7 +6,7 @@
 //! `build/rdc/pairfinal.full.bin`.
 #![allow(dead_code)]
 
-use crate::retail_math::retail_dot3;
+use nfs4_engine::retail_math::retail_dot3;
 
 /// `sub_401300`: racer state gate around `*(u32 *)(a1 + 1464)`.
 /// State `2` is only left when `(*(u8 *)(a1 + 1448) & 1) == 0`; in that case the

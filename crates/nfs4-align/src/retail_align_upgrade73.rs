@@ -34,7 +34,7 @@
 //! input and keeps `flt_7C8B20[16]` reproducible.
 
 use crate::retail_align_batch184::sub_547270_left_rotate_x_inverse;
-use crate::retail_math::{retail_cos_turns, retail_rotation_y_inverse, retail_sin_turns};
+use nfs4_engine::retail_math::{retail_cos_turns, retail_rotation_y_inverse, retail_sin_turns};
 
 pub const SUB_4C9C30_START: u32 = 0x004C_9C30;
 pub const SUB_4C9C30_END: u32 = 0x004C_A0FD;

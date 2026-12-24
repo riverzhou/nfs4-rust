@@ -1316,22 +1316,22 @@ pub fn sub_4e9880(v: &mut [f32; 3], a2: f32, a3: f32, a4: f32) {
         let r =
             (f64::from(v[1]) * f64::from(v[1]) + f64::from(v[2]) * f64::from(v[2])).sqrt() as f32;
         let ang = (crate::retail_state_ops104::sub_547250(v[2], v[1]) + f64::from(a2)) as f32;
-        v[2] = crate::retail_math::retail_sin_turns(ang) as f32 * r;
-        v[1] = crate::retail_math::retail_cos_turns(ang) as f32 * r;
+        v[2] = nfs4_engine::retail_math::retail_sin_turns(ang) as f32 * r;
+        v[1] = nfs4_engine::retail_math::retail_cos_turns(ang) as f32 * r;
     }
     if a3.abs() != 0.0 {
         let r =
             (f64::from(v[1]) * f64::from(v[1]) + f64::from(v[0]) * f64::from(v[0])).sqrt() as f32;
         let ang = (crate::retail_state_ops104::sub_547250(v[0], v[1]) + f64::from(a3)) as f32;
-        v[0] = crate::retail_math::retail_sin_turns(ang) as f32 * r;
-        v[1] = crate::retail_math::retail_cos_turns(ang) as f32 * r;
+        v[0] = nfs4_engine::retail_math::retail_sin_turns(ang) as f32 * r;
+        v[1] = nfs4_engine::retail_math::retail_cos_turns(ang) as f32 * r;
     }
     if a4.abs() != 0.0 {
         let r =
             (f64::from(v[2]) * f64::from(v[2]) + f64::from(v[0]) * f64::from(v[0])).sqrt() as f32;
         let ang = (crate::retail_state_ops104::sub_547250(v[0], v[2]) + f64::from(a4)) as f32;
-        v[0] = crate::retail_math::retail_sin_turns(ang) as f32 * r;
-        v[2] = crate::retail_math::retail_cos_turns(ang) as f32 * r;
+        v[0] = nfs4_engine::retail_math::retail_sin_turns(ang) as f32 * r;
+        v[2] = nfs4_engine::retail_math::retail_cos_turns(ang) as f32 * r;
     }
 }
 
@@ -1926,7 +1926,7 @@ pub fn sub_4ff4b0(
     flag1107: u8,
     angle: f32,
 ) -> (f64, Option<i32>, [u32; 4]) {
-    let dot = crate::retail_math::retail_dot3(a2, v352);
+    let dot = nfs4_engine::retail_math::retail_dot3(a2, v352);
     let stored = if flag1107 != 1 {
         Some(angle as i32)
     } else {

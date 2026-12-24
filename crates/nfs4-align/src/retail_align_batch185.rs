@@ -8,7 +8,7 @@
 
 use std::io::{Read, Seek, SeekFrom, Write};
 
-use crate::retail_math::retail_sin_turns;
+use nfs4_engine::retail_math::retail_sin_turns;
 
 fn wrap_negative_turn(turn: f32) -> f32 {
     if turn < 0.0 {

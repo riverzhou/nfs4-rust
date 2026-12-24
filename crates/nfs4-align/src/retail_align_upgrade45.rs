@@ -8,7 +8,7 @@
 
 #![allow(dead_code, clippy::too_many_arguments)]
 
-use crate::retail_math::{
+use nfs4_engine::retail_math::{
     retail_dot3, retail_mat3_mul, retail_rotation_x_inverse, retail_rotation_y_inverse,
 };
 
@@ -1543,13 +1543,13 @@ mod tests {
     #[test]
     fn retail_align_upgrade45_helper_boundaries_a() {
         // 4FEB60 control helpers.
-        assert_eq!(crate::control::approach_u8(0, 255, 16), 16);
-        assert_eq!(crate::control::approach_u8(240, 255, 16), 255);
-        assert_eq!(crate::control::approach_steering(0, 100, 16, 4), 16);
-        assert_eq!(crate::control::approach_steering(-10, 10, 16, 4), -6);
-        assert_eq!(crate::control::throttle_amount(255), 1.0);
-        assert_eq!(crate::control::steering_magnitude(-1), 0.0);
-        assert_eq!(crate::control::steering_magnitude(127), 1.0);
+        assert_eq!(nfs4_engine::control::approach_u8(0, 255, 16), 16);
+        assert_eq!(nfs4_engine::control::approach_u8(240, 255, 16), 255);
+        assert_eq!(nfs4_engine::control::approach_steering(0, 100, 16, 4), 16);
+        assert_eq!(nfs4_engine::control::approach_steering(-10, 10, 16, 4), -6);
+        assert_eq!(nfs4_engine::control::throttle_amount(255), 1.0);
+        assert_eq!(nfs4_engine::control::steering_magnitude(-1), 0.0);
+        assert_eq!(nfs4_engine::control::steering_magnitude(127), 1.0);
 
         // 4F60A0: speed gate threshold is strictly > 0.75 and > 0x41200000.
         let base = VelocityResponseInput {

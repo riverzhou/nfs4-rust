@@ -9,8 +9,8 @@
 //! Numeric samples come from `build/rdc/pairfinal.full.bin` (EAs are absolute
 //! in the retail 4.50 image) or from literals pushed by callers.
 
-use crate::retail_math::retail_sincos_turns;
-use crate::retail_misc::sanitize_track_selector;
+use nfs4_engine::retail_math::retail_sincos_turns;
+use nfs4_engine::retail_misc::sanitize_track_selector;
 
 /// `sub_530080` compares the signed id against `0x959` (2393). Ids below that
 /// index the offset table directly; larger ids are delegated to `sub_52FF20`.
@@ -286,7 +286,7 @@ pub fn poll_retail_timers(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::retail_math::{
+    use nfs4_engine::retail_math::{
         retail_mat3_mul, retail_rotation_y_inverse, retail_rotation_z_inverse,
     };
 

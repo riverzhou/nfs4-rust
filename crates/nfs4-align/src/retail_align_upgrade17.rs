@@ -244,7 +244,7 @@ pub fn sub_4f3640_upgrade(a1: u32, bytes: &mut [u8]) -> u32 {
     let axis = read_vec3_le(bytes, SUB_4F3640_AXIS_OFFSET as usize);
     for i in 0..3 {
         let vector = read_vec3_le(bytes, SUB_4F3640_SELF_OFFSETS[i] as usize);
-        let dot = crate::retail_math::retail_dot3(vector, axis) as f32;
+        let dot = nfs4_engine::retail_math::retail_dot3(vector, axis) as f32;
         write_f32_le(bytes, SUB_4F3640_OUT_OFFSETS[i] as usize, dot);
     }
     a1

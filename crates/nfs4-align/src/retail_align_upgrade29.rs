@@ -959,8 +959,8 @@ pub fn sub_539090_upgrade(
     angle: f32,
     mut invoke: impl FnMut(u32, u32, f32, [f32; 3], [f32; 3], f32) -> i32,
 ) -> i32 {
-    let cos = crate::retail_math::retail_cos_turns(angle) as f32;
-    let sin = crate::retail_math::retail_sin_turns(angle) as f32;
+    let cos = nfs4_engine::retail_math::retail_cos_turns(angle) as f32;
+    let sin = nfs4_engine::retail_math::retail_sin_turns(angle) as f32;
     let v4 = [cos, 0.0, sin];
     let v5 = [sin, 0.0, cos];
     let mut result = cos.to_bits() as i32;
@@ -2651,8 +2651,8 @@ mod tests {
     #[test]
     fn retail_align_upgrade29_sub_539090_turns_and_loop_result() {
         let angle = 0.125f32;
-        let cos = crate::retail_math::retail_cos_turns(angle) as f32;
-        let sin = crate::retail_math::retail_sin_turns(angle) as f32;
+        let cos = nfs4_engine::retail_math::retail_cos_turns(angle) as f32;
+        let sin = nfs4_engine::retail_math::retail_sin_turns(angle) as f32;
         let mut count = 0;
         let r = sub_539090_upgrade(0x10, 0x20, 0, angle, |_, _, _, _, _, _| {
             count += 1;

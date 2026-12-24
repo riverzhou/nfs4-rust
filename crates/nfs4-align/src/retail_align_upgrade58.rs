@@ -7,7 +7,7 @@
 #![allow(dead_code, clippy::too_many_arguments)]
 
 use crate::retail_align_batch221::sub_4ee210_hsv;
-use crate::retail_math::retail_vec3_length;
+use nfs4_engine::retail_math::retail_vec3_length;
 
 fn rd_i32(mem: &[u8], off: usize) -> i32 {
     i32::from_le_bytes(mem[off..off + 4].try_into().expect("4 bytes"))

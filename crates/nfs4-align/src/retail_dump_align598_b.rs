@@ -329,7 +329,7 @@ pub const R598_547270_DUMP_SUN_BITS: [u32; 3] = [0xBF15_495A, 0x3F4F_1BBD, 0x3D9
 /// replaces rows 1/2 with `row1*cos + row2*sin` / `row2*cos - row1*sin`
 /// (`sin`/`cos` from `sub_547200`'s f32 turn helpers).
 pub fn r598_sub_546cb0_matrix(turns: f32) -> [f32; 9] {
-    crate::retail_math::retail_rotation_y_inverse(turns)
+    nfs4_engine::retail_math::retail_rotation_y_inverse(turns)
 }
 
 pub fn r598_sub_547270(src: [f32; 9], turns: f32) -> [f32; 9] {

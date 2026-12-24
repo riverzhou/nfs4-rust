@@ -1,0 +1,10 @@
+[package]
+name = "nfs4-align"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Per-function retail dump alignment corpus (memory-dump numeric evidence + models); separated from the runtime engine"
+
+[dependencies]
+nfs4-engine = { path = "../nfs4-engine" }
+serde_json.workspace = true

@@ -8,7 +8,7 @@
 
 #![allow(dead_code, clippy::too_many_arguments)]
 
-use crate::retail_math::{retail_cross3, retail_dot3, retail_normalize3};
+use nfs4_engine::retail_math::{retail_cross3, retail_dot3, retail_normalize3};
 
 // ---------------------------------------------------------------------------
 // 0x004E13D0 / 0x004E1510 / 0x004E16D0 - binding packet variants

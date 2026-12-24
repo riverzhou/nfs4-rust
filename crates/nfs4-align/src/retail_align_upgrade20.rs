@@ -11,7 +11,7 @@
 #![allow(dead_code)]
 #![allow(clippy::too_many_arguments)]
 
-use crate::input::{eval_axis_value, eval_button_value};
+use nfs4_engine::input::{eval_axis_value, eval_button_value};
 
 // ---------------------------------------------------------------------------
 // sub_4B2230: selector-change guard, path/render callbacks, processor tail

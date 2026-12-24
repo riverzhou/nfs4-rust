@@ -11,7 +11,7 @@
 
 #![allow(dead_code, clippy::too_many_arguments)]
 
-use crate::retail_math::retail_normalize3;
+use nfs4_engine::retail_math::retail_normalize3;
 
 // ---------------------------------------------------------------------------
 // Native constants read from the image in IDA (`dbl_5931A5`..`flt_593395`).

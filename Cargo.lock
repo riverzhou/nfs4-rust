@@ -534,6 +534,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nfs4-align"
+version = "0.1.0"
+dependencies = [
+ "nfs4-engine",
+ "serde_json",
+]
+
+[[package]]
 name = "nfs4-assets"
 version = "0.1.0"
 dependencies = [

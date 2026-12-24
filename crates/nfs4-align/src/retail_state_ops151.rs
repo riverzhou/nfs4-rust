@@ -56,7 +56,7 @@ pub fn sub_4cd600(v4: f32, field4: &mut f32) -> f32 {
     let v3 = (f64::from(v4)
         * f64::from_bits(0x3FD0_0000_0000_0000)
         * f64::from_bits(0x3F35_D867_C3EC_E2A5)) as f32;
-    let _ = super::retail_math::retail_cos_turns(v3);
+    let _ = nfs4_engine::retail_math::retail_cos_turns(v3);
     let v = v3 * f32::from_bits(0x42C8_0000) + f32::from_bits(0x42C8_0000);
     *field4 = v;
     v

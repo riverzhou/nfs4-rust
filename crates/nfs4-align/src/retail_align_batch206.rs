@@ -13,7 +13,7 @@
 #![allow(dead_code)]
 
 use crate::retail_align_batch161::retail_screen_name_matches;
-use crate::retail_getters::sub_480190;
+use nfs4_engine::retail_getters::sub_480190;
 use crate::retail_state_ops11::sub_4eca00;
 
 // ---------------------------------------------------------------------------
@@ -1062,10 +1062,10 @@ pub fn sub_44dc60(
     if input.byte_422 == 0 || (input.bits_428 & 0x7fff_ffff) != 0 {
         return output;
     }
-    if crate::retail_math::retail_dot3(input.cond_vector, input.direction) <= 0.0 {
+    if nfs4_engine::retail_math::retail_dot3(input.cond_vector, input.direction) <= 0.0 {
         return output;
     }
-    let dot = |a: [f32; 3], b: [f32; 3]| crate::retail_math::retail_dot3(a, b) as f32;
+    let dot = |a: [f32; 3], b: [f32; 3]| nfs4_engine::retail_math::retail_dot3(a, b) as f32;
     let mut out_440 = dot(input.forward, input.axis0) * dword_676110;
     let out_444 = dot(input.forward, input.axis1);
     let mut out_448 = dot(input.forward, input.axis2) * dword_676108;
@@ -1073,7 +1073,7 @@ pub fn sub_44dc60(
         out_440 += input.field_430 * dword_676114;
         out_448 -= input.field_428 * dword_67610c;
     }
-    let transposed = crate::view_cache::transpose3_row_major([
+    let transposed = nfs4_engine::view_cache::transpose3_row_major([
         input.axis0[0],
         input.axis0[1],
         input.axis0[2],
@@ -1326,7 +1326,7 @@ pub struct Sub45d690Frame {
 /// the combined predicate.
 pub fn sub_45d690(frame: &Sub45d690Frame, point: [f32; 3], extra: f32) -> ([f32; 3], bool) {
     let offset = [point[0] - frame.anchor_x, 0.0, point[2] - frame.anchor_z];
-    let dot = |a: [f32; 3], b: [f32; 3]| crate::retail_math::retail_dot3(a, b);
+    let dot = |a: [f32; 3], b: [f32; 3]| nfs4_engine::retail_math::retail_dot3(a, b);
     if dot(frame.axis_x, offset).abs() > f64::from(frame.margin_x + extra) {
         return (offset, false);
     }
@@ -3503,7 +3503,7 @@ mod tests {
     }
 
     fn dot_le_3(offset: [f32; 3], frame: &Sub45d690Frame) -> bool {
-        crate::retail_math::retail_dot3(frame.axis_x, offset).abs() <= 2.0
+        nfs4_engine::retail_math::retail_dot3(frame.axis_x, offset).abs() <= 2.0
     }
 
     // ---- 0x00460800 ------------------------------------------------------

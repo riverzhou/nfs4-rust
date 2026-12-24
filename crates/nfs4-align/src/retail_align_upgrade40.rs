@@ -314,17 +314,17 @@ pub fn sub_4f6dd0_upgrade(a2: f32, a3: f32, a4: f32, accum: &mut f32, out: &mut 
         return false;
     }
     *accum += sum;
-    let mut matrix = crate::retail_math::retail_rotation_y_inverse(a3);
+    let mut matrix = nfs4_engine::retail_math::retail_rotation_y_inverse(a3);
     if abs2.to_bits() > SUB_4F6DD0_EPS_BITS {
-        matrix = crate::retail_math::retail_mat3_mul(
-            crate::retail_math::retail_rotation_x_inverse(a2),
+        matrix = nfs4_engine::retail_math::retail_mat3_mul(
+            nfs4_engine::retail_math::retail_rotation_x_inverse(a2),
             matrix,
         );
     }
     if abs4.to_bits() > SUB_4F6DD0_EPS_BITS {
-        matrix = crate::retail_math::retail_mat3_mul(
+        matrix = nfs4_engine::retail_math::retail_mat3_mul(
             matrix,
-            crate::retail_math::retail_rotation_z_inverse(a4),
+            nfs4_engine::retail_math::retail_rotation_z_inverse(a4),
         );
     }
     *out = matrix;
@@ -386,7 +386,7 @@ pub fn sub_4f6ef0_upgrade(
         &mut state.accum,
         &mut temporary,
     ) {
-        state.matrix = crate::retail_math::retail_mat3_mul(state.matrix, temporary);
+        state.matrix = nfs4_engine::retail_math::retail_mat3_mul(state.matrix, temporary);
         events.push(ev(0x54B9E0, &[]));
         if state.accum > 0.031_25_f32 {
             events.push(ev(0x5076B0, &[10]));
@@ -418,22 +418,22 @@ pub fn sub_4e9880_upgrade(v: &mut [f32; 3], a2: f32, a3: f32, a4: f32) {
         let r =
             (f64::from(v[1]) * f64::from(v[1]) + f64::from(v[2]) * f64::from(v[2])).sqrt() as f32;
         let ang = (crate::retail_state_ops104::sub_547250(v[2], v[1]) + f64::from(a2)) as f32;
-        v[2] = crate::retail_math::retail_sin_turns(ang) as f32 * r;
-        v[1] = crate::retail_math::retail_cos_turns(ang) as f32 * r;
+        v[2] = nfs4_engine::retail_math::retail_sin_turns(ang) as f32 * r;
+        v[1] = nfs4_engine::retail_math::retail_cos_turns(ang) as f32 * r;
     }
     if a3.to_bits() & 0x7FFF_FFFF != 0 {
         let r =
             (f64::from(v[1]) * f64::from(v[1]) + f64::from(v[0]) * f64::from(v[0])).sqrt() as f32;
         let ang = (crate::retail_state_ops104::sub_547250(v[0], v[1]) + f64::from(a3)) as f32;
-        v[0] = crate::retail_math::retail_sin_turns(ang) as f32 * r;
-        v[1] = crate::retail_math::retail_cos_turns(ang) as f32 * r;
+        v[0] = nfs4_engine::retail_math::retail_sin_turns(ang) as f32 * r;
+        v[1] = nfs4_engine::retail_math::retail_cos_turns(ang) as f32 * r;
     }
     if a4.to_bits() & 0x7FFF_FFFF != 0 {
         let r =
             (f64::from(v[2]) * f64::from(v[2]) + f64::from(v[0]) * f64::from(v[0])).sqrt() as f32;
         let ang = (crate::retail_state_ops104::sub_547250(v[0], v[2]) + f64::from(a4)) as f32;
-        v[0] = crate::retail_math::retail_sin_turns(ang) as f32 * r;
-        v[2] = crate::retail_math::retail_cos_turns(ang) as f32 * r;
+        v[0] = nfs4_engine::retail_math::retail_sin_turns(ang) as f32 * r;
+        v[2] = nfs4_engine::retail_math::retail_cos_turns(ang) as f32 * r;
     }
 }
 
@@ -447,8 +447,8 @@ pub fn sub_4e9880_upgrade(v: &mut [f32; 3], a2: f32, a3: f32, a4: f32) {
 /// starts at the identity, and finally `m = m * v13`.  Returns `m`.
 pub fn sub_5076b0_upgrade(m: [f32; 9], a2: i32, weights: &[f32]) -> [f32; 9] {
     let n = if a2 <= 10 { 10 } else { a2 };
-    let transposed = crate::view_cache::transpose3_row_major(m);
-    let mut v12 = crate::retail_math::retail_mat3_mul(transposed, m);
+    let transposed = nfs4_engine::view_cache::transpose3_row_major(m);
+    let mut v12 = nfs4_engine::retail_math::retail_mat3_mul(transposed, m);
     let mut v9 = [0.0_f32; 9];
     for i in 0..9 {
         v9[i] = v12[i] - if i % 4 == 0 { 1.0 } else { 0.0 };
@@ -456,14 +456,14 @@ pub fn sub_5076b0_upgrade(m: [f32; 9], a2: i32, weights: &[f32]) -> [f32; 9] {
     let mut v10 = [1.0_f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
     let mut v13 = v10;
     for i in 1..n {
-        v10 = crate::retail_math::retail_mat3_mul(v10, v9);
+        v10 = nfs4_engine::retail_math::retail_mat3_mul(v10, v9);
         let weight = weights.get(i as usize).copied().unwrap_or(0.0);
         v12 = v10.map(|value| value * weight);
         for j in 0..9 {
             v13[j] += v12[j];
         }
     }
-    crate::retail_math::retail_mat3_mul(m, v13)
+    nfs4_engine::retail_math::retail_mat3_mul(m, v13)
 }
 
 // ---------------------------------------------------------------------------
@@ -493,7 +493,7 @@ pub fn sub_4f51a0_upgrade(
                 points[i][1] - origin[1],
                 points[i][2] - origin[2],
             ];
-            out[i] = crate::retail_math::retail_dot3(delta, direction) as f32;
+            out[i] = nfs4_engine::retail_math::retail_dot3(delta, direction) as f32;
         }
     }
     out
@@ -1309,10 +1309,10 @@ pub const SUB_4E9B50_IDENTITY: [f32; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.
 pub fn sub_4e9b50_upgrade(a1: [f32; 9], out: &mut [f32; 9]) {
     let u = [a1[0] - a1[3], a1[1] - a1[4], a1[2] - a1[5]];
     let w = [a1[6] - a1[3], a1[7] - a1[4], a1[8] - a1[5]];
-    let cross = crate::retail_math::retail_cross3(u, w);
-    let zero = crate::retail_math::retail_vec3_length(u) == 0.0
-        || crate::retail_math::retail_vec3_length(cross) == 0.0
-        || crate::retail_math::retail_vec3_length(w) == 0.0;
+    let cross = nfs4_engine::retail_math::retail_cross3(u, w);
+    let zero = nfs4_engine::retail_math::retail_vec3_length(u) == 0.0
+        || nfs4_engine::retail_math::retail_vec3_length(cross) == 0.0
+        || nfs4_engine::retail_math::retail_vec3_length(w) == 0.0;
     if zero {
         *out = SUB_4E9B50_IDENTITY;
     } else {
@@ -2230,17 +2230,17 @@ mod tests {
         let mut out = [0.0f32; 9];
         assert!(sub_4f6dd0_upgrade(0.25, 0.5, 0.5, &mut accum, &mut out));
         assert_eq!(accum, 1.25);
-        let expected = crate::retail_math::retail_mat3_mul(
-            crate::retail_math::retail_mat3_mul(
-                crate::retail_math::retail_rotation_x_inverse(0.25),
-                crate::retail_math::retail_rotation_y_inverse(0.5),
+        let expected = nfs4_engine::retail_math::retail_mat3_mul(
+            nfs4_engine::retail_math::retail_mat3_mul(
+                nfs4_engine::retail_math::retail_rotation_x_inverse(0.25),
+                nfs4_engine::retail_math::retail_rotation_y_inverse(0.5),
             ),
-            crate::retail_math::retail_rotation_z_inverse(0.5),
+            nfs4_engine::retail_math::retail_rotation_z_inverse(0.5),
         );
         assert_eq!(out, expected);
         let mut out2 = [0.0f32; 9];
         assert!(sub_4f6dd0_upgrade(0.0, 0.1, 0.0, &mut accum, &mut out2));
-        assert_eq!(out2, crate::retail_math::retail_rotation_y_inverse(0.1));
+        assert_eq!(out2, nfs4_engine::retail_math::retail_rotation_y_inverse(0.1));
     }
 
     #[test]
@@ -2273,9 +2273,9 @@ mod tests {
             events.iter().map(|e| e.target).collect::<Vec<_>>(),
             [0x4F6DD0, 0x54B9E0, 0x5076B0, 0x4F3640]
         );
-        let expected = crate::retail_math::retail_mat3_mul(
+        let expected = nfs4_engine::retail_math::retail_mat3_mul(
             base.matrix,
-            crate::retail_math::retail_rotation_z_inverse(4.0 / 64.0),
+            nfs4_engine::retail_math::retail_rotation_z_inverse(4.0 / 64.0),
         );
         assert_eq!(state.matrix, expected);
         events.clear();
@@ -2307,16 +2307,16 @@ mod tests {
         let mut a = v;
         sub_4e9880_upgrade(&mut a, 0.25, 0.0, 0.0);
         let ang1 = (crate::retail_state_ops104::sub_547250(v[2], v[1]) + 0.25) as f32;
-        assert_eq!(a[2], crate::retail_math::retail_sin_turns(ang1) as f32);
-        assert_eq!(a[1], crate::retail_math::retail_cos_turns(ang1) as f32);
+        assert_eq!(a[2], nfs4_engine::retail_math::retail_sin_turns(ang1) as f32);
+        assert_eq!(a[1], nfs4_engine::retail_math::retail_cos_turns(ang1) as f32);
         let mut b = [1.0f32, 0.0, 0.0];
         sub_4e9880_upgrade(&mut b, 0.0, 0.25, 0.0);
-        assert_eq!(b[0], crate::retail_math::retail_sin_turns(0.5) as f32);
-        assert_eq!(b[1], crate::retail_math::retail_cos_turns(0.5) as f32);
+        assert_eq!(b[0], nfs4_engine::retail_math::retail_sin_turns(0.5) as f32);
+        assert_eq!(b[1], nfs4_engine::retail_math::retail_cos_turns(0.5) as f32);
         let mut c = [1.0f32, 0.0, 0.0];
         sub_4e9880_upgrade(&mut c, 0.0, 0.0, 0.25);
-        assert_eq!(c[0], crate::retail_math::retail_sin_turns(0.5) as f32);
-        assert_eq!(c[2], crate::retail_math::retail_cos_turns(0.5) as f32);
+        assert_eq!(c[0], nfs4_engine::retail_math::retail_sin_turns(0.5) as f32);
+        assert_eq!(c[2], nfs4_engine::retail_math::retail_cos_turns(0.5) as f32);
         let mut same = [0.2f32, -0.3, 0.4];
         let copy = same;
         sub_4e9880_upgrade(&mut same, -0.0, 0.0, 0.0);
@@ -2356,7 +2356,7 @@ mod tests {
         let out = sub_4f51a0_upgrade(1, 0, origin, direction, &points, &mut events);
         let expected: Vec<f32> = points
             .iter()
-            .map(|p| crate::retail_math::retail_dot3(*p, direction) as f32)
+            .map(|p| nfs4_engine::retail_math::retail_dot3(*p, direction) as f32)
             .collect();
         assert_eq!(out.to_vec(), expected);
         assert_eq!(events.len(), 2);

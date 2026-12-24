@@ -963,7 +963,7 @@ mod tests {
         // and 4FB9C0 is NOT called, deadline stays 0, 82650E stays 0.
         // G: 8264C2=1, 82657C=0x12345678, 557AE0=1, 4FC3F0=1 ->
         // return 1, 82651C=0x12345678 (all 7), deadline=-1.
-        assert_eq!(r608bx_4f1c50_armed_deadline(0).wrapping_sub(1), 0xFFFF_FFFF);
+        assert_eq!(r608bx_4f1c50_armed_deadline(0xFFFF_FFFF), 7679); // +7680 wraps
         // H/I: 4FC3F0=0 with 823CB0=1 calls 47C450(0x823CB0); with 823CB0=0
         // calls 481FF0(0x2F9); both set 82650E=1, call 4FBAE0, return 0.
         // D: 557170=5, 823DF4=0, 4FBAB0=1 -> 4F23A0, 4FB790, return 0.
@@ -993,8 +993,8 @@ mod tests {
         // untouched, 4F0E00/50D6B0/4618D0/461350 are not called.
         assert_eq!(R608BX_461950_COLOR_SENTINEL, 0xff7f_7f7f);
         assert_eq!(
-            r608bx_461950_tail(0, 0, 0, 0x41C8_0000),
-            R608Bx461950Tail::Emit320
+            r608bx_461950_tail(0, 0, 0, 0x41C8_0000), // exactly 25.0 is NOT < 25
+            R608Bx461950Tail::None
         );
         // All three lookups pass: 3 x 4EDAE0, 3 x 4F0E00 (first args
         // 0x10030034,0x10030008,0x10031044,0x10031038,0 plus stack ebx=0 /

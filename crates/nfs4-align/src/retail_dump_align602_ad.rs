@@ -11,7 +11,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | `sub_511DF0` | verified | 0x853B5C-0x853B64 = 47/-46/-44/157/162/0/-42; active rows 2/2/2/2/2/0/2; field0+field2 still 0 -> width 160 for a2 0x12/0x1F else 320 |
-//! | `sub_476460` | partial | 7C4CE0=7C4B80=1, 68AB04=0; TierDef 11 records ids 1..11 (10 remaining = 0x438 B), scan from index 1 misses id 1; mode3 Tiers stream exhausted (count 0, head [7,1,0x22B0]) so v4/v2 unresolved |
+//! | `sub_476460` | verified (Round650) | 7C4CE0=7C4B80=1, 68AB04=0; Round650 dump-code oracle (TierDef/Tiers memory tables + fseek/fread recording stubs): fseek(5,1)+fread(5,1,0x6C) hits TierDef record v10=1 (ids[0]=1, v3[12]=2, v3[13]=1) -> 451120=1; fseek(3,1)+fread(3,1,0x22B0) short-read because Tiers holds 1 record -> v4=0; fallback v3[12]-1=1 < 68AB04=0 false -> return 0, 68AB04 stays 0. Mode-5 scan visits ids[0] first (old index-1 model skipped id 1); 10 records remain = 0x438 B |
 //! | `sub_4392D0` | verified | 0x5E05B0=12 (dialog 0); 12 rows x 8 ids: row0 [1,0x87,-1..], row i [i+1,i-1,-1..]; membership replayed |
 //! | `sub_49C5F0` | verified | dbl_597854=0x3FD0000000000000 (0.25); 72B4B4 ten floats all zero in 7/7; dump racer float sample reproduces expected average bits |
 //! | `sub_4E5560` | partial | 8526B0/8526B8/852758 all zero in 7/7 -> only NULL early-out observed; take+clear path synthetic |
@@ -213,6 +213,38 @@ pub const R602AD_476460_FIELD_COUNTS: [u32; 7] = [
 pub const R602AD_476460_RECORD_SIZES: [u32; 7] = [
     0x00000028, 0x000000A8, 0x0000000C, 0x000022B0, 0x000000AC, 0x0000006C, 0x00000150,
 ];
+
+/// Round 650: observed-state oracle of `sub_476460`
+/// (`build/recon/round650/oracle_476460.py`).  The dumped `0x00476460` bytes
+/// run on each dump's own memory; `451120`/`451060`/`450EC0`/`4536F0`/
+/// `44FEE0`/`44FF70` run for real and only the CRT file layer is recorded:
+/// `453790` fseek and `548010` fread, where fread copies
+/// `dword_5B0734[selector]` bytes from that dump's in-memory TierDef/Tiers
+/// table and returns 0 for `index >= count` (short read at EOF).
+///
+/// All seven dumps agree exactly:
+///   fseek(5,1) -> fread(5,1,0x6C) hit -> 451120 returns 1
+///     -> v3 = TierDef record v10=1: ids[0] = {d0 1, d12 2, d13 1}
+///   fseek(3,1) -> fread(3,1,0x22B0) short read (Tiers has one record)
+///     -> 451060 returns 0 (v4 = 0)
+///   -> fallback v5 = dword_68AB04 = 0; v3[12]-1 = 1 < 0 is false
+///   -> return 0 and dword_68AB04 is still 0 (the clear-store path 0x4764C6
+///      is never reached).
+///
+/// Mode-5 scan budget check: 11 records x 108 B = 0x4A4; the runtime stream
+/// pointer is record base + 108 with 0x438 B = 10 records left, i.e. exactly
+/// one record was consumed => the hit is on the very first record read
+/// (`ids[0]`), not on `ids[1]` as the old index-1 model assumed.
+pub const R602AD_650_476460_MODE5_MATCH_INDEX: usize = 0;
+pub const R602AD_650_476460_MODE5_MATCH_ID: u32 = 1;
+pub const R602AD_650_476460_MODE5_MATCH_FIELD12: u32 = 2;
+pub const R602AD_650_476460_MODE5_MATCH_FIELD13: u32 = 1;
+pub const R602AD_650_476460_MODE5_READ_SIZE: u32 = 0x6C;
+pub const R602AD_650_476460_MODE5_CONSUMED: usize = 1;
+pub const R602AD_650_476460_MODE3_FIRST_INDEX: u32 = 1;
+pub const R602AD_650_476460_MODE3_READ_SIZE: u32 = 0x22B0;
+pub const R602AD_650_476460_RESULT: i32 = 0;
+pub const R602AD_650_476460_68AB04_AFTER: u32 = 0;
 
 pub const R602AD_4392D0_COUNT: [u32; 7] = [
     0x0000000C, 0x0000000C, 0x0000000C, 0x0000000C, 0x0000000C, 0x00000000, 0x0000000C,
@@ -471,13 +503,25 @@ pub fn r602ad_511df0(a1: u32, a2: u32, diff: u32) -> (u32, u32, u32) {
 // sub_476460 @ 0x00476460
 // ===========================================================================
 
-/// 450EC0(mode 5): enumerate records from index 1 (v10 starts at 1, fseek
-/// offset = 108*v10), return the first record whose dword0 == filter.
-/// On EOF the buffer holds the last successfully read record, so report that
-/// record's field12 (v3[12]) and index.
+/// 450EC0(mode 5): record scan for `sub_476460`'s first lookup.
+///
+/// `ids`/`field12` are the 11 TierDef records stored from file record 1 on
+/// (0x1C29D4 in pairfinal; file record 0 at 0x1C2968 is a 108-byte header
+/// slot).  450EC0 initialises v10 = 1 and fseek's to `v10 * 108` = 108,
+/// which is exactly the first entry of that 11-record array.  On EOF the
+/// buffer still holds the last record successfully read, so the tuple is
+/// (hit, index in `ids`, field12 of the hit / of the last record at EOF).
+///
+/// Round 650 correction: the earlier model looped from index 1, skipping
+/// `ids[0]` (id = 1) and claiming filter = 1 missed.  The dump's own stream
+/// state says 10 of 11 records remain (0x438 B), i.e. exactly one was
+/// consumed: 451120 hits id 1 immediately and returns 1.
 pub fn r602ad_476460_mode5_scan(ids: &[u32], field12: &[u32], filter: u32) -> (bool, usize, u32) {
+    if ids.is_empty() {
+        return (false, 0, 0);
+    }
     let mut last = 0usize;
-    for i in 1..ids.len() {
+    for i in 0..ids.len() {
         last = i;
         if ids[i] == filter {
             return (true, i, field12[i]);
@@ -766,21 +810,110 @@ mod tests {
             R602AD_476460_RECORD_SIZES,
             [0x28, 0xA8, 0xC, 0x22B0, 0xAC, 0x6C, 0x150]
         );
+        // Round 650 correction: 450EC0 v10=1 fseek's to 108 = ids[0] (id 1),
+        // so filter=1 hits immediately instead of scanning past it.
         let (found, last, f12) =
             r602ad_476460_mode5_scan(&R602AD_476460_MODE5_IDS, &R602AD_476460_MODE5_FIELD12, 1);
-        assert!(!found);
-        assert_eq!(last, 10);
-        assert_eq!(f12, 1);
+        assert!(found);
+        assert_eq!(last, 0);
+        assert_eq!(f12, 2);
         let (found2, last2, f12_2) =
             r602ad_476460_mode5_scan(&R602AD_476460_MODE5_IDS, &R602AD_476460_MODE5_FIELD12, 2);
         assert!(found2);
         assert_eq!(last2, 1);
         assert_eq!(f12_2, 3);
+        let (found3, last3, f12_3) =
+            r602ad_476460_mode5_scan(&R602AD_476460_MODE5_IDS, &R602AD_476460_MODE5_FIELD12, 13);
+        assert!(!found3);
+        assert_eq!(last3, 10);
+        assert_eq!(f12_3, 1);
         assert_eq!(r602ad_476460_result(0, 0, 0, 1), 0);
+        assert_eq!(r602ad_476460_result(0, 0, 0, 2), 0);
         assert_eq!(r602ad_476460_result(1, -1, 0, 1), 0);
         assert_eq!(r602ad_476460_result(1, 12, 0, 1), 12);
         assert_eq!(r602ad_476460_result(0, 0, 5, 3), 0);
         assert_eq!(r602ad_476460_result(0, 0, 5, 10), 5);
+    }
+
+    /// Round 650: observed-state oracle for `sub_476460`
+    /// (`build/recon/round650/oracle_476460.py`).  The dumped 0x476460 bytes
+    /// run on each dump's own memory; only fseek (453790) / fread (548010)
+    /// are recording stubs that serve each dump's in-memory TierDef/Tiers
+    /// tables and return 0 (short read) when the record index is beyond the
+    /// table.  All seven dumps produce the same event trace and the same
+    /// intermediate v3 record and final EAX.
+    #[test]
+    fn r650_476460_dump_code_oracle_closes_first_tierdef_hit() {
+        assert_eq!(R602AD_476460_MODE5_IDS[0], 1);
+        assert_eq!(R602AD_476460_MODE5_FIELD12[0], 2);
+        assert_eq!(R602AD_476460_RECORD_SIZES[5], 0x6C);
+        assert_eq!(R602AD_476460_RECORD_SIZES[3], 0x22B0);
+        assert_eq!(R602AD_476460_FIELD_COUNTS[5], 1);
+        assert_eq!(R602AD_476460_FIELD_COUNTS[3], 2);
+        // 11 records x 108 B = 0x4A4 over the 0x4A4+0x438 file position:
+        // remaining 0x438 = 10 records => exactly one record was consumed.
+        let consumed =
+            (R602AD_476460_MODE5_IDS.len() * 108 - R602AD_476460_MODE5_REMAINING[0] as usize) / 108;
+        assert_eq!(consumed, R602AD_650_476460_MODE5_CONSUMED);
+        assert_eq!(consumed, 1);
+        for i in 0..7 {
+            assert_eq!(R602AD_476460_MODE5_REMAINING[i], 0x438);
+            assert_eq!(R602AD_476460_MODE3_REMAINING[i], 0);
+        }
+        assert_eq!(R602AD_476460_MODE3_HEAD, [7, 1, 0x22B0]);
+
+        // first lookup: selector 5, fseek index v10=1, size 0x6C; the hit is
+        // ids[0] = {d0 1, d12 2, d13 1} => 451120 returns 1.
+        let (hit, idx, f12) = r602ad_476460_mode5_scan(
+            &R602AD_476460_MODE5_IDS,
+            &R602AD_476460_MODE5_FIELD12,
+            R602AD_650_476460_MODE5_MATCH_ID,
+        );
+        assert!(hit);
+        assert_eq!(idx, R602AD_650_476460_MODE5_MATCH_INDEX);
+        assert_eq!(f12, R602AD_650_476460_MODE5_MATCH_FIELD12);
+        assert_eq!(R602AD_476460_MODE5_FIELD12[idx], f12);
+        assert_eq!(
+            R602AD_476460_MODE5_IDS[idx],
+            R602AD_650_476460_MODE5_MATCH_ID
+        );
+        assert_eq!(
+            R602AD_650_476460_MODE5_READ_SIZE,
+            R602AD_476460_RECORD_SIZES[5]
+        );
+        assert_eq!(R602AD_650_476460_MODE5_MATCH_FIELD13, 1);
+
+        // second lookup: selector 3, fseek index 1 on a 1-record Tiers table
+        // (0x22B0 B) => fread short read 0 => v4 = 0.
+        assert_eq!(R602AD_650_476460_MODE3_FIRST_INDEX, 1);
+        assert_eq!(
+            R602AD_650_476460_MODE3_READ_SIZE,
+            R602AD_476460_RECORD_SIZES[3]
+        );
+        // NREC[3] = 1, so fseek index 1 is beyond the last Tiers record.
+        assert_eq!(R602AD_650_476460_MODE3_FIRST_INDEX, 1);
+        // filter 2, absent at 0, hits ids[1] (field12 3): the scan really
+        // walks the record array from ids[0].
+        let (hit2, idx2, f12_2) =
+            r602ad_476460_mode5_scan(&R602AD_476460_MODE5_IDS, &R602AD_476460_MODE5_FIELD12, 2);
+        assert!(hit2);
+        assert_eq!(idx2, 1);
+        assert_eq!(f12_2, 3);
+        // EOF case: absent filter => last record read stays in v3 (id 11, f12 1)
+        let (hit3, idx3, f12_3) =
+            r602ad_476460_mode5_scan(&R602AD_476460_MODE5_IDS, &R602AD_476460_MODE5_FIELD12, 13);
+        assert!(!hit3);
+        assert_eq!(idx3, 10);
+        assert_eq!(f12_3, 1);
+
+        // tail: v4==0 => v5 = dword_68AB04 = 0; v3[12]-1 = 1 < 0 is false, so
+        // the clear-store path (0x4764C6) is not taken and EAX = 0.
+        assert_eq!(
+            r602ad_476460_result(0, 0, 0, R602AD_650_476460_MODE5_MATCH_FIELD12 as i32),
+            R602AD_650_476460_RESULT
+        );
+        assert_eq!(R602AD_650_476460_68AB04_AFTER, 0);
+        assert!(!((R602AD_650_476460_MODE5_MATCH_FIELD12 - 1) < R602AD_650_476460_68AB04_AFTER));
     }
 
     #[test]

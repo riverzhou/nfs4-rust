@@ -113,6 +113,16 @@ fn retail_depth_enabled() -> bool {
     })
 }
 
+/// Whether the retail depth remap (`sub_456C00`/`sub_4584F0`) is active.
+///
+/// `Rvx::from_clip` applies it at transform time, but retail also re-applies
+/// it after clipping (`sub_4584F0` ends each clipped vertex with
+/// `z = 0.2f + 0.8f * (1 - rhw)`), so the scene clipper must know whether the
+/// default law or the `NFS4_RETAIL_DEPTH=0` NDC-z opt-out is in force.
+pub fn retail_depth_remap_enabled() -> bool {
+    retail_depth_enabled()
+}
+
 pub const fn d3dcolor(a: u8, r: u8, g: u8, b: u8) -> u32 {
     ((a as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | b as u32
 }

@@ -247,14 +247,24 @@ fn from_rvx(r: &Rvx, width: f32, height: f32) -> ClipVertex {
     }
 }
 
-fn to_rvx(v: &ClipVertex, width: f32, height: f32) -> Rvx {
+fn to_rvx(v: &ClipVertex, width: f32, height: f32, retail_depth: bool) -> Rvx {
     let w = v.c[3];
     let inv = 1.0 / w;
     let ndc = [v.c[0] * inv, v.c[1] * inv, v.c[2] * inv];
+    // Retail sub_4584F0 applies the depth remap *after* clipping, on the final
+    // rhw: `z = 0.2f + 0.8f * (1 - rhw)` (same two-step f32 order as
+    // `sub_456C00`/`sub_511120`).  The engine already remapped z in
+    // `Rvx::from_clip`, so feeding that z through the clip round-trip made
+    // clipped vertices diverge from the memorised oracle at the last ULP.
+    let z = if retail_depth {
+        nfs4_gfx::thrash::retail_depth_from_rhw(inv)
+    } else {
+        ndc[2]
+    };
     Rvx::new(
         (ndc[0] * 0.5 + 0.5) * width,
         (0.5 + ndc[1] * 0.5) * height,
-        ndc[2],
+        z,
         inv,
         v.color,
         v.u,
@@ -320,6 +330,7 @@ fn clip_rvx_triangle_impl(
     width: f32,
     height: f32,
     reverse_start: bool,
+    retail_depth: bool,
 ) -> Vec<Rvx> {
     let mut poly: Vec<ClipVertex> = vec![
         from_rvx(a, width, height),
@@ -367,7 +378,9 @@ fn clip_rvx_triangle_impl(
             return Vec::new();
         }
     }
-    poly.iter().map(|v| to_rvx(v, width, height)).collect()
+    poly.iter()
+        .map(|v| to_rvx(v, width, height, retail_depth))
+        .collect()
 }
 
 /// Debug-only alternative matching the per-plane reverse-start edge traversal
@@ -381,11 +394,19 @@ pub fn clip_rvx_triangle_retail_order(
     width: f32,
     height: f32,
 ) -> Vec<Rvx> {
-    clip_rvx_triangle_impl(a, b, c, width, height, true)
+    clip_rvx_triangle_impl(
+        a,
+        b,
+        c,
+        width,
+        height,
+        true,
+        nfs4_gfx::thrash::retail_depth_remap_enabled(),
+    )
 }
 
 pub fn clip_rvx_triangle(a: &Rvx, b: &Rvx, c: &Rvx, width: f32, height: f32) -> Vec<Rvx> {
-    clip_rvx_triangle_impl(a, b, c, width, height, false)
+    clip_rvx_triangle_impl(a, b, c, width, height, false, false)
 }
 
 /// Retail sub_4584F0 fan order for an already ordered convex clip polygon:
@@ -1192,6 +1213,27 @@ mod cpu_clip_tests {
             .map(|t| [quad[t[0]], quad[t[1]], quad[t[2]]])
             .collect();
         assert_eq!(got_quad, vec![["S", "Q", "R"], ["S", "P1", "Q"]]);
+    }
+
+    #[test]
+    fn retail_order_clip_reapplies_depth_law_after_clipping() {
+        // sub_4584F0 ends every clipped vertex with z = 0.2f + 0.8f*(1 - rhw)
+        // on the final rhw; it does not interpolate the pre-remap z through
+        // the clip round-trip (that loses the last ULP).
+        let (w, h) = (3840.0, 2160.0);
+        let a = rvx(Vec4::new(-3.0, 0.0, 0.8, 2.0), w, h);
+        let b = rvx(Vec4::new(0.5, 1.0, 1.0, 2.0), w, h);
+        let c = rvx(Vec4::new(1.0, 0.2, 0.5, 2.0), w, h);
+        let out = clip_rvx_triangle_retail_order(&a, &b, &c, w, h);
+        assert!(out.len() >= 3);
+        for v in &out {
+            assert_eq!(
+                v.z.to_bits(),
+                crate::projection::retail_depth_from_rhw(v.rhw).to_bits(),
+                "z must follow the post-clip retail law for rhw {}",
+                v.rhw
+            );
+        }
     }
 
     #[test]

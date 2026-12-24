@@ -17,7 +17,7 @@
 //! | `sub_492430` | verified | returns `*(dword_72939C + 0x14)` when non-null else 0. Dumps: `dword_72939C=0x68c870` (five RDC dumps, pause) -> `0x5973c8` = ASCII `pause`; dialog594 -> `0x68c8d0` -> `0x7166f6` = ASCII `main`. |
 //! | `sub_526460` | verified | frame pump: `sub_54A790` (timer callbacks), `sub_526020` (all 9 state globals zero in every dump -> immediate return), `sub_41FF30` (dword_5CEA70=2, dword_5AEBF8=1, dword_5CEA80=1 in six dumps -> poll then low reset). Deadlines and due callbacks reproduce all seven dumps. |
 //! | `sub_55989D` | verified | `xor eax,eax; call sub_546BB4` (noreturn fatal exit). `off_5C3A28`/`off_5C3A2C` both point at `0x546bb0` (single `ret`), `dword_9EED30=0` in all dumps, `off_5C5FDC=0`, `off_5C5F94=0`, `off_5C5F88=0x560b04`. |
-//! | `sub_588CE0` | partial | 912-byte audio synthesis frame: 4x(6-bit/5-bit) band gains from `flt_5C8FB4[64]`/`flt_5C8FF4[32]` scaled by `0.25`, 4x108-sample mix with step `1/15` and alternate half gain `0.5`, then 4 calls to `sub_588438`. Tables, masks (`0x1,0x3,...0xff`), constants and the gain/mix identities are dump-verified; no live decoder state (`a1`) exists in the seven dumps, so the full frame path stays partial. |
+//! | `sub_588CE0` | partial | 912-byte audio synthesis frame: 4x(6-bit/5-bit) band gains from `flt_5C8FB4[64]`/`flt_5C8FF4[32]` scaled by `0.25`, 4x108-sample mix with step `1/15` and alternate half gain `0.5`, then 4 calls to `sub_588438`. Tables, masks (`0x1,0x3,...0xff`), constants and the gain/mix identities are dump-verified; no live decoder state (`a1`) exists in the seven dumps, so the full frame path stays partial. Round649: dump-read `sub_5861F0` init returns state size 0xD54 and installs sampler `sub_586060` (active variant, `5C3958=1`); rescan of 13,937 shape candidates finds no gain-table state, no sampler pointer in data, no caller return address in any TEB stack. |
 //! | `sub_510620` | verified | VIV directory loader: `fseek(12)`, read one u32, bswap -> allocation/read size `size+16`, then bswap header words 0, 2, 3 (word 1 untouched). In-memory `BIGF` headers in the dumps (pairfinal `0x8d24bf8`: raw `[0x46474942,0xfc644d00,0x1c000000,0x14020000]` -> `[0x42494746,0xfc644d00,0x1c,0x214]`, 28 entries ending at +0x214) reproduce the directory transform. |
 //!
 //! Python re-reader: `build/recon/agent_round598/batch_f/verify_dump_align598_f.py`.
@@ -51,6 +51,45 @@ pub const R598_588CE0_OUTPUT_FLOATS: usize = 432;
 pub const R598_588CE0_COPIED_FLOATS: usize = 324;
 pub const R598_588CE0_BAND_BASE: i32 = 216;
 pub const R598_588CE0_BAND_STRIDE: i32 = 108;
+/// Round 649: the 324-dword copy is `a1[2100..3396] -> a1[372..1668]`
+/// (disassembly 0x00588e9a..0x00588eb3: first read at `eax+0x830` with
+/// `eax = a1+4`, first write at `eax+0x170`; 0x510/4 = 324 iterations).
+pub const R598_588CE0_COPY_SRC_OFF: usize = 2100;
+pub const R598_588CE0_COPY_DST_OFF: usize = 372;
+
+/// Round 649: live codec dispatch state read from the seven dumps.
+///
+/// `sub_57C560` branches on `dword_5C3958`; all seven dumps have 1, so the
+/// first callback set (`9F03C4/CC/D0 = sub_586010/sub_5861F0/sub_5863F0`)
+/// is the active one.  That init returns 3412 bytes (`0xD54`) and installs
+/// `sub_586060` as the sampler callback; `sub_586060` is the caller that
+/// reaches `sub_588CE0(state, 1)`.
+pub const R598_CODEC_VARIANT_SWITCH: [u32; 7] = [1; 7];
+pub const R598_CODEC_CALLBACKS: [u32; 3] = [0x00586010, 0x005861F0, 0x005863F0];
+pub const R598_588CE0_INIT: u32 = 0x005861F0;
+pub const R598_588CE0_SAMPLER: u32 = 0x00586060;
+pub const R598_588CE0_SAMPLER_FLAG: i32 = 1;
+pub const R598_588CE0_STATE_BYTES: u32 = 0xD54; // 3412
+pub const R598_588CE0_STATE_A849_OFF: usize = 0xD44; // 3396
+pub const R598_588CE0_STATE_A850_OFF: usize = 0xD48; // 3400
+pub const R598_588CE0_STATE_A851_OFF: usize = 0xD4C; // 3404
+pub const R598_588CE0_STATE_A852_OFF: usize = 0xD50; // 3408
+/// The sampler reads a u16 at +3412 (`0xD54`), 2 bytes past the `0xD54`
+/// size the init callback returns; the caller's allocation must round up.
+pub const R598_588CE0_STATE_U16_OFF: usize = 0xD54;
+pub const R598_588CE0_INIT_A849: u32 = 1;
+/// Direct `call 0x588CE0` return addresses in its six callers.
+pub const R598_588CE0_CALLER_RETS: [u32; 6] = [
+    0x00585F8C, 0x005861DF, 0x005863D8, 0x0058651C, 0x005867A1, 0x005869CB,
+];
+pub const R598_588CE0_TEB_HITS: u32 = 0;
+pub const R598_588CE0_TEB_STACK_BYTES: u32 = 19_513_344;
+/// Per-dump state-shape candidates after the structural filter
+/// (`+8<=32`, `+12<=1`, `17<=+16<=32`, `+3400 in 1..=1<<20`,
+/// `+3404<=+3400`, `+3408<=432`): none has a 64-float gain table in
+/// [8,150] with a near-zero +276..+372 tail, i.e. no live decoder state.
+pub const R598_588CE0_STATE_CANDIDATES: [u32; 7] = [3226, 1679, 1774, 1808, 1918, 1835, 1697];
+pub const R598_588CE0_GAIN_TABLE_CANDIDATES: [u32; 7] = [0; 7];
 
 const fn r598_f32(bits: u32) -> f32 {
     f32::from_bits(bits)
@@ -1024,6 +1063,44 @@ mod tests {
         assert_eq!(r598_588ce0_band_offset(1, 10), 314);
         assert_eq!(R598_588CE0_OUTPUT_FLOATS, 4 * 108);
         assert_eq!(R598_588CE0_COPIED_FLOATS, 324);
+    }
+
+    #[test]
+    fn r649_a4_588ce0_codec_dispatch_and_no_live_decoder_state_in_seven_dumps() {
+        // Round 649: the active codec set is resolved from the seven dumps.
+        assert_eq!(R598_CODEC_VARIANT_SWITCH, [1; 7]);
+        assert_eq!(R598_CODEC_CALLBACKS, [0x00586010, 0x005861F0, 0x005863F0]);
+        assert_eq!(R598_CODEC_CALLBACKS[1], R598_588CE0_INIT);
+        assert_eq!(R598_588CE0_SAMPLER, 0x00586060);
+        assert_eq!(R598_588CE0_SAMPLER_FLAG, 1);
+        // sub_5861F0 returns 0xD54 and writes a1[849]=1 at +0xD44 with
+        // a1[850..852]=0 at +0xD48/+0xD4C/+0xD50.
+        assert_eq!(R598_588CE0_STATE_BYTES, 3412);
+        assert_eq!(R598_588CE0_STATE_BYTES, 0xD54);
+        assert_eq!(R598_588CE0_STATE_A849_OFF, 4 * 849);
+        assert_eq!(R598_588CE0_STATE_A850_OFF, 4 * 850);
+        assert_eq!(R598_588CE0_STATE_A851_OFF, 4 * 851);
+        assert_eq!(R598_588CE0_STATE_A852_OFF, 4 * 852);
+        assert_eq!(R598_588CE0_STATE_A852_OFF + 4, R598_588CE0_STATE_BYTES);
+        assert_eq!(R598_588CE0_STATE_U16_OFF, R598_588CE0_STATE_BYTES);
+        assert_eq!(R598_588CE0_INIT_A849, 1);
+        // The 324-dword copy reads a1+2100 (not 2096) and writes a1+372.
+        assert_eq!(R598_588CE0_COPY_SRC_OFF, 2100);
+        assert_eq!(R598_588CE0_COPY_DST_OFF, 372);
+        assert_eq!(
+            R598_588CE0_COPY_SRC_OFF + 4 * R598_588CE0_COPIED_FLOATS,
+            3396
+        );
+        // Scan result: 13,937 structural candidates over the seven dumps,
+        // none with a real 64-float gain table -> no live decoder state.
+        assert_eq!(R598_588CE0_STATE_CANDIDATES.iter().sum::<u32>(), 13_937);
+        assert_eq!(R598_588CE0_GAIN_TABLE_CANDIDATES, [0; 7]);
+        assert_eq!(
+            R598_588CE0_CALLER_RETS,
+            [0x00585F8C, 0x005861DF, 0x005863D8, 0x0058651C, 0x005867A1, 0x005869CB]
+        );
+        assert_eq!(R598_588CE0_TEB_HITS, 0);
+        assert_eq!(R598_588CE0_TEB_STACK_BYTES, 19_513_344);
     }
 
     #[test]

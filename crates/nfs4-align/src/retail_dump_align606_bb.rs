@@ -11,7 +11,7 @@
 //! | 0x004A4E40 | `sub_4A4E40` | live 0x661AC8 racers: racer+0x218->+0x68 = slot 0..7; Unicorn oracle writes (0,0) and returns a3 for 48/48 (verified) |
 //! | 0x004757B0 | `sub_4757B0` | 23 cached car records (names BMW5..KNOC), all +0x324/+0x328/+0x370 zero -> 20-byte car.FEC header |
 //! | 0x00585E98 | `sub_585E98` | 17-bit masks 0x1FFFF: 0x8000..0xFFFF -> 0x7FFF, 0x10000..0x17FFF -> 0x8000, oracle boundary sweep |
-//! | 0x00420E40 | `sub_420E40` | MCI string "status cdaudio number of tracks", WINMM mciSendStringA IAT 0x58F6A8, atoi > 1 |
+//! | 0x00420E40 | `sub_420E40` | MCI string "status cdaudio number of tracks", WINMM mciSendStringA IAT 0x58F6A8, atoi > 1; Round649: all CD globals 0 in 7/7 dumps, `7C3CE4` gate closed, no caller frame on any TEB stack -> stays partial |
 //! | 0x0047DB80 | `sub_47DB80` | two text-draw calls: (x,y) black shadow 0xFF000000, then (x+1,y+1) in caller colour; strings from 0x594A3E |
 //! | 0x00492560 | `sub_492560` | 19-dword ring shift 0x7293A4 -> 0x7293A0; dialog state 0x7293A0[0]=0x68C870 -> 0x72939C=0x68C870 |
 //! | 0x0052C760 | `sub_52C760` | circular range membership (a1<=a2 linear; a1>a2 wrapped), 64 dump-derived triples match oracle |
@@ -508,6 +508,40 @@ pub const R606BB_420E40_RET_ROWS: [(&str, u8); 13] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Round 649 (a4): the CD-audio subsystem stays gated off in all seven dumps.
+// The callers (`sub_4209D0`, `sub_420E90`, `sub_421130`) enter 0x420E40 only
+// with `dword_7C3CE4 == 1`; 0x420E90 sets that flag only after the CD-audio
+// menu item was selected and `sub_4819F0() == 0`.  No snapshot got there: all
+// of the CD bookkeeping globals still hold their BSS zero.
+// ---------------------------------------------------------------------------
+pub const R606BB_420E40_CD_ENABLED_SEVEN: [u32; 7] = [0; 7];
+pub const R606BB_420E40_CD_MIRROR_SEVEN: [u32; 7] = [0; 7];
+pub const R606BB_420E40_CD_STATE70_SEVEN: [u32; 7] = [2, 2, 2, 2, 2, 1, 2];
+/// `7C3CE4`, `689E14`, `5CEA4C`, `5CEA50`, `5CEA5C`, `5CEA64`, `5CEA78` are
+/// all zero in every dump (track-count globals would be non-zero after
+/// `sub_420900` ran on a real MCI answer).
+pub const R606BB_420E40_CD_ZERO_GLOBALS: [(&str, u32); 7] = [
+    ("7C3CE4", 0),
+    ("689E14", 0),
+    ("5CEA4C", 0),
+    ("5CEA50", 0),
+    ("5CEA5C", 0),
+    ("5CEA64", 0),
+    ("5CEA78", 0),
+];
+pub const R606BB_420E40_CD_TRACKLIST_ZERO: [u32; 8] = [0; 8];
+/// Readiness loop of `sub_420840` (called at the top of 0x420E40):
+/// `mciSendStringA(0x5920EE)` must return the ASCII "true" at 0x592103.
+pub const R606BB_420840_CMD_EA: u32 = 0x005920EE;
+pub const R606BB_420840_OK_EA: u32 = 0x00592103;
+pub const R606BB_420840_CMD: &str = "status cdaudio ready";
+pub const R606BB_420840_OK: &str = "true";
+/// The four direct `call 0x420E40` return addresses inside its three callers.
+pub const R606BB_420E40_CALLER_RETS: [u32; 4] = [0x00420A0C, 0x00420F39, 0x00421296, 0x00421365];
+pub const R606BB_420E40_TEB_HITS: u32 = 0;
+pub const R606BB_420E40_TEB_STACK_BYTES: u32 = 19_513_344;
+
+// ---------------------------------------------------------------------------
 // sub_47DB80 @ 0x0047DB80 -- HUD text shadow: two sub_49F990 draws
 //   (EAX=text, EDX=x, EBX=y, ECX=mode, [esp+4]=colour, ESI returned)
 //   draw(text,x,0,y,mode,0xFF000000); draw(text,x+1,0,y+1,mode,colour);
@@ -962,6 +996,35 @@ mod tests {
         assert!(!r606bb_420e40_wants_audio(0));
         assert_eq!(r606bb_420e40_atoi(b"255"), 255);
         assert_eq!(r606bb_420e40_atoi(b"-3"), -3);
+    }
+
+    #[test]
+    fn r649_a4_420e40_cd_subsystem_gated_off_in_seven_dumps() {
+        // Round 649: all CD-audio state stays at the BSS zero in all seven
+        // dumps.  0x420E40 is reachable only through the `7C3CE4 == 1` gate.
+        assert_eq!(R606BB_420E40_CD_ENABLED_SEVEN, [0; 7]);
+        assert_eq!(R606BB_420E40_CD_MIRROR_SEVEN, [0; 7]);
+        assert_eq!(R606BB_420E40_CD_STATE70_SEVEN, [2, 2, 2, 2, 2, 1, 2]);
+        for &(name, value) in R606BB_420E40_CD_ZERO_GLOBALS.iter() {
+            assert_eq!(value, 0, "{} must be zero in all dumps", name);
+        }
+        assert_eq!(R606BB_420E40_CD_TRACKLIST_ZERO, [0; 8]);
+        // The readiness loop of sub_420840 compares its 128-byte buffer
+        // against "true" after the "status cdaudio ready" query.
+        assert_eq!(R606BB_420840_CMD.len(), 20);
+        assert_eq!(R606BB_420840_CMD.as_bytes(), b"status cdaudio ready");
+        assert_eq!(R606BB_420840_OK, "true");
+        assert_eq!(R606BB_420840_OK.len(), 4);
+        assert_eq!(R606BB_420840_CMD_EA, 0x5920EE);
+        assert_eq!(R606BB_420840_OK_EA, 0x592103);
+        // Four call sites in the three callers, none of their return
+        // addresses is live in any TEB stack (19,513,344 bytes scanned).
+        assert_eq!(
+            R606BB_420E40_CALLER_RETS,
+            [0x420A0C, 0x420F39, 0x421296, 0x421365]
+        );
+        assert_eq!(R606BB_420E40_TEB_HITS, 0);
+        assert_eq!(R606BB_420E40_TEB_STACK_BYTES, 19_513_344);
     }
 
     #[test]

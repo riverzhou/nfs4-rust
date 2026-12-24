@@ -1043,9 +1043,9 @@ pub fn sub_4d6080_bar_color(percent: i32) -> i32 {
 }
 
 /// Inner step of `sub_4D8050` (`0x004D8050`): clip flags of one projected point.
-/// The full body is the 6972 B G11 Hot Pursuit quad/HUD emitter; only its
-/// per-corner clip rule is modeled here, so the ledger row stays `partial` with
-/// no full-function rust_impl.
+/// Round 651 adds the full-body model of this 6972 B G11 Hot Pursuit quad/HUD
+/// emitter below (`sub_4d8050_full_body_run`), driven by the 7-dump Unicorn
+/// observed-state oracle (`docs/data/round651_b0_probe.json`).
 ///
 /// Round 650: the disassembly (`0x4D8223..0x4D8290`) shows that all three
 /// tests are **signed integer comparisons on the raw float bit patterns**, not
@@ -1181,6 +1181,261 @@ pub fn sub_4e41b0_clip_flags(
         flags |= 2;
     }
     flags
+}
+
+// ---------------------------------------------------------------------------
+// Round 651: sub_4D8050 full-body model from the dump-code oracle
+// ---------------------------------------------------------------------------
+
+/// Round 651: 7/7 dump bytes of `0x004D8050` (6972 B, same sha256/FNV64 in
+/// pairfinal, gstatecheck, gstatecheck2, inputlive, inputlive2, dialog, pause).
+pub const R651_4D8050_CODE_LEN: usize = 6972;
+pub const R651_4D8050_CODE_SHA256: &str =
+    "4c0db36541c30e8b3cd888056864e0a2889724510012017af8d006c326206413";
+pub const R651_4D8050_CODE_FNV64: u64 = 0x8fcf_a501_aa40_d9c3;
+/// Round 651: the dump constants of the `sub_4D8050` projection/alpha
+/// arithmetic (identical in all seven dumps): `0x599B2B`=300.0,
+/// `0x599B33`=255.0, `0x599B3B`=f64(1/300), `0x599B4B`=0.5,
+/// `0x599B1F`=0.0015625f32, `0x599B1B`=22.0f32, `0x599B23`=20.0f32,
+/// `0x599B43`=2.0f32.
+pub const R651_4D8050_C300: f64 = 300.0;
+pub const R651_4D8050_C255: f64 = 255.0;
+pub const R651_4D8050_INV300: f64 = f64::from_bits(0x3f6b_4e81_b4e8_1b4e);
+pub const R651_4D8050_C05: f32 = 0.5;
+pub const R651_4D8050_C160_BITS: u32 = 0x3acc_cccd;
+/// `0x4D81CE`: `test edx,0x7FFFFFFF; jne` on the projected z -> the literal
+/// `0x37800080` (1.5259021893143654e-05f32) replaces both +0.0 and -0.0.
+pub const R651_4D8050_Z_REPLACEMENT_BITS: u32 = 0x3780_0080;
+/// Round 651: the 7 dumps x 8 anchor scenarios behind the oracle test.
+pub const R651_4D8050_ORACLE_DUMPS: usize = 7;
+pub const R651_4D8050_ORACLE_SCENARIOS: usize = 8;
+pub const R651_4D8050_ORACLE_RUNS: usize = 56;
+/// Scenarios producing 10 / 6 / 0 `sub_454E60` calls.
+pub const R651_4D8050_ORACLE_QUADS_10: usize = 37;
+pub const R651_4D8050_ORACLE_QUADS_6: usize = 12;
+pub const R651_4D8050_ORACLE_QUADS_0: usize = 7;
+/// Number of `R6514D8050Event::Quad` events over all 56 oracle runs
+/// (37*10 + 12*6).
+pub const R651_4D8050_ORACLE_QUAD_EVENTS: usize = 442;
+/// Clip-flag byte values observed on oracle vertices.
+pub const R651_4D8050_ORACLE_FLAGS: [u32; 8] = [0, 2, 4, 5, 8, 9, 10, 16];
+
+/// Round 651: the dump state `sub_4D8050` reads (aside from the injected
+/// widget-table entry).  `view_bits` is `0x828FE8 + 0x38` = `v68[14..27]`:
+/// translation (x,y,z) then the 3x3 matrix in the binary's stored order.
+/// `limit_bits` are the raw dwords used by the signed-bit clip tests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct R6514D8050View {
+    pub view_bits: [u32; 13],
+    /// `0x5B0950`, `0x5B0954`, `0x680F98`, `0x680F9C` (kx, ky, xoff, yoff).
+    pub proj_bits: [u32; 4],
+    /// `0x680F78..0x680F94` (clip: indices 0,1,2,3,7).
+    pub limit_bits: [u32; 8],
+    /// `a3` = `0x853A08`, the current clip width (3840 or 640 in the dumps).
+    pub clip_width: i32,
+    /// `sub_43C660(v8) + 8` = local racer position (`v56`).
+    pub target_bits: [u32; 3],
+    /// dwords `0x5BC00C`, `0x5BC02C`, `0x5BC04C`, `0x5BC06C` before the call
+    /// (the first six quads carry them; dump value 0x8F00FF00 in all 7).
+    pub carry_colors: [u32; 4],
+    /// `(0x853B5C & 0x10) != 0`: with `v69 >= 200` the extra 4 quads are
+    /// skipped (`0x4D9176 cmp [ebp-0x1c],200; jl; test byte [0x853B5C],0x10`).
+    pub color_gate: bool,
+}
+
+/// Round 651: events of `sub_4D8050` recorded at its three call boundaries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum R6514D8050Event {
+    /// `sub_469170(eax, edx)` — THRASH state cache (always `(1, 0)` here).
+    State(u32, u32),
+    /// `sub_51A360(eax = clip record pointer)` — 0x853A10 first, 0x853A90 last.
+    Clip(u32),
+    /// `sub_454E60` call with the four 32-byte vertex records in memory order
+    /// (x, y, z, w, color, clip-flags byte, 0, 0).  The call passes EAX /
+    /// EDX / EBX / ECX = 0x5BBFFC / 0x5BC01C / 0x5BC03C / 0x5BC05C.
+    Quad([[u32; 8]; 4]),
+}
+
+/// Round 651: full-body model of `sub_4D8050` (`0x004D8050`), bit-for-bit
+/// against the 7-dump dump-code oracle in `docs/data/round651_b0_probe.json`.
+///
+/// The model covers the entire 6972 B body: distance/alpha arithmetic, the
+/// single projection, six "ring" quads made from `v72`/`v73` (a3 * 22/20 *
+/// 0.0015625), the conditional color and the four "edge" quads from `v70`/
+/// `v71` = (300-d)/300*v73 or +a3*2*0.0015625, plus per-vertex clip flags.
+/// It assumes the retail x87 control word 0x027F (53-bit PC, round-nearest)
+/// established in Round 413/414; 0x546C28 (`__CHP`) truncates for FRNDINT.
+/// The first six quads keep the pre-existing color dwords; the four extra
+/// quads get `0xFF000000 | (v69<<16) | ((255-v69)<<8) | (255-v69)`.
+pub fn sub_4d8050_full_body_run(
+    view: &R6514D8050View,
+    anchor_bits: [u32; 3],
+) -> Vec<R6514D8050Event> {
+    let mut m = [0.0f64; 13];
+    for (i, slot) in m.iter_mut().enumerate() {
+        *slot = f32::from_bits(view.view_bits[i]) as f64;
+    }
+    let kx = f32::from_bits(view.proj_bits[0]) as f64;
+    let ky = f32::from_bits(view.proj_bits[1]) as f64;
+    let ox = f32::from_bits(view.proj_bits[2]) as f64;
+    let oy = f32::from_bits(view.proj_bits[3]) as f64;
+    let anchor = [
+        f32::from_bits(anchor_bits[0]),
+        f32::from_bits(anchor_bits[1]),
+        f32::from_bits(anchor_bits[2]),
+    ];
+    let target = [
+        f32::from_bits(view.target_bits[0]),
+        f32::from_bits(view.target_bits[1]),
+        f32::from_bits(view.target_bits[2]),
+    ];
+    // 0x4D80E0/0x4D80E6: sub_4E9830(&v64[2], &v56) (verified in Round 594).
+    let d = crate::retail_dump_align594_d::r594_4e9830(anchor, target);
+    // 0x4D8139 fld/fcompp/fnstsw/sahf/ja: `d > 300.0` returns immediately
+    // (no 469170, no 51A360, no 454E60); unordered does not jump.
+    if d > R651_4D8050_C300 as f32 {
+        return Vec::new();
+    }
+    let c160 = f32::from_bits(R651_4D8050_C160_BITS) as f64;
+    let a3 = view.clip_width as f64;
+    let v72 = (a3 * 22.0 * c160) as f32;
+    let v73 = (a3 * 20.0 * c160) as f32;
+    // 0x4D8109 __CHP: with the CW it installs (rounding mode 11 = truncate),
+    // FRNDINT floors the non-negative (300-d)*255*(1/300).
+    let v69 =
+        ((R651_4D8050_C300 - d as f64) * R651_4D8050_C255 * R651_4D8050_INV300).floor() as i32;
+    let v70 = ((R651_4D8050_C300 - d as f64) * R651_4D8050_INV300 * v73 as f64) as f32;
+    let v71 = (a3 * 2.0 * c160 + v70 as f64) as f32;
+
+    let a0 = anchor[0] as f64;
+    let a1 = anchor[1] as f64;
+    let a2 = anchor[2] as f64;
+    // x87 order (0x4D8153..0x4D819C): (p0+p3)+p6, (p1+p4)+p7, (p2+p5)+p8,
+    // each stored as f32; the translation is added afterwards (f32).
+    let v57 = ((a0 * m[3] + a1 * m[6]) + a2 * m[9]) as f32;
+    let v58 = ((a0 * m[4] + a1 * m[7]) + a2 * m[10]) as f32;
+    let v59 = ((a0 * m[5] + a1 * m[8]) + a2 * m[11]) as f32;
+    let x = (m[0] + v57 as f64) as f32;
+    let y = (m[1] + v58 as f64) as f32;
+    let mut z = (m[2] + v59 as f64) as f32;
+    if z.to_bits() & 0x7fff_ffff == 0 {
+        z = f32::from_bits(R651_4D8050_Z_REPLACEMENT_BITS);
+    }
+    // 0x4D81D5 fld1; fdiv; fstp f32 — then kx*inv*x + 1920 (0x4D81EC..).
+    let inv = (1.0f64 / z as f64) as f32;
+    let cx = (kx * inv as f64 * x as f64 + ox) as f32;
+    let cy = (ky * inv as f64 * y as f64 + oy) as f32;
+
+    let depth = view.limit_bits[7] as i32;
+    let min_x = view.limit_bits[0] as i32;
+    let max_x = view.limit_bits[1] as i32;
+    let min_y = view.limit_bits[2] as i32;
+    let max_y = view.limit_bits[3] as i32;
+    let vertex = |xx: f32, yy: f32, color: u32| -> [u32; 8] {
+        [
+            xx.to_bits(),
+            yy.to_bits(),
+            z.to_bits(),
+            inv.to_bits(),
+            color,
+            sub_4d8050_clip_flags(xx, yy, inv, depth, min_x, max_x, min_y, max_y),
+            0,
+            0,
+        ]
+    };
+
+    let mut events = Vec::new();
+    events.push(R6514D8050Event::State(1, 0));
+    events.push(R6514D8050Event::Clip(0x853A_10));
+    let hx = v72;
+    let hy = v73;
+    let l = R651_4D8050_C05;
+    let base: [[(f32, f32); 4]; 6] = [
+        [
+            (cx - hx, cy - hy),
+            (cx - hx * l, cy - hy),
+            (cx - l * hx, cy - hx),
+            (cx - hx, cy - hx),
+        ],
+        [
+            (cx + l * hx, cy - hy),
+            (cx + hx, cy - hy),
+            (cx + hx, cy - hx),
+            (cx + l * hx, cy - hx),
+        ],
+        [
+            (cx + hy, cy - hy),
+            (cx + hx, cy - hy),
+            (cx + hx, cy + hy),
+            (cx + hy, cy + hy),
+        ],
+        [
+            (cx - l * hx, cy + hy),
+            (cx - l * hx, cy + hx),
+            (cx - hx, cy + hx),
+            (cx - hx, cy + hy),
+        ],
+        [
+            (cx + hx, cy + hy),
+            (cx + hx, cy + hx),
+            (cx + l * hx, cy + hx),
+            (cx + l * hx, cy + hy),
+        ],
+        [
+            (cx - hy, cy + hy),
+            (cx - hx, cy + hy),
+            (cx - hx, cy - hy),
+            (cx - hy, cy - hy),
+        ],
+    ];
+    for pts in base.iter() {
+        let mut verts = [[0u32; 8]; 4];
+        for vi in 0..4 {
+            verts[vi] = vertex(pts[vi].0, pts[vi].1, view.carry_colors[vi]);
+        }
+        events.push(R6514D8050Event::Quad(verts));
+    }
+    // 0x4D9176: `if (v69 < 200 || (853B5C & 0x10) == 0)` draws four more
+    // quads, after writing the computed color to the four color dwords.
+    if !(v69 >= 200 && view.color_gate) {
+        let rem = (255 - v69) as u32;
+        let color = 0xff00_0000u32 | ((v69 as u32) << 16) | (rem << 8) | rem;
+        let extra: [[(f32, f32); 4]; 4] = [
+            [
+                (cx - v70, cy - v70),
+                (cx + v70, cy - v70),
+                (cx + v70, cy - v71),
+                (cx - v70, cy - v71),
+            ],
+            [
+                (cx + v70, cy - v70),
+                (cx + v71, cy - v70),
+                (cx + v71, cy + v70),
+                (cx + v70, cy + v70),
+            ],
+            [
+                (cx + v70, cy + v70),
+                (cx + v70, cy + v71),
+                (cx - v70, cy + v71),
+                (cx - v70, cy + v70),
+            ],
+            [
+                (cx - v70, cy + v70),
+                (cx - v71, cy + v70),
+                (cx - v71, cy - v70),
+                (cx - v70, cy - v70),
+            ],
+        ];
+        for pts in extra.iter() {
+            let mut verts = [[0u32; 8]; 4];
+            for vi in 0..4 {
+                verts[vi] = vertex(pts[vi].0, pts[vi].1, color);
+            }
+            events.push(R6514D8050Event::Quad(verts));
+        }
+    }
+    events.push(R6514D8050Event::Clip(0x853A_90));
+    events
 }
 
 // ---------------------------------------------------------------------------
@@ -2277,5 +2532,122 @@ mod tests {
         assert_eq!(R649_4D8050_ROW0_ABC_NONZERO, [0; 7]);
         assert_eq!(R649_4D8050_ROW0_AE0_NONZERO, [0; 7]);
         assert_eq!(R649_4D8050_GRID_EQ7, [0; 7]);
+    }
+
+    fn r651_u32s<const N: usize>(v: &serde_json::Value) -> [u32; N] {
+        let a = v.as_array().expect("array");
+        assert_eq!(a.len(), N);
+        let mut out = [0u32; N];
+        for (i, x) in a.iter().enumerate() {
+            out[i] = x.as_u64().expect("u64") as u32;
+        }
+        out
+    }
+
+    /// Round 651: full-body dump-code observed-state oracle for `sub_4D8050`.
+    ///
+    /// `docs/data/round651_b0_probe.json` is produced by
+    /// `build/recon/round651/oracle_4d8050_round651.py`: for each of the seven
+    /// dumps the dump's own 0x004D8050 bytes run on that dump's own memory
+    /// (Unicorn, FPCW=0x027F = the retail 53-bit control word established in
+    /// Round 413/414).  Only the missing live widget-table entry
+    /// `810AE0[10*a2]` is injected (a scratch 5-float record whose [2..4] are
+    /// the anchor); three call boundaries are stubbed to record arguments:
+    /// 0x454E60 (verified quad emitter) snapshots the 8 x 32-byte vertex
+    /// records, 0x51A360 records EAX (clip record), 0x469170 records EAX/EDX.
+    /// 0x43C660, 0x4E9830, 0x547600 and 0x546C28 run from dump bytes.
+    ///
+    /// 56 scenarios = 7 dumps x {near, mid, far200, far250, far400, same, up,
+    /// idx3}: 37 give 10 quads, 12 give 6 (v69>=200 with 853B5C&0x10), 7 give
+    /// none (distance > 300 early return).  Every vertex dword and every
+    /// recorded call is asserted bit-exact against the oracle.
+    #[test]
+    fn r651_b0_4d8050_full_body_dump_code_oracle() {
+        let probe: serde_json::Value =
+            serde_json::from_str(include_str!("../../../docs/data/round651_b0_probe.json"))
+                .expect("probe json");
+        let dumps = probe["dumps"].as_array().unwrap();
+        assert_eq!(dumps.len(), R651_4D8050_ORACLE_DUMPS);
+        let mut runs = 0usize;
+        let mut quads_10 = 0usize;
+        let mut quads_6 = 0usize;
+        let mut quads_0 = 0usize;
+        let mut quad_events = 0usize;
+        let mut flags = std::collections::BTreeSet::new();
+        for dn in dumps {
+            let name = dn.as_str().unwrap();
+            let v = &probe["views"][name];
+            let input = R6514D8050View {
+                view_bits: r651_u32s::<13>(&v["m"]),
+                proj_bits: r651_u32s::<4>(&v["proj"]),
+                limit_bits: r651_u32s::<8>(&v["lim"]),
+                clip_width: v["a3"].as_i64().unwrap() as i32,
+                target_bits: r651_u32s::<3>(&v["player"]),
+                carry_colors: r651_u32s::<4>(&v["color"]),
+                color_gate: v["col_gate"].as_bool().unwrap(),
+            };
+            let rows = probe["results"][name].as_object().unwrap();
+            assert_eq!(rows.len(), R651_4D8050_ORACLE_SCENARIOS);
+            for (sname, row) in rows {
+                let anchor = r651_u32s::<3>(&row["anchor_bits"]);
+                let got = sub_4d8050_full_body_run(&input, anchor);
+                let st = row["state"].as_array().unwrap();
+                let qs = row["quads"].as_array().unwrap();
+                let mut expected: Vec<R6514D8050Event> = Vec::new();
+                if !st.is_empty() {
+                    assert_eq!(st.len(), 3);
+                    assert_eq!(st[0][0].as_str().unwrap(), "state");
+                    expected.push(R6514D8050Event::State(
+                        st[0][1].as_u64().unwrap() as u32,
+                        st[0][2].as_u64().unwrap() as u32,
+                    ));
+                    assert_eq!(st[1][0].as_str().unwrap(), "clip");
+                    expected.push(R6514D8050Event::Clip(st[1][1].as_u64().unwrap() as u32));
+                    for q in qs {
+                        let flat: Vec<u32> = q
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|x| x.as_u64().unwrap() as u32)
+                            .collect();
+                        assert_eq!(flat.len(), 32);
+                        let mut verts = [[0u32; 8]; 4];
+                        for vi in 0..4 {
+                            for k in 0..8 {
+                                verts[vi][k] = flat[vi * 8 + k];
+                            }
+                        }
+                        expected.push(R6514D8050Event::Quad(verts));
+                    }
+                    assert_eq!(st[2][0].as_str().unwrap(), "clip");
+                    expected.push(R6514D8050Event::Clip(st[2][1].as_u64().unwrap() as u32));
+                } else {
+                    assert!(qs.is_empty());
+                }
+                assert_eq!(got, expected, "{name}/{sname}");
+                runs += 1;
+                match qs.len() {
+                    10 => quads_10 += 1,
+                    6 => quads_6 += 1,
+                    0 => quads_0 += 1,
+                    other => panic!("unexpected quad count {other} at {name}/{sname}"),
+                }
+                for e in &got {
+                    if let R6514D8050Event::Quad(verts) = e {
+                        quad_events += 1;
+                        for vv in verts {
+                            flags.insert(vv[5]);
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(runs, R651_4D8050_ORACLE_RUNS);
+        assert_eq!(quads_10, R651_4D8050_ORACLE_QUADS_10);
+        assert_eq!(quads_6, R651_4D8050_ORACLE_QUADS_6);
+        assert_eq!(quads_0, R651_4D8050_ORACLE_QUADS_0);
+        assert_eq!(quad_events, R651_4D8050_ORACLE_QUAD_EVENTS);
+        let flags_seen: Vec<u32> = flags.into_iter().collect();
+        assert_eq!(flags_seen, R651_4D8050_ORACLE_FLAGS);
     }
 }

@@ -1288,23 +1288,61 @@ fn ffn640_text(row: usize) -> Option<Vec<[u32; 8]>> {
     Some(out)
 }
 
+/// Canonical HUD design height of every `main_data`/`mirror_data` row.  The
+/// tables are authored in 3840x2160 space; `draw_retail_hud_main` scales them
+/// by `lh / 2160`.
+pub const HUD_CANVAS_HEIGHT: f32 = 2160.0;
+
+/// Half-width of the old journal1455 snapshot minimap ribbons.  journal1455
+/// was recorded through the project's Rust THRASH driver, whose
+/// `ThrashDriver::draw_line_vertices` offsets the quad by `width * 0.5`
+/// (`crates/nfs4-gfx/src/thrash.rs`).  With retail's `H/480` width that
+/// produced the 4.5px total grid / 2.25px half-width route seen in the
+/// journal.  The retail driver itself offsets by the full `width`.
+pub const JOURNAL_MINIMAP_HALF_WIDTH: f32 = 2.25;
+
+/// Round 666: retail `_THRASH_drawlinemesh@12` line half-width (`vulkana`
+/// `sub_10037F80` -> `sub_10037FD0`), in HUD design pixels.
+///
+/// `sub_10037F80` returns `qword_100945C8 = H / 480` only when
+/// `byte_11095ACD` (`Display/Widescreen`) is set and the caller is the
+/// minimap grid (`sub_4DE520`, return address 0x4DE8DF) or the route-ribbon
+/// flush (`sub_4EC690`, 0x4EC6D7); otherwise it returns 1.0.
+/// `sub_10037FD0` puts the four quad corners at ±width from the centreline,
+/// so the drawn line is `2 * H/480` = 9px at H=2160.  The old journal1455
+/// value (4.5px grid, 2.25px half-width) is the Rust driver's halved one,
+/// not a 1080p / 4:3-reflow state.
+pub fn retail_drawlinemesh_half_width(widescreen: bool, hud_height: f32) -> f32 {
+    let scale = hud_height / 480.0;
+    if widescreen && scale > 1.001 {
+        scale
+    } else {
+        1.0
+    }
+}
+
 /// Green HUD grid: journal draws6992..7009 (rows3..20), 18 raw quads.
 /// IMPORTANT: this is a **journal-data affine fit only** (18/18 x/y words
 /// bit-exact); its retail builder/code site was NOT located. Do not describe
-/// these constants as decompile-verified. Vertical i=0..7: xL=30.25+47*i,
-/// xR=xL+4.5, y=81..522. Horizontal j=0..9: yBottom=105.25+44*j,
-/// yTop=yBottom-4.5, x=9..387. Color0xff005000, UV0, default Z/RHW.
-fn green_grid_affine(row: usize) -> Option<Vec<[u32; 8]>> {
+/// these constants as decompile-verified. The centreline is
+/// xL=center-2.25 / xR=center+2.25 (x center 32.5+47*i, y 81..522) and
+/// yBottom/yTop=center±2.25 (y center 103+44*j, x 9..387) for the journal1455
+/// half-width 2.25.  Round 666 passes the retail driver half-width instead:
+/// `H/480` = 4.5 at the 2160 design height (`retail_drawlinemesh_half_width`).
+/// Color0xff005000, UV0, default Z/RHW.
+fn green_grid_affine(row: usize, half_width: f32) -> Option<Vec<[u32; 8]>> {
     let i = row.checked_sub(3)?;
     let color = 0xff00_5000;
     let points = if i < 8 {
-        let xl = 30.25f32 + 47.0f32 * i as f32;
-        let xr = xl + 4.5f32;
+        let center = 32.5f32 + 47.0f32 * i as f32;
+        let xl = center - half_width;
+        let xr = center + half_width;
         [(xl, 81.0f32), (xl, 522.0f32), (xr, 522.0f32), (xr, 81.0f32)]
     } else if i < 18 {
         let j = i - 8;
-        let bottom = 105.25f32 + 44.0f32 * j as f32;
-        let top = bottom - 4.5f32;
+        let center = 103.0f32 + 44.0f32 * j as f32;
+        let bottom = center + half_width;
+        let top = center - half_width;
         [
             (9.0f32, bottom),
             (387.0f32, bottom),
@@ -1490,8 +1528,10 @@ fn map_route_centers() -> [(f32, f32); 136] {
 
 /// Map-route loop segments rows21..156 (draws7010..7145), 136 closed ribbon quads.
 /// Data chain is decompile-verified: sub_4DC260 VRoad every8th ref_pt -> normalized
-/// 810D3C/D40 -> sub_4DC790 rotation/scale center -> ribbon half-width 2.25.
-fn map_route_loop(row: usize) -> Option<Vec<[u32; 8]>> {
+/// 810D3C/D40 -> sub_4DC790 rotation/scale center -> ribbon half-width from
+/// `_THRASH_drawlinemesh@12` (vulkana `sub_10037FD0`: ±width about the
+/// centreline).  journal1455 used 2.25; the retail driver's width is H/480.
+fn map_route_loop(row: usize, half_width: f32) -> Option<Vec<[u32; 8]>> {
     let i = row.checked_sub(21)?;
     if i >= 136 {
         return None;
@@ -1500,8 +1540,8 @@ fn map_route_loop(row: usize) -> Option<Vec<[u32; 8]>> {
     let (c0, c1) = (c[i], c[(i + 1) % 136]);
     let (dx, dy) = (c1.0 - c0.0, c1.1 - c0.1);
     let len = (dx * dx + dy * dy).sqrt();
-    let ox = (-dy / len) * 2.25f32;
-    let oy = (dx / len) * 2.25f32;
+    let ox = (-dy / len) * half_width;
+    let oy = (dx / len) * half_width;
     Some(vec![
         raw(c0.0 + ox, c0.1 + oy, WHITE, 0, 0),
         raw(c1.0 + ox, c1.1 + oy, WHITE, 0, 0),
@@ -1512,8 +1552,9 @@ fn map_route_loop(row: usize) -> Option<Vec<[u32; 8]>> {
 
 /// Row157 / journal7146: start/finish bar across VRoad0. sub_4DBA60 gives the
 /// same center as route point0; rotate VRoad0.right with the same constants,
-/// extend +/-10 units along it, then draw a 4.5px ribbon across that bar.
-fn map_route_finish_bar(row: usize) -> Option<Vec<[u32; 8]>> {
+/// extend +/-10 units along it, then draw the same ±half_width ribbon across
+/// that bar (journal1455: 2.25 half-width; retail driver: H/480 = 4.5).
+fn map_route_finish_bar(row: usize, half_width: f32) -> Option<Vec<[u32; 8]>> {
     if row != 157 {
         return None;
     }
@@ -1529,8 +1570,8 @@ fn map_route_finish_bar(row: usize) -> Option<Vec<[u32; 8]>> {
     let minus = (center.0 - 10.0f32 * v104, center.1 + 10.0f32 * v80);
     let (dx, dy) = (minus.0 - plus.0, minus.1 - plus.1);
     let len = (dx * dx + dy * dy).sqrt();
-    let ox = (-dy / len) * 2.25f32;
-    let oy = (dx / len) * 2.25f32;
+    let ox = (-dy / len) * half_width;
+    let oy = (dx / len) * half_width;
     Some(vec![
         raw(plus.0 + ox, plus.1 + oy, WHITE, 0, 0),
         raw(minus.0 + ox, minus.1 + oy, WHITE, 0, 0),
@@ -1556,13 +1597,31 @@ fn indices(nv: usize) -> Vec<u32> {
 /// Main HUD snapshot row index -> generated draw.  Rows 169..173 are journal
 /// draws 7158..7162 (draw 6989 is row 0).
 pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
-    main_vertices_with_hud_width(row, 3840.0)
+    main_vertices_with_hud_state(row, 3840.0, JOURNAL_MINIMAP_HALF_WIDTH)
 }
 
 /// Round 665: same table, but the eight slot217 marker quads use the
 /// captured HUD canvas width state (journal1455 default W=3840).  `W` is the
 /// state `sub_4DDF90` reads from `dword_853A98` to derive flt_81A5D8/E0/E8/F8.
+#[cfg(test)]
 pub fn main_vertices_with_hud_width(row: usize, hud_canvas_width: f32) -> Option<FormulaDraw> {
+    main_vertices_with_hud_state(row, hud_canvas_width, JOURNAL_MINIMAP_HALF_WIDTH)
+}
+
+/// Round 666: like `main_vertices_with_hud_width`, plus the minimap line
+/// half-width state consumed by the grid/route/finish-bar quads.
+///
+/// The 4.5 (not 2.25) value is the retail `_THRASH_drawlinemesh@12` half-width
+/// at H=2160 with `Display/Widescreen` on (vulkana `sub_10037F80` ->
+/// `sub_10037FD0`): the driver offsets the segment quad by ±(H/480), so the
+/// drawn highlight is 9px wide at 2160p.  With Widescreen off the driver
+/// returns 1.0.  Pass `JOURNAL_MINIMAP_HALF_WIDTH` for the journal1455
+/// snapshot (the old Rust driver's halved width).
+pub fn main_vertices_with_hud_state(
+    row: usize,
+    hud_canvas_width: f32,
+    minimap_half_width: f32,
+) -> Option<FormulaDraw> {
     let (vertices, nv) = match row {
         // sub_4D2960 panels: journal6989/7155/7166/7177.  Only 6989 is the
         // sub_4CFA30 rect6 path; 7155 is sub_4D4E80 slot10 idx1 and 7177 is
@@ -1572,11 +1631,20 @@ pub fn main_vertices_with_hud_width(row: usize, hud_canvas_width: f32) -> Option
             16,
         ),
         // Map-route closed ribbon loop journal7010..7145 (136 segments), sub4DC260/sub4DC790.
-        21..=156 => (map_route_loop(row).expect("map route loop"), 4),
+        21..=156 => (
+            map_route_loop(row, minimap_half_width).expect("map route loop"),
+            4,
+        ),
         // Start/finish bar across VRoad0, journal7146.
-        157 => (map_route_finish_bar(row).expect("map finish bar"), 4),
+        157 => (
+            map_route_finish_bar(row, minimap_half_width).expect("map finish bar"),
+            4,
+        ),
         // Green grid journal6992..7009: journal-affine geometry, builder unknown.
-        3..=20 => (green_grid_affine(row).expect("green grid row"), 4),
+        3..=20 => (
+            green_grid_affine(row, minimap_half_width).expect("green grid row"),
+            4,
+        ),
         // sub_4D2960 second/third atlas passes: rows1/2,167/168,178/179,189/190.
         1 | 167 | 178 | 189 => {
             let (a1, a2, a3, a4) = match row {
@@ -2498,6 +2566,103 @@ mod tests {
         assert!(main_vertices(2).is_some()); // row2 atlas still present
     }
 
+    /// Round 666: vulkana `sub_10037F80` returns H/480 only for the two
+    /// minimap callers (0x4DE8DF grid, 0x4EC6D7 route) with
+    /// `Display/Widescreen` (byte_11095ACD) set; otherwise 1.0.
+    #[test]
+    fn retail_drawlinemesh_half_width_matches_vulkana_10037f80() {
+        assert_eq!(retail_drawlinemesh_half_width(true, 2160.0), 4.5);
+        assert_eq!(retail_drawlinemesh_half_width(true, 1080.0), 2.25);
+        assert_eq!(retail_drawlinemesh_half_width(false, 2160.0), 1.0);
+        assert_eq!(retail_drawlinemesh_half_width(true, 480.0), 1.0);
+        assert_eq!(retail_drawlinemesh_half_width(true, 0.0), 1.0);
+    }
+
+    /// Round 666: `sub_10037FD0` offsets the quad corners by ±half_width, so
+    /// the tick451 v4 draw477 grid (x=28..37 at i=0, y=98.5..107.5 at j=0)
+    /// is 9px wide: 2 * (2160/480), not journal1455's halved 4.5px.
+    #[test]
+    fn minimap_grid_uses_retail_driver_half_width_4_5_at_2160() {
+        // Vertical i=0: x = 32.5 ± 4.5, y = 81..522.
+        let g = main_vertices_with_hud_state(3, 3840.0, 4.5).unwrap();
+        assert_eq!(g.vertices[0][0], 28.0f32.to_bits());
+        assert_eq!(g.vertices[2][0], 37.0f32.to_bits());
+        assert_eq!(g.vertices[0][1], 81.0f32.to_bits());
+        assert_eq!(g.vertices[1][1], 522.0f32.to_bits());
+        // Horizontal j=0: y = 103 ± 4.5, x = 9..387.
+        let h = main_vertices_with_hud_state(11, 3840.0, 4.5).unwrap();
+        assert_eq!(h.vertices[0][1], 107.5f32.to_bits());
+        assert_eq!(h.vertices[2][1], 98.5f32.to_bits());
+        // All 18 quads: centreline fixed, width 4.5 -> 9, other words equal.
+        for row in 3..=20 {
+            let old = main_vertices(row).unwrap();
+            let new = main_vertices_with_hud_state(row, 3840.0, 4.5).unwrap();
+            let axis = if row < 11 { 0 } else { 1 };
+            let f = |v: &[u32; 8], k: usize| f32::from_bits(v[k]);
+            let span = |q: &[[u32; 8]]| {
+                let lo = q.iter().map(|v| f(v, axis)).fold(f32::INFINITY, f32::min);
+                let hi = q
+                    .iter()
+                    .map(|v| f(v, axis))
+                    .fold(f32::NEG_INFINITY, f32::max);
+                (lo, hi)
+            };
+            let (olo, ohi) = span(&old.vertices);
+            let (nlo, nhi) = span(&new.vertices);
+            assert!((ohi - olo - 4.5).abs() < 1e-5, "journal width row {row}");
+            assert!((nhi - nlo - 9.0).abs() < 1e-5, "retail width row {row}");
+            assert_eq!(olo + ohi, nlo + nhi, "centre row {row}");
+            for k in 0..4 {
+                assert_eq!(old.vertices[k][2..], new.vertices[k][2..], "row {row} v{k}");
+            }
+        }
+    }
+
+    /// Round 666: route loop + finish bar scale about the same centreline as
+    /// journal1455 (2.25 -> 4.5 half-width, total 4.5 -> 9px at 2160).
+    #[test]
+    fn minimap_route_ribbons_use_retail_driver_half_width_4_5_at_2160() {
+        let centers = map_route_centers();
+        let f = |v: &[u32; 8], k: usize| f32::from_bits(v[k]);
+        for row in 21..=156 {
+            let old = main_vertices(row).unwrap();
+            let new = main_vertices_with_hud_state(row, 3840.0, 4.5).unwrap();
+            let mid = |q: &[[u32; 8]]| {
+                (
+                    (f(&q[0], 0) + f(&q[3], 0)) * 0.5,
+                    (f(&q[0], 1) + f(&q[3], 1)) * 0.5,
+                )
+            };
+            let (mo, mn) = (mid(&old.vertices), mid(&new.vertices));
+            let c = centers[row - 21];
+            assert!((mo.0 - c.0).abs() < 2e-4 && (mo.1 - c.1).abs() < 2e-4);
+            assert!((mo.0 - mn.0).abs() < 1e-3 && (mo.1 - mn.1).abs() < 1e-3);
+            let hw = |q: &[[u32; 8]], m: (f32, f32)| {
+                let dx = f(&q[0], 0) - m.0;
+                let dy = f(&q[0], 1) - m.1;
+                (dx * dx + dy * dy).sqrt()
+            };
+            assert!((hw(&old.vertices, mo) - 2.25).abs() < 2e-3);
+            assert!((hw(&new.vertices, mn) - 4.5).abs() < 4e-3);
+            for k in 0..4 {
+                assert_eq!(old.vertices[k][2..], new.vertices[k][2..]);
+            }
+        }
+        // Finish bar uses the same ±half_width ribbon about VRoad0.
+        let old = main_vertices(157).unwrap();
+        let new = main_vertices_with_hud_state(157, 3840.0, 4.5).unwrap();
+        let d = |q: &[[u32; 8]]| {
+            let dx = f(&q[0], 0) - f(&q[3], 0);
+            let dy = f(&q[0], 1) - f(&q[3], 1);
+            (dx * dx + dy * dy).sqrt()
+        };
+        assert!((d(&old.vertices) - 4.5).abs() < 2e-3);
+        assert!((d(&new.vertices) - 9.0).abs() < 4e-3);
+        for k in 0..4 {
+            assert_eq!(old.vertices[k][2..], new.vertices[k][2..]);
+        }
+    }
+
     #[test]
     fn map_route_loop_rows_equal_journal_snapshot_7010_to_7145() {
         // 136 closed ribbon segments from VRoad every8th ref_pt via sub4DC260/sub4DC790.
@@ -2572,8 +2737,8 @@ mod tests {
         assert_eq!(g.vertices[1][0..2], [0x42a90f50, 0x433a780b]);
         assert_eq!(g.vertices[2][0..2], [0x42a88eca, 0x433ef63f]);
         assert_eq!(g.vertices[3][0..2], [0x42cfefe2, 0x43400fdb]);
-        assert_eq!(map_route_finish_bar(156), None);
-        assert_eq!(map_route_finish_bar(158), None);
+        assert_eq!(map_route_finish_bar(156, 2.25), None);
+        assert_eq!(map_route_finish_bar(158, 2.25), None);
     }
 
     #[test]

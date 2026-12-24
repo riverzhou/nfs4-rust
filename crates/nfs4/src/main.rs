@@ -231,6 +231,15 @@ fn main() -> Result<()> {
         }
     }
     let mut engine = Engine::new(&window, pw, ph)?;
+    // Round 665 debug input: HUD canvas width state (retail dword_853A98 as
+    // consumed by sub_4DDF90 for the slot217 marker sizes).  Default keeps
+    // the 3840 journal1455 snapshot; the tick451 v4 oracle implies 2880.
+    if let Ok(w) = std::env::var("NFS4_HUD_CANVAS_WIDTH") {
+        if let Ok(w) = w.parse::<f32>() {
+            engine.set_hud_canvas_width(w);
+            log::info!("HUD canvas width state: {w}");
+        }
+    }
     if let Some(audio) = &audio_engine {
         engine.attach_audio(audio.state.clone());
     }
@@ -683,6 +692,10 @@ fn main() -> Result<()> {
                     let captured_tick = v["captured_tick"].as_u64().unwrap_or(451);
                     let start_tick = v["start_tick"].as_u64().unwrap_or(512);
                     engine.set_captured_sim_tick(captured_tick, start_tick);
+                    if let Some(w) = v["hud_canvas_width"].as_f64() {
+                        engine.set_hud_canvas_width(w as f32);
+                        log::info!("captured overlay hud_canvas_width: {}", w as f32);
+                    }
                     log::warn!("NFS4_CAPTURED_STATE_OVERLAY {path}: 8 captured racer centres+bases applied, tick{captured_tick} frozen (start_tick {start_tick})");
                 } else { log::warn!("captured overlay {path}: expected 8 racer positions/bases, got {}/{}", poses.len(), bases.len()); }
             }

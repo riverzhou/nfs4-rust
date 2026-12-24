@@ -171,9 +171,16 @@ fn sub_4dba60_centers() -> [(f32, f32); 8] {
 }
 
 /// `sub_4DBB70` / `sub_4D12C0`: slot217 markers in journal draw order
-/// 7147..7154.  Racer1..7 come first (60px, colors1..7), racer0 last
-/// (84px, color0); quad order is UL,UR,LR,LL with static UVs.
-fn sub_4dbb70_markers() -> Vec<Vec<[u32; 8]>> {
+/// 7147..7154.  Racer1..7 come first, racer0 last; quad order is
+/// UL,UR,LR,LL with static UVs.
+///
+/// Round 665: the two quad sizes are not constants.  `sub_4DDF90` computes
+/// `flt_81A5F8 = flt_81A5FC = W*10/640` and `flt_81A5E8 = flt_81A5EC =
+/// W*14/640` from `dword_853A98` (W), and `sub_4DC000`/`sub_4DC790` pass
+/// those to `sub_4DBB70`.  The journal1455/pairfinal W=3840 reproduces
+/// 60/84 exactly; the tick451 v4 oracle has 45/63, i.e. W=2880
+/// (45*640/10 = 63*640/14 = 2880 = 2160*4/3, the 4:3 HUD canvas width).
+fn sub_4dbb70_markers(hud_canvas_width: f32) -> Vec<Vec<[u32; 8]>> {
     let centers = sub_4dba60_centers();
     let colors = [
         0xfff1_fbffu32,
@@ -196,7 +203,10 @@ fn sub_4dbb70_markers() -> Vec<Vec<[u32; 8]>> {
         .iter()
         .map(|&r| {
             let (cx, cy) = centers[r];
-            let size = if r == 0 { 84.0f32 } else { 60.0f32 };
+            // `(float)((double)W * 14 * flt_599CCF)` in sub_4DDF90; the
+            // intermediate is double, the store is f32.
+            let k = if r == 0 { 14.0f64 } else { 10.0f64 };
+            let size = (hud_canvas_width as f64 * k * (1.0f32 / 640.0f32) as f64) as f32;
             let (w, h) = (size, size);
             let x0 = cx - w * 0.5f32;
             let y0 = cy - h * 0.5f32;
@@ -1546,6 +1556,13 @@ fn indices(nv: usize) -> Vec<u32> {
 /// Main HUD snapshot row index -> generated draw.  Rows 169..173 are journal
 /// draws 7158..7162 (draw 6989 is row 0).
 pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
+    main_vertices_with_hud_width(row, 3840.0)
+}
+
+/// Round 665: same table, but the eight slot217 marker quads use the
+/// captured HUD canvas width state (journal1455 default W=3840).  `W` is the
+/// state `sub_4DDF90` reads from `dword_853A98` to derive flt_81A5D8/E0/E8/F8.
+pub fn main_vertices_with_hud_width(row: usize, hud_canvas_width: f32) -> Option<FormulaDraw> {
     let (vertices, nv) = match row {
         // sub_4D2960 panels: journal6989/7155/7166/7177.  Only 6989 is the
         // sub_4CFA30 rect6 path; 7155 is sub_4D4E80 slot10 idx1 and 7177 is
@@ -1615,7 +1632,7 @@ pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
         }
         // sub_4DBB70 / sub_4DC790 slot217 markers, journal7147..7154.
         158..=165 => {
-            let markers = sub_4dbb70_markers();
+            let markers = sub_4dbb70_markers(hud_canvas_width);
             (markers[row - 158].clone(), 4)
         }
         169 => {
@@ -2309,6 +2326,32 @@ mod tests {
         assert_eq!(
             (c[0].0.to_bits(), c[0].1.to_bits()),
             (0x42b99c7c, 0x43528e80)
+        );
+    }
+
+    #[test]
+    fn marker_sizes_follow_hud_canvas_width_state() {
+        // Round665: sub_4DDF90 flt_81A5F8=flt_81A5FC=W*10/640 (opponents)
+        // and flt_81A5E8=flt_81A5EC=W*14/640 (player), with W=dword_853A98.
+        // journal1455/pairfinal W=3840 -> 60/84 px; the tick451 v4 oracle
+        // has 45/63 px -> W=2880 (45*640/10 = 63*640/14 = 2880).
+        let f = f32::from_bits;
+        for (w, opp, pl) in [(3840.0f32, 60.0f32, 84.0f32), (2880.0, 45.0, 63.0)] {
+            let m = main_vertices_with_hud_width(158, w).unwrap().vertices;
+            assert_eq!(f(m[1][0]) - f(m[0][0]), opp, "opponent width at W={w}");
+            assert_eq!(f(m[2][1]) - f(m[0][1]), opp, "opponent height at W={w}");
+            let p = main_vertices_with_hud_width(165, w).unwrap().vertices;
+            assert_eq!(f(p[1][0]) - f(p[0][0]), pl, "player width at W={w}");
+            assert_eq!(f(p[2][1]) - f(p[0][1]), pl, "player height at W={w}");
+            // Centers are independent of W (sub_4DBA60 uses flt_81A588 etc.).
+            let c = sub_4dba60_centers();
+            assert_eq!((f(m[0][0]) + f(m[1][0])) * 0.5, c[1].0);
+            assert_eq!((f(p[0][0]) + f(p[1][0])) * 0.5, c[0].0);
+        }
+        // Default (no state) keeps the journal snapshot exactly.
+        assert_eq!(
+            main_vertices(158).unwrap().vertices,
+            main_vertices_with_hud_width(158, 3840.0).unwrap().vertices
         );
     }
 

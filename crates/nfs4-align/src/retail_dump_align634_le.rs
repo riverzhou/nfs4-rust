@@ -2063,17 +2063,30 @@ pub fn r634le_535b40_vertices(
     ]
 }
 
-pub fn r634le_535b40_clip(x: i32, y: i32, xlo: i32, xhi: i32, ylo: i32, yhi: i32, zmax: i32) -> u8 {
-    if y < 0 || y >= zmax {
+/// 16 is the reciprocal-depth reject: `flt_5C2EC8 < 0.0 || bits >= dword_680F94`
+/// (680F94 is 1.0f = 0x3F800000; 5C2EC8 comes from 5C2EB8, i.e. the vertex w/rhw bits).
+/// The y/x bound tests below use `flt_5C2EC0` / `flt_5C2EBC`. (The earlier transcription
+/// compared y against the 1.0f threshold; fixed Round 636 from 00535B40_sub_535B40.c:57.)
+pub fn r634le_535b40_clip(
+    x: i32,
+    y: i32,
+    xlo: i32,
+    xhi: i32,
+    ylo: i32,
+    yhi: i32,
+    inv_z_bits: i32,
+    inv_z_max_bits: i32,
+) -> u8 {
+    if inv_z_bits < 0 || inv_z_bits >= inv_z_max_bits {
         return 16;
     }
     let mut f = 0u8;
-    if y < ylo {
+    if y < 0 || y < ylo {
         f |= 8;
     } else if y > yhi {
         f |= 4;
     }
-    if x < xlo {
+    if x < 0 || x < xlo {
         f |= 1;
     } else if x > xhi {
         f |= 2;
@@ -3202,12 +3215,22 @@ mod tests {
         assert_eq!(r634le_535b40_depth(10, 2), -22.0);
         let v = r634le_535b40_vertices(1.0, 2.0, 3.0, 4.0, 2.0, 100, 200);
         assert_eq!(v, [96.0, 208.0, 98.0, 210.0, 96.0, 212.0, 94.0, 210.0]);
-        assert_eq!(r634le_535b40_clip(5, 50, 0, 100, 10, 90, 100), 0);
-        assert_eq!(r634le_535b40_clip(-1, 50, 0, 100, 10, 90, 100), 1);
-        assert_eq!(r634le_535b40_clip(101, 50, 0, 100, 10, 90, 100), 2);
-        assert_eq!(r634le_535b40_clip(5, 5, 0, 100, 10, 90, 100), 8);
-        assert_eq!(r634le_535b40_clip(5, 91, 0, 100, 10, 90, 100), 4);
-        assert_eq!(r634le_535b40_clip(5, 100, 0, 100, 10, 90, 100), 16);
+        // 5C2EB8 = 0x37800080 (2^-16) passes the 680F94 (1.0f = 0x3F800000) gate 7/7 dumps.
+        let w = 0x3780_0080i32;
+        let wmax = 0x3F80_0000i32;
+        assert_eq!(r634le_535b40_clip(5, 50, 0, 100, 10, 90, w, wmax), 0);
+        assert_eq!(r634le_535b40_clip(-1, 50, 0, 100, 10, 90, w, wmax), 1);
+        assert_eq!(r634le_535b40_clip(101, 50, 0, 100, 10, 90, w, wmax), 2);
+        assert_eq!(r634le_535b40_clip(5, 5, 0, 100, 10, 90, w, wmax), 8);
+        assert_eq!(r634le_535b40_clip(5, 91, 0, 100, 10, 90, w, wmax), 4);
+        // The 16 reject is the reciprocal-depth gate, not a y bound.
+        assert_eq!(r634le_535b40_clip(5, 50, 0, 100, 10, 90, 0x3F80_0000, wmax), 16);
+        assert_eq!(r634le_535b40_clip(5, 50, 0, 100, 10, 90, 0x4000_0000, wmax), 16);
+        assert_eq!(r634le_535b40_clip(5, 50, 0, 100, 10, 90, -1, wmax), 16);
+        assert_eq!(r634le_535b40_clip(5, 50, 0, 100, 10, 90, 0x3F7F_FFFF, wmax), 0);
+        // y/x negative sign check (flt < 0.0) comes before the bound comparisons.
+        assert_eq!(r634le_535b40_clip(5, -1, 0, 100, 10, 90, w, wmax), 8);
+        assert_eq!(r634le_535b40_clip(-1, 50, 0, 100, 10, 90, w, wmax), 1);
         assert_eq!(r634le_535b40_focus_alpha(true, true), 0xC000);
         assert_eq!(r634le_535b40_focus_alpha(true, false), 0x3FFF);
         assert_eq!(r634le_535b40_focus_alpha(false, true), 0);

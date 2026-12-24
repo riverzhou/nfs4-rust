@@ -586,6 +586,24 @@ pub fn tail_vertices(draw: u32) -> Option<FormulaDraw> {
     })
 }
 
+/// Round664: v4 tick451 draw536 (pipeline 537) is ONE indexed draw with 96
+/// indices over the 8 lamp quads.  `tail_vertices(7395..=7402)` yields the
+/// eight journal draws as separate 12-index meshes; merge them into that one
+/// 64-vertex / 96-index mesh without changing any vertex or triangle order.
+/// (The trace expands the index stream, so it records 96 vertices = 32
+/// triangles for this draw, exactly like the v4 oracle.)
+pub fn start_light_lamp_mesh() -> FormulaDraw {
+    let mut vertices: Vec<[u32; 8]> = Vec::with_capacity(64);
+    let mut indices: Vec<u32> = Vec::with_capacity(96);
+    for draw in 7395u32..=7402 {
+        let g = tail_vertices(draw).expect("lamp formula");
+        let base = vertices.len() as u32;
+        vertices.extend_from_slice(&g.vertices);
+        indices.extend(g.indices.iter().map(|i| i + base));
+    }
+    FormulaDraw { vertices, indices }
+}
+
 #[derive(Clone, Copy)]
 struct FfnGlyph {
     w: u8,
@@ -2178,6 +2196,30 @@ mod tests {
                 0x3f800000
             ]
         );
+    }
+
+    #[test]
+    fn start_light_lamp_mesh_is_one_96_index_draw() {
+        let mesh = start_light_lamp_mesh();
+        assert_eq!(mesh.vertices.len(), 64);
+        assert_eq!(mesh.indices.len(), 96);
+        assert_eq!(mesh.indices.len() / 3, 32);
+        assert!(mesh.indices.iter().all(|&i| (i as usize) < mesh.vertices.len()));
+        // The index-expanded vertex stream must be bit-identical to the old
+        // eight 12-index draws: merging changes only the draw count.
+        let expanded: Vec<[u32; 8]> = mesh
+            .indices
+            .iter()
+            .map(|&i| mesh.vertices[i as usize])
+            .collect();
+        let mut split: Vec<[u32; 8]> = Vec::new();
+        for draw in 7395u32..=7402 {
+            let g = tail_vertices(draw).unwrap();
+            split.extend(g.indices.iter().map(|&i| g.vertices[i as usize]));
+        }
+        assert_eq!(expanded, split);
+        // 96 traced vertices = the v4 draw536 vertexCount.
+        assert_eq!(mesh.indices.len(), 96);
     }
 
     #[test]

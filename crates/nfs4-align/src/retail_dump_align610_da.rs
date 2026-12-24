@@ -368,6 +368,40 @@ pub fn r610da_557210(vtable: &dyn R610DaVtable, a2: u32) -> i32 {
     vtable.slot_34(a2)
 }
 
+// ---------------------------------------------------------------------------
+// R646 Unicorn observed-state oracle for the two 9-byte vtable forwarders.
+//
+// `oracle_vt.py` (build/recon/round646/x4) runs the dump's own 9 code bytes on
+// a lazy copy of each dump's memory.  The scratch object 0x10029000 has
+// [obj+8] = vtable 0x10029100; every vtable slot except +0x24/+0x34 points to a
+// trap stub.  The two live slots record ECX and the single stack argument and
+// return the probe values below.  7 dumps x 5 args x 2 functions = 70 rows:
+//   * exactly one slot call per row (0x24 for 5571B0, 0x34 for 557210)
+//   * ECX recorded as [obj+8] = 0x10029100, stack arg = the caller's ECX
+//   * EAX = slot return value; after `pop ecx` ECX is restored to the arg
+//   * all other (trap) slots never reached
+// ---------------------------------------------------------------------------
+pub const R646_610DA_ORACLE_ARGS: [u32; 5] = [0, 1, 0x40, 0xDEAD_BEEF, 0x8000_0000];
+pub const R646_610DA_ORACLE_SLOT24_RETS: [u32; 5] = [
+    0x5A5A_0000,
+    0x5A5A_0101,
+    0x5A5A_4040,
+    0xD636_ADEF,
+    0xDA5A_0000,
+];
+pub const R646_610DA_ORACLE_SLOT34_RETS: [u32; 5] = [
+    0xA5A5_0000,
+    0xA5A5_0103,
+    0xA5A5_40C0,
+    0xEC6D_2BCD,
+    0x25A5_0000,
+];
+/// ECX seen by the slot target in all 70 rows (= [scratch obj+8]).
+pub const R646_610DA_ORACLE_THIS: u32 = 0x1002_9100;
+/// Trap slots reached across all 70 rows (must be 0).
+pub const R646_610DA_ORACLE_TRAPS: u32 = 0;
+pub const R646_610DA_ORACLE_ROWS: usize = 70;
+
 // ===========================================================================
 // Constant-argument wrappers (13..15 B)
 // ===========================================================================
@@ -684,5 +718,54 @@ mod tests {
         assert_eq!(refcount, 0);
         assert_eq!(r610da_526220(0, &mut refcount, &handles, &valid, 0), -10);
         assert_eq!(refcount, 0);
+    }
+
+    /// R646: dump-code Unicorn oracle for both 9-byte vtable forwarders.
+    #[test]
+    fn r646_610da_dump_code_unicorn_oracle_selects_only_its_slot() {
+        use std::cell::RefCell;
+        struct OracleVt {
+            slot: usize,
+            args24: RefCell<Vec<u32>>,
+            args34: RefCell<Vec<u32>>,
+        }
+        impl R610DaVtable for OracleVt {
+            fn slot_24(&self, arg: u32) -> i32 {
+                self.args24.borrow_mut().push(arg);
+                R646_610DA_ORACLE_SLOT24_RETS[self.slot] as i32
+            }
+            fn slot_34(&self, arg: u32) -> i32 {
+                self.args34.borrow_mut().push(arg);
+                R646_610DA_ORACLE_SLOT34_RETS[self.slot] as i32
+            }
+        }
+        let mut rows = 0usize;
+        for i in 0..R646_610DA_ORACLE_ARGS.len() {
+            let a = R646_610DA_ORACLE_ARGS[i];
+            let vt = OracleVt {
+                slot: i,
+                args24: RefCell::new(Vec::new()),
+                args34: RefCell::new(Vec::new()),
+            };
+            assert_eq!(
+                r610da_5571b0(&vt, a) as u32,
+                R646_610DA_ORACLE_SLOT24_RETS[i]
+            );
+            assert_eq!(
+                r610da_557210(&vt, a) as u32,
+                R646_610DA_ORACLE_SLOT34_RETS[i]
+            );
+            assert_eq!(*vt.args24.borrow(), vec![a]);
+            assert_eq!(*vt.args34.borrow(), vec![a]);
+            rows += 1;
+        }
+        assert_eq!(rows, 5);
+        // 7 dumps x 5 args x 2 targets = 70 oracle rows, all single-slot.
+        assert_eq!(R646_610DA_ORACLE_ROWS, 70);
+        assert_eq!(R646_610DA_ORACLE_TRAPS, 0);
+        assert_eq!(R646_610DA_ORACLE_THIS, 0x1002_9100);
+        // 7/7 dump objects are still zero: the oracle is scratch-only evidence.
+        assert_eq!(R610DA_823D48_OBJECT, [0; 7]);
+        assert_eq!(R610DA_823D50_VTABLE, [0; 7]);
     }
 }

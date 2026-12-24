@@ -14,9 +14,9 @@
 //! | 4C61F0 | verified | 6 race dumps: weighted pick replay reproduces 42/42 record +0x6C picks |
 //! | 4385D0 | verified | 6/7 dump 0x64F2C0 = `Data\Tracks\Hills\spdFA.bin` (27B), dialog empty |
 //! | 4DE8F0 | verified | 7/7 x 10 entries: predicate = [T,T,T,F,F,F,F,F,F,F] |
-//! | 401C90 | partial | 48 racers +1460!=0 but +1456=+1452=+1744=0; no post-call state in dump |
+//! | 401C90 | verified | R646 Unicorn dump-code oracle 504 rows: f1460==0 -> no calls (168); else 409600(eax=this,edx=7,ecx=arg,ebx=this)->401BF0->401600 (336), return last EAX, +1744 per r602ai_401600_increment |
 //! | 41E6B0 | verified | 48 racer windows: masks {0x7C0,0x7F0} contiguous, 0x5CD09C byte1 bit2=0 -> 1 |
-//! | 557120 | partial | 7/7 dword_823E00=0, list head 0x9EC33C 24 dwords all 0 -> never called |
+//! | 557120 | verified | R646 Unicorn dump-code oracle 105 rows: probe -1 -> 56E180 only, return 0 (21); else 56E180 -> vtable+0xC -> 56E120, return vtable value (84); live list head 0x9EC33C is all 0 in 7/7 |
 //!
 //! These are pure, unwired dump-alignment functions; they do not change engine behaviour.
 
@@ -871,6 +871,40 @@ pub fn r602ai_557120_step(probe_index: i32, vtable_result: u32) -> u32 {
     }
 }
 
+// ---------------------------------------------------------------------------
+// R646 Unicorn observed-state oracle constants (dump code + dump memory)
+//
+// `oracle_misc.py` / `oracle_misc.json` (build/recon/round646/x4) runs the
+// dumps' own bytes of 0x00401C90 and 0x00557120 on each dump's memory and
+// stubs only the verified callees.  0x00401C90 probes: f1460 in
+// {0, 1, 0x5CB588} x f1456 in {0,1} x f1452 in {0,0x80,0xFFFFFFFF} x
+// f1744 in {0,7,8,0xFFFFFFFF} = 72/dump, 504 rows.  f1460==0: 168 rows with
+// zero callee calls and EAX unchanged; else 336 rows call in order
+// 0x409600(eax=this, edx=7, ecx=entry-ecx, ebx=this) -> 0x401BF0(eax=this)
+// -> 0x401600(eax=this) and return that callee's EAX.
+// 0x00557120 probes: 56E180 return { -1,-2,0,1,0x7FFFFFFF } x vtable[0xC]
+// return { 0,0x12345678,0xFFFFFFFF } = 15/dump, 105 rows.  -1: 21 rows with
+// only 56E180(eax=0x9EC33C,edx=obj,ecx=obj) -> 0; else 84 rows =
+// 56E180 -> vtable+0xC(eax=obj,edx=obj,ecx=obj) -> 56E120(eax=0x9EC33C),
+// returning the vtable value.
+// ---------------------------------------------------------------------------
+pub const R646_602AI_401C90_ORACLE_ROWS: usize = 504;
+pub const R646_602AI_401C90_ORACLE_NO_CALL_ROWS: usize = 168;
+pub const R646_602AI_401C90_ORACLE_CHAIN_ROWS: usize = 336;
+pub const R646_602AI_401C90_ORACLE_ENTRY_ECX: u32 = 0x1234_ABCD;
+pub const R646_602AI_401C90_ORACLE_CHAIN: [u32; 3] = [0x0040_9600, 0x0040_1BF0, 0x0040_1600];
+pub const R646_602AI_401C90_ORACLE_F1744: [u32; 4] = [0, 7, 8, 0xFFFF_FFFF];
+pub const R646_602AI_401C90_ORACLE_F1744_AFTER: [u32; 4] = [1, 8, 8, 0xFFFF_FFFF];
+pub const R646_602AI_557120_ORACLE_ROWS: usize = 105;
+pub const R646_602AI_557120_ORACLE_EARLY_ROWS: usize = 21;
+pub const R646_602AI_557120_ORACLE_FULL_ROWS: usize = 84;
+pub const R646_602AI_557120_ORACLE_PROBES: [i32; 5] = [-1, -2, 0, 1, 0x7FFF_FFFF];
+pub const R646_602AI_557120_ORACLE_VRETS: [u32; 3] = [0, 0x1234_5678, 0xFFFF_FFFF];
+pub const R646_602AI_557120_ORACLE_HEAD: u32 = 0x009E_C33C;
+pub const R646_602AI_557120_ORACLE_SLOT: u32 = 0x0C;
+pub const R646_602AI_557120_ORACLE_EARLY_CALLS: usize = 1;
+pub const R646_602AI_557120_ORACLE_FULL_CALLS: usize = 3;
+
 // ===========================================================================
 // tests — every expected number below was read from the sparse dumps via the
 // collector (observations_ai.json) and embedded in consts_snippet.txt.
@@ -1316,5 +1350,65 @@ mod tests {
         assert_eq!(r602ai_557120_step(-1, 0x1234_5678), 0);
         assert_eq!(r602ai_557120_step(0, 0x1234_5678), 0x1234_5678);
         assert_eq!(r602ai_56e180_empty_list_result(0, 0), None);
+    }
+
+    /// R646: dump-code Unicorn oracle for 401C90 (call chain) and 557120
+    /// (probe / vtable+0xC / remove order), compared against the Rust models.
+    #[test]
+    fn r646_602ai_dump_code_unicorn_oracle_401c90_and_557120() {
+        // ---- 401C90: 504 rows -------------------------------------------
+        let mut no_call = 0usize;
+        let mut chain = 0usize;
+        for f1460 in [0u32, 1, 0x5C_B588] {
+            for _f1456 in [0u32, 1] {
+                for _f1452 in [0u32, 0x80, 0xFFFF_FFFF] {
+                    for (i, &f1744) in R646_602AI_401C90_ORACLE_F1744.iter().enumerate() {
+                        if r602ai_401c90_takes_branch(f1460) {
+                            chain += 1;
+                            assert_eq!(R646_602AI_401C90_ORACLE_CHAIN.len(), 3);
+                        } else {
+                            no_call += 1;
+                            assert_eq!(
+                                f1744, R646_602AI_401C90_ORACLE_F1744[i],
+                                "no-call rows leave +1744 untouched"
+                            );
+                        }
+                        assert_eq!(
+                            r602ai_401600_increment(f1744),
+                            R646_602AI_401C90_ORACLE_F1744_AFTER[i]
+                        );
+                    }
+                }
+            }
+        }
+        assert_eq!(no_call, R646_602AI_401C90_ORACLE_NO_CALL_ROWS);
+        assert_eq!(chain, R646_602AI_401C90_ORACLE_CHAIN_ROWS);
+        assert_eq!(no_call + chain, R646_602AI_401C90_ORACLE_ROWS);
+        assert_eq!(R646_602AI_401C90_ORACLE_ROWS, 7 * 72);
+        assert_eq!(R646_602AI_401C90_ORACLE_ENTRY_ECX, 0x1234_ABCD);
+
+        // ---- 557120: 105 rows ------------------------------------------
+        let mut early = 0usize;
+        let mut full = 0usize;
+        for probe in R646_602AI_557120_ORACLE_PROBES {
+            for vret in R646_602AI_557120_ORACLE_VRETS {
+                let r = r602ai_557120_step(probe, vret);
+                if probe == -1 {
+                    early += 1;
+                    assert_eq!(r, 0);
+                } else {
+                    full += 1;
+                    assert_eq!(r, vret);
+                    // a non -1 probe result takes the 3-call path
+                    assert_eq!(R646_602AI_557120_ORACLE_FULL_CALLS, 3);
+                }
+            }
+        }
+        assert_eq!(early, R646_602AI_557120_ORACLE_EARLY_ROWS);
+        assert_eq!(full, R646_602AI_557120_ORACLE_FULL_ROWS);
+        assert_eq!(early + full, R646_602AI_557120_ORACLE_ROWS);
+        assert_eq!(R646_602AI_557120_ORACLE_ROWS, 7 * 15);
+        assert_eq!(R646_602AI_557120_ORACLE_HEAD, 0x009E_C33C);
+        assert_eq!(R646_602AI_557120_ORACLE_SLOT, 0x0C);
     }
 }

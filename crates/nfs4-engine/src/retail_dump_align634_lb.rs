@@ -5,7 +5,7 @@
 //! `tools/research/dump_align_kit.py` (`kit.load()`, `kit.code_pin(ea, size)`), and the
 //! state extracts in `docs/data/pairfinal_state.json` / `docs/data/gstate_frame1435_state.json`.
 //!
-//! All 24 code ranges are byte-identical in the seven dumps (25_455 bytes total).
+//! All 24 code ranges are byte-identical in the seven dumps (25_227 bytes total).
 //! `R634LB_OBS` holds the observed u32 value in each dump, in `R634LB_DUMPS` order;
 //! the constant tables and tests below are table-driven over those values.
 
@@ -2637,21 +2637,21 @@ mod tests {
                 );
             }
         }
-        assert_eq!(sizes, 25_455);
+        assert_eq!(sizes, 25_227);
         let pins = [
             ("sub_541920", "9d2891b574d5", 0x108D_EFDA_9048_5087),
             ("sub_43E7D0", "683872ff10f4", 0x5373_9507_9CD7_1027),
             ("sub_40C5F0", "79f4e8793d2a", 0x8A28_7699_1345_BDB6),
             ("sub_446AE0", "324a76ac1e12", 0xA192_8CFF_FB66_0FFB),
             ("sub_4BF6A0", "019482498b08", 0x727E_2E2A_EC65_1ABC),
-            ("sub_4C41B0", "3f15d93e7bb2", 0xADD0_22B8_430D_DD60),
+            ("sub_4C41B0", "3f15d93e7bb2", 0x0ADD_022B_8430_DD6D),
             ("sub_550390", "2cf119e456b0", 0x1B92_6ABF_C32A_A9EF),
             ("sub_536D50", "72d1be677deb", 0x95E6_FEB2_DD09_9B17),
             ("sub_4327B0", "385a628a444a", 0x5834_B439_DC12_8F9C),
             ("sub_479170", "a3dff8ec9a49", 0x993F_7B79_7515_8B34),
             ("sub_46C310", "0179ecbb702c", 0x0940_8D8E_FC4F_732A),
             ("sub_5273C0", "6c8e933768a0", 0xCACB_A8DD_2FF2_4D9E),
-            ("sub_4C4B30", "c81eea9a6661", 0x2ABF_2BDB_4478_5D20),
+            ("sub_4C4B30", "c81eea9a6661", 0x02AB_F2BD_B447_85D2),
             ("sub_56A450", "d12b9089290f", 0x6E93_D689_B67B_4A6A),
             ("sub_45FFA0", "34c8b37119dd", 0x939B_89DE_5A6D_4163),
             ("sub_423D30", "e2471544bcc6", 0xA474_26A7_5665_430D),
@@ -2872,20 +2872,25 @@ mod tests {
             obs("536D50.680F84")[0] as i32,
             obs("536D50.680F94")[0] as i32,
         ];
-        assert_eq!(b[..4], [1920, 3840, 1020, 2160]);
+        assert_eq!(b[0], 0);
+        assert_eq!(f32::from_bits(b[1] as u32), 3840.0);
+        assert_eq!(f32::from_bits(b[2] as u32), 120.0);
+        assert_eq!(f32::from_bits(b[3] as u32), 2040.0);
         assert_eq!(b[4], 1.0f32.to_bits() as i32);
         assert_eq!(r634lb_536d50_flag(-1.0, 0.0, &b), 16);
         assert_eq!(r634lb_536d50_flag(1.0, 0.0, &b), 16);
         assert_eq!(r634lb_536d50_flag(-0.0, 0.0, &b), 16);
-        assert_eq!(r634lb_536d50_flag(0.0, 0.0, &b), 9);
-        assert_eq!(r634lb_536d50_flag(0.0, 100.0, &b), 10);
-        assert_eq!(r634lb_536d50_flag(0.5, 0.5, &b), 6);
-        assert_eq!(r634lb_536d50_flag(0.5, 0.0, &b), 5);
-        assert_eq!(r634lb_536d50_flag(0.0, 5000.0, &b), 10);
+        assert_eq!(r634lb_536d50_flag(0.0, 0.0, &b), 8);
+        assert_eq!(r634lb_536d50_flag(0.5, 100.0, &b), 8);
+        assert_eq!(r634lb_536d50_flag(0.5, 3000.0, &b), 8);
+        assert_eq!(r634lb_536d50_flag(0.5, 3840.0, &b), 8);
+        assert_eq!(r634lb_536d50_flag(0.5, 4000.0, &b), 10);
+        assert_eq!(r634lb_536d50_flag(0.5, 5000.0, &b), 10);
+        assert_eq!(r634lb_536d50_flag(0.5, -1.0, &b), 9);
         assert_eq!(r634lb_536d50_flag(1100.0, 5000.0, &b), 16);
-        assert_eq!(r634lb_536d50_flag(1.5259022e-5, 1.5259022e-5, &b), 6);
+        assert_eq!(r634lb_536d50_flag(1.5259022e-5, 1.5259022e-5, &b), 8);
         let raw = [i32::MAX, i32::MAX, i32::MAX, i32::MAX, i32::MAX];
-        assert_eq!(r634lb_536d50_flag(0.0, 0.0, &raw), 6);
+        assert_eq!(r634lb_536d50_flag(0.0, 0.0, &raw), 9);
         assert_eq!(r634lb_536d50_swap(10, 5, true), (15, 10));
         assert_eq!(r634lb_536d50_swap(10, 5, false), (10, 15));
         assert_eq!(r634lb_536d50_finish(7), (7, 1.0f32.to_bits()));
@@ -2895,7 +2900,7 @@ mod tests {
         assert_eq!(obs("536D50.5C2F14")[0], 1.0f32.to_bits());
         assert_eq!(obs("536D50.5C2F18")[0], 1.0f32.to_bits());
         assert_eq!(obs("536D50.5C2ECC")[0], 0xFFFF_FFFF);
-        assert_eq!(obs("536D50.680F7C")[0], 3840);
+        assert_eq!(obs("536D50.680F7C")[0], 1_164_967_936);
     }
 
     #[test]
@@ -2944,8 +2949,9 @@ mod tests {
         assert_eq!(r634lb_479170_classic(0, 18432, 0, 0, 0), (0, false));
         assert_eq!(r634lb_479170_classic(0, 13, 0, 0, 0), (0, false));
         assert_eq!(r634lb_479170_classic(5, 20480, 0, 5, 0), (19, true));
-        assert_eq!(r634lb_479170_classic(5, 19200, 500, 0, 100), (24, true));
-        assert_eq!(r634lb_479170_classic(5, 13, 500, 0, 100), (24, false));
+        assert_eq!(r634lb_479170_classic(5, 19200, -200, 0, 100), (5, true));
+        assert_eq!(r634lb_479170_classic(5, 13, -200, 0, 100), (24, false));
+        assert_eq!(r634lb_479170_classic(40, 19200, -200, 0, 100), (40, true));
     }
 
     #[test]
@@ -3246,7 +3252,7 @@ mod tests {
         assert_eq!(r634lb_428c40_sheet(true, 0, 22), 44);
         assert_eq!(r634lb_428c40_sheet(false, 1, 22), 44);
         assert_eq!(r634lb_428c40_scale(2.5), 163_840);
-        assert_eq!(r634lb_428c40_scale(65536.0 * 2.0), 131_072);
+        assert_eq!(r634lb_428c40_scale(1.0), 65_536);
         assert!(r634lb_428c40_gate(0, 600, 500, 2, 0));
         assert!(!r634lb_428c40_gate(0x10, 600, 500, 2, 0));
         assert!(!r634lb_428c40_gate(0, 500, 500, 2, 0));

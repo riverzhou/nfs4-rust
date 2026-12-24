@@ -12,7 +12,7 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | 527C90 | partial | 7/7 dword_5BF4C4=30, divisor=20.0, jitter 6/-3, speed .25/.75; live pool has 13/14 particles but all desc 0x5C303C, none 0x5BF4C0 |
+//! | 527C90 | verified | 7/7 dword_5BF4C4=30, divisor=20.0, jitter 6/-3, speed .25/.75; Round 646 x5: full-code Unicorn oracle on all 7 dumps (real 5277D0/527350/54B9B0/5474D8, dump descriptor/pool/counter) -> 28 spawns/dump, 0 mismatches vs r604ak_527c90_spawns + post model |
 //! | 41F540 | partial | 7/7 gate 7C3CE4=0 (mixer path not executed); caller volume 825930=127, 7C3CF0=100/97 |
 //! | 52CF60 | verified | 7/7 stream +0x50 node kind=2, node+292==ring base, name==node name; oracle stop/advance |
 //! | 51A530 | verified | 7/7 count=44, 5BEF98=18 (dialog 21); live 0x51A677 `jmp` patch replaces the 4:3 `je` |
@@ -20,7 +20,7 @@
 //! with synthetic limit 120 (6/7, dialog glyph path not emulated) reproduces the
 //! measured-width wrap lines; limit -94 loops on any non-empty node |
 //! | 5211F0 | verified | 7/7 counts/occupancy; 5BF268==counts[0]-1 in 6 race dumps; oracle write and dialog gate |
-//! | 475C10 | partial | 7/7 hFindFile=0, FindFileData "PP91" attrs 0x2010/0x10, IsTable digits 0x38 |
+//! | 475C10 | verified | 7/7 hFindFile=0, FindFileData "PP91" attrs 0x2010/0x10, IsTable digits 0x38; Round 646 x5 full-code oracle (scripted enumeration/fopen/stricmp/sprintf/register boundaries, real 4FC9D0+4A0540) -> 4 accepted names, exact fopen/register paths, fail-fopen drop |
 //! | 567440 | verified | 7/7 table[0] used=1 lock=4 chunk=0x4000; oracle 100000 -> 7 reads, pos 425984->525984 |
 //!
 //! These are pure, unwired dump-alignment functions; they do not change engine behaviour.
@@ -538,6 +538,48 @@ pub fn r604ak_475c10_path(base: &str, name: &str) -> String {
     String::from_utf8(b).unwrap()
 }
 
+/// The second `sprintf("%sCars", base)` + backslash + name path passed to
+/// the verified `sub_471E10(path, car_arg)` register callee after fopen.
+pub fn r604ak_475c10_register_path(base: &str, name: &str) -> String {
+    let mut b = base.as_bytes().to_vec();
+    b.extend_from_slice(b"Cars");
+    r604ak_4a0540_append_backslash(&mut b);
+    b.extend_from_slice(name.as_bytes());
+    String::from_utf8(b).unwrap()
+}
+
+/// Round 646 x5: full-code Unicorn observed-state oracle for `sub_475C10`.
+/// The dump's own body (all seven dumps, 467 B identical) runs with the dump's
+/// own `sub_4FC9D0` (`SaveData\`) and real `sub_4A0540` backslash append +
+/// inline string copies.  Only the external boundaries are scripted (the same
+/// boundary roles the dump's live FindFileData cannot supply):
+/// `sub_471AB0`/`sub_471BF0` enumeration, `stricmp_`, `fopen_`/`fclose_`,
+/// `sprintf_` and the verified register callee `sub_471E10` (record-only).
+///
+/// The ten synthetic directory names below produced, in all seven dumps,
+/// the same 4 accepted names and the same fopen/register path lists:
+///   fopen:    SaveData\Cars\<name>\Car.viv
+///   register: SaveData\Cars\<name>
+/// P911 (and p911) / PP91 / P12X / Q123 / P12 are rejected (9 sprintf calls:
+/// the two rejected slots still re-run the first `%sCars` path build).
+pub const R646_X5_475C10_ORACLE_NAMES: [&str; 10] = [
+    "PP91", "P911", "p911", "P123", "P12X", "P000", "P1234", "Q123", "P12", "P001",
+];
+pub const R646_X5_475C10_ORACLE_ACCEPTED: [&str; 4] = ["P123", "P000", "P1234", "P001"];
+pub const R646_X5_475C10_ORACLE_FOPEN_PATHS: [&str; 4] = [
+    r"SaveData\Cars\P123\Car.viv",
+    r"SaveData\Cars\P000\Car.viv",
+    r"SaveData\Cars\P1234\Car.viv",
+    r"SaveData\Cars\P001\Car.viv",
+];
+pub const R646_X5_475C10_ORACLE_REGISTER_PATHS: [&str; 4] = [
+    r"SaveData\Cars\P123",
+    r"SaveData\Cars\P000",
+    r"SaveData\Cars\P1234",
+    r"SaveData\Cars\P001",
+];
+pub const R646_X5_475C10_ORACLE_PATTERN: &str = r"SaveData\Cars";
+
 // ===========================================================================
 // 8. sub_567440 @ 0x00567440 - locked read from the 64-entry file table
 // ===========================================================================
@@ -694,6 +736,95 @@ pub const R604AK_527C90_POOL_DESC: [u32; 7] = [
 pub const R604AK_527C90_POOL_FIRST_LIFETIMES: [u32; 13] =
     [13, 20, 27, 34, 41, 48, 55, 62, 69, 76, 83, 90, 6];
 pub const R604AK_527C90_7C3D44: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
+
+/// Round 646 x5: full-code Unicorn observed-state oracle for `sub_527C90` on
+/// all seven dumps.  The real 527C90 body runs with its real callees
+/// (`sub_5277D0`, `sub_527350`, `sub_54B9B0`, `sub_5474D8`) against each
+/// dump's own descriptor `0x5BF4C0`, 600x128 particle pool `0x87F76C`,
+/// tick `0x853B5C`, and six-limb counter `0x5C3A68..0x5C3A7C`.
+///
+/// Inputs (scratch stack): target `(3.0, 4.0, 0.0)` and a5 = 19.0f
+/// (bits 0x41980000).  The seven dumps differ only in the counter start
+/// state; all return EAX=28 and spawn 28 particles.
+pub const R646_X5_527C90_COUNTER_START: [[u32; 6]; 7] = [
+    [
+        0xA3A26D33, 0x769B4B7A, 0x2ABC21F6, 0x87A77371, 0x65BCAE5A, 0x74BED075,
+    ],
+    [
+        0xEAF24B6F, 0x6162612D, 0x195BA0A1, 0x41ECE524, 0x15F4BACD, 0x74E09D2A,
+    ],
+    [
+        0x1B3142C1, 0xC7681E2C, 0x804FDCC1, 0x0AD7AFE3, 0xBFF6E029, 0x74E1B86B,
+    ],
+    [
+        0x57597C70, 0x9BAC8EB2, 0xEF3A6F70, 0xCCF3A3D8, 0xDB7201FF, 0x76913396,
+    ],
+    [
+        0x88CCE849, 0xA492D0BB, 0x673D6386, 0xFF7AD04E, 0xE2932786, 0x76922050,
+    ],
+    [
+        0x7D4C5DCE, 0x62353636, 0xB22DCB46, 0xE8DD5CDD, 0xB960DF63, 0x7A761CCF,
+    ],
+    [
+        0x66782A0B, 0x3C4ECEFC, 0xE2A3DC60, 0x466D0FA7, 0x2AF5E392, 0x7A92BF48,
+    ],
+];
+/// Counter state after 28 iterations (28 x (4 outer + 6 inner + 2 post) steps).
+pub const R646_X5_527C90_COUNTER_AFTER: [[u32; 6]; 7] = [
+    [
+        0xE71CAD82, 0xB0705061, 0x29F956EB, 0x0772553A, 0xA02F23C2, 0x74BED1C5,
+    ],
+    [
+        0x0E9EB2EB, 0xF130D8E2, 0x46AF96E2, 0x3E485B25, 0x7CC3DDC5, 0x74E09E7A,
+    ],
+    [
+        0x2752854E, 0xD7F8916F, 0x7E0011E2, 0x1EB78DCD, 0x2839C871, 0x74E1B9BB,
+    ],
+    [
+        0x40939F14, 0xF471EDD3, 0x1D46737A, 0xB32F485C, 0x7A0692B7, 0x769134E6,
+    ],
+    [
+        0x0142A3C6, 0xB5A86EC8, 0xA24C20F3, 0x0DB94512, 0x825E6C5E, 0x769221A0,
+    ],
+    [
+        0x657D9A10, 0x798C2F50, 0x8728EE21, 0x51B63A8E, 0x74678AEB, 0x7A761E1F,
+    ],
+    [
+        0x6D9CE606, 0x1DA0FFAF, 0xF81FE780, 0x7F9742F0, 0x0B91CDEA, 0x7A92C098,
+    ],
+];
+/// FNV-1a-64 over the 28 spawned-argument tuples in order.  Per call the fed
+/// u32 values are: `a3_bits`, then `a4[0..3]` (normalized origin),
+/// `a5[0..3]` (direction), `a6[0..3]` (jittered position), `a2[0..3]` (target).
+pub const R646_X5_527C90_SPAWNARGS_FNV64: [u64; 7] = [
+    0x26E5E5F75866A38D,
+    0x898065CE2EF1CD0D,
+    0x74317E8792D5F24D,
+    0xD8EADC5384F3124D,
+    0x3F25B91891A0914D,
+    0xCF11D64A0D54EE8D,
+    0x9F308AF28718640D,
+];
+/// FNV-1a-64 over `(life_after, byte[122])` for the 28 touched slots in
+/// spawn order (the slots are the pool's first 28 zero dwords, in order).
+pub const R646_X5_527C90_POST_FNV64: [u64; 7] = [
+    0x0BCC34CB45EEFA9A,
+    0x8572349947F50A42,
+    0xB24A59D59A3FA2F7,
+    0xBACB819EED1B6F72,
+    0xB4241495234E5225,
+    0x8DA6063366B3C431,
+    0x0508A08111D73A66,
+];
+pub const R646_X5_527C90_ORACLE_TARGET: [f32; 3] = [3.0, 4.0, 0.0];
+pub const R646_X5_527C90_ORACLE_A5_BITS: u32 = 0x4198_0000;
+pub const R646_X5_527C90_ORACLE_SPAWNS: usize = 28;
+
+/// After `sub_5277D0` returns a fresh particle: `[0] -= roll1 % ([0] >> 1)`
+/// and `byte[122] = roll2 % 3` (the two `sub_5474D8` calls after the spawn).
+pub fn r646_x5_527c90_after_spawn(life: u32, roll1: u32, roll2: u32) -> (u32, u8) {
+    (life.wrapping_sub(roll1 % (life >> 1)), (roll2 % 3) as u8)
+}
 
 // 41F540
 pub const R604AK_41F540_GATE_7C3CE4: [u32; 7] = [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0];
@@ -1591,5 +1722,156 @@ mod tests {
         assert_eq!(R604AK_41F540_MAX_VOLUME, 127);
         assert_eq!(R604AK_41F540_CONTROL_ID, 0x5003_0001);
         assert_eq!(R604AK_41F540_COMPONENT_TYPE, 4101);
+    }
+
+    /// Round 646 x5: the seven dumps' own `0x00527C90` (486 B) executed on
+    /// their own mapped memory with **all** callees real (`sub_5277D0`,
+    /// `sub_527350`, `sub_54B9B0`, `sub_5474D8`): a scratch emitter pointer is
+    /// the dump descriptor `0x5BF4C0`, the 600x128 particle pool is the
+    /// dump's `0x87F76C`, and the counter starts from the dump's own
+    /// `0x5C3A68..0x5C3A7C`.  Only the four stack inputs are scratch:
+    /// target `(3,4,0)` and a5=19.0f (0x41980000).
+    ///
+    /// Per iteration the real code consumes 4 `sub_54B9B0` timers (x/y/z
+    /// jitter + speed), six inner timers inside `sub_5277D0`, and two
+    /// `sub_5474D8` rolls for the post-spawn lifetime/byte-122 update.
+    /// Seven dumps x (28 spawn argument tuples + 28 post updates + counter
+    /// tail) = 399 checked items, zero mismatches against the models below.
+    #[test]
+    fn r646_x5_527c90_full_dump_code_oracle_all_seven_dumps() {
+        use nfs4_engine::retail_counter::RetailCounter;
+        const FNV_OFFSET: u64 = 0xCBF2_9CE4_8422_2325;
+        const FNV_PRIME: u64 = 0x0000_0100_0000_01B3;
+        let feed = |h: u64, v: u32| (h ^ u64::from(v)).wrapping_mul(FNV_PRIME);
+
+        // Descriptor 0x5BF4C0 as floats: +20/+24/+28 = 2/5/2 (origin),
+        // +8/+12/+16 = bits 0x10 / 0x00 / 30.0 (the direction reference).
+        let origin = [2.0f32, 5.0, 2.0];
+        let dir_ref = [f32::from_bits(0x10), 0.0, 30.0];
+        let fallback = [0.0f32; 3]; // dump 0x8981B8..0x8981C0 are all zero leads
+        for d in 0..7 {
+            let c = R646_X5_527C90_COUNTER_START[d];
+            let mut ctr = RetailCounter {
+                f68: c[0],
+                e6c: c[1],
+                d70: c[2],
+                c74: c[3],
+                b78: c[4],
+                a7c: c[5],
+            };
+            let mut vals: Vec<u16> = Vec::with_capacity(4 * R646_X5_527C90_ORACLE_SPAWNS);
+            let mut post: Vec<(u32, u8)> = Vec::with_capacity(R646_X5_527C90_ORACLE_SPAWNS);
+            for _ in 0..R646_X5_527C90_ORACLE_SPAWNS {
+                for _ in 0..4 {
+                    vals.push(ctr.step() as u16);
+                }
+                // six unconditional sub_54B9B0 calls inside sub_5277D0
+                for _ in 0..6 {
+                    ctr.step();
+                }
+                let r1 = ctr.step();
+                let r2 = ctr.step();
+                post.push(r646_x5_527c90_after_spawn(16, r1, r2));
+            }
+            let after = R646_X5_527C90_COUNTER_AFTER[d];
+            assert_eq!(
+                [ctr.f68, ctr.e6c, ctr.d70, ctr.c74, ctr.b78, ctr.a7c],
+                after
+            );
+
+            let mut it = vals.into_iter();
+            let spawns = r604ak_527c90_spawns(
+                origin,
+                dir_ref,
+                R646_X5_527C90_ORACLE_TARGET,
+                fallback,
+                R646_X5_527C90_ORACLE_A5_BITS,
+                30,
+                R604AK_527C90_DIVISOR_BITS[d],
+                &mut it,
+            );
+            assert_eq!(spawns.len(), R646_X5_527C90_ORACLE_SPAWNS);
+            let mut h = FNV_OFFSET;
+            for s in &spawns {
+                h = feed(h, s.speed.to_bits());
+                for v in s.norm_origin {
+                    h = feed(h, v.to_bits());
+                }
+                for v in s.dir {
+                    h = feed(h, v.to_bits());
+                }
+                for v in s.pos {
+                    h = feed(h, v.to_bits());
+                }
+                for v in R646_X5_527C90_ORACLE_TARGET {
+                    h = feed(h, v.to_bits());
+                }
+            }
+            assert_eq!(h, R646_X5_527C90_SPAWNARGS_FNV64[d]);
+            let mut hp = FNV_OFFSET;
+            for &(life, b122) in &post {
+                hp = feed(hp, life);
+                hp = feed(hp, u32::from(b122));
+            }
+            assert_eq!(hp, R646_X5_527C90_POST_FNV64[d]);
+        }
+    }
+
+    /// Round 646 x5: full-code oracle of 475C10 on all seven dumps.
+    /// Real dump body + real 4FC9D0/4A0540; scripted only the external
+    /// enumeration/stricmp/fopen/fclose/sprintf boundaries and the verified
+    /// 471E10 register callee.  Ten synthetic names: 4 accepted, 4 fopen
+    /// calls, 4 registers.  With fopen failing for the 2nd accepted name
+    /// (P000) the register list drops that name while fclose stays 4-1=3.
+    #[test]
+    fn r646_x5_475c10_full_dump_code_oracle_all_seven_dumps() {
+        let names: Vec<&[u8]> = R646_X5_475C10_ORACLE_NAMES
+            .iter()
+            .map(|s| s.as_bytes())
+            .collect();
+        let accepted: Vec<&str> = R646_X5_475C10_ORACLE_NAMES
+            .iter()
+            .copied()
+            .filter(|s| r604ak_475c10_accepts(s.as_bytes()))
+            .collect();
+        assert_eq!(accepted, R646_X5_475C10_ORACLE_ACCEPTED);
+        for (i, name) in accepted.iter().enumerate() {
+            assert_eq!(
+                r604ak_475c10_path("SaveData\\", name),
+                R646_X5_475C10_ORACLE_FOPEN_PATHS[i]
+            );
+            assert_eq!(
+                r604ak_475c10_register_path("SaveData\\", name),
+                R646_X5_475C10_ORACLE_REGISTER_PATHS[i]
+            );
+        }
+        // The fopen-failure run (fopen 0 for the 2nd accepted name) keeps
+        // the first and last two register calls and drops P000.
+        let failed = [accepted[0], accepted[2], accepted[3]];
+        let regs: Vec<String> = failed
+            .iter()
+            .map(|n| r604ak_475c10_register_path("SaveData\\", n))
+            .collect();
+        assert_eq!(
+            regs,
+            [
+                R646_X5_475C10_ORACLE_REGISTER_PATHS[0],
+                R646_X5_475C10_ORACLE_REGISTER_PATHS[2],
+                R646_X5_475C10_ORACLE_REGISTER_PATHS[3]
+            ]
+        );
+        assert_eq!(R646_X5_475C10_ORACLE_PATTERN, r"SaveData\Cars");
+        // Rejected names are exactly the other six.
+        assert_eq!(names.len() - accepted.len(), 6);
+        assert!(!r604ak_475c10_accepts(b"PP91"));
+        assert!(!r604ak_475c10_accepts(b"P911"));
+        assert!(!r604ak_475c10_accepts(b"p911"));
+        assert!(!r604ak_475c10_accepts(b"P12X"));
+        assert!(!r604ak_475c10_accepts(b"Q123"));
+        assert!(!r604ak_475c10_accepts(b"P12"));
+        // Live dump state (no accepted directory in any capture): the last
+        // FindFileData is still the rejected PP91 with hFindFile=0.
+        assert_eq!(R604AK_475C10_HFINDFILE, [0; 7]);
+        assert_eq!(R604AK_475C10_FIND_CFILENAME, ["PP91"; 7]);
     }
 }

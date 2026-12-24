@@ -1,0 +1,642 @@
+{
+ "oracle": "Round646 x5: full-code Unicorn observed-state oracle for sub_527C90 (486 B) on all seven dumps",
+ "dump_order": [
+  "pairfinal",
+  "gstatecheck",
+  "gstatecheck2",
+  "inputlive",
+  "inputlive2",
+  "dialog",
+  "pause"
+ ],
+ "code": {
+  "ea": "0x00527C90",
+  "size": 486,
+  "sha256": "1c9c0453b884bc11b76242ca427f0ed285991a19c79f07c9b335fd4de740dfb7",
+  "fnv64": "0x3FE1A6FF4FF8BD97",
+  "same_in_7": true
+ },
+ "descriptor": "0x005BF4C0",
+ "particle_pool": "0x0087F76C",
+ "tick": "0x00853B5C",
+ "counter": "0x005C3A68..0x005C3A7C",
+ "inputs": {
+  "target": [
+   3.0,
+   4.0,
+   0.0
+  ],
+  "a5_bits": "0x41980000",
+  "note": "only these stack inputs are synthetic; descriptor/pool/tick/counter are the dump values"
+ },
+ "callees_run_real": [
+  "0x005277D0",
+  "0x00527350",
+  "0x0054B9B0",
+  "0x005474D8"
+ ],
+ "per_iteration_5474D8_calls": {
+  "outer_jitter_speed": 4,
+  "inside_5277D0": 6,
+  "post": 2
+ },
+ "spawnarg_hash_layout": "FNV-1a-64 over, per spawn: speed bits; norm_origin[0..3] bits; dir[0..3] bits; pos[0..3] bits; target[0..3] bits",
+ "post_hash_layout": "FNV-1a-64 over, per touched slot in spawn order: life_after u32; byte[122]",
+ "dumps": {
+  "pairfinal": {
+   "ret": 28,
+   "nspawn": 28,
+   "touched": [
+    12,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40
+   ],
+   "spawnargs_fnv64": "0x26E5E5F75866A38D",
+   "post_fnv64": "0x0BCC34CB45EEFA9A",
+   "counter_start": [
+    "0xA3A26D33",
+    "0x769B4B7A",
+    "0x2ABC21F6",
+    "0x87A77371",
+    "0x65BCAE5A",
+    "0x74BED075"
+   ],
+   "counter_after": [
+    "0xE71CAD82",
+    "0xB0705061",
+    "0x29F956EB",
+    "0x0772553A",
+    "0xA02F23C2",
+    "0x74BED1C5"
+   ],
+   "first_spawn": {
+    "speed_bits": "0x3F58EAC0",
+    "norm_origin_bits": [
+     "0x3EB2416A",
+     "0x3F5ED1C4",
+     "0x3EB2416A"
+    ],
+    "dir_bits": [
+     "0x3DCA0372",
+     "0x3E06ACF7",
+     "0xBF7C844F"
+    ],
+    "pos_bits": [
+     "0x40735780",
+     "0x40A1BF00",
+     "0x40931240"
+    ],
+    "target_bits": [
+     "0x40400000",
+     "0x40800000",
+     "0x00000000"
+    ]
+   },
+   "first_particle": {
+    "slot": 12,
+    "life": 16,
+    "byte122": 1
+   },
+   "last_particle": {
+    "slot": 40,
+    "life": 15,
+    "byte122": 1
+   }
+  },
+  "gstatecheck": {
+   "ret": 28,
+   "nspawn": 28,
+   "touched": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41
+   ],
+   "spawnargs_fnv64": "0x898065CE2EF1CD0D",
+   "post_fnv64": "0x8572349947F50A42",
+   "counter_start": [
+    "0xEAF24B6F",
+    "0x6162612D",
+    "0x195BA0A1",
+    "0x41ECE524",
+    "0x15F4BACD",
+    "0x74E09D2A"
+   ],
+   "counter_after": [
+    "0x0E9EB2EB",
+    "0xF130D8E2",
+    "0x46AF96E2",
+    "0x3E485B25",
+    "0x7CC3DDC5",
+    "0x74E09E7A"
+   ],
+   "first_spawn": {
+    "speed_bits": "0x3F7A2940",
+    "norm_origin_bits": [
+     "0x3EB2416A",
+     "0x3F5ED1C4",
+     "0x3EB2416A"
+    ],
+    "dir_bits": [
+     "0x3DCA0372",
+     "0x3E06ACF7",
+     "0xBF7C844F"
+    ],
+    "pos_bits": [
+     "0x400F8580",
+     "0x40E2EDC0",
+     "0x409D7EC0"
+    ],
+    "target_bits": [
+     "0x40400000",
+     "0x40800000",
+     "0x00000000"
+    ]
+   },
+   "first_particle": {
+    "slot": 14,
+    "life": 12,
+    "byte122": 2
+   },
+   "last_particle": {
+    "slot": 41,
+    "life": 15,
+    "byte122": 0
+   }
+  },
+  "gstatecheck2": {
+   "ret": 28,
+   "nspawn": 28,
+   "touched": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41
+   ],
+   "spawnargs_fnv64": "0x74317E8792D5F24D",
+   "post_fnv64": "0xB24A59D59A3FA2F7",
+   "counter_start": [
+    "0x1B3142C1",
+    "0xC7681E2C",
+    "0x804FDCC1",
+    "0x0AD7AFE3",
+    "0xBFF6E029",
+    "0x74E1B86B"
+   ],
+   "counter_after": [
+    "0x2752854E",
+    "0xD7F8916F",
+    "0x7E0011E2",
+    "0x1EB78DCD",
+    "0x2839C871",
+    "0x74E1B9BB"
+   ],
+   "first_spawn": {
+    "speed_bits": "0x3F457E00",
+    "norm_origin_bits": [
+     "0x3EB2416A",
+     "0x3F5ED1C4",
+     "0x3EB2416A"
+    ],
+    "dir_bits": [
+     "0x3DCA0372",
+     "0x3E06ACF7",
+     "0xBF7C844F"
+    ],
+    "pos_bits": [
+     "0x40093A80",
+     "0x40A62F40",
+     "0x4090F280"
+    ],
+    "target_bits": [
+     "0x40400000",
+     "0x40800000",
+     "0x00000000"
+    ]
+   },
+   "first_particle": {
+    "slot": 14,
+    "life": 16,
+    "byte122": 0
+   },
+   "last_particle": {
+    "slot": 41,
+    "life": 9,
+    "byte122": 2
+   }
+  },
+  "inputlive": {
+   "ret": 28,
+   "nspawn": 28,
+   "touched": [
+    6,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40
+   ],
+   "spawnargs_fnv64": "0xD8EADC5384F3124D",
+   "post_fnv64": "0xBACB819EED1B6F72",
+   "counter_start": [
+    "0x57597C70",
+    "0x9BAC8EB2",
+    "0xEF3A6F70",
+    "0xCCF3A3D8",
+    "0xDB7201FF",
+    "0x76913396"
+   ],
+   "counter_after": [
+    "0x40939F14",
+    "0xF471EDD3",
+    "0x1D46737A",
+    "0xB32F485C",
+    "0x7A0692B7",
+    "0x769134E6"
+   ],
+   "first_spawn": {
+    "speed_bits": "0x3F5B5B80",
+    "norm_origin_bits": [
+     "0x3EB2416A",
+     "0x3F5ED1C4",
+     "0x3EB2416A"
+    ],
+    "dir_bits": [
+     "0x3DCA0372",
+     "0x3E06ACF7",
+     "0xBF7C844F"
+    ],
+    "pos_bits": [
+     "0x3F780C00",
+     "0x40C94A80",
+     "0x40076C80"
+    ],
+    "target_bits": [
+     "0x40400000",
+     "0x40800000",
+     "0x00000000"
+    ]
+   },
+   "first_particle": {
+    "slot": 6,
+    "life": 16,
+    "byte122": 0
+   },
+   "last_particle": {
+    "slot": 40,
+    "life": 15,
+    "byte122": 0
+   }
+  },
+  "inputlive2": {
+   "ret": 28,
+   "nspawn": 28,
+   "touched": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41
+   ],
+   "spawnargs_fnv64": "0x3F25B91891A0914D",
+   "post_fnv64": "0xB4241495234E5225",
+   "counter_start": [
+    "0x88CCE849",
+    "0xA492D0BB",
+    "0x673D6386",
+    "0xFF7AD04E",
+    "0xE2932786",
+    "0x76922050"
+   ],
+   "counter_after": [
+    "0x0142A3C6",
+    "0xB5A86EC8",
+    "0xA24C20F3",
+    "0x0DB94512",
+    "0x825E6C5E",
+    "0x769221A0"
+   ],
+   "first_spawn": {
+    "speed_bits": "0x3F736940",
+    "norm_origin_bits": [
+     "0x3EB2416A",
+     "0x3F5ED1C4",
+     "0x3EB2416A"
+    ],
+    "dir_bits": [
+     "0x3DCA0372",
+     "0x3E06ACF7",
+     "0xBF7C844F"
+    ],
+    "pos_bits": [
+     "0x3E709800",
+     "0x409DCD80",
+     "0x406F4B00"
+    ],
+    "target_bits": [
+     "0x40400000",
+     "0x40800000",
+     "0x00000000"
+    ]
+   },
+   "first_particle": {
+    "slot": 14,
+    "life": 16,
+    "byte122": 2
+   },
+   "last_particle": {
+    "slot": 41,
+    "life": 10,
+    "byte122": 2
+   }
+  },
+  "dialog": {
+   "ret": 28,
+   "nspawn": 28,
+   "touched": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27
+   ],
+   "spawnargs_fnv64": "0xCF11D64A0D54EE8D",
+   "post_fnv64": "0x8DA6063366B3C431",
+   "counter_start": [
+    "0x7D4C5DCE",
+    "0x62353636",
+    "0xB22DCB46",
+    "0xE8DD5CDD",
+    "0xB960DF63",
+    "0x7A761CCF"
+   ],
+   "counter_after": [
+    "0x657D9A10",
+    "0x798C2F50",
+    "0x8728EE21",
+    "0x51B63A8E",
+    "0x74678AEB",
+    "0x7A761E1F"
+   ],
+   "first_spawn": {
+    "speed_bits": "0x3F502F80",
+    "norm_origin_bits": [
+     "0x3EB2416A",
+     "0x3F5ED1C4",
+     "0x3EB2416A"
+    ],
+    "dir_bits": [
+     "0x3DCA0372",
+     "0x3E06ACF7",
+     "0xBF7C844F"
+    ],
+    "pos_bits": [
+     "0x40548A00",
+     "0x40BEFE40",
+     "0x40827440"
+    ],
+    "target_bits": [
+     "0x40400000",
+     "0x40800000",
+     "0x00000000"
+    ]
+   },
+   "first_particle": {
+    "slot": 0,
+    "life": 15,
+    "byte122": 1
+   },
+   "last_particle": {
+    "slot": 27,
+    "life": 9,
+    "byte122": 0
+   }
+  },
+  "pause": {
+   "ret": 28,
+   "nspawn": 28,
+   "touched": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41
+   ],
+   "spawnargs_fnv64": "0x9F308AF28718640D",
+   "post_fnv64": "0x0508A08111D73A66",
+   "counter_start": [
+    "0x66782A0B",
+    "0x3C4ECEFC",
+    "0xE2A3DC60",
+    "0x466D0FA7",
+    "0x2AF5E392",
+    "0x7A92BF48"
+   ],
+   "counter_after": [
+    "0x6D9CE606",
+    "0x1DA0FFAF",
+    "0xF81FE780",
+    "0x7F9742F0",
+    "0x0B91CDEA",
+    "0x7A92C098"
+   ],
+   "first_spawn": {
+    "speed_bits": "0x3F4BECC0",
+    "norm_origin_bits": [
+     "0x3EB2416A",
+     "0x3F5ED1C4",
+     "0x3EB2416A"
+    ],
+    "dir_bits": [
+     "0x3DCA0372",
+     "0x3E06ACF7",
+     "0xBF7C844F"
+    ],
+    "pos_bits": [
+     "0x400BDF00",
+     "0x40A6FB40",
+     "0x3FACED00"
+    ],
+    "target_bits": [
+     "0x40400000",
+     "0x40800000",
+     "0x00000000"
+    ]
+   },
+   "first_particle": {
+    "slot": 14,
+    "life": 13,
+    "byte122": 1
+   },
+   "last_particle": {
+    "slot": 41,
+    "life": 10,
+    "byte122": 0
+   }
+  }
+ }
+}

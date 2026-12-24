@@ -23,7 +23,7 @@
 //! | `sub_484CB0` | verified | 726C14=0 -> default path, ret 0; 726C9C[0]=255 (no +20 step); 726C58=352.5, 726C50=127.5 -> 225; 726C18=0; final 5C2EB4=0x3f7fff00, 5C2EB8=0x37800080 equal the tail stores |
 //! | `sub_539F80` | partial | 7C4CF4=0, 7C4BEC=0 7/7; only record 661950[0]=0x65b030 (pause also 661958[0]=0x65f1d0); +0x54 field is 0 -> skip update; dbl 5A9798=0x3ff592ccf6be37df; kept gains do not satisfy the function's ratio |
 //! | `sub_587FB0` | verified (observed-state, Round645 w2) | dump 0x00587FB0 executed on 7/7 dumps with their T50/T60/A12BB0 tables and scratch state (30B block, 56 words): all seven agree; byte1 high nibble = lane0 ramp bank, low nibble = lane1 bank; corrected model matches bit-exact, output lanes 0xF000AEE2/0xC1738C7C |
-//! | `sub_451380` | partial | 5B0718=[1,2,2,2,2,1,1,40], pointers 5B07A0[0..6] resolve in 7/7; all seven entry structs are zero dwords in 7/7 -> match/clear/commit body never runs |
+//! | `sub_451380` | verified | 5B0718=[1,2,2,2,2,1,1,40], pointers 5B07A0[0..6] resolve in 7/7; Round 646 x5 full-code oracle scripts the enumeration (4536F0/453660 etc.) and observes the real match->clear->commit loop for all 7 dumps (11 scenarios identical) |
 //! | `sub_52E0F0` | verified (observed-state) | unique valid STRM header per dump (byte scan, state[0]==header); state[1]=1, state[2]=0 in 7/7 -> early return 0 without block walk; state[3] block has 0x100, 0x62c or 0x64c; function bytes patched by rel32 jmp at +0x3a/+0x4e |
 //!
 //! None of these pure functions is wired into engine behaviour.
@@ -1170,6 +1170,75 @@ pub fn r599n_451380_zero_entry_result(kind: usize, key2_present: bool) -> i32 {
     }
 }
 
+/// Round 646 x5: observable result of the whole `sub_451380` body over a
+/// scripted file enumeration (`4536F0`) and commit (`453660`).  The enumeration
+/// entries are the (first, second) dword pairs written into the dump's static
+/// entry slot; `None` returns 0 (end of enumeration).  `commit_results[i]` is
+/// the EAX returned by the i-th `sub_453660` call (default 0).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct R646X5_451380Run {
+    pub ret: i32,
+    /// 1-based loop indices whose record was cleared (`*v8 = 0`).
+    pub cleared: Vec<usize>,
+    /// 1-based loop indices for which `sub_453660` was called.
+    pub commits: Vec<usize>,
+    /// Number of `sub_4500D0` table-clear calls (kind==1).
+    pub clear_table_calls: u32,
+    pub called_453800: bool,
+}
+
+/// Full-loop model used by the Round 646 x5 dump-code oracle for 451380.
+pub fn r646_x5_451380_run(
+    kind: usize,
+    key1: Option<u32>,
+    key2: Option<u32>,
+    records: &[Option<(u32, u32)>],
+    commit_results: &[i32],
+    ret_453800: i32,
+) -> R646X5_451380Run {
+    let mut out = R646X5_451380Run {
+        ret: 0,
+        cleared: Vec::new(),
+        commits: Vec::new(),
+        clear_table_calls: 0,
+        called_453800: false,
+    };
+    if key1.is_none() && key2.is_none() {
+        if kind == 1 {
+            out.clear_table_calls += 1;
+        }
+        out.called_453800 = true;
+        out.ret = ret_453800;
+        return out;
+    }
+    if r599n_451380_early_zero(R599N_451380_KIND_OPCODE[kind], key2.is_some()) {
+        return out;
+    }
+    for (idx, rec) in records.iter().enumerate() {
+        let Some((first, second)) = *rec else { break };
+        if !r599n_451380_entry_matches(key1, key2, first, second) {
+            continue;
+        }
+        out.cleared.push(idx + 1);
+        out.commits.push(idx + 1);
+        // The oracle's scripted 453660 return repeats its last value (or 0
+        // when the script is empty), so a second match sees the same result.
+        let commit = if commit_results.is_empty() {
+            0
+        } else {
+            commit_results[(out.commits.len() - 1).min(commit_results.len() - 1)]
+        };
+        if kind == 1 {
+            out.clear_table_calls += 1;
+        }
+        if commit == 0 {
+            return out;
+        }
+    }
+    out.ret = 1;
+    out
+}
+
 // ===========================================================================
 // sub_52E0F0 (STRM block cursor)
 // ===========================================================================
@@ -1797,5 +1866,116 @@ mod tests {
         assert_eq!(r599n_539e10(0, 1), 105);
         assert_eq!(r599n_539e10(1, 0), 75);
         assert_eq!(0x853A30u32 + 32 * 2, 0x853A70);
+    }
+
+    /// Round 646 x5: full-code oracle of 451380 (285 B) on all seven dumps.
+    /// Real dump body on the dump's own static entry slot (`0x5B07A0[kind]`);
+    /// only the verified file-backed enumeration/commit callees are scripted
+    /// (4536F0 writes a synthetic record into EBX and returns 1, then 0 at the
+    /// terminator; 453660 returns the scripted commit result; 4500D0 and
+    /// 453800 only record).  All seven dumps gave identical results for the
+    /// 11 scenarios below.
+    #[test]
+    fn r646_x5_451380_dump_code_oracle_match_commit_path() {
+        let run = |kind: usize,
+                   key1: Option<u32>,
+                   key2: Option<u32>,
+                   records: &[Option<(u32, u32)>],
+                   commits: &[i32]| {
+            r646_x5_451380_run(kind, key1, key2, records, commits, 0x77)
+        };
+        const K1: u32 = 0x1111_1111;
+        const K2: u32 = 0x2222_2222;
+        let hit = [Some((K1, K2)), None];
+
+        // match on key1 only: slot[0] cleared, 453660(kind=2,i=1,slot) once,
+        // next enumeration returns 0 -> loop ends with EAX=1.
+        let r = run(2, Some(K1), None, &hit, &[1]);
+        assert_eq!(r.ret, 1);
+        assert_eq!(r.cleared, [1]);
+        assert_eq!(r.commits, [1]);
+        assert_eq!(r.clear_table_calls, 0);
+        assert!(!r.called_453800);
+
+        // both keys present -> still matches.
+        let r = run(2, Some(K1), Some(K2), &hit, &[1]);
+        assert_eq!((r.ret, r.cleared.clone()), (1, vec![1]));
+        assert_eq!(r.commits, [1]);
+        // key2 only (a2=null, a4!=null) matches entry[1].
+        let r = run(2, None, Some(K2), &hit, &[1]);
+        assert_eq!((r.ret, r.cleared.clone()), (1, vec![1]));
+        assert_eq!(r.commits, [1]);
+
+        // kind==1: after the commit, 4500D0 is called (ECX = a3) and the
+        // loop continues to the terminator; ret stays 1.
+        let r = run(1, Some(K1), None, &[Some((K1, 0x3333_3333)), None], &[1]);
+        assert_eq!(r.ret, 1);
+        assert_eq!(r.cleared, [1]);
+        assert_eq!(r.commits, [1]);
+        assert_eq!(r.clear_table_calls, 1);
+        assert!(!r.called_453800);
+
+        // commit returns 0 -> the function returns 0 right after the clear.
+        let r = run(2, Some(K1), None, &hit, &[0]);
+        assert_eq!(r.ret, 0);
+        assert_eq!(r.cleared, [1]);
+        assert_eq!(r.commits, [1]);
+
+        // key mismatch: no clear, no commit, loop ends with EAX=1.
+        let r = run(2, Some(K1), None, &[Some((0x9999_9999, K2)), None], &[1]);
+        assert_eq!(r.ret, 1);
+        assert!(r.cleared.is_empty());
+        assert!(r.commits.is_empty());
+
+        // entry[0]==0: the whole body is skipped (slot stays zero).
+        let r = run(2, Some(K1), None, &[Some((0, K2)), None], &[1]);
+        assert_eq!(r.ret, 1);
+        assert!(r.cleared.is_empty());
+        assert!(r.commits.is_empty());
+
+        // first record mismatches, second matches (loop i=2 clear/commit).
+        let r = run(
+            2,
+            Some(K1),
+            None,
+            &[Some((0x9999_9999, 1)), Some((K1, 2)), None],
+            &[1],
+        );
+        assert_eq!(r.ret, 1);
+        assert_eq!(r.cleared, [2]);
+        assert_eq!(r.commits, [2]);
+
+        // opcode==1 (kind 0) with a4!=null -> immediate return 0, no enum.
+        let r = run(0, Some(K1), Some(K2), &hit, &[1]);
+        assert_eq!(r.ret, 0);
+        assert!(r.cleared.is_empty());
+        assert!(r.commits.is_empty());
+        assert_eq!(r.clear_table_calls, 0);
+        assert!(!r.called_453800);
+
+        // a2==null && a4==null: kind1 clears the table then calls 453800;
+        // kind2 calls 453800 without the table clear; ret is 453800's EAX.
+        let r = run(1, None, None, &[None], &[]);
+        assert_eq!(r.ret, 0x77);
+        assert_eq!(r.clear_table_calls, 1);
+        assert!(r.called_453800);
+        assert!(r.commits.is_empty());
+        let r = run(2, None, None, &[None], &[]);
+        assert_eq!(r.ret, 0x77);
+        assert_eq!(r.clear_table_calls, 0);
+        assert!(r.called_453800);
+        assert!(r.commits.is_empty());
+
+        // two successive matching records: clear/commit at i=1 and i=2.
+        let r = run(
+            2,
+            Some(K1),
+            None,
+            &[Some((K1, 1)), Some((K1, 2)), None],
+            &[1],
+        );
+        assert_eq!(r.ret, 1);
+        assert_eq!(r.cleared, [1, 2]);
+        assert_eq!(r.commits, [1, 2]);
     }
 }

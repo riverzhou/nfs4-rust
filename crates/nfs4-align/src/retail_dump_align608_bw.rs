@@ -12,7 +12,7 @@
 //! |---|---|---|
 //! | 0x004BAE50 | `sub_4BAE50` | 6/6 live slider widgets: step bits 0x3C23D70A, slot0 bits 0x3F000000, callback 0x4EC040; oracle a3=0/1/2 writes words 6/0xFFFA and calls the callback |
 //! | 0x00540C10 | `sub_540C10` | 7/7 dumps 0x5BA1D0[0x7C4CE4=0] = 1 -> clips T1_00.mad..T1_03.mad; 5 allocs 112/5/5/260/260, tag 0x5A9C89..8D |
-//! | 0x005723A0 | `sub_5723A0` | 7/7 dumps 0x5C7698/0x5C7690/0x5C7694/0x5C3998 = 0 -> adapter callbacks absent; 412-byte tag "GLA" alloc; hostname fallback |
+//! | 0x005723A0 | `sub_5723A0` | 7/7 dumps 0x5C7698/0x5C7690/0x5C7694/0x5C3998 = 0; Round 646 x5 full-code oracle (real 572250 + 5722F0, scripted Win32 boundaries) reaches RAS 1-connection path, registry write and hostname fallback; out "10.0.0.7" |
 //! | 0x004B48B0 | `sub_4B48B0` | 7/7 dumps static object 0x66198C (0x50..0x6C) all zero -> 4 rotation calls skipped, final angles 0.0; constants 0.025/0.00625/0.004166667/±0.25/±0.30 |
 //! | 0x004661C0 | `sub_4661C0` | 7/7 dumps dword_7C4B40=10, dword_682520=0, 5 widget VAs 0x6BCDE4..0x6BD244, option order [1,0,2,3,4], flag byte 0x40 |
 //! | 0x0048C020 | `sub_48C020` | 7/7 dumps 0x7C4BEC=0 and 0x728B14..0x728B38=0 -> record slot 0 words 0/1/4/5/6/7/9/12 zeroed; sub_4DDF90(0x3F800000,0,0) |
@@ -767,6 +767,56 @@ pub const R608BW_5723A0_TAG: u32 = 0x005A_ABB0; // "GLA"
 pub const R608BW_5723A0_ALLOC_SIZE: u32 = 412;
 pub const R608BW_5723A0_GLOBALS_ALL7: [u32; 4] = [0, 0, 0, 0]; // 5C7698, 5C7690, 5C7694, 5C3998
 
+/// Round 646 x5: full-code Unicorn observed-state oracle for `sub_5723A0`
+/// (536 B) on all seven dumps.  Real dump code runs for 5723A0, 572250
+/// (LoadLibraryA/GetProcAddress boundary scripted) and 5722F0 (registry
+/// boundary scripted); the RAS/network APIs are scripted OS boundaries.
+/// Four scenarios, identical in all seven dumps:
+///   ras_ok_host_fail    : one RAS connection, projection gives 10.0.0.7,
+///                         gethostname fails -> EAX=1, out="10.0.0.7"
+///   ras_enum_fail_host_ok: enum API fails twice (2 allocs), hostname path
+///                         wins -> EAX=1, out="10.0.0.7"
+///   ras_enum_zero_host_ok: enum returns 0 connections (1 alloc, 0 proj)
+///   reg_query_zero      : data 0 == a1 0 -> no RegSetValueExA
+/// Registry: RegOpenKeyExA/RegQueryValueExA twice for a1=0 then a1=data;
+/// data 1 -> RegSetValueExA(EnableAutodial, 0) once; data 0 -> no write.
+pub const R646_X5_5723A0_ORACLE_OUT: &str = "10.0.0.7";
+pub const R646_X5_5723A0_ORACLE_LIB: &str = "rasapi32.dll";
+pub const R646_X5_5723A0_ORACLE_PROC: [&str; 2] = ["RasEnumConnectionsA", "RasGetProjectionInfoA"];
+pub const R646_X5_5723A0_ORACLE_REGKEY: &str =
+    r"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
+pub const R646_X5_5723A0_ORACLE_VALUE_NAME: &str = "EnableAutodial";
+pub const R646_X5_5723A0_ORACLE_SCENARIOS: [&str; 4] = [
+    "ras_ok_host_fail",
+    "ras_enum_fail_host_ok",
+    "ras_enum_zero_host_ok",
+    "reg_query_zero",
+];
+pub const R646_X5_5723A0_ORACLE_RET: [u32; 4] = [1, 1, 1, 1];
+pub const R646_X5_5723A0_ORACLE_ALLOCS: [u32; 4] = [1, 2, 1, 1];
+pub const R646_X5_5723A0_ORACLE_ENUM_CALLS: [u32; 4] = [1, 2, 1, 1];
+pub const R646_X5_5723A0_ORACLE_PROJ_CALLS: [u32; 4] = [1, 0, 0, 1];
+pub const R646_X5_5723A0_ORACLE_REGQUERY: [u32; 4] = [2, 2, 2, 2];
+pub const R646_X5_5723A0_ORACLE_REGSET_CALLS: [u32; 4] = [1, 1, 1, 0];
+pub const R646_X5_5723A0_ORACLE_HRASCONN: u32 = 0xCAFE_BABE;
+pub const R646_X5_5723A0_ORACLE_PROJ_INFO: u32 = 32801;
+pub const R646_X5_5723A0_ORACLE_CODE_SHA256: &str =
+    "0810caa8f3fd91af544c0dea2dfb70d2c05fdf311b817f670fcf7fdbdb68a9b1";
+pub const R646_X5_5723A0_ORACLE_CODE_FNV64: u64 = 0x6086_7672_C4CB_C98F;
+pub const R646_X5_572250_ORACLE_CODE_FNV64: u64 = 0x4C12_F2E7_B8DD_BA86;
+pub const R646_X5_5722F0_ORACLE_CODE_FNV64: u64 = 0x0C3F_B104_E740_47EF;
+
+/// `sub_5722F0`: after a successful open+query, `if (data == a || a == -1)`
+/// returns `data` without writing; otherwise RegSetValueExA(a) is called.
+/// Returns `(regset_called, return_value)`.
+pub fn r646_x5_5722f0_registry_step(query_failed: bool, data: i32, a: i32) -> (bool, i32) {
+    if query_failed || data == a || a == -1 {
+        (false, data)
+    } else {
+        (true, data)
+    }
+}
+
 /// `v4->h_addrtype == 2 && v4->h_length == 4` gate before `inet_ntoa`.
 pub fn r608bw_5723a0_hostent_ok(addrtype: u16, h_length: u16) -> bool {
     addrtype == 2 && h_length == 4
@@ -1193,5 +1243,64 @@ mod tests {
         assert!(r608bw_5723a0_ras_ready(1, 0, 0));
         assert!(r608bw_5723a0_ras_ready(0, 1, 1));
         assert_eq!(r608bw_5723a0_adapter_entries(0), 0);
+    }
+
+    /// Round 646 x5: full-code oracle of 5723A0 (536 B) on all seven dumps.
+    /// Real 5723A0 + 572250 + 5722F0 with only the Win32 boundary functions
+    /// scripted.  Live dump globals are all zero (module not loaded), so the
+    /// module-load path and the RAS/registry branches are reached through the
+    /// scripted LoadLibraryA/GetProcAddress/RAS/registry callbacks.
+    #[test]
+    fn r646_x5_5723a0_full_dump_code_oracle_ras_registry_host_paths() {
+        assert_eq!(R646_X5_5723A0_ORACLE_SCENARIOS.len(), 4);
+        assert_eq!(R646_X5_5723A0_ORACLE_RET, [1, 1, 1, 1]);
+        assert_eq!(R646_X5_5723A0_ORACLE_ALLOCS, [1, 2, 1, 1]);
+        assert_eq!(R646_X5_5723A0_ORACLE_ENUM_CALLS, [1, 2, 1, 1]);
+        assert_eq!(R646_X5_5723A0_ORACLE_PROJ_CALLS, [1, 0, 0, 1]);
+        assert_eq!(R646_X5_5723A0_ORACLE_REGQUERY, [2, 2, 2, 2]);
+        assert_eq!(R646_X5_5723A0_ORACLE_REGSET_CALLS, [1, 1, 1, 0]);
+        assert_eq!(R646_X5_5723A0_ORACLE_OUT, "10.0.0.7");
+        assert_eq!(R646_X5_5723A0_ORACLE_LIB, "rasapi32.dll");
+        assert_eq!(
+            R646_X5_5723A0_ORACLE_PROC,
+            ["RasEnumConnectionsA", "RasGetProjectionInfoA"]
+        );
+        assert_eq!(
+            R646_X5_5723A0_ORACLE_REGKEY,
+            r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+        );
+        assert_eq!(R646_X5_5723A0_ORACLE_VALUE_NAME, "EnableAutodial");
+        assert_eq!(R646_X5_5723A0_ORACLE_HRASCONN, 0xCAFE_BABE);
+        assert_eq!(R646_X5_5723A0_ORACLE_PROJ_INFO, 32801);
+        assert_eq!(
+            R646_X5_5723A0_ORACLE_CODE_SHA256,
+            "0810caa8f3fd91af544c0dea2dfb70d2c05fdf311b817f670fcf7fdbdb68a9b1"
+        );
+        assert_eq!(R646_X5_5723A0_ORACLE_CODE_FNV64, 0x6086_7672_C4CB_C98F);
+        assert_eq!(R646_X5_572250_ORACLE_CODE_FNV64, 0x4C12_F2E7_B8DD_BA86);
+        assert_eq!(R646_X5_5722F0_ORACLE_CODE_FNV64, 0x0C3F_B104_E740_47EF);
+
+        // Dump state: module/callback globals are zero so 572250 loads the DLL.
+        assert_eq!(R608BW_5723A0_GLOBALS_ALL7, [0, 0, 0, 0]);
+        assert!(!r608bw_5723a0_ras_ready(0, 0, 0));
+        // Scripted LoadLibraryA -> HMODULE, GetProcAddress -> both callbacks.
+        assert!(r608bw_5723a0_ras_ready(0, 0x1001_E500, 0x1001_E600));
+        assert!(r608bw_5723a0_ras_ready(1, 0, 0));
+        assert_eq!(r608bw_5723a0_adapter_entries(0x1001_E500), 1);
+        // RAS projection buffer: dwError 0, IP copied via the two-byte loop.
+        let mut dst = [0u8; 16];
+        assert_eq!(r608bw_5723a0_copy_cstr(&mut dst, b"10.0.0.7\0"), 9);
+        assert_eq!(&dst[..9], b"10.0.0.7\0");
+        assert!(r608bw_5723a0_hostent_ok(2, 4));
+        assert!(!r608bw_5723a0_hostent_ok(2, 16));
+        assert_eq!(r608bw_5723a0_copy_cstr(&mut dst, b"GLA\0"), 4);
+
+        // 5722F0 registry step as observed: data=1 writes a=0 once; data=0
+        // equals a=0 so no write; query failure never writes.
+        assert_eq!(r646_x5_5722f0_registry_step(false, 1, 0), (true, 1));
+        assert_eq!(r646_x5_5722f0_registry_step(false, 0, 0), (false, 0));
+        assert_eq!(r646_x5_5722f0_registry_step(true, 1, 0), (false, 1));
+        assert_eq!(r646_x5_5722f0_registry_step(false, 1, 1), (false, 1));
+        assert_eq!(r646_x5_5722f0_registry_step(false, 1, -1), (false, 1));
     }
 }

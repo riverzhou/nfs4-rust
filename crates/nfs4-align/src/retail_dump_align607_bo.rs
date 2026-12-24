@@ -14,7 +14,7 @@
 //! | 0x45E640 | `sub_45E640` | verified | gate 0x729284: 6/7 = 1, dialog = 0; 20 descriptor names "PanT".."s_gl"; all 7 tables 0x681724.. are zero; oracle on dialog fills exact 20 x 5 u16 rows |
 //! | 0x4ACC60 | `sub_4ACC60` | verified | live widget-table a1 records: Round 642 dump-code oracle on 635/637 callback-reached widgets reproduces geometry + type-0/4 rewrite + +116 alignment exactly (measured widths 49F240/52FD80/52FCB0 are the oracle numbers; dialog 20/21 GDI path unobserved) |
 //! | 0x40E610 | `sub_40E610` | partial | all float constants @5CCA4C..5CCA74, 591660..591680, 7C4CF0=0, 48/48 racer byte +0x5A9 bit1=0/+0x1F8>>8=0, +0x834=0; oracle on inputlive/2 racer7 reproduces 0x5CCB44 bit-exact, 0x5CCB3C not; Round647: snapshot 0x2E0 is the 40E0A0-rotation fixed point of var20, 81C>1 predicate fixed in retail_align_upgrade54.rs, pre-call 0x43C not snapshotted |
-//! | 0x4B8160 | `sub_4B8160` | partial | 9/8-entry jump tables 0x4B811C/0x4B8140; 7/7 0x7C4D04=2; no live object with the +0x10C callback exists in the dumps, so only the prefix gate + jump table is pinned |
+//! | 0x4B8160 | `sub_4B8160` | verified (Round648) | 9/8-entry jump tables 0x4B811C/0x4B8140; 7/7 0x7C4D04=2; no live object (+0x10C callback) exists in the dumps. Round648 880-case dump-code oracle sweep (wait 0..10 x pending 0..9 x cb/st/pd) is identical on 7/7 dumps and matches r607bo_4b8160_step + call trace |
 //! | 0x4927B0 | `sub_4927B0` | verified | 7/7 0x729398=5, 0x729288=0, 0x8ADA84=1, 0x68DB30=9; 0x72939C=0x68C870 in 6 dumps, 0x68C8D0 in dialog; Round 640: the dialog thread 26844 stack holds a live frame (ret 0x4C2BDF at 0x19FCD0, EBP 0x19FCBC, locals a1="setup", v29=1, v30=0, i=20, v35=0, v36=0x68DC4C, v37=100, v38=1, v40=-1) |
 //! | 0x464C40 | `sub_464C40` | partial | only the 7/7-identical 1225-byte body is pinned; the row buffers come from callees that are not part of any dump snapshot |
 //!
@@ -447,7 +447,7 @@ pub fn r607bo_40e610_var18(accel_43c_bits: u32) -> u32 {
 }
 
 // ===========================================================================
-// sub_4B8160 @ 0x004B8160  -- partial (prefix gate and jump tables pinned)
+// sub_4B8160 @ 0x004B8160  -- verified (Round648 880-case dump-code oracle sweep)
 // ===========================================================================
 /// Return 0 when [a1+264]==0; return 1 when byte[a1+260]==0; otherwise
 /// continue into the switch on [block+408]-1 (see the 9-entry jump table).
@@ -458,6 +458,178 @@ pub fn r607bo_4b8160_prefix(ptr_264: u32, byte_260: u8) -> i32 {
         1
     } else {
         -1
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Round648 observed-state oracle: sub_4B8160 transition sweep
+//
+// `oracle_4b8160.py` runs the dumped 0x4B8160 body in Unicorn against the
+// dump's own code + memory, with the a1 object on scratch (0x1001_0000) and
+// the 416-byte working block on scratch (0x1001_1000).  All nine state
+// functions / pending helpers / the +0x10C callback are recording stubs, so
+// their return values are the probe inputs.  The 11 x 10 x 2 x 2 x 2 = 880
+// sweep was run on all seven dumps: every row was identical across dumps.
+//
+// Per run: block+0x198 = wait_408, block+0x19C = pending_412,
+// byte a1+0x104 = 1, a1+0x10C = callback, a1+0xE4 = 0x1111_1111,
+// a1+0xE8 = a1+0xEC = 0.  The recorded tuple is
+//   (wait,pending,flag260,a232,a236,ret, call sequence).
+// ---------------------------------------------------------------------------
+pub const R607BO_4B8160_ORACLE_A228: u32 = 0x1111_1111;
+pub const R607BO_4B8160_ORACLE_SWEEP_ROWS: usize = 880;
+pub const R607BO_4B8160_ORACLE_SWEEP_BYTES: usize = 45517;
+pub const R607BO_4B8160_ORACLE_SWEEP_FNV64: u64 = 0x6765_6D8E_7E2D_CE79;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct R607BO4B8160In {
+    pub wait_408: u32,
+    pub pending_412: u32,
+    pub flag_260: bool,
+    pub block_present: bool,
+    pub callback_ret: bool,
+    pub state_fn_ret: bool,
+    pub pending_fn_ret: bool,
+    pub a228: u32,
+    pub a232: u32,
+    pub a236: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct R607BO4B8160Out {
+    pub wait_408: u32,
+    pub pending_412: u32,
+    pub flag_260: bool,
+    pub a232: u32,
+    pub a236: u32,
+    pub ret: i32,
+    pub calls: Vec<&'static str>,
+}
+
+/// Pure transition model of the 0x4B8160 state machine as observed by the
+/// 880-case dump-code sweep.  `calls` is the ordered stub trace
+/// (setup, tick, callback, fn1..fn6, fail_cleanup, waitdone, pend6/7/8,
+/// post9/post8).  A missing `state_fn_ret`/`pending_fn_ret` stands for a 0
+/// return; `callback_ret` is the a1+0x10C callback's return.
+pub fn r607bo_4b8160_step(i: &R607BO4B8160In) -> R607BO4B8160Out {
+    let mut o = R607BO4B8160Out {
+        wait_408: i.wait_408,
+        pending_412: i.pending_412,
+        flag_260: i.flag_260,
+        a232: i.a232,
+        a236: i.a236,
+        ret: 1,
+        calls: Vec::new(),
+    };
+    if !i.block_present {
+        o.ret = 0;
+        return o;
+    }
+    o.calls.push("setup");
+    if !o.flag_260 {
+        return o;
+    }
+    o.calls.push("tick");
+    let w = o.wait_408;
+    if (1..=9).contains(&w) {
+        o.calls.push("callback");
+        if w == 9 {
+            if !i.callback_ret {
+                o.flag_260 = false;
+                o.ret = 0;
+                return o;
+            }
+            o.wait_408 = 0;
+            o.pending_412 = 8;
+            r607bo_4b8160_pending(i, &mut o);
+            return o;
+        }
+        if w <= 6 {
+            if i.callback_ret {
+                o.calls
+                    .push(["fn1", "fn2", "fn3", "fn4", "fn5", "fn6"][(w - 1) as usize]);
+                if i.state_fn_ret {
+                    if w == 1 {
+                        o.wait_408 = 2;
+                    } else {
+                        o.wait_408 = 0;
+                        o.pending_412 = w - 1;
+                    }
+                    r607bo_4b8160_pending(i, &mut o);
+                    return o;
+                }
+            }
+            if w <= 5 {
+                o.calls.push("fail_cleanup");
+                o.flag_260 = false;
+                o.ret = 0;
+                return o;
+            }
+            // wait 6 with a failed callback/state function is the one
+            // non-success path that jumps to wait 7 / pending 0 and returns 1.
+            o.wait_408 = 7;
+            o.pending_412 = 0;
+            r607bo_4b8160_pending(i, &mut o);
+            return o;
+        }
+        // wait 7, 8: callback only, then pending 6 / 7.
+        if !i.callback_ret {
+            o.flag_260 = false;
+            o.ret = 0;
+            return o;
+        }
+        o.wait_408 = 0;
+        o.pending_412 = w - 1;
+        r607bo_4b8160_pending(i, &mut o);
+        return o;
+    }
+    // wait 0, 10, ... take the default arm: straight to the pending switch.
+    r607bo_4b8160_pending(i, &mut o);
+    o
+}
+
+fn r607bo_4b8160_pending(i: &R607BO4B8160In, o: &mut R607BO4B8160Out) {
+    let p = o.pending_412;
+    if (1..=5).contains(&p) {
+        o.calls.extend_from_slice(&["tick", "waitdone"]);
+        if !i.pending_fn_ret {
+            return;
+        }
+        o.wait_408 = [3u32, 4, 5, 7, 7][(p - 1) as usize];
+        o.pending_412 = 0;
+        return;
+    }
+    if p == 6 {
+        o.calls.push("pend6");
+        if !i.pending_fn_ret {
+            return;
+        }
+        o.a236 = 0xFFFF_FFFF;
+        o.wait_408 = 8;
+        o.pending_412 = 0;
+        return;
+    }
+    if p == 7 {
+        o.calls.push("pend7");
+        if !i.pending_fn_ret {
+            return;
+        }
+        o.calls.push("post9");
+        o.wait_408 = 9;
+        o.pending_412 = 0;
+        return;
+    }
+    if p == 8 {
+        o.calls.push("pend8");
+        o.a236 = i.a228;
+        if !i.pending_fn_ret {
+            return;
+        }
+        o.a232 = i.a228;
+        o.calls.push("post8");
+        o.flag_260 = false;
+        o.wait_408 = 0;
+        o.pending_412 = 0;
     }
 }
 
@@ -1030,5 +1202,137 @@ mod tests {
         // Saved EBP points higher in the same thread stack.
         assert!(R607BO_4927B0_DIALOG_SAVED_REGS[0] > R607BO_4927B0_DIALOG_EBP);
         assert_eq!(R607BO_4927B0_DIALOG_THREAD, 26844);
+    }
+    #[test]
+    fn r648_4b8160_state_machine_sweep_matches_dump_code_oracle() {
+        use std::fmt::Write as _;
+        let mk = |wait: u32,
+                  pending: u32,
+                  cb: bool,
+                  st: bool,
+                  pd: bool,
+                  bp: bool,
+                  flag: bool,
+                  a228: u32,
+                  a232: u32,
+                  a236: u32| {
+            r607bo_4b8160_step(&R607BO4B8160In {
+                wait_408: wait,
+                pending_412: pending,
+                flag_260: flag,
+                block_present: bp,
+                callback_ret: cb,
+                state_fn_ret: st,
+                pending_fn_ret: pd,
+                a228,
+                a232,
+                a236,
+            })
+        };
+        // 880-case full sweep: canonical row per line,
+        //   "wait,pending,cb,st,pd;out_wait,out_pending,flag,a232,a236,ret;calls\n"
+        // This is exactly the text hashed in the Python oracle check.
+        let mut text = String::new();
+        let mut rows = 0usize;
+        for w in 0..11u32 {
+            for p in 0..10u32 {
+                for cb in 0..=1u32 {
+                    for st in 0..=1u32 {
+                        for pd in 0..=1u32 {
+                            let o = mk(
+                                w,
+                                p,
+                                cb != 0,
+                                st != 0,
+                                pd != 0,
+                                true,
+                                true,
+                                R607BO_4B8160_ORACLE_A228,
+                                0,
+                                0,
+                            );
+                            write!(
+                                &mut text,
+                                "{},{},{},{},{};{},{},{},{},{},{};{}\n",
+                                w,
+                                p,
+                                cb,
+                                st,
+                                pd,
+                                o.wait_408,
+                                o.pending_412,
+                                o.flag_260 as u8,
+                                o.a232,
+                                o.a236,
+                                o.ret,
+                                o.calls.join("+")
+                            )
+                            .unwrap();
+                            rows += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(rows, R607BO_4B8160_ORACLE_SWEEP_ROWS);
+        assert_eq!(text.len(), R607BO_4B8160_ORACLE_SWEEP_BYTES);
+        assert_eq!(
+            r607bo_fnv1a64(text.as_bytes()),
+            R607BO_4B8160_ORACLE_SWEEP_FNV64
+        );
+
+        // Prologue gates (separate oracle probes, seven dumps identical):
+        // no +0x108 block => return 0, not even 4B7E20; flag 260 == 0 =>
+        // 4B7E20 is called and the function returns 1 with the state intact.
+        let no_block = mk(1, 0, true, true, true, false, true, 0x1111_1111, 0, 0);
+        assert_eq!(no_block.ret, 0);
+        assert_eq!((no_block.wait_408, no_block.pending_412), (1, 0));
+        assert!(no_block.calls.is_empty());
+        let flag_off = mk(1, 0, true, true, true, true, false, 0x1111_1111, 0, 0);
+        assert_eq!(flag_off.ret, 1);
+        assert_eq!((flag_off.wait_408, flag_off.pending_412), (1, 0));
+        assert_eq!(flag_off.calls, vec!["setup"]);
+
+        // Oracle witness rows (wait, pending, cb, st, pd -> output state).
+        let o = mk(1, 0, true, true, false, true, true, 0x1111_1111, 0, 0);
+        assert_eq!((o.wait_408, o.pending_412, o.ret), (2, 0, 1));
+        assert_eq!(o.calls, vec!["setup", "tick", "callback", "fn1"]);
+        let o = mk(1, 0, true, false, true, true, true, 0x1111_1111, 0, 0);
+        assert_eq!(
+            (o.wait_408, o.pending_412, o.flag_260, o.ret),
+            (1, 0, false, 0)
+        );
+        assert_eq!(
+            o.calls,
+            vec!["setup", "tick", "callback", "fn1", "fail_cleanup"]
+        );
+        let o = mk(6, 0, false, false, true, true, true, 0x1111_1111, 0, 0);
+        assert_eq!((o.wait_408, o.pending_412, o.ret), (7, 0, 1));
+        assert_eq!(o.calls, vec!["setup", "tick", "callback"]);
+        let o = mk(0, 1, true, true, true, true, true, 0x1111_1111, 0, 0);
+        assert_eq!((o.wait_408, o.pending_412, o.ret), (3, 0, 1));
+        assert_eq!(o.calls, vec!["setup", "tick", "tick", "waitdone"]);
+        let o = mk(0, 1, true, true, false, true, true, 0x1111_1111, 0, 0);
+        assert_eq!((o.wait_408, o.pending_412, o.ret), (0, 1, 1));
+        let o = mk(0, 6, false, false, true, true, true, 0x1111_1111, 0, 0);
+        assert_eq!(
+            (o.wait_408, o.pending_412, o.a236, o.a232, o.ret),
+            (8, 0, 0xFFFF_FFFF, 0, 1)
+        );
+        assert_eq!(o.calls, vec!["setup", "tick", "pend6"]);
+        let o = mk(9, 2, true, true, true, true, true, 0x1111_1111, 0, 0);
+        assert_eq!(
+            (o.wait_408, o.pending_412, o.flag_260, o.a232, o.a236),
+            (0, 0, false, 0x1111_1111, 0x1111_1111)
+        );
+        assert_eq!(o.calls, vec!["setup", "tick", "callback", "pend8", "post8"]);
+        // pending 8 clears the loop flag on success only; a228 is copied to
+        // +0xEC even when 4B7CF0 returns 0, +0xE8 only when it returns 1.
+        let o = mk(0, 8, true, false, false, true, true, 0x5566_7788, 0, 0);
+        assert_eq!((o.wait_408, o.pending_412, o.flag_260), (0, 8, true));
+        assert_eq!((o.a232, o.a236), (0, 0x5566_7788));
+        let o = mk(0, 8, true, false, true, true, true, 0x5566_7788, 0, 0);
+        assert_eq!((o.wait_408, o.pending_412, o.flag_260), (0, 0, false));
+        assert_eq!((o.a232, o.a236), (0x5566_7788, 0x5566_7788));
     }
 }

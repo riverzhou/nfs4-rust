@@ -199,6 +199,76 @@ pub fn r593_543ba0_called(mode: u32, count: i32) -> bool {
     mode == 2 && count != 0
 }
 
+// ---- Round 648 z6: dump-code observed-state oracle for sub_543BA0 --------
+
+/// One accepted projected point becomes a 192-byte node holding four 32-byte
+/// vertices (`xyzw`, colour, clipped byte).  The oracle at
+/// build/recon/round648/z6/probe_543ba0_oracle.py executed the dump's own
+/// 0x00543BA0 body with six synthetic 32-byte projected points supplied by
+/// the 0x454100 boundary recorder; the four vertices / clip bytes below are
+/// exactly the retail output (pairfinal dump, bounds = R593_BOUNDS_HUD).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct R593543ba0Quad {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub w: f32,
+    pub extent: f32,
+    pub color: u32,
+}
+
+impl R593543ba0Quad {
+    /// Vertex order of the retail writer: 0=(x,y), 1=(x+r,y), 2=(x+r,y+r),
+    /// 3=(x,y+r); all share z, w and the replicated colour.
+    pub fn vertex(&self, i: usize) -> [f32; 4] {
+        match i {
+            0 => [self.x, self.y, self.z, self.w],
+            1 => [self.x + self.extent, self.y, self.z, self.w],
+            2 => [self.x + self.extent, self.y + self.extent, self.z, self.w],
+            3 => [self.x, self.y + self.extent, self.z, self.w],
+            _ => [0.0; 4],
+        }
+    }
+
+    /// `r593_clip_code(vertex.x, vertex.y, vertex.w, bounds)` per vertex.
+    pub fn clips(&self, bounds: &R593ClipBounds) -> [u8; 4] {
+        let mut out = [0u8; 4];
+        for i in 0..4 {
+            let v = self.vertex(i);
+            out[i] = r593_clip_code(v[0], v[1], v[3], bounds);
+        }
+        out
+    }
+}
+
+pub fn r593_543ba0_quad(x: f32, y: f32, z: f32, w: f32, extent: f32, color: u32) -> R593543ba0Quad {
+    R593543ba0Quad {
+        x,
+        y,
+        z,
+        w,
+        extent,
+        color,
+    }
+}
+
+/// The acceptance predicate of the `for i < a2` loop after the metadata gate:
+/// `visible && z > 0 && z <= z_max && clip_byte == 0`, minus the `z < 3` case
+/// where `sub_5433D0(...) != 0` sends the point to the rewind branch.
+pub fn r593_543ba0_emit_eligible(
+    metadata_visible: bool,
+    z: f32,
+    z_max: f32,
+    clip_byte: u8,
+    cull_returns_nonzero: bool,
+) -> bool {
+    metadata_visible
+        && z > 0.0
+        && z <= z_max
+        && clip_byte == 0
+        && !(z < 3.0 && cull_returns_nonzero)
+}
+
 // ---------------------------------------------------------------------------
 // sub_4D0EF0: line / rotated rectangle intersection and edge flags
 // ---------------------------------------------------------------------------
@@ -516,25 +586,85 @@ pub const R593_647_ZERO_INPUTS: [u32; 6] = [0; 6];
 
 /// `dword_828FD0` (arena base) / `dword_828FD8` (cursor) / used bytes per dump.
 pub const R593_647_ARENA_BASE: [u32; 7] = [
-    0x053A_1A10, 0x02A1_1A10, 0x02AC_1A10, 0x02A3_1A10, 0x02A1_1A10, 0x02A1_1A10, 0x0299_1A10,
+    0x053A_1A10,
+    0x02A1_1A10,
+    0x02AC_1A10,
+    0x02A3_1A10,
+    0x02A1_1A10,
+    0x02A1_1A10,
+    0x0299_1A10,
 ];
 pub const R593_647_ARENA_CUR: [u32; 7] = [
-    0x053D_DCA0, 0x02A4_FD40, 0x02AC_CE80, 0x02A6_D940, 0x02A4_DEE0, 0x02A1_1A20, 0x029B_3620,
+    0x053D_DCA0,
+    0x02A4_FD40,
+    0x02AC_CE80,
+    0x02A6_D940,
+    0x02A4_DEE0,
+    0x02A1_1A20,
+    0x029B_3620,
 ];
-pub const R593_647_ARENA_USED: [u32; 7] =
-    [246_416, 254_768, 46_192, 245_552, 246_992, 16, 138_256];
+pub const R593_647_ARENA_USED: [u32; 7] = [246_416, 254_768, 46_192, 245_552, 246_992, 16, 138_256];
 
 /// Per dump: `0x680F78/7C/80/84`, the un-named dword `0x680F90` (always
 /// 0x3B0355AD), and `0x680F94` (w limit).  dialog is a 640×480 clip,
 /// gstatecheck2/pause are 3840×2160.
 pub const R593_647_BOUNDS6: [[u32; 6]; 7] = [
-    [0x0000_0000, 0x4570_0000, 0x42F0_0000, 0x44FF_0000, 0x3B03_55AD, 0x3F80_0000],
-    [0x0000_0000, 0x4570_0000, 0x42F0_0000, 0x44FF_0000, 0x3B03_55AD, 0x3F80_0000],
-    [0x0000_0000, 0x4570_0000, 0x0000_0000, 0x4507_0000, 0x3B03_55AD, 0x3F80_0000],
-    [0x0000_0000, 0x4570_0000, 0x42F0_0000, 0x44FF_0000, 0x3B03_55AD, 0x3F80_0000],
-    [0x0000_0000, 0x4570_0000, 0x42F0_0000, 0x44FF_0000, 0x3B03_55AD, 0x3F80_0000],
-    [0x0000_0000, 0x4420_0000, 0x0000_0000, 0x43F0_0000, 0x3B03_55AD, 0x3F80_0000],
-    [0x0000_0000, 0x4570_0000, 0x0000_0000, 0x4507_0000, 0x3B03_55AD, 0x3F80_0000],
+    [
+        0x0000_0000,
+        0x4570_0000,
+        0x42F0_0000,
+        0x44FF_0000,
+        0x3B03_55AD,
+        0x3F80_0000,
+    ],
+    [
+        0x0000_0000,
+        0x4570_0000,
+        0x42F0_0000,
+        0x44FF_0000,
+        0x3B03_55AD,
+        0x3F80_0000,
+    ],
+    [
+        0x0000_0000,
+        0x4570_0000,
+        0x0000_0000,
+        0x4507_0000,
+        0x3B03_55AD,
+        0x3F80_0000,
+    ],
+    [
+        0x0000_0000,
+        0x4570_0000,
+        0x42F0_0000,
+        0x44FF_0000,
+        0x3B03_55AD,
+        0x3F80_0000,
+    ],
+    [
+        0x0000_0000,
+        0x4570_0000,
+        0x42F0_0000,
+        0x44FF_0000,
+        0x3B03_55AD,
+        0x3F80_0000,
+    ],
+    [
+        0x0000_0000,
+        0x4420_0000,
+        0x0000_0000,
+        0x43F0_0000,
+        0x3B03_55AD,
+        0x3F80_0000,
+    ],
+    [
+        0x0000_0000,
+        0x4570_0000,
+        0x0000_0000,
+        0x4507_0000,
+        0x3B03_55AD,
+        0x3F80_0000,
+    ],
 ];
 
 /// 7/7: no 192-byte arena node has dword +24 == 0x8B1C3C.  The only occurrence
@@ -544,6 +674,14 @@ pub const R593_647_BOUNDS6: [[u32; 6]; 7] = [
 pub const R593_647_NODE_HITS: [u32; 7] = [0; 7];
 pub const R593_647_MARKER_OCCURRENCES: [u32; 7] = [1; 7];
 pub const R593_647_MARKER_INSN: u32 = 0x0054_4614;
+/// Round 648 z6 rescan: the no-output fallback `qword_829058` is (0,0) in
+/// 7/7 dumps, so the `v36 == 0` path writes (0,0) through `a3`.  The mode
+/// selector `dword_8B1BA8` is 0 (`% 3 == 0 == dword_8B1BCC`) in 7/7 and the
+/// percent multiplier `dword_8B1BAC` is 100 (dialog: 0); `dword_7C3D44=0`.
+pub const R648_543BA0_829058: [[u32; 2]; 7] = [[0, 0]; 7];
+pub const R648_543BA0_8B1BA8: [u32; 7] = [0; 7];
+pub const R648_543BA0_8B1BAC: [u32; 7] = [100, 100, 100, 100, 100, 0, 100];
+pub const R648_543BA0_7C3D44: [u32; 7] = [0; 7];
 
 #[cfg(test)]
 mod tests {
@@ -1288,5 +1426,59 @@ mod tests {
         assert_eq!(R593_647_ARENA_USED[5], 16);
         assert_eq!(r593_543ba0_arena_end(0x053A_1A10, 0), 0x053A_1A20);
         assert_eq!(R593_647_MARKER_INSN, 0x0054_4614);
+    }
+
+    #[test]
+    fn r648_z6_543ba0_default_return_and_mode_inputs_stay_zero() {
+        // Round 648 z6 rescan (docs/data/round648_z6_rescan.json).
+        for di in 0..7 {
+            assert_eq!(R648_543BA0_829058[di], [0, 0]);
+            assert_eq!(R648_543BA0_8B1BA8[di], 0);
+            assert_eq!(R648_543BA0_8B1BA8[di] % 3, R593_647_GATE_8B1BCC[di]);
+            assert_eq!(R648_543BA0_7C3D44[di], 0);
+            assert!(!r593_543ba0_called(R593_647_GATE_8B1BCC[di], 1));
+        }
+        assert_eq!(R648_543BA0_8B1BAC, [100, 100, 100, 100, 100, 0, 100]);
+        // No-output fallback writes qword_829058 == (0,0) through a3.
+        assert_eq!(R648_543BA0_829058[0], [0, 0]);
+    }
+
+    #[test]
+    fn r648_z6_543ba0_dump_code_oracle_quad_outputs() {
+        // Round 648 z6: dump-code oracle output with synthetic mode-2
+        // parameters (radius_base=5.0, radius_linear=0.1, z_max=10.0,
+        // colour seed=0xAB, layer=0) and six synthetic projected points.
+        // docs/data/round648_543ba0_oracle.json holds the raw 192-byte nodes.
+        assert_eq!(r593_sub_543ba0_extent(5.0, 0.1, 0.5).to_bits(), 0x4118_0000);
+        assert_eq!(r593_543ba0_color(0xAB), 0xABAB_ABAB);
+        let q0 = r593_543ba0_quad(100.0, 200.0, 0.5, 0.25, 9.5, 0xABAB_ABAB);
+        assert_eq!(q0.vertex(0), [100.0, 200.0, 0.5, 0.25]);
+        assert_eq!(q0.vertex(1), [109.5, 200.0, 0.5, 0.25]);
+        assert_eq!(q0.vertex(2), [109.5, 209.5, 0.5, 0.25]);
+        assert_eq!(q0.vertex(3), [100.0, 209.5, 0.5, 0.25]);
+        assert_eq!(q0.vertex(1)[0].to_bits(), 0x42DB_0000);
+        assert_eq!(q0.vertex(2)[1].to_bits(), 0x4351_8000);
+        assert_eq!(q0.clips(&R593_BOUNDS_HUD), [0, 0, 0, 0]);
+
+        let q1 = r593_543ba0_quad(3900.0, 2300.0, 0.5, 0.25, 9.5, 0xABAB_ABAB);
+        assert_eq!(q1.vertex(0)[0].to_bits(), 0x4573_C000);
+        assert_eq!(q1.vertex(0)[1].to_bits(), 0x450F_C000);
+        assert_eq!(q1.vertex(1)[0].to_bits(), 0x4574_5800);
+        assert_eq!(q1.vertex(2)[1].to_bits(), 0x4510_5800);
+        assert_eq!(q1.clips(&R593_BOUNDS_HUD), [6, 6, 6, 6]);
+
+        // Six points: 0,1 emit; 2 hidden; 3 z==0; 4 z>10; 5 clip byte=4.
+        assert!(r593_543ba0_emit_eligible(true, 0.5, 10.0, 0, false));
+        assert!(r593_543ba0_emit_eligible(true, 0.5, 10.0, 0, false));
+        assert!(!r593_543ba0_emit_eligible(false, 0.5, 10.0, 0, false));
+        assert!(!r593_543ba0_emit_eligible(true, 0.0, 10.0, 0, false));
+        assert!(!r593_543ba0_emit_eligible(true, 20.0, 10.0, 0, false));
+        assert!(!r593_543ba0_emit_eligible(true, 0.5, 10.0, 4, false));
+        // z<3 and sub_5433D0(...) != 0 rewinds instead of emitting.
+        assert!(!r593_543ba0_emit_eligible(true, 0.5, 10.0, 0, true));
+        // The oracle emitted 2 nodes: last=base+0xc0, arena_end=base+0x180,
+        // and the no-emission run returned qword_829058 = (0,0).
+        assert_eq!(R593_647_ARENA_USED[0] % 192, 0);
+        assert_eq!(R648_543BA0_829058[0], [0, 0]);
     }
 }

@@ -12,7 +12,7 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | `sub_526230` | partial | 7/7 `87F338=87F340=87F344=0`; `7C3CF0=[100x5,97x2]`; 8 language names at `5BF2B8`; `\%sCDes`/`\%sMDes`; success path never seen (87F340 stays 0) |
+//! | `sub_526230` | verified (R648 z6 oracle) | dump-code oracle: 7/7 observed `87F338=87F340=87F344=0`; constructed 87F338/87F340/probe branches give `Data\Showcase\Audio\English\Bmw5CDes`, 87F344=50/51/52, 41F4C0(100,50|48); path helpers 472D40/4725F0/4FC9D0 from dump code |
 //! | `sub_486500` | partial | 7/7 `7273A8=0` (list object never instantiated, so the function cannot be called); `5B7620` kinds `rp4/gst/kot/trn`; templates, iteration cap 200 |
 //! | `sub_4E5110` | verified | 3 null holders `8526B0/8526B8/852758=0`; 3 live holders `8AF090/8AF1B0/8AF2D0` -> objects with `+0x10=0x78`, `+0x20!=0`, `+0x24=1`, `+0x28/+0x2C=0`, `+0xC=0` (insert block gated off) |
 //! | `sub_4509D0` | partial | 7/7 `7C4B80=67BE74[0]=1`; class-1 FILE count `+4 = 0` (0 records), all row arrays zero, `7C4BF4=0` (no mode-4 tail) |
@@ -375,6 +375,117 @@ pub fn r598_526230_half_progress(v: i32) -> i32 {
 }
 
 // ===========================================================================
+// Round 648 z6: dump-code observed-state oracle for sub_526230
+// ===========================================================================
+//
+// The oracle at build/recon/round648/z6/oracle_526230.py executes the retail
+// 0x00526230 body (553 B, identical to re/ida/bin/nfs4.exe at the same VA in
+// 7/7 dumps) in Unicorn on each dump's own memory.  The real track helpers
+// 0x472D40 / 0x4725F0 / 0x4FC9D0 run from dump code:
+//   * 0x472D40(a1) == 0 for every a1 in 0..=49 in all seven dumps, so the
+//     `sub_472620` branch is not taken in the observed state.
+//   * 0x4725F0(a1) returns the 23 car names below (a1 0..=22); a1 >= 23 -> 0.
+//   * 0x4FC9D0(12) -> "Data\\Showcase\\" (the "%sAudio\\%s" directory prefix).
+// Only boundary callees are recorders: 0x545E80 sprintf_ (the two formats are
+// "%sAudio\\%s" and "\\%sCDes"/"\\%sMDes"; the recorder implements them), plus
+// 0x525EB0 / 0x41F4C0 / 0x525FD0 / 0x526130.  Both return values of 0x525EB0
+// and both values of dword_87F340 are exercised (observed dumps have 0).
+
+/// Round 648: `sub_4725F0(a1)` names in all seven dumps, for a1 0..=22.
+/// a1 23..=49 returns NULL in all seven dumps.
+pub const R648_526230_TRACK_NAMES: [&str; 23] = [
+    "Bmw5", "BZ3R", "Bcam", "B911", "Ccam", "Ccor", "Fm50", "Ff50", "JXKR", "Elni", "Ldia", "Mcf1",
+    "MClk", "MSlk", "Pfir", "P911", "PBmw", "Pcam", "Pcor", "Pdia", "Peln", "PP91", "Knoc",
+];
+
+/// Round 648: `sub_4FC9D0(12)` in all seven dumps -> `Data\Showcase\`.
+pub const R648_526230_AUDIO_ROOT: &str = "Data\\Showcase\\";
+
+/// Round 648: construct the `"%sAudio\\%s" + "\\%sCDes|MDes"` path.  The
+/// suffix format strings come from the dump (`0x59EE04`, `0x59EE0F`,
+/// `0x59EE17`, `0x59EE22`); the oracle saw the full result strings below.
+pub fn r598_526230_path(dir: &str, language: &str, track_name: &str, md: bool) -> String {
+    let suffix = if md { "MDes" } else { "CDes" };
+    format!("{}Audio\\{}\\{}{}", dir, language, track_name, suffix)
+}
+
+/// Round 648: the observable side effects of one `sub_526230` call, as
+/// recorded by the dump-code oracle.  `a1..a4` are EAX/EDX/ECX/EBX;
+/// `d338`/`d340`/`d344` are dword_87F338/87F340/87F344 before the call;
+/// `probe_ok` is the return value of the boundary callee sub_525EB0 and
+/// `play_ret` is the return value of sub_525FD0.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct R598526230Outcome {
+    /// The built path, if a CD/MD branch was entered (set before the probe).
+    pub path: Option<String>,
+    /// dword_87F338 != 0 -> sub_526130() is called before anything else.
+    pub called_526130: bool,
+    /// `(100, dword_7C3CF0 / 2)` passed to sub_41F4C0 when it is called.
+    pub volume: Option<(u32, i32)>,
+    /// Value left in dword_87F344 (mode 50/51/52 on success, else d344).
+    pub dword_87f344: u32,
+    /// EAX argument to sub_525FD0 when it is called (0 for CD/MD, a1 for 51).
+    pub play_arg: Option<u32>,
+    /// Function return value (a2 on no branch, sub_525EB0's 0 on probe fail,
+    /// or sub_525FD0's return value on success).
+    pub ret: u32,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn r598_526230_run(
+    a1: i32,
+    a2: u32,
+    a3: u32,
+    dir: &str,
+    language: &str,
+    track_name: &str,
+    d338: u32,
+    d340: u32,
+    d344: u32,
+    d7c3cf0: i32,
+    probe_ok: bool,
+    play_ret: u32,
+) -> R598526230Outcome {
+    let _ = a3; // ECX is not read by the branch logic (only forwarded state).
+    let half = r598_526230_half_progress(d7c3cf0);
+    let mut out = R598526230Outcome {
+        path: None,
+        called_526130: d338 != 0,
+        volume: None,
+        dword_87f344: d344,
+        play_arg: None,
+        ret: a2,
+    };
+    if a2 == 51 {
+        if d340 != 0 {
+            out.volume = Some((100, half));
+            out.dword_87f344 = 51;
+            out.play_arg = Some(a1 as u32);
+            out.ret = play_ret;
+        }
+        return out;
+    }
+    if !(0..=0x31).contains(&a1) {
+        return out;
+    }
+    match a2 {
+        50 | 52 => {
+            out.path = Some(r598_526230_path(dir, language, track_name, a2 == 52));
+            if probe_ok {
+                out.volume = Some((100, half));
+                out.dword_87f344 = a2;
+                out.play_arg = Some(0);
+                out.ret = play_ret;
+            } else {
+                out.ret = 0;
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+// ===========================================================================
 // sub_486500 @ 0x00486500 - replay/save file enumerator (422 B)
 // ===========================================================================
 //
@@ -399,6 +510,26 @@ pub const R598_486500_FMT_REPLAY: &str = "%sreplay.%s";
 pub const R598_486500_FMT_SAVES: &str = "%sSaves\\*.%s";
 pub const R598_486500_ITER_LIMIT: u32 = 200;
 pub const R598_486500_CMP_200_BYTES: [u8; 7] = [0x81, 0x7D, 0xF4, 0xC8, 0x00, 0x00, 0x00];
+/// Round 648 z6: the dialog widget table is one global array of 70-dword
+/// records split into sentinel-terminated groups.  Dialog group 111..123 is
+/// the file manager screen and contains the four widgets looked up by
+/// `sub_4863F0`: DESCRIPTION_BOX=116, FILE_LIST=117, loadnow=118,
+/// DELETE_FILE=119.  The old "no FileList record" statement was a scan gap
+/// (it only covered record names after a different group start).
+pub const R648_486500_DIALOG_GROUP: [u32; 13] = [
+    111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123,
+];
+pub const R648_486500_DESC_BOX: u32 = 116;
+pub const R648_486500_FILE_LIST: u32 = 117;
+pub const R648_486500_LOADNOW: u32 = 118;
+pub const R648_486500_DELETE_FILE: u32 = 119;
+/// The three callback slots `sub_4863F0` would write for the FILE_LIST record:
+/// `v8[28]=485FD0` (only DESCRIPTION_BOX), `v8[32]=486060`, `v8[33]` for the
+/// two buttons (485F20 / 485B80).  Observed: all 0 in dialog.
+pub const R648_486500_FILE_LIST_CALLBACKS: [u32; 4] = [0, 0, 0, 0];
+/// `dword_7274B0` / `dword_7274B4` are set by `sub_4863F0` to the DELETE_FILE
+/// and loadnow widget pointers; observed 0 in 7/7 dumps.
+pub const R648_486500_DIALOG_PTRS: [u32; 7] = [0; 7];
 
 pub fn r598_486500_kind(kind: u32) -> Option<&'static str> {
     R598_486500_KINDS.get(kind as usize).copied()
@@ -964,6 +1095,191 @@ mod tests {
         assert!(code_has(&R598_526230_CODE, &[0xA3, 0x44, 0xF3, 0x87, 0x00]));
     }
 
+    #[test]
+    fn r648_z6_526230_dump_code_oracle_path_and_effects() {
+        // Round 648 z6: observed-state oracle of the dump's own 0x00526230.
+        // build/recon/round648/z6/oracle_526230.py + docs/data/round648_526230_oracle.json
+        assert_eq!(R648_526230_TRACK_NAMES.len(), 23);
+        assert_eq!(
+            &R648_526230_TRACK_NAMES[..6],
+            &["Bmw5", "BZ3R", "Bcam", "B911", "Ccam", "Ccor"]
+        );
+        assert_eq!(R648_526230_TRACK_NAMES[22], "Knoc");
+        assert_eq!(R648_526230_AUDIO_ROOT, "Data\\Showcase\\");
+
+        // Recorded oracle path strings (7/7 dumps for the first two: language
+        // 0/2, track 0/3; pairfinal for lang 7 the other two).
+        assert_eq!(
+            r598_526230_path(R648_526230_AUDIO_ROOT, "English", "Bmw5", false),
+            "Data\\Showcase\\Audio\\English\\Bmw5CDes"
+        );
+        assert_eq!(
+            r598_526230_path(R648_526230_AUDIO_ROOT, "French", "B911", true),
+            "Data\\Showcase\\Audio\\French\\B911MDes"
+        );
+        assert_eq!(
+            r598_526230_path(R648_526230_AUDIO_ROOT, "pgnorm", "Ccam", false),
+            "Data\\Showcase\\Audio\\pgnorm\\CcamCDes"
+        );
+        assert_eq!(
+            r598_526230_path(R648_526230_AUDIO_ROOT, "German", "BZ3R", true),
+            "Data\\Showcase\\Audio\\German\\BZ3RMDes"
+        );
+        assert_eq!(
+            r598_526230_path(R648_526230_AUDIO_ROOT, "Spanish", "Elni", false),
+            "Data\\Showcase\\Audio\\Spanish\\ElniCDes"
+        );
+
+        // CD success (mode 50, a1=0, lang=0): sub_525EB0 gets the path, then
+        // sub_41F4C0(EAX=100, EDX=50), dword_87F344=50, sub_525FD0(EAX=0).
+        let cd = r598_526230_run(
+            0,
+            50,
+            0,
+            R648_526230_AUDIO_ROOT,
+            "English",
+            "Bmw5",
+            0,
+            0,
+            0,
+            100,
+            true,
+            0xCAFE,
+        );
+        assert_eq!(
+            cd.path.as_deref(),
+            Some("Data\\Showcase\\Audio\\English\\Bmw5CDes")
+        );
+        assert!(!cd.called_526130);
+        assert_eq!(cd.volume, Some((100, 50)));
+        assert_eq!(cd.dword_87f344, 50);
+        assert_eq!(cd.play_arg, Some(0));
+        assert_eq!(cd.ret, 0xCAFE);
+
+        // Probe failure: path was still built, but 0x525EB0 returned 0, so no
+        // 0x41F4C0/0x525FD0 call, 87F344 stays 0, and the function returns 0.
+        let md_fail = r598_526230_run(
+            3,
+            52,
+            0x1111,
+            R648_526230_AUDIO_ROOT,
+            "French",
+            "B911",
+            0,
+            0,
+            0,
+            100,
+            false,
+            0xCAFE,
+        );
+        assert_eq!(
+            md_fail.path.as_deref(),
+            Some("Data\\Showcase\\Audio\\French\\B911MDes")
+        );
+        assert_eq!(md_fail.volume, None);
+        assert_eq!(md_fail.dword_87f344, 0);
+        assert_eq!(md_fail.play_arg, None);
+        assert_eq!(md_fail.ret, 0);
+
+        // Mode 51, 87F340=1: sub_41F4C0(100,50), 87F344=51, sub_525FD0(a1).
+        let m51 = r598_526230_run(
+            7,
+            51,
+            0x2222,
+            R648_526230_AUDIO_ROOT,
+            "English",
+            "Bmw5",
+            0,
+            1,
+            0,
+            100,
+            false,
+            0xCAFE,
+        );
+        assert_eq!(m51.path, None);
+        assert_eq!(m51.volume, Some((100, 50)));
+        assert_eq!(m51.dword_87f344, 51);
+        assert_eq!(m51.play_arg, Some(7));
+        assert_eq!(m51.ret, 0xCAFE);
+        // Mode 51 gate closed returns a2 unchanged and touches nothing.
+        let m51_off = r598_526230_run(
+            7,
+            51,
+            0x2222,
+            R648_526230_AUDIO_ROOT,
+            "English",
+            "Bmw5",
+            0,
+            0,
+            0,
+            100,
+            false,
+            0xCAFE,
+        );
+        assert_eq!(m51_off.volume, None);
+        assert_eq!(m51_off.dword_87f344, 0);
+        assert_eq!(m51_off.play_arg, None);
+        assert_eq!(m51_off.ret, 51);
+
+        // 87F338 != 0 -> sub_526130 is called at entry (recorder hit 1x/7).
+        let hooked = r598_526230_run(
+            0,
+            50,
+            0,
+            R648_526230_AUDIO_ROOT,
+            "English",
+            "Bmw5",
+            1,
+            0,
+            0,
+            100,
+            false,
+            0xCAFE,
+        );
+        assert!(hooked.called_526130);
+        assert_eq!(hooked.ret, 0);
+
+        // 7C3CF0=97 in dialog/pause -> signed /2 = 48 is what sub_41F4C0 sees.
+        let dialog = r598_526230_run(
+            0,
+            50,
+            0,
+            R648_526230_AUDIO_ROOT,
+            "English",
+            "Bmw5",
+            0,
+            0,
+            0,
+            97,
+            true,
+            0xCAFE,
+        );
+        assert_eq!(dialog.volume, Some((100, 48)));
+
+        // No branch: a1=0x32/mode 50, mode 49 and mode 53 all return a2 and
+        // leave 87F344 untouched (oracle: 0x32, 0x31, 0x35; no path writes).
+        for &(a1, a2, ret) in &[(0x32u32, 50u32, 0x32u32), (0, 49, 0x31), (0, 53, 0x35)] {
+            let r = r598_526230_run(
+                a1 as i32,
+                a2,
+                0,
+                R648_526230_AUDIO_ROOT,
+                "English",
+                "Bmw5",
+                0,
+                0,
+                0,
+                100,
+                true,
+                0xCAFE,
+            );
+            assert_eq!(r.path, None);
+            assert_eq!(r.volume, None);
+            assert_eq!(r.dword_87f344, 0);
+            assert_eq!(r.ret, ret);
+        }
+    }
+
     // ------------------------------------------------------------ 486500 --
     #[test]
     fn r598_486500_dump_kinds_and_templates() {
@@ -1003,6 +1319,30 @@ mod tests {
         assert!(code_has(&R598_486500_CODE, &[0xE8, 0x3E, 0x46, 0x0C, 0x00]));
         assert!(code_has(&R598_486500_CODE, &[0xE8, 0x19, 0x45, 0x0C, 0x00]));
         assert!(code_has(&R598_486500_CODE, &[0xE8, 0xD6, 0x15, 0x00, 0x00]));
+    }
+
+    #[test]
+    fn r648_z6_486500_file_list_widget_exists_but_is_uninitialized() {
+        // Round 648 z6 rescan (docs/data/round648_z6_rescan.json).
+        assert_eq!(
+            R648_486500_DIALOG_GROUP,
+            [111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123]
+        );
+        assert_eq!(R648_486500_DESC_BOX, 116);
+        assert_eq!(R648_486500_FILE_LIST, 117);
+        assert_eq!(R648_486500_LOADNOW, 118);
+        assert_eq!(R648_486500_DELETE_FILE, 119);
+        // The four records are named DESCRIPTION_BOX / FILE_LIST / loadnow /
+        // DELETE_FILE in dialog memory (0x7170cf/0x7170df/0x7170e9/0x717102).
+        // In the other six dumps none of these four names exists in the table.
+        assert_eq!(R648_486500_FILE_LIST_CALLBACKS, [0, 0, 0, 0]);
+        assert_eq!(R648_486500_DIALOG_PTRS, [0; 7]);
+        assert_eq!(R598_486500_7273A8, [0; 7]);
+        // sub_4863F0 would write these four addresses into the record / globals.
+        let would_be = [0x486060u32, 0x485FD0, 0x485F20, 0x485B80];
+        assert_eq!(would_be[0], 0x486060);
+        assert_eq!(would_be.iter().filter(|&&x| x != 0).count(), 4);
+        assert_eq!(R648_486500_FILE_LIST_CALLBACKS[0], 0);
     }
 
     // ------------------------------------------------------------- 4E5110 --

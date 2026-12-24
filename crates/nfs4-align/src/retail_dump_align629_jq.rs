@@ -135,313 +135,65 @@ pub type R629JqU32Obs = crate::common::ObsRow;
 
 pub const R629JQ_U32_OBS: &[R629JqU32Obs] = &[
     // sub_5657C8
-    R629JqU32Obs {
-        label: "5657C8.9F55A0",
-        ea: 0x009F_55A0,
-        vals: [0x009F_0420; 7],
-    },
-    R629JqU32Obs {
-        label: "5657C8.9F55A4",
-        ea: 0x009F_55A4,
-        vals: [0x009F_0C28; 7],
-    },
-    R629JqU32Obs {
-        label: "5657C8.9F55A8",
-        ea: 0x009F_55A8,
-        vals: [0x009F_4D90; 7],
-    },
-    R629JqU32Obs {
-        label: "5657C8.9F034F",
-        ea: 0x009F_034F,
-        vals: [0x0004_0000; 7],
-    },
-    R629JqU32Obs {
-        label: "5657C8.9F0354",
-        ea: 0x009F_0354,
-        vals: [0x0057_B220; 7],
-    },
-    R629JqU32Obs {
-        label: "5657C8.9F035C",
-        ea: 0x009F_035C,
-        vals: [
-            0x0054_B4AC,
-            0x0054_B4AC,
-            0x0054_B4AC,
-            0x0054_B4AC,
-            0x0054_B4AC,
-            0,
-            0x0054_B4AC,
-        ],
-    },
-    R629JqU32Obs {
-        label: "5657C8.9F0360",
-        ea: 0x009F_0360,
-        vals: [
-            0x0054_B4F4,
-            0x0054_B4F4,
-            0x0054_B4F4,
-            0x0054_B4F4,
-            0x0054_B4F4,
-            0,
-            0x0054_B4F4,
-        ],
-    },
-    R629JqU32Obs {
-        label: "5657C8.9F0418",
-        ea: 0x009F_0418,
-        vals: [0x0057_B1A0; 7],
-    },
+    crate::obs_row!("5657C8.9F55A0", 0x009F_55A0, [0x009F_0420; 7]),
+    crate::obs_row!("5657C8.9F55A4", 0x009F_55A4, [0x009F_0C28; 7]),
+    crate::obs_row!("5657C8.9F55A8", 0x009F_55A8, [0x009F_4D90; 7]),
+    crate::obs_row!("5657C8.9F034F", 0x009F_034F, [0x0004_0000; 7]),
+    crate::obs_row!("5657C8.9F0354", 0x009F_0354, [0x0057_B220; 7]),
+    crate::obs_row!("5657C8.9F035C", 0x009F_035C, [ 0x0054_B4AC, 0x0054_B4AC, 0x0054_B4AC, 0x0054_B4AC, 0x0054_B4AC, 0, 0x0054_B4AC, ]),
+    crate::obs_row!("5657C8.9F0360", 0x009F_0360, [ 0x0054_B4F4, 0x0054_B4F4, 0x0054_B4F4, 0x0054_B4F4, 0x0054_B4F4, 0, 0x0054_B4F4, ]),
+    crate::obs_row!("5657C8.9F0418", 0x009F_0418, [0x0057_B1A0; 7]),
     // sub_54E920
-    R629JqU32Obs {
-        label: "54E920.5C434C",
-        ea: 0x005C_434C,
-        vals: [0x1000_0000; 7],
-    },
-    R629JqU32Obs {
-        label: "54E920.5C3934",
-        ea: 0x005C_3934,
-        vals: [1, 1, 1, 1, 1, 5, 1],
-    },
-    R629JqU32Obs {
-        label: "54E920.5C4360",
-        ea: 0x005C_4360,
-        vals: [0x005B_D084; 7],
-    },
-    R629JqU32Obs {
-        label: "54E920.9ED648",
-        ea: 0x009E_D648,
-        vals: [0x0040_0000; 7],
-    },
-    R629JqU32Obs {
-        label: "54E920.5C3ACC",
-        ea: 0x005C_3ACC,
-        vals: [0; 7],
-    },
+    crate::obs_row!("54E920.5C434C", 0x005C_434C, [0x1000_0000; 7]),
+    crate::obs_row!("54E920.5C3934", 0x005C_3934, [1, 1, 1, 1, 1, 5, 1]),
+    crate::obs_row!("54E920.5C4360", 0x005C_4360, [0x005B_D084; 7]),
+    crate::obs_row!("54E920.9ED648", 0x009E_D648, [0x0040_0000; 7]),
+    crate::obs_row!("54E920.5C3ACC", 0x005C_3ACC, [0; 7]),
     // sub_505C00
-    R629JqU32Obs {
-        label: "505C00.7C4CE0",
-        ea: 0x007C_4CE0,
-        vals: [1; 7],
-    },
-    R629JqU32Obs {
-        label: "505C00.7C4B80",
-        ea: 0x007C_4B80,
-        vals: [1; 7],
-    },
-    R629JqU32Obs {
-        label: "505C00.5BEB54",
-        ea: 0x005B_EB54,
-        vals: [0x005B_E9C8; 7],
-    },
+    crate::obs_row!("505C00.7C4CE0", 0x007C_4CE0, [1; 7]),
+    crate::obs_row!("505C00.7C4B80", 0x007C_4B80, [1; 7]),
+    crate::obs_row!("505C00.5BEB54", 0x005B_EB54, [0x005B_E9C8; 7]),
     // sub_51D380
-    R629JqU32Obs {
-        label: "51D380.82650C",
-        ea: 0x0082_650C,
-        vals: [1; 7],
-    },
-    R629JqU32Obs {
-        label: "51D380.8264CE",
-        ea: 0x0082_64CE,
-        vals: [0; 7],
-    },
-    R629JqU32Obs {
-        label: "51D380.855454",
-        ea: 0x0085_5454,
-        vals: [0; 7],
-    },
-    R629JqU32Obs {
-        label: "51D380.855458",
-        ea: 0x0085_5458,
-        vals: [0; 7],
-    },
-    R629JqU32Obs {
-        label: "51D380.85545C",
-        ea: 0x0085_545C,
-        vals: [0; 7],
-    },
-    R629JqU32Obs {
-        label: "51D380.855450",
-        ea: 0x0085_5450,
-        vals: [
-            0x00B4_0D00,
-            0x001F_0D00,
-            0x001F_0D00,
-            0x028F_0D00,
-            0x001F_0D00,
-            0,
-            0x001F_0D00,
-        ],
-    },
+    crate::obs_row!("51D380.82650C", 0x0082_650C, [1; 7]),
+    crate::obs_row!("51D380.8264CE", 0x0082_64CE, [0; 7]),
+    crate::obs_row!("51D380.855454", 0x0085_5454, [0; 7]),
+    crate::obs_row!("51D380.855458", 0x0085_5458, [0; 7]),
+    crate::obs_row!("51D380.85545C", 0x0085_545C, [0; 7]),
+    crate::obs_row!("51D380.855450", 0x0085_5450, [ 0x00B4_0D00, 0x001F_0D00, 0x001F_0D00, 0x028F_0D00, 0x001F_0D00, 0, 0x001F_0D00, ]),
     // sub_43B390
-    R629JqU32Obs {
-        label: "43B390.7C4D60",
-        ea: 0x007C_4D60,
-        vals: [0; 7],
-    },
-    R629JqU32Obs {
-        label: "43B390.65A9CC",
-        ea: 0x0065_A9CC,
-        vals: [
-            0x05BA_DA50,
-            0x0321_DA50,
-            0x032C_DA50,
-            0x0323_DA50,
-            0x0321_DA50,
-            0,
-            0x0319_DA50,
-        ],
-    },
-    R629JqU32Obs {
-        label: "43B390.64F1A4",
-        ea: 0x0064_F1A4,
-        vals: [
-            0x05C3_702C,
-            0x032A_702C,
-            0x0335_702C,
-            0x032C_702C,
-            0x032A_702C,
-            0,
-            0x0322_702C,
-        ],
-    },
+    crate::obs_row!("43B390.7C4D60", 0x007C_4D60, [0; 7]),
+    crate::obs_row!("43B390.65A9CC", 0x0065_A9CC, [ 0x05BA_DA50, 0x0321_DA50, 0x032C_DA50, 0x0323_DA50, 0x0321_DA50, 0, 0x0319_DA50, ]),
+    crate::obs_row!("43B390.64F1A4", 0x0064_F1A4, [ 0x05C3_702C, 0x032A_702C, 0x0335_702C, 0x032C_702C, 0x032A_702C, 0, 0x0322_702C, ]),
     // sub_4302A0
-    R629JqU32Obs {
-        label: "4302A0.853B5C",
-        ea: 0x0085_3B5C,
-        vals: [559, 466, 468, 669, 674, 0, 470],
-    },
-    R629JqU32Obs {
-        label: "4302A0.5CF3A8",
-        ea: 0x005C_F3A8,
-        vals: [0; 7],
-    },
-    R629JqU32Obs {
-        label: "4302A0.5CF3AC",
-        ea: 0x005C_F3AC,
-        vals: [0; 7],
-    },
-    R629JqU32Obs {
-        label: "4302A0.5927A4",
-        ea: 0x0059_27A4,
-        vals: [0x3E4C_CCCD; 7],
-    },
+    crate::obs_row!("4302A0.853B5C", 0x0085_3B5C, [559, 466, 468, 669, 674, 0, 470]),
+    crate::obs_row!("4302A0.5CF3A8", 0x005C_F3A8, [0; 7]),
+    crate::obs_row!("4302A0.5CF3AC", 0x005C_F3AC, [0; 7]),
+    crate::obs_row!("4302A0.5927A4", 0x0059_27A4, [0x3E4C_CCCD; 7]),
     // sub_485100
-    R629JqU32Obs {
-        label: "485100.5B7630_0",
-        ea: 0x005B_7630,
-        vals: [0x140; 7],
-    },
-    R629JqU32Obs {
-        label: "485100.5B7630_1",
-        ea: 0x005B_7634,
-        vals: [0x153; 7],
-    },
-    R629JqU32Obs {
-        label: "485100.5B7630_2",
-        ea: 0x005B_7638,
-        vals: [0x141; 7],
-    },
-    R629JqU32Obs {
-        label: "485100.5B7630_3",
-        ea: 0x005B_763C,
-        vals: [0; 7],
-    },
+    crate::obs_row!("485100.5B7630_0", 0x005B_7630, [0x140; 7]),
+    crate::obs_row!("485100.5B7630_1", 0x005B_7634, [0x153; 7]),
+    crate::obs_row!("485100.5B7630_2", 0x005B_7638, [0x141; 7]),
+    crate::obs_row!("485100.5B7630_3", 0x005B_763C, [0; 7]),
     // sub_53AE60
-    R629JqU32Obs {
-        label: "53AE60.8AF088",
-        ea: 0x008A_F088,
-        vals: [0; 7],
-    },
-    R629JqU32Obs {
-        label: "53AE60.8AF08C",
-        ea: 0x008A_F08C,
-        vals: [0x008A_F088; 7],
-    },
-    R629JqU32Obs {
-        label: "53AE60.8AF1A0",
-        ea: 0x008A_F1A0,
-        vals: [0; 7],
-    },
-    R629JqU32Obs {
-        label: "53AE60.8AF1A4",
-        ea: 0x008A_F1A4,
-        vals: [0; 7],
-    },
+    crate::obs_row!("53AE60.8AF088", 0x008A_F088, [0; 7]),
+    crate::obs_row!("53AE60.8AF08C", 0x008A_F08C, [0x008A_F088; 7]),
+    crate::obs_row!("53AE60.8AF1A0", 0x008A_F1A0, [0; 7]),
+    crate::obs_row!("53AE60.8AF1A4", 0x008A_F1A4, [0; 7]),
     // sub_56C230
-    R629JqU32Obs {
-        label: "56C230.5C6D88",
-        ea: 0x005C_6D88,
-        vals: [0x00A1_133C; 7],
-    },
-    R629JqU32Obs {
-        label: "56C230.5C6D8C_0",
-        ea: 0x005C_6D8C,
-        vals: [0x0056_B560; 7],
-    },
-    R629JqU32Obs {
-        label: "56C230.5C6D8C_1",
-        ea: 0x005C_6D90,
-        vals: [0x0056_B5E0; 7],
-    },
-    R629JqU32Obs {
-        label: "56C230.5C6D8C_9",
-        ea: 0x005C_6DB0,
-        vals: [0x0056_B570; 7],
-    },
-    R629JqU32Obs {
-        label: "56C230.5C6E8C_0",
-        ea: 0x005C_6E8C,
-        vals: [0x0056_B560; 7],
-    },
-    R629JqU32Obs {
-        label: "56C230.5C6E8C_1",
-        ea: 0x005C_6E90,
-        vals: [0x0056_B5E0; 7],
-    },
-    R629JqU32Obs {
-        label: "56C230.5C6E8C_9",
-        ea: 0x005C_6EB0,
-        vals: [0x0056_B570; 7],
-    },
-    R629JqU32Obs {
-        label: "56C230.A1173C",
-        ea: 0x00A1_173C,
-        vals: [0; 7],
-    },
+    crate::obs_row!("56C230.5C6D88", 0x005C_6D88, [0x00A1_133C; 7]),
+    crate::obs_row!("56C230.5C6D8C_0", 0x005C_6D8C, [0x0056_B560; 7]),
+    crate::obs_row!("56C230.5C6D8C_1", 0x005C_6D90, [0x0056_B5E0; 7]),
+    crate::obs_row!("56C230.5C6D8C_9", 0x005C_6DB0, [0x0056_B570; 7]),
+    crate::obs_row!("56C230.5C6E8C_0", 0x005C_6E8C, [0x0056_B560; 7]),
+    crate::obs_row!("56C230.5C6E8C_1", 0x005C_6E90, [0x0056_B5E0; 7]),
+    crate::obs_row!("56C230.5C6E8C_9", 0x005C_6EB0, [0x0056_B570; 7]),
+    crate::obs_row!("56C230.A1173C", 0x00A1_173C, [0; 7]),
     // sub_437D00
-    R629JqU32Obs {
-        label: "437D00.7C4CF4",
-        ea: 0x007C_4CF4,
-        vals: [0; 7],
-    },
-    R629JqU32Obs {
-        label: "437D00.686378",
-        ea: 0x0068_6378,
-        vals: [491, 424, 429, 611, 613, 0, 455],
-    },
-    R629JqU32Obs {
-        label: "437D00.5AEF44",
-        ea: 0x005A_EF44,
-        vals: [1; 7],
-    },
-    R629JqU32Obs {
-        label: "437D00.655B94",
-        ea: 0x0065_5B94,
-        vals: [
-            0x0065_5A54,
-            0x0065_5A54,
-            0x0065_5AA4,
-            0x0065_5A54,
-            0x0065_5A54,
-            0,
-            0x0065_5A54,
-        ],
-    },
-    R629JqU32Obs {
-        label: "437D00.655B94_DEREF",
-        ea: 0x0065_5A54,
-        vals: [0x10, 0x10, 0x10, 0x10, 0x10, 0, 0x10],
-    },
+    crate::obs_row!("437D00.7C4CF4", 0x007C_4CF4, [0; 7]),
+    crate::obs_row!("437D00.686378", 0x0068_6378, [491, 424, 429, 611, 613, 0, 455]),
+    crate::obs_row!("437D00.5AEF44", 0x005A_EF44, [1; 7]),
+    crate::obs_row!("437D00.655B94", 0x0065_5B94, [ 0x0065_5A54, 0x0065_5A54, 0x0065_5AA4, 0x0065_5A54, 0x0065_5A54, 0, 0x0065_5A54, ]),
+    crate::obs_row!("437D00.655B94_DEREF", 0x0065_5A54, [0x10, 0x10, 0x10, 0x10, 0x10, 0, 0x10]),
 ];
 
 // sub_5657C8: active-entry sets of the 32-entry table at 0x9F55AC, per dump.

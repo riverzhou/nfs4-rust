@@ -137,206 +137,44 @@ pub type R629JmObs = crate::common::ObsRow;
 
 pub const R629JM_U32_OBS: &[R629JmObs] = &[
     // shared branch globals
-    R629JmObs {
-        label: "7C4CF0",
-        ea: 0x007C_4CF0,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "7C4CF8",
-        ea: 0x007C_4CF8,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "7C4CFC",
-        ea: 0x007C_4CFC,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "5CB41C",
-        ea: 0x005C_B41C,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "5CB424",
-        ea: 0x005C_B424,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "5C448C",
-        ea: 0x005C_448C,
-        vals: [16; 7],
-    },
-    R629JmObs {
-        label: "8287C0",
-        ea: 0x0082_87C0,
-        vals: [8; 7],
-    },
-    R629JmObs {
-        label: "81DD14",
-        ea: 0x0081_DD14,
-        vals: [1, 1, 1, 1, 1, 0, 1],
-    },
-    R629JmObs {
-        label: "7C4B80",
-        ea: 0x007C_4B80,
-        vals: [1; 7],
-    },
-    R629JmObs {
-        label: "7C4CE4",
-        ea: 0x007C_4CE4,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "826518",
-        ea: 0x0082_6518,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "74146C",
-        ea: 0x0074_146C,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "661A64",
-        ea: 0x0066_1A64,
-        vals: [8, 8, 8, 8, 8, 0, 8],
-    },
-    R629JmObs {
-        label: "87EE6C",
-        ea: 0x0087_EE6C,
-        vals: [0; 7],
-    },
+    crate::obs_row!("7C4CF0", 0x007C_4CF0, [0; 7]),
+    crate::obs_row!("7C4CF8", 0x007C_4CF8, [0; 7]),
+    crate::obs_row!("7C4CFC", 0x007C_4CFC, [0; 7]),
+    crate::obs_row!("5CB41C", 0x005C_B41C, [0; 7]),
+    crate::obs_row!("5CB424", 0x005C_B424, [0; 7]),
+    crate::obs_row!("5C448C", 0x005C_448C, [16; 7]),
+    crate::obs_row!("8287C0", 0x0082_87C0, [8; 7]),
+    crate::obs_row!("81DD14", 0x0081_DD14, [1, 1, 1, 1, 1, 0, 1]),
+    crate::obs_row!("7C4B80", 0x007C_4B80, [1; 7]),
+    crate::obs_row!("7C4CE4", 0x007C_4CE4, [0; 7]),
+    crate::obs_row!("826518", 0x0082_6518, [0; 7]),
+    crate::obs_row!("74146C", 0x0074_146C, [0; 7]),
+    crate::obs_row!("661A64", 0x0066_1A64, [8, 8, 8, 8, 8, 0, 8]),
+    crate::obs_row!("87EE6C", 0x0087_EE6C, [0; 7]),
     // 4DACE0 clip bounds, dumped as raw i32/u32 bit patterns
-    R629JmObs {
-        label: "680F78",
-        ea: 0x0068_0F78,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "680F7C",
-        ea: 0x0068_0F7C,
-        vals: [
-            1164967936, 1164967936, 1164967936, 1164967936, 1164967936, 1142947840, 1164967936,
-        ],
-    },
-    R629JmObs {
-        label: "680F80",
-        ea: 0x0068_0F80,
-        vals: [1123024896, 1123024896, 0, 1123024896, 1123024896, 0, 0],
-    },
-    R629JmObs {
-        label: "680F84",
-        ea: 0x0068_0F84,
-        vals: [
-            1157562368, 1157562368, 1158086656, 1157562368, 1157562368, 1139802112, 1158086656,
-        ],
-    },
-    R629JmObs {
-        label: "680F94",
-        ea: 0x0068_0F94,
-        vals: [1065353216; 7],
-    },
-    R629JmObs {
-        label: "5BC568",
-        ea: 0x005B_C568,
-        vals: [1065352960; 7],
-    },
-    R629JmObs {
-        label: "5BC55C.3",
-        ea: 0x005B_C568,
-        vals: [1065352960; 7],
-    },
-    R629JmObs {
-        label: "5BC55C.11",
-        ea: 0x005B_C588,
-        vals: [1065352960; 7],
-    },
-    R629JmObs {
-        label: "5B8B88.0",
-        ea: 0x005B_8B88,
-        vals: [4; 7],
-    },
-    R629JmObs {
-        label: "5CD09C",
-        ea: 0x005C_D09C,
-        vals: [
-            153958008, 110376568, 111097464, 110507640, 110376568, 0, 109852280,
-        ],
-    },
-    R629JmObs {
-        label: "5B9F84.0",
-        ea: 0x005B_9F84,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "5B9F84.6",
-        ea: 0x005B_9FA8,
-        vals: [3; 7],
-    },
-    R629JmObs {
-        label: "5B7630.0",
-        ea: 0x005B_7630,
-        vals: [320; 7],
-    },
-    R629JmObs {
-        label: "5B7630.1",
-        ea: 0x005B_7634,
-        vals: [339; 7],
-    },
-    R629JmObs {
-        label: "5B7630.2",
-        ea: 0x005B_7638,
-        vals: [321; 7],
-    },
-    R629JmObs {
-        label: "5B7630.3",
-        ea: 0x005B_763C,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "5ABC40[4]",
-        ea: 0x005A_BC50,
-        vals: [2146707483; 7],
-    },
-    R629JmObs {
-        label: "5ABC60[0]",
-        ea: 0x005A_BC60,
-        vals: [4294956403; 7],
-    },
-    R629JmObs {
-        label: "5ABC98[0]",
-        ea: 0x005A_BC98,
-        vals: [4; 7],
-    },
-    R629JmObs {
-        label: "5ABC9C[0]",
-        ea: 0x005A_BC9C,
-        vals: [0; 7],
-    },
-    R629JmObs {
-        label: "661AC8.7",
-        ea: 0x0066_1AC8 + 4 * 7,
-        vals: [
-            0x0066_6964,
-            0x0066_6964,
-            0x0066_6964,
-            0x0066_6964,
-            0x0066_6964,
-            0,
-            0x0066_6964,
-        ],
-    },
-    R629JmObs {
-        label: "5B8A68.0",
-        ea: 0x005B_8A68,
-        vals: [0x0059_7E94; 7],
-    },
-    R629JmObs {
-        label: "828DD0.0",
-        ea: 0x0082_8DD0,
-        vals: [1953722179; 7],
-    },
+    crate::obs_row!("680F78", 0x0068_0F78, [0; 7]),
+    crate::obs_row!("680F7C", 0x0068_0F7C, [ 1164967936, 1164967936, 1164967936, 1164967936, 1164967936, 1142947840, 1164967936, ]),
+    crate::obs_row!("680F80", 0x0068_0F80, [1123024896, 1123024896, 0, 1123024896, 1123024896, 0, 0]),
+    crate::obs_row!("680F84", 0x0068_0F84, [ 1157562368, 1157562368, 1158086656, 1157562368, 1157562368, 1139802112, 1158086656, ]),
+    crate::obs_row!("680F94", 0x0068_0F94, [1065353216; 7]),
+    crate::obs_row!("5BC568", 0x005B_C568, [1065352960; 7]),
+    crate::obs_row!("5BC55C.3", 0x005B_C568, [1065352960; 7]),
+    crate::obs_row!("5BC55C.11", 0x005B_C588, [1065352960; 7]),
+    crate::obs_row!("5B8B88.0", 0x005B_8B88, [4; 7]),
+    crate::obs_row!("5CD09C", 0x005C_D09C, [ 153958008, 110376568, 111097464, 110507640, 110376568, 0, 109852280, ]),
+    crate::obs_row!("5B9F84.0", 0x005B_9F84, [0; 7]),
+    crate::obs_row!("5B9F84.6", 0x005B_9FA8, [3; 7]),
+    crate::obs_row!("5B7630.0", 0x005B_7630, [320; 7]),
+    crate::obs_row!("5B7630.1", 0x005B_7634, [339; 7]),
+    crate::obs_row!("5B7630.2", 0x005B_7638, [321; 7]),
+    crate::obs_row!("5B7630.3", 0x005B_763C, [0; 7]),
+    crate::obs_row!("5ABC40[4]", 0x005A_BC50, [2146707483; 7]),
+    crate::obs_row!("5ABC60[0]", 0x005A_BC60, [4294956403; 7]),
+    crate::obs_row!("5ABC98[0]", 0x005A_BC98, [4; 7]),
+    crate::obs_row!("5ABC9C[0]", 0x005A_BC9C, [0; 7]),
+    crate::obs_row!("661AC8.7", 0x0066_1AC8 + 4 * 7, [ 0x0066_6964, 0x0066_6964, 0x0066_6964, 0x0066_6964, 0x0066_6964, 0, 0x0066_6964, ]),
+    crate::obs_row!("5B8A68.0", 0x005B_8A68, [0x0059_7E94; 7]),
+    crate::obs_row!("828DD0.0", 0x0082_8DD0, [1953722179; 7]),
 ];
 
 /// Raw global words read through the pointer arrays (fields on heap objects, so no fixed ea).

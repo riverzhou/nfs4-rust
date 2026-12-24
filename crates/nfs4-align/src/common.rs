@@ -46,3 +46,16 @@ pub fn obs(rows: &[ObsRow], label: &str) -> [u32; 7] {
         .unwrap_or_else(|| panic!("unknown dump observation: {label}"))
         .vals
 }
+
+/// Single-line constructor for an [`ObsRow`] (a macro so the one-row-per-line
+/// table layout survives `rustfmt`: unknown macro arguments are left alone).
+#[macro_export]
+macro_rules! obs_row {
+    ($label:expr, $ea:expr, $vals:expr) => {
+        $crate::common::ObsRow {
+            label: $label,
+            ea: $ea,
+            vals: $vals,
+        }
+    };
+}

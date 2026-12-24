@@ -135,159 +135,39 @@ pub type R630JrObs = crate::common::ObsRow;
 
 pub const R630JR_U32_OBS: &[R630JrObs] = &[
     // sub_4FBDC0
-    R630JrObs {
-        label: "4FBDC0.826514",
-        ea: 0x0082_6514,
-        vals: [0; 7],
-    },
-    R630JrObs {
-        label: "4FBDC0.82651C",
-        ea: 0x0082_651C,
-        vals: [0; 7],
-    },
-    R630JrObs {
-        label: "4FBDC0.826566",
-        ea: 0x0082_6566,
-        vals: [0x0001_0000; 7],
-    },
-    R630JrObs {
-        label: "4FBDC0.8264C2",
-        ea: 0x0082_64C2,
-        vals: [0; 7],
-    },
-    R630JrObs {
-        label: "4FBDC0.826580",
-        ea: 0x0082_6580,
-        vals: [0; 7],
-    },
+    crate::obs_row!("4FBDC0.826514", 0x0082_6514, [0; 7]),
+    crate::obs_row!("4FBDC0.82651C", 0x0082_651C, [0; 7]),
+    crate::obs_row!("4FBDC0.826566", 0x0082_6566, [0x0001_0000; 7]),
+    crate::obs_row!("4FBDC0.8264C2", 0x0082_64C2, [0; 7]),
+    crate::obs_row!("4FBDC0.826580", 0x0082_6580, [0; 7]),
     // sub_523CA0
-    R630JrObs {
-        label: "523CA0.82650C",
-        ea: 0x0082_650C,
-        vals: [1; 7],
-    },
-    R630JrObs {
-        label: "523CA0.7C4D54",
-        ea: 0x007C_4D54,
-        vals: [7; 7],
-    },
-    R630JrObs {
-        label: "523CA0.661A70",
-        ea: 0x0066_1A70,
-        vals: [1, 1, 1, 1, 1, 0, 1],
-    },
-    R630JrObs {
-        label: "523CA0.CS_NONNULL",
-        ea: 0x0087_E3B4,
-        vals: [1, 1, 1, 1, 1, 0, 1],
-    },
+    crate::obs_row!("523CA0.82650C", 0x0082_650C, [1; 7]),
+    crate::obs_row!("523CA0.7C4D54", 0x007C_4D54, [7; 7]),
+    crate::obs_row!("523CA0.661A70", 0x0066_1A70, [1, 1, 1, 1, 1, 0, 1]),
+    crate::obs_row!("523CA0.CS_NONNULL", 0x0087_E3B4, [1, 1, 1, 1, 1, 0, 1]),
     // sub_45D740
-    R630JrObs {
-        label: "45D740.64F194",
-        ea: 0x0064_F194,
-        vals: [8, 8, 8, 8, 8, 0, 8],
-    },
-    R630JrObs {
-        label: "45D740.BASE84_NONNULL",
-        ea: 0x0064_F1A4,
-        vals: [1, 1, 1, 1, 1, 0, 1],
-    },
-    R630JrObs {
-        label: "45D740.BASE96_NONNULL",
-        ea: 0x0064_F1A8,
-        vals: [1, 1, 1, 1, 1, 0, 1],
-    },
+    crate::obs_row!("45D740.64F194", 0x0064_F194, [8, 8, 8, 8, 8, 0, 8]),
+    crate::obs_row!("45D740.BASE84_NONNULL", 0x0064_F1A4, [1, 1, 1, 1, 1, 0, 1]),
+    crate::obs_row!("45D740.BASE96_NONNULL", 0x0064_F1A8, [1, 1, 1, 1, 1, 0, 1]),
     // sub_4C8ED0
-    R630JrObs {
-        label: "4C8ED0.7C84A8",
-        ea: 0x007C_84A8,
-        vals: [1, 1, 1, 1, 1, 0, 1],
-    },
-    R630JrObs {
-        label: "4C8ED0.7C4CF8",
-        ea: 0x007C_4CF8,
-        vals: [0; 7],
-    },
-    R630JrObs {
-        label: "4C8ED0.7C4CFC",
-        ea: 0x007C_4CFC,
-        vals: [0; 7],
-    },
-    R630JrObs {
-        label: "4C8ED0.REC0_A",
-        ea: 0x007C_851C,
-        vals: [
-            0x0040_0040,
-            0x0040_0040,
-            0x0040_0040,
-            0x0040_0040,
-            0x0040_0040,
-            0,
-            0x0040_0040,
-        ],
-    },
-    R630JrObs {
-        label: "4C8ED0.REC0_B",
-        ea: 0x007C_8520,
-        vals: [0x10C6, 0x10C6, 0x10C6, 0x10C6, 0x10C6, 0, 0x10C6],
-    },
-    R630JrObs {
-        label: "4C8ED0.REC0_C",
-        ea: 0x007C_8524,
-        vals: [
-            0x0000_FF04,
-            0x0000_FF04,
-            0x0000_FF04,
-            0x0000_FF04,
-            0x0000_FF04,
-            0,
-            0x0000_FF04,
-        ],
-    },
+    crate::obs_row!("4C8ED0.7C84A8", 0x007C_84A8, [1, 1, 1, 1, 1, 0, 1]),
+    crate::obs_row!("4C8ED0.7C4CF8", 0x007C_4CF8, [0; 7]),
+    crate::obs_row!("4C8ED0.7C4CFC", 0x007C_4CFC, [0; 7]),
+    crate::obs_row!("4C8ED0.REC0_A", 0x007C_851C, [ 0x0040_0040, 0x0040_0040, 0x0040_0040, 0x0040_0040, 0x0040_0040, 0, 0x0040_0040, ]),
+    crate::obs_row!("4C8ED0.REC0_B", 0x007C_8520, [0x10C6, 0x10C6, 0x10C6, 0x10C6, 0x10C6, 0, 0x10C6]),
+    crate::obs_row!("4C8ED0.REC0_C", 0x007C_8524, [ 0x0000_FF04, 0x0000_FF04, 0x0000_FF04, 0x0000_FF04, 0x0000_FF04, 0, 0x0000_FF04, ]),
     // sub_4610E0
-    R630JrObs {
-        label: "4610E0.7C4D60",
-        ea: 0x007C_4D60,
-        vals: [0; 7],
-    },
-    R630JrObs {
-        label: "4610E0.681DD4",
-        ea: 0x0068_1DD4,
-        vals: [0; 7],
-    },
-    R630JrObs {
-        label: "4610E0.681DD8",
-        ea: 0x0068_1DD8,
-        vals: [0; 7],
-    },
-    R630JrObs {
-        label: "4610E0.681DDC",
-        ea: 0x0068_1DDC,
-        vals: [0; 7],
-    },
+    crate::obs_row!("4610E0.7C4D60", 0x007C_4D60, [0; 7]),
+    crate::obs_row!("4610E0.681DD4", 0x0068_1DD4, [0; 7]),
+    crate::obs_row!("4610E0.681DD8", 0x0068_1DD8, [0; 7]),
+    crate::obs_row!("4610E0.681DDC", 0x0068_1DDC, [0; 7]),
     // sub_4041E0 (X0/Y0 are the first entry's +68/+72 fields via 64F1A4)
-    R630JrObs {
-        label: "4041E0.64F194",
-        ea: 0x0064_F194,
-        vals: [8, 8, 8, 8, 8, 0, 8],
-    },
+    crate::obs_row!("4041E0.64F194", 0x0064_F194, [8, 8, 8, 8, 8, 0, 8]),
     // X0/Y0 are read via [64F1A4]+84*0+68/+72 (indirect), not at a fixed VA.
-    R630JrObs {
-        label: "4041E0.X0",
-        ea: 0,
-        vals: [1, 1, 1, 1, 1, 0, 1],
-    },
-    R630JrObs {
-        label: "4041E0.Y0",
-        ea: 0,
-        vals: [1, 1, 1, 1, 1, 0, 1],
-    },
+    crate::obs_row!("4041E0.X0", 0, [1, 1, 1, 1, 1, 0, 1]),
+    crate::obs_row!("4041E0.Y0", 0, [1, 1, 1, 1, 1, 0, 1]),
     // sub_4B79A0
-    R630JrObs {
-        label: "4B79A0.NAME_DW",
-        ea: 0x0059_89C2,
-        vals: [0x676F_6C00; 7],
-    },
+    crate::obs_row!("4B79A0.NAME_DW", 0x0059_89C2, [0x676F_6C00; 7]),
 ];
 
 // 0x5B9256 is a table of uint16 values; 0x47A840 loads a dword at index*2 and

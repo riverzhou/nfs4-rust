@@ -150,259 +150,55 @@ pub struct R629JlObs8 {
 
 pub const R629JL_U32_OBS: &[R629JlObs] = &[
     // 64F1A4 is the shared 84-byte record table; dialog has it null.
-    R629JlObs {
-        label: "64F1A4.ptr",
-        ea: 0x0064_F1A4,
-        vals: [
-            0x05C3_702C,
-            0x032A_702C,
-            0x0335_702C,
-            0x032C_702C,
-            0x032A_702C,
-            0,
-            0x0322_702C,
-        ],
-    },
+    crate::obs_row!("64F1A4.ptr", 0x0064_F1A4, [ 0x05C3_702C, 0x032A_702C, 0x0335_702C, 0x032C_702C, 0x032A_702C, 0, 0x0322_702C, ]),
     // 5E0B58[a2]: per-target count dwords at stride 1512 bytes (378 dwords).
-    R629JlObs {
-        label: "5E0B58.cnt0",
-        ea: 0x005E_0B58,
-        vals: [8, 8, 8, 8, 8, 0, 8],
-    },
-    R629JlObs {
-        label: "5E0B58.cnt1",
-        ea: 0x005E_1140,
-        vals: [8, 8, 8, 8, 8, 0, 8],
-    },
+    crate::obs_row!("5E0B58.cnt0", 0x005E_0B58, [8, 8, 8, 8, 8, 0, 8]),
+    crate::obs_row!("5E0B58.cnt1", 0x005E_1140, [8, 8, 8, 8, 8, 0, 8]),
     // 4E13D0: player 0 has all seven overlay flags, players 1..3 are empty.
-    R629JlObs {
-        label: "7C3EC8[0]",
-        ea: 0x007C_3EC8,
-        vals: [63, 63, 63, 63, 63, 63, 63],
-    },
-    R629JlObs {
-        label: "7C3EC0[0]",
-        ea: 0x007C_3EC0,
-        vals: [65535, 65535, 65535, 65535, 65535, 65535, 65535],
-    },
-    R629JlObs {
-        label: "7C3EC8[1]",
-        ea: 0x007C_3F50,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C3EC0[1]",
-        ea: 0x007C_3F48,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C3EC8[2]",
-        ea: 0x007C_3FD8,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C3EC0[2]",
-        ea: 0x007C_3FD0,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C3EC8[3]",
-        ea: 0x007C_4060,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C3EC0[3]",
-        ea: 0x007C_4058,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
+    crate::obs_row!("7C3EC8[0]", 0x007C_3EC8, [63, 63, 63, 63, 63, 63, 63]),
+    crate::obs_row!("7C3EC0[0]", 0x007C_3EC0, [65535, 65535, 65535, 65535, 65535, 65535, 65535]),
+    crate::obs_row!("7C3EC8[1]", 0x007C_3F50, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C3EC0[1]", 0x007C_3F48, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C3EC8[2]", 0x007C_3FD8, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C3EC0[2]", 0x007C_3FD0, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C3EC8[3]", 0x007C_4060, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C3EC0[3]", 0x007C_4058, [0, 0, 0, 0, 0, 0, 0]),
     // 55B3A0 coefficient table entries for the two valid modes.
-    R629JlObs {
-        label: "5C59A4[7]",
-        ea: 0x005C_59C0,
-        vals: [16, 16, 16, 16, 16, 16, 16],
-    },
-    R629JlObs {
-        label: "5C59A4[8]",
-        ea: 0x005C_59C4,
-        vals: [8, 8, 8, 8, 8, 8, 8],
-    },
+    crate::obs_row!("5C59A4[7]", 0x005C_59C0, [16, 16, 16, 16, 16, 16, 16]),
+    crate::obs_row!("5C59A4[8]", 0x005C_59C4, [8, 8, 8, 8, 8, 8, 8]),
     // 522C80 float constants (bits).
-    R629JlObs {
-        label: "59ED72.bits",
-        ea: 0x0059_ED72,
-        vals: [
-            0x3E80_0000,
-            0x3E80_0000,
-            0x3E80_0000,
-            0x3E80_0000,
-            0x3E80_0000,
-            0x3E80_0000,
-            0x3E80_0000,
-        ],
-    },
-    R629JlObs {
-        label: "59ED76.bits",
-        ea: 0x0059_ED76,
-        vals: [
-            0x3EAA_A64C,
-            0x3EAA_A64C,
-            0x3EAA_A64C,
-            0x3EAA_A64C,
-            0x3EAA_A64C,
-            0x3EAA_A64C,
-            0x3EAA_A64C,
-        ],
-    },
-    R629JlObs {
-        label: "59ED7A.bits",
-        ea: 0x0059_ED7A,
-        vals: [
-            0x44C7_E000,
-            0x44C7_E000,
-            0x44C7_E000,
-            0x44C7_E000,
-            0x44C7_E000,
-            0x44C7_E000,
-            0x44C7_E000,
-        ],
-    },
+    crate::obs_row!("59ED72.bits", 0x0059_ED72, [ 0x3E80_0000, 0x3E80_0000, 0x3E80_0000, 0x3E80_0000, 0x3E80_0000, 0x3E80_0000, 0x3E80_0000, ]),
+    crate::obs_row!("59ED76.bits", 0x0059_ED76, [ 0x3EAA_A64C, 0x3EAA_A64C, 0x3EAA_A64C, 0x3EAA_A64C, 0x3EAA_A64C, 0x3EAA_A64C, 0x3EAA_A64C, ]),
+    crate::obs_row!("59ED7A.bits", 0x0059_ED7A, [ 0x44C7_E000, 0x44C7_E000, 0x44C7_E000, 0x44C7_E000, 0x44C7_E000, 0x44C7_E000, 0x44C7_E000, ]),
     // 512BC0 RLE cursor and first eight stream bytes (dialog is zeroed).
-    R629JlObs {
-        label: "829078",
-        ea: 0x0082_9078,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "82AE98.head",
-        ea: 0x0082_AE98,
-        vals: [
-            0x0020_0020,
-            0x0020_0020,
-            0x0020_0020,
-            0x0020_0020,
-            0x0020_0020,
-            0,
-            0x0020_0020,
-        ],
-    },
+    crate::obs_row!("829078", 0x0082_9078, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("82AE98.head", 0x0082_AE98, [ 0x0020_0020, 0x0020_0020, 0x0020_0020, 0x0020_0020, 0x0020_0020, 0, 0x0020_0020, ]),
     // 516F30 gate (byte_8528xx and dword_7C4Cxx), 521060/5213D0 queue state.
-    R629JlObs {
-        label: "7C4BE4",
-        ea: 0x007C_4BE4,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "5BF268",
-        ea: 0x005B_F268,
-        vals: [280, 233, 233, 335, 336, 0xFFFF_FFFF, 235],
-    },
-    R629JlObs {
-        label: "5BF26C",
-        ea: 0x005B_F26C,
-        vals: [0, 0, 0, 0, 0, 1, 1],
-    },
-    R629JlObs {
-        label: "5BF270",
-        ea: 0x005B_F270,
-        vals: [0, 0, 0, 0, 0, 1, 0],
-    },
-    R629JlObs {
-        label: "8574D0",
-        ea: 0x0085_74D0,
-        vals: [280, 233, 234, 335, 337, 0, 235],
-    },
-    R629JlObs {
-        label: "8574FC",
-        ea: 0x0085_74FC,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "8574D4[0]",
-        ea: 0x0085_74D4,
-        vals: [281, 234, 234, 336, 337, 0, 236],
-    },
-    R629JlObs {
-        label: "8574D4[1]",
-        ea: 0x0085_74D8,
-        vals: [4, 4, 4, 4, 4, 0, 4],
-    },
-    R629JlObs {
-        label: "8564D0[0]",
-        ea: 0x0085_64D0,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "8564D0[128]",
-        ea: 0x0085_66D0,
-        vals: [1, 1, 1, 1, 1, 0, 1],
-    },
+    crate::obs_row!("7C4BE4", 0x007C_4BE4, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("5BF268", 0x005B_F268, [280, 233, 233, 335, 336, 0xFFFF_FFFF, 235]),
+    crate::obs_row!("5BF26C", 0x005B_F26C, [0, 0, 0, 0, 0, 1, 1]),
+    crate::obs_row!("5BF270", 0x005B_F270, [0, 0, 0, 0, 0, 1, 0]),
+    crate::obs_row!("8574D0", 0x0085_74D0, [280, 233, 234, 335, 337, 0, 235]),
+    crate::obs_row!("8574FC", 0x0085_74FC, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("8574D4[0]", 0x0085_74D4, [281, 234, 234, 336, 337, 0, 236]),
+    crate::obs_row!("8574D4[1]", 0x0085_74D8, [4, 4, 4, 4, 4, 0, 4]),
+    crate::obs_row!("8564D0[0]", 0x0085_64D0, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("8564D0[128]", 0x0085_66D0, [1, 1, 1, 1, 1, 0, 1]),
     // 53DA50 savedata structs.
-    R629JlObs {
-        label: "8B0068",
-        ea: 0x008B_0068,
-        vals: [1, 1, 1, 1, 1, 1, 1],
-    },
-    R629JlObs {
-        label: "8B0770",
-        ea: 0x008B_0770,
-        vals: [1, 1, 1, 1, 1, 1, 1],
-    },
+    crate::obs_row!("8B0068", 0x008B_0068, [1, 1, 1, 1, 1, 1, 1]),
+    crate::obs_row!("8B0770", 0x008B_0770, [1, 1, 1, 1, 1, 1, 1]),
     // 516F30 globals.
-    R629JlObs {
-        label: "7C4D0C",
-        ea: 0x007C_4D0C,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C4CF4",
-        ea: 0x007C_4CF4,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C4CFC",
-        ea: 0x007C_4CFC,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C4CF8",
-        ea: 0x007C_4CF8,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C4CF0",
-        ea: 0x007C_4CF0,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C4D3C",
-        ea: 0x007C_4D3C,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C4BF4",
-        ea: 0x007C_4BF4,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C4CE4",
-        ea: 0x007C_4CE4,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
-    R629JlObs {
-        label: "7C4D38",
-        ea: 0x007C_4D38,
-        vals: [4, 4, 4, 4, 4, 4, 4],
-    },
-    R629JlObs {
-        label: "7C4CEC",
-        ea: 0x007C_4CEC,
-        vals: [2, 2, 2, 2, 2, 2, 2],
-    },
-    R629JlObs {
-        label: "7C4C9C",
-        ea: 0x007C_4C9C,
-        vals: [0, 0, 0, 0, 0, 0, 0],
-    },
+    crate::obs_row!("7C4D0C", 0x007C_4D0C, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C4CF4", 0x007C_4CF4, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C4CFC", 0x007C_4CFC, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C4CF8", 0x007C_4CF8, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C4CF0", 0x007C_4CF0, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C4D3C", 0x007C_4D3C, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C4BF4", 0x007C_4BF4, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C4CE4", 0x007C_4CE4, [0, 0, 0, 0, 0, 0, 0]),
+    crate::obs_row!("7C4D38", 0x007C_4D38, [4, 4, 4, 4, 4, 4, 4]),
+    crate::obs_row!("7C4CEC", 0x007C_4CEC, [2, 2, 2, 2, 2, 2, 2]),
+    crate::obs_row!("7C4C9C", 0x007C_4C9C, [0, 0, 0, 0, 0, 0, 0]),
 ];
 
 pub const R629JL_U16_OBS: &[R629JlObs16] = &[

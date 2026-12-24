@@ -140,180 +140,44 @@ pub type R628JaU32Obs = crate::common::ObsRow;
 
 pub const R628JA_U32_OBS: &[R628JaU32Obs] = &[
     // sub_4084B0: 4 slots, stride 132 dwords = 528 bytes, state@+0, field2@+8, count@+512
-    R628JaU32Obs {
-        label: "4084B0.state[0]",
-        ea: 0x005C_BD4C,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "4084B0.state[1]",
-        ea: 0x005C_BD4C + 528,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "4084B0.state[2]",
-        ea: 0x005C_BD4C + 1056,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "4084B0.state[3]",
-        ea: 0x005C_BD4C + 1584,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "4084B0.field2[0]",
-        ea: 0x005C_BD4C + 8,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "4084B0.count[0]",
-        ea: 0x005C_BD4C + 512,
-        vals: [0; 7],
-    },
+    crate::obs_row!("4084B0.state[0]", 0x005C_BD4C, [0; 7]),
+    crate::obs_row!("4084B0.state[1]", 0x005C_BD4C + 528, [0; 7]),
+    crate::obs_row!("4084B0.state[2]", 0x005C_BD4C + 1056, [0; 7]),
+    crate::obs_row!("4084B0.state[3]", 0x005C_BD4C + 1584, [0; 7]),
+    crate::obs_row!("4084B0.field2[0]", 0x005C_BD4C + 8, [0; 7]),
+    crate::obs_row!("4084B0.count[0]", 0x005C_BD4C + 512, [0; 7]),
     // sub_49F2F0
-    R628JaU32Obs {
-        label: "49F2F0.5C3998",
-        ea: 0x005C_3998,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "49F2F0.729284",
-        ea: 0x0072_9284,
-        vals: [1, 1, 1, 1, 1, 0, 1],
-    },
-    R628JaU32Obs {
-        label: "49F2F0.853A98",
-        ea: 0x0085_3A98,
-        vals: [3840, 3840, 3840, 3840, 3840, 640, 3840],
-    },
+    crate::obs_row!("49F2F0.5C3998", 0x005C_3998, [0; 7]),
+    crate::obs_row!("49F2F0.729284", 0x0072_9284, [1, 1, 1, 1, 1, 0, 1]),
+    crate::obs_row!("49F2F0.853A98", 0x0085_3A98, [3840, 3840, 3840, 3840, 3840, 640, 3840]),
     // sub_55BED0
-    R628JaU32Obs {
-        label: "55BED0.9ED650",
-        ea: 0x009E_D650,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "55BED0.9ED664",
-        ea: 0x009E_D664,
-        vals: [640; 7],
-    },
-    R628JaU32Obs {
-        label: "55BED0.9ED668",
-        ea: 0x009E_D668,
-        vals: [480; 7],
-    },
-    R628JaU32Obs {
-        label: "55BED0.hWnd",
-        ea: 0x009E_DAA8,
-        vals: [
-            0x0026_0594,
-            0x00ED_0200,
-            0x004F_068A,
-            0x08F1_05FE,
-            0x03AE_074C,
-            0x027F_0CEE,
-            0x0CEB_0750,
-        ],
-    },
+    crate::obs_row!("55BED0.9ED650", 0x009E_D650, [0; 7]),
+    crate::obs_row!("55BED0.9ED664", 0x009E_D664, [640; 7]),
+    crate::obs_row!("55BED0.9ED668", 0x009E_D668, [480; 7]),
+    crate::obs_row!("55BED0.hWnd", 0x009E_DAA8, [ 0x0026_0594, 0x00ED_0200, 0x004F_068A, 0x08F1_05FE, 0x03AE_074C, 0x027F_0CEE, 0x0CEB_0750, ]),
     // sub_491CB0
-    R628JaU32Obs {
-        label: "491CB0.729288",
-        ea: 0x0072_9288,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "491CB0.7C4BEC",
-        ea: 0x007C_4BEC,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "491CB0.82650C",
-        ea: 0x0082_650C,
-        vals: [1; 7],
-    },
+    crate::obs_row!("491CB0.729288", 0x0072_9288, [0; 7]),
+    crate::obs_row!("491CB0.7C4BEC", 0x007C_4BEC, [0; 7]),
+    crate::obs_row!("491CB0.82650C", 0x0082_650C, [1; 7]),
     // sub_526020
-    R628JaU32Obs {
-        label: "526020.87F338",
-        ea: 0x0087_F338,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "526020.87F33C",
-        ea: 0x0087_F33C,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "526020.87F340",
-        ea: 0x0087_F340,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "526020.87F344",
-        ea: 0x0087_F344,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "526020.87F348",
-        ea: 0x0087_F348,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "526020.87F334",
-        ea: 0x0087_F334,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "526020.87F34C",
-        ea: 0x0087_F34C,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "526020.87F354",
-        ea: 0x0087_F354,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "526020.7C3CF0",
-        ea: 0x007C_3CF0,
-        vals: [100, 100, 100, 100, 100, 97, 97],
-    },
+    crate::obs_row!("526020.87F338", 0x0087_F338, [0; 7]),
+    crate::obs_row!("526020.87F33C", 0x0087_F33C, [0; 7]),
+    crate::obs_row!("526020.87F340", 0x0087_F340, [0; 7]),
+    crate::obs_row!("526020.87F344", 0x0087_F344, [0; 7]),
+    crate::obs_row!("526020.87F348", 0x0087_F348, [0; 7]),
+    crate::obs_row!("526020.87F334", 0x0087_F334, [0; 7]),
+    crate::obs_row!("526020.87F34C", 0x0087_F34C, [0; 7]),
+    crate::obs_row!("526020.87F354", 0x0087_F354, [0; 7]),
+    crate::obs_row!("526020.7C3CF0", 0x007C_3CF0, [100, 100, 100, 100, 100, 97, 97]),
     // sub_471C90
-    R628JaU32Obs {
-        label: "471C90.68A4B0",
-        ea: 0x0068_A4B0,
-        vals: [0; 7],
-    },
+    crate::obs_row!("471C90.68A4B0", 0x0068_A4B0, [0; 7]),
     // sub_418630
-    R628JaU32Obs {
-        label: "418630.7C4CF0",
-        ea: 0x007C_4CF0,
-        vals: [0; 7],
-    },
+    crate::obs_row!("418630.7C4CF0", 0x007C_4CF0, [0; 7]),
     // sub_439B00
-    R628JaU32Obs {
-        label: "439B00.7C4CF0",
-        ea: 0x007C_4CF0,
-        vals: [0; 7],
-    },
-    R628JaU32Obs {
-        label: "439B00.65A9D0",
-        ea: 0x0065_A9D0,
-        vals: [1087, 1087, 1087, 1087, 1087, 0, 1087],
-    },
+    crate::obs_row!("439B00.7C4CF0", 0x007C_4CF0, [0; 7]),
+    crate::obs_row!("439B00.65A9D0", 0x0065_A9D0, [1087, 1087, 1087, 1087, 1087, 0, 1087]),
     // sub_4F63D0 table base pointer (rebased per capture; dialog has it cleared)
-    R628JaU32Obs {
-        label: "4F63D0.64F1A4",
-        ea: 0x0064_F1A4,
-        vals: [
-            0x05C3_702C,
-            0x032A_702C,
-            0x0335_702C,
-            0x032C_702C,
-            0x032A_702C,
-            0,
-            0x0322_702C,
-        ],
-    },
+    crate::obs_row!("4F63D0.64F1A4", 0x0064_F1A4, [ 0x05C3_702C, 0x032A_702C, 0x0335_702C, 0x032C_702C, 0x032A_702C, 0, 0x0322_702C, ]),
 ];
 
 pub const R628JA_55BED0_9EDAB1: [u8; 7] = [1; 7];

@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-24 Round 642 末最新计数**：`verified=5466`,`partial=152`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 642：partial 解锁第五波（8 子代 ×21–22 行；子代不编译）→ **25 条 ledger 行 verified**（唯一函数 +22；t0 5、t1 2、t2 1、t3 2、t4 3、t5 8、t6 2、t7 2）。合并后修 4 处测试期望（537F30 clip flag、56DF30 pop 前置状态、56E3A0 callback 返回值、409300 gate 极性）。`cargo test --workspace` **10438 passed / 0 failed**；`nfs4-align --lib` 9968 passed。
+>
 > **2026-12-24 Round 641 末最新计数**：`verified=5444`,`partial=174`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 641：partial 解锁第四波（8 子代 ×25 行；子代不编译）→ **+25 verified**（s0 2、s1 2、s2 2、s3 2、s4 4、s5 7、s6 3、s7 3）。合并后修 4 处（借用 old_head、i32 字面量、47C4F0 逐 dump words、442AB0 VALID 计数）。`cargo test --workspace` **10414 passed / 0 failed**；`nfs4-align --lib` 9944 passed。
 >
 > **2026-12-24 Round 640 末最新计数**：`verified=5419`,`partial=199`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 640：partial 解锁第三波（8 子代 ×31–32 行；**子代不编译**，lead 合并后一次 cargo test）→ **+53 verified**（r0 13、r1 6、r2 4、r4 1、r5 15、r6 5、r7 9；r3 0 但 3 处数据修正）。`cargo test --workspace` **10391 passed / 0 failed**；`nfs4-align --lib` 9921 passed。合并后修 3 处测试/编译问题（13-tuple Debug、packet nibble、extended_info 字段）。下一波继续。

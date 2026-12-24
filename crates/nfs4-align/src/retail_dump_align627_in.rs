@@ -1775,30 +1775,48 @@ fn r627in_55efe0_message_loop() {
 
 // ---------------------------------------------------------------------------
 // sub_4651A0: 464BB0(&v5,&v8); v6=464BF0(&v5,v8); v9=v6[3]; v10=4530B0(&v5)
-// (-1 -> 0); for i in 1..v9: word[5B26DC+2i]=i+697, word[5B26F2+2i]=(i-1<v10);
-// then terminator at i=v9: both 0; if 453090(v6)==1 write 5B26DE; word
-// [5B2778+0x76]=0; 465110(0,-1,0); 464C40([5B2740],-1,0); return 0.
-// 5B26DE == 5B26DC[1] (the i=1 slot written by the loop).
+// (-1 -> 0); for i in 1..v9 (signed compare): word[5B26DC+2i]=i+697,
+// word[5B26F2+2i]=(i-1<v10); terminator at the loop variable i=max(v9,1):
+// both 0; if 453090(v6)==1
+// write word[5B26DE]=0 (edx was zeroed at 0x46523B and 453090 does not touch
+// edx); word[5B2778+0x76]=0; 465110(0,-1,0); 464C40([5B2740],-1,0); return 0.
+// 5B26DE == 5B26DC[1] (the i=1 slot written by the loop).  v10 raw -1 is the
+// only value mapped to 0; the 453090(v6)==1 branch zeroes that same slot.
+// Round652 c1 oracle: 7/7 dump own 252 B + own memory, six callee boundary
+// stubs, 76 scenarios (v9/v10_raw/mode/v8 injected) -> 532 runs,
+// docs/data/round652_c1_4651a0_probe.json.
 // ---------------------------------------------------------------------------
 
 fn model_4651a0(
     v9: u32,
     v10: i32,
+    mode: i32,
     words: &mut [u16; 16],
     flags: &mut [u16; 16],
     log: &mut Vec<String>,
 ) -> u32 {
     let mut i = 1u32;
-    while i < v9 {
+    while (i as i32) < (v9 as i32) {
         words[i as usize] = (i + 697) as u16;
         flags[i as usize] = ((i as i32 - 1) < v10) as u16;
         i += 1;
     }
-    words[v9 as usize] = 0;
-    flags[v9 as usize] = 0;
+    // The terminator uses the loop variable i *after* the loop: i starts at 1
+    // and is only incremented by the body, so for v9 in {0, 1} it is still 1
+    // (0x465238 reads [ebp-0x14], not v9).  For v9 >= 2 it is exactly v9.
+    let term = v9.max(1) as usize;
+    words[term] = 0;
+    flags[term] = 0;
     log.push("[5b2778+0x76]=0".into());
     log.push("465110(0,-1,0)".into());
     log.push("464c40(0x6c11b4,-1,0)".into());
+    // 0x46525D `mov word ptr [0x5B26DE], dx` stores ZERO: edx was cleared at
+    // 0x46523B (`xor edx,edx`) and 453090 (0x453090) only modifies eax, so
+    // dx is still 0 when the `if (453090(v6) == 1)` store executes.  The
+    // decompiler's `word_5B26DE = v2` has no assigned v2 and is wrong.
+    if mode == 1 {
+        words[1] = 0;
+    }
     0
 }
 
@@ -1808,13 +1826,15 @@ fn r627in_4651a0_build_menu_table() {
     assert_eq!((m.ea, m.size), (0x004651A0, 252));
     // dump: 5B26DC = [376,698,0,..], 5B26F2 = [1,0,..], 5B26DE=698,
     // 5B2778=0x6C109C, 5B2740=0x6C11B4 in 7/7 captures.
-    // This is exactly the state produced by v9=2, v10=0 from prior [376]/[1].
+    // Round651 b1: these equal nfs4.exe .data's static initial image, so they
+    // are only a snapshot-consistency check, NOT proof that a call happened.
+    // This is the state produced by v9=2, v10=0, mode=0 from prior [376]/[1].
     let mut words = [0u16; 16];
     let mut flags = [0u16; 16];
     words[0] = 376;
     flags[0] = 1;
     let mut log = Vec::new();
-    assert_eq!(model_4651a0(2, 0, &mut words, &mut flags, &mut log), 0);
+    assert_eq!(model_4651a0(2, 0, 0, &mut words, &mut flags, &mut log), 0);
     assert_eq!(&words[..3], &[376, 698, 0]);
     assert_eq!(&flags[..3], &[1, 0, 0]);
     assert_eq!(words[1], 698); // 5B26DE
@@ -1826,16 +1846,187 @@ fn r627in_4651a0_build_menu_table() {
     // i-1 < v10 marks the first v10 entries; the loop always ends with 0.
     let mut words = [0u16; 16];
     let mut flags = [0u16; 16];
-    model_4651a0(5, 3, &mut words, &mut flags, &mut Vec::new());
+    model_4651a0(5, 3, 0, &mut words, &mut flags, &mut Vec::new());
     assert_eq!(&words[1..6], &[698, 699, 700, 701, 0]);
     assert_eq!(&flags[1..6], &[1, 1, 1, 0, 0]);
     // v9==1 writes only the terminator at index 1.
     let mut words = [9u16; 16];
     let mut flags = [9u16; 16];
-    model_4651a0(1, 7, &mut words, &mut flags, &mut Vec::new());
+    model_4651a0(1, 7, 0, &mut words, &mut flags, &mut Vec::new());
     assert_eq!(words[1], 0);
     assert_eq!(flags[1], 0);
     assert_eq!(words[0], 9);
+    // v9==0: the loop is skipped with i still 1, so the terminator lands at 1
+    // (not 0) -- 0x465238 loads [ebp-0x14].
+    let mut words = [9u16; 16];
+    let mut flags = [9u16; 16];
+    model_4651a0(0, 7, 0, &mut words, &mut flags, &mut Vec::new());
+    assert_eq!(words[0], 9);
+    assert_eq!(words[1], 0);
+    assert_eq!(flags[0], 9);
+    assert_eq!(flags[1], 0);
+
+    // Round652 c1: 453090(v6)==1 takes the 0x46525D store, which writes the
+    // zero dx (NOT a copy of v2) into 5B26DE == words[1]; flags are untouched.
+    let mut words = [0u16; 16];
+    let mut flags = [0u16; 16];
+    model_4651a0(5, 3, 1, &mut words, &mut flags, &mut Vec::new());
+    assert_eq!(&words[..6], &[0, 0, 699, 700, 701, 0]);
+    assert_eq!(&flags[1..6], &[1, 1, 1, 0, 0]);
+    // only the exact value 1 selects the store (mode 0 / 2 do nothing).
+    let mut words = [0u16; 16];
+    let mut flags = [0u16; 16];
+    model_4651a0(5, 3, 2, &mut words, &mut flags, &mut Vec::new());
+    assert_eq!(words[1], 698);
+}
+
+/// Round 652 c1: full-body dump-code observed-state oracle for `sub_4651A0`.
+///
+/// `docs/data/round652_c1_4651a0_probe.json` is produced by
+/// `build/recon/round652/oracle_4651a0_round652.py`: for each of the seven
+/// dumps its own 252 bytes at 0x004651A0 run on that dump's own memory
+/// (Unicorn, FPCW=0x027F).  All six callees are boundary stubs that record
+/// their usercall arguments and return scenario values:
+///   464BB0(eax=&v5, edx=&v8) -> writes v8, returns v8
+///   464BF0(eax=&v5, edx=v8)  -> returns a scratch v6 with [3]=v9, [1]=mode
+///   4530B0(eax=&v5)          -> raw v10 (-1 means "no selection")
+///   453090(eax=&v6)          -> real 4-byte body, returns *(v6+4) = mode
+///   465110(0,-1,0)           -> returns 0 and preserves edx/ebx
+///   464C40([5B2740],-1,0)    -> returns 0
+/// The dump's own 5B26DC / 5B26F2 / 5B2778 / 5B2740 are the pre-image;
+/// 5B2778+0x76 is pre-seeded to 0x1357 in private memory to observe the store.
+/// 76 scenarios = 7 dumps x {v9 in 0,1,2,5,10} x {v10_raw in -2,-1,0,1,3,7,100}
+/// x {mode 0,1}, plus v8-propagation and mode=2 cases = 532 runs.
+/// Scope note: the snapshot-state chain (real 464BB0/464BF0 on the current
+/// Tiers CDB) gives v9=0 and would zero 5B26DC[1]; so the [376,698] snapshot
+/// is the static initial image, and this oracle is an equivalence test of the
+/// whole 252-byte body over injected boundary values, not live-entry proof.
+#[test]
+fn r652_c1_4651a0_full_body_dump_code_oracle() {
+    let probe: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../docs/data/round652_c1_4651a0_probe.json"
+    ))
+    .expect("probe json");
+    let dumps = probe["dumps"].as_array().unwrap();
+    assert_eq!(dumps.len(), 7);
+    let scenarios = probe["scenarios"].as_array().unwrap();
+    assert_eq!(scenarios.len(), 76);
+    assert_eq!(probe["summary"]["runs"].as_u64().unwrap(), 532);
+    assert_eq!(probe["summary"]["bad"].as_u64().unwrap(), 0);
+    let mut runs = 0usize;
+    let mut loop_runs = 0usize;
+    let mut zeroed_de = 0usize;
+    for dn in dumps {
+        let name = dn.as_str().unwrap();
+        let view = &probe["views"][name];
+        assert_eq!(view["p5b2778"].as_u64().unwrap(), 0x6c109c);
+        assert_eq!(view["p5b2740"].as_u64().unwrap(), 0x6c11b4);
+        let dc0: Vec<u16> = view["dc"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_u64().unwrap() as u16)
+            .collect();
+        let f20: Vec<u16> = view["f2"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_u64().unwrap() as u16)
+            .collect();
+        assert_eq!(dc0.len(), 11);
+        assert_eq!(f20.len(), 11);
+        assert_eq!(&dc0[..2], &[376, 698]);
+        assert_eq!(&f20[..2], &[1, 0]);
+        let rows = probe["results"][name].as_object().unwrap();
+        assert_eq!(rows.len(), scenarios.len());
+        for s in scenarios {
+            let sid = s["id"].as_str().unwrap();
+            let row = &rows[sid];
+            let v9 = s["v9"].as_u64().unwrap() as u32;
+            let v10_raw = s["v10_raw"].as_i64().unwrap() as i32;
+            let mode = s["mode"].as_i64().unwrap() as i32;
+            let v8 = s["v8"].as_u64().unwrap() as u32;
+            let v10 = if v10_raw == -1 { 0 } else { v10_raw };
+            assert_eq!(
+                row["v10_norm"].as_i64().unwrap() as i32,
+                v10,
+                "{name}/{sid}"
+            );
+            let mut words = [0u16; 16];
+            let mut flags = [0u16; 16];
+            words[..11].copy_from_slice(&dc0);
+            flags[..11].copy_from_slice(&f20);
+            let mut log = Vec::new();
+            let ret = model_4651a0(v9, v10, mode, &mut words, &mut flags, &mut log);
+            assert_eq!(ret, 0, "{name}/{sid}");
+            let exp_dc: Vec<u16> = row["dc"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_u64().unwrap() as u16)
+                .collect();
+            let exp_f2: Vec<u16> = row["f2"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_u64().unwrap() as u16)
+                .collect();
+            assert_eq!(&words[..11], exp_dc.as_slice(), "{name}/{sid}");
+            assert_eq!(&flags[..11], exp_f2.as_slice(), "{name}/{sid}");
+            assert_eq!(row["w76"].as_u64().unwrap(), 0, "{name}/{sid}");
+            assert_eq!(
+                row["w2740"].as_u64().unwrap(),
+                view["p5b2740"].as_u64().unwrap(),
+                "{name}/{sid}"
+            );
+            let calls = row["calls"].as_array().unwrap();
+            assert_eq!(calls.len(), 6, "{name}/{sid}");
+            for (k, a) in [
+                0x464bb0u64,
+                0x464bf0,
+                0x4530b0,
+                0x453090,
+                0x465110,
+                0x464c40,
+            ]
+            .iter()
+            .enumerate()
+            {
+                assert_eq!(calls[k][0].as_u64().unwrap(), *a, "{name}/{sid}");
+            }
+            // 464BB0 / 464BF0 / 4530B0 all receive the same &v5 (the 0x22CC-byte
+            // local frame); 464BF0's edx is the v8 written by 464BB0.
+            let p_v5 = calls[0][1].as_u64().unwrap();
+            assert_ne!(p_v5, 0);
+            assert_ne!(calls[0][2].as_u64().unwrap(), p_v5);
+            assert_eq!(calls[1][1].as_u64().unwrap(), p_v5);
+            assert_eq!(calls[2][1].as_u64().unwrap(), p_v5);
+            assert_eq!(calls[1][2].as_u64().unwrap(), v8 as u64);
+            // 453090 receives the scratch v6; 465110 gets (0,-1,0).
+            assert_eq!(calls[3][1].as_u64().unwrap(), 0x1002a000);
+            assert_eq!(calls[4][1].as_u64().unwrap(), 0);
+            assert_eq!(calls[4][2].as_u64().unwrap(), 0xffffffff);
+            assert_eq!(calls[4][4].as_u64().unwrap(), 0);
+            // 464C40 receives [5B2740] in eax, -1 in edx (restored by the
+            // 465110 epilogue `pop edx`), and 0 in ebx.
+            assert_eq!(
+                calls[5][1].as_u64().unwrap(),
+                view["p5b2740"].as_u64().unwrap()
+            );
+            assert_eq!(calls[5][2].as_u64().unwrap(), 0xffffffff);
+            assert_eq!(calls[5][4].as_u64().unwrap(), 0);
+            if v9 > 1 {
+                loop_runs += 1;
+                if mode == 1 {
+                    zeroed_de += 1;
+                }
+            }
+            runs += 1;
+        }
+    }
+    assert_eq!(runs, 532);
+    assert_eq!(loop_runs, 47 * 7);
+    assert_eq!(zeroed_de, 21 * 7);
 }
 
 // ---------------------------------------------------------------------------

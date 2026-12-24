@@ -298,16 +298,19 @@
         "center_g": 150,
         "center_node": 910,
         "center_r": 150,
+        "center_rgb_pad": 0,
         "end_b": 200,
         "end_density": 30,
         "end_g": 150,
         "end_node": 1000,
         "end_r": 150,
+        "end_rgb_pad": 0,
         "start_b": 200,
         "start_density": 30,
         "start_g": 150,
         "start_node": 850,
-        "start_r": 150
+        "start_r": 150,
+        "start_rgb_pad": 0
       },
       {
         "center_b": 200,
@@ -315,16 +318,19 @@
         "center_g": 150,
         "center_node": 1066,
         "center_r": 150,
+        "center_rgb_pad": 0,
         "end_b": 200,
         "end_density": 30,
         "end_g": 150,
         "end_node": 1086,
         "end_r": 150,
+        "end_rgb_pad": 0,
         "start_b": 200,
         "start_density": 30,
         "start_g": 150,
         "start_node": 1000,
-        "start_r": 150
+        "start_r": 150,
+        "start_rgb_pad": 0
       },
       {
         "center_b": 100,
@@ -332,16 +338,19 @@
         "center_g": 180,
         "center_node": 260,
         "center_r": 200,
+        "center_rgb_pad": 0,
         "end_b": 100,
         "end_density": 30,
         "end_g": 180,
         "end_node": 380,
         "end_r": 200,
+        "end_rgb_pad": 0,
         "start_b": 200,
         "start_density": 30,
         "start_g": 150,
         "start_node": 140,
-        "start_r": 150
+        "start_r": 150,
+        "start_rgb_pad": 0
       },
       {
         "center_b": 100,
@@ -349,16 +358,19 @@
         "center_g": 180,
         "center_node": 420,
         "center_r": 200,
+        "center_rgb_pad": 0,
         "end_b": 200,
         "end_density": 30,
         "end_g": 150,
         "end_node": 460,
         "end_r": 150,
+        "end_rgb_pad": 0,
         "start_b": 100,
         "start_density": 30,
         "start_g": 180,
         "start_node": 380,
-        "start_r": 200
+        "start_r": 200,
+        "start_rgb_pad": 0
       }
     ],
     "racer_agents": [

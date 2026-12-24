@@ -2145,3 +2145,49 @@ unknown 1439→**1331**、gaps 43→**48**；实例级 unknown 11416→**10552**
 完整证据/台账/报告见 `build/recon/round664/s1_handling_evidence.json`、
 `build/recon/round664/s1_gap_ledger_after_round664.json`、
 `build/recon/round664/s1_handling_REPORT.md`。
+
+
+## 阶段 1：FogRegion 的 3 个 1B gap 静态 padding 证明（Round 665）
+
+Round 665 对 `FogRegion:0x003..0x004`、`0x007..0x008`、`0x00B..0x00C` 做字节级
+静态审计：三个 gap 是 start/center/end 三个 3 字节 RGB 元组各补 1 B 到 4 B 对齐
+的 **padding**，不是未命名语义字段。
+
+- **全 exe 引用枚举（IDA xrefs）**：`0x7C85F8..0x7C8A5B`（36 B × 上限 31 条；写者
+  `sub_4C70A0` 在 `0x4c7ceb..0x4c7cf9` 把 `dword_7C85F4` 夹到 ≤31）只有两个函数
+  引用：`sub_4C70A0`（写者，52 条直接引用指令）与 `sub_4CA350`（读者，1 条直接
+  绝对地址引用 `mov [ebp-0x48],0x7C85F8`，之后用寄存器基址+36 步长索引）。对三个 gap 地址 `0x7C85FB`/`0x7C85FF`/`0x7C8603` 的 xrefs
+  都是空；对 `dword_7C85F4`（count）只有这两个函数的 5 个引用（`0x4c7c7b`、
+  `0x4c7cd7`、`0x4c7cf9`、`0x4c82ac`、`0x4ca3dd`）。全 exe 没有指向该表内部的
+  数据指针。
+- **写者 `sub_4C70A0`（INI → FogRegion）**：对每条 region 只写
+  - start RGB：`0x7C85F8/9/FA + 36*i`（byte store，`0x4c83da/3f2/40a`）；
+  - center RGB：`0x7C85FC/FD/FE + 36*i`（byte store，`0x4c7ebe/ed6/eee`）；
+  - end RGB：`0x7C8600/01/02 + 36*i`（byte store，`0x4c8138/150/168`）；
+  - start/center/end density：`0x7C8604/08/0C + 36*i`（dword，`sscanf("%d")`
+    `0x4c844c`、`0x4c7f30`、`0x4c81aa`，随后夹到 0..100 再 dword 写回）；
+  - start/center/end node：`0x7C8610/14/18 + 36*i`（dword，`0x4c830c`、
+    `0x4c7df0`、`0x4c806a`，随后夹到 `dword_65A9D0-1` 再 dword 写回）。
+  没有对 0..2/4..6/8..10 之外的 RGB 字节写，也没有 36 B 整块拷贝/清零。
+- **读者 `sub_4CA350`（FogRegion → fog color/density）**：`v28` 从 `0x7C85F8`
+  起、每条 `+= 36`；只能看到 offset 0,1,2/4,5,6/8,9,10 的 **byte load**
+  （`mov al, BYTE PTR [edx+...]`）与 offset 0xC..0x20 的 dword load
+  （`0x4ca40e..4ca421`、`0x4ca62a..` 等）；没有把 RGB 当作 dword/偶数宽读取。
+  两个分支（插值/命中）均使用同一组 offset。
+- **数值核对**：pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2/pause
+  六份已初始化 full dump × 4 条 region 的 offset 3/7/11 共 72 个字节全部为 0
+  （dialog dump 的 `dword_7C85F4=0`，无活动 region；golden 也补 0 值 padding
+  键）；每条 region 的 `0xC` 处就是 start_density 的 dword，说明这三个字节是
+  4B 对齐间隙，而不是数据。
+- **YAML/golden/计数**：YAML 新增 `u8`（verified）字段 `start_rgb_pad`@3、
+  `center_rgb_pad`@7、`end_rgb_pad`@11，evidence 写明静态 padding 证明；
+  pairfinal、gstate 两份 golden 的 4 条 `fog_regions` 各按字母序插入 3 个 0 值
+  键（原字段/值不变）。`quantify_unknown_gaps.py` 复算：FogRegion fields 15→**18**、
+  covered 33→**36**/36（100%）、unknown 3→**0**、gaps 3→**0**；全 layout fields
+  412→**415**、covered 2177→**2180**、unknown 1331→**1328**、gaps 48→**45**；
+  实例级 unknown 10552→**10540**。新 Python 回归
+  `tools/memory_recon/test_fog_region_padding_fields.py`（3 tests OK）；证据/台账/
+  报告见 `build/recon/round665/s1_fogpad_evidence.json`、
+  `build/recon/round665/s1_gap_ledger_after_round665.json`、
+  `build/recon/round665/s1_fogpad_REPORT.md`。本轮未跑 cargo、未改 `nfs4-align`、
+  未改 golden 既有字段语义。

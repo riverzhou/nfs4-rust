@@ -798,7 +798,8 @@ pub fn r603ag_54ca30_null_finalize(src: &[u8; 56]) -> [u8; 56] {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum R603ag54ca10Outcome {
-    /// `5C6864` callback returned non-zero: 54CA40 returns it without copying.
+    /// `5C6864` callback returned non-zero: 54CA40 returns it, but still copies
+    /// the 56-byte source (v2 stays a1) into 5C4470.
     Returned(i32),
     /// Callback returned 0 and slot `5C3994` was non-zero: copy 56 bytes.
     CopiedFromSlot(u32),
@@ -814,6 +815,9 @@ pub fn r603ag_54ca40_nonnull(
     dst: &mut [u8; 56],
 ) -> R603ag54ca10Outcome {
     if callback_ret != 0 {
+        // fix Round642: the callback result is returned but the 56-byte copy
+        // from a1 still happens (was wrongly modelled as an early return).
+        dst.copy_from_slice(src);
         return R603ag54ca10Outcome::Returned(callback_ret);
     }
     if slot_5c3994 != 0 {
@@ -1440,7 +1444,8 @@ mod tests {
             let mut dst2 = R603AG_5C4470_BUF[i];
             let out2 = r603ag_54ca40_nonnull(1, R603AG_5C3994_SLOT[i], &src, &mut dst2);
             assert_eq!(out2, R603ag54ca10Outcome::Returned(1));
-            assert_eq!(dst2, R603AG_5C4470_BUF[i]);
+            // Round642 oracle: callback_ret=1 still copies the 56 bytes.
+            assert_eq!(dst2, src);
         }
         let mut dst = [0u8; 56];
         let out = r603ag_54ca40_nonnull(0, 0x1234, &R603AG_5C44A8_SRC[0], &mut dst);
@@ -1449,5 +1454,24 @@ mod tests {
         let (eax, ecx) = r603ag_54ca10_tail(0xDEAD_BEEF);
         assert_eq!(eax, 0x005C_44A8);
         assert_eq!(ecx, 0xDEAD_BEEF);
+    }
+
+    #[test]
+    fn r642_t5_54ca10_dump_code_oracle_nonnull_copy() {
+        // Oracle: 0x54CA10 on 7 dumps' memory, 0x574000 recorder returns 1.
+        // 574000 is called once with (eax=0x5C44A8, edx=1, ecx=0, ebx=0x5C44A8);
+        // the 56-byte 5C4470 becomes byte-identical to 5C44A8, 5C3994 stays 0.
+        for i in 0..R603AG_DUMP_COUNT {
+            let src = R603AG_5C44A8_SRC[i];
+            let mut dst = R603AG_5C4470_BUF[i];
+            let out = r603ag_54ca40_nonnull(1, R603AG_5C3994_SLOT[i], &src, &mut dst);
+            assert_eq!(out, R603ag54ca10Outcome::Returned(1));
+            assert_eq!(dst, src);
+        }
+        assert_eq!(R603AG_5C3994_SLOT, [0u32; R603AG_DUMP_COUNT]);
+        let mut dst = R603AG_5C4470_BUF[0];
+        let out = r603ag_54ca40_nonnull(0, 0, &R603AG_5C44A8_SRC[0], &mut dst);
+        assert_eq!(out, R603ag54ca10Outcome::NeedsAllocation);
+        assert_eq!(dst, R603AG_5C4470_BUF[0]);
     }
 }

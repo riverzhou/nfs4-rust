@@ -1578,4 +1578,71 @@ mod round640_r5_oracle {
         }
         assert_eq!(R640_R5_470590_TAIL_RET, 0x5A5A_5A5A);
     }
+
+    #[test]
+    fn r642_t5_54f100_dump_code_oracle_shutdown_loop() {
+        // All 7 dumps: 5C4340 1->0, return = UnregisterClassA return 0x1234;
+        // 1 PostMessage(0x466), 1 SleepEx(0,true), 1 54A790 pump call (its EDX
+        // return made the loop exit), 1 UnregisterClassA(0x5BD084,0x400000).
+        for d in 0..7 {
+            let plan = r600o_54f100_plan(R600O_54F100_HWND[d], 0, 0, 1, 0x005B_D084, 0x0040_0000);
+            assert_eq!(plan.len(), 5);
+            assert_eq!(plan[0], R600o54f100Action::PostMessage { msg: 0x466 });
+            assert_eq!(plan[1], R600o54f100Action::SleepEx { ms: 0 });
+            assert_eq!(plan[2], R600o54f100Action::PumpCallback);
+            assert_eq!(
+                plan[3],
+                R600o54f100Action::DecrementClassRefcount {
+                    before: 1,
+                    after: 0
+                }
+            );
+            assert_eq!(
+                plan[4],
+                R600o54f100Action::UnregisterClass {
+                    class_name: 0x005B_D084,
+                    hinstance: 0x0040_0000
+                }
+            );
+        }
+        // pairfinal oracle SPI stack args: (0x11,0x123,0,2) then (0x56,0x456,0,2).
+        let plan = r600o_54f100_plan(0x260594, 0x123, 0x456, 1, 0x005B_D084, 0x0040_0000);
+        assert_eq!(
+            plan[0],
+            R600o54f100Action::SystemParametersInfo {
+                action: 0x11,
+                param: 0x123
+            }
+        );
+        assert_eq!(
+            plan[1],
+            R600o54f100Action::SystemParametersInfo {
+                action: 0x56,
+                param: 0x456
+            }
+        );
+        assert_eq!(plan.len(), 7);
+        // 5C4340=2 -> 1: no UnregisterClass; EAX is the last 54A790 return (0).
+        let p2 = r600o_54f100_plan(0x260594, 0, 0, 2, 0x005B_D084, 0x0040_0000);
+        assert!(!p2
+            .iter()
+            .any(|a| matches!(a, R600o54f100Action::UnregisterClass { .. })));
+        assert_eq!(
+            p2[3],
+            R600o54f100Action::DecrementClassRefcount {
+                before: 2,
+                after: 1
+            }
+        );
+        // hWnd=0: no PostMessage/Sleep/pump, still decrement + UnregisterClass.
+        let p0 = r600o_54f100_plan(0, 0, 0, 1, 0x005B_D084, 0x0040_0000);
+        assert_eq!(p0.len(), 2);
+        assert_eq!(
+            p0[1],
+            R600o54f100Action::UnregisterClass {
+                class_name: 0x005B_D084,
+                hinstance: 0x0040_0000
+            }
+        );
+    }
 }

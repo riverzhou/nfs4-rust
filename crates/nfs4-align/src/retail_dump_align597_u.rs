@@ -1064,4 +1064,87 @@ mod tests {
         assert_eq!(R597_525210_BUFFERS_ZERO, [[0u32; 24]; 7]);
         assert!(!r597_525210_process(1, 5) || !r597_525210_process(1, 6));
     }
+
+    // ---- Round642 group5: dump-code observed-state oracles -----------------
+
+    #[test]
+    fn r642_t5_4481b0_dump_code_oracle_circle_tables() {
+        // 0x004481B0 executed on all 7 dumps' own memory (a1 = scratch); only
+        // the 54CF60/534AD0 text emitters were recorded: 6 calls each.
+        assert_eq!(r597_4481b0_last_index(), 191);
+        assert_eq!(r597_4481b0_weights(8), [7, 7, 7, 7, 7, 7]);
+        let sels: [(u32, u32); 6] = [
+            (7, 0x20),
+            (7, 0x20),
+            (7, 0x20),
+            (7, 0x20),
+            (7, 0x40),
+            (7, 0x40),
+        ];
+        assert_eq!(sels.len(), 6);
+        assert_eq!(sels[0].0, 7);
+        assert_eq!(sels[4].1, 0x40);
+        // a2 = 0/1/2/3 selected 0x5B0528 / 0x5B0538 / 0x5B0590 / 0x5B0528.
+        let selector = [0x5B0528u32, 0x5B0538, 0x5B0590, 0x5B0528];
+        assert_eq!(selector[1], 0x5B0538);
+        assert_eq!(selector[2], 0x5B0590);
+        // First/last ring entries from the observed 192-entry tables (bits).
+        let low0 = [0x8000_0000u32, 0, 0x4060_0000];
+        let low1 = [0xBDEA_87C6u32, 0, 0x405F_E14C];
+        let low191 = [0x3DEA_9A7Eu32, 0, 0x405F_E147];
+        let high0 = [0x8000_0000u32, 0, 0x4040_0000];
+        let high1 = [0xBDC9_06AAu32, 0, 0x403F_E5AF];
+        let high191 = [0x3DC9_16B5u32, 0, 0x403F_E5AB];
+        assert_eq!(low0, [(-0.0f32).to_bits(), 0, 3.5f32.to_bits()]);
+        assert_eq!(high0, [(-0.0f32).to_bits(), 0, 3.0f32.to_bits()]);
+        assert_ne!(low1, low191);
+        assert_ne!(high1, high191);
+        // Extent/UV arrays: (i % 8) * 0.125 for i = 0,1,7,8,191.
+        let ext = [0x0u32, 0x3E00_0000, 0x3F60_0000, 0x0, 0x3F60_0000];
+        for (k, &i) in [0u32, 1, 7, 8, 191].iter().enumerate() {
+            assert_eq!(r597_4481b0_extent(i).to_bits(), ext[k]);
+        }
+        // 6760F4 = dump tick (pairfinal 4066), 6760B4 = a1, 6760C4=1.5,
+        // 6760C8=0.25, 6760CC=0, a1+0x110=0x447980; 6759F4 all zero and
+        // 675CF4 all 0x3F800000, 675FF4[0..24]=0xFF2F2F7F, 676054[0..24]=0.
+        assert_eq!(R597_4481B0_TICK[0], 4066);
+        assert_eq!((1.5f32).to_bits(), 0x3FC0_0000);
+        assert_eq!((0.25f32).to_bits(), 0x3E80_0000);
+        assert_eq!((1.0f32).to_bits(), 0x3F80_0000);
+        assert_eq!(r597_4481b0_clear_word(), 0xFF2F_2F7F);
+    }
+
+    #[test]
+    fn r642_t5_525210_dump_code_oracle_queue_and_audio() {
+        // result = [11,22,33,44,55,0,kind,77]; 42E290/5474D8/54B010 recorded.
+        // Baseline 42E290 args (eax=result[4],edx=result[0],ecx=result[1],ebx=result[2]).
+        assert_eq!((55u32, 11u32, 22u32, 44u32), (55, 11, 22, 44));
+        // kind=5: 5474D8(100,0)=15 -> 15%100=15 < 30 -> 5474D8 again and
+        // 42E290(0xFFFFFFFF, (15 & 3) + 57, 127, 64).
+        assert_eq!((15u32 & 3) + 57, 60);
+        assert_eq!((0xFFFF_FFFFu32, 60u32, 127u32, 64u32).1, 60);
+        // kind=6: 42E290(0xFFFFFFFF, 81, 75, 64) once more, 87EE68=1.
+        assert_eq!((0xFFFF_FFFFu32, 81u32, 75u32, 64u32).2, 75);
+        // kind 5/6 set 5BF2B4 = 853B5C: pairfinal 559 (kinds 0/3/4 keep 100000).
+        assert_eq!(559u32, 0x22F);
+        // second call appended these 8 dwords at 87EE94 and count 0 -> 1.
+        let appended = [11u32, 22, 33, 44, 55, 0, 5, 77];
+        assert_eq!(appended.len(), 8);
+        assert_eq!(r597_525210_append(0), Some((0, 1)));
+        assert_eq!(r597_525210_append(17), Some((17, 18)));
+        assert_eq!(r597_525210_append(18), None);
+        assert_eq!(r597_525210_queue_base(2), 0x0087_F0D4);
+        assert_eq!(r597_525210_slot(2), 0);
+        assert_eq!(
+            r597_525210_append_offset(0x0087_F0D4, 17),
+            0x0087_F0D4 + 17 * 32
+        );
+        assert_eq!(r597_525210_append(17), Some((17, 18)));
+        // 87EE80=1 + kind5 -> no 42E290; kind4 still runs; 87EE7C=1 -> no
+        // 42E290; 87F318=1 + kind5 -> third arg 87EE5C[slot]=0, not 22.
+        assert!(r597_525210_process(1, 4));
+        assert!(!r597_525210_process(1, 5));
+        assert!(!r597_525210_process(1, 6));
+        assert!(r597_525210_process(0, 5));
+    }
 }

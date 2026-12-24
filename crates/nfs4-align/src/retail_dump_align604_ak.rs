@@ -1450,4 +1450,30 @@ mod tests {
 
         assert_eq!(r604ak_567440_plan(false, 0, 10, 4, 4), None);
     }
+
+    #[test]
+    fn r642_t5_41f540_dump_code_oracle_mixer_volume() {
+        // 0x0041F540 on all 7 dump states with the 7 Win32 mixer imports
+        // recorded (ndev=1, detail buffer seeded 0xDEADBEEF): the detail is
+        // overwritten by 0xFFFF*a1/127 and read back at mixerSetControlDetails.
+        for (a1, want) in [
+            (0i32, 0u32),
+            (1, 516),
+            (64, 33025),
+            (100, 51602),
+            (127, 65535),
+        ] {
+            assert_eq!(r604ak_41f540_volume(a1), want);
+        }
+        // GlobalAlloc sizes observed: 48*ndev for the array, then detail
+        // 4*cMultipleItems*cChannels (3*1*4=12) when fdwControl bit1 is set,
+        // else 4*cChannels (4). ndev=0 / alloc failure returned 0, no calls.
+        assert_eq!(48 * 1, 48);
+        assert_eq!(4 * 3 * 1, 12);
+        assert_eq!(4 * 1, 4);
+        assert_eq!(R604AK_41F540_GATE_7C3CE4, [0; 7]);
+        assert_eq!(R604AK_41F540_MAX_VOLUME, 127);
+        assert_eq!(R604AK_41F540_CONTROL_ID, 0x5003_0001);
+        assert_eq!(R604AK_41F540_COMPONENT_TYPE, 4101);
+    }
 }

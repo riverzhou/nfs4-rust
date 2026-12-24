@@ -87,6 +87,18 @@ pub struct TrackMesh {
     pub global_horizon_polys: Vec<GlobalHorizonPolyDebug>,
     /// Round550 diagnostic provenance for raw static FRD quads.
     pub static_frd_quads: Vec<StaticFrdQuadDebug>,
+    /// Round 655: per-vertex `(block_idx, chunk)` of ordinary FRD block
+    /// polygons emitted from `block.polygons`.  `block_idx == u16::MAX` means
+    /// "no block provenance" (objects, global props, procedural road, ...).
+    ///
+    /// `sub_437770` visits only the current sector's `nbdData` candidate
+    /// blocks and calls `sub_434690(block, chunk, ...)` for the block's chunk
+    /// call set (`v50`, `v50+1`, 7, 8, 9, 10 and 6 when `v50==4`).  That block
+    /// gate + chunk set therefore applies to every polygon of a block, not
+    /// only the unique-vertex quads tracked by `static_frd_quads`
+    /// (non-quad triangles and quads with a repeated corner index were
+    /// leaking through the quad-only filter: Round 655).
+    pub static_poly_sources: Vec<(u16, u8)>,
 }
 
 #[derive(Debug, Clone)]
@@ -459,6 +471,13 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 }
             }
             let old_vertices = mesh.vertices.len();
+            // Round 655: keep the per-vertex block/chunk provenance aligned
+            // with `mesh.vertices` before this polygon (any vertices added by
+            // non-block geometry since the previous polygon keep the invalid
+            // marker via the gap fill below).
+            if mesh.static_poly_sources.len() < old_vertices {
+                mesh.static_poly_sources.resize(old_vertices, (u16::MAX, 0));
+            }
             emit_polygon(
                 &mut mesh,
                 &mut buckets,
@@ -471,6 +490,10 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 &road,
                 &arc,
             );
+            mesh.static_poly_sources.extend(std::iter::repeat_n(
+                (block_idx as u16, poly.chunk),
+                mesh.vertices.len() - old_vertices,
+            ));
             let unique4 = poly.v.iter().enumerate().all(|(i, v)| !poly.v[..i].contains(v));
             if unique4 && mesh.vertices.len() == old_vertices + 4 {
                 mesh.static_frd_quads.push(StaticFrdQuadDebug::ordinary(
@@ -790,6 +813,12 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         })
         .collect();
     smooth_terrain_normals(&mut mesh);
+    // Round 655: vertices added after the block loop (objects, global props,
+    // procedural layers) have no static block provenance.
+    if mesh.static_poly_sources.len() < mesh.vertices.len() {
+        mesh.static_poly_sources
+            .resize(mesh.vertices.len(), (u16::MAX, 0));
+    }
     log::info!(
         "track {name}: {} vertices, {} triangles, {} texture batches, {objects} props",
         mesh.vertices.len(),

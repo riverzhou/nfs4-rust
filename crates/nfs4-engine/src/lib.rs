@@ -3725,9 +3725,70 @@ impl Engine {
                 .flatten().copied().collect();
             if let Some(batch) = self.scene.batches.get_mut(bi) { batch.indices = filtered; }
         }
+        // Round 655: `437770` applies the block gate + `434690` chunk call set
+        // to every chunk of a visited block (`v50`, `v50+1`, 7, 8, 9, 10 and
+        // 6 when v50==4), not only to unique-vertex quads.  Non-quad triangles
+        // and repeated-corner quads of denied blocks were leaking through the
+        // quad-only filter (8 extra triangles at tick451).  Use the ordinary
+        // block-polygon `(block_idx, chunk)` provenance carried per emitted
+        // vertex in `Mesh::static_poly_sources`.
+        let mut n_poly_gate_skip = 0usize;
+        let mut poly_gate_skip_by_src: std::collections::BTreeMap<(u16, u8), usize> =
+            std::collections::BTreeMap::new();
+        let poly_gate_legacy = std::env::var("NFS4_SECTOR_POLY_GATE_LEGACY")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        if let Some(rule) = default_sector_rule.filter(|_| !poly_gate_legacy) {
+            let sources = &self.scene.static_poly_sources;
+            // Debug-only sidecar (default off): one TSV row per polygon-gate
+            // denial: batch, batch.lod, block, chunk, vertex indices.
+            let mut poly_src_dump = std::env::var("NFS4_STATIC_POLY_SOURCE_DUMP")
+                .ok()
+                .and_then(|p| std::fs::File::create(p).ok());
+            for (bi, batch) in self.scene.batches.iter_mut().enumerate() {
+                if batch.indices.len() < 3 {
+                    continue;
+                }
+                let mut filtered: Vec<u32> = Vec::with_capacity(batch.indices.len());
+                let mut changed = false;
+                for tri in batch.indices.chunks_exact(3) {
+                    // All three vertices of one triangle are emitted by the
+                    // same source polygon, so the first sourced vertex is the
+                    // triangle's block/chunk.  u16::MAX = no block provenance
+                    // (objects, global props, procedural geometry): leave as-is.
+                    let src = tri.iter().find_map(|&v| {
+                        sources.get(v as usize).copied().filter(|s| s.0 != u16::MAX)
+                    });
+                    let deny = match src {
+                        Some((block, chunk)) => !rule.chunk_allowed(block, chunk),
+                        None => false,
+                    };
+                    if deny {
+                        n_poly_gate_skip += 1;
+                        if let Some((block, chunk)) = src {
+                            *poly_gate_skip_by_src.entry((block, chunk)).or_insert(0) += 1;
+                            if let Some(out) = poly_src_dump.as_mut() {
+                                use std::io::Write;
+                                let _ = writeln!(
+                                    out,
+                                    "D\t{bi}\t{}\t{block}\t{chunk}\t{}\t{}\t{}",
+                                    batch.lod, tri[0], tri[1], tri[2]
+                                );
+                            }
+                        }
+                        changed = true;
+                    } else {
+                        filtered.extend_from_slice(tri);
+                    }
+                }
+                if changed {
+                    batch.indices = filtered;
+                }
+            }
+        }
         if !self.static_frd_quad_logged_debug {
-            log::info!("static FRD quad EXACT main: {} quads emit_front={} emit_tex8000={} emit_or10={} skip_common={} skip_back={} zskip={} sector_skip={} layer_skip={} culled_polys={}",
-                self.static_frd_quad_debug.len(), n_front, n_tex, n_or10, n_common, n_back, n_zskip, n_sector_skip, n_layer_skip, cull_vertices.len()/4);
+            log::info!("static FRD quad EXACT main: {} quads emit_front={} emit_tex8000={} emit_or10={} skip_common={} skip_back={} zskip={} sector_skip={} layer_skip={} culled_polys={} poly_gate_skip={} poly_gate_by_src={:?}",
+                self.static_frd_quad_debug.len(), n_front, n_tex, n_or10, n_common, n_back, n_zskip, n_sector_skip, n_layer_skip, cull_vertices.len()/4, n_poly_gate_skip, poly_gate_skip_by_src);
             self.static_frd_quad_logged_debug = true;
         }
     }
@@ -6277,6 +6338,9 @@ impl Engine {
                 unlit: v.unlit,
             })
             .collect();
+        // Round 655: carry the per-vertex block/chunk provenance of ordinary
+        // FRD block polygons into the runtime scene Mesh.
+        mesh.static_poly_sources = assets.mesh.static_poly_sources.clone();
         if std::env::var("NFS4_BILLBOARD_NEAR").is_ok() {
             let cam = self.camera.position;
             let fwd = glam::Vec3::new(self.camera.yaw.sin(), 0.0, self.camera.yaw.cos());

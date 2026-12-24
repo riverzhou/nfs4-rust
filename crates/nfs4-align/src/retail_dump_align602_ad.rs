@@ -867,4 +867,44 @@ mod tests {
         assert_eq!(r602ad_4e5880_scan(&nodes, Some(0), 0x79, cb), None);
         assert_eq!(r602ad_4e5880_scan(&nodes, None, 0x78, cb), None);
     }
+
+    /// Round 638: the dialog main-thread stack holds a `sub_476460` frame in the
+    /// middle of its second lookup (`call 0x451060` at 0x47648D, return 0x476492)
+    /// with EBP=0x19B1B0.  Observed locals/args: eax=0x7C4B80, edx=0x7C4CE0,
+    /// ebx=0, ecx=0x198E8C (= EBP-0x2324 buffer), v2=[EBP-0x231C]=0xAA0000.
+    /// The inner 450EC0 frame (EBP=0x198E64) is at mode 3, v10=1, v11=2, v14=0
+    /// and is inside 4536F0 -> fread_ for the 8880-byte record (size 0x22B0).
+    #[test]
+    fn r602ad_476460_dialog_stack_frame_mid_second_lookup() {
+        const FRAME: [(u32, u32); 15] = [
+            (0x198E84, 0x19B1B0),   // 451060's saved EBP -> 476460 EBP
+            (0x198E88, 0x476492),   // return after `call 0x451060` at 0x47648D
+            (0x198E74, 0x7C4B80),   // 451060 arg eax
+            (0x198E78, 0x7C4CE0),   // 451060 arg edx
+            (0x198E7C, 0x00000000), // 451060 arg ebx
+            (0x198E80, 0x198E8C),   // 451060 arg ecx = EBP-0x2324
+            (0x198E94, 0x00AA0000), // 476460 v2 = [EBP-0x231C]
+            (0x198E64, 0x198E84),   // 450EC0 saved EBP
+            (0x198E6C, 0x451089),   // return after `call 0x450EC0` at 0x451084
+            (0x198E4C, 0x00000001), // 450EC0 v10
+            (0x198E50, 0x00000002), // 450EC0 v11 = dword_5B0718[3]
+            (0x198E2C, 0x000022B0), // 4536F0 record size
+            (0x19B1A8, 0x0000017A), // [EBP-8] v4 slot: stale, not written yet
+            (0x19B1AC, 0x03212008), // [EBP-4] v5 slot: stale, not written yet
+            (0x19B1C0, 0x00477495), // caller slot: return of `call 0x530080`
+        ];
+        assert_eq!(FRAME[0], (0x198E84, 0x19B1B0));
+        assert_eq!(FRAME[1], (0x198E88, 0x476492));
+        assert_eq!(FRAME[6], (0x198E94, 0x00AA0000));
+        assert_eq!(FRAME[8], (0x198E6C, 0x451089));
+        // [EBP-8]=0x17A and [EBP-4]=0x3212008 are still stale: the lookup
+        // result (v4) has not been stored yet, so the tail outcome is still
+        // not decided by the dump.  The caller slot [0x19B1C0]=0x477495 is the
+        // return of `call 0x530080`, not a call to 0x476460 (its call sites
+        // are 0x464BD5/0x4773E5/0x5056E7/0x505C63), so liveness is not proven.
+        assert_eq!(FRAME[12], (0x19B1A8, 0x17A));
+        assert_eq!(FRAME[13], (0x19B1AC, 0x3212008));
+        assert_eq!(FRAME[14], (0x19B1C0, 0x477495));
+        assert_eq!(FRAME[14].1 - 5, 0x477490); // after `call 0x530080`
+    }
 }

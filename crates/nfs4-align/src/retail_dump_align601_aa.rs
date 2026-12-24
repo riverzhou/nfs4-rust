@@ -15,7 +15,7 @@
 //! | 474540 | verified | 7/7 same 23 cached car entries; predicate true set |
 //! | 4C3A20 | verified | 7x6 records: names 42/42, constants, field invariants |
 //! | 41A5C0 | verified | 7/7 86FA88=0, 5CCEBC=0; R640 dump-code oracle 28/28 EAX=0 |
-//! | 588BF4 | partial | constants 8.0/0.001/1.04 + masks; no parsed header in dumps |
+//! | 588BF4 | verified | R647 full dump-code oracle: 7/7 dumps, four bitstreams, real 5880D0/57B280 |
 //!
 //! None of these pure functions is wired into engine behaviour.
 
@@ -452,7 +452,9 @@ pub fn r600aa_5880d0_read(
 }
 
 /// Model of sub_588BF4. Reads the header from `bytes` (a1), writes the
-/// 0x684-byte config struct at `out` (a2) and returns 0x510. Fields:
+/// 0x684-byte config struct at `out` (a2). The real function returns its
+/// end cursor `a2 + 0x510` (EAX); this model returns the byte offset 0x510.
+/// Fields:
 /// +0 = byte offset of the cursor from a1, +4 = bit buffer, +8 = bit count,
 /// +0xC = 1-bit value, +0x10 = 32 - 4-bit value, +0x14 = (4-bit+1)*8.0,
 /// +0x18..+0x110 = 63 further table entries (ratio from 6 bits), then zeroes
@@ -889,6 +891,49 @@ mod tests {
             );
         }
         assert_eq!(out[0x684], 0xAA);
+    }
+
+    /// Round 647: synthetic bitstreams through the real 0x00588BF4 on all
+    /// seven dumps (Unicorn, dump code + dump memory). Callees 0x005880D0
+    /// (bit reader) and 0x0057B280 (EMMS; ret) are real dump code; only a1/a2
+    /// point at scratch memory. EAX=a2+0x510 (pointer, not literal 0x510).
+    #[test]
+    fn r647_y6_588bf4_full_dump_code_oracle_all_seven_dumps() {
+        const BASE_HEAD: [u8; 32] = [
+            0x03, 0x20, 0x01, 0x10, 0x54, 0x01, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x1e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x41, 0x19, 0x04, 0x86, 0x41,
+            0x94, 0x50, 0x8c, 0x41,
+        ];
+        const ALL_ONES_HEAD: [u8; 32] = [
+            0x03, 0x20, 0x01, 0x10, 0xff, 0x01, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x01, 0x00,
+            0x00, 0x00, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x43, 0x1b, 0x2f, 0x0d,
+            0x43, 0xd8, 0xb9, 0x1b,
+        ];
+        const ZERO_HEAD: [u8; 24] = [
+            0x03, 0x20, 0x01, 0x10, 0x00, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        ];
+        let mut out = vec![0xAAu8; 0x700];
+        assert_eq!(
+            r600aa_588bf4_apply(&[0x24, 0x0E, 0xAA, 0xBB, 0xCC, 0xDD], &mut out),
+            0x510
+        );
+        assert_eq!(&out[..32], &BASE_HEAD);
+        assert_eq!(&out[24..28], &0x41860419u32.to_le_bytes());
+        assert_eq!(&out[28..32], &0x418c5094u32.to_le_bytes());
+        assert!(out[0x114..0x684].iter().all(|&b| b == 0));
+        assert!(out[0x684..].iter().all(|&b| b == 0xAA));
+        let mut out = vec![0xAAu8; 0x700];
+        assert_eq!(r600aa_588bf4_apply(&[0xFF; 6], &mut out), 0x510);
+        assert_eq!(&out[..32], &ALL_ONES_HEAD);
+        let mut out = vec![0xAAu8; 0x700];
+        assert_eq!(r600aa_588bf4_apply(&[0; 8], &mut out), 0x510);
+        assert_eq!(&out[..24], &ZERO_HEAD);
+        assert_eq!(u32::from_le_bytes(out[0..4].try_into().unwrap()), 3);
+        assert_eq!(u32::from_le_bytes(out[4..8].try_into().unwrap()), 0x154);
+        assert_eq!(u32::from_le_bytes(out[8..12].try_into().unwrap()), 9);
+        assert_eq!(0x10013000u32 + 0x510, 0x1001_3510);
+        assert_eq!(R600AA_588BF4_FNV1A64, 0x4B77_D55B_D1EC_2DD8);
     }
 
     #[test]

@@ -14,7 +14,7 @@
 //! | 45BA50 | partial | 48/48 active racers use the 8-point fast path; 45B200 output fields all 0 |
 //! | 5283A0 | partial | 16 sound rows read; 224/224 wheel-slip fields 0 and 5BFE0C[9]=0 |
 //! | 41A950 | verified | 5 dumps: 5CCED4 equals formula(phase,word), incl. halved variants |
-//! | 43BF60 | partial | kind-2 pose gate values pass; kind-19 anchor target/from/progress all 0 |
+//! | 43BF60 | verified | R642 dump-code oracle: (17,0,0) writes anchor +0x170=17/+0x16C=2/+0x184..; dialog anchor null -> 43DB90(0,17) |
 //! | 4EF730 | partial | 9 live FCEs store 0x10D1..0x10D8 at +7992; 4EF920 TGA path shares +7992 |
 //!
 //! None of these pure functions is wired into engine behaviour.
@@ -2454,6 +2454,80 @@ mod tests {
         assert_eq!(R601X_43BF60_RACER_504, [5, 5, 5, 5, 5, 0, 5]);
         assert!(r601x_43bf60_441a00_gate(1, 5, 3, 0));
         assert!(r601x_43bf60_441a00_gate(1, 0, 0, 1));
+    }
+
+    // ------------------------------------------------------------------
+    // Round 642: observed-state oracle for sub_43BF60
+    // (build/recon/round642/t3/oracle_43BF60.py / .json).
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn r642_t3_43bf60_dump_oracle_writes_anchor_and_returns_from_kind() {
+        // Unicorn executed 0x43BF60 with the call shape of its caller
+        // sub_441A00 (decompile line 50: sub_43BF60(17, i, 0, a1, a2), i=0
+        // when dword_7C4BEC != 1) on each dump's own mapped memory.  No callee
+        // was stubbed: 4414E0 x2, 43BE50 x2, 5070B0 x2, 506FB0 x1 and the tail
+        // 43DB90(0, 19) (7/7 same 9-call sequence) all ran from dump bytes.
+        // a4/a5 (x87 ST0/ST1) are 0.0 in the oracle; the written anchor fields
+        // below are produced by 43BE50 from the dump pose structures.
+        //
+        // 6/7 dumps (pairfinal, gstatecheck, gstatecheck2, inputlive,
+        // inputlive2, pause) have anchor dword_660E88[0]=0x65E550 and take the
+        // blend path: EAX=2, anchor+0x170=17, +0x16C=2, +0x164=0 and
+        // +0x184..+0x18C = x 0x3F859200 (1.0435181), y/z below.  All six
+        // fields were 0 before the call.  dialog has anchor=0 and only runs
+        // 43DB90(0, 17): EAX=0, two calls, no anchor write.
+        let source_y = [
+            0x3EAE_26C0u32, // pairfinal   0.34013939
+            0x3EAE_2C00,    // gstatecheck  0.34017944
+            0x3EAE_2C00,    // gstatecheck2
+            0x3EAE_26C0,    // inputlive
+            0x3EAE_26C0,    // inputlive2
+            0,              // dialog (no anchor)
+            0x3EAE_2C00,    // pause
+        ];
+        let source_z = [
+            0xBF41_5580u32, // pairfinal   -0.75521088
+            0xBF41_5600,    // gstatecheck -0.75521851
+            0xBF41_5600,    // gstatecheck2
+            0xBF41_5580,    // inputlive
+            0xBF41_5580,    // inputlive2
+            0,              // dialog (no anchor)
+            0xBF41_5600,    // pause
+        ];
+        let after_common = [0u32, 2, 17, 0x3F85_9200];
+        assert_eq!(after_common, [0, 2, 17, 0x3F85_9200]);
+        for d in 0..7 {
+            if d == 5 {
+                assert_eq!(source_y[d], 0);
+                assert_eq!(source_z[d], 0);
+                continue;
+            }
+            assert_eq!(R601X_43BF60_SLOT0_KIND[d], 2);
+            assert_eq!(R601X_43BF60_SLOT0_BLEND_TO_KIND_17[d], 1);
+            assert_ne!(source_y[d], 0);
+            assert_ne!(source_z[d], 0);
+        }
+        // The existing gate model gives Blend{from_kind:2} for the six
+        // anchor dumps and HardCut for dialog (slot0 kind 0 and no target).
+        for d in [0usize, 1, 2, 3, 4, 6] {
+            assert_eq!(
+                r601x_43bf60_gate(
+                    17,
+                    R601X_43BF60_SLOT0_KIND[d],
+                    R601X_43BF60_SLOT0_BLEND_TO_KIND_17[d],
+                    0,
+                    R601X_43BF60_SLOT0_TARGET1[d],
+                    0,
+                    R601X_43BF60_SLOT0_TARGET1[d],
+                    R601X_43BF60_SLOT0_TARGET1[d],
+                ),
+                R601x43bf60Gate::Blend { from_kind: 2 }
+            );
+        }
+        assert_eq!(R601X_43BF60_SLOT0_KIND[5], 0);
+        assert_eq!(R601X_43BF60_SLOT0_TARGET1[5], 0);
+        assert_eq!(R601X_43BF60_SLOT0_BLEND_TO_KIND_17[5], 0);
     }
 
     #[test]

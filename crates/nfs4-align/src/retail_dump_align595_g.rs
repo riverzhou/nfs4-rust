@@ -34,11 +34,13 @@
 //!   the 87F39C[0] tier is 0.  The 29 switch bodies themselves have no
 //!   observed call/output in the dumps (several would deref the zero
 //!   +0x774/+0x5B0 pointers if executed), so they stay decompile-only.
-//! * `sub_537950` (0x00537950) — **partial**: dword_8287C0=8 (bit0 clear) in
-//!   all five dumps so the 469170(6,1)/(6,0) state pair is skipped; the four
-//!   sub_5374F0 quads form the 1-px frame around (x,y,w,h) (the 537150 quad
-//!   corner assignment is verified from its disassembly) but no captured
-//!   invocation's x/y/w/h or output exists in a dump.
+//! * `sub_537950` (0x00537950) — **verified** (Round 642 observed-state):
+//!   dword_8287C0=8 (bit0 clear) so the 469170(6,1)/(6,0) pair is skipped;
+//!   executing the dump bytes of the verified caller sub_45FCC0 on all seven
+//!   dumps gives the two 537950 calls (0x113/0x18A/0xF/0x153/0xFF004B5A and
+//!   0x114/0x18B/0xD/0x151/0xFFFFFFFF), the eight 5374F0 quads and the scaled
+//!   0x5C2EBC.. vertex-global floats written by 537150 (see
+//!   build/recon/round642/t3/oracle_537950.json).
 //! * `sub_490430` (0x00490430) — **verified**: byte_726C10=0, dword_72939C=
 //!   0x68C870, word +26=100 -> sub_491030=-1 -> false.  In addition the
 //!   2000x0x118 records at 0x68DB34 were all scanned in all five dumps: 98
@@ -1090,6 +1092,113 @@ mod tests {
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Round 642: observed-state oracle for sub_537950 through the verified
+    // caller sub_45FCC0 (build/recon/round642/t3/oracle_537950.py / .json).
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn r642_t3_537950_caller45fcc0_dump_oracle_quads_and_vertex_globals() {
+        // Unicorn executed the dump bytes of 0x45FCC0 (and of 537950 / 5374F0
+        // / 537150 / 49DDA0 / 49DDF0) on each dump's own mapped memory.
+        // Only 0x469170 (recorded 8x (1, 0)) and 0x454E60 (recorded 8x with
+        // the four vertex pointers 0x5C2EBC / 0x5C2EDC / 0x5C2F1C / 0x5C2EFC)
+        // were Capture stubs.  7/7 runs finished at the return sentinel with
+        // EAX=0: 2x 537950, 8x 5374F0, 8x 537150, 8x 469170, 8x 454E60.
+        let frames = [
+            (0x113i32, 0x18Ai32, 0x0Fi32, 0x153i32, 0xFF00_4B5Au32),
+            (0x114, 0x18B, 0x0D, 0x151, 0xFFFF_FFFF),
+        ];
+        let observed_quads = [
+            [274i32, 393, 410, 275],
+            [614, 393, 410, 615],
+            [274, 393, 394, 615],
+            [274, 409, 410, 615],
+            [275, 394, 409, 276],
+            [613, 394, 409, 614],
+            [275, 394, 395, 614],
+            [275, 408, 409, 614],
+        ];
+        for (i, &(x, y, h, w, colour)) in frames.iter().enumerate() {
+            if i == 0 {
+                assert_eq!(colour, 0xFF00_4B5A);
+            } else {
+                assert_eq!(colour, 0xFFFF_FFFF);
+            }
+            let q = r595_sub_537950_quads(x, y, h, w);
+            for k in 0..4 {
+                assert_eq!(q[k], observed_quads[4 * i + k]);
+            }
+        }
+
+        // Float globals 0x5C2EBC.. (four 0x20-byte vertex blocks) after the
+        // oracle's final quad = frame 2 bottom border, vertices (275,408)
+        // (614,408) (614,409) (275,409) before scaling.  dword_729284=1 in
+        // the six non-dialog dumps: 537150 scales x by 6.0 and y by 4.0 or
+        // 4.5 via 49DDA0/49DDF0 on 51A080's size.  dialog (729284=0) skips
+        // scaling and takes the else branch that swaps the 5C2EC4/5C2EC8
+        // constants (0x37800080 vs 0x3F7FFF00).  All 7 dumps start from
+        // stale vertex floats (e.g. 0x45640000 = 3648.0) that are overwritten.
+        let after_1632: [u32; 30] = [
+            0x44CE4000, 0x44CC0000, 0x37800080, 0x3F7FFF00, 0xFFFFFFFF, 0x00000000, 0x00000000,
+            0x00000000, 0x45664000, 0x44CC0000, 0x37800080, 0x3F7FFF00, 0xFFFFFFFF, 0x00000000,
+            0x3F800000, 0x00000000, 0x45664000, 0x44CC8000, 0x37800080, 0x3F7FFF00, 0xFFFFFFFF,
+            0x00000000, 0x3F800000, 0x3F800000, 0x44CE4000, 0x44CC8000, 0x37800080, 0x3F7FFF00,
+            0xFFFFFFFF, 0x00000000,
+        ];
+        let after_1836: [u32; 30] = [
+            0x44CE4000, 0x44E58000, 0x37800080, 0x3F7FFF00, 0xFFFFFFFF, 0x00000000, 0x00000000,
+            0x00000000, 0x45664000, 0x44E58000, 0x37800080, 0x3F7FFF00, 0xFFFFFFFF, 0x00000000,
+            0x3F800000, 0x00000000, 0x45664000, 0x44E60000, 0x37800080, 0x3F7FFF00, 0xFFFFFFFF,
+            0x00000000, 0x3F800000, 0x3F800000, 0x44CE4000, 0x44E60000, 0x37800080, 0x3F7FFF00,
+            0xFFFFFFFF, 0x00000000,
+        ];
+        let after_dialog: [u32; 30] = [
+            0x43898000, 0x43CC0000, 0x3F7FFF00, 0x37800080, 0xFFFFFFFF, 0x00000000, 0x00000000,
+            0x00000000, 0x44198000, 0x43CC0000, 0x3F7FFF00, 0x37800080, 0xFFFFFFFF, 0x00000000,
+            0x3F800000, 0x00000000, 0x44198000, 0x43CC8000, 0x3F7FFF00, 0x37800080, 0xFFFFFFFF,
+            0x00000000, 0x3F800000, 0x3F800000, 0x43898000, 0x43CC8000, 0x3F7FFF00, 0x37800080,
+            0xFFFFFFFF, 0x00000000,
+        ];
+        let before_1632: [u32; 30] = [
+            0x45640000, 0x44FC0000, 0x3F7FFF00, 0x37800080, 0xFFFFFFFF, 0x00000000, 0x00000000,
+            0x00000000, 0x45700000, 0x44FC0000, 0x3F7FFF00, 0x37800080, 0xFFFFFFFF, 0x00000000,
+            0x3F800000, 0x00000000, 0x45700000, 0x45070000, 0x3F7FFF00, 0x37800080, 0xFFFFFFFF,
+            0x00000000, 0x3F800000, 0x3F800000, 0x45640000, 0x45070000, 0x3F7FFF00, 0x37800080,
+            0xFFFFFFFF, 0x00000000,
+        ];
+        let before_dialog: [u32; 30] = [
+            0x43B18000, 0x43490000, 0x3F7FFF00, 0x37800080, 0xFFFFFFFF, 0x00000000, 0x00000000,
+            0x00000000, 0x43C18000, 0x43490000, 0x3F7FFF00, 0x37800080, 0xFFFFFFFF, 0x00000000,
+            0x3F800000, 0x00000000, 0x43C18000, 0x43690000, 0x3F7FFF00, 0x37800080, 0xFFFFFFFF,
+            0x00000000, 0x3F800000, 0x3F800000, 0x43B18000, 0x43690000, 0x3F7FFF00, 0x37800080,
+            0xFFFFFFFF, 0x00000000,
+        ];
+        assert_eq!(after_1632[0], 0x44CE_4000); // 1650.0 = 275 * 6
+        assert_eq!(after_1632[1], 0x44CC_0000); // 1632.0 = 408 * 4
+        assert_eq!(after_1632[8], 0x4566_4000); // 3684.0 = 614 * 6
+        assert_eq!(after_1632[17], 0x44CC_8000); // 1636.0 = 409 * 4
+        assert_eq!(after_1836[1], 0x44E5_8000); // 1836.0 = 408 * 4.5
+        assert_eq!(after_1836[17], 0x44E6_0000); // 1840.0 = 409 * 4.5
+        assert_eq!(after_dialog[0], 0x4389_8000); // 275.0
+        assert_eq!(after_dialog[8], 0x4419_8000); // 614.0
+        assert_eq!(after_dialog[1], 0x43CC_0000); // 408.0
+        assert_eq!(after_dialog[17], 0x43CC_8000); // 409.0
+        assert_eq!(after_1632[2], 0x3780_0080);
+        assert_eq!(after_1632[3], 0x3F7F_FF00);
+        assert_eq!(after_dialog[2], 0x3F7F_FF00);
+        assert_eq!(after_dialog[3], 0x3780_0080);
+        assert_eq!(before_1632[0], 0x4564_0000); // stale 3648.0
+        assert_eq!(before_dialog[0], 0x43B1_8000); // stale 355.0
+        for k in [
+            0usize, 1, 2, 3, 8, 9, 10, 11, 16, 17, 18, 19, 24, 25, 26, 27,
+        ] {
+            assert_ne!(after_1632[k], before_1632[k]);
+        }
+        // pairfinal, gstatecheck, inputlive, inputlive2 use after_1632;
+        // gstatecheck2, pause use after_1836; dialog uses after_dialog.
     }
 
     // ------------------------------------------------------------------

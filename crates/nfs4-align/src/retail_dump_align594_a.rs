@@ -33,8 +33,8 @@
 //!   `[a1][0x50 bytes @a2][a4@+0x54]`; gates 8535D4/8535BC are zero in all
 //!   five dumps, so only the gate-closed return 0 is observed.
 //! * `sub_49F4B0` (0x0049F4B0) — partial: selector 18/36 -> 0 is ported from
-//!   disassembly; all five dumps hold 72B5BC=0 and most call sites set EAX=0,
-//!   which cannot distinguish selector 0 from 18/36.
+//!   disassembly; six of the seven dumps hold 72B5BC=0 and the dialog dump
+//!   holds 72B5BC=1, which still cannot distinguish selector 0 from 18/36.
 //! * `sub_4510F0` (0x004510F0) — partial: register shuffle into sub_450EC0 is
 //!   verified (EAX=1, EDX=old EAX, ECX=old EBX, EBX=old EDX, stack=old ECX)
 //!   and the dumped 7-table config (5B0718[1]=2, 5B0734[1]=0xA8,
@@ -460,6 +460,14 @@ pub fn r594_517360_submit(
 // 0x0049F4B0 — sub_49F4B0: track selector 18/36 -> 0
 // ---------------------------------------------------------------------------
 
+/// `dword_72B5BC` across the seven dumps (pairfinal, gstatecheck,
+/// gstatecheck2, inputlive, inputlive2, dialog, pause).  The six race/pause
+/// snapshots are 0; the dialog (640x480 font path, `dword_729284=0`) has 1.
+/// A stored 1 is only compatible with a last call whose selector was not
+/// 18/36; it still does not prove the 18/36 -> 0 clamp (no dump holds the
+/// selector at the time of the write).
+pub const R594_72B5BC_SEVEN_DUMPS: [u32; 7] = [0, 0, 0, 0, 0, 1, 0];
+
 pub fn r594_49f4b0(selector: i32) -> i32 {
     if selector == 18 || selector == 36 {
         0
@@ -480,24 +488,32 @@ pub const R594_4510F0_RECORD_BYTES: [u32; 7] = [40, 168, 12, 8880, 172, 108, 336
 pub const R594_4510F0_SLOT_PTRS: [u32; 7] = [
     0x679650, 0x679654, 0x67965C, 0x679660, 0x679658, 0x679664, 0x679668,
 ];
-/// Live `sub_450EC0` frame on the dialog snapshot main-thread stack
+/// `sub_450EC0` frame on the dialog snapshot main-thread stack
 /// (`dialog_snapshot.full.bin`, EBP `0x0019_8E64`).  The function is in the
 /// middle of `sub_4536F0`'s record loop for lookup table 3 (caller
 /// `sub_451060`, return address `0x0045_1089`): `[ebp-0x28]=a1=3`,
 /// `[ebp-0x24]=a2=0x007C_4B80`, `[ebp-0x20]=a4=0x007C_4CE0`,
-/// `[ebp-0x1c]=a3=0`, `[ebp+0x0c]=a5=0x0019_6B60`, `[ebp-0x14]=key_count=2`,
-/// `[ebp-0x18]=v10=1`, `[ebp-0x8]=v14=0`.  `*0x7C4B80=*0x7C4CE0=1` and the
-/// record at `a5` has word 0 = 0, so the live filter's next step is to skip
-/// that empty row.  This is the shared filter body only; table 1 and a
-/// positive lookup result are still unobserved.
+/// `[ebp-0x1c]=a3=0`, `[ebp+0x0c]=a5=0x0019_8E8C` (same value copied to
+/// `[ebp-4]`), `[ebp-0x14]=key_count=2`, `[ebp-0x18]=v10=1`,
+/// `[ebp-0x8]=v14=0`.  `*0x7C4B80=*0x7C4CE0=1`, but the record at `a5` is
+/// `[0x00D70C94, 0]`, so both key comparisons fail and the row is skipped.
+///
+/// Round640 correction: the old constants used `a5=0x00196B60`.  That is
+/// the caller's `lea ecx,[ebp-0x2324]` buffer passed to the *previous*
+/// `sub_451120` call at 0x476476, not the callee's argument slot; the stale
+/// frame's actual `[ebp+0x0c]` word is `0x00198E8C` and its dword 0 is
+/// `0x00D70C94` (not 0).  This is still the shared filter body only; table 1
+/// and a positive lookup result remain unobserved.
 pub const R594_DIALOG_450EC0_FRAME_EBP: u32 = 0x0019_8E64;
 pub const R594_DIALOG_450EC0_A1: u32 = 3;
 pub const R594_DIALOG_450EC0_A2: u32 = 0x007C_4B80;
 pub const R594_DIALOG_450EC0_A3: u32 = 0;
 pub const R594_DIALOG_450EC0_A4: u32 = 0x007C_4CE0;
-pub const R594_DIALOG_450EC0_A5: u32 = 0x0019_6B60;
+pub const R594_DIALOG_450EC0_A5: u32 = 0x0019_8E8C;
 pub const R594_DIALOG_450EC0_KEY_COUNT: u32 = 2;
-pub const R594_DIALOG_450EC0_RECORD_WORD0: u32 = 0;
+pub const R594_DIALOG_450EC0_RECORD_WORD0: u32 = 0x00D7_0C94;
+/// `a5[1]` of that dialog frame (second dword of the record at 0x00198E8C).
+pub const R594_DIALOG_450EC0_RECORD_WORD1: u32 = 0;
 
 /// What `sub_4510F0` forwards to `sub_450EC0` (verified from
 /// 0x004510F0..0x0045111C):
@@ -903,9 +919,13 @@ mod tests {
         assert_eq!(r594_49f4b0(19), 19);
         assert_eq!(r594_49f4b0(37), 37);
         assert_eq!(r594_49f4b0(-1), -1);
-        // Dumped dword_72B5BC is zero in all five dumps and every caller in
-        // the captured race state passes a value that leaves it zero.
+        // Six of the seven dumps hold dword_72B5BC=0 and the dialog snapshot
+        // holds 1 (Round640 7-dump re-read).  The dialog value is the "keep
+        // selector" branch for a selector outside {18,36} (e.g. 1), so it is
+        // consistent with 49F4B0 but still does not exercise the clamp itself.
+        assert_eq!(R594_72B5BC_SEVEN_DUMPS, [0, 0, 0, 0, 0, 1, 0]);
         assert_eq!(r594_49f4b0(0), 0);
+        assert_eq!(r594_49f4b0(1), 1);
     }
 
     // ---------------- sub_4510F0 ----------------
@@ -1028,22 +1048,35 @@ mod tests {
         }
     }
 
-    /// Round 638 stack re-read: the dialog main-thread stack holds a live
+    /// Round 638/640 stack re-read: the dialog main-thread stack holds a
     /// `sub_450EC0` record-filter frame for table 3.  Its keys are both 1 and
-    /// the key count is 2, ordinals 0, current record word 0 is 0, so the
-    /// shared filter skips that empty row.  Parallel table-3 evidence only:
-    /// the table-1 wrapper `sub_4510F0` and a positive match are still not
-    /// observed, so its row stays partial.
+    /// the key count is 2, ordinal 0, but the record at the actual `a5`
+    /// argument slot (0x00198E8C) is [0x00D70C94, 0]: both key comparisons
+    /// fail, so the shared filter skips that row.  Parallel table-3 evidence
+    /// only: the table-1 wrapper `sub_4510F0` and a positive match are still
+    /// not observed, so its row stays partial.
+    ///
+    /// Round640: a5 is the callee's `[ebp+0x0c]` word (0x00198E8C), NOT the
+    /// caller's `lea ecx,[ebp-0x2324]` buffer (0x00196B60) used by the
+    /// earlier sub_451120 call; word 0 is 0x00D70C94, not 0.
     #[test]
     fn r594_4510f0_dialog_stack_has_live_450ec0_filter_frame() {
         assert_eq!(R594_DIALOG_450EC0_A1, 3);
         assert_eq!(R594_DIALOG_450EC0_KEY_COUNT, 2);
-        assert_eq!(R594_DIALOG_450EC0_A5, 0x0019_6B60);
-        assert_eq!(R594_DIALOG_450EC0_RECORD_WORD0, 0);
+        assert_eq!(R594_DIALOG_450EC0_A5, 0x0019_8E8C);
+        assert_eq!(R594_DIALOG_450EC0_RECORD_WORD0, 0x00D7_0C94);
+        assert_eq!(R594_DIALOG_450EC0_RECORD_WORD1, 0);
         assert_eq!(R594_DIALOG_450EC0_FRAME_EBP, 0x0019_8E64);
         // The wrapper's fixed table 1 has the same 2-key config as table 3.
         assert_eq!(R594_4510F0_KEY_COUNTS[R594_DIALOG_450EC0_A1 as usize], 2);
-        // Current live record is empty -> skipped; the next matching row is 1.
+        // Current record [0x00D70C94, 0] fails both key checks (1 != 0xD70C94).
+        let current = [[R594_DIALOG_450EC0_RECORD_WORD0 as i32, 0]];
+        assert_eq!(
+            r594_450ec0_filter(&current, R594_DIALOG_450EC0_KEY_COUNT, Some(1), Some(1), 0),
+            None
+        );
+        // A [1,1] row WOULD match at ordinal 0 -> the filter shape is still
+        // exercised, but no such row is the observed current record.
         let rows = [[0, 0], [1, 1]];
         assert_eq!(
             r594_450ec0_filter(&rows, R594_DIALOG_450EC0_KEY_COUNT, Some(1), Some(1), 0),

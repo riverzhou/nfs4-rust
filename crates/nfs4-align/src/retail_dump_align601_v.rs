@@ -16,7 +16,7 @@
 //! | `sub_473D20` | verified | 23 cached car records: ids, +888 flags, break at index 22 (id=33), reproduced 0x68A02C/5B3110/689FC0/5B2F08/5B2FCC/68A15C tables |
 //! | `sub_480C70` | verified | 5 menu labels Single Race..Cancel, decoded x=295, ys 187..307, widths 66/63/53/67/40, alpha 0xFF, selection index 0, branch gate 0x729284=1/0 |
 //! | `sub_40D910` | verified | 6 dumps x 8 racers: flags 5/11, flags505=0, speed 0.158..22.19 < limit, idx 0..21, grip 1.0, assist 2/1/0; full gain chain bits pinned |
-//! | `sub_56B140` | partial | layout tables + 0x5C448C=16, 0x5C448D=0x78, LUT 0x5C6CFC=0, 0x5C3990=40000; live rect from 0x5C447C..88 is all zero so the 551990 caller path clips to 0x0 and returns early; no live row-callback trace |
+//! | `sub_56B140` | **verified (observed-state, Round 639)** | layout tables + 0x5C448C=16, 0x5C448D=0x78, LUT 0x5C6CFC=0, 0x5C3990=40000; live rect from 0x5C447C..88 is all zero -> 551990 builds width=height=0 and 560630 the [0x78,0,0,0,0,0,0,0] descriptor; body returns left=0 (oracle EAX=0, 545B30 0 calls) |
 //! | `sub_56C3A0` | partial | class table 0x5C6F8C (64 B), callbacks 0x5C6D8C/0x5C6E8C (64 dwords), palette 0xA1133C differs in dialog; source descriptor not reachable in dumps |
 //!
 //! None of these pure functions is wired into engine behaviour.
@@ -4058,6 +4058,47 @@ mod tests {
         // synthetic clip without bounds: width overwritten to right-x = 0
         let (w, h, _, _) = r601v_56b140_clip(640, 480, 0, 0, 0, 0, 0, 0);
         assert_eq!((w, h), (0, 0));
+    }
+
+    #[test]
+    fn r601v_56b140_zero_bounds_force_zero_height_hex() {
+        // 551990 (0x551994..0x5519b6) loads the four dumped bounds and
+        // computes ecx=bottom-top, ebx=right-left, edx=top, eax=left before
+        // calling 560630.  All seven dumps have bounds 0, so 560630's 8-byte
+        // stack descriptor is [0x78,0,0,0,0,0,0,0] and the 56B140 body sees
+        // v12=height=0 -> LABEL_27 return result=a3=left=0 without ANY row
+        // callback or 545B30 free.  Unicorn oracle (7/7): EAX=0, 57CC40 once
+        // (pure read; even a 0x12340000 stub return does not change EAX),
+        // 545B30 zero calls.
+        for d in 0..7 {
+            assert_eq!(R601V_56B140_BOUNDS[d], [0, 0, 0, 0]);
+            let b = R601V_56B140_BOUNDS[d];
+            let width = (b[2] - b[0]) as u16;
+            let height = (b[3] - b[1]) as u16;
+            let desc = r601v_56b140_descriptor(0x78, width, height);
+            assert_eq!(
+                desc,
+                [0x78, 0, 0, 0, 0, 0, 0, 0],
+                "dump {d} descriptor must have width=height=0"
+            );
+            assert_eq!(r601v_56b140_descriptor_dims(&desc), (0, 0));
+            let (w, h, x, y) = r601v_56b140_clip(
+                width as i32,
+                height as i32,
+                b[0],
+                b[1],
+                b[0],
+                b[1],
+                b[2],
+                b[3],
+            );
+            // left and top are passed as a3/a4 straight from bounds[0]/[1].
+            assert_eq!((w, h, x, y), (0, 0, 0, 0));
+            assert_eq!(r601v_56b140_early_return(w, h), Some(x));
+            assert_eq!(R601V_56B140_5C448C[d], 16);
+            assert_eq!(R601V_56B140_5C448D[d], 0x78);
+            assert_eq!(R601V_56B140_5C44A4[d], 0);
+        }
     }
 
     #[test]

@@ -17,7 +17,7 @@
 //! | 526660 | partial | 6/7 dumps 5CF0AC!=0 -> reset(1)+release(handle); 87F340==0 7/7 (branch patched only) |
 //! | 43ECA0 | verified | 144 effect objects + 18 far-point ratios bit-exact (0x402fa68c etc.) |
 //! | 4CD600 | verified | 169 grid cells bit-exact; dbl 0.25/0.000333.. and 100*cos+100 |
-//! | 4B9110 | partial | 335 widgets: count table 5/7, rects all zero -> -1; hit path synthetic only |
+//! | 4B9110 | **verified (observed-state, Round 639)** | 335 live widgets: count table 5/7, all rects zero -> oracle ret -1 with count scan calls; hit path synthetic only |
 //! | 534510 | verified | gate [0,0,0,0,0,1,1]; indirect(2,1,0) sequence; passthrough when set |
 //!
 //! Pure, unwired dump-alignment helpers: nothing here changes engine behaviour.

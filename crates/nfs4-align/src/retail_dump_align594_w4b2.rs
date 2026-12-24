@@ -46,12 +46,14 @@
 //!   54D640 loader gate is closed at capture) and 5C399C also has another
 //!   writer (sub_555300), so the successful callback/release path is not
 //!   directly observed.
-//! * `sub_4FB400` (0x004FB400) — partial: `word_82650E=0`, `word_826512=0`,
-//!   `word_82650C=1`, `dword_82651C=0`, `dword_826518=0`, all seven
-//!   `dword_826168[28*i]` heads are 0 and all seven 28-dword slots at
-//!   0x826140 are identical (only callback pointers 0x4FB960/0x4FB8E0/
-//!   0x4FB880 at +24/+28/+36 are set).  With 82651C=0 the function falls to
-//!   the `826168[0]==0` no-op branch; the resend path is synthetic only.
+//! * `sub_4FB400` (0x004FB400) — partial (Round 639 correction):
+//!   `word_82650E=0`, `word_826512=0`, `word_82650C=1`, `dword_82651C=0`,
+//!   `dword_826518=0`, all seven `dword_826168[28*i]` heads are 0 and all
+//!   seven 28-dword slots at 0x826140 are identical (only callback pointers
+//!   0x4FB960/0x4FB8E0/0x4FB880 at +24/+28/+36 are set).  The top test
+//!   `a4<0xFA || 82651C==2` depends on a4(ebx), a caller register not in the
+//!   dumps: a4>=250 would take the else branch and set word_82650E=1.  So the
+//!   dumps do not prove the function is a no-op; the resend path is synthetic.
 
 #![allow(dead_code)]
 #![allow(clippy::too_many_arguments)]

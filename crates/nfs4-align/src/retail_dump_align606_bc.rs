@@ -2158,19 +2158,19 @@ mod tests {
             g34c: 0xABC,
             g354: 0,
         };
-        let mut calls = Vec::new();
+        let calls = std::cell::RefCell::new(Vec::new());
         let ret = r606bc_5261d0(
             &mut g,
             0x12345678,
-            || calls.push("526130"),
+            || calls.borrow_mut().push("526130"),
             |arg| {
-                calls.push("54a8ac");
+                calls.borrow_mut().push("54a8ac");
                 assert_eq!(arg, 0xABC);
                 0x5555
             },
             |_| panic!("g354==0"),
         );
-        assert_eq!(calls, ["526130", "54a8ac"]);
+        assert_eq!(*calls.borrow(), ["526130", "54a8ac"]);
         assert_eq!(ret, 0x5555);
         assert_eq!((g.g340, g.g354, g.g34c), (0, 0, 0xABC));
         // g354=0x12345678 -> third call overrides the result (0x7777) and
@@ -2183,23 +2183,23 @@ mod tests {
             g34c: 0xABC,
             g354: 0x12345678,
         };
-        let mut calls = Vec::new();
+        let calls = std::cell::RefCell::new(Vec::new());
         let ret = r606bc_5261d0(
             &mut g,
             0x12345678,
-            || calls.push("526130"),
+            || calls.borrow_mut().push("526130"),
             |arg| {
-                calls.push("54a8ac");
+                calls.borrow_mut().push("54a8ac");
                 assert_eq!(arg, 0xABC);
                 0x5555
             },
             |arg| {
-                calls.push("545b30");
+                calls.borrow_mut().push("545b30");
                 assert_eq!(arg, 0x12345678);
                 0x7777
             },
         );
-        assert_eq!(calls, ["526130", "54a8ac", "545b30"]);
+        assert_eq!(*calls.borrow(), ["526130", "54a8ac", "545b30"]);
         assert_eq!(ret, 0x7777);
         assert_eq!((g.g340, g.g354), (0, 0));
         // 545B30 returning 0 -> result 0; 54A8AC returning 0 without g354 -> 0.

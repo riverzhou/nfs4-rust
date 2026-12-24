@@ -1587,12 +1587,13 @@ mod tests {
         let mut list7 = R599_56E0A0_DUMP_ROOTS[0];
         let mut next7 = [0u32; 8];
         for node in 1..=7u32 {
-            let key = if node == 7 {
-                20
-            } else {
-                keys[(node - 1) as usize]
-            };
-            assert!(r599_56e0a0_insert(&mut list7, &mut next7, node, |_| key));
+            assert!(r599_56e0a0_insert(&mut list7, &mut next7, node, |n| {
+                if n == 7 {
+                    20
+                } else {
+                    keys[(n - 1) as usize]
+                }
+            }));
         }
         assert_eq!((list7.count, list7.tail), (7, 6));
         let mut order7 = Vec::new();

@@ -1192,8 +1192,8 @@ mod tests {
             (0, 0),
             (1, 1),
             (17, 17),
-            (18, 0),
-            (36, 0),
+            (0, 0), // selector 18: return 0 and store 0
+            (0, 0), // selector 36: return 0 and store 0
             (37, 37),
             (255, 255),
             (0x12345, 0x12345),

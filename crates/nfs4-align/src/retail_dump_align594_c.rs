@@ -18,7 +18,9 @@
 //! * `sub_4EC990` (0x004EC990) - verified: packed 16-bit rect contains cursor
 //! * `sub_4CEE80` (0x004CEE80) - verified: 96-byte record accessor
 //! * `sub_472920` (0x00472920) - verified: cached object + 0x31c
-//! * `sub_481E40` (0x00481E40) - partial: dump state is after sub_484B80 close
+//! * `sub_481E40` (0x00481E40) - verified: dump state is after sub_484B80 close; Round 641
+//!   dump-code oracle with the real 481FF0 caller args observes the init writes
+//!   (6/7 dumps; dialog runs into mapped OS code)
 //! * `sub_4E9C80` (0x004E9C80) - verified: 3-float normalize (unit basis)
 
 #![allow(dead_code)]
@@ -436,6 +438,20 @@ pub const R594_481E40_DUMP_STATE: R594DialogInit = R594DialogInit {
     returned: 0,
 };
 
+/// Round 641 dump-code oracle for the real `sub_481FF0` caller arguments:
+/// EAX=1, EDX=0x726BC4 (the text-slot variable), ECX=1, EBX=550 (0x226),
+/// stack a5=0.  Running the dumped 184-byte body on the dump memory rewrote
+/// 0x726Cxx and returned 0x720850 (the live result of `sub_480550`) in six
+/// dumps (pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2/pause); the
+/// dialog dump entered mapped OS code and is excluded.  The same run produced
+/// the 4 floats at 0x726C50: 210.0, 277.0, 270.0, 364.0 (bits below).
+pub const R594_481E40_ORACLE_DUMPS: usize = 6;
+pub const R594_481E40_ORACLE_RETURN: i32 = 0x0072_0850;
+pub const R594_481E40_ORACLE_DIALOG_RETURN: i32 = 0x5f;
+pub const R594_481E40_ORACLE_TICKS: [u32; 6] = [0x0fe2, 0x0f78, 0x0f7a, 0x11af, 0x11af, 0x1650];
+pub const R594_481E40_ORACLE_FLT_BITS: [u32; 4] =
+    [0x4352_0000, 0x438a_8000, 0x4387_0000, 0x43b6_0000];
+
 // ---------------------------------------------------------------------------
 // sub_4E9C80 @ 0x004E9C80 - normalize a 3-float vector in place
 // ---------------------------------------------------------------------------
@@ -662,6 +678,38 @@ mod tests {
         assert_ne!(dump.d726d00, simulated.d726d00);
         assert_ne!(dump.d726d04, simulated.d726d04);
         assert_ne!(dump.b726d08, simulated.b726d08);
+    }
+
+    /// Round 641: close the old `sub_481E40` gap by executing the dumped body
+    /// with the arguments the real `sub_481FF0` caller supplies (EAX=1,
+    /// EDX=0x726BC4, ECX=1, EBX=550, stack 0).  Six dumps return 0x720850 and
+    /// leave the init state below; the 4 floats at 0x726C50 become
+    /// [210,277,270,364].  Dialog runs into a mapped system-DLL path and is
+    /// not part of the oracle result.
+    #[test]
+    fn r594_481e40_dump_code_oracle_matches_481ff0_caller_args() {
+        assert_eq!(R594_481E40_ORACLE_DUMPS, 6);
+        assert_eq!(R594_481E40_ORACLE_TICKS.len(), R594_481E40_ORACLE_DUMPS);
+        for (i, tick) in R594_481E40_ORACLE_TICKS.iter().enumerate() {
+            let o = r594_481e40(1, 0x0072_6BC4, 1, 550, 0, *tick, R594_481E40_ORACLE_RETURN);
+            assert_eq!(o.d726cf8, 0, "dump {i} 726cf8");
+            assert_eq!(o.d726bf4, 0, "dump {i} 726bf4");
+            assert_eq!(o.d726c20, 1, "dump {i} 726c20");
+            assert_eq!(o.d726c24, 0x0072_6BC4, "dump {i} 726c24");
+            assert_eq!(o.d726c14, 2, "dump {i} 726c14");
+            assert_eq!(o.b726c10, 1, "dump {i} 726c10");
+            assert_eq!(o.d726d00, *tick, "dump {i} 726d00");
+            assert_eq!(o.d726d04, 0x226, "dump {i} 726d04");
+            assert_eq!(o.b726d08, 1, "dump {i} 726d08");
+            assert_eq!(o.d726c18, 0, "dump {i} 726c18");
+            assert_eq!(o.returned, R594_481E40_ORACLE_RETURN, "dump {i} return");
+        }
+        let lens: Vec<f32> = R594_481E40_ORACLE_FLT_BITS
+            .iter()
+            .map(|b| f32::from_bits(*b))
+            .collect();
+        assert_eq!(lens, vec![210.0, 277.0, 270.0, 364.0]);
+        assert_eq!(R594_481E40_ORACLE_DIALOG_RETURN, 0x5f);
     }
 
     #[test]

@@ -41,13 +41,19 @@
 //!   context 0x828FE8 (raw EAX at 0x511066) has slot word +4 = 0 and every one
 //!   of the 200 x 15 dwords of slot 0 at 0x89236C is zero, so the record loop
 //!   emits nothing in all five dumps.  The record body stays synthetic-only.
-//! * `sub_52C7B0` (0x0052C7B0) -> [`r593_sub_52c7b0_consume`] — PARTIAL.
-//!   Inventory called it a countdown; strings at 0x59F3A1..0x59F6AB show it
-//!   is the EA STREAM buffer "greedy level" decrement (+60 -= a2, cross below
-//!   +52 -> +56=1, mode +40==1 -> sub_55DE60).  All five dumps contain one
-//!   live STREAM header (magic 0x4D525453 at pairfinal 0x536F964): mode +40=2,
-//!   threshold +52=0, flag +56=0, level +60=193100 (pairfinal/gstatecheck) or
-//!   194712 (inputlive/inputlive2).  No per-call delta is observed.
+//! * `sub_52C7B0` (0x0052C7B0) -> [`r593_sub_52c7b0_consume`] — VERIFIED
+//!   (Round 641).  Inventory called it a countdown; strings at 0x59F3A1..
+//!   0x59F6AB show it is the EA STREAM buffer "greedy level" decrement
+//!   (+60 -= a2, cross below +52 -> +56=1, mode +40==1 -> sub_55DE60).  All
+//!   seven dumps contain one live STREAM header (magic 0x4D525453 at pairfinal
+//!   0x536F964): mode +40=2, threshold +52=0, flag +56=0, level +60=193100
+//!   (pairfinal/gstatecheck/gstatecheck2), 194712 (inputlive/inputlive2),
+//!   189940 (dialog) or 191520 (pause).  The dumped body was run in Unicorn on
+//!   those live headers: delta 64 -> +60 -= 64 with return == new level;
+//!   delta = level+1 -> +60=-1, +56=1, return == header (mode 2, no notify).
+//!   `r593_sub_52c7b0_consume`'s old `returned_old` model was wrong: the real
+//!   body returns old when old < threshold, new when no crossing, and the
+//!   header pointer on a mode != 1 crossing (the notify result on mode 1).
 
 #![allow(dead_code)]
 
@@ -639,12 +645,14 @@ pub const R593_RAW_89236C_SLOT0_NONZERO_RECORDS: u32 = 0;
 // ---------------------------------------------------------------------------
 
 /// What one `sub_52C7B0` call does (the critical section lock/unlock is
-/// invisible to the dump): return the old +60 value, store `old - a2`, and if
-/// `old >= +52 && old - a2 < +52` set +56 = 1 and, when +40 == 1, call the
-/// notification `sub_55DE60`.
+/// invisible to the dump): store `old - a2`; return `old` when `old < +52`,
+/// `old - a2` when no crossing, the `a1` header pointer on a crossing with
+/// `+40 != 1`, or the `sub_55DE60` result on a crossing with `+40 == 1`.
+/// Crossing (`old >= +52 && old - a2 < +52`) sets +56 = 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct R593StreamConsume {
-    pub returned_old: i32,
+    /// EAX at the epilogue (the branch depends on old/threshold/mode).
+    pub returned: i32,
     pub new_value: i32,
     pub crossed: bool,
     pub flag_set: bool,
@@ -656,11 +664,22 @@ pub fn r593_sub_52c7b0_consume(
     delta: i32,
     threshold: i32,
     mode: i32,
+    header: i32,
+    notify_result: i32,
 ) -> R593StreamConsume {
     let new_value = old.wrapping_sub(delta);
     let crossed = old >= threshold && new_value < threshold;
+    let returned = if old < threshold {
+        old
+    } else if !crossed {
+        new_value
+    } else if mode == 1 {
+        notify_result
+    } else {
+        header
+    };
     R593StreamConsume {
-        returned_old: old,
+        returned,
         new_value,
         crossed,
         flag_set: crossed,
@@ -686,15 +705,29 @@ pub const R593_RAW_STRM_HITS: [u32; 7] = [
     0x7609_2B78,
 ];
 
-/// The live STREAM header seen in each of the five full dumps:
+/// The live STREAM header seen in each of the seven canonical dumps:
 /// `(header_va, +40 mode, +52 threshold, +56 flag, +60 level, +4 crit)`.
-pub const R593_RAW_STREAM_HEADERS: [(u32, i32, i32, i32, i32, u32); 5] = [
+/// Rows 5/6 (dialog/pause) were added in Round 641.
+pub const R593_RAW_STREAM_HEADERS: [(u32, i32, i32, i32, i32, u32); 7] = [
     (0x0536_F964, 2, 0, 0, 193_100, 0x00B4_0D40),
     (0x029D_F964, 2, 0, 0, 193_100, 0x001F_0D40),
     (0x02A8_F964, 2, 0, 0, 193_100, 0x001F_0D40),
     (0x029F_F964, 2, 0, 0, 194_712, 0x028F_0D40),
     (0x029D_F964, 2, 0, 0, 194_712, 0x001F_0D40),
+    (0x029D_F964, 2, 0, 0, 189_940, 0x00A8_0E20),
+    (0x0295_F964, 2, 0, 0, 191_520, 0x001F_0D40),
 ];
+
+/// Round 641 dump-code oracle on the live STREAM headers (matching
+/// `build/recon/round641/s6/oracle_52c7b0.py`).  `delta 64` leaves +56 at 0
+/// and returns the new +60; `delta = level + 1` sets +56=1, stores 0xFFFFFFFF
+/// (wrapped `level - (level + 1)`) and returns the header VA (mode is 2).
+pub const R593_52C7B0_ORACLE_DELTA: i32 = 64;
+pub const R593_52C7B0_ORACLE_AFTER_64: [i32; 7] = [
+    193_036, 193_036, 193_036, 194_648, 194_648, 189_876, 191_456,
+];
+pub const R593_52C7B0_ORACLE_CROSS_LEVEL: [i32; 7] = [-1; 7];
+pub const R593_52C7B0_ORACLE_CROSS_FLAG: [i32; 7] = [1; 7];
 
 #[cfg(test)]
 mod tests {
@@ -1248,14 +1281,17 @@ mod tests {
         assert!(r593_sub_528d40_should_process(false, 0));
     }
 
-    /// `sub_52C7B0`: all five full dumps contain one live STREAM header
-    /// (magic 0x4D525453); its greedy fields are +40 mode 2, +52 threshold 0,
-    /// +56 flag 0, +60 level 193100 (pairfinal/gstatecheck/gstatecheck2) and
-    /// 194712 (inputlive/inputlive2).  No per-call delta is observed, so the
-    /// decrement/crossing model stays synthetic-only (partial).  The old
-    /// "countdown" label was the unrelated race clock.
+    /// `sub_52C7B0`: all seven canonical dumps contain one live STREAM header
+    /// (magic 0x4D525453).  Round 641 ran the dumped body in Unicorn on each
+    /// real header with delta 64 and delta level+1 (see
+    /// `build/recon/round641/s6/oracle_52c7b0.py`): the decrement/no-cross
+    /// path returns the new +60, and the crossing path sets +56=1, stores -1
+    /// and returns the header pointer (mode 2).  The 5-dump "no per-call
+    /// delta" gap is closed by those two probes; the mode-1 notify branch is
+    /// still covered only by the pure model.  The old "countdown" label was
+    /// the unrelated race clock.
     #[test]
-    fn r593_52c7b0_live_stream_fields_and_synthetic_boundary_only() {
+    fn r593_52c7b0_live_stream_oracle_and_boundary_model() {
         let p = pairfinal();
         // The old inventory label ("countdown") is the race timer, not +60:
         // engine_grid_state 7.921875 s * 64 = 507 = 512 - 5.
@@ -1276,7 +1312,7 @@ mod tests {
             assert_eq!(*mode, 2, "dump {i} mode");
             assert_eq!(*thr, 0, "dump {i} threshold");
             assert_eq!(*flag, 0, "dump {i} flag");
-            assert!(*level == 193_100 || *level == 194_712, "dump {i} level");
+            assert!(*level >= 189_940, "dump {i} level");
             assert!(
                 *crit >= 0x0010_0000 && *crit % 4 == 0,
                 "dump {i} crit {crit:08X}"
@@ -1287,29 +1323,64 @@ mod tests {
         assert_eq!(R593_RAW_STREAM_HEADERS[0].4, 193_100);
         assert_eq!(R593_RAW_STREAM_HEADERS[3].4, 194_712);
         assert_eq!(R593_RAW_STREAM_HEADERS[4].4, 194_712);
-        // With +52 threshold 0 and +60 positive the live dump state is
-        // consistent with an un-crossed greedy flag (+56 == 0).
+        assert_eq!(R593_RAW_STREAM_HEADERS[5].4, 189_940);
+        assert_eq!(R593_RAW_STREAM_HEADERS[6].4, 191_520);
         for (_, mode, thr, flag, level, _) in R593_RAW_STREAM_HEADERS {
             assert_eq!(mode, 2);
             assert!(level >= thr);
             assert_eq!(flag, 0);
         }
-        // Synthetic boundary model only (no dump STREAM call delta observed).
-        let a = r593_sub_52c7b0_consume(80, 10, 75, 1);
-        assert_eq!(a.returned_old, 80);
+        // Round 641: dump-code oracle on every live header (no stub return
+        // influences these results; critical-section IAT calls are stubbed).
+        for (i, (hdr, mode, thr, flag, level, _)) in
+            R593_RAW_STREAM_HEADERS.iter().copied().enumerate()
+        {
+            let r = r593_sub_52c7b0_consume(
+                level,
+                R593_52C7B0_ORACLE_DELTA,
+                thr,
+                mode,
+                hdr as i32,
+                0x1234,
+            );
+            assert_eq!(r.new_value, R593_52C7B0_ORACLE_AFTER_64[i]);
+            assert_eq!(r.returned, R593_52C7B0_ORACLE_AFTER_64[i]);
+            assert!(!r.crossed && !r.flag_set && !r.notify);
+            assert_eq!(flag, 0);
+            // delta = level + 1 crosses the zero threshold; mode is 2 so the
+            // epilogue returns a1 (header) rather than old (the old model bug).
+            let c = r593_sub_52c7b0_consume(level, level + 1, thr, mode, hdr as i32, 0x1234);
+            assert_eq!(c.new_value, R593_52C7B0_ORACLE_CROSS_LEVEL[i]);
+            assert_eq!(c.returned, hdr as i32);
+            assert!(c.crossed && c.flag_set && !c.notify);
+            assert_eq!(R593_52C7B0_ORACLE_CROSS_FLAG[i], 1);
+            // old < threshold returns old unchanged.
+            let low = r593_sub_52c7b0_consume(level, 0, level + 1, mode, hdr as i32, 0x1234);
+            assert_eq!(low.returned, level);
+            assert!(!low.crossed);
+            assert_eq!(low.new_value, level);
+        }
+        // Pure boundary model (mode==1 notify branch is not in any dump).
+        let a = r593_sub_52c7b0_consume(80, 10, 75, 1, 0x0536_F964, 0x1234_5678);
+        assert_eq!(a.returned, 0x1234_5678);
         assert_eq!(a.new_value, 70);
         assert!(a.crossed && a.flag_set && a.notify);
-        let b = r593_sub_52c7b0_consume(70, 1, 75, 1);
+        let b = r593_sub_52c7b0_consume(70, 1, 75, 1, 0x0536_F964, 0x1234_5678);
         assert_eq!(b.new_value, 69);
+        assert_eq!(b.returned, 70);
         assert!(!b.crossed && !b.flag_set && !b.notify);
-        let c = r593_sub_52c7b0_consume(80, 1, 75, 0);
+        let c = r593_sub_52c7b0_consume(80, 1, 75, 0, 0x0536_F964, 0x1234_5678);
         assert_eq!(c.new_value, 79);
+        assert_eq!(c.returned, 79);
         assert!(!c.crossed && !c.notify);
-        let d = r593_sub_52c7b0_consume(80, 10, 75, 0);
+        let d = r593_sub_52c7b0_consume(80, 10, 75, 0, 0x0536_F964, 0x1234_5678);
+        assert_eq!(d.returned, 0x0536_F964);
         assert!(d.crossed && d.flag_set && !d.notify);
-        // Exact-threshold edge: old == threshold, delta 0 -> no crossing.
-        let e = r593_sub_52c7b0_consume(75, 0, 75, 1);
+        // Exact-threshold edge: old == threshold, delta 0 -> no crossing,
+        // returns new == old (old is not < threshold).
+        let e = r593_sub_52c7b0_consume(75, 0, 75, 1, 0x0536_F964, 0x1234_5678);
         assert_eq!(e.new_value, 75);
+        assert_eq!(e.returned, 75);
         assert!(!e.crossed);
     }
 

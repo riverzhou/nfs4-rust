@@ -270,6 +270,7 @@ pub mod retail_dump_align634_ld;
 pub mod retail_dump_align634_le;
 pub mod retail_dump_align635_lf;
 pub mod retail_dump_align635_lh;
+pub mod retail_dump_align635_lj;
 pub mod retail_dump_align634_lc;
 pub mod retail_dump_align634_la;
 pub mod retail_dump_align633_ku;

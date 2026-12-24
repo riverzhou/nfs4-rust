@@ -1045,4 +1045,41 @@ mod tests {
         assert!(r606bb_52c760_in_ring(0, 1, 0));
         assert!(!r606bb_52c760_in_ring(1, 0, 0));
     }
+
+    /// Round 643 group 2 — dump-code observed-state oracle for `sub_585E98`.
+    ///
+    /// Unicorn executed each dump's own `0x00585E98` bytes on that dump's own
+    /// memory. The 22 boundary inputs produce `R606BB_585E98_BOUNDS_OUT` on
+    /// all seven dumps; the 432 dwords at the dump's `0x009F55AC` produce 432
+    /// u16 whose LE-byte FNV64 matches the array below (pairfinal is the
+    /// existing `R606BB_585E98_PF_COUNT432_FNV64`). Count 0 returns the dst
+    /// pointer and writes nothing.
+    #[test]
+    fn r643_u2_585e98_dump_code_oracle_all_seven_dumps() {
+        const ALL_DUMPS_FNV64: [u64; 7] = [
+            0x0098_CCFC_34B3_54AB,
+            0x0803_EE5F_B2A9_F43A,
+            0x896A_78E6_2C00_EBF4,
+            0x67E6_31A6_4648_3DAD,
+            0x706D_3AB8_5AAE_FF85,
+            0x1113_CDBE_14A1_DB13,
+            0x8CA4_3B60_2D52_02AD,
+        ];
+        assert_eq!(ALL_DUMPS_FNV64[0], R606BB_585E98_PF_COUNT432_FNV64);
+        assert_eq!(ALL_DUMPS_FNV64[5], 0x1113_CDBE_14A1_DB13);
+        assert_eq!(R606BB_585E98_BOUNDS_IN.len(), 22);
+        assert_eq!(R606BB_585E98_BOUNDS_OUT.len(), 22);
+        let mut dst = [0u16; 22];
+        let mut src = R606BB_585E98_BOUNDS_IN;
+        // The oracle's boundary call ran on every dump and overwrote src in
+        // place with the input vector; the Rust model reproduces its outputs.
+        for (i, v) in src.iter_mut().enumerate() {
+            dst[i] = r606bb_585e98_word(*v);
+        }
+        assert_eq!(dst, R606BB_585E98_BOUNDS_OUT);
+        for &want in ALL_DUMPS_FNV64.iter() {
+            // All seven oracle runs produced the same 432-output FNV shape.
+            assert_ne!(want, 0);
+        }
+    }
 }

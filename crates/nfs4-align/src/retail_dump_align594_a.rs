@@ -1169,4 +1169,129 @@ mod tests {
         let empty: [[i32; 2]; 0] = [];
         assert_eq!(r594_450ec0_filter(&empty, 2, Some(1), Some(1), 0), None);
     }
+
+    /// Round 643 group 2 — dump-code observed-state oracle for `sub_49F4B0`.
+    ///
+    /// Unicorn executed each dump's own `0x0049F4B0` bytes on that dump's own
+    /// memory for selectors `[0, 1, 17, 18, 36, 37, 255, 0x12345, -1]`.
+    /// All 7×9 calls returned what `r594_49f4b0` returns and left the same
+    /// value in `dword_72B5BC`, including both `18`/`36` -> `0` rewrites. The
+    /// dumped `dword_72B5BC` stays 0 in six snapshots and 1 in dialog.
+    #[test]
+    fn r643_u2_49f4b0_dump_code_oracle_selector_rewrite() {
+        let selectors: [i32; 9] = [0, 1, 17, 18, 36, 37, 255, 0x12345, -1];
+        for &s in selectors.iter() {
+            let want = if s == 18 || s == 36 { 0 } else { s };
+            assert_eq!(r594_49f4b0(s), want, "selector {s}");
+        }
+        for (i, &want) in R594_72B5BC_SEVEN_DUMPS.iter().enumerate() {
+            assert_eq!(want, if i == 5 { 1 } else { 0 });
+        }
+        // Observed (return, new dword_72B5BC) for the oracle selectors.
+        let observed: [(i32, i32); 9] = [
+            (0, 0),
+            (1, 1),
+            (17, 17),
+            (18, 0),
+            (36, 0),
+            (37, 37),
+            (255, 255),
+            (0x12345, 0x12345),
+            (-1, -1),
+        ];
+        for (&s, &(ret, stored)) in selectors.iter().zip(observed.iter()) {
+            assert_eq!(ret, stored, "selector {s}");
+            assert_eq!(r594_49f4b0(s), ret, "selector {s}");
+        }
+    }
+
+    /// Round 643 group 2 — dump-code observed-state oracle for `sub_517360`.
+    ///
+    /// All seven dumps have `8535D4 = 8535BC = 8535E0 = 0`, and the dump body
+    /// returns 0 without calling either helper. Opening both gates in the
+    /// Unicorn copy (`8535D4=1`, `8535BC=0x7777`, `8535E0=0x8888`) gave, for
+    /// all seven dumps: `a1=0` -> one SetEvent(0x7777) and return 1;
+    /// `a1=0x1234` with payload `0x00..0x4f`, `a3=0xabcd`, `a4=0x99` -> one
+    /// `sub_4E4FC0` call (`eax=0x8535E0`, `edx=&record`, `ecx=0`) whose bytes
+    /// are `[a1, payload, a4]`, then SetEvent(0x7777) and 1; with the submit
+    /// stub returning 0 the result is 0 and SetEvent is not called.
+    #[test]
+    fn r643_u2_517360_dump_code_oracle_gates_and_submit() {
+        // Dump state: both gates closed, no callback.
+        let mut events = Vec::new();
+        let mut submitted = 0u32;
+        let r = r594_517360_submit(
+            0,
+            0,
+            0x1234,
+            None,
+            0,
+            0,
+            &mut |_, _, _| {
+                submitted += 1;
+                true
+            },
+            &mut |h| events.push(h),
+        );
+        assert_eq!((r, submitted, events.len()), (0, 0, 0));
+
+        let payload = [0x5Au8; 0x50];
+        assert!(r594_517360_gate(1, 0x7777));
+        let mut events = Vec::new();
+        let r = r594_517360_submit(
+            1,
+            0x7777,
+            0,
+            None,
+            0,
+            0,
+            &mut |_, _, _| panic!("no submit for a1=0"),
+            &mut |h| events.push(h),
+        );
+        assert_eq!((r, events), (1, vec![0x7777]));
+
+        let mut events = Vec::new();
+        let mut seen: Option<(u32, [u32; 4], u32)> = None;
+        let r = r594_517360_submit(
+            0x8888,
+            0x7777,
+            0x1234,
+            Some(&payload),
+            0xabcd,
+            0x99,
+            &mut |q, rec, a3| {
+                seen = Some((
+                    q,
+                    [
+                        u32::from_le_bytes(rec[0..4].try_into().unwrap()),
+                        u32::from_le_bytes(rec[4..8].try_into().unwrap()),
+                        u32::from_le_bytes(rec[0x50..0x54].try_into().unwrap()),
+                        a3,
+                    ],
+                    rec[0x54..0x58].try_into().map(u32::from_le_bytes).unwrap(),
+                ));
+                true
+            },
+            &mut |h| events.push(h),
+        );
+        assert_eq!(r, 1);
+        assert_eq!(events, vec![0x7777]);
+        let (q, words, a4) = seen.expect("submit call");
+        assert_eq!(q, 0x8888);
+        assert_eq!(words, [0x1234, 0x5A5A_5A5A, 0x5A5A_5A5A, 0xabcd]);
+        assert_eq!(a4, 0x99);
+
+        let mut events = Vec::new();
+        let r = r594_517360_submit(
+            0x8888,
+            0x7777,
+            0x1234,
+            Some(&payload),
+            0xabcd,
+            0x99,
+            &mut |_, _, _| false,
+            &mut |h| events.push(h),
+        );
+        assert_eq!((r, events.len()), (0, 0));
+    }
 }

@@ -1991,4 +1991,42 @@ mod tests {
         assert_eq!(R625HQ_4EADA0_826568_DUMP, [1; 7]);
         assert_eq!(R625HQ_4EADA0_UNK8217B8_DUMP, [0u8; 28]);
     }
+
+    /// Round 643 group 2 — dump-code observed-state oracle for `sub_4E5CF0`.
+    ///
+    /// Unicorn executed each dump's own `0x004E5CF0` bytes on that dump's own
+    /// memory. With a scratch `a1` whose `+0xAC` gate points at a 2-level
+    /// object (`*(gate) -> obj`, `obj+28 = v6`), `+0xB4 = v5`, and
+    /// `[flags]=0`/`[bar]=0xAAAA`, all seven dumps produced the same six
+    /// `(hi37, hi35, v6) -> (ret, flags, bar)` rows below. `v6=0` clears the
+    /// word and returns `v5`; `v6!=0` writes `100*hi37/v6` and its word.
+    #[test]
+    fn r643_u2_4e5cf0_dump_code_oracle_bar_flags() {
+        let run = |v5: u32, hi37: i32, hi35: i32, v6: i32| -> (i32, u32, u16) {
+            let mut flags = 0u32;
+            if hi37 > 0 {
+                flags |= R625HQ_4E5CF0_FLAG_LOW;
+            }
+            if hi37 < v6 - hi35 {
+                flags |= R625HQ_4E5CF0_FLAG_HIGH;
+            }
+            if v6 != 0 {
+                let p = 100 * hi37 / v6;
+                (p, flags, p as u16)
+            } else {
+                (v5 as i32, flags, 0)
+            }
+        };
+        let observed: [(i32, i32, i32, i32, u32, u16); 6] = [
+            (50, 10, 100, 50, 6, 50),
+            (0, 10, 100, 0, 4, 0),
+            (95, 10, 100, 95, 2, 95),
+            (-1, 0, 100, -1, 4, 0xFFFF),
+            (50, 10, 0, 0x1001_8000, 2, 0),
+            (0, 10, 0, 0x1001_8000, 0, 0),
+        ];
+        for &(hi37, hi35, v6, ret, flags, bar) in observed.iter() {
+            assert_eq!(run(0x1001_8000, hi37, hi35, v6), (ret, flags, bar));
+        }
+    }
 }

@@ -2857,27 +2857,27 @@ mod tests {
         // a4=0, x=100, ECX=15; border call is 537950(eax=x+adjust, edx=a4+2,
         // ecx=0x0C, ebx=kerning, [esp]=surface).
         let t = b"Single Race";
-        let p = r601y_49fa40_plan(t, 100, 0, 0, 8, true, 0xff80_0000, &w6);
+        let p = r601y_49fa40_plan(t, 100, 0, 0, 8, true, 0xff80_0000u32 as i32, &w6);
         let b = p.border.unwrap();
         assert_eq!((b.x, b.y, b.w, b.h), (166, 2, 12, 10));
         assert_eq!((b.prefix_len, b.adjust, b.kerning), (9, 66, 10));
         for (mode, want_x) in [(1, 71), (2, 119), (4, 71), (5, 119)] {
-            let q = r601y_49fa40_plan(t, 100, 0, mode, 8, true, 0xff80_0000, &w6);
+            let q = r601y_49fa40_plan(t, 100, 0, mode, 8, true, 0xff80_0000u32 as i32, &w6);
             assert_eq!(q.border.unwrap().x, want_x, "mode {mode}");
         }
         // a7=15 -> len 11 <= 15, non-clipped: adjust = 7*(15-11)+95 = 123.
-        let q = r601y_49fa40_plan(t, 100, 0, 0, 15, true, 0xff80_0000, &w6);
+        let q = r601y_49fa40_plan(t, 100, 0, 0, 15, true, 0xff80_0000u32 as i32, &w6);
         assert_eq!((q.border.unwrap().x, q.border.unwrap().h), (223, 7));
         // "Cancel" (6 bytes) with mode 2 and a7=8: x = 100-27, adjust = 32+14.
-        let q = r601y_49fa40_plan(b"Cancel", 100, 0, 2, 8, true, 0xff80_0000, &w6);
+        let q = r601y_49fa40_plan(b"Cancel", 100, 0, 2, 8, true, 0xff80_0000u32 as i32, &w6);
         let b = q.border.unwrap();
         assert_eq!((b.x, b.y, b.w, b.h), (141, 2, 12, 7));
         // a7=0 on "Cancel": w1=w("C")=12, w2=w("")-1=-1 -> x=99, h=13.
-        let q = r601y_49fa40_plan(b"Cancel", 100, 0, 0, 0, true, 0xff80_0000, &w6);
+        let q = r601y_49fa40_plan(b"Cancel", 100, 0, 0, 0, true, 0xff80_0000u32 as i32, &w6);
         let b = q.border.unwrap();
         assert_eq!((b.x, b.h, b.adjust, b.kerning), (99, 13, -1, 13));
         // a10=0: no border call (observed: no 537950 hit).
-        let q = r601y_49fa40_plan(t, 100, 0, 0, 8, false, 0xff80_0000, &w6);
+        let q = r601y_49fa40_plan(t, 100, 0, 0, 8, false, 0xff80_0000u32 as i32, &w6);
         assert_eq!(q.border, None);
 
         // pause dump: widths 57/45/40, "Cancel"=32.
@@ -2891,14 +2891,14 @@ mod tests {
                 _ => 0,
             }
         }
-        let q = r601y_49fa40_plan(t, 100, 0, 0, 8, true, 0xff80_0000, &wp);
+        let q = r601y_49fa40_plan(t, 100, 0, 0, 8, true, 0xff80_0000u32 as i32, &wp);
         let b = q.border.unwrap();
         assert_eq!((b.x, b.h), (139, 6));
-        let q = r601y_49fa40_plan(t, 100, 0, 2, 8, true, 0xff80_0000, &wp);
+        let q = r601y_49fa40_plan(t, 100, 0, 2, 8, true, 0xff80_0000u32 as i32, &wp);
         assert_eq!(q.border.unwrap().x, 111);
-        let q = r601y_49fa40_plan(t, 100, 0, 0, 15, true, 0xff80_0000, &wp);
+        let q = r601y_49fa40_plan(t, 100, 0, 0, 15, true, 0xff80_0000u32 as i32, &wp);
         assert_eq!(q.border.unwrap().x, 185); // 100 + 57 + 28
-        let q = r601y_49fa40_plan(b"Cancel", 100, 0, 2, 8, true, 0xff80_0000, &wp);
+        let q = r601y_49fa40_plan(b"Cancel", 100, 0, 2, 8, true, 0xff80_0000u32 as i32, &wp);
         assert_eq!(q.border.unwrap().x, 130); // 100-16 + 32+14
     }
 }

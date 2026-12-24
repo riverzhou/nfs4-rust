@@ -2254,6 +2254,16 @@ pub const R604AL_47C4F0_REAL_MEM0: [u32; 15] = [
     0x05ba6e1e, 0x05ba6e2b, 0x00000000, 0x05ba6e39, 0x05ba6e4c, 0x05ba6e5f, 0x05ba6e8c, 0x00000000,
     0x05ba6eb6, 0x05ba6ee5, 0x05ba6def, 0x00000000, 0x05ba7894, 0x05ba7661, 0x00000000,
 ];
+/// Per-dump 15 dwords observed after the 47C4F0 oracle (from s1_oracle_47c4f0.json, a1=0).
+pub const R604AL_47C4F0_REAL_WORDS: [[u32; 15]; 7] = [
+    [0x05ba6e1e, 0x05ba6e2b, 0x00000000, 0x05ba6e39, 0x05ba6e4c, 0x05ba6e5f, 0x05ba6e8c, 0x00000000, 0x05ba6eb6, 0x05ba6ee5, 0x05ba6def, 0x00000000, 0x05ba7894, 0x05ba7661, 0x00000000],
+    [0x03216e1e, 0x03216e2b, 0x00000000, 0x03216e39, 0x03216e4c, 0x03216e5f, 0x03216e8c, 0x00000000, 0x03216eb6, 0x03216ee5, 0x03216def, 0x00000000, 0x03217894, 0x03217661, 0x00000000],
+    [0x032c6e1e, 0x032c6e2b, 0x00000000, 0x032c6e39, 0x032c6e4c, 0x032c6e5f, 0x032c6e8c, 0x00000000, 0x032c6eb6, 0x032c6ee5, 0x032c6def, 0x00000000, 0x032c7894, 0x032c7661, 0x00000000],
+    [0x03236e1e, 0x03236e2b, 0x00000000, 0x03236e39, 0x03236e4c, 0x03236e5f, 0x03236e8c, 0x00000000, 0x03236eb6, 0x03236ee5, 0x03236def, 0x00000000, 0x03237894, 0x03237661, 0x00000000],
+    [0x03216e1e, 0x03216e2b, 0x00000000, 0x03216e39, 0x03216e4c, 0x03216e5f, 0x03216e8c, 0x00000000, 0x03216eb6, 0x03216ee5, 0x03216def, 0x00000000, 0x03217894, 0x03217661, 0x00000000],
+    [0x03216e1e, 0x03216e2b, 0x00000000, 0x03216e39, 0x03216e4c, 0x03216e5f, 0x03216e8c, 0x00000000, 0x03216eb6, 0x03216ee5, 0x03216def, 0x00000000, 0x03217894, 0x03217661, 0x00000000],
+    [0x03196e1e, 0x03196e2b, 0x00000000, 0x03196e39, 0x03196e4c, 0x03196e5f, 0x03196e8c, 0x00000000, 0x03196eb6, 0x03196ee5, 0x03196def, 0x00000000, 0x03197894, 0x03197661, 0x00000000],
+];
 /// Dump message-table bases `dword_89A34C` for the 7 dumps.
 pub const R604AL_47C4F0_MSG_BASE: [u32; 7] = [
     0x05ba1a20, 0x03211a20, 0x032c1a20, 0x03231a20, 0x03211a20, 0x03211a20, 0x03191a20,
@@ -4577,7 +4587,7 @@ mod tests {
             }
             // The Rust model fed the real oracle pointers reproduces the observed 15 dwords.
             let o = r604al_47c4f0(0, &handles, [0, 0], 0x1234_5678);
-            assert_eq!(o.mem, R604AL_47C4F0_REAL_MEM0);
+            assert_eq!(o.mem, R604AL_47C4F0_REAL_WORDS[d]);
             assert_eq!(o.d_68c804, 0);
             assert_eq!(o.ret, 0x1234_5678);
             // Real label bytes immediately at the first pointer: "Host Game\0".
@@ -4587,7 +4597,7 @@ mod tests {
             R604AL_47C4F0_MSG_BASE,
             [0x05ba1a20, 0x03211a20, 0x032c1a20, 0x03231a20, 0x03211a20, 0x03211a20, 0x03191a20]
         );
-        assert_eq!(R604AL_47C4F0_REAL_MEM0[0], 0x05ba6e2b);
+        assert_eq!(R604AL_47C4F0_REAL_MEM0[0], 0x05ba6e1e);
         assert_eq!(R604AL_47C4F0_REAL_MEM0[10], 0x05ba6def);
     }
 }

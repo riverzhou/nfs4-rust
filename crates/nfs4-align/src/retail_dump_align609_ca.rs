@@ -2039,7 +2039,7 @@ mod tests {
             0x0296_ADC4,
             0x0296_C08E,
         ];
-        assert_eq!(VALID.iter().filter(|&&v| v != 0).count(), 16);
+        assert_eq!(VALID.iter().filter(|&&v| v != 0).count(), 13);
         let live_car0 = 0x006A_70FCu32;
         assert_eq!(live_car0 + 11 * 0x118, 0x006A_7D04);
         let mut items = [R609caCarItem {

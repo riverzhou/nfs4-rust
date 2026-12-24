@@ -1378,12 +1378,13 @@ mod tests {
             let mut active_count = R603AG_POOL_ACTIVE_COUNT[d];
             let mut active_head = R603AG_POOL_ACTIVE_HEAD[d];
             let mut active_tail = R603AG_POOL_ACTIVE_TAIL[d];
+            let old_head = active_head;
             let next = r603ag_56df30_insert_active(
                 &mut active_count,
                 &mut active_head,
                 &mut active_tail,
                 node,
-                active_head,
+                old_head,
             );
             assert_eq!(next, 0);
             assert_eq!((active_count, active_head, active_tail), (1, node, node));

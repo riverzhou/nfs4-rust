@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-24 Round 649 末最新计数**：`verified=5609`,`partial=9`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 649：partial 解锁第十二波（8 子代 ×2–3 行；子代不编译）→ **+11 verified**（a0 3、a1 2、a2 1、a3 2、a4 0、a5 0、a6 1、a7 2）。模型纠错：4764E0 value ids、588CE0 copy 源 a1+2100、486500 16-bit 拷贝、528D40 新模型、432FE0 外门。`cargo test --workspace` **10595 passed / 0 failed**；`nfs4-align --lib` 10125 passed。
+>
 > **2026-12-24 Round 648 末最新计数**：`verified=5598`,`partial=20`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 648：partial 解锁第十一波（8 子代 ×4–5 行；子代不编译）→ **+16 verified**（z0 4、z1 2、z2 1、z3 1、z4 2、z5 3、z6 2、z7 1）。纠错：487D30 对象 method table 在 object+0x34、464200 dialog 552 非零 widget、49C440 读 Car.CDB、51B210 ECX=1。`cargo test --workspace` **10579 passed / 0 failed**；`nfs4-align --lib` 10109 passed。
 >
 > **2026-12-24 Round 647 末最新计数**：`verified=5582`,`partial=36`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 647：partial 解锁第十波（8 子代 ×5–6 行；子代不编译）→ **+10 verified**（y0 0、y1 0、y2 0、y3 1、y4 1、y5 5、y6 3、y7 0）。模型/证据纠错：40E610 81C predicate（>1）、450B50 应为 .DAM 后缀、432FE0 入参、49FF10 7C4808 措辞。`cargo test --workspace` **10560 passed / 0 failed**；`nfs4-align --lib` 10090 passed。

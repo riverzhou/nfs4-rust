@@ -15,7 +15,7 @@
 //! | 0x4ACC60 | `sub_4ACC60` | partial | four 20-row lookup tables at 0x5B8C2C/30/60/64/68/6C; constants 480.0 @598330, 2160 @853A9C, +48.0 @598328, +15.0/-15.0 @598338/33C; only the geometry + score-y arithmetic is modelled |
 //! | 0x40E610 | `sub_40E610` | partial | all float constants @5CCA4C..5CCA74, 591660..591680, 7C4CF0=0, 48/48 racer byte +0x5A9 bit1=0/+0x1F8>>8=0, +0x834=0; oracle on inputlive/2 racer7 reproduces 0x5CCB44 bit-exact, 0x5CCB3C not |
 //! | 0x4B8160 | `sub_4B8160` | partial | 9/8-entry jump tables 0x4B811C/0x4B8140; 7/7 0x7C4D04=2; no live object with the +0x10C callback exists in the dumps, so only the prefix gate + jump table is pinned |
-//! | 0x4927B0 | `sub_4927B0` | partial | 7/7 0x729398=5, 0x729288=0, 0x8ADA84=1, 0x68DB30=9; 0x72939C=0x68C870 in 6 dumps, 0x68C8D0 (non-zero a2) in dialog |
+//! | 0x4927B0 | `sub_4927B0` | verified | 7/7 0x729398=5, 0x729288=0, 0x8ADA84=1, 0x68DB30=9; 0x72939C=0x68C870 in 6 dumps, 0x68C8D0 in dialog; Round 640: the dialog thread 26844 stack holds a live frame (ret 0x4C2BDF at 0x19FCD0, EBP 0x19FCBC, locals a1="setup", v29=1, v30=0, i=20, v35=0, v36=0x68DC4C, v37=100, v38=1, v40=-1) |
 //! | 0x464C40 | `sub_464C40` | partial | only the 7/7-identical 1225-byte body is pinned; the row buffers come from callees that are not part of any dump snapshot |
 //!
 //! No reference image, perceptual metric or parameter search is involved.
@@ -436,10 +436,74 @@ pub fn r607bo_4b8160_prefix(ptr_264: u32, byte_260: u8) -> i32 {
 }
 
 // ===========================================================================
-// sub_4927B0 @ 0x004927B0  -- partial (prologue constants pinned)
+// sub_4927B0 @ 0x004927B0  -- verified (Round 640 live dialog stack frame)
 // ===========================================================================
 pub const R607BO_4927B0_DEFAULT_MENU: u32 = 0x0068_C870;
 pub const R607BO_4927B0_PROLOGUE_729398: u32 = 5;
+
+/// Round 640 TEB/thread-stack scan: the dialog thread 26844 has stack
+/// 0x0018_1000..0x001A_0000.  Its word at 0x0019_FCD0 is `0x004C_2BDF`, the
+/// return address of the `call 0x4927B0` at 0x004C_2BDA (`e8 d1 fb fc ff`).
+/// After the callee prologue (push ebx/ecx/esi/edi/ebp; mov ebp,esp;
+/// sub esp,0x34) the saved EBP is 0x0019_FCBC.  The 13 dwords below are
+/// `[ebp-0x34 ..= ebp-0x04]`, i.e. the decompiler's a1..v40 locals, as read
+/// from the dialog dump.  They identify the live invocation:
+///   a1 = 0x0059_8CA6 -> "setup", a2 = 0,
+///   v29 = 1 (loop continues), v30 = 0 (inner while), i = 20 (zero loop did
+///   20 iterations), v33 = 8, v34 = 0x0071_66F6, v35 = 0 (first outer pass
+///   already ran), v36 = 0x0068_DC4C, v37 = 100, v38 = 1, v39 = 0,
+///   v40 = -1 (sub_491990 returned 0xFFFF).
+/// The dialog globals are 0x729398=5, 0x729288=0, 0x729290=0x0321D740,
+/// 0x8ADA84=1, 0x68DB30=47, 0x72939C=0x0068_C8D0; 0x7293A0 = [0x0068_C870,
+/// 0, .., 0] (the prologue zeroed 20 dwords, then the menu-stack push at
+/// sub_4925B0 stored the default menu as element 0).
+pub const R607BO_4927B0_DIALOG_THREAD: u32 = 26844;
+pub const R607BO_4927B0_DIALOG_RET_SLOT: u32 = 0x0019_FCD0;
+pub const R607BO_4927B0_DIALOG_RET_ADDR: u32 = 0x004C_2BDF;
+pub const R607BO_4927B0_DIALOG_CALL_SITE: u32 = 0x004C_2BDA;
+pub const R607BO_4927B0_DIALOG_CALL_BYTES: [u8; 5] = [0xE8, 0xD1, 0xFB, 0xFC, 0xFF];
+pub const R607BO_4927B0_DIALOG_EBP: u32 = 0x0019_FCBC;
+pub const R607BO_4927B0_DIALOG_LOCALS: [u32; 13] = [
+    0x0059_8CA6, // a1 -> "setup"
+    0x0000_0000, // a2
+    0x0000_0001, // v29
+    0x0000_0000, // v30
+    0x0000_0014, // i (20)
+    0x0000_0008, // v33
+    0x0071_66F6, // v34
+    0x0000_0000, // v35 (first outer pass consumed)
+    0x0068_DC4C, // v36
+    0x0000_0064, // v37 (100)
+    0x0000_0001, // v38
+    0x0000_0000, // v39
+    0xFFFF_FFFF, // v40
+];
+/// Saved registers at EBP: [EBP]=old EBP, then EDI, ESI, ECX, EBX.
+pub const R607BO_4927B0_DIALOG_SAVED_REGS: [u32; 5] =
+    [0x0019_FD4C, 0x0019_FD10, 0x005B_9D10, 0x0019_FD9C, 0];
+/// Dialog prologue-finished menu-stack array: index 0 holds the default menu.
+pub const R607BO_4927B0_DIALOG_7293A0: [u32; 20] = [
+    0x0068_C870,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+];
 
 pub fn r607bo_4927b0_menu_ptr(a2: u32) -> u32 {
     if a2 == 0 {
@@ -841,5 +905,46 @@ mod tests {
         assert_eq!(R607BO_4927B0_72939C[5], 0x0068_C8D0);
         assert_eq!(r607bo_4927b0_menu_ptr(0), R607BO_4927B0_DEFAULT_MENU);
         assert_eq!(r607bo_4927b0_menu_ptr(0x1234), 0x1234);
+    }
+
+    #[test]
+    fn r640_r6_4927b0_dialog_live_stack_frame_closes_loop_state() {
+        // Return address 0x004C2BDF belongs to the documented call at 0x4C2BDA.
+        assert_eq!(R607BO_4927B0_DIALOG_CALL_BYTES[0], 0xE8);
+        let rel = i32::from_le_bytes([
+            R607BO_4927B0_DIALOG_CALL_BYTES[1],
+            R607BO_4927B0_DIALOG_CALL_BYTES[2],
+            R607BO_4927B0_DIALOG_CALL_BYTES[3],
+            R607BO_4927B0_DIALOG_CALL_BYTES[4],
+        ]);
+        assert_eq!(
+            (R607BO_4927B0_DIALOG_CALL_SITE as i32 + 5).wrapping_add(rel) as u32,
+            0x0049_27B0
+        );
+        assert_eq!(
+            R607BO_4927B0_DIALOG_CALL_SITE + 5,
+            R607BO_4927B0_DIALOG_RET_ADDR
+        );
+        // EBP - 0x34 is the base of the 13 observed locals, ending at EBP-4.
+        assert_eq!(
+            R607BO_4927B0_DIALOG_EBP - 0x34 + 4 * 12,
+            R607BO_4927B0_DIALOG_EBP - 4
+        );
+        let l = R607BO_4927B0_DIALOG_LOCALS;
+        assert_eq!(l[0], 0x0059_8CA6); // "setup\0" in the dump
+        assert_eq!(l[1], 0);
+        assert_eq!((l[2], l[3]), (1, 0)); // v29/v30: inside inner while
+        assert_eq!(l[4], 20); // zero loop finished i=20
+        assert_eq!((l[5], l[6], l[7]), (8, 0x0071_66F6, 0)); // v33/v34/v35
+        assert_eq!((l[8], l[9], l[10]), (0x0068_DC4C, 100, 1));
+        assert_eq!((l[11], l[12]), (0, 0xFFFF_FFFF));
+        // The menu stack array was zeroed by the prologue and then pushed.
+        assert_eq!(R607BO_4927B0_DIALOG_7293A0[0], R607BO_4927B0_DEFAULT_MENU);
+        for &x in &R607BO_4927B0_DIALOG_7293A0[1..] {
+            assert_eq!(x, 0);
+        }
+        // Saved EBP points higher in the same thread stack.
+        assert!(R607BO_4927B0_DIALOG_SAVED_REGS[0] > R607BO_4927B0_DIALOG_EBP);
+        assert_eq!(R607BO_4927B0_DIALOG_THREAD, 26844);
     }
 }

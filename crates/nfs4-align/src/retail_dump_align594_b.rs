@@ -28,9 +28,10 @@
 //!   Scanning those dumped records reproduces the match/EOF results.
 //! * `sub_56DF30` partial: the dump has no non-empty list header to observe
 //!   (dword_9EC358 = dword_9EC374 = 0); pure semantics are unit-tested.
-//! * `sub_42E0F0` partial: the gate is closed (dword_729284 = 1) in six of the
-//!   seven dumps; the dialog snapshot has 729284 == 0 (gate open, scale 97)
-//!   but no call arguments/return value for this function were captured.
+//! * `sub_42E0F0` verified (Round 640): the gate is closed (729284 = 1) in
+//!   six dumps; in the dialog snapshot 729284 == 0 opens it.  A dump-code
+//!   oracle with EAX=20, EDX=127 observed the 54B2D0 call, the 20-byte
+//!   packet (pack lo=37,hi=64 from scale 97) and 5CF090 16 -> 17.
 //! * `sub_413330` partial (Round 638 correction): pan / modulo constants and
 //!   the next PRNG draw from the dumped sub_5474D8 state are computed.  The
 //!   old note "sub_525210 early-outs when dword_87EE80 == 0" is wrong: with
@@ -313,15 +314,34 @@ pub const R594_7C3D00: i32 = 100;
 pub const R594_FIVE_5CF090: [u32; 5] = [43, 41, 41, 42, 41];
 /// Round 638 re-read all seven dumps (dialog + pause added).  The dialog
 /// snapshot is the only one with dword_729284 == 0 -> its gate is OPEN while
-/// dword_5AEBF4 == 1.  It still has no captured call arguments or return
-/// value for sub_42E0F0, so the active branch below is an arithmetic model,
-/// not an observed call.
+/// dword_5AEBF4 == 1.  Round 640 then ran the dump-code oracle with
+/// EAX=20/EDX=127 and captured the active 54B2D0 call, the 20-byte packet
+/// and the 5CF090 increment (see R640_R6_42E0F0_* below).
 pub const R594_SEVEN_729284: [u32; 7] = [1, 1, 1, 1, 1, 0, 1];
 pub const R594_SEVEN_5AEBF4: [u32; 7] = [1; 7];
 pub const R594_SEVEN_7C3D00: [i32; 7] = [100, 100, 100, 100, 100, 97, 97];
 pub const R594_SEVEN_5CF090: [u32; 7] = [43, 41, 41, 42, 41, 16, 40];
 pub const R594_SEVEN_5CF098_0: [u32; 7] = [0; 7];
 pub const R594_5CF098_0: i32 = 0;
+
+/// Round 640 dump-code oracle (`build/recon/round640/r6/oracle_r6.py`): the
+/// 119-byte body executed from each dump's own code bytes with
+/// EAX=20, EDX=127, ECX=0.  Six dumps: gate closed -> returns 20, no calls,
+/// dword_5CF090 unchanged.  Dialog: gate open -> one call to sub_54B2D0 with
+/// EAX pointing at the 20-byte stack packet below; dword_5CF090 16 -> 17.
+/// The sub_54B2D0 hook returned 0x12345678 and the function returned it.
+pub const R640_R6_42E0F0_ORACLE_EAX: u32 = 20;
+pub const R640_R6_42E0F0_ORACLE_EDX: u32 = 127;
+pub const R640_R6_42E0F0_CLOSED_RET: u32 = 20;
+pub const R640_R6_42E0F0_DIALOG_54B2D0_RET: u32 = 0x1234_5678;
+pub const R640_R6_42E0F0_DIALOG_5CF090_BEFORE: u32 = 16;
+pub const R640_R6_42E0F0_DIALOG_5CF090_AFTER: u32 = 17;
+/// [ebp-0x20 ..= ebp-0x0c] as observed just before the sub_54B2D0 call:
+/// dword0 = a1 (20); dword1 = 0x407F3C00 (byte4=LOBYTE(5CF098[0])=0, +5=60,
+/// +6=127, +7=64); dword2 = 0x017F4025 (pack lo=37 at byte8, hi=64 at
+/// byte9, 127 at byte10, 1 at byte11); dword3 = 0x1000; dword4 = 0.
+pub const R640_R6_42E0F0_DIALOG_PACKET: [u32; 5] = [20, 0x407F_3C00, 0x017F_4025, 0x0000_1000, 0];
+pub const R640_R6_42E0F0_PACKET_DWORDS: usize = 5;
 
 pub fn r594_42e0f0_gate(d729284: u32, d5aebf4: u32) -> bool {
     d729284 == 0 && d5aebf4 != 0
@@ -952,9 +972,55 @@ mod tests {
             R594_SEVEN_5AEBF4[0]
         ));
         assert!(r594_42e0f0_gate(R594_SEVEN_729284[5], R594_SEVEN_5AEBF4[5]));
-        // Arithmetic with the dialog scale 97; NOT an observed call.
+        // Arithmetic with the dialog scale 97; Round 640's oracle below
+        // confirms this exact (37,64) pair in the observed packet.
         assert_eq!(r594_42e0f0_pack(0, R594_SEVEN_7C3D00[5]), (0, 64));
         assert_eq!(r594_42e0f0_pack(127, R594_SEVEN_7C3D00[5]), (37, 64));
+    }
+
+    #[test]
+    fn r640_r6_42e0f0_dialog_open_gate_oracle_matches_packet() {
+        // Dialog is dump index 5: 729284==0, 5AEBF4==1, scale 97.
+        assert_eq!(R594_SEVEN_729284[5], 0);
+        assert_eq!(R594_SEVEN_5AEBF4[5], 1);
+        assert_eq!(R594_SEVEN_7C3D00[5], 97);
+        assert!(r594_42e0f0_gate(R594_SEVEN_729284[5], R594_SEVEN_5AEBF4[5]));
+        // 6/7 closed: oracle returned its EAX argument, no call, no counter move.
+        for i in [0usize, 1, 2, 3, 4, 6] {
+            assert!(!r594_42e0f0_gate(
+                R594_SEVEN_729284[i],
+                R594_SEVEN_5AEBF4[i]
+            ));
+            assert_eq!(r594_42e0f0(false, 127, R594_SEVEN_7C3D00[i]), None);
+        }
+        assert_eq!(R640_R6_42E0F0_CLOSED_RET, 20);
+        assert_eq!(R640_R6_42E0F0_ORACLE_EAX, 20);
+        assert_eq!(R640_R6_42E0F0_ORACLE_EDX, 127);
+        // Dialog oracle: counter 16 -> 17, one sub_54B2D0 call returning its
+        // stub value, and the 20-byte packet carries the (37,64) pack.
+        assert_eq!(R594_SEVEN_5CF090[5], R640_R6_42E0F0_DIALOG_5CF090_BEFORE);
+        assert_eq!(
+            R640_R6_42E0F0_DIALOG_5CF090_BEFORE + 1,
+            R640_R6_42E0F0_DIALOG_5CF090_AFTER
+        );
+        assert_eq!(R594_SEVEN_5CF098_0[5], 0);
+        let p = R640_R6_42E0F0_DIALOG_PACKET;
+        assert_eq!(p.len(), R640_R6_42E0F0_PACKET_DWORDS);
+        assert_eq!(p[0], 20);
+        assert_eq!(p[1], 0x407F_3C00);
+        assert_eq!(p[1] & 0xFF, R594_SEVEN_5CF098_0[5]); // LOBYTE(5CF098[0])
+        assert_eq!((p[2] & 0xFF) as u8, 37);
+        assert_eq!(((p[2] >> 8) & 0xFF) as u8, 64);
+        assert_eq!((p[2] >> 12) & 0xF, 1);
+        assert_eq!(r594_42e0f0_pack(127, 97), (37, 64));
+        assert_eq!(
+            r594_42e0f0(true, 127, 97),
+            Some((37, 64)),
+            "dialog oracle packet lo/hi"
+        );
+        assert_eq!(p[3], 0x1000);
+        assert_eq!(p[4], 0);
+        assert_eq!(R640_R6_42E0F0_DIALOG_54B2D0_RET, 0x1234_5678);
     }
 
     #[test]

@@ -13,10 +13,10 @@
 //! |---|---|---|
 //! | `sub_4FB9C0` | verified | 7/7 `5BD250=0`, `5C5790=400` (post-init runtime value; the reset immediate is `0xC80=3200`), all 22+8+8 words of `8264C0/8264EC/8264FC` zero, adjacent `82650C=1`, `826510=0`, `826514=0`, `82651C=0`, `5C3998=0`; all eight `0x70`-byte panels equal `sub_4FB840`'s vtable row (`+0x18=4FB960`, `+0x1c=4FB8E0`, `+0x24=4FB880`) |
 //! | `sub_4E9740` | partial | 7/7 the `sub_53E220` call site holds `EAX=FFECECFF`, `EDX=FF00002C`, `dword_5C37E8=360`, `flt_5A994D=-60.0`, `dbl_5A9951=0.9`, `flt_5A9959=65536`; the live output slots (`675FF4`, `5C37EC`) are all zero/off, so the blend body is not observed |
-//! | `sub_520E40` | partial | 7/7 constants `flt_59ECF5=-2.0`, `dbl_59ECF9=0.5`; limits `853A98=[3840x5,640,3840]`; `898B24=898B2C=0`, `5C3998=0`; live round trip goes through stack locals only |
+//! | `sub_520E40` | verified | 7/7 constants `flt_59ECF5=-2.0`, `dbl_59ECF9=0.5`; limits `853A98=[3840x5,640,3840]`; `898B24=898B2C=0`, `5C3998=0`; Round 640 dump-code oracle: 7 dumps x 2 dump-state result pointers return unchanged with no write/no callee |
 //! | `sub_547270` | verified | 6/7 dumps `7C8AAC=0.77`, `7C8AB0=0.15` -> matrix + `-0.15` turn gives sun bits `BF15495A/3F4F1BBD/3D96DFA9` at `5BA2FC` (x bits equal, y 1 ulp, z 16 ulp) |
 //! | `sub_567900` | verified | 7/7 table `5C6240=64`, `5C6244` non-null, only slot 0 active (`dword0=0x0401` lock index 4, `fd` 0xDC4..0xE68, map handles `-1/-1`), `A112B0[4]` non-null critical section |
-//! | `sub_4E52A0` | partial | 7/7 `824444=0`, `8526B0=0`; three live list objects at `8AF1B0/8AF2D0/8AF090` have `count=0`, `head=tail=0`, `default_cmp=53BE20`, non-null lock pointers, so only the null/empty early exits are observed |
+//! | `sub_4E52A0` | verified | 7/7 `824444=0`, `8526B0=0`; three live list objects at `8AF1B0/8AF2D0/8AF090` have `count=0`, `head=tail=0`, `default_cmp=53BE20`, non-null lock pointers; Round 640 dump-code oracle: 7 dumps x (2 null + 3 queue) probes -> EAX 0, queue path Enter(lock), 4E5880, Leave(lock) only |
 //! | `sub_52FB30` | verified | 7/7 `5C3998=0`, `59F8E2=65536`, `5AA248=1/65536`; object `[89A33C]+196/+200` = `40900000` (five race dumps), `402CCCC0` (pause) and `0/0` (dialog, object null); exactly `round(flt_898B28*65536)*flt_5AA248` |
 //! | `sub_5799D0` | verified | 7/7 ASF token streams in the dump parse into the live 16-byte audio table `9E6DC0`: pairfinal stream `634EC02` (37 B) -> row 5 `22050/16/1/0/2/21856`; dialog stream `6871790` (23 B) -> row 2 `44100/16/1/0/0/9562`; matched streams per dump = 11/13/11/11/11/4/13 |
 //!
@@ -258,6 +258,12 @@ pub const R598_520E40_DUMP_7CB06C_BITS: [u32; 7] = [
     0x4090_0000,
 ];
 pub const R598_520E40_DUMP_5C3998: u32 = 0;
+
+/// Round 640 dump-code oracle: the two global VAs are passed as EAX=result.
+/// Both point at 0 dwords in 7/7 dumps, so the `*result == 0` early return
+/// (no global write, no callee) is observed for both probes in all dumps.
+pub const R640_R6_520E40_PROBES: [u32; 2] = [0x0089_8B24, 0x0089_8B2C];
+pub const R640_R6_520E40_ORACLE_DUMPS: usize = 7;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum R598Sub520e40Plan {
@@ -517,6 +523,20 @@ pub fn r598_sub_567900(
 
 pub const R598_4E52A0_DEFAULT_CMP: u32 = 0x0053_BE20;
 pub const R598_4E52A0_LIVE_GLOBALS: [u32; 3] = [0x008A_F1B0, 0x008A_F2D0, 0x008A_F090];
+/// Round 640 dump-code oracle: the two global dwords are passed as EAX=a1 to
+/// sub_4E52A0; both are 0 in 7/7 dumps, so the body returns 0 with no call.
+pub const R640_R6_4E52A0_NULL_GLOBALS: [u32; 2] = [0x0082_4444, 0x0085_26B0];
+pub const R640_R6_4E52A0_ORACLE_DUMPS: usize = 7;
+/// The three live queue globals are pointer-to-pointer inputs: EAX=a1 is
+/// the global VA and `*a1` is the 16-dword heap queue (pairfinal:
+/// 0x8AF1B0 -> 0x091F_B148, 0x8AF2D0 -> 0x091F_B108, 0x8AF090 -> 0x091F_B188).
+/// 7/7 oracle runs with EAX = each global: EAX=0; 4E5880(a1=queue, a2=0,
+/// a3=0) once; EnterCriticalSection(lock) once; LeaveCriticalSection(lock)
+/// once; 0 unlink / 0 close calls.
+pub const R640_R6_4E52A0_QUEUE_PROBES: [u32; 3] = [0x008A_F1B0, 0x008A_F2D0, 0x008A_F090];
+/// pairfinal heap queue addresses stored in those three globals.
+pub const R640_R6_4E52A0_PAIRFINAL_OBJECTS: [u32; 3] = [0x091F_B148, 0x091F_B108, 0x091F_B188];
+pub const R640_R6_4E52A0_QUEUE_EVENTS: [&str; 3] = ["enter", "leave", "return0"];
 
 /// Pairfinal dumps of the three 64-byte list objects reached from
 /// `8AF1B0/8AF2D0/8AF090` (16 dwords each).  All three are empty:
@@ -1105,6 +1125,68 @@ mod tests {
                 clamped: false
             }
         );
+    }
+
+    #[test]
+    fn r640_r6_4e52a0_and_520e40_dump_code_oracle_match_observed_state() {
+        // 4E52A0: 2 null globals x 7 dumps = 14 early returns, no calls.
+        assert_eq!(R640_R6_4E52A0_NULL_GLOBALS, [0x0082_4444, 0x0085_26B0]);
+        assert_eq!(R640_R6_4E52A0_ORACLE_DUMPS, 7);
+        for _ in &R640_R6_4E52A0_NULL_GLOBALS {
+            let (ret, events) = r598_sub_4e52a0(false, None, None);
+            assert_eq!(ret, 0);
+            assert_eq!(events, vec![R598ListEvent::Return(0)]);
+        }
+        // 3 live queue objects x 7 dumps: Enter(lock) -> 4E5880 -> Leave(lock).
+        assert_eq!(
+            R640_R6_4E52A0_QUEUE_PROBES, R598_4E52A0_LIVE_GLOBALS,
+            "oracle probed the same three dumped queue objects"
+        );
+        assert_eq!(R640_R6_4E52A0_QUEUE_EVENTS, ["enter", "leave", "return0"]);
+        assert_eq!(
+            R640_R6_4E52A0_PAIRFINAL_OBJECTS,
+            [0x091F_B148, 0x091F_B108, 0x091F_B188]
+        );
+        for (q, words) in R598_4E52A0_PAIRFINAL_QUEUES.iter().enumerate() {
+            let header = R598ListHeader::from_dump_dwords(words);
+            assert_eq!(header.count, 0, "queue {q}");
+            let (ret, events) = r598_sub_4e52a0(true, Some(header), None);
+            assert_eq!(ret, 0);
+            assert_eq!(
+                events,
+                vec![
+                    R598ListEvent::EnterCriticalSection(header.lock_ptr),
+                    R598ListEvent::LeaveCriticalSection(header.lock_ptr),
+                    R598ListEvent::Return(0),
+                ],
+                "queue {q} oracle event order"
+            );
+        }
+
+        // 520E40: both zero-byte globals are inactive probes in all 7 dumps.
+        assert_eq!(R640_R6_520E40_PROBES, [0x0089_8B24, 0x0089_8B2C]);
+        assert_eq!(R640_R6_520E40_ORACLE_DUMPS, 7);
+        assert_eq!(R598_520E40_DUMP_898B24, [0; 7]);
+        assert_eq!(R598_520E40_DUMP_898B2C, [0; 7]);
+        for _ in 0..R640_R6_520E40_ORACLE_DUMPS {
+            for &probe in &R640_R6_520E40_PROBES {
+                // Oracle: EAX returns the same probe pointer, 5C09A0 is not
+                // written, no callee executes.
+                assert_ne!(probe, 0);
+                assert_eq!(
+                    r598_sub_520e40_plan(false, 1, 3740, 0, 100.0, 3840),
+                    R598Sub520e40Plan::Inactive
+                );
+                assert_eq!(
+                    r598_sub_520e40_plan(false, 2, 0, 99, 0.0, 640),
+                    R598Sub520e40Plan::Inactive
+                );
+            }
+        }
+        // The oracle's pre-state 5C09A0 words are the dumped ones.
+        assert_eq!(R598_520E40_DUMP_5C09A0[5], 0xFFFF_FFFF);
+        assert_eq!(R598_520E40_DUMP_5C09A0[6], 0xFFFF_E440);
+        assert_eq!(R598_520E40_DUMP_5C3998, 0);
     }
 
     #[test]

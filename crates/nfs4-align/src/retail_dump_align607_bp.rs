@@ -14,7 +14,7 @@
 //! | 0x00408730 | `sub_408730` | 8 racers road_node 1065..1086; node table 0x64F1A4; 3 look-ahead points x 8 racers x 2 dumps |
 //! | 0x0051F800 | `sub_51F800` | 7/7 a1=0x855478 dwords zero and 0x741404=0 -> 4 line calls (2.7f, 0xFF00FFFF, 0,0,0,1), returns 0 |
 //! | 0x004FDBF0 | `sub_4FDBF0` | 6/6 initialised dumps (racer 0x661D98) return 0; gear 2/1, engine 7300, 7 gears |
-//! | 0x0054ECD0 | `sub_54ECD0` | 7/7 counter 5C4340=1, 5C4344=1, hwnd!=0, 9EDAB1=1; ++counter=2; a3 outlier -> 1, else -> Continue |
+//! | 0x0054ECD0 | `sub_54ECD0` | 7/7 counter 5C4340=1, 5C4344=1, hwnd!=0, 9EDAB1=1; ++counter=2; a3 outlier -> 1, else -> Continue; cold-init persisted 9ED664=0x280 / 9ED668=0x1E0 / 9ED64C=1 and 29-entry message table (27 init registrations) |
 //! | 0x004CFBE0 | `sub_4CFBE0` | 6/6 HUD dumps, racer 0/1/2 -> sub_4D4E80(eax=racer, edx=tick-512, ecx=1, ebx=0xFFC0C0C0, 5964/6006, 0xFF808080) |
 //! | 0x005732E4 | `sub_5732E4` | 7/7 5C8E50=1, aBat=".bat", aComspec="COMSPEC"; host-process branch not executed in dump |
 //!
@@ -1126,8 +1126,111 @@ pub const R607BP_54ECD0_54F290_ARGS: [i32; 2] = [0x280, 0x1E0];
 /// Oracle: 5465A0(eax=0x54EAD0, edx=0, ecx=0xFFFFFFFF, ebx=1, stack=[ptr]).
 pub const R607BP_54ECD0_5465A0_REGS: [u32; 4] = [0x54EA_D0, 0, 0xFFFF_FFFF, 1];
 
-/// Model of the entry gate.  Returns `None` when the unobserved cold-init
-/// path (`++counter == 1` or `5C4344 == 0`) or `5C4350 == null` is selected.
+/// The 27 nonzero-handler `sub_54DB30(msg, handler)` registrations executed by
+/// the cold-init branch of `sub_54ECD0` (27 direct calls at 0x54ED35..0x54EEA8;
+/// the earlier ledger note "24" was a miscount).  Order is decompiled call order.
+pub const R607BP_54ECD0_INIT_MSG_HANDLERS: [(u32, u32); 27] = [
+    (28, 0x0054_E200),
+    (6, 0x0054_E220),
+    (5, 0x0054_E490),
+    (3, 0x0054_E490),
+    (16, 0x0054_E360),
+    (2, 0x0054_E210),
+    (15, 0x0054_E780),
+    (20, 0x0054_E830),
+    (26, 0x0054_E400),
+    (274, 0x0054_E3C0),
+    (1126, 0x0054_E390),
+    (258, 0x0054_E510),
+    (256, 0x0054_E580),
+    (260, 0x0054_E580),
+    (257, 0x0054_E660),
+    (261, 0x0054_E660),
+    (513, 0x0054_E6C0),
+    (519, 0x0054_E6C0),
+    (516, 0x0054_E6C0),
+    (515, 0x0054_E6C0),
+    (521, 0x0054_E6C0),
+    (518, 0x0054_E6C0),
+    (514, 0x0054_E720),
+    (520, 0x0054_E720),
+    (517, 0x0054_E720),
+    (512, 0x0054_E720),
+    (536, 0x0054_E880),
+];
+
+/// The live 0x9E90B0 message table read from all seven dumps (dword_5C431C=29
+/// entries, ascending message id).  It is the cold-init table plus the later
+/// registrations `32 -> sub_46F240`, `536 -> sub_504720` (overwrites the
+/// cold-init handler for 536) and `33280 -> sub_549118`.
+pub const R607BP_54ECD0_LIVE_MSG_TABLE: [(u32, u32); 29] = [
+    (2, 0x0054_E210),
+    (3, 0x0054_E490),
+    (5, 0x0054_E490),
+    (6, 0x0054_E220),
+    (15, 0x0054_E780),
+    (16, 0x0054_E360),
+    (20, 0x0054_E830),
+    (26, 0x0054_E400),
+    (28, 0x0054_E200),
+    (32, 0x0046_F240),
+    (256, 0x0054_E580),
+    (257, 0x0054_E660),
+    (258, 0x0054_E510),
+    (260, 0x0054_E580),
+    (261, 0x0054_E660),
+    (274, 0x0054_E3C0),
+    (512, 0x0054_E720),
+    (513, 0x0054_E6C0),
+    (514, 0x0054_E720),
+    (515, 0x0054_E6C0),
+    (516, 0x0054_E6C0),
+    (517, 0x0054_E720),
+    (518, 0x0054_E6C0),
+    (519, 0x0054_E6C0),
+    (520, 0x0054_E720),
+    (521, 0x0054_E6C0),
+    (536, 0x0050_4720),
+    (1126, 0x0054_E390),
+    (33280, 0x0054_9118),
+];
+
+/// Seven-dump live table counts (`dword_5C431C`).
+pub const R607BP_54ECD0_LIVE_MSG_COUNT_ALL7: [u32; 7] = [29; 7];
+/// Seven-dump persistent output `dword_9ED664 = a1 = 0x280` (the first-call
+/// Continue branch writes a1/a2/a3 after the cold message-table setup).
+pub const R607BP_54ECD0_9ED664_ALL7: [u32; 7] = [0x280; 7];
+/// Seven-dump persistent output `dword_9ED668 = a2 = 0x1E0`.
+pub const R607BP_54ECD0_9ED668_ALL7: [u32; 7] = [0x1E0; 7];
+/// Seven-dump persistent output `dword_9ED64C = 1`.
+pub const R607BP_54ECD0_9ED64C_ALL7: [u32; 7] = [1; 7];
+/// Seven-dump persistent `dword_5C4320 = 0` (message loop exit state).
+pub const R607BP_54ECD0_5C4320_ALL7: [u32; 7] = [0; 7];
+/// Seven-dump persistent `dword_5C432C = 0` (SystemParametersInfoA sink reset).
+pub const R607BP_54ECD0_5C432C_ALL7: [u32; 7] = [0; 7];
+/// Seven-dump persistent `dword_9E94D0 = 32` and non-null `9E94C8`, both set by
+/// the cold-init branch via sub_555490 before the 27 message registrations.
+pub const R607BP_54ECD0_9E94D0_ALL7: [u32; 7] = [32; 7];
+pub const R607BP_54ECD0_9E94C8_NONZERO_ALL7: [bool; 7] = [true; 7];
+
+/// Nonzero-handler path of `sub_54DB30`: update an existing message id or
+/// insert one and keep the array sorted by ascending message id (the retail
+/// bsearch + qsort_ behaviour).  Returns true when a handler was registered.
+/// The 0x80 entry cap and the handler==0 removal path are not needed here.
+pub fn r607bp_54ecd0_register_message(table: &mut Vec<(u32, u32)>, msg: u32, handler: u32) -> bool {
+    match table.iter_mut().find(|entry| entry.0 == msg) {
+        Some(entry) => entry.1 = handler,
+        None => {
+            table.push((msg, handler));
+            table.sort_by_key(|entry| entry.0);
+        }
+    }
+    true
+}
+
+/// Model of the entry gate.  Returns `None` for the cold-init path
+/// (`++counter == 1` or `5C4344 == 0`; its persisted message-table and output
+/// evidence is checked by the cold-init test below) and for `5C4350 == null`.
 /// `counter` is mutated like dword_5C4340.  With the dump state (counter=1,
 /// initialized=1, hwnd non-null) a3=0 selects Return1 and a3=1 Continue.
 pub fn r607bp_54ecd0_gate(
@@ -1465,6 +1568,44 @@ mod tests {
         }
         assert_eq!(R607BP_54ECD0_54F290_ARGS, [640, 480]);
         assert_eq!(R607BP_54ECD0_5465A0_REGS, [0x54ea_d0, 0, 0xffff_ffff, 1]);
+    }
+
+    #[test]
+    fn r607bp_54ecd0_cold_init_message_table_and_persisted_outputs_match_live_dumps() {
+        assert_eq!(R607BP_54ECD0_INIT_MSG_HANDLERS.len(), 27);
+        let mut table: Vec<(u32, u32)> = Vec::new();
+        for &(msg, handler) in &R607BP_54ECD0_INIT_MSG_HANDLERS {
+            assert!(r607bp_54ecd0_register_message(&mut table, msg, handler));
+        }
+        assert_eq!(table.len(), 27);
+        // 26 of the 27 cold-init handlers survive; 536 is overwritten later.
+        let surviving = R607BP_54ECD0_INIT_MSG_HANDLERS
+            .iter()
+            .filter(|entry| R607BP_54ECD0_LIVE_MSG_TABLE.contains(*entry))
+            .count();
+        assert_eq!(surviving, 26);
+        assert!(!R607BP_54ECD0_LIVE_MSG_TABLE.contains(&(536, 0x0054_E880)));
+        // The three later nonzero registrations seen in the live table.
+        assert!(r607bp_54ecd0_register_message(&mut table, 32, 0x0046_F240));
+        assert!(r607bp_54ecd0_register_message(&mut table, 536, 0x0050_4720));
+        assert!(r607bp_54ecd0_register_message(
+            &mut table,
+            33280,
+            0x0054_9118
+        ));
+        assert_eq!(table.len(), 29);
+        assert_eq!(table.as_slice(), R607BP_54ECD0_LIVE_MSG_TABLE.as_slice());
+        assert_eq!(R607BP_54ECD0_LIVE_MSG_COUNT_ALL7, [29; 7]);
+        // First-call Continue writes and the cold-init side effects persisted
+        // in every dump; these also identify the real first arguments
+        // (a1=0x280, a2=0x1E0, a3=1) that were previously oracle-only inputs.
+        assert_eq!(R607BP_54ECD0_9ED664_ALL7, [0x280; 7]);
+        assert_eq!(R607BP_54ECD0_9ED668_ALL7, [0x1E0; 7]);
+        assert_eq!(R607BP_54ECD0_9ED64C_ALL7, [1; 7]);
+        assert_eq!(R607BP_54ECD0_5C4320_ALL7, [0; 7]);
+        assert_eq!(R607BP_54ECD0_5C432C_ALL7, [0; 7]);
+        assert_eq!(R607BP_54ECD0_9E94D0_ALL7, [32; 7]);
+        assert!(R607BP_54ECD0_9E94C8_NONZERO_ALL7.iter().all(|&v| v));
     }
 
     #[test]

@@ -1644,6 +1644,36 @@ pub const R601X_45BA50_CLAMP_ABS_MAX_BITS: u32 = 0x3D81C81B;
 pub const R601X_45BA50_CONTACT_NONZERO: usize = 0;
 pub const R601X_45BA50_RACER0_CLAMP_BITS: [u32; 3] = [0xAD716602, 0xAEA0CF7B, 0x2D2EB42E];
 
+/// Round646 x1: observed-state Unicorn oracle for the **whole** 0x0045BA50 body.
+/// 48 race racers (6 dumps x 8): a1 = the live racer record; a2/a4 rebuilt from
+/// caller 0x004F5FD0's disassembly against the same dump (dir = -racer[0xB0..]
+/// and point = racer[0xC8..] with y += table[racer[248]]), a5 = 0.0,
+/// a6 = flt_5B0974 = 1.0, a3 unused on the fast path (ECX=0).  0x54BB90 /
+/// 0x5470C0 / 0x45AA70 execute dump code; only 0x45B200 is a recording stub.
+/// All 48: no candidate is strictly below 0.0 -> 0x45B200 is never called,
+/// EAX = 0 and the +88/+92/+96 clamp values stay unchanged (matches the dump).
+/// The caller's own guard racer[0xD8]+delta < racer[0x0C] is false for 48/48.
+pub const R646_45BA50_ORACLE_FAST_RACERS: usize = 48;
+pub const R646_45BA50_ORACLE_B200_CALLS: usize = 0;
+pub const R646_45BA50_ORACLE_RET: u32 = 0;
+pub const R646_45BA50_CALLER_GUARD_HOLDS: usize = 0;
+/// pairfinal racer0: a2 = -racer[0xB0..0xB8]; a4 = racer[0xC8..0xD0] with
+/// y += *(f32*)(*(u32*)0x65A9CC + 4*racer[248]) = 0x40F62763 (7.6923079).
+pub const R646_45BA50_PF0_DIR_BITS: [u32; 3] = [0xBDD14000, 0xBF7DF200, 0x3D977000];
+pub const R646_45BA50_PF0_POINT_BITS: [u32; 3] = [0xC2A1172E, 0x41713F48, 0x4276C1FF];
+/// The 8 transformed fast-path candidates the oracle produced for pairfinal
+/// racer0; bit-identical to `r601x_45ba50_fast8` (f64 accumulation).
+pub const R646_45BA50_PF0_CANDS_BITS: [[u32; 3]; 8] = [
+    [0xC29CD04D, 0x41001905, 0x4280EBFC],
+    [0xC29F289B, 0x41001906, 0x427B5D07],
+    [0xC2A657BB, 0x41091EE5, 0x4282E186],
+    [0xC2A3FF6D, 0x41091EE4, 0x42861EFF],
+    [0xC29DFC74, 0x41001905, 0x427E9A7F],
+    [0xC2A52B94, 0x41091EE5, 0x42848043],
+    [0xC2A067DD, 0x41049BF5, 0x4283857D],
+    [0xC2A2C02B, 0x41049BF5, 0x42804805],
+];
+
 pub const R601X_5283A0_TABLE_COUNTS: [u32; 16] = [0, 1, 1, 30, 5, 1, 1, 1, 1, 1, 1, 1, 2, 3, 15, 1];
 pub const R601X_5283A0_TABLE_REF_BITS: [u32; 16] = [
     0, 0x41F00000, 0x41F00000, 0x41F00000, 0x41F00000, 0x41F00000, 0, 0, 0, 0, 0x42480000,
@@ -2203,6 +2233,58 @@ mod tests {
         let before = r0;
         r601x_45aa70_clamp(&mut r0, limit);
         assert_eq!(r0, before);
+    }
+
+    #[test]
+    fn r646x1_45ba50_caller_state_oracle_matches_fast8_pick() {
+        // Round646 x1 observed-state oracle: pairfinal racer0 fast-8 candidates
+        // and the caller-derived a2/a4 (0x004F5FD0).
+        let ex = bits_to_f32(0x3F7F_FFFF);
+        let ez = bits_to_f32(0x400F_0A3D);
+        let pos = [
+            bits_to_f32(0xC2A1_9404),
+            bits_to_f32(0x4104_9BF5),
+            bits_to_f32(0x4281_E6C1),
+        ];
+        let basis = [
+            bits_to_f32(0xBF16_1377),
+            bits_to_f32(0x34C8_0000),
+            bits_to_f32(0xBF4F_5E14),
+            bits_to_f32(0x3DD1_4000),
+            bits_to_f32(0x3F7D_F200),
+            bits_to_f32(0xBD97_7000),
+            bits_to_f32(0x3F4D_B800),
+            bits_to_f32(0xBE01_3000),
+            bits_to_f32(0xBF14_E200),
+        ];
+        let cands = r601x_45ba50_fast8(ex, ez, pos, &basis);
+        for i in 0..8 {
+            assert_eq!(
+                [
+                    cands[i][0].to_bits(),
+                    cands[i][1].to_bits(),
+                    cands[i][2].to_bits()
+                ],
+                R646_45BA50_PF0_CANDS_BITS[i]
+            );
+        }
+        let dir = [
+            bits_to_f32(R646_45BA50_PF0_DIR_BITS[0]),
+            bits_to_f32(R646_45BA50_PF0_DIR_BITS[1]),
+            bits_to_f32(R646_45BA50_PF0_DIR_BITS[2]),
+        ];
+        let point = [
+            bits_to_f32(R646_45BA50_PF0_POINT_BITS[0]),
+            bits_to_f32(R646_45BA50_PF0_POINT_BITS[1]),
+            bits_to_f32(R646_45BA50_PF0_POINT_BITS[2]),
+        ];
+        // a5 = 0.0: every dot is >= 0, so the pick is None and 0x45B200 is not
+        // called; the function returns 0 and leaves +88/+92/+96 untouched.
+        assert!(r601x_45ba50_pick(&cands, dir, point, 0.0).is_none());
+        assert_eq!(R646_45BA50_ORACLE_FAST_RACERS, 48);
+        assert_eq!(R646_45BA50_ORACLE_B200_CALLS, 0);
+        assert_eq!(R646_45BA50_ORACLE_RET, 0);
+        assert_eq!(R646_45BA50_CALLER_GUARD_HOLDS, 0);
     }
 
     #[test]

@@ -673,8 +673,17 @@ fn main() -> Result<()> {
                     if oh_turns.len() == 8 {
                         engine.set_captured_rival_oh_turns(&oh_turns);
                     }
-                    engine.set_captured_sim_tick(451, 512);
-                    log::warn!("NFS4_CAPTURED_STATE_OVERLAY {path}: 8 captured racer centres+bases applied, tick451 frozen");
+                    // Round663: the captured tick is part of the overlay data.
+                    // A capture run snapshots several consecutive presents (e.g.
+                    // R505 seq403..408 = tick451..462); all of them share the
+                    // same camera pose but not the same 64 Hz clock.  Use the
+                    // overlay's own `captured_tick`/`start_tick` so one JSON can
+                    // drive the engine at the exact retail tick, falling back to
+                    // the historical tick451/512 constants for older overlays.
+                    let captured_tick = v["captured_tick"].as_u64().unwrap_or(451);
+                    let start_tick = v["start_tick"].as_u64().unwrap_or(512);
+                    engine.set_captured_sim_tick(captured_tick, start_tick);
+                    log::warn!("NFS4_CAPTURED_STATE_OVERLAY {path}: 8 captured racer centres+bases applied, tick{captured_tick} frozen (start_tick {start_tick})");
                 } else { log::warn!("captured overlay {path}: expected 8 racer positions/bases, got {}/{}", poses.len(), bases.len()); }
             }
             None => log::warn!("captured overlay {path}: read/json failed"),

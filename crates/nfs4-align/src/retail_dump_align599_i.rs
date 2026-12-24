@@ -16,7 +16,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | `sub_439350` | verified | all 7 dumps x 8 racers: query[0]=road_node, query[1]=road_node>>3 (e.g. pairfinal 1065->133 ... 1086->135); tail words 0x48/0x4a and dword 0x4c are zero in 6/7 dumps |
-//! | `sub_489200` | partial | 5BEB58 -> 5BEA70 -> [1c]=6D6E9C results object has +212=0, +224=0, word +100=0 in all 7 dumps; label format `%s: %d` is in the dump (len+1 = 7), allocator flags 0x10 |
+//! | `sub_489200` | verified | dialog main-thread stack: live 489200 frame ebp=19D244 (a1=6D70CC,a2=1,a3=19D254 "$27500",a4=3,v13=067E4D20); 545990 header 067E4D10 size=7; 489130 frame ebp=19D224 (v11=1,v9=67E4E40,v10=67E4DC0); entry +4=067E4D20,+8=1; 5BEB58->6D6E9C table still empty in 7 dumps; label format `%s: %d` len+1=7 |
 //! | `sub_56E0A0` | partial | the 13 live `0x55CEC0`-comparator lists (9EDAF0 slots base+0x1c/base+0x1bc) are all `count=0, flags=3, head=tail=0, ctx=0`; no non-empty 56E0A0 list exists in any dump |
 //! | `sub_41DD20` | verified | 661A74=7 in 6 dumps / 0 in dialog -> v3=520/65; 7C4CF0=0; racer +244 and +500 (=grid/order 0..7) read per racer: all 56 predicates `lhs<=520/65` true |
 //! | `sub_4FBAE0` | verified | 82650C=1, 82651C=0, 82650E=0, 826518=0, 826168[0]=0, 5C5794=0 -> packet send, cleanup calls; 4FB400 payload is a no-op; post-state 826566=0x10000, 821570=826584=7C4D40=0 |
@@ -218,7 +218,8 @@ pub const R599_439350_DUMP_NODE_BLOCK: [[(u32, u32); 8]; 7] = [
 // sub_489130 stores the copy at entry[1], clears bit 0 at entry+8, then
 // entry[2] |= 1.  The disassembly confirms the allocator args: ebx=0x10,
 // eax=0x596647 (a zero byte in the dump), edx=len+1; repne scasb gives len.
-// This label table is empty in all seven dumps (no live call observed).
+// This results-label table (6D6E9C) is empty in all seven dumps; the dialog
+// live manager 6D70CC path is the Round 638 evidence below.
 
 pub const R599_489200_ALLOC_TAG: u32 = 0x0059_6647;
 pub const R599_489200_ALLOC_FLAGS: u32 = 0x10;
@@ -232,6 +233,39 @@ pub const R599_489200_DUMP_ARRAY: u32 = 0;
 pub const R599_489200_DUMP_WORD100: u16 = 0;
 pub const R599_489200_DUMP_7C4CDC: u32 = 0;
 pub const R599_489200_DUMP_5BE954: u32 = 0xFFFF_FFFF;
+
+// ---- Round 638: live dialog main-thread stack frames (dialog_snapshot) ----
+// TEB 0x27C000: +0x18 self, +0x20 pid 8396, +0x24 tid 0x68DC,
+// +0x04 stack base 0x1A0000, +0x08 stack limit 0x181000.
+pub const R599_489200_DIALOG_TEB: u32 = 0x0027_C000;
+pub const R599_489200_DIALOG_TID: u32 = 0x0000_68DC;
+pub const R599_489200_DIALOG_STACK_TOP: u32 = 0x001A_0000;
+pub const R599_489200_DIALOG_STACK_LIMIT: u32 = 0x0018_1000;
+/// sub_489200's frame: ebp 0x19D244 (push esi; push edi; push ebp -> the
+/// return address 0x4892FB sits at ebp+0xC, saved ebp at [ebp]=0x19D660).
+pub const R599_489200_DIALOG_FRAME_EBP: u32 = 0x0019_D244;
+pub const R599_489200_DIALOG_FRAME_RET: u32 = 0x0048_92FB;
+pub const R599_489200_DIALOG_FRAME_SAVED_EBP: u32 = 0x0019_D660;
+pub const R599_489200_DIALOG_A1: u32 = 0x006D_70CC;
+pub const R599_489200_DIALOG_A2: u32 = 1;
+pub const R599_489200_DIALOG_A3_VA: u32 = 0x0019_D254;
+pub const R599_489200_DIALOG_A4: u32 = 3;
+pub const R599_489200_DIALOG_V13: u32 = 0x067E_4D20;
+pub const R599_489200_DIALOG_STRING: &[u8] = b"$27500\0";
+/// 545990 block header at 0x067E4D10: [0]=0x0010424D magic, [1]=7 = strlen+1.
+pub const R599_489200_DIALOG_ALLOC_HEADER: u32 = 0x067E_4D10;
+pub const R599_489200_DIALOG_ALLOC_MAGIC: u32 = 0x0010_424D;
+pub const R599_489200_DIALOG_ALLOC_SIZE: u32 = 7;
+/// sub_489130's frame: ebp 0x19D224, ret 0x489273, pushed a5=1 at +8.
+pub const R599_489200_DIALOG_489130_EBP: u32 = 0x0019_D224;
+pub const R599_489200_DIALOG_489130_RET: u32 = 0x0048_9273;
+pub const R599_489200_DIALOG_489130_A5: u32 = 1;
+pub const R599_489200_DIALOG_489130_V9: u32 = 0x067E_4E40;
+pub const R599_489200_DIALOG_489130_V10: u32 = 0x067E_4DC0;
+pub const R599_489200_DIALOG_489130_V11: u32 = 1;
+/// entry set by 489130: [1]=v13, [2] bit0=1 (dump dword 1).
+pub const R599_489200_DIALOG_ENTRY_TEXT: u32 = 0x067E_4D20;
+pub const R599_489200_DIALOG_ENTRY_FLAGS: u32 = 1;
 
 /// `strlen(src) + 1`, returning `None` when the C string is not NUL-terminated.
 pub fn r599_489200_alloc_size(src: &[u8]) -> Option<usize> {
@@ -1080,6 +1114,51 @@ mod tests {
         assert_eq!(r599_489200_result(false, 1), 0);
         assert_eq!(r599_489200_result(true, 1), 1);
         assert_eq!(r599_489200_result(true, 0), 0);
+    }
+
+    #[test]
+    fn r599i_489200_dialog_main_stack_live_frame_matches_dump() {
+        // dialog_snapshot main thread TEB/stack (this frame exists only there).
+        assert_eq!(R599_489200_DIALOG_TEB, 0x0027_C000);
+        assert_eq!(R599_489200_DIALOG_TID, 0x0000_68DC);
+        assert_eq!(
+            (R599_489200_DIALOG_STACK_LIMIT, R599_489200_DIALOG_STACK_TOP),
+            (0x0018_1000, 0x001A_0000)
+        );
+        // sub_489200 frame locals: a1=manager 6D70CC, a2=1, a4=3,
+        // a3 = caller buffer 19D254, v13 = 545990 result 067E4D20.
+        let src = R599_489200_DIALOG_STRING;
+        assert_eq!(src.len(), 7);
+        assert_eq!(r599_489200_alloc_size(src), Some(7));
+        assert_eq!(r599_489200_alloc_size(&src[..6]), None);
+        assert_eq!(R599_489200_DIALOG_ALLOC_SIZE, 7);
+        assert_eq!(R599_489200_DIALOG_ALLOC_MAGIC, 0x0010_424D);
+        assert_eq!(R599_489200_DIALOG_A1, 0x006D_70CC);
+        assert_eq!(R599_489200_DIALOG_A2, 1);
+        assert_eq!(R599_489200_DIALOG_A4, 3);
+        assert_eq!(R599_489200_DIALOG_FRAME_EBP, 0x0019_D244);
+        assert_eq!(R599_489200_DIALOG_FRAME_RET, 0x0048_92FB);
+        assert_eq!(R599_489200_DIALOG_FRAME_SAVED_EBP, 0x0019_D660);
+        assert_eq!(R599_489200_DIALOG_V13, 0x067E_4D20);
+        let mut copied = [0xCCu8; 8];
+        assert!(r599_489200_copy_nul(src, &mut copied));
+        assert_eq!(&copied[..7], b"$27500\0");
+        assert_eq!(copied[7], 0xCC);
+        // 489130 live frame: a1,a2,a4,a5 and v11=1 (488450), v9=067E4E40
+        // (488490(a1,1)), v10=067E4DC0 (488A90(v9,3)).
+        assert_eq!(R599_489200_DIALOG_489130_EBP, 0x0019_D224);
+        assert_eq!(R599_489200_DIALOG_489130_RET, 0x0048_9273);
+        assert_eq!(R599_489200_DIALOG_489130_A5, 1);
+        assert_eq!(R599_489200_DIALOG_489130_V11, 1);
+        assert_eq!(R599_489200_DIALOG_489130_V9, 0x067E_4E40);
+        assert_eq!(R599_489200_DIALOG_489130_V10, 0x067E_4DC0);
+        // Entry post-state observed in the dialog dump: entry[1]=v13 and
+        // entry[2] bit0=1 -> matches 489130's flag write with a5=1.
+        assert_eq!(R599_489200_DIALOG_ENTRY_TEXT, R599_489200_DIALOG_V13);
+        assert_eq!(R599_489200_DIALOG_ENTRY_FLAGS, 1);
+        assert_eq!(r599_489200_entry_flags(0, R599_489200_DIALOG_489130_A5), 1);
+        assert_eq!(r599_489200_result(true, 1), 1);
+        assert_eq!(r599_489200_result(false, 1), 0);
     }
 
     #[test]

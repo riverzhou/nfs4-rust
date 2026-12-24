@@ -15,14 +15,13 @@
 //! | `sub_4A4F40` | verified | racer record+0x14 car ids [10,7,6,10,15,0,10,6] resolve through `0x68A094` to +0x10 names in all 7 dumps |
 //! | `sub_522F70` | partial | software render gate `0x8287C8=1` in 7/7 dumps, 1600 buckets all zero; real 418..445-node type-3 list exists at `0x823C94`; scoring constants 0.25 / 0.333299994 / 1599.0 |
 //! | `sub_4A4E90` | verified | racer+0x1E8 indexes the 8x112-byte `0x7C4D64` records; race dumps give 0..7 and the record+0 names, dialog gives 8x index 0 |
-//! | `sub_488490` | partial | list-manager object `*0x5B2740=0x6C11B4`: count+132=0, head+212=0, sel+140=0, arr+224=0 in 7/7; dialog companion +216 is a 4-node chain, but +212 is empty |
+//! | `sub_488490` | verified | empty global manager `*0x5B2740=0x6C11B4` (7/7) plus the dialog-only live manager `0x6D70CC`: count 2, head+212 `0x67E4EE0→0x67E4E40→0`, array `[0,1]`; live 489130 frame holds v9=`0x67E4E40` |
 //! | `sub_546ED0` | verified | 67-byte code and 10 call sites with EAX=1; pairfinal racer positions (8x) minus road-node origin vectors produce exact f32 bit results listed below |
 //! | `sub_413EF0` | partial | 33-byte wrapper forces EAX=EDX=ECX=0 and EBX=arg; 7/7 `0x5AEBF4=1`, `0x5CCB94=0`, counter `0x87EE74=0`, banks `0x5CF140/1D0=-1`, track id 0 |
 //!
-//! The ledger status is `partial` for `sub_522F70`, `sub_488490` and
-//! `sub_413EF0` because all captures are in a state where the relevant path is
-//! gated off or the list/table is empty.  Missing branch behaviour is not
-//! promoted to verified.
+//! The ledger status is `partial` for `sub_522F70` and `sub_413EF0` because
+//! all captures are in a state where the relevant path is gated off.
+//! Missing branch behaviour is not promoted to verified.
 
 #![allow(dead_code)]
 
@@ -1079,6 +1078,20 @@ pub const R597_488490_DIALOG_216_CHAIN: [(u32, u32); 4] = [
     (0x686B798, 0),
 ];
 
+/// dialog-only LIVE +212 list in manager 0x6D70CC (the global 5B2740 manager
+/// 0x6C11B4 stays empty in every dump).  Read from dialog_snapshot:
+/// +0x84 count=2, +0xD4 (212)=0x67E4EE0, next at node+0 -> 0x67E4E40 -> 0,
+/// +0xE0 (224)=0x67E4D78 with the index array [0,1].  The live 489130 frame
+/// at ebp=0x19D224 stores v11=1 (488450 result) and its +0x218 local
+/// v9=0x67E4E40 (488490(a1,1) result).
+pub const R597_488490_DIALOG_MANAGER: u32 = 0x006D_70CC;
+pub const R597_488490_DIALOG_HEAD212: u32 = 0x067E_4EE0;
+pub const R597_488490_DIALOG_CHAIN212: [(u32, u32); 2] =
+    [(0x067E_4EE0, 0x067E_4E40), (0x067E_4E40, 0)];
+pub const R597_488490_DIALOG_INDEX_ARRAY: [u32; 2] = [0, 1];
+pub const R597_488490_DIALOG_489130_V11: u32 = 1;
+pub const R597_488490_DIALOG_489130_V9: u32 = 0x067E_4E40;
+
 /// Walk `index` next-pointers from `head`; returns NULL (None) on an empty list
 /// or if the chain ends first (also how negative indices behave).
 pub fn r597_488490_nth(head: u32, index: i32, links: &[(u32, u32)]) -> Option<u32> {
@@ -1468,6 +1481,33 @@ mod tests {
         assert_eq!(r597_488490_nth(0x686B888, 4, &links), None);
         assert_eq!(r597_488490_nth(0x686B888, -1, &links), None);
         assert_eq!(r597_488490_nth(0, 0, &links), None);
+    }
+
+    #[test]
+    fn r597_488490_dialog_manager_6d70cc_d4_chain_matches_dump() {
+        assert_eq!(R597_488490_DIALOG_MANAGER, 0x006D_70CC);
+        assert_eq!(R597_488490_DIALOG_HEAD212, 0x067E_4EE0);
+        assert_eq!(R597_488490_DIALOG_INDEX_ARRAY, [0, 1]);
+        let links = R597_488490_DIALOG_CHAIN212;
+        assert_eq!(
+            r597_488490_nth(R597_488490_DIALOG_HEAD212, 0, &links),
+            Some(0x067E_4EE0)
+        );
+        assert_eq!(
+            r597_488490_nth(R597_488490_DIALOG_HEAD212, 1, &links),
+            Some(0x067E_4E40)
+        );
+        assert_eq!(r597_488490_nth(R597_488490_DIALOG_HEAD212, 2, &links), None);
+        assert_eq!(
+            r597_488490_nth(R597_488490_DIALOG_HEAD212, -1, &links),
+            None
+        );
+        // What sub_489130 actually read in the dialog main-thread frame.
+        assert_eq!(R597_488490_DIALOG_489130_V11, 1);
+        assert_eq!(
+            r597_488490_nth(R597_488490_DIALOG_HEAD212, 1, &links),
+            Some(R597_488490_DIALOG_489130_V9)
+        );
     }
 
     #[test]

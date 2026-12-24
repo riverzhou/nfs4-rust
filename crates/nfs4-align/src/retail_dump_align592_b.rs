@@ -477,6 +477,31 @@ pub const R647_432FE0_GLOW_WORD32: [[u32; 16]; 6] = [[0; 16]; 6];
 pub const R647_432FE0_GLOW_WORD33: [[i32; 16]; 6] = [[0; 16]; 6];
 /// `dword_661A60` racer count per dump (pairfinal .. pause; dialog = 0).
 pub const R647_432FE0_RACER_COUNT: [u32; 7] = [8, 8, 8, 8, 8, 0, 8];
+/// Round 648 z6: the *complete* caller gate in `sub_435BD0` / `sub_436430`.
+/// For `racer + 0x6EC` the callee is only reached when
+/// `byte[racer+0x1F8] & 0x20`, `*(u32*)(racer+0x6EC)` and
+/// `*(u32*)(racer+0x764)` are all non-zero; for `racer + 0x5F4` the same with
+/// `+0x66C` as the tail.  Per dump (pairfinal..pause) this is
+/// `[racers, bit20_set, a_first!=0, a_tail!=0, b_first!=0, b_tail!=0]`.
+/// Every one of the six conditions counts is 0 in 7/7 dumps: the two real
+/// inline glow arguments are never passed to sub_432FE0 at all (in addition
+/// to their result[32]==0).
+pub const R648_432FE0_GATE_COUNTS: [[u32; 6]; 7] = [
+    [8, 0, 0, 0, 0, 0],
+    [8, 0, 0, 0, 0, 0],
+    [8, 0, 0, 0, 0, 0],
+    [8, 0, 0, 0, 0, 0],
+    [8, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0],
+    [8, 0, 0, 0, 0, 0],
+];
+/// Round 648 z6: the third caller path (`dword_681DD4[i] + 500`) is empty in
+/// all seven dumps (count=0, list pointer=0), and the 500x28 B output buffer
+/// at 0x655BA0 / 200x4 f32 input buffer at 0x659250 have 0 non-zero dwords.
+pub const R648_432FE0_681DD8: [u32; 7] = [0; 7];
+pub const R648_432FE0_681DD4: [u32; 7] = [0; 7];
+pub const R648_432FE0_OUT_655BA0_NONZERO: [u32; 7] = [0; 7];
+pub const R648_432FE0_IN_659250_NONZERO: [u32; 7] = [0; 7];
 pub const R592_DUMP_687BB4_BITS: u32 = 0x457d_4991;
 pub const R592_DUMP_687BB8_BITS: u32 = 0x4407_17ac;
 pub const R592_DUMP_687BC0: u32 = 0;
@@ -1202,5 +1227,33 @@ mod tests {
         // the non-perspective branch because result[32] is zero.
         assert_eq!(R592_DUMP_VIEW_32, 460);
         assert_eq!(R592_DUMP_VIEW_33, 0);
+    }
+
+    #[test]
+    fn r648_z6_432fe0_complete_caller_gate_and_buffers_are_dormant() {
+        // Round 648 z6 rescan (docs/data/round648_z6_rescan.json): the two
+        // callers guard on three things at once.  For every racer in the six
+        // race dumps (48 racers) byte+0x1F8 has bit 5 clear, the first dword
+        // of both inline glow structs is zero, and neither tail (+0x764 /
+        // +0x66C) is non-zero, so the callee is not reached at all.
+        for di in 0..7 {
+            let c = R648_432FE0_GATE_COUNTS[di];
+            assert_eq!(c[0], R647_432FE0_RACER_COUNT[di]);
+            assert_eq!(&c[1..], &[0, 0, 0, 0, 0]);
+            assert_eq!(R648_432FE0_681DD8[di], 0);
+            assert_eq!(R648_432FE0_681DD4[di], 0);
+            assert_eq!(R648_432FE0_OUT_655BA0_NONZERO[di], 0);
+            assert_eq!(R648_432FE0_IN_659250_NONZERO[di], 0);
+        }
+        // 48 + 0 + 48 racers over the seven dumps.
+        assert_eq!(
+            R648_432FE0_GATE_COUNTS.iter().map(|c| c[0]).sum::<u32>(),
+            48
+        );
+        // The (single) data-dword hit of 0x432FE0 in each dump is inside a
+        // 512-dword constant blob (only that one dword is in code range), not
+        // a function-pointer table: no indirect caller dispatch exists.
+        assert_eq!(R647_432FE0_GLOW_WORD32.len(), 6);
+        assert_eq!(R647_432FE0_GLOW_WORD33.len(), 6);
     }
 }

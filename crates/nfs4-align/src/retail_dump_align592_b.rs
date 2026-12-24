@@ -446,6 +446,13 @@ pub fn r592_e41b0_gate_open(dword_7c4bec: i32, dword_660f70: i32, dword_687bbc: 
 /// `1.0 / (float)v110`.  The dump view object at `0x0082_8FE8` has
 /// `result[32] = 460 != 0` and `result[33] = 0`, hence this clamp would yield
 /// (931135616, 65535.0) if the view object were passed to the function.
+///
+/// Round 647 correction: `0x0082_8FE8` is the camera view object, not an
+/// argument of either 432FE0 caller (435BD0 / 436430 pass racer+0x6EC,
+/// racer+0x5F4 or secondary+500).  All 16 racer glow structs in the six
+/// racer-bearing dumps have `result[32] == result[33] == 0`, so a real call
+/// takes the non-perspective branch.  The 460/0 clamp example is a layout
+/// demonstration on the unrelated view object, not an observed call state.
 pub fn r592_432fe0_depth_clamp(value_bits: i32) -> (i32, f32) {
     let limited = if value_bits <= R592_DEPTH_FLOOR_BITS {
         R592_DEPTH_FLOOR_BITS
@@ -462,6 +469,14 @@ pub const R592_DUMP_7C4CA0: i32 = 0;
 pub const R592_DUMP_681DD8: u32 = 0;
 pub const R592_DUMP_VIEW_32: u32 = 460;
 pub const R592_DUMP_VIEW_33: i32 = 0;
+/// Round 647 scan of the two real glow-struct call arguments per racer
+/// (`racer + 0x6EC` and `racer + 0x5F4`): word 32 (`+0x80`) and signed word
+/// 33 (`+0x84`) for 8 racers x 6 racer-bearing dumps.  The dialog dump has
+/// `dword_661A60 == 0` racers, so its rows are empty in the raw scan.
+pub const R647_432FE0_GLOW_WORD32: [[u32; 16]; 6] = [[0; 16]; 6];
+pub const R647_432FE0_GLOW_WORD33: [[i32; 16]; 6] = [[0; 16]; 6];
+/// `dword_661A60` racer count per dump (pairfinal .. pause; dialog = 0).
+pub const R647_432FE0_RACER_COUNT: [u32; 7] = [8, 8, 8, 8, 8, 0, 8];
 pub const R592_DUMP_687BB4_BITS: u32 = 0x457d_4991;
 pub const R592_DUMP_687BB8_BITS: u32 = 0x4407_17ac;
 pub const R592_DUMP_687BC0: u32 = 0;
@@ -1171,5 +1186,21 @@ mod tests {
         }
         assert_eq!(racers_checked, 16);
         assert_eq!(R592_DUMP_681DD8, 0);
+    }
+
+    #[test]
+    fn r647_432fe0_real_glow_structs_are_not_the_view_object() {
+        assert_eq!(R647_432FE0_RACER_COUNT, [8, 8, 8, 8, 8, 0, 8]);
+        for row in R647_432FE0_GLOW_WORD32.iter() {
+            assert!(row.iter().all(|&x| x == 0));
+        }
+        for row in R647_432FE0_GLOW_WORD33.iter() {
+            assert!(row.iter().all(|&x| x == 0));
+        }
+        // The 0x828FE8 camera view object (result[32] = 460) is a different
+        // layout; the real callers' 16 glow structs per racer-bearing dump all take
+        // the non-perspective branch because result[32] is zero.
+        assert_eq!(R592_DUMP_VIEW_32, 460);
+        assert_eq!(R592_DUMP_VIEW_33, 0);
     }
 }

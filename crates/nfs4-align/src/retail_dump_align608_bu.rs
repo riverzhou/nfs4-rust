@@ -11,7 +11,7 @@
 //! | 0x00533770 | sub_533770 | 623 | 7x256 ARGB1555 palette conversion; bucket 4; else-branch flag 0x10 |
 //! | 0x00481530 | sub_481530 | 613 | rect -> v27/v31/v10/v29, overflow branch, +1 mod 25 blink counter |
 //! | 0x0040D2E0 | sub_40D2E0 | 611 | 48 racer states: band choice, CHP truncation, max clamp, >>3 slew |
-//! | 0x005433D0 | sub_5433D0 | 609 | 7/7 gated: dword_8B1C18=0 (and pause dword_853B24=1) -> return 0 |
+//! | 0x005433D0 | sub_5433D0 | 609 | 7/7 verified observed-state: dword_8B1C18=0 (and pause dword_853B24=1) -> loop 0 times / return 0, no write |
 //! | 0x00534040 | sub_534040 | 593 | 7404 journal quads: clip-flag bits 1/2/4/8/16 |
 //! | 0x00408F00 | sub_408F00 | 590 | 6x64 racer/agent pairs: wrap helper + 407B10 target args |
 //! | 0x004764E0 | sub_4764E0 | 581 | a2 guard, four descriptor getters, empty/value-branch call ids |
@@ -4410,6 +4410,14 @@ mod tests_608bu {
             assert_eq!(returned, 0);
             assert_eq!(count, 0);
         }
+        // Round 639: observed-state closure.  All seven dumps have count=0
+        // (and pause has the separate 853B24=1 early return), so the body
+        // between the entry gate and `return 0` is never entered and the
+        // projection arrays stay untouched.  The count>0 path is synthetic.
+        assert_eq!(R608BU_5433D0_GATE.len(), 7);
+        assert!(R608BU_5433D0_GATE.iter().all(|&(_, count, _)| count == 0));
+        assert!(R608BU_5433D0_GATE.iter().filter(|g| g.0).count() == 1);
+        assert!(!r608bu_5433d0_skips(false, 1));
     }
 
     #[test]

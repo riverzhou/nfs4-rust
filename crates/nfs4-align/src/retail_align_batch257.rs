@@ -1050,8 +1050,10 @@ pub fn sub_464c40_row_count(first: i32, second: i32) -> i32 {
     first.wrapping_add(second)
 }
 
-/// `sub_464C40`: selected row is the parameter when non-negative, otherwise
-/// the last row of the table.
+/// `sub_464C40`: selected row for the caller shapes in the dumps
+/// (`v34 == -1` -> last valid row `total_rows - 1`; non-negative -> the
+/// parameter).  v29's compare is `== -1`, the loop's 452D30 argument uses
+/// `>= 0`; the two agree on every observed caller value.
 pub fn sub_464c40_last_row(selector: i32, total_rows: i32) -> i32 {
     if selector >= 0 {
         selector
@@ -1065,13 +1067,19 @@ pub fn sub_464c40_cursor_span(base: i32, selector: i32, total_rows: i32) -> i32 
     (base + 1).wrapping_sub(sub_464c40_last_row(selector, total_rows))
 }
 
-/// `sub_464C40`: repeated numeric labels trigger the duplicate row mapping
-/// `(current_index, previous_label)`.
-pub fn sub_464c40_repeated_labels(labels: &[i32]) -> Vec<(usize, i32)> {
+/// `sub_464C40` duplicate pass (Round663 oracle): walking the displayed rows
+/// `i = 1..n`, the column-3 labels (parsed by `sscanf("%d")`) of rows `i`
+/// and `i - 1` are compared.  When equal, the previous row's column-0 rank
+/// number (`488FF0(..., i - 1, column 0)` then `sscanf("%d")`: "1st" -> 1,
+/// "2nd" -> 2) is copied onto row `i` by `489310(rank, i)` ->
+/// `4891C0(rank + 571, ...)`.  `labels` is the displayed-order column-3
+/// label list and `ranks` the parsed column-0 ranks.
+/// Returns `(row_index, rank_value)` for each duplicate.
+pub fn sub_464c40_repeated_labels(labels: &[i32], ranks: &[i32]) -> Vec<(usize, i32)> {
     let mut out = Vec::new();
-    for i in 1..labels.len() {
+    for i in 1..labels.len().min(ranks.len()) {
         if labels[i] == labels[i - 1] {
-            out.push((i, labels[i - 1]));
+            out.push((i, ranks[i - 1]));
         }
     }
     out
@@ -1962,11 +1970,35 @@ mod tests {
         assert_eq!(sub_464c40_last_row(4, 10), 4);
         assert_eq!(sub_464c40_cursor_span(5, -1, 10), -3);
         assert_eq!(sub_464c40_cursor_span(5, 2, 10), 4);
+        // Round663 dump-code oracle: v14=2, v15=1 -> total 3; mode 1 with
+        // selector -1 uses row 2 (total-1), v29 = 6 - 2 = 4; selector 0
+        // gives v29 = 6 and selector 2 gives 4.
+        assert_eq!(sub_464c40_row_count(2, 1), 3);
+        assert_eq!(sub_464c40_last_row(-1, 3), 2);
+        assert_eq!(sub_464c40_last_row(0, 3), 0);
+        assert_eq!(sub_464c40_last_row(2, 3), 2);
+        assert_eq!(sub_464c40_cursor_span(5, -1, 3), 4);
+        assert_eq!(sub_464c40_cursor_span(5, 0, 3), 6);
+        assert_eq!(sub_464c40_cursor_span(5, 2, 3), 4);
+        // Duplicate pass: labels are the displayed-order column-3 values,
+        // ranks the column-0 "Nth" parses (1st=1, 2nd=2, ...).  Oracle:
+        // displayed 90,90,85 -> sscanf 1 -> 489310(1,1) (the previous
+        // row's rank, NOT the repeated label 90); displayed 90,85,85 ->
+        // "2nd" -> 489310(2,2).
         assert_eq!(
-            sub_464c40_repeated_labels(&[7, 7, 8, 9, 9]),
-            vec![(1, 7), (4, 9)]
+            sub_464c40_repeated_labels(&[90, 90, 85], &[1, 2, 3]),
+            vec![(1, 1)]
         );
-        assert!(sub_464c40_repeated_labels(&[1, 2, 3]).is_empty());
+        assert_eq!(
+            sub_464c40_repeated_labels(&[90, 85, 85], &[1, 2, 3]),
+            vec![(2, 2)]
+        );
+        assert!(sub_464c40_repeated_labels(&[85, 80, 76], &[1, 2, 3]).is_empty());
+        assert_eq!(
+            sub_464c40_repeated_labels(&[7, 7, 8, 9, 9], &[1, 2, 3, 4, 5]),
+            vec![(1, 1), (4, 4)]
+        );
+        assert!(sub_464c40_repeated_labels(&[1, 2, 3], &[1, 2, 3]).is_empty());
     }
 
     #[test]

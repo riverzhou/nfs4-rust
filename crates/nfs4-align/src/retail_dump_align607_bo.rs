@@ -16,7 +16,7 @@
 //! | 0x40E610 | `sub_40E610` | partial | all float constants @5CCA4C..5CCA74, 591660..591680, 7C4CF0=0, 48/48 racer byte +0x5A9 bit1=0/+0x1F8>>8=0, +0x834=0; oracle on inputlive/2 racer7 reproduces 0x5CCB44 bit-exact, 0x5CCB3C not; Round647: snapshot 0x2E0 is the 40E0A0-rotation fixed point of var20, 81C>1 predicate fixed in retail_align_upgrade54.rs, pre-call 0x43C not snapshotted |
 //! | 0x4B8160 | `sub_4B8160` | verified (Round648) | 9/8-entry jump tables 0x4B811C/0x4B8140; 7/7 0x7C4D04=2; no live object (+0x10C callback) exists in the dumps. Round648 880-case dump-code oracle sweep (wait 0..10 x pending 0..9 x cb/st/pd) is identical on 7/7 dumps and matches r607bo_4b8160_step + call trace |
 //! | 0x4927B0 | `sub_4927B0` | verified | 7/7 0x729398=5, 0x729288=0, 0x8ADA84=1, 0x68DB30=9; 0x72939C=0x68C870 in 6 dumps, 0x68C8D0 in dialog; Round 640: the dialog thread 26844 stack holds a live frame (ret 0x4C2BDF at 0x19FCD0, EBP 0x19FCBC, locals a1="setup", v29=1, v30=0, i=20, v35=0, v36=0x68DC4C, v37=100, v38=1, v40=-1) |
-//! | 0x464C40 | `sub_464C40` | partial | 7/7 1225 B body pinned; Round651: the 4651A0 row-table "stay" is the .data initial image and no record residue is in any TEB stack; Round652: full-body dump-code oracle with scratch v12 = the dump's Tiers record (4096 B FILE prefix + zero tail) runs 7/7 ret=1, 21 events (14 fseek/fread) + 25 helper calls with identical traces (dialog differs only in an unread EDX of 453090): v17=CircDef rec1 mode0/rows3/cols5, v26=0, v33=5, v19=90x6, v14=v15=0 -> main loop skipped; still partial because the real selector-3 read at index 1 short-reads and v12 is the unknown stale stack |
+//! | 0x464C40 | `sub_464C40` | verified | 7/7 1225 B body pinned; Round652: empty-table dump-code oracle (v14=v15=0, 21 events, 25 calls); Round663: full-body dump-code oracle, oracle-based (scratch selector-3 Tiers index-1 record + CircDef rec1 mode/rows/cols): 9 scenarios x 7 dumps = 63 runs, ret=1; v14=2,v15=1 -> rows 0,1,2 and v19 (mode 0 [90,0,90,1,85,2,75,3,66,4,76,5]); mode 1 v29=4, 452D30 a4=2 (total-1), 4891C0 964,574,800,964,571,964,574,800; mode 2 counts cell==0; rows_m1_skip drops i=1 (cell -1); a3!=0 last column 452D30 / v14+v15-i; duplicate pass: displayed labels 90,90,85 -> sscanf 1 -> 489310(1,1) and 90,85,85 -> 2; the live Tiers table still only has index 0 (real 451060 short-reads, v12 is stale stack) -> oracle-based, not live-entry |
 //!
 //! No reference image, perceptual metric or parameter search is involved.
 
@@ -882,6 +882,123 @@ pub const R652_464C40_CALL_ADDRS: [u32; 25] = [
 /// loop-shaped helpers (489410/489200/473580/489280/489850/489310) never run.
 pub const R652_464C40_LOOP_HELPERS: [u32; 6] =
     [0x489410, 0x489200, 0x473580, 0x489280, 0x489850, 0x489310];
+
+// ===========================================================================
+// sub_464C40 Round663: full-body dump-code oracle with scratch Tiers rows
+// ===========================================================================
+//
+// Round652 supplied v12 from the dump's own Tiers.CDB record (4096 B FILE
+// buffer + zero tail): that produced the empty-table path only (v14 = v15 =
+// 0, mode 0, zero loop iterations).  The main loop and the 489410 / 489200 /
+// 473580 / 489280 / 4891C0 / 489310 / 488FF0 / 54DA18 rendering and
+// duplicate-rank paths were never executed.
+//
+// Round663 serves the *same* dump code a scratch selector-3 Tiers record at
+// index 1 (the tables only hold index 0).  451060(&7C4B80=1, &7C4CE0=1, v12)
+// then succeeds and 476460 returns record[2] = v26 = 0.  Record layout used
+// by the dump code (disassembly 0x452DA0 / 0x452D30):
+//   dword0 = 1 (lookup key), dword1 = 1 (TierDef key), dword2 = v26 (0),
+//   row j cell k = dword 3 + 16*j + k (64-byte rows, 8 rows fit in the
+//   512-byte block v26<<9); 452DA0 accumulates score(cell) from the 16-bit
+//   table at 5B87F6 (30,25,20,16,12,8,4,0) or counts cell == 0 for mode 2;
+//   452D30 reads selected row a4, column a3 - the same grid;
+//   v14 = dword 0x1B50, v15 = dword 0x1B5C.
+// CircDef record 1 is patched only in dword1 (mode), dword3 (rows = 4) and
+// dword4 (columns - 1 = 5): row 3 starts at -1, so 4530B0 returns 3 and the
+// model's last row is 3 - 1 = 2.
+//
+// Nine scenarios x seven dumps, all through the dump's untouched body with
+// only fseek/fread replaced (helpers are the dump's own code):
+//   rows_m0 / rows_m0_nq / rows_m0_dup2  mode 0, v14=2, v15=1
+//   rows_m1                              mode 1 (4891C0 964 / 800 highlight)
+//   rows_m2                              mode 2 (cell == 0 counting)
+//   rows_m0_v23 / rows_m1_v23            edx=2, ebx=1 (465110 call shape:
+//                                        a3 != 0 last-column block)
+//   rows_m1_sel0                         edx=0, ebx=1: v29 = 6, `v34 != 0`
+//                                        false -> "%d" of v14+v15-i
+//   rows_m1_skip                         selected-row cell == -1 -> continue
+//                                        (no 489410 for i = 1)
+//
+// Numeric closure (7/7 dumps, v14=2, v15=1, total = row_count = 3):
+//   rows_m0:      v19 = [90,0, 90,1, 85,2, 75,3, 66,4, 76,5]; rows 0,1,2;
+//                 489280("%d", v19[2i]) = 90,90,85; 4891C0 = 571,572,573,572
+//   rows_m0_nq:   v19 = [76,0, 85,1, 80,2, 71,3, 80,4, 71,5]; rows 0,1,2
+//   rows_m0_dup2: v19 = [90,0, 85,1, 85,2, 90,3, 90,4, 90,5]; displayed
+//                 labels 90,85,85 -> duplicate at i=2 uses previous rank
+//                 "2nd" -> sscanf 2 -> 489310(2,2) -> 4891C0(573)
+//   rows_m1:      v29 = 4; 452D30 a4 = 2 for all 6 calls; 4891C0 =
+//                 964,574,800,964,571,964,574,800 (800 when v29-1 == v30)
+//   rows_m2:      v19 = [3,0, 1,1, 2,2, 1,3, 2,4, 2,5]
+//   rows_m1_skip: 489410 only i=0,2; 452D30 (a3,a4) = (0,2),(0,2),(1,2),(2,2),(2,2)
+//   rows_m1_sel0: v29 = 6; 452D30 a4 = 0; last-column "%d" = 3,2,1
+//   rows_m0_v23:  3 x 452D30(a4=2) + 3 x 489280 format-4 values 0,0,0
+//   rows_m1_v23:  9 x 452D30(a4=2) + format-4 3,0,3
+//
+// This is an oracle-based (scratch input) closure, not a live-entry one:
+// the seven dumps' Tiers tables still contain only index 0, so the real
+// 451060 short-reads and v12 is stale stack.  Same standard as Round652 c1
+// 4651A0.  Row status: verified (Round663).
+pub const R663_464C40_ORACLE_DUMPS: usize = 7;
+pub const R663_464C40_ORACLE_SCENARIOS: usize = 9;
+pub const R663_464C40_ORACLE_RUNS: usize = 63;
+pub const R663_464C40_V14: i32 = 2;
+pub const R663_464C40_V15: i32 = 1;
+pub const R663_464C40_TOTAL_ROWS: i32 = 3;
+pub const R663_464C40_CIRCDEF_ROWS: i32 = 4;
+pub const R663_464C40_COLS_MINUS1: i32 = 5;
+pub const R663_464C40_SCENARIO_NAMES: [&str; 9] = [
+    "rows_m0",
+    "rows_m0_nq",
+    "rows_m0_dup2",
+    "rows_m1",
+    "rows_m2",
+    "rows_m0_v23",
+    "rows_m1_v23",
+    "rows_m1_sel0",
+    "rows_m1_skip",
+];
+/// Accumulator v19 after 452DA0, mode 0 (value, column) pairs.
+pub const R663_464C40_V19_M0: [i32; 12] = [90, 0, 90, 1, 85, 2, 75, 3, 66, 4, 76, 5];
+pub const R663_464C40_V19_M0_NQ: [i32; 12] = [76, 0, 85, 1, 80, 2, 71, 3, 80, 4, 71, 5];
+pub const R663_464C40_V19_M0_DUP2: [i32; 12] = [90, 0, 85, 1, 85, 2, 90, 3, 90, 4, 90, 5];
+pub const R663_464C40_V19_M1: [i32; 12] = [62, 0, 75, 1, 66, 2, 80, 3, 80, 4, 65, 5];
+pub const R663_464C40_V19_M2: [i32; 12] = [3, 0, 1, 1, 2, 2, 1, 3, 2, 4, 2, 5];
+pub const R663_464C40_V19_M1_SEL0: [i32; 12] = [16, 0, 25, 1, 20, 2, 30, 3, 20, 4, 25, 5];
+pub const R663_464C40_V19_M1_SKIP: [i32; 12] = [75, 0, 50, 1, 50, 2, 50, 3, 50, 4, 50, 5];
+/// 452D30 (a3 = column, a4 = selected row) call sequence, mode 1.
+pub const R663_464C40_D30_M1: [(i32, i32); 6] = [(0, 2), (0, 2), (1, 2), (1, 2), (2, 2), (2, 2)];
+pub const R663_464C40_D30_M1_SEL0: [(i32, i32); 6] =
+    [(0, 0), (0, 0), (1, 0), (1, 0), (2, 0), (2, 0)];
+pub const R663_464C40_D30_M1_SKIP: [(i32, i32); 5] = [(0, 2), (0, 2), (1, 2), (2, 2), (2, 2)];
+pub const R663_464C40_D30_M0_V23: [(i32, i32); 3] = [(0, 2), (1, 2), (2, 2)];
+pub const R663_464C40_D30_M1_V23: [(i32, i32); 9] = [
+    (0, 2),
+    (0, 2),
+    (0, 2),
+    (1, 2),
+    (1, 2),
+    (1, 2),
+    (2, 2),
+    (2, 2),
+    (2, 2),
+];
+/// 4891C0 text ids (mode 1: 964 = blank rank column, v30 + 571 = "Nth",
+/// 800 = highlighted when v29 - 1 == v30; mode 0/2: 571 + row, plus the
+/// dedupe rank + 571 from 489310).
+pub const R663_464C40_C4891C0_M1: [i32; 8] = [964, 574, 800, 964, 571, 964, 574, 800];
+pub const R663_464C40_C4891C0_M1_SEL0: [i32; 6] = [964, 574, 964, 572, 964, 573];
+pub const R663_464C40_C4891C0_M0: [i32; 4] = [571, 572, 573, 572];
+pub const R663_464C40_C4891C0_M0_DUP2: [i32; 4] = [571, 572, 573, 573];
+/// sscanf("%d") outputs in the duplicate loop, in call order.
+pub const R663_464C40_SSCANF_M0: [i32; 5] = [90, 90, 1, 85, 90];
+pub const R663_464C40_SSCANF_M0_DUP2: [i32; 5] = [85, 90, 85, 85, 2];
+pub const R663_464C40_SSCANF_M0_NQ: [i32; 4] = [80, 85, 76, 80];
+pub const R663_464C40_SSCANF_M2: [i32; 4] = [2, 3, 1, 2];
+/// 488FF0 strings in the duplicate loop, in call order.
+pub const R663_464C40_LABELS_M0: [&str; 5] = ["90", "90", "1st", "85", "90"];
+pub const R663_464C40_LABELS_M0_DUP2: [&str; 5] = ["85", "90", "85", "85", "2nd"];
+pub const R663_464C40_LABELS_M0_NQ: [&str; 4] = ["80", "85", "76", "80"];
+pub const R663_464C40_LABELS_M2: [&str; 4] = ["2", "3", "1", "2"];
 
 #[cfg(test)]
 mod tests {
@@ -1776,5 +1893,410 @@ mod tests {
                 assert_eq!(all_calls.as_ref().unwrap(), &norm);
             }
         }
+    }
+
+    // ---------------------------------------------------------------------
+    // Round663: full-body dump-code oracle with a scratch Tiers index-1
+    // record and a patched CircDef record 1 (mode 0/1/2, rows 0..2, row 3
+    // sentinel).  Covers the row loop, the 489410/489200/473580/489280/
+    // 4891C0/489310 rendering branches, the a3 != 0 last-column block and
+    // the 488FF0 + sscanf duplicate-rank pass.  Oracle-based (scratch
+    // inputs), not live-entry -- see the constants' header comment.
+    // ---------------------------------------------------------------------
+    fn r663_i32s(v: &serde_json::Value) -> Vec<i32> {
+        v.as_array()
+            .expect("i32 array")
+            .iter()
+            .map(|x| x.as_i64().expect("i32") as i32)
+            .collect()
+    }
+
+    fn r663_pairs(v: &serde_json::Value) -> Vec<(i32, i32)> {
+        v.as_array()
+            .expect("pair array")
+            .iter()
+            .map(|p| (p[0].as_i64().unwrap() as i32, p[1].as_i64().unwrap() as i32))
+            .collect()
+    }
+
+    fn r663_triples(v: &serde_json::Value) -> Vec<(i32, i32, i32)> {
+        v.as_array()
+            .expect("triple array")
+            .iter()
+            .map(|p| {
+                (
+                    p[0].as_i64().unwrap() as i32,
+                    p[1].as_i64().unwrap() as i32,
+                    p[2].as_i64().unwrap() as i32,
+                )
+            })
+            .collect()
+    }
+
+    fn r663_strings(v: &serde_json::Value) -> Vec<String> {
+        v.as_array()
+            .expect("string array")
+            .iter()
+            .map(|x| x.as_str().expect("string").to_string())
+            .collect()
+    }
+
+    #[test]
+    fn r663_464c40_full_body_dump_code_oracle_rows_and_duplicate_rank() {
+        use crate::retail_align_batch257::{
+            sub_464c40_cursor_span, sub_464c40_last_row, sub_464c40_repeated_labels,
+            sub_464c40_row_count,
+        };
+
+        let probe: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round663_464c40_oracle.json"
+        ))
+        .expect("round663 oracle json");
+        let dumps = probe["dumps"].as_array().unwrap();
+        assert_eq!(dumps.len(), R663_464C40_ORACLE_DUMPS);
+        let scen = probe["scenarios"].as_object().unwrap();
+        assert_eq!(scen.len(), R663_464C40_ORACLE_SCENARIOS);
+        for n in R663_464C40_SCENARIO_NAMES {
+            assert!(scen.contains_key(n), "missing scenario {n}");
+        }
+
+        struct Expected {
+            mode: i32,
+            v34: i32,
+            v23: i32,
+            v29: i32,
+            v19: &'static [i32],
+            rows: &'static [i32],
+            d30: &'static [(i32, i32)],
+            c4891c0: &'static [i32],
+            c489310: &'static [(i32, i32)],
+            c489280: &'static [(i32, i32, i32)],
+            labels: &'static [&'static str],
+            sscanf: &'static [i32],
+        }
+
+        let expect = |name: &str| -> Expected {
+            match name {
+                "rows_m0" => Expected {
+                    mode: 0,
+                    v34: -1,
+                    v23: 0,
+                    v29: 0,
+                    v19: &R663_464C40_V19_M0,
+                    rows: &[0, 1, 2],
+                    d30: &[],
+                    c4891c0: &R663_464C40_C4891C0_M0,
+                    c489310: &[(0, 0), (1, 1), (2, 2), (1, 1)],
+                    c489280: &[(0, 3, 90), (1, 3, 90), (2, 3, 85)],
+                    labels: &R663_464C40_LABELS_M0,
+                    sscanf: &R663_464C40_SSCANF_M0,
+                },
+                "rows_m0_nq" => Expected {
+                    mode: 0,
+                    v34: -1,
+                    v23: 0,
+                    v29: 0,
+                    v19: &R663_464C40_V19_M0_NQ,
+                    rows: &[0, 1, 2],
+                    d30: &[],
+                    c4891c0: &[571, 572, 573],
+                    c489310: &[(0, 0), (1, 1), (2, 2)],
+                    c489280: &[(0, 3, 76), (1, 3, 85), (2, 3, 80)],
+                    labels: &R663_464C40_LABELS_M0_NQ,
+                    sscanf: &R663_464C40_SSCANF_M0_NQ,
+                },
+                "rows_m0_dup2" => Expected {
+                    mode: 0,
+                    v34: -1,
+                    v23: 0,
+                    v29: 0,
+                    v19: &R663_464C40_V19_M0_DUP2,
+                    rows: &[0, 1, 2],
+                    d30: &[],
+                    c4891c0: &R663_464C40_C4891C0_M0_DUP2,
+                    c489310: &[(0, 0), (1, 1), (2, 2), (2, 2)],
+                    c489280: &[(0, 3, 90), (1, 3, 85), (2, 3, 85)],
+                    labels: &R663_464C40_LABELS_M0_DUP2,
+                    sscanf: &R663_464C40_SSCANF_M0_DUP2,
+                },
+                "rows_m1" => Expected {
+                    mode: 1,
+                    v34: -1,
+                    v23: 0,
+                    v29: 4,
+                    v19: &R663_464C40_V19_M1,
+                    rows: &[0, 1, 2],
+                    d30: &R663_464C40_D30_M1,
+                    c4891c0: &R663_464C40_C4891C0_M1,
+                    c489310: &[(0, 3), (1, 0), (2, 3)],
+                    c489280: &[],
+                    labels: &[],
+                    sscanf: &[],
+                },
+                "rows_m2" => Expected {
+                    mode: 2,
+                    v34: -1,
+                    v23: 0,
+                    v29: 0,
+                    v19: &R663_464C40_V19_M2,
+                    rows: &[0, 1, 2],
+                    d30: &[],
+                    c4891c0: &[571, 572, 573],
+                    c489310: &[(0, 0), (1, 1), (2, 2)],
+                    c489280: &[(0, 3, 3), (1, 3, 1), (2, 3, 2)],
+                    labels: &R663_464C40_LABELS_M2,
+                    sscanf: &R663_464C40_SSCANF_M2,
+                },
+                "rows_m0_v23" => Expected {
+                    mode: 0,
+                    v34: 2,
+                    v23: 1,
+                    v29: 0,
+                    v19: &R663_464C40_V19_M0_NQ,
+                    rows: &[0, 1, 2],
+                    d30: &R663_464C40_D30_M0_V23,
+                    c4891c0: &[571, 572, 573],
+                    c489310: &[(0, 0), (1, 1), (2, 2)],
+                    c489280: &[
+                        (0, 3, 76),
+                        (0, 4, 0),
+                        (1, 3, 85),
+                        (1, 4, 0),
+                        (2, 3, 80),
+                        (2, 4, 0),
+                    ],
+                    labels: &R663_464C40_LABELS_M0_NQ,
+                    sscanf: &R663_464C40_SSCANF_M0_NQ,
+                },
+                "rows_m1_v23" => Expected {
+                    mode: 1,
+                    v34: 2,
+                    v23: 1,
+                    v29: 4,
+                    v19: &R663_464C40_V19_M1,
+                    rows: &[0, 1, 2],
+                    d30: &R663_464C40_D30_M1_V23,
+                    c4891c0: &R663_464C40_C4891C0_M1,
+                    c489310: &[(0, 3), (1, 0), (2, 3)],
+                    c489280: &[(0, 4, 3), (1, 4, 0), (2, 4, 3)],
+                    labels: &[],
+                    sscanf: &[],
+                },
+                "rows_m1_sel0" => Expected {
+                    mode: 1,
+                    v34: 0,
+                    v23: 1,
+                    v29: 6,
+                    v19: &R663_464C40_V19_M1_SEL0,
+                    rows: &[0, 1, 2],
+                    d30: &R663_464C40_D30_M1_SEL0,
+                    c4891c0: &R663_464C40_C4891C0_M1_SEL0,
+                    c489310: &[(0, 3), (1, 1), (2, 2)],
+                    c489280: &[(0, 4, 3), (1, 4, 2), (2, 4, 1)],
+                    labels: &[],
+                    sscanf: &[],
+                },
+                "rows_m1_skip" => Expected {
+                    mode: 1,
+                    v34: -1,
+                    v23: 0,
+                    v29: 4,
+                    v19: &R663_464C40_V19_M1_SKIP,
+                    rows: &[0, 2],
+                    d30: &R663_464C40_D30_M1_SKIP,
+                    c4891c0: &[964, 572, 964, 572],
+                    c489310: &[(0, 1), (1, 1)],
+                    c489280: &[],
+                    labels: &[],
+                    sscanf: &[],
+                },
+                _ => panic!("unknown scenario {name}"),
+            }
+        };
+
+        let total = sub_464c40_row_count(R663_464C40_V14, R663_464C40_V15);
+        assert_eq!(total, R663_464C40_TOTAL_ROWS);
+        let mut runs = 0usize;
+        for (sname, sv) in scen {
+            let ex = expect(sname);
+            let mut event_count: Option<u64> = None;
+            let mut helper_norm: Option<Vec<(String, u64)>> = None;
+            for dn in dumps {
+                let name = dn.as_str().unwrap();
+                let r = &sv["rows"][name];
+                let tag = format!("{sname}/{name}");
+                assert_eq!(r["ret_eax"].as_i64().unwrap(), 1, "{tag}: ret");
+                assert!(r["error"].is_null(), "{tag}: error");
+                let after = &r["after"];
+                assert_eq!(after["v14"].as_i64().unwrap(), i64::from(R663_464C40_V14));
+                assert_eq!(after["v15"].as_i64().unwrap(), i64::from(R663_464C40_V15));
+                assert_eq!(after["v17_mode"].as_i64().unwrap(), i64::from(ex.mode));
+                assert_eq!(
+                    after["v17_rows"].as_i64().unwrap(),
+                    i64::from(R663_464C40_CIRCDEF_ROWS)
+                );
+                assert_eq!(
+                    after["v17_cols_minus1"].as_i64().unwrap(),
+                    i64::from(R663_464C40_COLS_MINUS1)
+                );
+                assert_eq!(after["v26"].as_i64().unwrap(), 0, "{tag}: v26");
+                assert_eq!(
+                    after["v33"].as_i64().unwrap(),
+                    i64::from(R663_464C40_COLS_MINUS1),
+                    "{tag}: v33"
+                );
+                assert_eq!(after["v34"].as_i64().unwrap(), i64::from(ex.v34));
+                assert_eq!(after["v23"].as_i64().unwrap(), i64::from(ex.v23));
+                assert_eq!(r663_i32s(&after["v19"]), ex.v19, "{tag}: v19");
+                assert_eq!(
+                    r663_i32s(&r["after_452da0_v19"]),
+                    ex.v19,
+                    "{tag}: 452DA0 output"
+                );
+                assert_eq!(r["after_v29"].as_i64().unwrap(), i64::from(ex.v29));
+                assert_eq!(r663_i32s(&r["rows_489410"]), ex.rows, "{tag}: 489410");
+                assert_eq!(r663_pairs(&r["d30_args"]), ex.d30, "{tag}: 452D30");
+                assert_eq!(r663_pairs(&r["c489310"]), ex.c489310);
+                assert_eq!(r663_i32s(&r["c4891c0_ecx"]), ex.c4891c0);
+                assert_eq!(
+                    r663_strings(&r["labels"]),
+                    ex.labels.iter().map(|s| s.to_string()).collect::<Vec<_>>()
+                );
+                assert_eq!(r663_i32s(&r["sscanf"]), ex.sscanf);
+                assert_eq!(r663_triples(&r["c489280"]), ex.c489280);
+
+                // Helper counts agree with the recorded argument sequences.
+                let hc = r["helper_counts"].as_object().unwrap();
+                let count = |a: u32| -> usize {
+                    hc.get(&format!("0x{a:x}"))
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0) as usize
+                };
+                assert_eq!(count(0x489410), ex.rows.len(), "{tag}: 489410 count");
+                assert_eq!(count(0x452D30), ex.d30.len(), "{tag}: 452D30 count");
+                assert_eq!(count(0x488FF0), ex.labels.len(), "{tag}: 488FF0 count");
+                assert_eq!(count(0x489310), ex.c489310.len(), "{tag}: 489310 count");
+                assert_eq!(count(0x4891C0), ex.c4891c0.len(), "{tag}: 4891C0 count");
+                assert_eq!(count(0x489280), ex.c489280.len(), "{tag}: 489280 count");
+
+                // 7/7 numeric agreement: the only helper-count difference
+                // between dumps is dialog's CRT 0x54DA18 (sscanf) being called
+                // internally by its own list helper, never a sub_464C40 branch.
+                let ev = r["event_count"].as_u64().unwrap();
+                if let Some(prev) = event_count {
+                    assert_eq!(prev, ev, "{tag}: event count");
+                } else {
+                    event_count = Some(ev);
+                }
+                let mut hn: Vec<(String, u64)> = hc
+                    .iter()
+                    .filter(|(k, _)| k.as_str() != "0x54da18")
+                    .map(|(k, v)| (k.clone(), v.as_u64().unwrap()))
+                    .collect();
+                hn.sort();
+                if let Some(prev) = &helper_norm {
+                    assert_eq!(prev, &hn, "{tag}: helper counts");
+                } else {
+                    helper_norm = Some(hn);
+                }
+                runs += 1;
+            }
+
+            // ---- model <-> dump code ----
+            // row_count = v14 + v15 is the loop bound.  489410 runs for all
+            // i < total except where the mode-1 pre-check 452D30 hits -1.
+            if sname == "rows_m1_skip" {
+                assert_eq!(ex.rows, [0i32, 2].as_slice());
+            } else {
+                let all: Vec<i32> = (0..total).collect();
+                assert_eq!(ex.rows, all.as_slice(), "{sname}: row loop count");
+            }
+            // last_row: selector >= 0 -> selector, -1 -> total - 1.
+            for &(col, selected) in ex.d30 {
+                assert!((0..total).contains(&col), "{sname}: column {col}");
+                assert_eq!(
+                    selected,
+                    sub_464c40_last_row(ex.v34, total),
+                    "{sname}: selected row"
+                );
+            }
+            // cursor_span = (v17[4] + 1) - last_row, only assigned in mode 1.
+            if ex.mode == 1 {
+                assert_eq!(
+                    ex.v29,
+                    sub_464c40_cursor_span(R663_464C40_COLS_MINUS1, ex.v34, total),
+                    "{sname}: v29"
+                );
+            } else {
+                assert_eq!(ex.v29, 0);
+            }
+
+            if ex.mode != 1 {
+                // Duplicate pass (skipped in mode 1): rebuild the displayed
+                // label order from the sscanf trace -- for each i the first
+                // pair is (label[i], label[i-1]) -- and compare the observed
+                // dedupe pairs with the model using display ranks 1..=total.
+                let total_usize = total as usize;
+                let mut display = vec![0i32; total_usize];
+                let mut dedupe: Vec<(usize, i32)> = Vec::new();
+                let mut idx = 0usize;
+                for i in 1..total_usize {
+                    let a = ex.sscanf[idx];
+                    let b = ex.sscanf[idx + 1];
+                    idx += 2;
+                    display[i] = a;
+                    display[i - 1] = b;
+                    if a == b {
+                        dedupe.push((i, ex.sscanf[idx]));
+                        idx += 1;
+                    }
+                }
+                assert_eq!(idx, ex.sscanf.len(), "{sname}: sscanf trace");
+                let ranks: Vec<i32> = (1..=total).collect();
+                assert_eq!(
+                    dedupe,
+                    sub_464c40_repeated_labels(&display, &ranks),
+                    "{sname}: duplicate-rank model"
+                );
+                let mut c310: Vec<(i32, i32)> = (0..total).map(|i| (i, i)).collect();
+                c310.extend(dedupe.iter().map(|&(i, r)| (i as i32, r)));
+                assert_eq!(ex.c489310, c310.as_slice(), "{sname}: 489310 targets");
+                let mut c1c0: Vec<i32> = (0..total).map(|i| i + 571).collect();
+                c1c0.extend(dedupe.iter().map(|&(_, r)| r + 571));
+                assert_eq!(ex.c4891c0, c1c0.as_slice(), "{sname}: 4891C0 text ids");
+                // Mode 0/2 branch: 489280("%d", v19[2i]) writes column 3.
+                let col3: Vec<(i32, i32, i32)> =
+                    ex.c489280.iter().copied().filter(|t| t.1 == 3).collect();
+                let want3: Vec<(i32, i32, i32)> =
+                    (0..total).map(|i| (i, 3, ex.v19[2 * i as usize])).collect();
+                assert_eq!(col3, want3, "{sname}: 489280 column 3");
+            } else {
+                // Mode 1 branch: 4891C0(964), then the selected-row cell
+                // v30 + 571, then 800 when v29 - 1 == v30.
+                let mut want = Vec::new();
+                for (k, _) in ex.rows.iter().enumerate() {
+                    want.push(964);
+                    let v30 = ex.c489310[k].1;
+                    want.push(v30 + 571);
+                    if ex.v29 - 1 == v30 {
+                        want.push(800);
+                    }
+                }
+                assert_eq!(ex.c4891c0, want.as_slice(), "{sname}: 4891C0 highlight");
+            }
+            // `a3 != 0` last-column block: column 4 comes from 452D30 of the
+            // selected row, or v14 + v15 - i when selector == 0.
+            if ex.v23 != 0 {
+                let col4: Vec<(i32, i32, i32)> =
+                    ex.c489280.iter().copied().filter(|t| t.1 == 4).collect();
+                assert_eq!(col4.len(), total as usize, "{sname}: column 4");
+                if ex.v34 == 0 {
+                    let want: Vec<(i32, i32, i32)> =
+                        (0..total).map(|i| (i, 4, total - i)).collect();
+                    assert_eq!(col4, want, "{sname}: v34 == 0 fallback");
+                }
+            }
+        }
+        assert_eq!(runs, R663_464C40_ORACLE_RUNS);
     }
 }

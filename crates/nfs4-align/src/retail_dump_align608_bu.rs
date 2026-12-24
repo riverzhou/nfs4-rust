@@ -20,15 +20,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every per-dump table in this module.
-pub const R608BU_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R608BU_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// SHA-256 over the stated body length. Pairfinal value; `verify_bu608.py`
 /// re-reads all seven dumps and confirms each target is identical in 7/7.

@@ -13,15 +13,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R614EK_*` per-dump array.
-pub const R614EK_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R614EK_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R614EK_EAS: [u32; 28] = [
     0x00464820, 0x00466700, 0x0046C7F0, 0x0048B650, 0x00497930, 0x00505F10, 0x00571B00, 0x005878D4,

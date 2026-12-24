@@ -46,10 +46,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R615EP_*` per-dump array.
-pub const R615EP_DUMPS: [&str; 7] = [
-    "pairfinal", "gstatecheck", "gstatecheck2", "inputlive", "inputlive2",
-    "dialog", "pause",
-];
+pub const R615EP_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// Entry EA, body size, SHA-256 and FNV-1a of the dumped code bytes (identical 7/7).
 pub const R615EP_EAS: [u32; 23] = [

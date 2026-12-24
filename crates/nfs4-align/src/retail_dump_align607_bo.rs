@@ -26,15 +26,7 @@
 include!("retail_dump_align607_bo_consts.rs");
 
 /// The seven dumps used by every per-dump constant array, in array order.
-pub const R607BO_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R607BO_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// 64-bit FNV-1a used to pin instruction bytes read from the dumps.
 pub fn r607bo_fnv1a64(bytes: &[u8]) -> u64 {

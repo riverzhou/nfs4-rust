@@ -16,26 +16,9 @@
 
 #![allow(dead_code)]
 
-pub const R629JK_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R629JK_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R629JkFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R629JkFn = crate::common::FnMeta;
 
 pub const R629JK_FUNCS: [R629JkFn; 12] = [
     R629JkFn {

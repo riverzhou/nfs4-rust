@@ -12,26 +12,9 @@
 
 #![allow(dead_code)]
 
-pub const R634KZ_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R634KZ_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R634KzFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R634KzFn = crate::common::FnMeta;
 
 pub const R634KZ_FUNCS: [R634KzFn; 24] = [
     R634KzFn {
@@ -252,12 +235,7 @@ pub const R634KZ_FUNCS: [R634KzFn; 24] = [
     },
 ];
 
-#[derive(Clone, Copy, Debug)]
-pub struct R634KzObs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R634KzObs = crate::common::ObsRow;
 
 pub const R634KZ_OBS: [R634KzObs; 315] = [
     R634KzObs { label: "4980C0.mode", ea: 0x007C4BEC, vals: [0, 0, 0, 0, 0, 0, 0] },

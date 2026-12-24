@@ -9,15 +9,7 @@
 
 #![allow(dead_code)]
 
-pub const R618FP_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R618FP_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R618FP_NAMES: [&str; 14] = [
     "sub_4C1970",

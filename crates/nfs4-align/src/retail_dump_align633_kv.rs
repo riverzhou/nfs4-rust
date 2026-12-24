@@ -11,25 +11,9 @@
 
 #![allow(dead_code)]
 
-pub const R633KV_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R633KV_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-pub struct R633KvFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R633KvFn = crate::common::FnMeta;
 
 pub const R633KV_FUNCS: [R633KvFn; 24] = [
     R633KvFn {

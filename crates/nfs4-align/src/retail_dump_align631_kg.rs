@@ -12,26 +12,9 @@
 
 #![allow(dead_code)]
 
-pub const R631KG_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R631KG_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R631KgFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R631KgFn = crate::common::FnMeta;
 
 pub const R631KG_FUNCS: [R631KgFn; 12] = [
     R631KgFn {
@@ -150,11 +133,7 @@ pub const R631KG_TOTAL_BYTES: u32 = 6770;
 // Dump observations (kit.load() / ranges-mapped reads only; order = R631KG_DUMPS)
 // ---------------------------------------------------------------------------
 
-pub struct R631KgObs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R631KgObs = crate::common::ObsRow;
 
 pub const R631KG_U32_OBS: &[R631KgObs] = &[
     R631KgObs {

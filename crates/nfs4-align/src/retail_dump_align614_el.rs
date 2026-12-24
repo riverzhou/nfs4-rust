@@ -42,15 +42,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R614EL_*` per-dump array.
-pub const R614EL_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R614EL_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// Entry EA, body size, SHA-256 and FNV-1a of the dumped code (identical 7/7).
 pub const R614EL_EAS: [u32; 28] = [

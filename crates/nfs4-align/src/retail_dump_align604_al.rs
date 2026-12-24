@@ -157,15 +157,7 @@ pub const R604AL_SUB_53D190_SHA256: &str =
     "afdedace7d3c681526cb49ed3d27f0130d8513e3aa9a63c0ead27501e89c5e8e";
 pub const R604AL_SUB_53D190_FNV1A64: u64 = 0xef0d29e57b9f7de9;
 pub const R604AL_SUB_53D190_SIZE: usize = 361;
-pub const R604AL_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R604AL_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R604AL_GATE_729284: [u32; 7] = [1, 1, 1, 1, 1, 0, 1];
 
 pub const R604AL_4F3FC0_CASES: [R604al4f3fc0Case; 56] = [

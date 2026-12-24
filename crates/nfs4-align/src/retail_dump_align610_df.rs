@@ -9,15 +9,7 @@
 //! is embedded, only the observed scalar values needed as numerical witnesses.
 #![allow(dead_code)]
 
-pub const R610DF_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R610DF_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// (name, EA, byte length, sha256 seen in 7/7 dumps)
 pub const R610DF_CODE: [(&str, u32, u32, &str); 28] = [

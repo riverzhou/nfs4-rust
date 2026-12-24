@@ -11,26 +11,9 @@
 
 #![allow(dead_code)]
 
-pub const R633KP_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R633KP_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R633KpFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R633KpFn = crate::common::FnMeta;
 
 pub const R633KP_FUNCS: [R633KpFn; 24] = [
     R633KpFn { name: "sub_514340", ea: 0x0051_4340, size: 259, sha256: "a3373df3c329cd74356634fdf478be40bdb8c9cd67213eb5e973e0ce38125e87", fnv64: 0x6E0C_5CD7_5F16_7FA5, semantic: "confirm dialog: if 480190==0: v9=47EE80(492550()); if v9[43]: 8526AC=v9, 547C8C(0,1292), choice=byte[v9+158]?2:3, 4E5630(v9[43],choice,null), 8526AC=0; if byte_85292C: sprintf(buf,\"%s \\\"%s\\\"?\"), 3 args from 530080 -> 481A00(1,...) with 514870", test: "r633kp_514340_handler" },
@@ -65,11 +48,7 @@ pub const R633KP_TOTAL_BYTES: u32 = 6455;
 // Dump observations (kit.load() / ranges-mapped reads only; order = R633KP_DUMPS)
 // ---------------------------------------------------------------------------
 
-pub struct R633KpObs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R633KpObs = crate::common::ObsRow;
 
 pub const R633KP_OBS: &[R633KpObs] = &[
     R633KpObs {

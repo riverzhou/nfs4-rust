@@ -22,15 +22,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every per-dump constant in this module.
-pub const R609BZ_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R609BZ_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R609BZ_CODE_EA: [u32; 8] = [
     0x0053_A9F0,

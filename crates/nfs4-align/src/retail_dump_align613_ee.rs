@@ -48,15 +48,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R613EE_*` per-dump array.
-pub const R613EE_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R613EE_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// Entry EA and body size (all 28 bodies are 25 bytes).
 pub const R613EE_EAS: [u32; 28] = [

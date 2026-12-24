@@ -13,26 +13,9 @@
 
 #![allow(dead_code)]
 
-pub const R629JO_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R629JO_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R629JoFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R629JoFn = crate::common::FnMeta;
 
 pub const R629JO_FUNCS: [R629JoFn; 12] = [
     R629JoFn {
@@ -151,11 +134,7 @@ pub const R629JO_TOTAL_BYTES: u32 = 4154;
 // Dump observations (kit.load() / ranges-mapped reads only; order = R629JO_DUMPS)
 // ---------------------------------------------------------------------------
 
-pub struct R629JoU32Obs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R629JoU32Obs = crate::common::ObsRow;
 
 pub const R629JO_U32_OBS: &[R629JoU32Obs] = &[
     // doubles / floats are recorded as their exact bit patterns

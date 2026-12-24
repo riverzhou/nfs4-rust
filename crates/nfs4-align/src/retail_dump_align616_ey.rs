@@ -10,15 +10,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R616EY_*` per-dump array.
-pub const R616EY_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R616EY_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R616EY_NAMES: [&str; 14] = [
     "sub_45D610",

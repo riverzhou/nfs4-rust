@@ -41,15 +41,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R613DY_*` per-dump array.
-pub const R613DY_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R613DY_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// Entry EAs in ledger order.
 pub const R613DY_EAS: [u32; 28] = [

@@ -12,26 +12,9 @@
 
 #![allow(dead_code)]
 
-pub const R635LG_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R635LG_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R635LgFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R635LgFn = crate::common::FnMeta;
 
 pub const R635LG_FUNCS: [R635LgFn; 12] = [
     R635LgFn {

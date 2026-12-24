@@ -71,15 +71,7 @@ pub const R604AN_SUB_4EB210_SHA256: &str =
 pub const R604AN_SUB_4EB210_FNV1A64: u64 = 0x3E22709D1C8635A6;
 pub const R604AN_SUB_4EB210_SIZE: usize = 269;
 
-pub const R604AN_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R604AN_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 // ---- sub_4F48D0: 476-byte initializer; dump constants + oracle buffer ----
 pub const R604AN_4F48D0_CONST_5C3A30: [u32; 3] = [0, 0, 0];

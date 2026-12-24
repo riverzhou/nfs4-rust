@@ -37,15 +37,7 @@
 
 #![allow(dead_code)]
 
-pub const R615ET_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R615ET_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R615ET_EAS: [u32; 14] = [
     0x004E9E00, 0x00406D20, 0x004C6660, 0x00477830, 0x00489910, 0x0048F100, 0x0049CE30, 0x004D1B70,

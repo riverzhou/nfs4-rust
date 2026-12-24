@@ -12,26 +12,9 @@
 
 #![allow(dead_code)]
 
-pub const R629JM_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R629JM_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R629JmFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R629JmFn = crate::common::FnMeta;
 
 pub const R629JM_FUNCS: [R629JmFn; 12] = [
     R629JmFn {
@@ -150,11 +133,7 @@ pub const R629JM_TOTAL_BYTES: u32 = 3952;
 // Dump observations (kit.load() / ranges-mapped reads only; order = R629JM_DUMPS)
 // ---------------------------------------------------------------------------
 
-pub struct R629JmObs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R629JmObs = crate::common::ObsRow;
 
 pub const R629JM_U32_OBS: &[R629JmObs] = &[
     // shared branch globals

@@ -43,15 +43,7 @@
 
 #![allow(dead_code)]
 
-pub const R613EA_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R613EA_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// Entry EA of each of the 28 bodies, in ledger order.
 pub const R613EA_EAS: [u32; 28] = [

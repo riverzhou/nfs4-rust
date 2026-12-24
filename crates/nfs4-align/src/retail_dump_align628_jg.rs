@@ -19,26 +19,9 @@
 
 #![allow(dead_code)]
 
-pub const R628JG_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R628JG_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R628JgFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R628JgFn = crate::common::FnMeta;
 
 pub const R628JG_FUNCS: [R628JgFn; 12] = [
     R628JgFn {
@@ -178,12 +161,7 @@ pub const R628JG_50F3C0_HOOK_TARGETS: [u32; 7] = [
 // pointer, and the dialog capture has a null pointer (recorded as 0).
 // ---------------------------------------------------------------------------
 
-#[derive(Clone, Copy, Debug)]
-pub struct R628JgObs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R628JgObs = crate::common::ObsRow;
 
 const fn o(label: &'static str, ea: u32, vals: [u32; 7]) -> R628JgObs {
     R628JgObs { label, ea, vals }

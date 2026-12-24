@@ -11,15 +11,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R617FE_*` per-dump array.
-pub const R617FE_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R617FE_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R617FE_NAMES: [&str; 14] = [
     "sub_5487C0",

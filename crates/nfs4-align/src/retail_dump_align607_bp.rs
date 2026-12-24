@@ -49,15 +49,7 @@ pub const R607BP_CODE_EA: [u32; 8] = [
 pub const R607BP_CODE_LEN: [u32; 8] = [1183, 1149, 1138, 1097, 1069, 1069, 1061, 1052];
 
 /// Dump order used by every per-dump table in this module.
-pub const R607BP_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R607BP_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 #[inline]
 fn r607bp_f32(bits: u32) -> f32 {

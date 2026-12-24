@@ -20,26 +20,9 @@
 
 #![allow(dead_code)]
 
-pub const R631JZ_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R631JZ_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R631JzFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R631JzFn = crate::common::FnMeta;
 
 pub const R631JZ_FUNCS: [R631JzFn; 12] = [
     R631JzFn {
@@ -154,12 +137,7 @@ pub const R631JZ_FUNCS: [R631JzFn; 12] = [
 
 pub const R631JZ_TOTAL_BYTES: u32 = 5432;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R631JzObs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R631JzObs = crate::common::ObsRow;
 
 pub const R631JZ_U32_OBS: &[R631JzObs] = &[
     R631JzObs {

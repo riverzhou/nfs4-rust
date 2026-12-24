@@ -14,26 +14,9 @@
 
 #![allow(dead_code)]
 
-pub const R631KF_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R631KF_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R631KfFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R631KfFn = crate::common::FnMeta;
 
 pub const R631KF_FUNCS: [R631KfFn; 12] = [
     R631KfFn {
@@ -159,12 +142,7 @@ pub const R631KF_51BEC0_PAUSE_HEAD: [u8; 5] = [0xE9, 0x3F, 0x75, 0xD1, 0x0B];
 // Dump observation tables (7 values per entry, in R631KF_DUMPS order)
 // ---------------------------------------------------------------------------
 
-#[derive(Clone, Copy, Debug)]
-pub struct R631KfObs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R631KfObs = crate::common::ObsRow;
 
 #[derive(Clone, Copy, Debug)]
 pub struct R631KfObs8 {

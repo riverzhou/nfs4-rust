@@ -45,15 +45,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R611DJ_*` per-dump array.
-pub const R611DJ_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R611DJ_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// Entry EA of each of the 28 bodies, in table order.
 pub const R611DJ_EAS: [u32; 28] = [

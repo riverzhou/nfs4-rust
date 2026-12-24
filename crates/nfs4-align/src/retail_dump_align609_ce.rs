@@ -22,15 +22,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every per-dump table in this module.
-pub const R609CE_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R609CE_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// FNV-1a (64 bit) over raw bytes; used as a compact digest of dump/oracle
 /// byte blocks that are too large to embed verbatim in the test.

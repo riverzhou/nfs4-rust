@@ -25,15 +25,7 @@
 #![allow(clippy::needless_range_loop)]
 #![allow(clippy::too_many_arguments)]
 
-pub const R605AV_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R605AV_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// (short, ea, size, sha256, fnv1a64); the body is byte-identical in 7/7 dumps.
 pub const R605AV_CODE: [(&str, u32, usize, &str, u64); 8] = [

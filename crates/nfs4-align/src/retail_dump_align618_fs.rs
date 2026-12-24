@@ -11,15 +11,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R618FS_*` per-dump observation.
-pub const R618FS_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R618FS_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R618FS_NAMES: [&str; 14] = [
     "sub_554440",

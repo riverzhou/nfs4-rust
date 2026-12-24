@@ -25,15 +25,7 @@
 #![allow(dead_code)]
 #![allow(clippy::too_many_arguments)]
 #![allow(clippy::needless_range_loop)]
-pub const R605AS_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R605AS_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R605AS_SUB_5569C0_SHA256: &str =
     "18b830b83ea44e97f62488a4b338d6f8ad74847f8ab09dffc683970e5b0a02d9";
 pub const R605AS_SUB_5569C0_FNV1A64: u64 = 0x3478974cf069ad4d;

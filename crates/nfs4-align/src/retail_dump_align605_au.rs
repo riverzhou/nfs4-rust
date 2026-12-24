@@ -31,15 +31,7 @@
 // Read-only sparse dump evidence: VAs were resolved through *.full.bin.ranges.json.
 
 pub const R605AU_DUMP_COUNT: [usize; 1] = [7];
-pub const R605AU_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R605AU_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R605AU_SUB_4E9D20_SHA256: &str =
     "1ac60cced23731cf13ec1dc173b009f07ad037409a6a66d028e852cdc8d6836b";

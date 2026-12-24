@@ -3,15 +3,7 @@
 // Round 603 batch AH: instruction bytes and globals read from seven sparse
 // full-process dumps through their *.full.bin.ranges.json sidecars.
 
-pub const R603AH_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R603AH_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R603AH_TARGET_EAS: [u32; 8] = [
     0x00564868, 0x005649F0, 0x004E3610, 0x0048F190, 0x0050C580, 0x0053B610, 0x00556A60, 0x0052A5A0,

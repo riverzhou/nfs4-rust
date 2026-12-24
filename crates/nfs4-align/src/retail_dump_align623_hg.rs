@@ -14,15 +14,7 @@ pub const R623HG_473AC0_TRAFFIC: &[u8] = b"traffic\0";
 pub const R623HG_ASYNC_TAG: &[u8] = b"asyncfile\0";
 pub const R623HG_516AD0_CLOSING: &[u8] = b"Closing old game connection.\0";
 pub const R623HG_516AD0_CONNECTING: &[u8] = b"Connecting to game server.\0";
-pub const R623HG_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R623HG_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R623HG_NAMES: [&str; 14] = [
     "sub_473AC0",
     "sub_554080",

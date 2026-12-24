@@ -32,15 +32,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R614EI_*` per-dump array.
-pub const R614EI_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R614EI_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// Entry EA of the 28 functions.
 pub const R614EI_EAS: [u32; 28] = [

@@ -22,15 +22,7 @@
 #![allow(dead_code)]
 
 // ---- code pins (identical bytes in all seven sparse dumps) ----------------
-pub const R609BY_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R609BY_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R609BY_CODE_SHA256: [&str; 8] = [
     "896eb31cfaf94354c34edeb774b3ee99ac89eb2a6d187bdc2ef321d2b6afe36a",
     "c5d35d5d90c70e60d2edf88cb98d008231e09ee40f22079d7091a9bc54a02371",

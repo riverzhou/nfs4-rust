@@ -37,15 +37,7 @@
 #![allow(dead_code)]
 
 /// Dump order for every seven-entry table below.
-pub const R610DA_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R610DA_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// (EA, byte length, SHA-256 shared by all seven dumps) for the 28 targets.
 pub const R610DA_CODE_PINS: [(u32, u32, &str); 28] = [

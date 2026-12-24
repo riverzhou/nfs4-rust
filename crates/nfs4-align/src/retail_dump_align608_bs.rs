@@ -21,15 +21,7 @@
 #![allow(clippy::too_many_arguments)]
 
 /// Dump order used by every per-dump table in this module.
-pub const R608BS_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R608BS_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct R608bsCodePin {

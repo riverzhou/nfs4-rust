@@ -30,15 +30,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every per-dump constant in this module.
-pub const R610DG_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R610DG_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R610DG_CODE_EA: [u32; 28] = [
     0x00553C30, 0x005590E0, 0x005611A0, 0x00564700, 0x00568570, 0x00570780, 0x00581310, 0x00589904,

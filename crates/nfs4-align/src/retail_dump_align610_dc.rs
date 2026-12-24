@@ -41,15 +41,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every per-dump constant in this module.
-pub const R610DC_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R610DC_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 #[derive(Debug, Clone, Copy)]
 pub struct R610DcCode {

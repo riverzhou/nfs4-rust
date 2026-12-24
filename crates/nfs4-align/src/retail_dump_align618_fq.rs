@@ -28,15 +28,7 @@
 
 #![allow(dead_code)]
 
-pub const R618FQ_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R618FQ_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 // ---- generated from the seven sparse dumps by build/recon/agent_round618/batch_fq/gen_consts_fq.py
 

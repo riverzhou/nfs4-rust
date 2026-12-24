@@ -40,15 +40,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every "7/7" statement in this module.
-pub const R610DD_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R610DD_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// `(name, EA, size, sha256(code[EA..EA+size]) identical in all seven dumps)`.
 pub const R610DD_CODE: [(&str, u32, u32, &str); 28] = [

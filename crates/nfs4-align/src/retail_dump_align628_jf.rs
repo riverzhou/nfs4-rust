@@ -14,26 +14,9 @@
 
 #![allow(dead_code)]
 
-pub const R628JF_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R628JF_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R628JfFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R628JfFn = crate::common::FnMeta;
 
 pub const R628JF_FUNCS: [R628JfFn; 12] = [
     R628JfFn {
@@ -154,11 +137,7 @@ pub const R628JF_TOTAL_BYTES: u32 = 3320;
 // inputlive2, dialog, pause.
 // ---------------------------------------------------------------------------
 
-pub struct R628JfU32Obs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R628JfU32Obs = crate::common::ObsRow;
 
 pub const R628JF_U32_OBS: &[R628JfU32Obs] = &[
     // sub_5382E0: glyph arrays (first row, even index 0)

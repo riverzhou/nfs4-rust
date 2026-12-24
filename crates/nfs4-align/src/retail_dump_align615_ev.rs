@@ -13,15 +13,7 @@
 use std::cell::Cell;
 
 /// Dump order used by every `R615EV_*` per-dump array.
-pub const R615EV_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R615EV_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R615EV_NAMES: [&str; 14] = [
     "sub_4BCCF0",

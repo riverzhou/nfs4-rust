@@ -22,15 +22,7 @@
 //! No reference image, perceptual metric or parameter search is involved.
 #![allow(dead_code)]
 
-pub const R608BW_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R608BW_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R608BW_CODE_EA: [u32; 8] = [
     0x004B_AE50,

@@ -23,15 +23,7 @@
 // ===========================================================================
 
 /// Dump order used by every `R619GA_*` per-dump array.
-pub const R619GA_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R619GA_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R619GA_NAMES: [&str; 14] = [
     "sub_501800",

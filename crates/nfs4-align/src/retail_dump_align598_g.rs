@@ -43,15 +43,7 @@ fn r598_contains(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
 }
 
-pub const R598_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R598_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 // ===========================================================================
 // Raw instruction bytes (pairfinal, resolved via ranges.json) + code pin

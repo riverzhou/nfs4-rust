@@ -576,15 +576,7 @@ pub fn r609ca_47c2c0_plan(record_count: i16, old_handle: u32, tick: u32) -> R609
 // ---------------------------------------------------------------------------
 
 // ---- generated from observations_ca609.json -------------------------------
-pub const R609CA_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R609CA_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R609CA_CODE_EA: [u32; 8] = [
     0x00540e30, 0x00409300, 0x00442ab0, 0x00567610, 0x00506490, 0x00553e20, 0x004497d0, 0x0047c2c0,

@@ -14,15 +14,7 @@
 
 #![allow(dead_code)]
 
-pub const R623HH_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R623HH_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R623HH_NAMES: [&str; 14] = [
     "sub_41B110",

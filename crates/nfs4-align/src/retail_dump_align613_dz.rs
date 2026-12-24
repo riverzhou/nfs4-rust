@@ -43,15 +43,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R613DZ_*` per-dump array.
-pub const R613DZ_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R613DZ_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// Entry EA, body size, and SHA-256/FNV-1a of the dumped code bytes (identical 7/7).
 pub const R613DZ_EAS: [u32; 28] = [

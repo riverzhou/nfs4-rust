@@ -38,7 +38,7 @@ pub fn r604am_fnv1a64(bytes: &[u8]) -> u64 {
 }
 
 // ---- code pins: identical bytes in 7/7 dumps ----
-pub const R604AM_DUMPS: [&str; 7] = ["pairfinal", "gstatecheck", "gstatecheck2", "inputlive", "inputlive2", "dialog", "pause"];
+pub const R604AM_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R604AM_SUB_4085C0_SHA256: &str = "2f2c8474ac8c74e7d270aa7b5f8a673074c86b4c93cd2819915109f91f561db6";
 pub const R604AM_SUB_4085C0_FNV1A64: u64 = 0x2835E5B732F46089;
 pub const R604AM_SUB_4085C0_SIZE: usize = 356;

@@ -14,26 +14,9 @@
 
 #![allow(dead_code)]
 
-pub const R629JN_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R629JN_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R629JnFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R629JnFn = crate::common::FnMeta;
 
 pub const R629JN_FUNCS: [R629JnFn; 12] = [
     R629JnFn {
@@ -168,11 +151,7 @@ pub const R629JN_5448E0_TRAMPOLINE_HEAD: [u8; 7] = [0x9C, 0x60, 0xFF, 0x74, 0x24
 // Dump observations (kit.load() / ranges-mapped reads; order = R629JN_DUMPS)
 // ---------------------------------------------------------------------------
 
-pub struct R629JnU32Obs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R629JnU32Obs = crate::common::ObsRow;
 
 pub const R629JN_U32_OBS: &[R629JnU32Obs] = &[
     R629JnU32Obs {

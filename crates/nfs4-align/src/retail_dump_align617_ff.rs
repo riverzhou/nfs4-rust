@@ -187,15 +187,7 @@ pub fn r617ff_563830(
 }
 
 // ---- dumped body tables (kit.code_pin, 7/7 identical) ----
-pub const R617FF_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R617FF_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R617FF_NAMES: [&str; 14] = [
     "sub_582B10",
     "sub_563830",

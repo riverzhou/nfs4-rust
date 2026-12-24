@@ -11,15 +11,7 @@
 
 #![allow(dead_code)]
 
-pub const R621GL_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R621GL_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R621GL_NAMES: [&str; 14] = [
     "sub_4F1EF0",

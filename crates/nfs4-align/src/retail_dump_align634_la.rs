@@ -14,26 +14,9 @@
 
 #![allow(dead_code)]
 
-pub const R634LA_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R634LA_DUMPS: [&str; 7] = crate::common::DUMPS;
 
-#[derive(Clone, Copy, Debug)]
-pub struct R634LaFn {
-    pub name: &'static str,
-    pub ea: u32,
-    pub size: u16,
-    pub sha256: &'static str,
-    pub fnv64: u64,
-    pub semantic: &'static str,
-    pub test: &'static str,
-}
+pub type R634LaFn = crate::common::FnMeta;
 
 pub const R634LA_FUNCS: [R634LaFn; 24] = [
     R634LaFn {
@@ -254,12 +237,7 @@ pub const R634LA_FUNCS: [R634LaFn; 24] = [
     },
 ];
 
-#[derive(Clone, Copy, Debug)]
-pub struct R634LaObs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R634LaObs = crate::common::ObsRow;
 
 pub const R634LA_OBS: [R634LaObs; 253] = [
     R634LaObs { label: "4B7290.g4B40", ea: 0x007C4B40, vals: [0x0000000A, 0x0000000A, 0x0000000A, 0x0000000A, 0x0000000A, 0x0000000A, 0x0000000A] },

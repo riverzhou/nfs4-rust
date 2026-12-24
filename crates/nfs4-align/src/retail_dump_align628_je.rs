@@ -11,15 +11,7 @@
 
 #![allow(dead_code)]
 
-pub const R628JE_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R628JE_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 #[derive(Clone, Copy)]
 pub struct FnMeta {
@@ -124,11 +116,7 @@ pub const R628JE_TOTAL_BYTES: u32 = 3224;
 // `R628JE_DUMPS` order.
 // ---------------------------------------------------------------------------
 
-pub struct U32Obs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type U32Obs = crate::common::ObsRow;
 
 pub const R628JE_U32_OBS: &[U32Obs] = &[
     U32Obs {

@@ -45,15 +45,7 @@
 
 #![allow(dead_code)]
 
-pub const R615EO_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R615EO_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// Entry EA, body size, SHA-256 and FNV-1a of the dumped code bytes (identical 7/7).
 pub const R615EO_EAS: [u32; 23] = [

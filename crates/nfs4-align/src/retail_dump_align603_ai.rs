@@ -133,15 +133,7 @@ pub const R603AI_SUB_4D0760_SHA256: &str =
 pub const R603AI_SUB_4D0760_FNV1A64: u64 = 0xCB64468D9D5FCB68;
 pub const R603AI_SUB_4D0760_SIZE: usize = 591;
 
-pub const R603AI_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R603AI_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R603AI_GATE_729284: [u32; 7] = [1, 1, 1, 1, 1, 0, 1];
 pub const R603AI_GATE_7C4CF8: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R603AI_5B8468_BITS: [u32; 7] = [

@@ -17,15 +17,7 @@
 
 #![allow(dead_code)]
 
-pub const R622GW_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R622GW_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R622GW_NAMES: [&str; 14] = [
     "sub_411190",

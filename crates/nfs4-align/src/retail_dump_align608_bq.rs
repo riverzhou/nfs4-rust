@@ -740,15 +740,7 @@ pub const R608BQ_4E_8264C8: [u16; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R608BQ_42_ENABLED: [bool; 7] = [true, true, true, true, true, true, true];
 pub const R608BQ_42_7C4BEC: [i32; 7] = [0, 0, 0, 0, 0, 0, 0];
 
-pub const R608BQ_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R608BQ_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 // ---------------------------------------------------------------------------
 // Shared vertex clip classifier (0x538CD0 / 0x46CFD0 / 0x536A40)

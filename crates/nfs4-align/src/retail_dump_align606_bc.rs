@@ -176,15 +176,7 @@ pub fn r606bc_42e790(
     }
     38
 }
-pub const R606BC_42E790_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R606BC_42E790_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R606BC_42E790_COUNT_BEFORE: [i32; 7] = [43, 41, 41, 42, 41, 16, 40];
 pub const R606BC_42E790_COUNT_AFTER: [i32; 7] = [39, 37, 37, 39, 38, -17, 40];
 pub const R606BC_42E790_HANDLES: [[u32; 39]; 7] = [
@@ -453,15 +445,7 @@ pub fn r606bc_545470(heap: &R606BC_545470_Heap, query: u32, high: bool) -> u32 {
         ecx = eax;
     }
 }
-pub const R606BC_545470_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R606BC_545470_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R606BC_545470_POOLS: [u32; 7] = [
     0x052e0040, 0x02950040, 0x02a00040, 0x02970040, 0x02950040, 0x02950040, 0x028d0040,
 ];
@@ -618,15 +602,7 @@ pub fn r606bc_55d110(
     }
 }
 pub const R606BC_55D110_PAGE: u32 = 4096;
-pub const R606BC_55D110_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R606BC_55D110_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R606BC_55D110_RUNS: &[(&str, &str, u32, u8, u32, u32, u32, u32, u32, u32)] = &[
     (
         "pairfinal",
@@ -1217,15 +1193,7 @@ pub fn r606bc_5073f0(a: &[f32; 9], b: &[f32; 9], t: f32) -> [f32; 9] {
     let q = r606bc_506e50(&qa, &qb, t);
     r606bc_5072d0(&q)
 }
-pub const R606BC_5073F0_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R606BC_5073F0_DUMPS: [&str; 7] = crate::common::DUMPS;
 pub const R606BC_5073F0_MATS: [[u32; 72]; 7] = [
     [
         0xbf161377, 0x34c80000, 0xbf4f5e14, 0x3dd14000, 0x3f7df200, 0xbd977000, 0x3f4db800,

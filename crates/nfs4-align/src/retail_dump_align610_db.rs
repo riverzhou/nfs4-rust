@@ -44,15 +44,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every per-dump constant in this module.
-pub const R610DB_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R610DB_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// EA, body length and sha256 of the 28 dumped x86-32 bodies (all seven dumps equal).
 pub const R610DB_CODE_EA: [u32; 28] = [

@@ -41,15 +41,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R611DK_*` per-dump array.
-pub const R611DK_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R611DK_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub const R611DK_EAS: [u32; 28] = [
     0x004C6760, 0x00526AB0, 0x00526AD0, 0x00526AF0, 0x00528D20, 0x0052B0A0, 0x00539CC0, 0x00545C20,

@@ -23,15 +23,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every per-dump table in this module.
-pub const R609CC_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R609CC_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 pub fn r609cc_f32_bits(x: f32) -> u32 {
     x.to_bits()

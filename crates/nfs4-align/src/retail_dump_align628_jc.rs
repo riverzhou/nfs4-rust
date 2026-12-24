@@ -14,15 +14,7 @@
 
 #![allow(dead_code)]
 
-pub const R628JC_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R628JC_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 #[derive(Clone, Copy, Debug)]
 pub struct R628JcFn {
@@ -166,11 +158,7 @@ pub const R628JC_TOTAL_PINNED: u32 = 7 * 3200 - 257; // pause copy of sub_51E420
 // Dump observations. Columns follow R628JC_DUMPS.
 // ---------------------------------------------------------------------------
 
-pub struct R628JcObs {
-    pub label: &'static str,
-    pub ea: u32,
-    pub vals: [u32; 7],
-}
+pub type R628JcObs = crate::common::ObsRow;
 
 pub const R628JC_U32_OBS: &[R628JcObs] = &[
     R628JcObs {

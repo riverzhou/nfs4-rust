@@ -40,15 +40,7 @@
 #![allow(dead_code)]
 
 /// Dump order used by every `R612DS_*` per-dump array.
-pub const R612DS_DUMPS: [&str; 7] = [
-    "pairfinal",
-    "gstatecheck",
-    "gstatecheck2",
-    "inputlive",
-    "inputlive2",
-    "dialog",
-    "pause",
-];
+pub const R612DS_DUMPS: [&str; 7] = crate::common::DUMPS;
 
 /// Entry EA, body size, and SHA-256/FNV-1a of the dumped code bytes.
 /// All bodies are identical in 7/7 dumps except `sub_43A620` (call rel32 at +0x24).

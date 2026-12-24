@@ -6,6 +6,7 @@
 //! back a row of `docs/FUNCTION_ALIGNMENT.md`.
 #![allow(clippy::all)]
 
+pub mod common;
 pub mod retail_align_upgrade73;
 pub mod retail_align_upgrade72;
 pub mod retail_align_upgrade71;

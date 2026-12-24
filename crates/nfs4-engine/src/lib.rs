@@ -263,6 +263,7 @@ pub mod retail_dump_align633_kt;
 pub mod retail_dump_align633_kp;
 pub mod retail_dump_align633_kr;
 pub mod retail_dump_align633_kw;
+pub mod retail_dump_align634_kx;
 pub mod retail_dump_align633_ku;
 pub mod retail_dump_align632_kk;
 pub mod retail_dump_align632_kj;

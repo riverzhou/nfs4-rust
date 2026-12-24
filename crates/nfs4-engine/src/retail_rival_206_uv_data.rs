@@ -2,6 +2,13 @@
 // For each FCE vertex normal n: i = M*rival_206[n]; v7 = 1/sqrt((abs(i.z)+1)*2)*0.707106;
 // uv = (i.x*v7 + 0.5, i.y*v7 + 0.5).  The seven 3x3 matrices replace the previous
 // 1740-entry per-triangle journal UV snapshot.  Reproduces all 5220 corners within 1 ULP f32.
+// Round657 caveat: the seven matrices are per grid slot at the pairfinal journal frame
+// (frame 1455 / tick452, old RIVAL_CARS models).  They are pose/model dependent; with the
+// captured tick451 overlay (NFS4_CAPTURED_RIVAL_MODELS swaps 5/7 models) 3804/5415 P328
+// vertices miss the 1e-6 UV gate (max 4.038e-3).  The matrix comes from sub_50DD60 ->
+// sub_4F0E00: M_alt = (a8*a5) * dword_5BD018 (the camera->racer basis from sub_4F02B0),
+// so it is a live orientation, not a per-slot constant.  Re-fit per captured state before
+// promoting; do not treat these constants as a general formula.
 pub const RIVAL_206_NORMAL_MATRICES: [[[f64; 3]; 3]; 7] = [
     // 209
     [

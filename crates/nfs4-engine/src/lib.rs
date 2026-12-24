@@ -2087,10 +2087,13 @@ impl Engine {
                     tri_base_main += n_tri;
                 }
                 // Round 312: shared alpha-blended second pass (journal slot 206,
-                // journal blend preset 1, key106=1, key10=2).  Uses the same car
-                // triangles/depth;
-                // the exact runtime UV remap is still UNKNOWN, so this pass uses
-                // the main UVs for now (visual partial, numeric dump complete).
+                // journal blend preset 1, key106=1, key10=2).  Same car
+                // triangles/depth; the vertex buffer rvx206 carries the
+                // alternate UVs from sub_4F09D0 (parabola of M_slot * FCE
+                // normal, see rival_206_uv), NOT the main UVs.  Round657: the
+                // seven M_slot constants were fitted on the pairfinal journal
+                // frame and are pose/model dependent (residual vs the tick451
+                // v4 oracle is 3804/5415 P328 vertices, max 4.038e-3).
                 if ri < rivals_len {
                     if let Some(&tex206) = self.textures.get("runtime:206") {
                         let first206 = if rvx206.is_empty() {

@@ -35,13 +35,17 @@
 //! * `sub_403430` → speed signed → abs copy
 //! * `sub_44DFD0` → [`r591_support_radius`] (`gstate` 8/8 exact, dir=right)
 //! * `sub_4E9A50` / `sub_4F3DD0` → [`r591_road_height`] (partial: lag)
-//! * `sub_4F64E0` → [`r591_planar_speed`] (partial: lag)
+//! * `sub_4F64E0` → [`r591_planar_speed`] (verified: Round642 dump-code oracle,
+//!   24/24 fsqrt inputs, 32 zero-state early returns)
 //! * `sub_4FEB60` → [`r591_steering_magnitude`] (the `+0x548` writer, verified row;
 //!   dump racer0 = |smoothed+1|/128, racers 1..7 keep 0.0)
 //! * `sub_460A90` → input mapping only (`retail_align_upgrade32::sub_460a90_upgrade`);
 //!   it does NOT write `+0x548` (Round640 correction of the old annotation)
-//! * `sub_40E340` → [`r591_local_velocity`] (partial: racer0 only)
-//! * `sub_44E070` → [`r591_road_forward_speed`] (partial: lag)
+//! * `sub_40E340` → [`r642_40e340_apply`] (verified: Round642 dump-code
+//!   oracle 48/48 gate-open racers; damps the local components and rebuilds
+//!   the world velocity/angular velocity from the vehicle basis)
+//! * `sub_44E070` → [`r591_road_forward_speed`] (verified: Round642 dump-code
+//!   oracle, 56/56 x87 f32 returns; x,y,z order with f32 partial stores)
 
 #![allow(dead_code)]
 
@@ -410,8 +414,14 @@ pub fn r591_steering_magnitude(smoothed_steering: i32) -> f32 {
     ((smoothed_steering + 1).abs() as f32) / 128.0
 }
 
-/// `sub_40E340`: velocity projected onto the handling frame (`right`, `up`,
-/// `forward`), stored at racer+0x430 / +0x434 / +0x43C.
+/// Round591 inverse-view helper: the component of the stored world velocity
+/// along the handling-frame axes.  Round642 correction: `sub_40E340` does
+/// **not** compute this projection — it damps the already-stored local
+/// components at racer+0x434/+0x438/+0x43C and rebuilds the world velocity
+/// at +0x14/+0x18/+0x1C from the vehicle basis (+0x34/+0x40/+0x4C).  See
+/// [`r642_40e340_apply`] for the verified model.  This helper is retained
+/// because its orthonormal relation still describes the handling-frame
+/// semantics of the locals (with the documented tick lag in the dumps).
 pub fn r591_local_velocity(
     velocity: [f32; 3],
     right: [f32; 3],
@@ -425,11 +435,129 @@ pub fn r591_local_velocity(
     ]
 }
 
+/// `dbl_591600` = 22.3515 (planar-speed threshold for the forward damping).
+pub const R642_DBL_591600: f64 = f64::from_bits(0x4036_59FB_E76C_8B44);
+/// `dbl_591608` = 0.95, `dbl_591610` = 0.98 (forward damping).
+pub const R642_DBL_591608: f64 = f64::from_bits(0x3FEE_6666_6666_6666);
+pub const R642_DBL_591610: f64 = f64::from_bits(0x3FEF_5C28_F5C2_8F5C);
+/// `dbl_591618` = 0.85 (right damping), `dbl_591620` = 0.5.
+pub const R642_DBL_591618: f64 = f64::from_bits(0x3FEB_3333_3333_3333);
+pub const R642_DBL_591620: f64 = f64::from_bits(0x3FE0_0000_0000_0000);
+/// `dbl_591628` = 5.0, `dbl_591630` = -10.0 (keep/reduce forward band).
+pub const R642_DBL_591628: f64 = f64::from_bits(0x4014_0000_0000_0000);
+pub const R642_DBL_591630: f64 = f64::from_bits(0xC024_0000_0000_0000);
+/// `dbl_591638` = 0.1, `dbl_591640` = 0.2.
+pub const R642_DBL_591638: f64 = f64::from_bits(0x3FB9_9999_9999_999A);
+pub const R642_DBL_591640: f64 = f64::from_bits(0x3FC9_9999_9999_999A);
+/// Gate constant from the `cmp dword [eax+0x80], 0x3f666666` (0.9f).
+pub const R642_40E340_GATE_80: i32 = 0x3F66_6666;
+
+/// Observed result of the `sub_40E340` body: the two rebuilt world vectors
+/// and the auxiliary fields it leaves in the racer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct R64240e340Out {
+    pub world_velocity: [f32; 3],
+    pub world_angular: [f32; 3],
+    pub aux: [f32; 5],
+    pub flags: [u8; 5],
+}
+
+/// `sub_40E340` body (verified by Round642 dump-code oracle, 48/48 gate-open
+/// racer states bit exact at FPCW 0x027F; the 8 dialog racers fail the gate
+/// because `i32[+0x80] < 0.9f`, so the function returns without writing).
+///
+/// Order from the decompiled function and the 0x40E340 disassembly:
+/// clear +0x510/+0x514/+0x4E4/+0x500/+0x464, bytes +0x450/+0x454/+0x455
+/// (and set +0x451=0xFF), OR 2 into byte +0x4EC; damp forward by 0.98 when
+/// `planar_speed(+0x19C) >= 22.3515` else 0.95, right by 0.85 and the local
+/// angular up component(+0x444) by 0.5; outside the [-10,5] forward band set
+/// +0x514=|forward|*0.1, inside halve the forward; |+0x444|>0.2 adds to
+/// +0x514; when |forward|<|right| set +0x510=+0x514=|right| and right*=0.2;
+/// finally world velocity(+0x14..) = local(+0x434/+0x438/+0x43C) * basis and
+/// world angular(+0x58..) = local angular(+0x440/+0x444/+0x448) * basis.
+/// `basis` rows are the vehicle right/up/forward at +0x34/+0x40/+0x4C.
+pub fn r642_40e340_apply(
+    gate_word_1a4: u16,
+    gate_i32_80: i32,
+    planar_speed: f32,
+    local_velocity: &mut [f32; 3],
+    local_angular: &mut [f32; 3],
+    basis: &[[f32; 3]; 3],
+    aux: &mut [f32; 5],
+    flags: &mut [u8; 5],
+) -> Option<R64240e340Out> {
+    if gate_word_1a4 != 0 || gate_i32_80 < R642_40E340_GATE_80 {
+        return None;
+    }
+    *aux = [0.0; 5];
+    flags[0] = 0;
+    flags[1] = 0xFF;
+    flags[2] = 0;
+    flags[3] = 0;
+    flags[4] |= 2;
+
+    let factor = if f64::from(planar_speed) >= R642_DBL_591600 {
+        R642_DBL_591610
+    } else {
+        R642_DBL_591608
+    };
+    local_velocity[2] = (f64::from(local_velocity[2]) * factor) as f32;
+    local_velocity[0] = (f64::from(local_velocity[0]) * R642_DBL_591618) as f32;
+    local_angular[1] = (f64::from(local_angular[1]) * R642_DBL_591620) as f32;
+
+    let fwd = local_velocity[2];
+    if fwd >= 5.0 || fwd <= -10.0 {
+        aux[1] = (f64::from(fwd.abs()) * R642_DBL_591638) as f32;
+    } else {
+        local_velocity[2] = (f64::from(fwd) * R642_DBL_591620) as f32;
+    }
+    if f64::from(local_angular[1].abs()) > R642_DBL_591640 {
+        aux[1] = (f64::from(local_angular[1].abs()) + f64::from(aux[1])) as f32;
+    }
+    let right = local_velocity[0];
+    if f64::from(local_velocity[2].abs()) < f64::from(right.abs()) {
+        let r = right.abs();
+        aux[0] = r;
+        aux[1] = r;
+        local_velocity[0] = (f64::from(right) * R642_DBL_591640) as f32;
+    }
+
+    let mut world_velocity = [0.0f32; 3];
+    let mut world_angular = [0.0f32; 3];
+    for comp in 0..3 {
+        let mut v = f64::from(local_velocity[0]) * f64::from(basis[0][comp]);
+        v += f64::from(local_velocity[1]) * f64::from(basis[1][comp]);
+        v += f64::from(local_velocity[2]) * f64::from(basis[2][comp]);
+        world_velocity[comp] = v as f32;
+        let mut w = f64::from(local_angular[0]) * f64::from(basis[0][comp]);
+        w += f64::from(local_angular[1]) * f64::from(basis[1][comp]);
+        w += f64::from(local_angular[2]) * f64::from(basis[2][comp]);
+        world_angular[comp] = w as f32;
+    }
+    Some(R64240e340Out {
+        world_velocity,
+        world_angular,
+        aux: *aux,
+        flags: *flags,
+    })
+}
+
 /// `sub_44E070`: velocity projected onto the road frame forward vector, the
 /// value `sub_44E150` writes to racer+0x820 (`speed_signed`, then fabs at
 /// +0x824).
+///
+/// Round 642: the disassembly (0x44E07C..0x44E0B2) does *not* use the z,y,x
+/// f32 dot of [`r591_dot3`].  It stores every partial sum to an f32 local:
+/// `s = f32(vx * fx)`, `s = f32(vy * fy + s)`, `s = f32(vz * fz + s)`.  The
+/// multiplication/addition are evaluated by x87 at the Windows default
+/// precision (FPCW 0x027F, 53-bit significand) before the f32 store, so the
+/// middle two steps are rounded in f64 first and then cast to f32.  This
+/// reproduces all 56 (7 dumps x 8 racers) dump-code oracle outputs bit
+/// exactly; the old `r591_dot3` z,y,x ordering differs by 1 ulp on 5 of them.
 pub fn r591_road_forward_speed(velocity: [f32; 3], road_forward: [f32; 3]) -> f32 {
-    r591_dot3(velocity, road_forward)
+    let s = velocity[0] * road_forward[0];
+    let s = (f64::from(velocity[1]) * f64::from(road_forward[1]) + f64::from(s)) as f32;
+    (f64::from(velocity[2]) * f64::from(road_forward[2]) + f64::from(s)) as f32
 }
 
 #[cfg(test)]
@@ -1034,5 +1162,216 @@ mod tests {
             }
         }
         assert_eq!(exact, 24);
+    }
+
+    /// Round 642: the full `sub_4F64E0` and `sub_44E070` bodies were executed
+    /// on all seven dumps' own memory (Unicorn, FPCW=0x027F, 56 racer states).
+    /// All 56 calls completed.  For `sub_44E070` the 56 returned x87 values
+    /// equal [`r591_road_forward_speed`] bit for bit (this is why the helper
+    /// now uses the x/y/z order and the f32 partial stores from the asm).
+    /// For `sub_4F64E0` the 32 racers with zero velocity leave +0x19C at 0
+    /// without reaching `fsqrt`; the 24 gameplay racers (pairfinal, inputlive,
+    /// inputlive2) reach 0x4F659B and the hooked f32 operands at racer+0x14 /
+    /// +0x1C satisfy `sqrt(vx^2 + vz^2) == [racer+0x19C]` bit for bit.  Note
+    /// that the *stored* +0x19C in the dumps is the value from before the
+    /// last velocity update (that lag is why this row was partial); the
+    /// oracle writes the recomputed value, which is exactly the formula.
+    #[test]
+    fn r642_t0_planar_and_road_forward_speed_oracles_match_dump_state() {
+        let data: Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round642_velocity_oracle.json"
+        ))
+        .unwrap();
+        let mut checked = 0usize;
+        let mut sqrt_cases = 0usize;
+        for name in [
+            "pairfinal",
+            "gstatecheck",
+            "gstatecheck2",
+            "inputlive",
+            "inputlive2",
+            "dialog",
+            "pause",
+        ] {
+            let rows = data["dumps"][name].as_array().unwrap();
+            assert_eq!(rows.len(), 8, "{name}");
+            for r in rows {
+                let velocity = bits3(r, "velocity_bits");
+                let road_forward = bits3(r, "road_forward_bits");
+                assert_eq!(
+                    r591_road_forward_speed(velocity, road_forward).to_bits(),
+                    r["oracle_44e070_bits"].as_u64().unwrap() as u32,
+                    "{name} racer {}: sub_44E070 x87 return",
+                    r["racer"]
+                );
+                let planar = r["oracle_4f64e0_planar_bits"].as_u64().unwrap() as u32;
+                if let Some(vx) = r.get("sqrt_input_vx_bits") {
+                    let vx = f32::from_bits(vx.as_u64().unwrap() as u32);
+                    let vz = f32::from_bits(r["sqrt_input_vz_bits"].as_u64().unwrap() as u32);
+                    assert_eq!(
+                        r591_planar_speed([vx, 0.0, vz]).to_bits(),
+                        planar,
+                        "{name} racer {}: sub_4F64E0 fsqrt operands",
+                        r["racer"]
+                    );
+                    sqrt_cases += 1;
+                } else {
+                    // Zero-velocity dumps never reach 0x4F659B (the function
+                    // early-returns); the stored dump field already is 0.
+                    assert_eq!(planar, 0, "{name} racer {}", r["racer"]);
+                }
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 56);
+        assert_eq!(sqrt_cases, 24);
+        assert_eq!(data["fpcw"].as_u64(), Some(0x027F));
+    }
+
+    /// Round 642: `sub_40E340` executed on the seven dumps' own racer records
+    /// (Unicorn, FPCW=0x027F).  The gate `word[+0x1A4]==0 && i32[+0x80]>=0.9f`
+    /// passes for 48/56 racers; the eight dialog racers (i32[+0x80]==0) return
+    /// without any write.  For the 48 gate-open states the verified model
+    /// [`r642_40e340_apply`] reproduces every observed output: world velocity
+    /// +0x14/+0x18/+0x1C, world angular velocity +0x58/+0x5C/+0x60, the damped
+    /// local values +0x434/+0x438/+0x43C and +0x440/+0x444/+0x448, the
+    /// +0x510/+0x514/+0x4E4/+0x500/+0x464 clears, byte +0x451=0xFF and the
+    /// +0x4EC |= 2 flag — 48/48 bit exact, 8/8 skipped states unchanged.
+    #[test]
+    fn r642_t0_40e340_velocity_from_local_damping_oracle() {
+        let data: Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round642_40e340_oracle.json"
+        ))
+        .unwrap();
+        let mut ran = 0usize;
+        let mut skipped = 0usize;
+        for name in [
+            "pairfinal",
+            "gstatecheck",
+            "gstatecheck2",
+            "inputlive",
+            "inputlive2",
+            "dialog",
+            "pause",
+        ] {
+            let rows = data["dumps"][name].as_array().unwrap();
+            assert_eq!(rows.len(), 8, "{name}");
+            for r in rows {
+                let bits = |key: &str| -> Vec<u32> {
+                    r[key]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.as_u64().unwrap() as u32)
+                        .collect()
+                };
+                let mut local_velocity = bits3(r, "local_velocity_bits_in");
+                let mut local_angular = bits3(r, "local_angular_bits_in");
+                let bb = bits("basis_bits");
+                let mut basis = [[0.0f32; 3]; 3];
+                for (i, b) in bb.iter().enumerate() {
+                    basis[i / 3][i % 3] = f32::from_bits(*b);
+                }
+                let mut aux = [0.0f32; 5];
+                for (i, b) in bits("aux_bits_in").iter().enumerate() {
+                    aux[i] = f32::from_bits(*b);
+                }
+                let mut flags = [0u8; 5];
+                for (i, f) in r["flags_in"].as_array().unwrap().iter().enumerate() {
+                    flags[i] = f.as_u64().unwrap() as u8;
+                }
+                let gate_word = r["gate_word_1a4"].as_u64().unwrap() as u16;
+                let gate_80 = r["gate_i32_80"].as_i64().unwrap() as i32;
+                let planar = f32::from_bits(r["planar_bits"].as_u64().unwrap() as u32);
+                let out = r642_40e340_apply(
+                    gate_word,
+                    gate_80,
+                    planar,
+                    &mut local_velocity,
+                    &mut local_angular,
+                    &basis,
+                    &mut aux,
+                    &mut flags,
+                );
+                match out {
+                    None => {
+                        assert!(!r["ran"].as_bool().unwrap(), "{name} racer {}", r["racer"]);
+                        assert_eq!(
+                            local_velocity.map(f32::to_bits).to_vec(),
+                            bits("local_velocity_bits_in"),
+                            "{name} skipped local_velocity"
+                        );
+                        assert_eq!(
+                            local_angular.map(f32::to_bits).to_vec(),
+                            bits("local_angular_bits_in"),
+                            "{name} skipped local_angular"
+                        );
+                        assert_eq!(
+                            aux.map(f32::to_bits).to_vec(),
+                            bits("aux_bits_in"),
+                            "{name} skipped aux"
+                        );
+                        assert_eq!(
+                            flags.to_vec(),
+                            r["flags_in"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .map(|f| f.as_u64().unwrap() as u8)
+                                .collect::<Vec<_>>(),
+                            "{name} skipped flags"
+                        );
+                        skipped += 1;
+                    }
+                    Some(o) => {
+                        assert!(r["ran"].as_bool().unwrap(), "{name} racer {}", r["racer"]);
+                        assert_eq!(
+                            o.world_velocity.map(f32::to_bits).to_vec(),
+                            bits("velocity_bits_out"),
+                            "{name} racer {} world velocity",
+                            r["racer"]
+                        );
+                        assert_eq!(
+                            o.world_angular.map(f32::to_bits).to_vec(),
+                            bits("angular_bits_out"),
+                            "{name} racer {} world angular",
+                            r["racer"]
+                        );
+                        assert_eq!(
+                            local_velocity.map(f32::to_bits).to_vec(),
+                            bits("local_velocity_bits_out"),
+                            "{name} racer {} damped local velocity",
+                            r["racer"]
+                        );
+                        assert_eq!(
+                            local_angular.map(f32::to_bits).to_vec(),
+                            bits("local_angular_bits_out"),
+                            "{name} racer {} damped local angular",
+                            r["racer"]
+                        );
+                        assert_eq!(
+                            o.aux.map(f32::to_bits).to_vec(),
+                            bits("aux_bits_out"),
+                            "{name} racer {} aux",
+                            r["racer"]
+                        );
+                        assert_eq!(
+                            o.flags.to_vec(),
+                            r["flags_out"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .map(|f| f.as_u64().unwrap() as u8)
+                                .collect::<Vec<_>>(),
+                            "{name} racer {} flags",
+                            r["racer"]
+                        );
+                        ran += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(ran, 48);
+        assert_eq!(skipped, 8);
     }
 }

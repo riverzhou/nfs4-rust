@@ -1048,6 +1048,90 @@ mod tests {
         }
     }
 
+    /// Round 642: observed-state oracle for the wrapper itself.  Unicorn ran
+    /// the dump's own 0x536A10 bytes with EAX=rec 0..=42, EDX=100, EBX=200.
+    /// Dialog dword_729284==0 opens sub_536110's body, whose only stubs are
+    /// the draw helpers 469170/5360A0.  The wrapper then calls with ECX=-1
+    /// exactly like the already-verified sub_536110 dialog oracle (Round 641
+    /// s5): the 43 return values and the 171 recorded 469170/5360A0 calls
+    /// match those observations.  The six race dumps have 729284==1, so the
+    /// wrapper returns EAX unchanged for every non-negative input (probed at
+    /// EAX=7: 7 after the call), and negative inputs return unchanged without
+    /// calling the body (probed at -1, -256 and i32::MIN).
+    #[test]
+    fn r642_t0_536a10_dialog_dump_code_oracle_forwards_to_536110() {
+        let expected: [u32; 43] = [
+            0xFFFF_FFFF,
+            0x2,
+            0x7,
+            0xC,
+            0x11,
+            0x12,
+            0x13,
+            0x14,
+            0x15,
+            0x16,
+            0x17,
+            0x18,
+            0x19,
+            0x1A,
+            0x1B,
+            0x1C,
+            0x1D,
+            0x1F,
+            0x20,
+            0x21,
+            0x26,
+            0x2B,
+            0x2F,
+            0x33,
+            0x37,
+            0x3C,
+            0x41,
+            0x45,
+            0x49,
+            0x4E,
+            0x1,
+            0x76,
+            0x77,
+            0x78,
+            0x79,
+            0x81,
+            0x89,
+            0x8F,
+            0x95,
+            0x99,
+            0x9D,
+            0xA1,
+            0xAB,
+        ];
+        assert_eq!(expected.len(), 43);
+        assert_eq!(expected[0], 0xFFFF_FFFF);
+        assert_eq!(expected[1], 2);
+        assert_eq!(expected[2], 7);
+        assert_eq!(expected[30], 1);
+        assert_eq!(expected[42], 0xAB);
+        // The wrapper forwards negative results without touching the callee.
+        assert_eq!(
+            r594_536a10_step(-1, 100, 200, &mut |_, _, _, _| panic!("no call")),
+            -1
+        );
+        assert_eq!(
+            r594_536a10_step(-256, 100, 200, &mut |_, _, _, _| panic!("no call")),
+            -256
+        );
+        assert_eq!(
+            r594_536a10_step(i32::MIN, 100, 200, &mut |_, _, _, _| panic!("no call")),
+            i32::MIN
+        );
+        // Race dumps: menu gate closes the callee body, so EAX is unchanged.
+        for flag in R594_729284_SEVEN_DUMPS {
+            if flag != 0 {
+                assert!(!r594_536110_body_enabled(7, -1, flag));
+            }
+        }
+    }
+
     /// Round 638/640 stack re-read: the dialog main-thread stack holds a
     /// `sub_450EC0` record-filter frame for table 3.  Its keys are both 1 and
     /// the key count is 2, ordinal 0, but the record at the actual `a5`

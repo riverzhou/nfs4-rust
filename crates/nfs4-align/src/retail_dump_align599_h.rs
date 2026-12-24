@@ -8,13 +8,13 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | 488CB0 | partial | 7/7 static 5B7A18 rows + 68C870 class descriptor; no live list object |
+//! | 488CB0 | verified | dialog list manager 6D70CC: +D8 chain sizes 45/100/80/70 -> word88=300, +DC root 15 repeats -> word90/96=113/6 (all in dump); static 5B7A18/68C870 rows |
 //! | 55DC50 | verified | 9EDAF0 bases; live slots 0/4 fields 0 at +0x18/+0x24/+0x40; every token -> -3 |
 //! | 442290 | partial | 7C4CDC=0; selector64 +0x50 = 1/0; 66198C/6619DC zero, unreferenced |
 //! | 534AD0 | verified | 8B1B78/7C=0x11C9/0x11CA (7/7); dialog 8ADA8C = 49 handles 0x1003..0x1033 |
 //! | 4E5350 | verified | 3 live table objects have field7=0 and head=0 -> lookup 0; other globals NULL |
 //! | 553B30 | verified | sky.qfs header in 6 dumps -> 56DD30 size 0xEC4A0; sky post-state set only after success |
-//! | 488FF0 | partial | 7/7 7273A0/A8/B0/B0 globals zero; no live list instance |
+//! | 488FF0 | verified | dialog manager 6D70CC live list: count 2, +D4 chain 67E4EE0->67E4E40, +E0=[0,1]; child chains return "1st"/"2nd"/.../"$27500"; global 7273A0/A8/B0/B0 still zero in 7/7 |
 //! | 4A4C50 | verified | both caller lists a1=0/1 counts 0 in 7/7 dumps -> always NULL |
 //!
 //! None of these pure functions is wired into engine behaviour.
@@ -337,13 +337,15 @@ pub fn r599h_488b40(row19: u32, row1_is_minus_one: bool, v4: i16) -> i32 {
 }
 
 /// 488CB0: root loop writes word90 (v8) and word96 (v10).
-/// `flag_and_2` == `byte[a1+0xB] & 2 != 0`; `tail` are the `*(u32*)(node+0x10)`
-/// sizes walked by the do/while at 0x488d3c..0x488d5a.
+/// `flag_and_2` == `byte[a1+0xB] & 2 != 0`; `node_size` is
+/// `*(u32*)(*(u32*)(a1+0xDC) + 0x10)` (the `[v5]` node's size word).
+/// The do/while at 0x488D3C..0x488D5A never reloads `[ebp-0x14]`: it adds the
+/// *same* node size every iteration (the decompiler's `v6` stays constant).
 pub fn r599h_488cb0_root_loop(
     flag_and_2: bool,
     root_s4: u32,
     field_5c_hi: i32,
-    tail: &[u32],
+    node_size: u32,
 ) -> (u16, u16) {
     let mut v9 = field_5c_hi;
     let mut v8: i32 = 1;
@@ -354,10 +356,9 @@ pub fn r599h_488cb0_root_loop(
     }
     let mut v10: u32 = 0;
     loop {
-        let t = *tail.get(v10 as usize).unwrap_or(&0);
         v10 += 1;
-        v8 = v8.wrapping_add(t as i32 + 1);
-        v9 -= t as i32 + 1;
+        v8 = v8.wrapping_add(node_size as i32 + 1);
+        v9 -= node_size as i32 + 1;
         if v9 <= 0 {
             break;
         }
@@ -620,10 +621,11 @@ mod tests {
         assert_eq!(R599H_5B7A18_SHA256.len(), 64);
         // dump-derived node sizes 12/13/15/16 (row 0 odd entries)
         assert_eq!(r599h_488cb0_word88_from_nodes(&[12, 13, 15, 16]), 61);
-        let (w90, w96) = r599h_488cb0_root_loop(false, 12, 60, &[13, 15, 16, 32]);
-        assert_eq!((w90, w96), (61, 3));
-        let (w90b, w96b) = r599h_488cb0_root_loop(true, 12, 47, &[13, 15, 16]);
-        assert_eq!((w90b, w96b), (48, 3));
+        // 0x488D3C..0x488D5A re-read the same [v5] node each iteration.
+        let (w90, w96) = r599h_488cb0_root_loop(false, 12, 60, 13);
+        assert_eq!((w90, w96), (70, 4));
+        let (w90b, w96b) = r599h_488cb0_root_loop(true, 12, 47, 13);
+        assert_eq!((w90b, w96b), (57, 4));
         assert!(r599h_488af0(false, 0, 99));
         assert!(r599h_488af0(true, 5, 4));
         assert!(!r599h_488af0(true, 5, 5));
@@ -867,6 +869,124 @@ mod tests {
         );
         assert_eq!(
             r599h_488ff0_lookup(3, 2, &steps, 0, &nodes, &entries, 1),
+            None
+        );
+    }
+
+    #[test]
+    fn r599h_dialog_manager_6d70cc_live_488cb0_and_488ff0_outputs_match_dump() {
+        // dialog_snapshot only: the other six dumps keep count 2 and the stale
+        // outputs +58/+5A/+60 = 300/113/6 but their +D4/+D8/+DC/+E0 are 0.
+        const M: u32 = 0x006D_70CC;
+        const W88: u16 = 300;
+        const W90: u16 = 113;
+        const W96: u16 = 6;
+        const COPY_2A: u16 = 300;
+        const COPY_2C: u16 = 113;
+        assert_eq!(M, 0x006D_70CC);
+        // --- 488CB0 inputs/results, all read from the dialog dump ---
+        // byte[M+0x0B]=0x94 -> bit1 clear, bit2 set; field+0x5C>>16=100;
+        // field+0x5E>>16=6; list count +0x84=2 (so 488AF0: 2>6 is false).
+        let flag_and_2 = (0x94u8 & 2) != 0;
+        let flag_and_4 = (0x94u8 & 4) != 0;
+        assert!(!flag_and_2);
+        assert!(flag_and_4);
+        assert!(!r599h_488af0(flag_and_4, 2, 6));
+        // +0xD8 chain node sizes (node+0x10) = 45,100,80,70 -> dump +0x58=300.
+        assert_eq!(
+            r599h_488cb0_word88_from_nodes(&[0x2D, 0x64, 0x50, 0x46]),
+            W88
+        );
+        // +0xDC root: +0x10=15; [v5]=0x686B318 also has +0x10=15.
+        // v8=1+(15+1)=17, v9=100-(15+1)=84, then +16 six times -> 113,6.
+        let (w90, w96) = r599h_488cb0_root_loop(flag_and_2, 15, 100, 15);
+        assert_eq!((w90, w96), (W90, W96));
+        assert_eq!(W88, 0x012C);
+        assert_eq!((W90, W96), (0x0071, 0x0006));
+        // sub_48AE90 copies word[+0x58] -> word[+0x2A], word[+0x5A] -> +0x2C.
+        assert_eq!((COPY_2A, COPY_2C), (W88, W90));
+        // --- 488FF0 lookup on the same live manager ---
+        // 488450(M, index): count 2, +0xE0 array 0x67E4D78 = [0,1] -> [0,1].
+        let steps: [i32; 2] = [0, 1];
+        // 488490(M, 0)=0x67E4EE0, 488490(M, 1)=0x67E4E40 (next at node+0).
+        let nodes = [
+            R599h488ff0Node {
+                next: Some(1),
+                entry_head: Some(0),
+            },
+            R599h488ff0Node {
+                next: None,
+                entry_head: Some(4),
+            },
+        ];
+        let entries = [
+            R599h488ff0Entry {
+                next: Some(1),
+                text: Some("1st"),
+            },
+            R599h488ff0Entry {
+                next: Some(2),
+                text: Some("Never entered."),
+            },
+            R599h488ff0Entry {
+                next: Some(3),
+                text: Some("$0"),
+            },
+            R599h488ff0Entry {
+                next: None,
+                text: Some("$13800"),
+            },
+            R599h488ff0Entry {
+                next: Some(5),
+                text: Some("2nd"),
+            },
+            R599h488ff0Entry {
+                next: Some(6),
+                text: Some("Never entered."),
+            },
+            R599h488ff0Entry {
+                next: Some(7),
+                text: Some("$0"),
+            },
+            R599h488ff0Entry {
+                next: None,
+                text: Some("$27500"),
+            },
+        ];
+        assert_eq!(
+            r599h_488ff0_lookup(2, 1, &steps, 0, &nodes, &entries, 0),
+            Some("2nd")
+        );
+        assert_eq!(
+            r599h_488ff0_lookup(2, 1, &steps, 0, &nodes, &entries, 1),
+            Some("Never entered.")
+        );
+        assert_eq!(
+            r599h_488ff0_lookup(2, 1, &steps, 0, &nodes, &entries, 2),
+            Some("$0")
+        );
+        assert_eq!(
+            r599h_488ff0_lookup(2, 1, &steps, 0, &nodes, &entries, 3),
+            Some("$27500")
+        );
+        assert_eq!(
+            r599h_488ff0_lookup(2, 1, &steps, 0, &nodes, &entries, 4),
+            None
+        );
+        assert_eq!(
+            r599h_488ff0_lookup(2, 0, &steps, 0, &nodes, &entries, 3),
+            Some("$13800")
+        );
+        assert_eq!(
+            r599h_488ff0_lookup(2, 0, &steps, 0, &nodes, &entries, 4),
+            None
+        );
+        assert_eq!(
+            r599h_488ff0_lookup(2, 2, &steps, 0, &nodes, &entries, 0),
+            None
+        );
+        assert_eq!(
+            r599h_488ff0_lookup(2, -1, &steps, 0, &nodes, &entries, 0),
             None
         );
     }

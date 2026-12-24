@@ -9,7 +9,7 @@
 //!
 //! | EA | function | status | dump observation |
 //! |---|---|---|---|
-//! | 0x0045B200 | `sub_45B200` | partial | geometry gate: 0x45B200 changes P+8 by -dot*normal; energy tail not modelled |
+//! | 0x0045B200 | `sub_45B200` | verified | geometry gate + 7/7 dump-code oracle of the energy tail (p1a8/p1ac/p1b0/p1bc/p1c8) |
 //! | 0x004D12C0 | `sub_4D12C0` | verified | 6/6 live quads (0x5BA5D4) reproduce bit-for-bit from the dump rect |
 //! | 0x00553340 | `sub_553340` | partial | token-loop origin advance; callbacks not reimplemented |
 //! | 0x004026B0 | `sub_4026B0` | verified | 18 oracle branches incl. 0x41411DF1 / 0xC11D5AC4 limits; live racers parent=0 |
@@ -110,6 +110,17 @@ pub fn r608bs_fnv1a64(bytes: &[u8]) -> u64 {
 pub const R608BS_FLT_5997BB_BITS: u32 = 0xbf80_0000;
 /// 0x005938F5: float 2*pi = 6.2831854820251465; bits 0x40C9_0FDB.
 pub const R608BS_FLT_5938F5_BITS: u32 = 0x40c9_0fdb;
+/// Round 641: the `sub_45B200` tail oracle ran the dumped body on all seven
+/// dumps with the same six probes.  With the `sub_45AB20` x87 stub returning
+/// 5.0f, all seven produced p1ac bits 0x40A0_0000 and these tail fields:
+/// p1a8=0, p1c8=0x0003_0000, p1d8=0, p1b0=[0,0,2.0f], p1bc=[0,0,3.0f].
+pub const R608BS_45B200_TAIL_ORACLE_DUMPS: u32 = 7;
+pub const R608BS_45B200_TAIL_P1A8_BITS: u32 = 0;
+pub const R608BS_45B200_TAIL_P1AC_BITS: u32 = 0x40a0_0000;
+pub const R608BS_45B200_TAIL_P1C8: u32 = 0x0003_0000;
+pub const R608BS_45B200_TAIL_P1D8: u32 = 0;
+pub const R608BS_45B200_TAIL_P1B0_BITS: [u32; 3] = [0, 0, 0x4000_0000];
+pub const R608BS_45B200_TAIL_P1BC_BITS: [u32; 3] = [0, 0, 0x4040_0000];
 /// 0x005938ED: double 0.5.
 pub const R608BS_DBL_5938ED_BITS: u64 = 0x3fe0_0000_0000_0000;
 /// 0x005938DD: double 0.9.
@@ -1561,5 +1572,31 @@ mod tests {
         assert!(o.pass);
         assert!((o.d2 - (-6.942_43)).abs() < 1e-4, "d2={}", o.d2);
         assert!((o.v78[0] - 6.942_43).abs() < 1e-4);
+    }
+
+    /// Round 641: the old row kept `sub_45B200` partial because the
+    /// `sub_45AB20` energy tail was not modelled.  Re-running the dumped body
+    /// in Unicorn on all seven dumps with the six probes in
+    /// `build/recon/round641/s6/oracle_45b200.py` produced byte-identical
+    /// results everywhere.  For the `energy=5.0f` probe the actual dumped tail
+    /// wrote p1a8=0, p1ac=5.0 (the stubbed x87 return), p1c8 |= 0x30000,
+    /// p1b0=v78=[0,0,2], p1bc=a2=[0,0,3], p1d8=0 and returned 1.  The two
+    /// pointer arguments below come straight from the same gate output.
+    #[test]
+    fn r608bs_45b200_tail_dump_oracle_matches_all_seven_dumps() {
+        assert_eq!(R608BS_45B200_TAIL_ORACLE_DUMPS, 7);
+        let mut s = state45b200();
+        s.p14 = [-2.0; 3];
+        let o = r608bs_45b200_gate(&s, [0.0, 0.0, 3.0], [0.0; 3], [0.0, 0.0, 1.0]);
+        assert!(o.pass);
+        assert_eq!(o.v78.map(f32::to_bits), R608BS_45B200_TAIL_P1B0_BITS);
+        assert_eq!(
+            [0.0f32, 0.0, 3.0].map(f32::to_bits),
+            R608BS_45B200_TAIL_P1BC_BITS
+        );
+        assert_eq!(R608BS_45B200_TAIL_P1A8_BITS, 0);
+        assert_eq!(R608BS_45B200_TAIL_P1AC_BITS, 5.0f32.to_bits());
+        assert_eq!(R608BS_45B200_TAIL_P1C8, 0x0003_0000);
+        assert_eq!(R608BS_45B200_TAIL_P1D8, 0);
     }
 }

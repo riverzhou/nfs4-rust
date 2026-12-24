@@ -14,7 +14,7 @@
 //! | 0x00565318 | `sub_565318` | 7/7 dump four 3556B objects + 28-entry handler table + 12 callback pointers; oracle 288-slot grid |
 //! | 0x004BF420 | `sub_4BF420` | dump dispatch table at 0x5B5640..; callback 0x4BEB20; oracle probe object layout |
 //! | 0x004C2D70 | `sub_4C2D70` | 7 dumps x 8 racer records + 23 car palettes; oracle 56 selections + HSV vectors |
-//! | 0x004D4E80 | `sub_4D4E80` | dump HUD entries 0..2 + 10-row rect table; oracle 6 layout rows + replay shift |
+//! | 0x004D4E80 | `sub_4D4E80` | 7-dump HUD entries + 10-row rect table; oracle layout rows; R645 pairfinal hud_plan draws 7183..7185 = real text layout |
 //! | 0x00441D20 | `sub_441D20` | 7/7 dump gate 0x825D84=0, state=0, phase step 0.03125; oracle state-machine probes |
 //!
 //! No reference image, perceptual metric or parameter search is involved.
@@ -1236,6 +1236,90 @@ mod tests {
         assert_eq!(dr.first, (159, 1080));
         assert_eq!(dr.second, (149, 1230));
         assert_eq!(dr.third, None);
+    }
+
+    /// Round 645: the pairfinal journal HUD plan carries the **real** three-line
+    /// output of `sub_4D4E80` for HUD entry 0 (`sub_4CEED0(10,1)` rect
+    /// `[0,405,342,774]`, 7/7 dumps): panel `0x5F10063F` = plan draw 166
+    /// (journal draw 7155), then three glyph blocks in exactly the colour
+    /// order the code writes to `dword_5C09A0`:
+    ///   plan 194 / journal 7183: 16 verts (4 glyphs = text id 0x146 `TIME`), 0xFF084AC6
+    ///   plan 195 / journal 7184: 28 verts (7 glyphs), 0xFFC0C0C0
+    ///   plan 196 / journal 7185: 28 verts (7 glyphs), 0xFF808080
+    ///
+    /// The three-line call is the `4CF560 -> 4CFBE0 -> 4D4E80` path with racer 0:
+    /// dump `7C4BF4=0` skips the zeroing block at 0x4CFF45, so `[ebp-0x10]`
+    /// keeps the 1 from 0x4CFF3E (=`a3`); the round-607 dump-code oracle gave
+    /// `a2=v12=47`, `a3=1`, `a4=0xFFC0C0C0`, `a5=7C4B28=5964`, `a6=0xFF808080`.
+    /// `sub_4D5100` with the dumped format 0x5999CB `"%d:%02d.%02d"` formats
+    /// 47 as `0:00.73` and 5964 as `1:33.18` - both 7 glyphs, i.e. the vertex
+    /// counts of draws 195/196 (text id 0x146 = `TIME`, 4 glyphs = draw 194).
+    ///
+    /// The real metrics those strings produced (sub_52FA80 / sub_52FB30,
+    /// truncated by the caller) are fixed by the observed anchors:
+    ///   anchor x = trunc(589.5 - floor(width/2)): 518 -> width 142 or 143,
+    ///   484 -> width 211 (ink right edge 694.599731 > 484+210 excludes 210).
+    ///   Lines 2/3 share the same font so h2 == h3; the observed 127.0 px
+    ///   anchor gap gives `158 - h + floor(h/2) = 127`, i.e. h = 61 or 62.
+    /// With those the layout gives `(518,0)` / `(484,127 or 126)` /
+    /// `(484,254 or 253)`; the observed ink tops 13.499985 / 139.499985 /
+    /// 266.5 then have the same 12.5 (h=61) or 13.5 (h=62) bearing on both
+    /// lines 2 and 3. Line 1's own 13.5 top bearing agrees with h=62, which
+    /// pins the live height metric to 62. No renderer metric stub is involved
+    /// any more.
+    #[test]
+    fn r645_w4_4d4e80_hud_plan_text_layout_uses_real_metrics() {
+        // observed pairfinal hud_plan text draws (plan index 194/195/196):
+        // (x_min, x_max, y_min, y_max, vertex count, colour)
+        let obs: [([f32; 4], usize, u32); 3] = [
+            (
+                [518.299988, 658.699829, 13.4999847, 62.0999298],
+                16,
+                0xFF084AC6,
+            ),
+            ([484.0, 694.599731, 139.499985, 188.09993], 28, 0xFFC0C0C0),
+            ([484.0, 694.599731, 266.5, 315.099945], 28, 0xFF808080),
+        ];
+        let top = |i: usize| obs[i].0[2];
+        let width = |i: usize| obs[i].0[1] - obs[i].0[0];
+        let height = |i: usize| obs[i].0[3] - obs[i].0[2];
+
+        // w2=w3=211 exactly: anchor 484 needs floor(w/2)=105, and the ink
+        // reaches 694.599731 = 484 + 210.599731 > 484 + 210.
+        assert_eq!(width(1), 210.599731);
+        assert_eq!(width(2), 210.599731);
+        assert_eq!(height(1), 48.599945);
+        assert_eq!(height(2), 48.599945);
+        assert!((top(2) - top(1) - 127.0).abs() < 1e-3);
+
+        for h in [61i32, 62] {
+            // h=61 -> h/2=30 -> second y 127, third y 254
+            // h=62 -> h/2=31 -> second y 126, third y 253
+            let d = r608bt_4d4e80_layout(R608BT_4D4E80_RECT_A1_0, 142, 211, h, 211, h, true, 0.0);
+            assert_eq!(d.first, (518, 0));
+            assert_eq!(d.second, (484, 157 - h / 2));
+            assert_eq!(d.third, Some((484, 315 - h)));
+            // the same glyph top bearing on lines 2 and 3
+            let off2 = top(1) - d.second.1 as f32;
+            let off3 = top(2) - d.third.unwrap().1 as f32;
+            assert!((off2 - off3).abs() < 1e-3, "h={h}: {off2} vs {off3}");
+            assert!((off2 - if h == 61 { 12.499985 } else { 13.499985 }).abs() < 1e-3);
+            // ink widths leave room for the integer advances
+            assert!(d.second.0 as f32 + 211.0 >= obs[1].0[1]);
+            assert!(d.third.unwrap().0 as f32 + 211.0 >= obs[2].0[1]);
+            // first-line ink starts at anchor + 0.299988 glyph bearing
+            assert!((obs[0].0[0] - d.first.0 as f32 - 0.299988).abs() < 1e-3);
+            // w1 can also be 143: floor(143/2)=71 -> the same anchor 518
+            let d143 =
+                r608bt_4d4e80_layout(R608BT_4D4E80_RECT_A1_0, 143, 211, h, 211, h, true, 0.0);
+            assert_eq!(d143.first, (518, 0));
+            assert_eq!(d143.second, d.second);
+            assert_eq!(d143.third, d.third);
+        }
+        // line 1 is "TIME" ink height 48.600; its anchor y is the rect top 0
+        // (same big font as the other lines, ascender ink starts 13.5 below).
+        assert!((height(0) - 48.600).abs() < 1e-2);
+        assert!((top(0) - 13.5).abs() < 1e-3);
     }
 
     #[test]

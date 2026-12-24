@@ -2088,7 +2088,7 @@ impl Engine {
                         None
                     };
                     rvx206.reserve(r.mesh206.vertices.len());
-                    for v in &r.mesh206.vertices {
+                    for (vi, v) in r.mesh206.vertices.iter().enumerate() {
                         let uv = match &live_uv_matrix {
                             Some(m) => crate::retail_runtime_layers::rival_206_uv_from_matrix(
                                 m,
@@ -2096,7 +2096,32 @@ impl Engine {
                             ),
                             None => v.uv,
                         };
-                        if let Some(pd) = self.debug_captured_proj.as_ref().and_then(|d| d.get(ri)) {
+                        // Round 659: the slot-206 pass draws the SAME FCE
+                        // triangles/vertices as the main rival pass
+                        // (mesh206 is a filtered clone of mesh: indices and
+                        // positions are unchanged, only 206 UV/colour differ).
+                        // Retail therefore hands both passes the same
+                        // sub_4F0E00/sub_4F1120 -> sub_454100 vertex positions.
+                        // Reuse the main pass' retail transform so the 206
+                        // rhw/z are not computed by the old f32 glam VP chain
+                        // (or the Round480 f64 capture approximation).
+                        if let Some((view, basis, combined, oh_rot)) = retail_rival_ctx.as_ref() {
+                            let mut src = r.fce_positions[vi];
+                            if r.oh_flags[vi] {
+                                if let Some(rot) = oh_rot {
+                                    src = crate::projection::rival_rotate_src(src, rot);
+                                }
+                            }
+                            let q = crate::projection::rival_part_view(
+                                r.part_origins[vi],
+                                r.captured_origin.unwrap().to_array(),
+                                basis,
+                                view,
+                            );
+                            let p = crate::projection::rival_camera_space(src, q, combined);
+                            let rvx = view.project_camera_rvx(p, v.color, uv[0], uv[1]);
+                            rvx206.push(rvx);
+                        } else if let Some(pd) = self.debug_captured_proj.as_ref().and_then(|d| d.get(ri)) {
                             // Round480 debug-only: rebuild the captured rival206 vertex using retail
                             // double-accumulated dot -> single f32 stores, never the f32 glam VP chain.
                             let (pos, m, lp) = pd;

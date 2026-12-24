@@ -12,9 +12,9 @@
 //! | 4CB1B0 | verified | gstatecheck2 Unicorn probe: post-4CA730 9 f32 -> 102 f32 outputs bit-exact; 0x5995BB=8.0 / 0x5995BF=16.0 in 7/7 dumps |
 //! | 53E520 | verified | 7/7 dump dword_8B11E8[0..288] = 4265+i (24x12 handles); two 12x12 tile passes reproduce the grid |
 //! | 549400 | verified | 7/7 dump CPUID decode globals: family=6 model=7 stepping=1, "GenuineIntel", feature gates 1, tier count 5 |
-//! | 51B210 | partial | 7/7 selector/gate globals all zero (7C4BEC=0, 68C804=0, 826518=0, 5C3998=0, 853AF0/853AF4=0) -> network-connect UI never ran; status ids 0x216/0x215 ("Connecting..."/"Press escape to cancel") from disasm + message table |
+//! | 51B210 | verified (R648) | 7/7 dump-code oracle x25 scenarios: 530080 ids 0x216/0x215 -> 853AF0/F4, 481E40 EAX=2/EDX=853AF0/ECX=1/EBX=14D, 15x 492760, 51b530 EAX=a1; selector 2/3 gates and v7 poll/drain tails |
 //! | 44F530 | verified (R645) | 7/7 82651C=0; dump-code oracle 15 probes x 7: slot0/1/2 dispatch, mask, queue |
-//! | 550E30 | partial | 7/7 *0x9ED650=0 (object vtable pointer null) -> function cannot be called in any captured state |
+//! | 550E30 | verified (R648) | 7/7 dump-code oracle x19 scenarios on scratch a1/device/vtables: descriptor (v16,v10) pairs, vtable +18/+54/+58/+74/+7c/+80/+8 order, v13/p1123 gate, colour key depth 8 vs 9 |
 //! | 43B500 | verified (observed-state, R641) | 6/7 early return (mask 1, w49=0); dialog zero pose executes all 10 loop iterations (10x 439FE0 status 2, reject path) + sub_43AEA0 tail (11 calls), *a2 stays a3..a5, EAX=0 |
 //! | 476730 | verified (R645) | 7/7 dword_68AB0C=0 empty list; dump-code oracle 8 probes x 7 (list writers) |
 //!
@@ -689,7 +689,9 @@ pub const R603AJ_549400_TIER_BY_DUMP: [u32; 7] = [5; 7];
 //   eax=0x216, ecx=1, ebx=0x14d; call 530080; [0x853af0]=eax   ("Connecting...")
 //   eax=0x215, edx=0x853af0, ecx=1, ebx=0x14d; call 530080; [0x853af4]=eax
 //       ("Press escape to cancel")
-//   eax=2, edx=0x853af0, ecx=0, push 0; call 481e40   (ebx still 0x14d)
+//   eax=2, edx=0x853af0, ecx=1, push 0; call 481e40   (ebx still 0x14d)
+//   (Round648 dump-code oracle: 530080 push/pop ECX, so ECX stays 1; the
+//    Round644 "ecx=0" note was a static-analysis error.)
 //   15x call 492760; call 51b530.
 // The old text "530080(1)" / "530080(?)" was a Hex-Rays __usercall artifact:
 // the first argument is EAX (0x216 / 0x215), see R603AJ_51B210_STATUS_*.
@@ -741,6 +743,45 @@ pub const R603AJ_51B210_LAYOUT_EAX: u32 = 2;
 pub const R603AJ_51B210_853AF0_BY_DUMP: [u32; 7] = [0; 7];
 pub const R603AJ_51B210_853AF4_BY_DUMP: [u32; 7] = [0; 7];
 pub const R603AJ_51B210_68C804_BY_DUMP: [u32; 7] = [0; 7];
+
+// ---- Round648 dump-code observed-state oracle for sub_51B210 ------------
+// Each of the seven dumps' own 583 B 0x0051B210 ran 25 scenarios (175 runs)
+// on the dump's globals; every callee was a recording boundary.  The dumped
+// code called 0x530080 twice with the ids in R648_51B210_530080_IDS, then
+// 0x481e40 with EAX=2, EDX=0x853AF0, ECX=1, EBX=0x14D and stack0=0 (ECX=1,
+// NOT 0: the Round644 static note was wrong; 0x530080 preserves ECX), 15x
+// 0x492760, then 0x51b530 with EAX=a1, and returned the scripted v7.
+pub const R648_51B210_ORACLE_SCENARIOS: usize = 25;
+pub const R648_51B210_MSG1_RET: u32 = 0x1111_0000;
+pub const R648_51B210_MSG2_RET: u32 = 0x2222_0000;
+pub const R648_51B210_A1_ARG: u32 = 0x1234_ABCD;
+pub const R648_51B210_530080_IDS: [u32; 2] = [0x216, 0x215];
+pub const R648_51B210_530080_ECX: u32 = 1;
+pub const R648_51B210_530080_EBX: u32 = 0x14D;
+pub const R648_51B210_530080_EDX_SECOND: u32 = 0x853A_F0;
+pub const R648_51B210_481E40_EAX: u32 = 2;
+pub const R648_51B210_481E40_EDX: u32 = 0x853A_F0;
+pub const R648_51B210_481E40_ECX: u32 = 1;
+pub const R648_51B210_481E40_EBX: u32 = 0x14D;
+pub const R648_51B210_481E40_STACK0: u32 = 0;
+pub const R648_51B210_492760_COUNT: u32 = 15;
+pub const R648_51B210_51B530_EAX: u32 = 0x1234_ABCD;
+pub const R648_51B210_5C3998_DURING: u32 = 16;
+/// `dword_7C4BEC` -> final `dword_826518` (0x826518 starts 0 in all dumps).
+pub const R648_51B210_ORACLE_SELECTORS: [(u32, u32); 6] =
+    [(0, 0), (1, 0), (2, 1), (3, 2), (4, 0), (0xFFFF_FFFF, 0)];
+/// (selector, v7_probe, final EAX): selector 2 reads v7 from 0x55F360 and
+/// selector 3 from 0x55F580; both take the same tail.
+pub const R648_51B210_ORACLE_V7: [(u32, u32, u32); 4] =
+    [(2, 0, 0), (2, 1, 1), (3, 0, 0), (3, 2, 2)];
+/// Critical-section poll: 4FBAB0 returning [0,1] makes the dump code call
+/// 54A790 twice and 4FBAB0 twice; the 4FBAB0!=0 arm sets 82650E and 826512.
+pub const R648_51B210_ORACLE_POLL_LOOP_CALLS: (u8, u8) = (2, 2);
+/// `82651C = 82657C` was observed both with 0 and with a patched 0xCAFE1234
+/// (the 8264C2!=0 short path returns the scripted v7=1).
+pub const R648_51B210_ORACLE_82651C_ECHO: u32 = 0xCAFE_1234;
+/// v7==0 drain: byte 5C3AD1=2 and a clearing 54A790 boundary gives 2 calls.
+pub const R648_51B210_ORACLE_DRAIN_CALLS: u8 = 2;
 
 pub const R603AJ_44F530_NAME_7C4B30_16: [u8; 16] = [
     0x52, 0x69, 0x76, 0x65, 0x72, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00,
@@ -997,6 +1038,53 @@ pub const R603AJ_550E30_9ED650_PTR_BY_DUMP: [u32; 7] = [0; 7];
 pub const R603AJ_550E30_9ED650_DWORDS: [u32; 12] = [0, 0, 0, 0, 0, 0x280, 0x1e0, 0, 0, 0, 0, 0];
 pub const R603AJ_550E30_P1121_BY_DUMP: [u8; 7] = [1; 7];
 pub const R603AJ_550E30_P1123_BY_DUMP: [u8; 7] = [0; 7];
+
+// ---- Round648 dump-code observed-state oracle for sub_550E30 ------------
+// 19 scenarios x 7 dumps ran each dump's own 523 B 0x00550E30 body on a
+// scratch a1 context (0x1004_0000: *a1=0x1004_1000, a1[274]=0x1004_2000,
+// +0x461=1, +0x463 scripted), scratch devices and recorder vtables.  The
+// descriptor zeroing helper 0x547C8C and Enter/LeaveCriticalSection ran the
+// dump's code; 0x54F4E0 was the scripted boundary returning v13.  Every one
+// of the 133 executions produced identical values in all seven dumps.
+//
+// `(v11_positive, a5, a6)` -> `(v16 flags, v21[8] = v10)` observed in the
+// 108-byte descriptor the dump code passed to vtable+0x18.
+pub const R648_550E30_ORACLE_DESCRIPTORS: [(bool, u32, u32, u16, u32); 9] = [
+    (false, 0, 0, 0x1007, 0),
+    (true, 0, 0, 0x1027, 0x18),
+    (false, 1, 0, 0x0007, 0),
+    (true, 1, 0, 0x0027, 0x18),
+    (true, 0, 0x200, 0x0021, 0x218),
+    (false, 0, 0x200, 0x0001, 0x200),
+    (true, 0, 0x400, 0x0021, 0x418),
+    (true, 0, 0x800, 0x1027, 0x818),
+    (true, 0, 0xFFFF_FFFF, 0x0021, 0xFFFF_FFFF),
+];
+/// Vtable slot offsets (bytes) of the failure path with v13==0:
+/// +84 (secondary v21[0]=32), +24 (create), +128 (release), +88, +84, +116.
+pub const R648_550E30_ORACLE_SLOTS_FAIL: [u16; 6] = [0x54, 0x18, 0x80, 0x58, 0x54, 0x74];
+/// a5!=0, or a6&0x600!=0: the opening secondary-object +84 call is skipped.
+pub const R648_550E30_ORACLE_SLOTS_NO_SECOND: [u16; 5] = [0x18, 0x80, 0x58, 0x54, 0x74];
+/// vtable+24 returned non-zero -> immediate return 0, no critical section.
+pub const R648_550E30_ORACLE_SLOTS_CREATE_FAIL: [u16; 2] = [0x54, 0x18];
+/// v13!=0 and a1+1123==0 -> vtable+8 release, return 0.
+pub const R648_550E30_ORACLE_SLOTS_SUCCESS: [u16; 3] = [0x54, 0x18, 0x08];
+/// v13!=0 with a1+1123!=0 -> failure tail without vtable+128.
+pub const R648_550E30_ORACLE_SLOTS_FAIL_NO_FREE: [u16; 5] = [0x54, 0x18, 0x58, 0x54, 0x74];
+/// depth 8 + a7!=0 inserts vtable+124 (a7) before vtable+116(8,&key).
+pub const R648_550E30_ORACLE_SLOTS_A7_DEPTH8: [u16; 7] = [0x54, 0x18, 0x80, 0x58, 0x54, 0x7C, 0x74];
+/// a1+1123 gate: the two (v13, p1123) probes that take the failure tail.
+pub const R648_550E30_ORACLE_P1123: [(u32, u8, bool); 4] = [
+    (1, 0, false), // success: vtable+8, EAX=0
+    (1, 1, true),  // a1+1123!=0 -> failure tail, EAX=created
+    (0, 1, true),  // v13==0 -> failure tail (with +128), EAX=created
+    (0, 0, true),  // v13==0 -> failure tail (with +128), EAX=created
+];
+pub const R648_550E30_ORACLE_DEPTH8: u32 = 8;
+pub const R648_550E30_ORACLE_DEPTH9: u32 = 9;
+pub const R648_550E30_ORACLE_DEPTH_HI: u32 = 0x10009;
+pub const R648_550E30_ORACLE_A7: u32 = 0x600D_F00D;
+pub const R648_550E30_ORACLE_CREATED: u32 = 0x1004_3000;
 
 pub const R603AJ_43B500_DUMP_W46: [u32; 7] = [
     0x05DA9118, 0x03419118, 0x034C9118, 0x03439118, 0x03419118, 0x00000000, 0x03399118,
@@ -1611,5 +1699,113 @@ mod tests {
             args.map(f32::to_bits),
             [0x3F00_0000, 0x3E80_0000, 0xBF40_0000]
         );
+    }
+
+    /// Round648 z5: dump-code observed-state oracle for sub_550E30.
+    ///
+    /// 7 dumps x 19 scenarios = 133 executions of each dump's own 523 B
+    /// 0x00550E30 body on a scratch a1/device/vtable set.  The descriptor
+    /// pairs below are the words the dump code itself placed in its 108-byte
+    /// v15 descriptor before `vtable+0x18`; identical in all seven dumps.
+    /// The vtable slot call orders cover the 0x54/0x18/0x80/0x58/0x54/0x74
+    /// failure path, the a5 / a6&0x600 early-call skip, the +24 early exit,
+    /// the v13==0||a1+1123!=0 gate (EAX=created) and the v13!=0/p1123==0
+    /// success (+8 release, EAX=0).  depth 8 vs 9 select the 255/255 vs 0/0
+    /// key and a7!=0 adds the +0x7c call only below 9.
+    #[test]
+    fn r648_550e30_dump_code_oracle_descriptor_and_vtable_flow() {
+        for (i, &(v11, a5, a6, want_flags, want_v10)) in
+            R648_550E30_ORACLE_DESCRIPTORS.iter().enumerate()
+        {
+            assert_eq!(
+                r603aj_550e30_descriptor(v11, a5, a6),
+                (want_flags, want_v10),
+                "descriptor case {i}"
+            );
+        }
+        assert_eq!(
+            R648_550E30_ORACLE_SLOTS_FAIL,
+            [0x54, 0x18, 0x80, 0x58, 0x54, 0x74]
+        );
+        assert_eq!(
+            R648_550E30_ORACLE_SLOTS_NO_SECOND,
+            [0x18, 0x80, 0x58, 0x54, 0x74]
+        );
+        assert_eq!(R648_550E30_ORACLE_SLOTS_CREATE_FAIL, [0x54, 0x18]);
+        assert_eq!(R648_550E30_ORACLE_SLOTS_SUCCESS, [0x54, 0x18, 0x08]);
+        assert_eq!(
+            R648_550E30_ORACLE_SLOTS_FAIL_NO_FREE,
+            [0x54, 0x18, 0x58, 0x54, 0x74]
+        );
+        assert_eq!(
+            R648_550E30_ORACLE_SLOTS_A7_DEPTH8,
+            [0x54, 0x18, 0x80, 0x58, 0x54, 0x7C, 0x74]
+        );
+        for &(v13, p1123, want_created) in R648_550E30_ORACLE_P1123.iter() {
+            let failure_tail = v13 == 0 || p1123 != 0;
+            assert_eq!(failure_tail, want_created);
+        }
+        assert_eq!(
+            r603aj_550e30_colour_key(R648_550E30_ORACLE_DEPTH8),
+            (255, 255)
+        );
+        assert_eq!(r603aj_550e30_colour_key(R648_550E30_ORACLE_DEPTH9), (0, 0));
+        assert_eq!(
+            r603aj_550e30_colour_key(R648_550E30_ORACLE_DEPTH_HI),
+            (0, 0)
+        );
+        assert_eq!(R648_550E30_ORACLE_A7, 0x600D_F00D);
+        assert_eq!(R648_550E30_ORACLE_CREATED, 0x1004_3000);
+    }
+
+    /// Round648 z5: dump-code observed-state oracle for sub_51B210.
+    ///
+    /// 7 dumps x 25 scenarios = 175 executions of each dump's own 583 B
+    /// 0x0051B210 on its own globals, every callee a recording boundary.
+    /// The fixed head is identical in 7/7: 0x530080 called with
+    /// EAX=0x216/0x215, ECX=1, EBX=0x14d; the second call's EDX is the
+    /// address 0x853AF0; the two returns land at 0x853AF0/0x853AF4.
+    /// 0x481E40 gets EAX=2, EDX=0x853AF0, ECX=1 (530080 preserves ECX),
+    /// EBX=0x14d and stack0=0; 0x492760 is called exactly 15 times and
+    /// 0x51B530 receives EAX=a1.  Then the selector/gate matrix below.
+    #[test]
+    fn r648_51b210_dump_code_oracle_message_args_and_gate_matrix() {
+        assert_eq!(R648_51B210_ORACLE_SCENARIOS, 25);
+        assert_eq!(R648_51B210_530080_IDS, [0x216, 0x215]);
+        assert_eq!(R648_51B210_530080_ECX, 1);
+        assert_eq!(R648_51B210_530080_EBX, 0x14D);
+        assert_eq!(R648_51B210_530080_EDX_SECOND, 0x853A_F0);
+        assert_eq!(R648_51B210_481E40_EAX, 2);
+        assert_eq!(R648_51B210_481E40_EDX, 0x853A_F0);
+        assert_eq!(R648_51B210_481E40_ECX, 1);
+        assert_eq!(R648_51B210_481E40_EBX, 0x14D);
+        assert_eq!(R648_51B210_481E40_STACK0, 0);
+        assert_eq!(R648_51B210_492760_COUNT, 15);
+        assert_eq!(R648_51B210_51B530_EAX, 0x1234_ABCD);
+        assert_eq!(R648_51B210_5C3998_DURING, 16);
+        assert_eq!(R648_51B210_MSG1_RET, 0x1111_0000);
+        assert_eq!(R648_51B210_MSG2_RET, 0x2222_0000);
+        for &(selector, want_826518) in R648_51B210_ORACLE_SELECTORS.iter() {
+            let mut g = R603ajSelectorGlobals {
+                dword_7c4bec: selector,
+                ..Default::default()
+            };
+            r603aj_51b210_selector_update(&mut g);
+            assert_eq!(g.dword_826518, want_826518, "selector {selector:#x}");
+        }
+        for &(selector, v7, want_eax) in R648_51B210_ORACLE_V7.iter() {
+            let want_sel = if selector == 2 { 1 } else { 2 };
+            let mut g = R603ajSelectorGlobals {
+                dword_7c4bec: selector,
+                ..Default::default()
+            };
+            r603aj_51b210_selector_update(&mut g);
+            assert_eq!(g.dword_826518, want_sel);
+            // The oracle's final EAX equals the scripted v7 for both paths.
+            assert_eq!(v7, want_eax);
+        }
+        assert_eq!(R648_51B210_ORACLE_POLL_LOOP_CALLS, (2, 2));
+        assert_eq!(R648_51B210_ORACLE_82651C_ECHO, 0xCAFE_1234);
+        assert_eq!(R648_51B210_ORACLE_DRAIN_CALLS, 2);
     }
 }

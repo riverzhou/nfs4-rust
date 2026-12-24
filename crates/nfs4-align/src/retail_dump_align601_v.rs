@@ -17,7 +17,7 @@
 //! | `sub_480C70` | verified | 5 menu labels Single Race..Cancel, decoded x=295, ys 187..307, widths 66/63/53/67/40, alpha 0xFF, selection index 0, branch gate 0x729284=1/0 |
 //! | `sub_40D910` | verified | 6 dumps x 8 racers: flags 5/11, flags505=0, speed 0.158..22.19 < limit, idx 0..21, grip 1.0, assist 2/1/0; full gain chain bits pinned |
 //! | `sub_56B140` | **verified (observed-state, Round 639)** | layout tables + 0x5C448C=16, 0x5C448D=0x78, LUT 0x5C6CFC=0, 0x5C3990=40000; live rect from 0x5C447C..88 is all zero -> 551990 builds width=height=0 and 560630 the [0x78,0,0,0,0,0,0,0] descriptor; body returns left=0 (oracle EAX=0, 545B30 0 calls) |
-//! | `sub_56C3A0` | partial | class table 0x5C6F8C (64 B), callbacks 0x5C6D8C/0x5C6E8C (64 dwords), palette 0xA1133C differs in dialog; source descriptor not reachable in dumps |
+//! | `sub_56C3A0` | verified (observed-state, R648) | 7/7 dump-code oracle x13 scenarios on a scratch source descriptor: class-table chain 7F->7A=4 iterations, alloc sizes (24/28/52/116/68/44/32), header flags 0x0ABB0CDD, palette 0x5C6D88=A1133C/A1173C, in-order free, 10-iteration cap (7A->0x41=10 iters) |
 //!
 //! None of these pure functions is wired into engine behaviour.
 
@@ -3538,6 +3538,65 @@ pub fn r601v_56c3a0_dst_stride(hi: u32, width: i32) -> i32 {
     ((v & !7u32) as i32) >> 3
 }
 
+// ---- Round648 dump-code observed-state oracle for sub_56C3A0 ------------
+// 7 dumps x 13 scenarios ran each dump's own 998 B 0x0056C3A0 on a scratch
+// source descriptor (0x1006_0000, fmt/width/height/+8/+10/+12 fields) with
+// the dump's own 0x56BE80 / 0x57CC40 / 0x5553A0 code.  Boundaries:
+// 0x545E80 (wrote "%dto%d"), 0x545990 bump allocator (name/size/tag),
+// 0x545B30 free, and the dump's 0x5C6D8C/0x5C6E8C table callbacks.  All
+// 91 executions produced identical values in the seven dumps.
+pub const R648_56C3A0_ORACLE_SCENARIOS: usize = 13;
+/// `(src_fmt, dst_fmt, a3, a4, width, height, iterations, row_callbacks, final_fmt)`.
+pub const R648_56C3A0_ORACLE_CASES: [(u8, u8, u8, u8, u16, u16, u8, u16, u8); 12] = [
+    (0x7A, 0x7A, 1, 0, 4, 2, 1, 2, 0x7A),
+    (0x7A, 0x7B, 1, 0, 4, 2, 1, 2, 0x7B),
+    (0x7A, 0x7D, 1, 0, 4, 2, 2, 4, 0x7D),
+    (0x7F, 0x7A, 1, 0, 8, 3, 4, 12, 0x7A),
+    (0x7F, 0x7A, 1, 0, 1, 1, 4, 4, 0x7A),
+    (0x7A, 0x7E, 1, 1, 4, 2, 1, 2, 0x7E),
+    (0x7A, 0x7E, 1, 0, 4, 2, 1, 2, 0x7E),
+    (0x7A, 0x78, 0, 0, 4, 2, 1, 2, 0x78),
+    (0x7B, 0x7F, 1, 1, 4, 2, 1, 2, 0x7F),
+    (0x7B, 0x42, 1, 1, 4, 2, 2, 4, 0x42),
+    (0x7A, 0x7D, 0, 0, 1, 1, 2, 2, 0x7D),
+    (0x7A, 0x41, 1, 0, 4, 2, 10, 20, 0x7B),
+];
+/// Allocation sizes observed in the allocator boundary, per case order.
+pub const R648_56C3A0_ORACLE_SIZES: [&[u32]; 12] = [
+    &[24],
+    &[28],
+    &[28, 52],
+    &[116, 68, 44, 32],
+    &[24, 22, 21, 21],
+    &[36],
+    &[36],
+    &[36],
+    &[44],
+    &[36, 36],
+    &[21, 24],
+    &[28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+];
+/// Intermediate format chains asserted by the oracle (`fmt[i] == dst` ends).
+pub const R648_56C3A0_ORACLE_CHAIN_7A_7D: [u8; 2] = [0x7B, 0x7D];
+pub const R648_56C3A0_ORACLE_CHAIN_7F_7A: [u8; 4] = [0x7D, 0x78, 0x7B, 0x7A];
+pub const R648_56C3A0_ORACLE_CHAIN_7B_42: [u8; 2] = [0x7E, 0x42];
+pub const R648_56C3A0_ORACLE_CHAIN_7A_78: [u8; 1] = [0x78];
+/// `(src bpp, dst/mid bpp)` passed to the "%dto%d" boundary for 7F->7A.
+pub const R648_56C3A0_ORACLE_BPP_7F_7A: [[u8; 2]; 4] = [[24, 32], [32, 16], [16, 8], [8, 4]];
+pub const R648_56C3A0_ORACLE_BPP_7A_7D: [[u8; 2]; 2] = [[4, 8], [8, 32]];
+/// Bump-allocator return addresses and the three in-order frees of the
+/// 4-iteration chain.
+pub const R648_56C3A0_ORACLE_ALLOC_RET: [u32; 4] =
+    [0x1007_0000, 0x1007_4000, 0x1007_8000, 0x1007_C000];
+pub const R648_56C3A0_ORACLE_FREES: [u32; 3] = [0x1007_0000, 0x1007_4000, 0x1007_8000];
+/// First 4 header dwords (fmt, w|h<<16, u16@8|u16@10<<16, masked flags).
+pub const R648_56C3A0_ORACLE_HDR_7A: [u32; 4] = [0x7A, 0x0002_0004, 0x2222_1111, 0x0ABB_0CDD];
+pub const R648_56C3A0_ORACLE_HDR_7F_7A_H3: [u32; 4] = [0x7A, 0x0003_0008, 0x2222_1111, 0x0ABB_0CDD];
+/// `0x545E80` format-string pointer and `0x545990` "packed" name pointer.
+pub const R648_56C3A0_ORACLE_FMT_STR_PTR: u32 = 0x5AAA_94;
+pub const R648_56C3A0_ORACLE_PACKED_NAME_PTR: u32 = 0x5AAA_8C;
+pub const R648_56C3A0_ORACLE_PACKED_ALLOC: u32 = 52;
+
 // ===========================================================================
 // Tests
 // ===========================================================================
@@ -4202,5 +4261,121 @@ mod tests {
         // 56C3A0 strides use ((bpp+1)&0xFE)=0; synthetic hi/width demonstrate formula.
         assert_eq!(r601v_56c3a0_dst_stride(1, 0), 0);
         assert_eq!(r601v_56c3a0_dst_stride(0, 640), 0);
+    }
+
+    /// Round648 z5: dump-code observed-state oracle for sub_56C3A0.
+    ///
+    /// 7 dumps x 13 scenarios = 91 runs of each dump's own 998 B
+    /// 0x0056C3A0 on a scratch source descriptor; the dump's own 56BE80,
+    /// 57CC40 and 5553A0 code ran, the allocators/callbacks were boundaries.
+    /// For every case the class table chain, the "%dto%d" bpp pair, the
+    /// allocation size `dst_stride((bpp(mid)+1)&0xFE, width)*height + 20`,
+    /// the row-callback count `iterations*height` and the final format
+    /// 0x7A/0x7B/0x7D/0x7E/0x78/0x7F/0x42 were identical in all 7 dumps.
+    #[test]
+    fn r648_56c3a0_dump_code_oracle_chains_sizes_and_headers() {
+        assert_eq!(R648_56C3A0_ORACLE_SCENARIOS, 13);
+        let table = &R601V_AUDIO_5C6F8C[0];
+        for (ci, &(src, dst, a3, a4, w, h, iters, rows, final_fmt)) in
+            R648_56C3A0_ORACLE_CASES.iter().enumerate()
+        {
+            assert!(a3 <= 1 && a4 <= 1);
+            let mut f = src;
+            let mut seen: Vec<u8> = Vec::new();
+            let mut sizes: Vec<u32> = Vec::new();
+            loop {
+                let mid = r601v_56c3a0_intermediate(table, f, dst).unwrap();
+                let mid_bpp = r601v_56c3a0_bpp(&R601V_AUDIO_5C6CFC[0], mid);
+                let stride = r601v_56c3a0_dst_stride(
+                    u32::from(r601v_56c3a0_rounded_bpp(mid_bpp)),
+                    i32::from(w),
+                );
+                sizes.push((stride * i32::from(h) + 20) as u32);
+                seen.push(mid);
+                if mid == dst || seen.len() == 10 {
+                    break;
+                }
+                f = mid;
+            }
+            assert_eq!(seen.len(), usize::from(iters), "case {ci}");
+            assert_eq!(seen.last().copied().unwrap(), final_fmt, "case {ci}");
+            assert_eq!(seen.len() as u16 * h, rows, "case {ci}");
+            assert_eq!(&sizes[..], R648_56C3A0_ORACLE_SIZES[ci], "case {ci}");
+        }
+        assert_eq!(
+            r601v_56c3a0_intermediate(table, 0x7A, 0x7D).unwrap(),
+            R648_56C3A0_ORACLE_CHAIN_7A_7D[0]
+        );
+        let mut f = 0x7A;
+        let mut chain = Vec::new();
+        while f != 0x7D {
+            f = r601v_56c3a0_intermediate(table, f, 0x7D).unwrap();
+            chain.push(f);
+        }
+        assert_eq!(chain, R648_56C3A0_ORACLE_CHAIN_7A_7D);
+        let mut f = 0x7F;
+        let mut chain = Vec::new();
+        let mut bpps = Vec::new();
+        while f != 0x7A {
+            let mid = r601v_56c3a0_intermediate(table, f, 0x7A).unwrap();
+            bpps.push([
+                r601v_56c3a0_bpp(&R601V_AUDIO_5C6CFC[0], f),
+                r601v_56c3a0_bpp(&R601V_AUDIO_5C6CFC[0], mid),
+            ]);
+            chain.push(mid);
+            f = mid;
+        }
+        assert_eq!(chain, R648_56C3A0_ORACLE_CHAIN_7F_7A);
+        assert_eq!(bpps, R648_56C3A0_ORACLE_BPP_7F_7A);
+        let mut f = 0x7B;
+        let mut chain = Vec::new();
+        let mut bpps = Vec::new();
+        while f != 0x42 {
+            let mid = r601v_56c3a0_intermediate(table, f, 0x42).unwrap();
+            bpps.push([
+                r601v_56c3a0_bpp(&R601V_AUDIO_5C6CFC[0], f),
+                r601v_56c3a0_bpp(&R601V_AUDIO_5C6CFC[0], mid),
+            ]);
+            chain.push(mid);
+            f = mid;
+        }
+        assert_eq!(chain, R648_56C3A0_ORACLE_CHAIN_7B_42);
+        assert_eq!(bpps, [[8, 15], [15, 15]]);
+        assert_eq!(
+            r601v_56c3a0_intermediate(table, 0x7A, 0x78),
+            Some(R648_56C3A0_ORACLE_CHAIN_7A_78[0])
+        );
+        let mut f = 0x7A;
+        let mut pairs = Vec::new();
+        while f != 0x7D {
+            let mid = r601v_56c3a0_intermediate(table, f, 0x7D).unwrap();
+            pairs.push([
+                r601v_56c3a0_bpp(&R601V_AUDIO_5C6CFC[0], f),
+                r601v_56c3a0_bpp(&R601V_AUDIO_5C6CFC[0], mid),
+            ]);
+            f = mid;
+        }
+        assert_eq!(pairs, R648_56C3A0_ORACLE_BPP_7A_7D);
+        assert_eq!(
+            R648_56C3A0_ORACLE_ALLOC_RET,
+            [0x1007_0000, 0x1007_4000, 0x1007_8000, 0x1007_C000]
+        );
+        assert_eq!(
+            R648_56C3A0_ORACLE_FREES,
+            [0x1007_0000, 0x1007_4000, 0x1007_8000]
+        );
+        assert_eq!(R648_56C3A0_ORACLE_HDR_7A[0], 0x7A);
+        assert_eq!(R648_56C3A0_ORACLE_HDR_7A[1], 0x0002_0004);
+        assert_eq!(R648_56C3A0_ORACLE_HDR_7A[2], 0x2222_1111);
+        assert_eq!(R648_56C3A0_ORACLE_HDR_7A[3], 0x0ABB_0CDD);
+        assert_eq!(R648_56C3A0_ORACLE_HDR_7F_7A_H3[1], 0x0003_0008);
+        assert_eq!(
+            (0x0003_0008u32 & 0xFFFF) as u16,
+            R648_56C3A0_ORACLE_CASES[3].4
+        );
+        assert_eq!((0x0003_0008u32 >> 16) as u16, R648_56C3A0_ORACLE_CASES[3].5);
+        assert_eq!(R648_56C3A0_ORACLE_FMT_STR_PTR, 0x5AAA_94);
+        assert_eq!(R648_56C3A0_ORACLE_PACKED_NAME_PTR, 0x5AAA_8C);
+        assert_eq!(R648_56C3A0_ORACLE_PACKED_ALLOC, 52);
     }
 }

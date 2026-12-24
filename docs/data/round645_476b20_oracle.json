@@ -1,0 +1,3168 @@
+{
+ "round": "round645-w5",
+ "function": "sub_476B20",
+ "ea": "0x00476B20",
+ "size": 81,
+ "code_pin": {
+  "same": true,
+  "sha256": [
+   "a8dceb2e890cc0def3cf942fb59a73aacd614fd8b75ef4ff6cb7c75ce0de2aa5",
+   "a8dceb2e890cc0def3cf942fb59a73aacd614fd8b75ef4ff6cb7c75ce0de2aa5",
+   "a8dceb2e890cc0def3cf942fb59a73aacd614fd8b75ef4ff6cb7c75ce0de2aa5",
+   "a8dceb2e890cc0def3cf942fb59a73aacd614fd8b75ef4ff6cb7c75ce0de2aa5",
+   "a8dceb2e890cc0def3cf942fb59a73aacd614fd8b75ef4ff6cb7c75ce0de2aa5",
+   "a8dceb2e890cc0def3cf942fb59a73aacd614fd8b75ef4ff6cb7c75ce0de2aa5",
+   "a8dceb2e890cc0def3cf942fb59a73aacd614fd8b75ef4ff6cb7c75ce0de2aa5"
+  ],
+  "fnv64": [
+   10869587114667578410,
+   10869587114667578410,
+   10869587114667578410,
+   10869587114667578410,
+   10869587114667578410,
+   10869587114667578410,
+   10869587114667578410
+  ],
+  "names": [
+   "pairfinal",
+   "gstatecheck",
+   "gstatecheck2",
+   "inputlive",
+   "inputlive2",
+   "dialog",
+   "pause"
+  ]
+ },
+ "hooks": {
+  "record_provider": "0x451890",
+  "sprintf": "0x545e80"
+ },
+ "real_callees": [
+  "0x49F820",
+  "0x530080"
+ ],
+ "dumps": {
+  "pairfinal": [
+   {
+    "value": 0.0,
+    "ret": 11,
+    "number_buffer": "$0",
+    "output": "Balance: $0",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 0
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$0",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $0",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 1.0,
+    "ret": 11,
+    "number_buffer": "$1",
+    "output": "Balance: $1",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1065353216
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 7.0,
+    "ret": 11,
+    "number_buffer": "$7",
+    "output": "Balance: $7",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1088421888
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$7",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $7",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 12.0,
+    "ret": 12,
+    "number_buffer": "$12",
+    "output": "Balance: $12",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1094713344
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$12",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $12",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 42.0,
+    "ret": 12,
+    "number_buffer": "$42",
+    "output": "Balance: $42",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1109917696
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$42",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $42",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 100.0,
+    "ret": 13,
+    "number_buffer": "$100",
+    "output": "Balance: $100",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1120403456
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$100",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $100",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 123.0,
+    "ret": 13,
+    "number_buffer": "$123",
+    "output": "Balance: $123",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1123418112
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$123",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $123",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 1234.0,
+    "ret": 14,
+    "number_buffer": "$1234",
+    "output": "Balance: $1234",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1150959616
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1234",
+      "eax_ret": 5
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1234",
+      "eax_ret": 14
+     }
+    ]
+   },
+   {
+    "value": 65536.0,
+    "ret": 15,
+    "number_buffer": "$65536",
+    "output": "Balance: $65536",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1199570944
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$65536",
+      "eax_ret": 6
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $65536",
+      "eax_ret": 15
+     }
+    ]
+   },
+   {
+    "value": 500000.0,
+    "ret": 16,
+    "number_buffer": "$500000",
+    "output": "Balance: $500000",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1223959552
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$500000",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $500000",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": 999999.0,
+    "ret": 16,
+    "number_buffer": "$999999",
+    "output": "Balance: $999999",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1232348144
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$999999",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $999999",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": -5.0,
+    "ret": 12,
+    "number_buffer": "$-5",
+    "output": "Balance: $-5",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 3231711232
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$-5",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $-5",
+      "eax_ret": 12
+     }
+    ]
+   }
+  ],
+  "gstatecheck": [
+   {
+    "value": 0.0,
+    "ret": 11,
+    "number_buffer": "$0",
+    "output": "Balance: $0",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 0
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$0",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $0",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 1.0,
+    "ret": 11,
+    "number_buffer": "$1",
+    "output": "Balance: $1",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1065353216
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 7.0,
+    "ret": 11,
+    "number_buffer": "$7",
+    "output": "Balance: $7",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1088421888
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$7",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $7",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 12.0,
+    "ret": 12,
+    "number_buffer": "$12",
+    "output": "Balance: $12",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1094713344
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$12",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $12",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 42.0,
+    "ret": 12,
+    "number_buffer": "$42",
+    "output": "Balance: $42",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1109917696
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$42",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $42",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 100.0,
+    "ret": 13,
+    "number_buffer": "$100",
+    "output": "Balance: $100",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1120403456
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$100",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $100",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 123.0,
+    "ret": 13,
+    "number_buffer": "$123",
+    "output": "Balance: $123",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1123418112
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$123",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $123",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 1234.0,
+    "ret": 14,
+    "number_buffer": "$1234",
+    "output": "Balance: $1234",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1150959616
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1234",
+      "eax_ret": 5
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1234",
+      "eax_ret": 14
+     }
+    ]
+   },
+   {
+    "value": 65536.0,
+    "ret": 15,
+    "number_buffer": "$65536",
+    "output": "Balance: $65536",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1199570944
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$65536",
+      "eax_ret": 6
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $65536",
+      "eax_ret": 15
+     }
+    ]
+   },
+   {
+    "value": 500000.0,
+    "ret": 16,
+    "number_buffer": "$500000",
+    "output": "Balance: $500000",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1223959552
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$500000",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $500000",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": 999999.0,
+    "ret": 16,
+    "number_buffer": "$999999",
+    "output": "Balance: $999999",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1232348144
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$999999",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $999999",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": -5.0,
+    "ret": 12,
+    "number_buffer": "$-5",
+    "output": "Balance: $-5",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 3231711232
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$-5",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $-5",
+      "eax_ret": 12
+     }
+    ]
+   }
+  ],
+  "gstatecheck2": [
+   {
+    "value": 0.0,
+    "ret": 11,
+    "number_buffer": "$0",
+    "output": "Balance: $0",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 0
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$0",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $0",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 1.0,
+    "ret": 11,
+    "number_buffer": "$1",
+    "output": "Balance: $1",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1065353216
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 7.0,
+    "ret": 11,
+    "number_buffer": "$7",
+    "output": "Balance: $7",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1088421888
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$7",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $7",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 12.0,
+    "ret": 12,
+    "number_buffer": "$12",
+    "output": "Balance: $12",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1094713344
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$12",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $12",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 42.0,
+    "ret": 12,
+    "number_buffer": "$42",
+    "output": "Balance: $42",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1109917696
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$42",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $42",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 100.0,
+    "ret": 13,
+    "number_buffer": "$100",
+    "output": "Balance: $100",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1120403456
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$100",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $100",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 123.0,
+    "ret": 13,
+    "number_buffer": "$123",
+    "output": "Balance: $123",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1123418112
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$123",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $123",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 1234.0,
+    "ret": 14,
+    "number_buffer": "$1234",
+    "output": "Balance: $1234",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1150959616
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1234",
+      "eax_ret": 5
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1234",
+      "eax_ret": 14
+     }
+    ]
+   },
+   {
+    "value": 65536.0,
+    "ret": 15,
+    "number_buffer": "$65536",
+    "output": "Balance: $65536",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1199570944
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$65536",
+      "eax_ret": 6
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $65536",
+      "eax_ret": 15
+     }
+    ]
+   },
+   {
+    "value": 500000.0,
+    "ret": 16,
+    "number_buffer": "$500000",
+    "output": "Balance: $500000",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1223959552
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$500000",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $500000",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": 999999.0,
+    "ret": 16,
+    "number_buffer": "$999999",
+    "output": "Balance: $999999",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1232348144
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$999999",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $999999",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": -5.0,
+    "ret": 12,
+    "number_buffer": "$-5",
+    "output": "Balance: $-5",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 3231711232
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$-5",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $-5",
+      "eax_ret": 12
+     }
+    ]
+   }
+  ],
+  "inputlive": [
+   {
+    "value": 0.0,
+    "ret": 11,
+    "number_buffer": "$0",
+    "output": "Balance: $0",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 0
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$0",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $0",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 1.0,
+    "ret": 11,
+    "number_buffer": "$1",
+    "output": "Balance: $1",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1065353216
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 7.0,
+    "ret": 11,
+    "number_buffer": "$7",
+    "output": "Balance: $7",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1088421888
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$7",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $7",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 12.0,
+    "ret": 12,
+    "number_buffer": "$12",
+    "output": "Balance: $12",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1094713344
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$12",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $12",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 42.0,
+    "ret": 12,
+    "number_buffer": "$42",
+    "output": "Balance: $42",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1109917696
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$42",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $42",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 100.0,
+    "ret": 13,
+    "number_buffer": "$100",
+    "output": "Balance: $100",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1120403456
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$100",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $100",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 123.0,
+    "ret": 13,
+    "number_buffer": "$123",
+    "output": "Balance: $123",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1123418112
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$123",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $123",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 1234.0,
+    "ret": 14,
+    "number_buffer": "$1234",
+    "output": "Balance: $1234",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1150959616
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1234",
+      "eax_ret": 5
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1234",
+      "eax_ret": 14
+     }
+    ]
+   },
+   {
+    "value": 65536.0,
+    "ret": 15,
+    "number_buffer": "$65536",
+    "output": "Balance: $65536",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1199570944
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$65536",
+      "eax_ret": 6
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $65536",
+      "eax_ret": 15
+     }
+    ]
+   },
+   {
+    "value": 500000.0,
+    "ret": 16,
+    "number_buffer": "$500000",
+    "output": "Balance: $500000",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1223959552
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$500000",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $500000",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": 999999.0,
+    "ret": 16,
+    "number_buffer": "$999999",
+    "output": "Balance: $999999",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1232348144
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$999999",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $999999",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": -5.0,
+    "ret": 12,
+    "number_buffer": "$-5",
+    "output": "Balance: $-5",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 3231711232
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$-5",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $-5",
+      "eax_ret": 12
+     }
+    ]
+   }
+  ],
+  "inputlive2": [
+   {
+    "value": 0.0,
+    "ret": 11,
+    "number_buffer": "$0",
+    "output": "Balance: $0",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 0
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$0",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $0",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 1.0,
+    "ret": 11,
+    "number_buffer": "$1",
+    "output": "Balance: $1",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1065353216
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 7.0,
+    "ret": 11,
+    "number_buffer": "$7",
+    "output": "Balance: $7",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1088421888
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$7",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $7",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 12.0,
+    "ret": 12,
+    "number_buffer": "$12",
+    "output": "Balance: $12",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1094713344
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$12",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $12",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 42.0,
+    "ret": 12,
+    "number_buffer": "$42",
+    "output": "Balance: $42",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1109917696
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$42",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $42",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 100.0,
+    "ret": 13,
+    "number_buffer": "$100",
+    "output": "Balance: $100",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1120403456
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$100",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $100",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 123.0,
+    "ret": 13,
+    "number_buffer": "$123",
+    "output": "Balance: $123",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1123418112
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$123",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $123",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 1234.0,
+    "ret": 14,
+    "number_buffer": "$1234",
+    "output": "Balance: $1234",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1150959616
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1234",
+      "eax_ret": 5
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1234",
+      "eax_ret": 14
+     }
+    ]
+   },
+   {
+    "value": 65536.0,
+    "ret": 15,
+    "number_buffer": "$65536",
+    "output": "Balance: $65536",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1199570944
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$65536",
+      "eax_ret": 6
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $65536",
+      "eax_ret": 15
+     }
+    ]
+   },
+   {
+    "value": 500000.0,
+    "ret": 16,
+    "number_buffer": "$500000",
+    "output": "Balance: $500000",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1223959552
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$500000",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $500000",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": 999999.0,
+    "ret": 16,
+    "number_buffer": "$999999",
+    "output": "Balance: $999999",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1232348144
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$999999",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $999999",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": -5.0,
+    "ret": 12,
+    "number_buffer": "$-5",
+    "output": "Balance: $-5",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 3231711232
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$-5",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $-5",
+      "eax_ret": 12
+     }
+    ]
+   }
+  ],
+  "dialog": [
+   {
+    "value": 0.0,
+    "ret": 11,
+    "number_buffer": "$0",
+    "output": "Balance: $0",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 0
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$0",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $0",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 1.0,
+    "ret": 11,
+    "number_buffer": "$1",
+    "output": "Balance: $1",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1065353216
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 7.0,
+    "ret": 11,
+    "number_buffer": "$7",
+    "output": "Balance: $7",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1088421888
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$7",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $7",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 12.0,
+    "ret": 12,
+    "number_buffer": "$12",
+    "output": "Balance: $12",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1094713344
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$12",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $12",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 42.0,
+    "ret": 12,
+    "number_buffer": "$42",
+    "output": "Balance: $42",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1109917696
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$42",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $42",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 100.0,
+    "ret": 13,
+    "number_buffer": "$100",
+    "output": "Balance: $100",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1120403456
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$100",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $100",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 123.0,
+    "ret": 13,
+    "number_buffer": "$123",
+    "output": "Balance: $123",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1123418112
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$123",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $123",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 1234.0,
+    "ret": 14,
+    "number_buffer": "$1234",
+    "output": "Balance: $1234",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1150959616
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1234",
+      "eax_ret": 5
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1234",
+      "eax_ret": 14
+     }
+    ]
+   },
+   {
+    "value": 65536.0,
+    "ret": 15,
+    "number_buffer": "$65536",
+    "output": "Balance: $65536",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1199570944
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$65536",
+      "eax_ret": 6
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $65536",
+      "eax_ret": 15
+     }
+    ]
+   },
+   {
+    "value": 500000.0,
+    "ret": 16,
+    "number_buffer": "$500000",
+    "output": "Balance: $500000",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1223959552
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$500000",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $500000",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": 999999.0,
+    "ret": 16,
+    "number_buffer": "$999999",
+    "output": "Balance: $999999",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1232348144
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$999999",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $999999",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": -5.0,
+    "ret": 12,
+    "number_buffer": "$-5",
+    "output": "Balance: $-5",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 3231711232
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$-5",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $-5",
+      "eax_ret": 12
+     }
+    ]
+   }
+  ],
+  "pause": [
+   {
+    "value": 0.0,
+    "ret": 11,
+    "number_buffer": "$0",
+    "output": "Balance: $0",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 0
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$0",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $0",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 1.0,
+    "ret": 11,
+    "number_buffer": "$1",
+    "output": "Balance: $1",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1065353216
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 7.0,
+    "ret": 11,
+    "number_buffer": "$7",
+    "output": "Balance: $7",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1088421888
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$7",
+      "eax_ret": 2
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $7",
+      "eax_ret": 11
+     }
+    ]
+   },
+   {
+    "value": 12.0,
+    "ret": 12,
+    "number_buffer": "$12",
+    "output": "Balance: $12",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1094713344
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$12",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $12",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 42.0,
+    "ret": 12,
+    "number_buffer": "$42",
+    "output": "Balance: $42",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1109917696
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$42",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $42",
+      "eax_ret": 12
+     }
+    ]
+   },
+   {
+    "value": 100.0,
+    "ret": 13,
+    "number_buffer": "$100",
+    "output": "Balance: $100",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1120403456
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$100",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $100",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 123.0,
+    "ret": 13,
+    "number_buffer": "$123",
+    "output": "Balance: $123",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1123418112
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$123",
+      "eax_ret": 4
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $123",
+      "eax_ret": 13
+     }
+    ]
+   },
+   {
+    "value": 1234.0,
+    "ret": 14,
+    "number_buffer": "$1234",
+    "output": "Balance: $1234",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1150959616
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$1234",
+      "eax_ret": 5
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $1234",
+      "eax_ret": 14
+     }
+    ]
+   },
+   {
+    "value": 65536.0,
+    "ret": 15,
+    "number_buffer": "$65536",
+    "output": "Balance: $65536",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1199570944
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$65536",
+      "eax_ret": 6
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $65536",
+      "eax_ret": 15
+     }
+    ]
+   },
+   {
+    "value": 500000.0,
+    "ret": 16,
+    "number_buffer": "$500000",
+    "output": "Balance: $500000",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1223959552
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$500000",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $500000",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": 999999.0,
+    "ret": 16,
+    "number_buffer": "$999999",
+    "output": "Balance: $999999",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 1232348144
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$999999",
+      "eax_ret": 7
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $999999",
+      "eax_ret": 16
+     }
+    ]
+   },
+   {
+    "value": -5.0,
+    "ret": 12,
+    "number_buffer": "$-5",
+    "output": "Balance: $-5",
+    "calls": [
+     {
+      "fn": "0x451890",
+      "eax": 1,
+      "ecx": 268554496,
+      "edx": 268533708,
+      "value_bits": 3231711232
+     },
+     {
+      "fn": "0x49F820"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 6864800,
+      "fmt": "$%0.0f",
+      "fmt_va": 5863896,
+      "out": "$-5",
+      "eax_ret": 3
+     },
+     {
+      "fn": "0x530080"
+     },
+     {
+      "fn": "0x545e80",
+      "dest": 5976576,
+      "fmt": "%s: %s",
+      "fmt_va": 5850745,
+      "out": "Balance: $-5",
+      "eax_ret": 12
+     }
+    ]
+   }
+  ]
+ }
+}

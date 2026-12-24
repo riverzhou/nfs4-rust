@@ -432,6 +432,10 @@ pub const R599_476B20_MESSAGE_BASE: [u32; 7] = [
     0x0319_1A20,
 ];
 pub const R599_476B20_RECORD_VALUE_OFFSET: usize = 20;
+/// Round 645 w5: all seven dumps hold the same 81 B `sub_476B20` body.
+pub const R599_476B20_CODE_SHA256: &str =
+    "a8dceb2e890cc0def3cf942fb59a73aacd614fd8b75ef4ff6cb7c75ce0de2aa5";
+pub const R599_476B20_CODE_FNV64: u64 = 0x96D8_87E4_28EC_942A;
 /// `byte_68BFA0` is an empty string in all seven dumps.
 pub const R599_476B20_NUMBER_BUFFER_DUMP: [&str; 7] = ["", "", "", "", "", "", ""];
 /// `aBlarg` (0x5B3200) still holds its placeholder text in all seven dumps.
@@ -449,6 +453,11 @@ pub fn r599_476b20_record_value(record: &[u8; 44]) -> f32 {
 /// The final `sprintf_(aBlarg, "%s: %s", label, number_buffer)` result.
 pub fn r599_476b20_summary(label: &str, number_text: &str) -> String {
     format!("{label}: {number_text}")
+}
+
+/// `sub_49F820` with `dword_7C3C10=0` in 7/7 dumps: `sprintf_(buf, "$%0.0f", v)`.
+pub fn r599_476b20_number_text(value: f32) -> String {
+    format!("${value:.0}")
 }
 
 // ===========================================================================
@@ -952,6 +961,90 @@ mod tests {
         record[0..4].copy_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
         assert_eq!(r599_476b20_record_value(&record), 12.5f32);
         assert_eq!(R599_476B20_RECORD_VALUE_OFFSET, 20);
+    }
+
+    /// Round 645 w5 dump-code observed-state oracle for `sub_476B20`: the
+    /// dumps' own 81 B body runs on their own mapped memory, with `sub_451890`
+    /// (verified file-backed record provider) returning a synthetic 44-byte
+    /// record and `sub_545E80` (`sprintf_`) hooked to format `"$%0.0f"` /
+    /// `"%s: %s"`. `sub_49F820` and `sub_530080` run their real dump code.
+    /// 7 dumps x 12 integer-valued records = 84 runs; every run produced
+    /// `<label>: $<value>` in 0x5B3200 and `$<value>` in 0x68BFA0 with the call
+    /// order 451890 -> 49F820 -> sprintf -> 530080 -> sprintf.
+    #[test]
+    fn r645_w5_476b20_dump_code_oracle_with_record_provider() {
+        let data: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round645_476b20_oracle.json"
+        ))
+        .unwrap();
+        assert_eq!(data["code_pin"]["same"].as_bool(), Some(true));
+        assert_eq!(
+            R599_476B20_CODE_SHA256,
+            data["code_pin"]["sha256"][0].as_str().unwrap()
+        );
+        assert_eq!(R599_476B20_CODE_SHA256.len(), 64);
+        assert_eq!(R599_476B20_CODE_FNV64, 0x96D8_87E4_28EC_942A);
+        for sha in data["code_pin"]["sha256"].as_array().unwrap() {
+            assert_eq!(sha.as_str().unwrap(), R599_476B20_CODE_SHA256);
+        }
+        assert_eq!(data["size"].as_u64(), Some(81));
+        assert_eq!(data["hooks"]["record_provider"].as_str(), Some("0x451890"));
+        assert_eq!(data["hooks"]["sprintf"].as_str(), Some("0x545e80"));
+        assert_eq!(
+            data["real_callees"],
+            serde_json::json!(["0x49F820", "0x530080"])
+        );
+
+        let expected_calls = ["0x451890", "0x49F820", "0x545e80", "0x530080", "0x545e80"];
+        let mut runs = 0usize;
+        let dumps = data["dumps"].as_object().unwrap();
+        assert_eq!(dumps.len(), 7);
+        for (name, rows) in dumps {
+            let rows = rows.as_array().unwrap();
+            assert_eq!(rows.len(), 12, "{name}");
+            for row in rows {
+                let value = row["value"].as_f64().unwrap() as f32;
+                let number = r599_476b20_number_text(value);
+                assert_eq!(
+                    row["number_buffer"].as_str().unwrap(),
+                    number,
+                    "{name} {value}"
+                );
+                let out = r599_476b20_summary(R599_476B20_LABEL, &number);
+                assert_eq!(row["output"].as_str().unwrap(), out, "{name} {value}");
+                assert_eq!(
+                    row["ret"].as_u64().unwrap() as usize,
+                    out.len(),
+                    "{name} {value}"
+                );
+                let calls = row["calls"].as_array().unwrap();
+                assert_eq!(calls.len(), 5, "{name} {value}");
+                for (call, expected) in calls.iter().zip(expected_calls) {
+                    assert_eq!(call["fn"].as_str(), Some(expected), "{name} {value}");
+                }
+                assert_eq!(
+                    calls[2]["dest"].as_u64().unwrap() as u32,
+                    R599_476B20_NUMBER_BUFFER_VA
+                );
+                assert_eq!(
+                    calls[4]["dest"].as_u64().unwrap() as u32,
+                    R599_476B20_OUTPUT_VA
+                );
+                assert_eq!(calls[2]["fmt"].as_str(), Some("$%0.0f"));
+                assert_eq!(calls[4]["fmt"].as_str(), Some("%s: %s"));
+                assert_eq!(calls[2]["out"].as_str().unwrap(), number);
+                assert_eq!(calls[4]["out"].as_str().unwrap(), out);
+                // The record provider wrote the value at +20 and sentinels at
+                // +0 / +40; only the +20 f32 reaches the text.
+                let mut record = [0u8; 44];
+                record[0..4].copy_from_slice(&0xEFBE_ADDEu32.to_le_bytes());
+                record[20..24].copy_from_slice(&value.to_bits().to_le_bytes());
+                record[40..44].copy_from_slice(&0x4433_2211u32.to_le_bytes());
+                assert_eq!(r599_476b20_record_value(&record).to_bits(), value.to_bits());
+                runs += 1;
+            }
+        }
+        assert_eq!(runs, 84);
     }
 
     #[test]

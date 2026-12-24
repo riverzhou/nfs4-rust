@@ -11,7 +11,7 @@
 //! |---|---|---|
 //! | 469100 | verified | 7/7 dword_9E7FB8 -> vulkana.dll `_THRASH_treset@0`; +0x42 `mov eax,1`; one poll returns 1 |
 //! | 46C900 | verified | 7/7 table @0x687B98[0..6] = six handlers; arena chains 17/2/2/17/17/0/17 nodes, types {0,5} |
-//! | 54C3A0 | partial | 570 entries / 629 attachment headers in 11 valid SHPI/GIMX containers, 0 type-0x6F; all walks return 0 |
+//! | 54C3A0 | partial | 570 entries / 629 attachment headers in 9 valid SHPI/GIMX containers, 0 type-0x6F; all walks return 0 |
 //! | 411890 | verified | 7/7 triple (5CCE98,5CCE9C,5CCEA0) in {0,-30}; dialog triple all zero; reset replay gives (0,0,0) |
 //! | 4A17F0 | verified | 7/7 23 objects @68A094: (+0x378 & 4)=0 -> object+0x110; upper names BMW5..KNOC |
 //! | 4B9290 | verified | 7/7 18/10 slider widgets: rint((d140>>16+d142>>16-c - (d140>>16+c)) * f32@112) |

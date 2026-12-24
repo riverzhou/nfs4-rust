@@ -15,7 +15,7 @@
 //! | 52D150 | verified | 7 live STRM streams: v10=p64-p72-1 = 2219..5943 < 0x2000, +40=2 |
 //! | 51C230 | verified | pause hook counted 120 calls (7→25→120); tuple unchanged ⇒ default arm a1=0 → -1 |
 //! | 42CB70 | verified | gate=1,mode=0; sub_43DED0 resolves 2/0/23 from dump pointers |
-//! | 523520 | partial  | gate=1 and constants confirmed; both bucket arrays all zero |
+//! | 523520 | verified | gate=1, constants; 68 live 64B node chains (6960 nodes) oracle: bucket model 1466/1466 (round_ties_even, not trunc) |
 //!
 //! The pause snapshot has a 5-byte Frida detour at 0x0051C230 (jmp
 //! 0x0C231E04); the other 631 bytes are identical to the six raw dumps.
@@ -630,8 +630,15 @@ pub fn r601w_42cb70_classify_negative(
 // ===========================================================================
 
 /// kind==1: 3-reference average scaled by 0.3333; kind==0: 4-reference
-/// average scaled by 0.25.  Then `(avg - a2 + bias) * scale`, truncate to int,
-/// clamp to [0, 3999].
+/// average scaled by 0.25.  Then `(avg - a2 + bias) * scale`, clamp to
+/// [0, 3999].
+///
+/// Round643: the observed-state oracle over 68 live node chains (1466
+/// time-bucket nodes, 7 dumps) shows the final `fistp dword [esp]` at
+/// 0x5236b7/0x52371f uses the default x87 control word (round to nearest,
+/// ties even) — the old `.trunc()` model was off by one on 1306 nodes.
+/// The sum is accumulated on the x87 stack (then `fmul qword`, `fstp dword`
+/// -> f32 average); this function keeps that sequence.
 pub fn r601w_523520_bucket(
     kind: u16,
     ys: &[f32],
@@ -642,9 +649,12 @@ pub fn r601w_523520_bucket(
     coef4: f64,
 ) -> i32 {
     let coef = if kind == 1 { coef3 } else { coef4 };
-    let sum: f32 = ys.iter().copied().sum();
-    let avg = sum as f64 * coef;
-    let v = ((avg - a2 as f64 + bias as f64) * scale as f64).trunc();
+    // x87: fld/fadd .. ; fmul qword [coef] ; fstp dword [ebp-..] -> f32.
+    let sum: f64 = ys.iter().map(|&y| f64::from(y)).sum();
+    let avg = (sum * coef) as f32;
+    // fld dword avg; fsub a2; fadd bias; fmul scale; fistp (RC=nearest-even).
+    let v =
+        ((f64::from(avg) - f64::from(a2) + f64::from(bias)) * f64::from(scale)).round_ties_even();
     if v < 0.0 {
         0
     } else if v > 3999.0 {
@@ -1989,7 +1999,7 @@ mod tests {
         let coef4 = f64::from_bits(R601W_523520_D59EDA2_BITS[0]);
         assert_eq!(
             r601w_523520_bucket(1, &[10.0, 20.0, 30.0], 5.0, bias, scale, coef3, coef4),
-            167
+            168
         );
         assert_eq!(
             r601w_523520_bucket(0, &[10.0, 20.0, 30.0, 40.0], 5.0, bias, scale, coef3, coef4),
@@ -2033,5 +2043,100 @@ mod tests {
             r601w_523520_destination(true, false, 0xFF00_0000, true),
             R601W523520Dest::TimeBucket
         );
+    }
+
+    /// Round643 u7: the dump's own 0x523520 code executed on the dump's own
+    /// memory over live 64-byte node chains (built by 437770/434690/434C20).
+    /// 68 clean chains / 6960 nodes in 7 dumps; the oracle's bucket lists are
+    /// reproduced node-for-node by `r601w_523520_bucket` (time bucket) plus the
+    /// recorded opaque index.  This is the observation that turned the old
+    /// `.trunc()` formula into the x87 `fistp` round-to-nearest-even model.
+    #[test]
+    fn r643_u7_523520_live_node_chains_bucket_oracle() {
+        use std::collections::BTreeMap;
+        let data: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round643_523520_oracle.json"
+        ))
+        .unwrap();
+        let order = [
+            "pairfinal",
+            "gstatecheck",
+            "gstatecheck2",
+            "inputlive",
+            "inputlive2",
+            "dialog",
+            "pause",
+        ];
+        let mut chains_total = 0usize;
+        let mut nodes_total = 0usize;
+        let mut time_total = 0usize;
+        let mut opaque_total = 0usize;
+        for name in order {
+            let dump = &data["dumps"][name];
+            let bias = f32::from_bits(dump["bias_bits"].as_u64().unwrap() as u32);
+            let scale = f32::from_bits(dump["scale_bits"].as_u64().unwrap() as u32);
+            let coef3 = f64::from_bits(dump["coef3_bits"].as_u64().unwrap());
+            let coef4 = f64::from_bits(dump["coef4_bits"].as_u64().unwrap());
+            let chains = dump["clean_chains"].as_array().unwrap();
+            for ch in chains {
+                let a2 = f32::from_bits(ch["a2_bits"].as_u64().unwrap() as u32);
+                let nodes = ch["nodes"].as_array().unwrap();
+                assert_eq!(nodes.len() as u64, ch["len"].as_u64().unwrap());
+                let mut got86: BTreeMap<u32, u32> = BTreeMap::new();
+                let mut got87: BTreeMap<u32, u32> = BTreeMap::new();
+                let mut n_opaque = 0usize;
+                for node in nodes {
+                    let kind = node[1].as_u64().unwrap() as u16;
+                    let h = |i: usize| f32::from_bits(node[i].as_u64().unwrap() as u32);
+                    let ys: Vec<f32> = if kind == 1 {
+                        vec![h(2), h(3), h(4)]
+                    } else {
+                        vec![h(2), h(3), h(4), h(5)]
+                    };
+                    let oi = node[6].as_i64().unwrap();
+                    if oi >= 0 {
+                        // alpha&255 / flag4 decides the opaque arm; the live
+                        // oracle recorded the byte at node_extra+9.
+                        assert_eq!(
+                            r601w_523520_destination(true, false, 0xFF00_0000, false),
+                            R601W523520Dest::OpaqueBucket
+                        );
+                        *got86.entry(oi as u32).or_insert(0) += 1;
+                        n_opaque += 1;
+                    } else {
+                        let b =
+                            r601w_523520_bucket(kind, &ys, a2, bias, scale, coef3, coef4) as u32;
+                        *got87.entry(b).or_insert(0) += 1;
+                    }
+                }
+                let want86: BTreeMap<u32, u32> = ch["hist86"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(k, v)| (k.parse().unwrap(), v.as_u64().unwrap() as u32))
+                    .collect();
+                let want87: BTreeMap<u32, u32> = ch["hist87"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(k, v)| (k.parse().unwrap(), v.as_u64().unwrap() as u32))
+                    .collect();
+                assert_eq!(got86, want86);
+                assert_eq!(got87, want87);
+                assert_eq!(n_opaque as u64, ch["opaque"].as_u64().unwrap());
+                assert_eq!(
+                    n_opaque as u64 + got87.values().sum::<u32>() as u64,
+                    nodes.len() as u64
+                );
+                chains_total += 1;
+                nodes_total += nodes.len();
+                time_total += got87.values().sum::<u32>() as usize;
+                opaque_total += n_opaque;
+            }
+        }
+        assert_eq!(chains_total, 68);
+        assert_eq!(nodes_total, 6960);
+        assert_eq!(time_total, 1466);
+        assert_eq!(opaque_total, 5494);
     }
 }

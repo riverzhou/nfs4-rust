@@ -17,7 +17,7 @@
 //! | 505530 | verified | 8288C8=0; table 5BE958/5BE9C8/5BEA70/5BEAE0; calls 1,2,3 flag0 then 0 flag1; +44=5BE958 |
 //! | 480060 | verified | 726E18=0, 5B7618=1 all 7; guard returns 0; "inversetbl" mode dispatch oracle |
 //! | 4EEC50 | verified | 5 TGA headers 256x256; a1[0]=a1[1]=256; 4EE620 stack [256,256,v25,v26,0,0,0,0] |
-//! | 56E180 | partial | 9EC33C 16 dwords zero all 7 (CS pointer 0); constructed-list oracle weights 1/128/559, limit 128 |
+//! | 56E180 | verified | 9EC33C zero all 7; Round643 live [9E9510]+0x1C 40-node list (cmp 0x56DDA0, cs 0xB40EE0/1F0EE0/28F0EE0/A80EE0) oracle: head=0, all other in-list probes=-1 (2 cmp calls), above-head probes=-1 (41 calls) |
 //! | 568EC4 | verified | 7 dumps 256/1/257 words + TGA 257 words match swizzle bit-for-bit |
 //!
 //! Pure, unwired dump-alignment helpers: nothing here changes engine behaviour.
@@ -550,6 +550,36 @@ pub const R605AW_56E180_LIMIT: u32 = 128;
 pub const R605AW_56E180_WEIGHTS: [u32; 3] = [1, 128, 559];
 pub const R605AW_56E180_PROBE_WEIGHT: u32 = 466;
 pub const R605AW_56E180_LIVE_RET: i32 = -1;
+
+// Round643 u7: observed-state oracle over the live 40-node list that hangs off
+// the same [0x9E9510] object as the queues used by 56E3A0 / 56E120 in Round642.
+// Header at [0x9E9510]+0x1C: count=40, flags=3, head, tail, cmp=0x56DDA0 (bare
+// `ret`, so comparator "weight" = EAX = the probe address), limit=0, cs.
+pub const R643_U7_56E180_LIVE_BASE: [u32; 7] = [
+    0x052EE0B0, 0x0295E0B0, 0x02A0E0B0, 0x0297E0B0, 0x0295E0B0, 0x0295E0B0, 0x028DE0B0,
+];
+pub const R643_U7_56E180_LIVE_HEAD: [u32; 7] = [
+    0x052EE754, 0x0295E754, 0x02A0E754, 0x0297E754, 0x0295E754, 0x0295E754, 0x028DE754,
+];
+pub const R643_U7_56E180_LIVE_TAIL: [u32; 7] = [
+    0x052EE13C, 0x0295E13C, 0x02A0E13C, 0x0297E13C, 0x0295E13C, 0x0295E13C, 0x028DE13C,
+];
+pub const R643_U7_56E180_LIVE_CS: [u32; 7] = [
+    0x00B40EE0, 0x001F0EE0, 0x001F0EE0, 0x028F0EE0, 0x001F0EE0, 0x00A80EE0, 0x001F0EE0,
+];
+pub const R643_U7_56E180_LIVE_COUNT: u32 = 40;
+pub const R643_U7_56E180_LIVE_FLAGS: u32 = 3;
+pub const R643_U7_56E180_LIVE_CMP: u32 = 0x0056DDA0;
+pub const R643_U7_56E180_LIVE_LIMIT: u32 = 0;
+pub const R643_U7_56E180_LIVE_STEP: u32 = 0x28;
+/// 11 probes in this order: null, head, node1, node2, tail, 0x10001000,
+/// 0x7FFF0000, 0xFFFFFFFF, head-4, head+4, tail-0x28.
+pub const R643_U7_56E180_LIVE_RET: [i32; 11] = [-1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1];
+pub const R643_U7_56E180_LIVE_CMP_CALLS: [u32; 11] = [0, 1, 2, 2, 2, 41, 41, 41, 2, 41, 2];
+/// EnterCriticalSection / LeaveCriticalSection call arguments seen by the
+/// stubbed Win32 entries: every one of the 11 probes passes the header's cs
+/// pointer (a1+0x18), one enter + one leave each.
+pub const R643_U7_56E180_LIVE_ENTER_LEAVE: [u8; 2] = [1, 1];
 
 pub const R605AW_568EC4_TABLE_WORDS: [[u16; 257]; 7] = [
     [
@@ -1800,6 +1830,78 @@ mod tests {
         assert_eq!(got_cmp, [1, 0, 1, 2, 3, 4, 2, 0, 0]);
         assert_eq!(r605aw_56e180_linear(Some(3), 3), -1);
         assert_eq!(r605aw_56e180_linear(Some(0), 0), -1);
+    }
+
+    /// Round643 u7: a real live list, not a constructed one.  The same
+    /// `[0x9E9510]` object that carries the four 28-byte list headers used by
+    /// the Round642 56E3A0/56E120 oracles has a non-empty sorted-list header
+    /// at +0x1C (count=40, flags=3, head, tail, cmp=0x56DDA0 bare `ret`,
+    /// limit=0, cs).  Running the dump's own `sub_56E180` bytes in Unicorn on
+    /// the dump's own memory (11 probes x 7 dumps) yields:
+    ///   head -> 0 (1 comparator call); every other in-list node -> -1 after
+    ///   2 calls (the comparator returns the node address, which is > the
+    ///   target address, so the walk stops at the head); probes above the head
+    ///   -> -1 after 41 calls (walk all 40 nodes); NULL -> -1 with no call.
+    /// Every probe enters+leaves the header's cs pointer once.
+    #[test]
+    fn r643_u7_56e180_live_40_node_list_oracle() {
+        assert_eq!(R643_U7_56E180_LIVE_COUNT, 40);
+        assert_eq!(R643_U7_56E180_LIVE_FLAGS, 3);
+        assert_eq!(R643_U7_56E180_LIVE_CMP, 0x0056_DDA0);
+        assert_eq!(R643_U7_56E180_LIVE_LIMIT, 0);
+        assert_eq!(R643_U7_56E180_LIVE_STEP, 0x28);
+        assert_eq!(R643_U7_56E180_LIVE_ENTER_LEAVE, [1, 1]);
+        for d in 0..7 {
+            assert_eq!(
+                R643_U7_56E180_LIVE_HEAD[d] - R643_U7_56E180_LIVE_TAIL[d],
+                39 * R643_U7_56E180_LIVE_STEP
+            );
+            assert_eq!(R643_U7_56E180_LIVE_BASE[d] & 0xFFF, 0x0B0);
+            assert_eq!(R643_U7_56E180_LIVE_HEAD[d] & 0xFFF, 0x754);
+        }
+
+        for d in 0..7 {
+            let head = R643_U7_56E180_LIVE_HEAD[d];
+            let weights: Vec<u32> = (0..40u32)
+                .map(|k| head - k * R643_U7_56E180_LIVE_STEP)
+                .collect();
+            assert_eq!(weights[39], R643_U7_56E180_LIVE_TAIL[d]);
+            let calls: [(Option<usize>, bool, u32); 11] = [
+                (None, true, 0),              // a2 = NULL
+                (Some(0), false, weights[0]), // head (= first node)
+                (None, false, weights[1]),    // node1: breaks at head
+                (None, false, weights[2]),    // node2
+                (None, false, weights[39]),   // tail
+                (None, false, 0x1000_1000),   // 0x10001000 (> head)
+                (None, false, 0x7FFF_0000),   // 0x7FFF0000
+                (None, false, 0xFFFF_FFFF),   // max unsigned
+                (None, false, head - 4),
+                (None, false, head + 4),
+                (None, false, weights[39] - R643_U7_56E180_LIVE_STEP), // tail-0x28
+            ];
+            let mut got_ret = [0i32; 11];
+            let mut got_cmp = [0u32; 11];
+            for (i, &(target_in_list, target_null, target_weight)) in calls.iter().enumerate() {
+                let (r, c) = r605aw_56e180_search_counted(
+                    &weights,
+                    target_in_list,
+                    target_null,
+                    target_weight,
+                );
+                got_ret[i] = r;
+                got_cmp[i] = c;
+            }
+            assert_eq!(got_ret, R643_U7_56E180_LIVE_RET);
+            assert_eq!(got_cmp, R643_U7_56E180_LIVE_CMP_CALLS);
+            assert_eq!(got_ret, [-1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1]);
+            assert_eq!(got_cmp, [0, 1, 2, 2, 2, 41, 41, 41, 2, 41, 2]);
+            // The observed -1 for node1/node2/tail is NOT "absent from the
+            // list": it is the comparator-driven early break.  A plain
+            // membership probe would find them (linear helper below).
+            for k in 0..40usize {
+                assert_eq!(r605aw_56e180_linear(Some(k), 40), k as i32);
+            }
+        }
     }
 
     #[test]

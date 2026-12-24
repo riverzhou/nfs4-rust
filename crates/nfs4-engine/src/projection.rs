@@ -142,6 +142,17 @@ pub fn retail_projection_f64_enabled() -> bool {
     })
 }
 
+/// Round 662 rollback for the kind-4 object camera-space split
+/// (`sub_436A20` -> `sub_53A0A0`).  Default on; `NFS4_RETAIL_KIND4=0` restores
+/// the old world `local + position` -> `sub_454100` rounding.
+pub fn retail_kind4_separated_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| match std::env::var("NFS4_RETAIL_KIND4") {
+        Ok(v) => !(v == "0" || v.eq_ignore_ascii_case("false")),
+        Err(_) => true,
+    })
+}
+
 /// Round 661 rollback for the alternate clipper arithmetic: `sub_456C00`
 /// (called from `sub_454CD0`) computes `a - (a-b)*t` inline in x87 with no
 /// f32 store of `a-b`.  Default on; `NFS4_RETAIL_CLIP_DIFF_F32=1` restores
@@ -177,6 +188,9 @@ pub struct RetailView {
     pub forward: [f32; 3],
     /// View-context `+0x38`: f32(-dot64(position, basis_i)).
     pub translation: [f32; 3],
+    /// Raw view-context position (`view+8`): `sub_436A20` subtracts it from the
+    /// object origin in f32 before the kind-4 camera-space conversion.
+    pub position: [f32; 3],
     pub h: f32,
     pub v: f32,
     pub center_x: f32,
@@ -211,6 +225,7 @@ impl RetailView {
             up: up.to_array(),
             forward: forward.to_array(),
             translation,
+            position: position.to_array(),
             h,
             v,
             center_x,
@@ -301,6 +316,35 @@ impl RetailView {
             self.up[2],
             self.forward[2],
         ]
+    }
+
+    /// Round 662: retail **kind-4 object** camera-space conversion
+    /// (`sub_436A20` kind4 state -1 -> `sub_53A0A0`, objects with <= 20
+    /// vertices).  `sub_436A20` first subtracts the view position from the
+    /// object position in f32 and dots that difference with each basis row,
+    /// storing `t_i = f32((obj.position - view.position) · row_i)` in its
+    /// `v43[12..14]` f32 slots.  `sub_53A0A0` then dots the raw local FRD
+    /// vertex with the same rows (`f32` store) and adds the two f32 values.
+    /// It never rounds `local + obj.position` into a world-space f32 before
+    /// the affine the way the static `sub_454100` path does.  The 5 remaining
+    /// P327 rhw misses (SNGP/SSMX sign posts, 1–2 ULP low) are exactly this.
+    #[inline]
+    pub fn retail_object_camera_space(&self, origin: [f32; 3], local: [f32; 3]) -> [f32; 3] {
+        let dx = f64::from(origin[0] - self.position[0]);
+        let dy = f64::from(origin[1] - self.position[1]);
+        let dz = f64::from(origin[2] - self.position[2]);
+        let mut out = [0.0f32; 3];
+        let rows = [self.right, self.up, self.forward];
+        for (i, row) in rows.iter().enumerate() {
+            let t = (dx * f64::from(row[0])
+                + dy * f64::from(row[1])
+                + dz * f64::from(row[2])) as f32;
+            let s = (f64::from(local[0]) * f64::from(row[0])
+                + f64::from(local[1]) * f64::from(row[1])
+                + f64::from(local[2]) * f64::from(row[2])) as f32;
+            out[i] = s + t;
+        }
+        out
     }
 
     /// `sub_454100` tail: z==1.0 guard, double reciprocal, screen x/y with
@@ -739,6 +783,82 @@ mod tests {
         let rvx = view.project_rvx(Vec3::from_array(samples[0].0), 0xFFFF_FFFF, 0.0, 0.0);
         assert_eq!(rvx.rhw.to_bits(), samples[0].1);
         assert_eq!(rvx.z.to_bits(), retail_depth_from_rhw(rvx.rhw).to_bits());
+    }
+
+    /// Round 662: kind-4 object quads (`sub_436A20` kind4 state -1 ->
+    /// `sub_53A0A0`) transform the object origin and the raw local FRD vertex
+    /// separately and add the two f32 results.  The data are HILLS block 1
+    /// objects 0/1 (the SNGP sign posts / SSMX boards); the expected bits are
+    /// the tick451 v4 oracle rhw for those exact vertices, 1–2 ULP above the
+    /// old `local + position` -> `sub_454100` world path.
+    #[test]
+    fn retail_kind4_53a0a0_separated_origin_matches_v4_sign_post_rhw() {
+        use crate::camera::Camera;
+        const POS: [f32; 3] = [-79.84041595458984, 8.642099380493164, 64.26412963867188];
+        const RIGHT: [f32; 3] = [
+            -0.5862345099449158,
+            3.725290298461914e-07,
+            -0.8100292682647705,
+        ];
+        const UP: [f32; 3] = [0.1021728515625, 0.991973876953125, -0.073944091796875];
+        const FWD: [f32; 3] = [0.8035888671875, -0.12615966796875, -0.581573486328125];
+        let mut camera = Camera {
+            position: Vec3::from_array(POS),
+            yaw: 0.94432752,
+            pitch: -0.12649675,
+            fov_y: 73.47985f32.to_radians(),
+            near: 0.1,
+            far: 8000.0,
+            ..Camera::default()
+        };
+        camera.set_exact_basis(
+            Vec3::from_array(RIGHT),
+            Vec3::from_array(UP),
+            Vec3::from_array(FWD),
+        );
+        let view = RetailView::from_camera(&camera, 960.0, 540.0);
+        // (object origin, raw local vertex, v4 rhw bits, old world-path rhw bits)
+        let samples: [([f32; 3], [f32; 3], u32, u32); 4] = [
+            (
+                [34.60740661621094, 0.082183837890625, -31.145401000976562],
+                [0.0699915885925293, 1.5767422914505005, 0.09805083274841309],
+                0x3BDC_E712,
+                0x3BDC_E711,
+            ),
+            (
+                [34.60740661621094, 0.082183837890625, -31.145401000976562],
+                [-0.05623674392700195, 0.0, -0.07519936561584473],
+                0x3BDC_9B99,
+                0x3BDC_9B97,
+            ),
+            (
+                [52.76069641113281, 0.3458251953125, -30.09326171875],
+                [-0.07150411605834961, 0.00019153952598571777, -0.09446954727172852],
+                0x3BC9_ADA0,
+                0x3BC9_AD9F,
+            ),
+            (
+                [52.76069641113281, 0.3458251953125, -30.09326171875],
+                [0.39014673233032227, 1.5478118658065796, 0.5362048149108887],
+                0x3BC9_EA68,
+                0x3BC9_EA67,
+            ),
+        ];
+        for (origin, local, want_rhw, legacy_rhw) in samples {
+            let cam = view.retail_object_camera_space(origin, local);
+            let rvx = view.project_camera_rvx(cam, 0xFFFF_FFFF, 0.0, 0.0);
+            assert_eq!(rvx.rhw.to_bits(), want_rhw, "retail kind4 rhw");
+            // The old path rounds `local + origin` to world f32 first; it is
+            // what P327's five remaining rhw misses came from.
+            let world = Vec3::new(
+                local[0] + origin[0],
+                local[1] + origin[1],
+                local[2] + origin[2],
+            );
+            let old = view.project_rvx(world, 0xFFFF_FFFF, 0.0, 0.0);
+            assert_eq!(old.rhw.to_bits(), legacy_rhw, "legacy world path rhw");
+            assert_ne!(want_rhw, legacy_rhw);
+        }
     }
 
     /// Round 658: `sub_54B9E0` matrix multiply for rival `a5*a7`.

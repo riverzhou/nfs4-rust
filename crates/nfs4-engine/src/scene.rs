@@ -18,6 +18,12 @@ pub struct SceneVertex {
     pub billboard: Option<Billboard>,
     /// Skip scene lighting (painted road markings etc.).
     pub unlit: bool,
+    /// Round 662: retail kind-4 object quad (`sub_436A20` kind4 state -1 ->
+    /// `sub_53A0A0`): raw local FRD vertex and object origin (obj.position).
+    /// Only kind-4 objects with <= 20 vertices carry this; the retail path
+    /// transforms the object origin and the local vertex separately.
+    pub retail_object_local: Option<[f32; 3]>,
+    pub retail_object_origin: Option<[f32; 3]>,
 }
 
 /// Billboard quad description; `corner` is 0=BL, 1=BR, 2=TR, 3=TL.
@@ -173,6 +179,15 @@ impl Mesh {
                 _ => v.position,
             };
             let color = self.shaded_color(v, world, fog, lighting, camera);
+            if crate::projection::retail_kind4_separated_enabled() {
+                if let (Some(local), Some(origin)) =
+                    (v.retail_object_local, v.retail_object_origin)
+                {
+                    let cam = view.retail_object_camera_space(origin, local);
+                    out.push(view.project_camera_rvx(cam, color, v.uv[0], v.uv[1]));
+                    continue;
+                }
+            }
             if retail_billboard && bb {
                 if let Some(b) = v.billboard {
                     if let (Some(local), Some(origin)) = (b.retail_local, b.retail_origin) {
@@ -1034,6 +1049,8 @@ pub fn demo_scene() -> Mesh {
                     color: shade,
                     billboard: None,
                     unlit: false,
+                    retail_object_local: None,
+                    retail_object_origin: None,
                 });
             }
         }
@@ -1087,6 +1104,8 @@ pub fn demo_scene() -> Mesh {
                 color: colour,
                 billboard: None,
                 unlit: false,
+                retail_object_local: None,
+                retail_object_origin: None,
             });
         }
         for c in corners {
@@ -1097,6 +1116,8 @@ pub fn demo_scene() -> Mesh {
                 color: colour,
                 billboard: None,
                 unlit: false,
+                retail_object_local: None,
+                retail_object_origin: None,
             });
         }
         for i in 0..4u32 {

@@ -6570,6 +6570,8 @@ impl Engine {
                     retail_origin: b.retail_origin,
                 }),
                 unlit: v.unlit,
+                retail_object_local: v.retail_object_local,
+                retail_object_origin: v.retail_object_origin,
             })
             .collect();
         // Round 655: carry the per-vertex block/chunk provenance of ordinary
@@ -7246,6 +7248,8 @@ impl Engine {
                             retail_origin: None,
                         }),
                         unlit: false,
+                        retail_object_local: None,
+                        retail_object_origin: None,
                     });
                 }
                 entry
@@ -7319,6 +7323,8 @@ impl Engine {
                                     retail_origin: None,
                                 }),
                                 unlit: false,
+                                retail_object_local: None,
+                                retail_object_origin: None,
                             });
                         }
                         idxs.extend_from_slice(&[
@@ -11481,6 +11487,8 @@ impl Engine {
                     color: 0xFFFF_FFFF,
                     billboard: None,
                     unlit: false,
+                    retail_object_local: None,
+                    retail_object_origin: None,
                 });
             }
             if let Some(batch) = mesh.batches.iter_mut().find(|b| b.texture == key) {
@@ -13432,6 +13440,8 @@ fn add_road_surface(
             color: v.color,
             billboard: None,
             unlit: false,
+            retail_object_local: None,
+            retail_object_origin: None,
         });
     }
     let indices: Vec<u32> = road.indices.iter().map(|i| i + start).collect();
@@ -13477,6 +13487,8 @@ fn add_marking_layer(mesh: &mut Mesh, layer: &retail_markings::MarkingLayer, tex
             color: v.color,
             billboard: None,
             unlit: false,
+            retail_object_local: None,
+            retail_object_origin: None,
         });
     }
     let indices: Vec<u32> = layer.indices.iter().map(|i| i + base).collect();
@@ -13560,6 +13572,8 @@ fn add_road_markings(
                 color,
                 billboard: None,
                 unlit: false,
+                retail_object_local: None,
+                retail_object_origin: None,
             });
         }
         let start = mesh.vertices.len() as u32 - 4;

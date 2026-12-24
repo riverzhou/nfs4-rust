@@ -345,6 +345,75 @@ pub const R599N_49C440_VOLUME_BYTES: [u8; 1024] = [
 ];
 pub const R599N_49C440_VOLUME_BYTES_ALL_IDENTICAL: bool = false;
 
+/// Round648 observed-state oracle: run the dump's own `0x0049C440` on each of
+/// the seven dumps with `sub_4510F0(0, &7C4CDC, out, 0)` yielding 0 (the
+/// `4/1` selector inside `sub_450EC0` always reads Car.CDB: 168 B = one
+/// 0xa8-byte record, scan starts at record #1 -> seek 0xa8 = EOF; 7/7 dump
+/// cache keys `dword_67BE70[43*i]` are -1 and `7C4B80=1 != 67BE74=-1`).
+/// The untouched output record therefore leaves `out[3]=v11=0`.  The real
+/// body then writes channel `+92` from `volume_object[903 + 4*id]`,
+/// ids `[1,0,2,3,4]` -> `[17,13,16,9,15] * 0.05`, and channel `+88` from
+/// `sub_4660E0`, which is 0 because `sub_473450(out[2]=0)` gives
+/// `dword_68A15C[0] = -1` -> `4734F0(-1)=0`.  Seven of seven dumps give the
+/// same two bit rows.
+pub const R648_49C440_ORACLE_FIELD92: [[u32; 5]; 7] = [
+    [
+        0x3F59_999A,
+        0x3F26_6666,
+        0x3F4C_CCCD,
+        0x3EE6_6666,
+        0x3F40_0000,
+    ],
+    [
+        0x3F59_999A,
+        0x3F26_6666,
+        0x3F4C_CCCD,
+        0x3EE6_6666,
+        0x3F40_0000,
+    ],
+    [
+        0x3F59_999A,
+        0x3F26_6666,
+        0x3F4C_CCCD,
+        0x3EE6_6666,
+        0x3F40_0000,
+    ],
+    [
+        0x3F59_999A,
+        0x3F26_6666,
+        0x3F4C_CCCD,
+        0x3EE6_6666,
+        0x3F40_0000,
+    ],
+    [
+        0x3F59_999A,
+        0x3F26_6666,
+        0x3F4C_CCCD,
+        0x3EE6_6666,
+        0x3F40_0000,
+    ],
+    [
+        0x3F59_999A,
+        0x3F26_6666,
+        0x3F4C_CCCD,
+        0x3EE6_6666,
+        0x3F40_0000,
+    ],
+    [
+        0x3F59_999A,
+        0x3F26_6666,
+        0x3F4C_CCCD,
+        0x3EE6_6666,
+        0x3F40_0000,
+    ],
+];
+pub const R648_49C440_ORACLE_FIELD88: [[u32; 5]; 7] = [[0u32; 5]; 7];
+/// Volume bytes read by the oracle at `object+903+4*id`, `id=0..4`
+/// (`dword_68A094[10]` differs per dump, the five bytes do not).
+pub const R648_49C440_ORACLE_VOLUME_BYTES: [u8; 5] = [13, 17, 16, 9, 15];
+/// `dword_68A15C[0]` in 7/7 dumps -> `sub_473450` returns -1 for out[2]=0.
+pub const R648_49C440_ORACLE_68A15C_0: i32 = -1;
+
 pub const R599N_46F020_GATE_68943C: [u32; 7] = [
     0xDD6986C, 0x180DDC8C, 0x180EECFC, 0x180E260C, 0x180C7BEC, 0x180FA934, 0x17F0C38C,
 ];
@@ -1352,6 +1421,57 @@ mod tests {
         );
         assert_eq!(f32::from_bits(R599N_49C440_FIELD88[0][0]), 0.3_f32);
         assert_eq!(f32::from_bits(R599N_49C440_FIELD92[0][0]), 0.7_f32);
+    }
+
+    #[test]
+    fn r648_49c440_dump_code_oracle_volume_table_writes() {
+        // Observed-state oracle on dump code + dump memory (all 7 dumps):
+        // 4510F0 returns 0 (Car.CDB scans from record #1 -> EOF; cache keys
+        // all -1), v11=0, then the real body writes the raw volume bytes.
+        assert_eq!(R648_49C440_ORACLE_68A15C_0, -1);
+        assert_eq!(
+            R648_49C440_ORACLE_VOLUME_BYTES,
+            [
+                R599N_49C440_VOLUME_BYTES[0],
+                R599N_49C440_VOLUME_BYTES[4],
+                R599N_49C440_VOLUME_BYTES[8],
+                R599N_49C440_VOLUME_BYTES[12],
+                R599N_49C440_VOLUME_BYTES[16],
+            ]
+        );
+        // bytes are indexed by raw volume id; channel order is [1,0,2,3,4].
+        let by_id = R648_49C440_ORACLE_VOLUME_BYTES;
+        for d in 0..7 {
+            let mut expect = [0u32; 5];
+            for (slot, &id) in R599N_49C440_IDS.iter().enumerate() {
+                expect[slot] = r599n_49c440_raw_volume_bits(by_id[id]);
+                assert_eq!(r599n_49c440_clamp_bits(expect[slot]), expect[slot]);
+            }
+            assert_eq!(expect, R648_49C440_ORACLE_FIELD92[d]);
+            assert_eq!(R648_49C440_ORACLE_FIELD88[d], [0u32; 5]);
+        }
+        assert_eq!(
+            R648_49C440_ORACLE_FIELD92[0],
+            [
+                0x3F59_999A,
+                0x3F26_6666,
+                0x3F4C_CCCD,
+                0x3EE6_6666,
+                0x3F40_0000
+            ]
+        );
+        assert_eq!(f32::from_bits(R648_49C440_ORACLE_FIELD92[0][0]), 0.85_f32);
+        assert_eq!(f32::from_bits(R648_49C440_ORACLE_FIELD92[0][1]), 0.65_f32);
+        assert_eq!(f32::from_bits(R648_49C440_ORACLE_FIELD92[0][2]), 0.8_f32);
+        assert_eq!(f32::from_bits(R648_49C440_ORACLE_FIELD92[0][3]), 0.45_f32);
+        assert_eq!(f32::from_bits(R648_49C440_ORACLE_FIELD92[0][4]), 0.75_f32);
+        // The stale stored 0.3/0.7 pair is not the result of running the body
+        // in this captured state; it is what it is (7/7 dumps).
+        for d in 0..7 {
+            assert_eq!(R599N_49C440_FIELD88[d], [0x3E99_999A; 5]);
+            assert_eq!(R599N_49C440_FIELD92[d], [0x3F33_3333; 5]);
+            assert_ne!(R648_49C440_ORACLE_FIELD92[d], R599N_49C440_FIELD92[d]);
+        }
     }
 
     #[test]

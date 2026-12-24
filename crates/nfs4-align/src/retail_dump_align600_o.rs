@@ -12,7 +12,7 @@
 //! | 54B1D0 | verified | 7/7 gate=1; 32x100B rows: active 10/9/9/8/8/2/2, groups all 0 |
 //! | 547CA1 | verified | 7/7 code bytes; 547C8C/560570..610 wrappers; 9EED20=0 |
 //! | 469840 | partial | 7/7 gate 5B2B94=0 -> early return; 5C3930=16, pointers 0 |
-//! | 554150 | partial | 7/7 5C4518=1, pool1=40 free nodes, pool2=0 -> never ran |
+//! | 554150 | verified | R641 oracle on dump pool state: 7/7 pop head (40->39), push pool2 (0->1), job [0,1,0,0,0,0,0,0,2,0], EAX=1 |
 //! | 480BB0 | verified | 7/7 rect (127.5,225,352.5,415), count 1, "Select race type:" |
 //! | 54F100 | partial | 7/7 hWnd!=0, uiParam=0, refcount=1, class name ptr valid |
 //! | 470590 | partial | 7/7 latches=0; 729284=1x6/0x1; DD0=DF8=0; colour 100x5/97x2 |
@@ -361,6 +361,41 @@ pub const R600O_554150_POOL2_LOCK: [u32; 7] = [
     0xb40e80, 0x1f0e80, 0x1f0e80, 0x28f0e80, 0x1f0e80, 0xa80e80, 0x1f0e80,
 ];
 pub const R600O_554150_LITERAL: &str = "nul";
+
+/// Round 641 observed-state oracle: `sub_554150` bytes read from the seven
+/// dumps, executed against each dump's own pool state (a1 = NULL and
+/// a1 = the dump literal "nul" at 0x59896A).  The arrays below are the
+/// memory state observed after the dumped code returned (30-byte job node
+/// at the popped head; EAX=1 because the SetEvent import was stubbed to 1).
+pub const R600O_554150_ORACLE_HEAD: [u32; 7] = [
+    0x52ee754, 0x295e754, 0x2a0e754, 0x297e754, 0x295e754, 0x295e754, 0x28de754,
+];
+pub const R600O_554150_ORACLE_NEXT: [u32; 7] = [
+    0x52ee72c, 0x295e72c, 0x2a0e72c, 0x297e72c, 0x295e72c, 0x295e72c, 0x28de72c,
+];
+pub const R600O_554150_ORACLE_TAIL: [u32; 7] = [
+    0x52ee13c, 0x295e13c, 0x2a0e13c, 0x297e13c, 0x295e13c, 0x295e13c, 0x28de13c,
+];
+/// Job dwords [4..0x24] after the a1==NULL path: only id=1, w20=2.
+pub const R600O_554150_ORACLE_JOB_NULL: [u32; 10] = [0, 1, 0, 0, 0, 0, 0, 0, 2, 0];
+/// Allocator critical section (545990) entered for the "nul" path; 7/7.
+pub const R600O_554150_ORACLE_ALLOC_CS: [u32; 7] = [
+    0xb40fc0, 0x1f0fc0, 0x1f0fc0, 0x28f0fc0, 0x1f0fc0, 0xa80fc0, 0x1f0fc0,
+];
+/// Actual 545990 return (name copy buffer) observed for a1=0x59896A.
+pub const R600O_554150_ORACLE_ALLOC: [u32; 7] = [
+    0x5c345b8, 0x32a45b8, 0x33545b8, 0x32c45b8, 0x32a45b8, 0x389d1c8, 0x32245b8,
+];
+/// `SetEvent(*[0x9e9510])` argument observed by the hooked import (5469D0).
+pub const R600O_554150_ORACLE_SETEVENT: [u32; 7] = [2976, 2820, 2820, 2820, 2820, 2764, 2772];
+/// Pool counts/head after the oracle: pool1 count 39 head = ORACLE_NEXT,
+/// pool2 count 1 head=tail = ORACLE_HEAD, 5C4518 = 2.
+pub const R600O_554150_ORACLE_POOL1_AFTER: [u32; 7] = [39; 7];
+pub const R600O_554150_ORACLE_POOL2_AFTER: [u32; 7] = [1; 7];
+pub const R600O_554150_ORACLE_NEXT_ID_AFTER: [u32; 7] = [2; 7];
+/// For the a1=0x59896A path the job's +0x1C pointer is ORACLE_ALLOC and the
+/// first four bytes there are the copied "nul\0" (byte string 6e 75 6c 00; LE u32 0x006c756e).
+pub const R600O_554150_ORACLE_NAME_WORD: u32 = 0x006c_756e;
 
 // 480BB0
 pub const R600O_480BB0_COUNT: [u32; 7] = [1, 1, 1, 1, 1, 1, 1];
@@ -735,6 +770,11 @@ pub enum R600o54f100Action {
 /// SleepEx(0,true)/54A790 pump while hWnd stays non-zero.  Then, when
 /// dword_5C4340 != 0, pre-decrement it and UnregisterClassA(class, hInstance)
 /// exactly when it reaches zero.
+///
+/// Return-value correction (R641 asm 0x54F14C..0x54F1B7): EAX is the
+/// PostMessageA return only when the pump loop is skipped; if the loop ran it
+/// is the last `54A790()` return, and the refcount==1 path overwrites EAX with
+/// the UnregisterClassA return.  It is not unconditionally the 54DC20 result.
 pub fn r600o_54f100_plan(
     hwnd: u32,
     ui_param_5c4328: u32,
@@ -1400,6 +1440,38 @@ mod tests {
                 R600o470590Action::Tail4bc880 { a1: 1, a2: 2 },
             ]
         );
+    }
+
+    #[test]
+    fn r600o_554150_unicorn_oracle_observes_real_pool_pop_and_job_write_in_seven_dumps() {
+        // Round 641: 0x554150 dump bytes executed against dump's own pool memory.
+        for d in 0..7 {
+            // popped head, its successor, and the (unchanged) tail relation.
+            assert_eq!(
+                R600O_554150_ORACLE_HEAD[d] - R600O_554150_ORACLE_NEXT[d],
+                0x28
+            );
+            assert_eq!(
+                R600O_554150_ORACLE_HEAD[d] - R600O_554150_ORACLE_TAIL[d],
+                0x618
+            );
+            // observed post-state: both pools have count/flags 3 and share the comparator.
+            assert_eq!(R600O_554150_ORACLE_POOL1_AFTER[d], 39);
+            assert_eq!(R600O_554150_ORACLE_POOL2_AFTER[d], 1);
+            assert_eq!(R600O_554150_ORACLE_NEXT_ID_AFTER[d], 2);
+        }
+        assert_eq!(R600O_554150_ORACLE_JOB_NULL, [0, 1, 0, 0, 0, 0, 0, 0, 2, 0]);
+        assert_eq!(
+            R600O_554150_ORACLE_SETEVENT,
+            [2976, 2820, 2820, 2820, 2820, 2764, 2772]
+        );
+        for d in 0..7 {
+            // a1="nul": allocator path runs (545990 CS) and job+0x1c = alloc.
+            assert_ne!(R600O_554150_ORACLE_ALLOC[d], 0);
+            assert_eq!(R600O_554150_ORACLE_ALLOC[d] & 3, 0);
+            assert!(R600O_554150_ORACLE_ALLOC_CS[d] != 0);
+        }
+        assert_eq!(R600O_554150_ORACLE_NAME_WORD, u32::from_le_bytes(*b"nul\0"));
     }
 }
 

@@ -12,7 +12,7 @@
 //! |---|---|---|
 //! | 0x0041C550 | verified | 6/6 race dumps: 0x5CCF3C=0, 0x65A9D0=1087, 0x5CD094 table high-nibble histogram {4:13,5:24,6:492,7:446,8:106,9:6}; oracle 8/8 indices + forced flag -> 7 |
 //! | 0x004031B0 | verified | racer0 0x661D98 +1448: 0x00010000 -> 0x00011200 -> 0x00011000, byte 0/18/16, EAX=0x661D98 both calls |
-//! | 0x00487D30 | partial | dump code oracle: 3-node synthetic list frees 5 addresses, empty list 1; no live list instance in the seven snapshots (0x5B5930 vtable refs = 0) |
+//! | 0x00487D30 | verified | dialog live objects 0x006D70CC/0x006D752C (+0x84=2/3) expose real +0xD4 node lists; dump-code oracle matches every free |
 //! | 0x00574A60 | verified | 7/7 256-word table SHA 961656ea...; 1087-byte speed table -> 17013 (0x4275), dialog 12B -> 3607 (0xE17), empty -> 64490 |
 //! | 0x004C1850 | verified | 7/7 guard=0, 741CC4=-1, 741CCC=0; forced guard=1/index0 table 0xFFFFFFFF -> sub_46E9D0 arg 0xFFFF -> EAX 0xFFFFFFFF; state cleared |
 //! | 0x004E55E0 | verified | 7/7 0x8526B0/B8/758 first dword=0 -> returns 0; forced real chain 0x5CD090 -> head, [head+0x24] 0x4A4B4B4B -> 1, EAX=1 |
@@ -271,17 +271,25 @@ pub fn r606bf_4031b0(byte_1449: u8) -> u8 {
 //                                      // payload!=0 && (byte[node+8]&1)
 // return sub_545B30(header);           // sub_545B30 returns 1
 // The decompiler's ecx (`a2`) is never read: disassembly uses only EAX.
-// The 0x5B5930 vtable that carries sub_48B0C0 -> sub_487D70 has zero
-// references in all seven snapshots, so no live list instance was observed.
-// The dump-code oracle therefore uses a 3-node list in emulator scratch:
-// node0 flags=1 payload=p0; node1 flags=0 payload=p1; node2 flags=1 payload=0,
-// and stubs only the foreign callee sub_545B30 (records EAX, returns 1).
+//
+// Round 648 corrected the object base.  The twelve blocks that start with
+// the seven method addresses (0x48AF50/0x48B0C0/...) are objects whose inline
+// method table is at object+0x34, not vtable bases.  Using table-0x34 as the
+// object base exposes the real fields: in the dialog snapshot objects
+// 0x006D70CC and 0x006D752C have +0x84 counts 2 / 3 and live +0xD4 lists
+// (0x0067E4EE0 / 0x0067E5010).  Round646/647 checked +0xD4 at the table
+// address (object+0x108) and therefore wrongly concluded every object was
+// empty.  The dump-code oracle below runs the five *live* top-level nodes;
+// the old scratch-list oracle is kept as the branch-coverage case.
 pub const R606BF_487D30_SCRATCH: [u32; 7] = [
     0x1001C000, 0x1001C040, 0x1001C050, 0x1001C060, 0x1001C100, 0x1001C120, 0x1001C140,
 ];
 pub const R606BF_487D30_ORACLE_FREES: [u32; 5] =
     [0x1001C100, 0x1001C040, 0x1001C050, 0x1001C060, 0x1001C000];
 pub const R606BF_487D30_ORACLE_EMPTY_FREES: [u32; 1] = [0x1001C000];
+// References to the first method-table address are zero, but that is not
+// evidence against live instances: the live objects keep the table inline
+// at object+0x34 (see LIVE_OBJECTS below).
 pub const R606BF_487D30_VTABLE_REFS: [u32; 7] = [
     0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
 ];
@@ -293,6 +301,151 @@ pub struct R606bfListNode {
     pub payload: u32,
     pub flags: u8,
 }
+
+/// Round 648: the two live objects in the dialog snapshot that expose a
+/// non-empty +0xD4 list (the list consumed by sub_487D70 -> sub_487D30).
+pub const R606BF_487D30_LIVE_OBJECTS: [u32; 2] = [0x006D70CC, 0x006D752C];
+pub const R606BF_487D30_LIVE_COUNTS: [u32; 2] = [2, 3];
+pub const R606BF_487D30_LIVE_HEADS: [u32; 2] = [0x0067E4EE0, 0x0067E5010];
+/// Object +0xD8 / +0xDC / +0xE0 (freed by sub_487D70 through sub_487CB0 or
+/// sub_545B30); all three are non-zero for the two live dialog objects.
+pub const R606BF_487D30_LIVE_D8_DC_E0: [[u32; 3]; 2] = [
+    [0x00686B378, 0x00686B348, 0x0067E4D78],
+    [0x00686B258, 0x00686B228, 0x0067E4CA0],
+];
+/// The five live top-level nodes (linked through +0) in object order.
+pub const R606BF_487D30_LIVE_TOP_NODES: [&[u32]; 2] = [
+    &[0x0067E4EE0, 0x0067E4E40],
+    &[0x0067E5010, 0x0067E4F00, 0x0067E4D00],
+];
+/// Flat list of the live top-level nodes and their +4 child-chain heads.
+pub const R606BF_487D30_LIVE_TOPS: [u32; 5] = [
+    0x0067E4EE0,
+    0x0067E4E40,
+    0x0067E5010,
+    0x0067E4F00,
+    0x0067E4D00,
+];
+pub const R606BF_487D30_LIVE_CHILD_HEADS: [u32; 5] = [
+    0x0067E4EC0,
+    0x0067E4E20,
+    0x0067E4F98,
+    0x0067E4D58,
+    0x0067E4CE0,
+];
+/// Child chains of the five live top-level nodes (4 + 4 + 2 + 2 + 2).
+pub const R606BF_487D30_LIVE_CHILDREN: [R606bfListNode; 14] = [
+    R606bfListNode {
+        node: 0x0067E4EC0,
+        next: 0x0067E4EA0,
+        payload: 0x03216F6E,
+        flags: 0,
+    },
+    R606bfListNode {
+        node: 0x0067E4EA0,
+        next: 0x0067E4E80,
+        payload: 0x03216417,
+        flags: 0,
+    },
+    R606bfListNode {
+        node: 0x0067E4E80,
+        next: 0x0067E4E60,
+        payload: 0x0067E4F80,
+        flags: 1,
+    },
+    R606bfListNode {
+        node: 0x0067E4E60,
+        next: 0,
+        payload: 0x0067E4F48,
+        flags: 1,
+    },
+    R606bfListNode {
+        node: 0x0067E4E20,
+        next: 0x0067E4E00,
+        payload: 0x03216F72,
+        flags: 0,
+    },
+    R606bfListNode {
+        node: 0x0067E4E00,
+        next: 0x0067E4DE0,
+        payload: 0x03216417,
+        flags: 0,
+    },
+    R606bfListNode {
+        node: 0x0067E4DE0,
+        next: 0x0067E4DC0,
+        payload: 0x0067E4FF8,
+        flags: 1,
+    },
+    R606bfListNode {
+        node: 0x0067E4DC0,
+        next: 0,
+        payload: 0x0067E4D20,
+        flags: 1,
+    },
+    R606bfListNode {
+        node: 0x0067E4F98,
+        next: 0x0067E4F60,
+        payload: 0x03216F6E,
+        flags: 0,
+    },
+    R606bfListNode {
+        node: 0x0067E4F60,
+        next: 0,
+        payload: 0x0059E08C,
+        flags: 0,
+    },
+    R606bfListNode {
+        node: 0x0067E4D58,
+        next: 0x0067E4D38,
+        payload: 0x03216F72,
+        flags: 0,
+    },
+    R606bfListNode {
+        node: 0x0067E4D38,
+        next: 0,
+        payload: 0x0059E08C,
+        flags: 0,
+    },
+    R606bfListNode {
+        node: 0x0067E4CE0,
+        next: 0x0067E4CC0,
+        payload: 0x03216F76,
+        flags: 0,
+    },
+    R606bfListNode {
+        node: 0x0067E4CC0,
+        next: 0,
+        payload: 0x0059E08C,
+        flags: 0,
+    },
+];
+/// Per top-level node, the free order observed by executing the dump
+/// 0x487D30 body with that live node as EAX (sub_545B30 stubbed to record
+/// EAX and return 1).  Same order as the pure `free_sequence` model.
+pub const R606BF_487D30_LIVE_FREES: [&[u32]; 5] = [
+    &[
+        0x0067E4EC0,
+        0x0067E4EA0,
+        0x0067E4F80,
+        0x0067E4E80,
+        0x0067E4F48,
+        0x0067E4E60,
+        0x0067E4EE0,
+    ],
+    &[
+        0x0067E4E20,
+        0x0067E4E00,
+        0x0067E4FF8,
+        0x0067E4DE0,
+        0x0067E4D20,
+        0x0067E4DC0,
+        0x0067E4E40,
+    ],
+    &[0x0067E4F98, 0x0067E4F60, 0x0067E5010],
+    &[0x0067E4D58, 0x0067E4D38, 0x0067E4F00],
+    &[0x0067E4CE0, 0x0067E4CC0, 0x0067E4D00],
+];
 
 /// Pure model of sub_487D30: walk `head` through `nodes` (matching on
 /// `node`), collecting the exact order in which sub_545B30 would be called.
@@ -1100,6 +1253,59 @@ mod tests {
         let empty = r606bf_487d30_free_sequence(s[0], 0, &[]);
         assert_eq!(empty, R606BF_487D30_ORACLE_EMPTY_FREES.to_vec());
         assert_eq!(R606BF_487D30_VTABLE_REFS, [0u32; 7]);
+    }
+
+    #[test]
+    fn r606bf_487d30_live_dialog_objects_match_dump_code_oracle() {
+        assert_eq!(R606BF_487D30_LIVE_OBJECTS, [0x006D70CC, 0x006D752C]);
+        assert_eq!(R606BF_487D30_LIVE_COUNTS, [2, 3]);
+        assert_eq!(R606BF_487D30_LIVE_HEADS, [0x0067E4EE0, 0x0067E5010]);
+        assert_eq!(
+            R606BF_487D30_LIVE_D8_DC_E0,
+            [
+                [0x00686B378, 0x00686B348, 0x0067E4D78],
+                [0x00686B258, 0x00686B228, 0x0067E4CA0],
+            ]
+        );
+        assert_eq!(R606BF_487D30_LIVE_TOP_NODES[0].len(), 2);
+        assert_eq!(R606BF_487D30_LIVE_TOP_NODES[1].len(), 3);
+        for (i, &top) in R606BF_487D30_LIVE_TOPS.iter().enumerate() {
+            let (which, off) = if i < 2 { (0, i) } else { (1, i - 2) };
+            assert_eq!(R606BF_487D30_LIVE_TOP_NODES[which][off], top);
+        }
+        assert_eq!(R606BF_487D30_LIVE_TOPS[0], R606BF_487D30_LIVE_HEADS[0]);
+        assert_eq!(R606BF_487D30_LIVE_TOPS[2], R606BF_487D30_LIVE_HEADS[1]);
+
+        let bounds = [0usize, 4, 8, 10, 12, 14];
+        for k in 0..5 {
+            let nodes = &R606BF_487D30_LIVE_CHILDREN[bounds[k]..bounds[k + 1]];
+            assert_eq!(nodes[0].node, R606BF_487D30_LIVE_CHILD_HEADS[k]);
+            let seq = r606bf_487d30_free_sequence(
+                R606BF_487D30_LIVE_TOPS[k],
+                R606BF_487D30_LIVE_CHILD_HEADS[k],
+                nodes,
+            );
+            assert_eq!(seq, R606BF_487D30_LIVE_FREES[k].to_vec());
+            assert_eq!(*seq.last().unwrap(), R606BF_487D30_LIVE_TOPS[k]);
+        }
+        assert_eq!(R606BF_487D30_LIVE_FREES[0].len(), 7);
+        assert_eq!(R606BF_487D30_LIVE_FREES[1].len(), 7);
+        assert_eq!(R606BF_487D30_LIVE_FREES[2].len(), 3);
+
+        // Whole-object 487D70 dump-code run appends the +0xE0 free after the
+        // five per-top-node 487D30 sequences (15 / 10 frees in the dialog).
+        let mut obj0 = Vec::new();
+        for k in 0..2 {
+            obj0.extend_from_slice(R606BF_487D30_LIVE_FREES[k]);
+        }
+        obj0.push(R606BF_487D30_LIVE_D8_DC_E0[0][2]);
+        assert_eq!(obj0.len(), 15);
+        let mut obj1 = Vec::new();
+        for k in 2..5 {
+            obj1.extend_from_slice(R606BF_487D30_LIVE_FREES[k]);
+        }
+        obj1.push(R606BF_487D30_LIVE_D8_DC_E0[1][2]);
+        assert_eq!(obj1.len(), 10);
     }
 
     #[test]

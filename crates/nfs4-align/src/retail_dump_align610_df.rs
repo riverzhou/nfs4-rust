@@ -728,6 +728,13 @@ pub const R610DF_549_DUMP_SNAPSHOT: R610Df549State = R610Df549State {
     d5c39c4: 0x00548DAC,
 };
 pub const R610DF_549_PROBE_ARGS: [u32; 4] = [0x8200, 1, 0, 0];
+/// The IDA function split ends at the epilogue RET 0x0054937C, but the poll
+/// loop body 0x0054937D..0x005493BD (65 B) is reachable by `je 0x54937D` from
+/// the entry chunk.  Pin both chunks so the model's loop is covered.
+pub const R610DF_54933C_TAIL_EA: u32 = 0x0054937D;
+pub const R610DF_54933C_TAIL_LEN: usize = 65;
+pub const R610DF_54933C_TAIL_SHA256: &str =
+    "32babf62ca697fe3b1515e196a64dbfd9f03ebd7edaa9081e1217a35f3b262e9";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum R610Df549Call {
@@ -741,7 +748,8 @@ pub enum R610Df549Call {
     Cleanup549068,
 }
 
-/// Models sub_54933C(64 B):
+/// Models sub_54933C (reachable body 129 B = 64 B entry chunk + 65 B loop
+/// tail at 0x0054937D; the 1-byte RET at 0x0054937C is the shared epilogue):
 ///   byte_9E6D63 = 0;
 ///   if sub_54DC20(0x8200,1,0,0) != 0: while (!byte_9E6D63) sub_546790(0);
 ///   else: if (flag60) { flag60=0; 5487C0(null); }
@@ -829,7 +837,13 @@ pub const R610DF_647_MSG_8200_HANDLER: u32 = 0x0054_9118;
 /// → `sub_549068` (`FreeLibrary; hModule=0`) never ran, and `dword_5C39C4`
 /// is still the 0x00548DAC value that `sub_548E2C`'s caller `sub_5492B8` stored.
 pub const R610DF_647_HMODULE: [u32; 7] = [
-    0x1BEF_0000, 0x1BE2_0000, 0x1BE2_0000, 0x1BE3_0000, 0x1BE1_0000, 0x1C0B_0000, 0x1926_0000,
+    0x1BEF_0000,
+    0x1BE2_0000,
+    0x1BE2_0000,
+    0x1BE3_0000,
+    0x1BE1_0000,
+    0x1C0B_0000,
+    0x1926_0000,
 ];
 pub const R610DF_647_5C39C4: [u32; 7] = [0x0054_8DAC; 7];
 
@@ -842,7 +856,13 @@ pub const R610DF_647_FLAG63: [u8; 7] = [1; 7];
 pub const R610DF_647_D0C: [u32; 7] = [0x0054_90F0; 7];
 pub const R610DF_647_D30: [u32; 7] = [0x0DA8, 0x0D0C, 0x0D0C, 0x0D0C, 0x0D0C, 0x0CE0, 0x0D30];
 pub const R610DF_647_HWND: [u32; 7] = [
-    0x0026_0594, 0x00ED_0200, 0x004F_068A, 0x08F1_05FE, 0x03AE_074C, 0x027F_0CEE, 0x0CEB_0750,
+    0x0026_0594,
+    0x00ED_0200,
+    0x004F_068A,
+    0x08F1_05FE,
+    0x03AE_074C,
+    0x027F_0CEE,
+    0x0CEB_0750,
 ];
 
 #[cfg(test)]
@@ -1322,6 +1342,12 @@ mod tests {
         );
         assert_eq!((snap.d68, snap.d5c39c4), (0, 0x00548DAC));
         assert_eq!(R610DF_549_PROBE_ARGS, [0x8200, 1, 0, 0]);
+        assert_eq!(R610DF_54933C_TAIL_EA, 0x0054937D);
+        assert_eq!(R610DF_54933C_TAIL_LEN, 65);
+        assert_eq!(
+            R610DF_54933C_TAIL_SHA256,
+            "32babf62ca697fe3b1515e196a64dbfd9f03ebd7edaa9081e1217a35f3b262e9"
+        );
         let mut st = snap;
         let mut log = Vec::new();
         let ret = r610df_54933c(&mut st, true, || true, |c| log.push(c));

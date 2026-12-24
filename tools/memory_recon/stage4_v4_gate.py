@@ -30,6 +30,17 @@ DENSE_THRESHOLDS = {
 }
 TRI_DIM = {"P328": 128, "P327": None}
 
+# Round 664 (s4-p207b): P207 is a *composite* v4 pipeline.  Its 35 draws
+# (3024 v / 1008 tri) consist of 14 draws that are the HUD main body
+# (draws 475..487 + 534: 2604 v / 868 tri) and 21 overlay draws (sky/top band
+# + mirror push, 420 v / 140 tri) that belong to other engine groups.  The
+# only engine group with equal counts is the 223-draw / 2604 v HUD-main group.
+# Selecting the 14 draws by their RenderDoc draw number is draw-state metadata
+# only (no vertex attribute is used), exactly like the existing layer
+# signature tie-break.  The selected subset is then judged by the very same
+# full_candidate_stats() (same thresholds, same raw-bit criterion).
+HUD_MAIN_SUBSET_DRAWS = frozenset(list(range(475, 488)) + [534])
+
 def raw_all_exact(zeq, req, color_eq, uv_eq, spec_eq, spec_enabled):
     """Round 661 raw-all criterion: specular only counts when fragment flag
     bit 3 (specular enable) is set.  With bit 3 clear the field is dead and
@@ -170,6 +181,19 @@ def pair_canonical_triangles(vkey, ekey, vsig=None, esig=None):
         if legacy_partner.get(t) != pick:
             changed += 1
     return pairs, changed, fallback
+
+def select_v4_subset(V, meta_for_pipeline, draw_numbers):
+    """Round 664: select the v4 draws whose RenderDoc draw number is in the
+    HUD-main set.  Returns (V_sub, meta_sub).  Metadata only; no vertex data
+    is inspected here (so the numeric gate cannot be tuned by this filter)."""
+    if len(V) != len(meta_for_pipeline):
+        raise ValueError("v4 subset: V/meta length mismatch")
+    Vs = []; ms = []
+    for i, m in enumerate(meta_for_pipeline):
+        if int(m["draw"]) in draw_numbers:
+            Vs.append(V[i]); ms.append(m)
+    return Vs, ms
+
 
 def full_candidate_stats(pipe, draws, V, vdraw_meta):
     """Dense-style numeric + raw-bit evaluation of one complete engine group.
@@ -351,14 +375,20 @@ def derive_pipeline_overview(result):
     pipes = result.get("pipelines", {})
     key = lambda s: int(s[1:])
     expected = [f"P{p}" for p in IN_SCOPE_PIPELINES]
-    numeric_pass = sorted([k for k in expected
-                           if pipes.get(k, {}).get("numeric_gate_status") == "PASS"], key=key)
+    # Round 664: a PASS obtained only on a *subset* of the v4 pipeline
+    # (numeric_gate_scope != "full") is not a pipeline PASS: the remaining v4
+    # draws are still unaccounted for.  Such a pipeline stays pending.
+    def _full_numeric_pass(k):
+        e = pipes.get(k, {})
+        return (e.get("numeric_gate_status") == "PASS"
+                and e.get("numeric_gate_scope", "full") == "full")
+
+    numeric_pass = sorted([k for k in expected if _full_numeric_pass(k)], key=key)
     raw_pass = sorted([k for k in expected
                        if pipes.get(k, {}).get("raw_bit_exact_status") == "PASS"], key=key)
-    pending = sorted([k for k in expected
-                      if pipes.get(k, {}).get("numeric_gate_status") != "PASS"], key=key)
+    pending = sorted([k for k in expected if not _full_numeric_pass(k)], key=key)
     raw_pending = sorted([k for k in expected
-                          if pipes.get(k, {}).get("numeric_gate_status") == "PASS"
+                          if _full_numeric_pass(k)
                           and pipes.get(k, {}).get("raw_bit_exact_status") != "PASS"], key=key)
     missing = sorted([k for k in expected if k not in pipes], key=key)
     out_scope = [f"P{p}" for p in OUT_OF_SCOPE_PIPELINES if f"P{p}" in pipes]
@@ -370,12 +400,16 @@ def derive_pipeline_overview(result):
         else:
             detail[k] = {"status": e.get("status"),
                          "numeric_gate_status": e.get("numeric_gate_status"),
+                         "numeric_gate_scope": e.get("numeric_gate_scope", "full"),
                          "raw_bit_exact_status": e.get("raw_bit_exact_status"),
                          "classification": e.get("classification")}
     ready = not pending and not raw_pending and not missing
     status = "stage4_v4_gate PASS" if ready else "stage4_v4_gate PARTIAL_NOT_READY"
-    pend_txt = "; ".join(f"{k}={detail[k]['status']}/numeric {detail[k].get('numeric_gate_status')}"
-                         for k in pending) or "none"
+    pend_txt = "; ".join(
+        f"{k}={detail[k]['status']}/numeric {detail[k].get('numeric_gate_status')}"
+        + (f" (scope={detail[k]['numeric_gate_scope']})"
+           if detail[k].get("numeric_gate_scope", "full") != "full" else "")
+        for k in pending) or "none"
     result["all_v4_pipelines_present"] = sorted([int(k[1:]) for k in pipes if k.startswith("P")])
     result["numeric_pass_pipelines"] = numeric_pass
     result["raw_bit_pass_pipelines"] = raw_pass
@@ -534,6 +568,60 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
             entry["attribute_basic_status"]=("MAPPED_ATTR_RAW_BIT_EXACT" if full.get("raw_bit_exact_status")=="PASS"
                                              else "MAPPED_ATTR_NUMERIC_EVALUATED")
             entry["note"]="Round 663: equal-count full-coverage pipeline judged by full_candidate_stats (same thresholds as P327/P328); no relaxation."
+        if pid == 207:
+            # Round 664 (s4-p207b): evaluate the HUD-main subset numerically.
+            meta207 = [mm for mm in all_meta if mm["pipeline"] == 207]
+            Vsub, msub = select_v4_subset(V, meta207, HUD_MAIN_SUBSET_DRAWS)
+            nsub = sum(m["vertexCount"] for m in msub)
+            subpts = [q for d in Vsub for q in d["pts"]]
+            Asub = collections.Counter(canonical(subpts, i)[0] for i in range(0, len(subpts), 3))
+            cand = []
+            for p2, rs in groups.items():
+                if sum(d["vc"] for d in rs) != nsub:
+                    continue
+                ep = [q for d in rs for q in d["pts"]]
+                B = collections.Counter(canonical(ep, i)[0] for i in range(0, len(ep), 3))
+                cand.append((sum(min(n, B[k]) for k, n in Asub.items()), p2, rs))
+            # equal count required; largest canonical overlap first if several
+            cand.sort(key=lambda c: (-c[0], c[1]))
+            sub = None
+            if cand and Vsub:
+                ov, epipe, ers = cand[0]
+                sub = full_candidate_stats(epipe, ers, Vsub, msub)
+                sub["selection"] = {
+                    "draw_numbers": sorted(m["draw"] for m in msub),
+                    "v4_draws": len(msub), "v4_vertices": nsub, "v4_tris": nsub // 3,
+                    "engine_draws": len(ers), "engine_vertices": nsub,
+                    "engine_pipeline_hash": hex(epipe),
+                    "engine_equal_vertex_count_candidates": [hex(c[1]) for c in cand],
+                    "selected_by": "RenderDoc draw number in HUD_MAIN_SUBSET_DRAWS (metadata only)",
+                }
+                entry["hud_main_subset"] = sub
+                entry["numeric_gate_scope"] = "hud_main_subset"
+                entry["numeric_gate_status"] = sub["numeric_gate_status"]
+                entry["raw_bit_exact_status"] = sub["raw_bit_exact_status"]
+                entry["status"] = ("MAPPED_SUBSET_NUMERIC_PASS"
+                                   if sub["numeric_gate_status"] == "PASS"
+                                   else "MAPPED_SUBSET_NUMERIC_FAIL")
+                entry["classification"] = (
+                    "Round 664: v4 HUD-main subset (14 draws / 2604 v / 868 tri selected by draw "
+                    "number) vs the equal-count engine HUD-main group (223 draws / 2604 v); "
+                    "judged by full_candidate_stats with the unchanged P327/P328 thresholds "
+                    "and raw-bit criterion.  The remaining 21 v4 draws are overlay draws mapped "
+                    "to other engine groups, so a subset PASS is not a whole-pipeline PASS.")
+                entry["attribute_basic_status"] = (
+                    "MAPPED_ATTR_RAW_BIT_EXACT" if sub.get("raw_bit_exact_status") == "PASS"
+                    else "MAPPED_ATTR_NUMERIC_EVALUATED")
+                entry["note"] = ("Round 664: numeric gate evaluated on the HUD-main subset only; "
+                                 "numeric_gate_scope='hud_main_subset' (does not by itself make "
+                                 "the pipeline ready).")
+            else:
+                entry["hud_main_subset"] = {
+                    "selection": {"draw_numbers": sorted(m["draw"] for m in msub),
+                                  "v4_vertices": nsub, "v4_tris": nsub // 3},
+                    "numeric_gate_status": "NOT_COMPARED",
+                    "note": "no engine group with equal vertex count for the HUD-main subset",
+                }
         result["pipelines"][f"P{pid}"]=entry
     # Round 663: top-level verdict is recomputed from the pipeline fields only.
     return derive_pipeline_overview(result)
@@ -652,6 +740,20 @@ def self_test():
     assert "P448" in r["pending_pipeline_status"] and r["pending_pipeline_status"]["P448"]["status"] == "NOT_EVALUATED"
     # the old hard-coded wording must never come back
     assert "is not raw-bit exact" not in r["rationale"] and "P327 fails" not in r["rationale"]
+    # Round 664 (s4-p207b): HUD-main subset selection is by draw number only
+    # (metadata), and a subset-scoped numeric PASS is NOT a whole-pipeline PASS.
+    Vdummy = [{"pts": []} for _ in range(3)]
+    mdummy = [{"draw": 475, "vertexCount": 1}, {"draw": 1, "vertexCount": 1},
+              {"draw": 534, "vertexCount": 1}]
+    Vs, ms = select_v4_subset(Vdummy, mdummy, HUD_MAIN_SUBSET_DRAWS)
+    assert [m["draw"] for m in ms] == [475, 534] and len(Vs) == 2
+    assert len(HUD_MAIN_SUBSET_DRAWS) == 14 and 534 in HUD_MAIN_SUBSET_DRAWS
+    r = _overview(all_ok, all_raw)
+    r["pipelines"]["P207"].update({"numeric_gate_status": "PASS",
+                                   "numeric_gate_scope": "hud_main_subset"})
+    derive_pipeline_overview(r)
+    assert not r["ready"] and "P207" in r["pending_pipelines"]
+    assert "P207" not in r["numeric_pass_pipelines"]
     print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression + full-candidate numeric/raw-bit regression + S400 half-integer boundary regression)")
 
 def main():

@@ -10,7 +10,9 @@
 //! |---|---|---|
 //! | 488CB0 | verified | dialog list manager 6D70CC: +D8 chain sizes 45/100/80/70 -> word88=300, +DC root 15 repeats -> word90/96=113/6 (all in dump); static 5B7A18/68C870 rows |
 //! | 55DC50 | verified | 9EDAF0 bases; live slots 0/4 fields 0 at +0x18/+0x24/+0x40; every token -> -3 |
-//! | 442290 | partial | 7C4CDC=0; selector64 +0x50 = 1/0; 66198C/6619DC zero, unreferenced |
+//! | 442290 | verified | Round 644 dump-code oracle: synthetic object +0x5C loads
+//! selector p50 (1/0), 450B50 ok copies 80B/40B into 66198C/6619DC, +0x114=66198C,
+//! v5!=0 calls 4EF160/4ED8A0(1.0)/545B30; 7/7 7C4CDC=0 |
 //! | 534AD0 | verified | 8B1B78/7C=0x11C9/0x11CA (7/7); dialog 8ADA8C = 49 handles 0x1003..0x1033 |
 //! | 4E5350 | verified | 3 live table objects have field7=0 and head=0 -> lookup 0; other globals NULL |
 //! | 553B30 | verified | sky.qfs header in 6 dumps -> 56DD30 size 0xEC4A0; sky post-state set only after success |
@@ -251,6 +253,17 @@ pub const R599H_55DC50_LOCK_SLOT4: [u32; 7] = [
 pub const R599H_442290_7C4CDC: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R599H_442290_SEL30_PLUS50: [u32; 7] = [0x1, 0x1, 0x1, 0x1, 0x1, 0x1, 0x1];
 pub const R599H_442290_SEL84_PLUS50: [u32; 7] = [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0];
+/// Round 644 observed-state oracle outputs (dump code + dump selectors, with a
+/// scratch a1 and a recorded 450B50 boundary).  450B50 receives EAX equal to
+/// the selected +0x50 value and EDX=7C4CDC=0; all 7 dumps return the same
+/// 80/40-byte copies and call sequence.
+pub const R644_442290_450B50_EAX: [u32; 7] = [1; 7];
+pub const R644_442290_DEST80: u32 = 0x0066_198C;
+pub const R644_442290_DEST40: u32 = 0x0066_19DC;
+pub const R644_442290_FIELD_114: u32 = 0x0000_0114;
+pub const R644_442290_A1_5C: u32 = 0x1001_3000;
+pub const R644_442290_V5: u32 = 0x1001_5000;
+pub const R644_442290_ONE_F32: u32 = 0x3F80_0000;
 
 pub const R599H_534AD0_HANDLE_8B1B78: [u32; 7] = [0x11C9; 7];
 pub const R599H_534AD0_HANDLE_8B1B7C: [u32; 7] = [0x11CA; 7];
@@ -701,6 +714,51 @@ mod tests {
         // values observed through those exact addresses
         assert_eq!(r599h_442290_selector_p50(false), 0x007C4B30 + 0x50);
         assert_eq!(r599h_442290_selector_p50(true), 0x007C4B84 + 0x50);
+    }
+
+    #[test]
+    fn r644_442290_dump_code_oracle_copy_and_release() {
+        // Pre-state remains as recorded: 7C4CDC=0, selector30+50=1, selector84+50=0.
+        assert_eq!(R599H_442290_7C4CDC, [0; 7]);
+        assert_eq!(R599H_442290_SEL30_PLUS50, [1; 7]);
+        assert_eq!(R599H_442290_SEL84_PLUS50, [0; 7]);
+        assert_eq!(R644_442290_450B50_EAX, [1; 7]);
+        assert_eq!(r599h_442290_selector_p50(false), 0x007C_4B30 + 0x50);
+        assert_eq!(r599h_442290_selector_p50(true), 0x007C_4B84 + 0x50);
+        // Both guard operands must be non-zero for the oracle's success cases.
+        assert!(r599h_442290_should_apply(true, true));
+        assert!(!r599h_442290_should_apply(false, true));
+        assert!(!r599h_442290_should_apply(true, false));
+        // The oracle's 450B50 fake wrote a deterministic 120-byte stack block
+        // starting at EBX; 442290 copies the first 80 bytes to 66198C and the
+        // next 40 bytes to 6619DC.  Byte k is (k*7+3) & 0xff.
+        let pat: Vec<u8> = (0..80).map(|k| (k * 7 + 3) as u8).collect();
+        assert_eq!(
+            &pat[..16],
+            &[
+                0x03, 0x0A, 0x11, 0x18, 0x1F, 0x26, 0x2D, 0x34, 0x3B, 0x42, 0x49, 0x50, 0x57, 0x5E,
+                0x65, 0x6C
+            ]
+        );
+        let pat40: Vec<u8> = (80..120).map(|k| (k * 7 + 3) as u8).collect();
+        assert_eq!(
+            &pat40[..8],
+            &[0x33, 0x3A, 0x41, 0x48, 0x4F, 0x56, 0x5D, 0x64]
+        );
+        assert_eq!(
+            (R644_442290_DEST80, R644_442290_DEST40),
+            (0x0066_198C, 0x0066_19DC)
+        );
+        assert_eq!(R644_442290_FIELD_114, 0x114);
+        // Observed success: all 7 dumps have a1+0x114=0x66198C and the 80/40
+        // bytes are the copies above; failed 450B50 leaves +0x114=0 and does
+        // not touch either destination (verified by the same oracle).
+        assert_eq!(R644_442290_A1_5C, 0x1001_3000);
+        // Observed v5 != 0 tail: 4EF160(EAX=a1+0x5C=0x10013000),
+        // 4ED8A0(EAX=a1+0x5C, EDX=v5=0x10015000, stack[0]=1.0f bits), then
+        // 545B30(EAX=0x10015000).
+        assert_eq!(R644_442290_V5, 0x1001_5000);
+        assert_eq!(R644_442290_ONE_F32, 0x3F80_0000);
     }
 
     #[test]

@@ -1428,4 +1428,142 @@ mod tests {
         assert!(df.called_4213c0);
         assert_eq!(df.state.s5cea54, 100_000);
     }
+
+    #[test]
+    fn r643_u1_528200_real_5277d0_loop_on_dump_state() {
+        use serde_json::Value;
+        let data: Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round643_528200_oracle.json"
+        ))
+        .unwrap();
+        let mut rows_total = 0usize;
+        let mut calls_total = 0usize;
+        let mut nonnull_total = 0usize;
+        let mut nodes_total = 0usize;
+        let mut pos_sign = 0usize;
+        let mut neg_sign = 0usize;
+        for name in R609BZ_DUMPS {
+            let rows = data["dumps"][name].as_array().unwrap();
+            assert_eq!(rows.len(), 15, "{name}");
+            for (pos, row) in rows.iter().enumerate() {
+                let idx = row["index"].as_u64().unwrap() as usize;
+                assert_eq!(idx, pos + 1, "{name}");
+                let count = row["count"].as_u64().unwrap() as i64;
+                assert_eq!(count as i32, R609BZ_5BF314_COUNTS[idx], "{name} {idx}");
+                let calls = row["calls_5277d0"].as_u64().unwrap();
+                assert_eq!(calls, count as u64, "{name} {idx}");
+                assert_eq!(row["ret"].as_u64().unwrap(), count as u64);
+                assert!(row["eip_ok"].as_bool().unwrap());
+                let nonnull = row["nonnull"].as_u64().unwrap();
+                let nodes = row["nodes"].as_array().unwrap();
+                assert_eq!(nonnull as usize, nodes.len(), "{name} {idx}");
+                assert!(nonnull == 0 || nonnull == calls, "{name} {idx}");
+                let e8 = row["entry_f8"].as_u64().unwrap() as u32;
+                let e52 = row["entry_52_bits"].as_u64().unwrap() as u32;
+                let ret5474 = row["ret_5474d8"].as_u64().unwrap() as u32;
+                let sign = r609bz_5474d8_sign(ret5474);
+                assert_eq!(row["sign_5474d8"].as_f64().unwrap() as f32, sign);
+                if sign > 0.0 {
+                    pos_sign += 1;
+                } else {
+                    neg_sign += 1;
+                }
+                let expected = if sign > 0.0 { e52 } else { e52 ^ 0x8000_0000 };
+                let rr = row["dword_853b5c"].as_u64().unwrap() >> 1;
+                let v9 = row["entry_f12"].as_u64().unwrap();
+                let kind = row["dword_7c3d44"].as_u64().unwrap();
+                assert!(v9 < 1000, "{name} {idx}");
+                let period2 = 2 * v9 + 2;
+                let pred_null = kind == 2 || (kind == 1 && rr % period2 == 0) || rr % (v9 + 1) != 0;
+                assert_eq!(nonnull == 0, pred_null, "{name} {idx}");
+                let exp121 = u8::from(rr % period2 == 0);
+                for n in nodes {
+                    assert_eq!(n["w0"].as_u64().unwrap() as u32, e8, "{name} {idx}");
+                    assert_eq!(n["w1"].as_u64().unwrap() as u32, e8, "{name} {idx}");
+                    assert_eq!(
+                        n["w13_bits"].as_u64().unwrap() as u32,
+                        expected,
+                        "{name} {idx}"
+                    );
+                    assert_eq!(n["b121"].as_u64().unwrap() as u8, exp121, "{name} {idx}");
+                    nodes_total += 1;
+                }
+                // the live 600-node pool loses one free slot per distinct returned node
+                let before = row["pool_free_before"].as_u64().unwrap();
+                let after = row["pool_free_after"].as_u64().unwrap();
+                let mut seen: Vec<u64> =
+                    nodes.iter().map(|n| n["node"].as_u64().unwrap()).collect();
+                seen.sort_unstable();
+                seen.dedup();
+                assert_eq!(before - after, seen.len() as u64, "{name} {idx}");
+                rows_total += 1;
+                calls_total += calls as usize;
+                nonnull_total += nonnull as usize;
+            }
+        }
+        assert_eq!(rows_total, 105);
+        assert_eq!(calls_total, 455);
+        assert_eq!(nonnull_total, 419);
+        assert_eq!(nodes_total, 419);
+        assert_eq!((pos_sign, neg_sign), (60, 45));
+    }
+
+    #[test]
+    fn r643_u1_54a150_real_callee_chain_on_dump_state() {
+        use serde_json::Value;
+        let data: Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round643_54a150_oracle.json"
+        ))
+        .unwrap();
+        for name in R609BZ_DUMPS {
+            let row = &data["dumps"][name];
+            assert_eq!(row["enabled_9ef370"].as_u64().unwrap(), 1, "{name}");
+            assert_eq!(
+                row["slot0"].as_u64().unwrap() as u32,
+                row["live_slot0_record"].as_u64().unwrap() as u32,
+                "{name}"
+            );
+            assert_eq!(row["slot1_after"].as_u64().unwrap() as u32, 0x1001_c100);
+            assert_eq!(row["ret"].as_u64().unwrap() as u32, 1);
+            assert_eq!(row["calls_565e00"].as_u64().unwrap(), 2, "{name}");
+            assert_eq!(row["calls_565e18"].as_u64().unwrap(), 1, "{name}");
+            let rets: Vec<u32> = row["rets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x["eax"].as_u64().unwrap() as u32)
+                .collect();
+            assert_eq!(rets, vec![0xc34, 0xc34, 1], "{name}");
+            let a1v: [u32; 5] = row["a1_vec"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_u64().unwrap() as u32)
+                .collect::<Vec<_>>()
+                .try_into()
+                .unwrap();
+            let a2 = row["slot0_byte21_a2"].as_u64().unwrap() as u32;
+            let a5 = row["a5"].as_u64().unwrap() as u32;
+            assert_eq!(a5, 0x1122_3344);
+            assert_eq!(a2, 0x14, "{name}");
+            let words: [u32; 20] = row["words"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_u64().unwrap() as u32)
+                .collect::<Vec<_>>()
+                .try_into()
+                .unwrap();
+            let init = r609bz_54a150_init(0x1001_c100, a2, a5, true, 0, rets[2] as i32, &a1v);
+            assert_eq!(r609bz_54a150_words(&init), words, "{name}");
+            assert_eq!(words[0], 0x1001_c150);
+            assert_eq!(words[2], 0xFFFF_FFFF);
+            assert_eq!(words[3], 1);
+            assert_eq!(words[5], 0x1400);
+            assert_eq!(words[6], 1);
+            assert_eq!(&words[15..20], &a1v);
+            assert_eq!(row["byte_9e7044_0"].as_u64().unwrap(), 0);
+            assert_eq!(row["byte_9e7044_1"].as_u64().unwrap(), 1);
+        }
+    }
 }

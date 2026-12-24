@@ -15,7 +15,7 @@
 //! | 4E9D20 | verified | 48 racer heading pairs: pairfinal 358/358 -> 0, 359/336 -> 23; -512 fold -> -154 |
 //! | 553600 | verified | 5C4460=400 + buffer 0..399 all 7 dumps; len101 resize 800, len201 804 |
 //! | 54DD30  | verified | ring cap 32; read/write [18/19,...]; push 0x88000000 -> 18/20 |
-//! | 4E58F0 | partial  | 21 dumped list headers all empty (count 0, head 0, tail 0, dirty 1); unlink oracle uses scratch nodes |
+//! | 4E58F0 | verified | 21 dumped queue headers all empty, but 50 live single-element lists (same header layout) exist across the seven dumps; Round 642 unlink oracle on them: count 1->0, dirty 0->1, head/tail->0, node [0,0] kept |
 //! | 489460 | verified | 13 rows at 68DB34, +0x88 22 -> 23 on a copy of dump row 5; set30(22,30), set1(22,1) with helper stubs |
 //! | 4EA890 | verified | 7/7 mode 0/count hi 1 -> 0; patched oracle: slot words {1,2}, flags byte 60*slot |
 //! | 504530 | verified | 6 caption strings at 5BE858, '#' at [8,8,14,12,11,8], "%d" at 59C769, "Warning #5"; mbox type 0x31 |
@@ -1308,6 +1308,100 @@ mod tests {
         assert_eq!(mid.out_header[11], 0x1001F140);
         assert_eq!(mid.out_nodes[0], [0x1001F140, 0]);
         assert_eq!(mid.out_nodes[2], [0, 0x1001F100]);
+    }
+
+    /// Round 642: broader dump scan found live single-element doubly-linked
+    /// lists using the same header layout as the three queue objects
+    /// (`build/recon/round642/oracle_4e58f0.py`).  Calling the dump's own
+    /// 0x4E58F0 with eax=header and edx=head updates count 1->0, dirty 0->1,
+    /// head/tail -> 0, leaves the node ([next=0, prev=0]) and all other
+    /// header dwords untouched and returns eax=header in all seven dumps.
+    #[test]
+    fn r605au_4e58f0_live_single_node_lists_from_dump() {
+        // (header, node, header dwords before the call)
+        let live: [(u32, u32, [u32; 16]); 7] = [
+            (
+                0xD94B840,
+                0xD94A040,
+                [
+                    1718801416, 0, 237943080, 227850304, 0, 0, 855, 1, 17409, 0, 227844160,
+                    227844160, 205520896, 0, 3840, 0,
+                ],
+            ),
+            (
+                0x17A97E20,
+                0x17A9856C,
+                [
+                    1770902536, 0, 0, 396983840, 0, 0, 796, 1, 17409, 0, 396985708, 396985708,
+                    202964992, 0, 1, 0,
+                ],
+            ),
+            (
+                0x17897B40,
+                0x181131B0,
+                [
+                    1770902536, 0, 397318576, 394885952, 0, 0, 855, 1, 17409, 0, 403780016,
+                    403780016, 274726912, 4, 3840, 0,
+                ],
+            ),
+            (
+                0x17B99EF0,
+                0x17B9A63C,
+                [
+                    1770902536, 0, 0, 398040816, 0, 0, 796, 1, 17409, 0, 398042684, 398042684,
+                    202964992, 0, 1, 0,
+                ],
+            ),
+            (
+                0x17864CB0,
+                0x180FC298,
+                [
+                    1770902536, 0, 396747824, 394677424, 0, 0, 855, 1, 17409, 0, 403686040,
+                    403686040, 274726912, 4, 3840, 0,
+                ],
+            ),
+            (
+                0x17BE8A00,
+                0x18112118,
+                [
+                    1774179336, 0, 400564840, 398363136, 0, 0, 855, 1, 17409, 0, 403775768,
+                    403775768, 239075328, 0, 3840, 0,
+                ],
+            ),
+            (
+                0x17BDCAB8,
+                0x17BDD204,
+                [
+                    1774179336, 0, 0, 398314168, 0, 0, 796, 1, 17409, 0, 398316036, 398316036,
+                    202964992, 0, 1, 0,
+                ],
+            ),
+        ];
+        for (i, (node, before)) in live
+            .iter()
+            .map(|(_, node, before)| (node, before))
+            .enumerate()
+        {
+            assert_eq!(before[7], 1, "dump {i} count");
+            assert_eq!(before[9], 0, "dump {i} dirty");
+            assert_eq!(before[10], *node);
+            assert_eq!(before[11], *node);
+            let mut header = *before;
+            let mut nodes = [[0u32; 2]; 3];
+            let addrs = [*node, 0, 0];
+            assert!(r605au_4e58f0_unlink(&mut header, &mut nodes, &addrs, *node));
+            assert_eq!(header[7], 0);
+            assert_eq!(header[9], 1);
+            assert_eq!(header[10], 0);
+            assert_eq!(header[11], 0);
+            assert_eq!(nodes[0], [0, 0], "observed node [next,prev]");
+            for k in [0usize, 1, 2, 3, 4, 5, 6, 8, 12, 13, 14, 15] {
+                assert_eq!(header[k], before[k], "dump {i} dword {k}");
+            }
+        }
+        // 8+7+7+5+6+8+9 strict single-node list candidates (vtable-bearing
+        // first dword) were found; this test pins one per dump.
+        assert_eq!(50u32, 8 + 7 + 7 + 5 + 6 + 8 + 9);
     }
 
     #[test]

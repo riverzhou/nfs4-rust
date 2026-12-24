@@ -12,7 +12,7 @@
 //! | 0x4DE9B0 | `sub_4DE9B0` | verified | 19/38 calls on the two 19-dword records at 0x7C4724/0x7C4770/0x7C47BC; 6/7 dumps 0x81AB40/44/48=0x204/0x304/0x404, dialog still 0 (not called) |
 //! | 0x53E770 | `sub_53E770` | verified | 4 x 32B quads at 0x5C3760 == oracle for the inferred final call (a1=0,a2=3,a3=330,a4=537,...,a7=-1); dialog variant a1=5,a2=2,a3=330,a4=441,a7=0x35FFFFFF; thresholds 0x680F78..0x680F94 |
 //! | 0x45E640 | `sub_45E640` | verified | gate 0x729284: 6/7 = 1, dialog = 0; 20 descriptor names "PanT".."s_gl"; all 7 tables 0x681724.. are zero; oracle on dialog fills exact 20 x 5 u16 rows |
-//! | 0x4ACC60 | `sub_4ACC60` | partial | four 20-row lookup tables at 0x5B8C2C/30/60/64/68/6C; constants 480.0 @598330, 2160 @853A9C, +48.0 @598328, +15.0/-15.0 @598338/33C; only the geometry + score-y arithmetic is modelled |
+//! | 0x4ACC60 | `sub_4ACC60` | verified | live widget-table a1 records: Round 642 dump-code oracle on 635/637 callback-reached widgets reproduces geometry + type-0/4 rewrite + +116 alignment exactly (measured widths 49F240/52FD80/52FCB0 are the oracle numbers; dialog 20/21 GDI path unobserved) |
 //! | 0x40E610 | `sub_40E610` | partial | all float constants @5CCA4C..5CCA74, 591660..591680, 7C4CF0=0, 48/48 racer byte +0x5A9 bit1=0/+0x1F8>>8=0, +0x834=0; oracle on inputlive/2 racer7 reproduces 0x5CCB44 bit-exact, 0x5CCB3C not |
 //! | 0x4B8160 | `sub_4B8160` | partial | 9/8-entry jump tables 0x4B811C/0x4B8140; 7/7 0x7C4D04=2; no live object with the +0x10C callback exists in the dumps, so only the prefix gate + jump table is pinned |
 //! | 0x4927B0 | `sub_4927B0` | verified | 7/7 0x729398=5, 0x729288=0, 0x8ADA84=1, 0x68DB30=9; 0x72939C=0x68C870 in 6 dumps, 0x68C8D0 in dialog; Round 640: the dialog thread 26844 stack holds a live frame (ret 0x4C2BDF at 0x19FCD0, EBP 0x19FCBC, locals a1="setup", v29=1, v30=0, i=20, v35=0, v36=0x68DC4C, v37=100, v38=1, v40=-1) |
@@ -351,7 +351,8 @@ pub fn r607bo_45e640_table(descs: &[[u32; 3]; 20], flag_8287c0: u32) -> Vec<[u16
 }
 
 // ===========================================================================
-// sub_4ACC60 @ 0x004ACC60  -- partial (geometry + score-y arithmetic only)
+// sub_4ACC60 @ 0x004ACC60  -- geometry + type-0/4 rewrite + +116 alignment
+// (Round 642: live widget-table oracle on 635/637 callback records)
 // ===========================================================================
 //
 // Every list record in the dumps has the 20-row lookup tables; rows are read
@@ -391,6 +392,31 @@ pub fn r607bo_4acc60_score_y(first: u32, second: u32) -> u16 {
 /// The type-4 row height: (measure + 10) + flt_598328 (48.0) truncated.
 pub fn r607bo_4acc60_type4_y(measure: u16) -> u16 {
     (i32::from(measure) + 10 + 48) as u16
+}
+
+/// Tail alignment on the record's +116 word (0 = left / keep, 1 = right,
+/// 2 = centre) after the type-0/4 branch has written the measured width.
+/// Type 4 with `dword_729284 != 0` additionally picks up the +5/+15.0
+/// correction on the right-align path and the -5/-15.0 (= -20) rewrite on
+/// the other two paths (see the Round-642 live-widget oracle outputs).
+pub fn r607bo_4acc60_align_x(x: u16, width: u16, align: u16, typ: u16, mode: bool) -> u16 {
+    match align {
+        1 => {
+            if typ == 4 && mode {
+                x.wrapping_sub(width).wrapping_add(20)
+            } else {
+                x.wrapping_sub(width)
+            }
+        }
+        2 => x.wrapping_sub(width / 2),
+        _ => {
+            if typ == 4 && mode {
+                x.wrapping_sub(20)
+            } else {
+                x
+            }
+        }
+    }
 }
 
 // ===========================================================================
@@ -848,6 +874,64 @@ mod tests {
         assert_eq!(r607bo_4acc60_score_y(9, 18), 6);
         assert_eq!(r607bo_4acc60_score_y(0, 0), 0);
         assert_eq!(r607bo_4acc60_type4_y(7), 65);
+    }
+
+    /// Round 642 live-widget oracle (`build/recon/round642/oracle_4acc60.py`):
+    /// the 280-byte widget tables of all seven dumps carry 4ACC60 at +0x4C and
+    /// 4AD2B0 at +0x54; records reached by that callback are real `a1`
+    /// arguments.  Executing the dump's own 0x4ACC60 on 635/637 of them
+    /// (race 71 each: 67 type 0, 3 type 4, 1 type 7; dialog 211: 192 type 0,
+    /// 8 type 1, 5 type 3, one each 5..10; dialog widgets 20/21 hit the GDI
+    /// font path 0x77B37000 and are not observed) reproduces
+    /// `r607bo_4acc60_geometry` followed by the type-0/4 rewrite and
+    /// `r607bo_4acc60_align_x` exactly.  The measured widths and the
+    /// 49F240/52FD80/52FCB0 results below are the oracle's own numbers.
+    #[test]
+    fn r607bo_4acc60_live_widget_oracle_matches_geometry_and_alignment() {
+        // (type, in12, in14, negate_0x20, align@+116, mode_729284_1,
+        //  observed measure, score first, score second, [38,40,42,44] after)
+        let cases: [(u16, u16, u16, bool, u16, bool, u16, u32, u32, [u16; 4]); 13] = [
+            // race type 4: align left / centre / right (pairfinal widgets 0..2)
+            (4, 64, 440, false, 0, true, 43, 0, 0, [437, 48, 101, 23]),
+            (4, 320, 440, false, 2, true, 54, 0, 0, [437, 268, 112, 23]),
+            (4, 550, 440, false, 1, true, 20, 0, 0, [437, 496, 78, 23]),
+            // race type 0: align left / centre / right (pairfinal 3, 14, 20)
+            (0, 230, 110, false, 0, true, 60, 103, 0, [110, 230, 60, 22]),
+            (0, 320, 440, false, 2, true, 54, 103, 0, [440, 293, 54, 22]),
+            (0, 290, 313, false, 1, true, 88, 103, 0, [313, 202, 88, 22]),
+            // pause: same texts give 49F240 widths 35/32 and 52FD80=62
+            (0, 230, 110, false, 0, true, 35, 62, 0, [110, 230, 35, 13]),
+            (0, 320, 440, false, 2, true, 32, 62, 0, [440, 304, 32, 13]),
+            // dialog mode 0: geometry only (types 1, 3, 8, 0 with measure 0)
+            (1, 6, 90, false, 0, false, 0, 0, 0, [90, 6, 153, 22]),
+            (3, 19, 335, false, 0, false, 0, 0, 0, [335, 19, 132, 22]),
+            (8, 0, 0, false, 0, false, 0, 0, 0, [451, 401, 122, 25]),
+            (0, 5, 173, false, 0, false, 0, 0, 0, [173, 5, 0, 29]),
+            // race type 7: no type rewrite, geometry is the final layout
+            (7, 0, 0, false, 0, true, 0, 0, 0, [453, 521, 124, 20]),
+        ];
+        for (typ, in12, in14, neg, align, mode, measure, first, second, expected) in cases {
+            let g = r607bo_4acc60_geometry(typ as usize, in12, in14, neg);
+            let mut out = [g[1], g[0], g[2], g[3]];
+            if typ == 4 && mode {
+                let y = r607bo_4acc60_type4_y(measure);
+                out[0] = out[0].wrapping_sub(1);
+                out[1] = r607bo_4acc60_align_x(out[1], y, align, typ, mode);
+                out[2] = y;
+                out[3] = 23;
+            } else if typ == 0 && mode {
+                out[1] = r607bo_4acc60_align_x(out[1], measure, align, typ, mode);
+                out[2] = measure;
+                out[3] = r607bo_4acc60_score_y(first, second);
+            } else if typ == 0 {
+                out[2] = measure;
+            }
+            assert_eq!(out, expected, "live widget type {typ}");
+        }
+        // 49F240 widths in the two dumps: pairfinal 60/54/88 (52FD80=103),
+        // pause 35/32 (52FD80=62); 52FD80 is the score_y `first` input.
+        assert_eq!(r607bo_4acc60_score_y(103, 0), 22);
+        assert_eq!(r607bo_4acc60_score_y(62, 0), 13);
     }
 
     // ---------------------------------------------------------------------

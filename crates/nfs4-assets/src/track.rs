@@ -20,6 +20,28 @@ pub const UV_WORLD_SCALE: f32 = 2.5;
 /// One VRoad sample: ref point, right, forward, left wall, right wall.
 pub type RoadSample = ([f32; 3], [f32; 3], [f32; 3], f32, f32);
 
+/// Round 659: use the original FRD raw-147 (content FSH151 ZR01) road mesh on
+/// the HILLS pairfinal track instead of the rebuilt procedural ribbon.
+/// Mirrors `retail_road::is_hills_pairfinal_vroad` on the engine's RoadSample
+/// tuple (`(ref_pt, right, forward, left_wall, right_wall)`).
+/// Rollback: `NFS4_ROAD_FRD_GEOM=0` (or `false`).
+fn hills_frd_road_geom(road: &[RoadSample]) -> bool {
+    if std::env::var("NFS4_ROAD_FRD_GEOM")
+        .map(|v| v == "0" || v.eq_ignore_ascii_case("false"))
+        .unwrap_or(false)
+    {
+        return false;
+    }
+    is_hills_pairfinal_roads(road)
+}
+
+/// The byte-verified HILLS VRoad array check, on `RoadSample` tuples.
+fn is_hills_pairfinal_roads(road: &[RoadSample]) -> bool {
+    road.len() == 1087
+        && (road[0].0[0] + 0.90188599).abs() < 1e-3
+        && (road[0].0[2] - 1.9045563).abs() < 1e-3
+}
+
 /// Camera-facing billboard quad info (foliage/props).
 #[derive(Debug, Clone, Copy)]
 pub struct BillboardVertex {
@@ -1394,11 +1416,14 @@ fn emit_polygon(
         return;
     }
     // Raw field 147 resolves (after the four skipped FSH entries) to FSH151
-    // ZR01. It is the batch of 2,584 coarse FRD road polygons; the pairfinal
-    // journal submits zero draws for them and instead draws the procedural
-    // ZR01 half-quads rebuilt in `retail_road`. Keeping both would add a
-    // nearer static surface over the verified procedural rows (Round 309).
-    if !poly.is_lane() && poly.texture_index() == 147 {
+    // ZR01. Round 659: on the HILLS pairfinal frame the retail ZR01 surface is
+    // the FRD chunk-4 road mesh (160 quads = 320 tris in the visible sector
+    // blocks), not the rebuilt `retail_road` ribbon. Unskipping these
+    // polygons (and dropping the ribbon) makes the static projection path see
+    // the original f32 world positions: P327 rhw 18719 -> 19460. Scope the
+    // change to the byte-verified HILLS VRoad array; `NFS4_ROAD_FRD_GEOM=0`
+    // restores the old skip + procedural ribbon.
+    if !poly.is_lane() && poly.texture_index() == 147 && !hills_frd_road_geom(road) {
         return;
     }
     if src_tag == 7 && std::env::var("NFS4_SKIP_CHUNK7_WALLS").is_ok() {
@@ -1984,6 +2009,31 @@ fn frd_static_local_uv(texflags: u16, n: usize) -> Option<[f32; 2]> {
         _ => return None,
     };
     Some(table[n & 3])
+}
+
+#[cfg(test)]
+mod frd_road_geom_tests {
+    use super::{is_hills_pairfinal_roads, RoadSample};
+
+    fn road(n: usize, first: [f32; 3]) -> Vec<RoadSample> {
+        let mut v = vec![([0.0f32; 3], [0.0f32; 3], [0.0f32; 3], 1.0f32, 1.0f32); n];
+        if n > 0 {
+            v[0].0 = first;
+        }
+        v
+    }
+
+    #[test]
+    fn hills_pairfinal_vroad_scope_matches_the_engine_predicate() {
+        let hills = road(1087, [-0.90188599, -0.0498, 1.9045563]);
+        assert!(is_hills_pairfinal_roads(&hills));
+        assert!(!is_hills_pairfinal_roads(&road(
+            1086,
+            [-0.90188599, -0.0498, 1.9045563]
+        )));
+        assert!(!is_hills_pairfinal_roads(&road(1087, [0.0, 0.0, 0.0])));
+        assert!(!is_hills_pairfinal_roads(&[]));
+    }
 }
 
 #[cfg(test)]

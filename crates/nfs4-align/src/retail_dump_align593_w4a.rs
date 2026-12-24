@@ -753,6 +753,15 @@ pub const R593_DWORD_729284: u32 = 0x0072_9284;
 pub const R593_FLT_59799D_BITS: u32 = 0x4420_0000;
 pub const R593_FLT_59799D: f64 = 640.0;
 pub const R593_DWORD_853A98: u32 = 0x0085_3A98;
+/// `flt_59602F` read by the caller `sub_480890` in its hi-res arm: 48.0f.
+pub const R593_FLT_59602F_BITS: u32 = 0x4240_0000;
+/// `dword_5B8490[0]` (font handle) in the low-res dialog dump.
+pub const R593_DIALOG_FONT_HANDLE_0: u32 = 0x0686_E4B8;
+/// `dword_729284` in the dialog dump (low-res) vs the six race dumps (hi-res).
+pub const R593_DIALOG_729284: u32 = 0;
+/// `dword_72B5BC` / `dword_5C3998` in the dialog dump.
+pub const R593_DIALOG_72B5BC: u32 = 1;
+pub const R593_DIALOG_5C3998: u32 = 0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct R593TextState {
@@ -1664,6 +1673,23 @@ mod tests {
         ];
         let row_widths = [66u16, 63, 53, 67, 40];
         let measured = [61.0f32, 58.0, 48.0, 62.0, 35.0];
+        // Caller sub_480890 (0x480890): in the `a4 != 0` arm
+        //   dword_729284 == 0 -> LOWORD(0x726CA4[2*i]) = (int16)sub_49F240(text,0) + 5,
+        //                         HIWORD = 17
+        //   dword_729284 != 0 -> v29 = (int)((int16)sub_49F240(text,0) + flt_59602F),
+        //                         HIWORD = 30  (flt_59602F = 0x42400000 = 48.0f)
+        // All 7 dumps keep the low-res row (width field = ret+5, HIWORD=17), so the
+        // five width words are dump-observed sub_49F240 outputs, not constructed input.
+        assert_eq!(R593_FLT_59602F_BITS, 0x4240_0000);
+        assert_eq!(f32::from_bits(R593_FLT_59602F_BITS), 48.0);
+        assert_eq!(R593_DIALOG_729284, 0);
+        assert_eq!(R593_DIALOG_72B5BC, 1);
+        assert_eq!(R593_DIALOG_5C3998, 0);
+        assert_eq!(R593_DIALOG_FONT_HANDLE_0, 0x0686_E4B8);
+        for i in 0..5 {
+            assert_eq!(row_widths[i], measured[i] as u16 + 5);
+            assert_ne!(row_widths[i], measured[i] as u16 + 48);
+        }
         let mut st = R593TextState::default();
         for i in 0..5 {
             let got = r593_49f240(
@@ -1673,11 +1699,12 @@ mod tests {
                 &mut st,
                 |sel| {
                     assert_eq!(sel, 0);
-                    0 // dump dword_5B8490[4*0] = 0 at capture time
+                    // dialog dump (729284==0) dword_5B8490[4*0] = 0x0686E4B8
+                    R593_DIALOG_FONT_HANDLE_0
                 },
                 |_| unreachable!("729284==0 uses the fallback"),
                 |font, text| {
-                    assert_eq!(font, 0);
+                    assert_eq!(font, R593_DIALOG_FONT_HANDLE_0);
                     assert_eq!(text, labels[i]);
                     measured[i]
                 },

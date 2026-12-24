@@ -732,9 +732,11 @@ pub fn r597_4414e0_state_ptr(kind: u32, a2_even_index: usize) -> Option<u32> {
 //
 // The dump's dword_9EDAF0 points at a 32 * 104-byte inline array. Every one
 // of the 32 records in all seven images has kind (byte +8) == 0. Six images
-// have only slots 0 and 4 active (header [state=1, elapsed], flags=1,
-// byte+0x10=0, +0x14 time, +0x18=0, +0x2C=0x55CEC0 callback, +0x40=0 list
-// head); dialog only slot 4. Because every +0x40 linked-list head is zero,
+// have only slots 0 and 4 active; their +4..+0x14 is the five-dword a6 record
+// written by sub_546680 after a successful CreateThread
+// ([hThread, 0, 1, 0, tid], tid == live TEB UniqueThread at +0x24), flags=1,
+// byte+0x10=0, +0x18=0, +0x2C=0x55CEC0 callback, +0x40=0 list head.
+// Dialog only slot 4. Because every +0x40 linked-list head is zero,
 // sub_56E3A0 returns NULL in the captured state and the completion switch is
 // never reached (which is why no kind != 0 was ever observed). The active
 // records would evaluate as kind 0, flags==1 -> value 0, release callback

@@ -19,7 +19,7 @@
 //! | 0x00461B70 | 46 | `sub_461B70` | sub_461950(eax=a1, edx=a2, ecx=0x593BA3 ":Lmain", ebx=0x593BAA ":LB", stack=0x593B9C ":Ltail") |
 //! | 0x004CEF40 | 46 | `sub_4CEF40` | returns 0x7CB0BC + 160*a1 + 32*a2 (float pointer: 40*a1 + 8*a2) |
 //! | 0x004D0010 | 46 | `sub_4D0010` | if dword_7C4BEC != 1 && dword_7C4BE4 == 0: dword_7C3D80 = (dword_7C3D80 == 0) |
-//! | 0x0043A620 | 47 | `sub_43A620` | sub_43C260(ecx=a2, edx=a1+8, eax=[a1+4], ebx=[a1]); then eax=a1, call rel32 at +0x24 (per-dump target) |
+//! | 0x0043A620 | 47 | `sub_43A620` | sub_43C260(ecx=a2, edx=a1+8, eax=[a1+4], ebx=[a1]); then eax=a1, call rel32 at +0x24 (per-dump Frida trampoline -> static callee 0x539F80; normalized 7/7) |
 //! | 0x00465D30 | 47 | `sub_465D30` | dword_6824B8 = a1; dword[a1+0x58] = 1; sub_546C10(eax=a1+0x5C, edx=0, ebx=0x28); returns a1+0x5C |
 //! | 0x0047F150 | 47 | `sub_47F150` | word_5B476A[a1] = dx; word_5B4792[a1] = bx; returns ebx |
 //! | 0x00487990 | 47 | `sub_487990` | returns 0x72753C + 276*(a1 - 0x95A) (69-dword records) |
@@ -326,7 +326,12 @@ pub const R612DS_CALLS: [&[(u8, u32)]; 28] = [
 ];
 
 /// `sub_43A620` is the only target whose body differs across the seven dumps:
-/// bytes +0x24..+0x28 are a `call rel32` whose target is per-process.
+/// bytes +0x25..+0x28 are the rel32 of the `call` at +0x24, retargeted by a
+/// Frida inline hook in each process.  Round 639: every one of the seven
+/// target trampolines contains `... push eax; e8 <rel32>` whose call resolves
+/// to the static callee 0x00539F80 (trampoline offset +17).  Restoring the
+/// static rel32 `37 f9 0f 00` makes all seven 47-byte bodies byte-identical
+/// to the static exe body pinned below.
 pub const R612DS_43A620_PREFIX: [u8; 36] = [
     0x53, 0x52, 0x55, 0x89, 0xE5, 0x83, 0xEC, 0x04, 0x89, 0x45, 0xFC, 0x8B, 0x45, 0xFC, 0x8B, 0x18,
     0x8B, 0x55, 0xFC, 0x83, 0xC2, 0x08, 0x8B, 0x45, 0xFC, 0x8B, 0x40, 0x04, 0xE8, 0x1F, 0x1C, 0x00,
@@ -338,6 +343,38 @@ pub const R612DS_43A620_SUFFIX: [u8; 6] = [0x89, 0xEC, 0x5D, 0x5A, 0x5B, 0xC3];
 pub const R612DS_43A620_CALL24_TARGETS: [u32; 7] = [
     0x02A70000, 0x06D90000, 0x0BBC0000, 0x07960000, 0x0BBB0000, 0x07090000, 0x06E30000,
 ];
+
+/// Round 639: the four differing bytes are the rel32 at +0x25 of the call at
+/// +0x24 (dump order).  `call_next = 0x43A620 + 0x29`.
+pub const R612DS_43A620_PATCH_OFF: usize = 0x25;
+pub const R612DS_43A620_REL32: [u32; 7] = [
+    0x0263_59B7,
+    0x0695_59B7,
+    0x0B78_59B7,
+    0x0752_59B7,
+    0x0B77_59B7,
+    0x06C5_59B7,
+    0x069F_59B7,
+];
+/// Per-dump Frida trampoline reached by the patched call.  Each trampoline's
+/// E8 call at +17 decodes to `R612DS_43A620_TRAMP_CALLEE`.
+pub const R612DS_43A620_TRAMPOLINES: [u32; 7] = [
+    0x02A7_0000,
+    0x06D9_0000,
+    0x0BBC_0000,
+    0x0796_0000,
+    0x0BBB_0000,
+    0x0709_0000,
+    0x06E3_0000,
+];
+pub const R612DS_43A620_TRAMP_CALL_OFF: usize = 17;
+pub const R612DS_43A620_TRAMP_CALLEE: u32 = 0x0053_9F80;
+/// Static exe body of the call at +0x24: `e8 37 f9 0f 00` -> 0x00539F80.
+pub const R612DS_43A620_STATIC_REL32: u32 = 0x000F_F937;
+pub const R612DS_43A620_STATIC_SHA256: &str =
+    "671323966cf8cafce819640b63d3f210dcf735b6c39959ccf1c87af9c1b789ca";
+pub const R612DS_43A620_STATIC_FNV64: u64 = 0x8459_A1EA_9176_1247;
+pub const R612DS_43A620_NORMALIZED_DUMPS: usize = 7;
 
 // ---------------------------------------------------------------------------
 // Dump-observed globals (7 values in R612DS_DUMPS order).
@@ -1224,6 +1261,44 @@ mod tests {
         );
         assert_eq!(first, (0x2000, 0x1008, 0x44, 0x33));
         assert_eq!(r, 9);
+
+        // Round 639: the diff is a single retargeted call at +0x24 whose
+        // target is a generated Frida trampoline ending in call 0x539F80.
+        assert_eq!(R612DS_43A620_PATCH_OFF, 0x25);
+        assert_eq!(R612DS_43A620_STATIC_REL32, 0x000F_F937);
+        assert_eq!(R612DS_43A620_TRAMP_CALL_OFF, 17);
+        assert_eq!(R612DS_43A620_TRAMP_CALLEE, 0x0053_9F80);
+        assert_eq!(R612DS_43A620_NORMALIZED_DUMPS, 7);
+        assert_eq!(R612DS_43A620_TRAMPOLINES, R612DS_43A620_CALL24_TARGETS);
+        for i in 0..7 {
+            assert_eq!(
+                0x0043_A620u32
+                    .wrapping_add(0x29)
+                    .wrapping_add(R612DS_43A620_REL32[i]),
+                R612DS_43A620_CALL24_TARGETS[i],
+                "dump {i}"
+            );
+        }
+        // R612DS_CODE[11] is the pairfinal (dump 0) body: its rel32 at +0x25
+        // must be the first table entry.  Restoring the static 4 bytes gives
+        // the static-exe fnv64 pinned above (sha256 is in the evidence row).
+        assert_eq!(
+            u32::from_le_bytes([
+                R612DS_CODE[11][0x25],
+                R612DS_CODE[11][0x26],
+                R612DS_CODE[11][0x27],
+                R612DS_CODE[11][0x28],
+            ]),
+            R612DS_43A620_REL32[0]
+        );
+        let mut normalized = R612DS_CODE[11].to_vec();
+        normalized[0x25..0x29].copy_from_slice(&R612DS_43A620_STATIC_REL32.to_le_bytes());
+        assert_eq!(fnv1a64(&normalized), R612DS_43A620_STATIC_FNV64);
+        assert_eq!(R612DS_43A620_STATIC_SHA256.len(), 64);
+        assert_eq!(
+            r612ds_call_target(&normalized, 0x0043_A620, 0x24),
+            Some(0x0053_9F80)
+        );
     }
 
     #[test]

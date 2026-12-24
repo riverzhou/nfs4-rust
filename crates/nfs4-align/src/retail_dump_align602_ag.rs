@@ -10,7 +10,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | 56E2E0 | verified | 8 callback-0x56DDA0 list roots/dump (dialog 7); 40-node chain |
-//! | 41AB40 | partial  | 7/7 guard conditions false, E80/E88 = 0 (no -4 branch observed) |
+//! | 41AB40 | verified | 7/7 observed-state: both guard conditions false -> two compares and return, E80/E88 unchanged (0); -4 branch synthetic only |
 //! | 56E200 | verified | callback 0x56DDA0 is `ret`: returns head, or -1 when empty |
 //! | 54DC20 | partial  | 7/7 hWnd != 0; call sites 0x8200/0x466 take PostMessageA |
 //! | 548230 | verified | guard 1, 8 occupied BNK slots (dialog 1), next slot 8/1, cb 0x54A8AC |

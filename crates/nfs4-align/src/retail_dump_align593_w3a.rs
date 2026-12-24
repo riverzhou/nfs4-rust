@@ -470,6 +470,17 @@ pub const R593_RAW_7C3D4C: u32 = 0;
 pub const R593_RAW_8287C8: u32 = 1;
 /// sub_44A510 part-hit flag bytes +2676/+2692: all zero in all 40 racers.
 pub const R593_PART_FLAG_BYTES_ZERO: bool = true;
+/// Round 639 re-read of the six dumps that carry the 8-racer table
+/// (pairfinal, gstatecheck, gstatecheck2, inputlive, inputlive2, pause):
+/// `dword_7C4CD4=0`, racer +460=+684=+1400=0, flags(byte@+504)=5 for racer 0
+/// and 11 for racers 1..7.  dialog has 661A88[0..8]=0 (no racers).
+pub const R593_44A510_RACER_DUMPS: usize = 6;
+pub const R593_44A510_RACER_FLAGS: [[u32; 8]; 6] = [[5, 11, 11, 11, 11, 11, 11, 11]; 6];
+pub const R593_44A510_RACER_460: [[u32; 8]; 6] = [[0; 8]; 6];
+pub const R593_44A510_RACER_684: [[u32; 8]; 6] = [[0; 8]; 6];
+pub const R593_44A510_RACER_1400: [[u32; 8]; 6] = [[0; 8]; 6];
+pub const R593_44A510_7C4CD4: [u32; 7] = [0; 7];
+pub const R593_44A510_HIT_BYTES_ZERO_DUMPS: usize = 6;
 
 // ---------------------------------------------------------------------------
 // Pure models
@@ -1175,6 +1186,29 @@ mod tests {
             assert_eq!((accepted, rejected), (97, 24), "{name}");
         }
         assert!(R593_PART_FLAG_BYTES_ZERO);
+        // Round 639 observed-state closure: all six racer dumps (48 rows) hit
+        // the same closed entry gate from dumped values only.  The body after
+        // the `if` is skipped and no +2676/+2692 hit byte is written.
+        assert_eq!(R593_44A510_RACER_DUMPS, 6);
+        assert_eq!(R593_44A510_RACER_DUMPS * 8, 48);
+        assert_eq!(R593_44A510_7C4CD4, [0; 7]);
+        for d in 0..R593_44A510_RACER_DUMPS {
+            for i in 0..8 {
+                assert!(
+                    !r593_sub_44a510_gate(
+                        R593_44A510_7C4CD4[d],
+                        R593_44A510_RACER_460[d][i],
+                        R593_44A510_RACER_FLAGS[d][i],
+                        R593_44A510_RACER_684[d][i],
+                        R593_44A510_RACER_1400[d][i],
+                    ),
+                    "dump {d} racer {i}"
+                );
+            }
+        }
+        // The opening branch is reachable only with a synthetic +1400!=0.
+        assert!(r593_sub_44a510_gate(0, 0, 5, 0, 1));
+        assert!(r593_sub_44a510_gate(0, 0, 11, 0, 1));
         // racer0 part0: local point from +2584+92 (bits) and decompiled
         // basis rows [right,up,forward] from +52/+64/+76.
         let local = [

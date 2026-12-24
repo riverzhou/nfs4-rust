@@ -6,10 +6,13 @@
 //! in `docs/data/pairfinal_state.json` / `docs/data/gstate_frame1435_state.json`.
 //!
 //! Eleven of the twelve code ranges are byte-identical in 7/7 dumps.  `sub_4E8A30`
-//! is 2/7: its only varying bytes are the top two bytes of the rel32 at +112 for the
+//! is 6/7 raw: its only varying bytes are the rel32 at +110..+113 for the
 //! `call` at +109 (the `81EB44 == 0` path); in each dump that rel32 lands on a
-//! generated per-run trampoline whose body calls the original `sub_544FC0` and
-//! returns.  The remaining 647 bytes are identical in 7/7 dumps.  The const tables
+//! generated per-run trampoline whose +5 `e8 rel32` resolves to the static
+//! `sub_544FC0`.  Round 639 verified this for all seven trampolines and restored
+//! the static rel32 `1e c5 05 00`: the normalized 651-byte body equals the static
+//! exe body (sha256 de97958e…, fnv64 0x76F23F54E72B4CB7).  The remaining 647
+//! bytes are identical in 7/7 dumps.  The const tables
 //! below are the dumped globals/immediates that drive the models; `R632KK_U32_OBS` /
 //! `R632KK_U64_OBS` hold the observed value in each of the seven dumps in
 //! `R632KK_DUMPS` order.  The tests are table-driven over those constants.
@@ -63,7 +66,7 @@ pub const R632KK_FUNCS: [R632KkFn; 12] = [
         size: 651,
         sha256: "85cd3dc51cfe2d5e590f5ba9a566792336923083490272f43e10b04bc41c706c",
         fnv64: 0x4132_43F6_BDB9_8E11,
-        semantic: "event queue advance: n=81EB4C; 0 -> 0; a1<81EB5C[0] -> 0; i=1 while i<n && a1>=81EB5C[2i]; 81EB44!=0 -> 54CA40 + 9E7FDC(2)/9E8010/9E8004/9E7FD8/9E7FEC 4 corners per cell over 81EBE0 x 81EBDC grid/9E7FF0/9E7FE0, else call at +109 (rel32 patched per dump -> trampoline calling 544FC0); 81EB58 += a1 - 81EB54[2i]; 81EB54[0]+=i-1; ++81EB50; rotate 81EB5C pair & 81EB60 slot left by i for 81EB48-i; 81EB4C-=i; return 1",
+        semantic: "event queue advance: n=81EB4C; 0 -> 0; a1<81EB5C[0] -> 0; i=1 while i<n && a1>=81EB5C[2i]; 81EB44!=0 -> 54CA40 + 9E7FDC(2)/9E8010/9E8004/9E7FD8/9E7FEC 4 corners per cell over 81EBE0 x 81EBDC grid/9E7FF0/9E7FE0, else call 544FC0 at +109 (static body; 7/7 dump rel32 patched to a Frida trampoline whose +5 E8 calls 544FC0); 81EB58 += a1 - 81EB54[2i]; 81EB54[0]+=i-1; ++81EB50; rotate 81EB5C pair & 81EB60 slot left by i for 81EB48-i; 81EB4C-=i; return 1",
         test: "r632kk_4e8a30_queue_advance",
     },
     R632KkFn {
@@ -955,6 +958,36 @@ pub const R632KK_449160_TAIL_CASES: &[R632Kk449Tail] = &[
 
 pub const R632KK_4E8A30_QUEUE_COUNT_EA: u32 = 0x0081EB4C;
 
+/// Round 639: bytes +110..+113 are the rel32 of `call 0x544FC0` at +109
+/// (`call_next = 0x4E8A30 + 0x6D + 5 = 0x4E8AA2`).  The static exe stores
+/// 1e c5 05 00; every dump retargets it to a per-process Frida trampoline.
+pub const R632KK_4E8A30_PATCH_OFF: usize = 110;
+pub const R632KK_4E8A30_REL32: [u32; 7] = [
+    0x1B4A_755E,
+    0x1D3C_755E,
+    0x1D3C_755E,
+    0x1B3E_755E,
+    0x1D3B_755E,
+    0x1D65_755E,
+    0x1881_755E,
+];
+pub const R632KK_4E8A30_TRAMPOLINES: [u32; 7] = [
+    0x1B99_0000,
+    0x1D8B_0000,
+    0x1D8B_0000,
+    0x1B8D_0000,
+    0x1D8A_0000,
+    0x1DB4_0000,
+    0x18D0_0000,
+];
+pub const R632KK_4E8A30_TRAMP_CALL_OFF: usize = 5;
+pub const R632KK_4E8A30_TRAMP_CALLEE: u32 = 0x0054_4FC0;
+pub const R632KK_4E8A30_STATIC_REL32: u32 = 0x0005_C51E;
+pub const R632KK_4E8A30_STATIC_SHA256: &str =
+    "de97958e8fc0391795365b5f2c4a634ea7da54fae15bc9d34ebf4de0809ce80f";
+pub const R632KK_4E8A30_STATIC_FNV64: u64 = 0x76F2_3F54_E72B_4CB7;
+pub const R632KK_4E8A30_NORMALIZED_DUMPS: usize = 7;
+
 /// i = first index in 1..n with a1 < time[i] (or n); None when n==0 or a1<time[0].
 pub fn r632kk_4e8a30_index(n: u32, times: &[u32], a1: u32) -> Option<u32> {
     if n == 0 || a1 < times[0] {
@@ -1775,6 +1808,31 @@ mod tests {
         assert_eq!(r632kk_4e8a30_elapsed(35, 12), 23);
         assert_eq!(r632kk_4e8a30_remaining(4, 3), 1);
         assert_eq!(r632kk_4e8a30_bonus0_add(7, 3), 9);
+
+        // Round 639: all seven raw diffs are the single retargeted rel32 at
+        // +110; the target trampoline's E8 at +5 decodes to the static
+        // sub_544FC0, and restoring the static rel32 gives the static body.
+        assert_eq!(R632KK_4E8A30_NORMALIZED_DUMPS, 7);
+        assert_eq!(R632KK_4E8A30_PATCH_OFF, 110);
+        assert_eq!(R632KK_4E8A30_STATIC_REL32, 0x0005_C51E);
+        assert_eq!(R632KK_4E8A30_TRAMP_CALL_OFF, 5);
+        assert_eq!(R632KK_4E8A30_TRAMP_CALLEE, 0x0054_4FC0);
+        for i in 0..7 {
+            assert_eq!(
+                0x004E_8A30u32
+                    .wrapping_add(0x6D + 5)
+                    .wrapping_add(R632KK_4E8A30_REL32[i]),
+                R632KK_4E8A30_TRAMPOLINES[i],
+                "dump {i}"
+            );
+        }
+        assert_eq!(
+            0x004E_8A30u32
+                .wrapping_add(0x6D + 5)
+                .wrapping_add(R632KK_4E8A30_STATIC_REL32),
+            R632KK_4E8A30_TRAMP_CALLEE
+        );
+        assert_eq!(R632KK_4E8A30_STATIC_SHA256.len(), 64);
     }
 
     #[test]

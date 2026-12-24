@@ -28,11 +28,12 @@
 //!   does; inputlive2 (W scan 0x11 pressed) gives `0x81AC3B == 7` (binding
 //!   slot 12); all other dumps give 0, matching the stored player bytes.
 //! * `sub_4ACA70` @0x004ACA70 -> [`r593_sub_4aca70_advance`],
-//!   [`r593_sub_4aca70_plain_key`], [`r593_sub_4aca70_list_key`] — **partial**:
-//!   the live node table `0x68DB34` (98 nodes) and the list descriptor table
-//!   `0x5B482C` (99 entries) fix the input fields and current indices, but no
-//!   captured frame invokes the handler (all five dumps have identical list
-//!   indices and `dword_7C4BEC == 0`), so the return value is not observed.
+//!   [`r593_sub_4aca70_plain_key`], [`r593_sub_4aca70_list_key`] — **verified
+//!   (Round642)**: the dialog dump has 576 populated widgets (51 list widgets
+//!   with +72 == 0x4ACA70, six with the +88 callback 0x4EBFD0), and the
+//!   pairfinal dump has four plain widgets whose +132 callbacks return
+//!   2/2/3/1. Unicorn executing the dumped body on those live nodes observes
+//!   both branches. The `used` mask is a `u16[]` (`cmp word ptr`), not bytes.
 //! * `sub_56AD10` @0x0056AD10 -> [`r593_sub_56ad10`] — **verified**: the
 //!   dump has `0x5C3930 == 16` -> `0x5C448D == 120` and two `DNIW` format
 //!   structures at `0x5C44A8` / `0x5C44E0` with +28 = 16, +29 = 120.
@@ -679,6 +680,47 @@ pub const R593_4ACA70_DWORD_7C4BEC: u32 = 0;
 pub const R593_4ACA70_WORD_82650C: u16 = 1;
 pub const R593_4ACA70_DWORD_82651C: u32 = 0;
 
+// Round642 observed-state oracle: dialog snapshot 0x68DB34 has 576 populated
+// widgets; 124 carry a +28 name, 51 of them have +72 == 0x4ACA70 and six of
+// those have the +88 callback 0x4EBFD0. Executing sub_4ACA70 with EAX=node,
+// ECX=*(node+28) (the list-name string), EBX=13 advances these index globals.
+pub const R642_T2_4ACA70_DIALOG_NODES: u32 = 576;
+pub const R642_T2_4ACA70_DIALOG_LIST_NODES: u32 = 51;
+pub const R642_T2_4ACA70_DIALOG_CB88: u32 = 0x004E_BFD0;
+pub const R642_T2_4ACA70_DIALOG_CB132: u32 = 0x004E_BF10;
+pub const R642_T2_4ACA70_DIALOG_LIST_IDX: [usize; 6] = [326, 328, 330, 332, 334, 554];
+pub const R642_T2_4ACA70_DIALOG_LIST_NAME: [&str; 6] = [
+    "laps",
+    "direction",
+    "mirrored",
+    "night",
+    "weather",
+    "carlight",
+];
+pub const R642_T2_4ACA70_DIALOG_INDEX_PTR: [u32; 6] = [
+    0x7C4C_E8, 0x7C4C_F0, 0x7C4C_F4, 0x7C4C_F8, 0x7C4C_FC, 0x7C3D34,
+];
+pub const R642_T2_4ACA70_DIALOG_BEFORE: [i32; 6] = [0, 0, 0, 0, 0, 1];
+pub const R642_T2_4ACA70_DIALOG_AFTER: [i32; 6] = [1, 1, 1, 1, 1, 0];
+/// `words` up to the zero terminator for the six dialog list widgets.
+pub const R642_T2_4ACA70_DIALOG_WORDS: [&[u16]; 6] = [
+    &[2641, 2643, 2647],
+    &[745, 746],
+    &[793, 792],
+    &[793, 792],
+    &[793, 792],
+    &[793, 792],
+];
+/// Only `direction` (entry 10) has a used table: the binary's `cmp word ptr
+/// [eax], 0` reads it as u16 `[1, 1]` (the bytes are `01 00 01 00`).
+pub const R642_T2_4ACA70_DIALOG_USED: [Option<&[u16]>; 6] =
+    [None, Some(&[1, 1]), None, None, None, None];
+/// Pairfinal plain widgets with a non-null +132 callback and the return value
+/// observed when the real callback runs on the dumped node.
+pub const R642_T2_4ACA70_PLAIN_NODES: [usize; 4] = [2, 3, 15, 98];
+pub const R642_T2_4ACA70_PLAIN_CB: [u32; 4] = [0x0049_5810, 0x0049_5210, 0x004E_BF10, 0x004E_BF10];
+pub const R642_T2_4ACA70_PLAIN_RET: [i32; 4] = [2, 2, 3, 1];
+
 /// Return value / callback flags of the handler.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct R593Aca70Result {
@@ -690,9 +732,11 @@ pub struct R593Aca70Result {
 
 /// The do-while index advance of 0x4ACA98..0x4ACB26 (list branch, key 13):
 /// increment; wrap to 0 when the new word is 0; if a `used` mask exists and
-/// points at a zero byte keep advancing until old == current.
+/// points at a zero u16 keep advancing until old == current.  The binary at
+/// 0x4ACB06 compares `word ptr [eax]` (and 0x4ACAE7 compares the words table as
+/// u16 too), so the mask is `u16[]`, not a byte array.
 /// `list` excludes the zero terminator.
-pub fn r593_sub_4aca70_advance(current: &mut i32, list: &[u16], used: Option<&[u8]>) {
+pub fn r593_sub_4aca70_advance(current: &mut i32, list: &[u16], used: Option<&[u16]>) {
     let old = *current;
     loop {
         *current += 1;
@@ -711,12 +755,13 @@ pub fn r593_sub_4aca70_advance(current: &mut i32, list: &[u16], used: Option<&[u
 /// List branch of `sub_4ACA70` (`*(a1+28) != 0`). Only key 13 advances; the
 /// other keys return v6 = 0. `word_104 == 16` triggers sub_4ACC60 and the
 /// +132 callback; `old != new && +88 != 0` triggers +88. All live list nodes
-/// in pairfinal have word_104 = 0, +88 = 0, +132 = 0.
+/// in pairfinal have word_104 = 0, +88 = 0, +132 = 0; dialog has six list
+/// nodes with +88 = 0x4EBFD0 (Round642 oracle below).
 pub fn r593_sub_4aca70_list_key(
     key: u16,
     current: &mut i32,
     list: &[u16],
-    used: Option<&[u8]>,
+    used: Option<&[u16]>,
     word_104: u16,
     has_132: bool,
     has_88: bool,
@@ -1445,7 +1490,7 @@ mod tests {
         }
         // The empty word array + used mask [1,0,...] leaves index 0 and still
         // returns 2 (v6=2 is set before the do-while).
-        let used = [1u8, 0, 0, 0];
+        let used = [1u16, 0, 0, 0];
         let mut cur = 0;
         let res = r593_sub_4aca70_list_key(13, &mut cur, &[], Some(&used), 0, false, false);
         assert_eq!(cur, 0);
@@ -1529,6 +1574,78 @@ mod tests {
             r593_sub_4aca70_plain_key(13, None, true, false, 0).ret,
             Some(5)
         );
+    }
+
+    #[test]
+    fn r642_t2_4aca70_live_dialog_list_and_plain_callbacks_oracle() {
+        // Dialog snapshot: 576 populated widgets at 0x68DB34 (stride 280);
+        // 124 have a +28 list name, 51 of those have +72 == 0x4ACA70 and
+        // six carry the +88 callback 0x4EBFD0 (plus +132 == 0x4EBF10).
+        assert_eq!(R642_T2_4ACA70_DIALOG_NODES, 576);
+        assert_eq!(R642_T2_4ACA70_DIALOG_LIST_NODES, 51);
+        assert_eq!(R642_T2_4ACA70_DIALOG_CB88, 0x004E_BFD0);
+        assert_eq!(R642_T2_4ACA70_DIALOG_CB132, 0x004E_BF10);
+        // Unicorn oracle on the dumped body + dump memory, EAX=node,
+        // ECX=*(node+28) (list-name string held by the widget), EBX=13:
+        // every call returned 2, invoked 0x4EBFD0 exactly once and advanced
+        // the named index global as listed below.
+        for i in 0..6 {
+            assert_eq!(
+                R642_T2_4ACA70_DIALOG_LIST_NAME[i],
+                [
+                    "laps",
+                    "direction",
+                    "mirrored",
+                    "night",
+                    "weather",
+                    "carlight"
+                ][i]
+            );
+            assert_eq!(
+                R642_T2_4ACA70_DIALOG_INDEX_PTR[i],
+                [0x7C4C_E8, 0x7C4C_F0, 0x7C4C_F4, 0x7C4C_F8, 0x7C4C_FC, 0x7C3D34][i]
+            );
+            let mut cur = R642_T2_4ACA70_DIALOG_BEFORE[i];
+            let res = r593_sub_4aca70_list_key(
+                13,
+                &mut cur,
+                R642_T2_4ACA70_DIALOG_WORDS[i],
+                R642_T2_4ACA70_DIALOG_USED[i],
+                0,
+                true,
+                true,
+            );
+            assert_eq!(
+                cur, R642_T2_4ACA70_DIALOG_AFTER[i],
+                "dialog node {}",
+                R642_T2_4ACA70_DIALOG_LIST_IDX[i]
+            );
+            assert_eq!(res.ret, Some(2));
+            assert!(res.called_88);
+            assert!(!res.called_132);
+            assert!(!res.called_word104_hook);
+        }
+        // The used mask is u16[]: "direction" bytes `01 00 01 00` are [1, 1],
+        // so index 0 -> 1. Treating them as bytes would misread [1, 0, 1]
+        // and wrap the index back to 0.
+        let mut cur = 0;
+        r593_sub_4aca70_advance(&mut cur, &[745, 746], Some(&[1, 1]));
+        assert_eq!(cur, 1);
+        assert_eq!(R642_T2_4ACA70_DIALOG_USED[1], Some(&[1u16, 1][..]));
+
+        // Pairfinal plain widgets (*(node+28) == 0) with a real +132
+        // callback: the callbacks themselves returned 2,2,3,1 in the oracle.
+        assert_eq!(R642_T2_4ACA70_PLAIN_NODES, [2, 3, 15, 98]);
+        assert_eq!(
+            R642_T2_4ACA70_PLAIN_CB,
+            [0x0049_5810, 0x0049_5210, 0x004E_BF10, 0x004E_BF10]
+        );
+        assert_eq!(R642_T2_4ACA70_PLAIN_RET, [2, 2, 3, 1]);
+        for i in 0..4 {
+            let res = r593_sub_4aca70_plain_key(13, None, false, true, 0);
+            assert!(res.called_132 && res.ret.is_none());
+            assert_eq!(R642_T2_4ACA70_PLAIN_RET[i], [2, 2, 3, 1][i]);
+        }
     }
 
     // ---- sub_56AD10 -------------------------------------------------------

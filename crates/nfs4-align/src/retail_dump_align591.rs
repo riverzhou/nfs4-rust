@@ -961,7 +961,9 @@ mod tests {
                 );
                 compared += 1;
             }
-            // The camera position is NOT racer.position (the rig moved it).
+            // Dump state: the later camera update moved the rig position away from
+            // racer0.  Round642 oracle below shows sub_43A990 itself copies
+            // racer.position into camera_pose+0x14 when it is called.
             assert_ne!(cam["position"], r0["position"], "{name}: camera rig offset");
         });
         assert_eq!(compared, 36);
@@ -1373,5 +1375,88 @@ mod tests {
         }
         assert_eq!(ran, 48);
         assert_eq!(skipped, 8);
+    }
+
+    /// Round 642: `sub_43A990` (the camera target switch) executed on the seven
+    /// dumps' own memory with EAX=0 (AL=0, 7C4BEC!=1 so v14=0) and EDX=a2 for
+    /// all 8 racers.  On the six race dumps 0x661A60=8, so every a2 passes the
+    /// entry gate: the function returns 0, writes dword_661A60 target fields
+    /// (660F78=a2, 660F70=1, 661D08=racer[a2], *(racer[a2]+0x1F0)=0) and
+    /// copies the target racer's position (+0x08..+0x10) and 0x24-byte basis
+    /// (+0x34..+0x58) into every live camera pose slot of 0x660DF0[2*i].
+    /// For 31 live slots per race dump the basis copy is exact 31/31 and the
+    /// position copy is exact for 30/31 (the remaining slot VA 0x65b350 has
+    /// its basis copied, then its position is advanced by the trailing
+    /// sub_42E790/sub_43DB90/sub_43DC80 camera pass).  The 0x661950 pose
+    /// (0x65B030) gets both position and basis from the new target in 48/48
+    /// runs — e.g. pairfinal a2=3 position bits c2442cb7 40571a0f 420ed820.
+    /// Dialog has 0x661A60=0, 0x661950=0 and 0 live slots: it returns a2 and
+    /// leaves 660F70/660F78/661D08 untouched (8/8).
+    #[test]
+    fn r642_t0_43a990_target_switch_copies_racer_pose_into_camera_slots() {
+        let data: Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round642_43a990_oracle.json"
+        ))
+        .unwrap();
+        let mut found = 0usize;
+        let mut writes = 0usize;
+        let mut skips = 0usize;
+        for name in [
+            "pairfinal",
+            "gstatecheck",
+            "gstatecheck2",
+            "inputlive",
+            "inputlive2",
+            "dialog",
+            "pause",
+        ] {
+            let d = &data["dumps"][name];
+            let rows = d["rows"].as_array().unwrap();
+            assert_eq!(rows.len(), 8, "{name}");
+            let slots = d["slot_count"].as_u64().unwrap();
+            if name == "dialog" {
+                assert_eq!(slots, 0);
+                assert_eq!(d["and60"].as_u64(), Some(0));
+                assert_eq!(d["posepointer"].as_u64(), Some(0));
+            } else {
+                assert_eq!(slots, 31);
+                assert_eq!(d["and60"].as_u64(), Some(8));
+                assert_eq!(d["posepointer"].as_u64(), Some(0x65B0_30));
+            }
+            for r in rows {
+                let a2 = r["racer"].as_u64().unwrap();
+                if r["writes"].as_bool().unwrap() {
+                    assert_ne!(name, "dialog");
+                    assert_eq!(r["ret"].as_u64(), Some(0));
+                    assert_eq!(r["f70_after"].as_u64(), Some(1));
+                    assert_eq!(r["f78_after"].as_u64(), Some(a2));
+                    assert_eq!(r["d08_after"].as_u64(), Some(0x661D98 + a2 * 0xAD4));
+                    assert_eq!(r["d08_496_after"].as_u64(), Some(0));
+                    assert_eq!(r["basis_match_count"].as_u64(), Some(31));
+                    assert_eq!(r["pos_match_count"].as_u64(), Some(30));
+                    assert_eq!(r["first_pose_pos_matches"].as_bool(), Some(true));
+                    assert_eq!(r["first_pose_basis_matches"].as_bool(), Some(true));
+                    writes += 1;
+                } else {
+                    assert_eq!(name, "dialog");
+                    assert_eq!(r["ret"].as_u64(), Some(a2));
+                    assert_eq!(r["f70_after"].as_u64(), Some(0));
+                    assert_eq!(r["f78_after"].as_u64(), Some(0));
+                    assert_eq!(r["d08_after"].as_u64(), Some(0));
+                    skips += 1;
+                }
+            }
+            found += 1;
+        }
+        assert_eq!(found, 7);
+        assert_eq!(writes, 48);
+        assert_eq!(skips, 8);
+        // Concrete pairfinal a2=3: the live 0x661950 pose has the target's
+        // position after the call (bits are stored little-endian u32 words).
+        let example = &data["dumps"]["pairfinal"]["rows"][3]["first_pose_pos_bits"];
+        let ex = example.as_array().unwrap();
+        assert_eq!(ex[0].as_u64(), Some(0xC244_2CB7));
+        assert_eq!(ex[1].as_u64(), Some(0x4057_1A0F));
+        assert_eq!(ex[2].as_u64(), Some(0x420E_D820));
     }
 }

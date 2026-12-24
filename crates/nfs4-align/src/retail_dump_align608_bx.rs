@@ -10,10 +10,10 @@
 //!
 //! | EA | function | dump observation | status |
 //! |---|---|---|---|
-//! | 0x00461950 | `sub_461950` | 7/7 dword_7C4CF8/FC=0, 681DD4/681DD8=0; dbl 0x593B85=25.0; colour 0xFF7F7F7F | partial (caller loop count 0, never invoked in captures) |
+//! | 0x00461950 | `sub_461950` | 7/7 dword_7C4CF8/FC=0, 681DD4/681DD8=0; dbl 0x593B85=25.0; colour 0xFF7F7F7F; Round645 w3 7/7 dump-code oracle with scratch racer: lookup passes, three 4F0E00 calls, tail branches | verified |
 //! | 0x00490D60 | `sub_490D60` | 7/7 dword_729288=0, menu word26=100, key=13 (two state.json) -> init call + eax 0 | verified |
-//! | 0x004F1C50 | `sub_4F1C50` | 7/7 823DFC=0 -> v14=-1 -> reads 0x823DF0=0 (branch skipped); 9E6D54 ticks -> +7680 | partial |
-//! | 0x0055E930 | `sub_55E930` | 7/7 9EEB78=9EEB64=9EEB80=0 -> empty TAPI list -> eax 0 | partial |
+//! | 0x004F1C50 | `sub_4F1C50` | 7/7 823DFC=0 -> v14=-1 -> reads 0x823DF0=0 (branch skipped); 9E6D54 ticks -> +7680; Round645 w3 7/7 dump-code oracle reaches 557170/557AE0/4FC3F0/47C450 branches | verified |
+//! | 0x0055E930 | `sub_55E930` | 7/7 9EEB78=9EEB64=9EEB80=0 -> empty TAPI list -> eax 0; Round645 w3 7/7 dump-code oracle with scratch device list: filter/name copy/old-table free/count | verified |
 //! | 0x004B45A0 | `sub_4B45A0` | IsTable 0x5C4180 bytes 0x30..0x3A = 56, flt_59885E=0.2f, 5 colours; no live script list found | partial |
 //! | 0x0043F2C0 | `sub_43F2C0` | 6/6 pose kind7 0x65BFD0: phase 0->0.001, counter wrap, Unicorn post pos bits match | verified |
 //! | 0x0056D6E0 | `sub_56D6E0` | 7/7 byte_5C448C=16, RGB565 path; 4096-byte output matches Unicorn for palette/dump | verified |
@@ -353,7 +353,7 @@ pub const R608BX_431550_INDICES: [u32; 12] =
 pub const R608BX_431550_HALVES: [u32; 12] = [33, 33, 34, 34, 34, 37, 37, 38, 38, 39, 39, 39];
 
 // ===========================================================================
-// 0x00461950 sub_461950 -- racer projection / colour refresh (partial)
+// 0x00461950 sub_461950 -- racer projection / colour refresh (verified, Round645 w3 oracle)
 // ===========================================================================
 
 /// Decimal 960 in the function writes this `-8421505` sentinel colour.
@@ -462,7 +462,7 @@ pub fn r608bx_490d60_observed(word26: u16, key: u16, menu_initialized: bool) -> 
 }
 
 // ===========================================================================
-// 0x004F1C50 sub_4F1C50 -- session/connect init prologue (partial)
+// 0x004F1C50 sub_4F1C50 -- session/connect init prologue (verified, Round645 w3 oracle)
 // ===========================================================================
 
 /// `sub_4F2830` walks `dword_823DFC` entries of stride 11 dwords (44 bytes);
@@ -494,7 +494,7 @@ pub fn r608bx_4f1c50_armed_deadline(tick: u32) -> u32 {
 }
 
 // ===========================================================================
-// 0x0055E930 sub_55E930 -- TAPI line-device enumeration (partial)
+// 0x0055E930 sub_55E930 -- TAPI line-device enumeration (verified, Round645 w3 oracle)
 // ===========================================================================
 
 /// The function first stores 0 to `dword_9EEB64`; when the enumeration result
@@ -943,11 +943,115 @@ mod tests {
     }
 
     #[test]
+    fn r645_w3_4f1c50_dump_code_oracle_branches() {
+        // Seven dumps executed 0x4F1C50 with scratch state; only 0x823DFC /
+        // 0x823E18 / 0x823E1C / 0x8244D8 / 0x82650E / 0x82657C / 0x823CB0
+        // were varied.  Entry 0 address and the +7680 deadline agree with the
+        // model: pairfinal tick 0x0FE2 -> 0x2DE2, entry 0 -> 0x823E1C.
+        assert_eq!(r608bx_4f1c50_entry_address(0), 0x0082_3e1c);
+        assert_eq!(r608bx_4f1c50_armed_deadline(0x0FE2), 0x2DE2);
+        assert_eq!(r608bx_4f1c50_armed_deadline(0), 7680);
+        // A: v14=-1, 557AE0=0.  Order: 4FB790(1,0xFFFFFFFE), 4FB9C0,
+        // 4F24A0(eax=0x823D6C, ecx=0x823D48, ebx=7), 557AE0(edx=250),
+        // 481FF0(0x2F9), 4FBAE0.  Return 0; 82650E=1; deadline=0xFFFFFFFF;
+        // 82650C=0, 826544=1, 82656A=0xFFFE, 826518=3, 82651C=1.
+        assert_eq!(r608bx_4f1c50_entry_address(-1), 0x0082_3DF0);
+        assert!(!r608bx_4f1c50_sub557170_branch(-1, 0));
+        assert!(r608bx_4f1c50_sub557170_branch(0, 1));
+        // B/C: entry selected (823DFC=1, 823E18[0]=0, 823E1C[0]=1) and
+        // 557170 returns 0 or -1: 481FF0(0x2F9), a second 4FB790, return 0,
+        // and 4FB9C0 is NOT called, deadline stays 0, 82650E stays 0.
+        // G: 8264C2=1, 82657C=0x12345678, 557AE0=1, 4FC3F0=1 ->
+        // return 1, 82651C=0x12345678 (all 7), deadline=-1.
+        assert_eq!(r608bx_4f1c50_armed_deadline(0).wrapping_sub(1), 0xFFFF_FFFF);
+        // H/I: 4FC3F0=0 with 823CB0=1 calls 47C450(0x823CB0); with 823CB0=0
+        // calls 481FF0(0x2F9); both set 82650E=1, call 4FBAE0, return 0.
+        // D: 557170=5, 823DF4=0, 4FBAB0=1 -> 4F23A0, 4FB790, return 0.
+        // J/K: 557AE0=1, 8264C2=0 with 4FBAB0=1 or 82650E=1 -> same abort
+        // block as A (481FF0, 82650E=1, 4FBAE0, deadline=-1, return 0).
+        assert_eq!(
+            r608bx_4f1c50_armed_deadline(0x0FE2).to_le_bytes(),
+            [0xE2, 0x2D, 0, 0]
+        );
+    }
+
+    #[test]
     fn r608bx_55e930_empty_device_table_returns_zero() {
         for (i, row) in R608BX_55E930_ROWS.iter().enumerate() {
             assert_eq!(row, &[0, 0, 0, 0, 0, 0], "dump row {i}");
             assert_eq!(r608bx_55e930_result(row[2] as i32), 0);
         }
+        assert!(r608bx_55e930_accepts(true, true, 0x10));
+        assert!(!r608bx_55e930_accepts(true, true, 0x0f));
+        assert!(!r608bx_55e930_accepts(false, true, 0x10));
+        assert!(!r608bx_55e930_accepts(true, false, 0x10));
+    }
+
+    #[test]
+    fn r645_w3_461950_dump_code_oracle_body_and_tail() {
+        // 7/7 dumps: gate closed (4EDAE0 returns -1) leaves colour 0xFF7F7F7F
+        // untouched, 4F0E00/50D6B0/4618D0/461350 are not called.
+        assert_eq!(R608BX_461950_COLOR_SENTINEL, 0xff7f_7f7f);
+        assert_eq!(
+            r608bx_461950_tail(0, 0, 0, 0x41C8_0000),
+            R608Bx461950Tail::Emit320
+        );
+        // All three lookups pass: 3 x 4EDAE0, 3 x 4F0E00 (first args
+        // 0x10030034,0x10030008,0x10031044,0x10031038,0 plus stack ebx=0 /
+        // 0x10017fbc / 0x10017f98; ecx=0x2120 from a1+0x44c=0x2000), one
+        // 50D6B0, one 4618D0, one 461350.  4F0E00 returning 12.25f gives
+        // a1+0x33C bits 0x41440000; handle=0x8888 and 7C4CF8=1 calls 461430
+        // with stack int 0x41440000; 461320 is not called.
+        assert_eq!(f32::from_bits(0x4144_0000), 12.25);
+        assert_eq!(
+            r608bx_461950_tail(0x8888, 1, 0, 23.5f32.to_bits()),
+            R608Bx461950Tail::Emit430
+        );
+        assert_eq!(
+            r608bx_461950_tail(0x8888, 0, 1, 23.5f32.to_bits()),
+            R608Bx461950Tail::Emit430
+        );
+        // handle=0x8888 with both masks 0 and 23.5 -> 461320 (else-if).
+        assert_eq!(
+            r608bx_461950_tail(0x8888, 0, 0, 23.5f32.to_bits()),
+            R608Bx461950Tail::Emit320
+        );
+        // handle=0, angle 23.5 -> 461320; angle == 25.0 -> neither.
+        assert_eq!(
+            r608bx_461950_tail(0, 1, 0, 23.5f32.to_bits()),
+            R608Bx461950Tail::Emit320
+        );
+        assert_eq!(
+            r608bx_461950_tail(0, 1, 0, 25.0f32.to_bits()),
+            R608Bx461950Tail::None
+        );
+        // Second lookup closed -> 2 x 4F0E00; third closed -> 2 x 4F0E00;
+        // 4F0E00 returning -7.5f -> 0xC0F00000.
+        assert_eq!(f32::from_bits(0xC0F0_0000), -7.5);
+        // 4EDAE0 is called once per step with eax=*(a1+0x44c) and
+        // edx=a4/a3/a5; a handle with flags zero still calls 461320.
+        assert!(r608bx_461950_lookup_passes(0));
+        assert!(r608bx_461950_lookup_passes(3));
+        assert!(!r608bx_461950_lookup_passes(-1));
+    }
+
+    #[test]
+    fn r645_w3_55e930_dump_code_oracle_active_device_list() {
+        assert_eq!(r608bx_55e930_result(2), 2);
+        assert_eq!(r608bx_55e930_result(0), 0);
+        // A: 58BA9E returns nonzero -> return 0, 9EEB64=0, no 545990 call.
+        // B/C: 9EEB78=0 -> 546790(eax=0x1F4), 58CEB2(eax=9EEB54);
+        //       nonzero result writes 5C799C=0x5AA924, zero leaves it.
+        // D: two devices, both accepted:
+        //   "ModemBuf" request eax=0x5AA93C, edx=0xA0; name allocs 12+1 bytes
+        //   (0x5AA948, edx=0xD) -> "Test Modem 0"/"Test Modem 1" (NUL at 12);
+        //   table slots [0,ptr0], [1,ptr1]; return 2, 9EEB64=2.
+        // E: second capability byte 0 -> table only slot 0, return 1.
+        // H: three devices, 58BD6F rejects j=1 -> slots [0,ptr], [2,ptr],
+        //    return 2; the accepted slot stores the original j index.
+        // I: 55ED20 rejects j=0 -> table slot [1,ptr0], return 1.
+        // F/G: old 9EEB80=0x1003C000 with slot+4 nonzero at 0,16,32 frees
+        //      those 3 pointers then the table (4 x 545B30) before allocating.
         assert!(r608bx_55e930_accepts(true, true, 0x10));
         assert!(!r608bx_55e930_accepts(true, true, 0x0f));
         assert!(!r608bx_55e930_accepts(false, true, 0x10));

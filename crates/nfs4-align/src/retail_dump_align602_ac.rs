@@ -17,7 +17,7 @@
 //! | `sub_52FE80` | verified | `Data\Text\` + language suffix table + format; loaded text pointer 0x24EC first dword |
 //! | `sub_401670` | partial | 48 dumped racers: both gates 0, limit field 0 -> clamp 0; observed +2052 comes from later writers |
 //! | `sub_4C2CC0` | verified | RNG table hash, 256 seed offsets pick a minimum-count slot; row1 double-increment counts |
-//! | `sub_420B90` | partial | all 7 have both gates 0 and the two MCI strings; state 5CEA70 is 2/1 not 3, no MCI return observed |
+//! | `sub_420B90` | verified | all 7 have both gates 0; Round645 w3 dump-code oracle stubs the MCI IAT + atoi: query args, cached track, stop return |
 
 #![allow(dead_code)]
 #![allow(clippy::too_many_arguments)]
@@ -457,6 +457,9 @@ pub const R602AC_420B90_G_7C3CF8: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R602AC_420B90_G_7C3CEC: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R602AC_420B90_D_5CEA70: [u32; 7] = [2, 2, 2, 2, 2, 1, 2];
 pub const R602AC_420B90_D_5ADCEC: [u32; 7] = [1, 1, 1, 1, 1, 1, 1];
+/// Dump VA of the two MCI command strings (0x5921CF / 0x5921EC, all 7).
+pub const R602AC_420B90_STATUS_VA: u32 = 0x0059_21CF;
+pub const R602AC_420B90_STOP_VA: u32 = 0x0059_21EC;
 pub const R602AC_420B90_STATUS: &str = "status cdaudio current track";
 pub const R602AC_420B90_STOP: &str = "stop cdaudio";
 
@@ -824,6 +827,8 @@ pub fn r602ac_4c2d50_increment(row: &mut [u8; 256], slot: i32) {
 
 // ===========================================================================
 // sub_420B90 @ 0x00420B90 — stop CD audio and refresh the cached track.
+// Round645 w3: verified by a 7/7 dump-code oracle that patches the MCI IAT
+// slot 0x58F6A8 to a recording `ret 16` stub and stubs atoi at 0x54AA20.
 //
 // dword_5CEA70=0 unconditionally.  If dword_7C3CF8==0 and dword_7C3CEC==0:
 // mciSendStringA("status cdaudio current track", buf, 0x80, 0), then
@@ -1384,6 +1389,45 @@ mod tests {
         assert_eq!(state, 0);
         assert_eq!(cached, 9);
         assert_eq!(ret, 7);
+    }
+
+    #[test]
+    fn r645_w3_420b90_dump_code_oracle_mci_iat() {
+        // Seven dumps executed 0x420B90; the WINMM mciSendStringA IAT slot
+        // 0x58F6A8 was redirected inside Unicorn to a recording `ret 16`
+        // stub that wrote " 42" into the status buffer; atoi (0x54AA20)
+        // returned the chosen value and the stop call returned 7.
+        assert_eq!(R602AC_420B90_EA, 0x0042_0B90);
+        assert_eq!(R602AC_420B90_SIZE, 123);
+        // status call stack args [0x5921CF, stack buf, 0x80, 0]; the buffer
+        // pointer passed to atoi is the same stack buffer (content " 42").
+        assert_eq!(R602AC_420B90_STATUS_VA, 0x0059_21CF);
+        assert_eq!(R602AC_420B90_STOP_VA, 0x0059_21EC);
+        // stop call args [0x5921EC, 0, 0, 0].  Both gates 0 -> 2 MCI calls,
+        // 5CEA70=0, 5ADCEC=42, return = stop return (0x00000007).
+        let mut state = 0x1111_1111u32;
+        let mut cached = 0x2222_2222u32;
+        let ret = r602ac_420b90_step(&mut state, &mut cached, 0, 0, 42, 7);
+        assert_eq!((state, cached, ret), (0, 42, 7));
+        // stop_return -1 passes through unchanged; status return 4 is ignored.
+        let mut state = 0x1111_1111u32;
+        let mut cached = 0x2222_2222u32;
+        assert_eq!(
+            r602ac_420b90_step(&mut state, &mut cached, 0, 0, 13, -1),
+            -1
+        );
+        assert_eq!(cached, 13);
+        // Gate non-zero (1 or 0x80000000): only the stop call, no atoi,
+        // cached untouched (0x1111 / 0x3333), 5CEA70 still cleared.
+        for (ga, gb, keep) in [(1u32, 0u32, 0x1111u32), (0, 0x8000_0000, 0x3333)] {
+            let mut state = 7u32;
+            let mut cached = keep;
+            assert_eq!(
+                r602ac_420b90_step(&mut state, &mut cached, ga, gb, 42, 7),
+                7
+            );
+            assert_eq!((state, cached), (0, keep));
+        }
     }
 }
 

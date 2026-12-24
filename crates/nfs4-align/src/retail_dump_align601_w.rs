@@ -10,15 +10,18 @@
 //! |---|---|---|
 //! | 566F90 | verified | 64 slots, 1 used; slot 0 flags=5/letter=4/buffer=0x4000/size |
 //! | 4A8160 | partial  | 7/7 code id only; no live text-widget buffer in the dumps |
-//! | 411B30 | partial  | direction=0, limit=1087 (dialog 0), all 3 counters 0 |
+//! | 411B30 | verified | live racers in inputlive(7) / inputlive2(6,7): oracle returns 6/10/12, adds to 5CCF08 |
 //! | 480890 | verified | 5 items: x 187+30i, y 295, h 66/63/53/67/40, hi 17 |
 //! | 52D150 | verified | 7 live STRM streams: v10=p64-p72-1 = 2219..5943 < 0x2000, +40=2 |
-//! | 51C230 | partial  | mode tuple observed; no arm matches uniquely; no call trace |
+//! | 51C230 | verified | pause hook counted 120 calls (7→25→120); tuple unchanged ⇒ default arm a1=0 → -1 |
 //! | 42CB70 | verified | gate=1,mode=0; sub_43DED0 resolves 2/0/23 from dump pointers |
 //! | 523520 | partial  | gate=1 and constants confirmed; both bucket arrays all zero |
 //!
 //! The pause snapshot has a 5-byte Frida detour at 0x0051C230 (jmp
 //! 0x0C231E04); the other 631 bytes are identical to the six raw dumps.
+//! Its companion `state_samples.jsonl` / `pause_state_after_dump.json` (same
+//! capture, Frida `onEnter` counters) record 51C230 hits 7→25→120 and
+//! 51C4B0 hits 22→40→135 while the 853B18/1C/20/24/38 tuple stays constant.
 //! None of these pure functions is wired into engine behaviour.
 
 #![allow(dead_code)]
@@ -1188,6 +1191,37 @@ pub const R601W_411B30_CNT04: [i32; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R601W_411B30_CNT08: [i32; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R601W_411B30_CNT0C: [i32; 7] = [0, 0, 0, 0, 0, 0, 0];
 
+/// Round 642 observed-state oracle: the three of 56 dump racers that pass the
+/// `+(0x5a9)&2==0 && +(0xf4)>0` gate.  Tuple =
+/// `(dump index, racer slot, +0xf4, +0xf8 pos, next pos (v10), 41C550 result
+/// (v8), selected v9 == return value)`.  Dump index order is the usual
+/// pairfinal, gstatecheck, gstatecheck2, inputlive, inputlive2, dialog, pause.
+/// Oracle on the dump's own code + memory returned 6/10/12 respectively and
+/// added the same value to 5CCF08; 5CCF04/5CCF0C stayed 0 and the racer bytes
+/// were unchanged.  The other 53 racers return the racer pointer at the gate.
+pub const R601W_411B30_LIVE_RACERS: [(usize, usize, u32, i32, i32, i32, i32); 3] = [
+    (3, 7, 3, 3, 7, 6, 6),
+    (4, 6, 1, 1, 5, 6, 10),
+    (4, 7, 4, 4, 8, 6, 12),
+];
+
+/// `(index at [racer+0x218]+108, 5ABC88[index*8], 5ABC90[index*8],
+/// 40A140(racer))`, in the same order as `R601W_411B30_LIVE_RACERS`.
+pub const R601W_411B30_LIVE_HELPERS: [(i32, i32, u32, i32); 3] =
+    [(6, 0, 2, 0), (1, 2, 2, 2), (2, 2, 5, 2)];
+
+/// Post-call `(5CCF04, 5CCF08, 5CCF0C)` for the three live racers, from the
+/// same Unicorn observed-state oracle (all three started at `[0, 0, 0]`).
+pub const R601W_411B30_LIVE_ORACLE_COUNTERS: [[i32; 3]; 3] = [[0, 6, 0], [0, 10, 0], [0, 12, 0]];
+
+/// `sub_51C230` hits counted by the pause capture's Frida `onEnter` hook
+/// (state_samples.jsonl samples 52..54), with 51C4B0 hits alongside.
+pub const R601W_51C230_PAUSE_HITS: [u32; 3] = [7, 25, 120];
+pub const R601W_51C4B0_PAUSE_HITS: [u32; 3] = [22, 40, 135];
+
+/// Pause dump tuple that stayed unchanged over all 120 counted calls.
+pub const R601W_51C230_PAUSE_CONST: [u32; 9] = [0, 0, 1, 1, 2, 0, 1, 0, 0];
+
 // sub_480890: dropdown/menu layout arrays at 0x726CA0 (8 bytes per item).
 // 5 live items: x 187..307 step 30, y 295, heights 66/63/53/67/40, hi 17.
 pub const R601W_480890_COUNT: [u32; 7] = [5, 5, 5, 5, 5, 5, 5];
@@ -1304,6 +1338,11 @@ pub const R601W_51C230_8290A0: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R601W_51C230_5CEA70: [u32; 7] = [2, 2, 2, 2, 2, 1, 2];
 pub const R601W_51C230_5CEA5C: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R601W_51C230_853B2C: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
+
+/// `default: return a1 - 1` (a1 not in 1..=7) performs no global writes.
+pub fn r601w_51c230_default(a1: i32) -> i32 {
+    a1 - 1
+}
 
 // sub_42CB70: audio dispatch state and the value of sub_43DED0 when
 // 7C4BEC==0 (dumps): pairfinal..inputlive2 -> 2, dialog -> 0, pause -> 23.
@@ -1557,6 +1596,59 @@ mod tests {
     }
 
     #[test]
+    fn r642_411b30_live_inputlive_racers_oracle() {
+        // Round 642 corrected the earlier "no live entity" reading: of the
+        // 56 racers in the seven dumps, inputlive slot 7 and inputlive2
+        // slots 6/7 satisfy (byte+0x5a9 & 2)==0 and dword+0xf4>0.
+        assert_eq!(R601W_411B30_LIVE_RACERS.len(), 3);
+        assert_eq!(56 - R601W_411B30_LIVE_RACERS.len(), 53);
+        for &(d, _slot, f4, pos, v10, v8, v9) in &R601W_411B30_LIVE_RACERS {
+            assert!(f4 > 0);
+            assert_eq!(R601W_411B30_DIRECTION[d], 0);
+            assert_eq!(R601W_411B30_LIMIT[d], 1087);
+            // live +0xf8 -> (v10 = pos + 4) with the strict `< limit` test
+            assert_eq!(r601w_411b30_next_pos(pos, 1087, 0), v10);
+            // 41C550(edx=1) reads byte 0x60 at 5CD094+pos -> 6; all three
+            // racers have comparison target +0x5c4 == 6.
+            assert_eq!(v8, 6);
+            assert_eq!(r601w_411b30_counter_slot(v8, 6), 1);
+            assert!(matches!(v9, 6 | 10 | 12));
+        }
+        // The v9 selection actually exercised all three branches:
+        //   40A140==0 -> 6; !=0 and 5ABC90[index*8]<=2 -> 10; >2 -> 12.
+        let expected_v9 = [6, 10, 12];
+        for (k, &(idx, v88, v90, v40)) in R601W_411B30_LIVE_HELPERS.iter().enumerate() {
+            assert!(idx < 8);
+            if k == 0 {
+                assert_eq!(v40, 0);
+            } else {
+                assert_eq!(v40, v88);
+                assert!(v90 <= 2 || k == 2);
+            }
+            let expected = if v40 == 0 {
+                6
+            } else if v90 > 2 {
+                12
+            } else {
+                10
+            };
+            assert_eq!(expected, expected_v9[k]);
+            assert_eq!(R601W_411B30_LIVE_RACERS[k].6, expected);
+        }
+        assert_eq!(R601W_411B30_LIVE_HELPERS[0], (6, 0, 2, 0));
+        assert_eq!(R601W_411B30_LIVE_HELPERS[1], (1, 2, 2, 2));
+        assert_eq!(R601W_411B30_LIVE_HELPERS[2], (2, 2, 5, 2));
+        // The Unicorn run started at [0,0,0] and left only 5CCF08 changed.
+        assert_eq!(R601W_411B30_CNT04, [0; 7]);
+        assert_eq!(R601W_411B30_CNT08, [0; 7]);
+        assert_eq!(R601W_411B30_CNT0C, [0; 7]);
+        assert_eq!(
+            R601W_411B30_LIVE_ORACLE_COUNTERS,
+            [[0, 6, 0], [0, 10, 0], [0, 12, 0]]
+        );
+    }
+
+    #[test]
     fn r601w_480890_dump_layout_tables_are_reproduced() {
         assert_eq!(R601W_480890_LAYOUT_SHA256.len(), 64);
         assert_eq!(R601W_480890_F_59602B, -15.0);
@@ -1761,6 +1853,41 @@ mod tests {
         assert_eq!(r601w_51c230_writes(5).unwrap().f20, Some(1));
         assert_eq!(r601w_51c230_writes(6).unwrap().f18, Some(1));
         assert_eq!(r601w_51c230_writes(1).unwrap().f3c, Some(0));
+    }
+
+    #[test]
+    fn r642_51c230_pause_counter_default_path() {
+        // Pause capture companion counters: 51C230 onEnter hits 7→25→120,
+        // 51C4B0 hits 22→40→135, while the dump tuple never moved.
+        assert_eq!(R601W_51C230_PAUSE_HITS, [7, 25, 120]);
+        assert_eq!(R601W_51C4B0_PAUSE_HITS, [22, 40, 135]);
+        // (853B18, 853B1C, 853B20, 853B24, 853B38, 853B3C, 5BF26C, 853B2C, 8290A0)
+        assert_eq!(R601W_51C230_PAUSE_CONST, [0, 0, 1, 1, 2, 0, 1, 0, 0]);
+        let [f18, f1c, f20, f24, f38, f3c, f26c, f2c, f8290a0] = R601W_51C230_PAUSE_CONST;
+        // Every arm 0..=6 writes 853B24=0, and arms 1..=6 write 853B1C=1.
+        for arm in 0..=6u8 {
+            let w = r601w_51c230_writes(arm).unwrap();
+            assert_eq!(w.f24, Some(0), "arm {arm} conflicts with pause 853B24=1");
+            if arm != 0 {
+                assert_eq!(w.f1c, Some(1), "arm {arm} conflicts with pause 853B1C=0");
+            }
+        }
+        // 51C4B0 passes 51CF00(492FF0()); 7C4BEC=0 makes 51CF00 return its
+        // input, and 492FF0's switch only yields 0..=7.  Arms 1..=6 would
+        // change the tuple, so all 120 hits were a1=0 -> -1 and no writes.
+        assert!(R601W_51C230_PAUSE_HITS[2] > 0);
+        let pause_direction = R601W_51C230_853B24[6];
+        assert_eq!(pause_direction, f24);
+        assert_eq!(R601W_51C230_853B1C[6], f1c);
+        assert_eq!(R601W_51C230_853B18[6], f18);
+        assert_eq!(R601W_51C230_853B20[6], f20);
+        assert_eq!(R601W_51C230_853B38[6], f38);
+        assert_eq!(R601W_51C230_853B3C[6], f3c);
+        assert_eq!(R601W_51C230_5BF26C[6], f26c);
+        assert_eq!(R601W_51C230_853B2C[6], f2c);
+        assert_eq!(R601W_51C230_8290A0[6], f8290a0);
+        assert_eq!(r601w_51c230_default(0), -1);
+        assert_eq!(r601w_51c230_default(8), 7);
     }
 
     #[test]

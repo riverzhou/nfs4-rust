@@ -1,5 +1,10 @@
 # AGENTS.md — 给 AI / 人类协作者的工程约束
 
+
+> **⚠ 自动进比赛：只用老的、一直好用的 `tools/memory_recon/auto_race.py`**（`--pid <pid> --trigger <file>`）。
+> 不要新写键盘导航/状态反馈替代脚本（`auto_race_v2.py` 已删除，2026-12-25 用户明确要求）。
+> 采集流程里必须用这个脚本自动进比赛，不要让用户手动进。
+
 本文件是仓库的“硬约束 + 工作流 + 当前交接”。**开始任何工作前先读本文件、README 与
 `docs/ASSET_FORMATS_STATUS.md`**；涉及图形先读 `docs/THRASH_API.md`。
 

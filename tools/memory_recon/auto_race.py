@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Drive the running retail game into a race via the historical key sequence.
 
+IMPORTANT (user, 2026-12-25): **this is THE automatic race-entry keyboard script and it
+has always worked — always use it.** Do NOT write new keyboard-navigation / state-feedback
+replacements (auto_race_v2.py was deleted). Call this script from capture flows;
+never ask the user to enter the race by hand.
+
 This is the sequence from the previously working ``replay.py`` helper on the
 development machine (the same relative timings also appear throughout
 ``build/keylog.txt``).  The important distinction from the first attempt in

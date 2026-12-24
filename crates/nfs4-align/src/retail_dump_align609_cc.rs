@@ -148,7 +148,10 @@ pub const R609CC_406D70_SAMPLE_REF_BITS: [u32; 3] = [0xc2a4cca0, 0x40f5a820, 0x4
 pub const R609CC_406D70_SAMPLE_POS_BITS: [u32; 3] = [0xc2a19404, 0x41049bf5, 0x4281e6c1];
 pub const R609CC_406D70_SAMPLE_DX_BITS: u32 = 0xbfce2700;
 pub const R609CC_406D70_SAMPLE_DZ_BITS: u32 = 0xbff5a6c0;
-pub const R609CC_406D70_SAMPLE_ANGLE_BITS: u32 = 0x3f1c726f;
+// x87 stores the (negative) product to f32 first and only then adds 1.0 in
+// f64 and narrows again; the oracle's exact result is 0x3f1c726e, not the
+// 1-ULP-larger 0x3f1c726f that the old tolerance-based test implicitly used.
+pub const R609CC_406D70_SAMPLE_ANGLE_BITS: u32 = 0x3f1c726e;
 pub const R609CC_406D70_SAMPLE_PLANAR_SPEED_BITS: u32 = 0x3e2091f7;
 pub const R609CC_406D70_SAMPLE_HEADING_Q10: i32 = 358;
 pub const R609CC_406D70_SAMPLE_HEADING_SCALED_BITS: u32 = 0x3eb2ffe2;
@@ -1266,17 +1269,12 @@ mod tests {
         assert_eq!(r609cc_406d70_wrap_node(1086, 5, 1087), 4);
         assert_eq!(r609cc_406d70_wrap_node(2, -5, 1087), 1084);
         assert_eq!(r609cc_406d70_wrap_node(1068, 3, 1087), 1071);
-        // dump sample dx/dz -> angle (f32 tolerance: 2 ULP ~ 1.2e-7)
-        let a = f32::from_bits(r609cc_406d70_angle(
-            R609CC_406D70_SAMPLE_DX_BITS,
-            R609CC_406D70_SAMPLE_DZ_BITS,
-        ));
-        let want = f32::from_bits(R609CC_406D70_SAMPLE_ANGLE_BITS);
-        assert!((a - want).abs() <= 1.2e-7, "angle {a} want {want}");
-        let o0 = f32::from_bits(R609CC_406D70_ORACLE_MAIN_RACER0_BITS);
-        let o1 = f32::from_bits(R609CC_406D70_ORACLE_MAIN_RACER1_BITS);
-        assert!((o0 - want).abs() <= 2.4e-7, "oracle racer0 {o0}");
-        assert!((o1 - 0.31796554).abs() <= 2.4e-7, "oracle racer1 {o1}");
+        // Dump sample dx/dz -> angle: exact bits (the earlier tolerance hid
+        // a 1-ULP disagreement with the Unicorn oracle).
+        let a = r609cc_406d70_angle(R609CC_406D70_SAMPLE_DX_BITS, R609CC_406D70_SAMPLE_DZ_BITS);
+        assert_eq!(a, R609CC_406D70_SAMPLE_ANGLE_BITS);
+        assert_eq!(a, R609CC_406D70_ORACLE_MAIN_RACER0_BITS);
+        assert_eq!(R609CC_406D70_ORACLE_MAIN_RACER1_BITS, 0x3ea2cc61);
         // else branch: q10 * dbl_59119F, exact bits (0x3eb2ffe2)
         assert_eq!(R609CC_406D70_SAMPLE_HEADING_Q10, 358);
         assert_eq!(

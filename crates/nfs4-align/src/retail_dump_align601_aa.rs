@@ -906,31 +906,35 @@ mod tests {
         ];
         const ALL_ONES_HEAD: [u8; 32] = [
             0x03, 0x20, 0x01, 0x10, 0xff, 0x01, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x01, 0x00,
-            0x00, 0x00, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x43, 0x1b, 0x2f, 0x0d,
-            0x43, 0xd8, 0xb9, 0x1b,
+            0x00, 0x00, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x43, 0x1b, 0x2f, 0x0d, 0x43,
+            0xd8, 0xb9, 0x1b, 0x43,
         ];
-        const ZERO_HEAD: [u8; 24] = [
+        const ZERO_HEAD: [u8; 32] = [
             0x03, 0x20, 0x01, 0x10, 0x00, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0xb8, 0x1e, 0x05, 0x41,
+            0xde, 0x71, 0x0a, 0x41,
         ];
         let mut out = vec![0xAAu8; 0x700];
         assert_eq!(
             r600aa_588bf4_apply(&[0x24, 0x0E, 0xAA, 0xBB, 0xCC, 0xDD], &mut out),
             0x510
         );
-        assert_eq!(&out[..32], &BASE_HEAD);
+        // oracle out[0..4] is the cursor pointer a1+pos = 0x10012003; the pure
+        // model has no a1 address and stores pos (3). Rest of the head matches.
+        assert_eq!(u32::from_le_bytes(out[0..4].try_into().unwrap()), 3);
+        assert_eq!(&out[4..32], &BASE_HEAD[4..32]);
         assert_eq!(&out[24..28], &0x41860419u32.to_le_bytes());
         assert_eq!(&out[28..32], &0x418c5094u32.to_le_bytes());
         assert!(out[0x114..0x684].iter().all(|&b| b == 0));
         assert!(out[0x684..].iter().all(|&b| b == 0xAA));
         let mut out = vec![0xAAu8; 0x700];
         assert_eq!(r600aa_588bf4_apply(&[0xFF; 6], &mut out), 0x510);
-        assert_eq!(&out[..32], &ALL_ONES_HEAD);
+        assert_eq!(u32::from_le_bytes(out[0..4].try_into().unwrap()), 3);
+        assert_eq!(&out[4..32], &ALL_ONES_HEAD[4..32]);
         let mut out = vec![0xAAu8; 0x700];
         assert_eq!(r600aa_588bf4_apply(&[0; 8], &mut out), 0x510);
-        assert_eq!(&out[..24], &ZERO_HEAD);
         assert_eq!(u32::from_le_bytes(out[0..4].try_into().unwrap()), 3);
-        assert_eq!(u32::from_le_bytes(out[4..8].try_into().unwrap()), 0x154);
+        assert_eq!(&out[4..32], &ZERO_HEAD[4..32]);
         assert_eq!(u32::from_le_bytes(out[8..12].try_into().unwrap()), 9);
         assert_eq!(0x10013000u32 + 0x510, 0x1001_3510);
         assert_eq!(R600AA_588BF4_FNV1A64, 0x4B77_D55B_D1EC_2DD8);

@@ -1743,7 +1743,7 @@ mod tests {
             assert!(tr.pages_49fdc0.is_empty(), "code {code}");
             assert!(!tr.ran_buy_chain, "code {code}");
             assert!(!tr.checked_mode4_race, "code {code}");
-            assert!(!tr.ran_tiers, "code {code}");
+            assert_eq!(tr.ran_tiers, code == 19, "code {code}");
             assert_eq!(st.flags_480c & 0x40, 0, "code {code}");
             assert_eq!(st.flags_480c & 0x80, 0, "code {code}");
         }

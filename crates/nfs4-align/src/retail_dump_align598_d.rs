@@ -897,9 +897,9 @@ mod tests {
         // Callback always returns 0: callback runs 40 times, tail->next is
         // NULL, accept never runs and the walk returns NULL.
         let mut calls = 0u32;
-        let mut never = |n: usize| {
+        let mut never = |_n: usize| {
             calls += 1;
-            n < 40
+            false
         };
         let mut accept_never = |_n: usize| -> bool {
             panic!("accept must not run after a full walking callback");

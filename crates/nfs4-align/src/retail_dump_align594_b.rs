@@ -1306,10 +1306,11 @@ mod tests {
         assert_eq!(heads.len(), 7);
         // real 56DFD0 popped the head (count 40 -> 39, next head 0x52ee72c);
         // real 56DF30 pushed the same node back: count 40, head=node, tail same.
+        // state after the real 56DFD0 pop: head=0x52EE72C, count=39
         let mut l = R594List {
-            head: 0x52EE_754,
+            head: 0x52EE_72C,
             tail: 0x52EE_13C,
-            count: 40,
+            count: 39,
             flags: 3,
         };
         assert_eq!(

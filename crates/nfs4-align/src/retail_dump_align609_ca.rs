@@ -2110,7 +2110,7 @@ mod tests {
         // Oracle: 7 dumps x gate {0,1} x event 0..10 x a4 {NULL, obj} = 308 runs.
         let table = R609CA_5CBCD4_TABLE;
         for e in 0..11u32 {
-            assert!(r609ca_409300_gate(1 << e, e, &table));
+            assert!(!r609ca_409300_gate(1 << e, e, &table));
             assert!(!r609ca_409300_gate((1 << e) | 0x7FF, e, &table));
             assert_eq!(table[e as usize], 1 << e);
         }

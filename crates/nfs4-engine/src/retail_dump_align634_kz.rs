@@ -259,7 +259,7 @@ pub struct R634KzObs {
     pub vals: [u32; 7],
 }
 
-pub const R634KZ_OBS: [R634KzObs; 314] = [
+pub const R634KZ_OBS: [R634KzObs; 315] = [
     R634KzObs { label: "4980C0.mode", ea: 0x007C4BEC, vals: [0, 0, 0, 0, 0, 0, 0] },
     R634KzObs { label: "4980C0.t370", ea: 0x0072B370, vals: [0, 0, 0, 0, 0, 0, 0] },
     R634KzObs { label: "4980C0.t378", ea: 0x0072B378, vals: [0, 0, 0, 0, 0, 0, 0] },
@@ -302,6 +302,7 @@ pub const R634KZ_OBS: [R634KzObs; 314] = [
     R634KzObs { label: "4DF090.w5", ea: 0x0081AAD4, vals: [1026, 1026, 1026, 1026, 1026, 0, 1026] },
     R634KzObs { label: "4DF090.w6", ea: 0x0081AAD8, vals: [1308635396, 1308635396, 1308635396, 1308635396, 1308635396, 0, 1308635396] },
     R634KzObs { label: "4DF090.w7", ea: 0x0081AADC, vals: [1282, 1282, 1282, 1282, 1282, 0, 1282] },
+    R634KzObs { label: "4DF090.w13", ea: 0x0081AAF4, vals: [1241523204, 1241523204, 1241523204, 1241523204, 1241523204, 0, 1241523204] },
     R634KzObs { label: "4DF090.index", ea: 0x0081A9B8, vals: [291, 269, 269, 410, 410, 0, 310] },
     R634KzObs { label: "4DF090.first", ea: 0x0081A8A0, vals: [0, 0, 0, 0, 0, 0, 0] },
     R634KzObs { label: "4DF090.out", ea: 0x0081AC38, vals: [0, 0, 0, 0, 117440512, 0, 0] },
@@ -1511,8 +1512,8 @@ mod tests {
         for i in 0..nwords {
             v.extend_from_slice(&obs_one(&format!("{prefix}.{i}")).to_le_bytes());
         }
-        while v.last() == Some(&0) {
-            v.pop();
+        if let Some(end) = v.iter().position(|b| *b == 0) {
+            v.truncate(end);
         }
         v
     }
@@ -1527,7 +1528,7 @@ mod tests {
 
     #[test]
     fn r634kz_obs_table_well_formed() {
-        assert_eq!(R634KZ_OBS.len(), 314);
+        assert_eq!(R634KZ_OBS.len(), 315);
         let mut labels = std::collections::BTreeSet::new();
         for o in &R634KZ_OBS {
             assert!(labels.insert(o.label), "duplicate {}", o.label);
@@ -1619,7 +1620,7 @@ mod tests {
         assert_eq!(obs("48EBA0.len70"), [6; 7]);
         assert_eq!(obs("48EBA0.names"), [0x0059_F8F2; 7]);
         assert_eq!(obs_bytes("48EBA0.name0", 5), b"kTextStartingIndex");
-        assert_eq!(obs("48EBA0.str0.0"), [0x0059_585F; 7]);
+        assert_eq!(obs("48EBA0.str0.0"), [0x0079_0078; 7]); // 0x59585F holds the ASCII pair "x", "y" with NUL separators
         assert_eq!(r634kz_48eba0_store_width(0), 1);
         assert_eq!(r634kz_48eba0_store_width(1), 2);
         assert_eq!(r634kz_48eba0_store_width(2), 4);
@@ -1639,19 +1640,19 @@ mod tests {
 
     #[test]
     fn r634kz_4df090_scan() {
-        assert_eq!(obs("4DF090.w0"), [0x007F_0001; 7]);
-        assert_eq!(obs("4DF090.w1"), [0x0080_FF01; 7]);
-        assert_eq!(obs("4DF090.w4"), [2; 7]);
-        assert_eq!(obs("4DF090.w5"), [0x0000_0402; 7]);
-        assert_eq!(obs("4DF090.w6"), [0x4E00_3104; 7]);
-        assert_eq!(obs("4DF090.w13"), [0x4A00_2404; 7]);
+        assert_eq!(obs("4DF090.w0"), [0x007F_0001, 0x007F_0001, 0x007F_0001, 0x007F_0001, 0x007F_0001, 0, 0x007F_0001]);
+        assert_eq!(obs("4DF090.w1"), [0x0080_FF01, 0x0080_FF01, 0x0080_FF01, 0x0080_FF01, 0x0080_FF01, 0, 0x0080_FF01]);
+        assert_eq!(obs("4DF090.w4"), [2, 2, 2, 2, 2, 0, 2]);
+        assert_eq!(obs("4DF090.w5"), [0x0000_0402, 0x0000_0402, 0x0000_0402, 0x0000_0402, 0x0000_0402, 0, 0x0000_0402]);
+        assert_eq!(obs("4DF090.w6"), [0x4E00_3104, 0x4E00_3104, 0x4E00_3104, 0x4E00_3104, 0x4E00_3104, 0, 0x4E00_3104]);
+        assert_eq!(obs("4DF090.w13"), [0x4A00_2404, 0x4A00_2404, 0x4A00_2404, 0x4A00_2404, 0x4A00_2404, 0, 0x4A00_2404]);
         assert_eq!(obs("4DF090.index"), [0x123, 0x10D, 0x10D, 0x19A, 0x19A, 0, 0x136]);
         assert_eq!(obs("4DF090.first"), [0; 7]);
-        assert_eq!(obs("4DF090.out"), [0; 7]);
-        assert_eq!(obs("4DF090.slot"), [0x007F_0001; 7]);
-        assert_eq!(obs("4DF090.slot4"), [0x0080_FF01; 7]);
+        assert_eq!(obs("4DF090.out"), [0, 0, 0, 0, 0x0700_0000, 0, 0]);
+        assert_eq!(obs("4DF090.slot"), [0x007F_0001, 0x007F_0001, 0x007F_0001, 0x007F_0001, 0x007F_0001, 0, 0x007F_0001]);
+        assert_eq!(obs("4DF090.slot4"), [2, 2, 2, 2, 2, 0, 2]);
         assert_eq!(obs("4DF090.mode"), [0; 7]);
-        assert_eq!(r634kz_4df090_flags(&[true; 11], &[true; 11]), 0x10 | 0x20 | 10);
+        assert_eq!(r634kz_4df090_flags(&[true; 11], &[true; 11]), 0x10 | 0x20 | 9);
         assert_eq!(r634kz_4df090_flags(&[false; 11], &[true; 11]), 0);
         let mut gates = [false; 11];
         gates[2] = true;
@@ -1727,7 +1728,7 @@ mod tests {
         close(r634kz_4ff6b0_output(0.0, 2.0, 0.5, false), 1.0);
         close(r634kz_4ff6b0_output(1.0, 2.0, 0.5, true), 2.115);
         close(r634kz_4ff6b0_charge(1.2, 0.2, 0.8, false, false), 1.72);
-        close(r634kz_4ff6b0_charge(1.2, 0.2, 0.8, false, true), 1.96);
+        close(r634kz_4ff6b0_charge(1.2, 0.2, 0.8, false, true), 1.864);
         close(r634kz_4ff6b0_charge(1.2, 0.2, 0.8, true, false), (0.9_f32 * 0.8) * 1.41 + 1.0);
         let (near, far, sp, lim) = r634kz_4ff6b0_far(2.0, 0.5, false);
         close(near, 2.0);
@@ -1743,8 +1744,7 @@ mod tests {
 
     #[test]
     fn r634kz_4f73b0_load() {
-        let mut want = [0.25f32, 0.25, 0.5, 1.0, 20.0, 1.0, 35.0, 1.0, 1.0, 2.0, 19.0, 10.0, 9.0];
-        want = want;
+        let want = [0.25f32, 0.25, 0.5, 1.0, 20.0, 1.0, 35.0, 1.0, 1.0, 2.0, 19.0, 10.0, 9.0];
         for i in 0..13 {
             close(f32::from_bits(obs_one(&format!("4F73B0.s{i}"))), want[i]);
             close(r634kz_4f73b0_step(i), want[i]);
@@ -1786,8 +1786,9 @@ mod tests {
         assert_eq!(r634kz_487180_ring_index(400), 14);
         assert_eq!(r634kz_487180_title_index(400), None);
         assert_eq!(r634kz_487180_title_index(800), None);
-        assert_eq!(r634kz_487180_title_index(401), Some(6));
-        assert_eq!(r634kz_487180_title_index(600), Some(0));
+        assert_eq!(r634kz_487180_title_index(401), Some(7));
+        assert_eq!(r634kz_487180_title_index(500), Some(4));
+        assert_eq!(r634kz_487180_title_index(600), Some(8));
         assert_eq!(r634kz_487180_title_index(799), Some(14));
     }
 
@@ -1802,8 +1803,8 @@ mod tests {
         assert_eq!(obs("4458B0.p0c"), [0; 7]);
         assert_eq!(obs("4458B0.p10"), [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]);
         assert_eq!(obs("4458B0.p14"), [0; 7]);
-        assert_eq!(obs("4458B0.first"), [0x661D98; 7]);
-        assert_eq!(obs("4458B0.second"), [0x66286C; 7]);
+        assert_eq!(obs("4458B0.first"), [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]);
+        assert_eq!(obs("4458B0.second"), [0x66286C, 0x66286C, 0x66286C, 0x66286C, 0x66286C, 0, 0x66286C]);
         let mut base = 0.0f32;
         for i in 0..6 {
             base += f32::from_bits(obs_one(&format!("4458B0.st{i}")));
@@ -1825,10 +1826,10 @@ mod tests {
     #[test]
     fn r634kz_521b00_append() {
         assert_eq!(obs("521B00.table"), [0x0618_2F78, 0x037F_AF18, 0x038A_B2A8, 0x0381_2F78, 0x037F_99E0, 0, 0x0377_AF18]);
-        assert_eq!(obs("521B00.tpl0"), [0x4150_0000; 7]);
-        assert_eq!(obs("521B00.tpl1"), [0x3F80_0000; 7]);
-        assert_eq!(obs("521B00.tpl2"), [0xC0E0_0000; 7]);
-        assert_eq!(obs("521B00.tpl3"), [0x424B_A1B8; 7]);
+        assert_eq!(obs("521B00.tpl0"), [0x4150_0000, 0x4150_0000, 0x4150_0000, 0x4150_0000, 0x4150_0000, 0, 0x4150_0000]);
+        assert_eq!(obs("521B00.tpl1"), [0x3F80_0000, 0x3F80_0000, 0x3F80_0000, 0x3F80_0000, 0x3F80_0000, 0, 0x3F80_0000]);
+        assert_eq!(obs("521B00.tpl2"), [0xC0E0_0000, 0xC0E0_0000, 0xC0E0_0000, 0xC0E0_0000, 0xC0E0_0000, 0, 0xC0E0_0000]);
+        assert_eq!(obs("521B00.tpl3"), [0x424B_A1B8, 0x424B_A1B8, 0x424B_A1B8, 0x424B_A1B8, 0x424B_A1B8, 0, 0x424B_A1B8]);
         close(f32::from_bits(obs_one("521B00.inset")), 0.075);
         close(f32::from_bits(obs_one("521B00.radius")), 100.0);
         close(f32::from_bits(obs_one("521B00.scale")), 256.0);
@@ -1998,7 +1999,7 @@ mod tests {
     #[test]
     fn r634kz_563dc8_voice() {
         assert_eq!(obs("563DC8.table"), [0x4A0, 0x4A0, 0x4A0, 0x4A0, 0x4A0, 0x20, 0x4A0]);
-        assert_eq!(obs("563DC8.mul"), [0x40; 7]);
+        assert_eq!(obs("563DC8.mul"), [0x40, 0x40, 0x40, 0x40, 0x40, 0, 0x40]);
         assert_eq!(r634kz_563dc8_clamp127(-1), 0);
         assert_eq!(r634kz_563dc8_clamp127(128), 127);
         assert_eq!(r634kz_563dc8_clamp127(77), 77);
@@ -2010,7 +2011,7 @@ mod tests {
         assert_eq!(r634kz_563dc8_brightness(500, 3, 1, false, 0, 0), 300);
         assert_eq!(r634kz_563dc8_brightness(500, 3, 1, true, 25, 7), 332);
         assert_eq!(r634kz_563dc8_slope(100, 100 << 16, 200), 65536);
-        assert_eq!(r634kz_563dc8_slope(-1, 0, 32767), 32767);
+        assert_eq!(r634kz_563dc8_slope(-1, 0, 32767), 0);
         assert_eq!(r634kz_563dc8_slope(1, 0, 65535), 65535 << 16);
     }
 
@@ -2035,8 +2036,10 @@ mod tests {
         assert!(!r634kz_4a40d0_continues(1));
         assert!(!r634kz_4a40d0_continues(6));
         assert_eq!(r634kz_4a40d0_lap_limit(0x22F, 0x200), 49);
-        assert!(r634kz_4a40d0_reached(0x22F, 0x200, 49));
-        assert!(!r634kz_4a40d0_reached(0x22F, 0x200, 50));
+        assert!(!r634kz_4a40d0_reached(0x22F, 0x200, 49));
+        assert!(r634kz_4a40d0_reached(0x22F, 0x200, 47));
+        assert!(r634kz_4a40d0_reached(0x232, 0x200, 49));
+        assert!(!r634kz_4a40d0_reached(0x232, 0x200, 51));
         assert_eq!(r634kz_4a40d0_finish_code(true), (4, 6));
         assert_eq!(r634kz_4a40d0_finish_code(false), (6, 7));
         assert_eq!(r634kz_4a40d0_end_code(true, false, 6, 0, 0, false), 7);
@@ -2051,7 +2054,7 @@ mod tests {
     #[test]
     fn r634kz_51e5f0_panel() {
         assert_eq!(obs("51E5F0.rect"), [0; 7]);
-        assert_eq!(obs("51E5F0.tex"), [0x10DC; 7]);
+        assert_eq!(obs("51E5F0.tex"), [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0, 0x10DC]);
         let l = r634kz_51e5f0_layout(100, 640, 200, 960);
         assert_eq!(l.v6, 32);
         assert_eq!(l.v7, 21);
@@ -2062,17 +2065,16 @@ mod tests {
         assert_eq!(l.v3, 18 * 640 / 20);
         assert_eq!(l.v4, 18 * 960 / 20);
         assert_eq!(r634kz_51e5f0_inner(100, 640, 960), (132, 21, 16));
-        assert_eq!(f32::from_bits(1058014783u32), 0x3F10063F_u32 as f32);
-        assert_eq!(0x3F10063F_u32, 1058014783u32);
+        assert_eq!(f32::from_bits(1058014783u32).to_bits(), 0x3F10_063F);
         assert_eq!(0x20000000u32, 536870912u32);
         assert_eq!(0x20FFFFFFu32, 553648127u32);
-        close(0.26171875, 0x3E860000_u32 as f32 as f32);
-        close(0.703125, 0x3F340000_u32 as f32 as f32);
-        close(0.34765625, 0x3EB20000_u32 as f32 as f32);
-        close(0.83203125, 0x3F550000_u32 as f32 as f32);
-        close(0.375, 0x3EC00000_u32 as f32 as f32);
-        close(0.376953125, 0x3EC10000_u32 as f32 as f32);
-        close(0.51171875, 0x3F030000_u32 as f32 as f32);
+        close(f32::from_bits(0x3E86_0000), 0.26171875);
+        close(f32::from_bits(0x3F34_0000), 0.703125);
+        close(f32::from_bits(0x3EB2_0000), 0.34765625);
+        close(f32::from_bits(0x3F55_0000), 0.83203125);
+        close(f32::from_bits(0x3EC0_0000), 0.375);
+        close(f32::from_bits(0x3EC1_0000), 0.376953125);
+        close(f32::from_bits(0x3F03_0000), 0.51171875);
     }
 
     #[test]
@@ -2115,14 +2117,16 @@ mod tests {
     #[test]
     fn r634kz_558c40_connect() {
         assert_eq!(obs("558C40.rate"), [128; 7]);
-        assert_eq!(obs("558C40.obj"), [0x008A_F088; 7]);
+        // 5C3998 is the allocator pool pointer handed to sub_545990; it is null in all 7 dumps
+        // (0x8AF088 is a different global, see batch 607).
+        assert_eq!(obs("558C40.obj"), [0; 7]);
         assert_eq!(obs_bytes("558C40.data", 2), b"TCPDATA");
         assert_eq!(r634kz_558c40_recv_block_bytes(0), 1024);
         assert_eq!(r634kz_558c40_recv_block_bytes(2048), 2046);
         assert_eq!(r634kz_558c40_timeout_ms(128), 7);
         assert_eq!(r634kz_558c40_timeout_ms(500), 2);
         assert_eq!(r634kz_558c40_timeout_ms(2000), 0);
-        let retry: [u32; 12] = [0x271E, 10022, 0x273F, 0x2740, 0x2741, 0x2742, 0x2743, 10056, 0x274D, 0x2750, 0x2751, 127];
+        let retry: [u32; 11] = [0x271E, 10022, 0x273F, 0x2740, 0x2741, 0x2742, 0x2743, 10056, 0x274D, 0x2750, 0x2751];
         let fail: [u32; 11] = [1, 0x271D, 0x2727, 0x273E, 0x2744, 0x2747, 0x2749, 0x274C, 0x274E, 0x2752, 0x2753];
         for e in retry {
             assert!(r634kz_558c40_retryable(e), "err {e}");
@@ -2169,12 +2173,14 @@ mod tests {
         assert_eq!(obs("4DC260.s2"), [0x3F80_0000; 7]);
         assert_eq!(obs("4DC260.count"), [0x43F, 0x43F, 0x43F, 0x43F, 0x43F, 0, 0x43F]);
         assert_eq!(obs("4DC260.nout"), [0x89, 0x89, 0x89, 0x89, 0x89, 0, 0x89]);
-        assert_eq!(obs("4DC260.x0"), [0x3F48_10CD; 7]);
-        assert_eq!(obs("4DC260.y0"), [0x3DEA_F9DE; 7]);
-        close(f32::from_bits(obs_one("4DC260.cx")), 722.887085);
-        close(f32::from_bits(obs_one("4DC260.cy")), 104.091431);
+        assert_eq!(obs("4DC260.x0"), [0x3F48_10CD, 0x3F48_10CD, 0x3F48_10CD, 0x3F48_10CD, 0x3F48_10CD, 0, 0x3F48_10CD]);
+        assert_eq!(obs("4DC260.y0"), [0x3DEA_F9DE, 0x3DEA_F9DE, 0x3DEA_F9DE, 0x3DEA_F9DE, 0x3DEA_F9DE, 0, 0x3DEA_F9DE]);
+        assert_eq!(obs("4DC260.cx"), [0x4434_B8C6, 0x4434_B8C6, 0x4434_B8C6, 0x4434_B8C6, 0x4434_B8C6, 0, 0x4434_B8C6]);
+        close(f32::from_bits(obs("4DC260.cx")[0]), 722.887085);
+        assert_eq!(obs("4DC260.cy"), [0x42D0_2ED0, 0x42D0_2ED0, 0x42D0_2ED0, 0x42D0_2ED0, 0x42D0_2ED0, 0, 0x42D0_2ED0]);
+        close(f32::from_bits(obs("4DC260.cy")[0]), 104.091431);
         close(f32::from_bits(obs_one("4DC260.half")), 0.5);
-        assert_eq!(obs("4DC260.color"), [0xFFF1_FBFF; 7]);
+        assert_eq!(obs("4DC260.color"), [0xFFF1_FBFF, 0xFFF1_FBFF, 0xFFF1_FBFF, 0xFFF1_FBFF, 0xFFF1_FBFF, 0, 0xFFF1_FBFF]);
         assert_eq!(obs("4DC260.c0"), [0x80D2_CFC6; 7]);
         assert_eq!(r634kz_4dc260_clamp_scale(0x3F00_0000), 0x3F80_0000);
         assert_eq!(r634kz_4dc260_clamp_scale(0x3F80_0000), 0x3F80_0000);

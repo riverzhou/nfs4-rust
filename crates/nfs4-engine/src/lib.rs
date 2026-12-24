@@ -864,6 +864,16 @@ pub enum MenuKey {
 struct Rival {
     /// Debug-only captured-state model override; never set in normal play.
     debug_model: Option<glam::Mat4>,
+    /// Round 658: per main-mesh vertex FCE `partCoords` (a3 of `sub_4F0E00`).
+    part_origins: Vec<[f32; 3]>,
+    /// Round 658: per main-mesh vertex raw FCE vertex position (src).
+    fce_positions: Vec<[f32; 3]>,
+    /// Round 658: per main-mesh vertex `:OH` marker (`sub_4F1120` + a4).
+    oh_flags: Vec<bool>,
+    /// Round 658: captured racer origin (`racer+8`, a6) from the state overlay.
+    captured_origin: Option<glam::Vec3>,
+    /// Round 658: captured `racer+0x988` :OH Y-rotation (turns), state overlay only.
+    captured_oh_turn: Option<f32>,
     mesh: Mesh,
     /// Per-triangle FCE flags bit 2 (two-sided): flattened in batch order.
     /// Empty means "all false".  Round 312 facing cull evidence.
@@ -1972,12 +1982,39 @@ impl Engine {
                 } else {
                     String::new()
                 };
+                // Round 658: retail rival path (`sub_50DD60` -> `sub_4F0E00` /
+                // `sub_4F1120` -> `sub_454100`). The per-part origin `a3` is
+                // FCE partCoords (header +0x120 + 12*part), `a5` = racer basis,
+                // `a6` = captured racer origin, `a7/a8` = view rotation/cache
+                // translation, `C = a5*a7` via `sub_54B9E0` (x87). Only the
+                // captured-state overlay carries the racer origin / :OH turn
+                // independently of the engine's flattened mesh pivot.
+                let retail_rival_ctx = (ri < rivals_len
+                    && r.captured_origin.is_some()
+                    && r.part_origins.len() == r.mesh.vertices.len()
+                    && r.fce_positions.len() == r.mesh.vertices.len()
+                    && r.oh_flags.len() == r.mesh.vertices.len()
+                    && std::env::var("NFS4_NO_FLIP_X").is_err()
+                    && crate::projection::retail_rival_affine_enabled()
+                    && crate::projection::retail_view_affine_enabled())
+                .then(|| {
+                    let view = crate::projection::RetailView::from_camera(&self.camera, lw, lh);
+                    // a5 rows = model x/y/z axes (the captured racer basis rows).
+                    let basis = [
+                        model.x_axis.x, model.x_axis.y, model.x_axis.z,
+                        model.y_axis.x, model.y_axis.y, model.y_axis.z,
+                        model.z_axis.x, model.z_axis.y, model.z_axis.z,
+                    ];
+                    let combined =
+                        crate::projection::mat3_mul_54b9e0(&basis, &view.matrix9());
+                    let oh_rot = r.captured_oh_turn.map(crate::projection::rival_oh_rotation);
+                    (view, basis, combined, oh_rot)
+                });
                 let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
                 // Round 323: slot206 is a separate additive pass with its own
                 // journal-derived UVs/colors (not the main RVX buffer).
                 let mut rvx206: Vec<Rvx> = Vec::new();
-                for v in &r.mesh.vertices {
-                    let clip = *vp * model * v.position.extend(1.0);
+                for (vi, v) in r.mesh.vertices.iter().enumerate() {
                     // Round 322: rival FCE vertices carry journal-exact baked
                     // lighting colours (alpha 63 for near flags&8). Do not
                     // modulate them again with the generic scene lighting.
@@ -2002,7 +2039,27 @@ impl Engine {
                         r.tint
                     };
                     let color = crate::scene::modulate(color, vtint);
-                    let mut rival_main_rvx = Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]);
+                    let mut rival_main_rvx = if let Some((view, basis, combined, oh_rot)) =
+                        retail_rival_ctx.as_ref()
+                    {
+                        let mut src = r.fce_positions[vi];
+                        if r.oh_flags[vi] {
+                            if let Some(rot) = oh_rot {
+                                src = crate::projection::rival_rotate_src(src, rot);
+                            }
+                        }
+                        let q = crate::projection::rival_part_view(
+                            r.part_origins[vi],
+                            r.captured_origin.unwrap().to_array(),
+                            basis,
+                            view,
+                        );
+                        let p = crate::projection::rival_camera_space(src, q, combined);
+                        view.project_camera_rvx(p, color, v.uv[0], v.uv[1])
+                    } else {
+                        let clip = *vp * model * v.position.extend(1.0);
+                        Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1])
+                    };
                     if ri < rivals_len && self.debug_captured_proj.is_some() && std::env::var("NFS4_CAPTURED_RIVAL_MAIN_Z").is_ok() {
                         let r = rival_main_rvx.rhw;
                         rival_main_rvx.z = ((1.0f32 - r) as f64 + (r * 0.2f32) as f64) as f32;
@@ -11392,7 +11449,14 @@ impl Engine {
                 .read_archive_member(&format!("DATA/CARS/{rival_car_name}/CAR.VIV"), "car.fce")
                 .ok()
                 .and_then(|bytes| crate::retail_car_tint::FceTintTables::parse(&bytes));
-            let (rival_mesh, rival_mesh206, rival_keep206) = match nfs4_assets::car::load(data, rival_car_name) {
+            let (
+                rival_mesh,
+                rival_mesh206,
+                rival_keep206,
+                rival_part_origins,
+                rival_fce_positions,
+                rival_oh_flags,
+            ) = match nfs4_assets::car::load(data, rival_car_name) {
                 Ok(rcar) => {
                     for (page, image) in &rcar.textures {
                         // Round320: page 0 is the FCE livery sheet.  Regenerate
@@ -11432,7 +11496,7 @@ impl Engine {
                 Err(err) => {
                     log::warn!("rival {i} car {rival_car_name}: {err}");
                     let m = mesh_clone(&mesh);
-                    (m.clone(), m, Vec::new())
+                    (m.clone(), m, Vec::new(), Vec::new(), Vec::new(), Vec::new())
                 }
             };
             // Round 321: two-sided flags filtered in the same triangle order as
@@ -11445,6 +11509,11 @@ impl Engine {
             }
             self.rivals.push(Rival {
                 debug_model: None,
+                part_origins: rival_part_origins,
+                fce_positions: rival_fce_positions,
+                oh_flags: rival_oh_flags,
+                captured_origin: None,
+                captured_oh_turn: None,
                 mesh: rival_mesh,
                 two_sided: rival_two_sided,
                 mesh206: rival_mesh206,
@@ -11484,6 +11553,11 @@ impl Engine {
             let mesh = mesh_clone(&mesh);
             self.traffic.push(Rival {
                 debug_model: None,
+                part_origins: Vec::new(),
+                fce_positions: Vec::new(),
+                oh_flags: Vec::new(),
+                captured_origin: None,
+                captured_oh_turn: None,
                 mesh,
                 two_sided: Vec::new(),
                 mesh206: Mesh::default(),
@@ -11517,6 +11591,11 @@ impl Engine {
             let police_mesh = mesh_clone(&mesh);
             self.police = Some(Rival {
                 debug_model: None,
+                part_origins: Vec::new(),
+                fce_positions: Vec::new(),
+                oh_flags: Vec::new(),
+                captured_origin: None,
+                captured_oh_turn: None,
                 mesh: police_mesh,
                 two_sided: Vec::new(),
                 mesh206: Mesh::default(),
@@ -12320,6 +12399,9 @@ impl Engine {
                 }
                 r.debug_model = Some(glam::Mat4::from_translation(mesh_origin)
                     * glam::Mat4::from_mat3(glam::Mat3::from_cols(c0, c1, c2)));
+                // Round 658: retail `sub_4F0E00` takes the racer origin (a6 =
+                // `racer+8`) directly, not the engine's flattened mesh pivot.
+                r.captured_origin = Some(glam::Vec3::from_array(*p));
                 if std::env::var("NFS4_CAPTURED_F64_PROJ").is_ok() {
                     let m = bases.get(i + 1).unwrap_or(&[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]]);
                     let mut mm = [[0.0f64;3];3];
@@ -12331,6 +12413,15 @@ impl Engine {
         self.debug_captured_proj = if debug_proj_data.is_empty() { None } else { Some(debug_proj_data) };
         self.set_clock_frozen(true);
         log::warn!("DEBUG captured-state overlay applied: {} racer centres, captured raw bases ({} available)", racers.len(), bases.len());
+    }
+
+    /// Round 658: captured `racer+0x988` :OH Y rotation (turns) per racer, in
+    /// the state overlay order (index 0 = player, 1.. = rivals). The retail
+    /// `sub_50DD60` path feeds this into `sub_546CB0` (a4 of `sub_4F1120`).
+    pub fn set_captured_rival_oh_turns(&mut self, turns: &[f32]) {
+        for (i, r) in self.rivals.iter_mut().enumerate() {
+            r.captured_oh_turn = turns.get(i + 1).copied();
+        }
     }
 
     /// Debug-only: place the 64 Hz clock at the captured tick and stop update()

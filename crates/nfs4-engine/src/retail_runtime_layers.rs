@@ -496,8 +496,22 @@ pub fn build_rival_mesh(
     texture_prefix: &str,
     extra_parts: &[&str],
     two_sided: &mut Vec<bool>,
-) -> (Mesh, Mesh, Vec<bool>) {
+) -> (
+    Mesh,
+    Mesh,
+    Vec<bool>,
+    Vec<[f32; 3]>,
+    Vec<[f32; 3]>,
+    Vec<bool>,
+) {
     let mut mesh = Mesh::default();
+    // Round 658: per emitted main-mesh vertex, `sub_4F0E00`'s inputs:
+    // * the raw FCE vertex (src, before any flattening/OH rotation),
+    // * the owning part's `FCE partCoords` (a3, header +0x120 + 12*part),
+    // * whether it belongs to :OH (`sub_4F1120` uses the extra a4 rotation).
+    let mut part_origins: Vec<[f32; 3]> = Vec::new();
+    let mut fce_positions: Vec<[f32; 3]> = Vec::new();
+    let mut oh_flags: Vec<bool> = Vec::new();
     // Debug-only candidate: captured models reuse the old per-rival palette by model.
     let palette_index = if std::env::var("NFS4_CAPTURED_PALETTE_BY_MODEL").is_ok() {
         match rival_index { 0 => 3, 1 => 4, 2 => 2, 3 => 1, 4 => 0, 5 => 0, 6 => 4, _ => rival_index }
@@ -572,6 +586,10 @@ pub fn build_rival_mesh(
             .and_then(|pi| car.fce.parts.get(pi))
             .map(|p| p.name.as_str())
             .unwrap_or("");
+        let fce_part_pos = part_idx
+            .and_then(|pi| car.fce.parts.get(pi))
+            .map(|p| p.position)
+            .unwrap_or([0.0; 3]);
         let base = mesh.vertices.len() as u32;
         tri_by_base.push(tri_index);
         for (k, &vi) in tri.v.iter().enumerate() {
@@ -623,6 +641,9 @@ pub fn build_rival_mesh(
                 billboard: None,
                 unlit: false,
             });
+            part_origins.push(fce_part_pos);
+            fce_positions.push(car.fce.vertices[vi as usize]);
+            oh_flags.push(part_name == ":OH");
         }
         // Facing cull rule (journal/FCE numeric): a triangle is kept when its
         // world normal faces away from the camera, or when FCE flags bit 2
@@ -743,7 +764,7 @@ pub fn build_rival_mesh(
             v.color = col;
         }
     }
-    (mesh, mesh206, keep206)
+    (mesh, mesh206, keep206, part_origins, fce_positions, oh_flags)
 }
 
 /// Append the clipped screen-space triangles of one rival batch to the engine's

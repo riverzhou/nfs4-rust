@@ -636,6 +636,9 @@ fn main() -> Result<()> {
             Some(v) => {
                 let mut poses = Vec::new();
                 let mut bases = Vec::new();
+                // Round 658: racer+0x988, the :OH Y-rotation in turns
+                // (sub_50DD60 -> sub_546CB0 -> sub_4F1120 a4).
+                let mut oh_turns = Vec::new();
                 if let Some(rs) = v["tick451_racers"].as_array() {
                     for r in rs.iter() {
                         if let Some(p) = r["pos"].as_array() {
@@ -658,12 +661,18 @@ fn main() -> Result<()> {
                                     for c in 0..3 { basis[j][c] = f32::from_le_bytes(bytes[off+c*4..off+c*4+4].try_into().unwrap()); }
                                 }
                             }
+                            if 0x988 + 4 <= bytes.len() {
+                                oh_turns.push(f32::from_le_bytes(bytes[0x988..0x98c].try_into().unwrap()));
+                            }
                         }
                         bases.push(basis);
                     }
                 }
                 if poses.len() == 8 && bases.len() == 8 {
                     engine.apply_captured_state_overlay(&poses, &bases);
+                    if oh_turns.len() == 8 {
+                        engine.set_captured_rival_oh_turns(&oh_turns);
+                    }
                     engine.set_captured_sim_tick(451, 512);
                     log::warn!("NFS4_CAPTURED_STATE_OVERLAY {path}: 8 captured racer centres+bases applied, tick451 frozen");
                 } else { log::warn!("captured overlay {path}: expected 8 racer positions/bases, got {}/{}", poses.len(), bases.len()); }

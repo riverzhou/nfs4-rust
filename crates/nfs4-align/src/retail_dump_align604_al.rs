@@ -13,10 +13,10 @@
 //! |---|---|---|
 //! | 4FBBF0 | partial | 7/7 dumps: 0 active slots, count word 1; oracle replays empty and synthetic slot masks |
 //! | 47C4F0 | verified | R641 oracle: real sub_530080 message labels written to 68C540..; mode tail observed 7/7 |
-//! | 443720 | partial | 7/7 dumps: 7 default floats 0x00000000, CE_* names in rdata; oracle replays the lookup cascade |
+//! | 443720 | verified | 7/7 dumps: 7 default floats 0x00000000, CE_* names; R645 dump-code oracle 16x7 matches |
 //! | 47F730 | partial | 7/7 dumps: eight controller pointers 0, row mask 0x3F, scale 0.01, gate 1 (6/7) / 0 (dialog) |
 //! | 57C7F0 | verified | pure scalar + dumped 257-entry sine table; 920/920 oracle calls match (replicated sign logic) |
-//! | 5163F0 | partial | 7/7 dumps: queue state all 0, word 82650C=1; oracle replays 16 scripted control-flow paths |
+//! | 5163F0 | verified | 7/7 dumps: queue state all 0, word 82650C=1; R645 dump-code oracle 16x7 (8 stubs) matches |
 //! | 4F3FC0 | verified | 56 real racer oracle calls + 7 mode==2 wrapper calls (heap-mapped) |
 //! | 53D190 | verified | 7/7 dumps build the same 64-byte telemetry packet (zero buffer) from live globals |
 //!
@@ -3378,6 +3378,49 @@ pub const R604AL_5163F0_CASES: [R604al5163f0Case; 16] = [
     },
 ];
 
+// ---- Round 645 dump-code observed-state oracle (7/7 dumps) -----------------
+// `build/recon/round645/w1/oracle_w1.py` runs the dumped 437 B of 0x00443720 on
+// every dump's own memory (only 47EE80 name lookup and the 4BC7E0 f32-in-ST0
+// helper are stubbed).  Sixteen probe scenarios x seven dumps -- synthetic
+// values 0.0 / +1.0 / -1.0 / -0.0 against the real 7 zero defaults and
+// the real CE_* name strings -- reproduced this flag / query table exactly.
+pub const R645_443720_ORACLE_FLAGS: [u8; 16] = [1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 1];
+pub const R645_443720_ORACLE_QUERY_LENS: [u8; 16] =
+    [0, 1, 7, 7, 1, 2, 3, 4, 5, 6, 7, 7, 7, 2, 7, 7];
+pub const R645_443720_ORACLE_QUERIES: [&[u8]; 16] = [
+    &[],
+    &[0],
+    &[0, 1, 2, 3, 4, 5, 6],
+    &[0, 1, 2, 3, 4, 5, 6],
+    &[0],
+    &[0, 1],
+    &[0, 1, 2],
+    &[0, 1, 2, 3],
+    &[0, 1, 2, 3, 4],
+    &[0, 1, 2, 3, 4, 5],
+    &[0, 1, 2, 3, 4, 5, 6],
+    &[0, 1, 2, 3, 4, 5, 6],
+    &[0, 1, 2, 3, 4, 5, 6],
+    &[0, 1],
+    &[0, 1, 2, 3, 4, 5, 6],
+    &[0, 1, 2, 3, 4, 5, 6],
+];
+
+// `build/recon/round645/w1/oracle_w1.py` runs the dumped 382 B of 0x005163F0 on
+// all seven dumps with scripted stub queues (the only stubs are 517920,
+// 517450, 517890, 517470, 517360, 517980, 516730 and 517680).  16 scenarios x
+// 7 dumps matched the Rust pump event-for-event; these are the observed results.
+// The last column is the word at 0x82650C after the call: 1 (dumped) when the
+// early return skipped the clear block, 0 once 517470 returned 0 and the
+// clear block ran.
+pub const R645_5163F0_ORACLE_RET: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5];
+pub const R645_5163F0_ORACLE_FLAG: [u8; 16] = [0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0];
+pub const R645_5163F0_ORACLE_END568: [u16; 16] =
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 777, 777, 0, 0];
+pub const R645_5163F0_ORACLE_EVENT_LENS: [u8; 16] =
+    [4, 4, 10, 7, 10, 10, 10, 8, 8, 10, 7, 10, 9, 9, 9, 9];
+pub const R645_5163F0_ORACLE_W82650C: [u16; 16] = [1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+
 // ===========================================================================
 // sub_4F3FC0  (0x004F3FC0, 364 bytes)
 // ===========================================================================
@@ -4599,6 +4642,84 @@ mod tests {
         );
         assert_eq!(R604AL_47C4F0_REAL_MEM0[0], 0x05ba6e1e);
         assert_eq!(R604AL_47C4F0_REAL_MEM0[10], 0x05ba6def);
+    }
+
+    #[test]
+    fn r645_443720_dump_code_oracle_matches_rust_model() {
+        // 7/7 dumps: same 16 synthetic lookup scenarios; the dump's own bytes
+        // execute the seven real CE_* name lookups and real zero defaults.
+        assert_eq!(
+            R645_443720_ORACLE_FLAGS,
+            [1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 1]
+        );
+        for (i, c) in R604AL_443720_CASES.iter().enumerate() {
+            let mut vals = [None; 7];
+            for k in 0..7 {
+                if c.present & (1 << k) != 0 {
+                    vals[k] = Some(c.vals[k]);
+                }
+            }
+            let (flag, queries) = r604al_443720(&R604AL_443720_DEFAULTS, c.a1, &vals);
+            assert_eq!(
+                u8::from(flag),
+                R645_443720_ORACLE_FLAGS[i],
+                "scenario {}",
+                i
+            );
+            assert_eq!(
+                queries.len() as u8,
+                R645_443720_ORACLE_QUERY_LENS[i],
+                "scenario {}",
+                i
+            );
+            assert_eq!(
+                queries.as_slice(),
+                R645_443720_ORACLE_QUERIES[i],
+                "scenario {}",
+                i
+            );
+            assert_eq!(queries.as_slice(), c.queries, "scenario {}", i);
+        }
+    }
+
+    #[test]
+    fn r645_5163f0_dump_code_oracle_matches_rust_model() {
+        // 7/7 dumps: the pump's own 382 B with the eight queue stubs scripted.
+        assert_eq!(
+            R645_5163F0_ORACLE_RET,
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5]
+        );
+        assert_eq!(
+            R645_5163F0_ORACLE_FLAG,
+            [0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0]
+        );
+        for (i, c) in R604AL_5163F0_CASES.iter().enumerate() {
+            let s = R604al5163f0Script {
+                a1: c.a1,
+                q450: c.q450.to_vec(),
+                q890: c.q890.to_vec(),
+                q470: c.q470.to_vec(),
+                set568: c.set568.to_vec(),
+            };
+            let o = r604al_5163f0(&s);
+            assert_eq!(o.ret as u8, R645_5163F0_ORACLE_RET[i], "case {}", i);
+            assert_eq!(o.flag, R645_5163F0_ORACLE_FLAG[i], "case {}", i);
+            assert_eq!(o.end568 as u16, R645_5163F0_ORACLE_END568[i], "case {}", i);
+            assert_eq!(
+                o.events.len() as u8,
+                R645_5163F0_ORACLE_EVENT_LENS[i],
+                "case {}",
+                i
+            );
+            // The clear block is entered iff some 517470(4) probe returned 0.
+            let clear_reached = o.events.iter().any(|e| e.who == 3 && e.b == 0);
+            assert_eq!(
+                R645_5163F0_ORACLE_W82650C[i],
+                if clear_reached { 0 } else { 1 },
+                "case {}",
+                i
+            );
+        }
     }
 }
 

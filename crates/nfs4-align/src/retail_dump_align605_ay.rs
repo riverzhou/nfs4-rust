@@ -14,7 +14,7 @@
 //! | 453790 | verified | 7 FILE* slots live; 294 oracle seeks: handle, stride*index, SEEK_SET=0; ret 1 |
 //! | 53DCD0 | verified | dst 0x8AF960 zero; srcA=srcB 1800B (322 nonzero); oracle copy -> equal, ret 49 |
 //! | 56E030 | verified | 9E9510+0x1C list 40 nodes drained tail->head; +0x54/+0x70 empty -> 0, flags|=1 |
-//! | 526660 | partial | 6/7 dumps 5CF0AC!=0 -> reset(1)+release(handle); 87F340==0 7/7 (branch patched only) |
+//! | 526660 | verified (R645) | 6/7 dumps 5CF0AC!=0 -> reset(1)+release(handle); dump-code oracle 7/7 patched gate |
 //! | 43ECA0 | verified | 144 effect objects + 18 far-point ratios bit-exact (0x402fa68c etc.) |
 //! | 4CD600 | verified | 169 grid cells bit-exact; dbl 0.25/0.000333.. and 100*cos+100 |
 //! | 4B9110 | **verified (observed-state, Round 639)** | 335 live widgets: count table 5/7, all rects zero -> oracle ret -1 with count scan calls; hit path synthetic only |
@@ -271,6 +271,26 @@ pub const R605AY_526660_B0: [u32; 7] = [
     0x00000002, 0x00000002, 0x00000002, 0x00000002, 0x00000002, 0xFFFFFFFF, 0x00000002,
 ];
 pub const R605AY_526660_PATCHED_FLAG1_CALLS: [u32; 4] = [1, 104787632, 2, 104857640];
+
+// ---- Round 645 dump-code observed-state oracle (7/7 dumps) ----------------
+// oracle_w1.py runs the dumped 99 B of 0x00526660 on every dump's memory; only
+// 54A8AC (voice reset, EAX arg) and 545B30 (handle release, EAX arg) are
+// stubbed.  Live: 6/7 dumps take the 5CF0AC branch; dialog takes none.  With
+// the scratch-copy gate 87F340 patched to 1 the second branch also runs with
+// the real dumped 5CF0B8/5CF0B0 (pairfinal 0x6400028/2, dialog has b8=0 so it
+// still emits nothing):
+//   calls = [Reset(5CF0A4), Release(5CF0AC), Reset(5CF0B0), Release(5CF0B8)].
+pub const R645_526660_FLAG1_CALL_ARGS: [[u32; 4]; 7] = [
+    [1, 104787632, 2, 104857640],
+    [1, 61238864, 2, 61304160],
+    [1, 61960672, 2, 62034880],
+    [1, 61337264, 2, 61407272],
+    [1, 61233432, 2, 61303440],
+    [0, 0, 0, 0],
+    [1, 60714576, 2, 60784584],
+];
+pub const R645_526660_FLAG1_CALL_COUNTS: [u8; 7] = [4, 4, 4, 4, 4, 0, 4];
+pub const R645_526660_LIVE_CALL_COUNTS: [u8; 7] = [2, 2, 2, 2, 2, 0, 2];
 
 pub const R605AY_43ECA0_OBJECT_COUNTS: [usize; 7] = [24, 24, 24, 24, 24, 0, 24];
 pub const R605AY_43ECA0_FAR: [([u32; 3], [u32; 3], u32, u32); 18] = [
@@ -1161,6 +1181,56 @@ mod tests {
         assert_eq!(st.ac, 0);
         assert_eq!(st.b8, 0);
         assert_eq!(st.flag, 0);
+    }
+
+    #[test]
+    fn r645_526660_seven_dump_dump_code_oracle_branches() {
+        for i in 0..7 {
+            // live dump state: 87F340 == 0
+            let mut st = R605ayAudioState {
+                ac: R605AY_526660_AC[i],
+                a4: R605AY_526660_A4[i],
+                flag: R605AY_526660_FLAG[i],
+                b8: R605AY_526660_B8[i],
+                b0: R605AY_526660_B0[i],
+            };
+            let mut calls = Vec::new();
+            assert_eq!(r605ay_526660_reset(&mut st, &mut calls), 0);
+            assert_eq!(
+                calls.len() as u8,
+                R645_526660_LIVE_CALL_COUNTS[i],
+                "dump {}",
+                i
+            );
+            assert_eq!((st.ac, st.flag), (0, 0));
+            assert_eq!(st.b8, R605AY_526660_B8[i], "dump {} b8 untouched", i);
+            // dump-code oracle with only the 87F340 gate flipped in scratch
+            let mut st = R605ayAudioState {
+                ac: R605AY_526660_AC[i],
+                a4: R605AY_526660_A4[i],
+                flag: 1,
+                b8: R605AY_526660_B8[i],
+                b0: R605AY_526660_B0[i],
+            };
+            let mut calls = Vec::new();
+            assert_eq!(r605ay_526660_reset(&mut st, &mut calls), 0);
+            assert_eq!(
+                calls.len() as u8,
+                R645_526660_FLAG1_CALL_COUNTS[i],
+                "dump {} patched",
+                i
+            );
+            let mut bits = [0u32; 4];
+            for (k, c) in calls.iter().enumerate() {
+                bits[k] = match c {
+                    R605ayAudioCall::Reset(x) | R605ayAudioCall::Release(x) => *x,
+                };
+            }
+            assert_eq!(bits, R645_526660_FLAG1_CALL_ARGS[i], "dump {}", i);
+            assert_eq!((st.ac, st.b8, st.flag), (0, 0, 0), "dump {}", i);
+            assert_eq!(st.a4, R605AY_526660_A4[i]);
+            assert_eq!(st.b0, R605AY_526660_B0[i]);
+        }
     }
 
     #[test]

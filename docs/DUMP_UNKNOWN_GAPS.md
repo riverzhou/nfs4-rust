@@ -1,5 +1,40 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round 663 更新（2026-12-25）**：复核余下 44 gap。发现 Round591/655 的
+> "pointer-index reader watch" 是假阴性：Hex-Rays 会把 `pose+0xFC` 写成
+> `(float*)pose[63]`、`+0x100` 写成 `[64]`、`+0x158/+0x15C` 写成 `[86]/[87]`，
+> 所以既有反编译里其实有 reader。本轮闭合 CameraPose 的 4 个 f32（16 B）
+> 与最大 Racer gap 的首个 f32 `lane_speed_smoothed` @0x828（4 B），全部 `inferred`：
+> - `target_position_delta_blend_factor` @0xFC：kind3-6 初值 0.25；`sub_43EE70:54` /
+>   `sub_43E7D0:44` 读 `pose[63]` 并经 `sub_43E270`（target0 非空时 ×0.27027026），
+>   作为 target_position_delta（0x20..0x2C）的逐 tick 平滑/混合权重。
+> - `orbit_offset_attenuation_gain` @0x100：kind3-6 初值 0.2；`sub_43EE70:58` /
+>   `sub_43E7D0:48` 传给 `sub_43E310`，按 target0+0x430 夹到 [-3,3] 后的
+>   `factor = 1 - ((3-x)/6)*gain` 缩放 orbit_offset_local（x/z 一次方、y 平方）。
+> - `lens_distance_bias` @0x158 / `lens_distance_gain` @0x15C：kind14/28 初值
+>   1.5 / 0.005；`sub_4408D0:25` 传给 `sub_440840`，lens(+0x54)=距离×gain+bias。
+> - Racer `lane_speed_smoothed` @0x828：`sub_40FE70:8-24` 以 caller 的步长 0.2
+>   （`sub_40FB90:19` / `sub_40FD90:18`）把 +0x808 `lane_speed_base` 的差值逐 tick
+>   逼近到 +0x828，`sub_40D080:9` 在 +0x834 timed gate 到期时清零，`sub_419530:27`
+>   初始化清零；inputlive 的 2.0 目标上 +0x828=1.2/-0.2/…，inputlive2=1.6/1.0/…
+>   证明是 ramp 值，pairfinal 的 racers1..7 已到目标值。
+>
+> 计数：CameraPose fields 61→**65**，covered 372→**388**/400（93.00%→**97.00%**），
+> unknown 28→**12**，gaps 4→**3**；Racer fields 245→**246**，covered 1360→**1364**，
+> unknown 1412→**1408**，gaps 33 不变；全 layout covered 2049→**2069**、unknown
+> 1459→**1439**、gaps 44→**43**；实例级 unknown 11528→11464→**11416**。
+> 余 43 gap（Racer 33 + CameraPose 3 + RacerInfo 2 + AgentBlock 2 + FogRegion 3）
+> 在 ledger 中仍全部标 `needs_new_capture=true`；但复核建议 172 B 的
+> Racer 0x46C..0x518 先做 handling-spec 静态字段级映射，不一定先采集；
+> 其余 1267 B（88.0%）需要 active sample/watchpoint。最大 Racer gap 闭合 0x828
+> 后余 0x82C..0xA18（492 B），其中
+> 0x83C count + 8×24 B event-record array（writer `sub_448540`、reader
+> `sub_427810`/`sub_428C40`）和 0x9D0..0xA00 的 4×f32x3 wheel-point 拷贝
+> （writer `sub_44AEA0`）是下一轮静态闭合线索。余 3 个 CameraPose gap：0x10（4 B）无 reader；
+> 0xDC（4 B）构造器也不写；0x160（4 B）kind10 只写常量 0x3E0B4396，无 reader。
+> 详见 `build/recon/round663/s1_audit_REPORT.md`、
+> `build/recon/round663/s1_gap_ledger_after_round663.json`。
+
 > **Round 655 更新（2026-12-25）**：唯一 `needs_new_capture=false` 的
 > `Racer:0x1E0..0x1E8` 已闭合 —— 这 8 B 不是新的语义字段，而是 NUL 结尾的
 > `car_model_code` ASCII 缓冲区的尾部容量。`sub_444420` 在 44449d 以

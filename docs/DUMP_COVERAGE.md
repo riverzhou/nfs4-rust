@@ -2031,3 +2031,64 @@ Round 655 把 Round591 留下的唯一 `needs_new_capture=false` gap
   build/recon/round655/s1_gap_unknown_gaps_quant.json`；逐 dump 数值验证
   `build/recon/round655/s1_gap_verify.py` → `s1_gap_evidence.json`；完整报告
   `build/recon/round655/s1_gap_REPORT.md`。
+
+## 阶段 1：CameraPose 4 个 f32 常量 + Racer lane_speed_smoothed 闭合（Round 663）
+
+Round 663 复核余下 44 gap（Round655 后）。既有反编译把 `pose+0xFC`、`+0x100`、
+`+0x158`、`+0x15C` 分别写成 `(float*)pose[63]`、`[64]`、`[86]`、`[87]` 的数组
+索引形式，所以 "pointer-index reader watch" 是假阴性：reader 已在
+`sub_43EE70` / `sub_43E7D0` / `sub_4408D0` 里。本轮只用既有 dump + 反汇编/Hex-Rays
+闭合 CameraPose 的 4 个 f32（16 B），全部 `confidence: inferred`，没有新采集：
+
+- `target_position_delta_blend_factor` @0xFC：`sub_43CBA0:128-129` 等为 kind3-6
+  写 0.25f，`sub_43C870:43-44` 为 kind29 写同一对；`sub_43EE70:54`（kind3/5）与
+  `sub_43E7D0:44`（kind4/6）用 `sub_43E270`（target0 非空时 ×0.27027026）把它
+  作为 `target_position_delta`（0x20..0x2C）相对新计算 delta 的逐 tick 平滑权重。
+- `orbit_offset_attenuation_gain` @0x100：kind3-6 初值 0.2f；`sub_43EE70:58` 与
+  `sub_43E7D0:48` 传给 `sub_43E310`。反汇编 43e310 把它当 float：x=clamp(
+  target0+0x430,-3,3)，factor=1-((3-x)/6)*gain，再把 orbit_offset_local（0xEC..0xF4）
+  的 x/z 乘 factor、y 乘 factor²。
+- `lens_distance_bias` @0x158 / `lens_distance_gain` @0x15C：kind14/28 初值
+  1.5f / 0.005f；`sub_4408D0:25` 传给 `sub_440840`，后者写 pose+0x54 lens =
+  `sub_4E9830`（→`sub_547600` sqrt(x²+y²+z²) 向量长度）×gain+bias。
+- Racer `lane_speed_smoothed` @0x828：`sub_40FE70:8-24` 把 +0x808 `lane_speed_base`
+  的差值按 caller 的步长 0.2（`sub_40FB90:19`、`sub_40FD90:18`）逐 tick 逼近到
+  +0x828（加减后在 +0x808 处夹取）；`sub_40D080:9` 在 +0x834 timed gate 到期时
+  清零 +0x828，`sub_419530:27` 初始化清零；`sub_4448D0:200-202` 清零 +0x83C/+0x838。
+  inputlive racers1..7 的 +0x808=2.0 而 +0x828=1.2,-0.2,-0.8,-0.6,0.4,-0.45，
+  inputlive2=1.6,1.0,2.0,0.6,0.0,-1.25；pairfinal racers1..7 的 +0x828==+0x808。
+  故为逐 tick ramp/smoothed 的 lane_speed_base，inferred。
+
+计数（`quantify_unknown_gaps.py` 复算）：CameraPose fields 61→**65**，
+covered 372→**388**/400（93.00%→**97.00%**），unknown 28→**12**，gaps 4→**3**
+（余 0x10..0x14、0xDC..0xE0、0x160..0x164）；Racer fields 245→**246**，
+covered 1360→**1364**/2772（49.06%→**49.21%**），unknown 1412→**1408**，
+gaps 33（最大 gap 0x828..0xA18 → 0x82C..0xA18，492 B）；全 layout covered
+2049→**2069**、unknown 1459→**1439**、gaps 44→**43**、fields 377→**382**；
+实例级 unknown 11528→11464→**11416**。余 43 gap 在 ledger 中仍标
+`needs_new_capture=true`（Racer33、CameraPose3、RacerInfo2、AgentBlock2、
+FogRegion3）；但复核建议其中 172 B 的 Racer 0x46C..0x518 先做 handling-spec
+静态字段级映射，不一定先采集，其余 1267 B（88.0%）需要 active sample/watchpoint。
+最大 gap 的 0x83C count
++ 8×24 B event-record array（writer `sub_448540`、reader `sub_427810`/
+`sub_428C40`）以及 0x9D0..0xA00 的 4×f32x3 wheel-point 拷贝（writer
+`sub_44AEA0`）是下一轮字段级静态闭合的候选，本轮未命名。
+
+数值：5 份完整 dump（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2）的
+活动 CameraPose 都是 kind2，4 个新字段在 dump 中全为 0.0（构造器只对 kind3-6 / 14/28
+写非零，故这里只能 code-evidence；与 Round591 glow 字段同等级）。Racer 0x828
+在 5 份 dump 中有非零且随 tick 逼近 +0x808 的值（见上）。
+golden `pairfinal_state.json` / `gstate_frame1435_state.json` 各新增 CameraPose 的
+4 个键（0.0）与 8 个 racer 的 `lane_speed_smoothed`
+（pairfinal 为 0,-2×6,-2.25；gstate 为 0×8），JSON 只做插入、其它字节不变；
+Rust 提取测试留给 lead。`0xDC` 旧台账的
+"constructor writes 0/1/2" 不确切：构造器写的是 0xD8/0xE0/0xE4，不写 0xDC；
+0x160 仅 kind10 构造器写 0x3E0B4396，无 reader。
+
+复算/证据：`python tools/memory_recon/quantify_unknown_gaps.py --json
+build/recon/round663/s1_unknown_gaps_quant.json`（sha `52d823d1…`）→
+`s1_camera_pose_close_verify.py`（27/27 true）→ `s1_camera_pose_close_evidence.json`、
+`s1_lane_speed_smoothed_verify.py`（8/8 true）→
+`s1_lane_speed_smoothed_evidence.json`；
+新 Python 回归 `tools/memory_recon/test_camera_pose_round663_fields.py`（4 tests OK）；完整报告
+`build/recon/round663/s1_audit_REPORT.md`。

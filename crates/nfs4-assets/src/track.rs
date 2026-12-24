@@ -65,6 +65,12 @@ pub struct TrackVertex {
     /// Distant backdrop geometry (the HZ horizon sheets): drawn without scene
     /// lighting so it blends into the sky the way the references show.
     pub unlit: bool,
+    /// Round 660: include this vertex in `smooth_terrain_normals`' per-position
+    /// normal/colour averaging.  True for terrain; STRF's degenerate quads get
+    /// `face_normal`'s [0,1,0] fallback and would otherwise be averaged with
+    /// their coincident neighbours, while the retail vertex stream keeps the
+    /// baked shading (126/126 STRF journal vertices equal the raw shading).
+    pub smooth_shading: bool,
     pub billboard: Option<BillboardVertex>,
 }
 
@@ -1143,6 +1149,7 @@ fn emit_trf_object_billboard(
             color: obj.shading[3 - j],
             decal: false,
             unlit: false,
+            smooth_shading: true,
             billboard: Some(BillboardVertex {
                 center,
                 half_w,
@@ -1258,6 +1265,7 @@ fn emit_lmp_object_billboard(
                 color: obj.shading.get(j).copied().unwrap_or(0xFFFF_FFFF),
                 decal: false,
                 unlit: false,
+                smooth_shading: true,
                 billboard: Some(BillboardVertex {
                     center,
                     half_w,
@@ -1356,6 +1364,23 @@ fn is_foliage(name: &str) -> bool {
     ]
     .iter()
     .any(|p| name.starts_with(p))
+}
+
+/// Round 660: the sign/banner card table in `emit_polygon` applies to
+/// STR1/STR2/STR3 (not STRF).
+/// HILLS STRF (FSH136, raw FRD texture 132) is not a banner: its polygons use
+/// the ordinary `frd_static_local_uv` table (texflags 0 -> table 0x00).
+fn is_sign_card_texture(name: &str) -> bool {
+    name.starts_with("STR") && !name.eq_ignore_ascii_case("STRF")
+}
+
+/// Round 660 rollback switch: `NFS4_STRF_FIX=0` restores the old sign-card UV
+/// table and position shade smoothing for STRF (the pre-Round-660 numbers).
+fn strf_fix_enabled() -> bool {
+    match std::env::var("NFS4_STRF_FIX") {
+        Ok(v) => !(v == "0" || v.eq_ignore_ascii_case("false")),
+        Err(_) => true,
+    }
 }
 
 /// Per-tree UVs for long vegetation strips: repeat the tree card every ~5 m
@@ -1479,6 +1504,7 @@ fn emit_polygon(
         .get(content_index as usize)
         .map(String::as_str)
         .unwrap_or("");
+    let strf_fix = strf_fix_enabled();
     // Debug: force one ZR texture on every road surface (e.g. ZR21) to study
     // marking tiles; env-only so it cannot leak into shipped YAML config.
     let road_override: Option<u32> = std::env::var("NFS4_ROAD_TEXTURE").ok().and_then(|want| {
@@ -1566,6 +1592,7 @@ fn emit_polygon(
                         color,
                         decal: false,
                         unlit: true,
+                        smooth_shading: true,
                         billboard: Some(BillboardVertex {
                             center,
                             half_w: half_w.max(0.2),
@@ -1667,9 +1694,14 @@ fn emit_polygon(
             ];
             color = Some(palette[(src_tag as usize) % palette.len()]);
         }
-        let uv = if tex_name.starts_with("STR") {
+        let uv = if is_sign_card_texture(tex_name) || (tex_name == "STRF" && !strf_fix) {
             // Signs/banners: the texture is one picture per quad, not a tiled
             // material (tiling turned sign boards into patterned walls).
+            // Round 660: STRF is NOT a banner.  HILLS raw132 -> FSH136 STRF
+            // polygons have texflags 0 and retail uses the ordinary
+            // `frd_static_local_uv` table (0x00) with the same repeated-index
+            // welding: 126/126 journal STRF vertices match, while the sign
+            // table below is wrong for every one of them.
             match n {
                 0 => [0.0, 1.0],
                 1 => [1.0, 1.0],
@@ -1789,6 +1821,7 @@ fn emit_polygon(
             color: color.unwrap_or(0xFFFF_FFFF),
             decal: tex_name.starts_with("ZR") && !tex_name.eq_ignore_ascii_case("ZR01"),
             unlit: tex_name.starts_with("HZ"),
+            smooth_shading: tex_name != "STRF" || !strf_fix,
             billboard: billboard.map(|(center, half_w, half_h)| BillboardVertex {
                 center,
                 half_w,
@@ -1865,7 +1898,7 @@ fn smooth_terrain_normals(mesh: &mut TrackMesh) {
         )
     };
     for v in &mesh.vertices {
-        if v.normal[1] < 0.55 {
+        if v.normal[1] < 0.55 || !v.smooth_shading {
             continue;
         }
         let s = sums.entry(key_of(v.position)).or_insert([0.0; 3]);
@@ -1878,7 +1911,7 @@ fn smooth_terrain_normals(mesh: &mut TrackMesh) {
     {
         let mut groups: HashMap<(i32, i32, i32), Vec<usize>> = HashMap::new();
         for (i, v) in mesh.vertices.iter().enumerate() {
-            if v.normal[1] < 0.55 {
+            if v.normal[1] < 0.55 || !v.smooth_shading {
                 continue;
             }
             groups.entry(key_of(v.position)).or_default().push(i);
@@ -1921,7 +1954,7 @@ fn smooth_terrain_normals(mesh: &mut TrackMesh) {
         }
     }
     for v in &mut mesh.vertices {
-        if v.normal[1] < 0.55 {
+        if v.normal[1] < 0.55 || !v.smooth_shading {
             continue;
         }
         let key = key_of(v.position);
@@ -2056,6 +2089,51 @@ mod static_uv_tests {
         assert_eq!(frd_static_local_uv(48, 2), Some([1.0, 0.0])); // SHDJ 0x30
                                                                   // Not-observed bit patterns keep the old path.
         assert_eq!(frd_static_local_uv(24, 0), None);
+    }
+
+    #[test]
+    fn strf_is_not_a_sign_card_and_uses_the_texflags_table() {
+        use super::is_sign_card_texture;
+        assert!(is_sign_card_texture("STR1"));
+        assert!(is_sign_card_texture("STR2"));
+        assert!(is_sign_card_texture("STR3"));
+        assert!(!is_sign_card_texture("STRF"));
+        // HILLS STRF texflags 0 -> the generic table; with the repeated-index
+        // rule the retail UVs are (1,0) (0,0) (0,1) (1,1) for n=0..3.
+        assert_eq!(frd_static_local_uv(0, 0), Some([1.0, 0.0]));
+        assert_eq!(frd_static_local_uv(0, 1), Some([0.0, 0.0]));
+        assert_eq!(frd_static_local_uv(0, 2), Some([0.0, 1.0]));
+        assert_eq!(frd_static_local_uv(0, 3), Some([1.0, 1.0]));
+    }
+
+    #[test]
+    fn strf_vertices_are_excluded_from_position_shade_smoothing() {
+        use super::{smooth_terrain_normals, TrackMesh, TrackVertex};
+        let mk = |color: u32, smooth_shading: bool| TrackVertex {
+            position: [0.0, 0.0, 0.0],
+            normal: [0.0, 1.0, 0.0],
+            uv: [0.0, 0.0],
+            color,
+            decal: false,
+            unlit: false,
+            smooth_shading,
+            billboard: None,
+        };
+        // One STRF-like (unsmoothed) vertex next to two terrain vertices at the
+        // same quantised position: the STRF colour must stay the baked
+        // 0xff4b508c, while the two terrain colours average to 0xff464b87.
+        let mut mesh = TrackMesh {
+            vertices: vec![
+                mk(0xff4b508c, false),
+                mk(0xff4b508c, true),
+                mk(0xff414683, true),
+            ],
+            ..Default::default()
+        };
+        smooth_terrain_normals(&mut mesh);
+        assert_eq!(mesh.vertices[0].color, 0xff4b508c);
+        assert_eq!(mesh.vertices[1].color, 0xff464b87);
+        assert_eq!(mesh.vertices[2].color, 0xff464b87);
     }
 }
 

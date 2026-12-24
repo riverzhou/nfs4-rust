@@ -126,16 +126,19 @@ pub fn project_retail_points(points: &[[f32; 3]], c: &ProjectionConstants) -> Ve
     points.iter().map(|p| project_retail_point(*p, c)).collect()
 }
 
-/// Fitted depth law from 22,356 pairfinal journal scene vertices:
-/// `z ≈ 1 - 0.8 * rhw`, max absolute residual 5.96e-8. This is the retail
-/// clip-depth mapping for view-space depth w = 1/rhw (near≈0.8 with an
-/// effectively infinite far plane), unlike the engine's Vulkan default
-/// near=0.1/far=8000 mapping. Use it when comparing journal z with engine w;
-/// do not compare raw engine z under a different near plane directly.
+/// Retail main-view depth remap recovered from `sub_456C00` and `sub_511120`:
+/// `z = flt_5B0830 * (1 - rhw) + flt_5B0834`. With the mirror view active,
+/// `sub_511120(view 0)` installs `0.8f` / `0.2f`; the original multiplies
+/// `(1 - rhw)` by 0.8 and then adds 0.2 in f32 order. This matches the
+/// 22,356 pairfinal journal scene vertices bit-for-bit (the algebraically
+/// equivalent `1 - 0.8*rhw` matches only 17,821 of them, max 2 ULP). View-space
+/// depth is w = 1/rhw (near=0.8 with an effectively infinite far plane),
+/// unlike the engine's Vulkan default near=0.1/far=8000 mapping.
 pub const RETAIL_DEPTH_RHW_SLOPE: f32 = 0.8;
+pub const RETAIL_DEPTH_RHW_BIAS: f32 = 0.2;
 
 pub fn retail_depth_from_rhw(rhw: f32) -> f32 {
-    (1.0 - f64::from(RETAIL_DEPTH_RHW_SLOPE) * f64::from(rhw)) as f32
+    RETAIL_DEPTH_RHW_SLOPE * (1.0 - rhw) + RETAIL_DEPTH_RHW_BIAS
 }
 
 #[cfg(test)]
@@ -212,9 +215,17 @@ mod tests {
             (0.6391093134880066, 0.4887125492095947),
             (0.16791915893554688, 0.8656646609306335),
         ];
+        // Exact f32 bits from pairfinal journal draws 1177/1192; the
+        // decompiled order 0.8f*(1-rhw)+0.2f must reproduce each z bit.
         for (rhw, z) in samples {
-            assert!((retail_depth_from_rhw(rhw) - z).abs() < 1e-7);
+            assert_eq!(retail_depth_from_rhw(rhw).to_bits(), z.to_bits());
         }
+        // Pin the order against the algebraically equal one-step form.
+        let rhw = f32::from_bits(0x3F20_0282);
+        let two_step = 0.8f32 * (1.0f32 - rhw) + 0.2f32;
+        let one_step = 1.0f32 - 0.8f32 * rhw;
+        assert_ne!(two_step.to_bits(), one_step.to_bits());
+        assert_eq!(two_step.to_bits(), 0x3EFF_FBFE);
         assert_eq!(retail_depth_from_rhw(0.0), 1.0);
         assert!(retail_depth_from_rhw(0.625) < retail_depth_from_rhw(0.175));
     }

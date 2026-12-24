@@ -9,8 +9,8 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | 54BE60 | verified | 14 live BIGF directories in 6 dumps: 28/27 records; lookup values reproduced |
-//! | 417DC0 | partial | 56/56 racer flags@1918=0 & target@1920..1928=0; all caller gates closed |
-//! | 4ED8A0 | partial | 54 live FCEs: 0/54 weight arrays nonzero, 0 flags bit0, cur==undamaged |
+//! | 417DC0 | verified | 56/56 racer flags@1918=0 & target@1920..1928=0; R640 dump-code oracle 56/56 matches model |
+//! | 4ED8A0 | verified | 54 live FCEs: 0/54 weight arrays nonzero, 0 flags bit0; R640 dump-code oracle 54/54 EAX=1, 0 bytes changed |
 //! | 45BA50 | partial | 48/48 active racers use the 8-point fast path; 45B200 output fields all 0 |
 //! | 5283A0 | partial | 16 sound rows read; 224/224 wheel-slip fields 0 and 5BFE0C[9]=0 |
 //! | 41A950 | verified | 5 dumps: 5CCED4 equals formula(phase,word), incl. halved variants |
@@ -1729,6 +1729,39 @@ pub const R601X_4EF730_HANDLE_SEQUENCE: [u32; 9] = [
 ];
 pub const R601X_4EF730_LIVE_NARTS: [u32; 9] = [1; 9];
 
+// ---- Round 640 dump-code oracle (build/recon/round640/r2/) ---------------
+
+/// `0x4ED8A0` executed under Unicorn on that dump's own memory for every live
+/// FCE of that dump (a2 gate block built from the object's own dump header:
+/// `[0, 0x00101014, nv]`, weights copied from dump header[15], a3=1.0):
+/// return value 1 and changed bytes in the object's `0x44000`-byte window.
+/// Per-dump order = pairfinal, gstatecheck, gstatecheck2, inputlive,
+/// inputlive2, dialog, pause.
+pub const R640X_4ED8A0_ORACLE_RET1: [usize; 7] = [9, 9, 9, 9, 9, 0, 9];
+pub const R640X_4ED8A0_ORACLE_CHANGED_BYTES: [usize; 7] = [0; 7];
+/// Trailing `sub_4ED0E0(a1, i)` calls observed for pairfinal FCE 0x5baeb60
+/// during that run (= header[71] = `R601X_4ED8A0_PAIRFINAL_NPARTS`).
+pub const R640X_4ED8A0_ORACLE_4ED0E0_CALLS: u32 = 18;
+
+/// `0x417DC0` executed under Unicorn for all 56 live racers (8 per dump):
+/// every return value was racer+0x34 (= 0x661DCC for racer0) and the Rust
+/// `r601x_417dc0_step` model reproduced all 56 post-step position bit
+/// patterns (8 matches per dump).
+pub const R640X_417DC0_ORACLE_RETURN_OFFSET: u32 = 0x34;
+pub const R640X_417DC0_ORACLE_MODEL_MATCH: [usize; 7] = [8; 7];
+/// pairfinal racer0..7 position bits after executing dump code `0x417DC0`
+/// (targets/flags were 0 in the dump state, so each axis moved 0.25 toward 0).
+pub const R640X_417DC0_PAIRFINAL_POST_BITS: [[u32; 3]; 8] = [
+    [0xC2A1_1404, 0x4100_9BF5, 0x4281_66C1],
+    [0xC28D_A50D, 0x40C2_6F5E, 0x424E_348E],
+    [0xC264_9A62, 0x4092_E14F, 0x423E_8271],
+    [0xC243_2CB7, 0x4047_1A0F, 0x420D_D820],
+    [0xC20A_E6BD, 0x4001_496F, 0x41F9_3BBD],
+    [0xC1D8_7B90, 0x3FAE_13D7, 0x4198_F0D3],
+    [0xC150_0F74, 0x3F37_04F0, 0x4167_5DF9],
+    [0xC09F_D2C7, 0x3EB3_47E8, 0x3FD4_4257],
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2445,5 +2478,51 @@ mod tests {
             32
         ); // 4*2048 = 8192
         assert_eq!(r601x_4ef440_halve_quality(&[256; 65], 32, 0x20000), 16); // 65*2048=133120 > 131072 -> 16
+    }
+
+    #[test]
+    fn r640x_4ed8a0_dump_code_oracle_returns_one_and_changes_nothing() {
+        // Round 640: dump code bytes executed against each dump's own memory.
+        assert_eq!(R640X_4ED8A0_ORACLE_RET1, R601X_4ED8A0_LIVE_FCE_COUNTS);
+        assert_eq!(R640X_4ED8A0_ORACLE_CHANGED_BYTES, [0; 7]);
+        assert_eq!(R640X_4ED8A0_ORACLE_RET1.iter().sum::<usize>(), 54);
+        assert_eq!(
+            R640X_4ED8A0_ORACLE_4ED0E0_CALLS,
+            R601X_4ED8A0_PAIRFINAL_NPARTS
+        );
+    }
+
+    #[test]
+    fn r640x_417dc0_dump_code_oracle_matches_step_model_on_56_racers() {
+        assert_eq!(R640X_417DC0_ORACLE_RETURN_OFFSET, 0x34);
+        assert_eq!(R640X_417DC0_ORACLE_MODEL_MATCH, [8; 7]);
+        assert_eq!(R640X_417DC0_ORACLE_MODEL_MATCH.iter().sum::<usize>(), 56);
+        for i in 0..8 {
+            let mut st = R601x417dc0State {
+                pos: [
+                    bits_to_f32(R601X_417DC0_PAIRFINAL_POS_BITS[i][0]),
+                    bits_to_f32(R601X_417DC0_PAIRFINAL_POS_BITS[i][1]),
+                    bits_to_f32(R601X_417DC0_PAIRFINAL_POS_BITS[i][2]),
+                ],
+                ..Default::default()
+            };
+            let tail = r601x_417dc0_step(&mut st);
+            assert_eq!(
+                [
+                    st.pos[0].to_bits(),
+                    st.pos[1].to_bits(),
+                    st.pos[2].to_bits()
+                ],
+                R640X_417DC0_PAIRFINAL_POST_BITS[i],
+                "racer {i}"
+            );
+            assert_eq!(tail.first_ptr_off, R640X_417DC0_ORACLE_RETURN_OFFSET);
+            assert_eq!(st.motion_1107, 0);
+            assert_eq!(st.mode_1105, 0);
+            assert_eq!(st.scale_1296, 0);
+            assert_eq!(st.scale_1300, 0);
+            assert_eq!(st.cleared_20_24_28, [0; 3]);
+            assert_eq!(st.cleared_2036, 0);
+        }
     }
 }

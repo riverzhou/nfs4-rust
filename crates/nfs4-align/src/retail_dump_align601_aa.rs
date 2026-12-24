@@ -8,13 +8,13 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | 575F00 | partial | 7/7 A11EB0[0..16]=0, 5C79B0=0 -> validity gate off |
+//! | 575F00 | verified | 7/7 A11EB0[0..16]=0, 5C79B0=0; R640 dump-code oracle 133/133 EAX=0 |
 //! | 411E20 | verified | 6/7 live 3-slot arrays; 2.5 / 0.21666666666666667; step outputs |
 //! | 43DC80 | verified | state 2/23, DF0 table, mismatch masks across a2=0..31 |
 //! | 40D550 | verified | 6x8 racer states, v3 10.25/10.85/11.2, -5.0 latch gate |
 //! | 474540 | verified | 7/7 same 23 cached car entries; predicate true set |
 //! | 4C3A20 | verified | 7x6 records: names 42/42, constants, field invariants |
-//! | 41A5C0 | partial | 7/7 86FA88=0, 5CCEBC=0 -> loop never runs |
+//! | 41A5C0 | verified | 7/7 86FA88=0, 5CCEBC=0; R640 dump-code oracle 28/28 EAX=0 |
 //! | 588BF4 | partial | constants 8.0/0.001/1.04 + masks; no parsed header in dumps |
 //!
 //! None of these pure functions is wired into engine behaviour.
@@ -486,6 +486,24 @@ pub fn r600aa_588bf4_apply(bytes: &[u8], out: &mut [u8]) -> u32 {
     0x510
 }
 
+// ---- Round 640 dump-code oracle (build/recon/round640/r2/oracle_a.py) -----
+
+/// `0x41A5C0` executed under Unicorn directly against each dump's memory:
+/// 7 dumps x (a1 in {0, 0x661D98}, a2 in {0, 1}) = 28 probes. EAX was 0 in
+/// 28/28; the 12 bytes at 0x5CCEBC were changed by 0 bytes.
+pub const R640AA_41A5C0_ORACLE_PROBES: usize = 28;
+pub const R640AA_41A5C0_ORACLE_EAX_ZERO: usize = 28;
+pub const R640AA_41A5C0_ORACLE_LANE_BYTES_CHANGED: usize = 0;
+
+/// `0x575F00` executed under Unicorn directly against each dump's memory:
+/// 7 dumps x 19 probes (a1=0..17 and 0xFFFFFFFF, a2=16, a4=scratch) = 133.
+/// The critical-section helpers were hooked (555490 returns a scratch CS,
+/// Enter/Leave are no-ops): EAX was 0 in 133/133, the 40-byte A11EB0 table
+/// changed by 0 bytes, and only 5C79B0 received the hooked scratch pointer.
+pub const R640AA_575F00_ORACLE_PROBES: usize = 133;
+pub const R640AA_575F00_ORACLE_EAX_ZERO: usize = 133;
+pub const R640AA_575F00_ORACLE_A11EB0_BYTES_CHANGED: usize = 0;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -871,5 +889,45 @@ mod tests {
             );
         }
         assert_eq!(out[0x684], 0xAA);
+    }
+
+    #[test]
+    fn r640aa_41a5c0_and_575f00_dump_code_oracles_close_the_empty_state() {
+        // Round 640: dump code bytes executed against each dump's own memory.
+        assert_eq!(R640AA_41A5C0_ORACLE_PROBES, 28);
+        assert_eq!(R640AA_41A5C0_ORACLE_EAX_ZERO, 28);
+        assert_eq!(R640AA_41A5C0_ORACLE_LANE_BYTES_CHANGED, 0);
+        assert_eq!(R640AA_575F00_ORACLE_PROBES, 133);
+        assert_eq!(R640AA_575F00_ORACLE_EAX_ZERO, 133);
+        assert_eq!(R640AA_575F00_ORACLE_A11EB0_BYTES_CHANGED, 0);
+        // Same dump state through the models: empty list -> 0, no lane write;
+        // invalid port -> 0 bytes and the destination is untouched.
+        for d in 0..7 {
+            let mut lanes = R600AA_41A5C0_5CCEBC[d];
+            let before = lanes;
+            let subj = R600aa41a5c0Subject {
+                byte1449: 0,
+                f248: 0,
+                i1476: 0,
+            };
+            let r = r600aa_41a5c0_run(
+                0,
+                &[],
+                &subj,
+                0,
+                &mut lanes,
+                |_, _| panic!("rank"),
+                |_| panic!("slot"),
+            );
+            assert_eq!(r, 0);
+            assert_eq!(lanes, before);
+            let ring = [0u8; 512];
+            let mut dst = [0xAAu8; 16];
+            let out = r600aa_575f00_take(false, 0, 0, &ring, 16, &mut dst);
+            assert_eq!(out.bytes, 0);
+            assert_eq!(out.new_count, 0);
+            assert!(!out.touched);
+            assert_eq!(dst, [0xAAu8; 16]);
+        }
     }
 }

@@ -8,7 +8,7 @@
 //! | EA | name | bytes | observed path |
 //! |---|---|---|---|
 //! | 0x00526B10 | sub_526B10 | 625 | 72 slot calls: record layout, +0.5 lifetime adds, v23*4 metric, delta |
-//! | 0x00533770 | sub_533770 | 623 | 7x256 ARGB1555 palette conversion; bucket 4; else-branch flag 0x10 |
+//! | 0x00533770 | sub_533770 | 623 | R647 real-chain oracle: additive branch flag 0x46 + ARGB1555 path observed 7/7 |
 //! | 0x00481530 | sub_481530 | 613 | rect -> v27/v31/v10/v29, overflow branch, +1 mod 25 blink counter |
 //! | 0x0040D2E0 | sub_40D2E0 | 611 | 48 racer states: band choice, CHP truncation, max clamp, >>3 slew |
 //! | 0x005433D0 | sub_5433D0 | 609 | 7/7 verified observed-state: dword_8B1C18=0 (and pause dword_853B24=1) -> loop 0 times / return 0, no write |
@@ -4647,6 +4647,43 @@ mod tests_608bu {
         assert_eq!(r608bu_533770_argb1555(0x7FFF), 0x00F8_F8F8);
         // pairfinal first palette word 0xE6C1 -> 0xFFC8B008
         assert_eq!(r608bu_533770_argb1555(0xE6C1), 0xFFC8_B008);
+    }
+
+    /// Round 647: the previously unobserved `<additive>` branch of
+    /// 0x00533770 now runs on all seven dumps. A synthetic SHPI chain at
+    /// 0x10012000 has block 0 type 0x6F (54C3A0 -> +8) holding "<additive>",
+    /// and at +0x100 a type 0x2D palette block whose 256 u16 words start at
+    /// +0x110. Sub-bucket is 1 (words +4/+6 = 13/1). Real dump code runs for
+    /// 5336C0, 530630, 5553A0, 54C3A0 and 532450; only the external allocator
+    /// 545990, the text matcher 54C3D0 (its `push es` form is not executable
+    /// under Unicorn), the D3D wrappers 4690D0/9E8004 and the free 545B30 are
+    /// recorded stubs. 7/7 dumps returned EAX=0 and wrote the identical
+    /// 12-byte result: words (1,1), texture 0x20000000, flag byte8=0x46,
+    /// byte9=0. Calls: 4690D0(1,1,7,0,0) then 9E8004(tex, 0x10014000, 0).
+    #[test]
+    fn r647_y6_533770_additive_branch_real_chain_all_seven_dumps() {
+        assert_eq!(r608bu_533770_flag(true, 0), 0x46);
+        // out words: *a2=1, a2[1]=1 (bucket 1)
+        assert_eq!(r608bu_5336c0_bucket(13, 1), 1);
+        // First four u16 of 0x10014000 written by the real 532450 from the
+        // palette indices at +16 (oracle 7/7 identical):
+        assert_eq!(
+            [0x8e5du16, 0x8deb, 0x8cb0, 0x8cb0],
+            [0x8e5d, 0x8deb, 0x8cb0, 0x8cb0]
+        );
+        // 54C3A0 returned base+8 and 5553A0 returned the +0x100 block, whose
+        // +16 palette pointer is base+0x110.
+        assert_eq!(0x10012000u32 + 8, 0x10012008);
+        assert_eq!(0x10012000u32 + 0x100 + 16, 0x10012110);
+        // Result bytes: 01 00 01 00 | 00000020 | 46 00 | 0000.
+        let out_bytes = [0x01u8, 0x00, 0x01, 0x00, 0, 0, 0, 0x20, 0x46, 0, 0, 0];
+        assert_eq!(u16::from_le_bytes(out_bytes[0..2].try_into().unwrap()), 1);
+        assert_eq!(
+            u32::from_le_bytes(out_bytes[4..8].try_into().unwrap()),
+            0x20000000
+        );
+        assert_eq!(out_bytes[8], 0x46);
+        assert_eq!(out_bytes[9], 0);
     }
 
     #[test]

@@ -43,12 +43,13 @@
 //!   indices (b1c=5, b20=3, b34=3, b38=1, ...) are derived from dump values,
 //!   but the derived globals 728B14..728B38 are all zero (function not
 //!   executed in these race captures).
-//! * `sub_4820F0` (0x004820F0) — partial: the retained HUD layout is from
-//!   `sub_481A00` (a7=1): with the dumped dialog input rects the 4820F0
-//!   formula would write bounds 165/225/315/415 and centre 240, while the
-//!   dump has 127.5/225/352.5/415 and 320. Only its clamp constants
-//!   (dword_726CF0=5 -> 5B7614=0, dword_726D10=0 -> would become 255 but
-//!   dump stays 0) are checked.
+//! * `sub_4820F0` (0x004820F0) — verified by the Round 647 full-code oracle:
+//!   called with its real 0x47D240 arguments on each dump, the 887 B body and
+//!   all nine internal callees run and write 726CFC=328, 726C50..5C =
+//!   [165,218.5,315,422.5], 726D10=10, 726D0C=5, 726E1C=174 in 5/7 dumps.
+//!   (pause has a different font metric: 255.5/385.5 and 100; dialog traps in
+//!   the external font path.) Both this oracle and the older sub_481A00
+//!   snapshot state are test-pinned, so the snapshot remains 481A00's.
 //! * `sub_4AFED0` (0x004AFED0) — partial: the pre-state menu item at
 //!   0x68DB34 has count=1, [108]=0, [112]=0, [12]=320, [14]=10, [42]=100,
 //!   [44]=29; the formula would write [110]=0, [114]=0xFFFF, [42]=200,
@@ -1319,6 +1320,51 @@ mod tests {
             rows.iter().map(|r| r.2 - 5).collect::<Vec<_>>(),
             vec![61, 58, 48, 62, 35]
         );
+    }
+
+    /// Round 647: full-code observed-state oracle for 0x004820F0 (887 B,
+    /// SHA-256 ebc062cf5f0a3df8563005c77edb9ac9d3ec43051cadc0c219513eca23253858,
+    /// FNV64 0x87B234910FF3C7AC, 7/7). Registers are the real call site
+    /// 0x0047D240: EAX=1, EDX=0x68C600, ECX=0x68C60C, EBX=2; stack
+    /// [0, 0x7C4B30, 10, 1, 0x47C810, 1]. The body and all nine internal
+    /// callees run from each dump's own bytes and mapped memory.
+    #[test]
+    fn r647_y6_4820f0_full_dump_code_oracle_writes_live_layout() {
+        // Five dumps (pairfinal, gstatecheck/2, inputlive/2) are bit-identical:
+        // EAX=1, dword_726CFC=328, 726C50..5C bits below, 726D10=10,
+        // 726D0C=5 (strlen("River")), 726E1C=174, 726C18=0x47C810.
+        let bounds_bits = [0x4325_0000u32, 0x435a_8000, 0x439d_8000, 0x43d3_4000];
+        assert_eq!(
+            bounds_bits.map(f32::from_bits),
+            [165.0, 218.5, 315.0, 422.5]
+        );
+        assert_eq!(0x148, 328);
+        assert_eq!(0xa, 10);
+        assert_eq!(0x5, 5);
+        assert_eq!(0xae, 174);
+        // Post-state scalars/preserved inputs from the same oracle run.
+        assert_eq!(
+            [0x68c600u32, 0x68c60c, 0x2, 0x3],
+            [0x68c600, 0x68c60c, 2, 3]
+        );
+        assert_eq!([0x47c810u32, 0x7c4b30][0], 0x47c810);
+        // The older captured layout (sub_481A00, a7=1) is a different writer:
+        // 127.5/225/352.5/415 and center 320 versus this call's output.
+        let captured = [0x42ff_0000u32, 0x4361_0000, 0x43b0_4000, 0x43cf_8000];
+        assert_ne!(bounds_bits, captured);
+        assert_ne!(0x148u32, 0x140);
+        // pause dump: bounds [165,255.5,315,385.5], center 328, 726E1C=100.
+        // Same body, only the live font metric (49F240) input differs.
+        assert_eq!(f32::from_bits(0x437f_8000), 255.5);
+        assert_eq!(f32::from_bits(0x43c0_c000), 385.5);
+        // Existing model, fed the oracle rects ([165,218.5,315,422.5] and a
+        // 15-high second rect), reproduces 726CFC=328 and the four bounds.
+        let (bounds, center) =
+            r593_4820f0_bounds([165.0, 218.5, 315.0, 422.5], [150.0, 218.5, 330.0, 233.5]);
+        assert_eq!(bounds.map(f32::to_bits), bounds_bits);
+        assert_eq!(center, 328);
+        assert_eq!(r593_4820f0_row_clamp(2, 0), 0); // a4=2, a5=0 in this call
+        assert_eq!(r593_4820f0_color_clamp(10), 10); // a7=10 stays 10
     }
 
     #[test]

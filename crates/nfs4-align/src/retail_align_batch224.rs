@@ -363,6 +363,43 @@ pub fn sub_430450_transform(v: [f32; 3], m: [f32; 9]) -> [f32; 3] {
     out
 }
 
+/// Round 647 dump scan for `sub_430450`: planar speed bits (`*(f32*)(racer +
+/// 0x19C)`) for the 8 racers of each dump (pairfinal, gstatecheck,
+/// gstatecheck2, inputlive, inputlive2, dialog, pause).  The function's entry
+/// gate is `planar_speed > 2.0` (`0x00430476 fcomp dbl_5927AC`, 2.0), so
+/// racers 1..7 of pairfinal / inputlive / inputlive2 pass the gate while the
+/// other four dumps are all zero (dialog has no racers at all).
+pub const R647_430450_PLANAR_SPEED_BITS: [[u32; 8]; 7] = [
+    [
+        0x3E2091F7, 0x40B58E53, 0x4096C122, 0x409D75C8, 0x40ADEEC2, 0x4084C857, 0x408C2E95,
+        0x40692A51,
+    ],
+    [0; 8],
+    [0; 8],
+    [
+        0x3E1D15E7, 0x41B03AC5, 0x41A043F6, 0x4197056B, 0x41999695, 0x41881398, 0x418E7FBD,
+        0x418E2557,
+    ],
+    [
+        0x3E1D154D, 0x41B11131, 0x4193A7DA, 0x41997211, 0x419D32A9, 0x41944226, 0x41AA6DE3,
+        0x418DF0EA,
+    ],
+    [0; 8],
+    [0; 8],
+];
+/// Round 647: caller gate `dword_661A7C` in all seven dumps is zero, so
+/// `sub_4496D0` never reaches the `sub_430450(a1)` call.
+pub const R647_430450_CALL_GATE: [u32; 7] = [0; 7];
+/// Round 647: the `4 x 132` dword work-block table at `0x5CBD4C` has zero
+/// non-zero dwords in each of the seven dumps.
+pub const R647_430450_BLOCK_NONZERO: [u32; 7] = [0; 7];
+/// Round 647 Unicorn on dump code + dump memory (`LEmu.call(0x430450, EAX =
+/// racer)`): with `planar_speed > 2.0` the four-slot loop runs over the
+/// all-zero block table and the `__int16` AX return is 3; with
+/// `planar_speed <= 2.0` the return is the `fnstsw` status word 0x0100.
+pub const R647_430450_ORACLE_AX_LOOP: u16 = 3;
+pub const R647_430450_ORACLE_AX_CLOSED: u16 = 0x0100;
+
 /// `sub_432FE0` (`0x00432FE0`): `v110 = max((int)v93[33], 931135616)` where
 /// 931135616 is the float bit pattern of 1/65536, then `1.0 / (float)v110`
 /// is used as the per-record scale.
@@ -1200,6 +1237,23 @@ mod tests {
             sub_430450_transform([1.0, 1.0, 1.0], mix),
             [12.0, 15.0, 18.0]
         );
+    }
+
+    #[test]
+    fn r647_430450_dump_planar_speed_gate_and_oracle_ax() {
+        let mut open = [0usize; 7];
+        for (di, row) in R647_430450_PLANAR_SPEED_BITS.iter().enumerate() {
+            for &bits in row {
+                if f32::from_bits(bits) > 2.0 {
+                    open[di] += 1;
+                }
+            }
+        }
+        assert_eq!(open, [7, 0, 0, 7, 7, 0, 0]);
+        assert_eq!(R647_430450_CALL_GATE, [0; 7]);
+        assert_eq!(R647_430450_BLOCK_NONZERO, [0; 7]);
+        assert_eq!(R647_430450_ORACLE_AX_LOOP, 3);
+        assert_eq!(R647_430450_ORACLE_AX_CLOSED, 0x0100);
     }
 
     #[test]

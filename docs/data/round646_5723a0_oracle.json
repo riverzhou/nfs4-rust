@@ -1,0 +1,189 @@
+{
+ "oracle": "Round646 x5: full-code Unicorn observed-state oracle for sub_5723A0 (536 B) on all seven dumps",
+ "dump_order": [
+  "pairfinal",
+  "gstatecheck",
+  "gstatecheck2",
+  "inputlive",
+  "inputlive2",
+  "dialog",
+  "pause"
+ ],
+ "all_dumps_identical": true,
+ "code": {
+  "sub_5723A0": {
+   "ea": "0x005723A0",
+   "size": 536,
+   "sha256": "0810caa8f3fd91af544c0dea2dfb70d2c05fdf311b817f670fcf7fdbdb68a9b1",
+   "fnv64": "0x60867672C4CBC98F"
+  },
+  "sub_572250": {
+   "ea": "0x00572250",
+   "size": 148,
+   "sha256": "3b368c824dd78bbc0b6ff0ac6f5ead988c7e9fa12488127a1bc8547c5cd304b6",
+   "fnv64": "0x4C12F2E7B8DDBA86"
+  },
+  "sub_5722F0": {
+   "ea": "0x005722F0",
+   "size": 167,
+   "sha256": "9540bb94da8f008f69ee193731ae124a45c8e6dd34691ab757d6ff376322d199",
+   "fnv64": "0xC3FB104E74047EF"
+  },
+  "same_in_7": true
+ },
+ "live_dump_globals": {
+  "0x5C7698": 0,
+  "0x5C7690": 0,
+  "0x5C7694": 0,
+  "0x5C3998": 0
+ },
+ "scripted_os_boundaries": [
+  "LoadLibraryA at 0x572271 -> HMODULE 0x1001E300",
+  "GetProcAddress at 0x57229b/0x5722b3 -> 0x1001E500 / 0x1001E600",
+  "RasEnumConnectionsA (0x1001E500): 1 connection hrasconn 0xCAFEBABE, size 412, returns 0",
+  "RasGetProjectionInfoA (0x1001E600): writes dwSize 40, dwError 0, IP 10.0.0.7 at +8, returns 0",
+  "gethostname (0x58E800): fail or DUMPHOST success",
+  "gethostbyname (0x58E824): addrtype 2, h_length 4, 10.0.0.7",
+  "inet_ntoa (0x58E8CC): 10.0.0.7",
+  "RegOpenKeyExA/RegQueryValueExA/RegSetValueExA at 0x57231a/0x572353/0x572383: query data 1 or 0",
+  "sub_545990 alloc (412) / sub_545B30 free stubs with scratch pointers"
+ ],
+ "real_dump_code_run": [
+  "0x005723A0",
+  "0x00572250",
+  "0x005722F0"
+ ],
+ "registry_key": "Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings",
+ "registry_value_name": "EnableAutodial",
+ "ras_hrsconn": "0xCAFEBABE",
+ "ras_projection_info": 32801,
+ "scenarios": {
+  "ras_ok_host_fail": {
+   "ret": 1,
+   "out": "10.0.0.7",
+   "alloc_calls": 1,
+   "alloc_args": [
+    [
+     5942192,
+     412,
+     0
+    ]
+   ],
+   "free_matches_alloc": true,
+   "lib": [
+    "rasapi32.dll"
+   ],
+   "proc": [
+    "RasEnumConnectionsA",
+    "RasGetProjectionInfoA"
+   ],
+   "hostname_attempts": 1,
+   "enum_calls": 1,
+   "proj_calls": 1,
+   "regopen_count": 2,
+   "regquery": [
+    1,
+    1
+   ],
+   "regset": [
+    0
+   ]
+  },
+  "ras_enum_fail_host_ok": {
+   "ret": 1,
+   "out": "10.0.0.7",
+   "alloc_calls": 2,
+   "alloc_args": [
+    [
+     5942192,
+     412,
+     0
+    ],
+    [
+     5942192,
+     412,
+     0
+    ]
+   ],
+   "free_matches_alloc": true,
+   "lib": [
+    "rasapi32.dll"
+   ],
+   "proc": [
+    "RasEnumConnectionsA",
+    "RasGetProjectionInfoA"
+   ],
+   "hostname_attempts": 1,
+   "enum_calls": 2,
+   "proj_calls": 0,
+   "regopen_count": 2,
+   "regquery": [
+    1,
+    1
+   ],
+   "regset": [
+    0
+   ]
+  },
+  "ras_enum_zero_host_ok": {
+   "ret": 1,
+   "out": "10.0.0.7",
+   "alloc_calls": 1,
+   "alloc_args": [
+    [
+     5942192,
+     412,
+     0
+    ]
+   ],
+   "free_matches_alloc": true,
+   "lib": [
+    "rasapi32.dll"
+   ],
+   "proc": [
+    "RasEnumConnectionsA",
+    "RasGetProjectionInfoA"
+   ],
+   "hostname_attempts": 1,
+   "enum_calls": 1,
+   "proj_calls": 0,
+   "regopen_count": 2,
+   "regquery": [
+    1,
+    1
+   ],
+   "regset": [
+    0
+   ]
+  },
+  "reg_query_zero": {
+   "ret": 1,
+   "out": "10.0.0.7",
+   "alloc_calls": 1,
+   "alloc_args": [
+    [
+     5942192,
+     412,
+     0
+    ]
+   ],
+   "free_matches_alloc": true,
+   "lib": [
+    "rasapi32.dll"
+   ],
+   "proc": [
+    "RasEnumConnectionsA",
+    "RasGetProjectionInfoA"
+   ],
+   "hostname_attempts": 1,
+   "enum_calls": 1,
+   "proj_calls": 1,
+   "regopen_count": 2,
+   "regquery": [
+    0,
+    0
+   ],
+   "regset": []
+  }
+ }
+}

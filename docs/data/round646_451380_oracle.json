@@ -1,0 +1,225 @@
+{
+ "oracle": "Round646 x5: full-code Unicorn observed-state oracle for sub_451380 (285 B) on all seven dumps",
+ "dump_order": [
+  "pairfinal",
+  "gstatecheck",
+  "gstatecheck2",
+  "inputlive",
+  "inputlive2",
+  "dialog",
+  "pause"
+ ],
+ "all_dumps_identical": true,
+ "code": {
+  "ea": "0x00451380",
+  "size": 285,
+  "sha256": "c8f84879db7ddb74daa6bfea23c80c43326c865f2cdae4b3ed069e767ccf095b",
+  "fnv64": "0xCD80B716BFF5873F",
+  "note": "see R599N_451380_CODE"
+ },
+ "scripted_boundaries": [
+  "0x4536F0 enumeration (writes scripted record into EBX slot, returns 1, then 0 at terminator)",
+  "0x453660 commit (returns scripted EAX)",
+  "0x4500D0 table-clear (records ECX=a3)",
+  "0x453800 (returns 0x77, records ECX=a3)"
+ ],
+ "real_dump_code_run": [
+  "0x00451380"
+ ],
+ "ecx_arg": "0x1001D000",
+ "scenarios": {
+  "match_k1_kind2": {
+   "kind": 2,
+   "ret": 1,
+   "slot0_after": 0,
+   "slot1_after": 572662306,
+   "slot0_before": 0,
+   "enum_calls": 2,
+   "commit_calls": [
+    [
+     2,
+     1,
+     6788936
+    ]
+   ],
+   "clear_calls": [],
+   "c453800": []
+  },
+  "match_both_kind2": {
+   "kind": 2,
+   "ret": 1,
+   "slot0_after": 0,
+   "slot1_after": 572662306,
+   "slot0_before": 0,
+   "enum_calls": 2,
+   "commit_calls": [
+    [
+     2,
+     1,
+     6788936
+    ]
+   ],
+   "clear_calls": [],
+   "c453800": []
+  },
+  "match_k2_only_kind2": {
+   "kind": 2,
+   "ret": 1,
+   "slot0_after": 0,
+   "slot1_after": 572662306,
+   "slot0_before": 0,
+   "enum_calls": 2,
+   "commit_calls": [
+    [
+     2,
+     1,
+     6788936
+    ]
+   ],
+   "clear_calls": [],
+   "c453800": []
+  },
+  "match_kind1_clears_table": {
+   "kind": 1,
+   "ret": 1,
+   "slot0_after": 0,
+   "slot1_after": 858993459,
+   "slot0_before": 0,
+   "enum_calls": 2,
+   "commit_calls": [
+    [
+     1,
+     1,
+     6788768
+    ]
+   ],
+   "clear_calls": [
+    268554240
+   ],
+   "c453800": []
+  },
+  "commit0_kind2": {
+   "kind": 2,
+   "ret": 0,
+   "slot0_after": 0,
+   "slot1_after": 572662306,
+   "slot0_before": 0,
+   "enum_calls": 1,
+   "commit_calls": [
+    [
+     2,
+     1,
+     6788936
+    ]
+   ],
+   "clear_calls": [],
+   "c453800": []
+  },
+  "mismatch_k1_kind2": {
+   "kind": 2,
+   "ret": 1,
+   "slot0_after": 2576980377,
+   "slot1_after": 572662306,
+   "slot0_before": 0,
+   "enum_calls": 2,
+   "commit_calls": [],
+   "clear_calls": [],
+   "c453800": []
+  },
+  "zero_entry_kind2": {
+   "kind": 2,
+   "ret": 1,
+   "slot0_after": 0,
+   "slot1_after": 572662306,
+   "slot0_before": 0,
+   "enum_calls": 2,
+   "commit_calls": [],
+   "clear_calls": [],
+   "c453800": []
+  },
+  "second_record_matches": {
+   "kind": 2,
+   "ret": 1,
+   "slot0_after": 0,
+   "slot1_after": 2,
+   "slot0_before": 0,
+   "enum_calls": 3,
+   "commit_calls": [
+    [
+     2,
+     2,
+     6788936
+    ]
+   ],
+   "clear_calls": [],
+   "c453800": []
+  },
+  "early_kind0_key2": {
+   "kind": 0,
+   "ret": 0,
+   "slot0_after": 0,
+   "slot1_after": 0,
+   "slot0_before": 0,
+   "enum_calls": 0,
+   "commit_calls": [],
+   "clear_calls": [],
+   "c453800": []
+  },
+  "nokey_kind1": {
+   "kind": 1,
+   "ret": 119,
+   "slot0_after": 0,
+   "slot1_after": 0,
+   "slot0_before": 0,
+   "enum_calls": 0,
+   "commit_calls": [],
+   "clear_calls": [
+    268554240
+   ],
+   "c453800": [
+    [
+     1,
+     268554240
+    ]
+   ]
+  },
+  "nokey_kind2": {
+   "kind": 2,
+   "ret": 119,
+   "slot0_after": 0,
+   "slot1_after": 0,
+   "slot0_before": 0,
+   "enum_calls": 0,
+   "commit_calls": [],
+   "clear_calls": [],
+   "c453800": [
+    [
+     2,
+     268554240
+    ]
+   ]
+  },
+  "match_kind2_twice": {
+   "kind": 2,
+   "ret": 1,
+   "slot0_after": 0,
+   "slot1_after": 2,
+   "slot0_before": 0,
+   "enum_calls": 3,
+   "commit_calls": [
+    [
+     2,
+     1,
+     6788936
+    ],
+    [
+     2,
+     2,
+     6788936
+    ]
+   ],
+   "clear_calls": [],
+   "c453800": []
+  }
+ }
+}

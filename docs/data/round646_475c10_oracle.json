@@ -1,0 +1,597 @@
+{
+ "oracle": "Round646 x5: full-code Unicorn observed-state oracle for sub_475C10 (467 B) on all seven dumps",
+ "dump_order": [
+  "pairfinal",
+  "gstatecheck",
+  "gstatecheck2",
+  "inputlive",
+  "inputlive2",
+  "dialog",
+  "pause"
+ ],
+ "code": {
+  "ea": "0x00475C10",
+  "size": 467,
+  "sha256": "05f34c896090e89882a001cd91935a67bfc99048f63cb5dc83ff69ffaba73224",
+  "fnv64": "0x69DEEBA721628D0D",
+  "same_in_7": true
+ },
+ "base": "SaveData\\",
+ "pattern": "SaveData\\Cars",
+ "boundaries_scripted": [
+  "0x00471AB0 FindFirst",
+  "0x00471BF0 FindNext",
+  "0x00547580 stricmp_",
+  "0x00546118 fopen_",
+  "0x005462D0 fclose_",
+  "0x00545E80 sprintf_",
+  "0x00471E10 register callee (record-only)"
+ ],
+ "real_dump_code_run": [
+  "0x00475C10",
+  "0x004FC9D0",
+  "0x004A0540"
+ ],
+ "names": [
+  "PP91",
+  "P911",
+  "p911",
+  "P123",
+  "P12X",
+  "P000",
+  "P1234",
+  "Q123",
+  "P12",
+  "P001"
+ ],
+ "accepted": [
+  "P123",
+  "P000",
+  "P1234",
+  "P001"
+ ],
+ "per_dump": {
+  "pairfinal": {
+   "ret": 0,
+   "pattern": "SaveData\\Cars",
+   "n_sprintf": 9,
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 4,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P000",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "gstatecheck": {
+   "ret": 0,
+   "pattern": "SaveData\\Cars",
+   "n_sprintf": 9,
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 4,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P000",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "gstatecheck2": {
+   "ret": 0,
+   "pattern": "SaveData\\Cars",
+   "n_sprintf": 9,
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 4,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P000",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "inputlive": {
+   "ret": 0,
+   "pattern": "SaveData\\Cars",
+   "n_sprintf": 9,
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 4,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P000",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "inputlive2": {
+   "ret": 0,
+   "pattern": "SaveData\\Cars",
+   "n_sprintf": 9,
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 4,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P000",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "dialog": {
+   "ret": 0,
+   "pattern": "SaveData\\Cars",
+   "n_sprintf": 9,
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 4,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P000",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "pause": {
+   "ret": 0,
+   "pattern": "SaveData\\Cars",
+   "n_sprintf": 9,
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 4,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P000",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  }
+ },
+ "fail_scenario": {
+  "pairfinal": {
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 3,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "gstatecheck": {
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 3,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "gstatecheck2": {
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 3,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "inputlive": {
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 3,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "inputlive2": {
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 3,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "dialog": {
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 3,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  },
+  "pause": {
+   "fopen": [
+    [
+     "SaveData\\Cars\\P123\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P000\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P1234\\Car.viv",
+     "rb"
+    ],
+    [
+     "SaveData\\Cars\\P001\\Car.viv",
+     "rb"
+    ]
+   ],
+   "fclose_count": 3,
+   "register": [
+    [
+     "SaveData\\Cars\\P123",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P1234",
+     305419896
+    ],
+    [
+     "SaveData\\Cars\\P001",
+     305419896
+    ]
+   ]
+  }
+ },
+ "fail_scenario_description": "scripted fopen returns 0 for the 2nd accepted name (P000): register list drops it, fclose is 3 instead of 4"
+}

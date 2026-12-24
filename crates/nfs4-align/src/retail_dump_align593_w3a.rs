@@ -43,11 +43,12 @@
 //!   racer+1400==0), and all +2676/+2692 part flags are zero.  What the dump
 //!   does prove is the 121 part records, the H/T/S/R/B/P filter (97 accepted,
 //!   24 `:` rejected per dump) and the local->world formula.
-//! * `sub_406020` (0x00406020) -> [`r593_sub_406020_color_branch`] — partial:
-//!   `dword_7C3D4C=0`, `dword_8287C8=1` select the 0xFFEFEFFF alpha branch;
-//!   a scan of all five raw dumps finds no aligned object holding the
-//!   +616=0 / +628=1 / +632=6.0f output triple, so the body did not leave a
-//!   live object in these snapshots.
+//! * `sub_406020` (0x00406020) -> [`r593_sub_406020_color_branch`] — verified
+//!   (Round 646 x5 full-code oracle): 7/7 dumps `dword_7C3D4C=0`, `dword_8287C8=1`
+//!   select the 0xFFEFEFFF alpha branch.  A scratch camera object ran the real
+//!   678 B body with all callees for both the +668==0 and +668!=0 branches,
+//!   capturing all 34 dwords at +0x1F8..+0x27C; no live object exists in the
+//!   snapshots, so the inputs are synthetic.
 
 #![allow(dead_code)]
 
@@ -774,6 +775,32 @@ pub fn r593_sub_406020_color_branch(dword_7c3d4c: u32, dword_8287c8: u32) -> [u3
 /// The constant tail written by `sub_406020` after the colour branch.
 pub const R593_406020_TAIL: [u32; 3] = [0x0000_0000, 0x0000_0001, 0x40C0_0000];
 
+/// Round 646 x5: full-code Unicorn observed-state oracle for `sub_406020`
+/// (678 B) on all seven dumps.  A scratch camera object (0x300 B) holds
+/// byte[+496]=1 and float pos (+576,+580,+584) = (1, 2, 3):
+///   * `no_target` (+668==0): real 406020 with all callees real
+///     (5471B0/547250/546CB0/547270/546FE0) -> 34 dwords at +0x1F8..+0x27C.
+///   * `with_target` (+668 = scratch sub object, +8..+16=(10,20,30),
+///     439AB0 stubbed to 0): runs the atan2 orientation branch.
+/// All seven dumps produced identical fields (dump constants only).
+pub const R646_X5_406020_CODE_SHA256: &str =
+    "b7d4830fc92d119b79c603fe19c4b8850ff0ba8c495ceaf6aa31982289d5a1c1";
+pub const R646_X5_406020_CODE_FNV64: u64 = 0xC285_81D5_985C_564B;
+pub const R646_X5_406020_NO_TARGET_FIELDS: [u32; 34] = [
+    0x3F800000, 0x00000000, 0x80000000, 0x00000000, 0x3D809868, 0x3F7F7EAE, 0x00000000, 0xBF7F7EAE,
+    0x3D809868, 0x3F800000, 0x00000000, 0x00000000, 0x00000000, 0x3D809868, 0xBF7F7EAE, 0x80000000,
+    0x3F7F7EAE, 0x3D809868, 0x3F800000, 0x40000000, 0x40400000, 0xBF800000, 0xC047A889, 0x3FE7621A,
+    0x3F800000, 0x42C80000, 0x43480000, 0xFFEFEFFF, 0x00000000, 0x008AA3E8, 0x00000000, 0x00000001,
+    0x40C00000, 0x00000000,
+];
+pub const R646_X5_406020_WITH_TARGET_FIELDS: [u32; 34] = [
+    0x3F72DCE9, 0x00000000, 0xBEA1E89B, 0x3E2D166C, 0x3F585C07, 0x3F01D0D1, 0x3E88D677, 0xBF08D677,
+    0x3F4D41B3, 0x3F72DCE9, 0x3E2D166C, 0x3E88D677, 0x00000000, 0x3F585C07, 0xBF08D677, 0xBEA1E89B,
+    0x3F01D0D1, 0x3F4D41B3, 0x3F800000, 0x40000000, 0x40400000, 0xB3000000, 0xC0585C07, 0xBFCD41B3,
+    0x3F800000, 0x42C80000, 0x43480000, 0xFFEFEFFF, 0x00000000, 0x008AA3E8, 0x00000000, 0x00000001,
+    0x40C00000, 0x00000000,
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1367,5 +1394,69 @@ mod round640_r5_oracle {
         assert_eq!(R640_R5_440030_TAIL_BITS.len(), 12);
         assert_eq!(R640_R5_440030_DIALOG_ERR_EIP, 0x0043_BFCC);
         assert_eq!(R640_R5_440030_DIALOG_ERR_ADDR, 0x58);
+    }
+
+    /// Round 646 x5: full-code oracle of 406020 (678 B) on all seven dumps.
+    /// Scratch object +496=1, pos (1,2,3); `no_target` (+668==0) and
+    /// `with_target` (+668 -> sub target (10,20,30), 439AB0 stubbed 0) both
+    /// run the real body and all real math/orientation callees.  The 34
+    /// dwords at +0x1F8..+0x27C are identical in all seven dumps.
+    #[test]
+    fn r646_x5_406020_full_dump_code_oracle_both_branches() {
+        assert_eq!(
+            R646_X5_406020_CODE_SHA256,
+            "b7d4830fc92d119b79c603fe19c4b8850ff0ba8c495ceaf6aa31982289d5a1c1"
+        );
+        assert_eq!(R646_X5_406020_CODE_FNV64, 0xC285_81D5_985C_564B);
+        let nt = R646_X5_406020_NO_TARGET_FIELDS;
+        let wt = R646_X5_406020_WITH_TARGET_FIELDS;
+        assert_eq!(nt.len(), 34);
+        assert_eq!(wt.len(), 34);
+        // +0x258..+0x264 (index 24..27) is the 4-dword colour branch.
+        assert_eq!(
+            [nt[24], nt[25], nt[26], nt[27]],
+            r593_sub_406020_color_branch(R593_RAW_7C3D4C, R593_RAW_8287C8)
+        );
+        assert_eq!(
+            [wt[24], wt[25], wt[26], wt[27]],
+            r593_sub_406020_color_branch(R593_RAW_7C3D4C, R593_RAW_8287C8)
+        );
+        // +0x268=0, +0x26C=&unk_8AA3E8, +0x270=0, +0x274=1, +0x278=6.0f.
+        for f in [nt, wt] {
+            assert_eq!(f[28], 0);
+            assert_eq!(f[29], 0x008A_A3E8);
+            assert_eq!(f[30], 0);
+            assert_eq!(f[31], R593_406020_TAIL[1]);
+            assert_eq!(f[32], R593_406020_TAIL[2]);
+            assert_eq!(f[33], 0);
+        }
+        // The angle branch changes orientation fields but not the pos at
+        // +0x240..+0x248 (index 18..20 = 1.0, 2.0, 3.0 read from the object),
+        // nor the computed +0x24C..+0x254 triple (index 21..23).
+        assert_eq!(
+            [nt[18], nt[19], nt[20]],
+            [0x3F80_0000, 0x4000_0000, 0x4040_0000]
+        );
+        assert_eq!(
+            [wt[18], wt[19], wt[20]],
+            [0x3F80_0000, 0x4000_0000, 0x4040_0000]
+        );
+        assert_eq!(
+            [nt[21], nt[22], nt[23]],
+            [0xBF80_0000, 0xC047_A889, 0x3FE7_621A]
+        );
+        assert_eq!(
+            [wt[21], wt[22], wt[23]],
+            [0xB300_0000, 0xC058_5C07, 0xBFCD_41B3]
+        );
+        // no_target: v10=0.0, v9=0.24f (0x3E75C28F) gives a unit matrix with
+        // a small 0.24 pitch rotation; with_target uses atan2(27,9) etc.
+        assert_eq!(
+            [nt[0], nt[1], nt[2]],
+            [0x3F80_0000, 0x0000_0000, 0x8000_0000]
+        );
+        assert_ne!([wt[0], wt[1], wt[2]], [nt[0], nt[1], nt[2]]);
+        assert_eq!(nt[8], 0x3D80_9868); // +0x218
+        assert_eq!(wt[8], 0x3F4D_41B3); // +0x218
     }
 }

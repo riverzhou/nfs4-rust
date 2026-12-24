@@ -54,7 +54,9 @@
 //! why `sub_537150` can be closed against observed journal output (draws 7394
 //! and 7403) while the other two are reported `partial` in the ledger rows:
 //! their dump constants and their gate/early-return outcomes are asserted
-//! here, but no dump exercises their drawing body.
+//! here, but no dump exercises their drawing body.  Round 642 ran the
+//! dialog dump's `sub_537F30` body (gate 0) with live scratch geometry and
+//! caller-immediate colours; see `r642_537f30_dialog_gate0_live_quad_matches_dump_code_oracle`.
 
 #![allow(dead_code, clippy::too_many_arguments, clippy::large_enum_variant)]
 
@@ -1243,6 +1245,141 @@ mod tests {
             } else {
                 QuadDrawPathR592::Thrash9e7fec
             }
+        }
+    }
+
+    /// Round 642 — `sub_537F30` observed-state oracle on the **dialog** dump
+    /// (`729284 = 0`, the only dump whose gate opens the body).  The dialog
+    /// entry is an inline hook (`E9 CF 8C C7 1C`); its 5 prologue bytes are
+    /// restored from pairfinal (patched sha256
+    /// `d8625282e667018a2e77123286019fa0aa17b8508fe36298170a5b2d974abc46`,
+    /// identical to the static exe).
+    ///
+    /// Rectangle = the live dialog 4x32-byte Rvx scratch at `0x5C2EBC`,
+    /// corners `(355,201)..(387,233)`; the four `(a5,a6)` colour pairs are the
+    /// immediates caller `sub_537B20` pushes at `0x537B73..0x537BEE`.  The
+    /// dumped body was executed with those 6 args; `0x469170`/`0x4543D0` were
+    /// stubbed to record their arguments.  All 4 quads match this model
+    /// bit-for-bit (x/y/colour/flags, z/rhw template, `(1,0)` notification,
+    /// draw pair `0x5C2EBC/0x5C2EDC`); plus two clip-boundary probes derived
+    /// from dialog's `640x480` bounds.  `8287C0 = 8` in all dumps, so the
+    /// `(6,1)/(6,0)` trace branch is still synthetic-only.
+    #[test]
+    fn r642_537f30_dialog_gate0_live_quad_matches_dump_code_oracle() {
+        let env = Sub537F30EnvR592 {
+            gate_729284: R592_DIALOG_GATE_729284,
+            flags_8287c0: R592_DUMP_FLAGS_8287C0,
+            clip: ClipR592 {
+                x_min_bits: R592_DUMP_X_MIN_BITS,
+                x_max_bits: R592_DIALOG_X_MAX_BITS,
+                y_min_bits: R592_DUMP_Y_MIN_BITS,
+                y_max_bits: R592_DIALOG_Y_MAX_BITS,
+                w_limit_bits: R592_DUMP_W_LIMIT_BITS,
+            },
+            template_top_bits: R592_DUMP_TEMPLATE_TOP_BITS,
+            template_tiny_bits: R592_DUMP_TEMPLATE_TINY_BITS,
+        };
+        // (a1, a2, a3, a4, a5, a6, [(x, y, colour, flags); 4])
+        let cases: [(i32, i32, i32, i32, u32, u32, [(f32, f32, u32, u8); 4]); 6] = [
+            (
+                355,
+                200,
+                233,
+                387,
+                0xFF72_7EB3,
+                0xFF00_0000,
+                [
+                    (355.0, 200.0, 0xFF72_7EB3, 0),
+                    (387.0, 233.0, 0xFF00_0000, 0),
+                    (387.0, 200.0, 0xFF00_0000, 0),
+                    (355.0, 233.0, 0xFF72_7EB3, 0),
+                ],
+            ),
+            (
+                387,
+                200,
+                233,
+                387,
+                0xFF72_7EB3,
+                0xFF00_0000,
+                [
+                    (387.0, 200.0, 0xFF72_7EB3, 0),
+                    (387.0, 233.0, 0xFF00_0000, 0),
+                    (387.0, 200.0, 0xFF00_0000, 0),
+                    (387.0, 233.0, 0xFF72_7EB3, 0),
+                ],
+            ),
+            (
+                355,
+                200,
+                200,
+                387,
+                0xFF72_7EB3,
+                0xFF72_7EB3,
+                [
+                    (355.0, 200.0, 0xFF72_7EB3, 0),
+                    (387.0, 200.0, 0xFF72_7EB3, 0),
+                    (387.0, 200.0, 0xFF72_7EB3, 0),
+                    (355.0, 200.0, 0xFF72_7EB3, 0),
+                ],
+            ),
+            (
+                355,
+                232,
+                233,
+                387,
+                0xFF00_0000,
+                0xFF00_0000,
+                [
+                    (355.0, 232.0, 0xFF00_0000, 0),
+                    (387.0, 233.0, 0xFF00_0000, 0),
+                    (387.0, 232.0, 0xFF00_0000, 0),
+                    (355.0, 233.0, 0xFF00_0000, 0),
+                ],
+            ),
+            (
+                -100,
+                400,
+                500,
+                700,
+                0x1122_3344,
+                0x5566_7788,
+                [
+                    (-100.0, 400.0, 0x1122_3344, 1),
+                    (700.0, 500.0, 0x5566_7788, 6),
+                    (700.0, 400.0, 0x5566_7788, 0),
+                    (-100.0, 500.0, 0x1122_3344, 0),
+                ],
+            ),
+            (
+                640,
+                480,
+                0,
+                0,
+                0x0102_0304,
+                0x0506_0708,
+                [
+                    (640.0, 480.0, 0x0102_0304, 0),
+                    (0.0, 0.0, 0x0506_0708, 0),
+                    (0.0, 480.0, 0x0506_0708, 0),
+                    (640.0, 0.0, 0x0102_0304, 0),
+                ],
+            ),
+        ];
+        for (i, (a1, a2, a3, a4, a5, a6, exp)) in cases.iter().enumerate() {
+            let out = sub_537f30_r592(&env, *a1, *a2, *a3, *a4, *a5, *a6, [0, 0, 0, 0]).unwrap();
+            for (j, v) in out.vertices.iter().enumerate() {
+                let e = exp[j];
+                assert_eq!(
+                    (v.x, v.y, v.color, v.flags),
+                    e,
+                    "dialog oracle case {i} vertex {j}"
+                );
+                assert_eq!(v.z.to_bits(), R592_DUMP_TEMPLATE_TOP_BITS);
+                assert_eq!(v.rhw.to_bits(), R592_DUMP_TEMPLATE_TINY_BITS);
+            }
+            assert_eq!(out.notifications, vec![(1u32, 0i32)]);
+            assert_eq!(out.clipped_pair, [0, 1]);
         }
     }
 }

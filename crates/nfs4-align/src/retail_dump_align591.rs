@@ -353,10 +353,22 @@ pub fn r591_road_block_ptr(block_index: u32) -> u64 {
 // Partial relations (documented update lag — the tests bound the residual).
 // ---------------------------------------------------------------------------
 
-/// `sub_4E9A50` simplified to the y component computed by the two dot products
-/// (its return is `origin.y + (d . right) * right.y + (d . forward) *
-/// forward.y`, avoiding the non-orthonormal `up` component).  `sub_4F3DD0`
-/// stores this at racer+0xD8 (`road_height`) when road_frame_normal.y > 0.1.
+/// `sub_4F3DD0` returns `-32000.0` (bits `0xC6FA0000`) when the signed
+/// `road_frame_normal.y` bits are `<= 0x3DCCCCCD` (0.1f32); otherwise this is
+/// `sub_4E9A50(racer+0xA4, racer+0xC8, racer+0x08)`.
+pub const R591_ROAD_NORMAL_THRESHOLD_BITS: u32 = 0x3DCC_CCCD;
+pub const R591_ROAD_HEIGHT_FAR_SENTINEL_BITS: u32 = 0xC6FA_0000;
+
+/// `sub_4E9A50`: y component `origin.y + (d . right) * right.y + (d . forward)
+/// * forward.y` (the `up` row is masked to zero by `v10 = 0`).
+///
+/// The x87 rounding sequence matters for the dump comparison: the two dot
+/// results are stored with `fstp dword` (f32) before the second pass, the
+/// weighted sum is rounded to f32, then `origin.y` is added and stored.  `d`
+/// is an f32 difference.  `sub_4F3DD0` stores the result at racer+0xD8
+/// (`road_height`); pairfinal/inputlive/inputlive2 match bit-exactly when the
+/// position argument is the query-time copy kept at racer+0xE4
+/// (`last_road_position`) — racer+0x08 has already been integrated further.
 pub fn r591_road_height(
     origin: [f32; 3],
     right: [f32; 3],
@@ -368,7 +380,15 @@ pub fn r591_road_height(
         position[1] - origin[1],
         position[2] - origin[2],
     ];
-    origin[1] + r591_dot3(d, right) * right[1] + r591_dot3(d, forward) * forward[1]
+    let v9 = (f64::from(d[0]) * f64::from(right[0])
+        + f64::from(d[1]) * f64::from(right[1])
+        + f64::from(d[2]) * f64::from(right[2])) as f32;
+    let v11 = (f64::from(d[0]) * f64::from(forward[0])
+        + f64::from(d[1]) * f64::from(forward[1])
+        + f64::from(d[2]) * f64::from(forward[2])) as f32;
+    let planar =
+        (f64::from(v9) * f64::from(right[1]) + f64::from(v11) * f64::from(forward[1])) as f32;
+    (f64::from(planar) + f64::from(origin[1])) as f32
 }
 
 /// `sub_4F64E0`: planar speed `sqrt(vx^2 + vz^2)` (double square root, f32
@@ -452,6 +472,17 @@ mod tests {
             a[0].as_f64().unwrap() as f32,
             a[1].as_f64().unwrap() as f32,
             a[2].as_f64().unwrap() as f32,
+        ]
+    }
+
+    /// The round638 road-height JSON stores raw f32 bits for the three
+    /// gameplay dumps (see tools/research/round638_p4_road_height.py).
+    fn bits3(value: &Value, key: &str) -> [f32; 3] {
+        let a = value[key].as_array().unwrap();
+        [
+            f32::from_bits(a[0].as_u64().unwrap() as u32),
+            f32::from_bits(a[1].as_u64().unwrap() as u32),
+            f32::from_bits(a[2].as_u64().unwrap() as u32),
         ]
     }
 
@@ -959,5 +990,43 @@ mod tests {
             max_forward_speed_diff <= 0.32,
             "road forward speed partial bound {max_forward_speed_diff}"
         );
+    }
+
+    /// Round638: the road-height value at racer+0xD8 is the exact output of
+    /// `sub_4F3DD0` -> `sub_4E9A50` for all 8 racers in the three gameplay
+    /// dumps (pairfinal, inputlive, inputlive2), when the position argument is
+    /// the query-time copy that `sub_4F3BF0` preserved at racer+0xE4
+    /// (`last_road_position`).  The current racer+0x08 position has already
+    /// been moved further by position integration, which is why the older
+    /// position-based test only bounded the residual.
+    #[test]
+    fn road_height_is_bit_exact_from_last_road_position_in_three_gameplay_dumps() {
+        let data: Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round638_p4_road_height_state.json"
+        ))
+        .unwrap();
+        let mut exact = 0usize;
+        for name in ["pairfinal", "inputlive", "inputlive2"] {
+            let racers = data["dumps"][name].as_array().unwrap();
+            assert_eq!(racers.len(), 8, "{name}");
+            for r in racers {
+                let idx = r["racer"].as_u64().unwrap();
+                let normal_y_bits = r["road_frame_normal_y_bits"].as_u64().unwrap() as u32;
+                assert!(
+                    (normal_y_bits as i32) > R591_ROAD_NORMAL_THRESHOLD_BITS as i32,
+                    "{name} racer {idx}: normal.y {normal_y_bits:#x} takes the sub_4E9A50 branch"
+                );
+                let got = r591_road_height(
+                    bits3(r, "road_frame_origin_bits"),
+                    bits3(r, "road_frame_right_bits"),
+                    bits3(r, "road_frame_forward_bits"),
+                    bits3(r, "last_road_position_bits"),
+                );
+                let want = r["road_height_bits"].as_u64().unwrap() as u32;
+                assert_eq!(got.to_bits(), want, "{name} racer {idx}");
+                exact += 1;
+            }
+        }
+        assert_eq!(exact, 24);
     }
 }

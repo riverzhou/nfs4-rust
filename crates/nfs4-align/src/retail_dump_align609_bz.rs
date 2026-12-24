@@ -196,6 +196,38 @@ pub const R609BZ_464200_OBJ10_FLAGS_888: [u32; 7] = [0x3802; 7];
 /// each dump state (Unicorn): all four f32 bit patterns are zero in 7/7 dumps.
 pub const R609BZ_464200_OUT49_REAL: [u32; 4] = [0; 4];
 
+/// Round648 observed-state oracle (dialog dump, the only one of the seven with
+/// the Cr_show screen live): `sub_4643a0` gets its `this` from the framework
+/// and calls `sub_47EE80(this, "CAR_SELECT_OBJ3DP1")` before `sub_464200`.
+/// 0x0068C9F0 is that real screen object: `[+0x2c]=0x005B2490` (written by the
+/// Cr_show creator `sub_4641D0`, and 0x5B2490's slot list includes 0x4641D0 /
+/// 0x4643A0 / 0x464410 / 0x464450) and `*(u32*)(+0x16)>>16 = 151`.
+/// The 0x68DB34 table is 280-byte-stride and has holes: scanning its first
+/// 576 slots (552 non-zero type dwords in dialog, 98 in the race/pause dumps)
+/// finds CONVERTIBLE_OPT / CONVERTIBLE_OPT_LIST at 162/163, 306/307 and
+/// 416/417.  0x47EE80 starts at 151 and returns 0x698C64 / 0x698D7C in the
+/// real dialog dump; those are the same pointers held by the two globals
+/// 0x5B24C8 / 0x5B24E4 used by the toggle handler 0x4643A0.
+pub const R648_464200_DIALOG_SCREEN_OBJ: u32 = 0x0068_C9F0;
+pub const R648_464200_DIALOG_SCREEN_VTABLE_2C: u32 = 0x005B_2490;
+pub const R648_464200_DIALOG_START_INDEX: u32 = 151;
+pub const R648_464200_DIALOG_OPT_SLOT: usize = 162;
+pub const R648_464200_DIALOG_LIST_SLOT: usize = 163;
+pub const R648_464200_DIALOG_OPT_ADDR: u32 = 0x0069_8C64;
+pub const R648_464200_DIALOG_LIST_ADDR: u32 = 0x0069_8D7C;
+pub const R648_464200_DIALOG_WIDGET_SLOTS: usize = 576;
+pub const R648_464200_DIALOG_WIDGET_NONZERO: usize = 552;
+pub const R648_464200_DIALOG_OPT_FLAGS_BEFORE: u32 = 0x0000_0040;
+pub const R648_464200_DIALOG_LIST_FLAGS_BEFORE: u32 = 0x8000_0000;
+pub const R648_464200_DIALOG_OPT_FLAGS_AFTER: u32 = 0x0000_0041;
+pub const R648_464200_DIALOG_LIST_FLAGS_AFTER: u32 = 0x8000_0001;
+pub const R648_464200_DIALOG_4B4C_AFTER: u32 = 0;
+pub const R648_464200_DIALOG_5B251C_BYTE8_AFTER: u8 = 0x40;
+pub const R648_464200_DIALOG_RET: u32 = 14;
+pub const R648_464200_FMT_DOLLARS: u32 = 0x0059_79D8; // "$%0.0f"
+pub const R648_464200_DIALOG_TEXT_4E: &str = "Sell Price";
+pub const R648_464200_DIALOG_FINAL_TEXT: &str = "Sell Price: $2";
+
 /// `sub_472BE0`: `*(sub_4734F0(10) + 888) & 0x100`.
 pub fn r609bz_472be0(flags_888: u32) -> u32 {
     flags_888 & 0x100
@@ -1097,6 +1129,75 @@ mod tests {
                                            // Real 49C670 run on all seven dumps (eax=10, edx=&record+0x64,
                                            // ecx/ebx/stack = the four output cell pointers) gives four f32 zeros.
         assert_eq!(R609BZ_464200_OUT49_REAL, [0u32; 4]);
+    }
+
+    #[test]
+    fn r648_464200_dump_code_oracle_dialog_screen_widgets() {
+        // Real 0x68DB34 table arithmetic: the two live dialog widgets returned
+        // by 0x47EE80(0x68C9F0, 0x593D55 / 0x593D65) are table slots 162/163.
+        assert_eq!(R648_464200_DIALOG_OPT_SLOT, 162);
+        assert_eq!(R648_464200_DIALOG_LIST_SLOT, 163);
+        assert_eq!(
+            R648_464200_DIALOG_OPT_ADDR,
+            0x0068_DB34 + 280 * R648_464200_DIALOG_OPT_SLOT as u32
+        );
+        assert_eq!(
+            R648_464200_DIALOG_LIST_ADDR,
+            0x0068_DB34 + 280 * R648_464200_DIALOG_LIST_SLOT as u32
+        );
+        assert_eq!(R648_464200_DIALOG_SCREEN_OBJ, 0x0068_C9F0);
+        assert_eq!(R648_464200_DIALOG_SCREEN_VTABLE_2C, 0x005B_2490);
+        assert_eq!(R648_464200_DIALOG_START_INDEX, 151);
+        assert!(R648_464200_DIALOG_START_INDEX < R648_464200_DIALOG_OPT_SLOT as u32);
+        assert!(R648_464200_DIALOG_WIDGET_NONZERO <= R648_464200_DIALOG_WIDGET_SLOTS);
+        assert_eq!(R648_464200_DIALOG_WIDGET_SLOTS, 576);
+        assert_eq!(R648_464200_DIALOG_WIDGET_NONZERO, 552);
+
+        // Real 47EE80 lookup plus the two OR-1 stores (branch 472BE0=0):
+        // CONVERTIBLE_OPT 0x40 -> 0x41, CONVERTIBLE_OPT_LIST 0x80000000 ->
+        // 0x80000001, 7C4B4C=0.  The other option branch (7/8) never ran.
+        assert_eq!(
+            R648_464200_DIALOG_OPT_FLAGS_BEFORE | 1,
+            R648_464200_DIALOG_OPT_FLAGS_AFTER
+        );
+        assert_eq!(
+            R648_464200_DIALOG_LIST_FLAGS_BEFORE | 1,
+            R648_464200_DIALOG_LIST_FLAGS_AFTER
+        );
+        assert_eq!(R648_464200_DIALOG_OPT_FLAGS_AFTER, 0x41);
+        assert_eq!(R648_464200_DIALOG_LIST_FLAGS_AFTER, 0x8000_0001);
+        let p = r609bz_464200_plan(
+            0,
+            0,
+            0,
+            R609BZ_464200_OUT49_REAL,
+            0x800,
+            R648_464200_DIALOG_5B251C_BYTE8_AFTER,
+        );
+        assert_eq!(
+            p.option_ids,
+            [R609BZ_464200_OPT_9_STR, R609BZ_464200_OPT_10_STR]
+        );
+        assert_eq!((p.option_and, p.option_or), ([0xFF, 0xFF], [1, 1]));
+        assert_eq!(p.any_nonzero, 0);
+        assert_eq!(p.byte_5b251c8, 0x40);
+        assert_eq!(p.count_text_id, None);
+        assert_eq!(R648_464200_DIALOG_4B4C_AFTER, 0);
+        assert_eq!(R648_464200_DIALOG_5B251C_BYTE8_AFTER, 0x40);
+
+        // String tail (real 49F820 / 530080 / 464200 buf addresses):
+        // dword_7C3C10=0 -> "$%0.0f" of 4520F0(0)=2.0 -> "$2",
+        // 530080(0x4E) = "Sell Price", final sprintf "%s: %s" returns 14.
+        assert_eq!(R609BZ_464200_TEXT_FINAL, 0x4E);
+        assert_eq!(R648_464200_FMT_DOLLARS, 0x0059_79D8);
+        assert_eq!(R609BZ_464200_FMT_FLOAT, 0x0059_3D7A);
+        assert_eq!(R648_464200_DIALOG_TEXT_4E, "Sell Price");
+        assert_eq!(R648_464200_DIALOG_FINAL_TEXT, "Sell Price: $2");
+        assert_eq!(
+            R648_464200_DIALOG_FINAL_TEXT.len() as u32,
+            R648_464200_DIALOG_RET
+        );
+        assert_eq!(R648_464200_DIALOG_RET, 14);
     }
 
     #[test]

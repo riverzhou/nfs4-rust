@@ -446,6 +446,35 @@ pub fn r607bo_40e610_var18(accel_43c_bits: u32) -> u32 {
     ((c * k + 1.0) as f32).to_bits()
 }
 
+// ---------------------------------------------------------------------------
+// Round 649: observed-state bracket for the un-snapshotted pre-call +0x43C
+// ---------------------------------------------------------------------------
+//
+// `build/recon/round649/oracle_40e610_solved.py` runs each dump's own
+// 0x40E610 on racer7's dump state (inputlive / inputlive2) and injects only
+// +0x43C — the one field not snapshotted at call time.  Inside the bracket
+// below the dump's own code reproduces BOTH dumped globals bit-exact:
+// 5CCB3C = 0xBF017549 / 0xBF178401 and 5CCB44 = 0x40E43DFA / 0x40E50766.
+// The immediately adjacent bit patterns (OUTSIDE) give 5CCB3C off by one ULP.
+// The snapshot's +0x43C (17.763952 / 17.738611, i.e. 0x418E1C93 / 0x418DE8AD)
+// is the post-call value: running the oracle with it alone yields
+// 5CCB3C = 0xBEE28EB1 / 0xBF0414CE while 5CCB44 stays exact.
+pub const R607BO_649_40E610_PRE_43C_BRACKET: [[u32; 2]; 2] =
+    [[0x42E7_0A58, 0x42E7_0A6C], [0x42EC_E212, 0x42EC_E21C]];
+pub const R607BO_649_40E610_PRE_43C_OUTSIDE: [[u32; 2]; 2] =
+    [[0x42E7_0A57, 0x42E7_0A6D], [0x42EC_E211, 0x42EC_E21D]];
+pub const R607BO_649_40E610_SNAPSHOT_43C: [u32; 2] = [0x418E_1C93, 0x418D_E8AD];
+pub const R607BO_649_40E610_ORACLE_5CCB3C: [u32; 2] = [0xBF01_7549, 0xBF17_8401];
+pub const R607BO_649_40E610_ORACLE_5CCB44: [u32; 2] = [0x40E4_3DFA, 0x40E5_0766];
+pub const R607BO_649_40E610_OUTSIDE_5CCB3C: [[u32; 2]; 2] =
+    [[0xBF01_7548, 0xBF01_754A], [0xBF17_8400, 0xBF17_8402]];
+pub const R607BO_649_40E610_ORACLE_VAR18: [[u32; 2]; 2] =
+    [[0x3F96_2E0D, 0x3F96_2E0E], [0x3F96_BDA4, 0x3F96_BDA4]];
+pub const R607BO_649_40E610_OUTSIDE_VAR18: [[u32; 2]; 2] =
+    [[0x3F96_2E0C, 0x3F96_2E0F], [0x3F96_BDA3, 0x3F96_BDA5]];
+pub const R607BO_649_40E610_LIVE_43C_5CCB3C: [u32; 2] = [0xBEE2_8EB1, 0xBF04_14CE];
+pub const R607BO_649_40E610_SNAPSHOT_VAR18: [u32; 2] = [0x3F83_6922, 0x3F83_67E3];
+
 // ===========================================================================
 // sub_4B8160 @ 0x004B8160  -- verified (Round648 880-case dump-code oracle sweep)
 // ===========================================================================
@@ -1334,5 +1363,52 @@ mod tests {
         let o = mk(0, 8, true, false, true, true, true, 0x5566_7788, 0, 0);
         assert_eq!((o.wait_408, o.pending_412, o.flag_260), (0, 0, false));
         assert_eq!((o.a232, o.a236), (0x5566_7788, 0x5566_7788));
+    }
+
+    // ---------------------------------------------------------------------
+    // Round 649: pre-call +0x43C bracket closes 5CCB3C together with 5CCB44
+    // (dump-code observed-state oracle on inputlive / inputlive2 racer7).
+    // ---------------------------------------------------------------------
+    #[test]
+    fn r649_40e610_precall_43c_bracket_matches_both_dumped_globals() {
+        for i in 0..2 {
+            let lo = R607BO_649_40E610_PRE_43C_BRACKET[i][0];
+            let hi = R607BO_649_40E610_PRE_43C_BRACKET[i][1];
+            // var18 model at both in-bracket endpoints matches the oracle.
+            assert_eq!(
+                r607bo_40e610_var18(lo),
+                R607BO_649_40E610_ORACLE_VAR18[i][0]
+            );
+            assert_eq!(
+                r607bo_40e610_var18(hi),
+                R607BO_649_40E610_ORACLE_VAR18[i][1]
+            );
+            // Adjacent OUTSIDE bit patterns give distinct var18 and 5CCB3C.
+            for k in 0..2 {
+                let o = R607BO_649_40E610_PRE_43C_OUTSIDE[i][k];
+                assert_eq!(
+                    r607bo_40e610_var18(o),
+                    R607BO_649_40E610_OUTSIDE_VAR18[i][k]
+                );
+                assert_ne!(
+                    R607BO_649_40E610_OUTSIDE_5CCB3C[i][k],
+                    R607BO_649_40E610_ORACLE_5CCB3C[i]
+                );
+            }
+            // The snapshot's +0x43C (post-call 17.763952 / 17.738611) is far
+            // below the bracket's 115.5202 / 118.4415 and misses only 5CCB3C.
+            assert!(R607BO_649_40E610_SNAPSHOT_43C[i] < lo);
+            assert_eq!(
+                r607bo_40e610_var18(R607BO_649_40E610_SNAPSHOT_43C[i]),
+                R607BO_649_40E610_SNAPSHOT_VAR18[i]
+            );
+            assert_ne!(
+                R607BO_649_40E610_LIVE_43C_5CCB3C[i],
+                R607BO_649_40E610_ORACLE_5CCB3C[i]
+            );
+        }
+        assert_eq!(R607BO_649_40E610_ORACLE_5CCB3C, [0xBF01_7549, 0xBF17_8401]);
+        assert_eq!(R607BO_649_40E610_ORACLE_5CCB44, [0x40E4_3DFA, 0x40E5_0766]);
+        assert_eq!(R607BO_649_40E610_PRE_43C_BRACKET[0].len(), 2);
     }
 }

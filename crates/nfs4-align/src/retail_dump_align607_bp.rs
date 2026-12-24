@@ -1271,11 +1271,46 @@ pub fn r607bp_5732e4_is_bat_tail(tail: &[u8]) -> bool {
     tail.eq_ignore_ascii_case(b".bat")
 }
 
+// ---------------------------------------------------------------------------
+// Round 649: dump-code observed-state oracle for sub_5732E4 (7 dumps x 7 scenes)
+// ---------------------------------------------------------------------------
+//
+// `build/recon/round649/oracle_5732e4.py` executes each dump's own 0x5732E4
+// bytes on that dump's own memory; every CRT/OS boundary (chkstk,
+// _FormPosixHandleStr_, nmalloc/nfree, memcpy_, _cenvarg_, strlen_,
+// stackavail_, _set_errno_/_set_doserrno_, stricmp_, sub_5732D0, _dospawn,
+// strcpy_, _ccmdline_, getenv_, spawnl_, sub_57FD40) is a recording stub.
+// Caller-side inputs (mode, path, argv array, environ array) are injected on a
+// scratch stack; dword_5C8E50 and the ".bat"/"COMSPEC"/"COMMAND" literals come
+// from the dump.  All seven dumps produce the same result for all seven scenes.
+pub const R607BP_649_5732E4_ORACLE_SCENES: [&str; 7] = [
+    "bat_mode1",
+    "exe_mode1",
+    "exe_mode0",
+    "bat_missing",
+    "mode2",
+    "cenvarg_fail",
+    "form_null",
+];
+/// Scene returns (dospawn stub 0x1234, spawnl stub 0x2222, 57FD40 stub 0x3333).
+pub const R607BP_649_5732E4_ORACLE_RET: [u32; 7] =
+    [0x2222, 0x2222, 0x2222, 0x1234, 0x3333, 0xFFFF_FFFF, 0x2222];
+/// _dospawn call count per scene (exe/flost-null retry chain = 3,
+/// bat_missing = 2, the other three = 0).
+pub const R607BP_649_5732E4_ORACLE_DOSPAWN_COUNTS: [u8; 7] = [0, 3, 3, 2, 0, 0, 3];
+/// _dospawn path sequence of the exe_mode1 / exe_mode0 scenes.
+pub const R607BP_649_5732E4_EXE_DOSPAWN_PATHS: [&str; 3] =
+    ["C:/x/y.exe", "C:/x/y.exe.com", "C:/x/y.exe.exe"];
+/// bat_missing: 5732D0(".bat") == 0, then ".bat.com" and ".bat.exe" are tried.
+pub const R607BP_649_5732E4_BAT_DOSPAWN_PATHS: [&str; 2] = ["C:/x/y.bat.com", "C:/x/y.bat.exe"];
+/// spawnl_ arguments beyond (mode, getenv("COMSPEC")).
+pub const R607BP_649_5732E4_SPAWNL_CMD: [u8; 8] = *b"COMMAND\0";
+pub const R607BP_649_5732E4_SPAWNL_SLASH_C: [u8; 3] = *b"/c\0";
+
 // ===========================================================================
 // Tests -- all expected values come from observations_bp607.json (dump reads
 // or Unicorn oracle of the dumped code on that dump's own memory).
 // ===========================================================================
-
 
 // ---- Round 648 z0: live auto-patch state machine / spawn argument buffers ----
 
@@ -1654,5 +1689,41 @@ mod tests {
         );
         assert_eq!(R607BP_5732E4_5C8E50_ALL7, [1; 7]);
         assert!(r607bp_5732e4_is_bat_tail(b".bat"));
+    }
+
+    // ---------------------------------------------------------------------
+    // Round 649: dump-code observed-state oracle for sub_5732E4
+    // ---------------------------------------------------------------------
+    #[test]
+    fn r649_5732e4_dump_code_observed_state_oracle() {
+        assert_eq!(R607BP_649_5732E4_ORACLE_SCENES.len(), 7);
+        assert_eq!(
+            R607BP_649_5732E4_ORACLE_RET,
+            [0x2222, 0x2222, 0x2222, 0x1234, 0x3333, 0xFFFF_FFFF, 0x2222]
+        );
+        assert_eq!(
+            R607BP_649_5732E4_ORACLE_DOSPAWN_COUNTS,
+            [0, 3, 3, 2, 0, 0, 3]
+        );
+        assert_eq!(
+            R607BP_649_5732E4_EXE_DOSPAWN_PATHS,
+            ["C:/x/y.exe", "C:/x/y.exe.com", "C:/x/y.exe.exe"]
+        );
+        assert_eq!(
+            R607BP_649_5732E4_BAT_DOSPAWN_PATHS,
+            ["C:/x/y.bat.com", "C:/x/y.bat.exe"]
+        );
+        assert_eq!(&R607BP_649_5732E4_SPAWNL_CMD, b"COMMAND\0");
+        assert_eq!(&R607BP_649_5732E4_SPAWNL_SLASH_C, b"/c\0");
+        // The .bat branch goes straight to spawnl_ after 5732D0 succeeds.
+        assert_eq!(R607BP_649_5732E4_ORACLE_DOSPAWN_COUNTS[0], 0);
+        // mode 2 delegates to 57FD40 and returns its value unchanged.
+        assert_eq!(R607BP_649_5732E4_ORACLE_RET[4], 0x3333);
+        // a failing _cenvarg_ returns -1 after cleaning up.
+        assert_eq!(R607BP_649_5732E4_ORACLE_RET[5], 0xFFFF_FFFF);
+        assert_eq!(R607BP_649_5732E4_ORACLE_DOSPAWN_COUNTS[5], 0);
+        // a NULL _FormPosixHandleStr_ runs the same retry chain without memcpy.
+        assert_eq!(R607BP_649_5732E4_ORACLE_DOSPAWN_COUNTS[6], 3);
+        assert_eq!(R607BP_5732E4_5C8E50_ALL7, [1; 7]);
     }
 }

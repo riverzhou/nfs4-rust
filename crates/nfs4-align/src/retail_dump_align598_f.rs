@@ -1081,8 +1081,8 @@ mod tests {
         assert_eq!(R598_588CE0_STATE_A850_OFF, 4 * 850);
         assert_eq!(R598_588CE0_STATE_A851_OFF, 4 * 851);
         assert_eq!(R598_588CE0_STATE_A852_OFF, 4 * 852);
-        assert_eq!(R598_588CE0_STATE_A852_OFF + 4, R598_588CE0_STATE_BYTES);
-        assert_eq!(R598_588CE0_STATE_U16_OFF, R598_588CE0_STATE_BYTES);
+        assert_eq!(R598_588CE0_STATE_A852_OFF + 4, R598_588CE0_STATE_BYTES as usize);
+        assert_eq!(R598_588CE0_STATE_U16_OFF, R598_588CE0_STATE_BYTES as usize);
         assert_eq!(R598_588CE0_INIT_A849, 1);
         // The 324-dword copy reads a1+2100 (not 2096) and writes a1+372.
         assert_eq!(R598_588CE0_COPY_SRC_OFF, 2100);

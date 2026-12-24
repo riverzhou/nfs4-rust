@@ -792,7 +792,7 @@ fn sin_turns(x: f32) -> f32 {
 /// `sub_40E610`: orientation sign `v45`, the `40DD90` query, the clamps
 /// around `5CCA5C/60`, the `818-828` and `19C` clamps, the `824` threshold
 /// widening of `2C/24`, the `444` clamp `20`, the gain `1+pitch*0.0015`
-/// (10.0 in the special mode), `81C<1` scaling, signed `1C`, `4C`, the
+/// (10.0 in the special mode), `81C>1` scaling, signed `1C`, `4C`, the
 /// `40D910`/`40D550` decision and its `5C` sign handling, the
 /// `2084>1091505331 && 5C>0` slip term with sin/scale chain, the `43C<0`
 /// sign flip, the 0.15/0.5 output fields, the zero clears and the five
@@ -820,7 +820,12 @@ pub fn sub_40e610_upgrade(a: &Sub40e610Input) -> Sub40e610Trace {
     };
     let mut var_10 = a.d_5cca54 * var_18;
     let mut var_40 = a.d_5cca58 * var_18;
-    if a.a81c < 1.0 {
+    // Round 647: `fld [eax+81C]; fld1; fcompp; jae` (0x40E860..0x40E86D)
+    // skips the scaling when 81C <= 1 and multiplies only when 81C > 1.
+    // Unicorn on the inputlive/inputlive2 racer7 states (81C = 0.84084 /
+    // 0.9239999) leaves var40 = 4*var18 (0x40836922 / 0x408367E3), i.e. no
+    // scaling; the old `< 1.0` model was the inverted predicate.
+    if a.a81c > 1.0 {
         var_10 *= a.a81c;
         var_40 *= a.a81c;
     }
@@ -2098,6 +2103,31 @@ mod tests {
         special.sub40d910 = || -7.0;
         let t = sub_40e610_upgrade(&special);
         assert!(near(t.var_5c, -7.0, 1e-6));
+    }
+
+    /// Round 647: the 0x81C predicate of the dumped `sub_40E610` is
+    /// `81C > 1.0`, not `< 1.0`.  The instruction sequence at
+    /// 0x40E860..0x40E86D is `fld [eax+81C]; fld1; fcompp; jae 0x40E88D`:
+    /// `jae` is taken (skip the var10/var40 scaling) when 1 >= 81C.  Unicorn
+    /// on the inputlive racer7 state (81C = 0x3F57414A = 0.84084) leaves
+    /// var40 = 4*var18 = 0x40836922, i.e. the <=1 path is the unscaled one.
+    #[test]
+    fn retail_align_upgrade54_sub_40e610_81c_scales_only_above_one() {
+        let t = sub_40e610_upgrade(&e610_base());
+        assert!(near(t.g5ccb3c, -2.6, 1e-6));
+        // inputlive racer7's dumped 81C bits, below one: no scaling.
+        let mut below = e610_base();
+        below.a81c = f32::from_bits(0x3F57_414A);
+        let t = sub_40e610_upgrade(&below);
+        assert!(near(t.g5ccb3c, -2.6, 1e-6));
+        assert_eq!(t.g5ccb44, 3.0);
+        // strictly above one scales both var10 and var40.
+        let mut above = e610_base();
+        above.a81c = 1.5;
+        let t = sub_40e610_upgrade(&above);
+        assert!(near(t.g5ccb3c, -3.9, 1e-6));
+        // the 81C scaling does not touch the 5C path.
+        assert!(near(t.g5ccb44, 3.0, 1e-6));
     }
 
     fn c0_base() -> Sub404cc0State {

@@ -11,11 +11,11 @@
 //! |---|---|---|
 //! | 469100 | verified | 7/7 dword_9E7FB8 -> vulkana.dll `_THRASH_treset@0`; +0x42 `mov eax,1`; one poll returns 1 |
 //! | 46C900 | verified | 7/7 table @0x687B98[0..6] = six handlers; arena chains 17/2/2/17/17/0/17 nodes, types {0,5} |
-//! | 54C3A0 | partial | 570 entries / 629 attachment headers in 9 valid SHPI/GIMX containers, 0 type-0x6F; all walks return 0 |
+//! | 54C3A0 | verified (Round640 observed-state) | 570 entries / 629 attachment headers in 9 valid SHPI/GIMX containers, 0 type-0x6F; all walks return 0; Unicorn on 570 entries = 570 NULL |
 //! | 411890 | verified | 7/7 triple (5CCE98,5CCE9C,5CCEA0) in {0,-30}; dialog triple all zero; reset replay gives (0,0,0) |
 //! | 4A17F0 | verified | 7/7 23 objects @68A094: (+0x378 & 4)=0 -> object+0x110; upper names BMW5..KNOC |
 //! | 4B9290 | verified | 7/7 18/10 slider widgets: rint((d140>>16+d142>>16-c - (d140>>16+c)) * f32@112) |
-//! | 45F2B0 | partial | 7/7 word_681714=0, dword_681718=0; immediate post-call dirty=1 never captured |
+//! | 45F2B0 | verified (Round640 observed-state) | 7/7 word_681714=0, dword_681718=0; Unicorn: EAX=1, word=1, dirty=1 on all 7 |
 //! | 511210 | verified | 7/7 829060=0; 6/7 poll outputs = 689518/689510/689514; return is polled Y; dialog differs |
 //!
 //! These are pure, unwired dump-alignment functions; they change no engine behaviour.
@@ -1521,5 +1521,31 @@ mod tests {
         assert_eq!(matched, 6);
         // 511210 owns only the timer clear; sub_511240 writes the +640 delay.
         assert_eq!(R603AD_511210_TIMER_CLEAR_SITE, 0x0051_1224);
+    }
+
+    #[test]
+    fn r640_45f2b0_54c3a0_dump_code_oracle_closure() {
+        // Unicorn ran 0x0045F2B0 on every dump's own (word=0, dirty=0):
+        // 7/7 EAX=1, word 0->1 and dword_681718 0->1.  That is exactly
+        // r603ad_45f2b0_toggle(dumped word), so the oracle-closed branch is
+        // the old-0 -> (1,1) transition (not merely the settled dump state).
+        for i in 0..7 {
+            assert_eq!(R603AD_45F2B0_WORD[i], 0);
+            assert_eq!(R603AD_45F2B0_DIRTY[i], 0);
+            assert_eq!(r603ad_45f2b0_toggle(R603AD_45F2B0_WORD[i]), (true, 1, 1));
+        }
+        // Unicorn ran 0x0054C3A0 with EAX=every one of the 570 valid SHPI
+        // entry headers: 570/570 returned NULL and traversed 629 attachment
+        // headers in total (0 with tag 0x6F), matching the Rust walk counts.
+        let mut entries = 0u32;
+        let mut visits = 0u32;
+        for di in 0..7 {
+            for &(_, count, v) in R603AD_54C3A0_CONTAINERS[di] {
+                entries += count;
+                visits += v;
+            }
+        }
+        assert_eq!((entries, visits), (570, 629));
+        assert_eq!(R603AD_54C3A0_TEXT_HITS, [0u32; 7]);
     }
 }

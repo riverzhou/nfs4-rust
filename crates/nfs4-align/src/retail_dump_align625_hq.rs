@@ -1952,4 +1952,43 @@ mod tests {
         assert_eq!(run(2, 1, 95, 100), (95, 1));
         assert_eq!(run(1, 0, -175, 100), (-175, 0));
     }
+
+    #[test]
+    fn r640_4eada0_dump_code_oracle_packet_all_seven() {
+        // Unicorn ran the dumped 235-byte 0x004EADA0 body with no stubs on
+        // each dump's own memory: 7/7 returned 0 and copied this exact 28-byte
+        // packet into 0x8217B8 (28 zero bytes in the dump beforehand).
+        const ORACLE_PKT: [u8; 28] = [
+            0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x38, 0x00, 0x00, 0xff, 0xff,
+            0x7f, 0x3f, 0x51, 0x0c, 0x21, 0x3f, 0x3d, 0x0a, 0x0f, 0x40, 0x00, 0x00, 0x00, 0x00,
+        ];
+        assert_eq!(ORACLE_PKT[0], R625HQ_4EADA0_TYPE);
+        assert_eq!(u32::from_le_bytes(ORACLE_PKT[4..8].try_into().unwrap()), 0); // v5 = (i16) sub_4FBBA0(826568>>16) = 0
+        assert_eq!(
+            u32::from_le_bytes(ORACLE_PKT[8..12].try_into().unwrap()),
+            0x3802
+        ); // *(sub_4734F0(0xA)+0x378)
+        assert_eq!(
+            ORACLE_PKT[12..24].to_vec(),
+            vec![0xff, 0xff, 0x7f, 0x3f, 0x51, 0x0c, 0x21, 0x3f, 0x3d, 0x0a, 0x0f, 0x40]
+        );
+        assert_eq!(
+            u32::from_le_bytes(ORACLE_PKT[12..16].try_into().unwrap()),
+            0x3f7f_ffff
+        );
+        assert_eq!(
+            u32::from_le_bytes(ORACLE_PKT[16..20].try_into().unwrap()),
+            0x3f21_0c51
+        );
+        assert_eq!(
+            u32::from_le_bytes(ORACLE_PKT[20..24].try_into().unwrap()),
+            0x400f_0a3d
+        );
+        assert_eq!(ORACLE_PKT[24], 0); // flag byte: all five dump gates are 0
+        assert_eq!(R625HQ_4EADA0_STRIDE, 0x1c);
+        assert_eq!(28usize, ORACLE_PKT.len());
+        assert_eq!(R625HQ_4EADA0_7C4B40_DUMP, [0x0A; 7]);
+        assert_eq!(R625HQ_4EADA0_826568_DUMP, [1; 7]);
+        assert_eq!(R625HQ_4EADA0_UNK8217B8_DUMP, [0u8; 28]);
+    }
 }

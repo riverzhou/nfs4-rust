@@ -14,7 +14,7 @@
 //! | 0x00546BB0 | `nullsub_1` | 7/7 code `C3`; `0x5C3A28 = 0x5C3A2C = 0x546BB0` in all dumps |
 //! | 0x004F8610 | `sub_4F8610` | 172 global slots `0x825DE0..0x82608C` all zero in 7/7 dumps; slot counts 45/42/10/66/9; case 3 calls GetProcAddress 67x (0x825FAC written twice) |
 //! | 0x0043CBA0 | `sub_43CBA0` | 6/7 dumps: `0x660DF0[2*i] = 0x65A9F0 + 800*i` for i=1..31, odd entries 0; records carry the decompiled per-slot constants |
-//! | 0x00456000 | `sub_456000` | `flt_5B0830/flt_5B0834` = 0.8/0.2 (4 dumps), 0.2/0.0 (gstatecheck2), 1.0/0.0 (dialog,pause) |
+//! | 0x00456000 | `sub_456000` | `flt_5B0830/flt_5B0834` = 0.8/0.2 (4 dumps), 0.2/0.0 (gstatecheck2), 1.0/0.0 (dialog,pause); Round642 live material-node pools (flags=4) give 78 observed-state oracle runs, route(byte vis)/weight bit-exact |
 //! | 0x004D6080 | `sub_4D6080` | `flt_599A87..` = 0.5/100/0.25/24/6/4/110/0.01 in 7/7; layout 72/27/4.5/4.5/4316 in 6/7; HUD item 0 gate = (1,1,type 0); racer[0]+1368 floats all 0 |
 //! | 0x004B10B0 | `sub_4B10B0` | 7/7 code; live dialog widget table (576 entries, 0x68DB34/0x118) gives 3 lists at 0x690C6C/0x690E9C/0x6910CC; dump-code oracle matches the model (Round641) |
 //!
@@ -1903,6 +1903,154 @@ mod tests {
                 | R607BN_456000_ROUTE_BLEND143
                 | R607BN_456000_ROUTE_RET_A3_8
         );
+    }
+
+    /// Round 642 — `sub_456000` re-run with the **live** material quads walked
+    /// out of every dump's material-node pool (node: +0 next, +4 word2 == 0,
+    /// +6 flags == 4, +8..+20 four material pointers, +24 light pointer).
+    /// Pools: pairfinal 1371, gstatecheck 1220, gstatecheck2 1220, inputlive
+    /// 1369, inputlive2 1375, pause 309 nodes; dialog has no such pool.
+    ///
+    /// For each visited node the dumped 0x456000 body ran under Unicorn with
+    /// EAX/EDX/ECX/EBX = the quad's p0/p1/p2/p3; 9E7FEC/9E8014/4584F0 were
+    /// stubbed to record their arguments.  78 (dump x distinct raw `+20`
+    /// visibility tuple) runs match `r607bn_456000_route` bit-for-bit — also
+    /// for non-0/1 bytes (16, 10, 160, 192, 224, ...).  The temporary `+8`
+    /// bits read at the stubs match `r607bn_456000_weight` for k/b = .8/.2,
+    /// .2/0 and 1/0.  Retval: RET_F observed as the 0xA5A5 stub return,
+    /// RET_A3_8 as `a3 + 8` bits, RET_RESULT as `low | (low & a3) << 8`.
+    #[test]
+    fn r642_456000_live_material_nodes_match_dump_oracle() {
+        // (raw vis [a1+20, a2+20, a4+20, a3+20], route, ret low16, a3+8 low16)
+        const LIVE_ROUTES: [([u8; 4], u8, u16, u16); 78] = [
+            ([0, 0, 0, 0], 48, 60796, 60796),      // pairfinal 0000
+            ([0, 0, 0, 2], 134, 42405, 40690),     // pairfinal 0001
+            ([0, 0, 1, 0], 133, 42405, 64643),     // pairfinal 0010
+            ([0, 0, 16, 16], 133, 42405, 7317),    // pairfinal 0011
+            ([0, 2, 0, 2], 133, 42405, 14294),     // pairfinal 0101
+            ([0, 2, 16, 16], 133, 42405, 56668),   // pairfinal 0111
+            ([1, 0, 1, 0], 133, 42405, 27342),     // pairfinal 1010
+            ([1, 0, 16, 16], 133, 42405, 8562),    // pairfinal 1011
+            ([1, 9, 0, 9], 133, 42405, 3081),      // pairfinal 1101
+            ([1, 1, 16, 16], 133, 42405, 10810),   // pairfinal 1111
+            ([0, 0, 0, 0], 48, 2415, 2415),        // gstatecheck 0000
+            ([0, 0, 0, 2], 134, 42405, 30930),     // gstatecheck 0001
+            ([0, 0, 1, 0], 133, 42405, 14353),     // gstatecheck 0010
+            ([0, 0, 10, 2], 133, 42405, 6530),     // gstatecheck 0011
+            ([0, 8, 0, 0], 41, 63383, 63383),      // gstatecheck 0100
+            ([0, 2, 0, 2], 133, 42405, 11854),     // gstatecheck 0101
+            ([0, 16, 10, 2], 133, 42405, 43877),   // gstatecheck 0111
+            ([8, 0, 0, 0], 133, 42405, 9475),      // gstatecheck 1000
+            ([1, 0, 1, 0], 133, 42405, 12260),     // gstatecheck 1010
+            ([224, 0, 10, 10], 133, 42405, 29026), // gstatecheck 1011
+            ([8, 8, 0, 0], 133, 42405, 63335),     // gstatecheck 1100
+            ([10, 10, 0, 16], 133, 42405, 56073),  // gstatecheck 1101
+            ([9, 8, 1, 0], 133, 42405, 53916),     // gstatecheck 1110
+            ([10, 16, 10, 16], 133, 42405, 22187), // gstatecheck 1111
+            ([0, 0, 0, 0], 48, 2415, 2415),        // gstatecheck2 0000
+            ([0, 0, 0, 2], 134, 42405, 30930),     // gstatecheck2 0001
+            ([0, 0, 1, 0], 133, 42405, 14353),     // gstatecheck2 0010
+            ([0, 0, 10, 2], 133, 42405, 6530),     // gstatecheck2 0011
+            ([0, 8, 0, 0], 41, 63383, 63383),      // gstatecheck2 0100
+            ([0, 2, 0, 2], 133, 42405, 11854),     // gstatecheck2 0101
+            ([0, 16, 10, 2], 133, 42405, 43877),   // gstatecheck2 0111
+            ([8, 0, 0, 0], 133, 42405, 9475),      // gstatecheck2 1000
+            ([1, 0, 1, 0], 133, 42405, 12260),     // gstatecheck2 1010
+            ([224, 0, 10, 10], 133, 42405, 29026), // gstatecheck2 1011
+            ([8, 8, 0, 0], 133, 42405, 63335),     // gstatecheck2 1100
+            ([10, 10, 0, 16], 133, 42405, 56073),  // gstatecheck2 1101
+            ([9, 8, 1, 0], 133, 42405, 53916),     // gstatecheck2 1110
+            ([10, 16, 10, 16], 133, 42405, 22187), // gstatecheck2 1111
+            ([0, 0, 0, 0], 48, 60433, 60433),      // inputlive 0000
+            ([0, 0, 0, 2], 134, 42405, 6091),      // inputlive 0001
+            ([0, 0, 1, 0], 133, 42405, 30254),     // inputlive 0010
+            ([0, 0, 16, 16], 133, 42405, 11925),   // inputlive 0011
+            ([0, 2, 0, 2], 133, 42405, 8294),      // inputlive 0101
+            ([0, 2, 16, 16], 133, 42405, 9589),    // inputlive 0111
+            ([1, 0, 1, 0], 133, 42405, 40963),     // inputlive 1010
+            ([1, 0, 16, 16], 133, 42405, 13170),   // inputlive 1011
+            ([1, 9, 0, 9], 133, 42405, 40013),     // inputlive 1101
+            ([1, 1, 16, 16], 133, 42405, 15418),   // inputlive 1111
+            ([0, 0, 0, 0], 48, 6911, 6911),        // inputlive2 0000
+            ([0, 0, 0, 2], 134, 42405, 46267),     // inputlive2 0001
+            ([0, 0, 1, 0], 133, 42405, 28619),     // inputlive2 0010
+            ([0, 0, 16, 16], 133, 42405, 35470),   // inputlive2 0011
+            ([0, 16, 0, 0], 41, 45550, 45550),     // inputlive2 0100
+            ([0, 2, 0, 2], 133, 42405, 1954),      // inputlive2 0101
+            ([0, 10, 16, 0], 133, 42405, 0),       // inputlive2 0110
+            ([0, 6, 2, 160], 133, 42405, 49440),   // inputlive2 0111
+            ([192, 0, 0, 0], 133, 42405, 45835),   // inputlive2 1000
+            ([10, 0, 0, 6], 133, 42405, 53283),    // inputlive2 1001
+            ([1, 0, 1, 0], 133, 42405, 35252),     // inputlive2 1010
+            ([160, 0, 2, 10], 133, 42405, 48730),  // inputlive2 1011
+            ([16, 16, 0, 0], 133, 42405, 0),       // inputlive2 1100
+            ([10, 2, 0, 10], 133, 42405, 1340),    // inputlive2 1101
+            ([6, 2, 160, 0], 133, 42405, 0),       // inputlive2 1110
+            ([10, 16, 10, 10], 65, 2570, 28086),   // inputlive2 1111
+            ([0, 0, 0, 0], 48, 12556, 12556),      // pause 0000
+            ([0, 0, 0, 1], 134, 42405, 50225),     // pause 0001
+            ([0, 0, 8, 0], 133, 42405, 13993),     // pause 0010
+            ([0, 0, 1, 1], 133, 42405, 52077),     // pause 0011
+            ([0, 4, 0, 0], 41, 28918, 28918),      // pause 0100
+            ([0, 1, 0, 1], 133, 42405, 7533),      // pause 0101
+            ([0, 1, 8, 1], 133, 42405, 6136),      // pause 0111
+            ([8, 0, 0, 0], 133, 42405, 62483),     // pause 1000
+            ([8, 0, 8, 0], 133, 42405, 6193),      // pause 1010
+            ([8, 0, 8, 8], 65, 2056, 63128),       // pause 1011
+            ([8, 8, 0, 0], 133, 42405, 54729),     // pause 1100
+            ([8, 8, 0, 9], 133, 42405, 55127),     // pause 1101
+            ([9, 8, 1, 0], 133, 42405, 54729),     // pause 1110
+            ([10, 16, 2, 6], 65, 514, 60386),      // pause 1111
+        ];
+        for (i, (vis, route, ret16, a3_low16)) in LIVE_ROUTES.iter().enumerate() {
+            let got = r607bn_456000_route(*vis);
+            assert_eq!(got, *route, "live material node {i}: {vis:?}");
+            if *route & R607BN_456000_ROUTE_RET_F != 0 {
+                assert_eq!(*ret16, 0xa5a5, "RET_F node {i}");
+            } else if *route & R607BN_456000_ROUTE_RET_A3_8 != 0 {
+                assert_eq!(*ret16, *a3_low16, "RET_A3_8 node {i}");
+            } else {
+                let [a, b, d, c] = *vis;
+                let low = if (a & b & d & c) != 0 {
+                    a & b & d
+                } else {
+                    d & a
+                };
+                let expected = u16::from(low) | (u16::from(low & c) << 8);
+                assert_eq!(*ret16, expected, "RET_RESULT node {i}");
+            }
+        }
+        // Temporary +8 bits seen at the 9E7FEC/9E8014 stubs on live structs.
+        const LIVE_WEIGHTS: [(u32, u32, u32, u32); 25] = [
+            (0x42d1f4ec, 0x3f4ccccd, 0x3e4ccccd, 0x3f7e0c93), // inputlive2 0000
+            (0x42cda889, 0x3f4ccccd, 0x3e4ccccd, 0x3f7e0223), // inputlive2 0000
+            (0x42c9d15f, 0x3f4ccccd, 0x3e4ccccd, 0x3f7df86f), // inputlive2 0000
+            (0x42c51aff, 0x3f4ccccd, 0x3e4ccccd, 0x3f7dec03), // inputlive2 0000
+            (0x3f800000, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // inputlive2 0100
+            (0x3f7eb30b, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // inputlive2 0100
+            (0x3f7eb1ee, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // inputlive2 0100
+            (0x3e4b0797, 0x3e4ccccd, 0x00000000, 0x0),        // gstatecheck2 0000
+            (0x3e4b0a38, 0x3e4ccccd, 0x00000000, 0x0),        // gstatecheck2 0000
+            (0x3e4b06cb, 0x3e4ccccd, 0x00000000, 0x0),        // gstatecheck2 0000
+            (0x3e4b096f, 0x3e4ccccd, 0x00000000, 0x0),        // gstatecheck2 0000
+            (0x3f7c1d8f, 0x3f800000, 0x00000000, 0x0),        // pause 0001
+            (0x4247e582, 0x3f800000, 0x00000000, 0x3f7ae09a), // pause 0001
+            (0x3f7c310c, 0x3f800000, 0x00000000, 0x0),        // pause 0001
+            (0x3f7e0ddf, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // pairfinal 0000
+            (0x3f7e037e, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // pairfinal 0000
+            (0x3f7df9d6, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // pairfinal 0000
+            (0x3f7ded7c, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // pairfinal 0000
+            (0x3e4b0797, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // gstatecheck 0000
+            (0x3e4b0a38, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // gstatecheck 0000
+            (0x3e4b06cb, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // gstatecheck 0000
+            (0x3e4b096f, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // gstatecheck 0000
+            (0x3e494459, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // gstatecheck 0100
+            (0x3e492503, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // gstatecheck 0100
+            (0x3e48f797, 0x3f4ccccd, 0x3e4ccccd, 0x3e4ccccd), // gstatecheck 0100
+        ];
+        for (i, (inp, k, b, out)) in LIVE_WEIGHTS.iter().enumerate() {
+            assert_eq!(r607bn_456000_weight(*inp, *k, *b), *out, "live weight {i}");
+        }
     }
 
     #[test]

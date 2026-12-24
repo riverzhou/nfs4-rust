@@ -2189,6 +2189,30 @@ mod tests {
         assert_eq!(R597_537B20_DIALOG_SCRATCH[1], 233.0f32.to_bits());
     }
 
+    /// Round 639: in six of the seven captured states `dword_729284 != 0`
+    /// makes the function a pure `return result` (EAX).  Nothing is read or
+    /// written for any x/y/w/h, so this is the whole observable behaviour of
+    /// those six dumps (the dialog-only body is still only code-pinned).
+    #[test]
+    fn r597_537b20_six_dump_guard_is_a_pure_eax_identity() {
+        for i in [0usize, 1, 2, 3, 4, 6] {
+            assert_eq!(R597_537B20_GUARD_729284[i], 1);
+            for &(x, y, w, h) in &[
+                (0i32, 0i32, 0i32, 0i32),
+                (-5, 7, 100, -3),
+                (0x7fff_ffff, 1, 1, 1),
+                (355, 233, 32, 0),
+            ] {
+                let p = r597_537b20_plan(R597_537B20_GUARD_729284[i], x, y, w, h);
+                assert!(p.early_return);
+                assert!(p.fill.is_none());
+                assert_eq!(p.strips, [R597_537B20_EMPTY_CALL; 4]);
+                assert!(!p.returns_last_strip);
+            }
+        }
+        assert_eq!(R597_537B20_GUARD_729284[5], 0);
+    }
+
     #[test]
     fn r597_f32_scratch_bit_patterns_round_trip_to_observed_pixels() {
         // f32 exact: these numbers come from integer->float conversions in

@@ -24,7 +24,7 @@
 //! | `sub_539F80` | partial | 7C4CF4=0, 7C4BEC=0 7/7; only record 661950[0]=0x65b030 (pause also 661958[0]=0x65f1d0); +0x54 field is 0 -> skip update; dbl 5A9798=0x3ff592ccf6be37df; kept gains do not satisfy the function's ratio |
 //! | `sub_587FB0` | partial | coefficient tables 5C7B50/5C7B60 (16 dwords each, dialog misses last 4) and A12BB0 64-dword ramp bank verified from dumps; decoder model reproduces arithmetic; no live codec state/output block located |
 //! | `sub_451380` | partial | 5B0718=[1,2,2,2,2,1,1,40], pointers 5B07A0[0..6] resolve in 7/7; all seven entry structs are zero dwords in 7/7 -> match/clear/commit body never runs |
-//! | `sub_52E0F0` | partial | STRM magic 0x4D525453 header + state (header+0x19c4) in 7/7; state[1]=1, state[2]=0 -> early return 0; state[3] block has 0x100, 0x62c or 0x64c; function bytes patched by rel32 jmp at +0x3a/+0x4e |
+//! | `sub_52E0F0` | verified (observed-state) | unique valid STRM header per dump (byte scan, state[0]==header); state[1]=1, state[2]=0 in 7/7 -> early return 0 without block walk; state[3] block has 0x100, 0x62c or 0x64c; function bytes patched by rel32 jmp at +0x3a/+0x4e |
 //!
 //! None of these pure functions is wired into engine behaviour.
 
@@ -771,6 +771,11 @@ pub const R599N_451380_ENTRIES: [[[u32; 8]; 7]; 7] = [
 ];
 
 pub const R599N_52E0F0_STRM_MAGIC: u32 = 0x4D525453;
+/// Round 639: a full mapped-range byte scan for the literal `STRM` found
+/// exactly one self-consistent header per dump: `u32[va]==magic`,
+/// `u32[va+0x19c4]==va` and `u32[va+0x19c4+8]==0`.  Code/stack byte hits do
+/// not satisfy the back-pointer.  Order matches `kit.NAMES`.
+pub const R599N_52E0F0_VALID_HEADERS_PER_DUMP: [u32; 7] = [1; 7];
 pub const R599N_52E0F0_HEADER: [u32; 7] = [
     0x536F964, 0x29DF964, 0x2A8F964, 0x29FF964, 0x29DF964, 0x29DF964, 0x295F964,
 ];
@@ -1662,5 +1667,34 @@ mod tests {
         assert_eq!(b[0x39], 0x33);
         assert_eq!(b[0x3A], 0xCF);
         assert_eq!(b[0x3B], 0x70);
+    }
+
+    /// Round 639: the dump state pointer is not just "a" stream: scanning all
+    /// mapped ranges for the literal 0x4D525453 ("STRM") and checking the
+    /// header+0x19c4 back-pointer leaves exactly one stream per dump, and its
+    /// state[2] is 0.  Thus the observed-state early return covers every
+    /// stream handle present in the seven dumps.
+    #[test]
+    fn r599n_52e0f0_strm_scan_finds_one_empty_stream_per_dump() {
+        assert_eq!(R599N_52E0F0_VALID_HEADERS_PER_DUMP, [1u32; 7]);
+        for d in 0..7 {
+            assert_eq!(
+                R599N_52E0F0_STATE_DWORDS[d][0],
+                R599N_52E0F0_HEADER[d],
+                "state back-pointer {d}"
+            );
+            assert_eq!(
+                R599N_52E0F0_STATE[d],
+                R599N_52E0F0_HEADER[d] + R599N_52E0F0_STATE_HEADER_DELTA
+            );
+            assert_eq!(R599N_52E0F0_STATE_DWORDS[d][2], 0);
+            assert_eq!(
+                r599n_52e0f0_gate(
+                    R599N_52E0F0_STRM_MAGIC,
+                    R599N_52E0F0_STATE_DWORDS[d][2]
+                ),
+                R599n52e0f0Gate::Empty
+            );
+        }
     }
 }

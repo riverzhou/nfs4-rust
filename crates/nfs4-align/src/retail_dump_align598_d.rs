@@ -507,6 +507,14 @@ pub fn r598_55d240_eval(
     R59855d240Eval { ret: None, out: 0 }
 }
 
+/// Every `sub_55D240` call site in the binary first forms the record address
+/// as `dword_9EDAF0 + 104 * (index & 31)` (e.g. 0x55D81A/0x55D82B in the
+/// decompiled callers).  So the function's whole dumped input domain is the
+/// 32-record inline table checked below, not an arbitrary pointer.
+pub fn r598_55d240_caller_record(base: u32, index: u32) -> u32 {
+    base.wrapping_add(R598_9EDAF0_RECORD_BYTES as u32 * (index & 31))
+}
+
 // ===========================================================================
 // 4. sub_4C14E0 @ 0x004C14E0 — five-term global predicate
 // ===========================================================================
@@ -921,6 +929,39 @@ mod tests {
                 out: 0
             }
         );
+    }
+
+    /// Round 639: callers can only pass one of the 32 inline records.  All 32
+    /// are either absent (`*a1==0`) or present with `+0x18`, list-A head
+    /// `+0x24` and list-B head `+0x40` all zero, so every dumped record and
+    /// every tag value gives the same result: return 0, `*a3=0`.
+    #[test]
+    fn r598_55d240_all_32_dumped_records_return_zero_for_any_tag() {
+        assert_eq!(R598_9EDAF0_RECORDS, 32);
+        assert_eq!(R598_9EDAF0_RECORD_BYTES, 104);
+        assert_eq!(R598_9EDAF0_OFF18_OR, 0);
+        assert_eq!(R598_9EDAF0_OFF24_OR, 0);
+        assert_eq!(R598_9EDAF0_OFF40_OR, 0);
+        for d in 0..7 {
+            // Prove the caller index wraps modulo 32 around the dumped table.
+            let base = R598_9EDAF0_BASES[d];
+            assert_eq!(r598_55d240_caller_record(base, 0), base);
+            assert_eq!(r598_55d240_caller_record(base, 31), base + 31 * 104);
+            assert_eq!(r598_55d240_caller_record(base, 32), base);
+            assert_eq!(r598_55d240_caller_record(base, 63), base + 31 * 104);
+            let mask = R598_9EDAF0_ACTIVE_MASKS[d];
+            for i in 0..R598_9EDAF0_RECORDS as u32 {
+                let present = mask & (1u32 << i) != 0;
+                for tag in [0u32, 1, 0x55CEB0, 0xFFFF_FFFF] {
+                    let ev = r598_55d240_eval(present, None, tag, None, None);
+                    assert_eq!(
+                        ev,
+                        R59855d240Eval { ret: None, out: 0 },
+                        "dump {d} record {i} tag {tag:#x}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

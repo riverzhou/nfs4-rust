@@ -524,6 +524,24 @@ pub const R609BZ_9E6FC4_FIRST: [u32; 7] = [
     0x029d_e760,
     0x0295_e760,
 ];
+/// First dword of the live record at `9E6FC4[0]` in the seven dumps:
+/// always `R609BZ_9E6FC4_FIRST[i] + 80` (the record's self pointer written by
+/// `*(DWORD*)a3 = a3 + 80`).  Its `+12` index word is 0 in all seven dumps and
+/// matches `byte_9E7044[0]=0`, the registration slot byte.  Other record
+/// fields (e.g. `+8`: 0x4E7/0x508/0x41/0x5AD) were overwritten after
+/// registration and do not retain the init-time values, so this remains only
+/// a linkage observation and the row stays partial.
+pub const R609BZ_9E6FC4_FIRST_HEAD: [u32; 7] = [
+    0x0536_e7b0,
+    0x029d_e7b0,
+    0x02a8_e7b0,
+    0x029f_e7b0,
+    0x029d_e7b0,
+    0x029d_e7b0,
+    0x0295_e7b0,
+];
+pub const R609BZ_9E6FC4_FIRST_INDEX: [u32; 7] = [0; 7];
+pub const R609BZ_9E7044_SLOT0: [u8; 7] = [0; 7];
 pub const R609BZ_54A150_VEC: [u32; 5] = [
     0x1111_1111,
     0x2222_2222,
@@ -1151,6 +1169,12 @@ mod tests {
             table[0] = R609BZ_9E6FC4_FIRST[i];
             assert_ne!(table[0], 0);
             assert_eq!(r609bz_54a150_slot(R609BZ_54A150_ENABLED[i], &table), 1);
+            assert_eq!(
+                R609BZ_9E6FC4_FIRST[i].wrapping_add(80),
+                R609BZ_9E6FC4_FIRST_HEAD[i]
+            );
+            assert_eq!(R609BZ_9E6FC4_FIRST_INDEX[i], 0);
+            assert_eq!(R609BZ_9E7044_SLOT0[i], R609BZ_9E6FC4_FIRST_INDEX[i] as u8);
         }
         assert_eq!(r609bz_54a150_slot(0, &[0; 32]), -10);
         assert_eq!(r609bz_54a150_slot(1, &[0; 32]), 0);
@@ -1176,7 +1200,7 @@ mod tests {
             &R609BZ_54A150_VEC,
         );
         assert_eq!(r609bz_54a150_words(&init0), R609BZ_54A150_STRUCT_A6_0);
-        // Field offsets: +0 = a3+80, +21 = a2 byte, +24 = a6 flag, +60..+76 = a1[0..5].
+        // Field offsets: +0 = a3+80, +21 = a2 byte, +24 = a6 flag, +60..+76 = a1[0..4].
         assert_eq!(R609BZ_54A150_STRUCT_A6_1[0], 0x1001_c150);
         assert_eq!(R609BZ_54A150_STRUCT_A6_1[5], 0x300);
         assert_eq!(R609BZ_54A150_STRUCT_A6_1[6], 1);

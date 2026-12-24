@@ -9,7 +9,7 @@
 //!
 //! | function | status | dump observation |
 //! |---|---|---|
-//! | `sub_552840` | partial | text-bbox accumulator over 32-byte THRASH vertex records; a real 44-vertex (11-quad) glyph array at 0x00DAFF6E8 in pairfinal yields min=0 (zero-seeded), max=(68,134); no original width output paired with that array survives because sub_553900 frees the array, so no direct output comparison |
+//! | `sub_552840` | verified (observed-state, Round643) | text-bbox accumulator over 32-byte THRASH vertex records; 44-vertex (11-quad) array in pairfinal is model-checked, and the dialog live glyph runs (176 vertices, 5 menu strings, font 0x0686E4B8) reproduce the caller-persisted menu widths 61/58/48/62/35 and heights 16/14/14/14/14 bit-exactly |
 //! | `sub_55CFE0` | verified (observed-state) | `dword_9EDAF0` 4096-byte slot array (104-byte stride, 39 slots); slots 0 and 4 initialized (`+0=1`), their 24-bit seq counters at +0x60 are 3 / {272,264,267,280,277}, +0x64=255; pool 0x9EDB1C has head/tail 48 bytes apart |
 //! | `sub_5465A0` | verified (observed-state) | thread record at 0x9E6D14 = `[handle,0,3,0,threadId]` (handle 0xD98/0xD00, threadIds 0x5AC0,0x4E0C,0x4E20,0x4C2C,0x4464); `dword_9E6CA8=1`; CS at `dword_5C3A24` unlocked (`[FFFF_FFFF,FFFF_FFFF,0,0,0,0200_07D0]`) |
 //! | `sub_54C4A0` | verified | `off_5C3AC4` -> 0x5AA0F8 -> `".fsh"` in all five dumps; backward scan stops at `. : / \`; caller format strings `"%s%s.qfs"`@0x59736C / `"%s%sfsh"`@0x597375 / `"%shud.qfs"`@0x5A9B60 / `"Slides\T%d_%02d.qfs"`@0x59A0AC |
@@ -1666,6 +1666,270 @@ mod tests {
         assert_eq!(R596_552840_ALLOC_FN5, 0x0055_B820);
         assert_eq!(R596_552840_FREE_FN6, 0x0055_B750);
         assert_eq!(R596_552840_GLYPH_RHW_WORD, 0x3F7F_FF58);
+    }
+
+    // Round643: dialog live state. sub_480890 writes menu width = sub_49F240(text,0) + 5;
+    // sub_49F240's dialog fallback returns sub_552840's a4 float truncation.  The five
+    // dialog rows at 0x726CA0 + 8*i store w = 66/63/53/67/40, i.e. live widths
+    // 61/58/48/62/35.  Re-running the dump's own 0x552840 on the dump's font handle
+    // dword_5B8490[0]=0x0686E4B8 and the five live text pointers captures these glyph
+    // runs at 0x5528A5 (the 553700 return temp) before 553900 frees them.  Feeding the
+    // captured 176 live vertices + object+0x18 extra_max back through the pure model
+    // reproduces the live width and height bit patterns exactly.
+    #[test]
+    fn r643_552840_dialog_live_glyph_runs_match_caller_persisted_menu_widths() {
+        // (text, live glyph quads' v0 xy pairs, object+0x18 extra_max, live width, live height, glyph count)
+        const RUNS: [(&str, &[(f32, f32)], f32, f32, f32, usize); 5] = [
+            (
+                "Single Race",
+                &[
+                    (0.0, 3.0),
+                    (8.0, 3.0),
+                    (8.0, 14.0),
+                    (0.0, 14.0),
+                    (7.0, 3.0),
+                    (10.0, 3.0),
+                    (10.0, 14.0),
+                    (7.0, 14.0),
+                    (11.0, 5.0),
+                    (17.0, 5.0),
+                    (17.0, 14.0),
+                    (11.0, 14.0),
+                    (16.0, 5.0),
+                    (23.0, 5.0),
+                    (23.0, 16.0),
+                    (16.0, 16.0),
+                    (22.0, 3.0),
+                    (25.0, 3.0),
+                    (25.0, 14.0),
+                    (22.0, 14.0),
+                    (25.0, 5.0),
+                    (32.0, 5.0),
+                    (32.0, 14.0),
+                    (25.0, 14.0),
+                    (35.0, 3.0),
+                    (43.0, 3.0),
+                    (43.0, 14.0),
+                    (35.0, 14.0),
+                    (42.0, 5.0),
+                    (49.0, 5.0),
+                    (49.0, 14.0),
+                    (42.0, 14.0),
+                    (48.0, 5.0),
+                    (55.0, 5.0),
+                    (55.0, 14.0),
+                    (48.0, 14.0),
+                    (54.0, 5.0),
+                    (61.0, 5.0),
+                    (61.0, 14.0),
+                    (54.0, 14.0),
+                ],
+                60.0,
+                61.0,
+                16.0,
+                40,
+            ),
+            (
+                "Hot Pursuit",
+                &[
+                    (1.0, 3.0),
+                    (8.0, 3.0),
+                    (8.0, 14.0),
+                    (1.0, 14.0),
+                    (8.0, 5.0),
+                    (15.0, 5.0),
+                    (15.0, 14.0),
+                    (8.0, 14.0),
+                    (14.0, 3.0),
+                    (18.0, 3.0),
+                    (18.0, 14.0),
+                    (14.0, 14.0),
+                    (20.0, 3.0),
+                    (28.0, 3.0),
+                    (28.0, 14.0),
+                    (20.0, 14.0),
+                    (28.0, 6.0),
+                    (34.0, 6.0),
+                    (34.0, 14.0),
+                    (28.0, 14.0),
+                    (34.0, 5.0),
+                    (40.0, 5.0),
+                    (40.0, 14.0),
+                    (34.0, 14.0),
+                    (39.0, 5.0),
+                    (46.0, 5.0),
+                    (46.0, 14.0),
+                    (39.0, 14.0),
+                    (46.0, 6.0),
+                    (52.0, 6.0),
+                    (52.0, 14.0),
+                    (46.0, 14.0),
+                    (51.0, 3.0),
+                    (54.0, 3.0),
+                    (54.0, 14.0),
+                    (51.0, 14.0),
+                    (54.0, 3.0),
+                    (58.0, 3.0),
+                    (58.0, 14.0),
+                    (54.0, 14.0),
+                ],
+                57.0,
+                58.0,
+                14.0,
+                40,
+            ),
+            (
+                "Knockout",
+                &[
+                    (1.0, 3.0),
+                    (9.0, 3.0),
+                    (9.0, 14.0),
+                    (1.0, 14.0),
+                    (9.0, 5.0),
+                    (15.0, 5.0),
+                    (15.0, 14.0),
+                    (9.0, 14.0),
+                    (14.0, 5.0),
+                    (21.0, 5.0),
+                    (21.0, 14.0),
+                    (14.0, 14.0),
+                    (20.0, 5.0),
+                    (27.0, 5.0),
+                    (27.0, 14.0),
+                    (20.0, 14.0),
+                    (27.0, 3.0),
+                    (33.0, 3.0),
+                    (33.0, 14.0),
+                    (27.0, 14.0),
+                    (32.0, 5.0),
+                    (39.0, 5.0),
+                    (39.0, 14.0),
+                    (32.0, 14.0),
+                    (39.0, 6.0),
+                    (45.0, 6.0),
+                    (45.0, 14.0),
+                    (39.0, 14.0),
+                    (44.0, 3.0),
+                    (48.0, 3.0),
+                    (48.0, 14.0),
+                    (44.0, 14.0),
+                ],
+                47.0,
+                48.0,
+                14.0,
+                32,
+            ),
+            (
+                "Tournament",
+                &[
+                    (0.0, 3.0),
+                    (7.0, 3.0),
+                    (7.0, 14.0),
+                    (0.0, 14.0),
+                    (6.0, 5.0),
+                    (13.0, 5.0),
+                    (13.0, 14.0),
+                    (6.0, 14.0),
+                    (13.0, 6.0),
+                    (19.0, 6.0),
+                    (19.0, 14.0),
+                    (13.0, 14.0),
+                    (19.0, 5.0),
+                    (25.0, 5.0),
+                    (25.0, 14.0),
+                    (19.0, 14.0),
+                    (25.0, 5.0),
+                    (31.0, 5.0),
+                    (31.0, 14.0),
+                    (25.0, 14.0),
+                    (30.0, 5.0),
+                    (37.0, 5.0),
+                    (37.0, 14.0),
+                    (30.0, 14.0),
+                    (37.0, 5.0),
+                    (46.0, 5.0),
+                    (46.0, 14.0),
+                    (37.0, 14.0),
+                    (46.0, 5.0),
+                    (53.0, 5.0),
+                    (53.0, 14.0),
+                    (46.0, 14.0),
+                    (53.0, 5.0),
+                    (59.0, 5.0),
+                    (59.0, 14.0),
+                    (53.0, 14.0),
+                    (58.0, 3.0),
+                    (62.0, 3.0),
+                    (62.0, 14.0),
+                    (58.0, 14.0),
+                ],
+                61.0,
+                62.0,
+                14.0,
+                40,
+            ),
+            (
+                "Cancel",
+                &[
+                    (1.0, 3.0),
+                    (8.0, 3.0),
+                    (8.0, 14.0),
+                    (1.0, 14.0),
+                    (8.0, 5.0),
+                    (15.0, 5.0),
+                    (15.0, 14.0),
+                    (8.0, 14.0),
+                    (15.0, 5.0),
+                    (21.0, 5.0),
+                    (21.0, 14.0),
+                    (15.0, 14.0),
+                    (20.0, 5.0),
+                    (27.0, 5.0),
+                    (27.0, 14.0),
+                    (20.0, 14.0),
+                    (26.0, 5.0),
+                    (33.0, 5.0),
+                    (33.0, 14.0),
+                    (26.0, 14.0),
+                    (32.0, 3.0),
+                    (35.0, 3.0),
+                    (35.0, 14.0),
+                    (32.0, 14.0),
+                ],
+                35.0,
+                35.0,
+                14.0,
+                24,
+            ),
+        ];
+        const MENU_ROW_W: [u16; 5] = [66, 63, 53, 67, 40];
+        const LIVE_WIDTH_BITS: [u32; 5] = [
+            0x4274_0000,
+            0x4268_0000,
+            0x4240_0000,
+            0x4278_0000,
+            0x420C_0000,
+        ];
+        const LIVE_HEIGHT_BITS: [u32; 5] = [
+            0x4180_0000,
+            0x4160_0000,
+            0x4160_0000,
+            0x4160_0000,
+            0x4160_0000,
+        ];
+        for (i, &(name, vertices, extra_max, live_w, live_h, count)) in RUNS.iter().enumerate() {
+            assert_eq!(vertices.len(), count, "{name}");
+            let b = r596_552840_bbox(vertices, extra_max);
+            assert_eq!(b.width.to_bits(), LIVE_WIDTH_BITS[i], "{name}");
+            assert_eq!(b.height.to_bits(), LIVE_HEIGHT_BITS[i], "{name}");
+            assert_eq!(b.width, live_w, "{name}");
+            assert_eq!(b.height, live_h, "{name}");
+            assert_eq!(b.min_x, 0.0, "{name}");
+            assert_eq!(b.min_y, 0.0, "{name}");
+            assert_eq!(b.width as i32, live_w as i32, "{name}");
+            assert_eq!((b.width as i32 + 5) as u16, MENU_ROW_W[i], "{name}");
+        }
+        assert_eq!(RUNS.iter().map(|r| r.5).sum::<usize>(), 176);
     }
 
     // ------------------------------------------------------------ 55CFE0

@@ -22,7 +22,7 @@
 //! | `sub_480700` | partial | current menu 0x726CF4 has 5 non-null strings; 729284=1/0 -> spacing 48/60; 8287C0=8 -> 726C9C=0 expected but dump holds 0xFF, rect bits imply width 190 not >=330 (stale) |
 //! | `sub_49FA40` | partial | 729284=1 (6) / 0 (dialog); font15=0x5B84D0, font16=0x5B84F0; 59799D=640.0f, 853A98=3840/640; glyph widths come from the engine, not from a dump scalar |
 //! | `sub_56AFAC` | verified | 355-byte body pinned; copy of the dump-observed 355-byte source bytes reproduces them for all 8 destination alignments and all lengths 0..=355 |
-//! | `sub_450B50` | partial | 7C4CDC=0, 7C4CE0=1, sel0+0x50=1, sel1+0x50=0; 450190 overwrites the basename with "%04d.DAM" (aDam=0x5B06B8), so the dumped 67BC70="SaveData\DB\Trophy.CDB" is sub_450220(4)'s sub_450120(4) output, not a 450B50 path; Round649: cache 60 rows empty (row0=[-1,1], 7C4B80=1 gate on), 4510F0 starts at record index 1 -> fseek 168 EOF for keys (1,0)/(8,1)/(0,0)/(8,0)/(1,1), four callers' persistent outputs (66198C/6619DC/72B448/racer +0xA74 +0x558) all zero 7/7, 304 TEB stacks 0 return-PC hits -> success branch unreachable |
+//! | `sub_450B50` | verified | 7C4CDC=0, 7C4CE0=1, sel0+0x50=1, sel1+0x50=0; 450190 overwrites the basename with "%04d.DAM" (aDam=0x5B06B8), so the dumped 67BC70="SaveData\DB\Trophy.CDB" is sub_450220(4)'s sub_450120(4) output, not a 450B50 path; Round649: cache 60 rows empty (row0=[-1,1], 7C4B80=1 gate on), 4510F0 starts at record index 1 -> fseek 168 EOF for keys (1,0)/(8,1)/(0,0)/(8,0)/(1,1), four callers' persistent outputs (66198C/6619DC/72B448/racer +0xA74 +0x558) all zero 7/7, 304 TEB stacks 0 return-PC hits ; Round650: 7/7 full-body dump-code observed-state oracle (live RecordNotFound + scratch cache/.DAM success branch, all 8 cases identical) -> verified |
 //!
 //! None of these pure functions is wired into engine behaviour.
 
@@ -1391,6 +1391,70 @@ pub const R649_450B50_TEB_BYTES: [u32; 7] = [
     2_758_656, 2_515_232, 2_524_416, 2_494_464, 2_494_464, 3_398_948, 3_509_540,
 ];
 
+// ---- Round 650 (a0): full-body dump-code observed-state oracle for 450B50 --
+// 7/7 dumps execute their own 0x00450B50 on their own memory (Unicorn).
+// Dump-owned functions all run for real: 451890/4515A0/451570/4516E0/4536F0/
+// 44FEE0/44FF70/4510F0/450EC0/450190/450120/4FC9D0.  Only the CRT/file
+// boundary (fopen/fseek/ftell/fread/fclose/545990/sprintf/strrchr) is a
+// recording stub.  The missing success branch is entered with a scratch
+// cache row at 0x67BE70 (Round 647 4510F0 technique) plus a scratch 345 B
+// .DAM payload.  Case order: success_7, success_12345, fopen_fail,
+// alloc_fail, fread_fail, wrong_key2, live_cache_empty, live_no_players.
+pub const R650_450B50_ORACLE_DUMPS: u32 = 7;
+pub const R650_450B50_ORACLE_SBUF: u32 = 0x1001_E900;
+pub const R650_450B50_ORACLE_DAM_BYTES: u32 = 345;
+/// scratch cache row = [cache index 1, record field0 = a1 = 1, field1 = a2].
+pub const R650_450B50_ORACLE_CACHE_KEY: [u32; 2] = [1, 7];
+pub const R650_450B50_ORACLE_CACHE_KEY_12345: [u32; 2] = [1, 12345];
+/// First 8 dwords of the scratch payload (byte i = (7*i+3) & 0xff, 345 B).
+pub const R650_450B50_ORACLE_PAYLOAD_FIRST: [u32; 8] = [
+    0x1811_0A03,
+    0x342D_261F,
+    0x5049_423B,
+    0x6C65_5E57,
+    0x8881_7A73,
+    0xA49D_968F,
+    0xC0B9_B2AB,
+    0xDCD5_CEC7,
+];
+pub const R650_450B50_ORACLE_RET: [i32; 8] = [1, 1, 1, 0, 0, 1, 1, 0];
+pub const R650_450B50_ORACLE_OUT3: [u32; 8] = [0x1001_E900, 0x1001_E900, 0, 0, 0, 0, 0, 0];
+pub const R650_450B50_ORACLE_OUT5: [u32; 8] = [345, 345, 0, 0, 0, 0, 0, 0];
+pub const R650_450B50_ORACLE_PATHS: [&str; 8] = [
+    r"SaveData\DB\0007.DAM",
+    r"SaveData\DB\12345.DAM",
+    r"SaveData\DB\0007.DAM",
+    r"SaveData\DB\0007.DAM",
+    r"SaveData\DB\0007.DAM",
+    r"SaveData\DB\Trophy.CDB",
+    r"SaveData\DB\Trophy.CDB",
+    r"SaveData\DB\Trophy.CDB",
+];
+pub const R650_450B50_ORACLE_LOG_LEN: [usize; 8] = [14, 14, 8, 13, 15, 4, 4, 4];
+pub const R650_450B50_ORACLE_SUCCESS_LOG: [&str; 14] = [
+    "seek",
+    "fread",
+    "sprintf",
+    "sprintf_out",
+    "strrchr",
+    "sprintf",
+    "sprintf_out",
+    "fopen",
+    "seek",
+    "ftell",
+    "seek",
+    "alloc545990",
+    "fread_dam",
+    "fclose",
+];
+pub const R650_450B50_ORACLE_ALLOC_NAME_PTR: u32 = 0x0059_34CA;
+pub const R650_450B50_ORACLE_ALLOC_SIZE: u32 = 345;
+pub const R650_450B50_ORACLE_ALLOC_FLAGS: u32 = 0x10;
+/// 0x450190 has a single `ret` and its only exit sets eax=1 (0x4501D4
+/// `mov eax,1`) - the `450190 == 0` PathFailed arm of the flow model is dead
+/// in the retail function body.
+pub const R650_450B50_450190_ALWAYS_RETURNS_ONE: bool = true;
+
 // ===========================================================================
 // sub_4C3570 @ 0x004C3570 — car-selection entry initialisation (470 B, 4 callers)
 // ===========================================================================
@@ -2119,7 +2183,7 @@ pub fn r601y_56afac_copy(dst: &mut [u8], dst_off: usize, src: &[u8], len: usize)
 //   *a5 = 0; *a3 = 0; file = 0;
 //   if (!sub_451890(a1, &v12)) return 0;
 //   if (!sub_4510F0(&a1, &a2, a4, 0)) return 1;
-//   if (!sub_450190(a4, 0x67BC70)) return 0;
+//   if (!sub_450190(a4, 0x67BC70)) return 0;  // 450190 always returns 1
 //   file = fopen(0x67BC70, "rb");
 //   if (!file) return 1;
 //   fseek(file, 0, SEEK_SET); size = ftell(file); fseek(file, 0, SEEK_SET);
@@ -2145,7 +2209,8 @@ pub enum R601y450b50Outcome {
     NoEntry,
     /// sub_4510F0 returned 0 -> return 1 (no saved record).
     RecordNotFound,
-    /// sub_450190 returned 0 -> return 0.
+    /// sub_450190 returned 0 -> return 0.  Dead in retail: 0x450190 has one
+    /// `ret` whose exit sets eax=1 (Round 650).
     PathFailed,
     /// fopen returned 0 -> return 1.
     OpenFailed,
@@ -3207,6 +3272,86 @@ mod tests {
         assert_eq!(R649_450B50_STACK_RET_HITS, [0; 7]);
         assert_eq!(R649_450B50_TEB_THREADS.iter().sum::<u32>(), 304);
         assert_eq!(R649_450B50_TEB_BYTES.iter().sum::<u32>(), 19_695_720);
+    }
+
+    /// Round 650 group a0: full-body dump-code observed-state oracle for
+    /// sub_450B50.  7/7 dumps ran their own 0x00450B50 with the dump's own
+    /// 451890/4510F0/450190 chain; only CRT/file boundaries were stubs.
+    /// Live state ends in RecordNotFound; a scratch cache row (Round 647
+    /// technique) plus a scratch 345 B .DAM payload closes the success branch.
+    #[test]
+    fn r650_a0_450b50_full_body_dump_code_oracle_success_and_failure_branches() {
+        use R601y450b50Outcome::*;
+        assert_eq!(R650_450B50_ORACLE_DUMPS, 7);
+        assert_eq!(R650_450B50_ORACLE_SBUF, R650_450B50_ORACLE_OUT3[0]);
+        assert_eq!(R650_450B50_ORACLE_OUT3[1], R650_450B50_ORACLE_SBUF);
+        assert_eq!(R650_450B50_ORACLE_DAM_BYTES, R650_450B50_ORACLE_OUT5[0]);
+        assert_eq!(R650_450B50_ORACLE_OUT5[1], 345);
+        assert_eq!(R650_450B50_ORACLE_CACHE_KEY, [1, 7]);
+        assert_eq!(R650_450B50_ORACLE_CACHE_KEY_12345, [1, 12345]);
+        assert_eq!(R650_450B50_ORACLE_LOG_LEN, [14, 14, 8, 13, 15, 4, 4, 4]);
+        assert_eq!(R650_450B50_ORACLE_PAYLOAD_FIRST[0], 0x1811_0A03);
+        assert_eq!(R650_450B50_ORACLE_PAYLOAD_FIRST[7], 0xDCD5_CEC7);
+        for i in 0..8 {
+            for j in 0..4 {
+                let want = ((7 * (4 * i + j) + 3) & 0xFF) as u8;
+                let got = (R650_450B50_ORACLE_PAYLOAD_FIRST[i] >> (8 * j)) as u8;
+                assert_eq!(got, want, "payload dword {i} byte {j}");
+            }
+        }
+        assert_eq!(R650_450B50_ORACLE_SUCCESS_LOG.len(), 14);
+        assert_eq!(R650_450B50_ORACLE_SUCCESS_LOG[7], "fopen");
+        assert_eq!(R650_450B50_ORACLE_SUCCESS_LOG[11], "alloc545990");
+        assert_eq!(R650_450B50_ORACLE_SUCCESS_LOG[12], "fread_dam");
+        assert_eq!(R650_450B50_ORACLE_SUCCESS_LOG[13], "fclose");
+        // 450190's real %04d.DAM output for the two scratch ids, and the live
+        // 0x67BC70 buffer left at Trophy.CDB by sub_450220(4).
+        assert_eq!(
+            R650_450B50_ORACLE_PATHS[0],
+            r601y_450b50_db_path("SaveData\\", 7)
+        );
+        assert_eq!(R650_450B50_ORACLE_PATHS[0], "SaveData\\DB\\0007.DAM");
+        assert_eq!(
+            R650_450B50_ORACLE_PATHS[1],
+            r601y_450b50_db_path("SaveData\\", 12345)
+        );
+        assert_eq!(R650_450B50_ORACLE_PATHS[1], "SaveData\\DB\\12345.DAM");
+        for i in 5..8 {
+            assert_eq!(R650_450B50_ORACLE_PATHS[i], R601Y_450B50_PATH);
+        }
+        // The eight oracle cases map one-to-one onto the flow model's
+        // return/output pairs for the same branch conditions.
+        let cases = [
+            Loaded { size: 345 },
+            Loaded { size: 345 },
+            OpenFailed,
+            AllocFailed,
+            ReadFailed,
+            RecordNotFound,
+            RecordNotFound,
+            NoEntry,
+        ];
+        for i in 0..8 {
+            let (ret, size, nz) = r601y_450b50_outputs(cases[i]);
+            assert_eq!(ret, R650_450B50_ORACLE_RET[i], "ret case {i}");
+            assert_eq!(size, R650_450B50_ORACLE_OUT5[i], "out5 case {i}");
+            assert_eq!(
+                u32::from(nz),
+                u32::from(R650_450B50_ORACLE_OUT3[i] != 0),
+                "out3 case {i}"
+            );
+            assert_eq!(
+                r601y_450b50_return_value(cases[i]),
+                R650_450B50_ORACLE_RET[i]
+            );
+        }
+        assert_eq!(r601y_450b50_outputs(Loaded { size: 345 }), (1, 345, true));
+        assert_eq!(r601y_450b50_outputs(RecordNotFound), (1, 0, false));
+        assert_eq!(r601y_450b50_outputs(NoEntry), (0, 0, false));
+        assert_eq!(R650_450B50_ORACLE_ALLOC_NAME_PTR, 0x0059_34CA);
+        assert_eq!(R650_450B50_ORACLE_ALLOC_SIZE, 345);
+        assert_eq!(R650_450B50_ORACLE_ALLOC_FLAGS, 0x10);
+        assert!(R650_450B50_450190_ALWAYS_RETURNS_ONE);
     }
 
     // ---- Round 641 observed-state oracle (build/recon/round641/s5_oracle.py) ----

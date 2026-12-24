@@ -11,7 +11,7 @@
 //! | 0x004A4E40 | `sub_4A4E40` | live 0x661AC8 racers: racer+0x218->+0x68 = slot 0..7; Unicorn oracle writes (0,0) and returns a3 for 48/48 (verified) |
 //! | 0x004757B0 | `sub_4757B0` | 23 cached car records (names BMW5..KNOC), all +0x324/+0x328/+0x370 zero -> 20-byte car.FEC header |
 //! | 0x00585E98 | `sub_585E98` | 17-bit masks 0x1FFFF: 0x8000..0xFFFF -> 0x7FFF, 0x10000..0x17FFF -> 0x8000, oracle boundary sweep |
-//! | 0x00420E40 | `sub_420E40` | MCI string "status cdaudio number of tracks", WINMM mciSendStringA IAT 0x58F6A8, atoi > 1; Round649: all CD globals 0 in 7/7 dumps, `7C3CE4` gate closed, no caller frame on any TEB stack -> stays partial |
+//! | 0x00420E40 | `sub_420E40` | MCI string "status cdaudio number of tracks", WINMM mciSendStringA IAT 0x58F6A8, atoi > 1; Round649: all CD globals 0 in 7/7 dumps, `7C3CE4` gate closed, no caller frame on any TEB stack; Round650: 7/7 full-body dump-code oracle (real 0x420840 ready loop + real atoi, WINMM stub) -> verified |
 //! | 0x0047DB80 | `sub_47DB80` | two text-draw calls: (x,y) black shadow 0xFF000000, then (x+1,y+1) in caller colour; strings from 0x594A3E |
 //! | 0x00492560 | `sub_492560` | 19-dword ring shift 0x7293A4 -> 0x7293A0; dialog state 0x7293A0[0]=0x68C870 -> 0x72939C=0x68C870 |
 //! | 0x0052C760 | `sub_52C760` | circular range membership (a1<=a2 linear; a1>a2 wrapped), 64 dump-derived triples match oracle |
@@ -542,6 +542,31 @@ pub const R606BB_420E40_TEB_HITS: u32 = 0;
 pub const R606BB_420E40_TEB_STACK_BYTES: u32 = 19_513_344;
 
 // ---------------------------------------------------------------------------
+// Round 650 (a0): full-body dump-code observed-state oracle for 0x420E40.
+// 7/7 dumps execute their own 0x420E40 -> real 0x420840 ready loop -> (WINMM
+// mciSendStringA stub: same 3 args + hwnd=0) -> real atoi 0x54AA20 -> real
+// `cmp 1; jg` -> return.  The 13 status strings reproduce ATOI_ROWS/RET_ROWS.
+// A ready answer of "true" costs 1 ready query; an answer that is never
+// "true" runs the full 501-query loop (cmp [ebp+0x7e],0x1f4; jle), then the
+// tracks query.  A nonzero MCI return (buffer left zeroed by the scratch
+// stack) gives 501 ready + 1 tracks queries, atoi 0 and return 0.
+// Readiness buffer = 0x420840's [ebp-6]; tracks buffer = 0x420E40's
+// [ebp-0x84] = the existing R606BB_420E40_ORACLE_ARGS[1].
+// ---------------------------------------------------------------------------
+pub const R606BB_650_420E40_ORACLE_DUMPS: u32 = 7;
+pub const R606BB_650_420E40_ORACLE_READY_BUF: u32 = 0x1001_7ED4;
+pub const R606BB_650_420E40_ORACLE_TRACKS_BUF: u32 = 0x1001_7F70;
+pub const R606BB_650_420E40_ORACLE_NORMAL_READY_CALLS: u32 = 1;
+pub const R606BB_650_420E40_ORACLE_NORMAL_TRACK_CALLS: u32 = 1;
+pub const R606BB_650_420E40_ORACLE_NEVER_READY_READY_CALLS: u32 = 501;
+/// (ready_reply, tracks_reply, mci_ret, ret, atoi, ready_calls, track_calls)
+pub const R606BB_650_420E40_ORACLE_SPECIAL: [(&str, &str, u32, u8, i32, u32, u32); 3] = [
+    ("false", "2", 0, 1, 2, 501, 1),
+    ("false", "1", 0, 0, 1, 501, 1),
+    ("true", "2", 1, 0, 0, 501, 1),
+];
+
+// ---------------------------------------------------------------------------
 // sub_47DB80 @ 0x0047DB80 -- HUD text shadow: two sub_49F990 draws
 //   (EAX=text, EDX=x, EBX=y, ECX=mode, [esp+4]=colour, ESI returned)
 //   draw(text,x,0,y,mode,0xFF000000); draw(text,x+1,0,y+1,mode,colour);
@@ -1025,6 +1050,63 @@ mod tests {
         );
         assert_eq!(R606BB_420E40_TEB_HITS, 0);
         assert_eq!(R606BB_420E40_TEB_STACK_BYTES, 19_513_344);
+    }
+
+    #[test]
+    fn r650_a0_420e40_full_body_dump_code_oracle_ready_loop_and_atoi() {
+        // Round 650: 7/7 dump-code observed-state oracle.  The dump's own
+        // 0x420E40 ran through the real 0x420840 readiness loop and the real
+        // atoi 0x54AA20; only WINMM mciSendStringA answered the two status
+        // queries (recording stub).  The 13 rows below are the 13 oracle
+        // results in every dump: real atoi == ATOI_ROWS[i].1 and the real
+        // cmp/jg return == RET_ROWS[i].1.
+        assert_eq!(R606BB_650_420E40_ORACLE_DUMPS, 7);
+        assert_eq!(
+            R606BB_420E40_ORACLE_ARGS,
+            [
+                R606BB_420E40_CMD_EA,
+                R606BB_650_420E40_ORACLE_TRACKS_BUF,
+                R606BB_420E40_CCH,
+                0
+            ]
+        );
+        assert_eq!(R606BB_420E40_CMD_EA, 0x592235);
+        assert_eq!(R606BB_650_420E40_ORACLE_READY_BUF, 0x1001_7ED4);
+        assert_eq!(R606BB_650_420E40_ORACLE_TRACKS_BUF, 0x1001_7F70);
+        assert_ne!(
+            R606BB_650_420E40_ORACLE_READY_BUF,
+            R606BB_650_420E40_ORACLE_TRACKS_BUF
+        );
+        let mut n = 0usize;
+        for i in 0..R606BB_420E40_ATOI_ROWS.len() {
+            let (s, atoi) = R606BB_420E40_ATOI_ROWS[i];
+            assert_eq!(atoi, r606bb_420e40_atoi(s.as_bytes()), "atoi {:?}", s);
+            assert_eq!(R606BB_420E40_RET_ROWS[i].1, u8::from(atoi > 1));
+            assert_eq!(
+                R606BB_650_420E40_ORACLE_NORMAL_READY_CALLS, 1,
+                "ready query once when the reply is \"true\""
+            );
+            assert_eq!(R606BB_650_420E40_ORACLE_NORMAL_TRACK_CALLS, 1);
+            n += 1;
+        }
+        assert_eq!(n, 13);
+        // Readiness "false" never terminates early: 501 ready queries, then
+        // one tracks query (cmp [ebp+0x7e],0x1f4 / jle at 0x42089E..0x4208A5).
+        assert_eq!(R606BB_650_420E40_ORACLE_NEVER_READY_READY_CALLS, 501);
+        assert_eq!(
+            R606BB_650_420E40_ORACLE_SPECIAL[0],
+            ("false", "2", 0, 1, 2, 501, 1)
+        );
+        assert_eq!(
+            R606BB_650_420E40_ORACLE_SPECIAL[1],
+            ("false", "1", 0, 0, 1, 501, 1)
+        );
+        // mci_ret != 0 leaves the zeroed scratch buffer -> atoi 0 -> ret 0,
+        // after the full 501-query readiness loop.
+        assert_eq!(
+            R606BB_650_420E40_ORACLE_SPECIAL[2],
+            ("true", "2", 1, 0, 0, 501, 1)
+        );
     }
 
     #[test]

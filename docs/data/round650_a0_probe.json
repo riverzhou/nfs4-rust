@@ -1,0 +1,6370 @@
+{
+ "round": 650,
+ "group": 0,
+ "dumps": [
+  "pairfinal",
+  "gstatecheck",
+  "gstatecheck2",
+  "inputlive",
+  "inputlive2",
+  "dialog",
+  "pause"
+ ],
+ "refs_pairfinal": {
+  "0x420e40": [
+   1678024269,
+   1678024975,
+   1774937320,
+   1894397548,
+   1894397996,
+   1894398444
+  ],
+  "0x450b50": []
+ },
+ "420E40": {
+  "pairfinal": {
+   "iats": 1959207264,
+   "rows": [
+    {
+     "tracks": "255",
+     "ret": 1,
+     "atoi": 255,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "2",
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "0",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 42",
+     "ret": 1,
+     "atoi": 42,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "-3",
+     "ret": 0,
+     "atoi": -3,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "abc",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1abc",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "+7",
+     "ret": 1,
+     "atoi": 7,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "13x",
+     "ret": 1,
+     "atoi": 13,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 001 ",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "\t9",
+     "ret": 1,
+     "atoi": 9,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    }
+   ],
+   "special": {
+    "ready_never_true_tracks_2": {
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "ready_never_true_tracks_1": {
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "mci_error_tracks": {
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    }
+   }
+  },
+  "gstatecheck": {
+   "iats": 1960583520,
+   "rows": [
+    {
+     "tracks": "255",
+     "ret": 1,
+     "atoi": 255,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "2",
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "0",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 42",
+     "ret": 1,
+     "atoi": 42,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "-3",
+     "ret": 0,
+     "atoi": -3,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "abc",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1abc",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "+7",
+     "ret": 1,
+     "atoi": 7,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "13x",
+     "ret": 1,
+     "atoi": 13,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 001 ",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "\t9",
+     "ret": 1,
+     "atoi": 9,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    }
+   ],
+   "special": {
+    "ready_never_true_tracks_2": {
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "ready_never_true_tracks_1": {
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "mci_error_tracks": {
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    }
+   }
+  },
+  "gstatecheck2": {
+   "iats": 1960583520,
+   "rows": [
+    {
+     "tracks": "255",
+     "ret": 1,
+     "atoi": 255,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "2",
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "0",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 42",
+     "ret": 1,
+     "atoi": 42,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "-3",
+     "ret": 0,
+     "atoi": -3,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "abc",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1abc",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "+7",
+     "ret": 1,
+     "atoi": 7,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "13x",
+     "ret": 1,
+     "atoi": 13,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 001 ",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "\t9",
+     "ret": 1,
+     "atoi": 9,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    }
+   ],
+   "special": {
+    "ready_never_true_tracks_2": {
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "ready_never_true_tracks_1": {
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "mci_error_tracks": {
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    }
+   }
+  },
+  "inputlive": {
+   "iats": 1960583520,
+   "rows": [
+    {
+     "tracks": "255",
+     "ret": 1,
+     "atoi": 255,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "2",
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "0",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 42",
+     "ret": 1,
+     "atoi": 42,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "-3",
+     "ret": 0,
+     "atoi": -3,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "abc",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1abc",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "+7",
+     "ret": 1,
+     "atoi": 7,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "13x",
+     "ret": 1,
+     "atoi": 13,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 001 ",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "\t9",
+     "ret": 1,
+     "atoi": 9,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    }
+   ],
+   "special": {
+    "ready_never_true_tracks_2": {
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "ready_never_true_tracks_1": {
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "mci_error_tracks": {
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    }
+   }
+  },
+  "inputlive2": {
+   "iats": 1960583520,
+   "rows": [
+    {
+     "tracks": "255",
+     "ret": 1,
+     "atoi": 255,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "2",
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "0",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 42",
+     "ret": 1,
+     "atoi": 42,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "-3",
+     "ret": 0,
+     "atoi": -3,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "abc",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1abc",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "+7",
+     "ret": 1,
+     "atoi": 7,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "13x",
+     "ret": 1,
+     "atoi": 13,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 001 ",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "\t9",
+     "ret": 1,
+     "atoi": 9,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    }
+   ],
+   "special": {
+    "ready_never_true_tracks_2": {
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "ready_never_true_tracks_1": {
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "mci_error_tracks": {
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    }
+   }
+  },
+  "dialog": {
+   "iats": 1943544160,
+   "rows": [
+    {
+     "tracks": "255",
+     "ret": 1,
+     "atoi": 255,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "2",
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "0",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 42",
+     "ret": 1,
+     "atoi": 42,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "-3",
+     "ret": 0,
+     "atoi": -3,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "abc",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1abc",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "+7",
+     "ret": 1,
+     "atoi": 7,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "13x",
+     "ret": 1,
+     "atoi": 13,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 001 ",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "\t9",
+     "ret": 1,
+     "atoi": 9,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    }
+   ],
+   "special": {
+    "ready_never_true_tracks_2": {
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "ready_never_true_tracks_1": {
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "mci_error_tracks": {
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    }
+   }
+  },
+  "pause": {
+   "iats": 1943544160,
+   "rows": [
+    {
+     "tracks": "255",
+     "ret": 1,
+     "atoi": 255,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "2",
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "0",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 42",
+     "ret": 1,
+     "atoi": 42,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "-3",
+     "ret": 0,
+     "atoi": -3,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "abc",
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "1abc",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "+7",
+     "ret": 1,
+     "atoi": 7,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "13x",
+     "ret": 1,
+     "atoi": 13,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": " 001 ",
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    },
+    {
+     "tracks": "\t9",
+     "ret": 1,
+     "atoi": 9,
+     "ready_calls": 1,
+     "track_calls": 1,
+     "first_cmd": 5841134,
+     "last_cmd": 5841461,
+     "last_buf": 268533616,
+     "all_same_buf": false,
+     "all_same_cch": true,
+     "hwnd0": true
+    }
+   ],
+   "special": {
+    "ready_never_true_tracks_2": {
+     "ret": 1,
+     "atoi": 2,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "ready_never_true_tracks_1": {
+     "ret": 0,
+     "atoi": 1,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    },
+    "mci_error_tracks": {
+     "ret": 0,
+     "atoi": 0,
+     "ready_calls": 501,
+     "track_calls": 1,
+     "cmd_hist": {
+      "status cdaudio number of tracks": 1,
+      "status cdaudio ready": 501
+     }
+    }
+   }
+  }
+ },
+ "450B50": {
+  "pairfinal": {
+   "success_7": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_7"
+   },
+   "success_12345": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\12345.DAM",
+    "buf0": [
+     1,
+     12345,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "12345.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\12345.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_12345"
+   },
+   "fopen_fail": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      false
+     ]
+    ],
+    "name": "fopen_fail"
+   },
+   "alloc_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "alloc_fail"
+   },
+   "fread_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      false
+     ],
+     [
+      "free",
+      268560640
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "fread_fail"
+   },
+   "wrong_key2": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     1,
+     8,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      336,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      336,
+      false
+     ]
+    ],
+    "name": "wrong_key2"
+   },
+   "live_cache_empty": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      168,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      168,
+      false
+     ]
+    ],
+    "name": "live_cache_empty"
+   },
+   "live_no_players": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      80,
+      false
+     ]
+    ],
+    "name": "live_no_players"
+   }
+  },
+  "gstatecheck": {
+   "success_7": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_7"
+   },
+   "success_12345": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\12345.DAM",
+    "buf0": [
+     1,
+     12345,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "12345.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\12345.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_12345"
+   },
+   "fopen_fail": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      false
+     ]
+    ],
+    "name": "fopen_fail"
+   },
+   "alloc_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "alloc_fail"
+   },
+   "fread_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      false
+     ],
+     [
+      "free",
+      268560640
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "fread_fail"
+   },
+   "wrong_key2": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     1,
+     8,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      336,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      336,
+      false
+     ]
+    ],
+    "name": "wrong_key2"
+   },
+   "live_cache_empty": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      168,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      168,
+      false
+     ]
+    ],
+    "name": "live_cache_empty"
+   },
+   "live_no_players": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      80,
+      false
+     ]
+    ],
+    "name": "live_no_players"
+   }
+  },
+  "gstatecheck2": {
+   "success_7": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_7"
+   },
+   "success_12345": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\12345.DAM",
+    "buf0": [
+     1,
+     12345,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "12345.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\12345.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_12345"
+   },
+   "fopen_fail": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      false
+     ]
+    ],
+    "name": "fopen_fail"
+   },
+   "alloc_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "alloc_fail"
+   },
+   "fread_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      false
+     ],
+     [
+      "free",
+      268560640
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "fread_fail"
+   },
+   "wrong_key2": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     1,
+     8,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      336,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      336,
+      false
+     ]
+    ],
+    "name": "wrong_key2"
+   },
+   "live_cache_empty": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      168,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      168,
+      false
+     ]
+    ],
+    "name": "live_cache_empty"
+   },
+   "live_no_players": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      80,
+      false
+     ]
+    ],
+    "name": "live_no_players"
+   }
+  },
+  "inputlive": {
+   "success_7": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_7"
+   },
+   "success_12345": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\12345.DAM",
+    "buf0": [
+     1,
+     12345,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "12345.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\12345.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_12345"
+   },
+   "fopen_fail": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      false
+     ]
+    ],
+    "name": "fopen_fail"
+   },
+   "alloc_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "alloc_fail"
+   },
+   "fread_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      false
+     ],
+     [
+      "free",
+      268560640
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "fread_fail"
+   },
+   "wrong_key2": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     1,
+     8,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      336,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      336,
+      false
+     ]
+    ],
+    "name": "wrong_key2"
+   },
+   "live_cache_empty": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      168,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      168,
+      false
+     ]
+    ],
+    "name": "live_cache_empty"
+   },
+   "live_no_players": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      80,
+      false
+     ]
+    ],
+    "name": "live_no_players"
+   }
+  },
+  "inputlive2": {
+   "success_7": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_7"
+   },
+   "success_12345": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\12345.DAM",
+    "buf0": [
+     1,
+     12345,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "12345.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\12345.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_12345"
+   },
+   "fopen_fail": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      false
+     ]
+    ],
+    "name": "fopen_fail"
+   },
+   "alloc_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "alloc_fail"
+   },
+   "fread_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      false
+     ],
+     [
+      "free",
+      268560640
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "fread_fail"
+   },
+   "wrong_key2": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     1,
+     8,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      336,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      336,
+      false
+     ]
+    ],
+    "name": "wrong_key2"
+   },
+   "live_cache_empty": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      168,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      168,
+      false
+     ]
+    ],
+    "name": "live_cache_empty"
+   },
+   "live_no_players": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      80,
+      false
+     ]
+    ],
+    "name": "live_no_players"
+   }
+  },
+  "dialog": {
+   "success_7": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_7"
+   },
+   "success_12345": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\12345.DAM",
+    "buf0": [
+     1,
+     12345,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "12345.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\12345.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_12345"
+   },
+   "fopen_fail": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      false
+     ]
+    ],
+    "name": "fopen_fail"
+   },
+   "alloc_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "alloc_fail"
+   },
+   "fread_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      false
+     ],
+     [
+      "free",
+      268560640
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "fread_fail"
+   },
+   "wrong_key2": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     1,
+     8,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      336,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      336,
+      false
+     ]
+    ],
+    "name": "wrong_key2"
+   },
+   "live_cache_empty": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      168,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      168,
+      false
+     ]
+    ],
+    "name": "live_cache_empty"
+   },
+   "live_no_players": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      80,
+      false
+     ]
+    ],
+    "name": "live_no_players"
+   }
+  },
+  "pause": {
+   "success_7": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_7"
+   },
+   "success_12345": {
+    "ret": 1,
+    "out3": 268560640,
+    "out5": 345,
+    "path": "SaveData\\DB\\12345.DAM",
+    "buf0": [
+     1,
+     12345,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     403769859,
+     875374111,
+     1346978363,
+     1818582615,
+     2290186867,
+     2761791119,
+     3233395371,
+     3704999623
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "12345.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\12345.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      true
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "success_12345"
+   },
+   "fopen_fail": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      false
+     ]
+    ],
+    "name": "fopen_fail"
+   },
+   "alloc_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "alloc_fail"
+   },
+   "fread_fail": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\0007.DAM",
+    "buf0": [
+     1,
+     7,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "sprintf",
+      "%sDB\\%s.%s"
+     ],
+     [
+      "sprintf_out",
+      6798448,
+      "SaveData\\DB\\Players.CDB"
+     ],
+     [
+      "strrchr",
+      "0x67bc70",
+      92,
+      "0x67bc7b"
+     ],
+     [
+      "sprintf",
+      "%04d.%s"
+     ],
+     [
+      "sprintf_out",
+      6798460,
+      "0007.DAM"
+     ],
+     [
+      "fopen",
+      6798448,
+      "SaveData\\DB\\0007.DAM",
+      "rb",
+      true
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      2
+     ],
+     [
+      "ftell",
+      268560384
+     ],
+     [
+      "seek",
+      268560384,
+      0,
+      0
+     ],
+     [
+      "alloc545990",
+      5846218,
+      345,
+      16
+     ],
+     [
+      "fread_dam",
+      268560384,
+      268560640,
+      345,
+      1,
+      0,
+      false
+     ],
+     [
+      "free",
+      268560640
+     ],
+     [
+      "fclose",
+      268560384
+     ]
+    ],
+    "name": "fread_fail"
+   },
+   "wrong_key2": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     1,
+     8,
+     2852126721,
+     2852126722,
+     2852126723,
+     2852126724,
+     2852126725,
+     2852126726
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      336,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      336,
+      false
+     ]
+    ],
+    "name": "wrong_key2"
+   },
+   "live_cache_empty": {
+    "ret": 1,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047192,
+      168,
+      0
+     ],
+     [
+      "fread",
+      6047192,
+      1,
+      268563456,
+      168,
+      1,
+      168,
+      false
+     ]
+    ],
+    "name": "live_cache_empty"
+   },
+   "live_no_players": {
+    "ret": 0,
+    "out3": 0,
+    "out5": 0,
+    "path": "SaveData\\DB\\Trophy.CDB",
+    "buf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "sbuf0": [
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142,
+     4008636142
+    ],
+    "log": [
+     [
+      "seek",
+      6047166,
+      40,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      40,
+      true
+     ],
+     [
+      "seek",
+      6047166,
+      80,
+      0
+     ],
+     [
+      "fread",
+      6047166,
+      0,
+      268533688,
+      40,
+      1,
+      80,
+      false
+     ]
+    ],
+    "name": "live_no_players"
+   }
+  }
+ }
+}

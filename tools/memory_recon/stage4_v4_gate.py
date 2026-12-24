@@ -262,10 +262,95 @@ def evaluate(trace_path, vb_path, meta_path, v4_meta_path=None):
     for name, (pipe, draws), V in [("P328", g328, v328), ("P327", g327, parse_v4(vb_path, meta_path, 327))]:
         vdraw_meta = [m for m in all_meta if m["pipeline"] == (328 if name == "P328" else 327)]
         result["pipelines"][name] = full_candidate_stats(pipe, draws, V, vdraw_meta)
-    p328 = result["pipelines"]["P328"]; p327 = result["pipelines"]["P327"]
-    result["status"] = "stage4_v4_gate PARTIAL_NOT_READY" if p327["numeric_gate_status"] == "FAIL" else "stage4_v4_gate PASS_NUMERIC_ONLY"
-    result["ready"] = p327["numeric_gate_status"] == "PASS"
-    result["rationale"] = "P328 satisfies dense numeric-style tolerances and full S400 coverage but is not raw-bit exact; P327 fails coverage/count/spec/z residual. Overall partial not ready."
+    # Round 663: no hard-coded verdict here.  The top-level status / ready /
+    # rationale / numeric+raw PASS and pending lists are always derived from
+    # the per-pipeline fields (evaluate_remaining calls this again after the
+    # other pipelines are added).
+    derive_pipeline_overview(result)
+    return result
+
+
+# Documented v4 pipeline universe (Round 486/663).  P551 is the final
+# fullscreen presentation blit and is deliberately out of the THRASH
+# all-pipeline readiness rule.
+IN_SCOPE_PIPELINES = (207, 208, 327, 328, 447, 448, 537, 538)
+OUT_OF_SCOPE_PIPELINES = (551,)
+
+
+def derive_pipeline_overview(result):
+    """Recompute every top-level verdict field from the pipeline entries.
+
+    Round 663: the previous top-level status/ready/rationale/conclusion were
+    hard-coded (and kept stale wording after P327/P328/P448 became raw-bit
+    PASS).  They are now pure functions of pipeline fields:
+
+    * numeric_pass_pipelines: in-scope pipelines with numeric_gate_status PASS
+    * raw_bit_pass_pipelines: in-scope pipelines with raw_bit_exact_status PASS
+    * pending_pipelines: in-scope pipelines NOT numeric PASS, plus any
+      documented in-scope pipeline that was never evaluated
+    * raw_bit_pending_pipelines: numeric PASS but not raw-bit PASS
+    * ready: every documented in-scope pipeline was evaluated, is numeric
+      PASS and raw-bit PASS.  Any subset/untracked/not-contained pipeline
+      stays pending, so it cannot make the gate ready.
+    * status: PASS only when ready; PARTIAL_NOT_READY otherwise.
+    """
+    pipes = result.get("pipelines", {})
+    key = lambda s: int(s[1:])
+    expected = [f"P{p}" for p in IN_SCOPE_PIPELINES]
+    numeric_pass = sorted([k for k in expected
+                           if pipes.get(k, {}).get("numeric_gate_status") == "PASS"], key=key)
+    raw_pass = sorted([k for k in expected
+                       if pipes.get(k, {}).get("raw_bit_exact_status") == "PASS"], key=key)
+    pending = sorted([k for k in expected
+                      if pipes.get(k, {}).get("numeric_gate_status") != "PASS"], key=key)
+    raw_pending = sorted([k for k in expected
+                          if pipes.get(k, {}).get("numeric_gate_status") == "PASS"
+                          and pipes.get(k, {}).get("raw_bit_exact_status") != "PASS"], key=key)
+    missing = sorted([k for k in expected if k not in pipes], key=key)
+    out_scope = [f"P{p}" for p in OUT_OF_SCOPE_PIPELINES if f"P{p}" in pipes]
+    detail = {}
+    for k in pending:
+        e = pipes.get(k)
+        if e is None:
+            detail[k] = {"status": "NOT_EVALUATED", "numeric_gate_status": "NOT_COMPARED"}
+        else:
+            detail[k] = {"status": e.get("status"),
+                         "numeric_gate_status": e.get("numeric_gate_status"),
+                         "raw_bit_exact_status": e.get("raw_bit_exact_status"),
+                         "classification": e.get("classification")}
+    ready = not pending and not raw_pending and not missing
+    status = "stage4_v4_gate PASS" if ready else "stage4_v4_gate PARTIAL_NOT_READY"
+    pend_txt = "; ".join(f"{k}={detail[k]['status']}/numeric {detail[k].get('numeric_gate_status')}"
+                         for k in pending) or "none"
+    result["all_v4_pipelines_present"] = sorted([int(k[1:]) for k in pipes if k.startswith("P")])
+    result["numeric_pass_pipelines"] = numeric_pass
+    result["raw_bit_pass_pipelines"] = raw_pass
+    result["pending_pipelines"] = pending
+    result["raw_bit_pending_pipelines"] = raw_pending
+    result["missing_in_scope_pipelines"] = missing
+    result["pending_pipeline_status"] = detail
+    result["out_of_scope_pipelines"] = out_scope
+    result["ready"] = ready
+    result["status"] = status
+    result["rationale"] = (
+        "Round 663: derived from pipeline fields (no hard-coded verdict). "
+        f"numeric PASS: {', '.join(numeric_pass) or 'none'}; "
+        f"raw-bit PASS: {', '.join(raw_pass) or 'none'}; "
+        f"numeric-pending: {pend_txt}; "
+        f"numeric-PASS-but-raw-bit-not-PASS: {', '.join(raw_pending) or 'none'}; "
+        f"missing in-scope: {', '.join(missing) or 'none'}; "
+        f"out of scope: {', '.join(out_scope) or 'none'}. "
+        f"ready={ready}: requires every in-scope THRASH pipeline ({', '.join(expected)}) "
+        "to be evaluated and both numeric PASS and raw-bit PASS; the P551 presentation "
+        "blit does not count toward readiness. Numeric PASS alone is not a raw-bit claim.")
+    result["all_pipeline_conclusion"] = (
+        f"numeric PASS: {', '.join(numeric_pass) or 'none'}; "
+        f"raw-bit PASS: {', '.join(raw_pass) or 'none'}; "
+        f"pending: {', '.join(pending) or 'none'}; "
+        f"numeric PASS but raw-bit pending: {', '.join(raw_pending) or 'none'}; "
+        f"out of scope: {', '.join(out_scope) or 'none'}. "
+        f"ready={ready} ({status}); ready requires every in-scope THRASH pipeline to be "
+        "present, numeric PASS and raw-bit PASS.")
     return result
 
 
@@ -362,23 +447,8 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
                                              else "MAPPED_ATTR_NUMERIC_EVALUATED")
             entry["note"]="Round 663: equal-count full-coverage pipeline judged by full_candidate_stats (same thresholds as P327/P328); no relaxation."
         result["pipelines"][f"P{pid}"]=entry
-    result["all_v4_pipelines_present"]=sorted([int(k[1:]) for k in result["pipelines"] if k.startswith("P")])
-    numeric_pass = sorted([k for k,v in result["pipelines"].items() if v.get("numeric_gate_status")=="PASS"], key=lambda s:int(s[1:]))
-    raw_pass = sorted([k for k,v in result["pipelines"].items() if v.get("raw_bit_exact_status")=="PASS"], key=lambda s:int(s[1:]))
-    pending = [k for k,v in result["pipelines"].items()
-               if k != "P551" and v.get("numeric_gate_status") != "PASS"]
-    result["numeric_pass_pipelines"]=numeric_pass
-    result["raw_bit_pass_pipelines"]=raw_pass
-    result["pending_pipelines"]=sorted(pending, key=lambda s:int(s[1:]))
-    result["out_of_scope_pipelines"]=[k for k in ("P551",) if k in result["pipelines"]]
-    result["all_pipeline_conclusion"] = (
-        f"numeric PASS: {', '.join(numeric_pass) or 'none'}; raw-bit PASS: {', '.join(raw_pass) or 'none'}; "
-        f"pending (subset/untracked/not contained): {', '.join(sorted(pending, key=lambda s:int(s[1:]))) or 'none'}. "
-        "Numeric PASS is not a raw-bit claim unless raw-bit PASS is listed. "
-        "Overall ready only when every in-scope THRASH pipeline passes (P551 presentation blit is out of scope).")
-    result["status"]="stage4_v4_gate PARTIAL_NOT_READY" if pending else "stage4_v4_gate PASS"
-    result["ready"]=not pending
-    return result
+    # Round 663: top-level verdict is recomputed from the pipeline fields only.
+    return derive_pipeline_overview(result)
 
 def self_test():
     a = [(0, 0), (1, 0), (0, 1)]; k0, _ = canonical(a, 0); b = a[1:] + a[:1]; k1, _ = canonical(b, 0); assert k0 == k1
@@ -427,6 +497,49 @@ def self_test():
     e,V,m=_cand(ecol=0xfffffffe); s=full_candidate_stats(7,e,V,m)
     assert s["numeric_gate_status"]=="PASS" and s["raw_bit_exact_status"]=="NOT_EXACT"
     assert s["color_exact"]==2  # numeric PASS is not a raw-bit claim
+    # Round 663: the top-level verdict must be DERIVED from the pipeline fields.
+    # A subset/untracked pipeline, a numeric-PASS-but-raw-bit-not-PASS pipeline,
+    # a missing pipeline and a raw-bit-pass pipeline must all be reflected
+    # without changing any per-pipeline thresholds.
+    def _overview(status_by_pipe, raw=None):
+        raw = raw or {}
+        return {"pipelines": {f"P{p}": {"status": "TEST", "classification": "test",
+                                       "numeric_gate_status": st,
+                                       "raw_bit_exact_status": raw.get(p)}
+                              for p, st in status_by_pipe.items()}}
+    all_ok = {p: "PASS" for p in IN_SCOPE_PIPELINES}
+    all_raw = {p: "PASS" for p in IN_SCOPE_PIPELINES}
+    r = _overview(all_ok, all_raw)
+    r["pipelines"]["P551"] = {"status": "OUT_OF_SCOPE_PRESENT", "numeric_gate_status": "NOT_COMPARED"}
+    derive_pipeline_overview(r)
+    assert r["ready"] and r["status"] == "stage4_v4_gate PASS", r["rationale"]
+    assert r["numeric_pass_pipelines"] == r["raw_bit_pass_pipelines"] == [f"P{p}" for p in IN_SCOPE_PIPELINES]
+    assert r["pending_pipelines"] == [] and r["out_of_scope_pipelines"] == ["P551"]
+    # subset/untracked (numeric NOT_COMPARED) is pending and blocks readiness
+    r = _overview(all_ok, all_raw)
+    r["pipelines"]["P207"].update({"status": "MAPPED_SUBSET_PARTIAL", "numeric_gate_status": "NOT_COMPARED"})
+    r["pipelines"]["P207"]["raw_bit_exact_status"] = None
+    derive_pipeline_overview(r)
+    assert not r["ready"] and r["status"] == "stage4_v4_gate PARTIAL_NOT_READY"
+    assert r["pending_pipelines"] == ["P207"] and "P207" in r["rationale"]
+    assert r["numeric_pass_pipelines"] == [f"P{p}" for p in IN_SCOPE_PIPELINES if p != 207]
+    assert r["pending_pipeline_status"]["P207"]["status"] == "MAPPED_SUBSET_PARTIAL"
+    # numeric PASS alone is not a raw-bit PASS: listed separately, still not ready
+    r = _overview(all_ok, all_raw)
+    r["pipelines"]["P448"]["raw_bit_exact_status"] = "NOT_EXACT"
+    derive_pipeline_overview(r)
+    assert r["numeric_pass_pipelines"] == [f"P{p}" for p in IN_SCOPE_PIPELINES]
+    assert r["raw_bit_pending_pipelines"] == ["P448"] and not r["ready"]
+    assert r["pending_pipelines"] == []
+    assert r["raw_bit_pass_pipelines"] == [f"P{p}" for p in IN_SCOPE_PIPELINES if p != 448]
+    # evaluate() alone (before evaluate_remaining) must not report ready: the
+    # other in-scope pipelines are pending/missing, not silently assumed PASS.
+    r = _overview({327: "PASS", 328: "PASS"}, {327: "PASS", 328: "PASS"})
+    derive_pipeline_overview(r)
+    assert not r["ready"] and "P448" in r["pending_pipelines"] and "P448" in r["missing_in_scope_pipelines"]
+    assert "P448" in r["pending_pipeline_status"] and r["pending_pipeline_status"]["P448"]["status"] == "NOT_EVALUATED"
+    # the old hard-coded wording must never come back
+    assert "is not raw-bit exact" not in r["rationale"] and "P327 fails" not in r["rationale"]
     print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression + full-candidate numeric/raw-bit regression)")
 
 def main():

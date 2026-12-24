@@ -16,10 +16,10 @@
 //! | 5575B0 | partial | 7/7 5C5798=0, 826524[0..8]=0, thread id 9E6CA4, tail 5467E0(0)=1 -> 54A790 once |
 //! | 4EBB60 | verified | dialog state field44=5B8008 -> callbacks 48F870/48F8A0 with EAX=690D84/690E9C; 4 static tables 5 callbacks |
 //! | 4FADB0 | verified | 7/7 826090[0..6]=0, 8260A8=0, names off_5BD1C8 = NPSDLL/LoginClient/AnalyzeAPI/NPSClientDLL/NPSPush/mrbupd; oracle refcount/handle/recursive-5 |
-//! | 54FE30 | partial | 7/7 audio object 9ED650 fields [274..277]=0, d0=0, d5=640, d6=480 -> no-op ret 1 |
+//! | 54FE30 | verified(observed-state) | 7/7 audio object 9ED650 fields [274..277]=0, d0=0, d5=640, d6=480 -> no-op ret 1 |
 //! | 471BF0 | verified | 7/7 68A36C=0, 68A258="PP91", 68A22C=0x2010/0x10, 5944AC=".", 5944AE=".."; hooked FindNextFileA filter |
 //! | 491A00 | verified | 7/7 start/end [0,0,0,0,0,41,0]/[13,13,13,13,13,67,13], callbacks 13 race / 24 dialog with EAX=row ptr |
-//! | 4F13E0 | partial | 7/7 count +0x11C = 0 at 829020, car atom counts 0 -> returns 65535.0 (0x477FFF00) |
+//! | 4F13E0 | verified(observed-state) | 7/7 count +0x11C = 0 at 829020, car atom counts 0 -> returns 65535.0 (0x477FFF00) |
 //!
 //! Pure, unwired dump-alignment helpers: nothing here changes engine behaviour.
 #![allow(dead_code)]

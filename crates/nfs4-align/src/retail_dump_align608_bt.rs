@@ -406,6 +406,13 @@ pub fn r608bt_55caa0_step(
 pub const R608BT_56E660_DUMP_BPP: u8 = 16;
 pub const R608BT_56E660_DUMP_FORMAT_FLAG: u8 = 1;
 pub const R608BT_56E660_DUMP_CLIP: [i32; 4] = [0, 0, 0, 0];
+/// `[x_min, y_min, x_max, y_max]` dumped at `5C447C, 5C4480, 5C4484, 5C4488`
+/// in each of the seven dumps.  All four bounds are zero -> the half-open
+/// rectangle `[0,0)x[0,0)` is empty, so every `(result, a2)` fails the entry
+/// range check and 0x56E660 returns `result` unchanged.  The 16bpp/format
+/// bytes (`5C448C==16`, `5C448E==1`) are therefore never consulted in the
+/// captured state.
+pub const R608BT_56E660_DUMP_BOUNDS: [[i32; 4]; 7] = [[0, 0, 0, 0]; 7];
 
 pub fn r608bt_56e660_in_clip(
     x: i32,
@@ -753,6 +760,18 @@ pub fn r608bt_4d4e80_layout(
 
 pub const R608BT_441D20_PHASE_STEP: f32 = f32::from_bits(0x3D000000);
 pub const R608BT_441D20_RACER_ARG: u32 = 10;
+/// Seven-dump entry state of 0x441D20 in dump order pairfinal/gstatecheck/
+/// gstatecheck2/inputlive/inputlive2/dialog/pause: `dword_825D84` (gate) is
+/// 0, `dword_661980` (state) is 0, `dword_661978` (phase bits) is 0,
+/// `dword_661988` (count) is 0, `dword_661984`/`dword_66197C` are 0 and
+/// `dword_5B04E0` is 1.  With the gate closed 0x441D20 returns immediately.
+pub const R608BT_441D20_DUMP_GATE: [u32; 7] = [0; 7];
+pub const R608BT_441D20_DUMP_STATE: [u32; 7] = [0; 7];
+pub const R608BT_441D20_DUMP_PHASE_BITS: [u32; 7] = [0; 7];
+pub const R608BT_441D20_DUMP_COUNT: [u32; 7] = [0; 7];
+pub const R608BT_441D20_DUMP_F984: [u32; 7] = [0; 7];
+pub const R608BT_441D20_DUMP_F97C: [u32; 7] = [0; 7];
+pub const R608BT_441D20_DUMP_FLAG_5B04E0: [u32; 7] = [1; 7];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct R608bt441d20State {
@@ -959,6 +978,14 @@ mod tests {
         assert_eq!(R608BT_56E660_DUMP_BPP, 16);
         assert_eq!(R608BT_56E660_DUMP_FORMAT_FLAG, 1);
         assert_eq!(R608BT_56E660_DUMP_CLIP, [0, 0, 0, 0]);
+        assert_eq!(R608BT_56E660_DUMP_BOUNDS, [[0, 0, 0, 0]; 7]);
+        for b in R608BT_56E660_DUMP_BOUNDS.iter() {
+            for &(x, y) in &[(-1, -1), (0, 0), (2, 3), (0x7FFF_FFFF, 0x7FFF_FFFF)] {
+                // b = [x_min, y_min, x_max, y_max]; the dumped x_min==x_max
+                // (and y_min==y_max) makes the range predicate always false.
+                assert!(!r608bt_56e660_in_clip(x, y, b[0], b[2], b[1], b[3]));
+            }
+        }
         assert!(!r608bt_56e660_in_clip(2, 3, 0, 0, 0, 0));
         assert!(!r608bt_56e660_in_clip(-1, 0, 0, 0, 0, 0));
         assert!(r608bt_56e660_in_clip(2, 3, 0, 8, 0, 8));
@@ -1161,6 +1188,27 @@ mod tests {
     fn r608bt_441d20_state_machine_matches_dump_constants_and_oracle_probe() {
         assert_eq!(R608BT_441D20_PHASE_STEP, 0.03125);
         assert_eq!(R608BT_441D20_RACER_ARG, 10);
+        assert_eq!(R608BT_441D20_DUMP_GATE, [0; 7]);
+        assert_eq!(R608BT_441D20_DUMP_STATE, [0; 7]);
+        assert_eq!(R608BT_441D20_DUMP_PHASE_BITS, [0; 7]);
+        assert_eq!(R608BT_441D20_DUMP_COUNT, [0; 7]);
+        assert_eq!(R608BT_441D20_DUMP_F984, [0; 7]);
+        assert_eq!(R608BT_441D20_DUMP_F97C, [0; 7]);
+        assert_eq!(R608BT_441D20_DUMP_FLAG_5B04E0, [1; 7]);
+        for i in 0..7 {
+            let dump_state = R608bt441d20State {
+                state: R608BT_441D20_DUMP_STATE[i],
+                phase: f32::from_bits(R608BT_441D20_DUMP_PHASE_BITS[i]),
+                flag_5b04e0: R608BT_441D20_DUMP_FLAG_5B04E0[i],
+                count: R608BT_441D20_DUMP_COUNT[i],
+                field_661984: R608BT_441D20_DUMP_F984[i],
+                field_66197c: R608BT_441D20_DUMP_F97C[i],
+            };
+            let r = r608bt_441d20_step(dump_state, R608BT_441D20_DUMP_GATE[i] != 0, false);
+            assert_eq!(r.state, dump_state, "dump {i}");
+            assert_eq!(r.racer_edx, None, "dump {i}");
+            assert!(!r.format_call, "dump {i}");
+        }
         let base = R608bt441d20State {
             state: 0,
             phase: 0.0,

@@ -3,7 +3,8 @@
 //! Evidence is limited to the existing semantic captures (no image metric, no
 //! reference image, no MAE/SSIM):
 //! * `build/rdc/{pairfinal,gstatecheck,gstatecheck2,inputlive,inputlive2}.full.bin`
-//!   (sparse process images addressed by VA; pairfinal is tick 559),
+//!   plus the dialog/pause snapshots (sparse process images addressed by VA;
+//!   pairfinal is tick 559),
 //! * `docs/data/pairfinal_state.json` and `docs/data/gstate_frame1435_state.json`,
 //! * `build/recon/extracted/pairfinal_phase1/journal/{baseline,drawlist}.json`.
 //!
@@ -21,16 +22,22 @@
 //! * `sub_517470` verified for the observed range: dword_853680[0..201] are
 //!   all zero in all five dumps; the first non-zero dword (0x8539A4, index
 //!   201) belongs to the following variable.
-//! * `sub_451120` partial: class-5 metadata (key count 1, record size 0x6c =
-//!   27 dwords, FILE* 0x5c45a4) is in the dump, but the record stream lives
-//!   in data files, so no match result is observable.
+//! * `sub_451120` verified (Round 638): the class-5 metadata (key count 1,
+//!   record size 0x6c = 27 dwords, FILE* 0x5c45a4) is in the dump AND the
+//!   FILE's unread 1080-byte buffer is the ten TierDef records 2..=11.
+//!   Scanning those dumped records reproduces the match/EOF results.
 //! * `sub_56DF30` partial: the dump has no non-empty list header to observe
 //!   (dword_9EC358 = dword_9EC374 = 0); pure semantics are unit-tested.
-//! * `sub_42E0F0` partial: the gate is closed (dword_729284 = 1) in all five
-//!   dumps, so only the return-unchanged path is observed.
-//! * `sub_413330` partial: pan / modulo constants and the next PRNG draw from
-//!   the dumped sub_5474D8 state are computed, but the voice sink is gated
-//!   off (dword_87EE80 = 0, dword_5CF0D4 = -1).
+//! * `sub_42E0F0` partial: the gate is closed (dword_729284 = 1) in six of the
+//!   seven dumps; the dialog snapshot has 729284 == 0 (gate open, scale 97)
+//!   but no call arguments/return value for this function were captured.
+//! * `sub_413330` partial (Round 638 correction): pan / modulo constants and
+//!   the next PRNG draw from the dumped sub_5474D8 state are computed.  The
+//!   old note "sub_525210 early-outs when dword_87EE80 == 0" is wrong: with
+//!   the dumped 87EE80=0, 87EE5C[0..1]=0, 87EE7C=0 the packet would enter
+//!   the sub_42E290 direct-play branch (87EE74[0..1]=0 < 18).  No dump keeps
+//!   the RNG/queue/sink state before and after a 413330 call, so the audio
+//!   side effect is still unobserved.
 //! * `sub_413550` partial: the 144-entry speech table at 0x5AC940 is dumped
 //!   and reproduces every resolve() branch, but its runtime pointer
 //!   dword_5CCB94 = 0 and every bank handle the a2==0/1/2 paths select is -1.
@@ -167,6 +174,78 @@ pub fn r594_451120_opcode() -> i32 {
     R594_451120_OPCODE
 }
 
+/// Class-5 (`TierDef`) record stream still unread in the CRT FILE at
+/// `*0x00679664 -> FILE 0x005C45A4`: `_ptr`, `_cnt` for each of the seven
+/// dumps.  `_cnt` is always `0x438 = 1080 = 10 * 0x6c`, i.e. ten 27-dword
+/// records starting at the FILE cursor (record id 1 has already been
+/// consumed).  Round 638 re-read all seven dumps: the stream bytes are
+/// identical even though the heap buffer address differs.
+pub const R594_451120_CLASS5_STREAM_PTR: [u32; 7] = [
+    0x001C_2A40,
+    0x001E_27E8,
+    0x001E_27E8,
+    0x001F_27D0,
+    0x001E_27D0,
+    0x001F_2700,
+    0x001E_2710,
+];
+pub const R594_451120_CLASS5_STREAM_CNT: [u32; 7] = [1080; 7];
+pub const R594_451120_CLASS5_STREAM_SHA256: &str =
+    "6de192c382907df8291dcebaa3cba9a8ea270e51cd839c48fe0d63432de8cf00";
+pub const R594_451120_CLASS5_STREAM_FNV64: u64 = 0x8471_F02C_9D2B_4E92;
+/// First dword (= TierDef id) of the ten remaining dumped records: 2..=11.
+pub const R594_451120_CLASS5_STREAM_IDS: [u32; 10] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+/// `record[12]` (count of CircDef ids) of those ten records.
+pub const R594_451120_CLASS5_STREAM_FIELD12: [u32; 10] = [3, 4, 1, 5, 4, 1, 5, 5, 1, 1];
+/// The 1080 raw bytes of the unread class-5 records, identical in 7/7 dumps.
+pub const R594_451120_CLASS5_STREAM_HEX: &str = concat!(
+    "0200000048696768205374616b657320546f757200000000000000000000000000000000000000000000000000000000030000000300",
+    "000004000000050000000000000000000000000000000300000000000000000000000300000000000000000000000300000000000000",
+    "03000000576f726c6420546f757200000000000000000000000000000000000000000000000000000000000000000000040000000600",
+    "000007000000080000000900000000000000000000000400000005000000000000000400000005000000000000000400000005000000",
+    "0400000043686576726f6c65742050726f20437570000000000000000000000000000000000000000000000000000000010000000a00",
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "050000004d656d6f7279204c616e65000000000000000000000000000000000000000000000000000000000000000000050000000b00",
+    "00000c0000000d0000000e0000000f000000000000000600000000000000000000000600000000000000000000000600000000000000",
+    "06000000546f7572206475204a6f75720000000000000000000000000000000000000000000000000000000000000000040000001000",
+    "000011000000120000001300000000000000000000000700000008000000000000000700000008000000000000000700000008000000",
+    "07000000506f72736368652050726f204375700000000000000000000000000000000000000000000000000000000000010000001400",
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "080000004e65656420466f7220537065656420546f757200000000000000000000000000000000000000000000000000050000001500",
+    "00001600000017000000180000001900000000000000090000000a00000000000000090000000a00000000000000090000000a000000",
+    "090000004e6f72746820416d65726963616e20546f757200000000000000000000000000000000000000000000000000050000001a00",
+    "00001b0000001c0000001d0000001e000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "0a0000004c61204e69f1612050726f204375700000000000000000000000000000000000000000000000000000000000010000001f00",
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "0b000000546f75726e616d656e74206f66204368616d70696f6e73000000000000000000000000000000000000000000010000002000",
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+);
+
+/// Observed class-5 path of `sub_450EC0(5, key, nth, NULL, out)`: each
+/// `sub_4536F0` call fread's one 108-byte (27-dword) record from the dumped
+/// FILE stream.  A record matches when `record[0] != 0` and (key is NULL or
+/// `record[0] == key`).  The `nth`-th match (0-based) returns 1 and copies
+/// the record into `out`; otherwise the scan runs to EOF and returns 0.
+/// `dword_5B0718[5] == 1` means the secondary-key compare is skipped, and
+/// `sub_44FF70(5, ...)` returns 0 immediately.  Returns
+/// `(matched_record_index, records_read)`.
+pub fn r594_451120_scan(
+    records: &[[u32; 27]],
+    key: Option<u32>,
+    nth: usize,
+) -> (Option<usize>, usize) {
+    let mut matched = 0usize;
+    for (i, rec) in records.iter().enumerate() {
+        if rec[0] != 0 && key.map_or(true, |k| rec[0] == k) {
+            if matched == nth {
+                return (Some(i), i + 1);
+            }
+            matched += 1;
+        }
+    }
+    (None, records.len())
+}
+
 // ===========================================================================
 // 0x0056DF30 -- intrusive singly-linked list push-front
 // ===========================================================================
@@ -232,6 +311,16 @@ pub const R594_FIVE_729284: [u32; 5] = [1, 1, 1, 1, 1];
 pub const R594_FIVE_5AEBF4: [u32; 5] = [1, 1, 1, 1, 1];
 pub const R594_7C3D00: i32 = 100;
 pub const R594_FIVE_5CF090: [u32; 5] = [43, 41, 41, 42, 41];
+/// Round 638 re-read all seven dumps (dialog + pause added).  The dialog
+/// snapshot is the only one with dword_729284 == 0 -> its gate is OPEN while
+/// dword_5AEBF4 == 1.  It still has no captured call arguments or return
+/// value for sub_42E0F0, so the active branch below is an arithmetic model,
+/// not an observed call.
+pub const R594_SEVEN_729284: [u32; 7] = [1, 1, 1, 1, 1, 0, 1];
+pub const R594_SEVEN_5AEBF4: [u32; 7] = [1; 7];
+pub const R594_SEVEN_7C3D00: [i32; 7] = [100, 100, 100, 100, 100, 97, 97];
+pub const R594_SEVEN_5CF090: [u32; 7] = [43, 41, 41, 42, 41, 16, 40];
+pub const R594_SEVEN_5CF098_0: [u32; 7] = [0; 7];
 pub const R594_5CF098_0: i32 = 0;
 
 pub fn r594_42e0f0_gate(d729284: u32, d5aebf4: u32) -> bool {
@@ -695,6 +784,77 @@ mod tests {
     }
 
     #[test]
+    fn r594_451120_dumped_class5_stream_matches_record_enumeration() {
+        assert_eq!(R594_451120_CLASS5_STREAM_HEX.len(), 1080 * 2);
+        assert_eq!(R594_451120_CLASS5_STREAM_CNT, [1080; 7]);
+        assert_eq!(
+            R594_451120_CLASS5_STREAM_PTR,
+            [
+                0x001C_2A40,
+                0x001E_27E8,
+                0x001E_27E8,
+                0x001F_27D0,
+                0x001E_27D0,
+                0x001F_2700,
+                0x001E_2710
+            ]
+        );
+        let bytes: Vec<u8> = (0..1080)
+            .map(|i| {
+                u8::from_str_radix(&R594_451120_CLASS5_STREAM_HEX[i * 2..i * 2 + 2], 16).unwrap()
+            })
+            .collect();
+        let mut fnv = 0xCBF2_9CE4_8422_2325u64;
+        for &b in &bytes {
+            fnv ^= u64::from(b);
+            fnv = fnv.wrapping_mul(0x0000_0100_0000_01B3);
+        }
+        assert_eq!(fnv, R594_451120_CLASS5_STREAM_FNV64);
+        assert_eq!(
+            R594_451120_CLASS5_STREAM_SHA256,
+            "6de192c382907df8291dcebaa3cba9a8ea270e51cd839c48fe0d63432de8cf00"
+        );
+        let recs: Vec<[u32; 27]> = bytes
+            .chunks_exact(108)
+            .map(|c| {
+                let mut r = [0u32; 27];
+                for (i, w) in r.iter_mut().enumerate() {
+                    *w = u32::from_le_bytes(c[i * 4..i * 4 + 4].try_into().unwrap());
+                }
+                r
+            })
+            .collect();
+        assert_eq!(recs.len(), 10);
+        assert_eq!(
+            recs.iter().map(|r| r[0]).collect::<Vec<_>>(),
+            R594_451120_CLASS5_STREAM_IDS
+        );
+        assert_eq!(
+            R594_451120_CLASS5_STREAM_IDS,
+            [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        );
+        assert_eq!(
+            recs.iter().map(|r| r[12]).collect::<Vec<_>>(),
+            R594_451120_CLASS5_STREAM_FIELD12
+        );
+        // The dumped classes are the TierDef rows: record 2 has CircDef count 3.
+        assert_eq!(recs[0][12], 3);
+        // Scanning the real dumped stream from its current cursor: key k
+        // (2..=11) reads records up to k and returns that record.
+        for (i, rec) in recs.iter().enumerate() {
+            assert_eq!(r594_451120_scan(&recs, Some(rec[0]), 0), (Some(i), i + 1));
+        }
+        // Record id 1 was consumed before the capture and id 12 is past EOF.
+        assert_eq!(r594_451120_scan(&recs, Some(1), 0), (None, 10));
+        assert_eq!(r594_451120_scan(&recs, Some(12), 0), (None, 10));
+        // Ids are unique, so the second match with nth=1 never exists.
+        assert_eq!(r594_451120_scan(&recs, Some(2), 1), (None, 10));
+        assert_eq!(r594_451120_scan(&recs, None, 0), (Some(0), 1));
+        assert_eq!(r594_451120_scan(&recs, None, 9), (Some(9), 10));
+        assert_eq!(r594_451120_scan(&recs, None, 10), (None, 10));
+    }
+
+    #[test]
     fn r594_56df30_push_front_semantics_and_dumped_empty_globals() {
         // All five dumps: dword_9EC358 = dword_9EC374 = 0 (no list attached).
         assert_eq!(R594_FIVE_9EC358, [0u32; 5]);
@@ -779,6 +939,22 @@ mod tests {
         assert_eq!(r594_42e0f0_pack(100, 100), (30, 64));
         assert_eq!(r594_42e0f0_pack(127, 100), (38, 64));
         assert_eq!(r594_42e0f0(true, 100, 100), Some((30, 64)));
+
+        // Round 638: all seven dumps.  The dialog snapshot is the only one
+        // where 729284 == 0 (gate open); its 7C3D00 scale is 97.
+        assert_eq!(R594_SEVEN_729284, [1, 1, 1, 1, 1, 0, 1]);
+        assert_eq!(R594_SEVEN_5AEBF4, [1; 7]);
+        assert_eq!(R594_SEVEN_7C3D00, [100, 100, 100, 100, 100, 97, 97]);
+        assert_eq!(R594_SEVEN_5CF090, [43, 41, 41, 42, 41, 16, 40]);
+        assert_eq!(R594_SEVEN_5CF098_0, [0; 7]);
+        assert!(!r594_42e0f0_gate(
+            R594_SEVEN_729284[0],
+            R594_SEVEN_5AEBF4[0]
+        ));
+        assert!(r594_42e0f0_gate(R594_SEVEN_729284[5], R594_SEVEN_5AEBF4[5]));
+        // Arithmetic with the dialog scale 97; NOT an observed call.
+        assert_eq!(r594_42e0f0_pack(0, R594_SEVEN_7C3D00[5]), (0, 64));
+        assert_eq!(r594_42e0f0_pack(127, R594_SEVEN_7C3D00[5]), (37, 64));
     }
 
     #[test]

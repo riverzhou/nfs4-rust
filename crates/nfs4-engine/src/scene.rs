@@ -1039,6 +1039,23 @@ mod cpu_clip_tests {
         Rvx::from_clip(clip, w, h, 0xFF80_4020, 0.25, 0.75)
     }
 
+    /// Rvx carrying the raw clip z/w (the pre-Round653 mapping). The default
+    /// retail depth law has near w=0.8 and an infinite far plane, so far-plane
+    /// coverage of the generic clipper (still used with NFS4_RETAIL_DEPTH=0)
+    /// builds these inputs directly instead of going through from_clip.
+    fn rvx_raw(clip: Vec4, w: f32, h: f32) -> Rvx {
+        let ndc = clip.truncate() / clip.w;
+        Rvx::new(
+            (ndc.x * 0.5 + 0.5) * w,
+            (0.5 + ndc.y * 0.5) * h,
+            ndc.z,
+            1.0 / clip.w,
+            0xFF80_4020,
+            0.25,
+            0.75,
+        )
+    }
+
     #[test]
     fn inside_triangle_is_unchanged() {
         let (w, h) = (100.0, 100.0);
@@ -1059,7 +1076,7 @@ mod cpu_clip_tests {
     #[test]
     fn a_triangle_crossing_the_far_plane_is_clipped_to_four_vertices() {
         let (w, h) = (100.0, 100.0);
-        let a = rvx(Vec4::new(-0.5, 0.0, 1.5, 1.0), w, h); // beyond far (z>w)
+        let a = rvx_raw(Vec4::new(-0.5, 0.0, 1.5, 1.0), w, h); // beyond far (z>w)
         let b = rvx(Vec4::new(0.0, 0.5, 0.5, 1.0), w, h);
         let c = rvx(Vec4::new(0.5, 0.0, 0.5, 1.0), w, h);
         let out = clip_rvx_triangle(&a, &b, &c, w, h);
@@ -1079,9 +1096,9 @@ mod cpu_clip_tests {
     fn triangles_completely_outside_are_rejected() {
         let (w, h) = (100.0, 100.0);
         // Entirely past the far plane.
-        let a = rvx(Vec4::new(0.0, 0.0, 2.0, 1.0), w, h);
-        let b = rvx(Vec4::new(0.2, 0.0, 2.0, 1.0), w, h);
-        let c = rvx(Vec4::new(0.0, 0.2, 2.0, 1.0), w, h);
+        let a = rvx_raw(Vec4::new(0.0, 0.0, 2.0, 1.0), w, h);
+        let b = rvx_raw(Vec4::new(0.2, 0.0, 2.0, 1.0), w, h);
+        let c = rvx_raw(Vec4::new(0.0, 0.2, 2.0, 1.0), w, h);
         assert!(clip_rvx_triangle(&a, &b, &c, w, h).is_empty());
         // Entirely left of the frustum (x < -w).
         let a = rvx(Vec4::new(-2.0, 0.0, 0.5, 1.0), w, h);

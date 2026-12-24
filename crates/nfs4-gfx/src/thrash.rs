@@ -69,10 +69,13 @@ impl Rvx {
         let ndc = clip.truncate() / clip.w;
         let rhw = 1.0 / clip.w;
         let z = if retail_depth_enabled() {
-            // Journal scene vertices fit z = 1 - 0.8*rhw (max residual
-            // 5.96e-8) instead of the engine's near=0.1/far=8000 mapping.
-            // Diagnostic flag for stage-4 depth reconciliation.
-            1.0 - 0.8 * rhw
+            // Retail main view (view 0) depth remap, sub_456C00:
+            //   z = flt_5B0830 * (1 - rhw) + flt_5B0834
+            // sub_511120 writes those globals as 0.8f/0.2f for view 0 while
+            // the mirror view is active. Keep the f32 operation order of the
+            // decompiled code: 1 - 0.8*rhw differs by up to 2 ULP on 4,535
+            // of the 22,356 journal scene vertices.
+            retail_depth_from_rhw(rhw)
         } else {
             ndc.z
         };
@@ -88,9 +91,26 @@ impl Rvx {
     }
 }
 
+/// `sub_456C00` main-view depth postprocess with the coefficients `sub_511120`
+/// installs for view 0 while the mirror view is active (flt_5B0830=0.8f,
+/// flt_5B0834=0.2f). The original multiplies `(1 - rhw)` by 0.8 and then adds
+/// 0.2, both in f32; that order matches all 22,356 journal scene z bits.
+#[inline]
+pub fn retail_depth_from_rhw(rhw: f32) -> f32 {
+    0.8f32 * (1.0f32 - rhw) + 0.2f32
+}
+
+/// `NFS4_RETAIL_DEPTH` is retained as an opt-out switch: unset defaults to the
+/// retail depth law; `0`/`false`/`off` restores the pre-Round653 NDC z.
+fn retail_depth_flag(value: Option<&str>) -> bool {
+    !matches!(value.map(str::trim), Some(v) if v.eq_ignore_ascii_case("0") || v.eq_ignore_ascii_case("false") || v.eq_ignore_ascii_case("off"))
+}
+
 fn retail_depth_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var("NFS4_RETAIL_DEPTH").is_ok())
+    *ENABLED.get_or_init(|| {
+        retail_depth_flag(std::env::var("NFS4_RETAIL_DEPTH").ok().as_deref())
+    })
 }
 
 pub const fn d3dcolor(a: u8, r: u8, g: u8, b: u8) -> u32 {
@@ -1622,6 +1642,42 @@ mod tests {
         assert_eq!(std::mem::offset_of!(Rvx, rhw), 12);
         assert_eq!(std::mem::offset_of!(Rvx, color), 16);
         assert_eq!(std::mem::offset_of!(Rvx, u), 24);
+    }
+
+    #[test]
+    fn retail_depth_default_matches_sub_456c00_postprocess_bits() {
+        // pairfinal journal draws 1177/1192 (rhw, z) bit pairs.
+        let samples = [
+            (0x3F20_0282u32, 0x3EFF_FBFEu32),
+            (0x3E33_49FE, 0x3F5C_2466),
+            (0x3F23_9CAB, 0x3EFA_3888),
+            (0x3E2B_F300, 0x3F5D_9C33),
+        ];
+        for (rhw, z) in samples {
+            assert_eq!(
+                retail_depth_from_rhw(f32::from_bits(rhw)).to_bits(),
+                z,
+                "rhw {rhw:08x}"
+            );
+        }
+        // sub_511120 writes 0.8f/0.2f; the original multiplies then adds.
+        // The one-step form 1-0.8*rhw differs by 1 ULP on the first sample.
+        let rhw = f32::from_bits(0x3F20_0282);
+        assert_ne!(
+            retail_depth_from_rhw(rhw).to_bits(),
+            (1.0f32 - 0.8f32 * rhw).to_bits()
+        );
+        assert_eq!(retail_depth_from_rhw(0.0).to_bits(), 0x3F80_0000);
+    }
+
+    #[test]
+    fn retail_depth_is_default_and_env_zero_opts_out() {
+        assert!(retail_depth_flag(None));
+        assert!(retail_depth_flag(Some("1")));
+        assert!(retail_depth_flag(Some("")));
+        assert!(!retail_depth_flag(Some("0")));
+        assert!(!retail_depth_flag(Some("false")));
+        assert!(!retail_depth_flag(Some(" OFF ")));
     }
 
     #[test]

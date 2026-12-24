@@ -12,7 +12,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | `sub_4FB9C0` | verified | 7/7 `5BD250=0`, `5C5790=400` (post-init runtime value; the reset immediate is `0xC80=3200`), all 22+8+8 words of `8264C0/8264EC/8264FC` zero, adjacent `82650C=1`, `826510=0`, `826514=0`, `82651C=0`, `5C3998=0`; all eight `0x70`-byte panels equal `sub_4FB840`'s vtable row (`+0x18=4FB960`, `+0x1c=4FB8E0`, `+0x24=4FB880`) |
-//! | `sub_4E9740` | partial | 7/7 the `sub_53E220` call site holds `EAX=FFECECFF`, `EDX=FF00002C`, `dword_5C37E8=360`, `flt_5A994D=-60.0`, `dbl_5A9951=0.9`, `flt_5A9959=65536`; the live output slots (`675FF4`, `5C37EC`) are all zero/off, so the blend body is not observed |
+//! | `sub_4E9740` | verified | 7/7 code SHA-256 `51a8b79d..` (233 B) and `9166e344..` (111 B `sub_53E220`), constants same; Round645 w5 dump-code observed-state oracle on all seven dumps: 4 colour pairs x weights 0..=65536 (FNV64 0x072B154972714445), 4096 LCG pairs (0x5FB1921A43911307), `sub_53E220` f32 grid -360..=720 step 0.5 + 11 extras (0x6D6C18CD1EFEB840), 0 mismatches |
 //! | `sub_520E40` | verified | 7/7 constants `flt_59ECF5=-2.0`, `dbl_59ECF9=0.5`; limits `853A98=[3840x5,640,3840]`; `898B24=898B2C=0`, `5C3998=0`; Round 640 dump-code oracle: 7 dumps x 2 dump-state result pointers return unchanged with no write/no callee |
 //! | `sub_547270` | verified | 6/7 dumps `7C8AAC=0.77`, `7C8AB0=0.15` -> matrix + `-0.15` turn gives sun bits `BF15495A/3F4F1BBD/3D96DFA9` at `5BA2FC` (x bits equal, y 1 ulp, z 16 ulp) |
 //! | `sub_567900` | verified | 7/7 table `5C6240=64`, `5C6244` non-null, only slot 0 active (`dword0=0x0401` lock index 4, `fd` 0xDC4..0xE68, map handles `-1/-1`), `A112B0[4]` non-null critical section |
@@ -170,6 +170,14 @@ pub const R598_4E9740_DUMP_5C37EC: u32 = 0;
 pub const R598_4E9740_DUMP_675FF4_NONZERO: usize = 0;
 pub const R598_4E9740_DUMP_5B0504: u32 = 0xFF2F_2F7F;
 pub const R598_4E9740_DUMP_COLORS: [u32; 4] = [0xFFC0_C0C0, 0xFF2F_2F7F, 0xFFFF_FFFF, 0xFFFF_E440];
+/// Round 645 w5: all seven dumps hold the same 233 B `sub_4E9740` body.
+pub const R598_4E9740_CODE_SHA256: &str =
+    "51a8b79de0835f6dd3354cf82dfd9a0dd2669d0b5f4f9e0d189e9cf313e78ce7";
+pub const R598_4E9740_CODE_FNV64: u64 = 0x40F0_39B2_A999_39DB;
+/// Round 645 w5: all seven dumps hold the same 111 B `sub_53E220` body.
+pub const R598_53E220_CODE_SHA256: &str =
+    "9166e3443d9209f9eefc38c03edb935f6e1b5653f1e40b4ae5f62f97c37a326a";
+pub const R598_53E220_CODE_FNV64: u64 = 0xB28E_6629_E5D9_C859;
 
 /// Exact assembly model of the `sub_4E9740` body:
 /// `byte_i = (a_i * a3 + (0x10000 - a3) * b_i) >> 16`, arithmetic shifts and
@@ -1063,6 +1071,111 @@ mod tests {
         // The original live blend slots were never populated in these dumps.
         assert_eq!(R598_4E9740_DUMP_5C37EC, 0);
         assert_eq!(R598_4E9740_DUMP_675FF4_NONZERO, 0);
+    }
+
+    /// Round 645 w5: execute the seven dumps' own `0x004E9740` (233 B) and
+    /// `0x0053E220` (111 B) code bytes on each dump's own mapped memory via
+    /// Unicorn, with scratch inputs, and compare bit-for-bit with the Rust
+    /// models above.  The code SHA-256/FNV64 are identical in all seven dumps.
+    /// The live gates are shut in all seven dumps (`5C37EC=0`, `675FF4[]=0`),
+    /// so the inputs are synthetic; the FNV-1a-64 hashes below are over the
+    /// observed outputs of the dump's own code:
+    ///   * exhaustive: four colour pairs x every weight 0..=65536
+    ///     (4 * 65537 outputs) -> `0x072B154972714445`
+    ///   * random: 4096 LCG colour pairs (seed 0x12345678, mul 1664525,
+    ///     add 1013904223), weight `(i * 7919) % 65537` ->
+    ///     `0x5FB1921A43911307`
+    ///   * `sub_53E220`: f32 input grid -360.0..=720.0 step 0.5 plus 11 extra
+    ///     values (incl. 390.0 / 422.0); float passed as an f32 stdcall
+    ///     argument, composite return after the inner `sub_4E9740` call ->
+    ///     `0x6D6C18CD1EFEB840`
+    /// Every one of the seven dumps produced these three hashes with zero
+    /// mismatches against `r598_sub_4e9740` / `r598_sub_53e220_weight`.
+    #[test]
+    fn r645_w5_4e9740_dump_code_oracle_all_weights() {
+        assert_eq!(
+            R598_4E9740_CODE_SHA256,
+            "51a8b79de0835f6dd3354cf82dfd9a0dd2669d0b5f4f9e0d189e9cf313e78ce7"
+        );
+        assert_eq!(R598_4E9740_CODE_FNV64, 0x40F0_39B2_A999_39DB);
+        assert_eq!(
+            R598_53E220_CODE_SHA256,
+            "9166e3443d9209f9eefc38c03edb935f6e1b5653f1e40b4ae5f62f97c37a326a"
+        );
+        assert_eq!(R598_53E220_CODE_FNV64, 0xB28E_6629_E5D9_C859);
+
+        const FNV_OFFSET: u64 = 0xCBF2_9CE4_8422_2325;
+        const FNV_PRIME: u64 = 0x0000_0100_0000_01B3;
+        let feed = |h: u64, value: u32| (h ^ u64::from(value)).wrapping_mul(FNV_PRIME);
+
+        // Exhaustive weights for four colour pairs: the dumped call-site pair
+        // plus the dumped colour constants and a mid/edge pair.
+        let pairs: [(u32, u32); 4] = [
+            (R598_4E9740_A1_BITS, R598_4E9740_A2_BITS),
+            (0xFFC0_C0C0, 0xFF2F_2F7F),
+            (0xFFFF_FFFF, 0xFFFF_E440),
+            (0x1234_5678, 0x9ABC_DEF0),
+        ];
+        let mut h_exhaustive = FNV_OFFSET;
+        for (a1, a2) in pairs {
+            for weight in 0..=0x1_0000u32 {
+                h_exhaustive = feed(h_exhaustive, r598_sub_4e9740(a1, a2, weight));
+            }
+        }
+        assert_eq!(h_exhaustive, 0x072B_1549_7271_4445);
+
+        // Deterministic full-width colour pairs.
+        let mut x = 0x1234_5678u32;
+        let mut h_random = FNV_OFFSET;
+        for i in 0..4096usize {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let a1 = x;
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let a2 = x;
+            let weight = ((i * 7919) % 65537) as u32;
+            h_random = feed(h_random, r598_sub_4e9740(a1, a2, weight));
+        }
+        assert_eq!(h_random, 0x5FB1_921A_4391_1307);
+
+        // The composite sub_53E220 entry: f32 stack argument -> Q16 weight.
+        let mut h_float = FNV_OFFSET;
+        let mut k = 0i32;
+        loop {
+            let v = -360.0f64 + 0.5 * f64::from(k);
+            if v > 720.0001 {
+                break;
+            }
+            let weight = r598_sub_53e220_weight(v as f32);
+            h_float = feed(
+                h_float,
+                r598_sub_4e9740(R598_4E9740_A1_BITS, R598_4E9740_A2_BITS, weight),
+            );
+            k += 1;
+        }
+        for v in [
+            390.0f64, 422.0, 60.0, 100.0, 300.0, 1.0, 0.0, 0.3, -60.0, 0.0001, 777.777,
+        ] {
+            let weight = r598_sub_53e220_weight(v as f32);
+            h_float = feed(
+                h_float,
+                r598_sub_4e9740(R598_4E9740_A1_BITS, R598_4E9740_A2_BITS, weight),
+            );
+        }
+        assert_eq!(h_float, 0x6D6C_18CD_1EFE_B840);
+
+        // Spot values from the dump-code oracle.
+        assert_eq!(
+            r598_sub_4e9740(R598_4E9740_A1_BITS, R598_4E9740_A2_BITS, 0x1234),
+            0xFF10_103B
+        );
+        assert_eq!(
+            r598_sub_4e9740(R598_4E9740_A1_BITS, R598_4E9740_A2_BITS, 0xABCD),
+            0xFF9E_9EB9
+        );
+        assert_eq!(
+            r598_sub_4e9740(R598_4E9740_A1_BITS, R598_4E9740_A2_BITS, 0xFFFF),
+            0xFFEB_EBFE
+        );
     }
 
     #[test]

@@ -3958,11 +3958,20 @@ impl Engine {
         // matching the silver car in the capture). Negating clip x converts the
         // main 3D view to that convention; HUD/2D draws (screen-space) are not
         // affected. NFS4_NO_FLIP_X=1 restores the old mirrored view for A/B.
-        let vp: Mat4 = if std::env::var("NFS4_NO_FLIP_X").is_err() {
+        let flip_x = std::env::var("NFS4_NO_FLIP_X").is_err();
+        let vp: Mat4 = if flip_x {
             Mat4::from_scale(glam::Vec3::new(-1.0, 1.0, 1.0)) * self.camera.view_projection(aspect)
         } else {
             self.camera.view_projection(aspect)
         };
+        // Round 657: the retail static-chunk path (`sub_437770` -> `sub_454100`)
+        // does NOT multiply by an f32 view-projection matrix. It accumulates the
+        // world->camera dot product in x87 double and adds the view-context
+        // translation (`f32(-dot64(position, basis))`, `sub_43C1C0`), rounding
+        // once per component. `RetailView` reproduces that for the main scene;
+        // the legacy Mat4 path remains for NO_FLIP_X and the rear mirror.
+        let retail_view = (flip_x && crate::projection::retail_view_affine_enabled())
+            .then(|| crate::projection::RetailView::from_camera(&self.camera, lw, lh));
         // pairfinal `projection.center.y = 0x447f0000` (1020 at 2160p), not the
         // glam h/2 = 1080: the retail render path shifts NDC y by -1/18. The
         // shift is memory-derived (`0x680F9C`), independent of x-flip; the
@@ -4784,16 +4793,27 @@ impl Engine {
             self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
         }
         let lighting = self.scene_lighting(tex_id_dbg, src_id_dbg);
-        self.scene.transform_into(
-            &vp,
-            lw,
-            lh,
-            fog,
-            lighting,
-            self.camera.position,
-            self.billboards_enabled,
-            &mut self.rvx,
-        );
+        if let Some(view) = retail_view.as_ref() {
+            self.scene.transform_into_retail(
+                view,
+                fog,
+                lighting,
+                self.camera.position,
+                self.billboards_enabled,
+                &mut self.rvx,
+            );
+        } else {
+            self.scene.transform_into(
+                &vp,
+                lw,
+                lh,
+                fog,
+                lighting,
+                self.camera.position,
+                self.billboards_enabled,
+                &mut self.rvx,
+            );
+        }
         self.debug_apply_global_horizon_front_filter();
         self.update_default_sector_rule();
         self.debug_apply_static_frd_quad_backface_filter(lw, lh);

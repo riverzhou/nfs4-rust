@@ -120,6 +120,159 @@ pub fn project_retail_point(p: [f32; 3], c: &ProjectionConstants) -> ProjectedVe
     }
 }
 
+/// Default-on rollback switch for the Round 657 `sub_454100` view affine:
+/// `NFS4_RETAIL_VIEW_AFFINE=0` (or `false`) restores the legacy f32
+/// `view_projection` matrix-multiply path.
+pub fn retail_view_affine_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| match std::env::var("NFS4_RETAIL_VIEW_AFFINE") {
+        Ok(v) => !(v == "0" || v.eq_ignore_ascii_case("false")),
+        Err(_) => true,
+    })
+}
+
+/// Retail `sub_454100` world→camera affine, built once per frame from the
+/// camera basis and the view-context cache (`sub_43C1C0`).
+///
+/// The original's view context at `0x828FE8` holds
+/// * `+0x38` translation = `f32(-dot64(position, basis_i))` (x87 double dot,
+///   stored f32 by `sub_43C1C0`/`sub_546FE0`), and
+/// * `+0x44` the transposed basis rows (column-major rotation).
+///
+/// `sub_454100` then transforms a world point with a single double-precision
+/// expression per component and one f32 store:
+/// `out_i = f32(p.x*M[i] + p.y*M[3+i] + p.z*M[6+i] + t[i])`.
+/// That is NOT the same rounding as an f32 4x4 matrix multiply: the whole dot
+/// product is accumulated in double and the cached translation is already a
+/// rounded f32 (Round 657). `sub_437770` calls this for the static track chunks.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RetailView {
+    pub right: [f32; 3],
+    pub up: [f32; 3],
+    pub forward: [f32; 3],
+    /// View-context `+0x38`: f32(-dot64(position, basis_i)).
+    pub translation: [f32; 3],
+    pub h: f32,
+    pub v: f32,
+    pub center_x: f32,
+    pub center_y: f32,
+}
+
+impl RetailView {
+    /// Build the retail view affine from the screen-right basis.
+    ///
+    /// `translation[i]` is computed exactly like `sub_43C1C0`: negate the
+    /// position first (f32), multiply in double, sum, then store f32.
+    pub fn new(
+        right: Vec3,
+        up: Vec3,
+        forward: Vec3,
+        position: Vec3,
+        h: f32,
+        v: f32,
+        center_x: f32,
+        center_y: f32,
+    ) -> Self {
+        let basis = [right, up, forward];
+        let mut translation = [0.0f32; 3];
+        for (i, b) in basis.iter().enumerate() {
+            let d = f64::from(-position.x) * f64::from(b.x)
+                + f64::from(-position.y) * f64::from(b.y)
+                + f64::from(-position.z) * f64::from(b.z);
+            translation[i] = d as f32;
+        }
+        Self {
+            right: right.to_array(),
+            up: up.to_array(),
+            forward: forward.to_array(),
+            translation,
+            h,
+            v,
+            center_x,
+            center_y,
+        }
+    }
+
+    /// Build from the engine camera at a given logical target size.
+    ///
+    /// `camera.retail_basis()` is the screen-right basis (the main view
+    /// negates clip x, see `lib.rs`), so this is the flipped main-view basis.
+    /// h/v come from the same projection the legacy Mat4 path used, which keeps
+    /// the existing focal constants and principal point.
+    pub fn from_camera(camera: &crate::camera::Camera, width: f32, height: f32) -> Self {
+        let aspect = width / height.max(1.0);
+        let proj = camera.projection(aspect);
+        let h = proj.x_axis.x * width * 0.5;
+        let v = proj.y_axis.y * height * 0.5;
+        let [right, up, forward] = camera.retail_basis();
+        // Retail center.y = 17h/36 (pairfinal 1020 at 2160); the x-flip path's
+        // `with_retail_principal_point` produces the same shift in NDC.
+        let center_y = height * 17.0 / 36.0;
+        Self::new(
+            right,
+            up,
+            forward,
+            camera.position,
+            h,
+            v,
+            width * 0.5,
+            center_y,
+        )
+    }
+
+    /// `sub_454100`: affine world→camera with a single f32 rounding at the end.
+    #[inline]
+    pub fn camera_space(&self, p: Vec3) -> [f32; 3] {
+        let px = f64::from(p.x);
+        let py = f64::from(p.y);
+        let pz = f64::from(p.z);
+        [
+            (px * f64::from(self.right[0])
+                + py * f64::from(self.right[1])
+                + pz * f64::from(self.right[2])
+                + f64::from(self.translation[0])) as f32,
+            (px * f64::from(self.up[0])
+                + py * f64::from(self.up[1])
+                + pz * f64::from(self.up[2])
+                + f64::from(self.translation[1])) as f32,
+            (px * f64::from(self.forward[0])
+                + py * f64::from(self.forward[1])
+                + pz * f64::from(self.forward[2])
+                + f64::from(self.translation[2])) as f32,
+        ]
+    }
+
+    /// `sub_454100` tail: z==1.0 guard, double reciprocal, screen x/y with
+    /// `h*rhw` evaluated in double, and the f32 depth sample for `Rvx.z`.
+    #[inline]
+    pub fn project_rvx(
+        &self,
+        world: Vec3,
+        color: u32,
+        u: f32,
+        vtx_v: f32,
+    ) -> nfs4_gfx::thrash::Rvx {
+        let p = self.camera_space(world);
+        let mut z = p[2];
+        if z.to_bits() == 0x3F80_0000 {
+            // sub_454100: `if (bits == 1.0f) z = 0x37800080` (1/65536 + 1 ULP),
+            // the same secure-rhw guard as sub_453FB0 but keyed on ==1.0f.
+            z = f32::from_bits(0x3780_0080);
+        }
+        let rhw = (1.0f64 / f64::from(z)) as f32;
+        let v3 = f64::from(self.h) * f64::from(rhw);
+        let v4 = f64::from(self.v) * f64::from(rhw) * f64::from(p[1]);
+        let x = (v3 * f64::from(p[0]) + f64::from(self.center_x)) as f32;
+        let y = (v4 + f64::from(self.center_y)) as f32;
+        let z_out = if nfs4_gfx::thrash::retail_depth_remap_enabled() {
+            retail_depth_from_rhw(rhw)
+        } else {
+            z
+        };
+        nfs4_gfx::thrash::Rvx::new(x, y, z_out, rhw, color, u, vtx_v)
+    }
+}
+
 /// Batch form used by `sub_453FB0` (vertices are 3 consecutive f32 values,
 /// output stride 32 bytes). Each element in this safe API is one vertex.
 pub fn project_retail_points(points: &[[f32; 3]], c: &ProjectionConstants) -> Vec<ProjectedVertex> {
@@ -260,5 +413,80 @@ mod tests {
         let rvx = Rvx::from_clip(clip, w, h, 0xFFFF_FFFF, 0.0, 0.0);
         assert!((rvx.x - 1920.0).abs() < 1e-4, "x {}", rvx.x);
         assert!((rvx.y - 1020.0).abs() < 1e-4, "y {}", rvx.y);
+    }
+
+    /// Round 657: `sub_454100` world→camera affine, pinned to v4 rhw bits.
+    ///
+    /// `sub_437770` calls `sub_454100(count, src, view+0x38, view+0x44, out)`:
+    /// translation = f32(-dot64(position, basis)) from the view cache
+    /// (`sub_43C1C0`) and rotation = transposed basis rows. The double-precision
+    /// dot product is rounded once; the f32 `view_projection` matrix multiply
+    /// (engine legacy path) gives the previous one-ULP-off values pinned below.
+    #[test]
+    fn retail_454100_view_affine_reproduces_v4_rhw_samples() {
+        use crate::camera::Camera;
+        const POS: [f32; 3] = [-79.84041595458984, 8.642099380493164, 64.26412963867188];
+        const RIGHT: [f32; 3] = [
+            -0.5862345099449158,
+            3.725290298461914e-07,
+            -0.8100292682647705,
+        ];
+        const UP: [f32; 3] = [0.1021728515625, 0.991973876953125, -0.073944091796875];
+        const FWD: [f32; 3] = [0.8035888671875, -0.12615966796875, -0.581573486328125];
+        let mut camera = Camera {
+            position: Vec3::from_array(POS),
+            yaw: 0.94432752,
+            pitch: -0.12649675,
+            fov_y: 73.47985f32.to_radians(),
+            near: 0.1,
+            far: 8000.0,
+            ..Camera::default()
+        };
+        camera.set_exact_basis(
+            Vec3::from_array(RIGHT),
+            Vec3::from_array(UP),
+            Vec3::from_array(FWD),
+        );
+        let view = RetailView::from_camera(&camera, 960.0, 540.0);
+        // sub_43C1C0 view-cache translation bits for this camera state.
+        assert_eq!(
+            view.translation.map(f32::to_bits),
+            [0x40A8_050B, 0x408A_C691, 0x42CD_3F37]
+        );
+        // (world vertex, v4 rhw bits, legacy f32 view_projection rhw bits)
+        let samples: [([f32; 3], u32, u32); 3] = [
+            (
+                [24.92717933654785, 4.531692981719971, 9.659671783447266],
+                0x3C0C_AD63,
+                0x3C0C_AD62,
+            ),
+            (
+                [23.421539306640625, 5.955174922943115, 30.035717010498047],
+                0x3C1E_B874,
+                0x3C1E_B873,
+            ),
+            (
+                [19.99797821044922, 6.043261528015137, 32.639347076416016],
+                0x3C25_9488,
+                0x3C25_9489,
+            ),
+        ];
+        let vp = with_retail_principal_point(
+            Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0))
+                * camera.view_projection(960.0 / 540.0),
+        );
+        for (world, want_rhw, legacy_rhw) in samples {
+            let p = view.camera_space(Vec3::from_array(world));
+            let rhw = (1.0f64 / f64::from(p[2])) as f32;
+            assert_eq!(rhw.to_bits(), want_rhw, "retail rhw {rhw:?}");
+            let clip = vp * glam::Vec4::new(world[0], world[1], world[2], 1.0);
+            let legacy = (1.0f32 / clip.w).to_bits();
+            assert_eq!(legacy, legacy_rhw, "legacy rhw must stay the old path");
+            assert_ne!(want_rhw, legacy_rhw);
+        }
+        // The Rvx z field is the retail depth law applied to the final rhw.
+        let rvx = view.project_rvx(Vec3::from_array(samples[0].0), 0xFFFF_FFFF, 0.0, 0.0);
+        assert_eq!(rvx.rhw.to_bits(), samples[0].1);
+        assert_eq!(rvx.z.to_bits(), retail_depth_from_rhw(rvx.rhw).to_bits());
     }
 }

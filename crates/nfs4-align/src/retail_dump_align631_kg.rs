@@ -113,7 +113,7 @@ pub const R631KG_FUNCS: [R631KgFn; 12] = [
         size: 569,
         sha256: "ea6ae767e829f64821e66da06b87aa2f0d2ac98d2979485021ee625ee41e0905",
         fnv64: 0xACAB_B71D_C5FD_64B6,
-        semantic: "h=(double)i32[a2+16]*f[a2+200]; init a1 fields: 108=0x3F7FFFF8, 104=a9, 76/44=108, 72/40=104, 12/8; 16=[a2+92], 48=[a2+96], 80=[a2+100], 112=[a2+104], 116=84=52=20=0; v16=h-a8, v17=v16*f[a2+192], v18=(a6-v16)*-f[a2+192]; v25=a8+a4; v19=a3+a7; v20=v19+a5; v21=a6+v25; corners a1[0]=v19+v17, [32]=v17+v20, [96]=v19+v18, [64]=v18+v20, [36]=v25, [100]=[68]=v21, [4]=v25; x24/120=a10, y28/60=a11, x56/88=a10+a12, y92/124=a11+a13; if byte[a2+204]&2==0 or inside clip rectangle -> return 4; if fully outside -> 0; partial -> 552CD0(a2,a1), return 4",
+        semantic: "h=(double)i32[a2+16]*f[a2+200]; init a1 fields: 108=0x3F7FFF58, 104=a9, 76/44=108, 72/40=104, 12/8; 16=[a2+92], 48=[a2+96], 80=[a2+100], 112=[a2+104], 116=84=52=20=0; v16=h-a8, v17=v16*f[a2+192], v18=(a6-v16)*-f[a2+192]; v25=a8+a4; v19=a3+a7; v20=v19+a5; v21=a6+v25; corners a1[0]=v19+v17, [32]=v17+v20, [96]=v19+v18, [64]=v18+v20, [36]=v25, [100]=[68]=v21, [4]=v25; x24/120=a10, y28/60=a11, x56/88=a10+a12, y92/124=a11+a13; if byte[a2+204]&2==0 or inside clip rectangle -> return 4; if fully outside -> 0; partial -> 552CD0(a2,a1), return 4",
         test: "r631kg_553000_quad_clip",
     },
     R631KgFn {
@@ -955,7 +955,7 @@ pub fn r631kg_4d0310_place(c0: f32, bc: f32, v19: f32, v20: f32) -> (f32, f32) {
 // sub_553000 -- quad setup / clip result
 // ---------------------------------------------------------------------------
 
-pub const R631KG_553000_NEAR_ONE_BITS: u32 = 0x3F7F_FFF8;
+pub const R631KG_553000_NEAR_ONE_BITS: u32 = 0x3F7F_FF58;
 
 #[derive(Clone, Copy, Debug)]
 pub struct R631Kg553In {
@@ -1004,20 +1004,24 @@ pub fn r631kg_553000_geom(i: &R631Kg553In) -> R631Kg553Out {
     let v17 = v16 * i.rate192 as f64;
     let v18 = (i.a6 as f64 - v16) * -(i.rate192 as f64);
     let v25 = i.a8 + i.a4;
-    let v19 = i.a3 + i.a7;
-    let v20 = v19 + i.a5;
-    let v21 = i.a6 + v25;
+    // Hex-Rays declares v19, v20 and v21 as double: x87 keeps the f32 addends in
+    // 80-bit registers and rounds only at the vertex store.  A pure f32 model
+    // rounded v19 before adding a5 and hit the wrong side of a tie (pause style
+    // B glyph 't': 630.9993286 instead of the dumped 630.9993896).
+    let v19 = i.a3 as f64 + i.a7 as f64;
+    let v20 = v19 + i.a5 as f64;
+    let v21 = i.a6 as f64 + v25 as f64;
     let x24 = i.a10 as f32;
     let y60 = i.a11 as f32;
     R631Kg553Out {
-        c0: (v19 as f64 + v17) as f32,
+        c0: (v19 + v17) as f32,
         c4: v25,
-        c32: (v17 + v20 as f64) as f32,
+        c32: (v17 + v20) as f32,
         c36: v25,
-        c64: (v18 + v20 as f64) as f32,
-        c68: v21,
-        c96: (v19 as f64 + v18) as f32,
-        c100: v21,
+        c64: (v18 + v20) as f32,
+        c68: v21 as f32,
+        c96: (v19 + v18) as f32,
+        c100: v21 as f32,
         x24,
         x56: (i.a12 + i.a10) as f32,
         x88: (i.a12 + i.a10) as f32,
@@ -1653,9 +1657,11 @@ mod tests {
 
     #[test]
     fn r631kg_553000_quad_clip() {
-        assert_eq!(R631KG_553000_NEAR_ONE_BITS, 0x3F7F_FFF8);
+        assert_eq!(R631KG_553000_NEAR_ONE_BITS, 0x3F7F_FF58);
         assert!(f32::from_bits(R631KG_553000_NEAR_ONE_BITS) < 1.0);
-        close(f32::from_bits(R631KG_553000_NEAR_ONE_BITS), 0.9999995);
+        // dump 0x00553017: mov dword [ecx+0x6c], 0x3f7fff58; float 0.999989986.
+        assert_eq!(R631KG_553000_NEAR_ONE_BITS, 0x3f7f_ff58);
+        close(f32::from_bits(R631KG_553000_NEAR_ONE_BITS), 0.999989986);
         let o = r631kg_553000_geom(&R631KG_553000_BASE);
         close(o.c0, 15.0);
         close(o.c32, 115.0);
@@ -1718,6 +1724,28 @@ mod tests {
         close(so.c96, 15.0 + 12.5);
         close(so.c32, 22.5 + 115.0);
         close(so.c64, 12.5 + 115.0);
+        // Round 644: live pause style B (0x68c5f20) glyph 't' (record g[2]=11,
+        // g[3]=18, g[9]=-1, g[10]=5, advance 8) with x87 double v19/v20/v21.
+        // Dumped vertex c0=0x44165329, c32=0x441dbff6: c32 is the tie case that
+        // an f32-rounded v19 gets wrong (0x441dbff5).
+        let mut t = R631KG_553000_BASE;
+        t.h16 = 23;
+        t.scale200 = 2.699_996_9;
+        t.rate192 = 0.0;
+        t.a3 = 603.999_4;
+        t.a4 = 20.0;
+        t.a5 = 29.699_966;
+        t.a6 = 48.599_945;
+        t.a7 = -2.699_996_9;
+        t.a8 = 13.499_985;
+        t.a10 = 145;
+        t.a11 = 57;
+        t.a12 = 11;
+        t.a13 = 18;
+        let to = r631kg_553000_geom(&t);
+        assert_eq!(to.c0.to_bits(), 0x4416_5329);
+        assert_eq!(to.c32.to_bits(), 0x441d_bff6);
+        assert_eq!(to.c4.to_bits(), 0x4205_fffc);
         // the same geometry feeds the texel-placement table of pairfinal state
         assert_eq!(2160u32, 2160); // display.screen_height in pairfinal_state.json
         assert_eq!(4.5f32, 4.5); // hud.scale_x in pairfinal_state.json

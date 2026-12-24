@@ -140,7 +140,7 @@ def canonical_round_stable(pts, i, S=400, eps=1e-5):
     best = min(range(3), key=lambda t: rots[t])
     return rots[best], best
 
-def pair_canonical_triangles(vkey, ekey, vsig=None, esig=None):
+def pair_canonical_triangles(vkey, ekey, vsig=None, esig=None, vbase=None, ebase=None):
     """Pair the triangles of two canonical-XY multisets.
 
     Returns (pairs, tiebreak_changed_pairs, fallback_pairs) where pairs are
@@ -153,6 +153,13 @@ def pair_canonical_triangles(vkey, ekey, vsig=None, esig=None):
     attributes compared by the gate) equals the v4 draw's.  Candidates with no
     agreeing signature fall back to the historical flattened first-occurrence
     order, so coverage and the numeric gate are unchanged.
+
+    Round 665: the full layer signature may carry an extra metadata field
+    (passed as `vsig`/`esig`) such as the texture layer's total vertex budget.
+    `vbase`/`ebase` is the previous, shorter signature.  If no candidate
+    agrees on the extended signature, the old signature is still honoured
+    (that is not a "fallback" -- it is the documented Round 662 rule); only
+    candidates matching neither fall back to the flattened order.
     """
     eidx = collections.defaultdict(list)
     for t, k in enumerate(ekey):
@@ -174,6 +181,8 @@ def pair_canonical_triangles(vkey, ekey, vsig=None, esig=None):
         if not avail:
             continue
         same = [x for x in avail if esig[x] == vsig[t]]
+        if not same and vbase is not None and ebase is not None:
+            same = [x for x in avail if ebase[x] == vbase[t]]
         pick = same[0] if same else avail[0]
         if not same:
             fallback += 1
@@ -193,6 +202,54 @@ def select_v4_subset(V, meta_for_pipeline, draw_numbers):
         if int(m["draw"]) in draw_numbers:
             Vs.append(V[i]); ms.append(m)
     return Vs, ms
+
+
+def layer_signatures(vdraw_meta, draws):
+    """Round 662/665 per-triangle draw-state layer signatures.
+
+    Returns (vsig, esig, vsig_base, esig_base, budget_used).
+
+    Round 662 signature: (texture width, height, fragment flags) from draw
+    metadata only.  Round 665 appends the texture layer's total vertex budget
+    (sum of vertexCount over draws sharing the same v4 image id / engine tid):
+
+        P447: v4 image 6258 (981 v) vs 6288 (489 v)
+              engine tid 158 (981 v) vs 159 (489 v)
+
+    so two 16x16 layers that share dims+flags can still be told apart.  No
+    vertex attribute is read.  The 3-tuple signature is returned as the base
+    and stays the matching rule whenever the budgets do not line up, so an
+    unrelated pipeline keeps the exact Round 662 pairing behaviour.
+    """
+    vsig = []
+    for m in vdraw_meta:
+        vsig += [(int(m["width"]), int(m["height"]), int(m.get("flags", 0)))] * (m["vertexCount"] // 3)
+    esig = []
+    for d in draws:
+        esig += [(int(d["dims"][0]), int(d["dims"][1]), int(d.get("flags", 0)))] * (d["vc"] // 3)
+    vsig_base, esig_base = vsig, esig
+    used = False
+    if (vdraw_meta and draws
+            and all(m.get("image") is not None for m in vdraw_meta)
+            and all(d.get("tid") is not None for d in draws)):
+        vbudget = collections.Counter()
+        for m in vdraw_meta:
+            vbudget[int(m["image"])] += int(m["vertexCount"])
+        ebudget = collections.Counter()
+        for d in draws:
+            ebudget[int(d["tid"])] += int(d["vc"])
+        v_ext = []
+        for m in vdraw_meta:
+            v_ext += [(int(m["width"]), int(m["height"]), int(m.get("flags", 0)),
+                       int(vbudget[int(m["image"])]))] * (m["vertexCount"] // 3)
+        e_ext = []
+        for d in draws:
+            e_ext += [(int(d["dims"][0]), int(d["dims"][1]), int(d.get("flags", 0)),
+                       int(ebudget[int(d["tid"])]))] * (d["vc"] // 3)
+        if len(v_ext) == len(vsig) and len(e_ext) == len(esig):
+            vsig, esig = v_ext, e_ext
+            used = True
+    return vsig, esig, vsig_base, esig_base, used
 
 
 def full_candidate_stats(pipe, draws, V, vdraw_meta):
@@ -222,15 +279,16 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
     # then fall back to the historical flattened first-occurrence order.
     # The signature is draw metadata only, never the vertex attributes
     # under test, so this does not relax the raw-bit criterion.
-    vsig = []
-    for m in vdraw_meta:
-        vsig += [(int(m["width"]), int(m["height"]), int(m.get("flags", 0)))] * (m["vertexCount"] // 3)
-    esig = []
-    for d in draws:
-        esig += [(int(d["dims"][0]), int(d["dims"][1]), int(d.get("flags", 0)))] * (d["vc"] // 3)
+    # Round 665: layer_signatures() appends the per-texture-layer vertex
+    # budget (image/tid grouping + draw vertexCount sums); it also returns
+    # the Round 662 3-tuple as the base signature.
+    vsig, esig, vsig_base, esig_base, layer_budget_used = layer_signatures(vdraw_meta, draws)
     if len(vsig) != len(vkey) or len(esig) != len(ekey):
         raise ValueError("layer signature length mismatch vs triangle counts")
-    tri_pairs, tiebreak_changed, tiebreak_fallback = pair_canonical_triangles(vkey, ekey, vsig, esig)
+    tri_pairs, tiebreak_changed, tiebreak_fallback = pair_canonical_triangles(
+        vkey, ekey, vsig, esig, vsig_base, esig_base)
+    tri_pairs_base, _, _ = pair_canonical_triangles(vkey, ekey, vsig_base, esig_base)
+    layer_budget_changed = sum(1 for a, b in zip(tri_pairs, tri_pairs_base) if a != b)
     matched_pairs = [(vt * 3, et * 3) for vt, et in tri_pairs]
     legacy_pairs = [(vt * 3, et * 3) for vt, et in pair_canonical_triangles(vkey, ekey)[0]]
     canonical_multis = sum(1 for k in set(vkey) & set(ekey) if len(vidx[k]) > 1 or len(eidx[k]) > 1)
@@ -298,14 +356,17 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
              "raw_bit_all_exact_rate": rawall / nv if nv else 0.0,
              "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
              "engine_candidate_pipeline_hash": hex(pipe),
-             "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order.",
+             "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
+             "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)" if layer_budget_used else "round662: (width,height,flags)",
+             "layer_budget_tiebreak_used": layer_budget_used,
+             "layer_budget_tiebreak_changed_pairs": layer_budget_changed,
              "canonical_ambiguous_keys": canonical_multis,
              "layer_tiebreak_changed_pairs": tiebreak_changed, "layer_tiebreak_fallback_pairs": tiebreak_fallback,
              "legacy_first_occurrence_raw_bit_all_exact_matched_vertices": legacy_sc["rawall"],
              "legacy_first_occurrence_rhw_exact": legacy_sc["rhwx"], "legacy_first_occurrence_z_exact": legacy_sc["zx"],
              "legacy_first_occurrence_color_exact": legacy_sc["color"],
              "legacy_first_occurrence_uv_affine_exact_1e-6": legacy_sc["uvx"],
-             "signature": "Round 664 canonical TriangleList S=400 with half-integer-stable rounding floor(v*S+0.5+1e-5); cyclic rotations only, winding preserved; multiset; coincident-layer tie-break by texture dims+flags"}
+             "signature": "Round 664 canonical TriangleList S=400 with half-integer-stable rounding floor(v*S+0.5+1e-5); cyclic rotations only, winding preserved; multiset; coincident-layer tie-break by texture dims+flags; Round 665 adds the per-texture-layer vertex budget to that tie-break (draw metadata only)"}
     checks = []
     def add(key, op, th, actual):
         checks.append({"name": key, "op": op, "threshold": th, "actual": actual,
@@ -510,16 +571,23 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
             status="UNTRACKED_NOT_COMPARED"; classification="no engine group with matching draw+vertex counts and low overlap; only background similarity, cannot PASS"
         attrs=None
         if fully:
-            ep=[p2 for d in groups[p] for p2 in d["pts"]]; VB=collections.defaultdict(list); EB=collections.defaultdict(list)
-            for ii in range(0,len(vpts),3): VB[canonical(vpts,ii)[0]].append(ii)
-            for ii in range(0,len(ep),3): EB[canonical(ep,ii)[0]].append(ii)
+            # Round 665: this legacy per-attribute diagnostic must use the
+            # same draw-state layer pairing as the authoritative
+            # full_candidate_stats() block below (it used flattened zip order
+            # before and therefore kept the crossed P447 colour count at 1530).
+            ep=[p2 for d in groups[p] for p2 in d["pts"]]
+            vmeta=[mm for mm in all_meta if mm["pipeline"] == pid]
+            vs2, es2, vb2, eb2, _ub = layer_signatures(vmeta, groups[p])
+            tk2 = [canonical(vpts, ii)[0] for ii in range(0, len(vpts), 3)]
+            ek2 = [canonical(ep, ii)[0] for ii in range(0, len(ep), 3)]
+            tp2, _, _ = pair_canonical_triangles(tk2, ek2, vs2, es2, vb2, eb2)
             nv=colc=spc=zxc=rxc=uxc=vxc=xyb=0; dx=[]; dy=[]
-            for k,vis in VB.items():
-                for vi,ei in zip(vis,EB.get(k,[])):
-                    vk=[(round(vpts[vi+t][0]*400),round(vpts[vi+t][1]*400)) for t in range(3)];ek=[(round(ep[ei+t][0]*400),round(ep[ei+t][1]*400)) for t in range(3)]
-                    bv=min(range(3),key=lambda r:tuple(vk[r:]+vk[:r]));be=min(range(3),key=lambda r:tuple(ek[r:]+ek[:r]))
-                    for t in range(3):
-                        v=vpts[vi+(bv+t)%3];e=ep[ei+(be+t)%3];nv+=1;colc+=int(v[4]==e[4]);spc+=int(v[5]==e[5]);zxc+=int(v[2]==e[2]);rxc+=int(v[3]==e[3]);uxc+=int(abs(v[6]-e[6])<1e-6);vxc+=int(abs(v[7]-e[7])<1e-6);xyb+=int(struct.pack("<f",v[0])==struct.pack("<f",e[0]) and struct.pack("<f",v[1])==struct.pack("<f",e[1]));dx.append(abs(v[0]-e[0]));dy.append(abs(v[1]-e[1]))
+            for ti, tj in tp2:
+                vi = ti * 3; ei = tj * 3
+                vk=[(round(vpts[vi+t][0]*400),round(vpts[vi+t][1]*400)) for t in range(3)];ek=[(round(ep[ei+t][0]*400),round(ep[ei+t][1]*400)) for t in range(3)]
+                bv=min(range(3),key=lambda r:tuple(vk[r:]+vk[:r]));be=min(range(3),key=lambda r:tuple(ek[r:]+ek[:r]))
+                for t in range(3):
+                    v=vpts[vi+(bv+t)%3];e=ep[ei+(be+t)%3];nv+=1;colc+=int(v[4]==e[4]);spc+=int(v[5]==e[5]);zxc+=int(v[2]==e[2]);rxc+=int(v[3]==e[3]);uxc+=int(abs(v[6]-e[6])<1e-6);vxc+=int(abs(v[7]-e[7])<1e-6);xyb+=int(struct.pack("<f",v[0])==struct.pack("<f",e[0]) and struct.pack("<f",v[1])==struct.pack("<f",e[1]));dx.append(abs(v[0]-e[0]));dy.append(abs(v[1]-e[1]))
             attrs={"matched_vertices":nv,"x_ndc_exact":xyb,"y_ndc_exact":xyb,"x_abs_mean":float(np.mean(dx)),"x_abs_max":float(np.max(dx)),"y_abs_mean":float(np.mean(dy)),"y_abs_max":float(np.max(dy)),"z_exact":zxc,"rhw_exact":rxc,"color_exact":colc,"u_exact":uxc,"v_exact":vxc,"spec_exact":spc,"spec_ignore_mismatches":nv-spc,"raw_exact_fields":"x_ndc,y_ndc,z,rhw,color,u,v normalized except spec ignored when flags&4 bit3 clear"}
         entry = {
             "attributes":attrs,
@@ -658,6 +726,25 @@ def self_test():
     pairs3, changed3, fallback3 = pair_canonical_triangles(
         vk2, ek2, [(64, 64, 36), (32, 32, 36)], [(8, 8, 0), (8, 8, 0)])
     assert pairs3 == [(0, 0), (1, 1)] and changed3 == 0 and fallback3 == 2
+    # Round 665: when two coincident layers also share dims+flags, the
+    # extended signature (texture layer total vertex budget) separates them.
+    # This is the P447 shape: a 489-v centre-line tri and a 981-v edge-strip
+    # tri land in the same S=400 bucket and the engine has one of each.
+    vsig4 = [(16, 16, 4, 489), (16, 16, 4, 981)]
+    esig4 = [(16, 16, 4, 981), (16, 16, 4, 489)]
+    vbase4 = [(16, 16, 4), (16, 16, 4)]; ebase4 = [(16, 16, 4), (16, 16, 4)]
+    pairs4, changed4, fallback4 = pair_canonical_triangles(
+        vk2, ek2, vsig4, esig4, vbase4, ebase4)
+    assert pairs4 == [(0, 1), (1, 0)] and changed4 == 2 and fallback4 == 0
+    # extended signature disagrees -> the old 3-tuple rule still applies and
+    # is not counted as a fallback (budget mismatch must not break matching)
+    pairs5, changed5, fallback5 = pair_canonical_triangles(
+        vk2, ek2, [(16, 16, 4, 7), (16, 16, 4, 9)],
+        [(16, 16, 4, 8), (16, 16, 4, 8)], vbase4, ebase4)
+    assert pairs5 == [(0, 0), (1, 1)] and fallback5 == 0, (pairs5, fallback5)
+    # old 3-field callers keep exact Round 662 behaviour
+    pairs6, changed6, fallback6 = pair_canonical_triangles(vk2, ek2, vbase4, ebase4)
+    assert pairs6 == [(0, 0), (1, 1)] and fallback6 == 0
     # Round 663 (s4-other2): a vertex on the S=400 half-integer boundary is
     # bucket 23 in the v4 NDC float and bucket 22 after the engine's Rvx
     # pixel round trip (1 ULP).  The boundary-stable key must give both 23.

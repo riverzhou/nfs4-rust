@@ -36,7 +36,10 @@
 //! * `sub_44DFD0` → [`r591_support_radius`] (`gstate` 8/8 exact, dir=right)
 //! * `sub_4E9A50` / `sub_4F3DD0` → [`r591_road_height`] (partial: lag)
 //! * `sub_4F64E0` → [`r591_planar_speed`] (partial: lag)
-//! * `sub_460A90` → [`r591_steering_magnitude`] (partial: racer0 only)
+//! * `sub_4FEB60` → [`r591_steering_magnitude`] (the `+0x548` writer, verified row;
+//!   dump racer0 = |smoothed+1|/128, racers 1..7 keep 0.0)
+//! * `sub_460A90` → input mapping only (`retail_align_upgrade32::sub_460a90_upgrade`);
+//!   it does NOT write `+0x548` (Round640 correction of the old annotation)
 //! * `sub_40E340` → [`r591_local_velocity`] (partial: racer0 only)
 //! * `sub_44E070` → [`r591_road_forward_speed`] (partial: lag)
 
@@ -399,7 +402,10 @@ pub fn r591_planar_speed(velocity: [f32; 3]) -> f32 {
     .sqrt() as f32
 }
 
-/// `sub_460A90`: `steering_magnitude = |smoothed_steering + 1| / 128`.
+/// `sub_4FEB60` (NOT `sub_460A90`): `steering_magnitude = |smoothed_steering + 1| / 128`.
+/// The store at `[eax+0x548]` is the tail of `sub_4FEB60` (`a1[1124]+1`,
+/// `fabs`, `* flt_59BBFC`); `sub_460A90` (0x460A90..0x460C92) only writes
+/// `+0x44C..+0x46E` and `+0x5F4` and input-maps the controller.
 pub fn r591_steering_magnitude(smoothed_steering: i32) -> f32 {
     ((smoothed_steering + 1).abs() as f32) / 128.0
 }

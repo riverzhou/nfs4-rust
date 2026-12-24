@@ -4798,7 +4798,7 @@ impl Engine {
                             let v = &self.scene.vertices[i as usize];
                             let _ = write!(
                                 file,
-                                "\t{:.6}\t{:.6}\t{:.6}\t{:.7}\t{:.7}\t{}",
+                                "\t{}\t{}\t{}\t{}\t{}\t{}",
                                 v.position.x, v.position.y, v.position.z,
                                 v.uv[0], v.uv[1], v.color
                             );

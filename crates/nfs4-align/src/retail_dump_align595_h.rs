@@ -1104,3 +1104,68 @@ mod tests {
         assert_eq!(r595_564f18_index(&g, g[4].first), Some(4));
     }
 }
+
+// ===========================================================================
+// Round 640 group 5 — observed-state (dump-code oracle) check for 0x5374F0.
+// ===========================================================================
+#[cfg(test)]
+mod round640_r5_oracle {
+    use super::*;
+
+    /// Unicorn executed the dumped 6->8 argument forwarder 7 times with the
+    /// arguments that the last 537150 call in each dump recorded.  The
+    /// captured callee sees the same EAX/EDX/EBX/ECX dwords and stack
+    /// [-1,-1,-1,-1] (a5=a6=-1), and its 0x12345678 return is propagated.
+    pub const R640_R5_5374F0_ARGS: [[u32; 4]; 7] = [
+        [0x4564_0000, 0x44FC_0000, 0x4507_0000, 0x4570_0000],
+        [0x4564_0000, 0x44FC_0000, 0x4507_0000, 0x4570_0000],
+        [0x4564_0000, 0x44FC_0000, 0x4507_0000, 0x4570_0000],
+        [0x4564_0000, 0x44FC_0000, 0x4507_0000, 0x4570_0000],
+        [0x4564_0000, 0x44FC_0000, 0x4507_0000, 0x4570_0000],
+        [0x43B1_8000, 0x4349_0000, 0x4369_0000, 0x43C1_8000],
+        [0x4564_0000, 0x44FC_0000, 0x4507_0000, 0x4570_0000],
+    ];
+    pub const R640_R5_5374F0_STACK: [i32; 4] = [-1, -1, -1, -1];
+    pub const R640_R5_5374F0_CALLEE_RET: u32 = 0x1234_5678;
+
+    #[test]
+    fn r640_r5_5374f0_dump_code_oracle_forwarder_from_dump_args() {
+        for d in 0..7 {
+            let a = R640_R5_5374F0_ARGS[d];
+            let mut got = None;
+            let ret = r595_5374f0_forward(
+                [
+                    a[0] as i32,
+                    a[1] as i32,
+                    a[2] as i32,
+                    a[3] as i32,
+                    R640_R5_5374F0_STACK[0],
+                    R640_R5_5374F0_STACK[1],
+                ],
+                |x| {
+                    got = Some(x);
+                    R640_R5_5374F0_CALLEE_RET as i16
+                },
+            );
+            assert_eq!(ret, R640_R5_5374F0_CALLEE_RET as i16);
+            assert_eq!(
+                got,
+                Some([
+                    a[0] as i32,
+                    a[1] as i32,
+                    a[2] as i32,
+                    a[3] as i32,
+                    R640_R5_5374F0_STACK[2],
+                    R640_R5_5374F0_STACK[3],
+                    R640_R5_5374F0_STACK[3],
+                    R640_R5_5374F0_STACK[2],
+                ])
+            );
+            if d != 5 {
+                for k in 0..4 {
+                    assert_eq!(f32::from_bits(a[k]) as i32, R595_5374F0_LAST_ARGS[k]);
+                }
+            }
+        }
+    }
+}

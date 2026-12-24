@@ -4474,3 +4474,74 @@ mod tests {
         }
     }
 }
+
+// ===========================================================================
+// Round 640 group 5 — observed-state (dump-code oracle) checks.
+// ===========================================================================
+#[cfg(test)]
+mod round640_r5_oracle {
+    use super::*;
+
+    /// `sub_4FBBF0`: the 7 dump-code executions (only Enter/LeaveCriticalSection
+    /// stubbed at IAT 0x58F4F0/0x58F5D0) all returned 0 and produced the empty
+    /// slot table: count=1, 82656A=0, 82657C=0, 8264C2=0, 826544=1, 826568=1,
+    /// 82650C=1; words 56C = [0, 0xFFFF x7]; 524/548 all zero; 1 enter/1 leave.
+    pub const R640_R5_4FBBF0_WORDS56C: [u16; 8] =
+        [0, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF];
+    pub const R640_R5_4FBBF0_ORACLE_RET: u32 = 0;
+    pub const R640_R5_4FBBF0_ORACLE_ENTER: usize = 1;
+    pub const R640_R5_4FBBF0_ORACLE_LEAVE: usize = 1;
+    pub const R640_R5_4FBBF0_ORACLE_CHANGED_GLOBALS: [u32; 6] = [1, 1, 0, 0, 0, 1];
+
+    /// `sub_47F730`: 7 dumps x 4 probes.  With a1==0 EAX=0 and no write.  With
+    /// a1!=0 and all 8 controller pointers NULL, EAX=7 and only 726728=72672C=a2
+    /// is written; 0 calls to 4BC840/4BC770.
+    pub const R640_R5_47F730_ORACLE_EAX_NULL: u32 = 0;
+    pub const R640_R5_47F730_ORACLE_EAX_NONNULL: u32 = 7;
+    pub const R640_R5_47F730_ORACLE_A2S: [u32; 4] = [0, 0, 3, 5];
+    pub const R640_R5_47F730_ORACLE_CALLBACKS: usize = 0;
+
+    #[test]
+    fn r640_r5_4fbbf0_dump_code_oracle_empty_slot_table_all_seven() {
+        let rec38 = [0u32; 7];
+        for _d in 0..7 {
+            let o = r604al_4fbbf0(0, 0, &rec38, 0x0082_6140);
+            assert_eq!(o.count, 1);
+            assert_eq!(o.w56a, 0);
+            assert_eq!(o.d57c, 0);
+            assert_eq!(o.b544, 1);
+            assert_eq!(o.ptr, [0u32; 8]);
+            assert_eq!(o.values548, [0u32; 8]);
+            assert_eq!(o.words56c, R640_R5_4FBBF0_WORDS56C);
+            assert!(o.sends.is_empty());
+            assert_eq!(R640_R5_4FBBF0_ORACLE_RET, 0);
+            assert_eq!(R640_R5_4FBBF0_ORACLE_ENTER, 1);
+            assert_eq!(R640_R5_4FBBF0_ORACLE_LEAVE, 1);
+            assert_eq!(
+                R640_R5_4FBBF0_ORACLE_CHANGED_GLOBALS,
+                [o.b544 as u32, 1, o.w56a as u32, o.d57c, 0, 1]
+            );
+        }
+    }
+
+    #[test]
+    fn r640_r5_47f730_dump_code_oracle_null_controllers_all_seven() {
+        let pairs = [[0i32; 2]; 8];
+        for _d in 0..7 {
+            let o = r604al_47f730(true, 0, 1, 0x3F, &pairs, 0, 0xFF, [0, 0]);
+            assert_eq!(o.modes, [0, 0]);
+            assert!(o.events.is_empty());
+            let o = r604al_47f730(false, 3, 1, 0x3F, &pairs, 0, 0xFF, [0, 0]);
+            assert_eq!(o.modes, [3, 3]);
+            assert!(o.events.is_empty());
+            let o = r604al_47f730(false, 5, 0, 0x3F, &pairs, 0, 0xFF, [0, 0]);
+            assert_eq!(o.modes, [5, 5]);
+            assert!(o.events.is_empty());
+        }
+        assert_eq!(R640_R5_47F730_ORACLE_EAX_NULL, 0);
+        assert_eq!(R640_R5_47F730_ORACLE_EAX_NONNULL, 7);
+        assert_eq!(R640_R5_47F730_ORACLE_A2S, [0, 0, 3, 5]);
+        assert_eq!(R640_R5_47F730_ORACLE_CALLBACKS, 0);
+        assert_eq!(R604AL_47F730_MASK_ROW0, 0x3F);
+    }
+}

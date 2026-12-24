@@ -1402,3 +1402,108 @@ mod tests {
         );
     }
 }
+
+// ===========================================================================
+// Round 640 group 5 — observed-state (dump-code oracle) checks.
+// ===========================================================================
+#[cfg(test)]
+mod round640_r5_oracle {
+    use super::*;
+
+    /// `sub_469840`: gate dword_5B2B94==0 in 7/7 dumps.  Dump code executed for
+    /// x in {0xE1223344, 0, 0xFF00AA55} (7x3 calls): EAX == x, no write to
+    /// 5B2B94/687B8C/687B90/687B94, no callback (the function returns at once).
+    pub const R640_R5_469840_PROBES: [u32; 3] = [0xE122_3344, 0, 0xFF00_AA55];
+    pub const R640_R5_469840_ORACLE_CHANGED: [usize; 3] = [0, 0, 0];
+
+    /// `sub_470590`: 6 race dumps (729284==1) only tail-call 4BC880 with the
+    /// original EAX/EDX; dialog (729284==0) flips 689DD0 0->1, calls
+    /// 41F4C0(10, 97, 1), 54AE20(old 689DF8=0, 5, -1), then 4BC880(EAX,EDX).
+    pub const R640_R5_470590_EAX: u32 = 0x1111_1111;
+    pub const R640_R5_470590_EDX: u32 = 0x2222_2222;
+    pub const R640_R5_470590_TAIL_RET: u32 = 0x5A5A_5A5A;
+    pub const R640_R5_470590_DIALOG_COLOR: u32 = 97;
+
+    #[test]
+    fn r640_r5_469840_dump_code_oracle_gate_zero_passthrough() {
+        for d in 0..7 {
+            assert_eq!(R600O_469840_GATE[d], 0);
+            assert_eq!(R600O_469840_SELECTOR[d], 16);
+            assert_eq!(R600O_469840_PTR_B8C[d], 0);
+            assert_eq!(R600O_469840_PTR_B90[d], 0);
+            assert_eq!(R600O_469840_PTR_B94[d], 0);
+            for &x in R640_R5_469840_PROBES.iter() {
+                assert!(
+                    r600o_469840_offsets(R600O_469840_GATE[d], x, R600O_469840_SELECTOR[d])
+                        .is_none()
+                );
+            }
+        }
+        assert_eq!(R640_R5_469840_ORACLE_CHANGED, [0, 0, 0]);
+    }
+
+    #[test]
+    fn r640_r5_470590_dump_code_oracle_branches() {
+        assert_eq!(R600O_470590_PAUSE, [1, 1, 1, 1, 1, 0, 1]);
+        assert_eq!(R600O_470590_COLOR, [100, 100, 100, 100, 100, 97, 97]);
+        for d in 0..7 {
+            let mut st = R600o470590State {
+                latch_dd8: R600O_470590_LATCH_9dd8[d],
+                latch_dd4: R600O_470590_LATCH_9dd4[d],
+                latch_ddc: R600O_470590_LATCH_9ddc[d],
+                latch_de0: R600O_470590_LATCH_9de0[d],
+                latch_de4: R600O_470590_LATCH_9de4[d],
+                dec: R600O_470590_DEC[d],
+                dd0: R600O_470590_DD0[d],
+                df8: R600O_470590_DF8[d],
+            };
+            let acts = r600o_470590_step(
+                &mut st,
+                R640_R5_470590_EAX as i32,
+                R640_R5_470590_EDX as i32,
+                R600O_470590_PAUSE[d],
+                R600O_470590_COLOR[d],
+            );
+            if d != 5 {
+                assert_eq!(
+                    acts,
+                    vec![R600o470590Action::Tail4bc880 {
+                        a1: R640_R5_470590_EAX as i32,
+                        a2: R640_R5_470590_EDX as i32
+                    }]
+                );
+                assert_eq!(st.dd0, 0);
+            } else {
+                assert_eq!(acts.len(), 5);
+                assert_eq!(acts[0], R600o470590Action::SetDd0);
+                assert_eq!(
+                    acts[1],
+                    R600o470590Action::Call41f4c0 {
+                        a1: 10,
+                        a2: R640_R5_470590_DIALOG_COLOR,
+                        a3: 1
+                    }
+                );
+                assert_eq!(
+                    acts[2],
+                    R600o470590Action::Call54ae20 {
+                        slot: 0,
+                        edx: 5,
+                        ebx: -1
+                    }
+                );
+                assert_eq!(acts[3], R600o470590Action::ClearDf8);
+                assert_eq!(
+                    acts[4],
+                    R600o470590Action::Tail4bc880 {
+                        a1: R640_R5_470590_EAX as i32,
+                        a2: R640_R5_470590_EDX as i32
+                    }
+                );
+                assert_eq!(st.dd0, 1);
+                assert_eq!(st.df8, 0);
+            }
+        }
+        assert_eq!(R640_R5_470590_TAIL_RET, 0x5A5A_5A5A);
+    }
+}

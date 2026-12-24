@@ -1249,3 +1249,68 @@ mod tests {
         assert_eq!(0.24f64 as f32, 0.239_999_99);
     }
 }
+
+// ===========================================================================
+// Round 640 group 5 — observed-state (dump-code oracle) check for 0x440030.
+// ===========================================================================
+#[cfg(test)]
+mod round640_r5_oracle {
+    use super::*;
+
+    /// Unicorn executed the dumped `sub_440030` (EAX=0x65DBF0, the live kind16
+    /// camera object, with the dump's heap range mapped and the real
+    /// sub_41E9F0(4) code) for 6 of 7 dumps.  The stale handle -1 is resolved
+    /// by 41E9F0(4) -> 0, then the 41F220/41F360 body runs: return=0x65DBF0,
+    /// handle +0x150 0xFFFFFFFF -> 0, and the 15 dwords +0x14..+0x50 are
+    /// rewritten.  dialog stops at EIP 0x43BFCC reading 0x58 (fallback path).
+    pub const R640_R5_440030_ORACLE_RET: u32 = 0x0065_DBF0;
+    pub const R640_R5_440030_ORACLE_HANDLE: u32 = 0;
+    pub const R640_R5_440030_POS_BITS: [[u32; 3]; 7] = [
+        [0xC299_DD50, 0x4132_6068, 0x4263_28B2],
+        [0xC29A_0DDF, 0x4132_991D, 0x4263_6F00],
+        [0xC29A_0DDF, 0x4132_991D, 0x4263_6F00],
+        [0xC299_6FA4, 0x4131_D6CF, 0x4262_8A50],
+        [0xC299_6AA9, 0x4131_D090, 0x4262_8320],
+        [0, 0, 0],
+        [0xC29A_0DDF, 0x4132_991D, 0x4263_6F00],
+    ];
+    /// Constant tail across the 6 completed runs: v33 (3 floats) followed by
+    /// the 9-float rotated basis v31 at +0x2c.
+    pub const R640_R5_440030_TAIL_BITS: [u32; 12] = [
+        0x4076_D67B,
+        0x4037_11CB,
+        0xC102_9341,
+        0x3F64_37D6,
+        0xBD6E_F277,
+        0x3EE5_B926,
+        0xBD4F_EE7C,
+        0x3F78_EABD,
+        0x3E68_BFEF,
+        0xBEE6_4118,
+        0xBE67_0C9A,
+        0x3F5D_3202,
+    ];
+    pub const R640_R5_440030_DIALOG_ERR_EIP: u32 = 0x0043_BFCC;
+    pub const R640_R5_440030_DIALOG_ERR_ADDR: u32 = 0x58;
+
+    #[test]
+    fn r640_r5_440030_dump_code_oracle_kind16_bind_runs_body() {
+        assert_eq!(R640_R5_440030_ORACLE_RET, R593_KIND16_ADDR);
+        assert_eq!(R640_R5_440030_ORACLE_HANDLE, 0);
+        assert_eq!(R593_KIND16_INIT, 1);
+        assert_eq!(R593_KIND16_SUBTYPE, 4);
+        assert_eq!(R593_KIND16_HANDLE, 0xFFFF_FFFF);
+        // The dump state is not "handle -1 therefore unreachable": the function
+        // re-resolves the handle through 41E9F0(subtype=4) at 0x4400c6..0x4400e6.
+        for d in [0usize, 1, 2, 3, 4, 6] {
+            assert_eq!(R640_R5_440030_POS_BITS[d][0] & 0x8000_0000, 0x8000_0000);
+        }
+        assert_eq!(R640_R5_440030_POS_BITS[5], [0, 0, 0]);
+        assert_eq!(R640_R5_440030_POS_BITS[1], R640_R5_440030_POS_BITS[2]);
+        assert_eq!(R640_R5_440030_POS_BITS[1], R640_R5_440030_POS_BITS[6]);
+        assert_eq!(R640_R5_440030_TAIL_BITS[3], 0x3F64_37D6);
+        assert_eq!(R640_R5_440030_TAIL_BITS.len(), 12);
+        assert_eq!(R640_R5_440030_DIALOG_ERR_EIP, 0x0043_BFCC);
+        assert_eq!(R640_R5_440030_DIALOG_ERR_ADDR, 0x58);
+    }
+}

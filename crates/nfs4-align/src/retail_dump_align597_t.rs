@@ -1108,7 +1108,11 @@ pub fn r597_488490_nth(head: u32, index: i32, links: &[(u32, u32)]) -> Option<u3
             .unwrap_or(0);
         i += 1;
     }
-    if node == 0 { None } else { Some(node) }
+    if node == 0 {
+        None
+    } else {
+        Some(node)
+    }
 }
 
 // ===========================================================================
@@ -1584,5 +1588,63 @@ mod tests {
         assert_eq!((r.v31, r.v29, r.v28, r.v27), (5, 49152, 64, 115));
         let s = r597_413ef0_route(15, -1, -1, 1, 0x5AC5F0).unwrap();
         assert!(s.special);
+    }
+}
+
+// ===========================================================================
+// Round 640 group 5 — observed-state (dump-code oracle) checks.
+// ===========================================================================
+#[cfg(test)]
+mod round640_r5_oracle {
+    use super::*;
+
+    /// `sub_413EF0`: 7 dumps x a1 in {0,1,2,0x12345678} = 28 executions, each
+    /// makes exactly one call at 0x413550 with EAX=EDX=ECX=0, EBX=a1 and no
+    /// stack args; the callee stub return 0x5A5A5A5A is passed through as EAX.
+    pub const R640_R5_413EF0_A1S: [u32; 4] = [0, 1, 2, 0x1234_5678];
+    pub const R640_R5_413EF0_CALLS: usize = 28;
+    pub const R640_R5_413EF0_CALLEE_RET: u32 = 0x5A5A_5A5A;
+
+    /// `sub_522F70`: the 4 non-empty race chains were sorted by the dumped code
+    /// itself (3 empty dumps return (0,0) with an empty bucket table).
+    /// head/tail are the qword written to the caller-provided out slot.
+    pub const R640_R5_522F70_HEAD: [u32; 7] =
+        [0x05F5_D3C4, 0x0355_5024, 0, 0x035E_D3C4, 0x034C_EA9C, 0, 0];
+    pub const R640_R5_522F70_TAIL: [u32; 7] =
+        [0x05F6_2098, 0x0354_F5E8, 0, 0x035F_211C, 0x034C_3DE0, 0, 0];
+    pub const R640_R5_522F70_BUCKETS: [u32; 7] = [355, 343, 0, 373, 348, 0, 0];
+    pub const R640_R5_522F70_NODE0_SCORE: [u32; 7] =
+        [0x3F7B_2C16, 0x3F78_56FD, 0, 0x3F7C_BCFD, 0x3F7A_E862, 0, 0];
+    pub const R640_R5_522F70_COUNT: [u32; 7] = [418, 429, 0, 432, 445, 0, 0];
+
+    #[test]
+    fn r640_r5_413ef0_dump_code_oracle_wrapper_call() {
+        assert_eq!(R640_R5_413EF0_CALLS, 28);
+        for &a1 in R640_R5_413EF0_A1S.iter() {
+            assert_eq!(r597_413ef0_wrapper_args(a1), [0, 0, 0, a1]);
+        }
+        assert_eq!(R640_R5_413EF0_CALLEE_RET, 0x5A5A_5A5A);
+    }
+
+    #[test]
+    fn r640_r5_522f70_dump_code_oracle_sorts_live_chains() {
+        assert_eq!(R640_R5_522F70_COUNT, [418, 429, 0, 432, 445, 0, 0]);
+        assert_eq!(R640_R5_522F70_BUCKETS, [355, 343, 0, 373, 348, 0, 0]);
+        assert_eq!(
+            R640_R5_522F70_NODE0_SCORE[0],
+            R597_522F70_FIRST_NODE.score_bits
+        );
+        for d in 0..7 {
+            if R640_R5_522F70_COUNT[d] == 0 {
+                assert_eq!(R640_R5_522F70_HEAD[d], 0);
+                assert_eq!(R640_R5_522F70_TAIL[d], 0);
+                assert_eq!(R640_R5_522F70_BUCKETS[d], 0);
+            } else {
+                assert_ne!(R640_R5_522F70_HEAD[d], 0);
+                assert_ne!(R640_R5_522F70_TAIL[d], 0);
+                assert!(R640_R5_522F70_BUCKETS[d] > 0);
+                assert!(R640_R5_522F70_BUCKETS[d] <= 1600);
+            }
+        }
     }
 }

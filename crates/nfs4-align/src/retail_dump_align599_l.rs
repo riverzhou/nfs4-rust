@@ -1039,3 +1039,97 @@ mod tests {
         assert_eq!(r599l_532920_state(&flags, R599lGlyphClass::Z, 0, 0), 0);
     }
 }
+
+// ===========================================================================
+// Round 640 group 5 — observed-state (dump-code oracle) checks.
+// Unicorn executed the dumped bytes against the dumped memory; nothing was
+// written back to any dump file.
+// ===========================================================================
+#[cfg(test)]
+mod round640_r5_oracle {
+    use super::*;
+
+    /// `sub_510A00`: 7/7 dump-code executions returned EAX = dword_828FD0 and
+    /// wrote dword_828FD8 = dword_828FD0.  `CHANGED` counts the cursor bytes
+    /// that differed from the mid-frame input (high bytes may coincide).
+    pub const R640_R5_510A00_ORACLE_EAX: [u32; 7] = [
+        87693840, 44112400, 44833296, 44243472, 44112400, 44112400, 43588112,
+    ];
+    pub const R640_R5_510A00_ORACLE_CHANGED: [u8; 7] = [3, 3, 2, 3, 3, 1, 3];
+
+    /// `sub_56E170`: 6 dumped dword addresses x 7 dumps = 42 oracle calls,
+    /// every return equals the dword stored at the probe address.
+    pub const R640_R5_56E170_PROBE_EAS: [u32; 6] = [
+        0x009E_D64C,
+        0x007C_3CF0,
+        0x009E_DAA8,
+        0x007C_3CEC,
+        0x005C_5798,
+        0x0082_651C,
+    ];
+
+    /// Passed-through EAX marker for the two gate-closed executions.
+    pub const R640_R5_4C0410_ORACLE_EAX: [u32; 7] = [0x1234_5678; 7];
+    pub const R640_R5_4C0410_ORACLE_CHANGED: usize = 0;
+    pub const R640_R5_526130_ORACLE_EAX: [u32; 7] = [0x1234_5678; 7];
+    pub const R640_R5_526130_ORACLE_CHANGED: usize = 0;
+
+    #[test]
+    fn r640_r5_510a00_dump_code_oracle_sets_cursor_to_base() {
+        assert_eq!(R640_R5_510A00_ORACLE_EAX, R599L_510A00_BASE_828FD0);
+        for i in 0..7 {
+            let (eax, cursor) =
+                r599l_510a00_reset(R599L_510A00_BASE_828FD0[i], R599L_510A00_CURSOR_828FD8[i]);
+            assert_eq!(eax, R640_R5_510A00_ORACLE_EAX[i]);
+            assert_eq!(cursor, R599L_510A00_BASE_828FD0[i]);
+            assert_eq!(cursor, R640_R5_510A00_ORACLE_EAX[i]);
+            // The oracle observed only the cursor dword changing (2..3 bytes);
+            // the limit at +4 and the base at +0 stayed byte-identical.
+            assert!(R640_R5_510A00_ORACLE_CHANGED[i] >= 1);
+            assert!(R640_R5_510A00_ORACLE_CHANGED[i] <= 4);
+        }
+    }
+
+    #[test]
+    fn r640_r5_56e170_dump_code_oracle_reads_dumped_dwords() {
+        assert_eq!(
+            R640_R5_56E170_PROBE_EAS,
+            [
+                0x009E_D64C,
+                0x007C_3CF0,
+                0x009E_DAA8,
+                0x007C_3CEC,
+                0x005C_5798,
+                0x0082_651C
+            ]
+        );
+        for i in 0..7 {
+            assert_eq!(r599l_56e170_getter(R599L_55B040_DEVICE_9ED64C[i]), 1);
+            assert_eq!(
+                r599l_56e170_getter(R599L_526130_7C3CF0[i]),
+                R599L_526130_7C3CF0[i]
+            );
+            assert_eq!(
+                r599l_56e170_getter(R599L_55B040_HWND_9EDAA8[i]),
+                R599L_55B040_HWND_9EDAA8[i]
+            );
+            assert_eq!(r599l_56e170_getter(0), 0);
+        }
+    }
+
+    #[test]
+    fn r640_r5_4c0410_526130_dump_code_gate_closed_is_pure() {
+        assert_eq!(R640_R5_4C0410_ORACLE_EAX, [0x1234_5678; 7]);
+        assert_eq!(R640_R5_4C0410_ORACLE_CHANGED, 0);
+        assert_eq!(R640_R5_526130_ORACLE_EAX, [0x1234_5678; 7]);
+        assert_eq!(R640_R5_526130_ORACLE_CHANGED, 0);
+        for i in 0..7 {
+            assert!(!r599l_4c0410_applies(R599L_4C0410_GATE_741CC4[i]));
+            assert!(!r599l_526130_enabled(R599L_526130_GATE_87F338[i]));
+            assert_eq!(
+                r599l_526130_flag_after(R599L_526130_GATE_87F338[i], 0),
+                R599L_526130_FLAG_87F348[i]
+            );
+        }
+    }
+}

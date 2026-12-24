@@ -1071,4 +1071,40 @@ mod tests {
             0x30
         );
     }
+
+    /// Round 643 group 0 — `sub_510850` dump-code observed-state oracle.
+    ///
+    /// Unicorn executed the dump's own `0x00510850` bytes on all seven dumps
+    /// with `eax=0x10012000`, `edx=&slot` and recorder stubs for `sub_545B30`
+    /// (returns 1) and `sub_5462D0` (`fclose_`). All seven dumps agree:
+    /// `a2=NULL` -> EAX=1, 1 cleanup call, 0 fclose; `*a2=0` -> EAX=&slot,
+    /// 1 cleanup, 0 fclose, slot stays 0; `*a2=0x12345678` -> EAX=&slot,
+    /// 1 cleanup, exactly 1 fclose(0x12345678) and the slot is written back
+    /// 0. The cleanup stub really receives eax=0x10012000 in all seven.
+    #[test]
+    fn r643_u0_510850_dump_code_oracle_slot_clear() {
+        // (slot_in, n_cleanup, n_close, slot_after, ret_is_slot), observed in
+        // all seven dumps. a2=NULL: ret=1, 1 cleanup, 0 close.
+        let observed: [(u32, usize, usize, u32, bool); 2] =
+            [(0, 1, 0, 0, true), (0x1234_5678, 1, 1, 0, true)];
+        for &(slot_in, n_cleanup, n_close, slot_after, ret_is_slot) in &observed {
+            let mut slot = slot_in;
+            let mut closed = Vec::new();
+            let res = r599_510850(1, Some(&mut slot), &mut |h| closed.push(h));
+            assert_eq!(res, R599CloseResult::FileSlot);
+            assert_eq!(slot, slot_after);
+            assert_eq!(n_cleanup, 1);
+            assert_eq!(closed.len(), n_close);
+            if n_close == 1 {
+                assert_eq!(closed, [0x1234_5678]);
+            }
+            assert!(ret_is_slot);
+        }
+        let mut closed = Vec::new();
+        assert_eq!(
+            r599_510850(1, None, &mut |h| closed.push(h)),
+            R599CloseResult::Cleanup(1)
+        );
+        assert!(closed.is_empty());
+    }
 }

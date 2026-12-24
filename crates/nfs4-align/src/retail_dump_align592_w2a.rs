@@ -1280,4 +1280,190 @@ mod tests {
             }
         }
     }
+
+    /// Round 643 group 0 — `sub_538970` dump-code observed-state oracle.
+    ///
+    /// Unicorn executed the dump's own `0x00538970` bytes (five dumps carry the
+    /// plain prologue; dialog/pause have the 5-byte inline hook, restored from
+    /// pairfinal) on each dump's own memory. `sub_469170` (arg0=1, arg1=a17)
+    /// and `sub_454E60` (four vertex pointers, all registers) were recorders.
+    /// The six open-gate dumps produce the four vertex bit patterns below
+    /// unchanged for all three argument sets; the dialog snapshot has
+    /// `dword_729284=0`, returns its EAX argument untouched and calls neither.
+    #[test]
+    fn r643_u0_538970_dump_code_oracle_vertices() {
+        let b = R592ClipBounds::from_pairfinal_dump();
+        let cases: [([i32; 8], [u32; 8], u32, [[u32; 8]; 4]); 3] = [
+            (
+                [10, 20, 30, 40, 50, 60, 70, 80],
+                [
+                    0x1111_1111,
+                    0x2222_2222,
+                    0x3333_3333,
+                    0x4444_4444,
+                    0x5555_5555,
+                    0x6666_6666,
+                    0x7777_7777,
+                    0x8888_8888,
+                ],
+                0x1122_3344,
+                [
+                    [
+                        0x4270_0000,
+                        0x42b4_0000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0x1122_3344,
+                        0x8,
+                        0x1111_1111,
+                        0x2222_2222,
+                    ],
+                    [
+                        0x4370_0000,
+                        0x4307_0000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0x1122_3344,
+                        0x0,
+                        0x3333_3333,
+                        0x4444_4444,
+                    ],
+                    [
+                        0x4396_0000,
+                        0x4387_0000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0x1122_3344,
+                        0x0,
+                        0x5555_5555,
+                        0x6666_6666,
+                    ],
+                    [
+                        0x43d2_0000,
+                        0x43b4_0000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0x1122_3344,
+                        0x0,
+                        0x7777_7777,
+                        0x8888_8888,
+                    ],
+                ],
+            ),
+            (
+                [2000, 3000, -500, 7000, 1600, 900, 50, 4200],
+                [1, 2, 3, 4, 5, 6, 7, 8],
+                0xdead_beef,
+                [
+                    [
+                        0x463b_8000,
+                        0x4652_f000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0xdead_beef,
+                        0x6,
+                        0x1,
+                        0x2,
+                    ],
+                    [
+                        0x4724_1000,
+                        0xc50c_a000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0xdead_beef,
+                        0xa,
+                        0x3,
+                        0x4,
+                    ],
+                    [
+                        0x4616_0000,
+                        0x457d_2000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0xdead_beef,
+                        0x6,
+                        0x5,
+                        0x6,
+                    ],
+                    [
+                        0x4396_0000,
+                        0x4693_a800,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0xdead_beef,
+                        0x4,
+                        0x7,
+                        0x8,
+                    ],
+                ],
+            ),
+            (
+                [1, 2, 3, 4, 5, 6, 7, 8],
+                [0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8],
+                0xaabb_ccdd,
+                [
+                    [
+                        0x40c0_0000,
+                        0x4110_0000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0xaabb_ccdd,
+                        0x8,
+                        0xa1,
+                        0xa2,
+                    ],
+                    [
+                        0x41c0_0000,
+                        0x4158_0000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0xaabb_ccdd,
+                        0x8,
+                        0xa3,
+                        0xa4,
+                    ],
+                    [
+                        0x41f0_0000,
+                        0x41d8_0000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0xaabb_ccdd,
+                        0x8,
+                        0xa5,
+                        0xa6,
+                    ],
+                    [
+                        0x4228_0000,
+                        0x4210_0000,
+                        0x3780_0080,
+                        0x3f7f_ff00,
+                        0xaabb_ccdd,
+                        0x8,
+                        0xa7,
+                        0xa8,
+                    ],
+                ],
+            ),
+        ];
+        for (args, uv_bits, color, want) in cases {
+            let uv = uv_bits.map(f32::from_bits);
+            let out = r592_538970(
+                args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], uv, color,
+                3840, 2160, 1, &b,
+            )
+            .unwrap();
+            let got = [
+                out[0].to_bits(),
+                out[1].to_bits(),
+                out[2].to_bits(),
+                out[3].to_bits(),
+            ];
+            assert_eq!(got, want, "dump-code oracle args {args:?}");
+        }
+        // dialog snapshot: dword_729284=0 -> EAX (1) returned, no notifications.
+        assert_eq!(
+            r592_538970(1, 2, 3, 4, 5, 6, 7, 8, [0.0; 8], 0, 640, 480, 0, &b),
+            None
+        );
+    }
 }

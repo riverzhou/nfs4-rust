@@ -79,6 +79,15 @@ pub struct TrackVertex {
     /// baked shading (126/126 STRF journal vertices equal the raw shading).
     pub smooth_shading: bool,
     pub billboard: Option<BillboardVertex>,
+    /// Round 662: retail kind-4 object quad (`sub_436A20` kind4 state -1 ->
+    /// `sub_53A0A0`).  The original does NOT build `local + position` in world
+    /// space; it converts the object origin to camera space first and converts
+    /// the raw local FRD vertex with the same matrix rows, then adds the two
+    /// f32 results.  Only kind-4 objects with <= 20 vertices take that branch.
+    /// `Some` only for those vertices; everything else keeps the
+    /// `sub_454100` world path.
+    pub retail_object_local: Option<[f32; 3]>,
+    pub retail_object_origin: Option<[f32; 3]>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -521,6 +530,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 &block.vertices,
                 &block.shading,
                 [0.0; 3],
+                None,
                 &texture_names,
                 &road,
                 &arc,
@@ -610,7 +620,18 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         continue;
                     }
                     let old_vertices = mesh.vertices.len();
-                    emit_polygon(&mut mesh, &mut buckets, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, &texture_names, &road, &arc);
+                    // Round 662: `sub_436A20` kind4 state -1 calls
+                    // `sub_53A0A0` for objects with <= 20 vertices; that
+                    // function keeps the object origin separate (object
+                    // position minus view position, transformed to camera
+                    // space) instead of rounding `local + position` to a
+                    // world-space f32.
+                    let kind4_origin = if obj.kind == 4 && obj.vertices.len() <= 20 {
+                        Some(obj.position)
+                    } else {
+                        None
+                    };
+                    emit_polygon(&mut mesh, &mut buckets, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, kind4_origin, &texture_names, &road, &arc);
                     if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 && poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v)) {
                         // Round590 debug-only provenance: object_idx is the
                         // position inside this block's `objects` array.
@@ -736,6 +757,11 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         &obj.vertices,
                         &obj.shading,
                         obj.position,
+                        if obj.kind == 4 && obj.vertices.len() <= 20 {
+                            Some(obj.position)
+                        } else {
+                            None
+                        },
                         &texture_names,
                         &road,
                         &arc,
@@ -1170,6 +1196,8 @@ fn emit_trf_object_billboard(
                 retail_local: Some(v[obj.polygons[0].v[[1, 0, 3, 2][j]] as usize]),
                 retail_origin: Some(obj.position),
             }),
+            retail_object_local: None,
+            retail_object_origin: None,
         });
     }
     batches.push(TrackBatch {
@@ -1290,6 +1318,8 @@ fn emit_lmp_object_billboard(
                     retail_local: Some(v[pv[[1, 0, 3, 2][j]] as usize]),
                     retail_origin: Some(obj.position),
                 }),
+                retail_object_local: None,
+                retail_object_origin: None,
             });
         }
         batches.push(TrackBatch {
@@ -1438,6 +1468,7 @@ fn emit_polygon(
     vertices: &[[f32; 3]],
     shading: &[u32],
     offset: [f32; 3],
+    kind4_origin: Option<[f32; 3]>,
     texture_names: &[String],
     road: &[RoadSample],
     arc: &[f32],
@@ -1619,6 +1650,8 @@ fn emit_polygon(
                             retail_local: None,
                             retail_origin: None,
                         }),
+                        retail_object_local: None,
+                        retail_object_origin: None,
                     });
                 }
                 list.extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
@@ -1850,6 +1883,8 @@ fn emit_polygon(
                 retail_local: None,
                 retail_origin: None,
             }),
+            retail_object_local: kind4_origin.map(|_| vertices[idx[n] as usize]),
+            retail_object_origin: kind4_origin,
         });
     }
 
@@ -2139,6 +2174,8 @@ mod static_uv_tests {
             unlit: false,
             smooth_shading,
             billboard: None,
+            retail_object_local: None,
+            retail_object_origin: None,
         };
         // One STRF-like (unsmoothed) vertex next to two terrain vertices at the
         // same quantised position: the STRF colour must stay the baked
@@ -2455,6 +2492,7 @@ mod retail_quad_triangulation_tests {
             vertices,
             &shading,
             [0.0; 3],
+            None,
             names,
             &[],
             &[],

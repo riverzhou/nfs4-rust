@@ -891,6 +891,8 @@ pub fn build_rival_mesh(
                 color: rival_vertex_color(palette_index, part_name, vn, tri.flags),
                 billboard: None,
                 unlit: false,
+                retail_object_local: None,
+                retail_object_origin: None,
             });
             part_origins.push(fce_part_pos);
             fce_positions.push(car.fce.vertices[vi as usize]);

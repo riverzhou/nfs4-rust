@@ -539,6 +539,12 @@ pub const R598_4509D0_CLASS1_FILE_PTR: [u32; 7] = [
     0x001C49E8, 0x001E4790, 0x001E4790, 0x001F4778, 0x001E4778, 0x001F46A8, 0x001E46B8,
 ];
 pub const R598_4509D0_CLASS1_COUNT: [u32; 7] = [0; 7];
+/// Round 639: `sub_450FC0`'s filter arg (EDX) is `&dword_7C4B80` and the
+/// template arg is `off_5B07A0[1]=0x6796A0`; its first dword is 0 while
+/// `dword_7C4B80==1`, so `sub_450EC0` rejects every record before counting.
+pub const R598_4509D0_TEMPLATE_PTR: [u32; 7] = [0x0067_96A0; 7];
+pub const R598_4509D0_TEMPLATE_FIRST: [u32; 7] = [0; 7];
+pub const R598_4509D0_SENTINEL_679390: [u16; 7] = [0; 7];
 pub const R598_4509D0_TAG_BASE: u16 = 2582;
 pub const R598_4509D0_ROW_ACTIVE: u16 = 1;
 pub const R598_4509D0_ROW_COLOR: u32 = 0xFF1A_7C6B;
@@ -1121,6 +1127,34 @@ mod tests {
         assert!(code_has(&R598_4509D0_CODE, &[0xE8, 0x1F, 0x6C, 0x0F, 0x00]));
         // call 0x450fc0 at entry
         assert!(code_has(&R598_4509D0_CODE, &[0xE8, 0xC8, 0x05, 0x00, 0x00]));
+    }
+
+    /// Round 639: the empty count is not just the FILE counter.  The entry
+    /// instruction sequence loads `ecx=&count, edx=&dword_7C4B80, eax=1,
+    /// ebx=0`, and `sub_450EC0` filters with `*a5 == *a2`: template first
+    /// dword 0 vs dword_7C4B80=1.  No record can match, so count stays 0,
+    /// the second loop is skipped, the sentinel is 0 and the function returns
+    /// 0 (7C4BF4=0 so the mode-4 tail is also skipped).
+    #[test]
+    fn r598_4509d0_dumped_filter_matches_no_records_so_count_is_zero() {
+        assert_eq!(R598_4509D0_TEMPLATE_PTR, [0x0067_96A0; 7]);
+        assert_eq!(R598_4509D0_TEMPLATE_FIRST, [0; 7]);
+        assert_eq!(R598_4509D0_SENTINEL_679390, [0; 7]);
+        assert_eq!(
+            &R598_4509D0_CODE[0x14..0x1C],
+            &[0x8D, 0x4D, 0x7A, 0xBA, 0x80, 0x4B, 0x7C, 0x00]
+        );
+        assert_eq!(&R598_4509D0_CODE[0x1C..0x21], &[0xB8, 1, 0, 0, 0]);
+        assert_eq!(&R598_4509D0_CODE[0x21..0x23], &[0x31, 0xDB]);
+        for d in 0..7 {
+            assert_eq!(R598_4509D0_7C4B80[d], 1);
+            assert_ne!(R598_4509D0_TEMPLATE_FIRST[d], R598_4509D0_7C4B80[d]);
+            assert_eq!(R598_4509D0_CLASS1_COUNT[d], 0);
+            assert_eq!(R598_4509D0_SENTINEL_679390[d], 0);
+            assert!(!r598_4509d0_runs_mode4_tail(R598_4509D0_7C4BF4[d]));
+            let rows = r598_4509d0_build(R598_4509D0_CLASS1_COUNT[d], 0);
+            assert!(rows.tags.is_empty() && rows.active.is_empty() && rows.colors.is_empty());
+        }
     }
 
     // ------------------------------------------------------------- 5113E0 --

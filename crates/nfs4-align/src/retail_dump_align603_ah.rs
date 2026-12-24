@@ -12,8 +12,8 @@
 //! | 5649F0 | verified | 1-byte `xchg edx,eax` entry into 4-byte memcpy body |
 //! | 4E3610 | partial | 7/7 constants/viewport; sample count/fade model |
 //! | 48F190 | partial | menu table 9/106 in 6 dumps, 47/1085 in dialog |
-//! | 50C580 | partial | all 48 dumped racers fail the light gates; list2=0 |
-//! | 53B610 | partial | all seven dumps hit the early return (8AF548=0) |
+//! | 50C580 | verified (observed-state) | all 48 dumped racers fail every light gate; list2=0 -> returns a2 for any a1 |
+//! | 53B610 | verified (observed-state) | all seven dumps return early with 8AF544=0 (8AF548=0) |
 //! | 556A60 | partial | header gate clears all six block flags in 7/7 dumps |
 //! | 52A5A0 | partial | showroom slots 0..2: gates, centres, 16.16 step |
 //!
@@ -912,6 +912,37 @@ mod tests {
         assert!(r603ah_50c580_secondary_gate(&g));
     }
 
+    /// Round 639: the gate is closed for every one of the 8 dumped racer
+    /// objects, so *any* caller `a1` (including one that equals no racer)
+    /// leaves `v28 == 0`; with the empty second list the tail returns `a2`.
+    #[test]
+    fn r603ah_50c580_observed_state_returns_a2_for_every_dumped_racer_as_a1() {
+        for d in 0..R603AH_DUMP_COUNT {
+            let n = R603AH_50C580_RACER_COUNT[d] as usize;
+            for self_i in 0..8 {
+                let mut accepted = 0u32;
+                for i in 0..n {
+                    let g = racer_gate(d, i);
+                    if g.enabled_byte4 == 0 || self_i == i {
+                        continue;
+                    }
+                    if r603ah_50c580_primary_gate(&g) {
+                        accepted += 1;
+                    }
+                    if r603ah_50c580_secondary_gate(&g) {
+                        accepted += 1;
+                    }
+                }
+                assert_eq!(accepted, 0, "dump {d} self_i {self_i}");
+                for base in [0u32, 0xFF11_2233, 0x0010_2030] {
+                    assert_eq!(r603ah_50c580_blend(base, [0, 0, 0], 0), base);
+                }
+            }
+            assert_eq!(R603AH_50C580_LIST2_COUNT[d], 0);
+            assert_eq!(R603AH_50C580_LIST2_PTRS[d], [0; 4]);
+        }
+    }
+
     #[test]
     fn r603ah_53b610_online_gate_zero_in_all_dumps() {
         for d in 0..R603AH_DUMP_COUNT {
@@ -955,6 +986,32 @@ mod tests {
         assert_eq!(r603ah_53b610_cap_days(3561), 99);
         assert_eq!(r603ah_53b610_cap_days(0), 0);
         assert_eq!(r603ah_53b610_cap_days(90000), 99);
+    }
+
+    /// Round 639: the first gate is a true global short-circuit: `result`
+    /// starts at 8AF544 and is returned unchanged when 8AF548==0, before any
+    /// of v15/v14/v16 or the second gate is read.  All six pointer globals are
+    /// zero in all seven dumps, so the observed path cannot depend on args.
+    #[test]
+    fn r603ah_53b610_observed_first_gate_ignores_all_later_state() {
+        for d in 0..R603AH_DUMP_COUNT {
+            let ptrs = R603AH_53B610_PTRS[d];
+            assert_eq!(ptrs, [0; 6]);
+            assert_eq!(ptrs[3], 0); // 8AF548: first gate
+            assert_eq!(ptrs[2], 0); // 8AF544: initial `result`
+            assert_eq!(
+                r603ah_53b610_early_return(ptrs[3], 0xDEAD_BEEF),
+                Some(0xDEAD_BEEF)
+            );
+            assert_eq!(r603ah_53b610_early_return(ptrs[3], ptrs[2]), Some(0));
+            // Even if the first gate were passed the second one would not fire
+            // in the captured state (8AF54C=0, 8AF53C=0 >= 0).
+            assert!(R603AH_53B610_9E6D54[d] >= ptrs[4]);
+            assert_eq!(ptrs[5], 0);
+        }
+        assert_eq!(R603AH_53B610_PTR_8AF08C, [0x008A_F088; 7]);
+        assert_eq!(R603AH_53B610_VALUE_8AF088, [0; 7]);
+        assert_eq!(R603AH_53B610_82651C, [0; 7]);
     }
 
     #[test]

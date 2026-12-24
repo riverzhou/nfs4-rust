@@ -9,7 +9,7 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | 52F9B0 | partial | 7/7 898B2C=0 and 898B28==898B34; pause saved==current==derived=0x402CCCCD; mode!=0 product 0x41100000 only synthetic |
+//! | 52F9B0 | verified (observed-state) | 7/7 898B2C=0 and 898B28==898B34; applying restore to the five race states yields pause's saved==current==derived=0x402CCCCD; mode!=0 product only synthetic |
 //! | 4E95F0 | verified | 7/7 821558<9E6D54, diff<5120; pairfinal 9E6D54=4066==state.json input.menu.tick_ms |
 //! | 52F9A0 | verified | pause 898B30==898B34=0x402CCCCD; 15B code 7/7; pairfinal 898B34 bits==hud.scale_x 4.5 |
 //! | 547C96 | verified | 11B broadcast+fallthrough into 547CA1; call sites (len,val)=(4,0xFF),(4,0),(6,0xFF) |
@@ -1011,6 +1011,68 @@ mod tests {
                 R603AG_898B30_SAVED[5],
                 R603AG_898B34_CURRENT[5],
                 R603AG_898B28_DERIVED[5]
+            ),
+            (0, 0, 0)
+        );
+    }
+
+    /// Round 639: the five race dumps are in the pre-restore state
+    /// (saved 0x402CCCCD, current/derived 0x40900000) while pause is the
+    /// observed post-restore fixed point (all three 0x402CCCCD).  Applying
+    /// the dumped 52F9B0/52F950 model to each race state produces exactly
+    /// pause's current/derived bit patterns; dialog's all-zero state is also
+    /// a fixed point.  (mode!=0 remains synthetic-only.)
+    #[test]
+    fn r603ag_52f9b0_restores_race_states_to_pause_post_state() {
+        for d in 0..5 {
+            assert_eq!(R603AG_898B2C_MODE[d], 0);
+            assert_eq!(R603AG_898B30_SAVED[d], 0x402C_CCCD);
+            assert_eq!(R603AG_898B34_CURRENT[d], 0x4090_0000);
+            let mut st = R603agTextScale {
+                saved_898b30: R603AG_898B30_SAVED[d],
+                current_898b34: R603AG_898B34_CURRENT[d],
+                mode_898b2c: R603AG_898B2C_MODE[d],
+                derived_898b28: R603AG_898B28_DERIVED[d],
+            };
+            let old = r603ag_52f9b0(
+                &mut st,
+                R603AG_853A98_WIDTH[d] as i32,
+                R603AG_59F8D6_SCALE_BITS[d],
+            );
+            assert_eq!(old.to_bits(), 0x4090_0000);
+            assert_eq!(st.current_898b34, R603AG_898B34_CURRENT[6]);
+            assert_eq!(st.derived_898b28, R603AG_898B28_DERIVED[6]);
+            assert_eq!((st.current_898b34, st.derived_898b28), (0x402C_CCCD, 0x402C_CCCD));
+        }
+        // pause is the fixed point of the same mode-0 restore
+        let mut pause = R603agTextScale {
+            saved_898b30: R603AG_898B30_SAVED[6],
+            current_898b34: R603AG_898B34_CURRENT[6],
+            mode_898b2c: R603AG_898B2C_MODE[6],
+            derived_898b28: R603AG_898B28_DERIVED[6],
+        };
+        let _ = r603ag_52f9b0(&mut pause, 3840, R603AG_59F8D6_SCALE_BITS[6]);
+        assert_eq!(
+            (
+                pause.saved_898b30,
+                pause.current_898b34,
+                pause.derived_898b28
+            ),
+            (0x402C_CCCD, 0x402C_CCCD, 0x402C_CCCD)
+        );
+        // dialog: all-zero input stays all-zero (mode 0)
+        let mut dialog = R603agTextScale {
+            saved_898b30: R603AG_898B30_SAVED[5],
+            current_898b34: R603AG_898B34_CURRENT[5],
+            mode_898b2c: R603AG_898B2C_MODE[5],
+            derived_898b28: R603AG_898B28_DERIVED[5],
+        };
+        let _ = r603ag_52f9b0(&mut dialog, 640, R603AG_59F8D6_SCALE_BITS[5]);
+        assert_eq!(
+            (
+                dialog.saved_898b30,
+                dialog.current_898b34,
+                dialog.derived_898b28
             ),
             (0, 0, 0)
         );

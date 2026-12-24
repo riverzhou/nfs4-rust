@@ -14,12 +14,12 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | `sub_451320` | partial | 28 code bytes `mov eax,1; call 0x450d70(rel=-1479)`; table[1] count 2, template 0x6796a0 all-zero so `record[1] < 1` early return |
+//! | `sub_451320` | partial | 28 code bytes `mov eax,1; call 0x450d70(rel=-1479)`; table[1] count 2; the `record[1] < 1` guard reads the caller EDX record (not the all-zero template); dword_72B450=0 in 7/7 so the eax-passed caller record is NULL and the guard path is not observable |
 //! | `sub_52E200` | verified | five race views + dialog: STRM ring +64 chain of 121/122/119 packets sums exactly to +60; `-2` consumed marker + length lands on +64; state 2, refill arg 0x96 |
 //! | `sub_469130` | verified | 60 dump code bytes are 8 x `mov [global],-1`; applying to live overwritten globals yields 0xFFFFFFFF |
 //! | `sub_4917C0` | verified | 8/8 racer road_block_ptr: `*(i16*)(p+4)` = 0,0,0,0,0,1,1,1 -> table 0x68C870 / 0x68C8A0 == dumped 12-dword entries |
 //! | `sub_5405E0` | verified | all dumps gate = VidWall branch; aCcor1[5C3758] = fm501 / bz3r1; dialog heap keeps all three `Data\FeArt\VidWall\*.qfs`; draw args peak |
-//! | `sub_4FBF90` | partial | dword_826518 == 0 in 6/6 dumps -> entire body skipped |
+//! | `sub_4FBF90` | verified (observed-state) | dword_826518 == 0 in 7/7 dumps -> entire body skipped, no writes |
 //! | `sub_54AE20` | verified | record[17] post-state level=-65536, baseline=-13107, step=-13107 == (`-1<<16` - baseline)/4; lookup + span=4/target=-1 reproduced |
 //! | `sub_54CA40` | verified | 6/6 `0x5C4470` 56-byte block equals zero + bytes(5C44C4..C6) + dword(5C44D8), the a1==NULL branch; callback 0x574090 NULL path returns 1 |
 
@@ -62,6 +62,11 @@ pub const R595_450D70_SLOT_PTR: [u32; 8] = [
 pub const R595_450D70_TEMPLATE1_WORDS: [u32; 42] = [0; 42];
 pub const R595_450D70_DWORD_7C4B80: u32 = 1;
 pub const R595_450D70_DWORD_67BE74_0: u32 = 1;
+/// Round 639: `dword_72B450` is passed by EAX to `sub_451320` by ten of its
+/// captured call sites; it is 0 in all seven dumps.  Passing NULL reaches the
+/// `cmp dword [eax+4],1` guard with eax=0, so the dump cannot show the
+/// early-return branch (and a real call would fault on page 0).
+pub const R595_450D70_CALLER_RECORD_72B450: [u32; 7] = [0; 7];
 
 /// `sub_450D70`: `if (v6 > 1 && (int)record[1] < 1) return 0`.
 ///
@@ -489,8 +494,11 @@ pub fn r595_5405e0_draw_args(dword_8b0fa4: u32, dword_5c37de: u32, a6: u32) -> V
 // 6. sub_4FBF90 @ 0x004FBF90 - blocking audio-channel wait (gate is 0)
 // ===========================================================================
 
-/// `dword_826518` in all six dumps.
+/// `dword_826518` in the six Round-595 dumps (the 7th, pause, adds no value).
 pub const R595_4FBF90_DWORD_826518: u32 = 0;
+/// Round 639: all seven dumps in the canonical kit order
+/// (pairfinal, gstatecheck, gstatecheck2, inputlive, inputlive2, dialog, pause).
+pub const R595_4FBF90_DWORD_826518_PER_DUMP: [u32; 7] = [0; 7];
 /// Live values of the other body globals in all six dumps.
 pub const R595_4FBF90_WORD_82650E: u16 = 0;
 pub const R595_4FBF90_WORD_82650C: u16 = 1;
@@ -918,11 +926,17 @@ mod tests {
         assert!(R595_450D70_TEMPLATE1_WORDS.iter().all(|w| *w == 0));
         assert_eq!(R595_450D70_DWORD_7C4B80, 1);
         assert_eq!(R595_450D70_DWORD_7C4B80, R595_450D70_DWORD_67BE74_0);
+        assert_eq!(R595_450D70_CALLER_RECORD_72B450, [0u32; 7]);
 
-        // field_count[1]=2 > 1 and template dword[1]=0 < 1 -> sub_450D70 returns 0 early.
+        // field_count[1]=2 > 1.  The guard compares `record[1]`, where
+        // `record` is the caller's EDX parameter (stored at [ebp-4] and read
+        // via `cmp dword [eax+4],1` at 0x450D9B), NOT the all-zero template
+        // at off_5B07A0[1].  The template is only used for matching later.
+        // Round 639 correction: the dump's zero template cannot select the
+        // early-return path.
         let field_count = R595_450D70_FIELD_COUNT[1];
-        let template_dword1 = R595_450D70_TEMPLATE1_WORDS[1] as i32;
-        assert!(!r595_450d70_field_gate(field_count, template_dword1));
+        assert_eq!(R595_450D70_TEMPLATE1_WORDS[1], 0);
+        assert!(!r595_450d70_field_gate(field_count, 0));
         assert!(!r595_450d70_field_gate(2, 0));
         assert!(r595_450d70_field_gate(2, 1));
         assert!(r595_450d70_field_gate(1, 0));
@@ -1201,6 +1215,19 @@ mod tests {
         assert_eq!(R595_4FBF90_DWORD_826584, 0);
         assert_eq!(R595_4FBF90_DWORD_826168, 0);
         assert_eq!(R595_4FBF90_DWORD_826524_0, 0);
+    }
+
+    /// Round 639: the pause dump fills the 7th slot; its gate is 0 too, and
+    /// all body globals read identically.  The whole function body is behind
+    /// this one global, so all seven captured states skip it (no writes).
+    #[test]
+    fn r595_4fbf90_pause_gate_is_zero_and_all_seven_skip_the_body() {
+        assert_eq!(R595_4FBF90_DWORD_826518_PER_DUMP, [0u32; 7]);
+        for &gate in &R595_4FBF90_DWORD_826518_PER_DUMP {
+            assert_eq!(gate, R595_4FBF90_DWORD_826518);
+            assert!(!r595_4fbf90_enters(gate));
+        }
+        assert!(r595_4fbf90_enters(1));
     }
 
     // ---------------------------------------------------------------------

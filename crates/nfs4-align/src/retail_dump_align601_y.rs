@@ -22,7 +22,7 @@
 //! | `sub_480700` | partial | current menu 0x726CF4 has 5 non-null strings; 729284=1/0 -> spacing 48/60; 8287C0=8 -> 726C9C=0 expected but dump holds 0xFF, rect bits imply width 190 not >=330 (stale) |
 //! | `sub_49FA40` | partial | 729284=1 (6) / 0 (dialog); font15=0x5B84D0, font16=0x5B84F0; 59799D=640.0f, 853A98=3840/640; glyph widths come from the engine, not from a dump scalar |
 //! | `sub_56AFAC` | verified | 355-byte body pinned; copy of the dump-observed 355-byte source bytes reproduces them for all 8 destination alignments and all lengths 0..=355 |
-//! | `sub_450B50` | partial | 7C4CDC=0, 7C4CE0=1, sel0+0x50=1, sel1+0x50=0, 67BC70="SaveData\DB\Trophy.CDB", "rb"/"CDB", off_5B07BC 7 names; file existence is not in dumps |
+//! | `sub_450B50` | partial | 7C4CDC=0, 7C4CE0=1, sel0+0x50=1, sel1+0x50=0; 450190 overwrites the basename with "%04d.DAM" (aDam=0x5B06B8), so the dumped 67BC70="SaveData\DB\Trophy.CDB" is sub_450220(4)'s sub_450120(4) output, not a 450B50 path; file existence is not in dumps |
 //!
 //! None of these pure functions is wired into engine behaviour.
 
@@ -1160,12 +1160,16 @@ pub const R601Y_450B50_TMPL: [&str; 7] = [
 pub const R601Y_450B50_PATH: &str = "SaveData\\DB\\Trophy.CDB";
 pub const R601Y_450B50_RB: &str = "rb";
 pub const R601Y_450B50_CDB: &str = "CDB";
+/// The second string at 0x5B06B8, immediately after "CDB\0".  sub_450190
+/// resolves its `push offset aDam` operand to this "DAM" (disasm 0x4501BA).
+pub const R601Y_450B50_DAM: &str = "DAM";
 pub const R601Y_450B50_G7C4CDC_EA: u32 = 0x007C4CDC;
 pub const R601Y_450B50_G7C4CE0_EA: u32 = 0x007C4CE0;
 pub const R601Y_450B50_SEL0_P50_EA: u32 = 0x007C4B80;
 pub const R601Y_450B50_SEL1_P50_EA: u32 = 0x007C4BD4;
 pub const R601Y_450B50_RB_EA: u32 = 0x005934C7;
 pub const R601Y_450B50_CDB_EA: u32 = 0x005B06B4;
+pub const R601Y_450B50_DAM_EA: u32 = 0x005B06B8;
 pub const R601Y_450B50_TMPL_EA: u32 = 0x005B07BC;
 pub const R601Y_450B50_PATH_EA: u32 = 0x0067BC70;
 
@@ -1908,10 +1912,14 @@ pub fn r601y_56afac_copy(dst: &mut [u8], dst_off: usize, src: &[u8], len: usize)
 //
 // sub_450190 builds `"%sDB\\%s.%s"` with off_5B07BC[0]="Players" and
 // unk_5B06B4="CDB", then overwrites the part after the last backslash with
-// `"%04d.CDB"` using dword [a4+4].  Dump: 67BC70 = "SaveData\DB\Trophy.CDB"
-// (written through the index-4 "Trophy" name by another caller), 5934C7 =
-// "rb", 5B06B4 = "CDB", off_5B07BC = Players/Car/Unlocked/Tiers/Trophy/
-// TierDef/CircDef, 7C4CDC = 0, 7C4CE0 = 1, selector +0x50 = 1 (River) / 0.
+// `"%04d.DAM"` using dword [a4+4] (0x4501BA pushes aDam=0x5B06B8, not CDB).
+// The dumped 67BC70 = "SaveData\DB\Trophy.CDB" is therefore NOT a 450B50
+// output: sub_450220(4) calls sub_450120(4, 0x67BC70) with off_5B07BC[4] =
+// "Trophy" and unk_5B06B4="CDB" and leaves that path in the shared 50-byte
+// buffer.  450190 would have replaced the basename with "%04d.DAM".
+// 5934C7="rb", 5B06B4="CDB", 5B06B8="DAM", off_5B07BC = Players/Car/
+// Unlocked/Tiers/Trophy/TierDef/CircDef, 7C4CDC = 0, 7C4CE0 = 1, selector
+// +0x50 = 1 (River) / 0.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum R601y450b50Outcome {
@@ -1983,12 +1991,13 @@ pub fn r601y_450b50_outputs(o: R601y450b50Outcome) -> (i32, u32, bool) {
     }
 }
 
-/// `"%04d.CDB"` written over the filename part after the last backslash.
+/// `"%04d.DAM"` written over the filename part after the last backslash
+/// (0x4501BA pushes aDam; the previous "%04d.CDB" reading was a model error).
 pub fn r601y_450b50_db_filename(id: u32) -> String {
-    format!("{:04}.{}", id, R601Y_450B50_CDB)
+    format!("{:04}.{}", id, R601Y_450B50_DAM)
 }
 
-/// Final path after sub_450120(0) and sub_450190: `<base>DB\<id>.CDB`.
+/// Final path after sub_450120(0) and sub_450190: `<base>DB\<id>.DAM`.
 pub fn r601y_450b50_db_path(base: &str, id: u32) -> String {
     format!("{}DB\\{}", base, r601y_450b50_db_filename(id))
 }
@@ -2717,6 +2726,7 @@ mod tests {
     fn r601y_450b50_dump_db_path_and_outcome_flow() {
         assert_eq!(R601Y_450B50_RB, "rb");
         assert_eq!(R601Y_450B50_CDB, "CDB");
+        assert_eq!(R601Y_450B50_DAM, "DAM");
         assert_eq!(
             R601Y_450B50_TMPL,
             ["Players", "Car", "Unlocked", "Tiers", "Trophy", "TierDef", "CircDef"]
@@ -2732,16 +2742,16 @@ mod tests {
             r601y_450b50_path_with_name("SaveData\\", "Trophy"),
             R601Y_450B50_PATH
         );
-        assert_eq!(r601y_450b50_db_filename(7), "0007.CDB");
-        assert_eq!(r601y_450b50_db_filename(0), "0000.CDB");
-        assert_eq!(r601y_450b50_db_filename(12345), "12345.CDB");
+        assert_eq!(r601y_450b50_db_filename(7), "0007.DAM");
+        assert_eq!(r601y_450b50_db_filename(0), "0000.DAM");
+        assert_eq!(r601y_450b50_db_filename(12345), "12345.DAM");
         assert_eq!(
             r601y_450b50_db_path("SaveData\\", 7),
-            "SaveData\\DB\\0007.CDB"
+            "SaveData\\DB\\0007.DAM"
         );
         assert_eq!(
             r601y_450b50_db_path("E:\\NFS4\\SaveData\\", 0),
-            "E:\\NFS4\\SaveData\\DB\\0000.CDB"
+            "E:\\NFS4\\SaveData\\DB\\0000.DAM"
         );
         let o = r601y_450b50_outcome(true, true, true, true, true, true, 0x1234);
         assert_eq!(o, R601y450b50Outcome::Loaded { size: 0x1234 });
@@ -2792,6 +2802,38 @@ mod tests {
             r601y_450b50_outcome(false, false, false, false, false, false, 9),
             R601y450b50Outcome::NoEntry
         );
+    }
+
+    /// Round 647 group 2: the 0x4501BA operand is `aDam` at 0x5B06B8
+    /// ("DAM"), directly after "CDB" at 0x5B06B4, so sub_450190's
+    /// filename rewrite is "%04d.DAM" and cannot produce the dumped
+    /// 0x67BC70 = "SaveData\DB\Trophy.CDB".  That dumped path is the
+    /// output of sub_450220(4) -> sub_450120(4, 0x67BC70) (off_5B07BC[4]
+    /// = "Trophy", 0x5B06B4="CDB").  Keeping this test locks the fix.
+    #[test]
+    fn r647_y2_450b50_450190_uses_dam_suffix_not_dump_cdb_path() {
+        assert_eq!(R601Y_450B50_DAM, "DAM");
+        assert_eq!(R601Y_450B50_DAM_EA, 0x005B_06B8);
+        assert_eq!(R601Y_450B50_DAM_EA, R601Y_450B50_CDB_EA + 4);
+        assert_eq!(R601Y_450B50_PATH, "SaveData\\DB\\Trophy.CDB");
+        assert!(!R601Y_450B50_PATH.ends_with(".DAM"));
+        // 450220(4)'s sub_450120(4) output is the dumped path (name form).
+        assert_eq!(R601Y_450B50_TMPL[4], "Trophy");
+        assert_eq!(
+            r601y_450b50_path_with_name("SaveData\\", R601Y_450B50_TMPL[4]),
+            R601Y_450B50_PATH
+        );
+        // sub_450190 always rewrites the basename to "%04d.DAM".
+        assert_eq!(
+            r601y_450b50_db_path("SaveData\\", 4),
+            "SaveData\\DB\\0004.DAM"
+        );
+        assert_ne!(r601y_450b50_db_path("SaveData\\", 4), R601Y_450B50_PATH);
+        for id in [0u32, 4, 7, 12345] {
+            let p = r601y_450b50_db_path("SaveData\\", id);
+            assert!(p.ends_with(".DAM"), "{p}");
+            assert!(!p.ends_with(".CDB"), "{p}");
+        }
     }
 
     // ---- Round 641 observed-state oracle (build/recon/round641/s5_oracle.py) ----

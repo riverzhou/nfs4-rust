@@ -33,11 +33,18 @@
 //!   and the `>10` flicker threshold (record 30 = 39, record 42 = 10), and
 //!   all clip bounds come from dump bits.  Gate-open rendering is modelled
 //!   and tested with those dump tables but not observed.
-//! * `sub_5467E0` 0x005467E0 — **partial**: `dword_9E6CA8=1` in all dumps,
-//!   main thread id `dword_9E6CA4` is 0x49fc/0x3c5c/0x4918/0x28a8/0x3b10
-//!   and secondary id 0x3e8/0x1c0/0x1b8/0x1c0/0x1d4; `&dword_9EA9D0+16=0`.
-//!   `GetCurrentThreadId` itself is not retained, so the captured caller's
-//!   own true/false outcome is not directly observable.
+//! * `sub_5467E0` 0x005467E0 — **verified** (Round 638): the seven dumps do
+//!   retain every thread's TEB.  A 32-bit TEB is found by `+0x18 == VA`,
+//!   `+0x20 == meta pid` and a completely mapped stack; `+0x24` is
+//!   `UniqueThread`, which is what `GetCurrentThreadId()` returns.  There
+//!   are 41/38/38/38/38/52/53 such threads (298, all ids distinct in a
+//!   dump) and `dword_9E6CA4` (0x49fc/0x3c5c/0x4918/0x28a8/0x3b10/0x68dc/
+//!   0x7234) is exactly one TEB's UniqueThread in each dump — the same
+//!   thread whose TEB stack is 0x181000..0x1A0000 in all seven dumps.
+//!   `dword_9E6CA8=1` 7/7 and `&dword_9EA9D0+16=0` 7/7.  Hence the modelled
+//!   predicate is directly checked over all 298 captured thread contexts:
+//!   a1==0 is true only for the main thread (7 true / 291 false), node
+//!   0x9EA9D0 is false for all 298 (no TID is 0), and a1==-1 is true.
 //! * `sub_52F950` 0x0052F950 — **verified** for the active `dword_898B2C==0`
 //!   path: all five dumps hold 0x898B34=0x898B28=0x40900000 (4.5f), flag 0
 //!   (width 3840 >= 400 per sub_52F560).  The flag!=0 branch computes
@@ -1826,13 +1833,67 @@ pub fn r594_536110_plan(
 // ---------------------------------------------------------------------------
 
 /// dword_9E6CA8 (initialised flag) and dword_9E6CA4 (main/owner thread id)
-/// in pairfinal, gstatecheck, gstatecheck2, inputlive, inputlive2.
-pub const R594_THREAD_INIT: [u32; 5] = [1, 1, 1, 1, 1];
-pub const R594_THREAD_MAIN_ID: [u32; 5] = [0x49FC, 0x3C5C, 0x4918, 0x28A8, 0x3B10];
-/// dword_9E6CA0 = the secondary thread id observed beside the main one.
-pub const R594_THREAD_OTHER_ID: [u32; 5] = [0x3E8, 0x1C0, 0x1B8, 0x1C0, 0x1D4];
-/// `&dword_9EA9D0` (argument used by sub_5561E0) has field+16 == 0 in all 5.
-pub const R594_THREAD_ARG_9EA9D0_FIELD16: [u32; 5] = [0, 0, 0, 0, 0];
+/// in all seven dumps: pairfinal, gstatecheck, gstatecheck2, inputlive,
+/// inputlive2, dialog, pause.
+pub const R594_THREAD_INIT: [u32; 7] = [1, 1, 1, 1, 1, 1, 1];
+pub const R594_THREAD_MAIN_ID: [u32; 7] = [0x49FC, 0x3C5C, 0x4918, 0x28A8, 0x3B10, 0x68DC, 0x7234];
+/// dword_9E6CA0 (adjacent value, NOT a TEB thread id).
+pub const R594_THREAD_OTHER_ID: [u32; 7] = [0x3E8, 0x1C0, 0x1B8, 0x1C0, 0x1D4, 0x1A8, 0x1A4];
+/// `&dword_9EA9D0` (argument used by sub_5561E0) has field+16 == 0 in 7/7.
+pub const R594_THREAD_ARG_9EA9D0_FIELD16: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
+/// TEB VA of the thread whose UniqueThread equals `dword_9E6CA4` (7 dumps).
+pub const R594_THREAD_MAIN_TEB: [u32; 7] = [
+    0x0037F000, 0x003FC000, 0x0030C000, 0x00269000, 0x003B1000, 0x0027C000, 0x002AC000,
+];
+/// StackBase / StackLimit of that main thread in all seven dumps.
+pub const R594_THREAD_MAIN_STACK_BASE: u32 = 0x001A0000;
+pub const R594_THREAD_MAIN_STACK_LIMIT: u32 = 0x00181000;
+/// Every 32-bit TEB found in each dump: self-pointer at +0x18 == VA,
+/// +0x20 == dump meta pid, and the whole [StackLimit, StackBase) range is
+/// mapped.  Sorted by TEB VA.  `+0x24` is UniqueThread, exactly what
+/// `GetCurrentThreadId()` returns.  Sizes: 41, 38, 38, 38, 38, 52, 53
+/// (298 threads in total; all ids distinct within a dump).
+pub const R594_DUMP_THREAD_IDS: [&[u32]; 7] = [
+    &[
+        10604, 14228, 23232, 23092, 11168, 11044, 6788, 21972, 10056, 13568, 21520, 20360, 21696,
+        18940, 3872, 23688, 10644, 10400, 23384, 15580, 15120, 16576, 23124, 13624, 23072, 18864,
+        20600, 23920, 18840, 13056, 3920, 14068, 23372, 20636, 19700, 9624, 13892, 22172, 8708,
+        116, 22520,
+    ],
+    &[
+        24136, 3800, 15548, 15340, 19252, 18660, 19856, 21544, 19512, 6828, 1584, 20452, 6076,
+        1212, 15680, 21332, 22676, 20272, 12936, 12456, 5300, 20572, 23536, 15076, 15200, 19980,
+        23768, 8524, 13444, 1784, 4704, 15584, 4500, 16260, 3556, 6988, 15452, 19184,
+    ],
+    &[
+        18712, 13084, 19556, 21080, 18356, 24228, 11872, 8688, 572, 1180, 5380, 24076, 14232, 9264,
+        17656, 1636, 15676, 23804, 19104, 22416, 18416, 20084, 15448, 21616, 17804, 22132, 18296,
+        20000, 5608, 16312, 21384, 8628, 1912, 18864, 19992, 12752, 23844, 10376,
+    ],
+    &[
+        10408, 12692, 8336, 17144, 21552, 1200, 1588, 9212, 14916, 21524, 6844, 21496, 15756,
+        11244, 8244, 20628, 7248, 13696, 17752, 540, 13888, 11872, 7192, 15320, 15724, 15416,
+        12184, 19500, 14052, 21844, 24012, 10364, 7860, 16472, 6040, 16552, 4720, 20096,
+    ],
+    &[
+        12792, 15076, 6632, 1012, 13332, 8020, 20824, 15200, 17508, 2624, 22780, 10664, 14720,
+        14868, 22488, 4700, 23952, 4120, 21912, 15120, 18292, 19536, 24148, 1712, 16576, 14820,
+        13776, 16356, 22352, 22264, 23504, 20488, 6348, 22608, 5876, 15568, 15244, 8744,
+    ],
+    &[
+        26844, 9604, 25884, 29404, 28068, 29032, 20860, 23924, 2240, 4728, 11908, 23884, 28776,
+        21716, 1800, 13196, 5404, 1132, 2584, 5332, 20284, 28024, 26364, 27972, 21100, 1812, 22196,
+        29004, 22532, 13216, 17332, 25596, 19544, 21212, 28724, 7696, 28472, 13244, 27424, 13580,
+        3776, 26324, 29396, 28644, 27524, 28736, 2512, 3240, 20752, 9068, 27824, 22276,
+    ],
+    &[
+        29236, 31128, 26844, 31132, 28800, 31500, 30680, 28868, 23988, 13404, 19512, 25956, 27948,
+        22220, 1636, 24392, 28124, 31092, 6512, 20604, 24120, 18996, 31704, 1236, 15832, 23120,
+        23488, 16988, 23920, 30744, 30760, 27864, 1176, 14516, 8520, 28324, 23644, 23312, 22516,
+        11032, 24024, 30792, 31512, 31716, 9604, 31632, 22908, 23464, 25056, 3864, 24572, 21596,
+        29160,
+    ],
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum R594ThreadArg {
@@ -2045,30 +2106,51 @@ mod tests {
 
     #[test]
     fn r594_5467e0_thread_owner_uses_dumped_ids() {
-        for i in 0..5 {
+        // Round 638: the dumps capture each thread's TEB; +0x24 holds
+        // UniqueThread == GetCurrentThreadId().  All 7 x 298 thread contexts
+        // are checked against the predicate.
+        let mut total = 0usize;
+        let mut main_true = 0usize;
+        let node = 0x9EA9D0u32;
+        for i in 0..7 {
             assert_eq!(R594_THREAD_INIT[i], 1);
             let (main, other) = (R594_THREAD_MAIN_ID[i], R594_THREAD_OTHER_ID[i]);
             assert_ne!(main, other);
-            assert!(r594_5467e0(true, main, main, R594ThreadArg::Null, |_| 0));
-            assert!(!r594_5467e0(true, main, other, R594ThreadArg::Null, |_| 0));
-            // a1 == -1 short-circuits to true.
-            assert!(r594_5467e0(
-                true,
-                main,
-                other,
-                R594ThreadArg::SentinelMinusOne,
-                |_| panic!("must not read")
-            ));
-            // &dword_9EA9D0 (+16 == 0 in dump): current main thread != 0.
-            let node = 0x9EA9D0u32;
-            assert!(!r594_5467e0(
-                true,
-                main,
-                main,
-                R594ThreadArg::Node(node),
-                |_| R594_THREAD_ARG_9EA9D0_FIELD16[i]
-            ));
+            let ids = R594_DUMP_THREAD_IDS[i];
+            assert_eq!(R594_THREAD_MAIN_STACK_BASE, 0x001A0000);
+            assert_eq!(R594_THREAD_MAIN_STACK_LIMIT, 0x00181000);
+            // dword_9E6CA4 is exactly one live TEB's UniqueThread.
+            assert_eq!(ids.iter().filter(|&&t| t == main).count(), 1);
+            assert_eq!(ids.len(), [41, 38, 38, 38, 38, 52, 53][i]);
+            assert!(!ids.contains(&other));
+            for &tid in ids {
+                total += 1;
+                // a1 == null: true only for the thread stored in dword_9E6CA4.
+                let got = r594_5467e0(true, main, tid, R594ThreadArg::Null, |_| 0);
+                assert_eq!(got, tid == main);
+                if got {
+                    main_true += 1;
+                }
+                // a1 == &dword_9EA9D0: field+16 == 0 in this dump; no TID is 0.
+                assert!(!r594_5467e0(
+                    true,
+                    main,
+                    tid,
+                    R594ThreadArg::Node(node),
+                    |_| R594_THREAD_ARG_9EA9D0_FIELD16[i]
+                ));
+                // a1 == -1 short-circuits to true and never reads field+16.
+                assert!(r594_5467e0(
+                    true,
+                    main,
+                    tid,
+                    R594ThreadArg::SentinelMinusOne,
+                    |_| panic!("must not read")
+                ));
+            }
         }
+        assert_eq!(total, 298);
+        assert_eq!(main_true, 7);
         // Lazy init: flag==0 -> sub_546540 sets main id = current thread id.
         assert!(r594_5467e0(false, 0, 0x49FC, R594ThreadArg::Null, |_| 0));
         // Node matching field+16.

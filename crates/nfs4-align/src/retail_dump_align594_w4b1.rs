@@ -1115,4 +1115,41 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn r644_v1_402210_dump_code_oracle_lap_complete() {
+        // Unicorn executed each dump's own 0x00402210 with a scratch racer
+        // (0x10080000), v9 = racer+0x5b0 (0x10081000) and agent =
+        // racer+0x5b4 (0x10082000); v9+0x5b4 points back to the agent.
+        // 409600/401FD0/401B90/401B30 were recorders.  All 7 dumps gave the
+        // same table (only 853B5C/853B64-driven fields differ per dump).
+        assert_eq!(
+            r594_lap_gate(0x1008_0000, 0x1008_0000, 1),
+            R594LapGate::Complete
+        );
+        assert_eq!(r594_lap_gate(0x1008_0000, 0, 0), R594LapGate::UnlinkAgent);
+        // pairfinal: 853B64=512, 853B5C=0x1DF (853B5C+0x380 = 1455).
+        // scenarios: marker=1, maxlaps=3, laps0=0, tick=0x2F0, speed=12.7,
+        // init agent max=5 -> racer +0x2b4=1, +0x2b8=12, +0x2ac=7,
+        // +0x2bc=240, v9+0x2b0=1, v9+0x2ac=0, v9+0x2bc=0, agent+0x18=12,
+        // agent+0x14=1, agent+0x38=1455, agent+0x28=0, 401FD0/401B90/401B30
+        // each once, event 11 called with (EAX=racer, EDX=11, EBX=v9).
+        assert_eq!(r594_finish_ticks(0x2F0, R594_START_TICK as i32), 240);
+        assert_eq!(r594_finish_ticks(0x2F0, 0), 0x2F0);
+        assert!(r594_lap_marker_hit(0, 1));
+        assert!(!r594_lap_marker_hit(0, 7));
+        assert_eq!(r594_agent_max_speed(5, 12), 12);
+        assert_eq!(r594_agent_max_speed(10, 3), 10);
+        assert_eq!(r594_agent_max_speed(10, -3), 10);
+        // finish (marker=1, maxlaps=1): event 12, v9+0x2ac=4, v9+0x2bc=240.
+        // marker=7 -> racer+0x2ac/+0x2bc stay 0.
+        // speed=-3.5 truncates toward zero (__CHP: frndint with RC=3):
+        // racer+0x2b8 ends at 0xFFFFFFFD (-3) and agent max stays 10.
+        // last_lap_event (maxlaps=2, laps0=1): event 12, v9+0x2b0=2,
+        // v9+0x2ac=4, v9+0x2bc=0 (tick 0x200-512), agent+0x18 stays 5.
+        assert_eq!(r594_finish_ticks(0x200, R594_START_TICK as i32), 0);
+        // gate closed: 401AA0/401B90/401B30 each once, no event, ret=0x777.
+        assert_eq!(R594_START_TICK, 512);
+        assert_eq!(R594_TOTAL_LAPS, 2);
+    }
 }

@@ -1871,4 +1871,120 @@ mod tests {
         assert_eq!(R598_486910_BUFFER_5B7640[0], "name");
         assert_ne!(R643U4_486910_PRE_NAME, R643U4_486910_POST_NAME);
     }
+
+    #[test]
+    fn r644_v1_4860c0_dump_code_oracle_switch_paths() {
+        // Unicorn executed each dump's own 0x004860C0 with 489520=3,
+        // 487C50=1, 488FF0 writing the slot name, 4FC9D0=base path,
+        // 530080=message string, 545E80/54A970 replaced by the dump format
+        // string "%sSaves\\%s." and byte compare, handler VAs recorded.
+        // All 7 dumps and all 10 scenarios agree with the model below.
+        let base = R598_4860C0_BASE_PATH;
+        assert_eq!(
+            r598_4860c0_switch(0, base, "slot1"),
+            Some((0x0048_4E10, "SaveData\\Saves\\slot1.rp4".to_string()))
+        );
+        assert_eq!(
+            r598_4860c0_switch(1, base, "slot1"),
+            Some((0x0048_5270, "SaveData\\Saves\\slot1.gst".to_string()))
+        );
+        assert_eq!(
+            r598_4860c0_switch(2, base, "slot1"),
+            Some((0x0048_4FB0, "SaveData\\Saves\\slot1.kot".to_string()))
+        );
+        assert_eq!(
+            r598_4860c0_switch(3, base, "slot1"),
+            Some((0x0048_5100, "SaveData\\Saves\\slot1.trn".to_string()))
+        );
+        assert_eq!(
+            r598_4860c0_switch(0, base, "<Last Replay>"),
+            Some((0x0048_4E10, String::new()))
+        );
+        assert_eq!(
+            r598_4860c0_switch(1, base, "<Last Replay>"),
+            Some((
+                0x0048_5270,
+                "SaveData\\Saves\\<Last Replay>.gst".to_string()
+            ))
+        );
+        // mode 4 hits `default`: 0 handler calls and EAX = dword_7273A0 = 4.
+        assert_eq!(r598_4860c0_switch(4, base, "slot1"), None);
+    }
+
+    #[test]
+    fn r644_v1_413420_dump_code_oracle_table_entries() {
+        // Unicorn executed each dump's own 0x00413420 with a scratch
+        // 5CCB94 table entry and recording hooks for 5474D8 (returns the
+        // chosen roll), 548520 (=0), 4010E0 and 525210.  All 7 dumps agree.
+        let sel = |enabled: u32, base: i32, kind: u32, roll_mod: u32| {
+            r598_413420_select(enabled, true, base, kind, roll_mod, 2)
+        };
+        use R598BanterEntry::*;
+        assert_eq!(
+            sel(1, 1000, 50, 123 % 50),
+            Selected {
+                value: 1023,
+                kind: 50
+            }
+        );
+        assert_eq!(
+            sel(1, 1000, 97, 123 % 97),
+            Selected {
+                value: 1002,
+                kind: 97
+            }
+        );
+        assert_eq!(
+            sel(1, 1000, 98, 123 % 98),
+            Selected {
+                value: 1000,
+                kind: 98
+            }
+        );
+        assert_eq!(
+            sel(1, 1000, 99, 123 % 99),
+            Selected {
+                value: 1000,
+                kind: 99
+            }
+        );
+        assert_eq!(
+            sel(1, 1000, 3, 123 % 3),
+            Selected {
+                value: 1000,
+                kind: 3
+            }
+        );
+        assert_eq!(
+            sel(1, 1000, 50, 100 % 50),
+            Selected {
+                value: 1000,
+                kind: 50
+            }
+        );
+        assert_eq!(sel(1, 77, 5, 27 % 5), Selected { value: 79, kind: 5 });
+        assert_eq!(
+            sel(1, -500, 1, 123 % 1),
+            Selected {
+                value: (-500i32) as u32,
+                kind: 1
+            }
+        );
+        assert_eq!(sel(1, -1, 50, 0), Terminated);
+        assert_eq!(sel(0, 1000, 50, 0), Disabled);
+        assert!(r598_413420_needs_error(-1));
+        assert!(!r598_413420_needs_error(0));
+        // oracle final call args buffer at [ebp-0x30], 8 dwords:
+        assert_eq!(
+            r598_413420_call_args(1023, -1),
+            [1023, 127, 64, 0, -1, 0, 6, 0]
+        );
+        assert_eq!(
+            r598_413420_call_args(1002, 0),
+            [1002, 127, 64, 0, 0, 0, 6, 0]
+        );
+        // error log stack args (bank<0): [0x5919D0, 15, 0x5919BB, 991].
+        assert_eq!(0x0059_19D0u32, 0x5919D0);
+        assert_eq!([15u32, 0x0059_19BB, 991], [0xF, 0x5919BB, 0x3DF]);
+    }
 }

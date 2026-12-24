@@ -11,16 +11,12 @@
 //!   `sub_421CC0` / `sub_424A70` are modelled with synthetic flag values.
 //! * `dword_72B4D8` and the `72B4xx/72B5xx` floats are zero in 7/7 captures;
 //!   `sub_49CA60` therefore only exercises its tail path in these dumps.
-//! * `sub_588378` reads `[esp+0x34]` (= v20[1]) on its first pass before any
-//!   instruction in the callee writes it (the copy loop only fills
-//!   `[esp+0x38..0x5c]`; `[esp+0x30]` is set to 1.0).  Round 641 correction:
-//!   that slot is the caller `sub_588438`'s local `v36` at caller
-//!   `[esp+0x30]` (callee entry esp = caller esp-4, so callee `[esp+0x34]`
-//!   == caller `[esp+0x30]`).  The caller writes it before the call:
-//!   `0.0` at 0x588449 when a3==0, or `0x4B400000` (12582912.0f) at
-//!   0x588be7 when a3!=0.  It is a caller-provided input (the test's `g`),
-//!   not undefined stack residue.  Still partial: no dump has a live caller
-//!   frame/argument (a1 coefficients / a3) for a 588438 invocation.
+//! * `sub_588378` prologue copies c[0..10] into u[1..11] (the loop at
+//!   0x58838e runs one extra iteration at eax=-1) and sets u[0]=1.0, so u[1]
+//!   is c[0] and no uninitialised stack slot is read (Round 644 correction
+//!   from the dump-code oracle).  x87 keeps wider intermediates and rounds
+//!   to f32 on memory stores; the model uses f64 arithmetic + f32 casts and
+//!   reproduces the oracle bits for the 0.25 and mixed 12-tap inputs.
 
 #![allow(dead_code)]
 
@@ -717,6 +713,37 @@ mod tests {
         assert_eq!(0x109u32 & R624HI_521520_K_MASK, 9);
     }
 
+    /// `sub_588378` model (Round 644 correction): the prologue loop at
+    /// 0x58838e stores `u[11..1] = c[10..0]` (its bottom `test eax,eax; jge`
+    /// runs one more time at eax=-1, writing c[0] to [esp+0x34]); `u[0]=1.0`.
+    /// No uninitialised stack slot is read.  x87 keeps wider intermediates
+    /// and rounds to f32 on every memory store; f64 arithmetic + `as f32`
+    /// casts reproduced the dump-code oracle bits for all tested inputs.
+    fn r644_588378_allpass(c: &[f32; 12]) -> [f32; 12] {
+        let mut u = [0.0f32; 12];
+        u[0] = 1.0;
+        for k in 1..12 {
+            u[k] = c[k - 1];
+        }
+        let mut raw = [0.0f32; 12];
+        let mut out = [0.0f32; 12];
+        for m in 0..12 {
+            let mut t: f64 = -(c[11] as f64) * (u[11] as f64);
+            for j in (0..=10).rev() {
+                t -= (c[j] as f64) * (u[j] as f64);
+                u[j + 1] = ((c[j] as f64) * t + (u[j] as f64)) as f32;
+            }
+            u[0] = t as f32;
+            raw[m] = t as f32;
+            let mut v: f64 = (t as f32) as f64;
+            for j in 0..m {
+                v -= (out[j] as f64) * (raw[m - 1 - j] as f64);
+            }
+            out[m] = v as f32;
+        }
+        out
+    }
+
     #[test]
     fn r624hi_588378_allpass_temp_recursion_uninit_slot() {
         assert_pin(5);
@@ -727,62 +754,90 @@ mod tests {
         assert_eq!(R624HI_588378_LAST_OFF, 44);
         assert_eq!(R624HI_588378_ONE_BITS, 1.0f32.to_bits());
 
-        // Exact instruction order; `g` is the caller 588438 local v36 at
-        // caller [esp+0x30], which aliases callee [esp+0x34] (v20[1]); the
-        // caller writes it 0.0 or 12582912.0f before the call (see module note).
-        let sim = |c: &[f32; 12], g: f32| -> [f32; 12] {
-            let mut u = [0.0f32; 12];
-            u[0] = 1.0;
-            u[1] = g;
-            for k in 2..12 {
-                u[k] = c[k - 1];
-            }
-            let mut raw = [0.0f32; 12];
-            let mut out = [0.0f32; 12];
-            for m in 0..12 {
-                let mut t = -c[11] * u[11];
-                for j in (0..=10).rev() {
-                    t -= c[j] * u[j];
-                    u[j + 1] = c[j] * t + u[j];
-                }
-                u[0] = t;
-                raw[m] = t;
-                let mut v = t;
-                for j in 0..m {
-                    v -= out[j] * raw[m - 1 - j];
-                }
-                out[m] = v;
-            }
-            out
-        };
+        // Round 644 correction: u[1] is c[0], not a caller residue.  The
+        // copy loop's last iteration (eax=-1) reads c[0] into [esp+0x34].
         let close = |a: f32, b: f32| (a - b).abs() < 1e-5;
 
         let mut c = [0.0f32; 12];
-        let zero = sim(&c, 0.0);
+        let zero = r644_588378_allpass(&c);
         assert!(zero.iter().all(|v| v.abs() < 1e-6));
 
         c[0] = 1.0;
-        let o = sim(&c, 0.0);
+        let o = r644_588378_allpass(&c);
         assert!(close(o[0], -1.0));
         assert!(o[1..].iter().all(|v| v.abs() < 1e-6));
 
         c = [0.0f32; 12];
         c[1] = 1.0;
-        let o = sim(&c, 0.0);
+        let o = r644_588378_allpass(&c);
         assert!(close(o[1], -1.0));
         assert!(o[0].abs() < 1e-6 && o[2..].iter().all(|v| v.abs() < 1e-6));
 
         c = [0.0f32; 12];
         c[11] = 1.0;
-        let o = sim(&c, 0.0);
+        let o = r644_588378_allpass(&c);
         assert!(close(o[11], -1.0));
         assert!(o[..11].iter().all(|v| v.abs() < 1e-6));
+    }
 
-        // The residue slot changes the first output: record it as the gap.
+    #[test]
+    fn r644_v1_588378_dump_code_oracle_x87() {
+        // Unicorn executed each dump's own 0x00588378 with scratch a1/a2
+        // and the dump's own x87 instructions (546c28 not involved here).
+        // 7/7 dumps gave these bit-exact outputs.  c=[0.25;12]:
         let c = [0.25f32; 12];
-        let a = sim(&c, 0.0);
-        let b = sim(&c, 1.0);
-        assert!(a.iter().zip(b.iter()).any(|(x, y)| (x - y).abs() > 1e-3));
+        assert_eq!(
+            r644_588378_allpass(&c).map(f32::to_bits),
+            [
+                0xbf70_0000,
+                0xbf9a_8000,
+                0xbfb7_2000,
+                0xbfca_5300,
+                0xbfd1_b308,
+                0xbfcc_655c,
+                0xbfbb_3be4,
+                0xbfa0_8de0,
+                0xbf7f_a000,
+                0xbf3a_0000,
+                0xbef0_0001,
+                0xbe80_0001
+            ]
+        );
+        // c = [0.1,-0.2,0.3,-0.4,0.5,-0.6,0.7,-0.8,0.9,-1.0,1.1,-1.2] (unstable
+        // all-pole recurrence: sensitive to the x87 rounding, 12 exact bits):
+        let c2 = [
+            0.1f32, -0.2, 0.3, -0.4, 0.5, -0.6, 0.7, -0.8, 0.9, -1.0, 1.1, -1.2,
+        ];
+        assert_eq!(
+            r644_588378_allpass(&c2).map(f32::to_bits),
+            [
+                0x40b3_d70a,
+                0xc162_1ff0,
+                0x41ae_58cc,
+                0xc1b5_8528,
+                0x416b_69fc,
+                0xbf2e_3258,
+                0xc15a_26d5,
+                0x41b2_a7c2,
+                0xc1b1_d119,
+                0x416f_4d89,
+                0xc0c7_7ef3,
+                0x3f95_0d2c
+            ]
+        );
+        // c[0]=1 -> out0=-1, rest 0; c[11]=1 -> out[11]=-1, rest +0/-0.
+        let mut c0 = [0.0f32; 12];
+        c0[0] = 1.0;
+        assert_eq!(
+            r644_588378_allpass(&c0).map(f32::to_bits),
+            [0xbf80_0000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        );
+        let mut c11 = [0.0f32; 12];
+        c11[11] = 1.0;
+        assert_eq!(
+            r644_588378_allpass(&c11).map(f32::to_bits),
+            [0x8000_0000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xbf80_0000]
+        );
     }
 
     #[test]

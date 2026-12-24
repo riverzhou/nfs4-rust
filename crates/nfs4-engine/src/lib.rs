@@ -32,6 +32,7 @@ pub mod retail_car_tint;
 pub mod retail_runtime_layers;
 pub mod retail_runtime_slots_data;
 pub mod scene;
+pub mod sector;
 pub mod sky;
 mod sky_cloud_data;
 pub mod standings;

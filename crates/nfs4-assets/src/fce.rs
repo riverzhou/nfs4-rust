@@ -46,6 +46,13 @@ pub struct Fce {
     /// e.g. `:LICENSE_EURO` used by `sub_507900`'s plate anchor lookup.
     pub dummy_names: Vec<String>,
     pub texture_pages: u32,
+    /// FCE header +0x4c: half-width of the model's shadow box (Round 663).
+    /// Together with `shadow_height` (+0x50) and `shadow_half_length` (+0x54)
+    /// these drive the five per-racer slot-11 car shadow quads; verified
+    /// against the tick451 v4 vertex buffer (LDIA 1.0/0.6291/2.235).
+    pub shadow_half_width: f32,
+    pub shadow_height: f32,
+    pub shadow_half_length: f32,
 }
 
 fn u32_at(b: &[u8], o: usize) -> Result<u32, AssetError> {
@@ -78,6 +85,9 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
     let norm_off = u32_at(h, 24)? as usize;
     let tri_off = u32_at(h, 28)? as usize;
     let n_parts = (u32_at(h, 284)? as usize).min(64);
+    let shadow_half_width = f32_at(h, 0x4c)?;
+    let shadow_height = f32_at(h, 0x50)?;
+    let shadow_half_length = f32_at(h, 0x54)?;
     if n_vertices > 1_000_000 || n_triangles > 1_000_000 {
         return Err(AssetError::BadValue("FCE table sizes"));
     }
@@ -189,5 +199,8 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
         dummies,
         dummy_names,
         texture_pages,
+        shadow_half_width,
+        shadow_height,
+        shadow_half_length,
     })
 }

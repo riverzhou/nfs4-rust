@@ -286,8 +286,8 @@ fn shadow_vertex(p: [f32; 3], u: f32, v: f32, lift: f32) -> MarkingVertex {
 /// `racer_nodes` are the opponents' VRoad road nodes (journal: 1068 and 1071
 /// for the first two), `racer_lanes` their lateral offsets (sign selects the
 /// road half).  Only the first two entries get the 3-quad strip — the journal
-/// shows exactly those two; the 2 m-wide shadows of the remaining opponents
-/// are not reconstructed by this function.
+/// shows exactly those two; the remaining opponents' shadows are the car
+/// shadow quads of [`build_shadow_car_quads`].
 pub fn build_shadow_strips(
     vroad: &[VRoad],
     racer_nodes: &[usize],
@@ -298,7 +298,7 @@ pub fn build_shadow_strips(
     if n < 2 {
         return layer;
     }
-    for k in 0..racer_nodes.len().min(7) {
+    for k in 0..racer_nodes.len().min(2) {
         let node = racer_nodes[k] % n;
         let lift = if crate::retail_road::is_hills_pairfinal_vroad(vroad)
             || measured_row_center(vroad, node).is_some()
@@ -308,32 +308,6 @@ pub fn build_shadow_strips(
             SHADOW_Y_LIFT
         };
         let lane = racer_lanes.get(k).copied().unwrap_or(0.0);
-        if k >= 2 {
-            // Round 314: the journal's remaining 5 slot-11 draws are 2 m-wide
-            // single-quad shadows behind the other opponents: rows node-1 -> node,
-            // lateral range lane-1 .. lane+1, UV 0..1 both ways (journal clean
-            // vertices: d4804/d3976/d3042/d2274/d1706, lanes +2.5,-2.5,+2.5,-2.5,+2.75).
-            let near_row = (node + n - 1) % n;
-            let cf = row_center(vroad, node);
-            let cn = row_center(vroad, near_row);
-            let rf = row_right(vroad, node);
-            let rn = row_right(vroad, near_row);
-            let lo = lane - 1.0;
-            let hi = lane + 1.0;
-            let f_lo = [cf[0] + rf[0] * lo, cf[1], cf[2] + rf[2] * lo];
-            let f_hi = [cf[0] + rf[0] * hi, cf[1], cf[2] + rf[2] * hi];
-            let n_lo = [cn[0] + rn[0] * lo, cn[1], cn[2] + rn[2] * lo];
-            let n_hi = [cn[0] + rn[0] * hi, cn[1], cn[2] + rn[2] * hi];
-            let base = layer.vertices.len() as u32;
-            layer.vertices.push(shadow_vertex(f_lo, 0.0, 0.0, lift));
-            layer.vertices.push(shadow_vertex(f_hi, 1.0, 0.0, lift));
-            layer.vertices.push(shadow_vertex(n_hi, 1.0, 1.0, lift));
-            layer.vertices.push(shadow_vertex(n_lo, 0.0, 1.0, lift));
-            layer
-                .indices
-                .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
-            continue;
-        }
         let right = racer_lanes.get(k).copied().unwrap_or(0.0) >= 0.0;
         let (ulo, uhi) = if right {
             (SHADOW_RIGHT_U[0], SHADOW_RIGHT_U[1])
@@ -379,6 +353,67 @@ pub fn build_shadow_strips(
                 .indices
                 .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
         }
+    }
+    layer
+}
+
+/// One racer frame for a slot-11 "single quad" car shadow.
+#[derive(Clone, Copy, Debug)]
+pub struct ShadowCarQuad {
+    /// Racer origin (`racer+8`, the captured `tick451_racers[].pos`).
+    pub centre: [f32; 3],
+    /// Racer basis rows `racer+0x34` / `+0x40` / `+0x4c`.
+    pub right: [f32; 3],
+    pub up: [f32; 3],
+    pub forward: [f32; 3],
+    /// FCE header +0x4c / +0x50 / +0x54.
+    pub half_width: f32,
+    pub height: f32,
+    pub half_length: f32,
+}
+
+/// Round 663: local y of the slot-11 car shadow relative to the racer origin.
+pub const SHADOW_CAR_Y_LIFT: f32 = 0.075;
+
+/// Build the five slot-11 single-quad car shadows (opponents 3..=7, i.e. all
+/// but the two nearest whose half-road strips are [`build_shadow_strips`]).
+///
+/// Round 663 v4 evidence: these are not road-row quads at all.  Back-projecting
+/// the tick451 v4 shadow vertices through the exact camera puts them in the
+/// racer's own local frame as the rectangle
+///   `x = +-FCE+0x4c`, `z = +-FCE+0x54`, `y = -(FCE+0x50) + 0.075`
+/// around the racer origin, with the racer basis rows as axes.  The three FCE
+/// header floats are the per-model shadow box: LDIA 1.0/0.6291/2.235,
+/// P911 0.95/0.65/2.2859, FM50 1.0009/0.635/2.2741.
+/// Vertex order and UVs match the v4 draw: (-w,+L) (0,0), (+w,+L) (1,0),
+/// (+w,-L) (1,1), (-w,-L) (0,1), indices 0,1,2,0,2,3; colour 0x6fffffff.
+pub fn build_shadow_car_quads(cars: &[ShadowCarQuad]) -> MarkingLayer {
+    let mut layer = MarkingLayer::default();
+    for car in cars {
+        let y = -car.height + SHADOW_CAR_Y_LIFT;
+        let w = car.half_width;
+        let l = car.half_length;
+        let corners = [
+            (-w, l, [0.0f32, 0.0f32]),
+            (w, l, [1.0, 0.0]),
+            (w, -l, [1.0, 1.0]),
+            (-w, -l, [0.0, 1.0]),
+        ];
+        let base = layer.vertices.len() as u32;
+        for (x, z, uv) in corners {
+            let mut p = [0.0f32; 3];
+            for k in 0..3 {
+                p[k] = car.centre[k] + x * car.right[k] + y * car.up[k] + z * car.forward[k];
+            }
+            layer.vertices.push(MarkingVertex {
+                position: p,
+                uv,
+                color: SHADOW_COLOR,
+            });
+        }
+        layer
+            .indices
+            .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
     layer
 }
@@ -1306,6 +1341,44 @@ mod tests {
         assert_eq!(s.vertices[3].uv, [SHADOW_RIGHT_U[0], SHADOW_RIGHT_V[0]]);
         assert_eq!(s.vertices[0].color, SHADOW_COLOR);
         assert!((s.vertices[0].position[1] - SHADOW_Y_LIFT).abs() < 1e-5);
+    }
+
+    #[test]
+    fn car_shadow_quads_are_fce_box_rectangles_in_the_racer_basis() {
+        // Round 663: the five far-opponent slot11 draws are per-model
+        // rectangles centred on the racer origin, not road-row quads.
+        let cars = [ShadowCarQuad {
+            centre: [10.0, 2.0, -3.0],
+            right: [1.0, 0.0, 0.0],
+            up: [0.0, 1.0, 0.0],
+            forward: [0.0, 0.0, 1.0],
+            half_width: 1.0,
+            height: 0.62,
+            half_length: 2.24,
+        }];
+        let s = build_shadow_car_quads(&cars);
+        assert_eq!(s.vertices.len(), 4);
+        assert_eq!(&s.indices[..6], &[0, 1, 2, 0, 2, 3]);
+        let y = -0.62 + SHADOW_CAR_Y_LIFT;
+        // (-w,+L),(+w,+L),(+w,-L),(-w,-L) with UV (0,0),(1,0),(1,1),(0,1).
+        let expect = [
+            ([9.0, 2.0 + y, -0.76], [0.0, 0.0]),
+            ([11.0, 2.0 + y, -0.76], [1.0, 0.0]),
+            ([11.0, 2.0 + y, -5.24], [1.0, 1.0]),
+            ([9.0, 2.0 + y, -5.24], [0.0, 1.0]),
+        ];
+        for (v, (p, uv)) in s.vertices.iter().zip(expect) {
+            for k in 0..3 {
+                assert!(
+                    (v.position[k] - p[k]).abs() < 1e-5,
+                    "{:?} vs {:?}",
+                    v.position,
+                    p
+                );
+            }
+            assert_eq!(v.uv, uv);
+            assert_eq!(v.color, SHADOW_COLOR);
+        }
     }
 
     #[test]

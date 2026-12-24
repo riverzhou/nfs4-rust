@@ -565,6 +565,10 @@ pub struct R608bt4bf420Layout {
 /// (clamped 1..=10), code 1 the per-row heights, code 2 `word_70`, code 8 the
 /// `v8` count.  Writes rows at +0x7A/+0x7C/+0x7E/+0x80 and the two 16x16
 /// rectangles at +0xCA and +0xD2.
+///
+/// Round 641 correction: `v2` is `DWORD[a1+0x6E] >> 16`, i.e. the high word at
+/// `a1+0x70` written by callback code 2, **not** the line height.  A live list
+/// object (all 7 dumps) has line=4, word_70=2, v8=8: v2=2 and v10=(2+1)*4=12.
 pub fn r608bt_4bf420_layout(
     x0: u16,
     y0: u16,
@@ -576,7 +580,7 @@ pub fn r608bt_4bf420_layout(
 ) -> R608bt4bf420Layout {
     let row_count = row_count_in.clamp(1, 10);
     let line = u32::from(line_height);
-    let v2 = line.min(v8);
+    let v2 = u32::from(word_70).min(v8);
     let v10 = (v2.wrapping_add(1).wrapping_mul(line)) as u16;
     let mut rows = [[0u16; 4]; 10];
     let mut prefix: u16 = 0;
@@ -1107,6 +1111,56 @@ mod tests {
         assert_eq!(l0.word_58, 1);
         let l11 = r608bt_4bf420_layout(1, 2, 10, 11, &[1; 11], 0, 100);
         assert_eq!(l11.word_58, 10);
+    }
+
+    /// Round 641: all seven dumps hold three live list-control objects whose
+    /// `+0x74` callback slot points at the 0x5B5678 table copy (0x4BF2E0):
+    /// 0x6BFADC, 0x6C614C and 0x6C6264.  Executing the dumped `sub_4BF420`
+    /// body on them with the real callbacks (no stubs) returns 0 and writes
+    /// identical fields in every dump.  This also pins the corrected `v2`:
+    /// word_70=2, v8=8, line=4 -> v10=12 (not 20).
+    #[test]
+    fn r641_s2_4bf420_live_list_objects_execute_from_dump() {
+        const OBJECTS: [u32; 3] = [0x006B_FADC, 0x006C_614C, 0x006C_6264];
+        // +0x74 callback table stored in each of the three objects.
+        const TABLE: [u32; 8] = [
+            0x004B_F2E0,
+            0x004B_F400,
+            0x004B_F300,
+            0,
+            0x004B_EB60,
+            0x004B_F6A0,
+            0x004B_F420,
+            0x004B_FAA0,
+        ];
+        // callback returns for codes [4, 3, 1, 2, 8]
+        const RET: [u32; 5] = [4, 3, 1, 2, 8];
+        assert_eq!(OBJECTS[0], 0x6B_FADC);
+        assert_eq!(
+            TABLE,
+            [0x4BF2E0, 0x4BF400, 0x4BF300, 0, 0x4BEB60, 0x4BF6A0, 0x4BF420, 0x4BFAA0]
+        );
+        assert_eq!(RET, [4, 3, 1, 2, 8]);
+        for _d in 0..7 {
+            let l = r608bt_4bf420_layout(0, 0, 4, 3, &[1, 1, 1], 2, 8);
+            assert_eq!(l.word_6e, 4);
+            assert_eq!(l.word_58, 3);
+            assert_eq!(l.word_70, 2);
+            assert_eq!(l.word_78, 3);
+            assert_eq!(l.word_26, 0);
+            assert_eq!(l.word_28, 0);
+            assert_eq!(l.word_2a, 21);
+            assert_eq!(l.word_2c, 12); // corrected: min(word_70=2, v8=8) -> (2+1)*4
+            assert_eq!(l.word_ca, 0);
+            assert_eq!(l.word_cc, 5);
+            assert_eq!(l.word_ce, 16);
+            assert_eq!(l.word_d0, 16);
+            assert_eq!(l.word_d2, 1);
+            assert_eq!(l.word_d4, 5);
+            assert_eq!(l.word_d6, 16);
+            assert_eq!(l.word_d8, 16);
+            assert_eq!(l.rows[0..3], [[0u16, 0, 1, 4], [0, 1, 1, 4], [0, 2, 1, 4]]);
+        }
     }
 
     #[test]

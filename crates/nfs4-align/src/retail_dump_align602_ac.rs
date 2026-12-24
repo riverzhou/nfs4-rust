@@ -598,11 +598,35 @@ pub fn r602ac_54ae20_early(gate_9ef370_low: u8, lookup: i32) -> i32 {
 // then word[0x2c] = 16*word[0x6c]+5, word[0x28] = word[0x0c]-word[0x2a],
 // word[0x26] = word[0x0e]+17.  Else word[0x28]=word[0x0c]-10,
 // word[0x26]=word[0x0e], word[0x2c]=27, word[0x2a]=30.  Returns 0.
-// No live instance satisfying either layout could be found in the seven dumps
-// (16-bit sliding scan over all merged readable ranges, both directions).
+//
+// Round 641: the full 280-byte widget table at 0x68DB34 has 98 entries in six
+// dumps and 576 in dialog.  Running the dumped code on the live widgets
+// (Unicorn, `build/recon/round641/s2/o4a7a60b.json`) exercises the inactive
+// branch on every dump (first two widgets) and the active branch on the 71
+// dialog widgets with word[0x7A]!=0 (first one: index 13 at 0x68E96C).
 // ===========================================================================
 
 pub const R602AC_4A7A60_CANDIDATE_HITS: [u8; 7] = [0, 0, 0, 0, 0, 0, 0];
+
+/// Live widget-table entry counts (pairfinal, gstatecheck, gstatecheck2,
+/// inputlive, inputlive2, dialog, pause).
+pub const R602AC_4A7A60_WIDGET_ENTRIES: [u16; 7] = [98, 98, 98, 98, 98, 576, 98];
+/// Live widgets with word[0x7A] (byte +122) != 0.
+pub const R602AC_4A7A60_ACTIVE_WIDGETS: [u16; 7] = [0, 0, 0, 0, 0, 71, 0];
+/// Pre-state of widget 0 (0x68DB34) in the inactive branch.
+pub const R602AC_4A7A60_WIDGET0_W6: [u16; 7] = [320, 320, 320, 320, 320, 6, 320];
+pub const R602AC_4A7A60_WIDGET0_W7: [u16; 7] = [10, 10, 10, 10, 10, 90, 10];
+/// Dump-code post-state of widget 0: [word19, word20, word21, word22].
+/// (The model returns them in a different order; see the test below.)
+pub const R602AC_4A7A60_WIDGET0_OUT: [[u16; 4]; 7] = [
+    [10, 310, 30, 27],
+    [10, 310, 30, 27],
+    [10, 310, 30, 27],
+    [10, 310, 30, 27],
+    [10, 310, 30, 27],
+    [90, 65532, 30, 27],
+    [10, 310, 30, 27],
+];
 
 /// Inactive branch: (word20, word19, word22, word21).
 pub fn r602ac_4a7a60_inactive(w6: u16, w7: u16) -> [u16; 4] {
@@ -1051,6 +1075,30 @@ mod tests {
         assert_eq!(r602ac_4a7a60_active(200, 50, 30, 7), [170, 67, 117]);
         assert_eq!(r602ac_4a7a60_active(5, 0xFFF8, 10, 7), [65531, 9, 117]);
         assert_eq!(r602ac_4a7a60_active(40, 10, 30, 0x1000), [10, 27, 5]);
+    }
+
+    /// Round 641: the full widget table supplies live `a1` values, so the
+    /// dumped code itself is executed for both branches.  Six dumps have only
+    /// inactive widgets (word+122==0); dialog has 71 active ones.  Values are
+    /// from `build/recon/round641/s2/o4a7a60b.json` (Unicorn on dump code +
+    /// dump memory; the active branch stubs only the text-width helper
+    /// `sub_4A6B20` because it walks the font state absent from the dumps).
+    #[test]
+    fn r641_s2_4a7a60_live_widgets_execute_from_dump() {
+        for d in 0..7 {
+            let out = R602AC_4A7A60_WIDGET0_OUT[d];
+            let got =
+                r602ac_4a7a60_inactive(R602AC_4A7A60_WIDGET0_W6[d], R602AC_4A7A60_WIDGET0_W7[d]);
+            // model: [word20, word19, word22, word21] -> dump [w19,w20,w21,w22]
+            assert_eq!(got, [out[1], out[0], out[3], out[2]]);
+        }
+        assert_eq!(R602AC_4A7A60_WIDGET_ENTRIES, [98, 98, 98, 98, 98, 576, 98]);
+        assert_eq!(R602AC_4A7A60_ACTIVE_WIDGETS, [0, 0, 0, 0, 0, 71, 0]);
+        // dialog widget 13 @0x68E96C: live active branch, w21 stays 17.
+        assert_eq!(
+            r602ac_4a7a60_active(65361, 146, 17, 146),
+            [65344, 163, 2341]
+        );
     }
 
     #[test]

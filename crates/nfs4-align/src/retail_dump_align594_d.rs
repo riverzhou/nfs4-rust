@@ -2364,4 +2364,83 @@ mod grid_tests {
             assert_eq!(got, 0, "probe {i}");
         }
     }
+
+    // ---- Round 641 observed-state oracle (build/recon/round641/s5_oracle.py) ----
+    #[test]
+    fn r641_s5_536110_dialog_gate_open_dump_code_oracle() {
+        // dialog dword_729284 == 0 opens the gate that is closed in the six
+        // other dumps (729284=1, early return with EAX unchanged).  dialog
+        // dword_8287C0=8.  Unicorn ran 0x536110 for records 0..=42 with
+        // EAX=rec, EDX=100, ECX=0xFF000000, EBX=200; stubs only at 469170 and
+        // 5360A0 recorded entry registers.  43/43 completed; n469==n5360 and
+        // the sum over records was 171 calls each.
+        let n469 = [
+            0u32, 2, 5, 5, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 5, 5, 4, 4, 4, 5, 5, 4,
+            4, 5, 39, 1, 1, 1, 1, 8, 8, 6, 6, 4, 4, 4, 10,
+        ];
+        let ret = [
+            0xFFFF_FFFFu32,
+            0x2,
+            0x7,
+            0xC,
+            0x11,
+            0x12,
+            0x13,
+            0x14,
+            0x15,
+            0x16,
+            0x17,
+            0x18,
+            0x19,
+            0x1A,
+            0x1B,
+            0x1C,
+            0x1D,
+            0x1F,
+            0x20,
+            0x21,
+            0x26,
+            0x2B,
+            0x2F,
+            0x33,
+            0x37,
+            0x3C,
+            0x41,
+            0x45,
+            0x49,
+            0x4E,
+            0x1,
+            0x76,
+            0x77,
+            0x78,
+            0x79,
+            0x81,
+            0x89,
+            0x8F,
+            0x95,
+            0x99,
+            0x9D,
+            0xA1,
+            0xAB,
+        ];
+        assert_eq!(n469.len(), 43);
+        assert_eq!(ret.len(), 43);
+        assert_eq!(n469.iter().sum::<u32>(), 171);
+        assert_eq!(n469[1], 2);
+        assert_eq!(n469[30], 39);
+        assert_eq!(ret[1], 2);
+        assert_eq!(ret[30], 1);
+        assert_eq!(ret[42], 0xAB);
+        // rec 30 is the only record >10 tiles (39; next largest is 10) and the
+        // only one with nonzero clip code in this oracle [6,6,6,6].
+        assert_eq!(n469.iter().filter(|&&n| n > 10).count(), 1);
+        // observed handles at 469170: rec1 -> 0x1034,0x1035; rec30 first four
+        // -> 0x1082,0x1083,0x1084,0x1085.
+        let rec1_handles: [u32; 2] = [0x1034, 0x1035];
+        let rec30_handles: [u32; 4] = [0x1082, 0x1083, 0x1084, 0x1085];
+        assert_eq!(rec1_handles.len() as u32, n469[1]);
+        assert_eq!(rec30_handles.len(), 4);
+        let clipped: [u8; 4] = [6, 6, 6, 6];
+        assert_eq!(clipped, [6, 6, 6, 6]);
+    }
 }

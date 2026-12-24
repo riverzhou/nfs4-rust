@@ -131,6 +131,31 @@ pub fn retail_view_affine_enabled() -> bool {
     })
 }
 
+/// Default-on rollback switch for the Round 661 `sub_453F10` projection scale:
+/// `NFS4_RETAIL_PROJ_F64=0` (or `false`) restores the f32 `vulkan::perspective`
+/// h/v (one ULP high at HILLS, which leaks into clipped rhw/z through `t`).
+pub fn retail_projection_f64_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| match std::env::var("NFS4_RETAIL_PROJ_F64") {
+        Ok(v) => !(v == "0" || v.eq_ignore_ascii_case("false")),
+        Err(_) => true,
+    })
+}
+
+/// Round 661 rollback for the alternate clipper arithmetic: `sub_456C00`
+/// (called from `sub_454CD0`) computes `a - (a-b)*t` inline in x87 with no
+/// f32 store of `a-b`.  Default on; `NFS4_RETAIL_CLIP_DIFF_F32=1` restores
+/// the `sub_4584F0` f32-diff-store form for an A/B run.
+pub fn retail_clip_nodiff_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        !matches!(
+            std::env::var("NFS4_RETAIL_CLIP_DIFF_F32").as_deref(),
+            Ok("1") | Ok("true")
+        )
+    })
+}
+
 /// Retail `sub_454100` world→camera affine, built once per frame from the
 /// camera basis and the view-context cache (`sub_43C1C0`).
 ///
@@ -197,13 +222,33 @@ impl RetailView {
     ///
     /// `camera.retail_basis()` is the screen-right basis (the main view
     /// negates clip x, see `lib.rs`), so this is the flipped main-view basis.
-    /// h/v come from the same projection the legacy Mat4 path used, which keeps
-    /// the existing focal constants and principal point.
+    /// h/v follow `sub_453F10`: `h = f32(f32(height / tan(a5 * flt_5938D1)) *
+    /// flt_5938CD)` with `a5` the half fov, `flt_5938D1 = 0x3c8efa2e`
+    /// (degrees→radians) and `flt_5938CD = 0.5`.  The CRT `tan` and the
+    /// division are double (x87) operations; `camera.fov_y` is already the
+    /// f32 radian value, so `f64::from(fov_y) * 0.5` is the half-angle and the
+    /// tan must NOT be taken in f32.
+    ///
+    /// Round 661: the old `vulkan::perspective` f32 path (f32 `tan` of
+    /// `fov_y * 0.5`) rounds h/v one ULP high at HILLS: 960x540 gives
+    /// `0x43b4da6f` where the runtime dump (`0x44b4da6e` at 4K, mirrored by the
+    /// tick451 v4 NDC x) has `0x43b4da6e`. That 1-ULP scale difference moves
+    /// the pre-clip screen x/y by 1–2 ULP, which is what the 84 clipped
+    /// `rhw`/`z` misses were inheriting through the clip parameter `t`.
+    /// `NFS4_RETAIL_PROJ_F64=0` restores the old f32 path.
     pub fn from_camera(camera: &crate::camera::Camera, width: f32, height: f32) -> Self {
-        let aspect = width / height.max(1.0);
-        let proj = camera.projection(aspect);
-        let h = proj.x_axis.x * width * 0.5;
-        let v = proj.y_axis.y * height * 0.5;
+        let (h, v) = if retail_projection_f64_enabled() {
+            let half = f64::from(camera.fov_y) * 0.5;
+            let h = ((f64::from(height) / half.tan()) * 0.5) as f32;
+            (h, -h)
+        } else {
+            let aspect = width / height.max(1.0);
+            let proj = camera.projection(aspect);
+            (
+                proj.x_axis.x * width * 0.5,
+                proj.y_axis.y * height * 0.5,
+            )
+        };
         let [right, up, forward] = camera.retail_basis();
         // Retail center.y = 17h/36 (pairfinal 1020 at 2160); the x-flip path's
         // `with_retail_principal_point` produces the same shift in NDC.
@@ -647,6 +692,14 @@ mod tests {
             Vec3::from_array(FWD),
         );
         let view = RetailView::from_camera(&camera, 960.0, 540.0);
+        // Round 661: sub_453F10's double-tan h/v. The f32 `vulkan::perspective`
+        // path gives 0x43b4da6f / 0xc3b4da6f (one ULP high) and shifts the
+        // pre-clip screen x/y that the clip parameter t consumes.
+        assert_eq!(view.h.to_bits(), 0x43b4_da6e, "retail h 960x540");
+        assert_eq!(view.v.to_bits(), 0xc3b4_da6e, "retail v 960x540");
+        let view4k = RetailView::from_camera(&camera, 3840.0, 2160.0);
+        assert_eq!(view4k.h.to_bits(), 0x44b4_da6e, "pairfinal dump h");
+        assert_eq!(view4k.v.to_bits(), 0xc4b4_da6e, "pairfinal dump v");
         // sub_43C1C0 view-cache translation bits for this camera state.
         assert_eq!(
             view.translation.map(f32::to_bits),

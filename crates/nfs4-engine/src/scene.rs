@@ -520,13 +520,38 @@ fn retail_screen_input(r: &Rvx, width: f32, height: f32) -> RetailScreenVertex {
     }
 }
 
-/// One interpolated word of sub_4584F0: the difference is rounded to f32 and
-/// the product/subtraction stay in x87 (the MSVC CRT leaves x87 at 53-bit
-/// precision), so evaluate in f64 and round once when storing back to f32.
+/// One interpolated word of `sub_456C00` (`sub_454CD0`): the expression
+/// `a - (a - b) * t` is evaluated inline in x87; the difference is NOT stored
+/// as f32 first (unlike `sub_4584F0`, whose disassembly has an explicit
+/// `fstp`/`fld` f32 diff at 0x458b93..0x458b97).  
+///
+/// Round 661: after the `sub_453F10` h/v fix the only clipped rhw/z misses
+/// left were 9 rhw + 5 z from SHDD batch 491 tri 4 and ZR01 batch 836 tris
+/// 4..7; all nine match v4 exactly with this inline-diff arithmetic and none
+/// of the other clipped vertices regress (gate: rhw 19639 -> 19648,
+/// z 19648 -> 19653, P328 unchanged).  Which batches the caller sends to
+/// `sub_456C00` (its `v11 & 0x20` node flag) is still unmapped in the engine,
+/// so the inline form is applied to every screen clip for now.
 #[inline]
-fn retail_screen_lerp(a: f32, b: f32, t: f32) -> f32 {
+fn retail_screen_lerp_nodiff_f32(a: f32, b: f32, t: f32) -> f32 {
+    (a as f64 - (a as f64 - b as f64) * t as f64) as f32
+}
+
+/// `sub_4584F0` form: the difference is rounded to f32 first, then the
+/// product/subtraction stay in x87 (emulated in f64) and round once on store.
+#[inline]
+fn retail_screen_lerp_diff_f32(a: f32, b: f32, t: f32) -> f32 {
     let d = (a as f64 - b as f64) as f32;
     (a as f64 - d as f64 * t as f64) as f32
+}
+
+#[inline]
+fn retail_screen_lerp(a: f32, b: f32, t: f32) -> f32 {
+    if crate::projection::retail_clip_nodiff_enabled() {
+        retail_screen_lerp_nodiff_f32(a, b, t)
+    } else {
+        retail_screen_lerp_diff_f32(a, b, t)
+    }
 }
 
 /// Per-byte colour interpolation of sub_4584F0: `fild` the byte difference,
@@ -1592,6 +1617,25 @@ mod cpu_clip_tests {
         assert!((out[2].x - a.x).abs() < 1e-3 && (out[2].y - a.y).abs() < 1e-3);
         assert!((out[3].x - b.x).abs() < 1e-3 && (out[3].y - b.y).abs() < 1e-3);
         assert!((out[4].x - x_upper).abs() < 0.05 && (out[4].y - h * 0.75).abs() < 0.05);
+    }
+
+    /// Round 661: the leftover SHDD batch 491 tri 4 / ZR01 batch 836 edge
+    /// (B and C rhw, t from y) only matches the v4 clipped rhw 0x3f200282
+    /// with the inline `sub_456C00` diff; the `sub_4584F0` f32-diff store
+    /// form is one ULP higher (0x3f200283).
+    #[test]
+    fn retail_screen_lerp_456c00_inline_diff_matches_clipped_rhw_bits() {
+        let a = f32::from_bits(0x3e33_49fe);
+        let b = f32::from_bits(0x3f6a_f695);
+        let t = f32::from_bits(0x3f1b_15c3);
+        assert_eq!(
+            retail_screen_lerp_nodiff_f32(a, b, t).to_bits(),
+            0x3f20_0282
+        );
+        assert_eq!(
+            retail_screen_lerp_diff_f32(a, b, t).to_bits(),
+            0x3f20_0283
+        );
     }
 
     /// sub_4584F0 works directly on the screen-space vertex words: the clip

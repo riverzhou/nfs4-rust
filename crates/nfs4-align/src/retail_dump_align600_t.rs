@@ -2728,4 +2728,48 @@ mod tests {
         let (r, rc) = r600t_54b19c(true, 0x41, &R600T_9EF3B8_IDS[5], &R600T_9EF3B8_STATE[5], 1);
         assert_eq!((r, rc), (0, 1));
     }
+
+    /// Round 643 group 0 — `sub_404360` dump-code observed-state oracle.
+    ///
+    /// Unicorn executed the dump's own `0x00404360` bytes on each dump's own
+    /// memory with a scratch racer whose `+0x774` points at a 20-byte node
+    /// (`+2` start, `+4` length) and `+0xF8` progress. `sub_41D960` was not
+    /// stubbed; it ran from the same dump. The 7 dumps' `dword_65A9D0` is
+    /// 1087 in six of them and 0 in the dialog snapshot; all 15 probe states
+    /// return exactly what `r600t_404360` returns for that dump's wrap.
+    #[test]
+    fn r643_u0_404360_dump_code_oracle_range_states() {
+        fn node(start: i16, len: i16) -> [u8; 20] {
+            let mut n = [0u8; 20];
+            n[2..4].copy_from_slice(&start.to_le_bytes());
+            n[4..6].copy_from_slice(&len.to_le_bytes());
+            n
+        }
+        let n1060 = node(1060, 20);
+        let n1080 = node(1080, 20);
+        let n7 = node(1080, 7);
+        let nm = node(10, -20);
+        for d in 0..7 {
+            let wrap = R600T_WRAP_65A9D0[d] as i32;
+            for p in 1060..1068 {
+                assert_eq!(r600t_404360(p, Some(&n1060), wrap), Some(true));
+            }
+            assert_eq!(r600t_404360(1086, Some(&n1080), wrap), Some(true));
+            assert_eq!(r600t_404360(14, Some(&n1080), wrap), Some(false));
+            assert_eq!(r600t_404360(1070, Some(&nm), wrap), Some(true));
+            if wrap == 1087 {
+                assert_eq!(r600t_404360(13, Some(&n1080), wrap), Some(true));
+                assert_eq!(r600t_404360(0, Some(&n7), wrap), Some(true));
+                assert_eq!(r600t_404360(1, Some(&n7), wrap), Some(false));
+                assert_eq!(r600t_404360(1077, Some(&nm), wrap), Some(true));
+                assert_eq!(r600t_404360(1078, Some(&nm), wrap), Some(false));
+            } else {
+                // dialog dump: wrap=0 -> end=start+len (start 1080, len 20/7)
+                assert_eq!(r600t_404360(13, Some(&n1080), wrap), Some(false));
+                assert_eq!(r600t_404360(0, Some(&n7), wrap), Some(false));
+                assert_eq!(r600t_404360(1, Some(&n7), wrap), Some(false));
+                assert_eq!(r600t_404360(1078, Some(&nm), wrap), Some(true));
+            }
+        }
+    }
 }

@@ -1245,4 +1245,59 @@ mod tests {
         assert_eq!(r599m_46dda0_buttons(&mut cur, &mut prev), 0);
         assert_eq!(prev[3], 0);
     }
+
+    /// Round 643 group 0 — `sub_4395F0` dump-code observed-state oracle.
+    ///
+    /// Unicorn ran the dump's own `0x004395F0` bytes and the real
+    /// `sub_547030` x87 helper (not stubbed) against each dump's own memory.
+    /// Branch A: a scratch `a1` with `+64==0` and `*(i32*)a1=1065` reads the
+    /// pairfinal 84-byte record through `dword_64F1A4`; the returned 9-float
+    /// and 3-dword outputs match the table-model bits below (all six dumps
+    /// with a non-NULL table agree). Branch B: `+64=1`, `+76=0`, six floats
+    /// `(0.5,-0.25,0.125,0.75,0.375,-0.625)` at `+36`, and `+20 ->` the three
+    /// dwords below; the real cross helper yields exactly the model's bits.
+    #[test]
+    fn r643_u0_4395f0_dump_code_oracle_branches() {
+        let v = r599m_hex_bytes(R599M_4395F0_REC1065_HEX);
+        let mut rec = [0u8; 84];
+        rec.copy_from_slice(&v);
+        let (out9, out3) = r599m_4395f0_branch_a(&rec);
+        assert_eq!(
+            out9,
+            [
+                0xbf14_0000,
+                0x0,
+                0xbf4c_0000,
+                0x3dc0_0000,
+                0x3f7a_0000,
+                0xbd90_0000,
+                0x3f4c_0000,
+                0xbe00_0000,
+                0xbf12_0000
+            ]
+        );
+        assert_eq!(out3, [0xc2a4_cca0, 0x40f5_a820, 0x427c_204c]);
+
+        let fields = R599m4395f0Fields {
+            row0: [0.5, -0.25, 0.125],
+            row2: [0.75, 0.375, -0.625],
+            at14: [0x1122_3344, 0x5566_7788, 0x99aa_bbcc],
+        };
+        let (b9, b3) = r599m_4395f0_branch_b(&fields);
+        assert_eq!(
+            b9.map(f32::to_bits),
+            [
+                0x3de0_0000,
+                0x3ed0_0000,
+                0x3ec0_0000,
+                0x3f00_0000,
+                0xbe80_0000,
+                0x3e00_0000,
+                0x3f40_0000,
+                0x3ec0_0000,
+                0xbf20_0000
+            ]
+        );
+        assert_eq!(b3, fields.at14);
+    }
 }

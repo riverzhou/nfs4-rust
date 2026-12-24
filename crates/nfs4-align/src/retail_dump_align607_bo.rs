@@ -16,7 +16,7 @@
 //! | 0x40E610 | `sub_40E610` | partial | all float constants @5CCA4C..5CCA74, 591660..591680, 7C4CF0=0, 48/48 racer byte +0x5A9 bit1=0/+0x1F8>>8=0, +0x834=0; oracle on inputlive/2 racer7 reproduces 0x5CCB44 bit-exact, 0x5CCB3C not; Round647: snapshot 0x2E0 is the 40E0A0-rotation fixed point of var20, 81C>1 predicate fixed in retail_align_upgrade54.rs, pre-call 0x43C not snapshotted |
 //! | 0x4B8160 | `sub_4B8160` | verified (Round648) | 9/8-entry jump tables 0x4B811C/0x4B8140; 7/7 0x7C4D04=2; no live object (+0x10C callback) exists in the dumps. Round648 880-case dump-code oracle sweep (wait 0..10 x pending 0..9 x cb/st/pd) is identical on 7/7 dumps and matches r607bo_4b8160_step + call trace |
 //! | 0x4927B0 | `sub_4927B0` | verified | 7/7 0x729398=5, 0x729288=0, 0x8ADA84=1, 0x68DB30=9; 0x72939C=0x68C870 in 6 dumps, 0x68C8D0 in dialog; Round 640: the dialog thread 26844 stack holds a live frame (ret 0x4C2BDF at 0x19FCD0, EBP 0x19FCBC, locals a1="setup", v29=1, v30=0, i=20, v35=0, v36=0x68DC4C, v37=100, v38=1, v40=-1) |
-//! | 0x464C40 | `sub_464C40` | partial | 7/7 1225 B body pinned; Round651: the Round646 4651A0 row-table "stay" is the nfs4.exe .data initial image (word_5B26DC[1]=0x02BA), so it does not prove the call; no Tiers/TierDef/CircDef record residue in any of the 304 TEB stacks |
+//! | 0x464C40 | `sub_464C40` | partial | 7/7 1225 B body pinned; Round651: the 4651A0 row-table "stay" is the .data initial image and no record residue is in any TEB stack; Round652: full-body dump-code oracle with scratch v12 = the dump's Tiers record (4096 B FILE prefix + zero tail) runs 7/7 ret=1, 21 events (14 fseek/fread) + 25 helper calls with identical traces (dialog differs only in an unread EDX of 453090): v17=CircDef rec1 mode0/rows3/cols5, v26=0, v33=5, v19=90x6, v14=v15=0 -> main loop skipped; still partial because the real selector-3 read at index 1 short-reads and v12 is the unknown stale stack |
 //!
 //! No reference image, perceptual metric or parameter search is involved.
 
@@ -783,6 +783,106 @@ pub fn r607bo_4651a0_row_after(row: &mut [u16; 8], flags: &mut [u16; 8], v9: u16
     }
 }
 
+// ===========================================================================
+// sub_464C40 Round652 c0: full-body dump-code oracle with a scratch v12
+// Tiers record (row stays partial)
+// ===========================================================================
+//
+// Round650 ran the 1225 B body with only the CRT fseek/fread layer replaced;
+// its zeroed stack made v12 = 0, so both 451120 key probes fell through the
+// whole TierDef/CircDef tables (126 events, 24 helper calls).  Round652
+// repeats that oracle on all seven dumps with the one missing stack input
+// filled in: v12 = the 8880 B Tiers record the dump's own FILE buffer holds.
+//
+// The record truly present in memory is only the first 4096 B (the stdio
+// FILE buffer, 7/7 sha256 bd1b0e3a...; Round648).  Reading 8880 B straight
+// from the FILE._ptr address 0x1C6A70 picks up 423..463 nonzero bytes of
+// neighbouring heap in every dump, so the oracle reconstructs the record as
+// 4096 dump bytes + 4784 zero bytes -- which equals the on-disk Tiers.CDB
+// (only dwords 0..2 are nonzero: [7, 1, 8880]).
+//
+// With that v12 the whole body runs deterministically on 7/7 dumps:
+//   ret = 1; 21 events (14 fseek/fread); 25 helper calls; 30 segment skips.
+//   v13[0] = v12[1] = 1 -> 451120(selector 5) finds TierDef record 1 at
+//   index 1 (108 B); its dword13 = 1 -> 451150(selector 6) finds CircDef
+//   record 1 (336 B): dword1 = 0 (mode 0), dword3 = 3 (rows), dword4 = 5
+//   (columns-1), dword5 = 2, dword6 = 2.  476460 returns v26 = 0.
+//   452DA0 then accumulates 3 rows x score(0)=30 = 90 into each of the six
+//   columns: v19 = [(90,0),(90,1),...,(90,5),0,0,0,0], v33 = 5 (columns-1).
+//   v14 = v12[0x1B50] = 0 and v15 = v12[0x1B5C] = 0, so the main
+//   `for (i = 0; v15 + v14 > i; ++i)` loop runs zero times: no 489410 /
+//   489200 / 473580 / 489280 / 489850 call occurs.
+//   Then 489910 x5 (489580 x6, one of them the final call), 488F30 x1,
+//   and 453090 x4 all with v17 = the CircDef record 1 (mode 0).
+//   The 0x6C11B4 list widget words +0x84/+0xD4/+0x100/+0x140 and
+//   0x682368[3] are unchanged (same as the dumps).
+//
+// This is NOT closure: the real selector-3 lookup starts at index 1 and the
+// Tiers table has only one 8880 B record, so the real fread short-reads and
+// leaves v12 as whatever stale stack was there.  The dump's Tiers record is a
+// scratch scenario, not the observed call-instant v12; and with v14=v15=0 it
+// only exercises the empty-row path.  Row stays partial.
+pub const R652_464C40_ORACLE_DUMPS: usize = 7;
+pub const R652_464C40_ORACLE_EVENTS: usize = 21;
+pub const R652_464C40_ORACLE_FSEEK_FREAD: usize = 14;
+pub const R652_464C40_ORACLE_CALLS: usize = 25;
+pub const R652_464C40_EVENTS_SHA256: &str =
+    "8edab251ba49fdc8de9a2504faff38d2fc8f4752387664b90f423e378fe1c049";
+pub const R652_464C40_CALLS_SHA256: &str =
+    "1e9404f150c22d6431766725eead3b5890a63da8d7eb6cd409c4e47a973f0da0";
+/// dialog only: the two `453090` calls carry a stale EDX (0x686B7C8 /
+/// 0x686B888) instead of 0; 453090 returns `[eax+4]` and never reads EDX, so
+/// the mask below zeroes EDX for 453090 before cross-dump comparison.
+pub const R652_464C40_CALLS_SHA256_DIALOG: &str =
+    "da95f1314cf4ae3a13891e5d606775ed43aba98b1c17dbf47f1c75263086f93f";
+/// `bd1b0e3a...` = sha256 of the 4096 B stdio FILE-buffer prefix of the Tiers
+/// record in every dump (Round648); the remaining 4784 B are zero on disk.
+pub const R652_464C40_FILE_BUFFER_SHA256: &str =
+    "bd1b0e3ac66f6f0197bec83def0004c1640de1d6f850e05799c3926f53bbc76a";
+pub const R652_464C40_FILE_BUFFER_LEN: usize = 4096;
+pub const R652_464C40_RECORD_LEN: usize = 8880;
+pub const R652_464C40_RECORD_HEADER: [u32; 3] = [7, 1, 8880];
+/// `v18` = TierDef record 1 (dword0 = 1 == v12[1], dword13 = 1).
+pub const R652_464C40_TIERDEF_REC1: [u32; 27] = [
+    1, 1869772101, 1851876720, 1970230304, 114, 0, 0, 0, 0, 0, 0, 1, 2, 1, 2, 0, 0, 0, 0, 2, 0, 0,
+    2, 0, 0, 2, 0,
+];
+/// `v17` = CircDef record 1: mode = dword1 = 0, rows = dword3 = 3,
+/// columns-1 = dword4 = 5, dwords 5,6 = 2,2 (the rest are floats).
+pub const R652_464C40_CIRCDEF_REC1: [u32; 20] = [
+    1, 0, 0, 3, 5, 2, 2, 0, 1167867904, 1163575296, 1159479296, 1153138688, 1150681088, 1120403456,
+    0, 0, 0, 0, 0, 0,
+];
+/// 452DA0's column accumulators: six columns x (3 rows * score(0)=30) = 90.
+pub const R652_464C40_V19_ACC: [u32; 16] = [90, 0, 90, 1, 90, 2, 90, 3, 90, 4, 90, 5, 0, 0, 0, 0];
+pub const R652_464C40_V33: i32 = 5;
+pub const R652_464C40_V26: i32 = 0;
+pub const R652_464C40_V14: i32 = 0;
+pub const R652_464C40_V15: i32 = 0;
+/// Helper call counts of the injected-record oracle, sorted by address.
+pub const R652_464C40_HELPER_COUNTS: [(u32, u32); 10] = [
+    (0x488fb0, 1),
+    (0x464bb0, 1),
+    (0x451120, 3),
+    (0x451150, 2),
+    (0x453090, 4),
+    (0x489740, 1),
+    (0x452da0, 1),
+    (0x489910, 5),
+    (0x489580, 6),
+    (0x488f30, 1),
+];
+/// The 25 helper call addresses in order (args are hashed in the oracle JSON).
+pub const R652_464C40_CALL_ADDRS: [u32; 25] = [
+    0x488fb0, 0x464bb0, 0x451120, 0x451120, 0x451150, 0x453090, 0x489740, 0x452da0, 0x451120,
+    0x451150, 0x453090, 0x489910, 0x489580, 0x489910, 0x489580, 0x489910, 0x489580, 0x453090,
+    0x489910, 0x489580, 0x489910, 0x489580, 0x453090, 0x488f30, 0x489580,
+];
+/// 488FB0 clears the 0x6C11B4 list and the body is skipped; the only
+/// loop-shaped helpers (489410/489200/473580/489280/489850/489310) never run.
+pub const R652_464C40_LOOP_HELPERS: [u32; 6] =
+    [0x489410, 0x489200, 0x473580, 0x489280, 0x489850, 0x489310];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1487,5 +1587,194 @@ mod tests {
         r607bo_4651a0_row_after(&mut row, &mut flags, 5, 3);
         assert_eq!(&row[1..6], &[698, 699, 700, 701, 0]);
         assert_eq!(&flags[1..6], &[1, 1, 1, 0, 0]);
+    }
+    // ---------------------------------------------------------------------
+    // Round652 c0: full-body dump-code oracle on all seven dumps with the
+    // missing 8880 B v12 filled from the dump's own Tiers record
+    // (scratch scenario -> the row stays partial).
+    // ---------------------------------------------------------------------
+    fn r652_u32s<const N: usize>(v: &serde_json::Value) -> [u32; N] {
+        let a = v.as_array().expect("u32 array");
+        assert_eq!(a.len(), N);
+        let mut out = [0u32; N];
+        for (i, x) in a.iter().enumerate() {
+            out[i] = x.as_u64().expect("u32") as u32;
+        }
+        out
+    }
+
+    #[test]
+    fn r652_464c40_full_body_dump_code_oracle_with_scratch_tiers_record() {
+        let probe: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round652_c0_464c40_oracle.json"
+        ))
+        .expect("round652 oracle json");
+        let dumps = probe["dumps"].as_array().unwrap();
+        assert_eq!(dumps.len(), R652_464C40_ORACLE_DUMPS);
+        assert_eq!(R652_464C40_FILE_BUFFER_LEN + 4784, R652_464C40_RECORD_LEN);
+        assert_eq!(R652_464C40_RECORD_HEADER, [7, 1, 8880]);
+        // The 4096 B FILE buffer equals the on-disk CDB prefix; the rest of
+        // the file is zero, so 4096 dump bytes + zero tail is the record.
+        assert_eq!(R652_464C40_FILE_BUFFER_SHA256.len(), 64);
+        assert_eq!(R652_464C40_FILE_BUFFER_LEN, 4096);
+        assert_eq!(R652_464C40_RECORD_LEN, 8880);
+
+        let mut all_events: Option<Vec<serde_json::Value>> = None;
+        let mut all_calls: Option<Vec<serde_json::Value>> = None;
+        for (di, dn) in dumps.iter().enumerate() {
+            let name = dn.as_str().unwrap();
+            let r = &probe["rows"][name];
+            assert_eq!(r["ret_eax"].as_i64().unwrap(), 1, "{name}: ret");
+            assert!(r["error"].is_null(), "{name}: no oracle error");
+            assert_eq!(
+                r["event_count"].as_u64().unwrap() as usize,
+                R652_464C40_ORACLE_EVENTS,
+                "{name}: event count"
+            );
+            assert_eq!(
+                r["events_fseek_fread"].as_u64().unwrap() as usize,
+                R652_464C40_ORACLE_FSEEK_FREAD,
+                "{name}: fseek/fread events"
+            );
+            assert_eq!(
+                r["events_sha256"].as_str().unwrap(),
+                R652_464C40_EVENTS_SHA256,
+                "{name}: event trace sha256"
+            );
+            assert_eq!(
+                r["call_count"].as_u64().unwrap() as usize,
+                R652_464C40_ORACLE_CALLS,
+                "{name}: helper call count"
+            );
+            let csha = r["calls_sha256"].as_str().unwrap();
+            let expect_csha = if name == "dialog" {
+                R652_464C40_CALLS_SHA256_DIALOG
+            } else {
+                R652_464C40_CALLS_SHA256
+            };
+            assert_eq!(csha, expect_csha, "{name}: call/arg trace sha256");
+            assert_eq!(r["skip_count"].as_u64().unwrap(), 30);
+
+            // Dump state the oracle reads: the two lookup keys are both the
+            // 1 in word 7C4CE0 / 7C4B80, the 0x6C11B4 list is empty.
+            let before = &r["state_before"];
+            assert_eq!(before["7C4CE0"].as_u64().unwrap(), 1);
+            assert_eq!(before["7C4B80"].as_u64().unwrap(), 1);
+            assert_eq!(before["6C11B4_84"].as_u64().unwrap(), 0);
+            assert_eq!(before["6C11B4_D4"].as_u64().unwrap(), 0);
+            assert_eq!(before["682368_3"].as_u64().unwrap(), 0);
+            assert_eq!(before["Tiers_count"].as_u64().unwrap(), 1);
+            assert_eq!(before["Tiers_d0"].as_u64().unwrap(), 7);
+            assert_eq!(before["Tiers_d1"].as_u64().unwrap(), 1);
+            assert_eq!(before["Tiers_d2"].as_u64().unwrap(), 8880);
+
+            // State after the full body.
+            let after = &r["after"];
+            assert_eq!(after["v14"].as_i64().unwrap(), R652_464C40_V14 as i64);
+            assert_eq!(after["v15"].as_i64().unwrap(), R652_464C40_V15 as i64);
+            assert_eq!(after["v26"].as_i64().unwrap(), R652_464C40_V26 as i64);
+            assert_eq!(after["v33"].as_i64().unwrap(), R652_464C40_V33 as i64);
+            assert_eq!(after["v34"].as_u64().unwrap(), 0xffff_ffff);
+            assert_eq!(after["v24"].as_u64().unwrap(), 0x6c11_b4);
+            assert_eq!(after["v23"].as_i64().unwrap(), 0);
+            assert_eq!(after["v29"].as_i64().unwrap(), 0);
+            assert_eq!(after["v30"].as_i64().unwrap(), 0);
+            assert_eq!(after["v12_0_12"].as_array().unwrap().len(), 12);
+            assert_eq!(
+                r652_u32s::<12>(&after["v12_0_12"]),
+                [7, 1, 8880, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            );
+            assert_eq!(r652_u32s::<27>(&after["v18"]), R652_464C40_TIERDEF_REC1);
+            assert_eq!(r652_u32s::<20>(&after["v17"]), R652_464C40_CIRCDEF_REC1);
+            assert_eq!(r652_u32s::<16>(&after["v19"]), R652_464C40_V19_ACC);
+            // v17[1]=0 -> mode 0; 452DA0 wrote v33 = v17[4] = 5 and
+            // six columns x 90.  The still-unchanged list widget and
+            // 0x682368[3] match the dump values.
+            assert_eq!(after["v17"][1].as_u64().unwrap(), 0);
+            assert_eq!(after["v17"][3].as_u64().unwrap(), 3);
+            assert_eq!(after["v17"][4].as_u64().unwrap(), 5);
+            assert_eq!(after["6C11B4_84"].as_u64().unwrap(), 0);
+            assert_eq!(after["6C11B4_D4"].as_u64().unwrap(), 0);
+            assert_eq!(after["6C11B4_100"].as_u64().unwrap(), 0);
+            assert_eq!(
+                after["6C11B4_140"].as_u64().unwrap(),
+                before["6C11B4_140"].as_u64().unwrap()
+            );
+            assert_eq!(after["682368_3"].as_u64().unwrap(), 0);
+            assert_eq!(after["68AB04"].as_u64().unwrap(), 0);
+
+            // Helper call counts: exactly these ten helpers ran.
+            let hc = r["helper_counts"].as_object().unwrap();
+            assert_eq!(hc.len(), R652_464C40_HELPER_COUNTS.len());
+            for (addr, count) in R652_464C40_HELPER_COUNTS {
+                let k = format!("0x{addr:x}");
+                assert_eq!(
+                    hc.get(&k).and_then(|v| v.as_u64()),
+                    Some(u64::from(count)),
+                    "{name}: helper {k}"
+                );
+            }
+            // The row-loop helpers never run: v14+v15 = 0.
+            for a in R652_464C40_LOOP_HELPERS {
+                assert!(!hc.contains_key(&format!("0x{a:x}")), "{name}: {a:#x} ran");
+            }
+
+            // Event trace: 7 lookups, each fseek(selector, 1) + fread; the
+            // selector-3 Tiers fread is the short read, the other four
+            // (TierDef 108 B x3, CircDef 336 B x2) succeed.
+            let ev = r["events"].as_array().unwrap();
+            assert_eq!(ev.len(), 21);
+            let sel: Vec<u64> = ev
+                .iter()
+                .filter(|e| e[0] == "450EC0")
+                .map(|e| e[1].as_u64().unwrap())
+                .collect();
+            assert_eq!(sel, [3, 5, 3, 5, 6, 5, 6]);
+            let ok: Vec<bool> = ev
+                .iter()
+                .filter(|e| e[0] == "fread")
+                .map(|e| e[4].as_bool().unwrap())
+                .collect();
+            assert_eq!(ok, [false, true, false, true, true, true, true]);
+            for e in ev.iter().filter(|e| e[0] == "fseek") {
+                assert_eq!(e[2].as_u64().unwrap(), 1);
+            }
+            for e in ev.iter().filter(|e| e[0] == "fread") {
+                assert_eq!(e[2].as_u64().unwrap(), 1);
+            }
+
+            // The 25 helper calls, in order, are the same as the constant
+            // and all their argument dwords are byte-identical on 7/7.
+            let calls = r["calls"].as_array().unwrap();
+            assert_eq!(calls.len(), R652_464C40_ORACLE_CALLS);
+            let addrs: Vec<u32> = calls
+                .iter()
+                .map(|c| c[0].as_u64().unwrap() as u32)
+                .collect();
+            assert_eq!(addrs, R652_464C40_CALL_ADDRS);
+            // dialog's two 453090 calls only differ in a stale EDX that the
+            // callee never reads (`mov eax,[eax+4]`).  Zero EDX for 453090.
+            let mut norm = calls.clone();
+            for c in &mut norm {
+                if c[0].as_u64().unwrap() == 0x453090 {
+                    c[2] = serde_json::Value::from(0);
+                }
+            }
+            if di == 0 {
+                all_events = Some(ev.clone());
+                all_calls = Some(norm.clone());
+                // 464BB0 gets &v12 = 0x10015AF8, &v26 = 0x10017FCC, &v18.
+                assert_eq!(calls[1][1].as_u64().unwrap(), 0x1001_5af8);
+                assert_eq!(calls[1][2].as_u64().unwrap(), 0x1001_7fcc);
+                assert_eq!(calls[1][3].as_u64().unwrap(), 0x1001_7ef8);
+                // 452DA0 gets &v12, v26=0, &v33, &v19, stack v34=-1.
+                assert_eq!(calls[7][0].as_u64().unwrap(), 0x452da0);
+                assert_eq!(calls[7][2].as_u64().unwrap(), 0);
+                assert_eq!(calls[7][1].as_u64().unwrap(), 0x1001_5af8);
+            } else {
+                assert_eq!(all_events.as_ref().unwrap(), ev);
+                assert_eq!(all_calls.as_ref().unwrap(), &norm);
+            }
+        }
     }
 }

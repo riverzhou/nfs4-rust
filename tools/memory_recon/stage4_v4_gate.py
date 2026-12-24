@@ -75,6 +75,48 @@ def canonical(pts, i, S=400):
     best = min(range(3), key=lambda t: rots[t])
     return rots[best], best
 
+def pair_canonical_triangles(vkey, ekey, vsig=None, esig=None):
+    """Pair the triangles of two canonical-XY multisets.
+
+    Returns (pairs, tiebreak_changed_pairs, fallback_pairs) where pairs are
+    (v4_triangle_index, engine_triangle_index).  The primary key stays the
+    canonical screen-space signature (only the numeric gate's contract).
+    Round 662: two coincident layers can share one XY key (e.g. SHDK and ZR01
+    cover the same silhouette at different depth).  For such a bucket prefer
+    the still-unpaired engine candidate whose draw-state layer signature
+    (texture width/height + fragment flags -- draw metadata, never the vertex
+    attributes compared by the gate) equals the v4 draw's.  Candidates with no
+    agreeing signature fall back to the historical flattened first-occurrence
+    order, so coverage and the numeric gate are unchanged.
+    """
+    eidx = collections.defaultdict(list)
+    for t, k in enumerate(ekey):
+        eidx[k].append(t)
+    legacy = []; used = collections.Counter()
+    for t, k in enumerate(vkey):
+        eis = eidx.get(k, []); n = used[k]
+        if n < len(eis):
+            legacy.append((t, eis[n])); used[k] += 1
+    if vsig is None or esig is None:
+        return legacy, 0, 0
+    legacy_partner = dict(legacy)
+    pairs = []; taken = set(); changed = fallback = 0
+    for t, k in enumerate(vkey):
+        eis = eidx.get(k, [])
+        if not eis:
+            continue
+        avail = [x for x in eis if x not in taken]
+        if not avail:
+            continue
+        same = [x for x in avail if esig[x] == vsig[t]]
+        pick = same[0] if same else avail[0]
+        if not same:
+            fallback += 1
+        taken.add(pick); pairs.append((t, pick))
+        if legacy_partner.get(t) != pick:
+            changed += 1
+    return pairs, changed, fallback
+
 def evaluate(trace_path, vb_path, meta_path, v4_meta_path=None):
     groups = parse_actual_trace(trace_path)
     g327 = max(groups.items(), key=lambda kv: sum(x["vc"] for x in kv[1]))
@@ -98,12 +140,26 @@ def evaluate(trace_path, vb_path, meta_path, v4_meta_path=None):
         va = collections.Counter(vkey); ea = collections.Counter(ekey)
         matched = sum(min(n, ea[k]) for k, n in va.items() if k in ea)
         v4only = len(vkey) - matched; engonly = len(ekey) - matched
-        # attribute alignment for matched multisets (deterministic first occurrences)
-        ei_used = collections.Counter(); matched_pairs = []
-        for vi in range(0, len(vpts), 3):
-            k = vkey[vi // 3]; eis = eidx.get(k, [])
-            n = ei_used[k]
-            if n < len(eis): matched_pairs.append((vi, eis[n])); ei_used[k] += 1
+        # attribute alignment for matched multisets.
+        # Round 662: coincident layers can share one canonical XY key.  Pair
+        # first by draw-state layer signature (texture dims + fragment flags),
+        # then fall back to the historical flattened first-occurrence order.
+        # The signature is draw metadata only, never the vertex attributes
+        # under test, so this does not relax the raw-bit criterion.
+        vdraw_meta = [json.loads(l) for l in Path(meta_path).read_text(encoding="utf-8").splitlines() if l.strip()]
+        vdraw_meta = [m for m in vdraw_meta if m["pipeline"] == (328 if name == "P328" else 327)]
+        vsig = []
+        for m in vdraw_meta:
+            vsig += [(int(m["width"]), int(m["height"]), int(m.get("flags", 0)))] * (m["vertexCount"] // 3)
+        esig = []
+        for d in draws:
+            esig += [(int(d["dims"][0]), int(d["dims"][1]), int(d.get("flags", 0)))] * (d["vc"] // 3)
+        if len(vsig) != len(vkey) or len(esig) != len(ekey):
+            raise ValueError("layer signature length mismatch vs triangle counts")
+        tri_pairs, tiebreak_changed, tiebreak_fallback = pair_canonical_triangles(vkey, ekey, vsig, esig)
+        matched_pairs = [(vt * 3, et * 3) for vt, et in tri_pairs]
+        legacy_pairs = [(vt * 3, et * 3) for vt, et in pair_canonical_triangles(vkey, ekey)[0]]
+        canonical_multis = sum(1 for k in set(vkey) & set(ekey) if len(vidx[k]) > 1 or len(eidx[k]) > 1)
         # Round 661: the fragment flag bit 3 (8) is the specular enable.  Retail
         # never initialises the upper 24 specular bits of a static track vertex
         # (sub_454100 only writes the low flag byte at +20, the scene record
@@ -117,27 +173,38 @@ def evaluate(trace_path, vb_path, meta_path, v4_meta_path=None):
         espec_on = []
         for d in draws:
             espec_on += [bool(d.get("flags", 0) & 8)] * d["vc"]
-        nv = col = spec = uvx = rhwx = zx = rawall = rawall_spec_forced = 0
-        zs = []; rs = []; uvs = []; rhw_bad = []; z_bad = []
-        for vi, ei in matched_pairs:
-            vk = [(round(vpts[vi + t][0] * 400), round(vpts[vi + t][1] * 400)) for t in range(3)]
-            ek = [(round(epts[ei + t][0] * 400), round(epts[ei + t][1] * 400)) for t in range(3)]
-            bv = min(range(3), key=lambda r: tuple(vk[r:] + vk[:r])); be = min(range(3), key=lambda r: tuple(ek[r:] + ek[:r]))
-            for t in range(3):
-                vv = vpts[vi + (bv + t) % 3]; ee = epts[ei + (be + t) % 3]
-                # vv: ndc x,y,z,rhw,color,spec,uvAffU,uvAffV,uvRhw..., ee: ndc...,z,rhw,color,spec,u,v
-                nv += 1; col += int(vv[4] == ee[4]); spec += int(vv[5] == ee[5])
-                du = max(abs(vv[6] - ee[6]), abs(vv[7] - ee[7])); uvs.append(du); uvx += int(du < 1e-6)
-                dz = abs(vv[2] - ee[2]); dr = abs(vv[3] - ee[3]); zs.append(dz); rs.append(dr)
-                zeq = vv[2] == ee[2]; req = vv[3] == ee[3]; zx += int(zeq); rhwx += int(req)
-                if not zeq: z_bad.append(dz)
-                if not req: rhw_bad.append(dr)
-                spec_eq = vv[5] == ee[5]
-                spec_on = espec_on[ei + (be + t) % 3] if ei + (be + t) % 3 < len(espec_on) else True
-                rawall += int(raw_all_exact(zeq, req, vv[4] == ee[4], du < 1e-6, spec_eq, spec_on))
-                rawall_spec_forced += int(zeq and req and vv[4] == ee[4] and spec_eq and du < 1e-6)
+
+        def score_pairs(pairs):
+            nv = col = spec = uvx = rhwx = zx = rawall = rawall_spec_forced = 0
+            zs = []; rs = []; uvs = []; rhw_bad = []; z_bad = []
+            for vi, ei in pairs:
+                vk = [(round(vpts[vi + t][0] * 400), round(vpts[vi + t][1] * 400)) for t in range(3)]
+                ek = [(round(epts[ei + t][0] * 400), round(epts[ei + t][1] * 400)) for t in range(3)]
+                bv = min(range(3), key=lambda r: tuple(vk[r:] + vk[:r])); be = min(range(3), key=lambda r: tuple(ek[r:] + ek[:r]))
+                for t in range(3):
+                    vv = vpts[vi + (bv + t) % 3]; ee = epts[ei + (be + t) % 3]
+                    # vv: ndc x,y,z,rhw,color,spec,uvAffU,uvAffV,uvRhw..., ee: ndc...,z,rhw,color,spec,u,v
+                    nv += 1; col += int(vv[4] == ee[4]); spec += int(vv[5] == ee[5])
+                    du = max(abs(vv[6] - ee[6]), abs(vv[7] - ee[7])); uvs.append(du); uvx += int(du < 1e-6)
+                    dz = abs(vv[2] - ee[2]); dr = abs(vv[3] - ee[3]); zs.append(dz); rs.append(dr)
+                    zeq = vv[2] == ee[2]; req = vv[3] == ee[3]; zx += int(zeq); rhwx += int(req)
+                    if not zeq: z_bad.append(dz)
+                    if not req: rhw_bad.append(dr)
+                    spec_eq = vv[5] == ee[5]
+                    spec_on = espec_on[ei + (be + t) % 3] if ei + (be + t) % 3 < len(espec_on) else True
+                    rawall += int(raw_all_exact(zeq, req, vv[4] == ee[4], du < 1e-6, spec_eq, spec_on))
+                    rawall_spec_forced += int(zeq and req and vv[4] == ee[4] and spec_eq and du < 1e-6)
+            return {"nv": nv, "color": col, "spec": spec, "uvx": uvx, "rhwx": rhwx, "zx": zx,
+                    "rawall": rawall, "rawall_spec_forced": rawall_spec_forced,
+                    "zs": zs, "rs": rs, "uvs": uvs, "rhw_bad": rhw_bad, "z_bad": z_bad}
+
+        sc = score_pairs(matched_pairs)
+        legacy_sc = score_pairs(legacy_pairs) if legacy_pairs != matched_pairs else sc
+        nv = sc["nv"]; col = sc["color"]; spec = sc["spec"]; uvx = sc["uvx"]; rhwx = sc["rhwx"]; zx = sc["zx"]
+        rawall = sc["rawall"]; rawall_spec_forced = sc["rawall_spec_forced"]
+        zs = sc["zs"]; rs = sc["rs"]; uvs = sc["uvs"]; rhw_bad = sc["rhw_bad"]; z_bad = sc["z_bad"]
         spec_on_vertices = sum(int(x) for x in espec_on)
-        stats = {"v4_draws": len(V), "engine_draws": len(draws), "v4_vertices": len(vpts), "engine_vertices": len(epts), "v4_tris": len(vkey), "engine_tris": len(ekey), "matched_tris": matched, "v4_only_tris": v4only, "engine_only_tris": engonly, "coverage_agreement": matched / len(vkey), "pair_bad": v4only + engonly, "matched_vertices": nv, "color_exact": col, "color_exact_rate": col / nv if nv else 0.0, "uv_affine_exact_1e-6": uvx, "uv_affine_exact_rate": uvx / nv if nv else 0.0, "uv_affine_abs_mean": float(np.mean(uvs)) if uvs else None, "uv_affine_abs_max": float(np.max(uvs)) if uvs else None, "spec_exact": spec, "spec_exact_rate": spec / nv if nv else 0.0, "spec_mismatches_ignored": nv - spec, "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.", "engine_specular_enabled_vertices": spec_on_vertices, "raw_bit_all_exact_spec_forced_vertices": rawall_spec_forced, "rhw_exact": rhwx, "rhw_exact_rate": rhwx / nv if nv else 0.0, "rhw_abs_mean": float(np.mean(rs)) if rs else None, "rhw_abs_max": float(np.max(rs)) if rs else None, "z_exact": zx, "z_exact_rate": zx / nv if nv else 0.0, "z_abs_mean": float(np.mean(zs)) if zs else None, "z_abs_max": float(np.max(zs)) if zs else None, "raw_bit_all_exact_matched_vertices": rawall, "raw_bit_all_exact_rate": rawall / nv if nv else 0.0, "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32", "signature": "canonical TriangleList S=400; cyclic rotations only, winding preserved; multiset", "engine_candidate_pipeline_hash": hex(pipe)}
+        stats = {"v4_draws": len(V), "engine_draws": len(draws), "v4_vertices": len(vpts), "engine_vertices": len(epts), "v4_tris": len(vkey), "engine_tris": len(ekey), "matched_tris": matched, "v4_only_tris": v4only, "engine_only_tris": engonly, "coverage_agreement": matched / len(vkey), "pair_bad": v4only + engonly, "matched_vertices": nv, "color_exact": col, "color_exact_rate": col / nv if nv else 0.0, "uv_affine_exact_1e-6": uvx, "uv_affine_exact_rate": uvx / nv if nv else 0.0, "uv_affine_abs_mean": float(np.mean(uvs)) if uvs else None, "uv_affine_abs_max": float(np.max(uvs)) if uvs else None, "spec_exact": spec, "spec_exact_rate": spec / nv if nv else 0.0, "spec_mismatches_ignored": nv - spec, "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.", "engine_specular_enabled_vertices": spec_on_vertices, "raw_bit_all_exact_spec_forced_vertices": rawall_spec_forced, "rhw_exact": rhwx, "rhw_exact_rate": rhwx / nv if nv else 0.0, "rhw_abs_mean": float(np.mean(rs)) if rs else None, "rhw_abs_max": float(np.max(rs)) if rs else None, "z_exact": zx, "z_exact_rate": zx / nv if nv else 0.0, "z_abs_mean": float(np.mean(zs)) if zs else None, "z_abs_max": float(np.max(zs)) if zs else None, "raw_bit_all_exact_matched_vertices": rawall, "raw_bit_all_exact_rate": rawall / nv if nv else 0.0, "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32", "engine_candidate_pipeline_hash": hex(pipe),  "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order.", "canonical_ambiguous_keys": canonical_multis, "layer_tiebreak_changed_pairs": tiebreak_changed, "layer_tiebreak_fallback_pairs": tiebreak_fallback, "legacy_first_occurrence_raw_bit_all_exact_matched_vertices": legacy_sc["rawall"], "legacy_first_occurrence_rhw_exact": legacy_sc["rhwx"], "legacy_first_occurrence_z_exact": legacy_sc["zx"], "legacy_first_occurrence_color_exact": legacy_sc["color"], "legacy_first_occurrence_uv_affine_exact_1e-6": legacy_sc["uvx"], "signature": "canonical TriangleList S=400; cyclic rotations only, winding preserved; multiset; coincident-layer tie-break by texture dims+flags"}
         checks = []
         def add(key, op, th, actual): checks.append({"name": key, "op": op, "threshold": th, "actual": actual, "ok": (actual >= th if op == ">=" else actual <= th if op == "<=" else actual == th)})
         add("matched_tris >= v4_tris", ">=", len(vkey), matched); add("engine_only==0", "==", 0, engonly); add("journal_only==0", "==", 0, v4only); add("coverage_agreement", ">=", 1.0, matched / len(vkey)); add("pair_bad", "==", 0, v4only + engonly)
@@ -231,6 +298,17 @@ def self_test():
     assert not raw_all_exact(True, True, True, True, False, True)
     assert raw_all_exact(True, True, True, True, True, True)
     assert raw_all_exact(True, True, True, True, True, False)  # spec equal is always fine
+    # Round 662: a canonical XY key shared by two coincident layers must pair
+    # by draw-state signature (texture dims + fragment flags, no vertex data).
+    vk2 = [((0, 0), (1, 0), (0, 1)), ((0, 0), (1, 0), (0, 1))]
+    ek2 = list(vk2)
+    pairs2, changed2, fallback2 = pair_canonical_triangles(
+        vk2, ek2, [(64, 64, 36), (32, 32, 36)], [(32, 32, 36), (64, 64, 36)])
+    assert pairs2 == [(0, 1), (1, 0)] and changed2 == 2 and fallback2 == 0
+    # no matching signature -> old first-occurrence order and fallback counted
+    pairs3, changed3, fallback3 = pair_canonical_triangles(
+        vk2, ek2, [(64, 64, 36), (32, 32, 36)], [(8, 8, 0), (8, 8, 0)])
+    assert pairs3 == [(0, 0), (1, 1)] and changed3 == 0 and fallback3 == 2
     print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression)")
 
 def main():

@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-24 Round 633 末最新计数**：`verified=5053`,`partial=308`,`analysis_only=257`,`out_of_scope=751`,`untouched=0`（总6369）。Round 633：**用户要求每子代翻倍 → 8 子代 ×24 = 192**（KP–KW，259–698 B，T2 callers=0/1）→ **191 verified + 1 partial**（`sub_496260` 4/7 pin）。新模块 retail_dump_align633_{kp,kq,kr,ks,kt,ku,kv,kw}.rs；`cargo test --workspace` **10033 passed / 0 failed**。T2 已做 685/941，剩 257（704–6130 B）。阶段4仍 partial、阶段5未开始。
+>
 > **2026-12-24 Round 632 末最新计数**：`verified=4862`,`partial=307`,`analysis_only=449`,`out_of_scope=751`,`untouched=0`（总6369）。Round 632：T2 继续 8 子代 ×12 = 96（KH–KO，574–801 B，callers=2）→ **94 verified + 2 partial**（`sub_4E8A30` 2/7 pin、`sub_51E990` 6/7 pin → partial）。新模块 retail_dump_align632_{kh,ki,kj,kk,kl,km,kn,ko}.rs；`cargo test --workspace` **9832 passed / 0 failed**。T2 已做 493/941，剩 449。**用户指示：每子代函数数再翻倍** → Round 633 起 24/子代。阶段4仍 partial、阶段5未开始。
 >
 > **2026-12-24 Round 631 末最新计数**：`verified=4768`,`partial=305`,`analysis_only=545`,`out_of_scope=751`,`untouched=0`（总6369）。Round 631：T2 继续 8 子代 ×12 = 96（JZ–KG，446–573 B，callers=2）→ **95 verified + 1 partial**（`sub_51BEC0` pause 入口 hook → partial）。新模块 retail_dump_align631_{jz,ka,kb,kc,kd,ke,kf,kg}.rs（104 tests）；`cargo test --workspace` **9728 passed / 0 failed**。T2 已做 397/941，剩 545。阶段4仍 partial、阶段5未开始。

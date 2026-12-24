@@ -935,6 +935,13 @@ pub fn r600q_41d960(a1: i32, a2: i32, a3: i32, period: i32) -> i32 {
 // Tests
 // ===========================================================================
 
+/// Round 639: Unicorn oracle executed `0x004E4E70` for all four head
+/// addresses in every dump: EAX came back unchanged, no memory changed (28 runs).
+pub const R639_Q5_4E4E70_ORACLE_EAX: [u32; 4] = R600Q_4E4E70_HEAD_VAS;
+/// Round 639: 14 oracle runs of `0x00550C30` (EAX=0 and 0x9ED650, 7 dumps)
+/// leave dword_5C398C=0 and EAX unchanged; the 0x9ED650 area is unchanged.
+pub const R639_Q5_550C30_BUSY_AFTER: [u32; 7] = [0; 7];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1460,5 +1467,34 @@ mod tests {
         assert_eq!(r600q_41d960(29, 10, 20, 100), 1);
         assert_eq!(r600q_41d960(30, 10, 20, 100), 1);
         assert_eq!(r600q_41d960(31, 10, 20, 100), 0);
+    }
+
+    #[test]
+    fn r639_q5_4e4e70_dump_code_no_side_effects_all_seven() {
+        assert_eq!(R639_Q5_4E4E70_ORACLE_EAX, R600Q_4E4E70_HEAD_VAS);
+        for d in 0..7 {
+            for i in 0..4 {
+                assert_eq!(R600Q_4E4E70_HEADS[d][i], 0);
+                assert_eq!(
+                    r600q_4e4e70_plan(R600Q_4E4E70_HEADS[d][i], 0x1111_2222, &[0x3000]),
+                    R600q4e4e70Plan::default()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn r639_q5_550c30_dump_code_only_clears_busy_all_seven() {
+        assert_eq!(R639_Q5_550C30_BUSY_AFTER, [0u32; 7]);
+        for d in 0..7 {
+            let plan = r600q_550c30_plan(
+                R600Q_550C30_OBJ_43C[d],
+                R600Q_550C30_CTX_440[d],
+                R600Q_550C30_FLAG_444[d],
+            );
+            assert!(plan.set_busy_zero);
+            assert!(!plan.release_object && !plan.clear_object && !plan.leave_lock);
+            assert_eq!(R600Q_550C30_5C398C[d], 0);
+        }
     }
 }

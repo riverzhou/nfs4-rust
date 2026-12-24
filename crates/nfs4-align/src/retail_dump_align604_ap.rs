@@ -1083,6 +1083,10 @@ pub fn r604ap_452480(a2: u32, a4: u32, obj: &mut [u32; 43]) -> u32 {
 // Tests
 // ===========================================================================
 
+/// Round 639: Unicorn oracle executed `0x00452480` for the 7 dump ticks
+/// with EBX=1: 43 words = [tick, 1, pairfinal-oracle tail], return EAX=1.
+pub const R639_Q5_452480_TICK_COUNT: usize = 7;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1626,5 +1630,17 @@ mod tests {
         assert_eq!(&obj2[17..22], &[0; 5]);
         assert_eq!(&obj2[32..37], &[0; 5]);
         assert_eq!(&obj2[37..43], &[0; 6]);
+    }
+
+    #[test]
+    fn r639_q5_452480_seven_dump_ticks_match_oracle() {
+        assert_eq!(R639_Q5_452480_TICK_COUNT, R604AP_DUMP_TICKS.len());
+        for (d, &t) in R604AP_DUMP_TICKS.iter().enumerate() {
+            let mut obj = [0xAAAA_AAAAu32; 43];
+            assert_eq!(r604ap_452480(t, 1, &mut obj), 1, "dump {d}");
+            assert_eq!(obj[0], t);
+            assert_eq!(obj[1], 1);
+            assert_eq!(&obj[2..], &R604AP_452480_ORACLE_WORDS[2..]);
+        }
     }
 }

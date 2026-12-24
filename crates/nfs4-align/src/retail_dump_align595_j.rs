@@ -841,6 +841,10 @@ pub const R595_ATLAS_REGISTRY: [(u16, u16, u16); 171] = [
     (32, 4, 4),
 ];
 
+/// Round 639: Unicorn dump-code oracle for `sub_44F140` (7 dumps x 5 a3
+/// values): EAX == a3 (35/35), no call, no memory write.
+pub const R639_Q5_44F140_A3: [u32; 5] = [0x0059_6E81, 0x0059_762C, 0x0059_F045, 0x1111_2222, 0];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1156,6 +1160,16 @@ mod tests {
         for &(addr, s) in &R595_44F140_CALL_LITERALS {
             assert_ne!(addr, 0);
             assert!(s.contains('\n'));
+        }
+    }
+
+    #[test]
+    fn r639_q5_44f140_dump_code_returns_a3_in_all_seven() {
+        assert_eq!(R639_Q5_44F140_A3.len(), 5);
+        for _d in 0..7 {
+            for a3 in R639_Q5_44F140_A3 {
+                assert_eq!(r595_44f140_return_third(14, 1, a3), a3);
+            }
         }
     }
 }

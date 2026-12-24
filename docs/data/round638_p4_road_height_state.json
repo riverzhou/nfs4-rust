@@ -1,0 +1,611 @@
+{
+ "schema": "round638_p4_road_height_state",
+ "dumps": {
+  "pairfinal": [
+   {
+    "racer": 0,
+    "last_road_position_bits": [
+     3265369351,
+     1090821432,
+     1115809660
+    ],
+    "road_frame_right_bits": [
+     3205895031,
+     885522432,
+     3209649684
+    ],
+    "road_frame_forward_bits": [
+     1062057984,
+     3187748864,
+     3205816832
+    ],
+    "road_frame_origin_bits": [
+     3265337134,
+     1089230638,
+     1115079167
+    ],
+    "road_frame_normal_y_bits": 1065218560,
+    "road_height_bits": 1089815055
+   },
+   {
+    "racer": 1,
+    "last_road_position_bits": [
+     3264106035,
+     1087027726,
+     1112499700
+    ],
+    "road_frame_right_bits": [
+     3205954335,
+     3062743040,
+     3209606135
+    ],
+    "road_frame_forward_bits": [
+     1062032384,
+     3186417664,
+     3205888512
+    ],
+    "road_frame_origin_bits": [
+     3264237169,
+     1085741033,
+     1111982442
+    ],
+    "road_frame_normal_y_bits": 1065239552,
+    "road_height_bits": 1085844020
+   },
+   {
+    "racer": 2,
+    "last_road_position_bits": [
+     3261454788,
+     1083911083,
+     1111470867
+    ],
+    "road_frame_right_bits": [
+     3205954956,
+     927354880,
+     3209606332
+    ],
+    "road_frame_forward_bits": [
+     1062032384,
+     3186409472,
+     3205889024
+    ],
+    "road_frame_origin_bits": [
+     3261681029,
+     1082384072,
+     1110832914
+    ],
+    "road_frame_normal_y_bits": 1065240064,
+    "road_height_bits": 1082582259
+   },
+   {
+    "racer": 3,
+    "last_road_position_bits": [
+     3259265951,
+     1079476426,
+     1108280132
+    ],
+    "road_frame_right_bits": [
+     3205918276,
+     3100861952,
+     3209633055
+    ],
+    "road_frame_forward_bits": [
+     1062091776,
+     3183316992,
+     3205876224
+    ],
+    "road_frame_origin_bits": [
+     3259476116,
+     1076537803,
+     1107729625
+    ],
+    "road_frame_normal_y_bits": 1065280512,
+    "road_height_bits": 1076790186
+   },
+   {
+    "racer": 4,
+    "last_road_position_bits": [
+     3255578454,
+     1074871028,
+     1107013496
+    ],
+    "road_frame_right_bits": [
+     3206078949,
+     3119119104,
+     3209514482
+    ],
+    "road_frame_forward_bits": [
+     1061996032,
+     3180683264,
+     3206052352
+    ],
+    "road_frame_origin_bits": [
+     3255855054,
+     1070241346,
+     1105816080
+    ],
+    "road_frame_normal_y_bits": 1065307648,
+    "road_height_bits": 1070597095
+   },
+   {
+    "racer": 5,
+    "last_road_position_bits": [
+     3252351152,
+     1070494460,
+     1100693164
+    ],
+    "road_frame_right_bits": [
+     3206239183,
+     898777088,
+     3209393790
+    ],
+    "road_frame_forward_bits": [
+     1061892096,
+     3176751104,
+     3206225408
+    ],
+    "road_frame_origin_bits": [
+     3252636895,
+     1062796922,
+     1099494245
+    ],
+    "road_frame_normal_y_bits": 1065328640,
+    "road_height_bits": 1063681590
+   },
+   {
+    "racer": 6,
+    "last_road_position_bits": [
+     3243570203,
+     1064802557,
+     1097603576
+    ],
+    "road_frame_right_bits": [
+     3206413131,
+     917581824,
+     3209259024
+    ],
+    "road_frame_forward_bits": [
+     1061769728,
+     3170893824,
+     3206408704
+    ],
+    "road_frame_origin_bits": [
+     3244492348,
+     1050632779,
+     1095025993
+    ],
+    "road_frame_normal_y_bits": 1065344000,
+    "road_height_bits": 1051518637
+   },
+   {
+    "racer": 7,
+    "last_road_position_bits": [
+     3232330717,
+     1058732694,
+     1073249170
+    ],
+    "road_frame_right_bits": [
+     3206444570,
+     953972480,
+     3209233985
+    ],
+    "road_frame_forward_bits": [
+     1061750272,
+     3157786624,
+     3206444544
+    ],
+    "road_frame_origin_bits": [
+     3232894858,
+     3174517429,
+     3199302942
+    ],
+    "road_frame_normal_y_bits": 1065351168,
+    "road_height_bits": 3170918256
+   }
+  ],
+  "inputlive": [
+   {
+    "racer": 0,
+    "last_road_position_bits": [
+     3265341271,
+     1090786204,
+     1115789384
+    ],
+    "road_frame_right_bits": [
+     3205895031,
+     885522432,
+     3209649684
+    ],
+    "road_frame_forward_bits": [
+     1062057984,
+     3187748864,
+     3205816832
+    ],
+    "road_frame_origin_bits": [
+     3265337134,
+     1089230638,
+     1115079167
+    ],
+    "road_frame_normal_y_bits": 1065218560,
+    "road_height_bits": 1089744583
+   },
+   {
+    "racer": 1,
+    "last_road_position_bits": [
+     3259433908,
+     1080470290,
+     1109374314
+    ],
+    "road_frame_right_bits": [
+     3205918248,
+     3103315968,
+     3209632969
+    ],
+    "road_frame_forward_bits": [
+     1062091776,
+     3183312896,
+     3205876224
+    ],
+    "road_frame_origin_bits": [
+     3258763976,
+     1076537803,
+     1108707678
+    ],
+    "road_frame_normal_y_bits": 1065280512,
+    "road_height_bits": 1077948224
+   },
+   {
+    "racer": 2,
+    "last_road_position_bits": [
+     3256902705,
+     1076776312,
+     1107890945
+    ],
+    "road_frame_right_bits": [
+     3206076336,
+     914259968,
+     3209516372
+    ],
+    "road_frame_forward_bits": [
+     1061997056,
+     3180720128,
+     3206049792
+    ],
+    "road_frame_origin_bits": [
+     3256822813,
+     1073065587,
+     1107257332
+    ],
+    "road_frame_normal_y_bits": 1065307648,
+    "road_height_bits": 1073924997
+   },
+   {
+    "racer": 3,
+    "last_road_position_bits": [
+     3254046115,
+     1073049518,
+     1104118417
+    ],
+    "road_frame_right_bits": [
+     3206239183,
+     898777088,
+     3209393790
+    ],
+    "road_frame_forward_bits": [
+     1061892096,
+     3176751104,
+     3206225408
+    ],
+    "road_frame_origin_bits": [
+     3253089138,
+     1066130493,
+     1102883718
+    ],
+    "road_frame_normal_y_bits": 1065328640,
+    "road_height_bits": 1067430185
+   },
+   {
+    "racer": 4,
+    "last_road_position_bits": [
+     3246922228,
+     1066695797,
+     1099337476
+    ],
+    "road_frame_right_bits": [
+     3206408893,
+     928857088,
+     3209262579
+    ],
+    "road_frame_forward_bits": [
+     1061772800,
+     3171049472,
+     3206404096
+    ],
+    "road_frame_origin_bits": [
+     3247344720,
+     1055476734,
+     1098011206
+    ],
+    "road_frame_normal_y_bits": 1065344000,
+    "road_height_bits": 1055925748
+   },
+   {
+    "racer": 5,
+    "last_road_position_bits": [
+     3240984802,
+     1064330373,
+     1092838315
+    ],
+    "road_frame_right_bits": [
+     3206413131,
+     917581824,
+     3209259024
+    ],
+    "road_frame_forward_bits": [
+     1061769728,
+     3170893824,
+     3206408704
+    ],
+    "road_frame_origin_bits": [
+     3240686545,
+     1043001696,
+     1092040777
+    ],
+    "road_frame_normal_y_bits": 1065344000,
+    "road_height_bits": 1044505175
+   },
+   {
+    "racer": 6,
+    "last_road_position_bits": [
+     1071007704,
+     1059106889,
+     1075764629
+    ],
+    "road_frame_right_bits": [
+     3206218692,
+     3072099328,
+     3209409295
+    ],
+    "road_frame_forward_bits": [
+     1061926400,
+     3138256896,
+     3206219264
+    ],
+    "road_frame_origin_bits": [
+     1064253448,
+     3177210142,
+     1057083954
+    ],
+    "road_frame_normal_y_bits": 1065352192,
+    "road_height_bits": 3176850866
+   },
+   {
+    "racer": 7,
+    "last_road_position_bits": [
+     1094108132,
+     1058674912,
+     3235035778
+    ],
+    "road_frame_right_bits": [
+     3206012018,
+     3062804480,
+     3209564132
+    ],
+    "road_frame_forward_bits": [
+     1062081024,
+     999686144,
+     3206012416
+    ],
+    "road_frame_origin_bits": [
+     1094708006,
+     3176896291,
+     3237626668
+    ],
+    "road_frame_normal_y_bits": 1065352192,
+    "road_height_bits": 3178358310
+   }
+  ],
+  "inputlive2": [
+   {
+    "racer": 0,
+    "last_road_position_bits": [
+     3265340251,
+     1090784925,
+     1115788648
+    ],
+    "road_frame_right_bits": [
+     3205895031,
+     885522432,
+     3209649684
+    ],
+    "road_frame_forward_bits": [
+     1062057984,
+     3187748864,
+     3205816832
+    ],
+    "road_frame_origin_bits": [
+     3265337134,
+     1089230638,
+     1115079167
+    ],
+    "road_frame_normal_y_bits": 1065218560,
+    "road_height_bits": 1089742024
+   },
+   {
+    "racer": 1,
+    "last_road_position_bits": [
+     3259283529,
+     1080167942,
+     1109230180
+    ],
+    "road_frame_right_bits": [
+     3205918248,
+     3103315968,
+     3209632969
+    ],
+    "road_frame_forward_bits": [
+     1062091776,
+     3183312896,
+     3205876224
+    ],
+    "road_frame_origin_bits": [
+     3258763976,
+     1076537803,
+     1108707678
+    ],
+    "road_frame_normal_y_bits": 1065280512,
+    "road_height_bits": 1077641375
+   },
+   {
+    "racer": 2,
+    "last_road_position_bits": [
+     3257045197,
+     1077280597,
+     1107891084
+    ],
+    "road_frame_right_bits": [
+     3206076336,
+     914259968,
+     3209516372
+    ],
+    "road_frame_forward_bits": [
+     1061997056,
+     3180720128,
+     3206049792
+    ],
+    "road_frame_origin_bits": [
+     3256822813,
+     1073065587,
+     1107257332
+    ],
+    "road_frame_normal_y_bits": 1065307648,
+    "road_height_bits": 1074061326
+   },
+   {
+    "racer": 3,
+    "last_road_position_bits": [
+     3252626250,
+     1071662127,
+     1102705134
+    ],
+    "road_frame_right_bits": [
+     3206239183,
+     898777088,
+     3209393790
+    ],
+    "road_frame_forward_bits": [
+     1061892096,
+     3176751104,
+     3206225408
+    ],
+    "road_frame_origin_bits": [
+     3251168607,
+     1062796922,
+     1101417536
+    ],
+    "road_frame_normal_y_bits": 1065328640,
+    "road_height_bits": 1065741287
+   },
+   {
+    "racer": 4,
+    "last_road_position_bits": [
+     3247732048,
+     1067110003,
+     1099730572
+    ],
+    "road_frame_right_bits": [
+     3206408893,
+     928857088,
+     3209262579
+    ],
+    "road_frame_forward_bits": [
+     1061772800,
+     3171049472,
+     3206404096
+    ],
+    "road_frame_origin_bits": [
+     3247344720,
+     1055476734,
+     1098011206
+    ],
+    "road_frame_normal_y_bits": 1065344000,
+    "road_height_bits": 1057341785
+   },
+   {
+    "racer": 5,
+    "last_road_position_bits": [
+     3238691442,
+     1061766648,
+     1091502443
+    ],
+    "road_frame_right_bits": [
+     3206412881,
+     3081127424,
+     3209259197
+    ],
+    "road_frame_forward_bits": [
+     1061770240,
+     3170140160,
+     3206408704
+    ],
+    "road_frame_origin_bits": [
+     3234565400,
+     1006015738,
+     1086655997
+    ],
+    "road_frame_normal_y_bits": 1065345024,
+    "road_height_bits": 1038617421
+   },
+   {
+    "racer": 6,
+    "last_road_position_bits": [
+     1084462539,
+     1057662604,
+     3196695697
+    ],
+    "road_frame_right_bits": [
+     3206218692,
+     3072099328,
+     3209409295
+    ],
+    "road_frame_forward_bits": [
+     1061926400,
+     3138256896,
+     3206219264
+    ],
+    "road_frame_origin_bits": [
+     1083403651,
+     3179592540,
+     3222432538
+    ],
+    "road_frame_normal_y_bits": 1065352192,
+    "road_height_bits": 3179351080
+   },
+   {
+    "racer": 7,
+    "last_road_position_bits": [
+     1095494253,
+     1058855866,
+     3236578240
+    ],
+    "road_frame_right_bits": [
+     3205985482,
+     922818560,
+     3209583706
+    ],
+    "road_frame_forward_bits": [
+     1062100480,
+     1001586688,
+     3205985792
+    ],
+    "road_frame_origin_bits": [
+     1098609354,
+     3169328856,
+     3240677974
+    ],
+    "road_frame_normal_y_bits": 1065352192,
+    "road_height_bits": 3176422391
+   }
+  ]
+ }
+}

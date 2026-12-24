@@ -16,7 +16,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | `sub_4C3570` | verified | 825D6C=0 in 7/7 dumps -> non-random path; 7C4B30/7C4B84 blocks identical in 7 dumps; 7C4BEC=0, 7C4BF4=0 -> colours copied from cfg+0x34; 68A094[10]+940 = [0x3F7FFFFF,0x3F210C51,0x400F0A3D] |
-//! | `sub_452DA0` | partial | score table 0x5B87F8 i16[8] = [30,25,20,16,12,8,4,0] in 7/7 dumps; live 512-byte record rows are stack data (not in dumps) |
+//! | `sub_452DA0` | verified | Round648 dump-code oracle: the class-3 block at 0x1C6A70..0x1C7A70 (first 4096 B of the Tiers record, same SHA-256 in 7/7) holds the real all-zero placement grid + [7,1,0x22B0,0]; class-5/6 record arrays are in the dump too. Real 451120/451150 lookups, 40 (key,a2) rows, 10 positive and 30 zero rows, plus a5/sentinel/mode cases reproduce the score loop. |
 //! | `sub_4920F0` | verified | 729284=1 (6 dumps) / 0 + 729290=0x321D740 (dialog); 729294=0; 7C4BEC=0 -> CommPan |= 0x81, credits/racenow2 unchanged; menu strings at 0x597367.. |
 //! | `sub_4FC3F0` | verified | 82650C word=1 in 7/7 dumps -> `sub_4FB400(...,0x33)` gate branch; 5BD110="4.50", 5BD250=0, 82650E=0, 82651C=0, 5C3AD1=0 |
 //! | `sub_480700` | partial | current menu 0x726CF4 has 5 non-null strings; 729284=1/0 -> spacing 48/60; 8287C0=8 -> 726C9C=0 expected but dump holds 0xFF, rect bits imply width 190 not >=330 (stale) |
@@ -600,6 +600,185 @@ pub const R601Y_452DA0_ROW_STRIDE: u32 = 512;
 pub const R601Y_452DA0_CELL_STRIDE: u32 = 64;
 pub const R601Y_452DA0_CELL_OFFSET: u32 = 12;
 pub const R601Y_452DA0_SENTINEL: i32 = -1;
+
+// ---------------------------------------------------------------------------
+// Round648 dump-data oracle for sub_452DA0 (retail_dump_align601_y)
+//
+// The seven snapshots each hold the class-3 Tiers FILE block (0x1000 B =
+// first 4096 bytes of the 8880-byte record) at the address below.  All
+// seven blocks are byte-identical and contain only the header
+// [7,1,0x22b0,0]; the 512-byte placement grid (offset 12..4096) is all
+// zero.  Bytes past 0x1c7a70 belong to the next allocation, not the record.
+pub const R648_452DA0_TIERS_PTR: [u32; 7] = [
+    0x001C6A70, 0x001E6818, 0x001E6818, 0x001F6800, 0x001E6800, 0x001F6730, 0x001E6740,
+];
+pub const R648_452DA0_TIERS_BLOCK_SHA256: &str =
+    "bd1b0e3ac66f6f0197bec83def0004c1640de1d6f850e05799c3926f53bbc76a";
+pub const R648_452DA0_TIERS_HEADER: [u32; 4] = [7, 1, 0x22b0, 0];
+pub const R648_452DA0_TIERS_BLOCK_NONZERO_DWORDS: [u32; 3] = [0, 4, 8];
+pub const R648_452DA0_TIERDEF_BASE: [u32; 7] = [
+    0x001C29D4, 0x001E277C, 0x001E277C, 0x001F2764, 0x001E2764, 0x001F2694, 0x001E26A4,
+];
+pub const R648_452DA0_CIRCDEF_BASE: [u32; 7] = [
+    0x001C1A88, 0x001E1830, 0x001E1830, 0x001F1818, 0x001E1818, 0x001F1748, 0x001E1758,
+];
+// 451120(key) over the real class-5 stream (starts at record index 1 -> TierDef id 2)
+pub const R648_452DA0_ORACLE_451120_KEYS: [u32; 5] = [1, 2, 3, 11, 12];
+pub const R648_452DA0_ORACLE_451120_RET: [u32; 5] = [0, 1, 1, 1, 0];
+// 451150(id) over the real class-6 stream
+pub const R648_452DA0_ORACLE_451150_IDS: [u32; 4] = [1, 3, 12, 13];
+pub const R648_452DA0_ORACLE_451150_RET: [u32; 4] = [0, 1, 1, 0];
+// 451060(keys 1,1): the only class-3 record is index 0; lookup starts at index 1 -> EOF.
+pub const R648_452DA0_ORACLE_451060_1_1_RET: u32 = 0;
+// Running the real 452DA0 with a1 = the dump Tiers record (key1=1) returns 0;
+// *a3 stays untouched and acc stays zero (the TierDef lookup cannot resolve id 1).
+pub const R648_452DA0_ORACLE_REAL_RECORD_RET: u32 = 0;
+pub const R648_452DA0_ORACLE_REAL_RECORD_OUT_SENTINEL: u32 = 0xDEADBEEF;
+
+/// One positive-case row of the full dump-code oracle.  `sums` are the
+/// eight acc column sums produced by the dump grid/mode/rows/cols and the
+/// dumped score window; mode/rows/cols come from the CircDef record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R648452da0OracleCase {
+    pub key: u32,
+    pub a2: u32,
+    pub mode: i32,
+    pub rows: i32,
+    pub cols: i32,
+    pub out: u32,
+    pub sums: [i32; 8],
+}
+pub const R648_452DA0_ORACLE_POSITIVE: [R648452da0OracleCase; 10] = [
+    R648452da0OracleCase {
+        key: 2,
+        a2: 0,
+        mode: 0,
+        rows: 4,
+        cols: 7,
+        out: 7,
+        sums: [120, 120, 120, 120, 120, 120, 120, 120],
+    },
+    R648452da0OracleCase {
+        key: 2,
+        a2: 1,
+        mode: 1,
+        rows: 5,
+        cols: 5,
+        out: 5,
+        sums: [150, 150, 150, 150, 150, 150, 0, 0],
+    },
+    R648452da0OracleCase {
+        key: 2,
+        a2: 2,
+        mode: 2,
+        rows: 1,
+        cols: 1,
+        out: 1,
+        sums: [1, 1, 0, 0, 0, 0, 0, 0],
+    },
+    R648452da0OracleCase {
+        key: 3,
+        a2: 0,
+        mode: 0,
+        rows: 2,
+        cols: 7,
+        out: 7,
+        sums: [60, 60, 60, 60, 60, 60, 60, 60],
+    },
+    R648452da0OracleCase {
+        key: 3,
+        a2: 1,
+        mode: 0,
+        rows: 3,
+        cols: 4,
+        out: 4,
+        sums: [90, 90, 90, 90, 90, 0, 0, 0],
+    },
+    R648452da0OracleCase {
+        key: 3,
+        a2: 2,
+        mode: 1,
+        rows: 5,
+        cols: 5,
+        out: 5,
+        sums: [150, 150, 150, 150, 150, 150, 0, 0],
+    },
+    R648452da0OracleCase {
+        key: 3,
+        a2: 3,
+        mode: 2,
+        rows: 1,
+        cols: 1,
+        out: 1,
+        sums: [1, 1, 0, 0, 0, 0, 0, 0],
+    },
+    R648452da0OracleCase {
+        key: 4,
+        a2: 0,
+        mode: 0,
+        rows: 3,
+        cols: 5,
+        out: 5,
+        sums: [90, 90, 90, 90, 90, 90, 0, 0],
+    },
+    R648452da0OracleCase {
+        key: 5,
+        a2: 0,
+        mode: 0,
+        rows: 4,
+        cols: 7,
+        out: 7,
+        sums: [120, 120, 120, 120, 120, 120, 120, 120],
+    },
+    R648452da0OracleCase {
+        key: 5,
+        a2: 1,
+        mode: 0,
+        rows: 4,
+        cols: 5,
+        out: 5,
+        sums: [120, 120, 120, 120, 120, 120, 0, 0],
+    },
+];
+/// The remaining 30 oracle rows: (tier key, a2) return 0 and leave *a3
+/// at its sentinel (missing CircDef id or a2 >= TierDef field12).
+pub const R648_452DA0_ORACLE_NEGATIVE: [(u32, u32); 30] = [
+    (2, 3),
+    (3, 4),
+    (4, 1),
+    (5, 2),
+    (5, 3),
+    (5, 4),
+    (5, 5),
+    (6, 0),
+    (6, 1),
+    (6, 2),
+    (6, 3),
+    (6, 4),
+    (7, 0),
+    (7, 1),
+    (8, 0),
+    (8, 1),
+    (8, 2),
+    (8, 3),
+    (8, 4),
+    (8, 5),
+    (9, 0),
+    (9, 1),
+    (9, 2),
+    (9, 3),
+    (9, 4),
+    (9, 5),
+    (10, 0),
+    (10, 1),
+    (11, 0),
+    (11, 1),
+];
+/// a5 row-limit override: (a5, acc[0].sum) for key=2, a2=0, CircDef3
+/// (rows=4, cols=7, mode=0, all-zero grid).  a5 != -1 uses a5+1 rows and
+/// ignores the declared row count, so a5=10 reads 11 zero rows.
+pub const R648_452DA0_ORACLE_A5: [(i32, i32); 6] =
+    [(0, 30), (1, 60), (2, 90), (3, 120), (4, 150), (10, 330)];
 
 // ---- sub_4920F0 dump: menu flag gates ------------------------------------
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2352,6 +2531,121 @@ mod tests {
         r601y_452da0_accumulate(1, &[one_cell], 1, 4, &mut acc4, &R601Y_452DA0_WINDOW);
         assert_eq!(acc4[0], R601y452da0Acc { sum: 25, column: 0 });
         assert_eq!(acc4[1], R601y452da0Acc::default());
+    }
+
+    #[test]
+    fn r648_452da0_dump_code_oracle_real_records_and_score_loop() {
+        // The seven snapshots hold the same 4096-byte FILE block for the class-3
+        // Tiers record (the placed table itself; bytes past the block are the
+        // next allocation, not the record).
+        assert_eq!(R648_452DA0_TIERS_PTR.len(), 7);
+        assert_eq!(R648_452DA0_TIERS_PTR[0], 0x001C_6A70);
+        assert_eq!(R648_452DA0_TIERS_PTR[1], 0x001E_6818);
+        assert_eq!(R648_452DA0_TIERS_PTR[6], 0x001E_6740);
+        assert_eq!(R648_452DA0_TIERS_HEADER, [7, 1, 0x22b0, 0]);
+        assert_eq!(R648_452DA0_TIERS_BLOCK_NONZERO_DWORDS, [0, 4, 8]);
+        assert_eq!(
+            R648_452DA0_TIERS_BLOCK_SHA256,
+            "bd1b0e3ac66f6f0197bec83def0004c1640de1d6f850e05799c3926f53bbc76a"
+        );
+        assert_eq!(R648_452DA0_TIERDEF_BASE[0], 0x001C_29D4);
+        assert_eq!(R648_452DA0_TIERDEF_BASE[6], 0x001E_26A4);
+        assert_eq!(R648_452DA0_CIRCDEF_BASE[0], 0x001C_1A88);
+        assert_eq!(R648_452DA0_CIRCDEF_BASE[6], 0x001E_1758);
+
+        // Dump-code lookup oracle with fseek/fread served from the dump own
+        // record arrays.  450EC0 starts at record index 1, so 451120(key=1)
+        // misses (ids 2..11 are scanned); 451150(id) starts at CircDef id 2.
+        assert_eq!(R648_452DA0_ORACLE_451120_KEYS, [1, 2, 3, 11, 12]);
+        assert_eq!(R648_452DA0_ORACLE_451120_RET, [0, 1, 1, 1, 0]);
+        assert_eq!(R648_452DA0_ORACLE_451150_IDS, [1, 3, 12, 13]);
+        assert_eq!(R648_452DA0_ORACLE_451150_RET, [0, 1, 1, 0]);
+        assert_eq!(R648_452DA0_ORACLE_451060_1_1_RET, 0);
+        assert_eq!(R648_452DA0_ORACLE_REAL_RECORD_RET, 0);
+        assert_eq!(R648_452DA0_ORACLE_REAL_RECORD_OUT_SENTINEL, 0xDEAD_BEEF);
+
+        // Full sub_452DA0 dump-code oracle: 40 (key, a2) rows; 10 positive.
+        // The positive runs use a scratch copy of the dumped Tiers record with
+        // dword[1] set to the real TierDef id; grid bytes are the dump bytes.
+        assert_eq!(R648_452DA0_ORACLE_POSITIVE.len(), 10);
+        let zero_rows = [[0i32; 16]; 16];
+        for c in R648_452DA0_ORACLE_POSITIVE.iter() {
+            let mut acc = [R601y452da0Acc::default(); 8];
+            r601y_452da0_accumulate(
+                c.mode,
+                &zero_rows,
+                c.rows as usize,
+                c.cols,
+                &mut acc,
+                &R601Y_452DA0_WINDOW,
+            );
+            assert_eq!(c.out, c.cols as u32);
+            for k in 0..8usize {
+                assert_eq!(acc[k].sum, c.sums[k], "key {} a2 {} k {}", c.key, c.a2, k);
+                if k <= c.cols as usize {
+                    assert_eq!(acc[k].column, k as i32);
+                } else {
+                    assert_eq!(acc[k].column, 0);
+                }
+            }
+        }
+        assert_eq!(R648_452DA0_ORACLE_NEGATIVE.len(), 30);
+        assert!(R648_452DA0_ORACLE_NEGATIVE.contains(&(2, 3))); // a2 == TierDef field12
+        assert!(R648_452DA0_ORACLE_NEGATIVE.contains(&(5, 2))); // CircDef id 13 missing
+        assert!(R648_452DA0_ORACLE_NEGATIVE.contains(&(6, 0))); // CircDef id 16 missing
+        assert!(R648_452DA0_ORACLE_NEGATIVE.contains(&(11, 1)));
+
+        // a5 != -1 overrides rows (v19 = a5 + 1) even beyond the declared row
+        // count: the dump grid stays zero so every extra row still scores 30.
+        for &(a5, want) in R648_452DA0_ORACLE_A5.iter() {
+            let mut acc = [R601y452da0Acc::default(); 8];
+            r601y_452da0_accumulate(
+                0,
+                &zero_rows,
+                (a5 + 1) as usize,
+                7,
+                &mut acc,
+                &R601Y_452DA0_WINDOW,
+            );
+            assert_eq!(acc[0].sum, want, "a5 {a5}");
+            assert_eq!(acc[7].sum, want);
+        }
+
+        // Sentinel / cell-score branches on the dumped grid.
+        // first cell -1: early return before writing *a3 (oracle left 0xDEADBEEF).
+        assert!(!r601y_452da0_guards(0, 3, -1));
+        let mut r = [[0i32; 16]; 16];
+        r[1][0] = -1;
+        let mut acc = [R601y452da0Acc::default(); 8];
+        r601y_452da0_accumulate(0, &r, 4, 7, &mut acc, &R601Y_452DA0_WINDOW);
+        assert_eq!(acc[0].sum, 30);
+        assert_eq!(acc[7].sum, 30);
+        let mut r = [[0i32; 16]; 16];
+        r[0][2] = -1;
+        let mut acc = [R601y452da0Acc::default(); 8];
+        r601y_452da0_accumulate(0, &r, 4, 7, &mut acc, &R601Y_452DA0_WINDOW);
+        assert_eq!(acc[0].sum, 120);
+        assert_eq!(acc[2].sum, 90);
+        let mut r = [[0i32; 16]; 16];
+        r[0][..8].copy_from_slice(&[0, 1, 2, 3, 4, 5, 6, 7]);
+        let mut acc = [R601y452da0Acc::default(); 8];
+        r601y_452da0_accumulate(0, &r, 4, 7, &mut acc, &R601Y_452DA0_WINDOW);
+        assert_eq!(
+            [
+                acc[0].sum, acc[1].sum, acc[2].sum, acc[3].sum, acc[4].sum, acc[5].sum, acc[6].sum,
+                acc[7].sum
+            ],
+            [120, 115, 110, 106, 102, 98, 94, 90]
+        );
+        // mode 2 (real CircDef id 5, key=2, a2=2): a non-zero cell adds 0 but
+        // its column slot is still written (column=1, sum=0).
+        let mut r = [[0i32; 16]; 16];
+        r[0][1] = 1;
+        let mut acc = [R601y452da0Acc::default(); 8];
+        r601y_452da0_accumulate(2, &r, 1, 1, &mut acc, &R601Y_452DA0_WINDOW);
+        assert_eq!(acc[0].sum, 1);
+        assert_eq!(acc[1].sum, 0);
+        assert_eq!(acc[1].column, 1);
     }
 
     #[test]

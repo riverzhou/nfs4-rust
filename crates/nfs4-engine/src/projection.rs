@@ -242,6 +242,22 @@ impl RetailView {
         ]
     }
 
+    /// 3x3 matrix layout of view context `+0x44` as consumed by `sub_454100`:
+    /// `out_i = x*M[i] + y*M[3+i] + z*M[6+i] + t[i]`.
+    pub fn matrix9(&self) -> [f32; 9] {
+        [
+            self.right[0],
+            self.up[0],
+            self.forward[0],
+            self.right[1],
+            self.up[1],
+            self.forward[1],
+            self.right[2],
+            self.up[2],
+            self.forward[2],
+        ]
+    }
+
     /// `sub_454100` tail: z==1.0 guard, double reciprocal, screen x/y with
     /// `h*rhw` evaluated in double, and the f32 depth sample for `Rvx.z`.
     #[inline]
@@ -252,7 +268,21 @@ impl RetailView {
         u: f32,
         vtx_v: f32,
     ) -> nfs4_gfx::thrash::Rvx {
-        let p = self.camera_space(world);
+        self.project_camera_rvx(self.camera_space(world), color, u, vtx_v)
+    }
+
+    /// Round 658: `sub_454100` tail applied to an already camera-space point.
+    /// The rival path (`sub_4F0E00` / `sub_4F1120`) hands `sub_454100` a
+    /// pre-transformed `src*C + q` point instead of going through
+    /// `camera_space`, so the reciprocal / screen mapping tail is shared here.
+    #[inline]
+    pub fn project_camera_rvx(
+        &self,
+        p: [f32; 3],
+        color: u32,
+        u: f32,
+        vtx_v: f32,
+    ) -> nfs4_gfx::thrash::Rvx {
         let mut z = p[2];
         if z.to_bits() == 0x3F80_0000 {
             // sub_454100: `if (bits == 1.0f) z = 0x37800080` (1/65536 + 1 ULP),
@@ -271,6 +301,111 @@ impl RetailView {
         };
         nfs4_gfx::thrash::Rvx::new(x, y, z_out, rhw, color, u, vtx_v)
     }
+}
+
+/// Default-on rollback switch for the Round 658 rival `sub_4F0E00` /
+/// `sub_4F1120` per-part path: `NFS4_RETAIL_RIVAL=0` (or `false`) keeps the
+/// legacy f32 `vp * model * v` rival vertex transform.
+pub fn retail_rival_affine_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| match std::env::var("NFS4_RETAIL_RIVAL") {
+        Ok(v) => !(v == "0" || v.eq_ignore_ascii_case("false")),
+        Err(_) => true,
+    })
+}
+
+/// Round 658: `sub_54B9E0` 3x3 multiply `out = A*B` (row-major 9 floats),
+/// x87 80-bit accumulation per element, one f32 store. The original orders the
+/// three products as `((A[i][0]*B[0][j] + A[i][1]*B[1][j]) + A[i][2]*B[2][j])`
+/// (objdump 0x54b9e0..0x54baeb: faddp pair then the third product).
+pub fn mat3_mul_54b9e0(a: &[f32; 9], b: &[f32; 9]) -> [f32; 9] {
+    let mut out = [0.0f32; 9];
+    for i in 0..3 {
+        for j in 0..3 {
+            let s = (f64::from(a[i * 3]) * f64::from(b[j])
+                + f64::from(a[i * 3 + 1]) * f64::from(b[3 + j]))
+                + f64::from(a[i * 3 + 2]) * f64::from(b[6 + j]);
+            out[i * 3 + j] = s as f32;
+        }
+    }
+    out
+}
+
+/// Round 658: `sub_4F0E00`'s per-part origin -> view translation `q`.
+///
+/// `a3` (`FCE partCoords[part]`, 3 f32 at header +0x120 + 12*part) is first
+/// rotated by the racer basis (`a5`, rows = model x/y/z axes) and translated
+/// by the racer origin (`a6`, `racer+8`); each component is rounded to f32.
+/// That world point is then transformed by the view rotation (`a7`,
+/// `view+0x44`) and view translation (`a8`, `view+0x38`), again rounding each
+/// stage to f32. Disassembly 0x4f0f99..0x4f1050 keeps the x87 accumulators in
+/// the order `((x*M[i] + y*M[3+i]) + z*M[6+i]) + t[i]`.
+pub fn rival_part_view(
+    part: [f32; 3],
+    racer_pos: [f32; 3],
+    racer_basis_rows: &[f32; 9],
+    view: &RetailView,
+) -> [f32; 3] {
+    let mut p = [0.0f32; 3];
+    for i in 0..3 {
+        let s = ((f64::from(part[0]) * f64::from(racer_basis_rows[i])
+            + f64::from(part[1]) * f64::from(racer_basis_rows[3 + i]))
+            + f64::from(part[2]) * f64::from(racer_basis_rows[6 + i]))
+            + f64::from(racer_pos[i]);
+        p[i] = s as f32;
+    }
+    let m = view.matrix9();
+    let t = view.translation;
+    let mut q = [0.0f32; 3];
+    for i in 0..3 {
+        let s = ((f64::from(p[0]) * f64::from(m[i]) + f64::from(p[1]) * f64::from(m[3 + i]))
+            + f64::from(p[2]) * f64::from(m[6 + i]))
+            + f64::from(t[i]);
+        q[i] = s as f32;
+    }
+    q
+}
+
+/// Round 658: `sub_454100` applied to one rival local vertex with the
+/// combined matrix `C = a5*a7` (`sub_54B9E0`) and per-part translation `q`.
+/// `out_i = (((src.x*C[i] + src.y*C[3+i]) + src.z*C[6+i]) + q[i])`, one f32
+/// store per component.
+pub fn rival_camera_space(src: [f32; 3], q: [f32; 3], combined: &[f32; 9]) -> [f32; 3] {
+    let mut out = [0.0f32; 3];
+    for i in 0..3 {
+        let s = ((f64::from(src[0]) * f64::from(combined[i])
+            + f64::from(src[1]) * f64::from(combined[3 + i]))
+            + f64::from(src[2]) * f64::from(combined[6 + i]))
+            + f64::from(q[i]);
+        out[i] = s as f32;
+    }
+    out
+}
+
+/// Round 658: `sub_546CB0` :OH extra Y rotation matrix (a4 of `sub_4F1120`)
+/// from `racer+0x988` (turns). `sub_5471c0/5471e0` multiply the angle by the
+/// double constant 0x401921fb2c756daf (6.283184714, not exact TAU) before
+/// `fsin`/`fcos`; the matrix layout is `[c,0,-s; 0,1,0; s,0,c]` as written by
+/// `sub_546CB0` (objdump 0x546cc7..0x546d02). `sub_4F04A0` applies it as a
+/// left rotation on every vertex whose flag byte has bit 2 clear.
+pub fn rival_oh_rotation(turns: f32) -> [f32; 9] {
+    let angle = f64::from(turns) * f64::from_bits(0x4019_21fb_2c75_6daf);
+    let s = angle.sin() as f32;
+    let c = angle.cos() as f32;
+    [c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c]
+}
+
+/// `sub_4F04A0` pre-rotation of a rival vertex by the per-part matrix `a4`.
+/// Same layout/order as `sub_454100`'s affine without the translation:
+/// `out_i = ((x*m[i] + y*m[3+i]) + z*m[6+i])`.
+pub fn rival_rotate_src(src: [f32; 3], m: &[f32; 9]) -> [f32; 3] {
+    let mut out = [0.0f32; 3];
+    for i in 0..3 {
+        let s = (f64::from(src[0]) * f64::from(m[i]) + f64::from(src[1]) * f64::from(m[3 + i]))
+            + f64::from(src[2]) * f64::from(m[6 + i]);
+        out[i] = s as f32;
+    }
+    out
 }
 
 /// Batch form used by `sub_453FB0` (vertices are 3 consecutive f32 values,
@@ -472,8 +607,7 @@ mod tests {
             ),
         ];
         let vp = with_retail_principal_point(
-            Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0))
-                * camera.view_projection(960.0 / 540.0),
+            Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0)) * camera.view_projection(960.0 / 540.0),
         );
         for (world, want_rhw, legacy_rhw) in samples {
             let p = view.camera_space(Vec3::from_array(world));
@@ -488,5 +622,67 @@ mod tests {
         let rvx = view.project_rvx(Vec3::from_array(samples[0].0), 0xFFFF_FFFF, 0.0, 0.0);
         assert_eq!(rvx.rhw.to_bits(), samples[0].1);
         assert_eq!(rvx.z.to_bits(), retail_depth_from_rhw(rvx.rhw).to_bits());
+    }
+
+    /// Round 658: `sub_54B9E0` matrix multiply for rival `a5*a7`.
+    ///
+    /// `a5` is the captured racer basis rows of racer[1] (tick451 overlay
+    /// raw_ad4 +0x34/+0x40/+0x4c); `a7` is the gstate view rotation
+    /// `[right.x,up.x,fwd.x, right.y,up.y,fwd.y, right.z,up.z,fwd.z]`.
+    /// The pinned bits exercise the original add order
+    /// `((A[i][0]*B[0][j] + A[i][1]*B[1][j]) + A[i][2]*B[2][j])`.
+    #[test]
+    fn rival_54b9e0_combined_matrix_matches_captured_capsule() {
+        let a = [
+            f32::from_bits(0xbf16fb1f),
+            f32::from_bits(0xb68dc000),
+            f32::from_bits(0xbf4eb3f7),
+            f32::from_bits(0x3dbf5000),
+            f32::from_bits(0x3f7e4400),
+            f32::from_bits(0xbd8bc000),
+            f32::from_bits(0x3f4d5400),
+            f32::from_bits(0xbdece000),
+            f32::from_bits(0xbf15fa00),
+        ];
+        let b = [
+            f32::from_bits(0xbf161377),
+            f32::from_bits(0x3dd14000),
+            f32::from_bits(0x3f4db800),
+            f32::from_bits(0x34c80000),
+            f32::from_bits(0x3f7df200),
+            f32::from_bits(0xbe013000),
+            f32::from_bits(0xbf4f5e14),
+            f32::from_bits(0xbd977000),
+            f32::from_bits(0xbf14e200),
+        ];
+        let c = mat3_mul_54b9e0(&a, &b);
+        let want = [
+            0x3f7ff21a, 0xba12300e, 0xbb8e86da, 0x3a06309b, 0x3f7ff5be, 0xbc2ce784, 0x3b8eb70e,
+            0x3c2c9d85, 0x3f7ff511,
+        ];
+        assert_eq!(c.map(f32::to_bits), want);
+    }
+
+    /// Round 658: `sub_546CB0` :OH extra Y rotation from `racer+0x988` turns.
+    /// The retail sin/cos constant is the double 0x401921fb2c756daf
+    /// (6.283184714, not exact TAU), so e.g. turns=0.05f32 gives sin bits
+    /// 0x3e9e3779 and cos bits 0x3f737871 (1 ULP from exact sin(18 deg)).
+    #[test]
+    fn rival_oh_rotation_matches_546cb0_turn_scale() {
+        let m = rival_oh_rotation(f32::from_bits(0x3d4ccccd)); // +0.05 turns
+        assert_eq!(m[0].to_bits(), 0x3f737871);
+        assert_eq!(m[2].to_bits(), 0xbe9e3779);
+        assert_eq!(m[4], 1.0);
+        assert_eq!(m[6].to_bits(), 0x3e9e3779);
+        assert_eq!(m[8].to_bits(), 0x3f737871);
+        let n = rival_oh_rotation(f32::from_bits(0xbd75c28f)); // -0.06 turns
+        assert_eq!(n[0].to_bits(), 0x3f6e05d5);
+        assert_eq!(n[2].to_bits(), 0x3ebc7ad1);
+        assert_eq!(n[6].to_bits(), 0xbebc7ad1);
+        // out = L(a4) * src: [c,0,-s; 0,1,0; s,0,c]^T, i.e. x'=c*x+s*z.
+        let r = rival_rotate_src([1.0, 2.0, 0.0], &m);
+        assert_eq!(r[0].to_bits(), m[0].to_bits());
+        assert_eq!(r[2].to_bits(), m[2].to_bits());
+        assert_eq!(r[1], 2.0);
     }
 }

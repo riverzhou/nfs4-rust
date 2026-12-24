@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-24 Round 636 末（代码梳理，不改计数）**：`verified=5310`,`partial=308`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 636 = **代码梳理**：684 个对齐模块（1,022,772 行）从 `nfs4-engine` 拆到新 crate **`crates/nfs4-align`**（9836 tests，全过）；`nfs4-engine` 现 40,187 行 / 208 tests；新增 `nfs4-align/src/common.rs`（DUMPS/FnMeta/ObsRow/obs）并 alias 59 FnMeta+49 ObsRow+240 DUMPS 常量；5,487 处 ledger rust_impl 路径改为 `crates/nfs4-align/src/...`；`cargo test --workspace` **10306 passed / 0 failed**。后续继续精简（obs 表宏化、去重复 helper 等）。
+>
 > **2026-12-24 Round 635 末最新计数**：`verified=5310`,`partial=308`,`analysis_only=0`,`out_of_scope=751`,`untouched=0`（总6369）。Round 635：最后 65 个 T2（1547–6130 B，按字节均衡分 8 组 LF/LG/LH/LI/LJ/LK/LL/LM）**全部 verified** → **analysis_only 归零**。新模块 retail_dump_align635_{lf,lg,lh,li,lj,lk,ll,lm}.rs；`cargo test --workspace` **10306 passed / 0 failed**。**注意：analysis_only=0 ≠ 整体完成** — 仍有 308 partial、Stage1 45 gap、Stage4 partial（默认 extra 1821、debug env 未 promote）、阶段5未开始。两次 DSH 崩溃(OOM)已恢复；此后 cargo 测试串行（CARGO_BUILD_JOBS=1 PROFILE_TEST_DEBUG=0）。
 >
 > **2026-12-24 Round 634 末最新计数**：`verified=5245`,`partial=308`,`analysis_only=65`,`out_of_scope=751`,`untouched=0`（总6369）。Round 634：8 子代 ×24 = 192（KX、KY、KZ、LA、LB、LC、LD、LE，704–1544 B，T2 callers=0/1）→ **192 verified**（0 partial）。**DSH 10:43 崩溃**后由 6 个 takeover 修复 kz/ld/ky/la/lc/le 并集齐 ledger；新模块 retail_dump_align634_{kx,ky,kz,la,lb,lc,ld,le}.rs；`cargo test --workspace` **10233 passed / 0 failed**。T2 已做 877/941，剩 65（1547–6130 B）。阶段4仍 partial、阶段5未开始。

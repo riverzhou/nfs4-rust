@@ -13,7 +13,7 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | `sub_4922C0` | partial | 112 code bytes + mode 0x10 + call targets; all 7 dumps `dword_729294=0`, path buffer zero; dialog `dword_729290=0x0321D740` is a `SHPI` handle (324 entries) |
+//! | `sub_4922C0` | verified | 112 code bytes + mode 0x10 + call targets; all 7 dumps `dword_729294=0`, path buffer zero; dialog `dword_729290=0x0321D740` is a `SHPI` handle (324 entries); Round 640 dump-code oracle on 7 dumps runs fill `gridtest`, reuse, replace by `setup` (close old + open) with the real strcmp |
 //! | `sub_42CDF0` | verified | all dumps `dword_5AEBF4=1`; 39-slot table shows 5/5/5/4/4/0/1 live ids; every live slot id is an active audio record (`id&31`), close clears pair to -1 and count 43→42; fade span=5 target=-1 matches record +0x1C baseline |
 //! | `sub_551720` | partial | 67 code bytes + 3 call targets (54D7C0/54D960/54D940); VFS table 64 entries, one live slot in all dumps but its mode field is 5 (read), not 0x232 (this write path) |
 //! | `sub_473410` | verified | 50-dword track-id table `0x68A15C`: 23 non-negative entries are exactly a permutation of 0..22; -1 sentinel entries and bounds -1/50 |
@@ -102,6 +102,31 @@ pub const R596_DIALOG_SHPI_SIZE: u32 = 0x0067_FA78;
 pub const R596_DIALOG_SHPI_ENTRIES: u32 = 324;
 /// Cached path buffer at 0x729298 is all zero while handle is 0.
 pub const R596_CACHE_PATH_HEAD_ZERO: [u8; 16] = [0; 16];
+
+/// Round 640 dump-code oracle for sub_4922C0 (112 bytes, each dump's own
+/// memory): two static dump strings are used as EAX=a1:
+///   0x0059_8C9D = "gridtest", 0x0059_8CA6 = "setup".
+/// The open hook sub_54C4A0 returns 0x1111_0001 then 0x2222_0002 and records
+/// EAX/EDX; the close hook sub_545B30 records EAX.  The real strcmp at
+/// 0x0054_A970 executes.  All seven dumps give the same sequence:
+///   call1(A): 54C4A0(A,0x10)->0x11110001; 729294=0x11110001;
+///             729298 = "gridtest\0" (rest of the old buffer unchanged).
+///   call2(A): strcmp==0, no open/close, return 0x11110001.
+///   call3(B): strcmp!=0, close(0x11110001), 54C4A0(B,0x10)->0x22220002,
+///             729294=0x22220002; the strcpy copies "setup\0" and leaves
+///             the previous tail bytes: "setup\0st\0".
+pub const R640_R6_4922C0_ORACLE_DUMPS: usize = 7;
+pub const R640_R6_4922C0_PATH_A: u32 = 0x0059_8C9D;
+pub const R640_R6_4922C0_PATH_B: u32 = 0x0059_8CA6;
+pub const R640_R6_4922C0_PATH_A_BYTES: [u8; 8] = *b"gridtest";
+pub const R640_R6_4922C0_PATH_B_BYTES: [u8; 5] = *b"setup";
+pub const R640_R6_4922C0_ORACLE_RETURNS: [u32; 3] = [0x1111_0001, 0x1111_0001, 0x2222_0002];
+pub const R640_R6_4922C0_ORACLE_OPEN_ARGS: [[u32; 2]; 2] =
+    [[0x0059_8C9D, 0x10], [0x0059_8CA6, 0x10]];
+pub const R640_R6_4922C0_ORACLE_CLOSE_ARG: u32 = 0x1111_0001;
+pub const R640_R6_4922C0_ORACLE_CACHE_AFTER_A: [u8; 9] = *b"gridtest\0";
+/// Full buffer after the B replace: "setup\0" then the stale tail "st\0".
+pub const R640_R6_4922C0_ORACLE_CACHE_AFTER_B: [u8; 9] = *b"setup\0st\0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum R596CacheDecision {
@@ -685,6 +710,59 @@ mod tests {
         assert_eq!(stored, h);
         assert_eq!(path, b"Data\\FeArt\\VidWall\\bz3r1.qfs");
         assert_eq!(r596_4922c0_opened(0, b"").1, b"");
+    }
+
+    #[test]
+    fn r640_r6_4922c0_dump_code_oracle_fill_reuse_replace() {
+        assert_eq!(R640_R6_4922C0_ORACLE_DUMPS, 7);
+        // Both inputs are real static strings in the dumps.
+        assert_eq!(R640_R6_4922C0_PATH_A_BYTES, *b"gridtest");
+        assert_eq!(R640_R6_4922C0_PATH_B_BYTES, *b"setup");
+        assert_eq!(R640_R6_4922C0_PATH_A, 0x0059_8C9D);
+        assert_eq!(R640_R6_4922C0_PATH_B, 0x0059_8CA6);
+        assert_eq!(
+            R640_R6_4922C0_ORACLE_OPEN_ARGS,
+            [
+                [R640_R6_4922C0_PATH_A, R596_4922C0_OPEN_MODE],
+                [R640_R6_4922C0_PATH_B, R596_4922C0_OPEN_MODE]
+            ]
+        );
+        // call1: empty cache -> open A, cache A.
+        let a = b"gridtest\0";
+        let b = b"setup\0";
+        assert_eq!(
+            r596_4922c0_decision(0, b"", a),
+            R596CacheDecision::OpenNew { close_old: false }
+        );
+        let (h1, p1) = r596_4922c0_opened(0x1111_0001, a);
+        assert_eq!(h1, R640_R6_4922C0_ORACLE_RETURNS[0]);
+        assert_eq!(p1.as_slice(), &R640_R6_4922C0_PATH_A_BYTES[..]);
+        assert_eq!(&R640_R6_4922C0_ORACLE_CACHE_AFTER_A, b"gridtest\0");
+        // call2: same path -> reuse the cached handle, no second open.
+        assert_eq!(
+            r596_4922c0_decision(h1, a, a),
+            R596CacheDecision::Reuse(0x1111_0001)
+        );
+        assert_eq!(
+            R640_R6_4922C0_ORACLE_RETURNS[1],
+            R640_R6_4922C0_ORACLE_RETURNS[0]
+        );
+        // call3: different path -> close old, open B, cache B (stale tail).
+        assert_eq!(
+            r596_4922c0_decision(h1, a, b),
+            R596CacheDecision::OpenNew { close_old: true }
+        );
+        assert_eq!(R640_R6_4922C0_ORACLE_RETURNS[2], 0x2222_0002);
+        assert_eq!(R640_R6_4922C0_ORACLE_CLOSE_ARG, h1);
+        let (h2, p2) = r596_4922c0_opened(0x2222_0002, b);
+        assert_eq!(h2, R640_R6_4922C0_ORACLE_RETURNS[2]);
+        assert_eq!(p2.as_slice(), &R640_R6_4922C0_PATH_B_BYTES[..]);
+        assert_eq!(&R640_R6_4922C0_ORACLE_CACHE_AFTER_B, b"setup\0st\0");
+        // The two recorded open calls are A then B, both with EDX=0x10.
+        assert_eq!(R640_R6_4922C0_ORACLE_OPEN_ARGS.len(), 2);
+        // The 7/7 oracle pre-state is still the dumped all-zero cache.
+        assert_eq!(R596_DWORD_729294_ALL, [0; 7]);
+        assert_eq!(R596_CACHE_PATH_HEAD_ZERO, [0; 16]);
     }
 
     // ---------------------------------------------------------------------

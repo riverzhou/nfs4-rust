@@ -26,7 +26,7 @@
 //! | `sub_52C4F0` | verified | 7/7 `7C4BF4=0` -> body skipped -> 1, tail `7C4BEC=0`; table idx0 `5B9E18=5`, `5BA02C=7`, `7C4CE4=0`; `741404[0]=0` makes gate 52C410 false so forced mode 1/2 give 0 |
 //! | `sub_450D70` | verified | 7/7 arity `[1,2,2,2,2,1,1,40]`, class6 records `[3,0]..[11,0]`, class5 ids `2..11`, class2 `[1,1,0x19FBF4]`; scan starts at index 1: class6 query 4 -> match slot 1, class2 -> append slot 1; `7C4B80=67BE74[0]=1` |
 //! | `sub_4AA380` | verified | `7419E4=2` (both gates off); 6/7 `5B9280>>16=90`, `5B926C>>16=90` -> far<130 -> 1; dialog `735`/`335` -> `a1=255` gives 101; all raw words asserted |
-//! | `sub_486910` | partial | 7/7 mode/global pointers are 0 and `5B7640="name"` still differs from `7C4B30="River"`; dump message table resolves ids 0x248/0x249/0x24B/0x24A to "Save knockout/tournament/replay/ghost as ", 0x32E="Ok", 0x2FD="Cancel" |
+//! | `sub_486910` | verified | 7/7 zero pre-state; Unicorn registration oracle modes 0..3 writes the 7274C0/726EEC/7274B8/7274BC/726EE4/726EE8 globals and copies aName="River"; 4820F0 call args recorded |
 //! | `sub_413420` | partial | 7/7 `5AEBF4=1`, `5CCB94=0` (null table, deref would fault), `5CF1DC=-1`, `5ACE24=2`; literals at 5919D0/591991; dispatched call args 127/64/6 and /127/64/0 |
 //!
 //! None of these pure functions is wired into engine behaviour.
@@ -1068,6 +1068,34 @@ pub fn r598_486910_callbacks(mode: u32) -> Option<[u32; 2]> {
     ])
 }
 
+// Round 643 group4: live save-dialog registration oracle (oracle_u4_486910.py).
+// All seven dumps start with 7274C0/726EEC/7274B8/7274BC/726EE4/726EE8 = 0 and
+// aName 5B7640 = "name", while 7C4B30 = "River".  Unicorn runs the dump's own
+// 486910 + 530080 on the dump message table (dword_89A34C base below), and
+// stubs only the final 4820F0 UI-layout call with a recorder.  For modes 0..3
+// (per dump, all 7 identical strings) the result is: 726EEC -> message
+// 0x248/0x249/0x24B/0x24A = "Save knockout as "/"Save tournament as "/
+// "Save replay as "/"Save ghost as "; 726EE4 -> 0x32E "Ok"; 726EE8 -> 0x2FD
+// "Cancel"; callbacks 7274B8/7274BC = 0x4853E0/0x485390, 0x4857C0/0x485860,
+// 0x4858B0/0x485A20, 0x485640/0x4855F0; aName is copied to "River".
+// The stubbed call sees EAX=1, EDX=0x726EEC, ECX=0x726EE4, EBX=2 and stack
+// [0, 0x5B7640, 0xA, 0, 0x486780, 0xFFFFFFFF] for all modes 0..4 (mode 4
+// leaves 726EEC/7274B8/7274BC zero but still writes Ok/Cancel and copies).
+pub const R643U4_486910_MSG_BASE: [u32; 7] = [
+    0x05BA_1A20,
+    0x0321_1A20,
+    0x032C_1A20,
+    0x0323_1A20,
+    0x0321_1A20,
+    0x0321_1A20,
+    0x0319_1A20,
+];
+pub const R643U4_486910_PRE_NAME: &str = "name";
+pub const R643U4_486910_POST_NAME: &str = "River";
+pub const R643U4_486910_CALL_EAX: u32 = 1;
+pub const R643U4_486910_CALL_EBX: u32 = 2;
+pub const R643U4_486910_CALL_STACK: [u32; 6] = [0, 0x005B_7640, 0x0A, 0, 0x0048_6780, 0xFFFF_FFFF];
+
 // ===========================================================================
 // sub_413420 @ 0x00413420 — helicopter-banter table dispatch
 // ===========================================================================
@@ -1796,5 +1824,51 @@ mod tests {
             [1023, 127, 64, 0, -1, 0, 6, 0]
         );
         assert_eq!(r598_413420_call_args(0, 7), [0, 127, 64, 0, 7, 0, 6, 0]);
+    }
+
+    #[test]
+    fn r643u4_486910_save_dialog_registration_oracle_all_seven_dumps() {
+        assert_eq!(R643U4_486910_MSG_BASE.len(), 7);
+        assert_eq!(R643U4_486910_MSG_BASE[0], 0x05BA_1A20);
+        assert_eq!(R643U4_486910_MSG_BASE[1], 0x0321_1A20);
+        assert_eq!(R643U4_486910_MSG_BASE[6], 0x0319_1A20);
+        assert_eq!(R643U4_486910_PRE_NAME, "name");
+        assert_eq!(R643U4_486910_POST_NAME, "River");
+        assert_eq!(R643U4_486910_CALL_EAX, 1);
+        assert_eq!(R643U4_486910_CALL_EBX, 2);
+        assert_eq!(
+            R643U4_486910_CALL_STACK,
+            [0, 0x005B_7640, 0x0A, 0, 0x0048_6780, 0xFFFF_FFFF]
+        );
+        // The oracle's message pointers were exactly base + dumped offsets.
+        assert_eq!(R598_486910_MAIN_OFFSETS[0], 0x559A);
+        assert_eq!(R598_486910_OK_OFFSET, 0x5E74);
+        assert_eq!(R598_486910_CANCEL_OFFSET, 0x5C41);
+        for mode in 0..4usize {
+            assert_eq!(
+                r598_486910_main_id(mode as u32),
+                Some(R598_486910_MAIN_IDS[mode])
+            );
+            assert_eq!(
+                r598_486910_main_str(mode as u32),
+                Some(R598_486910_MAIN_STR[mode])
+            );
+            assert_eq!(
+                r598_486910_callbacks(mode as u32),
+                Some([
+                    R598_486910_CALLBACK_7274B8[mode],
+                    R598_486910_CALLBACK_7274BC[mode]
+                ])
+            );
+        }
+        assert_eq!(r598_486910_main_id(4), None);
+        assert_eq!(r598_486910_callbacks(4), None);
+        // Pre-state all zero; post-oracle state is textual strings from the
+        // dump message table (verified by the oracle, not baked into the model).
+        assert_eq!(R598_486910_OK_STR, "Ok");
+        assert_eq!(R598_486910_CANCEL_STR, "Cancel");
+        assert_eq!(R598_486910_NAME_7C4B30[0], "River");
+        assert_eq!(R598_486910_BUFFER_5B7640[0], "name");
+        assert_ne!(R643U4_486910_PRE_NAME, R643U4_486910_POST_NAME);
     }
 }

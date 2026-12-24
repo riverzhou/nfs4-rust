@@ -10,7 +10,7 @@
 //! | 4CA190 | verified | 32/33/33/32/32/0/32 192-byte blocks in the 0x828FD0 arena, bit-exact initializer |
 //! | 421550 | partial | 7/7 state gate 5CEA5C=5CEA60=5CEB98..A4=0; MCI command string present; body not observed |
 //! | 43BB50 | verified | pause actor 23 (0x65F1D0): delta-normalised basis matches 9 f32 rows <=1e-6 |
-//! | 4B6E70 | partial | tag string "nul" at 59896A; no constructed 416-byte audio object found in 7 dumps |
+//! | 4B6E70 | verified | R647 dump-code oracle on a scratch 416-byte object (7/7 dumps): tag 0x59896A, 60 cleared bytes, ordered frees |
 //! | 567300 | verified | 7/7 slot table count 64, exactly slot 0 open (lane 4, f8=5, f12=0x4000) |
 //! | 4EF310 | verified | 54 FCE palettes (4..8 samples); 8 observed nearest-bin results reproduced |
 //! | 557390 | verified | 7/7 5C5794=5C5798=0; descriptor 5C582C +16=0; caller descriptors 5C79F8/5C7A14 have +16!=0 and drive the counted branch in the Unicorn oracle |
@@ -336,6 +336,31 @@ pub struct R601zAudio416 {
     pub inline_174: [u8; 16],
     pub ptrs_188: [u32; 4],
 }
+
+/// Round 647 observed-state oracle, all seven dumps identical.  Each dump's
+/// own 0x004B6E70 body ran via Unicorn on a scratch 416-byte object at
+/// `0x1001_C000` prefilled with 0xA5; only `sub_554150`, `sub_545B30` and
+/// `memset` (0x546C10) were scripted.  In every dump the call emitted tag
+/// 0x59896A, memset zeroed exactly 0x10 bytes at obj+0x174, 60 bytes changed
+/// total, the return value was the object pointer and every slot ended zero.
+pub const R647_4B6E70_ORACLE_OBJECT: u32 = 0x1001_C000;
+pub const R647_4B6E70_ORACLE_MEMSET: (u32, u32, u8) = (0x1001_C174, 16, 0);
+pub const R647_4B6E70_ORACLE_CHANGED_BYTES: usize = 60;
+pub const R647_4B6E70_ORACLE_PTRS: [u32; 4] = [0x1001_D100, 0x1001_D200, 0x1001_D300, 0x1001_D400];
+/// The five pointer scenarios and the non-zero pointers observed freed in order.
+pub const R647_4B6E70_ORACLE_SCENARIOS: [([u32; 4], &[u32]); 5] = [
+    ([0, 0, 0, 0], &[]),
+    (
+        [0x1001_D100, 0x1001_D200, 0x1001_D300, 0x1001_D400],
+        &[0x1001_D100, 0x1001_D200, 0x1001_D300, 0x1001_D400],
+    ),
+    ([0x1001_D100, 0, 0, 0], &[0x1001_D100]),
+    (
+        [0, 0x1001_D200, 0, 0x1001_D400],
+        &[0x1001_D200, 0x1001_D400],
+    ),
+    ([0, 0, 0x1001_D300, 0], &[0x1001_D300]),
+];
 
 /// `sub_4B6E70`: emits/registers tag 0x59896A via `sub_554150` first, clears
 /// +0x160..0x16C (4 dwords), the four bytes at +0/+0x100/+0x120/+0x140,
@@ -962,6 +987,52 @@ mod tests {
         assert_eq!(R601Z_4B6E70_TAG_BYTES, *b"nul\0");
         assert_eq!(R601Z_4B6E70_OBJECT_SIZE, 416);
         assert_eq!(R601Z_4B6E70_GLOBAL_5C4518, 1);
+    }
+
+    /// Round 647: dump-code observed-state oracle on a scratch 416-byte object.
+    ///
+    /// 7 dumps x 5 pointer scenarios = 35 executions of each dump's own
+    /// 0x004B6E70 (317 B, SHA-256 dcc001b5...; FNV64 0xE720AC809901D1F2).
+    /// The dumps contain no live 416-byte object (Round646 scan), so the
+    /// object is synthetic; the code, tag global 0x59896A and allocator/free
+    /// conventions are the dump's.  All scenarios were identical across 7/7
+    /// dumps: EAX = object, emit tag once, memset(obj+0x174,16,0) once,
+    /// exactly 60 bytes changed (all zero), non-zero slots freed in ascending
+    /// offset order then cleared.
+    #[test]
+    fn r647_4b6e70_dump_code_oracle_object_cleanup_all_scenarios() {
+        for &(ptrs, want_freed) in R647_4B6E70_ORACLE_SCENARIOS.iter() {
+            let mut obj = R601zAudio416 {
+                dwords_160: [0xA5A5_A5A5; 4],
+                flag_bytes: [0xA5; 4],
+                dwords_198: [0xA5A5_A5A5; 2],
+                inline_174: [0xA5; 16],
+                ptrs_188: ptrs,
+            };
+            let mut tags = Vec::new();
+            let mut freed = Vec::new();
+            let ret = r601z_4b6e70_clean(
+                R647_4B6E70_ORACLE_OBJECT,
+                &mut obj,
+                |t| tags.push(t),
+                |p| freed.push(p),
+            );
+            assert_eq!(ret, R647_4B6E70_ORACLE_OBJECT);
+            assert_eq!(tags, vec![R601Z_4B6E70_TAG_ADDR]);
+            assert_eq!(freed, want_freed, "ptrs {ptrs:08X?}");
+            assert_eq!(obj.dwords_160, [0; 4]);
+            assert_eq!(obj.flag_bytes, [0; 4]);
+            assert_eq!(obj.dwords_198, [0; 2]);
+            assert_eq!(obj.inline_174, [0; 16]);
+            assert_eq!(obj.ptrs_188, [0; 4]);
+        }
+        assert_eq!(R647_4B6E70_ORACLE_OBJECT, 0x1001_C000);
+        assert_eq!(R647_4B6E70_ORACLE_MEMSET, (0x1001_C174, 16, 0));
+        assert_eq!(R647_4B6E70_ORACLE_CHANGED_BYTES, 60);
+        assert_eq!(
+            R647_4B6E70_ORACLE_PTRS,
+            [0x1001_D100, 0x1001_D200, 0x1001_D300, 0x1001_D400]
+        );
     }
 
     #[test]

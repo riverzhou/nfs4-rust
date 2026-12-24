@@ -13,7 +13,7 @@
 //! | 0x004D12C0 | `sub_4D12C0` | verified | 6/6 live quads (0x5BA5D4) reproduce bit-for-bit from the dump rect |
 //! | 0x00553340 | `sub_553340` | verified | live dump styles + glyph tables: 65-case no-stub Unicorn oracle, ret/*a7/vertex bits match r644_553340_layout |
 //! | 0x004026B0 | `sub_4026B0` | verified | 18 oracle branches incl. 0x41411DF1 / 0xC11D5AC4 limits; live racers parent=0 |
-//! | 0x00520B90 | `sub_520B90` | partial | 7/7 dword_741404=0, 0x7CB074=2.7 -> three header rows |
+//! | 0x00520B90 | `sub_520B90` | verified | R647 dump-code oracle: 7 dumps x 7 scratch-row scenarios (49 draws/return/ids) |
 //! | 0x004B8900 | `sub_4B8900` | verified | kind switch: 3/8 key%count, 9/10/13 row0, 1/2/11/12 producer -> 4EDF60 |
 //! | 0x0040BDF0 | `sub_40BDF0` | verified | seat->timer 2->1/3->6/4->8, timer->seat 6->3/8->4, flags 504 swaps |
 //! | 0x004ED0E0 | `sub_4ED0E0` | verified | 6 dumps x 18 regions 0 changes; patched row0 flag 0x3F5 -> flags 0x95, ret 5 |
@@ -2467,6 +2467,310 @@ pub const R644_553340_ORACLE_FNV64: [[u64; 5]; 13] = [
 pub const R644_553340_ORACLE_CASES: usize = 65;
 
 // ===========================================================================
+// 0x00520B90 -- result/HUD table row drawing (Round647 dump-code oracle)
+// ===========================================================================
+
+/// One table row as read by `sub_520B90` (fields at +0x1F8/+0x2AC and the
+/// two integers produced by `sub_4A4E40`, which the oracle scripts).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R608bs520b90Row {
+    pub flag_1f8: u8,
+    pub word_2ac: u32,
+    pub num_first: i32,
+    pub num_second: i32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct R608bs520b90Trace {
+    pub ret: u32,
+    pub ids: Vec<u32>,
+    pub fmt_args: Vec<i32>,
+    /// Every `sub_520E40` call as `[thickness, colour, x, y1, y2, mode]`.
+    pub draws: Vec<[u32; 6]>,
+}
+
+/// Model of `sub_520B90` (687 B, SHA-256 17e338b2...): three header
+/// lines with ids 0x2FA/0x323/0x324, then per row `i`:
+/// `y = i*a1[7] + a1[6]`; left line `(a1[1], a1[3], y-a1[9])` is
+/// 0xFFFFFF00 when `flag_1f8 & 4` else 0xFFFFFFFF; right line
+/// `(a1[2], a1[3], y+a1[9])` is 0xFFFFFFFF; `word_2ac == 1` selects two
+/// 0xFFAA0000 mode-4 cells at `(a1[3],a1[4],y)` / `(a1[4],a1[5],y)` with
+/// ids 0x321 x2, else `4A4E40` integers formatted `"%d"` and two white
+/// mode-4 draws at the same coordinates.  Returns `rows.len()`.
+pub fn r608bs_520b90_plan(
+    a1: &[i32; 10],
+    rows: &[Option<R608bs520b90Row>],
+    thickness_bits: u32,
+) -> R608bs520b90Trace {
+    let mut t = R608bs520b90Trace {
+        ret: rows.len() as u32,
+        ..Default::default()
+    };
+    t.ids.extend_from_slice(&[0x2FA, 0x323, 0x324]);
+    t.draws.push([
+        thickness_bits,
+        0xFF00_FFFF,
+        a1[1] as u32,
+        a1[3] as u32,
+        a1[8] as u32,
+        1,
+    ]);
+    t.draws.push([
+        thickness_bits,
+        0xFF00_FFFF,
+        a1[3] as u32,
+        a1[4] as u32,
+        a1[8] as u32,
+        1,
+    ]);
+    t.draws.push([
+        thickness_bits,
+        0xFF00_FFFF,
+        a1[4] as u32,
+        a1[5] as u32,
+        a1[8] as u32,
+        1,
+    ]);
+    for (i, row) in rows.iter().enumerate() {
+        let Some(row) = row else { continue };
+        let y = (i as i32) * a1[7] + a1[6];
+        let color = if row.flag_1f8 & 4 != 0 {
+            0xFFFF_FF00
+        } else {
+            0xFFFF_FFFF
+        };
+        t.draws.push([
+            thickness_bits,
+            color,
+            a1[1] as u32,
+            a1[3] as u32,
+            (y - a1[9]) as u32,
+            1,
+        ]);
+        t.draws.push([
+            thickness_bits,
+            0xFFFF_FFFF,
+            a1[2] as u32,
+            a1[3] as u32,
+            (y + a1[9]) as u32,
+            1,
+        ]);
+        if row.word_2ac == 1 {
+            t.ids.extend_from_slice(&[0x321, 0x321]);
+            t.draws.push([
+                thickness_bits,
+                0xFFAA_0000,
+                a1[3] as u32,
+                a1[4] as u32,
+                y as u32,
+                4,
+            ]);
+            t.draws.push([
+                thickness_bits,
+                0xFFAA_0000,
+                a1[4] as u32,
+                a1[5] as u32,
+                y as u32,
+                4,
+            ]);
+        } else {
+            t.fmt_args.push(row.num_first);
+            t.draws.push([
+                thickness_bits,
+                0xFFFF_FFFF,
+                a1[3] as u32,
+                a1[4] as u32,
+                y as u32,
+                4,
+            ]);
+            t.fmt_args.push(row.num_second);
+            t.draws.push([
+                thickness_bits,
+                0xFFFF_FFFF,
+                a1[4] as u32,
+                a1[5] as u32,
+                y as u32,
+                4,
+            ]);
+        }
+    }
+    t
+}
+
+/// Round 647 dump-code oracle for `sub_520B90` (7 dumps x 7 scenarios).
+/// The live snapshots all have dword_741404[0] = 0 (no row is drawn);
+/// scratch rows at 0x1001D000 (stride 0x400) supplied the row loop.
+/// 0x7CB074 thickness is 0x402CCCCD in six dumps and 0 in dialog.
+pub const R647_520B90_ORACLE_SCENARIOS: usize = 7;
+pub const R647_520B90_ORACLE_A1: [i32; 10] = [0, 11, 22, 33, 44, 55, 66, 77, 88, 99];
+pub const R647_520B90_ORACLE_A1_ADDR: u32 = 0x1001_C000;
+pub const R647_520B90_ORACLE_ROW_BASE: u32 = 0x1001_D000;
+pub const R647_520B90_ORACLE_ROW_STRIDE: u32 = 0x400;
+pub const R647_520B90_ORACLE_COUNTER: u32 = 0x0074_1404;
+pub const R647_520B90_ORACLE_THICKNESS: [u32; 7] = [
+    0x402CCCCD, 0x402CCCCD, 0x402CCCCD, 0x402CCCCD, 0x402CCCCD, 0x00000000, 0x402CCCCD,
+];
+pub const R647_520B90_ORACLE_RETS: [u32; 7] = [0, 1, 1, 1, 1, 2, 2];
+pub const R647_520B90_ORACLE_DRAW_OFFSETS: [usize; 8] = [0, 3, 10, 17, 24, 31, 42, 49];
+pub const R647_520B90_ORACLE_ID_OFFSETS: [usize; 8] = [0, 3, 8, 11, 14, 19, 24, 27];
+pub const R647_520B90_ORACLE_FMT_OFFSETS: [usize; 8] = [0, 0, 0, 2, 4, 4, 6, 8];
+pub const R647_520B90_ORACLE_IDS: [u32; 27] = [
+    0x2FA, 0x323, 0x324, 0x2FA, 0x323, 0x324, 0x321, 0x321, 0x2FA, 0x323, 0x324, 0x2FA, 0x323,
+    0x324, 0x2FA, 0x323, 0x324, 0x321, 0x321, 0x2FA, 0x323, 0x324, 0x321, 0x321, 0x2FA, 0x323,
+    0x324,
+];
+pub const R647_520B90_ORACLE_FMT_ARGS: [i32; 8] = [123, 456, 123, 456, 124, 457, 124, 457];
+pub const R647_520B90_ORACLE_DRAWS: [[u32; 6]; 49] = [
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000000B, 0x00000021, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x00000021, 0x0000002C, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000002C, 0x00000037, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000000B, 0x00000021, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x00000021, 0x0000002C, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000002C, 0x00000037, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFF00, 0x0000000B, 0x00000021, 0xFFFFFFDF, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000016, 0x00000021, 0x000000A5, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFAA0000, 0x00000021, 0x0000002C, 0x00000042, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFFAA0000, 0x0000002C, 0x00000037, 0x00000042, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000000B, 0x00000021, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x00000021, 0x0000002C, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000002C, 0x00000037, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x0000000B, 0x00000021, 0xFFFFFFDF, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000016, 0x00000021, 0x000000A5, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000021, 0x0000002C, 0x00000042, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x0000002C, 0x00000037, 0x00000042, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000000B, 0x00000021, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x00000021, 0x0000002C, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000002C, 0x00000037, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFF00, 0x0000000B, 0x00000021, 0xFFFFFFDF, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000016, 0x00000021, 0x000000A5, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000021, 0x0000002C, 0x00000042, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x0000002C, 0x00000037, 0x00000042, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000000B, 0x00000021, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x00000021, 0x0000002C, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000002C, 0x00000037, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x0000000B, 0x00000021, 0xFFFFFFDF, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000016, 0x00000021, 0x000000A5, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFAA0000, 0x00000021, 0x0000002C, 0x00000042, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFFAA0000, 0x0000002C, 0x00000037, 0x00000042, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000000B, 0x00000021, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x00000021, 0x0000002C, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000002C, 0x00000037, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFF00, 0x0000000B, 0x00000021, 0xFFFFFFDF, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000016, 0x00000021, 0x000000A5, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFAA0000, 0x00000021, 0x0000002C, 0x00000042, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFFAA0000, 0x0000002C, 0x00000037, 0x00000042, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x0000000B, 0x00000021, 0x0000002C, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000016, 0x00000021, 0x000000F2, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000021, 0x0000002C, 0x0000008F, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x0000002C, 0x00000037, 0x0000008F, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000000B, 0x00000021, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x00000021, 0x0000002C, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFF00FFFF, 0x0000002C, 0x00000037, 0x00000058, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x0000000B, 0x00000021, 0x0000002C, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000016, 0x00000021, 0x000000F2, 0x00000001,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x00000021, 0x0000002C, 0x0000008F, 0x00000004,
+    ],
+    [
+        0x402CCCCD, 0xFFFFFFFF, 0x0000002C, 0x00000037, 0x0000008F, 0x00000004,
+    ],
+];
+
+// ===========================================================================
 // Tests -- expected values come from observations_bs608.json (dump reads or
 // Unicorn oracle of the dumped body on that dump's memory).
 // ===========================================================================
@@ -3418,5 +3722,99 @@ CD",
             }
         }
         assert_eq!(idx, 13);
+    }
+    /// Round 647: dump-code observed-state oracle for `sub_520B90`.
+    ///
+    /// Each dump's own 687-byte body ran with synthetic rows through the
+    /// `4A5850` hook (live `dword_741404[0]` is 0 in all 7 dumps, so the live
+    /// row loop is never reached).  7 scenarios x 7 dumps = 49 runs: draws,
+    /// 530080 ids, `"%d"` arguments and return value match every observed
+    /// `520E40` stack frame.  `0x7CB074` is 0x402CCCCD in six dumps and 0 in
+    /// dialog.
+    #[test]
+    fn r647_520b90_dump_code_oracle_rows_and_modes() {
+        let yellow = R608bs520b90Row {
+            flag_1f8: 4,
+            word_2ac: 1,
+            num_first: 0,
+            num_second: 0,
+        };
+        let white = R608bs520b90Row {
+            flag_1f8: 0,
+            word_2ac: 0,
+            num_first: 123,
+            num_second: 456,
+        };
+        let scenarios: Vec<Vec<Option<R608bs520b90Row>>> = vec![
+            vec![],
+            vec![Some(yellow)],
+            vec![Some(white)],
+            vec![Some(R608bs520b90Row {
+                flag_1f8: 4,
+                word_2ac: 0,
+                ..white
+            })],
+            vec![Some(R608bs520b90Row {
+                flag_1f8: 0,
+                word_2ac: 1,
+                ..yellow
+            })],
+            vec![
+                Some(yellow),
+                Some(R608bs520b90Row {
+                    num_first: 124,
+                    num_second: 457,
+                    ..white
+                }),
+            ],
+            vec![
+                None,
+                Some(R608bs520b90Row {
+                    num_first: 124,
+                    num_second: 457,
+                    ..white
+                }),
+            ],
+        ];
+        assert_eq!(scenarios.len(), R647_520B90_ORACLE_SCENARIOS);
+        for (d, &thick) in R647_520B90_ORACLE_THICKNESS.iter().enumerate() {
+            for (s, rows) in scenarios.iter().enumerate() {
+                let t = r608bs_520b90_plan(&R647_520B90_ORACLE_A1, rows, thick);
+                assert_eq!(t.ret, R647_520B90_ORACLE_RETS[s], "d{d} s{s} ret");
+                assert_eq!(
+                    t.ids,
+                    R647_520B90_ORACLE_IDS
+                        [R647_520B90_ORACLE_ID_OFFSETS[s]..R647_520B90_ORACLE_ID_OFFSETS[s + 1]],
+                    "d{d} s{s} ids"
+                );
+                assert_eq!(
+                    t.fmt_args,
+                    R647_520B90_ORACLE_FMT_ARGS
+                        [R647_520B90_ORACLE_FMT_OFFSETS[s]..R647_520B90_ORACLE_FMT_OFFSETS[s + 1]],
+                    "d{d} s{s} fmt"
+                );
+                let a = R647_520B90_ORACLE_DRAW_OFFSETS[s];
+                let b = R647_520B90_ORACLE_DRAW_OFFSETS[s + 1];
+                assert_eq!(t.draws.len(), b - a, "d{d} s{s} draw count");
+                for (k, dr) in t.draws.iter().enumerate() {
+                    assert_eq!(dr[0], thick, "d{d} s{s} draw{k} thickness");
+                    assert_eq!(
+                        &dr[1..],
+                        &R647_520B90_ORACLE_DRAWS[a + k][1..],
+                        "d{d} s{s} draw{k}"
+                    );
+                }
+            }
+        }
+        assert_eq!(R647_520B90_ORACLE_THICKNESS[5], 0);
+        assert_eq!(R647_520B90_ORACLE_THICKNESS[0], 0x402C_CCCD);
+        assert_eq!(
+            R647_520B90_ORACLE_A1,
+            [0, 11, 22, 33, 44, 55, 66, 77, 88, 99]
+        );
+        assert_eq!(R647_520B90_ORACLE_A1_ADDR, 0x1001_C000);
+        assert_eq!(R647_520B90_ORACLE_ROW_BASE, 0x1001_D000);
+        assert_eq!(R647_520B90_ORACLE_ROW_STRIDE, 0x400);
+        assert_eq!(R647_520B90_ORACLE_COUNTER, 0x0074_1404);
     }
 }

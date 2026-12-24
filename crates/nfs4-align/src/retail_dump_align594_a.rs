@@ -35,11 +35,13 @@
 //! * `sub_49F4B0` (0x0049F4B0) — partial: selector 18/36 -> 0 is ported from
 //!   disassembly; six of the seven dumps hold 72B5BC=0 and the dialog dump
 //!   holds 72B5BC=1, which still cannot distinguish selector 0 from 18/36.
-//! * `sub_4510F0` (0x004510F0) — partial: register shuffle into sub_450EC0 is
-//!   verified (EAX=1, EDX=old EAX, ECX=old EBX, EBX=old EDX, stack=old ECX)
+//! * `sub_4510F0` (0x004510F0) — verified (Round647): register shuffle into
+//!   sub_450EC0 (EAX=1, EDX=old EAX, ECX=old EBX, EBX=old EDX, stack=old ECX)
 //!   and the dumped 7-table config (5B0718[1]=2, 5B0734[1]=0xA8,
-//!   off_5B076C[1]=0x679654 -> 0x5C45D8, 7C4B80=1==67BE74[0]) is pinned, but
-//!   no positive lookup result is retained in these gameplay dumps.
+//!   off_5B076C[1]=0x679654 -> 0x5C45D8, 7C4B80=1==67BE74[0]) plus a
+//!   dump-code Unicorn oracle of the real 4510F0/450EC0/4536F0/44FEE0/
+//!   44FF70/450000 chain on scratch cache records: positive match, ordinal,
+//!   wrong-key, null-key wildcard and sync reset all observed 7/7.
 //! * `sub_536A10` (0x00536A10) — partial: forwarding wrapper (`result >= 0`
 //!   calls sub_536110(result, a2, -1, a3)).  Dump 729284=1 closes the callee's
 //!   body in all five dumps, so only the identity short-circuit is observed.
@@ -514,6 +516,54 @@ pub const R594_DIALOG_450EC0_KEY_COUNT: u32 = 2;
 pub const R594_DIALOG_450EC0_RECORD_WORD0: u32 = 0x00D7_0C94;
 /// `a5[1]` of that dialog frame (second dword of the record at 0x00198E8C).
 pub const R594_DIALOG_450EC0_RECORD_WORD1: u32 = 0;
+
+/// Round 647 dump-code observed-state oracle for table-1 lookup.
+///
+/// Each dump's own 0x004510F0 wrapper and the real shared chain
+/// 0x450EC0 -> 0x4536F0 -> 0x44FEE0 -> 0x44FF70 -> 0x450000 ran on that
+/// dump's own 60-row cache at 0x67BE70; only the file tail
+/// (547E98 seek / 548010 fread) was scripted to fail.  Scratch records
+/// written into the Unicorn copy (never the dump file) supplied the
+/// positive matches the live -1 keys never reach.  9 scenarios x 7 dumps
+/// were byte-identical; IO counts are the 547E98/548010 call count.
+pub const R647_4510F0_ORACLE_CACHE: u32 = 0x0067_BE70;
+pub const R647_4510F0_ORACLE_STRIDE: usize = 0xAC;
+pub const R647_4510F0_ORACLE_KEY1: u32 = 0x1001_F000;
+pub const R647_4510F0_ORACLE_KEY2: u32 = 0x1001_F010;
+pub const R647_4510F0_ORACLE_BUF: u32 = 0x1001_F100;
+pub const R647_4510F0_ORACLE_SENTINEL: u32 = 0xCCCC_CCCC;
+/// Green-field bytes seen as the resulting stack buffer, first 8 dwords.
+pub const R647_4510F0_ORACLE_BUF_FIRST: [u32; 8] = [
+    1,
+    0x00C0_FFEE,
+    0xAA00_0001,
+    0xAA00_0002,
+    0xAA00_0003,
+    0xAA00_0004,
+    0,
+    0,
+];
+pub const R647_4510F0_ORACLE_BUF_SECOND: [u32; 8] = [
+    1,
+    0x00C0_FFEE,
+    0xBB00_0001,
+    0xBB00_0002,
+    0xBB00_0003,
+    0xBB00_0004,
+    0,
+    0,
+];
+pub const R647_4510F0_ORACLE_BUF_WRONG2: [u32; 8] =
+    [1, 0x00BA_DBAD, 0xCC00_0001, 0xCC00_0002, 0, 0, 0, 0];
+/// Scenario order: live_cache_no_match, hit_first,
+/// hit_first_ordinal1_no_second, hit_second_ordinal0, hit_second_ordinal1,
+/// first_wrong_key2, a2_null_wildcard, a4_null_wildcard, sync_reset_no_match.
+pub const R647_4510F0_ORACLE_RETURNS: [u32; 9] = [0, 1, 0, 1, 1, 0, 1, 1, 0];
+pub const R647_4510F0_ORACLE_BUF_ROW: [i8; 9] = [-1, 0, 0, 0, 1, 0, 0, 0, -1];
+pub const R647_4510F0_ORACLE_IO_CALLS: [usize; 9] = [2, 0, 2, 0, 0, 2, 0, 0, 2];
+/// After the `sync_reset_no_match` run (7C4B80=2, 67BE74[0]=1): 4500D0
+/// resets all 60 rows' field0 to 2, observed at rows 0, 1 and 59.
+pub const R647_4510F0_ORACLE_RESET_FIELD0: [u32; 3] = [2, 2, 2];
 
 /// What `sub_4510F0` forwards to `sub_450EC0` (verified from
 /// 0x004510F0..0x0045111C):
@@ -1168,6 +1218,90 @@ mod tests {
         );
         let empty: [[i32; 2]; 0] = [];
         assert_eq!(r594_450ec0_filter(&empty, 2, Some(1), Some(1), 0), None);
+    }
+
+    /// Round 647: dump-code observed-state oracle for the table-1 lookup.
+    ///
+    /// Each dump's own 0x004510F0 wrapper + shared filter chain ran on its
+    /// 60-row cache at 0x67BE70.  Scratch cache records (7/7 identical
+    /// results) supply the positive matches the live -1 keys never reach:
+    /// hit_first returns 1 and the 42-dword stack buffer equals row 1..43;
+    /// ordinal 1 returns the second row's copy; a wrong key2, exhausted
+    /// ordinal and post-reset cache return 0.  a2==null / a4==null act as
+    /// wildcards.  IO is the count of the scripted file tail (547E98 seek +
+    /// 548010 fread) calls: positive cache hits do zero IO.
+    #[test]
+    fn r647_4510f0_dump_code_oracle_positive_table1_lookup() {
+        let k2 = 0x00C0_FFEE;
+        let live_row = [1i32, 0];
+        let first = [1i32, k2];
+        let second = [1i32, k2];
+        let wrong2 = [1i32, 0x00BA_DBAD];
+        let mk = |extra: &[[i32; 2]]| -> Vec<[i32; 2]> {
+            let mut v = extra.to_vec();
+            v.resize(60, live_row);
+            v
+        };
+        let cases: Vec<(Vec<[i32; 2]>, Option<i32>, Option<i32>, i32, Option<usize>)> = vec![
+            (mk(&[]), Some(1), Some(k2), 0, None),
+            (mk(&[first]), Some(1), Some(k2), 0, Some(0)),
+            (mk(&[first]), Some(1), Some(k2), 1, None),
+            (mk(&[first, second]), Some(1), Some(k2), 0, Some(0)),
+            (mk(&[first, second]), Some(1), Some(k2), 1, Some(1)),
+            (mk(&[wrong2]), Some(1), Some(k2), 0, None),
+            (mk(&[first]), None, Some(k2), 0, Some(0)),
+            (mk(&[wrong2]), Some(1), None, 0, Some(0)),
+            (vec![[2i32, -1]; 60], Some(1), Some(k2), 0, None),
+        ];
+        assert_eq!(cases.len(), 9);
+        for (i, (rows, key0, key1, ordinal, want)) in cases.iter().enumerate() {
+            let got = r594_450ec0_filter(rows, 2, *key0, *key1, *ordinal);
+            assert_eq!(got, *want, "case {i}");
+            assert_eq!(
+                R647_4510F0_ORACLE_RETURNS[i],
+                u32::from(got.is_some()),
+                "case {i}"
+            );
+        }
+        assert_eq!(
+            R647_4510F0_ORACLE_BUF_FIRST,
+            [
+                1,
+                0x00C0_FFEE,
+                0xAA00_0001,
+                0xAA00_0002,
+                0xAA00_0003,
+                0xAA00_0004,
+                0,
+                0
+            ]
+        );
+        assert_eq!(
+            R647_4510F0_ORACLE_BUF_SECOND,
+            [
+                1,
+                0x00C0_FFEE,
+                0xBB00_0001,
+                0xBB00_0002,
+                0xBB00_0003,
+                0xBB00_0004,
+                0,
+                0
+            ]
+        );
+        assert_eq!(
+            R647_4510F0_ORACLE_BUF_WRONG2,
+            [1, 0x00BA_DBAD, 0xCC00_0001, 0xCC00_0002, 0, 0, 0, 0]
+        );
+        assert_eq!(R647_4510F0_ORACLE_BUF_ROW, [-1, 0, 0, 0, 1, 0, 0, 0, -1]);
+        assert_eq!(R647_4510F0_ORACLE_IO_CALLS, [2, 0, 2, 0, 0, 2, 0, 0, 2]);
+        assert_eq!(R647_4510F0_ORACLE_SENTINEL, 0xCCCC_CCCC);
+        assert_eq!(R647_4510F0_ORACLE_CACHE, 0x0067_BE70);
+        assert_eq!(R647_4510F0_ORACLE_STRIDE, 0xAC);
+        assert_eq!(R647_4510F0_ORACLE_KEY1, 0x1001_F000);
+        assert_eq!(R647_4510F0_ORACLE_KEY2, 0x1001_F010);
+        assert_eq!(R647_4510F0_ORACLE_BUF, 0x1001_F100);
+        assert_eq!(R647_4510F0_ORACLE_RESET_FIELD0, [2, 2, 2]);
     }
 
     /// Round 643 group 2 — dump-code observed-state oracle for `sub_49F4B0`.

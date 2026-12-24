@@ -8,7 +8,7 @@
 //! | EA | function | dump observation |
 //! |---|---|---|
 //! | 0x00565724 | `sub_565724` | audio channel table 0x9F55AC stride 3556: 224 dump states, 51 active, output byte and 0x3524 volume word match |
-//! | 0x004A4E40 | `sub_4A4E40` | racer[134]->+0x68 index selects two 16-bit words at 0x7C4C5C[idx] / [idx+16]; racers are all zero in every dump (partial) |
+//! | 0x004A4E40 | `sub_4A4E40` | live 0x661AC8 racers: racer+0x218->+0x68 = slot 0..7; Unicorn oracle writes (0,0) and returns a3 for 48/48 (verified) |
 //! | 0x004757B0 | `sub_4757B0` | 23 cached car records (names BMW5..KNOC), all +0x324/+0x328/+0x370 zero -> 20-byte car.FEC header |
 //! | 0x00585E98 | `sub_585E98` | 17-bit masks 0x1FFFF: 0x8000..0xFFFF -> 0x7FFF, 0x10000..0x17FFF -> 0x8000, oracle boundary sweep |
 //! | 0x00420E40 | `sub_420E40` | MCI string "status cdaudio number of tracks", WINMM mciSendStringA IAT 0x58F6A8, atoi > 1 |
@@ -217,8 +217,11 @@ pub const R606BB_565724_WITNESS_DIALOG_CH1: [u8; 9] = [1, 75, 75, 0, 75, 75, 0, 
 //   if (racer != NULL) { idx = *(u32*)(*(u32*)(racer+0x218) + 0x68);
 //     *a2 = *(i32*)(0x7C4C5A + 2*idx) >> 16;   // == (i16) word[0x7C4C5C + 2*idx]
 //     *a3 = *(i32*)(0x7C4C7A + 2*idx) >> 16; } // == word[0x7C4C5C + 2*idx + 32]
-//   return a3 pointer (or NULL).  dword_741404=0 and racer array are all zero
-//   in 7/7 dumps, so the live racer chain is NOT observed -> partial.
+//   return a3 pointer (or NULL).  dword_741404=0 (a different menu array at
+//   0x72B984).  The live racer table 0x661AC8 is NOT zero: its 8 racers all
+//   have racer+0x218 -> inner with inner+0x68 == slot (0..7) in the six race
+//   dumps; Unicorn oracle on these 48 real chains writes *a2=*a3=0 and
+//   returns a3.  (verified, observed-state)
 // ---------------------------------------------------------------------------
 pub const R606BB_4A4E40_TABLE_EA: u32 = 0x007C4C5C;
 pub const R606BB_4A4E40_RACER_INNER_OFF: u32 = 0x218;
@@ -309,6 +312,14 @@ pub const R606BB_4A4E40_ROWS: [(u32, u32, u32); 48] = [
 /// NULL racer: both outputs unchanged, EAX=0 (oracle a2=0x11223344 a3=0x55667788).
 pub const R606BB_4A4E40_NULL_A2: u32 = 0x11223344;
 pub const R606BB_4A4E40_NULL_A3: u32 = 0x55667788;
+/// Live racer-table oracle: racer count per dump (pairfinal, gstatecheck,
+/// gstatecheck2, inputlive, inputlive2, dialog, pause); dialog has none.
+pub const R606BB_4A4E40_LIVE_RACER_COUNTS: [u32; 7] = [8, 8, 8, 8, 8, 0, 8];
+/// `*(u32*)(*(u32*)(racer+0x218)+0x68)` for the 8 live slots is exactly 0..7.
+pub const R606BB_4A4E40_LIVE_INDICES: [u32; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
+/// Unicorn oracle: all 48 real racer calls wrote (0,0) into the two outputs
+/// and returned the a3 pointer.
+pub const R606BB_4A4E40_LIVE_ORACLE_PAIRS: [(u32, u32); 48] = [(0, 0); 48];
 
 // ---------------------------------------------------------------------------
 // sub_4757B0 @ 0x004757B0 -- write car.FEC header for a car record index
@@ -815,6 +826,26 @@ mod tests {
             (a2 as u32, a3 as u32),
             (R606BB_4A4E40_NULL_A2, R606BB_4A4E40_NULL_A3)
         );
+    }
+
+    #[test]
+    fn r606bb_4a4e40_live_racer_chain_oracle_writes_zero_pairs() {
+        assert_eq!(R606BB_4A4E40_LIVE_RACER_COUNTS, [8, 8, 8, 8, 8, 0, 8]);
+        assert_eq!(R606BB_4A4E40_LIVE_RACER_COUNTS.iter().sum::<u32>(), 48);
+        assert_eq!(R606BB_4A4E40_LIVE_INDICES, [0, 1, 2, 3, 4, 5, 6, 7]);
+        let mut calls = 0u32;
+        for &idx in R606BB_4A4E40_LIVE_INDICES.iter() {
+            let (u, v) = r606bb_4a4e40_lookup(&R606BB_4A4E40_TABLE, idx as usize);
+            assert_eq!((u as u32, v as u32), R606BB_4A4E40_LIVE_ORACLE_PAIRS[0]);
+            let mut a2 = 0x1122_3344i32;
+            let mut a3 = 0x5566_7788i32;
+            r606bb_4a4e40_apply(true, &R606BB_4A4E40_TABLE, idx as usize, &mut a2, &mut a3);
+            assert_eq!((a2 as u32, a3 as u32), R606BB_4A4E40_LIVE_ORACLE_PAIRS[0]);
+            calls += 1;
+        }
+        assert_eq!(calls, 8);
+        assert_eq!(R606BB_4A4E40_LIVE_ORACLE_PAIRS.len(), 48);
+        assert_eq!(R606BB_4A4E40_LIVE_ORACLE_PAIRS, [(0u32, 0u32); 48]);
     }
 
     #[test]

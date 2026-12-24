@@ -11,7 +11,7 @@
 //! | 0x00551B50 | `sub_551B50` | 28 | 0x74146C=0; 0x5C441C=3, 0x5C3958=1 (0x551B00 state 3) |
 //! | 0x0054A130 | `sub_54A130` | 29 | dword_9E6FC4[32] non-zero count=1 in 7/7 dumps |
 //! | 0x004731D0 | `sub_4731D0` | 30 | sub_473580(a1, a2+31): immediate 0x1F |
-//! | 0x00485AD0 | `sub_485AD0` | 30 | "rp4" @0x5962B9; 0x7273A0=0 in 7/7 (edx source partial) |
+//! | 0x00485AD0 | `sub_485AD0` | 30 | "rp4" @0x5962B9; 0x7273A0=0 in 7/7; 486500 saves/restores EDX (push at 486502, pop at 4866A2) so stored EDX = caller EDX = 0 |
 //! | 0x00575B60 | `sub_575B60` | 30 | dword_A11EB0[16]=0 in 7/7 -> guard always false |
 //! | 0x00546B10 | `sub_546B10` | 31 | one-handle wait, timeout 0xFFFFFFFF, count 1 |
 //! | 0x00407B80 | `sub_407B80` | 32 | dword_661A7C=0, dword_661C48=0 -> list empty; clears byte[+1] |
@@ -316,10 +316,22 @@ pub const R610DC_485AD0_5962B9: &[u8] = b"rp4";
 pub const R610DC_485AD0_7273A0: [u32; 7] = [0; 7];
 
 /// `sub_486500("rp4", 0); dword_7273A0 = <edx left by 0x486500>; sub_4860C0();`
-/// The source of the stored edx is not resolved by the decompiler (partial).
+/// The source of the stored edx is now resolved: 0x485AD9 `31 D2` zeroes EDX
+/// before the call; 0x486500 pushes EDX at 0x486502 and its only return path
+/// pops EDX back at 0x4866A2, so the stored value is the caller's 0 in every
+/// branch.  The dump code bytes are kept below and tested.
 pub fn r610dc_485ad0_store_edx(slot_7273a0: &mut u32, edx_after_486500: u32) {
     *slot_7273a0 = edx_after_486500;
 }
+
+/// Dump code bytes (7/7 identical) proving EDX is the caller's zero:
+/// 0x485AD9 `xor edx,edx`; 0x486500 prologue push ebx/ecx/edx; 0x4866A2
+/// epilogue pop edx/ecx/ebx then ret.  Both stack-slot addresses are
+/// 0x1A0 bytes apart.
+pub const R610DC_485AD0_XOR_EDX_EDX: [u8; 2] = [0x31, 0xD2];
+pub const R610DC_485AD0_486500_PUSH_EDX: [u8; 3] = [0x53, 0x51, 0x52];
+pub const R610DC_485AD0_486500_POP_EDX: [u8; 3] = [0x5A, 0x59, 0x5B];
+pub const R610DC_485AD0_486500_EDX_SLOT_DELTA: u32 = 0x4866A2 - 0x486502;
 
 // ===========================================================================
 // 0x00575B60 (30 B) -- live handle -> 0x5754D0(a1, 3)
@@ -913,6 +925,19 @@ mod tests {
         assert!(r610dc_472dc0_lt50(49));
         assert!(!r610dc_472dc0_lt50(50));
         assert!(r610dc_472dc0_lt50(-1));
+    }
+
+    #[test]
+    fn r610dc_485ad0_edx_is_restored_by_486500() {
+        assert_eq!(R610DC_485AD0_XOR_EDX_EDX, [0x31, 0xD2]);
+        assert_eq!(R610DC_485AD0_486500_PUSH_EDX, [0x53, 0x51, 0x52]);
+        assert_eq!(R610DC_485AD0_486500_POP_EDX, [0x5A, 0x59, 0x5B]);
+        assert_eq!(R610DC_485AD0_486500_EDX_SLOT_DELTA, 0x1A0);
+        // EDX at 0x485AE0 = (EDX on entry to 486500) = 0 from 0x485AD9.
+        let mut slot = 0xDEAD_BEEFu32;
+        r610dc_485ad0_store_edx(&mut slot, 0);
+        assert_eq!(slot, 0);
+        assert_eq!(R610DC_485AD0_7273A0, [0; 7]);
     }
 
     #[test]

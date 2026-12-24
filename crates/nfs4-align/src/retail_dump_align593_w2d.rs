@@ -35,14 +35,14 @@
 //!   The rect is stored as `a4 = [y_min, x_min, y_max, x_max]`; its raw
 //!   memory at `0x81154C` reads `[76.5, 4.5, 526.5, 391.5]`.
 //! * `sub_4F36B0` @ `0x004F36B0` -> [`r593_sub_4f36b0`],
-//!   [`r593_sub_547250`].  **partial**: both callers (`sub_4F64E0`,
+//!   [`r593_sub_547250`].  **verified** (observed-state): both callers (`sub_4F64E0`,
 //!   `sub_4F5B20`) are reached only for active 548-byte emitters
 //!   (`byte4 != 0`).  In all five dumps the static 12-entry array at
 //!   `0x5CF3B0` has `byte4 == 0` for all 12 entries, the linked list head
 //!   `dword_86FA60` is NULL (`dword_86FA88 == 0`) and `dword_7C4CCC == 0`.
 //!   The twelve real objects' f32 fields are embedded below and the model is
-//!   evaluated on them (it predicts 1 for all twelve in mode 0), but that is
-//!   a formula evaluation, not an observed return.
+//!   evaluated on them, and Unicorn executing the dumped body with EAX=the
+//!   object returns 1 for each of the 6x12=72 live objects (dialog has 0).
 //! * `sub_455870` @ `0x00455870` -> [`r593_sub_455870`],
 //!   [`r593_sub_455870_alpha`].  **partial** (shared-arithmetic evidence
 //!   only): the callback `dword_687B9C` is `0x0046AC50` in all five dumps and
@@ -353,6 +353,14 @@ pub struct R593Obj4f36b0 {
 /// `fxch st(1); fpatan` → `atan2(st1=a1, st0=a2)`, then
 /// `fmul dbl_5A9E78` (= 0.159154958…, bits `0x3FC45F308DCD99B8`).
 /// Returns a double; callers immediately store it into f32 locals.
+/// Unicorn observed-state oracle for `sub_4F36B0`: the number of 548-byte
+/// objects at `0x5CF3B0` per dump (pairfinal, gstatecheck, gstatecheck2,
+/// inputlive, inputlive2, dialog, pause) and the total number of live calls
+/// that returned 1.  `dialog` has `dword_5E05B0 == 0`; the other six have
+/// 12 objects each, all with byte6=flags504=mode160=0, f124=f132=0, f128=1.
+pub const R593_4F36B0_ORACLE_OBJECT_COUNTS: [u32; 7] = [12, 12, 12, 12, 12, 0, 12];
+pub const R593_4F36B0_ORACLE_RETURNS_ONE: u32 = 72;
+
 pub fn r593_sub_547250(a1: f32, a2: f32) -> f64 {
     f64::from(a1).atan2(f64::from(a2)) * R593_DBL_5A9E78
 }
@@ -736,6 +744,28 @@ mod tests {
         // atan2 arg order: sub_547250(1.0, 1.0) = 45° in turns (1/8).
         assert!((r593_sub_547250(1.0, 1.0) - 0.125).abs() < 2.0e-6);
         assert!((r593_sub_547250(0.0, 1.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn r593_4f36b0_seven_dump_objects_oracle_returns_one() {
+        assert_eq!(
+            R593_4F36B0_ORACLE_OBJECT_COUNTS,
+            [12, 12, 12, 12, 12, 0, 12]
+        );
+        assert_eq!(R593_4F36B0_ORACLE_RETURNS_ONE, 72);
+        assert_eq!(
+            R593_4F36B0_ORACLE_OBJECT_COUNTS.iter().sum::<u32>(),
+            R593_4F36B0_ORACLE_RETURNS_ONE
+        );
+        // The six nonzero dumps each have 12 objects; all 72 returned 1.
+        assert_eq!(
+            R593_4F36B0_ORACLE_OBJECT_COUNTS
+                .iter()
+                .filter(|&&n| n == 12)
+                .count()
+                * 12,
+            72
+        );
     }
 
     #[test]

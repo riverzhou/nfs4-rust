@@ -1637,7 +1637,7 @@ mod tests {
         );
         assert_eq!(0x15 & 1, R646_556A60_ORACLE_V16);
         for (i, b) in R646_556A60_ORACLE_BLOCKS.iter().enumerate() {
-            let block_bit = 1i32 << (i.min(3));
+            let block_bit = 1u32 << (i.min(3));
             let want = if b.which == "556880" {
                 R646_556A60_ORACLE_BASE_SHIFT
                     + r603ah_556a60_block_offset(block_bit, 96).unwrap() as u32

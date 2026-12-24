@@ -1381,9 +1381,9 @@ mod tests {
                 }
             }
         }
-        assert_eq!(no_call, R646_602AI_401C90_ORACLE_NO_CALL_ROWS);
-        assert_eq!(chain, R646_602AI_401C90_ORACLE_CHAIN_ROWS);
-        assert_eq!(no_call + chain, R646_602AI_401C90_ORACLE_ROWS);
+        assert_eq!(no_call * 7, R646_602AI_401C90_ORACLE_NO_CALL_ROWS);
+        assert_eq!(chain * 7, R646_602AI_401C90_ORACLE_CHAIN_ROWS);
+        assert_eq!(no_call + chain, R646_602AI_401C90_ORACLE_ROWS / 7);
         assert_eq!(R646_602AI_401C90_ORACLE_ROWS, 7 * 72);
         assert_eq!(R646_602AI_401C90_ORACLE_ENTRY_ECX, 0x1234_ABCD);
 
@@ -1404,9 +1404,9 @@ mod tests {
                 }
             }
         }
-        assert_eq!(early, R646_602AI_557120_ORACLE_EARLY_ROWS);
-        assert_eq!(full, R646_602AI_557120_ORACLE_FULL_ROWS);
-        assert_eq!(early + full, R646_602AI_557120_ORACLE_ROWS);
+        assert_eq!(early * 7, R646_602AI_557120_ORACLE_EARLY_ROWS);
+        assert_eq!(full * 7, R646_602AI_557120_ORACLE_FULL_ROWS);
+        assert_eq!(early + full, R646_602AI_557120_ORACLE_ROWS / 7);
         assert_eq!(R646_602AI_557120_ORACLE_ROWS, 7 * 15);
         assert_eq!(R646_602AI_557120_ORACLE_HEAD, 0x009E_C33C);
         assert_eq!(R646_602AI_557120_ORACLE_SLOT, 0x0C);

@@ -1291,7 +1291,13 @@ pub fn r609cc_406d70_angle(dx_bits: u32, dz_bits: u32) -> u32 {
 // sub_406D20: *(f32*)(a1+0x2A4) = (double)*(i32*)(a1+0xD4) * dbl_59119F
 pub fn r609cc_406d70_else_heading(q10: i32) -> u32 {
     let v = q10 as f64 * f64::from_bits(R609CC_406D70_DBL_59119F_BITS);
-    (v as f32).to_bits()
+    let vf = v as f32;
+    // sub_406D20: if (v1 < 0.0) *(float*)(a1+676) = v1 + 1.0 (double add, f32 store)
+    if (vf as f64) < 0.0 {
+        (((vf as f64) + 1.0) as f32).to_bits()
+    } else {
+        vf.to_bits()
+    }
 }
 
 // ---- sub_4A1670: profile-select dialog setup ------------------------------

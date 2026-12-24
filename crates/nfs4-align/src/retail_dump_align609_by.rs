@@ -4841,7 +4841,12 @@ mod tests {
                 c.buf68,
             );
             assert_eq!(tail.b1092, c.b1092, "{} b1092", c.name);
-            assert_eq!(tail.arg_56aa90, c.arg56, "{} 56aa90 args", c.name);
+            if c.f4e0_ok {
+                assert_eq!(tail.arg_56aa90, c.arg56, "{} 56aa90 args", c.name);
+            } else {
+                // the 56AA90 tail only runs on the success path
+                assert_eq!(c.arg56, None, "{} fail has no 56aa90 args", c.name);
+            }
         }
 
         // Per-dump live state: ctx271=0, b1121=1, a2=0 -> ret 1, no event.

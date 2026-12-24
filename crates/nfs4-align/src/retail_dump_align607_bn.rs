@@ -16,7 +16,7 @@
 //! | 0x0043CBA0 | `sub_43CBA0` | 6/7 dumps: `0x660DF0[2*i] = 0x65A9F0 + 800*i` for i=1..31, odd entries 0; records carry the decompiled per-slot constants |
 //! | 0x00456000 | `sub_456000` | `flt_5B0830/flt_5B0834` = 0.8/0.2 (4 dumps), 0.2/0.0 (gstatecheck2), 1.0/0.0 (dialog,pause) |
 //! | 0x004D6080 | `sub_4D6080` | `flt_599A87..` = 0.5/100/0.25/24/6/4/110/0.01 in 7/7; layout 72/27/4.5/4.5/4316 in 6/7; HUD item 0 gate = (1,1,type 0); racer[0]+1368 floats all 0 |
-//! | 0x004B10B0 | `sub_4B10B0` | 7/7 code; `dword_7419E0=0`, list globals `0x7266C8..` all 0 (no live list state in these captures) |
+//! | 0x004B10B0 | `sub_4B10B0` | 7/7 code; live dialog widget table (576 entries, 0x68DB34/0x118) gives 3 lists at 0x690C6C/0x690E9C/0x6910CC; dump-code oracle matches the model (Round641) |
 //!
 //! No reference image, perceptual metric or parameter search is involved.
 #![allow(dead_code)]
@@ -2632,6 +2632,256 @@ mod tests {
             assert_eq!(got.refresh, false, "case 15 refresh");
             assert_eq!(got.callback, true, "case 15 callback");
             assert_eq!(got.list_xy, None, "case 15 list_xy");
+        }
+    }
+    /// Round 641: dialog's full 576-entry widget table (0x68DB34, stride 280)
+    /// holds three live list widgets whose handler slot +0xD0 is 0x4B10B0 and
+    /// whose sub-popup state word +96 is 1/2/3: MAIN_CAR_SELECTOR 0x690C6C,
+    /// MAIN_LOCATION_CASCADE 0x690E9C, MAIN_OPPONENT_CASCADE 0x6910CC.  Running
+    /// the dumped 0x4B10B0 body on those dump objects (side-effect callees
+    /// captured) matches `sub_4b10b0_navigate` for every live-state key and for
+    /// the state chain the dump code itself produces (Enter closes, arrows move
+    /// and change the pointer, Enter reopens).  The mouse-inside confirm branch
+    /// was probed by moving the dump's hit-test point into the live widget rect.
+    /// Cache: build/recon/round641/partial_s3_oracle{,_chain}.json.
+    #[test]
+    fn r641_s3_4b10b0_live_dialog_list_widgets_match_dump_oracle() {
+        let cars_avail: [i16; 22] = [
+            257, 257, 0, 0, 257, 257, 257, 257, 257, 0, 257, 257, 257, 257, 257, 257, 0, 0, 0, 0,
+            0, 0,
+        ];
+        let tracks_avail: [i16; 19] = [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let opcars_avail: [i16; 21] = [
+            257, 257, 257, 257, 257, 257, 257, 0, 0, 257, 257, 257, 257, 257, 0, 257, 257, 257,
+            257, 257, 257,
+        ];
+        struct Live<'a> {
+            addr: u32,
+            name: &'a str,
+            state: NavState,
+            count: i32,
+            avail: &'a [i16],
+            callback: bool,
+            f36: i32,
+            f38: i32,
+            f40: i32,
+        }
+        let lives = [
+            Live {
+                addr: 0x0069_0C6C,
+                name: "MAIN_CAR_SELECTOR",
+                state: NavState {
+                    selected: 0,
+                    pointer: 10,
+                    page_value: 9,
+                    page_size: 9,
+                    top: 0,
+                    bottom: 8,
+                    subpopup: true,
+                },
+                count: 22,
+                avail: &cars_avail,
+                callback: false,
+                f36: 375,
+                f38: 157,
+                f40: 30,
+            },
+            Live {
+                addr: 0x0069_0E9C,
+                name: "MAIN_LOCATION_CASCADE",
+                state: NavState {
+                    selected: 0,
+                    pointer: 0,
+                    page_value: 9,
+                    page_size: 9,
+                    top: 0,
+                    bottom: 8,
+                    subpopup: true,
+                },
+                count: 19,
+                avail: &tracks_avail,
+                callback: true,
+                f36: 415,
+                f38: 167,
+                f40: 30,
+            },
+            Live {
+                addr: 0x0069_10CC,
+                name: "MAIN_OPPONENT_CASCADE",
+                state: NavState {
+                    selected: 0,
+                    pointer: 2,
+                    page_value: 9,
+                    page_size: 9,
+                    top: 0,
+                    bottom: 8,
+                    subpopup: true,
+                },
+                count: 21,
+                avail: &opcars_avail,
+                callback: false,
+                f36: 455,
+                f38: 177,
+                f40: 30,
+            },
+        ];
+        // Oracle results after the dump-code Enter closed the sub-popup:
+        // keys 0x5000, 0x5100, 0x4900, 0x4800, in that order.
+        let after_enter: [[(i32, i32, i32); 4]; 3] = [
+            [(11, 3, 11), (20, 12, 20), (11, 3, 11), (10, 3, 11)],
+            [(1, 0, 8), (10, 9, 17), (1, 0, 8), (0, 0, 8)],
+            [(3, 0, 8), (12, 9, 17), (3, 0, 8), (2, 0, 8)],
+        ];
+        for (i, live) in lives.iter().enumerate() {
+            assert_eq!(live.state.page_size, 9, "{}", live.name);
+            assert_eq!(live.avail.len() as i32, live.count, "{}", live.name);
+            let x = live.f40 / 2 + live.f38;
+            let base_y = live.f36 + 8;
+            let nav = |key: u16, st: &NavState| {
+                sub_4b10b0_navigate(
+                    st,
+                    &NavInput {
+                        key,
+                        count: live.count,
+                        mode_flag: false,
+                        available: Some(live.avail),
+                        popup_remembered: 0,
+                        callback_present: live.callback,
+                        field36_hi: live.f36,
+                        field38_hi: live.f38,
+                        field40_hi: live.f40,
+                    },
+                )
+            };
+            // 0x4B00/0x4D00 are unhandled while the sub-popup is open.
+            for key in [0x4B00u16, 0x4D00, 0x9999] {
+                let got = nav(key, &live.state);
+                assert_eq!(got.handled, 0, "{} key {:#x}", live.name, key);
+                assert_eq!(got.state, live.state, "{} key {:#x}", live.name, key);
+                assert_eq!(got.list_xy, None);
+            }
+            // Enter/Escape close the live sub-popup through the non-mode path
+            // (mouse outside the widget rect in the dialog dump).
+            for key in [13u16, 27] {
+                let got = nav(key, &live.state);
+                assert_eq!(got.handled, 2, "{} close key {:#x}", live.name, key);
+                assert_eq!(got.state.subpopup, false);
+                assert_eq!(got.state.selected, 0);
+                assert_eq!(got.state.pointer, live.state.pointer);
+                assert_eq!((got.audio, got.refresh), (true, true));
+                assert_eq!(got.callback, false);
+                assert_eq!(got.list_xy, None);
+                assert_eq!(got.popup_remembered, 0, "Enter path does not write it");
+            }
+            let down = nav(0x5000, &live.state);
+            assert_eq!(down.handled, 2);
+            assert_eq!(down.state.selected, 1);
+            assert_eq!((down.state.top, down.state.bottom), (0, 8));
+            assert_eq!(down.list_xy, Some((x, 16 + live.f36 + 8)));
+            let page_down = nav(0x5100, &live.state);
+            assert_eq!(
+                (
+                    page_down.state.selected,
+                    page_down.state.top,
+                    page_down.state.bottom
+                ),
+                (9, 9, 17)
+            );
+            assert_eq!(page_down.list_xy, Some((x, base_y)));
+            for key in [0x4800u16, 0x4900] {
+                let got = nav(key, &live.state);
+                assert_eq!(got.handled, 2);
+                assert_eq!(
+                    (got.state.selected, got.state.top, got.state.bottom),
+                    (0, 0, 8)
+                );
+                assert_eq!(got.list_xy, Some((x, base_y)));
+            }
+            // The dump-code Enter closes the popup; arrows then follow the
+            // persistent pointer (and fire the +88 callback where present).
+            let closed = nav(13, &live.state).state;
+            assert_eq!(closed.subpopup, false);
+            let p1 = live.state.pointer + 1;
+            let r1 = nav(0x4D00, &closed);
+            assert_eq!((r1.state.selected, r1.state.pointer), (p1, p1));
+            assert_eq!((r1.handled, r1.audio, r1.refresh), (2, false, false));
+            assert_eq!(r1.list_xy, None);
+            assert_eq!(r1.callback, live.callback);
+            let r2 = nav(0x4D00, &r1.state);
+            assert_eq!((r2.state.selected, r2.state.pointer), (p1 + 1, p1 + 1));
+            assert_eq!(r2.callback, live.callback);
+            let l1 = nav(0x4B00, &r2.state);
+            assert_eq!((l1.state.selected, l1.state.pointer), (p1, p1));
+            let l2 = nav(0x4B00, &l1.state);
+            assert_eq!(
+                (l2.state.selected, l2.state.pointer),
+                (live.state.pointer, live.state.pointer)
+            );
+            // Enter reopens the popup: selected = pointer, window recentred,
+            // dword_7419E0 = selected (new NavResult.popup_remembered output).
+            let reopened = nav(13, &l2.state);
+            let p0 = live.state.pointer;
+            let top = if p0 < 9 { 0 } else { p0 - 8 };
+            let bottom = if p0 < 9 { 8 } else { p0 };
+            assert_eq!(reopened.handled, 2);
+            assert_eq!((reopened.audio, reopened.refresh), (true, true));
+            assert_eq!(reopened.state.subpopup, true);
+            assert_eq!(reopened.state.selected, p0);
+            assert_eq!((reopened.state.top, reopened.state.bottom), (top, bottom));
+            assert_eq!(reopened.list_xy, Some((x, 16 * (p0 - top) + live.f36 + 8)));
+            assert_eq!(reopened.popup_remembered, p0);
+            assert_eq!(reopened.callback, false);
+            // Continue the dump chain with the reopened state.
+            let mut st = reopened.state;
+            for (step, key) in [0x5000u16, 0x5100, 0x4900, 0x4800].into_iter().enumerate() {
+                let got = nav(key, &st);
+                let (sel, top, bottom) = after_enter[i][step];
+                assert_eq!(
+                    (got.state.selected, got.state.top, got.state.bottom),
+                    (sel, top, bottom),
+                    "{} chain {:#x}",
+                    live.name,
+                    key
+                );
+                assert_eq!(got.handled, 2);
+                assert_eq!(
+                    got.list_xy,
+                    Some((x, 16 * (sel - top) + live.f36 + 8)),
+                    "{} chain {:#x}",
+                    live.name,
+                    key
+                );
+                st = got.state;
+            }
+            let esc = nav(27, &st);
+            assert_eq!(esc.state.subpopup, false);
+            assert_eq!((esc.audio, esc.refresh), (true, true));
+            assert_eq!(esc.list_xy, None);
+            // Mouse-inside confirm branch (hit test true): pointer becomes the
+            // selected row; no geometry is produced (goto LABEL_96).
+            let hit = sub_4b10b0_navigate(
+                &live.state,
+                &NavInput {
+                    key: 13,
+                    count: live.count,
+                    mode_flag: true,
+                    available: Some(live.avail),
+                    popup_remembered: 0,
+                    callback_present: live.callback,
+                    field36_hi: live.f36,
+                    field38_hi: live.f38,
+                    field40_hi: live.f40,
+                },
+            );
+            assert_eq!(hit.handled, 2, "{} hit confirm", live.name);
+            assert_eq!(hit.state.subpopup, false);
+            assert_eq!(hit.state.selected, 0);
+            assert_eq!(hit.state.pointer, 0);
+            assert_eq!((hit.audio, hit.refresh), (true, true));
+            assert_eq!(hit.list_xy, None);
+            assert_eq!(hit.callback, false);
+            assert_eq!(hit.popup_remembered, 0, "confirm branch only reads it");
+            assert_ne!(live.addr, 0);
         }
     }
 }

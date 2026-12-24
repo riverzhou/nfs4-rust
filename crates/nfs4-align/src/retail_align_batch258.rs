@@ -445,6 +445,9 @@ pub struct NavResult {
     pub callback: bool,
     /// `sub_4EC710` coordinates (`v22`, `v23`) when recomputed
     pub list_xy: Option<(i32, i32)>,
+    /// `dword_7419E0`: remembered row, rewritten to the selected/pointer row
+    /// when Enter opens the sub-popup from the non-subpopup branch.
+    pub popup_remembered: i32,
 }
 
 fn clamp_row(v: i32, count: i32) -> i32 {
@@ -479,6 +482,7 @@ pub fn sub_4b10b0_navigate(state: &NavState, input: &NavInput<'_>) -> NavResult 
     let mut refresh = false;
     let mut callback = false;
     let mut geometry = None;
+    let mut popup_remembered = input.popup_remembered;
     let count = input.count;
     let key = input.key;
 
@@ -555,6 +559,7 @@ pub fn sub_4b10b0_navigate(state: &NavState, input: &NavInput<'_>) -> NavResult 
                 audio = true;
                 st.subpopup = true;
                 st.selected = st.pointer;
+                popup_remembered = st.selected;
                 if st.selected < page_size {
                     st.top = 0;
                     st.bottom = page_size - 1 + st.top;
@@ -633,6 +638,7 @@ pub fn sub_4b10b0_navigate(state: &NavState, input: &NavInput<'_>) -> NavResult 
         refresh,
         callback,
         list_xy: geometry,
+        popup_remembered,
     }
 }
 

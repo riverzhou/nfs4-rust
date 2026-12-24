@@ -11,7 +11,7 @@
 //! |---|---|---|---|
 //! | 0x00540E30 | `sub_540E30` | 7/7 8B0F8C=4, 5C37DE=0x23F80; 8B0FA4 4 in five dumps / 0 in two | partial (subcalls not executed) |
 //! | 0x00409300 | `sub_409300` | 6/7 5CBCD4=1<<event, 5CBD1C=0x80; 7/7 681DD4=681DD8=0 | partial (no live state object) |
-//! | 0x00442AB0 | `sub_442AB0` | 7/7 7C4D04=2, 5B31D4=1, 68A090=0x17 -> v14=22; menu has 0 CAR entries | partial (CAR items absent) |
+//! | 0x00442AB0 | `sub_442AB0` | dialog widget table holds CAR0..CAR11 (0x6A70FC..0x6A7D04); dump-code oracle writes 5 visible / 7 hidden and matches the model (Round641) | verified |
 //! | 0x00567610 | `sub_567610` | 7/7 slot0 chunk=0x4000 pending=0; Unicorn write/997/error oracle | verified |
 //! | 0x00506490 | `sub_506490` | Q16 rounding oracle on 7 weights with dump racer bytes | verified |
 //! | 0x00553E20 | `sub_553E20` | 7/7 9E9510!=0, pending 0xBA0/0xB04/0xACC/0xAD4, 3 active lists empty | partial |
@@ -1997,5 +1997,111 @@ mod tests {
         assert!(p.freed_old);
         assert_eq!(p.count, 3);
         assert_eq!(p.alloc_bytes, 48);
+    }
+    /// Round 641: dialog's full 576-entry widget table (0x68DB34, stride 0x118)
+    /// has CAR0..CAR11 at indices 371..382 (0x6A70FC + i*0x118).  Before the
+    /// call the live widgets have flags byte +8 = 0x48, color +108 = 4 and
+    /// callback +88 = 0x595721.  Running the dumped 0x442AB0 body on that dump
+    /// state (heap window 0x2950000..0x2970000 mapped; sprintf and the 47ED80
+    /// space-token compare reimplemented with their decompiled semantics)
+    /// returns 12 and writes 5 visible CAR items, hiding CAR5..CAR11 (0xC8).
+    /// Helper streams 474540 / 473030 / 473580 were probed for j = 0..21 on the
+    /// same dialog dump (build/recon/round641/partial_s3_442ab0_oracle.json).
+    #[test]
+    fn r641_s3_442ab0_live_dialog_car_items_match_dump_code_oracle() {
+        const VALID: [u8; 22] = [
+            1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+        ];
+        const LAST: [u32; 22] = [
+            1, 3, 2, 1, 2, 2, 1, 1, 2, 0, 1, 0, 0, 3, 2, 1, 1, 2, 2, 1, 0, 1,
+        ];
+        const CALLBACK: [u32; 22] = [
+            0x0296_00BB,
+            0x0296_0AF3,
+            0x0295_F84B,
+            0x0295_EFDC,
+            0x0296_156D,
+            0x0296_1FBF,
+            0x0296_3CA3,
+            0x0296_32A0,
+            0x0296_46CF,
+            0x0296_2A14,
+            0x0296_596A,
+            0x0296_6363,
+            0x0296_6D3D,
+            0x0296_7775,
+            0x0296_B63D,
+            0x0296_81C6,
+            0x0296_8C03,
+            0x0296_946B,
+            0x0296_9CD5,
+            0x0296_A54E,
+            0x0296_ADC4,
+            0x0296_C08E,
+        ];
+        assert_eq!(VALID.iter().filter(|&&v| v != 0).count(), 16);
+        let live_car0 = 0x006A_70FCu32;
+        assert_eq!(live_car0 + 11 * 0x118, 0x006A_7D04);
+        let mut items = [R609caCarItem {
+            flags: 0x48,
+            color: 4,
+            callback: 0x0059_5721,
+        }; R609CA_442AB0_CAR_COUNT];
+        let visible = r609ca_442ab0_apply(
+            &mut items,
+            0,
+            2,
+            22,
+            |j| VALID[j as usize] != 0,
+            |j| LAST[j as usize],
+            |j| CALLBACK[j as usize],
+        );
+        assert_eq!(visible, 5);
+        assert_eq!(
+            items.iter().map(|it| it.flags).collect::<Vec<_>>(),
+            vec![0x48u8, 0x48, 0x48, 0x48, 0x48, 0xC8, 0xC8, 0xC8, 0xC8, 0xC8, 0xC8, 0xC8]
+        );
+        let expected_colors = [
+            R609CA_442AB0_COLOR_HIGHLIGHT,
+            R609CA_442AB0_COLOR_BASE,
+            R609CA_442AB0_COLOR_BASE,
+            R609CA_442AB0_COLOR_BASE,
+            R609CA_442AB0_COLOR_BASE,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+        ];
+        assert_eq!(
+            items.iter().map(|it| it.color).collect::<Vec<_>>(),
+            expected_colors.to_vec()
+        );
+        let expected_callbacks = [
+            CALLBACK[0],
+            CALLBACK[6],
+            CALLBACK[7],
+            CALLBACK[10],
+            CALLBACK[15],
+            0x0059_5721,
+            0x0059_5721,
+            0x0059_5721,
+            0x0059_5721,
+            0x0059_5721,
+            0x0059_5721,
+            0x0059_5721,
+        ];
+        assert_eq!(
+            items.iter().map(|it| it.callback).collect::<Vec<_>>(),
+            expected_callbacks.to_vec()
+        );
+        // The 5 visible entries are the dump helpers' j = 0,6,7,10,15.
+        assert_eq!(LAST[0], 1);
+        assert_eq!(LAST[6], 1);
+        assert_eq!(LAST[7], 1);
+        assert_eq!(LAST[10], 1);
+        assert_eq!(LAST[15], 1);
     }
 }

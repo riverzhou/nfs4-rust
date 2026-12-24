@@ -2092,3 +2092,56 @@ build/recon/round663/s1_unknown_gaps_quant.json`（sha `52d823d1…`）→
 `s1_lane_speed_smoothed_evidence.json`；
 新 Python 回归 `tools/memory_recon/test_camera_pose_round663_fields.py`（4 tests OK）；完整报告
 `build/recon/round663/s1_audit_REPORT.md`。
+
+## 阶段 1：Racer handling-spec 静态字段级映射（Round 664）
+
+Round 664 对 Round 663 留下的 `Racer:0x46C..0x518`（172 B）做静态字段级映射：
+只读既有 6 份已初始化 dump（pairfinal/gstatecheck/gstatecheck2/inputlive/
+inputlive2/pause，48 个 racer；dialog 未初始化）和既有 Hex-Rays 反编译，
+新增 **30 个字段 / 108 B**（2 verified + 28 inferred），未执行新采集。
+
+- **`handling_spec_ptr` @0x474（ptr32，verified）**：`sub_445090:24` 把
+  `a2` 写入 `v14[285]`；`sub_4458B0:45` 传
+  `&unk_66CAD8 + 1124*i`。48 个 racer 的 `+0x474 == 0x66CAD8 + 0x464*i`。
+- **per-gear 派生数组**（`sub_4FCAD0:467-515`，`m < spec.gear_count`，6 或 7 档）：
+  `gear_speed_per_rpm_0..6` @0x498 = `1/spec_rpm`（spec_rpm=0 时 0.01f）；
+  `gear_rpm_ratio_0..6` @0x478 = `1/(spec.max_rpm*racer[0x498+4m])`；
+  `gear_torque_scale_0..6` @0x4B8 = `spec_rpm/spec[8]*0.1*spec[0xD8+4m]`。
+  reader 分别见 `sub_4FFA20:597-605/649-653`、`sub_417BC0:39-45`、
+  `sub_4FFA20:382-388/827-832`（后者乘 `sub_4FDAC0` 的扭矩插值）。
+  6 dump 的 369 个 gear 条目逐字匹配三条公式。
+- **`speed_cubed_torque_scale` @0x4D8（inferred）**：`sub_4FCAD0:535-607` 的
+  `idx=int(spec[0x17C]*spec[0x94+4*gc])/500` → `spec[0x118+4*idx]` 扭矩曲线，
+  乘 `racer[0x4B4+4*gc]`（gc=7 时为 0x4D0）/`spec[0xD4+4*gc]`，
+  正常 race 模式除 `((1+*(info+0x50))/3)`、除
+  `spec[0x17C]^3*0.36757159`、乘 0.98；48/48 匹配。`sub_4FFA20:57,74-90`
+  把它用作 `forward_speed^3` 的系数（再乘 0x578 slip 的 0.5×）。
+- **`engine_rpm` @0x4E0（i32，verified）**：`sub_40D2E0:14-92` 用
+  `speed*rpm_per_speed[gear]` 选档/夹到 `spec[0x174]..spec[0x178]`，
+  `>>3` 平滑后写回；`sub_4FFA20` 多处做 shift 门限比较。
+- **`local_planar_speed_signed` @0x4F4（f32，inferred）**：`sub_501800:7-16`
+  写 `sqrt(local_velocity_right(0x434)^2+local_velocity_forward(0x43C)^2)`，
+  forward<0 时翻 0x4F7 的符号位；`sub_4FDBF0:58-60`/`sub_4FE130:70-72`
+  由它乘 `rpm_per_speed[gear]`，`sub_4FFA20` 用 ±0.3 的阈值。
+- **4 个 u8 旗标 + 1 个 u32 计时器**：`input_action7_flag`/`8`/`9` @0x46C..0x46E
+  来自 `sub_460A90:20-22` 的 replay input nibble；`race_finished_flag` @0x46F
+  在 `sub_52B400:119` 等完赛路径置 1、`sub_40FB90:14`/`sub_40FD90:11` 跳过
+  AI/input；`handling_inhibit_timer` @0x470 在 `sub_44DDD0:9-10` 每 tick 递减、
+  初始/重置路径写 256（`sub_417100:29`、`sub_417260:107`）或 32
+  （`sub_448FC0:52`），非零时 `sub_501860:173` 清零牵引输出。
+
+计数（`quantify_unknown_gaps.py` 复算）：Racer fields 246→**276**，
+covered 1364→**1472**/2772（49.21%→**53.10%**），unknown 1408→**1300**，
+gaps 33→**38**；全 layout fields 382→**412**、covered 2069→**2177**、
+unknown 1439→**1331**、gaps 43→**48**；实例级 unknown 11416→**10552**。
+余 64 B：三行数组的 slot 7（0x494/0x4B4/0x4D4 三个 4 B 槽，循环不写且未
+发现 reader）、0x4DC..0x4E0（grip-bonus flag，car-info 谓词语义未闭合）、
+0x4E4..0x4F4（engine/shift 状态 dword）、0x4F8..0x518（动态速度/slip 浮点）。
+
+两份 golden 的 8 个 racer 各新增 30 个键（240 个值/文件），只在原对象内
+按字母序插入，其余字节不变；`pairfinal_state.json` 用 pairfinal dump、
+`gstate_frame1435_state.json` 用 gstatecheck2 dump 逐值写入。新 Python 回归
+`tools/memory_recon/test_racer_handling_round664_fields.py`（3 tests OK）。
+完整证据/台账/报告见 `build/recon/round664/s1_handling_evidence.json`、
+`build/recon/round664/s1_gap_ledger_after_round664.json`、
+`build/recon/round664/s1_handling_REPORT.md`。

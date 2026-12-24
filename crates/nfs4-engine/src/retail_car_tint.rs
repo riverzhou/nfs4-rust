@@ -165,6 +165,34 @@ pub fn hsv_to_rgb(h: u8, s: u8, v: u8) -> [u8; 3] {
     [r.min(255) as u8, g.min(255) as u8, b.min(255) as u8]
 }
 
+/// Round666: HUD opponent-list name colour, matching `sub_4DC260` +
+/// `sub_4CEF70`.  `paint_hsv` is the racer's paint colour (`Racer+0xA20`,
+/// the same bytes as the driver record's paint colour): the palette entry is
+/// `sub_4EE210(sub_4EDF60(rgb))` after `V *= 4` clamped to [24,255], then
+/// `sub_4CEF70` raises any value below 80 to 80.  Verified against the
+/// tick451 v4 draw487 row colours (8/8 exact).
+pub fn hud_opponent_list_color(paint_hsv: [u8; 3]) -> u32 {
+    let c = hud_opponent_raw_palette_color(paint_hsv);
+    let rgb = [(c >> 16) as u8, (c >> 8) as u8, c as u8];
+    let hsv = rgb_to_hsv(rgb);
+    if hsv[2] < 80 {
+        let rgb = hsv_to_rgb(hsv[0], hsv[1], 80);
+        return 0xFF00_0000 | ((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32;
+    }
+    c
+}
+
+/// Round666: the raw `dword_81A590[grid_slot]` entry built by `sub_4DC260`
+/// (paint RGB -> HSV, V*=4 clamp [24,255], HSV->RGB via `sub_4EE210`) WITHOUT
+/// the `sub_4CEF70` V>=80 display lift.  The HUD opponent name rows use the
+/// lifted colour; the minimap marker quads (`sub_4DBB70`, rows158..165) use
+/// this raw palette entry (tick451 slot4 = ff181818 in the v4 draw478).
+pub fn hud_opponent_raw_palette_color(paint_hsv: [u8; 3]) -> u32 {
+    let v = ((paint_hsv[2] as u32) * 4).clamp(24, 255) as u8;
+    let rgb = hsv_to_rgb(paint_hsv[0], paint_hsv[1], v);
+    0xFF00_0000 | ((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32
+}
+
 /// sub_4EF310 palette index choice: nearest palette HSV->RGB to paint RGB.
 /// For the seven rivals this selects the exact matching table entry.
 pub fn choose_palette_index(palette: &[[u8; 4]], paint_hsv: [u8; 4]) -> usize {

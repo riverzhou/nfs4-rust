@@ -696,6 +696,48 @@ fn main() -> Result<()> {
                         engine.set_hud_canvas_width(w as f32);
                         log::info!("captured overlay hud_canvas_width: {}", w as f32);
                     }
+                    // Round666: optional state-built HUD opponent list.  Array
+                    // indexed by grid slot (+0x1E8): {name, rank (+0x2A4),
+                    // paint_hsv [h,s,v] (+0xA20) or colour}.  sub_4CF010 sorts
+                    // on rank; sub_4DC260/sub_4CEF70 derive the colour.
+                    if let Some(arr) = v["hud_opponents"].as_array() {
+                        let mut entries = Vec::new();
+                        let mut raw_palette = [0u32; 8];
+                        let mut raw_palette_ok = [false; 8];
+                        for e in arr {
+                            let name = e["name"].as_str().unwrap_or_default().to_string();
+                            let slot = e["grid_slot"].as_u64().unwrap_or(0) as u32;
+                            let rank = e["rank"].as_u64().unwrap_or(0) as u32;
+                            let color = if let Some(c) = e["color"].as_str() {
+                                u32::from_str_radix(c.trim().trim_start_matches('#'), 16)
+                                    .map(|c| if c >> 24 == 0 { 0xFF00_0000 | c } else { c })
+                                    .unwrap_or(0xFFFF_FFFF)
+                            } else if let Some(p) = e["paint_hsv"].as_array() {
+                                if p.len() == 3 {
+                                    let q = |i: usize| p[i].as_u64().unwrap_or(0).min(255) as u8;
+                                    let hsv = [q(0), q(1), q(2)];
+                                    if (slot as usize) < 8 {
+                                        raw_palette[slot as usize] =
+                                            nfs4_engine::retail_car_tint::hud_opponent_raw_palette_color(hsv);
+                                        raw_palette_ok[slot as usize] = true;
+                                    }
+                                    nfs4_engine::retail_car_tint::hud_opponent_list_color(hsv)
+                                } else {
+                                    0xFFFF_FFFF
+                                }
+                            } else {
+                                0xFFFF_FFFF
+                            };
+                            entries.push((name, slot, rank, color));
+                        }
+                        if entries.len() == 8 {
+                            engine.set_hud_opponent_state(&entries);
+                            if raw_palette_ok.iter().all(|&b| b) {
+                                engine.set_hud_slot_palette(raw_palette);
+                            }
+                            log::info!("captured overlay hud_opponents: 8 state-built rows");
+                        }
+                    }
                     log::warn!("NFS4_CAPTURED_STATE_OVERLAY {path}: 8 captured racer centres+bases applied, tick{captured_tick} frozen (start_tick {start_tick})");
                 } else { log::warn!("captured overlay {path}: expected 8 racer positions/bases, got {}/{}", poses.len(), bases.len()); }
             }

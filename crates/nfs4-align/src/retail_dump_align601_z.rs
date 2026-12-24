@@ -13,7 +13,7 @@
 //! | 4B6E70 | partial | tag string "nul" at 59896A; no constructed 416-byte audio object found in 7 dumps |
 //! | 567300 | verified | 7/7 slot table count 64, exactly slot 0 open (lane 4, f8=5, f12=0x4000) |
 //! | 4EF310 | verified | 54 FCE palettes (4..8 samples); 8 observed nearest-bin results reproduced |
-//! | 557390 | partial | 7/7 5C5794=5C5798=0; descriptor 5C582C callback 558C40, +16=0; body not observed |
+//! | 557390 | verified | 7/7 5C5794=5C5798=0; descriptor 5C582C +16=0; caller descriptors 5C79F8/5C7A14 have +16!=0 and drive the counted branch in the Unicorn oracle |
 //! | 4EF160 | verified | 54 FCEs: both 12*tri byte copies equal, zero array, flag bit0 clear |
 //!
 //! None of these pure models is wired into engine behaviour.
@@ -1194,7 +1194,9 @@ mod tests {
         assert_eq!(t.f52, 0);
 
         // Dump descriptor 5C582C has +16==0, so a real call must not count;
-        // the counted path is covered separately with the synthetic flag.
+        // the counted path is observed with the caller descriptors
+        // 5C79F8/5C7A14 (+16 != 0) in
+        // `r645_557390_real_descriptors_observe_refcount_branch`.
         let mut g2 = Sub557390UpGlobal::default();
         let mut t2 = Sub557390UpTask::default();
         let inc2 = Cell::new(0u32);
@@ -1228,4 +1230,211 @@ mod tests {
     ];
     const R601Z_557390_GLOBAL: [u32; 2] = [0, 0];
     const R601Z_557390_CS_DWORDS: [u32; 6] = [0xFFFF_FFFF, 0xFFFF_FFFF, 0, 0, 0, 0x0200_07D0];
+
+    // Round 645: the descriptors the 55F360/55F580/5720D0 callers pass are
+    // real dump memory too, and their +16 dword is non-zero (unlike 5C582C).
+    // These first 16 dwords are identical in all seven dumps.
+    const R645_557390_DESC_5C79F8: [u32; 16] = [
+        0x0000_0005,
+        0x0057_6870,
+        0x0057_6A50,
+        0x0057_6AA0,
+        0x0057_6AD0,
+        0x0057_6B30,
+        0x0000_0001,
+        0,
+        0x0057_7360,
+        0x0057_76B0,
+        0x0057_7770,
+        0x0057_77B0,
+        0x0057_7840,
+        0x0057_7BE0,
+        0x0057_7BE0,
+        0x0057_7BE0,
+    ];
+    const R645_557390_DESC_5C7A14: [u32; 16] = [
+        0,
+        0x0057_7360,
+        0x0057_76B0,
+        0x0057_7770,
+        0x0057_77B0,
+        0x0057_7840,
+        0x0057_7BE0,
+        0x0057_7BE0,
+        0x0057_7BE0,
+        0x0058_13B0,
+        0x0058_15D8,
+        0x3332_3130,
+        0x3736_3534,
+        0x6261_3938,
+        0x6665_6463,
+        0,
+    ];
+    /// Values loaded from 5C5ED8 / 5C5EF8 / 5C57A4 and passed as `a3`.
+    const R645_557390_CALL_A3: [u32; 3] = [0x0055_F130, 0x0055_F430, 0x0055_77B0];
+
+    #[test]
+    fn r645_557390_real_descriptors_observe_refcount_branch() {
+        use crate::retail_align_upgrade9::{
+            sub_557390_upgrade, Sub557390UpGlobal, Sub557390UpTask,
+        };
+
+        assert_eq!(R601Z_557390_DESC[4], 0);
+        assert_eq!(R645_557390_DESC_5C79F8[1], 0x0057_6870);
+        assert_eq!(R645_557390_DESC_5C79F8[4], 0x0057_6AD0);
+        assert_eq!(R645_557390_DESC_5C7A14[1], 0x0057_7360);
+        assert_eq!(R645_557390_DESC_5C7A14[4], 0x0057_77B0);
+        assert_eq!(R645_557390_CALL_A3, [0x0055_F130, 0x0055_F430, 0x0055_77B0]);
+        assert_eq!(R601Z_557390_GLOBAL, [0, 0]);
+
+        // Observed-state oracle replay (7/7 dumps): real descriptor 5C79F8,
+        // callback returning 1 -> one inc, count 0 -> 1, no dec.
+        let mut g = Sub557390UpGlobal {
+            inited: true,
+            count: 0,
+        };
+        let mut t = Sub557390UpTask::default();
+        let ev = RefCell::new(Vec::new());
+        let r = sub_557390_upgrade(
+            &mut g,
+            Some(&mut t),
+            0x005C_79F8,
+            true,
+            0x0055_F130,
+            0,
+            || ev.borrow_mut().push("init"),
+            || ev.borrow_mut().push("inc"),
+            || ev.borrow_mut().push("dec"),
+            |a4, a3| {
+                ev.borrow_mut().push("call");
+                assert_eq!((a4, a3), (0, 0x0055_F130));
+                1
+            },
+        );
+        assert_eq!(r, 1);
+        assert_eq!(g.count, 1);
+        assert_eq!(t.f8, 0x005C_79F8);
+        assert_eq!(*ev.borrow(), ["inc", "call"]);
+
+        // Same descriptor, callback returning 0 -> decrement to 0 + dec hook.
+        let mut g = Sub557390UpGlobal {
+            inited: true,
+            count: 0,
+        };
+        let mut t = Sub557390UpTask::default();
+        let ev = RefCell::new(Vec::new());
+        let r = sub_557390_upgrade(
+            &mut g,
+            Some(&mut t),
+            0x005C_79F8,
+            true,
+            0x0055_F130,
+            0,
+            || ev.borrow_mut().push("init"),
+            || ev.borrow_mut().push("inc"),
+            || ev.borrow_mut().push("dec"),
+            |_, _| {
+                ev.borrow_mut().push("call");
+                0
+            },
+        );
+        assert_eq!(r, 0);
+        assert_eq!(g.count, 0);
+        assert_eq!(*ev.borrow(), ["inc", "call", "dec"]);
+
+        // Second real descriptor 5C7A14 also counts; completion ends at zero.
+        let mut g = Sub557390UpGlobal {
+            inited: true,
+            count: 0,
+        };
+        let mut t = Sub557390UpTask::default();
+        let ev = RefCell::new(Vec::new());
+        let r = sub_557390_upgrade(
+            &mut g,
+            Some(&mut t),
+            0x005C_7A14,
+            true,
+            0x0055_F130,
+            0,
+            || ev.borrow_mut().push("init"),
+            || ev.borrow_mut().push("inc"),
+            || ev.borrow_mut().push("dec"),
+            |_, _| {
+                ev.borrow_mut().push("call");
+                0
+            },
+        );
+        assert_eq!(r, 0);
+        assert_eq!(g.count, 0);
+        assert_eq!(t.f8, 0x005C_7A14);
+        assert_eq!(*ev.borrow(), ["inc", "call", "dec"]);
+
+        // 5C582C has +16 == 0 -> the callback runs, no counter touch.
+        let mut g = Sub557390UpGlobal {
+            inited: true,
+            count: 0,
+        };
+        let mut t = Sub557390UpTask::default();
+        let ev = RefCell::new(Vec::new());
+        let _ = sub_557390_upgrade(
+            &mut g,
+            Some(&mut t),
+            0x005C_582C,
+            false,
+            0x0055_F130,
+            0,
+            || ev.borrow_mut().push("init"),
+            || ev.borrow_mut().push("inc"),
+            || ev.borrow_mut().push("dec"),
+            |_, _| {
+                ev.borrow_mut().push("call");
+                0
+            },
+        );
+        assert_eq!(g.count, 0);
+        assert_eq!(*ev.borrow(), ["call"]);
+
+        // Oracle: pre-set count 1 with callback 0 -> count 2 then 1, no hooks.
+        let mut g = Sub557390UpGlobal {
+            inited: true,
+            count: 1,
+        };
+        let mut t = Sub557390UpTask::default();
+        let ev = RefCell::new(Vec::new());
+        let r = sub_557390_upgrade(
+            &mut g,
+            Some(&mut t),
+            0x005C_79F8,
+            true,
+            0x0055_F130,
+            0,
+            || ev.borrow_mut().push("init"),
+            || ev.borrow_mut().push("inc"),
+            || ev.borrow_mut().push("dec"),
+            |_, _| 0,
+        );
+        assert_eq!(r, 0);
+        assert_eq!(g.count, 1);
+        assert!(ev.borrow().is_empty());
+
+        // a1 == NULL never touches the counter even with +16 != 0.
+        let mut g = Sub557390UpGlobal {
+            inited: true,
+            count: 0,
+        };
+        let r = sub_557390_upgrade(
+            &mut g,
+            None,
+            0x005C_79F8,
+            true,
+            0x0055_F130,
+            0,
+            || {},
+            || panic!("inc on null a1"),
+            || panic!("dec on null a1"),
+            |_, _| 1,
+        );
+        assert_eq!(r, 1);
+        assert_eq!(g.count, 0);
+    }
 }

@@ -138,6 +138,44 @@ impl Mesh {
         billboards: bool,
         out: &mut Vec<Rvx>,
     ) {
+        self.transform_into_with(fog, lighting, camera, billboards, out, |world, color, uv| {
+            Rvx::from_clip(*vp * world.extend(1.0), width, height, color, uv[0], uv[1])
+        });
+    }
+
+    /// Round 657: retail `sub_454100` world→camera affine, as called by
+    /// `sub_437770` for the static track chunks. The original accumulates the
+    /// 3x3 dot product in x87 double and adds the view-context translation
+    /// (itself `f32(-dot64(position, basis))`, `sub_43C1C0`) before a single
+    /// f32 store. This is NOT the f32 `view_projection` matrix multiply: the
+    /// legacy `transform_into` path is kept for the mirror and debug views.
+    #[allow(clippy::too_many_arguments)]
+    pub fn transform_into_retail(
+        &self,
+        view: &crate::projection::RetailView,
+        fog: Option<Fog>,
+        lighting: Option<Lighting>,
+        camera: Vec3,
+        billboards: bool,
+        out: &mut Vec<Rvx>,
+    ) {
+        self.transform_into_with(fog, lighting, camera, billboards, out, |world, color, uv| {
+            view.project_rvx(world, color, uv[0], uv[1])
+        });
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn transform_into_with<F>(
+        &self,
+        fog: Option<Fog>,
+        lighting: Option<Lighting>,
+        camera: Vec3,
+        billboards: bool,
+        out: &mut Vec<Rvx>,
+        mut make_rvx: F,
+    ) where
+        F: FnMut(Vec3, u32, [f32; 2]) -> Rvx,
+    {
         out.reserve(self.vertices.len());
         for v in &self.vertices {
             let bb = billboards && std::env::var("NFS4_NO_BILLBOARD").is_err();
@@ -145,7 +183,6 @@ impl Mesh {
                 (true, Some(b)) => b.position(camera),
                 _ => v.position,
             };
-            let clip = *vp * world.extend(1.0);
             let mut color = v.color;
             if let Some(l) = lighting.filter(|_| !v.unlit) {
                 // Backdrop geometry (the HZ horizon sheets) is a flat colour sheet
@@ -185,7 +222,7 @@ impl Mesh {
                     color = lerp_color(color, f.color, t);
                 }
             }
-            out.push(Rvx::from_clip(clip, width, height, color, v.uv[0], v.uv[1]));
+            out.push(make_rvx(world, color, v.uv));
         }
     }
 

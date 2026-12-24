@@ -883,4 +883,40 @@ mod tests {
         assert_eq!(c[23], 0x05);
         assert_eq!(u32::from_le_bytes([c[24], c[25], c[26], c[27]]), 0x3AC);
     }
+
+    #[test]
+    fn r644_u0_551040_dump_code_oracle_branches() {
+        // Round644 observed-state oracle: Unicorn ran 0x00551040 from all 7
+        // dumps with scratch a2=0x10012000 ([a2]=vtable 0x10012100, slot+8 ->
+        // recorder 0x10012200 returning 0x1234ABCD via stdcall pop4); a1 was
+        // 0 or 0x10013000 and field +0x43C was 0 or a2.  All seven agreed:
+        // the release call 0x00550C30 fires iff a2 == a1[271]; it receives
+        // EAX = resolved a1 (0x9ED650 for a1=0, else a1).  The vtable+8 slot
+        // is always called with eax=0x10012100 edx=a2 ecx=0 stack0=a2 and its
+        // return is the function's return.
+        let a2 = 0x1001_2000u32;
+        let cases: [(u32, u32, Option<u32>); 4] = [
+            (0, 0, None),
+            (0, a2, Some(0x009E_D650)),
+            (0x1001_3000, 0, None),
+            (0x1001_3000, a2, Some(0x1001_3000)),
+        ];
+        for (a1, field, want_release) in cases {
+            let mut released = None;
+            let mut vcall_arg = None;
+            let ret = r603ae_551040_run(
+                a1,
+                a2,
+                field,
+                |a| released = Some(a),
+                |a| {
+                    vcall_arg = Some(a);
+                    0x1234_ABCD
+                },
+            );
+            assert_eq!(released, want_release);
+            assert_eq!(vcall_arg, Some(a2));
+            assert_eq!(ret, 0x1234_ABCD);
+        }
+    }
 }

@@ -1130,4 +1130,80 @@ mod tests {
             assert_eq!(idx >> 3, R608BX_431550_HALVES[i], "idx {i}");
         }
     }
+
+    #[test]
+    fn r644_u0_4b45a0_dump_code_oracle_items() {
+        // Round644 observed-state oracle: Unicorn ran 0x004B45A0 from all 7
+        // dumps with v14 count@+0x58 = 7, items@+0xA28 stride 64B, and
+        // recorder stubs for 0x4B3AF0/0x4B3D20/0x4B4210 (pop16).  a1+0x114
+        // pointed at a 7-byte hide array [0,0,0,0,0,0,1] (or NULL).
+        // Observed dispatch row 0..6 and (color, scale bits):
+        //  H B '0' -> 4B3AF0 (0xFF, 0x00000000)
+        //  H O '1' -> 4B3AF0 (0xE4A400, 0x3E4CCCCD)
+        //  T R '7' -> 4B3D20 (0xFF0000, 0x3FB33333)
+        //  B W '9' -> 4B3D20 (0xFFFFFF, 0x3FE66667)
+        //  P Y 'z' -> 4B4210 (0xFFFF00, 0x3F800000)
+        //  X q '5' -> no emitter
+        //  H B '2' -> skipped only while hide[6] == 1 (called with 0x3ECC_CCCD
+        //            when a1+0x114 == NULL); empty count = 0 -> no emitter.
+        let table: [(u8, u8, u8, Option<(R608Bx4b45a0Kind, u32, u32)>); 7] = [
+            (
+                b'H',
+                b'B',
+                b'0',
+                Some((R608Bx4b45a0Kind::H, 255, 0x0000_0000)),
+            ),
+            (
+                b'H',
+                b'O',
+                b'1',
+                Some((R608Bx4b45a0Kind::H, 14_984_192, 0x3E4C_CCCD)),
+            ),
+            (
+                b'T',
+                b'R',
+                b'7',
+                Some((R608Bx4b45a0Kind::T, 16_711_680, 0x3FB3_3333)),
+            ),
+            (
+                b'B',
+                b'W',
+                b'9',
+                Some((R608Bx4b45a0Kind::B, 0x00FF_FFFF, 0x3FE6_6667)),
+            ),
+            (
+                b'P',
+                b'Y',
+                b'z',
+                Some((R608Bx4b45a0Kind::P, 16_776_960, 0x3F80_0000)),
+            ),
+            (b'X', b'q', b'5', None),
+            (
+                b'H',
+                b'B',
+                b'2',
+                Some((R608Bx4b45a0Kind::H, 255, 0x3ECC_CCCD)),
+            ),
+        ];
+        for (i, &(kind, col, digit, want)) in table.iter().enumerate() {
+            let hidden = i == 6;
+            match want {
+                Some((wk, wc, ws)) => {
+                    let item = r608bx_4b45a0_item(hidden, kind, col, digit).unwrap();
+                    assert_eq!(item.kind, wk, "item {i}");
+                    assert_eq!(item.color, wc, "item {i}");
+                    assert_eq!(item.scale_bits, ws, "item {i}");
+                }
+                None => assert!(
+                    r608bx_4b45a0_item(hidden, kind, col, digit).is_none(),
+                    "item {i}"
+                ),
+            }
+        }
+        // hide pointer NULL: item 6 is no longer filtered by the hide array.
+        let item6 = r608bx_4b45a0_item(false, b'H', b'B', b'2').unwrap();
+        assert_eq!(item6.kind, R608Bx4b45a0Kind::H);
+        assert_eq!(item6.color, 255);
+        assert_eq!(item6.scale_bits, 0x3ECC_CCCD);
+    }
 }

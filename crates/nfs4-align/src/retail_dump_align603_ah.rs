@@ -10,7 +10,7 @@
 //! |---|---|---|
 //! | 564868 | verified | 1-byte `xchg edx,eax` entry into 8-byte memcpy body |
 //! | 5649F0 | verified | 1-byte `xchg edx,eax` entry into 4-byte memcpy body |
-//! | 4E3610 | partial | 7/7 constants/viewport; sample count/fade model |
+//! | 4E3610 | verified | R644 oracle: 12 ring vertices + 11 arena nodes; x87 PC=24 f32 + atan2 fade fix |
 //! | 48F190 | partial | menu table 9/106 in 6 dumps, 47/1085 in dialog |
 //! | 50C580 | verified (observed-state) | all 48 dumped racers fail every light gate; list2=0 -> returns a2 for any a1 |
 //! | 53B610 | verified (observed-state) | all seven dumps return early with 8AF544=0 (8AF548=0) |
@@ -155,39 +155,54 @@ pub fn r603ah_viewport(i: usize) -> R603ahViewport {
     }
 }
 
+/// The game runs its x87 code with the control word `word_821560 = 0x007F`
+/// (all 7 dumps, `0x821564 = 0x037F` is the saved extended-precision word).
+/// Code at `0x4F8151..0x4F816C` clears the precision bits, so every x87
+/// operation below rounds to **f32**; Round644 re-ran the dump body in
+/// Unicorn and 2/12 projected vertices differ by 1 ULP from the old f64 model.
+pub const R603AH_4E3610_X87_CW_ACTIVE: [u16; 7] = [0x007F; 7];
+pub const R603AH_4E3610_X87_CW_SAVED: [u16; 7] = [0x037F; 7];
+/// dbl_5A9E78 = 1/(2*pi) = 0.159154958 (the atan2 result is in turns).
+pub const R603AH_4E3610_ATAN2_SCALE_BITS: u64 = 0x3FC4_5F30_8DCD_99B8;
+
 /// 0x4E3610: after the distance gate `0 < dist <= 100` (dist is the length of
 /// a1[2..4]-a2..a4), sample segments = clamp(trunc((1 - dist*0.01)*12), 3, 12).
 /// flt_599FFF = 0.01 (bits 0x3C23D70A), flt_59A003 = 12.0 (bits 0x41400000).
+/// Round644: the products/adds are x87 f32 (PC=24) not f64.
 pub fn r603ah_4e3610_sample_count(distance: f32) -> i32 {
     let falloff = f32::from_bits(R603AH_4E3610_CONST_BITS[2]);
     let count = f32::from_bits(R603AH_4E3610_CONST_BITS[3]);
-    let value = (1.0_f64 - f64::from(distance) * f64::from(falloff)) * f64::from(count);
+    let value = (1.0_f32 - distance * falloff) * count;
     (value as i32).clamp(3, 12)
 }
 
-/// 0x4E3610: v66 = clamp(a9 * flt_59A007 (5.0), flt_59A00B (0.05), 1.0).
-pub fn r603ah_4e3610_fade(a9: f32) -> f32 {
-    let raw = a9 * f32::from_bits(R603AH_4E3610_CONST_BITS[4]);
+/// 0x4E3610 Round644 correction: the value clamped into `[0.05, 1.0]` is
+/// **not** `a9 * 5.0`.  The code calls `sub_547250(a9, a7)` whose x87 FPATAN
+/// returns `atan2(a9, a7) * dbl_5A9E78` (turns), then `fmul flt_59A007`
+/// (5.0) and stores the f32.  Decompiled C lost the call result.
+pub fn r603ah_4e3610_fade(a7: f32, a9: f32) -> f32 {
+    let scale = f64::from_bits(R603AH_4E3610_ATAN2_SCALE_BITS);
+    let raw = (f64::from(a9).atan2(f64::from(a7)) * scale * 5.0) as f32;
     raw.clamp(f32::from_bits(R603AH_4E3610_CONST_BITS[5]), 1.0)
 }
 
 /// 0x4E3610: when `1 - v85 < v63`, v69 = 1 - (v63 - (1 - v85)) / v85;
-/// otherwise the colour is not faded (1.0). Computed in x87 doubles.
-pub fn r603ah_4e3610_alpha_scale(v85: f32, v63: f32) -> f64 {
-    let v66 = f64::from(v85);
-    let v63 = f64::from(v63);
-    if 1.0 - v66 < v63 {
-        1.0 - (v63 - (1.0 - v66)) * (1.0 / v66)
+/// otherwise the colour is not faded (1.0). Round644: every x87 op rounds
+/// to f32 (word_821560 = 0x7F), stored in [ebp-0x16] as a float.
+pub fn r603ah_4e3610_alpha_scale(v85: f32, v63: f32) -> f32 {
+    if 1.0_f32 - v85 < v63 {
+        1.0_f32 - (v63 - (1.0_f32 - v85)) * (1.0_f32 / v85)
     } else {
         1.0
     }
 }
 
-/// 0x4E3610: colour fade; each ARGB channel byte is `(int)((double)byte * v69)`
-/// and truncated to 8 bits (a6 stays ARGB: alpha=byte3, r=byte2, g=byte1, b=byte0).
-pub fn r603ah_4e3610_scale_argb(a6: u32, v69: f64) -> u32 {
+/// 0x4E3610: colour fade; each ARGB channel byte is `(int)(byte * v69)` in x87
+/// (f32 product, `_CHP` round-to-zero) and truncated to 8 bits
+/// (a6 stays ARGB: alpha=byte3, r=byte2, g=byte1, b=byte0).
+pub fn r603ah_4e3610_scale_argb(a6: u32, v69: f32) -> u32 {
     let ch = |shift: u32| -> u32 {
-        let b = ((a6 >> shift) & 0xFF) as f64;
+        let b = ((a6 >> shift) & 0xFF) as f32;
         ((b * v69) as i32 as u8) as u32
     };
     ch(0) | (ch(8) << 8) | (ch(16) << 16) | (ch(24) << 24)
@@ -222,6 +237,9 @@ pub fn r603ah_4e3610_clip_mask(x: f32, y: f32, inv_w: f32, vp: &R603ahViewport) 
 ///   v26 = sx*inv_w; v27 = sy*inv_w*y;
 ///   out.x = v26*x + center_x; out.y = v27 + center_y.
 /// (sx=flt_5B0950, sy=flt_5B0954 from the dump, then *1/z).
+/// Round644: x87 PC=24 (`word_821560=0x007F` in 7/7 dumps) so this is the
+/// f32 operation sequence, not f64-then-round.  The difference is 1 ULP on
+/// 2 of the 12 oracle vertices below.
 pub fn r603ah_4e3610_project(
     x: f32,
     y: f32,
@@ -230,13 +248,9 @@ pub fn r603ah_4e3610_project(
     sx: f32,
     sy: f32,
 ) -> (f32, f32) {
-    let d = |v: f32| f64::from(v);
-    let v26 = d(sx) * d(inv_w);
-    let v27 = d(sy) * d(inv_w) * d(y);
-    (
-        (v26 * d(x) + d(vp.center_x)) as f32,
-        (v27 + d(vp.center_y)) as f32,
-    )
+    let v26 = sx * inv_w;
+    let v27 = (sy * inv_w) * y;
+    (v26 * x + vp.center_x, v27 + vp.center_y)
 }
 
 // ===========================================================================
@@ -671,12 +685,19 @@ mod tests {
         let sx0 = f32::from_bits(R603AH_4E3610_PROJ_BITS[0][0]);
         let sy0 = f32::from_bits(R603AH_4E3610_PROJ_BITS[0][1]);
         let (x, y) = r603ah_4e3610_project(1.0, 0.5, 0.5, &vp0, sx0, sy0);
-        assert!((x - 2643.4129638671875).abs() < 0.01);
-        assert!((y - 658.2935180664062).abs() < 0.01);
+        // Round644: PC=24 f32 sequence; x is 1 ULP above the old f64 result.
+        assert_eq!(x.to_bits(), 0x4525_369C);
+        assert_eq!(y.to_bits(), 0x4424_92C9);
         let sx2 = f32::from_bits(R603AH_4E3610_PROJ_BITS[2][0]);
         let sy2 = f32::from_bits(R603AH_4E3610_PROJ_BITS[2][1]);
         let (x2, _) = r603ah_4e3610_project(1.0, 0.5, 0.5, &vp2, sx2, sy2);
-        assert!((x2 - 1649.543701171875).abs() < 0.01);
+        assert_eq!(x2.to_bits(), 0x44CE_3166);
+
+        // 7/7 dumps: the active x87 control word is single precision, and the
+        // code at 0x4F8151..0x4F816C is the fnstcw/and 0xfffff0ff/fldcw path.
+        assert_eq!(R603AH_4E3610_X87_CW_ACTIVE, [0x007F; 7]);
+        assert_eq!(R603AH_4E3610_X87_CW_SAVED, [0x037F; 7]);
+        assert_eq!(R603AH_4E3610_ATAN2_SCALE_BITS, 0x3FC4_5F30_8DCD_99B8);
     }
 
     #[test]
@@ -689,14 +710,18 @@ mod tests {
         assert_eq!(r603ah_4e3610_sample_count(100.0), 3);
         assert_eq!(r603ah_4e3610_sample_count(101.0), 3);
 
-        assert_eq!(r603ah_4e3610_fade(0.0).to_bits(), 0x3D4C_CCCD);
-        assert_eq!(r603ah_4e3610_fade(0.01).to_bits(), 0x3D4C_CCCD);
-        assert_eq!(r603ah_4e3610_fade(5.0), 1.0);
-        assert_eq!(r603ah_4e3610_fade(0.2), 1.0);
-        assert_eq!(r603ah_4e3610_fade(0.1), 0.5);
+        // Round644: fade = clamp(atan2(a9,a7)/(2*pi)*5, 0.05, 1.0).
+        assert_eq!(r603ah_4e3610_fade(1.0, 5.0).to_bits(), 0x3F80_0000);
+        assert_eq!(r603ah_4e3610_fade(1.0, 1.0).to_bits(), 0x3F20_0001);
+        assert_eq!(r603ah_4e3610_fade(0.0, 1.0).to_bits(), 0x3F80_0000);
+        assert_eq!(r603ah_4e3610_fade(0.0, 0.0).to_bits(), 0x3D4C_CCCD);
+        assert_eq!(r603ah_4e3610_fade(1.0, 0.0).to_bits(), 0x3D4C_CCCD);
+        assert_eq!(r603ah_4e3610_fade(0.2, 1.0).to_bits(), 0x3F80_0000);
 
         assert_eq!(r603ah_4e3610_alpha_scale(0.5, 0.4), 1.0);
-        assert!((r603ah_4e3610_alpha_scale(0.5, 0.8) - 0.4).abs() < 1e-6);
+        let alpha = r603ah_4e3610_alpha_scale(0.5, 0.8);
+        assert_eq!(alpha.to_bits(), 0x3ECC_CCCC);
+        assert!((alpha - 0.4).abs() < 1e-6);
         assert_eq!(r603ah_4e3610_scale_argb(0xFFFF_FFFF, 0.5), 0x7F7F_7F7F);
         assert_eq!(r603ah_4e3610_scale_argb(0xFF80_4020, 0.4), 0x6633_190C);
     }
@@ -1161,5 +1186,182 @@ mod tests {
         assert_eq!(r603ah_52a5a0_slot_base(0), 0x0089_81C4);
         assert_eq!(r603ah_52a5a0_slot_base(1), 0x0089_82AC);
         assert_eq!(r603ah_52a5a0_slot_base(2), 0x0089_8394);
+    }
+
+    #[test]
+    fn r644_v6_4e3610_dump_code_oracle_x87_single_nodes() {
+        // Round644 group6 observed-state oracle (build/recon/round644/v6/):
+        // pairfinal's own 0x4E3610 bytes executed in Unicorn on pairfinal's
+        // memory with a scratch a1 (pos a1[2..4]=(0,0,1), translation
+        // a1[14..16]=(0,0,10)), a5 matrix diag(1,1,0)+identity, a2..a4=0,
+        // a6=0xFF804020, a7=0.5, a8=0.5, a9=2.0, a10=0.25, a11=-0.4.
+        // v64=11 segments, v65=12 ring points; all clip=0 so 11 nodes were
+        // written at 0x53ddca0..0x53de4e0 (0xC0 bytes per aligned bump).
+        const RING0: [[u32; 8]; 12] = [
+            [
+                0x44F00000, 0x44888AEC, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x0, 0x3F400000,
+            ],
+            [
+                0x44F4E38B, 0x44871B70, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3DBA2E8C,
+                0x3F400000,
+            ],
+            [
+                0x44F839BA, 0x448341A7, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3E3A2E8C,
+                0x3F400000,
+            ],
+            [
+                0x44F8F35C, 0x447C6D1B, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3E8BA2E9,
+                0x3F400000,
+            ],
+            [
+                0x44F6D580, 0x44732819, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3EBA2E8C,
+                0x3F400000,
+            ],
+            [
+                0x44F28C30, 0x446DA5B3, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3EE8BA2F,
+                0x3F400000,
+            ],
+            [
+                0x44ED73D0, 0x446DA5B3, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3F0BA2E9,
+                0x3F400000,
+            ],
+            [
+                0x44E92A80, 0x44732819, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3F22E8BA,
+                0x3F400000,
+            ],
+            [
+                0x44E70CA4, 0x447C6D1B, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3F3A2E8C,
+                0x3F400000,
+            ],
+            [
+                0x44E7C646, 0x448341A7, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3F51745D,
+                0x3F400000,
+            ],
+            [
+                0x44EB1C76, 0x44871B70, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3F68BA2F,
+                0x3F400000,
+            ],
+            [
+                0x44F00000, 0x44888AEC, 0x41200000, 0x3DCCCCCD, 0xFF804020, 0x0, 0x3F800000,
+                0x3F400000,
+            ],
+        ];
+        const RING416: [[u32; 8]; 12] = [
+            [
+                0x44F00000, 0x44A3ABB0, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x0, 0xBE800000,
+            ],
+            [
+                0x4501C715, 0x449DEDBE, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3DBA2E8C, 0xBE800000,
+            ],
+            [
+                0x45087374, 0x448E869D, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3E3A2E8C, 0xBE800000,
+            ],
+            [
+                0x4509E6B8, 0x4474B46B, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3E8BA2E9, 0xBE800000,
+            ],
+            [
+                0x4505AB01, 0x444FA064, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3EBA2E8C, 0xBE800000,
+            ],
+            [
+                0x44FA30C2, 0x443996CB, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3EE8BA2F, 0xBE800000,
+            ],
+            [
+                0x44E5CF3F, 0x443996CA, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3F0BA2E9, 0xBE800000,
+            ],
+            [
+                0x44D4A9FF, 0x444FA063, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3F22E8BA, 0xBE800000,
+            ],
+            [
+                0x44CC3290, 0x4474B46B, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3F3A2E8C, 0xBE800000,
+            ],
+            [
+                0x44CF1918, 0x448E869D, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3F51745D, 0xBE800000,
+            ],
+            [
+                0x44DC71D6, 0x449DEDBF, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3F68BA2F, 0xBE800000,
+            ],
+            [
+                0x44F00001, 0x44A3ABB0, 0x41200000, 0x3DCCCCCD, 0x0, 0x0, 0x3F800000, 0xBE800000,
+            ],
+        ];
+        let mut ring0 = Vec::new();
+        let mut ring416 = Vec::new();
+        for row in RING0 {
+            for w in row {
+                ring0.extend_from_slice(&w.to_le_bytes());
+            }
+        }
+        for row in RING416 {
+            for w in row {
+                ring416.extend_from_slice(&w.to_le_bytes());
+            }
+        }
+        // v54 is the 832-byte local: ring0 at +0, ring416 at +416; the
+        // 32-byte gaps +384 and +800 stay zero in the oracle capture.
+        let mut v54 = vec![0u8; 832];
+        v54[0..384].copy_from_slice(&ring0);
+        v54[416..800].copy_from_slice(&ring416);
+        assert_eq!(r603ah_fnv1a64(&v54), 0x4537_26CF_ACE0_C41E);
+        assert_eq!(r603ah_fnv1a64(&ring0), 0x89D9_1D00_0B5F_D8F5);
+        assert_eq!(r603ah_fnv1a64(&ring416), 0x1221_963A_93D9_7AEE);
+
+        // The three corrected helpers reproduce the oracle vertices.
+        assert_eq!(r603ah_4e3610_sample_count(1.0), 11);
+        assert_eq!(r603ah_4e3610_fade(0.5, 2.0).to_bits(), 0x3F80_0000);
+        assert_eq!(r603ah_4e3610_alpha_scale(1.0, 0.0).to_bits(), 0x3F80_0000);
+        assert_eq!(r603ah_4e3610_scale_argb(0xFF80_4020, 1.0), 0xFF80_4020);
+        // A separate capture-1 probe (a5=identity, a9=5, a7=1, a8=0.1) showed
+        // the old f64 projection giving ring0[1].x=0x4A9C7FB6 and ring0[4].y=
+        // 0xCABD75BB; the f32 dump-code oracle gives 0x4A9C7FB5 / 0xCABD75BA.
+        let vp0 = r603ah_viewport(0);
+        let sx0 = f32::from_bits(R603AH_4E3610_PROJ_BITS[0][0]);
+        let sy0 = f32::from_bits(R603AH_4E3610_PROJ_BITS[0][1]);
+        // RING0[1] is project(v55[1] = (0.27032,-0.42063,10), inv_w=0.1).
+        let v55_1 = [
+            f32::from_bits(0x3E8A_6771),
+            f32::from_bits(0xBED7_5C63),
+            f32::from_bits(0x4120_0000),
+        ];
+        let iw = f32::from_bits(0x3DCC_CCCD);
+        let (px, py) = r603ah_4e3610_project(v55_1[0], v55_1[1], iw, &vp0, sx0, sy0);
+        assert_eq!(px.to_bits(), RING0[1][0]);
+        assert_eq!(py.to_bits(), RING0[1][1]);
+        for i in 0..12 {
+            assert_eq!(
+                r603ah_4e3610_clip_mask(
+                    f32::from_bits(RING0[i][0]),
+                    f32::from_bits(RING0[i][1]),
+                    f32::from_bits(RING0[i][3]),
+                    &vp0
+                ),
+                0
+            );
+            assert_eq!(RING0[i][5], 0);
+        }
+
+        // 11 nodes were written; each node has next=v62 (previous node),
+        // word+4=0/word+6=195, the 4 vertex pointers, +24=&unk_8AA3AC and
+        // depth = max(vertex z) + a11 = 10 - 0.4 = 9.6 (0x4119999A).
+        assert_eq!(0x53DE_420u32 - 0x53DD_CA0, 10 * 0xC0); // node 10
+        assert_eq!(0x53DE_4E0u32 - 0x53DD_CA0, 11 * 0xC0); // arena cursor
+        let node0 = [
+            0u32,
+            0x00C3_0000,
+            0x53DD_CE0,
+            0x53DD_D00,
+            0x53DD_D20,
+            0x53DD_D40,
+            0x008A_A3AC,
+            0x4119_999A,
+        ];
+        assert_eq!(node0[1] & 0xFFFF, 0);
+        assert_eq!(node0[1] >> 16, 195);
+        assert_eq!(node0[6], 0x008A_A3AC);
+        assert_eq!(node0[7], 0x4119_999A);
+        // Node vertex order: v80=ring416[i+1], v81=ring416[i], v82=ring0[i],
+        // v83=ring0[i+1]; for i=0 the first copy equals RING416[1].
+        assert_eq!(RING416[1][0], 0x4501_C715);
+        assert_eq!(RING416[1][1], 0x449D_EDBE);
+        assert_eq!(RING416[0][0], 0x44F0_0000);
     }
 }

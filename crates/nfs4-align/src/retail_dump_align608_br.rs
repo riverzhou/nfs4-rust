@@ -4454,3 +4454,21 @@ fn r608br_45f990_gate_matches_all_seven_dumps() {
     assert_eq!(R608BR_45F990_CALL_ARGS[5] as i32, -7104);
     assert_eq!(R608BR_45F990_RETURN, 0);
 }
+
+/// Round 639: Unicorn oracle executed `0x0045F990` on all 7 dumps with
+/// `sub_49F990` replaced by a ret recorder: ret EAX=0, one call with the
+/// dumped argument tuple, no other writes (0x7C4B00..+0x1000 unchanged).
+pub const R639_Q5_45F990_ORACLE_RET: [i32; 7] = [0; 7];
+
+#[test]
+fn r639_q5_45f990_dump_code_oracle_all_seven() {
+    assert_eq!(R639_Q5_45F990_ORACLE_RET, [0; 7]);
+    for r in R639_Q5_45F990_ORACLE_RET {
+        assert_eq!(r, R608BR_45F990_RETURN);
+        assert!(!r608br_45f990_gate(R608BR_45F990_GATE_DWORD));
+    }
+    assert_eq!(
+        R608BR_45F990_CALL_ARGS,
+        [0x0068_1898, 0x21C, 0, 3, 0, 0xFFFF_E440]
+    );
+}

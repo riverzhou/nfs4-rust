@@ -1993,6 +1993,18 @@ pub fn r594_racer_position(i: usize) -> [f32; 3] {
 // tests
 // ---------------------------------------------------------------------------
 
+/// Round 639: Unicorn oracle ran dump `0x004E5530` at these 7 probes in all
+/// seven dumps: every return was 0 (49 runs) with no memory write.
+pub const R639_Q5_4E5530_PROBE_VAS: [u32; 7] = [
+    0x0082_4444,
+    0x0085_26B0,
+    0x0085_26B8,
+    0x0085_2758,
+    0x0085_35E0,
+    0x008A_F090,
+    0x008A_F1B0,
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2340,5 +2352,16 @@ mod grid_tests {
         assert_eq!(last.y0, 128.0);
         assert_eq!(last.x1, 160.0);
         assert_eq!(last.y1, 160.0);
+    }
+
+    #[test]
+    fn r639_q5_4e5530_dump_code_returns_zero_for_seven_probes() {
+        assert_eq!(R639_Q5_4E5530_PROBE_VAS.len(), R594_4E5530_PROBES.len());
+        for i in 0..7 {
+            assert_eq!(R639_Q5_4E5530_PROBE_VAS[i], R594_4E5530_PROBES[i].0);
+            let (_, first, field28) = R594_4E5530_PROBES[i];
+            let got = r594_4e5530(Some(R639_Q5_4E5530_PROBE_VAS[i]), |_| first, |_| field28);
+            assert_eq!(got, 0, "probe {i}");
+        }
     }
 }

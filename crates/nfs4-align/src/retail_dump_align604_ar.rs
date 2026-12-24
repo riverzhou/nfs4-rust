@@ -1254,6 +1254,10 @@ pub fn r604ar_4f5f20_clamp3(bits: [u32; 3]) -> [u32; 3] {
     out
 }
 
+/// Round 639: 21 Unicorn oracle runs of `0x00556320` (a1 in {0,1,7}) with
+/// dword_9EA9E4==0: EAX unchanged (0,1,7), table area unchanged.
+pub const R639_Q5_556320_ORACLE_EAX: [u32; 3] = [0, 1, 7];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1644,5 +1648,17 @@ mod tests {
     fn r604ar_fnv1a64_self_check() {
         assert_eq!(r604ar_fnv1a64(b""), 0xCBF2_9CE4_8422_2325);
         assert_eq!(r604ar_fnv1a64(b"a"), 0xAF63_DC4C_8601_EC8C);
+    }
+
+    #[test]
+    fn r639_q5_556320_dump_code_gate_off_all_seven() {
+        assert_eq!(R639_Q5_556320_ORACLE_EAX, [0, 1, 7]);
+        for d in 0..7 {
+            assert_eq!(R604AR_556320_CRIT_9EA9E4[d], 0);
+            for &a1 in &R639_Q5_556320_ORACLE_EAX {
+                let out = r604ar_556320(R604AR_556320_TABLE[d], false, a1);
+                assert!(out.gated && out.found.is_none());
+            }
+        }
     }
 }

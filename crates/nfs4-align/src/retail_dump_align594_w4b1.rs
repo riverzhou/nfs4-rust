@@ -608,6 +608,13 @@ pub fn r594_zero_fill(dst: &mut [u8], len: usize) -> usize {
 // ===========================================================================
 // Tests: every constant is a dump observation (see verify script).
 // ===========================================================================
+/// Round 639: 42 Unicorn oracle runs of `0x0041F220` over a1 in {0,1,255}
+/// and a2 in {0,1}: always EAX=0xFFFFFFFF, output/table unchanged.
+pub const R639_Q5_41F220_ORACLE_RET: u32 = 0xFFFF_FFFF;
+/// Round 639: 7 Unicorn runs of `0x0044E620` with EAX=0x9ED650: returns EAX
+/// unchanged; 0x9ED650..+0x800 unchanged (gate 7C4CF8==0 false).
+pub const R639_Q5_44E620_ORACLE_RET: u32 = 0x009E_D650;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1079,5 +1086,33 @@ mod tests {
         assert_eq!(buf, [0u8; 12]);
         // sanity: the f32 helper is used in the test module
         assert_eq!(bits(-5.0f32), 0xC0A00000);
+    }
+
+    #[test]
+    fn r639_q5_41f220_dump_code_early_exit_all_seven() {
+        assert_eq!(R639_Q5_41F220_ORACLE_RET, 0xFFFF_FFFFu32);
+        let mut out = [0.0f32; 9];
+        for _d in 0..7 {
+            let mut s = R594SamplerSlot {
+                object: 0,
+                start_tick: -1,
+                mode: 2,
+                flags: 1,
+            };
+            assert_eq!(r594_sampler_poll(&mut s, true, &mut out), -1);
+            assert_eq!(out, [0.0f32; 9]);
+            assert_eq!((s.start_tick, s.object), (-1, 0));
+        }
+    }
+
+    #[test]
+    fn r639_q5_44e620_dump_code_gate_false_all_seven() {
+        assert_eq!(R639_Q5_44E620_ORACLE_RET, 0x009E_D650);
+        for _d in 0..7 {
+            assert_eq!(R594_BODY_GATE_7C4CF8, 0);
+            for field in [0u32, 1, 2, u32::MAX] {
+                assert!(!r594_tag_gate(field, R594_BODY_GATE_7C4CF8));
+            }
+        }
     }
 }

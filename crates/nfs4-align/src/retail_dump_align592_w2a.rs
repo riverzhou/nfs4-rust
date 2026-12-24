@@ -770,6 +770,13 @@ pub const R592_OBSERVED_5BD018_BITS: [[u32; 9]; 5] = [
 // tests
 // ---------------------------------------------------------------------------
 
+/// Round 639: dump-code oracle + hook normalisation for `0x005354F0`.
+/// gate = dword_729284 per dump (dialog 0, all others 1).
+pub const R639_Q5_5354F0_GATES: [u32; 7] = [1, 1, 1, 1, 1, 0, 1];
+pub const R639_Q5_5354F0_A5: [i32; 4] = [-10, -5, 4, 0x1234_5678];
+pub const R639_Q5_5354F0_DIALOG_HOOK_BYTES: usize = 5;
+pub const R639_Q5_5354F0_ORACLE_RET_DIALOG: i32 = -1;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1235,5 +1242,42 @@ mod tests {
             8,
         );
         assert!(off.cells[0].clips[1] & 2 != 0);
+    }
+
+    #[test]
+    fn r639_q5_5354f0_dump_code_oracle_and_hook_normalisation() {
+        assert_eq!(R639_Q5_5354F0_GATES, [1, 1, 1, 1, 1, 0, 1]);
+        assert_eq!(R639_Q5_5354F0_DIALOG_HOOK_BYTES, 5);
+        assert_eq!(R639_Q5_5354F0_ORACLE_RET_DIALOG, -1);
+        let records = [
+            r592_5354f0_decode_record(&R592_GRID_RECORD_0_BYTES),
+            r592_5354f0_decode_record(&R592_GRID_RECORD_1_BYTES),
+        ];
+        let b = R592ClipBounds::from_pairfinal_dump();
+        for d in 0..7 {
+            for &a5 in &R639_Q5_5354F0_A5 {
+                let out = r592_5354f0(
+                    &records,
+                    &R592_DUMP_8AA5C0_HEAD,
+                    0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    a5,
+                    1.0,
+                    &b,
+                    R639_Q5_5354F0_GATES[d] as i32,
+                    8,
+                );
+                let want = if R639_Q5_5354F0_GATES[d] != 0 {
+                    a5
+                } else {
+                    R639_Q5_5354F0_ORACLE_RET_DIALOG
+                };
+                assert_eq!(out.returned, want, "dump {d} a5 {a5}");
+                assert!(!out.active);
+                assert!(out.cells.is_empty());
+            }
+        }
     }
 }

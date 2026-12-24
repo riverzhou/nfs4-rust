@@ -584,6 +584,20 @@ pub const R593_TIMER_SNAPSHOTS: [R593TimerSnapshot; 5] = [
     },
 ];
 
+/// Round 638 live-stack evidence for `sub_51C6D0`: in the five race dumps and
+/// the pause dump the main thread (TEB+0x18 self, +0x04/+0x08 stack bounds
+/// 0x1A0000/0x181000) is parked inside `sub_5113E0`, called from `0x51CB83`
+/// (return address 0x51CB88 = the `mov edi, [0x853B7C]` tail).  All six dumps
+/// hold the same frame chain at the same stack addresses; dialog differs.
+pub const R593_51C6D0_STACK_FRAME: [(u32, u32); 6] = [
+    (0x19D554, 0x19D56C),   // 5113E0's saved EBP = 51C6D0's EBP
+    (0x19D564, 0x51CB88),   // return after `call 0x5113E0` at 0x51CB83
+    (0x19D568, 0x00000000), // [EBP-4] = v9 (taken branch had v9==0)
+    (0x19D56C, 0x19FD50),   // 51C6D0's saved EBP (4F77E0 frame)
+    (0x19D584, 0x4F78F7),   // return after 4F77E0's `call 0x51C6D0`
+    (0x19FD64, 0x4F81ED),   // 4F77E0's return into its caller
+];
+
 // ---------------------------------------------------------------------------
 // 0x00528D40 — smoke/line record selection gate
 // ---------------------------------------------------------------------------
@@ -1297,5 +1311,30 @@ mod tests {
         let e = r593_sub_52c7b0_consume(75, 0, 75, 1);
         assert_eq!(e.new_value, 75);
         assert!(!e.crossed);
+    }
+
+    /// Round 638: the main-thread stack of the five race dumps + pause carries a
+    /// live `sub_51C6D0` frame inside `sub_5113E0` (TEB +0x18 self -> stack bounds
+    /// 0x1A0000/0x181000).  Return 0x51CB88 is the instruction after the
+    /// `call 0x5113E0` at 0x51CB83; `[EBP-4]=0` (v9) and 0x853B7C=0 took that
+    /// branch.  The chain reaches 0x4F78F7 (after 4F77E0's `call 0x51C6D0`).
+    #[test]
+    fn r593_51c6d0_live_main_thread_stack_frame_matches_dump() {
+        assert_eq!(
+            R593_51C6D0_STACK_FRAME,
+            [
+                (0x19D554, 0x19D56C),
+                (0x19D564, 0x51CB88),
+                (0x19D568, 0x0000_0000),
+                (0x19D56C, 0x19FD50),
+                (0x19D584, 0x4F78F7),
+                (0x19FD64, 0x4F81ED),
+            ]
+        );
+        // The returned branch was v9==0 -> sub_5113E0(853B24=0); the other arm
+        // (v9!=0) would call sub_51B750 at 0x51CB74 instead.
+        assert_eq!(R593_51C6D0_STACK_FRAME[2].1, 0);
+        assert_eq!(R593_51C6D0_STACK_FRAME[1].1, 0x51CB88);
+        assert_eq!(R593_51C6D0_STACK_FRAME[4].1, 0x4F78F7);
     }
 }

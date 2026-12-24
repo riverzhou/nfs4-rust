@@ -1439,6 +1439,68 @@ pub const R607BN_4D6080_PERCENT: [[i32; 4]; 7] = [
     [0, 0, 0, 0],
 ];
 
+/// Observed 0x5BBD5C..0x5BBDDC: four 32-byte Rvx written by sub_4D6080 case 0's second
+/// dword_9E7FEC call. Dumps 0..4 and 6 are identical; dialog (index 5) has zero x/y
+/// and 0xFFFFFFFF colours (layout globals are zero there).
+pub const R607BN_4D6080_QUAD: [[u32; 32]; 7] = [
+    [
+        0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF8010, 0x00000000, 0x3F130000,
+        0x3F650000, 0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF0000, 0x00000000,
+        0x3F1A0000, 0x3F650000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00, 0xFFFF0000,
+        0x00000000, 0x3F1A0000, 0x3F680000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00,
+        0xFFFF8010, 0x00000000, 0x3F130000, 0x3F680000,
+    ],
+    [
+        0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF8010, 0x00000000, 0x3F130000,
+        0x3F650000, 0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF0000, 0x00000000,
+        0x3F1A0000, 0x3F650000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00, 0xFFFF0000,
+        0x00000000, 0x3F1A0000, 0x3F680000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00,
+        0xFFFF8010, 0x00000000, 0x3F130000, 0x3F680000,
+    ],
+    [
+        0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF8010, 0x00000000, 0x3F130000,
+        0x3F650000, 0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF0000, 0x00000000,
+        0x3F1A0000, 0x3F650000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00, 0xFFFF0000,
+        0x00000000, 0x3F1A0000, 0x3F680000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00,
+        0xFFFF8010, 0x00000000, 0x3F130000, 0x3F680000,
+    ],
+    [
+        0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF8010, 0x00000000, 0x3F130000,
+        0x3F650000, 0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF0000, 0x00000000,
+        0x3F1A0000, 0x3F650000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00, 0xFFFF0000,
+        0x00000000, 0x3F1A0000, 0x3F680000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00,
+        0xFFFF8010, 0x00000000, 0x3F130000, 0x3F680000,
+    ],
+    [
+        0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF8010, 0x00000000, 0x3F130000,
+        0x3F650000, 0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF0000, 0x00000000,
+        0x3F1A0000, 0x3F650000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00, 0xFFFF0000,
+        0x00000000, 0x3F1A0000, 0x3F680000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00,
+        0xFFFF8010, 0x00000000, 0x3F130000, 0x3F680000,
+    ],
+    [
+        0x00000000, 0x00000000, 0x37800080, 0x3F7FFF00, 0xFFFFFFFF, 0x00000000, 0x3F130000,
+        0x3F650000, 0x00000000, 0x00000000, 0x37800080, 0x3F7FFF00, 0xFFFFFFFF, 0x00000000,
+        0x3F1A0000, 0x3F650000, 0x00000000, 0x00000000, 0x37800080, 0x3F7FFF00, 0xFFFFFFFF,
+        0x00000000, 0x3F1A0000, 0x3F680000, 0x00000000, 0x00000000, 0x37800080, 0x3F7FFF00,
+        0xFFFFFFFF, 0x00000000, 0x3F130000, 0x3F680000,
+    ],
+    [
+        0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF8010, 0x00000000, 0x3F130000,
+        0x3F650000, 0x454ED000, 0x43924000, 0x37800080, 0x3F7FFF00, 0xFFFF0000, 0x00000000,
+        0x3F1A0000, 0x3F650000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00, 0xFFFF0000,
+        0x00000000, 0x3F1A0000, 0x3F680000, 0x454ED000, 0x439B4000, 0x37800080, 0x3F7FFF00,
+        0xFFFF8010, 0x00000000, 0x3F130000, 0x3F680000,
+    ],
+];
+/// dword_7CB40C (sub_4CEED0(5, 1)) rectangle: x0=0, y0=3282, x1=342, y1=3831 (6 dumps).
+pub const R607BN_4D6080_ITEM_RECT: [u32; 4] = [0x00000000, 0x454D2000, 0x43AB0000, 0x456F7000];
+pub const R607BN_4D6080_CASE0_ROW_H_BITS: u32 = 0x41900000; // 18.0
+pub const R607BN_4D6080_CASE0_BAR_W_BITS: u32 = 0x43F78000; // 495.0
+pub const R607BN_4D6080_CASE0_TEXT_H_BITS: u32 = 0x425C8000; // 55.125
+pub const R607BN_4D6080_CASE0_FILL: u32 = 0xFFFF8010; // -32752
+pub const R607BN_4D6080_CASE0_EDGE: u32 = 0xFFFF0000; // -65536
+
 // ---------------------------------------------------------------------------
 // 0x004B10B0 sub_4B10B0 -- scrolling list key-navigation state machine
 // ---------------------------------------------------------------------------
@@ -1929,6 +1991,98 @@ mod tests {
             r607bn_4d6080_avg_percent([1.0, 1.0, 1.0, 1.0], 0.25, 100.0),
             100
         );
+    }
+
+    /// Round 638: the active HUD item path (a1 = 0,1,2 -> type 0 / case 0) is
+    /// visible in the dump's 0x5BBD5C draw buffer. The final Rvx quad of the
+    /// case-0 second `dword_9E7FEC` call is checked against the dump rect
+    /// 0x7CB40C and the dumped constants.
+    #[test]
+    fn r607bn_4d6080_case0_vertex_quad_matches_dump() {
+        // 4CEED0(5, a2) rectangle for HUD items 0..2 is the same in 6 dumps.
+        assert_eq!(
+            R607BN_4D6080_ITEM_RECT,
+            [0, 0x454D_2000, 0x43AB_0000, 0x456F_7000]
+        );
+        let x0 = f32::from_bits(R607BN_4D6080_ITEM_RECT[0]);
+        let y0 = f32::from_bits(R607BN_4D6080_ITEM_RECT[1]);
+        let x1 = f32::from_bits(R607BN_4D6080_ITEM_RECT[2]);
+        let y1 = f32::from_bits(R607BN_4D6080_ITEM_RECT[3]);
+        assert_eq!((x0, y0, x1, y1), (0.0, 3282.0, 342.0, 3831.0));
+        // HUD item 0: w7=1 gate, w23=0 -> case 0.  Items 1/2 also type 0.
+        for d in 0..7 {
+            assert_eq!(R607BN_4D6080_HUD[d][0], [1, 1, 0]);
+            assert_eq!(R607BN_4D6080_HUD[d][1], [0, 1, 0]);
+            assert_eq!(R607BN_4D6080_HUD[d][2], [0, 1, 0]);
+        }
+        // Case 0 constants (from the dumped table): flt_7CB084=27, flt_7CB08C=4.5,
+        // flt_7CB088=4.5, flt_599A9B=4.0, flt_599A9F=110.0, flt_599AA3=0.01.
+        assert_eq!(R607BN_4D6080_CONSTS[0][11], 0x41D8_0000); // 27.0
+        for d in [0usize, 1, 2, 3, 4, 6] {
+            assert_eq!(R607BN_4D6080_CONSTS[d][5], 0x4080_0000); // 4.0
+            assert_eq!(R607BN_4D6080_CONSTS[d][6], 0x42DC_0000); // 110.0
+            assert_eq!(R607BN_4D6080_CONSTS[d][12], 0x4090_0000); // 4.5
+            assert_eq!(R607BN_4D6080_CONSTS[d][13], 0x4090_0000); // 4.5
+        }
+        let row_h = f32::from_bits(R607BN_4D6080_CONSTS[0][13])
+            * f32::from_bits(R607BN_4D6080_CONSTS[0][5]); // v94 = 4.5 * 4.0
+        let bar_w = f32::from_bits(R607BN_4D6080_CONSTS[0][13])
+            * f32::from_bits(R607BN_4D6080_CONSTS[0][6]); // v95 = 4.5 * 110.0
+        assert_eq!(row_h.to_bits(), R607BN_4D6080_CASE0_ROW_H_BITS);
+        assert_eq!(bar_w.to_bits(), R607BN_4D6080_CASE0_BAR_W_BITS);
+        assert_eq!(row_h, 18.0);
+        assert_eq!(bar_w, 495.0);
+        // v87 = v67 + 27 = 3282 + 27 = 3309; percent=0 -> v96 = 0 -> right x = 3309.
+        let quad_x = y0 + 27.0;
+        assert_eq!(quad_x, 3309.0);
+        // The four loop rows start at y = x0 + 4.5 and advance by text_h + row_h + 4.5
+        // after each row; the last written top y is y0 + 4.5 + 4*text_h + 3*(row_h+4.5).
+        let text_h = f32::from_bits(R607BN_4D6080_CASE0_TEXT_H_BITS);
+        assert_eq!(text_h, 55.125);
+        let last_top = 4.5 + 4.0 * text_h + 3.0 * (row_h + 4.5);
+        assert_eq!(last_top, 292.5);
+        assert_eq!(last_top + row_h, 310.5);
+        // The drawn fill width is pct*bar_w*0.01 = 0.0 at pct = 0.
+        let pct = R607BN_4D6080_PERCENT[0][0];
+        assert_eq!(pct, 0);
+        assert_eq!(last_top + row_h * pct as f32, last_top);
+
+        // The case-0 second draw writes four Rvx vertices with these colours.
+        assert_eq!(R607BN_4D6080_CASE0_FILL, 0xFFFF_8010);
+        assert_eq!(R607BN_4D6080_CASE0_EDGE, 0xFFFF_0000);
+        let u_top = 0x3F13_0000u32;
+        let u_right = 0x3F1A_0000u32;
+        let v_top = 0x3F65_0000u32;
+        let v_bottom = 0x3F68_0000u32;
+        let z = 0x3780_0080u32;
+        let rhw = 0x3F7FFF00u32;
+        for d in [0usize, 1, 2, 3, 4, 6] {
+            let q = R607BN_4D6080_QUAD[d];
+            // four vertices: x = 3309, top y = 292.5, bottom y = 310.5.
+            for v in 0..4 {
+                assert_eq!(q[8 * v], quad_x.to_bits(), "dump {d} v{v} x");
+                assert_eq!(q[8 * v + 2], z, "dump {d} v{v} z");
+                assert_eq!(q[8 * v + 3], rhw, "dump {d} v{v} rhw");
+                assert_eq!(q[8 * v + 5], 0, "dump {d} v{v} specular");
+            }
+            assert_eq!(q[1], last_top.to_bits(), "dump {d} v0 y");
+            assert_eq!(q[9], last_top.to_bits(), "dump {d} v1 y");
+            assert_eq!(q[17], (last_top + row_h).to_bits(), "dump {d} v2 y");
+            assert_eq!(q[25], (last_top + row_h).to_bits(), "dump {d} v3 y");
+            assert_eq!(q[4], R607BN_4D6080_CASE0_FILL, "dump {d} v0 colour");
+            assert_eq!(q[12], R607BN_4D6080_CASE0_EDGE, "dump {d} v1 colour");
+            assert_eq!(q[20], R607BN_4D6080_CASE0_EDGE, "dump {d} v2 colour");
+            assert_eq!(q[28], R607BN_4D6080_CASE0_FILL, "dump {d} v3 colour");
+            assert_eq!((q[6], q[7]), (u_top, v_top), "dump {d} v0 uv");
+            assert_eq!((q[14], q[15]), (u_right, v_top), "dump {d} v1 uv");
+            assert_eq!((q[22], q[23]), (u_right, v_bottom), "dump {d} v2 uv");
+            assert_eq!((q[30], q[31]), (u_top, v_bottom), "dump {d} v3 uv");
+        }
+        // Dialog has no HUD layout numbers -> its buffer was not produced by case 0.
+        assert_eq!(R607BN_4D6080_QUAD[5][0], 0);
+        assert_eq!(R607BN_4D6080_QUAD[5][1], 0);
+        assert_eq!(R607BN_4D6080_QUAD[5][4], 0xFFFF_FFFF);
+        assert_eq!(R607BN_4D6080_QUAD[5][12], 0xFFFF_FFFF);
     }
 
     #[test]

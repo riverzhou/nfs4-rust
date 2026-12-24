@@ -779,6 +779,59 @@ mod tests {
         assert_eq!(r603ah_48f190_menu_start(0xFFFF), 0);
     }
 
+    /// Round 638: the dialog dump is the only one with dword_729284==0, and its
+    /// 0x68DB34 item array holds 45 PlayPan + 45 CommPan item records - the
+    /// 48F190 tail appends one pair per loaded menu. The widget constants and
+    /// the aPlaypan/aCommpan name copies are asserted from the 280-byte records.
+    #[test]
+    fn r603ah_48f190_dialog_appended_items_match_dump() {
+        assert_eq!(R603AH_48F190_APPENDED_GATE_729284, [1, 1, 1, 1, 1, 0, 1]);
+        assert_eq!(R603AH_48F190_APPENDED_PLAYPAN_ITEMS.len(), 45);
+        assert_eq!(R603AH_48F190_APPENDED_COMMPAN_ITEMS.len(), 45);
+        for i in 0..45 {
+            assert_eq!(
+                R603AH_48F190_APPENDED_COMMPAN_ITEMS[i],
+                R603AH_48F190_APPENDED_PLAYPAN_ITEMS[i] + 1
+            );
+        }
+        assert_eq!(R603AH_48F190_APPENDED_PLAYPAN_ITEMS[0], 13);
+        assert_eq!(R603AH_48F190_APPENDED_COMMPAN_ITEMS[0], 14);
+        assert_eq!(R603AH_48F190_APPENDED_PLAYPAN_ITEMS[44], 1065);
+        assert_eq!(R603AH_48F190_APPENDED_COMMPAN_ITEMS[44], 1066);
+        let canonical = (0..45)
+            .filter(|&i| {
+                R603AH_48F190_PLAYPAN_WORD_6E[i] == 0xFFF0
+                    && R603AH_48F190_PLAYPAN_WORD_70[i] == 0x141
+            })
+            .count() as u32;
+        assert_eq!(canonical, R603AH_48F190_PLAYPAN_6E70_CANONICAL);
+        assert_eq!(canonical, 43);
+        for i in 0..45 {
+            match (
+                R603AH_48F190_PLAYPAN_WORD_6E[i],
+                R603AH_48F190_PLAYPAN_WORD_70[i],
+            ) {
+                (0xFFF0, 0x141) | (0x82, 0x92) => {}
+                other => panic!("unexpected PlayPan widget pair {i}: {other:?}"),
+            }
+        }
+        // Words at offsets 0x0C,0x0E,0x10,0x58,0x64,0x66,0x68,0x6A,0x6C,0x6E,0x70,0x72,0x74.
+        // 0x64..0x74 are the 338/250/1/151/146/16/17/16 tail constants.
+        assert_eq!(
+            R603AH_48F190_PLAYPAN_ITEM38_WORDS,
+            [65361, 146, 0, 1, 338, 250, 1, 151, 146, 65520, 321, 17, 16]
+        );
+        assert_eq!(
+            R603AH_48F190_PLAYPAN_ITEM13_WORDS,
+            [65361, 146, 0, 1, 338, 250, 1, 151, 146, 130, 146, 17, 16]
+        );
+        // The tail copied off_5BE934 (the "PlayPan" literal) into item 13 +0x18.
+        assert_eq!(R603AH_48F190_PLAYPAN_NAME_PTR, 0x0059_E098);
+        // CommPan +0x18 points at its own copied name buffer (item 14 record +0x5A).
+        assert_eq!(R603AH_48F190_COMMPAN_ITEM14_NAME_PTR, 0x0068_EADE);
+        assert_eq!(R603AH_48F190_COMMPAN_ITEM14_WORDS, [64, 1, 2, 1, 415, 207]);
+    }
+
     fn racer_gate(d: usize, i: usize) -> R603ahRacerLightGate {
         R603ahRacerLightGate {
             enabled_byte4: R603AH_50C580_BYTE4[d][i],

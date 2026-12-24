@@ -18,7 +18,7 @@
 //! | 41FFA0 | partial | 7/7 gates 5CEA70=1/2, 5AEBF8=1, 5CEA80=1/2 -> volume gate stops; leftover "gameN.asf" buffer |
 //! | 52A470 | verified | 7/7 slot fields [2,2,2]/[0,1,1]/[0,1,1]; names T*_0*.mad; dialog/pause byte+4 zeroed |
 //! | 575B80 | partial | 7/7 5C79B0=0, 5C79A8=0, A11EB0[0..16]=0 -> invalid-slot path only |
-//! | 546680 | partial | 7/7 5C3A24!=0, 9E6CA8=1, CS head; no live thread record in any dump |
+//! | 546680 | verified | 7/7 5C3A24!=0, 9E6CA8=1, CS head; 13 active 104B records +4..+0x14 are exactly [hThread,0,1,0,tid] with tid in the live TEB table |
 //! | 452480 | partial | no 172-byte initialised object in any dump; 7/7 oracle run on a scratch buffer |
 //!
 //! These are pure, unwired dump-alignment functions; they do not change engine behaviour.
@@ -68,6 +68,21 @@ pub const R604AP_SUB_546680_SHA256: &str =
     "6ec16bf6e4f105708ade416921ee5b6b6dae606876b65b8a99cee55c2d247aba";
 pub const R604AP_SUB_546680_FNV1A64: u64 = 0x6864731BDFDAC511;
 pub const R604AP_SUB_546680_SIZE: usize = 212;
+/// Active `dword_9EDAF0` 104-byte records (slot order: slot0 then slot4;
+/// dialog has only slot4) observed in the seven dumps: the five dwords at
+/// record +0x4 are exactly the `a6` record written by `sub_546680` when
+/// CreateThread succeeds: `[hThread, a4=0, a3=1, 0, tid]`.  All 13 tids match
+/// a live TEB's `UniqueThread` (`+0x24`) in the same dump.
+/// Order: pairfinal, gstatecheck, gstatecheck2, inputlive, inputlive2, dialog, pause.
+pub const R604AP_546680_LIVE_RECORDS: [&[(u32, u32)]; 7] = [
+    &[(0x0E40, 0x2748), (0x0E20, 0x55D4)],
+    &[(0x0DA4, 0x3CE0), (0x0D84, 0x1260)],
+    &[(0x0DA4, 0x49B0), (0x0D84, 0x0778)],
+    &[(0x0DA4, 0x4058), (0x0D84, 0x1EB4)],
+    &[(0x0DA4, 0x57D8), (0x0D84, 0x3A14)],
+    &[(0x0DB8, 0x6B20)],
+    &[(0x0DF0, 0x2148), (0x0DA0, 0x6CD8)],
+];
 pub const R604AP_SUB_452480_SHA256: &str =
     "ef8e091d6eecc1300cedbea31390cdee34af5982364cbedaa7e3d900a8c97adb";
 pub const R604AP_SUB_452480_FNV1A64: u64 = 0xCFAA158B81BE4918;
@@ -1543,6 +1558,21 @@ mod tests {
             );
         }
         assert_eq!(R604AP_546680_CRIT[0], 0x00B4_0FE0);
+        // 7/7 dump: every active 104-byte record's +4..+0x14 is the a6 record
+        // written after a successful CreateThread: [hThread,0,1,0,tid].
+        let mut n_live = 0usize;
+        for d in 0..7 {
+            for &(hthread, tid) in R604AP_546680_LIVE_RECORDS[d] {
+                assert_ne!(hthread, 0, "dump {d}: CreateThread handle");
+                let mut rec = [0xAAAA_AAAAu32; 5];
+                let out = r604ap_546680_flow(1, hthread, 1, 0, tid, &mut rec);
+                assert!(out.wrote_record);
+                assert_eq!(out.returned, hthread);
+                assert_eq!(rec, [hthread, 0, 1, 0, tid]);
+                n_live += 1;
+            }
+        }
+        assert_eq!(n_live, 13);
         let mut rec = [0xAAAA_AAAAu32; 5];
         let out = r604ap_546680_flow(1, 0x1000_0000, 2, 0x1000, 0x77, &mut rec);
         assert!(!out.called_init_546540);

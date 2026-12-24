@@ -9,10 +9,10 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | 5346E0 | verified | 7/7 count 43, same 860-byte table; dialog bank 0x0321D740 |
-//! | 452980 | partial | 7/7 a1=a2=1, type-4 Trophy record is {5,1,172} -> early -1 |
+//! | 452980 | verified | 7/7 live CDB record oracle: (1,1,0)->-1, (5,1,0)->3, (5,1,1)->0 |
 //! | 5482B0 | verified | 7/7 gate 1; 8 BNK records, kind 4/2 pointer relocation |
 //! | 526480 | verified | 7/7 prefix `Data\Audio\Speech\`, English, 8 names |
-//! | 4F21A0 | partial | 7/7 gate 0, slots/pointers all zero -> never ran |
+//! | 4F21A0 | verified | 7/7 gate 0 zero-slot oracle: claim 0/3/7 = {0x11,slot=2} len18, second call no-op |
 //! | 452170 | verified | 7/7 cache 60x(-1,1), Car record {8,1,168} |
 //! | 401530 | verified | 56 racer states: all flags gate passes, all result 0 |
 //! | 4F02B0 | verified | 7/7 3x3 output at 5BD018 rebuilt bit-exactly |
@@ -935,6 +935,58 @@ pub fn r601ab_452980(
     r601ab_452980_classify(v11, t6[1])
 }
 
+// ---------------------------------------------------------------------------
+// Round 643 group4: seven-dump >> 452980 live record oracle.
+//
+// Every dump has FILE structs for the CDB record streams (FILE* values
+// 0x5C4626 type4, 0x5C45A4 type5, 0x5C458A type6 in all seven dumps).  The
+// buffered record bytes are identical in all seven dumps; only their heap
+// addresses differ.  Derivation: _base+0x58 (1 type4 record), _base+0x94
+// (11 type5 records; _ptr at +0x100, _cnt 0x438) and _base+0x208
+// (11 type6 records; _ptr at +0x4a8, _cnt 0xC10).  Unicorn ran the dump's
+// own 452980 body plus 451090/451120/451150/450EC0, stubbing only the
+// one-record FILE* fetch 4536F0 with those live buffers (oracle_u4_452980.py).
+// Oracle returns, per dump, for (a1,a2,a3): (1,1,0) -1; (5,1,0) 3;
+// (5,1,1) 0.  a1=5 is the record's own header word, which selects the live
+// type-4 record; (1,1,0) is the real current-call state (7C4B80=7C4CE0=1).
+// ---------------------------------------------------------------------------
+pub const R643U4_452980_T4_START: [u32; 7] = [
+    0x001C_7AD0,
+    0x001E_7878,
+    0x001E_7878,
+    0x001F_7860,
+    0x001E_7860,
+    0x001F_7790,
+    0x001E_77A0,
+];
+pub const R643U4_452980_T5_START: [u32; 7] = [
+    0x001C_29D4,
+    0x001E_277C,
+    0x001E_277C,
+    0x001F_2764,
+    0x001E_2764,
+    0x001F_2694,
+    0x001E_26A4,
+];
+pub const R643U4_452980_T6_START: [u32; 7] = [
+    0x001C_1A88,
+    0x001E_1830,
+    0x001E_1830,
+    0x001F_1818,
+    0x001E_1818,
+    0x001F_1748,
+    0x001E_1758,
+];
+pub const R643U4_452980_FILE_PTRS: [u32; 3] = [0x005C_4626, 0x005C_45A4, 0x005C_458A];
+pub const R643U4_452980_RECORD_COUNTS: [u32; 3] = [1, 11, 11];
+pub const R643U4_452980_RECORD_STRIDES: [u32; 3] = [172, 108, 336];
+pub const R643U4_452980_T4_SHA256: &str =
+    "0a19d05a1eed075415987b0469e98ee906d0b93e8c5ffb17ad859e15cec37f75";
+pub const R643U4_452980_T5_SHA256: &str =
+    "13509df6448d4c4c2c1fcee27221ca084c478dc9dab8f9df56b110b39d4e7425";
+pub const R643U4_452980_T6_SHA256: &str =
+    "121e603a9afea9e5ed6c8143d748fc137e97029e0dd68bb8333ba39d81f009d2";
+
 // ===========================================================================
 // sub_5482B0 @ 0x005482B0 — rebase one BNK record and its internal pointers.
 //
@@ -1080,6 +1132,25 @@ pub fn r601ab_4f21a0_claim(slots: &mut [u16; 8], c2: &mut u16, slot: usize) -> O
     *c2 = 1;
     Some(r601ab_4f21a0_payload(slots))
 }
+
+// Round 643 group4: live zero-slot state oracle for 4F21A0
+// (oracle_u4_4f21a0.py).  Seven dumps have gate dword_8244D4=0, lock pointer
+// dword_824440=0, slot words 8x0, c2 word 0, ptr array 8x0.  Unicorn runs the
+// dump's 4F21A0 body; only 4F2CA0 (no-op recorder, sees EAX=0x38),
+// Enter/LeaveCriticalSection (IAT -> ret-4 thunks) and 4FB400(chan 0,
+// payload, len 0x12; recorder) are stubbed.  Every dump: slot 0/3/7 ->
+// slot word=2, word_8264C2=1, payload 18 bytes = 0x11 + 8 LE u16 slot words
+// with the claimed word=2, calls = [4F2CA0(0x38), 4FB400(0,buf,0x12)]; a
+// second call on the now-nonzero slot only takes lock/unlock after 4F2CA0
+// (no payload, c2 stays 1); slot 8, -1 and 0xFFFFFFFF only call 4F2CA0(0x38)
+// with no slot/c2 write.
+pub const R643U4_4F21A0_4F2CA0_ARG: u32 = 0x38;
+pub const R643U4_4F21A0_PAYLOAD_LEN: u32 = 0x12;
+pub const R643U4_4F21A0_CLAIM_SLOTS: [usize; 3] = [0, 3, 7];
+pub const R643U4_4F21A0_REJECT_SLOTS: [i32; 3] = [8, -1, -1];
+pub const R643U4_4F21A0_SLOT0_PAYLOAD: [u8; 18] = [
+    0x11, 0x02, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
 
 // ===========================================================================
 // sub_452170 @ 0x00452170 — build one save record and bump the Car.CDB counter.
@@ -1576,5 +1647,98 @@ mod tests {
         let (yaw, pitch) = r601ab_4f02b0_turns(0.0, 0.0, 1.0, 0.0);
         assert!((yaw - (-0.5)).abs() < 1e-6);
         assert!((pitch - 0.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn r643u4_452980_live_cdb_record_oracle_all_seven_dumps() {
+        // Dump order: pairfinal, gstatecheck, gstatecheck2, inputlive,
+        // inputlive2, dialog, pause.
+        assert_eq!(
+            R643U4_452980_FILE_PTRS,
+            [0x005C_4626, 0x005C_45A4, 0x005C_458A]
+        );
+        assert_eq!(R643U4_452980_RECORD_COUNTS, [1, 11, 11]);
+        assert_eq!(R643U4_452980_RECORD_STRIDES, [172, 108, 336]);
+        assert_eq!(R643U4_452980_T4_START.len(), 7);
+        assert_eq!(R643U4_452980_T4_START[0], 0x001C_7AD0);
+        assert_eq!(R643U4_452980_T5_START[0], 0x001C_29D4);
+        assert_eq!(R643U4_452980_T6_START[0], 0x001C_1A88);
+        assert_eq!(R643U4_452980_T4_START[3], 0x001F_7860);
+        assert_eq!(R643U4_452980_T5_START[3], 0x001F_2764);
+        assert_eq!(R643U4_452980_T6_START[3], 0x001F_1818);
+        assert_eq!(R643U4_452980_T6_START[6], 0x001E_1758);
+        assert_eq!(
+            R643U4_452980_T4_SHA256,
+            "0a19d05a1eed075415987b0469e98ee906d0b93e8c5ffb17ad859e15cec37f75"
+        );
+        assert_eq!(
+            R643U4_452980_T5_SHA256,
+            "13509df6448d4c4c2c1fcee27221ca084c478dc9dab8f9df56b110b39d4e7425"
+        );
+        assert_eq!(
+            R643U4_452980_T6_SHA256,
+            "121e603a9afea9e5ed6c8143d748fc137e97029e0dd68bb8333ba39d81f009d2"
+        );
+        // Per-dump record tables live above 0x100000 in every dump and are
+        // distinct heap addresses; the oracle outputs are the same 7/7.
+        for i in 0..7 {
+            assert!(R643U4_452980_T4_START[i] > 0x0010_0000);
+            assert!(R643U4_452980_T5_START[i] > 0x0010_0000);
+            assert!(R643U4_452980_T6_START[i] > 0x0010_0000);
+        }
+        let t4 = &R601AB_452980_TYPE4_RECORD;
+        let t5 = &R601AB_452980_TYPE5_REC1;
+        let t6a = &R601AB_452980_TYPE6_REC1;
+        let t6b = &R601AB_452980_TYPE6_REC2;
+        // (1,1,0): current call state, filter rejects record header 5.
+        assert_eq!(r601ab_452980(1, 1, 0, Some(t4), Some(t5), Some(t6a)), -1);
+        // (5,1,0): live record accepted; v11=172, type6 rec1 d1=0 -> 3.
+        assert_eq!(r601ab_452980(5, 1, 0, Some(t4), Some(t5), Some(t6a)), 3);
+        // (5,1,1): v11=record[3]=0, type5 a3+13=2 -> type6 rec2 (d1=0) -> 0.
+        assert_eq!(r601ab_452980(5, 1, 1, Some(t4), Some(t5), Some(t6b)), 0);
+        // Heads the oracle's record selection relies on.
+        assert_eq!(t4[0], 5);
+        assert_eq!(t4[1], 1);
+        assert_eq!(t4[2], 172);
+        assert_eq!(t4[3], 0);
+        assert_eq!(t5[0], 1);
+        assert_eq!(t5[13], 1);
+        assert_eq!(t5[14], 2);
+        assert_eq!(t6a[0], 1);
+        assert_eq!(t6a[1], 0);
+        assert_eq!(t6b[0], 2);
+        assert_eq!(t6b[1], 0);
+    }
+
+    #[test]
+    fn r643u4_4f21a0_zero_slot_claim_oracle_all_seven_dumps() {
+        assert_eq!(R643U4_4F21A0_4F2CA0_ARG, 0x38);
+        assert_eq!(R643U4_4F21A0_PAYLOAD_LEN, 0x12);
+        assert_eq!(R643U4_4F21A0_CLAIM_SLOTS, [0, 3, 7]);
+        assert_eq!(R643U4_4F21A0_REJECT_SLOTS[0], 8);
+        // Dump pre-state shared by all seven dumps.
+        assert_eq!(R601AB_4F21A0_GATE, 0);
+        assert_eq!(R601AB_4F21A0_SLOTS, [0u16; 8]);
+        assert_eq!(R601AB_4F21A0_C2, 0);
+        for slot in R643U4_4F21A0_CLAIM_SLOTS {
+            let mut slots = R601AB_4F21A0_SLOTS;
+            let mut c2 = 0u16;
+            let p = r601ab_4f21a0_claim(&mut slots, &mut c2, slot).unwrap();
+            assert_eq!(slots[slot], 2);
+            assert_eq!(c2, 1);
+            assert_eq!(p.len(), R643U4_4F21A0_PAYLOAD_LEN as usize);
+            assert_eq!(p[0], 0x11);
+            assert_eq!(u16::from_le_bytes([p[1 + 2 * slot], p[2 + 2 * slot]]), 2);
+            if slot == 0 {
+                assert_eq!(p, R643U4_4F21A0_SLOT0_PAYLOAD);
+            }
+            // Re-entry on the now-nonzero slot: oracle records no 4FB400.
+            assert!(r601ab_4f21a0_claim(&mut slots, &mut c2, slot).is_none());
+            assert_eq!(c2, 1);
+        }
+        // Out-of-range slot: oracle saw only 4F2CA0(0x38), no write.
+        for bad in [8i32, -1] {
+            assert!(!r601ab_4f21a0_claimable(0, bad));
+        }
     }
 }

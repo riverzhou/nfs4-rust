@@ -75,6 +75,28 @@ def canonical(pts, i, S=400):
     best = min(range(3), key=lambda t: rots[t])
     return rots[best], best
 
+def canonical_round_stable(pts, i, S=400, eps=1e-5):
+    """Round 663 (s4-other2): `canonical` with a half-integer boundary that
+    survives a 1-ULP round trip.
+
+    The S=400 bucket index is a signature, not a tolerance.  A vertex whose
+    NDC x is exactly the half-integer bucket boundary is fragile: the v4
+    oracle stores NDC directly (e.g. the start-light lamp edge
+    0.05625000596046448 -> 22.500002 -> bucket 23) while the engine Rvx ABI
+    stores pixels (507.0 -> 2*507/960-1 = 0.05625 -> 22.4999996 -> bucket
+    22).  Both are the same geometry to 1 ULP, yet the triangle keys differ.
+    Biasing the rounding by eps (1e-5 bucket = 2.5e-8 NDC, ~1 ULP) moves the
+    cut off the half-integer.  This variant is reported only as an extra
+    diagnostic; the primary `canonical` keys and every numeric threshold are
+    unchanged.
+    """
+    def q(v):
+        return int(math.floor(v * S + 0.5 + eps))
+    keys = [(q(pts[i + k][0]), q(pts[i + k][1])) for k in range(3)]
+    rots = [tuple(keys[t:] + keys[:t]) for t in range(3)]
+    best = min(range(3), key=lambda t: rots[t])
+    return rots[best], best
+
 def pair_canonical_triangles(vkey, ekey, vsig=None, esig=None):
     """Pair the triangles of two canonical-XY multisets.
 
@@ -366,9 +388,11 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
     groups = parse_actual_trace(trace_path)
     all_meta = [json.loads(l) for l in Path(meta_path).read_text(encoding="utf-8").splitlines() if l.strip()]
     union = collections.Counter()
+    union_stable = collections.Counter()
     for _p, _rs in groups.items():
         _ep = [q for d in _rs for q in d["pts"]]
         union.update(canonical(_ep, i)[0] for i in range(0, len(_ep), 3))
+        union_stable.update(canonical_round_stable(_ep, i)[0] for i in range(0, len(_ep), 3))
     for pid in (207,208,447,448,537,538,551):
         V = parse_v4(vb_path, meta_path, pid); vpts = [p for d in V for p in d["pts"]]
         if not V:
@@ -381,6 +405,17 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
             if best is None or (m, cand[3]) > (best[0],best[3]): best=cand
         m,p,edraws,everts,etris=best; matched=m; nv4tris=sum(A.values()); v4only=nv4tris-m; engonly=etris-m
         union_matched = sum(min(n, union[k]) for k, n in A.items())
+        A_stable = collections.Counter(canonical_round_stable(vpts, i)[0] for i in range(0, len(vpts), 3))
+        union_stable_matched = sum(min(n, union_stable[k]) for k, n in A_stable.items())
+        # Round 663 (s4-other2): the best *single* group under the same
+        # boundary-stable key.  P537 = countdown start-light lamp mesh lives
+        # in the 90-draw normal-alpha group whose S=400 overlap is otherwise
+        # only 16/32 tris because of the x=0.05625 bucket boundary.
+        best_stable = 0
+        for _pp, _rs in groups.items():
+            _ep = [q2 for d in _rs for q2 in d["pts"]]
+            _B = collections.Counter(canonical_round_stable(_ep, i)[0] for i in range(0, len(_ep), 3))
+            best_stable = max(best_stable, sum(min(n, _B[k]) for k, n in A_stable.items()))
         exact_counts=(len(V)==edraws and len(vpts)==everts)
         fully=(m==nv4tris==etris)
         if pid==551:
@@ -417,14 +452,21 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
             "best_overlap_coverage":matched/nv4tris if nv4tris else None,"counts_equal":exact_counts,
             "attribute_basic_status":("MAPPED_ATTR_EXACT_NORMALIZED" if fully and attrs else ("NOT_COMPUTED_PARTIAL_CANDIDATE" if exact_counts else "NOT_COMPUTED_UNMAPPED")),"numeric_gate_status":"FAIL" if exact_counts else "NOT_COMPARED",
             "status":status,"classification":classification,"note":"Best-overlap is screening only unless counts equal; untracked pipelines cannot PASS."}
-        if pid in (207,447,448):
-            # Round 663 scope (P448/P207/P447 only): capacity-aware coverage
-            # against the union of all engine groups.  P537/P538/P208/P551 are
-            # owned by another round663 worker and keep their previous fields.
-            entry["all_engine_groups_matched_tris"]=union_matched
-            entry["all_engine_groups_v4only_tris"]=nv4tris-union_matched
-            entry["all_engine_groups_engine_only_tris"]=sum(union.values())-union_matched
-            entry["all_engine_groups_coverage"]=union_matched/nv4tris if nv4tris else None
+        # Round 663: capacity-aware coverage against the union of all engine
+        # groups for every non-empty v4 pipeline (P448/P207/P447 from
+        # s4-other, P537/P538/P208/P551 from s4-other2).
+        entry["all_engine_groups_matched_tris"]=union_matched
+        entry["all_engine_groups_v4only_tris"]=nv4tris-union_matched
+        entry["all_engine_groups_engine_only_tris"]=sum(union.values())-union_matched
+        entry["all_engine_groups_coverage"]=union_matched/nv4tris if nv4tris else None
+        # Round 663 (s4-other2): half-integer S=400 bucket boundary diagnostic.
+        # The primary numbers above are unchanged; this only answers "how many
+        # of the remaining triangles differ merely by a 1-ULP bucket boundary".
+        entry["boundary_stable_round_eps"]=1e-5
+        entry["all_engine_groups_boundary_stable_matched_tris"]=union_stable_matched
+        entry["all_engine_groups_boundary_stable_coverage"]=union_stable_matched/nv4tris if nv4tris else None
+        entry["best_overlap_boundary_stable_matched_tris"]=best_stable
+        entry["boundary_stable_extra_tris"]=union_stable_matched-union_matched
         if fully:
             # Round 663: equal-count, full-coverage candidate -> run the real
             # dense-style numeric gate (identical thresholds to P327/P328).
@@ -482,6 +524,19 @@ def self_test():
     pairs3, changed3, fallback3 = pair_canonical_triangles(
         vk2, ek2, [(64, 64, 36), (32, 32, 36)], [(8, 8, 0), (8, 8, 0)])
     assert pairs3 == [(0, 0), (1, 1)] and changed3 == 0 and fallback3 == 2
+    # Round 663 (s4-other2): a vertex on the S=400 half-integer boundary is
+    # bucket 23 in the v4 NDC float and bucket 22 after the engine's Rvx
+    # pixel round trip (1 ULP).  The boundary-stable key must give both 23.
+    import struct as _st
+    x_v4 = 0.05625000596046448           # v4 NDC float 0x3d666668
+    x_eng = 2.0 * 507.0 / 960.0 - 1.0    # engine Rvx pixel 507 at 960 wide
+    t_v4 = [(x_v4, 0.0), (x_v4 + 0.25, 0.0), (x_v4, 0.25)]
+    t_eng = [(x_eng, 0.0), (x_eng + 0.25, 0.0), (x_eng, 0.25)]
+    assert canonical(t_v4, 0)[0][0] == (23, 0)
+    assert canonical(t_eng, 0)[0][0] == (22, 0)
+    assert canonical_round_stable(t_v4, 0)[0][0] == (23, 0)
+    assert canonical_round_stable(t_eng, 0)[0][0] == (23, 0)
+    assert _st.pack("<f", x_v4) != _st.pack("<f", x_eng)
     # Round 663: full-candidate evaluation extracted from the P327/P328 path.
     # Equal draw/vertex counts alone must NOT be enough: the z tolerance and
     # the raw-bit criterion still decide PASS/FAIL on their own.
@@ -540,7 +595,7 @@ def self_test():
     assert "P448" in r["pending_pipeline_status"] and r["pending_pipeline_status"]["P448"]["status"] == "NOT_EVALUATED"
     # the old hard-coded wording must never come back
     assert "is not raw-bit exact" not in r["rationale"] and "P327 fails" not in r["rationale"]
-    print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression + full-candidate numeric/raw-bit regression)")
+    print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression + full-candidate numeric/raw-bit regression + S400 half-integer boundary regression)")
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round511/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()

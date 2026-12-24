@@ -40,21 +40,21 @@
 //!   z bits `0x3F7FFF00`, rhw bits `0x37800080`, flags all 0;
 //! * `gstatecheck2.full.bin` (frame 1435) has bounds `0..3840 x 0..2160`
 //!   (`0x680F84 = 0x45070000`), which is the clip window the stale quad's 0
-//!   flags are consistent with; the same stale quad is byte-identical in all
-//!   five captured snapshots.
+//!   flags are consistent with; the same stale quad is byte-identical in the
+//!   five race snapshots (the dialog snapshot has its own 640x480 quad).
 //! * `0x8ADBF4` = 1 (map), `0x8ADA84` = 1 (active), `0x8ADC00` = 6 (slot),
 //!   `0x8ADBFC` = 0, `0x9E6D54` = 4066 (tick ms), `0x821B30/34` = 365/460
 //!   (cursor), `0x5A971C` = `0x42000000` = 32.0 (span);
 //!   `dword_8ADA8C[10*1+6]` @ `0x8ADACC` = 0 and `[10*1+0]` @ `0x8ADAB4` = 0;
 //!   the map-1 offset pair @ `0x8ADC84`/`0x8ADC88` is `14/11`.
 //!
-//! In all five captured snapshots the override gate `0x729284` is 1, so the
-//! bodies of `sub_537F30` and `sub_5384D0` are skipped; `sub_537150` instead
-//! takes its scaled branch.  That is why `sub_537150` can be closed against
-//! observed journal output (draws 7394 and 7403) while the other two are
-//! reported `partial` in the ledger rows: their dump constants and their
-//! gate/early-return outcomes are asserted here, but no dump exercises their
-//! drawing body.
+//! In six of the seven canonical snapshots the override gate `0x729284` is 1,
+//! so the bodies of `sub_537F30` and `sub_5384D0` are skipped; the dialog
+//! snapshot has gate 0 (640x480) but neither body is called there.  That is
+//! why `sub_537150` can be closed against observed journal output (draws 7394
+//! and 7403) while the other two are reported `partial` in the ledger rows:
+//! their dump constants and their gate/early-return outcomes are asserted
+//! here, but no dump exercises their drawing body.
 
 #![allow(dead_code, clippy::too_many_arguments, clippy::large_enum_variant)]
 
@@ -64,8 +64,59 @@
 
 /// `dword_729284` @ `0x00729284`, pairfinal / gstatecheck2 = 1 (override gate).
 pub const R592_DUMP_GATE_729284: u32 = 1;
-/// `dword_8287C0` @ `0x008287C0`, all five snapshots = 8 (bit 0 is clear).
+/// `dword_8287C0` @ `0x008287C0`, all seven snapshots = 8 (bit 0 is clear).
 pub const R592_DUMP_FLAGS_8287C0: u32 = 8;
+/// `dword_729284` @ `0x00729284` in the dialog snapshot = 0 (the six other
+/// canonical dumps hold 1).  Dialog therefore opens the `gate == 0` bodies of
+/// `sub_537F30` / `sub_5384D0`; neither is called in that snapshot.
+pub const R592_DIALOG_GATE_729284: u32 = 0;
+/// `dword_680F7C` @ `0x00680F7C` in the dialog snapshot = 640.0f.
+pub const R592_DIALOG_X_MAX_BITS: u32 = 0x4420_0000;
+/// `dword_680F84` @ `0x00680F84` in the dialog snapshot = 480.0f.
+pub const R592_DIALOG_Y_MAX_BITS: u32 = 0x43F0_0000;
+/// `dword_853A98` @ `0x00853A98` in the dialog snapshot = 640 (fit width).
+pub const R592_DIALOG_AREA_W: i32 = 640;
+/// `dword_853A9C` @ `0x00853A9C` in the dialog snapshot = 480 (fit height).
+pub const R592_DIALOG_AREA_H: i32 = 480;
+
+/// Round 640 code pin for `sub_537F30` @ `0x00537F30`.
+///
+/// `pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2/pause` all hold the
+/// static 535 B body (sha256/fnv64 below).  The dialog dump's first 5 bytes
+/// are a Frida inline hook left by the Round593-A probe:
+/// `E9 CF 8C C7 1C` -> `0x00537F30 + 5 + 0x1CC78CCF = 0x1D1B0C04`.  Removing
+/// those 5 bytes, dialog `[5..535]` is byte-identical to the static
+/// `[5..535]` (same sha256/fnv64) -> 7/7 normalized bodies.
+pub const R592_537F30_CODE_SIZE: usize = 535;
+/// sha256 of the 535-byte static body (all dumps except the hooked dialog head).
+pub const R592_537F30_CODE_SHA256: &str =
+    "d8625282e667018a2e77123286019fa0aa17b8508fe36298170a5b2d974abc46";
+/// fnv64 of that 535-byte static body.
+pub const R592_537F30_CODE_FNV64: u64 = 0x825D_19AC_48AF_5B42;
+/// dialog `[1..5]`: the rel32 of the `E9` inline hook at the function entry.
+pub const R592_537F30_DIALOG_HOOK_REL32: u32 = 0x1CC7_8CCF;
+/// destination of that hook (`0x00537F30 + 5 + rel32`).
+pub const R592_537F30_DIALOG_HOOK_TARGET: u32 = 0x1D1B_0C04;
+/// dialog `[5..535]` == static `[5..535]` (530 bytes), sha256.
+pub const R592_537F30_DIALOG_BODY_SHA256: &str =
+    "01445a3df4dc24b60af0689e57bfd905325525d306a340e9b53d9faf9a0e5452";
+/// fnv64 of the normalized 530-byte body.
+pub const R592_537F30_DIALOG_BODY_FNV64: u64 = 0x1B0B_8793_F26B_0EFC;
+/// number of normalized body bytes (`R592_537F30_CODE_SIZE - 5`).
+pub const R592_537F30_DIALOG_BODY_SIZE: usize = 530;
+
+/// Dialog snapshot's shared Rvx scratch at `0x005C2EBC` (4 x 32 B):
+/// corners (355,201) (387,201) (387,233) (355,233), white, template z/rhw,
+/// UV (0,0) (1,0) (1,1) (0,1), all clip flags 0.  This matches the pair-equal
+/// write pattern `X_LEFT == 5C2F1C`, `X_RIGHT == 5C2EFC`, `Y_TOP == 5C2EE0`,
+/// `Y_BOTTOM == 5C2F20` shared by `sub_536110`, `sub_5365A0`, `sub_536A40`,
+/// `sub_537150`, `sub_537C00` and `sub_5384D0`; it does NOT match
+/// `sub_537F30`'s write pattern (which would make `5C2EC0 == 5C2F00 == a2`),
+/// so it is not evidence that `sub_537F30` ran in dialog.
+pub const R592_DIALOG_RVX_X_LEFT_BITS: u32 = 0x43B1_8000; // 355.0
+pub const R592_DIALOG_RVX_Y_TOP_BITS: u32 = 0x4349_0000; // 201.0
+pub const R592_DIALOG_RVX_X_RIGHT_BITS: u32 = 0x43C1_8000; // 387.0
+pub const R592_DIALOG_RVX_Y_BOTTOM_BITS: u32 = 0x4369_0000; // 233.0
 
 /// `dword_680F78` @ `0x00680F78` = 0.0f (`0x00000000`).
 pub const R592_DUMP_X_MIN_BITS: u32 = 0x0000_0000;
@@ -870,7 +921,7 @@ mod tests {
         assert_eq!(b.notifications, vec![(1u32, 0i32)]);
     }
 
-    /// The stale four-vertex Rvx quad left at `0x005C2EBC` in **all five**
+    /// The stale four-vertex Rvx quad left at `0x005C2EBC` in the **five race**
     /// memory dumps is exactly `sub_537150`'s unscaled-gate output for
     /// `a1=3648,a2=2016,a3=2160,a4=3840`, white corners.
     ///
@@ -1037,6 +1088,79 @@ mod tests {
         assert_eq!(out.vertices[3].flags, 0x88);
         assert_eq!(out.notifications, vec![(1u32, 0i32)]);
         assert_eq!(out.clipped_pair, [0, 1]);
+    }
+
+    /// Round 640 seven-dump re-read for `sub_537F30`:
+    /// * dialog is the only dump with `dword_729284 = 0`; its clip window is
+    ///   640x480 (`680F7C=0x44200000`, `680F84=0x43F00000`, `853A98/9C=640/480`).
+    /// * dialog's `0x537F30` entry is an `E9 rel32` inline hook (`rel32 =
+    ///   0x1CC78CCF`, target `0x1D1B0C04`); after dropping the 5 hook bytes the
+    ///   530-byte body equals the static body, so the normalized code pin is
+    ///   7/7.
+    /// * with the dialog gate 0 and 640x480 window the model draws the four
+    ///   diagonal corners; the *observed* dialog scratch at 5C2EBC has the
+    ///   pair-equal pattern of the 536110/5365A0/537150 family, NOT the
+    ///   `5C2EC0 == 5C2F00` pattern `sub_537F30` would leave, so the dump still
+    ///   has no `sub_537F30` call (the row stays partial).
+    #[test]
+    fn r592e_537f30_dialog_gate_zero_hook_normalization_and_scratch_pattern() {
+        assert_eq!(R592_DUMP_GATE_729284, 1);
+        assert_eq!(R592_DIALOG_GATE_729284, 0);
+        assert_eq!(R592_DIALOG_X_MAX_BITS, 640.0f32.to_bits());
+        assert_eq!(R592_DIALOG_Y_MAX_BITS, 480.0f32.to_bits());
+        assert_eq!(R592_DIALOG_AREA_W, 640);
+        assert_eq!(R592_DIALOG_AREA_H, 480);
+        assert_eq!(
+            0x0053_7F30i64 + 5 + (R592_537F30_DIALOG_HOOK_REL32 as i32) as i64,
+            R592_537F30_DIALOG_HOOK_TARGET as i64
+        );
+        assert_eq!(R592_537F30_CODE_SIZE - 5, R592_537F30_DIALOG_BODY_SIZE);
+        assert_eq!(R592_537F30_CODE_FNV64, 0x825D_19AC_48AF_5B42);
+        assert_eq!(R592_537F30_DIALOG_BODY_FNV64, 0x1B0B_8793_F26B_0EFC);
+
+        // Dialog gate 0 + dialog clip: the body model now produces a quad.
+        let mut env = Sub537F30EnvR592::PAIRFINAL;
+        env.gate_729284 = R592_DIALOG_GATE_729284;
+        env.clip.x_max_bits = R592_DIALOG_X_MAX_BITS;
+        env.clip.y_max_bits = R592_DIALOG_Y_MAX_BITS;
+        let out = sub_537f30_r592(
+            &env,
+            355,
+            201,
+            233,
+            387,
+            0xFFFF_FFFF,
+            0xFFFF_FFFF,
+            [0, 0, 0, 0],
+        )
+        .unwrap();
+        assert_eq!(
+            [
+                (out.vertices[0].x, out.vertices[0].y),
+                (out.vertices[1].x, out.vertices[1].y),
+                (out.vertices[2].x, out.vertices[2].y),
+                (out.vertices[3].x, out.vertices[3].y),
+            ],
+            [
+                (355.0, 201.0),
+                (387.0, 233.0),
+                (387.0, 201.0),
+                (355.0, 233.0)
+            ]
+        );
+        // 537F30's model writes 5C2EC0 = 5C2F00 = a2; the dialog scratch has
+        // 201 and 233 there, so the observed quad cannot be its output.
+        assert_ne!(R592_DIALOG_RVX_Y_TOP_BITS, R592_DIALOG_RVX_Y_BOTTOM_BITS);
+
+        // Actual dialog scratch (pair-equal 536110 family pattern).
+        assert_eq!(R592_DIALOG_RVX_X_LEFT_BITS, 355.0f32.to_bits());
+        assert_eq!(R592_DIALOG_RVX_Y_TOP_BITS, 201.0f32.to_bits());
+        assert_eq!(R592_DIALOG_RVX_X_RIGHT_BITS, 387.0f32.to_bits());
+        assert_eq!(R592_DIALOG_RVX_Y_BOTTOM_BITS, 233.0f32.to_bits());
+        assert_eq!(R592_DIALOG_RVX_X_LEFT_BITS, 0x43B1_8000);
+        assert_eq!(R592_DIALOG_RVX_Y_TOP_BITS, 0x4349_0000);
+        assert_eq!(R592_DIALOG_RVX_X_RIGHT_BITS, 0x43C1_8000);
+        assert_eq!(R592_DIALOG_RVX_Y_BOTTOM_BITS, 0x4369_0000);
     }
 
     /// `sub_5384D0` with pairfinal's exact memory values: gate 1 -> return

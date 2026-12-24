@@ -947,6 +947,13 @@ layouts:
         confidence: inferred
         evidence: "sub_403430 lines 60-110 computes *(float*)(a1+808) from the current VRoad row: branch1 (reverse/direction) uses right lane width row+60 and right_lane_count row+72: result = var_C*right_lane_count - var_C*dbl_5910E7; branch2 uses left_lane_width row+56 and left_lane_count row+68: result = -var_C*left_lane_count + var_C*dbl_5910E7 (fild lane_count, fmul var_C, fsubp/faddp). It stores at racer+0x808; then sets racer+0x5E0(0x5E0)=1.0, adds it to racer+0x808, calls sub_401670(a1,1.19,0.0), copies speed_target +0x804 to speed_signed (0x820) and abs to speed_mps(0x824). So 0x808 is a road lane-count/width-derived speed base term (later adjusted by +0x5E0 and used in the speed target chain). pairfinal racer0=0 (player), racer1..6=-2.0 and racer7=-2.25 in this snapshot; 5 dumps×8 racers vary. Best reading: lane speed base; inferred label, writer/formula exact."
 
+      - name: lane_speed_smoothed
+        offset: 0x828
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_40FE70:8-24 updates Racer+0x828 toward lane_speed_base (+0x808=2056): when *(char*)(a1+1449)<0 it sets lane_speed_base=sub_41C590(...) and copies it to +0x828; otherwise adds/subtracts a3 (sub_40FB90:19, sub_40FD90:18 call with 0.2) and clamps at +0x808. sub_40D080:9 resets +0x828 to 0 when the timed gate at +0x834 expires; sub_419530:27 zero-inits. Numeric: inputlive racers1..7 have +0x808=2.0 but +0x828=1.2,-0.2,-0.8,-0.6,0.4,-0.45 (stepwise ramp), inputlive2=1.6,1.0,2.0,0.6,0.0,-1.25; pairfinal racers1..7 have +0x828==+0x808 (-2.0..,-2.25). So +0x828 is the per-tick smoothed/ramped lane_speed_base. Name inferred; writer/reader/formula+values exact."
+
       - name: speed_extrapolation_factor
         offset: 0x6B0
         type: f32
@@ -2347,6 +2354,20 @@ layouts:
         confidence: verified
         evidence: "sub_43E3B0:52-62 updates pose+0xF8 to 0.5 / +-0.25 according to dword_661968[slot] and calls sub_547340(angle, pose+0x2C basis); sub_547340 rotates the basis right/forward rows with cos/sin (sub_547200) and leaves the up row unchanged -> yaw in radians; pairfinal 0.0"
 
+      - name: target_position_delta_blend_factor
+        offset: 0xFC
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0:128-129 etc. initializes pose+0xFC=0.25f (0x3E800000) for camera kinds 3-6; sub_43C870:43-44 sets the same pair for kind 29. sub_43EE70:54 (kind 3/5) and sub_43E7D0:44 (kind 4/6) load (float*)pose[63] (0xFC), pass it through sub_43E270 (returns a2, or a2*0.27027026 when pose->target0!=0), and multiply the difference between the freshly computed target delta and cached target_position_delta (0x20..0x2C) before adding it back to 0x20..0x2C. So 0xFC is the per-tick smoothing/blend weight of target_position_delta. pairfinal active kind2=0.0 (constructor leaves it 0). Name inferred; reader/writer/formula exact."
+
+      - name: orbit_offset_attenuation_gain
+        offset: 0x100
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0:128-129 etc. initializes pose+0x100=0.2f (0x3E4CCCCD) for camera kinds 3-6 (sub_43C870:43-44 for kind 29). sub_43EE70:58 and sub_43E7D0:48 pass *(u32*)(pose+0x100) to sub_43E310; the disassembly treats it as float (fmul [ebp+arg_0]): factor = 1 - ((3 - clamp(*(float*)(target0+0x430), -3, 3)) / 6) * gain, then scales orbit_offset_local (0xEC..0xF4) x,z by factor and y by factor^2. So 0x100 is the attenuation gain for the local orbit offset. pairfinal active kind2=0.0. Name inferred; reader/writer/formula exact."
+
       - name: orbit_right_amplitude
         offset: 0x104
         type: f32
@@ -2402,6 +2423,20 @@ layouts:
         phase: frame
         confidence: verified
         evidence: "sub_43F4A0:19-25 computes dword_9E6D54 - *(pose+0x120), requires >= 2 ms and writes dword_9E6D54 back; dword_9E6D54 is the GetTickCount-style millisecond clock also read by sub_49EA40; pairfinal kind2 = 0"
+
+      - name: lens_distance_bias
+        offset: 0x158
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0:291-292 sets pose+0x158=1.5f (0x3FC00000) and pose+0x15C=0.005f (0x3BA3D70A) for camera kind 14; sub_43C870:31-32 sets the same pair for kind 28. sub_4408D0:25 calls sub_440840(pose, new_position, ..., pose+0x158, pose+0x15C); sub_440840 computes pose+0x54 lens = sub_4E9830(...) * a5 + a4, where sub_4E9830 -> sub_547600 is the sqrt(x^2+y^2+z^2) vector length. So 0x158 is the constant (bias) term of the linear lens formula for these chase kinds. All 5 dumps active kind2 = 0.0. Name inferred; reader/writer/formula exact."
+
+      - name: lens_distance_gain
+        offset: 0x15C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_43CBA0:291-292 and sub_43C870:31-32 initialize pose+0x15C=0.005f (0x3BA3D70A) together with lens_distance_bias (0x158=1.5f) for camera kinds 14/28. sub_4408D0:25 passes both to sub_440840, whose result is pose+0x54 lens = sub_4E9830(...) * gain + bias; sub_4E9830 -> sub_547600 is the sqrt(x^2+y^2+z^2) vector length. So 0x15C is the per-unit slope (gain) of the linear lens formula for these chase kinds. All 5 dumps active kind2 = 0.0. Name inferred; reader/writer/formula exact."
 
       - name: blend_progress
         offset: 0x164

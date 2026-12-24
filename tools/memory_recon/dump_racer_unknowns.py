@@ -38,7 +38,7 @@ FULL_STATE = {
 FIELD_SIZES = {
     "u8": 1, "i8": 1, "u32": 4, "i32": 4, "f32": 4, "ptr32": 4,
     "f32x3": 12, "f32x4": 16, "f32x7": 28, "u8x4": 4, "u8x32": 32,
-    "ascii16": 16, "ptr32x8": 32,
+    "ascii12": 12, "ascii16": 16, "ptr32x8": 32,
 }
 HDR = struct.Struct("<8sIIIIII")  # 32 bytes (magic, version, racers, stride, unk/rec, gaps, reserved)
 HDR_MAGIC = b"NFS4RUC1"

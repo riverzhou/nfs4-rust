@@ -855,12 +855,7 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
-        "car_model_code": [
-          76,
-          68,
-          73,
-          65
-        ],
+        "car_model_code": "LDIA",
         "collision_update_function": 4580016,
         "cop_model_ptr": 0,
         "current_gear": 2,
@@ -1315,12 +1310,7 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
-        "car_model_code": [
-          70,
-          70,
-          53,
-          48
-        ],
+        "car_model_code": "FF50",
         "collision_update_function": 4580016,
         "cop_model_ptr": 0,
         "current_gear": 2,
@@ -1775,12 +1765,7 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
-        "car_model_code": [
-          70,
-          77,
-          53,
-          48
-        ],
+        "car_model_code": "FM50",
         "collision_update_function": 4580016,
         "cop_model_ptr": 0,
         "current_gear": 2,
@@ -2235,12 +2220,7 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
-        "car_model_code": [
-          76,
-          68,
-          73,
-          65
-        ],
+        "car_model_code": "LDIA",
         "collision_update_function": 4580016,
         "cop_model_ptr": 0,
         "current_gear": 2,
@@ -2695,12 +2675,7 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
-        "car_model_code": [
-          80,
-          57,
-          49,
-          49
-        ],
+        "car_model_code": "P911",
         "collision_update_function": 4580016,
         "cop_model_ptr": 0,
         "current_gear": 2,
@@ -3155,12 +3130,7 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
-        "car_model_code": [
-          66,
-          77,
-          87,
-          53
-        ],
+        "car_model_code": "BMW5",
         "collision_update_function": 4580016,
         "cop_model_ptr": 0,
         "current_gear": 2,
@@ -3615,12 +3585,7 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
-        "car_model_code": [
-          76,
-          68,
-          73,
-          65
-        ],
+        "car_model_code": "LDIA",
         "collision_update_function": 4580016,
         "cop_model_ptr": 0,
         "current_gear": 2,
@@ -4075,12 +4040,7 @@
         "brake_amount": 0.0,
         "brake_input": 0,
         "brake_request": 0,
-        "car_model_code": [
-          70,
-          77,
-          53,
-          48
-        ],
+        "car_model_code": "FM50",
         "collision_update_function": 4580016,
         "cop_model_ptr": 0,
         "current_gear": 2,

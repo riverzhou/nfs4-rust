@@ -16,12 +16,14 @@
 //! * `sub_543BA0` @ `0x00543BA0` -> [`r593_sub_543ba0_extent`],
 //!   [`r593_543ba0_color`], [`r593_543ba0_arena_end`], [`r593_clip_code`].
 //!   **partial**: the only caller `sub_5448E0` calls it only when
-//!   `dword_8B1BCC == 2`; all five dumps read `dword_8B1BCC == 0`.  Its
-//!   particle inputs (`0x8B6748/0x8B1C48`, layer 0) are zero, the radius/tint
-//!   globals are zero, and the 246,416-byte render arena contains no
-//!   192-byte node linked through `&unk_8B1C3C` (0 occurrences of that VA in
-//!   the whole dump).  Constants, clip bounds and the formulas are asserted;
-//!   no observed output exists to close the call.
+//!   `dword_8B1BCC == 2`; all seven dumps (dialog/pause included) read
+//!   `dword_8B1BCC == 0`.  Its particle inputs (`0x8B6748/0x8B1C48`, layer 0)
+//!   are zero, the radius/tint globals are zero, and the used render arena
+//!   (246,416 B in pairfinal) contains no 192-byte node linked through
+//!   `&unk_8B1C3C`.  The only occurrence of that VA in a whole dump is the
+//!   immediate of `mov dword ptr [eax+0x18], 0x8B1C3C` at 0x00544614 inside
+//!   `sub_544280` (the mode-1 sibling), not a node.  Constants, clip bounds
+//!   and the formulas are asserted; no observed output exists to close the call.
 //! * `sub_4D0EF0` @ `0x004D0EF0` -> [`r593_sub_4d0ef0`].
 //!   **partial**: the only callers are `sub_4DBC20` / `sub_4DC790`, both
 //!   guarded by `dword_81A5D0[racer] != 0`.  For the only populated HUD path
@@ -163,7 +165,7 @@ pub fn r593_clip_code(x: f32, y: f32, rhw: f32, b: &R593ClipBounds) -> u8 {
 /// `v22 = radius_base - z * radius_base * radius_linear;`
 /// `v23 = (double)v22 * 2.0; r = max(v23, 1.0f);`
 ///
-/// In all five dumps `dword_8B1BD0`, `flt_8B1BF0` and `flt_8B1BEC` are zero,
+/// In all seven dumps `dword_8B1BD0`, `flt_8B1BF0` and `flt_8B1BEC` are zero,
 /// so the captured state yields `max(0,1) = 1.0` for every height.  (The
 /// values are the mode-0 defaults; the mode-2 path that would populate them
 /// is gated off by `dword_8B1BCC == 0`.)
@@ -178,7 +180,7 @@ pub fn r593_sub_543ba0_extent(radius_base: f32, radius_linear: f32, z: f32) -> f
 }
 
 /// `v37 = (d << 24) | (d << 16) | (d << 8) | d`, `d = dword_8B1BD8`
-/// (the captured value is 0 in all five dumps → colour 0x00000000).
+/// (the captured value is 0 in all seven dumps → colour 0x00000000).
 pub fn r593_543ba0_color(seed: u32) -> u32 {
     seed.wrapping_shl(24) | seed.wrapping_shl(16) | seed.wrapping_shl(8) | seed
 }
@@ -501,6 +503,48 @@ pub fn r593_sub_455870(
     (saved[2] & 0xFFFF) as u16
 }
 
+// ---------------------------------------------------------------------------
+// Round 647 y0: seven-dump re-scan of the sub_543BA0 gate / arena
+// ---------------------------------------------------------------------------
+
+/// 7/7 (dialog and pause included): `dword_8B1BCC=0` → the only caller
+/// `sub_5448E0` never reaches `sub_543BA0` (the `==2` gate).  The colour seed
+/// `8B1BD8`, `8B1BEC`, `8B1BD0`, `8B1BF0`, `8B1BFC` and `8B1C04` are all 0 in
+/// the same seven dumps.
+pub const R593_647_GATE_8B1BCC: [u32; 7] = [0; 7];
+pub const R593_647_ZERO_INPUTS: [u32; 6] = [0; 6];
+
+/// `dword_828FD0` (arena base) / `dword_828FD8` (cursor) / used bytes per dump.
+pub const R593_647_ARENA_BASE: [u32; 7] = [
+    0x053A_1A10, 0x02A1_1A10, 0x02AC_1A10, 0x02A3_1A10, 0x02A1_1A10, 0x02A1_1A10, 0x0299_1A10,
+];
+pub const R593_647_ARENA_CUR: [u32; 7] = [
+    0x053D_DCA0, 0x02A4_FD40, 0x02AC_CE80, 0x02A6_D940, 0x02A4_DEE0, 0x02A1_1A20, 0x029B_3620,
+];
+pub const R593_647_ARENA_USED: [u32; 7] =
+    [246_416, 254_768, 46_192, 245_552, 246_992, 16, 138_256];
+
+/// Per dump: `0x680F78/7C/80/84`, the un-named dword `0x680F90` (always
+/// 0x3B0355AD), and `0x680F94` (w limit).  dialog is a 640×480 clip,
+/// gstatecheck2/pause are 3840×2160.
+pub const R593_647_BOUNDS6: [[u32; 6]; 7] = [
+    [0x0000_0000, 0x4570_0000, 0x42F0_0000, 0x44FF_0000, 0x3B03_55AD, 0x3F80_0000],
+    [0x0000_0000, 0x4570_0000, 0x42F0_0000, 0x44FF_0000, 0x3B03_55AD, 0x3F80_0000],
+    [0x0000_0000, 0x4570_0000, 0x0000_0000, 0x4507_0000, 0x3B03_55AD, 0x3F80_0000],
+    [0x0000_0000, 0x4570_0000, 0x42F0_0000, 0x44FF_0000, 0x3B03_55AD, 0x3F80_0000],
+    [0x0000_0000, 0x4570_0000, 0x42F0_0000, 0x44FF_0000, 0x3B03_55AD, 0x3F80_0000],
+    [0x0000_0000, 0x4420_0000, 0x0000_0000, 0x43F0_0000, 0x3B03_55AD, 0x3F80_0000],
+    [0x0000_0000, 0x4570_0000, 0x0000_0000, 0x4507_0000, 0x3B03_55AD, 0x3F80_0000],
+];
+
+/// 7/7: no 192-byte arena node has dword +24 == 0x8B1C3C.  The only occurrence
+/// of that VA in the whole dump is the immediate of
+/// `mov dword ptr [eax+0x18], 0x8B1C3C` at 0x0054_4614 in `sub_544280`
+/// (the mode-1 sibling extractor) — 1 hit per dump, 0 node hits.
+pub const R593_647_NODE_HITS: [u32; 7] = [0; 7];
+pub const R593_647_MARKER_OCCURRENCES: [u32; 7] = [1; 7];
+pub const R593_647_MARKER_INSN: u32 = 0x0054_4614;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -560,7 +604,7 @@ mod tests {
 
     #[test]
     fn r593_543ba0_dump_gate_and_constants_are_dormant() {
-        // All five dumps: dword_8B1BCC == 0 → caller gate (== 2) off.
+        // All seven dumps: dword_8B1BCC == 0 → caller gate (== 2) off.
         assert!(!r593_543ba0_called(0, 100));
         assert!(r593_543ba0_called(2, 100));
         assert!(!r593_543ba0_called(2, 0));
@@ -1205,5 +1249,44 @@ mod tests {
         assert_eq!(f(R593_FADE_BIAS_HUD).to_bits(), 0x3E4C_CCCD);
         assert_eq!((0x3F80_0000u32 >> 23) - 127, 0);
         assert_eq!(0x3F4C_CCCDu32, f(R593_FADE_GAIN_HUD).to_bits());
+    }
+
+    #[test]
+    fn r647_y0_543ba0_seven_dump_gate_arena_and_bounds() {
+        assert_eq!(R593_647_GATE_8B1BCC, [0; 7]);
+        assert_eq!(R593_647_ZERO_INPUTS, [0; 6]);
+        for di in 0..7 {
+            assert_eq!(
+                R593_647_ARENA_CUR[di] - R593_647_ARENA_BASE[di],
+                R593_647_ARENA_USED[di]
+            );
+            assert_eq!(R593_647_NODE_HITS[di], 0);
+            assert_eq!(R593_647_MARKER_OCCURRENCES[di], 1);
+            let b = R593_647_BOUNDS6[di];
+            assert_eq!(b[0], 0); // min_x
+            assert_eq!(b[4], 0x3B03_55AD); // dword_680F90
+            assert_eq!(b[5], 0x3F80_0000); // w limit = 1.0
+            if di == 5 {
+                assert_eq!(b[1], 0x4420_0000); // dialog: 640 wide
+                assert_eq!(b[3], 0x43F0_0000); // dialog: 480 high
+            } else {
+                assert_eq!(b[1], 0x4570_0000); // max_x = 3840
+            }
+            assert!(!r593_543ba0_called(R593_647_GATE_8B1BCC[di], 1));
+        }
+        // dialog 640x480, pause 3840x2160: the gate is still closed.
+        assert_eq!(
+            R593_647_BOUNDS6[5],
+            [0, 0x4420_0000, 0, 0x43F0_0000, 0x3B03_55AD, 0x3F80_0000]
+        );
+        assert_eq!(
+            R593_647_BOUNDS6[6],
+            [0, 0x4570_0000, 0, 0x4507_0000, 0x3B03_55AD, 0x3F80_0000]
+        );
+        // pairfinal used 246,416 bytes and its arena cursor is the aligned end.
+        assert_eq!(R593_647_ARENA_USED[0], 246_416);
+        assert_eq!(R593_647_ARENA_USED[5], 16);
+        assert_eq!(r593_543ba0_arena_end(0x053A_1A10, 0), 0x053A_1A20);
+        assert_eq!(R593_647_MARKER_INSN, 0x0054_4614);
     }
 }

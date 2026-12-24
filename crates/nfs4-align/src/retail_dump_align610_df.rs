@@ -812,6 +812,39 @@ pub const R610DF_NULLSUB_EAS: [u32; 5] =
     [0x0054937C, 0x00563790, 0x005727C0, 0x00579250, 0x00586E90];
 pub const R610DF_NULLSUB_BYTES: [u8; 5] = [0xC3; 5];
 
+// ===========================================================================
+// Round 647 y0: live audio handshake state behind sub_54933C (7 dumps)
+// ===========================================================================
+
+/// 7/7: the 29-entry `sub_54DB30` message table at `0x009E90B0`
+/// (`dword_5C431C=29`, sorted by key) contains `(0x8200, 0x00549118)` at
+/// index 28 — the handler registered by `sub_5492B8`
+/// (`sub_54DB30(33280, sub_549118)`), so the 0x8200 handshake is live.
+pub const R610DF_647_MSG_TABLE_LEN: [u32; 7] = [29; 7];
+pub const R610DF_647_MSG_8200_INDEX: [u32; 7] = [28; 7];
+pub const R610DF_647_MSG_8200_KEY: u32 = 0x0000_8200;
+pub const R610DF_647_MSG_8200_HANDLER: u32 = 0x0054_9118;
+
+/// 7/7: `hModule` (0x009E6FC0) is still the `LoadLibraryA("eacsnd.dll")` handle
+/// → `sub_549068` (`FreeLibrary; hModule=0`) never ran, and `dword_5C39C4`
+/// is still the 0x00548DAC value that `sub_548E2C`'s caller `sub_5492B8` stored.
+pub const R610DF_647_HMODULE: [u32; 7] = [
+    0x1BEF_0000, 0x1BE2_0000, 0x1BE2_0000, 0x1BE3_0000, 0x1BE1_0000, 0x1C0B_0000, 0x1926_0000,
+];
+pub const R610DF_647_5C39C4: [u32; 7] = [0x0054_8DAC; 7];
+
+/// 7/7: `byte_9E6D63` is 1.  The only writer of 1 is the 0x8200 handler
+/// `sub_549118` (`sub_5492B8` and `sub_54933C` only store 0), so the handler
+/// has run at least once.  Its init branch also leaves the live
+/// `dword_9E6D0C=0x005490F0` callback, the `dword_9E6D30 != 0` wait handle,
+/// `dword_9E6D64=0x808` and flags 60/61 = 1 seen in the snapshot.
+pub const R610DF_647_FLAG63: [u8; 7] = [1; 7];
+pub const R610DF_647_D0C: [u32; 7] = [0x0054_90F0; 7];
+pub const R610DF_647_D30: [u32; 7] = [0x0DA8, 0x0D0C, 0x0D0C, 0x0D0C, 0x0D0C, 0x0CE0, 0x0D30];
+pub const R610DF_647_HWND: [u32; 7] = [
+    0x0026_0594, 0x00ED_0200, 0x004F_068A, 0x08F1_05FE, 0x03AE_074C, 0x027F_0CEE, 0x0CEB_0750,
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1365,6 +1398,36 @@ mod tests {
                 + R610DF_CODE[26].2
                 + R610DF_CODE[27].2,
             5
+        );
+    }
+
+    #[test]
+    fn r647_y0_54933c_live_8200_handler_registration_and_unfreed_module() {
+        let snap = R610DF_549_DUMP_SNAPSHOT;
+        assert_eq!(R610DF_647_FLAG63, [1; 7]);
+        assert_eq!(snap.flag63, 1);
+        for di in 0..7 {
+            assert_eq!(R610DF_647_MSG_TABLE_LEN[di], 29);
+            assert_eq!(R610DF_647_MSG_8200_INDEX[di], 28);
+            assert_eq!(R610DF_647_MSG_8200_KEY, 33280);
+            assert_eq!(R610DF_647_MSG_8200_HANDLER, 0x0054_9118);
+            assert_ne!(R610DF_647_HMODULE[di], 0);
+            assert_eq!(R610DF_647_5C39C4[di], snap.d5c39c4);
+            assert_eq!(R610DF_647_D0C[di], 0x0054_90F0);
+            assert_ne!(R610DF_647_D30[di], 0);
+            assert_ne!(R610DF_647_HWND[di], 0);
+        }
+        // The teardown entry clears byte_9E6D63 but the live module handle
+        // (non-zero 7/7) and 5C39C4 (0x548DAC 7/7) prove its tail never ran.
+        let mut st = snap;
+        let mut log = Vec::new();
+        let ret = r610df_54933c(&mut st, true, || true, |c| log.push(c));
+        assert_eq!(ret, 0);
+        assert_eq!(st.d5c39c4, 0);
+        assert_eq!(st.d68, 0);
+        assert_eq!(
+            log,
+            [R610Df549Call::Delay546790, R610Df549Call::Cleanup549068]
         );
     }
 }

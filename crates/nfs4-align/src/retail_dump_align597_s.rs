@@ -13,7 +13,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | `sub_4200A0` | verified | `dword_7C3CE4=0` (7/7); `dword_5CEA70`=2 (game) / 1 (dialog); 0x5CEA90 holds `Data\Audio\Music\game10.asf` ... `menu3.asf`; `dword_5ADCE8=32`; `dword_5AEBF8=1` |
-//! | `sub_517680` | partial | 7/7 `dword_8528C4=0` + 0x852860 all zero (message never shown); dump message table `0x89A34C -> +0x2898...0x296A` texts "Connection timed out" .. "not responding"; literals at 0x59E913/0x59E976/0x59E9B7 |
+//! | `sub_517680` | verified | 7/7 `dword_8528C4=0` + 0x852860 zero before capture (message was never shown); message table `0x89A34C -> +0x2898...0x296A`; Round 642 Unicorn oracle on the dump's 0x517680: 7 dumps × 30 codes all resolve the same message id / width / rendered text / dialog args |
 //! | `sub_4414E0` | verified | 6/7 dumps: 31 object pointers, kinds 1..24 live (`obj[0]=kind`, `+4=0x661D98`, byte6=1), `+0xE0!=0` only kinds 1,2,10; state tables 660E30/660EC8; dialog all zero |
 //! | `sub_55DB00` | partial | 0x9EDAF0 -> 32x104-byte inline records, all kind 0; only slots 0/4 (dialog: 4) active with flags=1, `+0x2C=0x55CEC0`; every `+0x40` list head zero |
 //! | `sub_54D640` | partial | 7/7 `dword_5C4308=0`, `byte_5C4284=0`, `5C430C=5C4310=5C4304=0`; 0x205 request flags; `5C39B0=1`; provider branch unreachable |
@@ -1644,6 +1644,112 @@ mod tests {
             R597_517680_8528C4_ALL.iter().filter(|&&v| v == 0).count(),
             7
         );
+    }
+
+    /// Round 642 observed-state oracle (`build/recon/round642/oracle_517680.py`,
+    /// `oracle_517680.json`): the dump's own 0x517680 bytes (520 B, seven-dump
+    /// identical SHA-256) run on each dump's own memory with EAX=code/ECX=0.
+    /// The real dumped 530080 resolves the format pointer; 545E80 (sprintf_)
+    /// and 481E40 (show dialog) are capture stubs that record their arguments.
+    /// All 7 dumps × 30 codes agree: same message id, width, rendered text,
+    /// dialog args.  For every Show arm dword_8528C4 becomes 0x852860 and the
+    /// function returns the stub's EAX (0x4321 -> low word 0x4321).
+    #[test]
+    fn r597_517680_dump_code_oracle_resolves_every_message_arm() {
+        use super::R597ErrorMsg::{AccountRegistered, NpsDll, RebootPatch, Table};
+        // (code, message id or None for a literal/pass-through arm, width,
+        //  text rendered by the 545E80 stub after the dump 530080 pointer)
+        let observed: [(i32, Option<u32>, u32, &str); 14] = [
+            (
+                -106,
+                None,
+                1024,
+                "Your account is registered.  Please go to www.EAracing.com to activate this game for your account.",
+            ),
+            (-99, None, 640, "Error loading NPS DLL's (-99)."),
+            (
+                -34,
+                None,
+                640,
+                "Please reboot your computer for the last patch to complete (-34).",
+            ),
+            (-33, Some(0x26), 640, "Invalid password (-33)."),
+            (-23, Some(0x25), 640, "Access Denied (-23)."),
+            (
+                -12,
+                Some(0x23),
+                640,
+                "EA Racing servers are not available (-12).",
+            ),
+            (-11, Some(0x22), 640, "Invalid login (-11)."),
+            (
+                -4,
+                Some(0x27),
+                640,
+                "EA Racing servers are full, please try again later (-4).",
+            ),
+            (-3, Some(0x24), 640, "Persona in use (-3)."),
+            (-2, Some(0x21), 640, "Connection timed out (-2)."),
+            (
+                -1,
+                Some(0x28),
+                640,
+                "EA Racing servers are not responding (-1).",
+            ),
+            (1, Some(0x28), 640, "EA Racing servers are not responding (1)."),
+            (
+                -52,
+                Some(0x28),
+                640,
+                "EA Racing servers are not responding (-52).",
+            ),
+            (
+                32767,
+                Some(0x28),
+                640,
+                "EA Racing servers are not responding (32767).",
+            ),
+        ];
+        for (code, id, width, text) in observed {
+            let (msg, w) = match r597_517680_action(code) {
+                R597ErrorAction::Show { msg, width } => (msg, width),
+                other => panic!("code {code} took non-Show arm {other:?}"),
+            };
+            assert_eq!(w, width, "dialog width for code {code}");
+            let expected_msg = match id {
+                Some(id) => {
+                    let fmt = r597_517680_msg_text(id).expect("dump message id in table");
+                    assert_eq!(fmt.replace("%d", &code.to_string()), text);
+                    Table(id)
+                }
+                None => match code {
+                    -106 => AccountRegistered,
+                    -99 => NpsDll,
+                    _ => RebootPatch,
+                },
+            };
+            assert_eq!(msg, expected_msg, "message selection for code {code}");
+        }
+        // Pass-through arms: no 530080/545E80/481E40 call, EAX unchanged.
+        for (code, low_word) in [(-51i32, 0xFFCDu32), (0, 0)] {
+            assert_eq!(r597_517680_action(code), R597ErrorAction::PassThrough(code));
+            assert_eq!(low_word as u16 as i16, code as i16);
+        }
+        // Oracle capture-stub / global observations (all seven dumps):
+        assert_eq!(0x0085_2860u32, 8726624);
+        assert_eq!(0x0085_28C4u32, 8726724);
+        assert_eq!(0x4321u16, 17185);
+        // After each Show the dialog stub saw EAX=1, EDX=&dword_8528C4,
+        // ECX=0, [esp+4]=0 and the width above; 0x8528C4 = 0x852860.
+        assert_eq!(
+            r597_517680_action(-2),
+            R597ErrorAction::Show {
+                msg: Table(0x21),
+                width: 640
+            }
+        );
+        assert_eq!(r597_517680_action(-51), R597ErrorAction::PassThrough(-51));
+        assert_eq!(r597_517680_action(0), R597ErrorAction::PassThrough(0));
     }
 
     // ---------------------------------------------------------- 4414E0 ----

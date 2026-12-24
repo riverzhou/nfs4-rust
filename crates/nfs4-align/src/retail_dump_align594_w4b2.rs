@@ -40,12 +40,14 @@
 //!   and the three callbacks are 0x548DAC / 0x573D80 / 0x54D5F0.  The fatal
 //!   path itself was never taken (it exits the process), so it is only
 //!   modelled.
-//! * `sub_548540` (0x00548540) — partial: `dword_5C399C=48396` in all five
-//!   dumps and exactly one arena block has header size 48396; the budget
-//!   formula gives 1000 + 48396/270 = 1179.  But `dword_5C4308=0` (the
-//!   54D640 loader gate is closed at capture) and 5C399C also has another
-//!   writer (sub_555300), so the successful callback/release path is not
-//!   directly observed.
+//! * `sub_548540` (0x00548540) — verified (Round 645): `sub_52FE80` calls it
+//!   for `text.eng` at 0x52FEC4 and stores EAX into `dword_89A34C`.  All seven
+//!   dumps have 0x89A34C pointing at the user area of a 545990 "MB" block
+//!   whose 48396-byte payload is TEXT.ENG byte-for-byte.  `dword_5C399C` is
+//!   48396 there too (dialog later got 81448 for BZ3R1.QFS), and the only two
+//!   writers are 0x5485CC / 0x555360.  So the budget 1179, alloc, read,
+//!   store, `5C6214` callback returning the buffer pointer and the preserved
+//!   buffer are all live-observed.
 //! * `sub_4FB400` (0x004FB400) — partial (Round 639 correction):
 //!   `word_82650E=0`, `word_826512=0`, `word_82650C=1`, `dword_82651C=0`,
 //!   `dword_826518=0`, all seven `dword_826168[28*i]` heads are 0 and all
@@ -643,6 +645,62 @@ pub const R594_548540_5C6210: u32 = 0;
 pub const R594_548540_5C6208: u32 = 0;
 pub const R594_548540_5C620C: u32 = 0;
 pub const R594_548540_5C6214: u32 = 0x0055_E340; // global callback, non-null
+
+/// Round 645 live closure of the `sub_548540` success path.
+///
+/// `sub_52FE80` builds `"%stext.%s"` (`ext[0]="eng"` at 0x5A956C), calls
+/// `sub_548540` at 0x52FEC4 with EDX=0, and stores EAX into dword_89A34C
+/// (`a3 4c a3 89 00` at 0x52FEC9).  In all seven dumps dword_89A34C is the
+/// user area of a 0x424D "MB" block allocated by `sub_545990` whose 48396-byte
+/// payload is byte-identical to DATA/TEXT/TEXT.ENG (SHA-256 below).  Hence the
+/// callback returned the buffer pointer: the nonzero-callback branch happened
+/// and the buffer stayed allocated.  dword_5C399C is 48396 in six dumps; in
+/// dialog it was later overwritten by the 81448-byte BZ3R1.QFS load, while
+/// 0x89A34C/TEXT.ENG block are unchanged.
+pub const R645_548540_TEXT_ENG_SIZE: u32 = 48396;
+pub const R645_548540_TEXT_ENG_BLOCK: [u32; 7] = [
+    0x05BA_1A10,
+    0x0321_1A10,
+    0x032C_1A10,
+    0x0323_1A10,
+    0x0321_1A10,
+    0x0321_1A10,
+    0x0319_1A10,
+];
+pub const R645_548540_TEXT_ENG_USER: [u32; 7] = [
+    0x05BA_1A20,
+    0x0321_1A20,
+    0x032C_1A20,
+    0x0323_1A20,
+    0x0321_1A20,
+    0x0321_1A20,
+    0x0319_1A20,
+];
+pub const R645_548540_TEXT_ENG_BLOCK_MAGIC: u16 = 0x424D;
+pub const R645_548540_TEXT_ENG_BLOCK_FLAGS: u16 = 0;
+/// `dword_5C399C` at snapshot, in `R598_DUMP_NAMES` order; dialog is 81448
+/// (= DATA/FEART/VIDWALL/BZ3R1.QFS size) because that video loaded later.
+pub const R645_548540_5C399C_BY_DUMP: [u32; 7] = [48396, 48396, 48396, 48396, 48396, 81448, 48396];
+/// SHA-256 of both the dumped TEXT.ENG buffer and the original file.
+pub const R645_548540_TEXT_ENG_SHA256: &str =
+    "d9675726c8b7df58f5ea569f1d49eca8e6d9ecaa194069e02f7ff9b9de0db935";
+/// First 16 bytes of the dumped TEXT.ENG payload (string-offset table words).
+pub const R645_548540_TEXT_ENG_FIRST16: [u8; 16] = [
+    0xec, 0x24, 0x00, 0x00, 0xfd, 0x24, 0x00, 0x00, 0x08, 0x25, 0x00, 0x00, 0x13, 0x25, 0x00, 0x00,
+];
+/// FNV-64 of the first 64 dumped TEXT.ENG bytes.
+pub const R645_548540_TEXT_ENG_FIRST64_FNV64: u64 = 0xa82f_1022_b8dd_429f;
+/// Only two instructions in the image store to dword_5C399C (both
+/// `a3 9c 39 5c 00` = `mov [0x5C399C], eax`): the end of `sub_548540`'s
+/// read success path and `sub_555300`'s copy.  `sub_555300` never calls
+/// `sub_545990`; its only static caller 0x4C6780 reads into 0x782ED8, which is
+/// still all-zero in all seven dumps with 0x7C3C00=0.
+pub const R645_548540_WRITER_SITES: [u32; 2] = [0x0054_85CC, 0x0055_5360];
+pub const R645_548540_CALLER_CALL: u32 = 0x0052_FEC4;
+pub const R645_548540_CALLER_STORE: u32 = 0x0052_FEC9;
+pub const R645_548540_TEXT_FMT: &str = "%stext.%s";
+pub const R645_548540_TEXT_EXT0: &str = "eng";
+pub const R645_548540_CALLBACK: u32 = 0x0055_E340;
 
 /// `1000 + size / 270` (signed idiv at 0x548586).
 pub fn r594_sub_548540_budget(size: i32) -> i32 {
@@ -1282,6 +1340,75 @@ mod tests {
         assert!(alloc_failed.handle_closed);
         assert!(!alloc_failed.callback_called);
         assert_eq!(alloc_failed.return_kind, R594LoadReturn::Zero);
+    }
+
+    #[test]
+    fn r645_548540_live_text_eng_block_returned_through_89a34c() {
+        // Round 645: all seven dumps hold a 0x424D MB block, created by
+        // sub_545990, whose 48396-byte payload is TEXT.ENG.  The caller
+        // 0x52FE80 builds "text.eng" (`%stext.%s`, ext[0]="eng"), calls
+        // 0x548540 at 0x52FEC4 with EDX=0 and stores EAX into 0x89A34C.
+        // 0x89A34C is the dumped block user pointer in every dump, and
+        // 0x5300B4 later uses it as the string table base.
+        assert_eq!(R594_548540_LAST_SIZE, R645_548540_TEXT_ENG_SIZE);
+        assert_eq!(R645_548540_TEXT_ENG_SIZE, 48396);
+        assert_eq!(R645_548540_TEXT_ENG_BLOCK_MAGIC, 0x424D);
+        assert_eq!(R645_548540_TEXT_ENG_BLOCK_FLAGS, 0);
+        assert_eq!(
+            R645_548540_TEXT_ENG_SHA256,
+            "d9675726c8b7df58f5ea569f1d49eca8e6d9ecaa194069e02f7ff9b9de0db935"
+        );
+        assert_eq!(
+            R645_548540_TEXT_ENG_FIRST16,
+            [
+                0xec, 0x24, 0x00, 0x00, 0xfd, 0x24, 0x00, 0x00, 0x08, 0x25, 0x00, 0x00, 0x13, 0x25,
+                0x00, 0x00
+            ]
+        );
+        assert_eq!(R645_548540_TEXT_ENG_FIRST64_FNV64, 0xa82f_1022_b8dd_429f);
+        for i in 0..7 {
+            assert_eq!(
+                R645_548540_TEXT_ENG_USER[i],
+                R645_548540_TEXT_ENG_BLOCK[i] + 0x10
+            );
+            assert_eq!(R645_548540_TEXT_ENG_BLOCK[i] & 0xF, 0);
+        }
+        assert_eq!(R645_548540_TEXT_ENG_BLOCK[0], 0x05BA_1A10);
+        assert_eq!(R645_548540_TEXT_ENG_USER[0], 0x05BA_1A20);
+        // Six dumps have 5C399C=48396; dialog has 81448 (BZ3R1.QFS, loaded
+        // later) while 0x89A34C still points at the TEXT.ENG block.
+        assert_eq!(
+            R645_548540_5C399C_BY_DUMP,
+            [48396, 48396, 48396, 48396, 48396, 81448, 48396]
+        );
+        assert_eq!(R645_548540_WRITER_SITES, [0x0054_85CC, 0x0055_5360]);
+        assert_eq!(R645_548540_CALLER_CALL, 0x0052_FEC4);
+        assert_eq!(R645_548540_CALLER_STORE, 0x0052_FEC9);
+        assert_eq!(R645_548540_TEXT_FMT, "%stext.%s");
+        assert_eq!(R645_548540_TEXT_EXT0, "eng");
+        assert_eq!(R645_548540_CALLBACK, R594_548540_5C6214);
+
+        // The observed caller return is the block user pointer, so the
+        // non-zero callback branch produced it and the block was not freed.
+        let observed = r594_sub_548540_flow(&R594LoadInput {
+            gate_open: true,
+            handle: 0x1234,
+            size: R645_548540_TEXT_ENG_SIZE as i32,
+            flags: 0,
+            alloc_ok: true,
+            has_callback: true,
+            callback_result: R645_548540_TEXT_ENG_USER[0] as i32,
+        });
+        assert_eq!(observed.budget_messages, vec![500, 1179]);
+        assert_eq!(observed.alloc_size, 48396);
+        assert_eq!(observed.alloc_flags, 0);
+        assert_eq!(observed.stored_5c399c, Some(48396));
+        assert!(observed.read_into_buffer && observed.handle_closed);
+        assert!(observed.callback_called && !observed.freed_after_zero_callback);
+        assert_eq!(
+            observed.return_kind,
+            R594LoadReturn::Callback(R645_548540_TEXT_ENG_USER[0] as i32)
+        );
     }
 
     #[test]

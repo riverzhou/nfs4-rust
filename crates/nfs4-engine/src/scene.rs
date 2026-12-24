@@ -31,6 +31,11 @@ pub struct Billboard {
     /// Y. Zero keeps the original foliage-billboard behaviour; retail TRF
     /// cards preserve the baked yaw of their local quad.
     pub yaw: f32,
+    /// Round 660: raw local vertex and object origin for the retail
+    /// XObjChunk-2 kind-2 billboard (`sub_436A20` type 2 -> `sub_53A0A0`).
+    /// Only TRF/LMP carry these; foliage cards keep the `position` path.
+    pub retail_local: Option<[f32; 3]>,
+    pub retail_origin: Option<[f32; 3]>,
 }
 
 impl Billboard {
@@ -159,9 +164,78 @@ impl Mesh {
         billboards: bool,
         out: &mut Vec<Rvx>,
     ) {
-        self.transform_into_with(fog, lighting, camera, billboards, out, |world, color, uv| {
-            view.project_rvx(world, color, uv[0], uv[1])
-        });
+        out.reserve(self.vertices.len());
+        let retail_billboard = crate::projection::retail_billboard_enabled();
+        for v in &self.vertices {
+            let bb = billboards && std::env::var("NFS4_NO_BILLBOARD").is_err();
+            let world = match (bb, v.billboard) {
+                (true, Some(b)) => b.position(camera),
+                _ => v.position,
+            };
+            let color = self.shaded_color(v, world, fog, lighting, camera);
+            if retail_billboard && bb {
+                if let Some(b) = v.billboard {
+                    if let (Some(local), Some(origin)) = (b.retail_local, b.retail_origin) {
+                        let cam = view.retail_billboard_camera_space(origin, local, camera);
+                        out.push(view.project_camera_rvx(cam, color, v.uv[0], v.uv[1]));
+                        continue;
+                    }
+                }
+            }
+            out.push(view.project_rvx(world, color, v.uv[0], v.uv[1]));
+        }
+    }
+
+    /// Round 660: the lighting/fog colour stage, shared by the legacy and the
+    /// retail transform paths (unchanged from the previous inline block).
+    fn shaded_color(
+        &self,
+        v: &SceneVertex,
+        world: Vec3,
+        fog: Option<Fog>,
+        lighting: Option<Lighting>,
+        camera: Vec3,
+    ) -> u32 {
+        let mut color = v.color;
+        if let Some(l) = lighting.filter(|_| !v.unlit) {
+            // Backdrop geometry (the HZ horizon sheets) is a flat colour sheet
+            // that retail draws without the baked shading, so its vertex colour
+            // would otherwise darken it into the hillside.
+            let base = if v.unlit || std::env::var("NFS4_IGNORE_SHADING").is_ok() || l.flat {
+                0xFFFF_FFFF
+            } else {
+                color
+            };
+            let mut shade = l.shade(v.normal);
+            let spec = l.specular(v.normal, camera - world);
+            for (i, s) in spec.iter().enumerate() {
+                shade[i] += s;
+            }
+            if l.tunnel {
+                // Position-based fill: road under the camera gets some light
+                // back, the soffit above goes dark, walls sit in between.
+                let dy = v.position.y - camera.y;
+                let f = if dy > 1.6 {
+                    0.55
+                } else if dy < -0.6 {
+                    3.6
+                } else {
+                    4.6
+                };
+                for c in shade.iter_mut() {
+                    *c = (*c * f).min(3.0);
+                }
+            }
+            color = modulate_shade(base, shade);
+        }
+        if let Some(f) = fog {
+            let d = (world - f.camera).length();
+            let t = f.factor(d);
+            if t > 0.0 {
+                color = lerp_color(color, f.color, t);
+            }
+        }
+        color
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -183,45 +257,7 @@ impl Mesh {
                 (true, Some(b)) => b.position(camera),
                 _ => v.position,
             };
-            let mut color = v.color;
-            if let Some(l) = lighting.filter(|_| !v.unlit) {
-                // Backdrop geometry (the HZ horizon sheets) is a flat colour sheet
-                // that retail draws without the baked shading, so its vertex colour
-                // would otherwise darken it into the hillside.
-                let base = if v.unlit || std::env::var("NFS4_IGNORE_SHADING").is_ok() || l.flat {
-                    0xFFFF_FFFF
-                } else {
-                    color
-                };
-                let mut shade = l.shade(v.normal);
-                let spec = l.specular(v.normal, camera - world);
-                for (i, s) in spec.iter().enumerate() {
-                    shade[i] += s;
-                }
-                if l.tunnel {
-                    // Position-based fill: road under the camera gets some light
-                    // back, the soffit above goes dark, walls sit in between.
-                    let dy = v.position.y - camera.y;
-                    let f = if dy > 1.6 {
-                        0.55
-                    } else if dy < -0.6 {
-                        3.6
-                    } else {
-                        4.6
-                    };
-                    for c in shade.iter_mut() {
-                        *c = (*c * f).min(3.0);
-                    }
-                }
-                color = modulate_shade(base, shade);
-            }
-            if let Some(f) = fog {
-                let d = (world - f.camera).length();
-                let t = f.factor(d);
-                if t > 0.0 {
-                    color = lerp_color(color, f.color, t);
-                }
-            }
+            let color = self.shaded_color(v, world, fog, lighting, camera);
             out.push(make_rvx(world, color, v.uv));
         }
     }
@@ -1125,6 +1161,8 @@ mod billboard_tests {
             half_h: 1.0,
             corner: 1,
             yaw: 0.0,
+            retail_local: None,
+            retail_origin: None,
         };
         let br = b.position(Vec3::new(0.0, 1.0, -10.0));
         assert!((br.x - 1.0).abs() < 1e-5, "br {br:?}");
@@ -1145,6 +1183,8 @@ mod billboard_tests {
             half_h: 1.0,
             corner: 2,
             yaw: 0.0,
+            retail_local: None,
+            retail_origin: None,
         };
         let p0 = b.position(Vec3::new(0.0, 1.0, -10.0));
         assert!((p0.x - 1.0).abs() < 1e-5);

@@ -408,6 +408,70 @@ pub fn rival_rotate_src(src: [f32; 3], m: &[f32; 9]) -> [f32; 3] {
     out
 }
 
+/// Round 660: default-on rollback for the retail XObjChunk-2 kind-2 billboard
+/// transform (`sub_436A20` type 2 -> `sub_546CB0`/`sub_54B9E0`/`sub_53A0A0`).
+/// `NFS4_RETAIL_BILLBOARD=0` restores the `Billboard::position` card.
+pub fn retail_billboard_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| match std::env::var("NFS4_RETAIL_BILLBOARD") {
+        Ok(v) => !(v == "0" || v.eq_ignore_ascii_case("false")),
+        Err(_) => true,
+    })
+}
+
+impl RetailView {
+    /// Round 660: `sub_436A20` type-2 billboard -> camera-space vertex.
+    ///
+    /// * `dx = origin.x - camera.x`, `dz = origin.z - camera.z` (f32 subtract)
+    /// * angle in turns = `atan2(dx, dz) * 0.159154958` (`sub_547250`; stored
+    ///   f32), then `sin`/`cos` of `turns * 6.283184714` (`sub_546CB0` /
+    ///   `sub_5471C0/5471E0`, the same slightly-off TAU as the rival :OH turn)
+    /// * per-object Y rotation `[[c,0,-s],[0,1,0],[s,0,c]]` multiplied by the
+    ///   view rotation with `sub_54B9E0` (`mat3_mul_54b9e0`)
+    /// * object-relative view translation `view_rot * f32(origin - camera)`
+    ///   (no view-context translation: retail subtracts the camera first)
+    /// * local vertex `out_i = ((l0*C[i] + l1*C[3+i]) + l2*C[6+i]) + t[i]`,
+    ///   one f32 store (`sub_53A0A0` with count <= 20).
+    pub fn retail_billboard_camera_space(
+        &self,
+        origin: [f32; 3],
+        local: [f32; 3],
+        camera: Vec3,
+    ) -> [f32; 3] {
+        let dx = origin[0] - camera.x;
+        let dz = origin[2] - camera.z;
+        let turns = (f64::from(dx).atan2(f64::from(dz))
+            * f64::from_bits(0x3fc4_5f30_8dcd_99b8)) as f32;
+        let angle = f64::from(turns) * f64::from_bits(0x4019_21fb_2c75_6daf);
+        let s = angle.sin() as f32;
+        let c = angle.cos() as f32;
+        let m = [c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c];
+        let combined = mat3_mul_54b9e0(&m, &self.matrix9());
+        let rel = [
+            origin[0] - camera.x,
+            origin[1] - camera.y,
+            origin[2] - camera.z,
+        ];
+        let vm = self.matrix9();
+        let mut rel_view = [0.0f32; 3];
+        for i in 0..3 {
+            let t = f64::from(rel[0]) * f64::from(vm[i])
+                + f64::from(rel[1]) * f64::from(vm[3 + i])
+                + f64::from(rel[2]) * f64::from(vm[6 + i]);
+            rel_view[i] = t as f32;
+        }
+        let mut out = [0.0f32; 3];
+        for i in 0..3 {
+            let t = ((f64::from(local[0]) * f64::from(combined[i])
+                + f64::from(local[1]) * f64::from(combined[3 + i]))
+                + f64::from(local[2]) * f64::from(combined[6 + i]))
+                + f64::from(rel_view[i]);
+            out[i] = t as f32;
+        }
+        out
+    }
+}
+
 /// Batch form used by `sub_453FB0` (vertices are 3 consecutive f32 values,
 /// output stride 32 bytes). Each element in this safe API is one vertex.
 pub fn project_retail_points(points: &[[f32; 3]], c: &ProjectionConstants) -> Vec<ProjectedVertex> {
@@ -684,5 +748,29 @@ mod tests {
         assert_eq!(r[0].to_bits(), m[0].to_bits());
         assert_eq!(r[2].to_bits(), m[2].to_bits());
         assert_eq!(r[1], 2.0);
+    }
+
+    /// Round 660: sub_436A20 type-2 billboard -> sub_53A0A0 camera-space
+    /// vertex.  Identity view, object on +X, camera at the origin: the
+    /// billboard angle is atan2(dx, dz) = 90 deg so the raw local +X maps to
+    /// -Z (the `sub_546CB0` matrix transposed by `sub_53A0A0`), Y is kept and
+    /// the object-relative translation stays the f32 origin - camera.
+    #[test]
+    fn retail_billboard_camera_space_matches_sub_53a0a0() {
+        let view = RetailView::new(Vec3::X, Vec3::Y, Vec3::Z, Vec3::ZERO, 1.0, 1.0, 0.0, 0.0);
+        let origin = [10.0f32, 0.0, 0.0];
+        let out = view.retail_billboard_camera_space(origin, [1.0, 2.0, 0.0], Vec3::ZERO);
+        assert!((out[0] - 10.0).abs() < 1e-5, "{out:?}");
+        assert!((out[1] - 2.0).abs() < 1e-6, "{out:?}");
+        assert!((out[2] + 1.0).abs() < 1e-5, "{out:?}");
+        // |local_xz| = 1 is preserved by the rotation, only about Y.
+        let q = view.retail_billboard_camera_space(origin, [0.6, -3.0, 0.8], Vec3::ZERO);
+        assert!((q[1] + 3.0).abs() < 1e-6);
+        let dx = q[0] - 10.0;
+        let dz = q[2];
+        assert!(((dx * dx + dz * dz) - 1.0).abs() < 1e-5, "{q:?}");
+        // Opposite object direction: atan2(-10, 0) = -90 deg, local +X -> +Z.
+        let other = view.retail_billboard_camera_space([-10.0, 0.0, 0.0], [1.0, 0.0, 0.0], Vec3::ZERO);
+        assert!((other[0] + 10.0).abs() < 1e-5 && (other[2] - 1.0).abs() < 1e-5, "{other:?}");
     }
 }

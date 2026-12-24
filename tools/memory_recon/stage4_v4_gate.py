@@ -25,6 +25,13 @@ DENSE_THRESHOLDS = {
 }
 TRI_DIM = {"P328": 128, "P327": None}
 
+def raw_all_exact(zeq, req, color_eq, uv_eq, spec_eq, spec_enabled):
+    """Round 661 raw-all criterion: specular only counts when fragment flag
+    bit 3 (specular enable) is set.  With bit 3 clear the field is dead and
+    retail leaves the static-track upper 24 bits uninitialised (they are bump
+    arena remnants); asserting equality there would compare undefined data."""
+    return bool(zeq and req and color_eq and uv_eq and (spec_eq or not spec_enabled))
+
 def parse_actual_trace(path):
     """Return {pipeline_hash: [(vc, meta_dict, vertices[(ndc_x, ndc_y, z, rhw, color, spec, u, v)])]}."""
     b = Path(path).read_bytes(); o = 0; groups = collections.defaultdict(list)
@@ -97,7 +104,20 @@ def evaluate(trace_path, vb_path, meta_path, v4_meta_path=None):
             k = vkey[vi // 3]; eis = eidx.get(k, [])
             n = ei_used[k]
             if n < len(eis): matched_pairs.append((vi, eis[n])); ei_used[k] += 1
-        nv = col = spec = uvx = rhwx = zx = rawall = 0
+        # Round 661: the fragment flag bit 3 (8) is the specular enable.  Retail
+        # never initialises the upper 24 specular bits of a static track vertex
+        # (sub_454100 only writes the low flag byte at +20, the scene record
+        # consumers write UV/colour only, and the sub_4584F0 clip tail zeroes
+        # the whole dword for clipped vertices).  When bit 3 is clear the
+        # hardware/shader does not read the field, so the gate's documented
+        # `spec_semantics` (ignore mismatches) must also hold for the raw-all
+        # criterion; otherwise raw-all is asserting on uninitialised arena
+        # bytes.  Keep the field-by-field `spec_exact` statistic unchanged and
+        # report the old all-fields-including-spec count separately.
+        espec_on = []
+        for d in draws:
+            espec_on += [bool(d.get("flags", 0) & 8)] * d["vc"]
+        nv = col = spec = uvx = rhwx = zx = rawall = rawall_spec_forced = 0
         zs = []; rs = []; uvs = []; rhw_bad = []; z_bad = []
         for vi, ei in matched_pairs:
             vk = [(round(vpts[vi + t][0] * 400), round(vpts[vi + t][1] * 400)) for t in range(3)]
@@ -112,8 +132,12 @@ def evaluate(trace_path, vb_path, meta_path, v4_meta_path=None):
                 zeq = vv[2] == ee[2]; req = vv[3] == ee[3]; zx += int(zeq); rhwx += int(req)
                 if not zeq: z_bad.append(dz)
                 if not req: rhw_bad.append(dr)
-                rawall += int(zeq and req and vv[4] == ee[4] and vv[5] == ee[5] and du < 1e-6)
-        stats = {"v4_draws": len(V), "engine_draws": len(draws), "v4_vertices": len(vpts), "engine_vertices": len(epts), "v4_tris": len(vkey), "engine_tris": len(ekey), "matched_tris": matched, "v4_only_tris": v4only, "engine_only_tris": engonly, "coverage_agreement": matched / len(vkey), "pair_bad": v4only + engonly, "matched_vertices": nv, "color_exact": col, "color_exact_rate": col / nv if nv else 0.0, "uv_affine_exact_1e-6": uvx, "uv_affine_exact_rate": uvx / nv if nv else 0.0, "uv_affine_abs_mean": float(np.mean(uvs)) if uvs else None, "uv_affine_abs_max": float(np.max(uvs)) if uvs else None, "spec_exact": spec, "spec_exact_rate": spec / nv if nv else 0.0, "spec_mismatches_ignored": nv - spec, "spec_semantics": "Ignore spec mismatches when engine flags bit3 (8) clear; P327/P328 candidate flags=36 (bit3 clear). Not a failed check.", "rhw_exact": rhwx, "rhw_exact_rate": rhwx / nv if nv else 0.0, "rhw_abs_mean": float(np.mean(rs)) if rs else None, "rhw_abs_max": float(np.max(rs)) if rs else None, "z_exact": zx, "z_exact_rate": zx / nv if nv else 0.0, "z_abs_mean": float(np.mean(zs)) if zs else None, "z_abs_max": float(np.max(zs)) if zs else None, "raw_bit_all_exact_matched_vertices": rawall, "raw_bit_all_exact_rate": rawall / nv if nv else 0.0, "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32", "signature": "canonical TriangleList S=400; cyclic rotations only, winding preserved; multiset", "engine_candidate_pipeline_hash": hex(pipe)}
+                spec_eq = vv[5] == ee[5]
+                spec_on = espec_on[ei + (be + t) % 3] if ei + (be + t) % 3 < len(espec_on) else True
+                rawall += int(raw_all_exact(zeq, req, vv[4] == ee[4], du < 1e-6, spec_eq, spec_on))
+                rawall_spec_forced += int(zeq and req and vv[4] == ee[4] and spec_eq and du < 1e-6)
+        spec_on_vertices = sum(int(x) for x in espec_on)
+        stats = {"v4_draws": len(V), "engine_draws": len(draws), "v4_vertices": len(vpts), "engine_vertices": len(epts), "v4_tris": len(vkey), "engine_tris": len(ekey), "matched_tris": matched, "v4_only_tris": v4only, "engine_only_tris": engonly, "coverage_agreement": matched / len(vkey), "pair_bad": v4only + engonly, "matched_vertices": nv, "color_exact": col, "color_exact_rate": col / nv if nv else 0.0, "uv_affine_exact_1e-6": uvx, "uv_affine_exact_rate": uvx / nv if nv else 0.0, "uv_affine_abs_mean": float(np.mean(uvs)) if uvs else None, "uv_affine_abs_max": float(np.max(uvs)) if uvs else None, "spec_exact": spec, "spec_exact_rate": spec / nv if nv else 0.0, "spec_mismatches_ignored": nv - spec, "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.", "engine_specular_enabled_vertices": spec_on_vertices, "raw_bit_all_exact_spec_forced_vertices": rawall_spec_forced, "rhw_exact": rhwx, "rhw_exact_rate": rhwx / nv if nv else 0.0, "rhw_abs_mean": float(np.mean(rs)) if rs else None, "rhw_abs_max": float(np.max(rs)) if rs else None, "z_exact": zx, "z_exact_rate": zx / nv if nv else 0.0, "z_abs_mean": float(np.mean(zs)) if zs else None, "z_abs_max": float(np.max(zs)) if zs else None, "raw_bit_all_exact_matched_vertices": rawall, "raw_bit_all_exact_rate": rawall / nv if nv else 0.0, "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32", "signature": "canonical TriangleList S=400; cyclic rotations only, winding preserved; multiset", "engine_candidate_pipeline_hash": hex(pipe)}
         checks = []
         def add(key, op, th, actual): checks.append({"name": key, "op": op, "threshold": th, "actual": actual, "ok": (actual >= th if op == ">=" else actual <= th if op == "<=" else actual == th)})
         add("matched_tris >= v4_tris", ">=", len(vkey), matched); add("engine_only==0", "==", 0, engonly); add("journal_only==0", "==", 0, v4only); add("coverage_agreement", ">=", 1.0, matched / len(vkey)); add("pair_bad", "==", 0, v4only + engonly)
@@ -201,6 +225,12 @@ def self_test():
     assert abs(ndc[0]-(2*(100+345)/960-1))<1e-15 and abs(ndc[1]-(2*(20+4)/540-1))<1e-15
     assert abs(ndc[0]-(2*(100-345)/216-1))>0.1  # old subtract/local-viewport formula is wrong
     assert "viewport offset" in "viewport offset"  # structured regression above: raw+vp then /full extent
+    # Round661: dead specular (fragment flag bit3 clear) must not fail raw-all;
+    # with bit3 set the spec word is still part of the raw-bit criterion.
+    assert raw_all_exact(True, True, True, True, False, False)
+    assert not raw_all_exact(True, True, True, True, False, True)
+    assert raw_all_exact(True, True, True, True, True, True)
+    assert raw_all_exact(True, True, True, True, True, False)  # spec equal is always fine
     print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression)")
 
 def main():

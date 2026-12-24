@@ -1,5 +1,26 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round 665 更新（2026-12-25）**：`FogRegion:0x003..0x004` / `0x007..0x008` /
+> `0x00B..0x00C` 三个 1 B gap 已静态证明是 **4B 对齐 padding**（不是语义字段），
+> 从 UNKNOWN/gap 台账移除。证据：整个 exe 对 `0x7C85F8..0x7C8A5B`
+> （stride 36、容量上限 31 条，`sub_4C70A0:4c7ceb..4c7cf9` 把 count 夹到 ≤31）只有
+> **两个函数**引用：写者 `sub_4C70A0` 与读者 `sub_4CA350`；IDA xrefs 对
+> `0x7C85FB`/`0x7C85FF`/`0x7C8603` 三个地址均为空。两函数对 RGB 只做 offset
+> 0,1,2 / 4,5,6 / 8,9,10 的单字节 load/store；density/node 只做 offset
+> 0xC,0x10,0x14,0x18,0x1C,0x20 的 dword 访问（`*((DWORD*)v28+3..8)`，以及
+> `dword_7C8604/08/0C/10/14/18` 的夹取读写）；没有 `memcpy`/`memset` 或更宽的
+> load 跨进 gap。6 份 full dump（pairfinal/gstatecheck/gstatecheck2/inputlive/
+> inputlive2/pause；dialog 的 count=0 未初始化）×4 regions 的这 72 个字节全为 0。
+> YAML 新增三个 `u8` 字段：`start_rgb_pad`@3、`center_rgb_pad`@7、`end_rgb_pad`@11
+> （均 verified，evidence 以 `PADDING (static proof, round665)` 开头）；两份
+> golden 的 4 条 `fog_regions` 各补 3 个 0 值键，已有字段值不变。
+> 计数：FogRegion fields 15→**18**、covered 33→**36**/36（100.00%）、unknown
+> 3→**0**、gaps 3→**0**；全 layout fields 412→**415**、covered 2177→**2180**、
+> unknown 1331→**1328**、gaps 48→**45**；实例级 unknown 10552→**10540**。
+> 新台账 `build/recon/round665/s1_gap_ledger_after_round665.json`，证据
+> `build/recon/round665/s1_fogpad_evidence.json`，完整报告
+> `build/recon/round665/s1_fogpad_REPORT.md`。
+
 > **Round 664 更新（2026-12-25）**：对 `Racer:0x46C..0x518` 的 172 B 做 handling-spec
 > 静态字段级映射，闭合 **30 个字段 / 108 B**（`inferred` 28 个、`verified` 2 个），
 > 其余 64 B 未命名。6 份已初始化 dump（pairfinal/gstatecheck/gstatecheck2/inputlive/

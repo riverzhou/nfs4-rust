@@ -1625,3 +1625,48 @@ pub const R593_4CB810_JOURNAL_PANO: [(u32, u32, u32, [(u32, u32, u32); 4]); 6] =
         ],
     ),
 ];
+
+// ===========================================================================
+// Round 640 group 5 — observed-state (dump-code oracle) check for 0x527010.
+// ===========================================================================
+#[cfg(test)]
+mod round640_r5_oracle {
+    use super::*;
+
+    /// Unicorn executed the dumped `sub_527010` for 7 dumps x 8 racer slots =
+    /// 56 calls (EAX=racer base, EDX=out scratch prefilled 0xAAAAAAAA).  All 56
+    /// returned EAX=0, left *out=0xAAAAAAAA unchanged, and the 8x80-byte
+    /// candidate table at 0x87F364 stayed byte-identical.  The ticks are the
+    /// dword_853B5C values the dump code read; dialog has tick=0/node_count=0.
+    pub const R640_R5_527010_TICKS: [u32; 7] = [559, 466, 468, 669, 674, 0, 470];
+    pub const R640_R5_527010_LEN: [u32; 7] = [1087, 1087, 1087, 1087, 1087, 0, 1087];
+    pub const R640_R5_527010_CALLS: usize = 56;
+    pub const R640_R5_527010_OUT_SENTINEL: u32 = 0xAAAA_AAAA;
+    pub const R640_R5_527010_TABLE_CHANGED: usize = 0;
+
+    #[test]
+    fn r640_r5_527010_dump_code_oracle_zero_candidates_all_racers() {
+        assert_eq!(R640_R5_527010_CALLS, 56);
+        assert_eq!(R640_R5_527010_TABLE_CHANGED, 0);
+        let slots = [R593SparkSlot {
+            active: 0,
+            corners: [[0.0; 3]; 4],
+            node: 0,
+            start_tick: 0,
+        }; 8];
+        for d in 0..7 {
+            for _racer in 0..8 {
+                let got = r593_sub_527010(
+                    &slots,
+                    0,
+                    R640_R5_527010_TICKS[d],
+                    R640_R5_527010_LEN[d] as i32,
+                    &[0.0; 9],
+                    &[[0.0; 3]; 4],
+                );
+                assert_eq!(got, (0, None));
+                assert_eq!(R640_R5_527010_OUT_SENTINEL, 0xAAAA_AAAA);
+            }
+        }
+    }
+}

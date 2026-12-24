@@ -1338,3 +1338,67 @@ mod tests {
         assert_eq!(ret, 7);
     }
 }
+
+// ===========================================================================
+// Round 640 group 5 — observed-state (dump-code oracle) check for 0x401670.
+// ===========================================================================
+#[cfg(test)]
+mod round640_r5_oracle {
+    use super::*;
+
+    /// Unicorn executed the dumped `sub_401670` body 7 dumps x 8 slots = 56
+    /// times with EAX = racer base and the real caller constants
+    /// a2=1.1900001f, a3=0.0f (0x402C40/0x402ED0/0x403430/0x404CC0).
+    /// Every call returned the racer base, wrote +0x804 = 0x00000000 (the
+    /// clamped limit) and left the sign byte +0x807 = 0 (it is the MSB of the
+    /// same f32).  The 8 dialog slots are zeroed and trivially stay zero.
+    pub const R640_R5_401670_ORACLE_CALLS: usize = 56;
+    pub const R640_R5_401670_ORACLE_ZERO_WRITES: usize = 56;
+    pub const R640_R5_401670_ORACLE_SIGN_BEFORE_42: usize = 42;
+    pub const R640_R5_401670_A2_BITS: u32 = 0x3F98_51EC; // 1.1900001f
+    pub const R640_R5_401670_A3_BITS: u32 = 0;
+
+    #[test]
+    fn r640_r5_401670_dump_code_oracle_clamps_every_slot_to_zero() {
+        assert_eq!(R640_R5_401670_ORACLE_CALLS, 56);
+        assert_eq!(R602AC_401670_F2052_BITS.len(), 56);
+        assert_eq!(R640_R5_401670_A2_BITS, 1.1900001_f32.to_bits());
+        assert_eq!(R640_R5_401670_A3_BITS, 0_f32.to_bits());
+        let mut sign_before_42 = 0usize;
+        let mut zero_writes = 0usize;
+        for k in 0..56 {
+            let d = k / 8;
+            let limit = r602ac_401630_limit(
+                R602AC_401670_F1764_BITS[k],
+                R602AC_401670_D1644[k] as u32,
+                R602AC_401670_FLAGS_7C4CF8[d],
+            );
+            let r = r602ac_41d600_mode0(R602AC_401670_NODES[k]);
+            let computed = r602ac_401670_compute(
+                r,
+                f32::from_bits(R640_R5_401670_A2_BITS),
+                f32::from_bits(R640_R5_401670_A3_BITS),
+            );
+            let stored = r602ac_401670_clamp(computed, limit);
+            assert_eq!(stored.to_bits(), 0, "slot {k}");
+            if stored.to_bits() == 0 {
+                zero_writes += 1;
+            }
+            if R602AC_401670_BYTE2055[k] == 0x42 {
+                sign_before_42 += 1;
+            }
+            // The two XOR gates (7C4CF0=0, +0x5A9 & 2 == 0) do nothing; the
+            // post-clamp byte is the high byte of the stored f32 (= 0).
+            assert_eq!(
+                r602ac_401670_sign_byte(
+                    stored.to_bits().to_le_bytes()[3],
+                    R602AC_401670_FLAGS_7C4CF0[d],
+                    R602AC_401670_BYTE1449[k]
+                ),
+                0
+            );
+        }
+        assert_eq!(zero_writes, R640_R5_401670_ORACLE_ZERO_WRITES);
+        assert_eq!(sign_before_42, R640_R5_401670_ORACLE_SIGN_BEFORE_42);
+    }
+}

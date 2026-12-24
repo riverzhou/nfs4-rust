@@ -865,6 +865,63 @@ pub const R610DF_647_HWND: [u32; 7] = [
     0x0CEB_0750,
 ];
 
+// ---- Round 649 a3: 12-case seven-dump observed-state oracle (0x54933C) ----
+
+/// Round 649 a3: dump-code observed-state oracle for `sub_54933C`.
+/// For every dump the oracle executed the dump's own `0x0054933C` entry and
+/// its loop tail `0x0054937D..0x005493BD` in Unicorn on that dump's memory.
+/// Real code: `0x54933C`, `0x54DC20` (PostMessageA probe), `0x546790`
+/// (SleepEx wrapper), `0x54DCB0` (global callback store).  Scripted host
+/// boundaries: IAT `PostMessageA` (`0x58F7D0`), `GetLastError` (`0x58F570`),
+/// `SleepEx` (`0x58F654`) record their args and set EAX; `5487C0` / `549068`
+/// are recorded stubs (`xor eax,eax; ret`) because they do OS/file work.
+/// Case order (12): live_probe_ok, live_flag63_cleared_sleep2,
+/// probe_ok_sleep2 / d68 / sleep3, probe_fail_err5, probe_postfail_err0,
+/// probe_hwnd_zero, fail_flag60_0_flag61_1, fail_flag60_1_flag61_0,
+/// fail_bothflags_0_d68, probe_ok_flags_d68.
+/// All seven dumps agree on every array (per-dump HWND only in post args).
+pub const R610DF_649_54933C_ORACLE_CASES: usize = 12;
+pub const R610DF_649_54933C_ORACLE_RET: [u32; 12] =
+    [0, 0, 0, 0x1234_5678, 0, 0, 0, 0, 0, 0, 0, 0xDEAD_BEEF];
+pub const R610DF_649_54933C_ORACLE_FLAGS: [[u8; 4]; 12] = [
+    [1, 1, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 1, 1],
+    [0, 0, 1, 0],
+    [1, 1, 1, 1],
+    [0, 0, 1, 0],
+    [0, 0, 1, 0],
+    [0, 0, 1, 0],
+    [0, 0, 1, 0],
+    [1, 1, 1, 1],
+];
+pub const R610DF_649_54933C_ORACLE_D68: [u32; 12] =
+    [0, 0, 0, 0x1234_5678, 0, 0, 0, 0, 0, 0, 0, 0xDEAD_BEEF];
+pub const R610DF_649_54933C_ORACLE_SLEEP_CALLS: [u8; 12] = [1, 2, 2, 1, 3, 0, 1, 0, 0, 0, 0, 1];
+pub const R610DF_649_54933C_ORACLE_SHUTDOWN_CALLS: [u8; 12] = [0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0];
+pub const R610DF_649_54933C_ORACLE_STOP_CALLS: [u8; 12] = [0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0];
+/// `549068` (Cleanup549068) is called exactly once in all 12 cases; PostMessageA
+/// is skipped only when the HWND is zero.
+pub const R610DF_649_54933C_ORACLE_CLEANUP_CALLS: [u8; 12] = [1; 12];
+pub const R610DF_649_54933C_ORACLE_POST_CALLS: [u8; 12] = [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1];
+pub const R610DF_649_54933C_ORACLE_GETLASTERROR_CALLS: [u8; 12] =
+    [0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0];
+/// `dword_5C39C4` is cleared to 0 on both the probe-loop and teardown paths
+/// (the oracle started with the live value 0x00548DAC).
+pub const R610DF_649_54933C_ORACLE_5C39C4: [u32; 12] = [0; 12];
+/// PostMessageA(hwnd = each dump's 0x9EDAA8, msg=0x8200, wParam=0, lParam=1):
+/// the recorded hwnd column equals `R610DF_647_HWND` 7/7.
+pub const R610DF_649_POSTMSG_ARGS_TAIL: [u32; 3] = [0x0000_8200, 0, 1];
+/// SleepEx(dwMilliseconds=0, bAlertable=1) from `sub_546790(eax=0)`.
+pub const R610DF_649_SLEEPEX_ARGS: [u32; 2] = [0, 1];
+/// Live 7/7: `dword_5C4348 = 0x00548DD8`, the non-NULL callback that the
+/// 0x8200 handler installs (`549118`: `mov eax,0x548DD8; call 54DCB0`),
+/// while 54933C's stop branch (`54DCB0` with eax=0) would zero it.  It is
+/// still 0x00548DD8 in all seven dumps -> the stop branch never ran live.
+pub const R610DF_649_LIVE_5C4348: [u32; 7] = [0x0054_8DD8; 7];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1454,6 +1511,88 @@ mod tests {
         assert_eq!(
             log,
             [R610Df549Call::Delay546790, R610Df549Call::Cleanup549068]
+        );
+    }
+
+    /// Round 649 a3: seven-dump observed-state oracle for `sub_54933C`.
+    /// The oracle's real probe (54DC20 + IAT PostMessageA/GetLastError),
+    /// poll (546790 + IAT SleepEx) and stop-store (54DCB0) results agree
+    /// with the pure model for all 12 scenarios on all seven dumps.
+    #[test]
+    fn r649_a3_54933c_seven_dump_oracle_probe_poll_teardown() {
+        assert_eq!(R610DF_649_54933C_ORACLE_CASES, 12);
+        assert_eq!(R610DF_649_54933C_ORACLE_RET.len(), 12);
+        assert_eq!(R610DF_649_POSTMSG_ARGS_TAIL, [0x0000_8200, 0, 1]);
+        assert_eq!(R610DF_649_SLEEPEX_ARGS, [0, 1]);
+        assert_eq!(R610DF_649_54933C_ORACLE_5C39C4, [0; 12]);
+        for di in 0..7 {
+            assert_eq!(R610DF_649_LIVE_5C4348[di], 0x0054_8DD8);
+        }
+        // (probe_ok, flag60, flag61, flag63, d68, sleep_sets_at)
+        let defs: [(bool, u8, u8, u8, u32, u8); 12] = [
+            (true, 1, 1, 1, 0, 1),            // live_probe_ok
+            (true, 1, 1, 1, 0, 2),            // live_flag63_cleared_sleep2
+            (true, 1, 1, 0, 0, 2),            // probe_ok_sleep2
+            (true, 1, 1, 1, 0x1234_5678, 1),  // probe_ok_d68
+            (true, 1, 1, 1, 0, 3),            // probe_ok_sleep3
+            (false, 1, 1, 1, 0, 1),           // probe_fail_err5
+            (true, 1, 1, 1, 0, 1),            // probe_postfail_err0
+            (false, 1, 1, 1, 0, 1),           // probe_hwnd_zero
+            (false, 0, 1, 1, 0, 1),           // fail_flag60_0_flag61_1
+            (false, 1, 0, 1, 0, 1),           // fail_flag60_1_flag61_0
+            (false, 0, 0, 1, 0x7777_7777, 1), // fail_bothflags_0_d68
+            (true, 1, 1, 1, 0xDEAD_BEEF, 1),  // probe_ok_flags_d68
+        ];
+        for (i, &(probe, f60, f61, f63, d68, sleep_at)) in defs.iter().enumerate() {
+            let mut st = R610Df549State {
+                flag60: f60,
+                flag61: f61,
+                flag62: 1,
+                flag63: f63,
+                d68,
+                d5c39c4: 0x0054_8DAC,
+            };
+            let mut sleeps = 0u8;
+            let mut shut = 0u8;
+            let mut stop = 0u8;
+            let mut clean = 0u8;
+            let ret = r610df_54933c(
+                &mut st,
+                probe,
+                || {
+                    sleeps += 1;
+                    sleeps >= sleep_at
+                },
+                |c| match c {
+                    R610Df549Call::Delay546790 => {}
+                    R610Df549Call::Shutdown5487c0 => shut += 1,
+                    R610Df549Call::Stop54dcb0 => stop += 1,
+                    R610Df549Call::Cleanup549068 => clean += 1,
+                },
+            );
+            assert_eq!(ret, R610DF_649_54933C_ORACLE_RET[i], "ret case {i}");
+            assert_eq!(
+                [st.flag60, st.flag61, st.flag62, st.flag63],
+                R610DF_649_54933C_ORACLE_FLAGS[i],
+                "flags case {i}"
+            );
+            assert_eq!(st.d68, R610DF_649_54933C_ORACLE_D68[i], "d68 case {i}");
+            assert_eq!(
+                sleeps, R610DF_649_54933C_ORACLE_SLEEP_CALLS[i],
+                "sleep calls case {i}"
+            );
+            assert_eq!(shut, R610DF_649_54933C_ORACLE_SHUTDOWN_CALLS[i]);
+            assert_eq!(stop, R610DF_649_54933C_ORACLE_STOP_CALLS[i]);
+            assert_eq!(clean, R610DF_649_54933C_ORACLE_CLEANUP_CALLS[i]);
+            assert_eq!(st.d5c39c4, R610DF_649_54933C_ORACLE_5C39C4[i]);
+        }
+        // Boundary-stub call counts (oracle-side; model has no such fields).
+        assert_eq!(R610DF_649_54933C_ORACLE_POST_CALLS.iter().sum::<u8>(), 11);
+        assert_eq!(
+            R610DF_649_54933C_ORACLE_GETLASTERROR_CALLS
+                .iter()
+                .sum::<u8>(),
+            5
         );
     }
 }

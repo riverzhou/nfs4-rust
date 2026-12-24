@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-24 Round 647 末最新计数**：`verified=5582`,`partial=36`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 647：partial 解锁第十波（8 子代 ×5–6 行；子代不编译）→ **+10 verified**（y0 0、y1 0、y2 0、y3 1、y4 1、y5 5、y6 3、y7 0）。模型/证据纠错：40E610 81C predicate（>1）、450B50 应为 .DAM 后缀、432FE0 入参、49FF10 7C4808 措辞。`cargo test --workspace` **10560 passed / 0 failed**；`nfs4-align --lib` 10090 passed。
+>
 > **2026-12-24 Round 646 末最新计数**：`verified=5572`,`partial=46`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 646：partial 解锁第九波（8 子代 ×8–9 行；子代不编译）→ **+21 verified**（x0 1、x1 1、x2 0、x3 8、x4 5、x5 5、x6 1、x7 0）。模型纠错：413A80 无符号余数、556A60 v17=0x3FF/a2=EDX、489280 vsprintf 无界、406D20 negative heading +1.0、528D40 v71/camera kind。`cargo test --workspace` **10542 passed / 0 failed**；`nfs4-align --lib` 10072 passed。
 >
 > **2026-12-24 Round 645 末最新计数**：`verified=5551`,`partial=67`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 645：partial 解锁第八波（8 子代 ×11–12 行；子代不编译）→ **+30 verified**（w0 1、w1 6、w2 1、w3 10、w4 1、w5 2、w6 8、w7 1）。模型纠错：587FB0 per-lane bank、4BAAA0 anchor len≥194、406D70 1 ULP。`cargo test --workspace` **10523 passed / 0 failed**；`nfs4-align --lib` 10053 passed。

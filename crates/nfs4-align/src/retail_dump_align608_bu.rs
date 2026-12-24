@@ -14,7 +14,7 @@
 //! | 0x005433D0 | sub_5433D0 | 609 | 7/7 verified observed-state: dword_8B1C18=0 (and pause dword_853B24=1) -> loop 0 times / return 0, no write |
 //! | 0x00534040 | sub_534040 | 593 | 7404 journal quads: clip-flag bits 1/2/4/8/16 |
 //! | 0x00408F00 | sub_408F00 | 590 | 6x64 racer/agent pairs: wrap helper + 407B10 target args |
-//! | 0x004764E0 | sub_4764E0 | 581 | a2 guard, four descriptor getters, empty/value-branch call ids |
+//! | 0x004764E0 | sub_4764E0 | 581 | R649: dump CDB tables + live getter chain -> empty-branch text 7/7 |
 //!
 //! No reference image, perceptual metric or parameter search is involved.
 #![allow(dead_code)]
@@ -4366,11 +4366,11 @@ pub const R608BU_533770_ARGB_OUT: [[u32; 256]; 7] = [
 // 0x004764E0 sub_4764E0 — property row -> string dispatch
 // ---------------------------------------------------------------------------
 
-pub const R608BU_4764E0_ROW_A3_PLUS: [usize; 6] = [2, 7, 17, 27, 32, 13];
+pub const R608BU_4764E0_ROW_A3_PLUS: [usize; 7] = [2, 7, 17, 27, 32, 13, 22];
 pub const R608BU_4764E0_DWORD_5B0718: [i32; 6] = [1, 2, 2, 2, 2, 1];
 
-pub fn r608bu_4764e0_cols(a3: usize) -> [usize; 6] {
-    [a3 + 2, a3 + 7, a3 + 17, a3 + 27, a3 + 32, a3 + 13]
+pub fn r608bu_4764e0_cols(a3: usize) -> [usize; 7] {
+    [a3 + 2, a3 + 7, a3 + 17, a3 + 27, a3 + 32, a3 + 13, a3 + 22]
 }
 
 pub fn r608bu_4764e0_accepts(a2: i32) -> bool {
@@ -4381,18 +4381,78 @@ pub fn r608bu_4764e0_has_value(v41: i32, field2: i32) -> bool {
     v41 != 0 && field2 != -1
 }
 
-/// Six `sub_530080` format ids seen in the stubbed value branch when
-/// field2=0: literal ids 0x194/0x193/0x192/0x191 plus field2+0x23B twice.
+/// Six `sub_530080` format ids seen in the value branch when both finish
+/// fields are 0: literal ids 0x194/0x193/0x192/0x191 plus 0x23B twice.
+///
+/// Round 649: the two dynamic ids come from *different* dwords of the
+/// Trophy record: `v34[a3+2]` (asm 0x4765f8) is the "best overall finish"
+/// and `v34[a3+22]` (asm 0x476676) is the "most recent overall finish".
+/// The earlier one-argument model reused field 2 for both, which is wrong
+/// for any Trophy record whose fields differ.
 pub const R608BU_4764E0_VALUE_IDS: [u32; 6] = [0x194, 0x23B, 0x193, 0x23B, 0x192, 0x191];
-pub fn r608bu_4764e0_value_ids(field2: i32) -> [u32; 6] {
-    let f = (field2 + 0x23B) as u32;
-    [0x194, f, 0x193, f, 0x192, 0x191]
+pub fn r608bu_4764e0_value_ids(best_finish: i32, recent_finish: i32) -> [u32; 6] {
+    [
+        0x194,
+        (best_finish + 0x23B) as u32,
+        0x193,
+        (recent_finish + 0x23B) as u32,
+        0x192,
+        0x191,
+    ]
 }
 
 pub const R608BU_4764E0_EMPTY_GETTER_SEQ: [&str; 6] =
     ["451120", "451060", "451090", "451150", "530080", "545E80"];
 pub const R608BU_4764E0_EMPTY_FORMAT_ID: u32 = 0x194;
 pub const R608BU_4764E0_A1_BUFFER: u32 = 0x0082_89D0;
+
+// ---------------------------------------------------------------------------
+// Round 649 a6: sub_4764E0 observed-state closure over the 7 dumps
+// ---------------------------------------------------------------------------
+//
+// `build/recon/round649/oracle_4764e0.py` runs the dump's own 0x4764E0 body
+// (and its column picker 0x476460) on the dump's own memory.  The four CDB
+// tables the getters read are themselves present in the dump heap:
+// TierDef 1296/1296 B identical to the disk file, Trophy 172/172, Tiers
+// equal up to byte 0x1004, CircDef 10060/11088 (runtime-modified fields
+// only).  Only the CRT layer is replaced: 453790 records
+// (selector, index) and returns 1; 548010 copies record `index` from the
+// dump's in-memory table (and returns 0 at EOF, the same short read the
+// real fread would produce); 545e80 is a small %d/%s sprintf.
+// 451120/451060/451090/451150, the 450EC0 matching loop, 44FEE0/44FF70
+// and the 530080 format lookup all execute real dump code.
+//
+// Result in 7/7 dumps: row=1 (dword_7C4CE0), tier=1 (dword_7C4B80),
+// fallback=0 (dword_68AB04).  sub_476460 returns 0 -> a3=0.  451120
+// (selector 5) finds TierDef record 1 at index 1; 451060 (selector 3)
+// and 451090 (selector 4) get a short read at index 1 (Tiers/Trophy each
+// have 1 record) -> 0; 451150 (selector 6) matches CircDef record 1 at
+// index 1.  Therefore v41==0 -> empty branch -> one sprintf with format
+// 0x194 and 0 -> "You have raced this circuit 0 times." (36 bytes).
+pub const R649_4764E0_DUMP_ROW: [i32; 7] = [1; 7];
+pub const R649_4764E0_DUMP_TIER: [i32; 7] = [1; 7];
+pub const R649_4764E0_DUMP_FALLBACK: [i32; 7] = [0; 7];
+/// Cached (dword_5BE94C, dword_5BE950) both -1: the next sub_5056C0 tick
+/// sees row==1 / col==0 changed and performs the call.
+pub const R649_4764E0_DUMP_CACHE_STAMPS: [[i32; 2]; 7] = [[-1, -1]; 7];
+pub const R649_4764E0_DUMP_COLUMN: [i32; 7] = [0; 7];
+/// 451120 -> 5, 451060 -> 3, 451090 -> 4, 451150 -> 6.
+pub const R649_4764E0_LIVE_SELECTORS: [u32; 4] = [5, 3, 4, 6];
+/// Every getter does exactly one 453790 seek (and one 548010 fread) at 1
+/// before the match loop either returns found or breaks on the short read.
+pub const R649_4764E0_LIVE_SEEK_INDEX: [i32; 4] = [1, 1, 1, 1];
+/// Record counts of TierDef/Tiers/Trophy/CircDef (selectors 5/3/4/6).
+pub const R649_4764E0_LIVE_RECORDS: [u32; 4] = [12, 1, 1, 33];
+/// TierDef record 1 dword 0 / dword 13, CircDef record 1 dword 0 (all 1).
+pub const R649_4764E0_LIVE_MATCH_KEYS: [i32; 3] = [1, 1, 1];
+/// 451090 returned 0 in all 7 dumps -> empty branch (v41==0).
+pub const R649_4764E0_LIVE_GATE_V41: [i32; 7] = [0; 7];
+pub const R649_4764E0_LIVE_SPRINTF_CALLS: usize = 1;
+pub const R649_4764E0_LIVE_TEXT: &str = "You have raced this circuit 0 times.";
+pub const R649_4764E0_LIVE_TEXT_LEN: i32 = 36;
+/// The "most recent overall finish" dword (v34[a3+22]) is a separate field
+/// from "best overall finish" (v34[a3+2]).
+pub const R649_4764E0_FINISH_FIELDS: [usize; 2] = [2, 22];
 
 // ===========================================================================
 // Tests
@@ -4693,7 +4753,7 @@ mod tests_608bu {
         assert!(r608bu_4764e0_accepts(1));
         assert!(!r608bu_4764e0_accepts(0));
         assert_eq!(R608BU_4764E0_DWORD_5B0718, [1, 2, 2, 2, 2, 1]);
-        assert_eq!(r608bu_4764e0_cols(0), [2, 7, 17, 27, 32, 13]);
+        assert_eq!(r608bu_4764e0_cols(0), [2, 7, 17, 27, 32, 13, 22]);
         assert!(!r608bu_4764e0_has_value(0, 0));
         assert!(!r608bu_4764e0_has_value(1, -1));
         assert!(r608bu_4764e0_has_value(1, 0));
@@ -4701,7 +4761,64 @@ mod tests_608bu {
         assert_eq!(R608BU_4764E0_EMPTY_FORMAT_ID, 0x194);
         assert_eq!(R608BU_4764E0_EMPTY_GETTER_SEQ.len(), 6);
         // stubbed value branch (field2=0): six 530080 ids observed
-        assert_eq!(r608bu_4764e0_value_ids(0), R608BU_4764E0_VALUE_IDS);
+        assert_eq!(r608bu_4764e0_value_ids(0, 0), R608BU_4764E0_VALUE_IDS);
         assert_eq!(R608BU_4764E0_VALUE_IDS, [404, 571, 403, 571, 402, 401]);
+    }
+
+    /// Round 649 a6: the dumps carry the CDB tables the four getters read,
+    /// so the real getter chain can be replayed (Unicorn) on dump memory.
+    /// 7/7 dumps: row=1, column=0, 451090 short-reads -> v41==0 -> empty
+    /// branch -> the single sprintf returns the 36-byte text below.
+    /// The value branch's two dynamic format ids are shown to come from
+    /// two different Trophy fields (dword 2 and dword 22).
+    #[test]
+    fn r649_a6_4764e0_dump_cdb_tables_drive_empty_branch_text() {
+        assert_eq!(R649_4764E0_DUMP_ROW, [1; 7]); // dword_7C4CE0
+        assert_eq!(R649_4764E0_DUMP_TIER, [1; 7]); // dword_7C4B80
+        assert_eq!(R649_4764E0_DUMP_FALLBACK, [0; 7]); // dword_68AB04
+        assert_eq!(R649_4764E0_DUMP_CACHE_STAMPS, [[-1, -1]; 7]);
+
+        // sub_476460 (column picker): 451120 finds TierDef record 1,
+        // 451060 then short-reads at Tiers index 1 -> returns fallback 0.
+        assert_eq!(R649_4764E0_DUMP_COLUMN, [0; 7]);
+
+        // Getter order and the single seek per getter (index 1 = record 1,
+        // because 450EC0 starts v10 at 1, skipping record 0).
+        assert_eq!(R649_4764E0_LIVE_SELECTORS, [5, 3, 4, 6]);
+        assert_eq!(R649_4764E0_LIVE_SEEK_INDEX, [1, 1, 1, 1]);
+        assert_eq!(R649_4764E0_LIVE_RECORDS, [12, 1, 1, 33]);
+        // TierDef rec1 dword0=1, rec1 dword13=1 (the selector-6 match key),
+        // CircDef rec1 dword0=1.
+        assert_eq!(R649_4764E0_LIVE_MATCH_KEYS, [1, 1, 1]);
+        assert_eq!(R649_4764E0_LIVE_RECORDS[0], 12); // 1296 / 108
+        assert_eq!(R649_4764E0_LIVE_RECORDS[1], 1); // 8880 / 8880
+        assert_eq!(R649_4764E0_LIVE_RECORDS[2], 1); // 172 / 172
+        assert_eq!(R649_4764E0_LIVE_RECORDS[3], 33); // 11088 / 336
+
+        // v41 == return of 451090 (Trophy lookup) is 0 -> empty branch.
+        assert_eq!(R649_4764E0_LIVE_GATE_V41, [0; 7]);
+        assert!(!r608bu_4764e0_has_value(0, 172));
+        assert_eq!(R649_4764E0_LIVE_SPRINTF_CALLS, 1);
+        assert_eq!(
+            R649_4764E0_LIVE_TEXT,
+            "You have raced this circuit 0 times."
+        );
+        assert_eq!(
+            R649_4764E0_LIVE_TEXT.len() as i32,
+            R649_4764E0_LIVE_TEXT_LEN
+        );
+
+        // Model correction: best-finish id uses field 2, most-recent id
+        // uses field 22 (two different dwords); not the same `field2`.
+        assert_eq!(R649_4764E0_FINISH_FIELDS, [2, 22]);
+        assert_eq!(
+            r608bu_4764e0_value_ids(7, 3),
+            [0x194, 0x242, 0x193, 0x23E, 0x192, 0x191]
+        );
+        assert_ne!(
+            r608bu_4764e0_value_ids(7, 3)[1],
+            r608bu_4764e0_value_ids(7, 3)[3]
+        );
+        assert_eq!(r608bu_4764e0_cols(0)[6], 22);
     }
 }

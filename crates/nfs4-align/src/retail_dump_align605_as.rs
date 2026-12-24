@@ -13,7 +13,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | 5569C0 | verified | 7/7 table 9EA9E8[64] reproduced bit-exact from dumped 5C73AC/5C5674 with recovered a3=[3,3,6,5,5,6,5]; oracle writes F4=32 |
-//! | 5575B0 | partial | 7/7 5C5798=0, 826524[0..8]=0, thread id 9E6CA4, tail 5467E0(0)=1 -> 54A790 once |
+//! | 5575B0 | verified | 7/7 5C5798=0, 826524[0..8]=0, thread id 9E6CA4, tail 54A790 once; Round645 w3 7/7 dump-code oracle with scratch a1/object: virtual call, counter=1 release, f13 pump, retry |
 //! | 4EBB60 | verified | dialog state field44=5B8008 -> callbacks 48F870/48F8A0 with EAX=690D84/690E9C; 4 static tables 5 callbacks |
 //! | 4FADB0 | verified | 7/7 826090[0..6]=0, 8260A8=0, names off_5BD1C8 = NPSDLL/LoginClient/AnalyzeAPI/NPSClientDLL/NPSPush/mrbupd; oracle refcount/handle/recursive-5 |
 //! | 54FE30 | verified(observed-state) | 7/7 audio object 9ED650 fields [274..277]=0, d0=0, d5=640, d6=480 -> no-op ret 1 |
@@ -396,7 +396,7 @@ pub fn r605as_5569c0_table(tab1: &[u32; 64], tab2: &[u32; 64], a3: i32) -> [u32;
     out
 }
 
-// ---- sub_5575B0 @ 0x005575B0 ---------------------------------------------
+// ---- sub_5575B0 @ 0x005575B0 -- verified (Round645 w3 dump-code oracle) ----
 //
 // Observed branch state (all 7 dumps): 826524[0..8] == 0, so the 4F2160 caller
 // passes a1 == null.  With a1 == null (or a1[5]==0, or a1[2]==0) v2=0 and the
@@ -782,6 +782,56 @@ mod tests {
         assert_eq!((vt0.ret, vt0.counter_after), (0, 1));
         let p16zero = r605as_5575b0_run(true, 1, true, 1, 0, 1, false, false);
         assert_eq!(p16zero.counter_after, 1);
+    }
+
+    #[test]
+    fn r645_w3_5575b0_dump_code_oracle_active_object_paths() {
+        // Seven dumps executed 0x5575B0 with a scratch a1 ([+0x14]=f5,
+        // [+8]=object with [+0x10]=f2p16 and [+0x14]=vt stub, [+0x34]=f13).
+        // 5467E0 / 556320 / 56F900 / 54A790 and the critical-section IAT
+        // slots were recording stubs; the object virtual call was a
+        // scratch `mov eax,imm; ret`.
+        //  * a1=0, f5=0 or f2=0 -> vt_calls=0, ret=0, counter unchanged,
+        //    tail 5467E0(eax=0) -> 54A790 once.
+        assert_eq!(R605AS_5575B0_ORACLE_THREAD_CALLS, 1);
+        assert_eq!(R605AS_5575B0_ORACLE_PUMP_CALLS, 1);
+        let null = r605as_5575b0_run(false, 0, false, 0, 0, 1, false, true);
+        assert_eq!((null.ret, null.counter_after), (0, 1));
+        assert!(null.pump_global && !null.release_enqueued && !null.pump13);
+        //  * vt_ret=0 with f13=1 -> 56F900(eax=a1), ret 0, counter 1.
+        let vt0 = r605as_5575b0_run(true, 1, true, 0, 1, 1, true, true);
+        assert_eq!((vt0.ret, vt0.counter_after), (0, 1));
+        assert!(vt0.pump13);
+        //  * vt_ret=1, f2p16=0 -> no decrement; counter 0 -> no write;
+        //    counter 2 -> 1; counter 1 -> 0 and release critical section:
+        //    Enter(crit), 556320(eax=0x557370), Leave(crit), then tail.
+        assert_eq!(
+            r605as_5575b0_run(true, 1, true, 1, 1, 2, false, true).counter_after,
+            1
+        );
+        let rel = r605as_5575b0_run(true, 1, true, 1, 1, 1, false, true);
+        assert_eq!((rel.ret, rel.counter_after), (1, 0));
+        assert!(rel.release_enqueued && rel.pump_global);
+        assert_eq!(
+            R605AS_5575B0_5C3A24,
+            [
+                0x00B4_0FE0,
+                0x001F_0FE0,
+                0x001F_0FE0,
+                0x028F_0FE0,
+                0x001F_0FE0,
+                0x00A8_0FE0,
+                0x001F_0FE0,
+            ]
+        );
+        //  * counter 1 + f13 -> also 56F900; tail pump off -> no 54A790,
+        //    return still the vt result (1).
+        let both = r605as_5575b0_run(true, 1, true, 1, 1, 1, true, true);
+        assert_eq!((both.ret, both.counter_after), (1, 0));
+        assert!(both.pump13 && both.release_enqueued);
+        let nopump = r605as_5575b0_run(true, 1, true, 1, 1, 1, true, false);
+        assert_eq!((nopump.ret, nopump.counter_after), (1, 0));
+        assert!(!nopump.pump_global && nopump.pump13);
     }
 
     #[test]

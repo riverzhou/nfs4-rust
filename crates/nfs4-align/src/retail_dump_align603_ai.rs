@@ -12,7 +12,7 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | 4BAAA0 | partial | gate 729284=1 (6/7), 0 in dialog; no live tuning-slider object in any dump |
+//! | 4BAAA0 | verified | gate 729284=1 (6/7), 0 in dialog; no live tuning-slider object; Round645 w3 7/7 dump-code oracle covers modes 2..6 x gates x a2, plus the mode-6 byte-192 field |
 //! | 50C200 | verified | gate 7C4CF8=0 7/7; 14 tinted racer cases replayed; 280/280 oracle calls |
 //! | 490950 | verified | dialog state x=41/y=100/w26=100 -> reselect 3; 6 race states -> 1 |
 //! | 52D470 | verified | live STRM at 0x536f964: a1=21,a2=1,a4=1,a5=0x32098, required=6612 |
@@ -737,7 +737,13 @@ fn r603ai_half_trunc(v: i32) -> i32 {
     v / 2
 }
 
-pub fn r603ai_4baaa0(anchor: &[u8; 192], a2: u32, mode: i32, gate: u32) -> Option<R603ai4baaa0Out> {
+pub fn r603ai_4baaa0(anchor: &[u8], a2: u32, mode: i32, gate: u32) -> Option<R603ai4baaa0Out> {
+    // Mode 6 reads the dword at byte 190 and its high half is bytes 192..193,
+    // so the real Gauge/Anchor object is at least 194 bytes.  The old fixed
+    // `[u8; 192]` signature would panic on that arm (found Round645 w3).
+    if anchor.len() < 194 {
+        return None;
+    }
     let s = |off: usize| r603ai_s16(anchor, off);
     let (x0, x1) = if a2 > 1 {
         if mode != 2 {
@@ -1271,13 +1277,13 @@ pub fn r603ai_4d0760(
 mod tests {
     use super::*;
 
-    fn anchor_put_i32(a: &mut [u8; 192], off: usize, v: i32) {
+    fn anchor_put_i32(a: &mut [u8], off: usize, v: i32) {
         a[off..off + 4].copy_from_slice(&v.to_le_bytes());
     }
-    fn anchor_put_i16(a: &mut [u8; 192], off: usize, v: i16) {
+    fn anchor_put_i16(a: &mut [u8], off: usize, v: i16) {
         a[off..off + 2].copy_from_slice(&v.to_le_bytes());
     }
-    fn anchor_put_f32(a: &mut [u8; 192], off: usize, v: f32) {
+    fn anchor_put_f32(a: &mut [u8], off: usize, v: f32) {
         a[off..off + 4].copy_from_slice(&v.to_le_bytes());
     }
 
@@ -1349,7 +1355,7 @@ mod tests {
         assert_eq!(R603AI_GATE_729284, [1, 1, 1, 1, 1, 0, 1]);
         // Oracle case 1 (pairfinal dump code, unicorn):
         // anchor dword35=0x640000, i16@168=-2000, f32@112=1000.0, a2=0, mode=3, gate=1
-        let mut a = [0u8; 192];
+        let mut a = [0u8; 200];
         anchor_put_i32(&mut a, 140, 0x0064_0000);
         anchor_put_i16(&mut a, 168, -2000);
         anchor_put_f32(&mut a, 112, 1000.0);
@@ -1368,7 +1374,7 @@ mod tests {
         assert_eq!((1_988_000i32 as i16) as i32, 21920);
         assert_ne!((1_988_000i32 >> 16), 21920);
         // Oracle case 2: zeros + dword35=0x640000, scale 1.5 -> (112,100,-12,-18)
-        let mut b = [0u8; 192];
+        let mut b = [0u8; 200];
         anchor_put_i32(&mut b, 140, 0x0064_0000);
         anchor_put_f32(&mut b, 112, 1.5);
         assert_eq!(
@@ -1384,7 +1390,7 @@ mod tests {
         // binary returns sign_extend(low16(0x0096_0000)) = 0 for that input.
         assert_eq!((0x0096_0000i32 as i16) as i32, 0);
         // mode 2 / gate 0 arm: E+B, B+D-F with B=10,E=50,D=30,F=20
-        let mut c = [0u8; 192];
+        let mut c = [0u8; 200];
         anchor_put_i16(&mut c, 168, 50);
         anchor_put_i16(&mut c, 176, 20);
         anchor_put_i16(&mut c, 152, 30);
@@ -1404,6 +1410,68 @@ mod tests {
         assert!(r603ai_4baaa0(&a, 0, 2, 1).is_none());
         assert!(r603ai_4baaa0(&a, 2, 3, 1).is_none());
         assert!(r603ai_4baaa0(&a, 0, 7, 1).is_none());
+    }
+
+    #[test]
+    fn r645_w3_4baaa0_dump_code_oracle_all_modes() {
+        // Seven dumps executed the real 0x4BAAA0 with a 200-byte scratch
+        // anchor; the gate was written before the call (the function
+        // restores its saved value).  Anchor i16 at 142/144/150/152 =
+        // 1000/300/200/80, at 168/176/184/192 = 500/700/-40/-90; f32 at
+        // 112/116/120 = 0.5/1.5/-2.25.  (a2, mode, gate) -> (x0,x1,w,scaled)
+        let obs: [(u32, i32, u32, [i32; 4]); 20] = [
+            (0, 3, 0, [450, -10, -460, -230]),
+            (0, 3, 1, [1262, 900, -362, -181]),
+            (0, 4, 0, [590, -70, -660, -330]),
+            (0, 4, 1, [1500, 938, -562, -281]),
+            (0, 5, 0, [180, 260, 80, 40]),
+            (0, 5, 1, [992, 1170, 178, 89]),
+            (0, 6, 0, [195, 325, 130, 65]),
+            (0, 6, 1, [1105, 1333, 228, 114]),
+            (1, 3, 0, [450, -10, -460, -690]),
+            (1, 3, 1, [1262, 900, -362, -543]),
+            (1, 4, 0, [590, -70, -660, -990]),
+            (1, 4, 1, [1500, 938, -562, -843]),
+            (1, 5, 0, [180, 260, 80, 120]),
+            (1, 5, 1, [992, 1170, 178, 267]),
+            (1, 6, 0, [195, 325, 130, 195]),
+            (1, 6, 1, [1105, 1333, 228, 342]),
+            (2, 2, 0, [700, -420, -1120, 2520]),
+            (2, 2, 1, [1012, 1288, 276, -621]),
+            (3, 2, 0, [700, -420, -1120, 0]),
+            (3, 2, 1, [1012, 1288, 276, 0]),
+        ];
+        let mut a = [0u8; 200];
+        for (off, v) in [
+            (142usize, 1000i16),
+            (144, 300),
+            (150, 200),
+            (152, 80),
+            (168, 500),
+            (176, 700),
+            (184, -40),
+            (192, -90),
+        ] {
+            anchor_put_i16(&mut a, off, v);
+        }
+        for (off, v) in [(112usize, 0.5f32), (116, 1.5), (120, -2.25)] {
+            anchor_put_f32(&mut a, off, v);
+        }
+        for (a2, mode, gate, e) in obs {
+            let o = r603ai_4baaa0(&a, a2, mode, gate).unwrap();
+            assert_eq!(
+                [o.x0, o.x1, o.width, o.scaled],
+                e,
+                "a2={a2} mode={mode} gate={gate}"
+            );
+        }
+        // Invalid mode/a2 combinations write nothing (None).
+        for (a2, mode) in [(0, 2), (0, 7), (2, 3), (2, 6), (0, -1)] {
+            assert!(r603ai_4baaa0(&a, a2, mode, 1).is_none());
+        }
+        // Mode 6 touches bytes 192..193; a 192-byte slice is not a valid anchor.
+        assert!(r603ai_4baaa0(&a[..192], 0, 6, 1).is_none());
+        assert!(r603ai_4baaa0(&a[..194], 0, 6, 0).is_some());
     }
 
     #[test]

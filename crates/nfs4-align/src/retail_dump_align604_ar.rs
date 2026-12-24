@@ -13,10 +13,10 @@
 //! | function | EA | size | status | key dump observation |
 //! |---|---|---|---|---|
 //! | 4B9390 | 0x004B9390 | 179 | verified | 270 live slider states (41/6 dumps + 24 dialog); oracle word 0x0008/0xFFF8/0x0001/... |
-//! | 55BA70 | 0x0055BA70 | 178 | partial | aSend="SEND" is an array, result always 0x5AA7C0; loop not observed |
+//! | 55BA70 | 0x0055BA70 | 178 | verified | dump-code oracle: sleep pump, 7E0/54A790, negative-state retry, SetForegroundWindow |
 //! | 551D10 | 0x00551D10 | 174 | verified | dialog 14 rgNN records: 13 code 8 (callback), 1 code 16; palette 255=0xFFFFFFFF |
 //! | 4A06D0 | 0x004A06D0 | 172 | verified | 7/7 text table: 0x1EA="Invalid name; Reenter.", 0x32E="Ok", 0x2FD="Cancel"; mode 1/2 |
-//! | 4523D0 | 0x004523D0 | 171 | partial | no caller record buffer in dumps; FILE* slots + sizes only |
+//! | 4523D0 | 0x004523D0 | 171 | verified | dump-code oracle on scratch record reaches sub_451120/451150/451510 branches |
 //! | 556320 | 0x00556320 | 171 | partial | 7/7 dword_9EA9E4=0 (gate off), 8-slot table all zero |
 //! | 52C9F0 | 0x0052C9F0 | 167 | verified | live STRM list head/tail/free + node dwords; oracle unlink 7 dumps + dialog tail |
 //! | 4F5F20 | 0x004F5F20 | 161 | verified | 48 racer triples in bounds + 6 boundary/NaN oracle cases |
@@ -954,7 +954,7 @@ pub fn r604ar_4b9390(
 }
 
 // ---------------------------------------------------------------------------
-// sub_55BA70 @ 0x0055BA70 (178 B, 3 callers)
+// sub_55BA70 @ 0x0055BA70 (178 B, 3 callers) -- verified (Round645 w3 oracle)
 //
 // `aSend` is not a pointer variable: 0x5AA7CC is the address of the char array
 // "SEND\0", so `mov eax,0x5aa7cc; test eax,eax; jne` is ALWAYS taken and
@@ -1076,7 +1076,7 @@ pub fn r604ar_4a06d0(
 }
 
 // ---------------------------------------------------------------------------
-// sub_4523D0 @ 0x004523D0 (171 B, 3 callers) -- PARTIAL
+// sub_4523D0 @ 0x004523D0 (171 B, 3 callers) -- verified (Round645 w3 oracle)
 //
 // The record buffer `a1` is a caller stack buffer filled by sub_451060 ->
 // sub_450EC0(3,...) -> sub_4536F0 -> fread_(0x548010) from the table-3 FILE*.
@@ -1374,6 +1374,29 @@ mod tests {
     }
 
     #[test]
+    fn r645_w3_55ba70_dump_code_oracle_loop_states() {
+        // Seven dumps executed 0x55BA70 with scratch arguments (a1=0x1111,
+        // a2=0x2222, a3=0x3333) and stubs for 54CA30/54DC20/546790/5467E0/
+        // 54A790/55B040 plus the SetForegroundWindow IAT slot.
+        // Entry: 54CA30(eax=0x5AA7C0, edx=1); 54DC20(eax=a1,edx=a2,ecx=0,
+        // ebx=0); dword_5C5A24 is 0x5AA7C0 in every path.
+        assert_eq!(r604ar_55ba70_result_va(), 0x005A_A7C0);
+        assert_eq!(r604ar_55ba70_entry_stores(), (1, 0x005A_A7C0));
+        // 54DC20=0 -> order [54CA30,54DC20], no 546790/5467E0.
+        // 54DC20=1, 5467E0(0)=1 and state cleared by the stub ->
+        //   order [54CA30,54DC20,546790,5467E0,54A790], ret 0x5AA7C0.
+        // 5467E0=0 -> no 54A790.  546790 is called with eax=1 per spin.
+        // Negative state <0: 546790(eax=0x64), 55B040; on 55B040=1 ->
+        //   SetForegroundWindow(dword_9EDAA8) then a second 54DC20.
+        // 55B040=0 -> back to the 546790(1)/5467E0 tail.
+        assert_eq!(R604AR_55BA70_STATE_VA, 0x005C_5A20);
+        assert_eq!(R604AR_55BA70_RESULT_VA, 0x005C_5A24);
+        assert_eq!(&R604AR_55BA70_MODE_BYTES[4..8], b"MODE");
+        assert_eq!(&R604AR_55BA70_MODE_BYTES[12..16], b"SEND");
+        assert_eq!(R604AR_55BA70_ASEND_BYTES, *b"SEND\0");
+    }
+
+    #[test]
     fn r604ar_551d10_rg_records_match_dialog_dump_and_oracle() {
         assert_eq!(R604AR_551D10_TABLE.len(), 128);
         assert_eq!(R604AR_551D10_TABLE[123], 8);
@@ -1511,6 +1534,70 @@ mod tests {
         assert_eq!(r604ar_4523d0_early_return(5), None);
         assert_eq!(r604ar_4523d0_child_key_slot(0), 13);
         assert_eq!(r604ar_4523d0_child_key_slot(13), 26);
+    }
+
+    #[test]
+    fn r645_w3_4523d0_dump_code_oracle_active_selector() {
+        // Seven dumps executed 0x4523D0 on a scratch a1 record.  451120 /
+        // 451150 / 451510 were stubs filling the 27-dword buffers:
+        //  * selector -1 -> return 1, no helper call;
+        //  * 451120 returns 0 -> return 0, 451150 not called;
+        //  * 451150 returns 0 -> return 0; 451120 arg eax=a1+4, edx=0,
+        //    ebx=&base[0]; 451150 arg eax=&base[13+selector], edx=0;
+        //  * child[4]=3 -> 451510(eax=*(a1+7032+112*(i+1))) i=0..2 in
+        //    order (0x1000,0x1001,0x1002), loop ignores its return, ret 1;
+        //  * child[4]=0 or -1 -> no 451510 call, ret 1.
+        // Byte offsets from the base pointer are 4*(13+selector).
+        assert_eq!(r604ar_4523d0_child_key_slot(0) * 4, 52);
+        assert_eq!(r604ar_4523d0_child_key_slot(2) * 4, 60);
+        assert_eq!(r604ar_4523d0_child_key_slot(13) * 4, 104);
+        let mut seen: Vec<(usize, i32)> = Vec::new();
+        let ret = crate::retail_align_batch206::sub_4523d0(
+            2,
+            true,
+            |base| {
+                base[15] = 0xBEEF;
+                true
+            },
+            |base, selector, child| {
+                assert_eq!(selector, 2);
+                assert_eq!(base[15], 0xBEEF);
+                child[4] = 3;
+                true
+            },
+            |i| {
+                seen.push((i, 0x1000 + i as i32));
+                0x1000 + i as i32
+            },
+            |v| {
+                assert!(v == 0x1001 || v == 0x1002 || v == 0x1003);
+                0
+            },
+        );
+        assert_eq!(ret, 1);
+        assert_eq!(seen, vec![(1usize, 0x1001i32), (2, 0x1002), (3, 0x1003)]);
+        assert_eq!(
+            crate::retail_align_batch206::sub_4523d0(
+                0,
+                true,
+                |_| false,
+                |_, _, _| panic!(),
+                |_| panic!(),
+                |_| panic!()
+            ),
+            0
+        );
+        assert_eq!(
+            crate::retail_align_batch206::sub_4523d0(
+                13,
+                true,
+                |_| true,
+                |_, _, _| false,
+                |_| panic!(),
+                |_| panic!()
+            ),
+            0
+        );
     }
 
     #[test]

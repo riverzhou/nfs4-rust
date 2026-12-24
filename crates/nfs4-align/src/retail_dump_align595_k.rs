@@ -14,7 +14,7 @@
 //!
 //! | function | status | key dump observation |
 //! |---|---|---|
-//! | `sub_451320` | partial | 28 code bytes `mov eax,1; call 0x450d70(rel=-1479)`; table[1] count 2; the `record[1] < 1` guard reads the caller EDX record (not the all-zero template); dword_72B450=0 in 7/7 so the eax-passed caller record is NULL and the guard path is not observable |
+//! | `sub_451320` | verified | 28 code bytes `mov eax,1; call 0x450d70(rel=-1479)`; Round645 w3 7/7 dump-code oracle with scratch record reaches guard, reseed, template match/mismatch and EOF append |
 //! | `sub_52E200` | verified | five race views + dialog: STRM ring +64 chain of 121/122/119 packets sums exactly to +60; `-2` consumed marker + length lands on +64; state 2, refill arg 0x96 |
 //! | `sub_469130` | verified | 60 dump code bytes are 8 x `mov [global],-1`; applying to live overwritten globals yields 0xFFFFFFFF |
 //! | `sub_4917C0` | verified | 8/8 racer road_block_ptr: `*(i16*)(p+4)` = 0,0,0,0,0,1,1,1 -> table 0x68C870 / 0x68C8A0 == dumped 12-dword entries |
@@ -953,6 +953,39 @@ mod tests {
         assert!(r595_450d70_record_matches(2, (0, 0), (0, 0)));
         assert!(!r595_450d70_record_matches(2, (0, 0), (0, 1)));
         assert!(r595_450d70_record_matches(2, (0x100, 1), (0x100, 1)));
+    }
+
+    #[test]
+    fn r645_w3_451320_dump_code_oracle_450d70_paths() {
+        // Seven dumps executed 0x451320 with a scratch record (EDX) and
+        // ECX=a3.  The real 0x450D70 body ran; 4536F0 / 453660 / 4502A0 /
+        // 4500D0 were recorder stubs.  Opcode 1 (field_count=2):
+        //  * record[1]=0 or -5 -> return 0 before any lookup;
+        //  * record[1]=1, template first dword zero: 4536F0(i=1) -> 1,
+        //    again i=2 -> 0; the saved first index (1) is passed to
+        //    453660(eax=1, edx=1, ebx=record), no 4502A0, return 1;
+        //  * immediate EOF at i=1 -> 4502A0(eax=1, edx=&i, ecx=a3) then
+        //    453660(eax=1, edx=1, ebx=record), return 1;
+        //  * template (written by the stub at ebx=0x6796A0) 0xAAAA,1 matches
+        //    record 0xAAAA,1 -> 453660; its return 1 -> return 1, 0 -> 0;
+        //    template 0xAAAA,2 mismatches -> continue, EOF at i=2 calls
+        //    4502A0 then 453660(edx=2), return 1;
+        //  * 7C4B80=2 != 67BE74[0]=1 -> 4500D0 with ecx=a3 is called.
+        assert_eq!(R595_451320_OPCODE, 1);
+        assert_eq!(R595_450D70_FIELD_COUNT[1], 2);
+        assert_eq!(R595_450D70_TEMPLATE_PTR[1], 0x0067_96A0);
+        assert_eq!(R595_450D70_RECORD_SIZE[1], 0xA8);
+        assert!(!r595_450d70_field_gate(2, 0));
+        assert!(!r595_450d70_field_gate(2, -5));
+        assert!(r595_450d70_field_gate(2, 1));
+        assert!(r595_450d70_needs_reseed(1, 2, 1));
+        assert!(!r595_450d70_needs_reseed(1, 1, 1));
+        assert!(r595_450d70_record_matches(2, (0xAAAA, 1), (0xAAAA, 1)));
+        assert!(!r595_450d70_record_matches(2, (0xAAAA, 1), (0xAAAA, 2)));
+        // Template first dwords in the captured dump are zero, so the loop
+        // appends at the first non-matching index instead of breaking.
+        assert!(R595_450D70_TEMPLATE1_WORDS.iter().all(|w| *w == 0));
+        assert_eq!(R595_450D70_TEMPLATE1_WORDS[0], 0);
     }
 
     // ---------------------------------------------------------------------

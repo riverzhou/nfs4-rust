@@ -25,9 +25,11 @@
 //!   pairfinal journal draws 7244..7249 (texture 203..200) equal the computed
 //!   `v70/v71/v72` projections in order (max |d| <= 2e-4 px for the x87 vs f64
 //!   difference), and 16/16 records were emitted.
-//! * `sub_50EF80` partial: the only caller loop count `dword_681DD8` and its
-//!   pointer `dword_681DD4` are 0 in all five dumps -> no observed output.
-//!   Projection/clip constants are verified from the dumps.
+//! * `sub_50EF80` verified (Round645 w3): the live caller loop count
+//!   `dword_681DD8` and its pointer `dword_681DD4` are 0 in all dumps, but a
+//!   7/7 dump-code oracle on scratch a1/a2/a3 executes the dump's own body:
+//!   entry gate, sub_54B9E0 basis product, 8-corner projection/clip codes,
+//!   average-W and sub_43C150 limit compare all match the model bit-for-bit.
 //! * `sub_527010` partial: all 8 candidate slots at `0x87F364` are zero in all
 //!   five dumps -> only the zero-return path is observed; the positive mask
 //!   path is ported and unit-tested on dump-derived racer data.
@@ -256,6 +258,13 @@ pub fn r593_sub_50ef80_proceed(codes: &[u8; 8]) -> bool {
 
 /// `sub_50EF80`: depth compare.  `limit = 100.0 * (alt?0.85:1.0) * state_scale`;
 /// returns 2 when average W >= limit, 1 below, -1 when culled/gated.
+/// `sub_50EF80` entry gate observed by the Round645 w3 7/7 dump-code oracle.
+/// The body runs unless the id returned by `sub_43C610` equals `a2` AND
+/// (`kind` is 1 or 2, or the object type `a1[0]` is 1).
+pub fn r645_w3_50ef80_body_entered(id_matches: bool, kind: u32, a1_type: u32) -> bool {
+    !(id_matches && (kind == 1 || kind == 2 || a1_type == 1))
+}
+
 pub fn r593_sub_50ef80_compare(avg_w: f32, alt_mode: bool, state_scale: f64) -> i32 {
     let mult = if alt_mode { R593_DBL_59E3FF } else { 1.0 };
     let limit = 100.0 * mult * state_scale;
@@ -927,6 +936,109 @@ mod tests {
         let r = r593_sub_50ef80([1.0, 0.629, 2.235], &basis, center, false, 1.0);
         assert!(r.code == -1 || r.code == 1 || r.code == 2);
         assert_eq!(r.verts.len(), 8);
+    }
+
+    #[test]
+    fn r645_w3_50ef80_dump_code_oracle_full_body() {
+        // Seven dumps executed 0x50EF80 with a scratch a1 (id 5, kind table
+        // 661958[5], object basis/translation), a2 (byte+4 gate, pos, view
+        // basis, half extents) and a3; 43C610 and 43C150 were recorder stubs
+        // returning 5 and a chosen scale.  54B9E0 ran for real.
+        // Entry gate (id5 vs a2): 43C610=6 (mismatch) -> body; id match with
+        // kind=1 -> cull (-1, *a3=0, 43C150 not called); id match with
+        // kind=3 and a1[0]=0 -> body; id match kind=3 a1[0]=1 -> cull.
+        assert!(r645_w3_50ef80_body_entered(false, 1, 0));
+        assert!(!r645_w3_50ef80_body_entered(true, 1, 0));
+        assert!(r645_w3_50ef80_body_entered(true, 3, 0));
+        assert!(!r645_w3_50ef80_body_entered(true, 3, 1));
+        assert!(!r645_w3_50ef80_body_entered(true, 2, 0));
+        // gate byte+4 == 0 -> -1, *a3 untouched 0, no sub_43C610 call.
+        // body with a1={identity basis, translation [0,0,196]}, a2 pos
+        // [2,3,4], view basis identity, half [2,1.5,1], scale 1.0, alt 0:
+        // avg_w bits 0x43480000 (200), code 2.  First projected vertex:
+        let b = [1.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+        let r = r593_sub_50ef80([2.0, 1.5, 1.0], &b, [2.0, 3.0, 200.0], false, 1.0);
+        assert_eq!((r.code, r.avg_w.to_bits()), (2, 0x4348_0000));
+        assert_eq!(
+            (
+                r.verts[0].x.to_bits(),
+                r.verts[0].y.to_bits(),
+                r.verts[0].z.to_bits(),
+                r.verts[0].rhw.to_bits(),
+                r.verts[0].clip
+            ),
+            (0x44F0_0000, 0x4476_E6F0, 0x4349_0000, 0x3BA3_065E, 0)
+        );
+        assert_eq!(
+            (
+                r.verts[2].x.to_bits(),
+                r.verts[2].y.to_bits(),
+                r.verts[2].z.to_bits(),
+                r.verts[2].rhw.to_bits(),
+                r.verts[2].clip
+            ),
+            (0x44F3_A29F, 0x4476_D21A, 0x4347_0000, 0x3BA4_A9CF, 0)
+        );
+        // center z=50 -> avg 0x42480000 (50) code 1.
+        let g = r593_sub_50ef80([2.0, 1.5, 1.0], &b, [2.0, 3.0, 50.0], false, 1.0);
+        assert_eq!((g.code, g.avg_w.to_bits()), (1, 0x4248_0000));
+        assert_eq!(
+            (g.verts[0].y.to_bits(), g.verts[2].z.to_bits()),
+            (0x445F_15B0, 0x4244_0000)
+        );
+        // center z=90: alt flag false -> 90<100 code 1; alt true -> limit
+        // 100*0.85=85 -> code 2.  Same avg 0x42B40000.
+        let h = r593_sub_50ef80([2.0, 1.5, 1.0], &b, [2.0, 3.0, 90.0], true, 1.0);
+        let i = r593_sub_50ef80([2.0, 1.5, 1.0], &b, [2.0, 3.0, 90.0], false, 1.0);
+        assert_eq!((h.code, h.avg_w.to_bits()), (2, 0x42B4_0000));
+        assert_eq!((i.code, i.avg_w.to_bits()), (1, 0x42B4_0000));
+        // sub_43C150 scale 0.5: center z=50 -> limit 50 -> code 2;
+        // center z=40 -> limit 50 > 40 -> code 1 (avg bits 0x42480000 / 0x42200000).
+        let j = r593_sub_50ef80([2.0, 1.5, 1.0], &b, [2.0, 3.0, 50.0], false, 0.5);
+        let k = r593_sub_50ef80([2.0, 1.5, 1.0], &b, [2.0, 3.0, 40.0], false, 0.5);
+        assert_eq!((j.code, j.avg_w.to_bits()), (2, 0x4248_0000));
+        assert_eq!((k.code, k.avg_w.to_bits()), (1, 0x4220_0000));
+        // All eight corners behind the camera -> the two-group clip gate
+        // rejects the box: code -1, avg_w 0 (43C150 not called).
+        let l = r593_sub_50ef80([2.0, 1.5, 1.0], &b, [2.0, 3.0, -50.0], false, 1.0);
+        assert_eq!((l.code, l.avg_w.to_bits()), (-1, 0));
+        // Partial x clip at center [267,3,200]: codes [0,2,2,2,0,2,2,2],
+        // code still 2; first vert x bits 0x456F381C.
+        let o = r593_sub_50ef80([2.0, 1.5, 1.0], &b, [267.0, 3.0, 200.0], false, 1.0);
+        assert_eq!(o.code, 2);
+        let codes: [u8; 8] = core::array::from_fn(|q| o.verts[q].clip);
+        assert_eq!(codes, [0, 2, 2, 2, 0, 2, 2, 2]);
+        assert_eq!(o.verts[0].x.to_bits(), 0x456F_381C);
+        // Zero-W safe replacement: center [2,3,2], half [2,1.5,2] -> four
+        // corners have w=0 -> 0x37800080, rhw 0x477FFF00, clip 16; the
+        // other four have w=4.  Front/back ANDs are zero, avg bits
+        // 0x40000020, code 1; clips [8,8,16,16,0,0,16,16].
+        let t = r593_sub_50ef80([2.0, 1.5, 2.0], &b, [2.0, 3.0, 2.0], false, 1.0);
+        let tc: [u8; 8] = core::array::from_fn(|q| t.verts[q].clip);
+        assert_eq!(t.code, 1);
+        assert_eq!(t.avg_w.to_bits(), 0x4000_0020);
+        assert_eq!(tc, [8, 8, 16, 16, 0, 0, 16, 16]);
+        assert_eq!(t.verts[2].z.to_bits(), 0x3780_0080);
+        assert_eq!(t.verts[2].rhw.to_bits(), 0x477F_FF00);
+        // Composed basis and centre used by oracle M: object basis 0.5*I,
+        // view basis diag(2,1,1), translation [10,-20,100], pos [2,3,4]
+        // -> basis diag(1,0.5,0.5), centre [11,-18.5,102] (y = 1.5-20).
+        let obj = [0.5f32, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.5];
+        let view = [2.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+        let basis = r593_sub_54b9e0_matrix_mul(&obj, &view);
+        assert_eq!(basis, [1.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.5]);
+        let center = r593_sub_50ef80_center([2.0, 3.0, 4.0], &obj, [10.0, -20.0, 100.0]);
+        assert_eq!(center, [11.0, -18.5, 102.0]);
+        let m = r593_sub_50ef80([2.0, 1.5, 1.0], &basis, center, false, 1.0);
+        assert_eq!((m.code, m.avg_w.to_bits()), (2, 0x42CC_0000));
+        assert_eq!(
+            (
+                m.verts[0].x.to_bits(),
+                m.verts[0].y.to_bits(),
+                m.verts[0].z.to_bits()
+            ),
+            (0x44FF_E13A, 0x449E_D188, 0x42CD_0000)
+        );
     }
 
     #[test]

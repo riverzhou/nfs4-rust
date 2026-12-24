@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-25 Round 652 末最新计数**：`verified=5617`,`partial=1`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 652：**4651A0** 经 full-body dump-code oracle 重证（76 场景 ×7=532 runs；修复 2 处模型错误：453090==1 → 5B26DE=0；v9=0 终结符落 index 1）→ verified；**464C40 仍 partial**（唯一）。`cargo test --workspace` **10613 passed / 0 failed**；`nfs4-align --lib` 10143 passed。
+>
 > **2026-12-25 Round 651 末最新计数**：`verified=5616`,`partial=2`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 651：+2 verified（4D8050 全函数 oracle FPCW=0x027F、51C6D0 post-dispatch 329/329 指令 oracle）；**降级 1 行 sub_4651A0**（原 dump 值证据 == nfs4.exe .data 静态初值，不构成证据）。剩 partial：464C40、4651A0。`cargo test --workspace` **10611 passed / 0 failed**；`nfs4-align --lib` 10141 passed。
 >
 > **2026-12-25 Round 650 末最新计数**：`verified=5615`,`partial=3`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 650：partial 解锁第十三波（5 子代 ×1–2 行；子代不编译）→ **+6 verified**（a0 2、a1 1、a2 0、a3 2、a4 1）。剩 3 partial：4D8050 / 464C40 / 51C6D0。模型纠错：450190 恒返回 1、476460 mode5 需 0-based、4D8050 clip 用 signed-bit 比较、588188 状态表 29 项、588438 bias 舍入。`cargo test --workspace` **10605 passed / 0 failed**；`nfs4-align --lib` 10135 passed。

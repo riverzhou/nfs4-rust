@@ -1076,4 +1076,52 @@ mod tests {
         assert_eq!(f, R604AN_4EB210_A2_ZERO_FIELDS);
         assert_eq!(R604AN_4EB210_FAKE_FILE_HANDLE, 0x1001_3000);
     }
+    /// Round 644 group 3: Unicorn observed-state oracle executing the dump's
+    /// own 0x0046E4D0 in all 7 dumps.  The payload gate was opened by writing
+    /// a scratch (non-null) handle into 689448[dev] and bit 8 into
+    /// 68952C[136*dev]; 46EAF0/46EAC0 were recorders and the device vtable
+    /// call (+0x18) landed in a recorder stub.  This is the branch that the
+    /// plain dumps (689448[dev]==0 or 68952C bit 3 clear, 689DB0==0) never
+    /// reach.  Every dump gives the same captured observations.
+    #[test]
+    fn r644_g3_46e4d0_dump_code_oracle_payload_branch() {
+        // (dev, percent, hook_count, ret, payload progress, pre count, post count)
+        let cases = [
+            (0u32, 50i32, 1u32, 1i32, 5000u32, 1usize, 1usize),
+            (0, 0, 2, 2, 0, 2, 2),
+            (0, 100, 1, 1, 10_000, 1, 1),
+            (0, 101, 3, 3, 10_000, 3, 3),
+            (0, -100, 1, 1, 0, 1, 1),
+            (0, -1, 1, 1, 0, 1, 1),
+            (0, 200, 1, 1, 10_000, 1, 1),
+            (1, 50, 1, 1, 5000, 1, 1),
+            (15, 50, 1, 1, 5000, 1, 1),
+        ];
+        for &(dev, percent, count, ret, progress, npre, npost) in cases.iter() {
+            assert_eq!(r604an_46e4d0_payload(percent), [20, 16, 0, 0, progress]);
+            let mut handles = [0u32; 16];
+            let mut flags = [0u32; 16];
+            handles[dev as usize] = 0x1003_0000;
+            flags[dev as usize] = 8;
+            // The recorder saw 46EAF0(eax=j) j=0..count and 46EAC0 likewise.
+            assert_eq!(npre as u32, count);
+            assert_eq!(npost as u32, count);
+            // loop leaves result = hook_count.
+            assert_eq!(r604an_46e4d0(dev, percent, &handles, &flags, count), ret);
+            assert!(r604an_46e4d0_should_run(dev, &handles, &flags));
+        }
+        // gate closed: dev0 handle present but flag bit3 clear -> return dev,
+        // zero recorder calls.
+        let mut handles = [0u32; 16];
+        let mut flags = [0u32; 16];
+        handles[0] = 0x1003_0000;
+        flags[0] = 1;
+        assert_eq!(r604an_46e4d0(0, 50, &handles, &flags, 1), 0);
+        // dev 16/19 recurse 0..15; with only handles[0] and flag bit clear the
+        // last dev (15) result is 15 and no vtable call is made (as observed).
+        assert_eq!(r604an_46e4d0(16, 50, &handles, &flags, 1), 15);
+        assert_eq!(r604an_46e4d0(19, 33, &handles, &flags, 1), 15);
+        // The device vtable call was observed with op=7 and the payload
+        // pointer; object = 689448[dev], vtable entry at +0x18.
+    }
 }

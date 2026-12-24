@@ -1006,15 +1006,33 @@ impl Spline {
     }
 }
 
-/// Debug-only state for `NFS4_ROAD_VISIBLE_WINDOW`: keep the original VRoad
-/// samples and the procedural-road batch location so the full-loop ZR01
-/// ribbon can be replaced with retail's 360 m visible window at render time
-/// (after the captured camera pose has been applied).
+/// Default-on (HILLS) state for `NFS4_ROAD_VISIBLE_WINDOW`: keep the original
+/// VRoad samples and the procedural-road batch location so the full-loop ZR01
+/// ribbon can be replaced with the journal-verified 80-quad / 360 m visible
+/// window at render time (after the captured camera pose has been applied).
+///
+/// `NFS4_ROAD_VISIBLE_WINDOW=0/false` restores the full-loop strip; `=1/true`
+/// keeps the old debug opt-in for any track.
 struct RoadVisibleWindowDebug {
     vroad: Vec<nfs4_assets::frd::VRoad>,
     batch_no: usize,
     vertex_base: u32,
     last_window: Option<(usize, usize)>,
+}
+
+/// Decide whether the procedural-road visible window is active.
+///
+/// Unset defaults to on only for the verified HILLS VRoad array (the sole
+/// journal/capture evidence for the 360 m rule and the measured row table).
+/// Other tracks keep the full loop unless explicitly opted in with
+/// `NFS4_ROAD_VISIBLE_WINDOW=1/true`; any other explicit value (notably
+/// `0`/`false`) restores the full-loop strip everywhere for rollback.
+fn road_visible_window_enabled(value: Option<&str>, hills_verified: bool) -> bool {
+    match value {
+        None => hills_verified,
+        Some(v) if v == "1" || v.eq_ignore_ascii_case("true") => true,
+        Some(_) => false,
+    }
 }
 
 pub struct Engine {
@@ -3284,15 +3302,17 @@ impl Engine {
         self.camera.look(input.yaw, input.pitch);
     }
 
-    /// Debug-only `NFS4_ROAD_VISIBLE_WINDOW=1`: rebuild the ZR01 procedural
-    /// ribbon as retail's documented 360 m visible window at render time.
+    /// Default-on for the verified HILLS track (opt-in on other tracks,
+    /// rollback with `NFS4_ROAD_VISIBLE_WINDOW=0`): rebuild the ZR01
+    /// procedural ribbon as the journal-verified 80-quad / 360 m visible
+    /// window at render time.
     /// `retail_road::build` emits the whole 1086-quad loop at load time because
     /// the captured camera pose is applied afterwards.  Here the final camera
     /// position selects the nearest VRoad node; `visible_window` walks forward
     /// from it and `build_window` emits the window's indices.  The original
     /// full-loop vertices (already FRD-shaded) are retained and remapped by
     /// quad, so this only changes which existing vertices the ZR01 batch
-    /// indexes.  With no debug env this method is a no-op.
+    /// indexes.  When the window is not active this method is a no-op.
     fn debug_apply_road_visible_window(&mut self) {
         let Some(dbg) = self.road_visible_window_debug.as_mut() else {
             return;
@@ -6888,10 +6908,17 @@ impl Engine {
             }
         }
         self.scene = mesh;
-        let road_window_debug = std::env::var("NFS4_ROAD_VISIBLE_WINDOW")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false);
-        if road_window_debug {
+        // Round653: the window is default-on for the HILLS VRoad array, the
+        // only scope with journal + per-source numeric evidence (80 quads,
+        // 360 m, lossless -361 tris in the stage-4 gate). Other tracks keep
+        // the old full-loop default; `=1/true` still opts in, `=0/false`
+        // restores the full loop everywhere.
+        let road_window_value = std::env::var("NFS4_ROAD_VISIBLE_WINDOW").ok();
+        let road_window_enabled = road_visible_window_enabled(
+            road_window_value.as_deref(),
+            crate::retail_road::is_hills_pairfinal_vroad(&assets.vroad),
+        );
+        if road_window_enabled {
             if let Some((batch_no, vertex_base, full_tris)) = self
                 .scene
                 .batches
@@ -6902,7 +6929,7 @@ impl Engine {
                 .and_then(|(i, b)| b.indices.first().map(|&base| (i, base, b.indices.len() / 3)))
             {
                 log::info!(
-                    "road visible window debug enabled: ZR01 batch{bi} base={base} full_tris={tris} vr",
+                    "road visible window enabled: ZR01 batch{bi} base={base} full_tris={tris} vr",
                     bi = batch_no,
                     base = vertex_base,
                     tris = full_tris
@@ -6914,7 +6941,7 @@ impl Engine {
                     last_window: None,
                 });
             } else {
-                log::warn!("road visible window debug enabled but no tr:151 batch found");
+                log::warn!("road visible window enabled but no tr:151 batch found");
             }
         }
         // Round546: guarded horizon front-face filter is default-on.  Explicit
@@ -13424,6 +13451,23 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn road_visible_window_default_is_hills_scoped_with_rollback() {
+        // Round653: unset defaults to the verified HILLS scope only.
+        assert!(road_visible_window_enabled(None, true));
+        assert!(!road_visible_window_enabled(None, false));
+        // Explicit opt-in keeps the old debug behaviour on any track.
+        assert!(road_visible_window_enabled(Some("1"), false));
+        assert!(road_visible_window_enabled(Some("true"), false));
+        assert!(road_visible_window_enabled(Some("TRUE"), false));
+        // Any other explicit value, notably 0/false, rolls back to full-loop.
+        assert!(!road_visible_window_enabled(Some("0"), true));
+        assert!(!road_visible_window_enabled(Some("false"), true));
+        assert!(!road_visible_window_enabled(Some("FALSE"), true));
+        assert!(!road_visible_window_enabled(Some(""), true));
+        assert!(!road_visible_window_enabled(Some("yes"), true));
+    }
 
     #[test]
     fn car_boxes_overlap_only_when_close() {

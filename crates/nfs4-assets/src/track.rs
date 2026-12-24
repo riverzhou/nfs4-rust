@@ -304,6 +304,22 @@ pub struct TrackAssets {
     pub chunk_counts: [(u8, usize); 11],
     /// FSH texture names, indexed like `Polygon::texture_index`.
     pub texture_names: Vec<String>,
+    /// Round 654: per-block static sector-rule inputs (centre, 4 ptBounding
+    /// corners at block header +132, parsed nbdData table).  The engine keeps
+    /// these for the runtime `sub_435280`/`437770` rule; they are the same
+    /// `Track.blocks` the FRD parser produced.
+    pub block_sector: Vec<BlockSectorInfo>,
+}
+
+/// Minimal block header data needed by the static-sector visibility rule.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BlockSectorInfo {
+    /// Block header +120 (`centre`, only x/z are read by `437770`).
+    pub centre: [f32; 3],
+    /// Block header +132: four bbox corners (`ptBounding`).
+    pub pt_bounding: [[f32; 3]; 4],
+    /// Valid `nbdData` entries in table order.
+    pub neighbours: Vec<frd::BlockNeighbour>,
 }
 
 /// Load track `name` (e.g. `UK`) from `DATA/TRACKS/<name>/`.
@@ -746,14 +762,12 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             let cell = |v: f32| (v / 250.0).floor() as i32;
             // Keep object-billboard provenance exact: different source blocks
             // must never merge into one batch (same block/texture may merge).
-            let key = if std::env::var("NFS4_FRD_SECTOR_VISIBLE_SET").is_ok() {
-                if let Some(block) = b.object_block_idx {
-                    (b.texture, i32::MAX - block as i32, cell(b.center[0]), cell(b.center[2]))
-                } else {
-                    (b.texture, cell(b.center[0]), cell(b.center[1]), cell(b.center[2]))
-                }
+            // Round 654: always keep this provenance (previously only with
+            // NFS4_FRD_SECTOR_VISIBLE_SET) so the default sector rule can hide
+            // a denied block's billboards without touching static-quad batches.
+            let key = if let Some(block) = b.object_block_idx {
+                (b.texture, i32::MAX - block as i32, cell(b.center[0]), cell(b.center[2]))
             } else {
-                // Default path keeps the historical grouping exactly.
                 (b.texture, cell(b.center[0]), cell(b.center[1]), cell(b.center[2]))
             };
             merged
@@ -786,6 +800,15 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
     Ok(TrackAssets {
         fsh,
         mesh,
+        block_sector: track
+            .blocks
+            .iter()
+            .map(|b| BlockSectorInfo {
+                centre: b.centre,
+                pt_bounding: b.pt_bounding,
+                neighbours: b.neighbours.clone(),
+            })
+            .collect(),
         vroad: track.vroad,
         blocks: track.blocks.len(),
         objects,

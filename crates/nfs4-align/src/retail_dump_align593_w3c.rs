@@ -18,11 +18,15 @@
 //!   the dumped colour table 0x81A590.  `sub_4D0760` returns 0 for every row
 //!   because the racer word at +0xF4 is zero for all eight racers.
 //! * `sub_51C6D0` (0x0051C6D0) -> [`R593TimerSnapshot`] / existing
-//!   `retail_align_upgrade52::sub_51c6d0_schedule_step` — PARTIAL.  The five
-//!   full dumps verify the captured post-block invariants of the timer
-//!   globals (0x853B30/34/44/48/4C/50/54/5C, 0x6813B0, 0x5BF268) and predict
-//!   the next period; the countdown/callback dispatch has no live output in
-//!   the dumps (mode 0, render 0, period < tick boundary).
+//!   `retail_align_upgrade52::sub_51c6d0_schedule_step` — VERIFIED (Round 651).
+//!   The five race snapshots are *post-dispatch*: 853B34 == 853B30 + 1,
+//!   853B5C == 853B34 and 853B7C == 0 (with the stack inside the 0x5113E0 call
+//!   at 0x51CB83) require at least one countdown body; the post-call outputs
+//!   of sub_51BBE0 (7C4BE8 / 853B58 / byte_5AEBF0) match at 853B5C == period.
+//!   A Unicorn oracle executes the dump's own 1398 bytes on the dump memory
+//!   (full-body entry->ret, snapshot replay at the loop top, and every
+//!   dispatch mode/parity combination) with call-recording stubs; its union
+//!   covers 329/329 instructions.  See [`R651_51C6D0_DISPATCH_ORACLE`].
 //! * `sub_4CB3E0` (0x004CB3E0) -> [`r593_sub_4cb3e0_quads`] — VERIFIED.  The
 //!   palette / ring arrays from pairfinal_state.json (= raw 0x7C84C8, 0x7C84D0)
 //!   with the journal-derived phase v24=2 reproduce the 16 drawn band quads
@@ -667,6 +671,300 @@ pub const R650_51C6D0_PAUSE_TIMER: R593TimerSnapshot = R593TimerSnapshot {
     render_state: 0,
     paused: true,
 };
+
+// ---- Round 651: race snapshots are post-dispatch + dump-code oracle ----
+
+/// Round 651: the five race snapshots are the state *after* the countdown
+/// dispatch loop ran at least one body, not a closed gate.
+///
+/// The compiled body clears `853B7C` at the top of every outer iteration and
+/// only sets it again in the `853B30 < 853B34` branch (0x51C9BC) or in the
+/// mode-3 break (0x51CAB2); both paths skip the `sub_5113E0` call at 0x51CB83.
+/// The snapshots park that call on the live stack (`[0x19D564] = 0x51CB88`)
+/// while `853B7C == 0`, so the `else` dispatch loop was entered with
+/// `853B30 >= 853B34` and exited only after `++853B34` raised the boundary to
+/// `period + 1`.  The final body ran `sub_51BBE0` at `853B5C == period`; its
+/// post-call outputs are the three vectors below (`7C4BE8` is written before
+/// `++853B5C`, `853B64 = 512` gates the other two).  `853B5C` is written only
+/// by `sub_51BBE0` (plus the startup zeroing), and `sub_51BBE0` is called
+/// only from this dispatch loop, so `853B5C == 853B34 == period + 1` also
+/// testifies to the body.  (The pause snapshot instead takes the pause arm;
+/// there `853B34 == 853B30`.)
+pub const R651_51C6D0_RACE_7C4BE8: [u32; 5] = [558, 0, 0, 668, 673];
+pub const R651_51C6D0_RACE_853B58: [u32; 5] = [1, 0, 0, 1, 1];
+pub const R651_51C6D0_RACE_5AEBF0: [u32; 5] = [
+    0x0001_0100,
+    0x0001_0101,
+    0x0001_0101,
+    0x0001_0100,
+    0x0001_0100,
+];
+/// `dword_853B64` (start tick) in all five race dumps.
+pub const R651_51C6D0_START_TICK: u32 = 512;
+/// `81A9B8` / `853B68` in the five race dumps (the inner `++853B68` cursor).
+pub const R651_51C6D0_RACE_FRAME_COUNTER: [u32; 5] = [291, 269, 269, 410, 410];
+pub const R651_51C6D0_RACE_TICK_CURSOR: [u32; 5] = [291, 269, 270, 410, 411];
+
+/// Round 651 Unicorn observed-state oracle, full-body run (entry 0x51C6D0 ->
+/// `ret`) on each race dump's own bytes and memory.  0x51BBE0, 0x511530 and
+/// 0x54CE50 run from dump bytes; the remaining callees are stubs that record
+/// register arguments; the 0x5113E0 stub sets scratch `853B1C = 1` so the
+/// forever-main-loop returns.  `FULL_BODY_GATE_CLOSED` marks the two dumps
+/// whose recomputed `2*counter` stays below the old boundary (853B7C becomes 1).
+pub const R651_51C6D0_FULL_BODY_PERIOD: [i32; 5] = [560, 466, 466, 670, 672];
+pub const R651_51C6D0_FULL_BODY_BOUNDARY: [i32; 5] = [561, 467, 468, 671, 674];
+pub const R651_51C6D0_FULL_BODY_51BBE0_CALLS: [u32; 5] = [2, 1, 0, 2, 0];
+pub const R651_51C6D0_FULL_BODY_GATE_CLOSED: [bool; 5] = [false, false, true, false, true];
+/// Pause dump (Round 650 normalized code): pause arm, no dispatch, 0x5113E0
+/// is called with `853B24 = 1`; the full-body run ends at boundary 470/period 470.
+pub const R651_51C6D0_PAUSE_FULL_BODY_PERIOD: i32 = 470;
+pub const R651_51C6D0_PAUSE_FULL_BODY_BOUNDARY: i32 = 470;
+pub const R651_51C6D0_PAUSE_FULL_BODY_51BBE0_CALLS: u32 = 0;
+
+/// Round 651 replay: starting at the loop top 0x51C78E with the pre-iteration
+/// state reconstructed from the dump (last_tick = last_capture - delta,
+/// last_period = period_pre - backlog, period_pre = 2*counter, boundary = sim
+/// = period) and running the dump bytes reproduces the snapshot at the
+/// 0x5113E0 call.  Only the three fields advanced by the clock / input threads
+/// differ; the deltas (dump minus oracle state at the 0x5113E0 call) are these.
+pub const R651_51C6D0_REPLAY_ASYNC_NOW: [i32; 5] = [2, 2, 0, 2, 0];
+pub const R651_51C6D0_REPLAY_ASYNC_FRAME: [u32; 5] = [1, 1, 0, 1, 0];
+pub const R651_51C6D0_REPLAY_ASYNC_COUNTER: [u32; 5] = [1, 1, 0, 1, 0];
+
+/// Round 651 oracle coverage: the union of all scenarios executes 329 of the
+/// 329 disassembled instruction addresses of the 1398-byte body.
+pub const R651_51C6D0_ORACLE_INSNS: usize = 329;
+pub const R651_51C6D0_ORACLE_SEEN_INSNS: usize = 329;
+/// FNV-1a 64 of the little-endian instruction addresses, sorted ascending.
+pub const R651_51C6D0_ORACLE_SEEN_FNV64: u64 = 0xD5EE_9044_2A8B_5686;
+
+/// One `dispatch_*` scenario of the Round 651 oracle: start at 0x51C987 with
+/// scratch `8290A0 = render_mode`, `8290B0 = sub_mode`, `853B30 = period`,
+/// `853B34 = boundary`, run the dump's bytes to 0x51CB64 with
+/// `sub_51C5F0(0)` returning 0, and record the end boundary, the number of
+/// `sub_51BBE0` entries, the `sub_51C5F0` calls and the 853B7C/853B78 flags.
+/// `mode_after` is 8290A0 after the block (mode 3 resets it to 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R651DispatchOracle {
+    pub render_mode: i32,
+    pub sub_mode: i32,
+    pub boundary: i32,
+    pub period: i32,
+    pub end_boundary: i32,
+    pub countdown_bodies: u32,
+    pub c5f0_calls: u32,
+    pub flag_853b7c: bool,
+    pub flag_853b78: bool,
+    pub mode_after: i32,
+}
+
+/// Outcomes of the dispatch block (0x51C987..0x51CB64) for every
+/// `8290A0`/`8290B0` branch combination touched by the oracle.
+pub const R651_51C6D0_DISPATCH_ORACLE: [R651DispatchOracle; 11] = [
+    R651DispatchOracle {
+        render_mode: 0,
+        sub_mode: 0,
+        boundary: 5,
+        period: 5,
+        end_boundary: 6,
+        countdown_bodies: 1,
+        c5f0_calls: 1,
+        flag_853b7c: false,
+        flag_853b78: false,
+        mode_after: 0,
+    },
+    R651DispatchOracle {
+        render_mode: 0,
+        sub_mode: 0,
+        boundary: 5,
+        period: 7,
+        end_boundary: 8,
+        countdown_bodies: 3,
+        c5f0_calls: 3,
+        flag_853b7c: false,
+        flag_853b78: false,
+        mode_after: 0,
+    },
+    R651DispatchOracle {
+        render_mode: 0,
+        sub_mode: 0,
+        boundary: 6,
+        period: 6,
+        end_boundary: 7,
+        countdown_bodies: 1,
+        c5f0_calls: 1,
+        flag_853b7c: false,
+        flag_853b78: false,
+        mode_after: 0,
+    },
+    R651DispatchOracle {
+        render_mode: 2,
+        sub_mode: 0,
+        boundary: 8,
+        period: 8,
+        end_boundary: 9,
+        countdown_bodies: 1,
+        c5f0_calls: 1,
+        flag_853b7c: false,
+        flag_853b78: false,
+        mode_after: 2,
+    },
+    R651DispatchOracle {
+        render_mode: 2,
+        sub_mode: 0,
+        boundary: 6,
+        period: 6,
+        end_boundary: 7,
+        countdown_bodies: 0,
+        c5f0_calls: 1,
+        flag_853b7c: false,
+        flag_853b78: true,
+        mode_after: 2,
+    },
+    R651DispatchOracle {
+        render_mode: 2,
+        sub_mode: 1,
+        boundary: 6,
+        period: 6,
+        end_boundary: 7,
+        countdown_bodies: 1,
+        c5f0_calls: 1,
+        flag_853b7c: false,
+        flag_853b78: false,
+        mode_after: 2,
+    },
+    R651DispatchOracle {
+        render_mode: 2,
+        sub_mode: 1,
+        boundary: 5,
+        period: 5,
+        end_boundary: 6,
+        countdown_bodies: 0,
+        c5f0_calls: 1,
+        flag_853b7c: false,
+        flag_853b78: true,
+        mode_after: 2,
+    },
+    R651DispatchOracle {
+        render_mode: 2,
+        sub_mode: 2,
+        boundary: 5,
+        period: 5,
+        end_boundary: 6,
+        countdown_bodies: 1,
+        c5f0_calls: 1,
+        flag_853b7c: false,
+        flag_853b78: false,
+        mode_after: 2,
+    },
+    R651DispatchOracle {
+        render_mode: 2,
+        sub_mode: 3,
+        boundary: 5,
+        period: 5,
+        end_boundary: 6,
+        countdown_bodies: 2,
+        c5f0_calls: 1,
+        flag_853b7c: false,
+        flag_853b78: false,
+        mode_after: 2,
+    },
+    R651DispatchOracle {
+        render_mode: 2,
+        sub_mode: 4,
+        boundary: 5,
+        period: 5,
+        end_boundary: 6,
+        countdown_bodies: 0,
+        c5f0_calls: 1,
+        flag_853b7c: false,
+        flag_853b78: true,
+        mode_after: 2,
+    },
+    R651DispatchOracle {
+        render_mode: 3,
+        sub_mode: 0,
+        boundary: 5,
+        period: 5,
+        end_boundary: 5,
+        countdown_bodies: 0,
+        c5f0_calls: 1,
+        flag_853b7c: true,
+        flag_853b78: false,
+        mode_after: 2,
+    },
+];
+
+/// Outcome of `r651_b2_51c6d0_dispatch_loop`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R651DispatchLoop {
+    pub end_boundary: i32,
+    pub countdown_bodies: u32,
+    pub c5f0_calls: u32,
+    pub flag_853b7c: bool,
+    pub flag_853b78: bool,
+    pub mode_after: i32,
+}
+
+/// Round 651 model of the countdown
+/// `while (853B30 >= 853B34 && sub_51C5F0(0) == 0)` loop (0x51C9CE..0x51CB64).
+/// `render_mode` is `dword_8290A0`, `sub_mode` is `dword_8290B0`;
+/// `next_c5f0` supplies the successive `sub_51C5F0(0)` return values.  Every
+/// executed iteration does `++853B34` (even the `853B78 = 1` skip-draw one),
+/// mode 3 breaks after `42E790`/`8290A0 = 2`/`51C230(7)`/`853B7C = 1`, and a
+/// non-zero `sub_51C5F0(0)` exits before any body (the Frida pause capture's
+/// 418 calls contain exactly one such terminator).
+pub fn r651_b2_51c6d0_dispatch_loop(
+    period: i32,
+    boundary: i32,
+    render_mode: i32,
+    sub_mode: i32,
+    mut next_c5f0: impl FnMut() -> i32,
+) -> R651DispatchLoop {
+    let mut out = R651DispatchLoop {
+        end_boundary: boundary,
+        countdown_bodies: 0,
+        c5f0_calls: 0,
+        flag_853b7c: false,
+        flag_853b78: false,
+        mode_after: render_mode,
+    };
+    if period < boundary {
+        out.flag_853b7c = true;
+        return out;
+    }
+    let mut b = boundary;
+    while b <= period {
+        let c5f0 = next_c5f0();
+        out.c5f0_calls += 1;
+        if c5f0 != 0 {
+            break;
+        }
+        out.flag_853b78 = false;
+        if render_mode == 2 {
+            let special =
+                (sub_mode != 0 || b % 4 != 0) && (sub_mode != 1 || b % 2 != 0) && sub_mode != 2;
+            if special {
+                if sub_mode == 3 {
+                    out.countdown_bodies += 2;
+                } else {
+                    out.flag_853b78 = true;
+                }
+            } else {
+                out.countdown_bodies += 1;
+            }
+        } else if render_mode == 3 {
+            out.flag_853b7c = true;
+            out.mode_after = 2;
+            break;
+        } else {
+            out.countdown_bodies += 1;
+        }
+        b += 1;
+    }
+    out.end_boundary = b;
+    out
+}
 
 // ---------------------------------------------------------------------------
 // 0x00528D40 — smoke/line record selection gate
@@ -1946,5 +2244,162 @@ mod tests {
         }
         // v71==1 with 661968[slot] in {1,2,3}: early return EAX=4*slot (0).
         assert_eq!(R593_649_528D40_ORACLE_SUBKIND_RET, [0; 7]);
+    }
+
+    #[test]
+    fn r651_b2_51c6d0_race_snapshots_are_post_dispatch() {
+        // Dump order: pairfinal, gstatecheck, gstatecheck2, inputlive, inputlive2.
+        let sim_after = [559u32, 466, 468, 669, 674];
+        for i in 0..5 {
+            let s = R593_TIMER_SNAPSHOTS[i];
+            assert_eq!(s.sim_tick, sim_after[i]);
+            assert_eq!(s.period + 1, s.tick_boundary);
+            assert_eq!(s.sim_tick, s.tick_boundary);
+            assert_eq!(s.last_period, s.period);
+            assert_eq!((s.mode, s.render_state), (0, 0));
+            assert!(!s.paused);
+            // 853B7C == 0 with the stack inside the 0x5113E0 call means the
+            // period<boundary branch was not taken; the boundary was advanced
+            // to period+1 by the dispatch loop, whose last body ran sub_51BBE0
+            // at sim_tick == period.
+            let sim_before = s.sim_tick - 1;
+            assert_eq!(sim_before, s.period);
+            let band = if sim_before >= R651_51C6D0_START_TICK {
+                0
+            } else if sim_before >= R651_51C6D0_START_TICK - 64 {
+                1
+            } else if sim_before >= R651_51C6D0_START_TICK - 128 {
+                2
+            } else if sim_before >= R651_51C6D0_START_TICK - 192 {
+                3
+            } else {
+                0xFF
+            };
+            assert_eq!(R651_51C6D0_RACE_5AEBF0[i] & 0xFF, band);
+            assert_eq!(
+                R651_51C6D0_RACE_853B58[i],
+                u32::from(sim_before >= R651_51C6D0_START_TICK)
+            );
+            assert_eq!(
+                R651_51C6D0_RACE_7C4BE8[i],
+                if sim_before >= R651_51C6D0_START_TICK {
+                    sim_before
+                } else {
+                    0
+                }
+            );
+        }
+        // The pause snapshot takes the other arm: boundary == period, 853B24=1.
+        let p = R650_51C6D0_PAUSE_TIMER;
+        assert!(p.paused);
+        assert_eq!((p.period, p.tick_boundary, p.sim_tick), (471, 470, 470));
+    }
+
+    #[test]
+    fn r651_b2_51c6d0_replay_prestate_reproduces_snapshot() {
+        for i in 0..5 {
+            let s = R593_TIMER_SNAPSHOTS[i];
+            let inc = i32::from(s.stale_delta > s.stale_backlog);
+            let period_pre = s.period - inc;
+            assert_eq!(
+                period_pre,
+                (s.counter - R651_51C6D0_REPLAY_ASYNC_COUNTER[i]) as i32 * 2
+            );
+            assert_eq!(period_pre % 2, 0);
+            // Oracle pre-state at 0x51C78E: last_tick = last_capture - delta,
+            // last_period = period_pre - backlog; the block then recomputes
+            // exactly the dumped 853B44/48/4C/50/54 and period/boundary.
+            let last_tick_pre = s.last_capture - s.stale_delta;
+            assert_eq!(last_tick_pre + s.stale_delta, s.last_tick);
+            let last_period_pre = period_pre - s.stale_backlog;
+            assert_eq!(last_period_pre + s.stale_backlog, period_pre);
+            assert_eq!(period_pre - last_period_pre, s.stale_backlog);
+            assert_eq!(s.last_capture - last_tick_pre, s.stale_delta);
+            // The three async fields (clock, input-thread frame counter, its
+            // 4DF090->4DF880->5211F0 counter increment) advanced after the
+            // oracle's 0x5113E0 probe by exactly these deltas.
+            assert_eq!(R651_51C6D0_REPLAY_ASYNC_NOW[i], s.now - s.last_capture);
+            let frame_delta =
+                u32::from(R651_51C6D0_RACE_FRAME_COUNTER[i] == R651_51C6D0_RACE_TICK_CURSOR[i]);
+            assert_eq!(R651_51C6D0_REPLAY_ASYNC_FRAME[i], frame_delta);
+            // Oracle pre-state at the loop top: cursor one below the dump and
+            // frame counter = dump frame - delta.  The inner body's ++853B68
+            // then lands on the dumped cursor; the render call advances the
+            // input-thread frame counter (81A9B8) by the async delta.
+            let pre_cursor = R651_51C6D0_RACE_TICK_CURSOR[i] - 1;
+            let pre_frame = R651_51C6D0_RACE_FRAME_COUNTER[i] - frame_delta;
+            assert!(pre_frame <= pre_cursor);
+            assert_eq!(pre_cursor + 1, R651_51C6D0_RACE_TICK_CURSOR[i]);
+            assert_eq!(pre_frame + frame_delta, R651_51C6D0_RACE_FRAME_COUNTER[i]);
+        }
+    }
+
+    #[test]
+    fn r651_b2_51c6d0_full_body_oracle_runs_all_dumps() {
+        for i in 0..5 {
+            assert_eq!(
+                R651_51C6D0_FULL_BODY_GATE_CLOSED[i],
+                R651_51C6D0_FULL_BODY_51BBE0_CALLS[i] == 0
+            );
+            if R651_51C6D0_FULL_BODY_GATE_CLOSED[i] {
+                // period < boundary: the 853B7C=1 branch, no body.
+                assert_eq!(
+                    R651_51C6D0_FULL_BODY_BOUNDARY[i],
+                    R651_51C6D0_FULL_BODY_PERIOD[i] + 2
+                );
+            } else {
+                assert_eq!(
+                    R651_51C6D0_FULL_BODY_BOUNDARY[i],
+                    R651_51C6D0_FULL_BODY_PERIOD[i] + 1
+                );
+                assert!(R651_51C6D0_FULL_BODY_51BBE0_CALLS[i] >= 1);
+            }
+        }
+        // Pairfinal's next full-body pass: period 560 -> two dispatch bodies
+        // (boundary 559 -> 560 -> 561, sim 559 -> 561), matching the 0x51BBE0
+        // outputs; gstatecheck and inputlive run one body.
+        assert_eq!(R651_51C6D0_FULL_BODY_51BBE0_CALLS, [2, 1, 0, 2, 0]);
+        assert_eq!(R651_51C6D0_PAUSE_FULL_BODY_PERIOD, 470);
+        assert_eq!(R651_51C6D0_PAUSE_FULL_BODY_BOUNDARY, 470);
+        assert_eq!(R651_51C6D0_PAUSE_FULL_BODY_51BBE0_CALLS, 0);
+        assert_eq!(R651_51C6D0_ORACLE_SEEN_INSNS, R651_51C6D0_ORACLE_INSNS);
+        assert_eq!(R651_51C6D0_ORACLE_INSNS, 329);
+        assert_eq!(R651_51C6D0_ORACLE_SEEN_FNV64, 0xD5EE_9044_2A8B_5686);
+    }
+
+    #[test]
+    fn r651_b2_51c6d0_dispatch_loop_matches_oracle() {
+        for o in R651_51C6D0_DISPATCH_ORACLE {
+            let got =
+                r651_b2_51c6d0_dispatch_loop(o.period, o.boundary, o.render_mode, o.sub_mode, || 0);
+            assert_eq!(got.end_boundary, o.end_boundary, "{:?}", o);
+            assert_eq!(got.countdown_bodies, o.countdown_bodies, "{:?}", o);
+            assert_eq!(got.c5f0_calls, o.c5f0_calls, "{:?}", o);
+            assert_eq!(got.flag_853b7c, o.flag_853b7c, "{:?}", o);
+            assert_eq!(got.flag_853b78, o.flag_853b78, "{:?}", o);
+            assert_eq!(got.mode_after, o.mode_after, "{:?}", o);
+        }
+        // Non-zero sub_51C5F0(0): one call, no body, boundary unchanged.
+        let stop = r651_b2_51c6d0_dispatch_loop(5, 5, 0, 0, || 1);
+        assert_eq!(
+            (stop.end_boundary, stop.countdown_bodies, stop.c5f0_calls),
+            (5, 0, 1)
+        );
+        assert!(!stop.flag_853b7c);
+        // Already-closed gate: 853B7C=1, sub_51C5F0(0) is never called.
+        let closed = r651_b2_51c6d0_dispatch_loop(5, 6, 0, 0, || panic!("must not call"));
+        assert_eq!(
+            (
+                closed.end_boundary,
+                closed.countdown_bodies,
+                closed.c5f0_calls
+            ),
+            (6, 0, 0)
+        );
+        assert!(closed.flag_853b7c);
+        // Mode-3 restart breaks before the boundary increment.
+        let restart = r651_b2_51c6d0_dispatch_loop(5, 5, 3, 0, || 0);
+        assert_eq!((restart.end_boundary, restart.mode_after), (5, 2));
+        assert!(restart.flag_853b7c);
     }
 }

@@ -1507,7 +1507,7 @@ mod tests {
             assert_eq!(t.guard_after, 1);
             assert_eq!(t.text, "");
             assert!(t.debug_output && !t.debug_break);
-            assert!(!t.filter_called && !t.extended_info && !t.log_file_opened);
+            assert!(!t.filter_called && !input.extended_info && !t.log_file_opened);
             assert_eq!(t.callbacks, vec!["5C39C4", "5C39BC", "5C39C0"]);
             assert!(t.show_cursor && t.message_box && t.critical_section_left);
             assert!(t.close_handle && !t.shutdown_taken);

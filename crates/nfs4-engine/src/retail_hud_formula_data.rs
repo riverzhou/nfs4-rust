@@ -1259,6 +1259,19 @@ fn ffn640_glyph(ch: u8) -> Option<FfnGlyph> {
 fn ffn640_text(row: usize) -> Option<Vec<[u32; 8]>> {
     let &(_, text, pen_bits, base_bits, scale_bits, color) =
         FFN640_DRAWS.iter().find(|&&(r, _, _, _, _, _)| r == row)?;
+    ffn640_text_spec(text, pen_bits, base_bits, scale_bits, color)
+}
+
+/// The FFN640 pen loop with explicit text/colour: round666's state-built
+/// opponent name rows reuse the journal1455 pen/scale/base and only replace
+/// the glyph run and ARGB.
+fn ffn640_text_spec(
+    text: &str,
+    pen_bits: u32,
+    base_bits: u32,
+    scale_bits: u32,
+    color: u32,
+) -> Option<Vec<[u32; 8]>> {
     let scale = f32::from_bits(scale_bits);
     let base_y = f32::from_bits(base_bits);
     let mut pen = f32::from_bits(pen_bits);
@@ -1319,6 +1332,44 @@ pub fn retail_drawlinemesh_half_width(widescreen: bool, hud_height: f32) -> f32 
     } else {
         1.0
     }
+/// Round666: regenerate one of the eight HUD opponent-list name rows from
+/// state.  Retail `sub_4CF010` rebuilds the list every HUD frame by sorting
+/// the racers on `rank` (+0x2A4) ascending; the name comes from the 0x70-byte
+/// driver record pointed at by racer+0x218 and the colour from
+/// `dword_81A590[grid_slot (+0x1E8)]` (built by `sub_4DC260` from the record
+/// paint colour, + the `sub_4CEF70` V>=80 floor).
+///
+/// `rank_row` is the list row in rank order (0 = leader/top).  The journal
+/// snapshot's geometry for that row (pen_x, base_y, scale -- main rows
+/// 203,205,...,217) is kept: only the glyph run and ARGB change.  Returns
+/// `None` if a character has no 640.FFN glyph (caller keeps the snapshot).
+pub fn opponent_name_row_draw(
+    rank_row: usize,
+    name: &str,
+    color: u32,
+) -> Option<FormulaDraw> {
+    if rank_row >= 8 {
+        return None;
+    }
+    let row = 203 + 2 * rank_row;
+    let &(_, _, pen_bits, base_bits, scale_bits, _) =
+        FFN640_DRAWS.iter().find(|&&(r, _, _, _, _, _)| r == row)?;
+    let vertices = ffn640_text_spec(name, pen_bits, base_bits, scale_bits, color)?;
+    let nv = vertices.len();
+    Some(FormulaDraw {
+        indices: indices(nv),
+        vertices,
+    })
+}
+
+/// Round666: `sub_4CF010`'s row order from per-racer state.  Each entry is
+/// `(name, grid_slot, rank, colour)`; ranks 1..N come out ascending, rank-0
+/// entries are appended after them (the original's second pass).
+pub fn opponent_rows_from_state(entries: &[(String, u32, u32, u32)]) -> Vec<(String, u32)> {
+    let mut ranked: Vec<&(String, u32, u32, u32)> = entries.iter().filter(|e| e.2 != 0).collect();
+    ranked.sort_by_key(|e| e.2);
+    ranked.extend(entries.iter().filter(|e| e.2 == 0));
+    ranked.into_iter().map(|e| (e.0.clone(), e.3)).collect()
 }
 
 /// Green HUD grid: journal draws6992..7009 (rows3..20), 18 raw quads.
@@ -2795,6 +2846,126 @@ mod tests {
             assert_eq!(g.vertices, &mirror_data::VERTS[fv..fv + nv], "vertices row {row}");
             assert_eq!(g.indices, &mirror_data::INDICES[fi..fi + ni], "indices row {row}");
         }
+    }
+
+    // Round666: HUD opponent list from state (sub_4CF010 order / sub_4DC260,
+    // sub_4CEF70 colours) against the tick451 v4 oracle numbers.
+    #[test]
+    fn opponent_list_colour_from_tick451_paint_hsv_matches_v4_rows() {
+        // paint_hsv = R505 tick451 raw_ad4+0xA20 for grid slots 0..7
+        // (River, Ace, Scream, Gotcha, Bully, Sleepy, Bogey, Wild 1).
+        // `want` = list row colour (sub_4CEF70 V>=80 lift), `raw` =
+        // dword_81A590 palette entry (minimap tint) for the same slot.
+        let paint = [
+            [139u8, 14, 210],
+            [50, 13, 212],
+            [35, 255, 215],
+            [139, 14, 210],
+            [0, 0, 5],
+            [171, 190, 70],
+            [1, 254, 152],
+            [35, 254, 178],
+        ];
+        let want = [
+            0xfff1fbffu32,
+            0xfffdfff2,
+            0xffffd100,
+            0xfff1fbff,
+            0xff505050,
+            0xff4241ff,
+            0xffff0701,
+            0xffffd101,
+        ];
+        let raw = [
+            0xfff1fbffu32,
+            0xfffdfff2,
+            0xffffd100,
+            0xfff1fbff,
+            0xff181818,
+            0xff4241ff,
+            0xffff0701,
+            0xffffd101,
+        ];
+        for i in 0..8 {
+            assert_eq!(
+                crate::retail_car_tint::hud_opponent_list_color(paint[i]),
+                want[i],
+                "grid slot {i}"
+            );
+            // raw dword_81A590 entry (minimap marker tint, no V>=80 lift)
+            assert_eq!(
+                crate::retail_car_tint::hud_opponent_raw_palette_color(paint[i]),
+                raw[i],
+                "raw palette slot {i}"
+            );
+        }
+    }
+
+    #[test]
+    fn opponent_name_row_from_state_matches_tick451_glyph_quads() {
+        // tick451 draw487 name rows in rank order; W/H = glyph cell 14/18.
+        let names = [
+            "Wild 1", "Bogey", "Sleepy", "Bully", "Gotcha", "Scream", "Ace", "River",
+        ];
+        let cols = [
+            0xffffd101u32,
+            0xffff0701,
+            0xff4241ff,
+            0xff505050,
+            0xfff1fbff,
+            0xffffd100,
+            0xfffdfff2,
+            0xfff1fbff,
+        ];
+        let mut quads = 0;
+        for i in 0..8 {
+            let g = opponent_name_row_draw(i, names[i], cols[i]).expect("row");
+            assert_eq!(g.indices.len(), g.vertices.len() / 4 * 6);
+            quads += g.vertices.len() / 4;
+            // every vertex carries the state colour
+            assert_eq!(g.vertices[0][4], cols[i]);
+        }
+        assert_eq!(quads, 41, "tick451 name glyph quads");
+        // row0 'W' first vertex: x0/y0 + cell (209,57)/256, colour ffffd101
+        // (RHW 0x3f7fff58 = the FFN640 text RHW; colour differs from the
+        // journal pairfinal row which is ffffd100).
+        let g = opponent_name_row_draw(0, "Wild 1", 0xffffd101).unwrap();
+        assert_eq!(
+            g.vertices[0],
+            [
+                0x417c0000, 0x44cec800, 0, 0x3f7fff58, 0xffff_d101, 0, 0x3f510000, 0x3e640000
+            ]
+        );
+        assert_eq!(g.vertices[1], [0x42870000, 0x44cec800, 0, 0x3f7fff58, 0xffff_d101, 0, 0x3f680000, 0x3e640000]);
+        // the journal snapshot row (pairfinal roster) starts at the same pen
+        // for "Wild 1" but has the pairfinal colour ffffd100.
+        let snap = ffn640_text(203).unwrap();
+        assert_eq!(snap[0][4], 0xffff_d100);
+    }
+
+    #[test]
+    fn opponent_rows_from_state_sort_rank_ascending_and_unranked_last() {
+        // tick451 R505 raw_ad4: racer i rank=8-i, grid_slot=i.  The visible
+        // order is rank 1..8 -> racer 7..0 -> Wild 1 .. River.
+        let names = [
+            "River", "Ace", "Scream", "Gotcha", "Bully", "Sleepy", "Bogey", "Wild 1",
+        ];
+        let mut entries: Vec<(String, u32, u32, u32)> = (0..8)
+            .map(|i| (names[i].to_string(), i as u32, (8 - i) as u32, 0))
+            .collect();
+        entries.reverse(); // also prove the input order does not matter
+        let rows: Vec<String> = opponent_rows_from_state(&entries)
+            .into_iter()
+            .map(|r| r.0)
+            .collect();
+        assert_eq!(
+            rows,
+            ["Wild 1", "Bogey", "Sleepy", "Bully", "Gotcha", "Scream", "Ace", "River"]
+        );
+        // rank 0 entries are appended after rank 1..N (sub_4CF010 second pass)
+        entries[0].2 = 0;
+        let rows = opponent_rows_from_state(&entries);
+        assert_eq!(rows[7].0, entries[0].0);
     }
 
 }

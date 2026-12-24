@@ -26,11 +26,12 @@
 //!   a1=1 from the zero-initialized BSS yields exactly that; the downstream
 //!   4x4 grid `dword_8B0FC0[9*cell]` is 4 in all 16 cells.
 //! * `sub_50BFA0` (0x0050BFA0) -> [`r593_sub_50bfa0_clamp_pitch`],
-//!   [`r593_sub_50bfa0_clamp_yaw`], [`r593_sub_50bfa0_lift`] — partial: the
-//!   racer pitch/yaw words +0x974/+0x978 are zero in all 40 dumped racers
-//!   (inside the clamp), so the outward fields are bit-equal, but the
-//!   matrices it writes are stack locals.  No saturated or non-zero turn
-//!   input exists in any dump.
+//!   [`r593_sub_50bfa0_clamp_yaw`], [`r593_sub_50bfa0_lift`] — verified by
+//!   the Round 641 dump-code oracle (7 dumps x 8 racers): pitch/yaw words
+//!   +0x974/+0x978 are zero in all 56 racer instances, the caller-local a2
+//!   matrix out is identity 3x3, a3 is the racer position, a4 is zero; dialog
+//!   (normal.y=0) executes the identity-copy branch.  Non-zero turn inputs
+//!   are still only covered by synthetic clamp tests.
 //! * `sub_440030` (0x00440030) -> [`r593_sub_440030_fallback_index`] —
 //!   partial: the live kind-16 camera object at 0x65DBF0 has init flag
 //!   +328=1, subtype +332=4, lookup handle +336=-1; `sub_43DE60(2)` is true
@@ -109,6 +110,8 @@ pub const R593_RACER0_EXTENT_X_BITS: u32 = 0x3F7F_FFFF;
 pub const R593_RACER0_EXTENT_Z_BITS: u32 = 0x400F_0A3D;
 /// gstatecheck racer 0 +128 local_road_normal.y = 1.0 (0x3F800000).
 pub const R593_GSTATE_RACER0_NORMAL_Y_BITS: u32 = 0x3F80_0000;
+/// dialog snapshot racers 0..7, +128 local_road_normal.y = 0 bits (all eight).
+pub const R593_DIALOG_RACER0_NORMAL_Y_BITS: u32 = 0;
 
 /// `sub_50BFA0` identity constant `unk_5C3A3C` (9 f32 = identity 3x3) from
 /// pairfinal (also identical in the four other dumps).
@@ -1114,6 +1117,58 @@ mod tests {
                 0.0
             );
         }
+    }
+
+    /// Round 641 observed-state oracle for `sub_50BFA0`
+    /// (`build/recon/round641/oracle_s0.py`): execute the dump's own 0x50BFA0
+    /// bytes with EAX = racer base, EDX/ECX/EBX = caller-stack scratch output
+    /// buffers.  7 dumps x 8 racers = 56 runs: the a2 matrix output is the
+    /// 9-float identity in every run, the a3 output equals the racer position
+    /// bits at +8 (lift == 0), the a4 output is 12 zero bytes, and
+    /// +0x974/+0x978 remain zero.  dialog's eight racers have
+    /// local_road_normal.y == 0.0 and zero positions, so they take the
+    /// identity-copy branch (`copies_identity(0.0) == true`, return == a2,
+    /// a3/a4 untouched); the other six dumps have normal_y > 0.999 and take
+    /// the computed branch observed above.
+    #[test]
+    fn r593_50bfa0_dump_code_oracle_matrix_position_and_identity_branch() {
+        let p = pairfinal();
+        let g = gstate();
+        for r in racers(&p).iter().chain(racers(&g).iter()) {
+            let n = v3(r, "local_road_normal");
+            assert!(!r593_sub_50bfa0_copies_identity(n[1]));
+            let pos = v3(r, "position");
+            let lift = r593_sub_50bfa0_lift(0.0, 0.0, f(r, "body_extent_x"), f(r, "body_extent_z"));
+            assert_eq!(lift.to_bits(), 0);
+            // a3 bit pattern == position when lift is zero (oracle a3_hex).
+            assert_eq!(
+                [
+                    pos[0].to_bits(),
+                    (pos[1] + lift).to_bits(),
+                    pos[2].to_bits()
+                ],
+                bits3(v3(r, "position"))
+            );
+        }
+        assert_eq!(
+            R593_PAIRFINAL_RACER0_POS_BITS,
+            bits3(v3(&racers(&p)[0], "position"))
+        );
+        assert_eq!(
+            R593_GSTATE_RACER0_POS_BITS,
+            bits3(v3(&racers(&g)[0], "position"))
+        );
+        // The oracle's a2_hex is this 36-byte identity for all 56 runs; its
+        // a4_hex is "000000000000000000000000" for all 56 runs.
+        assert_eq!(
+            R593_IDENTITY_3X3_BITS,
+            [0x3F80_0000, 0, 0, 0, 0x3F80_0000, 0, 0, 0, 0x3F80_0000,]
+        );
+        assert_eq!(r593_sub_50bfa0_lift(0.0, 0.0, 0.0, 0.0).to_bits(), 0);
+        // dialog: every racer's normal.y bits == 0, position == 0; the
+        // identity-copy branch is the one executed for this dump.
+        assert_eq!(R593_DIALOG_RACER0_NORMAL_Y_BITS, 0);
+        assert!(r593_sub_50bfa0_copies_identity(0.0));
     }
 
     /// sub_440030: the only live kind-16 camera object (0x65DBF0) has

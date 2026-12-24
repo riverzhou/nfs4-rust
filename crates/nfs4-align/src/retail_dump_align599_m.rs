@@ -14,7 +14,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | `sub_519890` | verified | pairfinal rect groups at 0x853A10/30/50/70/AB0/AD0 (v11=3840,v12=2160) and dialog groups (v11=640,v12=480, compact 0x853A10) both reproduced by `r599m_519890_layout` |
-//! | `sub_480550` | partial | inputs only (726C20=1,726CF0=5,729284=1/0,8287C0&1=0); raw stack output is overwritten by later quad animation, so the formula is covered only by decompilation + unit tests over dumped counts |
+//! | `sub_480550` | verified | 726C20=1,726CF0=5,729284=1/0,8287C0&1=0; Round 641 Unicorn oracle on the dump's own 0x480550/0x49F4B0/0x49F240 code+state reads the four a4 floats: 6/7 dumps [188,213,293,428] (count=1, ebx=1) and [150,232,330,409] (count=5, ebx=0), pause [188,239,293,401]/[150,251,330,390]; max glyph 133/95 (5 dumps) and 80/57 (pause) |
 //! | `sub_574EE0` | partial | 20-entry modem response table (names/tags/values) read from 0x5AACB8..0x5AAEAC; 5C78A0=0,5C397C=0x80,5C79A0=20,5C799C=0,5C79A4=0,5C39FC=0 in all seven dumps (function not exercised in captures) |
 //! | `sub_4EF920` | partial | five TGA headers at 0x8EDDBA0,0x8F1DBB4,0x8F5DBE0,0x8F9DC0C,0x8FDDC38: 256x256,32bpp; desc 0x28 / 0x08; header fields reproduced |
 //! | `sub_4395F0` | partial | dword_64F1A4=0x5C3702C, dword_65A9D0=1087; record 0/1065/1086 passed through the branch-A field mapping; branch B cross formula exercised on record 1065 |
@@ -833,6 +833,45 @@ mod tests {
         assert!(r599m_480550_calls_484b70(9));
         assert_eq!(R599M_480550_DUMP_726C20, 1);
         assert_eq!(R599M_480550_DUMP_726CF0, 5);
+    }
+
+    /// Round 641 observed-state oracle (`build/recon/round641/oracle_s0.py`):
+    /// execute the dump's own 0x480550 bytes on its own memory.  Caller
+    /// registers come from dump globals (eax=726C20/726CF0, edx=726C24/726CF4,
+    /// ecx=0, ebx=1/0) and the function itself calls the dumped 49F4B0 and
+    /// 49F240; we hook the return of 49F240 at 0x4805C9 to read the i16 glyph
+    /// widths.  Six dumps (pairfinal/gstatecheck/gstatecheck2/inputlive/
+    /// inputlive2/pause) complete; dialog's mode-0 path sends 49F240 into GDI
+    /// (552840 -> user32/gdi32, unmapped in that snapshot) so only the mode-1
+    /// path has an executed oracle value.
+    #[test]
+    fn r599m_480550_dump_code_oracle_matches_layout_six_dumps() {
+        // (count, ecx, ebx, observed max glyph width, observed a4 floats)
+        let five_dumps = [
+            (1, false, true, 133, [188.0f32, 213.0, 293.0, 428.0]),
+            (5, false, false, 95, [150.0f32, 232.0, 330.0, 409.0]),
+        ];
+        let pause = [
+            (1, false, true, 80, [188.0f32, 239.0, 293.0, 401.0]),
+            (5, false, false, 57, [150.0f32, 251.0, 330.0, 390.0]),
+        ];
+        for (count, ecx, ebx, glyph, out) in five_dumps.iter().chain(pause.iter()) {
+            assert_eq!(r599m_480550_layout(*count, *ecx, *ebx, *glyph, 1), *out);
+            // The two spans are the formula's w and h, read back from the
+            // observed floats (no synthetic inputs).
+            assert_eq!(
+                out[2] - out[0],
+                r599m_480550_height(*count, *ecx, *ebx) as f32
+            );
+            assert_eq!(out[3] - out[1], (*glyph + 52 + 30) as f32);
+        }
+        // The oracle recorded exactly one width for the single-id array and
+        // five for the 5-id array: (133), (95,90,76,93,54) on five dumps and
+        // (80), (57,53,45,56,32) on pause.
+        assert_eq!(five_dumps[0].3, 133);
+        assert_eq!(five_dumps[1].3, 95);
+        assert_eq!(pause[0].3, 80);
+        assert_eq!(pause[1].3, 57);
     }
 
     // ---------------- sub_574EE0 ----------------

@@ -2104,4 +2104,86 @@ mod tests {
         assert_eq!(LAST[10], 1);
         assert_eq!(LAST[15], 1);
     }
+
+    #[test]
+    fn r642_t5_409300_dump_code_oracle_gate_and_dispatch() {
+        // Oracle: 7 dumps x gate {0,1} x event 0..10 x a4 {NULL, obj} = 308 runs.
+        let table = R609CA_5CBCD4_TABLE;
+        for e in 0..11u32 {
+            assert!(r609ca_409300_gate(1 << e, e, &table));
+            assert!(!r609ca_409300_gate((1 << e) | 0x7FF, e, &table));
+            assert_eq!(table[e as usize], 1 << e);
+        }
+        // dialog's table is all zero, so a mask bit never gates there.
+        assert!(r609ca_409300_gate(1 << 4, 4, &[0u32; 11]));
+        // a4=NULL: events 0..3 dispatch to C0..C3 and return 1.
+        for (e, t) in [
+            (0u32, R609ca409300Target::C0),
+            (1, R609ca409300Target::C1),
+            (2, R609ca409300Target::C2),
+            (3, R609ca409300Target::C3),
+        ] {
+            assert_eq!(r609ca_409300_dispatch(false, e), t);
+        }
+        // a4!=NULL: events 4..10 dispatch to C4..C10; event 6 called both
+        // 415FE0 and 407FD0, every other in-range event exactly one callee.
+        for (e, t) in [
+            (4u32, R609ca409300Target::C4),
+            (5, R609ca409300Target::C5),
+            (6, R609ca409300Target::C6),
+            (7, R609ca409300Target::C7),
+            (8, R609ca409300Target::C8),
+            (9, R609ca409300Target::C9),
+            (10, R609ca409300Target::C10),
+        ] {
+            assert_eq!(r609ca_409300_dispatch(true, e), t);
+        }
+        assert_eq!(
+            r609ca_409300_dispatch(false, 4),
+            R609ca409300Target::Default
+        );
+        assert_eq!(r609ca_409300_dispatch(true, 3), R609ca409300Target::Default);
+    }
+
+    #[test]
+    fn r642_t5_540e30_dump_code_oracle_alloc_free_flow() {
+        // 0x00540E30 executed on all 7 dump states with the 545990 pool
+        // allocator returning increasing scratch and 7 recorders around it.
+        let plan = r609ca_540e30_plan(1, 4);
+        assert_eq!(
+            R609CA_540E30_SLOTS,
+            [(0x60, 5), (0x68, 5), (0x64, 260), (0x6C, 260)]
+        );
+        assert_eq!(plan.main_size, 112);
+        assert_eq!(plan.start_movie, (1, 1, 4));
+        assert_eq!(plan.start_plane, 1);
+        assert_eq!(plan.menu_id, 7);
+        assert_eq!(plan.table_id, 0);
+        assert_eq!(plan.free_slots, [0x60, 0x68, 0x64, 0x6C]);
+        assert!(plan.free_main);
+        assert_eq!(plan.returned, 0);
+        // Observed 44F140 cdecl stack args (14,1,0x5A9CBA,a1) and ebx=0x10.
+        assert_eq!((R609CA_540E30_LOG_ID, R609CA_540E30_LOG_CHANNEL), (14, 1));
+        // Alloc order [112 @v10, 5 @+0x60, 5 @+0x68, 260 @+0x64, 260 @+0x6c];
+        // at 5405E0 the fields were [+0x60=5B,# +0x64=260B,# +0x68=5B,# +0x6c=260B];
+        // free order was +0x60,+0x64,+0x68,+0x6c,v10.
+        assert_eq!(
+            [
+                plan.slots[0].1,
+                plan.slots[1].1,
+                plan.slots[2].1,
+                plan.slots[3].1
+            ],
+            [5, 5, 260, 260]
+        );
+        assert_eq!(plan.free_slots[1], 0x68);
+        assert_eq!(plan.free_slots[2], 0x64);
+        // 53F490(v10,7,0), 5405E0(v10,1), 52A5A0(a1,1,1,8B0FA4) with ECX back 1
+        // -> 8B0F7C=1, 8B0F8C=a1, return 0. a1=0 skips 52AD90 and 8B0F8C=0.
+        assert!(plan.reset_other_movies);
+        let plan0 = r609ca_540e30_plan(0, 4);
+        assert!(!plan0.reset_other_movies);
+        assert_eq!(plan0.start_movie, (0, 1, 4));
+        assert_eq!(plan0.writes_movie_id, 0);
+    }
 }

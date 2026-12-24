@@ -1279,4 +1279,55 @@ mod tests {
         assert_eq!(r594_413330_slot(0xA71C_CCE5), 0x21);
         assert_eq!(r594_413330_slot(0x3272_8A59), 0x21);
     }
+
+    #[test]
+    fn r642_t5_56df30_dump_code_oracle_live_list_push_front() {
+        // 7/7 dword_9E9510+0x1c lists are non-empty (count=40, flags=3);
+        // pairfinal head 0x52ee754 / tail 0x52ee13c / cs 0xb40ee0.
+        let heads = [
+            0x52EE_754u32,
+            0x295E_754,
+            0x2A0E_754,
+            0x297E_754,
+            0x295E_754,
+            0x295E_754,
+            0x28DE_754,
+        ];
+        let tails = [
+            0x52EE_13Cu32,
+            0x295E_13C,
+            0x2A0E_13C,
+            0x297E_13C,
+            0x295E_13C,
+            0x295E_13C,
+            0x28DE_13C,
+        ];
+        assert_eq!((heads[0], tails[0]), (0x52EE_754, 0x52EE_13C));
+        assert_eq!(heads.len(), 7);
+        // real 56DFD0 popped the head (count 40 -> 39, next head 0x52ee72c);
+        // real 56DF30 pushed the same node back: count 40, head=node, tail same.
+        let mut l = R594List {
+            head: 0x52EE_754,
+            tail: 0x52EE_13C,
+            count: 40,
+            flags: 3,
+        };
+        assert_eq!(
+            r594_56df30(0x52EE_754, &mut l),
+            Some((0x52EE_754, 0x52EE_72C))
+        );
+        assert_eq!(
+            l,
+            R594List {
+                head: 0x52EE_754,
+                tail: 0x52EE_13C,
+                count: 40,
+                flags: 3
+            }
+        );
+        // a2 = NULL: header bytes unchanged, one Enter + one Leave remain.
+        let before = (l.head, l.tail, l.count, l.flags);
+        assert_eq!(r594_56df30(0, &mut l), None);
+        assert_eq!((l.head, l.tail, l.count, l.flags), before);
+    }
 }

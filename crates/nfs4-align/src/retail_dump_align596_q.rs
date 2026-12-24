@@ -1234,4 +1234,31 @@ mod tests {
         assert_eq!(R596Q_56DFD0_TAIL - R596Q_56DFD0_GLOBAL_9E9510, 0x8C);
         assert_eq!(R596Q_56DFD0_CS, 0x00B4_0EE0);
     }
+
+    // ---- Round643 group3: dump-code observed-state oracle ------------------
+
+    #[test]
+    fn r643_u3_4fbba0_dump_code_oracle_table() {
+        // 0x4FBBA0 executed on all 7 dumps with table words overwritten in
+        // the oracle memory copy only.
+        let distinct = [
+            0x1111u16, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666, 0x7777, 0x8888,
+        ];
+        assert_eq!(r596q_4fbba0(0x1111, &distinct), 0);
+        assert_eq!(r596q_4fbba0(0x3333, &distinct), 2);
+        assert_eq!(r596q_4fbba0(0x8888, &distinct), 7);
+        assert_eq!(r596q_4fbba0(0x9999, &distinct), -1);
+        // first match wins: table entry 3 and 6 both 0x1234 -> 3.
+        let dup = [0u16, 0, 0, 0x1234, 0, 0, 0x1234, 0];
+        assert_eq!(r596q_4fbba0(0x1234, &dup), 3);
+        assert_eq!(r596q_4fbba0(0x0000, &dup), 0);
+        // 16-bit compare: table [0xFFFE, 0xFFFF, ...] matches through AX only.
+        let signed = [0xFFFEu16, 0xFFFF, 0, 0, 0, 0, 0, 0];
+        assert_eq!(r596q_4fbba0(0xFFFE, &signed), 0);
+        assert_eq!(r596q_4fbba0(0xFFFF, &signed), 1);
+        // dump all-zero table: a1=0x10000 (low16=0) still returns index 0.
+        let zeros = [0u16; 8];
+        assert_eq!(r596q_4fbba0(0, &zeros), 0);
+        assert_eq!(r596q_4fbba0(1, &zeros), -1);
+    }
 }

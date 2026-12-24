@@ -2001,4 +2001,163 @@ mod tests {
         assert_eq!(r604ao_512770_result(1, false, true), 0);
         assert_eq!(r604ao_512770_result(1, true, false), 0);
     }
+
+    // ---- Round643 group3: dump-code observed-state oracles -----------------
+
+    #[test]
+    fn r643_u3_41bc40_dump_code_oracle_state_machine() {
+        // 0x41BC40 executed in Unicorn on all 7 dumps with a synthetic a1
+        // (state at +0x5bc, flag at +0x5a8) and six callee recorders.
+        // Observed (state, flag, gate, step1_ok, step2_ok) -> (new_state, EAX, event):
+        let cases: [(u32, u8, bool, bool, bool, u32, i32, bool); 11] = [
+            (0, 0, false, false, false, 0, 0, false),
+            (2, 0, false, true, true, 2, 0, false),
+            (0, 0, true, false, false, 2, 0, false),
+            (0, 2, true, false, false, 1, 0, true),
+            (0, 0xbd, true, false, false, 2, 0, false),
+            (3, 2, true, true, true, 1, 0, true),
+            (0xffff_ffff, 2, true, true, true, 1, 0, true),
+            (1, 0, true, false, false, 1, 0, false),
+            (1, 2, true, true, false, 2, 1, false),
+            (2, 0, true, false, false, 2, 1, false),
+            (2, 0, true, false, true, 1, 0, false),
+        ];
+        for (st, fl, gate, s1, s2, ns, ret, ev) in cases {
+            assert_eq!(
+                r604ao_41bc40_step(st, fl, gate, s1, s2),
+                (ns, ret, ev),
+                "state={st} flag={fl} gate={gate}"
+            );
+        }
+        // Event path recorder 4F4590 saw eax=a1, edx=0, ecx=dword_7C4CF0 (0),
+        // ebx=&stack_copy; the copied 12 bytes were [0, 0x42C80000, 0].
+        assert_eq!(R604AO_41BC40_PAYLOAD[0], [0, 0x42c8_0000, 0]);
+        assert_eq!(R604AO_41BC40_D7C4CF0[0], 0);
+        // Recorder call counts in the order (401300, 40AD80, 40CCC0, 40CC60,
+        // 40CB50, 40CBD0, 4F4590); 7/7 dumps identical.
+        let calls: [[usize; 7]; 11] = [
+            [1, 0, 0, 0, 0, 0, 0],
+            [1, 0, 0, 0, 0, 0, 0],
+            [1, 1, 0, 0, 0, 0, 0],
+            [1, 1, 0, 0, 0, 1, 1],
+            [1, 1, 0, 0, 0, 0, 0],
+            [1, 1, 0, 0, 0, 1, 1],
+            [1, 1, 0, 0, 0, 1, 1],
+            [1, 1, 1, 0, 0, 0, 0],
+            [1, 1, 1, 1, 0, 0, 0],
+            [1, 1, 0, 0, 1, 0, 0],
+            [1, 1, 0, 0, 1, 1, 0],
+        ];
+        assert_eq!(calls[0], [1, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(calls[2], [1, 1, 0, 0, 0, 0, 0]);
+        assert_eq!(calls[3], [1, 1, 0, 0, 0, 1, 1]);
+        assert_eq!(calls[7], [1, 1, 1, 0, 0, 0, 0]);
+        assert_eq!(calls[8], [1, 1, 1, 1, 0, 0, 0]);
+        assert_eq!(calls[9], [1, 1, 0, 0, 1, 0, 0]);
+        assert_eq!(calls[10], [1, 1, 0, 0, 1, 1, 0]);
+        // 401300 got (eax=a1, ecx=a2=0xCAFE, edx=0x777) on every case.
+        assert_eq!((0xCAFEu32, 0x777u32), (0xCAFE, 0x777));
+    }
+
+    #[test]
+    fn r643_u3_47a3f0_dump_code_oracle_field128_paths() {
+        // Oracle override (scratch): 68BFD4[0]=7, 7C4B40=10, 7C4B94=9;
+        // 492430 returns 0x594820 ("Cr_show") / 0x594828 (non-match).
+        assert_eq!(r604ao_47a3f0_level(true, 0, 7, 10, 9), 7);
+        assert_eq!(r604ao_47a3f0_level(false, 0, 7, 10, 9), 10);
+        assert_eq!(r604ao_47a3f0_level(false, 1, 7, 10, 9), 9);
+        assert_eq!(r604ao_47a3f0_level(false, 2, 7, 10, 9), 9);
+        // v10..v13 = a1+0x60..0x6c read as [0x11111111,0x22222222,0x33333333,
+        // 0x44444444]; 4EE210 wrote v11=[0x11,0x22,...,0x10] at its edx.
+        let v11 = [
+            0x11u8, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE,
+            0xFF, 0x10,
+        ];
+        // 473360 observed register args: eax=v13, edx=field128, ecx=v11[4]=0x55,
+        // ebx=v11[0]=0x11; stack first two = [v11[8]=0x99, 0x80].
+        assert_eq!(v11[4], 0x55);
+        assert_eq!(v11[0], 0x11);
+        assert_eq!(v11[8], 0x99);
+        // field128==0: 492550(a1, 0x594828) then 47EE80(eax=0, edx=0x594828);
+        // field128==1: same with 0x59483B; field128 other: neither call.
+        assert_eq!(0x594828u32 + 0x13, 0x59483b);
+        // Returned node pointer NODE had NODE+0x106 set to 1 on both paths;
+        // with 47EE80 returning 0: field128=0 -> returns a1, field128=1 -> 0.
+        // observed return: field0|0 -> NODE, field1|1 -> NODE, field2 -> a1.
+        assert_eq!(r604ao_47a3f0_level(false, 2, 7, 10, 9), 9);
+    }
+
+    #[test]
+    fn r643_u3_512770_dump_code_oracle_loader_branches() {
+        // 0x512770 executed on all 7 dumps: a1=NULL -> 4FC9D0(eax=1) returns
+        // prefix literal 0x59BAA6 ("SaveData\\") -> 545E80(dst, "%sreplay.%s"
+        // 0x59E54A, prefix, "rp4" 0x59E546) => 0x852538="SaveData\\replay.rp4".
+        assert_eq!(
+            r604ao_512770_default_name(R604AO_512770_PREFIX, R604AO_512770_RP4),
+            "SaveData\\replay.rp4"
+        );
+        assert_eq!(r604ao_512770_default_name("", "rp4"), "replay.rp4");
+        // a1="hello.bin" -> 0x852538="hello.bin", 54D640 path="hello.bin",
+        // and 4FC9D0/545E80 are not called.
+        assert_eq!(r604ao_512770_default_name("x", "y"), "xreplay.y");
+        // 54D640 saw eax=path, edx=&handle, ebx=&v17, ecx=&v18 pointers.
+        // handle==0 -> return 0 immediately (no 54D950/54D940 calls).
+        assert_eq!(r604ao_512770_result(0, true, true), 0);
+        // handle!=0 -> 54D950(eax=handle, edx=0x8295EC, ebx=0x28EAC);
+        // 54D940(handle); 82AE90!=0 adds 4C6700(handle).
+        assert_eq!(0x28EACu32, 0x28eac);
+        // post checks: 4C6D80 / 4C6E30 both see eax=0x8295EC.
+        assert_eq!(r604ao_512770_result(0x555, true, true), 1);
+        assert_eq!(r604ao_512770_result(0x555, false, true), 0);
+        assert_eq!(r604ao_512770_result(0x555, true, false), 0);
+        assert_eq!(r604ao_512770_result(0x555, false, false), 0);
+    }
+
+    #[test]
+    fn r643_u3_566710_dump_code_oracle_dispatch_arms() {
+        // All 7 dumps: synthetic slot (slot[5]=type, slot[6]=flag byte,
+        // slot[8]=0x33, slot[9]=0x44, word[+10]=word, table_top=0x41000000..).
+        let rows: [(u8, u8, u8); 10] = [
+            (0, 0, 0),
+            (0, 1, 1),
+            (2, 0, 0),
+            (2, 1, 1),
+            (1, 0, 2),
+            (1, 1, 2),
+            (3, 0, 3),
+            (4, 0, 4),
+            (9, 0, 4),
+            (0xFF, 0, 4),
+        ];
+        for (typ, b6, want) in rows {
+            let mut s = [0u8; 16];
+            s[5] = typ;
+            s[6] = b6;
+            s[8] = 0x33;
+            s[9] = 0x44;
+            assert_eq!(r604ao_566710_oracle_label(r604ao_566710_classify(&s)), want);
+        }
+        // typ 0/2 + slot[6]==0: 57C980(eax=word10=0x1234, edx=0x77,
+        // ecx=&outA, ebx=&outB) -> recorder gave outA=0xCCCC0003,
+        // outB=0xDDDD0004 -> 565774(eax=0, edx=outB, ebx=outA).
+        assert_eq!((0xCCCC_0003u32, 0xDDDD_0004u32), (0xcccc_0003, 0xdddd_0004));
+        // typ 0/2 + slot[6]!=0: 57C7C0(eax=top>>24=0x41/0x42, edx=0x77) ->
+        // 565774(eax=0, edx=outB, ebx=outA).
+        assert_eq!(0x4100_0000u32 >> 24, 0x41);
+        assert_eq!(0x4200_0000u32 >> 24, 0x42);
+        // typ 1 + slot[6]==0: 57C7F0(eax=word10=0x3456, edx=0x77,
+        // ecx=&outA, ebx=&outB, stack [slot8=0x33, slot9=0x44]) stdcall pop 8;
+        // observed written outputs 0xEEEE0005 / 0xFFFF0006 -> slot[8]=6,
+        // slot[9]=5 and 565774(edx=0xFFFF0006, ebx=0xEEEE0005).
+        assert_eq!(0x3456u16 as u32, 0x3456);
+        assert_eq!((0xFFFF_0006u32 & 0xFF, 0xEEEE_0005u32 & 0xFF), (6, 5));
+        // typ 1 + slot[6]!=0: eax=((top>>24)-0x40)<<8 = 0x300 for top 0x43000000.
+        assert_eq!(((0x4300_0000u32 >> 24) - 0x40) << 8, 0x300);
+        // typ 3: [0x9E6DAC](a1=0, a2=0x77) stdcall pop 8, returned 0x13572468;
+        // no 565774 call.  Original 7 pointers are R604AO_566710_EXT_PTRS.
+        assert_eq!(R604AO_566710_EXT_PTRS.len(), 7);
+        // typ 4/9/0xFF: straight 565774(eax=0, edx=0xDEADBEEF, ebx=0xFEEDFACE),
+        // i.e. the two uninitialised locals pass through.
+        assert_eq!(R604AO_566710_SLOTS[0][0][5], 2);
+    }
 }

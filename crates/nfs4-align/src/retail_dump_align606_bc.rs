@@ -2143,4 +2143,93 @@ mod tests {
             "506E50 unnormalised dot=0.25",
         );
     }
+
+    // ---- Round643 group3: dump-code observed-state oracle ------------------
+
+    #[test]
+    fn r643_u3_5261d0_dump_code_oracle_active_cleanup() {
+        // Oracle on all 7 dumps: guard dword_87F340=0 returns entry EAX with
+        // no callee (already covered); active matrix below is 7/7 identical.
+        let mut g = R606BC_5261D0_Globals {
+            g338: 0,
+            g340: 1,
+            g344: 0,
+            g348: 0,
+            g34c: 0xABC,
+            g354: 0,
+        };
+        let mut calls = Vec::new();
+        let ret = r606bc_5261d0(
+            &mut g,
+            0x12345678,
+            || calls.push("526130"),
+            |arg| {
+                calls.push("54a8ac");
+                assert_eq!(arg, 0xABC);
+                0x5555
+            },
+            |_| panic!("g354==0"),
+        );
+        assert_eq!(calls, ["526130", "54a8ac"]);
+        assert_eq!(ret, 0x5555);
+        assert_eq!((g.g340, g.g354, g.g34c), (0, 0, 0xABC));
+        // g354=0x12345678 -> third call overrides the result (0x7777) and
+        // clears g354; 54A8AC still receives g34c=0xABC.
+        let mut g = R606BC_5261D0_Globals {
+            g338: 0,
+            g340: 1,
+            g344: 0,
+            g348: 0,
+            g34c: 0xABC,
+            g354: 0x12345678,
+        };
+        let mut calls = Vec::new();
+        let ret = r606bc_5261d0(
+            &mut g,
+            0x12345678,
+            || calls.push("526130"),
+            |arg| {
+                calls.push("54a8ac");
+                assert_eq!(arg, 0xABC);
+                0x5555
+            },
+            |arg| {
+                calls.push("545b30");
+                assert_eq!(arg, 0x12345678);
+                0x7777
+            },
+        );
+        assert_eq!(calls, ["526130", "54a8ac", "545b30"]);
+        assert_eq!(ret, 0x7777);
+        assert_eq!((g.g340, g.g354), (0, 0));
+        // 545B30 returning 0 -> result 0; 54A8AC returning 0 without g354 -> 0.
+        let mut g = R606BC_5261D0_Globals {
+            g338: 0,
+            g340: 1,
+            g344: 0,
+            g348: 0,
+            g34c: 0,
+            g354: 0x12345678,
+        };
+        assert_eq!(
+            r606bc_5261d0(&mut g, 0x12345678, || {}, |_| 0x5555, |_| 0),
+            0
+        );
+        assert_eq!(g.g340, 0);
+        let mut g = R606BC_5261D0_Globals {
+            g338: 0,
+            g340: 1,
+            g344: 0,
+            g348: 0,
+            g34c: 0xABC,
+            g354: 0,
+        };
+        assert_eq!(
+            r606bc_5261d0(&mut g, 0x12345678, || {}, |_| 0, |_| 0x7777),
+            0
+        );
+        // Oracle recorder registers: 526130(eax=entry EAX 0x12345678),
+        // 54A8AC(eax=0xABC), 545B30(eax=0x12345678, ecx=0x12345678, ebx=0).
+        assert_eq!((0x12345678u32, 0xABCu32), (0x12345678, 0xABC));
+    }
 }

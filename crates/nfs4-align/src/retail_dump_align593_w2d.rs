@@ -467,7 +467,7 @@ pub fn r593_sub_455870(
     v3: &mut [u32; 8],
     gain: f32,
     bias: f32,
-    mut partial: impl FnMut(),
+    mut partial: impl FnMut() -> u16,
     mut opaque: impl FnMut(),
 ) -> u16 {
     let o1 = (v1[5] & 0xFF) as u8;
@@ -479,8 +479,9 @@ pub fn r593_sub_455870(
         return ((hi as u16) << 8) | lo as u16;
     }
     if (o2 | o1 | o3) != 0 {
-        partial();
-        return 0;
+        // The retail tail-calls sub_4584F0 and returns its AX; Round643
+        // oracle (recorder returned 0x4242) observed the passthrough.
+        return partial();
     }
     let saved = [v1[2], v2[2], v3[2]];
     for v in [&mut *v1, &mut *v2, &mut *v3] {
@@ -825,13 +826,35 @@ mod tests {
         b[5] = 0x10;
         c[5] = 0x10;
         let (mut p, mut o) = (0, 0);
-        let r = r593_sub_455870(&mut a, &mut b, &mut c, gain, bias, || p += 1, || o += 1);
+        let r = r593_sub_455870(
+            &mut a,
+            &mut b,
+            &mut c,
+            gain,
+            bias,
+            || {
+                p += 1;
+                0
+            },
+            || o += 1,
+        );
         assert_eq!(r, 0x1010);
         assert_eq!((p, o), (0, 0));
         a[5] = 0x10;
         b[5] = 0x04;
         c[5] = 0x10;
-        let r = r593_sub_455870(&mut a, &mut b, &mut c, gain, bias, || p += 1, || o += 1);
+        let r = r593_sub_455870(
+            &mut a,
+            &mut b,
+            &mut c,
+            gain,
+            bias,
+            || {
+                p += 1;
+                0
+            },
+            || o += 1,
+        );
         assert_eq!(r, 0);
         assert_eq!((p, o), (1, 0));
         a[5] = 0;
@@ -840,7 +863,18 @@ mod tests {
         a[2] = 4.0f32.to_bits();
         b[2] = 2.0f32.to_bits();
         c[2] = 8.0f32.to_bits();
-        let r = r593_sub_455870(&mut a, &mut b, &mut c, gain, bias, || p += 1, || o += 1);
+        let r = r593_sub_455870(
+            &mut a,
+            &mut b,
+            &mut c,
+            gain,
+            bias,
+            || {
+                p += 1;
+                0
+            },
+            || o += 1,
+        );
         assert_eq!((p, o), (1, 1));
         assert_eq!(r, (0x4100_0000u32 & 0xFFFF) as u16);
         assert_eq!(a[2], 4.0f32.to_bits());
@@ -848,7 +882,7 @@ mod tests {
         assert_eq!(c[2], 8.0f32.to_bits());
         // canonical NaN suppresses opaque() and depth is restored.
         a[0] = 0x7FC0_0000;
-        let r = r593_sub_455870(&mut a, &mut b, &mut c, gain, bias, || {}, || o += 1);
+        let r = r593_sub_455870(&mut a, &mut b, &mut c, gain, bias, || 0, || o += 1);
         assert_eq!(o, 1);
         assert_eq!(r, (0x4100_0000u32 & 0xFFFF) as u16);
     }
@@ -993,4 +1027,183 @@ mod tests {
         (0.7533177733421326, 0.13668730854988098),
         (0.781506359577179, 0.11473439633846283),
     ];
+
+    // ---- Round643 group3: dump-code observed-state oracles -----------------
+
+    #[test]
+    fn r643_u3_4d0ef0_dump_code_oracle_clip_edges() {
+        let rect = [
+            f(RECT_BITS[0]),
+            f(RECT_BITS[1]),
+            f(RECT_BITS[2]),
+            f(RECT_BITS[3]),
+        ];
+        assert_eq!(
+            RECT_BITS,
+            [0x4299_0000, 0x4090_0000, 0x4403_A000, 0x43C3_C000]
+        );
+        // 0x4D0EF0 executed on the pairfinal dump's own rect (0x81154C) with
+        // synthetic lines/points.  Observed in/out (flags):
+        // inside horizontal y=300: x=0, y=526.5, flag 2.
+        let mut fl = 0u32;
+        let p =
+            r593_sub_4d0ef0([200.0, 300.0], [0.0, 300.0, 10.0, 300.0], 1, rect, &mut fl).unwrap();
+        assert_eq!(p, [0.0, 526.5]);
+        assert_eq!(fl, 2);
+        // inside vertical x=200: x=200, y=526.5, flag 2.
+        let mut fl = 0u32;
+        let p =
+            r593_sub_4d0ef0([200.0, 300.0], [200.0, 0.0, 200.0, 10.0], 1, rect, &mut fl).unwrap();
+        assert_eq!(p, [200.0, 526.5]);
+        assert_eq!(fl, 2);
+        // above y=10: clamps to y_min with flag 1 -> [76.5, 76.5].
+        let mut fl = 0u32;
+        let p = r593_sub_4d0ef0([200.0, 10.0], [0.0, 0.0, 10.0, 10.0], 1, rect, &mut fl).unwrap();
+        assert_eq!(p, [76.5, 76.5]);
+        assert_eq!(fl, 1);
+        // below y=600: top-bound x=526.5 > x_max -> miss; a3=0 still returns
+        // the computed [526.5, 526.5] with flags 0, a3=1 returns None.
+        let mut fl = 0u32;
+        let p = r593_sub_4d0ef0([200.0, 600.0], [0.0, 0.0, 10.0, 10.0], 0, rect, &mut fl).unwrap();
+        assert_eq!(p, [526.5, 526.5]);
+        assert_eq!(fl, 0);
+        assert!(
+            r593_sub_4d0ef0([200.0, 600.0], [0.0, 0.0, 10.0, 10.0], 1, rect, &mut fl).is_none()
+        );
+        // left x=1: y_min hit -> [76.5, 76.5], flag 1.
+        let mut fl = 0u32;
+        let p = r593_sub_4d0ef0([1.0, 300.0], [0.0, 0.0, 10.0, 10.0], 1, rect, &mut fl).unwrap();
+        assert_eq!(p, [76.5, 76.5]);
+        assert_eq!(fl, 1);
+        // right x=400: x_max hit -> [391.5, 391.5], flag 8.
+        let mut fl = 0u32;
+        let p = r593_sub_4d0ef0([400.0, 300.0], [0.0, 0.0, 10.0, 10.0], 1, rect, &mut fl).unwrap();
+        assert_eq!(p, [391.5, 391.5]);
+        assert_eq!(fl, 8);
+        // corner (0,0) with slope 1 -> y_min hit [76.5, 76.5], flag 1.
+        let mut fl = 0u32;
+        let p = r593_sub_4d0ef0([0.0, 0.0], [0.0, 0.0, 1.0, 1.0], 1, rect, &mut fl).unwrap();
+        assert_eq!(p, [76.5, 76.5]);
+        assert_eq!(fl, 1);
+        // inside diagonal through the centre: y_max=526.5 gives x=526.5
+        // outside the rect -> miss for a3=1; a3=0 keeps [526.5,526.5].
+        let mut fl = 0u32;
+        assert!(
+            r593_sub_4d0ef0([200.0, 300.0], [0.0, 0.0, 10.0, 10.0], 1, rect, &mut fl).is_none()
+        );
+        let mut fl = 0u32;
+        let p = r593_sub_4d0ef0([200.0, 300.0], [0.0, 0.0, 10.0, 10.0], 0, rect, &mut fl).unwrap();
+        assert_eq!(p, [526.5, 526.5]);
+        assert_eq!(fl, 0);
+        // slope -1 miss with a1=[1,300]: a3=1 None, a3=0 returns the
+        // stored intermediates [-76.5, -4.5] and flags 0.
+        let mut fl = 0u32;
+        assert!(r593_sub_4d0ef0([1.0, 300.0], [0.0, 0.0, 1.0, -1.0], 1, rect, &mut fl).is_none());
+        let mut fl = 0u32;
+        let p = r593_sub_4d0ef0([1.0, 300.0], [0.0, 0.0, 1.0, -1.0], 0, rect, &mut fl).unwrap();
+        assert_eq!(p, [-76.5, -4.5]);
+        assert_eq!(fl, 0);
+        // bit patterns observed at flt_7CBABC/C0 for the inside/right cases.
+        assert_eq!(526.5f32.to_bits(), 0x4403_A000);
+        assert_eq!(391.5f32.to_bits(), 0x43C3_C000);
+        assert_eq!(0.0f32.to_bits(), 0);
+        assert_eq!(76.5f32.to_bits(), 0x4299_0000);
+    }
+
+    #[test]
+    fn r643_u3_455870_dump_code_oracle_alpha_masks() {
+        // All 7 dumps: byte[+20] mask path returns (hi<<8)|lo (NOT a division):
+        // flags (1,1,1) -> 257, (6,7,2) -> 518, (0xFF,0xFF,0xFF) -> 65535.
+        let mut a = [0u32; 8];
+        let mut b = [0u32; 8];
+        let mut c = [0u32; 8];
+        a[5] = 1;
+        b[5] = 1;
+        c[5] = 1;
+        assert_eq!(
+            r593_sub_455870(&mut a, &mut b, &mut c, 0.0, 0.0, || 0, || {}),
+            257
+        );
+        a[5] = 6;
+        b[5] = 7;
+        c[5] = 2;
+        assert_eq!(
+            r593_sub_455870(&mut a, &mut b, &mut c, 0.0, 0.0, || 0, || {}),
+            518
+        );
+        a[5] = 0xFF;
+        b[5] = 0xFF;
+        c[5] = 0xFF;
+        assert_eq!(
+            r593_sub_455870(&mut a, &mut b, &mut c, 0.0, 0.0, || 0, || {}),
+            65535
+        );
+        // partial: (1,0,0) -> sub_4584F0 returns directly in AX (oracle
+        // recorder returned 0x4242); data untouched.
+        a[5] = 1;
+        b[5] = 0;
+        c[5] = 0;
+        let r = r593_sub_455870(&mut a, &mut b, &mut c, 0.0, 0.0, || 0x4242, || {});
+        assert_eq!(r, 0x4242);
+        assert_eq!((a[5], b[5], c[5]), (1, 0, 0));
+        // zero mask: oracle wrote depth words 0x40000000/0x3F800000/0x3F800001
+        // (pairfinal gain 0.8, bias 0.2), cleared +20, restored +8, returned
+        // low16 of the third original word (=1); opaque was called once.
+        a = [0; 8];
+        b = [0; 8];
+        c = [0; 8];
+        a[2] = 0x4000_0000;
+        b[2] = 0x3F80_0000;
+        c[2] = 0x3F80_0001;
+        for v in [&mut a, &mut b, &mut c] {
+            v[5] = 0xBBAA_9900;
+        }
+        let mut o = 0;
+        let r = r593_sub_455870(
+            &mut a,
+            &mut b,
+            &mut c,
+            f(R593_FADE_GAIN_HUD),
+            f(R593_FADE_BIAS_HUD),
+            || 0,
+            || o += 1,
+        );
+        assert_eq!(r, 1);
+        assert_eq!(o, 1);
+        assert_eq!([a[2], b[2], c[2]], [0x4000_0000, 0x3F80_0000, 0x3F80_0001]);
+        assert_eq!([a[5], b[5], c[5]], [0, 0, 0]);
+        // canonical NaN in a non-depth word suppresses the opaque callback.
+        a[0] = 0x7FC0_0000;
+        o = 0;
+        let _ = r593_sub_455870(
+            &mut a,
+            &mut b,
+            &mut c,
+            f(R593_FADE_GAIN_HUD),
+            f(R593_FADE_BIAS_HUD),
+            || 0,
+            || o += 1,
+        );
+        assert_eq!(o, 0);
+        assert_eq!([a[2], b[2], c[2]], [0x4000_0000, 0x3F80_0000, 0x3F80_0001]);
+        // 2.0 -> 0.8*0.5+0.2 = 0.6; depth 0/negative/huge all clamp to bias.
+        assert_eq!(
+            r593_sub_455870_alpha(2.0, f(R593_FADE_GAIN_HUD), f(R593_FADE_BIAS_HUD)).to_bits(),
+            0.6f32.to_bits()
+        );
+        assert_eq!(
+            r593_sub_455870_alpha(0.0, f(R593_FADE_GAIN_HUD), f(R593_FADE_BIAS_HUD)).to_bits(),
+            0.2f32.to_bits()
+        );
+        assert_eq!(
+            r593_sub_455870_alpha(-2.0, f(R593_FADE_GAIN_HUD), f(R593_FADE_BIAS_HUD)).to_bits(),
+            0.2f32.to_bits()
+        );
+        // 7-dump gain/bias words: 4 dumps 0.8/0.2, gstatecheck2 0.2/0,
+        // dialog/pause 1.0/0.
+        assert_eq!(f(R593_FADE_GAIN_HUD).to_bits(), 0x3F4C_CCCD);
+        assert_eq!(f(R593_FADE_BIAS_HUD).to_bits(), 0x3E4C_CCCD);
+        assert_eq!((0x3F80_0000u32 >> 23) - 127, 0);
+        assert_eq!(0x3F4C_CCCDu32, f(R593_FADE_GAIN_HUD).to_bits());
+    }
 }

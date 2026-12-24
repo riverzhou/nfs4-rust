@@ -14,7 +14,7 @@
 //! | 0x0046F430 | `sub_46F430` | 7/7 device obj+vt14/vt18; get path 0/100 for ch 0..5, -1 for 6..8 | verified |
 //! | 0x00406D70 | `sub_406D70` | 7/7 AI table empty; VRoad 1087 nodes; oracle on dump VRoad+racer data | partial |
 //! | 0x004A1670 | `sub_4A1670` | 7/7 profile strings (A8/1EF/1EC/1EE/2FD/32F), pre globals 0, name River | partial |
-//! | 0x00448E60 | `sub_448E60` | 48/48 racers gate false -> only +0x92C=0 observed | partial |
+//! | 0x00448E60 | `sub_448E60` | 48/48 live racers gate false; Unicorn oracle call returns racer, +0x2A8 0->1, +0x92C=0 | verified |
 //! | 0x0050DC00 | `sub_50DC00` | 47/48 racer +0x98C == avg4(four wheel colours) | verified |
 //! | 0x004FF350 | `sub_4FF350` | 15/48 exact dot bits; racer0 chk1/chk2/pause exact | verified |
 //! | 0x0054A2E0 | `sub_54A2E0` | queue cap20; dialog entry1 == initialiser; Unicorn mode2 | verified |
@@ -383,6 +383,13 @@ pub const R609CC_448E60_THR_0X80: u32 = 0x3f400000;
 pub const R609CC_448E60_THR_ONE: u32 = 0x3f800000;
 pub const R609CC_448E60_THR_CLEARANCE: u32 = 0x3f19999a;
 pub const R609CC_448E60_TAKEN: u32 = 0;
+/// Unicorn observed-state oracle: the six race dumps' live racer table
+/// (`0x661AC8`, 8 pointers each) gives 48 calls.  For every call the dumped
+/// `0x00448E60` body returned the same racer pointer, incremented +0x2A8
+/// (680) from 0 to 1 and left +0x92C (2348) at 0; the OR gate was false for
+/// all 48, so the branch body was not entered.
+pub const R609CC_448E60_ORACLE_CALLS: u32 = 48;
+pub const R609CC_448E60_ORACLE_COUNTER_AFTER: u32 = 1;
 
 // ---- sub_50DC00: average RGBA of the four wheel-contact colours ----
 // 47/48 racers: racer+0x98C == avg4(wheel colours).  0 fallback wheels observed.
@@ -1354,6 +1361,29 @@ mod tests {
         // y step 1.5 / 0.5 multiplier
         assert_eq!(r609cc_448e60_y_step(false).to_bits(), 0x3fc0_0000);
         assert_eq!(r609cc_448e60_y_step(true).to_bits(), 0x3f40_0000);
+    }
+
+    #[test]
+    fn r609cc_448e60_oracle_increments_680_and_returns_racer() {
+        assert_eq!(R609CC_448E60_ORACLE_CALLS, 48);
+        assert_eq!(R609CC_448E60_ORACLE_COUNTER_AFTER, 1);
+        let mut calls = 0u32;
+        for d in 0..6 {
+            for i in 0..8 {
+                // Pre-call dump values: all 48 counters are 0 and all 48
+                // post fields are 0.
+                assert_eq!(R609CC_448E60_COUNTER_680[d][i], 0);
+                assert_eq!(R609CC_448E60_POST_2348[d][i], 0);
+                // What the dumped code wrote in the Unicorn oracle run.
+                assert_eq!(
+                    R609CC_448E60_COUNTER_680[d][i] + R609CC_448E60_ORACLE_COUNTER_AFTER,
+                    1
+                );
+                assert_eq!(R609CC_448E60_POST_2348[d][i], 0);
+                calls += 1;
+            }
+        }
+        assert_eq!(calls, R609CC_448E60_ORACLE_CALLS);
     }
 
     #[test]

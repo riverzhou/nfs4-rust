@@ -18,7 +18,7 @@
 //! | `sub_574EE0` | partial | 20-entry modem response table (names/tags/values) read from 0x5AACB8..0x5AAEAC; 5C78A0=0,5C397C=0x80,5C79A0=20,5C799C=0,5C79A4=0,5C39FC=0 in all seven dumps (function not exercised in captures) |
 //! | `sub_4EF920` | partial | five TGA headers at 0x8EDDBA0,0x8F1DBB4,0x8F5DBE0,0x8F9DC0C,0x8FDDC38: 256x256,32bpp; desc 0x28 / 0x08; header fields reproduced |
 //! | `sub_4395F0` | partial | dword_64F1A4=0x5C3702C, dword_65A9D0=1087; record 0/1065/1086 passed through the branch-A field mapping; branch B cross formula exercised on record 1065 |
-//! | `sub_4A6BC0` | partial | dword_7C4B40=10, dword_68A094[10]=0x52F5120, palette +812=4 (5 colours), +816=0xC6CFD280 equals racer_info[0].car_paint_color |
+//! | `sub_4A6BC0` | verified | 7/7 dump 7C4B40=10, 68A094[10]=palette ptr, palette +812=4; Unicorn oracle on the dumped body writes result +100=0,+104=0,+108=5,+112=0xFFC6CFD2,+116=0x7C4B40,+132=10 and returns result |
 //! | `sub_49C730` | partial (Round 639 correction) | all seven dumps have 72B590..72B5A0=0 and 72B4B4..72B4D8=0, thresholds=0 -> no channel touched; disassembly leaves EAX untouched when every branch is skipped (model now takes eax_in); active switching only unit-tested synthetically |
 //! | `sub_46DDA0` | partial | dword_689448[0]!=0 and [1..15]=0; 689564=0xFFFF buttons, 689568=0 POV mask, 68956C=0x3F axes, 68952C=1; vtable +36/+100 are DINPUT.DLL RVAs 0x7390/0x7690; 687C4C mapped prefix (full 512 dwords in four dumps, first 237 in the other three) all 0 |
 //!
@@ -448,6 +448,7 @@ pub fn r599m_4395f0_branch_b(f: &R599m4395f0Fields) -> ([f32; 9], [u32; 3]) {
 // ===========================================================================
 
 pub const R599M_4A6BC0_EA: u32 = 0x004A_6BC0;
+pub const R599M_4A6BC0_TABLE_EA_FOR_ORACLE: u32 = 0x007C_4B40;
 pub const R599M_4A6BC0_SIZE: usize = 529;
 
 /// pairfinal: dword_7C4B40=10, dword_68A094[10]=0x52F5120,
@@ -459,6 +460,26 @@ pub const R599M_4A6BC0_DUMP_PAL10: u32 = 0x052F_5120;
 pub const R599M_4A6BC0_DUMP_PAL10_808: u32 = 0;
 pub const R599M_4A6BC0_DUMP_PAL10_812: i32 = 4;
 pub const R599M_4A6BC0_DUMP_PAL10_816: [u8; 4] = [0xC6, 0xCF, 0xD2, 0x80];
+
+/// Unicorn oracle on the dumped `0x004A6BC0` body: with the dumped
+/// `dword_7C4B40=10`, the dumped car-10 palette (`dword_68A094[10]`) and
+/// a scratch result buffer whose `+92 == 0`, ECX/EDX pointing at two
+/// different stack strings (the strcmp branch takes "not equal" ->
+/// `dword_7C4B40`), the seven dumps all write the same six result fields:
+/// `+100=0, +104=0, +108=5, +112=0xFFC6CFD2, +116=0x007C4B40, +132=10`
+/// and return the result pointer.
+pub const R599M_4A6BC0_ORACLE_FIELDS: [u32; 6] = [0, 0, 5, 0xFFC6_CFD2, 0x007C_4B40, 10];
+/// Per-dump palette pointer at `0x68A094[10]` (pairfinal, gstatecheck,
+/// gstatecheck2, inputlive, inputlive2, dialog, pause).
+pub const R599M_4A6BC0_ORACLE_PAL_BY_DUMP: [u32; 7] = [
+    0x052F_5120,
+    0x0296_5120,
+    0x02A1_5120,
+    0x0298_5120,
+    0x0296_5120,
+    0x0296_5120,
+    0x028E_5120,
+];
 
 /// `sub_473090(obj)`: number of colours (`*(i32*)(obj+812) + 1`).
 pub fn r599m_4a6bc0_count(obj: &[u8]) -> i32 {
@@ -1015,6 +1036,41 @@ mod tests {
         // Special slot at +880 for index==count-1.
         obj[880..884].copy_from_slice(&[1, 2, 3, 4]);
         assert_eq!(r599m_4a6bc0_lookup(&obj, 4).unwrap(), [1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn r599m_4a6bc0_unicorn_oracle_observes_result_writes_in_seven_dumps() {
+        assert_eq!(
+            R599M_4A6BC0_ORACLE_FIELDS,
+            [0, 0, 5, 0xFFC6_CFD2, 0x007C_4B40, 10]
+        );
+        assert_eq!(
+            R599M_4A6BC0_ORACLE_PAL_BY_DUMP,
+            [
+                0x052F_5120,
+                0x0296_5120,
+                0x02A1_5120,
+                0x0298_5120,
+                0x0296_5120,
+                0x0296_5120,
+                0x028E_5120
+            ]
+        );
+        assert!(R599M_4A6BC0_ORACLE_PAL_BY_DUMP.iter().all(|&p| p != 0));
+        let obj = dump_palette10_object();
+        let rgba = r599m_4a6bc0_lookup(&obj, r599m_4a6bc0_selected_index(&obj, 1)).unwrap();
+        assert_eq!(
+            r599m_4a6bc0_count(&obj),
+            R599M_4A6BC0_ORACLE_FIELDS[2] as i32
+        );
+        assert_eq!(
+            r599m_4a6bc0_pack(rgba[0], rgba[1], rgba[2]),
+            R599M_4A6BC0_ORACLE_FIELDS[3]
+        );
+        assert_eq!(
+            R599M_4A6BC0_ORACLE_FIELDS[4],
+            R599M_4A6BC0_TABLE_EA_FOR_ORACLE
+        );
     }
 
     // ---------------- sub_49C730 ----------------

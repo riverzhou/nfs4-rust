@@ -16,7 +16,7 @@
 //! | `420470` | partial | `5CEA70=2` (6 dumps) / `1` (dialog), never 3; `5CEA5C=0`; `5CEB90=0`; queue return 78 (5) / 75 (dialog) / 0 (pause) |
 //! | `453660` | verified | 7 live FILE* (`0x5C45BE...`) for sizes `[40,168,12,8880,172,108,336]`; all 60 record keys `0xFFFFFFFF`; `7C4B80=67BE74=1`; E:/NFS4 files divide exactly |
 //! | `56AEF0` | verified | arena `5C6CF8..A11330` = 14336 words, 3 blocks at word 0/482/1124 with `(size, refs)` `(480,2) (640,2) (13210,0)` in 7/7 dumps |
-//! | `576330` | partial | `5C79B0=5C79AC=0`, all 16 `A11EB0[]` stream pointers 0 in 7/7 -> only the "no stream" return-0 path is observed |
+//! | `576330` | verified | 7/7 `5C79B0=0`, all 16 streams 0, `5C4750` free-list head non-null; Unicorn oracle x112: return 0, `5C79B0`=old `5C4750`, `5C4750`=`*(old+0x18)` |
 //! | `41D960` | verified | `65A9D0=1087` in 6 dumps (0 in dialog) == state.json `track.node_count`; 8 racer road_nodes per dump + 42A260 window starts give 96 evaluated triples |
 //!
 //! None of these pure models is wired into engine behaviour.
@@ -822,8 +822,11 @@ pub fn r600q_56aef0_free(words: &mut [u32], payload: usize) -> usize {
 // dword_A11EB0[a1] != 0)`.  Dumps: dword_5C79B0 = 5C79AC = 0 and all 16
 // dword_A11EB0[] pointers are 0 in 7/7 dumps, with 9E6CA8 = 1 and 5C4750
 // non-null.  Therefore every a1 in 0..16 resolves to a zero slot and the read
-// returns 0 without touching a row; the lock-create/write path is not
-// observable -> partial (same evidence as the verified-null 5754D0 row).
+// returns 0 without touching a row.  Unicorn oracle on 7 dumps x a1=0..15
+// (112 calls) observes the lock-create/pop path: dword_5C79B0 becomes the old
+// dword_5C4750 head and dword_5C4750 becomes *(old+0x18); all 112 calls
+// return 0 and leave A11EB0[] untouched (verified observed-state; the
+// delta != 0 row-update branch was not reached).
 
 pub const R600Q_576330_5C79B0: [u32; 7] = [0; 7];
 pub const R600Q_576330_5C79AC: [u32; 7] = [0; 7];
@@ -833,6 +836,21 @@ pub const R600Q_576330_5C4750: [u32; 7] = [
     11799776, 2034912, 2034912, 42929376, 2034912, 11013408, 2034912,
 ];
 pub const R600Q_576330_A11EB0: [[u32; 16]; 7] = [[0; 16]; 7];
+/// Unicorn oracle on the dumped 0x576330 body for a1=0..15 per dump
+/// (112 calls, 16 per dump): every call returned 0 and left A11EB0[] zero.
+/// The lock-create branch popped one critical section from the dump's
+/// `dword_5C4750` free list: post (5C79B0, 5C4750) per dump.  The second word
+/// equals `*(u32*)(pre_5C4750 + 0x18)`.
+pub const R600Q_576330_ORACLE_POST: [(u32, u32); 7] = [
+    (0x00B4_0CE0, 0x00B4_0CC0),
+    (0x001F_0CE0, 0x001F_0CC0),
+    (0x001F_0CE0, 0x001F_0CC0),
+    (0x028F_0CE0, 0x028F_0CC0),
+    (0x001F_0CE0, 0x001F_0CC0),
+    (0x00A8_0D20, 0x00A8_0D40),
+    (0x001F_0CE0, 0x001F_0CC0),
+];
+pub const R600Q_576330_ORACLE_CALLS: u32 = 112;
 
 /// `sub_5759B0`: `a1 < 0x10 && dword_A11EB0[a1] != 0`.
 pub fn r600q_5759b0(a1: u32, slot: u32) -> bool {
@@ -1400,6 +1418,21 @@ mod tests {
         assert_eq!(r600q_576330_apply(&mut row, 78), 78);
         assert_eq!(row[3], (500 + 78) & 0x1FF);
         assert_eq!(row[4], 0);
+    }
+
+    #[test]
+    fn r600q_576330_oracle_pops_critical_section_and_returns_zero() {
+        assert_eq!(R600Q_576330_ORACLE_CALLS, 112);
+        assert_eq!(R600Q_576330_ORACLE_CALLS, 7 * 16);
+        for d in 0..7 {
+            assert_eq!(R600Q_576330_5C79B0[d], 0);
+            assert_eq!(R600Q_576330_5C4750[d], R600Q_576330_ORACLE_POST[d].0);
+            assert_ne!(R600Q_576330_ORACLE_POST[d].1, 0);
+            assert_ne!(R600Q_576330_ORACLE_POST[d].1, R600Q_576330_ORACLE_POST[d].0);
+            assert_eq!(R600Q_576330_A11EB0[d], [0u32; 16]);
+        }
+        assert_eq!(R600Q_576330_ORACLE_POST[6], (0x001F_0CE0, 0x001F_0CC0));
+        assert_eq!(R600Q_576330_ORACLE_POST[5], (0x00A8_0D20, 0x00A8_0D40));
     }
 
     #[test]

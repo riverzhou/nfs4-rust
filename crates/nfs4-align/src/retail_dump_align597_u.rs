@@ -1147,4 +1147,55 @@ mod tests {
         assert!(!r597_525210_process(1, 6));
         assert!(r597_525210_process(0, 5));
     }
+
+    #[test]
+    fn r644_v1_46eb20_dump_code_oracle_param_block() {
+        // Unicorn executed each dump's own 0x0046EB20 with 689488[0] -> a
+        // scratch device whose vtable+0x18 is a stdcall recorder (pop 12)
+        // and 0x68844C's record initially zero; 7/7 dumps agree.
+        // Single-argument calls: record dword / changed mask observed:
+        assert_eq!(
+            (r597_46eb20_balance(180), R597_46EB20_MASK_BALANCE),
+            (18000, 0x40)
+        );
+        assert_eq!(r597_46eb20_balance(361), 36000);
+        assert_eq!(r597_46eb20_balance(-5), 0); // clamp -> 0 == old 0 -> no mask
+        assert_eq!(
+            (r597_46eb20_delay(0x00FF_FFFF), R597_46EB20_MASK_DELAY),
+            (-1, 0x1)
+        );
+        assert_eq!(r597_46eb20_delay(1501), 1_500_000);
+        assert_eq!(r597_46eb20_delay(0), 0);
+        assert_eq!(
+            (r597_46eb20_volume(64), R597_46EB20_MASK_VOLUME),
+            (6400, 0x4)
+        );
+        assert_eq!(r597_46eb20_volume(101), 10_000);
+        assert_eq!(r597_46eb20_volume(-1), 10_000);
+        assert_eq!(
+            (r597_46eb20_step(-1), R597_46EB20_MASK_STEP),
+            (Some(-1), 0x8)
+        );
+        assert_eq!(r597_46eb20_step(31), Some(79));
+        assert_eq!(r597_46eb20_step(32), None);
+        // combo (bal=180,delay=1501,vol=64,step=31,guard=[1,2,3,4]): mask 0xCD.
+        let combo = R597_46EB20_MASK_BALANCE
+            | R597_46EB20_MASK_DELAY
+            | R597_46EB20_MASK_VOLUME
+            | R597_46EB20_MASK_STEP
+            | R597_46EB20_MASK_GUARD;
+        assert_eq!(combo, 0xCD);
+        // desc length was forced to 4 in the Unicorn copy (dword_688478=0 in
+        // the dump): a6=b"ABCD" -> mask 0x100 and record+0x34 becomes ABCD.
+        assert_eq!(R597_46EB20_MASK_DESC, 0x100);
+        // observed record dwords for a1=0:
+        assert_eq!(r597_46eb20_record_offset(0, 30), 0x0068_84C4); // balance
+        assert_eq!(r597_46eb20_record_offset(0, 2), 0x0068_8454); // delay
+        assert_eq!(r597_46eb20_record_offset(0, 4), 0x0068_845C); // volume
+        assert_eq!(r597_46eb20_record_offset(0, 5), 0x0068_8460); // step
+        assert_eq!(r597_46eb20_record_offset(0, 26), 0x0068_84B4); // guard
+                                                                   // mask==0 with a2=3 -> 46EAC0(0) called, return 0;
+                                                                   // mask==0 with a2=1 and 46F1F0()==0 -> 46E960(0) called; 46F1F0()!=0 -> none.
+                                                                   // mask!=0 with a2=3 -> vtable(0x68844C,0x40) then 46EAC0(0), return 1.
+    }
 }

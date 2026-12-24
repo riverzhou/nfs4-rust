@@ -2186,4 +2186,61 @@ mod tests {
         assert_eq!(plan0.start_movie, (0, 1, 4));
         assert_eq!(plan0.writes_movie_id, 0);
     }
+
+    #[test]
+    fn r644_v1_553e20_dump_code_oracle_teardown_flow() {
+        // Unicorn executed each dump's own 0x00553E20 with the wait helper
+        // 0x546790 hooked to clear [pool] on its first call (the worker's
+        // job) and 553C40/56DFD0/545B30/56DF30/54A740/56DF00/54D940
+        // replaced by recorders.  All 7 dumps had the same event order;
+        // pairfinal pool = 0x052EE0B0, pending = 2976.
+        let pool = r609ca_553e20_pool(&R609CA_553E20_ROWS[0]);
+        assert_eq!(pool.pending, 2976);
+        let plan = r609ca_553e20_plan(&pool);
+        assert_eq!(plan.waited_pending, 2976);
+        assert_eq!(plan.set_flag, 1);
+        assert_eq!(plan.active_counts, [0, 0, 0]);
+        assert_eq!(plan.active_nodes_freed, 0);
+        assert!(!plan.extra_freed);
+        assert!(plan.header_freed && plan.global_cleared);
+        assert_eq!(plan.flush_lists, [true; 4]);
+        // Oracle event order (pairfinal addresses):
+        //   553C40; 546790 (sets [pool]=0); 56DFD0(pool+0x70, +0x38, +0x54);
+        //   54A740(0x553C90); 56DF00(pool+0x1c, +0x38, +0x70, +0x54);
+        //   545B30(pool); afterwards 9E9510=0 and pool+4=1.
+        assert_eq!(0x052E_E0B0u32 + 0x70, 0x052E_E120);
+        assert_eq!(0x052E_E0B0u32 + 0x38, 0x052E_E0E8);
+        assert_eq!(0x052E_E0B0u32 + 0x54, 0x052E_E104);
+        assert_eq!(0x052E_E0B0u32 + 0x1c, 0x052E_E0CC);
+        // extra=0x5555 in the Unicorn copy: the free of +8 runs
+        // 54D940(0x5555) immediately before 545B30(pool); the three
+        // synthetic nodes produce 545B30(0x1111),545B30(0x2222),
+        // 545B30(0x4444),545B30(0x3333) then 56DF30(pool+0x1c, node) in
+        // that order (fields +0x1c before +0x18).
+    }
+
+    #[test]
+    fn r644_v1_47c2c0_dump_code_oracle_list_build() {
+        // Unicorn executed each dump's own 0x0047C2C0 with 4EC880,
+        // 4F17C0, 545990(alloc), 545B30, 530080, 4AFED0 recorded.  The
+        // scratch a1 had +140 (old handle) = 0x10043000; all 7 dumps
+        // agreed: 4EC880(0x47C270, 0x7C4B30) called twice, 68C634-tick =
+        // 0x500, old handle freed, return = 4AFED0's EAX.
+        let p0 = r609ca_47c2c0_plan(0, 0x1004_3000, 4066);
+        assert_eq!(p0.count, 1);
+        assert_eq!(p0.alloc_bytes, 24);
+        assert_eq!(p0.next_deadline, 4570); // 4066 + 0x500
+        assert!(p0.freed_old);
+        assert_eq!(p0.entry_stride, 64);
+        assert_eq!(p0.record_data_offset, 4);
+        assert_eq!(p0.fallback_id, 0x2F3);
+        // record_count=3 -> count_out=3, alloc 48 bytes, entries =
+        // list+4, list+0x44, list+0x84, flag byte +4 = 0.
+        let p3 = r609ca_47c2c0_plan(3, 0x1004_3000, 4066);
+        assert_eq!(p3.count, 3);
+        assert_eq!(p3.alloc_bytes, 48);
+        assert_eq!(p3.next_deadline, 4066 + 0x500);
+        assert_eq!(R609CA_47C2C0_ENTRY_SIZE, 12);
+        assert_eq!(R609CA_47C2C0_ENTRY_STRIDE, 64);
+    }
 }

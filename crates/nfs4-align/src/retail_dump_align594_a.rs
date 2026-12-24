@@ -1294,4 +1294,35 @@ mod tests {
         );
         assert_eq!((r, events.len()), (0, 0));
     }
+
+    #[test]
+    fn r644_v1_547de0_dump_code_oracle_open_close() {
+        // Unicorn executed each dump's own 0x00547DE0 with sub_54D640 and
+        // sub_54D940 replaced by recording hooks (open writes the handle
+        // into *EDX).  All 7 dumps: EAX=0x00123456 entered 54D640 with
+        // 5C39B0=0; handle 0 -> EAX=0 and no close; nonzero handle -> one
+        // 54D940(handle) call, EAX=1; 5C39B0 restored to 1 afterwards.
+        for handle in [0u32, 0x1234, 0x4000_0001] {
+            let mut guard = R594_547DE0_GUARD;
+            let mut seen = u32::MAX;
+            let mut closed = Vec::new();
+            let ret = r594_547de0_probe(
+                &mut guard,
+                |g| {
+                    seen = g;
+                    handle
+                },
+                |h| closed.push(h),
+            );
+            assert_eq!(seen, 0);
+            assert_eq!(guard, 1);
+            if handle == 0 {
+                assert_eq!(ret, 0);
+                assert!(closed.is_empty());
+            } else {
+                assert_eq!(ret, 1);
+                assert_eq!(closed, vec![handle]);
+            }
+        }
+    }
 }

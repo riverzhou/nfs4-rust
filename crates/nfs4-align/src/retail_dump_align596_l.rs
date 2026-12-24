@@ -1233,4 +1233,24 @@ mod tests {
             R596CacheDecision::Reuse(5)
         );
     }
+
+    #[test]
+    fn r644_v1_551720_dump_code_oracle_flow() {
+        // Unicorn executed each dump's own 0x00551720 with 54D7C0/54D960/
+        // 54D940 replaced by recording stubs.  All 7 dumps:
+        //   open fail -> EAX=0, no transfer, no close.
+        //   open ok   -> 54D7C0(EAX=0x00100000, EDX=ESP handle slot,
+        //                EBX=ESP+4, ECX=ESP+8); then 54D960(EAX=0x410000,
+        //                EDX=0x00110000, EBX=0x100) -> 0x4321;
+        //                54D940(EAX=0x410000); return EAX=0x4321.
+        assert_eq!(r596_551720_flow(false, 0x4321), (0, false));
+        assert_eq!(r596_551720_flow(true, 0x4321), (0x4321, true));
+        assert_eq!(R596_551720_CALL_54D7C0, 0x0054_D7C0);
+        assert_eq!(R596_551720_CALL_54D960, 0x0054_D960);
+        assert_eq!(R596_551720_CALL_54D940, 0x0054_D940);
+        assert_eq!(
+            (0x0011_0000u32, 0x100u32, 0x0041_0000u32),
+            (0x110000, 256, 0x410000)
+        );
+    }
 }

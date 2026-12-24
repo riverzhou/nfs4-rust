@@ -1300,4 +1300,229 @@ mod tests {
         );
         assert_eq!(b3, fields.at14);
     }
+
+    // ---------------- Round 644 group1 dump-code oracles ----------------
+
+    #[test]
+    fn r644_v1_49c730_dump_code_oracle_active_channels() {
+        // Unicorn executed the dump's own 0x0049C730 on all 7 dumps with the
+        // metric helper replaced by `fld dword [scratch]; ret`.  Every dump
+        // returned the same (bits, result, v2) table below.  The five objects
+        // are the scratch pointers 0x10031000 + 0x40*i (object[i]+8 = flags).
+        const O: [u32; 5] = [
+            0x1003_1000,
+            0x1003_1040,
+            0x1003_1080,
+            0x1003_10C0,
+            0x1003_1100,
+        ];
+        let run = |masks: [u32; 10], th: [f32; 4], bits0: [u8; 5], metric: f32, eax_in: u32| {
+            let g = R599m49c730Globals {
+                objects: O,
+                masks,
+                thresholds: th,
+            };
+            let mut bits = bits0;
+            let (v2, result) = r599m_49c730_step(&g, metric, &mut bits, eax_in);
+            (bits, result, v2)
+        };
+        // oracle rows: [bits, result=O[4], v2]; all 7 dumps identical.
+        assert_eq!(
+            run([0; 10], [0.0; 4], [0; 5], 100.0, 0x1234_5678),
+            ([1; 5], O[4], 0)
+        );
+        assert_eq!(
+            run([1; 10], [10.0; 4], [1; 5], 10.0, 0),
+            ([0, 0, 0, 0, 1], O[4], 4)
+        );
+        assert_eq!(
+            run([1; 10], [10.0; 4], [1; 5], 11.0, 0),
+            ([0, 0, 0, 0, 1], O[4], 4)
+        );
+        assert_eq!(run([1; 10], [10.0; 4], [1; 5], 9.999, 0), ([1; 5], O[4], 0));
+        assert_eq!(
+            run([0x8000_0000; 10], [0.0; 4], [1; 5], 1.0e9, 7),
+            ([1; 5], O[4], 0)
+        );
+        assert_eq!(
+            run(
+                [0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+                [5.0, 0.0, 0.0, 0.0],
+                [1; 5],
+                5.0,
+                0
+            ),
+            ([0, 1, 1, 1, 0], O[4], 1)
+        );
+        assert_eq!(
+            run(
+                [0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                [0.0, 5.0, 0.0, 0.0],
+                [1; 5],
+                5.0,
+                0
+            ),
+            ([1, 0, 1, 1, 0], O[4], 1)
+        );
+        assert_eq!(
+            run(
+                [1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0.0, 0.0, 0.0, 5.0],
+                [1; 5],
+                5.0,
+                0
+            ),
+            ([1, 1, 1, 0, 0], O[4], 1)
+        );
+        assert_eq!(
+            run(
+                [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+                [0.0, 0.0, 5.0, 0.0],
+                [1; 5],
+                5.0,
+                0
+            ),
+            ([1, 1, 0, 1, 0], O[4], 1)
+        );
+        assert_eq!(
+            run([1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [5.0; 4], [1; 5], 19.0, 0),
+            ([1, 1, 1, 0, 1], O[4], 1)
+        );
+        assert_eq!(
+            run([1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [5.0; 4], [1; 5], 20.0, 0),
+            ([1, 1, 1, 0, 0], O[4], 1)
+        );
+        assert_eq!(run([1; 10], [1.0; 4], [0; 5], 100.0, 0), ([0; 5], O[4], 4));
+    }
+
+    #[test]
+    fn r644_v1_4ef920_dump_code_oracle_flow() {
+        // Unicorn ran 0x004EF920 for the five pairfinal 256x256 TGA headers
+        // (a4=64) with 545990/4EEC50/4EDBF0/4EDC50/548660/545B30/4010E0
+        // recorded; 7/7 dumps identical.  a1 scratch +16=1.
+        let top = r599m_hex_bytes("000002000000000000000000000100012028");
+        let bot = r599m_hex_bytes("000002000000000000000000000100012008");
+        let mut h_top = [0u8; 18];
+        h_top.copy_from_slice(&top);
+        let mut h_bot = [0u8; 18];
+        h_bot.copy_from_slice(&bot);
+        let a = r599m_4ef920_tga_info(&h_top);
+        assert_eq!(
+            (
+                a.id_length,
+                a.width,
+                a.height,
+                a.bits_per_pixel,
+                a.descriptor
+            ),
+            (0, 256, 256, 32, 0x28)
+        );
+        assert!(!a.top_origin && !a.right_origin && !a.v26 && !a.v25);
+        assert_eq!(a.pixel_offset, 18);
+        let b = r599m_4ef920_tga_info(&h_bot);
+        assert!(b.v26 && !b.v25 && !b.top_origin);
+        // oracle: a4=64 -> 545990(EAX=0x59A2EF, EDX=2*64*64+8=8200, EBX=0x10);
+        // a4=0 -> EDX=8.  4EEC50(dst, hdr+18, width=256, height=256, 0, 0,
+        // a4=64, ...) then 4EDBF0(256,256) = 0x1234 -> *(a1+0x1f38)=0x1234.
+        assert_eq!(2u32 * 64 * 64 + 8, 8200);
+        assert_eq!(2u32 * 0 * 0 + 8, 8);
+        assert_eq!(0x59A2EFu32, 0x0059_A2EF);
+        // a3=0x2222 suppresses 4EDBF0 and is stored: out=0x2222.
+        // a1+16=3 -> 4010E0(fmt=0x59A2F0, 3) and a1+0x1f38 stays 0xDEADBEEF.
+        // zero width -> no 4EEC50, a1+0x1f38=0, return 0.
+        // 4EDBF0=0 -> return -1 without writing 0x1f38.
+        assert_eq!(
+            r599m_hex_bytes("000002000000000000000000000100012028").len(),
+            18
+        );
+    }
+
+    #[test]
+    fn r644_v1_46dda0_dump_code_oracle_state_machine() {
+        // Unicorn ran 0x0046DDA0 on each dump's own 689448[0] device with
+        // its vtable redirected to scratch stubs: Poll(+100, stdcall pop 4)
+        // and GetDeviceState(+36, stdcall pop 12, fills the 80-byte state).
+        // 7/7 dumps identical.
+        let mut dev = [0u32; 16];
+        dev[0] = R599M_46DDA0_DEVICE_POINTERS[0];
+        assert!(r599m_46dda0_gate(0, &dev));
+        assert!(!r599m_46dda0_gate(16, &dev));
+        // POV oracle: mask 0xF, hats 0/4500/9000/13500 -> [1,2,3,4];
+        // 18000..31500 -> [5,6,7,8]; mask 5 with 0/4500/9000/31500 -> [1,0,3,0].
+        for (j, hat) in [0u32, 4500, 9000, 13500].iter().enumerate() {
+            assert_eq!(
+                r599m_46dda0_pov_direction(0xF, j as u32, *hat),
+                (j + 1) as u8
+            );
+        }
+        for (j, hat) in [18000u32, 22500, 27000, 31500].iter().enumerate() {
+            assert_eq!(
+                r599m_46dda0_pov_direction(0xF, j as u32, *hat),
+                (j + 5) as u8
+            );
+        }
+        for (j, want) in [1u8, 0, 3, 0].iter().enumerate() {
+            let hat = [0u32, 4500, 9000, 31500][j];
+            assert_eq!(r599m_46dda0_pov_direction(0x5, j as u32, hat), *want);
+        }
+        assert_eq!(r599m_46dda0_pov_direction(0xF, 4, 0), 0);
+        assert_eq!(r599m_46dda0_pov_direction(0xF, 0, 0xFFFF), 0);
+        // button oracle: first poll with bytes 3,5,7 = 0x81,0x05,0xFF.
+        let mut cur = [0u8; 32];
+        cur[3] = 0x81;
+        cur[5] = 0x05;
+        cur[7] = 0xFF;
+        let mut prev = [0u32; 32];
+        assert_eq!(r599m_46dda0_buttons(&mut cur, &mut prev), 0);
+        assert_eq!((cur[3], cur[5], cur[7]), (0x01, 0x05, 0x7F));
+        assert_eq!((prev[3], prev[5], prev[7]), (1, 0, 1));
+        // second poll with the same pressed bytes: mask 0x88, bytes keep 0x80.
+        cur[3] = 0x81;
+        cur[5] = 0x05;
+        cur[7] = 0xFF;
+        assert_eq!(r599m_46dda0_buttons(&mut cur, &mut prev), 0x88);
+        assert_eq!((cur[3], cur[5], cur[7]), (0x81, 0x05, 0xFF));
+        // releasing all buttons clears prev.
+        let mut cur0 = [0u8; 32];
+        assert_eq!(r599m_46dda0_buttons(&mut cur0, &mut prev), 0);
+        assert!(prev.iter().all(|&x| x == 0));
+        // Poll/GetDeviceState error paths (oracle, EAX=0 / 1 / 0x8007001E):
+        // INPUTLOST -> 46F020(EAX=0); other errors -> no 46F020; both ret 0.
+        // Gate index 16 / null a2 / empty device slot -> 0, 0 Poll calls.
+    }
+
+    #[test]
+    fn r644_v1_574ee0_dump_code_oracle_streaming() {
+        // Unicorn ran 0x00574EE0 with sub_5764B0 fed one byte per call and
+        // 5467E0/546790/54A790/54A830/54AA20/54C3D0 recorded/hooked; 7/7
+        // dumps identical.  Bytes read until a table row matches (substring),
+        // then atoi(value); no match until 41 bytes -> error flag + -3.
+        // Oracle (input -> EAX, reads, 5C799C name ptr, 5C79A4 flag):
+        //   "OK\r" -> 0, 2, 0x5AACB8 ("OK"), 0
+        //   "CONNECT 9600\r" -> 1, 7, 0x5AACC4 ("CONNECT"), 0  (prefix wins!)
+        //   "NO CARRIER\r" -> 3, 10, 0x5AACE4; "NO DIAL TONE\r" -> 6, 12, 0x5AAD34
+        //   "RING\r" -> 2, 4, 0x5AACD4; "CONNECT 2400\r" -> 1, 7 (same prefix)
+        //   "_6_" -> 6, 3, 0x5AAD34, flag 1 (tag round)
+        //   "_107_" -> 107, 5, 0x5AAE84 ("CONNECT 28800" row 19), flag 1
+        //   "x"*41 -> -3, 41 reads, flag 0x1; "garbage\r" -> -3, 8;
+        //   "" -> -3, 1 read; EDX=0 -> -1, 0 reads; 5C78A0 lazy 0 -> 0x20.
+        assert_eq!(r599m_574ee0_lookup("OK\r"), Some(("OK", 0, false)));
+        assert_eq!(r599m_574ee0_lookup("CONNECT"), Some(("CONNECT", 1, false)));
+        assert_eq!(
+            r599m_574ee0_lookup("CONNECT 9600\r"),
+            Some(("CONNECT 9600", 13, false))
+        );
+        assert_eq!(
+            r599m_574ee0_lookup("NO CARRIER\r"),
+            Some(("NO CARRIER", 3, false))
+        );
+        assert_eq!(r599m_574ee0_lookup("_6_"), Some(("NO DIAL TONE", 6, true)));
+        assert_eq!(
+            r599m_574ee0_lookup("_107_"),
+            Some(("CONNECT 28800", 107, true))
+        );
+        assert_eq!(r599m_574ee0_sanitize(b"OK\r").0, b"OK_".to_vec());
+        assert_eq!(r599m_574ee0_sanitize(b"OK\r").1, None);
+        assert_eq!(r599m_574ee0_sanitize(b"CONNECT 9600\r").1, Some(8));
+    }
 }

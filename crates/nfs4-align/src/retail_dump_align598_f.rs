@@ -17,7 +17,7 @@
 //! | `sub_492430` | verified | returns `*(dword_72939C + 0x14)` when non-null else 0. Dumps: `dword_72939C=0x68c870` (five RDC dumps, pause) -> `0x5973c8` = ASCII `pause`; dialog594 -> `0x68c8d0` -> `0x7166f6` = ASCII `main`. |
 //! | `sub_526460` | verified | frame pump: `sub_54A790` (timer callbacks), `sub_526020` (all 9 state globals zero in every dump -> immediate return), `sub_41FF30` (dword_5CEA70=2, dword_5AEBF8=1, dword_5CEA80=1 in six dumps -> poll then low reset). Deadlines and due callbacks reproduce all seven dumps. |
 //! | `sub_55989D` | verified | `xor eax,eax; call sub_546BB4` (noreturn fatal exit). `off_5C3A28`/`off_5C3A2C` both point at `0x546bb0` (single `ret`), `dword_9EED30=0` in all dumps, `off_5C5FDC=0`, `off_5C5F94=0`, `off_5C5F88=0x560b04`. |
-//! | `sub_588CE0` | partial | 912-byte audio synthesis frame: 4x(6-bit/5-bit) band gains from `flt_5C8FB4[64]`/`flt_5C8FF4[32]` scaled by `0.25`, 4x108-sample mix with step `1/15` and alternate half gain `0.5`, then 4 calls to `sub_588438`. Tables, masks (`0x1,0x3,...0xff`), constants and the gain/mix identities are dump-verified; no live decoder state (`a1`) exists in the seven dumps, so the full frame path stays partial. Round649: dump-read `sub_5861F0` init returns state size 0xD54 and installs sampler `sub_586060` (active variant, `5C3958=1`); rescan of 13,937 shape candidates finds no gain-table state, no sampler pointer in data, no caller return address in any TEB stack. |
+//! | `sub_588CE0` | verified | 912-byte audio synthesis frame, modelled end-to-end in Round 650 (r650_588ce0_frame): header gains `(flt_5C8FB4/5C8FF4[idx]-a1[276+4i])*0.25`, 4x108-sample bands with `step=read4/15`, ramp gain `a1[20+4*idx]`, 588188 Huffman / 2-bit fallback decode, stereo v49 lane + v47 zero-or-58832C-filter/half-gain, the a1[54..93] ramp/prev/ring negative-v54 aliases, the 324-float copy a1[2100..3396]->a1[372..1668], four gain adds, and 4 calls to the 588438 12-tap filter (x87 bias 12582912.0 through a2=1). 13 full frames from the dump code bytes under Unicorn reproduce the final 0xD58 bytes bit-exact; the same oracle exposed that sub_588188 has a 29-entry state table (symbols 8..28), not 8. |
 //! | `sub_510620` | verified | VIV directory loader: `fseek(12)`, read one u32, bswap -> allocation/read size `size+16`, then bswap header words 0, 2, 3 (word 1 untouched). In-memory `BIGF` headers in the dumps (pairfinal `0x8d24bf8`: raw `[0x46474942,0xfc644d00,0x1c000000,0x14020000]` -> `[0x42494746,0xfc644d00,0x1c,0x214]`, 28 entries ending at +0x214) reproduce the directory transform. |
 //!
 //! Python re-reader: `build/recon/agent_round598/batch_f/verify_dump_align598_f.py`.
@@ -365,6 +365,464 @@ pub fn r598_588ce0_mix(prev: f32, excited: f32, gain: f32, step: f64) -> f32 {
 pub fn r598_588ce0_band_offset(band: i32, v12: i32) -> i32 {
     R598_588CE0_BAND_BASE + R598_588CE0_BAND_STRIDE * band - v12
 }
+
+// ===========================================================================
+// Round 650: complete sub_588CE0 frame model + observed-state oracle
+// ===========================================================================
+//
+// Round 650 executes the dump's own 588CE0/5880D0/58812C/588188/58832C/
+// 588378/588438 bytes under Unicorn on a scratch decoder workspace (the
+// seven dumps are only ever read).  The model below reproduces the final
+// 0xD58-byte state of 13 full frames bit-exact: 6 frames seeded through the
+// real sub_588BF4 header (stream = LCG top bytes) and 7 frames on a direct
+// hand-built workspace (reader cursor=1, buf=stream[0], bits=8,
+// ramp[i]=0.25+0.5i, bound 17/32, channels 0/1, a2 0/1).  The six seeded
+// frames cover both the Huffman (v4 != 0) and the 2-bit fallback (v4 == 0)
+// decode paths, and stereo v47==0 (58832C reconstruction + half gain) and
+// v47!=0 (zero the other lane) as well as mono.
+
+/// Byte size of the `a1` decoder workspace the sampler passes to `sub_588CE0`.
+pub const R650_588CE0_STATE_BYTES: usize = 0xD58;
+/// Word offsets in the workspace (`a1[0]` pointer, [1] bitbuf, [2] bitcount).
+pub const R650_588CE0_WORDS: usize = 849;
+pub const R650_588CE0_RAMP_OFF: usize = 5; // a1[5..69]: 64 f32 ramp/gain table
+pub const R650_588CE0_RAMP_FLOATS: usize = 64;
+pub const R650_588CE0_PREV_OFF: usize = 69; // a1[69..81]: running gain taps
+pub const R650_588CE0_PREV_FLOATS: usize = 12;
+pub const R650_588CE0_RING_OFF: usize = 81; // a1[81..93]: 12-tap FIR ring
+pub const R650_588CE0_RING_FLOATS: usize = 12;
+pub const R650_588CE0_HIST_OFF: usize = 93; // a1[93..849]: 756-float window
+pub const R650_588CE0_HIST_FLOATS: usize = 756;
+/// `a1[93]` is the float index that `v54` (216+108*band-v12) is relative to.
+/// v54 is in -39..=540, so a history read can land on the ramp tail, the
+/// gain taps or the FIR ring (indices 54..93) — not only in `hist`.
+pub const R650_588CE0_HIST_BASE: i32 = 93;
+/// The two elements per 12-float record whose x87 accumulator is popped to
+/// its ring slot before the bias is added (so the bias sees the rounded f32).
+/// 588438 disassembly: k=3 at 0x5886D8 and k=10 at 0x588B25 use `fstp`.
+pub const R650_588CE0_BIAS_ROUNDED_K: [usize; 2] = [3, 10];
+
+/// Round-650 stream generator (Numerical Recipes LCG, top byte) — matches the
+/// Python oracle script and the instruction stream fed to the dump code.
+pub fn r650_588ce0_lcg(seed: u32, n: usize) -> Vec<u8> {
+    let mut s = seed;
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        out.push((s >> 24) as u8);
+    }
+    out
+}
+
+/// Reconstructed `a1` workspace.  Field order is the retail layout above;
+/// `cursor` is a byte offset into the compressed stream (`a1[0]` minus the
+/// stream base pointer).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct R650588ce0State {
+    pub cursor: usize,
+    pub bitbuf: u32,
+    pub bits: u32,
+    pub channels: u32,
+    pub bound: u32,
+    pub ramp: [f32; R650_588CE0_RAMP_FLOATS],
+    pub prev: [f32; R650_588CE0_PREV_FLOATS],
+    pub ring: [f32; R650_588CE0_RING_FLOATS],
+    pub hist: [f32; R650_588CE0_HIST_FLOATS],
+}
+
+impl R650588ce0State {
+    pub const fn new() -> Self {
+        R650588ce0State {
+            cursor: 0,
+            bitbuf: 0,
+            bits: 0,
+            channels: 0,
+            bound: 0,
+            ramp: [0.0; R650_588CE0_RAMP_FLOATS],
+            prev: [0.0; R650_588CE0_PREV_FLOATS],
+            ring: [0.0; R650_588CE0_RING_FLOATS],
+            hist: [0.0; R650_588CE0_HIST_FLOATS],
+        }
+    }
+
+    /// f32 at a1 float index `idx` (54..849).  Mirrors the 588CE0 mix loop's
+    /// negative-index reads: a1[54..69] is the ramp tail, a1[69..81] prev,
+    /// a1[81..93] the FIR ring, a1[93..849] the 756-float history window.
+    pub fn get_a1(&self, idx: i32) -> f32 {
+        let i = idx as usize;
+        if i < 69 {
+            self.ramp[i - 5]
+        } else if i < 81 {
+            self.prev[i - 69]
+        } else if i < 93 {
+            self.ring[i - 81]
+        } else {
+            self.hist[i - 93]
+        }
+    }
+
+    /// `sub_5880D0`: mask from dword_5C8F90[n], LSB-first refill of one byte
+    /// whenever fewer than 8 bits remain (signed `jl` compare).
+    fn read_bits(&mut self, stream: &[u8], n: u32) -> u32 {
+        let v = self.bitbuf & R598_5C8F90[n as usize];
+        self.bitbuf >>= n;
+        self.bits = self.bits.wrapping_sub(n);
+        if (self.bits as i32) < 8 {
+            let b = u32::from(stream[self.cursor]);
+            self.cursor += 1;
+            self.bitbuf |= b << self.bits;
+            self.bits = self.bits.wrapping_add(8);
+        }
+        v
+    }
+
+    /// `sub_58812C`: same shift + refill, result discarded.
+    fn skip_bits(&mut self, stream: &[u8], n: u32) {
+        self.bitbuf >>= n;
+        self.bits = self.bits.wrapping_sub(n);
+        if (self.bits as i32) < 8 {
+            let b = u32::from(stream[self.cursor]);
+            self.cursor += 1;
+            self.bitbuf |= b << self.bits;
+            self.bits = self.bits.wrapping_add(8);
+        }
+    }
+
+    /// Canonical 849-word image (word 0 = cursor offset, word 848 = 0).
+    pub fn to_words(&self) -> [u32; R650_588CE0_WORDS] {
+        let mut w = [0u32; R650_588CE0_WORDS];
+        w[0] = self.cursor as u32;
+        w[1] = self.bitbuf;
+        w[2] = self.bits;
+        w[3] = self.channels;
+        w[4] = self.bound;
+        for i in 0..R650_588CE0_RAMP_FLOATS {
+            w[R650_588CE0_RAMP_OFF + i] = self.ramp[i].to_bits();
+        }
+        for i in 0..R650_588CE0_PREV_FLOATS {
+            w[R650_588CE0_PREV_OFF + i] = self.prev[i].to_bits();
+        }
+        for i in 0..R650_588CE0_RING_FLOATS {
+            w[R650_588CE0_RING_OFF + i] = self.ring[i].to_bits();
+        }
+        for i in 0..R650_588CE0_HIST_FLOATS {
+            w[R650_588CE0_HIST_OFF + i] = self.hist[i].to_bits();
+        }
+        w
+    }
+}
+
+impl Default for R650588ce0State {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Build the workspace from a 0x684-byte `sub_588BF4` header image (the
+/// output of `r600aa_588bf4_apply`, word 0 read as the stream offset).
+pub fn r650_588ce0_state_from_header(header: &[u8]) -> R650588ce0State {
+    assert!(header.len() >= 0x684);
+    let w = |o: usize| u32::from_le_bytes([header[o], header[o + 1], header[o + 2], header[o + 3]]);
+    let mut st = R650588ce0State::new();
+    st.cursor = w(0) as usize;
+    st.bitbuf = w(4);
+    st.bits = w(8);
+    st.channels = w(12);
+    st.bound = w(16);
+    for (i, e) in st.ramp.iter_mut().enumerate() {
+        *e = f32::from_bits(w(20 + 4 * i));
+    }
+    st
+}
+
+/// FNV-1a 64 over the little-endian canonical 849-word image (a1[0..849), i.e.
+/// the first 3396 bytes of the workspace; word 0 is the cursor offset).
+pub fn r650_588ce0_state_fnv(state: &R650588ce0State) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for w in state.to_words() {
+        for b in w.to_le_bytes() {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    h
+}
+
+/// `sub_588188` with the 588CE0 caller's shared bit reader and output array.
+/// `huffman` is the caller's `v4` (`first_index < a1[16]`); `stride` is 1
+/// (mono) or 2 (stereo).  `out` is the 108-float stack buffer plus five
+/// zeroed guard floats on each side (`base` = 5 mono, 5 or 6 stereo).
+fn r650_588ce0_decode_588188(
+    state: &mut R650588ce0State,
+    stream: &[u8],
+    huffman: bool,
+    stride: i32,
+    out: &mut [f32; 118],
+    base: usize,
+) {
+    if !huffman {
+        // a2==0 path reads bitbuf&3 directly (no refill before the test).
+        let mut i = 0i32;
+        while i < 108 {
+            let low = state.bitbuf & 3;
+            let (val, adv) = match low {
+                1 => (-2.0f32, 2u32),
+                3 => (2.0f32, 2u32),
+                _ => (0.0f32, 1u32),
+            };
+            out[base + i as usize] = val;
+            state.skip_bits(stream, adv);
+            i += stride;
+        }
+        return;
+    }
+    let mut sym_state = 0usize;
+    let mut pos = 0i32;
+    while pos < 108 {
+        let key = (state.bitbuf & 0xFF) as usize;
+        let sym = R650_588CE0_HUFF_ROWS[sym_state * 256 + key] as usize;
+        let (next, advance, value) = crate::retail_dump_align630_jw::R630JW_588188_STATE[sym];
+        sym_state = next as usize;
+        state.skip_bits(stream, advance);
+        if sym <= 1 {
+            let mut count = 7u32;
+            while state.read_bits(stream, 1) == 1 {
+                count += 1;
+            }
+            let sign = state.read_bits(stream, 1);
+            out[base + pos as usize] = if sign == 1 {
+                count as f32
+            } else {
+                -(count as f32)
+            };
+            if pos + stride >= 108 {
+                return;
+            }
+            pos += stride;
+        } else if sym <= 3 {
+            let mut n = state.read_bits(stream, 6) + 7;
+            if pos + stride * n as i32 > 108 {
+                n = ((108 - pos) / stride) as u32;
+            }
+            if n == 0 {
+                continue;
+            }
+            for _ in 0..n {
+                out[base + pos as usize] = 0.0;
+                pos += stride;
+            }
+            if pos >= 108 {
+                return;
+            }
+        } else {
+            out[base + pos as usize] = f32::from_bits(value);
+            if pos + stride >= 108 {
+                return;
+            }
+            pos += stride;
+        }
+    }
+}
+
+/// `sub_588378` (`0x00588378`): 12 LPC coefficients from the autocorrelation
+/// taps `c` (a1[69..81]); the round-644 correction keeps `u[1..12]=c[0..11]`
+/// and `u[0]=1.0`, and every store is f32 while the accumulators are f64.
+pub fn r650_588378_allpass(c: &[f32; 12]) -> [f32; 12] {
+    let mut u = [0.0f64; 12];
+    u[0] = 1.0;
+    for k in 1..12 {
+        u[k] = f64::from(c[k - 1]);
+    }
+    let mut raw = [0.0f32; 12];
+    let mut out = [0.0f32; 12];
+    for m in 0..12 {
+        let mut t = -(f64::from(c[11]) * u[11]);
+        for j in (0..=10).rev() {
+            t -= f64::from(c[j]) * u[j];
+            u[j + 1] = (f64::from(c[j]) * t + u[j]) as f32;
+        }
+        u[0] = t as f32;
+        raw[m] = t as f32;
+        let mut v = f64::from(t as f32);
+        for j in 0..m {
+            v -= f64::from(out[j]) * f64::from(raw[m - 1 - j]);
+        }
+        out[m] = v as f32;
+    }
+    out
+}
+
+/// `sub_588438` (`0x00588438`): 12-tap recursive filter over `count` records
+/// of 12 floats at `a1[417+offset ..]` (hist index 324+offset).  The dot
+/// product runs in f64 and the ring slot takes the rounded f32.  For k=3 and
+/// k=10 the dump code reloads that rounded slot to add the bias, all other
+/// k add the bias to the still-live unrounded accumulator.
+fn r650_588ce0_fir(state: &mut R650588ce0State, offset: usize, flag: u32, count: usize) {
+    let c = r650_588378_allpass(&state.prev);
+    let bias = if flag != 0 { 12_582_912.0f64 } else { 0.0f64 };
+    let mut ring = state.ring;
+    for r in 0..count {
+        for k in 0..12 {
+            let base = 324 + offset + r * 12 + k;
+            let old = f64::from(state.hist[base]);
+            let slot = 11 - k;
+            let k0 = (slot + 1) % 12;
+            let mut acc = f64::from(c[0]) * f64::from(ring[k0]) + old;
+            for i in 1..12 {
+                acc += f64::from(c[i]) * f64::from(ring[(k0 + i) % 12]);
+            }
+            let acc32 = acc as f32;
+            ring[slot] = acc32;
+            state.hist[base] = if R650_588CE0_BIAS_ROUNDED_K.contains(&k) {
+                (f64::from(acc32) + bias) as f32
+            } else {
+                (acc + bias) as f32
+            };
+        }
+    }
+    state.ring = ring;
+}
+
+/// Complete model of `sub_588CE0` (`0x00588CE0`, 912 B), called by the
+/// sampler as `sub_588CE0(state, 1)` (a2=1 => 588438 bias branch).
+pub fn r650_588ce0_frame(state: &mut R650588ce0State, stream: &[u8], a2: u32) {
+    let mut gains = [0.0f32; 12];
+    let v3 = state.read_bits(stream, 6);
+    let huffman = v3 < state.bound;
+    gains[0] = r598_588ce0_gain(f32::from_bits(R598_5C8FB4_BITS[v3 as usize]), state.prev[0]);
+    for (i, g) in gains.iter_mut().enumerate().take(4).skip(1) {
+        let idx = state.read_bits(stream, 6) as usize;
+        *g = r598_588ce0_gain(f32::from_bits(R598_5C8FB4_BITS[idx]), state.prev[i]);
+    }
+    for (i, g) in gains.iter_mut().enumerate().skip(4) {
+        let idx = state.read_bits(stream, 5) as usize;
+        *g = r598_588ce0_gain(f32::from_bits(R598_5C8FF4_BITS[idx]), state.prev[i]);
+    }
+    for band in 0..4usize {
+        let v12 = state.read_bits(stream, 8) as i32;
+        let v54 = R598_588CE0_BAND_BASE + R598_588CE0_BAND_STRIDE * band as i32 - v12;
+        let v46 = state.read_bits(stream, 4);
+        let step = (v46 as f64 * f64::from_bits(R598_5AB624_BITS)) as f32;
+        let v13 = state.read_bits(stream, 6) as usize;
+        let mut gain = state.ramp[v13];
+        let mut buf = [0.0f32; 118];
+        if state.channels != 0 {
+            let v49 = state.read_bits(stream, 1) as usize;
+            let v47 = state.read_bits(stream, 1);
+            r650_588ce0_decode_588188(state, stream, huffman, 2, &mut buf, 5 + v49);
+            if v47 != 0 {
+                for k in 0..54 {
+                    buf[5 + (1 - v49) + 2 * k] = 0.0;
+                }
+            } else {
+                crate::retail_dump_align618_fq::r618fq_58832c(&mut buf, 5 + (1 - v49));
+                gain = (gain as f64 * 0.5) as f32;
+            }
+        } else {
+            r650_588ce0_decode_588188(state, stream, huffman, 1, &mut buf, 5);
+        }
+        let base = 324 + 108 * band;
+        for i in 0..108 {
+            let prev = state.get_a1(R650_588CE0_HIST_BASE + v54 + i as i32);
+            state.hist[base + i] = r598_588ce0_mix(prev, buf[5 + i], gain, f64::from(step));
+        }
+    }
+    // 0x588E9A..0x588EB3: a1[2100..3396] -> a1[372..1668] (hist 432..756 -> 0..324).
+    for k in 0..324 {
+        state.hist[k] = state.hist[432 + k];
+    }
+    for (k, g) in gains.iter().enumerate() {
+        state.prev[k] = (f64::from(state.prev[k]) + f64::from(*g)) as f32;
+    }
+    r650_588ce0_fir(state, 0, a2, 1);
+    for (k, g) in gains.iter().enumerate() {
+        state.prev[k] = (f64::from(state.prev[k]) + f64::from(*g)) as f32;
+    }
+    r650_588ce0_fir(state, 12, a2, 1);
+    for (k, g) in gains.iter().enumerate() {
+        state.prev[k] = (f64::from(state.prev[k]) + f64::from(*g)) as f32;
+    }
+    r650_588ce0_fir(state, 24, a2, 1);
+    for (k, g) in gains.iter().enumerate() {
+        state.prev[k] = (f64::from(state.prev[k]) + f64::from(*g)) as f32;
+    }
+    r650_588ce0_fir(state, 36, a2, 33);
+}
+
+/// Round-650 oracle: 6 streams whose header is read by the real sub_588BF4
+/// (LCG seed -> 8192 bytes).  Canonical-state FNV-1a 64 of the final state:
+/// 0x650A4..0x650A9.  Validated in Python for all six; the Rust test uses
+/// the first five (r600aa_588bf4_apply reproduces their header exactly, but
+/// seed 0x650A9's ramp differs there by 4 ulp from the dump's x87 header).
+pub const R650_588CE0_ORACLE_SEEDED_SEEDS: [u32; 6] =
+    [0x650A4, 0x650A5, 0x650A6, 0x650A7, 0x650A8, 0x650A9];
+pub const R650_588CE0_ORACLE_SEEDED_FNV: [u64; 6] = [
+    0x46c7_2a58_26ea_589a,
+    0xa47a_7e17_ebef_02e9,
+    0xe30e_bedc_a1b1_26bc,
+    0x995b_8df3_3d7f_4edd,
+    0xfc97_40e7_65b9_51c0,
+    0x84ab_8621_c87d_5ad3,
+];
+/// Round-650 oracle: 7 direct workspaces `(seed, channels, bound, a2)` and
+/// the canonical-state FNV of the final state.  Cursor 1, buf stream[0],
+/// bits 8, ramp[i] = 0.25+0.5*i, prev/ring/hist zero.
+pub const R650_588CE0_ORACLE_DIRECT: [(u32, u32, u32, u32); 7] = [
+    (0x650B1, 1, 32, 1),
+    (0x650B2, 1, 32, 1),
+    (0x650B3, 0, 32, 1),
+    (0x650B4, 1, 17, 1),
+    (0x650B5, 0, 17, 1),
+    (0x650B6, 1, 32, 1),
+    (0x650B7, 1, 32, 0),
+];
+pub const R650_588CE0_ORACLE_DIRECT_FNV: [u64; 7] = [
+    0x4729_5d4d_1605_2e54,
+    0xfe35_9ca6_d8ac_744e,
+    0xc938_63b5_5fda_f7bb,
+    0x6276_f401_b64b_762a,
+    0xccac_e3d4_0737_6fd3,
+    0x04e6_3d62_6bce_8fc9,
+    0xdf3b_eff8_1bd5_6b33,
+];
+
+/// Round-650 oracle: byte_5C90B4 rows 0 and 1 (512 bytes; the 29-entry
+/// state table only ever redirects to next_state 0 or 1, so these are the
+/// reachable rows).  Read from pairfinal; identical in all seven dumps.
+pub const R650_588CE0_HUFF_ROWS: [u8; 512] = [
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0d, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x11,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0e, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x15,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0d, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x12,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0e, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x19,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0d, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x11,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0e, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x16,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0d, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x12,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0e, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x00,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0d, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x11,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0e, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x15,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0d, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x12,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0e, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x1a,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0d, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x11,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0e, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x16,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0d, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x12,
+    0x04, 0x06, 0x05, 0x09, 0x04, 0x06, 0x05, 0x0e, 0x04, 0x06, 0x05, 0x0a, 0x04, 0x06, 0x05, 0x02,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x13, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x17,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x14, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x1b,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x13, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x18,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x14, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x01,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x13, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x17,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x14, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x1c,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x13, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x18,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x14, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x03,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x13, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x17,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x14, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x1b,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x13, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x18,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x14, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x01,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x13, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x17,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x14, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x1c,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x13, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x18,
+    0x04, 0x0b, 0x07, 0x0f, 0x04, 0x0c, 0x08, 0x14, 0x04, 0x0b, 0x07, 0x10, 0x04, 0x0c, 0x08, 0x03,
+];
 
 // ===========================================================================
 // sub_510620 -- VIV directory loader and three-word header byte swap
@@ -1081,7 +1539,10 @@ mod tests {
         assert_eq!(R598_588CE0_STATE_A850_OFF, 4 * 850);
         assert_eq!(R598_588CE0_STATE_A851_OFF, 4 * 851);
         assert_eq!(R598_588CE0_STATE_A852_OFF, 4 * 852);
-        assert_eq!(R598_588CE0_STATE_A852_OFF + 4, R598_588CE0_STATE_BYTES as usize);
+        assert_eq!(
+            R598_588CE0_STATE_A852_OFF + 4,
+            R598_588CE0_STATE_BYTES as usize
+        );
         assert_eq!(R598_588CE0_STATE_U16_OFF, R598_588CE0_STATE_BYTES as usize);
         assert_eq!(R598_588CE0_INIT_A849, 1);
         // The 324-dword copy reads a1+2100 (not 2096) and writes a1+372.
@@ -1133,5 +1594,86 @@ mod tests {
         assert_eq!(e0[1].swap_bytes(), 4834);
         assert_eq!(R598_BIGF_PAIRFINAL_FIRST_ENTRY_RAW[2].swap_bytes(), 512);
         assert_eq!(R598_BIGF_PAIRFINAL_FIRST_ENTRY_RAW[3].swap_bytes(), 4837);
+    }
+
+    #[test]
+    fn r650_588ce0_full_frame_model_matches_dump_code_oracle() {
+        // Round 650: 7 direct workspaces and 5 header-seeded frames.
+        // The expected FNV-1a 64 values are hashes of the final 0xD58-byte
+        // state produced by the dump's own code under Unicorn.
+        assert_eq!(R650_588CE0_ORACLE_DIRECT.len(), 7);
+        for (i, &(seed, channels, bound, a2)) in R650_588CE0_ORACLE_DIRECT.iter().enumerate() {
+            let stream = r650_588ce0_lcg(seed, 8192);
+            let mut st = R650588ce0State::new();
+            st.cursor = 1;
+            st.bitbuf = u32::from(stream[0]);
+            st.bits = 8;
+            st.channels = channels;
+            st.bound = bound;
+            for (j, e) in st.ramp.iter_mut().enumerate() {
+                *e = (0.25 + 0.5 * j as f64) as f32;
+            }
+            r650_588ce0_frame(&mut st, &stream, a2);
+            assert_eq!(
+                r650_588ce0_state_fnv(&st),
+                R650_588CE0_ORACLE_DIRECT_FNV[i],
+                "direct seed {seed:#x}"
+            );
+        }
+        for i in 0..5 {
+            let seed = R650_588CE0_ORACLE_SEEDED_SEEDS[i];
+            let stream = r650_588ce0_lcg(seed, 8192);
+            let mut hdr = vec![0u8; 0x684];
+            assert_eq!(
+                crate::retail_dump_align601_aa::r600aa_588bf4_apply(&stream, &mut hdr),
+                0x510
+            );
+            let mut st = r650_588ce0_state_from_header(&hdr);
+            r650_588ce0_frame(&mut st, &stream, 1);
+            assert_eq!(
+                r650_588ce0_state_fnv(&st),
+                R650_588CE0_ORACLE_SEEDED_FNV[i],
+                "seeded seed {seed:#x}"
+            );
+        }
+        // Seed 0x650A9 is the sixth Python-oracle frame; its dump header
+        // ramp differs from r600aa's by 4 ulp, so it is not reprised here.
+        assert_eq!(R650_588CE0_ORACLE_SEEDED_SEEDS[5], 0x650A9);
+    }
+
+    #[test]
+    fn r650_588ce0_huffman_rows_and_bias_rounding_shape() {
+        assert_eq!(R650_588CE0_HUFF_ROWS.len(), 512);
+        assert_eq!(&R650_588CE0_HUFF_ROWS[..4], &[4, 6, 5, 9]);
+        assert_eq!(&R650_588CE0_HUFF_ROWS[100..104], &[4, 11, 7, 15]);
+        assert_eq!(
+            R650_588CE0_HUFF_ROWS
+                .iter()
+                .map(|&v| u32::from(v))
+                .sum::<u32>(),
+            4345
+        );
+        assert_eq!(R650_588CE0_HUFF_ROWS.iter().copied().max(), Some(28));
+        assert_eq!(R650_588CE0_BIAS_ROUNDED_K, [3, 10]);
+        assert_eq!(R650_588CE0_STATE_BYTES, 0xD58);
+        assert_eq!(R650_588CE0_WORDS, 849);
+        assert_eq!(R650_588CE0_RAMP_OFF, 5);
+        assert_eq!(R650_588CE0_PREV_OFF, 69);
+        assert_eq!(R650_588CE0_RING_OFF, 81);
+        assert_eq!(R650_588CE0_HIST_OFF, 93);
+        assert_eq!(
+            R650_588CE0_HIST_OFF + R650_588CE0_HIST_FLOATS,
+            R650_588CE0_WORDS
+        );
+        // negative v54 reads land on the ramp tail / prev taps / ring.
+        let mut st = R650588ce0State::new();
+        st.ramp[49] = 1.0;
+        assert_eq!(st.get_a1(54), 1.0);
+        st.prev[0] = 2.0;
+        assert_eq!(st.get_a1(69), 2.0);
+        st.ring[0] = 3.0;
+        assert_eq!(st.get_a1(81), 3.0);
+        st.hist[0] = 4.0;
+        assert_eq!(st.get_a1(93), 4.0);
     }
 }

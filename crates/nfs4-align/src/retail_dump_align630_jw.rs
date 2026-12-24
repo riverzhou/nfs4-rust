@@ -263,8 +263,13 @@ pub const R630JW_566428_TAG_6: u32 = 6;
 // sub_588188
 pub const R630JW_588188_MAX: i32 = 108;
 pub const R630JW_588188_ROW_BYTES: usize = 256;
-/// (next_state, bits_consumed, value_bits): 8 rows of `dword_5C92B4[3*sym]`.
-pub const R630JW_588188_STATE: [(u32, u32, u32); 8] = [
+/// (next_state, bits_consumed, value_bits): the 29 triples of
+/// `dword_5C92B4[3*sym]` at 0x5C92B4..0x5C9410.  **Round 650 correction:**
+/// the table has 29 entries, not 8 — symbols 8..28 carry the signed values
+/// +-1..+-6 (f32 bit patterns) with advance 3..8 and next_state 1.
+/// `next_state` is only ever 0 or 1, so only the first two 256-byte rows of
+/// `byte_5C90B4` are reachable.
+pub const R630JW_588188_STATE: [(u32, u32, u32); 29] = [
     (1, 8, 0),
     (1, 7, 0),
     (0, 8, 0),
@@ -273,6 +278,27 @@ pub const R630JW_588188_STATE: [(u32, u32, u32); 8] = [
     (0, 2, 0xBF80_0000),
     (0, 2, 0x3F80_0000),
     (0, 3, 0xBF80_0000),
+    (0, 3, 0x3F80_0000),
+    (1, 4, 0xC000_0000),
+    (1, 4, 0x4000_0000),
+    (1, 3, 0xC000_0000),
+    (1, 3, 0x4000_0000),
+    (1, 5, 0xC040_0000),
+    (1, 5, 0x4040_0000),
+    (1, 4, 0xC040_0000),
+    (1, 4, 0x4040_0000),
+    (1, 6, 0xC080_0000),
+    (1, 6, 0x4080_0000),
+    (1, 5, 0xC080_0000),
+    (1, 5, 0x4080_0000),
+    (1, 7, 0xC0A0_0000),
+    (1, 7, 0x40A0_0000),
+    (1, 6, 0xC0A0_0000),
+    (1, 6, 0x40A0_0000),
+    (1, 8, 0xC0C0_0000),
+    (1, 8, 0x40C0_0000),
+    (1, 7, 0xC0C0_0000),
+    (1, 7, 0x40C0_0000),
 ];
 pub const R630JW_588188_RUN_BASE: u32 = 7;
 pub const R630JW_588188_RUN_BITS: u32 = 6;
@@ -1313,6 +1339,21 @@ mod tests {
         assert_eq!(R630JW_588188_STATE[5], (0, 2, 0xBF80_0000));
         assert_eq!(R630JW_588188_STATE[6], (0, 2, 0x3F80_0000));
         assert_eq!(R630JW_588188_STATE[7], (0, 3, 0xBF80_0000));
+        // Round 650 correction: the dump table continues to symbol 28.
+        assert_eq!(R630JW_588188_STATE.len(), 29);
+        assert_eq!(R630JW_588188_STATE[8], (0, 3, 0x3F80_0000));
+        assert_eq!(R630JW_588188_STATE[9], (1, 4, 0xC000_0000));
+        assert_eq!(R630JW_588188_STATE[28], (1, 7, 0xC0C0_0000));
+        // Symbols 8..28 are reachable through real row bytes; the old
+        // 8-entry model indexed out of bounds on them.  row0 key 15 ->
+        // symbol 26 (+6.0), state 1 key 0 -> symbol 5 (-1.0).
+        let mut rows = [2u8; 8 * 256];
+        rows[15] = 26;
+        rows[256] = 5;
+        let (out, _, _) = r630jw_588188_model(true, 1, &[15, 0, 0, 0, 0, 0, 0, 0], &rows);
+        assert_eq!(out[0], 6.0);
+        assert_eq!(out[1], -1.0);
+        assert!(out[2..].iter().all(|&v| v == 0.0));
         assert_eq!(&R630JW_588188_ROW0[..4], &[4, 6, 5, 9]);
         assert_eq!(&R630JW_588188_ROW100[..4], &[4, 11, 7, 15]);
 

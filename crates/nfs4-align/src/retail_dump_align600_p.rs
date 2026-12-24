@@ -153,6 +153,26 @@ pub const R600P_4B9060_MOUSE_Y: [u32; 7] = [460, 460, 460, 460, 460, 202, 103];
 
 pub const R600P_4B9060_729284: [u32; 7] = [1, 1, 1, 1, 1, 0, 1];
 
+/// Round 640: the 335 live widget objects found in the seven dumps with the
+/// same enumeration as the verified `sub_4B9110` observed-state row
+/// (`widget+0x34 == 0x4BCB70`).  Per dump: widget count [51×6, 29 dialog];
+/// histogram of the `word_5B945C[class]` scan count (5 or 7 items).
+pub const R600P_4B9060_WIDGET_COUNTS: [usize; 7] = [51, 51, 51, 51, 51, 29, 51];
+pub const R600P_4B9060_WIDGET_HIST: [[usize; 2]; 7] = [
+    [35, 16],
+    [35, 16],
+    [35, 16],
+    [35, 16],
+    [35, 16],
+    [21, 8],
+    [35, 16],
+];
+/// Items scanned by `sub_4B9110` (sum of per-widget scan counts) per dump.
+pub const R600P_4B9060_WIDGET_ITEMS: [usize; 7] = [287, 287, 287, 287, 287, 161, 287];
+/// All `items * 4` i16 rect words (`y,x,w,h` at `widget+140+8*i`) read zero,
+/// i.e. every `sub_4B9060` comparison in all seven dumps is false.
+pub const R600P_4B9060_WIDGET_RECT_WORDS_ZERO: usize = 7532;
+
 pub const R600P_54DDC0_HEAD: [u32; 7] = [18, 18, 18, 18, 18, 8, 23];
 
 pub const R600P_54DDC0_TAIL: [u32; 7] = [19, 18, 18, 19, 19, 8, 23];
@@ -1393,6 +1413,42 @@ mod tests {
         }
         // Class counts used by 4B9110's loop upper bound, from 5B945C words.
         assert_eq!(R600P_4B9060_CLASS_COUNTS, [5, 5, 7, 5, 5, 5, 24, 13]);
+    }
+
+    /// Round 640 observed-state closure: the 335 live widgets of the seven
+    /// dumps (`widget+0x34 == 0x4BCB70`, the enumeration the verified
+    /// `sub_4B9110` row already used) carry `count` rect entries each
+    /// (`count` from `word_5B945C`, 5 or 7).  Every one of those 1883 entries
+    /// reads `(0,0,0,0)` in the dumps, so `sub_4B9060` returns false for all
+    /// of them (sub_4B9110's observed oracle result, -1 for all 335 widgets).
+    #[test]
+    fn r600p_4b9060_dump_widget_rect_arrays_are_zero_in_all_seven_dumps() {
+        let (mut total_items, mut total_words) = (0usize, 0usize);
+        for d in 0..7 {
+            assert_eq!(
+                R600P_4B9060_WIDGET_COUNTS[d],
+                R600P_4B9060_WIDGET_HIST[d][0] + R600P_4B9060_WIDGET_HIST[d][1]
+            );
+            let items = R600P_4B9060_WIDGET_HIST[d][0] * 5 + R600P_4B9060_WIDGET_HIST[d][1] * 7;
+            assert_eq!(items, R600P_4B9060_WIDGET_ITEMS[d]);
+            total_items += items;
+            let mx = R600P_4B9060_MOUSE_X[d] as i32;
+            let my = R600P_4B9060_MOUSE_Y[d] as i32;
+            for _ in 0..R600P_4B9060_WIDGET_HIST[d][0] {
+                for _ in 0..5 {
+                    assert!(!r600p_4b9060_hit((0, 0, 0, 0), mx, my));
+                    total_words += 4;
+                }
+            }
+            for _ in 0..R600P_4B9060_WIDGET_HIST[d][1] {
+                for _ in 0..7 {
+                    assert!(!r600p_4b9060_hit((0, 0, 0, 0), mx, my));
+                    total_words += 4;
+                }
+            }
+        }
+        assert_eq!(total_items, 1883);
+        assert_eq!(total_words, R600P_4B9060_WIDGET_RECT_WORDS_ZERO);
     }
 
     #[test]

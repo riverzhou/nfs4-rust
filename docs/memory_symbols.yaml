@@ -2129,6 +2129,216 @@ layouts:
         confidence: inferred
         evidence: "sub_449B30:400-430 and :600-800 update the shared quadrant accumulator at racer+0x57C; sub_44D7E0:44-58 tests >0.5 and passes it to sub_527F60 (flame emit value); model name field_57c in retail_align_upgrade68.rs"
 
+      - name: input_action7_flag
+        offset: 0x46C
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "sub_460A90:20 sets this byte from (byte_81A897 & 0xF) == 7 (the replay input action nibble loaded in sub_511FA0:22); consumer sub_40B510:16-35 runs sub_40A040(racer, 1, agent) for the racer's owned agents and a sub_409600(racer, 25, ...) fallback. Label names the observed nibble-7 action; pairfinal all 8 = 0"
+
+      - name: input_action8_flag
+        offset: 0x46D
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "sub_460A90:21 sets this byte from (byte_81A897 & 0xF) == 8; sub_40B800:32-48 advances dword_5CCA20[racer_team] through sub_40B6A0 and clears the 640-tick slot deadline. Label names the observed nibble-8 action; pairfinal all 8 = 0"
+
+      - name: input_action9_flag
+        offset: 0x46E
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "sub_460A90:22 sets this byte from (byte_81A897 & 0xF) == 9; sub_40B510:42-57 runs sub_40A040(racer, 2, agent) for agents owned by this racer. Label names the observed nibble-9 action; pairfinal all 8 = 0"
+
+      - name: race_finished_flag
+        offset: 0x46F
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "sub_52B400:112-119 sets it to 1 when the lap/total-laps finish condition writes race state 3 (sub_52BD50:31 and sub_523E90:20 also set it); sub_4168E0 clears it when the race is not past the finish. Read in sub_40FB90:14-18 and sub_40FD90:11-15: when nonzero only the physics/engine update runs and AI/input handling is skipped; sub_501860:173 zeroes traction outputs while set. pairfinal all 8 = 0. Best reading: race-finished flag"
+
+      - name: handling_inhibit_timer
+        offset: 0x470
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 countdown at racer+0x470. sub_44DDD0:9-10 decrements it when nonzero; sub_4448D0:164 and sub_448680:18 clear it; sub_417100:29 and sub_417260:107 write 256 after restoring car state and sub_448FC0:52 writes 32 after a road reset. While nonzero sub_417A10:13 and sub_417BC0:49 gate the AI aim/heading update and sub_501860:173 zeroes traction outputs. pairfinal all 8 = 0"
+
+      - name: handling_spec_ptr
+        offset: 0x474
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_445090:24 writes racer+0x474 = a2 (v14[285]); caller sub_4458B0:45 passes &unk_66CAD8 + 1124*i. All 6 initialized dumps (pause included) have racer_i+0x474 = 0x66CAD8 + 0x464*i (pairfinal 6736600, 6737724, 6738848, 6739972, 6741096, 6742220, 6743344, 6744468). Read throughout handling (e.g. sub_40D2E0:21 reads spec+0x178, sub_4FCAD0 builds the per-gear arrays below)"
+
+      - name: gear_rpm_ratio_0
+        offset: 0x478
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:467-515 builds per-gear arrays for m < spec.gear_count (7 in pairfinal), where spec_rpm=*(float*)(spec+0x98+4m) and spec.max_rpm is the int at spec+0x178. It first sets racer[0x498+4m] = spec_rpm!=0 ? 1/spec_rpm : 0.01f, then racer[0x478+4m] = 1/(spec.max_rpm*racer[0x498+4m]) = spec_rpm/spec.max_rpm (or 1/(spec.max_rpm*0.01)). Slot m=0: pairfinal racer0=-0.030798802. Reader sub_417BC0:39-45 computes speed*racer[0x478+4*gear]*spec.max_rpm and clamps to spec[0x174]. All 6 initialized dumps x 8 racers match the formula (183-186 entries/dump because gear_count varies)"
+
+      - name: gear_rpm_ratio_1
+        offset: 0x47C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 per-gear array at 0x478, slot m=1 (normalized rpm-per-speed; zero spec_rpm falls back to 0.01f inverse); pairfinal racer0=0.01369863; 5 dumps x 8 racers formula match"
+
+      - name: gear_rpm_ratio_2
+        offset: 0x480
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 per-gear array at 0x478, slot m=2; pairfinal racer0=0.03348011; 5 dumps x 8 racers formula match"
+
+      - name: gear_rpm_ratio_3
+        offset: 0x484
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 per-gear array at 0x478, slot m=3; pairfinal racer0=0.022030203; 5 dumps x 8 racers formula match"
+
+      - name: gear_rpm_ratio_4
+        offset: 0x488
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 per-gear array at 0x478, slot m=4; pairfinal racer0=0.016232781; 5 dumps x 8 racers formula match"
+
+      - name: gear_rpm_ratio_5
+        offset: 0x48C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 per-gear array at 0x478, slot m=5; pairfinal racer0=0.01202965; 5 dumps x 8 racers formula match"
+
+      - name: gear_rpm_ratio_6
+        offset: 0x490
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 per-gear array at 0x478, slot m=6; pairfinal racer0=0.009855617; 5 dumps x 8 racers formula match. sub_4FDBF0:39 indexes this row via 0x490+4*gear_count (0x4AC for gear_count=7), so the adjacent inverse row participates in its shift decision"
+
+      - name: gear_speed_per_rpm_0
+        offset: 0x498
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:469-483 sets this per-gear row: racer[0x498+4m] = 1/spec_rpm when *(float*)(spec+0x98+4m) != 0, else 0.01f (0x3C23D70A), m < spec.gear_count. Slot m=0: pairfinal racer0=-0.00444778 (1/-224.83127). Reader sub_4FFA20:597-605 reads racer[0x498+4*current_gear] and scales it by 8*10240 to compare forward speed; sub_4FFA20:649-653 multiplies it by spec.max_rpm. All 6 initialized dumps x 8 racers match the formula"
+
+      - name: gear_speed_per_rpm_1
+        offset: 0x49C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 inverse-rpm array at 0x498, slot m=1 (spec_rpm=0 -> 0.01f); pairfinal racer0=0.0099999998; 5 dumps x 8 racers formula match"
+
+      - name: gear_speed_per_rpm_2
+        offset: 0x4A0
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 inverse-rpm array at 0x498, slot m=2; pairfinal racer0=0.0040915725; 5 dumps x 8 racers formula match"
+
+      - name: gear_speed_per_rpm_3
+        offset: 0x4A4
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 inverse-rpm array at 0x498, slot m=3; pairfinal racer0=0.0062181135; 5 dumps x 8 racers formula match"
+
+      - name: gear_speed_per_rpm_4
+        offset: 0x4A8
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 inverse-rpm array at 0x498, slot m=4; pairfinal racer0=0.008438868; 5 dumps x 8 racers formula match"
+
+      - name: gear_speed_per_rpm_5
+        offset: 0x4AC
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 inverse-rpm array at 0x498, slot m=5; pairfinal racer0=0.011387389; 5 dumps x 8 racers formula match. sub_4FDBF0:39 reads racer[0x490+4*gear_count] which is this slot for gear_count=7 (0.011387389), comparing spec.max_rpm*value against spec[0x17C]"
+
+      - name: gear_speed_per_rpm_6
+        offset: 0x4B0
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 inverse-rpm array at 0x498, slot m=6; pairfinal racer0=0.013899312; 5 dumps x 8 racers formula match"
+
+      - name: gear_torque_scale_0
+        offset: 0x4B8
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:484-503 sets this per-gear row: racer[0x4B8+4m] = (spec_rpm/spec[8]) * 0.1 * spec[0xD8+4m], spec_rpm=*(float*)(spec+0x98+4m), flt_59BBA0=0.1, m < gear_count. Slot m=0: pairfinal racer0=-0.011068616. sub_4FFA20:382-388 and :827-832 multiply the sub_4FDAC0 interpolated torque-curve value by racer[0x4B8+4*gear]. All 6 initialized dumps x 8 racers match"
+
+      - name: gear_torque_scale_1
+        offset: 0x4BC
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 torque-scale array at 0x4B8, slot m=1 (spec_rpm=0 -> 0.0); pairfinal racer0=0.0; 5 dumps x 8 racers formula match"
+
+      - name: gear_torque_scale_2
+        offset: 0x4C0
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 torque-scale array at 0x4B8, slot m=2; pairfinal racer0=0.012934654; 5 dumps x 8 racers formula match"
+
+      - name: gear_torque_scale_3
+        offset: 0x4C4
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 torque-scale array at 0x4B8, slot m=3; pairfinal racer0=0.008610082; 5 dumps x 8 racers formula match"
+
+      - name: gear_torque_scale_4
+        offset: 0x4C8
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 torque-scale array at 0x4B8, slot m=4; pairfinal racer0=0.0063442704; 5 dumps x 8 racers formula match"
+
+      - name: gear_torque_scale_5
+        offset: 0x4CC
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 torque-scale array at 0x4B8, slot m=5; pairfinal racer0=0.0048096394; 5 dumps x 8 racers formula match"
+
+      - name: gear_torque_scale_6
+        offset: 0x4D0
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0 torque-scale array at 0x4B8, slot m=6; pairfinal racer0=0.0046709557; 5 dumps x 8 racers formula match. Read by sub_4FCAD0:547-552 as racer[0x4B4+4*gear_count] (=0x4D0 for gear_count=7) in the 0x4D8 scalar formula"
+
+      - name: speed_cubed_torque_scale
+        offset: 0x4D8
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:535-607: idx=int(spec[0x17C]*spec[0x94+4*gear_count])/500 (spec[0x94+4*gc] is the top-entry rpm_per_speed field at 0x98-4), v=spec[0x118+4*idx]*racer[0x4B4+4*gear_count]/spec[0xD4+4*gear_count]; the first product uses spec+0x17C (top speed) and the racer array slot 0x4D0 for gear_count=7. In normal race mode dword_7C4BEC=0/dword_7C4BF4=0 it then divides by ((1+*(info+0x50))/3), by spec[0x17C]^3*0.36757159, and multiplies by 0.98 (else branch is x1.5 path). All 6 initialized dumps x 8 racers match. sub_4FFA20:57,74-90 uses the value as the coefficient of forward_speed^3 after scaling by (1+racer[0x578]*0.5), so the label is inferred from that use"
+
+      - name: engine_rpm
+        offset: 0x4E0
+        type: i32
+        phase: race
+        confidence: verified
+        evidence: "sub_40D2E0:14-92 computes target rpm from speed*rpm_per_speed[gear], chooses the closest gear and clamps to spec[0x174]/spec[0x178], smooths racer+0x4E0 toward the target (>>3), then stores it. sub_4FFA20:183-184,318-319,690-693 clamps racer+0x4E0 to spec[372]/spec[376] (v76[93]/v76[94]) and uses it for shift decisions; sub_4FFA20:147-159 subtracts 150 while the finish flag is set. pairfinal i32 = 1030,1674,1443,1136,1604,1372,1104,1299"
+
+      - name: local_planar_speed_signed
+        offset: 0x4F4
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_501800:7-16 (called from sub_502370:66 before sub_501860) sets racer[0x4F4]=sqrt(local_velocity_right(0x434)^2+local_velocity_forward(0x43C)^2); when forward<0 it toggles the float sign bit at racer+0x4F7, making this a signed planar speed in the handling frame. Readers: sub_4FDBF0:58-60 and sub_4FE130:70-72 multiply it by spec rpm_per_speed[gear] to form an rpm-like value; sub_4FFA20:301/617 and sub_502E70:31 use fabs/thresholds (+-0.3). pairfinal racer0=0.19672784 while the in-snapshot sqrt(0x434,0x43C) is 0.15738228 (writer runs before sub_501860 changes local velocity); the other 7 racers were not written in this snapshot"
+
   CameraPose:
     # 32 camera modes x 2 slots, 0x190 (400 B) per object:
     #   unk_65A9F0 + 0x320*kind + 0x190*slot; pointer table dword_660DF0[2*kind+slot].

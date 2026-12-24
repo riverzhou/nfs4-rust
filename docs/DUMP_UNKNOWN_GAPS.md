@@ -1,5 +1,57 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round 664 更新（2026-12-25）**：对 `Racer:0x46C..0x518` 的 172 B 做 handling-spec
+> 静态字段级映射，闭合 **30 个字段 / 108 B**（`inferred` 28 个、`verified` 2 个），
+> 其余 64 B 未命名。6 份已初始化 dump（pairfinal/gstatecheck/gstatecheck2/inputlive/
+> inputlive2/pause）的 48 个 racer 全量对照；dialog 未初始化。
+> - `handling_spec_ptr` @0x474（ptr32，verified）：`sub_445090:24` 写
+>   `v14[285]=a2`，`sub_4458B0:45` 传 `&unk_66CAD8 + 1124*i`；6 dump 的
+>   `racer_i+0x474 = 0x66CAD8 + 0x464*i`。`sub_4FCAD0` 通过该指针读 spec 的
+>   `gear_count`(+0x0C)、`rpm_per_speed` 数组(+0x98)、`max_rpm`(+0x178) 等。
+> - 三行 per-gear 派生数组（`sub_4FCAD0:467-515`，`m < spec.gear_count`）：令
+>   `spec_rpm=*(f32*)(spec+0x98+4m)`，先写
+>   `racer[0x498+4m] = spec_rpm!=0 ? 1/spec_rpm : 0.01f`，再写
+>   `racer[0x478+4m] = 1/(max_rpm*racer[0x498+4m])`，并按
+>   `racer[0x4B8+4m] = spec_rpm/spec[8]*0.1*spec[0xD8+4m]` 写第三行；
+>   分别命名 `gear_speed_per_rpm_0..6`、`gear_rpm_ratio_0..6`、
+>   `gear_torque_scale_0..6`。reader：`sub_417BC0:39-45` 用 0x478 行算 rpm 目标并夹到
+>   `spec[0x174]`；`sub_4FFA20:597-605/649-653` 读 0x498 行；`sub_4FFA20:382-388/
+>   827-832` 用 0x4B8 行乘 `sub_4FDAC0` 的扭矩曲线值。6 dump 的 369 个 gear 条目
+>   （48 racer，gear_count 6 或 7）三条公式全部逐字匹配。
+> - `speed_cubed_torque_scale` @0x4D8（f32，inferred）：`sub_4FCAD0:535-607` 以
+>   `idx=int(spec[0x17C]*spec[0x94+4*gc])/500` 查 spec+0x118 扭矩曲线，乘
+>   `racer[0x4B4+4*gc]`（=0x4D0，gear_count=7）、除 spec[0xD4+4*gc]、再除
+>   `spec[0x17C]^3*0.36757159`、乘 0.98；`sub_4FFA20:57,74-90` 把它当
+>   `forward_speed^3` 的系数（含 0x578 slip ×0.5）。48/48 dump×racer 匹配。
+> - `engine_rpm` @0x4E0（i32，verified）：`sub_40D2E0:14-92` 由
+>   `speed*rpm_per_speed[gear]` 选档/夹到 `spec[0x174]..spec[0x178]`，
+>   以 `>>3` 平滑后写 +0x4E0；`sub_4FFA20` 多处拿它做 shift 门限。
+> - `local_planar_speed_signed` @0x4F4（f32，inferred）：`sub_501800:7-16`
+>   （由 `sub_502370:66` 在 `sub_501860` 前调用）写
+>   `sqrt(local_velocity_right(0x434)^2 + local_velocity_forward(0x43C)^2)`，
+>   forward<0 时翻 0x4F7 符号位；`sub_4FDBF0:58-60`/`sub_4FE130:70-72` 把它
+>   乘 `rpm_per_speed[gear]`，`sub_4FFA20` 用 ±0.3 门限。快照中 24/48 与
+>   `sqrt(0x434,0x43C)` 吻合（其余是 writer 之后 `sub_501860` 又改了速度或未写）。
+> - 4 个 u8 动作/完赛标志与 1 个 u32 计时器：`input_action7_flag` @0x46C、
+>   `input_action8_flag` @0x46D、`input_action9_flag` @0x46E 由 `sub_460A90:20-22`
+>   写 `(byte_81A897&0xF)==7/8/9`；`race_finished_flag` @0x46F 由 `sub_52B400:119`
+>   等完赛路径置 1、`sub_40FB90:14`/`sub_40FD90:11` 在读到时跳过 AI/input；
+>   `handling_inhibit_timer` @0x470 由 `sub_44DDD0:9-10` 每 tick 递减、
+>   `sub_417100:29`/`sub_417260:107` 置 256、`sub_448FC0:52` 置 32，非零时
+>   `sub_501860:173` 清零牵引输出。均 inferred，dump 值为 0。
+> - 余 64 B：三行数组的 slot 7（0x494/0x4B4/0x4D4，三个 4 B 槽，循环不写、
+>   未发现 reader）、`0x4DC..0x4E0` grip-bonus flag（`sub_4FF6B0` 读，
+>   car-info 谓词语义未闭合）、`0x4E4..0x4F4` 的 engine/shift 状态 dword
+>   （0x4F0 仅清零）、`0x4F8..0x518` 的动态速度/slip 浮点（0x508 仅清零）。
+>
+> 计数：Racer fields 246→**276**，covered 1364→**1472**/2772
+> （49.21%→**53.10%**），unknown 1408→**1300**，gaps 33→**38**；全 layout
+> fields 382→**412**、covered 2069→**2177**、unknown 1439→**1331**、
+> gaps 43→**48**；实例级 unknown 11416→**10552**。新台账
+> `build/recon/round664/s1_gap_ledger_after_round664.json`，证据
+> `build/recon/round664/s1_handling_evidence.json`，完整报告
+> `build/recon/round664/s1_handling_REPORT.md`。
+
 > **Round 663 更新（2026-12-25）**：复核余下 44 gap。发现 Round591/655 的
 > "pointer-index reader watch" 是假阴性：Hex-Rays 会把 `pose+0xFC` 写成
 > `(float*)pose[63]`、`+0x100` 写成 `[64]`、`+0x158/+0x15C` 写成 `[86]/[87]`，

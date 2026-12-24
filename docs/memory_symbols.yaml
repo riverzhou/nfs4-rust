@@ -2339,6 +2339,82 @@ layouts:
         confidence: inferred
         evidence: "sub_501800:7-16 (called from sub_502370:66 before sub_501860) sets racer[0x4F4]=sqrt(local_velocity_right(0x434)^2+local_velocity_forward(0x43C)^2); when forward<0 it toggles the float sign bit at racer+0x4F7, making this a signed planar speed in the handling frame. Readers: sub_4FDBF0:58-60 and sub_4FE130:70-72 multiply it by spec rpm_per_speed[gear] to form an rpm-like value; sub_4FFA20:301/617 and sub_502E70:31 use fabs/thresholds (+-0.3). pairfinal racer0=0.19672784 while the in-snapshot sqrt(0x434,0x43C) is 0.15738228 (writer runs before sub_501860 changes local velocity); the other 7 racers were not written in this snapshot"
 
+      - name: gear_rpm_ratio_7
+        offset: 0x494
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4FCAD0:424-514 loop runs m < spec.gear_count and gear_count reaches 8 for 33/48 initialized racers (pairfinal racers 1,2,4,5,7), so slot m=7 is a real per-gear entry: gear_rpm_ratio_7 = 1/(spec.max_rpm*gear_speed_per_rpm_7) = spec_rpm/spec.max_rpm, spec_rpm=*(f32*)(spec+0x98+4*7). Round664 evidence already had 369/369 formula matches because it looped m<gear_count (369=sum gear_count); the 15 gear_count==7 racers leave this slot 0. Reader sub_417BC0:39-45 indexes 0x478+4*gear."
+
+      - name: gear_speed_per_rpm_7
+        offset: 0x4B4
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0:469-479 per-gear loop at 0x498: slot m=7 = 1/spec_rpm (0.01f when spec_rpm==0), spec_rpm=*(f32*)(spec+0x98+28). Written for the 33/48 racers with gear_count=8 (all match the formula; pairfinal racers1/2/4/5/7), 0 for gear_count=7; readers sub_4FFA20:597-605/649-653 index 0x498+4*gear."
+
+      - name: gear_torque_scale_7
+        offset: 0x4D4
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same sub_4FCAD0:487-501 per-gear loop at 0x4B8: slot m=7 = spec_rpm/spec[8]*0.1*spec[0xD8+28]. Written for the 33/48 racers with gear_count=8; pairfinal racer0 has gear_count=7 so its slot stays 0; all 369 gear entries (including those 33 slot-7 values) match the formula. Reader sub_4FFA20:382-388/827-832 indexes 0x4B8+4*gear."
+
+      - name: blend_surface_grip_flag
+        offset: 0x4DC
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 flag at racer+0x4DC: sub_4FCAD0:35-45 zeroes it, then sets 1 when *(info+0x14)<=0x31 and ((dword_7C4BF4==4 && *(info+0x18)!=0) || sub_473030(sub_473410(info+0x10))==0 || sub_472E30(info+0x10)!=0). Reader sub_4FF6B0:38-39: if nonzero the per-wheel surface grip becomes (grip+1.0)*flt_59BC00 (0.5), the OpenNFS survey blendSurfaceGrip branch. 48/48 dump values 0 (predicate never true in these snapshots); name inferred."
+
+      - name: wheelspin
+        offset: 0x4E4
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "i32 flag at racer+0x4E4: sub_4FFA20:494 and :611 set it to 1 (max-gear-speed overrun branch and rpm-difference/opposing-motion branch; OpenNFS StepPowertrain sets its wheelspin flag there); sub_4FFA20:190/292/543/731, sub_40E340:18 and sub_502370:19 clear it. Readers sub_500AD0:62,314 (wheelspin!=0 or ==1 adds tire slip; rear wheel slip=magnitude), sub_502600:8 (load-transfer damping) and sub_5283A0:41. Matches OpenNFS PowertrainState.wheelspin. All 48 dump values 0."
+
+      - name: engine_braking_state
+        offset: 0x4E8
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "i32 state at racer+0x4E8, always written 0 together with wheelspin: sub_4FFA20:188/293/730, sub_4448D0:138. Read at sub_50BBB0:27 as (double)*(int*)(racer+0x4E8)*dbl_59E2CF (0.1), added to forward_velocity*0.033333 in a slip/particle input. Name follows OpenNFS PowertrainState.engineBrakingState (same reset pair); all 48 dump values 0 and no nonzero writer found, so inferred."
+
+      - name: slip_counter
+        offset: 0x4EC
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "i32 counter at racer+0x4EC: sub_5008C0:14-16 does ++ for a front wheel (a2+40!=0) or +=2 otherwise, matching OpenNFS TireState.slipCounter += front?1:2; cleared by sub_501860:240 before the four-wheel loop, set |=2 by sub_40E340:25, reset by sub_4448D0:139; read as bit0 in sub_50BBB0:45 and bit1 in sub_50BDD0:91 to suppress a second slip/smoke accumulation for that axle in the tick. All 48 dump values 0."
+
+      - name: slip_ratio
+        offset: 0x500
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "f32 at racer+0x500 = local_velocity_right(0x434)/local_velocity_forward(0x43C) when |forward|>flt_59BD68 (5.0), else 0 (sub_5017B0:5-8; flt_59BD68=5.0 read from the dump). Readers: sub_4FDBF0:37 and sub_4FE130:38 fabs compare with 0.4/0.1 shift gates; sub_4FFA20:353 scales a shift factor; sub_5014E0:73 sign test; sub_500AD0:258 abs threshold. Matches OpenNFS slipRatio. All 48 dump values 0 although 26/48 have |forward|>5, so sub_5017B0 runs after these velocity values are written; racer0 predicts 0 and matches 6/6."
+
+      - name: load_transfer
+        offset: 0x50C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "f32 load transfer at racer+0x50C: sub_501860:255-259 sets it to racer[0x430]*spec[0x20C] + (-flt_82861C*flt_59BD9C), i.e. acceleration.z*loadTransferScale(0.43) - gravity.z*0.1; sub_502600:4-18 damps by sign (positive*0.5 if wheelspin==1, *0.9 for surface/mode 1/2; negative*0.75/*1.1) and sub_501860:230-236 subtracts it from the front wheel forces and adds it to the rear (= OpenNFS loadTransfer). Numeric: formula matches 6/6 racer0 (each dump uses its own flt_82861C 1.237317 or 1.237626); the other 42 racers are 0 because only racer0 was stepped; sub_514C90:29 also tests it for a UI color."
+
+      - name: front_slip
+        offset: 0x510
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "f32 front axle tire slip state at racer+0x510: sub_5008C0:18-20 selects racer+0x510 when the wheel is front (a2+40!=0) and loads it into wheel slip; sub_5008C0:192-199 and sub_500F20:482/516 store the updated slip back to 0x510/0x514; sub_501860:253-254 multiplies both by (2.0 - racer+0x158) after the wheel loop. OpenNFS NFS4TireForces.cpp names them TireState.frontSlip/rearSlip and branches on wheel.front. sub_40E610:472-493, sub_40EE90:448-459, sub_40F570:342-343, sub_417BC0:23-28, sub_417DC0:34-39 reset to 0 or force 10.0 on replay/AI paths. All 48 dump values 0."
+
+      - name: rear_slip
+        offset: 0x514
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "same front/rear tire slip pair at 0x514: sub_5008C0:18-20 loads 0x514 when the wheel is rear (a2+40==0); sub_5008C0:195-199 / sub_500F20:482/516 write the updated slip back to 0x514; sub_501860:253-254 decays by (2.0 - racer+0x158). OpenNFS TireState.rearSlip. All 48 dump values 0."
   CameraPose:
     # 32 camera modes x 2 slots, 0x190 (400 B) per object:
     #   unk_65A9F0 + 0x320*kind + 0x190*slot; pointer table dword_660DF0[2*kind+slot].

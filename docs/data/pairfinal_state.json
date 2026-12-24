@@ -851,6 +851,7 @@
           -7.312813549154029e-11,
           9.930762809307048e-12
         ],
+        "blend_surface_grip_flag": 0,
         "body_extent_x": 0.9999999403953552,
         "body_extent_y": 0.6290941834449768,
         "body_extent_z": 2.234999895095825,
@@ -866,6 +867,7 @@
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4590224,
+        "engine_braking_state": 0,
         "engine_rpm": 1030,
         "fce_model_ptr": 96136032,
         "finish_time_ticks": 0,
@@ -875,6 +877,7 @@
           -0.12615966796875,
           -0.581573486328125
         ],
+        "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.03079880215227604,
         "gear_rpm_ratio_1": 0.013698630034923553,
@@ -883,6 +886,7 @@
         "gear_rpm_ratio_4": 0.01623278111219406,
         "gear_rpm_ratio_5": 0.012029649689793587,
         "gear_rpm_ratio_6": 0.009855616837739944,
+        "gear_rpm_ratio_7": 0.0,
         "gear_speed_per_rpm_0": -0.004447780083864927,
         "gear_speed_per_rpm_1": 0.009999999776482582,
         "gear_speed_per_rpm_2": 0.004091572482138872,
@@ -890,6 +894,7 @@
         "gear_speed_per_rpm_4": 0.008438868448138237,
         "gear_speed_per_rpm_5": 0.011387389153242111,
         "gear_speed_per_rpm_6": 0.013899312354624271,
+        "gear_speed_per_rpm_7": 0.0,
         "gear_torque_scale_0": -0.011068616062402725,
         "gear_torque_scale_1": 0.0,
         "gear_torque_scale_2": 0.012934654019773006,
@@ -897,6 +902,7 @@
         "gear_torque_scale_4": 0.006344270426779985,
         "gear_torque_scale_5": 0.0048096394166350365,
         "gear_torque_scale_6": 0.004670955706387758,
+        "gear_torque_scale_7": 0.0,
         "glow_a_basis_forward": [
           0.0,
           0.0,
@@ -1042,6 +1048,7 @@
         "license_plate_rect_u1": 0.5,
         "license_plate_rect_v0": 0.0,
         "license_plate_rect_v1": 0.25,
+        "load_transfer": -0.12373171746730804,
         "local_angular_velocity_forward": -7.579660857293113e-12,
         "local_angular_velocity_right": 2.3418766925686896e-17,
         "local_angular_velocity_up": -7.468355794904014e-11,
@@ -1077,6 +1084,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 8,
+        "rear_slip": 0.0,
         "requested_gear": 2,
         "requested_steering": 0,
         "right": [
@@ -1141,6 +1149,8 @@
         "road_surface_code": 1,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
+        "slip_counter": 0,
+        "slip_ratio": 0.0,
         "smoothed_steering": 0,
         "speed_cubed_torque_scale": 0.000012085495654901024,
         "speed_extrapolation_factor": 0.0,
@@ -1314,7 +1324,8 @@
         "wheel_slip_coupled_1": 0.0,
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
-        "wheel_slip_quadrant": 0.0
+        "wheel_slip_quadrant": 0.0,
+        "wheelspin": 0
       },
       {
         "acceleration": [
@@ -1337,6 +1348,7 @@
           -0.056774478405714035,
           -0.00016953572048805654
         ],
+        "blend_surface_grip_flag": 0,
         "body_extent_x": 0.9499999284744263,
         "body_extent_y": 0.550000011920929,
         "body_extent_z": 2.3437678813934326,
@@ -1352,6 +1364,7 @@
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "engine_braking_state": 0,
         "engine_rpm": 1674,
         "fce_model_ptr": 98588464,
         "finish_time_ticks": 0,
@@ -1361,6 +1374,7 @@
           -0.11566162109375,
           -0.4502522945404053
         ],
+        "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.030775852501392365,
         "gear_rpm_ratio_1": 0.01123595517128706,
@@ -1369,6 +1383,7 @@
         "gear_rpm_ratio_4": 0.01983252912759781,
         "gear_rpm_ratio_5": 0.015939028933644295,
         "gear_rpm_ratio_6": 0.013018900528550148,
+        "gear_rpm_ratio_7": 0.010342118330299854,
         "gear_speed_per_rpm_0": -0.0036508997436612844,
         "gear_speed_per_rpm_1": 0.009999999776482582,
         "gear_speed_per_rpm_2": 0.0027731619775295258,
@@ -1376,6 +1391,7 @@
         "gear_speed_per_rpm_4": 0.005665416829288006,
         "gear_speed_per_rpm_5": 0.007049335166811943,
         "gear_speed_per_rpm_6": 0.008630494587123394,
+        "gear_speed_per_rpm_7": 0.010864268988370895,
         "gear_torque_scale_0": -0.016231413930654526,
         "gear_torque_scale_1": 0.0,
         "gear_torque_scale_2": 0.018964845687150955,
@@ -1383,6 +1399,7 @@
         "gear_torque_scale_4": 0.009675337001681328,
         "gear_torque_scale_5": 0.007775884121656418,
         "gear_torque_scale_6": 0.0068662650883197784,
+        "gear_torque_scale_7": 0.007840856909751892,
         "glow_a_basis_forward": [
           0.0,
           0.0,
@@ -1528,6 +1545,7 @@
         "license_plate_rect_u1": 1.0,
         "license_plate_rect_v0": 0.0,
         "license_plate_rect_v1": 0.25,
+        "load_transfer": 0.0,
         "local_angular_velocity_forward": 0.006936023943126202,
         "local_angular_velocity_right": 2.5333457642773283e-7,
         "local_angular_velocity_up": -0.05956196039915085,
@@ -1563,6 +1581,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 7,
+        "rear_slip": 0.0,
         "requested_gear": 2,
         "requested_steering": 0,
         "right": [
@@ -1627,6 +1646,8 @@
         "road_surface_code": 1,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
+        "slip_counter": 0,
+        "slip_ratio": 0.0,
         "smoothed_steering": -61,
         "speed_cubed_torque_scale": 0.000017217878848896362,
         "speed_extrapolation_factor": 1.064206838607788,
@@ -1800,7 +1821,8 @@
         "wheel_slip_coupled_1": 0.0,
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
-        "wheel_slip_quadrant": 0.0
+        "wheel_slip_quadrant": 0.0,
+        "wheelspin": 0
       },
       {
         "acceleration": [
@@ -1823,6 +1845,7 @@
           0.0010336552513763309,
           0.00001373599297949113
         ],
+        "blend_surface_grip_flag": 0,
         "body_extent_x": 1.0009407997131348,
         "body_extent_y": 0.6349999904632568,
         "body_extent_z": 2.274059772491455,
@@ -1838,6 +1861,7 @@
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "engine_braking_state": 0,
         "engine_rpm": 1443,
         "fce_model_ptr": 99114856,
         "finish_time_ticks": 0,
@@ -1847,6 +1871,7 @@
           -0.1156005859375,
           -0.6054399609565735
         ],
+        "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.04688236862421036,
         "gear_rpm_ratio_1": 0.012987012974917889,
@@ -1855,6 +1880,7 @@
         "gear_rpm_ratio_4": 0.022578798234462738,
         "gear_rpm_ratio_5": 0.01709670200943947,
         "gear_rpm_ratio_6": 0.013494674116373062,
+        "gear_rpm_ratio_7": 0.010928289964795113,
         "gear_speed_per_rpm_0": -0.002770127495750785,
         "gear_speed_per_rpm_1": 0.009999999776482582,
         "gear_speed_per_rpm_2": 0.0028545826207846403,
@@ -1862,6 +1888,7 @@
         "gear_speed_per_rpm_4": 0.0057518621906638145,
         "gear_speed_per_rpm_5": 0.007596209179610014,
         "gear_speed_per_rpm_6": 0.009623805992305279,
+        "gear_speed_per_rpm_7": 0.011883847415447235,
         "gear_torque_scale_0": -0.01708848401904106,
         "gear_torque_scale_1": 0.0,
         "gear_torque_scale_2": 0.013888183981180191,
@@ -1869,6 +1896,7 @@
         "gear_torque_scale_4": 0.006892545148730278,
         "gear_torque_scale_5": 0.005452734883874655,
         "gear_torque_scale_6": 0.005595100112259388,
+        "gear_torque_scale_7": 0.006373327225446701,
         "glow_a_basis_forward": [
           0.0,
           0.0,
@@ -2014,6 +2042,7 @@
         "license_plate_rect_u1": 0.5,
         "license_plate_rect_v0": 0.25,
         "license_plate_rect_v1": 0.5,
+        "load_transfer": 0.0,
         "local_angular_velocity_forward": -0.0001418852189090103,
         "local_angular_velocity_right": 1.4507992140977422e-8,
         "local_angular_velocity_up": 0.0012190965935587883,
@@ -2049,6 +2078,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 6,
+        "rear_slip": 0.0,
         "requested_gear": 2,
         "requested_steering": 0,
         "right": [
@@ -2113,6 +2143,8 @@
         "road_surface_code": 1,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
+        "slip_counter": 0,
+        "slip_ratio": 0.0,
         "smoothed_steering": 0,
         "speed_cubed_torque_scale": 0.000013858245438314043,
         "speed_extrapolation_factor": 1.002817153930664,
@@ -2286,7 +2318,8 @@
         "wheel_slip_coupled_1": 0.0,
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
-        "wheel_slip_quadrant": 0.0
+        "wheel_slip_quadrant": 0.0,
+        "wheelspin": 0
       },
       {
         "acceleration": [
@@ -2309,6 +2342,7 @@
           -0.054401036351919174,
           -0.00013189864694140851
         ],
+        "blend_surface_grip_flag": 0,
         "body_extent_x": 0.9999999403953552,
         "body_extent_y": 0.6290941834449768,
         "body_extent_z": 2.234999895095825,
@@ -2324,6 +2358,7 @@
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "engine_braking_state": 0,
         "engine_rpm": 1136,
         "fce_model_ptr": 99614008,
         "finish_time_ticks": 0,
@@ -2333,6 +2368,7 @@
           -0.092559814453125,
           -0.45980754494667053
         ],
+        "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.03079880215227604,
         "gear_rpm_ratio_1": 0.013698630034923553,
@@ -2341,6 +2377,7 @@
         "gear_rpm_ratio_4": 0.01623278111219406,
         "gear_rpm_ratio_5": 0.012029649689793587,
         "gear_rpm_ratio_6": 0.009855616837739944,
+        "gear_rpm_ratio_7": 0.0,
         "gear_speed_per_rpm_0": -0.004447780083864927,
         "gear_speed_per_rpm_1": 0.009999999776482582,
         "gear_speed_per_rpm_2": 0.004091572482138872,
@@ -2348,6 +2385,7 @@
         "gear_speed_per_rpm_4": 0.008438868448138237,
         "gear_speed_per_rpm_5": 0.011387389153242111,
         "gear_speed_per_rpm_6": 0.013899312354624271,
+        "gear_speed_per_rpm_7": 0.0,
         "gear_torque_scale_0": -0.011068616062402725,
         "gear_torque_scale_1": 0.0,
         "gear_torque_scale_2": 0.012934654019773006,
@@ -2355,6 +2393,7 @@
         "gear_torque_scale_4": 0.006344270426779985,
         "gear_torque_scale_5": 0.0048096394166350365,
         "gear_torque_scale_6": 0.004670955706387758,
+        "gear_torque_scale_7": 0.0,
         "glow_a_basis_forward": [
           0.0,
           0.0,
@@ -2500,6 +2539,7 @@
         "license_plate_rect_u1": 1.0,
         "license_plate_rect_v0": 0.25,
         "license_plate_rect_v1": 0.5,
+        "load_transfer": 0.0,
         "local_angular_velocity_forward": 0.005316528957337141,
         "local_angular_velocity_right": 5.789986971649341e-6,
         "local_angular_velocity_up": -0.0571899339556694,
@@ -2535,6 +2575,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 5,
+        "rear_slip": 0.0,
         "requested_gear": 2,
         "requested_steering": 0,
         "right": [
@@ -2599,6 +2640,8 @@
         "road_surface_code": 1,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
+        "slip_counter": 0,
+        "slip_ratio": 0.0,
         "smoothed_steering": -59,
         "speed_cubed_torque_scale": 0.000012085495654901024,
         "speed_extrapolation_factor": 1.1901781558990479,
@@ -2772,7 +2815,8 @@
         "wheel_slip_coupled_1": 0.0,
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
-        "wheel_slip_quadrant": 0.0
+        "wheel_slip_quadrant": 0.0,
+        "wheelspin": 0
       },
       {
         "acceleration": [
@@ -2795,6 +2839,7 @@
           0.0027150968089699745,
           0.000019408167645451613
         ],
+        "blend_surface_grip_flag": 0,
         "body_extent_x": 0.949999988079071,
         "body_extent_y": 0.6499999761581421,
         "body_extent_z": 2.285895824432373,
@@ -2810,6 +2855,7 @@
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "engine_braking_state": 0,
         "engine_rpm": 1604,
         "fce_model_ptr": 100131232,
         "finish_time_ticks": 0,
@@ -2819,6 +2865,7 @@
           -0.07293701171875,
           -0.6233903765678406
         ],
+        "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.04603002592921257,
         "gear_rpm_ratio_1": 0.015384615398943424,
@@ -2827,6 +2874,7 @@
         "gear_rpm_ratio_4": 0.02336023934185505,
         "gear_rpm_ratio_5": 0.017882665619254112,
         "gear_rpm_ratio_6": 0.014821668155491352,
+        "gear_rpm_ratio_7": 0.011277356185019016,
         "gear_speed_per_rpm_0": -0.0033422999549657106,
         "gear_speed_per_rpm_1": 0.009999999776482582,
         "gear_speed_per_rpm_2": 0.0025010406970977783,
@@ -2834,6 +2882,7 @@
         "gear_speed_per_rpm_4": 0.006585812661796808,
         "gear_speed_per_rpm_5": 0.008603088557720184,
         "gear_speed_per_rpm_6": 0.010379813611507416,
+        "gear_speed_per_rpm_7": 0.013642040081322193,
         "gear_torque_scale_0": -0.015957076102495193,
         "gear_torque_scale_1": 0.0,
         "gear_torque_scale_2": 0.018125787377357483,
@@ -2841,6 +2890,7 @@
         "gear_torque_scale_4": 0.008300671353936195,
         "gear_torque_scale_5": 0.007051731459796429,
         "gear_torque_scale_6": 0.006101586855947971,
+        "gear_torque_scale_7": 0.0062551735900342464,
         "glow_a_basis_forward": [
           0.0,
           0.0,
@@ -2986,6 +3036,7 @@
         "license_plate_rect_u1": 0.5,
         "license_plate_rect_v0": 0.5,
         "license_plate_rect_v1": 0.75,
+        "load_transfer": 0.0,
         "local_angular_velocity_forward": -0.00022877375886309892,
         "local_angular_velocity_right": -1.3998062513564946e-6,
         "local_angular_velocity_up": 0.0031280743423849344,
@@ -3021,6 +3072,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 4,
+        "rear_slip": 0.0,
         "requested_gear": 2,
         "requested_steering": 0,
         "right": [
@@ -3085,6 +3137,8 @@
         "road_surface_code": 1,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
+        "slip_counter": 0,
+        "slip_ratio": 0.0,
         "smoothed_steering": 2,
         "speed_cubed_torque_scale": 0.00001869340121629648,
         "speed_extrapolation_factor": 0.6180004477500916,
@@ -3258,7 +3312,8 @@
         "wheel_slip_coupled_1": 0.0,
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
-        "wheel_slip_quadrant": 0.0
+        "wheel_slip_quadrant": 0.0,
+        "wheelspin": 0
       },
       {
         "acceleration": [
@@ -3281,6 +3336,7 @@
           -0.05883299559354782,
           -0.00003067826764890924
         ],
+        "blend_surface_grip_flag": 0,
         "body_extent_x": 0.8999999761581421,
         "body_extent_y": 0.7077232599258423,
         "body_extent_z": 2.390000104904175,
@@ -3296,6 +3352,7 @@
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "engine_braking_state": 0,
         "engine_rpm": 1372,
         "fce_model_ptr": 100681128,
         "finish_time_ticks": 0,
@@ -3305,6 +3362,7 @@
           -0.053070068359375,
           -0.5020731091499329
         ],
+        "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.049605775624513626,
         "gear_rpm_ratio_1": 0.014285714365541935,
@@ -3313,6 +3371,7 @@
         "gear_rpm_ratio_4": 0.023281646892428398,
         "gear_rpm_ratio_5": 0.018651772290468216,
         "gear_rpm_ratio_6": 0.015873849391937256,
+        "gear_rpm_ratio_7": 0.011867507360875607,
         "gear_speed_per_rpm_0": -0.002879848936572671,
         "gear_speed_per_rpm_1": 0.009999999776482582,
         "gear_speed_per_rpm_2": 0.0025591072626411915,
@@ -3320,6 +3379,7 @@
         "gear_speed_per_rpm_4": 0.006136041134595871,
         "gear_speed_per_rpm_5": 0.007659172639250755,
         "gear_speed_per_rpm_6": 0.008999527432024479,
+        "gear_speed_per_rpm_7": 0.012037670239806175,
         "gear_torque_scale_0": -0.017023487016558647,
         "gear_torque_scale_1": 0.0,
         "gear_torque_scale_2": 0.01850401610136032,
@@ -3327,6 +3387,7 @@
         "gear_torque_scale_4": 0.008897610940039158,
         "gear_torque_scale_5": 0.00712819816544652,
         "gear_torque_scale_6": 0.006190359126776457,
+        "gear_torque_scale_7": 0.005113937426358461,
         "glow_a_basis_forward": [
           0.0,
           0.0,
@@ -3472,6 +3533,7 @@
         "license_plate_rect_u1": 1.0,
         "license_plate_rect_v0": 0.5,
         "license_plate_rect_v1": 0.75,
+        "load_transfer": 0.0,
         "local_angular_velocity_forward": 0.0031822903547436,
         "local_angular_velocity_right": -6.533954888254812e-8,
         "local_angular_velocity_up": -0.05987609922885895,
@@ -3507,6 +3569,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 3,
+        "rear_slip": 0.0,
         "requested_gear": 2,
         "requested_steering": 0,
         "right": [
@@ -3571,6 +3634,8 @@
         "road_surface_code": 1,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
+        "slip_counter": 0,
+        "slip_ratio": 0.0,
         "smoothed_steering": -69,
         "speed_cubed_torque_scale": 0.000013867480447515845,
         "speed_extrapolation_factor": 0.7197750210762024,
@@ -3744,7 +3809,8 @@
         "wheel_slip_coupled_1": 0.0,
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
-        "wheel_slip_quadrant": 0.0
+        "wheel_slip_quadrant": 0.0,
+        "wheelspin": 0
       },
       {
         "acceleration": [
@@ -3767,6 +3833,7 @@
           0.0015424630837514997,
           9.258965860681201e-7
         ],
+        "blend_surface_grip_flag": 0,
         "body_extent_x": 0.9999999403953552,
         "body_extent_y": 0.6290941834449768,
         "body_extent_z": 2.234999895095825,
@@ -3782,6 +3849,7 @@
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "engine_braking_state": 0,
         "engine_rpm": 1104,
         "fce_model_ptr": 101231936,
         "finish_time_ticks": 0,
@@ -3791,6 +3859,7 @@
           -0.03125,
           -0.6348697543144226
         ],
+        "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.03079880215227604,
         "gear_rpm_ratio_1": 0.013698630034923553,
@@ -3799,6 +3868,7 @@
         "gear_rpm_ratio_4": 0.01623278111219406,
         "gear_rpm_ratio_5": 0.012029649689793587,
         "gear_rpm_ratio_6": 0.009855616837739944,
+        "gear_rpm_ratio_7": 0.0,
         "gear_speed_per_rpm_0": -0.004447780083864927,
         "gear_speed_per_rpm_1": 0.009999999776482582,
         "gear_speed_per_rpm_2": 0.004091572482138872,
@@ -3806,6 +3876,7 @@
         "gear_speed_per_rpm_4": 0.008438868448138237,
         "gear_speed_per_rpm_5": 0.011387389153242111,
         "gear_speed_per_rpm_6": 0.013899312354624271,
+        "gear_speed_per_rpm_7": 0.0,
         "gear_torque_scale_0": -0.011068616062402725,
         "gear_torque_scale_1": 0.0,
         "gear_torque_scale_2": 0.012934654019773006,
@@ -3813,6 +3884,7 @@
         "gear_torque_scale_4": 0.006344270426779985,
         "gear_torque_scale_5": 0.0048096394166350365,
         "gear_torque_scale_6": 0.004670955706387758,
+        "gear_torque_scale_7": 0.0,
         "glow_a_basis_forward": [
           0.0,
           0.0,
@@ -3958,6 +4030,7 @@
         "license_plate_rect_u1": 0.5,
         "license_plate_rect_v0": 0.75,
         "license_plate_rect_v1": 1.0,
+        "load_transfer": 0.0,
         "local_angular_velocity_forward": -0.00004967523636878468,
         "local_angular_velocity_right": 8.394080097673395e-9,
         "local_angular_velocity_up": 0.001588734332472086,
@@ -3993,6 +4066,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 2,
+        "rear_slip": 0.0,
         "requested_gear": 2,
         "requested_steering": 0,
         "right": [
@@ -4057,6 +4131,8 @@
         "road_surface_code": 1,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
+        "slip_counter": 0,
+        "slip_ratio": 0.0,
         "smoothed_steering": 1,
         "speed_cubed_torque_scale": 0.000012085495654901024,
         "speed_extrapolation_factor": 1.1901781558990479,
@@ -4230,7 +4306,8 @@
         "wheel_slip_coupled_1": 0.0,
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
-        "wheel_slip_quadrant": 0.0
+        "wheel_slip_quadrant": 0.0,
+        "wheelspin": 0
       },
       {
         "acceleration": [
@@ -4253,6 +4330,7 @@
           -0.06336995214223862,
           0.00002473097811162006
         ],
+        "blend_surface_grip_flag": 0,
         "body_extent_x": 1.0009407997131348,
         "body_extent_y": 0.6349999904632568,
         "body_extent_z": 2.274059772491455,
@@ -4268,6 +4346,7 @@
         "driver_state_update_function": 4513232,
         "driving_direction_flag": 0,
         "driving_update_function": 4268960,
+        "engine_braking_state": 0,
         "engine_rpm": 1299,
         "fce_model_ptr": 101749160,
         "finish_time_ticks": 0,
@@ -4277,6 +4356,7 @@
           -0.01123046875,
           -0.5166100263595581
         ],
+        "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.04688236862421036,
         "gear_rpm_ratio_1": 0.012987012974917889,
@@ -4285,6 +4365,7 @@
         "gear_rpm_ratio_4": 0.022578798234462738,
         "gear_rpm_ratio_5": 0.01709670200943947,
         "gear_rpm_ratio_6": 0.013494674116373062,
+        "gear_rpm_ratio_7": 0.010928289964795113,
         "gear_speed_per_rpm_0": -0.002770127495750785,
         "gear_speed_per_rpm_1": 0.009999999776482582,
         "gear_speed_per_rpm_2": 0.0028545826207846403,
@@ -4292,6 +4373,7 @@
         "gear_speed_per_rpm_4": 0.0057518621906638145,
         "gear_speed_per_rpm_5": 0.007596209179610014,
         "gear_speed_per_rpm_6": 0.009623805992305279,
+        "gear_speed_per_rpm_7": 0.011883847415447235,
         "gear_torque_scale_0": -0.01708848401904106,
         "gear_torque_scale_1": 0.0,
         "gear_torque_scale_2": 0.013888183981180191,
@@ -4299,6 +4381,7 @@
         "gear_torque_scale_4": 0.006892545148730278,
         "gear_torque_scale_5": 0.005452734883874655,
         "gear_torque_scale_6": 0.005595100112259388,
+        "gear_torque_scale_7": 0.006373327225446701,
         "glow_a_basis_forward": [
           0.0,
           0.0,
@@ -4444,6 +4527,7 @@
         "license_plate_rect_u1": 1.0,
         "license_plate_rect_v0": 0.75,
         "license_plate_rect_v1": 1.0,
+        "load_transfer": 0.0,
         "local_angular_velocity_forward": 0.0006632942240685225,
         "local_angular_velocity_right": -6.208944341778988e-6,
         "local_angular_velocity_up": -0.059054818004369736,
@@ -4479,6 +4563,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 1,
+        "rear_slip": 0.0,
         "requested_gear": 2,
         "requested_steering": 0,
         "right": [
@@ -4543,6 +4628,8 @@
         "road_surface_code": 1,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
+        "slip_counter": 0,
+        "slip_ratio": 0.0,
         "smoothed_steering": -90,
         "speed_cubed_torque_scale": 0.000013858245438314043,
         "speed_extrapolation_factor": 1.002817153930664,
@@ -4716,7 +4803,8 @@
         "wheel_slip_coupled_1": 0.0,
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
-        "wheel_slip_quadrant": 0.0
+        "wheel_slip_quadrant": 0.0,
+        "wheelspin": 0
       }
     ]
   },

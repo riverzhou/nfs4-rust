@@ -2145,3 +2145,43 @@ unknown 1439→**1331**、gaps 43→**48**；实例级 unknown 11416→**10552**
 完整证据/台账/报告见 `build/recon/round664/s1_handling_evidence.json`、
 `build/recon/round664/s1_gap_ledger_after_round664.json`、
 `build/recon/round664/s1_handling_REPORT.md`。
+
+## 阶段 1：Racer handling-spec 余 gap 续闭（Round 665）
+
+Round 665 续做 Round664 留下的 `Racer:0x46C..0x518` 64 B，只读同一组 6 份
+已初始化 dump（48 个 racer）和既有 Hex-Rays 反编译，新增 **11 个字段 / 44 B**，
+全部 `inferred`。未新采集、未改 Rust、未跑 cargo。
+
+- **纠正 slot 7**：`sub_4FCAD0:424-514` 按 `m < spec.gear_count` 循环，gear_count
+  实测为 7 或 **8**（33/48 个 racer=8）；所以 0x494/0x4B4/0x4D4 的 slot 7 是被
+  同一循环写入的真实 per-gear 项，三条公式 369/369 匹配（Round664 的 369 已包含）。
+  新增 `gear_rpm_ratio_7`/`gear_speed_per_rpm_7`/`gear_torque_scale_7`（各 33 个
+  非零；15 个 gear_count=7 的 racer 为 0）。
+- **grip 混合**：`blend_surface_grip_flag` @0x4DC（`sub_4FCAD0:35-45`，
+  `sub_4FF6B0:38-39` 读到后 surface grip=(grip+1)*0.5）；对应 OpenNFS
+  `blendSurfaceGrip`；48/48 为 0。
+- **发动机/轮胎状态**：`wheelspin` @0x4E4（`sub_4FFA20:494/611` 置 1，
+  `sub_500AD0:62/314` 等读）、`engine_braking_state` @0x4E8（与前者成对清零，
+  `sub_50BBB0:27` 读）、`slip_counter` @0x4EC（`sub_5008C0:14-16` 前轮 ++/后轮
+  +=2，`sub_501860:240` 清零，`sub_50BBB0:45`/`sub_50BDD0:91` 查 bit0/bit1）、
+  `slip_ratio` @0x500（`sub_5017B0:5-8` 在 |forward|>5 时写 right/forward，
+  `sub_4FDBF0:37`/`sub_4FE130:38`/`sub_4FFA20:353` 等读）；
+  `load_transfer` @0x50C（`sub_501860:255-259` 写
+  `racer[0x430]*spec[0x20C]-flt_82861C*0.1`，`sub_501860:230-236` 前后轴分配，
+  `sub_502600:4-18` 阻尼，6/6 racer0 数值匹配）；`front_slip` @0x510 /
+  `rear_slip` @0x514（`sub_5008C0:18-20/192-199`、`sub_500F20:482/516`，
+  `sub_501860:253-254` 衰减；OpenNFS `TireState.frontSlip/rearSlip`）。
+  这些字段 48/48 都为 0 或只在特定路径写，因此 confidence 全为 inferred。
+- 余 **20 B / 3 gap**：`0x4F0..0x4F4`、`0x4F8..0x500`、`0x504..0x50C`；
+  既有反编译里只有 `sub_4448D0` 的清零，没有 reader / 非零 writer / 下标别名。
+  下一轮需要 watchpoint 或新采集。
+
+计数（`quantify_unknown_gaps.py` 复算）：Racer fields 276→**287**，covered
+1472→**1516**/2772（53.10%→**54.69%**），unknown 1300→**1256**，gaps 38→**35**；
+全 layout fields 412→**423**、covered 2177→**2221**、unknown 1331→**1287**、
+gaps 48→**45**；实例级 unknown 10552→**10200** B。两份 golden 的 8 个 racer 各
+新增 11 个键（88 个值/文件，按字母序插入，其余字节不变）；证据/台账/报告见
+`build/recon/round665/s1_handling2_evidence.json`、
+`build/recon/round665/s1_handling2_gap_ledger_after_round665.json`、
+`build/recon/round665/s1_handling2_REPORT.md`。新增回归
+`tools/memory_recon/test_racer_handling_round665_fields.py`。

@@ -649,6 +649,59 @@ pub fn r608bw_4661c0_clamp01(v: f32) -> f32 {
     }
 }
 
+/// Option-indexed `sub_466090` results observed by running the whole
+/// `sub_4661C0` body on all seven dumps (eax=0x7C4B40=10, ebx=v16=1,
+/// edx=option 0..4): 0.65, 0.85, 0.90, 0.45, 0.75.
+pub const R608BW_4661C0_ORACLE_466090_BITS: [u32; 5] = [
+    0x3F26_6666,
+    0x3F59_999A,
+    0x3F66_6666,
+    0x3EE6_6666,
+    0x3F40_0000,
+];
+/// Option-indexed `sub_4660E0` results in the dump-state full-body run.
+/// With no resident menu record, its real `sub_4510F0` returns 0 and its
+/// zero scratch frame makes `sub_466090(0, opt, 0)` return 0 for all five.
+pub const R608BW_4661C0_ORACLE_4660E0_BITS: [u32; 5] = [0; 5];
+/// Post-state written by the two real setters `sub_496720` (+0x5c) and
+/// `sub_4966E0` (+0x58), in widget-table order (not option order).
+pub const R608BW_4661C0_ORACLE_WIDGET_58_BITS: [u32; 5] = [0; 5];
+pub const R608BW_4661C0_ORACLE_WIDGET_5C_BITS: [u32; 5] = [
+    0x3F59_999A,
+    0x3F26_6666,
+    0x3F66_6666,
+    0x3EE6_6666,
+    0x3F40_0000,
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R608Bw4661c0Widget {
+    pub bits_58: u32,
+    pub bits_5c: u32,
+}
+
+/// The five interleaved value pairs: for widget `i`, option
+/// `OPTION_ORDER[i]` sets +0x5c from `sub_466090` (clamped by
+/// `sub_496720`) and +0x58 from `sub_4660E0` (clamped by `sub_4966E0`).
+/// Returns the final flag byte at `dword_5B29E4 + 8`.
+pub fn r608bw_4661c0_apply_pairs(
+    widgets: &mut [R608Bw4661c0Widget; 5],
+    getter_5c_bits: &[u32; 5],
+    getter_58_bits: &[u32; 5],
+    initial_flag: u8,
+    v14_3: i32,
+    dword_682520: i32,
+) -> u8 {
+    for i in 0..5 {
+        let option = R608BW_4661C0_OPTION_ORDER[i] as usize;
+        widgets[i].bits_5c =
+            r608bw_4661c0_clamp01(f32::from_bits(getter_5c_bits[option])).to_bits();
+        widgets[i].bits_58 =
+            r608bw_4661c0_clamp01(f32::from_bits(getter_58_bits[option])).to_bits();
+    }
+    r608bw_4661c0_flag(initial_flag, v14_3, dword_682520)
+}
+
 // ===========================================================================
 // 0x004EEE40 sub_4EEE40 -- FCE part -> 132-byte triangle records
 // ===========================================================================
@@ -1147,6 +1200,55 @@ mod tests {
         assert_eq!(r608bw_4661c0_clamp01(0.7), 0.7);
         assert_eq!(r608bw_4661c0_clamp01(1.5), 1.0);
         assert_eq!(r608bw_4661c0_clamp01(-0.5), 0.0);
+    }
+
+    #[test]
+    fn r608bw_4661c0_full_dump_code_oracle_widget_outputs() {
+        let mut widgets = [R608Bw4661c0Widget {
+            bits_58: R608BW_4661C0_WIDGET_58_BITS,
+            bits_5c: R608BW_4661C0_WIDGET_5C_BITS,
+        }; 5];
+        // Seven-dump full-body oracle: flag 0x40, zero v14[3], v16=1, real
+        // 466090/4660E0 getters and their two setters yield 0x40 back and
+        // overwrite both stored options of all five widgets.
+        let flag = r608bw_4661c0_apply_pairs(
+            &mut widgets,
+            &R608BW_4661C0_ORACLE_466090_BITS,
+            &R608BW_4661C0_ORACLE_4660E0_BITS,
+            0x40,
+            0,
+            0,
+        );
+        assert_eq!(flag, 0x40);
+        for (w, want) in widgets.iter().zip(R608BW_4661C0_ORACLE_WIDGET_5C_BITS) {
+            assert_eq!(w.bits_5c, want);
+        }
+        for w in widgets.iter() {
+            assert_eq!(w.bits_58, 0);
+        }
+        // 0x5c is option-indexed [0.65,0.85,0.90,0.45,0.75] but written
+        // in order [1,0,2,3,4]; +0x58 is option order and all zeros.
+        assert_eq!(widgets[0].bits_5c, R608BW_4661C0_ORACLE_466090_BITS[1]);
+        assert_eq!(widgets[1].bits_5c, R608BW_4661C0_ORACLE_466090_BITS[0]);
+        assert_eq!(widgets[2].bits_5c, R608BW_4661C0_ORACLE_466090_BITS[2]);
+        assert_eq!(widgets[3].bits_5c, R608BW_4661C0_ORACLE_466090_BITS[3]);
+        assert_eq!(widgets[4].bits_5c, R608BW_4661C0_ORACLE_466090_BITS[4]);
+
+        // Nonzero stack-residue probe: v14[3]=4 makes the flag keep bit0
+        // (0x41); the option outputs themselves do not depend on it here.
+        let mut widgets = [R608Bw4661c0Widget {
+            bits_58: R608BW_4661C0_WIDGET_58_BITS,
+            bits_5c: R608BW_4661C0_WIDGET_5C_BITS,
+        }; 5];
+        let flag = r608bw_4661c0_apply_pairs(
+            &mut widgets,
+            &R608BW_4661C0_ORACLE_466090_BITS,
+            &R608BW_4661C0_ORACLE_4660E0_BITS,
+            0x40,
+            4,
+            0,
+        );
+        assert_eq!(flag, 0x41);
     }
 
     #[test]

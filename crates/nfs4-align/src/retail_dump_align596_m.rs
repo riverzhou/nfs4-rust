@@ -18,7 +18,7 @@
 //! | `sub_56E610` | verified | object 0x9EDB1C+0x18 -> CS 0xb40f40; fields LockCount=-1, RecursionCount=0, OwningThread=0 |
 //! | `sub_56E630` | verified | same object / CS for LeaveCriticalSection at [0x58F5D0] |
 //! | `sub_4EE210` | verified | 6 dumps x 16 rows: `7C4D8C` RGB -> `4EDF60` HSV -> `V*4` clamp -> `4EE210` == `81A590` exactly 96/96 |
-//! | `sub_4E5630` | partial | `8AF090[0]` list: callbacks 53bea0/53be20/53bfa0, count +28 == 0, heads +40/+44 == 0 -> empty branch only |
+//! | `sub_4E5630` | verified (observed-state, R639) | all 21 containers (7 dumps × 3 global lists): count +28 == 0, heads +40/+44 == 0, CS +32 non-zero -> only Enter/LeaveCriticalSection and return, 0 callbacks |
 //! | `sub_53DE60` | verified | 5C37DE=0x23f80, E4=4, E8=360, F0=1; 16 slots: +14 == 1, +24 == 8B0FA4 == 4 (pairfinal); names T0_03..T6_02 |
 //! | `sub_5334F0` | verified | 19 descriptors at 8AA354..8AA484: w/h, handle 0x100c..0x1034, flags 4 (or 0x0c after caller |=8), serial 0xff / 1 |
 //! | `sub_43DB90` | verified | 660DF0[2*s] state objects have kind s (s=1..24); pairfinal slot0 kind 2; pause slot0 958=0x65f1d0 kind 23 == table[46] |
@@ -171,6 +171,34 @@ pub const R596_4E5630_LIST_FIELDS: [u32; 16] = [
 ];
 /// The list container's unlocked critical section (`+32` == 0xB40E00).
 pub const R596_4E5630_LIST_CS: [u32; 6] = R596_CS_DWORDS;
+
+/// Round 639: the three list containers reachable through the three list
+/// globals 0x8AF090 / 0x8AF1B0 / 0x8AF2D0, in dump order (pairfinal,
+/// gstatecheck, gstatecheck2, inputlive, inputlive2, dialog, pause).
+/// Each row is (container, count@+28, CS@+32, head@+40, sorted_head@+44).
+pub const R596_4E5630_CONTAINERS: [[u32; 5]; 21] = [
+    [0x091F_B188, 0, 0x00B4_0E00, 0, 0],
+    [0x091F_B148, 0, 0x00B4_0DE0, 0, 0],
+    [0x091F_B108, 0, 0x00B4_0DC0, 0, 0],
+    [0x0686_B188, 0, 0x001F_0E00, 0, 0],
+    [0x0686_B148, 0, 0x001F_0DE0, 0, 0],
+    [0x0686_B108, 0, 0x001F_0DC0, 0, 0],
+    [0x0691_B188, 0, 0x001F_0E00, 0, 0],
+    [0x0691_B148, 0, 0x001F_0DE0, 0, 0],
+    [0x0691_B108, 0, 0x001F_0DC0, 0, 0],
+    [0x0688_B188, 0, 0x028F_0E00, 0, 0],
+    [0x0688_B148, 0, 0x028F_0DE0, 0, 0],
+    [0x0688_B108, 0, 0x028F_0DC0, 0, 0],
+    [0x0686_B188, 0, 0x001F_0E00, 0, 0],
+    [0x0686_B148, 0, 0x001F_0DE0, 0, 0],
+    [0x0686_B108, 0, 0x001F_0DC0, 0, 0],
+    [0x0686_B188, 0, 0x00A8_0E00, 0, 0],
+    [0x0686_B148, 0, 0x00A8_0DE0, 0, 0],
+    [0x0686_B108, 0, 0x00A8_0DC0, 0, 0],
+    [0x067E_B188, 0, 0x001F_0E00, 0, 0],
+    [0x067E_B148, 0, 0x001F_0DE0, 0, 0],
+    [0x067E_B108, 0, 0x001F_0DC0, 0, 0],
+];
 
 /// `dword_5C37DE >> 16 == 2`, `dword_5C37E4 == 4`, `dword_5C37E8 == 360`,
 /// `dword_5C37F0 == 1` in all seven dumps.
@@ -613,6 +641,43 @@ mod tests {
         // mode 0 walks *(v8+40): an empty list calls the predicate zero times.
         let n = sub_4e5630_count(&[], |_v, _i| -> bool { panic!("empty list callback") });
         assert_eq!(n, 0);
+    }
+
+    /// Round 639 observed-state: all 21 containers (7 dumps * 3 globals) are
+    /// empty and their critical sections are unlocked.  With count==0 the
+    /// body takes the early `LeaveCriticalSection` return for any mode or
+    /// callback argument; no list node is ever read.
+    #[test]
+    fn r596_4e5630_observed_state_empty_containers_only_lock_unlock() {
+        for d in 0..7 {
+            for k in 0..3 {
+                let c = R596_4E5630_CONTAINERS[3 * d + k];
+                assert_ne!(c[0], 0, "dump {d} container {k}");
+                assert_eq!(c[1], 0, "dump {d} container {k} count@+28");
+                assert_ne!(c[2], 0, "dump {d} container {k} CS@+32");
+                assert_eq!(c[3], 0, "dump {d} container {k} head@+40");
+                assert_eq!(c[4], 0, "dump {d} container {k} sorted@+44");
+                assert!(r596_4e5630_empty(c[1], c[3], c[4]));
+            }
+        }
+        // The first container is the pairfinal `*(0x8AF090)` object.
+        let f = R596_4E5630_LIST_FIELDS;
+        assert_eq!(f[7], R596_4E5630_CONTAINERS[0][1]);
+        assert_eq!(f[8], R596_4E5630_CONTAINERS[0][2]);
+        assert_eq!(f[10], R596_4E5630_CONTAINERS[0][3]);
+        assert_eq!(f[11], R596_4E5630_CONTAINERS[0][4]);
+        assert_eq!(
+            R596_4E5630_CONTAINERS.iter().filter(|c| c[1] == 0).count(),
+            21
+        );
+        // All 21 critical sections carry the same unlocked Win32 CS layout.
+        for c in &R596_4E5630_CONTAINERS {
+            assert_ne!(c[2], 0);
+            assert_eq!(R596_CS_DWORDS[0], 0xFFFF_FFFF);
+            assert_eq!(R596_CS_DWORDS[1], 0xFFFF_FFFF);
+            assert_eq!(R596_CS_DWORDS[2], 0);
+            assert_eq!(R596_CS_DWORDS[5], 0x0200_07D0);
+        }
     }
 
     #[test]

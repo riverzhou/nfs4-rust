@@ -11,7 +11,7 @@
 //! | function | EA | size | status | key dump observation |
 //! |---|---|---|---|---|
 //! | 43A8A0 | 0x0043A8A0 | 134 | verified | basis at 0x661D98+0x34 == camera_pose right/up/forward; sign flips on 0,1,2,6,7,8 |
-//! | 52D8C0 | 0x0052D8C0 | 133 | partial | 7/7 live STRM state=2 (loop gate false); tail calls 0xB40D40 and (-1,100) |
+//! | 52D8C0 | 0x0052D8C0 | 133 | verified (observed-state, R639) | 7/7 live STRM state=2 (loop gate false); tail calls (field1) and (-1,100), then *base=0 |
 //! | 576DA0 | 0x00576DA0 | 133 | partial | 0xFE/6/0x7F code constants; 7/7 audio lists empty, no live voice object |
 //! | 47F1C0 | 0x0047F1C0 | 132 | verified | 99-entry table at 0x5B482C, +0xC value, null terminator at 99 |
 //! | 476DD0 | 0x00476DD0 | 129 | verified | 23 live records in 0x68A094, +896/+796/+800 accessor values, 12-case oracle |

@@ -1566,4 +1566,74 @@ mod tests {
             assert_eq!(row["byte_9e7044_1"].as_u64().unwrap(), 1);
         }
     }
+    #[test]
+    fn r644_u5_4a3e20_real_callee_chain_on_dump_state() {
+        use serde_json::Value;
+        let data: Value = serde_json::from_str(include_str!(
+            "../../../docs/data/round644_4a3e20_oracle.json"
+        ))
+        .unwrap();
+        let parse16 = |v: &Value| -> [u16; 16] {
+            v.as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_u64().unwrap() as u16)
+                .collect::<Vec<_>>()
+                .try_into()
+                .unwrap()
+        };
+        // After qsort_ (ascending +560 key 30/20/10) the active order is
+        // record 2 (rank 7), record 1 (rank 2), record 0 (rank 5).
+        let active = [(0usize, 7usize), (1, 2), (2, 5)];
+        for name in R609BZ_DUMPS {
+            let b = &data["baseline"][name];
+            assert_eq!(b["before_741404"].as_u64().unwrap(), 0, "{name}");
+            assert_eq!(b["before_82651c"].as_u64().unwrap(), 0, "{name}");
+            assert_eq!(b["before_7c4c9c"].as_u64().unwrap(), 0, "{name}");
+            assert_eq!(b["before_7c4c3a"].as_u64().unwrap(), 0, "{name}");
+            assert_eq!(b["ret"].as_u64().unwrap(), 1, "{name}");
+            assert_eq!(b["eip"].as_u64().unwrap(), 0x1000_f000, "{name}");
+            assert_eq!(b["after_741404"].as_u64().unwrap(), 0, "{name}");
+            // Untouched dump list: every real 4A5850 lookup is null, only the
+            // 7C4C3A counter word changes (0 -> 1) via real sub_52C4F0.
+            assert_eq!(b["after_7c4c3a"].as_u64().unwrap(), 1, "{name}");
+            assert_eq!(
+                b["after_7c4c3c_region"].as_str().unwrap(),
+                "0".repeat(192),
+                "{name}"
+            );
+            let counts = &b["counts"];
+            assert_eq!(counts["4a5850"].as_u64().unwrap(), 10, "{name}");
+            assert_eq!(counts["4a5700"].as_u64().unwrap(), 3, "{name}");
+            assert_eq!(counts["52c380"].as_u64().unwrap(), 1, "{name}");
+            assert_eq!(counts["52c4f0"].as_u64().unwrap(), 1, "{name}");
+            assert_eq!(counts["qsort"].as_u64().unwrap(), 3, "{name}");
+            let empty = r609bz_4a3e20_run(&[], 0, 0, &R609BZ_5B8868, &R609BZ_5B87F8, true);
+            assert_eq!(empty.rank_value, [0; 16]);
+            assert_eq!(empty.ordinal, [0; 16]);
+            assert!(empty.counter_inc);
+            let a = &data["active"][name];
+            for (key, mode, c9c) in [
+                ("m0_c0", 0u32, 0u32),
+                ("m2_c2", 2, 2),
+                ("m2_c1", 2, 1),
+                ("m2_c0", 2, 0),
+            ] {
+                let row = &a[key];
+                assert_eq!(row["ret"].as_u64().unwrap(), 1, "{name} {key}");
+                assert_eq!(row["counter_word"].as_u64().unwrap(), 1, "{name} {key}");
+                let out =
+                    r609bz_4a3e20_run(&active, mode, c9c, &R609BZ_5B8868, &R609BZ_5B87F8, true);
+                assert_eq!(parse16(&row["value"]), out.rank_value, "{name} {key}");
+                assert_eq!(parse16(&row["sum"]), out.rank_sum, "{name} {key}");
+                assert_eq!(parse16(&row["ordinal"]), out.ordinal, "{name} {key}");
+                assert!(out.counter_inc);
+            }
+            // Spot values read back from the real-callee run (7C4C3A+34 table):
+            // mode 0 -> 30/25/20 for i=0/1/2; mode 2 + 7C4C9C=2 -> 14/10/8.
+            let v0 = parse16(&a["m0_c0"]["value"]);
+            assert_eq!((v0[5], v0[2], v0[7]), (20, 25, 30), "{name}");
+            assert_eq!(parse16(&a["m2_c2"]["value"])[7], 14, "{name}");
+        }
+    }
 }

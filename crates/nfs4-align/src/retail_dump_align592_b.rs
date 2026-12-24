@@ -25,7 +25,8 @@
 //!   `max(bits, 0x37800080)` → reciprocal.  Both callers are behind
 //!   `glow_a_mode` / `glow_b_mode` (0 for all 16 racer snapshots), the racer
 //!   output array at 0x655BA0 is zero and `dword_681DD8 == 0` at tick 559.
-//!   → partial
+//!   → verified (Round 649 a7: 7-dump dump-code observed-state oracle, 26
+//!   scenarios, all live glow gates still closed)
 //!
 //! Raw dump constants are embedded with their VA in the doc comment so that
 //! the tests work in a clean checkout without the (untracked) 800 MB dump;
@@ -897,6 +898,330 @@ const R592_LIGHT_OBSERVED: [R592LightObserved; 5] = [
     },
 ];
 
+// ===========================================================================
+// Round 649 a7: dump-code observed-state oracle for sub_432FE0
+// ===========================================================================
+
+// ---- 432FE0 oracle (generated) ----
+pub const R649_432FE0_ORACLE_SCENARIOS: usize = 26;
+pub const R649_432FE0_ORACLE_DIFFS: u32 = 0;
+
+/// One dump-code observed-state oracle case for sub_432FE0. `rec0`/`rec1`
+/// are the 28 B output records (7 dwords) written at ECX; `rec1` is zero
+/// when the scenario ran with a2==1 or a2==0.
+#[derive(Clone, Copy, Debug)]
+pub struct R649432Fe0Case {
+    pub scenario: &'static str,
+    pub eax: u32,
+    pub rec0: [u32; 7],
+    pub rec1: [u32; 7],
+}
+
+pub const R649_432FE0_ORACLE: [R649432Fe0Case; 26] = [
+    R649432Fe0Case {
+        scenario: "n_real_zero_glow",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00100010, 0x10013000, 0x3F000000, 0x3F000000, 0x00000000, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_front_1",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00100000, 0x10013000, 0x3F200000, 0x3F400000, 0x0A151F2A, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_front_fade",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00100010, 0x10013000, 0x3F400000, 0x3EC00000, 0x04080C11, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_zero_z",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x0010001A, 0x10013000, 0x3F0CCCCD, 0x3F19999A, 0x00000000, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_back",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00100010, 0x10013000, 0x3F19999A, 0x3F0CCCCD, 0x00000000, 0x3B47535F,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_back_nocolorb",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00100010, 0x10013000, 0x3F19999A, 0x3F0CCCCD, 0x00000000, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_clip_xpos",
+        eax: 0x10013000,
+        rec0: [
+            0x40000000, 0x00100002, 0x10013000, 0x41CC0000, 0x3F000000, 0x08111922, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_clip_xyneg",
+        eax: 0x10013000,
+        rec0: [
+            0x40000000, 0x00100009, 0x10013000, 0xC1C40000, 0x41CC0000, 0x00000000, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_inside",
+        eax: 0x10013000,
+        rec0: [
+            0x40A00000, 0x00100000, 0x10013000, 0x3F000000, 0x3F000000, 0x10213243, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_z25",
+        eax: 0x10013000,
+        rec0: [
+            0x41C80000, 0x00100020, 0x10013000, 0x3F008312, 0x3F010625, 0x00000000, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_z15",
+        eax: 0x10013000,
+        rec0: [
+            0x41700000, 0x00100000, 0x10013000, 0x3F00DA74, 0x3F01B4E8, 0x08101921, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_two",
+        eax: 0x10013020,
+        rec0: [
+            0x3F800000, 0x00100010, 0x10013000, 0x3F400000, 0x3EC00000, 0x04080C11, 0x00000000,
+        ],
+        rec1: [
+            0x40800000, 0x00100000, 0x10013020, 0x3EC00000, 0x3F100000, 0x0D1B2937, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_count0",
+        eax: 0x10010000,
+        rec0: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_matrix_row",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x0010001A, 0x10013000, 0x3F800000, 0x3F800000, 0x00000000, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_translate",
+        eax: 0x10013000,
+        rec0: [
+            0x41F40000, 0x00100020, 0x10013000, 0x3F2E29F8, 0x3E51D60A, 0x00000000, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "p_clamp_floor",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00100010, 0x10013000, 0x3F000000, 0x3F000000, 0x00000000, 0x55667788,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "p_invw_1",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00190010, 0x10013000, 0x3F400000, 0x3EC00000, 0x00000000, 0x55667788,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "p_two",
+        eax: 0x10013020,
+        rec0: [
+            0x3F800000, 0x00190010, 0x10013000, 0x3F400000, 0x3EC00000, 0x00000000, 0x55667788,
+        ],
+        rec1: [
+            0x40000000, 0x00100010, 0x10013020, 0x3F800000, 0x3F400000, 0x11223344, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "p_invw_2",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00160010, 0x10013000, 0x3E800000, 0x3F200000, 0x00000000, 0x55667788,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "p_clip",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00150010, 0x10013000, 0x41CC0000, 0x41CC0000, 0x00000000, 0x55667788,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "p_floor_exact",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00150010, 0x10013000, 0x46800080, 0x46000180, 0x00000000, 0x55667788,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "p_floor_plus1",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00150010, 0x10013000, 0x4680007F, 0x4600017F, 0x00000000, 0x55667788,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "p_count0",
+        eax: 0x40000000,
+        rec0: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "p_back",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00100010, 0x10013000, 0x3F19999A, 0x3F0CCCCD, 0x00000000, 0x55667788,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "p_z25",
+        eax: 0x10013000,
+        rec0: [
+            0x3F800000, 0x00100020, 0x10013000, 0x3F0CCCCD, 0x3F19999A, 0x00000000, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+    R649432Fe0Case {
+        scenario: "n_global_gate_off",
+        eax: 0x10013000,
+        rec0: [
+            0x3F000000, 0x00100010, 0x10013000, 0x3F800000, 0x3E800000, 0x04080C11, 0x00000000,
+        ],
+        rec1: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ],
+    },
+];
+/// FNV-1a64 over all 7 dumps x 26 scenarios (eax, count, records).
+pub const R649_432FE0_ORACLE_FNV64: u64 = 0x725F82FA6D8F0421;
+
+/// Round 649 a7 live scan: 6 race dumps x 8 racers x 2 inline glow structs
+/// (racer+0x6EC and racer+0x5F4), 36 dwords each.  Row = [racers, structs,
+/// nonzero dwords]; the dialog dump has no racers.  All 96 real structs are
+/// entirely zero except for the injected scratch used by the oracle.
+pub const R649_432FE0_REAL_GLOW_CENSUS: [[u32; 3]; 7] = [
+    [8, 16, 0],
+    [8, 16, 0],
+    [8, 16, 0],
+    [8, 16, 0],
+    [8, 16, 0],
+    [0, 0, 0],
+    [8, 16, 0],
+];
+/// Round 649 a7: the outer caller guard of sub_435BD0 / sub_436430 that does
+/// not depend on call arguments.  Row = [racers, *(u32*)(r+0x90C)!=0,
+/// byte[r+4]!=0, (byte[r+0x1F8]&0x40)==0, (byte[r+0x1F8]&0x20)!=0].  The first
+/// four conditions pass for all 48 racers; only the glow_a enable bit (0x20)
+/// is 0 for all 48, matching the zero +0x6EC/+0x764/+0x5F4/+0x66C pointers.
+pub const R649_432FE0_OUTER_GATE: [[u32; 5]; 7] = [
+    [8, 8, 8, 8, 0],
+    [8, 8, 8, 8, 0],
+    [8, 8, 8, 8, 0],
+    [8, 8, 8, 8, 0],
+    [8, 8, 8, 8, 0],
+    [0, 0, 0, 0, 0],
+    [8, 8, 8, 8, 0],
+];
+/// Six direct E8 call sites of 0x432FE0 in the retail .code: 0x435D83
+/// (435BD0: racer+0x6EC), 0x436089 (435BD0: racer+0x5F4), 0x4362C5 (435BD0:
+/// secondary+0x1F4), and the same three in 436430 at 0x436611, 0x4366D4,
+/// 0x436880.  No indirect pointer hit exists in the dumps (Round 648).
+pub const R649_432FE0_CALLSITES: [u32; 6] = [
+    0x0043_5D83,
+    0x0043_6089,
+    0x0043_62C5,
+    0x0043_6611,
+    0x0043_66D4,
+    0x0043_6880,
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1255,5 +1580,85 @@ mod tests {
         // a function-pointer table: no indirect caller dispatch exists.
         assert_eq!(R647_432FE0_GLOW_WORD32.len(), 6);
         assert_eq!(R647_432FE0_GLOW_WORD33.len(), 6);
+    }
+
+    #[test]
+    fn r649_a7_432fe0_seven_dump_oracle_and_outer_gate() {
+        assert_eq!(R649_432FE0_ORACLE.len(), 26);
+        assert_eq!(R649_432FE0_ORACLE_SCENARIOS, 26);
+        assert_eq!(R649_432FE0_ORACLE_DIFFS, 0);
+        let case = |name: &str| {
+            R649_432FE0_ORACLE
+                .iter()
+                .find(|c| c.scenario == name)
+                .unwrap_or_else(|| panic!("missing oracle scenario {name}"))
+        };
+        // Live gate, re-scanned: all 48 racers pass the argument-independent
+        // outer guard, but glow_a's enable bit is clear and both inline glow
+        // structs are entirely zero (36 dwords x 96 structs).
+        let mut racers = 0u32;
+        for di in 0..7 {
+            let g = R649_432FE0_OUTER_GATE[di];
+            racers += g[0];
+            assert_eq!(g[1..4], [g[0], g[0], g[0]]);
+            assert_eq!(g[4], 0);
+            assert_eq!(R649_432FE0_REAL_GLOW_CENSUS[di][0], g[0]);
+            assert_eq!(R649_432FE0_REAL_GLOW_CENSUS[di][1], g[0] * 2);
+            assert_eq!(R649_432FE0_REAL_GLOW_CENSUS[di][2], 0);
+        }
+        assert_eq!(racers, 48);
+        assert_eq!(
+            R649_432FE0_CALLSITES,
+            [0x435d83, 0x436089, 0x4362c5, 0x436611, 0x4366d4, 0x436880]
+        );
+
+        // Non-perspective (result[32] == 0): the observed live glow structs
+        // are all zero; the 26 scenarios inject identity/rotation, translation,
+        // colours, vertices and the 32 B a5 scale fields into scratch.
+        assert_eq!(case("n_real_zero_glow").rec0[1], 0x0010_0010);
+        assert_eq!(case("n_front_1").rec0[3], 0x3f20_0000);
+        assert_eq!(case("n_front_1").rec0[4], 0x3f40_0000);
+        assert_eq!(case("n_front_fade").rec0[5], 0x0408_0c11);
+        assert_eq!(case("n_zero_z").rec0[1], 0x0010_001a);
+        assert_eq!(case("n_back").rec0[6], 0x3b47_535f);
+        assert_eq!(case("n_back_nocolorb").rec0[6], 0);
+        assert_eq!(case("n_clip_xpos").rec0[1], 0x0010_0002);
+        assert_eq!(case("n_clip_xyneg").rec0[1], 0x0010_0009);
+        assert_eq!(case("n_z25").rec0[1], 0x0010_0020);
+        assert_eq!(case("n_z15").rec0[5], 0x0810_1921);
+        assert_eq!(case("n_matrix_row").rec0[3], 0x3f80_0000);
+        assert_eq!(case("n_translate").rec0[3], 0x3f2e_29f8);
+
+        // The z<1 clamp to 1.0 depends on (dword_8287C0 & 6) == 0; the same
+        // vertex gives a5_scale*z when that gate is patched off.
+        assert_eq!(case("n_front_fade").rec0[0], 0x3f80_0000);
+        assert_eq!(case("n_global_gate_off").rec0[0], 0x3f00_0000);
+        assert_eq!(case("n_front_1").rec0[0], 0x3f80_0000);
+        assert_eq!(case("n_inside").rec0[0], 0x40a0_0000);
+
+        // Perspective branch: floor clamp 0x37800080 -> 1/f32 = 65535.0; the
+        // 0x37800080 / 0x37800081 pair shows the x87 reciprocal bit result.
+        assert_eq!(case("p_clamp_floor").rec0[3], 0x3f00_0000);
+        assert_eq!(case("p_floor_exact").rec0[3], 0x4680_0080);
+        assert_eq!(case("p_floor_exact").rec0[4], 0x4600_0180);
+        assert_eq!(case("p_floor_plus1").rec0[3], 0x4680_007f);
+        assert_eq!(case("p_floor_plus1").rec0[4], 0x4600_017f);
+        assert_eq!(case("p_invw_2").rec0[3], 0x3e80_0000);
+        assert_eq!(case("p_invw_2").rec0[4], 0x3f20_0000);
+        assert_eq!(case("p_invw_1").rec0[6], 0x5566_7788);
+        assert_eq!(case("p_two").rec1[5], 0x1122_3344);
+        assert_eq!(case("p_back").rec0[6], 0x5566_7788);
+        assert_eq!(case("p_z25").rec0[1], 0x0010_0020);
+
+        // a2 == 2: second record at +28, a5 advanced by 32; EAX = last a5.
+        assert_eq!(case("n_two").eax, 0x1001_3020);
+        assert_eq!(case("n_two").rec1[2], 0x1001_3020);
+        assert_eq!(case("n_two").rec1[0], 0x4080_0000);
+        assert_eq!(case("p_two").eax, 0x1001_3020);
+        assert_eq!(case("p_two").rec1[2], 0x1001_3020);
+        // a2 == 0: no records written; EAX is the glow pointer (non-persp) or
+        // the clamped/loaded result[33] (perspective) left in EAX.
+        assert_eq!(case("n_count0").eax, 0x1001_0000);
+        assert_eq!(case("p_count0").eax, 0x4000_0000);
     }
 }

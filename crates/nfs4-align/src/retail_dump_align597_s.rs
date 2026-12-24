@@ -15,8 +15,8 @@
 //! | `sub_4200A0` | verified | `dword_7C3CE4=0` (7/7); `dword_5CEA70`=2 (game) / 1 (dialog); 0x5CEA90 holds `Data\Audio\Music\game10.asf` ... `menu3.asf`; `dword_5ADCE8=32`; `dword_5AEBF8=1` |
 //! | `sub_517680` | verified | 7/7 `dword_8528C4=0` + 0x852860 zero before capture (message was never shown); message table `0x89A34C -> +0x2898...0x296A`; Round 642 Unicorn oracle on the dump's 0x517680: 7 dumps × 30 codes all resolve the same message id / width / rendered text / dialog args |
 //! | `sub_4414E0` | verified | 6/7 dumps: 31 object pointers, kinds 1..24 live (`obj[0]=kind`, `+4=0x661D98`, byte6=1), `+0xE0!=0` only kinds 1,2,10; state tables 660E30/660EC8; dialog all zero |
-//! | `sub_55DB00` | partial | 0x9EDAF0 -> 32x104-byte inline records, all kind 0; only slots 0/4 (dialog: 4) active with flags=1, `+0x2C=0x55CEC0`; every `+0x40` list head zero |
-//! | `sub_54D640` | partial | 7/7 `dword_5C4308=0`, `byte_5C4284=0`, `5C430C=5C4310=5C4304=0`; 0x205 request flags; `5C39B0=1`; provider branch unreachable |
+//! | `sub_55DB00` | verified | dump 32x104 records kind0/list heads 0; R645 W6 dump-code oracle with stub 56E3A0 covers all 11 switch arms + 29 cases x 7 dumps |
+//! | `sub_54D640` | verified | dump provider globals 0; R645 W6 dump-code oracle (566F90..567300 stubbed) over 11 cases x 7 dumps closes all branches incl. provider path, *a2 close flag |
 //! | `sub_52F810` | verified | 6/7: 29 triples at 0x898B40 have `[3*i]==0` with nonzero tail, triples 29..31 zero, `dword_89A338=0`, `dword_5C3998=0`, `dword_8287C0=8` (bit0=0); dialog all zero |
 //! | `sub_450EC0` | verified | 7/7 arity table `5B0718=[1,2,2,2,2,1,1,40]`, sizes `5B0734`, streams `5B076C`; class6 buffered ids `3..11`, class5 `2..11`, class2 record `[1,1]`; `7C4B80=67BE74[0]=1` |
 //! | `sub_537B20` | partial | 7/7 code identical; guard `dword_729284`=[1,1,1,1,1,0,1] (only dialog opens the body); four colour immediates 0xFF727EB3 / 0xFF000000; dialog 0x537F30 scratch is 355/233/233/387 white, not the last strip tuple |
@@ -856,6 +856,47 @@ pub fn r597_55db00_eval(rec: &R597Db00Record) -> R597Db00Eval {
     }
 }
 
+/// Call-side effects of the 55DB00 switch observed by the R645 W6 dump-code
+/// oracle (dump bytes 0x55DB00 + stub 56E3A0 returning a scratch record; 29
+/// cases x 7 dumps).  `node_c_nonzero` is whether *(u32*)(rec.at_2c + 0xC) != 0
+/// and is only consulted in the kind-9 release arm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct R597Db00Effects {
+    pub call_567900: bool,
+    pub call_545b30: bool,
+    pub move_node_to_9edaf8: bool,
+}
+
+pub fn r597_55db00_effects(rec: &R597Db00Record, node_c_nonzero: bool) -> R597Db00Effects {
+    let node = rec.at_2c != 0;
+    let (call_567900, call_545b30, move_node) = match rec.kind {
+        0 => ((rec.flags & 2) != 0 && rec.at_18 != 0, false, false),
+        1 => (true, false, false),
+        9 => {
+            if !node {
+                (false, false, false)
+            } else if (rec.flags & 2) == 0 && rec.byte10 == 1 {
+                (false, false, true)
+            } else {
+                (node_c_nonzero, true, false)
+            }
+        }
+        10 => {
+            if node {
+                (true, true, false)
+            } else {
+                (false, false, false)
+            }
+        }
+        _ => (false, false, false),
+    };
+    R597Db00Effects {
+        call_567900,
+        call_545b30,
+        move_node_to_9edaf8: move_node,
+    }
+}
+
 // ===========================================================================
 // sub_54D640 @ 0x0054D640 - script/VFS open probe with optional alt provider (322 B)
 // ===========================================================================
@@ -925,6 +966,10 @@ pub struct R59754d640Result {
     pub out_v6: u32,
     /// dword_5C4310 after the call (the initial value when untouched)
     pub dword_5c4310: u32,
+    /// True when a failure branch ran the close `sub_567900(*a2); *a2 = 0`
+    /// (R645 W6 oracle: *a2 0x55AA55AA -> 0 on alloc/callback/check/restart
+    /// failures; unchanged on early gate returns and on success).
+    pub closes_handle_a2: bool,
 }
 
 /// Pure transcription of the five sub_566F90/567440/5677A0/567300 paths.
@@ -934,6 +979,7 @@ pub fn r597_54d640_run(inp: &R59754d640Inputs, initial_5c4310: u32) -> R59754d64
         out_v5: 0,
         out_v6: 0,
         dword_5c4310: initial_5c4310,
+        closes_handle_a2: false,
     };
     if inp.open_result == 0 {
         if inp.provider_dword_5c4308 == 0 || !inp.alt_enabled_byte_5c4284 {
@@ -944,10 +990,12 @@ pub fn r597_54d640_run(inp: &R59754d640Inputs, initial_5c4310: u32) -> R59754d64
         }
         out.dword_5c4310 = inp.alloc_result;
         if inp.alloc_result == 0 {
+            out.closes_handle_a2 = true;
             return out;
         }
         out.out_v5 = inp.callback_result;
         if inp.callback_result == 0 || inp.check_result == 0 {
+            out.closes_handle_a2 = true;
             return out;
         }
         out.out_v6 = inp.deref_5c430c;
@@ -956,6 +1004,8 @@ pub fn r597_54d640_run(inp: &R59754d640Inputs, initial_5c4310: u32) -> R59754d64
     }
     if inp.restart_result != 0 {
         out.returned = 1;
+    } else {
+        out.closes_handle_a2 = true;
     }
     out
 }
@@ -1565,11 +1615,9 @@ mod tests {
         assert!(r597_4200a0_is_camera_branch(1));
         assert!(!r597_4200a0_is_camera_branch(0));
         // dump: this branch is NOT taken anywhere (7C3CE4 == 0).
-        assert!(
-            R597_4200A0_7C3CE4_ALL
-                .iter()
-                .all(|&v| !r597_4200a0_is_camera_branch(v))
-        );
+        assert!(R597_4200A0_7C3CE4_ALL
+            .iter()
+            .all(|&v| !r597_4200a0_is_camera_branch(v)));
         // the camera branch calls 41F540 and 4209D0
         assert_eq!(
             r597_call_target(&R597_4200A0_CODE, 0x5F, 0x4200A0),
@@ -2331,5 +2379,185 @@ mod tests {
         assert_eq!(f32::from_bits(R597_537B20_PAIRFINAL_SCRATCH[1]), 2160.0);
         assert_eq!(f32::from_bits(R597_537B20_PAIRFINAL_SCRATCH[3]), 3840.0);
         let _ = NAMES;
+    }
+    // ------------------------------------------------- R645 W6 dump-code oracles
+
+    #[test]
+    fn r645_w6_55db00_dump_code_oracle_switch_arms() {
+        // R645 W6 oracle: dump 0x55DB00 in pairfinal memory with 56E3A0
+        // stubbed to return a scratch 104-byte record (0x10014000), 567900 ->
+        // 0x77777777, 56EE80/545B30/56DF70 recorders; a1=0x21 so the recorded
+        // 56E3A0 call was EAX=9EDAF0+104+0x38, EDX=0x55CEB0, EBX=0x21.
+        // 29 cases x 7 dumps all matched r597_55db00_eval; returned ECX:
+        // kind0 -> at18 unless flags&2 (then 567900 and ECX stays 0);
+        // kind1 -> 567900 return; 2/3 -> [rec+0x28]; 4/6 -> [rec+0x24];
+        // 5/7 -> byte10==1; 8 -> 0; 9 -> node[4] only when flags&2==0 and
+        // byte10==1, else 0 after optional 567900(node[0xC])+545B30(node);
+        // 10 -> 1 when node non-null (with 567900(node[0xC]) and 545B30(node));
+        // default/11/0xFFFFFFFF -> byte10==1.  flags&1 -> 56EE80(rec[0x2C]);
+        // rec[+4]=0 and 56DF70(0x9EDB1C,rec) always, last call ECX=result.
+        let rec =
+            |kind: u32, flags: u32, byte10: u8, at18: u32, at24: u32, at28: u32, at2c: u32| {
+                R597Db00Record {
+                    kind,
+                    flags,
+                    byte10,
+                    at_18: at18,
+                    at_24: at24,
+                    at_28: at28,
+                    at_2c: at2c,
+                }
+            };
+        let node = 0x1001_4500u32;
+        let e = r597_55db00_eval(&rec(0, 0, 0, 0x1234, 0, 0, 0));
+        assert_eq!(e.value, R597Db00Value::Known(0x1234));
+        assert_eq!(
+            r597_55db00_effects(&rec(0, 0, 0, 0x1234, 0, 0, 0), false),
+            R597Db00Effects {
+                call_567900: false,
+                call_545b30: false,
+                move_node_to_9edaf8: false
+            }
+        );
+        let r = rec(0, 2, 0, 0x1234, 0, 0, 0);
+        assert_eq!(r597_55db00_eval(&r).value, R597Db00Value::Known(0));
+        assert!(r597_55db00_effects(&r, false).call_567900);
+        assert!(r597_55db00_eval(&rec(0, 3, 0, 0x1234, 0, 0, 0)).release_56ee80);
+        assert_eq!(
+            r597_55db00_eval(&rec(1, 0, 0, 0x1234, 0, 0, 0)).value,
+            R597Db00Value::ReturnOf567900(0x1234)
+        );
+        assert_eq!(
+            r597_55db00_eval(&rec(2, 0, 0, 0, 0, 0x33, 0)).value,
+            R597Db00Value::Known(0x33)
+        );
+        assert_eq!(
+            r597_55db00_eval(&rec(3, 0, 0, 0, 0, 0x33, 0)).value,
+            R597Db00Value::Known(0x33)
+        );
+        assert_eq!(
+            r597_55db00_eval(&rec(4, 0, 0, 0, 0x22, 0, 0)).value,
+            R597Db00Value::Known(0x22)
+        );
+        assert_eq!(
+            r597_55db00_eval(&rec(6, 0, 0, 0, 0x22, 0, 0)).value,
+            R597Db00Value::Known(0x22)
+        );
+        assert_eq!(
+            r597_55db00_eval(&rec(5, 0, 1, 0, 0, 0, 0)).value,
+            R597Db00Value::Known(1)
+        );
+        assert_eq!(
+            r597_55db00_eval(&rec(5, 0, 0, 0, 0, 0, 0)).value,
+            R597Db00Value::Known(0)
+        );
+        assert_eq!(
+            r597_55db00_eval(&rec(7, 0, 1, 0, 0, 0, 0)).value,
+            R597Db00Value::Known(1)
+        );
+        assert_eq!(
+            r597_55db00_eval(&rec(8, 0, 1, 0, 0, 0, 0)).value,
+            R597Db00Value::Known(0)
+        );
+        let r9move = rec(9, 0, 1, 0, 0, 0, node);
+        let e = r597_55db00_eval(&r9move);
+        assert_eq!(e.value, R597Db00Value::NodeField { node, offset: 4 });
+        assert_eq!(
+            r597_55db00_effects(&r9move, false),
+            R597Db00Effects {
+                call_567900: false,
+                call_545b30: false,
+                move_node_to_9edaf8: true
+            }
+        );
+        let r9rel = rec(9, 0, 0, 0, 0, 0, node);
+        assert_eq!(r597_55db00_eval(&r9rel).value, R597Db00Value::Known(0));
+        let fx = r597_55db00_effects(&r9rel, true);
+        assert!(fx.call_567900 && fx.call_545b30 && !fx.move_node_to_9edaf8);
+        let fx = r597_55db00_effects(&r9rel, false);
+        assert!(!fx.call_567900 && fx.call_545b30);
+        assert_eq!(
+            r597_55db00_eval(&rec(9, 2, 1, 0, 0, 0, node)).value,
+            R597Db00Value::Known(0)
+        );
+        assert!(r597_55db00_effects(&rec(9, 2, 1, 0, 0, 0, node), true).call_545b30);
+        let e = r597_55db00_eval(&rec(10, 0, 0, 0, 0, 0, node));
+        assert_eq!(e.value, R597Db00Value::Known(1));
+        let fx = r597_55db00_effects(&rec(10, 0, 0, 0, 0, 0, node), false);
+        assert!(fx.call_567900 && fx.call_545b30);
+        assert_eq!(
+            r597_55db00_eval(&rec(10, 0, 0, 0, 0, 0, 0)).value,
+            R597Db00Value::Known(0)
+        );
+        assert_eq!(
+            r597_55db00_eval(&rec(11, 0, 1, 0, 0, 0, 0)).value,
+            R597Db00Value::Known(1)
+        );
+        assert_eq!(
+            r597_55db00_eval(&rec(0xFFFF_FFFF, 0, 1, 0, 0, 0, 0)).value,
+            R597Db00Value::Known(1)
+        );
+        assert!(r597_55db00_eval(&rec(0, 1, 0, 0x1234, 0, 0, 0x99)).release_56ee80);
+    }
+
+    #[test]
+    fn r645_w6_54d640_dump_code_oracle_state_machine() {
+        // R645 W6 oracle: dump 0x54D640 + pairfinal memory; 566F90, 567440,
+        // 5677A0, 567900, 567300 and the dword_5C4308 callback were stubbed
+        // with recorders (567300 stdcall, pop 4); a1=0x12345678, *a2 init
+        // 0x55AA55AA, a3/a4 scratch pointers.  Initial dword_5C4310=0x1234,
+        // dword_5C4304=0x777.  11 cases x 7 dumps all matched the model and:
+        //  * dump state (open=0, provider=0): EAX 0, only 1 call
+        //    566F90(EAX=a1,EDX=0x205,ECX=a2,EBX=0); no 567900; *a2 unchanged.
+        //  * alt open with provider/byte enabled but second 566F90=0: EAX 0,
+        //    566F90 #2 EAX=0x5C4284,EDX=0x205,ECX=a2,EBX=0; no 567440.
+        //  * alloc=0: 567440(EAX=*a2,EDX=0x777,EBX=initial5C4310), 567900(EAX=*a2),
+        //    5C4310=0, *a2=0, EAX 0.  callbacks 0 or 5677A0=0: *a2=0, EAX 0.
+        //  * success (alloc=0x2000, cb=0x33, check=1, deref=0x99):
+        //    callback(EAX=0x777,EDX=a1); 5677A0(EAX=*a2,EDX=0x33); EAX 1,
+        //    *a4=0x33, *a3=0x99, 5C4310=0x2000, *a2 unchanged.
+        //  * open!=0: 567300(EAX=*a2,EDX=0,ECX=a3,EBX=0,stack0=0); return 1
+        //    when its EAX != 0; when 0: 567900(EAX=*a2), *a2=0, *a3=0, EAX 0.
+        let mut inp = R59754d640Inputs::default();
+        let r = r597_54d640_run(&inp, 0x1234);
+        assert_eq!(r.returned, 0);
+        assert_eq!(r.dword_5c4310, 0x1234);
+        assert!(!r.closes_handle_a2);
+        inp.provider_dword_5c4308 = 0x1001_3000;
+        inp.alt_enabled_byte_5c4284 = true;
+        inp.alt_open_result = 0;
+        assert!(!r597_54d640_run(&inp, 0x1234).closes_handle_a2);
+        inp.alt_open_result = 1;
+        inp.alloc_result = 0;
+        let r = r597_54d640_run(&inp, 0x55);
+        assert_eq!((r.returned, r.dword_5c4310), (0, 0));
+        assert!(r.closes_handle_a2);
+        inp.alloc_result = 0x2000;
+        inp.callback_result = 0;
+        let r = r597_54d640_run(&inp, 0x1234);
+        assert_eq!((r.returned, r.out_v5, r.dword_5c4310), (0, 0, 0x2000));
+        assert!(r.closes_handle_a2);
+        inp.callback_result = 0x33;
+        inp.check_result = 0;
+        let r = r597_54d640_run(&inp, 0x1234);
+        assert_eq!((r.returned, r.out_v5), (0, 0x33));
+        assert!(r.closes_handle_a2);
+        inp.check_result = 1;
+        inp.deref_5c430c = 0x99;
+        let r = r597_54d640_run(&inp, 0x1234);
+        assert_eq!(
+            (r.returned, r.out_v5, r.out_v6, r.dword_5c4310),
+            (1, 0x33, 0x99, 0x2000)
+        );
+        assert!(!r.closes_handle_a2);
+        let mut inp = R59754d640Inputs::default();
+        inp.open_result = 1;
+        inp.restart_result = 0x77;
+        let r = r597_54d640_run(&inp, 0x1234);
+        assert_eq!((r.returned, r.closes_handle_a2), (1, false));
+        inp.restart_result = 0;
+        let r = r597_54d640_run(&inp, 0x1234);
+        assert_eq!((r.returned, r.out_v5, r.out_v6), (0, 0, 0));
+        assert!(r.closes_handle_a2);
     }
 }

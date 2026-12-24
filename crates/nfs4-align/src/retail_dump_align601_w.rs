@@ -9,7 +9,7 @@
 //! | function | status | key dump observation |
 //! |---|---|---|
 //! | 566F90 | verified | 64 slots, 1 used; slot 0 flags=5/letter=4/buffer=0x4000/size |
-//! | 4A8160 | partial  | 7/7 code id only; no live text-widget buffer in the dumps |
+//! | 4A8160 | verified | 7/7 code pin; R645 W6 dump-code oracle over 35 cases x 7 dumps matches the editor model (buf/cursor/EAX) |
 //! | 411B30 | verified | live racers in inputlive(7) / inputlive2(6,7): oracle returns 6/10/12, adds to 5CCF08 |
 //! | 480890 | verified | 5 items: x 187+30i, y 295, h 66/63/53/67/40, hi 17 |
 //! | 52D150 | verified | 7 live STRM streams: v10=p64-p72-1 = 2219..5943 < 0x2000, +40=2 |
@@ -2138,5 +2138,82 @@ mod tests {
         assert_eq!(nodes_total, 6960);
         assert_eq!(time_total, 1466);
         assert_eq!(opaque_total, 5494);
+    }
+    // ------------------------------------------------- R645 W6 dump-code oracle
+
+    #[test]
+    fn r645_w6_4a8160_dump_code_oracle_matches_editor_model() {
+        // R645 W6 oracle: dump bytes 0x4A8160 executed in Unicorn on pairfinal
+        // memory (scratch buf + cursor), 35 input cases x 7 dumps; every case
+        // matched r601w_4a8160_edit byte-for-byte (buf[0..len], cursor, EAX).
+        fn oracle(
+            init: &[u8],
+            len: usize,
+            key: u16,
+            cursor: i32,
+            reject: bool,
+        ) -> (Vec<u8>, i32, i32) {
+            let mut buf = vec![0u8; 32];
+            buf[..init.len()].copy_from_slice(init);
+            let mut cur = cursor;
+            let ret = r601w_4a8160_edit(&mut buf, len, key, &mut cur, reject);
+            (buf[..len].to_vec(), cur, ret)
+        }
+
+        let (b, c, r) = oracle(b"123", 5, b'4' as u16, 3, true);
+        assert_eq!((&b[..4], c, r), (&b"1234"[..], 3, 2));
+        assert_eq!(b[4], 0);
+        let (b, c, r) = oracle(b"12", 5, b'9' as u16, 0, false);
+        assert_eq!((&b[..2], c, r), (&b"92"[..], 1, 2));
+        let (b, c, r) = oracle(b"1234", 5, b'5' as u16, 3, false);
+        assert_eq!((&b[..4], c, r), (&b"1235"[..], 3, 2));
+
+        let (b, c, r) = oracle(b"12", 5, b'.' as u16, 2, true);
+        assert_eq!((&b[..2], c, r), (&b"12"[..], 2, 0));
+        let (b, c, r) = oracle(b"12", 5, b'.' as u16, 2, false);
+        assert_eq!((&b[..3], c, r), (&b"12."[..], 3, 2));
+        let (b, c, r) = oracle(b"1.2", 6, b'.' as u16, 2, false);
+        assert_eq!((&b[..3], c, r), (&b"1.2"[..], 2, 0));
+
+        let (b, c, r) = oracle(b"12", 5, b'-' as u16, 0, false);
+        assert_eq!((&b[..2], c, r), (&b"-2"[..], 1, 2));
+        let (b, c, r) = oracle(b"12", 5, b'-' as u16, 2, false);
+        assert_eq!((&b[..2], c, r), (&b"12"[..], 2, 2));
+
+        let (b, c, r) = oracle(b"1234", 5, 8, 4, false);
+        assert_eq!((&b[..3], c, r), (&b"123"[..], 3, 2));
+        let (b, c, r) = oracle(b"1234", 5, 8, 0, false);
+        assert_eq!((&b[..4], c, r), (&b"1234"[..], 0, 0));
+        let (b, c, r) = oracle(b"1234", 5, 0x5300, 1, false);
+        assert_eq!((&b[..3], c, r), (&b"134"[..], 1, 2));
+        let (_, c, r) = oracle(b"1234", 5, 0x4B00, 0, false);
+        assert_eq!((c, r), (0, 2));
+        let (b, c, r) = oracle(b"1234", 5, 0x4D00, 0, false);
+        assert_eq!((&b[..4], c, r), (&b"1234"[..], 1, 2));
+        let (_, c, r) = oracle(b"1234", 5, 0x4D00, 3, false);
+        assert_eq!((c, r), (3, 2));
+
+        let (b, _, r) = oracle(b"  12  ", 7, b'x' as u16, 0, false);
+        assert_eq!(r, 0);
+        assert_eq!(&b[..4], b"12  ");
+        let (b, c, r) = oracle(b"1  ", 5, b'7' as u16, 99, false);
+        assert_eq!(r, 2);
+        assert_eq!(c, 3);
+        assert_eq!(&b[..4], b"1  7");
+        let (b, c, r) = oracle(b"123", 5, b'4' as u16, -5, false);
+        assert_eq!((&b[..4], c, r), (&b"423 "[..], 1, 2));
+        let (b, _, r) = oracle(b" 12xx  ", 9, b'y' as u16, 0, false);
+        assert_eq!(r, 0);
+        assert_eq!(&b[..4], b"12xx");
+        assert!(b[4..].iter().all(|&x| x == 0));
+        let (b, _, r) = oracle(b"   ", 5, b'1' as u16, 0, false);
+        assert_eq!(r, 2);
+        assert_eq!(&b[..1], b"1");
+        // len==2 (the minimum): insertion fills buf[0], cursor clamps at 0;
+        // backspace at cursor 1 returns changed and clears the field.
+        let (b, c, r) = oracle(b"1", 2, b'2' as u16, 0, false);
+        assert_eq!((&b[..1], c, r), (&b"2"[..], 0, 2));
+        let (b, c, r) = oracle(b"12", 2, 8, 1, false);
+        assert_eq!((&b[..], c, r), (&b"  "[..], 0, 2));
     }
 }

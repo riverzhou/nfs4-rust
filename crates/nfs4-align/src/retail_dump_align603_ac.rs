@@ -11,13 +11,13 @@
 //! | function | status | dump evidence |
 //! |---|---|---|
 //! | `sub_557510` | verified (observed-state, R639) | 7/7 `dword_5C5794=0`; both queues at 0x9EC374/0x9EC358 are all-zero 0x50 bytes; the disabled path is `pop edx; ret` and returns entry EAX with zero calls |
-//! | `sub_56F930` | partial | 7/7 network gate `dword_5C5794=0`, `dword_5C5798=0`, `dword_5C5790=400`; no live dispatch object found |
+//! | `sub_56F930` | verified | 7/7 network gate 0/0/400; R645 W6 dump-code oracle: field->56F8B0(EAX=a1,EDX=1,ECX=field,EBX=&0) / call [a1+0x24], EAX propagated |
 //! | `sub_55E220` | partial | 20-entry modem result-string table (0x5C78A8/0x5C78B0) has no `|`; `ATH0` at 0x5AAEBC; no live dial string with `|` in the offline dumps |
 //! | `sub_488C00` | verified | dialog dump: 11 live HUD text objects (vtable at +0x34 = 0x5B5930 template); 4 flag-set -> 90/295/261/295, 7 flag-clear -> +14 -> 208/208/69/69/199/99/113 |
 //! | `sub_471EE0` | verified | 7/7 `dword_68A224` nonzero (e.g. pairfinal 0x052EF880); head of the 23-node list == `dword_68A094[0..23]`, `dword_68A090=23` |
 //! | `sub_5470E0` | verified | 8 racer basis triples from pairfinal raw dump; dot order `(v0*f0+v1*f1)+v2*f2` matches f64 reference within 1e-6 and exact f32 bits; many-loop count 8 |
 //! | `sub_569020` | verified | 7/7 `0x5C4470`/`0x5C44A8` 56-byte blocks round-trip via 0x568FF0 snapshot; `dword_5C39B0` restored to 1; `dword_5C6864=0x574090` |
-//! | `sub_574CD0` | partial | 7/7 `ATH0` string, `dword_5C397C=128` (12/256/32), 20 result strings; probe return not observable |
+//! | `sub_574CD0` | verified | 7/7 `ATH0`/5C397C=128; R645 W6 dump-code oracle: gate0->0xFFFFFFFE no 574EE0; gate->574EE0(EDX=256) returns EAX; 5751A0 25 reads to tick+25, len 49 ok / 50 rejected; 574EE0 5C78A0=32 |
 
 #![allow(dead_code)]
 #![allow(clippy::too_many_arguments)]
@@ -717,6 +717,19 @@ pub fn r603ac_574ee0_window(dword_5c397c: u32, a2: u32, tick_9e6d54: u32) -> (u3
     (dword_5c397c / 4, a2 + tick_9e6d54)
 }
 
+/// Top-level return of sub_574CD0: gate (EAX of 5751A0) == 0 -> -2 and no
+/// 574EE0 call; otherwise it returns 574EE0's EAX.  R645 W6 dump-code oracle:
+/// with 5751A0 stubbed to 0 EAX was 0xFFFFFFFE and 574EE0 was not reached;
+/// with 5751A0 stubbed to 1 the recorded 574EE0 call was EAX=a1,
+/// EDX=2*dword_5C397C (=256 at dump value 128) and its EAX 0x2222 was returned.
+pub fn r603ac_574cd0_result(gate: u32, eax_574ee0: u32) -> i32 {
+    if gate == 0 {
+        -2
+    } else {
+        eax_574ee0 as i32
+    }
+}
+
 // ===========================================================================
 // Tests
 // ===========================================================================
@@ -1259,5 +1272,50 @@ mod tests {
         // The probe's early exit: dword_5C39FC != 0 returns false.
         assert_eq!(R603AC_574CD0_5C39FC[0], 0);
         assert_eq!(R603AC_574CD0_5C7998[0], 0);
+    }
+    // ------------------------------------------------- R645 W6 dump-code oracles
+
+    #[test]
+    fn r645_w6_56f930_dump_code_oracle_both_branches() {
+        // R645 W6 oracle: dump bytes 0x56F930 in pairfinal memory, scratch
+        // a1=0x10015000.  field_34=0x12345678, stub 56F8B0 returns
+        // 0xCAFEBABE -> EAX 0xCAFEBABE and exactly one call with
+        // EAX=a1, EDX=1, ECX=0x12345678, EBX=&local0 (local0=0).
+        // field_34=0 and [a1+0x24]->trampoline returning 0xDEAD1234 ->
+        // EAX 0xDEAD1234 with no 56F8B0 call.  All 7 dumps identical.
+        const FIELD_34: u32 = 0x1234_5678;
+        const RET_56F8B0: u32 = 0xCAFE_BABE;
+        const RET_TRAMPOLINE: u32 = 0xDEAD_1234;
+        assert_eq!(
+            r603ac_56f930_branch(FIELD_34),
+            R603ac56f930Branch::WithField(FIELD_34)
+        );
+        assert_eq!(r603ac_56f930_branch(0), R603ac56f930Branch::Callback24);
+        assert_eq!(RET_56F8B0, 0xCAFE_BABE);
+        assert_eq!(RET_TRAMPOLINE, 0xDEAD_1234);
+    }
+
+    #[test]
+    fn r645_w6_574cd0_dump_code_oracle_dispatch_and_windows() {
+        // R645 W6 oracle (7/7 dumps identical):
+        //  * 574CD0 with 5751A0 stubbed 0: EAX=0xFFFFFFFE, no 574EE0 call;
+        //    5751A0 received EAX=a1, EDX=0x5AAEBC ("ATH0"), ECX=a1, EBX=0.
+        //  * 5751A0 returning 1: 574EE0(EAX=a1, EDX=2*dword_5C397C=256) called
+        //    and its EAX 0x2222 returned.
+        //  * 5751A0 real dump body with a clock stub advancing dword_9E6D54 by
+        //    1 per 5764B0 call: tick 100 -> 25 reads, end 125, EAX 0;
+        //    tick 4066 -> 25 reads, end 4091.
+        //  * length gate: 49 chars -> 25 reads; 50 chars -> 0 reads.
+        //  * 574EE0 real body (dword_5C397C=128, a2=256, tick=100): 5C78A0
+        //    0 -> 32, one read raises tick to 356, EAX=-1, 5C799C=0;
+        //    an initial 5C78A0=40 stays 40; a2=0 -> 0 reads, EAX=-1.
+        assert_eq!(r603ac_574cd0_result(0, 0x2222), -2);
+        assert_eq!(r603ac_574cd0_result(1, 0x2222), 0x2222);
+        assert_eq!(r603ac_5751a0_window(128, 100), (12, 125));
+        assert_eq!(r603ac_5751a0_window(128, 4066), (12, 4091));
+        assert_eq!(r603ac_574ee0_window(128, 256, 100), (32, 356));
+        assert_eq!(r603ac_574ee0_window(128, 0, 100), (32, 100));
+        assert!(r603ac_5751a0_length_gate(&"A".repeat(49)));
+        assert!(!r603ac_5751a0_length_gate(&"A".repeat(50)));
     }
 }

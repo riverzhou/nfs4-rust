@@ -5,6 +5,8 @@
 > 但**语义分类/逐函数对齐还远没做完**：4946 条 category=unknown（其中 4240 条非 lib/thunk）。
 > 同样，内存 dump 也**没有彻底解析完**（见 §Dump 覆盖）。
 >
+> **2026-12-24 Round 639 末最新计数**：`verified=5366`,`partial=252`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 639：partial 解锁第二波（8 子代 ~36 行/组）→ **+34 verified**（q0 1、q1 5、q2 5、q4 8、q5 10、q6 5；q3/q7 无升级）。期间再次 OOM（8 并发 cargo test 崩 DSH）→ 杀孤儿 cargo、从 worktree 恢复未提交编辑、修 2 个残留失败测试后集成。`cargo test --workspace` **10345 passed / 0 failed**。下一波注意：并发编译 agent ≤2–3。
+>
 > **2026-12-24 Round 638 末最新计数**：`verified=5332`,`partial=286`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 638：① 代码精简 `obs_row!` 宏（43 表/4425 行→1行/项，−16K 行）；② **partial 解锁 22 行**：8 子代 × ~39 行复查（TEB/线程栈新证据层、inline-hook 归一化 code pin、caller 持久化输出、road_height 24/24 bit-exact 等）。`cargo test --workspace` **10319 passed / 0 failed**；`nfs4-align` 1,004,169 行。剩余 286 partial 多需新 runtime 采集。
 >
 > **2026-12-24 Round 636 末（代码梳理，不改计数）**：`verified=5310`,`partial=308`,`analysis_only=0`,`out_of_scope=751`（总6369）。Round 636 = **代码梳理**：684 个对齐模块（1,022,772 行）从 `nfs4-engine` 拆到新 crate **`crates/nfs4-align`**（9836 tests，全过）；`nfs4-engine` 现 40,187 行 / 208 tests；新增 `nfs4-align/src/common.rs`（DUMPS/FnMeta/ObsRow/obs）并 alias 59 FnMeta+49 ObsRow+240 DUMPS 常量；5,487 处 ledger rust_impl 路径改为 `crates/nfs4-align/src/...`；`cargo test --workspace` **10306 passed / 0 failed**。后续继续精简（obs 表宏化、去重复 helper 等）。

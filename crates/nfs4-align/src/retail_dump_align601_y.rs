@@ -1677,12 +1677,15 @@ pub const R601Y_480700_HEIGHT: i32 = 60;
 //           adjust = (i16)sub_49F240(buf, a3) - 1;
 //           kerning = w1 - adjust; if (kerning < 1) kerning = 7;
 //       }
-//       sub_537950(x + adjust, a7 + 2, 0x0C, kerning, a9);
+//       sub_537950(x + adjust, a4 + 2, 0x0C, kerning, a9);
 //   }
 //
 // Note: the decompiler prints `return sub_537950(a9)` and omits the four
 // register/stack arguments; the disassembly at 0x49FB88..0x49FBA2 sets
-// eax = x + adjust, edx = a7 + 2, ecx = 0x0C, ebx = kerning, pushes a9.
+// eax = x + adjust, edx = [ebp-0x18]+2 (saved EBX = a4), ecx = 0x0C,
+// ebx = kerning, pushes a9.  (Round 641 correction: the Hex-Rays
+// print "a7 + 2" is wrong: [ebp+0x18] is the strlen threshold, while
+// the border y comes from [ebp-0x18], the saved EBX register arg a4.)
 // The glyph width helper sub_49F240 switches on dword_729284: software mode
 // uses font object 0x5B8490[16*font], hardware mode calls sub_52F9D0 and
 // scales by 640.0f / dword_853A98.  Dump: 729284 = 1 in six dumps with
@@ -1701,7 +1704,7 @@ pub struct R601y49fa40Adjust {
 pub struct R601y49fa40Border {
     /// first argument of sub_537950 (eax).
     pub x: i32,
-    /// second argument (edx) = a7 + 2.
+    /// second argument (edx) = a4 + 2 (saved EBX).
     pub y: i32,
     /// third argument (ecx) = 0x0C.
     pub w: i32,
@@ -1757,10 +1760,11 @@ pub fn r601y_49fa40_adjust<F: Fn(&[u8]) -> i32>(
 }
 
 /// Full model of the draw call: alignment then (when `a10 != 0`) the border
-/// call `sub_537950(x + adjust, a7 + 2, 0x0C, kerning, a9)`.
+/// call `sub_537950(x + adjust, a4 + 2, 0x0C, kerning, a9)`.
 pub fn r601y_49fa40_plan<F: Fn(&[u8]) -> i32>(
     text: &[u8],
     x: i32,
+    a4: i32,
     a5: i32,
     a7: usize,
     a10: bool,
@@ -1773,7 +1777,7 @@ pub fn r601y_49fa40_plan<F: Fn(&[u8]) -> i32>(
         let adj = r601y_49fa40_adjust(text, a7, width_of);
         Some(R601y49fa40Border {
             x: x_after_align + adj.adjust,
-            y: a7 as i32 + 2,
+            y: a4 + 2,
             w: 0x0C,
             h: adj.kerning,
             surface: a9_surface,
@@ -2596,7 +2600,7 @@ mod tests {
         let text = R601Y_480700_ITEMS[0].as_bytes(); // "Single Race", 11 bytes
         assert_eq!(text.len(), 11);
         // clipped prefix: a7 = 8 -> first 9 chars measured, adjust = width(8)-1
-        let p = r601y_49fa40_plan(text, 100, 0, 8, true, 0x00AB_C0DE, &w7);
+        let p = r601y_49fa40_plan(text, 100, 8, 0, 8, true, 0x00AB_C0DE, &w7);
         assert_eq!(p.x_after_align, 100);
         let b = p.border.unwrap();
         assert_eq!(b.prefix_len, 9);
@@ -2608,7 +2612,7 @@ mod tests {
         assert_eq!(b.h, 8);
         assert_eq!(b.surface, 0x00AB_C0DE);
         // non-clipped: "Cancel" (6 bytes) with a7 = 8
-        let p2 = r601y_49fa40_plan(b"Cancel", 100, 2, 8, true, 7, &w7);
+        let p2 = r601y_49fa40_plan(b"Cancel", 100, 8, 2, 8, true, 7, &w7);
         assert_eq!(p2.x_after_align, 79); // 100 - 42/2
         let b2 = p2.border.unwrap();
         assert_eq!(b2.prefix_len, 6);
@@ -2628,11 +2632,11 @@ mod tests {
         assert_eq!(r601y_49fa40_align_x(2, 100, 7), 97);
         assert_eq!(r601y_49fa40_align_x(5, 100, -7), 103);
         // a10 == 0: only the text draw, no border call
-        let p3 = r601y_49fa40_plan(b"Cancel", 100, 1, 8, false, 0, &w7);
+        let p3 = r601y_49fa40_plan(b"Cancel", 100, 8, 1, 8, false, 0, &w7);
         assert_eq!(p3.x_after_align, 58);
         assert_eq!(p3.border, None);
         // len == a7 is the non-clipped branch (adjust = width + 0)
-        let p4 = r601y_49fa40_plan(b"Cancel", 0, 0, 6, true, 0, &w7);
+        let p4 = r601y_49fa40_plan(b"Cancel", 0, 8, 0, 6, true, 0, &w7);
         let b4 = p4.border.unwrap();
         assert_eq!(b4.adjust, 42);
         assert_eq!(b4.kerning, 7);
@@ -2788,5 +2792,113 @@ mod tests {
             r601y_450b50_outcome(false, false, false, false, false, false, 9),
             R601y450b50Outcome::NoEntry
         );
+    }
+
+    // ---- Round 641 observed-state oracle (build/recon/round641/s5_oracle.py) ----
+    #[test]
+    fn r641_s5_480700_dump_code_oracle_widths_layout() {
+        // Unicorn executed the dumped 0x480700 body and the real 0x49F240 on
+        // the seven dump images.  dump order: pairfinal, gstatecheck,
+        // gstatecheck2, inputlive, inputlive2, dialog, pause.
+        // dialog needed the static 49F240/49E6D0/49F990 bytes restored; the
+        // other six dumps are unpatched and match the static exe at this body.
+        let widths = [
+            [95i16, 90, 76, 93, 54],
+            [95, 90, 76, 93, 54],
+            [95, 90, 76, 93, 54],
+            [95, 90, 76, 93, 54],
+            [95, 90, 76, 93, 54],
+            [61, 58, 48, 62, 35],
+            [57, 53, 45, 56, 32],
+        ];
+        let out_bits = [
+            [0x4352_0000u32, 0x40E0_0000, 0x4387_0000, 0x4421_8000],
+            [0x4352_0000, 0x40E0_0000, 0x4387_0000, 0x4421_8000],
+            [0x4352_0000, 0x40E0_0000, 0x4387_0000, 0x4421_8000],
+            [0x4352_0000, 0x40E0_0000, 0x4387_0000, 0x4421_8000],
+            [0x4352_0000, 0x40E0_0000, 0x4387_0000, 0x4421_8000],
+            [0x4352_0000, 0x40E0_0000, 0x4387_0000, 0x4421_8000],
+            [0x4352_0000, 0x4220_0000, 0x4387_0000, 0x4419_4000],
+        ];
+        for i in 0..7 {
+            let d = &R601Y_480700_DUMP[i];
+            let lay = r601y_480700_layout(&widths[i], &[true; 5], d.g_729284, 15, d.g_8287c0);
+            assert_eq!(lay.acc, if i == 6 { 573 } else { 639 }, "dump {i}");
+            let got = [
+                lay.top as f32,
+                lay.left as f32,
+                lay.bottom as f32,
+                lay.right as f32,
+            ];
+            let want = out_bits[i].map(f32::from_bits);
+            assert_eq!(got, want, "dump {i}");
+            // all seven executions store 0 (8287C0=8 has bit0 clear); the
+            // dumped 0x726C9C=0xFF predates this call.
+            assert_eq!(lay.color_726c9c, 0, "dump {i}");
+            assert_eq!(d.g_729284, if i == 5 { 0 } else { 1 }, "dump {i}");
+        }
+    }
+
+    #[test]
+    fn r641_s5_49fa40_dump_code_oracle_border_args() {
+        // Observed widths from 0x49F240 executed on each dump (6 unpatched
+        // dumps; dialog's first software width call returned 49 for "Single Ra"
+        // but a second sequential call cannot complete on the snapshot heap).
+        fn w6(s: &[u8]) -> i32 {
+            match s {
+                b"Single Race" => 95,
+                b"Single Ra" => 76,
+                b"Single R" => 67,
+                b"Cancel" => 54,
+                b"C" => 12,
+                _ => 0,
+            }
+        }
+        // a4=0, x=100, ECX=15; border call is 537950(eax=x+adjust, edx=a4+2,
+        // ecx=0x0C, ebx=kerning, [esp]=surface).
+        let t = b"Single Race";
+        let p = r601y_49fa40_plan(t, 100, 0, 0, 8, true, 0xff80_0000, &w6);
+        let b = p.border.unwrap();
+        assert_eq!((b.x, b.y, b.w, b.h), (166, 2, 12, 10));
+        assert_eq!((b.prefix_len, b.adjust, b.kerning), (9, 66, 10));
+        for (mode, want_x) in [(1, 71), (2, 119), (4, 71), (5, 119)] {
+            let q = r601y_49fa40_plan(t, 100, 0, mode, 8, true, 0xff80_0000, &w6);
+            assert_eq!(q.border.unwrap().x, want_x, "mode {mode}");
+        }
+        // a7=15 -> len 11 <= 15, non-clipped: adjust = 7*(15-11)+95 = 123.
+        let q = r601y_49fa40_plan(t, 100, 0, 0, 15, true, 0xff80_0000, &w6);
+        assert_eq!((q.border.unwrap().x, q.border.unwrap().h), (223, 7));
+        // "Cancel" (6 bytes) with mode 2 and a7=8: x = 100-27, adjust = 32+14.
+        let q = r601y_49fa40_plan(b"Cancel", 100, 0, 2, 8, true, 0xff80_0000, &w6);
+        let b = q.border.unwrap();
+        assert_eq!((b.x, b.y, b.w, b.h), (141, 2, 12, 7));
+        // a7=0 on "Cancel": w1=w("C")=12, w2=w("")-1=-1 -> x=99, h=13.
+        let q = r601y_49fa40_plan(b"Cancel", 100, 0, 0, 0, true, 0xff80_0000, &w6);
+        let b = q.border.unwrap();
+        assert_eq!((b.x, b.h, b.adjust, b.kerning), (99, 13, -1, 13));
+        // a10=0: no border call (observed: no 537950 hit).
+        let q = r601y_49fa40_plan(t, 100, 0, 0, 8, false, 0xff80_0000, &w6);
+        assert_eq!(q.border, None);
+
+        // pause dump: widths 57/45/40, "Cancel"=32.
+        fn wp(s: &[u8]) -> i32 {
+            match s {
+                b"Single Race" => 57,
+                b"Single Ra" => 45,
+                b"Single R" => 40,
+                b"Cancel" => 32,
+                b"C" => 8,
+                _ => 0,
+            }
+        }
+        let q = r601y_49fa40_plan(t, 100, 0, 0, 8, true, 0xff80_0000, &wp);
+        let b = q.border.unwrap();
+        assert_eq!((b.x, b.h), (139, 6));
+        let q = r601y_49fa40_plan(t, 100, 0, 2, 8, true, 0xff80_0000, &wp);
+        assert_eq!(q.border.unwrap().x, 111);
+        let q = r601y_49fa40_plan(t, 100, 0, 0, 15, true, 0xff80_0000, &wp);
+        assert_eq!(q.border.unwrap().x, 185); // 100 + 57 + 28
+        let q = r601y_49fa40_plan(b"Cancel", 100, 0, 2, 8, true, 0xff80_0000, &wp);
+        assert_eq!(q.border.unwrap().x, 130); // 100-16 + 32+14
     }
 }

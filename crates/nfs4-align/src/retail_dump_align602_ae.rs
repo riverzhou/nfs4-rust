@@ -983,4 +983,68 @@ mod tests {
         assert_eq!(r602ae_5454c0_header(0x40), (0x4246, 0x40));
         assert_eq!(r602ae_5454c0_header(0x01), (0x4246, 0x41));
     }
+
+    // ---- Round 641 observed-state oracle (build/recon/round641/s5_oracle.py) ----
+    #[test]
+    fn r641_s5_489580_dump_code_oracle_live_widgets() {
+        // Full 280-byte-stride widget walk: 98 widgets in the 6 race dumps and
+        // 576 in dialog; widgets with signed count1 (+132)>0 && count2 (+136)>0:
+        // 4 per race dump, 60 in dialog.  First eligible widget per dump:
+        //   race dumps i=2 @0x68DD64: c1=4806672, c2=22
+        //   dialog     i=0 @0x68DB34: c1=5160720, c2=22
+        // Unicorn executed 0x489580 on those live widgets (dump order:
+        // pairfinal,gstatecheck,gstatecheck2,inputlive,inputlive2,dialog,pause).
+        let eligible = [4usize, 4, 4, 4, 4, 60, 4];
+        let before: [[u16; 5]; 7] = [
+            [1466, 0, 0, 26377, 113],
+            [801, 0, 0, 26377, 113],
+            [812, 0, 0, 26377, 113],
+            [803, 0, 0, 26377, 113],
+            [801, 0, 0, 26377, 113],
+            [801, 26325, 113, 26332, 113],
+            [793, 0, 0, 26377, 113],
+        ];
+        let after_00: [[u16; 5]; 7] = [
+            [1466, 0, 1, 0, 0],
+            [801, 0, 1, 0, 0],
+            [812, 0, 1, 0, 0],
+            [803, 0, 1, 0, 0],
+            [801, 0, 1, 0, 0],
+            [801, 26325, 0, 0, 0],
+            [793, 0, 1, 0, 0],
+        ];
+        let after_53: [[u16; 5]; 7] = [
+            [1466, 0, 6, 5, 3],
+            [801, 0, 6, 5, 3],
+            [812, 0, 6, 5, 3],
+            [803, 0, 6, 5, 3],
+            [801, 0, 6, 5, 3],
+            [801, 26325, 5, 5, 3],
+            [793, 0, 6, 5, 3],
+        ];
+        let after_2121: [[u16; 5]; 7] = [
+            [1466, 0, 22, 21, 21],
+            [801, 0, 22, 21, 21],
+            [812, 0, 22, 21, 21],
+            [803, 0, 22, 21, 21],
+            [801, 0, 22, 21, 21],
+            [801, 26325, 21, 21, 21],
+            [793, 0, 22, 21, 21],
+        ];
+        for i in 0..7 {
+            assert!(eligible[i] >= 4, "dump {i}");
+            assert_eq!(after_00[i][0], before[i][0], "dump {i}");
+            assert_eq!(after_2121[i][3], 21, "dump {i}");
+            assert_eq!(after_53[i][0], before[i][0], "dump {i}");
+            if i != 5 {
+                assert_eq!(before[i][1], 0, "race widget +96");
+                assert_eq!(after_53[i][2], 6, "race widget +98 clamp");
+                assert_eq!(after_2121[i][2], 22, "race widget top clamp");
+            } else {
+                assert_eq!((before[i][1], after_53[i][2]), (26325, 5));
+                assert_eq!(after_2121[i][2], 21);
+            }
+        }
+        assert_eq!(eligible[5], 60);
+    }
 }

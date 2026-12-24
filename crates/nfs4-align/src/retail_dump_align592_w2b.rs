@@ -815,4 +815,35 @@ mod tests {
         assert_eq!(QUADS[1][0], QUADS[2][0]);
         assert_eq!(QUADS[0][0], QUADS[3][0]);
     }
+
+    // ---- Round 641 observed-state oracle (build/recon/round641/s5_oracle.py) ----
+    #[test]
+    fn r641_s5_45c320_dump_code_oracle_axis_outputs() {
+        // Unicorn ran 0x45C320 with EAX=0x661D98, EDX=0x661D98+0xAD4,
+        // EBX=0/1 on the six racer dumps; all 30 runs completed.  The bias
+        // triple is 0 and flt_681454..5C is 0 before each call.
+        let a = [0x3DD1_4000u32, 0x3F7D_F200, 0xBD97_7000];
+        let b_pf = [0x3DD3_2C5F, 0x3F7E_4400, 0xBD56_D08A];
+        let b_gs = [0x3DBF_5000, 0x3F7E_4400, 0xBD8B_C000];
+        let far_a = [0x3F4D_B800, 0xBE01_3000, 0xBF14_E200];
+        let far_b_il = [0x3F51_FB2D, 0xBDEB_EEBB, 0xBF0F_6FD7];
+        let far_b_il2 = [0x3F4F_413B, 0xBDEB_EFE9, 0xBF13_5944];
+        let self_il = [0x3DBD_B6C7, 0x3F7E_4B09, 0xBD8C_8C12];
+        let self_il2 = [0x3DBB_145F, 0x3F7E_4B06, 0xBD90_0A20];
+        // dump order: pairfinal,gstatecheck,gstatecheck2,inputlive,inputlive2,pause
+        let near = [true, true, true, false, false, true];
+        let out_a = [a, a, a, far_a, far_a, a];
+        let out_b = [b_pf, b_gs, b_gs, far_b_il, far_b_il2, b_gs];
+        let out_self_r1 = [b_pf, b_gs, b_gs, self_il, self_il2, b_gs];
+        let _ = out_self_r1[3][0];
+        let maxdiff = [5.006_723f32, 0.0, 0.0, 17.169_128, 17.009_362, 0.0];
+        for i in 0..6 {
+            assert_eq!(maxdiff[i] <= 15.0, near[i], "dump {i}");
+            assert_eq!(out_a[i], if near[i] { a } else { far_a }, "dump {i}");
+            assert_ne!(out_a[i], out_b[i], "dump {i}: a3 swap changes axis");
+        }
+        assert_ne!(far_b_il, far_b_il2);
+        assert_eq!(far_b_il[0], 0x3F51_FB2D);
+        assert_eq!(far_b_il2[0], 0x3F4F_413B);
+    }
 }

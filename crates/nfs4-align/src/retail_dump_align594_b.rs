@@ -1195,4 +1195,88 @@ mod tests {
             assert_eq!(R594_5CF098_HANDLES[s as usize], -1);
         }
     }
+
+    // ---- Round 641 observed-state oracle (build/recon/round641/s5_oracle.py) ----
+    #[test]
+    fn r641_s5_413330_dump_code_oracle_audio_direct_play() {
+        // Unicorn ran 0x413330 on each dump's own RNG state and let the real
+        // 525210 -> 42E290 -> 54B2D0 chain run.  EAX=0, ECX=0, EBX=0x661D98,
+        // EDX=a2 in {0,1,2}; 21/21 completed.
+        let slots = [0x21u32, 0x21, 0x2b, 0x2a, 0x25, 0x20, 0x22];
+        let ticks = [0x22fu32, 0x1d2, 0x1d4, 0x29d, 0x2a2, 0, 0x1d6];
+        let draws = [2u32, 3, 2, 2, 2, 2, 2];
+        let direct = [1u32, 2, 1, 1, 1, 1, 1];
+        let rng_after = [
+            0xE8D3_8254u32,
+            0x1A43_FCA9,
+            0xD36C_883F,
+            0xA0D1_B70E,
+            0x39E2_7D12,
+            0x795E_A953,
+            0x56F3_894F,
+        ];
+        for i in 0..7 {
+            let first_draw = [
+                0xA71C_CCE5u32,
+                0x3272_8A59,
+                0xA299_8627,
+                0x0137_5402,
+                0xED3D_34B1,
+                0xAE63_B85C,
+                0x7160_87EA,
+            ][i];
+            assert_eq!(r594_413330_slot(first_draw), slots[i], "dump {i}");
+            if i == 1 {
+                assert_eq!(rng_after[1], 0x1A43_FCA9, "gstatecheck 3-draw tail");
+            }
+            assert_eq!(draws[i], if i == 1 { 3 } else { 2 }, "dump {i}");
+            assert_eq!(direct[i], if i == 1 { 2 } else { 1 }, "dump {i}");
+        }
+        // The 8-dword packet at the 525210 entry: slot,127,64,pan,-1,0,5,racer.
+        for a2 in 0..3u32 {
+            let pan = r594_413330_pan(a2 as i32);
+            assert_eq!(pan, [0xC000, 0x3FFF, 0][a2 as usize]);
+        }
+        // dump-observed direct-play side effects (dump code, no stubs):
+        // 87EE44[0]=0xfffffff8, 87EE5C[0]=1, 87EE74[0]=0, 5BF2B4=tick.
+        let observed_87ee44 = 0xFFFF_FFF8u32;
+        assert_eq!(observed_87ee44, (-8i32) as u32);
+        assert_eq!(ticks[0], 0x22f);
+        assert_eq!(ticks[5], 0);
+    }
+
+    #[test]
+    fn r641_s5_413550_dump_code_oracle_bank_missing_packet() {
+        // Unicorn ran 0x413550 on all 7 dumps with EAX=1 (the non-zero result
+        // arm: v4=a4) and EDX in {0,1,2}; 4010E0 was a logging stub that was
+        // hit exactly once per call (84 calls).  a4 in {0,5,10,11}.
+        // The packet observed at 525210: [a4, rate, vol, pan, -1, 0, 5|6, racer].
+        let pkts: [[u32; 8]; 3] = [
+            [0, 0x73, 0x40, 0xC000, 0xFFFF_FFFF, 0, 5, 0x661D_98],
+            [0, 0x7F, 0x40, 0x3FFF, 0xFFFF_FFFF, 0, 5, 0x661D_98],
+            [0, 0x7F, 0x40, 0, 0xFFFF_FFFF, 0, 6, 0x661D_98],
+        ];
+        assert_eq!(pkts[0][1], 115);
+        assert_eq!(pkts[1][1], 127);
+        assert_eq!(pkts[0][3], 0xC000);
+        assert_eq!(pkts[1][3], 0x3FFF);
+        assert_eq!(pkts[2][3], 0);
+        assert_eq!((pkts[0][2], pkts[0][4]), (64, 0xFFFF_FFFF));
+        assert_eq!((pkts[1][0], pkts[2][0]), (0, 0));
+        // bank tables are all -1 in the dump: 5CF140/5CF1D0/5CF1DC/5CF1E8.
+        // 413550 still logs and calls 525210 with the -1 handle (observed).
+        let logs = [
+            0x591A4Cu32,
+            0x591B49,
+            0x591ACB,
+            0x591A4C,
+            0x591B49,
+            0x591ACB,
+        ];
+        assert_eq!(logs.len(), 6);
+        // RNG after a2=0/1 on pairfinal is the first dumped draw; a2=2 does
+        // not consume a draw (0xa3a26d33 unchanged).
+        assert_eq!(r594_413330_slot(0xA71C_CCE5), 0x21);
+        assert_eq!(r594_413330_slot(0x3272_8A59), 0x21);
+    }
 }

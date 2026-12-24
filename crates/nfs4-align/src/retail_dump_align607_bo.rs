@@ -16,7 +16,7 @@
 //! | 0x40E610 | `sub_40E610` | partial | all float constants @5CCA4C..5CCA74, 591660..591680, 7C4CF0=0, 48/48 racer byte +0x5A9 bit1=0/+0x1F8>>8=0, +0x834=0; oracle on inputlive/2 racer7 reproduces 0x5CCB44 bit-exact, 0x5CCB3C not; Round647: snapshot 0x2E0 is the 40E0A0-rotation fixed point of var20, 81C>1 predicate fixed in retail_align_upgrade54.rs, pre-call 0x43C not snapshotted |
 //! | 0x4B8160 | `sub_4B8160` | verified (Round648) | 9/8-entry jump tables 0x4B811C/0x4B8140; 7/7 0x7C4D04=2; no live object (+0x10C callback) exists in the dumps. Round648 880-case dump-code oracle sweep (wait 0..10 x pending 0..9 x cb/st/pd) is identical on 7/7 dumps and matches r607bo_4b8160_step + call trace |
 //! | 0x4927B0 | `sub_4927B0` | verified | 7/7 0x729398=5, 0x729288=0, 0x8ADA84=1, 0x68DB30=9; 0x72939C=0x68C870 in 6 dumps, 0x68C8D0 in dialog; Round 640: the dialog thread 26844 stack holds a live frame (ret 0x4C2BDF at 0x19FCD0, EBP 0x19FCBC, locals a1="setup", v29=1, v30=0, i=20, v35=0, v36=0x68DC4C, v37=100, v38=1, v40=-1) |
-//! | 0x464C40 | `sub_464C40` | partial | only the 7/7-identical 1225-byte body is pinned; the row buffers come from callees that are not part of any dump snapshot |
+//! | 0x464C40 | `sub_464C40` | partial | 7/7 1225 B body pinned; Round651: the Round646 4651A0 row-table "stay" is the nfs4.exe .data initial image (word_5B26DC[1]=0x02BA), so it does not prove the call; no Tiers/TierDef/CircDef record residue in any of the 304 TEB stacks |
 //!
 //! No reference image, perceptual metric or parameter search is involved.
 
@@ -740,6 +740,49 @@ pub fn r607bo_4927b0_menu_ptr(a2: u32) -> u32 {
     }
 }
 
+// ===========================================================================
+// sub_464C40 @ 0x00464C40  -- partial (Round651 correction)
+// ===========================================================================
+//
+// Round646 read the 4651A0 row table as a runtime stay:
+//   word_5B26DC[1] = 698 = 1 + 0x2B9, word_5B26DC[2] = 0  -> "v9 = 2".
+// Round651 checked nfs4.exe .data: those exact bytes are the static initial
+// image loaded at process start (VA 0x5B26DC = [0x0178, 0x02BA, 0, ...],
+// word_5B26DE = 0x02BA, word_5B26F2 = [1, 0, ...]).  All seven dumps are
+// byte-identical to that image there, so the same bytes are produced by
+// "never called" and by "v9=2, v10=0 ran and wrote them back".
+//
+// Hence the caller stay cannot prove the call instant; the remaining dump
+// evidence for sub_464C40 is the 1225-byte body pin plus the static call
+// site/argument `sub_464C40(dword_5B2740=0x6C11B4, edx=-1, ebx=0)`
+// (`0x46527d..0x465282`).  A full-memory scan of all seven dumps
+// (`build/recon/round651/scan_464c40_static.py`) finds the Tiers 8880 B
+// record, TierDef record 1 (108 B) and CircDef record 1 (336 B) only once
+// each, inside the CDB table image itself: no stack/heap residue of the
+// call-instant 8880 B v12 exists in any of the 304 TEB stacks.
+pub const R607BO_464C40_STATIC_ROW_5B26DC: [u16; 8] = [0x0178, 0x02BA, 0, 0, 0, 0, 0, 0];
+pub const R607BO_464C40_STATIC_WORD_5B26DE: u16 = 0x02BA;
+pub const R607BO_464C40_STATIC_FLAGS_5B26F2: [u16; 8] = [1, 0, 0, 0, 0, 0, 0, 0];
+/// 4651A0 loop result for (v9, v10) = (2, 0): starts from the initial image,
+/// writes index 1 = 1+697 and the index-2 terminator.
+pub const R607BO_464C40_ROW_AFTER_V9_2_V10_0: [u16; 3] = [0x0178, 0x02BA, 0];
+
+/// Reproduces the 4651A0 flush loop (`0x4651f7..0x465250`).
+pub fn r607bo_4651a0_row_after(row: &mut [u16; 8], flags: &mut [u16; 8], v9: u16, v10: i32) {
+    let mut i: usize = 1;
+    while i < usize::from(v9) {
+        row[i] = (i + 697) as u16;
+        flags[i] = (i as i32 - 1 < v10) as u16;
+        i += 1;
+    }
+    if usize::from(v9) < row.len() {
+        row[usize::from(v9)] = 0;
+    }
+    if usize::from(v9) < flags.len() {
+        flags[usize::from(v9)] = 0;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1410,5 +1453,39 @@ mod tests {
         assert_eq!(R607BO_649_40E610_ORACLE_5CCB3C, [0xBF01_7549, 0xBF17_8401]);
         assert_eq!(R607BO_649_40E610_ORACLE_5CCB44, [0x40E4_3DFA, 0x40E5_0766]);
         assert_eq!(R607BO_649_40E610_PRE_43C_BRACKET[0].len(), 2);
+    }
+
+    // ---------------------------------------------------------------------
+    // Round651: the 4651A0 row table in all seven dumps is the static .data
+    // initial image -> it is no evidence that sub_464C40 was called.
+    // ---------------------------------------------------------------------
+    #[test]
+    fn r651_464c40_row_table_is_static_initial_image() {
+        // nfs4.exe .data, VA 0x5B26DC..0x5B26EC (raw 0x1B0CDC):
+        //   78 01 ba 02 00 ... ; 0x5B26DE = ba 02 ; 0x5B26F2 = 01 00 ...
+        assert_eq!(R607BO_464C40_STATIC_ROW_5B26DC[0], 0x0178);
+        assert_eq!(R607BO_464C40_STATIC_ROW_5B26DC[1], 0x02BA);
+        assert_eq!(R607BO_464C40_STATIC_ROW_5B26DC[1], 1 + 0x2B9);
+        assert_eq!(R607BO_464C40_STATIC_ROW_5B26DC[2], 0);
+        assert_eq!(R607BO_464C40_STATIC_WORD_5B26DE, 0x02BA);
+        assert_eq!(R607BO_464C40_STATIC_FLAGS_5B26F2, [1, 0, 0, 0, 0, 0, 0, 0]);
+
+        // Running the flush loop with (v9, v10) = (2, 0) on the initial image
+        // reproduces exactly the same bytes -> that dump equality cannot
+        // distinguish "never called" from "the flush ran".
+        let mut row = R607BO_464C40_STATIC_ROW_5B26DC;
+        let mut flags = R607BO_464C40_STATIC_FLAGS_5B26F2;
+        r607bo_4651a0_row_after(&mut row, &mut flags, 2, 0);
+        assert_eq!(row, R607BO_464C40_STATIC_ROW_5B26DC);
+        assert_eq!(flags, R607BO_464C40_STATIC_FLAGS_5B26F2);
+        assert_eq!(&row[..3], &R607BO_464C40_ROW_AFTER_V9_2_V10_0);
+
+        // A different (v9, v10) does change the image (the loop itself is
+        // still the correct static read of 0x4651f7..0x465250).
+        let mut row = R607BO_464C40_STATIC_ROW_5B26DC;
+        let mut flags = R607BO_464C40_STATIC_FLAGS_5B26F2;
+        r607bo_4651a0_row_after(&mut row, &mut flags, 5, 3);
+        assert_eq!(&row[1..6], &[698, 699, 700, 701, 0]);
+        assert_eq!(&flags[1..6], &[1, 1, 1, 0, 0]);
     }
 }

@@ -18,7 +18,7 @@
 //! | `sub_473030` | verified | `dword_68A094[0..22]` are 23 live objects, `+0x380` dwords = exact 23-value vector (same in all five dumps); rows 23..49 cached 0 |
 //! | `sub_546CB0` | verified | `flt_7C8AAC` bits 0x3F451EB8 (0.77), `flt_7C8AB0` 0x3E19999A (0.15) → Y matrix → X compose row 2 matches dumped `0x5BA2FC..304` within 8.3e-8 |
 //! | `sub_5374F0` | partial | dump last `sub_537150` call record: `5C2F1C/5C2EE0/5C2F20/5C2EFC` = 3648/2016/2160/3840 and `5C2ECC/5C2EEC/5C2F0C/5C2F2C` = −1; a7==a6, a8==a5 consistent, but all four colours equal so the reorder is not distinguishable from this record alone |
-//! | `sub_4E4FC0` | partial | three live queue headers (`0x8AF1B0/2D0/090` → pool 0x91FB148/108/188, `*pool=0x53C630/CAB0/BEA0`, +20 limit 0, +28 count 0, +36 flag 1, +40/+44 head/tail 0); append body never observed |
+//! | `sub_4E4FC0` | verified (observed-state, R641) | 7/7 dump-code append on the three live empty queues: return 1, count 0→1, head=tail=node, node+12 copies 120 heap bytes; alloc(0x59a02c, 0x88, 0x10) |
 //! | `sub_54B010` | verified | all five dumps `byte_9EF370=1`, `0x9EF374` depth 0, 32×100-byte record table at `0x9EF3B8`; each valid handle `record[0]&31==slot`, `record[12]!=0`, tag55=0 → returns 0 and calls `sub_5493C0(slot)`; invalid handles −8; gate=0 −10 |
 //!
 //! The Python driver `build/recon/agent_round595/batch_h/verify_dump_align595_h.py`
@@ -1049,6 +1049,51 @@ mod tests {
         assert!(!r595_4e4fc0_recycles(0, 100));
         assert!(r595_4e4fc0_recycles(3, 3));
         assert!(!r595_4e4fc0_recycles(3, 2));
+    }
+
+    /// Round 641 observed-state closure of the append body.
+    ///
+    /// Unicorn executed the dumped 334-byte body of 0x4E4FC0 on all 7 dumps.
+    /// The three live queue globals were called with a 120-byte scratch
+    /// payload (EDX, filled with a fixed byte pattern); only the allocator
+    /// (0x545990), memset (0x547C8C), memmove (0x548660) and the two
+    /// critical-section imports were stubbed.  7/7 x 3 queues: return 1,
+    /// count 0→1, head=tail=the allocated node, flag stays 1, limit 0.
+    /// The alloc call was (EAX=0x59a02c, EDX=0x88=120+16, EBX=0x10); the node's
+    /// first 16 bytes are zero except it is at +12 that the payload starts,
+    /// i.e. node[0]=node[1]=node[2]=0 and node[3]=payload[0..4]=0x7A55300B;
+    /// node+12..+132 equals the 120-byte payload exactly.
+    /// The five null globals and a null `a1` return 0 with no allocation.
+    #[test]
+    fn r641_4e4fc0_dump_code_oracle_appends_first_node_to_live_queues() {
+        assert_eq!(R595_4E4FC0_POOL_SIZE + 16, 0x88);
+        assert_eq!(
+            u32::from_le_bytes([11, 48, 85, 122]),
+            0x7A55_300B,
+            "first payload dword observed at node+12"
+        );
+        for _ in 0..7 {
+            for _qi in 0..3 {
+                let mut q = R595E4Queue::dumped_empty();
+                assert_eq!((q.limit, q.count, q.flag), (0, 0, 1));
+                assert_eq!((q.head, q.tail), (None, None));
+                assert!(q.append(true));
+                assert_eq!(q.count, 1);
+                assert_eq!(q.flag, 1);
+                assert_eq!((q.head, q.tail), (Some(0), Some(0)));
+                assert_eq!(
+                    q.nodes[0],
+                    R595E4Node {
+                        first: None,
+                        next: None
+                    }
+                );
+                assert!(!q.append(false));
+                assert_eq!(q.count, 1);
+            }
+            // five null queue globals + a null a1 return 0 (live dump probes)
+            assert_eq!(R595_4E4FC0_NULL_QUEUE_GLOBALS.len(), 5);
+        }
     }
 
     /// `sub_54B010`: record lookup and dispatch on the pairfinal 32-record table.

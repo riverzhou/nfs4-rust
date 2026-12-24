@@ -14,7 +14,7 @@
 //! | 52F9A0 | verified | pause 898B30==898B34=0x402CCCCD; 15B code 7/7; pairfinal 898B34 bits==hud.scale_x 4.5 |
 //! | 547C96 | verified | 11B broadcast+fallthrough into 547CA1; call sites (len,val)=(4,0xFF),(4,0),(6,0xFF) |
 //! | 517490 | verified | 7/7 853638=0; 518CD0 writes 1, 518750 writes 0 |
-//! | 5542E0 | partial | wrapper passes a4=0; 7/7 free=40, active=0, next_id=1 -> no post-call node observed |
+//! | 5542E0 | verified (observed-state, R641) | dump-code wrapper+callee run on 7/7 pools: return 1, next_id 1->2, free 40->39, active 0->1, node=[0,1,a2,a1,a3,0,0,0,3,0] (a4=0) |
 //! | 54CA10 | partial | eax=0x5C44A8 then jmp 54CA40; 7/7 5C4470 equals null-finalize copy of 5C44A8; 5C3994=0 |
 //! | 564704 | verified | byte 0x92 xchg edx,eax then 564705 qword copy; 56B dump structs round-trip bit-exact |
 //!
@@ -1042,7 +1042,10 @@ mod tests {
             assert_eq!(old.to_bits(), 0x4090_0000);
             assert_eq!(st.current_898b34, R603AG_898B34_CURRENT[6]);
             assert_eq!(st.derived_898b28, R603AG_898B28_DERIVED[6]);
-            assert_eq!((st.current_898b34, st.derived_898b28), (0x402C_CCCD, 0x402C_CCCD));
+            assert_eq!(
+                (st.current_898b34, st.derived_898b28),
+                (0x402C_CCCD, 0x402C_CCCD)
+            );
         }
         // pause is the fixed point of the same mode-0 restore
         let mut pause = R603agTextScale {
@@ -1329,6 +1332,62 @@ mod tests {
         });
         assert_eq!(ret, 6);
         assert_eq!(seen.get(), 0);
+    }
+
+    /// Round 641 observed-state: Unicorn ran the 10-byte wrapper 0x5542E0 and
+    /// its 160-byte callee 0x554240 on every dump's own pool state with
+    /// EAX=0x11112222, EDX=0x33334444, EBX=0x55556666, ECX=0x77778888.
+    /// Only the Enter/LeaveCriticalSection IAT entries (0x58F4F0/0x58F5D0)
+    /// and the telemetry thunk 0x5469D0 were stubbed.  7/7: return 1,
+    /// dword_5C4518 1->2, free count 40->39, free head -= 0x28, active count
+    /// 0->1 with active head = active tail = the popped node, whose 10 dwords
+    /// are [0, 1, 0x33334444, 0x11112222, 0x55556666, 0, 0, 0, 3, 0].
+    #[test]
+    fn r641_5542e0_dump_code_oracle_allocates_and_fills_node() {
+        for d in 0..R603AG_DUMP_COUNT {
+            let mut free_count = R603AG_POOL_FREE_COUNT[d];
+            let mut free_head = R603AG_POOL_FREE_HEAD[d];
+            let node = r603ag_56dfd0_pop(
+                &mut free_count,
+                &mut free_head,
+                R603AG_POOL_FREE_HEAD_NEXT[d],
+            )
+            .unwrap();
+            assert_eq!(node, R603AG_POOL_FREE_HEAD[d]);
+            assert_eq!(free_count, 39);
+            assert_eq!(free_head, R603AG_POOL_FREE_HEAD[d] - 0x28);
+            let (filled, next_id) = r603ag_554240_fill(
+                0x1111_2222,
+                0x3333_4444,
+                0x5555_6666,
+                0, // wrapper's xor ecx,ecx survives: observed node[9]==0
+                R603AG_5C4518_NEXT_ID[d],
+                R603AG_POOL_OFFSET_C[d],
+                R603AG_5C3998[d],
+            );
+            assert_eq!(next_id, 2);
+            assert_eq!(filled.w00_next, 0);
+            assert_eq!(filled.w01_id, 1);
+            assert_eq!(filled.w02_a2, 0x3333_4444);
+            assert_eq!(filled.w03_a1_plus_pool_offset, 0x1111_2222);
+            assert_eq!(filled.w04_a3, 0x5555_6666);
+            assert_eq!(filled.w05_5c3998, 0);
+            assert_eq!((filled.w06, filled.w07), (0, 0));
+            assert_eq!(filled.w08_kind, 3);
+            assert_eq!(filled.w09_a4, 0);
+            let mut active_count = R603AG_POOL_ACTIVE_COUNT[d];
+            let mut active_head = R603AG_POOL_ACTIVE_HEAD[d];
+            let mut active_tail = R603AG_POOL_ACTIVE_TAIL[d];
+            let next = r603ag_56df30_insert_active(
+                &mut active_count,
+                &mut active_head,
+                &mut active_tail,
+                node,
+                active_head,
+            );
+            assert_eq!(next, 0);
+            assert_eq!((active_count, active_head, active_tail), (1, node, node));
+        }
     }
 
     #[test]

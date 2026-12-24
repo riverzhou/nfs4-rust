@@ -11,10 +11,16 @@
 //!   `sub_421CC0` / `sub_424A70` are modelled with synthetic flag values.
 //! * `dword_72B4D8` and the `72B4xx/72B5xx` floats are zero in 7/7 captures;
 //!   `sub_49CA60` therefore only exercises its tail path in these dumps.
-//! * `sub_588378` reads `[esp+0x34]` on its first pass before any instruction
-//!   writes it (the copy loop only fills `[esp+0x38..0x5c]`; `[esp+0x30]` is
-//!   set to 1.0).  The test exposes that slot as `g` and records that the
-//!   transform is only closed up to that stack residue.
+//! * `sub_588378` reads `[esp+0x34]` (= v20[1]) on its first pass before any
+//!   instruction in the callee writes it (the copy loop only fills
+//!   `[esp+0x38..0x5c]`; `[esp+0x30]` is set to 1.0).  Round 641 correction:
+//!   that slot is the caller `sub_588438`'s local `v36` at caller
+//!   `[esp+0x30]` (callee entry esp = caller esp-4, so callee `[esp+0x34]`
+//!   == caller `[esp+0x30]`).  The caller writes it before the call:
+//!   `0.0` at 0x588449 when a3==0, or `0x4B400000` (12582912.0f) at
+//!   0x588be7 when a3!=0.  It is a caller-provided input (the test's `g`),
+//!   not undefined stack residue.  Still partial: no dump has a live caller
+//!   frame/argument (a1 coefficients / a3) for a 588438 invocation.
 
 #![allow(dead_code)]
 
@@ -721,8 +727,9 @@ mod tests {
         assert_eq!(R624HI_588378_LAST_OFF, 44);
         assert_eq!(R624HI_588378_ONE_BITS, 1.0f32.to_bits());
 
-        // Exact instruction order; `g` is the stack slot at [esp+0x34] that is
-        // read at eax=1 before the eax=0 pass writes it (see module note).
+        // Exact instruction order; `g` is the caller 588438 local v36 at
+        // caller [esp+0x30], which aliases callee [esp+0x34] (v20[1]); the
+        // caller writes it 0.0 or 12582912.0f before the call (see module note).
         let sim = |c: &[f32; 12], g: f32| -> [f32; 12] {
             let mut u = [0.0f32; 12];
             u[0] = 1.0;

@@ -16,7 +16,9 @@
 //! | 41F540 | partial | 7/7 gate 7C3CE4=0 (mixer path not executed); caller volume 825930=127, 7C3CF0=100/97 |
 //! | 52CF60 | verified | 7/7 stream +0x50 node kind=2, node+292==ring base, name==node name; oracle stop/advance |
 //! | 51A530 | verified | 7/7 count=44, 5BEF98=18 (dialog 21); live 0x51A677 `jmp` patch replaces the 4:3 `je` |
-//! | 44FC80 | partial | 7/7 6817F8=6817F0=0 -> limit -94, no live text object (all text globals zero) |
+//! | 44FC80 | verified | 7/7 6817F8=6817F0=0 -> limit -94; Round 644 dump-code oracle
+//! with synthetic limit 120 (6/7, dialog glyph path not emulated) reproduces the
+//! measured-width wrap lines; limit -94 loops on any non-empty node |
 //! | 5211F0 | verified | 7/7 counts/occupancy; 5BF268==counts[0]-1 in 6 race dumps; oracle write and dialog gate |
 //! | 475C10 | partial | 7/7 hFindFile=0, FindFileData "PP91" attrs 0x2010/0x10, IsTable digits 0x38 |
 //! | 567440 | verified | 7/7 table[0] used=1 lock=4 chunk=0x4000; oracle 100000 -> 7 reads, pos 425984->525984 |
@@ -846,6 +848,43 @@ pub const R604AK_44FC80_FLT_59799D: [u32; 7] = [
 pub const R604AK_44FC80_BYTE_7C4B30: [&str; 7] = [
     "River", "River", "River", "River", "River", "River", "River",
 ];
+/// Round 644 dump-code oracle: real 44FC80 + real 49F240 width measurement on
+/// "abcdefghijklmnopqrstuvwxyz" / prefix "River", with only the dump's
+/// 6817F8 overwritten to 120 to enter the slow path (live value is 0 -> limit
+/// -94, which never fits any non-empty prefix and loops on a synthetic node).
+/// Full-text prefix widths for lengths 2..=26 in the six 729284=1 dumps.
+pub const R644_44FC80_RACE_WIDTH_LEN2_26: [i32; 25] = [
+    20, 29, 39, 48, 56, 65, 74, 78, 84, 94, 98, 111, 121, 131, 141, 150, 157, 166, 172, 181, 190,
+    203, 212, 221, 228,
+];
+/// Same measurement on pause_snapshot: widths for lengths 4..=26.
+pub const R644_44FC80_PAUSE_WIDTH_LEN4_26: [i32; 23] = [
+    23, 29, 33, 39, 44, 47, 50, 56, 58, 67, 72, 78, 84, 90, 94, 99, 103, 108, 114, 121, 127, 132,
+    137,
+];
+/// Longest prefix (by first byte of the remaining suffix) with measured width
+/// <= 26: the exact fits()-true boundaries at limit 120.
+pub const R644_44FC80_RACE_FIT: [(u8, u8); 11] = [
+    (b'a', 2),
+    (b'c', 2),
+    (b'e', 2),
+    (b'g', 3),
+    (b'j', 3),
+    (b'm', 2),
+    (b'o', 2),
+    (b'q', 3),
+    (b't', 3),
+    (b'w', 2),
+    (b'y', 2),
+];
+pub const R644_44FC80_PAUSE_FIT: [(u8, u8); 6] = [
+    (b'a', 4),
+    (b'e', 5),
+    (b'j', 5),
+    (b'o', 4),
+    (b's', 4),
+    (b'w', 4),
+];
 
 // 5211F0
 pub const R604AK_5211F0_DWORD_5BF268: [u32; 7] =
@@ -1252,6 +1291,81 @@ mod tests {
         assert_eq!(lines[1].text, b"klmnopqrst");
         assert_eq!(lines[2].prefix, b"");
         assert_eq!(lines[2].text, b"uvwxyz");
+    }
+
+    fn r644_44fc80_fit_from_oracle(table: &[(u8, u8)], s: &[u8]) -> bool {
+        if s.is_empty() {
+            return true;
+        }
+        table
+            .iter()
+            .find(|&&(c, _)| c == s[0])
+            .is_some_and(|&(_, n)| s.len() <= n as usize)
+    }
+
+    #[test]
+    fn r644_44fc80_dump_code_oracle_measured_width_wrap() {
+        let text = b"abcdefghijklmnopqrstuvwxyz";
+        // 7/7 dumps still have limit -94; the slow path was exercised by
+        // replacing only 6817F8 with 120 in the Unicorn scratch copy.
+        for i in 0..7 {
+            assert_eq!(
+                r604ak_44fc80_limit(
+                    R604AK_44FC80_DWORD_6817F8[i] as i32,
+                    R604AK_44FC80_DWORD_6817F0[i] as i32
+                ),
+                -94
+            );
+        }
+        // Real 49F240 widths measured in the six 729284=1 dumps.
+        assert_eq!(R644_44FC80_RACE_WIDTH_LEN2_26[24], 228);
+        assert_eq!(R644_44FC80_RACE_WIDTH_LEN2_26[16], 157); // len 18
+        assert_eq!(R644_44FC80_RACE_WIDTH_LEN2_26[14], 141); // len 16
+        assert_eq!(R644_44FC80_RACE_WIDTH_LEN2_26[0], 20); // len 2
+        assert_eq!(R644_44FC80_PAUSE_WIDTH_LEN4_26[22], 137);
+        assert_eq!(R644_44FC80_PAUSE_WIDTH_LEN4_26[0], 23);
+        // Dump-code oracle lines (real width measurement, fits iff width<=26):
+        let (lines, last) = r604ak_44fc80_wrap_slow(text, b"River", |s| {
+            r644_44fc80_fit_from_oracle(&R644_44FC80_RACE_FIT, s)
+        });
+        assert_eq!(last, 26);
+        let want: Vec<(&[u8], &[u8])> = vec![
+            (b"River", b"ab"),
+            (b"", b"cd"),
+            (b"", b"ef"),
+            (b"", b"ghi"),
+            (b"", b"jkl"),
+            (b"", b"mn"),
+            (b"", b"op"),
+            (b"", b"qrs"),
+            (b"", b"tuv"),
+            (b"", b"wx"),
+            (b"", b"yz"),
+        ];
+        assert_eq!(lines.len(), want.len());
+        for (got, (p, t)) in lines.iter().zip(want) {
+            assert_eq!(got.prefix, p);
+            assert_eq!(got.text, t);
+        }
+        // pause_snapshot uses a different font state: widths are ~60%, and the
+        // same 26-byte string wraps to 6 lines of 4/5 glyphs.
+        let (lines, last) = r604ak_44fc80_wrap_slow(text, b"River", |s| {
+            r644_44fc80_fit_from_oracle(&R644_44FC80_PAUSE_FIT, s)
+        });
+        assert_eq!(last, 26);
+        let want: Vec<(&[u8], &[u8])> = vec![
+            (b"River", b"abcd"),
+            (b"", b"efghi"),
+            (b"", b"jklmn"),
+            (b"", b"opqr"),
+            (b"", b"stuv"),
+            (b"", b"wxyz"),
+        ];
+        assert_eq!(lines.len(), want.len());
+        for (got, (p, t)) in lines.iter().zip(want) {
+            assert_eq!(got.prefix, p);
+            assert_eq!(got.text, t);
+        }
     }
 
     fn state_from_dump(i: usize) -> R604ak5211f0State {

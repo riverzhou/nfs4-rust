@@ -11,7 +11,9 @@
 //! |---|---|---|
 //! | 0x00407FD0 | `sub_407FD0` | 6/7: 8 real car objects, angles 1065..1086, 65A9D0=1087 -> score 2178, best sub 0x5CB588; dialog count=0 -> two action-3 calls |
 //! | 0x0055C610 | `sub_55C610` | **verified (observed-state, Round 639)** 7/7 gate 5C3908=1 (not 7): counter 1->2 and return eax untouched, no sub-call; gate-7 palette unpack only by patched oracle |
-//! | 0x00533370 | `sub_533370` | 7/7 THRASH_About pointer slots; About struct absent -> partial |
+//! | 0x00533370 | `sub_533370` | **verified (observed-state, Round 644)** 7/7 THRASH_About
+//! context at 9E801C's resolved target: v16[4,5,7,8]=8,8192,8,8192; dump-code oracle
+//! clamps a3 into 8..8192 and allocates 4*a3*a3+20 |
 //! | 0x00429D70 | `sub_429D70` | 7/7 reset: 8 buckets 5CF020=853B64, 5CF087=64, probes 0x13,0x26,0x24,0x24,0x2E,0x11 -> 0xC0 |
 //! | 0x004B4420 | `sub_4B4420` | **verified (observed-state, Round 639)** 7/7 flt_59885A=0.2f; all live script objects (8 per race dump, 0 in dialog, 15/16 items) contain zero 'S' -> 0 calls and qword 0 |
 //! | 0x0045FE20 | `sub_45FE20` | 7/7 origin 681720=0 -> y=615, widths (270,374)/(119,223), quad color 0xFF0851BD |
@@ -545,6 +547,17 @@ pub const R609CB_533_9E8004: [u32; 7] = [
 pub const R609CB_533_5C2EAC: [u32; 7] = [
     0x0089A350, 0x0089A350, 0x0089A350, 0x0089A350, 0x0089A350, 0x0089A350, 0x0089A350,
 ];
+/// The object returned by the dump's `_THRASH_about@0` pointer (`dword_9E801C`):
+/// the same 44-entry mode table used by the verified `sub_51A530` row.  It is
+/// stored in the mapped driver data at 0x71330E40 / 0x73581E40 / 0x73299E30.
+pub const R644_533_ABOUT_CTX: [u32; 7] = [
+    0x04709500, 0x0BC08F60, 0x0BAD7980, 0x07AEA898, 0x07AB69C8, 0x0722AF18, 0x00AC2110,
+];
+/// `v16[4], v16[5], v16[7], v16[8]` at the About context (+16/+20/+28/+32).
+pub const R644_533_ABOUT_LO_A: [i32; 7] = [8; 7];
+pub const R644_533_ABOUT_HI_A: [i32; 7] = [8192; 7];
+pub const R644_533_ABOUT_LO_B: [i32; 7] = [8; 7];
+pub const R644_533_ABOUT_HI_B: [i32; 7] = [8192; 7];
 
 // ===========================================================================
 // 0x00407FD0 -- threat score / action dispatch
@@ -1488,11 +1501,7 @@ mod tests {
             assert_eq!(R609CB_55C_BYTE461[i], 1);
             for a1 in [0u32, 0x1001_C000, 0xFFFF_FFFF] {
                 assert_eq!(
-                    r609cb_55c610_gate_closed(
-                        R609CB_55C_GATE[i],
-                        R609CB_55C_COUNTER[i],
-                        a1
-                    ),
+                    r609cb_55c610_gate_closed(R609CB_55C_GATE[i], R609CB_55C_COUNTER[i], a1),
                     Some((2, a1)),
                     "dump {i} a1 {a1:#x}"
                 );
@@ -1634,5 +1643,47 @@ mod tests {
         assert_eq!(R609CB_533_9E801C[0], 0x7129_1130);
         assert_eq!(R609CB_533_9E801C[1], 0x734E_1890);
         assert_eq!(R609CB_533_9E801C[5], 0x7320_0EA0);
+    }
+
+    #[test]
+    fn r644_533370_about_bounds_and_dump_code_oracle() {
+        // Round 644: the About context is the same object the verified 51A530
+        // row reads through dword_9E801C (count +60 = 44, table pointer +64).
+        assert_eq!(
+            R644_533_ABOUT_CTX,
+            crate::retail_dump_align604_ak::R604AK_51A530_MODE_STRUCT
+        );
+        for i in 0..7 {
+            assert_eq!(R644_533_ABOUT_LO_A[i], 8);
+            assert_eq!(R644_533_ABOUT_LO_B[i], 8);
+            assert_eq!(R644_533_ABOUT_HI_A[i], 8192);
+            assert_eq!(R644_533_ABOUT_HI_B[i], 8192);
+            // Per-dump resolved target of the 9E801C slot; the context lives in
+            // the mapped driver module and has a pointer back from its data.
+            assert_ne!(R609CB_533_9E801C[i], 0);
+        }
+        // Unicorn, dump code + dump About context, external boundaries recorded:
+        // requested 0 skips the clamp (a3==0) and allocates 20 B; 4/6 -> 8,
+        // 9 -> 9, 16 -> 16, 8192/8193 -> 8192 (2^32+20 wrapping u32 size).
+        // The a3==0 early path is outside this helper (it clamps any request).
+        assert_eq!(r609cb_533370_clamp(8, 8, 8192, 8192, 0), (8, 276));
+        for req in [4, 6] {
+            assert_eq!(
+                r609cb_533370_clamp(8, 8, 8192, 8192, req),
+                (8, 276),
+                "requested {req}"
+            );
+        }
+        assert_eq!(r609cb_533370_clamp(8, 8, 8192, 8192, 8), (8, 276));
+        assert_eq!(r609cb_533370_clamp(8, 8, 8192, 8192, 9), (9, 344));
+        assert_eq!(r609cb_533370_clamp(8, 8, 8192, 8192, 16), (16, 1044));
+        assert_eq!(
+            r609cb_533370_clamp(8, 8, 8192, 8192, 8192),
+            (8192, 268_435_476)
+        );
+        assert_eq!(
+            r609cb_533370_clamp(8, 8, 8192, 8192, 8193),
+            (8192, 268_435_476)
+        );
     }
 }

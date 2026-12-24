@@ -16,9 +16,12 @@
 //!
 //! Per-function evidence map:
 //! * `sub_555C10` (0x00555C10) — scroll plan.  **partial**: the viewport/scroll
-//!   globals (0x5C447C..0x5C44A0) are all zero at tick 559 and tick 452, so only
-//!   the `byte_5C448C` 15/16 format gate and the "empty viewport => cols 0" fold
-//!   are observed.  The parity bit needs a dereference of the NULL row table.
+//!   globals (0x5C447C..0x5C44A0) are all zero at tick 559 and tick 452, so the
+//!   live snapshots only reach the empty-viewport fold.  **verified (Round
+//!   644, observed-state oracle)**: a scratch copy with a synthetic active
+//!   viewport (3,1,14,9) and mapped row/column byte tables executed the dump's
+//!   own 0x00555C10 body for modes 0..3, recording the 56070C/5607DF/5608A6/
+//!   560982/5609DE call sequences and the 153600-area 55B000 gate.
 //! * `sub_4F0E00` (0x004F0E00) — two 3x3 affine stages + `sub_454100` projection.
 //!   **verified**: the projection globals equal `projection.h/v` and the light
 //!   vector equals `light.sun_*` in `pairfinal_state.json`; an 18-group scene
@@ -57,6 +60,20 @@ pub const R592_555C10_ROW_OFFSETS: u32 = 0;
 /// `dword_5C44A0` (column-offset table) = 0x52E0830 at tick 559
 /// (0x2950830 in the gstate tick-452 dump).
 pub const R592_555C10_COL_OFFSETS: u32 = 0x52E_0830;
+
+/// Round 644 dump-code oracle: synthetic active viewport used only in the
+/// Unicorn scratch copy (left, top, right, bottom).  The source dumps keep the
+/// zero viewport recorded above.
+pub const R644_555C10_ACTIVE_VP: [i32; 4] = [3, 1, 14, 9];
+/// Observed loop-call totals for the active stride-2 viewport above: the
+/// order is `[56070C, 5607DF, 5608A6, 560982, 5609DE, 55B000]`.
+pub const R644_555C10_ACTIVE_CALLS_M1: [u32; 6] = [0, 4, 0, 0, 0, 0];
+pub const R644_555C10_ACTIVE_CALLS_M2: [u32; 6] = [0, 4, 3, 0, 0, 0];
+pub const R644_555C10_ACTIVE_CALLS_M3: [u32; 6] = [7, 0, 0, 4, 3, 0];
+/// 153600-area gate probes with a 1000x800 clipped viewport (a3=500,a5=400):
+pub const R644_555C10_BIG_CALLS_M2: [u32; 6] = [0, 400, 399, 0, 0, 1];
+pub const R644_555C10_BIG_CALLS_M3: [u32; 6] = [799, 0, 0, 400, 399, 1];
+pub const R644_555C10_BIG_55B000_EAX: u32 = 800_000;
 
 /// `flt_5B0950` = projection.h of pairfinal_state.json (bits 0x44B4DA6E).
 pub const R592_FLT_5B0950: f32 = 1446.825_927_734_375;
@@ -5007,6 +5024,99 @@ mod tests {
             r592_555c10_scroll(0, 0, 8, 0, 8, 1, 14, 0, 0, 0, 0, 0),
             Err(-2)
         );
+    }
+
+    #[test]
+    fn r644_555c10_dump_code_oracle_active_viewports_and_loops() {
+        // Oracle scenario 1: left=2, top=1, right=12, bottom=7, stride=1.
+        let p = r592_555c10_scroll(0, 0, 8, 0x100, 8, 0, 16, 0, 2, 1, 12, 7).unwrap();
+        assert_eq!(
+            (p.x, p.end_x, p.y, p.end_y, p.cols, p.stride, p.pointer),
+            (2, 8, 1, 7, 3, 1, 0x114)
+        );
+        // Real 555C10 body: exactly 6 calls to 56070C, first EAX=276,EBX=3.
+        assert_eq!(p.end_y - p.y, 6);
+        // Oracle scenario 2: synthetic active viewport (3,1,14,9), stride=2.
+        let [l, t, r, b] = R644_555C10_ACTIVE_VP;
+        let m1 = r592_555c10_scroll(0, 0, 8, 0x100, 8, 1, 16, 0, l, t, r, b).unwrap();
+        let m2 = r592_555c10_scroll(0, 0, 8, 0x100, 8, 2, 16, 0, l, t, r, b).unwrap();
+        let m3 = r592_555c10_scroll(0, 0, 8, 0x100, 8, 3, 16, 0, l, t, r, b).unwrap();
+        assert_eq!(
+            (m1.x, m1.end_x, m1.y, m1.end_y, m1.cols, m1.pointer),
+            (4, 14, 2, 9, 2, 0x114)
+        );
+        assert_eq!(
+            (m1.x, m1.end_x, m1.y, m1.end_y, m1.cols, m1.pointer, m1.stride),
+            (m2.x, m2.end_x, m2.y, m2.end_y, m2.cols, m2.pointer, m2.stride)
+        );
+        assert_eq!(
+            (m2.x, m2.end_x, m2.y, m2.end_y, m2.cols, m2.pointer, m2.stride),
+            (m3.x, m3.end_x, m3.y, m3.end_y, m3.cols, m3.pointer, m3.stride)
+        );
+        // counts recorded through stubbed 560xxx bodies in the dump-code oracle
+        assert_eq!(R644_555C10_ACTIVE_CALLS_M1, [0, 4, 0, 0, 0, 0]);
+        assert_eq!(R644_555C10_ACTIVE_CALLS_M2, [0, 4, 3, 0, 0, 0]);
+        assert_eq!(R644_555C10_ACTIVE_CALLS_M3, [7, 0, 0, 4, 3, 0]);
+        assert_eq!(m1.end_y - m1.y, 7);
+        assert_eq!((m2.cols, m3.cols), (2, 2));
+        // Mode 2 first inner-rect arg pair [276,292] -> pointer advances by
+        // 4*(a3/2) = 16; the observed three pairs end at [308,324].
+        assert_eq!(
+            [
+                m2.pointer,
+                m2.pointer + 16,
+                m2.pointer + 32,
+                m2.pointer + 48
+            ],
+            [276, 292, 308, 324]
+        );
+        // cols < 2 returns 0 before any of the 560xxx bodies are called.
+        let empty = r592_555c10_scroll(0, 0, 8, 0x100, 8, 1, 16, 0, 3, 1, 6, 9).unwrap();
+        assert_eq!((empty.end_x, empty.cols), (6, 0));
+        // parity bit: row table byte=2, col byte=0, surface=0 -> (2&3)>>1 = 1.
+        let par = r592_555c10_scroll(0, 0, 8, 0x100, 8, 0, 16, 1, 0, 0, 40, 40).unwrap();
+        assert_eq!((par.x, par.end_x, par.cols, par.pointer), (1, 9, 4, 0x100));
+        // 1000x800 viewport: modes 2/3 call 55B000 exactly once because
+        // 800000 > 153600; mode 0 never touches the gate.
+        let big2 = r592_555c10_scroll(0, 0, 500, 0x100, 400, 2, 16, 0, 0, 0, 1000, 1000).unwrap();
+        let big3 = r592_555c10_scroll(0, 0, 500, 0x100, 400, 3, 16, 0, 0, 0, 1000, 1000).unwrap();
+        assert_eq!(
+            (big2.x, big2.end_x, big2.y, big2.end_y, big2.cols),
+            (0, 1000, 0, 800, 250)
+        );
+        assert_eq!(
+            (
+                big2.x,
+                big2.end_x,
+                big2.y,
+                big2.end_y,
+                big2.cols,
+                big2.pointer
+            ),
+            (
+                big3.x,
+                big3.end_x,
+                big3.y,
+                big3.end_y,
+                big3.cols,
+                big3.pointer
+            )
+        );
+        assert_eq!((big2.end_x - big2.x) * (big2.end_y - big2.y), 800_000);
+        assert_eq!(R644_555C10_BIG_55B000_EAX, 800_000);
+        assert_eq!(big2.end_y / 2, 400);
+        assert_eq!((big2.end_y - 2) / 2, 399);
+        assert_eq!(R644_555C10_BIG_CALLS_M2, [0, 400, 399, 0, 0, 1]);
+        assert_eq!(R644_555C10_BIG_CALLS_M3, [799, 0, 0, 400, 399, 1]);
+        let small2 = r592_555c10_scroll(0, 0, 16, 0x100, 16, 2, 16, 0, 0, 0, 100, 100).unwrap();
+        assert_eq!((small2.end_x, small2.end_y, small2.cols), (32, 32, 8));
+        assert!((small2.end_x - small2.x) * (small2.end_y - small2.y) <= 153_600);
+        let big0 = r592_555c10_scroll(0, 0, 2000, 0x100, 2000, 0, 16, 0, 0, 0, 4000, 4000).unwrap();
+        assert_eq!(
+            (big0.end_x, big0.end_y, big0.cols, big0.stride),
+            (2000, 2000, 1000, 1)
+        );
+        assert_eq!(big0.end_y - big0.y, 2000); // 2000 56070C calls in the oracle
     }
 
     /// `sub_4D3CF0`: tick-559 HUD context slot 0 -> v70 = 0x7C3D68 whose

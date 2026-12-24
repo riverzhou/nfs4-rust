@@ -1,0 +1,1231 @@
+{
+ "schema": "round642_43a990_oracle",
+ "fpcw": 639,
+ "description": "Unicorn observed-state oracle: dump 0x43A990 code on dump memory; 7 dumps x 8 racers; EAX=0 (al=0, 7C4BEC!=1 -> v14=0), EDX=a2; entry gate a2<dword_661A60; writes to all live dword_660DF0[2*i] camera pose slots; trailing sub_42E790/43DB90/43DC80 run for real (no stubs).",
+ "dumps": {
+  "pairfinal": {
+   "and60": 8,
+   "posepointer": 6664240,
+   "slot_count": 31,
+   "slot_vas": [
+    6663440,
+    6664240,
+    6665040,
+    6665840,
+    6666640,
+    6667440,
+    6668240,
+    6669040,
+    6669840,
+    6670640,
+    6671440,
+    6672240,
+    6673040,
+    6673840,
+    6674640,
+    6675440,
+    6676240,
+    6677040,
+    6677840,
+    6678640,
+    6679440,
+    6680240,
+    6681040,
+    6681840,
+    6682640,
+    6683440,
+    6684240,
+    6685040,
+    6685840,
+    6686640,
+    6687440
+   ],
+   "rows": [
+    {
+     "racer": 0,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 0,
+     "d08_after": 6692248,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3265369092,
+      1090821109,
+      1115809473
+     ]
+    },
+    {
+     "racer": 1,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 1,
+     "d08_after": 6695020,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3264095501,
+      1087008606,
+      1112487054
+     ]
+    },
+    {
+     "racer": 2,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 2,
+     "d08_after": 6697792,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3261438562,
+      1083892047,
+      1111458417
+     ]
+    },
+    {
+     "racer": 3,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 3,
+     "d08_after": 6700564,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3259247799,
+      1079450127,
+      1108269088
+     ]
+    },
+    {
+     "racer": 4,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 4,
+     "d08_after": 6703336,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3255559869,
+      1074874735,
+      1106983869
+     ]
+    },
+    {
+     "racer": 5,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 5,
+     "d08_after": 6706108,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3252321168,
+      1070470103,
+      1100673235
+     ]
+    },
+    {
+     "racer": 6,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 6,
+     "d08_after": 6708880,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3243511668,
+      1064764656,
+      1097555449
+     ]
+    },
+    {
+     "racer": 7,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 7,
+     "d08_after": 6711652,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3232223943,
+      1058644980,
+      1072972375
+     ]
+    }
+   ]
+  },
+  "gstatecheck": {
+   "and60": 8,
+   "posepointer": 6664240,
+   "slot_count": 31,
+   "slot_vas": [
+    6663440,
+    6664240,
+    6665040,
+    6665840,
+    6666640,
+    6667440,
+    6668240,
+    6669040,
+    6669840,
+    6670640,
+    6671440,
+    6672240,
+    6673040,
+    6673840,
+    6674640,
+    6675440,
+    6676240,
+    6677040,
+    6677840,
+    6678640,
+    6679440,
+    6680240,
+    6681040,
+    6681840,
+    6682640,
+    6683440,
+    6684240,
+    6685040,
+    6685840,
+    6686640,
+    6687440
+   ],
+   "rows": [
+    {
+     "racer": 0,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 0,
+     "d08_after": 6692248,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3265381523,
+      1090835626,
+      1115818472
+     ]
+    },
+    {
+     "racer": 1,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 1,
+     "d08_after": 6695020,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3264309682,
+      1087777105,
+      1112775083
+     ]
+    },
+    {
+     "racer": 2,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 2,
+     "d08_after": 6697792,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3261769998,
+      1084092784,
+      1111709517
+     ]
+    },
+    {
+     "racer": 3,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 3,
+     "d08_after": 6700564,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3259626826,
+      1080150477,
+      1108524955
+     ]
+    },
+    {
+     "racer": 4,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 4,
+     "d08_after": 6703336,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3255940956,
+      1075361600,
+      1107437448
+     ]
+    },
+    {
+     "racer": 5,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 5,
+     "d08_after": 6706108,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3252918145,
+      1070378443,
+      1101103791
+     ]
+    },
+    {
+     "racer": 6,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 6,
+     "d08_after": 6708880,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3244760418,
+      1065504346,
+      1098569393
+     ]
+    },
+    {
+     "racer": 7,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 7,
+     "d08_after": 6711652,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3234327474,
+      1059168188,
+      1076132067
+     ]
+    }
+   ]
+  },
+  "gstatecheck2": {
+   "and60": 8,
+   "posepointer": 6664240,
+   "slot_count": 31,
+   "slot_vas": [
+    6663440,
+    6664240,
+    6665040,
+    6665840,
+    6666640,
+    6667440,
+    6668240,
+    6669040,
+    6669840,
+    6670640,
+    6671440,
+    6672240,
+    6673040,
+    6673840,
+    6674640,
+    6675440,
+    6676240,
+    6677040,
+    6677840,
+    6678640,
+    6679440,
+    6680240,
+    6681040,
+    6681840,
+    6682640,
+    6683440,
+    6684240,
+    6685040,
+    6685840,
+    6686640,
+    6687440
+   ],
+   "rows": [
+    {
+     "racer": 0,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 0,
+     "d08_after": 6692248,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3265381523,
+      1090835626,
+      1115818472
+     ]
+    },
+    {
+     "racer": 1,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 1,
+     "d08_after": 6695020,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3264309682,
+      1087612220,
+      1112775083
+     ]
+    },
+    {
+     "racer": 2,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 2,
+     "d08_after": 6697792,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3261769998,
+      1084092784,
+      1111709517
+     ]
+    },
+    {
+     "racer": 3,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 3,
+     "d08_after": 6700564,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3259626826,
+      1080150477,
+      1108524955
+     ]
+    },
+    {
+     "racer": 4,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 4,
+     "d08_after": 6703336,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3255940956,
+      1075666595,
+      1107437448
+     ]
+    },
+    {
+     "racer": 5,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 5,
+     "d08_after": 6706108,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3252918145,
+      1070427982,
+      1101103791
+     ]
+    },
+    {
+     "racer": 6,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 6,
+     "d08_after": 6708880,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3244760418,
+      1065504346,
+      1098569393
+     ]
+    },
+    {
+     "racer": 7,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 7,
+     "d08_after": 6711652,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3234327474,
+      1060136518,
+      1076132067
+     ]
+    }
+   ]
+  },
+  "inputlive": {
+   "and60": 8,
+   "posepointer": 6664240,
+   "slot_count": 31,
+   "slot_vas": [
+    6663440,
+    6664240,
+    6665040,
+    6665840,
+    6666640,
+    6667440,
+    6668240,
+    6669040,
+    6669840,
+    6670640,
+    6671440,
+    6672240,
+    6673040,
+    6673840,
+    6674640,
+    6675440,
+    6676240,
+    6677040,
+    6677840,
+    6678640,
+    6679440,
+    6680240,
+    6681040,
+    6681840,
+    6682640,
+    6683440,
+    6684240,
+    6685040,
+    6685840,
+    6686640,
+    6687440
+   ],
+   "rows": [
+    {
+     "racer": 0,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 0,
+     "d08_after": 6692248,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3265341016,
+      1090785884,
+      1115789200
+     ]
+    },
+    {
+     "racer": 1,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 1,
+     "d08_after": 6695020,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3259363060,
+      1080337777,
+      1109316873
+     ]
+    },
+    {
+     "racer": 2,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 2,
+     "d08_after": 6697792,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3256840764,
+      1076679903,
+      1107835925
+     ]
+    },
+    {
+     "racer": 3,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 3,
+     "d08_after": 6700564,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3253913165,
+      1072919416,
+      1104036150
+     ]
+    },
+    {
+     "racer": 4,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 4,
+     "d08_after": 6703336,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3246804074,
+      1066705165,
+      1099231192
+     ]
+    },
+    {
+     "racer": 5,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 5,
+     "d08_after": 6706108,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3240760893,
+      1064107719,
+      1092669027
+     ]
+    },
+    {
+     "racer": 6,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 6,
+     "d08_after": 6708880,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      1072770544,
+      1059096729,
+      1074975973
+     ]
+    },
+    {
+     "racer": 7,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 7,
+     "d08_after": 6711652,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      1094365043,
+      1058869792,
+      3235324496
+     ]
+    }
+   ]
+  },
+  "inputlive2": {
+   "and60": 8,
+   "posepointer": 6664240,
+   "slot_count": 31,
+   "slot_vas": [
+    6663440,
+    6664240,
+    6665040,
+    6665840,
+    6666640,
+    6667440,
+    6668240,
+    6669040,
+    6669840,
+    6670640,
+    6671440,
+    6672240,
+    6673040,
+    6673840,
+    6674640,
+    6675440,
+    6676240,
+    6677040,
+    6677840,
+    6678640,
+    6679440,
+    6680240,
+    6681040,
+    6681840,
+    6682640,
+    6683440,
+    6684240,
+    6685040,
+    6685840,
+    6686640,
+    6687440
+   ],
+   "rows": [
+    {
+     "racer": 0,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 0,
+     "d08_after": 6692248,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3265339741,
+      1090784285,
+      1115788280
+     ]
+    },
+    {
+     "racer": 1,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 1,
+     "d08_after": 6695020,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3259143157,
+      1079904869,
+      1109112396
+     ]
+    },
+    {
+     "racer": 2,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 2,
+     "d08_after": 6697792,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3256933829,
+      1077103975,
+      1107786997
+     ]
+    },
+    {
+     "racer": 3,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 3,
+     "d08_after": 6700564,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3252390588,
+      1071397107,
+      1102493079
+     ]
+    },
+    {
+     "racer": 4,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 4,
+     "d08_after": 6703336,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3247498652,
+      1066855647,
+      1099504482
+     ]
+    },
+    {
+     "racer": 5,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 5,
+     "d08_after": 6706108,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3238200056,
+      1061290712,
+      1091134507
+     ]
+    },
+    {
+     "racer": 6,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 6,
+     "d08_after": 6708880,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      1085509261,
+      1057638303,
+      3208153561
+     ]
+    },
+    {
+     "racer": 7,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 7,
+     "d08_after": 6711652,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      1096007245,
+      1058942702,
+      3237156112
+     ]
+    }
+   ]
+  },
+  "dialog": {
+   "and60": 0,
+   "posepointer": 0,
+   "slot_count": 0,
+   "slot_vas": [],
+   "rows": [
+    {
+     "racer": 0,
+     "ret": 0,
+     "writes": false,
+     "f70_after": 0,
+     "f78_after": 0,
+     "d08_after": 0,
+     "d08_496_after": 0,
+     "pos_match_count": 0,
+     "basis_match_count": 0,
+     "first_pose_pos_matches": null,
+     "first_pose_basis_matches": null,
+     "first_pose_pos_bits": null
+    },
+    {
+     "racer": 1,
+     "ret": 1,
+     "writes": false,
+     "f70_after": 0,
+     "f78_after": 0,
+     "d08_after": 0,
+     "d08_496_after": 0,
+     "pos_match_count": 0,
+     "basis_match_count": 0,
+     "first_pose_pos_matches": null,
+     "first_pose_basis_matches": null,
+     "first_pose_pos_bits": null
+    },
+    {
+     "racer": 2,
+     "ret": 2,
+     "writes": false,
+     "f70_after": 0,
+     "f78_after": 0,
+     "d08_after": 0,
+     "d08_496_after": 0,
+     "pos_match_count": 0,
+     "basis_match_count": 0,
+     "first_pose_pos_matches": null,
+     "first_pose_basis_matches": null,
+     "first_pose_pos_bits": null
+    },
+    {
+     "racer": 3,
+     "ret": 3,
+     "writes": false,
+     "f70_after": 0,
+     "f78_after": 0,
+     "d08_after": 0,
+     "d08_496_after": 0,
+     "pos_match_count": 0,
+     "basis_match_count": 0,
+     "first_pose_pos_matches": null,
+     "first_pose_basis_matches": null,
+     "first_pose_pos_bits": null
+    },
+    {
+     "racer": 4,
+     "ret": 4,
+     "writes": false,
+     "f70_after": 0,
+     "f78_after": 0,
+     "d08_after": 0,
+     "d08_496_after": 0,
+     "pos_match_count": 0,
+     "basis_match_count": 0,
+     "first_pose_pos_matches": null,
+     "first_pose_basis_matches": null,
+     "first_pose_pos_bits": null
+    },
+    {
+     "racer": 5,
+     "ret": 5,
+     "writes": false,
+     "f70_after": 0,
+     "f78_after": 0,
+     "d08_after": 0,
+     "d08_496_after": 0,
+     "pos_match_count": 0,
+     "basis_match_count": 0,
+     "first_pose_pos_matches": null,
+     "first_pose_basis_matches": null,
+     "first_pose_pos_bits": null
+    },
+    {
+     "racer": 6,
+     "ret": 6,
+     "writes": false,
+     "f70_after": 0,
+     "f78_after": 0,
+     "d08_after": 0,
+     "d08_496_after": 0,
+     "pos_match_count": 0,
+     "basis_match_count": 0,
+     "first_pose_pos_matches": null,
+     "first_pose_basis_matches": null,
+     "first_pose_pos_bits": null
+    },
+    {
+     "racer": 7,
+     "ret": 7,
+     "writes": false,
+     "f70_after": 0,
+     "f78_after": 0,
+     "d08_after": 0,
+     "d08_496_after": 0,
+     "pos_match_count": 0,
+     "basis_match_count": 0,
+     "first_pose_pos_matches": null,
+     "first_pose_basis_matches": null,
+     "first_pose_pos_bits": null
+    }
+   ]
+  },
+  "pause": {
+   "and60": 8,
+   "posepointer": 6664240,
+   "slot_count": 31,
+   "slot_vas": [
+    6663440,
+    6664240,
+    6665040,
+    6665840,
+    6666640,
+    6667440,
+    6668240,
+    6669040,
+    6669840,
+    6670640,
+    6671440,
+    6672240,
+    6673040,
+    6673840,
+    6674640,
+    6675440,
+    6676240,
+    6677040,
+    6677840,
+    6678640,
+    6679440,
+    6680240,
+    6681040,
+    6681840,
+    6682640,
+    6683440,
+    6684240,
+    6685040,
+    6685840,
+    6686640,
+    6687440
+   ],
+   "rows": [
+    {
+     "racer": 0,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 0,
+     "d08_after": 6692248,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3265381523,
+      1090835626,
+      1115818472
+     ]
+    },
+    {
+     "racer": 1,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 1,
+     "d08_after": 6695020,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3264309682,
+      1087446373,
+      1112775083
+     ]
+    },
+    {
+     "racer": 2,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 2,
+     "d08_after": 6697792,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3261769998,
+      1084258642,
+      1111709517
+     ]
+    },
+    {
+     "racer": 3,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 3,
+     "d08_after": 6700564,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3259626826,
+      1080150477,
+      1108524955
+     ]
+    },
+    {
+     "racer": 4,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 4,
+     "d08_after": 6703336,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3255940956,
+      1075666595,
+      1107437448
+     ]
+    },
+    {
+     "racer": 5,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 5,
+     "d08_after": 6706108,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3252918145,
+      1070427982,
+      1101103791
+     ]
+    },
+    {
+     "racer": 6,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 6,
+     "d08_after": 6708880,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3244760418,
+      1065630160,
+      1098569393
+     ]
+    },
+    {
+     "racer": 7,
+     "ret": 0,
+     "writes": true,
+     "f70_after": 1,
+     "f78_after": 7,
+     "d08_after": 6711652,
+     "d08_496_after": 0,
+     "pos_match_count": 30,
+     "basis_match_count": 31,
+     "first_pose_pos_matches": true,
+     "first_pose_basis_matches": true,
+     "first_pose_pos_bits": [
+      3234327474,
+      1058916558,
+      1076132067
+     ]
+    }
+   ]
+  }
+ }
+}

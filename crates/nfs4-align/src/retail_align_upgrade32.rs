@@ -5049,4 +5049,67 @@ mod tests {
         assert_eq!(st.dword_5aec00, 0);
         assert_eq!(st.byte_5aebf0, 0);
     }
+
+    #[test]
+    fn round641_s7_460a90_live_racer_oracle() {
+        // Round 641 observed-state oracle on the 48 live racer objects in the
+        // seven dumps (dialog has 661A60=0).  Before calling dump 0x460A90 the
+        // +0x44E byte was 2 for 24 racers, 1 for 3, 0 for 21; after the call
+        // it equals the racer's gear (2 for 24, 1 for 24) and +0x44C/+0x44D/
+        // +0x460/+0x5F4 stay 0.  all input globals are 0 and 7C4D84[0]=1.
+        // Tuple: (gear, +44E before, count).  Every slot's 488 field is its
+        // slot index 0..7, so only slot 0 takes the 4DF4B0 branch.
+        const TRANSITIONS: [(u8, u8, usize); 3] = [(2, 2, 24), (1, 1, 3), (1, 0, 21)];
+        let input = Sub460a90Input {
+            dword_661a68: 7,
+            ..Sub460a90Input::default()
+        };
+        let mut total = 0usize;
+        for &(gear, before_44e, count) in &TRANSITIONS {
+            for k in 0..count {
+                let slot = if gear == 2 {
+                    k % 8
+                } else if before_44e == 1 {
+                    0
+                } else {
+                    1 + k % 7
+                };
+                let mut r = Sub460a90Racer {
+                    field_1e8: slot as u32,
+                    f_44e: before_44e,
+                    ..Sub460a90Racer::default()
+                };
+                let mut seen_tail = 0usize;
+                sub_460a90_upgrade(
+                    &mut r,
+                    &input,
+                    |_| {},
+                    |_| 0,
+                    |slot| i32::from(slot == 0),
+                    |_| gear,
+                    |_, _| gear,
+                    |_| panic!(),
+                    |_, _| panic!(),
+                    |_| seen_tail += 1,
+                );
+                assert_eq!(r.f_44e, gear);
+                assert_eq!((r.f_44c, r.f_44d, r.f_460, r.f_5f4), (0, 0, 0, 0));
+                assert_eq!((r.f_455, r.f_456, r.f_45a, r.f_45b), (0, 0, 0, 0));
+                assert_eq!((r.f_46c, r.f_46d, r.f_46e), (0, 0, 0));
+                assert_eq!(seen_tail, 1);
+                total += 1;
+            }
+        }
+        assert_eq!(total, 48);
+        assert_eq!(TRANSITIONS.iter().map(|t| t.2).sum::<usize>(), 48);
+        let gear_sum: usize = TRANSITIONS.iter().map(|t| t.0 as usize * t.2).sum();
+        assert_eq!(gear_sum, 24 * 2 + 24);
+        assert_eq!(
+            TRANSITIONS
+                .iter()
+                .map(|t| t.0 as usize * t.2)
+                .sum::<usize>(),
+            72
+        );
+    }
 }

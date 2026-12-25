@@ -26,6 +26,8 @@
 | w2880 + `hud_opponents`（R505 oracle） | overlay `round666/tick451_state_overlay.json` | **P207**,P327,P328,P447,P448,P537,P538（7/8） | **P208** | 同 numeric PASS 的 7 条 | **[]** |
 | run8 oracle（Round 672 v2） | `round672/run8_overlay_full.json` | **P207,P208**,P327,P328,P447,P448,P537,P538（**8/8**） | **[]** | P207,P327,P328,P447,P448,P537,P538（7） | **[P208]** |
 
+> **Round 678 新基线（s4-canonoverlay，base `bef1ee35`）**：`default env + canonical tick451 overlay` 重跑 R505 default gate → **numeric PASS 7**（P207,P327,P328,P447,P448,P537,P538）、**pending [P208]**、**raw-bit PASS 7**、raw-bit pending `[]`、`ready=false`（`stage4_v4_gate PARTIAL_NOT_READY`）。canonical overlay `docs/data/round678_tick451_canonical_overlay.json` = `v6d_state_overlay.json` 全字段 + `hud_canvas_width: 2880` + `hud_opponents` 8 行 + `_round666_note`（本机 CRLF 工作文件 sha256 `e95c74e3…`，与 `round666/tick451_state_overlay.json` 逐字节相同；git blob 为 LF sha256 `147d129d…`，解析后 JSON/键序相同）；canonical env = `round657/lead_env_truedefault.json` 仅 `NFS4_CAPTURED_STATE_OVERLAY` 改指该 overlay，**不设** `NFS4_HUD_CANVAS_WIDTH`（engine log `captured overlay hud_canvas_width: 2880`）。P207 composite **1008/1008**（hud_main 868/868、sky 132/132、fade 8/8），matched_vertices **3024**，raw **3024/3024**，`MAPPED_COMPOSITE_FULL_NUMERIC_PASS` / scope `composite_full` / raw `PASS`；P208 仍 `UNTRACKED_NOT_COMPARED`（best overlap 5/106、counts_equal=false）。**这是 default gate 的新基线**；§0 表格的 default 行（R505 oracle、默认 3840、无 `hud_opponents` overlay）是旧 default / 历史对照；w2880 行的 gate 数字与新基线相同（同一 overlay，w2880 那次另设了 `NFS4_HUD_CANVAS_WIDTH`；全部非 hash 字段逐项相同，仅 inputs 路径与 per-process engine pipeline hash 不同）。工件 `build/recon/round678/`（trace `canon_actual_default.bin`、`canon_gate_default.json`、`lead_env_canonical.json`、`s4_canonoverlay_REPORT.md`）与 committed manifest / gate 结果 `docs/data/round678_canonical_default_gate_manifest.json` / `docs/data/round678_canonical_gate_result.json`。caveat 不变：`hud_canvas_width` 与 `hud_opponents.name` 是 v4 反推 state（§2.5），此基线不表示 oracle-derived state 已全内存化；P208 在此配置仍未比较。
+
 - **唯一 in-scope 的 raw 残差**是 run8 的 **P208：317/318**（一个顶点 `rhw` 1 ULP，见 §1.5）；
   run8 numeric 已经 **106/106 PASS**。
 
@@ -478,10 +480,11 @@ gate 判定。
 
 ## 6. 未闭环 / 剩余清单
 
-1. **`ready=false`**：三条 gate 均 `stage4_v4_gate PARTIAL_NOT_READY`。
-   - default：numeric 6/8，pending **P207,P208**；raw pending []。
+1. **`ready=false`**：三条 gate 均 `stage4_v4_gate PARTIAL_NOT_READY`；Round 678 的 canonical default 新基线同样 `PARTIAL_NOT_READY` / `ready=false`。
+   - default：numeric 6/8，pending **P207,P208**；raw pending []（旧 v6d default，R672 基线）。
    - w2880：numeric 7/8，pending **P208**；raw pending []。
    - run8：numeric 8/8，pending []，**raw pending [P208]**（317/318，1 ULP）。
+   - **canonical default（Round 678，新基线）**：numeric **7/8**、pending **P208**、raw-bit PASS 7、raw pending `[]`（`default env` + `docs/data/round678_tick451_canonical_overlay.json`；见 §0 blockquote）。
 2. **P208 最后 1 ULP**（run8）：v4_idx 164 / eng_idx 163，oracle rhw `0x3b140d53` vs engine
    `0x3b140d52`，另 u/v 各 1 ULP（uv 在 1e-6 内）。根因链未定论：tri54 的 R 是
    y/rhw=T1、u_pre=T2 的 clip 层 hybrid；Round 671 只抓 tick450（47/47 mirror 一致），Round 672
@@ -502,9 +505,14 @@ gate 判定。
    写现场都不能解释 run8；本 run T1/T2 y/rhw/v 全同（仅 u_pre/u 1 ULP）→ run8 式 hybrid 退化成
    clean T2 R。仍 **P208 317/318、pending [P208]**。**default / w2880
    的 P208 仍 UNTRACKED_NOT_COMPARED（best overlap 5/106），两个 gate 也有这条缺口。**
-3. **default 的 P207**：hud_main 816/868 FAIL → composite 956/1008、raw 2790/2868、未 grant；
+3. **旧 default 的 P207**：hud_main 816/868 FAIL → composite 956/1008、raw 2790/2868、未 grant；
    `hud_canvas_width=2880` 与 `hud_opponents`（R505 专属）来自 overlay/env，不是 default
-   state。default 3840 下尚无 raw 853A98 证据；无法把 w2880/run8 的 868/868 当成 default 已过。
+   state。default 3840 下尚无 raw 853A98 证据；无法把 w2880/run8 的 868/868 当成旧 default 已过。
+   **Round 678 canonical default 新基线**：同一 R505 oracle、default env（不设 `NFS4_HUD_CANVAS_WIDTH`）
+   + committed canonical overlay（含 `hud_canvas_width=2880` + `hud_opponents` 8 行）→ hud_main
+   868/868、composite **1008/1008**、raw **3024/3024**、numeric/raw PASS 7、pending `[P208]`；
+   该 overlay 的 width / name 仍是 v4 反推 state（§2.5），所以这是 “default env + canonical
+   overlay” 的 gate 基线，不是 default 3840 的旧 v6d 结果，也不表示 oracle-derived state 已全内存化。
 4. **oracle-derived state**（见 §2.5）：`hud_canvas_width`、`hud_opponents.name`、
    `rival_primary_k`、`hud_map_mode=1`、`rival_extra_parts` 都是 v4 反推/overlay；run8 的
    `hud_best_lap_ticks=6006` 来自 RECORDS.DAT + 布局 + v4 UV 交叉验证（run8 无全内存 dump 读

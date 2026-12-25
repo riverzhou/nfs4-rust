@@ -1,5 +1,21 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round676 计数（s1-gap676）：全 layout fields 653、covered 3357、unknown 151、gaps 21**（Racer 514 fields / covered 2649 / unknown 123 / gaps 14；其它 layout 不变）。
+
+> **Round 676（2026-12-25）**：静态闭合 Racer 6 个 gap（12 fields / 36 B）：前缀 `0x0 racer_index`(verified) +
+> `0x4 racer_active_flag`、`0x5 flat_road_contact_flag`、`0x6 dynamics_enabled_flag`；`0xE0 weather_type`；
+> `0x1A6 airborne_flag`；`0x1CC reset_lockout_timer`、`0x1D0 reset_lockout_duration`；
+> `0x1F0 camera_slot_index`；`0x20C ai_heading_error_q10`、`0x210 ai_throttle_brake_command`；
+> `0x5DC ai_reposition_retry_timer`。证据：sub_4F4A20/sub_4448D0/sub_4F48D0（前缀与 0.87/0.98/0 参数）、
+> sub_4F4310 + sub_5425F0/sub_542610 + sub_4C70A0（Weather.Type→0xE0）、sub_4F64E0/sub_44DC60（0x1A6）、
+> sub_448680/sub_448E60/sub_448FC0/sub_417100/sub_417260 + sub_45E2B0 + sub_50ED00（复位锁定计时/总长）、
+> sub_43A990/sub_444420（相机槽）、sub_4FD580（AI 航向误差 + 油门/刹车命令）、sub_40CBD0/sub_4185C0（重定位重试）。
+> 计数：Racer fields 502→**514**，covered 2613→**2649**/2772（95.56%），unknown 159→**123**，gaps 18→**14**；
+> 全 layout fields 641→**653**、covered 3321→**3357**、unknown 187→**151**、gaps 25→**21**；
+> 实例级 unknown 1412→**1124** B。golden 每文件 +12 key×8 racer；证据 `build/recon/round676/`。
+> 详见文末 Round676 小节。
+
+
 > **Round675 合并计数（s1-gap675 + s1-mine674）：全 layout fields 641、covered 3321、unknown 187、gaps 25**（Racer 502 fields / covered 2613 / unknown 159 / gaps 18；其它 layout 不变）。
 
 > **Round 675（2026-12-25，s1-mine674；base 6cc2d138）**：用 Round674 active-race 12 时点快照
@@ -3310,3 +3326,40 @@ inputlive2）×8 racer=40 与两份 numbers-only golden 的逐字段 bitwise 值
   （含 s1-gap675 的 `test_racer_round675_fields.py`）改为 502/2613/159/18 与 641/3321/187/25；
   4 个 `max gap 48` 断言改 40，2 个 `0x6B4..0x6E4 in gaps` 改 `0x6BC..0x6E4`。
   quant `build/recon/round675/s1_round675_quant.json`。
+## Round676（s1-gap676）：Racer 前缀 / 天气 / 复位锁定 / 相机槽 / AI 控制器 12 字段
+
+来源：既有 5 份 full dump（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2 ×8=40）、
+`re/decompiled/all/*.c`、`build/recon/round655_nfs4.disasm.txt`。没有新采集、没有启动游戏、
+没有 cargo、没有改 `nfs4-align`、没有写 `E:\NFS4`。
+
+### 新字段（12 fields / 36 B）
+
+| offset | type | name | confidence | 一句话证据 |
+|---:|---|---|---|---|
+| 0x0 | u32 | `racer_index` | verified | sub_4F4A20:23 `*(u32*)a1=a2`（edx=槽 i）；sub_401300:26 把 `*(u32*)racer` 传 sub_5191E0；40/40=0..7 |
+| 0x4 | u8 | `racer_active_flag` | inferred | sub_4F48D0:28 置 1；sub_40CBD0:13 / sub_431550:101 清 0；sub_45E2B0:12、sub_435BD0:65 等门控 |
+| 0x5 | u8 | `flat_road_contact_flag` | inferred | sub_404CC0:180 / sub_40C5F0:83,109 / sub_4123A0:111 按 normal.z>0.99999 & 0x1A4==0 置 1；sub_502370 读 |
+| 0x6 | u8 | `dynamics_enabled_flag` | inferred | sub_4448D0:73 置 1；sub_431550:100 清 0；sub_4F60A0:41 等物理门控 |
+| 0xE0 | u32 | `weather_type` | inferred | sub_4F4310:12←sub_5425F0→sub_542610:87 dword_8B1BCC=dword_8B1BA8%3；dword_8B1BA8 是 [Weather] Type（sub_4C70A0:601,618-629 0..2）；sub_502600:10,17 / sub_44C430:169 消费 |
+| 0x1A6 | u8 | `airborne_flag` | inferred | sub_4F64E0:274 清、:278 当 road_clearance 0xDC≥1058642330 & 0x1A4==0 置 1；sub_44DC60:24 读 |
+| 0x1CC | u32 | `reset_lockout_timer` | inferred | 复位/respawn 写 64/256/dword_676128；sub_45E2B0:9-10 每 tick 递减；sub_449B30:35 / sub_44A510:71 / sub_4F5FD0:18 / sub_4F68B0:96 门控 |
+| 0x1D0 | u32 | `reset_lockout_duration` | inferred | 与 0x1CC 成对写同值（五个 writer）；sub_50ED00:16,79 的 1−remaining/total fade |
+| 0x1F0 | u32 | `camera_slot_index` | inferred | sub_43A990:67-68 写相机槽 v14；sub_444420:52 写 dword_661A70 序号 |
+| 0x20C | i32 | `ai_heading_error_q10` | inferred | sub_4FD580:40-74 用 heading_q10 0x208 vs road_heading_q10 0xD4 选 ±10 node，wrap±512，7/8 平滑；:75-100 与 spec+604/608/612 比 |
+| 0x210 | i32 | `ai_throttle_brake_command` | inferred | sub_4FD580:39,111-127 = throttle_request(0x44C)+256−brake_request(0x44D)，每调用最多±32；:164-173 限 0x468；40/40=256 |
+| 0x5DC | u32 | `ai_reposition_retry_timer` | inferred | sub_40CBD0:12 写随机 1..N（sub_41D840）；sub_4185C0:8-11 到点递减并判 sub_41D850；sub_41BC40:16→sub_40CCC0 |
+
+### 计数与 golden
+
+- Racer fields 502→**514**，covered 2613→**2649**/2772（95.56%），unknown 159→**123**，gaps 18→**14**；
+  全 layout fields 641→**653**、covered 3321→**3357**、unknown 187→**151**、gaps 25→**21**；
+  实例级 unknown 1412→**1124** B（8×123 + CameraPose 12 + 8×8 + 8×8）。
+- 剩余 Racer gap 14 个：`0x7..0x8(1)、0x28..0x34(12)、0x1A7..0x1A8(1)、0x1FC..0x208(12)、0x228..0x22C(4)、
+  0x2B4..0x2BC(8)、0x2C0..0x2D0(16)、0x44F..0x450(1)、0x4F0..0x4F4(4)、0x4F8..0x500(8)、0x504..0x50C(8)、
+  0x5E0..0x5E4(4)、0x5F0..0x5F4(4)、0x6BC..0x6E4(40)`；max gap 仍 40 B。
+- 两份 golden 各 +12 key×8 racer：`racer_index=i`、`racer_active_flag=1`、`dynamics_enabled_flag=1`、
+  `ai_throttle_brake_command=256` 之外的新键 40/40 全 0（`flat_road_contact_flag=0` 等）。
+  值由 raw dump 同 offset 读取，非 capture。
+- 回归 `tools/memory_recon/test_racer_round676_fields.py`（3 tests）；14 个旧测试文件的累计计数改为
+  514/2649/123/14 与 653/3357/151/21，round664/665 的 gap 索引 12..14→8..10；两份 Round675 的
+  still 列表删掉已闭合的 gap。

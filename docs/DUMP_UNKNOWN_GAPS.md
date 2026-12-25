@@ -1,5 +1,39 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round676 计数（s1-gap676）：全 layout fields 653、covered 3357、unknown 151、gaps 21**（Racer 514 fields / covered 2649 / unknown 123 / gaps 14；其它 layout 不变）。
+
+> **Round 676 更新（2026-12-25）**：静态闭合 Racer 6 个 gap（12 fields / 36 B），全部来自既有 Hex-Rays +
+> 全 exe 反汇编，没有新采集：
+> - **0x0..0x8**：`racer_index` 0x0（u32，verified：sub_4F4A20:23 `*(u32*)a1=a2`，调用方 edx=racer 槽 i；
+>   sub_401300:26 把 `*(u32*)racer` 传入 sub_5191E0 的时隙；(index+tick/2)%4）；`racer_active_flag` 0x4、
+>   `flat_road_contact_flag` 0x5、`dynamics_enabled_flag` 0x6（inferred）；0x7 仍是 1 B 未命名。
+> - **0xE0**：`weather_type`（u32，inferred；sub_4F4310:12←sub_5425F0→dword_8B1BCC=dword_8B1BA8%3，
+>   sub_4C70A0 读 `[Weather] Type` 并 clamp 0..2；sub_502600 / sub_44C430:169 / sub_500F20:21 消费）。
+> - **0x1A6**：`airborne_flag`（u8，inferred；sub_4F64E0:274/278 按 road_clearance≥1058642330 & 0x1A4==0 置 1，
+>   sub_44DC60:24 读；0x1A7 仍 1 B 未命名）。
+> - **0x1CC..0x1D4**：`reset_lockout_timer` 0x1CC、`reset_lockout_duration` 0x1D0（u32，inferred；
+>   sub_448680:28-29 / sub_448E60:27-28 / sub_448FC0:50-51 / sub_417100:27-28 / sub_417260:105-106 成对写
+>   64 / 256 / dword_676128 与同值；sub_45E2B0:9-10 递减、sub_449B30:35 与 sub_44A510:71 非零时阻断碰撞、
+>   sub_50ED00:79 用 1−remaining/total 计算 fade）。
+> - **0x1F0**：`camera_slot_index`（u32，inferred；sub_43A990:67-68 写 v14 相机槽，sub_444420:52 写
+>   dword_661A70 序号）。
+> - **0x20C..0x214**：`ai_heading_error_q10` 0x20C、`ai_throttle_brake_command` 0x210（i32，inferred；
+>   sub_4FD580:39,70-74,111-127 的 7/8 平滑航向误差和 throttle_request+256−brake_request 命令；
+>   40/40 下 0x210=256，0x20C=0）。
+> - **0x5DC..0x5E4**：`ai_reposition_retry_timer` 0x5DC（u32，inferred；sub_40CBD0:12 写随机倒计时，
+>   sub_4185C0:8-11 到点递减并判 sub_41D850；链 sub_41BC40:16→sub_40CCC0→sub_4185C0）；0x5E0..0x5E4
+>   仍 4 B 未命名。
+> - 计数：Racer fields 502→**514**，covered 2613→**2649**/2772（95.56%），unknown 159→**123**，gaps 18→**14**；
+>   全 layout fields 641→**653**、covered 3321→**3357**、unknown 187→**151**、gaps 25→**21**；
+>   实例级 unknown 1412→**1124** B。golden 每文件 +12 key×8 racer。
+> - 剩余 Racer gap 14 个：`0x7..0x8(1)、0x28..0x34(12)、0x1A7..0x1A8(1)、0x1FC..0x208(12)、0x228..0x22C(4)、
+>   0x2B4..0x2BC(8)、0x2C0..0x2D0(16)、0x44F..0x450(1)、0x4F0..0x4F4(4)、0x4F8..0x500(8)、0x504..0x50C(8)、
+>   0x5E0..0x5E4(4)、0x5F0..0x5F4(4)、0x6BC..0x6E4(40)`；max gap 仍 40 B。
+>   新线索（未落盘）：`0x28..0x30` 是 sub_4F4A20 的 a10/a9 参数（0.87 / 0.98 / 0）与 race 复位 0.87；
+>   `0x6BC..0x6E4` 是 404CC0/4047A0/40BDF0 的 AI 状态机字段（状态 0..11、previous state、flags、deadline）；
+>   0x2B4 是 sub_4A5220 排序模式 5 的比较键。
+
+
 > **Round675 合并计数（s1-gap675 + s1-mine674）：全 layout fields 641、covered 3321、unknown 187、gaps 25**（Racer 502 fields / covered 2613 / unknown 159 / gaps 18；其它 layout 不变）。
 
 > **Round 675（2026-12-25，s1-mine674；base 6cc2d138）**：用 Round674 active-race 12 时点快照

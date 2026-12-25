@@ -851,7 +851,7 @@
         "accel_time_speed_27_74_ticks": 0,
         "accel_time_speed_44_38_ticks": 0,
         "accel_time_speed_44_64_ticks": 0,
-        "accel_timer_start_tick": 466,
+        "accel_timer_start_tick": 450,
         "acceleration": [
           0.0,
           0.0,
@@ -862,16 +862,48 @@
         "ai_leader_racer_ptr": 0,
         "ai_power_factor": 1.0,
         "ai_profile_age_ticks": 0,
-        "ai_profile_angular_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_applied_tick": 0,
-        "ai_profile_aux_block": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "ai_profile_aux_block": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_deadline_tick": 0,
         "ai_profile_flags": 0,
-        "ai_profile_orientation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        "ai_profile_position": [0.0, 0.0, 0.0],
+        "ai_profile_orientation": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ai_profile_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_progress_node": 0,
         "ai_profile_speed_target": 0.0,
-        "ai_profile_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_radio_record_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
@@ -1097,8 +1129,18 @@
         "lane_speed_base": 0.0,
         "lane_speed_smoothed": 0.0,
         "lap_index": 0,
-        "lap_speed_record_0_3": [0.0, 0.0, 0.0, 0.0],
-        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
+        "lap_speed_record_0_3": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lap_speed_record_4_7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "lap_start_tick": 512,
         "lap_times": 0,
         "lap_times_1": 0,
@@ -1692,16 +1734,48 @@
         "ai_leader_racer_ptr": 0,
         "ai_power_factor": 0.9239999651908875,
         "ai_profile_age_ticks": 0,
-        "ai_profile_angular_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_applied_tick": 0,
-        "ai_profile_aux_block": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "ai_profile_aux_block": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_deadline_tick": 0,
         "ai_profile_flags": 0,
-        "ai_profile_orientation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        "ai_profile_position": [0.0, 0.0, 0.0],
+        "ai_profile_orientation": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ai_profile_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_progress_node": 0,
         "ai_profile_speed_target": 0.0,
-        "ai_profile_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_radio_record_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
@@ -1927,8 +2001,18 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
         "lap_index": 0,
-        "lap_speed_record_0_3": [0.0, 0.0, 0.0, 0.0],
-        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
+        "lap_speed_record_0_3": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lap_speed_record_4_7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "lap_start_tick": 512,
         "lap_times": 0,
         "lap_times_1": 0,
@@ -2522,16 +2606,48 @@
         "ai_leader_racer_ptr": 0,
         "ai_power_factor": 0.9239999651908875,
         "ai_profile_age_ticks": 0,
-        "ai_profile_angular_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_applied_tick": 0,
-        "ai_profile_aux_block": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "ai_profile_aux_block": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_deadline_tick": 0,
         "ai_profile_flags": 0,
-        "ai_profile_orientation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        "ai_profile_position": [0.0, 0.0, 0.0],
+        "ai_profile_orientation": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ai_profile_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_progress_node": 0,
         "ai_profile_speed_target": 0.0,
-        "ai_profile_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_radio_record_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
@@ -2757,8 +2873,18 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
         "lap_index": 0,
-        "lap_speed_record_0_3": [0.0, 0.0, 0.0, 0.0],
-        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
+        "lap_speed_record_0_3": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lap_speed_record_4_7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "lap_start_tick": 512,
         "lap_times": 0,
         "lap_times_1": 0,
@@ -3352,16 +3478,48 @@
         "ai_leader_racer_ptr": 0,
         "ai_power_factor": 0.7607600092887878,
         "ai_profile_age_ticks": 0,
-        "ai_profile_angular_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_applied_tick": 0,
-        "ai_profile_aux_block": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "ai_profile_aux_block": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_deadline_tick": 0,
         "ai_profile_flags": 0,
-        "ai_profile_orientation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        "ai_profile_position": [0.0, 0.0, 0.0],
+        "ai_profile_orientation": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ai_profile_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_progress_node": 0,
         "ai_profile_speed_target": 0.0,
-        "ai_profile_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_radio_record_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
@@ -3587,8 +3745,18 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
         "lap_index": 0,
-        "lap_speed_record_0_3": [0.0, 0.0, 0.0, 0.0],
-        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
+        "lap_speed_record_0_3": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lap_speed_record_4_7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "lap_start_tick": 512,
         "lap_times": 0,
         "lap_times_1": 0,
@@ -4182,16 +4350,48 @@
         "ai_leader_racer_ptr": 0,
         "ai_power_factor": 0.9239999651908875,
         "ai_profile_age_ticks": 0,
-        "ai_profile_angular_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_applied_tick": 0,
-        "ai_profile_aux_block": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "ai_profile_aux_block": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_deadline_tick": 0,
         "ai_profile_flags": 0,
-        "ai_profile_orientation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        "ai_profile_position": [0.0, 0.0, 0.0],
+        "ai_profile_orientation": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ai_profile_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_progress_node": 0,
         "ai_profile_speed_target": 0.0,
-        "ai_profile_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_radio_record_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
@@ -4417,8 +4617,18 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
         "lap_index": 0,
-        "lap_speed_record_0_3": [0.0, 0.0, 0.0, 0.0],
-        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
+        "lap_speed_record_0_3": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lap_speed_record_4_7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "lap_start_tick": 512,
         "lap_times": 0,
         "lap_times_1": 0,
@@ -5012,16 +5222,48 @@
         "ai_leader_racer_ptr": 0,
         "ai_power_factor": 0.8359999656677246,
         "ai_profile_age_ticks": 0,
-        "ai_profile_angular_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_applied_tick": 0,
-        "ai_profile_aux_block": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "ai_profile_aux_block": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_deadline_tick": 0,
         "ai_profile_flags": 0,
-        "ai_profile_orientation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        "ai_profile_position": [0.0, 0.0, 0.0],
+        "ai_profile_orientation": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ai_profile_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_progress_node": 0,
         "ai_profile_speed_target": 0.0,
-        "ai_profile_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_radio_record_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
@@ -5247,8 +5489,18 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
         "lap_index": 0,
-        "lap_speed_record_0_3": [0.0, 0.0, 0.0, 0.0],
-        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
+        "lap_speed_record_0_3": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lap_speed_record_4_7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "lap_start_tick": 512,
         "lap_times": 0,
         "lap_times_1": 0,
@@ -5842,16 +6094,48 @@
         "ai_leader_racer_ptr": 0,
         "ai_power_factor": 0.7703740000724792,
         "ai_profile_age_ticks": 0,
-        "ai_profile_angular_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_applied_tick": 0,
-        "ai_profile_aux_block": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "ai_profile_aux_block": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_deadline_tick": 0,
         "ai_profile_flags": 0,
-        "ai_profile_orientation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        "ai_profile_position": [0.0, 0.0, 0.0],
+        "ai_profile_orientation": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ai_profile_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_progress_node": 0,
         "ai_profile_speed_target": 0.0,
-        "ai_profile_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_radio_record_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
@@ -6077,8 +6361,18 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
         "lap_index": 0,
-        "lap_speed_record_0_3": [0.0, 0.0, 0.0, 0.0],
-        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
+        "lap_speed_record_0_3": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lap_speed_record_4_7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "lap_start_tick": 512,
         "lap_times": 0,
         "lap_times_1": 0,
@@ -6672,16 +6966,48 @@
         "ai_leader_racer_ptr": 0,
         "ai_power_factor": 0.7607600092887878,
         "ai_profile_age_ticks": 0,
-        "ai_profile_angular_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_applied_tick": 0,
-        "ai_profile_aux_block": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "ai_profile_aux_block": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_deadline_tick": 0,
         "ai_profile_flags": 0,
-        "ai_profile_orientation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        "ai_profile_position": [0.0, 0.0, 0.0],
+        "ai_profile_orientation": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ai_profile_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_profile_progress_node": 0,
         "ai_profile_speed_target": 0.0,
-        "ai_profile_velocity": [0.0, 0.0, 0.0],
+        "ai_profile_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
         "ai_radio_record_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
@@ -6907,8 +7233,18 @@
         "lane_speed_base": -2.25,
         "lane_speed_smoothed": 0.0,
         "lap_index": 0,
-        "lap_speed_record_0_3": [0.0, 0.0, 0.0, 0.0],
-        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
+        "lap_speed_record_0_3": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lap_speed_record_4_7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
         "lap_start_tick": 512,
         "lap_times": 0,
         "lap_times_1": 0,

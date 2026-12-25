@@ -107,7 +107,7 @@ class RacerRound673FieldsTests(unittest.TestCase):
                     if name == "lap_speed_record_4_7":
                         self.assertEqual(r[name], [0.0, 0.0, 0.0, 0.0])
         self.assertEqual(pair[0]["accel_timer_start_tick"], 558)
-        self.assertEqual(gstate[0]["accel_timer_start_tick"], 466)
+        self.assertEqual(gstate[0]["accel_timer_start_tick"], 450)
         for i, r in enumerate(pair):
             self.assertEqual(r["accel_timer_start_tick"], 558 if i == 0 else 0)
             rec = r["lap_speed_record_0_3"]

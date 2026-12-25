@@ -1,7 +1,7 @@
 //! Reader for the Round-732 standard state filesystem (`gold_state/tickNNN`).
 //!
 //! Schema reference: `docs/STATE_FILESYSTEM.md` + `docs/schema/*.schema.json`
-//! (R732, `nfs4-tools state-import`).  This module deliberately reads the
+//! (R732, `nfs4-state-dump convert`).  This module deliberately reads the
 //! numeric JSON files directly instead of the transitional R725 overlay.
 //!
 //! The files consumed here are the ones the stock engine can already take

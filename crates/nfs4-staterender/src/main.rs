@@ -2,9 +2,10 @@
 //! JSON), feed the stock engine, save its 4K screenshot and compare it
 //! pixel-by-pixel with the gold-standard frame.
 //!
-//! Round 732 skeleton.  The standard state filesystem is authoritative; the
-//! `--legacy-overlay`/`--legacy-grid` mode exists only as the transitional
-//! R725 path for bootstrapping this tool.
+//! Quick start: `nfs4-state-render tick451` — a tick number, a `tickNNN`
+//! directory name or an explicit state directory path all work.  The original
+//! `--state-dir DIR --out PNG` form and the transitional R725
+//! `--legacy-overlay`/`--legacy-grid` inputs remain available.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,17 +17,65 @@ use serde_json::{json, Value};
 use nfs4_staterender::image;
 use nfs4_staterender::legacy;
 use nfs4_staterender::render::{self, RenderOptions};
+use nfs4_staterender::resolve;
 use nfs4_staterender::sha256::sha256_hex;
 use nfs4_staterender::statefs::{ManifestCheck, StateFs};
+
+const ABOUT: &str = "Render a standard gold_state/tickNNN directory with the stock nfs4 engine, \
+save its 4K screenshot and compare it pixel-by-pixel with the same-tick gold-standard PNG.";
+
+const EXAMPLES: &str = "\
+QUICK START
+  nfs4-state-render tick451        # reads gold_state/tick451, writes build/state-render/tick451.png,
+                                   # compares with docs/gold_standard/tick451_countdown.png
+  nfs4-state-render 640            # plain tick numbers work too
+  nfs4-state-render gold_state/tick640
+  nfs4-state-render path/to/tick451
+
+  # No GPU / engine run: load + validate the state, write the lossless engine inputs, print the plan
+  nfs4-state-render tick451 --dry-run
+
+  # Compare an existing engine PNG with the same-tick gold PNG (no render)
+  nfs4-state-render tick451 --compare-only
+  nfs4-state-render --compare-only --out build/foo.png --tick 640
+
+  # Original explicit form (any --out path; --gold overrides the automatic reference)
+  nfs4-state-render --state-dir gold_state/tick451 --out build/recon/my/tick451.png
+
+  # Transitional R725 inputs (no TARGET)
+  nfs4-state-render --legacy-overlay overlay.json --legacy-grid grid.bin --out legacy.png
+
+WHAT TARGET ACCEPTS
+  A tick number (451), a tick directory name (tick451), a state directory path
+  (gold_state/tick451) or any existing gold_state directory.  For ticks the tool looks in
+  <repo-root>/gold_state/tickNNN first, then gold_state/tickNNN under the cwd and its
+  ancestors (so the shorthand also works from a nested worktree).
+
+DEFAULTS / SIDE FILES
+  Output PNG: build/state-render/tick<TICK>.png  (legacy-tick<TICK>.png for R725 inputs)
+  Next to it: <stem>.compare.json report, <stem>.state.json, <stem>.run.log, <stem>.legacy/.
+  Gold reference: same-tick entry of docs/gold_standard/manifest.json.
+  Exit codes: 0 = all RGBA bytes equal (or --allow-diff), 4 = pixels differ, 2 = error.
+";
 
 /// Render a standard gold_state directory with the stock nfs4 engine and
 /// compare the 4K screenshot byte-exactly (RGBA8) against the gold-standard PNG.
 #[derive(Debug, Parser)]
-#[command(name = "nfs4-state-render", version, about, long_about = None)]
+#[command(
+    name = "nfs4-state-render",
+    version,
+    about = ABOUT,
+    long_about = None,
+    after_help = EXAMPLES,
+    arg_required_else_help = true
+)]
 struct Cli {
-    /// Standard gold_state directory (manifest.json, frame.json, camera.json,
-    /// racers.json, cloud.json, hud.json, ...).
-    #[arg(long, value_name = "DIR")]
+    /// Tick (`451` / `tick451`) or state directory (`gold_state/tick451`, any path).
+    #[arg(value_name = "TICK|DIR")]
+    target: Option<String>,
+
+    /// Standard gold_state directory (equivalent to positional TARGET; kept for scripts).
+    #[arg(long, value_name = "DIR", conflicts_with = "target")]
     state_dir: Option<PathBuf>,
 
     /// Transitional R725-style overlay JSON (mutually exclusive with --state-dir).
@@ -37,10 +86,10 @@ struct Cli {
     #[arg(long, value_name = "BIN")]
     legacy_grid: Option<PathBuf>,
 
-    /// Engine screenshot output PNG (also the PNG compared unless --compare-only
-    /// and the existing file is used).
+    /// Engine screenshot output PNG (also the PNG compared). Default:
+    /// <repo-root>/build/state-render/tick<TICK>.png.
     #[arg(long, value_name = "PNG")]
-    out: PathBuf,
+    out: Option<PathBuf>,
 
     /// Engine/gold width in pixels (gold-standard frames: 3840).
     #[arg(long, default_value_t = 3840)]
@@ -50,13 +99,13 @@ struct Cli {
     #[arg(long, default_value_t = 2160)]
     height: u32,
 
-    /// Gold PNG to compare against. Default: docs/gold_standard/manifest.json
-    /// for the state tick, then build/recon/round725/r725_tick<T>_4k.png.
+    /// Gold PNG to compare against. Default: the same-tick entry of
+    /// docs/gold_standard/manifest.json (then build/recon/round725/r725_tick<T>_4k.png).
     #[arg(long, value_name = "PNG")]
     gold: Option<PathBuf>,
 
-    /// Override the tick used for gold-PNG selection (state data itself is not
-    /// modified/relabelled in the report).
+    /// Override the tick used for gold/default-output selection (state data
+    /// itself is not modified/relabelled in the report).
     #[arg(long)]
     tick: Option<u64>,
 
@@ -160,11 +209,20 @@ fn file_sha(path: &Path) -> Result<String> {
 }
 
 fn prepare_state(sd: &Path, verify_manifest: bool) -> Result<Prepared> {
-    let s = StateFs::load(sd).with_context(|| format!("load gold_state {}", sd.display()))?;
+    let regen = resolve::tick_from_dir_name(sd)
+        .map(|t| format!("nfs4-state-dump convert {t}"))
+        .unwrap_or_else(|| "nfs4-state-dump convert <tick>".to_string());
+    let s = StateFs::load(sd).with_context(|| {
+        format!(
+            "load gold_state {} (a missing field or wrong JSON type? regenerate with `{regen}`)",
+            sd.display()
+        )
+    })?;
     let problems = s.check_structure();
     if !problems.is_empty() {
         bail!(
-            "gold_state structure check failed ({} problem(s) in {}):\n  - {}",
+            "gold_state structure check failed ({} problem(s) in {}):\n  - {}\n  \
+             regenerate the tree with `{regen}`",
             problems.len(),
             sd.display(),
             problems.join("\n  - ")
@@ -174,7 +232,9 @@ fn prepare_state(sd: &Path, verify_manifest: bool) -> Result<Prepared> {
         let m = s.check_manifest();
         if !m.problems.is_empty() {
             bail!(
-                "gold_state manifest verification failed ({} problem(s) in {}):\n  - {}",
+                "gold_state manifest verification failed ({} problem(s) in {}):\n  - {}\n  \
+                 the files were edited after import: regenerate with `{regen}` \
+                 (or pass --no-verify-manifest to inspect them anyway)",
                 m.problems.len(),
                 sd.display(),
                 m.problems.join("\n  - ")
@@ -373,13 +433,61 @@ fn run() -> Result<i32> {
     if cli.compare_only && cli.dry_run {
         bail!("--compare-only and --dry-run are mutually exclusive");
     }
-    let state_dir = cli.state_dir.as_ref().map(|p| absolutize(p));
-    let legacy_overlay = cli.legacy_overlay.as_ref().map(|p| absolutize(p));
-    let legacy_grid = cli.legacy_grid.as_ref().map(|p| absolutize(p));
+    if cli.width == 0 || cli.height == 0 {
+        bail!("--width and --height must be non-zero");
+    }
+    if cli.state_dir.is_some() && cli.target.is_some() {
+        bail!("pass the state directory only once: either positional TARGET or --state-dir <DIR>");
+    }
+
+    let cwd = std::env::current_dir().context("get current directory")?;
+    let abs = |p: &Path| -> PathBuf {
+        if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            cwd.join(p)
+        }
+    };
+    let legacy_overlay = cli.legacy_overlay.as_ref().map(|p| abs(p));
+    let legacy_grid = cli.legacy_grid.as_ref().map(|p| abs(p));
+    if (cli.target.is_some() || cli.state_dir.is_some()) && legacy_overlay.is_some() {
+        bail!(
+            "TARGET/--state-dir select the standard gold_state input and cannot be combined with \
+             --legacy-overlay; drop TARGET/--state-dir for transitional R725 inputs"
+        );
+    }
+
+    let explicit_root = cli.repo_root.as_ref().map(|r| abs(r));
+    let mut state_dir: Option<PathBuf> = cli.state_dir.as_ref().map(|p| abs(p));
+    if state_dir.is_none() {
+        if let Some(spec) = cli.target.as_deref() {
+            let root_hint = explicit_root
+                .clone()
+                .or_else(|| render::find_repo_root(&cwd))
+                .or_else(|| render::find_repo_root(Path::new(spec)));
+            state_dir = Some(resolve::resolve_state_target(
+                spec,
+                root_hint.as_deref(),
+                &cwd,
+            )?);
+        }
+    }
+    let repo_root = explicit_root.or_else(|| {
+        render::find_repo_root(&cwd)
+            .or_else(|| state_dir.as_deref().and_then(render::find_repo_root))
+            .or_else(|| legacy_overlay.as_deref().and_then(render::find_repo_root))
+    });
+
     match (&state_dir, &legacy_overlay) {
-        (Some(_), Some(_)) => bail!("pass exactly one of --state-dir or --legacy-overlay"),
+        (Some(_), Some(_)) => bail!("pass exactly one of TARGET/--state-dir or --legacy-overlay"),
         (None, None) if !cli.compare_only => {
-            bail!("pass --state-dir <gold_state/tickNNN> (or transitional --legacy-overlay + --legacy-grid)")
+            bail!(
+                "no state input given.\n  \
+                 quick start:  nfs4-state-render tick451\n  \
+                 explicit:     nfs4-state-render --state-dir gold_state/tick451\n  \
+                 compare only: nfs4-state-render --compare-only --out <engine.png> --tick 451\n  \
+                 run `nfs4-state-render --help` for all examples and options"
+            )
         }
         _ => {}
     }
@@ -389,61 +497,93 @@ fn run() -> Result<i32> {
     if state_dir.is_some() && legacy_grid.is_some() {
         bail!("--legacy-grid is only valid with --legacy-overlay");
     }
-    if cli.width == 0 || cli.height == 0 {
-        bail!("--width and --height must be non-zero");
-    }
-
-    let out = absolutize(&cli.out);
-    let cwd = std::env::current_dir().context("get current directory")?;
-    let repo_root = if let Some(r) = &cli.repo_root {
-        absolutize(r)
-    } else {
-        render::find_repo_root(&cwd)
-            .or_else(|| state_dir.as_deref().and_then(render::find_repo_root))
-            .or_else(|| legacy_overlay.as_deref().and_then(render::find_repo_root))
-            .context(
-                "cannot locate the repository root (configs/state_bridge_grid.yaml + Cargo.toml); pass --repo-root",
-            )?
-    };
 
     // ---- load state ------------------------------------------------------
     let mut prepared: Option<Prepared> = None;
     if let Some(sd) = &state_dir {
+        resolve::check_state_dir(sd)?;
         prepared = Some(prepare_state(sd, !cli.no_verify_manifest)?);
     } else if let Some(lo) = &legacy_overlay {
-        prepared = Some(prepare_legacy(lo, legacy_grid.as_deref().unwrap())?);
+        if !lo.is_file() {
+            bail!(
+                "--legacy-overlay {} does not exist (the transitional inputs are optional: \
+                 use `nfs4-state-render tickNNN` for the standard path)",
+                lo.display()
+            );
+        }
+        let grid = legacy_grid
+            .as_deref()
+            .expect("legacy grid is paired with legacy overlay");
+        if !grid.is_file() {
+            bail!("--legacy-grid {} does not exist", grid.display());
+        }
+        prepared = Some(prepare_legacy(lo, grid)?);
     }
     if let (Some(h), Some(p)) = (&cli.v_bits, prepared.as_mut()) {
         p.v_bits =
             legacy::parse_hex_u32(h).with_context(|| format!("--v-bits {h:?} is not a hex u32"))?;
     }
 
+    // ---- output PNG (default: <repo-root>/build/state-render/tick<T>.png) --
+    let out = match &cli.out {
+        Some(p) => abs(p),
+        None => {
+            let tick = prepared
+                .as_ref()
+                .map(|p| p.data_tick)
+                .or(cli.tick)
+                .context(
+                    "--out <PNG> is required here: no tick is available to build the default name \
+                     (pass a TARGET tick or --tick <N>)",
+                )?;
+            let root = repo_root.as_ref().context(
+                "cannot choose a default --out without a repository root; pass --out <PNG> or --repo-root <DIR>",
+            )?;
+            if prepared.as_ref().map(|p| p.mode) == Some("legacy_overlay") {
+                resolve::default_legacy_out_png(root, tick)
+            } else {
+                resolve::default_out_png(root, tick)
+            }
+        }
+    };
+
     // ---- gold PNG --------------------------------------------------------
     let gold = match &cli.gold {
-        Some(g) => absolutize(g),
+        Some(g) => abs(g),
         None => {
             let tick = cli
                 .tick
                 .or_else(|| prepared.as_ref().map(|p| p.data_tick))
-                .context("cannot select a gold PNG: pass --gold or --tick")?;
-            render::resolve_gold_png(&repo_root, tick)?
+                .context(
+                    "cannot select a gold PNG: pass --gold <PNG>, --tick <N>, or a TARGET state directory",
+                )?;
+            let root = repo_root.as_ref().context(
+                "cannot auto-select the gold PNG without a repository root; pass --gold <PNG>",
+            )?;
+            render::resolve_gold_png(root, tick)?
         }
     };
     if !gold.is_file() {
-        bail!("gold PNG {} does not exist", gold.display());
+        bail!(
+            "gold PNG {} does not exist; pass an existing --gold <PNG>, or omit --gold to use \
+             docs/gold_standard/manifest.json",
+            gold.display()
+        );
     }
 
     let compare_json = cli
         .compare_json
         .as_ref()
-        .map(|p| absolutize(p))
+        .map(|p| abs(p))
         .unwrap_or_else(|| out.with_extension("compare.json"));
 
     // ---- compare-only ----------------------------------------------------
     if cli.compare_only {
         if !out.is_file() {
             bail!(
-                "--compare-only: engine PNG {} does not exist",
+                "--compare-only: engine PNG {} does not exist.\n  \
+                 render it first with `nfs4-state-render <TARGET>` (default output: \
+                 build/state-render/tick<TICK>.png), or pass --out <existing PNG>",
                 out.display()
             );
         }
@@ -482,6 +622,10 @@ fn run() -> Result<i32> {
     }
 
     let prepared = prepared.expect("prepared state");
+    let repo_root = repo_root.context(
+        "cannot locate the repository root (looked for configs/state_bridge_grid.yaml + Cargo.toml \
+         from the cwd / state path); run from the repo root or pass --repo-root <DIR>",
+    )?;
 
     // ---- emit lossless legacy inputs ------------------------------------
     let emit_dir = cli
@@ -585,6 +729,7 @@ fn run() -> Result<i32> {
             "emitted grid:    {} (sha256 {grid_sha})",
             grid_path.display()
         );
+        println!("output PNG:      {}", out.display());
         println!("gold:            {}", gold.display());
         println!("engine cwd:      {}", plan.cwd.display());
         println!("engine program:  {}", plan.program.display());

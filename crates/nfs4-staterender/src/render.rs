@@ -151,10 +151,14 @@ pub fn resolve_engine_bin(repo_root: &Path, explicit: Option<&Path>) -> Result<P
 /// historical R725 path under `build/recon/round725/`.
 pub fn resolve_gold_png(repo_root: &Path, tick: u64) -> Result<PathBuf> {
     let manifest = repo_root.join("docs/gold_standard/manifest.json");
+    let mut available: Vec<u64> = Vec::new();
     if let Ok(bytes) = std::fs::read(&manifest) {
         if let Ok(v) = serde_json::from_slice::<Value>(&bytes) {
             if let Some(frames) = v["frames"].as_array() {
                 for f in frames {
+                    if let Some(t) = f["tick"].as_u64() {
+                        available.push(t);
+                    }
                     if f["tick"].as_u64() == Some(tick) {
                         if let Some(file) = f["file"].as_str() {
                             let p = repo_root.join(file);
@@ -171,8 +175,21 @@ pub fn resolve_gold_png(repo_root: &Path, tick: u64) -> Result<PathBuf> {
     if p.is_file() {
         return Ok(p);
     }
+    available.sort_unstable();
+    available.dedup();
+    let available_text = if available.is_empty() {
+        "none (no readable docs/gold_standard/manifest.json frames)".to_string()
+    } else {
+        available
+            .iter()
+            .map(|t| format!("tick{t}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     bail!(
-        "no gold-standard PNG for tick {tick} (checked {} and {}); pass --gold",
+        "no gold-standard PNG for tick {tick} (checked the manifest entry in {} and the legacy path {}).\n  \
+         available gold-standard ticks: {available_text}\n  \
+         pass --gold <PNG> to compare against a custom reference",
         manifest.display(),
         p.display()
     )

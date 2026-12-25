@@ -1,5 +1,6 @@
-//! `state-import`: R725 exact-frame WinDbg raw state (+ the RDC-derived
-//! auxiliary bundle) -> the standard `gold_state/tickNNN/` filesystem.
+//! `nfs4-state-dump convert` (legacy alias: `nfs4-tools state-import`):
+//! R725 exact-frame WinDbg raw state (+ the RDC-derived auxiliary bundle) ->
+//! the standard `gold_state/tickNNN/` filesystem.
 //!
 //! The raw state files are fixed-size `.writemem` dumps taken at the
 //! `0x51BD7A` tick-boundary breakpoint (whole process frozen).  The bundle
@@ -10,15 +11,530 @@
 //! This tool only *transports* numeric state: no frame is rendered and no
 //! pixel metric is consulted.
 
+use std::collections::{BTreeSet, VecDeque};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
+use clap::Args;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 const RACER_BYTES: usize = 0xAD4;
 const CLOUD_GRID_BYTES: usize = 4056;
+
+pub const CONVERT_EXAMPLES: &str = "\
+QUICK START (run from the repository root)
+  nfs4-state-dump convert 451
+      # tick 451 is enough: reads the R725 WinDbg dumps from
+      #   build/recon/round725/run451/windbg/win
+      #   build/recon/round725/r725_grid_tick451.bin
+      #   build/recon/round732/tick451_aux_bundle.json
+      # and writes gold_state/tick451.
+  nfs4-state-dump convert 640
+  nfs4-state-dump convert tick451
+  nfs4-state-dump convert build/recon/round725/run451/windbg/win
+      # a raw dump directory works as TARGET too: the tick is inferred from its
+      # bpt<NNN>_*.bin files and the grid/bundle/output paths are derived.
+  nfs4-state-dump convert 451 --dry-run
+      # resolve + print the plan; write nothing
+  nfs4-state-dump convert 451 --out build/tmp/my_gold_state/tick451
+      # any individual flag overrides its auto-discovered default
+
+FULL EXPLICIT FORM (still supported; legacy spelling `nfs4-tools state-import`
+accepts exactly the same flags)
+  nfs4-state-dump convert --state-dir build/recon/round725/run451/windbg/win \\
+      --tick 451 --grid build/recon/round725/r725_grid_tick451.bin \\
+      --bundle build/recon/round732/tick451_aux_bundle.json --out gold_state/tick451
+
+OUTPUT
+  gold_state/tick451: manifest.json, frame.json, camera.json, racers.json, cloud.json,
+  hud.json, globals.json, view.json, rng.json, weather.json, geometry/*.json and
+  textures/index.json.  textures/*.fsh (RDC readback -> 0x7D FSH) are written by the
+  separate s4-fsh732 pipeline; without them index.json marks those entries
+  pending-writer (pending_count > 0) and the JSON import itself still succeeds.
+";
+
+/// Arguments of `nfs4-state-dump convert` (shared with the legacy
+/// `nfs4-tools state-import` alias).  Everything except the tick has a
+/// discoverable default: only `nfs4-state-dump convert 451` is needed.
+#[derive(Debug, Clone, Args)]
+#[command(after_help = CONVERT_EXAMPLES)]
+pub struct ConvertArgs {
+    /// Tick (`451` / `tick451`) or a raw dump directory
+    /// (`build/recon/round725/run451/windbg/win`); a raw directory implies the
+    /// tick from its `bpt<NNN>_*.bin` files.
+    #[arg(value_name = "TICK|DUMP_DIR")]
+    pub target: Option<String>,
+    /// Directory with raw `.writemem` dump blocks (`bpt<tick>_*.bin`).
+    /// Default: build/recon/round725/run<tick>/windbg/win.
+    #[arg(long, value_name = "DIR")]
+    pub state_dir: Option<PathBuf>,
+    /// Tick number (the `bpt<tick>` prefix). Same as positional TICK; kept for
+    /// existing scripts.
+    #[arg(long)]
+    pub tick: Option<u32>,
+    /// `r725_grid_tick<tick>.bin` (4056 B: pos + uvcolor arrays).
+    /// Default: build/recon/round725/r725_grid_tick<tick>.bin.
+    #[arg(long, value_name = "BIN")]
+    pub grid: Option<PathBuf>,
+    /// Tick-specific RDC-baked geometry/aux bundle JSON.
+    /// Default: build/recon/round732/tick<tick>_aux_bundle.json.
+    #[arg(long, value_name = "JSON")]
+    pub bundle: Option<PathBuf>,
+    /// Output directory. Default: <repo-root>/gold_state/tick<tick>.
+    #[arg(long, value_name = "DIR")]
+    pub out: Option<PathBuf>,
+    /// Repository root used for the default input paths and the default
+    /// gold_state output (default: detected from the cwd).
+    #[arg(long, value_name = "DIR")]
+    pub repo_root: Option<PathBuf>,
+    /// Resolve and print the import plan only; write nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+/// The fully resolved import: real paths for I/O plus the path strings that
+/// are recorded in the manifest / geometry `sources[]` (repo-root-relative for
+/// auto-discovered inputs, so a shorthand run reproduces the canonical
+/// manifest bytes).
+#[derive(Debug, Clone)]
+pub struct ImportPlan {
+    pub tick: u32,
+    pub state_dir: PathBuf,
+    pub grid: PathBuf,
+    pub bundle: PathBuf,
+    pub out: PathBuf,
+    pub record_state_dir: String,
+    pub record_grid: String,
+    pub record_bundle: String,
+}
+
+impl ImportPlan {
+    pub fn summary(&self) -> String {
+        let show = |record: &str, io: &Path| {
+            let io_s = io.display().to_string().replace('\\', "/");
+            let rec_s = record.replace('\\', "/");
+            if rec_s == io_s {
+                rec_s
+            } else {
+                format!("{rec_s}  ({io_s})")
+            }
+        };
+        format!(
+            "state-dump convert: tick {}\n  dump dir: {}\n  grid:     {}\n  bundle:   {}\n  out:      {}",
+            self.tick,
+            show(&self.record_state_dir, &self.state_dir),
+            show(&self.record_grid, &self.grid),
+            show(&self.record_bundle, &self.bundle),
+            self.out.display().to_string().replace('\\', "/"),
+        )
+    }
+}
+
+fn absolutize(cwd: &Path, p: &Path) -> PathBuf {
+    if p.is_absolute() {
+        p.to_path_buf()
+    } else {
+        cwd.join(p)
+    }
+}
+
+/// Parse a tick spec: `451`, `tick451`, `TICK640`, ...
+pub fn parse_tick(spec: &str) -> Option<u32> {
+    let s = spec.trim();
+    let digits = match s.get(..4) {
+        Some(prefix) if prefix.eq_ignore_ascii_case("tick") => &s[4..],
+        _ => s,
+    };
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse().ok()
+}
+
+fn find_repo_root(start: &Path) -> Option<PathBuf> {
+    for p in start.ancestors() {
+        if p.join("Cargo.toml").is_file()
+            && p.join("configs/state_bridge_grid.yaml").is_file()
+            && p.join("crates/nfs4-tools").is_dir()
+        {
+            return Some(p.to_path_buf());
+        }
+    }
+    None
+}
+
+/// Roots that may own the generated (untracked) `build/recon` inputs: the repo
+/// root, or its nearest ancestor when running inside a nested git worktree.
+fn input_roots(repo_root: &Path) -> Vec<PathBuf> {
+    let mut roots = vec![repo_root.to_path_buf()];
+    if !repo_root.join("build/recon/round725").is_dir() {
+        for a in repo_root.ancestors().skip(1) {
+            if a.join("build/recon/round725").is_dir() {
+                roots.push(a.to_path_buf());
+                break;
+            }
+        }
+    }
+    roots
+}
+
+fn record_path(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// Ticks mentioned by `bpt<N>_*.bin` files in a raw dump directory.
+fn dump_dir_ticks(dir: &Path) -> Result<Vec<u32>> {
+    let rd = fs::read_dir(dir).with_context(|| format!("read raw dump dir {}", dir.display()))?;
+    let mut ticks = BTreeSet::new();
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let Some(rest) = name.strip_prefix("bpt") else {
+            continue;
+        };
+        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if digits.is_empty() || rest.as_bytes().get(digits.len()) != Some(&b'_') {
+            continue;
+        }
+        if let Ok(t) = digits.parse::<u32>() {
+            ticks.insert(t);
+        }
+    }
+    Ok(ticks.into_iter().collect())
+}
+
+fn find_dump_dirs(round725: &Path, tick: u32) -> Vec<PathBuf> {
+    let want = format!("bpt{tick}_globals_853A80.bin");
+    let mut found = Vec::new();
+    let mut queue = VecDeque::from([(round725.to_path_buf(), 0usize)]);
+    while let Some((dir, depth)) = queue.pop_front() {
+        if dir.join(&want).is_file() {
+            found.push(dir.clone());
+        }
+        if depth >= 5 {
+            continue;
+        }
+        let Ok(rd) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                queue.push_back((e.path(), depth + 1));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+fn find_named_files(dir: &Path, max_depth: usize, pred: &dyn Fn(&str) -> bool) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut queue = VecDeque::from([(dir.to_path_buf(), 0usize)]);
+    while let Some((d, depth)) = queue.pop_front() {
+        let Ok(rd) = fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                if depth < max_depth {
+                    queue.push_back((e.path(), depth + 1));
+                }
+            } else if let Some(name) = e.file_name().to_str() {
+                if pred(name) {
+                    found.push(e.path());
+                }
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+fn available_raw_ticks(roots: &[PathBuf]) -> Vec<u32> {
+    let mut ticks = BTreeSet::new();
+    for root in roots {
+        let round725 = root.join("build/recon/round725");
+        let Ok(rd) = fs::read_dir(&round725) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if let Some(rest) = name.strip_prefix("run") {
+                if let Ok(t) = rest.parse::<u32>() {
+                    ticks.insert(t);
+                }
+            }
+        }
+    }
+    ticks.into_iter().collect()
+}
+
+fn ticks_text(ticks: &[u32]) -> String {
+    if ticks.is_empty() {
+        "none".to_string()
+    } else {
+        ticks
+            .iter()
+            .map(|t| format!("tick{t}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
+fn discover_state_dir(roots: &[PathBuf], tick: u32) -> Result<(PathBuf, String)> {
+    let mut looked = Vec::new();
+    for root in roots {
+        let mut candidates = vec![
+            root.join(format!("build/recon/round725/run{tick}/windbg/win")),
+            root.join(format!("build/recon/round725/run{tick}/windbg")),
+        ];
+        for c in &candidates {
+            if c.join(format!("bpt{tick}_globals_853A80.bin")).is_file() {
+                return Ok((c.clone(), record_path(root, c)));
+            }
+            looked.push(c.display().to_string());
+        }
+        let round725 = root.join("build/recon/round725");
+        candidates = find_dump_dirs(&round725, tick);
+        if let Some(found) = candidates.first() {
+            return Ok((found.clone(), record_path(root, found)));
+        }
+        looked.push(format!(
+            "{}\\**\\bpt{tick}_globals_853A80.bin",
+            round725.display()
+        ));
+    }
+    let avail = ticks_text(&available_raw_ticks(roots));
+    bail!(
+        "no raw state dump directory for tick {tick}.\n  looked for: {}\n  \
+         available raw dumps: {avail}\n  \
+         pass --state-dir <DIR> (the folder holding bpt{tick}_globals_853A80.bin), \
+         or capture the dump blocks first: `nfs4-state-dump capture {tick}`",
+        looked.join(", ")
+    )
+}
+
+fn discover_first_file(
+    roots: &[PathBuf],
+    what: &str,
+    direct_rel: &str,
+    search_rel: &str,
+    max_depth: usize,
+    pred: &dyn Fn(&str) -> bool,
+) -> Result<(PathBuf, String)> {
+    for root in roots {
+        let direct = root.join(direct_rel);
+        if direct.is_file() {
+            return Ok((direct.clone(), record_path(root, &direct)));
+        }
+    }
+    for root in roots {
+        let search = root.join(search_rel);
+        let found = find_named_files(&search, max_depth, pred);
+        if let Some(p) = found.first() {
+            return Ok((p.clone(), record_path(root, p)));
+        }
+    }
+    let hints = roots
+        .iter()
+        .map(|r| r.join(direct_rel).display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    bail!(
+        "cannot find the {what} for this tick automatically (looked for {hints}).\n  \
+         pass the matching flag explicitly, or run from the checkout that owns build/recon \
+         (or pass --repo-root <DIR>)"
+    )
+}
+
+/// Resolve `ConvertArgs` into real input/output paths plus the provenance path
+/// strings for the manifest.  Every field except the tick has a default:
+/// `convert 451` discovers all R725 inputs and `gold_state/tick451`.
+pub fn resolve_plan(args: &ConvertArgs, cwd: &Path) -> Result<ImportPlan> {
+    let abs = |p: &Path| absolutize(cwd, p);
+
+    let mut target_tick: Option<u32> = None;
+    let mut target_dir: Option<(PathBuf, String)> = None;
+    if let Some(spec) = args.target.as_deref() {
+        if let Some(t) = parse_tick(spec) {
+            target_tick = Some(t);
+        } else {
+            let trimmed = spec.trim();
+            let p = abs(Path::new(trimmed));
+            if !p.is_dir() {
+                bail!(
+                    "TARGET {trimmed:?} is neither a tick (`451` / `tick451`) nor an existing raw dump directory.\n  \
+                     a raw dump directory looks like build/recon/round725/run451/windbg/win"
+                );
+            }
+            target_dir = Some((p, trimmed.to_string()));
+        }
+    }
+    if let (Some(a), Some(b)) = (args.tick, target_tick) {
+        if a != b {
+            bail!("--tick {a} conflicts with TARGET tick {b}");
+        }
+    }
+    if target_dir.is_some() && args.state_dir.is_some() {
+        bail!("pass the raw dump directory either as TARGET or as --state-dir, not both");
+    }
+    let mut tick = args.tick.or(target_tick);
+    let explicit_state_dir: Option<(PathBuf, String)> = match &args.state_dir {
+        Some(d) => Some((abs(d), d.to_string_lossy().replace('\\', "/"))),
+        None => target_dir,
+    };
+    if tick.is_none() {
+        if let Some((dir, _)) = &explicit_state_dir {
+            match dump_dir_ticks(dir)?.as_slice() {
+                [one] => tick = Some(*one),
+                [] => bail!(
+                    "cannot infer the tick from {}: no bpt<N>_*.bin dump files there; pass --tick <N>",
+                    dir.display()
+                ),
+                many => bail!(
+                    "{} contains dumps for several ticks ({}); pass --tick <N>",
+                    dir.display(),
+                    many.iter()
+                        .map(|t| t.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            }
+        }
+    }
+    let tick = tick.context(
+        "no tick given: use `nfs4-state-dump convert 451` (a tick number, `tick451`, \
+         a raw dump directory, or --tick 451)",
+    )?;
+
+    let repo_root = match &args.repo_root {
+        Some(r) => abs(r),
+        None => find_repo_root(cwd).context(
+            "cannot find the repository root (Cargo.toml + configs/state_bridge_grid.yaml); \
+             run from the repo or pass --repo-root <DIR>",
+        )?,
+    };
+    let roots = input_roots(&repo_root);
+
+    let (state_dir, record_state_dir) = match explicit_state_dir {
+        Some((dir, rec)) => {
+            if !dir.is_dir() {
+                bail!(
+                    "raw dump directory {} does not exist.\n  \
+                     expected bpt{tick}_*.bin files (globals, cloud, racers, camera, hud, view, rng, weather)",
+                    dir.display()
+                );
+            }
+            let ticks = dump_dir_ticks(&dir)?;
+            if !ticks.is_empty() && !ticks.contains(&tick) {
+                bail!(
+                    "raw dump directory {} has no bpt{tick}_*.bin files (found ticks: {})",
+                    dir.display(),
+                    ticks
+                        .iter()
+                        .map(|t| t.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+            }
+            (dir, rec)
+        }
+        None => discover_state_dir(&roots, tick)?,
+    };
+
+    let (grid, record_grid) = match &args.grid {
+        Some(p) => {
+            let io = abs(p);
+            if !io.is_file() {
+                bail!(
+                    "cloud grid {} does not exist.\n  \
+                     expected r725_grid_tick{tick}.bin (4056 B = cloud_grid_pos + cloud_grid_uvcolor)",
+                    io.display()
+                );
+            }
+            (io, p.to_string_lossy().replace('\\', "/"))
+        }
+        None => {
+            let name = format!("r725_grid_tick{tick}.bin");
+            discover_first_file(
+                &roots,
+                &format!("cloud grid for tick {tick}"),
+                &format!("build/recon/round725/{name}"),
+                "build/recon",
+                4,
+                &|n| n == name,
+            )?
+        }
+    };
+
+    let (bundle, record_bundle) = match &args.bundle {
+        Some(p) => {
+            let io = abs(p);
+            if !io.is_file() {
+                bail!(
+                    "aux bundle {} does not exist.\n  \
+                     expected tick{tick}_aux_bundle.json (RDC geometry + roster + texture index)",
+                    io.display()
+                );
+            }
+            (io, p.to_string_lossy().replace('\\', "/"))
+        }
+        None => {
+            let direct = format!("build/recon/round732/tick{tick}_aux_bundle.json");
+            let name_infix = format!("tick{tick}");
+            discover_first_file(
+                &roots,
+                &format!("aux bundle for tick {tick}"),
+                &direct,
+                "build/recon",
+                5,
+                &|n| {
+                    n.ends_with(".json")
+                        && n.contains(&name_infix)
+                        && n.contains("bundle")
+                        && !n.starts_with('_')
+                        && !n.contains("selfcheck")
+                },
+            )?
+        }
+    };
+
+    let out = match &args.out {
+        Some(p) => abs(p),
+        None => repo_root.join("gold_state").join(format!("tick{tick}")),
+    };
+
+    Ok(ImportPlan {
+        tick,
+        state_dir,
+        grid,
+        bundle,
+        out,
+        record_state_dir,
+        record_grid,
+        record_bundle,
+    })
+}
+
+/// Entry point for `nfs4-state-dump convert` and the legacy
+/// `nfs4-tools state-import` alias.
+pub fn cli(args: ConvertArgs) -> Result<()> {
+    let cwd = std::env::current_dir().context("get current directory")?;
+    let plan = resolve_plan(&args, &cwd)?;
+    println!("{}", plan.summary());
+    if args.dry_run {
+        println!("dry-run: resolved the plan; no files written");
+        return Ok(());
+    }
+    run(&plan)
+}
 
 fn sha256_hex(bytes: &[u8]) -> String {
     let mut h = Sha256::new();
@@ -58,8 +574,15 @@ fn cstr(b: &[u8], off: usize, max: usize) -> String {
     String::from_utf8_lossy(&s[..n]).to_string()
 }
 
-fn raw_source(dir: &Path, file: &str, address: &str, bytes: usize, sha: &str, note: &str) -> Value {
-    let dir_s = dir.to_string_lossy().replace('\\', "/");
+fn raw_source(
+    dir_s: &str,
+    file: &str,
+    address: &str,
+    bytes: usize,
+    sha: &str,
+    note: &str,
+) -> Value {
+    let dir_s = dir_s.replace('\\', "/");
     json!({
         "file": file,
         "path": format!("{dir_s}/{file}"),
@@ -135,14 +658,18 @@ fn cluster_texture_files(bundle: &Value) -> Result<Vec<(u32, Value)>> {
     Ok(out)
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn run(
-    state_dir: &Path,
-    tick: u32,
-    grid_path: &Path,
-    bundle_path: &Path,
-    out: &Path,
-) -> Result<()> {
+pub fn run(plan: &ImportPlan) -> Result<()> {
+    let ImportPlan {
+        tick,
+        state_dir,
+        grid: grid_path,
+        bundle: bundle_path,
+        out,
+        record_state_dir,
+        record_grid,
+        record_bundle,
+    } = plan;
+    let tick = *tick;
     let prefix = format!("bpt{tick}");
     let bundle_bytes =
         fs::read(bundle_path).with_context(|| format!("read bundle {}", bundle_path.display()))?;
@@ -154,7 +681,7 @@ pub fn run(
     let bundle_sha = sha256_hex(&bundle_bytes);
     let bundle_src = json!({
         "file": bundle_path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
-        "path": bundle_path.to_string_lossy().replace('\\', "/"),
+        "path": record_bundle.replace('\\', "/"),
         "bytes": bundle_bytes.len(),
         "sha256": bundle_sha,
         "note": "RDC-baked geometry + per-run roster/HUD constants (see prep script)",
@@ -194,7 +721,14 @@ pub fn run(
     }
 
     let s = |name: &str, b: &[u8], address: &str, note: &str| -> Value {
-        raw_source(state_dir, name, address, b.len(), &sha256_hex(b), note)
+        raw_source(
+            record_state_dir,
+            name,
+            address,
+            b.len(),
+            &sha256_hex(b),
+            note,
+        )
     };
     let src_globals = s(
         &gf,
@@ -260,7 +794,7 @@ pub fn run(
     );
     let src_grid = json!({
         "file": grid_path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
-        "path": grid_path.to_string_lossy().replace('\\', "/"),
+        "path": record_grid.replace('\\', "/"),
         "bytes": grid.len(),
         "sha256": grid_sha,
         "note": "r725_grid_tick*.bin = cloud_grid_pos + cloud_grid_uvcolor (4056 B)",
@@ -414,7 +948,7 @@ pub fn run(
         }));
         roster_slots.push((grid_slot, rank as i32, name, hsv, i as u32));
         racer_sources.push(raw_source(
-            state_dir,
+            record_state_dir,
             &rf,
             &format!("0x{:x}", ptrs[i]),
             raw.len(),
@@ -749,10 +1283,12 @@ pub fn run(
     w.write_json("manifest.json", &manifest)?;
 
     if pending != 0 {
-        println!("state-import: tick {tick}: {pending} texture FSH files pending (textures/*.fsh)");
+        println!(
+            "state-dump convert: tick {tick}: {pending} texture FSH files pending (textures/*.fsh)"
+        );
     }
     println!(
-        "state-import: wrote {} files to {} (tick {tick})",
+        "state-dump convert: wrote {} files to {} (tick {tick})",
         w.files.len(),
         out.display()
     );
@@ -805,5 +1341,223 @@ mod tests {
         assert_eq!(w[3].as_u64().unwrap(), 0x0f0e_0d0c);
         assert!(vec3(&[0u8; 12], 0).is_ok());
         assert!(u32_at(&[0u8; 2], 0).is_err());
+    }
+
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    /// A fake repository root with the canonical R725 input layout for tick 451
+    /// (marker files + dump/globals/grid/bundle stubs; contents are never read
+    /// by `resolve_plan`).
+    fn fake_repo(tag: &str) -> PathBuf {
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let root = std::env::temp_dir().join(format!(
+            "nfs4_state_import_test_{tag}_{}_{n}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let win = root.join("build/recon/round725/run451/windbg/win");
+        fs::create_dir_all(&win).unwrap();
+        fs::write(win.join("bpt451_globals_853A80.bin"), b"x").unwrap();
+        fs::write(
+            root.join("build/recon/round725/r725_grid_tick451.bin"),
+            b"x",
+        )
+        .unwrap();
+        let r732 = root.join("build/recon/round732");
+        fs::create_dir_all(&r732).unwrap();
+        fs::write(r732.join("tick451_aux_bundle.json"), b"{}").unwrap();
+        fs::create_dir_all(root.join("configs")).unwrap();
+        fs::write(root.join("configs/state_bridge_grid.yaml"), b"").unwrap();
+        fs::write(root.join("Cargo.toml"), b"").unwrap();
+        fs::create_dir_all(root.join("crates/nfs4-tools")).unwrap();
+        root
+    }
+
+    fn tick_args(target: &str) -> ConvertArgs {
+        ConvertArgs {
+            target: Some(target.to_string()),
+            tick: None,
+            state_dir: None,
+            grid: None,
+            bundle: None,
+            out: None,
+            repo_root: None,
+            dry_run: true,
+        }
+    }
+
+    #[test]
+    fn tick_only_convert_discovers_every_r725_input() {
+        let repo = fake_repo("discover");
+        let plan = resolve_plan(&tick_args("tick451"), &repo).unwrap();
+        assert_eq!(plan.tick, 451);
+        assert_eq!(
+            plan.state_dir,
+            repo.join("build/recon/round725/run451/windbg/win")
+        );
+        assert_eq!(
+            plan.grid,
+            repo.join("build/recon/round725/r725_grid_tick451.bin")
+        );
+        assert_eq!(
+            plan.bundle,
+            repo.join("build/recon/round732/tick451_aux_bundle.json")
+        );
+        assert_eq!(plan.out, repo.join("gold_state/tick451"));
+        // Provenance strings are repo-root-relative, exactly like the
+        // canonical manifest's input_sources[].path.
+        assert_eq!(
+            plan.record_state_dir,
+            "build/recon/round725/run451/windbg/win"
+        );
+        assert_eq!(
+            plan.record_grid,
+            "build/recon/round725/r725_grid_tick451.bin"
+        );
+        assert_eq!(
+            plan.record_bundle,
+            "build/recon/round732/tick451_aux_bundle.json"
+        );
+        let summary = plan.summary();
+        assert!(summary.contains("tick 451"), "{summary}");
+        assert!(summary.contains("gold_state/tick451"), "{summary}");
+        let _ = fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn nested_worktree_falls_back_to_ancestor_inputs_but_writes_its_own_gold_state() {
+        let outer = fake_repo("worktree");
+        let wt = outer.join("build/tmp/wt_test");
+        fs::create_dir_all(wt.join("configs")).unwrap();
+        fs::create_dir_all(wt.join("crates/nfs4-tools")).unwrap();
+        fs::write(wt.join("configs/state_bridge_grid.yaml"), b"").unwrap();
+        fs::write(wt.join("Cargo.toml"), b"").unwrap();
+        // cwd is the nested worktree: root detection finds the worktree, its
+        // inputs are auto-discovered from the ancestor main checkout.
+        let plan = resolve_plan(&tick_args("451"), &wt).unwrap();
+        assert_eq!(
+            plan.state_dir,
+            outer.join("build/recon/round725/run451/windbg/win")
+        );
+        assert_eq!(
+            plan.record_state_dir,
+            "build/recon/round725/run451/windbg/win"
+        );
+        assert_eq!(
+            plan.bundle,
+            outer.join("build/recon/round732/tick451_aux_bundle.json")
+        );
+        assert_eq!(plan.out, wt.join("gold_state/tick451"));
+        let _ = fs::remove_dir_all(&outer);
+    }
+
+    #[test]
+    fn raw_dump_directory_target_infers_the_tick() {
+        let repo = fake_repo("dir_target");
+        let dir = repo
+            .join("build/recon/round725/run451/windbg/win")
+            .to_string_lossy()
+            .to_string();
+        let plan = resolve_plan(&tick_args(&dir), &repo).unwrap();
+        assert_eq!(plan.tick, 451);
+        assert_eq!(plan.state_dir, PathBuf::from(&dir));
+        assert_eq!(
+            plan.grid,
+            repo.join("build/recon/round725/r725_grid_tick451.bin")
+        );
+        let _ = fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn explicit_flags_override_defaults_and_tick_is_inferred_from_state_dir() {
+        let repo = fake_repo("explicit");
+        let out_rel = "build/tmp/my_gold_state/tick451";
+        let args = ConvertArgs {
+            target: None,
+            tick: None,
+            state_dir: Some(PathBuf::from("build/recon/round725/run451/windbg/win")),
+            grid: Some(PathBuf::from("build/recon/round725/r725_grid_tick451.bin")),
+            bundle: Some(PathBuf::from(
+                "build/recon/round732/tick451_aux_bundle.json",
+            )),
+            out: Some(PathBuf::from(out_rel)),
+            repo_root: None,
+            dry_run: true,
+        };
+        let plan = resolve_plan(&args, &repo).unwrap();
+        assert_eq!(plan.tick, 451);
+        assert_eq!(
+            plan.state_dir,
+            repo.join("build/recon/round725/run451/windbg/win")
+        );
+        assert_eq!(
+            plan.record_state_dir,
+            "build/recon/round725/run451/windbg/win"
+        );
+        assert_eq!(plan.out, repo.join(out_rel));
+        let _ = fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn missing_inputs_and_conflicting_ticks_are_friendly_errors() {
+        let repo = fake_repo("errors");
+        let err = resolve_plan(&tick_args("999"), &repo)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("no raw state dump directory for tick 999"),
+            "{err}"
+        );
+        assert!(err.contains("available raw dumps: tick451"), "{err}");
+        assert!(err.contains("nfs4-state-dump capture 999"), "{err}");
+        assert!(err.contains("--state-dir"), "{err}");
+
+        let mut args = tick_args("451");
+        args.tick = Some(640);
+        let err = resolve_plan(&args, &repo).unwrap_err().to_string();
+        assert!(
+            err.contains("--tick 640 conflicts with TARGET tick 451"),
+            "{err}"
+        );
+
+        let err = resolve_plan(&tick_args("banana"), &repo)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("is neither a tick"), "{err}");
+        assert!(err.contains("raw dump directory"), "{err}");
+
+        // NO tick at all -> the error shows the one-command quick start.
+        let args = ConvertArgs {
+            target: None,
+            tick: None,
+            state_dir: None,
+            grid: None,
+            bundle: None,
+            out: None,
+            repo_root: None,
+            dry_run: true,
+        };
+        let err = resolve_plan(&args, &repo).unwrap_err().to_string();
+        assert!(err.contains("no tick given"), "{err}");
+        assert!(err.contains("nfs4-state-dump convert 451"), "{err}");
+
+        // A missing explicit grid is named in the error together with its
+        // expected format.
+        let mut args = tick_args("451");
+        args.grid = Some(PathBuf::from("does/not/exist/grid.bin"));
+        let err = resolve_plan(&args, &repo).unwrap_err().to_string();
+        assert!(err.contains("cloud grid"), "{err}");
+        assert!(err.contains("r725_grid_tick451.bin"), "{err}");
+
+        let _ = fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn convert_tick_spellings() {
+        assert_eq!(parse_tick("451"), Some(451));
+        assert_eq!(parse_tick("tick451"), Some(451));
+        assert_eq!(parse_tick("TICK640"), Some(640));
+        assert_eq!(parse_tick("tick"), None);
+        assert_eq!(parse_tick("451px"), None);
     }
 }

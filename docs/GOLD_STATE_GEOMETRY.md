@@ -213,13 +213,13 @@ ev1262），属于整帧而非单 draw。逐 draw 的 event 在 `draw_events[i]`
 ## 7. 转换器、核对与复现
 
 ```bash
-# tick640：写 geometry JSON 与 aux bundle（供 nfs4-tools state-import 消费）
+# tick640：写 geometry JSON 与 aux bundle（供 nfs4-state-dump convert 消费）
 python tools/research/r732_geometry_export.py --inputs-root D:/GitHub/nfs4 --tick 640 \
   --out-dir build/recon/round732/geometry_tick640 \
   --bundle-out build/recon/round732/tick640_aux_bundle.json \
   --bundle-rel build/recon/round732/tick640_aux_bundle.json
 
-# tick451 自检（与 RDC 对账；不覆盖 state-import 产物）
+# tick451 自检（与 RDC 对账；不覆盖 convert 产物）
 python tools/research/r732_geometry_export.py --inputs-root D:/GitHub/nfs4 --tick 451 \
   --out-dir build/recon/round732/geometry_tick451_selfcheck \
   --bundle-rel build/recon/round732/tick451_aux_bundle.json
@@ -235,7 +235,7 @@ python tools/research/r732_geometry_export.py --inputs-root D:/GitHub/nfs4 --tic
    gpo class → flags、pixel RO 的 ResourceId == `texture_ids[index-1]`；
 3. 从 raw 40-byte record 按 §3 公式重建每一行 `vertices`，与 Rust
    `VERTS_451/640`、`RIVAL_VERTS_640`、`VERTS_451/640`（mirror）**逐 u32 相等**
-   （tick451 rivals 无 Rust 数组，从 RDC 重建后与 state-import 的 tick451 产物比对一致）；
+   （tick451 rivals 无 Rust 数组，从 RDC 重建后与 convert 的 tick451 产物比对一致）；
 4. mirror：用 `r725_t<tick>_mirror_draws.json` 的 `event / n / vtx / vb_off` 断言
    `first_vertex == first_index == 累计 n`、`vtx == vb_record_base + first_vertex`、
    `n == vertex_count == index_count`、`indices == concat(range(index_count))`；
@@ -254,9 +254,9 @@ python tools/research/r732_geometry_export.py --inputs-root D:/GitHub/nfs4 --tic
   rivals 32 draws、mirror 43 draws 与相应 Rust `DRAWS_*` / `INDICES_*` 整行相等。
 * 用 `jsonschema` 4.26 Draft 2020-12 + `referencing` 对 tick451（自检输出）与 tick640 的
   3 个 geometry 文件分别按 `docs/schema/geometry.schema.json` 校验通过。
-* 与 `nfs4-tools state-import` 产物对比：tick451 的 core 字段全等，仅 `sources` 的 bundle
+* 与 `nfs4-state-dump convert`（旧名 `nfs4-tools state-import`，隐藏 alias）产物对比：tick451 的 core 字段全等，仅 `sources` 的 bundle
   `sha256/bytes` 因两份 bundle 的 dict key 顺序不同而异；tick640 三个 geometry JSON
-  与 state-import 输出**逐字节相同**：
+  与 convert 输出**逐字节相同**：
   owncar `ee5f28a3ea5a2d22eb4387374db8d5aac2663c03274ab0cb082ed10a3fb29b11`、
   rivals `eae5c7356e91fdc51a90ddcf9c75d94447654dc3b07f2d4c8230a8f756e9ab3a`、
   mirror `00ad00f91fea6c2deb2b86c0fa3caabdf09056d593a38090489af9b6fbc3b4b0`。
@@ -264,7 +264,7 @@ python tools/research/r732_geometry_export.py --inputs-root D:/GitHub/nfs4 --tic
   sha256 `4aa39bfe57a760b2968f3efda80e1ae032609884d518111698f1977e022409b9`；
   roster（grid_slot 顺序）= River, Ace, Gotcha, Wild 1, Scream, Bogey, Bully, Sleepy；
   `camera_ptr=0x65b350`（inferred，kind=3 slot=0）；`hud={canvas_width:2880,map_mode:1}`。
-* tick451 geometry 最终文件（state-import 写）sha256：
+* tick451 geometry 最终文件（convert 写）sha256：
   owncar `15a270dd38f446680b7f1429b5baaaf8fbcd01f384fca077d1fd754ed4bbc2e6`、
   rivals `007fa93c05a3cb4770fa6e523ed5b88967a780111bea03f63fb7cf1fa41dae39`、
   mirror `3cea1f5095cf1b78139f969354c8446bb2db222c660288250919ea86802a1f23`。

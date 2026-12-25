@@ -27,7 +27,10 @@ render:
   sky_mode: retail
   # NFS4MEMJ baseline fog_density (0x... = 1/255); with the 3D scene visible,
   # 4K stage3 MAE 34.28 -> 33.99, mean 52.1 -> 55.2 (target 57.5).
-  fog_density: 0.0039215686
+  # Round707: retail same-run RDC constant buffer (ResourceId::553 @ev890) holds
+  # fogDensity = 0x3b808081 = 1/255 exactly.  The old decimal 0.0039215686 parsed
+  # to 0x3b808080 (one ULP low), which shifted the exp fog visibility by 1 ULP.
+  fog_density: 0.003921568859368563
 debug:
   skip_countdown: false
   # Journal-frame CameraPose[0] from docs/data/gstate_frame1435_state.json (sim_tick

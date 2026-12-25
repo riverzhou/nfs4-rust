@@ -65,12 +65,37 @@ struct VsOut {
     @location(4) @interpolate(linear) uv_linear: vec2<f32>,
 };
 
+
+/// Round707: correctly rounded (to f32) value of 2*px/extent - 1, matching
+/// retail's CPU-side NDC (inScreenPositionRhw.xy) bit for bit.
+fn ndc_from_px(px: f32, extent: f32) -> f32 {
+    let a = px * 2.0;
+    let d = a - extent;
+    // TwoSum error of  a - extent  (exact low part e).
+    let b = d - a;
+    let e = (a - (d - b)) + (-extent - b);
+    let r0 = d / extent;
+    // Exact residual of r0*extent against d, plus the TwoSum low part.
+    let f = fma(-r0, extent, d);
+    return r0 + (f + e) / extent;
+}
+
 @vertex
 fn vs_main(in: VsIn) -> VsOut {
     var out: VsOut;
     // Vulkan NDC: x right, y down, z 0..1.
-    let ndc_x = in.pos.x / push.viewport.x * 2.0 - 1.0;
-    let ndc_y = in.pos.y / push.viewport.y * 2.0 - 1.0;
+    // Round707: recover the CPU's original NDC from our screen-space Rvx
+    // x/y.  The old x/W*2-1 rounded twice (x/W then *2-1), 1-2 ULP off the
+    // oracle inScreenPositionRhw.xy (RDC ResourceId::106); (2x-W)/W was
+    // better but still loses the low bit when x < W/4 (the 2x-W subtract
+    // rounds).  The oracle NDC equals the correctly rounded value of
+    // 2*x/W-1 (gate x_ndc_exact = matched for P447), so compute it with a
+    // TwoSum error term for 2x-W plus one FMA division refinement.  This
+    // reproduces the RDC NDC bits for 28990/30042 main-scene trace vertices
+    // (the remainder are generated geometry absent from the RDC VB) vs
+    // 28392 for (2x-W)/W and 2097 for x/W*2-1.
+    let ndc_x = ndc_from_px(in.pos.x, push.viewport.x);
+    let ndc_y = ndc_from_px(in.pos.y, push.viewport.y);
     // Round706: retail's vertex shader is gl_Position = vec4(inScreen.x,
     // inScreen.y, z + bias, 1.0) -- w is EXACTLY 1.0
     // (retail_vulkana_vert.spvasm: inScreenPositionRhw.x/y are already NDC,

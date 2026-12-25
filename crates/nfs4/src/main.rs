@@ -869,7 +869,34 @@ fn main() -> Result<()> {
                         let fov_deg =
                             cam.fov_y_deg.unwrap_or_else(|| engine.camera.fov_y.to_degrees());
                         engine.set_camera_pose(cam.position, yaw, pitch, fov_deg);
-                        engine.set_camera_exact_basis(cam.right, cam.up, cam.forward);
+                        // Round 731: the outer chase CameraPoses (kind 3..=6)
+                        // rebuild their view basis every frame in `sub_43BB50`:
+                        // look-at from the pose position toward the racer
+                        // target, rolled by the kind's `+0x50` angle.  The
+                        // `tick451_camera` snapshot's right/up/forward are the
+                        // stale look-at result of the previous view build
+                        // (from the adjusted view-context position).  Redo the
+                        // look-at from the pose position so the world view
+                        // uses the basis retail actually rendered.
+                        let mut view_basis = [cam.right, cam.up, cam.forward];
+                        if let Some(kind) = cam.kind {
+                            if nfs4_engine::camera::camera_kind_rebuilds_view_basis(kind)
+                                && poses.len() == 8
+                            {
+                                let target = glam::Vec3::from_array(poses[0]);
+                                let roll = nfs4_engine::camera::camera_kind_roll_turns(kind);
+                                if let Some(rebuilt) =
+                                    nfs4_engine::camera::retail_look_at_view_basis(
+                                        cam.position,
+                                        target,
+                                        roll,
+                                    )
+                                {
+                                    view_basis = rebuilt;
+                                }
+                            }
+                        }
+                        engine.set_camera_exact_basis(view_basis[0], view_basis[1], view_basis[2]);
                         if let Some(kind) = cam.kind {
                             engine.set_countdown_camera_kind(kind);
                         }

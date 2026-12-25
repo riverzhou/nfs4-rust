@@ -105,14 +105,14 @@ class RacerRound674FieldsTests(unittest.TestCase):
         syms = yaml.safe_load(YAML.read_text(encoding="utf-8"))
         layout = syms["layouts"]["Racer"]
         covered, gaps = coverage(layout)
-        self.assertEqual(len(layout["fields"]), 519)
-        self.assertEqual(covered, 2666)
-        self.assertEqual(int(layout["stride"]) - covered, 106)
-        self.assertEqual(len(gaps), 11)
-        self.assertEqual(max(b - a for a, b in gaps), 40)
+        self.assertEqual(len(layout["fields"]), 534)
+        self.assertEqual(covered, 2718)
+        self.assertEqual(int(layout["stride"]) - covered, 54)
+        self.assertEqual(len(gaps), 9)
+        self.assertEqual(max(b - a for a, b in gaps), 16)
         for gone in ((0x668, 0x66C), (0x674, 0x678), (0x67C, 0x6B0), (0x76C, 0x770)):
             self.assertNotIn(gone, gaps)
-        self.assertIn((0x6BC, 0x6E4), gaps)
+        self.assertNotIn((0x6BC, 0x6E4), gaps)
         total_fields = total_covered = total_unknown = total_gaps = 0
         for lay in syms["layouts"].values():
             cov, gs = coverage(lay)
@@ -120,10 +120,10 @@ class RacerRound674FieldsTests(unittest.TestCase):
             total_covered += cov
             total_unknown += int(lay["stride"]) - cov
             total_gaps += len(gs)
-        self.assertEqual(total_fields, 658)
-        self.assertEqual(total_covered, 3374)
-        self.assertEqual(total_unknown, 134)
-        self.assertEqual(total_gaps, 18)
+        self.assertEqual(total_fields, 680)
+        self.assertEqual(total_covered, 3454)
+        self.assertEqual(total_unknown, 54)
+        self.assertEqual(total_gaps, 9)
         self.assertEqual(total_covered + total_unknown,
                          sum(int(lay["stride"]) for lay in syms["layouts"].values()))
 

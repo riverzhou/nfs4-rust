@@ -464,6 +464,27 @@ layouts:
         confidence: verified
         evidence: "sub_4F4A20 writes 1.0/mass (racer+0x20) to racer+36 immediately after mass init; sub_45AB20 reads [eax+24h] for the linear and angular impulse velocity deltas (lines 107/116/125/360); pairfinal racer0=0.0006153846 = 1/1625.0"
 
+      - name: surface_grip_factor
+        offset: 0x28
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "f32 at racer+0x28, first of the three trailing sub_4F4A20 parameters. sub_4F4A20:26 stores a10 there. The racer init sub_4448D0 passes a10=1063172178 (0.87f, 0x3F5EB852), a9=0, a8=(flags504&0x10)==0. The reset/copy path sub_431550:35-55 instead selects (v21,v22) from the u16 at source+0x46: case0 -> 0.87f/0, case1 -> 0.67f (0x3F2B851F)/2, case2 -> 0.75f (0x3F400000)/1, case3 -> 0.8f (0x3F4CCCCD)/3 (default 0.87/0); :68-75 passes v21 as a10. sub_431550 is called from the 431730 loop and the 432E40 copy. 40/40 racers (5 dumps x 8) read 0x3f5eb852 = 0.8700000047683716. Best reading: per-vehicle surface/grip scale; no reader outside the init was found."
+
+      - name: velocity_damping_factor
+        offset: 0x2C
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "f32 at racer+0x2C. sub_4F4A20:31 always stores 1065017672 (0.98f, 0x3F7AE148). The reset/copy path sub_431550:76 multiplies it by flt_592844 (0.8f) -> 0.78400004 for the 12 0x5CF3B0 records. sub_4F39C0 is the only reader: :27-33 scales the road-frame-projected velocity (0x14) by 0.95*this (and halves flat_road_contact_flag 0x5 cases via dbl_59A46D=0.5/flt_59A47D=0.5), :40-41 and :53-59 apply it to the velocity and the angular velocity 0x58..0x60; the gate is road_clearance(0xDC)<=0.1f && road_normal.y>=0.5 && vehicle_reset_flag(0x1A4)==0. Called from 40FB90/40FD90/40FF70/419880/430ED0/502370/522B70. 40/40 racers = 0.98f."
+
+      - name: surface_type_index
+        offset: 0x30
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "i32 at racer+0x30, the second switch-selected sub_4F4A20 parameter (a9). sub_4F4A20:25 stores a9. Normal init sub_4448D0 passes 0; sub_431550:35-55 selects v22 from the source u16 at +0x46: 0->0, 1->2, 2->1, 3->3 (default 0) and :68-75 passes v22 as a9. Paired with 0x28: index 0->0.87f, 2->0.67f, 1->0.75f, 3->0.8f. No reader found in the whole-exe '+0x30]' operand scan; 40/40 racers = 0. Best reading: index of the selected surface/handling class."
+
       - name: right
         offset: 0x34
         type: f32x3
@@ -1149,6 +1170,90 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "sub_4123A0 line124 writes *(float*)(a1+1712)=(*(float*)(*(DWORD*)(a1+1140)+384)+dbl_591898)*dbl_5918A0 for the default AI state (spec power limit scaled by two constants). sub_411230 lines 26-33 reads v7=*(float*)(a1+1712); if v7>1.0 and target speed v6>67.0545, it extrapolates target=(v6-67.0545)*v7+67.0545. So 0x6B0 is the factor used to extrapolate AI speed_target above the 67.0545 base cap. pairfinal racers [0,1.0642068,1.0028172,1.1901782,0.6180004,0.7197750,1.1901782,1.0028172] (racer0=0, player); reader/writer formula exact, name is best reading (inferred)."
+
+      - name: ai_driver_state
+        offset: 0x6BC
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 AI driver state at racer+0x6BC (1724). sub_40BDF0:23-46 initialises it from racer+0x688 (1672): 2->1, 3->6, 4->8, other values->0. sub_404CC0:59 switches on it with cases 1..11 (driver state machine); sub_4047A0:41-169 (switch on the radio-record byte at *racer[0x774]) writes 1,2,4,7,9,10,11 into it; sub_4031F0:4 saves it to 0x6C0 and sets 3. Default paths set 1. State 0xB waits on the 0x6E0 deadline (sub_404CC0:321-327). 40/40 racers = 0."
+
+      - name: ai_driver_prev_state
+        offset: 0x6C0
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 previous AI driver state at racer+0x6C0 (1728). sub_4031F0:4-5 does *(racer+1728)=*(racer+1724); *(racer+1724)=3. sub_404CC0:102 restores it after the state-3 detour (state = *(DWORD*)(a1+1728)) and :334 initialises both state and this word to 1. No other writers. 40/40 racers = 0."
+
+      - name: ai_driver_flags_0x6c4
+        offset: 0x6C4
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 AI state-machine flag byte at racer+0x6C4 (1732). Bits observed: 0x10 set (sub_4047A0:64,80) and cleared (sub_4047A0:23,73; sub_404CC0:251); 0x20 cleared at sub_404CC0:73 and set at :82; 0x40 set at sub_402400:60 and sub_40C310:63, cleared at 402400:37 / 40C310:67; the sign bit 0x80 is tested at sub_4047A0:36,104. Read as gates by many AI helpers (402400, 40C310, 40C2B0, 409600, 428C40...). 40/40 racers = 0."
+
+      - name: ai_driver_flags_0x6c5
+        offset: 0x6C5
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 AI flag byte at racer+0x6C5 (1733). Bits observed: 0x01 set at sub_4013B0:40 and tested at 402A70:26, 4085C0:59, 410CD0:38/61; 0x02 cleared/set at sub_403A30:12/28 and 40C1B0:12/26; 0x04 cleared at sub_404CC0:55 and set at :295, tested at 403E80:24 and 410CD0:53; 0x08 cleared/set at sub_401B30:9, 40B920:23/32/48 and tested at 403E80:20, 410CD0:57, 409600:230. 40/40 racers = 0."
+
+      - name: ai_driver_state_reserved_0x6c6
+        offset: 0x6C6
+        type: u16
+        phase: race
+        confidence: verified
+        evidence: "reserved u16 at racer+0x6C6 (1734), the two alignment bytes between the two flag bytes at 0x6C4/0x6C5 and the u32 ai_slot_index 0x6C8. No '+0x6c6]' or '+0x6c7]' operand and no immediate 0x6c6/0x6c7 in the whole-exe disassembly; no decompiled function references it; 40/40 racers read zero."
+
+      - name: ai_slot_index
+        offset: 0x6C8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 AI slot index at racer+0x6C8 (1736). sub_4013B0:35 stores loop index j for the racer dword_661C48[j], in the same loop that sets +0x774 = &unk_5CB428 + 20*j. Consumers index per-slot tables: sub_401B30:6 80*idx into dword_87F364; sub_403E80:78/81/91 dword_5CB568[idx]; sub_403CD0:6 20*idx; sub_403D90:12; sub_40B920:13; sub_413550:59; sub_413A80:46; sub_413F90:14. 40/40 racers = 0."
+
+      - name: ai_driver_state_reserved_0x6cc
+        offset: 0x6CC
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x6CC (1740). Whole-exe operand scan of build/recon/round655_nfs4.disasm.txt (658340 instructions): no '+0x6cc]' operand and no immediate 0x6cc anywhere; no decompiled function references it; 40/40 racers are zero. Bounded by ai_slot_index 0x6C8 and ai_action_index 0x6D0."
+
+      - name: ai_action_index
+        offset: 0x6D0
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "i32 AI action index at racer+0x6D0 (1744). sub_401600:4-6 increments it while <8; sub_403430:136 initialises it to (3*((dword_5B2C48*dword_5B2C44 & 0xFFFF00)>>8))>>16 (0..2); sub_4017D0:4 uses it as dword_5ABC0C[index] (int table [0,1,2,3,4,4,5,6,0], read from the exe) and passes the result in edx to sub_429A00. sub_401C90:11 calls sub_401600 after the group event. A decrement helper exists at 0x4015d0 (dec [racer+0x6D0] when >0) but the 4.50 disassembly has no caller for it. 40/40 racers = 0."
+
+      - name: ai_action_cooldown_tick
+        offset: 0x6D4
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 tick deadline at racer+0x6D4 (1748), gated by bit 0x40 of 0x6C4 (ai_driver_flags_0x6c4). sub_402400:59 writes dword_853B5C+192 after the sub_4017A0 step and :47 decrements the word by 2 while not expired (disasm 0x4025e4 sub [eax+0x6d4],2); sub_40C310:62 writes dword_853B5C+24 and :40 tests expiry as dword_853B5C > *(a1+1748); sub_402400:43 tests dword_853B5C <= *(a1+1748). 40/40 racers = 0."
+
+      - name: ai_driver_state_reserved_0x6d8
+        offset: 0x6D8
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x6D8 (1752). Whole-exe operand scan: no '+0x6d8]' operand and no immediate 0x6d8; no decompiled function references it; 40/40 racers are zero. Bounded by ai_action_cooldown_tick 0x6D4 and the 0x6DC radio deadline."
+
+      - name: ai_radio_message_cooldown_tick
+        offset: 0x6DC
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 tick deadline at racer+0x6DC (1756). sub_413E80:15-19: if dword_853B5C < this return 0; otherwise store dword_853B5C+120 and emit event 39 (dword_5CCE24==0) or 40 (==1) through sub_413550(0,1,racer,v2), returning 1. No other reference. 40/40 racers = 0."
+
+      - name: ai_state11_deadline_tick
+        offset: 0x6E0
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 tick deadline at racer+0x6E0 (1760), used in AI state 0xB. sub_4047A0:95-99: in state 6, if *(float*)(racer+0x57C) <= dbl_591127 store dword_853B5C+384 here else 0, then state=11. sub_404CC0:321-328: state 11 waits until dword_853B5C > this, then sub_448FC0() (reset timers) and state=5. 40/40 racers = 0."
 
       - name: wheel_query_0_road_node
         offset: 0x2e8
@@ -3938,6 +4043,13 @@ layouts:
         confidence: verified
         evidence: "sub_43CBA0:76 writes slot index; sub_43E5D0:31-50 uses it to index orbit arrays dword_661968/65A9D8; pairfinal 0"
 
+      - name: reserved_zero_u32_0x10
+        offset: 0x10
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at CameraPose+0x10. sub_43CBA0:77 (disasm 0x43cdcc mov [eax+0x10],0) zeroes it for all 32 camera kinds right after kind/target0/target1/slot are set. No reader in the camera-pose code (all '+0x10]' loads in 0x43A000..0x442000 resolve to target-racer position.z or unrelated structs); all live poses in the 5 dumps read 0. Not a semantic field."
+
       - name: position
         offset: 0x14
         type: f32x3
@@ -4028,6 +4140,13 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "sub_43CBA0:97 zeroes pose+0xE8. sub_43F2C0:37-47 and sub_440550:32-42: if (*(DWORD*)(pose+0xE8)==0) they refresh pose+0xD8 (target0+0xA08>0) and target_position_delta (0x20..0x2C; sign differs by branch), then set *(DWORD*)(pose+0xE8)=64. So 0xE8 is a cooldown/hysteresis counter gating target-position-delta refresh; pairfinal active kind2=0. No decrement site found in camera decompiled files (may happen elsewhere); best reading target_delta_refresh_timer, confidence inferred."
+
+      - name: reserved_zero_u32_0xdc
+        offset: 0xDC
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at CameraPose+0xDC (220). No '+0xDC]' operand anywhere in the camera module 0x43A000..0x442000 and no raw immediate 0xDC reference; the constructor sub_43CBA0 clears 0xD8 and 0xE0 but leaves this word untouched (the objects live in zero-initialised BSS at 0x65A9F0); all live poses read 0. Bounded by target_wrong_way_flag 0xD8 and pitch_mode 0xE0."
 
       - name: pitch_mode
         offset: 0xE0
@@ -4210,6 +4329,13 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "sub_43CBA0:291-292 and sub_43C870:31-32 initialize pose+0x15C=0.005f (0x3BA3D70A) together with lens_distance_bias (0x158=1.5f) for camera kinds 14/28. sub_4408D0:25 passes both to sub_440840, whose result is pose+0x54 lens = sub_4E9830(...) * gain + bias; sub_4E9830 -> sub_547600 is the sqrt(x^2+y^2+z^2) vector length. So 0x15C is the per-unit slope (gain) of the linear lens formula for these chase kinds. All 5 dumps active kind2 = 0.0. Name inferred; reader/writer/formula exact."
+
+      - name: kind10_tuning_0x160
+        offset: 0x160
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "f32 at CameraPose+0x160. sub_43CBA0:241 (disasm 0x43d80b mov [eax+0x160],0x3e0b4396) sets it to 0.136f only for kind 10; :251/:266/:280 zero it for kinds 11-13; all other kinds leave the BSS zero. No reader was found in the camera module (the +0x160 loads at 0x43bc7b/sub_43BB50:60 are dword_660E40[slot]+0x160, a different object). Live poses read 0.0 or 0.136f. Name is a hint only: kind10 tuning parameter, semantics not proven."
 
       - name: blend_progress
         offset: 0x164
@@ -4412,6 +4538,13 @@ layouts:
         confidence: inferred
         evidence: "sub_460A90:11 selects steering helper, sub_4FFA20:492 gates sub_4FE020, sub_427810:54 picks RPM margin; pairfinal all 1"
 
+      - name: driver_profile_flag_0x24
+        offset: 0x24
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 at RacerInfo+0x24. sub_4C3570:23 copies source-template dword7 (byte_7C4B30/7C4B84 + 0x1C); sub_4C3A20:17 and sub_4C3B10:72/211 write sub_4C61F0() & 1 (byte_5B9AC8[(slot+dword_7C4BF0)%256]) and clear it to 0 when sub_472BE0(car_id)==0 or dword_7C4CFC != 0. The only reader found: sub_4D1C80:185 (disasm 0x4d2027 cmp [eax+0x24],0 after eax=[racer+0x218]) tests !=0 as a gate before a strstr/name comparison chain. 40/40 racers = 0. Best reading: driver-profile boolean flag; semantic name unknown."
+
       - name: car_paint_color
         offset: 0x28
         type: u8x4
@@ -4425,6 +4558,13 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "sub_4FEB60:244-296: non-zero smooths racer+1124 toward +1120, zero copies directly; pairfinal all 0"
+
+      - name: driver_profile_word_0x30
+        offset: 0x30
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 at RacerInfo+0x30. sub_4C3570:51 and sub_4C3440:36 copy source-template dword10 (template+0x28) into it; sub_4C37A0:97 copies global dword_7C4B58. Same template family as driver_control_flag 0x20, paint color 0x28, steering_smoothing 0x2C and brake_smoothing 0x34. No reader found in the decompiled corpus or the whole-exe operand scan; 40/40 racers = 0. Neutral name: driver-profile word 0x30."
 
       - name: brake_smoothing_enabled
         offset: 0x34
@@ -4536,7 +4676,7 @@ layouts:
     # Addresses/offsets below come from sub_4013B0 initialization and the
     # 0x401940..0x40C5F0 state machine family. All 8 pairfinal blocks are
     # identical: only +0x10 (owner racer) and +0x38 (eligible tick=640) are
-    # non-zero. Unnamed/UNKNOWN +0x24 and +0x60 are intentionally not mapped.
+    # non-zero. Round677 maps +0x24 (mode-3 join count) and +0x60 (unused reset word).
     stride: 0x68
     fields:
       - name: state
@@ -4588,7 +4728,7 @@ layouts:
         confidence: inferred
         evidence: "sub_402210/sub_401BF0 keep max over (int)max_speed_excess_mps; pairfinal 0"
 
-      - name: join_count_mode0
+      - name: join_count_mode1
         offset: 0x1C
         type: u32
         phase: race
@@ -4602,8 +4742,13 @@ layouts:
         confidence: inferred
         evidence: "sub_401940:28 writes join count in mode 2 (caller sub_40C2B0); pairfinal 0"
 
-      # 0x24 unknown_flag: tested by sub_401530/sub_402970 but only written by
-      # mode 3, which has no 4.50 caller; keep UNKNOWN and do not extract a name.
+      - name: join_count_mode3
+        offset: 0x24
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 at AgentBlock+0x24 (36). sub_401940:28 does ++v13[a1+6] for the mode in a1: 0 -> 0x18, 1 -> 0x1C, 2 -> 0x20, 3 -> 0x24; callers pass 0 (403E80:86), 1 (403AF0:34), 2 (40C2B0:12), no 4.50 caller passes 3. sub_407BA0:22 (reached from 409600 case 23) also does ++v2[9]. Readers: sub_401530:15 v3[9] != 0, sub_402970:26 adds +100 to the group score when !=0. 40/40 racers = 0. Mode 3 join counter (a1=3 slot)."
+
       - name: disband_count
         offset: 0x28
         type: u32
@@ -4653,7 +4798,13 @@ layouts:
         confidence: verified
         evidence: "sub_401940:27 appends, sub_401AA0:25 compacts, sub_402A70/402050 iterate [0x40..0x60); pairfinal eight null slots"
 
-      # 0x60 unknown_reset: only written 0 by sub_407BA0, never read; UNKNOWN.
+      - name: unused_reset_word_0x60
+        offset: 0x60
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at AgentBlock+0x60 (96), the word between followers[8] (0x40..0x60) and selected_follower 0x64. The only reference in the whole-exe operand scan is sub_407BA0:19 (disasm 0x407bf4 mov [eax+0x60],edx=0); it is never read. 40/40 racers = 0. Best reading: unused reset word."
+
       - name: selected_follower
         offset: 0x64
         type: ptr32

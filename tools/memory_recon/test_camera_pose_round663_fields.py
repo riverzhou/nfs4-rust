@@ -82,9 +82,9 @@ class CameraPoseRound663DecodeConstantsTests(unittest.TestCase):
                 end += 1
             gaps.append((pos, end))
             pos = end
-        self.assertEqual(len(layout["fields"]), 65)
-        self.assertEqual(sum(covered), 388)
-        self.assertEqual(gaps, [(0x10, 0x14), (0xDC, 0xE0), (0x160, 0x164)])
+        self.assertEqual(len(layout["fields"]), 68)
+        self.assertEqual(sum(covered), 400)
+        self.assertEqual(gaps, [])
 
 
 if __name__ == "__main__":

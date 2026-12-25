@@ -591,6 +591,54 @@ pub fn rival_vertex_color_retail(
     (alpha << 24) | (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]
 }
 
+/// Round 727: own-car main-pass vertex colour. The R725 tick451 RDC ring
+/// colours of the player's LDIA are reproduced exactly (1578/1578 mapped
+/// vertices) by the same integer ramp as the rivals (`rival_vertex_color_retail`)
+/// using the player's captured paint RGB (racer+0x98C = 0xff6f75b0 -> 111/117/176)
+/// and the captured racer basis (`raw_ad4` rows at +0x34/+0x40/+0x4c).
+pub fn own_vertex_color_retail(
+    shade_color: [u8; 3],
+    normal: [f32; 3],
+    flags: u32,
+    basis: &[[f32; 3]; 3],
+) -> u32 {
+    let (x, y, z) = (
+        f64::from(normal[0]),
+        f64::from(normal[1]),
+        f64::from(normal[2]),
+    );
+    let mut o = [0.0f32; 3];
+    for i in 0..3 {
+        o[i] = ((x * f64::from(basis[0][i]) + y * f64::from(basis[1][i]))
+            + z * f64::from(basis[2][i])) as f32;
+    }
+    let dot = ((f64::from(o[1]) * f64::from(RIVAL_SUN_WORLD[1])
+        + f64::from(o[0]) * f64::from(RIVAL_SUN_WORLD[0]))
+        + f64::from(o[2]) * f64::from(RIVAL_SUN_WORLD[2])) as f32;
+    let alpha: u32 = if flags & 8 != 0 { 63 } else { 255 };
+    let c = shade_color;
+    let amb = [
+        u32::from(c[0]) / 3,
+        u32::from(c[1]) / 3,
+        u32::from(c[2]) >> 1,
+    ];
+    let max = [
+        (u32::from(c[0]) * 2).min(255),
+        (u32::from(c[1]) * 2).min(255),
+        (u32::from(c[2]) * 2).min(255),
+    ];
+    if dot <= 0.0 {
+        return (alpha << 24) | (amb[0] << 16) | (amb[1] << 8) | amb[2];
+    }
+    let t = (f64::from(dot) * 65536.0).round_ties_even() as u32;
+    let mut rgb = [0u32; 3];
+    for i in 0..3 {
+        let diff = max[i] - amb[i];
+        rgb[i] = (amb[i] + ((t * diff) >> 16)).min(max[i]);
+    }
+    (alpha << 24) | (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]
+}
+
 /// Round 659: `sub_507900`'s plate anchor: the first FCE dummy whose name
 /// contains `:LICENSE` (the retail lookup uses `strstr`, so `:LICENSE_EURO` /
 /// `:LICENSE EURO` / `:LICENSE-_EURO` all match) and whether its name contains

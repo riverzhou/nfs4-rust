@@ -1,4 +1,4 @@
-# 五阶段总状态索引（Round 690，2026-12-25）
+# 五阶段总状态索引（Round 690，2026-12-25；Round 691 gate 工件刷新）
 
 > 基线：`3e1bbd7a`（worktree `build/tmp/wt_round690_status`，branch `round690-s5-status`）。
 > 本页只是五阶段的**单页索引/快照**，不替代各阶段主文档；细节、工件哈希与复现命令以主文档为准。
@@ -27,8 +27,10 @@
   pending **[P208]**；run8 numeric 8/8、pending []、raw PASS 7、raw pending **[P208]**（P208
   numeric 106/106 tris、318/318 v，raw 317/318）。P207 composite **1008/1008**、raw **3024/3024**；
   hud_main 868/868、sky 132/132、fade 8/8。三配置 `stage4_v4_gate PARTIAL_NOT_READY`、`ready=false`。
-  committed [round678_canonical_gate_result.json](data/round678_canonical_gate_result.json) 是 R686
-  工件（sha256 `295e627d…`），R688 重跑数字不变、工件在 gitignored 的 `build/recon/round688/`。
+  committed [round678_canonical_gate_result.json](data/round678_canonical_gate_result.json) 是 **R689
+  verify 工件**（sha256 `5702abb2…`；Round 691 刷新，= `build/recon/round689/s4_gateverify689_canon_gate.json`），
+  数字与 R688/R686 重跑逐项相同（仅 inputs 路径 + per-process pipeline hash；trace `6f52b650…`；
+  R688/R686 工件仍留在 gitignored 的 `build/recon/round688/`、`round686/`）。
 - **oracle-derived state 清单为空（7/7 已解决）**：`hud_canvas_width` 不再是 state（物理屏宽 3840
   直读，marker 0.75 = THRASH driver `(H/480)/(W/640)`）；`rival_primary_k` → R685 整数 HSV 公式
   （非 state）；`hud_opponents.name` / `hud_map_mode` / `hud_best_lap_ticks` / cloud grid →

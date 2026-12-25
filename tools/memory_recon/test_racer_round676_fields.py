@@ -116,16 +116,15 @@ class RacerRound676FieldsTests(unittest.TestCase):
         syms = yaml.safe_load(YAML.read_text(encoding="utf-8"))
         layout = syms["layouts"]["Racer"]
         covered, gaps = coverage(layout)
-        self.assertEqual(len(layout["fields"]), 514)
-        self.assertEqual(covered, 2649)
-        self.assertEqual(int(layout["stride"]) - covered, 123)
-        self.assertEqual(len(gaps), 14)
+        self.assertEqual(len(layout["fields"]), 519)
+        self.assertEqual(covered, 2666)
+        self.assertEqual(int(layout["stride"]) - covered, 106)
+        self.assertEqual(len(gaps), 11)
         self.assertEqual(max(b - a for a, b in gaps), 40)
         self.assertEqual(gaps, [
-            (0x07, 0x08), (0x28, 0x34), (0x1A7, 0x1A8), (0x1FC, 0x208),
-            (0x228, 0x22C), (0x2B4, 0x2BC), (0x2C0, 0x2D0), (0x44F, 0x450),
-            (0x4F0, 0x4F4), (0x4F8, 0x500), (0x504, 0x50C), (0x5E0, 0x5E4),
-            (0x5F0, 0x5F4), (0x6BC, 0x6E4),
+            (0x07, 0x08), (0x28, 0x34), (0x2B4, 0x2BC), (0x2C0, 0x2D0),
+            (0x44F, 0x450), (0x4F0, 0x4F4), (0x4F8, 0x500), (0x504, 0x50C),
+            (0x5E0, 0x5E4), (0x5F0, 0x5F4), (0x6BC, 0x6E4),
         ])
         for gone in ((0x00, 0x08), (0xE0, 0xE4), (0x1A6, 0x1A8),
                      (0x1CC, 0x1D4), (0x1F0, 0x1F4), (0x20C, 0x214),
@@ -138,10 +137,10 @@ class RacerRound676FieldsTests(unittest.TestCase):
             total_covered += cov
             total_unknown += int(lay["stride"]) - cov
             total_gaps += len(gs)
-        self.assertEqual(total_fields, 653)
-        self.assertEqual(total_covered, 3357)
-        self.assertEqual(total_unknown, 151)
-        self.assertEqual(total_gaps, 21)
+        self.assertEqual(total_fields, 658)
+        self.assertEqual(total_covered, 3374)
+        self.assertEqual(total_unknown, 134)
+        self.assertEqual(total_gaps, 18)
         self.assertEqual(total_covered + total_unknown,
                          sum(int(lay["stride"]) for lay in syms["layouts"].values()))
 

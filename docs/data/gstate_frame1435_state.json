@@ -945,6 +945,7 @@
         "ai_throttle_brake_command": 256,
         "ai_update_timeslice_state": 0,
         "airborne_flag": 0,
+        "airborne_flag_reserved_0x1A7": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -1171,6 +1172,7 @@
         "inverse_mass": 0.0006153846043162048,
         "lane_speed_base": 0.0,
         "lane_speed_smoothed": 0.0,
+        "lap_count": 0,
         "lap_index": 0,
         "lap_speed_record_0_3": [
           0.0,
@@ -1193,6 +1195,7 @@
         "lap_times_5": 0,
         "lap_times_6": 0,
         "lap_times_7": 0,
+        "lap_wrap_balance": 1,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_progress_road_node": 1065,
@@ -1371,6 +1374,7 @@
         ],
         "position_integration_function": 5204048,
         "prev_road_node": 1065,
+        "prev_road_node_reserved_0x228": 0,
         "previous_gear": 1,
         "previous_lateral_offset": -2.5,
         "progress_nodes": -22,
@@ -1452,6 +1456,7 @@
           65.01934814453125
         ],
         "road_surface_code": 1,
+        "road_surface_grip": 1.0,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "roof_zone_active": 0,
@@ -1878,6 +1883,7 @@
         "ai_throttle_brake_command": 256,
         "ai_update_timeslice_state": 1,
         "airborne_flag": 0,
+        "airborne_flag_reserved_0x1A7": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -2104,6 +2110,7 @@
         "inverse_mass": 0.0006153846043162048,
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
+        "lap_count": 0,
         "lap_index": 0,
         "lap_speed_record_0_3": [
           0.0,
@@ -2126,6 +2133,7 @@
         "lap_times_5": 0,
         "lap_times_6": 0,
         "lap_times_7": 0,
+        "lap_wrap_balance": 1,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_progress_road_node": 1068,
@@ -2304,6 +2312,7 @@
         ],
         "position_integration_function": 5204048,
         "prev_road_node": 1068,
+        "prev_road_node_reserved_0x228": 0,
         "previous_gear": 1,
         "previous_lateral_offset": 2.5,
         "progress_nodes": -19,
@@ -2385,6 +2394,7 @@
           52.90006637573242
         ],
         "road_surface_code": 1,
+        "road_surface_grip": 1.0,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "roof_zone_active": 0,
@@ -2811,6 +2821,7 @@
         "ai_throttle_brake_command": 256,
         "ai_update_timeslice_state": 1,
         "airborne_flag": 0,
+        "airborne_flag_reserved_0x1A7": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -3037,6 +3048,7 @@
         "inverse_mass": 0.00074074073927477,
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
+        "lap_count": 0,
         "lap_index": 0,
         "lap_speed_record_0_3": [
           0.0,
@@ -3059,6 +3071,7 @@
         "lap_times_5": 0,
         "lap_times_6": 0,
         "lap_times_7": 0,
+        "lap_wrap_balance": 1,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_progress_road_node": 1071,
@@ -3237,6 +3250,7 @@
         ],
         "position_integration_function": 5204048,
         "prev_road_node": 1071,
+        "prev_road_node_reserved_0x228": 0,
         "previous_gear": 1,
         "previous_lateral_offset": -2.5,
         "progress_nodes": -16,
@@ -3318,6 +3332,7 @@
           48.83525466918945
         ],
         "road_surface_code": 1,
+        "road_surface_grip": 1.0,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "roof_zone_active": 0,
@@ -3744,6 +3759,7 @@
         "ai_throttle_brake_command": 256,
         "ai_update_timeslice_state": 1,
         "airborne_flag": 0,
+        "airborne_flag_reserved_0x1A7": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -3970,6 +3986,7 @@
         "inverse_mass": 0.0006666666595265269,
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
+        "lap_count": 0,
         "lap_index": 0,
         "lap_speed_record_0_3": [
           0.0,
@@ -3992,6 +4009,7 @@
         "lap_times_5": 0,
         "lap_times_6": 0,
         "lap_times_7": 0,
+        "lap_wrap_balance": 1,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_progress_road_node": 1074,
@@ -4170,6 +4188,7 @@
         ],
         "position_integration_function": 5204048,
         "prev_road_node": 1074,
+        "prev_road_node_reserved_0x228": 0,
         "previous_gear": 1,
         "previous_lateral_offset": 2.5,
         "progress_nodes": -13,
@@ -4251,6 +4270,7 @@
           36.68711471557617
         ],
         "road_surface_code": 1,
+        "road_surface_grip": 1.0,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "roof_zone_active": 0,
@@ -4677,6 +4697,7 @@
         "ai_throttle_brake_command": 256,
         "ai_update_timeslice_state": 1,
         "airborne_flag": 0,
+        "airborne_flag_reserved_0x1A7": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -4903,6 +4924,7 @@
         "inverse_mass": 0.0005571030778810382,
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
+        "lap_count": 0,
         "lap_index": 0,
         "lap_speed_record_0_3": [
           0.0,
@@ -4925,6 +4947,7 @@
         "lap_times_5": 0,
         "lap_times_6": 0,
         "lap_times_7": 0,
+        "lap_wrap_balance": 1,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_progress_road_node": 1077,
@@ -5103,6 +5126,7 @@
         ],
         "position_integration_function": 5204048,
         "prev_road_node": 1077,
+        "prev_road_node_reserved_0x228": 0,
         "previous_gear": 1,
         "previous_lateral_offset": -2.5,
         "progress_nodes": -10,
@@ -5184,6 +5208,7 @@
           32.538604736328125
         ],
         "road_surface_code": 1,
+        "road_surface_grip": 1.0,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "roof_zone_active": 0,
@@ -5610,6 +5635,7 @@
         "ai_throttle_brake_command": 256,
         "ai_update_timeslice_state": 1,
         "airborne_flag": 0,
+        "airborne_flag_reserved_0x1A7": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -5836,6 +5862,7 @@
         "inverse_mass": 0.000591715972404927,
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
+        "lap_count": 0,
         "lap_index": 0,
         "lap_speed_record_0_3": [
           0.0,
@@ -5858,6 +5885,7 @@
         "lap_times_5": 0,
         "lap_times_6": 0,
         "lap_times_7": 0,
+        "lap_wrap_balance": 1,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_progress_road_node": 1080,
@@ -6036,6 +6064,7 @@
         ],
         "position_integration_function": 5204048,
         "prev_road_node": 1080,
+        "prev_road_node_reserved_0x228": 0,
         "previous_gear": 1,
         "previous_lateral_offset": 2.5,
         "progress_nodes": -7,
@@ -6117,6 +6146,7 @@
           20.188810348510742
         ],
         "road_surface_code": 1,
+        "road_surface_grip": 1.0,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "roof_zone_active": 0,
@@ -6543,6 +6573,7 @@
         "ai_throttle_brake_command": 256,
         "ai_update_timeslice_state": 1,
         "airborne_flag": 0,
+        "airborne_flag_reserved_0x1A7": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -6769,6 +6800,7 @@
         "inverse_mass": 0.000591715972404927,
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": 0.0,
+        "lap_count": 0,
         "lap_index": 0,
         "lap_speed_record_0_3": [
           0.0,
@@ -6791,6 +6823,7 @@
         "lap_times_5": 0,
         "lap_times_6": 0,
         "lap_times_7": 0,
+        "lap_wrap_balance": 1,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_progress_road_node": 1083,
@@ -6969,6 +7002,7 @@
         ],
         "position_integration_function": 5204048,
         "prev_road_node": 1083,
+        "prev_road_node_reserved_0x228": 0,
         "previous_gear": 1,
         "previous_lateral_offset": -2.5,
         "progress_nodes": -4,
@@ -7050,6 +7084,7 @@
           15.677414894104004
         ],
         "road_surface_code": 1,
+        "road_surface_grip": 1.0,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "roof_zone_active": 0,
@@ -7476,6 +7511,7 @@
         "ai_throttle_brake_command": 256,
         "ai_update_timeslice_state": 1,
         "airborne_flag": 0,
+        "airborne_flag_reserved_0x1A7": 0,
         "alt_progress_nodes": 0,
         "angular_acceleration": [
           0.0,
@@ -7702,6 +7738,7 @@
         "inverse_mass": 0.0005571030778810382,
         "lane_speed_base": -2.25,
         "lane_speed_smoothed": 0.0,
+        "lap_count": 0,
         "lap_index": 0,
         "lap_speed_record_0_3": [
           0.0,
@@ -7724,6 +7761,7 @@
         "lap_times_5": 0,
         "lap_times_6": 0,
         "lap_times_7": 0,
+        "lap_wrap_balance": 1,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_progress_road_node": 1086,
@@ -7902,6 +7940,7 @@
         ],
         "position_integration_function": 5204048,
         "prev_road_node": 1086,
+        "prev_road_node_reserved_0x228": 0,
         "previous_gear": 1,
         "previous_lateral_offset": 2.75,
         "progress_nodes": -1,
@@ -7983,6 +8022,7 @@
           2.569878339767456
         ],
         "road_surface_code": 1,
+        "road_surface_grip": 1.0,
         "road_surface_raw": 1,
         "road_zone_update_function": 5194512,
         "roof_zone_active": 0,

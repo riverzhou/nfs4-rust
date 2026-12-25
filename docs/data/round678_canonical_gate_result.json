@@ -1,7 +1,7 @@
 {
  "schema": "stage4_v4_gate_round484",
  "inputs": {
-  "trace": "build/recon/round689/s4_gateverify689_canon_actual.bin",
+  "trace": "build/recon/round692/s4_gammadef692_canon_actual.bin",
   "v4_vb": "D:\\GitHub\\nfs4\\build\\recon\\agent_round505\\same_tick_hud_v4\\hud_buffers\\primary_seq403_tick451.bin",
   "v4_meta": "D:\\GitHub\\nfs4\\build\\recon\\agent_round506\\p4_rival\\v6d_oracle_meta.jsonl"
  },
@@ -43,8 +43,10 @@
    "spec_exact": 5415,
    "spec_exact_rate": 1.0,
    "spec_mismatches_ignored": 0,
-   "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+   "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
    "engine_specular_enabled_vertices": 0,
+   "v4_specular_enabled_vertices": 0,
+   "v4_specular_enable_metadata_aligned": true,
    "raw_bit_all_exact_spec_forced_vertices": 5415,
    "rhw_exact": 5415,
    "rhw_exact_rate": 1.0,
@@ -57,7 +59,7 @@
    "raw_bit_all_exact_matched_vertices": 5415,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0x4af39d16535e1c74",
+   "engine_candidate_pipeline_hash": "0x4791e72bbb97eee9",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,
@@ -191,8 +193,10 @@
    "spec_exact": 12799,
    "spec_exact_rate": 0.6508517670989067,
    "spec_mismatches_ignored": 6866,
-   "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+   "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
    "engine_specular_enabled_vertices": 0,
+   "v4_specular_enabled_vertices": 0,
+   "v4_specular_enable_metadata_aligned": true,
    "raw_bit_all_exact_spec_forced_vertices": 12799,
    "rhw_exact": 19665,
    "rhw_exact_rate": 1.0,
@@ -205,7 +209,7 @@
    "raw_bit_all_exact_matched_vertices": 19665,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0x562f01bfb83b838",
+   "engine_candidate_pipeline_hash": "0xe11d3554e2ee13ff",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,
@@ -322,7 +326,7 @@
    "v4_draws": 35,
    "v4_vertices": 3024,
    "v4_tris": 1008,
-   "engine_best_overlap_pipeline_hash": "0xb7aae1e59f091fb8",
+   "engine_best_overlap_pipeline_hash": "0x4d7dc3f6332f3f3d",
    "engine_best_overlap_draws": 223,
    "engine_best_overlap_vertices": 2604,
    "engine_best_overlap_tris": 868,
@@ -393,9 +397,9 @@
       "v4_tris": 868,
       "engine_draws": 223,
       "engine_vertices": 2604,
-      "engine_pipeline_hash": "0xb7aae1e59f091fb8",
+      "engine_pipeline_hash": "0x4d7dc3f6332f3f3d",
       "engine_equal_vertex_count_candidates": [
-       "0xb7aae1e59f091fb8"
+       "0x4d7dc3f6332f3f3d"
       ],
       "selected_by": "RenderDoc draw number in HUD_MAIN_SUBSET_DRAWS (metadata only)",
       "selection": {
@@ -420,9 +424,9 @@
        "v4_tris": 868,
        "engine_draws": 223,
        "engine_vertices": 2604,
-       "engine_pipeline_hash": "0xb7aae1e59f091fb8",
+       "engine_pipeline_hash": "0x4d7dc3f6332f3f3d",
        "engine_equal_vertex_count_candidates": [
-        "0xb7aae1e59f091fb8"
+        "0x4d7dc3f6332f3f3d"
        ],
        "selected_by": "RenderDoc draw number in HUD_MAIN_SUBSET_DRAWS (metadata only)"
       },
@@ -448,8 +452,10 @@
        "spec_exact": 2604,
        "spec_exact_rate": 1.0,
        "spec_mismatches_ignored": 0,
-       "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+       "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
        "engine_specular_enabled_vertices": 0,
+       "v4_specular_enabled_vertices": 0,
+       "v4_specular_enable_metadata_aligned": true,
        "raw_bit_all_exact_spec_forced_vertices": 2604,
        "rhw_exact": 2604,
        "rhw_exact_rate": 1.0,
@@ -462,7 +468,7 @@
        "raw_bit_all_exact_matched_vertices": 2604,
        "raw_bit_all_exact_rate": 1.0,
        "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-       "engine_candidate_pipeline_hash": "0xb7aae1e59f091fb8",
+       "engine_candidate_pipeline_hash": "0x4d7dc3f6332f3f3d",
        "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
        "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
        "layer_budget_tiebreak_used": true,
@@ -595,9 +601,9 @@
         "v4_tris": 868,
         "engine_draws": 223,
         "engine_vertices": 2604,
-        "engine_pipeline_hash": "0xb7aae1e59f091fb8",
+        "engine_pipeline_hash": "0x4d7dc3f6332f3f3d",
         "engine_equal_vertex_count_candidates": [
-         "0xb7aae1e59f091fb8"
+         "0x4d7dc3f6332f3f3d"
         ],
         "selected_by": "RenderDoc draw number in HUD_MAIN_SUBSET_DRAWS (metadata only)"
        }
@@ -634,9 +640,9 @@
       "v4_tris": 132,
       "engine_draws": 82,
       "engine_vertices": 396,
-      "engine_pipeline_hash": "0x3588051360ad7c3c",
+      "engine_pipeline_hash": "0xc62ee1637de64174",
       "engine_equal_vertex_count_candidates": [
-       "0x3588051360ad7c3c"
+       "0xc62ee1637de64174"
       ],
       "selected_by": "RenderDoc draw number in SKY_SUBSET_DRAWS (metadata only)",
       "selection": {
@@ -667,9 +673,9 @@
        "v4_tris": 132,
        "engine_draws": 82,
        "engine_vertices": 396,
-       "engine_pipeline_hash": "0x3588051360ad7c3c",
+       "engine_pipeline_hash": "0xc62ee1637de64174",
        "engine_equal_vertex_count_candidates": [
-        "0x3588051360ad7c3c"
+        "0xc62ee1637de64174"
        ],
        "selected_by": "RenderDoc draw number in SKY_SUBSET_DRAWS (metadata only)"
       },
@@ -695,8 +701,10 @@
        "spec_exact": 344,
        "spec_exact_rate": 0.8686868686868687,
        "spec_mismatches_ignored": 52,
-       "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+       "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
        "engine_specular_enabled_vertices": 0,
+       "v4_specular_enabled_vertices": 0,
+       "v4_specular_enable_metadata_aligned": true,
        "raw_bit_all_exact_spec_forced_vertices": 344,
        "rhw_exact": 396,
        "rhw_exact_rate": 1.0,
@@ -709,7 +717,7 @@
        "raw_bit_all_exact_matched_vertices": 396,
        "raw_bit_all_exact_rate": 1.0,
        "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-       "engine_candidate_pipeline_hash": "0x3588051360ad7c3c",
+       "engine_candidate_pipeline_hash": "0xc62ee1637de64174",
        "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
        "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
        "layer_budget_tiebreak_used": true,
@@ -848,9 +856,9 @@
         "v4_tris": 132,
         "engine_draws": 82,
         "engine_vertices": 396,
-        "engine_pipeline_hash": "0x3588051360ad7c3c",
+        "engine_pipeline_hash": "0xc62ee1637de64174",
         "engine_equal_vertex_count_candidates": [
-         "0x3588051360ad7c3c"
+         "0xc62ee1637de64174"
         ],
         "selected_by": "RenderDoc draw number in SKY_SUBSET_DRAWS (metadata only)"
        }
@@ -868,9 +876,9 @@
       "v4_tris": 8,
       "engine_draws": 1,
       "engine_vertices": 24,
-      "engine_pipeline_hash": "0x19219ff4875b994d",
+      "engine_pipeline_hash": "0xef2b1906739e8eb4",
       "engine_equal_vertex_count_candidates": [
-       "0x19219ff4875b994d"
+       "0xef2b1906739e8eb4"
       ],
       "selected_by": "RenderDoc draw number in FADE_SUBSET_DRAWS (metadata only)",
       "selection": {
@@ -882,9 +890,9 @@
        "v4_tris": 8,
        "engine_draws": 1,
        "engine_vertices": 24,
-       "engine_pipeline_hash": "0x19219ff4875b994d",
+       "engine_pipeline_hash": "0xef2b1906739e8eb4",
        "engine_equal_vertex_count_candidates": [
-        "0x19219ff4875b994d"
+        "0xef2b1906739e8eb4"
        ],
        "selected_by": "RenderDoc draw number in FADE_SUBSET_DRAWS (metadata only)"
       },
@@ -910,8 +918,10 @@
        "spec_exact": 24,
        "spec_exact_rate": 1.0,
        "spec_mismatches_ignored": 0,
-       "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+       "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
        "engine_specular_enabled_vertices": 0,
+       "v4_specular_enabled_vertices": 0,
+       "v4_specular_enable_metadata_aligned": true,
        "raw_bit_all_exact_spec_forced_vertices": 24,
        "rhw_exact": 24,
        "rhw_exact_rate": 1.0,
@@ -924,7 +934,7 @@
        "raw_bit_all_exact_matched_vertices": 24,
        "raw_bit_all_exact_rate": 1.0,
        "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-       "engine_candidate_pipeline_hash": "0x19219ff4875b994d",
+       "engine_candidate_pipeline_hash": "0xef2b1906739e8eb4",
        "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
        "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
        "layer_budget_tiebreak_used": true,
@@ -1044,9 +1054,9 @@
         "v4_tris": 8,
         "engine_draws": 1,
         "engine_vertices": 24,
-        "engine_pipeline_hash": "0x19219ff4875b994d",
+        "engine_pipeline_hash": "0xef2b1906739e8eb4",
         "engine_equal_vertex_count_candidates": [
-         "0x19219ff4875b994d"
+         "0xef2b1906739e8eb4"
         ],
         "selected_by": "RenderDoc draw number in FADE_SUBSET_DRAWS (metadata only)"
        }
@@ -1102,8 +1112,10 @@
     "spec_exact": 2604,
     "spec_exact_rate": 1.0,
     "spec_mismatches_ignored": 0,
-    "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+    "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
     "engine_specular_enabled_vertices": 0,
+    "v4_specular_enabled_vertices": 0,
+    "v4_specular_enable_metadata_aligned": true,
     "raw_bit_all_exact_spec_forced_vertices": 2604,
     "rhw_exact": 2604,
     "rhw_exact_rate": 1.0,
@@ -1116,7 +1128,7 @@
     "raw_bit_all_exact_matched_vertices": 2604,
     "raw_bit_all_exact_rate": 1.0,
     "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-    "engine_candidate_pipeline_hash": "0xb7aae1e59f091fb8",
+    "engine_candidate_pipeline_hash": "0x4d7dc3f6332f3f3d",
     "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
     "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
     "layer_budget_tiebreak_used": true,
@@ -1249,9 +1261,9 @@
      "v4_tris": 868,
      "engine_draws": 223,
      "engine_vertices": 2604,
-     "engine_pipeline_hash": "0xb7aae1e59f091fb8",
+     "engine_pipeline_hash": "0x4d7dc3f6332f3f3d",
      "engine_equal_vertex_count_candidates": [
-      "0xb7aae1e59f091fb8"
+      "0x4d7dc3f6332f3f3d"
      ],
      "selected_by": "RenderDoc draw number in HUD_MAIN_SUBSET_DRAWS (metadata only)"
     }
@@ -1264,7 +1276,7 @@
    "v4_draws": 2,
    "v4_vertices": 318,
    "v4_tris": 106,
-   "engine_best_overlap_pipeline_hash": "0x53969246acfd123a",
+   "engine_best_overlap_pipeline_hash": "0xcfbd915e413f4a45",
    "engine_best_overlap_draws": 59,
    "engine_best_overlap_vertices": 318,
    "engine_best_overlap_tris": 106,
@@ -1312,7 +1324,7 @@
    "v4_draws": 169,
    "v4_vertices": 1536,
    "v4_tris": 512,
-   "engine_best_overlap_pipeline_hash": "0x563abfdccf92eb0",
+   "engine_best_overlap_pipeline_hash": "0x601ada59e1a4583c",
    "engine_best_overlap_draws": 3,
    "engine_best_overlap_vertices": 1536,
    "engine_best_overlap_tris": 512,
@@ -1356,8 +1368,10 @@
    "spec_exact": 126,
    "spec_exact_rate": 0.08203125,
    "spec_mismatches_ignored": 1410,
-   "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+   "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
    "engine_specular_enabled_vertices": 0,
+   "v4_specular_enabled_vertices": 0,
+   "v4_specular_enable_metadata_aligned": true,
    "raw_bit_all_exact_spec_forced_vertices": 126,
    "rhw_exact": 1536,
    "rhw_exact_rate": 1.0,
@@ -1370,7 +1384,7 @@
    "raw_bit_all_exact_matched_vertices": 1536,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0x563abfdccf92eb0",
+   "engine_candidate_pipeline_hash": "0x601ada59e1a4583c",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,
@@ -1502,7 +1516,7 @@
    "v4_draws": 14,
    "v4_vertices": 84,
    "v4_tris": 28,
-   "engine_best_overlap_pipeline_hash": "0x1636ea6606e3e334",
+   "engine_best_overlap_pipeline_hash": "0xe411b26e240ba8e2",
    "engine_best_overlap_draws": 14,
    "engine_best_overlap_vertices": 84,
    "engine_best_overlap_tris": 28,
@@ -1546,8 +1560,10 @@
    "spec_exact": 24,
    "spec_exact_rate": 0.2857142857142857,
    "spec_mismatches_ignored": 60,
-   "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+   "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
    "engine_specular_enabled_vertices": 0,
+   "v4_specular_enabled_vertices": 0,
+   "v4_specular_enable_metadata_aligned": true,
    "raw_bit_all_exact_spec_forced_vertices": 24,
    "rhw_exact": 84,
    "rhw_exact_rate": 1.0,
@@ -1560,7 +1576,7 @@
    "raw_bit_all_exact_matched_vertices": 84,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0x1636ea6606e3e334",
+   "engine_candidate_pipeline_hash": "0xe411b26e240ba8e2",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,
@@ -1692,7 +1708,7 @@
    "v4_draws": 2,
    "v4_vertices": 102,
    "v4_tris": 34,
-   "engine_best_overlap_pipeline_hash": "0xae4a2781f336101b",
+   "engine_best_overlap_pipeline_hash": "0x78b2dd5eb57e6f8e",
    "engine_best_overlap_draws": 2,
    "engine_best_overlap_vertices": 102,
    "engine_best_overlap_tris": 34,
@@ -1736,8 +1752,10 @@
    "spec_exact": 102,
    "spec_exact_rate": 1.0,
    "spec_mismatches_ignored": 0,
-   "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+   "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
    "engine_specular_enabled_vertices": 0,
+   "v4_specular_enabled_vertices": 0,
+   "v4_specular_enable_metadata_aligned": true,
    "raw_bit_all_exact_spec_forced_vertices": 102,
    "rhw_exact": 102,
    "rhw_exact_rate": 1.0,
@@ -1750,7 +1768,7 @@
    "raw_bit_all_exact_matched_vertices": 102,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0xae4a2781f336101b",
+   "engine_candidate_pipeline_hash": "0x78b2dd5eb57e6f8e",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,
@@ -1882,7 +1900,7 @@
    "v4_draws": 1,
    "v4_vertices": 6,
    "v4_tris": 2,
-   "engine_best_overlap_pipeline_hash": "0x54121268e9b1854a",
+   "engine_best_overlap_pipeline_hash": "0xcb51baf9faed65d6",
    "engine_best_overlap_draws": 1,
    "engine_best_overlap_vertices": 6,
    "engine_best_overlap_tris": 2,
@@ -1926,8 +1944,10 @@
    "spec_exact": 6,
    "spec_exact_rate": 1.0,
    "spec_mismatches_ignored": 0,
-   "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+   "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
    "engine_specular_enabled_vertices": 0,
+   "v4_specular_enabled_vertices": 0,
+   "v4_specular_enable_metadata_aligned": true,
    "raw_bit_all_exact_spec_forced_vertices": 6,
    "rhw_exact": 6,
    "rhw_exact_rate": 1.0,
@@ -1940,7 +1960,7 @@
    "raw_bit_all_exact_matched_vertices": 6,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0x54121268e9b1854a",
+   "engine_candidate_pipeline_hash": "0xcb51baf9faed65d6",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,

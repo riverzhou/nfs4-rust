@@ -68,6 +68,11 @@ pub struct RenderOptions {
     /// R729 tick640 rival replay.  Derive it from the state tick; leave None
     /// for states outside the two gold ticks.
     pub mirror_tick: Option<u32>,
+    /// Round736: absolute standard `gold_state/tickNNN` directory handed to
+    /// the engine as `NFS4_GOLD_STATE_DIR`.  The engine then loads
+    /// `geometry/*.json` + `textures/*.fsh` itself instead of its baked R725
+    /// geometry/textures.  None for the transitional legacy-overlay mode.
+    pub gold_state_dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone)]
@@ -264,6 +269,11 @@ pub fn plan_render(opts: &RenderOptions) -> Result<RenderPlan> {
     for k in OBSOLETE_ENV {
         nfs4.remove(*k);
     }
+    // Round736: never inherit a stale state directory from an env snapshot;
+    // only the state directory of this run may select the standard-state
+    // loader.  (`NFS4_GOLD_STATE=0` from an env base still forces the baked
+    // fallback for A/B runs.)
+    nfs4.remove("NFS4_GOLD_STATE_DIR");
     for (k, v) in CANONICAL_ENV {
         nfs4.insert((*k).to_string(), (*v).to_string());
     }
@@ -280,6 +290,9 @@ pub fn plan_render(opts: &RenderOptions) -> Result<RenderPlan> {
         format!("{:08x}", opts.v_bits),
     );
     nfs4.insert("NFS4_MSAA".into(), opts.msaa.to_string());
+    if let Some(dir) = &opts.gold_state_dir {
+        nfs4.insert("NFS4_GOLD_STATE_DIR".into(), dir.display().to_string());
+    }
     if let Some(t) = opts.mirror_tick {
         // Round 727/728/729: the same-run mirror snapshot and the own-car /
         // tick640 rival replays are selected by this env.  The R725 gold

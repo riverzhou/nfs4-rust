@@ -4,12 +4,17 @@
 //! (R732, `nfs4-state-dump convert`).  This module deliberately reads the
 //! numeric JSON files directly instead of the transitional R725 overlay.
 //!
-//! The files consumed here are the ones the stock engine can already take
-//! today, after a lossless conversion to its legacy env input surface:
-//! `manifest.json, frame.json, camera.json, racers.json, cloud.json, hud.json`.
-//! `globals.json / view.json / rng.json / weather.json / geometry/*.json /
-//! textures/*` are verified through the manifest but are not yet wired into
-//! `nfs4-engine` (it still uses its embedded R725 geometry/texture tables).
+//! The files consumed here are the ones the stock engine takes after a
+//! lossless conversion to its legacy env input surface: `manifest.json,
+//! frame.json, camera.json, racers.json, cloud.json, hud.json`.
+//!
+//! Round736: `geometry/{owncar,rivals,mirror}.json` and their referenced
+//! `textures/*.fsh` are also consumed directly by `nfs4-engine` — the state
+//! directory is passed as `NFS4_GOLD_STATE_DIR`, and the engine parses the
+//! geometry JSON and uploads the FSH texels itself (`gold_state_runtime.rs`),
+//! replacing the baked R725 geometry tables / RDC PNG shadows.  The engine's
+//! baked data remains the fallback when the env is unset.  `globals.json /
+//! view.json / rng.json / weather.json` are still only manifest-verified.
 
 use std::collections::BTreeSet;
 use std::fs;

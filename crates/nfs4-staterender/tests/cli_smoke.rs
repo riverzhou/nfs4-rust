@@ -340,6 +340,13 @@ fn tick451_tick_only_dry_run_uses_real_state_and_default_output() {
     assert!(t.contains("--config configs/state_bridge_grid.yaml"), "{t}");
     assert!(t.contains("--width 3840 --height 2160 --frames 2"), "{t}");
     assert!(t.contains("NFS4_R725_MIRROR_TICK=451"), "{t}");
+    // Round736: the standard state directory is handed to the engine so it
+    // reads geometry/*.json + textures/*.fsh itself (no baked R725 data).
+    assert!(
+        t.lines()
+            .any(|l| l.contains("NFS4_GOLD_STATE_DIR=") && l.contains("tick451")),
+        "{t}"
+    );
     // Default out = <repo-root>/build/state-render/tick451.png; dry-run writes
     // the lossless engine inputs next to it but never runs the engine.
     assert!(t.contains("output PNG:"), "{t}");

@@ -534,6 +534,27 @@ pub fn rival_vertex_color_retail(
     oh_rot: Option<&[f32; 9]>,
     basis: &[f32; 9],
 ) -> u32 {
+    rival_vertex_color_retail_paint(rival_index, normal, flags, odl, oh, oh_rot, basis, None)
+}
+
+/// Round 728: same integer ramp, but the racer's captured `racer+0x98C`
+/// paint ARGB replaces the static `RIVAL_SHADE_COLOR[rival_index]` entry.
+/// The racer array is reordered by rank once the race starts (R725 tick640
+/// vs tick451): the model list and the paint ARGB move with the racer, so
+/// indexing the static tick451-order table by array position is wrong after
+/// the start.  The captured +0x98C paint is the value `sub_4F0860` used
+/// (R727 verified this bit-exactly for racer0's LDIA: 0xff6f75b0).
+#[allow(clippy::too_many_arguments)]
+pub fn rival_vertex_color_retail_paint(
+    rival_index: usize,
+    normal: [f32; 3],
+    flags: u32,
+    odl: bool,
+    oh: bool,
+    oh_rot: Option<&[f32; 9]>,
+    basis: &[f32; 9],
+    paint: Option<u32>,
+) -> u32 {
     if odl {
         return 0xFFFF_FFFF;
     }
@@ -566,7 +587,10 @@ pub fn rival_vertex_color_retail(
         + f64::from(o[0]) * f64::from(RIVAL_SUN_WORLD[0]))
         + f64::from(o[2]) * f64::from(RIVAL_SUN_WORLD[2])) as f32;
     let alpha: u32 = if ri < 5 && flags & 8 != 0 { 63 } else { 255 };
-    let c = RIVAL_SHADE_COLOR[ri];
+    let c = match paint {
+        Some(p) => [((p >> 16) & 0xFF) as u8, ((p >> 8) & 0xFF) as u8, (p & 0xFF) as u8],
+        None => RIVAL_SHADE_COLOR[ri],
+    };
     let amb = [
         u32::from(c[0]) / 3,
         u32::from(c[1]) / 3,

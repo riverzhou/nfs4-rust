@@ -2460,7 +2460,7 @@ impl Engine {
                             Some((_, basis, _, oh_rot))
                                 if vi < r.shade_flags.len() && vi < r.odl_flags.len() =>
                             {
-                                crate::retail_runtime_layers::rival_vertex_color_retail(
+                                crate::retail_runtime_layers::rival_vertex_color_retail_paint(
                                     ri,
                                     [v.normal.x, v.normal.y, v.normal.z],
                                     r.shade_flags[vi],
@@ -2468,6 +2468,7 @@ impl Engine {
                                     r.oh_flags.get(vi).copied().unwrap_or(false),
                                     oh_rot.as_ref(),
                                     basis,
+                                    r.captured_paint,
                                 )
                             }
                             _ => v.color,

@@ -5,10 +5,12 @@
 //!             -> sub_508610 (livery mask replace + C12 row rewrite)
 //!             -> sub_4EF920 -> sub_4EEC50 -> sub_4EE620 (alpha band dispatch)
 //!             -> sub_4EE550 (ARGB1555 colorize) -> sub_4EE210 (fixed-point HSV->RGB)
-//! The result is uploaded as ARGB1555; the journal RGBA8 is that 5-bit value
-//! expanded with round(q*255/31).  Replaying this pipeline over the original
-//! `car00.tga` reproduces journal runtime texture slots 209..215 **byte for
-//! byte** (all seven rivals; see build/recon/agent_round320 report).
+//! The result is uploaded as ARGB1555; the GPU expands that 5-bit value by
+//! bit replication ((q << 3) | (q >> 2)) (Round 704; the stage-1 journal
+//! shadow RGBA8 PNGs used round(q*255/31)).  Replaying this pipeline over
+//! the original `car00.tga` reproduces journal runtime texture slots 209..215
+//! after that replication expansion (all seven rivals; see
+//! build/recon/agent_round320 report and build/recon/round704).
 //!
 //! `sub_508610` details (also decompiled): when the FCE template C12 row is
 //! (30,190,70,127), every TGA pixel whose BGRA bytes are exactly
@@ -100,10 +102,10 @@ impl FceTintTables {
     }
 }
 
-/// Python `round(q*255/31)` (no exact .5 ties for q in 0..=31).
+/// 5-bit UNORM expansion used by the GPU: `(q << 3) | (q >> 2)`.
 #[inline]
 pub fn expand5(q: u8) -> u8 {
-    ((q as u32 * 255 + 15) / 31) as u8
+    ((q & 0x1F) << 3) | ((q & 0x1F) >> 2)
 }
 
 /// sub_4EDF60 RGB->HSV (clamped S,V to 255). Returned as [H,S,V,0].
@@ -444,10 +446,11 @@ mod tests {
     }
 
     #[test]
-    fn expand5_rounds_like_journal() {
+    fn expand5_uses_gpu_bit_replication() {
         assert_eq!(expand5(0), 0);
         assert_eq!(expand5(1), 8);
-        assert_eq!(expand5(3), 25);
+        assert_eq!(expand5(3), 24);
+        assert_eq!(expand5(7), 57);
         assert_eq!(expand5(15), 123);
         assert_eq!(expand5(23), 189);
         assert_eq!(expand5(31), 255);

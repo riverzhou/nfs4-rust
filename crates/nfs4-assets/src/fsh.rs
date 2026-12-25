@@ -220,13 +220,14 @@ fn decode_entry(
 
 #[inline]
 fn expand5(v: u16) -> u8 {
-    // Round 327: retail GPU readback expands 5-bit values with
-    // round(v*255/31), not (v<<3)|(v>>2).  The two differ only for
-    // v = 3, 7, 24, 28 (24->25, 57->58, 198->197, 231->230), which makes the
-    // indexed FSH textures IGAT/SSMX (and 34 other unused-in-top slots) fail
-    // byte-exact FNV against the journal shadow without this.
+    // Round 704: the GPU expands a 5-bit UNORM channel by bit replication
+    // ((v << 3) | (v >> 2)).  The same-run RDC texture images (FLG1 image
+    // 1036; plate atlas image 7259 mip0) match replication texel-exact.  The
+    // stage-1 "journal GPU shadow" PNGs are round-decoded snapshots
+    // (round(v*255/31), R327); they differ for v = 3, 7, 24, 28 and are not
+    // the value the retail GPU sampled.
     let v = (v as u32) & 0x1F;
-    ((v * 255 + 15) / 31) as u8
+    ((v << 3) | (v >> 2)) as u8
 }
 
 #[inline]
@@ -242,5 +243,17 @@ mod tests {
     #[test]
     fn rejects_non_fsh() {
         assert!(parse(b"not a fsh file").is_err());
+    }
+
+    #[test]
+    fn gpu_unorm5_expansion_is_bit_replication() {
+        for q in 0..32u16 {
+            assert_eq!(expand5(q) as u16, (q << 3) | (q >> 2));
+        }
+        // the four values where the round-decoded journal snapshots differ
+        assert_eq!(expand5(3), 24);
+        assert_eq!(expand5(7), 57);
+        assert_eq!(expand5(24), 198);
+        assert_eq!(expand5(28), 231);
     }
 }

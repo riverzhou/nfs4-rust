@@ -32,3 +32,6 @@ __pycache__/
 
 # IDA crash-recovery copies of the local database (large, derivative)
 /re/ida/bin/*.crash-*/
+
+# R725/R732 gold-state standard filesystem dump (game-derived textures, not for git).
+/gold_state/

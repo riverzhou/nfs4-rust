@@ -1,0 +1,423 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gold-state.schema.json",
+  "title": "NFS4 gold standard state filesystem (R732)",
+  "description": "One schema for every JSON artifact under gold_state/tickNNN/. The per-file schemas in this directory are thin $ref wrappers around the $defs below. Field provenance is documented in docs/STATE_FILESYSTEM.md.",
+  "oneOf": [
+    { "$ref": "#/$defs/manifest" },
+    { "$ref": "#/$defs/globals" },
+    { "$ref": "#/$defs/frame" },
+    { "$ref": "#/$defs/camera" },
+    { "$ref": "#/$defs/racers" },
+    { "$ref": "#/$defs/cloud" },
+    { "$ref": "#/$defs/hud" },
+    { "$ref": "#/$defs/weather" },
+    { "$ref": "#/$defs/rng" },
+    { "$ref": "#/$defs/view" },
+    { "$ref": "#/$defs/geometry" },
+    { "$ref": "#/$defs/textures" }
+  ],
+  "$defs": {
+    "u32": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "vec3": {
+      "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3
+    },
+    "vec9": {
+      "type": "array", "items": { "type": "number" }, "minItems": 9, "maxItems": 9
+    },
+    "u32_3": {
+      "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 3, "maxItems": 3
+    },
+    "u32_2": {
+      "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 2, "maxItems": 2
+    },
+    "source": {
+      "type": "object",
+      "required": ["file", "path", "bytes", "sha256", "note"],
+      "properties": {
+        "file": { "type": "string" },
+        "path": { "type": "string" },
+        "address": { "type": "string" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "note": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "manifest": {
+      "type": "object",
+      "required": ["schema", "format", "version", "tick", "frame", "tick_source", "start_tick", "started", "files", "input_sources", "generator", "notes"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.manifest@1" },
+        "format": { "const": "nfs4-gold-state" },
+        "version": { "const": 1 },
+        "tick": { "type": "integer", "minimum": 0 },
+        "frame": { "enum": ["countdown", "race"] },
+        "tick_source": { "type": "string" },
+        "start_tick": { "type": "integer", "minimum": 0 },
+        "started": { "type": "boolean" },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "bytes", "sha256", "schema"],
+            "properties": {
+              "path": { "type": "string" },
+              "bytes": { "type": "integer", "minimum": 0 },
+              "sha256": { "$ref": "#/$defs/sha256" },
+              "schema": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "input_sources": { "type": "array", "items": { "$ref": "#/$defs/source" } },
+        "generator": { "type": "string" },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "globals": {
+      "type": "object",
+      "required": ["schema", "tick", "started", "started_raw", "limit_tick", "limit_tick_68", "start_tick", "screen_rect", "ticks_per_second", "raw_u32", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.globals@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "started": { "type": "boolean" },
+        "started_raw": { "$ref": "#/$defs/u32" },
+        "limit_tick": { "type": "integer" },
+        "limit_tick_68": { "type": "integer" },
+        "start_tick": { "type": "integer", "minimum": 0 },
+        "screen_rect": { "type": "array", "items": { "type": "integer" }, "minItems": 4, "maxItems": 4 },
+        "ticks_per_second": { "const": 64 },
+        "raw_u32": { "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 64, "maxItems": 64 },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    },
+    "frame": {
+      "type": "object",
+      "required": ["schema", "tick", "start_tick", "limit_tick", "limit_tick_68", "started", "countdown_s", "race_time_s", "ticks_per_second", "screen_rect", "viewport", "frame_index", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.frame@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "start_tick": { "type": "integer", "minimum": 0 },
+        "limit_tick": { "type": "integer" },
+        "limit_tick_68": { "type": "integer" },
+        "started": { "type": "boolean" },
+        "countdown_s": { "type": "number", "minimum": 0 },
+        "race_time_s": { "type": ["number", "null"] },
+        "ticks_per_second": { "const": 64 },
+        "screen_rect": { "type": "array", "items": { "type": "integer" }, "minItems": 4, "maxItems": 4 },
+        "viewport": {
+          "type": "object", "required": ["width", "height"],
+          "properties": { "width": { "type": "integer" }, "height": { "type": "integer" } },
+          "additionalProperties": false
+        },
+        "frame_index": { "type": ["integer", "null"] },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    },
+    "camera": {
+      "type": "object",
+      "required": ["schema", "tick", "kind", "kind_name", "pos", "right", "up", "forward", "lens", "camera_ptr", "camera_ptr_confidence", "raw_bytes", "raw_sha256", "raw_u32", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.camera@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "kind": { "type": "integer", "minimum": 0 },
+        "kind_name": { "type": ["string", "null"] },
+        "pos": { "$ref": "#/$defs/vec3" },
+        "right": { "$ref": "#/$defs/vec3" },
+        "up": { "$ref": "#/$defs/vec3" },
+        "forward": { "$ref": "#/$defs/vec3" },
+        "lens": { "type": "number" },
+        "camera_ptr": { "type": ["string", "null"] },
+        "camera_ptr_confidence": { "type": ["string", "null"] },
+        "raw_bytes": { "type": "integer", "minimum": 0 },
+        "raw_sha256": { "$ref": "#/$defs/sha256" },
+        "raw_u32": { "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 100, "maxItems": 100 },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    },
+    "racer": {
+      "type": "object",
+      "required": ["index", "ptr", "name_ptr", "name", "name_source", "grid_slot", "rank", "model", "paint_u32", "paint_hsv", "speed", "gear_byte", "pos", "raw_bytes", "raw_sha256", "raw_u32"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "ptr": { "type": "string" },
+        "name_ptr": { "type": "string" },
+        "name": { "type": "string" },
+        "name_source": { "type": "string" },
+        "grid_slot": { "type": "integer" },
+        "rank": { "type": "integer" },
+        "model": { "type": "string" },
+        "paint_u32": { "$ref": "#/$defs/u32" },
+        "paint_hsv": { "$ref": "#/$defs/u32_3" },
+        "speed": { "type": "number" },
+        "gear_byte": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "pos": { "$ref": "#/$defs/vec3" },
+        "raw_bytes": { "type": "integer", "minimum": 0 },
+        "raw_sha256": { "$ref": "#/$defs/sha256" },
+        "raw_u32": { "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 693, "maxItems": 693 }
+      },
+      "additionalProperties": false
+    },
+    "racers": {
+      "type": "object",
+      "required": ["schema", "tick", "count", "racers", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.racers@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "count": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "racers": { "type": "array", "items": { "$ref": "#/$defs/racer" } },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    },
+    "cloud_cell": {
+      "type": "object",
+      "required": ["index", "col", "row", "x", "y", "z", "u", "v", "color", "pos_bits", "uv_bits"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "maximum": 168 },
+        "col": { "type": "integer", "minimum": 0, "maximum": 12 },
+        "row": { "type": "integer", "minimum": 0, "maximum": 12 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "u": { "type": "number" },
+        "v": { "type": "number" },
+        "color": { "$ref": "#/$defs/u32" },
+        "pos_bits": { "$ref": "#/$defs/u32_3" },
+        "uv_bits": { "$ref": "#/$defs/u32_2" }
+      },
+      "additionalProperties": false
+    },
+    "cloud": {
+      "type": "object",
+      "required": ["schema", "tick", "grid", "scroll", "params_raw_u32", "cells", "grid_bytes", "grid_sha256", "grid_pos_sha256", "grid_uvcolor_sha256", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.cloud@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "grid": {
+          "type": "object",
+          "required": ["n", "points", "index_order", "position_units", "uv_layout"],
+          "properties": {
+            "n": { "const": 13 },
+            "points": { "const": 169 },
+            "index_order": { "type": "string" },
+            "position_units": { "type": "string" },
+            "uv_layout": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "scroll": {
+          "type": "object",
+          "required": ["u", "u_bits", "v", "v_bits", "step_v", "step_v_bits", "v_offset"],
+          "properties": {
+            "u": { "type": "number" },
+            "u_bits": { "$ref": "#/$defs/u32" },
+            "v": { "type": "number" },
+            "v_bits": { "$ref": "#/$defs/u32" },
+            "step_v": { "type": "number" },
+            "step_v_bits": { "$ref": "#/$defs/u32" },
+            "v_offset": { "type": "number" }
+          },
+          "additionalProperties": false
+        },
+        "params_raw_u32": { "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 24, "maxItems": 24 },
+        "cells": { "type": "array", "items": { "$ref": "#/$defs/cloud_cell" }, "minItems": 169, "maxItems": 169 },
+        "grid_bytes": { "const": 4056 },
+        "grid_sha256": { "$ref": "#/$defs/sha256" },
+        "grid_pos_sha256": { "$ref": "#/$defs/sha256" },
+        "grid_uvcolor_sha256": { "$ref": "#/$defs/sha256" },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    },
+    "hud_opponent": {
+      "type": "object",
+      "required": ["grid_slot", "rank", "name", "paint_hsv"],
+      "properties": {
+        "grid_slot": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "rank": { "type": "integer" },
+        "name": { "type": "string" },
+        "paint_hsv": { "$ref": "#/$defs/u32_3" }
+      },
+      "additionalProperties": false
+    },
+    "hud": {
+      "type": "object",
+      "required": ["schema", "tick", "canvas_width", "map_mode", "best_lap_ticks", "best_lap_s", "driver_name", "position", "racer_count", "gear_byte", "gear_label", "opponents", "row_order", "raw_hud_7C3D80_u32", "raw_hud_7C4B00_u32", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.hud@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "canvas_width": { "type": "integer", "minimum": 0 },
+        "map_mode": { "type": "integer" },
+        "best_lap_ticks": { "type": "integer", "minimum": 0 },
+        "best_lap_s": { "type": "number" },
+        "driver_name": { "type": "string" },
+        "position": { "type": ["integer", "null"] },
+        "racer_count": { "type": "integer", "minimum": 0 },
+        "gear_byte": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "gear_label": { "type": ["string", "null"] },
+        "opponents": { "type": "array", "items": { "$ref": "#/$defs/hud_opponent" } },
+        "row_order": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 7 } },
+        "raw_hud_7C3D80_u32": { "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 24, "maxItems": 24 },
+        "raw_hud_7C4B00_u32": { "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 16, "maxItems": 16 },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    },
+    "weather": {
+      "type": "object",
+      "required": ["schema", "tick", "selector", "word_04", "raw_u32", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.weather@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "selector": { "$ref": "#/$defs/u32" },
+        "word_04": { "$ref": "#/$defs/u32" },
+        "raw_u32": { "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 12, "maxItems": 12 },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    },
+    "rng": {
+      "type": "object",
+      "required": ["schema", "tick", "algorithm", "state_u32", "raw_u32", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.rng@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "algorithm": { "type": "string" },
+        "state_u32": { "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 6, "maxItems": 6 },
+        "raw_u32": { "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 6, "maxItems": 6 },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    },
+    "view": {
+      "type": "object",
+      "required": ["schema", "tick", "flag", "slot", "pos", "right", "up", "forward", "matrix_3x3", "raw_u32", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.view@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "flag": { "$ref": "#/$defs/u32" },
+        "slot": { "$ref": "#/$defs/u32" },
+        "pos": { "$ref": "#/$defs/vec3" },
+        "right": { "$ref": "#/$defs/vec3" },
+        "up": { "$ref": "#/$defs/vec3" },
+        "forward": { "$ref": "#/$defs/vec3" },
+        "matrix_3x3": { "$ref": "#/$defs/vec9" },
+        "raw_u32": { "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 72, "maxItems": 72 },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    },
+    "geometry": {
+      "type": "object",
+      "required": ["schema", "tick", "cluster", "vertex_format", "vertex_count", "draw_count", "draw_fields", "draws", "vertices", "rdc", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.geometry@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "cluster": { "enum": ["owncar", "rivals", "mirror"] },
+        "vertex_format": { "type": "string" },
+        "vertex_count": { "type": "integer", "minimum": 0 },
+        "draw_count": { "type": "integer", "minimum": 0 },
+        "draw_fields": { "type": "array", "items": { "type": "string" } },
+        "draws": {
+          "type": "array",
+          "items": {
+            "type": "array", "items": { "type": "integer" }, "minItems": 4, "maxItems": 7
+          }
+        },
+        "vertices": {
+          "type": "array",
+          "items": {
+            "type": "array", "items": { "$ref": "#/$defs/u32" }, "minItems": 8, "maxItems": 8
+          }
+        },
+        "indices": { "type": "array", "items": { "$ref": "#/$defs/u32" } },
+        "index_count": { "type": "integer", "minimum": 0 },
+        "texture_ids": { "type": "array", "items": { "$ref": "#/$defs/u32" } },
+        "texture_png": { "type": "array", "items": { "type": "string" } },
+        "texture_files": { "type": "array", "items": { "type": "string" } },
+        "texture_indices": { "type": "array", "items": { "$ref": "#/$defs/u32" } },
+        "texture_refs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["index"],
+            "properties": {
+              "index": { "type": "integer", "minimum": 1 },
+              "resource_id": { "$ref": "#/$defs/u32" },
+              "fsh": { "type": "string" },
+              "slot_png": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "events": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "draw_events": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "vb_record_base": { "type": "integer", "minimum": 0 },
+        "rdc": {
+          "type": "object",
+          "required": ["rdc", "rdc_sha256", "present_event", "vb_resource", "vb_record_bytes", "vb_full_sha256", "gold_png", "gold_png_sha256"],
+          "properties": {
+            "rdc": { "type": "string" },
+            "rdc_sha256": { "$ref": "#/$defs/sha256" },
+            "present_event": { "type": "integer" },
+            "vb_resource": { "type": "string" },
+            "vb_record_bytes": { "type": "integer" },
+            "vb_full_sha256": { "$ref": "#/$defs/sha256" },
+            "gold_png": { "type": "string" },
+            "gold_png_sha256": { "$ref": "#/$defs/sha256" }
+          },
+          "additionalProperties": false
+        },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    },
+    "texture_entry": {
+      "type": "object",
+      "required": ["file", "resource_id", "source_png", "source_png_sha256", "width", "height", "format", "used_by", "status"],
+      "properties": {
+        "file": { "type": "string", "pattern": "^tex[0-9]+\\.fsh$" },
+        "resource_id": { "$ref": "#/$defs/u32" },
+        "source_png": { "type": "string" },
+        "source_png_sha256": { "$ref": "#/$defs/sha256" },
+        "width": { "type": "integer", "minimum": 1, "maximum": 4096 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 4096 },
+        "format": { "const": "0x7D BGRA8888" },
+        "used_by": { "type": "array", "items": { "enum": ["owncar", "rivals", "mirror"] } },
+        "status": { "enum": ["present", "pending-writer"] },
+        "sha256": { "type": ["string", "null"] },
+        "bytes": { "type": ["integer", "null"] },
+        "fsh_name": { "type": "string" },
+        "fsh_width": { "type": "integer" },
+        "fsh_height": { "type": "integer" },
+        "fsh_format": { "type": "integer" }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "status": { "const": "present" } } },
+      "then": { "required": ["sha256", "bytes", "fsh_name", "fsh_width", "fsh_height", "fsh_format"] }
+    },
+    "textures": {
+      "type": "object",
+      "required": ["schema", "tick", "directory", "fsh_format", "naming", "texture_count", "pending_count", "textures", "sources"],
+      "properties": {
+        "schema": { "const": "nfs4-gold-state.textures@1" },
+        "tick": { "type": "integer", "minimum": 0 },
+        "directory": { "type": "string" },
+        "fsh_format": { "type": "string" },
+        "naming": { "type": "string" },
+        "texture_count": { "type": "integer", "minimum": 0 },
+        "pending_count": { "type": "integer", "minimum": 0 },
+        "textures": { "type": "array", "items": { "$ref": "#/$defs/texture_entry" } },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

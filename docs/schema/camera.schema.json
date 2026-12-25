@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "camera.schema.json",
+  "title": "NFS4 gold state: camera.json",
+  "$ref": "gold-state.schema.json#/$defs/camera"
+}

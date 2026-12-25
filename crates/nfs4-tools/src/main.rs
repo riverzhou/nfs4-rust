@@ -13,6 +13,8 @@ use clap::{Parser, Subcommand};
 use nfs4_assets::{fsh, is_qfs, track};
 use nfs4_vfs::{decompress_qfs, GameData, VivArchive};
 
+mod state_import;
+
 #[derive(Parser)]
 #[command(name = "nfs4-tools", about = "NFS4 asset inspection tools")]
 struct Cli {
@@ -79,6 +81,25 @@ enum Cmd {
     CdbInfo { file: PathBuf },
     /// Inspect `SAVEDATA/config.dat` (original player settings).
     ConfigDat { file: PathBuf },
+    /// Import one R725 frozen-tick WinDbg state (+ RDC geometry bundle) into
+    /// the standard `gold_state/tickNNN/` filesystem (docs/STATE_FILESYSTEM.md).
+    StateImport {
+        /// Directory with the raw `<prefix>_*.bin` `.writemem` dumps.
+        #[arg(long)]
+        state_dir: PathBuf,
+        /// Tick number (also selects the `bpt<tick>` dump prefix).
+        #[arg(long)]
+        tick: u32,
+        /// `r725_grid_tick<tick>.bin` (4056 B: pos + uvcolor arrays).
+        #[arg(long)]
+        grid: PathBuf,
+        /// Tick-specific RDC-baked geometry/aux bundle JSON.
+        #[arg(long)]
+        bundle: PathBuf,
+        /// Output directory (e.g. gold_state/tick451).
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Inspect a `.MNU` menu definition.
     MnuInfo { file: PathBuf },
     /// Sample the engine curves of an LTB/CTB block.
@@ -131,6 +152,13 @@ fn main() -> Result<()> {
         Cmd::BnkStats { dir } => bnk_stats(&dir),
         Cmd::CdbInfo { file } => cdb_info(&file),
         Cmd::ConfigDat { file } => config_dat(&file),
+        Cmd::StateImport {
+            state_dir,
+            tick,
+            grid,
+            bundle,
+            out,
+        } => state_import::run(&state_dir, tick, &grid, &bundle, &out),
         Cmd::MnuInfo { file } => mnu_info(&file),
         Cmd::CurveDump { file, block } => curve_dump(&file, block),
         Cmd::FfnText { font, text, out } => ffn_text(&font, &text, &out),

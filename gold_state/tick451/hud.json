@@ -1,0 +1,182 @@
+{
+  "best_lap_s": 93.84375,
+  "best_lap_ticks": 6006,
+  "canvas_width": 2880,
+  "driver_name": "River",
+  "gear_byte": 1,
+  "gear_label": "N",
+  "map_mode": 1,
+  "opponents": [
+    {
+      "grid_slot": 0,
+      "name": "River",
+      "paint_hsv": [
+        139,
+        14,
+        210
+      ],
+      "rank": 8
+    },
+    {
+      "grid_slot": 1,
+      "name": "Bully",
+      "paint_hsv": [
+        171,
+        51,
+        5
+      ],
+      "rank": 7
+    },
+    {
+      "grid_slot": 2,
+      "name": "Bogey",
+      "paint_hsv": [
+        1,
+        254,
+        152
+      ],
+      "rank": 6
+    },
+    {
+      "grid_slot": 3,
+      "name": "Gotcha",
+      "paint_hsv": [
+        152,
+        22,
+        104
+      ],
+      "rank": 5
+    },
+    {
+      "grid_slot": 4,
+      "name": "Wild 1",
+      "paint_hsv": [
+        35,
+        255,
+        215
+      ],
+      "rank": 4
+    },
+    {
+      "grid_slot": 5,
+      "name": "Sleepy",
+      "paint_hsv": [
+        168,
+        179,
+        100
+      ],
+      "rank": 3
+    },
+    {
+      "grid_slot": 6,
+      "name": "Ace",
+      "paint_hsv": [
+        128,
+        13,
+        207
+      ],
+      "rank": 2
+    },
+    {
+      "grid_slot": 7,
+      "name": "Scream",
+      "paint_hsv": [
+        35,
+        255,
+        160
+      ],
+      "rank": 1
+    }
+  ],
+  "position": 8,
+  "racer_count": 8,
+  "raw_hud_7C3D80_u32": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1065353216,
+    1,
+    2,
+    2,
+    4,
+    0,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1
+  ],
+  "raw_hud_7C4B00_u32": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    6006,
+    0,
+    1702259026,
+    3211378,
+    0,
+    16
+  ],
+  "row_order": [
+    7,
+    6,
+    5,
+    4,
+    3,
+    2,
+    1,
+    0
+  ],
+  "schema": "nfs4-gold-state.hud@1",
+  "sources": [
+    {
+      "address": "0x7C3D80",
+      "bytes": 96,
+      "file": "bpt451_hud_7C3D80.bin",
+      "note": "HUD state block A (opaque raw words)",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_hud_7C3D80.bin",
+      "sha256": "49a649673ffb55343f1b649049778ecb93de5c287df7aa1c1f4cc9b33f55b9fe"
+    },
+    {
+      "address": "0x7C4B00",
+      "bytes": 64,
+      "file": "bpt451_hud_7C4B00.bin",
+      "note": "best_lap_ticks@+0x28, driver name string@+0x30",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_hud_7C4B00.bin",
+      "sha256": "be34cba7bedb02c0fe139fbad92962c2da102493728be90829aaaa4a312d9aa6"
+    },
+    {
+      "address": "0x661A64",
+      "bytes": 4,
+      "file": "bpt451_racer_count_661A64.bin",
+      "note": "racer_count",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_racer_count_661A64.bin",
+      "sha256": "dc765660b06ee03dd16fd7ca5b957e8c805161ac2c4af28c5a100ab2ab432ca1"
+    },
+    {
+      "bytes": 1664959,
+      "file": "tick451_aux_bundle.json",
+      "note": "RDC-baked geometry + per-run roster/HUD constants (see prep script)",
+      "path": "build/recon/round732/tick451_aux_bundle.json",
+      "sha256": "4c139046799a57058ae3b43a26d6a2716ad12be2faf3e60b97ea41509ffe4180"
+    }
+  ],
+  "tick": 451
+}

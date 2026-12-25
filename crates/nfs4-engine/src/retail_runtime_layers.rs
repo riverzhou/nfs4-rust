@@ -534,7 +534,17 @@ pub fn rival_vertex_color_retail(
     oh_rot: Option<&[f32; 9]>,
     basis: &[f32; 9],
 ) -> u32 {
-    rival_vertex_color_retail_paint(rival_index, normal, flags, odl, oh, oh_rot, basis, None)
+    rival_vertex_color_retail_paint(
+        rival_index,
+        normal,
+        flags,
+        odl,
+        oh,
+        oh_rot,
+        basis,
+        None,
+        rival_index % RIVAL_COUNT < 5,
+    )
 }
 
 /// Round 728: same integer ramp, but the racer's captured `racer+0x98C`
@@ -554,6 +564,7 @@ pub fn rival_vertex_color_retail_paint(
     oh_rot: Option<&[f32; 9]>,
     basis: &[f32; 9],
     paint: Option<u32>,
+    near: bool,
 ) -> u32 {
     if odl {
         return 0xFFFF_FFFF;
@@ -586,7 +597,12 @@ pub fn rival_vertex_color_retail_paint(
     let dot = ((f64::from(o[1]) * f64::from(RIVAL_SUN_WORLD[1])
         + f64::from(o[0]) * f64::from(RIVAL_SUN_WORLD[0]))
         + f64::from(o[2]) * f64::from(RIVAL_SUN_WORLD[2])) as f32;
-    let alpha: u32 = if ri < 5 && flags & 8 != 0 { 63 } else { 255 };
+    // Round 728: the alpha-63 set in the R725 tick640 RDC ring is only the
+    // near rivals (depth <= 80 m, same `RIVAL_PART_NEAR_DEPTH` gate as the
+    // extra FCE parts): racers 1..4 at depth 34.3/50.7/62.7/74.9 m get 63,
+    // racer 5 at 86.7 m and beyond are 255.  tick451 agrees (racers 1..5 at
+    // 19.0..74.2 m).  The old index<5 rule was a tick451-order coincidence.
+    let alpha: u32 = if near && flags & 8 != 0 { 63 } else { 255 };
     let c = match paint {
         Some(p) => [((p >> 16) & 0xFF) as u8, ((p >> 8) & 0xFF) as u8, (p & 0xFF) as u8],
         None => RIVAL_SHADE_COLOR[ri],

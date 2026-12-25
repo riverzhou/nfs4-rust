@@ -45,6 +45,7 @@ pub enum FieldType {
     U8,
     I8,
     U16,
+    I16,
     U32,
     I32,
     F32,
@@ -74,6 +75,7 @@ impl FieldType {
         match self {
             FieldType::U8 | FieldType::I8 => 1,
             FieldType::U16 => 2,
+            FieldType::I16 => 2,
             FieldType::U8x4 => 4,
             FieldType::U8x32 => 32,
             FieldType::F32x3 => 12,

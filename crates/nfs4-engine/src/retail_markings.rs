@@ -480,29 +480,71 @@ pub struct ShadowCarQuad {
     pub half_width: f32,
     pub height: f32,
     pub half_length: f32,
+    /// Round 671: racer `+0xA4` 3x3 basis (row-major) read by `sub_4E9A50`.
+    /// The tick451 capture is bit-identical to the `right`/`up`/`forward` rows
+    /// above, but the retail routine takes its own pointer.
+    pub ground_matrix: [f32; 9],
+    /// Round 671: racer `+0xC8` origin P read by `sub_4E9A50`.
+    pub ground_origin: [f32; 3],
 }
 
 /// Round 663: local y of the slot-11 car shadow relative to the racer origin.
+/// Round 671: this is a **world** +Y add after `sub_5099C0` (not a local y).
 pub const SHADOW_CAR_Y_LIFT: f32 = 0.075;
+
+/// `sub_54BB90` / `sub_4E9A50` x87 multiply: the original computes the three
+/// products of one output component in x87 80-bit registers in the order
+/// `((m[i][0]*v.x + m[i][1]*v.y) + m[i][2]*v.z)` and stores the result once
+/// as f32.  Products of f32 inputs are exact in f64 and this association
+/// reproduces the x87 f32 store for the tick451 shadow vertices.
+fn shadow_mat_vec(m: &[f32; 9], v: [f32; 3]) -> [f32; 3] {
+    let mut out = [0.0f32; 3];
+    for i in 0..3 {
+        out[i] = ((f64::from(m[i * 3]) * f64::from(v[0])
+            + f64::from(m[i * 3 + 1]) * f64::from(v[1]))
+            + f64::from(m[i * 3 + 2]) * f64::from(v[2])) as f32;
+    }
+    out
+}
+
+/// The same x87 pattern as [`shadow_mat_vec`], used for the column products
+/// of `sub_54BB90` (`M^T * local`) and the second `sub_4E9A50` multiply.
+fn shadow_mat_t_vec(m: &[f32; 9], v: [f32; 3]) -> [f32; 3] {
+    let mut out = [0.0f32; 3];
+    for j in 0..3 {
+        out[j] = ((f64::from(v[0]) * f64::from(m[j])
+            + f64::from(v[1]) * f64::from(m[3 + j]))
+            + f64::from(v[2]) * f64::from(m[6 + j])) as f32;
+    }
+    out
+}
 
 /// Build the five slot-11 single-quad car shadows (opponents 3..=7, i.e. all
 /// but the two nearest whose half-road strips are [`build_shadow_strips`]).
 ///
-/// Round 663 v4 evidence: these are not road-row quads at all.  Back-projecting
-/// the tick451 v4 shadow vertices through the exact camera puts them in the
-/// racer's own local frame as the rectangle
-///   `x = +-FCE+0x4c`, `z = +-FCE+0x54`, `y = -(FCE+0x50) + 0.075`
-/// around the racer origin, with the racer basis rows as axes.  The three FCE
-/// header floats are the per-model shadow box: LDIA 1.0/0.6291/2.235,
-/// P911 0.95/0.65/2.2859, FM50 1.0009/0.635/2.2741.
-/// Vertex order and UVs match the v4 draw: (-w,+L) (0,0), (+w,+L) (1,0),
-/// (+w,-L) (1,1), (-w,-L) (0,1), indices 0,1,2,0,2,3; colour 0x6fffffff.
+/// Round 671 (replaces the Round 663 rectangle): these are the four corners of
+/// `sub_5099C0`'s FCE shadow box.  The local corners are
+///   `(-w,-h,+L), (+w,-h,+L), (+w,-h,-L), (-w,-h,-L)` (UV `(0,0),(1,0),(1,1),(0,1)`).
+/// `sub_54BB90` rotates them by the racer basis and adds `racer+8`; then
+/// `sub_4E9A50` rewrites **y only** as
+///   `d = corner - P; out = M1^T * Z_up * (M1 * d); y = out.y + P.y`
+/// (`Z_up` zeroes the middle component of `M1*d`, exactly `var_24 = 0` in the
+/// original), and `sub_509BE0` adds `+0.075` to **world** Y.  All intermediates
+/// are f32 stores, as in the original x87 sequence.
+///
+/// The three FCE header floats are the per-model shadow box: LDIA
+/// 1.0/0.6291/2.235, P911 0.95/0.65/2.2859, FM50 1.0009/0.635/2.2741.
+/// Vertex order and UVs match the v4 draw; colour 0x6fffffff.
 pub fn build_shadow_car_quads(cars: &[ShadowCarQuad]) -> MarkingLayer {
     let mut layer = MarkingLayer::default();
     for car in cars {
-        let y = -car.height + SHADOW_CAR_Y_LIFT;
         let w = car.half_width;
         let l = car.half_length;
+        let basis = [
+            car.right[0], car.right[1], car.right[2],
+            car.up[0], car.up[1], car.up[2],
+            car.forward[0], car.forward[1], car.forward[2],
+        ];
         let corners = [
             (-w, l, [0.0f32, 0.0f32]),
             (w, l, [1.0, 0.0]),
@@ -511,12 +553,26 @@ pub fn build_shadow_car_quads(cars: &[ShadowCarQuad]) -> MarkingLayer {
         ];
         let base = layer.vertices.len() as u32;
         for (x, z, uv) in corners {
-            let mut p = [0.0f32; 3];
+            // sub_54BB90: local -> world (f32 local corners, f32 adds).
+            let local = [x, -car.height, z];
+            let rot = shadow_mat_t_vec(&basis, local);
+            let mut world = [0.0f32; 3];
             for k in 0..3 {
-                p[k] = car.centre[k] + x * car.right[k] + y * car.up[k] + z * car.forward[k];
+                world[k] = rot[k] + car.centre[k];
             }
+            // sub_4E9A50: d = corner - P, tmp = M1*d (middle component zeroed,
+            // `mov [ebp+var_24], edx`), out = M1^T*tmp; only y is taken.
+            let mut d = [0.0f32; 3];
+            for k in 0..3 {
+                d[k] = world[k] - car.ground_origin[k];
+            }
+            let tmp = shadow_mat_vec(&car.ground_matrix, d);
+            let tmp = [tmp[0], 0.0, tmp[2]];
+            let out = shadow_mat_t_vec(&car.ground_matrix, tmp);
+            // sub_509BE0: world Y + flt_5BEE58 (0x3d99999a).
+            world[1] = (out[1] + car.ground_origin[1]) + SHADOW_CAR_Y_LIFT;
             layer.vertices.push(MarkingVertex {
-                position: p,
+                position: world,
                 uv,
                 color: SHADOW_COLOR,
             });
@@ -1513,6 +1569,8 @@ mod tests {
             half_width: 1.0,
             height: 0.62,
             half_length: 2.24,
+            ground_matrix: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+            ground_origin: [10.0, 2.0 - 0.62, -3.0],
         }];
         let s = build_shadow_car_quads(&cars);
         assert_eq!(s.vertices.len(), 4);
@@ -1604,5 +1662,46 @@ mod tests {
         assert_eq!(apply_frd_shading(&mut layer, &shading), 1);
         assert_eq!(layer.vertices[0].color, 0xff8d95d9);
         assert_eq!(layer.vertices[1].color, 0xffffffff);
+    }
+
+    /// Round 671: the full sub_5099C0 -> sub_54BB90 -> sub_4E9A50 -> world
+    /// +0.075 chain on tick451 racer[3] (LDIA, draw 451, image 4120).  The
+    /// inputs are raw_ad4 +0xA4 (M1) / +0xC8 (P) and the pinned output bits
+    /// are the ones that make all four v4 z and rhw values exact once the
+    /// shadow view's staged f32 multiply+translation is used.
+    #[test]
+    fn tick451_ldia_shadow_box_uses_sub_4e9a50_ground_rewrite() {
+        let f = |u: u32| f32::from_bits(u);
+        let car = ShadowCarQuad {
+            centre: [f(0xc249f54a), f(0x4060734e), f(0x4212bf9b)],
+            right: [f(0xbf166e44), f(0xb8d36600), f(0xbf4f1d1f)],
+            up: [f(0x3d994000), f(0x3f7ee400), f(0xbd5f2000)],
+            forward: [f(0x3f4e3c00), f(0xbdbd9000), f(0xbf15ca00)],
+            half_width: f(0x3f7fffff),
+            height: f(0x3f210c51),
+            half_length: f(0x400f0a3d),
+            ground_matrix: [
+                f(0xbf166e44), f(0xb8d36600), f(0xbf4f1d1f),
+                f(0x3d994000), f(0x3f7ee400), f(0xbd5f2000),
+                f(0x3f4e3c00), f(0xbdbd9000), f(0xbf15ca00),
+            ],
+            ground_origin: [f(0xc247a894), f(0x402aa9cb), f(0x42069cd9)],
+        };
+        let s = build_shadow_car_quads(&[car]);
+        let expect = [
+            [0xc2409809u32, 0x402ff70f, 0x4210e40a],
+            [0xc2454b7b, 0x402ff3c1, 0x420a6b21],
+            [0xc253b2f4, 0x404a6dfa, 0x4214e15b],
+            [0xc24eff81, 0x404a7147, 0x421b5a44],
+        ];
+        for (i, (v, e)) in s.vertices.iter().zip(expect).enumerate() {
+            assert_eq!(
+                [v.position[0].to_bits(), v.position[1].to_bits(), v.position[2].to_bits()],
+                e,
+                "corner {i}: {:?}",
+                v.position
+            );
+        }
+        assert_eq!(s.indices, vec![0, 1, 2, 0, 2, 3]);
     }
 }

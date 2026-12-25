@@ -677,6 +677,9 @@ fn main() -> Result<()> {
             Some(v) => {
                 let mut poses = Vec::new();
                 let mut bases = Vec::new();
+                // Round 671: racer+0xA4 (9 f32 row-major) and +0xC8 (3 f32)
+                // for sub_4E9A50 (slot-11 FCE shadow-box world-y rewrite).
+                let mut shadow_grounds = Vec::new();
                 // Round 658: racer+0x988, the :OH Y-rotation in turns
                 // (sub_50DD60 -> sub_546CB0 -> sub_4F1120 a4).
                 let mut oh_turns = Vec::new();
@@ -690,6 +693,8 @@ fn main() -> Result<()> {
                             }
                         }
                         let mut basis = [[0.0f32; 3]; 3];
+                        let mut ground = [0.0f32; 9];
+                        let mut ground_origin = [0.0f32; 3];
                         if let Some(raw) = r["raw_ad4"].as_str() {
                             let hx = raw.as_bytes();
                             let mut bytes = Vec::with_capacity(hx.len() / 2);
@@ -702,15 +707,30 @@ fn main() -> Result<()> {
                                     for c in 0..3 { basis[j][c] = f32::from_le_bytes(bytes[off+c*4..off+c*4+4].try_into().unwrap()); }
                                 }
                             }
+                            if 0xa4 + 36 <= bytes.len() {
+                                for k in 0..9 {
+                                    ground[k] = f32::from_le_bytes(
+                                        bytes[0xa4 + k * 4..0xa4 + k * 4 + 4].try_into().unwrap(),
+                                    );
+                                }
+                            }
+                            if 0xc8 + 12 <= bytes.len() {
+                                for k in 0..3 {
+                                    ground_origin[k] = f32::from_le_bytes(
+                                        bytes[0xc8 + k * 4..0xc8 + k * 4 + 4].try_into().unwrap(),
+                                    );
+                                }
+                            }
                             if 0x988 + 4 <= bytes.len() {
                                 oh_turns.push(f32::from_le_bytes(bytes[0x988..0x98c].try_into().unwrap()));
                             }
                         }
                         bases.push(basis);
+                        shadow_grounds.push((ground, ground_origin));
                     }
                 }
-                if poses.len() == 8 && bases.len() == 8 {
-                    engine.apply_captured_state_overlay(&poses, &bases);
+                if poses.len() == 8 && bases.len() == 8 && shadow_grounds.len() == 8 {
+                    engine.apply_captured_state_overlay(&poses, &bases, &shadow_grounds);
                     if oh_turns.len() == 8 {
                         engine.set_captured_rival_oh_turns(&oh_turns);
                     }

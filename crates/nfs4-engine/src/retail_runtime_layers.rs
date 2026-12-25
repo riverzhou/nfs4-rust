@@ -893,6 +893,7 @@ pub fn build_rival_mesh(
                 unlit: false,
                 retail_object_local: None,
                 retail_object_origin: None,
+                retail_shadow_view: false,
             });
             part_origins.push(fce_part_pos);
             fce_positions.push(car.fce.vertices[vi as usize]);

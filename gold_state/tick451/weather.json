@@ -1,0 +1,30 @@
+{
+  "raw_u32": [
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "schema": "nfs4-gold-state.weather@1",
+  "selector": 0,
+  "sources": [
+    {
+      "address": "0x8B1BA8",
+      "bytes": 48,
+      "file": "bpt451_weather_8B1BA8.bin",
+      "note": "weather selector @+0x00; +0x04 word kept raw",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_weather_8B1BA8.bin",
+      "sha256": "7c3c8e0335ed9e344bb7f6755c0b27468410e96652112dda19226deab72d7c94"
+    }
+  ],
+  "tick": 451,
+  "word_04": 100
+}

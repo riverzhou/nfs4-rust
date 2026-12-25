@@ -1,0 +1,31 @@
+{
+  "algorithm": "sub_5474D8 additive 160-bit generator; state at 0x5C3A68..0x5C3A7C",
+  "raw_u32": [
+    77608450,
+    2345309211,
+    2477567842,
+    3341502724,
+    1081769331,
+    2200494243
+  ],
+  "schema": "nfs4-gold-state.rng@1",
+  "sources": [
+    {
+      "address": "0x5C3A68",
+      "bytes": 24,
+      "file": "bpt451_rng_5C3A68.bin",
+      "note": "6-dword sub_5474D8 PRNG state",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_rng_5C3A68.bin",
+      "sha256": "b7f650f5ed792726b76950c82d8b0c7e6037f866276fdfe2e7a382ba7cf839ca"
+    }
+  ],
+  "state_u32": [
+    77608450,
+    2345309211,
+    2477567842,
+    3341502724,
+    1081769331,
+    2200494243
+  ],
+  "tick": 451
+}

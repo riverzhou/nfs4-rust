@@ -1,0 +1,32 @@
+{
+  "countdown_s": 0.953125,
+  "frame_index": null,
+  "limit_tick": 0,
+  "limit_tick_68": 224,
+  "race_time_s": null,
+  "schema": "nfs4-gold-state.frame@1",
+  "screen_rect": [
+    0,
+    0,
+    3840,
+    2160
+  ],
+  "sources": [
+    {
+      "address": "0x853A80..+0x100",
+      "bytes": 256,
+      "file": "bpt451_globals_853A80.bin",
+      "note": "globals: tick/start/limit/started/screen rect (see globals.json)",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_globals_853A80.bin",
+      "sha256": "8595f428b06c99f9885f889a16d2d95ea644aef08e813595d0a04a31d3226d82"
+    }
+  ],
+  "start_tick": 512,
+  "started": false,
+  "tick": 451,
+  "ticks_per_second": 64,
+  "viewport": {
+    "height": 2160,
+    "width": 3840
+  }
+}

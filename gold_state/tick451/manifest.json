@@ -1,0 +1,209 @@
+{
+  "files": [
+    {
+      "bytes": 1170,
+      "path": "globals.json",
+      "schema": "nfs4-gold-state.globals@1",
+      "sha256": "d73fd43443a9eebc4ee1e8247a8732b795cdf46bcdd95b6b7670b139c00b25e7"
+    },
+    {
+      "bytes": 735,
+      "path": "frame.json",
+      "schema": "nfs4-gold-state.frame@1",
+      "sha256": "28a26c4fd2ea4190eda3113f835820432ac0fd47b16ce8c3994b2f96ddf489d1"
+    },
+    {
+      "bytes": 2208,
+      "path": "camera.json",
+      "schema": "nfs4-gold-state.camera@1",
+      "sha256": "aed4a569bc844a11b970e600259e681d2c2345b78af84078f95aaf6a4c91cb01"
+    },
+    {
+      "bytes": 84685,
+      "path": "racers.json",
+      "schema": "nfs4-gold-state.racers@1",
+      "sha256": "3ce4687df473d427f5ff94fb0964ebd940b6d1827a3eb45a649a85430e85a8ec"
+    },
+    {
+      "bytes": 60979,
+      "path": "cloud.json",
+      "schema": "nfs4-gold-state.cloud@1",
+      "sha256": "4e2b68fc04061f8c60e4741da90316c779f243f8f7a973153e9f501522af6561"
+    },
+    {
+      "bytes": 3116,
+      "path": "hud.json",
+      "schema": "nfs4-gold-state.hud@1",
+      "sha256": "ad47e4e13902ce708f0d4d1bca40ee70ea04a3827e6026e11731847f6306f7d6"
+    },
+    {
+      "bytes": 549,
+      "path": "weather.json",
+      "schema": "nfs4-gold-state.weather@1",
+      "sha256": "0f53604734dadd1d3046724df7686a7d007bfd7b42a2bac2d3844f54de718fc0"
+    },
+    {
+      "bytes": 695,
+      "path": "rng.json",
+      "schema": "nfs4-gold-state.rng@1",
+      "sha256": "dacfaf21788b468d276da38f8b5e1e06aa16111e5977ec04c0db6e6a2a4a2c29"
+    },
+    {
+      "bytes": 1801,
+      "path": "view.json",
+      "schema": "nfs4-gold-state.view@1",
+      "sha256": "237732bc6bd482946b37aa15b06cdf127a5c98b77521d1cd053b27f03df8b3c2"
+    },
+    {
+      "bytes": 378789,
+      "path": "geometry/owncar.json",
+      "schema": "nfs4-gold-state.geometry@1",
+      "sha256": "15a270dd38f446680b7f1429b5baaaf8fbcd01f384fca077d1fd754ed4bbc2e6"
+    },
+    {
+      "bytes": 2475278,
+      "path": "geometry/rivals.json",
+      "schema": "nfs4-gold-state.geometry@1",
+      "sha256": "007fa93c05a3cb4770fa6e523ed5b88967a780111bea03f63fb7cf1fa41dae39"
+    },
+    {
+      "bytes": 157813,
+      "path": "geometry/mirror.json",
+      "schema": "nfs4-gold-state.geometry@1",
+      "sha256": "3cea1f5095cf1b78139f969354c8446bb2db222c660288250919ea86802a1f23"
+    },
+    {
+      "bytes": 25542,
+      "path": "textures/index.json",
+      "schema": "nfs4-gold-state.textures@1",
+      "sha256": "6a9305ec2b5a16941252f9bfe45c3739bab2790c795ad9640531a04d549ace89"
+    }
+  ],
+  "format": "nfs4-gold-state",
+  "frame": "countdown",
+  "generator": "nfs4-tools state-import (Round 732)",
+  "input_sources": [
+    {
+      "address": "0x853A80..+0x100",
+      "bytes": 256,
+      "file": "bpt451_globals_853A80.bin",
+      "note": "globals: tick/start/limit/started/screen rect (see globals.json)",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_globals_853A80.bin",
+      "sha256": "8595f428b06c99f9885f889a16d2d95ea644aef08e813595d0a04a31d3226d82"
+    },
+    {
+      "address": "0x7C8580..+0x60",
+      "bytes": 96,
+      "file": "bpt451_cloud_params_7C8580.bin",
+      "note": "cloud params: step_v +0x20, scroll_u +0x24, scroll_v +0x28; 24 raw words kept",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_cloud_params_7C8580.bin",
+      "sha256": "ed13b7c79e304f5a8adab24d790fa8f0cb2412b91a45321932266828f41f5d9b"
+    },
+    {
+      "address": "0x7C8B68",
+      "bytes": 2028,
+      "file": "bpt451_cloud_grid_pos_7C8B68.bin",
+      "note": "13x13 position grid, 169*(x,y,z) f32",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_cloud_grid_pos_7C8B68.bin",
+      "sha256": "fed617525f50eaed808ee4ebef48b88e9808797b9cee48820cd7e4862de1fcd9"
+    },
+    {
+      "address": "0x7C9354",
+      "bytes": 2028,
+      "file": "bpt451_cloud_grid_uvcolor_7C9354.bin",
+      "note": "13x13 uv/colour grid, 169*(u f32,v f32,colour u32)",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_cloud_grid_uvcolor_7C9354.bin",
+      "sha256": "204ade308a6eceba3775ef3e4172ee70f12673356c9423b21ed80b7c07b9af67"
+    },
+    {
+      "address": "0x661A64",
+      "bytes": 4,
+      "file": "bpt451_racer_count_661A64.bin",
+      "note": "racer_count",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_racer_count_661A64.bin",
+      "sha256": "dc765660b06ee03dd16fd7ca5b957e8c805161ac2c4af28c5a100ab2ab432ca1"
+    },
+    {
+      "address": "0x661AC8",
+      "bytes": 32,
+      "file": "bpt451_racer_ptrs_661AC8.bin",
+      "note": "eight racer object pointers",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_racer_ptrs_661AC8.bin",
+      "sha256": "9e44bb8a720a8d874b656677ad0f721503926ca12b01d3a5ec61df8612529e8c"
+    },
+    {
+      "address": "camera object (raw 0x190; pointer not stored in dump)",
+      "bytes": 400,
+      "file": "bpt451_camera_raw_190.bin",
+      "note": "kind@+0x00 pos@+0x14 right@+0x2c up@+0x38 forward@+0x44 lens@+0x54",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_camera_raw_190.bin",
+      "sha256": "753912b8e0606da196f9df2ac46f646a26698ef916fbe4f19b5bf8858d1142e8"
+    },
+    {
+      "address": "0x7C3D80",
+      "bytes": 96,
+      "file": "bpt451_hud_7C3D80.bin",
+      "note": "HUD state block A (opaque raw words)",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_hud_7C3D80.bin",
+      "sha256": "49a649673ffb55343f1b649049778ecb93de5c287df7aa1c1f4cc9b33f55b9fe"
+    },
+    {
+      "address": "0x7C4B00",
+      "bytes": 64,
+      "file": "bpt451_hud_7C4B00.bin",
+      "note": "best_lap_ticks@+0x28, driver name string@+0x30",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_hud_7C4B00.bin",
+      "sha256": "be34cba7bedb02c0fe139fbad92962c2da102493728be90829aaaa4a312d9aa6"
+    },
+    {
+      "address": "0x828FE8",
+      "bytes": 288,
+      "file": "bpt451_view_context_raw_120.bin",
+      "note": "view context: flag@+0 pos@+0x8 right@+0x14 up@+0x20 forward@+0x2c matrix@+0x44",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_view_context_raw_120.bin",
+      "sha256": "e7b321848381b4f2bb446b4ab389bb1d2a055d16138edf72bc3c51d36e8067e1"
+    },
+    {
+      "address": "0x5C3A68",
+      "bytes": 24,
+      "file": "bpt451_rng_5C3A68.bin",
+      "note": "6-dword sub_5474D8 PRNG state",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_rng_5C3A68.bin",
+      "sha256": "b7f650f5ed792726b76950c82d8b0c7e6037f866276fdfe2e7a382ba7cf839ca"
+    },
+    {
+      "address": "0x8B1BA8",
+      "bytes": 48,
+      "file": "bpt451_weather_8B1BA8.bin",
+      "note": "weather selector @+0x00; +0x04 word kept raw",
+      "path": "build/recon/round725/run451/windbg/win/bpt451_weather_8B1BA8.bin",
+      "sha256": "7c3c8e0335ed9e344bb7f6755c0b27468410e96652112dda19226deab72d7c94"
+    },
+    {
+      "bytes": 4056,
+      "file": "r725_grid_tick451.bin",
+      "note": "r725_grid_tick*.bin = cloud_grid_pos + cloud_grid_uvcolor (4056 B)",
+      "path": "build/recon/round725/r725_grid_tick451.bin",
+      "sha256": "225c7e2520cafe372e03addf177a3852c157e39c04204f8dd6889ff405465411"
+    },
+    {
+      "bytes": 1664959,
+      "file": "tick451_aux_bundle.json",
+      "note": "RDC-baked geometry + per-run roster/HUD constants (see prep script)",
+      "path": "build/recon/round732/tick451_aux_bundle.json",
+      "sha256": "4c139046799a57058ae3b43a26d6a2716ad12be2faf3e60b97ea41509ffe4180"
+    }
+  ],
+  "notes": [
+    "All numeric fields are JSON numbers; raw_u32 arrays are little-endian u32 words of the frozen dump.",
+    "Cloud grid layout: index = col*13 + row; cells[169] carry x,y,z,u,v,color plus exact bits.",
+    "Textures are SHPI/GIMX FSH re-encodings of the RDC-readback PNGs (format 0x7D, BGRA8888).",
+    "RDC geometry vertices keep raw f32 bits; px/py are already 3840x2160 pixel coordinates."
+  ],
+  "schema": "nfs4-gold-state.manifest@1",
+  "start_tick": 512,
+  "started": false,
+  "tick": 451,
+  "tick_source": "globals 0x853B5C (dump offset 0xDC)",
+  "version": 1
+}

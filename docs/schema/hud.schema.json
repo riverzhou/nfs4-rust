@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hud.schema.json",
+  "title": "NFS4 gold state: hud.json",
+  "$ref": "gold-state.schema.json#/$defs/hud"
+}

@@ -32,6 +32,13 @@ enum Cmd {
     VivExtract { viv: PathBuf, out: PathBuf },
     /// Decode an FSH archive (or a QFS containing one) to PNG files.
     FshPng { input: PathBuf, out: PathBuf },
+    /// Encode an RGBA8 PNG as a lossless single-entry FSH (0x7D ARGB8888).
+    FshEncode {
+        png: PathBuf,
+        out: PathBuf,
+        /// 4-byte FSH directory entry name, e.g. `T3ED`.
+        name: String,
+    },
     /// Print track statistics (blocks, triangles, textures).
     TrackInfo { game: PathBuf, track: String },
     /// Print car mesh / texture statistics.
@@ -109,6 +116,7 @@ fn main() -> Result<()> {
         Cmd::VivList { viv, decompress } => viv_list(&viv, decompress),
         Cmd::VivExtract { viv, out } => viv_extract(&viv, &out),
         Cmd::FshPng { input, out } => fsh_png(&input, &out),
+        Cmd::FshEncode { png, out, name } => fsh_encode(&png, &out, &name),
         Cmd::TrackInfo { game, track } => track_info(&game, &track),
         Cmd::CarInfo { game, car } => car_info(&game, &car),
         Cmd::TrackObj { game, track, out } => track_obj(&game, &track, &out),
@@ -193,6 +201,73 @@ fn fsh_png(input: &Path, out: &Path) -> Result<()> {
         archive.len(),
         decoded,
         out.display()
+    );
+    Ok(())
+}
+
+/// `fsh-encode`: lossless PNG (RGBA8) -> original FSH container.
+///
+/// Every input pixel is carried in a 0x7D ARGB8888 entry (BGRA on disk, alpha
+/// verbatim).  The command parses its own output back with `fsh::parse` and
+/// fails unless the decoded image equals the PNG byte-for-byte, so a written
+/// file is proof of a lossless round-trip.
+fn fsh_encode(png_path: &Path, out: &Path, name: &str) -> Result<()> {
+    let file =
+        std::fs::File::open(png_path).with_context(|| format!("open {}", png_path.display()))?;
+    let decoder = png::Decoder::new(std::io::BufReader::new(file));
+    let mut reader = decoder.read_info()?;
+    let mut buf = vec![
+        0u8;
+        reader
+            .output_buffer_size()
+            .ok_or_else(|| anyhow::anyhow!("PNG output buffer size overflow"))?
+    ];
+    let info = reader.next_frame(&mut buf)?;
+    if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
+        bail!(
+            "{}: expected RGBA8 PNG, got {:?} {:?}",
+            png_path.display(),
+            info.color_type,
+            info.bit_depth
+        );
+    }
+    buf.truncate(info.buffer_size());
+
+    let image = fsh::FshImage {
+        index: 0,
+        name: name.to_string(),
+        width: info.width,
+        height: info.height,
+        format: fsh::FshImage::ENCODE_FORMAT,
+        rgba: buf,
+    };
+    let bytes = image.encode()?;
+    let back = fsh::parse(&bytes).with_context(|| format!("verify parse of {}", out.display()))?;
+    let got = back
+        .image(0)
+        .ok_or_else(|| anyhow::anyhow!("{}: encoded FSH has no bitmap", out.display()))?;
+    if got != &image || back.len() != 1 {
+        bail!(
+            "{}: FSH round-trip mismatch for {}x{} {} {}",
+            out.display(),
+            image.width,
+            image.height,
+            image.name,
+            image.format
+        );
+    }
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(out, &bytes).with_context(|| format!("write {}", out.display()))?;
+    println!(
+        "{} -> {} ({} bytes, 0x7D BGRA8888 {}x{}, name {:?}; parse round-trip RGBA == PNG)",
+        png_path.display(),
+        out.display(),
+        bytes.len(),
+        image.width,
+        image.height,
+        image.name
     );
     Ok(())
 }

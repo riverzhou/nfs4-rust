@@ -543,6 +543,39 @@ is **not** `SHPI`. 1 file. **UNKNOWN.**
 
 > Reference: `LibOpenNFS/Shared/FSH/{FshArchive,FshTexture,FshTypes}.h/.cpp`.
 
+
+### 4.7 Lossless RGBA8 write-back (`FshImage::encode`, R732)
+
+`nfs4_assets::fsh::FshImage::encode` writes a single-entry original `SHPI`
+container for an arbitrary RGBA8 bitmap. The only NFS4 bitmap format that can
+carry 8-bit RGBA without loss is `0x7D` (ARGB8888): 32 bpp, on-disk byte order
+**B,G,R,A**, alpha copied verbatim. No palette or other attachment is needed.
+
+```text
++0x00  "SHPI", i32 fileSize = 40 + w*h*4, i32 numEntries = 1, "GIMX"
++0x10  name[4]; i32 entryOffset = 24
++0x18  u32 code = 0x0000007D  (low byte = format; upper 24 bits = attachment distance = 0)
++0x1C  i16 width, i16 height, i16 misc[4] = 0
++0x28  B,G,R,A texels, row-major, top-down (R and B swapped on write, alpha untouched)
+```
+
+`parse(encode(x))` returns the same `width`, `height`, `name` and byte-identical
+`rgba`; `format` reads back as `0x7D` and `index` as 0 (so a `0x7D` source
+image is structurally `==` after the round-trip). `encode` returns an error,
+rather than truncating, when `rgba.len() != width*height*4`, when a dimension is
+outside the parser's `1..=4096` range, or when `name` is not exactly 4 bytes.
+Unit tests in `crates/nfs4-assets/src/fsh.rs` cover every alpha byte 0..=255,
+transparent texels with non-black RGB, odd dimensions, the BGRA byte order and
+the error cases.
+
+CLI: `nfs4-tools fsh-encode <rgba8.png> <out.fsh> <name>` parses its own output
+back with `fsh::parse` and fails unless the decoded RGBA equals the PNG.
+In Round 732 this wrote `gold_state/tick{451,640}/textures/tex{rid}.fsh` (82
+RDC-bound ShaderRead textures per tick, directory name `T<rid & 0xFFF, 3 hex>`)
+and `slot_{slot:04}.fsh` (31 journal mirror slots per tick, name
+`S<slot & 0xFFF, 3 hex>`). All 226 files decoded back to the source PNG RGBA
+byte-for-byte; `gold_state/` is untracked (game-derived, listed in `.gitignore`).
+
 ---
 
 ## 5. Car data — `DATA\CARS\<car>\`

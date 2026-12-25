@@ -38,7 +38,7 @@ R682 worktree：`build/tmp/wt_round682_s5doc`（branch `round682-s5-doc`，自 b
 | 20 项 memory-gated 证据等级 | **PASS 4 / PARTIAL 8 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 2（M2，Round 683 撤回；M3，Round 688 闭合）**（按逐项状态合计；15 个 REFERENCE 项：PASS 4 / PARTIAL 7 / DATA GAP 2 / UNVERIFIED 2；Round 683 specular 澄清见 §2.2 blockquote；Round 688 oracle-derived state 闭合见 §7） |
 | 现代 v4 gate | **`ready=false`**、`stage4_v4_gate PARTIAL_NOT_READY`：canonical default 与 w2880 为 numeric+raw PASS 7 / pending **P208**（UNTRACKED_NOT_COMPARED）；run8 numeric 8/8、raw PASS 7、raw pending **P208**（317/318，1 ULP）；P551 out-of-scope |
 | oracle-derived state | **Round 688 更新：清单为空，7 组全部解决** —— `hud_canvas_width` 不再是 state（物理屏宽 3840；R683 同 run tick451 `dword_853A98` 直读；marker 0.75 = driver scale，final 与 W 无关；R686 overlay 已删字段）；`rival_primary_k` 已解（R685 整数 HSV 公式，非 state）；`hud_opponents.name`、`hud_map_mode`、`hud_best_lap_ticks`、cloud grid 为 **memory-verified**（R683 同 run tick451 直读，per-run）；`rival_extra_parts` 已解（**R688 state 谓词**：`depth=forward·(racer.pos−camera.pos)`，≤80→:OC、≤30→+:OH+:OD、`car_catalog_id==1`（FF50）→+:ODL；overlay/env 字段已删）。**:ORB/:OLB caveat 闭合**（R688 `s4-orb688`：1-sided facing cull，现有 `rival_triangle_kept` 正确，不改 engine）。specular：retail tick451 flags bit3 全 clear、与 engine 一致（gate 全组 `engine_specular_enabled_vertices=0`）→ **无 per-vertex specular，非缺口**（R683） |
-| final-HEAD present（report-only；R696 canonical (B)，s4 fix 后） | (A) default 4K vs 旧 `pairfinal.rdc_4k.png`：RGB MAE **0.247662117**（R686）；(B) truedefault tick451 4K vs tick451 retail PNG：**0.723110653**（R696 canonical overlay + s4 rival-livery HSV fix，HEAD 920309bb；PSNR **38.411313 dB**、diff **9.341821 %**、max 119；修前 0.795548603 与 R686 v6d 1.024205769 为历史对照，HUD err share 22.32 %→0.0058 %；车区 band share 9.504 %→0.441 %）。都不是 PASS、不是参考图对照（§1.5）；[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md) |
+| final-HEAD present（report-only；R697 canonical (B)，s4 palette-idx split fix 后） | (A) default 4K vs 旧 `pairfinal.rdc_4k.png`：RGB MAE **0.247662117**（R686）；(B) truedefault tick451 4K vs tick451 retail PNG：**0.721166651**（R697 canonical overlay + s4 palette-idx split fix，HEAD a1fab08d；PSNR **38.472363 dB**、diff **9.334177 %**、max 106；R696 0.723110653 与修前 0.795548603、R686 v6d 1.024205769 为历史对照，HUD err share 22.32 %→0.0058 %；车区 band share 9.504 %→0.441 %→**0.173 %**；残余 102 个 >16 / 7 个 >64 旧残差未归因）。都不是 PASS、不是参考图对照（§1.5）；[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md) |
 | R682→R686 present 归因 | 两帧各差恰 6,686 px（bbox [50,160,134,252]，顶左 minimap marker）；B trace 仅 8 条 marker quad record（390..397：7×60→45、1×84→63，中心不变，比例 0.75）变化 = R685 marker driver scale `(H/480)/(W/640)`；`rival_206` 整数 HSV 公式无像素/顶点差（§1.5） |
 | 整体完成？ | **否**。本文件是阶段 5 最终报告，不是验收通过公告；未闭环/数据缺口见 §3 |
 
@@ -150,7 +150,43 @@ R685 engine 改动后）的重跑**：三张 2730×1536 帧（`--frames 2`，三
 
 ### 1.5 同 HEAD 的 present 重跑（report-only；不是参考图对照）
 
-> **Round 696 更新 —— canonical overlay + s4 rival-livery HSV fix 后 present (B) 基准（report-only，不是 PASS）**：
+> **Round 697 更新 —— s4 palette-idx split fix 后 present (B) 基准（report-only，不是 PASS）**：
+> retail rival livery 有**两个** index：`sub_4EF920` 经 `sub_4EF310` 的 **nearest-paint palette
+> idx** 取 C10/C11 + paint entry alpha；`sub_508610` → `sub_40A500` 用 **`RacerInfo+0x6C` driver
+> id**（`0x5ABC80` 16 行 driver 表的行号）改写 C12 行 + livery mask。R696 把 `RacerInfo+0x6C`
+> 近似成 `choose_palette_index(HSV)`。fix 只在 C12/mask 换为 name→driver id（overlay
+> `hud_opponents` 名字 → `driver_index_for_name()`；R505 tick451 rival
+> `[Ace,Scream,Gotcha,Bully,Sleepy,Bogey,Wild 1]` → `[0,1,2,3,4,5,6]`），C10/C11/alpha 仍
+> nearest-paint；无 overlay/名字时回退 R696。R697 roster 证据：
+> `RacerInfo=0x7C4D64+0x70*i`；按名字 `+0x6C` 固定 River 0 / Ace 0 / Scream 1 / Gotcha 2 /
+> Bully 3 / Sleepy 4 / Bogey 5 / Wild 1 6（R697 fresh 8/8、R683 7/7、pairfinal 8/8、R505
+> 反推一致）；`+0x28` paint 不按 name 固定（per-run）。新单测 2 个；
+> `cargo test -p nfs4-engine --lib` **274 passed**。HEAD `a1fab08d`（fix commit `d59b8437` →
+> 合入 `a1fab08d`；base `772936fe`）。4K engine PNG
+> `build/recon/round697/s4_paletteidx697_final_4k.png`（sha256 `363f4f1e…`）对 tick451 retail
+> `same_run_4k.png`（sha256 `5a48141e…`）：RGB MAE **0.721166651**、PSNR **38.472363 dB**、
+> max **106**、diff **774,214 px / 9.334177 %**；RGBA MAE 0.540874988、alpha-only diff 0。
+> band/HUD 复核（share 按新总误差和 17,944,934 重算）：y240–480 **64.263 %**、y480–720
+> **34.837 %**（云带）、y960–1200 **0.173 %**（R696 0.441 %、修前 9.504 %）、其余各带合计
+> 0.726 %；HUD 框（y1680–2160 x0–480）MAE **0.001509** / share **0.0058 %**。**残余**：
+> band y960–1200 还有 18,381 diff px（带内 1.994 %）、mean 0.011253、>16 102、>64 7；
+> R696 新出现的 349 个 >16（BMW5 后窗带 325、FF50 24）全部清零；剩余 102/7 是 pre-R696 旧残差
+> 的严格子集（bbox x1827..2150 y962..1064；topmost P327 78 / P447 24，>64 = P327 7），
+> **非 palette idx、未归因**。相对 R686 v6d（1.024205769 / 31.335919 dB / 839,740 px /
+> 10.124180 %）与修前 canonical（0.795548603 / 37.391125 dB / 809,939 px / 9.764890 % /
+> max 206）、R696（0.723110653 / 38.411313 dB / 774,848 px / 9.341821 % / max 119）：
+> canonical overlay 的 `hud_opponents` 8 行使两张 engine PNG 的 29,804 个变动 px 全在 x<480
+> 左 HUD 列（HUD 绝对误差和 5,688,423→1,043）；R696 s4 fix 把车区 band share 9.504 %→0.441 %，
+> R697 split fix 把 0.441 %→0.173 %。同 HEAD 数据级 gate（`s4_paletteidx697_final_gate.json`）
+> 仍 numeric+raw PASS **7/7**、pending **[P208]**、`ready=false` / `PARTIAL_NOT_READY`；
+> **canonical gate 7/7 unchanged**；present 不参与 gate、**不设 MAE 门槛**、未用 oracle 调参。工件：
+> `build/recon/round697/s4_paletteidx697_final_result.json`（`c8e6741c…`）、
+> `s4_paletteidx697_final_gate.json`（`204c814d…`）、`s4_paletteidx697_final_4k_trace.bin`
+> （`80b046c4…`）、`s5_docs697_stats.json`（`f0d3b1e1…`，只读统计，contract_checks 7/7）及
+> run log/state。R696 `s4_carresidue_*` 与修前 `canonB_*` 保留为历史。
+> 完整记录 [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)。
+
+> **Round 696 更新（历史）—— canonical overlay + s4 rival-livery HSV fix 后 present (B) 基准（report-only，不是 PASS）**：
 > s4-carresidue 修复 rival livery 256×256 漆面纹理错误使用 pairfinal 静态 per-slot 表的问题：R505
 > tick451 per-run racer 顺序/HSV 不同 → 旧路径按槽位拿到错漆色。fix 用 R505 overlay `raw_ad4` 的
 > per-racer paint HSV（+0xA20/+0xA24/+0xA28）→ `tint_rival_texture_hsv`
@@ -181,7 +217,7 @@ R685 engine 改动后）的重跑**：三张 2730×1536 帧（`--frames 2`，三
 > 完整记录 [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)。
 
 Round 682 在 `d2fc7417` 首次同 HEAD 重跑 4K present；**Round 686 在 R685 engine 改动后（HEAD `1c0f613c`，binary `1a41e3ba…`）
-再次重跑**（3840×2160）；R686 曾取代 R682，Round 696 的 canonical (B) 基准见上方 blockquote（R686 表保留为历史对照）。两次 4K run 日志都确认 `retail HUD main textures: atlas=yes font=true marker=true`
+再次重跑**（3840×2160）；R686 曾取代 R682，Round 696/697 的 canonical (B) 基准见上方 blockquote（R686 表保留为历史对照）。两次 4K run 日志都确认 `retail HUD main textures: atlas=yes font=true marker=true`
 （retail HUD snapshot，不是 fallback）。
 
 | 对比 | engine PNG sha256 | oracle | RGB MAE | PSNR | max | diff px / % |
@@ -391,8 +427,8 @@ gate 文件：`docs/data/round678_canonical_gate_result.json`（Round 694 起 = 
 3. **memory-gated 证据等级（Round 688 更新）：PASS 4/20**（R1、T3、H1、T4[仅 specular-enable 语义]），PARTIAL 8、DATA GAP 2、UNVERIFIED 4（R2、T2、M4、M5）、CLOSED 2（M2、M3）；其中 15 个 REFERENCE 项为 PASS 4 / PARTIAL 7 / DATA GAP 2 / UNVERIFIED 2。
    4 个 PASS 只表示相关数值条件有 memory gate 覆盖，**不代表参考图观感通过**；R1 的 PASS 只指标线几何/UV（且依赖 legacy rig 的 tick451 gate），不指参考帧的构图方向；T4 的 PASS 只指 specular-enable 语义与 retail 一致（tick451 无 per-vertex specular），不指参考观感。
 4. **现代 v4 gate 仍 `ready=false` / `PARTIAL_NOT_READY`**：R688 canonical default 与 w2880 numeric+raw PASS 7、pending P208（UNTRACKED_NOT_COMPARED）；run8 numeric 8/8、raw PASS 7、raw pending P208（317/318，1 ULP）；6-tick R688 6/6（6 条）仅证已修 pipeline 稳定；**oracle-derived 7 组（Round 688）已全部解决、清单为空**（`hud_canvas_width` 非 state、`rival_primary_k` 整数 HSV 公式、`hud_opponents.name`/`hud_map_mode`/`hud_best_lap_ticks`/cloud grid R683 memory-verified、`rival_extra_parts` R688 depth 谓词 state）；specular-enable 与 retail 一致（tick451 flags bit3 clear，无 per-vertex specular；Round 683）；`:ORB/:OLB` cull 闭合（R688）；P551 out-of-scope。
-5. **present 仍只是 report-only**：present (B) **0.723110653**（R696 canonical overlay + s4 rival-livery HSV fix，HEAD 920309bb；PSNR 38.411313 dB、diff 9.341821 %、max 119；HUD 22.32 %→0.0058 %；车区 band share 9.504 %→0.441 %；[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)）；
-   (A) 仍 R686 **0.247662117**（对旧 replay 的回归轴）；修前 canonical 0.795548603 与 R686 旧 (B) 1.024205769 为历史对照
+5. **present 仍只是 report-only**：present (B) **0.721166651**（R697 canonical overlay + s4 palette-idx split fix，HEAD a1fab08d；PSNR 38.472363 dB、diff 9.334177 %、max 106；HUD 22.32 %→0.0058 %；车区 band share 9.504 %→0.441 %→0.173 %；残余 102 个 >16 / 7 个 >64 旧残差未归因；[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)）；
+   (A) 仍 R686 **0.247662117**（对旧 replay 的回归轴）；R696 0.723110653、修前 canonical 0.795548603 与 R686 旧 (B) 1.024205769 为历史对照
    （R682→R686 只差 6,686 px，归因 R685 marker driver scale 0.75）。不是 PASS、不是参考图对照，
    也不改变 gate 的 `ready` 结论；同 HEAD 的 **canonical gate 7/7 unchanged**（numeric+raw PASS 7/7、
    pending [P208]、ready=false）。

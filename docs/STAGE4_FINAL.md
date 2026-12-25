@@ -527,7 +527,42 @@ tick451 的 draw list）：
 
 ## 5. 画面级 present（report-only，不是阶段 4 验收）
 
-> **Round 696 更新 —— canonical overlay + s4 rival-livery HSV fix 后 present (B) 基准（report-only，不是 PASS）**：
+> **Round 697 更新 —— s4 palette-idx split fix 后 present (B) 基准（report-only，不是 PASS）**：
+> 修 rival livery 的 C12/mask 选择：retail 有**两个** index——`sub_4EF920` 经 `sub_4EF310` 的
+> **nearest-paint palette idx** 取 C10/C11 + paint entry alpha；`sub_508610` → `sub_40A500`
+> 用 **`RacerInfo+0x6C` driver id**（`0x5ABC80` 16 行 driver 表的行号，name→driver id）
+> 改写 C12 行 + livery mask。R696 把 `RacerInfo+0x6C` 近似成 `choose_palette_index(HSV)`。
+> fix 只在 C12/mask 换为 name→driver id（overlay `hud_opponents` → `driver_index_for_name()`；
+> R505 tick451 rival `[Ace,Scream,Gotcha,Bully,Sleepy,Bogey,Wild 1]` → `[0,1,2,3,4,5,6]`），
+> C10/C11/alpha 仍 nearest-paint；无 overlay/名字回退 R696。R697 roster：`RacerInfo=0x7C4D64+0x70*i`，
+> name→`+0x6C` 固定（River 0 / Ace 0 / Scream 1 / Gotcha 2 / Bully 3 / Sleepy 4 / Bogey 5 /
+> Wild 1 6）；R697 fresh 8/8、R683 7/7、pairfinal 8/8、R505 反推一致；`+0x28` paint 不按 name
+> 固定（per-run）。新单测 2 个；`cargo test -p nfs4-engine --lib` **274 passed**。HEAD
+> `a1fab08d`（fix commit `d59b8437` → 合入 `a1fab08d`；base `772936fe`），canonical overlay
+> （`docs/data/round678_tick451_canonical_overlay.json`，sha256 `da1d1b05…`，含 `hud_opponents`
+> 8 行）+ `configs/state_bridge_grid.yaml` 的 4K engine PNG
+> `build/recon/round697/s4_paletteidx697_final_4k.png`（sha256 `363f4f1e…`）对 tick451 retail
+> `same_run_4k.png`（sha256 `5a48141e…`）：RGB MAE **0.721166651**、PSNR **38.472363 dB**、
+> max **106**、diff **774,214 px / 9.334177 %**；RGBA MAE 0.540874988、alpha-only diff 0。
+> band/HUD 复核（share 按新总误差和 17,944,934 重算）：y240–480 **64.263 %**、y480–720
+> **34.837 %**（云带）、y960–1200 **0.173 %**（R696 0.441 %、修前 9.504 %）、其余各带合计
+> 0.726 %；HUD 框（y1680–2160 x0–480）MAE **0.001509** / share **0.0058 %**。**残余**：
+> band y960–1200 还有 18,381 diff px（带内 1.994 %）、mean 0.011253、>16 102、>64 7；
+> R696 新出现的 349 个 >16（BMW5 后窗 325、FF50 24）全部清零；剩余 102/7 是 pre-R696 旧残差的
+> 严格子集，bbox x1827..2150 y962..1064，topmost P327 78 / P447 24（>64：P327 7），
+> **非 palette idx、未归因**。修前 canonical 旧值 0.795548603 / 37.391125 dB / 809,939 px /
+> 9.764890 % / max 206 与 R696 0.723110653 / 38.411313 dB / 774,848 px / 9.341821 % / max 119、
+> R686 v6d 1.024205769 保留为历史对照。工件：`build/recon/round697/s4_paletteidx697_final_result.json`
+> （`c8e6741c…`）、`s4_paletteidx697_final_gate.json`（`204c814d…`）、`s4_paletteidx697_final_4k_trace.bin`
+> （`80b046c4…`）、`s5_docs697_stats.json`（`f0d3b1e1…`，只读统计，contract_checks 7/7）及 run log/state；
+> R696 `s4_carresidue_*` 与修前 `canonB_*` 保留为历史。
+> **数据级 gate 不变**：同 HEAD `s4_paletteidx697_final_gate.json` 仍 numeric+raw PASS **7/7**
+> （P207,P327,P328,P447,P448,P537,P538）、pending **[P208]**、raw pending `[]`、`ready=false` /
+> `PARTIAL_NOT_READY`；**canonical gate 7/7 unchanged**。present 数字不参与 gate、**不设 MAE 门槛**、
+> 未用 oracle 调参；(A) 与参考图仍是 R686 数字（0.247662117 / 53.018380 / 40.629711 / 41.529386）。
+> 完整记录：[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)（Round 697）。
+
+> **Round 696 更新（历史）—— canonical overlay + s4 rival-livery HSV fix 后 present (B) 基准（report-only，不是 PASS）**：
 > s4-carresidue 修复了 rival livery 256×256 漆面纹理错误使用 pairfinal 静态 per-slot 表的问题
 > （R505 tick451 per-run racer 顺序/HSV 不同）。fix 用 R505 overlay `raw_ad4` 的 per-racer paint HSV
 > （+0xA20/+0xA24/+0xA28）→ `tint_rival_texture_hsv`（`crates/nfs4-engine/src/retail_car_tint.rs`；
@@ -562,7 +597,7 @@ tick451 的 draw list）：
 > 未用 oracle 调参；(A) 与参考图仍是 R686 数字（0.247662117 / 53.018380 / 40.629711 / 41.529386）。
 > 完整记录：[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)（Round 696）。
 
-Round 673–679 无 engine 改动（Round 678 只换 gate 输入 overlay 基线），未重跑 present；以下 R672 段落为历史对照（Round 686 / 696 见上）。
+Round 673–679 无 engine 改动（Round 678 只换 gate 输入 overlay 基线），未重跑 present；以下 R672 段落为历史对照（Round 686 / 696 / 697 见上）。
 
 Round 672 `s4-present3`（`build/recon/round672/s4_present3_REPORT.md`，无 tracked 改动 / 无 commit）
 在**主 root** `cargo build -p nfs4` 的同一 binary 上重跑两次 4K（3840×2160）present。两次 run 的日志

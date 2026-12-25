@@ -1,0 +1,193 @@
+{
+ "schema": "round678_canonical_default_gate_manifest",
+ "date": "2026-12-25",
+ "base_commit": "bef1ee35b732909a0ceac069d23a01e76792d5c7",
+ "purpose": "Canonical tick451 overlay = v6d_state_overlay.json fields + hud_canvas_width:2880 + hud_opponents (8 rows); rerun the DEFAULT tick451 R505 gate with the canonical env (no NFS4_HUD_CANVAS_WIDTH).",
+ "canonical_overlay": {
+  "path": "docs/data/round678_tick451_canonical_overlay.json",
+  "sha256": "e95c74e3c63d108d863428ecdabeda9845ce3a8804628f01faddbabe954983e4",
+  "merge_base": "build/recon/agent_round507/p4_rival/v6d_state_overlay.json",
+  "merge_base_sha256": "1c51ab2aec8eed2819b9d6c232f87e4148decbc21144b17f08bb5496d597431e",
+  "added_keys_from_round666_tick451_state_overlay": [
+   "hud_canvas_width",
+   "hud_opponents",
+   "_round666_note"
+  ],
+  "hud_canvas_width": 2880,
+  "hud_opponents_rows": 8,
+  "byte_identical_to": "build/recon/round666/tick451_state_overlay.json",
+  "byte_identical_to_sha256": "e95c74e3c63d108d863428ecdabeda9845ce3a8804628f01faddbabe954983e4",
+  "removed_fields": [],
+  "sha256_note": "sha256 above is the CRLF working-tree file that the gate run read (core.autocrlf=true checkout); it equals round666/tick451_state_overlay.json.",
+  "committed_blob_sha256_lf": "147d129d0a5cf5d39386cc044480c515608c81fe67600cd00b5f2d62799daed9",
+  "eol_note": "git normalized CRLF->LF when committing (i/lf, w/crlf), so the committed blob sha256 differs from the working-tree file; parsed JSON content and key order are identical."
+ },
+ "canonical_env": {
+  "base": "build/recon/round657/lead_env_truedefault.json",
+  "base_sha256": "a2c1c0b3d874a506f96aa21385395eb4f9551b0064df00750cf76730f2d9cf2a",
+  "overrides": {
+   "NFS4_CAPTURED_STATE_OVERLAY": "docs/data/round678_tick451_canonical_overlay.json",
+   "NFS4_ACTUAL_DRAW_TRACE": "build/recon/round678/canon_actual_default.bin",
+   "NFS4_ACTUAL_DRAW_TRACE_FRAME": "1"
+  },
+  "absent_enforced": [
+   "NFS4_HUD_CANVAS_WIDTH"
+  ],
+  "applied_evidence": [
+   "captured overlay hud_canvas_width: 2880",
+   "captured overlay hud_opponents: 8 state-built rows",
+   "NFS4_CAPTURED_STATE_OVERLAY ...round678_tick451_canonical_overlay.json: 8 captured racer centres+bases applied, tick451 frozen (start_tick 512)"
+  ],
+  "note": "NFS4_HUD_CANVAS_WIDTH is not set; engine logs 'captured overlay hud_canvas_width: 2880' from the overlay field. The env JSON used for the run is build/recon/round678/lead_env_canonical.json."
+ },
+ "gate_inputs": {
+  "trace": "build/recon/round678/canon_actual_default.bin",
+  "trace_sha256": "fe638e62fc2c09f70207290439b8ac849aae2ef7d373bab11969bad4fa3128de",
+  "v4_vb": "build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin",
+  "v4_meta": "build/recon/agent_round506/p4_rival/v6d_oracle_meta.jsonl",
+  "state_json": "build/recon/round672/lead_state_truedefault.json",
+  "state_json_sha256": "adef8ef91d98eb31f61abe032eca7cda1b5da1ddbdb90a87c229d33dcac2e553",
+  "config": "configs/state_bridge_grid.yaml",
+  "resolution": [
+   960,
+   540
+  ],
+  "frames": 2,
+  "gate_script": "tools/memory_recon/stage4_v4_gate.py"
+ },
+ "result": {
+  "gate_json": "docs/data/round678_canonical_gate_result.json",
+  "gate_json_sha256": "d2ee989d6917d65f1f45c5dbf441a7c329ec6c14e8269d4f8ecf1b5ef5785dc6",
+  "status": "stage4_v4_gate PARTIAL_NOT_READY",
+  "ready": false,
+  "numeric_pass_pipelines": [
+   "P207",
+   "P327",
+   "P328",
+   "P447",
+   "P448",
+   "P537",
+   "P538"
+  ],
+  "raw_bit_pass_pipelines": [
+   "P207",
+   "P327",
+   "P328",
+   "P447",
+   "P448",
+   "P537",
+   "P538"
+  ],
+  "pending_pipelines": [
+   "P208"
+  ],
+  "raw_bit_pending_pipelines": [],
+  "missing_in_scope_pipelines": [],
+  "out_of_scope_pipelines": [
+   "P551"
+  ],
+  "P207": {
+   "status": "MAPPED_COMPOSITE_FULL_NUMERIC_PASS",
+   "numeric_gate_status": "PASS",
+   "numeric_gate_scope": "composite_full",
+   "raw_bit_exact_status": "PASS",
+   "composite_v4_draws": 35,
+   "composite_v4_vertices": 3024,
+   "composite_v4_tris": 1008,
+   "composite_matched_tris": 1008,
+   "composite_matched_vertices": 3024,
+   "composite_raw_bit_exact_matched_vertices": 3024,
+   "composite_scope_granted": true,
+   "subsets": {
+    "hud_main": {
+     "matched_tris": 868,
+     "matched_vertices": 2604,
+     "raw_bit_exact": 2604,
+     "numeric_gate_status": "PASS",
+     "raw_bit_exact_status": "PASS"
+    },
+    "sky": {
+     "matched_tris": 132,
+     "matched_vertices": 396,
+     "raw_bit_exact": 396,
+     "numeric_gate_status": "PASS",
+     "raw_bit_exact_status": "PASS"
+    },
+    "fade": {
+     "matched_tris": 8,
+     "matched_vertices": 24,
+     "raw_bit_exact": 24,
+     "numeric_gate_status": "PASS",
+     "raw_bit_exact_status": "PASS"
+    }
+   }
+  },
+  "P208": {
+   "status": "UNTRACKED_NOT_COMPARED",
+   "numeric_gate_status": "NOT_COMPARED",
+   "v4_tris": 106,
+   "v4_vertices": 318,
+   "best_overlap_matched_tris": 5,
+   "best_overlap_engine_only_tris": 101,
+   "v4only_tris": 101,
+   "best_overlap_coverage": 0.04716981132075472,
+   "counts_equal": false
+  },
+  "gate_json_sha256_committed_blob_lf": "e988ad5474d57672bc26166c66f4337804af9c6d0a6692e59bb4412a06afd168"
+ },
+ "comparison_to_round672_w2880_gate": {
+  "file": "build/recon/round672/lead_gate_w2880.json",
+  "non_hash_field_diffs_only": [
+   "/inputs/trace",
+   "/inputs/v4_vb"
+  ],
+  "summary": "All gate numbers/status fields are identical to the Round 672 w2880 gate (same R505 oracle, same 960x540 tick451 state). Only inputs paths and per-process engine pipeline hashes differ (hashes also differed R671->R672). The Round 672 w2880 gate needed env NFS4_HUD_CANVAS_WIDTH + the same overlay; the canonical default gate obtains hud_canvas_width solely from the overlay."
+ },
+ "artifacts_build_recon_round678": {
+  "trace": {
+   "path": "build/recon/round678/canon_actual_default.bin",
+   "sha256": "fe638e62fc2c09f70207290439b8ac849aae2ef7d373bab11969bad4fa3128de"
+  },
+  "gate_json": {
+   "path": "build/recon/round678/canon_gate_default.json",
+   "sha256": "d2ee989d6917d65f1f45c5dbf441a7c329ec6c14e8269d4f8ecf1b5ef5785dc6"
+  },
+  "env_json": {
+   "path": "build/recon/round678/lead_env_canonical.json",
+   "sha256": "e032556b1ad915437647eb8778bdead3754a5b0980f8280130f023b6c1700e8a"
+  },
+  "gate_log": "build/recon/round678/canon_gate_default.log",
+  "engine_log": "build/recon/round678/lead_run_canonical_default.log",
+  "runner": "build/recon/round678/run_canon_default_gate.py",
+  "report": "build/recon/round678/s4_canonoverlay_REPORT.md"
+ },
+ "reproduction": {
+  "engine_cmd": [
+   "target/debug/nfs4.exe",
+   "--config",
+   "configs/state_bridge_grid.yaml",
+   "--width",
+   "960",
+   "--height",
+   "540",
+   "--frames",
+   "2",
+   "--state-json",
+   "build/recon/round672/lead_state_truedefault.json"
+  ],
+  "gate_cmd": [
+   "python",
+   "tools/memory_recon/stage4_v4_gate.py",
+   "--trace",
+   "build/recon/round678/canon_actual_default.bin",
+   "--v4-vb",
+   "build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin",
+   "--meta",
+   "build/recon/agent_round506/p4_rival/v6d_oracle_meta.jsonl",
+   "--out-json",
+   "build/recon/round678/canon_gate_default.json"
+  ],
+  "note": "gate exits 1 because ready=false; that is expected. Binary target/debug/nfs4.exe was built 2026-12-25 10:29 from the same engine sources as base bef1ee35 (no crates/nfs4* changes between bf8e8479 and bef1ee35)."
+ },
+ "hash_convention": "sha256 values refer to working-tree files on this Windows checkout (core.autocrlf=true; JSON files have CRLF line endings). Git stores LF-normalized blobs: canonical overlay blob sha256 147d129d0a5cf5d39386cc044480c515608c81fe67600cd00b5f2d62799daed9, gate result blob sha256 e988ad5474d57672bc26166c66f4337804af9c6d0a6692e59bb4412a06afd168; parsed JSON content/key order are unchanged."
+}

@@ -14189,6 +14189,14 @@ impl Engine {
     /// the old batch first.
     fn install_retail_shadows(&mut self) {
         self.scene.batches.retain(|b| b.texture != retail_markings::SHADOW_TEXTURE);
+        // Round733: the tick640 same-run RDC VB has no slot-11 scene-layer
+        // rows: all 57 `0x6fffffff` rows are the 7 rival-replay shadow quads
+        // (6 rows each) + the 15-row own-car shadow.  Those 7 replay shadow
+        // draws already carry the geometry, so installing the computed layer
+        // would duplicate it (skip: B 1801 -> 1227 diff px).
+        if rival_r725_replay_tick().is_some() {
+            return;
+        }
         let Some(sp) = self.spline.clone() else { return };
         let mut nodes = Vec::new();
         let mut lanes = Vec::new();
@@ -14239,7 +14247,12 @@ impl Engine {
                 ..Default::default()
             })
             .collect();
-        let mut layer = retail_markings::build_shadow_strips(&vr, &nodes, &lanes);
+        // Round733: tick451 oracle has exactly one half-road strip (18 rows,
+        // tiled uv) + six car-shadow quads (6 rows each, uv 0..1).  The
+        // nearest opponent gets the road strip; every other opponent (1..=6)
+        // gets the racer-box quad.  The old 2-strip / 5-quad split drew a
+        // rival-1 strip retail does not have (A diff 168 -> 1 px).
+        let mut layer = retail_markings::build_shadow_strips(&vr, &nodes[..1], &lanes[..1]);
         // Round 670: the two HILLS half-road strips are the raw FRD chunk-4
         // tex147 road quads (the same 160-quad ZR01 surface that Round 659
         // restored) lifted +0.075 in WORLD Y.  The former reconstructed
@@ -14253,8 +14266,7 @@ impl Engine {
         if crate::retail_road::is_hills_pairfinal_vroad(&vr)
             && nodes.len() >= 2
             && nodes[0] == 1068
-            && nodes[1] == 1071
-            && layer.vertices.len() == 24
+            && layer.vertices.len() == 12
         {
             let mut road: Vec<[f32; 3]> = Vec::new();
             for q in &self.static_frd_quad_debug {
@@ -14287,7 +14299,7 @@ impl Engine {
                     }
                 }
                 for (vi, v) in layer.vertices.iter_mut().enumerate() {
-                    let k = if vi < 12 { 0 } else { 1 };
+                    let k = vi / 12;
                     let (origin, right, up, forward) = vehicle_frames[k];
                     // Round 709: use the retail slot-11 UV chain (sub_509BE0 ->
                     // sub_509AB0 frame -> sub_5092F0 scaled-row dot -> (x+1)*0.5)
@@ -14314,8 +14326,8 @@ impl Engine {
         // provides that exact origin and basis; otherwise fall back to the
         // spline sample at the rival's arc + lane.
         let mut cars = Vec::new();
-        for (i, r) in self.rivals.iter().skip(2).enumerate() {
-            let (centre, right, up, forward) = vehicle_frames[i + 2];
+        for (i, r) in self.rivals.iter().skip(1).enumerate() {
+            let (centre, right, up, forward) = vehicle_frames[i + 1];
             // Round 671: sub_5099C0 -> sub_54BB90 (M at +0x34, pos at +8)
             // -> sub_4E9A50 (M1 at +0xA4, P at +0xC8) -> world Y +0.075.
             // Outside the captured overlay there is no ground frame: reuse the

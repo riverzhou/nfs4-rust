@@ -18,7 +18,8 @@ render:
   hud_43: true
   # NFS4MEMJ pairfinal baseline gamma (game global 0x7C3D60 = 0.9828767).
   # Re-measured round 36 after the 3D scene became visible: stage3 MAE
-  # 43.12 -> 34.28 (engine default 0.68 was tuned for the old broken frame).
+  # 43.12 -> 34.28 (the old engine default 0.68 was tuned for the old broken
+  # frame; R692 made this memory-verified value the default as well).
   gamma: 0.9828767
   # sub_4C9C30 sky gradient (8 steps, 0x7C84C8 palette family). After the
   # pitch fix the flat 4-band sky no longer hides behind terrain; retail mode

@@ -283,6 +283,12 @@ pub struct RenderConfig {
     /// Apply fog in the shader (vulkana modes) instead of CPU per-vertex.
     pub gpu_fog: bool,
     /// Output gamma (state 46); 1.0 = unchanged.
+    ///
+    /// Default is the memory-verified retail value: the game global at
+    /// 0x7C3D60 is 0.982876718044281 (f32 bits 0x3F7B_9DCF; pairfinal/gstate
+    /// scalars, 7 baseline dumps and 146/149 retail push-constant reads agree,
+    /// R691). The old 0.68 default was fitted to the pre-inverse-gamma shader
+    /// and survives only as an explicit override in legacy reference configs.
     pub gamma: f32,
     /// Exponent on the sky gradient's parameter (1.0 = linear). uk_road's reference
     /// is slightly faster off the horizon, so 2.0 trims the sky band.
@@ -519,7 +525,7 @@ impl Default for RenderConfig {
             // Retail colour path has no CPU lighting stage (see batch_tint).
             lighting: false,
             gpu_fog: true,
-            gamma: 0.68,
+            gamma: 0.9828767,
             sky_curve: 1.0,
             car_tint: None,
             car_fill: None,
@@ -563,12 +569,32 @@ impl Config {
 
 #[cfg(test)]
 mod default_setting_tests {
-    use super::RenderConfig;
+    use super::{Config, RenderConfig};
 
     #[test]
     fn rear_view_mirror_is_on_by_default() {
         // Retail installs default to Rear-view enabled.
         assert!(RenderConfig::default().live_mirror);
+    }
+
+    #[test]
+    fn default_gamma_is_memory_verified_retail_value() {
+        // Retail global 0x7C3D60 = 0.982876718044281 -> f32 bits 0x3F7B_9DCF.
+        // 0.68 was the legacy default fitted to the pre-inverse-gamma shader.
+        assert_eq!(RenderConfig::default().gamma.to_bits(), 0x3F7B_9DCF);
+    }
+
+    #[test]
+    fn yaml_without_gamma_inherits_the_memory_verified_default() {
+        let cfg: Config = serde_yaml::from_str("render:\n  hud_layout: HUD1\n").unwrap();
+        assert_eq!(cfg.render.gamma.to_bits(), 0x3F7B_9DCF);
+    }
+
+    #[test]
+    fn yaml_gamma_still_overrides_the_default() {
+        // The legacy reference configs keep their explicit 0.68 / 0.695 pins.
+        let cfg: Config = serde_yaml::from_str("render:\n  gamma: 0.68\n").unwrap();
+        assert_eq!(cfg.render.gamma.to_bits(), 0.68f32.to_bits());
     }
 }
 

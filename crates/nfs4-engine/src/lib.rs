@@ -10324,8 +10324,12 @@ impl Engine {
             // HUD art is authored display-ready: the scene gamma (0.68) brightens
             // the panels away from the references (A/B: engine 33.2 -> 22.7).
             .unwrap_or(1.0);
+        // THRASH state 46 is accepted as a float on the 64-bit host.  Passing
+        // `hud_gamma.to_bits()` stored a `StateValue::U32`, which the GAMMA
+        // handler ignores (R691 trace: every fallback HUD draw kept the scene
+        // gamma).  `set_state_f32` tags the value as `StateValue::F32`.
         self.thrash
-            .set_state(nfs4_gfx::thrash::state::GAMMA, hud_gamma.to_bits());
+            .set_state_f32(nfs4_gfx::thrash::state::GAMMA, hud_gamma);
         // The retail sprites are 40-60 px and upscaled ~6x; the reference shows the
         // smooth bilinear result rather than nearest-neighbour blocks (tickets
         // region 33.9 -> 27.7 with bilinear).
@@ -11414,7 +11418,7 @@ impl Engine {
         }
         self.thrash.state.depth_test = true;
         self.thrash
-            .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma.to_bits());
+            .set_state_f32(nfs4_gfx::thrash::state::GAMMA, self.gamma);
 
         self.thrash.set_point_filter(true);
         // Procedural dials (opt-in; still being calibrated against the retail art).
@@ -11453,7 +11457,7 @@ impl Engine {
                 // three references at 1.0).
                 .unwrap_or(1.0);
             self.thrash
-                .set_state(nfs4_gfx::thrash::state::GAMMA, dg.to_bits());
+                .set_state_f32(nfs4_gfx::thrash::state::GAMMA, dg);
             // Geometry measured from uk_hud (960x540): speedo (900,477) r55,
             // tacho (901,394) r33.
             // Measured from the retail 16:9 frame (uk_chase): speedo centre
@@ -11547,7 +11551,7 @@ impl Engine {
             )?;
             // Restore so the remaining HUD/2D passes keep their own gamma.
             self.thrash
-                .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma.to_bits());
+                .set_state_f32(nfs4_gfx::thrash::state::GAMMA, self.gamma);
             // Gear indicator: a dark disc with the white gear digit (retail style).
             // Moving it to the position the reference's badge occupies - 132 px
             // right of and 47 px below the tacho at 17 px across - was tried and

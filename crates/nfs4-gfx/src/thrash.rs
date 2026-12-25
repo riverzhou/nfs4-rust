@@ -404,6 +404,19 @@ pub(crate) fn gamma_clear_color(argb: u32, gamma: f32) -> [f32; 4] {
     [c[0], c[1], c[2], 1.0]
 }
 
+/// THRASH state 46 (gamma) on the 64-bit host carries the float itself, not
+/// its bit pattern: `set_state(GAMMA, 1.0f32.to_bits())` produces a
+/// `StateValue::U32`, which the GAMMA handler silently ignored (R691 trace:
+/// fallback HUD draws kept the scene gamma).  Callers use `set_state_f32`;
+/// keeping the distinction here makes that contract testable without a GPU.
+#[cfg(not(all(windows, target_arch = "x86")))]
+fn host_gamma_state(stored: StateValue) -> Option<f32> {
+    match stored {
+        StateValue::F32(v) => Some(v),
+        _ => None,
+    }
+}
+
 impl ThrashDriver {
     #[cfg(feature = "sdl")]
     pub fn new(window: &sdl3::video::Window, width: u32, height: u32) -> Result<Self> {
@@ -942,7 +955,7 @@ impl ThrashDriver {
                 // uses this state for its own gamma; the x86 retail driver
                 // polls 0x7C3D60 in gpu::ensure_frame instead.
                 #[cfg(not(all(windows, target_arch = "x86")))]
-                if let StateValue::F32(v) = stored {
+                if let Some(v) = host_gamma_state(stored) {
                     self.renderer.set_gamma(v);
                 }
                 #[cfg(all(windows, target_arch = "x86"))]
@@ -1698,9 +1711,22 @@ mod tests {
     #[test]
     fn state_value_keeps_float_bits() {
         let v = StateValue::from(1.5f32);
+        assert!(matches!(v, StateValue::F32(_)));
         assert_eq!(v.as_f32(), 1.5);
         assert_eq!(v.as_u32(), 1.5f32.to_bits());
-        assert_eq!(StateValue::from(7u32).as_u32(), 7);
+        let u = StateValue::from(7u32);
+        assert!(matches!(u, StateValue::U32(_)));
+        assert_eq!(u.as_u32(), 7);
+    }
+
+    #[test]
+    #[cfg(not(all(windows, target_arch = "x86")))]
+    fn gamma_state_requires_float_tag() {
+        assert_eq!(host_gamma_state(StateValue::F32(1.0)), Some(1.0));
+        // `hud_gamma.to_bits()` was the R691 bug: a U32 state never reaches
+        // Renderer::set_gamma on the 64-bit host.
+        assert_eq!(host_gamma_state(StateValue::from(1.0f32.to_bits())), None);
+        assert_eq!(host_gamma_state(StateValue::U32(7)), None);
     }
 
     #[test]

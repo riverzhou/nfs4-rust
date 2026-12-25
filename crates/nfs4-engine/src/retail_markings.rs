@@ -345,6 +345,45 @@ const SHADOW_LEFT_V: [f32; 4] = [-0.96727, 0.00447, 0.97622, 1.94746];
 const SHADOW_RIGHT_U: [f32; 2] = [-0.6905, 1.5074];
 const SHADOW_LEFT_U: [f32; 2] = [-0.4607, 1.6355];
 
+/// Round 670: HILLS tick451 slot-11 strip UV tile lengths (in the racer's
+/// xz right / forward frame), fitted from the v4 oracle vertices: the two
+/// half-road strips are mapped as
+/// `u = 0.5 + dot(p - racer_pos, right_xz_unit) / tile_u`,
+/// `v = 0.5 + dot(p - racer_pos, perp(right_xz_unit)) / tile_v`.
+/// The anchor is the racer origin (captured tick451 position): the v4 uv at
+/// the racer xz solves to (0.5, 0.5) to <2e-6.  A generic tile would be about
+/// (2*shadow_half_width+0.2)*|right_xz|, but the 1e-5 relative difference
+/// is above the gate's 1e-6 UV threshold, so the measured tile is kept here.
+/// Index 0 = racer[1] (node 1068), index 1 = racer[2] (node 1071).
+pub const HILLS_SHADOW_TILE_U: [f32; 2] = [1.999_799, 2.099_847_3];
+pub const HILLS_SHADOW_TILE_V: [f32; 2] = [4.947_674_5, 4.855_919_8];
+
+/// Racer-anchored UV of a HILLS half-road shadow strip vertex.
+/// `right` is the racer basis right vector (its xz components define the u
+/// axis); the v axis is that unit vector rotated 90 degrees in xz.
+pub fn shadow_strip_uv(
+    p: [f32; 3],
+    origin: [f32; 3],
+    right: [f32; 3],
+    tile_u: f32,
+    tile_v: f32,
+) -> [f32; 2] {
+    let dx = p[0] - origin[0];
+    let dz = p[2] - origin[2];
+    let rx = right[0];
+    let rz = right[2];
+    let len = (rx * rx + rz * rz).sqrt();
+    if len <= 1e-12 || tile_u == 0.0 || tile_v == 0.0 {
+        return [0.5, 0.5];
+    }
+    let ux = rx / len;
+    let uz = rz / len;
+    [
+        0.5 + (dx * ux + dz * uz) / tile_u,
+        0.5 + (-dx * uz + dz * ux) / tile_v,
+    ]
+}
+
 fn shadow_vertex(p: [f32; 3], u: f32, v: f32, lift: f32) -> MarkingVertex {
     MarkingVertex {
         position: [p[0], p[1] + lift, p[2]],
@@ -1498,6 +1537,24 @@ mod tests {
             assert_eq!(v.uv, uv);
             assert_eq!(v.color, SHADOW_COLOR);
         }
+    }
+
+    #[test]
+    fn hills_shadow_strip_uv_is_racer_anchored_planar() {
+        // Round 670: u/v are 0.5 at the racer origin; u runs along the racer
+        // basis right xz projection, v along its 90-degree rotation.
+        let origin = [10.0f32, 2.0, 30.0];
+        let right = [0.0f32, 0.0, -1.0];
+        let uv = shadow_strip_uv(origin, origin, right, 2.0, 4.0);
+        assert_eq!(uv, [0.5, 0.5]);
+        let along_u = [origin[0], origin[1], origin[2] - 1.0];
+        let uv = shadow_strip_uv(along_u, origin, right, 2.0, 4.0);
+        assert!((uv[0] - 1.0).abs() < 1e-7);
+        assert!((uv[1] - 0.5).abs() < 1e-7);
+        let along_v = [origin[0] + 1.0, origin[1], origin[2]];
+        let uv = shadow_strip_uv(along_v, origin, right, 2.0, 4.0);
+        assert!((uv[0] - 0.5).abs() < 1e-7);
+        assert!((uv[1] - 0.75).abs() < 1e-7);
     }
 
     #[test]

@@ -5890,6 +5890,7 @@ impl Engine {
         // so depth write of the near quad prevented the far leaf behind it
         // from ever being composited under the fractional-alpha edges.
         let mut scene_order: Vec<usize> = (0..self.scene.batches.len()).collect();
+        let mut retail_props_sorted = false;
         // Round 700: retail `sub_437770` walks `block[current_sector].nbdData`
         // in table order (view0 pass) and `sub_434690` emits each block's
         // geometry grouped by texture, followed by the block's chunk-6 marking
@@ -5944,8 +5945,18 @@ impl Engine {
                     let mut ordered: Vec<usize> = Vec::with_capacity(n);
                     for &bl in &block_order {
                         // Block static geometry, texture index ascending.
+                        // Round 702: `sub_523520` puts the cutout-alpha
+                        // records (`material[8]&4`, i.e. `alpha_test`) into
+                        // the depth buckets, not the per-block opaque list;
+                        // they are drawn later by the frame's final
+                        // `sub_510C50(1)` walk (see props phase below).
                         let mut st: Vec<usize> = (0..n)
-                            .filter(|&i| !placed[i] && !is_mark(i) && batch_block(i) == Some(bl))
+                            .filter(|&i| {
+                                !placed[i]
+                                    && !is_mark(i)
+                                    && !self.scene.batches[i].alpha_test
+                                    && batch_block(i) == Some(bl)
+                            })
                             .collect();
                         st.sort_by_key(|&i| {
                             self.scene.batches[i]
@@ -5971,6 +5982,108 @@ impl Engine {
                             ordered.push(i);
                         }
                     }
+                    // Round 702: retail `sub_437770` does NOT draw cutout
+                    // alpha records inside a block.  `sub_434690` (chunk
+                    // polygons) and `sub_436A20` (XObj records) only append
+                    // 64-byte records to linked lists; `sub_435A30` flushes
+                    // the opaque (material flags&4 == 0) list per block, and
+                    // after all blocks `sub_510C50(1)` merges the 4000
+                    // view-z buckets (`sub_523520`: bucket =
+                    // clamp(int((avg_view_z - a2 + 6)*8), 0, 3999), a2 = 0 /
+                    // 10 / 6 / 0 for the chunk lists (v50,10) / (v50+1,7) /
+                    // 8 / 9) and walks them from bucket 3999 down to 0 --
+                    // farthest first, insertion order inside a bucket.
+                    // The cutout set (alpha_test after the Round-702 FSH
+                    // palette predicate) is exactly the oracle props set;
+                    // the two global kind-1 horizon objects (GRB1 32 tris /
+                    // GRD1 10 tris) are appended to the same depth-list tail
+                    // by the two `sub_436A20(&dword_64F194 / &dword_64F19C)`
+                    // calls at the end of `sub_437770`.
+                    {
+                        let cam = self.camera.position;
+                        let fwd = self.camera.forward();
+                        let mut horizon: std::collections::HashSet<u32> =
+                            std::collections::HashSet::new();
+                        for p in &self.global_horizon_polys_debug {
+                            horizon.insert(p.vertex_base);
+                            for t in &p.triangles {
+                                for &v in t {
+                                    horizon.insert(v);
+                                }
+                            }
+                        }
+                        let is_horizon = |bi: usize| -> bool {
+                            self.scene.batches[bi]
+                                .indices
+                                .iter()
+                                .any(|i| horizon.contains(i))
+                        };
+                        let is_prop = |bi: usize| -> bool {
+                            self.scene.batches[bi].alpha_test || is_horizon(bi)
+                        };
+                        let avg_depth = |bi: usize| -> f32 {
+                            let b = &self.scene.batches[bi];
+                            let mut sum = 0.0f64;
+                            let mut cnt = 0usize;
+                            let mut seen: Vec<u32> = Vec::new();
+                            for &i in &b.indices {
+                                if seen.contains(&i) {
+                                    continue;
+                                }
+                                seen.push(i);
+                                if let Some(v) = self.scene.vertices.get(i as usize) {
+                                    // Round 702: the retail bucket uses the
+                                    // view-space z of the record's 4 vertices.
+                                    // Horizon batches also hold polygons behind
+                                    // the camera (negative z): exclude those
+                                    // from the batch-level representative depth
+                                    // (they are clipped away anyway and their
+                                    // retail bucket would be 0 = drawn last).
+                                    let d = (v.position - cam).dot(fwd);
+                                    if d > 0.0 {
+                                        sum += d as f64;
+                                        cnt += 1;
+                                    }
+                                }
+                            }
+                            if cnt == 0 {
+                                0.0
+                            } else {
+                                (sum / cnt as f64) as f32
+                            }
+                        };
+                        let mut props: Vec<usize> =
+                            (0..n).filter(|&i| !placed[i] && is_prop(i)).collect();
+                        // `sub_523810` walks the depth buckets from 3999 -> 0
+                        // (farthest first); equal buckets keep insertion
+                        // order (stable sort; `props` is in batch order).
+                        props.sort_by(|&a, &b| {
+                            // The two global kind-1 horizon objects are
+                            // appended to the depth-list tail by the last
+                            // `sub_436A20(&dword_64F194 / &dword_64F19C)`
+                            // calls of sub_437770, i.e. they are the LAST
+                            // records pushed into the depth buckets; their
+                            // (long) polygons clamp to bucket 3999, so they
+                            // come first in the 3999->0 walk (oracle od294
+                            // GRB1 32, od295 GRD1 10).  A whole-batch
+                            // average would drown them in the horizon's
+                            // behind-camera polygons, so pin them ahead of
+                            // the per-bucket props.
+                            let (ha, hb) = (is_horizon(a), is_horizon(b));
+                            hb.cmp(&ha).then_with(|| {
+                                avg_depth(b)
+                                    .partial_cmp(&avg_depth(a))
+                                    .unwrap_or(std::cmp::Ordering::Equal)
+                            })
+                        });
+                        for i in props {
+                            if !placed[i] {
+                                placed[i] = true;
+                                ordered.push(i);
+                            }
+                        }
+                        retail_props_sorted = true;
+                    }
                     ordered.extend((0..n).filter(|&i| !placed[i]));
                     if ordered.len() == n {
                         scene_order = ordered;
@@ -5978,7 +6091,7 @@ impl Engine {
                 }
             }
         }
-        {
+        if !retail_props_sorted {
             let cam = self.camera.position;
             let fwd = self.camera.forward();
             let depth = |bi: usize| (self.scene.batches[bi].center - cam).dot(fwd);

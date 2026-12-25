@@ -71,9 +71,18 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
       `CameraPose` 新字段(slot/pitch_offset_turns/blend_to_kind/lens 证据)已入 YAML，
       `stride` 纠正为真实 0x190；`camera_override_slots` 已入 arrays；Rust 新类型
       ascii16/u8x4/f32x7/u8x32 及 2 个 golden 测试。来源见 DUMP_COVERAGE。
-- [ ] **二级对象（剩余）**：CameraPose 0x190 尾部只被其它 kind 使用的字段、
+- [x] **二级对象（剩余）**：CameraPose 0x190 尾部只被其它 kind 使用的字段、
       RacerInfo 的 UNKNOWN 字段(0x1c/0x24/0x30 与 0x40..0x54 参数名)、
-      其他静态数组与跨对象引用图。
+      其他静态数组与跨对象引用图。**R679 收尾**：复算全 layout **698 fields /
+      3508 B / 0 unknown / 0 gaps**（CameraPose 68 fields 400/400；RacerInfo 25
+      fields 112/112）；`0x1c roster_flags`、`0x24 driver_profile_flag_0x24`、
+      `0x30 driver_profile_word_0x30` 已命名（inferred；0x24 唯一 reader
+      sub_4D1C80:185 bool gate，0x30 无 reader），0x40..0x54 为中性名
+      `ai_tuning_0x40..0x54`（语义参数名仍 UNKNOWN）；尾部 lens_distance_bias/gain、
+      `kind10_tuning_0x160`、blend_* 等已入 YAML + 两份 golden（552/25/68 keys）。
+      `object_refs` 33 nodes / 61 edges（8/8 racer→info→agent、camera→racer0、
+      road_node 1065）；4 arrays + 4 pointer_arrays + 5 instances + VRoad 1087 均已导出。
+      断言与 caveat 见 `build/recon/round679/s1_closeout679_REPORT.md`。
 - [x] **AI AgentBlock 字段（初始化/空编组）**：`AgentBlock` 0x68 layout 已写入 YAML，
       8 条 `racer_agents` 进 `state.json` 与 gstate golden；owner/eligible_tick/
       follower_count/selected_follower 等有反编译+数值断言；+0x24/+0x60 不映射。
@@ -87,8 +96,14 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
       gstate frame1618；键盘 `0x5C3AD0[0x11]=1`、`0x81AC38=00000007`、
       `0x8554B0` 玩家0缓存=0x07000000；Rust 解码测试得到 flags7→gear7_flag。
       注意 scan0x11 本次绑定落在 flags/gear7，不是模拟轴。
-- [ ] **驾驶输入（非零模拟量）**：尚未采到非零 steer/throttle/brake 的轴/方向键
-      样本与平滑→车态数值链；需要按键选择真实轴绑定或手柄轴后再抓一份动态样本。
+- [x] **驾驶输入（非零模拟量）**：**R679 收尾**（数据来自 R676 `live_series.json`
+      1867 行 + 12 快照）：tick 514 W down（修法 B 重绑 throttle slot）→ tick 519
+      `in_throttle/throttle_request=255` → `throttle_input` 16→32→…→255（每 2 tick
+      +16，最大步长 16，sub_4FEB60 平滑）→ `throttle_amount =
+      min(throttle_input/255,1)` 0.062745→1.0（1867/1867 行等式）→ speed 0.075@519
+      →1.281336@544→30.519455 m/s@1071。`in_steer` 自 tick 773 非零（127/128，9 段）；
+      tick 832 快照 `requested_steering=smoothed_steering=127`、`steering_magnitude=1.0`。
+      仍缺：brake 非零样本、真实手柄模拟轴（本轮是 keyboard→throttle slot 重绑）。
 - [x] **RNG（纠正旧 TLS 结论）**：pairfinal 是单线程 CRT；`dwTlsIndex=-1`，
       getter 0x560AFC→ptd 0x19FE68→state `0x19FE74=0x2ED834F2`，next
       `0x375C7743/rand 0x375C`；`dump_rng.py` 导出 `rng.json/rng_state.bin` 并校验

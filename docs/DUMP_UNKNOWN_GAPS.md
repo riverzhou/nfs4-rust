@@ -1,5 +1,22 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round670 合并计数（s1-gap670）：全 layout fields 556、covered 2860、unknown 648、gaps 35**（Racer 417 fields / covered 2152 / unknown 620 / gaps 28；其它 layout 不变）。
+
+> **Round 670 更新（2026-12-25）**：静态闭合 Racer **13 字段 / 45 B**（10 inferred + 3 verified；
+> 5 个 full dump × 8 racer = 40）：
+> - 0x5A8 `racer_state_flags`（u32 位标志，0x5A9 bit 0x200=反向）、0x5AC `racer_event_flags`
+>   （u32 事件位图，sub_409600 的 dword_5CBC5C[event] 表）；0x2A8 `respawn_counter`
+>   （sub_448E60 自增）；0x6E8 `ai_group_candidate_racer_ptr`（sub_40BBD0/sub_40C2B0）；
+>   0x7FC `ai_target_node_offset`（i16，sub_5241C0/sub_417260）。
+> - 0xA84..0xA98 五个 u8x4 `mirror_part_effect_flag_*`（:OLM/:ORM 镜部件一次性 latch，
+>   sub_44A510/sub_50E3xx/sub_4D1E04；0xA84+i，i<model+0x11C=18/20）；0xA98..0xAC4 仍未知。
+> - 3 个 verified 对齐 padding：0x7FE u16、0x82C u8x4、0xA07 u8（反汇编无操作数、全 0）。
+> - 计数：Racer fields 404→**417**，covered 2107→**2152**/2772（77.63%），unknown
+>   665→**620**，gaps 34→**28**（0x2A8/0x5A8/0x6E8/0x7FC/0x82C/0xA07 六个 gap 消失；
+>   0xA84..0xAC4→0xA98..0xAC4）；全 layout fields 543→**556**、covered 2815→**2860**、
+>   unknown 693→**648**、gaps 41→**35**；实例级 unknown 5460→**5100** B。golden 每文件
+>   +13 key×8 racer；证据 `build/recon/round670/`。
+
 > **Round669 合并计数（s1-gap669）：全 layout fields 543、covered 2815、unknown 693、gaps 41**（Racer 404 fields / covered 2107 / unknown 665 / gaps 34；其它 layout 不变）。
 
 > **Round 669 更新（2026-12-25）**：静态闭合 Racer 尾部与 AI 状态 **17 字段 / 116 B**

@@ -1,5 +1,15 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round670 合并计数（s1-gap670）：全 layout fields 556、covered 2860、unknown 648、gaps 35**（Racer 417 fields / covered 2152 / unknown 620 / gaps 28；其它 layout 不变）。
+
+> **Round 670（2026-12-25）**：静态闭合 Racer **13 字段 / 45 B**（5 dumps×8 racer=40）。
+> 0x5A8 `racer_state_flags`（u32 位标志，含 0x5A9 bit 0x200 反向标志）、0x5AC
+> `racer_event_flags`（u32 事件位图，sub_409600 的 dword_5CBC5C[event] 表）、0x2A8
+> `respawn_counter`（sub_448E60 自增）、0x7FC `ai_target_node_offset`（i16，sub_5241C0/
+> sub_417260）、0xA84..0xA98 五个 u8x4 `mirror_part_effect_flag_*`（:OLM/:ORM 镜部件
+> latch，sub_44A510/sub_50E3xx）；另有 3 个已证对齐 padding（0x7FE u16、0x82C u8x4、
+> 0xA07 u8，均为 verified）。详见文末 Round670 小节。
+
 > **Round669 合并计数（s1-gap669）：全 layout fields 543、covered 2815、unknown 693、gaps 41**（Racer 404 fields / covered 2107 / unknown 665 / gaps 34；其它 layout 不变）。
 
 > **Round 669（2026-12-25）**：静态闭合 Racer 尾部与 AI 状态 **17 字段 / 116 B**（全部
@@ -2677,3 +2687,85 @@ bitwise 值。反编译语料 `re/decompiled/all/*.c` 与全 exe 反汇编
   测试的累计计数与 666 的 gap 形状；`python -m unittest discover -s tools/memory_recon
   -p "test_*.py"` 125 tests OK（8 skipped）；`s1_gap669_verify.py` 27/27 PASS。
   证据/quant/报告见 `build/recon/round669/`。
+
+## Round670：Racer 状态/事件 flags、AI 目标 node offset、respawn 计数、镜部件 latch 与 3 个对齐 padding（13 字段 / 45 B）
+
+`inferred` 10 个 + `verified` padding 3 个；读 5 个 full dump（pairfinal/gstatecheck/
+gstatecheck2/inputlive/inputlive2）×8 racer=40 与两份 numbers-only golden 的逐字段
+bitwise 值。反编译语料 `re/decompiled/all/*.c`、全 exe 反汇编
+`build/recon/round655_nfs4.disasm.txt`；脚本/证据在 `build/recon/round670/`。
+
+### 状态 flags 与事件位图（0x5A8 / 0x5AC，8 B）
+
+- `racer_state_flags` @0x5A8（u32，inferred）：多位状态字。字节 0x5A8 的 bit
+  0x01/0x02/0x04/0x08/0x10/0x20/0x40/0x80 都被 test（如 0x401333、0x40cb5d、
+  0x40ffc2、0x40a788、0x40bb68、0x410ec4、0x40cff9、0x4101eb），并有 or/and 置清位
+  （0x40bbb0/0x40bbbe = 0x10，0x40cfa9/0x40cfb7 = 0x40，0x410faa/0x4110b3 = 0x20）；
+  字节 0x5A9 的 bit 0x01/0x02/0x04/0x08 也被 test（0x4016de、0x402a0e、0x403024、
+  0x418bbe），其中 bit 0x200 测试点最多并在 sub_403220/sub_403430 与 dword_7C4CF0
+  比较（反向行驶状态）；字节 0x5AA bit 0x01（0x40fe89/0x41029c）；0x418059 的
+  `and WORD [eax+0x5A8],0xDF7F` 清 bit 0x80/0x2000。bit 0x40 与 0x830
+  `ai_special_state_deadline_tick` 同一组 sub_40CF60/sub_40D080 arm/expire。40/40
+  racer = 0x10000（即 byte 0x5AA bit0），单字段命名，未逐位命名。
+- `racer_event_flags` @0x5AC（u32，inferred）：活动事件位图。sub_409600:5 以
+  `a4[363] & dword_5CBC5C[event]` 去重，:8 用 OR 置位；dword_5CBC5C[0..29] 在
+  pairfinal 内存是 1<<event（加若干别名）。sub_409600 用 dword_5CBCBC/5CBCA0/
+  5CBC9C/5CBCA4/5CBCA8（0x40000/0x2000/0x10000/0x40000/0x80000）清位，并在 case
+  7/9/10/13/20 清零整字；sub_4038F0:10,22,27 清 0x4000/0x8000/0x01；sub_419530:33
+  清零。40/40 dumps = 0（无活动事件）。
+
+### AI target node offset 与 respawn 计数（0x7FC / 0x2A8）
+
+- `ai_target_node_offset` @0x7FC（i16，inferred）：sub_5241C0:84 写
+  `(参考 racer 的 road node，dword_7C4CF0!=0 时取反向) + dword_65A9D0*clamp(速度差,
+  +-10) - *(int*)(a1+0x7F8)`；sub_417260:31,37,49 与 sub_5241C0:84-94 以
+  dword_65A9D0 加减夹到 ±100；sub_4168E0:18,25,65 读有符号 word 与 flt_591DF8 比，
+  置/清 0x5A9 bit 0x200（经 sub_403220/sub_403430 的反向判定）；sub_417100:34、
+  sub_417554、sub_5241C0:29 清零。40/40 dumps = 0。全 exe 在 +0x7FC 只有 16 处
+  WORD 访存，无 +0x7FE/+0x7FD/+0x7FF。
+- `respawn_counter` @0x2A8（u32，inferred）：sub_448E60:8 在恢复例程开头
+  `++*(u32*)(result+680)`；调用者 sub_449160:41,44、sub_44DDD0:34（0x900 respawn
+  timer 路径后）。sub_448E60 随后清 spinout_counter(0x92C) 并用 sub_448C20/
+  sub_439AB0 重新摆位/定向；sub_405790（disasm 0x40572d）与 0x288..0x2AC 进度块一起
+  清零。40/40 dumps = 0。
+- `ai_group_candidate_racer_ptr` @0x6E8（ptr32，inferred）：sub_40BBD0 遍历 racer_table，
+  以 sub_41C9C0(road node 0xF8) 的进度差绝对值 ≤50 选最近候选（并列用 sub_4E9830
+  距离），存入 a1[442]（disasm 0x40bd67，开头 0x40bc21 清 0）；sub_40C2B0:8-12 在
+  flags(0x6C4)&0x10、0x5B0 leader==0 且本指针非 0 时调 sub_401530(ptr) 并用
+  sub_401940(2, racer, ..., ptr, 0.0) 组队。40/40 dumps = 0（未分组）。
+
+### 镜部件一次性 latch（0xA84..0xA98，20 B，5×u8x4）
+
+- `mirror_part_effect_flag_0_3/4_7/8_11/12_15/16_19` @0xA84/0xA88/0xA8C/0xA90/0xA94
+  （u8x4×5，inferred）：racer+0xA84+i 的第二个 per-FCE-part 一次性 latch，i 是完整
+  FCE part slot（sub_4EDAE0 循环上限 `*(model+0x11C)`；40 racer 的模型有 18 或 20 个
+  part 名，所以最大 index 19 → 0xA97）。sub_44A510:148-159 对 ':OLM'(0x5931f9)/':
+  ORM'(0x5931fe) 查出 slot 后检查 `*(racer+slot+0xA84)==0 && sub_4E9830(...)<a6`，
+  为真则置 1 并 `sub_448540(...,13,1.0,0)`；sub_50E3D5 / sub_50E44F 用
+  0x5BEDD4/0x5BEDE4 表的 ':OLM'/':ORM' 查 slot 后读同一字节，sub_4D1E04 也为 ':ORM'；
+  反汇编为 `cmp/mov BYTE [eax+part_index+0xA84]`（0x44a860/0x44a8ab、0x4d1e04、
+  0x50e3d5/0x50e44f）。5 dumps 的 8 个车型 part 名表中没有 ':OLM'/':ORM'，40/40
+  racer 这些字节全 0。0xA98..0xAC4（44 B）仍为未知（无直接 offset 访问、全 0）。
+- 计数：Racer fields 404→**417**，covered 2107→**2152**/2772（77.63%），unknown
+  665→**620**，gaps 34→**28**（0x2A8..0x2AC、0x5A8..0x5B0、0x6E8..0x6EC、0x7FC..0x800、
+  0x82C..0x830、0xA07..0xA08 消失；0xA84..0xAC4→0xA98..0xAC4）；全 layout fields 543→**556**、
+  covered 2815→**2860**、unknown 693→**648**、gaps 41→**35**；实例级 unknown
+  5460→**5100** B（8×620+12+8×8+8×8）。
+
+### 对齐 padding（静态证明，verified）
+
+- `ai_target_node_offset_align_pad` @0x7FE（u16）：位于 i16 0x7FC 与 4 字节对齐的
+  ai_state u32(0x800) 之间；反汇编无任何 +0x7FE/+0x7FD/+0x7FF 操作数，40/40 为 0。
+- `ai_special_state_align_pad` @0x82C（u8x4）：位于 lane_speed_smoothed f32(0x828) 与
+  8 字节对齐的 AI 特殊状态块(0x830..) 之间；无 +0x82C 操作数（4 个 0x82C 命中是无关
+  栈负偏移），0x828 是 4B float、0x830..0x838 是 4B dword，40/40 为 0。
+- `wrong_way_align_pad` @0xA07（u8）：3 个 1B sound-active(0xA04..0xA06，单字节
+  store) 与 u32 wrong_way_counter(0xA08) 之间；无 +0xA07 操作数，40/40 为 0。
+
+### golden 与产物
+
+- 两份 golden 各 8 racer×12 新键（values: racer_state_flags=0x10000，其它全 0），
+  逐字段 bitwise 对齐 pairfinal/gstatecheck2；删新键后与 base `3da25509` 相同。
+- 回归 `tools/memory_recon/test_racer_round670_fields.py`（3 tests），更新 round664..669
+  测试累计计数与 gap 形状（664/665 的 gaps 索引 17..19→16..18）；quant
+  `build/recon/round670/s1_gap670_quant.json`；证据 `s1_gap670_evidence.json`。

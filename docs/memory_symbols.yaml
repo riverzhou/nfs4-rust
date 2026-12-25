@@ -3117,6 +3117,84 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "leader racer pointer of the AI pursuit/pack group at racer+0x5B0: sub_401940:23 sets a2+0x5B0 = a4 (the group leader; a4+0x5B4 is the shared AgentBlock); reset sub_401B90:4. Readers: sub_402050:17 (v8 = leader; :53-56 when this racer is the group's selected leader it zeroes/cross-links the two racers' +0xA14), sub_402400:12,34,45,53, sub_4026B0:13,31,36, sub_41B0A0:11-15 (leader position for the AI target delta), sub_402C40.. and many more. All 5 dumps 0 (snapshots have no group leader assigned)."
+      - name: respawn_counter
+        offset: 0x2a8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 automatic-reset/respawn counter at racer+0x2A8 (680): writer sub_448E60:8 does ++*(result+680) at the top of the recovery routine (called from sub_449160:41,44 and sub_44DDD0:34 after the 0x900 respawn-timer path), before it clears spinout_counter (0x92C) and repositions/reorients the car via sub_448C20/sub_439AB0; sub_405790 (disasm 0x40572d) zeroes it together with the 0x288..0x2AC race-progress block. 40/40 dump racers = 0 (no automatic reset in the snapshots). Name inferred."
+      - name: ai_group_candidate_racer_ptr
+        offset: 0x6e8
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "ptr32 AI group-candidate racer pointer at racer+0x6E8 (1768): sub_40BBD0 loops dword_661AC8[0..dword_661A64) and picks the racer with the smallest |progress difference| <= 50 (progress via sub_41C9C0 on road node 0xF8, ties broken by sub_4E9830 distance), storing the winner in a1[442] = racer+0x6E8 (disasm 0x40bd67, zeroed at 0x40bc21). Reader sub_40C2B0:8-12: when flags(0x6C4)&0x10, 0x5B0 ai_leader_racer_ptr is still 0 and 0x6E8 != 0, it calls sub_401530 on it and sub_401940(2, racer, ..., candidate, 0.0) to form the agent group. 40/40 dump racers = 0 (no grouping active). Name inferred."
+      - name: racer_state_flags
+        offset: 0x5a8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 multi-bit state flag word at racer+0x5A8: byte 0x5A8 tests bits 0x01/0x02/0x04/0x08/0x10/0x20/0x40/0x80 (e.g. 0x401333, 0x40cb5d, 0x40ffc2, 0x40a788, 0x40bb68, 0x410ec4, 0x40cff9, 0x4101eb), with or/and bit updates at 0x40bbb0/0x40bbbe (0x10), 0x40cfa9/0x40cfb7 (0x40), 0x410faa/0x4110b3 (0x20); byte 0x5A9 bits 0x01/0x02/0x04/0x08 (0x4016de, 0x402a0e, 0x403024, 0x418bbe) with bit 0x200 tested repeatedly and compared with dword_7C4CF0 in sub_403220/sub_403430 (reverse-direction state); byte 0x5AA bit 0x01 (0x40fe89/0x41029c); 0x418059 AND WORD [eax+0x5A8],0xDF7F clears bits 0x80/0x2000. Bit 0x40 is tested/armed/cleared by sub_40CF60/sub_40D080 together with ai_special_state_deadline_tick(0x830). All 40 racers in the 5 dumps = 0x10000 (byte 0x5AA bit 0). Single flags word; individual bit names not fully resolved, name inferred."
+      - name: racer_event_flags
+        offset: 0x5ac
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 active-event bitmask at racer+0x5AC: sub_409600:5 tests a4[363] & dword_5CBC5C[event] and :8 ORs it in, where dword_5CBC5C[0..29] is 1<<event (plus aliases) in pairfinal memory; sub_409600 clears individual bits with dword_5CBCBC/5CBCA0/5CBC9C/5CBCA4/5CBCA8 (values 0x40000/0x2000/0x10000/0x40000/0x80000) and zeroes the word when an event ends (cases 7/9/10/13/20); sub_4038F0:10,22,27 clears dword_5CBC94/98/5C and sub_419530:33 zeroes it on state transitions; read at 0x409618. 40/40 dump racers = 0 (no active event). Name inferred."
+      - name: ai_target_node_offset
+        offset: 0x7fc
+        type: i16
+        phase: race
+        confidence: inferred
+        evidence: "signed 16-bit AI target road-node offset at racer+0x7FC (2044): sub_5241C0:84 writes it as (reference racer road node, reversed when dword_7C4CF0) + dword_65A9D0 * clamp(speed difference, +-10) - *(int*)(a1+0x7F8); sub_417260:31,37,49 and 5241C0:84-94 subtract/add dword_65A9D0 and clamp to +-100; sub_4168E0:18,25,65 reads the signed word, compares it with flt_591DF8 and sets/clears byte 0x5A9 bit 2 (reverse flag via sub_403220/sub_403430); sub_417100:34, sub_417554:..., sub_5241C0:29 zero it. 40/40 dumps = 0. Name inferred (AI target-node offset)."
+      - name: ai_target_node_offset_align_pad
+        offset: 0x7fe
+        type: u16
+        phase: race
+        confidence: verified
+        evidence: "PADDING (static proof, round670): the 2 bytes racer+0x7FE..0x800 sit between the 16-bit ai_target_node_offset at 0x7FC and the 4-byte-aligned ai_state u32 at 0x800. The whole-exe disassembly (build/recon/round655_nfs4.disasm.txt) has zero operands mentioning +0x7FE/+0x7FD/+0x7FF; all nearby accesses are WORD at +0x7FC (16 sites) or dword from +0x800, and all 40 dump racers are zero."
+      - name: ai_special_state_align_pad
+        offset: 0x82c
+        type: u8x4
+        phase: race
+        confidence: verified
+        evidence: "PADDING (static proof, round670): 4 bytes racer+0x82C..0x830 after lane_speed_smoothed f32(0x828) and before the 8-byte-aligned AI special-state block starting at 0x830. No disassembly operand uses +0x82C (the four 0x82C hits are negative stack offsets [esp/ebp-0x82C] in unrelated code); accesses at 0x828 are 4-byte float ops (sub_40FE70:8-22, sub_419530, sub_41B0A0) and 0x830..0x838 are 4-byte dwords (sub_40CF60, sub_40D080); all 40 dump racers zero."
+      - name: wrong_way_align_pad
+        offset: 0xa07
+        type: u8
+        phase: race
+        confidence: verified
+        evidence: "PADDING (static proof, round670): 1 byte racer+0xA07 between the three 1-byte sound-active flags (0xA04/0xA05/0xA06, set by sub_4448D0 and sub_44B0F0) and the u32 wrong_way_counter at 0xA08. No operand mentions +0xA07; the 0xA04..0xA06 writes are single BYTE stores, 0xA08 is a DWORD (sub_427710:15,29), and all 40 dump racers are zero."
+      - name: mirror_part_effect_flag_0_3
+        offset: 0xa84
+        type: u8x4
+        phase: race
+        confidence: inferred
+        evidence: "mirror_part_effect_flag_0_3 covers bytes 0..3 of the racer+0xA84 latch array; second per-FCE-part one-shot latch byte array at racer+0xA84+i, indexed by the full FCE part slot (sub_4EDAE0 loops i < *(model+0x11C); the 40 racer models have 18 or 20 named slots). sub_44A510:148-159 checks *(racer+i+0xA84)==0 and sub_4E9830(...)<a6, then sets the byte to 1 and calls sub_448540(...,13,1.0,0) for the ':OLM' (0x5931f9) and ':ORM' (0x5931fe) name lookups; sub_50E3D5 / sub_50E44F test the same byte after ':OLM'/':ORM' lookup from tables 0x5BEDD4/0x5BEDE4, and sub_4D1E04 tests it for ':ORM'. Disassembly shows cmp/mov BYTE [eax+part_index+0xA84] (0x44a860/0x44a8ab, 0x4d1e04, 0x50e3d5/0x50e44f). The 8 car models in the 5 dumps contain neither ':OLM' nor ':ORM' in their part-name table, so all 40 racers read 0 at every byte. Name inferred: mirror-part effect latch."
+      - name: mirror_part_effect_flag_4_7
+        offset: 0xa88
+        type: u8x4
+        phase: race
+        confidence: inferred
+        evidence: "mirror_part_effect_flag_4_7 covers bytes 4..7 of the racer+0xA84 latch array (same writer/reader evidence as mirror_part_effect_flag_0_3); all 0 in the 5 dumps."
+      - name: mirror_part_effect_flag_8_11
+        offset: 0xa8c
+        type: u8x4
+        phase: race
+        confidence: inferred
+        evidence: "mirror_part_effect_flag_8_11 covers bytes 8..11 of the racer+0xA84 latch array; all 0 in the 5 dumps."
+      - name: mirror_part_effect_flag_12_15
+        offset: 0xa90
+        type: u8x4
+        phase: race
+        confidence: inferred
+        evidence: "mirror_part_effect_flag_12_15 covers bytes 12..15 of the racer+0xA84 latch array; all 0 in the 5 dumps."
+      - name: mirror_part_effect_flag_16_19
+        offset: 0xa94
+        type: u8x4
+        phase: race
+        confidence: inferred
+        evidence: "mirror_part_effect_flag_16_19 covers bytes 16..19 of the racer+0xA84 latch array. The full FCE part count at model+0x11C is 18 or 20 across the 40 racers, so a valid part slot can be 19 and the largest reachable latch byte is 0xA84+19 = 0xA97; all zero (no model has an ':OLM'/':ORM' part)."
   CameraPose:
     # 32 camera modes x 2 slots, 0x190 (400 B) per object:
     #   unk_65A9F0 + 0x320*kind + 0x190*slot; pointer table dword_660DF0[2*kind+slot].

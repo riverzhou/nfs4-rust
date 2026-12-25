@@ -1,5 +1,15 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round669 合并计数（s1-gap669）：全 layout fields 543、covered 2815、unknown 693、gaps 41**（Racer 404 fields / covered 2107 / unknown 665 / gaps 34；其它 layout 不变）。
+
+> **Round 669（2026-12-25）**：静态闭合 Racer 尾部与 AI 状态 **17 字段 / 116 B**（全部
+> `inferred`；5 dumps×8 racer=40）。0xA2C..0xA5C 为 4×f32x3 车轮 FCE 部件半尺寸（sub_508D70→
+> sub_4ECAC0；sub_4497D0 读）；0xA6C/0xA70 glow-A 源色（sub_508590→sub_44E380）；
+> 0xA74..0xA84 每 FCE 部件一次性特效 latch（sub_44A510 等，4×u8x4）；0xAC4 f32x3 spinout 烟
+> 偏移（sub_5084D0→sub_44D7E0）；0xAD0 部件可见性模式（sub_508D70→sub_50DD60）；0x80C f32x3
+> AI 目标 delta（sub_40DFA0→sub_41B8B0）；0x830/0x834/0x838 AI 特殊状态 deadline/active/
+> stuck 计数（sub_40CF60/41B8B0）；0x5B0 AI leader 指针（sub_401940）。详见文末 Round669 小节。
+
 > **Round668 合并计数（s1-gap668）：全 layout fields 526、covered 2699、unknown 809、gaps 43**（Racer 387 fields / covered 1991 / unknown 781 / gaps 36；其它 layout 不变）。
 
 > **Round 668（2026-12-25）**：静态闭合 `Racer:0x900..0x9BC` **34 字段 / 188 B**（全部
@@ -2572,3 +2582,98 @@ bitwise 值。反编译语料 `re/decompiled/all/*.c` 与全 exe 反汇编
   665/666/667 测试的累计计数；`quantify_unknown_gaps.py` 与这些测试的 SIZES 增加
   `f32x9:36`。`s1_gap668_verify.py` 25/25 PASS（含 40 racer 数值断言、golden 与 dump 的
   544 次逐字段位型比较、HEAD 旧键不变）。证据/quant/报告见 `build/recon/round668/`。
+
+## Round669：Racer 尾部车轮外形/glow 源色/部件 latch、spinout 偏移、AI 目标与状态（17 字段 / 116 B）
+
+全部 `inferred`；读 5 个 full dump（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2）
+×8 racer=40 与两份 numbers-only golden 的逐字段 bitwise 值。反编译语料
+`re/decompiled/all/*.c` 与全 exe 反汇编 `build/recon/round655_nfs4.disasm.txt`；
+脚本/证据在 `build/recon/round669/`。
+
+### 车轮 FCE 部件半尺寸（0xA2C..0xA5C，4×f32x3=48 B）
+
+- `wheel_extent_0..3` @0xA2C/0xA38/0xA44/0xA50（f32x3，轮序 FL/FR/RR/RL 与
+  ':HLFW'/':HRFW'/':HRRW'/':HLRW' 一致）：`sub_508D70:113-140` 先把 4 个三元组写
+  `unk_5BED04/08/0C`（dump=0.18/0.19/0.19），再按高/中 LOD 的轮部件名列表
+  （':HLFW'→':MLFW'、':HRFW'→':MRFW'、':HRRW'→':MLRW'、':HLRW'→':MRRW'）找 part 并调
+  `sub_4ECAC0(fce_model, i, racer+651|654|657|660)` 覆盖。`sub_4ECAC0:20-24,37-156`
+  用顶点数 `*(model+4*i+1312)`、顶点基址
+  `*(model+20)+8248+12**(model+4*i+1056)` 求每轴 (max-min)*`dbl_59A254`（=0.5）。
+  读者 `sub_4497D0:47` 把 `triple[wheel]` 的 z/x 分量按 `1-|sin|` 混合成每轮
+  skid/smoke 发射尺寸；`sub_44AEA0:16`、`sub_44ADA0:15` 在 `sub_44B820` 的轮循环中
+  按轮调用，结果送 `sub_539A70`。数值：pairfinal 8 racer×4 轮 = 32/32 与 FCE 顶点
+  公式逐项一致（abs err <1e-7；名字表在 model+0xE28、数量 model+0x11C）。
+- 残留：0xA84..0xAC4 64 B（未被任何字段或访问覆盖，5 dumps 全 0）。
+
+### glow-A 源色（0xA6C/0xA70，8 B）
+
+- `glow_a_source_color` @0xA6C / `glow_a_source_color_secondary` @0xA70（u32）：
+  `sub_508590:8-15` 写 0xFF8080FF（前者），后者默认 0xFFFF8080，car_catalog_id
+  (info+0x10) 为 12/22 时也 0xFF8080FF；仅 `flags(0x1F8)&0x20` 时由
+  `sub_508D70:34-35` 调用（与 glow-A 渲染门一致）。`sub_44E380:33-34` 把这两个
+  dword 拷入 glow_a_color(0x75C)/glow_a_color_secondary(0x760)。5 dumps 全 0
+  （glow-A 路径在这些帧未开）。
+
+### 每 FCE 部件一次性特效 latch（0xA74..0xA84，16 B）
+
+- `part_effect_flag_0_3/4_7/8_11/12_15`（u8x4×4）：`racer+0xA74+i` 是按高 LOD 部件
+  索引 i 的 1 B latch（i 索引 FCE model+0xA28 的表，count `*(model+0x58)` 在 40 个
+  racer 为 15 或 16）。`sub_44A510:221-223` 对 ':LICENSE'-like part、:233-257 对名称
+  首字母 H/T/S/R/B/P 的 part 在距离门内用 part 位置 `sub_528200` 并置 1（同时
+  `sub_448540(...,13,1.0,0)`）；`sub_44E620:118-123`、`sub_50A3B0:278-286` 跳过已为
+  1 的 part；`sub_507900:96` 也读。5 dumps 40 racer 全 0。
+
+### spinout 烟偏移（0xAC4 f32x3）+ 部件可见性模式（0xAD0 u32）
+
+- `spinout_smoke_offset` @0xAC4（f32x3）：`sub_44D7E0:26-36`（重复于 :46-56）以
+  racer.position + right(0x34)*0xAC4 + up(0x40)*0xAC8 + forward(0x4C)*0xACC 调
+  `sub_527E80`/`sub_528090`（spinout 烟），受 0x90C!=0 与 0x92C 门控。写者
+  `sub_5084D0:9-34`（仅 `sub_508D70:112` 调）：x=y=0，z = v4 = fce_model+84 的 float
+  ×0.85（v6=0）/-0.25（v6=1）/-0.85（v6=2），v6=`sub_472FD0(sub_473410(info+0x10))`
+  （car catalog byte +953）。数值 40/40：x=y=0 且 z 恰为三乘积之一。
+- `part_visibility_mode` @0xAD0（u32）：`sub_508D70:141-151` 写 0/1/2：car_id
+  (info+0x14)<=0x31 且 `sub_472D10(car_id)==0` 时，`sub_472C30`（car record +888 bit
+  0x200）→2，`sub_472BE0`（bit 0x100）→1。读者 `sub_50DD60:80-104`：0→v66=true，
+  1→(car_info+36)==0，2→false；v66 配合 `dword_8287C0&1` 把 part 可见性 v61 清 0
+  （:147 也读 0xAD0 的推导 v66）。5 dumps 序列：pairfinal [0,2,0,0,0,0,0,0]、
+  gstatecheck/gstatecheck2 [0,0,2,0,0,0,0,0]、inputlive [0,2,0,0,0,0,0,0]、
+  inputlive2 [0,2,0,0,0,0,2,0]（只观测到 0/2）。
+
+### AI 目标 delta、特殊状态与 leader 指针（0x80C/0x830/0x834/0x838/0x5B0）
+
+- `ai_target_delta` @0x80C（f32x3）：`sub_40DFA0:17-20` 调 `sub_41B8B0(racer)` 把返回
+  3 个 float 存 a1[515..517]；:21-27 用 a1[517]（0x814）的 atan2 求目标方位角并与
+  0x208 heading 角比较。`sub_41B8B0:83-86` 返回分支向量（如 `sub_41B0A0:11-18`
+  = leader(0x5B0)->position(8) − racer->position(8)）；AI 更新 `sub_40FB90:22`、
+  `sub_40FD90:21` 调 `sub_40DFA0`。数值：racer0（玩家）恒 0；pairfinal/inputlive/
+  inputlive2 各 7 个 AI 非零（13..19 m），gstatecheck/gstatecheck2 全 0。
+- `ai_special_state_deadline_tick` @0x830（u32）/ `ai_special_state_active` @0x834
+  （u32）：`sub_40CF60:8-41` 维护 0/1 active 与 deadline = a3(160)+tick，:14 以
+  tick<deadline 续期；`sub_40D080:4-9` 到期清状态。active 读者 `sub_40FB90:24`、
+  `sub_40FD90:22`、`sub_40D0E0:20`、`sub_40D1E0:9`、`sub_40D260:12`；调用者
+  `sub_40D1E0:8`、`sub_40D260:11`、`sub_40D0E0:24,28`。40 racer 都 0（未武装）。
+- `ai_stuck_counter` @0x838（u32）：`sub_41B8B0:70` 在
+  |local_velocity_forward(0x43C)|<`dbl_591F58` 时 ++；:71 用低字节 bit 0x20 选
+  `sub_41B1D0`/`sub_41B6D0`；:75-78 >1000 清 0 并 `sub_448FC0(...,6)`；:46 清 0。
+  反汇编 `0x41b9b7 inc [eax+0x838]`。40 racer 都 0。
+- `ai_leader_racer_ptr` @0x5B0（ptr32）：`sub_401940:23` 把 a2+0x5B0 设为组 leader
+  a4（a4+0x5B4 是共享 AgentBlock）；`sub_401B90:4` 复位。读者
+  `sub_402050:17`（:53-56 当本 racer 是组 leader 时走 partner 互写 0xA14 路径）、
+  `sub_402400:12,34,45,53`、`sub_4026B0:13,31,36`、`sub_41B0A0:11-15`（leader 位置
+  差）等。5 dumps 全 0（未分组）。
+- 残留：0x5A8..0x5B0 8 B（0x5A8/9/A/B byte flags、0x5AC 事件位仍未知）、
+  0x82C..0x830 4 B（AI 状态前的 1 个未命名 dword）、0xA07 1 B 保持。
+
+### 计数与产物
+
+- `quantify_unknown_gaps.py` 复算：Racer fields 387→**404**，covered 1991→**2107**/2772
+  （71.83%→**76.01%**），unknown 781→**665**，gaps 36→**34**（0x80C..0x818 消失；0xA2C..
+  0xA5C 消失；0xA6C..0xAD4→0xA84..0xAC4；0x5A8..0x5B4→0x5A8..0x5B0；0x82C..0x83C→
+  0x82C..0x830）；全 layout fields 526→**543**、covered 2699→**2815**、unknown 809→**693**、
+  gaps 43→**41**；实例级 unknown 6388→**5460** B（8×665+12+8×8+8×8）。
+- 两份 golden 各按字母序插入 17 新键（8 racer×17=136 值/文件），值从 pairfinal /
+  gstatecheck2 dump 逐字段 bitwise 写出；删新键后与 HEAD 逐值相同。
+- 回归 `tools/memory_recon/test_racer_round669_fields.py`（3 tests），更新 round664..668
+  测试的累计计数与 666 的 gap 形状；`python -m unittest discover -s tools/memory_recon
+  -p "test_*.py"` 125 tests OK（8 skipped）；`s1_gap669_verify.py` 27/27 PASS。
+  证据/quant/报告见 `build/recon/round669/`。

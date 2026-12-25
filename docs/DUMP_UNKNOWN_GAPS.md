@@ -1,5 +1,25 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round669 合并计数（s1-gap669）：全 layout fields 543、covered 2815、unknown 693、gaps 41**（Racer 404 fields / covered 2107 / unknown 665 / gaps 34；其它 layout 不变）。
+
+> **Round 669 更新（2026-12-25）**：静态闭合 Racer 尾部与 AI 状态 **17 字段 / 116 B**
+> （全部 `inferred`；5 个 full dump × 8 racer = 40）：
+> - 0xA2C..0xA5C `wheel_extent_0..3`（4×f32x3，FCE 轮部件 (max-min)*0.5；sub_508D70→
+>   sub_4ECAC0 写，sub_4497D0:47 读）；0xAC4 `spinout_smoke_offset`（f32x3，
+>   sub_5084D0→sub_44D7E0）；0xAD0 `part_visibility_mode`（sub_508D70→sub_50DD60）。
+> - 0xA6C/0xA70 `glow_a_source_color[_secondary]`（sub_508590，sub_44E380:33-34 拷入
+>   glow_a_color/color_secondary）；0xA74..0xA84 `part_effect_flag_{0_3,4_7,8_11,12_15}`
+>   （u8x4×4，每 FCE 高 LOD 部件一次性特效 latch，sub_44A510 等）。
+> - 0x80C `ai_target_delta`（f32x3，sub_40DFA0→sub_41B8B0）；0x830 `ai_special_state_
+>   deadline_tick` / 0x834 `ai_special_state_active` / 0x838 `ai_stuck_counter`
+>   （sub_40CF60 / sub_41B8B0）；0x5B0 `ai_leader_racer_ptr`（sub_401940）。
+> - 计数：Racer fields 387→**404**，covered 1991→**2107**/2772（76.01%），unknown
+>   781→**665**，gaps 36→**34**（0x80C..0x818、0xA2C..0xA5C 消失；0xA6C..0xAD4→
+>   0xA84..0xAC4；0x5A8..0x5B4→0x5A8..0x5B0；0x82C..0x83C→0x82C..0x830）；全 layout
+>   fields 526→**543**、covered 2699→**2815**、unknown 809→**693**、gaps 43→**41**；
+>   实例级 unknown 6388→**5460** B。golden 每文件 +17 key×8 racer（bitwise 对照
+>   pairfinal/gstatecheck2）；证据 `build/recon/round669/`。
+
 > **Round668 合并计数（s1-gap668）：全 layout fields 526、covered 2699、unknown 809、gaps 43**（Racer 387 fields / covered 1991 / unknown 781 / gaps 36；其它 layout 不变）。
 
 > **Round 668 更新（2026-12-25）**：静态闭合 Racer `0x900..0x9BC` 的 **34 字段 / 188 B**

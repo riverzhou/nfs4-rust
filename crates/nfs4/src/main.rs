@@ -768,6 +768,9 @@ fn main() -> Result<()> {
                 // Round727: racer0+0x453 HUD gear byte (`sub_4D3CF0`'s v63
                 // source: 1 -> N, 2 -> '1', 0 -> 'R').
                 let mut gear_byte: Option<u8> = None;
+                // Round729: racer0+0x43C HUD speedometer needle input
+                // (`sub_4D3950` -> `sub_4D3A70(a2)`).
+                let mut hud_speed: Option<f32> = None;
                 if let Some(rs) = v["tick451_racers"].as_array() {
                     for (ri, r) in rs.iter().enumerate() {
                         if let Some(p) = r["pos"].as_array() {
@@ -821,6 +824,11 @@ fn main() -> Result<()> {
                             }
                             if ri == 0 && 0x453 < bytes.len() {
                                 gear_byte = Some(bytes[0x453]);
+                            }
+                            if ri == 0 && 0x440 <= bytes.len() {
+                                hud_speed = Some(f32::from_le_bytes(
+                                    bytes[0x43c..0x440].try_into().unwrap(),
+                                ));
                             }
                         }
                         bases.push(basis);
@@ -940,9 +948,12 @@ fn main() -> Result<()> {
                             if let Some(g) = gear_byte {
                                 engine.set_hud_gear_byte(g);
                             }
+                            if let Some(sp) = hud_speed {
+                                engine.set_captured_hud_speed(sp);
+                            }
                             log::info!(
-                                "captured overlay hud_opponents: 8 state-built rows, gear byte {:?}",
-                                gear_byte
+                                "captured overlay hud_opponents: 8 state-built rows, gear byte {:?}, hud speed {:?}",
+                                gear_byte, hud_speed
                             );
                         }
                     }

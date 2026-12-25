@@ -443,6 +443,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   目标，不能改 shader 去迁就旧 JPEG。
 - 退出门槛：逐项列出通过项/未通过项/数据缺口，诚实给出最终结论。
 
+> **Round 682 Stage-5 final 报告已写**（见 [STAGE5_FINAL.md](STAGE5_FINAL.md)）；阶段 5 只有 report-only，未宣布整体完成。final-HEAD `d2fc7417` 的三图新对照无阈值，参考图观感门槛仍是未达到“最低通过”；memory-gated 证据 PASS 3/20，gate `ready=false`（P208 pending）。
+
 ## 自动执行队列（随每轮更新）
 
 1. **P1-cover**：字节级覆盖账本已完成（见上）；剩余的是对象级审计，转入下项。

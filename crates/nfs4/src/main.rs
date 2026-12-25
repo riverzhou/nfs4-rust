@@ -20,6 +20,8 @@ use nfs4_engine::{Engine, Input};
 
 use nfs4_vfs::GameData;
 
+mod rdcap;
+
 #[derive(Parser, Debug)]
 #[command(
     name = "nfs4",
@@ -1058,6 +1060,7 @@ fn main() -> Result<()> {
         input.strafe = axis(&keys, Keycode::D, Keycode::A);
         input.up = axis(&keys, Keycode::Space, Keycode::LShift);
         input.boost = keys.contains(&Keycode::LShift) || keys.contains(&Keycode::RShift);
+        rdcap::maybe_trigger(engine.frames_presented);
         engine.update(dt, &input);
         audio_wall += dt as f64;
         if let Some(frames) = engine.audio_frame_clock() {

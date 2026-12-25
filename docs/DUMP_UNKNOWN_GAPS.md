@@ -1,5 +1,20 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round671 合并计数（s1-gap671）：全 layout fields 560、covered 2904、unknown 604、gaps 34**（Racer 421 fields / covered 2196 / unknown 576 / gaps 27；其它 layout 不变）。
+
+> **Round 671 更新（2026-12-25）**：Racer 尾部 gap **0xA98..0xAC4（44 B）**闭合为 4 个
+> **reserved（非语义）**字段：`part_effect_state_reserved_0_31`（u8x32）+
+> `part_effect_state_reserved_32_35` / `_36_39` / `_40_43`（3×u8x4），均 verified。
+> 证据：racer+0xA74..0xAC4 是 80-byte effect-state snapshot block；`sub_444880` 以 0x50
+> 整块清零，`sub_445B3E`/`sub_45122A`/`sub_4531D3`/`sub_512EB6` 以 0x50 整块拷贝/序列化；
+> 全 exe 反汇编（651631 条）无任何 0xA98..0xAC3 偏移操作数，40/40 racer 全 0。它是 block
+> 的 opaque 保留尾（不是语义字段）。
+> - 计数：Racer fields 417→**421**，covered 2152→**2196**/2772（79.22%），unknown
+>   620→**576**，gaps 28→**27**（0xA98..0xAC4 消失；余最大 gap 0x774..0x7F8 132 B）；
+>   全 layout fields 556→**560**、covered 2860→**2904**、unknown 648→**604**、
+>   gaps 35→**34**；实例级 unknown 5100→**4748** B（8×576+12+8×8+8×8）。golden 每文件
+>   +4 key×8 racer；证据 `build/recon/round671/`。
+
 > **Round670 合并计数（s1-gap670）：全 layout fields 556、covered 2860、unknown 648、gaps 35**（Racer 417 fields / covered 2152 / unknown 620 / gaps 28；其它 layout 不变）。
 
 > **Round 670 更新（2026-12-25）**：静态闭合 Racer **13 字段 / 45 B**（10 inferred + 3 verified；

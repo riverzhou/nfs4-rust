@@ -3195,6 +3195,30 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "mirror_part_effect_flag_16_19 covers bytes 16..19 of the racer+0xA84 latch array. The full FCE part count at model+0x11C is 18 or 20 across the 40 racers, so a valid part slot can be 19 and the largest reachable latch byte is 0xA84+19 = 0xA97; all zero (no model has an ':OLM'/':ORM' part)."
+      - name: part_effect_state_reserved_0_31
+        offset: 0xa98
+        type: u8x32
+        phase: race
+        confidence: verified
+        evidence: "covers bytes 0..31 (racer+0xA98..0xAB8) of the reserved tail. RESERVED (static proof, round671): racer+0xA98..0xAC4 is the 44-byte tail of the 80-byte racer+0xA74..0xAC4 effect-state snapshot block. The whole block is cleared as a unit (sub_444880, disasm 0x44489f edx=0x50, 0x4448a4 add eax,0xa74, 0x4448a9 call 0x547C8C) and copied/serialized as exactly 0x50 bytes in sub_445B3E (0x445b2f ecx=0x50, 0x445b3e lea edi,[eax+0xa74]), sub_45122A (0x45121b ecx=0x50, 0x45122a lea esi,[eax+0xa74]), sub_4531D3 (0x4531ce edx=0x50, 0x4531d3 add eax,0xa74) and sub_512EB6 (0x512ebf ebx=0x50, 0x512eb6 add edx,0xa74). The first 16 bytes (0xA74..0xA84) are the high-LOD part-effect latch (index < *(model+0x58)=15/16) and 0xA84..0xA98 is the 20-byte mirror-part latch (index <= 19). A whole-exe operand scan of build/recon/round655_nfs4.disasm.txt (651631 instructions) finds no operand referencing any offset 0xA98..0xAC3 (the only 0xaa4 token is 'sub esp,0xaa4'); the Hex-Rays corpus indexes only 2676 (0xA74) and 2692 (0xA84) in this block. All 40 racers in the 5 dumps are zero over 0xA98..0xAC4. This is an opaque reserved tail, not a semantic field; it is still part of the fixed 0x50 snapshot extent. "
+      - name: part_effect_state_reserved_32_35
+        offset: 0xab8
+        type: u8x4
+        phase: race
+        confidence: verified
+        evidence: "covers bytes 32..35 (racer+0xAB8..0xABC) of the reserved tail. RESERVED (static proof, round671): racer+0xA98..0xAC4 is the 44-byte tail of the 80-byte racer+0xA74..0xAC4 effect-state snapshot block. The whole block is cleared as a unit (sub_444880, disasm 0x44489f edx=0x50, 0x4448a4 add eax,0xa74, 0x4448a9 call 0x547C8C) and copied/serialized as exactly 0x50 bytes in sub_445B3E (0x445b2f ecx=0x50, 0x445b3e lea edi,[eax+0xa74]), sub_45122A (0x45121b ecx=0x50, 0x45122a lea esi,[eax+0xa74]), sub_4531D3 (0x4531ce edx=0x50, 0x4531d3 add eax,0xa74) and sub_512EB6 (0x512ebf ebx=0x50, 0x512eb6 add edx,0xa74). The first 16 bytes (0xA74..0xA84) are the high-LOD part-effect latch (index < *(model+0x58)=15/16) and 0xA84..0xA98 is the 20-byte mirror-part latch (index <= 19). A whole-exe operand scan of build/recon/round655_nfs4.disasm.txt (651631 instructions) finds no operand referencing any offset 0xA98..0xAC3 (the only 0xaa4 token is 'sub esp,0xaa4'); the Hex-Rays corpus indexes only 2676 (0xA74) and 2692 (0xA84) in this block. All 40 racers in the 5 dumps are zero over 0xA98..0xAC4. This is an opaque reserved tail, not a semantic field; it is still part of the fixed 0x50 snapshot extent. "
+      - name: part_effect_state_reserved_36_39
+        offset: 0xabc
+        type: u8x4
+        phase: race
+        confidence: verified
+        evidence: "covers bytes 36..39 (racer+0xABC..0xAC0) of the reserved tail. RESERVED (static proof, round671): racer+0xA98..0xAC4 is the 44-byte tail of the 80-byte racer+0xA74..0xAC4 effect-state snapshot block. The whole block is cleared as a unit (sub_444880, disasm 0x44489f edx=0x50, 0x4448a4 add eax,0xa74, 0x4448a9 call 0x547C8C) and copied/serialized as exactly 0x50 bytes in sub_445B3E (0x445b2f ecx=0x50, 0x445b3e lea edi,[eax+0xa74]), sub_45122A (0x45121b ecx=0x50, 0x45122a lea esi,[eax+0xa74]), sub_4531D3 (0x4531ce edx=0x50, 0x4531d3 add eax,0xa74) and sub_512EB6 (0x512ebf ebx=0x50, 0x512eb6 add edx,0xa74). The first 16 bytes (0xA74..0xA84) are the high-LOD part-effect latch (index < *(model+0x58)=15/16) and 0xA84..0xA98 is the 20-byte mirror-part latch (index <= 19). A whole-exe operand scan of build/recon/round655_nfs4.disasm.txt (651631 instructions) finds no operand referencing any offset 0xA98..0xAC3 (the only 0xaa4 token is 'sub esp,0xaa4'); the Hex-Rays corpus indexes only 2676 (0xA74) and 2692 (0xA84) in this block. All 40 racers in the 5 dumps are zero over 0xA98..0xAC4. This is an opaque reserved tail, not a semantic field; it is still part of the fixed 0x50 snapshot extent. "
+      - name: part_effect_state_reserved_40_43
+        offset: 0xac0
+        type: u8x4
+        phase: race
+        confidence: verified
+        evidence: "covers bytes 40..43 (racer+0xAC0..0xAC4) of the reserved tail. RESERVED (static proof, round671): racer+0xA98..0xAC4 is the 44-byte tail of the 80-byte racer+0xA74..0xAC4 effect-state snapshot block. The whole block is cleared as a unit (sub_444880, disasm 0x44489f edx=0x50, 0x4448a4 add eax,0xa74, 0x4448a9 call 0x547C8C) and copied/serialized as exactly 0x50 bytes in sub_445B3E (0x445b2f ecx=0x50, 0x445b3e lea edi,[eax+0xa74]), sub_45122A (0x45121b ecx=0x50, 0x45122a lea esi,[eax+0xa74]), sub_4531D3 (0x4531ce edx=0x50, 0x4531d3 add eax,0xa74) and sub_512EB6 (0x512ebf ebx=0x50, 0x512eb6 add edx,0xa74). The first 16 bytes (0xA74..0xA84) are the high-LOD part-effect latch (index < *(model+0x58)=15/16) and 0xA84..0xA98 is the 20-byte mirror-part latch (index <= 19). A whole-exe operand scan of build/recon/round655_nfs4.disasm.txt (651631 instructions) finds no operand referencing any offset 0xA98..0xAC3 (the only 0xaa4 token is 'sub esp,0xaa4'); the Hex-Rays corpus indexes only 2676 (0xA74) and 2692 (0xA84) in this block. All 40 racers in the 5 dumps are zero over 0xA98..0xAC4. This is an opaque reserved tail, not a semantic field; it is still part of the fixed 0x50 snapshot extent. "
   CameraPose:
     # 32 camera modes x 2 slots, 0x190 (400 B) per object:
     #   unk_65A9F0 + 0x320*kind + 0x190*slot; pointer table dword_660DF0[2*kind+slot].

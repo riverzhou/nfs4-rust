@@ -267,6 +267,17 @@ fn main() -> Result<()> {
                         std::env::set_var("NFS4_CAPTURED_RIVAL_PALETTE_IDX", spec.join(","));
                         log::warn!("DEBUG captured rival driver name=palette idx: {:?}", named);
                     }
+                    // Round 698: the number-plate atlas cells (slot 216) are
+                    // in RacerInfo slot order, so this run's roster (same
+                    // grid_slot -> name mapping, racer array order) reorders
+                    // the embedded pairfinal atlas; unset if any name missing.
+                    let roster: Vec<&str> = grid_slots.iter()
+                        .map(|&slot| slot_names.get(slot).and_then(|n| n.as_deref()).unwrap_or(""))
+                        .collect();
+                    if roster.iter().all(|n| !n.is_empty()) {
+                        std::env::set_var("NFS4_CAPTURED_RIVAL_ROSTER_NAMES", roster.join(","));
+                        log::warn!("DEBUG captured rival roster names (plate atlas cells 1..7): {:?}", roster);
+                    }
                 }
             }
             // Round 688: the overlay's `rival_extra_parts` field is gone.

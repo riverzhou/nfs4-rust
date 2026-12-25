@@ -1399,6 +1399,48 @@ pub fn rival_plate_quad_for_model(rival: usize, car_model: &str) -> ([Vec3; 4], 
     )
 }
 
+/// Round 698: the embedded 128x128 slot-216 number-plate atlas (2x4 cells of
+/// 64x32) is the `pairfinal` journal GPU shadow, so its cells are in that
+/// run's roster (RacerInfo slot) order.  Retail rebuilds the plate atlas from
+/// the roster for every race: the tick451 same-run oracle atlas holds River in
+/// cell 0 and this run's rivals in RacerInfo slot order (inline `RacerInfo`
+/// name written by sub_40A4C0 from the driver table row, `sub_507900` plate).
+/// The embedded names below are the pairfinal cells (the atlas itself carries
+/// no names); reordering by captured driver name reproduces the tick451 atlas
+/// up to the 1-LSB font-raster rounding difference between the two journal
+/// snapshots.
+pub const RUNTIME216_PAIRFINAL_CELL_NAMES: [&str; 8] = [
+    "River", "Ace", "Bogey", "Scream", "Bully", "Gotcha", "Sleepy", "Wild 1",
+];
+
+/// Reorder the 8 plate cells of the embedded slot-216 atlas so that cell 0 is
+/// the player (`River`) and cells 1..=7 follow `roster` (racer slot order).
+/// Returns `None` (keep the embedded atlas) when a name is unknown or the
+/// buffer is not the expected 128x128 RGBA8.
+pub fn runtime_plate_atlas_for_roster(rgba: &[u8], roster: &[&str]) -> Option<Vec<u8>> {
+    if rgba.len() != 128 * 128 * 4 || roster.len() != 7 {
+        return None;
+    }
+    let mut cell_src = [0usize; 8];
+    for (i, name) in roster.iter().enumerate() {
+        cell_src[i + 1] = RUNTIME216_PAIRFINAL_CELL_NAMES
+            .iter()
+            .position(|n| n.eq_ignore_ascii_case(name.trim()))?;
+    }
+    let mut out = vec![0u8; 128 * 128 * 4];
+    for (dst_cell, &src_cell) in cell_src.iter().enumerate() {
+        // 2 columns x 4 rows, row-major; a row of a 64x32 cell is 64 RGBA px.
+        let (sr, sc) = (src_cell / 2, src_cell % 2);
+        let (dr, dc) = (dst_cell / 2, dst_cell % 2);
+        for row in 0..32usize {
+            let so = (sr * 32 + row) * 128 * 4 + sc * 64 * 4;
+            let dofs = (dr * 32 + row) * 128 * 4 + dc * 64 * 4;
+            out[dofs..dofs + 64 * 4].copy_from_slice(&rgba[so..so + 64 * 4]);
+        }
+    }
+    Some(out)
+}
+
 /// Decode one of the embedded journal runtime PNGs (slot 206 or 216) to RGBA8.
 pub fn runtime_texture_png(slot: u32) -> Option<(u32, u32, Vec<u8>)> {
     let bytes: &[u8] = match slot {
@@ -1964,6 +2006,40 @@ mod tests {
         assert_eq!(non_euro[0][0], 0.3f32);
         assert_eq!(non_euro[1][0], -0.3f32);
         assert_eq!(non_euro[0][1], 0.08f32);
+    }
+
+    #[test]
+    fn runtime_plate_atlas_reorders_cells_by_captured_roster() {
+        let (w, h, rgba) = runtime_texture_png(216).expect("slot216 png");
+        assert_eq!((w, h), (128, 128));
+        // pairfinal roster order = the embedded cell order -> identity.
+        let pairfinal = ["Ace", "Bogey", "Scream", "Bully", "Gotcha", "Sleepy", "Wild 1"];
+        assert_eq!(runtime_plate_atlas_for_roster(&rgba, &pairfinal).unwrap(), rgba);
+        // tick451 same_run roster (hud_opponents by grid slot, racer order).
+        let tick451 = ["Ace", "Scream", "Gotcha", "Bully", "Sleepy", "Bogey", "Wild 1"];
+        let re = runtime_plate_atlas_for_roster(&rgba, &tick451).unwrap();
+        let cell = |buf: &[u8], i: usize| -> Vec<u8> {
+            let (r, c) = (i / 2, i % 2);
+            (0..32)
+                .flat_map(|y| {
+                    buf[((r * 32 + y) * 128 + c * 64) * 4..((r * 32 + y) * 128 + c * 64 + 64) * 4].to_vec()
+                })
+                .collect()
+        };
+        assert_eq!(cell(&re, 0), cell(&rgba, 0), "River cell 0 unchanged");
+        for (dst, name) in tick451.iter().enumerate() {
+            let src = RUNTIME216_PAIRFINAL_CELL_NAMES.iter().position(|n| n == name).unwrap();
+            assert_eq!(cell(&re, dst + 1), cell(&rgba, src), "cell {} = {}", dst + 1, name);
+        }
+        // the reorder is a real change for this roster (pairfinal cell 2 = Bogey
+        // vs tick451 cell 2 = Scream).
+        assert_ne!(cell(&re, 2), cell(&rgba, 2));
+        assert!(runtime_plate_atlas_for_roster(
+            &rgba,
+            &["Ace", "Nobody", "Gotcha", "Bully", "Sleepy", "Bogey", "Wild 1"]
+        )
+        .is_none());
+        assert!(runtime_plate_atlas_for_roster(&rgba, &["Ace"]).is_none());
     }
 
     #[test]

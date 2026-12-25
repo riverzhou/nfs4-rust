@@ -12113,9 +12113,26 @@ impl Engine {
         for slot in [206u32, 216] {
             let key = format!("runtime:{slot}");
             if !self.textures.contains_key(&key) {
-                if let Some((w, h, rgba)) =
+                if let Some((w, h, mut rgba)) =
                     crate::retail_runtime_layers::runtime_texture_png(slot)
                 {
+                    // Round 698: the embedded slot-216 plate atlas is the
+                    // pairfinal roster (RacerInfo slot order).  When the
+                    // captured overlay gives this run's roster names (the
+                    // same per-grid-slot `hud_opponents` names Round 697 uses
+                    // for the livery driver id) reorder the cells; no roster,
+                    // unknown name, or a non-plate slot keeps the old pixels.
+                    if slot == 216 {
+                        if let Ok(spec) = std::env::var("NFS4_CAPTURED_RIVAL_ROSTER_NAMES") {
+                            let names: Vec<&str> = spec.split(',').map(str::trim).collect();
+                            if names.len() == 7 {
+                                if let Some(reordered) = crate::retail_runtime_layers::runtime_plate_atlas_for_roster(&rgba, &names) {
+                                    rgba = reordered;
+                                    log::warn!("DEBUG runtime:216 plate atlas cells reordered to roster {:?}", names);
+                                }
+                            }
+                        }
+                    }
                     if let Ok(tex) = self.thrash.alloc_texture(w, h, &rgba) {
                         self.textures.insert(key, tex);
                     }

@@ -1332,6 +1332,8 @@ pub fn retail_drawlinemesh_half_width(widescreen: bool, hud_height: f32) -> f32 
     } else {
         1.0
     }
+}
+
 /// Round666: regenerate one of the eight HUD opponent-list name rows from
 /// state.  Retail `sub_4CF010` rebuilds the list every HUD frame by sorting
 /// the racers on `rank` (+0x2A4) ascending; the name comes from the 0x70-byte

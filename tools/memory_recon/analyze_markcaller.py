@@ -71,14 +71,22 @@ def load_functions(path: Path | None) -> tuple[list[int], list[tuple[int, int, s
     return starts, funcs
 
 
-def resolve_rva(rva: int, starts: list[int], funcs: list[tuple[int, int, str]]) -> dict | None:
-    i = bisect.bisect_right(starts, rva) - 1
+def resolve_rva(rva: int, starts: list[int], funcs: list[tuple[int, int, str]],
+                image_base: int = 0) -> dict | None:
+    """Resolve an RVA using functions.json, whose `ea`/`end` are virtual addresses.
+
+    The JS probe records ``ret - module base``; functions.json uses e.g.
+    ``sub_46AFA0 @ 0x46afa0`` (image base 0x400000 already included), so add
+    the module base before the lookup.
+    """
+    va = rva + image_base
+    i = bisect.bisect_right(starts, va) - 1
     if i < 0:
         return None
     ea, end, name = funcs[i]
-    if not (ea <= rva < end):
+    if not (ea <= va < end):
         return None
-    return {"ea": ea, "end": end, "name": name, "offset": rva - ea}
+    return {"ea": ea, "end": end, "name": name, "offset": va - ea}
 
 
 def module_base_rva(ret: int, stats: dict) -> tuple[int | None, int | None]:
@@ -137,7 +145,8 @@ def group_samples(stats: dict) -> dict:
     return groups
 
 
-def _bt_chain(bt: dict | None, starts, funcs, limit: int = 6) -> str:
+def _bt_chain(bt: dict | None, starts, funcs, image_base: int = 0,
+              limit: int = 6) -> str:
     if not bt:
         return ""
     frames = bt.get("accurate") or []
@@ -150,7 +159,7 @@ def _bt_chain(bt: dict | None, starts, funcs, limit: int = 6) -> str:
         if rva is None:
             continue
         if mod == "nfs4.exe":
-            fn = resolve_rva(rva, starts, funcs)
+            fn = resolve_rva(rva, starts, funcs, image_base)
             if fn:
                 parts.append("%s+0x%x" % (fn["name"], fn["offset"]))
             else:
@@ -164,13 +173,18 @@ def _bt_chain(bt: dict | None, starts, funcs, limit: int = 6) -> str:
 
 def build_report(stats: dict, starts, funcs) -> tuple[str, dict]:
     groups = group_samples(stats)
+    try:
+        image_base = int(stats["modules"]["nfs4"]["base"], 16)
+    except Exception:
+        image_base = 0
     rows = []
     for gk, g in groups.items():
         rva = g.get("rva")
-        fn = resolve_rva(rva, starts, funcs) if rva is not None else None
+        fn = resolve_rva(rva, starts, funcs, image_base) if rva is not None else None
         samples = g["samples"]
         first = samples[0] if samples else None
-        chain = _bt_chain(first.get("backtrace") if first else None, starts, funcs)
+        chain = _bt_chain(first.get("backtrace") if first else None, starts, funcs,
+                          image_base)
         hint = WRAPPER_HINTS.get(fn["ea"]) if fn else None
         geometry = (first or {}).get("geometry") or {}
         rows.append({
@@ -232,18 +246,18 @@ def selftest() -> int:
         "targets": [4098, 4104], "windowMin": 440, "windowMax": 460,
         "totalDrawCalls": 1234, "totalHits": 12, "errorCount": 0,
         "stateHist": {"4098": 3, "4104": 9},
-        "counts": {"drawquadmesh|0x8d2960|4098": 8, "drawtrimesh|0x8549c0|4104": 4},
+        "counts": {"drawquadmesh|0x4d2960|4098": 8, "drawtrimesh|0x4549c0|4104": 4},
         "samples": [
-            {"kind": "drawquadmesh", "state1": 4098, "ret": "0x8d2960", "retRvaNum": 0x4d2960,
+            {"kind": "drawquadmesh", "state1": 4098, "ret": "0x4d2960", "retRvaNum": 0xd2960,
              "tick": 451, "argc": 3, "args": [1, 0x1000, 0x2000],
              "geometry": {"count": 1, "vertices": [{"x": 1.0, "y": 2.0, "z": 0.5, "rhw": 0.01}]},
              "backtrace": {"accurate": [
-                 {"module": "nfs4.exe", "rva": 0x4d2960},
-                 {"module": "nfs4.exe", "rva": 0x4cfa30}]}},
-            {"kind": "drawtrimesh", "state1": 4104, "ret": "0x8549c0", "retRvaNum": 0x4549c0,
+                 {"module": "nfs4.exe", "rva": 0xd2960},
+                 {"module": "nfs4.exe", "rva": 0xcfa30}]}},
+            {"kind": "drawtrimesh", "state1": 4104, "ret": "0x4549c0", "retRvaNum": 0x549c0,
              "tick": 451, "argc": 3, "args": [2, 0x1000, 0x2000],
              "geometry": {"count": 2, "vertices": []},
-             "backtrace": {"accurate": [{"module": "nfs4.exe", "rva": 0x4549c0}]}},
+             "backtrace": {"accurate": [{"module": "nfs4.exe", "rva": 0x549c0}]}},
         ],
     }
     fj = _find_functions_json()
@@ -253,10 +267,14 @@ def selftest() -> int:
     by_state = {r["state1"]: r for r in out["rows"]}
     assert by_state[4098]["total_hits"] == 8
     assert by_state[4104]["total_hits"] == 4
-    assert by_state[4098]["rva"] == "0x4d2960"
+    assert by_state[4098]["rva"] == "0xd2960"
     if funcs:
         assert by_state[4098]["function"]["name"] == "sub_4D2960", by_state[4098]["function"]
         assert "sub_4CFA30" in by_state[4098]["backtrace_chain"], by_state[4098]["backtrace_chain"]
+        # Regression for the Round 667 run: the probe records real RVAs, while
+        # functions.json stores VAs.  ret 0x46b319 -> RVA 0x6b319 -> sub_46AFA0.
+        fn = resolve_rva(0x6b319, starts, funcs, 0x400000)
+        assert fn and fn["name"] == "sub_46AFA0", fn
         print("selftest: grouped + resolved functions.json OK")
     else:
         print("selftest: grouped OK (functions.json not found; function-name lookup skipped)")

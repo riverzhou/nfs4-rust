@@ -40,6 +40,10 @@ var G = {
 var state1ByTid = {};
 var NFS4 = null;
 var VK = null;
+// The IDA virtual address 0x853B5C is absolute (image base 0x400000).  Frida
+// module bases are real, so add only the RVA, not the full VA.
+var TICK_VA = 0x853b5c;
+var TICK_RVA = TICK_VA - 0x400000;
 var DRAW_HOOK_NAMES = [
   { name: '_THRASH_drawquad@16', kind: 'drawquad' },
   { name: '_THRASH_drawquadmesh@12', kind: 'drawquadmesh' },
@@ -110,7 +114,7 @@ function frameDesc(addr) {
 function readTick() {
   try {
     if (!NFS4) return null;
-    return NFS4.base.add(0x853b5c).readU32();
+    return NFS4.base.add(TICK_RVA).readU32();
   } catch (e) { return null; }
 }
 function bumpStateHist(s1) {
@@ -230,11 +234,11 @@ function captureSample(hook, kind, ret, s1, hitNumber, args) {
 
   var maxArgs = hook.argc > 0 ? hook.argc : 4;
   for (var i = 0; i < maxArgs; i++) {
-    var raw = 0;
-    if (i < args.length) raw = u32(args[i]);
-    if ((!args.length || i >= args.length) && ctx && ctx.esp) {
-      try { raw = ctx.esp.add(4 + 4 * i).readU32() >>> 0; } catch (e0) {}
-    }
+    // Frida 17's Interceptor `args` object only supports indexed reads:
+    // touching `args.length` throws "RangeError: invalid array index"
+    // (reproduced with frida 17.24.3).  The argc is known from the export
+    // name, so read exactly that many entries.
+    var raw = u32(args[i]);
     o.args.push(raw);
     o.argsHex.push(hex(raw));
   }

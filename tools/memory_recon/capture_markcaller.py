@@ -258,7 +258,10 @@ class ProbeSession:
 
 def write_json(path: Path, obj) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=1, ensure_ascii=False), encoding="utf-8")
+    # vars(args) contains pathlib.Path values (--game/--out); str() keeps the
+    # run metadata serializable instead of crashing at the very end of a run.
+    path.write_text(json.dumps(obj, indent=1, ensure_ascii=False, default=str),
+                    encoding="utf-8")
 
 
 def summarize_stats(stats: dict) -> str:

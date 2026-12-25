@@ -1,5 +1,24 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round675 合并计数（s1-gap675）：全 layout fields 625、covered 3243、unknown 265、gaps 24**（Racer 486 fields / covered 2535 / unknown 237 / gaps 17；其它 layout 不变）。
+
+> **Round 675 更新（2026-12-25）**：静态闭合 Racer 3 个 gap（14 fields / 27 B）：
+> - **0x89..0x8C（3 B）**：3×u8 `orientation_renorm_align_pad_0/1/2`（verified，PADDING
+>   static proof：位于 u8 0x88 与 f32 0x8C 之间；全 exe 无 racer 操作数，40/40 为 0）。
+> - **0x454..0x460（12 B）**：`downshift_flag` 0x454、`input_bit4_flag` 0x455、
+>   `input_bit5_flag` 0x456、`gear_shift_align_pad` 0x457、`gear_shift_delay_timer` 0x458、
+>   `input_action6_flag` 0x45A、`input_action1_flag` 0x45B、`shift_progress` 0x45C。
+>   证据：sub_460A90:16-19 输入映射、sub_4FE130/sub_4FEB60 换挡方向与 timer、
+>   sub_4FFA20/sub_500F20 换挡进度 0..384（sub_500EB0 曲线）、sub_40B920/sub_40B800 读 flag。
+> - **0x5B8..0x5C4（12 B）**：`ai_update_timeslice_state` 0x5B8、
+>   `ai_reposition_target_state` 0x5BC（inferred 0/1/2 状态机），
+>   `ai_slot_state_reserved_word` 0x5C0（verified，无 racer 操作数，40/40 为 0）。
+>   证据：sub_401300:6-26 + sub_5191E0 的 8-tick 时隙、sub_41BC40:11-41 + 40CB50/40CCC0/40CC60。
+> - 计数：Racer fields 472→**486**，covered 2508→**2535**/2772（91.45%），unknown
+>   264→**237**，gaps 20→**17**（余最大 gap 0x6B4..0x6E4 48 B）；全 layout fields 611→**625**、
+>   covered 3216→**3243**、unknown 292→**265**、gaps 27→**24**；实例级 unknown 2252→**2036** B。
+>   golden 每文件 +14 key×8 racer；证据 `build/recon/round675/`。
+
 > **Round674 合并计数（s1-gap674 + s1-localacc）：全 layout fields 611、covered 3216、unknown 292、gaps 27**（Racer 472 fields / covered 2508 / unknown 264 / gaps 20；其它 layout 不变）。
 
 > **Round 674 更新（2026-12-25，s1-localacc）**：Racer gap **0x428..0x434（12 B）** 闭合为 3 个

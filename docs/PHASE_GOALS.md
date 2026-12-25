@@ -51,8 +51,9 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - 派生 JSON/文本：`drawlist.json`（逐 draw 时间线/完整 state 快照）、`sky_plan`、
   `hud_plan`、`scene_overlay`；`journal_plan_check.py` 对顶点 f32/颜色/索引/状态
   位级校验。
-- 一条命令：`bash scripts/extract_memory_dump.sh`（252 artifacts，manifest 记录
-  每件 sha256）。证据审计见 [DUMP_COVERAGE.md](DUMP_COVERAGE.md)。
+- 一条命令：`bash scripts/extract_memory_dump.sh`（当前 **269 artifacts /
+  7,568,508 B**，manifest 记录每件 sha256）。证据审计见
+  [DUMP_COVERAGE.md](DUMP_COVERAGE.md)。
 
 **本阶段仍缺（不得写完成）**
 
@@ -119,6 +120,26 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 阶段 1 退出门槛：以上每项要么有可复现 JSON/BIN 与数值断言，要么有明确地址/
 代码/字节证据证明当前输入不可恢复，并在覆盖账本中量化；`extract_memory_dump.sh`
 退出 0 且 manifest 完整。
+
+> **Round 680 closeout**：上述退出门槛已满足（重跑 extract EXIT 0；manifest
+> 269/269；extracted state Racer 552 / CameraPose 68 / RacerInfo 25）。2026-12-25
+> 在 HEAD `34166dcf` 重跑
+> `bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin build/recon/extracted/pairfinal_phase1`
+> → **EXIT 0**（日志 `build/recon/round679/lead_extract_R680.log`：`artifacts: 269
+> files, 7568508 bytes`）；`extract_manifest.json` **269/269**（`missing=[]`、
+> `bad_hash_or_size=[]`、`extra_on_disk=[]`；sha256 `d61cf44e…`；
+> `total_artifact_bytes=7,568,508`）；刷新后的 extracted `state.json` 有 **Racer
+> 552 / CameraPose 68 / RacerInfo 25** 字段且含新字段（旧的 190/61/23 stale 输出
+> 已被替换）；全 layout **698 fields / 3508 B / 0 unknown / 0 gaps**。证据：
+> `build/recon/round680/s1_closeout679_check_after_extract.json`（其 `head_base`
+> 与 `extract_log_last_lines` 是检查脚本硬编码/旧日志口径，不是 R680 的 HEAD 或
+> EXIT 证据）。同轮修 `tools/memory_recon/dump_object_refs.py`：`unknown_raw_extents`
+> 的区间改为从本 YAML 的 `layouts.*.fields` 覆盖计算（不再硬编码 R663 前的旧
+> gap），临时目录 `build/recon/round680/object_refs_after_layoutfix` 的新输出
+> CameraPose unknown **0**/400、RacerInfo unknown **0**/112；**主 extracted 里的
+> `object_refs.json` 是改代码前的旧值（CameraPose 212/188、RacerInfo 8 B/record），
+> 要等下一次 extract 才会刷新**。新测试
+> `test_object_refs_layout_gaps_round680.py` 8 tests OK。
 
 ## 阶段 2 — 源码与逆向逐函数、逐算法对齐（用 dump 数值验证）
 

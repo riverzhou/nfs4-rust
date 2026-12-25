@@ -816,17 +816,23 @@ fn strip_push_quad(
         return;
     }
     let tris: [(usize, usize, usize); 2] = if swap_triangles {
-        [(0, 2, 3), (0, 1, 2)]
+        // Round669: the upper strip's record order is a cyclic rotation of
+        // the primitive order.  `sub_454E60` clips the triangle it receives
+        // in the exact vertex order the builder hands it (sub_456C00 walks
+        // `cur = [n-1, 0, 1, ...]` / `prev = [0, 1, ...]`), so the starting
+        // vertex of the clipped polygon - and therefore the fan diagonal -
+        // depends on that order.  Feeding the diagonal triangle as
+        // (q3, q0, q2) (not (q0, q2, q3)) gives the tick451 upper fans
+        // (v4 draw1 tri0/tri1 = polygon starting at the left-edge point).
+        [(3, 0, 2), (0, 1, 2)]
     } else {
         [(0, 1, 2), (0, 2, 3)]
     };
     for (a, b, c) in tris {
-        // Round668: the lower strip and the panorama strip use the retail
+        // Round668/669: all three strip layers clip through the retail
         // sub_456C00 rotated traversal (cloud_clip_triangle_retail), which
-        // fixes every one of their clipped fans at tick451 (lower 25/25,
-        // panorama 18/18).  The upper strip's journal/tick451 triangles are
-        // still the canonical Sutherland-Hodgman order for 21/23 of its
-        // polygons; its two remaining left-edge triangles are unchanged.
+        // fixes their clipped fans at tick451 (upper 23/23, lower 25/25,
+        // panorama 18/18 for the main view).
         let tri = [q[a], q[b], q[c]];
         let poly = if retail_clip {
             cloud_clip_triangle_retail_cloudvert(tri)
@@ -886,7 +892,7 @@ pub fn upper_layer_draws(
             q[k] = vtx;
             flags[k] = f;
         }
-        strip_push_quad(q, flags, true, false, scale, &mut out);
+        strip_push_quad(q, flags, true, true, scale, &mut out);
     }
     out
 }
@@ -1386,6 +1392,43 @@ mod tests {
         assert!((pv[0].x - 152.4).abs() < 0.05 && (pv[0].y - 943.6).abs() < 0.05);
         assert!((pv[1].x - 0.0).abs() < 0.05 && (pv[1].y - 848.3).abs() < 0.05);
         assert!((pv[2].x - 0.0).abs() < 0.05 && (pv[2].y - 532.6).abs() < 0.05);
+    }
+
+    /// Round669: the upper strip's clipped quad0 (journal draw 1, tri0/tri1)
+    /// is the retail `sub_456C00` fan from the left-edge intersection
+    /// (25.295,120): (25.295,120)/(137.44,846.62)/(0,846.62) and
+    /// (25.295,120)/(0,846.62)/(0,120).  Round668's canonical S-H order gave
+    /// the opposite diagonal for these two triangles; feeding the diagonal
+    /// triangle in the builder's rotated record order (q3,q0,q2) through the
+    /// retail loop restores the tick451 fan.
+    #[test]
+    fn upper_clipped_fans_follow_retail_sub456c00_order() {
+        let upper = upper_layer_draws(
+            CLOUD_CAM,
+            CLOUD_RIGHT,
+            CLOUD_UP,
+            CLOUD_FORWARD,
+            CLOUD_FOCAL_4K,
+            1.0,
+        );
+        let uv = &upper[0].0;
+        assert_eq!(uv.len(), 6);
+        let expect = [
+            (25.295, 120.0),
+            (137.44, 846.62),
+            (0.0, 846.62),
+            (25.295, 120.0),
+            (0.0, 846.62),
+            (0.0, 120.0),
+        ];
+        for (k, (x, y)) in expect.iter().enumerate() {
+            assert!(
+                (uv[k].x - x).abs() < 0.05 && (uv[k].y - y).abs() < 0.05,
+                "upper draw0 v{k}: ({}, {})",
+                uv[k].x,
+                uv[k].y
+            );
+        }
     }
 
     #[test]

@@ -298,6 +298,107 @@ impl Camera {
     }
 }
 
+/// Round 731: roll parameter written by the `sub_43CBA0` camera-pose init to
+/// `CameraPose+0x50`.  `sub_54C560` consumes it in *turns* (it multiplies by
+/// the `2*pi` constant `dbl_5A9E68` = 6.283184714).  The exterior chase
+/// kinds (3 Heli / 4 Roof / 5 High / 6 Low) also get `CameraPose+0xE4 = 1`,
+/// which makes `sub_43BE50` call `sub_43BB50` on every view build.
+pub fn camera_kind_roll_turns(kind: u32) -> f32 {
+    match kind {
+        camera_kind::HELI => f32::from_bits(0x3D23_D70A), // 0.04
+        camera_kind::ROOF => f32::from_bits(0x3CF5_C28F), // 0.03
+        camera_kind::HIGH => f32::from_bits(0x3D61_47AE), // 0.055
+        _ => 0.0,
+    }
+}
+
+/// Does this `CameraPose.kind` go through the `sub_43BB50` view-basis
+/// rebuild?  `sub_43CBA0` sets `CameraPose+0xE4 = 1` exactly for the exterior
+/// chase kinds 3..=6 (Heli/Roof/High/Low); In Car (1) and Bumper (2) keep the
+/// basis the pose update stored.
+pub fn camera_kind_rebuilds_view_basis(kind: u32) -> bool {
+    matches!(kind, 3 | 4 | 5 | 6)
+}
+
+/// Round 731: the `sub_43BB50` view basis for an exterior chase `CameraPose`.
+///
+/// The `tick451_camera` / `tick640` poses captured at the tick breakpoint
+/// hold the `right/up/forward` that the *previous* view build's `sub_43BB50`
+/// last wrote: a look-at toward the racer target from the adjusted
+/// view-context position, rolled by the kind's `+0x50` angle.  The frame's
+/// world (`sub_511120(0)`) pass rebuilds that look-at from the *pose*
+/// position instead; the two positions differ by ~1e-5 m (A) / ~5e-3 m (B)
+/// and the resulting basis differs by ~1.7e-6 rad — exactly the per-frame
+/// constant screen-space offset R730 measured (A +0.00236/-0.00067 px,
+/// B -0.00180/+0.00003 px, while z/rhw were bit-identical).  Recompute the
+/// look-at here with `sub_43BB50`'s own f32 arithmetic so the engine uses the
+/// basis the world view actually had.
+///
+/// Arithmetic: `sub_43BB50` subtracts the target/position in f32
+/// (`fld dword; fsub dword; fstp dword`), normalizes via the x87 double
+/// length (`sub_547600`), builds `right = normalize(up x forward)` and
+/// `up = forward x right` in f32 (`sub_547070` / `sub_547030`), then
+/// `sub_54C560` rolls up/forward around right by `roll_turns * 2*pi`
+/// (`sub_5471C0/E0` fsin/fcos, f32 stores).
+pub fn retail_look_at_view_basis(
+    position: Vec3,
+    target: Vec3,
+    roll_turns: f32,
+) -> Option<[Vec3; 3]> {
+    let fx32 = |x: f64| x as f32;
+    // sub_43BB50: target - context_position (f32 difference).
+    let d = target - position;
+    let len = (f64::from(d.x) * f64::from(d.x)
+        + f64::from(d.y) * f64::from(d.y)
+        + f64::from(d.z) * f64::from(d.z))
+    .sqrt();
+    if !len.is_finite() || len <= 0.0 {
+        return None;
+    }
+    let forward = Vec3::new(
+        fx32(f64::from(d.x) / len),
+        fx32(f64::from(d.y) / len),
+        fx32(f64::from(d.z) / len),
+    );
+    // sub_547070: right = normalize((0,1,0) x forward).
+    let cross_up_f = Vec3::Y.cross(forward);
+    let rlen = (f64::from(cross_up_f.x) * f64::from(cross_up_f.x)
+        + f64::from(cross_up_f.y) * f64::from(cross_up_f.y)
+        + f64::from(cross_up_f.z) * f64::from(cross_up_f.z))
+    .sqrt();
+    if !rlen.is_finite() || rlen <= 0.0 {
+        return None;
+    }
+    let right = Vec3::new(
+        fx32(f64::from(cross_up_f.x) / rlen),
+        fx32(f64::from(cross_up_f.y) / rlen),
+        fx32(f64::from(cross_up_f.z) / rlen),
+    );
+    // sub_547030: up = forward x right.  x87 multiplies/subtracts in 80-bit
+    // and only stores the result f32; do the same with f64 accumulators (the
+    // stepwise-f32 cross leaves ~1 ULP on ~8% of the R725 tick451 y NDC).
+    let up = Vec3::new(
+        fx32(f64::from(forward.y) * f64::from(right.z) - f64::from(forward.z) * f64::from(right.y)),
+        fx32(f64::from(forward.z) * f64::from(right.x) - f64::from(forward.x) * f64::from(right.z)),
+        fx32(f64::from(forward.x) * f64::from(right.y) - f64::from(forward.y) * f64::from(right.x)),
+    );
+    // sub_54C560: roll up/forward around right by roll_turns * 2*pi.
+    let angle = f64::from(roll_turns) * 6.283_184_714_f64;
+    let sin = fx32(angle.sin());
+    let cos = fx32(angle.cos());
+    let new_forward = Vec3::new(
+        fx32(f64::from(forward.x) * f64::from(cos) + f64::from(up.x) * f64::from(sin)),
+        fx32(f64::from(forward.y) * f64::from(cos) + f64::from(up.y) * f64::from(sin)),
+        fx32(f64::from(forward.z) * f64::from(cos) + f64::from(up.z) * f64::from(sin)),
+    );
+    let new_up = Vec3::new(
+        fx32(f64::from(up.x) * f64::from(cos) - f64::from(forward.x) * f64::from(sin)),
+        fx32(f64::from(up.y) * f64::from(cos) - f64::from(forward.y) * f64::from(sin)),
+        fx32(f64::from(up.z) * f64::from(cos) - f64::from(forward.z) * f64::from(sin)),
+    );
+    Some([right, new_up, new_forward])
+}
+
 #[cfg(test)]
 mod projection_dump_tests {
     use super::*;
@@ -687,5 +788,37 @@ mod captured_camera_pose_tests {
         // f32 asin/atan2: 6e-6 rad from the f64-computed config literal; the
         // exact basis below overrides this fallback for the actual view.
         assert!((pitch - -0.12649675).abs() < 1e-5, "pitch {pitch}");
+    }
+    /// Round 731: the R725 tick451 Heli CameraPose basis is the stale result
+    /// of the previous view build's `sub_43BB50` look-at (from the adjusted
+    /// view-context position).  Recomputing the look-at from the pose
+    /// position / racer target / kind-3 roll (0.04 turns) must reproduce the
+    /// basis retail actually projected the world with bit-for-bit.  These
+    /// f32 bits are the R730 offset's zero point: using them drops the
+    /// screen-space offset from +0.002359/-0.000666 px to the quantisation
+    /// floor (~4e-6 px).
+    #[test]
+    fn round731_heli_look_at_basis_matches_the_r725_world_view() {
+        let pos = Vec3::new(-84.88423919677734, 10.43089485168457, 67.91438293457031);
+        let target = Vec3::new(-80.8839340209961, 8.301919937133789, 65.01934814453125);
+        assert_eq!(
+            camera_kind_roll_turns(camera_kind::HELI).to_bits(),
+            0x3D23_D70A
+        );
+        assert_eq!(
+            camera_kind_roll_turns(camera_kind::ROOF).to_bits(),
+            0x3CF5_C28F
+        );
+        assert_eq!(
+            camera_kind_roll_turns(camera_kind::HIGH).to_bits(),
+            0x3D61_47AE
+        );
+        assert!(!camera_kind_rebuilds_view_basis(camera_kind::BUMPER));
+        assert!(camera_kind_rebuilds_view_basis(camera_kind::HELI));
+        let b = retail_look_at_view_basis(pos, target, camera_kind_roll_turns(3)).unwrap();
+        let bits = |v: Vec3| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()];
+        assert_eq!(bits(b[0]), [0xbf16_1660, 0x0000_0000, 0xbf4f_6352]);
+        assert_eq!(bits(b[1]), [0x3e00_ab1d, 0x3f7c_e6df, 0xbdba_3c4d]);
+        assert_eq!(bits(b[2]), [0x3f4c_e0cd, 0xbe1e_d416, 0xbf14_4562]);
     }
 }

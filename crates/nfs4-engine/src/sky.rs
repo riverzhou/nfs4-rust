@@ -33,7 +33,8 @@ use crate::sky_cloud_run8::{
     RUN8_CLOUD_UV_V_OFFSET,
 };
 use crate::sky_cloud_tick451::{
-    CLOUD_TICK451_OVERLAY_BITS, CLOUD_TICK451_OVERLAY_STRIDE, CLOUD_TICK451_OVERLAY_VERTS,
+    CLOUD_TICK451_OVERLAY_BITS, CLOUD_TICK451_OVERLAY_STRIDE, CLOUD_TICK451_OVERLAY_V_BITS,
+    CLOUD_TICK451_OVERLAY_VERTS,
 };
 
 /// Journal frame height the two sky constants below were measured at.
@@ -434,7 +435,10 @@ pub fn cloud_tick451_overlay_draws(width: f32, height: f32) -> Vec<(Vec<Rvx>, Ve
         let rhw = f(CLOUD_TICK451_OVERLAY_BITS[base + 3]);
         let color = CLOUD_TICK451_OVERLAY_BITS[base + 4];
         let u = f(CLOUD_TICK451_OVERLAY_BITS[base + 5]);
-        let v = f(CLOUD_TICK451_OVERLAY_BITS[base + 6]);
+        // Round717: the reference RenderDoc frame's cloud scroll_v is one
+        // step ahead of the tick451 HUD buffer (min v 0x3f2cccfa vs
+        // 0x3f2d2f47); use the RDC vertex-buffer v bits (ev 27) verbatim.
+        let v = f32::from_bits(CLOUD_TICK451_OVERLAY_V_BITS[k]);
         verts.push(Rvx::new(
             (x * 0.5 + 0.5) * width,
             (y * 0.5 + 0.5) * height,
@@ -1827,7 +1831,10 @@ mod tests {
         assert!((ndc_y + 0.302903).abs() < 1e-6, "ndc_y {ndc_y}");
         assert_eq!(v[0].color, 0xACACACAC);
         assert_eq!(v[0].u, 7.0);
-        assert_eq!(v[0].v.to_bits(), 0x3FD6667D);
+        // Round717: the reference RenderDoc frame's cloud scroll is one step
+        // ahead of the tick451 HUD buffer (0x3FD6667D); the overlay now uses
+        // the same_run.rdc ev27 vertex-buffer v (inUvAffine.y).
+        assert_eq!(v[0].v.to_bits(), 0x3FD697A4);
         assert_eq!(v.len() % 3, 0);
     }
 

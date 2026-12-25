@@ -174,19 +174,40 @@ fn cloud_project(
 ) -> (CloudVert, u32) {
     // Memory grid x/z are camera-relative, y is the world height: the world
     // point is (cam.x + p.x, p.y, cam.z + p.z), so d = (p.x, p.y-cam.y, p.z).
+    // Round668 s4-p208bits: `sub_4CA9F0` (0x004CA9F0) computes the three
+    // dots on the x87 stack and only stores the final f32
+    // (`fld dword`/`fmul`/`faddp` chain at 0x4caa1d..0x4caa66, then three
+    // `fstp dword ptr [ebx]`).  Every product is exact in the 64-bit
+    // extended mantissa and the two adds keep it, so the stored value is
+    // `f32(exact dot)` -- not the sequential f32 dot the engine used
+    // before.  The f64 expression below rounds the same three-term sum to
+    // f32 for every P208 vertex (run8 tick451 oracle: 250/250 grid
+    // occurrences rhs-bit exact).  x/y are also evaluated in the extended
+    // stack (`fld 5B0950; fmul v19; fmul v13; fld 680F98; faddp; fstp`)
+    // with ONE final f32 store: `cx + (focal*rhw)*v13`, not
+    // `cx + focal*v13/v15` in stepwise f32.
     let d = [p[0], p[1] - cam[1], p[2]];
-    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    let v13 = dot(right, d);
-    let v14 = dot(up, d);
-    let v15 = dot(forward, d);
+    let dot64 = |a: [f32; 3], b: [f32; 3]| -> f32 {
+        (f64::from(a[0]) * f64::from(b[0])
+            + f64::from(a[1]) * f64::from(b[1])
+            + f64::from(a[2]) * f64::from(b[2])) as f32
+    };
+    let v13 = dot64(right, d);
+    let v14 = dot64(up, d);
+    let v15 = dot64(forward, d);
     let mut flag = 0u32;
     if !(v15 > 1e-6) {
         flag |= 16;
     }
     let (x, y, rhw) = if v15 > 1e-6 {
-        let x = CLOUD_CX_4K + focal * v13 / v15;
-        let y = CLOUD_CY_4K - focal * v14 / v15;
-        (x, y, 1.0 / v15)
+        // `1.0 / v15` is the x87 `fdiv` stored as f32 (correctly rounded
+        // f32 division, same as the Rust expression).
+        let rhw = 1.0 / v15;
+        let x = (f64::from(CLOUD_CX_4K)
+            + f64::from(focal) * f64::from(rhw) * f64::from(v13)) as f32;
+        let y = (f64::from(CLOUD_CY_4K)
+            - f64::from(focal) * f64::from(rhw) * f64::from(v14)) as f32;
+        (x, y, rhw)
     } else {
         (0.0, 0.0, 999.0)
     };
@@ -325,6 +346,58 @@ fn cloud_leftmost_fan_start(poly: &[CloudVert]) -> usize {
         }
     }
     best
+}
+
+/// Same left-most fan apex rule on the Rvx produced by the retail clipper
+/// (Round667; see `cloud_leftmost_fan_start`).
+fn rvx_leftmost_fan_start(poly: &[Rvx]) -> usize {
+    let mut best = 0usize;
+    for k in 1..poly.len() {
+        let dx = poly[k].x - poly[best].x;
+        if dx < -1e-3 || (dx.abs() <= 1e-3 && poly[k].y < poly[best].y) {
+            best = k;
+        }
+    }
+    best
+}
+
+/// Round668 s4-p208bits: clip a cloud triangle with the retail arithmetic.
+///
+/// `sub_4CE1A0`'s quad list is consumed by `sub_46B750` -> `sub_454E60` ->
+/// `sub_456C00` (`00456C00_sub_456C00.c`).  `sub_456C00` is the x87
+/// screen-space clipper already modelled by
+/// `scene::clip_rvx_triangle_retail_screen`: plane order rhw >= 1 (0x10),
+/// y > 2040 (4), y < 120 (8), x < 0 (1), x > 3840 (2); `t` is a direct x87
+/// division `(cur.axis - limit) / (cur.axis - next.axis)` stored f32; every
+/// attribute is `cur - (cur - next) * t` with no f32 store of the difference.
+/// UV enters premultiplied by rhw and is divided by the interpolated rhw on
+/// output.
+///
+/// The previous cloud clipper used a homogeneous t (from `(coord-bound)*w`)
+/// and 1/rhw weights.  That is algebraically the same point but rounds
+/// 1-2 ULP away on every clipped rhw: after the Round668 x87-dot fix the
+/// remaining run8 tick451 v4 rhw misses (40/318) were all clip-boundary
+/// vertices.  Switching to this retail order/arithmetic closes 33 of the
+/// 40; the 34th..40th were the focal ULP (see lib.rs sky focal).  ONE vertex
+/// (the 3840/285.61 corner where cell (6,4) T2 and cell (6,5) T1 produce the
+/// same clipped point in opposite edge directions) still differs by 1 ULP:
+/// see build/recon/round668/s4_p208bits_REPORT.md.
+///
+/// The shared clipper works in the projection's unscaled 4K pixels; x/y are
+/// scaled afterwards.  The z law is the one used by the other cloud
+/// vertices (bit-exact for all 318 tick451 v4 vertices).
+fn cloud_clip_triangle_retail(tri: [CloudVert; 3], scale: f32) -> Vec<Rvx> {
+    let a = cloud_to_rvx(&tri[0], 1.0);
+    let b = cloud_to_rvx(&tri[1], 1.0);
+    let c = cloud_to_rvx(&tri[2], 1.0);
+    let mut poly =
+        crate::scene::clip_rvx_triangle_retail_screen(&a, &b, &c, CLOUD_CLIP_MAX_X, 2160.0);
+    for v in &mut poly {
+        v.x *= scale;
+        v.y *= scale;
+        v.z = (1.0 - v.rhw) + 0.2 * v.rhw;
+    }
+    poly
 }
 
 fn cloud_to_rvx(v: &CloudVert, scale: f32) -> Rvx {
@@ -493,27 +566,29 @@ fn cloud_layer_draws_with_grid(
                 continue;
             }
             // Partially clipped THRASH quad: the two triangles (A,B,C) and
-            // (A,C,D) are clipped separately and emitted as triangle lists.
+            // (A,C,D) are clipped separately by `sub_456C00` (Round668
+            // `cloud_clip_triangle_retail`: retail plane order, direct x87
+            // t, inline-diff lerp) and emitted as triangle lists.
             // Round667 s4-p208run8: the retail triangle fan starts at the
             // clipped polygon's left-most vertex (min x, ties min y), not at
             // SH's first output vertex.  Journal draw16 starts at the leftmost
             // vertex grid(7,1); the run8 tick451 v4 cloud matches 104/104
             // triangles under this rule (the former poly[0] fan gave 90/104;
             // 14 clipped-quad triangles missed the canonical-XY key because
-            // the two fans pick the other diagonal).  The near-plane clip
-            // drops the near-horizon sliver of cell (4,2).
+            // the two fans pick the other diagonal).
             for tri in [[a, b, c], [a, c, d]] {
-                let mut poly = cloud_clip_triangle_with_near([tri[0].0, tri[1].0, tri[2].0]);
+                let mut poly =
+                    cloud_clip_triangle_retail([tri[0].0, tri[1].0, tri[2].0], scale);
                 if poly.len() < 3 {
                     continue;
                 }
-                let start = cloud_leftmost_fan_start(&poly);
+                let start = rvx_leftmost_fan_start(&poly);
                 poly.rotate_left(start);
                 let mut verts = Vec::with_capacity((poly.len() - 2) * 3);
                 for k in 1..(poly.len() - 1) {
-                    verts.push(cloud_to_rvx(&poly[0], scale));
-                    verts.push(cloud_to_rvx(&poly[k], scale));
-                    verts.push(cloud_to_rvx(&poly[k + 1], scale));
+                    verts.push(poly[0]);
+                    verts.push(poly[k]);
+                    verts.push(poly[k + 1]);
                 }
                 let indices: Vec<u32> = (0..verts.len() as u32).collect();
                 draws.push((verts, indices));
@@ -1258,7 +1333,9 @@ mod tests {
         const RIGHT: [f32; 3] = [-0.586_234_5, 3.725_290_3e-7, -0.810_029_27];
         const UP: [f32; 3] = [0.102_172_85, 0.991_973_9, -0.073_944_09];
         const FORWARD: [f32; 3] = [0.803_588_87, -0.126_159_67, -0.581_573_5];
-        let focal = 1080.0 / ((73.479_85_f32).to_radians() * 0.5).tan();
+        // Round668: sub_453F10 computes the projection scale in double, so the
+        // run8 oracle focal is 0x44b4da6e (not the old f32 0x44b4da6f).
+        let focal = (1080.0f64 / (f64::from((73.479_85_f32).to_radians()) * 0.5).tan()) as f32;
         cloud_layer_draws_run8(POS, RIGHT, UP, FORWARD, focal, 960.0 / 3840.0)
     }
 

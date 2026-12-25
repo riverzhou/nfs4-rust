@@ -207,6 +207,49 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - 退出门槛：代码/文档/提交信息中所有“对齐/修复”都以内存数值断言闭环，且策略
   检查通过。
 
+> **Round 680 audit closeout — 阶段 3 退出门槛按审计规则满足（带 caveat）**：
+> 审计依据 `build/recon/round680/s3_audit680_REPORT.md`（范围 `99d4a5a0..34166dcf`，
+> R660–R679 共 **108 commits**）：`python scripts/check_alignment_policy.py` rc 0
+> （5618 verified 行有内存 dump 源 token + 数字、无图像指标 token）；108 个 commit
+> message 中 `MAE`/`SSIM`/`PSNR`/`参考图`/`pixel`/`截图`/`screenshot`/`drift` 命中全为
+> **0**；code/test/tool diff 未新增图像指标判据或图片产物，docs 新增的图像指标文字
+> 只在 present **report-only** 段落；区间内账本唯一状态变化是 `sub_464C40`
+> partial → **verified**（R663：9 场景 × 7 dump = 63 runs 的 dump-code oracle，
+> ret=1）。未发现按参考图/MAE 选参数或回退内存已验证算法的证据；反向证据是
+> R666 `b59e57ca` 按 retail `H/480` 把 minimap 线宽改为 9px，旧 replay 图 MAE
+> 变差（0.0047645→0.221033509，约 46×）后内存推导的修复仍被保留。
+> **阶段 3 退出门槛按本次审计口径满足**。
+>
+> **caveat 清单（不得省略）**：
+> 1. **policy 是静态检查**：`check_alignment_policy.py` 只查 5 个阶段/3 句禁语、
+>    ledger `verified` 行的内存 token + 数字 + 无图像 token、inventory verified
+>    名单/数量一致；不扫描 commit message、全部文档/代码注释，也不运行测试。
+>    “通过”只是必要条件，本次用人工范围审计补齐；本轮未跑 cargo、未重跑 gate。
+> 2. **R663 `4b9cee4f` 的 present 边界事件**：该 commit 用 present 图像失配
+>    （MAE 4.8919→1.2597）定位 worktree cwd 找不到 retail HUD snapshot 纹理、
+>    静默走旧 fallback HUD 的 bug；确定性修复是 git worktree→主 checkout 路径解析
+>    + one-shot warn + 路径单测，**不是参数/算法搜索，也没有按图回退**，但严格说
+>    它把 present 指标当过一次调试信号。
+> 3. **数值门禁工件在 gitignored 的 `build/recon/`**：R660–R679 的 stage-4 数值
+>    闭合断言多为本地 `gate*.json`，未 tracked；fresh clone 不能只靠 git 重放，
+>    需按 `docs/STAGE4_FINAL.md` §7 重跑 gate；本次未重跑。
+> 4. **R660–R669 默认开启的回退开关**：按阶段 3「保留的 debug 环境开关只能用于
+>    读取/导出内存数据」的字面口径不完全覆盖这类算法回退开关，另见下句标为
+>    dev-only。
+>
+> **dev-only 回退开关（另注）**：R660–R669 新增的
+> `NFS4_RETAIL_BILLBOARD=0`、`NFS4_RETAIL_KIND4=0`、`NFS4_RETAIL_PROJ_F64=0`、
+> `NFS4_RETAIL_CLIP_DIFF_F32=1`、`NFS4_STRF_FIX=0`、`NFS4_STR1_FIX=0`、
+> `NFS4_MARKING_VISIBLE_WINDOW=0`、`NFS4_FRD_MARKINGS=0` 及状态注入
+> `NFS4_HUD_CANVAS_WIDTH`，默认走 memory-verified 新路径，只用于数值 gate 的
+> A/B/回退复现，属 **dev-only rollback switches**，不是阶段 3 允许的读取/导出
+> 内存 debug 开关，不得用于截图参数扫描。
+>
+> 范围：阶段 3 是横切约束，不要求阶段 4 已 close——`docs/STAGE4_FINAL.md` 当前
+> canonical gate 仍 `PARTIAL_NOT_READY` / `ready=false` / pending `[P208]`，本
+> closeout 不写成阶段 4 通过。证据：`build/recon/round680/s3_audit680_REPORT.md`、
+> `build/recon/round681/s3_closedoc681_REPORT.md`。
+
 ## 阶段 4 — 实际发车倒计时场景 vs 内存 dump 同帧 Vulkan 帧
 
 - 已有第一门槛：`scripts/check_memory_replay.sh` 的 NFS4MEMJ 只读 replay 与同帧

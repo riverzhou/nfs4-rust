@@ -86,6 +86,23 @@ EXPORT_NAMES = [
     "_THRASH_drawtristrip@8",
 ]
 
+# Round 668: fixed nfs4.exe RVAs hooked *in addition* to the vulkana exports.
+# The expected byte prefixes are the function prologues checked again by the
+# JS probe before installing each Interceptor (cheap protection against a
+# different nfs4.exe build).
+NFS4_HOOK_SPECS = [
+    {"label": "46C970", "rva": 0x6C970, "bytes": "525589e5",
+     "what": "sub_46C970(a1@eax, listHead@[esp+4], count@[esp+8]) -> sub_46C900"},
+    {"label": "510C90", "rva": 0x110C90, "bytes": "5156575589e5",
+     "what": "sub_510C90(a1@eax, pair@edx) -> *pair=listHead, pair[1]=count"},
+    {"label": "510CD0", "rva": 0x110CD0, "bytes": "535156575589e5",
+     "what": "sub_510CD0(a1@eax, pair@edx, float@[esp+4])"},
+    {"label": "4CA690", "rva": 0xCA690, "bytes": "5256575589e5",
+     "what": "sub_4CA690(a1@eax): 510C00/510C90/510B00 helper (4 call sites in 4CD4A0)"},
+    {"label": "510B60", "rva": 0x110B60, "bytes": "5351565589e5",
+     "what": "sub_510B60(out@eax, size@edx) bump allocator"},
+]
+
 
 def _import_menu_ready_launcher():
     candidates = [HERE / "menu_ready_launcher.py",
@@ -177,6 +194,7 @@ def build_plan(args) -> dict:
         "exports": {},
         "missing_exports": [],
         "running_nfs4": list_game_processes(),
+        "nfs4_hooks": [],
     }
     if vulk and vulk.exists():
         try:
@@ -187,6 +205,23 @@ def build_plan(args) -> dict:
         plan["exports"] = {n: {"rva": f"0x{tab[n]:x}", "va": f"0x{0x10000000 + tab[n]:x}"}
                            for n in EXPORT_NAMES if n in tab}
         plan["missing_exports"] = [n for n in EXPORT_NAMES if n not in tab]
+    if exe and exe.exists():
+        try:
+            import pefile
+
+            pe = pefile.PE(str(exe))
+            for spec in NFS4_HOOK_SPECS:
+                data = pe.get_data(spec["rva"], len(spec["bytes"]) // 2)
+                plan["nfs4_hooks"].append({
+                    "label": spec["label"], "rva": f"0x{spec['rva']:x}",
+                    "va": f"0x{0x400000 + spec['rva']:x}",
+                    "expected_bytes": spec["bytes"],
+                    "file_bytes": data.hex(),
+                    "matches": data.hex() == spec["bytes"],
+                    "what": spec["what"],
+                })
+        except Exception as e:  # noqa: BLE001
+            plan["nfs4_hooks_error"] = str(e)
     return plan
 
 
@@ -292,6 +327,29 @@ def summarize_stats(stats: dict) -> str:
             n, s1, kind, ret_s, ("0x%x" % rva) if rva is not None else "?"))
     if not rows:
         lines.append("NO_TARGET_HITS: state1 never matched the requested targets at a hooked draw")
+    # Round 668: flush-origin and allocator attribution summary.
+    flush = stats.get("flush") or {}
+    origins = flush.get("origins") or {}
+    if origins:
+        lines.append("FLUSH entries=%s origins=%d samples=%d maxDepth=%s stackErrors=%s" % (
+            flush.get("entries"), len(origins), len(flush.get("originSamples") or []),
+            flush.get("maxDepth"), flush.get("stackErrors")))
+        for k, v in sorted(origins.items(), key=lambda kv: -kv[1])[:16]:
+            lines.append("  ORIGIN n=%s %s" % (v, k))
+    hit_chain = flush.get("hitByChainState") or {}
+    if hit_chain:
+        lines.append("HIT_BY_CHAIN_STATE groups=%d" % len(hit_chain))
+        for k, v in sorted(hit_chain.items(), key=lambda kv: -kv[1])[:20]:
+            lines.append("  CHAIN n=%s %s" % (v, k))
+    alloc = stats.get("alloc") or {}
+    if alloc.get("calls"):
+        lines.append("ALLOC calls=%s ok=%s ptrCount=%s nodeLookups=%s nodeMiss=%s nodeStale=%s nodeReadErrors=%s" % (
+            alloc.get("calls"), alloc.get("ok"), alloc.get("ptrCount"), alloc.get("nodeLookups"),
+            alloc.get("nodeMiss"), alloc.get("nodeStale"), alloc.get("nodeReadErrors")))
+        for k, v in sorted((alloc.get("byCaller") or {}).items(), key=lambda kv: -kv[1])[:16]:
+            lines.append("  ALLOC_CALLER n=%s rva=%s" % (v, k))
+        for k, v in sorted((alloc.get("nodeHits") or {}).items(), key=lambda kv: -kv[1])[:20]:
+            lines.append("  NODE_ALLOC n=%s rva|state1|kind=%s" % (v, k))
     return "\n".join(lines)
 
 

@@ -1,5 +1,16 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round674 合并计数（s1-gap674）：全 layout fields 608、covered 3204、unknown 304、gaps 28**（Racer 469 fields / covered 2496 / unknown 276 / gaps 21；其它 layout 不变）。
+
+> **Round 674（2026-12-25）**：静态闭合 Racer 4 个 gap（16 fields / 64 B）：最大 gap
+> **0x67C..0x6B0（52 B）** → 10 个 AI driving/engagement 字段 + 3×u8x4 reserved tail；
+> glow_b/glow_a 描述符里三个只写 0 的槽 0x668、0x674、0x76C 命名为 `glow_b_zero_word_0`、
+> `glow_b_zero_word_1`、`glow_a_zero_word_0`。证据：sub_4123A0/sub_40C5F0（driver state）、
+> sub_419300（alt driving state）、sub_410F90/sub_410CD0（proximity/engagement）、
+> sub_40A560/sub_40A680（chase timer/counter）、sub_40A040/sub_40A0C0（command queue）、
+> sub_4189F0/sub_418310（target racer）、sub_44E620/sub_44E380（glow zero slots）。
+> 详见文末 Round674 小节。
+
 > **Round673 合并计数（s1-gap673）：全 layout fields 592、covered 3140、unknown 368、gaps 32**（Racer 453 fields / covered 2432 / unknown 340 / gaps 25；其它 layout 不变）。
 
 > **Round 673（2026-12-25）**：把 Racer 最大剩余 gap **0x23C..0x2A4（104 B）** 静态闭合为
@@ -2986,3 +2997,90 @@ inputlive2）×8 racer=40 与两份 numbers-only golden 的逐字段 bitwise 值
   `gaps[16..18]` 索引改为 15..17；round672 的 0x23C..0x2A4 从 `assertIn` 改
   `assertNotIn`、max gap 104→52。quant `build/recon/round673/s1_gap673_quant.json`；
   证据 `s1_gap673_evidence.json`。
+
+## Round674：Racer AI driving/engagement state 0x67C..0x6B0 + glow zero slots（16 字段 / 64 B）
+
+读 5 个 full dump（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2）×8 racer=40
+与两份 numbers-only golden；反编译语料 `re/decompiled/all/*.c`、全 exe 反汇编
+`build/recon/round655_nfs4.disasm.txt`；脚本/证据在 `build/recon/round674/`。
+
+### 证据链
+
+- **0x688 `ai_driving_state`**（u32，inferred）：AI `driving_update_function` sub_4123A0
+  （0x588==0x4123A0，pairfinal 7 个 AI racer）的 0..7 状态机；`sub_4123A0:28` switch，
+  default 分支写 0x6B0 `speed_extrapolation_factor`；1↔2/3/4/5/6 转移；同一字也被
+  `sub_40C5F0` switch/写（:29,:46,:65,:71,:89,:102,:120）并被 sub_40BDF0 / sub_417AE0 /
+  sub_417B50 置位。40/40 racer = 1。
+- **0x68C `ai_driving_state_return`**（u32）：state-2 detour 的返回状态；`sub_4123A0:78-79`,
+  `:186-187` 存 0x688 后置 2，`:52-53` 完成时 `0x6A0 = dword_853B5C + 640 + ((320*v12)>>16)`
+  并恢复 0x688。40/40 zero。
+- **0x684 `ai_alt_driving_state`**（u32）：备用驱动函数 sub_419300（flags 0x1F8 bit 0x10，
+  disasm 0x445283 写 0x588=0x419300）的 0..4 状态机；`sub_419300:9` switch、
+  `sub_419530:15` 复位 0、`sub_418D60:10` 统计 ==4、`sub_418E70:16` 用其计数做间距判定。
+  40/40 zero。
+- **0x67C `ai_reposition_target_racer_ptr`**（ptr32）：`sub_4189F0:19,27,33` 选候选 racer
+  写入；`sub_418310:6-61` 读目标 racer 的 road_node(+0xF8)/flag(+0x5A9) 并据其把本 racer
+  road_node 迁到附近空闲节点；`sub_4188E0:22` 统计引用；`sub_40CB50:9-13` 用 sub_40CA40
+  重选（半径 sub_40C9E0），`sub_40CBD0:5` 清零。40/40 zero。
+- **0x680 `ai_pending_command_queue_head`**（ptr32）：单链表头，节点 [0]=cmd(1/2)、
+  [1]=racer ptr、[2]=next，从 freelist dword_5CCA10 分配；`sub_40A040` append（disasm
+  0x40a059/0x40a087），`sub_40A0C0` pop（0x40a0d2/0x40a106）；生产者 `sub_40B510:16-35`
+  （leader 指向本 racer 的其它 racer），消费者 `sub_402D90:7-40`。40/40 zero。
+- **0x690 `ai_chase_timer`**（u32）：`sub_40A680:21` 在 tick 1153..1215 且末 3 节点时置
+  50000，`:27-28` flags504&8 时递减，`:52` 调 sub_40A560；`sub_40A560:23-32` 按
+  dword_5CC598[24*grid_slot] 装载/清零；读者 `sub_40D910:163-171`（>0 时 target speed ×
+  flt_591588）、`sub_411F30:11-27`（>0 时置 0x5A9 flag 0x40）、`sub_411470:24`。
+  40/40 zero。
+- **0x694 `ai_chase_counter`**（u32）：`sub_40A560:27` 在 leader==a2 且 target 非
+  flags504&0x20 时自增；换 leader（:22-25）、过期（:21）或超过
+  dword_5CC594[24*grid_slot]（:29-32）时清零并装载 0x690。40/40 zero。
+- **0x698 `ai_pack_proximity_level`**（u32，0..4）：`sub_410F90:61-73` 写
+  clamp(4-(最近 racer 节点差 dword_5CCB90-15)/10,0,4)；`sub_410CD0:31` 以非零且 tick
+  >0x6A0 为战斗判定输入，`sub_4123A0:171` 非零时调 sub_411890，`sub_4CF560:51` 传
+  sub_42F100。40/40 zero。
+- **0x69C `ai_awareness_flags`**（u32 低字节位）：bit0 由 `sub_412240:7-16`（dword_661C48
+  近车）、bit1 由 `sub_4062D0:21-35`（dword_661AC8 候选）、bit2 由 `sub_405F30:20-31`
+  （前向锥 sub_5470C0>dbl_591167，60.0f 内）置/清；读 `sub_412210:3-4`（bit0|1 强制
+  state 1）、`sub_403E80:60`、`sub_4DC610:44`、`sub_511790:71`（bit2→sub_5131B0）。
+  40/40 zero。
+- **0x6A0 `ai_engagement_deadline_tick`**（u32）：`sub_4123A0:52-53`（disasm 0x41275b）
+  写 `now + 640 + ((320*v12)>>16)`；`sub_410CD0:31` 要求 `dword_853B5C >` 此值。
+  40/40 zero。
+- **0x6A4..0x6B0 reserved**（3×u8x4，verified）：全 exe '+0xNNN]' 操作数扫描无 0x6A4..0x6AF
+  引用（唯 0x6a4 原样命中为 0x4c109d 的立即数，非 racer 偏移）；40/40 zero。
+- **glow zero slots**（u32，inferred）：`sub_44E620:106` 写 0x668=0、`:107` 写 0x674=0
+  （disasm 0x44e872、0x44e87f），`sub_44E380:35` 写 0x76C=0（disasm 0x44e45c）；全 exe
+  操作数扫描只此 writer、无 reader；40/40 zero。
+
+### 新字段
+
+| offset | type | name | confidence |
+|---:|---|---|---|
+| 0x668 | u32 | `glow_b_zero_word_0` | inferred |
+| 0x674 | u32 | `glow_b_zero_word_1` | inferred |
+| 0x67C | ptr32 | `ai_reposition_target_racer_ptr` | inferred |
+| 0x680 | ptr32 | `ai_pending_command_queue_head` | inferred |
+| 0x684 | u32 | `ai_alt_driving_state` | inferred |
+| 0x688 | u32 | `ai_driving_state` | inferred |
+| 0x68C | u32 | `ai_driving_state_return` | inferred |
+| 0x690 | u32 | `ai_chase_timer` | inferred |
+| 0x694 | u32 | `ai_chase_counter` | inferred |
+| 0x698 | u32 | `ai_pack_proximity_level` | inferred |
+| 0x69C | u32 | `ai_awareness_flags` | inferred |
+| 0x6A0 | u32 | `ai_engagement_deadline_tick` | inferred |
+| 0x6A4 | u8x4 | `ai_state_reserved_tail_0_3` | verified |
+| 0x6A8 | u8x4 | `ai_state_reserved_tail_4_7` | verified |
+| 0x6AC | u8x4 | `ai_state_reserved_tail_8_11` | verified |
+| 0x76C | u32 | `glow_a_zero_word_0` | inferred |
+
+### 计数与 golden
+
+- Racer fields 453→**469**，covered 2432→**2496**/2772（90.04%），unknown 340→**276**，
+  gaps 25→**21**（0x67C..0x6B0、0x668、0x674、0x76C 消失；余最大 gap 0x6B4..0x6E4 48 B）。
+- 全 layout fields 592→**608**、covered 3140→**3204**、unknown 368→**304**、gaps 32→**28**；
+  实例级 unknown 2860→**2348** B（8×276+12+8×8+8×8）。
+- 两份 golden 各 8 racer ×16 新键（真实 dump 值：全部 0 除 0x688=1），逐字段 bitwise 对齐
+  pairfinal/gstatecheck2；u8x4 为既有 type，未改 Rust enum。
+- 回归 `tools/memory_recon/test_racer_round674_fields.py`（3 tests），并把 round664..673
+  10 个旧测试文件的累计计数改为 469/2496/276/21 与 608/3204/304/28。
+  quant `build/recon/round674/s1_gap674_quant.json`。

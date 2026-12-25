@@ -1,5 +1,22 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round674 合并计数（s1-gap674）：全 layout fields 608、covered 3204、unknown 304、gaps 28**（Racer 469 fields / covered 2496 / unknown 276 / gaps 21；其它 layout 不变）。
+
+> **Round 674 更新（2026-12-25）**：Racer 最大剩余 gap **0x67C..0x6B0（52 B）** 闭合为 13 个
+> 字段：`ai_reposition_target_racer_ptr` 0x67C、`ai_pending_command_queue_head` 0x680、
+> `ai_alt_driving_state` 0x684、`ai_driving_state` 0x688、`ai_driving_state_return` 0x68C、
+> `ai_chase_timer` 0x690、`ai_chase_counter` 0x694、`ai_pack_proximity_level` 0x698、
+> `ai_awareness_flags` 0x69C、`ai_engagement_deadline_tick` 0x6A0（inferred），以及
+> 0x6A4..0x6B0 的 3×u8x4 `ai_state_reserved_tail_0_3/4_7/8_11`（verified，全 exe 操作数扫描
+> 无引用、40/40 全 0）。另把三个 glow 描述符的只写 0 槽 `glow_b_zero_word_0` 0x668、
+> `glow_b_zero_word_1` 0x674、`glow_a_zero_word_0` 0x76C（inferred，仅 sub_44E620:106-107、
+> sub_44E380:35 写入 0）闭合。40/40 racer：仅 0x688 = 1，其余新槽 0。
+> - 计数：Racer fields 453→**469**，covered 2432→**2496**/2772（90.04%），unknown
+>   340→**276**，gaps 25→**21**（0x67C..0x6B0、0x668..0x66C、0x674..0x678、0x76C..0x770
+>   消失；余最大 gap 0x6B4..0x6E4 48 B）；全 layout fields 592→**608**、covered
+>   3140→**3204**、unknown 368→**304**、gaps 32→**28**；实例级 unknown 2860→**2348** B。
+>   golden 每文件 +16 key×8 racer；证据 `build/recon/round674/`。
+
 > **Round673 合并计数（s1-gap673）：全 layout fields 592、covered 3140、unknown 368、gaps 32**（Racer 453 fields / covered 2432 / unknown 340 / gaps 25；其它 layout 不变）。
 
 > **Round 673 更新（2026-12-25）**：Racer 最大剩余 gap **0x23C..0x2A4（104 B）** 闭合为 20 个

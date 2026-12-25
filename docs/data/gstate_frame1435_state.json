@@ -858,8 +858,17 @@
           -0.0
         ],
         "agent_ptr": 6075784,
+        "ai_alt_driving_state": 0,
+        "ai_awareness_flags": 0,
+        "ai_chase_counter": 0,
+        "ai_chase_timer": 0,
+        "ai_driving_state": 1,
+        "ai_driving_state_return": 0,
+        "ai_engagement_deadline_tick": 0,
         "ai_group_candidate_racer_ptr": 0,
         "ai_leader_racer_ptr": 0,
+        "ai_pack_proximity_level": 0,
+        "ai_pending_command_queue_head": 0,
         "ai_power_factor": 1.0,
         "ai_profile_age_ticks": 0,
         "ai_profile_angular_velocity": [
@@ -905,6 +914,7 @@
           0.0
         ],
         "ai_radio_record_ptr": 0,
+        "ai_reposition_target_racer_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
           0,
@@ -915,6 +925,9 @@
         "ai_special_state_deadline_tick": 0,
         "ai_speed_limit": 0.0,
         "ai_state": 0,
+        "ai_state_reserved_tail_0_3": [0, 0, 0, 0],
+        "ai_state_reserved_tail_4_7": [0, 0, 0, 0],
+        "ai_state_reserved_tail_8_11": [0, 0, 0, 0],
         "ai_stuck_counter": 0,
         "ai_target_delta": [
           0.0,
@@ -1047,6 +1060,7 @@
           0.0,
           0.0
         ],
+        "glow_a_zero_word_0": 0,
         "glow_b_basis_forward": [
           0.0,
           0.0,
@@ -1095,6 +1109,8 @@
           0.0,
           0.0
         ],
+        "glow_b_zero_word_0": 0,
+        "glow_b_zero_word_1": 0,
         "grid_slot": 0,
         "handling_frame_forward": [
           0.8035888671875,
@@ -1730,8 +1746,17 @@
           0.0
         ],
         "agent_ptr": 6075888,
+        "ai_alt_driving_state": 0,
+        "ai_awareness_flags": 0,
+        "ai_chase_counter": 0,
+        "ai_chase_timer": 0,
+        "ai_driving_state": 1,
+        "ai_driving_state_return": 0,
+        "ai_engagement_deadline_tick": 0,
         "ai_group_candidate_racer_ptr": 0,
         "ai_leader_racer_ptr": 0,
+        "ai_pack_proximity_level": 0,
+        "ai_pending_command_queue_head": 0,
         "ai_power_factor": 0.9239999651908875,
         "ai_profile_age_ticks": 0,
         "ai_profile_angular_velocity": [
@@ -1777,6 +1802,7 @@
           0.0
         ],
         "ai_radio_record_ptr": 0,
+        "ai_reposition_target_racer_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
           0,
@@ -1787,6 +1813,9 @@
         "ai_special_state_deadline_tick": 0,
         "ai_speed_limit": 0.0,
         "ai_state": 0,
+        "ai_state_reserved_tail_0_3": [0, 0, 0, 0],
+        "ai_state_reserved_tail_4_7": [0, 0, 0, 0],
+        "ai_state_reserved_tail_8_11": [0, 0, 0, 0],
         "ai_stuck_counter": 0,
         "ai_target_delta": [
           0.0,
@@ -1919,6 +1948,7 @@
           0.0,
           0.0
         ],
+        "glow_a_zero_word_0": 0,
         "glow_b_basis_forward": [
           0.0,
           0.0,
@@ -1967,6 +1997,8 @@
           0.0,
           0.0
         ],
+        "glow_b_zero_word_0": 0,
+        "glow_b_zero_word_1": 0,
         "grid_slot": 1,
         "handling_frame_forward": [
           0.80206298828125,
@@ -2602,8 +2634,17 @@
           0.0
         ],
         "agent_ptr": 6075992,
+        "ai_alt_driving_state": 0,
+        "ai_awareness_flags": 0,
+        "ai_chase_counter": 0,
+        "ai_chase_timer": 0,
+        "ai_driving_state": 1,
+        "ai_driving_state_return": 0,
+        "ai_engagement_deadline_tick": 0,
         "ai_group_candidate_racer_ptr": 0,
         "ai_leader_racer_ptr": 0,
+        "ai_pack_proximity_level": 0,
+        "ai_pending_command_queue_head": 0,
         "ai_power_factor": 0.9239999651908875,
         "ai_profile_age_ticks": 0,
         "ai_profile_angular_velocity": [
@@ -2649,6 +2690,7 @@
           0.0
         ],
         "ai_radio_record_ptr": 0,
+        "ai_reposition_target_racer_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
           0,
@@ -2659,6 +2701,9 @@
         "ai_special_state_deadline_tick": 0,
         "ai_speed_limit": 0.0,
         "ai_state": 0,
+        "ai_state_reserved_tail_0_3": [0, 0, 0, 0],
+        "ai_state_reserved_tail_4_7": [0, 0, 0, 0],
+        "ai_state_reserved_tail_8_11": [0, 0, 0, 0],
         "ai_stuck_counter": 0,
         "ai_target_delta": [
           0.0,
@@ -2791,6 +2836,7 @@
           0.0,
           0.0
         ],
+        "glow_a_zero_word_0": 0,
         "glow_b_basis_forward": [
           0.0,
           0.0,
@@ -2839,6 +2885,8 @@
           0.0,
           0.0
         ],
+        "glow_b_zero_word_0": 0,
+        "glow_b_zero_word_1": 0,
         "grid_slot": 2,
         "handling_frame_forward": [
           0.80206298828125,
@@ -3474,8 +3522,17 @@
           0.0
         ],
         "agent_ptr": 6076096,
+        "ai_alt_driving_state": 0,
+        "ai_awareness_flags": 0,
+        "ai_chase_counter": 0,
+        "ai_chase_timer": 0,
+        "ai_driving_state": 1,
+        "ai_driving_state_return": 0,
+        "ai_engagement_deadline_tick": 0,
         "ai_group_candidate_racer_ptr": 0,
         "ai_leader_racer_ptr": 0,
+        "ai_pack_proximity_level": 0,
+        "ai_pending_command_queue_head": 0,
         "ai_power_factor": 0.7607600092887878,
         "ai_profile_age_ticks": 0,
         "ai_profile_angular_velocity": [
@@ -3521,6 +3578,7 @@
           0.0
         ],
         "ai_radio_record_ptr": 0,
+        "ai_reposition_target_racer_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
           0,
@@ -3531,6 +3589,9 @@
         "ai_special_state_deadline_tick": 0,
         "ai_speed_limit": 0.0,
         "ai_state": 0,
+        "ai_state_reserved_tail_0_3": [0, 0, 0, 0],
+        "ai_state_reserved_tail_4_7": [0, 0, 0, 0],
+        "ai_state_reserved_tail_8_11": [0, 0, 0, 0],
         "ai_stuck_counter": 0,
         "ai_target_delta": [
           0.0,
@@ -3663,6 +3724,7 @@
           0.0,
           0.0
         ],
+        "glow_a_zero_word_0": 0,
         "glow_b_basis_forward": [
           0.0,
           0.0,
@@ -3711,6 +3773,8 @@
           0.0,
           0.0
         ],
+        "glow_b_zero_word_0": 0,
+        "glow_b_zero_word_1": 0,
         "grid_slot": 3,
         "handling_frame_forward": [
           0.80560302734375,
@@ -4346,8 +4410,17 @@
           0.0
         ],
         "agent_ptr": 6076200,
+        "ai_alt_driving_state": 0,
+        "ai_awareness_flags": 0,
+        "ai_chase_counter": 0,
+        "ai_chase_timer": 0,
+        "ai_driving_state": 1,
+        "ai_driving_state_return": 0,
+        "ai_engagement_deadline_tick": 0,
         "ai_group_candidate_racer_ptr": 0,
         "ai_leader_racer_ptr": 0,
+        "ai_pack_proximity_level": 0,
+        "ai_pending_command_queue_head": 0,
         "ai_power_factor": 0.9239999651908875,
         "ai_profile_age_ticks": 0,
         "ai_profile_angular_velocity": [
@@ -4393,6 +4466,7 @@
           0.0
         ],
         "ai_radio_record_ptr": 0,
+        "ai_reposition_target_racer_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
           0,
@@ -4403,6 +4477,9 @@
         "ai_special_state_deadline_tick": 0,
         "ai_speed_limit": 0.0,
         "ai_state": 0,
+        "ai_state_reserved_tail_0_3": [0, 0, 0, 0],
+        "ai_state_reserved_tail_4_7": [0, 0, 0, 0],
+        "ai_state_reserved_tail_8_11": [0, 0, 0, 0],
         "ai_stuck_counter": 0,
         "ai_target_delta": [
           0.0,
@@ -4535,6 +4612,7 @@
           0.0,
           0.0
         ],
+        "glow_a_zero_word_0": 0,
         "glow_b_basis_forward": [
           0.0,
           0.0,
@@ -4583,6 +4661,8 @@
           0.0,
           0.0
         ],
+        "glow_b_zero_word_0": 0,
+        "glow_b_zero_word_1": 0,
         "grid_slot": 4,
         "handling_frame_forward": [
           0.799896240234375,
@@ -5218,8 +5298,17 @@
           0.0
         ],
         "agent_ptr": 6076304,
+        "ai_alt_driving_state": 0,
+        "ai_awareness_flags": 0,
+        "ai_chase_counter": 0,
+        "ai_chase_timer": 0,
+        "ai_driving_state": 1,
+        "ai_driving_state_return": 0,
+        "ai_engagement_deadline_tick": 0,
         "ai_group_candidate_racer_ptr": 0,
         "ai_leader_racer_ptr": 0,
+        "ai_pack_proximity_level": 0,
+        "ai_pending_command_queue_head": 0,
         "ai_power_factor": 0.8359999656677246,
         "ai_profile_age_ticks": 0,
         "ai_profile_angular_velocity": [
@@ -5265,6 +5354,7 @@
           0.0
         ],
         "ai_radio_record_ptr": 0,
+        "ai_reposition_target_racer_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
           0,
@@ -5275,6 +5365,9 @@
         "ai_special_state_deadline_tick": 0,
         "ai_speed_limit": 0.0,
         "ai_state": 0,
+        "ai_state_reserved_tail_0_3": [0, 0, 0, 0],
+        "ai_state_reserved_tail_4_7": [0, 0, 0, 0],
+        "ai_state_reserved_tail_8_11": [0, 0, 0, 0],
         "ai_stuck_counter": 0,
         "ai_target_delta": [
           0.0,
@@ -5407,6 +5500,7 @@
           0.0,
           0.0
         ],
+        "glow_a_zero_word_0": 0,
         "glow_b_basis_forward": [
           0.0,
           0.0,
@@ -5455,6 +5549,8 @@
           0.0,
           0.0
         ],
+        "glow_b_zero_word_0": 0,
+        "glow_b_zero_word_1": 0,
         "grid_slot": 5,
         "handling_frame_forward": [
           0.793701171875,
@@ -6090,8 +6186,17 @@
           0.0
         ],
         "agent_ptr": 6076408,
+        "ai_alt_driving_state": 0,
+        "ai_awareness_flags": 0,
+        "ai_chase_counter": 0,
+        "ai_chase_timer": 0,
+        "ai_driving_state": 1,
+        "ai_driving_state_return": 0,
+        "ai_engagement_deadline_tick": 0,
         "ai_group_candidate_racer_ptr": 0,
         "ai_leader_racer_ptr": 0,
+        "ai_pack_proximity_level": 0,
+        "ai_pending_command_queue_head": 0,
         "ai_power_factor": 0.7703740000724792,
         "ai_profile_age_ticks": 0,
         "ai_profile_angular_velocity": [
@@ -6137,6 +6242,7 @@
           0.0
         ],
         "ai_radio_record_ptr": 0,
+        "ai_reposition_target_racer_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
           0,
@@ -6147,6 +6253,9 @@
         "ai_special_state_deadline_tick": 0,
         "ai_speed_limit": 0.0,
         "ai_state": 0,
+        "ai_state_reserved_tail_0_3": [0, 0, 0, 0],
+        "ai_state_reserved_tail_4_7": [0, 0, 0, 0],
+        "ai_state_reserved_tail_8_11": [0, 0, 0, 0],
         "ai_stuck_counter": 0,
         "ai_target_delta": [
           0.0,
@@ -6279,6 +6388,7 @@
           0.0,
           0.0
         ],
+        "glow_a_zero_word_0": 0,
         "glow_b_basis_forward": [
           0.0,
           0.0,
@@ -6327,6 +6437,8 @@
           0.0,
           0.0
         ],
+        "glow_b_zero_word_0": 0,
+        "glow_b_zero_word_1": 0,
         "grid_slot": 6,
         "handling_frame_forward": [
           0.786407470703125,
@@ -6962,8 +7074,17 @@
           0.0
         ],
         "agent_ptr": 6076512,
+        "ai_alt_driving_state": 0,
+        "ai_awareness_flags": 0,
+        "ai_chase_counter": 0,
+        "ai_chase_timer": 0,
+        "ai_driving_state": 1,
+        "ai_driving_state_return": 0,
+        "ai_engagement_deadline_tick": 0,
         "ai_group_candidate_racer_ptr": 0,
         "ai_leader_racer_ptr": 0,
+        "ai_pack_proximity_level": 0,
+        "ai_pending_command_queue_head": 0,
         "ai_power_factor": 0.7607600092887878,
         "ai_profile_age_ticks": 0,
         "ai_profile_angular_velocity": [
@@ -7009,6 +7130,7 @@
           0.0
         ],
         "ai_radio_record_ptr": 0,
+        "ai_reposition_target_racer_ptr": 0,
         "ai_special_state_active": 0,
         "ai_special_state_align_pad": [
           0,
@@ -7019,6 +7141,9 @@
         "ai_special_state_deadline_tick": 0,
         "ai_speed_limit": 0.0,
         "ai_state": 0,
+        "ai_state_reserved_tail_0_3": [0, 0, 0, 0],
+        "ai_state_reserved_tail_4_7": [0, 0, 0, 0],
+        "ai_state_reserved_tail_8_11": [0, 0, 0, 0],
         "ai_stuck_counter": 0,
         "ai_target_delta": [
           0.0,
@@ -7151,6 +7276,7 @@
           0.0,
           0.0
         ],
+        "glow_a_zero_word_0": 0,
         "glow_b_basis_forward": [
           0.0,
           0.0,
@@ -7199,6 +7325,8 @@
           0.0,
           0.0
         ],
+        "glow_b_zero_word_0": 0,
+        "glow_b_zero_word_1": 0,
         "grid_slot": 7,
         "handling_frame_forward": [
           0.785247802734375,

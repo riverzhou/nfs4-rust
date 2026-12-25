@@ -36,8 +36,12 @@ struct Push {
 struct VsIn {
     @location(0) pos: vec3<f32>,
     @location(1) rhw: f32,
-    @location(2) color: u32,
-    @location(3) specular: u32,
+    /// Round716: retail reads inColor/inSpec as B8G8R8A8_UNORM vertex
+    /// attributes (RDC VkVertexInputAttributeDescription), i.e. the GPU's
+    /// fixed-function UNORM conversion produces the floats.  Use the same
+    /// format in our pipeline instead of unpacking the D3DCOLOR in WGSL.
+    @location(2) color: vec4<f32>,
+    @location(3) specular: vec4<f32>,
     @location(4) uv: vec2<f32>,
 };
 
@@ -133,17 +137,8 @@ fn vs_main(in: VsIn) -> VsOut {
     out.uv_rhw = in.uv * in.rhw;
     out.uv_linear = in.uv;
     out.fog_w = in.rhw;
-    let a = f32((in.color >> 24u) & 255u) / 255.0;
-    let r = f32((in.color >> 16u) & 255u) / 255.0;
-    let g = f32((in.color >> 8u) & 255u) / 255.0;
-    let b = f32(in.color & 255u) / 255.0;
-    out.color = vec4<f32>(r, g, b, a);
-    let s = in.specular;
-    out.spec = vec3<f32>(
-        f32((s >> 16u) & 255u),
-        f32((s >> 8u) & 255u),
-        f32(s & 255u),
-    ) / 255.0;
+    out.color = in.color;
+    out.spec = in.specular.rgb;
     return out;
 }
 

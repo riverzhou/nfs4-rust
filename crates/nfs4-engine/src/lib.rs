@@ -1425,6 +1425,94 @@ fn hills_frd_markings_enabled(vroad: &[nfs4_assets::frd::VRoad]) -> bool {
     crate::retail_road::is_hills_pairfinal_vroad(vroad)
 }
 
+/// Round 734: split one batch's emitted indices into retail "records"
+/// (one source polygon: its emitted triangles share the same `source / 2`
+/// provenance from `clipped_sources`; without provenance the quad pairs
+/// of `batch.indices` are the records) and return
+/// `(first_triangle, end_triangle, mean_view_depth)` per record, where
+/// view depth is the mean `1 / rhw` over the record's vertices.
+fn cutout_records(
+    indices: &[u32],
+    rvx: &[Rvx],
+    sources: Option<&[u32]>,
+) -> Vec<(usize, usize, f32)> {
+    if indices.is_empty() || !indices.len().is_multiple_of(3) {
+        return Vec::new();
+    }
+    let ntri = indices.len() / 3;
+    if let Some(s) = sources {
+        if s.len() != ntri {
+            return Vec::new();
+        }
+    }
+    let mut recs: Vec<(usize, usize, f32)> = Vec::new();
+    let mut t = 0usize;
+    while t < ntri {
+        let key = match sources {
+            Some(s) => s[t] / 2,
+            None => t as u32 / 2,
+        };
+        let mut e = t + 1;
+        while e < ntri {
+            let k = match sources {
+                Some(s) => s[e] / 2,
+                None => e as u32 / 2,
+            };
+            if k != key {
+                break;
+            }
+            e += 1;
+        }
+        let mut sum = 0.0f64;
+        let mut cnt = 0usize;
+        for &vi in &indices[t * 3..e * 3] {
+            let Some(v) = rvx.get(vi as usize) else {
+                return Vec::new();
+            };
+            if v.rhw > 0.0 {
+                sum += 1.0 / v.rhw as f64;
+                cnt += 1;
+            }
+        }
+        let depth = if cnt > 0 {
+            (sum / cnt as f64) as f32
+        } else {
+            0.0
+        };
+        recs.push((t, e, depth));
+        t = e;
+    }
+    recs
+}
+
+/// Round 734: reorder the cutout-alpha records of one scene batch
+/// farthest-first, mirroring retail `sub_523520` (one view-z bucket per
+/// record, walked 3999 -> 0 by `sub_510C50(1)`).
+///
+/// Ties keep source order because the sort is stable, like the bucket list
+/// insertion order.  Returns `None` when there is only one record or the
+/// order is unchanged.
+fn sort_cutout_records(
+    indices: &[u32],
+    rvx: &[Rvx],
+    sources: Option<&[u32]>,
+) -> Option<Vec<u32>> {
+    let mut recs = cutout_records(indices, rvx, sources);
+    if recs.len() < 2 {
+        return None;
+    }
+    recs.sort_by(|a, b| b.2.total_cmp(&a.2));
+    let mut out = Vec::with_capacity(indices.len());
+    for &(s, e, _) in &recs {
+        out.extend_from_slice(&indices[s * 3..e * 3]);
+    }
+    if out == indices {
+        None
+    } else {
+        Some(out)
+    }
+}
+
 pub struct Engine {
     pub thrash: ThrashDriver,
     pub camera: Camera,
@@ -6405,6 +6493,12 @@ impl Engine {
         // from ever being composited under the fractional-alpha edges.
         let mut scene_order: Vec<usize> = (0..self.scene.batches.len()).collect();
         let mut retail_props_sorted = false;
+        // Round 734: when the retail props phase was rebuilt, this holds the
+        // props batch list (the tail of `scene_order`) so that the draw loop
+        // can emit their *records* in one global view-z order instead of
+        // batch by batch.
+        let mut props_phase: Option<Vec<usize>> = None;
+        let mut props_for_phase: Vec<usize> = Vec::new();
         // Round 700: retail `sub_437770` walks `block[current_sector].nbdData`
         // in table order (view0 pass) and `sub_434690` emits each block's
         // geometry grouped by texture, followed by the block's chunk-6 marking
@@ -6605,6 +6699,7 @@ impl Engine {
                                     .unwrap_or(std::cmp::Ordering::Equal)
                             })
                         });
+                        props_for_phase = props.clone();
                         for i in props {
                             if !placed[i] {
                                 placed[i] = true;
@@ -6616,6 +6711,7 @@ impl Engine {
                     ordered.extend((0..n).filter(|&i| !placed[i]));
                     if ordered.len() == n {
                         scene_order = ordered;
+                        props_phase = Some(props_for_phase);
                     }
                 }
             }
@@ -6678,7 +6774,50 @@ impl Engine {
                 log::info!("Round328 moved {} INF2 batches to end", inf_count);
             }
         }
-        for &batch_no in &scene_order {
+        // Round 734: retail `sub_510C50(1)` walks ONE view-z bucket list at
+        // the end of the frame (sub_523520 inserts each record separately), so
+        // records of different batches interleave by depth.  The engine sorted
+        // whole batches by their average depth and, after the in-batch fix
+        // above, still drew e.g. TRE2 batch 395 (card depth 328) before TRF2
+        // batch 396 (card depth 343.5) where the oracle RDC event stream has
+        // ev706 (396) before ev714 (395).  Build the props phase as a flat
+        // record list sorted farthest-first by mean view depth, with the
+        // original batch/record order as the stable tie-break (bucket ties).
+        let mut draw_items: Vec<(usize, Option<(usize, usize)>)> =
+            Vec::with_capacity(scene_order.len());
+        if let Some(props) = props_phase.as_ref() {
+            let prop_set: std::collections::HashSet<usize> = props.iter().copied().collect();
+            for &b in &scene_order {
+                if !prop_set.contains(&b) {
+                    draw_items.push((b, None));
+                }
+            }
+            let mut records: Vec<(usize, usize, usize, usize, f32)> = Vec::new();
+            for (insert, &b) in props.iter().enumerate() {
+                let idx = if cpu_clip {
+                    &clipped_indices[b]
+                } else {
+                    &self.scene.batches[b].indices
+                };
+                let src = if cpu_clip {
+                    Some(clipped_sources[b].as_slice())
+                } else {
+                    None
+                };
+                for (lo, hi, depth) in cutout_records(idx, &self.rvx, src) {
+                    records.push((insert, b, lo, hi, depth));
+                }
+            }
+            records.sort_by(|a, b| b.4.total_cmp(&a.4));
+            for (_, b, lo, hi, _) in records {
+                draw_items.push((b, Some((lo, hi))));
+            }
+        } else {
+            for &b in &scene_order {
+                draw_items.push((b, None));
+            }
+        }
+        for &(batch_no, record_slice) in &draw_items {
             let batch = &self.scene.batches[batch_no];
             if no_scene {
                 break;
@@ -6835,11 +6974,38 @@ impl Engine {
             } else {
                 self.batch_tint(tex_key)
             };
-            let indices: &[u32] = if cpu_clip {
+            let full_indices: &[u32] = if cpu_clip {
                 &clipped_indices[batch_no]
             } else {
                 &batch.indices
             };
+            let raw_indices: &[u32] = match record_slice {
+                Some((lo, hi)) => &full_indices[lo * 3..hi * 3],
+                None => full_indices,
+            };
+            // Round 734: retail `sub_523520` buckets each cutout-alpha *record*
+            // (one source polygon; a quad is a pair of source triangles) by
+            // its view-z `clamp(int((avg_view_z - a2 + 6) * 8), 0, 3999)` and
+            // walks the buckets 3999 -> 0 (farthest first).  The engine only
+            // sorted whole batches by their average depth, so a batch that
+            // carries several cards at different depths was left in source
+            // order.  At tick640 TRE2 batch 2197 the cards are stored
+            // [near, far, mid] while the oracle RDC stream is [far, mid,
+            // near] (ev772 12 idx then ev776 6 idx): the near card's depth
+            // write then blocked the far cards behind it (1,203 px of tree
+            // edges went missing).  Re-sort the records of cutout-alpha
+            // batches by mean 1/rhw (= view depth), stably, farthest first.
+            let cutout_sorted: Option<Vec<u32>> = if batch.alpha_test {
+                let sources = if cpu_clip {
+                    Some(clipped_sources[batch_no].as_slice())
+                } else {
+                    None
+                };
+                sort_cutout_records(raw_indices, &self.rvx, sources)
+            } else {
+                None
+            };
+            let indices: &[u32] = cutout_sorted.as_deref().unwrap_or(raw_indices);
             if let Some(out) = scene_batch_trace.as_mut() {
                 use std::io::Write;
                 use std::hash::{Hash, Hasher};
@@ -16563,5 +16729,29 @@ mod journal_snapshot_replication_tests {
         assert!(!journal_snapshot_replication_fix(&mut gradient));
         assert_eq!(four, f);
         assert_eq!(gradient, g);
+    }
+
+    #[test]
+    fn cutout_records_sort_farthest_first_with_source_provenance() {
+        // Three six-vertex quad records stored [near, far, mid].  `sources`
+        // is one entry per emitted triangle: the two triangles of a record
+        // share the same source/2 key.
+        let rvx: Vec<crate::Rvx> = [10.0f32, 30.0, 20.0]
+            .iter()
+            .flat_map(|&w| (0..6).map(move |_| crate::Rvx::new(0.0, 0.0, 0.0, 1.0 / w, 0, 0.0, 0.0)))
+            .collect();
+        let indices: Vec<u32> = (0..18).collect();
+        let sources = vec![0u32, 0, 2, 2, 4, 4];
+        let recs = crate::cutout_records(&indices, &rvx, Some(&sources));
+        assert_eq!(recs.len(), 3);
+        assert_eq!((recs[0].0, recs[0].1), (0, 2));
+        assert_eq!((recs[1].0, recs[1].1), (2, 4));
+        assert_eq!((recs[2].0, recs[2].1), (4, 6));
+        assert!((recs[0].2 - 10.0).abs() < 1e-5);
+        assert!((recs[1].2 - 30.0).abs() < 1e-4);
+        assert!((recs[2].2 - 20.0).abs() < 1e-5);
+        let sorted = crate::sort_cutout_records(&indices, &rvx, Some(&sources)).unwrap();
+        let expect: Vec<u32> = (6..12).chain(12..18).chain(0..6).collect();
+        assert_eq!(sorted, expect);
     }
 }

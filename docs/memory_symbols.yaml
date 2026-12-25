@@ -2043,6 +2043,90 @@ layouts:
         confidence: inferred
         evidence: "sub_4451C0:13 default target sub_44DDD0; sub_445560 disasm registers [racer+0x5A4] on dword_853B94 with priority 50 and arg=racer; pairfinal list A entries 45..52 are (50, 0x44DDD0, racer VA); target resets per-tick Racer fields and calls sub_449960/44DC60/4496D0/449160/449B30/44DBF0 plus sub_44DA70 on inactive cleanup; label inferred, pointer/schedule/value verified"
 
+      - name: ai_radio_record_ptr
+        offset: 0x774
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4013B0:34-35 initializes *(u32*)(racer+0x774) = &unk_5CB428 + 20*j for the dword_661C48[j] racers (and racer+0x6C8 = j); sub_407B10:14-24 writes the 20-byte AI/radio action record through this pointer (state u8+0, flag u8+1, u16 +2/+4, u8 +6, dword +8/+12/+16); sub_404CC0:127/253 and sub_408260:25 switch on **ptr == 5/7; sub_401530/sub_404360/sub_4040A0 dereference it. 40/40 dumped racers are 0."
+
+      - name: ai_profile_deadline_tick
+        offset: 0x778
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_5241C0:21 copies dword_87E438[32*grid_slot] into racer+0x778; that global is written by sub_524100:20 from the per-slot 128-byte AI profile record. sub_5241C0:62 sets +0x7CC = dword_853B34 - this (sim tick minus this), and sub_416B30:80 / sub_416E00:34 / sub_4176E0:15..118 gate on +0x7CC <= 256/32; sub_4F68B0:37 uses (dword_853B34 - this)*dbl_59A56D as dt. 40/40 zero."
+
+      - name: ai_profile_progress_node
+        offset: 0x77c
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "sub_5241C0:55 copies the low 16 bits of dword_87E404[32*grid_slot] into racer+0x77C (WORD store at 0x5243cc); the same dword is the base of the adjusted progress +0x7F8 written at :63. Writer-only: the whole-exe operand scan has no reader of +0x77C (single write 0x5243cc). 40/40 zero."
+
+      - name: ai_profile_flags
+        offset: 0x77e
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "sub_5241C0:52 copies word_87E408[64*grid_slot] into racer+0x77E (WORD at 0x52434c). Low byte: 0x02 -> reverse flag racer+0x5A9 bit2 (sub_416FE0:6, sub_417100:30); 0x10 -> brake_input 0x451=0xFF; 0x20/0x40 -> front_slip 0x510 / rear_slip 0x514 = 10.0 (sub_417BC0:19-28, sub_417DC0:30-39); bits 7..11 -> current_gear 0x453 (sub_417BC0:29, sub_417DC0:24). High byte 0x77F: bit 0x08 gates immediate profile re-seat in sub_417A10:13 / sub_417BC0:49 / sub_4F68B0:35; bit 0x20 is set when a valid profile is applied (sub_5241C0:56) and cleared otherwise (:60). 40/40 zero."
+
+      - name: ai_profile_position
+        offset: 0x780
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_5241C0:33-36 copies 12 bytes from unk_87E3BC + 128*grid_slot into racer+0x780 (0x524274 movsd x3); sub_417100:18-20 copies it to racer position 0x8..0x10; sub_417DC0:40-93 slews position toward it (0.25 clamp); sub_4F68B0:38-43 extrapolates anchor + velocity*dt (dt from 0x778 via 0x7CC). 40/40 zero."
+
+      - name: ai_profile_orientation
+        offset: 0x78c
+        type: f32x9
+        phase: race
+        confidence: inferred
+        evidence: "sub_5241C0:37 / disasm 0x524291 copies 36 bytes (rep movsd 9) from unk_87E3E0 + 128*grid_slot into racer+0x78C; sub_417100:21 qmemcpy(racer+0x34, racer+0x78C, 0x24) and sub_5073F0(0.08, racer+0x34) installs it as the right/up/forward basis target. 40/40 zero."
+
+      - name: ai_profile_velocity
+        offset: 0x7b0
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_5241C0:38-41 copies f32x3 from unk_87E3C8 + 128*grid_slot into racer+0x7B0; sub_417100:23-25 copies it to racer velocity 0x14..0x1C; sub_4F68B0:38-40 uses it to extrapolate the target position over (dword_853B34-0x778)*dbl_59A56D. 40/40 zero."
+
+      - name: ai_profile_angular_velocity
+        offset: 0x7bc
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "sub_5241C0:47-50 copies f32x3 from unk_87E3D4 + 128*grid_slot into racer+0x7BC; sub_4F7040:17-23 uses it as target angular velocity: delta to angular_velocity (0x58..0x60), a1+88 += delta*0.06 (dbl_59A595), then sub_5470C0/sub_5073F0 smoothing. 40/40 zero."
+
+      - name: ai_profile_applied_tick
+        offset: 0x7c8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_417A10:11-15 and sub_417BC0:47-52 compare racer+0x7C8 with +0x778; when different they call sub_417100 immediately (if byte +0x77F bit3 and racer+0x470==0) or store +0x778 into +0x7C8. So it is the previously applied profile tick for change detection. 40/40 zero."
+
+      - name: ai_profile_age_ticks
+        offset: 0x7cc
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "sub_5241C0:62 writes dword_853B34 - racer+0x778 (sim tick minus profile deadline tick). Read as signed age by sub_416B30:80 / sub_416E00:34, compared with 256/32 in sub_4176E0:15..118, and scaled at sub_5241C0:63 (speed * flt_59EDC2 * age). 40/40 zero."
+
+      - name: ai_profile_aux_block
+        offset: 0x7d0
+        type: f32x9
+        phase: race
+        confidence: inferred
+        evidence: "sub_5241C0:42 qmemcpy(racer+0x7D0, &unk_87E40C + 128*grid_slot, 0x24); disasm 0x5242d1 lea edi,[eax+0x7d0], ecx=9 rep movsd. 36-byte / 9-float block copied from the same per-slot AI profile record; the only bracketed literal in 0x7D0..0x7F3 of the whole-exe operand scan is that destination 0x5242d1 (writer-only, semantics not established). 40/40 zero."
+
+      - name: ai_profile_speed_target
+        offset: 0x7f4
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_5241C0:51 stores flt_87E430[32*grid_slot] into racer+0x7F4 (fstp 0x52422a); when the profile entry is 0 (:23-30) a sub_41C500 speed is scaled into it. sub_416B30:25/28 chooses/caps speed_target (+0x804) from it, sub_416FE0:10/16 and sub_417570:7 compare it, sub_417100:26, sub_417260:97 and sub_4176E0:125 read it. 40/40 zero."
+
       - name: alt_progress_nodes
         offset: 0x7F8
         type: u32

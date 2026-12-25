@@ -110,13 +110,13 @@ class RacerSoundWheelRound666Tests(unittest.TestCase):
         syms = yaml.safe_load(YAML.read_text(encoding="utf-8"))
         layout = syms["layouts"]["Racer"]
         covered, gaps = coverage(layout)
-        self.assertEqual(len(layout["fields"]), 421)
-        self.assertEqual(covered, 2196)
+        self.assertEqual(len(layout["fields"]), 433)
+        self.assertEqual(covered, 2328)
         self.assertNotIn((0x82C, 0x830), gaps)
         self.assertNotIn((0x900, 0x9BC), gaps)
         self.assertNotIn((0xA07, 0xA08), gaps)
         self.assertNotIn((0xA98, 0xAC4), gaps)
-        self.assertEqual(len(gaps), 27)
+        self.assertEqual(len(gaps), 26)
         for gap in gaps:
             self.assertFalse(gap[0] <= 0x83C < gap[1])
             self.assertFalse(gap[0] <= 0x9D0 < gap[1])
@@ -131,10 +131,10 @@ class RacerSoundWheelRound666Tests(unittest.TestCase):
             total_fields += len(lay["fields"])
             total_gaps += len(gs)
             total_unknown += int(lay["stride"]) - cov
-        self.assertEqual(total_fields, 560)
-        self.assertEqual(total_covered, 2904)
-        self.assertEqual(total_unknown, 604)
-        self.assertEqual(total_gaps, 34)
+        self.assertEqual(total_fields, 572)
+        self.assertEqual(total_covered, 3036)
+        self.assertEqual(total_unknown, 472)
+        self.assertEqual(total_gaps, 33)
 
 
 if __name__ == "__main__":

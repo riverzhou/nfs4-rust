@@ -98,6 +98,10 @@ pub struct Batch {
     pub lod: u8,
     /// Chunk-6 ground-detail overlay (alpha-blended colour patch).
     pub overlay: bool,
+    /// Round 703: retail tick-driven texture animation (`sub_434690`).  The
+    /// draw loop resolves the frame from `sim_clock.ticks()`:
+    /// `content = raw + (tick / (animflags>>3)) % (animflags&7)`.
+    pub anim: Option<nfs4_assets::track::TextureAnim>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -136,6 +140,7 @@ impl Mesh {
                 no_cull: b.no_cull,
                 object_billboard: b.object_billboard,
                 object_block_idx: b.object_block_idx,
+                anim: b.anim,
             });
         }
     }
@@ -1141,6 +1146,7 @@ pub fn demo_scene() -> Mesh {
         no_cull: false,
         object_billboard: false,
         object_block_idx: None,
+        anim: None,
     });
 
     // Pillars to make depth and perspective visible.
@@ -1208,6 +1214,7 @@ pub fn demo_scene() -> Mesh {
         no_cull: false,
         object_billboard: false,
         object_block_idx: None,
+        anim: None,
     });
     mesh
 }

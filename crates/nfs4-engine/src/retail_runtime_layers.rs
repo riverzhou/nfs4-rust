@@ -1138,6 +1138,7 @@ pub fn build_rival_mesh(
                 no_cull: true,
                 object_billboard: false,
                 object_block_idx: None,
+                anim: None,
             });
         }
     }
@@ -1341,6 +1342,7 @@ pub fn append_plate_rows(
         no_cull: true,
         object_billboard: false,
         object_block_idx: None,
+        anim: None,
     };
     let two_sided = vec![true, true];
     append_clipped_rows(

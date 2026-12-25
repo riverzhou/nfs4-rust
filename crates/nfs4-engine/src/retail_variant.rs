@@ -19,8 +19,11 @@
 //! 144/145, and raw 151 -> ZR05 (155), etc.  It is independent of polygon
 //! chunk, texflags, animflags and UV; all 1,055 clean ordinary-polygon journal
 //! draws in `build/recon/agent_round309/variants_match_draws.json` obey it
-//! except two special FLG1 (raw 59, animflags 43) draws, which select FLG3 (61)
-//! by an animation path not modelled here.
+//! except two animated FLG1 (raw 59, animflags 43) draws.  Those use retail
+//! `sub_434690`'s `content = raw + (dword_853B5C / (animflags>>3)) % (animflags&7)`
+//! (the pairfinal journal shows frame FLG3, the tick-451 oracle FLG1); Round
+//! 703 carries it as `TextureAnim` and resolves it at draw time from the 64 Hz
+//! sim tick.
 //!
 //! The journal `SetState` key 1 at every one of the 252 Round-310 interior top points is
 //! exactly `0x1000 | (texture_slot + 1)` (for example slot 122 OVR1 -> 0x107B,

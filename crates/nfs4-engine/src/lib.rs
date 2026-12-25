@@ -6154,18 +6154,27 @@ impl Engine {
             if no_scene {
                 break;
             }
+            // Round 703: retail `sub_434690` tick-driven texture animation
+            // (dword_853B5C = the 64 Hz sim clock; Frozen at the captured tick
+            // for debug renders).  At tick 451 the HILLS flag polygons resolve
+            // to frame 0 = FLG1 (content 59), which is what the tick-451 oracle
+            // actually samples (RDC image 1036).  The old static FLG3 content
+            // was only the pairfinal-tick frame hardcoded at load time.
+            let anim_key: Option<String> = batch
+                .anim
+                .map(|a| format!("tr:{}", a.content_at(self.sim_clock.ticks())));
+            let tex_key: &str = anim_key.as_deref().unwrap_or(&batch.texture);
             // Debug: NFS4_SKIP_TEX=<substr> skips matching scene batches
             // (asset name resolved through track_texture_names when tr:NNN).
             let skip = std::env::var("NFS4_SKIP_TEX").ok();
             let only = std::env::var("NFS4_ONLY_TEX").ok();
             if skip.is_some() || only.is_some() {
-                let name = batch
-                    .texture
+                let name = tex_key
                     .strip_prefix("tr:")
                     .and_then(|n| n.parse::<usize>().ok())
                     .and_then(|i| self.track_texture_names.get(i))
                     .map(|s| s.as_str())
-                    .unwrap_or(batch.texture.as_str());
+                    .unwrap_or(tex_key);
                 if let Some(skip) = &skip {
                     if skip.split(',').any(|s| !s.is_empty() && name.contains(s)) {
                         continue;
@@ -6268,7 +6277,7 @@ impl Engine {
             let tex = if tex_id_dbg || src_id_dbg {
                 None
             } else {
-                self.textures.get(&batch.texture).copied()
+                self.textures.get(tex_key).copied()
             };
             self.thrash.set_texture(tex);
             // Round 315: per-batch scene state from journal state class:
@@ -6276,7 +6285,7 @@ impl Engine {
             // (TEXTURE_HANDLE; HILLS journal mapping opt-in only).
             let mapped_slot = apply_scene_batch_state(
                 &mut self.thrash,
-                &batch.texture,
+                tex_key,
                 tex,
                 hills_journal_state,
             );
@@ -6284,7 +6293,7 @@ impl Engine {
                 &mut state_dump,
                 &self.thrash,
                 batch_no as i64,
-                &batch.texture,
+                tex_key,
                 "scene",
                 -1,
                 mapped_slot,
@@ -6295,7 +6304,7 @@ impl Engine {
             } else if batch.overlay {
                 [1.0, 1.0, 1.0, 0.55]
             } else {
-                self.batch_tint(&batch.texture)
+                self.batch_tint(tex_key)
             };
             let indices: &[u32] = if cpu_clip {
                 &clipped_indices[batch_no]
@@ -6314,9 +6323,9 @@ impl Engine {
                 let vmin = batch.indices.iter().copied().min().unwrap_or(0);
                 let vmax = batch.indices.iter().copied().max().unwrap_or(0);
                 let radius = batch.indices.iter().map(|&i| (self.scene.vertices[i as usize].position - batch.center).length()).fold(0.0f32, f32::max);
-                let texture_name = batch.texture.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok()).and_then(|i| self.track_texture_names.get(i)).map(|s| s.as_str()).unwrap_or(batch.texture.as_str());
+                let texture_name = tex_key.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok()).and_then(|i| self.track_texture_names.get(i)).map(|s| s.as_str()).unwrap_or(tex_key);
                 let _ = writeln!(out, r#"{{"pass_seq":{},"drawn_seq_before":{},"batch_no":{},"texture":{:?},"texture_name":{:?},"tex_handle":{},"orig_indices":{},"orig_tris":{},"vmin":{},"vmax":{},"clipped_indices":{},"clipped_tris":{},"clipped_sources":{},"center":[{:.6},{:.6},{:.6}],"dist":{:.6},"radius":{:.6},"decal":{},"alpha_test":{},"no_cull":{},"object_billboard":{},"lod":{},"overlay":{},"is_backdrop":{},"mapped_slot":{},"state_hash":{}}}"#,
-                    scene_batch_trace_seq, drawn_batches, batch_no, batch.texture, texture_name, tex.map(|t| t.0).unwrap_or(u32::MAX), batch.indices.len(), batch.indices.len()/3, vmin, vmax,
+                    scene_batch_trace_seq, drawn_batches, batch_no, tex_key, texture_name, tex.map(|t| t.0).unwrap_or(u32::MAX), batch.indices.len(), batch.indices.len()/3, vmin, vmax,
                     indices.len(), indices.len()/3, if cpu_clip { clipped_sources[batch_no].len() } else { batch.indices.len()/3 },
                     batch.center.x, batch.center.y, batch.center.z, dist, radius,
                     batch.decal, batch.alpha_test, batch.no_cull, batch.object_billboard, batch.lod, batch.overlay, self.is_backdrop(&batch.texture), mapped_slot.map(i64::from).unwrap_or(-1), hasher.finish());
@@ -7195,6 +7204,7 @@ impl Engine {
                 no_cull: false,
                 object_billboard: b.object_billboard,
                 object_block_idx: b.object_block_idx,
+                anim: b.anim,
             })
             .collect();
         // Round 308: the pairfinal journal has ZERO draws with texture slot
@@ -7909,6 +7919,7 @@ impl Engine {
                     no_cull: true,
                     object_billboard: false,
                     object_block_idx: None,
+                    anim: None,
                 });
             }
         }
@@ -7989,6 +8000,7 @@ impl Engine {
                         no_cull: true,
                         object_billboard: false,
                         object_block_idx: None,
+                        anim: None,
                     });
                 }
             }
@@ -12288,6 +12300,7 @@ impl Engine {
                     no_cull: false,
                     object_billboard: false,
                     object_block_idx: None,
+                    anim: None,
                 });
             }
             added += 1;
@@ -14553,6 +14566,7 @@ fn add_road_surface(
         no_cull: false,
         object_billboard: false,
         object_block_idx: None,
+        anim: None,
     });
 }
 
@@ -14672,6 +14686,7 @@ fn add_marking_layer(mesh: &mut Mesh, layer: &retail_markings::MarkingLayer, tex
         no_cull: true,
         object_billboard: false,
         object_block_idx: None,
+        anim: None,
     });
 }
 
@@ -14836,6 +14851,7 @@ fn add_road_markings(
             no_cull: true,
             object_billboard: false,
             object_block_idx: None,
+            anim: None,
         });
     }
 }

@@ -1409,8 +1409,9 @@ pub fn rival_plate_quad_for_model(rival: usize, car_model: &str) -> ([Vec3; 4], 
 /// name written by sub_40A4C0 from the driver table row, `sub_507900` plate).
 /// The embedded names below are the pairfinal cells (the atlas itself carries
 /// no names); reordering by captured driver name reproduces the tick451 atlas
-/// up to the 1-LSB font-raster rounding difference between the two journal
-/// snapshots.
+/// cell contents.  Round 704: the remaining 1-LSB difference between the two
+/// snapshots is the 5/6-bit UNORM expansion (snapshot = round, GPU =
+/// bit replication), fixed at upload with journal_snapshot_replication_fix.
 pub const RUNTIME216_PAIRFINAL_CELL_NAMES: [&str; 8] = [
     "River", "Ace", "Bogey", "Scream", "Bully", "Gotcha", "Sleepy", "Wild 1",
 ];

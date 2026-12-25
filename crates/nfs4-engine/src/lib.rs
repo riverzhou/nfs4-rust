@@ -862,15 +862,127 @@ fn retail_hud_texture_dir() -> Option<std::path::PathBuf> {
         .find(|p| p.join("slot_0219_256x256.png").exists())
 }
 
+/// Round 704: the stage-1 "journal shadow" PNGs of HUD/runtime textures are
+/// RGBA8 snapshots that were decoded from a 16-bit UNORM source by rounding
+/// every channel with round(q*255/(2^n-1)).  The GPU's actual UNORM expansion
+/// is bit replication `(q << (8-n)) | (q >> (2n-8))` (proved for the rival
+/// plate atlas against the same-run RDC image mip0, all 16384 texels exact).
+/// Undo the snapshot rounding and re-expand with replication so the uploaded
+/// texel values are the ones the retail GPU sampled.  Channels that are not
+/// 5/6-bit quantised (4444, full 8-bit gradients) are left untouched.
+fn journal_snapshot_replication_fix(rgba: &mut [u8]) -> bool {
+    let mut changed = false;
+    let mut channel_kind = [0u8; 4]; // 0 raw, 5 = 5-bit round, 6 = 6-bit round
+    for c in 0..4 {
+        let mut seen = [false; 256];
+        let mut n = 0usize;
+        let mut v = 0usize;
+        while v < rgba.len() {
+            let x = rgba[v + c] as usize;
+            if !seen[x] {
+                seen[x] = true;
+                n += 1;
+            }
+            v += 4;
+        }
+        if n == 0 || n > 64 {
+            continue;
+        }
+        let mut all5 = true;
+        let mut all6 = true;
+        let mut has_5_only = false;
+        let mut has_6_only = false;
+        for x in 0..256 {
+            if !seen[x] {
+                continue;
+            }
+            let mut q5 = None;
+            for q in 0..32u32 {
+                if ((q * 255 + 15) / 31) as usize == x {
+                    q5 = Some(q as u8);
+                    break;
+                }
+            }
+            let mut q6 = None;
+            for q in 0..64u32 {
+                if ((q * 255 + 31) / 63) as usize == x {
+                    q6 = Some(q as u8);
+                    break;
+                }
+            }
+            all5 &= q5.is_some();
+            all6 &= q6.is_some();
+            has_5_only |= q5.is_some() && q6.is_none();
+            has_6_only |= q6.is_some() && q5.is_none();
+        }
+        // 4-bit (multiples of 17) channels look like neither all5 nor all6.
+        if all5 && !all6 {
+            channel_kind[c] = 5;
+        } else if all6 && !all5 {
+            channel_kind[c] = 6;
+        } else if all5 && all6 && has_5_only && !has_6_only {
+            channel_kind[c] = 5;
+        } else if all6 && all5 && has_6_only && !has_5_only {
+            channel_kind[c] = 6;
+        }
+    }
+    if channel_kind.iter().all(|&k| k == 0) {
+        return false;
+    }
+    for c in 0..4 {
+        let bits = channel_kind[c];
+        if bits == 0 {
+            continue;
+        }
+        let maxq = (1u32 << bits) - 1;
+        let mut lut = [0u8; 256];
+        for x in 0..256usize {
+            let mut rep = x as u8;
+            for q in 0..=maxq {
+                let rounded = if bits == 5 {
+                    ((q * 255 + 15) / 31) as usize
+                } else {
+                    ((q * 255 + 31) / 63) as usize
+                };
+                if rounded == x {
+                    rep = if bits == 5 {
+                        ((q << 3) | (q >> 2)) as u8
+                    } else {
+                        ((q << 2) | (q >> 4)) as u8
+                    };
+                    break;
+                }
+            }
+            lut[x] = rep;
+        }
+        let mut v = 0usize;
+        while v < rgba.len() {
+            let old = rgba[v + c];
+            let new = lut[old as usize];
+            if new != old {
+                rgba[v + c] = new;
+                changed = true;
+            }
+            v += 4;
+        }
+    }
+    changed
+}
+
 fn alloc_png_texture(thrash: &mut ThrashDriver, path: &std::path::Path) -> Option<Texture> {
     match load_rgba_png(path) {
-        Ok((w, h, rgba)) => match thrash.alloc_texture(w, h, &rgba) {
-            Ok(t) => Some(t),
-            Err(err) => {
-                log::warn!("texture {} upload failed: {err:#}", path.display());
-                None
+        Ok((w, h, mut rgba)) => {
+            if journal_snapshot_replication_fix(&mut rgba) {
+                log::debug!("journal snapshot replication fix: {}", path.display());
             }
-        },
+            match thrash.alloc_texture(w, h, &rgba) {
+                Ok(t) => Some(t),
+                Err(err) => {
+                    log::warn!("texture {} upload failed: {err:#}", path.display());
+                    None
+                }
+            }
+        }
         Err(err) => {
             log::warn!("texture {}: {err:#}", path.display());
             None
@@ -12357,6 +12469,10 @@ impl Engine {
                                 }
                             }
                         }
+                        // Round 704: the embedded snapshot is a rounded 16-bit
+                        // decode; re-expand with GPU bit replication (R/B 5-bit,
+                        // G 6-bit) == same-run RDC image 7259 mip0 texel-exact.
+                        journal_snapshot_replication_fix(&mut rgba);
                     }
                     if let Ok(tex) = self.thrash.alloc_texture(w, h, &rgba) {
                         self.textures.insert(key, tex);
@@ -15631,5 +15747,69 @@ mod retail_hud_dir_tests {
         // A normal checkout (.git directory) resolves to its parent.
         assert_eq!(repo_root_from_dot_git(&main.join(".git")), Some(main));
         let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[cfg(test)]
+mod journal_snapshot_replication_tests {
+    use super::journal_snapshot_replication_fix;
+
+    #[test]
+    fn round_decoded_5bit_snapshot_is_re_expanded_by_bit_replication() {
+        // r5/g5/b5: round(q*255/31) -> (q<<3)|(q>>2)
+        let pairs = [(25u8, 24u8), (58, 57), (197, 198), (230, 231)];
+        let mut rgba = vec![0u8; pairs.len() * 4];
+        for (i, &(round, _)) in pairs.iter().enumerate() {
+            rgba[i * 4] = round;
+            rgba[i * 4 + 1] = round;
+            rgba[i * 4 + 2] = round;
+            rgba[i * 4 + 3] = 255;
+        }
+        assert!(journal_snapshot_replication_fix(&mut rgba));
+        for (i, &(_, rep)) in pairs.iter().enumerate() {
+            assert_eq!(&rgba[i * 4..i * 4 + 3], &[rep, rep, rep]);
+            assert_eq!(rgba[i * 4 + 3], 255);
+        }
+    }
+
+    #[test]
+    fn round_decoded_6bit_green_is_re_expanded_with_six_bits() {
+        // G is 6-bit in RGB565 snapshots: round6(13)=53 -> rep6=52,
+        // round6(51)=206 -> rep6=207; R/B stay untouched.
+        let mut rgba = vec![0u8; 8];
+        rgba[0] = 10;
+        rgba[1] = 53;
+        rgba[2] = 20;
+        rgba[3] = 255;
+        rgba[4] = 30;
+        rgba[5] = 206;
+        rgba[6] = 40;
+        rgba[7] = 255;
+        assert!(journal_snapshot_replication_fix(&mut rgba));
+        assert_eq!(rgba, [10, 52, 20, 255, 30, 207, 40, 255]);
+    }
+
+    #[test]
+    fn four_bit_and_full_gradient_snapshots_are_left_alone() {
+        let mut four = vec![0u8; 16];
+        for i in 0..4 {
+            four[i * 4] = 17 * (i as u8 + 1);
+            four[i * 4 + 1] = 17 * (i as u8 + 1);
+            four[i * 4 + 2] = 17 * (i as u8 + 1);
+            four[i * 4 + 3] = 255;
+        }
+        let mut gradient = vec![0u8; 256 * 4];
+        for i in 0..256 {
+            gradient[i * 4] = i as u8;
+            gradient[i * 4 + 1] = i as u8;
+            gradient[i * 4 + 2] = i as u8;
+            gradient[i * 4 + 3] = 255;
+        }
+        let f = four.clone();
+        let g = gradient.clone();
+        assert!(!journal_snapshot_replication_fix(&mut four));
+        assert!(!journal_snapshot_replication_fix(&mut gradient));
+        assert_eq!(four, f);
+        assert_eq!(gradient, g);
     }
 }

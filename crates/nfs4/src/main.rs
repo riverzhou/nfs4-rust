@@ -667,6 +667,10 @@ fn main() -> Result<()> {
         );
     }
 
+    // Round671: HUD best-lap record state (64 Hz ticks).  Retail
+    // `dword_7C4B28` is loaded from the run's RECORDS.DAT record table by
+    // `sub_52C340`; run8 tick451's FFN640 row196 is "1:33.84" (6006 ticks).
+    let mut overlay_hud_best_lap_ticks: Option<u32> = None;
     // Round449 debug-only v4 captured-state overlay (env activated; default untouched).
     if let Ok(path) = std::env::var("NFS4_CAPTURED_STATE_OVERLAY") {
         match std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) {
@@ -732,6 +736,15 @@ fn main() -> Result<()> {
                         engine.set_hud_map_mode(m as u32);
                         log::info!("captured overlay hud_map_mode: {}", m);
                     }
+                    // Round671: optional HUD best-lap record in 64 Hz ticks
+                    // (`dword_7C4B28`, loaded from the saved record table by
+                    // `sub_52C340`; the HUD slot mode 2 line in `sub_4CFBE0`
+                    // formats it as the BEST row when no completed lap is
+                    // smaller).  Applied after the config seed below.
+                    if let Some(t) = v["hud_best_lap_ticks"].as_u64() {
+                        overlay_hud_best_lap_ticks = Some(t as u32);
+                        log::info!("captured overlay hud_best_lap_ticks: {}", t);
+                    }
                     // Round666: optional state-built HUD opponent list.  Array
                     // indexed by grid slot (+0x1E8): {name, rank (+0x2A4),
                     // paint_hsv [h,s,v] (+0xA20) or colour}.  sub_4CF010 sorts
@@ -796,6 +809,11 @@ fn main() -> Result<()> {
         engine.flip_car_heading();
     }
     engine.set_best_lap(cfg.debug.best_lap_s);
+    // Round671: a captured run's own best-lap record overrides the journal1455
+    // config seed (run8: 6006 ticks = 1:33.84, not 5964 = 1:33.18).
+    if let Some(ticks) = overlay_hud_best_lap_ticks {
+        engine.set_best_lap(ticks as f32 / 64.0);
+    }
     engine.set_race_time(cfg.debug.race_time_s);
     if let Some(k) = cfg.render.sun_scale {
         engine.set_sun_scale(k);

@@ -9937,6 +9937,32 @@ impl Engine {
                     minimap_north_up,
                 ),
             };
+            // Round671: retail `sub_4CFBE0` (HUD slot mode 2) formats the
+            // current lap clock (`dword_853B5C - racer+560`; zero while the
+            // countdown still runs) and the best lap (the saved record
+            // `dword_7C4B28`, or a completed lap time when that is smaller)
+            // through `sub_4D5100`.  Main HUD rows 195/196 are those two
+            // dynamic FFN640 lines; the journal1455 strings are only the
+            // snapshot.  Generate them from the engine's race state so the
+            // run8 tick451 timer ("0:00.00" / "1:33.84") selects the same
+            // glyph UVs as the retail draw.
+            match i {
+                195 => {
+                    generated = retail_hud_formula_data::hud_time_row_draw(
+                        195,
+                        &format_time(self.race.time),
+                    );
+                }
+                196 => {
+                    if let Some(best) = self.race.best {
+                        generated = retail_hud_formula_data::hud_time_row_draw(
+                            196,
+                            &format_time(best),
+                        );
+                    }
+                }
+                _ => {}
+            }
             // Round666: minimap marker rows158..165 (journal7147..7154,
             // `sub_4DBB70`) use palette[racer] with racer_order [1..7,0].
             if let (Some(pal), Some(g)) = (self.hud_slot_palette.as_ref(), generated.as_mut()) {
@@ -14815,6 +14841,9 @@ mod time_format_tests {
         assert_eq!(format_time_ticks(5964), "1:33.18");
         assert_eq!(format_time_ticks(64 * 60 + 64 * 2 + 32), "1:02.50");
         assert_eq!(format_time_ticks(64 * 59 + 63), "0:59.98");
+        // Round671: the saved RECORDS.DAT record (offset +4) is 6006 ticks
+        // and is the run8 tick451 HUD row196 text.
+        assert_eq!(format_time_ticks(6006), "1:33.84");
     }
 
     #[test]
@@ -14823,6 +14852,7 @@ mod time_format_tests {
         assert_eq!(format_time(0.0), "0:00.00");
         // 100*(63)/64 = 98 (not 98.44 rounded to 0.98? exactly .98)
         assert_eq!(format_time(63.0 / 64.0), "0:00.98");
+        assert_eq!(format_time(93.84375), "1:33.84");
     }
 }
 

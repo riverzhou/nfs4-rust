@@ -527,27 +527,40 @@ tick451 的 draw list）：
 
 ## 5. 画面级 present（report-only，不是阶段 4 验收）
 
-> **Round 696 更新 —— canonical overlay present (B) 基准（report-only，不是 PASS）**：
-> lead 在 HEAD `d734d7bf` 用 canonical overlay（`docs/data/round678_tick451_canonical_overlay.json`，
-> sha256 `da1d1b05…`，含 `hud_opponents` 8 行）+ `configs/state_bridge_grid.yaml` 跑出 4K engine PNG
-> `build/recon/round696/present_engine_4k_truedefault_canonical.png`（sha256 `0dadb73e…`），
-> 对 tick451 retail `build/recon/agent_round505/same_tick_hud_v4/same_run_4k.png`
-> （sha256 `5a48141e…`）：RGB MAE **0.795548603**、PSNR **37.391125 dB**、max **206**、
-> diff **809,939 px / 9.764890 %**；RGBA MAE 0.596661452、alpha-only diff 0。band/HUD 复核：
-> y240–480 58.25 %、y480–720 **31.58 %**（云带）、y960–1200 **9.50 %**（车区）、其余 <1 %；
-> HUD 框（y1680–2160 x0–480）MAE **0.001509** / share **0.0053 %**。R686 v6d 旧值
-> 1.024205769 / 31.335919 dB / 839,740 px / 10.124180 %（HUD share 22.32 %）保留为历史对照：
-> canonical overlay 的 `hud_opponents` 8 行使两张 engine PNG 的 29,804 个变动 px 全落在 x<480 的
-> 左 HUD 列（HUD 绝对误差和 5,688,423→1,043；y240–1200 场景带在旧/新 engine 之间 0 变化），
-> 剩余云带/车区未归因闭合。对比图
-> `build/recon/round696/present_engine_4k_truedefault_canonical_vs_oracle.png`（3200×1050，
-> 1,194,289 B，sha256 `579f94f8…`，不 commit）；compare JSON `build/recon/round696/canonB_compare.json`
-> （`diagnostic_only=true`、`stage4_report_eligible=false`，sha256 `0ff017bc…`）、env/trace/log 同目录。
-> **数据级 gate 不变**：同 HEAD `gateconfirm696.json` 仍 numeric+raw PASS **7/7**
+> **Round 696 更新 —— canonical overlay + s4 rival-livery HSV fix 后 present (B) 基准（report-only，不是 PASS）**：
+> s4-carresidue 修复了 rival livery 256×256 漆面纹理错误使用 pairfinal 静态 per-slot 表的问题
+> （R505 tick451 per-run racer 顺序/HSV 不同）。fix 用 R505 overlay `raw_ad4` 的 per-racer paint HSV
+> （+0xA20/+0xA24/+0xA28）→ `tint_rival_texture_hsv`（`crates/nfs4-engine/src/retail_car_tint.rs`；
+> spawn `crates/nfs4-engine/src/lib.rs`；raw_ad4 解析 `crates/nfs4/src/main.rs`），C12/mask 查原
+> `nfs4.exe` .data `0x5ABC40/60/98/9C` 表；新单测
+> `retail_car_tint::tests::livery_tables_are_indexed_by_palette_entry_and_match_pairfinal`；
+> `cargo test -p nfs4-engine --lib` **272 passed**。HEAD `920309bb`（fix worktree commit `1752b412`
+> → 合入 `920309bb`；base `d734d7bf`），canonical overlay（`docs/data/round678_tick451_canonical_overlay.json`，
+> sha256 `da1d1b05…`，含 `hud_opponents` 8 行）+ `configs/state_bridge_grid.yaml` 的 4K engine PNG
+> `build/recon/round696/present_engine_4k_truedefault_canonical_s4fix.png`（sha256 `a2ae0068…`）对
+> tick451 retail `same_run_4k.png`（sha256 `5a48141e…`）：RGB MAE **0.723110653**、PSNR **38.411313 dB**、
+> max **119**、diff **774,848 px / 9.341821 %**；RGBA MAE 0.542332990、alpha-only diff 0。band/HUD 复核
+> （share 按新总误差和重算）：y240–480 **64.09 %**、y480–720 **34.74 %**（云带）、y960–1200
+> **0.441 %**（修前 9.504 %）、其余各带合计 <1 %；HUD 框（y1680–2160 x0–480）MAE **0.001509** /
+> share **0.0058 %**。**残余**：band y960–1200 还有 18,976 diff px（带内 2.059 %）、>16 455、>64 233；
+> 其中 349 个 >16 px 是新出现的（BMW5 后窗带 325、FF50 24），因 C12/mask 仍由
+> `choose_palette_index(捕获 HSV)` 反推 palette idx，而非 retail `RacerInfo+0x6C`
+> （`*(*(racer+0x218)+0x6C)`）；待同 run 采 `RacerInfo+0x28`（car_paint_color）与 `+0x6C` 闭合。
+> 修前 canonical 旧值 0.795548603 / 37.391125 dB / 809,939 px / 9.764890 % / max 206（和 R686 v6d
+> 1.024205769 / 31.335919 dB / 839,740 px / 10.124180 %、HUD share 22.32 %）保留为历史对照：canonical
+> overlay 的 `hud_opponents` 8 行使两张 engine PNG 的 29,804 个变动 px 全落在 x<480 的左 HUD 列
+> （HUD 绝对误差和 5,688,423→1,043；y240–1200 场景带在旧/新 engine 之间 0 变化）。工件：
+> `build/recon/round696/canonB_s4fix_stats.json`（sha256 `694e8f61…`，只读统计；contract_checks 6/6
+> 复现修前 `canonB_compare.json` / `canonB_bands.json`）、`s4_carresidue_result.json`（`72b13082…`）、
+> `s4_carresidue_gate.json`（`70b138a6…`）、`s4_carresidue_4k_trace.bin`（`cd86ea8a…`）及 4K run log/state；
+> 修前 compare JSON `canonB_compare.json`（`diagnostic_only=true`、`stage4_report_eligible=false`，
+> sha256 `0ff017bc…`）、对比图 `present_engine_4k_truedefault_canonical_vs_oracle.png`（3200×1050，
+> 1,194,289 B，sha256 `579f94f8…`，标题为旧数字，不 commit）保留为历史。
+> **数据级 gate 不变**：同 HEAD `s4_carresidue_gate.json` 仍 numeric+raw PASS **7/7**
 > （P207,P327,P328,P447,P448,P537,P538）、pending **[P208]**、raw pending `[]`、`ready=false` /
-> `PARTIAL_NOT_READY`。present 数字不参与 gate、**不设 MAE 门槛**、未用 oracle 调参；
-> (A) 与参考图仍是 R686 数字（0.247662117 / 53.018380 / 40.629711 / 41.529386）。完整记录：
-> [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)（Round 696）。
+> `PARTIAL_NOT_READY`；**canonical gate 7/7 unchanged**。present 数字不参与 gate、**不设 MAE 门槛**、
+> 未用 oracle 调参；(A) 与参考图仍是 R686 数字（0.247662117 / 53.018380 / 40.629711 / 41.529386）。
+> 完整记录：[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)（Round 696）。
 
 Round 673–679 无 engine 改动（Round 678 只换 gate 输入 overlay 基线），未重跑 present；以下 R672 段落为历史对照（Round 686 / 696 见上）。
 

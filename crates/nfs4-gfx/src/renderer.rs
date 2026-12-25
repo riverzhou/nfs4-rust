@@ -6034,12 +6034,12 @@ fn create_overlay_pipelines(
             vk::VertexInputAttributeDescription::default()
                 .location(2)
                 .binding(0)
-                .format(vk::Format::R32_UINT)
+                .format(vk::Format::B8G8R8A8_UNORM)
                 .offset(16),
             vk::VertexInputAttributeDescription::default()
                 .location(3)
                 .binding(0)
-                .format(vk::Format::R32_UINT)
+                .format(vk::Format::B8G8R8A8_UNORM)
                 .offset(20),
             vk::VertexInputAttributeDescription::default()
                 .location(4)
@@ -6300,12 +6300,12 @@ fn create_pipelines(
             vk::VertexInputAttributeDescription::default()
                 .location(2)
                 .binding(0)
-                .format(vk::Format::R32_UINT)
+                .format(vk::Format::B8G8R8A8_UNORM)
                 .offset(16),
             vk::VertexInputAttributeDescription::default()
                 .location(3)
                 .binding(0)
-                .format(vk::Format::R32_UINT)
+                .format(vk::Format::B8G8R8A8_UNORM)
                 .offset(20),
             vk::VertexInputAttributeDescription::default()
                 .location(4)

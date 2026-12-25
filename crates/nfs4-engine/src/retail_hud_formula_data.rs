@@ -766,12 +766,76 @@ const FFN640_GLYPHS: &[(u8, FfnGlyph)] = &[
             v: 5,
         },
     ),
+    // Round671: digits 4..7/code 9 were missing from the journal1455 subset.
+    // Records read from 640.FFN (11-byte records at 32 + 11*(code-0x20):
+    // u16 char, u8 w, u8 h, u16 x, u16 y, u8 adv, i8 u, u8 v).  0x34 ('4')
+    // is the x=193,y=95 glyph the run8 v4 draw487 pen selects for "1:33.84".
+    (
+        52,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 193,
+            y: 95,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        53,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 177,
+            y: 95,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        54,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 161,
+            y: 95,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        55,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 145,
+            y: 95,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
     (
         56,
         FfnGlyph {
             w: 14,
             h: 18,
             x: 129,
+            y: 95,
+            adv: 13,
+            u: 0,
+            v: 5,
+        },
+    ),
+    (
+        57,
+        FfnGlyph {
+            w: 14,
+            h: 18,
+            x: 113,
             y: 95,
             adv: 13,
             u: 0,
@@ -1303,6 +1367,31 @@ fn ffn640_text(row: usize) -> Option<Vec<[u32; 8]>> {
     let &(_, text, pen_bits, base_bits, scale_bits, color) =
         FFN640_DRAWS.iter().find(|&&(r, _, _, _, _, _)| r == row)?;
     ffn640_text_spec(text, pen_bits, base_bits, scale_bits, color)
+}
+
+/// Round671: regenerate one of the two state-dependent FFN640 time rows.
+///
+/// Retail `sub_4CFBE0` (HUD slot mode 2) formats the current lap clock
+/// (`dword_853B5C - racer+560`; zero while the countdown still runs) and the
+/// best lap (`min(dword_7C4B28, racer+568 lap times)`; `dword_7C4B28` is the
+/// record loaded from RECORDS.DAT by `sub_52C340`) through `sub_4D5100`'s
+/// `%d:%02d.%02d` formatter.  Main rows 195 ("current lap") and 196 ("best
+/// lap") are those two dynamic lines.  Their pen/base/scale/color and glyph
+/// pen loop are the journal1455 snapshot's; only the glyph run changes with
+/// the state ticks (run8 tick451: "0:00.00" / "1:33.84", the snapshot's
+/// best-lap text being "1:33.18").
+pub fn hud_time_row_draw(row: usize, text: &str) -> Option<FormulaDraw> {
+    if row != 195 && row != 196 {
+        return None;
+    }
+    let &(_, _, pen_bits, base_bits, scale_bits, color) =
+        FFN640_DRAWS.iter().find(|&&(r, _, _, _, _, _)| r == row)?;
+    let vertices = ffn640_text_spec(text, pen_bits, base_bits, scale_bits, color)?;
+    let nv = vertices.len();
+    Some(FormulaDraw {
+        indices: indices(nv),
+        vertices,
+    })
 }
 
 /// The FFN640 pen loop with explicit text/colour: round666's state-built
@@ -3131,6 +3220,67 @@ mod tests {
         entries[0].2 = 0;
         let rows = opponent_rows_from_state(&entries);
         assert_eq!(rows[7].0, entries[0].0);
+    }
+
+    #[test]
+    fn run8_time_rows_select_the_x193_four_glyph_from_ffn640() {
+        // Round671: run8 tick451 main HUD row196 is "1:33.84" (retail
+        // sub_4CFBE0 mode 2 formats the saved RECORDS.DAT lap-record tick
+        // 6006 through sub_4D5100), not the journal1455 snapshot "1:33.18".
+        // The extra glyph is 640.FFN code 0x34 at x=193,y=95 (14x18, adv13,
+        // u=0, v=5).  All five digits missing from the journal1455 subset are
+        // taken from the same 11-byte-per-glyph FFN record table.
+        let g = ffn640_glyph(b'4').expect("x=193 digit 4 glyph");
+        assert_eq!(
+            (g.w, g.h, g.x, g.y, g.adv, g.u, g.v),
+            (14, 18, 193, 95, 13, 0, 5)
+        );
+        for (ch, x) in [(b'5', 177u8), (b'6', 161), (b'7', 145), (b'9', 113)] {
+            let g = ffn640_glyph(ch).expect("FFN640 digit");
+            assert_eq!(
+                (g.w, g.h, g.x, g.y, g.adv, g.u, g.v),
+                (14, 18, x, 95, 13, 0, 5)
+            );
+        }
+        // The snapshot text must reproduce the old row bit-for-bit.
+        let snap = ffn640_text(196).unwrap();
+        assert_eq!(hud_time_row_draw(196, "1:33.18").unwrap().vertices, snap);
+        // Current lap row: run8 tick451 still shows the journal snapshot.
+        assert_eq!(
+            hud_time_row_draw(195, "0:00.00").unwrap().vertices,
+            ffn640_text(195).unwrap()
+        );
+        // run8 "1:33.84": the first five quads are unchanged; only the last
+        // two quads ('8' then the x=193 '4') differ from "1:33.18", and only
+        // in UV.  These u/v words are the run8 v4 draw487 offset+32 (ua/va)
+        // values (the 12 raw-bit misses of round670).
+        let run8 = hud_time_row_draw(196, "1:33.84").unwrap().vertices;
+        assert_eq!(run8.len(), 28);
+        assert_eq!(run8.len() / 4, 7, "seven glyph quads");
+        for i in 0..run8.len() {
+            let q = i / 4;
+            if q < 5 {
+                assert_eq!(run8[i], snap[i], "quad {q}");
+            } else {
+                assert_eq!(run8[i][..6], snap[i][..6], "xy/z/rhw/color/spec quad {q}");
+            }
+        }
+        let uv = [
+            (20usize, 0x3f01_0000u32, 0x3ebe_0000u32),
+            (21, 0x3f0f_0000, 0x3ebe_0000),
+            (22, 0x3f0f_0000, 0x3ee2_0000),
+            (23, 0x3f01_0000, 0x3ee2_0000),
+            (24, 0x3f41_0000, 0x3ebe_0000),
+            (25, 0x3f4f_0000, 0x3ebe_0000),
+            (26, 0x3f4f_0000, 0x3ee2_0000),
+            (27, 0x3f41_0000, 0x3ee2_0000),
+        ];
+        for (i, u, v) in uv {
+            assert_eq!(run8[i][6], u, "u word vertex {i}");
+            assert_eq!(run8[i][7], v, "v word vertex {i}");
+        }
+        assert!(hud_time_row_draw(194, "TIME").is_none());
+        assert!(hud_time_row_draw(197, "N").is_none());
     }
 
 }

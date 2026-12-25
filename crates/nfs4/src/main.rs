@@ -228,18 +228,11 @@ fn main() -> Result<()> {
                 }
                 if names.len() == 7 { std::env::set_var("NFS4_CAPTURED_RIVAL_MODELS", names.join(",")); log::warn!("DEBUG captured rival model IDs: {:?}", names); }
             }
-            // Round668: optional per-rival FCE extra-part sets carried by the
-            // captured-state overlay (7 environment-style segments, e.g.
-            // ":OC,:OH,:OD;:OC;...").  Run8's own v4 P327 geometry determines
-            // these sets (not every part is in raw_ad4 yet); setting the env
-            // here keeps a run8 overlay self-contained without a hand-run env.
-            if let Some(parts) = v["rival_extra_parts"].as_array() {
-                let segs: Vec<String> = parts.iter().map(|p| p.as_str().unwrap_or("").to_string()).collect();
-                if segs.len() == 7 {
-                    std::env::set_var("NFS4_CAPTURED_RIVAL_EXTRA_PARTS", segs.join(";"));
-                    log::warn!("DEBUG captured rival extra parts: {:?}", segs);
-                }
-            }
+            // Round 688: the overlay's `rival_extra_parts` field is gone.
+            // `sub_50DD60` part selection is the state predicate
+            // `depth = forward·(racer.pos − camera.pos)` + `RacerInfo+0x10`
+            // car_catalog_id, evaluated per frame in the engine draw
+            // (`rival_extra_part_mask_from_state`).
             // Round669 legacy fallback: optional per-rival dark 206-pass
             // colour scale carried by the overlay.  Since Round685 the default
             // is the retail integer HSV formula from raw_ad4 +0x98C paint and

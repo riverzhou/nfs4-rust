@@ -923,6 +923,13 @@ struct Rival {
     shade_flags: Vec<u32>,
     /// Round 659: per main-mesh vertex `:ODL` marker (unlit white 0xFFFFFFFF).
     odl_flags: Vec<bool>,
+    /// Round 688: optional-part bit per main-mesh vertex (0 = always drawn:
+    /// `:HB`, `:H*` wheels, `:OLM/:ORM`).  A triangle is drawn when its bit is
+    /// 0 or selected by `rival_extra_part_mask_from_state(depth, catalog_id)`.
+    part_bits: Vec<u8>,
+    /// Round 688: `RacerInfo+0x10` car_catalog_id of the loaded FCE model
+    /// (mapped from the model name; FF50 = 1 is the `:ODL` predicate input).
+    car_catalog_id: u32,
     /// Round 659: FCE `:LICENSE` dummy anchor (`sub_507900` v44) + EURO name.
     license_dummy: Option<[f32; 3]>,
     license_euro: bool,
@@ -2126,6 +2133,32 @@ impl Engine {
                 } else {
                     glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(yaw)
                 };
+                // Round 688: state-derived `sub_50DD60` optional parts.  The
+                // depth is `racer+0x908`'s formula, forward·(racer.pos −
+                // camera.pos); the racer centre is the captured racer origin
+                // (`racer+0x08`) when the state overlay is active, else the
+                // engine's placement.  The predicate is evaluated every frame.
+                let rival_active_parts = if ri < rivals_len {
+                    let centre = r
+                        .captured_origin
+                        .or(r.debug_centre)
+                        .unwrap_or_else(|| model.w_axis.truncate());
+                    let depth = self.camera.retail_basis()[2].dot(centre - self.camera.position);
+                    let mask = crate::retail_runtime_layers::rival_extra_part_mask_from_state(
+                        depth,
+                        r.car_catalog_id,
+                    );
+                    if std::env::var("NFS4_RIVAL_PART_DEBUG").is_ok() {
+                        log::info!(
+                            "rival part state i{ri} catalog={} depth={:.6} mask=0x{mask:02x}",
+                            r.car_catalog_id,
+                            depth
+                        );
+                    }
+                    mask
+                } else {
+                    0
+                };
                 // Round 590: the plate corners belong to the car model that is
                 // actually loaded in this grid slot.  Default play uses
                 // RIVAL_CARS; the v6d captured-model override changes 5 of 7
@@ -2370,6 +2403,8 @@ impl Engine {
                             &rvx,
                             &batch.indices,
                             ts,
+                            &r.part_bits,
+                            rival_active_parts,
                         );
                         self.thrash.draw_indices(first, &kept, [1.0; 4])?;
                     } else {
@@ -2429,6 +2464,8 @@ impl Engine {
                                 dump_rvx,
                                 &batch.indices,
                                 ts,
+                                &r.part_bits,
+                                rival_active_parts,
                             );
                             self.thrash.draw_indices(first206, &kept, [1.0; 4])?;
                             tri_base206 += n_tri;
@@ -2555,6 +2592,8 @@ impl Engine {
                                     &rvx,
                                     batch,
                                     two_sided,
+                                    &r.part_bits,
+                                    rival_active_parts,
                                     lw,
                                     lh,
                                 );
@@ -2582,6 +2621,8 @@ impl Engine {
                                     dump_rvx,
                                     batch,
                                     two_sided,
+                                    &r.part_bits,
+                                    rival_active_parts,
                                     lw,
                                     lh,
                                 );
@@ -12090,31 +12131,17 @@ impl Engine {
                 .get(i)
                 .copied()
                 .unwrap_or(arc0 + self.rival_spacing * (i as f32 + 1.0));
-            // Round 321: journal part membership is distance-tiered: :OC for
-            // the nearest five grid rows, :OH/:OD for the nearest two, :ODL
-            // for Ace only (see RIVAL_EXTRA_PARTS; replaces the old <75 m flag
-            // which overdrew 219 triangles on Scream/Bully/Gotcha).
-            let captured_parts: Option<Vec<Vec<String>>> = std::env::var("NFS4_CAPTURED_RIVAL_EXTRA_PARTS").ok().map(|s| s.split(';').map(|seg| seg.split(',').filter(|x| !x.is_empty()).map(|x| x.to_string()).collect()).collect());
-            // Round492 debug-only captured-overlay default (Candidate C, p4 R490/R491):
-            // actual-model parts differ from the old distance-tiered slot table. Only applies
-            // when captured-model overrides are active and no explicit parts env is present.
-            let captured_overlay_active = std::env::var("NFS4_CAPTURED_RIVAL_MODELS").is_ok()
-                || std::env::var("NFS4_CAPTURED_PIVOT_MODE").map(|m| m == "solved3").unwrap_or(false);
-            let captured_parts_default: &[&str] = match i % 7 {
-                0 | 1 => &[":OC", ":OH", ":OD"],
-                2 | 3 => &[":OC"],
-                4 => &[":OC", ":ODL", ":OLB", ":ORB"],
-                5 => &[":ORB"],
-                _ => &[],
-            };
-            let rival_extra_owned: Vec<String> = captured_parts.as_ref().and_then(|v| v.get(i)).cloned().unwrap_or_else(|| {
-                if captured_overlay_active {
-                    captured_parts_default.iter().map(|x| x.to_string()).collect()
-                } else {
-                    crate::retail_runtime_layers::RIVAL_EXTRA_PARTS[i % crate::retail_runtime_layers::RIVAL_COUNT].iter().map(|x| x.to_string()).collect()
-                }
-            });
-            let rival_extra_parts: Vec<&str> = rival_extra_owned.iter().map(|x| x.as_str()).collect();
+            // Round 688: `sub_50DD60` v63=0 part selection is the state
+            // predicate `depth = camera_forward·(racer.pos − camera.pos)`:
+            // depth <= 80 → :OC, depth <= 30 → :OH/:OD, and `RacerInfo+0x10`
+            // car_catalog_id == 1 (FF50) → :ODL inside the <=80 block.
+            // The mesh is built once with every optional part; the draw
+            // filters per frame by `rival_extra_part_mask_from_state` using the
+            // live camera and the rival's racer centre.  The old
+            // `NFS4_CAPTURED_RIVAL_EXTRA_PARTS` env / overlay `rival_extra_parts`
+            // list was removed in this round.
+            let rival_extra_parts: Vec<&str> =
+                crate::retail_runtime_layers::RIVAL_OPTIONAL_PARTS.to_vec();
             let mut rival_two_sided = Vec::new();
             let mut rival_tinted_texture = false;
             let rival_tint_tables = data
@@ -12130,6 +12157,7 @@ impl Engine {
                 rival_oh_flags,
                 rival_shade_flags,
                 rival_odl_flags,
+                rival_part_bits,
                 rival_license_dummy,
                 rival_license_euro,
                 rival_shadow_box,
@@ -12163,7 +12191,7 @@ impl Engine {
                         }
                     }
                     let license = crate::retail_runtime_layers::license_dummy(&rcar);
-                    let (m, m206, keep, origins, fce_pos, oh, shade, odl) =
+                    let (m, m206, keep, origins, fce_pos, oh, shade, odl, part_bits) =
                         crate::retail_runtime_layers::build_rival_mesh(
                             &rcar,
                             i,
@@ -12185,6 +12213,7 @@ impl Engine {
                         oh,
                         shade,
                         odl,
+                        part_bits,
                         license.map(|l| l.0),
                         license.map(|l| l.1).unwrap_or(false),
                         shadow_box,
@@ -12196,6 +12225,7 @@ impl Engine {
                     (
                         m.clone(),
                         m,
+                        Vec::new(),
                         Vec::new(),
                         Vec::new(),
                         Vec::new(),
@@ -12223,6 +12253,10 @@ impl Engine {
                 oh_flags: rival_oh_flags,
                 shade_flags: rival_shade_flags,
                 odl_flags: rival_odl_flags,
+                part_bits: rival_part_bits,
+                car_catalog_id: crate::retail_runtime_layers::rival_car_catalog_id(
+                    rival_car_name,
+                ),
                 license_dummy: rival_license_dummy,
                 license_euro: rival_license_euro,
                 shadow_box: rival_shadow_box,
@@ -12276,6 +12310,8 @@ impl Engine {
                 oh_flags: Vec::new(),
                 shade_flags: Vec::new(),
                 odl_flags: Vec::new(),
+                part_bits: Vec::new(),
+                car_catalog_id: 0,
                 license_dummy: None,
                 license_euro: false,
                 captured_origin: None,
@@ -12323,6 +12359,8 @@ impl Engine {
                 oh_flags: Vec::new(),
                 shade_flags: Vec::new(),
                 odl_flags: Vec::new(),
+                part_bits: Vec::new(),
+                car_catalog_id: 0,
                 license_dummy: None,
                 license_euro: false,
                 captured_origin: None,

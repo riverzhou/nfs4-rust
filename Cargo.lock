@@ -609,6 +609,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nfs4-staterender"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "png",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nfs4-thrash-driver"
 version = "0.1.0"
 dependencies = [

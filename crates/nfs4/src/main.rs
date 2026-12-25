@@ -240,6 +240,22 @@ fn main() -> Result<()> {
                     log::warn!("DEBUG captured rival extra parts: {:?}", segs);
                 }
             }
+            // Round669: optional per-rival dark 206-pass colour scale carried by
+            // the captured-state overlay (7 values; R505 kept the same scale in
+            // NFS4_CAPTURED_PRIMARY_K).  Run8 has no full memory snapshot, so
+            // its scale is reconstructed from run8's own v4 P328 colour
+            // histogram; carrying it in the overlay makes the run self-contained.
+            if let Some(ks) = v["rival_primary_k"].as_array() {
+                let vals: Vec<String> = ks
+                    .iter()
+                    .filter_map(|k| k.as_f64())
+                    .map(|k| k.to_string())
+                    .collect();
+                if vals.len() == 7 {
+                    std::env::set_var("NFS4_CAPTURED_PRIMARY_K", vals.join(","));
+                    log::warn!("DEBUG captured rival primary k: {:?}", vals);
+                }
+            }
         }
     }
     let mut engine = Engine::new(&window, pw, ph)?;

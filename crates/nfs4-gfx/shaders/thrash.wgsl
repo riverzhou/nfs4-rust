@@ -20,6 +20,9 @@ struct Push {
     fog_params: vec4<f32>,
     /// Retail fragment flags; bit 1 alpha test, bit 2 perspective UV.
     flags: u32,
+    /// Round713: runtime 1.0 (written in draw_range).  Optimization barrier
+    /// for ndc_from_px; see the comment there.
+    one: f32,
     /// x = fogDepthNear, y = fogDepthFar (retail remaps the fog coordinate with
     /// these before applying the distance curve).
     fog_depth: vec2<f32>,
@@ -68,12 +71,28 @@ struct VsOut {
 
 /// Round707: correctly rounded (to f32) value of 2*px/extent - 1, matching
 /// retail's CPU-side NDC (inScreenPositionRhw.xy) bit for bit.
-fn ndc_from_px(px: f32, extent: f32) -> f32 {
+///
+/// Round713: the TwoSum low term below used to be folded to 0 by the NVIDIA
+/// shader compiler on the RTX 4090, so the shader produced ndc_y = 0xbf6ebd83
+/// for draw 789 vertex 0 (px=72.814476, extent=2160) instead of retail's
+/// 0xbf6ebd82 (the IEEE f32 TwoSum error there is 4.5776367e-5).  The 1-ULP
+/// NDC difference moved the interpolated uv by ~5e-5 and flipped 23 pixels.
+/// Two barriers are needed:
+///   * `b` is multiplied by a runtime `one` (1.0 from the push block) so the
+///     compiler cannot reassociate a - (d - (d - a)) to 0;
+///   * the `d - b` and `-extent - b` terms go through explicit fma() calls so
+///     the multiply by `one` cannot be contracted into them (the fused form
+///     is exact == a when one == 1 and would drop the error term again).
+/// The GlslStd450 Fma on the division residual is honoured by the driver.
+/// With these barriers the RTX 4090 returns the oracle NDC bits for draw
+/// 789's vertices again (was 1 ULP off); the formula matches all 58082
+/// VB106-matched trace axes in the f32 model.
+fn ndc_from_px(px: f32, extent: f32, one: f32) -> f32 {
     let a = px * 2.0;
     let d = a - extent;
     // TwoSum error of  a - extent  (exact low part e).
-    let b = d - a;
-    let e = (a - (d - b)) + (-extent - b);
+    let b = (d - a) * one;
+    let e = (a - fma(-b, one, d)) + fma(-b, one, -extent);
     let r0 = d / extent;
     // Exact residual of r0*extent against d, plus the TwoSum low part.
     let f = fma(-r0, extent, d);
@@ -94,8 +113,8 @@ fn vs_main(in: VsIn) -> VsOut {
     // reproduces the RDC NDC bits for 28990/30042 main-scene trace vertices
     // (the remainder are generated geometry absent from the RDC VB) vs
     // 28392 for (2x-W)/W and 2097 for x/W*2-1.
-    let ndc_x = ndc_from_px(in.pos.x, push.viewport.x);
-    let ndc_y = ndc_from_px(in.pos.y, push.viewport.y);
+    let ndc_x = ndc_from_px(in.pos.x, push.viewport.x, push.one);
+    let ndc_y = ndc_from_px(in.pos.y, push.viewport.y, push.one);
     // Round706: retail's vertex shader is gl_Position = vec4(inScreen.x,
     // inScreen.y, z + bias, 1.0) -- w is EXACTLY 1.0
     // (retail_vulkana_vert.spvasm: inScreenPositionRhw.x/y are already NDC,

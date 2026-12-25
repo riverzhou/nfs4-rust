@@ -4086,8 +4086,11 @@ impl Renderer {
             data[72..76].copy_from_slice(&self.fog_near.to_le_bytes());
             data[76..80].copy_from_slice(&self.fog_far.to_le_bytes());
             data[80..84].copy_from_slice(&self.flags.to_le_bytes());
+            // Round713: runtime 1.0 optimization barrier for ndc_from_px.
+            data[84..88].copy_from_slice(&1.0f32.to_le_bytes());
             // Push.fog_depth is vec2<f32> aligned to 8: WGSL places it at
-            // offset 88 (84..88 is implicit padding after `flags: u32`).
+            // offset 88 (84..88 was the implicit padding after `flags: u32`,
+            // now occupied by `one`).
             data[88..92].copy_from_slice(&self.fog_depth_near.to_le_bytes());
             data[92..96].copy_from_slice(&self.fog_depth_far.to_le_bytes());
             std::ptr::copy_nonoverlapping(

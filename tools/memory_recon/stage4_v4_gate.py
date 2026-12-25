@@ -95,8 +95,30 @@ def expand_specular_enable_vertices(meta, n_vertices):
         return [True] * n_vertices, False
     return bits, True
 
+# Round708: shader-semantics f32 evaluation of thrash.wgsl's ndc_from_px().
+# The dense x_ndc_exact metric is computed in Python double (2*(x+vx)/W-1) and so
+# cannot see a vertex shader that reconstructs NDC with a rounded f32 sequence;
+# this helper reproduces the exact WGSL operation order (TwoSum + Fma).
+_f32 = lambda x: struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+def _fma32(a, b, c):
+    return _f32(math.fma(float(a), float(b), float(c)))
+
+
+def ndc_from_px_f32(px, extent):
+    f = _f32
+    a = f(f(px) * f(2.0))
+    d = f(a - f(extent))
+    b = f(d - a)
+    e = f(f(a - f(d - b)) + f(f(-f(extent)) - b))
+    r0 = f(d / f(extent))
+    ff = _fma32(-r0, f(extent), d)
+    return f(r0 + f(f(ff + e) / f(extent)))
+
+
 def parse_actual_trace(path):
-    """Return {pipeline_hash: [(vc, meta_dict, vertices[(ndc_x, ndc_y, z, rhw, color, spec, u, v)])]}."""
+    """Return {pipeline_hash: [(vc, meta_dict, vertices[(ndc_x, ndc_y, z, rhw, color, spec, u, v, shader_ndc_x, shader_ndc_y)])]}."""
     b = Path(path).read_bytes(); o = 0; groups = collections.defaultdict(list)
     hdr = struct.Struct("<QQQIIIII6BIfIfBiiiiB"); suf = struct.Struct("<4fIIIQ")
     fl = lambda q: struct.unpack("<f", struct.pack("<I", q))[0]
@@ -111,9 +133,12 @@ def parse_actual_trace(path):
         for j in range(vc):
             u = struct.unpack_from("<8I", raw, j * 32)
             pts.append((2 * (fl(u[0]) + vx) / w - 1, 2 * (fl(u[1]) + vy) / hh - 1,
-                        fl(u[2]), fl(u[3]), u[4], u[5], fl(u[6]), fl(u[7])))
+                        fl(u[2]), fl(u[3]), u[4], u[5], fl(u[6]), fl(u[7]),
+                        ndc_from_px_f32(fl(u[0]), float(vw)), ndc_from_px_f32(fl(u[1]), float(vh))))
         groups[pipe].append({"vc": vc, "vp": (int(vw), int(vh)), "tid": tid,
-                             "dims": (tw, th), "flags": h[14], "blend": h[11], "pts": pts})
+                             "dims": (tw, th), "flags": h[14], "blend": h[11], "pts": pts,
+                             "full_vp": (vx == 0.0 and vy == 0.0 and int(vw) == w and int(vh) == hh),
+                             "vp_off": (float(vx), float(vy))})
     if o != len(b): raise ValueError("trace trailing bytes")
     return groups
 
@@ -361,6 +386,9 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
 
     def score_pairs(pairs):
         nv = col = spec = uvx = rhwx = zx = rawall = rawall_spec_forced = 0
+        shx = shy = shxy = 0
+        shfull_n = shfull = shref = 0
+        efull = [bool(d.get("full_vp", True)) for d in draws for _ in d["pts"]]
         zs = []; rs = []; uvs = []; rhw_bad = []; z_bad = []
         for vi, ei in pairs:
             vk = [(round(vpts[vi + t][0] * 400), round(vpts[vi + t][1] * 400)) for t in range(3)]
@@ -382,14 +410,30 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
                 spec_on = eng_spec_on or v4_spec_on
                 rawall += int(raw_all_exact(zeq, req, vv[4] == ee[4], du < 1e-6, spec_eq, spec_on))
                 rawall_spec_forced += int(zeq and req and vv[4] == ee[4] and spec_eq and du < 1e-6)
+                # Round708: raw-bit NDC criterion using the f32 shader semantics.
+                # Older engine traces have only 8 fields; treat those as "unknown"
+                # (fail-closed for the new independent counter, not for rawall).
+                if len(ee) >= 10:
+                    xe = vv[0] == ee[8]; ye = vv[1] == ee[9]
+                    shx += int(xe); shy += int(ye); shxy += int(xe and ye)
+                    if ei + (be + t) % 3 < len(efull) and efull[ei + (be + t) % 3]:
+                        shfull_n += 1; shfull += int(xe and ye)
+                        # Round708: the f32 shader semantics must equal the
+                        # correctly rounded double reference used by dense
+                        # x_ndc_exact (f32(2*(x+vx)/w-1), full-viewport only:
+                        # sub-viewports use local x in the shader).
+                        shref += int(_f32(ee[0]) == ee[8] and _f32(ee[1]) == ee[9])
         return {"nv": nv, "color": col, "spec": spec, "uvx": uvx, "rhwx": rhwx, "zx": zx,
                 "rawall": rawall, "rawall_spec_forced": rawall_spec_forced,
+                "shx": shx, "shy": shy, "shxy": shxy, "shfull_n": shfull_n, "shfull": shfull, "shref": shref,
                 "zs": zs, "rs": rs, "uvs": uvs, "rhw_bad": rhw_bad, "z_bad": z_bad}
 
     sc = score_pairs(matched_pairs)
     legacy_sc = score_pairs(legacy_pairs) if legacy_pairs != matched_pairs else sc
     nv = sc["nv"]; col = sc["color"]; spec = sc["spec"]; uvx = sc["uvx"]; rhwx = sc["rhwx"]; zx = sc["zx"]
     rawall = sc["rawall"]; rawall_spec_forced = sc["rawall_spec_forced"]
+    shx = sc["shx"]; shy = sc["shy"]; shxy = sc["shxy"]
+    shfull_n = sc["shfull_n"]; shfull = sc["shfull"]; shref = sc["shref"]
     zs = sc["zs"]; rs = sc["rs"]; uvs = sc["uvs"]; rhw_bad = sc["rhw_bad"]; z_bad = sc["z_bad"]
     spec_on_vertices = sum(int(x) for x in espec_on)
     stats = {"v4_draws": len(V), "engine_draws": len(draws), "v4_vertices": len(vpts), "engine_vertices": len(epts),
@@ -412,6 +456,17 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
              "z_abs_mean": float(np.mean(zs)) if zs else None, "z_abs_max": float(np.max(zs)) if zs else None,
              "raw_bit_all_exact_matched_vertices": rawall,
              "raw_bit_all_exact_rate": rawall / nv if nv else 0.0,
+             "shader_ndc_x_exact_vertices": shx, "shader_ndc_y_exact_vertices": shy,
+             "shader_ndc_exact_vertices": shxy,
+             "shader_ndc_exact_rate": shxy / nv if nv else 0.0,
+             "shader_ndc_fullviewport_matched_vertices": shfull_n,
+             "shader_ndc_fullviewport_exact_vertices": shfull,
+             "shader_ndc_fullviewport_exact_rate": shfull / shfull_n if shfull_n else 0.0,
+             "shader_ndc_fullviewport_raw_exact_status": "PASS" if shfull == shfull_n and shfull_n > 0 else "NOT_EXACT",
+             "shader_ndc_reference_exact_vertices": shref,
+             "shader_ndc_reference_exact_rate": shref / shfull_n if shfull_n else 0.0,
+             "shader_ndc_reference_exact_status": "PASS" if shref == shfull_n and shfull_n > 0 else "FAIL",
+             "shader_ndc_semantics": "Round708: f32 shader-semantics NDC from the trace's local screen x,y (TwoSum+Fma ndc_from_px, math.fma, float32) vs v4 oracle inScreenPositionRhw.xy. The dense x_ndc_exact metric uses Python double of (x+vx)/w and cannot see a shader-side NDC rounding error. Sub-viewport draws (e.g. the 216x74 mirror at 960) use local coordinates in the shader while the v4 dense convention normalises with the full width, so the raw-bit NDC criterion is reported separately for full-viewport vertices; sub-viewport vertices are reported but not folded in.",
              "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
              "engine_candidate_pipeline_hash": hex(pipe),
              "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
@@ -432,6 +487,12 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
     add("matched_tris >= v4_tris", ">=", len(vkey), matched); add("engine_only==0", "==", 0, engonly)
     add("journal_only==0", "==", 0, v4only); add("coverage_agreement", ">=", 1.0, matched / len(vkey))
     add("pair_bad", "==", 0, v4only + engonly)
+    # Round708: close the x_ndc_exact blind spot -- the double reference alone
+    # never checked the f32 shader sequence.  This check compares the shader
+    # semantics (TwoSum+Fma) with the correctly rounded double reference on
+    # full-viewport vertices and would have failed before Round707's fix.
+    if shfull_n:
+        add("shader_ndc_reference_exact == fullviewport_matched", "==", shfull_n, shref)
     for mode in ("target", "regression"):
         th = DENSE_THRESHOLDS[mode]; add(mode + ".z_mean", "<=", th["z_mean"], stats["z_abs_mean"])
         add(mode + ".z_max", "<=", th["z_max"], stats["z_abs_max"])

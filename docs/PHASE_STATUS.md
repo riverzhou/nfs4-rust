@@ -1,4 +1,4 @@
-# 五阶段总状态索引（Round 690，2026-12-25；Round 691–694 gate 工件刷新；Round 697 present (B) 基准更新到 s4 palette-idx split fix 后 a1fab08d；Round 698 present (B) 基准更新到 s4 slot-216 plate-atlas roster fix 后 a6999e01；Round 700 present (B) 基准更新到 s4 draw-order fix 后 7d89a802；Round 702 present (B) 基准更新到 props 相位后 7c7521dd；Round 703 present (B) 基准更新到 FLG 动画帧修复后 d51a66e9；Round 704 present (B) 基准更新到 UNORM 5/6-bit bit-replication fix 后 8c588004；Round 706–709 present (B) 基准更新到 composite discard / 预乘 UV / fog FMix / w=1、NDC TwoSum+FMA + fog_density、gate shader-NDC 判据、rival-206 x87 UV + 阴影 strip UV 后 72ea2cc3（fix 99c44949 / 5123b90d / cade9d11 gate-only / 052876b4）；Round 716 文档同步把 present (B) 基准更新到 R713/R715 后 5a9583ad（R711 9f19c12b mirror viewport、R713 3527404c TwoSum one+fma；R710/R712/R714/R715 无代码改动））
+# 五阶段总状态索引（Round 690，2026-12-25；Round 691–694 gate 工件刷新；Round 697 present (B) 基准更新到 s4 palette-idx split fix 后 a1fab08d；Round 698 present (B) 基准更新到 s4 slot-216 plate-atlas roster fix 后 a6999e01；Round 700 present (B) 基准更新到 s4 draw-order fix 后 7d89a802；Round 702 present (B) 基准更新到 props 相位后 7c7521dd；Round 703 present (B) 基准更新到 FLG 动画帧修复后 d51a66e9；Round 704 present (B) 基准更新到 UNORM 5/6-bit bit-replication fix 后 8c588004；Round 706–709 present (B) 基准更新到 composite discard / 预乘 UV / fog FMix / w=1、NDC TwoSum+FMA + fog_density、gate shader-NDC 判据、rival-206 x87 UV + 阴影 strip UV 后 72ea2cc3（fix 99c44949 / 5123b90d / cade9d11 gate-only / 052876b4）；Round 716 文档同步把 present (B) 基准更新到 R713/R715 后 5a9583ad（R711 9f19c12b mirror viewport、R713 3527404c TwoSum one+fma；R710/R712/R714/R715 无代码改动）；Round 721 文档同步把 present (B) 基准更新到 R719/R720 后 8fb7d72b（R716 d73039f5/409c5775/30d945d4、R717 4f41ddbb、R719 b7d108f4；R718/R720 无代码改动；R696–R720 全时间线见 TICK451_PRESENT_BASELINE））
 
 > 基线：`3e1bbd7a`（worktree `build/tmp/wt_round690_status`，branch `round690-s5-status`）。
 > 本页只是五阶段的**单页索引/快照**，不替代各阶段主文档；细节、工件哈希与复现命令以主文档为准。
@@ -14,7 +14,7 @@
 | **2 — 逐函数/逐算法对齐（dump 数值验证）** | **按当前账本口径通过（带 caveat）**（R679/680 closeout） | inventory 6369 = **verified 5618** + out_of_scope 751；partial / analysis_only / untouched 全 0；`decompiled_ok` 6369/6369；ledger 唯一 verified 名 = 5618 == inventory；“verified”只算有 dump 数值断言的行。 | [FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md)、[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)、[PHASE_GOALS.md](PHASE_GOALS.md)（阶段 2） |
 | **3 — 纯内存数据调试（横切约束）** | **审计通过（带 caveat）**（R680 audit closeout） | `check_alignment_policy.py` rc 0（5618 verified 行均有内存源 token + 数字、无图像指标 token）；R660–R679 共 108 commits 的 message 中 MAE/SSIM/PSNR/参考图/pixel/截图等命中 0。 | [PHASE_GOALS.md](PHASE_GOALS.md)（阶段 3 与硬规则） |
 | **4 — 发车倒计时场景 vs 内存 dump 同帧 Vulkan** | **字面 exit 通过（closeout，带 caveat）**；内部 strict gate **`ready=false`**（唯一 numeric pending：**P208 1 ULP**） | canonical default（R688 基线）：numeric+raw PASS **7/7**（7 条）、pending **[P208]**；run8：numeric **8/8**、raw PASS 7、raw pending **[P208]**（317/318）；6-tick 每 tick 6/6 numeric+raw PASS（6 条，pending [P207,P208]）；三配置均 `PARTIAL_NOT_READY`、`missing_in_scope_pipelines=[]`、`out_of_scope=[P551]`；oracle-derived state 清单为空。 | [STAGE4_CLOSEOUT.md](STAGE4_CLOSEOUT.md)、[STAGE4_FINAL.md](STAGE4_FINAL.md)、[STAGE4_STATUS.md](STAGE4_STATUS.md) |
-| **5 — 最最后核对参考图** | **final 报告完成（report-only）；参考图“最低通过”未达** | present (A) **0.247662117**（R686）/ (B) **0.715538355195**（R713/R715 = R710 排除 + R711 mirror 全帧 viewport + R712 oracle DebugPixel + R713 TwoSum one+fma + R714/R715 归因后，base 5a9583ad；f64；报告 f32 0.715538382530；PSNR 38.540245535 dB、diff 8.788098 %、max 30（全帧 >16 115,458 全在云带）、abs 17,804,884；RGBA 0.536653766；band y720–960 mean 0.008286675、diff 9,814、>16 **0** / >64 **0** / max 4；车区 y960–1200 diff 3、>16 **0**；**非云 >16=0**；非云 diff 9,836（1→8,373、2→909、3→301、4→253，max 4）；same-run cloud ablation 46（1→45、2→1，max 2；全帧 119,886、MAE 0.008025696501、max 2 / >16 0）；剩余 46 = outColor 1–5 ULP（opaque 20 全贴 .5 边界；5 px 已归到 MSAA sample UNORM8 12-bit 截断 60/60）；R709 0.715550893776 / 728,972 / 9,857、R704 0.715688738、R703 0.717470060、R702 0.718199428、R700 0.720658115、R698 0.720844184 与 R697 0.721166651、R696 0.723110653、修前 0.795548603、R686 v6d 1.024205769 为历史对照，[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)）（report-only，非 PASS，不是参考图对照）；参考图 MAE **53.018380 / 40.629711 / 41.529386**（`s1_road` / `s2_tunnel` / `hud_start`）；20 项 memory-gated：PASS 4 / PARTIAL 8 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 2（PASS ≠ 参考观感通过）。 | [STAGE5_FINAL.md](STAGE5_FINAL.md) |
+| **5 — 最最后核对参考图** | **final 报告完成（report-only）；参考图“最低通过”未达** | present (A) **0.247662117**（R686）/ (B) **0.715536868248**（R719/R720 = R696–R720 修复链后，最后五轮 R716 `d73039f5`/`409c5775`/`30d945d4`、R717 `4f41ddbb`、R719 `b7d108f4`；R718/R720 无 commit；base `8fb7d72b`；f64；报告 f32 0.715536892414；PSNR 38.540246168 dB、diff 8.787724 %、max 30（全帧 >16 115,458 全在云带）、abs 17,804,847；RGBA 0.536652651；band y720–960 mean 0.008283782、diff 9,811、>16 **0** / >64 **0** / max 4；车区 y960–1200 diff **0**、>16 **0**；**非云 >16=0**；非云 diff **9,812**（1→8,350、2→908、3→301、4→253，max 4）；same-run cloud ablation **1**（1→1，max 1；全帧 **2**、MAE 8.037551424e-08、max 1 / >16 0）；**除 per-run 云外 = 1 px（非 0）**；最终 2 px = naga-vs-glslang FS codegen（NV FMix SASS 降级不同；R720 retail FS 注入 → 全图 0 diff，仅诊断；naga-only 7 变体无解）；R715 0.715538355195 / 728,920 / 9,836、R709 0.715550893776 / 728,972 / 9,857、R704 0.715688738、R703 0.717470060、R702 0.718199428、R700 0.720658115、R698 0.720844184 与 R697 0.721166651、R696 0.723110653、修前 0.795548603、R686 v6d 1.024205769 为历史对照，[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)）（report-only，非 PASS，不是参考图对照）；参考图 MAE **53.018380 / 40.629711 / 41.529386**（`s1_road` / `s2_tunnel` / `hud_start`）；20 项 memory-gated：PASS 4 / PARTIAL 8 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 2（PASS ≠ 参考观感通过）。 | [STAGE5_FINAL.md](STAGE5_FINAL.md) |
 
 ## 2. 关键数字速查
 
@@ -38,33 +38,15 @@
   （非 state）；`hud_opponents.name` / `hud_map_mode` / `hud_best_lap_ticks` / cloud grid →
   R683 同 run tick451 memory-verified（per-run，不可跨 run 套用）；`rival_extra_parts` → R688
   `rival_extra_part_mask_from_state(depth, car_catalog_id)`（overlay/env 字段已删）。
-- **Stage 5**：present (B) 基准为 **R713/R715** = R710 排除 + R711 mirror 全帧 viewport（`9f19c12b`）+ R712
-  oracle DebugPixel + R713 TwoSum one+fma（`3527404c`）+ R714/R715 归因后（base `5a9583ad`；R710/R712/R714/R715
-  无代码改动）：RGB MAE **0.715538355195**（f64；报告 f32 0.715538382530；int16-diff f64，total abs 17,804,884）/
-  PSNR **38.540245535 dB** / diff **728,920 px / 8.788098 %** / max **30**（全帧 >16 **115,458** 全在云带；RGBA MAE
-  0.536653766；MSE 9.100302051；R709 0.715550893776 / 38.540099 dB / 728,972 / 8.788725 % / max 33 为历史对照，
-  R704 0.715688738、R703 0.717470060、R702 0.718199428、R700 0.720658115、R698 0.720844184 等更早为历史；
-  [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)）；HUD 框 y1680–2160 x0–480 **0 diff**；
-  band y720–960 mean 0.008286675 / diff 9,814 / max 4 / >16 0；band y960–1200 diff 3 / mean 0.000001085 /
-  max 1；y0–240 2；全帧 >16 115,458 全在天空带（云）、>64 0；**非云 >16=0**；非云 diff **9,836**
-  （1→8,373、2→909、3→301、4→253，max 4）；same-run cloud ablation **46**（1→45、2→1，max 2；
-  全帧 119,886，MAE 0.008025696501，max 2 / >16 0）。
-  **R710**（无 commit）：fragment/pipeline 候选逐项排除（8 个 owner 的纹理 level0 8/8 逐字节同、无 mip>0、
-  顶点/常量/接口镜像变体 PNG 逐字节同）→ 45 px `.5` 边界 + 22 mirror UNKNOWN。**R711 `9f19c12b`**：
-  `draw_retail_hud_mirror` 删 `set_logical_rect`，全帧 viewport + journal 全局 px（oracle NDC 972/972 vs
-  局部 0/972；journal 只有 1 个 SetLogicalRect）→ 21/22 mirror px 修掉，owner 789 新 23 px，净 67→69；
-  gate 的 full-viewport shader-NDC 覆盖 mirror（P327 18,921→19,665、P448 60→84）。**R712**（无 commit）：
-  oracle ev1170 DebugPixel 取到 draw 789 中间量；sampler/顶点/push 同；22/23 全覆盖、1 px 6/8；
-  ours capture 失败 → UNKNOWN。**R713 `3527404c`**：NVIDIA 把 `ndc_from_px` TwoSum 的 `e` 重结合为 0
-  （v0 ndc_y `0xbf6ebd83` vs `0xbf6ebd82`）→ `Push.one`（offset 84，运行时 1.0）+ 显式 fma；
-  `renderer.rs::draw_range` 写 `data[84..88]=1.0`；非云 69→46、全帧 max 33→2 / >16 0、base 9,836、
-  MAE 0.715538383。**R714/R715**（无 commit）：opaque 20 px 全贴 `k+0.5` 边界（0.0010–0.0554/255）；
-  5 px（3185,1166；3707,1415；1068,1858；1447,1907；2076,2001）resolve 后已是我们的 PNG、8/8 MSAA
-  sample 已相等且是 8-bit，写回 = `round(floor(f·4096)·255/4096)` **60/60**（oracle 同规则；shader
-  nearest round 反证 46→1,060,778 px）；剩余 46 = outColor 1–5 ULP（fog/gamma/prepow 链）→ 下一步
-  shader 指令级对齐（**UNKNOWN / partial**）。**gate 仍 7/7 numeric+raw PASS、pending [P208]、raw
-  pending []、ready=false**；R713 只报 `cargo build -p nfs4` 通过，R710–R715 未跑 workspace test，
-  R716 未跑 cargo。`s1_road` 重复 run 非逐像素确定：14 次 run = 7 个变体，
+- **Stage 5**：present (B) 基准为 **R719/R720** = R696–R720 修复链后（最后五轮 R716 `d73039f5`/`409c5775`/`30d945d4` + R717 `4f41ddbb` + R719 `b7d108f4`；R718/R720 无代码改动；base `8fb7d72b`）：RGB MAE **0.715536868248**（f64；报告 f32 0.715536892414；int16-diff f64，total abs 17,804,847）/ PSNR **38.540246168 dB** / diff **728,889 px / 8.787724 %** / max **30**（全帧 >16 **115,458** 全在云带；RGBA MAE 0.536652651；MSE 9.100300725）；HUD 框 y1680–2160 x0–480 **0 diff**；band y720–960 mean **0.008283782** / diff **9,811** / max 4 / >16 0；**band y960–1200 diff 0**；y0–240 1；全帧 >16 115,458 全在天空带（云）、>64 0；**非云 >16=0**；非云 diff **9,812**（1→8,350、2→908、3→301、4→253，max 4；9,811 是 per-run 云尾巴 + 1 个 FS px）；same-run cloud ablation **1**（1→1，max 1；全帧 **2**、MAE **8.037551424e-08**、max 1 / >16 0）；**除 per-run 云外 = 1 px（不是 0）**。
+  **R716**（`d73039f5`/`409c5775`/`30d945d4`）：vertex color/spec **B8G8R8A8_UNORM** + fogColor `/255`→×(1/255) + sky/state15/fallback 同改 + UV eps guard → 46→24（41/25/24）、base 9,814。
+  **R717**（`4f41ddbb`）：tick451 cloud overlay 的 **v** 用参考帧 RDC VB 位型（一个 scroll step，312/312 bit-equal）→ 24→3。
+  **R718**（0 commit）：归因订正（**Vulkan 标准 8× sample 表**；385 的 18 顶点 18/18 bit-equal；FS 输入 bit-equal；不是 coverage）。
+  **R719**（`b7d108f4`）：无 provenance 的 leftover XObj batch 进 props 深度桶 walk → 3→1（只 `(1787,176)`）、all 2、max 1、MAE 8.037551424e-08、cloud sha `dbf32b12…`、base 非云 9,812。
+  **R720**（0 commit）：最后 2 px = **naga-vs-glslang FS codegen**（NV **FMix SASS 降级**不同）→ 全图 0 diff 只在 retail FS 注入诊断（sha `cb73fbbb…`；不可提交）、naga-only 7 变体无解。
+  **gate 仍 7/7 numeric+raw PASS、pending [P208]、raw pending []、ready=false**；R719 tests `nfs4-engine --lib` **281 passed**、`nfs4-gfx --lib` **24 passed**；R721 未跑 cargo/workspace test。
+  R696–R720 全时间线、历史对照与工件见 [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)。
+  `s1_road` 重复 run 非逐像素确定：14 次 run = 7 个变体，
   MAE 范围 53.017319..53.034225，53.018380 是 canonical 第一次 run。
 
 ## 3. 未闭环清单 / 必须一起读的 caveat
@@ -323,3 +305,27 @@ shader-NDC（P327 18,921→19,665、P448 60→84）。**R712**（无 commit）�
 **gate 7/7 numeric+raw PASS 不变、pending [P208]、raw pending []、ready=false / PARTIAL_NOT_READY**；
 present 仍 report-only，不参与 gate，未按参考图调参；(A) 与参考图仍是 R686 数字。只读复核：
 `build/recon/round716/s5_docs715_stats.json`（`f96ce7ae…`，33/33 checks）。
+
+## Round 721 更新注（2026-12-26；R696–R720 修复链后 present (B) → R719/R720）
+
+present (B) 基准在 base `8fb7d72b`（代码基线 R719 `b7d108f4`；R716 `d73039f5`/`409c5775`/`30d945d4`、R717 `4f41ddbb`、R719 `b7d108f4`；R718/R720 无 commit）重跑为
+**0.715536868248**（f64；报告 f32 0.715536892414）/ PSNR **38.540246168 dB** / diff **728,889 px
+/ 8.787724 %** / max **30**（全帧 >16 **115,458** 全在天空带（云）、>64 0；RGBA MAE 0.536652651；
+MSE 9.100300725；total abs 17,804,847）；HUD 框 0 diff；band y720–960 mean **0.008283782** / diff
+**9,811** / max 4 / >16 0；**y960–1200 diff 0**；y0–240 1；非云 diff **9,812**（1→8,350、2→908、
+3→301、4→253，max 4）；same-run cloud ablation **1**（1→1，max 1；全帧 **2**、MAE
+**8.037551424e-08**、max 1 / >16 0）；**除 per-run 云外 = 1 px（不是 0）**。
+
+**R716–R720**：R716 `d73039f5`/`409c5775`/`30d945d4`（vertex color/spec **B8G8R8A8_UNORM**；
+fogColor `/255`→×(1/255)；sky/state15/fallback 同改；UV eps guard）→ 46→24、base 9,814。
+R717 `4f41ddbb`（tick451 cloud overlay **v** 用参考帧 RDC VB 位型，一个 scroll step）→ 24→3。
+R718（0 commit）：归因订正（**Vulkan 标准 8× sample 表**；385 的 18 顶点 18/18 bit-equal；FS 输入
+bit-equal；不是 coverage）。R719 `b7d108f4`（无 provenance 的 leftover XObj batch 进 props 深度桶
+walk）→ 3→1（只 `(1787,176)`）、all 2、max 1、MAE 8.037551424e-08、cloud sha `dbf32b12…`、base
+非云 9,812、MAE 0.715536868248（f32 0.715536892414）、all 728,889。R720（0 commit）：最后 2 px =
+**naga-vs-glslang FS codegen**（NV **FMix SASS 降级**不同）；retail FS 注入 → **全图 0 diff**、
+sha `cb73fbbb…`（仅诊断，不可提交）；naga-only 7 变体无解。
+**gate 7/7 numeric+raw PASS 不变、pending [P208]、raw pending []、ready=false / PARTIAL_NOT_READY**；
+R719 tests `nfs4-engine --lib` **281 passed**、`nfs4-gfx --lib` **24 passed**；R721 未跑 cargo。
+present 仍 report-only，不参与 gate，未按参考图调参；(A) 与参考图仍是 R686 数字。只读复核：
+`build/recon/round721/s5_docs720_stats.json`（`4c5726f4…`，38/38 checks）。

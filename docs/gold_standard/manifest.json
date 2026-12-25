@@ -1,0 +1,253 @@
+{
+  "schema": "nfs4-gold-standard/1",
+  "id": "nfs4-tick451-tick640",
+  "title": "NFS4 High Stakes Vulkan gold-standard frames: tick451 countdown and tick640 go+2s",
+  "created": "2026-12-26",
+  "source_round": 725,
+  "committed_round": 732,
+  "path_base": "repository root",
+  "spec": "docs/GOLD_STANDARD_TICK451_TICK640.md",
+  "authority": "User designation, 2026-12-26: these two frames are the sole acceptance reference for rendering / pixel alignment. Older memory / Vulkan captures (R505, R719-R724, ...) are historical and superseded.",
+  "description": "Two 3840x2160 frames presented by the retail Vulkan driver (vulkana.dll), each captured from the same run as its state dump. Frame A is the countdown at tick 451; frame B is 2.00 s after the start at tick 640. Both use exterior third-person camera kind 3 (Heli Cam) at 60 fps. Renamed and committed to git in Round 732; pixels are byte-identical to the Round 725 originals.",
+  "storage": {
+    "vcs": "git",
+    "lfs": false,
+    "lfs_note": "No .gitattributes exists in the repository and no LFS pointers are tracked; both PNGs are normal git blobs.",
+    "gitignore_note": "The repository .gitignore ignores /build only; docs/gold_standard/ is not ignored.",
+    "total_png_bytes": 12636850,
+    "rdc_committed": false
+  },
+  "capture_conditions": {
+    "game": "Need for Speed 4: High Stakes, PC 4.50 retail",
+    "source": "E:\\NFS4 (read-only source), copied to target/tmp/retail725windbg for the capture runs",
+    "source_tree_sha256": "0c2b590e9a80a12256a3c44248b732e4c80490686217c54fa4a1d60637f32e2f",
+    "source_unchanged": true,
+    "renderer": "retail vulkana.dll (Vulkan), captured with RenderDoc (renderdoccmd capture) and replayed with qrenderdoc",
+    "retail_vulkana_sha256": "9c5afe8fb4edc7001d6b3721ab1217d0cbbcd178d5cd0e2980f339f94f72be9f",
+    "fps": 60,
+    "vulkan_ini": {
+      "UncappedFPS": 0,
+      "FPSLimit": 0,
+      "AntiAliasing": 8,
+      "edit": "UncappedFPS 1 -> 0 in the copy's drivers/vulkan/vulkan.ini; FPSLimit and AntiAliasing unchanged"
+    },
+    "nfs4_ini": "NoMovies=1",
+    "resolution": [3840, 2160],
+    "png_format": "PNG, 8-bit RGBA (color type 6), non-interlaced",
+    "config_dat_sha256": "cd6b999f7a798b0c05310eae8bfaf8e455ed62207f732f929690fd0159d5e8a3",
+    "camera_slots_0x94": [5, 3, 1, 2],
+    "camera_mapped_kinds_0xAC": [3, 6, 2, 1],
+    "camera_kind": 3,
+    "camera_kind_meaning": "Heli Cam - exterior third-person",
+    "state_capture": "CDB breakpoint at 0x51BD7A (after `incl dword ptr [0x853B5C]`), condition dwo(0x853B5C)==451 (frame A) / ==640 (frame B); whole-process freeze, then `.writemem` of the same frame (globals tick == breakpoint tick).",
+    "rdc_capture": "F12 RenderDoc capture while the game was frozen at the state breakpoint; the RDC's single Present event is the frame whose PresentedImage is the PNG.",
+    "menu_gate": "Both successful runs passed the strict menu_ready predicate (dialog_726C20=0)."
+  },
+  "frames": [
+    {
+      "id": "tick451_countdown",
+      "ordinal": "A",
+      "label": "Frame A - countdown (tick 451)",
+      "phase": "countdown",
+      "file": "docs/gold_standard/tick451_countdown.png",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 6277880,
+      "sha256": "039475fe6a9e3e669ad8d38c715e02d31957b5ae574c2931296767820f17d38f",
+      "tick": 451,
+      "start_tick": 512,
+      "started": 0,
+      "countdown_s": 0.953125,
+      "race_time_s": null,
+      "limit60": 0,
+      "limit68": 224,
+      "screen_time": "0:00.00",
+      "camera_kind": 3,
+      "camera_to_racer0_m": 5.377378740771872,
+      "scroll_v_bits": "0x3f2d2f48",
+      "scroll_u_bits": "0x340d6ed5",
+      "cloud_draw": {
+        "event": 27,
+        "num_indices": 306,
+        "vertex_offset": 93,
+        "stride": 40,
+        "pipeline_resource_id": 208,
+        "vb_resource_id": 106,
+        "vb_buffer_bytes": 4000000
+      },
+      "source": {
+        "round725_top_level_copy": "build/recon/round725/r725_tick451_4k.png",
+        "presented_png_from_rdc": "build/recon/round725/run451/analysis/r725_t451_present_ResourceId_4910.png",
+        "rdc": "build/recon/round725/run451/capture/same_run.rdc",
+        "present_event": 1277,
+        "present_resource_id": 4910,
+        "rdc_actions": 561,
+        "state_dump_prefix": "build/recon/round725/run451/windbg/win/bpt451"
+      },
+      "capture_criteria": {
+        "tick": 451,
+        "start_tick": 512,
+        "started": 0,
+        "camera_kind": 3,
+        "state_breakpoint": "0x51BD7A with dwo(0x853B5C)==451",
+        "present_event": 1277,
+        "present_resource_id": 4910,
+        "rdc_full_vb_bytes": 1223160,
+        "rdc_full_vb_sha256": "23a067b7293a2f2f88ecfdef034c4caace18603d48fe9d02fb6d65e06eb1fa76",
+        "flush_primary_equals_rdc_full_vb": true,
+        "exact_lattice": {
+          "matched": 241,
+          "denominator": 306,
+          "colour_matched": 241,
+          "colour_total": 241,
+          "cells": 46
+        },
+        "min_v_bits_in_draw": "0x3f2d2f48",
+        "min_v_equals_scroll": true,
+        "note": "Cloud draw is 306 indices = 51 cells in this third-person frame (not 312): exact-lattice 241/306 with 241/241 colours and min(v) == scroll. A 312-record window would still count 241 because records 306..311 are stale/zero."
+      }
+    },
+    {
+      "id": "tick640_gostart+2s",
+      "ordinal": "B",
+      "label": "Frame B - 2 s after the start (tick 640)",
+      "phase": "go+2s",
+      "file": "docs/gold_standard/tick640_gostart+2s.png",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 6358970,
+      "sha256": "1c20f778ea1524dc0848047719b0c94545835f23d4e096105b028fe106643e76",
+      "tick": 640,
+      "start_tick": 512,
+      "started": 1,
+      "countdown_s": null,
+      "race_time_s": 2.0,
+      "limit60": 0,
+      "limit68": 318,
+      "screen_time": "0:02.00",
+      "camera_kind": 3,
+      "camera_to_racer0_m": 5.387327864637337,
+      "scroll_v_bits": "0x3f75c2de",
+      "scroll_u_bits": "0x3448b3fd",
+      "cloud_draw": {
+        "event": 27,
+        "num_indices": 312,
+        "vertex_offset": 93,
+        "stride": 40,
+        "pipeline_resource_id": 208,
+        "vb_resource_id": 106,
+        "vb_buffer_bytes": 4000000
+      },
+      "source": {
+        "round725_top_level_copy": "build/recon/round725/r725_tick640_4k.png",
+        "presented_png_from_rdc": "build/recon/round725/run640/analysis/r725_t640_present_ResourceId_4909.png",
+        "rdc": "build/recon/round725/run640/capture/same_run.rdc",
+        "present_event": 1262,
+        "present_resource_id": 4909,
+        "rdc_actions": 556,
+        "state_dump_prefix": "build/recon/round725/run640/windbg/win/bpt640"
+      },
+      "capture_criteria": {
+        "tick": 640,
+        "start_tick": 512,
+        "started": 1,
+        "camera_kind": 3,
+        "state_breakpoint": "0x51BD7A with dwo(0x853B5C)==640",
+        "present_event": 1262,
+        "present_resource_id": 4909,
+        "rdc_full_vb_bytes": 1223160,
+        "rdc_full_vb_sha256": "fb0f07e9067c401d1aa286fd3326f957f2ded1ac591bb490996a776a84187896",
+        "flush_primary_equals_rdc_full_vb": true,
+        "exact_lattice": {
+          "matched": 250,
+          "denominator": 312,
+          "colour_matched": 250,
+          "colour_total": 250,
+          "cells": 47
+        },
+        "min_v_bits_in_draw": "0x3f75c2dc",
+        "min_v_equals_scroll": false,
+        "note": "Cloud draw is 312 indices = 52 cells. exact-lattice 250/312 with 250/250 colours; min(v) is 2 ULP below scroll (3 non-lattice records), while the k=0 lattice records are 0x3f75c2dd / 0x3f75c2de. This matches the historical hard criterion 250/312 exactly."
+      }
+    }
+  ],
+  "rdc": {
+    "committed": false,
+    "path_base": "repository root",
+    "reason": "A RenderDoc .rdc capture embeds retail GPU resources (textures, vertex buffers) from the game, so committing it would commit game-derived data (AGENTS.md section 3.1). The RDCs remain local research artifacts under build/ (gitignored); only their path, size, SHA-256, Present event and action count are recorded here.",
+    "items": [
+      {
+        "frame": "tick451_countdown",
+        "source": "build/recon/round725/run451/capture/same_run.rdc",
+        "bytes": 3864101,
+        "sha256": "ae7d47f89502edf658204fc13c72a44ace383ba62820b372680c4d451ed62f87",
+        "present_event": 1277,
+        "actions": 561,
+        "rdc_full_vb_sha256": "23a067b7293a2f2f88ecfdef034c4caace18603d48fe9d02fb6d65e06eb1fa76"
+      },
+      {
+        "frame": "tick640_gostart+2s",
+        "source": "build/recon/round725/run640/capture/same_run.rdc",
+        "bytes": 3605828,
+        "sha256": "a21a268c1a86f262a815eb0593fa522371aab6231ff90ca687e34d11d2429a74",
+        "present_event": 1262,
+        "actions": 556,
+        "rdc_full_vb_sha256": "fb0f07e9067c401d1aa286fd3326f957f2ded1ac591bb490996a776a84187896"
+      }
+    ]
+  },
+  "related_local_evidence": {
+    "committed": false,
+    "path_base": "repository root",
+    "note": "Round 725 research artifacts used to reproduce the engine-side comparison stay local under build/recon/round725/ (build/ is gitignored).",
+    "files": [
+      {
+        "role": "summary",
+        "path": "build/recon/round725/r725_same_frame_summary.json",
+        "bytes": 5931,
+        "sha256": "6630c30658b511725daad872c4d8530842c4f8438b2207cfcd99f66abfbe7434"
+      },
+      {
+        "role": "overlay_tick451",
+        "path": "build/recon/round725/r725_overlay_tick451.json",
+        "bytes": 53067,
+        "sha256": "bfa138d6080047da4559543c3141c76bd05545f9198fcfb4eddfa5e7592bf551"
+      },
+      {
+        "role": "overlay_tick640",
+        "path": "build/recon/round725/r725_overlay_tick640.json",
+        "bytes": 53059,
+        "sha256": "bb4b84892b8e5ad5a8e51b26bd1485474e54a841276a70ca85ed179f0b48b022"
+      },
+      {
+        "role": "cloud_grid_tick451",
+        "path": "build/recon/round725/r725_grid_tick451.bin",
+        "bytes": 4056,
+        "sha256": "225c7e2520cafe372e03addf177a3852c157e39c04204f8dd6889ff405465411"
+      },
+      {
+        "role": "cloud_grid_tick640",
+        "path": "build/recon/round725/r725_grid_tick640.bin",
+        "bytes": 4056,
+        "sha256": "0aba5f1ee57fbd97ddbfa5e0be53c51ffff11a1d54de70eeca0ba9e0a47c6995"
+      },
+      {
+        "role": "capture_report",
+        "path": "build/recon/round725/s4_windbgcap725_REPORT.md",
+        "bytes": 22573,
+        "sha256": "80d6ccd1deb52ad85cd12c4c1f725c4a3191842dc7eab52cbf4932e7efde9b83"
+      }
+    ]
+  },
+  "verification": {
+    "commands": [
+      "python scripts/check_gold_standard.py",
+      "sha256sum docs/gold_standard/tick451_countdown.png docs/gold_standard/tick640_gostart+2s.png",
+      "python scripts/check_doc_links.py"
+    ],
+    "expected_sha256": {
+      "docs/gold_standard/tick451_countdown.png": "039475fe6a9e3e669ad8d38c715e02d31957b5ae574c2931296767820f17d38f",
+      "docs/gold_standard/tick640_gostart+2s.png": "1c20f778ea1524dc0848047719b0c94545835f23d4e096105b028fe106643e76"
+    }
+  }
+}

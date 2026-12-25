@@ -5,11 +5,32 @@
 > （R505/R723/R722/R724… 的 same_run、oracle PNG、state）只作参考，已作废（将删）。
 > 本页是最高准则；[AGENTS.md](../AGENTS.md) 顶部有指针。
 
+## 0. 入库副本（R732 起 canonical）
+
+金标准双帧已统一命名并以**普通 git blob** 入库（非 LFS；本仓库无 `.gitattributes`，
+`.gitignore` 只挡 `/build`，不挡 `docs/gold_standard/`）：
+
+| 帧 | 入库文件（canonical） | 大小 | 来源（R725，本地 `build/recon/round725/`，与入库文件同 sha256） |
+|---|---|---|---|
+| A 倒计时 tick451 | [gold_standard/tick451_countdown.png](gold_standard/tick451_countdown.png) | 6,277,880 B | `r725_tick451_4k.png` ← `run451/analysis/r725_t451_present_ResourceId_4910.png`（Present ev 1277） |
+| B 发车后 2 s tick640 | [gold_standard/tick640_gostart+2s.png](gold_standard/tick640_gostart+2s.png) | 6,358,970 B | `r725_tick640_4k.png` ← `run640/analysis/r725_t640_present_ResourceId_4909.png`（Present ev 1262） |
+
+- 机器可读索引：[gold_standard/manifest.json](gold_standard/manifest.json)（tick / sha256 / 来源 /
+  抓取条件 / capture 判据 / 本地证据 sha）；目录说明见
+  [gold_standard/README.md](gold_standard/README.md)。
+- 校验：`python scripts/check_gold_standard.py`（大小 + sha256 + PNG chunk CRC/IHDR）与
+  `python scripts/check_doc_links.py`。
+- **RDC 不入库**：`same_run.rdc` 内嵌原版 GPU 资源（纹理 / 顶点缓冲），按 AGENTS.md §3.1 不提交游戏数据；
+  manifest 的 `rdc.items` 只记本地路径、大小、sha256、Present ev、actions（A：3,864,101 B
+  `ae7d47f8…`；B：3,605,828 B `a21a268c…`）。
+- overlay / grid / VB / state / summary / 报告仍只在本地 `build/recon/round725/`（manifest
+  `related_local_evidence` 记了 sha256），不随本目录入库。
+
 ## 1. 两帧一览
 
 | 项 | **帧 A：倒计时（tick451）** | **帧 B：发车后 2 秒（tick640）** |
 |---|---|---|
-| 金标准 4K PNG（3840×2160） | `build/recon/round725/r725_tick451_4k.png` | `build/recon/round725/r725_tick640_4k.png` |
+| 金标准 4K PNG（3840×2160，入库） | [gold_standard/tick451_countdown.png](gold_standard/tick451_countdown.png) | [gold_standard/tick640_gostart+2s.png](gold_standard/tick640_gostart+2s.png) |
 | PNG sha256 | `039475fe6a9e3e669ad8d38c715e02d31957b5ae574c2931296767820f17d38f` | `1c20f778ea1524dc0848047719b0c94545835f23d4e096105b028fe106643e76` |
 | tick（`0x853B5C`） | **451** | **640** |
 | start_tick（`0x853B64`） | 512 | 512 |
@@ -67,8 +88,8 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
        --screenshot <out.png> --state-json <state.json>
    ```
 4) 对比（report-only，不设阈值）：
-   `python tools/memory_recon/stage4_present_compare.py <engine.png> build/recon/round725/r725_tick451_4k.png --json <report.json> --diagnostic-only`
-   （帧 B 换成 `r725_tick640_4k.png`）。逐像素 all/non-cloud/max/MAE 报告；
+   `python tools/memory_recon/stage4_present_compare.py <engine.png> docs/gold_standard/tick451_countdown.png --json <report.json> --diagnostic-only`
+   （帧 B 换成 `docs/gold_standard/tick640_gostart+2s.png`）。逐像素 all/non-cloud/max/MAE 报告；
    **验收口径 = 逐像素 100% 一致（0 diff）**，MAE 只作报告。
 5) 关键点：
    - overlay 的 `tick451_camera.kind = 3` → engine（≥ `ec3ec23a`）会读 `tick451_camera`

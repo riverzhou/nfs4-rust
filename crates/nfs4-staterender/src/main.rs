@@ -263,9 +263,12 @@ fn prepare_state(sd: &Path, verify_manifest: bool) -> Result<Prepared> {
         "racers": s.racers.racers.len(),
         "cloud_cells": s.cloud.cells.len(),
         "hud_opponents": s.hud.opponents.len(),
-        "consumed_files": ["manifest.json", "frame.json", "camera.json", "racers.json", "cloud.json", "hud.json"],
+        "consumed_files": [
+            "manifest.json", "frame.json", "camera.json", "racers.json", "cloud.json", "hud.json",
+            "geometry/owncar.json", "geometry/rivals.json", "geometry/mirror.json", "textures/*.fsh"
+        ],
         "not_yet_consumed_by_engine": [
-            "globals.json", "view.json", "rng.json", "weather.json", "geometry/*.json", "textures/*"
+            "globals.json", "view.json", "rng.json", "weather.json"
         ],
     });
     Ok(Prepared {
@@ -713,6 +716,7 @@ fn run() -> Result<i32> {
                 None
             }
         },
+        gold_state_dir: prepared.state_dir.clone(),
     };
     let plan = render::plan_render(&opts)?;
 

@@ -511,8 +511,13 @@ build/recon/round725/r725_grid_tick640.bin --out gold_state/tick640` 一次通�
 
 **诚实未做 / 待下一步**：
 - tick640 已落盘并通过同一检查器（1042 checks）；不再列入未做。
-- 尚未把标准状态接到 engine / 专用渲染工具；与 4K gold 逐像素 0 diff 是本阶段后续里程碑
-  （不是本转换器的工作，也不在本报告声称）。
+- R732 当时尚未把标准状态接到 engine / 专用渲染工具。R732 末的
+  `nfs4-state-render` 先接上 frame/camera/racers/cloud/hud；R736 起引擎通过
+  `NFS4_GOLD_STATE_DIR` 直接读 `geometry/{owncar,rivals,mirror}.json` 与
+  `textures/*.fsh`（`nfs4-engine/src/gold_state_runtime.rs`），替代 `retail_*_r725_data`
+  的烘焙几何/RDC PNG 影子。tick451 0 diff、tick640 24 px；旧内嵌数据仍是 env 缺省/
+  校验失败时的 fallback。`globals.json / view.json / rng.json / weather.json`
+  目前仍只做 manifest 校验，未进引擎。
 - `camera_ptr` 是 INFERRED（R725 没写指针），`kind`/basis 是 dump 实测；weather 的
   `word_04` 语义、HUD `7C3D80` 块大多数字段、`view` 的 9×f32 具体行列约定只按历史
   反编译命名，本文件对它们只保证 raw 数值可复现（未新增 verified 结论）。

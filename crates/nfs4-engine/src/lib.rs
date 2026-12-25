@@ -24,6 +24,7 @@ mod retail_hud_mirror_r725_data;
 mod retail_owncar_r725_data;
 mod retail_rival_r725_data;
 mod retail_hud_formula_data;
+mod gold_state_runtime;
 mod retail_rival_206_uv_data;
 pub mod retail_counter;
 pub mod retail_getters;
@@ -1552,6 +1553,11 @@ pub struct Engine {
     /// Round729: R725 same-run tick640 rival cluster textures (index 0 = none):
     /// 7 body pages, shared reflection map, plate atlas, shadow blob.
     retail_rival_tex_640: Vec<Option<Texture>>,
+    /// Round736: standard `gold_state/tickNNN` geometry JSON + `textures/*.fsh`
+    /// loaded at runtime from `NFS4_GOLD_STATE_DIR` (the nfs4-state-render
+    /// bridge).  `None` keeps the baked R725/R728/R729 arrays and PNG shadows
+    /// as the fallback.
+    gold_state: Option<gold_state_runtime::GoldStateReplay>,
     hud_layout: String,
     logical_offset: (u32, u32),
     /// Placeholder until P2 physics drives the HUD (km/h).
@@ -1862,6 +1868,7 @@ impl Engine {
             retail_owncar_tex_451: Vec::new(),
             retail_owncar_tex_640: Vec::new(),
             retail_rival_tex_640: Vec::new(),
+            gold_state: None,
             hud_layout: "HUD1".into(),
             logical_offset: (0, 0),
             demo_speed_kmh: 0.0,
@@ -2435,9 +2442,28 @@ impl Engine {
             // Round729: in the tick640 same-run replay mode, replay the whole
             // captured rival cluster (all 7 rivals: shadow/plate/main/reflection)
             // instead of the computed rival path.
-            if let Some(tick) = rival_r725_replay_tick() {
-                if self.rivals.len() == 7 && !self.retail_rival_tex_640.is_empty() {
-                    return self.draw_rival_r725_replay(tick, lw, lh);
+            // Round736: a loaded standard gold_state also supplies the rival
+            // geometry for tick451 (experiment switch NFS4_GOLD_RIVAL_451=1;
+            // the tick451 gold cluster is not yet pixel-exact, so it stays off
+            // by default and tick451 keeps the computed rival path).
+            let active_tick = std::env::var("NFS4_R725_MIRROR_TICK").ok();
+            let gold_rivals = active_tick.as_deref().is_some_and(|t| {
+                (t == "640" || std::env::var("NFS4_GOLD_RIVAL_451").as_deref() == Ok("1"))
+                    && self
+                        .gold_state
+                        .as_ref()
+                        .is_some_and(|g| g.tick.to_string() == t)
+            });
+            let rival_tick = if gold_rivals {
+                active_tick
+            } else {
+                rival_r725_replay_tick().map(str::to_string)
+            };
+            if let Some(tick) = rival_tick {
+                if self.rivals.len() == 7
+                    && (gold_rivals || !self.retail_rival_tex_640.is_empty())
+                {
+                    return self.draw_rival_r725_replay(&tick, lw, lh);
                 }
             }
             if std::env::var("NFS4_RIVAL_DEBUG").is_ok() {
@@ -3546,6 +3572,114 @@ impl Engine {
         Ok(())
     }
 
+    /// Round736: load the active tick's standard `gold_state` geometry +
+    /// textures through `NFS4_GOLD_STATE_DIR`.  Only the standard files
+    /// (`geometry/*.json`, `textures/*.fsh`) are read — no R725 arrays or
+    /// RDC-readback PNG shadows.  On any problem this returns `None` so the
+    /// baked R725 path keeps rendering (documented fallback).
+    fn load_gold_state_replay(&mut self) -> Option<gold_state_runtime::GoldStateReplay> {
+        if matches!(std::env::var("NFS4_GOLD_STATE").as_deref(), Ok("0")) {
+            return None;
+        }
+        let dir = match std::env::var_os("NFS4_GOLD_STATE_DIR") {
+            Some(d) if !d.is_empty() => std::path::PathBuf::from(d),
+            _ => return None,
+        };
+        let tick = std::env::var("NFS4_R725_MIRROR_TICK")
+            .ok()
+            .and_then(|s| s.parse::<u32>().ok());
+        let geom = match gold_state_runtime::load_geometry(&dir, tick) {
+            Ok(g) => g,
+            Err(err) => {
+                log::warn!(
+                    "gold_state geometry {}: {err:#}; using baked R725 geometry/textures",
+                    dir.display()
+                );
+                return None;
+            }
+        };
+        match self.upload_gold_state_replay(&dir, &geom) {
+            Ok(replay) => {
+                log::info!(
+                    "gold_state tick {}: owncar {} draws/{} verts, rivals {} draws/{} verts, mirror {} draws/{} verts/{} idx; textures FSH owncar {} rivals {} mirror {}",
+                    replay.tick,
+                    replay.owncar.draws.len(),
+                    replay.owncar.verts.len(),
+                    replay.rivals.draws.len(),
+                    replay.rivals.verts.len(),
+                    replay.mirror.draws.len(),
+                    replay.mirror.verts.len(),
+                    replay.mirror.indices.len(),
+                    replay.owncar_texs.iter().flatten().count(),
+                    replay.rivals_texs.iter().flatten().count(),
+                    replay.mirror_texs.iter().flatten().count(),
+                );
+                Some(replay)
+            }
+            Err(err) => {
+                log::warn!(
+                    "gold_state textures {}: {err:#}; using baked R725 geometry/textures",
+                    dir.display()
+                );
+                None
+            }
+        }
+    }
+
+    /// Round736: upload every `texture_refs[].fsh` of one cluster to the
+    /// THRASH texture slot named by the draw's `texture_index` column.
+    fn upload_gold_texture_refs(
+        &mut self,
+        state_dir: &std::path::Path,
+        refs: &[gold_state_runtime::TextureRef],
+        max_draw_tex: u32,
+    ) -> anyhow::Result<Vec<Option<Texture>>> {
+        let n = gold_state_runtime::texture_slot_count(refs, max_draw_tex);
+        let mut texs: Vec<Option<Texture>> = vec![None; n];
+        for r in refs {
+            let path = gold_state_runtime::resolve_fsh_path(state_dir, &r.fsh)?;
+            let fsh = gold_state_runtime::read_fsh(&path)?;
+            let tex = self
+                .thrash
+                .alloc_texture(fsh.width, fsh.height, &fsh.rgba)
+                .map_err(|e| {
+                    anyhow::anyhow!(
+                        "upload FSH {} ({}x{}) failed: {e:#}",
+                        path.display(),
+                        fsh.width,
+                        fsh.height
+                    )
+                })?;
+            texs[r.index as usize] = Some(tex);
+        }
+        Ok(texs)
+    }
+
+    fn upload_gold_state_replay(
+        &mut self,
+        state_dir: &std::path::Path,
+        geom: &gold_state_runtime::GoldGeometry,
+    ) -> anyhow::Result<gold_state_runtime::GoldStateReplay> {
+        let owncar_max = geom.owncar.draws.iter().map(|d| d[0]).max().unwrap_or(0);
+        let rivals_max = geom.rivals.draws.iter().map(|d| d[0]).max().unwrap_or(0);
+        let mirror_max = geom.mirror.draws.iter().map(|d| d[0]).max().unwrap_or(0);
+        let owncar_texs =
+            self.upload_gold_texture_refs(state_dir, &geom.owncar.tex_refs, owncar_max)?;
+        let rivals_texs =
+            self.upload_gold_texture_refs(state_dir, &geom.rivals.tex_refs, rivals_max)?;
+        let mirror_texs =
+            self.upload_gold_texture_refs(state_dir, &geom.mirror.tex_refs, mirror_max)?;
+        Ok(gold_state_runtime::GoldStateReplay {
+            tick: geom.tick,
+            owncar: geom.owncar.clone(),
+            owncar_texs,
+            rivals: geom.rivals.clone(),
+            rivals_texs,
+            mirror: geom.mirror.clone(),
+            mirror_texs,
+        })
+    }
+
     /// Round728: replay the R725 same-run own-car draw cluster exactly as it
     /// was submitted to the retail Vulkan driver.  Per-tick cluster (events and
     /// VB ring range in retail_owncar_r725_data):
@@ -3559,18 +3693,34 @@ impl Engine {
     /// rdc_depth_{451,640}.json).  This replaces the computed own-car block
     /// and the computed plate/tail-light sprites while active.
     fn draw_owncar_r725_replay(&mut self, tick: &str, lw: f32, lh: f32) -> Result<()> {
-        let (draws, verts, texs): (&[[u32; 4]], &[[u32; 8]], &[Option<Texture>]) = match tick {
-            "451" => (
-                &retail_owncar_r725_data::DRAWS_451[..],
-                &retail_owncar_r725_data::VERTS_451[..],
-                &self.retail_owncar_tex_451[..],
-            ),
-            _ => (
-                &retail_owncar_r725_data::DRAWS_640[..],
-                &retail_owncar_r725_data::VERTS_640[..],
-                &self.retail_owncar_tex_640[..],
-            ),
-        };
+        // Round736: the standard state directory (`NFS4_GOLD_STATE_DIR`) wins
+        // over the baked R725 words and RDC PNG shadows; the old path stays as
+        // the fallback when no valid state was loaded.
+        let gold = self
+            .gold_state
+            .as_ref()
+            .filter(|g| g.tick.to_string() == tick);
+        let (draws, verts, texs): (&[[u32; 4]], &[[u32; 8]], &[Option<Texture>]) =
+            if let Some(g) = gold {
+                (
+                    &g.owncar.draws[..],
+                    &g.owncar.verts[..],
+                    &g.owncar_texs[..],
+                )
+            } else {
+                match tick {
+                    "451" => (
+                        &retail_owncar_r725_data::DRAWS_451[..],
+                        &retail_owncar_r725_data::VERTS_451[..],
+                        &self.retail_owncar_tex_451[..],
+                    ),
+                    _ => (
+                        &retail_owncar_r725_data::DRAWS_640[..],
+                        &retail_owncar_r725_data::VERTS_640[..],
+                        &self.retail_owncar_tex_640[..],
+                    ),
+                }
+            };
         if texs.is_empty() || texs.len() < retail_owncar_r725_data::TEX_FILES_451.len() {
             static WARNED: std::sync::atomic::AtomicBool =
                 std::sync::atomic::AtomicBool::new(false);
@@ -3637,10 +3787,26 @@ impl Engine {
     /// (p328, additive).  Replaces the computed rival path while active.
     fn draw_rival_r725_replay(&mut self, tick: &str, _lw: f32, lh: f32) -> Result<()> {
         use retail_rival_r725_data as data;
-        let (draws, verts): (&[[u32; 4]], &[[u32; 8]]) = match tick {
-            _ => (&data::RIVAL_DRAWS_640[..], &data::RIVAL_VERTS_640[..]),
-        };
-        let texs = &self.retail_rival_tex_640[..];
+        // Round736: standard-state rivals.json + textures/*.fsh win; the
+        // baked tick640 R725 arrays stay as the fallback.
+        let gold = self
+            .gold_state
+            .as_ref()
+            .filter(|g| g.tick.to_string() == tick);
+        let (draws, verts, texs): (&[[u32; 4]], &[[u32; 8]], &[Option<Texture>]) =
+            if let Some(g) = gold {
+                (
+                    &g.rivals.draws[..],
+                    &g.rivals.verts[..],
+                    &g.rivals_texs[..],
+                )
+            } else {
+                (
+                    &data::RIVAL_DRAWS_640[..],
+                    &data::RIVAL_VERTS_640[..],
+                    &self.retail_rival_tex_640[..],
+                )
+            };
         if texs.is_empty() || texs.len() < data::RIVAL_TEX_FILES_640.len() + 1 {
             static WARNED: std::sync::atomic::AtomicBool =
                 std::sync::atomic::AtomicBool::new(false);
@@ -8604,6 +8770,11 @@ impl Engine {
                 );
             }
         }
+        // Round736: prefer the standard gold_state directory (geometry JSON +
+        // textures/*.fsh) over the baked R725 arrays and RDC PNG shadows.
+        // `NFS4_GOLD_STATE_DIR` is set by nfs4-state-render for a standard
+        // state tree; unset/invalid leaves `gold_state = None` (fallback).
+        self.gold_state = self.load_gold_state_replay();
         // ------------------------------------------------------------------
         // Procedural roadside trees.
         //
@@ -11230,32 +11401,51 @@ impl Engine {
         // / 951 vertices (journal1455's 184-draw stream belongs to another
         // run's scene).  Selected explicitly by env; default stays journal.
         let r725_tick = std::env::var("NFS4_R725_MIRROR_TICK").ok();
-        let (draws, verts_src, indices_src): (&[[u32; 7]], &[[u32; 8]], &[u32]) =
+        // Round736: standard gold_state mirror geometry + textures/*.fsh win
+        // over the baked R725 mirror stream and shadow PNG slots.
+        let gold = r725_tick.as_deref().and_then(|t| {
+            self.gold_state
+                .as_ref()
+                .filter(|g| g.tick.to_string() == t)
+        });
+        let (draws, verts_src, indices_src, texs): (
+            &[[u32; 7]],
+            &[[u32; 8]],
+            &[u32],
+            &[Option<Texture>],
+        ) = if let Some(g) = gold {
+            (
+                &g.mirror.draws[..],
+                &g.mirror.verts[..],
+                &g.mirror.indices[..],
+                &g.mirror_texs[..],
+            )
+        } else {
             match r725_tick.as_deref() {
                 Some("451") => (
                     &retail_hud_mirror_r725_data::DRAWS_451[..],
                     &retail_hud_mirror_r725_data::VERTS_451[..],
                     &retail_hud_mirror_r725_data::INDICES_451[..],
+                    &self.retail_hud_mirror_tex[..],
                 ),
                 Some("640") => (
                     &retail_hud_mirror_r725_data::DRAWS_640[..],
                     &retail_hud_mirror_r725_data::VERTS_640[..],
                     &retail_hud_mirror_r725_data::INDICES_640[..],
+                    &self.retail_hud_mirror_tex[..],
                 ),
                 _ => (
                     &data::DRAWS[..],
                     &data::VERTS[..],
                     &data::INDICES[..],
+                    &self.retail_hud_mirror_tex[..],
                 ),
-            };
-        let is_r725 = r725_tick.is_some();
+            }
+        };
+        let is_r725 = gold.is_some() || r725_tick.is_some();
         for i in 0..draws.len() {
             let d = draws[i];
-            let tex = if d[0] == 0 {
-                None
-            } else {
-                self.retail_hud_mirror_tex[d[0] as usize]
-            };
+            let tex = texs.get(d[0] as usize).copied().flatten();
             let flags = d[5];
             self.thrash.state.depth_test = flags & 1 != 0;
             self.thrash.state.depth_write = flags & 2 != 0;

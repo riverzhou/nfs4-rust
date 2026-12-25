@@ -159,6 +159,9 @@ cargo run -p nfs4-staterender -- --compare-only --out <engine.png> --tick 451
      同 run 后视镜快照 / 本车 replay / tick640 对手 replay 的选择器，缺了会退回 journal
      路径（实测多 ~850k diff 像素）。R725 的 GOLD_STANDARD 文本写在它之前，R730/R731 的
      4K env 已包含它；
+   - **`NFS4_GOLD_STATE_DIR=<本次 state 目录的绝对路径>`（R736）**：引擎自己打开
+     `geometry/*.json` 并解码 `textures/*.fsh`，替代 owncar / tick640 rivals / mirror
+     的 R725 烘焙数据。legacy-overlay 模式下不设；env-base 里残留的同名键会被清掉。
    - 去掉 `NFS4_CAPTURED_CLOUD_TICK451` / `NFS4_CAPTURED_PRIMARY_K` /
      `NFS4_CAPTURED_CLOUD_GRID_RUN8` / `...RUN8_V_BITS` 等废弃键（`--env-base` 时也过滤）。
 4. **逐像素对比**（`src/image.rs`）：PNG 解码为紧凑 RGBA8（RGB/gray 补 alpha=255；
@@ -189,11 +192,19 @@ cargo run -p nfs4-staterender -- --compare-only --out <engine.png> --tick 451
 ## 现在的边界（诚实状态）
 
 - **已接入引擎**：frame/camera/racers/cloud/hud 六个标准文件（通过上述无损过渡输入）。
-- **已校验但引擎还没消费**：`globals.json / view.json / rng.json / weather.json /
-  geometry/{owncar,rivals,mirror}.json / textures/*.fsh`。当前引擎仍使用编译进
-  `nfs4-engine` 的 R725 固定几何/贴图表（`retail_*_r725_data`），本工具不做任何图片
-  调参，也不伪造数据。等下一阶段引擎长出自己的 `state_dir` 输入（直接读 geometry/
-  textures）后，本工具只需把它接到同一个 `nfs4` 二进制/同一 CLI。
+- **R736 起直接进引擎**：`geometry/{owncar,rivals,mirror}.json` + 其
+  `texture_refs[].fsh` 指定的 `textures/*.fsh`。`plan_render` 把本次 state 目录的
+  绝对路径写进 `NFS4_GOLD_STATE_DIR`；引擎
+  （`crates/nfs4-engine/src/gold_state_runtime.rs`）按
+  `nfs4-gold-state.geometry@1` schema 解析顶点/draw/index/贴图引用，把 0x7D FSH
+  解成 RGBA8 后上传到 draw 的 texture 位置。owncar、tick640 rivals、mirror 的
+  R725 烘焙表与 RDC PNG 影子被替代；`NFS4_GOLD_STATE=0` 可强制旧内嵌 fallback
+  （env 未设或数据校验失败时也自动 fallback）。R736 验证：tick451 **0 diff**、
+  tick640 **24 px**，两张 PNG 的 sha256 与 R735 基线逐字节相同。
+- **仍只做 manifest 校验（未进引擎）**：`globals.json / view.json / rng.json /
+  weather.json`。HUD main 的 journal PNG 影子仍走原路径；tick451 的 rivals 仍走
+  computed 路径（gold rivals 451 JSON 会被解析/校验，但 replay 会多 3590 px，默认
+  不启用；`NFS4_GOLD_RIVAL_451=1` 是实验开关）。
 - `gold_state/` 与 FSH 贴图是**生成树 / 游戏派生数据**，已入 git（见 `STATE_FILESYSTEM.md`）。
   本工具已提交任何游戏数据；`build/recon/round732/` 下的 PNG/报告也只是本地证据。
 - manifest 校验是严格的：R732 期间 root `gold_state` 有被 pretty-print 导致 size/sha

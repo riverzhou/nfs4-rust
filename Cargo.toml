@@ -9,6 +9,7 @@ members = [
     "crates/nfs4-audio",
     "crates/nfs4-memory",
     "crates/nfs4-tools",
+    "crates/nfs4-staterender",
     "crates/nfs4-thrash-driver",
     "crates/nfs4-thrash-host",
     "crates/nfs4",

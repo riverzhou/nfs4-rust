@@ -1,0 +1,17 @@
+[package]
+name = "nfs4-staterender"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Render the standard gold_state filesystem with the stock nfs4 engine and compare against the gold PNG"
+
+[[bin]]
+name = "nfs4-state-render"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+png.workspace = true

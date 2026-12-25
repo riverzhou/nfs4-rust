@@ -522,6 +522,48 @@ pub fn cloud_layer_draws_run8(
     )
 }
 
+/// Round723 debug-only: same-run cloud simulation grid captured from the
+/// retail process by the `0x456C00` state hook, read from a raw file.
+///
+/// File layout = the two captured arrays concatenated:
+///   `[0..2028)`   169 * (x, y, z) f32 bits       (retail 0x7C8B68)
+///   `[2028..4056)` 169 * (u, v f32 bits, colour u32) (retail 0x7C9354)
+///
+/// The cloud v offset is `NFS4_CAPTURED_CLOUD_V_BITS` (hex f32 bits, the
+/// captured `0x7C85A8` scroll_v / RDC VB min direct v).  Selected by
+/// `NFS4_CAPTURED_CLOUD_GRID_FILE`; the default journal grid is untouched.
+pub fn cloud_layer_draws_captured_file(
+    path: &str,
+    cam: [f32; 3],
+    right: [f32; 3],
+    up: [f32; 3],
+    forward: [f32; 3],
+    focal_4k: f32,
+    scale: f32,
+) -> Option<Vec<(Vec<Rvx>, Vec<u32>)>> {
+    let raw = std::fs::read(path).ok()?;
+    if raw.len() < CLOUD_GRID_POINTS * 24 {
+        return None;
+    }
+    let le = |o: usize| -> u32 { u32::from_le_bytes([raw[o], raw[o + 1], raw[o + 2], raw[o + 3]]) };
+    let pos: Vec<u32> = (0..CLOUD_GRID_POINTS * 3).map(|i| le(i * 4)).collect();
+    let mut uv: Vec<u32> = Vec::with_capacity(CLOUD_GRID_POINTS * 2);
+    let mut colors: Vec<u32> = Vec::with_capacity(CLOUD_GRID_POINTS);
+    for k in 0..CLOUD_GRID_POINTS {
+        let o = CLOUD_GRID_POINTS * 12 + k * 12;
+        uv.push(le(o));
+        uv.push(le(o + 4));
+        colors.push(le(o + 8));
+    }
+    let v_offset = std::env::var("NFS4_CAPTURED_CLOUD_V_BITS")
+        .ok()
+        .and_then(|s| u32::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok())
+        .map(f32::from_bits)?;
+    Some(cloud_layer_draws_with_grid(
+        &pos, &uv, &colors, v_offset, cam, right, up, forward, focal_4k, scale,
+    ))
+}
+
 fn cloud_layer_draws_with_grid(
     grid_pos_bits: &[u32],
     grid_uv_bits: &[u32],

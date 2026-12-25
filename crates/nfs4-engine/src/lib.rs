@@ -1551,7 +1551,14 @@ impl Engine {
         // in 1/4 coverage steps instead of the journal/oracle's 1/8 steps.
         // Apply the retail baseline before the renderer/pipelines are created
         // (same call memory_replay.rs already makes).
-        nfs4_gfx::set_msaa_config(8);
+        // Round723 debug-only AA experiment: NFS4_MSAA takes the same value as
+        // vulkan.ini [Display] AntiAliasing (0/1/2/>=3 -> 1/2/4/8x).  Unset
+        // keeps the retail 8x baseline exactly as before.
+        let msaa_cfg = std::env::var("NFS4_MSAA")
+            .ok()
+            .and_then(|v| v.trim().parse::<i32>().ok())
+            .unwrap_or(8);
+        nfs4_gfx::set_msaa_config(msaa_cfg);
         let mut thrash = ThrashDriver::new(window, width, height)?;
         let checker = make_checker_texture(64, 64);
         let checker = thrash.alloc_texture(64, 64, &checker)?;
@@ -5091,6 +5098,35 @@ impl Engine {
                         focal,
                         lh / 2160.0,
                     )
+                } else if let Ok(captured_grid) = std::env::var("NFS4_CAPTURED_CLOUD_GRID_FILE") {
+                    // Round723: same-run 1x-MSAA capture grid (0x7C8B68 2028 B
+                    // + 0x7C9354 2028 B written verbatim by the state hook);
+                    // the grid is per-run random, so it must come from the
+                    // same run as the v4 buffer / RDC present.
+                    match sky::cloud_layer_draws_captured_file(
+                        &captured_grid,
+                        self.camera.position.to_array(),
+                        right,
+                        up,
+                        forward,
+                        focal,
+                        lh / 2160.0,
+                    ) {
+                        Some(draws) => draws,
+                        None => {
+                            log::error!(
+                                "NFS4_CAPTURED_CLOUD_GRID_FILE {captured_grid}: grid read failed"
+                            );
+                            sky::cloud_layer_draws(
+                                self.camera.position.to_array(),
+                                right,
+                                up,
+                                forward,
+                                focal,
+                                lh / 2160.0,
+                            )
+                        }
+                    }
                 } else {
                     sky::cloud_layer_draws(
                         self.camera.position.to_array(),

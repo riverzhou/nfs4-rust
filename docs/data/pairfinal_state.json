@@ -843,6 +843,15 @@
     ],
     "racers": [
       {
+        "accel_time_distance_1000_ticks": 0,
+        "accel_time_distance_1609_3_ticks": 0,
+        "accel_time_distance_400_ticks": 0,
+        "accel_time_distance_402_3_ticks": 0,
+        "accel_time_speed_26_79_ticks": 0,
+        "accel_time_speed_27_74_ticks": 0,
+        "accel_time_speed_44_38_ticks": 0,
+        "accel_time_speed_44_64_ticks": 0,
+        "accel_timer_start_tick": 558,
         "acceleration": [
           -1.7046428979483608e-7,
           2.821239464267933e-9,
@@ -893,6 +902,7 @@
           -7.312813549154029e-11,
           9.930762809307048e-12
         ],
+        "best_lap_speed_record": 0.2760673761367798,
         "blend_surface_grip_flag": 0,
         "body_extent_x": 0.9999999403953552,
         "body_extent_y": 0.6290941834449768,
@@ -1087,8 +1097,17 @@
         "lane_speed_base": 0.0,
         "lane_speed_smoothed": 0.0,
         "lap_index": 0,
+        "lap_speed_record_0_3": [0.2760673761367798, 0.0, 0.0, 0.0],
+        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
         "lap_start_tick": 512,
         "lap_times": 0,
+        "lap_times_1": 0,
+        "lap_times_2": 0,
+        "lap_times_3": 0,
+        "lap_times_4": 0,
+        "lap_times_5": 0,
+        "lap_times_6": 0,
+        "lap_times_7": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_road_position": [
@@ -1423,6 +1442,7 @@
         "tire_curve_param_1": 0.3125,
         "tire_curve_param_2": 0.4166666269302368,
         "tire_curve_param_3": 8.0,
+        "trip_distance": 0.0,
         "up": [
           0.1021728515625,
           0.991973876953125,
@@ -1653,6 +1673,15 @@
         "wrong_way_counter": 0
       },
       {
+        "accel_time_distance_1000_ticks": 0,
+        "accel_time_distance_1609_3_ticks": 0,
+        "accel_time_distance_400_ticks": 0,
+        "accel_time_distance_402_3_ticks": 0,
+        "accel_time_speed_26_79_ticks": 0,
+        "accel_time_speed_27_74_ticks": 0,
+        "accel_time_speed_44_38_ticks": 0,
+        "accel_time_speed_44_64_ticks": 0,
+        "accel_timer_start_tick": 0,
         "acceleration": [
           8.49854850769043,
           -1.04824960231781,
@@ -1703,6 +1732,7 @@
           -0.056774478405714035,
           -0.00016953572048805654
         ],
+        "best_lap_speed_record": 5.730618476867676,
         "blend_surface_grip_flag": 0,
         "body_extent_x": 0.9499999284744263,
         "body_extent_y": 0.550000011920929,
@@ -1897,8 +1927,17 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": -2.0,
         "lap_index": 0,
+        "lap_speed_record_0_3": [5.730618476867676, 0.0, 0.0, 0.0],
+        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
         "lap_start_tick": 512,
         "lap_times": 0,
+        "lap_times_1": 0,
+        "lap_times_2": 0,
+        "lap_times_3": 0,
+        "lap_times_4": 0,
+        "lap_times_5": 0,
+        "lap_times_6": 0,
+        "lap_times_7": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_road_position": [
@@ -2233,6 +2272,7 @@
         "tire_curve_param_1": 0.3125,
         "tire_curve_param_2": 0.4166666269302368,
         "tire_curve_param_3": 8.0,
+        "trip_distance": 0.0,
         "up": [
           0.10311197489500046,
           0.99322509765625,
@@ -2463,6 +2503,15 @@
         "wrong_way_counter": 0
       },
       {
+        "accel_time_distance_1000_ticks": 0,
+        "accel_time_distance_1609_3_ticks": 0,
+        "accel_time_distance_400_ticks": 0,
+        "accel_time_distance_402_3_ticks": 0,
+        "accel_time_speed_26_79_ticks": 0,
+        "accel_time_speed_27_74_ticks": 0,
+        "accel_time_speed_44_38_ticks": 0,
+        "accel_time_speed_44_64_ticks": 0,
+        "accel_timer_start_tick": 0,
         "acceleration": [
           6.25874662399292,
           -0.9224939346313477,
@@ -2513,6 +2562,7 @@
           0.0010336552513763309,
           0.00001373599297949113
         ],
+        "best_lap_speed_record": 4.7774176597595215,
         "blend_surface_grip_flag": 0,
         "body_extent_x": 1.0009407997131348,
         "body_extent_y": 0.6349999904632568,
@@ -2707,8 +2757,17 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": -2.0,
         "lap_index": 0,
+        "lap_speed_record_0_3": [4.7774176597595215, 0.0, 0.0, 0.0],
+        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
         "lap_start_tick": 512,
         "lap_times": 0,
+        "lap_times_1": 0,
+        "lap_times_2": 0,
+        "lap_times_3": 0,
+        "lap_times_4": 0,
+        "lap_times_5": 0,
+        "lap_times_6": 0,
+        "lap_times_7": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_road_position": [
@@ -3043,6 +3102,7 @@
         "tire_curve_param_1": 0.3125,
         "tire_curve_param_2": 0.4166666269302368,
         "tire_curve_param_3": 8.0,
+        "trip_distance": 0.0,
         "up": [
           0.09164699912071228,
           0.993255615234375,
@@ -3273,6 +3333,15 @@
         "wrong_way_counter": 0
       },
       {
+        "accel_time_distance_1000_ticks": 0,
+        "accel_time_distance_1609_3_ticks": 0,
+        "accel_time_distance_400_ticks": 0,
+        "accel_time_distance_402_3_ticks": 0,
+        "accel_time_speed_26_79_ticks": 0,
+        "accel_time_speed_27_74_ticks": 0,
+        "accel_time_speed_44_38_ticks": 0,
+        "accel_time_speed_44_64_ticks": 0,
+        "accel_timer_start_tick": 0,
         "acceleration": [
           7.083532333374023,
           -0.7010831236839294,
@@ -3323,6 +3392,7 @@
           -0.054401036351919174,
           -0.00013189864694140851
         ],
+        "best_lap_speed_record": 4.9559855461120605,
         "blend_surface_grip_flag": 0,
         "body_extent_x": 0.9999999403953552,
         "body_extent_y": 0.6290941834449768,
@@ -3517,8 +3587,17 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": -2.0,
         "lap_index": 0,
+        "lap_speed_record_0_3": [4.9559855461120605, 0.0, 0.0, 0.0],
+        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
         "lap_start_tick": 512,
         "lap_times": 0,
+        "lap_times_1": 0,
+        "lap_times_2": 0,
+        "lap_times_3": 0,
+        "lap_times_4": 0,
+        "lap_times_5": 0,
+        "lap_times_6": 0,
+        "lap_times_7": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_road_position": [
@@ -3853,6 +3932,7 @@
         "tire_curve_param_1": 0.3125,
         "tire_curve_param_2": 0.4166666269302368,
         "tire_curve_param_3": 8.0,
+        "trip_distance": 0.0,
         "up": [
           0.0820493996143341,
           0.99566650390625,
@@ -4083,6 +4163,15 @@
         "wrong_way_counter": 0
       },
       {
+        "accel_time_distance_1000_ticks": 0,
+        "accel_time_distance_1609_3_ticks": 0,
+        "accel_time_distance_400_ticks": 0,
+        "accel_time_distance_402_3_ticks": 0,
+        "accel_time_speed_26_79_ticks": 0,
+        "accel_time_speed_27_74_ticks": 0,
+        "accel_time_speed_44_38_ticks": 0,
+        "accel_time_speed_44_64_ticks": 0,
+        "accel_timer_start_tick": 0,
         "acceleration": [
           7.465940475463867,
           -0.7063578367233276,
@@ -4133,6 +4222,7 @@
           0.0027150968089699745,
           0.000019408167645451613
         ],
+        "best_lap_speed_record": 5.484193801879883,
         "blend_surface_grip_flag": 0,
         "body_extent_x": 0.949999988079071,
         "body_extent_y": 0.6499999761581421,
@@ -4327,8 +4417,17 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": -2.0,
         "lap_index": 0,
+        "lap_speed_record_0_3": [5.484193801879883, 0.0, 0.0, 0.0],
+        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
         "lap_start_tick": 512,
         "lap_times": 0,
+        "lap_times_1": 0,
+        "lap_times_2": 0,
+        "lap_times_3": 0,
+        "lap_times_4": 0,
+        "lap_times_5": 0,
+        "lap_times_6": 0,
+        "lap_times_7": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_road_position": [
@@ -4663,6 +4762,7 @@
         "tire_curve_param_1": 0.3125,
         "tire_curve_param_2": 0.4166666269302368,
         "tire_curve_param_3": 8.0,
+        "trip_distance": 0.0,
         "up": [
           0.05664610490202904,
           0.997283935546875,
@@ -4893,6 +4993,15 @@
         "wrong_way_counter": 0
       },
       {
+        "accel_time_distance_1000_ticks": 0,
+        "accel_time_distance_1609_3_ticks": 0,
+        "accel_time_distance_400_ticks": 0,
+        "accel_time_distance_402_3_ticks": 0,
+        "accel_time_speed_26_79_ticks": 0,
+        "accel_time_speed_27_74_ticks": 0,
+        "accel_time_speed_44_38_ticks": 0,
+        "accel_time_speed_44_64_ticks": 0,
+        "accel_timer_start_tick": 0,
         "acceleration": [
           6.634304523468018,
           -0.38903069496154785,
@@ -4943,6 +5052,7 @@
           -0.05883299559354782,
           -0.00003067826764890924
         ],
+        "best_lap_speed_record": 4.16291618347168,
         "blend_surface_grip_flag": 0,
         "body_extent_x": 0.8999999761581421,
         "body_extent_y": 0.7077232599258423,
@@ -5137,8 +5247,17 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": -2.0,
         "lap_index": 0,
+        "lap_speed_record_0_3": [4.16291618347168, 0.0, 0.0, 0.0],
+        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
         "lap_start_tick": 512,
         "lap_times": 0,
+        "lap_times_1": 0,
+        "lap_times_2": 0,
+        "lap_times_3": 0,
+        "lap_times_4": 0,
+        "lap_times_5": 0,
+        "lap_times_6": 0,
+        "lap_times_7": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_road_position": [
@@ -5473,6 +5592,7 @@
         "tire_curve_param_1": 0.3125,
         "tire_curve_param_2": 0.4166666269302368,
         "tire_curve_param_3": 8.0,
+        "trip_distance": 0.0,
         "up": [
           0.04586555063724518,
           0.99853515625,
@@ -5703,6 +5823,15 @@
         "wrong_way_counter": 0
       },
       {
+        "accel_time_distance_1000_ticks": 0,
+        "accel_time_distance_1609_3_ticks": 0,
+        "accel_time_distance_400_ticks": 0,
+        "accel_time_distance_402_3_ticks": 0,
+        "accel_time_speed_26_79_ticks": 0,
+        "accel_time_speed_27_74_ticks": 0,
+        "accel_time_speed_44_38_ticks": 0,
+        "accel_time_speed_44_64_ticks": 0,
+        "accel_timer_start_tick": 0,
         "acceleration": [
           5.791024208068848,
           -0.23584556579589844,
@@ -5753,6 +5882,7 @@
           0.0015424630837514997,
           9.258965860681201e-7
         ],
+        "best_lap_speed_record": 4.391442775726318,
         "blend_surface_grip_flag": 0,
         "body_extent_x": 0.9999999403953552,
         "body_extent_y": 0.6290941834449768,
@@ -5947,8 +6077,17 @@
         "lane_speed_base": -2.0,
         "lane_speed_smoothed": -2.0,
         "lap_index": 0,
+        "lap_speed_record_0_3": [4.391442775726318, 0.0, 0.0, 0.0],
+        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
         "lap_start_tick": 512,
         "lap_times": 0,
+        "lap_times_1": 0,
+        "lap_times_2": 0,
+        "lap_times_3": 0,
+        "lap_times_4": 0,
+        "lap_times_5": 0,
+        "lap_times_6": 0,
+        "lap_times_7": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_road_position": [
@@ -6283,6 +6422,7 @@
         "tire_curve_param_1": 0.3125,
         "tire_curve_param_2": 0.4166666269302368,
         "tire_curve_param_3": 8.0,
+        "trip_distance": 0.0,
         "up": [
           0.024144647642970085,
           0.99945068359375,
@@ -6513,6 +6653,15 @@
         "wrong_way_counter": 0
       },
       {
+        "accel_time_distance_1000_ticks": 0,
+        "accel_time_distance_1609_3_ticks": 0,
+        "accel_time_distance_400_ticks": 0,
+        "accel_time_distance_402_3_ticks": 0,
+        "accel_time_speed_26_79_ticks": 0,
+        "accel_time_speed_27_74_ticks": 0,
+        "accel_time_speed_44_38_ticks": 0,
+        "accel_time_speed_44_64_ticks": 0,
+        "accel_timer_start_tick": 0,
         "acceleration": [
           6.661434650421143,
           -0.08628781139850616,
@@ -6563,6 +6712,7 @@
           -0.06336995214223862,
           0.00002473097811162006
         ],
+        "best_lap_speed_record": 3.64493989944458,
         "blend_surface_grip_flag": 0,
         "body_extent_x": 1.0009407997131348,
         "body_extent_y": 0.6349999904632568,
@@ -6757,8 +6907,17 @@
         "lane_speed_base": -2.25,
         "lane_speed_smoothed": -2.25,
         "lap_index": 0,
+        "lap_speed_record_0_3": [3.64493989944458, 0.0, 0.0, 0.0],
+        "lap_speed_record_4_7": [0.0, 0.0, 0.0, 0.0],
         "lap_start_tick": 512,
         "lap_times": 0,
+        "lap_times_1": 0,
+        "lap_times_2": 0,
+        "lap_times_3": 0,
+        "lap_times_4": 0,
+        "lap_times_5": 0,
+        "lap_times_6": 0,
+        "lap_times_7": 0,
         "laps_completed": 0,
         "last_node_tick": 0,
         "last_road_position": [
@@ -7093,6 +7252,7 @@
         "tire_curve_param_1": 0.3125,
         "tire_curve_param_2": 0.4166666269302368,
         "tire_curve_param_3": 8.0,
+        "trip_distance": 0.0,
         "up": [
           0.009665056131780148,
           0.9998779296875,

@@ -1,5 +1,20 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round673 合并计数（s1-gap673）：全 layout fields 592、covered 3140、unknown 368、gaps 32**（Racer 453 fields / covered 2432 / unknown 340 / gaps 25；其它 layout 不变）。
+
+> **Round 673 更新（2026-12-25）**：Racer 最大剩余 gap **0x23C..0x2A4（104 B）** 闭合为 20 个
+> `inferred` 字段：`lap_times[1..7]`（0x23C..0x258；`sub_52B400:18,97` 的 8 项圈时数组）、
+> `accel_timer_start_tick` 0x258、4 个速度阈值计时 0x25C..0x268（float 位型 26.79/27.738/
+> 44.64/44.38）、4 个距离阈值计时 0x26C..0x278（0x2A0 ≥ 402.3/400/1609.3/1000，
+> `sub_52B100:21-42`）、每圈速度记录 `lap_speed_record_0_3/4_7`（f32[8]@0x27C，
+> `sub_52B400:64-70` + `sub_52B7C0:52-62`）、`best_lap_speed_record` 0x29C 与
+> `trip_distance` 0x2A0（`sub_546F20/sub_547600` 局部速度×0.03125 积分）。
+> - 计数：Racer fields 433→**453**，covered 2328→**2432**/2772（87.73%），unknown
+>   444→**340**，gaps 26→**25**（0x23C..0x2A4 消失；余最大 gap 0x67C..0x6B0 52 B）；
+>   全 layout fields 572→**592**、covered 3036→**3140**、unknown 472→**368**、
+>   gaps 33→**32**；实例级 unknown 3692→**2860** B。golden 每文件 +20 key×8 racer；
+>   证据 `build/recon/round673/`。
+
 > **Round672 合并计数（s1-gap672）：全 layout fields 572、covered 3036、unknown 472、gaps 33**（Racer 433 fields / covered 2328 / unknown 444 / gaps 26；其它 layout 不变）。
 
 > **Round 672 更新（2026-12-25）**：Racer 最大 gap **0x774..0x7F8（132 B）**闭合为 12 个

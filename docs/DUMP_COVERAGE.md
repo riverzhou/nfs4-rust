@@ -1,5 +1,14 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round673 合并计数（s1-gap673）：全 layout fields 592、covered 3140、unknown 368、gaps 32**（Racer 453 fields / covered 2432 / unknown 340 / gaps 25；其它 layout 不变）。
+
+> **Round 673（2026-12-25）**：把 Racer 最大剩余 gap **0x23C..0x2A4（104 B）** 静态闭合为
+> 20 个 `inferred` 字段（20 fields / 104 B）：lap_times[1..7]（0x23C..0x258，承接既有
+> lap_times@0x238 的 8 项圈时数组）、加速计时起点 tick 0x258、4 个速度阈值计时
+> 0x25C..0x268、4 个距离阈值计时 0x26C..0x278、每圈速度记录 f32[8] 0x27C..0x29C、
+> 其最大值 0x29C、行程累计 0x2A0。证据：sub_52B100/sub_52B360/sub_52B400/sub_52B7C0
+> + sub_546F20/sub_547600；40/40 racer 读值。详见文末 Round673 小节。
+
 > **Round672 合并计数（s1-gap672）：全 layout fields 572、covered 3036、unknown 472、gaps 33**（Racer 433 fields / covered 2328 / unknown 444 / gaps 26；其它 layout 不变）。
 
 > **Round 672（2026-12-25）**：把 Racer 最大剩余 gap **0x774..0x7F8（132 B）**静态闭合为
@@ -2901,3 +2910,79 @@ inputlive2）×8 racer=40 与两份 numbers-only golden 的逐字段 bitwise 值
   8 个测试文件的累计计数改为 433/2328/444/26 与 572/3036/472/33、round671 的
   `0x774..0x7F8` 从 `assertIn` 改 `assertNotIn`。quant
   `build/recon/round672/s1_gap672_quant.json`；证据 `s1_gap672_evidence.json`。
+
+## Round673：Racer lap/acceleration record 0x23C..0x2A4（20 字段 / 104 B）
+
+全部 `inferred`。读 5 个 full dump（pairfinal/gstatecheck/gstatecheck2/inputlive/
+inputlive2）×8 racer=40 与两份 numbers-only golden 的逐字段 bitwise 值；反编译语料
+`re/decompiled/all/*.c`、全 exe 反汇编 `build/recon/round655_nfs4.disasm.txt`；
+脚本/证据在 `build/recon/round673/`。
+
+### 证据链
+
+- **lap_times[0..7] = 0x238..0x258**（已命名 entry0=lap_times@0x238；本轮新增 entry1..7）：
+  `sub_52B400:18,20,97` 以 `lap_index (racer+0x22C) < 8` 为界写
+  `*(u32*)(racer+0x238+4*lap_index) = dword_853B5C - *(racer+0x230)`；`sub_52B7C0:30-48`
+  按 `dword_7C4CEC` 圈数遍历同一数组。0x258 是紧接其后的起点 tick，故数组恰为 8×u32。
+- **加速计时 0x258..0x278（9×u32）**：`sub_52B360:4-13` 复位
+  `result[150]=dword_853B5C` 并清 151..158 与 168（0x25C..0x278、0x2A0）；`sub_52B100:19`
+  在 `|local_velocity_forward(0x43C)| < flt_59F058 (0.5f)` 时把 `dword_853B5C` 写回 +0x258
+  (`:44-47`)。
+  - 4 个速度阈值计时：`:21-28` 分别比较 +0x43C 的 float 位型是否 ≥ `0x41D651EC`
+    (26.7900009f)、`0x41DDE76D` (27.7380009f)、`0x42328F5C` (44.6399994f)、
+    `0x4231851F` (44.3800011f)，为 0 时写 `dword_853B5C - *(racer+0x258)`。
+  - 距离累计 0x2A0：`:31-32` / disasm `0x52B23F..0x52B256` 调
+    `sub_546F20(1, racer+0x434, 0.03125f, tmp)`（`push 0x3d000000` 缩放三个局部速度 float），
+    再 `sub_547600(tmp)=sqrt(x²+y²+z²)` 后加到 `*(float*)(racer+0x2A0)`。
+  - 4 个距离阈值计时：`:29-42` 分别在 0x2A0 ≥ 402.29999f (`0x43C92666`)、400.0f
+    (`0x43C80000`)、1609.3f (`0x44C9299A`)、1000.0f (`0x447A0000`) 时写
+    `dword_853B5C - *(racer+0x258)`。
+- **每圈速度记录 0x27C..0x29C 与最大值 0x29C**：`sub_52B400:18,24-25,64-70` 在
+  `lap_index<8` 时把 `local_velocity_forward(0x43C)` 与 slot 比较（AI flags&8 时先按
+  grid_slot 的 `handling_spec+0x180` 目标值 clamp），取较大值写回；`:74-87` 再把最大值
+  写 0x29C。`sub_52B7C0:52-62` 收尾：对 lap_time 非零但 slot 为 0 的圈，用
+  `(dword_65A9D0*6.0*64.0)/lap_ticks`（pairfinal 读到 dbl_59F068=6.0、dbl_59F070=64.0）
+  填平均速度，并把 0x29C 置为所有 slot 的最大值。0x238..0x2A4 的 0x27C..0x29C 恰为 8 个 f32。
+- **观测**：pairfinal 0x27C[0] 与 0x29C 为 [.27606738, 5.7306185, 4.7774177,
+  4.955986, 5.484194, 4.162916, 4.391443, 3.64494]（racer1..7 恰等于同 dump 的
+  local_velocity_forward；racer0 不同）。0x258 racer0 在五份 dump 依次为
+  558/464/466/668/672（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2），
+  其余 35 个 racer 为 0；gstatecheck2 其余新槽全 0；40/40 racer 的 lap_times[1..7]、
+  速度与距离计时（0x25C..0x278）和 0x2A0 均 0。
+- **命名边界**：这些槽是游戏内以 tick 计时的 0-速/0-距 性能记录（数值阈值见上，不宣称
+  对应某个 mph/kmh 单位或某 UI 文案）；`trip_distance` 为按 1/32 系数积分的局部速度
+  路径长度（0x43C 同时是已命名 local_velocity_forward）。所有字段标 `inferred`。
+
+### 新字段
+
+| offset | type | name | confidence |
+|---:|---|---|---|
+| 0x23C..0x254 | u32×7 | `lap_times_1` .. `lap_times_7` | inferred |
+| 0x258 | u32 | `accel_timer_start_tick` | inferred |
+| 0x25C | u32 | `accel_time_speed_26_79_ticks` | inferred |
+| 0x260 | u32 | `accel_time_speed_27_74_ticks` | inferred |
+| 0x264 | u32 | `accel_time_speed_44_64_ticks` | inferred |
+| 0x268 | u32 | `accel_time_speed_44_38_ticks` | inferred |
+| 0x26C | u32 | `accel_time_distance_402_3_ticks` | inferred |
+| 0x270 | u32 | `accel_time_distance_400_ticks` | inferred |
+| 0x274 | u32 | `accel_time_distance_1609_3_ticks` | inferred |
+| 0x278 | u32 | `accel_time_distance_1000_ticks` | inferred |
+| 0x27C | f32x4 | `lap_speed_record_0_3` | inferred |
+| 0x28C | f32x4 | `lap_speed_record_4_7` | inferred |
+| 0x29C | f32 | `best_lap_speed_record` | inferred |
+| 0x2A0 | f32 | `trip_distance` | inferred |
+
+### 计数与 golden
+
+- Racer fields 433→**453**，covered 2328→**2432**/2772（87.73%），unknown 444→**340**，
+  gaps 26→**25**（0x23C..0x2A4 消失；剩余最大 gap 0x67C..0x6B0 52 B）。
+- 全 layout fields 572→**592**、covered 3036→**3140**、unknown 472→**368**、
+  gaps 33→**32**；实例级 unknown 3692→**2860** B（8×340+12+8×8+8×8）。
+- 两份 golden 各 8 racer ×20 新键（真实 dump 值；0x258 racer0 五份 dump 为
+  558/464/466/668/672；pairfinal 的 8 个 lap-speed 记录见上），逐字段 bitwise 对齐
+  pairfinal/gstatecheck2；F32x4 是本轮唯一新用到的既有 type，未改 Rust enum。
+- 回归 `tools/memory_recon/test_racer_round673_fields.py`（3 tests），并把 round664..672
+  9 个旧测试文件的累计计数改为 453/2432/340/25 与 592/3140/368/32；round664/665 的
+  `gaps[16..18]` 索引改为 15..17；round672 的 0x23C..0x2A4 从 `assertIn` 改
+  `assertNotIn`、max gap 104→52。quant `build/recon/round673/s1_gap673_quant.json`；
+  证据 `s1_gap673_evidence.json`。

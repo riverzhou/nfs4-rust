@@ -1861,6 +1861,146 @@ layouts:
         confidence: verified
         evidence: "base of the u32 per-lap tick array: sub_52B400 writes *(v + 4*[v+556] + 568) = dword_853B5C - *(v+560); entry 0 = 0 at the grid"
 
+      - name: lap_times_1
+        offset: 0x23c
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "second u32 slot of the per-lap tick array based at 0x238: sub_52B400:18,20,97 is gated on lap_index (racer+0x22C) < 8 and writes *(u32*)(racer+0x238+4*lap_index) = dword_853B5C - *(racer+0x230); sub_52B7C0:30-35,40-48 walks dword_7C4CEC laps. 0x258 is the next field. 40/40 racers zero."
+
+      - name: lap_times_2
+        offset: 0x240
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "third u32 slot of the 8-entry per-lap tick array: sub_52B400:18,97 writes *(u32*)(racer+0x238+4*lap_index) for lap_index<8; entry index 2 is 0x240. sub_52B7C0:30-48 iterates the dword_7C4CEC laps. 40/40 zero."
+
+      - name: lap_times_3
+        offset: 0x244
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "fourth u32 slot of the 8-entry per-lap tick array: sub_52B400:18,97 writes *(u32*)(racer+0x238+4*lap_index) for lap_index<8; entry index 3 is 0x244. sub_52B7C0:30-48 iterates the dword_7C4CEC laps. 40/40 zero."
+
+      - name: lap_times_4
+        offset: 0x248
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "fifth u32 slot of the 8-entry per-lap tick array: sub_52B400:18,97 writes *(u32*)(racer+0x238+4*lap_index) for lap_index<8; entry index 4 is 0x248. sub_52B7C0:30-48 iterates the dword_7C4CEC laps. 40/40 zero."
+
+      - name: lap_times_5
+        offset: 0x24c
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sixth u32 slot of the 8-entry per-lap tick array: sub_52B400:18,97 writes *(u32*)(racer+0x238+4*lap_index) for lap_index<8; entry index 5 is 0x24C. sub_52B7C0:30-48 iterates the dword_7C4CEC laps. 40/40 zero."
+
+      - name: lap_times_6
+        offset: 0x250
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "seventh u32 slot of the 8-entry per-lap tick array: sub_52B400:18,97 writes *(u32*)(racer+0x238+4*lap_index) for lap_index<8; entry index 6 is 0x250. sub_52B7C0:30-48 iterates the dword_7C4CEC laps. 40/40 zero."
+
+      - name: lap_times_7
+        offset: 0x254
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "eighth and last u32 slot of the per-lap tick array: sub_52B400:18,97 writes *(u32*)(racer+0x238+4*lap_index) for lap_index<8; entry index 7 is 0x254, ending the array at 0x258. sub_52B7C0:30-48 iterates the dword_7C4CEC laps. 40/40 zero."
+
+      - name: accel_timer_start_tick
+        offset: 0x258
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "acceleration-run start tick: sub_52B360:4-13 resets result[150]=dword_853B5C and zeroes 151..158 and 168 (0x25C..0x278 and 0x2A0); sub_52B100:19,44-47 stores dword_853B5C here whenever |local_velocity_forward (0x43C)| < flt_59F058 (0.5f). The four speed and four distance timers at 0x25C..0x278 then store dword_853B5C - this value (sub_52B100:21-42). Called from sub_502370. 40/40 racers: racer0 = 558 (pairfinal) / 464 (gstatecheck) / 466 (gstatecheck2) / 668 (inputlive) / 672 (inputlive2); other 35 zero."
+
+      - name: accel_time_speed_26_79_ticks
+        offset: 0x25c
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "elapsed ticks from accel_timer_start_tick (0x258) until local forward speed (float at 0x43C) first reaches 26.7900009f: sub_52B100:21-22 tests that the signed int bits at +0x43C >= 0x41D651EC and this word == 0, then writes dword_853B5C - *(u32*)(racer+0x258). sub_52B100:19 gates the whole block on fabs(speed) >= 0.5f. 40/40 zero (threshold not reached)."
+
+      - name: accel_time_speed_27_74_ticks
+        offset: 0x260
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "elapsed ticks from 0x258 until local forward speed reaches 27.7380009f: sub_52B100:23-24 tests signed int bits at +0x43C >= 0x41DDE76D and this word == 0, then writes dword_853B5C - *(u32*)(racer+0x258). 40/40 zero."
+
+      - name: accel_time_speed_44_64_ticks
+        offset: 0x264
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "elapsed ticks from 0x258 until local forward speed reaches 44.6399994f: sub_52B100:25-26 tests signed int bits at +0x43C >= 0x42328F5C and this word == 0, then writes dword_853B5C - *(u32*)(racer+0x258). 40/40 zero."
+
+      - name: accel_time_speed_44_38_ticks
+        offset: 0x268
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "elapsed ticks from 0x258 until local forward speed reaches 44.3800011f: sub_52B100:27-28 tests signed int bits at +0x43C >= 0x4231851F and this word == 0, then writes dword_853B5C - *(u32*)(racer+0x258). 40/40 zero."
+
+      - name: accel_time_distance_402_3_ticks
+        offset: 0x26c
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "elapsed ticks from 0x258 until the integrated distance at 0x2A0 reaches 402.3: sub_52B100:29-34 sets v2=402.29999f and, when *(float*)(racer+0x2A0) >= v2 and this word == 0, writes dword_853B5C - *(u32*)(racer+0x258). 0x2A0 is accumulated in :31-32. 40/40 zero."
+
+      - name: accel_time_distance_400_ticks
+        offset: 0x270
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "elapsed ticks from 0x258 until the integrated distance at 0x2A0 reaches 400.0f: sub_52B100:30,35-36 sets v3=400.0 and, when *(float*)(racer+0x2A0) >= v3 and this word == 0, writes dword_853B5C - *(u32*)(racer+0x258). 40/40 zero."
+
+      - name: accel_time_distance_1609_3_ticks
+        offset: 0x274
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "elapsed ticks from 0x258 until the integrated distance at 0x2A0 reaches 1609.3f: sub_52B100:37,39-40 sets v2=1609.3 and writes dword_853B5C - *(u32*)(racer+0x258) when 0x2A0 >= 1609.3 and this word == 0. 40/40 zero."
+
+      - name: accel_time_distance_1000_ticks
+        offset: 0x278
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "elapsed ticks from 0x258 until the integrated distance at 0x2A0 reaches 1000.0f: sub_52B100:38,41-42 sets v3=1000.0 and writes dword_853B5C - *(u32*)(racer+0x258) when 0x2A0 >= v3 and this word == 0. 40/40 zero."
+
+      - name: lap_speed_record_0_3
+        offset: 0x27c
+        type: f32x4
+        phase: race
+        confidence: inferred
+        evidence: "first half of the f32[8] per-lap speed record at 0x27C (lap_index<8 bound at sub_52B400:18, indexed at :20,24-25,64-70). sub_52B400 keeps the maximum of local_velocity_forward (0x43C) over the lap; for flags&8 AI it clamps the stored value by a per-grid-slot target from handling_spec+0x180 (:30-66). sub_52B7C0:52-62 finalizes zero slots with a nonzero lap time as (dword_65A9D0*6.0*64.0)/lap_ticks (dbl_59F068=6.0, dbl_59F070=64.0 read from pairfinal); 0x29C is the max over slots. 40/40 racers: pairfinal racer0=.27606738, racer1=5.7306185..; gstatecheck2 all zero."
+
+      - name: lap_speed_record_4_7
+        offset: 0x28c
+        type: f32x4
+        phase: race
+        confidence: inferred
+        evidence: "second half of the same f32[8] per-lap speed record at 0x27C: sub_52B400:18 indexes it by lap_index<8 and :64-70 stores the per-lap forward-speed record; sub_52B7C0:54-62 fills zero slots from track length / lap ticks and takes the max. Covers 0x28C..0x29C. 40/40 zero in these slots (lap_index 0 in the snapshots)."
+
+      - name: best_lap_speed_record
+        offset: 0x29c
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "0x29C: maximum over the per-lap speed record array: sub_52B400:74-87 compares the updated slot with this f32 and stores it when larger; sub_52B7C0:53 initializes it from slot 0 and :61-62 takes the max over dword_7C4CEC slots after filling missing laps with average speeds. 40/40 racers: pairfinal equals lap slot 0 for all 8 (.276067,5.7306185,4.7774177,4.955986,5.484194,4.162916,4.391443,3.64494); gstatecheck2 all zero."
+
+      - name: trip_distance
+        offset: 0x2a0
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "distance accumulator: sub_52B100:31-32 / disasm 0x52B23F..0x52B256 calls sub_546F20(1, racer+0x434, 0.03125f, tmp) to scale the three local velocity floats, sub_547600(tmp)=sqrt(x^2+y^2+z^2), then adds it to *(float*)(racer+0x2A0); :33-42 compares 0x2A0 against the 402.3/400/1609.3/1000 distance marks and sub_52B360:13 clears it. 40/40 zero."
+
       - name: player_index
         offset: 0x1EC
         type: i32

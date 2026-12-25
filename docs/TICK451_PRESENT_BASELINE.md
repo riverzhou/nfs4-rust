@@ -1,3 +1,5 @@
+> **⛔ 历史文档（2026-12-26）**：本页是 R719/R720 的旧 present (B) 基准（第一人称 tick451）。用户 2026-12-26 指定新的**唯一金标准**为 R725 双帧（tick451 倒计时 + tick640 发车后 2s，第三人称，60fps）→ 见 [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。本页保留作历史证据；不得作为验收口径。
+
 # tick451 present (B) canonical-overlay 基准（Round 721，R696–R720 修复链后；最终 R719/R720 基准）
 
 **定位（先读）**：本页记录的是 **present (B)**——`truedefault tick451 4K engine 截图` 对

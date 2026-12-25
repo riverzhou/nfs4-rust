@@ -5,6 +5,12 @@
 > 不要新写键盘导航/状态反馈替代脚本（`auto_race_v2.py` 已删除，2026-12-25 用户明确要求）。
 > 采集流程里必须用这个脚本自动进比赛，不要让用户手动进。
 
+> **🏆 最高准则（用户 2026-12-26）：tick451 / tick640 金标准双帧** —
+> 唯一验收基准 = `build/recon/round725/r725_tick451_4k.png`（倒计时 tick451）与
+> `build/recon/round725/r725_tick640_4k.png`（发车后 2s），同 run 的 state/overlay/grid/硬判据见
+> [docs/GOLD_STANDARD_TICK451_TICK640.md](docs/GOLD_STANDARD_TICK451_TICK640.md)。
+> 所有渲染/像素对齐一律以这两套为准；旧的抓内存/vulkan 数据已作废（只作参考，将删）。
+
 本文件是仓库的“硬约束 + 工作流 + 当前交接”。**开始任何工作前先读本文件、README 与
 `docs/ASSET_FORMATS_STATUS.md`**；涉及图形先读 `docs/THRASH_API.md`。
 

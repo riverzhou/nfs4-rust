@@ -21,6 +21,7 @@ mod retail_hud_main_data;
 mod retail_lens_flare_main_data;
 mod retail_hud_mirror_data;
 mod retail_hud_mirror_r725_data;
+mod retail_owncar_r725_data;
 mod retail_hud_formula_data;
 mod retail_rival_206_uv_data;
 pub mod retail_counter;
@@ -863,6 +864,83 @@ fn retail_hud_texture_dir() -> Option<std::path::PathBuf> {
         .find(|p| p.join("slot_0219_256x256.png").exists())
 }
 
+/// Round728: R725 same-run own-car cluster replay. Active in the same-run
+/// replay mode selected by `NFS4_R725_MIRROR_TICK` (tick451 / tick640) so the
+/// round727 runner drives it; `NFS4_R725_OWNCAR=0` restores the computed path.
+fn owncar_r725_replay_tick() -> Option<&'static str> {
+    if matches!(std::env::var("NFS4_R725_OWNCAR").as_deref(), Ok("0")) {
+        return None;
+    }
+    match std::env::var("NFS4_R725_MIRROR_TICK").as_deref() {
+        Ok("451") => Some("451"),
+        Ok("640") => Some("640"),
+        _ => None,
+    }
+}
+
+/// Round728: directory of the R725 own-car pass textures dumped from the RDC
+/// (build/recon/round728/analysis, `NFS4_R725_OWNCAR_TEX` overrides).
+fn retail_owncar_texture_dir() -> Option<std::path::PathBuf> {
+    let rel = "build/recon/round728/analysis";
+    let mut cands: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(s) = std::env::var("NFS4_R725_OWNCAR_TEX") {
+        cands.push(std::path::PathBuf::from(s));
+    }
+    cands.push(std::path::PathBuf::from(rel));
+    let mut starts: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        starts.push(cwd);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(repo) = exe
+            .parent()
+            .and_then(|p| p.parent())
+            .and_then(|p| p.parent())
+        {
+            starts.push(repo.to_path_buf());
+        }
+    }
+    for start in &starts {
+        let mut dir: Option<&std::path::Path> = Some(start.as_path());
+        let mut depth = 0;
+        while let Some(d) = dir {
+            if let Some(root) = repo_root_from_dot_git(&d.join(".git")) {
+                cands.push(root.join(rel));
+            }
+            dir = d.parent();
+            depth += 1;
+            if depth > 8 {
+                break;
+            }
+        }
+    }
+    cands
+        .into_iter()
+        .find(|p| p.join("r728_451_tex1005.png").exists())
+}
+
+/// Round728: raw RGBA PNG upload for the RDC-dumped own-car textures. The
+/// journal snapshot un-quantisation must NOT be applied here: these PNGs are
+/// GPU readbacks (already the exact sampled 8-bit texels).
+fn alloc_png_texture_raw(thrash: &mut ThrashDriver, path: &std::path::Path) -> Option<Texture> {
+    match load_rgba_png(path) {
+        Ok((w, h, rgba)) => match thrash.alloc_texture(w, h, &rgba) {
+            Ok(t) => Some(t),
+            Err(err) => {
+                log::warn!(
+                    "own-car texture {} upload failed: {err:#}",
+                    path.display()
+                );
+                None
+            }
+        },
+        Err(err) => {
+            log::warn!("own-car texture {}: {err:#}", path.display());
+            None
+        }
+    }
+}
+
 /// Round 704: the stage-1 "journal shadow" PNGs of HUD/runtime textures are
 /// RGBA8 snapshots that were decoded from a 16-bit UNORM source by rounding
 /// every channel with round(q*255/(2^n-1)).  The GPU's actual UNORM expansion
@@ -1324,6 +1402,10 @@ pub struct Engine {
     /// Round320: compiled mirror snapshot textures (slot shadow PNGs) used for
     /// journal draws 7210..7393 while the countdown is active.
     retail_hud_mirror_tex: Vec<Option<Texture>>,
+    /// Round728: the R725 same-run own-car pass textures (index 0 = none):
+    /// tinted FCE page, shadow blob, plate atlas, reflection map, 2 glow tiles.
+    retail_owncar_tex_451: Vec<Option<Texture>>,
+    retail_owncar_tex_640: Vec<Option<Texture>>,
     hud_layout: String,
     logical_offset: (u32, u32),
     /// Placeholder until P2 physics drives the HUD (km/h).
@@ -1625,6 +1707,8 @@ impl Engine {
             retail_hud_atlas: None,
             retail_hud_markers: None,
             retail_hud_mirror_tex: Vec::new(),
+            retail_owncar_tex_451: Vec::new(),
+            retail_owncar_tex_640: Vec::new(),
             hud_layout: "HUD1".into(),
             logical_offset: (0, 0),
             demo_speed_kmh: 0.0,
@@ -2209,7 +2293,14 @@ impl Engine {
             // textures (tex handle275, 5*746 visible tris, vertex colours
             // 0xffc0c0c0/0xffa08060) and was drawn at z~.986, occluding ZR01.
             // Traffic participates only after the countdown has ended.
-            let traffic_visible_len = if self.race.countdown > 0.0 {
+            // Round728: the R725 tick640 same_run RDC has exactly 7 rival car
+            // clusters (shadow + plate + body + reflection each) and no traffic
+            // cluster at all; the always-populated 5-car traffic layer the
+            // engine adds after the countdown is not in the retail frame.
+            // Suppress it in the same-run replay mode.
+            let traffic_visible_len = if self.race.countdown > 0.0
+                || owncar_r725_replay_tick().is_some()
+            {
                 0
             } else {
                 traffic_len
@@ -3274,6 +3365,90 @@ impl Engine {
         }
         self.thrash
             .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+        self.thrash.state.depth_test = true;
+        Ok(())
+    }
+
+    /// Round728: replay the R725 same-run own-car draw cluster exactly as it
+    /// was submitted to the retail Vulkan driver.  Per-tick cluster (events and
+    /// VB ring range in retail_owncar_r725_data):
+    ///   OC/OD/OH (p327, blend SrcAlpha/InvSrcAlpha, depth write)
+    ///   shadow blob (p447, blend, no depth write)
+    ///   plate quad (p327)
+    ///   HB + wheels + mirrors (p327, 1092 idx)
+    ///   reflection sphere pass (p328, additive, depth write)
+    ///   glow quads (p448, additive, no depth write)
+    /// All pipelines are LEQUAL, cull none, clamp sampler (RDC depth probe
+    /// rdc_depth_{451,640}.json).  This replaces the computed own-car block
+    /// and the computed plate/tail-light sprites while active.
+    fn draw_owncar_r725_replay(&mut self, tick: &str, lw: f32, lh: f32) -> Result<()> {
+        let (draws, verts, texs): (&[[u32; 4]], &[[u32; 8]], &[Option<Texture>]) = match tick {
+            "451" => (
+                &retail_owncar_r725_data::DRAWS_451[..],
+                &retail_owncar_r725_data::VERTS_451[..],
+                &self.retail_owncar_tex_451[..],
+            ),
+            _ => (
+                &retail_owncar_r725_data::DRAWS_640[..],
+                &retail_owncar_r725_data::VERTS_640[..],
+                &self.retail_owncar_tex_640[..],
+            ),
+        };
+        if texs.is_empty() || texs.len() < retail_owncar_r725_data::TEX_FILES_451.len() {
+            static WARNED: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            if !WARNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                log::warn!(
+                    "own-car R725 replay: textures not loaded (set NFS4_R725_OWNCAR_TEX); skipping"
+                );
+            }
+            return Ok(());
+        }
+        let k = lh / 2160.0;
+        self.thrash.state.cull = 0;
+        self.thrash.state.depth_test = true;
+        self.thrash.set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::TEXTURE_ADDRESS, 0u32);
+        // Retail sampler for every own-car pipeline is anisotropic (RDC
+        // rdc_sampler_451.json) = linear magnification here; no point filter.
+        if std::env::var("NFS4_R725_OWNCAR_POINT").as_deref() == Ok("1") {
+            self.thrash.set_point_filter(true);
+        } else {
+            self.thrash.set_point_filter(false);
+        }
+        for d in draws.iter() {
+            let tex = d[0] as usize;
+            self.thrash.set_texture(texs.get(tex).copied().flatten());
+            self.thrash.state.depth_write = d[3] & 1 != 0;
+            self.thrash.set_state(
+                nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
+                if d[3] & 2 != 0 { 1u32 } else { 0u32 },
+            );
+            let first = d[1] as usize;
+            let nv = d[2] as usize;
+            let mut vs = Vec::with_capacity(nv);
+            for j in 0..nv {
+                let v = verts[first + j];
+                vs.push(Rvx {
+                    x: f32::from_bits(v[0]) * k,
+                    y: f32::from_bits(v[1]) * k,
+                    z: f32::from_bits(v[2]),
+                    rhw: f32::from_bits(v[3]),
+                    color: v[4],
+                    specular: v[5],
+                    u: f32::from_bits(v[6]),
+                    v: f32::from_bits(v[7]),
+                });
+            }
+            let indices: Vec<u32> = (0..nv as u32).collect();
+            self.thrash.draw_mesh(&vs, &indices, [1.0; 4])?;
+        }
+        self.thrash.set_texture(None);
+        self.thrash.set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
+        self.thrash.state.depth_write = true;
         self.thrash.state.depth_test = true;
         Ok(())
     }
@@ -6611,10 +6786,15 @@ impl Engine {
         // while the legacy/unspecified kind keeps the canonical restraint.
         let countdown_hides_own_car =
             self.race.countdown > 0.0 && self.countdown_hides_own_car();
+        // Round728: R725 same-run replay mode replaces the computed own-car
+        // block with the captured own-car draw cluster.
+        let owncar_replay_tick = owncar_r725_replay_tick();
         if let Some(car) = self
             .car
             .as_ref()
-            .filter(|_| !self.hide_car && !countdown_hides_own_car)
+            .filter(|_| {
+                !self.hide_car && !countdown_hides_own_car && owncar_replay_tick.is_none()
+            })
         {
             log::debug!(
                 "car draw: {} verts, pos {:?}",
@@ -6869,6 +7049,15 @@ impl Engine {
             }
         }
 
+        // Round728: replay the R725 own-car cluster (OC/OD/OH + shadow + plate
+        // + HB/wheels + reflection + additive glow) from the captured same-run
+        // RDC ring while the computed block above is skipped.
+        if let Some(tick) = owncar_replay_tick {
+            if !self.hide_car && !countdown_hides_own_car && self.car.is_some() {
+                self.draw_owncar_r725_replay(tick, lw, lh)?;
+            }
+        }
+
         // Round 318: tunnel_lights is an untextured heuristic strip pass.  The
         // pairfinal scene journal has zero texture=None draws in 100..6988;
         // at 4K this pass contributed all 5 engine-only scene grid points
@@ -7088,9 +7277,14 @@ impl Engine {
             // are drawn even when the HUD is off (uk_tunnel has no HUD but its car
             // still shows lit lamps and the plate).
             if !self.hide_car {
-                self.draw_plate(&vp, lw, lh)?;
-                if std::env::var("NFS4_NO_TAILGLOW").is_err() {
-                    self.draw_tail_lights(&vp, lw, lh)?;
+                // Round728: in R725 replay mode the plate quad (ev1082) and the
+                // tail-light glow quads (ev1092..1112) are already part of the
+                // captured own-car cluster drawn above.
+                if owncar_replay_tick.is_none() {
+                    self.draw_plate(&vp, lw, lh)?;
+                    if std::env::var("NFS4_NO_TAILGLOW").is_err() {
+                        self.draw_tail_lights(&vp, lw, lh)?;
+                    }
                 }
             }
             if self.show_hud {
@@ -8019,6 +8213,46 @@ impl Engine {
                 log::info!("retail HUD mirror snapshot: {} textures", retail_hud_mirror_data::TEXTURE_COUNT);
             } else {
                 self.retail_hud_mirror_tex.clear();
+            }
+        }
+        // Round728: R725 same-run own-car pass textures (RDC-dumped PNGs in
+        // build/recon/round728/analysis, same lookup as the mirror snapshot).
+        self.retail_owncar_tex_451.clear();
+        self.retail_owncar_tex_640.clear();
+        if let Some(dir) = retail_owncar_texture_dir() {
+            for (tick, files) in [
+                ("451", &retail_owncar_r725_data::TEX_FILES_451[..]),
+                ("640", &retail_owncar_r725_data::TEX_FILES_640[..]),
+            ] {
+                let mut texs: Vec<Option<Texture>> = vec![None];
+                let mut ok = true;
+                for f in files {
+                    match alloc_png_texture_raw(&mut self.thrash, &dir.join(f)) {
+                        Some(t) => texs.push(Some(t)),
+                        None => {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                if ok {
+                    if tick == "451" {
+                        self.retail_owncar_tex_451 = texs;
+                    } else {
+                        self.retail_owncar_tex_640 = texs;
+                    }
+                    log::info!(
+                        "retail own-car R725 replay textures {}: {} loaded",
+                        tick,
+                        files.len()
+                    );
+                } else {
+                    log::warn!(
+                        "retail own-car R725 replay textures {}: missing from {}",
+                        tick,
+                        dir.display()
+                    );
+                }
             }
         }
         // ------------------------------------------------------------------

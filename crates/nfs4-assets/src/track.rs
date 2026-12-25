@@ -505,6 +505,24 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         .iter()
         .map(|i| i.as_ref().map(|im| im.name.clone()).unwrap_or_default())
         .collect();
+    // Round 702: retail's per-texture classification for the alpha-cutout
+    // ("props") phase is NOT the texture name.  `sub_532920` sets the
+    // material flags byte (`unk_64F9D0 + 12*i + 8`) bit 4 when the decoded
+    // texture has at least one transparent texel; `sub_523520` then puts
+    // exactly those records into the sub_523520 depth buckets.  The pairfinal
+    // dump's material table agrees with this predicate for 148/152 HILLS
+    // textures (the four 1x1 HZ lane swatches are the only mismatch and the
+    // engine never renders lane polygons).  Compute the same predicate from
+    // the decoded RGBA (alpha==0 palette entries).
+    let texture_cutout: Vec<bool> = fsh
+        .images
+        .iter()
+        .map(|i| {
+            i.as_ref()
+                .map(|im| im.rgba.chunks_exact(4).any(|p| p[3] == 0))
+                .unwrap_or(false)
+        })
+        .collect();
     let mut arc = Vec::with_capacity(track.vroad.len());
     let mut total = 0.0f32;
     for (i, v) in track.vroad.iter().enumerate() {
@@ -723,8 +741,8 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             let n = block.vertices.len() as f32;
             center = [center[0] / n, center[1] / n, center[2] / n];
         }
-        flush_batches(&mut batches, obj_buckets, &texture_names, center, None);
-        flush_batches(&mut batches, buckets, &texture_names, center, Some(block_idx as u16));
+        flush_batches(&mut batches, obj_buckets, &texture_names, &texture_cutout, center, None);
+        flush_batches(&mut batches, buckets, &texture_names, &texture_cutout, center, Some(block_idx as u16));
     }
     {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
@@ -879,7 +897,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         }
                     }
                 }
-                flush_batches(&mut batches, obj_buckets, &texture_names, obj.position, None);
+                flush_batches(&mut batches, obj_buckets, &texture_names, &texture_cutout, obj.position, None);
             }
         }
         let _ = &mut buckets;
@@ -1452,6 +1470,7 @@ fn flush_batches(
     out: &mut Vec<TrackBatch>,
     buckets: BTreeMap<u32, Vec<u32>>,
     texture_names: &[String],
+    texture_cutout: &[bool],
     center: [f32; 3],
     block: Option<u16>,
 ) {
@@ -1465,16 +1484,13 @@ fn flush_batches(
             .unwrap_or("");
         let decal = (name.starts_with("ZR") && !name.eq_ignore_ascii_case("ZR01"))
             || name.starts_with("HZ");
-        // Cut-out props (lamp posts, fences, signs, flags) carry a binary alpha
-        // channel; without the test they render as opaque black slabs.
-        // Round 330: IGAT is a binary-alpha (0/255) cutout sign sheet like
-        // FNC1/str boards; without alpha-test its 50.5% alpha=0 texels are
-        // drawn opaque-black, making the IGAT pixels darker (journal top
-        // draws 1642/1645, signed -7.78/-7.00/-10.54, MAE 11.1).
-        let alpha_test = is_foliage(name)
-            || ["STR", "LMP", "FNC", "SGN", "FLG", "PLT", "BAN", "IGAT"]
-                .iter()
-                .any(|p| name.starts_with(p));
+        // Round 702: retail's props criterion is the material flags byte bit
+        // 4 set by sub_532920 when the decoded texture has a transparent
+        // (alpha==0) texel -- see `texture_cutout` above.  The old name
+        // heuristic misclassified STRF as alpha (42 tris, retail static) and
+        // missed the cutout entries SSMX/SSBK/SNGP and INF2.  This flag also
+        // drives the scene_order props phase in the engine.
+        let alpha_test = texture_cutout.get(texture as usize).copied().unwrap_or(false);
         if indices.is_empty() {
             continue;
         }

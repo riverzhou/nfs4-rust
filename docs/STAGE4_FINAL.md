@@ -1,6 +1,6 @@
-# 阶段 4 最终汇总报告（Round 694 刷新 committed gate 工件；数字同步到 Round 688）：v4 tick451 内存数值 gate + present
+# 阶段 4 最终汇总报告（Round 694 刷新 committed gate 工件；gate 数字同步到 Round 688；present (B) 同步到 Round 703）：v4 tick451 内存数值 gate + present
 
-日期：2026-12-25（Round 673 撰写；Round 674–679 文档审计更新；Round 686–694 同步）。基线：`9bac83ac`（Round 688 合并后；Round 689 文档同步）；Round 691 工件刷新 base `76bea1e4`（已历史）；Round 694 工件刷新 base `e8b3b166`（无 cargo、无重跑 gate）。
+日期：2026-12-25（Round 673 撰写；Round 674–679 文档审计更新；Round 686–694 同步）。基线：`9bac83ac`（Round 688 合并后；Round 689 文档同步）；Round 691 工件刷新 base `76bea1e4`（已历史）；Round 694 工件刷新 base `e8b3b166`（无 cargo、无重跑 gate）；Round 702/703 把 present (B) 基准更新到 R703（`d51a66e9`；R702 props 相位 `f8dd5a82`→`7c7521dd`，base `8ee34ebf`；R703 FLG 动画帧 `50013486`→`d51a66e9`，base `7c7521dd`；R704 文档同步只改文档、无 cargo）。
 初稿基于 `2bd16c1a`）。状态：**汇总报告（不是验收通过公告）；阶段 4 内部 gate 仍 `ready=false`（唯一 pending P208）；阶段 5 已执行（report-only，见 [STAGE5_FINAL.md](STAGE5_FINAL.md)，参考图观感未达门槛）。**
 
 相关文档：[STAGE4_STATUS.md](STAGE4_STATUS.md)、[Round 671 交接](HANDOFF_2026-12-21_ROUND671.md)、
@@ -24,6 +24,8 @@
 > **Round 694 gate 工件刷新（s4-gateart，base `e8b3b166`，无 cargo/无重跑）**：committed `docs/data/round678_canonical_gate_result.json` 已从 R691–R693 的 R689 verify gate（sha256 `5702abb2…`，72,617 B）换成 **Round 693 gatespec693 canonical default gate**（sha256 `0f745396…` = `build/recon/round693/s4_gatespec693_canon_gate.json`，75,594 B；LF blob `8d6db8dc…`）；trace = R692 canonical default trace `build/recon/round692/s4_gammadef692_canon_actual.bin`（sha256 `077a1dac…`，1,041,600 B）；env = `build/recon/round692/s4_gammadef692_canon_env.json`（sha256 `1f23df5e…`）。与旧 committed gate 的现有 numeric/boolean/status leaf 0 diff；差异仅 `/inputs/trace` + 36 个 per-process pipeline hash + 10 个 `spec_semantics` 文案 + 20 个新 `v4_specular*` leaf（10 个 `v4_specular_enabled_vertices=0`、10 个 `v4_specular_enable_metadata_aligned=true`）。结果不变：canonical default numeric+raw PASS 7、pending `[P208]`、raw pending `[]`、`ready=false`。manifest 刷新为 Round 694（含 overlay sha `da1d1b05…` / LF blob `3e02b530…`）。报告 `build/recon/round694/s4_gateartifact694_REPORT.md`。
 
 > **Round 691 gate 工件刷新（历史：Round 691–693；s4-gateart，base `76bea1e4`，无 cargo/无重跑）**：committed `docs/data/round678_canonical_gate_result.json` 从 R686 gate（sha256 `295e627d…`）换成 **R689 post-merge verify canonical default gate**（sha256 `5702abb2…` = `build/recon/round689/s4_gateverify689_canon_gate.json`，72,617 B；LF blob `4ea9be1b…`）；trace `build/recon/round689/s4_gateverify689_canon_actual.bin`（sha256 `6f52b650…`，1,041,600 B）；env `build/recon/round689/s4_gateverify689_canon_env.json`（sha256 `af5b026e…`）。与旧 committed gate 的差异仅 3 个 inputs 路径（`/inputs/trace`、`/inputs/v4_vb`、`/inputs/v4_meta`）+ 36 个 per-process pipeline hash，所有数字/状态字段 0 diff；与 R688 gate `b37ebb47…` 数字逐项相同（只差 `/inputs/trace` + 36 个 hash；R689 trace 与其 masked-equal 640/640 records）。结果不变：canonical default numeric+raw PASS 7、pending `[P208]`、raw pending `[]`、`ready=false`。manifest 刷新为 Round 691（含 overlay sha `da1d1b05…` / LF blob `3e02b530…`）。报告 `build/recon/round691/s4_gateartifact691_REPORT.md`。
+
+> **Round 704 文档同步（present (B) → R703；base `d51a66e9`，只读复核，无 cargo）**：present 基准只改报告，不改 gate。**R702 props 相位**（fix `f8dd5a82`→`7c7521dd`，base `8ee34ebf`，2 files +144/−15）两条规则：① 排序 = **4000 档 view-z 深度桶**，record 平均 view-space z 入 `clamp(int((avg_z − a2 + 6.0) * 8.0), 0, 3999)`（`sub_523520`），a2 四条 chunk 链表 = **0/10/6/0**，`sub_523810(a1=1)` 从 bucket **3999→0（远→近）**、桶内追加序，两个全局 horizon 对象 append list2 末尾并 clamp 3999 → 最先画；② 分类 = **material flags bit4**（`mat[8]&4`）：解码纹理有 alpha==0 texel 时由 `sub_532920`/`sub_530430` 置位、`sub_5334F0` 写 `mat[8]|=4; mat[9]=0xFF`，不是名字启发式（pairfinal 42 项 = oracle props 名集合、不含 STRF；FSH 复算 148/152）；改 `track.rs`（`texture_cutout`→`alpha_test`）+ `lib.rs`（`retail_props_sorted`）；band y720–960 >16 **689→225**、>64 97→2、MAE 0.720658115→0.718199428。**R703 FLG 动画帧**（fix `50013486`→`d51a66e9`，base `7c7521dd`，5 files +155/−46）：`sub_434690` 在 `animflags!=0 && texflags&0x20==0` 时 `material = raw + (dword_853B5C/(animflags>>3)) % (animflags&7)`；HILLS 仅 2 个 animflags=43 的多边形（raw 59，texflags 0x8000）→ step 5/count 3，tick451 **`(451/5)%3=0 → content 59 = FLG1`**（不是硬编码 FLG3/61；RDC image 1036 与 FSH 59 1024/1024 texel 全等）；`TextureAnim{raw,step,count}` + `Batch.anim` + draw loop 用 `sim_clock.ticks()` 解析 `tr:{content_at(tick)}`；band >16 **225→0**、>64 2→0、MAE **0.717470060**、band mean **0.0112359**、diff **16,658**、max **6**；全帧 diff 772,723、max 30；全帧 >16 **115,460 全在天空带（云）**，**非云 >16=0、>8=0、>4=8**；**非云 diff 52,474**（**1→50,987**、2→923、3→303、4→253、5→3、6→5，max 6），**diff=1 的 50,987 px 待归因**（R704 s4-diff1）。gate **7/7 numeric+raw PASS 不变、pending [P208]**；tests 44+275。§0 的 gate 表与 §6 的 gate 未变；详见 §5 与 [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)。
 
 ## 0. 结论摘要
 
@@ -527,7 +529,49 @@ tick451 的 draw list）：
 
 ## 5. 画面级 present（report-only，不是阶段 4 验收）
 
-> **Round 700 更新 —— s4 draw-order fix 后 present (B) 基准（report-only，不是 PASS）**：
+> **Round 703 更新 —— R702 props 相位 + R703 FLG 动画帧后 present (B) 基准（report-only，不是 PASS）**：
+> HEAD `d51a66e9`（R703 fix `50013486`；base `7c7521dd`；R702 fix `f8dd5a82`→`7c7521dd`，base
+> `8ee34ebf`）。engine PNG `build/recon/round703/r703_anim_4k.png`（sha256 `30ac4e55…`）vs retail
+> `same_run_4k.png`（sha256 `5a48141e…`）：RGB MAE **0.717470060**、PSNR **38.539274 dB**、
+> max **30**、diff **772,723 px / 9.316201 %**；RGBA MAE 0.538102545、alpha-only diff 0；
+> MSE 9.10233872653035；全图绝对误差和 17,852,951。band/HUD：y240–480 **64.594 %**、
+> y480–720 **35.016 %**（云带，合计 99.610 %）、**y720–960 0.174 %**（mean **0.0112359**、
+> diff **16,658**、>8 0、**>16 0**、**>64 0**、max **6**）、**y960–1200 0.112 %**（mean
+> 0.007235605、diff 18,016、>16 0、>64 0、max 6）、y0–240 0.013 %、y1200–1440 0.075 %、
+> y1440–1680 0.005 %、y1680–1920 0.011 %、y1920–2160 0.000 %；HUD 框 MAE 0.001509 /
+> share 0.0058 %。
+> **R702 props 两条规则**：① 排序 = **4000 档 view-z 深度桶**：
+> `bucket = clamp(int((avg_z − a2 + 6.0) * 8.0), 0, 3999)`（`sub_523520`），a2 四条 chunk 链表 =
+> **0/10/6/0**；`sub_523810(a1=1)` 从 bucket 3999→0（远→近）、桶内追加序；horizon 两对象
+> append list2 末尾并 clamp 3999 → 最先画。② 分类 = **material flags bit4**（`mat[8]&4`）：
+> 解码纹理有 alpha==0 texel → `sub_532920`/`sub_530430` 置位、`sub_5334F0` 写
+> `mat[8]|=4; mat[9]=0xFF`，不是名字启发式（pairfinal 42 项 = oracle props 名集合、不含 STRF；
+> FSH 复算 148/152）。改 `track.rs`（`texture_cutout`→`alpha_test`）+ `lib.rs`
+> （`retail_props_sorted`）；band y720–960 >16 **689→225**、>64 97→2、MAE
+> 0.720658115→0.718199428。
+> **R703 FLG 动画帧**：`sub_434690` 的 `animflags!=0 && texflags&0x20==0` 分支
+> `material = raw + (dword_853B5C/(animflags>>3)) % (animflags&7)`；HILLS 仅 2 个 animflags=43 的
+> FLG 多边形（raw 59，texflags 0x8000）→ step 5/count 3；tick451 → (451/5)%3=0 → content 59 =
+> **FLG1**（不是硬编码 FLG3/61；RDC image 1036 与 FSH 59 1024/1024 texel 全等）；`TextureAnim`
+> + `TrackBatch.anim`/`Batch.anim` + draw loop 用 `sim_clock.ticks()` 解析
+> `tex_key="tr:{content_at(tick)}"`；band >16 **225→0**、>64 2→0、MAE **0.717470060**、band mean
+> 0.0178002→**0.0112359**、diff 17,021→**16,658**、max 69→6；全帧 diff 773,086→772,723、max
+> 69→30；R702→R703 PNG 差分 382 px（bbox 1681..1754 × 864..885，全在 y720–960）。tests
+> `nfs4-assets --lib` **44** + `nfs4-engine --lib` **275 passed**。
+> **残余**：全帧 >16 **115,460 全在天空带**（云 per-run：90,487 + 24,973）、全帧 >64 0、max 30；
+> **非云 >16=0、>8=0、>4=8**，但**非云 diff 52,474**（max 6；**1→50,987**、2→923、3→303、
+> 4→253、5→3、6→5），**diff=1 的 50,987 px 待归因**（R704 s4-diff1）。不能写“0 差异”或
+> “只剩云”。**数据级 gate 不变**：R703 gate `build/recon/round703/r703_anim_gate.json`
+> （sha256 `e92fae58…`）numeric+raw PASS **7/7**（P207,P327,P328,P447,P448,P537,P538）、pending
+> **[P208]**、raw pending []、ready=false / PARTIAL_NOT_READY；与 R702 gate numeric/status leaf
+> 逐项相同（只 inputs 路径 + pipeline hash 不同）；present 不参与 gate、无 MAE 门槛、未用 oracle
+> 调参；未重跑 (A) 与参考图（仍 R686 0.247662117 / 53.018380 / 40.629711 / 41.529386）。
+> 工件：`r703_anim_4k.png`（`30ac4e55…`）、`r703_anim_gate.json`（`e92fae58…`）、
+> `r703_anim_4k_trace.bin`（`f2c819d7…`）、`r703_anim_gate_trace.bin`（`0f9a1b4d…`）、
+> `build/recon/round704/s5_docs703_stats.json`（`aa565e8b…`，只读统计，22/22 checks）。
+> 完整记录：[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)（Round 703）。
+
+> **Round 700 更新（历史）—— s4 draw-order fix 后 present (B) 基准（report-only，不是 PASS）**：
 > R699 已把 R698 残余的 29 个 >16 全部归因 draw order（24 px 标线顺序 + 5 px 深度顺序；
 > `build/recon/round699/s4_residue699_REPORT.md`）。R700 从 oracle 539 条 draw 的逐三角形 block
 > 归属 + FRD `block[133].nbdData` 表读出 retail 逐 road-block 的 draw order：前段静态 block run =

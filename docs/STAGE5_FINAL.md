@@ -590,3 +590,23 @@ python scripts/check_doc_links.py
 - **`:ORB/:OLB` cull 闭合（R688 `s4-orb688`，67/67 checks）**：FF50 四个 tri（`:OLB` 1506/1507、`:ORB` 1508/1509）FCE flags 0x11 → `flags&4==0` → runtime byte7 bit0=0 → 1-sided；`sub_4F0A70` 在 `dword_823C88=0` 下屏幕有符号面积 E>0 即 cull（R505 +0.9634/+0.9799/+0.9060/+0.8909 px²；run8 +0.1867/+0.1882/+0.0466/+0.0462 px²）；v4 P327 不含其 12 个 NDC 顶点；retail predicate 对 engine 已选 FF50 三角逐三角比对 0 不一致 → 现有 `rival_triangle_kept`/`two_sided=tri.flags&4` 正确，**不改 engine**。
 - **20 项 memory-gated 小计更新**：M3（oracle-derived state）由 PARTIAL 改 **CLOSED（全部解决）** → PASS 4 / PARTIAL 8 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 2（20 项）；15 个 REFERENCE 项不变（PASS 4 / PARTIAL 7 / DATA GAP 2 / UNVERIFIED 2）。
 - **present / 参考图未变**：R688 未重跑；仍 R686 report-only 数字（present (A) 0.247662117 / (B) 1.024205769；参考图 53.018380 / 40.629711 / 41.529386）。参考图观感门槛仍未达到；gate `ready=false`（P208 唯一 numeric pending / run8 raw 1 ULP）；不宣布整体完成。
+
+---
+
+## 8. Round 691 归因：candidate 比 reference 暗的主因 = legacy config gamma 过期（report-only）
+
+- R686 的 “candidate 比 reference 暗 31–48 级” 与三个 legacy rig 的 `render.gamma` 覆盖一致：
+  0.68 / 0.695 / 0.68 是 75248b0 之前旧 shader `pow(rgb, gamma)` 下标定的值；当前 retail shader 是
+  `pow(rgb, 1/max(gamma,0.25))` → 同样三个值变成 1.44–1.47 的压暗指数。
+- memory-verified 零售 `render.gamma` = **0.982876718044281**（0x7C3D60；pairfinal/gstate scalar、
+  7 份 NFS4MEMJ baseline.json、3 个 retail 抓帧的 149 条 valid push-constant 中 146 条 0.9828767 +
+  3 条 pipeline551 present 1.0；memory replay 3/3 MAE 0）。canonical default present 用
+  `configs/state_bridge_grid.yaml` 的 0.9828767（overlay 无 gamma 字段）。
+- 只对 R686 已有 PNG 做 gamma 的算术反事实（不是重渲染/验收图）可回填全帧 mean 缺口的 40.1–64.2%；
+  剩余仍低于 reference 的部分不能归因给 gamma。`tex_gain_map` 也是旧 shader 前拟合、方向不一
+  （s2 GLB=6、hud GR=1.25 提亮；s1/s2 的 GR 与 TRE/TRB 压暗），非共同致暗主因。
+- → **darker 主因是 legacy config 过期，不是 memory-verified 引擎亮度缺陷；不得据此回退 shader；
+  参考观感未达最低通过的结论不变。**
+- 附带观察（未改）：`RenderConfig::default().gamma` 仍是 0.68（只有 state_bridge_grid pin
+  0.9828767）；fallback HUD 的 `hud_gamma` 在 64-bit host 未生效（thrash 只在 StateValue::F32 设）。
+- 详见 `build/recon/round691/s5_dark691_REPORT.md`。

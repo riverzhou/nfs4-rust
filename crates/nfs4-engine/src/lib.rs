@@ -6857,9 +6857,9 @@ impl Engine {
                         .iter()
                         .any(|p| img.name.starts_with(p.as_str()))
                 {
-                    // The output gamma (0.68) compresses mid-tone contrast, so the
-                    // grass reads flatter than the reference; restore it at upload
-                    // time for the ground textures only.
+                    // The legacy 0.68 output gamma compresses mid-tone contrast, so
+                    // the grass reads flatter than the reference; restore it at
+                    // upload time for the ground textures only.
                     let k: f32 = std::env::var("NFS4_TEX_CONTRAST")
                         .ok()
                         .and_then(|v| v.parse().ok())
@@ -10321,8 +10321,8 @@ impl Engine {
         let hud_gamma = std::env::var("NFS4_HUD_GAMMA")
             .ok()
             .and_then(|v| v.parse::<f32>().ok())
-            // HUD art is authored display-ready: the scene gamma (0.68) brightens
-            // the panels away from the references (A/B: engine 33.2 -> 22.7).
+            // HUD art is authored display-ready: the legacy 0.68 scene gamma
+            // brightens the panels away from the references (A/B: 33.2 -> 22.7).
             .unwrap_or(1.0);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::GAMMA, hud_gamma.to_bits());

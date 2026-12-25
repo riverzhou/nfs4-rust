@@ -12,6 +12,8 @@ R682 worktree：`build/tmp/wt_round682_s5doc`（branch `round682-s5-doc`，自 b
 
 > **Round 691 gate 工件刷新（s4-gateart，base `76bea1e4`）**：committed `docs/data/round678_canonical_gate_result.json` 已从 R686 gate（sha256 `295e627d…`）换成 R689 post-merge verify canonical default gate（sha256 `5702abb2…`）；数字/状态字段与 R686、R688 逐项相同（仅 inputs 路径 + 36 个 per-process pipeline hash 不同）。本报告的 present/参考图数字仍为 R686（report-only），不因本刷新改变；下文凡称 committed gate = `round686/overlayclean686_gate.json`（sha `295e627d…`）者，均为 Round 691 之前的状态。报告 `build/recon/round691/s4_gateartifact691_REPORT.md`。
 
+> **Round 692 default gamma（s4-gammadef，base `47ae1644`）**：`RenderConfig::default().gamma` 从 legacy 0.68 改为 memory-verified retail 值 **0.9828767**（`0.982876718044281`，f32 `0x3F7B_9DCF`，零售 global 0x7C3D60）；`configs/state_bridge_grid.yaml` 的显式 pin 保留，三个 legacy reference config 的显式 0.68/0.695 未改。canonical default / run8 / 6-tick gate 与 R689 0 diff；报告 `build/recon/round692/s4_gammadefault692_REPORT.md`。
+
 相关文档：[PHASE_GOALS.md](PHASE_GOALS.md) 阶段 5、
 [STAGE4_CLOSEOUT.md](STAGE4_CLOSEOUT.md)、[STAGE4_FINAL.md](STAGE4_FINAL.md)、
 [REFERENCE_ACCEPTANCE.md](REFERENCE_ACCEPTANCE.md)。
@@ -607,6 +609,7 @@ python scripts/check_doc_links.py
   （s2 GLB=6、hud GR=1.25 提亮；s1/s2 的 GR 与 TRE/TRB 压暗），非共同致暗主因。
 - → **darker 主因是 legacy config 过期，不是 memory-verified 引擎亮度缺陷；不得据此回退 shader；
   参考观感未达最低通过的结论不变。**
-- 附带观察（未改）：`RenderConfig::default().gamma` 仍是 0.68（只有 state_bridge_grid pin
-  0.9828767）；fallback HUD 的 `hud_gamma` 在 64-bit host 未生效（thrash 只在 StateValue::F32 设）。
+- 附带观察：R691 时 `RenderConfig::default().gamma` 仍是 0.68（只有 state_bridge_grid pin
+  0.9828767）；**R692 已把默认值改为 0.9828767**（见顶部 blockquote）。fallback HUD 的
+  `hud_gamma` 在 64-bit host 未生效（thrash 只在 StateValue::F32 设）仍未改。
 - 详见 `build/recon/round691/s5_dark691_REPORT.md`。

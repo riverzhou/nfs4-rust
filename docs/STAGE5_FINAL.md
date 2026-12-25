@@ -1,8 +1,10 @@
-# 阶段 5 最终报告（Round 682）：final-HEAD 三张参考图对照 + 20 项逐项检查
+# 阶段 5 最终报告（Round 682；Round 687 同步到 Round 686）：final-HEAD 三张参考图对照 + 20 项逐项检查
 
-日期：2026-12-25（Round 682，Asia/Shanghai）。final HEAD / base：`d2fc7417fcbe51da2d07b28c4e06d55ea292cb7c`
-（`docs: round681 handoff — Stage4 closeout (literal exit met, ready=false remaining); Stage3 closeout; Stage5 plan`）。
-worktree：`build/tmp/wt_round682_s5doc`（branch `round682-s5-doc`，自 base 起；只新增本文件、在
+日期：2026-12-25（Round 682 撰写，Asia/Shanghai；**Round 687 同步 present/参考数字到 Round 686**）。
+Round 682 final HEAD / base：`d2fc7417fcbe51da2d07b28c4e06d55ea292cb7c`；
+Round 686 重跑 HEAD：`1c0f613c946dbe731bf5f3c4a014c5027454492b`（R685 engine 后）；R687 同步 base：
+`ec2ccd25`（HEAD；worktree `build/tmp/wt_round687_docsync`，branch `round687-s4-docsync`）。
+R682 worktree：`build/tmp/wt_round682_s5doc`（branch `round682-s5-doc`，自 base 起；只新增本文件、在
 [PHASE_GOALS.md](PHASE_GOALS.md) 阶段 5 段加 blockquote）。作者：`s5-doc682`（子代）。
 
 **状态：阶段 5 检查已执行（report-only）；诚实结论：就参考图观感门槛而言仍是未达到三张参考图的
@@ -13,9 +15,9 @@ worktree：`build/tmp/wt_round682_s5doc`（branch `round682-s5-doc`，自 base �
 [REFERENCE_ACCEPTANCE.md](REFERENCE_ACCEPTANCE.md)。
 
 > **口径（读全文前先看）**：阶段 5 只做最终验收/回归报告，**不参与调参**。三张参考图对照、present
-> 重跑与 memory gate 都只是对已落盘事实的汇总/报告；本轮没有按参考图改任何公式/默认值/shader/config，
-> 没有跑 cargo，没有改代码，没有启动游戏。本文数字全部来自 Round 678 canonical gate JSON 与
-> Round 682 的报告（checklist 草稿/REPORT、run、present；只读引用，不是本轮重跑或新实验）。
+> 重跑与 memory gate 都只是对已落盘事实的汇总/报告；没有按参考图改任何公式/默认值/shader/config。
+> 本文数字来自 Round 678 canonical gate JSON 与 Round 682 / Round 686 的报告（只读引用，不是本轮重跑或
+> 新实验）；**R687 把参考图与 present 的主数字刷新到 Round 686（HEAD `1c0f613c`），R682 数字保留为对照**。
 > 图片对比不是 memory 证据；与内存数值冲突时以内存数值为准，差异记为数据缺口（[PHASE_GOALS.md](PHASE_GOALS.md) 硬规则 3）。
 
 ---
@@ -25,11 +27,13 @@ worktree：`build/tmp/wt_round682_s5doc`（branch `round682-s5-doc`，自 base �
 | 项 | 结果 |
 |---|---|
 | 阶段 5 是否执行 | **是**：final-HEAD 三图新对照（report-only）+ 20 项逐项检查 + final-HEAD present 重跑（report-only）均有报告 |
-| 参考图观感门槛（“三张达到最低通过”） | **未达到**：三张候选帧全帧 MAE 40.630–53.017 / 255、PSNR 11.09–13.75 dB，candidate 平均比 reference 暗 31–48 级；R1–R6 定性未通过；详见 §1、§2、§4 |
+| 参考图观感门槛（“三张达到最低通过”） | **未达到**：R686 三张候选帧全帧 MAE 40.630–53.018 / 255、PSNR 11.09–13.75 dB，candidate 平均比 reference 暗 31–48 级；R1–R6 定性未通过；详见 §1、§2、§4 |
+| 参考图 R686（report-only） | `s1_road` MAE **53.018380**（R682 53.017376；+0.001004）、`s2_tunnel` **40.629711**、`hud_start` **41.529386**；s2/hud 与 R682 PNG byte-identical；s1 差 539 px 为既有 sky/cloud 非确定性；R685 engine 改动在这三个 legacy rig 上没被走到（§1、§7 Round 686）。仍未达观感门槛 |
 | 20 项 memory-gated 证据等级 | **PASS 4 / PARTIAL 9 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 1（M2，Round 683 撤回）**（按逐项状态合计；15 个 REFERENCE 项：PASS 4 / PARTIAL 7 / DATA GAP 2 / UNVERIFIED 2；Round 683 specular 澄清见 §2.2 blockquote） |
 | 现代 v4 gate | **`ready=false`**、`stage4_v4_gate PARTIAL_NOT_READY`：canonical default 与 w2880 为 numeric+raw PASS 7 / pending **P208**（UNTRACKED_NOT_COMPARED）；run8 numeric 8/8、raw PASS 7、raw pending **P208**（317/318，1 ULP）；P551 out-of-scope |
 | oracle-derived state | **Round 686 更新**：`hud_canvas_width` 不再是 state（物理屏宽 3840；Round 683 同 run tick451 `dword_853A98` 直读；marker 0.75 = driver scale，final 与 W 无关）；`rival_primary_k` 已解（整数 HSV 公式，非 state）；`hud_opponents.name`、`hud_map_mode`、`hud_best_lap_ticks`、cloud grid 为 **memory-verified**（Round 683 同 run tick451 直读）；仅 `rival_extra_parts` **UNKNOWN**；specular：retail tick451 flags bit3 全 clear、与 engine 一致（gate 全组 `engine_specular_enabled_vertices=0`）→ **无 per-vertex specular，非缺口**（Round 683） |
-| final-HEAD present（report-only） | (A) default 4K vs 旧 `pairfinal.rdc_4k.png`：RGB MAE **0.220926890**；(B) truedefault tick451 4K vs tick451 retail PNG：**1.050917286**。都不是 PASS、不是参考图对照（§1.5） |
+| final-HEAD present（report-only；R686 最新） | (A) default 4K vs 旧 `pairfinal.rdc_4k.png`：RGB MAE **0.247662117**；(B) truedefault tick451 4K vs tick451 retail PNG：**1.024205769**。都不是 PASS、不是参考图对照（§1.5）。R682→R686 归因 marker 0.75（§1.5、§7 Round 686） |
+| R682→R686 present 归因 | 两帧各差恰 6,686 px（bbox [50,160,134,252]，顶左 minimap marker）；B trace 仅 8 条 marker quad record（390..397：7×60→45、1×84→63，中心不变，比例 0.75）变化 = R685 marker driver scale `(H/480)/(W/640)`；`rival_206` 整数 HSV 公式无像素/顶点差（§1.5） |
 | 整体完成？ | **否**。本文件是阶段 5 最终报告，不是验收通过公告；未闭环/数据缺口见 §3 |
 
 **不能写进任何结论的话**：“8 条全部 PASS / gate ready=true / 三张参考图达标 / state 已全内存化 /
@@ -40,8 +44,9 @@ run8 numeric 8/8；`PARTIAL_NOT_READY`；参考图对照 report-only 且未达�
 
 ## 1. 三张参考图：final-HEAD 对照（report-only，无阈值）
 
-Round 682 在 `d2fc7417` 上、同一 binary、同一组 frozen legacy reference rigs 重新生成三张
-2730×1536 帧（`--frames 2`，三次 run 均 exit 0），随后只做报告式对比。
+**Round 682 在 `d2fc7417` 上首次同 HEAD 重跑；Round 687 把主数字刷新为 Round 686（HEAD `1c0f613c`，
+R685 engine 改动后）的重跑**：三张 2730×1536 帧（`--frames 2`，三次 run 均 exit 0），report-only
+对比；R682 数字保留为对照。
 **这些数字不是通过/失败阈值，不用于调参，也不参与 gate 的 `ready`。**
 
 ### 1.1 输入 / provenance
@@ -49,6 +54,8 @@ Round 682 在 `d2fc7417` 上、同一 binary、同一组 frozen legacy reference
 | 项 | 值 |
 |---|---|
 | HEAD | `d2fc7417fcbe51da2d07b28c4e06d55ea292cb7c`（main 与 worktree 同） |
+| R686 重跑 HEAD | `1c0f613c946dbe731bf5f3c4a014c5027454492b`（R685 engine 后；worktree `build/tmp/wt_round686_ref`，branch `round686-s5-ref`） |
+| R686 重跑 binary | `target/debug/nfs4.exe`，sha256 `fd1c4d05eb4f5f7e760c67964a78addc58426d427dea4ecff4dace10d1f71a5a`（10,268,672 B）；present binary `1a41e3ba2cd4693e7347c969ef9404a778571dfb574877cbb68f3e643f2b1323`（10,257,920 B，worktree build） |
 | reference 三图 run binary | `target/debug/nfs4.exe`，sha256 `dec85e43c54828d65e2d12ef403355cb8e2103e2a613abb6ab05902317d89535`（10,266,624 B） |
 | present (A)/(B) run binary | worktree build，sha256 `9cba62bb573047e7151a05d242e58a4266a979884d79dae91e1b81ba5ff0532c`（10,256,384 B；同一源码的另一次 build） |
 | `configs/s1_road.yaml` | sha256 `269834759d3025afcf424cc6e3843f2d6f15139fb8ebb35ca1d84092600c462f` |
@@ -64,6 +71,7 @@ Round 682 在 `d2fc7417` 上、同一 binary、同一组 frozen legacy reference
 | `hud_start` | `uk_hud.jpg`（304,289 B） | `ee9c998fe230452f7bc94e6d7555f6e69e8c7400b22213c5491eebe7700d585f` | `hud_start.png`（1,714,590 B） | `051d8564f95f78ad2730fc909561fe3ac99279ddd55463c798b5b07ed36e1191` |
 
 - 参考图路径：`docs/images/reference/{uk_road,uk_tunnel,uk_hud}.jpg`；candidate 路径：
+- **R686 canonical 三图**（`build/recon/round686/reference_final/`）：`s1_road.png` sha256 `e95ac8bb7648eb42f35d99c2ef1e6ba682f29be45a12e7b9d92f54e1ca694f3b`（1,894,300 B）、`s2_tunnel.png` `4ac438223ea786eb7f69f8b69ce8e10872369ce619e80015da8287bbd349b42a`（同 R682）、`hud_start.png` `051d8564f95f78ad2730fc909561fe3ac99279ddd55463c798b5b07ed36e1191`（同 R682）；configs 与参考图未改。R682 三图保留作对照。
   `build/recon/round682/reference_final/{s1_road,s2_tunnel,hud_start}.png`。
 - 三张 candidate 的 alpha 全 255；reference 是 RGB。Round 682 只对这三张（uk_*）做参考验收；
   旧文档中的另两张图不在本次三图对照范围内，其数字/状态同样为历史。
@@ -71,55 +79,55 @@ Round 682 在 `d2fc7417` 上、同一 binary、同一组 frozen legacy reference
   `road_gain`、`fog_density`、`sky_curve`、`letterbox` 等为参考图拟合值），**不是 memory-verified
   默认值**；因此结果只作参考验收/回归报告，不是 memory 对齐证明，也不能回抄进默认值或用来调参。
 
-### 1.2 全帧指标（8-bit RGB；2730×1536 = 4,193,280 px）
+### 1.2 全帧指标（R686；8-bit RGB；2730×1536 = 4,193,280 px）
 
 | config | MAE | RMSE | PSNR (dB) | max | diff>0 px / % | SSIM(gray) |
 |---|---:|---:|---:|---:|---:|---:|
-| `s1_road` | **53.017376** | 71.136172 | 11.088994 | 255 | 3,925,357 / **93.610658%** | 0.484205 |
+| `s1_road` | **53.018380** | 71.138603 | 11.088697 | 255 | 3,925,357 / **93.610658%** | 0.484205 |
 | `s2_tunnel` | **40.629711** | 52.341021 | 13.753960 | 249 | 3,750,700 / **89.445494%** | 0.539643 |
 | `hud_start` | **41.529386** | 57.546975 | 12.930354 | 255 | 3,925,286 / **93.608965%** | 0.518506 |
 
 定义：RGBA→RGB（alpha 全 255）；MAE = mean(|cand−ref|)（全部通道）；RMSE 同；PSNR = 10·log10(255²/MSE)；
 `diff>0` = 任一通道不等的像素；SSIM 为灰度（0.299/0.587/0.114）高斯 σ=1.5。**report-only，无阈值。**
 
-### 1.3 candidate 比 reference 暗（report-only）
+**R682 → R686**：`s1_road` **53.017376 → 53.018380**（+0.001004；RMSE 71.136172 → 71.138603、PSNR 11.088994 → 11.088697）；`s2_tunnel` / `hud_start` 数值不变且 PNG byte-identical（`4ac43822…` / `051d8564…`）。R686 的 s1 差异是既有 sky/cloud 非确定性的 539 px（bbox 1539,536→1578,602），不是 R685 改动（§1.4、§7 Round 686）。
+
+
+### 1.3 candidate 比 reference 暗（R686，report-only）
 
 | config | candidate mean RGB | reference mean RGB | signed Δ (cand−ref) |
 |---|---|---|---|
-| `s1_road` | 31.20 / 33.18 / 44.90 | 76.77 / 80.70 / 89.50 | −45.57 / −47.52 / −44.60 |
-| `s2_tunnel` | 14.13 / 16.23 / 33.11 | 54.65 / 55.29 / 69.78 | −40.51 / −39.05 / −36.66 |
-| `hud_start` | 20.25 / 23.37 / 34.25 | 51.34 / 54.03 / 73.74 | −31.10 / −30.66 / −39.49 |
+| `s1_road` | 31.1976 / 33.1796 / 44.8986 | 76.7692 / 80.6971 / 89.4971 | −45.5715 / −47.5176 / −44.5985 |
+| `s2_tunnel` | 14.1335 / 16.2345 / 33.1111 | 54.6477 / 55.2877 / 69.7750 | −40.5141 / −39.0532 / −36.6640 |
+| `hud_start` | 20.2466 / 23.3668 / 34.2518 | 51.3416 / 54.0315 / 73.7415 | −31.0950 / −30.6647 / −39.4898 |
 
-- 内容带（rows 86..1449）MAE：`s1_road` **57.940669**、`s2_tunnel` 45.684183、`hud_start` 44.526961。
-  内容带 mean（candidate vs reference）：`s1_road` 34.15/36.07/49.09 vs 84.38/88.43/97.90。
+- 内容带（rows 86..1449）MAE：`s1_road` **57.941800**（R682 57.940669，+0.001131）、`s2_tunnel` 45.684183、`hud_start` 44.526961。
   → **三张帧都明显比参考图暗**（全帧均值低约 31–48 个 8-bit level）。这是观测，不是调参信号。
-- 旧 R2 区域 box（x25–45%、y62–80%，px `[682,952,1228,1228]`，report-only）：
+- 旧 R2 区域 box（x25–45%、y62–80%，px `[682,952,1228,1228]`，report-only；R682 报告数值，R686 报告未重算）：
   `s1_road` candidate mean RGB 12.34/13.57/30.06 vs reference 70.38/74.68/104.88，
   signed Δ −58.05/−61.11/−74.82，region MAE 64.66。旧 R2 的 `Δ≤10` 阈值已作废，不得当门槛。
 
+
 ### 1.4 必须一起读的 caveat
 
-1. **report-only、无阈值**：§1.2–1.3 的数字只是描述，不是 PASS/FAIL，也不参与 gate；本轮没有为了
+1. **report-only、无阈值**：§1.2–1.3 的数字只是描述，不是 PASS/FAIL，也不参与 gate；R686 重跑没有为了
    这些数字改任何期望值、阈值、shader、代码或 config。
 2. **candidate 比 reference 暗**：全帧均值低约 31–48 个 level（§1.3）；`hud_start` 还观察到车偏蓝
    （config `car_tex_tint: 1.05,1.22,2.6` 是 legacy 拟合值；参考车是银白），`s1_road` 构图左右镜像
    （candidate 黄边线在左/路向左弯，参考黄边线在右/路向右弯）——均为 report-only 定性观测。
-3. **`s1_road` 非确定性（未闭环）**：同一 binary/config 3 次 run 得到 3 个不同 sha
-   （`6a3c0baf…` / `b6dd28c8…` / `8de5c919…`），差异局限在天空带（y 86..582，x 1014..2729）。
-   run1 vs repeat / run1 vs run3 / repeat vs run3：像素 MAE **0.056973 / 0.092147 / 0.047897**，
-   max 195 / 209 / 209，变化像素 19,716（0.470181%）/ 29,766（0.709850%）/ 16,683（0.397851%）。
-   三次对 reference 的 MAE 为 **53.0174 / 53.0332 / 53.0224**（spread 0.016），**canonical 用第 1 次
-   run**。stripped 日志 diff 只有纹理上传顺序与一条 batch 顺序
-   （`[225,256,460,464]` vs `[464,225,256,460]`）的差异；推测为非确定性哈希遍历/绘制顺序影响天空
-   合成，**未改代码去“修”它**。`s2_tunnel` / `hud_start` 的 repeat 逐字节相同（确定性）。
-   → `s1_road` 的 53.017 不能被当成逐像素确定性的唯一值。
+3. **`s1_road` 非确定性（未闭环）**：R686 把 R682 的 3 次 run + R686 的 11 次 run 合在一起 = **14 次 → 7 个不同 RGB 变体**；
+   uk_road MAE 范围 **53.017319..53.034225**（spread 0.016906），canonical 用 R686 第一次 run（sha `e95ac8bb…`，MAE 53.018380）。
+   两两 diff 的并集只在 bbox [1014,86,2729,602]（30,635 px，0.731% 全帧），与 HUD 面板交集 0；R682 canonical ↔ R686 canonical
+   只差 539 px（bbox 1539..1578,536..602），该 539 px 在变体族内可独立 toggling，是既有非确定性而非 R685 改动。
+   日志 diff 只有纹理上传顺序、batch 顺序等；未改代码去“修”它。`s2_tunnel` / `hud_start` 的 repeat 逐字节相同（确定性）。
+   → `s1_road` 的 53.018 只是这一族的第一次抽样，不能被当成逐像素确定性的唯一值。
 4. **旧 drift guard 不是门槛**：`scripts/check_reference_metrics.sh` 的 EXPECT
    55.326 / 46.500 / 48.238 只是 round175 的历史防漂移值（脚本自注 “not quality acceptance”）。
-   本轮 MAE 比它低 2.308624 / 5.870289 / 6.708614，旧脚本的对称判据会报 `DRIFT`（变好也会），
+   R686 MAE 比它低 2.307620 / 5.870289 / 6.708614，旧脚本的对称判据会报 `DRIFT`（变好也会），
    **不是 Stage-5 FAIL**；本轮没有运行该脚本（避免覆盖旧 `build/metrics`），没有改它的 expected。
-5. **旧 `build/metrics/*.png` 不能重用**：旧图（2026-12-21 09:30）与新图的 old-vs-new MAE 为
-   32.448 / 49.986 / 0.81（s1_road / s2_tunnel / hud_start）→ 旧图不能当 final-HEAD 证据；新的
-   canonical 工件是 §1.1 的三张 PNG 与 `metrics_report.json`。
+5. **旧 `build/metrics/*.png` 不能重用**：旧图（2026-12-21 09:30）与 R682 新图的 old-vs-new MAE 为
+   32.448 / 49.986 / 0.81（s1_road / s2_tunnel / hud_start）→ 旧图不能当 final-HEAD 证据；R682/R686 的
+   canonical 工件是 §1.1 的 PNG 与 `metrics_report.json`。
 6. **三个 rig 是参考图拟合 legacy 值**（见 §1.1），不是 memory-verified 默认；20 项的 memory-gate
    PASS 不是这些 rig 观感达标的证明。
 7. **letterbox**（参考图几何事实，report-only）：必须在 HUD-free 竖向条带（x 62%–85%，px 1693..2320）
@@ -133,32 +141,23 @@ Round 682 在 `d2fc7417` 上、同一 binary、同一组 frozen legacy reference
    57–1790 行的旧 MAE/SSIM 等是 2d5a305 之前旧 shader 的标定，作废。本文只用 L30–55 的**定性条件
    文字**作为检查项，不引用其旧“当前”列。旧文档顶部的过期警告（L3–16）仍然有效。
 
+
 ### 1.5 同 HEAD 的 present 重跑（report-only；不是参考图对照）
 
-Round 682 在同一 HEAD 上重新构建并跑 4K present（3840×2160），取代 stage4 的 present3 记录
-（present3 base `b74df964` 早于 `bf8e8479` 的 P447 shadow-strip tile 修复）。两次 4K run 日志都确认
-`retail HUD main textures: atlas=yes font=true marker=true`（retail HUD snapshot，不是 fallback）。
+Round 682 在 `d2fc7417` 首次同 HEAD 重跑 4K present；**Round 686 在 R685 engine 改动后（HEAD `1c0f613c`，binary `1a41e3ba…`）
+再次重跑**（3840×2160），取代 R682 记录。两次 4K run 日志都确认 `retail HUD main textures: atlas=yes font=true marker=true`
+（retail HUD snapshot，不是 fallback）。
 
 | 对比 | engine PNG sha256 | oracle | RGB MAE | PSNR | max | diff px / % |
 |---|---|---|---:|---:|---:|---:|
-| **(A)** default state 4K vs `pairfinal.rdc_4k.png`（旧 `nfs4-thrash` replay，非 retail 真值；同 state 回归轴） | `49ad7c1d…` | `4cca14b7…` | **0.220926890** | 34.539212 dB | 255 | 62,135 / **0.749120%** |
-| **(B)** truedefault tick451 4K vs tick451 retail PNG（`same_run_4k.png`） | `f6f96219…` | `5a48141e…` | **1.050917286** | 31.154960 dB | 255 | 846,048 / **10.200231%** |
+| **(A)** default state 4K vs `pairfinal.rdc_4k.png`（旧 `nfs4-thrash` replay，非 retail 真值；同 state 回归轴） | `6e2e8d20…` | `4cca14b7…` | **0.247662117**（R682 0.220926890，+0.026735227） | 34.164593 dB | 255 | 68,648 / **0.827643%** |
+| **(B)** truedefault tick451 4K vs tick451 retail PNG（`same_run_4k.png`） | `27052518…` | `5a48141e…` | **1.024205769**（R682 1.050917286，−0.026711516） | 31.335919 dB | 255 | 839,740 / **10.124180%** |
 
-- (A) default state：`sim_tick 4`、countdown 7.9375 s；比 round672（0.221033509）MAE −0.000106618、
-  PSNR +0.000278 dB、diff −45 px；逐像素只差 2,289 px、max 11、bbox `[1804,1061,2596,1159]`，
-  全部在 shadow-strip 带内（与 `bf8e8479` 的 tile 修复一致）。
-- (B) truedefault：`sim_tick 451`、countdown 0.953125 s；PNG 与 round672 逐字节相同（Δ0）。
-  caveat：(B) 不是 canonical default 的 state（truedefault 用 v6d overlay、无 `hud_opponents`；Round 686 起 canonical overlay 也已用默认物理屏宽 3840、删掉 `hud_canvas_width`，见 §7 Round 686）；
-  oracle PNG 的工具 filename class 是 unknown（same-run 来源由 round505 的 `same_run.rdc` /
-  `verify.json` 证明），只作同 tick 对照。
-- (A) class 误差份额（report-only）：sky 0.000273%（MAE 3.793e-6、9 px、max 1）、scene 5.778602%
-  （MAE 0.019846948、21,772 px、max 106）、**hud 94.221125%**（MAE 1.052216932、40,354 px、max 255）；
-  单 draw 6989 占 74.846890%。hud 份额来自 memory 推导的 minimap `H/480` 线宽（2160→9 px，commit
-  `b59e57ca`）——**不得**为旧 replay 回退 5 px。
-- **门禁边界**：present 不参与 gate、不是 PASS、不是参考图对照。compare JSON 的 legacy
-  `stage4_report_eligible=true` / `gate.status=PASS` 读的是 2026-12-20 旧 `dense_audit_results.json`
-  （sha `83db3cdb…`，round308 旧 dump 的 audit），不是 final-HEAD 现代 v4 gate；`ready=false` /
-  P208 pending 不变。
+- **R682→R686 归因**：两帧相对 R682 对应 PNG 都只变同一块 **6,686 px**（mask 与逐像素 diff 值相同，bbox `[50,160,134,252]` = 顶左 minimap marker 堆）；B trace 相对 R682 仅 record 390..397（tex 231，32×32，8 个 marker quad；7 个 60→45、1 个 84→63，中心不变，比例 0.75）变化 = R685 marker driver scale `(H/480)/(W/640)`；A 的 marker draws 7153/7154 贡献全局 MAE delta 的 99.73%，B 的 marker 区绝对误差 222,029→473（全局 delta 的 100.0%）。`rival_206` 整数 HSV 公式在这两帧无像素/顶点差。A 的 state probe 记 sim_tick 5/countdown 7.921875（R682 4/7.9375），2 次 identical probe 回到 4/7.9375 且 PNG sha 相同 → wall-clock jitter，无像素影响。
+- (A) class 误差份额（R686）：sky 0.000243%（MAE 3.793e-6、9 px、max 1）、scene 5.154799%（MAE 0.019846948、21,772 px、max 106）、**hud 94.844957%**（MAE 1.187359539、46,867 px、max 255）；单 draw 6989 占 66.793864%。R682 的 HUD MAE 1.052216932 / share 94.221125% 留作对照。hud 份额来自 memory 推导的 minimap `H/480` 线宽（2160→9 px，commit `b59e57ca`）——**不得**为旧 replay 回退 5 px。
+- **门禁边界**：present 不参与 gate、不是 PASS、不是参考图对照。compare JSON 的 legacy `stage4_report_eligible=true` / `gate.status=PASS` 读的是 2026-12-20 旧 `dense_audit_results.json`（sha `83db3cdb…`，round308 旧 dump 的 audit），不是 final-HEAD 现代 v4 gate；`ready=false` / P208 pending 不变。present report-only。
+- 历史：Round 682 `s5_present682`（A 0.220926890 / B 1.050917286；binary `9cba62bb…`）与 Round 672 `s4_present3`（A 0.221033509 / B 1.050917286）保留作对照。R686 报告：`build/recon/round686/s5_present686_REPORT.md`；R686 参考图报告：`build/recon/round686/s5_ref686_REPORT.md`。
+
 
 ---
 
@@ -237,12 +236,12 @@ DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
 > 应为 **PARTIAL 9 / UNVERIFIED 6**（3+9+2+6=20）。本文件以逐项状态为准；Round 682 原稿为 **PASS 3/20**
 > （R1、T3、H1）；Round 683 更正为 PASS 4/20（T4 仅 specular-enable 语义）、M2 CLOSED，见上方 blockquote。
 
-### 2.3 memory-gate 索引（canonical default / tick451，Round 678）
+### 2.3 memory-gate 索引（canonical default / tick451，Round 686）
 
-`git diff --stat 42ce8c60..d2fc7417 -- crates configs scripts` 为空 → 当前 HEAD 的 engine/gate/config
-代码与 Round 678 canonical gate 相同，**无需重跑 gate 即可沿用**。gate 文件：
-`docs/data/round678_canonical_gate_result.json`（sha256 `d2ee989d6917d65f1f45c5dbf441a7c329ec6c14e8269d4f8ecf1b5ef5785dc6`，
-= `build/recon/round678/canon_gate_default.json`）。
+R686 在 HEAD `1c0f613c` 构建并重跑 canonical default（overlay 无 `hud_canvas_width`）、run8 no-K、6-tick；
+`git diff --stat 1c0f613c..ec2ccd25 -- crates tools configs scripts` 为空（只有 docs/data overlay 与 handoff docs）。
+gate 文件：`docs/data/round678_canonical_gate_result.json`（sha256 `295e627d87f94687db21e5f668e5f114979e3b93608867047ac9311860505ce7`，
+= `build/recon/round686/overlayclean686_gate.json`；R678 旧 sha `d2ee989d…` 为历史）。
 
 | pipeline | scope（gate 内） | v4 draws / tris / verts | matched tris / verts | numeric | raw-bit |
 |---|---|---:|---:|---|---|
@@ -277,13 +276,16 @@ DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
   specular 路径，非缺口）；`spec_exact`/`ignored` 数值不变，raw 判据的 spec-ignore 语义符合 retail。
 - **w2880**：`build/recon/round672/lead_gate_w2880.json` 与 canonical default 的全部非 hash /
   非 inputs-path 字段相同（numeric PASS 7、pending P208、raw pending []、ready=false）。
-- **run8 v2**：`build/recon/round672/run8final2_gate_v2.json`（sha256 `b9157b32…`）：numeric **8/8**；
-  raw PASS 7、**raw pending [P208]**（317/318）。run8 P327/P328 顶点数（19434 / 5262）与 R505 不同，
-  是 per-run 对手车型不同，不是回归。
-- **6-tick**（Round 673，tick 451/453/459/460/461/462）：6/6 tick 的 numeric+raw PASS 都是
-  P327,P328,P447,P448,P537,P538；每 tick `pending=[P207,P208]`、`raw pending=[]`、`ready=false`。
+- **run8（R686 no-K）**：`build/recon/round686/run8_gate.json`（sha `2aafc57f…`）：numeric **8/8**；
+  raw PASS 7、**raw pending [P208]**（317/318）。**P328 1754 tris / 5262 v raw PASS**（R685 整数 HSV 公式；
+  overlay `run8_overlay_no_k.json`、env 无 K）；P327 6478 tris / 19434 v；P208 numeric PASS 106/106 tris。
+  R672 v2 `run8final2_gate_v2.json`（sha `b9157b32…`）数字相同，保留作历史基线。
+- **6-tick（R686 `build/recon/round686/sixtick/`）**：tick 451/453/459/460/461/462 的 6/6 numeric+raw PASS
+  都是 P327,P328,P447,P448,P537,P538；每 tick `pending=[P207,P208]`、`raw pending=[]`、`ready=false`。
+  与 R673 基线逐字段相同；trace 只差 record 390..397（8×6-vertex marker quads，R685 scale 0.75）。
   这是 6 条已修 pipeline 的跨 tick 稳定性回归，**不是** 8 条全过。
-- **gate 本轮未重跑**（约束“只读/文档、不要 cargo”）；三配置仍 `PARTIAL_NOT_READY`、`ready=false`。
+- **R687 文档同步未重跑 gate**（约束“只读/文档、不要 cargo”）；三配置仍 `PARTIAL_NOT_READY`、`ready=false`。
+
 
 ---
 
@@ -319,19 +321,22 @@ DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
    regression note（本轮 MAE 更低 → 旧对称判据会报 DRIFT，不是 FAIL，不改 expected）。
    旧 L607–620 的“三张都有信箱黑边 y85..1450”经 HUD-free 条带复测**仍成立**（ref 85/85；
    candidate 86/86；不要用整行均值量）。
-10. **Round 682 `s1_road` 重复 run 非逐像素确定**：3 个 sha 不同（差异只在天空带 y 86..582 /
-    x 1014..2729）；run-to-run MAE 0.047897–0.092147、max 209；三次 reference MAE
-    53.0174/53.0332/53.0224（spread 0.016）；canonical = 第 1 次 run。`s2_tunnel`/`hud_start`
-    repeat 逐字节相同。未改代码去“修”它。
+10. **`s1_road` 重复 run 非逐像素确定（R686 仍在）**：R682 3 次 + R686 11 次 = 14 次 run → 7 个变体；
+    uk_road MAE 范围 **53.017319..53.034225**（spread 0.016906）；R686 canonical 是第一次 run（`e95ac8bb…`，
+    53.018380）。两两 diff 并集只在 bbox [1014,86,2729,602]（30,635 px）；与 R682 canonical 只差 539 px
+    （bbox 1539..1578,536..602），是既有非确定性而非 R685 改动。`s2_tunnel`/`hud_start` repeat 逐字节相同。
+    未改代码去“修”它。
 11. **Round 682 参考图定性观测（s5-run682 §7）**：R1–R6 未通过；T1/T2/T4 未通过或未验证；
     T3 一致（两者无 HUD）；H1/H3 定性通过；H2/H4/H5 部分。其中 **R1 构图左右镜像**（黄边线
     在左 vs 参考在右）、**偏暗**（全帧均值低 31–48 级；R2 区域 Δ −58/−61/−75）、
     **hud_start 车偏蓝**（参考银白）是最刺眼的新观测。旧 `build/metrics`（Dec 21）与新图差
     old-vs-new MAE 32.448/49.986/0.81 → **旧图不能当 final-HEAD 证据**。
-12. **present 非 PASS**；final-HEAD present (A)/(B) 只是 report-only、不是参考图对照；legacy
+12. **present 非 PASS**；R686 present (A)/(B) 只是 report-only、不是参考图对照；legacy
     `stage4_report_eligible=true` / `gate.status=PASS` 仍来自 2026-12-20 旧 audit（sha `83db3cdb…`）。
-    (B) 的 state caveat（truedefault 用 v6d overlay、无 `hud_opponents`；Round 686 起 canonical overlay 也无 `hud_canvas_width`、默认 3840）仍在；(A) 的 oracle
-    是旧 `nfs4-thrash` replay，不是 retail 真值。
+    (B) 的 state caveat（truedefault 用 v6d overlay、无 `hud_opponents`）仍在；R686 起 canonical overlay 也无 `hud_canvas_width`、默认 3840；
+    (A) 的 oracle 是旧 `nfs4-thrash` replay，不是 retail 真值。R686 (A) 0.247662117 / (B) 1.024205769，
+    R682→R686 变化归因 marker driver scale 0.75（§1.5）。
+    `ready=false` / P208 pending / 参考观感未达标均不变。
 13. **P551 out-of-scope**（presentation blit，0 draws）；`ready=true` 还差所有 in-scope 的
     numeric+raw（当前 canonical default/w2880 仍 pending P208；run8 raw pending P208）。
 14. **内存 gate 与参考观感冲突时以内存为准**（`PHASE_GOALS` 硬规则 3）：例如 R1 memory PASS 与
@@ -342,22 +347,24 @@ DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
 
 ## 4. 结论（诚实）
 
-1. **阶段 5 检查已执行**：final-HEAD `d2fc7417` 上三张参考图新对照（report-only，无阈值）、
-   final-HEAD present (A)/(B) 重跑（report-only）、15+5 项逐项检查表与未闭环清单均已完成并落盘。
-2. **就参考图观感门槛而言，诚实结论仍是未达到“最低通过”**：三张全帧 MAE 40.630–53.017 / 255、
+1. **阶段 5 检查已执行**：Round 682 在 `d2fc7417` 首次三张参考图新对照（report-only，无阈值）+
+   present (A)/(B) 重跑 + 15+5 项逐项检查表与未闭环清单；**Round 686 在 R685 engine 后（HEAD `1c0f613c`）重跑**
+   三图与 present，R687 把本文件主数字刷新到 R686（R682 数字保留对照）。
+2. **就参考图观感门槛而言，诚实结论仍是未达到“最低通过”**：R686 三张全帧 MAE **40.630–53.018 / 255**、
    PSNR 11.09–13.75 dB、SSIM(gray) 0.484–0.540，candidate 全帧平均比 reference 暗 31–48 级；
    定性上 R1–R6 未通过；T1/T2/T4 未通过或未验证；T3 一致/N/A（两者无 HUD）；H1/H3 定性通过；
    H2/H4/H5 部分。**不是“三张参考图达标”。**
 3. **memory-gated 证据等级（Round 683 更正后）：PASS 4/20**（R1、T3、H1、T4[仅 specular-enable 语义]），PARTIAL 9、DATA GAP 2、UNVERIFIED 4（R2、T2、M4、M5）、CLOSED 1（M2）；
    其中 15 个 REFERENCE 项为 PASS 4 / PARTIAL 7 / DATA GAP 2 / UNVERIFIED 2。
    4 个 PASS 只表示相关数值条件有 memory gate 覆盖，**不代表参考图观感通过**；R1 的 PASS 只指标线
-   几何/UV（且依赖 legacy rig 的 tick451 gate），不指本轮参考帧的构图方向；T4 的 PASS 只指
+   几何/UV（且依赖 legacy rig 的 tick451 gate），不指参考帧的构图方向；T4 的 PASS 只指
    specular-enable 语义与 retail 一致（tick451 无 per-vertex specular），不指参考观感。
-4. **现代 v4 gate 仍 `ready=false` / `PARTIAL_NOT_READY`**：canonical default 与 w2880 numeric+raw
+4. **现代 v4 gate 仍 `ready=false` / `PARTIAL_NOT_READY`**：R686 canonical default 与 w2880 numeric+raw
    PASS 7、pending P208（UNTRACKED_NOT_COMPARED）；run8 numeric 8/8、raw PASS 7、raw pending P208
-   （317/318，1 ULP）；6-tick 仅证 6 条已修 pipeline 稳定；oracle-derived 7 组（Round 686）：`hud_canvas_width` 不再是 state（物理 3840）、`rival_primary_k` 已解（整数 HSV 公式）、name/map/best-lap/cloud 为 Round 683 同 run tick451 memory-verified、`rival_extra_parts` UNKNOWN；specular-enable 与 retail 一致（tick451 flags bit3 clear，无 per-vertex specular；Round 683）；P551 out-of-scope。
-5. **present 仍只是 report-only**：(A) 0.220926890（对旧 replay 的回归轴）、(B) 1.050917286
-   （同 tick retail 对照）；不是 PASS、不是参考图对照，也不改变 gate 的 `ready` 结论。
+   （317/318，1 ULP）；6-tick R686 6/6（6 条）仅证已修 pipeline 稳定；oracle-derived 7 组（Round 686）：`hud_canvas_width` 不再是 state（物理 3840）、`rival_primary_k` 已解（整数 HSV 公式）、name/map/best-lap/cloud 为 Round 683 同 run tick451 memory-verified、`rival_extra_parts` UNKNOWN；specular-enable 与 retail 一致（tick451 flags bit3 clear，无 per-vertex specular；Round 683）；P551 out-of-scope。
+5. **present 仍只是 report-only**：R686 (A) **0.247662117**（对旧 replay 的回归轴）、(B) **1.024205769**
+   （同 tick retail 对照）；R682→R686 只差 6,686 px，归因 R685 marker driver scale 0.75；`rival_206` HSV
+   这两帧无像素/顶点差。不是 PASS、不是参考图对照，也不改变 gate 的 `ready` 结论。
 6. **阶段 5 的退出门槛是“逐项列清 + 诚实结论”，不是必须宣称画面一致**。本文件履行了报告义务，
    但结论是未达到最低通过、未闭环项仍在（§3）→ **不得宣布阶段 5 / 整体完成**，也**不得**宣布
    “8 条全部 PASS / gate ready=true / state 已全内存化 / present PASS”。
@@ -366,50 +373,48 @@ DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
 
 ## 5. 复现命令 / 工件清单
 
-### 5.1 复现命令（cwd = `D:/GitHub/nfs4`；Round 682 已由 s5-run682 / s5-present682 执行）
+### 5.1 复现命令（cwd = `D:/GitHub/nfs4`；R686 已由 s5-run686 / s5-present686 执行）
 
 ```bash
-# 1) final-HEAD 三张参考图 run（2730×1536，report-only；Round 682 s5-run682 已执行）
-CARGO_BUILD_JOBS=2 cargo build -p nfs4
-OUT=build/recon/round682/reference_final
+# 1) R686 三张参考图 run（2730×1536，report-only；binary fd1c4d05…）
+OUT=build/recon/round686/reference_final
 for cfg in s1_road s2_tunnel hud_start; do
   ./target/debug/nfs4.exe --config "configs/$cfg.yaml" --width 2730 --height 1536 \
       --frames 2 --screenshot "$OUT/$cfg.png" > "$OUT/$cfg.log" 2>&1
 done
-# 重复性：同一命令输出到 $OUT/repeat/（s1_road 另跑 run3）；随后生成指标
-python build/recon/round682/reference_final/compare_reference.py
-# canonical s1_road = 第一次 run 的 s1_road.png（sha 6a3c0baf…）；其余两次只在天空带抖动
+python build/recon/round686/reference_final/compare_reference.py
+# canonical s1_road = 第一次 run（sha e95ac8bb…）；14 次 run 7 变体（§1.4）
 
-# 2) final-HEAD 4K present (A)/(B)（report-only；Round 682 s5-present682 已执行）
-python build/recon/round682/present_final/run_default_4k.py
-python build/recon/round682/present_final/run_truedefault_4k.py
+# 2) R686 4K present (A)/(B)（report-only；present binary 1a41e3ba…）
+python build/recon/round686/present_final/run_default_4k.py
+python build/recon/round686/present_final/run_truedefault_4k.py
 python tools/memory_recon/stage4_present_compare.py \
-  build/recon/round682/present_final/present_engine_4k.png \
+  build/recon/round686/present_final/present_engine_4k.png \
   build/recon/journals/pairfinal.rdc_4k.png \
-  --json build/recon/round682/present_final/present_compare.json
+  --json build/recon/round686/present_final/present_compare.json
 python tools/memory_recon/stage4_present_compare.py \
-  build/recon/round682/present_final/present_engine_4k_truedefault.png \
+  build/recon/round686/present_final/present_engine_4k_truedefault.png \
   build/recon/agent_round505/same_tick_hud_v4/same_run_4k.png \
-  --json build/recon/round682/present_final/present_compare_truedefault_vs_tick451_retail.json
+  --json build/recon/round686/present_final/present_compare_truedefault_vs_tick451_retail.json
 # class 诊断（report-only）：
 python tools/memory_recon/analyze_present_classes.py \
-  --engine-png build/recon/round682/present_final/present_engine_4k.png \
+  --engine-png build/recon/round686/present_final/present_engine_4k.png \
   --oracle-png build/recon/journals/pairfinal.rdc_4k.png \
   --journal-dir build/recon/extracted/pairfinal_phase1/journal \
-  --present-json build/recon/round682/present_final/present_compare.json \
-  --out-dir build/recon/round682/present_final/present_classes
+  --present-json build/recon/round686/present_final/present_compare.json \
+  --out-dir build/recon/round686/present_final/present_classes
 
-# 3) memory gate（Round 682 未重跑；命令见 docs/STAGE4_FINAL.md §7；
-#    canonical default 现为 numeric+raw PASS 7、pending P208，ready=false → exit 1 是既有行为）
-# python tools/memory_recon/stage4_v4_gate.py --trace ... --v4-vb ... --meta ... --out-json ...
+# 3) memory gate（R686 重跑；canonical default numeric+raw PASS 7、pending P208 → exit 1 是既有行为）
+#   命令/哈希见 docs/STAGE4_STATUS.md §6、docs/STAGE4_CLOSEOUT.md §2.4
 
 # 4) 文档本地链接
 python scripts/check_doc_links.py
 ```
 
-> `scripts/check_reference_metrics.sh` 本轮**没有运行**（避免覆盖 `build/metrics` 的旧证据）；
-> 它只是 round175 的旧 drift guard，不是 Stage-5 门槛。旧 `build/metrics/*.png` 不能当 final-HEAD
-> 证据（§1.4）。
+> `scripts/check_reference_metrics.sh` 未运行（避免覆盖 `build/metrics` 的旧证据）；它只是 round175 的旧
+> drift guard，不是 Stage-5 门槛。旧 `build/metrics/*.png` 不能当 final-HEAD 证据（§1.4）。
+> R682 的旧命令/工件（`build/recon/round682/...`；s1 canonical sha `6a3c0baf…`）保留作对照。
+
 
 ### 5.2 工件清单
 
@@ -443,6 +448,13 @@ python scripts/check_doc_links.py
 | `build/recon/round678/s4_oracleaudit_REPORT.md` | 历史：Round 678 口径 7 组 oracle-derived state 0/7（69 checks PASS）；Round 683 同 run tick451 回填 4 组 memory-verified、Round 685 解 K、Round 686 删 width 字段 |
 | `build/recon/round686/overlayclean686_gate.json` | Round 686 canonical default gate（sha256 `295e627d…`；numeric+raw PASS 7、pending [P208]） |
 | `build/recon/round686/s4_overlayclean686_REPORT.md` | Round 686：overlay 删 `hud_canvas_width`；gate/trace 只差 hash；oracle list 重写 |
+| `build/recon/round686/reference_final/{s1_road,s2_tunnel,hud_start}.png` | R686 canonical 三图（s1 sha `e95ac8bb…`；s2/hud byte-identical to R682）；`metrics_report.json` sha `958f1f66…`、`variants_report.json` |
+| `build/recon/round686/present_final/present_engine_4k.png` / `present_engine_4k_truedefault.png` | R686 (A)/(B) PNG（sha `6e2e8d20…` / `27052518…`） |
+| `build/recon/round686/present_final/present_compare.json` / `present_compare_truedefault_vs_tick451_retail.json` | R686 (A)/(B) 对比（sha `c8cf77fb…` / `99e736a5…`；legacy `stage4_report_eligible=true` 读旧 audit） |
+| `build/recon/round686/present_final/present_classes/present_class_stats.json` | R686 (A) class 诊断（report-only） |
+| `build/recon/round686/s5_present686_REPORT.md` | R686 present 重跑报告（sha `6833574e…`） |
+| `build/recon/round686/s5_ref686_REPORT.md` | R686 三张参考图报告（sha `5f77edec…`） |
+| `build/recon/round686/run8_gate.json` / `run8_actual.bin` / `run8_overlay_no_k.json` | R686 run8 no-K（sha `2aafc57f…` / `5f3db19d…` / `7be5903f…`） |
 | `build/recon/round681/s5_plan681_REPORT.md` | 阶段 5 plan（口径、应含内容） |
 | 外部未改输入 | `build/recon/journals/pairfinal.rdc_4k.png`（sha `4cca14b7…`）、`build/recon/agent_round505/same_tick_hud_v4/same_run_4k.png`（sha `5a48141e…`） |
 
@@ -472,6 +484,8 @@ python scripts/check_doc_links.py
   “8 / 7”小计与它自己的逐项状态不一致）。明细写稿/校验报告：`build/recon/round682/s5_doc682_REPORT.md`（gitignored）。
 - 状态一句话：**阶段 5 检查已执行；参考图观感未达到“最低通过”；memory-gated 证据 PASS 4/20（Round 683 specular 澄清后；原 PASS 3/20；T4 仅 specular-enable 语义 PASS、M2 CLOSED）；gate `ready=false`；未宣布整体完成。**
 - **Round 683 specular 更正（只改 specular 判定，不改 Round 682 的像素数字/观感结论）**：retail tick451 oracle 539/539 draws flags bit3 clear、engine 逐组相同 → gate 全组 `engine_specular_enabled_vertices=0` 与 retail 一致，无 per-vertex specular（spec 字段非零但被 shader 忽略）。T4 的 UNVERIFIED 与 M2 撤回 → 小计 PASS 4 / PARTIAL 9 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 1（20 项）；15 个 REFERENCE 项 PASS 4 / PARTIAL 7 / DATA GAP 2 / UNVERIFIED 2。证据：`build/recon/round683/s5_spec683_REPORT.md`。
+
+- **Round 687 同步（present/参考数字 → R686）**：R687 只改文档（本文件、STAGE4_STATUS、STAGE4_CLOSEOUT）；把 §0/§1.1/§1.2–1.5/§2.3/§3/§4/§5.1–5.2 的参考图与 present 主数字从 R682 更新为 R686（R682 数字保留对照）；新增 R686 归因说明（6,686 px、8 个 marker quad 0.75、R685 `marker_driver_scale`；`rival_206` HSV 无像素差；s1 的 539 px 为既有 sky 非确定性）。未改代码/gate/阈值/overlay/config，未 cargo、未重跑 gate/present、未启动游戏；`check_doc_links.py` 结果见 `build/recon/round687/s4_docsync687_REPORT.md`。
 
 ---
 
@@ -560,3 +574,11 @@ python scripts/check_doc_links.py
 - env = `build/recon/round686/overlayclean686_env.json`（= `build/recon/round678/lead_env_canonical.json` 仅 `NFS4_CAPTURED_STATE_OVERLAY` 指到 worktree 的 overlay、`NFS4_ACTUAL_DRAW_TRACE`/`_FRAME` 改指 round686；不设 `NFS4_HUD_CANVAS_WIDTH`；`NFS4_CAPTURED_PRIMARY_K` 仍在 env 中但被忽略）。trace `build/recon/round686/overlayclean686_actual.bin`（sha256 `e6404434…`），gate `build/recon/round686/overlayclean686_gate.json`（sha256 `295e627d…`），committed 为 `docs/data/round678_canonical_gate_result.json`；manifest `docs/data/round678_canonical_default_gate_manifest.json`（`round686_update`）。
 - **gate 结果**：`numeric_pass_pipelines=[P207,P327,P328,P447,P448,P537,P538]`、`raw_bit_pass` 同 7、`pending=[P208]`、`raw_bit_pending=[]`、`out_of_scope=[P551]`、`ready=false`、`stage4_v4_gate PARTIAL_NOT_READY`（与 R678/R685 相同）；P207 `MAPPED_COMPOSITE_FULL_NUMERIC_PASS`：hud_main **868/868**（2604 v，raw 2604/2604）、sky 132/132、fade 8/8、composite **1008/1008**、raw **3024/3024**；P208 `UNTRACKED_NOT_COMPARED`（best overlap 5/106）。与 R678 gate JSON 的差异只有 `/inputs/trace` 与 36 处 per-process engine pipeline hash 字段（共 37 条 JSON 差异）；trace（1,041,600 B）除 1280 个 8-byte pipeline-hash word 外逐字节相同。engine log 无 `captured overlay hud_canvas_width` 行（字段已删；默认 3840），仍有 `captured overlay hud_opponents: 8 state-built rows` 与 `integer HSV formula ... (NFS4_CAPTURED_PRIMARY_K ignored)`。
 - **oracle-derived 列表（Round 683 同 run tick451 直读 + Round 685 公式，58/58 checks）**：`hud_canvas_width` 已不再是 state（物理屏宽 3840，`dword_853A98` 直读；marker 0.75 = driver `sub_10039380` 的 `(H/480)/(W/640)`；Round 686 overlay 已删字段）；`rival_primary_k` 已解（整数 HSV 公式，`sub_4EDF60` RGB→HSV + `sub_4EE210` HSV→RGB，paint `racer+0x98C` / Vh `+0xA28` / sky `0xFFA0A0C8`，非 state，K 仅 legacy fallback）；`hud_opponents.name`（`0x7C4D64+0x70i+4`）、`hud_map_mode`（`0x7C3DB4`=1）、`hud_best_lap_ticks`（`dword_7C4B28`=6006）、cloud grid（`0x7C8B68`/`0x7C9354` 各 2028 B + scroll）为 **memory-verified**（Round 683 同 run tick451 直读，per-run 排列/随机不可跨 run 套用）；**`rival_extra_parts` 仍 UNKNOWN**（无字段/无读点）。M3 因此仍 PARTIAL，但只剩 `rival_extra_parts` 一项 UNKNOWN。
+
+### Round 687 同步：present / 参考图主数字 → Round 686（HEAD `1c0f613c`）
+
+来源：`build/recon/round686/s5_present686_REPORT.md`、`s5_ref686_REPORT.md`、`s4_finalgate686_REPORT.md`、`s4_overlayclean686_REPORT.md`（只读引用；R687 未重跑）。本文件 R682 数字保留为历史对照。
+
+- **参考图 R686**：`s1_road` **53.018380**（R682 53.017376，+0.001004）、`s2_tunnel` **40.629711**、`hud_start` **41.529386**（s2/hud 与 R682 PNG byte-identical）。s1 的 +0.001004 来自既有 sky/cloud 非确定性的 539 px（R686 14 次 run = 7 变体，MAE 范围 53.017319..53.034225）。R685 的 HSV/marker 改动在这三个 legacy reference config 上没被走到（无 captured overlay、static_cam→skip_countdown→不走 marker 公式）。结论不变：参考图观感未达“最低通过”。
+- **present R686**（report-only）：(A) **0.247662117**（R682 0.220926890，+0.026735227；PSNR 34.164593、diff 68,648 px / 0.827643%）/ (B) **1.024205769**（R682 1.050917286，−0.026711516；PSNR 31.335919、diff 839,740 px / 10.124180%）。**R682→R686 归因**：两帧各差恰 6,686 px，同 mask、同逐像素 diff 值，bbox [50,160,134,252]（顶左 minimap marker 堆）；B trace 仅 record 390..397（tex 231，32×32，8 个 marker quad：7×60→45、1×84→63，中心不变，比例 0.75）变化 = R685 marker driver scale `(H/480)/(W/640)`；A 的 marker draws 7153/7154 贡献全局 MAE delta 99.73%；B marker 区绝对误差 222,029→473。`rival_206` 整数 HSV 公式在这两帧无像素/顶点差；A 的 sim_tick 4↔5 是 wall-clock probe jitter，PNG sha 相同。present 非 PASS、不参与 gate、不是参考图对照。
+- **gate / oracle**：canonical default（overlay 无 `hud_canvas_width`）numeric+raw PASS 7、pending [P208]；run8 no-K numeric 8/8、raw pending [P208]；6-tick R686 6/6 numeric+raw PASS；oracle-derived 仅 `rival_extra_parts` UNKNOWN（R683 内存回填 4 组、R685 解 K、R686 去 width；`hud_canvas_width` 物理 3840 内存直读、`rival_primary_k` 整数 HSV 公式）。详见 `docs/STAGE4_STATUS.md`、`docs/STAGE4_CLOSEOUT.md`。

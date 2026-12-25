@@ -1,10 +1,10 @@
 {
  "schema": "round678_canonical_default_gate_manifest",
  "date": "2026-12-25",
- "round": 691,
- "generated_at": "2026-12-25T15:09:44+08:00",
- "base_commit": "76bea1e42f41eaad027e788d558ca0968a1f843e",
- "purpose": "Round 691: committed canonical tick451 default gate artifact refreshed from the Round 686 gate (sha256 295e627d...) to the latest Round 689 post-merge verify gate (sha256 5702abb2...; numbers identical to the Round 688 gate sha256 b37ebb47...). Canonical default = default env + docs/data/round678_tick451_canonical_overlay.json (no hud_canvas_width since R686, no rival_extra_parts/rival_primary_k since R688) -> R505 tick451 v4 gate, 960x540, 2 frames.",
+ "round": 694,
+ "generated_at": "2026-12-25T15:47:17+08:00",
+ "base_commit": "e8b3b166a2255bb9379605b679e4aefddf635e0e",
+ "purpose": "Round 694: committed canonical tick451 default gate artifact refreshed from the Round 691-693 R689 verify gate (sha256 5702abb2..., 72,617 B) to the Round 693 gatespec693 canonical gate (sha256 0f745396..., 75,594 B) produced by the post-gatespec gate script (sha256 8fd4a174...). The Round 693 gate run read the Round 692 canonical default engine trace (sha256 077a1dac...). Existing numeric/boolean/status leaves are unchanged (0 diff); old-vs-new differences are 1 inputs.trace path, 36 per-process engine pipeline hash leaves, 10 spec_semantics strings, plus 20 new v4_specular* leaves (10 numeric = 0, 10 boolean = true). Canonical default = default env + docs/data/round678_tick451_canonical_overlay.json (no hud_canvas_width since R686, no rival_extra_parts/rival_primary_k since R688) -> R505 tick451 v4 gate, 960x540, 2 frames.",
  "canonical_overlay": {
   "path": "docs/data/round678_tick451_canonical_overlay.json",
   "sha256": "da1d1b053045531d9af104c19ee2b99a7382f32a2c85aead7ec4da5699b24555",
@@ -28,18 +28,18 @@
    "rival_extra_parts",
    "rival_primary_k"
   ],
-  "sha256_note": "sha256 above is the CRLF working-tree file that the Round 686/Round 688/Round 689 gate runs read (50,060 B); the git blob is LF-normalized (committed_blob_sha256_lf).",
+  "sha256_note": "sha256 above is the CRLF working-tree file (50,060 B) that the Round 686 / Round 688 / Round 689 / Round 692 canonical runs read; the git blob is LF-normalized (committed_blob_sha256_lf).",
   "eol_note": "git normalized CRLF->LF when committing (i/lf, w/crlf), so the committed blob sha256 differs from the working-tree file; parsed JSON content and key order are identical."
  },
  "canonical_env": {
-  "path": "build/recon/round689/s4_gateverify689_canon_env.json",
-  "sha256": "af5b026e3f5d1879d9a53b9053c384db995d120eab3c25d8080e4b742e31453f",
-  "size_bytes": 6042,
+  "path": "build/recon/round692/s4_gammadef692_canon_env.json",
+  "sha256": "1f23df5e156bebedfa237dc11278d9d55d9c7ca1c917fdee9b5589b3e9ad1d2a",
+  "size_bytes": 6038,
   "base": "build/recon/round678/lead_env_canonical.json",
   "base_sha256": "a2c1c0b3d874a506f96aa21385395eb4f9551b0064df00750cf76730f2d9cf2a",
   "overrides": {
-   "NFS4_CAPTURED_STATE_OVERLAY": "docs/data/round678_tick451_canonical_overlay.json (raw env value: D:\\GitHub\\nfs4\\build\\tmp\\wt_round689_gateverify\\docs\\data\\round678_tick451_canonical_overlay.json, sha256 da1d1b053045531d9af104c19ee2b99a7382f32a2c85aead7ec4da5699b24555)",
-   "NFS4_ACTUAL_DRAW_TRACE": "build/recon/round689/s4_gateverify689_canon_actual.bin",
+   "NFS4_CAPTURED_STATE_OVERLAY": "docs/data/round678_tick451_canonical_overlay.json (raw env value: D:\\GitHub\\nfs4\\build\\tmp\\wt_round692_gammadef\\docs\\data\\round678_tick451_canonical_overlay.json, sha256 da1d1b053045531d9af104c19ee2b99a7382f32a2c85aead7ec4da5699b24555)",
+   "NFS4_ACTUAL_DRAW_TRACE": "build/recon/round692/s4_gammadef692_canon_actual.bin",
    "NFS4_ACTUAL_DRAW_TRACE_FRAME": "1"
   },
   "absent_enforced": [
@@ -47,55 +47,56 @@
    "NFS4_CAPTURED_RIVAL_EXTRA_PARTS",
    "NFS4_CAPTURED_PRIMARY_K"
   ],
-  "absent_confirmed_in_round689_env": {
-   "NFS4_HUD_CANVAS_WIDTH": true,
-   "NFS4_CAPTURED_RIVAL_EXTRA_PARTS": true,
-   "NFS4_CAPTURED_PRIMARY_K": true
-  },
   "applied_evidence": [
    "captured overlay hud_opponents: 8 state-built rows",
    "captured overlay ...round678_tick451_canonical_overlay.json: 8 captured racer centres+bases applied, tick451 frozen (start_tick 512)",
    "no \"captured overlay hud_canvas_width\" log line (field absent; engine default physical W=3840)",
    "captured rival slot-206 colours: integer HSV formula from racer+0x98C paint and +0xA28 V for 7 rivals (NFS4_CAPTURED_PRIMARY_K ignored)",
-   "engine log scan: captured rival extra parts=0, captured rival primary k=0, NFS4_CAPTURED_RIVAL_EXTRA_PARTS=0 (R689 finalgate689.json)"
+   "engine log scan: captured rival extra parts=0, captured rival primary k=0, NFS4_CAPTURED_RIVAL_EXTRA_PARTS=0 (R692 finalgate692.json)"
   ],
-  "note": "Round 689 verify env = round678/lead_env_canonical.json with NFS4_CAPTURED_RIVAL_EXTRA_PARTS and NFS4_CAPTURED_PRIMARY_K removed; the overlay has no hud_canvas_width. The R689 env still records the absolute worktree overlay path the run read (byte-identical to the tracked overlay, sha da1d1b053045531d9af104c19ee2b99a7382f32a2c85aead7ec4da5699b24555)."
+  "note": "Round 692 canonical env = round678/lead_env_canonical.json with NFS4_CAPTURED_RIVAL_EXTRA_PARTS and NFS4_CAPTURED_PRIMARY_K removed; it differs from the Round 689 canonical env only in NFS4_ACTUAL_DRAW_TRACE and the absolute worktree overlay path (wt_round692_gammadef). The overlay has no hud_canvas_width. The R692 env still records the absolute worktree overlay path the run read (byte-identical to the tracked overlay, sha da1d1b053045531d9af104c19ee2b99a7382f32a2c85aead7ec4da5699b24555).",
+  "absent_confirmed_in_round692_env": {
+   "NFS4_HUD_CANVAS_WIDTH": true,
+   "NFS4_CAPTURED_RIVAL_EXTRA_PARTS": true,
+   "NFS4_CAPTURED_PRIMARY_K": true
+  }
  },
  "gate_inputs": {
-  "gate_json_source": "build/recon/round689/s4_gateverify689_canon_gate.json",
-  "gate_json_source_sha256": "5702abb27547ca117bf173aa5f3e59c469638bee8c5f551e421f94788215cf5a",
-  "trace": "build/recon/round689/s4_gateverify689_canon_actual.bin",
-  "trace_sha256": "6f52b6509f13fa2a79a3fbc10d6a363ebcbbd97c6fb9251e4cd3c2a51f914eec",
+  "gate_json_source": "build/recon/round693/s4_gatespec693_canon_gate.json",
+  "gate_json_source_sha256": "0f7453960575079ec59f5984a1b53fb08a27b3104aac1ece793fc4eb89e88e82",
+  "trace": "build/recon/round692/s4_gammadef692_canon_actual.bin",
+  "trace_sha256": "077a1dac14d45593fd76a390f22cec92af62c2b0ded2874f6e7a5eaf762eae33",
   "trace_bytes": 1041600,
   "v4_vb": "build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin",
   "v4_vb_sha256": "076db852b00bcf35dd1c41f4eef3729e2d08f4ef95b15640e06b970e2c59e314",
   "v4_meta": "build/recon/agent_round506/p4_rival/v6d_oracle_meta.jsonl",
   "v4_meta_sha256": "332e089887527da21d07a3b2676c62d647475b53edc992bf76647c565004d75c",
-  "state_json": "build/recon/round672/lead_state_truedefault.json",
+  "state_json": "build/recon/round692/s4_gammadef692_canon_state.json",
   "state_json_sha256": "adef8ef91d98eb31f61abe032eca7cda1b5da1ddbdb90a87c229d33dcac2e553",
   "config": "configs/state_bridge_grid.yaml",
-  "config_sha256": "bcbc3b95017ecba789c614246a0aa245b66ee120d64898269b61134deec9d65d",
+  "config_sha256": "645985e88eb1d0b3daf06b8ef5991de9bc4188981a279e8acbc278f581624bc1",
   "resolution": [
    960,
    540
   ],
   "frames": 2,
   "gate_script": "tools/memory_recon/stage4_v4_gate.py",
-  "gate_script_sha256": "5b8dba50432b627be0ce8e0f786ba88029dd51fb2b9724d69c4c7d362011f3b5",
+  "gate_script_sha256": "8fd4a174a5276e7d757a8ab6e7013b40976649976e051574994c2f5b0906e0a2",
   "gate_json_inputs": {
-   "trace": "build/recon/round689/s4_gateverify689_canon_actual.bin",
+   "trace": "build/recon/round692/s4_gammadef692_canon_actual.bin",
    "v4_vb": "D:\\GitHub\\nfs4\\build\\recon\\agent_round505\\same_tick_hud_v4\\hud_buffers\\primary_seq403_tick451.bin",
    "v4_meta": "D:\\GitHub\\nfs4\\build\\recon\\agent_round506\\p4_rival\\v6d_oracle_meta.jsonl"
   },
-  "gate_json_inputs_note": "verbatim /inputs object of the committed gate JSON; v4_vb/v4_meta are absolute Windows paths in the R689 gate JSON, the same files as the relative paths above."
+  "gate_json_inputs_note": "verbatim /inputs object of the committed gate JSON; v4_vb/v4_meta are absolute Windows paths in the R693 gate JSON, the same files as the relative paths above. The R693 gate was run on the R692 trace.",
+  "state_json_note": "Round 692 canonical state; byte-identical to build/recon/round672/lead_state_truedefault.json (sha256 adef8ef91d98eb31f61abe032eca7cda1b5da1ddbdb90a87c229d33dcac2e553)."
  },
  "result": {
   "gate_json": "docs/data/round678_canonical_gate_result.json",
-  "gate_json_sha256": "5702abb27547ca117bf173aa5f3e59c469638bee8c5f551e421f94788215cf5a",
-  "gate_json_bytes": 72617,
-  "gate_json_sha256_committed_blob_lf": "4ea9be1b7dad3c6fff2047cabc7ed5786450ae1c3275fa48c270d15501601d16",
-  "gate_json_source": "build/recon/round689/s4_gateverify689_canon_gate.json",
-  "gate_json_source_sha256": "5702abb27547ca117bf173aa5f3e59c469638bee8c5f551e421f94788215cf5a",
+  "gate_json_sha256": "0f7453960575079ec59f5984a1b53fb08a27b3104aac1ece793fc4eb89e88e82",
+  "gate_json_bytes": 75594,
+  "gate_json_sha256_committed_blob_lf": "8d6db8dce7e5a202301df9fb270066d6843cfe8db0a8648cdcb995b6ab195f63",
+  "gate_json_source": "build/recon/round693/s4_gatespec693_canon_gate.json",
+  "gate_json_source_sha256": "0f7453960575079ec59f5984a1b53fb08a27b3104aac1ece793fc4eb89e88e82",
   "byte_identical_to_source_working_tree": true,
   "status": "stage4_v4_gate PARTIAL_NOT_READY",
   "ready": false,
@@ -172,17 +173,19 @@
    "best_overlap_coverage": 0.04716981132075472,
    "counts_equal": false
   },
-  "previous_committed_gate_json_sha256": "295e627d87f94687db21e5f668e5f114979e3b93608867047ac9311860505ce7",
-  "previous_committed_gate_json_sha256_committed_blob_lf": "d672954398690f59cf30dac8555be8190811c2a613a39177da91e6e9d88a3583",
+  "previous_committed_gate_json_sha256": "5702abb27547ca117bf173aa5f3e59c469638bee8c5f551e421f94788215cf5a",
+  "previous_committed_gate_json_sha256_committed_blob_lf": "4ea9be1b7dad3c6fff2047cabc7ed5786450ae1c3275fa48c270d15501601d16",
   "round688_gate_json_sha256": "b37ebb47dada704a3c68e6d2acae3927fd39dc2140cfd69d1b9f9ab6b5596b6d",
   "round688_trace_sha256": "0d5b1a1e33de83431bc1d4a36d7543076379ec516cda56bce369e1d38d98ee22",
   "round688_env_sha256": "22d6bfb78aead0dd5e05cc1c187f63c2219a404b79c6fd64da262f29dc9267ef",
   "round689_finalgate_json_sha256": "74420101170a1ab65a77649e259ea4cfcf0e75b7ba3f8e438684675b327bbf71",
-  "round689_finalgate_checks": "113/113"
+  "round689_finalgate_checks": "113/113",
+  "round692_finalgate_json_sha256": "4698989305faf24c15a0961931d4a76d0e03a45929c2e311a803fa72adb9aa9f",
+  "round692_finalgate_checks": "113/113"
  },
  "reproduction": {
   "engine_cmd": [
-   "build/recon/round689/nfs4_gateverify689.exe",
+   "build/recon/round692/nfs4_gammadef692.exe",
    "--config",
    "configs/state_bridge_grid.yaml",
    "--width",
@@ -192,59 +195,100 @@
    "--frames",
    "2",
    "--state-json",
-   "build/recon/round672/lead_state_truedefault.json"
+   "build/recon/round692/s4_gammadef692_canon_state.json"
   ],
   "gate_cmd": [
    "python",
    "tools/memory_recon/stage4_v4_gate.py",
    "--trace",
-   "build/recon/round689/s4_gateverify689_canon_actual.bin",
+   "build/recon/round692/s4_gammadef692_canon_actual.bin",
    "--v4-vb",
    "build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin",
    "--meta",
    "build/recon/agent_round506/p4_rival/v6d_oracle_meta.jsonl",
    "--out-json",
-   "build/recon/round689/s4_gateverify689_canon_gate.json"
+   "build/recon/round693/s4_gatespec693_canon_gate.json"
   ],
-  "runner": "build/recon/round689/run_gateverify689.py",
-  "runner_sha256": "defab484604abe184311a2ac18c54def651b80c5572232b2fa7dfc770f81928f",
-  "engine_log": "build/recon/round689/s4_gateverify689_canon_run.log",
-  "gate_log": "build/recon/round689/s4_gateverify689_canon_gate.log",
-  "note": "Commands as executed by the Round 689 post-merge verify (finalgate689.json, 113/113 assertions). Round 691 did not rerun the engine or the gate and did not run cargo: it only refreshed the committed docs/data artifact + manifest from the already-recorded Round 689 output."
+  "runner": "build/recon/round692/run_gammadef692.py",
+  "runner_sha256": "8cda9503ce9a5a784b0b7f97557c6e86f39a30e460fa1828239a179fb8efb33f",
+  "engine_log": "build/recon/round692/s4_gammadef692_canon_run.log",
+  "gate_log": "build/recon/round693/s4_gatespec693_canon_gate.log",
+  "note": "engine_cmd as executed by Round 692 (finalgate692.json, 113/113 assertions, pre-R693 gate script); gate_cmd as executed by Round 693 s4-gatespec on the R692 trace (Round 693 report). Round 694 did not rerun either: it only refreshed the committed docs/data artifact + manifest from the recorded Round 693 output."
  },
- "hash_convention": "sha256 values refer to working-tree files on this Windows checkout (core.autocrlf=true; JSON files have CRLF line endings) unless the key says committed_blob_lf. Git stores LF-normalized blobs: canonical overlay blob sha256 da1d1b053045531d9af104c19ee2b99a7382f32a2c85aead7ec4da5699b24555 (unchanged); committed gate result blob sha256 4ea9be1b7dad3c6fff2047cabc7ed5786450ae1c3275fa48c270d15501601d16 (was d672954398690f59cf30dac8555be8190811c2a613a39177da91e6e9d88a3583).",
+ "hash_convention": "sha256 values refer to working-tree files on this Windows checkout (core.autocrlf=true; JSON files have CRLF line endings) unless the key says committed_blob_lf. Git stores LF-normalized blobs: canonical overlay blob sha256 da1d1b053045531d9af104c19ee2b99a7382f32a2c85aead7ec4da5699b24555 (unchanged); committed gate result blob sha256 8d6db8dce7e5a202301df9fb270066d6843cfe8db0a8648cdcb995b6ab195f63 (was 4ea9be1b7dad3c6fff2047cabc7ed5786450ae1c3275fa48c270d15501601d16).",
  "comparison_to_previous_committed_gate": {
-  "old_gate_json": "docs/data/round678_canonical_gate_result.json@76bea1e4",
-  "old_gate_json_source": "build/recon/round686/overlayclean686_gate.json",
-  "old_gate_json_sha256": "295e627d87f94687db21e5f668e5f114979e3b93608867047ac9311860505ce7",
-  "new_gate_json_sha256": "5702abb27547ca117bf173aa5f3e59c469638bee8c5f551e421f94788215cf5a",
-  "total_leaf_diffs": 39,
-  "non_hash_field_diffs_only": [
-   "/inputs/trace",
-   "/inputs/v4_meta",
-   "/inputs/v4_vb"
-  ],
+  "old_gate_json": "docs/data/round678_canonical_gate_result.json@e8b3b166",
+  "old_gate_json_source": "build/recon/round689/s4_gateverify689_canon_gate.json",
+  "old_gate_json_sha256": "5702abb27547ca117bf173aa5f3e59c469638bee8c5f551e421f94788215cf5a",
+  "new_gate_json_sha256": "0f7453960575079ec59f5984a1b53fb08a27b3104aac1ece793fc4eb89e88e82",
+  "old_leaf_count": 1688,
+  "new_leaf_count": 1708,
+  "added_leaves": 20,
+  "removed_leaves": 0,
+  "changed_leaves": 47,
+  "changed_leaf_breakdown": {
+   "input_path": 1,
+   "per_process_pipeline_hash": 36,
+   "spec_semantics": 10,
+   "other": 0
+  },
   "path_field_diffs": [
    {
     "json_path": "/inputs/trace",
-    "old": "build/recon/round686/overlayclean686_actual.bin",
-    "new": "build/recon/round689/s4_gateverify689_canon_actual.bin"
-   },
-   {
-    "json_path": "/inputs/v4_meta",
-    "old": "build/recon/agent_round506/p4_rival/v6d_oracle_meta.jsonl",
-    "new": "D:\\GitHub\\nfs4\\build\\recon\\agent_round506\\p4_rival\\v6d_oracle_meta.jsonl"
-   },
-   {
-    "json_path": "/inputs/v4_vb",
-    "old": "build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin",
-    "new": "D:\\GitHub\\nfs4\\build\\recon\\agent_round505\\same_tick_hud_v4\\hud_buffers\\primary_seq403_tick451.bin"
+    "old": "build/recon/round689/s4_gateverify689_canon_actual.bin",
+    "new": "build/recon/round692/s4_gammadef692_canon_actual.bin"
    }
   ],
   "pipeline_hash_field_diffs": 36,
+  "spec_semantics_field_diffs": 10,
+  "spec_semantics_changed_paths": [
+   "/pipelines/P207/composite/subsets/fade/stats/spec_semantics",
+   "/pipelines/P207/composite/subsets/hud_main/stats/spec_semantics",
+   "/pipelines/P207/composite/subsets/sky/stats/spec_semantics",
+   "/pipelines/P207/hud_main_subset/spec_semantics",
+   "/pipelines/P327/spec_semantics",
+   "/pipelines/P328/spec_semantics",
+   "/pipelines/P447/spec_semantics",
+   "/pipelines/P448/spec_semantics",
+   "/pipelines/P537/spec_semantics",
+   "/pipelines/P538/spec_semantics"
+  ],
   "numeric_field_diffs": 0,
-  "status_or_string_field_diffs_outside_paths_and_hashes": 0,
-  "summary": "All gate numbers/status fields are identical to the Round 686 gate, the Round 688 gate and the Round 689 verify gate (canonical tick451 R505 oracle, 960x540). Only 3 input path fields vs R686 (1 vs R688) and 36 per-process engine pipeline hash fields differ (39 JSON leaves vs R686, 37 vs R688). Traces: R689 vs R688 masked-equal 640/640 records (finalgate689 baseline_comparison); R688 vs R686 differs only in first_index/first_vertex offsets (vertex payload 0 diff)."
+  "boolean_field_diffs": 0,
+  "status_or_other_non_hash_string_field_diffs": 0,
+  "added_leaves_detail": {
+   "v4_specular_enabled_vertices": {
+    "count": 10,
+    "all_value": 0
+   },
+   "v4_specular_enable_metadata_aligned": {
+    "count": 10,
+    "all_value": true
+   }
+  },
+  "added_leaf_paths": [
+   "/pipelines/P207/composite/subsets/fade/stats/v4_specular_enable_metadata_aligned",
+   "/pipelines/P207/composite/subsets/fade/stats/v4_specular_enabled_vertices",
+   "/pipelines/P207/composite/subsets/hud_main/stats/v4_specular_enable_metadata_aligned",
+   "/pipelines/P207/composite/subsets/hud_main/stats/v4_specular_enabled_vertices",
+   "/pipelines/P207/composite/subsets/sky/stats/v4_specular_enable_metadata_aligned",
+   "/pipelines/P207/composite/subsets/sky/stats/v4_specular_enabled_vertices",
+   "/pipelines/P207/hud_main_subset/v4_specular_enable_metadata_aligned",
+   "/pipelines/P207/hud_main_subset/v4_specular_enabled_vertices",
+   "/pipelines/P327/v4_specular_enable_metadata_aligned",
+   "/pipelines/P327/v4_specular_enabled_vertices",
+   "/pipelines/P328/v4_specular_enable_metadata_aligned",
+   "/pipelines/P328/v4_specular_enabled_vertices",
+   "/pipelines/P447/v4_specular_enable_metadata_aligned",
+   "/pipelines/P447/v4_specular_enabled_vertices",
+   "/pipelines/P448/v4_specular_enable_metadata_aligned",
+   "/pipelines/P448/v4_specular_enabled_vertices",
+   "/pipelines/P537/v4_specular_enable_metadata_aligned",
+   "/pipelines/P537/v4_specular_enabled_vertices",
+   "/pipelines/P538/v4_specular_enable_metadata_aligned",
+   "/pipelines/P538/v4_specular_enabled_vertices"
+  ],
+  "summary": "All existing numeric, boolean and status leaves of the committed R689 verify gate are identical in the R693 gatespec693 gate (0 diff). Because the R693 gate ran on the R692 trace, old-vs-new also differs in /inputs/trace and 36 per-process engine pipeline hash leaves. The remaining changes are exactly the post-gatespec additions: 10 spec_semantics strings updated plus 20 new v4_specular* leaves (10 v4_specular_enabled_vertices=0, 10 v4_specular_enable_metadata_aligned=true); 47 changed + 20 added, 0 removed. Gate outcome unchanged: numeric+raw PASS 7, pending [P208], raw pending [], ready=false."
  },
  "comparison_to_round688_gate": {
   "file": "build/recon/round688/s4_extradepth688_canon_gate.json",
@@ -301,7 +345,10 @@
   "round686_gate_json_sha256": "295e627d87f94687db21e5f668e5f114979e3b93608867047ac9311860505ce7",
   "round686_gate_json_source": "build/recon/round686/overlayclean686_gate.json",
   "round688_gate_json_sha256": "b37ebb47dada704a3c68e6d2acae3927fd39dc2140cfd69d1b9f9ab6b5596b6d",
-  "round688_note": "Round 688 gate/trace artifacts remain in gitignored build/recon/round688/; Round 689 post-merge verify reran all three configurations (canonical/run8/6-tick) with 113/113 assertions and identical numbers (finalgate689.json)."
+  "round688_note": "Round 688 gate/trace artifacts remain in gitignored build/recon/round688/; Round 689 post-merge verify reran all three configurations (canonical/run8/6-tick) with 113/113 assertions and identical numbers (finalgate689.json).",
+  "round689_gate_json_sha256": "5702abb27547ca117bf173aa5f3e59c469638bee8c5f551e421f94788215cf5a",
+  "round689_gate_json_source": "build/recon/round689/s4_gateverify689_canon_gate.json",
+  "round691_committed_note": "Round 691-693 committed gate JSON was the R689 verify gate 5702abb2...; it was superseded by the R693 gatespec693 gate 0f745396... in Round 694."
  },
  "round691_update": {
   "date": "2026-12-25",
@@ -329,5 +376,104 @@
   "no_cargo": true,
   "no_gate_rerun": true,
   "report": "build/recon/round691/s4_gateartifact691_REPORT.md"
+ },
+ "comparison_to_round692_pre693_gate": {
+  "file": "build/recon/round692/s4_gammadef692_canon_gate.json",
+  "sha256": "ea3821303154e91789fba08d33e076858aa2b0f29c33752572722e0984fb7f15",
+  "note": "same R692 trace, same inputs: this isolates the Round 693 gate-script change from the Round 689->692 trace/hash change.",
+  "old_leaf_count": 1688,
+  "new_leaf_count": 1708,
+  "changed_leaves": 10,
+  "added_leaves": 20,
+  "removed_leaves": 0,
+  "changed_leaf_breakdown": {
+   "spec_semantics": 10,
+   "other": 0
+  },
+  "numeric_field_diffs": 0,
+  "boolean_field_diffs": 0,
+  "summary": "Round 692 pre-693 gate -> Round 693 gatespec693 gate: 20 added leaves (10 v4_specular_enabled_vertices=0, 10 v4_specular_enable_metadata_aligned=true), 10 changed spec_semantics strings, 0 removed, 0 numeric/boolean diff. Matches build/recon/round693/s4_gatespec693_evidence.json."
+ },
+ "artifacts_build_recon_round693": {
+  "trace": {
+   "path": "build/recon/round692/s4_gammadef692_canon_actual.bin",
+   "sha256": "077a1dac14d45593fd76a390f22cec92af62c2b0ded2874f6e7a5eaf762eae33",
+   "bytes": 1041600
+  },
+  "gate_json": {
+   "path": "build/recon/round693/s4_gatespec693_canon_gate.json",
+   "sha256": "0f7453960575079ec59f5984a1b53fb08a27b3104aac1ece793fc4eb89e88e82",
+   "bytes": 75594
+  },
+  "gate_log": {
+   "path": "build/recon/round693/s4_gatespec693_canon_gate.log",
+   "sha256": "e79f72732c9191b63c105b3f522446f4d224280ecb1d7a456b1c0129c859f23b"
+  },
+  "report": "build/recon/round693/s4_gatespec693_REPORT.md",
+  "evidence": {
+   "path": "build/recon/round693/s4_gatespec693_evidence.json",
+   "sha256": "060722c3a0b7846b288e2f77eb5ce4c7bc0aa9a13ae106f965294eb5017e5b69"
+  },
+  "selftest_log": {
+   "path": "build/recon/round693/s4_gatespec693_selftest.log",
+   "sha256": "8dd16a5e62e1b78195fbc9e4ae069d30e337a121bcc7ced1dd750244ffa3c349"
+  },
+  "compare_script": {
+   "path": "build/recon/round693/compare_gatespec693.py",
+   "sha256": "5d9246ed1b9119a4b8a6f3b7216ff31df7c1742c626f9ee79c54ef5182a3d52c"
+  },
+  "gate_script": {
+   "path": "tools/memory_recon/stage4_v4_gate.py",
+   "sha256": "8fd4a174a5276e7d757a8ab6e7013b40976649976e051574994c2f5b0906e0a2"
+  },
+  "env_json": {
+   "path": "build/recon/round692/s4_gammadef692_canon_env.json",
+   "sha256": "1f23df5e156bebedfa237dc11278d9d55d9c7ca1c917fdee9b5589b3e9ad1d2a"
+  },
+  "engine_log": {
+   "path": "build/recon/round692/s4_gammadef692_canon_run.log",
+   "sha256": "1ade97153eecf60ca82c4754dabbdd9fccf440679e131f562f043e70669757a2"
+  },
+  "runner": {
+   "path": "build/recon/round692/run_gammadef692.py",
+   "sha256": "8cda9503ce9a5a784b0b7f97557c6e86f39a30e460fa1828239a179fb8efb33f"
+  },
+  "finalgate": {
+   "path": "build/recon/round692/finalgate692.json",
+   "sha256": "4698989305faf24c15a0961931d4a76d0e03a45929c2e311a803fa72adb9aa9f",
+   "checks": "113/113"
+  },
+  "binary": {
+   "path": "build/recon/round692/nfs4_gammadef692.exe",
+   "sha256": "b9519e05488827d18b21a93c78a680925ffc3b3461e803754c171094cd274c53",
+   "bytes": 10260480
+  },
+  "gitignored": true
+ },
+ "round694_update": {
+  "date": "2026-12-25",
+  "base_commit": "e8b3b166a2255bb9379605b679e4aefddf635e0e",
+  "worktree": "build/tmp/wt_round694_gateart",
+  "branch": "round694-s4-gateart",
+  "change": "docs/data/round678_canonical_gate_result.json replaced: R689 verify gate (5702abb2...) -> R693 gatespec693 canonical gate (0f745396..., 75,594 B); manifest refreshed (date/base/shas/trace/env/gate-script/comparisons).",
+  "gate_result_before": "5702abb27547ca117bf173aa5f3e59c469638bee8c5f551e421f94788215cf5a",
+  "gate_result_after": "0f7453960575079ec59f5984a1b53fb08a27b3104aac1ece793fc4eb89e88e82",
+  "gate_result_before_committed_blob_lf": "4ea9be1b7dad3c6fff2047cabc7ed5786450ae1c3275fa48c270d15501601d16",
+  "gate_result_after_committed_blob_lf": "8d6db8dce7e5a202301df9fb270066d6843cfe8db0a8648cdcb995b6ab195f63",
+  "gate_outcome": "numeric+raw PASS 7 (P207,P327,P328,P447,P448,P537,P538), pending [P208], raw pending [], ready=false (unchanged)",
+  "numeric_field_diffs_vs_old": 0,
+  "boolean_field_diffs_vs_old": 0,
+  "path_field_diffs_vs_old": [
+   "/inputs/trace"
+  ],
+  "hash_field_diffs_vs_old": 36,
+  "spec_semantics_field_diffs_vs_old": 10,
+  "added_leaves_vs_old": 20,
+  "removed_leaves_vs_old": 0,
+  "added_leaves_note": "10 v4_specular_enabled_vertices (all 0) + 10 v4_specular_enable_metadata_aligned (all true)",
+  "no_cargo": true,
+  "no_gate_rerun": true,
+  "no_engine_rerun": true,
+  "report": "build/recon/round694/s4_gateartifact694_REPORT.md"
  }
 }

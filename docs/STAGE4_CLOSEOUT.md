@@ -2,7 +2,9 @@
 
 日期：2026-12-25（Round 681 撰写；Round 687 同步到 Round 686 状态）。R681 base：`ff7dc809`；R687 同步 base：`ec2ccd25`（HEAD；worktree `build/tmp/wt_round687_docsync`，branch `round687-s4-docsync`）。R681 closeout 只写文档；R687 同步只改文档（未改代码、未 cargo、未重跑 gate/present、未启动游戏）。 R689 同步 base：`9bac83ac`（HEAD；worktree `build/tmp/wt_round689_docsync`，branch `round689-s4-docsync`）；R689 只改文档，未改代码/gate、未 cargo、未重跑 gate/present、未启动游戏。
 
-> **Round 691 gate 工件刷新（s4-gateart，base `76bea1e4`）**：committed `docs/data/round678_canonical_gate_result.json` 已从 R686 gate（sha256 `295e627d…`）换成 R689 post-merge verify canonical default gate（sha256 `5702abb2…` = `build/recon/round689/s4_gateverify689_canon_gate.json`）；数字/状态字段与 R686、R688 （`b37ebb47…`）逐项相同（仅 inputs 路径 + 36 个 per-process pipeline hash 不同）。本 closeout 的 R686/R688 判定与数字不变；下文凡把 committed gate 写作 `round686/overlayclean686_gate.json`（sha `295e627d…`）者，均为 Round 691 之前的状态/历史对照。R686 工件仍在 `build/recon/round686/`；当前 committed gate LF blob sha256 `4ea9be1b…`。报告 `build/recon/round691/s4_gateartifact691_REPORT.md`。
+> **Round 694 gate 工件刷新（s4-gateart，base `e8b3b166`，无 cargo/无重跑）**：committed `docs/data/round678_canonical_gate_result.json` 已从 R691–R693 的 R689 verify gate（sha256 `5702abb2…`，72,617 B）换成 Round 693 gatespec693 canonical default gate（sha256 `0f745396…` = `build/recon/round693/s4_gatespec693_canon_gate.json`，75,594 B；LF blob `8d6db8dc…`）；与旧 committed gate 的现有 numeric/boolean/status leaf 0 diff；差异仅 `/inputs/trace`（R692 trace `077a1dac…`）+ 36 个 per-process pipeline hash + 10 个 `spec_semantics` 文案 + 20 个新 `v4_specular*` leaf。本 closeout 的 R686/R688 判定与数字不变；下文凡称 committed gate 为 R686/R689 工件者，均为 Round 694 之前的状态/历史对照。manifest 刷新为 Round 694；报告 `build/recon/round694/s4_gateartifact694_REPORT.md`。
+
+> **Round 691 gate 工件刷新（历史：Round 691–693；s4-gateart，base `76bea1e4`）**：committed `docs/data/round678_canonical_gate_result.json` 已从 R686 gate（sha256 `295e627d…`）换成 R689 post-merge verify canonical default gate（sha256 `5702abb2…` = `build/recon/round689/s4_gateverify689_canon_gate.json`）；数字/状态字段与 R686、R688 （`b37ebb47…`）逐项相同（仅 inputs 路径 + 36 个 per-process pipeline hash 不同）。本 closeout 的 R686/R688 判定与数字不变；下文凡把 committed gate 写作 `round686/overlayclean686_gate.json`（sha `295e627d…`）者，均为 Round 691 之前的状态/历史对照。R686 工件仍在 `build/recon/round686/`；当时（Round 691）committed gate LF blob sha256 `4ea9be1b…`。报告 `build/recon/round691/s4_gateartifact691_REPORT.md`。
 
 相关文档：[PHASE_GOALS.md](PHASE_GOALS.md) 阶段 4「真正验收 / 退出门槛」、
 [STAGE4_FINAL.md](STAGE4_FINAL.md)、[STAGE4_STATUS.md](STAGE4_STATUS.md)、
@@ -55,7 +57,7 @@ P208 pending）；本文件不声称数值全过，也不声称 state 已全内�
 
 | 配置 | 当前 gate JSON / oracle | numeric PASS | numeric pending | raw-bit PASS | raw pending | ready |
 |---|---|---|---|---|---|---|
-| **canonical default（R691 起 committed = R689 verify；数字同 R686/R688）** | [round678_canonical_gate_result.json](data/round678_canonical_gate_result.json)（= `build/recon/round689/s4_gateverify689_canon_gate.json`，sha `5702abb2…`；R686 对照 `overlayclean686_gate.json` sha `295e627d…`）；R505 v4 oracle | **7**：P207,P327,P328,P447,P448,P537,P538 | **P208** | **7**（同左） | **[]** | false |
+| **canonical default（R694 起 committed = R693 gatespec693；R692 trace，数字同 R686/R688）** | [round678_canonical_gate_result.json](data/round678_canonical_gate_result.json)（= `build/recon/round693/s4_gatespec693_canon_gate.json`，sha `0f745396…`，75,594 B；R691–R693 为 R689 verify `5702abb2…`；R686 对照 `overlayclean686_gate.json` sha `295e627d…`）；R505 v4 oracle | **7**：P207,P327,P328,P447,P448,P537,P538 | **P208** | **7**（同左） | **[]** | false |
 | w2880 + hud_opponents（历史，数字同 canonical） | `build/recon/round672/lead_gate_w2880.json`；R505 v4 oracle | 7（同左） | P208 | 7（同左） | [] | false |
 | run8 oracle（R686 no-K） | `build/recon/round686/run8_gate.json`（sha `2aafc57f…`）；run8 v4 oracle | **8/8**：P207,P208,P327,P328,P447,P448,P537,P538 | **[]** | **7**：P207,P327,P328,P447,P448,P537,P538 | **[P208]** | false |
 | 旧 default（v6d overlay，3840；历史对照） | `build/recon/round672/lead_gate_truedefault.json`；R505 v4 oracle | 6：P327,P328,P447,P448,P537,P538 | P207,P208 | 6（同左） | [] | false |
@@ -174,7 +176,7 @@ oracle-derived，0/7 已直接内存化**」，不能写成「state 已全内存
 
 | 工件 | sha256（本轮复算） | 说明 |
 |---|---|---|
-| `docs/data/round678_canonical_gate_result.json` = `build/recon/round689/s4_gateverify689_canon_gate.json` | `5702abb27547ca117bf173aa5f3e59c469638bee8c5f551e421f94788215cf5a` | R691 刷新的 committed canonical default gate（数字同 R686/R688），72,617 B；R686 源 `overlayclean686_gate.json` 仍为 `295e627d…`，72,550 B |
+| `docs/data/round678_canonical_gate_result.json` = `build/recon/round693/s4_gatespec693_canon_gate.json` | `0f7453960575079ec59f5984a1b53fb08a27b3104aac1ece793fc4eb89e88e82` | R694 刷新的 committed canonical default gate（现有数字/状态同 R688/R686；含 20 个 `v4_specular*` leaf + 10 个 `spec_semantics` 文案），75,594 B；R691–R693 曾为 R689 verify gate `5702abb2…`（72,617 B）；R686 源 `overlayclean686_gate.json` 仍为 `295e627d…`，72,550 B |
 | `build/recon/round686/overlayclean686_actual.bin` | `e6404434f0daa4f08c842adc082f3a265b518668bb6a7e77493f12f55cdd1dd4` | R686 canonical engine trace（1,041,600 B） |
 | `docs/data/round678_tick451_canonical_overlay.json` | `da1d1b053045531d9af104c19ee2b99a7382f32a2c85aead7ec4da5699b24555`（CRLF 工作文件） | R686 canonical overlay（50,060 B；无 `hud_canvas_width`；LF blob `3e02b530…`） |
 | `build/recon/round686/overlayclean686_env.json` | `ca1dbe4b36888976f786a8ec2466b65d92616f3f64797e6236e7e7202dd62636` | R686 canonical env（不设 `NFS4_HUD_CANVAS_WIDTH`） |
@@ -193,7 +195,7 @@ oracle-derived，0/7 已直接内存化**」，不能写成「state 已全内存
 | run8 v4 VB `build/recon/round666/s4_locator/run8/hud_buffers/primary_seq3720_tick451.bin` | `1dc1ede4…` | run8 oracle VB |
 
 - **当前 HEAD 的引擎/门工具代码状态与 R686 gate 工件一致**：R686 finalgate 在 HEAD `1c0f613c` 构建（binary sha 上表）；`git diff --stat 1c0f613c..ec2ccd25 -- crates tools configs scripts` 为空（ec2ccd25 只在 4e3e42d0 改 docs/data overlay + handoff docs）；R686 overlayclean 的 gate 与 R678 gate JSON 仅差 `/inputs/trace` + 36 个 per-process hash（37 条），trace 仅 1280 个 8-byte pipeline-hash word 不同。
-- `docs/data/round678_canonical_gate_result.json` 自 Round 691 起 = `build/recon/round689/s4_gateverify689_canon_gate.json`（sha `5702abb2…`）；R686 当时 = `build/recon/round686/overlayclean686_gate.json`（`295e627d…`）。manifest `docs/data/round678_canonical_default_gate_manifest.json` 记录 Round 691 刷新（当前）与历史 R686/R688 哈希。
+- `docs/data/round678_canonical_gate_result.json` 自 Round 694 起 = `build/recon/round693/s4_gatespec693_canon_gate.json`（sha `0f745396…`，75,594 B）；Round 691–693 为 `build/recon/round689/s4_gateverify689_canon_gate.json`（sha `5702abb2…`）；R686 当时 = `build/recon/round686/overlayclean686_gate.json`（`295e627d…`）。manifest `docs/data/round678_canonical_default_gate_manifest.json` 记录 Round 694 刷新（当前）与历史 R686/R688/R689 哈希。
 - R681 当时复核的 R672/R678 哈希保留在 git 历史中（本表只列当前 + 对照）；R687 未重新执行 gate，只读复核哈希与 JSON。
 
 

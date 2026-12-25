@@ -1968,7 +1968,7 @@ impl Engine {
             let t = t.clamp(0.0, 1.0);
             let mut color = [0.0f32; 3];
             for (dst, (ca, cb)) in color.iter_mut().zip(a.0.iter().zip(b.0.iter())) {
-                *dst = (*ca as f32 * (1.0 - t) + *cb as f32 * t) / 255.0;
+                *dst = (*ca as f32 * (1.0 - t) + *cb as f32 * t) * (1.0 / 255.0);
             }
             let density = a.1 * (1.0 - t) + b.1 * t;
             return Some(SliceFog { color, density });

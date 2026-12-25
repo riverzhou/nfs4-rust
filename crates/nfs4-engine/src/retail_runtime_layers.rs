@@ -572,6 +572,91 @@ const RIVAL_206_COLORS: [[u32; 2]; 7] = [
     [0x7f75_757f, 0xb3a1_a1b3], // 215 Wild 1 FM50
 ];
 
+/// Round 685: `dword_7C8B64` sky palette[0] (`0xFFA0A0C8` = RGB 160,160,200),
+/// read by `sub_50D6F0` (0x50D88E..0x50D8A7) as the mixed colour.  In both
+/// tick451 captures every `racer+0x910` gate is zero, so `sub_50D6F0` takes
+/// the direct `mixed = sky` path (no paint/sky neighbour blend).
+pub const RIVAL_206_SKY_RGB: [u8; 3] = [0xA0, 0xA0, 0xC8];
+
+/// Round 685: integer `sub_4EDF60` (0x004EDF60) RGB→HSV.  Retail writes four
+/// dwords (H, S, V, A); only H/S/V are needed for the slot-206 colour.
+/// `hue16 = trunc((g-b)<<16 / d)` etc. matches the `(diff/d)<<16 +
+/// (diff%d)<<16/d` split in the decompiled function (C `idiv` truncates
+/// toward zero), then `H = (hue16/6)` with `+0x10000` for negative values
+/// and an unsigned `>>8`; all outputs are clamped to 0..255.
+fn retail_rgb_to_hsv(rgb: [u8; 3]) -> [u32; 3] {
+    let (r, g, b) = (i32::from(rgb[0]), i32::from(rgb[1]), i32::from(rgb[2]));
+    let mx = r.max(g).max(b);
+    let mn = r.min(g).min(b);
+    let d = mx - mn;
+    if mx == 0 || d == 0 {
+        return [0, 0, mx as u32];
+    }
+    let s = (d << 8) / mx;
+    let (num, base) = if r == mx {
+        (g - b, 0)
+    } else if g == mx {
+        (b - r, 0x2_0000)
+    } else {
+        (r - g, 0x4_0000)
+    };
+    let mut h = ((num << 16) / d + base) / 6;
+    if h < 0 {
+        h += 0x1_0000;
+    }
+    [
+        (h >> 8).clamp(0, 255) as u32,
+        s.clamp(0, 255) as u32,
+        mx as u32,
+    ]
+}
+
+/// Round 685: retail `sub_50D6F0` (0x0050D6F0) slot-206 dark/bright colour
+/// pair, the formula called from `sub_50DD60` (0x50DF42) for high-LOD bodies
+/// after it hands over `*(u32*)(racer+0x98C)` as the paint colour.
+///
+/// Inputs are the captured racer state only (no sun/light and no K):
+/// `paint_argb` = `racer+0x98C`, `vh` = `*(u32*)(racer+0xA28)` (paint HSV V)
+/// and `sky_rgb` = RGB of `dword_7C8B64`.  With `racer+0x910 == 0` (both
+/// tick451 captures) the mixed colour is the sky global:
+///
+/// ```text
+/// HSV1 = RGBtoHSV(paint); HSV2 = RGBtoHSV(sky)   // only V1 used
+/// dark   = HSVtoRGB(H2, (96*S2)>>8,
+///                   clamp((V1*V2)>>9 + 128 - (Vh>>2), 127, 255))
+/// bright = HSVtoRGB(H2, S2>>1,
+///                   clamp((V1*V2)>>9 + 128, 127, 255))
+/// packed = V<<24 | R<<16 | G<<8 | B              // alpha = V
+/// ```
+///
+/// `HSVtoRGB` is `sub_4EE210`; its 16.16 multiply is a *rounded* shift
+/// (`(prod + 0x8000)>>16`, the `adc` after `shr`), not a floor shift.
+/// Byte-exact against the R505 and run8 tick451 captures (28/28 colours).
+pub fn rival_206_colors(paint_argb: u32, vh: u32, sky_rgb: [u8; 3]) -> (u32, u32) {
+    let paint = [
+        ((paint_argb >> 16) & 0xFF) as u8,
+        ((paint_argb >> 8) & 0xFF) as u8,
+        (paint_argb & 0xFF) as u8,
+    ];
+    let [_h1, _s1, v1] = retail_rgb_to_hsv(paint);
+    let [h2, s2, v2] = retail_rgb_to_hsv(sky_rgb);
+    let vbase = ((v1 as i32 * v2 as i32) >> 9) + 128;
+    // `sub_50D6F0` uses `sar` on *(int*)(racer+0xA28), hence the signed shift.
+    let vd = (vbase - ((vh as i32) >> 2)).clamp(127, 255) as u8;
+    let vb = vbase.clamp(127, 255) as u8;
+    let sd = ((96 * s2 as i32) >> 8).clamp(0, 255) as u8;
+    let sb = (s2 >> 1).min(255) as u8;
+    let pack = |v: u8, rgb: [u8; 3]| -> u32 {
+        (u32::from(v) << 24)
+            | (u32::from(rgb[0]) << 16)
+            | (u32::from(rgb[1]) << 8)
+            | u32::from(rgb[2])
+    };
+    let dark = crate::retail_car_tint::hsv_to_rgb(h2 as u8, sd, vd);
+    let bright = crate::retail_car_tint::hsv_to_rgb(h2 as u8, sb, vb);
+    (pack(vd, dark), pack(vb, bright))
+}
+
 /// Round 378: retail `sub_4F09D0` (0x4F09D0) alternate-UV formula.  Its input
 /// is the per-part transformed FCE vertex normal `i = M * n`; it writes
 /// `(i.x*v7 + .5, i.y*v7 + .5)` with
@@ -693,7 +778,7 @@ fn rival_206_uv(
     }
     Some(out)
 }
-fn rival_206_color(rival_index: usize, flags: u32) -> u32 {
+fn rival_206_legacy_color(rival_index: usize, flags: u32) -> u32 {
     let base = RIVAL_206_COLORS[rival_index % RIVAL_206_COLORS.len()][usize::from(flags & 2 != 0)];
     if flags & 2 == 0 {
         if let Ok(spec) = std::env::var("NFS4_CAPTURED_PRIMARY_K") {
@@ -705,6 +790,35 @@ fn rival_206_color(rival_index: usize, flags: u32) -> u32 {
         }
     }
     base
+}
+
+fn rival_206_color(rival_index: usize, flags: u32) -> u32 {
+    rival_206_legacy_color(rival_index, flags)
+}
+
+/// Round 685: dark/bright colour for one slot-206 vertex.  Once the captured
+/// state has `racer+0x98C` and `+0xA28` (both tick451 overlays do), the
+/// retail integer HSV formula is the default and `NFS4_CAPTURED_PRIMARY_K`
+/// is not consulted.  The old static table/K scale remains only as an
+/// explicit fallback for states without those captured fields
+/// (e.g. normal non-overlay play).
+pub fn rival_206_color_for(
+    rival_index: usize,
+    flags: u32,
+    paint_argb: Option<u32>,
+    vh: Option<u32>,
+) -> u32 {
+    match (paint_argb, vh) {
+        (Some(paint), Some(vh)) => {
+            let (dark, bright) = rival_206_colors(paint, vh, RIVAL_206_SKY_RGB);
+            if flags & 2 != 0 {
+                bright
+            } else {
+                dark
+            }
+        }
+        _ => rival_206_legacy_color(rival_index, flags),
+    }
 }
 
 /// Build the drawable high-LOD body mesh of a rival from its original `car.fce`
@@ -1411,6 +1525,60 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Round 685: the integer HSV slot-206 formula, byte-exact on the 14
+    /// (paint, Vh) states of the R505 and run8 tick451 captures (7 dark + 7
+    /// bright each = 28 colours).  `paint` is `racer+0x98C`, `Vh` is
+    /// `racer+0xA28`; sky is `dword_7C8B64` = RGB(160,160,200).
+    #[test]
+    fn rival_206_colors_match_tick451_integer_hsv_vectors() {
+        use super::{retail_rgb_to_hsv, rival_206_colors, RIVAL_206_SKY_RGB};
+        // RGBtoHSV must be the integer sub_4EDF60 result, not the float
+        // helper: sky gives H=170 (float rounding would give 171).
+        assert_eq!(retail_rgb_to_hsv([0xA0, 0xA0, 0xC8]), [170, 51, 200]);
+        assert_eq!(retail_rgb_to_hsv([0x41, 0x46, 0x83]), [167, 128, 131]);
+        // (paint_argb, Vh, dark, bright) from kstate684_evidence.json.
+        let vectors: [(u32, u32, u32, u32); 14] = [
+            (0xff414683, 212, 0x7f75757f, 0xb3a1a1b3), // R505 ri0
+            (0xff414683, 215, 0x7f75757f, 0xb3a1a1b3), // R505 ri1
+            (0xff6e73a7, 210, 0x8d82828d, 0xc1aeaec1), // R505 ri2
+            (0xff9ca5eb, 5, 0xdac9c9da, 0xdbc5c5db),   // R505 ri3
+            (0xffa0a9ef, 70, 0xccbcbccc, 0xddc7c7dd),  // R505 ri4
+            (0xff9aa2e4, 152, 0xb3a5a5b3, 0xd9c3c3d9), // R505 ri5
+            (0xff414683, 178, 0x877c7c87, 0xb3a1a1b3), // R505 ri6
+            (0xff414683, 159, 0x8c81818c, 0xb3a1a1b3), // run8 ri0
+            (0xff414683, 160, 0x8b80808b, 0xb3a1a1b3), // run8 ri1
+            (0xff6e73a7, 210, 0x8d82828d, 0xc1aeaec1), // run8 ri2
+            (0xff9ca5eb, 215, 0xa69999a6, 0xdbc5c5db), // run8 ri3
+            (0xffa0a9ef, 95, 0xc6b7b7c6, 0xddc7c7dd),  // run8 ri4
+            (0xff9aa2e4, 207, 0xa69999a6, 0xd9c3c3d9), // run8 ri5
+            (0xff414683, 5, 0xb2a4a4b2, 0xb3a1a1b3),   // run8 ri6
+        ];
+        let mut checked = 0;
+        for (i, &(paint, vh, dark, bright)) in vectors.iter().enumerate() {
+            let got = rival_206_colors(paint, vh, RIVAL_206_SKY_RGB);
+            assert_eq!(got.0, dark, "vector {i} dark");
+            assert_eq!(got.1, bright, "vector {i} bright");
+            checked += 2;
+        }
+        // sub_4EE210's rounded 16.16 multiply: HSV(170,19,127) -> 117, not
+        // the 116 a floor shift would produce.
+        assert_eq!(
+            crate::retail_car_tint::hsv_to_rgb(170, 19, 127),
+            [117, 117, 127]
+        );
+        // Flags bit 1 selects bright; otherwise dark.  With captured paint
+        // and Vh present the K env path is not consulted.
+        assert_eq!(
+            super::rival_206_color_for(0, 0, Some(0xff414683), Some(212)),
+            0x7f75757f
+        );
+        assert_eq!(
+            super::rival_206_color_for(0, 2, Some(0xff414683), Some(212)),
+            0xb3a1a1b3
+        );
+        assert_eq!(checked, 28);
     }
 
     /// Round 658: `sub_50DD60` builds the slot206 matrix live at the draw:

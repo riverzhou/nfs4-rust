@@ -240,11 +240,11 @@ fn main() -> Result<()> {
                     log::warn!("DEBUG captured rival extra parts: {:?}", segs);
                 }
             }
-            // Round669: optional per-rival dark 206-pass colour scale carried by
-            // the captured-state overlay (7 values; R505 kept the same scale in
-            // NFS4_CAPTURED_PRIMARY_K).  Run8 has no full memory snapshot, so
-            // its scale is reconstructed from run8's own v4 P328 colour
-            // histogram; carrying it in the overlay makes the run self-contained.
+            // Round669 legacy fallback: optional per-rival dark 206-pass
+            // colour scale carried by the overlay.  Since Round685 the default
+            // is the retail integer HSV formula from raw_ad4 +0x98C paint and
+            // +0xA28 V (applied below); this scale is only consulted when those
+            // captured fields are absent.
             if let Some(ks) = v["rival_primary_k"].as_array() {
                 let vals: Vec<String> = ks
                     .iter()
@@ -683,6 +683,10 @@ fn main() -> Result<()> {
                 // Round 658: racer+0x988, the :OH Y-rotation in turns
                 // (sub_50DD60 -> sub_546CB0 -> sub_4F1120 a4).
                 let mut oh_turns = Vec::new();
+                // Round 685: racer+0x98C paint ARGB and racer+0xA28 paint HSV
+                // V for sub_50D6F0's integer HSV slot-206 colour formula.
+                let mut rival_206_paints = Vec::new();
+                let mut rival_206_vh = Vec::new();
                 if let Some(rs) = v["tick451_racers"].as_array() {
                     for r in rs.iter() {
                         if let Some(p) = r["pos"].as_array() {
@@ -724,6 +728,16 @@ fn main() -> Result<()> {
                             if 0x988 + 4 <= bytes.len() {
                                 oh_turns.push(f32::from_le_bytes(bytes[0x988..0x98c].try_into().unwrap()));
                             }
+                            if 0x98c + 4 <= bytes.len() {
+                                rival_206_paints.push(u32::from_le_bytes(
+                                    bytes[0x98c..0x990].try_into().unwrap(),
+                                ));
+                            }
+                            if 0xa28 + 4 <= bytes.len() {
+                                rival_206_vh.push(u32::from_le_bytes(
+                                    bytes[0xa28..0xa2c].try_into().unwrap(),
+                                ));
+                            }
                         }
                         bases.push(basis);
                         shadow_grounds.push((ground, ground_origin));
@@ -733,6 +747,9 @@ fn main() -> Result<()> {
                     engine.apply_captured_state_overlay(&poses, &bases, &shadow_grounds);
                     if oh_turns.len() == 8 {
                         engine.set_captured_rival_oh_turns(&oh_turns);
+                    }
+                    if rival_206_paints.len() == 8 && rival_206_vh.len() == 8 {
+                        engine.set_captured_rival_paint(&rival_206_paints, &rival_206_vh);
                     }
                     // Round663: the captured tick is part of the overlay data.
                     // A capture run snapshots several consecutive presents (e.g.

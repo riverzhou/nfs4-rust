@@ -942,6 +942,12 @@ struct Rival {
     /// (3 f32) used by `sub_4E9A50` to rewrite the shadow box's world y.
     /// `None` outside the captured-state debug overlay.
     captured_shadow_ground: Option<([f32; 9], [f32; 3])>,
+    /// Round 685: captured `racer+0x98C` packed paint ARGB and `racer+0xA28`
+    /// paint HSV V, the two racer-state inputs of the retail `sub_50D6F0`
+    /// integer HSV slot-206 colour formula.  `None` outside the overlay;
+    /// both present selects the formula and ignores `NFS4_CAPTURED_PRIMARY_K`.
+    captured_paint: Option<u32>,
+    captured_paint_vh: Option<u32>,
     /// Per-triangle FCE flags bit 2 (two-sided): flattened in batch order.
     /// Empty means "all false".  Round 312 facing cull evidence.
     two_sided: Vec<bool>,
@@ -2250,6 +2256,16 @@ impl Engine {
                     };
                     rvx206.reserve(r.mesh206.vertices.len());
                     for (vi, v) in r.mesh206.vertices.iter().enumerate() {
+                        // Round 685: the slot-206 dark/bright colour is the
+                        // retail integer HSV formula of sub_50D6F0 when the
+                        // captured racer paint (+0x98C) and Vh (+0xA28) are
+                        // present; the old static table/K is only a fallback.
+                        let col = crate::retail_runtime_layers::rival_206_color_for(
+                            ri,
+                            r.shade_flags.get(vi).copied().unwrap_or(0),
+                            r.captured_paint,
+                            r.captured_paint_vh,
+                        );
                         let uv = match &live_uv_matrix {
                             Some(m) => crate::retail_runtime_layers::rival_206_uv_from_matrix(
                                 m,
@@ -2280,7 +2296,7 @@ impl Engine {
                                 view,
                             );
                             let p = crate::projection::rival_camera_space(src, q, combined);
-                            let rvx = view.project_camera_rvx(p, v.color, uv[0], uv[1]);
+                            let rvx = view.project_camera_rvx(p, col, uv[0], uv[1]);
                             rvx206.push(rvx);
                         } else if let Some(pd) = self.debug_captured_proj.as_ref().and_then(|d| d.get(ri)) {
                             // Round480 debug-only: rebuild the captured rival206 vertex using retail
@@ -2308,10 +2324,10 @@ impl Engine {
                             let x=((f)*(rhw as f64)*(v13 as f64)+480.0f64) as f32;
                             let y=(255.0f64-(f)*(rhw as f64)*(v14 as f64)) as f32;
                             let z=((1.0f32-rhw) as f64 + ((rhw*0.2f32) as f64)) as f32;
-                            rvx206.push(Rvx{x,y,z,rhw,color:v.color,specular:0,u:uv[0],v:uv[1]});
+                            rvx206.push(Rvx{x,y,z,rhw,color:col,specular:0,u:uv[0],v:uv[1]});
                         } else {
                             let clip = *vp * model * v.position.extend(1.0);
-                            rvx206.push(Rvx::from_clip(clip, lw, lh, v.color, uv[0], uv[1]));
+                            rvx206.push(Rvx::from_clip(clip, lw, lh, col, uv[0], uv[1]));
                         }
                     }
                 }
@@ -12198,6 +12214,8 @@ impl Engine {
                 captured_oh_turn: None,
                 debug_centre: None,
                 captured_shadow_ground: None,
+                captured_paint: None,
+                captured_paint_vh: None,
                 mesh: rival_mesh,
                 two_sided: rival_two_sided,
                 mesh206: rival_mesh206,
@@ -12248,6 +12266,8 @@ impl Engine {
                 captured_oh_turn: None,
                 debug_centre: None,
                 captured_shadow_ground: None,
+                captured_paint: None,
+                captured_paint_vh: None,
                 mesh,
                 shadow_box: [0.0; 3],
                 two_sided: Vec::new(),
@@ -12293,6 +12313,8 @@ impl Engine {
                 captured_oh_turn: None,
                 debug_centre: None,
                 captured_shadow_ground: None,
+                captured_paint: None,
+                captured_paint_vh: None,
                 mesh: police_mesh,
                 shadow_box: [0.0; 3],
                 two_sided: Vec::new(),
@@ -13330,6 +13352,27 @@ impl Engine {
     pub fn set_captured_rival_oh_turns(&mut self, turns: &[f32]) {
         for (i, r) in self.rivals.iter_mut().enumerate() {
             r.captured_oh_turn = turns.get(i + 1).copied();
+        }
+    }
+
+    /// Round 685: captured `racer+0x98C` paint (packed ARGB) and
+    /// `racer+0xA28` paint HSV V (state-overlay order: index 0 = player,
+    /// 1..=7 = rivals).  When both are present, the slot-206 dark/bright
+    /// vertex colour is the retail integer HSV formula of `sub_50D6F0`
+    /// (`rival_206_colors`), not the legacy `NFS4_CAPTURED_PRIMARY_K` scale.
+    pub fn set_captured_rival_paint(&mut self, paint: &[u32], vh: &[u32]) {
+        let mut set = 0usize;
+        for (i, r) in self.rivals.iter_mut().enumerate() {
+            r.captured_paint = paint.get(i + 1).copied();
+            r.captured_paint_vh = vh.get(i + 1).copied();
+            if r.captured_paint.is_some() && r.captured_paint_vh.is_some() {
+                set += 1;
+            }
+        }
+        if set > 0 {
+            log::info!(
+                "captured rival slot-206 colours: integer HSV formula from racer+0x98C paint and +0xA28 V for {set} rivals (NFS4_CAPTURED_PRIMARY_K ignored)"
+            );
         }
     }
 

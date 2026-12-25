@@ -1,5 +1,50 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round668 合并计数（s1-gap668）：全 layout fields 526、covered 2699、unknown 809、gaps 43**（Racer 387 fields / covered 1991 / unknown 781 / gaps 36；其它 layout 不变）。
+
+> **Round 668 更新（2026-12-25）**：静态闭合 Racer `0x900..0x9BC` 的 **34 字段 / 188 B**
+> （全部 `inferred`；5 个 full dump × 8 racer = 40 个 racer；旧最大 gap 消失）：
+> - 可见性/LOD：0x904 `detail_lod_state`（i32，sub_50F5F0→50FC70:18，-1/0..3）、0x908
+>   `visibility_score`（f32，8 个包围盒角投影的深度和，sub_50F5F0:224-232）、0x90C
+>   `near_camera_road_block`（u32，sub_43AC40 查相机道路 block 与其邻接表）、0x910
+>   `roof_zone_active`（u32，sub_439AB0/sub_4399D0）、0x914/0x918
+>   `detail_frame_counter/tick`（sub_50ED00:85-88 的隔帧节流）。
+> - 碰撞/侧滑视觉状态：0x91C/0x920 `shake_impulse_a/duration_a`、0x924/0x928
+>   `shake_impulse_b/duration_b`（sub_4494B0 写入、sub_4495E0 倒置 blink、sub_44BD80
+>   用 sin(dur/12)·dur/12 注入 0x974/0x978 并逐帧递减）；0x92C `spinout_counter`
+>   （sub_44C430:187-198 起始 / sub_44D7E0 自增并喷烟 / sub_427710:24 依赖）。
+> - 伙伴车辆渲染：0x930/0x934 `partner_render_flag_0/1`、0x938 `partner_render_phase`、
+>   0x93C `partner_render_basis`（f32x9 = 单位阵，sub_401DC0 从 0x5C3A3C qmemcpy）、
+>   0x960 `partner_render_anchor`（sub_401CD0）——sub_402000→sub_401DC0 的配对初始化，
+>   sub_50CC00 用 partner 的 cop_model_ptr 0xA1C + 该 basis/anchor 调 sub_4F13E0。
+> - 车辆姿态/抖动：0x96C `body_pose_angle` 与 0x970 `body_pose_target`（sub_44C430:112-170
+>   跟随；4FF6B0:79、501860:126-131 给目标；50DD60 把 0x96C 当 ':OS' 的 X 旋转）；
+>   0x974/0x978 `shake_angle_a/b`、0x97C/0x980 `shake_rate_a/b`、0x984
+>   `shake_amplitude`（sub_4493F0 / sub_44BD80 / 441250 camera matrix / 4C08B0 / 50BFA0）。
+> - 车轮接触/相位：0x988 `slip_angle`（atan2+wheelspin*24 后 ±0.01 追踪、clamp ±0.2，
+>   50DD60 当 ':OH' 的 X 旋转）；0x98C `wheel_contact_color_argb`（sub_50DC00 四轮接触
+>   样本均值，alpha=FF）；0x990 `model_roll_phase`（sub_44C430:99-109 积分 forward
+>   speed，sub_4D1C80 渲染器使用）；0x994/0x998 `wheel_phase_a/b`（sub_50BDD0 /
+>   sub_50BBB0 的两组车轮相位，40/40 位型相等）；0x99C/0x9A0 `shake_offset_a/b`
+>   （sub_50BB40，5 dumps 全为 -0.0 位型 0x80000000）；0x9A4 `wheel_contact_height`
+>   （f32x4，sub_449960:52，路面接触点 y 减轮心 y）；0x9B4 `fx_phase`（11-bit &0x7FF）
+>   与 0x9B8 `fx_phase_tick`（sub_50A3B0:186-243）。
+> - 数值：40/40 `near_camera_road_block`=1；`detail_lod_state` 12 个 -1 / 28 个 0 且
+>   `visibility_score==0` iff state==-1（0..117.2，28 个非零）；`slip_angle` 31/40 非零
+>   （-0.06..0.05）；40 个 `wheel_contact_color_argb` alpha 全 0xFF；40/40
+>   `wheel_phase_a==wheel_phase_b`（0..0.932）；`wheel_contact_height` 4×40 在
+>   [-0.094,0.007]；`fx_phase` 40..2027、`fx_phase_tick` 299..674；
+>   0x900、0x910..0x984 的 21 个字段 40/40 全 0。
+> - 两份 golden 的 8 个 racer 各按字母序插入 34 个新键（272 值/文件），值取自各自对应的
+>   dump（pairfinal←pairfinal、gstate_frame1435←gstatecheck2，34×8 逐字段 bitwise 相等）；
+>   删去新键后与 HEAD 逐值相等。证据 `build/recon/round668/s1_gap668_evidence.json`、
+>   `s1_gap668_quant.json`、`s1_gap668_REPORT.md`。
+> - 计数：Racer fields 353→387、covered 1803→**1991**/2772（65.04%→**71.83%**）、
+>   unknown 969→**781**、gaps 37→**36**；全 layout fields 492→**526**、covered
+>   2511→**2699**、unknown 997→**809**、gaps 44→**43**；实例级 unknown 7892→**6388** B
+>   （8×781+12+8×8+8×8）。
+
+
 > **Round667 合并计数（s1-gap667）：全 layout fields 492、covered 2511、unknown 997、gaps 44**（Racer 353 fields / covered 1803 / unknown 969 / gaps 37；其它 layout 不变）。
 
 > **Round 667 更新（2026-12-25）**：静态闭合 `Racer:0x9BC..0xA18` 的 **12 字段 / 39 B**

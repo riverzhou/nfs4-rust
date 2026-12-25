@@ -15,7 +15,7 @@ YAML = ROOT / "docs/memory_symbols.yaml"
 
 SIZES = {
     "u8": 1, "i8": 1, "u16": 2, "i16": 2, "u32": 4, "i32": 4, "f32": 4,
-    "ptr32": 4, "f32x2": 8, "f32x3": 12, "f32x4": 16, "f32x7": 28,
+    "ptr32": 4, "f32x2": 8, "f32x3": 12, "f32x4": 16, "f32x7": 28, "f32x9": 36,
     "u8x4": 4, "u8x32": 32, "ascii12": 12, "ascii16": 16, "ptr32x8": 32,
 }
 
@@ -101,8 +101,8 @@ class RacerHandlingRound665Tests(unittest.TestCase):
         syms = yaml.safe_load(YAML.read_text(encoding="utf-8"))
         layout = syms["layouts"]["Racer"]
         covered, gaps = coverage(layout)
-        self.assertEqual(len(layout["fields"]), 353)
-        self.assertEqual(covered, 1803)
+        self.assertEqual(len(layout["fields"]), 387)
+        self.assertEqual(covered, 1991)
         self.assertEqual((0x4F0, 0x4F4), gaps[17])
         self.assertEqual((0x4F8, 0x500), gaps[18])
         self.assertEqual((0x504, 0x50C), gaps[19])
@@ -116,9 +116,9 @@ class RacerHandlingRound665Tests(unittest.TestCase):
             total_covered += cov
             total_fields += len(lay["fields"])
             total_gaps += len(gs)
-        self.assertEqual(total_fields, 492)
-        self.assertEqual(total_covered, 2511)
-        self.assertEqual(total_gaps, 44)
+        self.assertEqual(total_fields, 526)
+        self.assertEqual(total_covered, 2699)
+        self.assertEqual(total_gaps, 43)
 
 
 if __name__ == "__main__":

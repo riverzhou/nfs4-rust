@@ -1,5 +1,16 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round668 合并计数（s1-gap668）：全 layout fields 526、covered 2699、unknown 809、gaps 43**（Racer 387 fields / covered 1991 / unknown 781 / gaps 36；其它 layout 不变）。
+
+> **Round 668（2026-12-25）**：静态闭合 `Racer:0x900..0x9BC` **34 字段 / 188 B**（全部
+> `inferred`；5 dumps×8 racer=40）。0x904/0x908 可见性 LOD（sub_50F5F0/50FC70）、
+> 0x90C/0x910 道路 block/roof-zone gate（sub_43AC40/sub_439AB0）、0x914/0x918 隔帧节流、
+> 0x91C..0x928 碰撞抖动冲量/时长（sub_4494B0/4495E0/44BD80）、0x92C spinout 计数、
+> 0x930..0x960 伙伴车辆渲染状态（sub_401DC0/401CD0/50CC00）、0x96C/0x970 姿态角/目标、
+> 0x974..0x984 抖动角/速率/幅度、0x988 slip angle、0x98C 轮接触 ARGB、0x990..0x9B8
+> 模型/车轮相位、随机偏移、轮接触高度和 FX 相位。详见文末 Round668 小节。
+
+
 > **Round667 合并计数（s1-gap667）：全 layout fields 492、covered 2511、unknown 997、gaps 44**（Racer 353 fields / covered 1803 / unknown 969 / gaps 37；其它 layout 不变）。
 
 > **Round665 合并计数（lead；fogpad + handling2）：全 layout fields 426、covered 2224、unknown 1284、gaps 42**（两块下面的 415/2180/1328/45 与 423/2221/1287/45 都是各自相对 Round664 的单独增量；合并后以本行为准）。
@@ -2409,3 +2420,155 @@ full dump（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2，40 个 rac
   `build/recon/round667/s1_gap667_evidence.json`、
   `build/recon/round667/s1_gap667_gap_ledger_after_round667.json`、
   `build/recon/round667/s1_gap667_REPORT.md`。
+
+## Round668：Racer 0x900..0x9BC 可见性/LOD、碰撞抖动、伙伴渲染与车轮相位（34 字段 / 188 B）
+
+全部 `inferred`；读 5 个 full dump（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2）
+×8 racer=40，另核对 pairfinal 与 gstate_frame1435 两份 numbers-only golden 的逐字段
+bitwise 值。反编译语料 `re/decompiled/all/*.c` 与全 exe 反汇编
+`build/recon/round655_nfs4.disasm.txt`；脚本/证据在 `build/recon/round668/`。
+
+### 可见性 / LOD / gate
+
+- `detail_lod_state` @0x904（i32）：`sub_50F5F0` 用相机变换把 racer 的 8 个包围盒角投影
+  （`v55` 深度和 `v61`，:224-232），与 `flt_5BEC6C..78` 比较后在 :241-250 返回 -1（隐藏）
+  或 0..3；`sub_50FC70:16` 先清 0x908，:18 把返回值写 0x904，并把 `v61` 经参数写入
+  0x908。`sub_50ED00:19-67` 按 0x904 switch，经 `off_5BED14`（':HB',':MB',':LB',':TB'）
+  调 `sub_50DD60(v5,a2,1..3,...)`；`sub_50DD60` 还比较 0x908 与 `flt_5BECCC`。40 racer:
+  12 个 -1、28 个 0。
+- `visibility_score` @0x908（f32）：同上 v61，`*v69=v61`（sub_50F5F0:232）；`sub_50A3B0`
+  用 `<100.0` gate ':OC/:OH'，`sub_50ED00:69` 用 `0x908 - flt_86FA94` 作次 LOD 距离。
+  40 racer: 0..117.204（28 个非零，`state==-1` 时恰为 0）。
+- `near_camera_road_block` @0x90C（u32）：`sub_44DBF0:4` 每 tick 写
+  `=sub_43AC40(*(u32*)(racer+0xFC))`。`sub_43AC40` 以相机 `sub_43ADC0()>>3` 的道路
+  block 为起点，在 `dword_5E05B4[378*block+45+j]`（同 `dword_655B9C` 个）的邻接 block
+  表里找 racer 的 `road_query_block_index`。0x90C!=0 才执行 `sub_44B500`（轮打滑）、
+  `sub_44C430` 碰撞粒子（sub_527E80/527C90）、`sub_44D7E0` 烟、`sub_44BD80` 抖动积分、
+  `sub_435BD0:65`/`sub_436430:48`。40/40=1（全部在相机邻接 block 内，无 0 样本）。
+- `roof_zone_active` @0x910（u32）：`sub_44DBF0:5` 写
+  `=sub_439AB0(racer+8, road_node, racer+0xF8)`。`sub_439AB0` 若 road-query 参考多边形
+  flags byte+8 有 0x20 或 `sub_4399D0` 真（road node 左右 roof-zone 字节 +80/+81 == 2）
+  则真。`sub_50D6F0:51-66` 在 0x910!=0 时向两侧走 road node 直到遇到非 roof-zone，颜色
+  混合按 `256-32*i` 淡出（sub_4399D0）。40/40=0。
+- `detail_frame_counter` @0x914 / `detail_frame_tick` @0x918（u32×2）：`sub_50ED00:85-88`
+  仅当全局 tick `dword_853B5C` 与缓存 0x918 不同才 ++0x914 并更新 0x918；:89 的
+  `((counter&1)==0 || dword_853B24!=0)` 是隔帧节流（否则早退）。40/40=0。
+
+### 碰撞抖动冲量（sub_4494B0/4495E0/44BD80）
+
+- `shake_impulse_a` @0x91C / `shake_duration_a` @0x920：`sub_4494B0:34-39` 在
+  `*(float*)(racer+0x1AC)>=5.0` 时 `v10=clamp(*(f32*)(+0x1AC)*flt_593149(0.0222222),
+  0,flt_59314D(1.5))`，写 `0x91C=v10*v12`（`v12=dword_67613C(0.007638889)*
+  *(f32*)(*(racer+1140)+588)*flt_593145(0.75)`）、`0x920=a2`；随机符号 = 对 byte+0x91F
+  异或 0x80（:39）。`sub_4495E0:12` 在 normal.y<=-0.9 时写 0x91C=1/240、0x920=rand%12+24。
+  `sub_44BD80:201-238` 用 `sin(dur*flt_5932BD(0.083333))*dur*flt_5932BD*value` 注入
+  0x974；`sub_44BD80:595-608` 递减 0x920。`sub_44DA70:34`、`sub_448680:42` 清零。
+- `shake_impulse_b` @0x924 / `shake_duration_b` @0x928：同 `sub_4494B0:40-47`，使用
+  `v11=flt_593145*(dword_676140(0.0125)**(f32*)(*(racer+1140)+588))`，随机符号在
+  byte+0x927；`sub_4495E0:16-17` 同上；注入 0x978（sub_44BD80:240-330）；
+  递减 :611-626；`sub_44DA70:35` 清零。
+- `spinout_counter` @0x92C（u32）：`sub_44C430:187-198` 在
+  `(flags&0x10 || *(int*)(racer+0x1AC)>10.0) && 0x92C==0` 时
+  `+=int(fabs(*(f32*)(racer+0x1AC))*dbl_59331D)`；`sub_44D7E0:13-15` 自增，
+  :27-64 在非零时按 <=64/>64 调 `sub_527E80`/`sub_528090`（烟），:42-70 在 grounded、
+  speed>=0.5f 且 |local velocity x,z|<dbl_5933A5 时清 0；`sub_427710:24` 以 0 为前提
+  计 wrong-way；`sub_40AE70:227` +40 分；`sub_5133E0:39` 状态 case。40/40=0。
+
+### 伙伴车辆渲染状态（sub_401DC0 / sub_401CD0 / sub_50CC00）
+
+- `partner_render_flag_0` @0x930 / `partner_render_flag_1` @0x934（u32×2）：
+  `sub_401DC0` 写 1（disasm 0x401f9d/0x401faa）、`sub_401FD0:4-5` 清 0；
+  `sub_40AE70:28` 与 `sub_50FC70:28-32` 都要求两者非零。二者总一起写，具体分工未知。
+- `partner_render_phase` @0x938（u32）：`sub_401DC0:38`（disasm 0x401fba）写入由
+  v12 parity 得到的 0/1（:30-37 按道路几何两侧点积翻转）；`sub_40AE70:40` 用它选
+  ±2.0 伙伴灯偏移的符号（奇数 road node 用 dword_853B5C&0x20）。
+- `partner_render_basis` @0x93C（f32x9）：`sub_401DC0:25` 从 `unk_5C3A3C` qmemcpy
+  36 B 到 racer+591 floats（disasm 0x401df5）；pairfinal 内存 0x5C3A3C =
+  [1,0,0,0,1,0,0,0,1] 单位阵。`sub_50CC00` 把 racer+591 交给 `sub_4F13E0`，用于画
+  partner 的 cop_model_ptr（0xA1C）。40/40=0（未配对）。
+- `partner_render_anchor` @0x960（f32x3）：`sub_401CD0`（disasm 0x401d84/0x401d95）算
+  `0x960=racer.position-v5`（v5 为 `sub_546CB0` 的 heading basis 经 `sub_546F20` 缩放
+  ±2.0），再在 0x401da9 `0x964-=*(float*)(racer+0x148)`；`sub_401DC0` 调它两次
+  （0x401f0b/0x401f81）。`sub_50CC00:44-48` 读 a1[600..602] 投影 cop 模型深度并把
+  &v7 传给 `sub_4F13E0`。40/40=0。
+
+### 姿态角与抖动角/速率/幅度（sub_44C430 / sub_44BD80 / sub_441250）
+
+- `body_pose_angle` @0x96C（f32）：`sub_44C430:112-170` 以 `±flt_59330D`(1/180) 向
+  0x970 追踪并在差 <step 时 snap。`sub_50DD60` disasm 0x50e4c6 把 0x96C 传给
+  `sub_546C50`（X 轴旋转矩阵），紧接着用 `off_5BEDF4`（':OS'）找 part 并由
+  `sub_4F0E00` 画。40/40=0。
+- `body_pose_target` @0x970（f32）：`sub_4FF6B0:79` 在 `*(f32*)(racer+0x54C)>0.5` 且
+  `*(*(racer+1140)+596)==1` 时写 0x3E800000（0.25）；`sub_501860:126-131`
+  （disasm 0x501994/0x5019c7）同条件下写，且 forward velocity > 0x4132CFDF（11.17）时
+  写 `flt_59BD78/(v+flt_59BD74)+flt_59BD7C`。`sub_448680:37` / `sub_44DA70:28` 清 0。
+  40/40=0。
+- `shake_angle_a` @0x974 / `shake_angle_b` @0x978（f32×2）：`sub_44BD80:22-23` 每 tick
+  清 0 后，从 clamp 过的衰减速率（0x980→0x974、0x97C→0x978，:50-140）加 0x920/0x928
+  的 sin 注入，再 clamp 到 ±(dword_67613C/676140 × *(f32*)(*(racer+1140)+0x24C))，
+  最后加随机噪声（`sub_54B9B0`，幅度 0x984）与 wheel-slip 项。读：`sub_441250:28-90`
+  （相机旋转矩阵 `sub_54C7D0/54C830/54C890`）、`sub_4C08B0:10`、`sub_50BFA0:39-60`
+  （模型矩阵）。40/40=0。
+- `shake_rate_a` @0x97C / `shake_rate_b` @0x980（f32×2）：`sub_44BD80` 起先
+  `*=dbl_59329D(0.75)`，分别 clamp 到 ±(dword_67613C × `*(f32*)(*(racer+1140)+0x24C)`)
+  与 ±(dword_676140 × 同值)，然后 0x97C 复制到 0x978、0x980 复制到 0x974；:61-97 的
+  `|rate|>1.5` 加法项用 planar_speed 驱动。`sub_448680:40-41`、`sub_44DA70:31-32`
+  以及 0x90C==0 路径（disasm 0x44c052/0x44c05f）清 0。40/40=0。
+- `shake_amplitude` @0x984（f32）：`sub_4493F0:8` 从 surface 表 `flt_5BFE00` 行值 ×
+  `*(f32*)(*(racer+1140)+592)` 起算，:28 再乘 `sub_5471C0(clamp(planar_speed))`；
+  `sub_44BD80:520-600` 乘 `(1+sum(wheel_slip_channel_0..3)*dbl_5932C5(0.125))` 并加
+  `0x57C*wheel_slip_quadrant`；`sub_50BB40:13-14` 用它放大随机偏移 0x99C/0x9A0。
+  40/40=0。
+
+### 车轮接触、颜色、相位与 FX（sub_50DC00 / 50BCxx / 449960 / 50A3B0）
+
+- `slip_angle` @0x988（f32，圈）：`sub_44C430:1160-1258` 在变换后的一个速度分量 <0 时
+  取 `target=sub_547250(atan2)`（两速度分量），当 |local_velocity_forward|>3.0 再加
+  `24*racer+0x464*flt_593385(1.5258789e-5)`；然后以 ±flt_593389(0.01) 向 target 平滑，
+  最后 clamp 到 [flt_593395, flt_593391]（±0.2）。`sub_50DD60` disasm 0x50e29e 把
+  0x988 传给 `sub_546CB0` 作为 `:OH`（off_5BEDB4）的 X 旋转。40 racer: 31 个非零，
+  -0.06..0.05 圈。
+- `wheel_contact_color_argb` @0x98C（u32）：`sub_50DC00` 对 4 个轮各调
+  `sub_439880(racer+0xF8 轮查询,1)` 后按字节平均 R/G/B 并 |0xFF000000；
+  `sub_50DD60` disasm 0x50deca 存到 +0x98C，`sub_50C580`/`sub_50C200` 可能再改；
+  `sub_50D6B0`/`sub_50D6F0` 送 THRASH 颜色状态 `sub_4F0370`，`sub_507900:61-62` 复制。
+  40/40 非零且 alpha=0xFF（pairfinal[0]=0xFF9DA6EC）。
+- `model_roll_phase` @0x990（f32）：`sub_44C430:99-109` 每 tick 加
+  `local_velocity_forward(0x43C)*flt_593309(0.000699058)`；`sub_4D1C80:141-150` 把
+  -0x990 传给 `sub_547340`（3×3 矩阵 X 旋转），disasm 0x4d1eff/0x4d1f19 也直接读作
+  angle。24/40 非零，max 0.614 圈。
+- `wheel_phase_a` @0x994（f32，圈）：`sub_50BDD0:24-36`
+  `rate=clamp(local_velocity_forward*flt_59E307+wheelspin(0x4E4)*dbl_59E30F,...)`，
+  按 `delta_tick*dbl_59E327*rate` 累加进 0x994、wrap 到 [1.0,dbl_59E337]，再
+  `sub_546C50(0x994)` 建 X 旋转矩阵（sub_50DD60:144 的轮组）。
+- `wheel_phase_b` @0x998（f32，圈）：`sub_50BBB0:19-61`
+  `rate=clamp(local_velocity_forward*flt_59E2CB+engine_braking_state(0x4E8)*dbl_59E2CF,...)`
+  累加（delta×dbl_59E2DF），wrap 到 [1.0,dbl_59E2EF]，`sub_546C50(0x998)`
+  （sub_50DD60:143 的另一轮组）。40/40 与 0x994 位型相等（0..0.932 圈）。
+- `shake_offset_a` @0x99C / `shake_offset_b` @0x9A0（f32×2）：`sub_50BB40:13-14` 在
+  `dword_828F58!=dword_853B5C` 时写
+  `0x99C=fabs(0x984)*-sub_54B9B0()`、`0x9A0=fabs(0x984)*-(1-sub_54B9B0())`；
+  `sub_50DD60` 在 FCE 顶点变换中 `fadd [eax+0x99C]`（8 处）和 `[eax+0x9A0]`（4 处）加
+  jitter。40/40 位型 0x80000000（-0.0，幅度 0）。
+- `wheel_contact_height` @0x9A4（f32x4）：`sub_449960:52`（disasm 0x449add
+  `fstp [eax+0x9A4]`）写 `v4[12*i+4] - v23[20*i+189]`，即 `sub_439830` 后的路面接触点
+  y 减去 racer+0x2E8+80*wheel+0xC 的轮样本 y；`sub_50BA00:8` 读它作轮/车身接触高度
+  修正。40/40 非零，范围 -0.094..0.007。
+- `fx_phase` @0x9B4（u32）/ `fx_phase_tick` @0x9B8（u32）：`sub_50A3B0:186-243` 按
+  `delta_tick*round(v180)` 累加、`&0x7FF`、把当前 tick 写 0x9B8，再用
+  `fild [0x9B4]*dbl_59E26F` 调 FCE 顶点色/flicker。40/40 非零：phase 40..2027，
+  tick 299..674。
+
+### 计数与产物
+
+- `quantify_unknown_gaps.py` 复算：Racer fields 353→**387**，covered 1803→**1991**/2772
+  （65.04%→**71.83%**），unknown 969→**781**，gaps 37→**36**（0x900..0x9BC 188 B 整块
+  消失；0xA07..0xA08 1 B 仍在）；全 layout fields 492→**526**、covered 2511→**2699**、
+  unknown 997→**809**、gaps 44→**43**；实例级 unknown 7892→**6388** B
+  （8×781+12+8×8+8×8）。
+- 两份 golden 各按字母序插入 34 个新键（272 值/文件），值从各自 dump
+  （pairfinal / gstatecheck2）逐字段 bitwise 写出；删新键后与 HEAD 逐值相同。
+- 回归 `tools/memory_recon/test_racer_round668_fields.py`（4 tests）并更新 round664/
+  665/666/667 测试的累计计数；`quantify_unknown_gaps.py` 与这些测试的 SIZES 增加
+  `f32x9:36`。`s1_gap668_verify.py` 25/25 PASS（含 40 racer 数值断言、golden 与 dump 的
+  544 次逐字段位型比较、HEAD 旧键不变）。证据/quant/报告见 `build/recon/round668/`。

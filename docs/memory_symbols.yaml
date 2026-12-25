@@ -1482,6 +1482,210 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "mutual partner racer pointer: sub_402000 (called at sub_402050:56) writes *(Racer_a2+0xA14)=a1 and *(Racer_a1+0xA14)=a2 when sub_402050 has selected this racer as its AgentBlock+0x64 selected_follower; a2 = *(Racer_a1+0x5B0) (the agent group leader pointer read at sub_402050:17), and sub_402000 also calls sub_401DC0(a2) (and sub_4017D0 if a2 flags&4). sub_402210:50 clears the leader's partner. Readers treat it as an alternate target: sub_43EBC0:17-19 uses *(target+0xA14) position when flags&0x20, sub_441840:35, sub_4CF560:13, sub_50FC70:27-31 and sub_50F5F0:239 test it. All 40 dump racers have 0 (no active Hot Pursuit agent pairing in the five dumps)."
+      - name: respawn_timer
+        offset: 0x900
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "stuck/auto-respawn countdown u32 at racer+0x900: sub_449160:8-37 decrements it when speed(0x80)<0.1f or flags(0x1F8)&4==0, -2 when the wheel surface variant is none/0xE or the road query slot is empty, -8 when fabs(*(float*)(racer+0x18))+planar_speed(0x19C)<1.0 and grounded, and under other low-speed conditions; on expiry sub_44DDD0:31-39 / sub_448E60 increment racer+0x2A8, search +-road nodes for a respawn point (sub_448C20, sub_448870, sub_4F4590) and call sub_448680 to reset motion. Reload at sub_449160:67-71 = dword_676120 (700; pairfinal dump value) or dword_676124 (175) when flags&4 && dword_7C4CCC; zeroed by sub_4448D0:203 and sub_44DDD0:33. 40/40 dump racers zero."
+      - name: detail_lod_state
+        offset: 0x904
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "visibility/detail LOD state i32 at racer+0x904: sub_50F5F0 (sub_50FC70:18) projects the 8 bounding-box corners with the camera and returns -1 (hidden: out of view, occluded, or score below thresholds flt_5BEC6C..78) or 0..3 selected by the score thresholds; sub_50FC70:16 first zeros 0x908, :18 stores the return here. sub_50ED00:19-67 switches on it to choose the FCE part name tables off_5BED14 (':HB',':MB',':LB',':TB') and calls sub_50DD60(v5,a2,1..3,...); sub_50DD60 uses it for LOD. 40 racers: -1 x12, 0 x28."
+      - name: visibility_score
+        offset: 0x908
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "camera-space visibility score f32 at racer+0x908: sub_50F5F0:174-232 projects 8 corners, sums their depths v55 into v61, scales by dbl_59E40F (:231) and stores through the output pointer (:232; called with racer+0x908 from sub_50FC70:18). Compared with camera range flt_5BECCC in sub_50DD60 (0x908 <= that => low LOD), <100.0 gates ':OC/:OH' drawing in sub_50A3B0, and sub_50ED00:69 derives a distance LOD from it. 40 racers: 28 nonzero 0.0..117.2, zero whenever state is -1."
+      - name: near_camera_road_block
+        offset: 0x90c
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "bool-ish u32 recomputed every tick by sub_44DBF0:4 = sub_43AC40(*(u32*)(racer+0xFC)): sub_43AC40 compares the racer's road_query_block_index with the camera road block sub_43ADC0()>>3 / its 8-neighbour block list dword_5E05B4[378*block+45+j] (dword_655B9C entries). Gates effect paths: sub_44B500:15 (wheel-slip skid), sub_44C430 (sub_527E80/sub_527C90 collision particles), sub_44D7E0:13 (smoke), sub_44BD80:25 (shake integration), sub_435BD0:65 and sub_436430:48. 40/40 racers = 1 (all on camera-adjacent blocks; no zero sample)."
+      - name: roof_zone_active
+        offset: 0x910
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "bool-ish u32 written every tick by sub_44DBF0:5 = sub_439AB0((float*)(racer+8), *(u32*)(racer+0xF8), racer+0xF8): true when the racer's road node is a roof-zone node (sub_4399D0 tests the per-side roof-zone flags at road node +80/+81 == 2) or the current road-query polygon flags byte+8 has 0x20. Consumed by sub_50D6F0:51-66, which walks out +-i road nodes until a non-roof-zone node and fades the light colour over i nodes (v44=256-32*i, sub_4399D0); also halves a rate in sub_448E60. 40/40 zero."
+      - name: detail_frame_counter
+        offset: 0x914
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "per-racer frame counter u32 at racer+0x914: sub_50ED00:85-88 increments it only when the global tick dword_853B5C differs from the cached +0x918; :89 uses it as an every-other-frame throttle ((counter&1)==0 || dword_853B24!=0 => run the detail path, else early return). 40/40 zero at the snapshots."
+      - name: detail_frame_tick
+        offset: 0x918
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 tick cache at racer+0x918: sub_50ED00:87 stores dword_853B5C here; together with 0x914 it advances the counter once per tick (sub_50ED00:85-86). 40/40 zero at the snapshots."
+      - name: shake_impulse_a
+        offset: 0x91c
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "shake impulse amplitude A (turns) at racer+0x91C: sub_4494B0:36 writes v10*v12 where v12=dword_67613C(0.007638889)*vehicleParam+588*flt_593145(0.75) and v10=clamp(*(float*)(racer+0x1AC)*flt_593149(0.0222222),0,flt_59314D(1.5)); the sign bit is randomly flipped via XOR on byte+0x91F (:39). sub_4495E0:12 sets the 0x3B888889=1/240 constant when road normal y <= -0.9 (upside-down blink). sub_44BD80:201-238 adds sin(dur*flt_5932BD(0.083333))*dur*flt_5932BD*value to 0x974 (A), then clamps. 40/40 zero."
+      - name: shake_duration_a
+        offset: 0x920
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "duration in ticks for the 0x91C impulse: sub_4494B0:36 writes arg a2 (collision cases pass 35/36 or rand()%8+16..24), sub_4495E0:13 writes rand()%12+24; counted down in sub_44BD80:595-608 (>=1: -1, >1: -2 when vehicleParam+588<0.5f), zeroed by sub_44DA70:34 and sub_448680:42. 40/40 zero."
+      - name: shake_impulse_b
+        offset: 0x924
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "shake impulse amplitude B (turns) at racer+0x924: sub_4494B0:40 writes v10*v11 with v11=flt_593145*(dword_676140(0.0125)*vehicleParam+588), same v10 rule as 0x91C; sign bit randomly flipped via byte+0x927 (:47). sub_4495E0:16 also sets the 1/240 constant when normal.y<=-0.9. sub_44BD80:240-330 adds the sin()*duration impulse to 0x978 (B) and clamps. 40/40 zero."
+      - name: shake_duration_b
+        offset: 0x928
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "duration in ticks for the 0x924 impulse: sub_4494B0:40 writes arg a3, sub_4495E0:17 writes rand()%12+24; counted down by sub_44BD80:611-626, zeroed by sub_44DA70:35 (sub_448680:42 only clears 0x920). 40/40 zero."
+      - name: spinout_counter
+        offset: 0x92c
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "spinout/slide frame counter u32 at racer+0x92C: sub_44C430:187-198 starts it ((flags504&0x10) || *(int*)(racer+0x1AC)>10.0, counter==0) with int(fabs(*(float*)(racer+0x1AC))*dbl_59331D); sub_44D7E0:13-15 increments while nonzero and :27-64 emits sub_527E80 (<=64) / sub_528090 (>64) smoke at the racer, clearing it once grounded, speed>=0.5f and |local velocity x,z|<dbl_5933A5. It suppresses wrong-way counting (sub_427710:24 requires 0), adds +40 to a score in sub_40AE70:227 and is a state case in sub_5133E0:39. 40/40 zero (no active spinout sample)."
+      - name: partner_render_flag_0
+        offset: 0x930
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "first of two partner-render gate flags at racer+0x930: sub_401DC0 sets it to 1 (disasm 0x401f9d), sub_401FD0:4 clears it to 0; both 0x930 and 0x934 must be nonzero for the flashing offset in sub_40AE70:28 and for sub_50FC70:28-32 to call sub_50CC00 (draws the partner racer's cop_model_ptr 0xA1C with the 0x93C basis via sub_4F13E0). Always written together with 0x934; role split unknown. 40/40 zero (no partner active)."
+      - name: partner_render_flag_1
+        offset: 0x934
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "second partner-render gate flag at racer+0x934: always set together with 0x930 by sub_401DC0 (disasm 0x401faa) and cleared by sub_401FD0:5; checked nonzero (together with 0x930) by sub_40AE70:28 and sub_50FC70:29-32. 40/40 zero."
+      - name: partner_render_phase
+        offset: 0x938
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "0/1 partner render phase at racer+0x938 set by sub_401DC0:38 (disasm 0x401fba) from the v12 parity that toggles on the two road-geometry side dot products (:30-37); sub_40AE70:40 uses it to choose the sign of the +-2.0 partner light offset on even road nodes (odd nodes use dword_853B5C bit 0x20 instead). 40/40 zero."
+      - name: partner_render_basis
+        offset: 0x93c
+        type: f32x9
+        phase: race
+        confidence: inferred
+        evidence: "3x3 row-major partner render basis at racer+0x93C (36 B): sub_401DC0:25 qmemcpy's unk_5C3A3C into racer+591 floats (disasm 0x401df5); pairfinal memory at 0x5C3A3C is the identity [1,0,0,0,1,0,0,0,1]. sub_50CC00 passes racer+591 to sub_4F13E0 as the model matrix when drawing the partner's cop model (v14=*(partner+0xA1C)). Initialised only at partner setup; 40/40 zero because no partner is active."
+      - name: partner_render_anchor
+        offset: 0x960
+        type: f32x3
+        phase: race
+        confidence: inferred
+        evidence: "partner render anchor point f32x3 at racer+0x960: sub_401CD0 (disasm 0x401d84/0x401d95) computes 0x960 = racer.position - v5 where v5 is the heading basis sub_546CB0 scaled by +-2.0 (sub_546F20) and then subtracts *(float*)(racer+0x148) from 0x964 (0x401da9). sub_401DC0 calls it twice (0x401f0b/0x401f81); sub_50CC00:44-48 reads it as a1[600..602] to project the cop-model depth and passes &v7 to sub_4F13E0. 40/40 zero."
+      - name: body_pose_angle
+        offset: 0x96c
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "smoothed X-rotation angle (turns) for the ':OS' FCE part at racer+0x96C: sub_44C430:112-170 moves it toward 0x970 by +-flt_59330D(1/180) and snaps when |target-angle|<step; sub_50DD60 disasm 0x50e4c6 pushes racer+0x96C into sub_546C50 (X-rotation matrix) right before drawing the part named by off_5BEDF4 (':OS') via sub_4F0E00. 40/40 zero."
+      - name: body_pose_target
+        offset: 0x970
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "target value for 0x96C: sub_4FF6B0:79 sets 0.25 (0x3E800000) when *(float*)(racer+0x54C)>0.5 and *(vehicleParam+596)==1, else leaves it; sub_501860:126-131 (disasm 0x501994/0x5019c7) sets it when vehicleParam+596==1 and, when forward velocity > 0x4132CFDF (11.17), to flt_59BD78/(v+flt_59BD74)+flt_59BD7C. Zeroed by sub_448680:37 / sub_44DA70:28. 40/40 zero."
+      - name: shake_angle_a
+        offset: 0x974
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "per-tick visual/camera shake rotation angle A (turns) at racer+0x974: zeroed at the top of sub_44BD80:22-23, then set from the clamped decayed rate 0x980 (:50-140) plus the 0x920/0x928 impulses, clamped to +-(dword_676140 * *(float*)(vehicleParam+0x24C)) and finally modulated by random noise * 0x984 (sub_54B9B0) and the wheel-slip channels. Read by sub_441250:28-90 (camera rotation matrices sub_54C7D0/sub_54C830/sub_54C890), sub_4C08B0:10 and sub_50BFA0:39-60 (model matrices). 40/40 zero."
+      - name: shake_angle_b
+        offset: 0x978
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "per-tick visual/camera shake rotation angle B (turns) at racer+0x978: zeroed by sub_44BD80:22-23, set from the clamped rate 0x97C (:50-140) plus the 0x928 impulse, clamped to +-(dword_67613C * *(float*)(vehicleParam+0x24C)), same noise/slip modulation. Read by sub_441250, sub_4C08B0 and sub_50BFA0 together with 0x974. 40/40 zero."
+      - name: shake_rate_a
+        offset: 0x97c
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "decayed shake rate (turns/tick) at racer+0x97C: sub_44BD80:50-92 multiplies it by dbl_59329D(0.75), clamps to +-(dword_67613C * vehicleParam+0x24C), and copies it to 0x978; :61-97 adds planar-speed-driven growth when |rate|>1.5, :97-140 subtracts. Zeroed by sub_448680:40 / sub_44DA70:31 and at the 0x90C==0 path (disasm 0x44c052). 40/40 zero."
+      - name: shake_rate_b
+        offset: 0x980
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "decayed shake rate (turns/tick) at racer+0x980: sub_44BD80:90-200 multiplies by dbl_59329D(0.75), clamps to +-(dword_676140 * vehicleParam+0x24C), copies it to 0x974, with planar-speed-driven growth when >1.5; zeroed by sub_448680:41 / sub_44DA70:32 and disasm 0x44c05f. 40/40 zero."
+      - name: shake_amplitude
+        offset: 0x984
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "per-tick shake amplitude (turns) at racer+0x984: sub_4493F0:8 computes it from the surface row flt_5BFE00 (value) * *(float*)(vehicleParam+592), then :28 scales it by sin(clamped planar_speed); sub_44BD80:520-600 multiplies it by (1+sum(wheel_slip_channel_0..3)*dbl_5932C5(0.125)) and adds 0x57C*wheel_slip_quadrant. It scales the random noise added to 0x974/0x978 and (sub_50BB40:13-14) the random offsets 0x99C/0x9A0. 40/40 zero."
+      - name: slip_angle
+        offset: 0x988
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "smoothed atan2 yaw offset (turns) for the ':OH' FCE part at racer+0x988: sub_44C430:1160-1258, when a transformed velocity component is negative, takes target = sub_547250(atan2) of two velocity components, adds 24*racer+0x464*flt_593385(1.5258789e-5) when |local_velocity_forward(0x43C)|>3.0, then moves 0x988 toward it by +-flt_593389(0.01) and clamps to [flt_593395, flt_593391] (+-0.2). sub_50DD60 disasm 0x50e29e pushes racer+0x988 into sub_546CB0 (X-rotation) before drawing ':OH' (off_5BEDB4). 31/40 nonzero, -0.06..0.05 turns."
+      - name: wheel_contact_color_argb
+        offset: 0x98c
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "ARGB colour averaged from the 4 wheel contact samples: sub_50DC00 computes sub_439880(racer+0xF8 wheel query,1) per wheel, averages R/G/B bytes and sets 0xFF000000; sub_50DD60 disasm 0x50deca stores it to racer+0x98C, sub_50C580/sub_50C200 may then adjust it; sub_50D6B0/sub_50D6F0 feed it to the THRASH colour state (sub_4F0370), and sub_507900:61-62 copies it. All 40/40 nonzero with alpha 0xFF (pairfinal [0]=0xFF9DA6EC)."
+      - name: model_roll_phase
+        offset: 0x990
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "accumulated model X-rotation phase (turns) at racer+0x990: sub_44C430:99-109 adds local_velocity_forward(0x43C)*flt_593309(0.000699058) every tick; sub_4D1C80:141-150 passes -0x990 to sub_547340 (X-axis rotation of a 3x3 matrix) and disasm 0x4d1eff/0x4d1f19 also reads it, i.e. the racing scene renderer's model tilt. 24/40 nonzero, max 0.614 turns."
+      - name: wheel_phase_a
+        offset: 0x994
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "wheel rotation phase A (turns) at racer+0x994: sub_50BDD0:24-36 computes clamp(local_velocity_forward*flt_59E307 + wheelspin(0x4E4)*dbl_59E30F, bounds) and adds delta_tick*dbl_59E327*rate to 0x994, wraps into [1.0, dbl_59E337], then sub_546C50(0x994) builds the X-rotation matrix used for one wheel-part matrix pair in sub_50DD60:144. 21/40 nonzero, max 0.932 turns."
+      - name: wheel_phase_b
+        offset: 0x998
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "wheel rotation phase B (turns) at racer+0x998: sub_50BBB0:19-61 computes clamp(local_velocity_forward*flt_59E2CB + engine_braking_state(0x4E8)*dbl_59E2CF, bounds) and accumulates delta_tick*dbl_59E2DF*rate into 0x998, wraps into [1.0,dbl_59E2EF], then sub_546C50(0x998) is used for the other wheel-part matrices in sub_50DD60:143. Equal to 0x994 in all 40 racers (single axle/phase pair)."
+      - name: shake_offset_a
+        offset: 0x99c
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "per-frame random shake offset A: sub_50BB40:13-14 (when dword_828F58 != dword_853B5C) sets 0x99C = fabs(0x984) * -sub_54B9B0() and 0x9A0 = fabs(0x984) * -(1-sub_54B9B0()); the FCE drawing path sub_50DD60 adds [eax+0x99C] to the vertex transform at 8 sites (decompiled fadd 0x99C at lines ~300/354/...). 40/40 = -0.0 (amplitude 0)."
+      - name: shake_offset_b
+        offset: 0x9a0
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "per-frame random shake offset B: sub_50BB40:13-14 sets 0x9A0 = fabs(0x984)*(rand-1) (same call as 0x99C); sub_50DD60 adds [eax+0x9A0] to the FCE vertices at 4 sites. 40/40 = -0.0 in the snapshots."
+      - name: wheel_contact_height
+        offset: 0x9a4
+        type: f32x4
+        phase: race
+        confidence: inferred
+        evidence: "per-wheel contact height/compression f32 at racer+0x9A4+4*wheel: sub_449960:52 (disasm 0x449add fstp [eax+0x9A4]) stores the transformed road contact point y (v4[12*i+4] after sub_439830) minus the wheel sample y at racer+0x2E8+80*wheel+0xC; read by sub_50BA00:8 as the wheel/body contact-height correction for the FCE drawing path. 40/40 nonzero (-0.094..0.007)."
+      - name: fx_phase
+        offset: 0x9b4
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "11-bit phase for the per-racer FCE vertex-colour/flicker effect at racer+0x9B4: sub_50A3B0:186-243 accumulates delta_ticks*round(speed-derived v180), masks &0x7FF, stores the tick to +0x9B8, then uses fild [0x9B4]*dbl_59E26F as the modulation term. 40/40 nonzero 40..2027 (<0x800)."
+      - name: fx_phase_tick
+        offset: 0x9b8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "tick cache u32 at racer+0x9B8 = dword_853B5C when 0x9B4 was last advanced: sub_50A3B0:186 (5 dword reads/writes, disasm 0x50a478/0x50a523); delta = dword_853B5C - 0x9B8. 40/40 nonzero 299..674."
       - name: local_velocity_right
         offset: 0x434
         type: f32

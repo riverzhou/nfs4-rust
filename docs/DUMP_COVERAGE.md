@@ -1,5 +1,18 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round677 计数（s1-collisionparse）：全 layout fields 658、covered 3374、unknown 134、gaps 18**（Racer 519 fields / covered 2666 / unknown 106 / gaps 11；其它 layout 不变）。
+
+> **Round 677（2026-12-25，s1-collisionparse）**：用 Round676 collision probe + 既有反编译闭合 Racer 3 个 gap
+> （5 fields / 17 B）：`0x1A7 airborne_flag_reserved_0x1A7`（对齐 padding，verified）；
+> `0x1FC lap_count`、`0x200 lap_wrap_balance`、`0x204 road_surface_grip`（inferred）；
+> `0x228 prev_road_node_reserved_0x228`（reserved word，verified）。同时给
+> `collision_event_code` 0x1C8 补全 0x40000|surface_class / 0x50005 家族（含 0x40004 ×386、0x50005 ×14 probe 证据），
+> `collision_strength`/`collision_other_racer_ptr` 同步补 probe 证据。计数：Racer fields 514→**519**，
+> covered 2649→**2666**/2772（96.18%），unknown 123→**106**，gaps 14→**11**；全 layout fields 653→**658**、
+> covered 3357→**3374**、unknown 151→**134**、gaps 21→**18**。golden 每文件 +5 key×8 racer；
+> 证据 `build/recon/round677/`。详见文末 Round677 小节。
+
+
 > **Round676 计数（s1-gap676）：全 layout fields 653、covered 3357、unknown 151、gaps 21**（Racer 514 fields / covered 2649 / unknown 123 / gaps 14；其它 layout 不变）。
 
 > **Round 676（2026-12-25）**：静态闭合 Racer 6 个 gap（12 fields / 36 B）：前缀 `0x0 racer_index`(verified) +
@@ -3363,3 +3376,40 @@ inputlive2）×8 racer=40 与两份 numbers-only golden 的逐字段 bitwise 值
 - 回归 `tools/memory_recon/test_racer_round676_fields.py`（3 tests）；14 个旧测试文件的累计计数改为
   514/2649/123/14 与 653/3357/151/21，round664/665 的 gap 索引 12..14→8..10；两份 Round675 的
   still 列表删掉已闭合的 gap。
+
+## Round677（s1-collisionparse）：collision probe 家族证据 + lap/grip 字段 5 fields / 17 B
+
+来源：`build/recon/round676/s1_capture/hook_stats.json`（collisionWatch 400/1095 行）、
+`re/decompiled/all/*.c`、`build/recon/round655_nfs4.disasm.txt`、零售 PE 的只读常量表。
+没有新采集、没有启动游戏、没有 cargo、没有改 `nfs4-align`、没有写 `E:/NFS4`。
+
+### 新字段（5 fields / 17 B）
+
+| offset | type | name | confidence | 一句话证据 |
+|---:|---|---|---|---|
+| 0x1A7 | u8 | `airborne_flag_reserved_0x1A7` | verified | 无 `+0x1A7` 访存；0x1A8 ptr32 前的对齐 padding；40/40 与 96 capture cells 全 0 |
+| 0x1FC | u32 | `lap_count` | inferred | sub_4448D0:108 init 0；sub_44DEF0 圈线 wrap 时递增；sub_52B400 复制到 lap_index；sub_44E0D0 进度用 `N*0x1FC+node` |
+| 0x200 | u32 | `lap_wrap_balance` | inferred | sub_4448D0:109 init 1；sub_44DEF0 反向 wrap +1、正向 wrap 非零 −1；有效圈数=`0x1FC−0x200`；>0 时进度为 0 |
+| 0x204 | f32 | `road_surface_grip` | inferred | sub_502370:64 由 `dword_5C0820[road_surface_code]` 重载（1.0/1.0/0.75/0.8/0.98/0.8/0.75/0.95）；sub_500AD0:202 要求 ≥0.95 |
+| 0x228 | u32 | `prev_road_node_reserved_0x228` | verified | 无 `+0x228]` racer 访存（仅 sub_588CE0 的 esp 栈槽）；40/40 与 96 capture cells 全 0 |
+
+### collision_event_code 家族（证据刷新，不改计数）
+
+- 32-bit 分解：高位 `code & 0xEFFF0000` = 事件家族，低字节 = 子码（sub_449B30:33-34；
+  sub_44C430:78-79,200-292）。已知家族：0x10000、0x30000（sub_4F3E40:31=0x30001 road-loss）、
+  0x40000（**surface**，0x40000|surface_class）、0x50000（car-to-car，0x50005）、
+  0x60000（wall/effect，0x60009/0x6000A/0x6000B）。
+- **0x40004 写路径**：sub_45E2B0:27-28 在 `(signed char)*(racer+0x1D4)<0`（原始 surface byte
+  0x83=131）时调用 sub_45CF20；sub_45CF20:282-284 取 VRoad 记录 +80/+81 的 surface class，
+  0 或 ≥8 则回退 4，写 `class | 0x40000`。因此 0x40004 是 `0x40000|surface_class`，
+  低字节 4 是 surface 类/回退值，不是任意 event id。
+- **Round676 probe**：400 条存储行（总 1095，cap）中 0x40004 ×386（全 racer0，129 ticks，
+  838..1482，strength 0.03714..25.03661，max@1322）；0x50005 ×14，仅 tick1000
+  （racer4 0x6648e8↔racer5 0x6653bc）与 tick1378（racer3 0x663e14↔racer4 0x6648e8），
+  `collision_other_racer_ptr` 双向互指，per-side strength 2.2417/2.6984 与 2.1075/2.1918。
+  同一 tick 内 sub_44DDD0 enter 与 sub_44BB90 enter/leave 三处读数一致（0x44DDD0:26 末尾清零），
+  3 行/tick；tick 边界快照全 0。15 个旧 bc 测试中的累计计数改为
+  519/2666/106/11 与 658/3374/134/18。
+- 剩余 Racer gap 11 个：`0x7..0x8(1)、0x28..0x34(12)、0x2B4..0x2BC(8)、0x2C0..0x2D0(16)、
+  0x44F..0x450(1)、0x4F0..0x4F4(4)、0x4F8..0x500(8)、0x504..0x50C(8)、0x5E0..0x5E4(4)、
+  0x5F0..0x5F4(4)、0x6BC..0x6E4(40)`。

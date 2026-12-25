@@ -288,7 +288,10 @@ JSON `vertices[i] = [px,py,z,rhw,color,specular,u,v]`，8 个都是 u32 bit patt
   `events 1149..1246`，43 draw / 951 v / 951 idx。
   `draw = [texture_index, first_vertex, first_index, vertex_count, index_count, state_flags,
   fog_divisor]`；state_flags bit0 depth_test、bit1 depth_write、bit2 fog、bit3 blend additive、
-  bit4 texture_repeat。`indices` 是 0..950 的索引表（原烘焙表）。`texture_files` 是旧槽
+  bit4 texture_repeat。`indices` 是**按 draw 拼接的局部索引**（每条 draw 从 0 重新编号：
+  `indices == concat(range(draw[4]) for draw in draws)`，tick451/640 都是 951 个，例如
+  `[0..74, 0..5, 0..68, …]`）；`draws[i].first_index` 是它在索引缓冲里的全局起点，但存的值
+  是 draw 内局部顶点号（不是 identity 0..950 的全局顶点表）。`texture_files` 是旧槽
   PNG 名（33 项），`texture_indices` 是实际用到的 texture_index，`texture_refs` 给出
   `index → RDC ResourceId → ../textures/tex<id>.fsh` 映射（如 index 1 = rid 7426,
   slot_0207_64x64.png）。`texture_index=0` 表示无贴图。

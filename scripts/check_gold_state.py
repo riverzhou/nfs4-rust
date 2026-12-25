@@ -180,6 +180,13 @@ def main() -> int:
         if name == "mirror":
             c.eq(len(g.get("indices", [])), g.get("index_count", -1), f"{name} indices length")
             c.eq(sum(d[4] for d in g["draws"]), len(g["indices"]), f"{name} sum(draw index_count)")
+            # indices are per-draw local vertex numbers (restart at 0), concatenated
+            expected_indices = [i for d in g["draws"] for i in range(d[4])]
+            c.eq(g["indices"], expected_indices, f"{name} indices are per-draw 0..ni-1")
+            first = 0
+            for k, d in enumerate(g["draws"]):
+                c.eq(d[2], first, f"{name} draw{k} first_index")
+                first += d[4]
         else:
             c.eq(len(g["texture_ids"]), len(g["texture_refs"]), f"{name} texture refs")
         for ref in g.get("texture_refs", []):

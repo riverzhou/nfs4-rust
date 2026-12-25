@@ -426,6 +426,15 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - 退出门槛：引擎独立场景路径与内存 dump / Vulkan 帧在数据级和画面级都有可复现
   报告，并明确哪些差异未闭环。
 
+> **Round 681 closeout**：阶段 4「退出门槛」按字面满足（带 caveat）——数据级三配置 tick451 gate
+> （canonical default/w2880 各 numeric+raw PASS 7、pending [P208]；run8 numeric 8/8、raw 7、
+> raw pending [P208]；6-tick 稳定回归）与画面级 `s4-present3`（default 4K vs 旧 pairfinal
+> 0.2210；truedefault tick451 1.0509）都有可复现报告，未闭环项见
+> [STAGE4_CLOSEOUT.md](STAGE4_CLOSEOUT.md) §4（P208 1 ULP、oracle-derived state 6/7 UNKNOWN、
+> default P207 需 canonical overlay、dword_7C84A4 pano 支路、P551 out-of-scope、阶段 5 未开始）。
+> **内部 `ready=true` 仍未满足**（三份 gate 均 `PARTIAL_NOT_READY`，P208 为主因：run8 1 ULP；
+> default/w2880 未比较）；本阶段不是全量 PASS；阶段 5 可以开始但未做。
+
 ## 阶段 5 — 最最后核对参考图
 
 - 只有阶段 1–4 完成并通过门槛，才打开

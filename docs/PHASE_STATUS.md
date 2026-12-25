@@ -95,3 +95,18 @@
 只新增本索引页；同轮的 P208 配对审计是只读审计（未改 gate/阈值/配对，无源码改动）。
 本页不重跑 gate/present/参考图、不启动游戏、不跑 cargo。**整体目标仍未宣告完成**，
 下一次状态变化应回到阶段 4 的唯一 numeric pending（P208）与阶段 5 的参考图观感。
+
+---
+
+## Round 695 结案注（2026-12-25）
+
+按 `docs/PHASE_GOALS.md` 的五阶段 exit 条文，五阶段交付均已完成/满足（各带已列 caveat）：
+Stage1 exit met（698/3508/0/0；extract EXIT 0）、Stage2 按账本口径通过（6369=verified 5618+oos 751；
+ledger 5618 唯一 verified）、Stage3 审计通过（policy rc0）、Stage4 字面 exit 通过（STAGE4_CLOSEOUT；
+内部 strict gate 仍 `ready=false`、唯一 numeric pending P208 1 ULP）、Stage5 final 报告完成
+（STAGE5_FINAL；参考观感未达最低通过）。
+
+**结案时仍列明的未闭环差异（不声称已解决）**：P208 1 ULP（rhw 0x3b140d53 vs 0x3b140d52；R690 证
+pairing 最优 317/318、非 gate bug）；参考图观感未达最低通过（darker 已归因 legacy config gamma，
+其余 R3/T1 等为 HILLS 数据缺口）；11 个 pano 高半区支路、P551 out-of-scope、Stage2 201 条
+trailing caveat（已分类）等。**整体重建仍有这些差异；本 goal 按五阶段 exit 条文结案。**

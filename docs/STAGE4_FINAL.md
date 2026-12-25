@@ -445,7 +445,7 @@ tick451 cloud grid 只有 debug v4 overlay（默认 cloud grid 是内存的 fram
 
 | # | state | 当前来源（v4?） | 同 run 内存? | 结论 / 最小读点 |
 |---|---|---|---|---|
-| 1 | `hud_canvas_width=2880` | v4 draw478 marker 几何（45/63 px） | 否 | **UNKNOWN**；读点 `dword_853A98`（`sub_4DDF90`，writer `sub_51A710`）；已有内存读（v5 tick450、pairfinal tick559、run2/3）**全为 3840** → 需同 run tick451/tick450 重采 |
+| 1 | `hud_canvas_width=2880` | v4 draw478 marker 几何（45/63 px） | 否 | **UNKNOWN（语义已明，乘子仍未定位）**：2880 是 retail driver 派生的 **HUD 逻辑画布宽**（`4H/3`；`sub_10029A90` 4:3 fit；reflow 后 `flt_7CB088=4.5=2880/640`），**不是 `dword_853A98`**（`sub_51A710` 写的是物理屏宽 3840）；已有内存读全为 3840 与它不矛盾。marker quad 84/60→63/45 的**两轴** ×0.75 仍未找到代码路径（`sub_4DDF90` 只读 853A98→84/60；reflow 不写 `flt_81A5xx`；4:3 视口只压 x）。见 STAGE5 §7 “Round 684 更正” / `build/recon/round684/s4_factor075_684_REPORT.md` |
 | 2 | `hud_opponents.name`（8 行） | v4 draw487 FFN640 glyph UV | 否 | **可内存化（缺同 run 快照）**：`*(racer+0x218)` = `0x7C4D64+0x70i`（record `0x7C4D60+0x70i` 的 inline name，+4 起 16 B）；raw_ad4 里只有指针 |
 | 3 | `rival_primary_k`（7 个） | v4 P328 两色簇反推 | 否 | **UNKNOWN**：raw_ad4 全 offset 扫描 0 命中；不是 retail 标量，是拟合修正 |
 | 4 | `hud_map_mode=1` | run8 v4 draw477/478 几何 | 否 | **可内存化（缺同 run 快照）**：HUD slot0 `0x7C3D68+0x4C=0x7C3DB4`；v5/pairfinal 内存=0，run8 没读 |
@@ -455,6 +455,7 @@ tick451 cloud grid 只有 debug v4 overlay（默认 cloud grid 是内存的 fram
 
 - 已经是内存来源、不在 7 组里的项：tick451 racer `pos`+`raw_ad4`（8×0xAD4）、camera、`v6d_models`（raw_ad4 +0x1DC）、`hud_opponents` 的 rank/grid_slot/paint_hsv（raw_ad4 +0x2A4/+0x1E8/+0xA20）、run8 cloud grid（tick450 同 run 快照）。
 - **结论：按该口径 7 组 0 组已具备直接内存证据** → exitcheck 最小清单 ③ 仍未闭合；阶段 4 仍 partial。最小同 run Frida 重采读点：`dword_853A98`、`0x7C3DB4`、`0x7C4D64+0x70i`（name 16 B×8）、`0x7C4B28` + `0x72B3E4`、`0x7C8B68`/`0x7C9354`（2028 B each）+ `0x7C85A4/A8`（scroll）+ `0x853B5C/64`（tick/start）。K 与 extra_parts 还需先找到 retail 写入源。
+- **Round 684 更正（`hud_canvas_width` 的读点/语义）**：上表第 1 行的读点 `dword_853A98` 只给**物理/目标屏宽 3840**，不是 HUD 逻辑宽 2880。2880 是 retail 派生量：`sub_10029A90`/`sub_100299E0` 的 4:3 fit `w=4H/3=2880`（视口 `(480,0,2880,2160)`，`sub_10029DA0`），以及 `sub_10004F30` reflow `scale=H*4/(W*3)=0.75` 写 `flt_7CB088=W/640*0.75=4.5=2880/640` / `flt_7CB084=27` / FONT_UNITS / 字体表。**pairfinal 内存 `flt_7CB088=4.5` 就是 HUD 逻辑宽 2880 的内存体现**；`dword_853A98=3840` 与它不矛盾（物理屏宽 vs HUD 逻辑画布宽）。`hud_canvas_width=2880` 的 v4 反推仍成立为“逻辑画布宽”，但仍非直接内存读点；marker quad 的两轴 ×0.75 乘子未找到（`sub_4DDF90` 只读 853A98 写 81A5xx=84/60；reflow 不写 81A5xx；4:3 视口/`sub_10028D50` vertex-fit 只压 NDC x）→ 该乘子仍 UNKNOWN。详见 `docs/STAGE5_FINAL.md` §7 “Round 684 更正” 与 `build/recon/round684/s4_factor075_684_REPORT.md`（`verify_factor075_684.py` 18/18）。
 
 ## 3. 已对齐算法清单（简表）
 

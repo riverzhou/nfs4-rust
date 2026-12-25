@@ -6168,8 +6168,23 @@ impl Engine {
                                 (sum / cnt as f64) as f32
                             }
                         };
-                        let mut props: Vec<usize> =
-                            (0..n).filter(|&i| !placed[i] && is_prop(i)).collect();
+                        // Round719: retail appends the XObj records
+                        // (`block.objects` polygons, which carry no block
+                        // provenance here) to the same depth-bucket lists as
+                        // the chunk props (`sub_436A20` -> `sub_510C50(1)`),
+                        // so the no-provenance leftovers must take part in
+                        // the 3999->0 depth walk instead of being appended at
+                        // the end.  At tick451 there are 6 non-empty leftovers;
+                        // drawing the 18-index SNGP XObj batch near its oracle
+                        // slot fixes (1907,896)/(1908,896) without any pixel
+                        // tuning (the covering quad is then drawn before
+                        // ev202/ev782 as in the RDC event stream).
+                        let mut props: Vec<usize> = (0..n)
+                            .filter(|&i| {
+                                !placed[i]
+                                    && (is_prop(i) || !self.scene.batches[i].indices.is_empty())
+                            })
+                            .collect();
                         // `sub_523810` walks the depth buckets from 3999 -> 0
                         // (farthest first); equal buckets keep insertion
                         // order (stable sort; `props` is in batch order).

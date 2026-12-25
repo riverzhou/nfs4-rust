@@ -1,5 +1,52 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round667 合并计数（s1-gap667）：全 layout fields 492、covered 2511、unknown 997、gaps 44**（Racer 353 fields / covered 1803 / unknown 969 / gaps 37；其它 layout 不变）。
+
+> **Round 667 更新（2026-12-25）**：静态闭合 `Racer:0x9BC..0xA18` 的 **12 字段 / 39 B**
+> （全部 `inferred`；5 dumps × 8 racer = 40 个 racer 的这 39 B 全 0，无 active 样本）：
+> - **wheel_slip_0..3** @0x9BC..0x9CC（4×f32）：`sub_44BB90` 反汇编 0x44bcc5 调
+>   `sub_44B9F0` → 0x44bcd3 `fstp DWORD PTR [eax+0x9BC]`；`sub_44B500:33` 把它与
+>   surface 表 `flt_5BFE00[216*track+9*surface]` 行阈值比较并在 :47-93 rescale/clamp；
+>   `sub_44B820:14` 判 `(bits&0x7FFFFFFF)!=0`；`sub_44B0F0:16-58` 用前后轮对的和作
+>   skid 音量（`flt_593221`=0.5、`flt_593225`=10.0）；`sub_44BB90:40` 在 airborne 或
+>   `local_road_normal.y<0.9` 时清 0。
+> - **wheel_surface_variant** @0xA00（u8x4）：`sub_44AEA0:18-21/42-43` 与
+>   `sub_44B500:100-106` 从 36 B surface 行 `byte_5BFE1C`（= dword[7] 低字节，pairfinal
+>   行值 1/4/7/16/17）按 `864*track+36*surface` 写到 `racer+0xA00+wheel`；
+>   `sub_44B0F0` 把它当 `sub_448540` 的 a5 variant（前轮 0xA00/0xA01，后轮 0xA02/0xA03）。
+> - **front_skid_sound_active / rear_skid_sound_active / body_scrape_sound_active**
+>   @0xA04/0xA05/0xA06（u8）：三处循环声 latch。`sub_44B0F0:14-69` 发 action 2
+>   （group 6 id 8 前轮 / id 10 后轮）并置 1、发 action 3/5 stop 并清 0；
+>   `sub_44C430`（反汇编 0x44cf3c..0x44cfb2）在 `road_clearance(0xDC)<dbl_593365=0.2`、
+>   `local_road_normal.y(0x80)<dbl_59334D=0.9`、`planar_speed(0x19C)>dbl_59332D=2.0` 时
+>   调 `sub_448540(a1,4,5,10,v147[7],planar_speed,0)` 并置 0xA06=1，否则有 latch 时补
+>   action 5 stop；`sub_44DA70:12-26` 退出时清三个 latch 并补 stop。
+> - **wrong_way_counter** @0xA08（u32）：`sub_427710:9-38` 在 heading·road_forward<0
+>   （`dword_7C4CF0` 翻号）、grounded、`+2348==0`、flags&0x20==0 时 ++；dot>=0 或
+>   其它条件清 0；>=64 且 <148 时每 32 tick 调 `sub_42E170`。`sub_43F2C0:39` /
+>   `sub_440550:34` 写 camera_pose+0xD8 = counter>0（wrong-way 标志）。
+> - **wheel_impact_mask** @0xA0C（u32）/ **wheel_impact_ticks** @0xA10（u32）：
+>   `sub_4496D0:24-31`（driver_state_update `sub_44DDD0:20`）调 `sub_527010:62-97`
+>   得 per-wheel 碰撞位掩码，OR 进 0xA0C 并置 `racer+0x5A9|=1`；`sub_42A170:30`
+>   强制 |=0xF；`sub_44BB90:8-32` 见 0x5A9&1 就 ++0xA10，<3 时逐位发 `sub_5283A0`
+>   并在 ==1 时发一次 sound，否则连同 0xA0C 清 0；`sub_448680:32-33` init 清 0。
+> - **partner_racer_ptr** @0xA14（ptr32）：`sub_402000`（`sub_402050:56`：a1 是
+>   AgentBlock+0x64 的 selected_follower 时）把 a1 与 `*(a1+0x5B0)`（agent 组 leader）
+>   互写 +0xA14；`sub_402210:50` 清 leader 的 +0xA14；`sub_43EBC0:17-19` 在
+>   target flags&0x20 时用 `*(target+0xA14)` 的位置作相机 target（case 21 of
+>   sub_4414E0），`sub_441840:35`、`sub_4CF560:13`、`sub_50FC70:27-31`、
+>   `sub_50F5F0:239` 也读它。
+> - **仍未知**：只有 `0xA07` 1 B——全 exe 反汇编无任何 `+0xA07` 访问（0xA04/05/06
+>   都是 BYTE 操作），留作 1 B gap。
+> - 计数：Racer fields 341→**353**，covered 1764→**1803**/2772（63.64%→**65.04%**），
+>   unknown 1008→**969**，gaps 37→**37**（0x900..0x9CC → 0x900..0x9BC 188 B；
+>   0xA00..0xA18 → 0xA07..0xA08 1 B）；全 layout fields 480→**492**、covered
+>   2472→**2511**、unknown 1036→**997**、gaps 44→**44**；实例级 unknown 8204→**7892** B。
+>   两份 golden 的 8 个 racer 各 +12 键（全零）。证据
+>   `build/recon/round667/s1_gap667_evidence.json`，台账
+>   `build/recon/round667/s1_gap667_gap_ledger_after_round667.json`，报告
+>   `build/recon/round667/s1_gap667_REPORT.md`。
+
 > **Round666 合并计数（s1-gap666）：全 layout fields 480、covered 2472、unknown 1036、gaps 44**（Racer 341 fields / covered 1764 / unknown 1008 / gaps 37；其它 layout 不变）。
 
 

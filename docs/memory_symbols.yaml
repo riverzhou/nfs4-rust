@@ -1410,6 +1410,78 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "sub_44AEA0:23-25 reads wheel_query_3_point (racer+0x3E0) and :37-40 copies it to racer+0x9F4+12*wheel; reader sub_44ADA0 (disasm 0x44adf0 movs 3 dwords, 0x44ae72 call sub_539A70) passes this latched 12B as the particle position argument; sub_539A70 is the verified particle sprite row update from Round608. The copy persists after wheel_particle_state returns to 0: pairfinal/inputlive/inputlive2 racer0 wheels 2/3 hold identical latched values (-82.26984405517578, 7.817258834838867, 65.09663391113281) and (-81.39049530029297, 7.817258358001709, 66.31167602539062) while the live wheel_query_2/3_point moves 0.099/0.365/0.375 m away, proving a latch snapshot (not an alias)."
+      - name: wheel_slip_0
+        offset: 0x9bc
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "per-wheel slip factor f32 at racer+0x9BC+4*wheel: sub_44BB90 disasm 0x44bcc5 call sub_44B9F0 -> fstp DWORD PTR [eax+0x9BC] at 0x44bcd3 (IDA's decompiled v3=normal.y is the stale st7, the disasm store is the real write); sub_44B500:33 compares it to the surface-table threshold flt_5BFE00[216*track+9*surface] (row dword[0]) and :47-93 rescales with (planar_speed-row[1])/row[2]*dbl_593255, clamping the result; sub_44B820:14 treats (*(u32*)&wheel_slip & 0x7FFFFFFF)!=0 as active; sub_44B0F0:16-58 uses front pair (0x9BC,0x9C0) and rear pair (0x9C4,0x9C8) sums as skid sound volume (flt_593221=0.5, flt_593225=10.0); sub_44BB90:40 clears it when airborne or local_road_normal.y<0.9. 40/40 dump racers x4 zero."
+      - name: wheel_slip_1
+        offset: 0x9c0
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "per-wheel slip factor f32 at racer+0x9BC+4*wheel: sub_44BB90 disasm 0x44bcc5 call sub_44B9F0 -> fstp DWORD PTR [eax+0x9BC] at 0x44bcd3 (IDA's decompiled v3=normal.y is the stale st7, the disasm store is the real write); sub_44B500:33 compares it to the surface-table threshold flt_5BFE00[216*track+9*surface] (row dword[0]) and :47-93 rescales with (planar_speed-row[1])/row[2]*dbl_593255, clamping the result; sub_44B820:14 treats (*(u32*)&wheel_slip & 0x7FFFFFFF)!=0 as active; sub_44B0F0:16-58 uses front pair (0x9BC,0x9C0) and rear pair (0x9C4,0x9C8) sums as skid sound volume (flt_593221=0.5, flt_593225=10.0); sub_44BB90:40 clears it when airborne or local_road_normal.y<0.9. 40/40 dump racers x4 zero."
+      - name: wheel_slip_2
+        offset: 0x9c4
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "per-wheel slip factor f32 at racer+0x9BC+4*wheel: sub_44BB90 disasm 0x44bcc5 call sub_44B9F0 -> fstp DWORD PTR [eax+0x9BC] at 0x44bcd3 (IDA's decompiled v3=normal.y is the stale st7, the disasm store is the real write); sub_44B500:33 compares it to the surface-table threshold flt_5BFE00[216*track+9*surface] (row dword[0]) and :47-93 rescales with (planar_speed-row[1])/row[2]*dbl_593255, clamping the result; sub_44B820:14 treats (*(u32*)&wheel_slip & 0x7FFFFFFF)!=0 as active; sub_44B0F0:16-58 uses front pair (0x9BC,0x9C0) and rear pair (0x9C4,0x9C8) sums as skid sound volume (flt_593221=0.5, flt_593225=10.0); sub_44BB90:40 clears it when airborne or local_road_normal.y<0.9. 40/40 dump racers x4 zero."
+      - name: wheel_slip_3
+        offset: 0x9c8
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "per-wheel slip factor f32 at racer+0x9BC+4*wheel: sub_44BB90 disasm 0x44bcc5 call sub_44B9F0 -> fstp DWORD PTR [eax+0x9BC] at 0x44bcd3 (IDA's decompiled v3=normal.y is the stale st7, the disasm store is the real write); sub_44B500:33 compares it to the surface-table threshold flt_5BFE00[216*track+9*surface] (row dword[0]) and :47-93 rescales with (planar_speed-row[1])/row[2]*dbl_593255, clamping the result; sub_44B820:14 treats (*(u32*)&wheel_slip & 0x7FFFFFFF)!=0 as active; sub_44B0F0:16-58 uses front pair (0x9BC,0x9C0) and rear pair (0x9C4,0x9C8) sums as skid sound volume (flt_593221=0.5, flt_593225=10.0); sub_44BB90:40 clears it when airborne or local_road_normal.y<0.9. 40/40 dump racers x4 zero."
+      - name: wheel_surface_variant
+        offset: 0xa00
+        type: u8x4
+        phase: race
+        confidence: inferred
+        evidence: "per-wheel surface variant byte (0xA00+wheel): sub_44AEA0:18-21 picks the wheel's surface index v15 from the QueryRoadResult at *(racer+80*wheel+812)+8 (low 5 bits) with fallback *(u32*)(racer+0x1D8) when airborne/contact==0, then :42-43 stores byte_5BFE1C[864*track+36*v15] at racer+0xA00+wheel; sub_44B500:100-106 writes the same table byte (and byte_5BFE20 for rear wheels on the wet branch :44-45); sub_44B0F0 reads 0xA00/0xA01 (front) and 0xA02/0xA03 (rear) as the sub_448540 a5 variant for skid sound events (group 6 id 8/10); byte_5BFE1C is the low byte of dword[7] of the 36 B surface row flt_5BFE00[216*track+9*surface] (pairfinal rows: 1,4,7,16,17). Cleared per tick at disasm 0x44bd0c and sub_44DA70:10; sub_44BB90:35. All 40 dump racers x4 zero (160 B)."
+      - name: front_skid_sound_active
+        offset: 0xa04
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "front-axle skid loop sound latch: sub_44B0F0:14-32 starts sub_448540(racer,2,6,8, variant,volume,0) when byte 0xA00 or 0xA01 (front wheel surface variant) is nonzero (variant=0xA00 if both set else the single set byte; volume=(wheel_slip_0+wheel_slip_1)*0.5*10 when both, else the single slip*10) and sets 0xA04=1; sub_44B0F0:33-37 and sub_44DA70:12-15 emit the stop event (action 3, group 6, id 8, variant 1) and clear 0xA04 when no front variant remains. 40/40 dump racers zero."
+      - name: rear_skid_sound_active
+        offset: 0xa05
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "rear-axle skid loop sound latch: sub_44B0F0:38-69 starts sub_448540(racer,2,6,10, variant,volume,0) when byte 0xA02 or 0xA03 is nonzero (variant=0xA03 if both set else the single set byte; volume=(wheel_slip_2+wheel_slip_3)*0.5*10 when both, else the single slip*10) and sets 0xA05=1; the stop event is action 5, group 6, id 10, variant 1 (:63-67) and is also emitted from sub_44DA70:17-20 when inactive. 40/40 dump racers zero."
+      - name: body_scrape_sound_active
+        offset: 0xa06
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "tilted-car surface loop sound latch: sub_44C430 disasm 0x44cf3c..0x44cfb2 (decompile lines 693-727) after checks road_clearance(0xDC) < dbl_593365=0.2, local_road_normal.y(0x80) < dbl_59334D=0.9 and planar_speed(0x19C) > dbl_59332D=2.0 calls sub_448540(racer,4,5,10,v147[7],planar_speed,0) and sets 0xA06=1; otherwise, if 0xA06!=0, calls sub_448540(racer,5,5,10,1,0.0,0) and clears it (:716-731, :853-860; also sub_44DA70:22-26). v147 is the 9-dword surface row copy flt_5BFE00[216*track+9*surface] (line 169) and v147[7] is the same surface variant byte as byte_5BFE1C. 40/40 dump racers zero."
+      - name: wrong_way_counter
+        offset: 0xa08
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sustained wrong-way/reverse tick counter: sub_427710:9-16 computes the dot of the racer heading with the road forward (dword_64F1A4+84*road_node+24), negated when dword_7C4CF0!=0; dot>=0 resets 0xA08 to 0 (:15), dot<0 with grounded (*(WORD*)(racer+420)==0), +2348==0 and flags&0x20==0 increments it (:29); at >=64 and <148 every 32nd tick (:31-38) calls sub_42E170. Readers: sub_43F2C0:39 and sub_440550:34 set camera_pose+0xD8 = (racer+0xA08>0) (wrong-way flag), sub_4D5A84/4D5A94 compare 0x40/0x94 (4D5A60) etc. 40/40 dump racers zero (no sustained wrong-way run in the five dumps)."
+      - name: wheel_impact_mask
+        offset: 0xa0c
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "per-wheel collision/impact bitmask (bit i = wheel i): sub_4496D0:24-31 (called from driver_state_update sub_44DDD0:20) calls sub_527010, which returns a wheel bitmask (bit j when wheel j's four collision sample points cross all six directional thresholds, sub_527010:62-97), and ORs it into racer+0xA0C while setting *(BYTE*)(racer+0x5A9)|=1; sub_42A170:30 forces |=0xF; sub_448680:32 and sub_44BB90:14 clear it. Readers test bit i: sub_44B3E0:9-25 (sparks/skid sound by planar_speed), sub_44BB90:17-32 (first tick emits sound, each bit calls sub_5283A0), sub_42D2E0:124. 40/40 dump racers zero."
+      - name: wheel_impact_ticks
+        offset: 0xa10
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "frames since the wheel-impact burst began: sub_44BB90:8-16 increments racer+0xA10 whenever *(BYTE*)(racer+0x5A9)&1 and otherwise clears both 0xA0C and 0xA10; sub_44BB90:17-32 requires it <3 to emit the burst (sound once when ==1, sub_5283A0 per set wheel bit); sub_448680:33 clears it at init. 40/40 dump racers zero."
+      - name: partner_racer_ptr
+        offset: 0xa14
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "mutual partner racer pointer: sub_402000 (called at sub_402050:56) writes *(Racer_a2+0xA14)=a1 and *(Racer_a1+0xA14)=a2 when sub_402050 has selected this racer as its AgentBlock+0x64 selected_follower; a2 = *(Racer_a1+0x5B0) (the agent group leader pointer read at sub_402050:17), and sub_402000 also calls sub_401DC0(a2) (and sub_4017D0 if a2 flags&4). sub_402210:50 clears the leader's partner. Readers treat it as an alternate target: sub_43EBC0:17-19 uses *(target+0xA14) position when flags&0x20, sub_441840:35, sub_4CF560:13, sub_50FC70:27-31 and sub_50F5F0:239 test it. All 40 dump racers have 0 (no active Hot Pursuit agent pairing in the five dumps)."
       - name: local_velocity_right
         offset: 0x434
         type: f32

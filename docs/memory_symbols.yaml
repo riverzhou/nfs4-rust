@@ -954,6 +954,97 @@ layouts:
         confidence: inferred
         evidence: "sub_40FE70:8-24 updates Racer+0x828 toward lane_speed_base (+0x808=2056): when *(char*)(a1+1449)<0 it sets lane_speed_base=sub_41C590(...) and copies it to +0x828; otherwise adds/subtracts a3 (sub_40FB90:19, sub_40FD90:18 call with 0.2) and clamps at +0x808. sub_40D080:9 resets +0x828 to 0 when the timed gate at +0x834 expires; sub_419530:27 zero-inits. Numeric: inputlive racers1..7 have +0x808=2.0 but +0x828=1.2,-0.2,-0.8,-0.6,0.4,-0.45 (stepwise ramp), inputlive2=1.6,1.0,2.0,0.6,0.0,-1.25; pairfinal racers1..7 have +0x828==+0x808 (-2.0..,-2.25). So +0x828 is the per-tick smoothed/ramped lane_speed_base. Name inferred; writer/reader/formula+values exact."
 
+      - name: ai_reposition_target_racer_ptr
+        offset: 0x67C
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "AI driving/reposition target racer pointer at racer+0x67C (1660): sub_4189F0:11-33 picks a candidate racer from dword_661B88/dword_661BC8/sub_4188E0 (fewest racers referencing it) and stores it here; sub_418310:6-61 reads it, uses the target's road_node (+0xF8), flag byte (+0x5A9) and the same field on other racers (sub_4188E0:22), then moves this racer's road_node to a free node near the target; sub_40CB50:9-13 replaces it via sub_40CA40 when the current target is too far (sub_40C9E0 radius dbl_5914D8); sub_40CBD0:5 clears it; 40/40 racers zero."
+
+      - name: ai_pending_command_queue_head
+        offset: 0x680
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "head of the per-racer singly-linked AI command queue at racer+0x680 (1664): node layout [0]=command (1 or 2), [1]=racer pointer, [2]=next; sub_40A040 allocates from free list dword_5CCA10, writes a2/a1 into [0]/[1] and appends to racer+0x680 (disasm 0x40a059, 0x40a087); sub_40A0C0 pops the head, returns [0]/[1] and returns the node to the free list (disasm 0x40a0d2, 0x40a106); producer sub_40B510:16-35 queues (1, racer) / (2, racer) for racers whose 0x5B0 ai_leader_racer_ptr points at this racer, consumer sub_402D90:7-40. 40/40 racers zero."
+
+      - name: ai_alt_driving_state
+        offset: 0x684
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "state machine 0..4 at racer+0x684 (1668) of the alternate AI driving_update_function sub_419300 (selected when flags 0x1F8 bit 0x10, disasm 0x445283): sub_419300:9-55 switches on this word (1/2/5 reuse, 3<->4 transitions, default -> 1) calling sub_418CE0/sub_418F60/sub_418FE0/sub_418E70/sub_418DC0; sub_419530:15 and the initialiser reset it to 0; sub_418D60:10 counts racers whose state == 4; sub_418E70:16 widens its spacing test with 2*that count. 40/40 zero."
+
+      - name: ai_driving_state
+        offset: 0x688
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "state machine 0..7 at racer+0x688 (1672) of the AI driving_update_function sub_4123A0 (racer+0x588 == 0x4123A0 for the 7 AI racers in pairfinal): sub_4123A0:12 switch on this word with cases 1..7, default computes speed_extrapolation_factor 0x6B0, then transitions via 1->2/3/4/5/6; the same word is switched/written by sub_40C5F0 (e.g. :29,:46,:65,:71,:89,:102,:120) and transitioned by sub_40BDF0:73-82, sub_417AE0:9, sub_417B50:9; flags504&1 with 0x684==3/4 forces state 4; sub_401770 forces 5. 40/40 racers = 1."
+
+      - name: ai_driving_state_return
+        offset: 0x68C
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "saved return state of the sub_4123A0 driving state machine at racer+0x68C (1676): sub_4123A0:78-79 and :186-187 store the current 0x688 value here and set 0x688=2; at :52-53 the completion sets 0x6A0 = dword_853B5C + 640 + ((320*v12)>>16) and restores 0x688 from this word; :135-136/:140-141 set 3/1 as the return state while entering 2. 40/40 racers zero."
+
+      - name: ai_chase_timer
+        offset: 0x690
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "countdown timer at racer+0x690 (1680): sub_40A680:21 sets 50000 when the sim tick is in 1153..1215 and a racer is within the last 3 road nodes of dword_65A9D0; :27-28 decrements when flags504&8; :52 calls sub_40A560; sub_40A560:21 zeroes it if needed, :23-25 updates the 0x5B0 leader on change, and :29-32 loads dword_5CC598[24*grid_slot] once the chase counter 0x694 exceeds dword_5CC594[24*grid_slot]; readers: sub_40D910:163-171 multiplies the AI target speed by flt_591588 while >0, sub_411F30:11-27 arms 0x5A9 flag 0x40 when >0, sub_411470:24 treats >0 as an active chase. 40/40 racers zero."
+
+      - name: ai_chase_counter
+        offset: 0x694
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "chase-attempt counter at racer+0x694 (1684): sub_40A560:27 increments it while the current 0x5B0 leader is the follow target a2 and the target is not in flags504&0x20; resets it to 0 when the leader changes (:22-25), when 0x690 expired and is zeroed (:21), and after it exceeds dword_5CC594[24*grid_slot] (:29-32), at which point the 0x690 chase timer is loaded from dword_5CC598. 40/40 racers zero."
+
+      - name: ai_pack_proximity_level
+        offset: 0x698
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "pack-proximity level 0..4 at racer+0x698 (1688): sub_410F90:16-53 computes the minimum road-node distance dword_5CCB90 to every other racer and writes clamp(4 - (gap-15)/10, 0, 4) at :61-73 (gap<=15 gives 4, gap>=55 gives 0); read by sub_410CD0:31 as the battle-decision input (nonzero and tick past 0x6A0 required), by sub_4123A0:171 as the flag that calls sub_411890 (clears dword_5CCE98..A0), and by sub_4CF560:51 passed to sub_42F100; 4CF560 disasm 0x4cf686. 40/40 racers zero."
+
+      - name: ai_awareness_flags
+        offset: 0x69C
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "low-byte multi-bit awareness flags at racer+0x69C (1692): bit 0 set by sub_412240:7-16 when any racer candidate dword_661C48 is near (sub_41E620), bit 1 set by sub_4062D0:21-35 for dword_661AC8 candidates that pass the road-side test, bit 2 set by sub_405F30:20-31 when another car lies in the forward cone (sub_5470C0 > dbl_591167) within 60.0f; read by sub_412210:3-4 (bits 0|1 force driving state 1), sub_403E80:60, sub_4DC610:44, and sub_511790:71 (bit 2 selects sub_5131B0).  Disasm tests at 0x403f0c/403f18, 0x405f6f/406001, 0x406341/4063b8, 0x41221c/412228, 0x41224d/412285, 0x4dc74c/4dc758, 0x511892. 40/40 racers zero."
+
+      - name: ai_engagement_deadline_tick
+        offset: 0x6A0
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "tick deadline at racer+0x6A0 (1696): sub_4123A0:52-53 (disasm 0x41275b mov [ecx+0x6a0],edx) writes dword_853B5C + 640 + ((320*v12)>>16) when the state-2 detour completes (condition on speed 0x824 <= dbl_5918A8 and sub_41E6B0 !=0); sub_410CD0:31 requires 0x698 != 0 and dword_853B5C > this word before running the battle vote, and does not write it back; 40/40 racers zero."
+
+      - name: ai_state_reserved_tail_0_3
+        offset: 0x6A4
+        type: u8x4
+        phase: race
+        confidence: verified
+        evidence: "static reserved tail of the AI driving state block: whole-exe operand scan (build/recon/round655_nfs4.disasm.txt: 658340 instructions, every '+0xNNN]' operand) finds no operand at 0x6A4..0x6A7 (nor 0x6A1..0x6AF); the only raw 0x6a4 hit is the unrelated immediate at 0x4c109d add eax,0x6a4 in the timer formula, and 0x6a8/0x6ac only occur in out-of-range data; 40/40 racers zero.  Bounded by 0x6A0 deadline and 0x6B0 speed factor."
+
+      - name: ai_state_reserved_tail_4_7
+        offset: 0x6A8
+        type: u8x4
+        phase: race
+        confidence: verified
+        evidence: "static reserved tail bytes 0x6A8..0x6AB of the AI state block: no '+0xNNN]' operand in the whole-exe disasm scan, no raw constant reference in range, 40/40 racers zero."
+
+      - name: ai_state_reserved_tail_8_11
+        offset: 0x6AC
+        type: u8x4
+        phase: race
+        confidence: verified
+        evidence: "static reserved tail bytes 0x6AC..0x6AF of the AI state block: no '+0xNNN]' operand in the whole-exe disasm scan, no raw constant reference in range, 40/40 racers zero."
+
       - name: speed_extrapolation_factor
         offset: 0x6B0
         type: f32
@@ -2659,6 +2750,13 @@ layouts:
         confidence: inferred
         evidence: "sub_44E620:81,88,96,103 stores a packed 0xRRGGBB colour (0xE0E0E0E0 / 0xFFFFFFFF / 0xB0B0B0B0); sub_50C580:104-106 unpacks BYTE2/BYTE1/low byte as R/G/B and accumulates (int)(channel*weight)"
 
+      - name: glow_b_zero_word_0
+        offset: 0x668
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "writer-only zero slot of the glow-B descriptor: sub_44E620:106 stores 0 at racer+0x668 (disasm 0x44e872 mov DWORD PTR [eax+0x668],0) immediately before sub_546FE0 fills the matrix; whole-exe operand scan finds no reader of +0x668 (only this writer); 40/40 racers zero.  Lies between glow_b_color (0x664) and glow_b_texture_ptr (0x66C)."
+
       - name: glow_b_texture_ptr
         offset: 0x66C
         type: ptr32
@@ -2672,6 +2770,13 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "sub_44E620:208-218 writes 1 only when v40!=0 and v39==0 (the glw5 texture branch), otherwise 0; writer-only selector stored beside the texture pointer"
+
+      - name: glow_b_zero_word_1
+        offset: 0x674
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "writer-only zero slot of the glow-B descriptor: sub_44E620:107 stores 0 at racer+0x674 (disasm 0x44e87f mov DWORD PTR [eax+0x674],0) between glow_b_texture_variant (0x670) and glow_b_intensity_scale (0x678); no reader in the whole-exe operand scan; 40/40 zero."
 
       - name: glow_b_intensity_scale
         offset: 0x678
@@ -2791,6 +2896,13 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "sub_44E380:49 writes 0 (writer-only; the glow_a path always uses glw2)"
+
+      - name: glow_a_zero_word_0
+        offset: 0x76C
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "writer-only zero slot of the glow-A descriptor: sub_44E380:35 stores 0 at racer+0x76C (disasm 0x44e45c mov DWORD PTR [eax+0x76c],0), then :36 writes glow_a_intensity_scale 0x770=1.0f; no reader of +0x76C in the whole-exe operand scan; 40/40 racers zero."
 
       - name: glow_a_intensity_scale
         offset: 0x770

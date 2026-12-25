@@ -1,19 +1,21 @@
 # 阶段 4 最终汇总报告（草案）：v4 tick451 内存数值 gate + present
 
-日期：2026-12-25（Round 673 撰写；Round 674/675/676/677 文档审计更新）。基线：`8cf57eff`（Round 676 合并后；
+日期：2026-12-25（Round 673 撰写；Round 674/675/676/677/678 文档审计更新）。基线：`bef1ee35`（Round 677 合并后；
 初稿基于 `2bd16c1a`）。状态：**草案；阶段 4 接近完成但未 `ready`；阶段 5 未开始。**
 
 相关文档：[STAGE4_STATUS.md](STAGE4_STATUS.md)、[Round 671 交接](HANDOFF_2026-12-21_ROUND671.md)、
 [Round 672 交接](HANDOFF_2026-12-21_ROUND672.md)、[Round 673 交接](HANDOFF_2026-12-21_ROUND673.md)、
 [Round 674 交接](HANDOFF_2026-12-21_ROUND674.md)、[Round 675 交接](HANDOFF_2026-12-21_ROUND675.md)、
-[Round 676 交接](HANDOFF_2026-12-21_ROUND676.md)、[PHASE_GOALS.md](PHASE_GOALS.md) 的“阶段 4”段。
+[Round 676 交接](HANDOFF_2026-12-21_ROUND676.md)、
+[Round 677 交接](HANDOFF_2026-12-21_ROUND677.md)、[PHASE_GOALS.md](PHASE_GOALS.md) 的“阶段 4”段。
 
 > 本稿是汇总报告草案，**不是阶段 4 完成/验收通过的公告**。数字均读自已落盘的工件；初稿没有
 > 重跑 gate、没有 cargo、没有新增实验，也没有用图片/MAE/SSIM 选参。Round 674 文档审计同步
 > Stage1 计数、p208cap3 取证结果与状态表述，Round 675 文档审计再同步 Stage1 611/3216/292/27
 > 与 p208hyp 发现，Round 676 文档审计同步 Stage1 641/3321/187/25、p208watch 与 keyfix，
-> Round 677 文档审计同步 Stage1 653/3357/151/21、p208tick450 与 s1-capture676（均不改任何
-> gate 数字）。`ready=false` 与剩余项见 §6。
+> Round 677 文档审计同步 Stage1 653/3357/151/21、p208tick450 与 s1-capture676，Round 678 文档审计
+> 同步 Stage1 680/3454/54/9、s4-exitcheck（E0 满足、E1–E3 部分、E4 未满足）与 s1-collisionparse /
+> s1-gap677（均不改任何 gate 数字）。`ready=false` 与剩余项见 §6。
 
 ## 0. 结论摘要
 
@@ -57,6 +59,15 @@
   strength 0.0371..**25.0366**（max@1322）；0x40004 = `sub_45CF20:282-284` 的 `surface_code|0x40000`
   路径（racer+0x1D4=131）→ 新 event-code 家族。tick 边界快照的 collision 字段全 0（瞬态在
   `sub_44DDD0` 内被清）；wheel_impact_mask / road_query_fallback_code 仍无非零样本。
+- **Round 677 `s4-exitcheck`（只读审计，无 tracked 改动/无 commit；`build/recon/round677/s4_exitcheck_REPORT.md`）**：
+  按 `docs/PHASE_GOALS.md` 逐条判定 **E0 满足（仅前置）、E1/E2/E3 部分、E4 未满足**；三份 gate 仍
+  `ready=false` / `stage4_v4_gate PARTIAL_NOT_READY` → **阶段 4 仍 partial，不能宣告完成**。最小收口
+  清单 6 项：① 闭合 P208（run8 同-run hook tick450 找不到就明确 UNKNOWN/oracle anomaly，不能静默放宽
+  raw；default/w2880 的 P208 也要可比并通过）；② default P207 3840 的 hud_main 816→868；③ oracle-derived
+  state 逐项内存化或列 UNKNOWN；④ 最终 HEAD 重跑三 gate 至 `ready=true`；⑤ 最终 HEAD 重跑 4K present
+  并报告；⑥ 文档同步 + 修正措辞。并指出 `HANDOFF_...ROUND676.md:3` 的“唯一 pending P208”只对 run8 的
+  **raw** pending 成立（default numeric pending `[P207,P208]`、w2880 `[P208]`）。本轮未重跑 gate/present、
+  未 cargo、未改 gate/阈值/配对/代码。
 - default 仍有 **P207 numeric FAIL**：composite 956/1008、hud_main 816/868；P208 仍
   `UNTRACKED_NOT_COMPARED`（best overlap 5/106）。w2880 下 P207 已 1008/1008 granted，
   但 P208 同样 `UNTRACKED_NOT_COMPARED`。所以 **ready=false 在 w2880 只因 P208，在 default
@@ -65,7 +76,7 @@
   pending=[]` 不表示未 numeric PASS 的 P207/P208 raw 已通过**：default 的 P207 raw 是
   NOT_EXACT（2790/2868），P208 是 `UNTRACKED_NOT_COMPARED`。
 - 数值级（§1–§4）与画面级（§5）分开：present 是 report-only，不参与 gate。
-- 阶段 1 剩 **21 gaps**（Racer 14；fields 653 / covered 3357 / unknown 151；Racer 514 / 2649 of 2772 = 95.56% / 123 unknown / 14 gaps，instance unknown 1124，最大 gap 40 B）；Round 676 闭合 s1-gap676（12 fields / 36 B，6 个 gap；1 verified + 11 inferred）并完成 s1-capture676（修法 A 未生效 → 修法 B rebind，W 油门生效 speed max 30.519455 m/s；collision 0x40004/0x50005）。阶段 5 未开始（§6）。
+- 阶段 1 剩 **9 gaps**（全 Racer；fields **680** / covered **3454** / unknown **54**；Racer **534** / **2718 of 2772 = 98.05%** / 54 unknown / 9 gaps，instance unknown **432**，最大 gap **16 B**；CameraPose 68/400/0/0、RacerInfo 25/112/0/0、AgentBlock 19/104/0/0）。Round 677 闭合 `s1-collisionparse`（5 fields / 17 B：0x1A7 padding、0x1FC lap_count、0x200 lap_wrap_balance、0x204 road_surface_grip、0x228 reserved；collision event family 证据）与 `s1-gap677`（22 fields / 80 B：0x28/0x2C/0x30、0x6BC..0x6E4 12 AI driver 字段、CameraPose 3、RacerInfo 2、AgentBlock 2；AgentBlock 0x1C 改名 `join_count_mode1`）。阶段 5 未开始（§6）。
 
 ## 1. 数值级 gate（tick451、960×540）
 
@@ -80,7 +91,7 @@
 R505 oracle（default / w2880 共用，未改）：VB
 `build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin`，meta
 `build/recon/agent_round506/p4_rival/v6d_oracle_meta.jsonl`。gate 是
-`tools/memory_recon/stage4_v4_gate.py`（阈值逐字来自 `stage4_dense_gate.py`，Round 672/673/674/675/676 未改
+`tools/memory_recon/stage4_v4_gate.py`（阈值逐字来自 `stage4_dense_gate.py`，Round 672/673/674/675/676/677 未改
 阈值 / 配对 / raw 判据）。
 
 读表格：`v4 draws / tris / verts` 是 oracle 侧；`matched tris / verts` 是 canonical triangle
@@ -284,6 +295,11 @@ fade 1d/24v/8t（draw 0）。三块都用同一 `full_candidate_stats()`；**当
     在本 run 退化成与 clean T2 R 逐位相同，**本轮无法从位模式上区分它**；3 次 fresh capture
     （671/673/676）都没复现 run8 的 y/rhw 1-ULP split。**P208 仍 317/318、pending `[P208]`**，
     gate/代码未动、无合法修法。
+- **Round 677 `s4-exitcheck`**：把 P208 列为最小收口第 1 项 —— `ready` 要求三个配置的每个 in-scope
+  pipeline 都 numeric PASS + raw PASS；default/w2880 的 P208 仍是 `UNTRACKED_NOT_COMPARED`
+  （best overlap 5/106），也要让 P208 可比并通过（或显式改变 in-scope 口径，但那会改 gate，不是当前
+  状态）；run8 的 317/318 只能找到确定性修法，或明确记 UNKNOWN / oracle anomaly 并走显式决策，
+  **不能静默放宽 raw 判据**。P208 本轮未变（317/318、pending `[P208]`）。
 
 ## 2. 方法与口径
 
@@ -402,7 +418,7 @@ frame1455 云场）。这些是剩余未闭环项（§6）。
 | HUD（main / minimap / text / time） | retail HUD main 路径（atlas/font/marker 来自 journal `pairfinal_phase1/journal/textures`）；FFN640 glyph（补 4/5/6/7/9）；`sub_4CFBE0` time slot；`sub_4D5100` ticks→秒；minimap 线宽 `_THRASH_drawlinemesh` 半径 `H/480`（2160→9 px）；`hud_canvas_width` 只经 env/overlay | `hud_time_row_draw` + `hud_best_lap_ticks` overlay 6006 → `1:33.84`；minimap 线宽 5→9 px（commit `b59e57ca`，内存推导）；w2880 P207 hud_main 868/868（2604 raw）。**default 3840 下 P207 仍 816/868；2880/名单是 overlay state** |
 | 倒计时灯 / 其余 PASS 组 | start-light panel（P537）、go glow（P538）、P448 等；render pass 130 overlay、专门 blend state | P537 34/102、P538 2/6、P448 28/84；numeric+raw 全 exact；P537/P538 的 x/y NDC 有 54/102、3/6 的表示差（不计 raw） |
 
-## 4. 多 tick 多帧证据（Round 666 原始 + Round 673 s4-multi673 重验；Round 674/675/676 未重跑）
+## 4. 多 tick 多帧证据（Round 666 原始 + Round 673 s4-multi673 重验；Round 674/675/676/677 未重跑）
 
 Round 666 `s4-multi666`（base `6c1d9296`，**早于 minimapw / textorder 合并**）用同一 R505 capture 的
 6 个 tick 的 v4 buffer 跑了 6 次 gate（960×540，默认 HUD width 3840，无 `hud_canvas_width` 字段；
@@ -435,7 +451,7 @@ tick451 的 draw list）：
   Round 672 lead default 逐字段相同，归一化 engine trace 10 group / 30150 vertices 逐顶点 0 diff。
   报告 `build/recon/round673/s4_multi673_REPORT.md`，机读
   `build/recon/round673/s4_frames/s4_multi673_results.json`（均 gitignored，无 commit）。
-  本稿已纳入该报告。Round 667–676 没有再跑 6-tick。
+  本稿已纳入该报告。Round 667–677 没有再跑 6-tick。
 
 ## 5. 画面级 present（report-only，不是阶段 4 验收）
 
@@ -478,6 +494,13 @@ gate 判定。
 
 ## 6. 未闭环 / 剩余清单
 
+> **Round 677 `s4-exitcheck`**（只读；`build/recon/round677/s4_exitcheck_REPORT.md`）：E0 满足（仅前置）、
+> E1/E2/E3 部分、E4 未满足 → **阶段 4 仍 partial，不能宣告完成**。最小收口清单 6 项：① 闭合 P208
+> （run8 同-run hook tick450 找不到就明确 UNKNOWN/oracle anomaly，不能静默放宽 raw；并让 default/w2880
+> 的 P208 可比并通过）；② default P207 3840 的 hud_main 816→868；③ oracle-derived state 逐项内存化或列
+> UNKNOWN；④ 最终 HEAD 重跑三 gate 至 `ready=true`；⑤ 最终 HEAD 重跑 4K present 并报告；⑥ 文档同步 +
+> 修正措辞。本轮不改任何 gate/阈值/配对/代码。
+
 1. **`ready=false`**：三条 gate 均 `stage4_v4_gate PARTIAL_NOT_READY`。
    - default：numeric 6/8，pending **P207,P208**；raw pending []。
    - w2880：numeric 7/8，pending **P208**；raw pending []。
@@ -501,7 +524,7 @@ gate 判定。
    逐位相同 → **无 hybrid**；tick450 94 条 cloud clip（2×47 逐字节相同、mirror 94/94）与 driver
    写现场都不能解释 run8；本 run T1/T2 y/rhw/v 全同（仅 u_pre/u 1 ULP）→ run8 式 hybrid 退化成
    clean T2 R。仍 **P208 317/318、pending [P208]**。**default / w2880
-   的 P208 仍 UNTRACKED_NOT_COMPARED（best overlap 5/106），两个 gate 也有这条缺口。**
+   的 P208 仍 UNTRACKED_NOT_COMPARED（best overlap 5/106），两个 gate 也有这条缺口。** Round 677 `s4-exitcheck` 把它列为最小收口第 1 项（§0）。
 3. **default 的 P207**：hud_main 816/868 FAIL → composite 956/1008、raw 2790/2868、未 grant；
    `hud_canvas_width=2880` 与 `hud_opponents`（R505 专属）来自 overlay/env，不是 default
    state。default 3840 下尚无 raw 853A98 证据；无法把 w2880/run8 的 868/868 当成 default 已过。
@@ -513,8 +536,17 @@ gate 判定。
 5. **`dword_7C84A4 != 0` 的 pano 高半区支路**（`[out3[i],out2[i],out1[i],out1[i+1]]`，texture
    `v81>7`）无 tick451 dump 证据（该 dword=0），只实现 else 分支；旧 `strip_project` 无调用
    （dead-code warning，未删）。
-6. **阶段 1：21 gaps**（fields 653、covered 3357、unknown 151、instance unknown 1124；
-   Racer 514 fields / 2649 of 2772 = 95.56% / 123 unknown / 14 gaps）。Round 676 闭合 **s1-gap676**
+6. **阶段 1：9 gaps**（fields **680**、covered **3454**、unknown **54**、instance unknown **432**；Racer **534** fields /
+   **2718 of 2772 = 98.05%** / 54 unknown / 9 gaps；CameraPose 68/400/0/0、RacerInfo 25/112/0/0、
+   AgentBlock 19/104/0/0；max gap 16 B）。Round 677 闭合 **s1-collisionparse**（5 fields / 17 B，合并
+   `588743ce`：`0x1A7` padding、`0x1FC lap_count`、`0x200 lap_wrap_balance`、`0x204 road_surface_grip`、
+   `0x228` reserved；collision event family 0x40004 ×386、0x50005 ×14）与 **s1-gap677**（22 fields / 80 B，
+   原 `389561ea`→rebase `daaa6caf`→合并 `79a10b46`：Racer 0x28/0x2C/0x30、0x6BC..0x6E4 12 个 AI driver
+   state、CameraPose 3、RacerInfo 2、AgentBlock 2；AgentBlock 0x1C 改名 `join_count_mode1`）；两份 golden
+   每文件 +20 Racer key×8、+3 camera、+2 agent×8、+2 racer_info×8；18 个冲突文件按并集重解，
+   `unittest discover` 167 tests OK (skipped=8)、`s1_gap677_verify.py` 12774 checks PASS。余下 9 个 Racer
+   gap（max 16 B）：`0x7..0x8`、`0x2B4..0x2BC`、`0x2C0..0x2D0`、`0x44F..0x450`、`0x4F0..0x4F4`、
+   `0x4F8..0x500`、`0x504..0x50C`、`0x5E0..0x5E4`、`0x5F0..0x5F4`。Round 676 闭合 **s1-gap676**
    （6 个 gap / 12 fields / 36 B，原 commit `a9e4bbac`→合并 `a10d3e9e`）：`0x000` `racer_index`
    （u32，verified）、`0x004` `racer_active_flag`、`0x005` `flat_road_contact_flag`、`0x006`
    `dynamics_enabled_flag`、`0x0E0` `weather_type`、`0x1A6` `airborne_flag`、`0x1CC`
@@ -535,7 +567,7 @@ gate 判定。
    3 verified reserved）+ 3 个 glow zero slots（0x668/0x674/0x76C）与 `0x428..0x434` 12 B（3 个
    inferred `local_acceleration_right/up/forward`）；Round 673 的 `0x23C..0x2A4` 104 B（20 inferred
    lap/acceleration 记录字段）与 Round 672 的 `0x774..0x7F8` 132 B（12 inferred AI profile snapshot
-   字段）保持闭合。Round 663 的 4 个 capture campaign 尚未按 21-gap ledger 重算。
+   字段）保持闭合。Round 663 的 4 个 capture campaign 尚未按 9-gap ledger 重算。
    **Round 675 `s1-keyfix`**（commit `daeade74`→`0d156615`，`live_key_capture.py` +432 行、新增
    `test_live_key_binding_round675.py` 7 tests）：活动 15 表（`0x81AAC0`，`sub_4DF090`）slot0/1=转向、
    **slot2=throttle**、slot3=brake、slot4/5=flags、slot6..14=gear1..9；inputlive2 的 W=`0x5C3AD0[0x11]=1`
@@ -630,8 +662,9 @@ default R505 的 tile 回归 trace 另有 `build/recon/round672/default_actual_d
 - 上级状态文档 [STAGE4_STATUS.md](STAGE4_STATUS.md) 在 Round 673 合并后由 Round 674 `s4-doc674`
   刷到 Round 673（base `44c40efb`）；Round 674 合并后由 Round 675 `s4-statusdoc675` 刷到 Round 674
   （base `6cc2d138`）；Round 675 合并后由 Round 676 `s4-statusdoc676` 刷到 Round 675（base
-  `1a7b5cf5`）；Round 676 合并后由 Round 677 `s4-statusdoc677` 刷到 Round 676（base `8cf57eff`）。
-  本稿与它及 Round 676 交接的数字一致（Stage1 653/3357/151/21，
+  `1a7b5cf5`）；Round 676 合并后由 Round 677 `s4-statusdoc677` 刷到 Round 676（base `8cf57eff`）；
+  Round 677 合并后由 Round 678 `s4-statusdoc678` 刷到 Round 677（base `bef1ee35`）。
+  本稿与它及 Round 677 交接的数字一致（Stage1 680/3454/54/9，
   gate 仍为 Round 672 的三条 tick451 数字）。
 - Round 674 文档审计（`s4-doc674`，base `44c40efb`）：同步 Stage1 到 592/3140/368/32（Racer
   453 / 2432 / 340 / 25）、把 p208cap3 的 94 条 tick451 证据与「仍 pending [P208]」写入 §1.5/§6、
@@ -655,6 +688,14 @@ default R505 的 tile 回归 trace 另有 `build/recon/round672/default_actual_d
   speed max 30.519455 m/s；帧内 collision 0x40004 ×386 / 0x50005 ×14）与 `s1-gap676`
   （6 个 gap / 12 fields / 36 B：1 verified + 11 inferred）；gate 数字全部未变。明细报告
   `build/recon/round677/s4_statusdoc677_REPORT.md`。
+- Round 678 文档审计（`s4-statusdoc678`，base `bef1ee35`）：同步 Stage1 到 680/3454/54/9（Racer
+  534 / 2718 (98.05%) / 54 / 9；CameraPose 68/400/0/0、RacerInfo 25/112/0/0、AgentBlock 19/104/0/0；
+  instance unknown 432，最大 gap 16 B），写入 Round 677 `s4-exitcheck`（E0 满足、E1–E3 部分、E4 未满足；
+  最小收口 6 项）、`s1-collisionparse`（5 fields / 17 B；collision event family 0x40004 ×386、0x50005 ×14）
+  与 `s1-gap677`（22 fields / 80 B）；gate 数字全部未变。明细报告
+  `build/recon/round678/s4_statusdoc678_REPORT.md`。
 - 本稿是**草案**：已纳入 Round 673 `s4-multi673` 重验报告、`p208cap3` 取证、Round 674
   `p208hyp` 分析、Round 675 `p208watch` 写序证据、Round 676 `p208tick450`（tick450 两遍 clean T2 R、
-  无 hybrid）与 `s1-capture676`（W 油门生效、collision 0x40004）；等 P208 后续证据回来后再更新。在 `ready=false` 解除前，不得把本稿当作阶段 4 完成或阶段 5 的入口。
+  无 hybrid）、`s1-capture676`（W 油门生效、collision 0x40004）、Round 677 `s4-exitcheck`（E0 满足、
+  E1–E3 部分、E4 未满足）、`s1-collisionparse` 与 `s1-gap677`；等 P208 后续证据回来后再更新。
+  在 `ready=false` 解除前，不得把本稿当作阶段 4 完成或阶段 5 的入口。

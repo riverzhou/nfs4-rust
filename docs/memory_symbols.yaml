@@ -1777,6 +1777,24 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "tick cache u32 at racer+0x9B8 = dword_853B5C when 0x9B4 was last advanced: sub_50A3B0:186 (5 dword reads/writes, disasm 0x50a478/0x50a523); delta = dword_853B5C - 0x9B8. 40/40 nonzero 299..674."
+      - name: local_acceleration_right
+        offset: 0x428
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "handling-frame local acceleration, right component (f32) at racer+0x428: sub_40E0A0:22-29 reads v2=a1+1064 (0x428/0x42c/0x430) as a 3-vector and forms the world acceleration at a1+720 (0x2d0 acceleration) as v2[0]*right + v2[1]*up + v2[2]*forward using the basis columns right@0x34, up@0x40, forward@0x4c (v1=a1+52; v1[0]/v1[3]/v1[6] is right); :30-43 adds the force term (columns at a1+164/176/188), :55-58 integrates a1+0x14 velocity by dt (dword_5CCA40). sub_501860:102-104 zeroes 1064..1072; :255-256 writes 1072 (forward) and 1064 (right) from the wheel/longitudinal force outputs and :261-269 rotates 1064..1072 by the handling basis at 0x148 into 0x2d0. Round674 active-race snapshots: 32/96 (snapshot,racer) cells nonzero, e.g. tick 544 racer1 local=(-0.240448,0,7.351056); R*local vs 0x2d0 world acceleration max residual 0.763768 (remainder = force terms); pairfinal racers1..7 nonzero (forward 7.33..9.68), gstatecheck2 all zero. Name inferred: component direction uses the same basis convention as local_velocity_* 0x434..0x43c; reader/writer/formula exact."
+      - name: local_acceleration_up
+        offset: 0x42c
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "handling-frame local acceleration, up component (middle f32) at racer+0x42c: sub_40E0A0:22-29 reads v2=a1+1064 (0x428/0x42c/0x430) as a 3-vector and forms the world acceleration at a1+720 (0x2d0 acceleration) as v2[0]*right + v2[1]*up + v2[2]*forward using the basis columns right@0x34, up@0x40, forward@0x4c (v1=a1+52; v1[0]/v1[3]/v1[6] is right); :30-43 adds the force term (columns at a1+164/176/188), :55-58 integrates a1+0x14 velocity by dt (dword_5CCA40). sub_501860:102-104 zeroes 1064..1072; :255-256 writes 1072 (forward) and 1064 (right) from the wheel/longitudinal force outputs and :261-269 rotates 1064..1072 by the handling basis at 0x148 into 0x2d0. Round674 active-race snapshots: 32/96 (snapshot,racer) cells nonzero, e.g. tick 544 racer1 local=(-0.240448,0,7.351056); R*local vs 0x2d0 world acceleration max residual 0.763768 (remainder = force terms); pairfinal racers1..7 nonzero (forward 7.33..9.68), gstatecheck2 all zero. 1068 is the middle (up) component: sub_501860:102-104 zeroes it and :255-256 do not overwrite it. Name inferred: component direction uses the same basis convention as local_velocity_* 0x434..0x43c; reader/writer/formula exact."
+      - name: local_acceleration_forward
+        offset: 0x430
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "handling-frame local acceleration, forward component (third f32) at racer+0x430: sub_40E0A0:22-29 reads v2=a1+1064 (0x428/0x42c/0x430) as a 3-vector and forms the world acceleration at a1+720 (0x2d0 acceleration) as v2[0]*right + v2[1]*up + v2[2]*forward using the basis columns right@0x34, up@0x40, forward@0x4c (v1=a1+52; v1[0]/v1[3]/v1[6] is right); :30-43 adds the force term (columns at a1+164/176/188), :55-58 integrates a1+0x14 velocity by dt (dword_5CCA40). sub_501860:102-104 zeroes 1064..1072; :255-256 writes 1072 (forward) and 1064 (right) from the wheel/longitudinal force outputs and :261-269 rotates 1064..1072 by the handling basis at 0x148 into 0x2d0. Round674 active-race snapshots: 32/96 (snapshot,racer) cells nonzero, e.g. tick 544 racer1 local=(-0.240448,0,7.351056); R*local vs 0x2d0 world acceleration max residual 0.763768 (remainder = force terms); pairfinal racers1..7 nonzero (forward 7.33..9.68), gstatecheck2 all zero. sub_501860:255 writes this forward slot 1072. Name inferred: component direction uses the same basis convention as local_velocity_* 0x434..0x43c; reader/writer/formula exact."
       - name: local_velocity_right
         offset: 0x434
         type: f32

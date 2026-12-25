@@ -1,6 +1,18 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
-> **Round674 合并计数（s1-gap674）：全 layout fields 608、covered 3204、unknown 304、gaps 28**（Racer 469 fields / covered 2496 / unknown 276 / gaps 21；其它 layout 不变）。
+> **Round674 合并计数（s1-gap674 + s1-localacc）：全 layout fields 611、covered 3216、unknown 292、gaps 27**（Racer 472 fields / covered 2508 / unknown 264 / gaps 20；其它 layout 不变）。
+
+> **Round 674 更新（2026-12-25，s1-localacc）**：Racer gap **0x428..0x434（12 B）** 闭合为 3 个
+> `inferred` 字段 `local_acceleration_right` 0x428、`local_acceleration_up` 0x42C、
+> `local_acceleration_forward` 0x430（handling-frame local acceleration）。`sub_40E0A0:22-29`
+> 用 basis 列 0x34/0x40/0x4C 旋转到 world acceleration 0x2D0（+720），加力项后积分 0x14
+> 速度；`sub_501860:102-104,:255-256,:261-269` 清零/写回/旋转。Round674 active-race 快照
+> 32/96 非零（tick544 racer1=(-0.240448,0,7.351056)），R*local 对 0x2D0 max 残差 0.763768；
+> pairfinal racer1..7 非零（forward 7.33..9.68），gstatecheck2 全 0。
+> - 计数：Racer fields 469→**472**，covered 2496→**2508**/2772（90.48%），unknown
+>   276→**264**，gaps 21→**20**（0x428..0x434 消失；余最大 gap 0x6B4..0x6E4 48 B）；
+>   全 layout fields 608→**611**、covered 3204→**3216**、unknown 304→**292**、gaps 28→**27**；
+>   实例级 unknown 2348→**2252** B。golden 每文件 +3 key×8 racer；证据 `build/recon/round674/`。
 
 > **Round 674 更新（2026-12-25）**：Racer 最大剩余 gap **0x67C..0x6B0（52 B）** 闭合为 13 个
 > 字段：`ai_reposition_target_racer_ptr` 0x67C、`ai_pending_command_queue_head` 0x680、

@@ -1,6 +1,16 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
-> **Round674 合并计数（s1-gap674）：全 layout fields 608、covered 3204、unknown 304、gaps 28**（Racer 469 fields / covered 2496 / unknown 276 / gaps 21；其它 layout 不变）。
+> **Round674 合并计数（s1-gap674 + s1-localacc）：全 layout fields 611、covered 3216、unknown 292、gaps 27**（Racer 472 fields / covered 2508 / unknown 264 / gaps 20；其它 layout 不变）。
+
+> **Round 674（2026-12-25，s1-localacc）**：把 Racer gap **0x428..0x434（12 B）** 闭合为 3 个
+> `inferred` handling-frame local acceleration 字段：`local_acceleration_right` 0x428、
+> `local_acceleration_up` 0x42C、`local_acceleration_forward` 0x430。证据：`sub_40E0A0:22-29`
+> 读 a1+1064..1072 乘 basis 列（0x34/0x40/0x4C）写 world acceleration 0x2D0（a1+720），
+> 加力项（a1+164/176/188 列）后按 dt 积分 0x14 速度；`sub_501860:102-104` 清零 1064..1072，
+> `:255-256` 写回 1064/1072（1068 为 up 中间分量），`:261-269` 用 0x148 basis 旋转到 0x2D0。
+> Round674 active-race 快照（12 时点 ×8 racer）32/96 非零，tick544 racer1
+> local=(-0.240448,0,7.351056)；R*local 对 0x2D0 max 残差 0.763768（余量=力项）；
+> pairfinal racer1..7 forward 7.33..9.68、gstatecheck2 全 0。详见文末 Round674b 小节。
 
 > **Round 674（2026-12-25）**：静态闭合 Racer 4 个 gap（16 fields / 64 B）：最大 gap
 > **0x67C..0x6B0（52 B）** → 10 个 AI driving/engagement 字段 + 3×u8x4 reserved tail；
@@ -3084,3 +3094,49 @@ inputlive2）×8 racer=40 与两份 numbers-only golden 的逐字段 bitwise 值
 - 回归 `tools/memory_recon/test_racer_round674_fields.py`（3 tests），并把 round664..673
   10 个旧测试文件的累计计数改为 469/2496/276/21 与 608/3204/304/28。
   quant `build/recon/round674/s1_gap674_quant.json`。
+
+## Round674b（s1-localacc）：Racer 0x428..0x434 handling-frame local acceleration（3 字段 / 12 B）
+
+来源：Round674 s1-capture674 的 active-race 快照（12 个时点 × 8 racer = 96 个 (snapshot,racer)
+样本，`build/recon/round674/s1_capture/`）、既有 Hex-Rays 反编译
+`re/decompiled/all/0040E0A0_sub_40E0A0.c` / `00501860_sub_501860.c`；候选
+`build/recon/round674/local_acceleration_proposed.json` + `s1_capture674_REPORT.md` §3.1。
+本轮只落 YAML/golden/回归测试/计数，无新采集、无 cargo、未改 nfs4-align、未写 `E:\NFS4`。
+
+### 证据链
+
+- `sub_40E0A0:22-29`：把 `a1+1064..1072`（0x428/0x42C/0x430）当作 3-vector，按
+  basis 列 `right@0x34` / `up@0x40` / `forward@0x4C` 旋转，写入 `a1+720`（0x2D0
+  `acceleration`）；`:30-43` 加力项（a1+164/176/188 起的三列），`:55-58` 以
+  `dword_5CCA40`（dt）把加速度积分进 `a1+0x14` velocity。
+- `sub_501860:102-104` 清零 1064/1068/1072；`:255-256` 由轮/纵向力项写回 1072
+  （forward）与 1064（right），1068（up）是中间分量；`:261-269` 用 0x148 handling basis
+  把三元组旋转到 0x2D0（+720），`:273-275` 积分速度。与 round354 的
+  `local_velocity_*`（0x434..0x43C）同构，只是量纲为加速度。
+- 数值：12 时点 × 8 racer = 96 个 (时点,racer) 中 **32 个非零**；tick 544 8 个 racer
+  全非零，例如 racer1 local=(-0.240448, 0, 7.351056)，R*local=(6.295733, -0.850234,
+  -3.705559)，同 racer 的 world acceleration@0x2D0=(6.258475, -0.850234, -3.768142)；
+  32 个非零单元上 `max |world@0x2D0 − R*local| = 0.763768`（差值=力项）。
+- pairfinal：racer1..7 forward 7.33..9.68（racer0 只有 f32 位级近零噪声，up 全 0）；
+  gstatecheck2：24 个值全 0。
+
+### 新字段
+
+| offset | type | name | confidence |
+|---:|---|---|---|
+| 0x428 | f32 | `local_acceleration_right` | inferred |
+| 0x42C | f32 | `local_acceleration_up` | inferred |
+| 0x430 | f32 | `local_acceleration_forward` | inferred |
+
+### 计数与 golden
+
+- Racer fields 469→**472**，covered 2496→**2508**/2772（90.48%），unknown 276→**264**，
+  gaps 21→**20**（0x428..0x434 消失；余最大 gap 0x6B4..0x6E4 48 B）。
+- 全 layout fields 608→**611**、covered 3204→**3216**、unknown 304→**292**、gaps 28→**27**；
+  实例级 unknown 2348→**2252** B（8×264+12+8×8+8×8）。
+- 两份 golden 各 8 racer ×3 新键（真实 dump 值，bitwise 对齐 pairfinal/gstatecheck2:
+  pairfinal 非零、gstatecheck2 全 0）；f32 为既有 type，未改 Rust enum。
+- 回归 `tools/memory_recon/test_racer_round674_localacc_fields.py`（3 tests），并把
+  round664..674 11 个旧测试文件的累计计数改为 472/2508/264/20 与 611/3216/292/27；
+  round664/665 的 `gaps[15..17]` 索引改为 14..16（0x428..0x434 从 gaps 删除后前移）。
+  quant `build/recon/round674/s1_localacc_quant.json`。

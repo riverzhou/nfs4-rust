@@ -938,6 +938,10 @@ struct Rival {
     /// Round 663: FCE header shadow box `[half_width, height, half_length]`
     /// (+0x4c/+0x50/+0x54) used by the slot-11 single-quad car shadows.
     shadow_box: [f32; 3],
+    /// Round 671: captured racer `+0xA4` (9 f32, row-major) and `+0xC8`
+    /// (3 f32) used by `sub_4E9A50` to rewrite the shadow box's world y.
+    /// `None` outside the captured-state debug overlay.
+    captured_shadow_ground: Option<([f32; 9], [f32; 3])>,
     /// Per-triangle FCE flags bit 2 (two-sided): flattened in batch order.
     /// Empty means "all false".  Round 312 facing cull evidence.
     two_sided: Vec<bool>,
@@ -6876,6 +6880,7 @@ impl Engine {
                 unlit: v.unlit,
                 retail_object_local: v.retail_object_local,
                 retail_object_origin: v.retail_object_origin,
+                retail_shadow_view: false,
             })
             .collect();
         // Round 655: carry the per-vertex block/chunk provenance of ordinary
@@ -7601,6 +7606,7 @@ impl Engine {
                         unlit: false,
                         retail_object_local: None,
                         retail_object_origin: None,
+                        retail_shadow_view: false,
                     });
                 }
                 entry
@@ -7676,6 +7682,7 @@ impl Engine {
                                 unlit: false,
                                 retail_object_local: None,
                                 retail_object_origin: None,
+                                retail_shadow_view: false,
                             });
                         }
                         idxs.extend_from_slice(&[
@@ -11949,6 +11956,7 @@ impl Engine {
                     unlit: false,
                     retail_object_local: None,
                     retail_object_origin: None,
+                    retail_shadow_view: false,
                 });
             }
             if let Some(batch) = mesh.batches.iter_mut().find(|b| b.texture == key) {
@@ -12163,6 +12171,7 @@ impl Engine {
                 captured_origin: None,
                 captured_oh_turn: None,
                 debug_centre: None,
+                captured_shadow_ground: None,
                 mesh: rival_mesh,
                 two_sided: rival_two_sided,
                 mesh206: rival_mesh206,
@@ -12212,6 +12221,7 @@ impl Engine {
                 captured_origin: None,
                 captured_oh_turn: None,
                 debug_centre: None,
+                captured_shadow_ground: None,
                 mesh,
                 shadow_box: [0.0; 3],
                 two_sided: Vec::new(),
@@ -12256,6 +12266,7 @@ impl Engine {
                 captured_origin: None,
                 captured_oh_turn: None,
                 debug_centre: None,
+                captured_shadow_ground: None,
                 mesh: police_mesh,
                 shadow_box: [0.0; 3],
                 two_sided: Vec::new(),
@@ -13101,6 +13112,25 @@ impl Engine {
         let mut cars = Vec::new();
         for (i, r) in self.rivals.iter().skip(2).enumerate() {
             let (centre, right, up, forward) = vehicle_frames[i + 2];
+            // Round 671: sub_5099C0 -> sub_54BB90 (M at +0x34, pos at +8)
+            // -> sub_4E9A50 (M1 at +0xA4, P at +0xC8) -> world Y +0.075.
+            // Outside the captured overlay there is no ground frame: reuse the
+            // racer basis and put P one box height below the origin so the
+            // general formula collapses to the old centred rectangle.
+            let (ground_matrix, ground_origin) =
+                r.captured_shadow_ground.unwrap_or_else(|| {
+                    (
+                        [
+                            right[0], right[1], right[2], up[0], up[1], up[2], forward[0],
+                            forward[1], forward[2],
+                        ],
+                        [
+                            centre[0] - up[0] * r.shadow_box[1],
+                            centre[1] - up[1] * r.shadow_box[1],
+                            centre[2] - up[2] * r.shadow_box[1],
+                        ],
+                    )
+                });
             cars.push(retail_markings::ShadowCarQuad {
                 centre,
                 right,
@@ -13109,6 +13139,8 @@ impl Engine {
                 half_width: r.shadow_box[0],
                 height: r.shadow_box[1],
                 half_length: r.shadow_box[2],
+                ground_matrix,
+                ground_origin,
             });
         }
         let extra = retail_markings::build_shadow_car_quads(&cars);
@@ -13123,7 +13155,14 @@ impl Engine {
             nodes,
             layer.vertices.len() - extra_base as usize
         );
+        let shadow_base = self.scene.vertices.len();
         add_marking_layer(&mut self.scene, &layer, retail_markings::SHADOW_TEXTURE);
+        // Round 671: only the five FCE shadow-box quads go through
+        // sub_509BE0's staged view transform; the 24 strip vertices above use
+        // the generic sub_454100 camera_space path (already raw exact).
+        for v in self.scene.vertices[shadow_base + extra_base as usize..].iter_mut() {
+            v.retail_shadow_view = true;
+        }
     }
 
     pub fn set_camera_pose(&mut self, position: glam::Vec3, yaw: f32, pitch: f32, fov_deg: f32) {
@@ -13177,7 +13216,12 @@ impl Engine {
     /// Debug-only captured-state translation overlay. Positions are the already
     /// captured rendered centres (including y suspension). Rotations stay the
     /// existing measured countdown rotations: translation-only approximation.
-    pub fn apply_captured_state_overlay(&mut self, racers: &[[f32; 3]], bases: &[[[f32; 3]; 3]]) {
+    pub fn apply_captured_state_overlay(
+        &mut self,
+        racers: &[[f32; 3]],
+        bases: &[[[f32; 3]; 3]],
+        shadow_ground: &[([f32; 9], [f32; 3])],
+    ) {
         if let (Some(car), Some(p)) = (self.car.as_mut(), racers.first()) {
             car.pos = glam::Vec3::from_array(*p);
             car.y_off = 0.0;
@@ -13229,6 +13273,9 @@ impl Engine {
                 // `racer+8`) directly, not the engine's flattened mesh pivot.
                 r.captured_origin = Some(glam::Vec3::from_array(*p));
                 r.debug_centre = Some(glam::Vec3::from_array(*p));
+                // Round 671: racer+0xA4 / +0xC8 from the same raw_ad4 capture,
+                // consumed by the sub_509BE0 -> sub_4E9A50 shadow-box path.
+                r.captured_shadow_ground = shadow_ground.get(i + 1).copied();
                 if std::env::var("NFS4_CAPTURED_F64_PROJ").is_ok() {
                     let m = bases.get(i + 1).unwrap_or(&[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]]);
                     let mut mm = [[0.0f64;3];3];
@@ -14082,6 +14129,7 @@ fn add_road_surface(
             unlit: false,
             retail_object_local: None,
             retail_object_origin: None,
+            retail_shadow_view: false,
         });
     }
     let indices: Vec<u32> = road.indices.iter().map(|i| i + start).collect();
@@ -14129,6 +14177,7 @@ fn add_marking_layer(mesh: &mut Mesh, layer: &retail_markings::MarkingLayer, tex
             unlit: false,
             retail_object_local: None,
             retail_object_origin: None,
+            retail_shadow_view: false,
         });
     }
     let indices: Vec<u32> = layer.indices.iter().map(|i| i + base).collect();
@@ -14214,6 +14263,7 @@ fn add_road_markings(
                 unlit: false,
                 retail_object_local: None,
                 retail_object_origin: None,
+                retail_shadow_view: false,
             });
         }
         let start = mesh.vertices.len() as u32 - 4;

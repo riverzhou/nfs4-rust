@@ -302,6 +302,25 @@ impl RetailView {
         ]
     }
 
+    /// Round 671: `sub_509BE0`'s **inline** view transform for the slot-11
+    /// shadow box.  Unlike `sub_454100` (which keeps the four-term sum in x87
+    /// and stores f32 once, as `camera_space` does), the shadow routine first
+    /// stores the 3x3 product to f32 (`fstp [ebx]`) and only then adds the
+    /// view-context translation (`fadd [v95+0x38]`), rounding again.  Using
+    /// the generic `camera_space` here leaves 3 of the 20 tick451 shadow
+    /// vertices one f32 rhw ULP off; this staged path reproduces all four.
+    pub fn retail_shadow_camera_space(&self, p: Vec3) -> [f32; 3] {
+        let rows = [self.right, self.up, self.forward];
+        let mut out = [0.0f32; 3];
+        for (i, row) in rows.iter().enumerate() {
+            let s = ((f64::from(p.x) * f64::from(row[0])
+                + f64::from(p.y) * f64::from(row[1]))
+                + f64::from(p.z) * f64::from(row[2])) as f32;
+            out[i] = s + self.translation[i];
+        }
+        out
+    }
+
     /// 3x3 matrix layout of view context `+0x44` as consumed by `sub_454100`:
     /// `out_i = x*M[i] + y*M[3+i] + z*M[6+i] + t[i]`.
     pub fn matrix9(&self) -> [f32; 9] {
@@ -945,5 +964,32 @@ mod tests {
         // Opposite object direction: atan2(-10, 0) = -90 deg, local +X -> +Z.
         let other = view.retail_billboard_camera_space([-10.0, 0.0, 0.0], [1.0, 0.0, 0.0], Vec3::ZERO);
         assert!((other[0] + 10.0).abs() < 1e-5 && (other[2] - 1.0).abs() < 1e-5, "{other:?}");
+    }
+
+    /// Round 671: sub_509BE0's inline shadow view transform stores the 3x3
+    /// product as f32 before adding the view translation (two rounded
+    /// stages), unlike sub_454100's single four-term f64 expression.  For
+    /// tick451 racer[3] corner 2 (uv 1,1) the single-stage path is one rhw
+    /// ULP off; the staged path reproduces the v4 0x3cd74de8.
+    #[test]
+    fn shadow_view_stages_the_basis_product_before_translation() {
+        let b = f32::from_bits;
+        let view = RetailView::new(
+            Vec3::from_array([b(0xbf161377), b(0x34c80000), b(0xbf4f5e14)]),
+            Vec3::from_array([b(0x3dd14000), b(0x3f7df200), b(0xbd977000)]),
+            Vec3::from_array([b(0x3f4db800), b(0xbe013000), b(0xbf14e200)]),
+            Vec3::from_array([b(0xc29fae4b), b(0x410a460a), b(0x4280873c)]),
+            1.0,
+            -1.0,
+            0.0,
+            0.0,
+        );
+        let world = Vec3::from_array([b(0xc253b2f4), b(0x404a6dfa), b(0x4214e15b)]);
+        let staged = view.retail_shadow_camera_space(world);
+        let single = view.camera_space(world);
+        assert_eq!(staged[2].to_bits(), 0x421831a2);
+        assert_ne!(single[2].to_bits(), staged[2].to_bits());
+        let rhw = (1.0f64 / f64::from(staged[2])) as f32;
+        assert_eq!(rhw.to_bits(), 0x3cd74de8);
     }
 }

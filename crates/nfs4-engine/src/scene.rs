@@ -24,6 +24,11 @@ pub struct SceneVertex {
     /// transforms the object origin and the local vertex separately.
     pub retail_object_local: Option<[f32; 3]>,
     pub retail_object_origin: Option<[f32; 3]>,
+    /// Round 671: slot-11 FCE shadow-box vertices (`sub_509BE0`).  That
+    /// routine stages its inline view transform through an f32 store before
+    /// adding the view translation, so these vertices must not use the
+    /// single-expression `sub_454100` `camera_space` path.
+    pub retail_shadow_view: bool,
 }
 
 /// Billboard quad description; `corner` is 0=BL, 1=BR, 2=TR, 3=TL.
@@ -179,6 +184,11 @@ impl Mesh {
                 _ => v.position,
             };
             let color = self.shaded_color(v, world, fog, lighting, camera);
+            if v.retail_shadow_view {
+                let cam = view.retail_shadow_camera_space(world);
+                out.push(view.project_camera_rvx(cam, color, v.uv[0], v.uv[1]));
+                continue;
+            }
             if crate::projection::retail_kind4_separated_enabled() {
                 if let (Some(local), Some(origin)) =
                     (v.retail_object_local, v.retail_object_origin)
@@ -1108,6 +1118,7 @@ pub fn demo_scene() -> Mesh {
                     unlit: false,
                     retail_object_local: None,
                     retail_object_origin: None,
+                    retail_shadow_view: false,
                 });
             }
         }
@@ -1163,6 +1174,7 @@ pub fn demo_scene() -> Mesh {
                 unlit: false,
                 retail_object_local: None,
                 retail_object_origin: None,
+                retail_shadow_view: false,
             });
         }
         for c in corners {
@@ -1175,6 +1187,7 @@ pub fn demo_scene() -> Mesh {
                 unlit: false,
                 retail_object_local: None,
                 retail_object_origin: None,
+                retail_shadow_view: false,
             });
         }
         for i in 0..4u32 {

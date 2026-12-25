@@ -5890,17 +5890,109 @@ impl Engine {
         // so depth write of the near quad prevented the far leaf behind it
         // from ever being composited under the fractional-alpha edges.
         let mut scene_order: Vec<usize> = (0..self.scene.batches.len()).collect();
+        // Round 700: retail `sub_437770` walks `block[current_sector].nbdData`
+        // in table order (view0 pass) and `sub_434690` emits each block's
+        // geometry grouped by texture, followed by the block's chunk-6 marking
+        // rows (centre quad then edge quads).  The old engine grouped the whole
+        // track by texture, so a block's markings came after every block's
+        // road surfaces.  Rebuild the per-frame order from the already
+        // evaluated sector rule (candidate table order + view0 pass) and the
+        // block provenance carried by the static batches; nothing here uses
+        // the captured oracle draw numbers.
+        if self.frd_markings_active && self.sector_rule_outcome.is_some() {
+            let cam = self.camera.position;
+            let nearest = self
+                .vroad_pts
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (i, (*v - cam).length_squared()))
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((node, _)) = nearest {
+                let sector = (node >> 3) as u16;
+                if let Some(cands) = self.sector_rule_neighbours.get(sector as usize) {
+                    let outcome = self.sector_rule_outcome.as_ref().unwrap();
+                    let block_order: Vec<u16> = cands
+                        .iter()
+                        .map(|nb| nb.block)
+                        .filter(|b| outcome.view0_pass.binary_search(b).is_ok())
+                        .collect();
+                    let mut mark_q: std::collections::HashMap<u32, (u16, u16)> =
+                        std::collections::HashMap::new();
+                    for q in &self.static_frd_quad_debug {
+                        if q.chunk == 6 {
+                            for k in 0..4 {
+                                mark_q.insert(q.vertex_base + k, (q.block_idx, q.polygon_idx));
+                            }
+                        }
+                    }
+                    let is_mark = |bi: usize| -> bool {
+                        matches!(
+                            self.scene.batches[bi].texture.as_str(),
+                            "slot1" | "slot7"
+                        )
+                    };
+                    let batch_block = |bi: usize| -> Option<u16> {
+                        let first = *self.scene.batches[bi].indices.first()?;
+                        if let Some(&(bl, _)) = mark_q.get(&first) {
+                            return Some(bl);
+                        }
+                        let src = self.scene.static_poly_sources.get(first as usize)?;
+                        (src.0 != u16::MAX).then_some(src.0)
+                    };
+                    let n = self.scene.batches.len();
+                    let mut placed = vec![false; n];
+                    let mut ordered: Vec<usize> = Vec::with_capacity(n);
+                    for &bl in &block_order {
+                        // Block static geometry, texture index ascending.
+                        let mut st: Vec<usize> = (0..n)
+                            .filter(|&i| !placed[i] && !is_mark(i) && batch_block(i) == Some(bl))
+                            .collect();
+                        st.sort_by_key(|&i| {
+                            self.scene.batches[i]
+                                .texture
+                                .strip_prefix("tr:")
+                                .and_then(|t| t.parse::<u32>().ok())
+                                .unwrap_or(u32::MAX)
+                        });
+                        for i in st {
+                            placed[i] = true;
+                            ordered.push(i);
+                        }
+                        // Chunk-6 marking rows: centre then edge per VRoad row.
+                        let mut mk: Vec<usize> = (0..n)
+                            .filter(|&i| !placed[i] && is_mark(i) && batch_block(i) == Some(bl))
+                            .collect();
+                        mk.sort_by_key(|&i| {
+                            let first = self.scene.batches[i].indices.first().copied().unwrap_or(0);
+                            mark_q.get(&first).map(|q| q.1).unwrap_or(0)
+                        });
+                        for i in mk {
+                            placed[i] = true;
+                            ordered.push(i);
+                        }
+                    }
+                    ordered.extend((0..n).filter(|&i| !placed[i]));
+                    if ordered.len() == n {
+                        scene_order = ordered;
+                    }
+                }
+            }
+        }
         {
             let cam = self.camera.position;
             let fwd = self.camera.forward();
             let depth = |bi: usize| (self.scene.batches[bi].center - cam).dot(fwd);
+            // Round 700: `scene_order` is now a permutation, so the TRF2
+            // reorder must write at list positions (not batch indices) and
+            // sort the batch indices themselves by depth.
             let trf_slots: Vec<usize> = scene_order
                 .iter()
-                .copied()
-                .filter(|&i| self.scene.batches[i].texture == "tr:145")
+                .enumerate()
+                .filter(|(_, &i)| self.scene.batches[i].texture == "tr:145")
+                .map(|(pos, _)| pos)
                 .collect();
             if trf_slots.len() > 1 {
-                let mut sorted = trf_slots.clone();
+                let mut sorted: Vec<usize> = trf_slots.iter().map(|&p| scene_order[p]).collect();
                 sorted.sort_by(|&a, &b| {
                     depth(b)
                         .partial_cmp(&depth(a))
@@ -7114,24 +7206,31 @@ impl Engine {
                 None => retail_markings::build_lines(&assets.vroad),
             };
             if let Some(l) = &frd_layers {
-                let center_base = edge_layer.vertices.len() as u32;
-                for &(pi, vb) in &l.edge_sources {
-                    frd_marking_quads.push(nfs4_assets::track::StaticFrdQuadDebug::marking(
-                        &assets.marking_polys[pi],
-                        vb,
-                    ));
-                }
-                for &(pi, vb) in &l.center_sources {
-                    frd_marking_quads.push(nfs4_assets::track::StaticFrdQuadDebug::marking(
-                        &assets.marking_polys[pi],
-                        center_base + vb,
-                    ));
+                // Round 700: retail submits each VRoad row of a block as
+                // [centre quad, edge quads] (slot7 then slot1) instead of one
+                // merged layer per texture.  Build one batch per (block, row,
+                // layer) so the per-frame block order can interleave them.
+                let rows = build_frd_marking_rows(l, &assets.marking_polys);
+                let (mut n_edge, mut n_center) = (0usize, 0usize);
+                for (is_center, layer, srcs) in &rows {
+                    let base = marks.vertices.len() as u32;
+                    for (q, &pi) in srcs.iter().enumerate() {
+                        frd_marking_quads.push(nfs4_assets::track::StaticFrdQuadDebug::marking(
+                            &assets.marking_polys[pi],
+                            base + (q as u32) * 4,
+                        ));
+                    }
+                    if *is_center {
+                        add_marking_layer(&mut marks, layer, retail_markings::CENTER_TEXTURE);
+                        n_center += srcs.len();
+                    } else {
+                        add_marking_layer(&mut marks, layer, retail_markings::EDGE_TEXTURE);
+                        n_edge += srcs.len();
+                    }
                 }
                 log::info!(
-                    "marking FRD chunk6: {} edge + {} centre quads (raw tex2048/2054, {} retained)",
-                    l.edge_sources.len(),
-                    l.center_sources.len(),
-                    assets.marking_polys.len()
+                    "marking FRD chunk6: {} edge + {} centre quads (raw tex2048/2054, {} retained; {} block rows)",
+                    n_edge, n_center, assets.marking_polys.len(), rows.len()
                 );
             } else {
                 // Round 318: retail lane-line colours are the FRD block.shading
@@ -7149,9 +7248,9 @@ impl Engine {
                     "marking FRD shading: {marking_shaded}/{} verts matched",
                     edge_layer.vertices.len() + center_layer.vertices.len()
                 );
+                add_marking_layer(&mut marks, &edge_layer, retail_markings::EDGE_TEXTURE);
+                add_marking_layer(&mut marks, &center_layer, retail_markings::CENTER_TEXTURE);
             }
-            add_marking_layer(&mut marks, &edge_layer, retail_markings::EDGE_TEXTURE);
-            add_marking_layer(&mut marks, &center_layer, retail_markings::CENTER_TEXTURE);
             if let Some(idx) = assets
                 .fsh
                 .images
@@ -14342,6 +14441,78 @@ fn add_road_surface(
         object_billboard: false,
         object_block_idx: None,
     });
+}
+
+/// Round 700: split the FRD chunk-6 marking layers into retail's per-row
+/// quads.  Retail's per-block loop submits each VRoad row as one centre quad
+/// (slot7, 2054) followed by its edge quads (slot1, 2048): the FRD chunk-6
+/// polygon order is `C E E C E E ...` inside a block.  Returns rows in
+/// (block, polygon) order as `(is_center, layer, source_poly_indices)`.
+fn build_frd_marking_rows(
+    l: &retail_markings::FrdMarkingLayers,
+    polys: &[nfs4_assets::track::FrdMarkingPolygon],
+) -> Vec<(bool, retail_markings::MarkingLayer, Vec<usize>)> {
+    use std::collections::HashMap;
+    let center_src: HashMap<usize, u32> = l.center_sources.iter().copied().collect();
+    let edge_src: HashMap<usize, u32> = l.edge_sources.iter().copied().collect();
+    // Group source polygons into rows: a centre polygon starts a new row.
+    let mut rows: Vec<(u16, Vec<usize>)> = Vec::new();
+    let mut cur_block: Option<u16> = None;
+    let mut cur: Vec<usize> = Vec::new();
+    let flush_row = |cur: &mut Vec<usize>, block: Option<u16>, rows: &mut Vec<(u16, Vec<usize>)>| {
+        if let Some(b) = block {
+            if !cur.is_empty() {
+                rows.push((b, std::mem::take(cur)));
+            }
+        }
+    };
+    for (pi, p) in polys.iter().enumerate() {
+        if cur_block != Some(p.block) {
+            flush_row(&mut cur, cur_block, &mut rows);
+            cur_block = Some(p.block);
+        }
+        if p.texture == 2054 && cur.iter().any(|&q| polys[q].texture == 2054) {
+            flush_row(&mut cur, cur_block, &mut rows);
+        }
+        cur.push(pi);
+    }
+    flush_row(&mut cur, cur_block, &mut rows);
+
+    let copy_quads = |src: &retail_markings::MarkingLayer,
+                      bases: &[u32],
+                      out: &mut retail_markings::MarkingLayer| {
+        for &vb in bases {
+            let vb = vb as usize;
+            if vb + 4 > src.vertices.len() {
+                continue;
+            }
+            let b = out.vertices.len() as u32;
+            out.vertices.extend_from_slice(&src.vertices[vb..vb + 4]);
+            out.indices
+                .extend_from_slice(&[b + 1, b, b + 3, b + 1, b + 3, b + 2]);
+        }
+    };
+
+    let mut out: Vec<(bool, retail_markings::MarkingLayer, Vec<usize>)> = Vec::new();
+    for (_block, ps) in rows {
+        for (is_center, map) in [(true, &center_src), (false, &edge_src)] {
+            let src = if is_center { &l.center } else { &l.edges };
+            let mut layer = retail_markings::MarkingLayer::default();
+            let mut used: Vec<usize> = Vec::new();
+            for &pi in &ps {
+                if polys[pi].texture == if is_center { 2054 } else { 2048 } {
+                    if let Some(&vb) = map.get(&pi) {
+                        copy_quads(src, &[vb], &mut layer);
+                        used.push(pi);
+                    }
+                }
+            }
+            if !used.is_empty() {
+                out.push((is_center, layer, used));
+            }
+        }
+    }
+    out
 }
 
 /// Convert one pure `retail_markings` layer into engine vertices / a batch.

@@ -111,6 +111,10 @@ pub struct TrackBatch {
     /// Round564: source FRD block index for procedural object billboard batches.
     /// None for ordinary static/global/procedural batches without block provenance.
     pub object_block_idx: Option<u16>,
+    /// Round 700: raw FRD block that owns this batch's ordinary static polygons.
+    /// `None` for objects/global/procedural batches.  The engine uses it to
+    /// reproduce retail's road-block draw order (block[current_sector].nbdData).
+    pub block: Option<u16>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -607,6 +611,9 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 ));
             }
         }
+        // Round 700: block.objects polygons are drawn by retail in a later
+        // object pass, not merged with the block's road-surface textures.
+        let mut obj_buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
         for (obj_idx, obj) in block.objects.iter().enumerate() {
             if std::env::var("NFS4_OBJ_KINDS").is_ok() && obj.kind == 1 {
                 let tex: Vec<&str> = obj
@@ -689,7 +696,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     } else {
                         None
                     };
-                    emit_polygon(&mut mesh, &mut buckets, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, kind4_origin, &texture_names, &road, &arc);
+                    emit_polygon(&mut mesh, &mut obj_buckets, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, kind4_origin, &texture_names, &road, &arc);
                     if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 && poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v)) {
                         // Round590 debug-only provenance: object_idx is the
                         // position inside this block's `objects` array.
@@ -716,7 +723,8 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             let n = block.vertices.len() as f32;
             center = [center[0] / n, center[1] / n, center[2] / n];
         }
-        flush_batches(&mut batches, buckets, &texture_names, center);
+        flush_batches(&mut batches, obj_buckets, &texture_names, center, None);
+        flush_batches(&mut batches, buckets, &texture_names, center, Some(block_idx as u16));
     }
     {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
@@ -871,7 +879,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         }
                     }
                 }
-                flush_batches(&mut batches, obj_buckets, &texture_names, obj.position);
+                flush_batches(&mut batches, obj_buckets, &texture_names, obj.position, None);
             }
         }
         let _ = &mut buckets;
@@ -907,7 +915,13 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             // Round 654: always keep this provenance (previously only with
             // NFS4_FRD_SECTOR_VISIBLE_SET) so the default sector rule can hide
             // a denied block's billboards without touching static-quad batches.
-            let key = if let Some(block) = b.object_block_idx {
+            // Round 700: retail keeps one draw per (block, texture) inside a
+            // road block (437770 -> 434690 walks block.nbdData, then the
+            // per-block texture buckets).  Do not merge different blocks of
+            // the same texture into one 250 m cell batch.
+            let key = if let Some(block) = b.block {
+                (b.texture, i32::MIN + block as i32, 0, 0)
+            } else if let Some(block) = b.object_block_idx {
                 (b.texture, i32::MAX - block as i32, cell(b.center[0]), cell(b.center[2]))
             } else {
                 (b.texture, cell(b.center[0]), cell(b.center[1]), cell(b.center[2]))
@@ -1305,6 +1319,7 @@ fn emit_trf_object_billboard(
         overlay: false,
         object_billboard: true,
         object_block_idx: None,
+        block: None,
     });
     true
 }
@@ -1427,6 +1442,7 @@ fn emit_lmp_object_billboard(
             overlay: false,
             object_billboard: true,
             object_block_idx: None,
+            block: None,
         });
     }
     true
@@ -1437,6 +1453,7 @@ fn flush_batches(
     buckets: BTreeMap<u32, Vec<u32>>,
     texture_names: &[String],
     center: [f32; 3],
+    block: Option<u16>,
 ) {
     for (key, indices) in buckets {
         let texture = key / 8;
@@ -1496,6 +1513,7 @@ fn flush_batches(
             overlay,
             object_billboard: false,
             object_block_idx: None,
+            block,
         });
     }
 }

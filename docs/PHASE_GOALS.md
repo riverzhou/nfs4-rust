@@ -124,11 +124,12 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 
 - 全量索引：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md) /
   `docs/data/function_inventory.json`（6369 个函数；751 个 lib/thunk 归
-  `out_of_scope`；Round592 证据重分级后 **verified=760, partial=5,
-  analysis_only=4853, untouched=0**；很多 category 仍是 unknown/hint，待逐批处理）。
+  `out_of_scope`；Round592 证据重分级时点（历史快照）**verified=760, partial=5,
+  analysis_only=4853, untouched=0**，当前计数见下 blockquote；很多 category 仍是
+  unknown/hint，taxonomy 待逐批清理）。
 - 数值台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（Round592 起 **verified 只算证据列引用内存 dump 源
   （dump|gstate|pairfinal|journal|golden|state.json|oracle|inputlive|snapshot|内存）的行**；
-  原 5618 名义 verified 中 4873 行只有合成测试/反汇编、无 dump 引用 → 已降为 `analysis_only`；
+  Round592 当时：原 5618 名义 verified 中 4873 行只有合成测试/反汇编、无 dump 引用 → 已降为 `analysis_only`；
   `scripts/check_alignment_policy.py` 已加强要求 dump 源 token + 数字）。每条必须是“反编译函数 → Rust 实现 → dump
   oracle/断言”；partial/analysis_only 不计入 verified。
 - 任务顺序：
@@ -140,6 +141,39 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
   4. 逐函数读反编译，纠正错误旧结论；发现源码缺失就补 Rust 函数或登记缺失。
 - 退出门槛：所有非 lib/thunk 函数都有明确状态；`verified` 必须有 dump 数值断言，
   `partial/unknown` 写明缺口；不能把“能编译”或“图更像”算 verified。
+
+> **Round 679/680 closeout — 阶段 2 退出门槛按当前账本口径通过（带 caveat）**：
+> inventory 共 6369 = **verified 5618 + out_of_scope 751**（751 = lib 514 + thunk 243 − both 6；
+> verified 中 lib/thunk 0），**partial 0 / analysis_only 0 / untouched 0**，`decompiled_ok`
+> 6369/6369；ledger verified 唯一名 5618 == inventory verified 名集合
+> （`missing_ledger_names=[]`）；`python scripts/check_alignment_policy.py` rc 0
+> （5618 verified 函数都有 dump 源 token + 数字、无图片证据），`audit_out_of_scope.py`
+> 40/40。阶段 2 退出门槛按明文（非 lib/thunk 函数都有明确状态；verified 有 dump
+> 数值断言；partial/unknown 写明缺口）**通过**，不把“能编译/图更像”算 verified。
+>
+> **caveat 清单（不得省略；不能写成“5618 verified 全无残留 caveat”）**：
+> 1. `sub_44DFD0` 是 mixed-status：状态格 `verified（gstate 8/8；pairfinal 3/8 partial-lag）`
+>    —— gstate 8/8 逐位相等，但 pairfinal 仅 3/8 相位一致、max |Δ|≈0.01333；
+>    inventory 按状态格含 `verified` 子串把它计入 5618。
+> 2. 证据债：5624 条 verified 表行中 **205** 条证据末尾仍有「缺口/未观测」字样，
+>    其中 **43** 条明确写剩余分支/输入仅由合成单测或 scratch oracle 覆盖
+>    （如 `sub_548280`、`sub_41C590`、`sub_4B48B0`、`sub_55E220`、`sub_4F4590`）；
+>    `sub_413420`、`sub_4860C0`、`sub_551720` 行尾还留旧“整体/保持 partial”文字
+>    （同段前文已有后续 oracle 升级，属未清理的旧措辞）。按“每个分支都要 dump
+>    数值闭环”的强口径，这 43 条尚不闭环；“阶段 2 完成”只按上面的明文门槛成立。
+> 3. taxonomy 未完成：verified 中 **4240/5618** 的 `category=unknown`
+>    （2686 有启发式 hint：callee_majority 1267 / caller_majority 1029 /
+>    propagation 345 / strings 45；1554 无 hint）。category 不是完成度，不阻塞 exit，
+>    但不能当权威语义分类。
+> 4. policy 是静态字符串/数字检查：不证明测试跑过、不证明所有分支被覆盖；
+>    Round 679/680 未跑 cargo（测试数字未在本轮复验）。
+> 5. 账本卫生：**5624 条 verified 表行 vs 5618 个唯一名**（6 个名字各有两条 verified
+>    行：`sub_403430`、`sub_40E340`、`sub_43A990`、`sub_44EE00`、`sub_4E9A50`、
+>    `sub_4F64E0`）；**17 个名字**还留着旧的 `analysis_only` 行（inventory 先判
+>    verified 所以计数不变，但表里有矛盾行）；`sub_44DFD0` 行语义格有未转义 `|`，列错位。
+>
+> 证据与复现：`build/recon/round679/s2_closeout_REPORT.md`（审计）、
+> `build/recon/round680/s2_closedoc680_REPORT.md`（本次文档同步）。
 
 ## 阶段 3 — 纯内存数据调试（横切约束，立即执行）
 

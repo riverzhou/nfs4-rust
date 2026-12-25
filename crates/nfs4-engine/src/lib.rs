@@ -12168,6 +12168,16 @@ impl Engine {
                         })
                         .collect()
                 });
+            // Round 697: per-rival driver-table row id (RacerInfo+0x6C) taken
+            // from the overlay hud_opponents name in main.rs.  It selects the
+            // C12 row / livery mask; the nearest-paint palette index used for
+            // C10/C11 is still chosen inside tint_rival_texture_hsv.
+            let captured_driver_idx: Option<Vec<usize>> =
+                std::env::var("NFS4_CAPTURED_RIVAL_PALETTE_IDX").ok().map(|spec| {
+                    spec.split(',')
+                        .filter_map(|t| t.trim().parse::<usize>().ok())
+                        .collect()
+                });
             let (
                 rival_mesh,
                 rival_mesh206,
@@ -12197,6 +12207,7 @@ impl Engine {
                                         image.height,
                                         t,
                                         *hsv,
+                                        captured_driver_idx.as_ref().and_then(|v| v.get(i)).copied(),
                                     ),
                                     None => crate::retail_car_tint::tint_rival_texture(
                                         &image.rgba,

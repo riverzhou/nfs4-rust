@@ -301,28 +301,68 @@ const LIVERY_MASK_TABLE: [u32; 16] = [
 const LIVERY_C12_SELECT: [u8; 16] = [4, 0, 1, 3, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 7];
 const LIVERY_MASK_SELECT: [u8; 16] = [0, 1, 5, 0, 3, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 6];
 
-/// Round 696: tint a rival livery page from the captured racer paint HSV
+/// Driver table at VA 0x5ABC80 (16 rows x 8 dwords in the original nfs4.exe
+/// .data; row layout: +0x00 name pointer, +0x04 extra-driver flag, +0x08
+/// class, +0x18 C12 selector, +0x1C mask selector).
+///
+/// `sub_4C3B10` picks a driver id from the `sub_409F60` pools and writes it to
+/// `RacerInfo+0x6C`; `sub_40A4C0(RacerInfo)` returns `row[id].name`, which is
+/// where the inline name at RacerInfo+0 comes from.  `sub_508610` then uses
+/// that same id for `sub_40A500` (C12 row + mask).  The name and the C12/mask
+/// selection therefore travel together: the row id is a property of the
+/// driver name, not of the paint colour.
+///
+/// Names are row 0..15 of the retail table.  Verified against pairfinal and
+/// the Round 697 tick451 snapshot RacerInfo records (`+0x6C` = row id).
+pub const DRIVER_TABLE_NAMES: [&str; 16] = [
+    "Ace", "Scream", "Gotcha", "Bully", "Sleepy", "Bogey", "Wild 1", "Shield", "Smooth", "Trigger",
+    "Blue", "Moose", "Blender", "Fancy", "Sterno", "DedBeat",
+];
+
+/// Row id of `name` in the original driver table (the value stored in
+/// `RacerInfo+0x6C` and read by `sub_508610`'s C12/mask lookup).
+pub fn driver_index_for_name(name: &str) -> Option<usize> {
+    let name = name.trim();
+    DRIVER_TABLE_NAMES.iter().position(|n| *n == name)
+}
+
+/// Round 696/697: tint a rival livery page from the captured racer paint HSV
 /// (`Racer+0xA20/+0xA24/+0xA28`, the same triple sub_4EDF60 writes from the
-/// RacerInfo `car_paint_color` dword).  The palette entry chosen by
-/// sub_4EF310 supplies the alpha of the paint dword (verified for the
-/// pairfinal table: entry alpha == `car_paint_color[3]`), and the C12/mask
-/// rows come from the original tables selected by that palette index.
+/// RacerInfo `car_paint_color` dword).
+///
+/// Two different lookups happen in retail and must not be conflated:
+/// * `sub_4EF920` calls `sub_4EF310` (nearest paint-HSV palette entry) and
+///   uses that index for the C10/C11 rows (and the paint-dword alpha comes
+///   from the same palette entry, verified for pairfinal 7/7).
+/// * `sub_508610` calls `sub_40A500` with `RacerInfo+0x6C` and overwrites all
+///   16 C12 entries plus the livery mask dword with the rows selected by that
+///   driver id (`dword_5ABC98[8*id]` / `dword_5ABC9C[8*id]`).
+///
+/// `driver_index` is the second one (`None` keeps the Round 696 behaviour of
+/// using the nearest-palette index for the C12/mask tables too).
 pub fn tint_rival_texture_hsv(
     tga: &[u8],
     width: u32,
     height: u32,
     tables: &FceTintTables,
     paint_hsv: [u8; 3],
+    driver_index: Option<usize>,
 ) -> Vec<u8> {
     let n = width as usize * height as usize;
     if tga.len() < n * 4 {
         return tga.to_vec();
     }
     let ph = [paint_hsv[0], paint_hsv[1], paint_hsv[2], 0];
+    // sub_4EF920: v15 = sub_4EF310(tables, paint) -> C10/C11 rows (and the
+    // paint alpha taken from the palette entry) are index by the NEAREST
+    // palette entry.
     let idx = choose_palette_index(&tables.palette, ph);
+    // sub_508610: the C12 row and the livery mask dword are selected by
+    // RacerInfo+0x6C = the driver table row (driver id), not by sub_4EF310.
+    let driver_idx = driver_index.filter(|&i| i < 16).unwrap_or(idx);
     let alpha = tables.palette.get(idx).map(|e| e[3]).unwrap_or(255);
-    let c12 = LIVERY_C12_TABLE[LIVERY_C12_SELECT[idx] as usize].to_le_bytes();
-    let mask = LIVERY_MASK_TABLE[LIVERY_MASK_SELECT[idx] as usize].to_le_bytes();
+    let c12 = LIVERY_C12_TABLE[LIVERY_C12_SELECT[driver_idx] as usize].to_le_bytes();
+    let mask = LIVERY_MASK_TABLE[LIVERY_MASK_SELECT[driver_idx] as usize].to_le_bytes();
     tint_livery_core(
         tga,
         width,
@@ -494,5 +534,89 @@ mod tests {
         assert_eq!(c12, [39, 250, 250, 127]);
         assert_eq!(mask, [115, 213, 255, 255]);
         assert_eq!(hsv_to_rgb(35, 255, 215), [215, 176, 0]);
+    }
+
+    /// VA -> bytes of the original exe (PE section mapping) for the
+    /// driver-table assertions; `None` for unmapped addresses.
+    fn retail_exe_va(exe: &[u8], va: usize, len: usize) -> Option<Vec<u8>> {
+        let u32_at = |off: usize| -> Option<usize> {
+            Some(u32::from_le_bytes(exe.get(off..off + 4)?.try_into().ok()?) as usize)
+        };
+        let pe = u32_at(0x3c)?;
+        let n = u16::from_le_bytes(exe.get(pe + 6..pe + 8)?.try_into().ok()?) as usize;
+        let opt = u16::from_le_bytes(exe.get(pe + 20..pe + 22)?.try_into().ok()?) as usize;
+        let image_base = u32_at(pe + 24 + 28)?;
+        let rva = va.checked_sub(image_base)?;
+        let sec = pe + 24 + opt;
+        for i in 0..n {
+            let s = sec + i * 40;
+            let vsize = u32_at(s + 8)?;
+            let vaddr = u32_at(s + 12)?;
+            let raw_size = u32_at(s + 16)?;
+            let raw_ptr = u32_at(s + 20)?;
+            let span = vsize.max(raw_size);
+            if rva >= vaddr && rva + len <= vaddr + span {
+                let off = raw_ptr + (rva - vaddr);
+                return exe.get(off..off + len).map(|b| b.to_vec());
+            }
+        }
+        None
+    }
+
+    /// Round 697: RacerInfo+0x6C is the driver-table row id chosen by
+    /// sub_4C3B10 (`v56[i]` from sub_409F60's ids); sub_40A4C0 reads the
+    /// inline name from `off_5ABC80[8*id]`.  pairfinal (tick559) and the
+    /// Round 697 fresh tick451 snapshot have different rosters and paints,
+    /// yet the per-name id is identical — so it belongs to the name.
+    #[test]
+    fn driver_index_for_name_matches_racerinfo_0x6c_in_two_runs() {
+        let pairfinal = [
+            ("Ace", 0usize),
+            ("Bogey", 5),
+            ("Scream", 1),
+            ("Bully", 3),
+            ("Gotcha", 2),
+            ("Sleepy", 4),
+            ("Wild 1", 6),
+        ];
+        // round697/snap_tick451.json: racer slot 0..7 = River, Wild 1, Ace,
+        // Bully, Bogey, Gotcha, Scream, Sleepy (different order + paints).
+        // (River is the player; its record also holds 0 at +0x6C but the name
+        // is not one of the 16 rival-pool table rows.)
+        let fresh697 = [
+            ("Wild 1", 6usize),
+            ("Ace", 0),
+            ("Bully", 3),
+            ("Bogey", 5),
+            ("Gotcha", 2),
+            ("Scream", 1),
+            ("Sleepy", 4),
+        ];
+        for (name, id) in pairfinal.into_iter().chain(fresh697) {
+            assert_eq!(driver_index_for_name(name), Some(id), "{name}");
+        }
+        assert_eq!(driver_index_for_name("River"), None);
+        assert_eq!(driver_index_for_name("nobody"), None);
+    }
+
+    /// Round 697: the exe's driver table (0x5ABC80 + 32*id) carries the names
+    /// in DRIVER_TABLE_NAMES order and the +0x18/+0x1C selector columns equal
+    /// LIVERY_C12_SELECT / LIVERY_MASK_SELECT — the same tables sub_40A500 uses.
+    #[test]
+    fn driver_table_names_and_selectors_match_retail_exe() {
+        let Ok(exe) = std::fs::read("E:/NFS4/nfs4.exe") else {
+            return;
+        };
+        for (id, want) in DRIVER_TABLE_NAMES.iter().enumerate() {
+            let row = retail_exe_va(&exe, 0x5abc80 + 32 * id, 32).expect("driver row");
+            let name_va = u32::from_le_bytes(row[0..4].try_into().unwrap()) as usize;
+            let name = retail_exe_va(&exe, name_va, 24).expect("driver name");
+            let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
+            assert_eq!(std::str::from_utf8(&name[..end]).unwrap(), *want, "driver {id}");
+            let c12 = u32::from_le_bytes(row[0x18..0x1c].try_into().unwrap()) as u8;
+            let mask = u32::from_le_bytes(row[0x1c..0x20].try_into().unwrap()) as u8;
+            assert_eq!(c12, LIVERY_C12_SELECT[id], "driver {id} c12 selector");
+            assert_eq!(mask, LIVERY_MASK_SELECT[id], "driver {id} mask selector");
+        }
     }
 }

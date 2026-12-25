@@ -218,6 +218,7 @@ fn main() -> Result<()> {
             if let Some(rs) = v["tick451_racers"].as_array() {
                 let mut names = Vec::new();
                 let mut phsv = Vec::new();
+                let mut grid_slots = Vec::new();
                 for r in rs.iter().skip(1) {
                     let raw = r["raw_ad4"].as_str().unwrap_or("");
                     let hx = raw.as_bytes(); let mut bytes = Vec::new();
@@ -232,9 +233,41 @@ fn main() -> Result<()> {
                         // this run's palette entry instead of the pairfinal table.
                         phsv.push(format!("{}:{}:{}", bytes[0xa20], bytes[0xa24], bytes[0xa28]));
                     }
+                    if bytes.len() >= 0x1ec {
+                        grid_slots.push(u32::from_le_bytes([bytes[0x1e8], bytes[0x1e9], bytes[0x1ea], bytes[0x1eb]]) as usize);
+                    }
                 }
                 if names.len() == 7 { std::env::set_var("NFS4_CAPTURED_RIVAL_MODELS", names.join(",")); log::warn!("DEBUG captured rival model IDs: {:?}", names); }
                 if phsv.len() == 7 { std::env::set_var("NFS4_CAPTURED_RIVAL_PAINT_HSV", phsv.join(",")); log::warn!("DEBUG captured rival paint HSV: {:?}", phsv); }
+                // Round 697: the livery C12 row and mask are chosen by
+                // RacerInfo+0x6C, the driver-table row id (sub_508610 ->
+                // sub_40A500); the driver name comes from the same table row
+                // (sub_40A4C0).  hud_opponents.name is the tick451 v4-glyph
+                // decode per grid_slot, so slot -> name -> driver id gives the
+                // per-rival id without a new capture.  If any name is unknown
+                // the env stays unset and the engine keeps the Round 696
+                // nearest-paint index for C12/mask.
+                let mut slot_names: Vec<Option<String>> = vec![None; 8];
+                if let Some(arr) = v["hud_opponents"].as_array() {
+                    for e in arr {
+                        let nm = e["name"].as_str().unwrap_or("").trim();
+                        let slot = e["grid_slot"].as_u64().unwrap_or(u64::MAX) as usize;
+                        if slot < 8 && !nm.is_empty() { slot_names[slot] = Some(nm.to_string()); }
+                    }
+                }
+                if grid_slots.len() == 7 {
+                    let idxs: Vec<Option<usize>> = grid_slots.iter().map(|&slot| {
+                        slot_names.get(slot).and_then(|n| n.as_deref()).and_then(nfs4_engine::retail_car_tint::driver_index_for_name)
+                    }).collect();
+                    if idxs.iter().all(|i| i.is_some()) {
+                        let spec: Vec<String> = idxs.iter().map(|i| i.unwrap().to_string()).collect();
+                        let named: Vec<String> = grid_slots.iter().zip(idxs.iter())
+                            .map(|(&slot, i)| format!("{}={}", slot_names.get(slot).and_then(|n| n.as_deref()).unwrap_or("?"), i.unwrap()))
+                            .collect();
+                        std::env::set_var("NFS4_CAPTURED_RIVAL_PALETTE_IDX", spec.join(","));
+                        log::warn!("DEBUG captured rival driver name=palette idx: {:?}", named);
+                    }
+                }
             }
             // Round 688: the overlay's `rival_extra_parts` field is gone.
             // `sub_50DD60` part selection is the state predicate

@@ -312,6 +312,81 @@ fn cloud_clip_triangle_with_near(tri: [CloudVert; 3]) -> Vec<CloudVert> {
     cloud_clip_by_plane(poly, |p: &CloudVert| -> f32 { 1.0 / p.rhw - 1.0 })
 }
 
+/// Round668: retail `sub_456C00` clips a triangle in a different traversal
+/// order than a canonical Sutherland-Hodgman pass: for every active clip
+/// plane it walks the current polygon as `cur = [n-1, 0, 1, ...]` with
+/// `prev = [0, 1, ..., n-1]` (each plane rotates the output order by one),
+/// emitting the current vertex when it is inside and then the edge crossing
+/// when the inside test changes.  The plane order is the function's own:
+/// ymax (bit 4), ymin (bit 8), xmin (bit 1), xmax (bit 2).  The near plane
+/// (bit 16) never fires for the sky strips (all their rhw are < 1).
+///
+/// Round668: at tick451 this loop reproduces every clipped lower and
+/// panorama fan (lower 25/25, panorama 18/18 against the journal).  The
+/// upper strip keeps the canonical S-H path: with the winding-preserving
+/// gate key no record vertex order of the upper quads reproduces its
+/// journal/tick451 clipped fans via this loop (see the round668 report).
+fn cloud_clip_by_plane_retail(
+    poly: Vec<CloudVert>,
+    plane: impl Fn(&CloudVert) -> f32,
+) -> Vec<CloudVert> {
+    let n = poly.len();
+    if n == 0 {
+        return poly;
+    }
+    let mut out = Vec::with_capacity(n + 1);
+    for j in 0..n {
+        let cur = poly[(n - 1 + j) % n];
+        let prev = poly[j];
+        let fcur = plane(&cur);
+        let fprev = plane(&prev);
+        let cur_in = fcur >= -1e-9;
+        let prev_in = fprev >= -1e-9;
+        if cur_in {
+            out.push(cur);
+        }
+        if cur_in != prev_in {
+            // Homogeneous t (the same weight `cloud_lerp` uses); the screen
+            // point and the perspective-correct uv/colour are identical to
+            // sub_456C00's linear x/y/rhw/uh/vh interpolation.
+            out.push(cloud_lerp(&prev, &cur, fprev / (fprev - fcur)));
+        }
+    }
+    out
+}
+
+/// Round668: clip a sky-strip triangle exactly like retail `sub_456C00`:
+/// active planes in the function's order, retail rotation, fan from poly[0].
+fn cloud_clip_triangle_retail(tri: [CloudVert; 3]) -> Vec<CloudVert> {
+    let mut poly = tri.to_vec();
+    let planes = [
+        (1usize, CLOUD_CLIP_MAX_Y, false),
+        (1usize, CLOUD_CLIP_MIN_Y, true),
+        (0usize, CLOUD_CLIP_MIN_X, true),
+        (0usize, CLOUD_CLIP_MAX_X, false),
+    ];
+    for (axis, bound, keep_ge) in planes {
+        if poly.is_empty() {
+            return poly;
+        }
+        let plane = |p: &CloudVert| -> f32 {
+            let coord = if axis == 0 { p.x } else { p.y };
+            let w = 1.0 / p.rhw;
+            let v = (coord - bound) * w;
+            if keep_ge {
+                v
+            } else {
+                -v
+            }
+        };
+        if !poly.iter().any(|p| plane(p) < -1e-9) {
+            continue;
+        }
+        poly = cloud_clip_by_plane_retail(poly, plane);
+    }
+    poly
+}
+
 /// Round667 s4-p208run8: the triangle-fan apex of a clipped cloud polygon is
 /// its left-most vertex (screen-space min x; ties broken by min y).  Clip
 /// intersections on the x=0 boundary come out a few 1e-5 px apart in f32, so
@@ -646,6 +721,7 @@ fn strip_push_quad(
     q: [CloudVert; 4],
     flags: [u32; 4],
     swap_triangles: bool,
+    retail_clip: bool,
     scale: f32,
     out: &mut Vec<(Vec<Rvx>, Vec<u32>)>,
 ) {
@@ -670,7 +746,18 @@ fn strip_push_quad(
         [(0, 1, 2), (0, 2, 3)]
     };
     for (a, b, c) in tris {
-        let poly = cloud_clip_triangle([q[a], q[b], q[c]]);
+        // Round668: the lower strip and the panorama strip use the retail
+        // sub_456C00 rotated traversal (cloud_clip_triangle_retail), which
+        // fixes every one of their clipped fans at tick451 (lower 25/25,
+        // panorama 18/18).  The upper strip's journal/tick451 triangles are
+        // still the canonical Sutherland-Hodgman order for 21/23 of its
+        // polygons; its two remaining left-edge triangles are unchanged.
+        let tri = [q[a], q[b], q[c]];
+        let poly = if retail_clip {
+            cloud_clip_triangle_retail(tri)
+        } else {
+            cloud_clip_triangle(tri)
+        };
         if poly.len() < 3 {
             continue;
         }
@@ -724,7 +811,7 @@ pub fn upper_layer_draws(
             q[k] = vtx;
             flags[k] = f;
         }
-        strip_push_quad(q, flags, true, scale, &mut out);
+        strip_push_quad(q, flags, true, false, scale, &mut out);
     }
     out
 }
@@ -763,7 +850,7 @@ pub fn lower_layer_draws(
             q[k] = vtx;
             flags[k] = f;
         }
-        strip_push_quad(q, flags, false, scale, &mut out);
+        strip_push_quad(q, flags, false, true, scale, &mut out);
     }
     out
 }
@@ -818,7 +905,7 @@ pub fn panorama_layer_draws(
             flags[k] = f;
         }
         tmp.clear();
-        strip_push_quad(q, flags, false, scale, &mut tmp);
+        strip_push_quad(q, flags, false, true, scale, &mut tmp);
         let tex = (i + 5) % 8;
         for (v, idx) in tmp.drain(..) {
             out.push((v, idx, tex));
@@ -1183,6 +1270,47 @@ mod tests {
         assert!(v.iter().any(|p| (p.x - 786.92).abs() < 0.02
             && (p.y - 2040.0).abs() < 0.02
             && (p.rhw - 0.000752595661).abs() < 1e-8));
+    }
+
+    /// Round668: the retail `sub_456C00` clipper walks an active clip plane
+    /// with `cur = [n-1,0,1,...]` / `prev = [0,1,...]`, rotating the output
+    /// polygon once per active plane.  At tick451 this gives the journal
+    /// fans for the lower and panorama strips.  The old canonical S-H order
+    /// produced the other diagonal: lower draw 0's clipped polygon is
+    /// (321.63,2040) / (273.85,2040) / (0,1578.8) / (0,846.62) /
+    /// (137.44,846.62), and panorama draw 0's fan starts at (152.4,943.6).
+    #[test]
+    fn lower_and_pano_clipped_fans_follow_retail_sub456c00_order() {
+        let lower = lower_layer_draws(
+            CLOUD_CAM,
+            CLOUD_RIGHT,
+            CLOUD_UP,
+            CLOUD_FORWARD,
+            CLOUD_FOCAL_4K,
+            1.0,
+        );
+        let lv = &lower[0].0;
+        assert_eq!(lv.len(), 9);
+        assert!((lv[0].x - 321.6266).abs() < 0.05 && (lv[0].y - 2040.0).abs() < 0.05);
+        assert!((lv[1].x - 273.85).abs() < 0.05 && (lv[1].y - 2040.0).abs() < 0.05);
+        assert!((lv[2].x - 0.0).abs() < 0.05 && (lv[2].y - 1578.8).abs() < 0.05);
+        // fan: (p0,p1,p2) (p0,p2,p3) (p0,p3,p4)
+        assert!((lv[3].x - lv[0].x).abs() < 1e-4 && (lv[3].y - lv[0].y).abs() < 1e-4);
+        assert!((lv[5].x - 0.0).abs() < 0.05 && (lv[5].y - 846.62).abs() < 0.05);
+        assert!((lv[8].x - 137.44).abs() < 0.05 && (lv[8].y - 846.62).abs() < 0.05);
+        let pano = panorama_layer_draws(
+            CLOUD_CAM,
+            CLOUD_RIGHT,
+            CLOUD_UP,
+            CLOUD_FORWARD,
+            CLOUD_FOCAL_4K,
+            1.0,
+        );
+        let pv = &pano[0].0;
+        assert_eq!(pv.len(), 6);
+        assert!((pv[0].x - 152.4).abs() < 0.05 && (pv[0].y - 943.6).abs() < 0.05);
+        assert!((pv[1].x - 0.0).abs() < 0.05 && (pv[1].y - 848.3).abs() < 0.05);
+        assert!((pv[2].x - 0.0).abs() < 0.05 && (pv[2].y - 532.6).abs() < 0.05);
     }
 
     #[test]

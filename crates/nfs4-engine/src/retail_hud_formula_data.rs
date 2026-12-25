@@ -1413,6 +1413,19 @@ pub fn hud_time_row_draw(row: usize, text: &str) -> Option<FormulaDraw> {
     if row != 195 && row != 196 {
         return None;
     }
+    hud_state_row_draw(row, text)
+}
+
+/// Round727: regenerate any FFN640 text row (191..=220) from state with the
+/// journal snapshot's pen/base/scale/ARGB.
+///
+/// Used by the state-driven HUD rows that are not timers: the gear label
+/// (row 197, `sub_4D3CF0`'s `v57 = 'R' / 'N' / '0'+v63`) and the POSITION
+/// line (row 219 `/N`, row 220 the big leader digit; `sub_4D6FE0`'s list
+/// header).  Changing only the text keeps the recovered glyph pen loop
+/// (`ffn640_text_spec`) and therefore the exact snapshot geometry when the
+/// state text equals the journal string.
+pub fn hud_state_row_draw(row: usize, text: &str) -> Option<FormulaDraw> {
     let &(_, _, pen_bits, base_bits, scale_bits, color) =
         FFN640_DRAWS.iter().find(|&&(r, _, _, _, _, _)| r == row)?;
     let vertices = ffn640_text_spec(text, pen_bits, base_bits, scale_bits, color)?;
@@ -1421,6 +1434,67 @@ pub fn hud_time_row_draw(row: usize, text: &str) -> Option<FormulaDraw> {
         indices: indices(nv),
         vertices,
     })
+}
+
+/// Round727: retail `sub_4D3CF0`'s gear indicator character.  The racer byte
+/// is `racer0+0x453`: `v63 = byte - 1`; `v63 == -1` -> `'R'`, `v63 == 0` ->
+/// `'N'`, otherwise `'0' + v63` (so byte 2 -> `'1'`).  R725 tick451 has
+/// byte 1 -> "N"; tick640 has byte 2 -> "1".
+pub fn retail_gear_label(gear_byte: u8) -> char {
+    let v63 = gear_byte as i32 - 1;
+    if v63 <= 0 {
+        if v63 == -1 {
+            'R'
+        } else {
+            'N'
+        }
+    } else {
+        char::from_u32(48 + v63 as u32).unwrap_or('N')
+    }
+}
+
+/// Round727: measured glyph-box width (`sub_552840`'s `a4 = max_x - min_x`) of
+/// a text run in `ffn640_text_spec`'s pen space (before the `(int)` cast the
+/// retail code applies when right-anchoring text).
+fn ffn640_text_bbox(text: &str, scale: f32) -> Option<(f32, f32)> {
+    let mut pen = 0.0f32;
+    let mut lo = f32::INFINITY;
+    let mut hi = f32::NEG_INFINITY;
+    for ch in text.bytes() {
+        let g = ffn640_glyph(ch)?;
+        if ch != b' ' {
+            let x0 = pen + (g.u as f32) * scale;
+            let x1 = x0 + (g.w as f32) * scale;
+            lo = lo.min(x0);
+            hi = hi.max(x1);
+        }
+        pen += (g.adv as f32) * scale;
+    }
+    Some((lo, hi))
+}
+
+/// Round727: the gear indicator row (197) is right-anchored by the measured
+/// text box: retail `sub_4D3CF0` does `x = v49 - (int)width` where
+/// `width = sub_552840`'s bbox width.  The journal snapshot stores the pen for
+/// the countdown "N" (w=15 -> width 15*2.25 = 33.75, int 33); the tick640 "1"
+/// (w=14 -> 31.5, int 31) therefore starts 2 px further right
+/// (pen 3768 -> 3770), which is what the gold tick640 frame shows.
+/// Other state rows (time, list names) are left-anchored and keep their
+/// snapshot pen through `hud_state_row_draw`.
+pub fn hud_gear_row_draw(label: &str) -> Option<FormulaDraw> {
+    let &(_, snap_text, _pen_bits, _base_bits, scale_bits, _) =
+        FFN640_DRAWS.iter().find(|&&(r, _, _, _, _, _)| r == 197)?;
+    let scale = f32::from_bits(scale_bits);
+    let (sl, sh) = ffn640_text_bbox(snap_text, scale)?;
+    let (nl, nh) = ffn640_text_bbox(label, scale)?;
+    let dx = (sh - sl).trunc() - (nh - nl).trunc();
+    let mut d = hud_state_row_draw(197, label)?;
+    if dx != 0.0 {
+        for v in d.vertices.iter_mut() {
+            v[0] = (f32::from_bits(v[0]) + dx).to_bits();
+        }
+    }
+    Some(d)
 }
 
 /// The FFN640 pen loop with explicit text/colour: round666's state-built
@@ -3372,6 +3446,73 @@ mod tests {
         }
         assert!(hud_time_row_draw(194, "TIME").is_none());
         assert!(hud_time_row_draw(197, "N").is_none());
+    }
+
+    #[test]
+    fn round727_state_rows_reproduce_the_snapshot_strings_bit_for_bit() {
+        // The R725 tick451 gold HUD shows the journal1455 strings for these
+        // rows; regenerating from the state text must be bit-identical.
+        for (row, text) in [(197usize, "N"), (219, "/8"), (220, "8")] {
+            let snap = ffn640_text(row).unwrap_or_else(|| panic!("snapshot row {row}"));
+            assert_eq!(
+                hud_state_row_draw(row, text).unwrap().vertices,
+                snap,
+                "row {row} state text {text:?}"
+            );
+        }
+        // The state 'N' keeps the snapshot pen exactly.
+        assert_eq!(
+            hud_gear_row_draw("N").unwrap().vertices,
+            ffn640_text(197).unwrap()
+        );
+        // tick640 gear byte 2 -> '1': one glyph quad, right-anchored by the
+        // measured bbox width: pen 3768 + (33-31) = 3770 px, same ARGB.
+        let g = hud_gear_row_draw("1").unwrap();
+        assert_eq!(g.vertices.len(), 4);
+        assert_eq!(f32::from_bits(g.vertices[0][0]), 3770.0);
+        let snap = ffn640_text(197).unwrap();
+        assert_eq!(g.vertices[0][4], snap[0][4]);
+        // sub_4D3CF0 v57 = 'R' / 'N' / '0'+v63, v63 = byte-1.
+        assert_eq!(retail_gear_label(0), 'R');
+        assert_eq!(retail_gear_label(1), 'N');
+        assert_eq!(retail_gear_label(2), '1');
+        assert_eq!(retail_gear_label(7), '6');
+        assert_eq!(retail_gear_label(8), '7');
+    }
+
+    #[test]
+    fn round727_r725_per_run_rosters_sort_to_the_gold_list_order() {
+        // R725 tick451 roster (grid_slot 0..7), derived from the gold HUD
+        // text colour == list colour(paint_hsv) per slot.  rank = 8 - slot.
+        let a = ["River", "Bully", "Bogey", "Gotcha", "Wild 1", "Sleepy", "Ace", "Scream"];
+        let entries: Vec<(String, u32, u32, u32)> = a
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (n.to_string(), i as u32, (8 - i) as u32, 0))
+            .collect();
+        let rows: Vec<String> = opponent_rows_from_state(&entries)
+            .into_iter()
+            .map(|r| r.0)
+            .collect();
+        assert_eq!(
+            rows,
+            ["Scream", "Ace", "Sleepy", "Wild 1", "Gotcha", "Bogey", "Bully", "River"]
+        );
+        // R725 tick640 roster (a separate run with its own driver order).
+        let b = ["River", "Ace", "Gotcha", "Wild 1", "Scream", "Bogey", "Bully", "Sleepy"];
+        let entries: Vec<(String, u32, u32, u32)> = b
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (n.to_string(), i as u32, (8 - i) as u32, 0))
+            .collect();
+        let rows: Vec<String> = opponent_rows_from_state(&entries)
+            .into_iter()
+            .map(|r| r.0)
+            .collect();
+        assert_eq!(
+            rows,
+            ["Sleepy", "Bully", "Bogey", "Scream", "Wild 1", "Gotcha", "Ace", "River"]
+        );
     }
 
 }

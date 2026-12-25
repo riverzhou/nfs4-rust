@@ -740,8 +740,11 @@ fn main() -> Result<()> {
                 // V for sub_50D6F0's integer HSV slot-206 colour formula.
                 let mut rival_206_paints = Vec::new();
                 let mut rival_206_vh = Vec::new();
+                // Round727: racer0+0x453 HUD gear byte (`sub_4D3CF0`'s v63
+                // source: 1 -> N, 2 -> '1', 0 -> 'R').
+                let mut gear_byte: Option<u8> = None;
                 if let Some(rs) = v["tick451_racers"].as_array() {
-                    for r in rs.iter() {
+                    for (ri, r) in rs.iter().enumerate() {
                         if let Some(p) = r["pos"].as_array() {
                             if p.len() == 3 {
                                 poses.push([p[0].as_f64().unwrap_or(0.0) as f32,
@@ -790,6 +793,9 @@ fn main() -> Result<()> {
                                 rival_206_vh.push(u32::from_le_bytes(
                                     bytes[0xa28..0xa2c].try_into().unwrap(),
                                 ));
+                            }
+                            if ri == 0 && 0x453 < bytes.len() {
+                                gear_byte = Some(bytes[0x453]);
                             }
                         }
                         bases.push(basis);
@@ -906,7 +912,13 @@ fn main() -> Result<()> {
                             if raw_palette_ok.iter().all(|&b| b) {
                                 engine.set_hud_slot_palette(raw_palette);
                             }
-                            log::info!("captured overlay hud_opponents: 8 state-built rows");
+                            if let Some(g) = gear_byte {
+                                engine.set_hud_gear_byte(g);
+                            }
+                            log::info!(
+                                "captured overlay hud_opponents: 8 state-built rows, gear byte {:?}",
+                                gear_byte
+                            );
                         }
                     }
                     log::warn!("NFS4_CAPTURED_STATE_OVERLAY {path}: 8 captured racer centres+bases applied, tick{captured_tick} frozen (start_tick {start_tick})");

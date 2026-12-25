@@ -486,9 +486,14 @@ mod tests {
             let Ok(jbytes) = std::fs::read(&jpath) else {
                 return;
             };
-            let Some((jw, jh, jr)) = decode_png(&jbytes) else {
+            let Some((jw, jh, mut jr)) = decode_png(&jbytes) else {
                 panic!("bad journal png");
             };
+            // Round 704: the journal shadow PNGs are round-decoded from UNORM
+            // (round(q*255/31)); the GPU expands the uploaded 5-bit texel by
+            // bit replication.  Undo the snapshot rounding on the expected
+            // side exactly as the upload path does (journal_snapshot_replication_fix).
+            crate::journal_snapshot_replication_fix(&mut jr);
             let viv = game
                 .open_viv(&format!("DATA/CARS/{}/CAR.VIV", RIVAL_CARS[i]))
                 .unwrap();

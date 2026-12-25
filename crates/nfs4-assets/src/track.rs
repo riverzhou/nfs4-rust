@@ -1468,7 +1468,15 @@ fn emit_lmp_object_billboard(
         };
         let normal = face_normal(w(pv[0]), w(pv[1]), w(pv[2]));
         let base = mesh.vertices.len() as u32;
-        for (corner, &j) in CORNER_TO_JOURNAL.iter().enumerate() {
+        // Round 735: emit the four vertices in retail's record order
+        // `j = 0..3` (uv (0,0),(1,0),(1,1),(0,1)), with corner =
+        // CORNER_TO_JOURNAL[j].  The previous loop emitted them in corner
+        // order, which put the first triangle's root on uv(1,1) instead of
+        // uv(0,0): same geometry, but a cyclic rotation of every triangle.
+        // The oracle tick640 ev872 (LMP1, vtxOff 10116) VB stream is
+        // (uv00,uv10,uv11)(uv00,uv11,uv01), i.e. exactly this order.
+        for j in 0..4usize {
+            let corner = CORNER_TO_JOURNAL[j];
             let uv = match j {
                 0 => [0.0, 0.0],
                 1 => [1.0, 0.0],
@@ -2619,14 +2627,16 @@ mod lmp_billboard_tests {
         assert!((bb4.half_h - 0.68205500).abs() < 1e-5);
         assert!((bb4.center[1] - 7.46098375).abs() < 1e-4);
         assert!((bb.center[1] - 3.91711402).abs() < 1e-4);
-        // Corner -> journal vertex mapping is [2,3,0,1]: first pushed vertex
-        // has corner 0 and journal uv (1,1).
-        assert_eq!(mesh.vertices[0].billboard.unwrap().corner, 0);
-        assert_eq!(mesh.vertices[0].uv, [1.0, 1.0]);
-        assert_eq!(mesh.vertices[1].billboard.unwrap().corner, 1);
-        assert_eq!(mesh.vertices[1].uv, [0.0, 1.0]);
-        assert_eq!(mesh.vertices[2].billboard.unwrap().corner, 2);
-        assert_eq!(mesh.vertices[2].uv, [0.0, 0.0]);
+        // Round735: vertices are pushed in retail's record order j=0..3
+        // (uv 00,10,11,01); corner = CORNER_TO_JOURNAL[j] = [2,3,0,1].
+        assert_eq!(mesh.vertices[0].billboard.unwrap().corner, 2);
+        assert_eq!(mesh.vertices[0].uv, [0.0, 0.0]);
+        assert_eq!(mesh.vertices[1].billboard.unwrap().corner, 3);
+        assert_eq!(mesh.vertices[1].uv, [1.0, 0.0]);
+        assert_eq!(mesh.vertices[2].billboard.unwrap().corner, 0);
+        assert_eq!(mesh.vertices[2].uv, [1.0, 1.0]);
+        assert_eq!(mesh.vertices[3].billboard.unwrap().corner, 1);
+        assert_eq!(mesh.vertices[3].uv, [0.0, 1.0]);
         let mut bad = lamp_object();
         bad.polygons[0].texture = 69;
         let (mut m2, mut b2) = (TrackMesh::default(), Vec::new());

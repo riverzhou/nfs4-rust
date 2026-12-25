@@ -134,6 +134,22 @@ fn sub_4d3a70_speedo_needles(a2: f32) -> Vec<[u32; 8]> {
     out
 }
 
+/// Round729: HUD rows 175 (dark shadow half) / 176 (red half) from the live
+/// speed input `a2` of `sub_4D3A70` (0x4D3A70); `sub_4D3950` derives it as
+/// `min(|racer+0x43C|, limit)`.  The journal snapshot hard-codes a2 = 0.
+pub fn speedometer_needle_row_draw(row: usize, speed: f32) -> Option<FormulaDraw> {
+    let n = sub_4d3a70_speedo_needles(speed);
+    let (vertices, nv) = match row {
+        175 => (n[0..3].to_vec(), 3),
+        176 => (n[3..6].to_vec(), 3),
+        _ => return None,
+    };
+    Some(FormulaDraw {
+        indices: indices(nv),
+        vertices,
+    })
+}
+
 /// Round669: heading-up minimap rotation for the R505/journal1455 state.
 /// `sub_4DC790` sums the vroad node forward (x,z) over 12 samples from the
 /// racer's node `+0xF8` forwards (node..node+11) and 12 from it backwards
@@ -182,12 +198,24 @@ fn sub_4dba60_centers_rot(map_cos: f32, map_sin: f32) -> [(f32, f32); 8] {
         (-14.444673538208008, 15.677414894104004),
         (-6.24752140045166, 2.569878339767456),
     ];
+    sub_4dba60_centers_xz_rot(&POS_XZ, map_cos, map_sin)
+}
+
+/// Round729: `sub_4DBA60` with the racer X/Z positions from the captured
+/// state (`racer+0x08`) instead of the hard-coded tick451 grid.  Same
+/// x87-extended f32 formula; tick640's captured positions reproduce the RDC
+/// marker quad (event 1118) centres exactly.
+fn sub_4dba60_centers_xz_rot(
+    pos_xz: &[(f32, f32); 8],
+    map_cos: f32,
+    map_sin: f32,
+) -> [(f32, f32); 8] {
     const C: f32 = 0.0010824409546330571;
     const P: f32 = 722.8870849609375;
     const Z: f32 = 104.0914306640625;
     let (a, b) = (map_cos, map_sin);
     let mut out = [(0.0f32, 0.0f32); 8];
-    for (i, &(x, z)) in POS_XZ.iter().enumerate() {
+    for (i, &(x, z)) in pos_xz.iter().enumerate() {
         // Values below are exact f32, so promoting to f64 models the x87
         // extended intermediates; each cast is one C `float` assignment.
         let v10 = (((x as f64) + P as f64) * C as f64) as f32;
@@ -222,7 +250,13 @@ fn sub_4dba60_centers_rot(map_cos: f32, map_sin: f32) -> [(f32, f32); 8] {
 /// 84 -> 63 and 60 -> 45.  This is what `marker_driver_scale` models.
 #[cfg(test)]
 fn sub_4dbb70_markers(hud_canvas_width: f32) -> Vec<Vec<[u32; 8]>> {
-    sub_4dbb70_markers_rot(hud_canvas_width, MAP_HEADING_COS, MAP_HEADING_SIN, 1.0)
+    sub_4dbb70_markers_rot(
+        hud_canvas_width,
+        MAP_HEADING_COS,
+        MAP_HEADING_SIN,
+        1.0,
+        None,
+    )
 }
 
 /// Round 685: `sub_10039380`'s marker shrink factor for the retail THRASH
@@ -251,8 +285,12 @@ fn sub_4dbb70_markers_rot(
     map_cos: f32,
     map_sin: f32,
     marker_driver_scale: f32,
+    positions: Option<&[(f32, f32); 8]>,
 ) -> Vec<Vec<[u32; 8]>> {
-    let centers = sub_4dba60_centers_rot(map_cos, map_sin);
+    let centers = match positions {
+        Some(p) => sub_4dba60_centers_xz_rot(p, map_cos, map_sin),
+        None => sub_4dba60_centers_rot(map_cos, map_sin),
+    };
     let colors = [
         0xfff1_fbffu32,
         0xffee_fbff,
@@ -1966,6 +2004,7 @@ pub fn main_vertices_with_hud_state_and_map(
         minimap_half_width,
         map_north_up,
         1.0,
+        None,
     )
 }
 
@@ -1981,6 +2020,7 @@ pub fn main_vertices_with_hud_state_and_map_and_driver_scale(
     minimap_half_width: f32,
     map_north_up: bool,
     marker_driver_scale: f32,
+    marker_positions: Option<&[(f32, f32); 8]>,
 ) -> Option<FormulaDraw> {
     let (map_cos, map_sin) = if map_north_up {
         (MAP_NORTH_UP_COS, MAP_NORTH_UP_SIN)
@@ -2072,6 +2112,7 @@ pub fn main_vertices_with_hud_state_and_map_and_driver_scale(
                 map_cos,
                 map_sin,
                 marker_driver_scale,
+                marker_positions,
             );
             (markers[row - 158].clone(), 4)
         }
@@ -2717,6 +2758,76 @@ mod tests {
     }
 
     #[test]
+    fn round729_speedometer_needle_from_captured_tick640_speed_matches_rdc() {
+        // R725 tick640 state: racer0+0x43C = 0.15463373064994812
+        // (`sub_4D3950` passes min(|field|, limit) to `sub_4D3A70`).
+        let speed = 0.15463373064994812f32;
+        let dark = speedometer_needle_row_draw(175, speed).unwrap();
+        let red = speedometer_needle_row_draw(176, speed).unwrap();
+        // RDC tick640 event 1128 (first 6 of 30 vertices, R725 VB ring 29502),
+        // pixel space = Rvx::from_clip of the ring's NDC x/y at 3840x2160.
+        // The ring stores NDC, so the px conversion differs by <= 2 ULP.
+        let fd = |b: u32| f32::from_bits(b);
+        let want_dark = [
+            (3493.83837890625f32, 2121.461181640625f32),
+            (3621.063720703125, 1963.665283203125),
+            (3606.696044921875, 1953.0899658203125),
+        ];
+        let want_red = [
+            (3493.83837890625, 2122.461181640625),
+            (3621.063720703125, 1964.665283203125),
+            (3606.696044921875, 1954.08984375),
+        ];
+        for (i, (x, y)) in want_dark.iter().enumerate() {
+            assert!((fd(dark.vertices[i][0]) - x).abs() < 1e-3, "dark {i} x");
+            assert!((fd(dark.vertices[i][1]) - y).abs() < 1e-3, "dark {i} y");
+            assert!((fd(red.vertices[i][0]) - want_red[i].0).abs() < 1e-3, "red {i} x");
+            assert!((fd(red.vertices[i][1]) - want_red[i].1).abs() < 1e-3, "red {i} y");
+        }
+        assert_eq!(dark.vertices[0][4], 0xff20_2020);
+        assert_eq!(red.vertices[0][4], 0xffff_0000);
+        // tick451 (speed 0) must still equal the journal snapshot rows.
+        for row in 175..=176 {
+            assert_eq!(
+                speedometer_needle_row_draw(row, 0.0).unwrap().vertices,
+                main_vertices(row).unwrap().vertices
+            );
+        }
+    }
+
+    #[test]
+    fn round729_marker_centers_from_captured_tick640_positions_match_rdc() {
+        // R725 tick640 racer+0x08 X/Z (overlay tick451_racers[0..8].pos).
+        let xz: [(f32, f32); 8] = [
+            (-80.63130950927734, 64.83673095703125),
+            (-58.82895278930664, 45.74525451660156),
+            (-44.36368942260742, 37.70556640625),
+            (-35.9272575378418, 28.93257713317871),
+            (-24.9736270904541, 23.297475814819336),
+            (-16.958887100219727, 13.954656600952148),
+            (-3.9240639209747314, 6.992604732513428),
+            (5.527067184448242, -3.3788208961486816),
+        ];
+        let c = sub_4dba60_centers_xz_rot(&xz, 1.0, 0.0);
+        // RDC tick640 event 1118 = the 8 slot217 marker quads (center of
+        // each 45/63 px quad), racer order 1..7,0.
+        let want: [(f32, f32); 8] = [
+            (332.52197, 266.11760),
+            (337.08853, 270.11636),
+            (340.11830, 271.80029),
+            (341.88533, 273.63782),
+            (344.17960, 274.81810),
+            (345.85830, 276.77496),
+            (348.58847, 278.23319),
+            (350.56802, 280.40552),
+        ];
+        for i in 0..8 {
+            assert!((c[i].0 - want[i].0).abs() < 5e-4, "center {i} x {} vs {}", c[i].0, want[i].0);
+            assert!((c[i].1 - want[i].1).abs() < 5e-4, "center {i} y {} vs {}", c[i].1, want[i].1);
+        }
+    }
+
+    #[test]
     fn marker_rows_equal_journal_snapshot_7147_to_7154() {
         // Rows158..165 = journal7147..7154, tex217 (snapshot texture class3).
         let color_by_row = [
@@ -3115,6 +3226,7 @@ mod tests {
                 4.5,
                 true,
                 s,
+                None,
             )
             .unwrap();
             let oracle = main_vertices_with_hud_state_and_map(row as usize, 2880.0, 4.5, true)

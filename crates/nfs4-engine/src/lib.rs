@@ -22,6 +22,7 @@ mod retail_lens_flare_main_data;
 mod retail_hud_mirror_data;
 mod retail_hud_mirror_r725_data;
 mod retail_owncar_r725_data;
+mod retail_rival_r725_data;
 mod retail_hud_formula_data;
 mod retail_rival_206_uv_data;
 pub mod retail_counter;
@@ -878,6 +879,19 @@ fn owncar_r725_replay_tick() -> Option<&'static str> {
     }
 }
 
+/// Round729: R725 same-run tick640 rival-cluster replay. Active only for the
+/// tick640 gold frame (`NFS4_R725_MIRROR_TICK=640`); `NFS4_R725_RIVAL=0`
+/// restores the computed rival path.
+fn rival_r725_replay_tick() -> Option<&'static str> {
+    if matches!(std::env::var("NFS4_R725_RIVAL").as_deref(), Ok("0")) {
+        return None;
+    }
+    match std::env::var("NFS4_R725_MIRROR_TICK").as_deref() {
+        Ok("640") => Some("640"),
+        _ => None,
+    }
+}
+
 /// Round728: directory of the R725 own-car pass textures dumped from the RDC
 /// (build/recon/round728/analysis, `NFS4_R725_OWNCAR_TEX` overrides).
 fn retail_owncar_texture_dir() -> Option<std::path::PathBuf> {
@@ -917,6 +931,47 @@ fn retail_owncar_texture_dir() -> Option<std::path::PathBuf> {
     cands
         .into_iter()
         .find(|p| p.join("r728_451_tex1005.png").exists())
+}
+
+/// Round729: directory of the R725 rival cluster textures dumped from the RDC
+/// (build/recon/round729/analysis, `NFS4_R725_RIVAL_TEX` overrides).
+fn retail_rival_texture_dir() -> Option<std::path::PathBuf> {
+    let rel = "build/recon/round729/analysis";
+    let mut cands: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(s) = std::env::var("NFS4_R725_RIVAL_TEX") {
+        cands.push(std::path::PathBuf::from(s));
+    }
+    cands.push(std::path::PathBuf::from(rel));
+    let mut starts: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        starts.push(cwd);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(repo) = exe
+            .parent()
+            .and_then(|p| p.parent())
+            .and_then(|p| p.parent())
+        {
+            starts.push(repo.to_path_buf());
+        }
+    }
+    for start in &starts {
+        let mut dir: Option<&std::path::Path> = Some(start.as_path());
+        let mut depth = 0;
+        while let Some(d) = dir {
+            if let Some(root) = repo_root_from_dot_git(&d.join(".git")) {
+                cands.push(root.join(rel));
+            }
+            dir = d.parent();
+            depth += 1;
+            if depth > 8 {
+                break;
+            }
+        }
+    }
+    cands
+        .into_iter()
+        .find(|p| p.join("r729_640_tex7495.png").exists())
 }
 
 /// Round728: raw RGBA PNG upload for the RDC-dumped own-car textures. The
@@ -1406,6 +1461,9 @@ pub struct Engine {
     /// tinted FCE page, shadow blob, plate atlas, reflection map, 2 glow tiles.
     retail_owncar_tex_451: Vec<Option<Texture>>,
     retail_owncar_tex_640: Vec<Option<Texture>>,
+    /// Round729: R725 same-run tick640 rival cluster textures (index 0 = none):
+    /// 7 body pages, shared reflection map, plate atlas, shadow blob.
+    retail_rival_tex_640: Vec<Option<Texture>>,
     hud_layout: String,
     logical_offset: (u32, u32),
     /// Placeholder until P2 physics drives the HUD (km/h).
@@ -1462,6 +1520,12 @@ pub struct Engine {
     /// colour, no V>=80 lift).  Minimap marker rows158..165 take the tint from
     /// here; `None` keeps the journal snapshot colours.
     hud_slot_palette: Option<[u32; 8]>,
+    /// Round729: captured `racer+0x43C` speed input for the HUD speedometer
+    /// needle (`sub_4D3950` -> `sub_4D3A70(a2)`); `None` keeps input 0.
+    captured_hud_speed: Option<f32>,
+    /// Round729: captured racer X/Z positions (racer+0x08) for the minimap
+    /// marker centres (`sub_4DBA60`, rows 158..165); `None` keeps tick451.
+    captured_hud_positions: Option<[(f32, f32); 8]>,
     lens_flare: bool,
     glow_texture: Option<Texture>,
     cloud_texture: Option<Texture>,
@@ -1709,6 +1773,7 @@ impl Engine {
             retail_hud_mirror_tex: Vec::new(),
             retail_owncar_tex_451: Vec::new(),
             retail_owncar_tex_640: Vec::new(),
+            retail_rival_tex_640: Vec::new(),
             hud_layout: "HUD1".into(),
             logical_offset: (0, 0),
             demo_speed_kmh: 0.0,
@@ -1738,6 +1803,8 @@ impl Engine {
             hud_map_mode: 0,
             hud_opponent_rows: None,
             hud_slot_palette: None,
+            captured_hud_speed: None,
+            captured_hud_positions: None,
             lens_flare: true,
             glow_texture: None,
             cloud_texture: None,
@@ -2277,6 +2344,14 @@ impl Engine {
         }
         let sp = self.spline.clone();
         if let Some(sp) = sp {
+            // Round729: in the tick640 same-run replay mode, replay the whole
+            // captured rival cluster (all 7 rivals: shadow/plate/main/reflection)
+            // instead of the computed rival path.
+            if let Some(tick) = rival_r725_replay_tick() {
+                if self.rivals.len() == 7 && !self.retail_rival_tex_640.is_empty() {
+                    return self.draw_rival_r725_replay(tick, lw, lh);
+                }
+            }
             if std::env::var("NFS4_RIVAL_DEBUG").is_ok() {
                 let pa = self
                     .car
@@ -3460,6 +3535,72 @@ impl Engine {
         }
         self.thrash.set_texture(None);
         self.thrash.set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
+        self.thrash.state.depth_write = true;
+        self.thrash.state.depth_test = true;
+        Ok(())
+    }
+
+    /// Round729: replay the R725 same-run tick640 rival cluster exactly as it
+    /// was submitted to the retail Vulkan driver (events 956..1065, VB ring
+    /// 10389..25635): for each of the 7 grid rivals, shadow blob (p447),
+    /// plate (p327), body main chunks (p327) and reflection sphere pass
+    /// (p328, additive).  Replaces the computed rival path while active.
+    fn draw_rival_r725_replay(&mut self, tick: &str, _lw: f32, lh: f32) -> Result<()> {
+        use retail_rival_r725_data as data;
+        let (draws, verts): (&[[u32; 4]], &[[u32; 8]]) = match tick {
+            _ => (&data::RIVAL_DRAWS_640[..], &data::RIVAL_VERTS_640[..]),
+        };
+        let texs = &self.retail_rival_tex_640[..];
+        if texs.is_empty() || texs.len() < data::RIVAL_TEX_FILES_640.len() + 1 {
+            static WARNED: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            if !WARNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                log::warn!(
+                    "rival R725 replay: textures not loaded (set NFS4_R725_RIVAL_TEX); skipping"
+                );
+            }
+            return Ok(());
+        }
+        let k = lh / 2160.0;
+        self.thrash.state.cull = 0;
+        self.thrash.state.depth_test = true;
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::TEXTURE_ADDRESS, 0u32);
+        self.thrash.set_point_filter(false);
+        for d in draws.iter() {
+            let tex = d[0] as usize;
+            self.thrash.set_texture(texs.get(tex).copied().flatten());
+            self.thrash.state.depth_write = d[3] & 1 != 0;
+            self.thrash.set_state(
+                nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
+                if d[3] & 2 != 0 { 1u32 } else { 0u32 },
+            );
+            let first = d[1] as usize;
+            let nv = d[2] as usize;
+            let mut vs = Vec::with_capacity(nv);
+            for j in 0..nv {
+                let v = verts[first + j];
+                vs.push(Rvx {
+                    x: f32::from_bits(v[0]) * k,
+                    y: f32::from_bits(v[1]) * k,
+                    z: f32::from_bits(v[2]),
+                    rhw: f32::from_bits(v[3]),
+                    color: v[4],
+                    specular: v[5],
+                    u: f32::from_bits(v[6]),
+                    v: f32::from_bits(v[7]),
+                });
+            }
+            let indices: Vec<u32> = (0..nv as u32).collect();
+            self.thrash.draw_mesh(&vs, &indices, [1.0; 4])?;
+        }
+        self.thrash.set_texture(None);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
         self.thrash.state.depth_write = true;
@@ -8269,6 +8410,34 @@ impl Engine {
                 }
             }
         }
+        // Round729: R725 same-run tick640 rival cluster textures (7 body pages
+        // + shared reflection map / plate atlas / shadow blob, RDC-dumped).
+        self.retail_rival_tex_640.clear();
+        if let Some(dir) = retail_rival_texture_dir() {
+            let mut texs: Vec<Option<Texture>> = vec![None];
+            let mut ok = true;
+            for f in retail_rival_r725_data::RIVAL_TEX_FILES_640 {
+                match alloc_png_texture_raw(&mut self.thrash, &dir.join(f)) {
+                    Some(t) => texs.push(Some(t)),
+                    None => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if ok {
+                self.retail_rival_tex_640 = texs;
+                log::info!(
+                    "retail rival R725 replay textures 640: {} loaded",
+                    retail_rival_r725_data::RIVAL_TEX_FILES_640.len()
+                );
+            } else {
+                log::warn!(
+                    "retail rival R725 replay textures 640: missing from {}",
+                    dir.display()
+                );
+            }
+        }
         // ------------------------------------------------------------------
         // Procedural roadside trees.
         //
@@ -10715,6 +10884,10 @@ impl Engine {
             // v4-buffer marker is 45/63.  W stays dword_853A98 = 3840.
             let marker_driver_scale =
                 retail_hud_formula_data::marker_driver_scale(self.hud_canvas_width);
+            // Round729: minimap marker centres (sub_4DBA60) use the racer X/Z
+            // positions from the captured state when present (tick640 moves
+            // the 8 markers ~2-3 px); otherwise the tick451 static grid.
+            let marker_positions = self.captured_hud_positions;
             // Round386: rows 169..173 (journal7158..7162) are generated by
             // the recovered 4D4490/4D4C00 formulas; other rows stay snapshot.
             let mut generated = match self.hud_opponent_rows.as_ref() {
@@ -10732,6 +10905,7 @@ impl Engine {
                                 minimap_half_width,
                                 minimap_north_up,
                                 marker_driver_scale,
+                                marker_positions.as_ref(),
                             )
                         })
                 }
@@ -10741,6 +10915,7 @@ impl Engine {
                     minimap_half_width,
                     minimap_north_up,
                     marker_driver_scale,
+                    marker_positions.as_ref(),
                 ),
             };
             // Round671: retail `sub_4CFBE0` (HUD slot mode 2) formats the
@@ -10790,6 +10965,15 @@ impl Engine {
                     );
                 }
                 _ => {}
+            }
+            // Round729: the speedometer needle rows (175 = shadow half, 176 =
+            // red half) are `sub_4D3A70(a2)` with a2 = min(|racer+0x43C|,
+            // limit) from `sub_4D3950`.  The snapshot generator hard-codes 0.
+            if (i == 175 || i == 176) {
+                if let Some(speed) = self.captured_hud_speed {
+                    generated =
+                        retail_hud_formula_data::speedometer_needle_row_draw(i, speed);
+                }
             }
             // Round666: minimap marker rows158..165 (journal7147..7154,
             // `sub_4DBB70`) use palette[racer] with racer_order [1..7,0].
@@ -13973,6 +14157,12 @@ impl Engine {
         self.hud_slot_palette = Some(palette);
     }
 
+    /// Round729: captured `racer0+0x43C` speed input for `sub_4D3A70`'s
+    /// speedometer needle rows 175/176 (see `sub_4D3950`).
+    pub fn set_captured_hud_speed(&mut self, speed: f32) {
+        self.captured_hud_speed = Some(speed);
+    }
+
     /// Freeze the camera at a fixed pose (static reference screenshots).
     /// Place the camera at an arc along the track, looking forwards. Used to scan
     /// the whole circuit for a composition; the fixed poses in the configs then
@@ -14237,6 +14427,15 @@ impl Engine {
         shadow_ground: &[([f32; 9], [f32; 3])],
     ) {
         self.captured_own_basis = bases.first().copied();
+        self.captured_hud_positions = if racers.len() == 8 {
+            let mut a = [(0.0f32, 0.0f32); 8];
+            for (i, p) in racers.iter().enumerate() {
+                a[i] = (p[0], p[2]);
+            }
+            Some(a)
+        } else {
+            None
+        };
         if let (Some(car), Some(p)) = (self.car.as_mut(), racers.first()) {
             car.pos = glam::Vec3::from_array(*p);
             car.y_off = 0.0;

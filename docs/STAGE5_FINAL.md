@@ -10,6 +10,8 @@ R682 worktree：`build/tmp/wt_round682_s5doc`（branch `round682-s5-doc`，自 b
 **状态：阶段 5 检查已执行（report-only）；诚实结论：就参考图观感门槛而言仍是未达到三张参考图的
 “最低通过”，不得宣布阶段 5 / 整体完成。**
 
+> **Round 691 gate 工件刷新（s4-gateart，base `76bea1e4`）**：committed `docs/data/round678_canonical_gate_result.json` 已从 R686 gate（sha256 `295e627d…`）换成 R689 post-merge verify canonical default gate（sha256 `5702abb2…`）；数字/状态字段与 R686、R688 逐项相同（仅 inputs 路径 + 36 个 per-process pipeline hash 不同）。本报告的 present/参考图数字仍为 R686（report-only），不因本刷新改变；下文凡称 committed gate = `round686/overlayclean686_gate.json`（sha `295e627d…`）者，均为 Round 691 之前的状态。报告 `build/recon/round691/s4_gateartifact691_REPORT.md`。
+
 相关文档：[PHASE_GOALS.md](PHASE_GOALS.md) 阶段 5、
 [STAGE4_CLOSEOUT.md](STAGE4_CLOSEOUT.md)、[STAGE4_FINAL.md](STAGE4_FINAL.md)、
 [REFERENCE_ACCEPTANCE.md](REFERENCE_ACCEPTANCE.md)。
@@ -238,8 +240,7 @@ DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
 
 R686 在 HEAD `1c0f613c` 构建并重跑 canonical default（overlay 无 `hud_canvas_width`）、run8 no-K、6-tick；
 `git diff --stat 1c0f613c..ec2ccd25 -- crates tools configs scripts` 为空（只有 docs/data overlay 与 handoff docs）。
-gate 文件：`docs/data/round678_canonical_gate_result.json`（sha256 `295e627d87f94687db21e5f668e5f114979e3b93608867047ac9311860505ce7`，
-= `build/recon/round686/overlayclean686_gate.json`；R678 旧 sha `d2ee989d…` 为历史）。
+gate 文件：`docs/data/round678_canonical_gate_result.json`（Round 691 起 = `build/recon/round689/s4_gateverify689_canon_gate.json`，sha256 `5702abb2…`；R686 当时 sha256 `295e627d87f94687db21e5f668e5f114979e3b93608867047ac9311860505ce7` = `build/recon/round686/overlayclean686_gate.json`；R678 旧 sha `d2ee989d…` 为历史）。
 
 | pipeline | scope（gate 内） | v4 draws / tris / verts | matched tris / verts | numeric | raw-bit |
 |---|---|---:|---:|---|---|
@@ -434,7 +435,7 @@ python scripts/check_doc_links.py
 | `build/recon/round682/present_final/present_compare_truedefault_vs_tick451_retail.json` | (B) 对比 |
 | `build/recon/round682/present_final/present_classes/present_class_stats.json` | (A) class 诊断（report-only） |
 | `build/recon/round682/present_final/{run_default_4k.py,run_truedefault_4k.py,default_state.json,truedefault_state.json,truedefault_trace.bin}` | present run 工件 |
-| `docs/data/round678_canonical_gate_result.json` | canonical default gate（Round 686 更新后 sha256 `295e627d…`；当前 default 基线） |
+| `docs/data/round678_canonical_gate_result.json` | canonical default gate（Round 691 刷新为 R689 verify gate，sha256 `5702abb2…`；数字同 R688/R686；当前 default 基线） |
 | `docs/data/round678_tick451_canonical_overlay.json` | canonical tick451 overlay（Round 686 更新后 sha256 `da1d1b05…`；已删 `hud_canvas_width`） |
 | `build/recon/round672/run8final2_gate_v2.json` | run8 gate（sha256 `b9157b32…`；numeric 8/8、raw pending P208 317/318） |
 | `build/recon/round672/lead_gate_w2880.json` | w2880 gate（sha256 `48b5c96d…`；与 canonical 非 hash 字段相同） |

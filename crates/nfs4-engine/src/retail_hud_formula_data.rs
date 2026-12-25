@@ -134,11 +134,44 @@ fn sub_4d3a70_speedo_needles(a2: f32) -> Vec<[u32; 8]> {
     out
 }
 
+/// Round669: heading-up minimap rotation for the R505/journal1455 state.
+/// `sub_4DC790` sums the vroad node forward (x,z) over 12 samples from the
+/// racer's node `+0xF8` forwards (node..node+11) and 12 from it backwards
+/// (node..node−11, node counted twice), feeds the sum through `sub_547250`
+/// (atan2 / 2π turn) and stores `cos/sin(v*2π)` in `flt_81A574/570`.
+/// Node 1065's sum gives 124.398573°, i.e. the two constants below.
+const MAP_HEADING_COS: f32 = -0.5649464726448059;
+const MAP_HEADING_SIN: f32 = 0.8251276016235352;
+/// Round669: `sub_4DBA60` / `sub_4DC790` take the **no-rotation** branch
+/// (`v9=v10, v6=v11`) for minimap modes 1 and 3.
+const MAP_NORTH_UP_COS: f32 = 1.0;
+const MAP_NORTH_UP_SIN: f32 = 0.0;
+
+/// Round669: retail minimap view mode = the HUD slot record's dword +19
+/// (`sub_4CEE80(0)+0x4C`), written from `sub_4DDF90`'s `a3` by the
+/// `sub_4DE2C0` 0..3 cycle: 0 = small heading-up, 1 = small north-up,
+/// 2 = large heading-up, 3 = large north-up.  Modes 1/3 skip the node-heading
+/// rotation in `sub_4DBA60`/`sub_4DC790`; modes 2/3 also make `sub_4DDF90`
+/// use the full-screen map rect (`a3 > 1`).  The run8 tick451 v4 geometry is
+/// exactly the mode-1 (small north-up) picture: same panel rect as R505,
+/// route/marker centers unrotated.
+pub fn minimap_north_up(mode: u32) -> bool {
+    mode == 1 || mode == 3
+}
+
 /// `sub_4DBA60`: project the eight gstate_frame1435 racer X/Z positions to
 /// slot217 marker centers.  The original x87 keeps each multiply/add chain in
 /// extended precision and rounds to f32 at the C float assignment; reproducing
 /// that gives all 8 journal centers bit-exact.
+#[cfg(test)]
 fn sub_4dba60_centers() -> [(f32, f32); 8] {
+    sub_4dba60_centers_rot(MAP_HEADING_COS, MAP_HEADING_SIN)
+}
+
+/// Round669: parameterised `sub_4DBA60` (cos/sin from `sub_4DC790`).  Pass
+/// (1, 0) for the north-up modes 1/3, where the binary does not multiply by
+/// the heading at all.
+fn sub_4dba60_centers_rot(map_cos: f32, map_sin: f32) -> [(f32, f32); 8] {
     const POS_XZ: [(f32, f32); 8] = [
         (-80.8839340209961, 65.01934814453125),
         (-72.70643615722656, 52.90006637573242),
@@ -152,16 +185,15 @@ fn sub_4dba60_centers() -> [(f32, f32); 8] {
     const C: f32 = 0.0010824409546330571;
     const P: f32 = 722.8870849609375;
     const Z: f32 = 104.0914306640625;
-    const A: f32 = -0.5649464726448059;
-    const B: f32 = 0.8251276016235352;
+    let (a, b) = (map_cos, map_sin);
     let mut out = [(0.0f32, 0.0f32); 8];
     for (i, &(x, z)) in POS_XZ.iter().enumerate() {
         // Values below are exact f32, so promoting to f64 models the x87
         // extended intermediates; each cast is one C `float` assignment.
         let v10 = (((x as f64) + P as f64) * C as f64) as f32;
         let v11 = (C as f64 * ((z as f64) + Z as f64)) as f32;
-        let v9 = ((v10 as f64) * A as f64 - (v11 as f64) * B as f64) as f32;
-        let v6 = (A as f64 * (v11 as f64) + B as f64 * (v10 as f64)) as f32;
+        let v9 = ((v10 as f64) * a as f64 - (v11 as f64) * b as f64) as f32;
+        let v6 = (a as f64 * (v11 as f64) + b as f64 * (v10 as f64)) as f32;
         // dword_7C4CF4=0 -> v8=1; index0 layout constants for all markers.
         let cx = (193.5f64 * v9 as f64 + 198.0f64) as f32;
         let cy = (301.5f64 - 193.5f64 * v6 as f64) as f32;
@@ -180,8 +212,19 @@ fn sub_4dba60_centers() -> [(f32, f32); 8] {
 /// those to `sub_4DBB70`.  The journal1455/pairfinal W=3840 reproduces
 /// 60/84 exactly; the tick451 v4 oracle has 45/63, i.e. W=2880
 /// (45*640/10 = 63*640/14 = 2880 = 2160*4/3, the 4:3 HUD canvas width).
+#[cfg(test)]
 fn sub_4dbb70_markers(hud_canvas_width: f32) -> Vec<Vec<[u32; 8]>> {
-    let centers = sub_4dba60_centers();
+    sub_4dbb70_markers_rot(hud_canvas_width, MAP_HEADING_COS, MAP_HEADING_SIN)
+}
+
+/// Round669: slot217 markers with the minimap view rotation.  North-up
+/// modes pass (1, 0), which reproduces the run8 v4 marker centers exactly.
+fn sub_4dbb70_markers_rot(
+    hud_canvas_width: f32,
+    map_cos: f32,
+    map_sin: f32,
+) -> Vec<Vec<[u32; 8]>> {
+    let centers = sub_4dba60_centers_rot(map_cos, map_sin);
     let colors = [
         0xfff1_fbffu32,
         0xffee_fbff,
@@ -1312,6 +1355,7 @@ pub const HUD_CANVAS_HEIGHT: f32 = 2160.0;
 /// (`crates/nfs4-gfx/src/thrash.rs`).  With retail's `H/480` width that
 /// produced the 4.5px total grid / 2.25px half-width route seen in the
 /// journal.  The retail driver itself offsets by the full `width`.
+#[cfg(test)]
 pub const JOURNAL_MINIMAP_HALF_WIDTH: f32 = 2.25;
 
 /// Round 666: retail `_THRASH_drawlinemesh@12` line half-width (`vulkana`
@@ -1555,12 +1599,19 @@ const MAP_ROUTE_VROAD_XZ: [(u32, u32); 136] = [
     (0xc1d78c68, 0x41b17be0),
 ];
 
+#[cfg(test)]
 fn map_route_centers() -> [(f32, f32); 136] {
+    map_route_centers_rot(MAP_HEADING_COS, MAP_HEADING_SIN)
+}
+
+/// Round669: parameterised `sub_4DC260` + `sub_4DC790` route centrelines.
+/// The heading-up R505/journal1455 state uses the node-1065 cos/sin; the
+/// north-up minimap modes (1/3) skip the rotation, i.e. (1, 0).
+fn map_route_centers_rot(map_cos: f32, map_sin: f32) -> [(f32, f32); 136] {
     const C: f32 = 0.0010824409546330571;
     const P: f32 = 722.8870849609375;
     const Z: f32 = 104.0914306640625;
-    const A: f32 = -0.5649464726448059;
-    const B: f32 = 0.8251276016235352;
+    let (a, b) = (map_cos, map_sin);
     let mut out = [(0.0f32, 0.0f32); 136];
     for (i, &(xb, zb)) in MAP_ROUTE_VROAD_XZ.iter().enumerate() {
         let x = f32::from_bits(xb);
@@ -1569,8 +1620,8 @@ fn map_route_centers() -> [(f32, f32); 136] {
         let nx = ((x + P) * C) as f32;
         let nz = (C * (z + Z)) as f32;
         // sub_4DC790 rotates/scales with x87-extended intermediates, f32 assignments.
-        let v138 = (nx as f64 * A as f64 - nz as f64 * B as f64) as f32;
-        let v139 = (nz as f64 * A as f64 + nx as f64 * B as f64) as f32;
+        let v138 = (nx as f64 * a as f64 - nz as f64 * b as f64) as f32;
+        let v139 = (nz as f64 * a as f64 + nx as f64 * b as f64) as f32;
         out[i] = (
             (193.5f64 * v138 as f64 + 198.0f64) as f32,
             (301.5f64 - 193.5f64 * v139 as f64) as f32,
@@ -1584,12 +1635,25 @@ fn map_route_centers() -> [(f32, f32); 136] {
 /// 810D3C/D40 -> sub_4DC790 rotation/scale center -> ribbon half-width from
 /// `_THRASH_drawlinemesh@12` (vulkana `sub_10037FD0`: ±width about the
 /// centreline).  journal1455 used 2.25; the retail driver's width is H/480.
+#[cfg(test)]
 fn map_route_loop(row: usize, half_width: f32) -> Option<Vec<[u32; 8]>> {
+    map_route_loop_rot(row, half_width, MAP_HEADING_COS, MAP_HEADING_SIN)
+}
+
+/// Round669: route ribbon rows with the minimap view rotation.  North-up
+/// (1, 0) is the run8 tick451 v4 geometry (midpoints match all 136 segments
+/// to 2.3e-8 NDC, vs 0.25 for the heading-up R505 constants).
+fn map_route_loop_rot(
+    row: usize,
+    half_width: f32,
+    map_cos: f32,
+    map_sin: f32,
+) -> Option<Vec<[u32; 8]>> {
     let i = row.checked_sub(21)?;
     if i >= 136 {
         return None;
     }
-    let c = map_route_centers();
+    let c = map_route_centers_rot(map_cos, map_sin);
     let (c0, c1) = (c[i], c[(i + 1) % 136]);
     let (dx, dy) = (c1.0 - c0.0, c1.1 - c0.1);
     let len = (dx * dx + dy * dy).sqrt();
@@ -1607,18 +1671,27 @@ fn map_route_loop(row: usize, half_width: f32) -> Option<Vec<[u32; 8]>> {
 /// same center as route point0; rotate VRoad0.right with the same constants,
 /// extend +/-10 units along it, then draw the same ±half_width ribbon across
 /// that bar (journal1455: 2.25 half-width; retail driver: H/480 = 4.5).
+#[cfg(test)]
 fn map_route_finish_bar(row: usize, half_width: f32) -> Option<Vec<[u32; 8]>> {
+    map_route_finish_bar_rot(row, half_width, MAP_HEADING_COS, MAP_HEADING_SIN)
+}
+
+/// Round669: finish bar with the minimap view rotation.
+fn map_route_finish_bar_rot(
+    row: usize,
+    half_width: f32,
+    map_cos: f32,
+    map_sin: f32,
+) -> Option<Vec<[u32; 8]>> {
     if row != 157 {
         return None;
     }
-    const A: f32 = -0.5649464726448059;
-    const B: f32 = 0.8251276016235352;
-    let center = map_route_centers()[0];
+    let center = map_route_centers_rot(map_cos, map_sin)[0];
     let rx = -0.6015625f32;
     let rz = -0.78125f32;
     // sub_4DC790 x87-extended rotation of VRoad0.right(x,z).
-    let v104 = (rx as f64 * A as f64 - rz as f64 * B as f64) as f32;
-    let v80 = (rz as f64 * A as f64 + rx as f64 * B as f64) as f32;
+    let v104 = (rx as f64 * map_cos as f64 - rz as f64 * map_sin as f64) as f32;
+    let v80 = (rz as f64 * map_cos as f64 + rx as f64 * map_sin as f64) as f32;
     let plus = (center.0 + 10.0f32 * v104, center.1 - 10.0f32 * v80);
     let minus = (center.0 - 10.0f32 * v104, center.1 + 10.0f32 * v80);
     let (dx, dy) = (minus.0 - plus.0, minus.1 - plus.1);
@@ -1649,6 +1722,7 @@ fn indices(nv: usize) -> Vec<u32> {
 
 /// Main HUD snapshot row index -> generated draw.  Rows 169..173 are journal
 /// draws 7158..7162 (draw 6989 is row 0).
+#[cfg(test)]
 pub fn main_vertices(row: usize) -> Option<FormulaDraw> {
     main_vertices_with_hud_state(row, 3840.0, JOURNAL_MINIMAP_HALF_WIDTH)
 }
@@ -1670,11 +1744,35 @@ pub fn main_vertices_with_hud_width(row: usize, hud_canvas_width: f32) -> Option
 /// drawn highlight is 9px wide at 2160p.  With Widescreen off the driver
 /// returns 1.0.  Pass `JOURNAL_MINIMAP_HALF_WIDTH` for the journal1455
 /// snapshot (the old Rust driver's halved width).
+#[cfg(test)]
 pub fn main_vertices_with_hud_state(
     row: usize,
     hud_canvas_width: f32,
     minimap_half_width: f32,
 ) -> Option<FormulaDraw> {
+    main_vertices_with_hud_state_and_map(row, hud_canvas_width, minimap_half_width, false)
+}
+
+/// Round669: like `main_vertices_with_hud_state`, plus the retail minimap
+/// view mode's north-up flag (`sub_4CEE80(0)+0x4C` dword +19 via
+/// `sub_4DDF90`'s `a3`; see `minimap_north_up`).
+///
+/// `false` (mode 0/2, heading-up) keeps the R505/journal1455 geometry rotated
+/// by the node-1065 heading (`flt_81A574/570`).  `true` (mode 1/3, north-up)
+/// takes the binary's unrotated branch in `sub_4DBA60`/`sub_4DC790`, which is
+/// the run8 tick451 v4 geometry: route+finish midpoints, marker centers and
+/// the four marker quad corners match the run8 oracle to f32 rounding.
+pub fn main_vertices_with_hud_state_and_map(
+    row: usize,
+    hud_canvas_width: f32,
+    minimap_half_width: f32,
+    map_north_up: bool,
+) -> Option<FormulaDraw> {
+    let (map_cos, map_sin) = if map_north_up {
+        (MAP_NORTH_UP_COS, MAP_NORTH_UP_SIN)
+    } else {
+        (MAP_HEADING_COS, MAP_HEADING_SIN)
+    };
     let (vertices, nv) = match row {
         // sub_4D2960 panels: journal6989/7155/7166/7177.  Only 6989 is the
         // sub_4CFA30 rect6 path; 7155 is sub_4D4E80 slot10 idx1 and 7177 is
@@ -1685,12 +1783,14 @@ pub fn main_vertices_with_hud_state(
         ),
         // Map-route closed ribbon loop journal7010..7145 (136 segments), sub4DC260/sub4DC790.
         21..=156 => (
-            map_route_loop(row, minimap_half_width).expect("map route loop"),
+            map_route_loop_rot(row, minimap_half_width, map_cos, map_sin)
+                .expect("map route loop"),
             4,
         ),
         // Start/finish bar across VRoad0, journal7146.
         157 => (
-            map_route_finish_bar(row, minimap_half_width).expect("map finish bar"),
+            map_route_finish_bar_rot(row, minimap_half_width, map_cos, map_sin)
+                .expect("map finish bar"),
             4,
         ),
         // Green grid journal6992..7009: journal-affine geometry, builder unknown.
@@ -1753,7 +1853,7 @@ pub fn main_vertices_with_hud_state(
         }
         // sub_4DBB70 / sub_4DC790 slot217 markers, journal7147..7154.
         158..=165 => {
-            let markers = sub_4dbb70_markers(hud_canvas_width);
+            let markers = sub_4dbb70_markers_rot(hud_canvas_width, map_cos, map_sin);
             (markers[row - 158].clone(), 4)
         }
         169 => {
@@ -2714,6 +2814,69 @@ mod tests {
         for k in 0..4 {
             assert_eq!(old.vertices[k][2..], new.vertices[k][2..]);
         }
+    }
+
+    /// Round669: run8 tick451 minimap state is view mode 1 (small north-up,
+    /// HUD slot 0 `+0x4C` dword +19 = `sub_4DDF90`'s `a3`).  Modes 1/3 take
+    /// the unrotated branch of `sub_4DBA60`/`sub_4DC790`, so the route,
+    /// finish bar and the eight slot217 markers are the plain unrotated
+    /// formula.  Expected words are the run8 tick451 v4 oracle
+    /// (primary_seq3720_tick451.bin) draw477/draw478 rows, converted to the
+    /// formula's 3840x2160 design coordinates (`(ndc+1)*1920/1080`).
+    #[test]
+    fn run8_north_up_minimap_route_and_markers_match_v4_words() {
+        assert!(!minimap_north_up(0));
+        assert!(minimap_north_up(1));
+        assert!(!minimap_north_up(2));
+        assert!(minimap_north_up(3));
+
+        // draw477 first route segment (v4 108,109,110,113; the v4 buffer is
+        // the THRASH 6-vertex expansion [0,1,2,0,2,3] of the 4-vertex quad).
+        let r0 = main_vertices_with_hud_state_and_map(21, 2880.0, 4.5, true).unwrap();
+        assert_eq!(r0.vertices[0][0..2], [0x43ad4523, 0x438d74d7]);
+        assert_eq!(r0.vertices[1][0..2], [0x43b0600d, 0x438fc29f]);
+        assert_eq!(r0.vertices[2][0..2], [0x43b30e79, 0x438c2575]);
+        assert_eq!(r0.vertices[3][0..2], [0x43aff38f, 0x4389d7ad]);
+        // Last route segment (v4 918,919,920,923).
+        let rl = main_vertices_with_hud_state_and_map(156, 2880.0, 4.5, true).unwrap();
+        assert_eq!(rl.vertices[0][0..2], [0x43aa8042, 0x438b4cf9]);
+        assert_eq!(rl.vertices[1][0..2], [0x43ad3a6e, 0x438d6cb4]);
+        assert_eq!(rl.vertices[2][0..2], [0x43affe44, 0x4389dfd0]);
+        assert_eq!(rl.vertices[3][0..2], [0x43ad4418, 0x4387c015]);
+        // finish bar row 157 (v4 924,925,926,929).
+        let fb = main_vertices_with_hud_state_and_map(157, 2880.0, 4.5, true).unwrap();
+        assert_eq!(fb.vertices[0][0..2], [0x43ad62bb, 0x4390edac]);
+        assert_eq!(fb.vertices[1][0..2], [0x43b366bb, 0x43891dac]);
+        assert_eq!(fb.vertices[2][0..2], [0x43afd5f7, 0x43865ed8]);
+        assert_eq!(fb.vertices[3][0..2], [0x43a9d1f7, 0x438e2ed8]);
+        // draw478 row158 = racer_order[0] = racer1, W=2880 (45px square):
+        // 4-vertex formula is UL,UR,LR,LL = v4 [0,1,2,5].
+        let m0 = main_vertices_with_hud_state_and_map(158, 2880.0, 4.5, true).unwrap();
+        assert_eq!(m0.vertices[0][0..2], [0x439bd747, 0x43761e26]);
+        assert_eq!(m0.vertices[1][0..2], [0x43b25747, 0x43761e26]);
+        assert_eq!(m0.vertices[2][0..2], [0x43b25747, 0x43918f13]);
+        assert_eq!(m0.vertices[3][0..2], [0x439bd747, 0x43918f13]);
+        // row165 = racer0 (the 63px player marker), v4 [42,43,44,47].
+        let m7 = main_vertices_with_hud_state_and_map(165, 2880.0, 4.5, true).unwrap();
+        assert_eq!(m7.vertices[0][0..2], [0x43967c0a, 0x436a9450]);
+        assert_eq!(m7.vertices[1][0..2], [0x43b5fc0a, 0x436a9450]);
+        assert_eq!(m7.vertices[2][0..2], [0x43b5fc0a, 0x4394ca28]);
+        assert_eq!(m7.vertices[3][0..2], [0x43967c0a, 0x4394ca28]);
+
+        // Heading-up modes (0/2, `map_north_up=false`) keep the R505/journal
+        // snapshot words (journal1455 uses W=3840 and the node-1065 heading).
+        assert_eq!(
+            main_vertices_with_hud_state_and_map(21, 3840.0, 2.25, false)
+                .unwrap()
+                .vertices,
+            main_vertices(21).unwrap().vertices
+        );
+        assert_eq!(
+            main_vertices_with_hud_state_and_map(158, 3840.0, 2.25, false)
+                .unwrap()
+                .vertices,
+            main_vertices(158).unwrap().vertices
+        );
     }
 
     #[test]

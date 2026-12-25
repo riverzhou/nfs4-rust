@@ -14,7 +14,7 @@
 | **2 — 逐函数/逐算法对齐（dump 数值验证）** | **按当前账本口径通过（带 caveat）**（R679/680 closeout） | inventory 6369 = **verified 5618** + out_of_scope 751；partial / analysis_only / untouched 全 0；`decompiled_ok` 6369/6369；ledger 唯一 verified 名 = 5618 == inventory；“verified”只算有 dump 数值断言的行。 | [FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md)、[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)、[PHASE_GOALS.md](PHASE_GOALS.md)（阶段 2） |
 | **3 — 纯内存数据调试（横切约束）** | **审计通过（带 caveat）**（R680 audit closeout） | `check_alignment_policy.py` rc 0（5618 verified 行均有内存源 token + 数字、无图像指标 token）；R660–R679 共 108 commits 的 message 中 MAE/SSIM/PSNR/参考图/pixel/截图等命中 0。 | [PHASE_GOALS.md](PHASE_GOALS.md)（阶段 3 与硬规则） |
 | **4 — 发车倒计时场景 vs 内存 dump 同帧 Vulkan** | **字面 exit 通过（closeout，带 caveat）**；内部 strict gate **`ready=false`**（唯一 numeric pending：**P208 1 ULP**） | canonical default（R688 基线）：numeric+raw PASS **7/7**（7 条）、pending **[P208]**；run8：numeric **8/8**、raw PASS 7、raw pending **[P208]**（317/318）；6-tick 每 tick 6/6 numeric+raw PASS（6 条，pending [P207,P208]）；三配置均 `PARTIAL_NOT_READY`、`missing_in_scope_pipelines=[]`、`out_of_scope=[P551]`；oracle-derived state 清单为空。 | [STAGE4_CLOSEOUT.md](STAGE4_CLOSEOUT.md)、[STAGE4_FINAL.md](STAGE4_FINAL.md)、[STAGE4_STATUS.md](STAGE4_STATUS.md) |
-| **5 — 最最后核对参考图** | **final 报告完成（report-only）；参考图“最低通过”未达** | present (A) **0.247662117** / (B) **1.024205769**（report-only，非 PASS，不是参考图对照）；参考图 MAE **53.018380 / 40.629711 / 41.529386**（`s1_road` / `s2_tunnel` / `hud_start`）；20 项 memory-gated：PASS 4 / PARTIAL 8 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 2（PASS ≠ 参考观感通过）。 | [STAGE5_FINAL.md](STAGE5_FINAL.md) |
+| **5 — 最最后核对参考图** | **final 报告完成（report-only）；参考图“最低通过”未达** | present (A) **0.247662117**（R686）/ (B) **0.795548603**（R696 canonical overlay；PSNR 37.391125 dB、diff 9.764890 %；R686 v6d 1.024205769 为历史对照，[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)）（report-only，非 PASS，不是参考图对照）；参考图 MAE **53.018380 / 40.629711 / 41.529386**（`s1_road` / `s2_tunnel` / `hud_start`）；20 项 memory-gated：PASS 4 / PARTIAL 8 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 2（PASS ≠ 参考观感通过）。 | [STAGE5_FINAL.md](STAGE5_FINAL.md) |
 
 ## 2. 关键数字速查
 
@@ -38,8 +38,12 @@
   （非 state）；`hud_opponents.name` / `hud_map_mode` / `hud_best_lap_ticks` / cloud grid →
   R683 同 run tick451 memory-verified（per-run，不可跨 run 套用）；`rival_extra_parts` → R688
   `rival_extra_part_mask_from_state(depth, car_catalog_id)`（overlay/env 字段已删）。
-- **Stage 5**：present 与参考图数字为 R686（HEAD `1c0f613c`）最后一次重跑，仍是 report-only；
-  R688 未重跑。`s1_road` 重复 run 非逐像素确定：14 次 run = 7 个变体，
+- **Stage 5**：present (B) 基准为 R696 canonical overlay（HEAD `d734d7bf`）：RGB MAE
+  **0.795548603** / PSNR 37.391125 dB / diff 9.764890 %（HUD err share 22.32 %→0.0053 %；
+  [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)）；present (A) 与参考图数字仍为
+  R686（HEAD `1c0f613c`）最后一次重跑，均 report-only；R688 未重跑。剩余云带 31.58 % /
+  车区 9.50 % 未归因；present 不动 data gate（numeric+raw PASS 7、pending [P208]、ready=false）。
+  `s1_road` 重复 run 非逐像素确定：14 次 run = 7 个变体，
   MAE 范围 53.017319..53.034225，53.018380 是 canonical 第一次 run。
 
 ## 3. 未闭环清单 / 必须一起读的 caveat

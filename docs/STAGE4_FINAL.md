@@ -1,6 +1,6 @@
-# 阶段 4 最终汇总报告（Round 694 刷新 committed gate 工件；gate 数字同步到 Round 688；present (B) 同步到 Round 709）：v4 tick451 内存数值 gate + present
+# 阶段 4 最终汇总报告（Round 694 刷新 committed gate 工件；gate 数字同步到 Round 688；present (B) 同步到 Round 716（R713/R715））：v4 tick451 内存数值 gate + present
 
-日期：2026-12-25（Round 673 撰写；Round 674–679 文档审计更新；Round 686–694 同步）。基线：`9bac83ac`（Round 688 合并后；Round 689 文档同步）；Round 691 工件刷新 base `76bea1e4`（已历史）；Round 694 工件刷新 base `e8b3b166`（无 cargo、无重跑 gate）；Round 702/703 把 present (B) 基准更新到 R703（`d51a66e9`；R702 props 相位 `f8dd5a82`→`7c7521dd`，base `8ee34ebf`；R703 FLG 动画帧 `50013486`→`d51a66e9`，base `7c7521dd`；R704 文档同步只改文档、无 cargo；Round 705 文档同步把 present (B) 基准更新到 R704（`8c588004`；R704 UNORM 5/6-bit bit-replication fix `1a7ed03a`→`8c588004`，base `d51a66e9`；lead test fix `8c588004` 1 file +6/−1 test-only），只改文档、无 cargo）；Round 710 文档同步把 present (B) 基准更新到 R709（`72ea2cc3`；R706 `99c44949`、R707 `5123b90d`、R708 `cade9d11` gate-only、R709 `052876b4`），只改文档、无 cargo）。
+日期：2026-12-25（Round 673 撰写；Round 674–679 文档审计更新；Round 686–694 同步）。基线：`9bac83ac`（Round 688 合并后；Round 689 文档同步）；Round 691 工件刷新 base `76bea1e4`（已历史）；Round 694 工件刷新 base `e8b3b166`（无 cargo、无重跑 gate）；Round 702/703 把 present (B) 基准更新到 R703（`d51a66e9`；R702 props 相位 `f8dd5a82`→`7c7521dd`，base `8ee34ebf`；R703 FLG 动画帧 `50013486`→`d51a66e9`，base `7c7521dd`；R704 文档同步只改文档、无 cargo；Round 705 文档同步把 present (B) 基准更新到 R704（`8c588004`；R704 UNORM 5/6-bit bit-replication fix `1a7ed03a`→`8c588004`，base `d51a66e9`；lead test fix `8c588004` 1 file +6/−1 test-only），只改文档、无 cargo）；Round 710 文档同步把 present (B) 基准更新到 R709（`72ea2cc3`；R706 `99c44949`、R707 `5123b90d`、R708 `cade9d11` gate-only、R709 `052876b4`）；Round 716 文档同步把 present (B) 基准更新到 R713/R715（`5a9583ad`；R711 `9f19c12b`、R713 `3527404c`；R710/R712/R714/R715 无代码改动），只改文档、无 cargo）。
 初稿基于 `2bd16c1a`）。状态：**汇总报告（不是验收通过公告）；阶段 4 内部 gate 仍 `ready=false`（唯一 pending P208）；阶段 5 已执行（report-only，见 [STAGE5_FINAL.md](STAGE5_FINAL.md)，参考图观感未达门槛）。**
 
 相关文档：[STAGE4_STATUS.md](STAGE4_STATUS.md)、[Round 671 交接](HANDOFF_2026-12-21_ROUND671.md)、
@@ -24,6 +24,8 @@
 > **Round 694 gate 工件刷新（s4-gateart，base `e8b3b166`，无 cargo/无重跑）**：committed `docs/data/round678_canonical_gate_result.json` 已从 R691–R693 的 R689 verify gate（sha256 `5702abb2…`，72,617 B）换成 **Round 693 gatespec693 canonical default gate**（sha256 `0f745396…` = `build/recon/round693/s4_gatespec693_canon_gate.json`，75,594 B；LF blob `8d6db8dc…`）；trace = R692 canonical default trace `build/recon/round692/s4_gammadef692_canon_actual.bin`（sha256 `077a1dac…`，1,041,600 B）；env = `build/recon/round692/s4_gammadef692_canon_env.json`（sha256 `1f23df5e…`）。与旧 committed gate 的现有 numeric/boolean/status leaf 0 diff；差异仅 `/inputs/trace` + 36 个 per-process pipeline hash + 10 个 `spec_semantics` 文案 + 20 个新 `v4_specular*` leaf（10 个 `v4_specular_enabled_vertices=0`、10 个 `v4_specular_enable_metadata_aligned=true`）。结果不变：canonical default numeric+raw PASS 7、pending `[P208]`、raw pending `[]`、`ready=false`。manifest 刷新为 Round 694（含 overlay sha `da1d1b05…` / LF blob `3e02b530…`）。报告 `build/recon/round694/s4_gateartifact694_REPORT.md`。
 
 > **Round 691 gate 工件刷新（历史：Round 691–693；s4-gateart，base `76bea1e4`，无 cargo/无重跑）**：committed `docs/data/round678_canonical_gate_result.json` 从 R686 gate（sha256 `295e627d…`）换成 **R689 post-merge verify canonical default gate**（sha256 `5702abb2…` = `build/recon/round689/s4_gateverify689_canon_gate.json`，72,617 B；LF blob `4ea9be1b…`）；trace `build/recon/round689/s4_gateverify689_canon_actual.bin`（sha256 `6f52b650…`，1,041,600 B）；env `build/recon/round689/s4_gateverify689_canon_env.json`（sha256 `af5b026e…`）。与旧 committed gate 的差异仅 3 个 inputs 路径（`/inputs/trace`、`/inputs/v4_vb`、`/inputs/v4_meta`）+ 36 个 per-process pipeline hash，所有数字/状态字段 0 diff；与 R688 gate `b37ebb47…` 数字逐项相同（只差 `/inputs/trace` + 36 个 hash；R689 trace 与其 masked-equal 640/640 records）。结果不变：canonical default numeric+raw PASS 7、pending `[P208]`、raw pending `[]`、`ready=false`。manifest 刷新为 Round 691（含 overlay sha `da1d1b05…` / LF blob `3e02b530…`）。报告 `build/recon/round691/s4_gateartifact691_REPORT.md`。
+
+> **Round 716 文档同步（present (B) → R713/R715；base `5a9583ad`，只读复核 33/33，无 cargo）**：present 基准只改报告，不改 gate。**R713/R715 基准**：R710 排除 fragment/pipeline 候选（无 commit；45 px `.5` 边界 + 22 mirror UNKNOWN）；R711 `9f19c12b` mirror 快照改回全帧 viewport + journal 全局 px（删 `set_logical_rect`；oracle NDC 972/972 vs 局部 0/972）→ 21/22 fixed、owner 789 新 23 px，净 67→69，gate mirror 进 full-vp shader-NDC（P327 18,921→19,665、P448 60→84）；R712（无 commit）oracle DebugPixel；R713 `3527404c` `Push.one`（offset 84，运行时 1.0）+ 显式 fma 阻止 NVIDIA 重结合 TwoSum 的 `e`（v0 ndc_y `0xbf6ebd83`→`0xbf6ebd82`），`renderer.rs::draw_range` 写 `data[84..88]=1.0` → 非云 69→46、全帧 max 33→2 / >16 0；R714/R715（无 commit）46 px 归因。**R713/R715 base 4K**：RGB MAE **0.715538355195**（f64；报告 f32 0.715538382530）、PSNR 38.540245535 dB、diff 728,920 / 8.788098 %、max 30、total abs 17,804,884、全帧 >16 115,458 全在云带、>64 0；**非云 >16=0、非云 diff 9,836**（1→8,373、2→909、3→301、4→253，max 4）；cloud ablation 非云 **46**（1→45、2→1，max 2）、全帧 119,886、MAE 0.008025696501、max 2 / >16 0；HUD 框 0 diff。**gate 7/7 numeric+raw PASS 不变、pending [P208]、raw pending []、ready=false**。详见 [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)（Round 716）与 `build/recon/round716/s5_docs716_REPORT.md`。
 
 > **Round 710 文档同步（present (B) → R709；base `72ea2cc3`，只读复核 38/38，无 cargo）**：present 基准只改报告，不改 gate。**R706 `99c44949`**：composite discard / 预乘透视 UV / fog FMix / gl_Position.w=1 → same-run cloud 非云 2,676→760、base 12,466→10,550、base MAE 0.715688765→0.715576453、cloud MAE 0.008183192→0.008064156。**R707 `5123b90d`**：NDC TwoSum+FMA 补偿 + fog_density 精确 1/255 → 760→68（base 9,858、MAE 0.715550900）。**R708 `cade9d11`**（gate-only）：shader-semantics NDC 硬判据（旧公式反事实 27,104/29,178 FAIL；4K PNG 与 R707 逐字节相同）；68 px 归因 / 云带 3 px = MSAA 8× 采样 tie。**R709 `052876b4`**：rival-206 UV 链 x87 → f64 中间量 + slot11 阴影 strip UV 按反汇编重写 → P328 5,415/5,415、P447 1,536/1,536 uv_affine 0 ULP；非云 68→67、base 9,857；386 的 UV 已闭但 2 px 未消 UNKNOWN；tests `nfs4-engine --lib` 281 passed。**R709 base 4K**：RGB MAE **0.715550893776**（f64；报告 f32 0.715550899506）、PSNR 38.540099 dB、diff 728,972 / 8.788725 %、max 33（仅云带 3 px）、全帧 >16 115,461 全在云带、>64 0；**非云 >16=0、非云 diff 9,857**（1→8,394、2→909、3→301、4→253，max 4）；same-run cloud 非云 **67**（1→66、2→1）、全帧 119,938；HUD 框 0 diff。**gate 7/7 numeric+raw PASS 不变、pending [P208]、raw pending []、ready=false**。详见 [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)（Round 709）与 `build/recon/round710/s5_docs709_REPORT.md`。
 
@@ -533,7 +535,32 @@ tick451 的 draw list）：
 
 ## 5. 画面级 present（report-only，不是阶段 4 验收）
 
-> **Round 709 更新 —— R706–R709 修复后 present (B) 基准（report-only，不是 PASS）**：
+> **Round 716 更新 —— R710–R715 修复后 present (B) 基准（R713/R715；report-only，不是 PASS）**：
+> base `5a9583ad`（R711 `9f19c12b` mirror 全帧 viewport；R713 `3527404c` TwoSum one+fma；R710/R712/R714/R715
+> 无代码改动）。engine PNG `build/recon/round715/r715_final_base_4k.png`（sha256 `58c51182…`）vs retail
+> `same_run_4k.png`（sha256 `5a48141e…`）：RGB MAE **0.715538355195**（f64；报告 f32 **0.715538382530**）、PSNR
+> **38.540245535 dB**、max **30**（全帧 >16 **115,458** 全在云带）、diff **728,920 px / 8.788098 %**；RGBA MAE
+> 0.536653766、alpha-only diff 0；MSE 9.100302051；全图绝对误差和 17,804,884。band/HUD：
+> y240–480 **64.766 %**、y480–720 **35.105 %**（云带合计 99.871 %）、**y720–960 0.129 %**（mean **0.008286675**、
+> diff **9,814**、>16 0、>64 0、max 4）、**y960–1200 diff 3**（max 1）、y0–240 2、y1200–2160 7/1/6/3；
+> HUD 框 **0 diff**。**残余**：全帧 >16 **115,458 全在天空带**、>64 0；**非云 >16=0、>8=0、>4=0**；非云
+> diff **9,836**（1→8,373、2→909、3→301、4→253，max 4）；same-run cloud ablation **46**（1→45、2→1，max 2；
+> 全帧 119,886，MAE 0.008025696501，max 2 / >16 0）。**R714/R715 归因**：opaque 20 px 全贴 `k+0.5` 边界
+> （0.0010–0.0554/255）；5 px（3185,1166；3707,1415；1068,1858；1447,1907；2076,2001）resolve 后已是我们的
+> PNG、8/8 MSAA sample 已相等且是 8-bit，写回 = `round(floor(f·4096)·255/4096)` **60/60**（oracle 同规则；
+> shader nearest round 反证 46→1,060,778 px）；剩余 46 = outColor 1–5 ULP（fog/gamma/prepow 链）→ 下一步
+> shader 指令级对齐，**UNKNOWN / partial**。**R713 关键修复**：NVIDIA 把 `ndc_from_px` TwoSum 的 `e` 重结合
+> 成 0（v0 ndc_y `0xbf6ebd83` vs `0xbf6ebd82`）→ `Push.one`（**offset 84**，运行时 1.0）+ 显式 fma；
+> `renderer.rs` 的 `draw_range` 写 `data[84..88]=1.0`（结构仍 96 B）。**R711 关键修复**：mirror 用全帧
+> viewport + journal 全局 px（删 `set_logical_rect`；oracle NDC 972/972 vs 局部 0/972）。**gate 覆盖**：
+> mirror 顶点进 full-vp shader-NDC 判据（P327 19,665、P448 84）。**数据级 gate 不变**：R715 gate
+> `build/recon/round715/r715_final_gate.json` numeric+raw PASS **7/7**、pending **[P208]**、raw pending []、
+> ready=false / PARTIAL_NOT_READY；present 不参与 gate、无 MAE 门槛、未用 oracle 调参；未重跑 (A) 与参考图
+> （仍 R686 0.247662117 / 53.018380 / 40.629711 / 41.529386）。R713 只报 `cargo build -p nfs4` 通过；
+> R710–R715 未跑 workspace test，R716 未跑 cargo。完整记录：[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)
+> （Round 716）。
+
+> **Round 709 更新（历史对照）—— R706–R709 修复后 present (B) 基准（report-only，不是 PASS）**：
 > HEAD `72ea2cc3`（R706 `99c44949`：composite discard / 预乘透视 UV / fog FMix / gl_Position.w=1；
 > R707 `5123b90d`：NDC TwoSum+FMA + fog_density 精确 1/255；R708 `cade9d11`：gate-only shader-semantics
 > NDC 判据；R709 `052876b4`：rival-206 x87 UV 链 + 阴影 strip UV）。engine PNG

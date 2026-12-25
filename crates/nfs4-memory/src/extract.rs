@@ -143,6 +143,16 @@ fn decode_field(bytes: &[u8], offset: usize, ty: FieldType) -> Value {
             }
             json!(out)
         }
+        FieldType::F32x9 => {
+            let mut out = Vec::with_capacity(9);
+            for k in 0..9 {
+                let b: [u8; 4] = bytes[offset + 4 * k..offset + 4 * k + 4]
+                    .try_into()
+                    .unwrap();
+                out.push(f32::from_le_bytes(b));
+            }
+            json!(out)
+        }
         FieldType::U8x4 => {
             json!([
                 bytes[offset],

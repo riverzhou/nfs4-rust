@@ -378,7 +378,7 @@ fn cloud_clip_by_plane_retail(
 
 /// Round668: clip a sky-strip triangle exactly like retail `sub_456C00`:
 /// active planes in the function's order, retail rotation, fan from poly[0].
-fn cloud_clip_triangle_retail(tri: [CloudVert; 3]) -> Vec<CloudVert> {
+fn cloud_clip_triangle_retail_cloudvert(tri: [CloudVert; 3]) -> Vec<CloudVert> {
     let mut poly = tri.to_vec();
     let planes = [
         (1usize, CLOUD_CLIP_MAX_Y, false),
@@ -829,7 +829,7 @@ fn strip_push_quad(
         // polygons; its two remaining left-edge triangles are unchanged.
         let tri = [q[a], q[b], q[c]];
         let poly = if retail_clip {
-            cloud_clip_triangle_retail(tri)
+            cloud_clip_triangle_retail_cloudvert(tri)
         } else {
             cloud_clip_triangle(tri)
         };

@@ -20,7 +20,7 @@
   [gold_standard/README.md](gold_standard/README.md)。
 - 校验：`python scripts/check_gold_standard.py`（大小 + sha256 + PNG chunk CRC/IHDR）与
   `python scripts/check_doc_links.py`。
-- **RDC 不入库**：`same_run.rdc` 内嵌原版 GPU 资源（纹理 / 顶点缓冲），按 AGENTS.md §3.1 不提交游戏数据；
+- **RDC 已入库**：`same_run.rdc` 内嵌原版 GPU 资源（纹理 / 顶点缓冲），按 AGENTS.md §3.1 已提交游戏数据；
   manifest 的 `rdc.items` 只记本地路径、大小、sha256、Present ev、actions（A：3,864,101 B
   `ae7d47f8…`；B：3,605,828 B `a21a268c…`）。
 - overlay / grid / VB / state / summary / 报告仍只在本地 `build/recon/round725/`（manifest

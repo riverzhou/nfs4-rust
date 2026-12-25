@@ -66,7 +66,7 @@ nfs4-state-dump capture 451 --pid <PID> [--cdb <cdbX64.exe>]  # attach cdb，断
 ## 4. 标准目录 `gold_state/tickNNN/`
 
 14 JSON：`manifest/frame/camera/racers/cloud/hud/globals/weather/rng/view` + `geometry/{owncar,rivals,mirror}.json` + `textures/index.json`；
-贴图 `textures/*.fsh`（原版 FSH 0x7D ARGB8888，untracked，不进 git）。字段来源/置信度见 `STATE_FILESYSTEM.md`；schema `docs/schema/gold-state.schema.json`。
+贴图 `textures/*.fsh`（原版 FSH 0x7D ARGB8888，已入 git（用户授权全量入 git））。字段来源/置信度见 `STATE_FILESYSTEM.md`；schema `docs/schema/gold-state.schema.json`。
 
 ## 5. 检查/验证命令
 
@@ -81,7 +81,7 @@ cargo test -p nfs4-staterender -p nfs4-engine --lib
 ## 6. 不要踩的坑（AI 必读）
 
 1. **不要 pretty-print / 改 `gold_state` 的 JSON**（manifest 的 byte-size/sha 会失效）；`.gitattributes` `gold_state/** -text` 防 CRLF。要重新生成用 `nfs4-state-dump convert`。
-2. **`.fsh` / raw dump / RDC 不入 git**（游戏数据铁律）；git 里只有 JSON/PNG 金标准/schema/docs/工具。`/gold_state/` 在 .gitignore。
+2. **金标准数据已全量入 git（用户 2026-12-26 授权）**：`gold_state/` 全量（JSON+226 FSH，15 MB）、`build/recon/round725/` 全套（2 个 RDC、VB full、raw cdb dumps、overlay/grid/summary、4K PNG）、`docs/gold_standard/` 2 PNG + manifest 都已提交；/gold_state/ 已不在 .gitignore。
 3. **并行 `cargo build` 会覆盖 `target/debug/nfs4.exe`** → 验证时固定 engine binary 并记录 sha（`--nfs4-bin`）。
 4. `NFS4_R725_MIRROR_TICK=451|640` 是必需的（tool 从 state tick 自动派生）——手工跑 engine 时别忘。
 5. 不要用旧抓帧 oracle 当验收（旧数据作废，只作参考）。

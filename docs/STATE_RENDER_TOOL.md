@@ -194,7 +194,7 @@ cargo run -p nfs4-staterender -- --compare-only --out <engine.png> --tick 451
   `nfs4-engine` 的 R725 固定几何/贴图表（`retail_*_r725_data`），本工具不做任何图片
   调参，也不伪造数据。等下一阶段引擎长出自己的 `state_dir` 输入（直接读 geometry/
   textures）后，本工具只需把它接到同一个 `nfs4` 二进制/同一 CLI。
-- `gold_state/` 与 FSH 贴图是**生成树 / 游戏派生数据**，不入 git（见 `STATE_FILESYSTEM.md`）。
-  本工具不提交任何游戏数据；`build/recon/round732/` 下的 PNG/报告也只是本地证据。
+- `gold_state/` 与 FSH 贴图是**生成树 / 游戏派生数据**，已入 git（见 `STATE_FILESYSTEM.md`）。
+  本工具已提交任何游戏数据；`build/recon/round732/` 下的 PNG/报告也只是本地证据。
 - manifest 校验是严格的：R732 期间 root `gold_state` 有被 pretty-print 导致 size/sha
   与 manifest 不一致的情况，本工具会直接报错（这是预期的守门行为）。

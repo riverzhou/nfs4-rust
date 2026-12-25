@@ -792,6 +792,234 @@ fn strip_project(
     )
 }
 
+/// One projected lattice point of a retail sky strip row: `sub_4CA9F0`
+/// output (x/y/rhw) plus the `sub_4CE1A0` outcodes stored at vertex +20.
+#[derive(Clone, Copy)]
+struct StripPoint {
+    x: f32,
+    y: f32,
+    rhw: f32,
+    flag: u32,
+}
+
+fn strip_norm3(v: [f32; 3]) -> [f32; 3] {
+    // sub_547600/sub_547090: x87 53-bit precision (FPCW 0x027F) sum, sqrt,
+    // 1/sqrt and the three products, each stored as f32.
+    let l =
+        (v[0] as f64 * v[0] as f64 + v[1] as f64 * v[1] as f64 + v[2] as f64 * v[2] as f64).sqrt();
+    let inv = 1.0 / l;
+    [
+        (v[0] as f64 * inv) as f32,
+        (v[1] as f64 * inv) as f32,
+        (v[2] as f64 * inv) as f32,
+    ]
+}
+
+/// Faithful port of the retail strip-lattice builder `sub_4CA730` +
+/// `sub_4CB1B0` (+ `sub_4CA930`), with the projection of `sub_4CA9F0`.
+///
+/// Round670: the old `strip_project` reconstruction matched the journal at
+/// ~1e-6 px but missed every main-view sky vertex raw bit (rhw 6-15 ULP,
+/// x/y a few ULP, uv through clip).  The retail builder is an x87 pipeline:
+///   * `sub_4CA730` takes the horizontal forward vector (`a1[5..13]` camera
+///     basis, weighted by `[0,0,1]`, y zeroed), normalises it, computes the
+///     azimuth `atan2(fh.x, fh.z) * 0.159154958` (+0.5+0.22, fraction via
+///     `sub_4E99D0`), and the tangent step `cross(-fh, up-fh)` normalised and
+///     scaled by `1200*6.283180236816406*0.0625` (0x7C8518 * 0x5995A7 *
+///     0x5995AB).  Row 1 is at height `a2 - cam.y`, row 2 at `a2+a3-cam.y`.
+///   * `sub_4CB1B0` shifts both rows and the step endpoint by
+///     `8 * step` (0x5995BB) and then by `frac(phase*16 - trunc(phase*16))`
+///     (0x5995BF, `sub_546C28` frndint with the RC=truncate control word,
+///     0x546C2E..3B), then `sub_4CA930` extrapolates 17 points in steps of
+///     `p1-p0` (stored f32 step; each next point is a double add stored f32).
+///   * `sub_4CA9F0` does each 3-term dot in double (three f32 loads, no
+///     intermediate f32 store), then `v19 = f32(1/v15)`,
+///     `x = f32((focal*v19)*v13 + 1920)`, `y = f32(((flt_5B0954*v19)*v14) +
+///     1020)` where `flt_5B0954 = -focal` for the main view.
+///
+/// `a2`/`a3` are the caller arguments of `sub_4CB1B0`: upper `(0, 1300)`,
+/// lower `(-1200, 1200)`, panorama `(-80, 330)` (0x7C84AC+0x7C84BC and
+/// 0x7C84B8-0x7C84BC).  Returns `(row at a2, row at a2+a3)`, i.e. upper/lower
+/// `(bottom, top)`; 17 points each (vertices i=0..16 -> records i=0..15).
+fn strip_builder_rows(
+    cam: [f32; 3],
+    right: [f32; 3],
+    up: [f32; 3],
+    forward: [f32; 3],
+    focal: f32,
+    a2: f32,
+    a3: f32,
+) -> (([StripPoint; 18], [StripPoint; 18]), u32) {
+    // ---- sub_4CA730 -----------------------------------------------------
+    // a4 = normalise(forward.x, 0, forward.z)  (y is zeroed after the copy)
+    let fx = forward[0] as f64;
+    let fz = forward[2] as f64;
+    let len = (fx * fx + fz * fz).sqrt();
+    let inv = 1.0 / len;
+    let fh = [(fx * inv) as f32, 0.0f32, (fz * inv) as f32];
+    // *a5 = atan2(fh.x, fh.z) * 0.159154958 + 0.5 + 0.22 -> store f32;
+    // sub_4E99D0 maps it to its fractional part in [0,1).
+    let mut phase = ((fh[0] as f64).atan2(fh[2] as f64) * 0.159154958f64 + 0.5 + 0.22) as f32;
+    if phase >= 1.0 {
+        phase = (phase as f64 - (phase as f64).floor()) as f32;
+    } else if phase < 0.0 {
+        phase = (phase as f64 + (-(phase as f64)).ceil()) as f32;
+    }
+    // cross(-fh, up - fh), normalised -> tangent (f32 stores at every step)
+    let u = [0.0f32 - fh[0], 0.0f32, 0.0f32 - fh[2]];
+    let w = [0.0f32 - fh[0], 1.0f32 - fh[1], 0.0f32 - fh[2]];
+    let cr = [
+        (u[1] as f64 * w[2] as f64 - u[2] as f64 * w[1] as f64) as f32,
+        (u[2] as f64 * w[0] as f64 - u[0] as f64 * w[2] as f64) as f32,
+        (u[0] as f64 * w[1] as f64 - u[1] as f64 * w[0] as f64) as f32,
+    ];
+    let tangent = strip_norm3(cr);
+    // v27 = flt_7C8518 * flt_5995A7 * flt_5995AB (x87, f32 store)
+    let v27 = (1200.0f32 as f64 * 6.283180236816406f32 as f64 * 0.0625f32 as f64) as f32;
+    let mut base = [
+        (fh[0] as f64 * 1200.0f64) as f32,
+        (fh[1] as f64 * 1200.0f64) as f32,
+        (fh[2] as f64 * 1200.0f64) as f32,
+    ];
+    let mut top = [
+        (0.0f32 as f64 + base[0] as f64) as f32,
+        (a3 as f64 + base[1] as f64) as f32,
+        (0.0f32 as f64 + base[2] as f64) as f32,
+    ];
+    // a4[6..8] = a4[6..8] * v27 (f32 store), then += a4[0..2] (f32 store)
+    let step = [
+        (tangent[0] as f64 * v27 as f64) as f32,
+        (tangent[1] as f64 * v27 as f64) as f32,
+        (tangent[2] as f64 * v27 as f64) as f32,
+    ];
+    let mut base_step = [
+        (base[0] as f64 + step[0] as f64) as f32,
+        (base[1] as f64 + step[1] as f64) as f32,
+        (base[2] as f64 + step[2] as f64) as f32,
+    ];
+    // sub_4CB1B0: a2 -= ctx[3] (camera y) in x87, stored f32.
+    let a2_rel = (a2 as f64 - cam[1] as f64) as f32;
+    base[1] = (base[1] as f64 + a2_rel as f64) as f32;
+    top[1] = (top[1] as f64 + a2_rel as f64) as f32;
+    base_step[1] = (base_step[1] as f64 + a2_rel as f64) as f32;
+    // ---- sub_4CB1B0 -----------------------------------------------------
+    let v79 = [
+        (base_step[0] as f64 - base[0] as f64) as f32,
+        (base_step[1] as f64 - base[1] as f64) as f32,
+        (base_step[2] as f64 - base[2] as f64) as f32,
+    ];
+    let v80 = [
+        (v79[0] as f64 * 8.0f32 as f64) as f32,
+        (v79[1] as f64 * 8.0f32 as f64) as f32,
+        (v79[2] as f64 * 8.0f32 as f64) as f32,
+    ];
+    for k in 0..3 {
+        base[k] = (base[k] as f64 - v80[k] as f64) as f32;
+        top[k] = (top[k] as f64 - v80[k] as f64) as f32;
+        base_step[k] = (base_step[k] as f64 - v80[k] as f64) as f32;
+    }
+    // frac = phase*16 - trunc(phase*16)  (sub_546C28 truncates toward zero)
+    let xp = (phase as f64 * 16.0f32 as f64) as f32;
+    let r = xp.trunc();
+    let frac = (xp as f64 - r as f64) as f32;
+    let v80b = [
+        (v79[0] as f64 * frac as f64) as f32,
+        (v79[1] as f64 * frac as f64) as f32,
+        (v79[2] as f64 * frac as f64) as f32,
+    ];
+    for k in 0..3 {
+        base[k] = (base[k] as f64 - v80b[k] as f64) as f32;
+        top[k] = (top[k] as f64 - v80b[k] as f64) as f32;
+        base_step[k] = (base_step[k] as f64 - v80b[k] as f64) as f32;
+    }
+    let end = [
+        (top[0] as f64 + v79[0] as f64) as f32,
+        (top[1] as f64 + v79[1] as f64) as f32,
+        (top[2] as f64 + v79[2] as f64) as f32,
+    ];
+    // sub_4CA930: 17 points from p0 in f32 steps of (p1-p0).  We keep an
+    // 18th extrapolated point purely so the upper layer can keep its
+    // verified sheared record grouping (equivalent triangle multiset to the
+    // aligned retail record order; see upper_layer_draws).
+    fn extrapolate17(p0: [f32; 3], p1: [f32; 3]) -> [[f32; 3]; 18] {
+        let step = [
+            (p1[0] as f64 - p0[0] as f64) as f32,
+            (p1[1] as f64 - p0[1] as f64) as f32,
+            (p1[2] as f64 - p0[2] as f64) as f32,
+        ];
+        let mut pts = [[0.0f32; 3]; 18];
+        pts[0] = p0;
+        pts[1] = p1;
+        for i in 2..18 {
+            for k in 0..3 {
+                pts[i][k] = (pts[i - 1][k] as f64 + step[k] as f64) as f32;
+            }
+        }
+        pts
+    }
+    let row_a = extrapolate17(base, base_step);
+    let row_b = extrapolate17(top, end);
+    // ---- sub_4CA9F0 -----------------------------------------------------
+    let project = |d: [f32; 3]| -> StripPoint {
+        let v13 = (d[0] as f64 * right[0] as f64
+            + d[1] as f64 * right[1] as f64
+            + d[2] as f64 * right[2] as f64) as f32;
+        let v14 = (d[0] as f64 * up[0] as f64
+            + d[1] as f64 * up[1] as f64
+            + d[2] as f64 * up[2] as f64) as f32;
+        let mut v15 = (d[0] as f64 * forward[0] as f64
+            + d[1] as f64 * forward[1] as f64
+            + d[2] as f64 * forward[2] as f64) as f32;
+        if (v15 as f64).abs() == 0.0 {
+            v15 = 0.000015259022f32;
+        }
+        let v19 = (1.0f64 / v15 as f64) as f32;
+        let x = ((focal as f64 * v19 as f64) * v13 as f64 + CLOUD_CX_4K as f64) as f32;
+        let y = ((-(focal as f64) * v19 as f64) * v14 as f64 + CLOUD_CY_4K as f64) as f32;
+        let mut flag = 0u32;
+        if v19 < 0.0 || v19 >= 1.0 {
+            flag |= 16;
+        }
+        if x < CLOUD_CLIP_MIN_X {
+            flag |= 1;
+        } else if x > CLOUD_CLIP_MAX_X {
+            flag |= 2;
+        }
+        if y < CLOUD_CLIP_MIN_Y {
+            flag |= 8;
+        } else if y > CLOUD_CLIP_MAX_Y {
+            flag |= 4;
+        }
+        StripPoint {
+            x,
+            y,
+            rhw: v19,
+            flag,
+        }
+    };
+    // 4CB3E0's v24 = (int)(phase*16) (sub_546C28 truncates toward zero);
+    // v26 = (i + v24) mod 16 selects the band's palette pair.
+    let band = (xp.trunc() as i64).rem_euclid(16) as u32;
+    (
+        (
+            std::array::from_fn(|i| project(row_a[i])),
+            std::array::from_fn(|i| project(row_b[i])),
+        ),
+        band,
+    )
+}
+
+fn strip_point_to_cloud(p: StripPoint, color: u32, u: f32, v: f32) -> CloudVert {
+    CloudVert {
+        x: p.x,
+        y: p.y,
+        rhw: p.rhw,
+        u,
+        v,
+        color: cloud_color_parts(color),
+    }
+}
+
 fn strip_push_quad(
     q: [CloudVert; 4],
     flags: [u32; 4],
@@ -867,15 +1095,19 @@ pub fn upper_layer_draws(
 ) -> Vec<(Vec<Rvx>, Vec<u32>)> {
     let mut out = Vec::new();
     let p0 = sky_palette_colour(0);
+    // Round670: retail `sub_4CB3E0` -> `sub_4CB1B0(0, 1300)` -> two 17-point
+    // rows (out1 bottom y=0, out2 top y=1300) projected by `sub_4CA9F0`.
+    // Record i = [out1[i], out2[i], out2[i+1], out1[i+1]] (Round426), which is
+    // the engine's q order [top(i+1), top(i+2), bottom(i+1), bottom(i)].
+    let ((bottom, top), band) =
+        strip_builder_rows(cam, right, up, forward, focal, 0.0, SKY_UPPER_TOP_Y);
     for i in 0..16usize {
-        let v = (i + 5) % 16;
-        let x0 = SKY_STRIP_X0 + i as f32 * SKY_STRIP_W;
-        let x1 = x0 + SKY_STRIP_W;
-        let x2 = x1 + SKY_STRIP_W;
-        let lats = [x1, x2, x1, x0];
-        let ys = [SKY_UPPER_TOP_Y, SKY_UPPER_TOP_Y, 0.0, 0.0];
-        let colors = [p0, p0, sky_palette_colour(2 + v), sky_palette_colour(1 + v)];
-        let uvs = [(1.0, 1.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0)];
+        let v = (i as u32 + band) as usize % 16;
+        let colors = [sky_palette_colour(1 + v), p0, p0, sky_palette_colour(2 + v)];
+        // record UV seeds (Round426): bottom_i (0,0), top_i (1,0),
+        // top(i+1) (1,1), bottom(i+1) (0,1).
+        let uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
+        let pts = [bottom[i], top[i], top[i + 1], bottom[i + 1]];
         let mut q = [CloudVert {
             x: 0.0,
             y: 0.0,
@@ -886,13 +1118,10 @@ pub fn upper_layer_draws(
         }; 4];
         let mut flags = [0u32; 4];
         for k in 0..4 {
-            let (vtx, f) = strip_project(
-                lats[k], ys[k], colors[k], uvs[k].0, uvs[k].1, cam, right, up, forward, focal,
-            );
-            q[k] = vtx;
-            flags[k] = f;
+            q[k] = strip_point_to_cloud(pts[k], colors[k], uvs[k].0, uvs[k].1);
+            flags[k] = pts[k].flag;
         }
-        strip_push_quad(q, flags, true, true, scale, &mut out);
+        strip_push_quad(q, flags, false, true, scale, &mut out);
     }
     out
 }
@@ -910,11 +1139,20 @@ pub fn lower_layer_draws(
     let mut out = Vec::new();
     let colour = 0xFF66_7573;
     let uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
+    // Round670: retail `sub_4CB610` -> `sub_4CB1B0(-1200, 1200)` -> out1
+    // bottom y=-1200, out2 top y=0.  Record i = [out2[i], out2[i+1],
+    // out1[i+1], out1[i]] = [top(i), top(i+1), bottom(i+1), bottom(i)].
+    let ((bottom, top), _band) = strip_builder_rows(
+        cam,
+        right,
+        up,
+        forward,
+        focal,
+        SKY_LOWER_BOTTOM_Y,
+        -SKY_LOWER_BOTTOM_Y,
+    );
     for i in 0..16usize {
-        let x0 = SKY_STRIP_X0 + i as f32 * SKY_STRIP_W;
-        let x1 = x0 + SKY_STRIP_W;
-        let lats = [x0, x1, x1, x0];
-        let ys = [0.0, 0.0, SKY_LOWER_BOTTOM_Y, SKY_LOWER_BOTTOM_Y];
+        let pts = [top[i], top[i + 1], bottom[i + 1], bottom[i]];
         let mut q = [CloudVert {
             x: 0.0,
             y: 0.0,
@@ -925,11 +1163,8 @@ pub fn lower_layer_draws(
         }; 4];
         let mut flags = [0u32; 4];
         for k in 0..4 {
-            let (vtx, f) = strip_project(
-                lats[k], ys[k], colour, uvs[k].0, uvs[k].1, cam, right, up, forward, focal,
-            );
-            q[k] = vtx;
-            flags[k] = f;
+            q[k] = strip_point_to_cloud(pts[k], colour, uvs[k].0, uvs[k].1);
+            flags[k] = pts[k].flag;
         }
         strip_push_quad(q, flags, false, true, scale, &mut out);
     }
@@ -1429,6 +1664,35 @@ mod tests {
                 uv[k].y
             );
         }
+    }
+
+    /// Round670: the retail strip builder (`sub_4CA730` + `sub_4CB1B0` +
+    /// `sub_4CA930` + `sub_4CA9F0`) reproduces the tick451 (R505) unclipped
+    /// lattice bits exactly.  Values are the v4 draw1 (upper) / draw3 (lower)
+    /// bottom-row lattice points; the old `strip_project` model was 6-15 ULP
+    /// low on rhw for every main-view vertex.
+    ///
+    ///   upper bottom[5] = 4K px (137.44159, 846.62073), rhw bits 0x3a5c05d0
+    ///   upper top[5]    = 4K px (-147.10217, -997.01471), rhw bits 0x3a7f24fa
+    ///   band (v24)      = trunc(phase*16) = 1  -> record i uses palette i+1/i+2
+    #[test]
+    fn strip_builder_lattice_matches_tick451_raw_bits() {
+        let ((bottom, top), band) = strip_builder_rows(
+            CLOUD_CAM,
+            CLOUD_RIGHT,
+            CLOUD_UP,
+            CLOUD_FORWARD,
+            CLOUD_FOCAL_4K,
+            0.0,
+            SKY_UPPER_TOP_Y,
+        );
+        assert_eq!(band, 1);
+        assert_eq!(bottom[5].x.to_bits(), 0x4309_710c);
+        assert_eq!(bottom[5].y.to_bits(), 0x4453_a7ba);
+        assert_eq!(bottom[5].rhw.to_bits(), 0x3a5c_05d0);
+        assert_eq!(top[5].x.to_bits(), 0xc313_1a28);
+        assert_eq!(top[5].y.to_bits(), 0xc479_40f1);
+        assert_eq!(top[5].rhw.to_bits(), 0x3a7f_24fa);
     }
 
     #[test]

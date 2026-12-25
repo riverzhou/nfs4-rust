@@ -218,27 +218,105 @@ pub const RIVAL_MEASURED_MODELS: [([f32; 3], [[f32; 3]; 3]); RIVAL_COUNT] = [
     ),
 ];
 
-/// Round 321 numeric part rule (journal/FCE).  All rivals draw high-LOD
-/// body+wheels `:H*` and mirrors `:OLM/:ORM`; the extra interior/detail parts
-/// are not a single near/far flag but form a distance-tiered set.  The exact
-/// per-rival membership below comes from journal triangle counts (base + extra
-/// == journal): Ace 590, Bogey 477, Scream 535, Bully 520, Gotcha 598,
-/// Sleepy 433, Wild 1 362.  Tier thresholds are bounded by these distances
-/// (Ace 14.6, Bogey 27.5, Scream 41.7, Bully 55.3, Gotcha 69.2, Sleepy 83.0,
-/// Wild 1 96.8 m): :OC enters for the nearest five, :OH/:OD for the nearest
-/// two, :ODL for Ace only.  Using the concrete per-rival sets avoids the old
-/// `<75 m => OC+OH+OD+ODL` rule which overdrew 266 triangles (Scream/Bully/Gotcha +65/+99/+88, Bogey +14)
-/// while still reproducing the journal counts 5/7 exactly
-/// (Bogey 475 vs 477, Ace 589 vs 590 boundary ambiguity).
-pub const RIVAL_EXTRA_PARTS: [&[&str]; RIVAL_COUNT] = [
-    &[":OC", ":OH", ":OD", ":ODL", ":OLB"], // 209 Ace (FF50, nearest)
-    &[":OC", ":OH", ":OD"],                 // 210 Bogey (FM50)
-    &[":OC"],                               // 211 Scream (LDIA)
-    &[":OC"],                               // 212 Bully (P911)
-    &[":OC"],                               // 213 Gotcha (BMW5)
-    &[],                                    // 214 Sleepy (LDIA)
-    &[],                                    // 215 Wild 1 (FM50)
-];
+/// Round 688: the optional `sub_50DD60` (v63=0) parts the state predicate can
+/// select.  The rival mesh is built once with all of them present; each vertex
+/// carries its optional-part bit (`rival_part_bit`) and the draw filters by
+/// `rival_extra_part_mask_from_state(depth, car_catalog_id)`.  Round321/687:
+/// the old per-slot `RIVAL_EXTRA_PARTS` table was a journal-count projection of
+/// this same predicate; it is no longer a state source.
+pub const RIVAL_OPTIONAL_PARTS: [&str; 5] = [":OC", ":OH", ":OD", ":ODL", ":OND"];
+
+/// Per-vertex optional-part tag bits.  Bit 0 (`0`) means always drawn:
+/// `:HB`, the six `:H*` wheels, and the two mirrors `:OLM/:ORM`.
+pub const RIVAL_PART_OC: u8 = 1 << 0;
+pub const RIVAL_PART_OH: u8 = 1 << 1;
+pub const RIVAL_PART_OD: u8 = 1 << 2;
+pub const RIVAL_PART_ODL: u8 = 1 << 3;
+pub const RIVAL_PART_OND: u8 = 1 << 4;
+
+/// Depth thresholds of `sub_50DD60` (v63=0): `flt_5BECCC = 80.0` and
+/// `flt_5BECD0 = 30.0`, multiplied by `sub_43C150(view)` which is 1.0 in every
+/// captured state (camera+0x54 lens == 0 in R505, run8, round683; pairfinal
+/// `dword_7C3D2C=0`).  The depth itself is `racer+0x908` =
+/// `view_forward · (racer+0x08 − camera+0x14)` (round687 §3, pairfinal 7/7
+/// exact to <1e-3).
+pub const RIVAL_PART_NEAR_DEPTH: f32 = 80.0;
+pub const RIVAL_PART_CLOSE_DEPTH: f32 = 30.0;
+
+/// `car_catalog_id` (`RacerInfo+0x10`) of the five rival FCE models.  Read from
+/// the pairfinal full dump (`[16,1,31,16,14,6,16,31]`) and the round683
+/// `RacerInfo` table (`[16,1,6,31,14,16,31,16]`): FF50=1, BMW5=6, P911=14,
+/// LDIA=16, FM50=31.  Only `== 1` is compared by the `:ODL` predicate.
+pub fn rival_car_catalog_id(model: &str) -> u32 {
+    match model {
+        "FF50" => 1,
+        "BMW5" => 6,
+        "P911" => 14,
+        "LDIA" => 16,
+        "FM50" => 31,
+        _ => 0,
+    }
+}
+
+/// Optional-part bit of a part name; 0 for always-drawn parts and for every
+/// part the predicate never selects (`:T*`, `:OL`, `:OS`, `:OT`, `:ORB`,
+/// `:OLB`).
+pub fn rival_part_bit(name: &str) -> u8 {
+    match name {
+        ":OC" => RIVAL_PART_OC,
+        ":OH" => RIVAL_PART_OH,
+        ":OD" => RIVAL_PART_OD,
+        ":ODL" => RIVAL_PART_ODL,
+        ":OND" => RIVAL_PART_OND,
+        _ => 0,
+    }
+}
+
+/// Round 687/688 state predicate of `sub_50DD60` v63=0:
+///   depth <= 80 → :OC
+///   depth <= 30 → additionally :OH + :OD
+///   car_catalog_id == 1 (FF50) → additionally :ODL (inside the <=80 block)
+/// The other v63=0 branches (`0x5F4`/`0x6EC`, `0xA14`, `0xA0C`, `0xAD0`,
+/// `0x8287C8`) are zero in all three tick451 captures, so they are not modelled
+/// here; `:ORB`/`:OLB` are intentionally left out (round687 §5 caveat).
+pub fn rival_extra_part_mask_from_state(depth: f32, car_catalog_id: u32) -> u8 {
+    // NaN selects nothing, matching the decompiled `80.0 >= depth` test.
+    if depth.is_nan() || depth > RIVAL_PART_NEAR_DEPTH {
+        return 0;
+    }
+    let mut mask = RIVAL_PART_OC;
+    if depth <= RIVAL_PART_CLOSE_DEPTH {
+        mask |= RIVAL_PART_OH | RIVAL_PART_OD;
+    }
+    if car_catalog_id == 1 {
+        mask |= RIVAL_PART_ODL;
+    }
+    mask
+}
+
+/// Part-name projection of the same predicate (tests/report helper; the
+/// renderer filters by the mask directly).  The order matches the journal
+/// overlay strings (`:OC,:OH,:OD,:ODL`).
+pub fn rival_extra_parts_from_state(depth: f32, car_catalog_id: u32) -> Vec<&'static str> {
+    let mask = rival_extra_part_mask_from_state(depth, car_catalog_id);
+    let mut out = Vec::new();
+    if mask & RIVAL_PART_OC != 0 {
+        out.push(":OC");
+    }
+    if mask & RIVAL_PART_OH != 0 {
+        out.push(":OH");
+    }
+    if mask & RIVAL_PART_OD != 0 {
+        out.push(":OD");
+    }
+    if mask & RIVAL_PART_ODL != 0 {
+        out.push(":ODL");
+    }
+    if mask & RIVAL_PART_OND != 0 {
+        out.push(":OND");
+    }
+    out
+}
 
 pub fn rival_part_drawn(name: &str, extra_parts: &[&str]) -> bool {
     name.starts_with(":H") || name == ":OLM" || name == ":ORM" || extra_parts.contains(&name)
@@ -269,13 +347,21 @@ pub fn rival_triangle_kept(screen_area: f32, two_sided: bool) -> bool {
 
 /// Apply the retail `sub_4F0A70`/`rival_triangle_kept` facing rule to an
 /// indexed triangle list in the same batch/triangle order as `two_sided`.
+/// Round 688: also drop triangles whose optional part is not in
+/// `active_parts` (`part_bits` is per vertex; always-drawn parts have bit 0).
 pub fn rival_facing_indices(
     rvx: &[nfs4_gfx::thrash::Rvx],
     indices: &[u32],
     two_sided: &[bool],
+    part_bits: &[u8],
+    active_parts: u8,
 ) -> Vec<u32> {
     let mut out = Vec::with_capacity(indices.len());
     for (tri_idx, tri) in indices.chunks_exact(3).enumerate() {
+        let part_bit = part_bits.get(tri[0] as usize).copied().unwrap_or(0);
+        if part_bit & !active_parts != 0 {
+            continue;
+        }
         let (a, b, c) = (
             rvx[tri[0] as usize],
             rvx[tri[1] as usize],
@@ -828,7 +914,9 @@ pub fn rival_206_color_for(
 /// Round 332: journal geometry for the extra `:OH` part requires a rigid
 /// local rotation about Y (not in the FCE part translation table). Kabsch fit
 /// of all 32 OH journal triangles per nearest rival: residual max 2.6e-5
-/// (FF50) / 0.095 (FM50). Only rivals 0/1 draw :OH (RIVAL_EXTRA_PARTS).
+/// (FF50) / 0.095 (FM50).  Round 688: whether `:OH` is drawn is decided by the
+/// `sub_50DD60` depth predicate (depth <= 30); this table is indexed by grid
+/// slot as before.  (Round 321's per-slot `RIVAL_EXTRA_PARTS` is removed.)
 const RIVAL_OH_ROTATIONS: [[[f32; 3]; 3]; 2] = [
     [
         [0.929785, 0.0, -0.368103],
@@ -864,6 +952,7 @@ pub fn build_rival_mesh(
     Vec<bool>,
     Vec<u32>,
     Vec<bool>,
+    Vec<u8>,
 ) {
     let mut mesh = Mesh::default();
     // Round 658: per emitted main-mesh vertex, `sub_4F0E00`'s inputs:
@@ -877,6 +966,9 @@ pub fn build_rival_mesh(
     // :ODL unlit-white marker for the exact captured `sub_4F0860` shading.
     let mut shade_flags: Vec<u32> = Vec::new();
     let mut odl_flags: Vec<bool> = Vec::new();
+    // Round 688: optional-part bit per emitted main-mesh vertex, parallel to
+    // `mesh.vertices` (mesh206 is a filtered clone sharing the same buffer).
+    let mut part_bits: Vec<u8> = Vec::new();
     // Debug-only candidate: captured models reuse the old per-rival palette by model.
     let palette_index = if std::env::var("NFS4_CAPTURED_PALETTE_BY_MODEL").is_ok() {
         match rival_index { 0 => 3, 1 => 4, 2 => 2, 3 => 1, 4 => 0, 5 => 0, 6 => 4, _ => rival_index }
@@ -1014,6 +1106,7 @@ pub fn build_rival_mesh(
             oh_flags.push(part_name == ":OH");
             shade_flags.push(tri.flags);
             odl_flags.push(part_name == ":ODL");
+            part_bits.push(rival_part_bit(part_name));
         }
         // Facing cull rule (journal/FCE numeric): a triangle is kept when its
         // world normal faces away from the camera, or when FCE flags bit 2
@@ -1143,6 +1236,7 @@ pub fn build_rival_mesh(
         oh_flags,
         shade_flags,
         odl_flags,
+        part_bits,
     )
 }
 
@@ -1163,12 +1257,18 @@ pub fn append_clipped_rows(
     rvx: &[Rvx],
     batch: &Batch,
     two_sided: &[bool],
+    part_bits: &[u8],
+    active_parts: u8,
     lw: f32,
     lh: f32,
 ) {
     let name = format!("slot{slot}");
     let texture = format!("slot{slot}");
     for (tri_index, tri) in batch.indices.as_chunks::<3>().0.iter().enumerate() {
+        let part_bit = part_bits.get(tri[0] as usize).copied().unwrap_or(0);
+        if part_bit & !active_parts != 0 {
+            continue;
+        }
         let (a, b, c) = (
             rvx[tri[0] as usize],
             rvx[tri[1] as usize],
@@ -1243,7 +1343,18 @@ pub fn append_plate_rows(
         object_block_idx: None,
     };
     let two_sided = vec![true, true];
-    append_clipped_rows(file, batch_id, 216, &rvx, &batch, &two_sided, lw, lh);
+    append_clipped_rows(
+        file,
+        batch_id,
+        216,
+        &rvx,
+        &batch,
+        &two_sided,
+        &[],
+        0,
+        lw,
+        lh,
+    );
 }
 
 /// Plate quad corners in journal order (top-left, top-right, bottom-right,
@@ -1313,34 +1424,134 @@ mod tests {
 
     #[test]
     fn rival_part_selection_matches_journal_part_sets() {
-        let far: &[&str] = &[];
+        let all = RIVAL_OPTIONAL_PARTS;
+        let none: &[&str] = &[];
         for n in [":HB", ":HLRW", ":HRFW", ":HLFW", ":OLM", ":ORM"] {
-            assert!(rival_part_drawn(n, far), "{n} should be drawn");
+            assert!(rival_part_drawn(n, none), "{n} should be drawn");
+            assert_eq!(rival_part_bit(n), 0, "{n} is always drawn");
         }
-        // Round321: extras are per-rival distance tiers, not one near flag.
-        assert!(rival_part_drawn(":OC", RIVAL_EXTRA_PARTS[0]));
-        assert!(rival_part_drawn(":OH", RIVAL_EXTRA_PARTS[0]));
-        assert!(rival_part_drawn(":OD", RIVAL_EXTRA_PARTS[0]));
-        assert!(rival_part_drawn(":ODL", RIVAL_EXTRA_PARTS[0]));
-        assert!(rival_part_drawn(":OLB", RIVAL_EXTRA_PARTS[0]));
-        for n in [":OC", ":OH", ":OD"] {
-            assert!(rival_part_drawn(n, RIVAL_EXTRA_PARTS[1]));
+        // Round688: the mesh is built with every optional part the state
+        // predicate may select; each one has its own draw-time bit.
+        for n in RIVAL_OPTIONAL_PARTS {
+            assert!(rival_part_drawn(n, &all), "{n} must be in the superset mesh");
+            assert_ne!(rival_part_bit(n), 0, "{n} needs a predicate bit");
         }
-        assert!(!rival_part_drawn(":ODL", RIVAL_EXTRA_PARTS[1]));
-        for i in 2..=4 {
-            assert!(rival_part_drawn(":OC", RIVAL_EXTRA_PARTS[i]));
-            assert!(!rival_part_drawn(":OH", RIVAL_EXTRA_PARTS[i]));
-            assert!(!rival_part_drawn(":OD", RIVAL_EXTRA_PARTS[i]));
-        }
-        for i in 5..=6 {
-            assert!(!rival_part_drawn(":OC", RIVAL_EXTRA_PARTS[i]));
-        }
-        // Trim, medium/low body and LDIA's non-mirror :OL are not in the journal.
+        // Trim, medium/low body, LDIA's non-mirror :OL and the source-only
+        // :ORB/:OLB (round687 §5) are not selected by the v63=0 predicate.
         for n in [":TB", ":MB", ":LB", ":OL"] {
-            for ex in RIVAL_EXTRA_PARTS {
-                assert!(!rival_part_drawn(n, ex), "{n} should not be drawn");
-            }
+            assert!(!rival_part_drawn(n, &all), "{n} should not be drawn");
+            assert_eq!(rival_part_bit(n), 0);
         }
+        for n in [":ORB", ":OLB", ":OS", ":OT"] {
+            assert!(!rival_part_drawn(n, &all), "{n} is outside the state predicate");
+            assert_eq!(rival_part_bit(n), 0);
+        }
+    }
+
+    #[test]
+    fn rival_extra_parts_r505_depth_and_catalog() {
+        // round687 §3: R505 tick451 depths (forward·(racer.pos − camera.pos))
+        // and the v6d model order of R505's racers 1..7 → rivals i0..i6.
+        let models = ["BMW5", "FF50", "LDIA", "P911", "FM50", "P911", "LDIA"];
+        let depths = [
+            12.58778f32, 26.456874, 40.271935, 54.122957, 67.818429, 81.767995, 96.031443,
+        ];
+        let expected: [&[&str]; 7] = [
+            &[":OC", ":OH", ":OD"],
+            &[":OC", ":OH", ":OD", ":ODL"],
+            &[":OC"],
+            &[":OC"],
+            &[":OC"],
+            &[],
+            &[],
+        ];
+        for i in 0..7 {
+            let got = rival_extra_parts_from_state(depths[i], rival_car_catalog_id(models[i]));
+            assert_eq!(got, expected[i], "R505 rival i{i} ({} @ {})", models[i], depths[i]);
+        }
+    }
+
+    #[test]
+    fn rival_extra_parts_run8_depth_and_catalog() {
+        // round687 §3: run8 tick451 depths/models.  FF50 is racer4 → rival i3;
+        // it is the only rival whose catalog id (1) enables :ODL.
+        let models = ["FM50", "BMW5", "LDIA", "FF50", "P911", "P911", "FM50"];
+        let depths = [
+            12.596954f32, 26.436977, 40.271935, 54.135571, 67.816537, 81.767995, 96.030698,
+        ];
+        let expected: [&[&str]; 7] = [
+            &[":OC", ":OH", ":OD"],
+            &[":OC", ":OH", ":OD"],
+            &[":OC"],
+            &[":OC", ":ODL"],
+            &[":OC"],
+            &[],
+            &[],
+        ];
+        for i in 0..7 {
+            let got = rival_extra_parts_from_state(depths[i], rival_car_catalog_id(models[i]));
+            assert_eq!(got, expected[i], "run8 rival i{i} ({} @ {})", models[i], depths[i]);
+        }
+    }
+
+    #[test]
+    fn rival_extra_parts_thresholds_and_catalog_follow_sub_50dd60() {
+        // RacerInfo+0x10 car_catalog_id: pairfinal [16,1,31,16,14,6,16,31]
+        // and round683 [16,1,6,31,14,16,31,16] agree on the model mapping.
+        assert_eq!(rival_car_catalog_id("FF50"), 1);
+        assert_eq!(rival_car_catalog_id("BMW5"), 6);
+        assert_eq!(rival_car_catalog_id("P911"), 14);
+        assert_eq!(rival_car_catalog_id("LDIA"), 16);
+        assert_eq!(rival_car_catalog_id("FM50"), 31);
+        // `<=` at both thresholds, ODL only inside the <=80 block.
+        assert_eq!(rival_extra_parts_from_state(80.0, 0), vec![":OC"]);
+        assert_eq!(rival_extra_parts_from_state(80.0, 1), vec![":OC", ":ODL"]);
+        assert!(rival_extra_parts_from_state(80.00001, 1).is_empty());
+        assert_eq!(rival_extra_parts_from_state(30.0, 0), vec![":OC", ":OH", ":OD"]);
+        assert_eq!(
+            rival_extra_parts_from_state(30.0, 1),
+            vec![":OC", ":OH", ":OD", ":ODL"]
+        );
+        assert_eq!(rival_extra_parts_from_state(30.00001, 1), vec![":OC", ":ODL"]);
+        assert!(rival_extra_parts_from_state(f32::NAN, 1).is_empty());
+        // The predicate is a bit mask over the per-vertex part tags.
+        let near = rival_extra_part_mask_from_state(12.6, 1);
+        assert_eq!(
+            near,
+            RIVAL_PART_OC | RIVAL_PART_OH | RIVAL_PART_OD | RIVAL_PART_ODL
+        );
+        assert_eq!(rival_extra_part_mask_from_state(54.1, 0), RIVAL_PART_OC);
+        assert_eq!(rival_extra_part_mask_from_state(96.0, 1), 0);
+    }
+
+    #[test]
+    fn draw_filter_drops_unselected_optional_parts() {
+        // a=(0,0), b=(1,0), c=(0,-1) → area -1 (kept by the facing rule).
+        let tri = [
+            Rvx::new(0.0, 0.0, 0.5, 1.0, 0, 0.0, 0.0),
+            Rvx::new(1.0, 0.0, 0.5, 1.0, 0, 0.0, 0.0),
+            Rvx::new(0.0, -1.0, 0.5, 1.0, 0, 0.0, 0.0),
+        ];
+        let mut rvx = Vec::new();
+        rvx.extend_from_slice(&tri); // always-drawn part (bit 0)
+        rvx.extend_from_slice(&tri); // :OH
+        let indices = [0u32, 1, 2, 3, 4, 5];
+        let two_sided = [false, false];
+        let part_bits = [0u8, 0, 0, RIVAL_PART_OH, RIVAL_PART_OH, RIVAL_PART_OH];
+        let near = rival_extra_part_mask_from_state(12.6, 0);
+        assert_eq!(
+            rival_facing_indices(&rvx, &indices, &two_sided, &part_bits, RIVAL_PART_OC),
+            vec![0, 1, 2]
+        );
+        assert_eq!(
+            rival_facing_indices(&rvx, &indices, &two_sided, &part_bits, near),
+            vec![0, 1, 2, 3, 4, 5]
+        );
+        // Empty tag slice (traffic/fallback mesh) keeps everything, as before.
+        assert_eq!(
+            rival_facing_indices(&rvx, &indices, &two_sided, &[], 0),
+            vec![0, 1, 2, 3, 4, 5]
+        );
     }
 
     #[test]

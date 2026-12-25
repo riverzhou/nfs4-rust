@@ -527,7 +527,53 @@ tick451 的 draw list）：
 
 ## 5. 画面级 present（report-only，不是阶段 4 验收）
 
-> **Round 698 更新 —— s4 slot-216 plate-atlas roster fix 后 present (B) 基准（report-only，不是 PASS）**：
+> **Round 700 更新 —— s4 draw-order fix 后 present (B) 基准（report-only，不是 PASS）**：
+> R699 已把 R698 残余的 29 个 >16 全部归因 draw order（24 px 标线顺序 + 5 px 深度顺序；
+> `build/recon/round699/s4_residue699_REPORT.md`）。R700 从 oracle 539 条 draw 的逐三角形 block
+> 归属 + FRD `block[133].nbdData` 表读出 retail 逐 road-block 的 draw order：前段静态 block run =
+> `nbdData` 有效 entry 表顺序按 `view0_pass` 过滤 → **`0,1,2,3,4,5,6,133,134,135,7`**（不是升序），
+> 每 block 内 static 按 texture 升序，然后 chunk-6 标线每 VRoad 行 **centre(slot7)→edge(slot1)**。
+> fix：`crates/nfs4-assets/src/track.rs` 加 `TrackBatch.block: Option<u16>`、block.objects 独立
+> `obj_buckets`、merge key 每 `(block, texture)` 一个 batch（不再 250 m cell 合并）；
+> `crates/nfs4-engine/src/lib.rs` `build_frd_marking_rows`（chunk6 标线 per-row centre→edge）、
+> per-frame `scene_order` sector 规则（`sector_rule_neighbours[sector]` 表序 filter `view0_pass`）、
+> TRF2 depth-sort 修正（batch index vs position）；规则来自运行期 sector 表/FRD，没有 oracle
+> draw 号硬编码；commit `97c25601` → 合入 `7d89a802`（2 files +214/−25；base `a921664c`）；
+> `cargo test -p nfs4-engine --lib` **275 passed**；4K trace **883 draws / 10,050 tris**（base
+> 640 / 10,050；按 (state,flags,phase) 三角形总数与 base 逐项相同）。HEAD `7d89a802`。4K engine PNG
+> `build/recon/round700/draworder700_final_4k.png`（sha256 `73ea3416…`）对 tick451 retail
+> `same_run_4k.png`（sha256 `5a48141e…`）：RGB MAE **0.720658115**、PSNR **38.478524 dB**、
+> max **106**、diff **773,771 px / 9.328836 %**；RGBA MAE 0.540493586、alpha-only diff 0；MSE
+> 9.230558770576131；全图绝对误差和 17,932,280。band/HUD 复核（share 按 17,932,280 重算）：
+> y240–480 **64.308 %**、y480–720 **34.861 %**（云带，合计 99.169 %）、**y720–960 0.616 %**
+> （mean 0.039928、diff 17,706、>8 867、**>16 689**、**>64 97**、pixel-max 106；bbox
+> x1683..2254 y864..950 = 起步倒计时灯区域，**尚未归因 UNKNOWN**）、y960–1200 **0.112 %**
+> （mean 0.007236、diff 18,016、**>16 0**、>64 0、pixel-max 6）、其余各带合计 0.103 %；HUD 框
+> （y1680–2160 x0–480）MAE **0.001509** / share **0.0058 %**。修后 y960–1200 的 R698 29 个 >16
+> 全部清零（R698 0.008353 / 0.129 % / 18,154 / 29 / 0 / 58）；R698→R700 PNG 直接差分 477 px
+> （bbox x1686..2311 y865..1065，maxd 93；y720–960 337、y960–1200 140）。**残余/未闭环**：
+> **除云外非零：灯区 0.616 %**，y720–960 仍有 689 个 >16（R698 728；其中 97 个 >64），尚未归因
+> UNKNOWN；全帧 >16 = **116,149 = sky 115,460 + 灯区 689**，全帧 >64 = 97；y960–1200 仍有
+> 18,016 个 >0 的 1–6 级差；云带 y240–480 64.308 % / y480–720 34.861 % 未归因闭合；
+> **中段 props 相位（oracle od294..431，138 draws）未复现**；只测了 HILLS tick451 4K 与 canonical
+> default gate。R698 0.720844184 / 38.476477 dB / 773,983 px / 9.331392 %、R697 0.721166651 /
+> 38.472363 dB / 774,214 px / 9.334177 %、R696 0.723110653 / 38.411313 dB / 774,848 px /
+> 9.341821 % / max 119、修前 canonical 0.795548603 / 37.391125 dB / 809,939 px / 9.764890 % /
+> max 206 与 R686 v6d 1.024205769 保留为历史对照。工件：
+> `build/recon/round700/draworder700_final_result.json`（`f03f5cc4…`）、
+> `draworder700_final_gate.json`（`92f7c41e…`）、`draworder700_final_4k_trace.bin`（`696967cf…`）、
+> `draworder700_final_gate_trace.bin`（`d40e1b77…`）、`s5_docs700_stats.json`（`6f24d3ee…`，只读统计，
+> contract_checks 11/11）及 run log/state；R698 `s4_residue698_*`、R697 `s4_paletteidx697_*`、
+> R696 `s4_carresidue_*` 与修前 `canonB_*` 保留为历史。
+> **数据级 gate 不变**：同 HEAD `draworder700_final_gate.json` 仍 numeric+raw PASS **7/7**
+> （P207,P327,P328,P447,P448,P537,P538）、pending **[P208]**、raw pending `[]`、`ready=false` /
+> `PARTIAL_NOT_READY`；**canonical gate 7/7 unchanged**（top-level 与 R698 同；matched tris/verts/
+> color/raw exact 逐项相同；`engine_draws` P327 248→331、P447 3→163 来自每 block texture / per-row
+> 标线拆 batch；layer tiebreak changed pairs→0）。present 数字不参与 gate、**不设 MAE 门槛**、
+> 未用 oracle 调参；(A) 与参考图仍是 R686 数字（0.247662117 / 53.018380 / 40.629711 / 41.529386）。
+> 完整记录：[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)（Round 700）。
+
+> **Round 698 更新（历史）—— s4 slot-216 plate-atlas roster fix 后 present (B) 基准（report-only，不是 PASS）**：
 > P327 的 4 个后牌照 quad（draw 218/215/209/206，tex 281）采样 `runtime:216` 128×128 plate-name
 > atlas（2×4 cells，64×32）；内嵌 atlas 是 pairfinal journal GPU shadow，cell 按 pairfinal roster
 > `[River,Ace,Bogey,Scream,Bully,Gotcha,Sleepy,Wild 1]` 排列，而 R505 tick451 same-run roster 为

@@ -71,17 +71,34 @@ pub fn retail_rotation_z_inverse(turns: f32) -> [f32; 9] {
 /// destination aliasing via stack copies; taking inputs by value preserves
 /// that behavior. Operation order follows the decompiled expression
 /// `a[1]*b[3] + a[0]*b[0] + a[2]*b[6]`.
+///
+/// Round 709: the disassembly (0x54b9e0) accumulates all three products in
+/// x87 and stores f32 once per element (`fld/fmul/faddp/.../fstp`).  The old
+/// f32 Rust expression rounded after the second product and left a handful of
+/// slot-206 normal-matrix elements 1 ULP off (0–5 per rival on tick451),
+/// which moved the 206 UVs by 1–3 ULP.  x87 precision control is 53-bit
+/// (Round413/414), so accumulating in f64 rounds exactly like the original
+/// before the single f32 store.  With this multiply, the `sub_54BB10` normal
+/// dot and the `sub_4F09D0` parabola all using the x87 order, the 5415
+/// tick451 P328 oracle UVs match bit-for-bit (0 mismatches, was 321/834 on
+/// the owner-397 draw).
+#[inline]
+fn x87_dot3(a0: f32, b0: f32, a1: f32, b1: f32, a2: f32, b2: f32) -> f32 {
+    let lo = f64::from(a0) * f64::from(b0) + f64::from(a1) * f64::from(b1);
+    (lo + f64::from(a2) * f64::from(b2)) as f32
+}
+
 pub fn retail_mat3_mul(a: [f32; 9], b: [f32; 9]) -> [f32; 9] {
     [
-        a[1] * b[3] + a[0] * b[0] + a[2] * b[6],
-        a[1] * b[4] + a[0] * b[1] + a[2] * b[7],
-        a[1] * b[5] + a[0] * b[2] + a[2] * b[8],
-        a[4] * b[3] + a[3] * b[0] + a[5] * b[6],
-        a[3] * b[1] + a[4] * b[4] + a[5] * b[7],
-        a[3] * b[2] + a[4] * b[5] + a[5] * b[8],
-        a[7] * b[3] + a[6] * b[0] + a[8] * b[6],
-        a[6] * b[1] + a[7] * b[4] + a[8] * b[7],
-        a[6] * b[2] + a[7] * b[5] + a[8] * b[8],
+        x87_dot3(a[1], b[3], a[0], b[0], a[2], b[6]),
+        x87_dot3(a[1], b[4], a[0], b[1], a[2], b[7]),
+        x87_dot3(a[1], b[5], a[0], b[2], a[2], b[8]),
+        x87_dot3(a[4], b[3], a[3], b[0], a[5], b[6]),
+        x87_dot3(a[3], b[1], a[4], b[4], a[5], b[7]),
+        x87_dot3(a[3], b[2], a[4], b[5], a[5], b[8]),
+        x87_dot3(a[7], b[3], a[6], b[0], a[8], b[6]),
+        x87_dot3(a[6], b[1], a[7], b[4], a[8], b[7]),
+        x87_dot3(a[6], b[2], a[7], b[5], a[8], b[8]),
     ]
 }
 
@@ -290,6 +307,33 @@ mod tests {
         assert!((zx[0] - c).abs() < 1e-6);
         assert!((zx[1] + s * c).abs() < 1e-6);
         assert!((zx[2] - s * s).abs() < 1e-6);
+    }
+
+    /// Round 709: tick451 P911 (rival index 3) captured basis * G.  The
+    /// x87 accumulation gives element [4]=0x3f7cf4c5 ([8]=0xbe8fe96c etc.);
+    /// the old f32 expression rounded after two products and produced
+    /// 0x3f7cf4c6 / 0xbe8fe96b for those two elements, moving the slot-206
+    /// UVs by 1–3 ULP.  Bits below come from the oracle UV chain (x87 model).
+    #[test]
+    fn mat3_mul_uses_x87_accumulation_for_206_normal_matrix() {
+        let basis = [
+            -0.5971968770027161f32, -0.0004462823271751404, -0.8019706010818481,
+            0.0582275390625, 0.997283935546875, -0.043914794921875,
+            0.799896240234375, -0.07293701171875, -0.595611572265625,
+        ];
+        let g = [
+            -0.590039074420929f32, -0.09308695793151855, -0.8019904494285583,
+            0.0, 0.9933311939239502, -0.11529586464166641,
+            0.8073746562004089, -0.06802906841039658, -0.5861042141914368,
+        ];
+        let want = [
+            3197573666u32, 1038134565, 1064498182, 3180263861, 1065155253,
+            3188405345, 3212045847, 3185173465, 3197200813,
+        ];
+        let got = retail_mat3_mul(basis, g).map(f32::to_bits);
+        for i in 0..9 {
+            assert_eq!(got[i], want[i], "M[{i}]");
+        }
     }
 
     #[test]

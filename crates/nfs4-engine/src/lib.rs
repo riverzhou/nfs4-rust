@@ -13592,18 +13592,21 @@ impl Engine {
                 }
                 for (vi, v) in layer.vertices.iter_mut().enumerate() {
                     let k = if vi < 12 { 0 } else { 1 };
-                    let (origin, right, _, forward) = vehicle_frames[k];
-                    // Round 672: the round670 fitted tiles were per-model
-                    // values in R505's racer order (BMW5, FF50).  run8's
-                    // racers are FM50 then BMW5, so derive the tile from the
-                    // racer's FCE shadow box and basis norm instead.
+                    let (origin, right, up, forward) = vehicle_frames[k];
+                    // Round 709: use the retail slot-11 UV chain (sub_509BE0 ->
+                    // sub_509AB0 frame -> sub_5092F0 scaled-row dot -> (x+1)*0.5)
+                    // instead of Round672's algebraically-equivalent fitted
+                    // expression; its f32 rounding order matches the oracle
+                    // bit-for-bit (36/36 tick451 strip vertices).
                     let shadow_box = self.rivals[k].shadow_box;
-                    v.uv = retail_markings::shadow_strip_uv(
+                    v.uv = retail_markings::shadow_strip_uv_retail(
                         v.position,
                         origin,
                         right,
-                        retail_markings::shadow_strip_tile_u(shadow_box[0], right),
-                        retail_markings::shadow_strip_tile_v(shadow_box[2], forward),
+                        up,
+                        forward,
+                        shadow_box[0],
+                        shadow_box[2],
                     );
                 }
             }

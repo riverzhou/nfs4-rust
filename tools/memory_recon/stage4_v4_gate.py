@@ -78,6 +78,23 @@ def raw_all_exact(zeq, req, color_eq, uv_eq, spec_eq, spec_enabled):
     arena remnants); asserting equality there would compare undefined data."""
     return bool(zeq and req and color_eq and uv_eq and (spec_eq or not spec_enabled))
 
+def expand_specular_enable_vertices(meta, n_vertices):
+    """Round 693: expand draw-metadata fragment flag bit3 (0x8 = specular
+    enable, SELECT_SHADE_STATE=2) to one bool per vertex, in draw/vertex order.
+
+    Returns (bits, aligned).  Missing flags and metadata that does not account
+    for exactly n_vertices fail closed (bits all True) so an unknown enable
+    state keeps the specular field inside the raw-bit criterion instead of
+    silently ignoring it.
+    """
+    bits = []
+    for m in meta or ():
+        on = bool(int(m["flags"]) & 8) if "flags" in m else True
+        bits += [on] * int(m.get("vertexCount", 0))
+    if len(bits) != n_vertices:
+        return [True] * n_vertices, False
+    return bits, True
+
 def parse_actual_trace(path):
     """Return {pipeline_hash: [(vc, meta_dict, vertices[(ndc_x, ndc_y, z, rhw, color, spec, u, v)])]}."""
     b = Path(path).read_bytes(); o = 0; groups = collections.defaultdict(list)
@@ -335,6 +352,12 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
     espec_on = []
     for d in draws:
         espec_on += [bool(d.get("flags", 0) & 8)] * d["vc"]
+    # Round 693: the v4 oracle draw metadata carries the same fragment flag
+    # bit3.  The specular field may only be ignored when BOTH sides are clear:
+    # v4 bit3 set while the engine bit3 is clear means the oracle consumes the
+    # field, so a spec mismatch must not be hidden behind the engine-only
+    # ignore.  Unknown/misaligned v4 metadata fails closed (treated as enabled).
+    v4_espec_on, v4_espec_on_aligned = expand_specular_enable_vertices(vdraw_meta, len(vpts))
 
     def score_pairs(pairs):
         nv = col = spec = uvx = rhwx = zx = rawall = rawall_spec_forced = 0
@@ -353,7 +376,10 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
                 if not zeq: z_bad.append(dz)
                 if not req: rhw_bad.append(dr)
                 spec_eq = vv[5] == ee[5]
-                spec_on = espec_on[ei + (be + t) % 3] if ei + (be + t) % 3 < len(espec_on) else True
+                eng_spec_on = (espec_on[ei + (be + t) % 3]
+                               if ei + (be + t) % 3 < len(espec_on) else True)
+                v4_spec_on = v4_espec_on[vi + (bv + t) % 3]
+                spec_on = eng_spec_on or v4_spec_on
                 rawall += int(raw_all_exact(zeq, req, vv[4] == ee[4], du < 1e-6, spec_eq, spec_on))
                 rawall_spec_forced += int(zeq and req and vv[4] == ee[4] and spec_eq and du < 1e-6)
         return {"nv": nv, "color": col, "spec": spec, "uvx": uvx, "rhwx": rhwx, "zx": zx,
@@ -375,8 +401,10 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
              "uv_affine_abs_max": float(np.max(uvs)) if uvs else None,
              "spec_exact": spec, "spec_exact_rate": spec / nv if nv else 0.0,
              "spec_mismatches_ignored": nv - spec,
-             "spec_semantics": "Round 661: specular is compared in raw-all only when engine fragment flags bit3 (8) is set (SELECT_SHADE_STATE=2); when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
+             "spec_semantics": "Round 661: specular is compared in raw-all when fragment flags bit3 (8, SELECT_SHADE_STATE=2) is set; when clear the field is dead and retail never initialises its upper 24 bits for static track vertices (uninitialised bump-arena bytes). Round 693: a spec mismatch is ignored only when bit3 is clear on BOTH the engine trace draw and the v4 oracle draw metadata (v4_specular_enabled_vertices=0); a set bit on either side keeps spec in the raw-bit criterion. P327/P328 candidate flags=36 (bit3 clear). spec_exact is still reported field-by-field for reference.",
              "engine_specular_enabled_vertices": spec_on_vertices,
+             "v4_specular_enabled_vertices": sum(int(x) for x in v4_espec_on),
+             "v4_specular_enable_metadata_aligned": v4_espec_on_aligned,
              "raw_bit_all_exact_spec_forced_vertices": rawall_spec_forced,
              "rhw_exact": rhwx, "rhw_exact_rate": rhwx / nv if nv else 0.0,
              "rhw_abs_mean": float(np.mean(rs)) if rs else None, "rhw_abs_max": float(np.max(rs)) if rs else None,
@@ -1067,6 +1095,37 @@ def self_test():
     e,V,m=_cand(ecol=0xfffffffe); s=full_candidate_stats(7,e,V,m)
     assert s["numeric_gate_status"]=="PASS" and s["raw_bit_exact_status"]=="NOT_EXACT"
     assert s["color_exact"]==2  # numeric PASS is not a raw-bit claim
+    # Round 693 (s4-gatespec): raw-all's specular ignore requires fragment
+    # flag bit3 (8) clear on BOTH sides: engine trace draw AND v4 oracle
+    # draw metadata.  The old engine-only ignore would false-PASS the
+    # "engine clear, v4 set" case.
+    bits, aligned = expand_specular_enable_vertices(
+        [{"flags": 4, "vertexCount": 2}, {"flags": 12, "vertexCount": 1}], 3)
+    assert bits == [False, False, True] and aligned
+    assert expand_specular_enable_vertices(
+        [{"flags": 4, "vertexCount": 2}], 3)[1] is False
+    assert expand_specular_enable_vertices(
+        [{"vertexCount": 3}], 3)[0] == [True, True, True]  # missing flags: fail closed
+    def _spec_cand(engine_flags=4, v4_flags=4, e_spec=1, v_spec=0):
+        e, V, m = _cand()
+        e[0]["flags"] = engine_flags; m[0]["flags"] = v4_flags
+        e[0]["pts"] = [p[:5] + (e_spec,) + p[6:] for p in e[0]["pts"]]
+        V[0]["pts"] = [p[:5] + (v_spec,) + p[6:] for p in V[0]["pts"]]
+        return full_candidate_stats(7, e, V, m)
+    s = _spec_cand()  # both clear: dead specular mismatch is ignored (Round 661)
+    assert s["raw_bit_exact_status"] == "PASS" and s["spec_exact"] == 0
+    assert s["engine_specular_enabled_vertices"] == 0 and s["v4_specular_enabled_vertices"] == 0
+    s = _spec_cand(engine_flags=4, v4_flags=12)  # v4 set, engine clear: MUST NOT ignore
+    assert s["raw_bit_exact_status"] == "NOT_EXACT" and s["raw_bit_all_exact_matched_vertices"] == 0, s
+    assert s["engine_specular_enabled_vertices"] == 0 and s["v4_specular_enabled_vertices"] == 3
+    assert s["numeric_gate_status"] == "PASS"  # numeric gate does not include spec
+    s = _spec_cand(engine_flags=12, v4_flags=4)  # engine set, v4 clear: not ignored
+    assert s["raw_bit_exact_status"] == "NOT_EXACT"
+    assert s["engine_specular_enabled_vertices"] == 3 and s["v4_specular_enabled_vertices"] == 0
+    s = _spec_cand(engine_flags=12, v4_flags=12, e_spec=0, v_spec=0)  # both set, equal: PASS
+    assert s["raw_bit_exact_status"] == "PASS" and s["spec_exact"] == 3
+    s = _spec_cand(engine_flags=12, v4_flags=12)  # both set, mismatch: NOT_EXACT
+    assert s["raw_bit_exact_status"] == "NOT_EXACT" and s["spec_exact"] == 0
     # Round 663: the top-level verdict must be DERIVED from the pipeline fields.
     # A subset/untracked pipeline, a numeric-PASS-but-raw-bit-not-PASS pipeline,
     # a missing pipeline and a raw-bit-pass pipeline must all be reflected
@@ -1283,7 +1342,7 @@ def self_test():
     derive_pipeline_overview(rr)
     assert "P207" in rr["numeric_pass_pipelines"] and "P207" in rr["raw_bit_pending_pipelines"]
     assert "P207" not in rr["raw_bit_pass_pipelines"]
-    print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression + full-candidate numeric/raw-bit regression + S400 half-integer boundary regression + P207 composite_full scope regression)")
+    print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression + full-candidate numeric/raw-bit regression + both-sides specular-enable bit3 regression + S400 half-integer boundary regression + P207 composite_full scope regression)")
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round511/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()

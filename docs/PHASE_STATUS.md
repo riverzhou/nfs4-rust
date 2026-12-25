@@ -1,0 +1,93 @@
+# 五阶段总状态索引（Round 690，2026-12-25）
+
+> 基线：`3e1bbd7a`（worktree `build/tmp/wt_round690_status`，branch `round690-s5-status`）。
+> 本页只是五阶段的**单页索引/快照**，不替代各阶段主文档；细节、工件哈希与复现命令以主文档为准。
+>
+> **整体目标仍未宣告完成。** 阶段 1/2/3 的 exit 是带 caveat 的 closeout；阶段 4 的“字面 exit
+> 通过”不等于内部数值 gate `ready=true`；阶段 5 的 final 报告完成不等于参考图观感达到“最低通过”。
+
+## 1. 五阶段总表
+
+| 阶段 | 退出状态（R690 口径） | 关键结论 / 数字 | 主文档 |
+|---|---|---|---|
+| **1 — 内存 dump 彻底解析成 JSON + BIN** | **exit met**（R680 closeout） | layout **698 fields / 3508 B / 0 unknown / 0 gaps**；instance unknown 0、max gap 0；extract EXIT 0、manifest **269/269**。0 gaps 指账本闭合，不等于每个字段都是 verified（含 inferred / verified-absence）。 | [PHASE_GOALS.md](PHASE_GOALS.md)（阶段 1 与 R680 closeout）、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)、[STAGE4_STATUS.md](STAGE4_STATUS.md) §5 |
+| **2 — 逐函数/逐算法对齐（dump 数值验证）** | **按当前账本口径通过（带 caveat）**（R679/680 closeout） | inventory 6369 = **verified 5618** + out_of_scope 751；partial / analysis_only / untouched 全 0；`decompiled_ok` 6369/6369；ledger 唯一 verified 名 = 5618 == inventory；“verified”只算有 dump 数值断言的行。 | [FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md)、[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)、[PHASE_GOALS.md](PHASE_GOALS.md)（阶段 2） |
+| **3 — 纯内存数据调试（横切约束）** | **审计通过（带 caveat）**（R680 audit closeout） | `check_alignment_policy.py` rc 0（5618 verified 行均有内存源 token + 数字、无图像指标 token）；R660–R679 共 108 commits 的 message 中 MAE/SSIM/PSNR/参考图/pixel/截图等命中 0。 | [PHASE_GOALS.md](PHASE_GOALS.md)（阶段 3 与硬规则） |
+| **4 — 发车倒计时场景 vs 内存 dump 同帧 Vulkan** | **字面 exit 通过（closeout，带 caveat）**；内部 strict gate **`ready=false`**（唯一 numeric pending：**P208 1 ULP**） | canonical default（R688 基线）：numeric+raw PASS **7/7**（7 条）、pending **[P208]**；run8：numeric **8/8**、raw PASS 7、raw pending **[P208]**（317/318）；6-tick 每 tick 6/6 numeric+raw PASS（6 条，pending [P207,P208]）；三配置均 `PARTIAL_NOT_READY`、`missing_in_scope_pipelines=[]`、`out_of_scope=[P551]`；oracle-derived state 清单为空。 | [STAGE4_CLOSEOUT.md](STAGE4_CLOSEOUT.md)、[STAGE4_FINAL.md](STAGE4_FINAL.md)、[STAGE4_STATUS.md](STAGE4_STATUS.md) |
+| **5 — 最最后核对参考图** | **final 报告完成（report-only）；参考图“最低通过”未达** | present (A) **0.247662117** / (B) **1.024205769**（report-only，非 PASS，不是参考图对照）；参考图 MAE **53.018380 / 40.629711 / 41.529386**（`s1_road` / `s2_tunnel` / `hud_start`）；20 项 memory-gated：PASS 4 / PARTIAL 8 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 2（PASS ≠ 参考观感通过）。 | [STAGE5_FINAL.md](STAGE5_FINAL.md) |
+
+## 2. 关键数字速查
+
+- **Stage 1 layout**：698 / 3508 / 0 / 0；Racer 552 fields / 2772 B / 0 unknown / 0 gaps；
+  CameraPose 68/400/0/0、RacerInfo 25/112/0/0、AgentBlock 19/104/0/0、FogRegion 18/36/0/0、
+  VRoad 16/84/0/0。
+- **Stage 2 账本**：**5618 verified**（751 out_of_scope，合计 6369；partial / analysis_only /
+  untouched 0）。
+- **Stage 4 gate**：canonical default numeric+raw PASS **7/7**（P207,P327,P328,P447,P448,P537,P538），
+  pending **[P208]**；run8 numeric 8/8、pending []、raw PASS 7、raw pending **[P208]**（P208
+  numeric 106/106 tris、318/318 v，raw 317/318）。P207 composite **1008/1008**、raw **3024/3024**；
+  hud_main 868/868、sky 132/132、fade 8/8。三配置 `stage4_v4_gate PARTIAL_NOT_READY`、`ready=false`。
+  committed [round678_canonical_gate_result.json](data/round678_canonical_gate_result.json) 是 R686
+  工件（sha256 `295e627d…`），R688 重跑数字不变、工件在 gitignored 的 `build/recon/round688/`。
+- **oracle-derived state 清单为空（7/7 已解决）**：`hud_canvas_width` 不再是 state（物理屏宽 3840
+  直读，marker 0.75 = THRASH driver `(H/480)/(W/640)`）；`rival_primary_k` → R685 整数 HSV 公式
+  （非 state）；`hud_opponents.name` / `hud_map_mode` / `hud_best_lap_ticks` / cloud grid →
+  R683 同 run tick451 memory-verified（per-run，不可跨 run 套用）；`rival_extra_parts` → R688
+  `rival_extra_part_mask_from_state(depth, car_catalog_id)`（overlay/env 字段已删）。
+- **Stage 5**：present 与参考图数字为 R686（HEAD `1c0f613c`）最后一次重跑，仍是 report-only；
+  R688 未重跑。`s1_road` 重复 run 非逐像素确定：14 次 run = 7 个变体，
+  MAE 范围 53.017319..53.034225，53.018380 是 canonical 第一次 run。
+
+## 3. 未闭环清单 / 必须一起读的 caveat
+
+1. **P208 的 1 ULP（唯一 numeric pending）**。canonical default / w2880：P208 仍
+   `UNTRACKED_NOT_COMPARED`（best overlap 5/106、`counts_equal=false`），不是 numeric PASS。
+   run8：numeric PASS 106/106 tris、318/318 v，raw **317/318**；唯一坏点 v4_idx 164 ↔ eng_idx 163，
+   rhw `0x3b140d53` vs `0x3b140d52`（1 ULP），u/v 各 1 ULP（仍在 1e-6 容差内），z/color exact。
+   **Round 690 配对审计（`s4-p208pair690`，只读）**：106 个 canonical-XY 三角形 key 在 v4 与
+   engine 两侧各自唯一，`canonical_ambiguous_keys=0`、tiebreak changed/fallback pairs=0；v4 164
+   的唯一 partner 就是 eng 163。放宽到任意顶点双射，raw-exact 上限也只有 **317/318**，当前配对
+   已是可达最优。→ **不是 gate 配对 bug；不改 gate、阈值、配对或 raw 判据。** 差异是真实单顶点
+   1-ULP 浮点数据；该顶点的 y/v/rhw 与浮点计算链仍未闭环。结论不是“gate 全过”，也不是
+   “P208 已解决”。（报告：`build/recon/round690/s4_p208pair690_REPORT.md`，gitignored。）
+2. **参考图观感未达门槛**。R686 三张全帧 MAE 40.630–53.018 / 255、PSNR 11.09–13.75 dB、
+   SSIM(gray) 0.484–0.540；candidate 全帧平均比 reference 暗 31–48 级；定性 R1–R6 未通过、
+   T1/T2/T4 未通过或未验证、H1/H3 定性通过、H2/H4/H5 部分。**report-only，无阈值，不参与 gate，
+   不用于调参。** 三个 reference config 是参考图拟合的 legacy rig，不是 memory-verified default。
+3. **legacy `s1_road` 镜像 = 过期参考机位，不是 engine bug**（R683 `s5-mirror683`）。
+   `configs/s1_road.yaml` 的 `static_cam` 最后改于 `1ba7e46d`，早于 `be7c0c31` 按内存 dump 把主 3D
+   视角修正为 retail 屏幕右方向（vp 乘 scale(-1,1,1)）；旧机位是在镜像渲染器上以“黄线必须在右”
+   扫出来的，因此现在左右镜像。**不回退主 3D flip，不用 `NFS4_NO_FLIP_X=1`**；Stage 5 把 `s1_road`
+   记为 stale legacy rig / known expected mirror，不当作 R1 构图回归依据。canonical default 没有
+   镜像：tick451 vs retail MAE 1.0509，整帧横翻后 19.5404。
+4. **specular 不是缺口**（R683，M2 撤回 / CLOSED）。retail tick451 **539/539** draws 的 flags bit3
+   全 clear；engine flags 逐 pipeline 相同 → 全组 `engine_specular_enabled_vertices=0`，与 retail
+   一致，无 per-vertex specular。spec 字段非零是未启用字段（高位未初始化；bit3 clear 时 shader 不读）。
+   T4 的 PASS 只指 specular-enable 语义与 retail 一致，**不指参考观感**；R6 仍 PARTIAL（缺最终
+   像素级 lighting gate）。
+5. **P551 是 out-of-scope**：fullscreen presentation blit（v4 draws/tris/verts 0/0/0），
+   `UNTRACKED_NOT_COMPARED`，`out_of_scope_pipelines=[P551]`；`missing_in_scope_pipelines=[]`。
+   `ready=true` 仍要求 8 条 in-scope 全部 numeric + raw PASS，P551 不参与也不掩盖任何缺口。
+6. **pano 高半区支路未实现**：`dword_7C84A4 != 0` 的支路无 tick451 dump 证据（该 dword=0），
+   目前只实现 else 分支 → M4 UNVERIFIED；不能写“天空全部闭合”。
+7. **HILLS 数据缺口 / 无最终像素 gate**：R3 成排树（有图标无树几何，`trees_at` 是 legacy 拟合）、
+   T1 岩石明洞（HILLS 是混凝土拱桥/拱顶）；R2 路面色调、T2 洞内曝光、R4/R6 最终像素级光照无
+   memory gate。以上是 DATA GAP / UNVERIFIED / PARTIAL，不能用 memory PASS 或截图压过去。
+8. **Stage 2/3 caveat 不得省略**。Stage 2：`sub_44DFD0` mixed-status（gstate 8/8；pairfinal 3/8
+   partial-lag）；5624 条 verified 表行中 205 条仍有“缺口/未观测”字样，43 条只由合成 oracle 覆盖；
+   verified 中 4240 条 taxonomy `category=unknown`；5624 verified 行 vs 5618 唯一名（6 个重复名，
+   17 个旧 `analysis_only` 残留行）；policy 是静态字符串/数字检查。Stage 3：policy 静态检查不运行
+   测试；R663 曾用 present 失配定位 worktree HUD 纹理路径 bug（确定性修复有单测，属边界事件）；
+   stage-4 gate 工件多在 gitignored `build/recon/`；R660–R669 一批默认开启的回退开关属 dev-only。
+9. **其它口径**：Stage 1 的 0 gaps 不反推 Stage 4 全过（最后 9 个 Racer gap 是 6 inferred +
+   12 verified-absence/reset-only）；6-tick 只覆盖 truedefault/R505/3840 的 6 个 tick，每 tick 仍
+   pending [P207,P208]，不是 8 条全过；旧 default（v6d overlay、3840）的 P207 FAIL 是历史对照；
+   present (A) 的 oracle 是旧 `nfs4-thrash` replay、(B) 的 truedefault 仍有 state caveat；
+   纹理槽只在层签名层面比较；raw 判据的 UV 用 1e-6 容差、x/y NDC 不计入 raw；per-run
+   memory-verified 值不能跨 run 套用。
+
+## 4. 本轮（R690）范围
+
+只新增本索引页；同轮的 P208 配对审计是只读审计（未改 gate/阈值/配对，无源码改动）。
+本页不重跑 gate/present/参考图、不启动游戏、不跑 cargo。**整体目标仍未宣告完成**，
+下一次状态变化应回到阶段 4 的唯一 numeric pending（P208）与阶段 5 的参考图观感。

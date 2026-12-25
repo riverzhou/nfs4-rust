@@ -708,6 +708,14 @@ fn main() -> Result<()> {
                         engine.set_hud_canvas_width(w as f32);
                         log::info!("captured overlay hud_canvas_width: {}", w as f32);
                     }
+                    // Round669: optional minimap view mode (HUD slot 0 +0x4C
+                    // dword +19, sub_4DDF90's a3): 0/1 small panel, 2/3
+                    // full-screen; odd modes are north-up (no node-heading
+                    // rotation in sub_4DBA60/sub_4DC790).
+                    if let Some(m) = v["hud_map_mode"].as_u64() {
+                        engine.set_hud_map_mode(m as u32);
+                        log::info!("captured overlay hud_map_mode: {}", m);
+                    }
                     // Round666: optional state-built HUD opponent list.  Array
                     // indexed by grid slot (+0x1E8): {name, rank (+0x2A4),
                     // paint_hsv [h,s,v] (+0xA20) or colour}.  sub_4CF010 sorts

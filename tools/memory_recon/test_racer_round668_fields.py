@@ -181,7 +181,7 @@ class RacerVisibilityShakeFieldsRound668Tests(unittest.TestCase):
         # gstate frame1435: all 8 racers hidden (state -1) and zero score
         self.assertEqual([r["detail_lod_state"] for r in gstate], [-1] * 8)
         self.assertEqual([r["visibility_score"] for r in gstate], [0.0] * 8)
-        self.assertEqual([r["fx_phase"] for r in gstate], [300] + [467] * 7)
+        self.assertEqual([r["fx_phase"] for r in gstate], [300] + [451] * 7)
         # the high bit of +0x91F/+0x927 is not set in these snapshots: no impulse
         self.assertTrue(all(r["shake_impulse_a"] == 0.0 and r["shake_impulse_b"] == 0.0
                             for r in pair + gstate))

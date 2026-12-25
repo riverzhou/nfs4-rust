@@ -13118,13 +13118,18 @@ impl Engine {
                 }
                 for (vi, v) in layer.vertices.iter_mut().enumerate() {
                     let k = if vi < 12 { 0 } else { 1 };
-                    let (origin, right, _, _) = vehicle_frames[k];
+                    let (origin, right, _, forward) = vehicle_frames[k];
+                    // Round 672: the round670 fitted tiles were per-model
+                    // values in R505's racer order (BMW5, FF50).  run8's
+                    // racers are FM50 then BMW5, so derive the tile from the
+                    // racer's FCE shadow box and basis norm instead.
+                    let shadow_box = self.rivals[k].shadow_box;
                     v.uv = retail_markings::shadow_strip_uv(
                         v.position,
                         origin,
                         right,
-                        retail_markings::HILLS_SHADOW_TILE_U[k],
-                        retail_markings::HILLS_SHADOW_TILE_V[k],
+                        retail_markings::shadow_strip_tile_u(shadow_box[0], right),
+                        retail_markings::shadow_strip_tile_v(shadow_box[2], forward),
                     );
                 }
             }

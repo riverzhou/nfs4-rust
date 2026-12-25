@@ -345,18 +345,31 @@ const SHADOW_LEFT_V: [f32; 4] = [-0.96727, 0.00447, 0.97622, 1.94746];
 const SHADOW_RIGHT_U: [f32; 2] = [-0.6905, 1.5074];
 const SHADOW_LEFT_U: [f32; 2] = [-0.4607, 1.6355];
 
-/// Round 670: HILLS tick451 slot-11 strip UV tile lengths (in the racer's
-/// xz right / forward frame), fitted from the v4 oracle vertices: the two
-/// half-road strips are mapped as
-/// `u = 0.5 + dot(p - racer_pos, right_xz_unit) / tile_u`,
-/// `v = 0.5 + dot(p - racer_pos, perp(right_xz_unit)) / tile_v`.
-/// The anchor is the racer origin (captured tick451 position): the v4 uv at
-/// the racer xz solves to (0.5, 0.5) to <2e-6.  A generic tile would be about
-/// (2*shadow_half_width+0.2)*|right_xz|, but the 1e-5 relative difference
-/// is above the gate's 1e-6 UV threshold, so the measured tile is kept here.
-/// Index 0 = racer[1] (node 1068), index 1 = racer[2] (node 1071).
-pub const HILLS_SHADOW_TILE_U: [f32; 2] = [1.999_799, 2.099_847_3];
-pub const HILLS_SHADOW_TILE_V: [f32; 2] = [4.947_674_5, 4.855_919_8];
+/// Round 670/672: HILLS tick451 slot-11 strip UV tile lengths are derived
+/// from the racer's own FCE shadow box (+0x4c half width, +0x54 half length):
+/// `tile_u = 2*shadow_half_width*|right_xz| + 0.2`,
+/// `tile_v = 2*shadow_half_length*|forward_xz| + 0.2`.
+///
+/// The round670 constants were fitted per strip index on the R505 run and
+/// happen to match R505's racer model order (racer1 = BMW5, racer2 = FF50):
+/// `[1.999_799, 2.099_847_3]` / `[4.947_674_5, 4.855_919_8]` are the BMW5
+/// and FF50 values.  The run8 tick451 racers are ordered differently
+/// (racer1 = FM50, racer2 = BMW5), so the tile has to be derived from the
+/// racer's own shadow box and basis: run8's FM50 tile is
+/// (2.201_658, 4.717_362) and BMW5's is (1.999_855, 4.947_761), each
+/// matching the run8 v4 strip UVs to <= 2.1e-7.  The formula reproduces the
+/// round670 R505 fits to <= 4.1e-7.
+pub fn shadow_strip_tile_u(half_width: f32, right: [f32; 3]) -> f32 {
+    let nx = (right[0] * right[0] + right[2] * right[2]).sqrt();
+    2.0 * half_width * nx + 0.2
+}
+
+/// V-axis tile length of a HILLS half-road shadow strip; see
+/// [`shadow_strip_tile_u`].
+pub fn shadow_strip_tile_v(half_length: f32, forward: [f32; 3]) -> f32 {
+    let fx = (forward[0] * forward[0] + forward[2] * forward[2]).sqrt();
+    2.0 * half_length * fx + 0.2
+}
 
 /// Racer-anchored UV of a HILLS half-road shadow strip vertex.
 /// `right` is the racer basis right vector (its xz components define the u
@@ -1613,6 +1626,50 @@ mod tests {
         let uv = shadow_strip_uv(along_v, origin, right, 2.0, 4.0);
         assert!((uv[0] - 0.5).abs() < 1e-7);
         assert!((uv[1] - 0.75).abs() < 1e-7);
+    }
+
+    #[test]
+    fn shadow_strip_tile_comes_from_the_fce_shadow_box_and_basis() {
+        // Round 672: tile_u = 2*shadow_half_width*|right_xz| + 0.2,
+        // tile_v = 2*shadow_half_length*|forward_xz| + 0.2.
+        // raw_ad4 +0x34 (right) / +0x4c (forward) of the run8 tick451 racers.
+        let bmw_right = [
+            -0.589_806_3f32,
+            1.182_034_6e-05,
+            -0.807_445_3,
+        ];
+        let bmw_forward = [0.802_063f32, -0.115_600_59, -0.585_876_46];
+        let fm_right = [-0.589_769_3f32, -4.224_479e-06, -0.807_433_55];
+        let fm_forward = [0.802_063f32, -0.115_661_62, -0.585_845_95];
+        // FCE header +0x4c/+0x54 of BMW5, FM50 and FF50.
+        let bmw = (0.899_999_98f32, 2.390_000_1f32);
+        let fm = (1.000_940_8f32, 2.274_059_8f32);
+        let ff = (0.949_999_93f32, 2.343_767_9f32);
+
+        // run8 racer1 (FM50, node 1068) / racer2 (BMW5, node 1071): the
+        // effective v4 oracle tiles (fitted from the 8 strip vertices each).
+        let fm_u = shadow_strip_tile_u(fm.0, fm_right);
+        let fm_v = shadow_strip_tile_v(fm.1, fm_forward);
+        assert!((fm_u - 2.201_657_4).abs() < 1e-6, "{fm_u}");
+        assert!((fm_v - 4.717_362_3).abs() < 1e-6, "{fm_v}");
+        let bmw_u = shadow_strip_tile_u(bmw.0, bmw_right);
+        let bmw_v = shadow_strip_tile_v(bmw.1, bmw_forward);
+        assert!((bmw_u - 1.999_855).abs() < 1e-6, "{bmw_u}");
+        assert!((bmw_v - 4.947_759_8).abs() < 1e-6, "{bmw_v}");
+
+        // R505 racer1 = BMW5, racer2 = FF50: the round670 fitted constants
+        // are these two models' values (per-index fit, not per-model).
+        let r505_bmw_u = shadow_strip_tile_u(bmw.0, fm_right);
+        let r505_bmw_v = shadow_strip_tile_v(bmw.1, fm_forward);
+        assert!((r505_bmw_u - 1.999_799).abs() < 1e-6, "{r505_bmw_u}");
+        assert!((r505_bmw_v - 4.947_674_5).abs() < 1e-6, "{r505_bmw_v}");
+        let r505_ff_u = shadow_strip_tile_u(ff.0, bmw_right);
+        let r505_ff_v = shadow_strip_tile_v(ff.1, bmw_forward);
+        assert!((r505_ff_u - 2.099_847_3).abs() < 1e-6, "{r505_ff_u}");
+        assert!((r505_ff_v - 4.855_919_8).abs() < 1e-6, "{r505_ff_v}");
+
+        // The per-index R505 constant is wrong for run8's racer1 by ~0.2.
+        assert!((fm_u - 1.999_799).abs() > 0.1);
     }
 
     #[test]

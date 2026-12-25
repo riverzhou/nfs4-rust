@@ -713,7 +713,13 @@ fn retail_screen_plane(
 /// sub_4584F0 is only entered (`sub_455870 -> sub_4584F0`) when at least one
 /// of the three flag bytes is non-zero; an all-inside triangle is passed
 /// through untouched and is returned bit-identical here.
-fn clip_rvx_triangle_retail_screen(a: &Rvx, b: &Rvx, c: &Rvx, width: f32, height: f32) -> Vec<Rvx> {
+pub(crate) fn clip_rvx_triangle_retail_screen(
+    a: &Rvx,
+    b: &Rvx,
+    c: &Rvx,
+    width: f32,
+    height: f32,
+) -> Vec<Rvx> {
     let mut poly = vec![
         retail_screen_input(a, width, height),
         retail_screen_input(b, width, height),

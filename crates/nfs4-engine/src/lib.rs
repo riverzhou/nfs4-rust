@@ -4800,7 +4800,17 @@ impl Engine {
                         (r.to_array(), u.to_array(), f.to_array())
                     }
                 };
-                let focal = 1080.0 / (self.camera.fov_y * 0.5).tan();
+                // Round668 s4-p208bits: `sub_453F10` computes the projection
+                // scale in double (`(height / tan(fov/2)) * 0.5`) and the
+                // sky code must use that same f32 value as `flt_5B0950`.
+                // The old f32 `1080/tan(fov/2)` is one ULP high at HILLS
+                // (0x44b4da6f vs the dumped 0x44b4da6e): the 250 unclipped
+                // grid rhw still matched (rhw = 1/v15 does not use the focal)
+                // but every clipped cloud rhw inherited the 1-ULP x error
+                // through the clip parameter `t` (Round668: 34/318 misses).
+                let focal = ((f64::from(2160.0)
+                    / (f64::from(self.camera.fov_y) * 0.5).tan())
+                    * 0.5) as f32;
                 self.thrash.set_texture(None);
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
@@ -4837,7 +4847,17 @@ impl Engine {
                         (r.to_array(), u.to_array(), f.to_array())
                     }
                 };
-                let focal = 1080.0 / (self.camera.fov_y * 0.5).tan();
+                // Round668 s4-p208bits: `sub_453F10` computes the projection
+                // scale in double (`(height / tan(fov/2)) * 0.5`) and the
+                // sky code must use that same f32 value as `flt_5B0950`.
+                // The old f32 `1080/tan(fov/2)` is one ULP high at HILLS
+                // (0x44b4da6f vs the dumped 0x44b4da6e): the 250 unclipped
+                // grid rhw still matched (rhw = 1/v15 does not use the focal)
+                // but every clipped cloud rhw inherited the 1-ULP x error
+                // through the clip parameter `t` (Round668: 34/318 misses).
+                let focal = ((f64::from(2160.0)
+                    / (f64::from(self.camera.fov_y) * 0.5).tan())
+                    * 0.5) as f32;
                 // Round663 s4-p208cloud: debug-only same-run cloud state
                 // overlay.  The retail 13x13 grid is re-randomised by the RNG
                 // at race init, so a different retail dump cannot stand in
@@ -4906,7 +4926,17 @@ impl Engine {
                         (r.to_array(), u.to_array(), f.to_array())
                     }
                 };
-                let focal = 1080.0 / (self.camera.fov_y * 0.5).tan();
+                // Round668 s4-p208bits: `sub_453F10` computes the projection
+                // scale in double (`(height / tan(fov/2)) * 0.5`) and the
+                // sky code must use that same f32 value as `flt_5B0950`.
+                // The old f32 `1080/tan(fov/2)` is one ULP high at HILLS
+                // (0x44b4da6f vs the dumped 0x44b4da6e): the 250 unclipped
+                // grid rhw still matched (rhw = 1/v15 does not use the focal)
+                // but every clipped cloud rhw inherited the 1-ULP x error
+                // through the clip parameter `t` (Round668: 34/318 misses).
+                let focal = ((f64::from(2160.0)
+                    / (f64::from(self.camera.fov_y) * 0.5).tan())
+                    * 0.5) as f32;
                 self.thrash.set_texture(None);
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);

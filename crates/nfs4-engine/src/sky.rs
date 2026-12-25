@@ -203,10 +203,10 @@ fn cloud_project(
         // `1.0 / v15` is the x87 `fdiv` stored as f32 (correctly rounded
         // f32 division, same as the Rust expression).
         let rhw = 1.0 / v15;
-        let x = (f64::from(CLOUD_CX_4K)
-            + f64::from(focal) * f64::from(rhw) * f64::from(v13)) as f32;
-        let y = (f64::from(CLOUD_CY_4K)
-            - f64::from(focal) * f64::from(rhw) * f64::from(v14)) as f32;
+        let x =
+            (f64::from(CLOUD_CX_4K) + f64::from(focal) * f64::from(rhw) * f64::from(v13)) as f32;
+        let y =
+            (f64::from(CLOUD_CY_4K) - f64::from(focal) * f64::from(rhw) * f64::from(v14)) as f32;
         (x, y, rhw)
     } else {
         (0.0, 0.0, 999.0)
@@ -331,81 +331,6 @@ fn cloud_clip_triangle_with_near(tri: [CloudVert; 3]) -> Vec<CloudVert> {
         return poly;
     }
     cloud_clip_by_plane(poly, |p: &CloudVert| -> f32 { 1.0 / p.rhw - 1.0 })
-}
-
-/// Round668: retail `sub_456C00` clips a triangle in a different traversal
-/// order than a canonical Sutherland-Hodgman pass: for every active clip
-/// plane it walks the current polygon as `cur = [n-1, 0, 1, ...]` with
-/// `prev = [0, 1, ..., n-1]` (each plane rotates the output order by one),
-/// emitting the current vertex when it is inside and then the edge crossing
-/// when the inside test changes.  The plane order is the function's own:
-/// ymax (bit 4), ymin (bit 8), xmin (bit 1), xmax (bit 2).  The near plane
-/// (bit 16) never fires for the sky strips (all their rhw are < 1).
-///
-/// Round668: at tick451 this loop reproduces every clipped lower and
-/// panorama fan (lower 25/25, panorama 18/18 against the journal).  The
-/// upper strip keeps the canonical S-H path: with the winding-preserving
-/// gate key no record vertex order of the upper quads reproduces its
-/// journal/tick451 clipped fans via this loop (see the round668 report).
-fn cloud_clip_by_plane_retail(
-    poly: Vec<CloudVert>,
-    plane: impl Fn(&CloudVert) -> f32,
-) -> Vec<CloudVert> {
-    let n = poly.len();
-    if n == 0 {
-        return poly;
-    }
-    let mut out = Vec::with_capacity(n + 1);
-    for j in 0..n {
-        let cur = poly[(n - 1 + j) % n];
-        let prev = poly[j];
-        let fcur = plane(&cur);
-        let fprev = plane(&prev);
-        let cur_in = fcur >= -1e-9;
-        let prev_in = fprev >= -1e-9;
-        if cur_in {
-            out.push(cur);
-        }
-        if cur_in != prev_in {
-            // Homogeneous t (the same weight `cloud_lerp` uses); the screen
-            // point and the perspective-correct uv/colour are identical to
-            // sub_456C00's linear x/y/rhw/uh/vh interpolation.
-            out.push(cloud_lerp(&prev, &cur, fprev / (fprev - fcur)));
-        }
-    }
-    out
-}
-
-/// Round668: clip a sky-strip triangle exactly like retail `sub_456C00`:
-/// active planes in the function's order, retail rotation, fan from poly[0].
-fn cloud_clip_triangle_retail_cloudvert(tri: [CloudVert; 3]) -> Vec<CloudVert> {
-    let mut poly = tri.to_vec();
-    let planes = [
-        (1usize, CLOUD_CLIP_MAX_Y, false),
-        (1usize, CLOUD_CLIP_MIN_Y, true),
-        (0usize, CLOUD_CLIP_MIN_X, true),
-        (0usize, CLOUD_CLIP_MAX_X, false),
-    ];
-    for (axis, bound, keep_ge) in planes {
-        if poly.is_empty() {
-            return poly;
-        }
-        let plane = |p: &CloudVert| -> f32 {
-            let coord = if axis == 0 { p.x } else { p.y };
-            let w = 1.0 / p.rhw;
-            let v = (coord - bound) * w;
-            if keep_ge {
-                v
-            } else {
-                -v
-            }
-        };
-        if !poly.iter().any(|p| plane(p) < -1e-9) {
-            continue;
-        }
-        poly = cloud_clip_by_plane_retail(poly, plane);
-    }
-    poly
 }
 
 /// Round667 s4-p208run8: the triangle-fan apex of a clipped cloud polygon is
@@ -652,8 +577,7 @@ fn cloud_layer_draws_with_grid(
             // 14 clipped-quad triangles missed the canonical-XY key because
             // the two fans pick the other diagonal).
             for tri in [[a, b, c], [a, c, d]] {
-                let mut poly =
-                    cloud_clip_triangle_retail([tri[0].0, tri[1].0, tri[2].0], scale);
+                let mut poly = cloud_clip_triangle_retail([tri[0].0, tri[1].0, tri[2].0], scale);
                 if poly.len() < 3 {
                     continue;
                 }
@@ -850,6 +774,26 @@ fn strip_builder_rows(
     a2: f32,
     a3: f32,
 ) -> (([StripPoint; 18], [StripPoint; 18]), u32) {
+    let (row_a, row_b, band) = strip_builder_world_rows(cam[1], forward, a2, a3);
+    (
+        (
+            std::array::from_fn(|i| strip_project_point(row_a[i], right, up, forward, focal)),
+            std::array::from_fn(|i| strip_project_point(row_b[i], right, up, forward, focal)),
+        ),
+        band,
+    )
+}
+
+/// World-space half of `strip_builder_rows`: the two 17-point rows produced by
+/// `sub_4CA730` + `sub_4CB1B0` (+ `sub_4CA930`), still in the `d` coordinates
+/// `sub_4CA9F0` projects.  Round671 exposes this because `sub_4CB810` does a
+/// second synthesis pass on the two rows (`v70`/`v71`) *before* projecting.
+fn strip_builder_world_rows(
+    cam_y: f32,
+    forward: [f32; 3],
+    a2: f32,
+    a3: f32,
+) -> ([[f32; 3]; 18], [[f32; 3]; 18], u32) {
     // ---- sub_4CA730 -----------------------------------------------------
     // a4 = normalise(forward.x, 0, forward.z)  (y is zeroed after the copy)
     let fx = forward[0] as f64;
@@ -898,7 +842,7 @@ fn strip_builder_rows(
         (base[2] as f64 + step[2] as f64) as f32,
     ];
     // sub_4CB1B0: a2 -= ctx[3] (camera y) in x87, stored f32.
-    let a2_rel = (a2 as f64 - cam[1] as f64) as f32;
+    let a2_rel = (a2 as f64 - cam_y as f64) as f32;
     base[1] = (base[1] as f64 + a2_rel as f64) as f32;
     top[1] = (top[1] as f64 + a2_rel as f64) as f32;
     base_step[1] = (base_step[1] as f64 + a2_rel as f64) as f32;
@@ -932,10 +876,23 @@ fn strip_builder_rows(
         top[k] = (top[k] as f64 - v80b[k] as f64) as f32;
         base_step[k] = (base_step[k] as f64 - v80b[k] as f64) as f32;
     }
+    // Round671: after the first sub_4CA930 call the retail code recomputes
+    // `v79 = v76 - v74` from the *adjusted* rows and feeds `v75 + v79` as the
+    // second row's endpoint (asm 4cb36d..4cb3b0; ecx is still &v79 because
+    // sub_4CA930 saves/restores ecx, so the difference lands back in v79).
+    // The old model reused the pre-adjustment v79, which left the top row's
+    // z 6 ULP off at the endpoint; that is the "lower top row" mismatch that
+    // made it differ from the upper bottom row: with this recomputation the
+    // lower top row and upper bottom row are bit-identical (v4 draw3/draw1).
+    let v79b = [
+        (base_step[0] as f64 - base[0] as f64) as f32,
+        (base_step[1] as f64 - base[1] as f64) as f32,
+        (base_step[2] as f64 - base[2] as f64) as f32,
+    ];
     let end = [
-        (top[0] as f64 + v79[0] as f64) as f32,
-        (top[1] as f64 + v79[1] as f64) as f32,
-        (top[2] as f64 + v79[2] as f64) as f32,
+        (top[0] as f64 + v79b[0] as f64) as f32,
+        (top[1] as f64 + v79b[1] as f64) as f32,
+        (top[2] as f64 + v79b[2] as f64) as f32,
     ];
     // sub_4CA930: 17 points from p0 in f32 steps of (p1-p0).  We keep an
     // 18th extrapolated point purely so the upper layer can keep its
@@ -959,54 +916,52 @@ fn strip_builder_rows(
     }
     let row_a = extrapolate17(base, base_step);
     let row_b = extrapolate17(top, end);
-    // ---- sub_4CA9F0 -----------------------------------------------------
-    let project = |d: [f32; 3]| -> StripPoint {
-        let v13 = (d[0] as f64 * right[0] as f64
-            + d[1] as f64 * right[1] as f64
-            + d[2] as f64 * right[2] as f64) as f32;
-        let v14 = (d[0] as f64 * up[0] as f64
-            + d[1] as f64 * up[1] as f64
-            + d[2] as f64 * up[2] as f64) as f32;
-        let mut v15 = (d[0] as f64 * forward[0] as f64
-            + d[1] as f64 * forward[1] as f64
-            + d[2] as f64 * forward[2] as f64) as f32;
-        if (v15 as f64).abs() == 0.0 {
-            v15 = 0.000015259022f32;
-        }
-        let v19 = (1.0f64 / v15 as f64) as f32;
-        let x = ((focal as f64 * v19 as f64) * v13 as f64 + CLOUD_CX_4K as f64) as f32;
-        let y = ((-(focal as f64) * v19 as f64) * v14 as f64 + CLOUD_CY_4K as f64) as f32;
-        let mut flag = 0u32;
-        if v19 < 0.0 || v19 >= 1.0 {
-            flag |= 16;
-        }
-        if x < CLOUD_CLIP_MIN_X {
-            flag |= 1;
-        } else if x > CLOUD_CLIP_MAX_X {
-            flag |= 2;
-        }
-        if y < CLOUD_CLIP_MIN_Y {
-            flag |= 8;
-        } else if y > CLOUD_CLIP_MAX_Y {
-            flag |= 4;
-        }
-        StripPoint {
-            x,
-            y,
-            rhw: v19,
-            flag,
-        }
-    };
-    // 4CB3E0's v24 = (int)(phase*16) (sub_546C28 truncates toward zero);
-    // v26 = (i + v24) mod 16 selects the band's palette pair.
     let band = (xp.trunc() as i64).rem_euclid(16) as u32;
-    (
-        (
-            std::array::from_fn(|i| project(row_a[i])),
-            std::array::from_fn(|i| project(row_b[i])),
-        ),
-        band,
-    )
+    (row_a, row_b, band)
+}
+
+/// `sub_4CA9F0`: project one `d` vector to a `StripPoint` (4K pixels).
+fn strip_project_point(
+    d: [f32; 3],
+    right: [f32; 3],
+    up: [f32; 3],
+    forward: [f32; 3],
+    focal: f32,
+) -> StripPoint {
+    let v13 = (d[0] as f64 * right[0] as f64
+        + d[1] as f64 * right[1] as f64
+        + d[2] as f64 * right[2] as f64) as f32;
+    let v14 = (d[0] as f64 * up[0] as f64 + d[1] as f64 * up[1] as f64 + d[2] as f64 * up[2] as f64)
+        as f32;
+    let mut v15 = (d[0] as f64 * forward[0] as f64
+        + d[1] as f64 * forward[1] as f64
+        + d[2] as f64 * forward[2] as f64) as f32;
+    if (v15 as f64).abs() == 0.0 {
+        v15 = 0.000015259022f32;
+    }
+    let v19 = (1.0f64 / v15 as f64) as f32;
+    let x = ((focal as f64 * v19 as f64) * v13 as f64 + CLOUD_CX_4K as f64) as f32;
+    let y = ((-(focal as f64) * v19 as f64) * v14 as f64 + CLOUD_CY_4K as f64) as f32;
+    let mut flag = 0u32;
+    if v19 < 0.0 || v19 >= 1.0 {
+        flag |= 16;
+    }
+    if x < CLOUD_CLIP_MIN_X {
+        flag |= 1;
+    } else if x > CLOUD_CLIP_MAX_X {
+        flag |= 2;
+    }
+    if y < CLOUD_CLIP_MIN_Y {
+        flag |= 8;
+    } else if y > CLOUD_CLIP_MAX_Y {
+        flag |= 4;
+    }
+    StripPoint {
+        x,
+        y,
+        rhw: v19,
+        flag,
+    }
 }
 
 fn strip_point_to_cloud(p: StripPoint, color: u32, u: f32, v: f32) -> CloudVert {
@@ -1057,24 +1012,33 @@ fn strip_push_quad(
         [(0, 1, 2), (0, 2, 3)]
     };
     for (a, b, c) in tris {
-        // Round668/669: all three strip layers clip through the retail
-        // sub_456C00 rotated traversal (cloud_clip_triangle_retail), which
-        // fixes their clipped fans at tick451 (upper 23/23, lower 25/25,
-        // panorama 18/18 for the main view).
+        // Round671: the strip layers now clip through the same faithful
+        // `sub_456C00` arithmetic clipper the cloud path uses
+        // (`cloud_clip_triangle_retail` -> scene::clip_rvx_triangle_retail_screen).
+        // Round668/670 used the homogeneous `cloud_lerp` variant
+        // (`cloud_clip_triangle_retail_cloudvert`): it gave the right fan
+        // order but every clipped endpoint was 1-2 ULP away from retail,
+        // because retail interpolates `cur - (cur - prev) * t` with the
+        // screen-space t and overwrites the clipped coordinate with the exact
+        // bound.  Tick451: the boundary y=-0.888888896 in v4 is the exact
+        // f32 of 120 px, while the lerp model produced -0.888888875.
         let tri = [q[a], q[b], q[c]];
-        let poly = if retail_clip {
-            cloud_clip_triangle_retail_cloudvert(tri)
+        let poly: Vec<Rvx> = if retail_clip {
+            cloud_clip_triangle_retail(tri, scale)
         } else {
             cloud_clip_triangle(tri)
+                .iter()
+                .map(|v| cloud_to_rvx(v, scale))
+                .collect()
         };
         if poly.len() < 3 {
             continue;
         }
         let mut verts = Vec::with_capacity((poly.len() - 2) * 3);
         for k in 1..(poly.len() - 1) {
-            verts.push(cloud_to_rvx(&poly[0], scale));
-            verts.push(cloud_to_rvx(&poly[k], scale));
-            verts.push(cloud_to_rvx(&poly[k + 1], scale));
+            verts.push(poly[0]);
+            verts.push(poly[k]);
+            verts.push(poly[k + 1]);
         }
         let indices: Vec<u32> = (0..verts.len() as u32).collect();
         out.push((verts, indices));
@@ -1185,16 +1149,88 @@ pub fn panorama_layer_draws(
     let mut out = Vec::new();
     let uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
     let mut tmp: Vec<(Vec<Rvx>, Vec<u32>)> = Vec::new();
+    // Round671: faithful port of `sub_4CB810`.  It rebuilds the two rows with
+    // `sub_4CB1B0(-80, 330)` = (`flt_7C84B8 - flt_7C84BC`, `flt_7C84AC +
+    // flt_7C84BC`), i.e. v72 = low row at -80 and v69 = high row at +250, then
+    // synthesises the three arrays actually projected:
+    //   v70[i] = (v72[i] + v77) + (v70[i] - (v72[i+1] + v77)) * 0.01
+    //   v71[i] = v72[i+1] + v77
+    //   v77 = (v69[i] - v72[i]) * flt_7C8B20[i], flt_7C8B20[i] = 1.0
+    // (round442 pano pure formula, verified bit-exact on the captured
+    // pa_out1..3).  Record i is [out2[i], out3[i], out1[i+1], out1[i]] with
+    // header UV seeds (0,0),(1,0),(1,1),(0,1) (round438); texture
+    // dword_7C8ADC[(i+band)%16] cycles the 8 panorama textures.
+    let (v72, v69, band) = strip_builder_world_rows(
+        cam[1],
+        forward,
+        SKY_PANO_BOTTOM_Y,
+        SKY_PANO_TOP_Y - SKY_PANO_BOTTOM_Y,
+    );
+    let mut v70 = [[0.0f32; 3]; 17];
+    let mut v71 = [[0.0f32; 3]; 17];
     for i in 0..16usize {
-        let x0 = SKY_STRIP_X0 + i as f32 * SKY_STRIP_W;
-        let x1 = x0 + SKY_STRIP_W;
-        let lats = [x0 + SKY_PANO_TOP_SHIFT, x1, x1, x0];
-        let ys = [
-            SKY_PANO_TOP_Y,
-            SKY_PANO_TOP_Y,
-            SKY_PANO_BOTTOM_Y,
-            SKY_PANO_BOTTOM_Y,
+        let v76 = [
+            (v69[i][0] as f64 - v72[i][0] as f64) as f32,
+            (v69[i][1] as f64 - v72[i][1] as f64) as f32,
+            (v69[i][2] as f64 - v72[i][2] as f64) as f32,
         ];
+        // flt_7C8B20[0..15] = 1.0
+        let v77 = [
+            (v76[0] as f64 * 1.0f32 as f64) as f32,
+            (v76[1] as f64 * 1.0f32 as f64) as f32,
+            (v76[2] as f64 * 1.0f32 as f64) as f32,
+        ];
+        let mut a = [
+            (v72[i][0] as f64 + v77[0] as f64) as f32,
+            (v72[i][1] as f64 + v77[1] as f64) as f32,
+            (v72[i][2] as f64 + v77[2] as f64) as f32,
+        ];
+        let b = [
+            (v72[i + 1][0] as f64 + v77[0] as f64) as f32,
+            (v72[i + 1][1] as f64 + v77[1] as f64) as f32,
+            (v72[i + 1][2] as f64 + v77[2] as f64) as f32,
+        ];
+        let v76b = [
+            (a[0] as f64 - b[0] as f64) as f32,
+            (a[1] as f64 - b[1] as f64) as f32,
+            (a[2] as f64 - b[2] as f64) as f32,
+        ];
+        let v77b = [
+            (v76b[0] as f64 * 0.01f32 as f64) as f32,
+            (v76b[1] as f64 * 0.01f32 as f64) as f32,
+            (v76b[2] as f64 * 0.01f32 as f64) as f32,
+        ];
+        for k in 0..3 {
+            a[k] = (a[k] as f64 + v77b[k] as f64) as f32;
+        }
+        v70[i] = a;
+        v71[i] = b;
+    }
+    let out1: [StripPoint; 17] =
+        std::array::from_fn(|i| strip_project_point(v72[i], right, up, forward, focal));
+    let zero = StripPoint {
+        x: 0.0,
+        y: 0.0,
+        rhw: 0.0,
+        flag: 0,
+    };
+    let out2: [StripPoint; 17] = std::array::from_fn(|i| {
+        if i < 16 {
+            strip_project_point(v70[i], right, up, forward, focal)
+        } else {
+            zero
+        }
+    });
+    let out3: [StripPoint; 17] = std::array::from_fn(|i| {
+        if i < 16 {
+            strip_project_point(v71[i], right, up, forward, focal)
+        } else {
+            zero
+        }
+    });
+    for i in 0..16usize {
+        // `dword_7C84A4 == 0` in the tick451 dump: only the else branch runs.
+        let pts = [out2[i], out3[i], out1[i + 1], out1[i]];
         let mut q = [CloudVert {
             x: 0.0,
             y: 0.0,
@@ -1205,24 +1241,12 @@ pub fn panorama_layer_draws(
         }; 4];
         let mut flags = [0u32; 4];
         for k in 0..4 {
-            let (vtx, f) = strip_project(
-                lats[k],
-                ys[k],
-                0xFFFF_FFFF,
-                uvs[k].0,
-                uvs[k].1,
-                cam,
-                right,
-                up,
-                forward,
-                focal,
-            );
-            q[k] = vtx;
-            flags[k] = f;
+            q[k] = strip_point_to_cloud(pts[k], 0xFFFF_FFFF, uvs[k].0, uvs[k].1);
+            flags[k] = pts[k].flag;
         }
         tmp.clear();
         strip_push_quad(q, flags, false, true, scale, &mut tmp);
-        let tex = (i + 5) % 8;
+        let tex = (i + band as usize) % 8;
         for (v, idx) in tmp.drain(..) {
             out.push((v, idx, tex));
         }
@@ -1690,9 +1714,44 @@ mod tests {
         assert_eq!(bottom[5].x.to_bits(), 0x4309_710c);
         assert_eq!(bottom[5].y.to_bits(), 0x4453_a7ba);
         assert_eq!(bottom[5].rhw.to_bits(), 0x3a5c_05d0);
-        assert_eq!(top[5].x.to_bits(), 0xc313_1a28);
-        assert_eq!(top[5].y.to_bits(), 0xc479_40f1);
-        assert_eq!(top[5].rhw.to_bits(), 0x3a7f_24fa);
+        assert_eq!(top[5].x.to_bits(), 0xc313_1ad3);
+        assert_eq!(top[5].y.to_bits(), 0xc479_4102);
+        assert_eq!(top[5].rhw.to_bits(), 0x3a7f_2504);
+    }
+
+    #[test]
+    fn lower_top_row_reuses_the_adjusted_upper_bottom_row() {
+        // Round671: sub_4CB1B0 recomputes v79 = v76 - v74 after the 8*step and
+        // frac shifts (asm 4cb36d..4cb3b0) before v78 = v75 + v79.  With that
+        // recomputation the upper bottom row (a2=0) and the lower top row
+        // (a2=-1200, a3=+1200) share v4's boundary values bit-for-bit where
+        // the f32 a2' rounding agrees, and differ by 1 ULP in y where v4 has
+        // both variants (draw1 bottom x=-0.3323781 y=846.6211547851562 vs
+        // draw3 top y=846.62109375).
+        let ((ub, _), _) = strip_builder_rows(
+            CLOUD_CAM,
+            CLOUD_RIGHT,
+            CLOUD_UP,
+            CLOUD_FORWARD,
+            CLOUD_FOCAL_4K,
+            0.0,
+            SKY_UPPER_TOP_Y,
+        );
+        let ((_, lt), _) = strip_builder_rows(
+            CLOUD_CAM,
+            CLOUD_RIGHT,
+            CLOUD_UP,
+            CLOUD_FORWARD,
+            CLOUD_FOCAL_4K,
+            SKY_LOWER_BOTTOM_Y,
+            -SKY_LOWER_BOTTOM_Y,
+        );
+        assert_eq!(ub[5].rhw.to_bits(), 0x3a5c_05d0);
+        assert_eq!(lt[5].rhw.to_bits(), 0x3a5c_05d0);
+        assert_eq!(lt[5].x.to_bits(), ub[5].x.to_bits());
+        assert_eq!(ub[5].y.to_bits(), lt[5].y.to_bits());
+        assert_eq!(ub[7].y.to_bits(), 0x4453_a7c1);
+        assert_eq!(lt[7].y.to_bits(), 0x4453_a7c0);
     }
 
     #[test]
@@ -1707,6 +1766,15 @@ mod tests {
         );
         let nvs: Vec<usize> = draws.iter().map(|(v, _, _)| v.len()).collect();
         assert_eq!(nvs, vec![6, 3, 4, 4, 4, 4, 4, 4, 3, 6]);
+        // Round671 sub_4CB810 builder bits: the first clipped vertex of
+        // record 4 (tick451) is v4 draw4's first vertex.
+        let p0 = &draws[0].0[0];
+        assert_eq!(p0.x.to_bits(), 0x4318_6a3a);
+        assert_eq!(p0.y.to_bits(), 0x446b_e8b2);
+        assert_eq!(p0.rhw.to_bits(), 0x3a5a_2cae);
+        assert_eq!(p0.u.to_bits(), 0x3f80_0000);
+        assert_eq!(p0.v.to_bits(), 0x3f80_0000);
+        assert_eq!(draws[0].0[5].rhw.to_bits(), 0x3a62_016b);
         let tris: usize = draws.iter().map(|(_, i, _)| i.len() / 3).sum();
         assert_eq!(tris, 18);
         let plain: Vec<(Vec<Rvx>, Vec<u32>)> = draws

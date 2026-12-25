@@ -394,7 +394,7 @@ cargo run -p nfs4-tools -- state-import --state-dir ... --tick 451 --grid ... \
 `tick640_aux_bundle.json` 由 s4-geom732 生成（1,536,182 B，sha256 `4aa39bfe…`），
 `--state-dir build/recon/round725/run640/windbg/win --tick 640 --grid
 build/recon/round725/r725_grid_tick640.bin --out gold_state/tick640` 一次通过，
-`check_gold_state.py gold_state/tick640` → 998 checks OK（42 textures present）。
+`check_gold_state.py gold_state/tick640` → 1042 checks OK（42 textures present）。
 
 - `frame`: tick 640 / start_tick 512 / limit_tick_68 **318** / started **true** /
   countdown_s 0.0 / race_time_s **2.0** / screen_rect [0,0,3840,2160]。
@@ -435,7 +435,7 @@ build/recon/round725/r725_grid_tick640.bin --out gold_state/tick640` 一次通�
 - FSH 每张 parse 回读尺寸/格式写入 `textures/index.json`。
 
 **诚实未做 / 待下一步**：
-- tick640 已落盘并通过同一检查器（998 checks）；不再列入未做。
+- tick640 已落盘并通过同一检查器（1042 checks）；不再列入未做。
 - 尚未把标准状态接到 engine / 专用渲染工具；与 4K gold 逐像素 0 diff 是本阶段后续里程碑
   （不是本转换器的工作，也不在本报告声称）。
 - `camera_ptr` 是 INFERRED（R725 没写指针），`kind`/basis 是 dump 实测；weather 的

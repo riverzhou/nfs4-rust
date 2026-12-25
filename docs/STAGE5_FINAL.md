@@ -1,0 +1,462 @@
+# 阶段 5 最终报告（Round 682）：final-HEAD 三张参考图对照 + 20 项逐项检查
+
+日期：2026-12-25（Round 682，Asia/Shanghai）。final HEAD / base：`d2fc7417fcbe51da2d07b28c4e06d55ea292cb7c`
+（`docs: round681 handoff — Stage4 closeout (literal exit met, ready=false remaining); Stage3 closeout; Stage5 plan`）。
+worktree：`build/tmp/wt_round682_s5doc`（branch `round682-s5-doc`，自 base 起；只新增本文件、在
+[PHASE_GOALS.md](PHASE_GOALS.md) 阶段 5 段加 blockquote）。作者：`s5-doc682`（子代）。
+
+**状态：阶段 5 检查已执行（report-only）；诚实结论：就参考图观感门槛而言仍是未达到三张参考图的
+“最低通过”，不得宣布阶段 5 / 整体完成。**
+
+相关文档：[PHASE_GOALS.md](PHASE_GOALS.md) 阶段 5、
+[STAGE4_CLOSEOUT.md](STAGE4_CLOSEOUT.md)、[STAGE4_FINAL.md](STAGE4_FINAL.md)、
+[REFERENCE_ACCEPTANCE.md](REFERENCE_ACCEPTANCE.md)。
+
+> **口径（读全文前先看）**：阶段 5 只做最终验收/回归报告，**不参与调参**。三张参考图对照、present
+> 重跑与 memory gate 都只是对已落盘事实的汇总/报告；本轮没有按参考图改任何公式/默认值/shader/config，
+> 没有跑 cargo，没有改代码，没有启动游戏。本文数字全部来自 Round 678 canonical gate JSON 与
+> Round 682 的报告（checklist 草稿/REPORT、run、present；只读引用，不是本轮重跑或新实验）。
+> 图片对比不是 memory 证据；与内存数值冲突时以内存数值为准，差异记为数据缺口（[PHASE_GOALS.md](PHASE_GOALS.md) 硬规则 3）。
+
+---
+
+## 0. 结论摘要
+
+| 项 | 结果 |
+|---|---|
+| 阶段 5 是否执行 | **是**：final-HEAD 三图新对照（report-only）+ 20 项逐项检查 + final-HEAD present 重跑（report-only）均有报告 |
+| 参考图观感门槛（“三张达到最低通过”） | **未达到**：三张候选帧全帧 MAE 40.630–53.017 / 255、PSNR 11.09–13.75 dB，candidate 平均比 reference 暗 31–48 级；R1–R6 定性未通过；详见 §1、§2、§4 |
+| 20 项 memory-gated 证据等级 | **PASS 3 / PARTIAL 9 / DATA GAP 2 / UNVERIFIED 6**（按逐项状态合计；15 个 REFERENCE 项：PASS 3 / PARTIAL 7 / DATA GAP 2 / UNVERIFIED 3；草稿 §2 的“8 / 7”小计与它自己的逐项状态不一致，见 §2.2） |
+| 现代 v4 gate | **`ready=false`**、`stage4_v4_gate PARTIAL_NOT_READY`：canonical default 与 w2880 为 numeric+raw PASS 7 / pending **P208**（UNTRACKED_NOT_COMPARED）；run8 numeric 8/8、raw PASS 7、raw pending **P208**（317/318，1 ULP）；P551 out-of-scope |
+| oracle-derived state | 7 组 **0/7** 有同 run、同 tick（或等价一帧前快照）直接内存证据；高光/镜面路径 `engine_specular_enabled_vertices=0` 未被 gate 覆盖 |
+| final-HEAD present（report-only） | (A) default 4K vs 旧 `pairfinal.rdc_4k.png`：RGB MAE **0.220926890**；(B) truedefault tick451 4K vs tick451 retail PNG：**1.050917286**。都不是 PASS、不是参考图对照（§1.5） |
+| 整体完成？ | **否**。本文件是阶段 5 最终报告，不是验收通过公告；未闭环/数据缺口见 §3 |
+
+**不能写进任何结论的话**：“8 条全部 PASS / gate ready=true / 三张参考图达标 / state 已全内存化 /
+2700+ 参考数字已通过 / present PASS”。能写的只有：canonical default 7/8 numeric+raw PASS、pending P208；
+run8 numeric 8/8；`PARTIAL_NOT_READY`；参考图对照 report-only 且未达观感门槛；present report-only。
+
+---
+
+## 1. 三张参考图：final-HEAD 对照（report-only，无阈值）
+
+Round 682 在 `d2fc7417` 上、同一 binary、同一组 frozen legacy reference rigs 重新生成三张
+2730×1536 帧（`--frames 2`，三次 run 均 exit 0），随后只做报告式对比。
+**这些数字不是通过/失败阈值，不用于调参，也不参与 gate 的 `ready`。**
+
+### 1.1 输入 / provenance
+
+| 项 | 值 |
+|---|---|
+| HEAD | `d2fc7417fcbe51da2d07b28c4e06d55ea292cb7c`（main 与 worktree 同） |
+| reference 三图 run binary | `target/debug/nfs4.exe`，sha256 `dec85e43c54828d65e2d12ef403355cb8e2103e2a613abb6ab05902317d89535`（10,266,624 B） |
+| present (A)/(B) run binary | worktree build，sha256 `9cba62bb573047e7151a05d242e58a4266a979884d79dae91e1b81ba5ff0532c`（10,256,384 B；同一源码的另一次 build） |
+| `configs/s1_road.yaml` | sha256 `269834759d3025afcf424cc6e3843f2d6f15139fb8ebb35ca1d84092600c462f` |
+| `configs/s2_tunnel.yaml` | sha256 `cf6ed6b644588f76758b9f312ea01c13292ffa8842f3fe6342c19603d000d70e` |
+| `configs/hud_start.yaml` | sha256 `d96c7659b5d120f5bdbb5ad4309ec7af01362a2b73684cc7c5846098759a8914` |
+| 设备 | NVIDIA GeForce RTX 4090（Vulkan 1.4 驱动）；swapchain 2730×1536；MSAA 8x |
+| 引擎代码 ↔ Round 678 gate | `git diff --stat 42ce8c60..d2fc7417 -- crates configs scripts` 为空 → canonical gate 的引擎即当前 HEAD 的引擎 |
+
+| config | 参考图（2730×1536 RGB） | 参考图 sha256 | candidate PNG（2730×1536 RGBA） | candidate sha256 |
+|---|---|---|---|---|
+| `s1_road` | `uk_road.jpg`（369,149 B） | `f57f31cbec004db7458df08847d4d94f7936b0c795ce82a1b46e8cd9ca588b81` | `s1_road.png`（1,894,560 B；canonical = 第 1 次 run） | `6a3c0baf067784bb4a131f13adb78447a70f0588f2daff230ea131270d54fd65` |
+| `s2_tunnel` | `uk_tunnel.jpg`（211,255 B） | `5841c4dc7efc92c45b688d6753db08660907e4d1e577b13365fffcea11aa6bef` | `s2_tunnel.png`（1,638,938 B） | `4ac438223ea786eb7f69f8b69ce8e10872369ce619e80015da8287bbd349b42a` |
+| `hud_start` | `uk_hud.jpg`（304,289 B） | `ee9c998fe230452f7bc94e6d7555f6e69e8c7400b22213c5491eebe7700d585f` | `hud_start.png`（1,714,590 B） | `051d8564f95f78ad2730fc909561fe3ac99279ddd55463c798b5b07ed36e1191` |
+
+- 参考图路径：`docs/images/reference/{uk_road,uk_tunnel,uk_hud}.jpg`；candidate 路径：
+  `build/recon/round682/reference_final/{s1_road,s2_tunnel,hud_start}.png`。
+- 三张 candidate 的 alpha 全 255；reference 是 RGB。Round 682 只对这三张（uk_*）做参考验收；
+  旧文档中的另两张图不在本次三图对照范围内，其数字/状态同样为历史。
+- 三个 config 是 **reference-fitted legacy acceptance rigs**（`gamma`、`trees_at`、`tex_gain_map`、
+  `road_gain`、`fog_density`、`sky_curve`、`letterbox` 等为参考图拟合值），**不是 memory-verified
+  默认值**；因此结果只作参考验收/回归报告，不是 memory 对齐证明，也不能回抄进默认值或用来调参。
+
+### 1.2 全帧指标（8-bit RGB；2730×1536 = 4,193,280 px）
+
+| config | MAE | RMSE | PSNR (dB) | max | diff>0 px / % | SSIM(gray) |
+|---|---:|---:|---:|---:|---:|---:|
+| `s1_road` | **53.017376** | 71.136172 | 11.088994 | 255 | 3,925,357 / **93.610658%** | 0.484205 |
+| `s2_tunnel` | **40.629711** | 52.341021 | 13.753960 | 249 | 3,750,700 / **89.445494%** | 0.539643 |
+| `hud_start` | **41.529386** | 57.546975 | 12.930354 | 255 | 3,925,286 / **93.608965%** | 0.518506 |
+
+定义：RGBA→RGB（alpha 全 255）；MAE = mean(|cand−ref|)（全部通道）；RMSE 同；PSNR = 10·log10(255²/MSE)；
+`diff>0` = 任一通道不等的像素；SSIM 为灰度（0.299/0.587/0.114）高斯 σ=1.5。**report-only，无阈值。**
+
+### 1.3 candidate 比 reference 暗（report-only）
+
+| config | candidate mean RGB | reference mean RGB | signed Δ (cand−ref) |
+|---|---|---|---|
+| `s1_road` | 31.20 / 33.18 / 44.90 | 76.77 / 80.70 / 89.50 | −45.57 / −47.52 / −44.60 |
+| `s2_tunnel` | 14.13 / 16.23 / 33.11 | 54.65 / 55.29 / 69.78 | −40.51 / −39.05 / −36.66 |
+| `hud_start` | 20.25 / 23.37 / 34.25 | 51.34 / 54.03 / 73.74 | −31.10 / −30.66 / −39.49 |
+
+- 内容带（rows 86..1449）MAE：`s1_road` **57.940669**、`s2_tunnel` 45.684183、`hud_start` 44.526961。
+  内容带 mean（candidate vs reference）：`s1_road` 34.15/36.07/49.09 vs 84.38/88.43/97.90。
+  → **三张帧都明显比参考图暗**（全帧均值低约 31–48 个 8-bit level）。这是观测，不是调参信号。
+- 旧 R2 区域 box（x25–45%、y62–80%，px `[682,952,1228,1228]`，report-only）：
+  `s1_road` candidate mean RGB 12.34/13.57/30.06 vs reference 70.38/74.68/104.88，
+  signed Δ −58.05/−61.11/−74.82，region MAE 64.66。旧 R2 的 `Δ≤10` 阈值已作废，不得当门槛。
+
+### 1.4 必须一起读的 caveat
+
+1. **report-only、无阈值**：§1.2–1.3 的数字只是描述，不是 PASS/FAIL，也不参与 gate；本轮没有为了
+   这些数字改任何期望值、阈值、shader、代码或 config。
+2. **candidate 比 reference 暗**：全帧均值低约 31–48 个 level（§1.3）；`hud_start` 还观察到车偏蓝
+   （config `car_tex_tint: 1.05,1.22,2.6` 是 legacy 拟合值；参考车是银白），`s1_road` 构图左右镜像
+   （candidate 黄边线在左/路向左弯，参考黄边线在右/路向右弯）——均为 report-only 定性观测。
+3. **`s1_road` 非确定性（未闭环）**：同一 binary/config 3 次 run 得到 3 个不同 sha
+   （`6a3c0baf…` / `b6dd28c8…` / `8de5c919…`），差异局限在天空带（y 86..582，x 1014..2729）。
+   run1 vs repeat / run1 vs run3 / repeat vs run3：像素 MAE **0.056973 / 0.092147 / 0.047897**，
+   max 195 / 209 / 209，变化像素 19,716（0.470181%）/ 29,766（0.709850%）/ 16,683（0.397851%）。
+   三次对 reference 的 MAE 为 **53.0174 / 53.0332 / 53.0224**（spread 0.016），**canonical 用第 1 次
+   run**。stripped 日志 diff 只有纹理上传顺序与一条 batch 顺序
+   （`[225,256,460,464]` vs `[464,225,256,460]`）的差异；推测为非确定性哈希遍历/绘制顺序影响天空
+   合成，**未改代码去“修”它**。`s2_tunnel` / `hud_start` 的 repeat 逐字节相同（确定性）。
+   → `s1_road` 的 53.017 不能被当成逐像素确定性的唯一值。
+4. **旧 drift guard 不是门槛**：`scripts/check_reference_metrics.sh` 的 EXPECT
+   55.326 / 46.500 / 48.238 只是 round175 的历史防漂移值（脚本自注 “not quality acceptance”）。
+   本轮 MAE 比它低 2.308624 / 5.870289 / 6.708614，旧脚本的对称判据会报 `DRIFT`（变好也会），
+   **不是 Stage-5 FAIL**；本轮没有运行该脚本（避免覆盖旧 `build/metrics`），没有改它的 expected。
+5. **旧 `build/metrics/*.png` 不能重用**：旧图（2026-12-21 09:30）与新图的 old-vs-new MAE 为
+   32.448 / 49.986 / 0.81（s1_road / s2_tunnel / hud_start）→ 旧图不能当 final-HEAD 证据；新的
+   canonical 工件是 §1.1 的三张 PNG 与 `metrics_report.json`。
+6. **三个 rig 是参考图拟合 legacy 值**（见 §1.1），不是 memory-verified 默认；20 项的 memory-gate
+   PASS 不是这些 rig 观感达标的证明。
+7. **letterbox**（参考图几何事实，report-only）：必须在 HUD-free 竖向条带（x 62%–85%，px 1693..2320）
+   上量（整行均值会被黑边之上的 HUD 污染）。三张 reference 均 **85/85** 行（5.534%），content
+   y 85..1450；三张 candidate 均 **86/86** 行（5.599%），content y 86..1449；与 config
+   `letterbox: [0.056,0.056]` 一致。旧 R179 的“三张参考图上下有黑边、HUD 在黑边之上”经本轮复测
+   仍成立（off-by-1 像素）。
+8. **与 memory-gate 是两个维度**：§2 的 `PASS/PARTIAL/DATA GAP/UNVERIFIED` 是 memory-gated 证据等级，
+   不是这里的参考图观感结论；例如 **R1 的 memory gate PASS 与参考观感未通过并存**。
+9. **旧 `REFERENCE_ACCEPTANCE.md` 的数字/状态全部历史**：其 L31–55 的 round80 状态列（✅/🟡/❌）与
+   57–1790 行的旧 MAE/SSIM 等是 2d5a305 之前旧 shader 的标定，作废。本文只用 L30–55 的**定性条件
+   文字**作为检查项，不引用其旧“当前”列。旧文档顶部的过期警告（L3–16）仍然有效。
+
+### 1.5 同 HEAD 的 present 重跑（report-only；不是参考图对照）
+
+Round 682 在同一 HEAD 上重新构建并跑 4K present（3840×2160），取代 stage4 的 present3 记录
+（present3 base `b74df964` 早于 `bf8e8479` 的 P447 shadow-strip tile 修复）。两次 4K run 日志都确认
+`retail HUD main textures: atlas=yes font=true marker=true`（retail HUD snapshot，不是 fallback）。
+
+| 对比 | engine PNG sha256 | oracle | RGB MAE | PSNR | max | diff px / % |
+|---|---|---|---:|---:|---:|---:|
+| **(A)** default state 4K vs `pairfinal.rdc_4k.png`（旧 `nfs4-thrash` replay，非 retail 真值；同 state 回归轴） | `49ad7c1d…` | `4cca14b7…` | **0.220926890** | 34.539212 dB | 255 | 62,135 / **0.749120%** |
+| **(B)** truedefault tick451 4K vs tick451 retail PNG（`same_run_4k.png`） | `f6f96219…` | `5a48141e…` | **1.050917286** | 31.154960 dB | 255 | 846,048 / **10.200231%** |
+
+- (A) default state：`sim_tick 4`、countdown 7.9375 s；比 round672（0.221033509）MAE −0.000106618、
+  PSNR +0.000278 dB、diff −45 px；逐像素只差 2,289 px、max 11、bbox `[1804,1061,2596,1159]`，
+  全部在 shadow-strip 带内（与 `bf8e8479` 的 tile 修复一致）。
+- (B) truedefault：`sim_tick 451`、countdown 0.953125 s；PNG 与 round672 逐字节相同（Δ0）。
+  caveat：(B) 不是 canonical default 的 state（truedefault 3840 vs canonical overlay width 2880）；
+  oracle PNG 的工具 filename class 是 unknown（same-run 来源由 round505 的 `same_run.rdc` /
+  `verify.json` 证明），只作同 tick 对照。
+- (A) class 误差份额（report-only）：sky 0.000273%（MAE 3.793e-6、9 px、max 1）、scene 5.778602%
+  （MAE 0.019846948、21,772 px、max 106）、**hud 94.221125%**（MAE 1.052216932、40,354 px、max 255）；
+  单 draw 6989 占 74.846890%。hud 份额来自 memory 推导的 minimap `H/480` 线宽（2160→9 px，commit
+  `b59e57ca`）——**不得**为旧 replay 回退 5 px。
+- **门禁边界**：present 不参与 gate、不是 PASS、不是参考图对照。compare JSON 的 legacy
+  `stage4_report_eligible=true` / `gate.status=PASS` 读的是 2026-12-20 旧 `dense_audit_results.json`
+  （sha `83db3cdb…`，round308 旧 dump 的 audit），不是 final-HEAD 现代 v4 gate；`ready=false` /
+  P208 pending 不变。
+
+---
+
+## 2. 15 + 5 项逐项检查表
+
+**项数**：`REFERENCE_ACCEPTANCE.md` L30–55 的编号项共 15（R1–R6、T1–T4、H1–H5）；再加 5 个
+memory-gate/state 覆盖缺口项 **M1–M5** = **20 项**。只按 REFERENCE 编号则 15 项，两种数法都列出。
+
+**状态定义（与草稿 §0 一致，沿用 s5 plan §3 的 M/P/R/G 口径；是 memory-gated 证据等级，不是参考观感）**：
+
+| 状态 | 定义 |
+|---|---|
+| **PASS** | 该项核心数值条件有当前 HEAD 可沿用的 memory gate / 数值对账直接覆盖，相关 pipeline 的 numeric **和** raw-bit 都 PASS（或等价 class 归因）。**不代表**对参考图观感通过 |
+| **PARTIAL** | 只有部分子条件被 gate 覆盖；或只有 numeric（raw 未过）；或依赖 oracle-derived state / 随 state 变化；或只有间接/历史覆盖 |
+| **DATA GAP** | 参考构图/标准需要的内容在 HILLS 数据里不存在或与可复现数据不同；不是调参或再截图能闭合的 |
+| **UNVERIFIED** | 没有 memory gate / 数值证据覆盖该项最终条件；只剩 Round 682 的 report-only 参考图观测 |
+
+> **PASS ≠ 参考图通过。** s5 plan §3 的 caveat 原文仍成立：M 项只表示有内存证据可引用；Reference
+> 的 PASS/FAIL 只有在 final-HEAD 三图对照之后才能填；不要把 M 直接抄成“通过”。本表最后一列是
+> `s5_run682_REPORT.md` §7 的**定性观测**（report-only），不是阈值判定的 PASS/FAIL。
+
+### 2.1 15 项 REFERENCE_ACCEPTANCE 检查项
+
+| # | 检查项（L30–55 定性条件） | memory-gate 状态 | memory-gate 证据（current HEAD） | Round 682 参考观感（report-only） |
+|---|---|---|---|---|
+| **R1** | 路面：灰色沥青 + 白/黄色标线连续、方向正确、无拉伸 | **PASS** | P327 主场景 **6555/6555 tris、19665/19665 v，numeric+raw PASS**（z/rhw/color/uv 全 exact，uv_affine_abs_max=0）；P447 **512/512 tris、1536/1536 v，raw 1536/1536**（标线来自 HILLS TR.FRD chunk6 tex2048/2054 原顶点，非生成式） | **未通过**：沥青近黑蓝；只见左侧黄边线 + 较淡白中虚线，**与 uk_road 左右相反**（参考黄边线在右、路向右弯）；参考白虚线更亮更连续 |
+| **R2** | 路面色调/明暗层次（定性） | **UNVERIFIED** | **无 memory gate 覆盖最终路面色调**。P327 只保证顶点 color u32 raw exact（19665/19665）与 UV exact，不是最终像素色调；present 类 `scene` 数字是旧 replay 轴 | **未通过**：区域 candidate 12.34/13.57/30.06 vs reference 70.38/74.68/104.88（Δ −58.05/−61.11/−74.82，region MAE 64.66）；整体过暗、无灰色沥青层次 |
+| **R3** | 植被：公告板/低模、朝向合理、alpha 边缘干净 | **DATA GAP** | HILLS 有 TRE1/TRE2/TRF1/TRF2 图素但**没有对应树几何**；成排树只能生成（`configs/s1_road.yaml`）。`trees_at` 是参考图反投影 + greedy 搜索（自注 “Fitted, not derived”），**不是 memory 证据**；P327 static_main 只覆盖实际存在的几何 | **未通过 / 数据缺口**：有 billboard 树（部分绿树冠，但硬矩形边缘、大片黑块；明显黑矩形 billboard box）；树位是 legacy fitted `trees_at` |
+| **R4** | 建筑/远景：纹理不拉伸、有明暗层次 | **PARTIAL** | 几何/UV：P327 含 static_main（19665 v raw PASS；uv_affine_abs_max=0）。光照（“明暗层次”）：阶段 2 lighting 函数 verified + P447 阴影条带 raw PASS，但**最终像素级光照无 gate**；高光路径见 R6/T4 | **未通过**：近处有石墙+灯柱+远山，但构图相对参考左右反了；远景很暗、无参考的城堡/石拱门清晰层次；纹理低清、可见贴图拉伸 |
+| **R5** | 天空/云：渐变 + 云层，无纯色块 | **PARTIAL** | 天空：P207 composite 的 sky 子集 **132/132 tris、396/396 v、raw 396/396**（uv max 0）。云 P208：canonical default **UNTRACKED_NOT_COMPARED**（best overlap 5/106、counts_equal=false）；run8 numeric PASS（106/106 tris、318/318 v）但 raw **317/318**（1 ULP，pending `[P208]`）；`dword_7C84A4!=0` pano 高半区支路未实现 | **未通过**：天空紫灰、暗，只有大块横向色带/模糊纹理，无参考的明亮阴天云层；天空块边缘可见硬矩形接缝 |
+| **R6** | 光照：面有方向性明暗（太阳/环境光）、高光/阴影 | **PARTIAL** | 阶段 2 lighting 函数（`lighting.rs` 3 tests）verified；阴影条带 P447 **1536/1536 raw PASS**。但 gate **所有组 `engine_specular_enabled_vertices=0`**，高光/镜面路径完全没被测；没有最终像素级 lighting gate | **未通过 / 未验证**：画面明显偏暗，看不到参考那种方向光明暗/高光；`engine_specular_enabled_vertices=0` → specular 路径未被 gate 覆盖 |
+| **T1** | 隧道内壁/顶部：红白灯带、结构纹理正常 | **DATA GAP** | HILLS 的“隧道”是**混凝土拱桥/拱顶**，参考是**岩石明洞**；没有 tunnel 的 memory gate，且数据本身不是参考的岩石洞 | **未通过 / 数据缺口**：我们的是混凝土拱，不是参考的岩石明洞；内壁很暗，顶部中央有一串白亮/蓝斑，右上有大片矩形贴图平面；参考是亮混凝土拱+岩石质感、红白灯带 |
+| **T2** | 隧道内明暗：洞内曝光/灯带 | **UNVERIFIED** | **无 memory gate 覆盖洞内曝光/灯带**；旧 ambient 0.75→0.30、fog_density 等是参考图调参值，不能当推导值。T1 的数据缺口使曝光也不与参考岩石洞可比（data-gap caveat） | **未通过**：内容带 mean 15.9/18.3/37.3 vs 61.5/62.2/78.5（Δ −45.6/−44.1/−41.5）；过暗 |
+| **T3** | HUD 叠加：LAP/TIME/表盘位置与参考一致 | **PASS** | 同 H1：P207 hud_main **868/868 tris、2604/2604 v、raw PASS**；composite 1008/1008、3024/3024 raw（canonical default）。uk_tunnel 参考**没有 HUD**（`configs/s2_tunnel.yaml` `hud: false`）→ “与参考一致”无法图检（N/A）；本 PASS 只指 HUD 布局的 memory gate | **一致（两者都无 HUD）**：参考 uk_tunnel 没有 HUD，本 rig 也没有 → 状态一致；HUD 布局检查见 H1 |
+| **T4** | 反光/镜面：至少静态高光/环境色 | **UNVERIFIED** | gate 所有组 `engine_specular_enabled_vertices=0`（spec flags bit3 clear，raw 判据忽略该字段）；镜面/环境反射没有 gate | **未通过 / 未验证**：车尾有尾灯红色（灯晕），但没有参考那种明亮高光/环境反射；gate specular 未覆盖 |
+| **H1** | 布局：Lap/Map/Time/RearView/Position/Dials 位置、比例 | **PASS** | P207 composite：hud_main **868/868 tris、2604/2604 v、raw PASS**；sky 132/132（396 v）；fade 8/8（24 v）；**composite 1008/1008 tris、3024/3024 v、raw 3024/3024**（canonical default tick451 overlay）。caveat：`hud_canvas_width=2880`、`hud_opponents.name` 是 v4 反推 overlay state；7 组 oracle-derived state 0/7 有同 run 直接内存证据（M3） | **定性通过**：HUD 面板位置/比例与参考一致：左上 LAP+地图、TIME、顶部中央后视镜、右上 tuning 列表、左下 POSITION/RIVER、右下仪表；LAP 1/2 等文字位置一致 |
+| **H2** | 文本：字体、数字、颜色与参考一致 | **PARTIAL** | 字形路径/UV 属 P207 hud_main（raw 2604/2604；retail journal `atlas=yes font=true marker=true` 非 fallback）。显示的数字来自 state（tick451：`hud_time_row_draw`、`hud_best_lap_ticks` …），与参考 state 不同 | **部分**：字体/颜色同类；TIME `0:03.59`、best `1:33.84`、LAP `1/2` 一致；但参考对手行有分段时间（`- 0:21.xx`），我们显示 `---------`（state/数据） |
+| **H3** | 指针：速度/转速指针角度正确、长度贴合 | **PARTIAL** | 指针几何/UV 属 HUD main（P207 raw PASS）；**角度由 state 决定**（tick451 speed=0、countdown 0.953125 s）。没有“角度 vs 参考”的 gate | **定性通过**：转速针 ~7（rig `demo_rpm=7000`）、车速针近 0（0 kph）、gear N；与参考观感一致 |
+| **H4** | 后视镜/小地图：真实内容 | **PARTIAL** | 几何近 exact：present3 (A)（旧 pairfinal replay 轴，report-only）`mirror_viewport` 256,905 px MAE 0.000686/max 2/394 px，`hud_bezel` 0；minimap 线宽按 `_THRASH_drawlinemesh` **H/480**（2160→9 px，commit `b59e57ca`）为内存推导。镜内/地图内容随 state 变 | **部分**：都有真实内容；但后视镜里参考是明亮后方道路/树，我们几乎全黑；小地图白线轮廓形状不同（state 依赖） |
+| **H5** | 对手列表：真实内容 | **PARTIAL** | rank/grid_slot/paint_hsv 来自 raw_ad4 内存（+0x2A4/+0x1E8/+0xA20）；**name 8 行是 v4 draw487 glyph UV 反解**，`s4_oracleaudit`：7 组 **0/7** 有同 run 同 tick 直接内存证据（69 checks PASS） | **部分**：名单/顺序/颜色与参考一致（Ace、Wild 1、Bogey、Sleepy、Bully、Scream、Gotcha、River），POSITION 8/8；参考的每行时间我们显示为虚线（state 差异） |
+
+**15 项小计（memory-gated）**：PASS **3**（R1、T3、H1）；PARTIAL **7**（R4、R5、R6、H2、H3、H4、H5）；
+DATA GAP **2**（R3、T1）；UNVERIFIED **3**（R2、T2、T4）。
+
+**参考观感（Round 682 §7 定性，report-only）**：未通过 **9**（R1–R6、T1、T2、T4；其中 R3/T1 另标
+数据缺口，R6/T4 另标未验证）；一致 / N/A **1**（T3：两者都无 HUD）；定性通过 **2**（H1、H3）；
+部分 **3**（H2、H4、H5）。另：`hud_start` 车偏蓝（参考银白）、城堡位置不同、全画面偏暗。
+**没有任何一项被认证为“达到参考图观感”。**
+
+### 2.2 补充 5 项：memory-gate / state 覆盖缺口项（M1–M5）
+
+| # | 项 | 状态 | memory-gate 证据（current HEAD） | 与参考/未闭环的关系 |
+|---|---|---|---|---|
+| **M1** | **P208 cloud grid（云）** | **PARTIAL** | canonical default / w2880：`UNTRACKED_NOT_COMPARED`、numeric `NOT_COMPARED`、best overlap 5/106、counts_equal=false。run8：numeric PASS（106/106 tris、318/318 v），raw **317/318**；唯一坏点 v4_idx 164/eng_idx 163，rhw `0x3b140d53`→`0x3b140d52`（1 ULP）、u/v 各 1 ULP；raw pending `[P208]`。root cause 未定论（R673–676：torn-read 不被支持，R676 tick450 无 hybrid） | **不能**用 run8 的 317/318 代替 canonical default 的 gate 状态；也不能写 PASS。R5 天空/云仍差一块 |
+| **M2** | **specular / 高光路径** | **UNVERIFIED** | 所有 gate 组 `engine_specular_enabled_vertices=0`（P207 子集/P327/P328/P447/P448/P537/P538；例 default P327 spec_exact 12799 / ignored 6866、P328 5415 / 0、P447 126 / 1410、P448 24 / 60、P537 102 / 0、P538 6 / 0）。flags bit3 clear → spec 是死字段，raw 判据忽略 | 高光/环境反射路径完全没被测；R6/T4 的 PARTIAL/UNVERIFIED 都源于此；`paint_hsv→206 dark` 公式 UNKNOWN 也是相关缺口 |
+| **M3** | **oracle-derived state（7 组）** | **PARTIAL** | `s4_oracleaudit` 复核 7 组 **0/7** 有同 run、同 tick（或等价一帧前快照）直接内存证据（69 checks PASS）：`hud_canvas_width=2880`（v4 draw478 几何；读点 `dword_853A98`）、`hud_opponents.name` 8 行（v4 draw487 glyph UV）、`rival_primary_k` 7 个（v4 P328 两色簇）、`hud_map_mode=1`（v4 draw477/478；读点 0x7C3DB4）、`rival_extra_parts` 7 段（v4 P327 per-rival counts）、run8 `hud_best_lap_ticks=6006`（RECORDS.DAT +4 + 布局 + v4 UV；`dword_7C4B28` 未读）、R505 tick451 cloud grid（v4 draw2 312v 表；debug-only） | 0/7 直接内存；4 组有已知读点缺同 run 快照、2 组位置/公式 UNKNOWN、R505 cloud 仅 v4 反推。**H1/H2/H4/H5 的 PASS/PARTIAL 依赖这些 state** |
+| **M4** | **pano 高半区支路 `dword_7C84A4 != 0`** | **UNVERIFIED** | tick451 dump 该 dword=0，只实现了 else 分支；高半区 `[out3[i],out2[i],out1[i],out1[i+1]]`、texture `v81>7` 无 tick451 dump 证据（`STAGE4_FINAL.md` §6 第 5 条） | 与 R5 的天空相关；无该分支的 gate，不能写“天空全部闭合” |
+| **M5** | **P551 presentation blit / present 轴** | **UNVERIFIED** | P551：v4 draws/tris/verts 0/0/0，`UNTRACKED_NOT_COMPARED`、`NOT_CONTAINED_IN_ORACLE_BUFFER`，**out-of-scope**；present 从来是 report-only，不参与 gate（§1.5） | `ready=true` 要求所有 in-scope pipeline numeric+raw PASS；P551 不算。present final-HEAD (A)/(B) 只是 report-only |
+
+**20 项小计（memory-gated，按上表逐项状态合计）**：PASS **3**（R1、T3、H1）；PARTIAL **9**
+（R4、R5、R6、H2、H3、H4、H5、M1、M3）；DATA GAP **2**（R3、T1）；UNVERIFIED **6**
+（R2、T2、T4、M2、M4、M5）。3 + 9 + 2 + 6 = **20**。
+
+> **修正草稿的一处合计**：`s5_checklist682.md` §2 / `s5_checklist682_REPORT.md` §2.1 写“20 项小计
+> PASS 3 / PARTIAL 8 / DATA GAP 2 / UNVERIFIED 7”，但它自己的 M1–M5 逐项状态是
+> PARTIAL 2（M1、M3）+ UNVERIFIED 3（M2、M4、M5），与 15 项小计（PARTIAL 7、UNVERIFIED 3）相加
+> 应为 **PARTIAL 9 / UNVERIFIED 6**（3+9+2+6=20）。本文件以逐项状态为准；**PASS 3/20 不变**
+> （R1、T3、H1）。
+
+### 2.3 memory-gate 索引（canonical default / tick451，Round 678）
+
+`git diff --stat 42ce8c60..d2fc7417 -- crates configs scripts` 为空 → 当前 HEAD 的 engine/gate/config
+代码与 Round 678 canonical gate 相同，**无需重跑 gate 即可沿用**。gate 文件：
+`docs/data/round678_canonical_gate_result.json`（sha256 `d2ee989d6917d65f1f45c5dbf441a7c329ec6c14e8269d4f8ecf1b5ef5785dc6`，
+= `build/recon/round678/canon_gate_default.json`）。
+
+| pipeline | scope（gate 内） | v4 draws / tris / verts | matched tris / verts | numeric | raw-bit |
+|---|---|---:|---:|---|---|
+| **P207**（composite） | hud_main + sky + fade | 35 / 1008 / 3024 | 1008 / 3024 | PASS | PASS（3024/3024） |
+| ↳ hud_main | HUD 主列表/文字/仪表 | 14 / 868 / 2604 | 868 / 2604 | PASS | PASS（2604/2604） |
+| ↳ sky | 天空渐变/pano | 20 / 132 / 396 | 132 / 396 | PASS | PASS（396/396） |
+| ↳ fade | fade quad | 1 / 8 / 24 | 8 / 24 | PASS | PASS（24/24） |
+| **P327** | 主场景（static_main + rival main + plate + mirror） | 308 / 6555 / 19665 | 6555 / 19665 | PASS | PASS（19665/19665） |
+| **P328** | rival 206 dark/additive | 7 / 1805 / 5415 | 1805 / 5415 | PASS | PASS（5415/5415） |
+| **P447** | FRD chunk6 标线 + 阴影条带 | 169 / 512 / 1536 | 512 / 1536 | PASS | PASS（1536/1536） |
+| **P448** | lensflare | 14 / 28 / 84 | 28 / 84 | PASS | PASS（84/84） |
+| **P537** | start-light panel | 2 / 34 / 102 | 34 / 102 | PASS | PASS（102/102） |
+| **P538** | go glow | 1 / 2 / 6 | 2 / 6 | PASS | PASS（6/6） |
+| **P208** | cloud grid | 2 / 106 / 318 | —（未比较） | NOT_COMPARED | — |
+| **P551** | presentation blit | 0 / 0 / 0 | —（未比较） | NOT_COMPARED | out of scope |
+
+- 顶层：`numeric_pass_pipelines = [P207,P327,P328,P447,P448,P537,P538]`、
+  `pending_pipelines=[P208]`、`raw_bit_pass_pipelines = 同上 7 条`、`raw_bit_pending_pipelines=[]`、
+  `missing_in_scope_pipelines=[]`、`out_of_scope_pipelines=[P551]`、`ready=false`、
+  `status="stage4_v4_gate PARTIAL_NOT_READY"`。
+- P207 composite `status=MAPPED_COMPOSITE_FULL_NUMERIC_PASS`、`numeric_gate_scope=composite_full`、
+  `raw_bit_exact_status=PASS`、`composite_scope_granted=true`、`all_subsets_numeric_pass=true`、
+  `all_subsets_raw_bit_pass=true`、`not_granted_reasons=[]`。
+- 所有 numeric PASS 组均 `matched_tris == v4_tris`、`engine_only=0`、`v4_only=0`、
+  `coverage_agreement=1.0`、`pair_bad=0`、`failed_checks=[]`。P327 class 归因 =
+  `rival_main 10800 + rival_plate 42 + static_main 8079 + static_mirror 744` = 19665；
+  P328 = `rival_alpha206` 5415。
+- 所有组 `engine_specular_enabled_vertices=0`；x/y NDC 不在 raw-all 判据内（P537/P538 存在 1–2 ULP
+  的 NDC↔像素表示差），z/rhw/color/uv 仍全 exact。
+- **w2880**：`build/recon/round672/lead_gate_w2880.json` 与 canonical default 的全部非 hash /
+  非 inputs-path 字段相同（numeric PASS 7、pending P208、raw pending []、ready=false）。
+- **run8 v2**：`build/recon/round672/run8final2_gate_v2.json`（sha256 `b9157b32…`）：numeric **8/8**；
+  raw PASS 7、**raw pending [P208]**（317/318）。run8 P327/P328 顶点数（19434 / 5262）与 R505 不同，
+  是 per-run 对手车型不同，不是回归。
+- **6-tick**（Round 673，tick 451/453/459/460/461/462）：6/6 tick 的 numeric+raw PASS 都是
+  P327,P328,P447,P448,P537,P538；每 tick `pending=[P207,P208]`、`raw pending=[]`、`ready=false`。
+  这是 6 条已修 pipeline 的跨 tick 稳定性回归，**不是** 8 条全过。
+- **gate 本轮未重跑**（约束“只读/文档、不要 cargo”）；三配置仍 `PARTIAL_NOT_READY`、`ready=false`。
+
+---
+
+## 3. 未闭环 / 数据缺口清单（必须原样带到结论）
+
+1. **P208 云 / 唯一 in-scope raw 残差**：canonical default / w2880 为 `UNTRACKED_NOT_COMPARED`
+   （best overlap 5/106、counts_equal=false）；run8 numeric PASS 但 raw **317/318**（v4_idx 164 /
+   eng_idx 163；rhw `0x3b140d53` vs `0x3b140d52` 1 ULP；u/v 各 1 ULP）；root cause 未定论
+   （torn-read 不被支持；R676 tick450 两次 pass 均 clean T2 R、无 hybrid；无合法修法）→ **M1**。
+2. **oracle-derived state 7 组 0/7 直接内存**：`hud_canvas_width=2880`、`hud_opponents.name`、
+   `rival_primary_k`、`hud_map_mode=1`、`rival_extra_parts`、run8 `hud_best_lap_ticks=6006`、
+   R505 tick451 cloud grid。4 组有已知读点缺同 run 快照、2 组位置/公式 UNKNOWN、R505 cloud 仅
+   v4 反推；run8 tick450 cloud grid 已是同 run 内存（另计）→ **M3**；依赖它们的 H1/H2/H4/H5 的
+   PASS/PARTIAL 要带 caveat。
+3. **specular / 反射无 gate**：所有组 `engine_specular_enabled_vertices=0`（flags bit3 clear，
+   spec 是死字段）；高光/镜面/环境反射路径完全没测；`paint_hsv→206 dark` 公式 UNKNOWN。
+   → **M2**、R6/T4 的 PARTIAL/UNVERIFIED。
+4. **pano 高半区 `dword_7C84A4 != 0` 未实现**：tick451 dump 该 dword=0，只实现 else 分支；
+   高半区/`v81>7` 无 dump 证据 → **M4**；R5 云/pano 仍差一块，不能写“天空全部闭合”。
+5. **HILLS 数据缺口**：
+   - **R3 成排树**：有 TRE1/TRE2/TRF1/TRF2 图素、**无树几何**；`trees_at` 是参考图反投影 + greedy
+     拟合（`configs/s1_road.yaml`，自注 “Fitted, not derived”），不是 memory 证据。
+   - **T1 岩石明洞**：HILLS 是混凝土拱桥/拱顶，参考是岩石明洞；不应为参考图伪造岩石洞。
+   - 旧文档的其它数据限制（木栏仅白色 FNC1、石墙材质、车牌）本轮未逐项重验，仍按旧记录列为
+     未闭环参考差异，不声称已复现或已闭合 → **DATA GAP**（R3、T1）。
+6. **R2 路面色调/明暗层次没有 memory gate**：P327 只保证顶点 color u32 raw exact（19665/19665）
+   与 UV exact，**不是最终像素色调**；Round 682 的 region MAE 64.66 等只是 report-only；
+   旧 R2 阈值（Δ≤10）作废。→ **UNVERIFIED**。
+7. **T2 洞内曝光/灯带没有 memory gate**；旧 ambient/fog 值只是参考图拟合；且 T1 数据缺口使曝光
+   也不与参考岩石洞可比。**R4 的最终像素级光照**同样无 gate（只有几何/UV/函数级证据）。→ **UNVERIFIED/PARTIAL**。
+8. **三个 reference rig 是参考图拟合 legacy 值**（gamma、`trees_at`、`tex_gain_map`、`road_gain`、
+   `fog_density`、`sky_curve`、letterbox…），不是 memory-verified default；20 项的 memory-gate
+   状态不是这些 rig 的观感证明，结果也不是 memory 对齐证明。
+9. **旧 REFERENCE_ACCEPTANCE 数字/状态全部历史**；旧 drift guard 55.326 / 46.500 / 48.238 只是
+   regression note（本轮 MAE 更低 → 旧对称判据会报 DRIFT，不是 FAIL，不改 expected）。
+   旧 L607–620 的“三张都有信箱黑边 y85..1450”经 HUD-free 条带复测**仍成立**（ref 85/85；
+   candidate 86/86；不要用整行均值量）。
+10. **Round 682 `s1_road` 重复 run 非逐像素确定**：3 个 sha 不同（差异只在天空带 y 86..582 /
+    x 1014..2729）；run-to-run MAE 0.047897–0.092147、max 209；三次 reference MAE
+    53.0174/53.0332/53.0224（spread 0.016）；canonical = 第 1 次 run。`s2_tunnel`/`hud_start`
+    repeat 逐字节相同。未改代码去“修”它。
+11. **Round 682 参考图定性观测（s5-run682 §7）**：R1–R6 未通过；T1/T2/T4 未通过或未验证；
+    T3 一致（两者无 HUD）；H1/H3 定性通过；H2/H4/H5 部分。其中 **R1 构图左右镜像**（黄边线
+    在左 vs 参考在右）、**偏暗**（全帧均值低 31–48 级；R2 区域 Δ −58/−61/−75）、
+    **hud_start 车偏蓝**（参考银白）是最刺眼的新观测。旧 `build/metrics`（Dec 21）与新图差
+    old-vs-new MAE 32.448/49.986/0.81 → **旧图不能当 final-HEAD 证据**。
+12. **present 非 PASS**；final-HEAD present (A)/(B) 只是 report-only、不是参考图对照；legacy
+    `stage4_report_eligible=true` / `gate.status=PASS` 仍来自 2026-12-20 旧 audit（sha `83db3cdb…`）。
+    (B) 的 state caveat（truedefault 3840 vs canonical overlay width 2880）仍在；(A) 的 oracle
+    是旧 `nfs4-thrash` replay，不是 retail 真值。
+13. **P551 out-of-scope**（presentation blit，0 draws）；`ready=true` 还差所有 in-scope 的
+    numeric+raw（当前 canonical default/w2880 仍 pending P208；run8 raw pending P208）。
+14. **内存 gate 与参考观感冲突时以内存为准**（`PHASE_GOALS` 硬规则 3）：例如 R1 memory PASS 与
+    参考 FAIL 并存、minimap H/480 线宽是内存推导而旧 replay 是 5 px 自洽——不得为参考图或旧 replay
+    回退 memory-verified 的 shader/算法/线宽。
+
+---
+
+## 4. 结论（诚实）
+
+1. **阶段 5 检查已执行**：final-HEAD `d2fc7417` 上三张参考图新对照（report-only，无阈值）、
+   final-HEAD present (A)/(B) 重跑（report-only）、15+5 项逐项检查表与未闭环清单均已完成并落盘。
+2. **就参考图观感门槛而言，诚实结论仍是未达到“最低通过”**：三张全帧 MAE 40.630–53.017 / 255、
+   PSNR 11.09–13.75 dB、SSIM(gray) 0.484–0.540，candidate 全帧平均比 reference 暗 31–48 级；
+   定性上 R1–R6 未通过；T1/T2/T4 未通过或未验证；T3 一致/N/A（两者无 HUD）；H1/H3 定性通过；
+   H2/H4/H5 部分。**不是“三张参考图达标”。**
+3. **memory-gated 证据等级：PASS 3/20**（R1、T3、H1），PARTIAL 9、DATA GAP 2、UNVERIFIED 6；
+   其中 15 个 REFERENCE 项为 PASS 3 / PARTIAL 7 / DATA GAP 2 / UNVERIFIED 3。
+   3 个 PASS 只表示相关数值条件有 memory gate 覆盖，**不代表参考图观感通过**；R1 的 PASS 只指标线
+   几何/UV（且依赖 legacy rig 的 tick451 gate），不指本轮参考帧的构图方向。
+4. **现代 v4 gate 仍 `ready=false` / `PARTIAL_NOT_READY`**：canonical default 与 w2880 numeric+raw
+   PASS 7、pending P208（UNTRACKED_NOT_COMPARED）；run8 numeric 8/8、raw PASS 7、raw pending P208
+   （317/318，1 ULP）；6-tick 仅证 6 条已修 pipeline 稳定；oracle-derived state 7 组 0/7 有同 run
+   直接内存证据；specular=0 未覆盖；P551 out-of-scope。
+5. **present 仍只是 report-only**：(A) 0.220926890（对旧 replay 的回归轴）、(B) 1.050917286
+   （同 tick retail 对照）；不是 PASS、不是参考图对照，也不改变 gate 的 `ready` 结论。
+6. **阶段 5 的退出门槛是“逐项列清 + 诚实结论”，不是必须宣称画面一致**。本文件履行了报告义务，
+   但结论是未达到最低通过、未闭环项仍在（§3）→ **不得宣布阶段 5 / 整体完成**，也**不得**宣布
+   “8 条全部 PASS / gate ready=true / state 已全内存化 / present PASS”。
+
+---
+
+## 5. 复现命令 / 工件清单
+
+### 5.1 复现命令（cwd = `D:/GitHub/nfs4`；Round 682 已由 s5-run682 / s5-present682 执行）
+
+```bash
+# 1) final-HEAD 三张参考图 run（2730×1536，report-only；Round 682 s5-run682 已执行）
+CARGO_BUILD_JOBS=2 cargo build -p nfs4
+OUT=build/recon/round682/reference_final
+for cfg in s1_road s2_tunnel hud_start; do
+  ./target/debug/nfs4.exe --config "configs/$cfg.yaml" --width 2730 --height 1536 \
+      --frames 2 --screenshot "$OUT/$cfg.png" > "$OUT/$cfg.log" 2>&1
+done
+# 重复性：同一命令输出到 $OUT/repeat/（s1_road 另跑 run3）；随后生成指标
+python build/recon/round682/reference_final/compare_reference.py
+# canonical s1_road = 第一次 run 的 s1_road.png（sha 6a3c0baf…）；其余两次只在天空带抖动
+
+# 2) final-HEAD 4K present (A)/(B)（report-only；Round 682 s5-present682 已执行）
+python build/recon/round682/present_final/run_default_4k.py
+python build/recon/round682/present_final/run_truedefault_4k.py
+python tools/memory_recon/stage4_present_compare.py \
+  build/recon/round682/present_final/present_engine_4k.png \
+  build/recon/journals/pairfinal.rdc_4k.png \
+  --json build/recon/round682/present_final/present_compare.json
+python tools/memory_recon/stage4_present_compare.py \
+  build/recon/round682/present_final/present_engine_4k_truedefault.png \
+  build/recon/agent_round505/same_tick_hud_v4/same_run_4k.png \
+  --json build/recon/round682/present_final/present_compare_truedefault_vs_tick451_retail.json
+# class 诊断（report-only）：
+python tools/memory_recon/analyze_present_classes.py \
+  --engine-png build/recon/round682/present_final/present_engine_4k.png \
+  --oracle-png build/recon/journals/pairfinal.rdc_4k.png \
+  --journal-dir build/recon/extracted/pairfinal_phase1/journal \
+  --present-json build/recon/round682/present_final/present_compare.json \
+  --out-dir build/recon/round682/present_final/present_classes
+
+# 3) memory gate（Round 682 未重跑；命令见 docs/STAGE4_FINAL.md §7；
+#    canonical default 现为 numeric+raw PASS 7、pending P208，ready=false → exit 1 是既有行为）
+# python tools/memory_recon/stage4_v4_gate.py --trace ... --v4-vb ... --meta ... --out-json ...
+
+# 4) 文档本地链接
+python scripts/check_doc_links.py
+```
+
+> `scripts/check_reference_metrics.sh` 本轮**没有运行**（避免覆盖 `build/metrics` 的旧证据）；
+> 它只是 round175 的旧 drift guard，不是 Stage-5 门槛。旧 `build/metrics/*.png` 不能当 final-HEAD
+> 证据（§1.4）。
+
+### 5.2 工件清单
+
+| 路径（gitignored 的 `build/recon/` 另注明） | 内容 / sha256 |
+|---|---|
+| `docs/STAGE5_FINAL.md` | 本文件（新增） |
+| `docs/PHASE_GOALS.md` | 阶段 5 段加 Round 682 blockquote（本文件链接） |
+| `build/recon/round682/s5_checklist682.md` | 草稿（394 行；sha256 `d1b89580e2435c2b16a676e7cc71d145c177fe42b6358f8aa02a3fd79a509123`） |
+| `build/recon/round682/s5_checklist682_REPORT.md` | 检查表 REPORT |
+| `build/recon/round682/s5_run682_REPORT.md` | 三图 run 报告（sha256 `b389e0915c5f455e042327ec7e4d78df5fd7c7c09e50a835347ff29b109028db`） |
+| `build/recon/round682/s5_present682_REPORT.md` | present 重跑报告（sha256 `7ce53be1dd8c2e459d5f3be36324462856fc71c0f599412a1ca23af405596b2c`） |
+| `build/recon/round682/reference_final/s1_road.png` / `s2_tunnel.png` / `hud_start.png` | canonical 三图（sha 见 §1.1；2730×1536 RGBA） |
+| `build/recon/round682/reference_final/repeat/` | 重复性 run（s1_road 第 2/3 次、s2_tunnel、hud_start） |
+| `build/recon/round682/reference_final/metrics_report.json` | 全帧/通道/内容带/tile/letterbox/repeat 全部指标（sha256 `7f2620964c089973cb7379ea7cb2b65983b08352c90daeec9f291ffd4d7e77cd`） |
+| `build/recon/round682/reference_final/provenance_sha256.txt` | binary / config / 参考图 sha 快照 |
+| `build/recon/round682/reference_final/compare_reference.py` | report-only 比较脚本 |
+| `build/recon/round682/reference_final/road_region_25_45_62_80.json` | 旧 R2 区域（report-only） |
+| `build/recon/round682/reference_final/{s1_road,s2_tunnel,hud_start}.log` | 三次 run 的完整 stdout+stderr |
+| `build/recon/round682/reference_final/*_diff_x4.png`、`contact_sheet_ref_vs_finalHEAD.png`、`s1_road_crop_road.png` | 对照/diff 可视化（report-only） |
+| `build/recon/round682/present_final/present_engine_4k.png` | (A) PNG（sha `49ad7c1d…`，3,675,729 B） |
+| `build/recon/round682/present_final/present_engine_4k_truedefault.png` | (B) PNG（sha `f6f96219…`，3,670,105 B） |
+| `build/recon/round682/present_final/present_compare.json` | (A) 对比（legacy `stage4_report_eligible=true` 读旧 audit） |
+| `build/recon/round682/present_final/present_compare_truedefault_vs_tick451_retail.json` | (B) 对比 |
+| `build/recon/round682/present_final/present_classes/present_class_stats.json` | (A) class 诊断（report-only） |
+| `build/recon/round682/present_final/{run_default_4k.py,run_truedefault_4k.py,default_state.json,truedefault_state.json,truedefault_trace.bin}` | present run 工件 |
+| `docs/data/round678_canonical_gate_result.json` | canonical default gate（sha256 `d2ee989d…`；当前 default 基线） |
+| `docs/data/round678_tick451_canonical_overlay.json` | canonical tick451 overlay（sha256 `e95c74e3…`） |
+| `build/recon/round672/run8final2_gate_v2.json` | run8 gate（sha256 `b9157b32…`；numeric 8/8、raw pending P208 317/318） |
+| `build/recon/round672/lead_gate_w2880.json` | w2880 gate（sha256 `48b5c96d…`；与 canonical 非 hash 字段相同） |
+| `build/recon/round673/s4_multi673_REPORT.md` | 6-tick 稳定回归（只证 6 条已修 pipeline） |
+| `build/recon/round678/s4_oracleaudit_REPORT.md` | 7 组 oracle-derived state 0/7（69 checks PASS） |
+| `build/recon/round681/s5_plan681_REPORT.md` | 阶段 5 plan（口径、应含内容） |
+| 外部未改输入 | `build/recon/journals/pairfinal.rdc_4k.png`（sha `4cca14b7…`）、`build/recon/agent_round505/same_tick_hud_v4/same_run_4k.png`（sha `5a48141e…`） |
+
+> 说明：表中部分较短的 sha 是既有报告里的缩写（`…`），完整值以 §1.1 与各 REPORT 为准。
+
+### 5.3 本轮文档改动与校验
+
+- 新增 `docs/STAGE5_FINAL.md`（本文件）。
+- `docs/PHASE_GOALS.md` 阶段 5 段加 blockquote：
+  “Round 682 Stage-5 final 报告已写（见 STAGE5_FINAL.md）；阶段 5 只有 report-only，未宣布整体完成”。
+- 未改任何代码 / config / script / gate 阈值；未跑 cargo、未启动 nfs4、未访问 `E:\NFS4`。
+- 校验：`python scripts/check_doc_links.py`（本轮在 worktree 执行，结果见
+  `build/recon/round682/s5_doc682_REPORT.md`）；可选
+  `python scripts/check_alignment_policy.py`。
+
+---
+
+## 6. 写稿记录
+
+- 本稿由 Round 682 子任务 `s5-doc682` 写：worktree `build/tmp/wt_round682_s5doc`、branch
+  `round682-s5-doc`、base `d2fc7417`。只新增本文件并修改 `docs/PHASE_GOALS.md` 阶段 5 段的
+  blockquote；没有 cargo / 游戏 / `E:\NFS4` / 代码或 config 改动。
+- 数字与结论全部来自 `build/recon/round682/s5_checklist682.md`（草稿）、
+  `s5_checklist682_REPORT.md`、`s5_run682_REPORT.md`、`s5_present682_REPORT.md`、
+  `reference_final/metrics_report.json` 与 committed gate JSON（§5.2）；没有新造实验数字；唯一
+  重算的是 §2.2 的 20 项状态合计（按草稿逐项状态 sum：PARTIAL 9 / UNVERIFIED 6，并注明草稿的
+  “8 / 7”小计与它自己的逐项状态不一致）。明细写稿/校验报告：`build/recon/round682/s5_doc682_REPORT.md`（gitignored）。
+- 状态一句话：**阶段 5 检查已执行；参考图观感未达到“最低通过”；memory-gated 证据 PASS 3/20；
+  gate `ready=false`；未宣布整体完成。**

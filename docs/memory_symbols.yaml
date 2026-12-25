@@ -520,6 +520,27 @@ layouts:
         confidence: verified
         evidence: "sub_4F48D0 sets *(BYTE*)(racer+136)=0; sub_4F6EF0/orientation_update_function receives 64 from sub_4F7020 or 32 from sub_4F7000: if accumulator racer+0x8C > 0.03125 OR (--*(BYTE*)(racer+136)==0) it calls sub_5076B0, sets byte136=n (32/64) and accumulator=0; this byte is a countdown to periodic orientation renormalization (from init 0 the pre-decrement wraps to 255, so later snapshots show 213/215); pairfinal racer0=0, racer1=213, racer7=215; bytes 0x89..0x8B are not referenced and remain UNKNOWN"
 
+      - name: orientation_renorm_align_pad_0
+        offset: 0x89
+        type: u8
+        phase: race
+        confidence: verified
+        evidence: "PADDING (static proof, round675): byte racer+0x89 between u8 orientation_renorm_timer (0x88) and 4-byte-aligned f32 orientation_accumulator (0x8C); the full-exe disasm (build/recon/round655_nfs4.disasm.txt) has no racer-backed '+0x89]' operand, and all '+0x8a]' hits are [ebp+0x8a] stack slots; 40/40 racers (5 full dumps x 8) = 0."
+
+      - name: orientation_renorm_align_pad_1
+        offset: 0x8A
+        type: u8
+        phase: race
+        confidence: verified
+        evidence: "PADDING (static proof, round675): byte racer+0x8A between u8 orientation_renorm_timer (0x88) and 4-byte-aligned f32 orientation_accumulator (0x8C); the full-exe disasm (build/recon/round655_nfs4.disasm.txt) has no racer-backed '+0x8A]' operand, and all '+0x8a]' hits are [ebp+0x8a] stack slots; 40/40 racers (5 full dumps x 8) = 0."
+
+      - name: orientation_renorm_align_pad_2
+        offset: 0x8B
+        type: u8
+        phase: race
+        confidence: verified
+        evidence: "PADDING (static proof, round675): byte racer+0x8B between u8 orientation_renorm_timer (0x88) and 4-byte-aligned f32 orientation_accumulator (0x8C); the full-exe disasm (build/recon/round655_nfs4.disasm.txt) has no racer-backed '+0x8B]' operand, and all '+0x8a]' hits are [ebp+0x8a] stack slots; 40/40 racers (5 full dumps x 8) = 0."
+
       - name: orientation_accumulator
         offset: 0x8C
         type: f32
@@ -897,6 +918,27 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "sub_44E150 lines 22-24 writes *(DWORD*)(v5+1364)= (dot(racer.forward @0x4C, VRoad[road_node].forward @+24/+28/+32) comparison with 0.0) XOR dword_7C4CF0. IDA disasm 0x44E1FD..0x44E288 confirms EAX=racer+0x4C, EDX=&VRoad.forward (loaded from +0x18/+0x1C/+0x20 of the 84-byte VRoad record), call sub_5470C0, fldz/fcompp then XOR the global reverse-direction setting; result bitfield written to racer+1364=0x554. Readers: sub_401810:16 reads *(DWORD*)(v2+1364)==0 when flags&4 to set dword_5CB418, then combines with sub_41C9C0 sector direction into dword_5CB424; sub_40BDF0:70-74 uses it to set/clear Racer flags bit 0x2 at +0x5A9 and copies it to another racer. Best reading: driving-direction/heading-alignment flag (inferred label, writer/readers exact). All observed samples (5 dumps×8 racers) are 0; writer can produce 1 via the XOR."
+
+      - name: ai_update_timeslice_state
+        offset: 0x5B8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 0/1/2 AI update-timeslice gate state at racer+0x5B8 (1464): sub_401300:6 reads it; state 2 with racer_state_flags byte 0x5A8 bit0 clear writes 1 and returns true (:15,:16) without a slot test; default/state 0/1 writes 1 (:19), then bit0 set writes 2 and returns false (:23,:24), otherwise returns sub_5191E0(8, racer_index=*(u32*)racer)==0 (:26), i.e. (racer_index + tick/2)%4==0, true only on the racer's periodic 8-tick slot (disasm 0x40130d,0x401326,0x40133f,0x401350-0x401364). Reset by sub_419530:10; called at the top of sub_41BC40:7, whose callers 0x404cd1/0x4123b0/0x41930d are the AI update paths. 40/40 racers: racer0=0, racers1..7=1."
+
+      - name: ai_reposition_target_state
+        offset: 0x5BC
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 0/1/2 AI reposition-target state at racer+0x5BC (1468): sub_41BC40:11 reads it; state 1 calls sub_40CCC0 (tests flags504 0x10/0x20) and on success sub_40CC60 (sets racer_state_flags bit2 and calls sub_4189F0/sub_4038A0) then sets 2 (:20); state 2 calls sub_40CB50 (tests ai_reposition_target_racer_ptr 0x67C via sub_40CA40/sub_40C9E0) and on exhausting the target calls sub_40CBD0 and wraps to 1 (:29); state 0 sets 2, and if flags&2 calls sub_4F4590(dword_7C4CF0,0), sub_40CBD0 and sets 1 (:36-41). 40/40 racers: racer0=0, racers1..7=2."
+
+      - name: ai_slot_state_reserved_word
+        offset: 0x5C0
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x5C0 (1472): full-exe operand scan finds no racer access; the three raw '+0x5C0]' hits are 0x437b65 and 0x50c29b (both indexing the unrelated 0x5E05B4 + 1512*idx record array) and 0x539373 (another object's edx+0x5C0, used as a 16-byte-record count together with its +0x5C4 pointer); no writer/reader reaches racer+0x5C0; 40/40 racers = 0. Bounded by ai_reposition_target_state (0x5BC) and road_lane_index (0x5C4)."
 
       - name: road_lane_index
         offset: 0x5C4
@@ -2165,6 +2207,62 @@ layouts:
         phase: race
         confidence: verified
         evidence: "current physical gear; pairfinal racer0=2, consistent with requested_gear=2 at the start line"
+
+      - name: downshift_flag
+        offset: 0x454
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 gear-shift direction flag at racer+0x454 (1108): sub_4FE130:85,115,130 sets it to 1 when the current gear (0x453) steps down to current-1 / current-2 (v19/v20), and :144 sets it to 0 when stepping up (v14); sub_4FEB60:236 sets it to (current_gear > requested_gear && requested_gear > 1), i.e. 1 only on a downshift, and :50,:217,:226 set 0 on upshifts/reset; reset path sub_40E340:22 clears it. 40/40 racers = 0."
+
+      - name: input_bit4_flag
+        offset: 0x455
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 input flag at racer+0x455 (1109): sub_460A90:16 writes (byte_81A897 & 0x10)!=0 (disasm 0x460b48); the same byte gates the shift-progress ramp: sub_4FFA20:488-489 and sub_500F20:115-117 zero 0x45C when it is 0, sub_4FFA20:512 (and :69 on over-rev) sets it to 1, sub_4FEB60:54 sets it 1 on reset; sub_40E340:23 clears it. Readers branch on it at sub_500F20:146,148,190,391,501, sub_501860:199, sub_5014E0:56, sub_502900:6 and sub_50BDD0:60. 40/40 racers = 0."
+
+      - name: input_bit5_flag
+        offset: 0x456
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 input flag at racer+0x456 (1110): sub_460A90:17 writes (byte_81A897 & 0x20)!=0 (disasm 0x460b63). Also written from the scheduled per-racer event state by sub_40AD80:23 (state 1 -> 1) and :27 (state 2 -> 0), and from bit 0 of profile word_87E408[64*grid_slot] by sub_5241C0:53; read by sub_428C40:80 (selects sub_427BE0) and copied into a snapshot byte by sub_524CB0:39. 40/40 racers = 0."
+
+      - name: gear_shift_align_pad
+        offset: 0x457
+        type: u8
+        phase: race
+        confidence: verified
+        evidence: "PADDING (static proof, round675): 1 byte racer+0x457 between the three u8 flags (0x454..0x456) and the u16 gear_shift_delay_timer at 0x458; full-exe disasm has no '+0x457]' operand and no racer-backed indexed reference; 40/40 racers = 0."
+
+      - name: gear_shift_delay_timer
+        offset: 0x458
+        type: u16
+        phase: race
+        confidence: inferred
+        evidence: "u16 gear-shift delay countdown at racer+0x458 (1112): loaded from handling-spec word [handling_spec_ptr+20] after every gear change (sub_4FE130:89,119,134,147 and sub_4FEB60:219,229,239); decremented when positive at sub_4FEB60:180 ((*(int*)(racer+0x456)>>16)>0 ; --*(u16*)(racer+0x458), the dword load is the compiler's way of reading the aligned word 0x458); converges to 0; a nonzero value blocks shifts in sub_4FFA20:194,294,656 and sub_500F20. 40/40 racers = 0."
+
+      - name: input_action6_flag
+        offset: 0x45A
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 input action flag at racer+0x45A (1114): sub_460A90:18 writes (byte_81A897 & 0xF)==6; read by sub_40B920:11, where a nonzero flag enters the branch using dword_87F364[20*racer_index] and compares dword_853B5C against dword_87F3B0[...]. 40/40 racers = 0."
+
+      - name: input_action1_flag
+        offset: 0x45B
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 input action flag at racer+0x45B (1115): sub_460A90:19 writes (byte_81A897 & 0xF)==1; read by sub_40B800:16 when dword_7C4BEC==0. 40/40 racers = 0."
+
+      - name: shift_progress
+        offset: 0x45C
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "i32 shift-progress ramp 0..384 at racer+0x45C (1116): cleared when 0x455 is 0 by sub_4FFA20:488-489 and sub_500F20:115-117; incremented by 1/3/4 per tick depending on handling-spec field +224 (1/2/other) and clamped at 384 by sub_4FFA20:512-539 and sub_500F20:122-144; sub_500EB0:9-13 returns a curve factor sub_500E60(progress/384)*flt_59BCE8 that scales tire force in sub_5008C0:150-157. 40/40 racers = 0."
 
       - name: requested_steering
         offset: 0x460

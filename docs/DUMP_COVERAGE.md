@@ -1,5 +1,15 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round675 合并计数（s1-gap675）：全 layout fields 625、covered 3243、unknown 265、gaps 24**（Racer 486 fields / covered 2535 / unknown 237 / gaps 17；其它 layout 不变）。
+
+> **Round 675（2026-12-25）**：静态闭合 Racer 3 个 gap（14 fields / 27 B）：
+> 0x89..0x8C 三个 orientation_renorm 对齐 padding（verified）；0x454..0x460 的
+> 换挡/输入区（downshift_flag、input_bit4/5_flag、input_action6/1_flag、
+> gear_shift_delay_timer、shift_progress + 1 个 padding）；0x5B8..0x5C4 的两个 AI
+> 门控状态（ai_update_timeslice_state、ai_reposition_target_state）+ 1 个 reserved word。
+> 避开 s1-mine674 正在挖的 0xF0..0xF8 / 0x1A4..0x1D4 / 0x5D0..0x5F4 / 0x6B4..0x6E4。
+> 详见文末 Round675 小节。
+
 > **Round674 合并计数（s1-gap674 + s1-localacc）：全 layout fields 611、covered 3216、unknown 292、gaps 27**（Racer 472 fields / covered 2508 / unknown 264 / gaps 20；其它 layout 不变）。
 
 > **Round 674（2026-12-25，s1-localacc）**：把 Racer gap **0x428..0x434（12 B）** 闭合为 3 个
@@ -3140,3 +3150,89 @@ inputlive2）×8 racer=40 与两份 numbers-only golden 的逐字段 bitwise 值
   round664..674 11 个旧测试文件的累计计数改为 472/2508/264/20 与 611/3216/292/27；
   round664/665 的 `gaps[15..17]` 索引改为 14..16（0x428..0x434 从 gaps 删除后前移）。
   quant `build/recon/round674/s1_localacc_quant.json`。
+
+## Round675：Racer 三个 gap 的静态闭合（14 fields / 27 B）
+
+只读 5 个 full dump（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2）× 8 racer = 40、
+两份 numbers-only golden、既有 Hex-Rays 语料 `re/decompiled/all/*.c` 与全 exe 反汇编
+`build/recon/round655_nfs4.disasm.txt`。**没有新采集、没有写 `E:\NFS4`、没有改
+`nfs4-align`、没有跑 cargo**。与 s1-mine674 的范围（0xF0..0xF8、0x1A4..0x1D4、
+0x5D0..0x5F4、0x6B4..0x6E4）不重叠。
+
+### 0x89..0x8C — 3 个对齐 padding（verified）
+
+位于 u8 `orientation_renorm_timer`(0x88) 与 4 字节对齐 f32 `orientation_accumulator`(0x8C)
+之间的 3 个填充字节。全 exe 反汇编无 `+0x89]`/`+0x8B]` 操作数；101 个 `+0x8a]` 命中全部是
+`[ebp+0x8a]` 栈槽（非 racer 访问）；40/40 为 0。命名
+`orientation_renorm_align_pad_0/1/2`（u8，`PADDING (static proof, round675)` 证据前缀，
+沿用 Round665 FogRegion / Round670 的规则）。
+
+### 0x454..0x460 — 换挡/输入/进度（8 fields）
+
+| offset | type | name | confidence |
+|---:|---|---|---|
+| 0x454 | u8 | `downshift_flag` | inferred |
+| 0x455 | u8 | `input_bit4_flag` | inferred |
+| 0x456 | u8 | `input_bit5_flag` | inferred |
+| 0x457 | u8 | `gear_shift_align_pad` | verified |
+| 0x458 | u16 | `gear_shift_delay_timer` | inferred |
+| 0x45A | u8 | `input_action6_flag` | inferred |
+| 0x45B | u8 | `input_action1_flag` | inferred |
+| 0x45C | i32 | `shift_progress` | inferred |
+
+- **0x454**：`sub_4FE130:85,115,130` 在 current_gear 降到 current-1/current-2 时置 1、
+  `:144` 在上挡（current+1）时置 0；`sub_4FEB60:236` 置
+  `current_gear > requested_gear && requested_gear > 1`（降挡）为 1；`sub_40E340:22` 清零。
+- **0x455/0x456**：`sub_460A90:16-17` 直接写 `(byte_81A897 & 0x10)!=0` /
+  `(byte_81A897 & 0x20)!=0`（disasm 0x460b48/0x460b63）。0x455 还门控换挡进度：`sub_4FFA20:488-489`
+  / `sub_500F20:115-117` 在该字节为 0 时清 0x45C；`sub_4FFA20:69,512` 在超转/自动换挡时置 1，
+  `sub_4FEB60:54` 复位置 1，`sub_40E340:23` 清零；多个 handling 函数分支读取。0x456 另由
+  `sub_40AD80:23,27`（每 racer 调度事件状态 1/2）与 `sub_5241C0:53`（AI profile word bit0）
+  写入，被 `sub_428C40:80` 读取、`sub_524CB0:39` 拷入快照字节。
+- **0x457**：padding（u16 0x458 的对齐间隙），无 `+0x457]` 操作数，40/40 为 0。
+- **0x458**：每次换挡从 handling spec `[handling_spec_ptr+20]` 装载（`sub_4FE130:89,119,134,147`、
+  `sub_4FEB60:219,229,239`）；`sub_4FEB60:180` 在为正时自减；非零时阻断换挡
+  （`sub_4FFA20:194,294,656` 等）。
+- **0x45A/0x45B**：`sub_460A90:18-19` 写 `(byte_81A897 & 0xF)==6` / `==1`；前者被
+  `sub_40B920:11` 读取（进入 dword_87F364/dword_87F3B0 计时分支），后者被
+  `sub_40B800:16`（`dword_7C4BEC==0`）读取。
+- **0x45C**：0..384 的换挡进度。0x455==0 时清 0（`sub_4FFA20:488-489`、`sub_500F20:115-117`）；
+  `sub_4FFA20:512-539` / `sub_500F20:122-144` 按 spec+224 取 1/2/其他时每 tick 增 1/3/4，
+  上限 384；`sub_500EB0:9-13` 用 `sub_500E60(progress/384)*flt_59BCE8` 生成曲线因子，
+  `sub_5008C0:150-157` 将其乘入轮胎力。
+
+### 0x5B8..0x5C4 — 两个 AI 0/1/2 门控状态 + reserved（3 fields）
+
+| offset | type | name | confidence |
+|---:|---|---|---|
+| 0x5B8 | u32 | `ai_update_timeslice_state` | inferred |
+| 0x5BC | u32 | `ai_reposition_target_state` | inferred |
+| 0x5C0 | u32 | `ai_slot_state_reserved_word` | verified |
+
+- **0x5B8**：`sub_401300:6` 读该 0/1/2 状态；0/1→1（:15,:19），
+  `racer_state_flags`(0x5A8) bit0 置位→2 并返回 false（:23），state2 且 bit0 清→1（:15）；
+  state1 且 bit0 清时调用 `sub_5191E0(8, racer_index)`（:26；disasm 0x40130d/401326/40133f/
+  401350-401364），其返回 `(racer_index + tick/2)%4 != 0`，所以本函数仅在
+  `(racer_index+tick/2)%4==0` 的 racer 轮转时隙返回 true。`sub_419530:10` 复位 0；
+  `sub_41BC40:7` 在 AI 更新前调用，调用点 0x404cd1/0x4123b0/0x41930d。
+  40/40：racer0=0，racers1..7=1。
+- **0x5BC**：`sub_41BC40:11` 读该 0/1/2 状态；state1 调 `sub_40CCC0`（flags504 0x10/0x20），
+  成功时 `sub_40CC60`（置 racer_state_flags bit2，调用 sub_4189F0/4038A0）后写 2（:20）；
+  state2 调 `sub_40CB50`（经 sub_40C9E0/sub_40CA40 判 0x67C target racer），耗尽时
+  `sub_40CBD0` 后写 1（:29）；state0 写 2，flags&2 时调 `sub_4F4590(dword_7C4CF0,0)`、
+  sub_40CBD0 后写 1（:36-41）。40/40：racer0=0，racers1..7=2。
+- **0x5C0**：reserved u32。全 exe 无 racer 访问；3 个 raw `+0x5C0]` 命中中
+  0x437b65/0x50c29b 是 `0x5E05B4 + 1512*idx` 的另一对象表，0x539373 是别的对象的
+  edx+0x5C0（16-byte 记录数，配 +0x5C4 指针）；40/40 为 0。
+
+### 计数与 golden
+
+- Racer fields 472→**486**，covered 2508→**2535**/2772（91.45%），unknown 264→**237**，
+  gaps 20→**17**（0x89..0x8C、0x454..0x460、0x5B8..0x5C4 消失；余最大 gap 0x6B4..0x6E4 48 B）。
+- 全 layout fields 611→**625**、covered 3216→**3243**、unknown 292→**265**、gaps 27→**24**；
+  实例级 unknown 2252→**2036** B（8×237 + CameraPose 12 + 2×8×8）。
+- 两份 golden 各 +14 key×8 racer，逐字段与 raw dump bitwise 一致：只有 0x5B8=1、0x5BC=2
+  在 racers1..7 非零（racer0=0），其余新键 40/40 全 0。
+- 回归 `tools/memory_recon/test_racer_round675_fields.py`（3 tests）；round664..674 的
+  12 个旧测试文件的累计计数改为 486/2535/237/17 与 625/3243/265/24，并把 round664/665 的
+  gap 索引断言从 14..16 前移到 12..14（0x89..0x8C、0x454..0x460 从 gaps 删除）。

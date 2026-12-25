@@ -1,15 +1,17 @@
 # 阶段 4 最终汇总报告（草案）：v4 tick451 内存数值 gate + present
 
-日期：2026-12-25（Round 673 撰写；Round 674 文档审计更新）。基线：`44c40efb`（Round 673 合并后；
+日期：2026-12-25（Round 673 撰写；Round 674/675 文档审计更新）。基线：`6cc2d138`（Round 674 合并后；
 初稿基于 `2bd16c1a`）。状态：**草案；阶段 4 接近完成但未 `ready`；阶段 5 未开始。**
 
 相关文档：[STAGE4_STATUS.md](STAGE4_STATUS.md)、[Round 671 交接](HANDOFF_2026-12-21_ROUND671.md)、
 [Round 672 交接](HANDOFF_2026-12-21_ROUND672.md)、[Round 673 交接](HANDOFF_2026-12-21_ROUND673.md)、
+[Round 674 交接](HANDOFF_2026-12-21_ROUND674.md)、
 [PHASE_GOALS.md](PHASE_GOALS.md) 的“阶段 4”段。
 
 > 本稿是汇总报告草案，**不是阶段 4 完成/验收通过的公告**。数字均读自已落盘的工件；初稿没有
-> 重跑 gate、没有 cargo、没有新增实验，也没有用图片/MAE/SSIM 选参。Round 674 文档审计只同步
-> Stage1 计数、p208cap3 取证结果与状态表述（不改任何 gate 数字）。`ready=false` 与剩余项见 §6。
+> 重跑 gate、没有 cargo、没有新增实验，也没有用图片/MAE/SSIM 选参。Round 674 文档审计同步
+> Stage1 计数、p208cap3 取证结果与状态表述，Round 675 文档审计再同步 Stage1 611/3216/292/27
+> 与 p208hyp 发现（均不改任何 gate 数字）。`ready=false` 与剩余项见 §6。
 
 ## 0. 结论摘要
 
@@ -24,6 +26,13 @@
 
 - **唯一 in-scope 的 raw 残差**是 run8 的 **P208：317/318**（一个顶点 `rhw` 1 ULP，见 §1.5）；
   run8 numeric 已经 **106/106 PASS**。
+
+- **Round 674 `p208hyp`**：torn-read 假设**不被支持**（run8 的 primary dump 是 present hook 的
+  `onEnter` 内同步 `readByteArray`，无并发写者）；新发现 **primary dump 的 tick 标签滞后一帧**
+  （`primary_tick452` 逐位 = 捕获 tick451 → **run8 tick451 oracle = hook tick450 帧**）；按 retail
+  driver 3-chunk store 顺序枚举 T2↔T1 全部 prefix 状态无一 == hybrid；1-ULP 同点变体是普通现象
+  （fresh tick451 8 组 16/16 clean；run8 8 组 15/16 clean，唯一 miss = hybrid）。**不改 gate；
+  P208 仍 317/318、pending `[P208]`。**（§1.5、§6）
 - default 仍有 **P207 numeric FAIL**：composite 956/1008、hud_main 816/868；P208 仍
   `UNTRACKED_NOT_COMPARED`（best overlap 5/106）。w2880 下 P207 已 1008/1008 granted，
   但 P208 同样 `UNTRACKED_NOT_COMPARED`。所以 **ready=false 在 w2880 只因 P208，在 default
@@ -32,7 +41,7 @@
   pending=[]` 不表示未 numeric PASS 的 P207/P208 raw 已通过**：default 的 P207 raw 是
   NOT_EXACT（2790/2868），P208 是 `UNTRACKED_NOT_COMPARED`。
 - 数值级（§1–§4）与画面级（§5）分开：present 是 report-only，不参与 gate。
-- 阶段 1 剩 **32 gaps**（Racer 25；fields 592 / covered 3140 / unknown 368），阶段 5 未开始（§6）。
+- 阶段 1 剩 **27 gaps**（Racer 20；fields 611 / covered 3216 / unknown 292；Racer 472 / 2508 of 2772 = 90.48% / 264 unknown / 20 gaps，instance unknown 2252，最大 gap 48 B），阶段 5 未开始（§6）。
 
 ## 1. 数值级 gate（tick451、960×540）
 
@@ -193,7 +202,30 @@ fade 1d/24v/8t（draw 0）。三块都用同一 `full_candidate_stats()`；**当
   rejected near-plane 中间 slot（x87 64-bit 中间舍入 caveat，不影响 final）。captured 入口 vs
   `cloud_project` 仍非逐位（x/y/rhw 0/47）。**结论：本 run 证据不支持 per-call 输入微差解释
   run8 hybrid，没有合法修法；run8 tri54 的 hybrid R 仍 UNKNOWN，P208 raw 仍 317/318、pending
-  [P208]。** 还缺 run8 自己 tick451 的入口现场或逐指令 trace（p208cap3 是另一个 run）。
+  [P208]。** 还缺 run8 自己 hook tick450 帧的入口现场或逐指令 trace（p208cap3 是另一个 run）。
+
+- **Round 674 `p208hyp`（无 tracked 改动、无 commit；报告 `build/recon/round674/s4_p208hyp_REPORT.md`）**：
+  - **torn read（读时被并发写）不成立**：run8 的 1,223,160 B primary dump 在 present hook 的
+    `onEnter` 里同步 `readByteArray`（`capture_globals_retail.py` 的 `onPresent`；目标线程回调内，
+    读的期间游戏线程不会继续 → 无并发写者）；round673 的 `primary_tick451/452.bin` 是 Python
+    `readmem` 异步读，但两个 dump 自身 coherent（`primary_tick452` 46/46 unique accept 逐位命中）。
+  - **新发现：primary dump 的 tick 标签滞后一帧**：`primary_tick452.bin` 的 R 记录逐位 = 捕获的
+    tick451 clip out（v `40b5a5ea`…），`primary_tick451.bin` 低一个 scroll step（0.0015）；捕获
+    tick451 的 164 accept / 46 unique 40B 在 `primary_tick452` **46/46 逐位命中**。→ **run8 的
+    “tick451 oracle”（`primary_seq3720_tick451.bin`）是 hook tick450 那一帧的绘制结果**；
+    run8 的 hook-tick450 cloud batch 从未被捕获（round673 抓的是 oracle tick452 那一帧）。
+    以后 arm 窗口应取 **tick450**（或按帧滞后校正）。
+  - **double-write 结构存在但解释不了 hybrid**：round673 tick451 的 94 条 = 2×47 逐字节相同，
+    但 `primary_tick452.bin` 的 cloud mesh 只有一份（312 v / 104 tri）→ 第二 pass 没有追加第二份
+    mesh（同段重写或不画）。按 retail driver `sub_1003CAE0` 的 store 顺序（+0 16B / +16 16B /
+    +32 8B 三块）枚举 T2↔T1 全部 prefix 状态与 3 块任意组合，**没有一个 == hybrid**（hybrid 是
+    self-consistent clip 结果：`{y,rhw,v}`=T1、`u_pre`=T2）。
+  - **1-ULP 同点变体是普通现象**：run8 v4 318 v / 86 unique 40B / 78 XY 组中 8 组有变体（16 条），
+    15/16 能在 engine clean trace（z,rhw,color,u,v）找到，唯一 miss = tri54 hybrid；fresh run
+    tick451（`primary_tick452`）312 条 / 85 unique / 77 组中 8 组变体（16 条），16/16 可由捕获
+    accept 输出或输入解释（无 UNEXPLAINED）。
+  - **结论**：没有 direct 证据支持 torn read → **不改 gate；P208 仍 317/318、pending [P208]**。
+    下一步：同相位（hook tick450）轻量重抓 `sub_456C00`，或对 tri54 R 的 40B 地址做 Frida 写 watch。
 
 ## 2. 方法与口径
 
@@ -280,6 +312,11 @@ NOT_EXACT。要点：
 都含 v4 反推成分；R505 的 tick451 cloud grid 只有 debug v4 overlay（默认 cloud grid 是内存的
 frame1455 云场）。这些是剩余未闭环项（§6）。
 
+- Round 674 `p208hyp` 的 **frame-lag caveat**：primary dump 的 tick 标签比内容晚一 tick —
+  `primary_tick452.bin` 逐位 = 捕获 tick451 → **run8 的 `primary_seq3720_tick451.bin` 是 hook
+  tick450 帧的绘制结果**；上表“tick450 快照 / tick451 v4”的 cloud 相位与之一致。以后把 hook
+  捕获与 oracle 对齐时 arm 窗口取 **tick450**，或在比较时考虑这一帧滞后。
+
 ## 3. 已对齐算法清单（简表）
 
 “已对齐”指公式/顺序与 dump 数值或代码 oracle 对上，**不表示 state 已全内存化**。
@@ -297,7 +334,7 @@ frame1455 云场）。这些是剩余未闭环项（§6）。
 | HUD（main / minimap / text / time） | retail HUD main 路径（atlas/font/marker 来自 journal `pairfinal_phase1/journal/textures`）；FFN640 glyph（补 4/5/6/7/9）；`sub_4CFBE0` time slot；`sub_4D5100` ticks→秒；minimap 线宽 `_THRASH_drawlinemesh` 半径 `H/480`（2160→9 px）；`hud_canvas_width` 只经 env/overlay | `hud_time_row_draw` + `hud_best_lap_ticks` overlay 6006 → `1:33.84`；minimap 线宽 5→9 px（commit `b59e57ca`，内存推导）；w2880 P207 hud_main 868/868（2604 raw）。**default 3840 下 P207 仍 816/868；2880/名单是 overlay state** |
 | 倒计时灯 / 其余 PASS 组 | start-light panel（P537）、go glow（P538）、P448 等；render pass 130 overlay、专门 blend state | P537 34/102、P538 2/6、P448 28/84；numeric+raw 全 exact；P537/P538 的 x/y NDC 有 54/102、3/6 的表示差（不计 raw） |
 
-## 4. 多 tick 多帧证据（Round 666 原始 + Round 673 s4-multi673 重验）
+## 4. 多 tick 多帧证据（Round 666 原始 + Round 673 s4-multi673 重验；Round 674 未重跑）
 
 Round 666 `s4-multi666`（base `6c1d9296`，**早于 minimapw / textorder 合并**）用同一 R505 capture 的
 6 个 tick 的 v4 buffer 跑了 6 次 gate（960×540，默认 HUD width 3840，无 `hud_canvas_width` 字段；
@@ -330,7 +367,7 @@ tick451 的 draw list）：
   Round 672 lead default 逐字段相同，归一化 engine trace 10 group / 30150 vertices 逐顶点 0 diff。
   报告 `build/recon/round673/s4_multi673_REPORT.md`，机读
   `build/recon/round673/s4_frames/s4_multi673_results.json`（均 gitignored，无 commit）。
-  本稿已纳入该报告。Round 667–672 没有再跑 6-tick。
+  本稿已纳入该报告。Round 667–674 没有再跑 6-tick。
 
 ## 5. 画面级 present（report-only，不是阶段 4 验收）
 
@@ -383,8 +420,12 @@ gate 判定。
    抓到 tick451 94 命中但 Python `blob_fh` typo 全丢（0 B）；**Round 673 p208cap3**（独立
    fresh-copy run，tick451）成功落盘 94 条 cloud clip，94/94 mirror 逐位一致、无 per-call 输入
    微差、本 run T2/T1 的 R 逐位相同（无 hybrid），f32 reciprocal 164/164、double reciprocal 被
-   排除 → 仍不能解释 run8 的 hybrid，也无合法修法。还缺同 run8 tick451 的 `sub_456C00`
-   入口 Rvx/pool 现场或逐指令 trace。**default / w2880 的 P208 仍 UNTRACKED_NOT_COMPARED
+   排除 → 仍不能解释 run8 的 hybrid，也无合法修法。**Round 674 `p208hyp`**：torn read 不成立（run8
+   dump 在 present hook `onEnter` 内同步读）；primary dump 的 tick 标签滞后一帧 → run8 tick451
+   oracle = hook tick450 帧；driver 3-chunk store 的全部 prefix 状态无一 == hybrid；fresh tick451
+   16/16 变体 clean、run8 15/16 clean（唯一 miss = hybrid）；double-write 结构存在但两 batch 逐位
+   相同 → 不能下 oracle artifact 结论、不改 gate。还缺同 run8 **hook tick450 帧** 的 `sub_456C00`
+   入口 Rvx/pool 现场或逐指令 trace（或写 watch）。**default / w2880 的 P208 仍 UNTRACKED_NOT_COMPARED
    （best overlap 5/106），两个 gate 也有这条缺口。**
 3. **default 的 P207**：hud_main 816/868 FAIL → composite 956/1008、raw 2790/2868、未 grant；
    `hud_canvas_width=2880` 与 `hud_opponents`（R505 专属）来自 overlay/env，不是 default
@@ -397,11 +438,14 @@ gate 判定。
 5. **`dword_7C84A4 != 0` 的 pano 高半区支路**（`[out3[i],out2[i],out1[i],out1[i+1]]`，texture
    `v81>7`）无 tick451 dump 证据（该 dword=0），只实现 else 分支；旧 `strip_project` 无调用
    （dead-code warning，未删）。
-6. **阶段 1：32 gaps**（fields 592、covered 3140、unknown 368、instance unknown 2860；
-   Racer 453 fields / 2432 of 2772 = 87.73% / 340 unknown / 25 gaps）。Round 673 已闭合最大
-   剩余 Racer gap `0x23C..0x2A4` 104 B（20 个 `inferred` lap/acceleration 记录字段）；Round 672
-   已闭合 `0x774..0x7F8` 132 B（12 个 `inferred` AI profile snapshot 字段）。余下最大 Racer gap
-   `0x67C..0x6B0` 52 B。Round 663 的 4 个 capture campaign 尚未按 32-gap ledger 重算。
+6. **阶段 1：27 gaps**（fields 611、covered 3216、unknown 292、instance unknown 2252；
+   Racer 472 fields / 2508 of 2772 = 90.48% / 264 unknown / 20 gaps）。Round 674 闭合了
+   `0x67C..0x6B0` 52 B（10 个 `inferred` AI driving/engagement + 3 个 `verified` reserved tail）
+   + 3 个 glow zero slots（0x668/0x674/0x76C）与 `0x428..0x434` 12 B（3 个 `inferred`
+   `local_acceleration_right/up/forward`）；Round 673 的 `0x23C..0x2A4` 104 B（20 个 inferred
+   lap/acceleration 记录字段）与 Round 672 的 `0x774..0x7F8` 132 B（12 个 inferred AI profile
+   snapshot 字段）保持闭合。余下最大 Racer gap 48 B（`0x1A4..0x1D4`、`0x6B4..0x6E4` 两条）。Round 663 的 4 个 capture
+   campaign 尚未按 27-gap ledger 重算。
 7. **in-scope / 边界**：`P551` 是 fullscreen presentation blit（不在 primary HUD buffer），
    out of scope、UNTRACKED_NOT_COMPARED；`missing_in_scope_pipelines=[]`。阶段 4 的 exit 门槛
    仍未达到（数据级 + 画面级报告要有，且剩余项明确）；**阶段 5 未开始**。
@@ -467,10 +511,16 @@ default R505 的 tile 回归 trace 另有 `build/recon/round672/default_actual_d
   未跑 cargo，未启动游戏，未新增数值实验。明细报告在
   `build/recon/round673/s4_stage4final_REPORT.md`（gitignored）。
 - 上级状态文档 [STAGE4_STATUS.md](STAGE4_STATUS.md) 在 Round 673 合并后由 Round 674 `s4-doc674`
-  刷到 Round 673（base `44c40efb`）；本稿与它及 Round 673 交接的数字一致（Stage1 592/3140/368/32，
+  刷到 Round 673（base `44c40efb`）；Round 674 合并后由 Round 675 `s4-statusdoc675` 刷到 Round 674
+  （base `6cc2d138`）。本稿与它及 Round 674 交接的数字一致（Stage1 611/3216/292/27，
   gate 仍为 Round 672 的三条 tick451 数字）。
 - Round 674 文档审计（`s4-doc674`，base `44c40efb`）：同步 Stage1 到 592/3140/368/32（Racer
   453 / 2432 / 340 / 25）、把 p208cap3 的 94 条 tick451 证据与「仍 pending [P208]」写入 §1.5/§6、
   更新交接链接与基线；gate 数字全部未变。明细报告 `build/recon/round674/s4_doc674_REPORT.md`。
-- 本稿是**草案**：已纳入 Round 673 `s4-multi673` 重验报告与 `p208cap3` 取证；等 P208 后续证据
-  回来后再更新。在 `ready=false` 解除前，不得把本稿当作阶段 4 完成或阶段 5 的入口。
+- Round 675 文档审计（`s4-statusdoc675`，base `6cc2d138`）：同步 Stage1 到 611/3216/292/27（Racer
+  472 / 2508 / 264 / 20，instance unknown 2252，最大 gap 48 B），把 Round 674 `p208hyp` 的发现
+  （torn read 不成立、primary dump tick 标签滞后一帧、oracle tick451 = hook tick450 帧、prefix
+  枚举无一 == hybrid、1-ULP 变体是普通现象）写入 §0/§1.5/§2.5/§6；gate 数字全部未变。明细报告
+  `build/recon/round675/s4_statusdoc675_REPORT.md`。
+- 本稿是**草案**：已纳入 Round 673 `s4-multi673` 重验报告、`p208cap3` 取证与 Round 674
+  `p208hyp` 分析；等 P208 后续证据回来后再更新。在 `ready=false` 解除前，不得把本稿当作阶段 4 完成或阶段 5 的入口。

@@ -210,11 +210,38 @@ fn sub_4dba60_centers_rot(map_cos: f32, map_sin: f32) -> [(f32, f32); 8] {
 /// `flt_81A5F8 = flt_81A5FC = W*10/640` and `flt_81A5E8 = flt_81A5EC =
 /// W*14/640` from `dword_853A98` (W), and `sub_4DC000`/`sub_4DC790` pass
 /// those to `sub_4DBB70`.  The journal1455/pairfinal W=3840 reproduces
-/// 60/84 exactly; the tick451 v4 oracle has 45/63, i.e. W=2880
-/// (45*640/10 = 63*640/14 = 2880 = 2160*4/3, the 4:3 HUD canvas width).
+/// 60/84 exactly.
+///
+/// Round 685: the tick451 v4 oracle's 45/63 is **not** a second game-side
+/// width.  The game still passes 84/60; the retail THRASH driver's
+/// `sub_10039380` (0x10039380) shrinks a 32x32-texture quad drawn through
+/// `sub_4D12C0`'s `_THRASH_drawquad@16` call (return address 0x4D155F) around
+/// its centre by `*a6 = v72 / v73 = (H/480) / (W/640)` when its centre lies
+/// in the live `sub_10038820` grid rectangle.  At 3840x2160 that is
+/// `(2160/480)/(3840/640) = 4.5/6.0 = 0.75` on **both** axes, centre fixed:
+/// 84 -> 63 and 60 -> 45.  This is what `marker_driver_scale` models.
 #[cfg(test)]
 fn sub_4dbb70_markers(hud_canvas_width: f32) -> Vec<Vec<[u32; 8]>> {
-    sub_4dbb70_markers_rot(hud_canvas_width, MAP_HEADING_COS, MAP_HEADING_SIN)
+    sub_4dbb70_markers_rot(hud_canvas_width, MAP_HEADING_COS, MAP_HEADING_SIN, 1.0)
+}
+
+/// Round 685: `sub_10039380`'s marker shrink factor for the retail THRASH
+/// driver.  `sub_10028B40` stores `v72 = H/480` (+0x38) and `W` (+0x18);
+/// `sub_10039380` divides `v73 = W/640` into it: `v72 / v73`.  The 0x10039c6a
+/// `movsd xmm0,[var_10]` / 0x10039c70 `divsd xmm0,[var_8]` is the factor and
+/// 0x1003ba15..0x1003ba48 is the per-vertex `(x-cx)*scale+cx`, `(y-cy)*scale+cy`
+/// loop in `sub_1003B640` (caller `a6 == 0x4D155F`).
+///
+/// At the physical W=dword_853A98=3840, H=2160 this is 0.75; the same
+/// `sub_4DDF90`-computed size (84/60) then becomes the v4 oracle's 63/45.
+/// (A caller that passes the older "4:3 logical width" 2880 gets 1.0, which
+/// is numerically the same final size — 45/63 — but the memory-backed value
+/// is W=3840, not 2880.)
+pub fn marker_driver_scale(hud_canvas_width: f32) -> f32 {
+    if hud_canvas_width <= 0.0 {
+        return 1.0;
+    }
+    (HUD_CANVAS_HEIGHT * 4.0) / (3.0 * hud_canvas_width)
 }
 
 /// Round669: slot217 markers with the minimap view rotation.  North-up
@@ -223,6 +250,7 @@ fn sub_4dbb70_markers_rot(
     hud_canvas_width: f32,
     map_cos: f32,
     map_sin: f32,
+    marker_driver_scale: f32,
 ) -> Vec<Vec<[u32; 8]>> {
     let centers = sub_4dba60_centers_rot(map_cos, map_sin);
     let colors = [
@@ -249,7 +277,8 @@ fn sub_4dbb70_markers_rot(
             // `(float)((double)W * 14 * flt_599CCF)` in sub_4DDF90; the
             // intermediate is double, the store is f32.
             let k = if r == 0 { 14.0f64 } else { 10.0f64 };
-            let size = (hud_canvas_width as f64 * k * (1.0f32 / 640.0f32) as f64) as f32;
+            let size = ((hud_canvas_width as f64 * k * (1.0f32 / 640.0f32) as f64)
+                * marker_driver_scale as f64) as f32;
             let (w, h) = (size, size);
             let x0 = cx - w * 0.5f32;
             let y0 = cy - h * 0.5f32;
@@ -1857,6 +1886,28 @@ pub fn main_vertices_with_hud_state_and_map(
     minimap_half_width: f32,
     map_north_up: bool,
 ) -> Option<FormulaDraw> {
+    main_vertices_with_hud_state_and_map_and_driver_scale(
+        row,
+        hud_canvas_width,
+        minimap_half_width,
+        map_north_up,
+        1.0,
+    )
+}
+
+/// Round 685: as `main_vertices_with_hud_state_and_map`, but the eight
+/// slot217 marker quads also get the retail driver's `sub_10039380` centre
+/// shrink (`marker_driver_scale(W)` = (H/480)/(W/640) = 0.75 at 3840x2160).
+/// Pass 1.0 for the game-side journal1455 values (60/84); the runtime HUD
+/// must pass `marker_driver_scale(self.hud_canvas_width)` to model the v4
+/// oracle's final 45/63 quad.
+pub fn main_vertices_with_hud_state_and_map_and_driver_scale(
+    row: usize,
+    hud_canvas_width: f32,
+    minimap_half_width: f32,
+    map_north_up: bool,
+    marker_driver_scale: f32,
+) -> Option<FormulaDraw> {
     let (map_cos, map_sin) = if map_north_up {
         (MAP_NORTH_UP_COS, MAP_NORTH_UP_SIN)
     } else {
@@ -1942,7 +1993,12 @@ pub fn main_vertices_with_hud_state_and_map(
         }
         // sub_4DBB70 / sub_4DC790 slot217 markers, journal7147..7154.
         158..=165 => {
-            let markers = sub_4dbb70_markers_rot(hud_canvas_width, map_cos, map_sin);
+            let markers = sub_4dbb70_markers_rot(
+                hud_canvas_width,
+                map_cos,
+                map_sin,
+                marker_driver_scale,
+            );
             (markers[row - 158].clone(), 4)
         }
         169 => {
@@ -2965,6 +3021,41 @@ mod tests {
                 .unwrap()
                 .vertices,
             main_vertices(158).unwrap().vertices
+        );
+    }
+
+    /// Round 685: the tick451 v4 marker words are the game-side W=3840
+    /// (84/60 px) quads after the retail driver `sub_10039380` centre shrink
+    /// `(H/480)/(W/640)` = 0.75 -> 63/45.  The old W=2880 value is the same
+    /// final geometry (scale 1.0), not a second game-side width.
+    #[test]
+    fn round685_driver_marker_shrink_from_w3840_equals_tick451_words() {
+        let s = marker_driver_scale(3840.0);
+        assert!((s - 0.75).abs() < 1e-6, "scale {s}");
+        assert_eq!(marker_driver_scale(2880.0), 1.0);
+        let f = f32::from_bits;
+        for (row, px) in [(158u32, 45.0f32), (165, 63.0)] {
+            let shrunk = main_vertices_with_hud_state_and_map_and_driver_scale(
+                row as usize,
+                3840.0,
+                4.5,
+                true,
+                s,
+            )
+            .unwrap();
+            let oracle = main_vertices_with_hud_state_and_map(row as usize, 2880.0, 4.5, true)
+                .unwrap();
+            assert_eq!(shrunk.vertices, oracle.vertices, "row {row}");
+            assert_eq!(f(shrunk.vertices[1][0]) - f(shrunk.vertices[0][0]), px);
+            assert_eq!(f(shrunk.vertices[2][1]) - f(shrunk.vertices[0][1]), px);
+        }
+        // The game-side formula (journal1455) still has 60/84 at W=3840;
+        // the shrink is the driver stage, not a change of sub_4DDF90's W.
+        let journal = main_vertices_with_hud_state_and_map(158, 3840.0, 2.25, false).unwrap();
+        assert_eq!(journal.vertices, main_vertices(158).unwrap().vertices);
+        assert_eq!(
+            f(journal.vertices[1][0]) - f(journal.vertices[0][0]),
+            60.0
         );
     }
 

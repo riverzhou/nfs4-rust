@@ -516,3 +516,42 @@ python scripts/check_doc_links.py
   HUD stage `byte_11095B24=1` 下 main HUD 不走 vertex-fit；run8 28 个 buffer（tick 439..463）
   全为 45/63（两轴），journal1455 为 60/84。即 0.75 数值 = 2880/3840 成立，但作用到 marker
   quad 的**那一条乘子仍未定位（UNKNOWN）**。
+
+### Round 685 更正：0.75 乘子 = retail THRASH driver `sub_10039380` 的 `(H/480)/(W/640)`
+
+来源 `build/recon/round685/s4_marker075_REPORT.md`（只读 IDA/反编译 + 已有 capture 重算 +
+离线 canonical gate；`verify_marker075_685.py` 14/14 checks PASS）。**更正 Round 684 的
+“marker 的 0.75 = 2880/3840 HUD 逻辑宽”因果**（数值巧合成立，但那条不是作用到 marker 的代码）：
+
+- **乘子位置**：retail `vulkana.dll` `sub_10039380`（0x10039380）在 `v46==0 && v41==1` 分支
+  `*a6 = v72 / v73`（`0x10039c6a` `movsd` / `0x10039c70` `divsd` / `0x10039ca7` 存回）：
+  `v72 = H/480 = 4.5`（`sub_10028B40` 结构 +0x38 `qword_100945C8`，由 `0x10028c76` 写入），
+  `v73 = W/640 = 6.0`（+0x18），**4.5/6.0 = 0.75**。`sub_1003B640` 在
+  `0x1003b72b cmp edx,4D155Fh` → `0x1003b759 call sub_10039380`，然后在
+  **0x1003ba15..0x1003ba48** 对每个顶点 `x=(x-cx)*s+cx`、`y=(y-cy)*s+cy`（两轴、绕中心）。
+- **调用链/条件**：`sub_4DBB70` → `sub_4D12C0` 0x4D12C0 `call dword_9E7FEC(_THRASH_drawquad@16)`
+  （返回地址 **0x4D155F**）→ `_THRASH_drawquad@16` → `sub_1003B640(a6=0x4D155F)` →
+  `sub_10039380`。要求当前纹理 **32×32**（slot217=32×32，gstatecheck2 manifest）、满 UV
+  (0.015625..0.984375) 正方形、rhw≈1、边长≤`max(W/640*32,128)=192`，中心落在当前帧
+  `sub_10038820`/`sub_10038370` 的 rect 内（由 `sub_4DE520` 小地图网格 `_THRASH_drawline@12`
+  返回地址 0x4DE8DF → `sub_10039100` 写；`sub_4DC790` 在画 marker 前调用 `sub_4DE520`）。
+- **`sub_4DDF90` 仍是 W=3840 → 84/60**（同 tick 内存 84/60 也对；`sub_4DBB70` 入参也是 84/60）；
+  0.75 是 driver 侧后变换，**不是第二个 width、不是 a3、不是 `flt_599C63`(0.5)**。
+  `journal1455`（NFS4JSTR，游戏侧调用参数）=60/84；tick451 v4 primary（`dword_11095AF8`
+  final transformed buffer）=45/63 是两层坐标，不矛盾。
+- **修复**：engine `marker_driver_scale(W) = 4H/(3W) = (H/480)/(W/640)`（默认 W=3840 → 0.75）
+  只对 slot217 marker 的 size 乘（`retail_hud_formula_data.rs`），旧 journal 级
+  `main_vertices*` 仍 scale=1.0（60/84）；`lib.rs` HUD 生成处用
+  `main_vertices_with_hud_state_and_map_and_driver_scale(..., marker_driver_scale(self.hud_canvas_width))`。
+  `hud_canvas_width` 语义恢复为 `dword_853A98` 的物理 W（默认 3840）；**canonical overlay 的
+  `hud_canvas_width=2880` 不改**（`docs/data/round678_tick451_canonical_overlay.json` 历史文件/hash 不变）。
+  新公式下 final size = `(W*k/640) * 4H/(3W) = k*H/480` 与 W 无关（H=2160 → 45/63），
+  所以 W=2880 与 W=3840 都得同一个 final quad；把 overlay 临时改 3840 也重跑过（同 PASS）。
+- **gate（离线，worktree 构建 nfs4_marker685.exe；canonical overlay 原样 2880，engine log
+  `captured overlay hud_canvas_width: 2880`；R505 tick451 VB/meta）** →
+  `numeric_pass_pipelines=[P207,P327,P328,P447,P448,P537,P538]`、
+  `raw_bit_pass` 同 7、`pending=[P208]`、`ready=false` 不变；**P207
+  `MAPPED_COMPOSITE_FULL_NUMERIC_PASS`：hud_main 868/868（2604 v，raw 2604/2604）、
+  composite 1008/1008、raw PASS**。证据 `build/recon/round685/marker685_canon_gate.json`。
+- **仍未闭合**：`v46==0 && v41==1` 依赖的 driver 临时 rect/flag 是动态 state（未逐帧读回）；
+  “race 正常帧里总成立”由 R505 tick451 + run8 tick439..463 的 45/63 一致支持，不是直接内存读点。

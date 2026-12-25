@@ -9,8 +9,8 @@
 - Schema： [`docs/schema/`](schema/)（`gold-state.schema.json` + 每文件 `*.schema.json` 包装）
 - 转换器： `nfs4-tools state-import`（源码 `crates/nfs4-tools/src/state_import.rs`）
 - 输入包： `tools/research/r732_state_bundle.py` 生成 tick 的 aux bundle（RDC 几何 + roster）
-- 第一版产出：`gold_state/tick451/`（tick640 目录结构完全同构，本轮只落 tick451；其
-  dumps/overlay/grid 已在 R725，待第二步生成）
+- 第一版产出：`gold_state/tick451/` 与 `gold_state/tick640/`（tick640 在 s4-geom732 的
+  tick640 bundle 到达后用同一 `state-import` 追加；见 §5.1）
 - 报告：`build/recon/round732/s4_stdplan732_REPORT.md`（build/ 被 ignore，不入库）
 
 **入库策略**：`gold_state/` 是生成树，按 lead 指示 **untracked**（`/gold_state/` 写进
@@ -306,7 +306,8 @@ mirror `1149..1246`）；`vb_record_base` 是该簇 `vertices[0]` 在 `ResourceI
 
 > 注：owncar/mirror 的字节级数据源是 R728/R727 已烘焙的 Rust 常量（它们本身就是
 > RDC ring 逐条生成的）；rivals 是新烘焙的同一 ring 数据。没有用 FCE/算法重算。
-> tick640 geometry 尚未产出（本轮第一步只落 tick451）。
+> tick640 的 geometry（owncar 15/2517、rivals 32/15246、mirror 43/951）也已落盘，
+> 其 `draw_events`/`vb_record_base` 与 s4-geom732 独立导出逐值相同（除 `sources` sha）。
 
 ### 3.9 `textures/index.json` 与 `textures/tex<id>.fsh`
 
@@ -385,6 +386,27 @@ cargo run -p nfs4-tools -- state-import --state-dir ... --tick 451 --grid ... \
 里的 path 才会是 `build/recon/...`；在 main root 运行、`--out build/tmp/wt_g732_std/gold_state/tick451`
 是本次实际命令。）
 
+### 5.1 tick640 追加（同一转换器，同一 schema）
+
+`tick640_aux_bundle.json` 由 s4-geom732 生成（1,536,182 B，sha256 `4aa39bfe…`），
+`--state-dir build/recon/round725/run640/windbg/win --tick 640 --grid
+build/recon/round725/r725_grid_tick640.bin --out gold_state/tick640` 一次通过，
+`check_gold_state.py gold_state/tick640` → 998 checks OK（42 textures present）。
+
+- `frame`: tick 640 / start_tick 512 / limit_tick_68 **318** / started **true** /
+  countdown_s 0.0 / race_time_s **2.0** / screen_rect [0,0,3840,2160]。
+- `cloud.scroll`: v=0.9600046873 (`0x3f75c2de`), u=1.8691931e-7 (`0x3448b3fd`),
+  step_v 同 tick451 (`0x3ac49ba6`)。`cloud.grid_sha256` 来自 r725_grid_tick640.bin。
+- `racers` roster（slot 0..7）：River, Ace, Gotcha, Wild 1, Scream, Bogey, Bully, Sleepy
+  （R727 corrected tick640 roster；rank 仍 8..1）。
+- geometry: owncar 15 draw / 2517 v / vb_record_base 25635；rivals 32 / 15246 / 10389；
+  mirror 43 / 951 / 951 idx / vb_record_base 30708。
+- RDC：run640 Present ev **1262**，full VB sha `fb0f07e9…`，RDC sha `a21a268c…`，
+  gold PNG sha `1c20f778…`（都在 `geometry/*.json.rdc`）。
+- tick640 的 14 个 JSON 已作为本 branch 第二个 commit（`11b53ac1`，只 JSON，无 `.fsh`）提交；
+  主 checkout 的 `gold_state/tick640/textures` 同样有 s4-fsh732 的 82 tex+31 slot 超集，
+  `textures/index.json` 只索引 state geometry 用到的 42 张。
+
 ## 5. JSON Schema 与验证
 
 - `docs/schema/gold-state.schema.json`：Draft 2020-12；`$defs` 覆盖
@@ -398,7 +420,7 @@ cargo run -p nfs4-tools -- state-import --state-dir ... --tick 451 --grid ... \
 
 ## 6. 验收 / 未闭环
 
-**本轮已过（tick451）**：
+**本轮已过（tick451，另 tick640 同构追加）**：
 - `nfs4-tools state-import` 重跑产出 14 个 JSON + `textures/*.fsh` 的行为可复现；
 - globals tick=451、start=512、started=0、countdown=0.953125、screen_rect=[0,0,3840,2160]；
 - camera kind=3、pos/basis= R725 数值（sha `753912b8…`）；
@@ -410,7 +432,7 @@ cargo run -p nfs4-tools -- state-import --state-dir ... --tick 451 --grid ... \
 - FSH 每张 parse 回读尺寸/格式写入 `textures/index.json`。
 
 **诚实未做 / 待下一步**：
-- tick640 目录尚未落盘（同一 schema；dumps + tick640 bundle + roster 就绪后重跑）。
+- tick640 已落盘并通过同一检查器（998 checks）；不再列入未做。
 - 尚未把标准状态接到 engine / 专用渲染工具；与 4K gold 逐像素 0 diff 是本阶段后续里程碑
   （不是本转换器的工作，也不在本报告声称）。
 - `camera_ptr` 是 INFERRED（R725 没写指针），`kind`/basis 是 dump 实测；weather 的

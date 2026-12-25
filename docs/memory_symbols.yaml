@@ -443,6 +443,13 @@ layouts:
         confidence: inferred
         evidence: "u8 physics-enabled flag at racer+0x6: sub_4448D0:73 sets it to 1 immediately after the sub_4F4A20 body init; the teleport/pose-copy reset sub_431550:100 clears it together with 0x4. It gates the per-tick physics: sub_4F60A0:41 (velocity update), sub_4F36B0:33, sub_4F3E40:50, sub_4F4C00:10 (handling frame), sub_45E2B0:15 and the car-to-car collision path sub_40A9A0:16. All 40/40 dump racers = 1."
 
+      - name: road_recovery_gate_flag
+        offset: 0x7
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 gate flag at racer+0x7 between dynamics_enabled_flag (0x6) and position (0x8). sub_4F4A20:22 zeroes 476 B (sub_547C8C(a3,476)) so the byte starts 0. Readers: sub_4F3E40:17 tests byte==0 before re-querying the road at racer+8 (sub_439FE0) and, when the query is invalid, restoring last_road_position 0xE4 and zeroing velocity; sub_4F64E0:30,296 tests byte==0 to call sub_4F5FD0. The whole-exe '+0x7]' operand scan finds only unrelated structures for the remaining hits (132-byte triangle lists in sub_4F0A70/sub_46C310, vec4 lanes in sub_506FB0, chopper objects). No static writer of a non-zero byte found. 48/48 racers in 6 full dumps = 0. Best reading: gate that disables the road-recovery branch when nonzero; writer of 1 unknown."
+
       - name: velocity
         offset: 0x14
         type: f32x3
@@ -2103,6 +2110,20 @@ layouts:
         confidence: verified
         evidence: "sub_402210: ++*(v+688) per completed lap, then compares with dword_7C4CAC (max laps); pairfinal = 0 with HUD LAP 1/2"
 
+      - name: lap_marker_counter
+        offset: 0x2B4
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 lap marker counter at racer+0x2B4 (a1[173]). sub_402210:30 does ++a1[173] in the completed-lap branch and when the new value equals dword_7C4CA8 sets finish_time_ticks (0x2BC, a1[175]) from agent[3]-dword_853B64 and state (0x2AC, a1[171]) = 7. The same function separately increments laps_completed 0x2B0 on the leader racer v9 (a1[364]) and compares it with dword_7C4CAC. Round644 Unicorn oracle of the dump code: marker=1 -> racer+0x2B4=1, state=7, finish=240. 48/48 dump racers = 0. Name is a reading of the finish-marker compare; no independent consumer found."
+
+      - name: lap_max_speed_excess_accumulator
+        offset: 0x2B8
+        type: i32
+        phase: race
+        confidence: inferred
+        evidence: "i32 accumulator at racer+0x2B8 (a1[174]). sub_402210:39 adds (int)v4 to a1[174] per completed lap, where v4 = *(float*)(*(v9+1460)+44) = leader AgentBlock.max_speed_excess_mps (0x2C); the same value is max-folded into AgentBlock.max_excess_int 0x18 at :25-29. Round644 oracle: max_speed_excess 12.7 -> racer+0x2B8=12; -3.5 -> 0xFFFFFFFD (x87 truncation toward zero). 48/48 dump racers = 0."
+
       - name: finish_time_ticks
         offset: 0x2BC
         type: u32
@@ -2355,6 +2376,13 @@ layouts:
         confidence: verified
         evidence: "sub_460A90 writes requested gear (1..); pairfinal racer0=2 (first gear)"
 
+      - name: reverse_gear_flag
+        offset: 0x44F
+        type: u8
+        phase: race
+        confidence: inferred
+        evidence: "u8 reverse-drive state at racer+0x44F (1103), written by sub_4FE800 (called from sub_4FEB60:45). It is set to 1 at :58 in the else branch when requested_gear 0x44E == current_gear 0x453, |sub_547600()|<0.5f, brake_request(0x44D)<=0x80, throttle_input (0x450)==0 and gear is 1 or 2, and cleared otherwise (:12, :38, :48, :71); when it is 1 and current_gear==0 the tail (:60-68) swaps throttle_request 0x44C and brake_request 0x44D. Reset to 0 by sub_4448D0:169 and sub_4FF580:6. 48/48 dump racers=0. Best reading: reverse-drive flag (swap + low-gear state); label inferred."
+
       - name: throttle_input
         offset: 0x450
         type: u8
@@ -2494,6 +2522,34 @@ layouts:
         phase: race
         confidence: verified
         evidence: "sub_460A90: throttle = min(throttleInput/255, 1); pairfinal racer0=0.0"
+
+      - name: reserved_zero_word_0x2c0
+        offset: 0x2C0
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x2C0 (704). Whole-exe operand scan finds no racer access: the only '+0x2C0]' hits are the five writes in sub_4070A0:17-33 and the switch read in sub_462030:20, both operating on the 1288-byte chopper objects dword_681DD4[i]=&unk_6818CC+1288*i (sub_4610E0 / disasm 0x4611d4), which are empty in all dumps (dword_681DD8=0). No reference reaches racer+0x2C0; 48/48 racers=0. Bounded by finish_time_ticks 0x2BC and the next reserved word 0x2C4."
+
+      - name: reserved_zero_word_0x2c4
+        offset: 0x2C4
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x2C4 (708). All seven '+0x2C4]' operands belong to the chopper callback sub_461BA0 (writes 0..5 at :18-39) over dword_681DD4[i] objects; no racer-backed access in the whole exe; 48/48 racers=0. Bounded by 0x2C0 and 0x2C8."
+
+      - name: reserved_zero_word_0x2c8
+        offset: 0x2C8
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x2C8 (712). The only '+0x2C8]' operand is fild at 0x4621ab in the chopper callback sub_462030 (a1+0x2C8, same 1288-byte chopper objects); no racer-backed access; 48/48 racers=0. Bounded by 0x2C4 and 0x2CC."
+
+      - name: throttle_cut_state_word
+        offset: 0x2CC
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "u32 state word at racer+0x2CC (716). sole reader: sub_4FEB60:300 (disasm 0x4ff2ab) tests ==2 and then zeroes throttle_input (0x450, disasm 0x4ff2b7); the check is also emitted in the same function's second half. Writers all store 0: sub_4448D0:115,135, sub_4FF580:23, sub_40FF70:46 (v13[179]=0.0), sub_501860:185 (disasm 0x501b83 stores edi=handling_inhibit_timer 0x470, which is 0 on that branch). No static write of 2 exists anywhere in the exe; 48/48 racers=0. Name is a reading of the only consumer; the ==2 throttle-cut branch is not reachable from any write found."
 
       - name: acceleration
         offset: 0x2D0
@@ -2970,6 +3026,13 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "u32 AI reposition retry countdown at racer+0x5DC. sub_40CBD0:12 writes a random 1..N from sub_41D840() (dword_5CCF44) into it, clears ai_reposition_target_racer_ptr (0x67C) and the active flag 0x4, and sets racer_state_flags bit 2 (1448 |= 4). sub_4185C0:8-11 decrements it only after dword_853B64+1408 <= dword_853B5C, and when it reaches 0 returns true when sub_41D850(a2, dword_661A78-dword_5CCA3C) succeeds. The caller chain is sub_41BC40:16 -> sub_40CCC0 -> sub_4185C0 for racers whose 0x1F8 flags include 0x10. 40/40 dump racers = 0."
+
+      - name: reserved_zero_word_0x5f0
+        offset: 0x5F0
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x5F0 (1520), between ai_nearby_racer_road_node 0x5EC and glow_b_mode 0x5F4. Whole-exe operand scan: the three '+0x5F0]' hits are in sub_405A00 (v16=*(a1+668) pointer target +1520) and the literal 0x5f0 is only the loop sentinel at 0x556634; no racer-backed access. 48/48 racers=0."
 
       - name: glow_b_mode
         offset: 0x5F4
@@ -3580,6 +3643,13 @@ layouts:
         confidence: verified
         evidence: "sub_40D2E0:14-92 computes target rpm from speed*rpm_per_speed[gear], chooses the closest gear and clamps to spec[0x174]/spec[0x178], smooths racer+0x4E0 toward the target (>>3), then stores it. sub_4FFA20:183-184,318-319,690-693 clamps racer+0x4E0 to spec[372]/spec[376] (v76[93]/v76[94]) and uses it for shift decisions; sub_4FFA20:147-159 subtracts 150 while the finish flag is set. pairfinal i32 = 1030,1674,1443,1136,1604,1372,1104,1299"
 
+      - name: unused_reset_word_0x4f0
+        offset: 0x4F0
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x4F0 (1264) between slip_counter 0x4EC and local_planar_speed_signed 0x4F4. The only racer reference in the whole-exe operand scan is sub_4448D0:140 writing 0 (disasm 0x444c84); never read. 48/48 racers=0. Best reading: unused reset word."
+
       - name: local_planar_speed_signed
         offset: 0x4F4
         type: f32
@@ -3636,12 +3706,61 @@ layouts:
         confidence: inferred
         evidence: "i32 counter at racer+0x4EC: sub_5008C0:14-16 does ++ for a front wheel (a2+40!=0) or +=2 otherwise, matching OpenNFS TireState.slipCounter += front?1:2; cleared by sub_501860:240 before the four-wheel loop, set |=2 by sub_40E340:25, reset by sub_4448D0:139; read as bit0 in sub_50BBB0:45 and bit1 in sub_50BDD0:91 to suppress a second slip/smoke accumulation for that axle in the tick. All 48 dump values 0."
 
+      - name: unused_reset_word_0x4f8
+        offset: 0x4F8
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x4F8 (1272) between local_planar_speed_signed 0x4F4 and unused_reset_word_0x4fc. Only reference is sub_4448D0:142 (disasm 0x444c9e) writing 0; never read. 48/48 racers=0."
+
+      - name: unused_reset_word_0x4fc
+        offset: 0x4FC
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x4FC (1276) between unused_reset_word_0x4f8 and slip_ratio 0x500. Only reference is sub_4448D0:143 (disasm 0x444cab) writing 0; never read. 48/48 racers=0."
+
       - name: slip_ratio
         offset: 0x500
         type: f32
         phase: race
         confidence: inferred
         evidence: "f32 at racer+0x500 = local_velocity_right(0x434)/local_velocity_forward(0x43C) when |forward|>flt_59BD68 (5.0), else 0 (sub_5017B0:5-8; flt_59BD68=5.0 read from the dump). Readers: sub_4FDBF0:37 and sub_4FE130:38 fabs compare with 0.4/0.1 shift gates; sub_4FFA20:353 scales a shift factor; sub_5014E0:73 sign test; sub_500AD0:258 abs threshold. Matches OpenNFS slipRatio. All 48 dump values 0 although 26/48 have |forward|>5, so sub_5017B0 runs after these velocity values are written; racer0 predicts 0 and matches 6/6."
+
+      - name: unused_reset_byte_0x504
+        offset: 0x504
+        type: u8
+        phase: race
+        confidence: verified
+        evidence: "reserved byte at racer+0x504 (1284). Only references in the whole-exe operand scan are sub_4448D0:145 (disasm 0x444cc5) and :193 (0x444f09) writing 0; never read. 48/48 racers=0. Followed by three never-addressed bytes 0x505..0x508 and the reset word 0x508."
+
+      - name: unused_reset_pad_byte_0_0x505
+        offset: 0x505
+        type: u8
+        phase: race
+        confidence: verified
+        evidence: "reserved byte at racer+0x505: whole-exe operand scan has no '+0x505]' operand at all; 48/48 racers=0. Padding between unused_reset_byte_0x504 and 0x508."
+
+      - name: unused_reset_pad_byte_1_0x506
+        offset: 0x506
+        type: u8
+        phase: race
+        confidence: verified
+        evidence: "reserved byte at racer+0x506: whole-exe operand scan has no '+0x506]' operand; 48/48 racers=0."
+
+      - name: unused_reset_pad_byte_2_0x507
+        offset: 0x507
+        type: u8
+        phase: race
+        confidence: verified
+        evidence: "reserved byte at racer+0x507: whole-exe operand scan has no '+0x507]' operand; 48/48 racers=0."
+
+      - name: unused_reset_word_0x508
+        offset: 0x508
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "reserved u32 at racer+0x508 (1288): only references are sub_4448D0:146 (disasm 0x444ccf) and :194 (0x444f13) writing 0; never read. 48/48 racers=0."
 
       - name: load_transfer
         offset: 0x50C
@@ -3971,6 +4090,13 @@ layouts:
         phase: race
         confidence: inferred
         evidence: "u32 gear-target hold timer at racer+0x5D8. sub_40D2E0:33-73: while <=0 it selects the nearest gear ratio index from the car spec (racer+0x474 spec, spec+152+i*4 gear ratios, spec+376 rpm, speed 0x824) and, when the chosen index differs from byte 0x1107, writes *(spec+20) into 0x5D8 and the index into 0x1107/0x1102; while >0 it decrements by dword_5CCA44 (:74-79). sub_44C430:910 tests it. Round674 capture: 5/96 cells nonzero with small values {3,4,6,7}; 40/40 dump racers 0."
+
+      - name: lane_speed_random_addend
+        offset: 0x5E0
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "f32 random speed addend at racer+0x5E0 (1504). sub_418740:23 (called from sub_4189F0:38) writes flt_5ACE90[(4*((dword_689DBC&0xFFFF00)>>8))>>16], an LCG-seeded table index (0..3; pairfinal table [-0.6,-0.2,0.3,1.2] at 0x5ACE90) and :24 adds it to lane_speed_base 0x808. sub_403430:107 first forces it to 1.0f and :109-113 reads it and adds it to lane_speed_base 0x808 before sub_401670(a1,1.19,0). Whole-exe scan finds only these two writers/readers. 48/48 racers=0. Best reading: per-tick lane-speed random addend."
 
       - name: ai_special_state_activation_count
         offset: 0x5E4

@@ -1,5 +1,20 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round678 计数（s1-gap678）：全 layout fields 698、covered 3508、unknown 0、gaps 0**（Racer 552 fields / covered 2772 / unknown 0 / gaps 0；CameraPose 68/400/0/0；RacerInfo 25/112/0/0；AgentBlock 19/104/0/0；FogRegion/VRoad 100%）。9 个 Racer gap 全部清零，实例级 unknown 0 B。
+
+> **Round 678（2026-12-25，base bef1ee35）**：**静态闭合剩余 9 个 Racer gap：18 fields / 54 B**（6 inferred + 12 verified），无新采集、无 cargo、未改 nfs4-align、未写 E:\NFS4。
+> - `0x7 road_recovery_gate_flag`(u8, inferred)：sub_4F3E40:17 / sub_4F64E0:30,296 在 byte==0 时进入 road-recovery / sub_4F5FD0 分支；无静态写 1；48/48=0。
+> - `0x2B4 lap_marker_counter`(u32, inferred)、`0x2B8 lap_max_speed_excess_accumulator`(i32, inferred)：sub_402210:30 `++a1[173]` 命中 dword_7C4CA8 即 state=7、写 finish_time_ticks；:39 每圈累加 (int)agent.max_speed_excess_mps；Round644 oracle marker=1→0x2B4=1、speed 12.7→0x2B8=12。
+> - `0x2C0/0x2C4/0x2C8 reserved_zero_word_*`(u32, verified)：全 exe 的 '+0x2C0/C4/C8]' 命中都只属于 1288 B chopper 对象数组 dword_681DD4[i]=0x6818CC+1288*i（sub_4070A0/sub_461BA0/sub_462030），不是 Racer；无 racer 访问；48/48=0。
+> - `0x2CC throttle_cut_state_word`(u32, inferred)：sub_4FEB60:300 ==2 时把 throttle_input 0x450 清 0；全部静态写都是 0（4448D0/4FF580/40FF70/501860，后者 edi=handling_inhibit_timer 在分支上为 0）；全 exe 没有写 2；48/48=0。
+> - `0x44F reverse_gear_flag`(u8, inferred)：sub_4FE800 在 requested_gear==current_gear 且低速/无油门时写 1（:58），否则清 0；它为 1 且 current_gear==0 时 :60-68 交换 throttle_request/brake_request；4448D0:169、4FF580:6 复位；48/48=0。
+> - `0x4F0/0x4F8/0x4FC/0x508 unused_reset_word_*`(u32, verified)、`0x504 unused_reset_byte`(u8) + `0x505..0x507 unused_reset_pad_byte_*`(u8)：只有 sub_4448D0 的复位写 0（无 reader）；505-507 无任何 operand。
+> - `0x5E0 lane_speed_random_addend`(f32, inferred)：sub_418740:23 写 flt_5ACE90[LCG index 0..3]（pairfinal 表 [-0.6,-0.2,0.3,1.2]）并 :24 加到 lane_speed_base 0x808；sub_403430:107 先置 1.0f、:109-113 再加到 0x808。
+> - `0x5F0 reserved_zero_word_0x5f0`(u32, verified)：三条 '+0x5F0]' 命中在 sub_405A00 的另一个对象 v16=*(a1+668) 上；字面 0x5f0 只是 0x556634 的循环哨兵；无 racer 访问。
+> - 计数：Racer 534→**552** fields / covered 2718→**2772**/2772（100%）/ unknown 54→**0** / gaps 9→**0**；全 layout 680→**698** fields、covered 3454→**3508**、unknown 54→**0**、gaps 9→**0**。
+> - golden 每文件 +18 Racer key ×8（值全 0 / 0.0；读自 raw dump）；tests：新增 `test_racer_round678_fields.py`（3 tests），17 个旧 racer 累计测试改为 552/2772/0/0 与 698/3508/0/0。
+
+
 > **Round677 合并计数（s1-gap677 + s1-collisionparse）：全 layout fields 680、covered 3454、unknown 54、gaps 9**（Racer 534 fields / covered 2718 / unknown 54 / gaps 9；CameraPose 68/400/0/0；RacerInfo 25/112/0/0；AgentBlock 19/104/0/0；FogRegion/VRoad 100%）。
 
 > **Round 677 合并（2026-12-25）**：main `588743ce`（s1-collisionparse：`0x1A7` pad、`0x1FC lap_count`、`0x200 lap_wrap_balance`、`0x204 road_surface_grip`、`0x228` reserved；单独计数 658/3374/134/18）与 `389561ea`（s1-gap677：Racer `0x28..0x34`、`0x6BC..0x6E4` 12 个 AI driver state 字段、CameraPose 3、RacerInfo 2、AgentBlock 2；单独计数 675/3437/71/12）并集。合并后 fields **680**、covered **3454**、unknown **54**、gaps **9**；Racer 534 / 2718 of 2772 (98.05%) / 54 / 9；max gap 16；实例级 unknown 8×54=**432** B。剩余 9 Racer gap：`0x7..0x8(1)、0x2B4..0x2BC(8)、0x2C0..0x2D0(16)、0x44F..0x450(1)、0x4F0..0x4F4(4)、0x4F8..0x500(8)、0x504..0x50C(8)、0x5E0..0x5E4(4)、0x5F0..0x5F4(4)`。golden 每文件 +20 Racer key×8（5+15）、+3 camera、+2 agent×8、+2 racer_info×8；AgentBlock 0x1C 改名 `join_count_mode0`→`join_count_mode1`，并新增 `join_count_mode3`(0x24) / `unused_reset_word_0x60`(0x60)。`test_racer_round677_fields.py` 保留 collision 的 5-field 测试，s1-gap677 的 3 个测试放在 `test_racer_round677_gap_fields.py`；17 个测试文件按合并并集更新。
@@ -807,3 +822,18 @@ layout `VRoad`（84 B）+ 尾字段已在 Round309/313 完成；16 fields，11 v
   s1-gap677 的 3 个测试移到 `test_racer_round677_gap_fields.py`。
 - `docs/DUMP_COVERAGE.md` / `docs/DUMP_UNKNOWN_GAPS.md` 顶部同时保留 collision 与 gap
   两个 Round677 分支配额，合并计数以本顶部块为准。
+
+## Round678（s1-gap678）：Racer gap 清零
+
+- 9 个剩余 gap → 0：`0x7..0x8`、`0x2B4..0x2BC`、`0x2C0..0x2D0`、`0x44F..0x450`、`0x4F0..0x4F4`、
+  `0x4F8..0x500`、`0x504..0x50C`、`0x5E0..0x5E4`、`0x5F0..0x5F4` 共 54 B / 18 fields。
+- 6 inferred：`road_recovery_gate_flag`(0x7)、`lap_marker_counter`(0x2B4)、
+  `lap_max_speed_excess_accumulator`(0x2B8)、`throttle_cut_state_word`(0x2CC)、`reverse_gear_flag`(0x44F)、
+  `lane_speed_random_addend`(0x5E0)。
+- 12 verified reserved/reset-only：0x2C0/0x2C4/0x2C8（chopper 对象访问，不是 Racer）、0x4F0、0x4F8、0x4FC、
+  0x504、0x505、0x506、0x507、0x508、0x5F0。
+- 48/48 racers（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2/pause ×8）这些字节全部为 0；
+  dialog dump 的 racer 表为空（dword_661A88=0）。
+- 仍建议的运行时复核：`road_recovery_gate_flag` 写 1 的指令未找到（watch racer+7 的写者）；
+  `throttle_cut_state_word` 写 2 的路径未找到（watch racer+0x2CC 的写者）。
+- 完整表/证据见 `docs/DUMP_COVERAGE.md` 的 Round678 小节；回归 `test_racer_round678_fields.py`。

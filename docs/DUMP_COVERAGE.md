@@ -1,5 +1,13 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round672 合并计数（s1-gap672）：全 layout fields 572、covered 3036、unknown 472、gaps 33**（Racer 433 fields / covered 2328 / unknown 444 / gaps 26；其它 layout 不变）。
+
+> **Round 672（2026-12-25）**：把 Racer 最大剩余 gap **0x774..0x7F8（132 B）**静态闭合为
+> 12 个字段（全部 inferred）：该区是 sub_5241C0 从按 grid_slot 索引的 128-byte AI profile
+> 记录（0x87E3BC 起）拷入 racer 的快照（位置/朝向/速度/角速度/标志/速度目标），另含
+> sub_4013B0 写入的 20B AI action 记录指针（0x774）。40/40 racer 该块全 0；全 exe
+> 操作数扫描确认 0x77C 与 0x7D0..0x7F3 无直接 reader。详见文末 Round672 小节。
+
 > **Round671 合并计数（s1-gap671）：全 layout fields 560、covered 2904、unknown 604、gaps 34**（Racer 421 fields / covered 2196 / unknown 576 / gaps 27；其它 layout 不变）。
 
 > **Round 671（2026-12-25）**：把 Racer+0xA74..0xAC4 的 80-byte effect-state snapshot 块中
@@ -2826,3 +2834,70 @@ numbers-only golden 的逐字段 bitwise 值；反编译语料 `re/decompiled/al
   7 个测试文件的累计计数改为 421/2196/576/27 与 560/2904/604/34、`0xA98..0xAC4`
   从 `assertIn` 改 `assertNotIn`。quant
   `build/recon/round671/s1_gap671_quant.json`；证据 `s1_gap671_evidence.json`。
+
+## Round672：Racer AI profile snapshot 0x774..0x7F8（12 字段 / 132 B）
+
+全部 `inferred`。读 5 个 full dump（pairfinal/gstatecheck/gstatecheck2/inputlive/
+inputlive2）×8 racer=40 与两份 numbers-only golden 的逐字段 bitwise 值；反编译语料
+`re/decompiled/all/*.c`、全 exe 反汇编 `build/recon/round655_nfs4.disasm.txt`；
+脚本/证据在 `build/recon/round672/`。
+
+### 证据：按 grid_slot 拷贝的 AI profile 快照
+
+- `sub_5241C0` 把 5 个 128-byte 记录（基址 0x87E3BC，索引 `racer+0x1E8` = grid_slot）
+  拷入 racer：
+  - `0x780` f32x3 ← `0x87E3BC`（disasm 0x52426e lea / 0x524274 movsd x3），
+    `sub_417100:18-20` 拷到 racer position(0x8)，`sub_417DC0:40-93` 以 0.25 步长跟随。
+  - `0x78C` f32x9 ← `0x87E3E0`（0x524291，rep movsd 9），`sub_417100:21` 拷到 racer
+    basis 0x34..0x57 并 `sub_5073F0(0.08, racer+0x34)`。
+  - `0x7B0` f32x3 ← `0x87E3C8`（0x5242ae），`sub_417100:23-25` 拷到 racer velocity(0x14)；
+    `sub_4F68B0:38-40` 做 `anchor + velocity * ((dword_853B34-0x778)*dbl_59A56D)` 外推。
+  - `0x7BC` f32x3 ← `0x87E3D4`（0x52430c），`sub_4F7040:17-23` 作为目标角速度向
+    angular_velocity(0x58) 以 0.06 平滑。
+  - `0x7D0` f32x9 ← `0x87E40C`（0x5242d1，rep movsd 9）；opaque 36-byte 块，
+    全 exe 操作数扫描无直接 reader（writer-only）。
+  - `0x7F4` f32 ← `flt_87E430[32*grid_slot]`（0x52422a），AI profile 速度；
+    `0x778` u32 ← `dword_87E438[32*grid_slot]`（0x5241ed），`0x7CC = dword_853B34-0x778`；
+    `0x77C` u16 ← `dword_87E404[...]` 低 16 位（0x5243cc，writer-only）；
+    `0x77E` u16 ← `word_87E408[64*grid_slot]`（0x52434c）。
+- `0x77E` 位用途：bit 0x02 = 反向标志（racer+0x5A9 bit2，`sub_416FE0:6`/`sub_417100:30`）；
+  bit 0x10 = brake_input 0x451=0xFF；bit 0x20/0x40 = front_slip 0x510 / rear_slip 0x514=10.0；
+  bits 7..11 = current_gear 0x453（`sub_417BC0:19-29`、`sub_417DC0:24-39`）。
+  高字节 0x77F：bit 0x08 = 立即 re-seat 门（`sub_417A10:13`/`sub_417BC0:49`/`sub_4F68B0:35`），
+  bit 0x20 = 有效 profile 已应用（`sub_5241C0:56` 置位 / :60 清零）。
+- `0x7C8` 是上次已应用的 profile tick（`sub_417A10:11-15`、`sub_417BC0:47-52` 与 0x778 比较），
+  `0x7CC` 是 `dword_853B34 - 0x778` 的 age（`sub_416B30:80`/`sub_416E00:34` 判 ≤256，
+  `sub_4176E0` 判 32/256）。
+- `0x774` ptr32 ← `sub_4013B0:34-35` 的 `&unk_5CB428 + 20*j`（`dword_661C48[j]`），
+  20B AI/radio action record 由 `sub_407B10:14-24` 写入，`sub_404CC0:127/253` 等读 `**ptr` 状态。
+- 40/40 dumped racer 的 0x774..0x7F8 全 0（该快照在未初始化/未应用时为零）。
+
+### 新字段
+
+| offset | type | name | confidence |
+|---:|---|---|---|
+| 0x774 | ptr32 | `ai_radio_record_ptr` | inferred |
+| 0x778 | u32 | `ai_profile_deadline_tick` | inferred |
+| 0x77C | u16 | `ai_profile_progress_node` | inferred |
+| 0x77E | u16 | `ai_profile_flags` | inferred |
+| 0x780 | f32x3 | `ai_profile_position` | inferred |
+| 0x78C | f32x9 | `ai_profile_orientation` | inferred |
+| 0x7B0 | f32x3 | `ai_profile_velocity` | inferred |
+| 0x7BC | f32x3 | `ai_profile_angular_velocity` | inferred |
+| 0x7C8 | u32 | `ai_profile_applied_tick` | inferred |
+| 0x7CC | i32 | `ai_profile_age_ticks` | inferred |
+| 0x7D0 | f32x9 | `ai_profile_aux_block` | inferred |
+| 0x7F4 | f32 | `ai_profile_speed_target` | inferred |
+
+### 计数与 golden
+
+- Racer fields 421→**433**，covered 2196→**2328**/2772（83.98%），unknown
+  576→**444**，gaps 27→**26**（0x774..0x7F8 消失；剩余最大 gap 0x23C..0x2A4 104 B）。
+- 全 layout fields 560→**572**、covered 2904→**3036**、unknown 604→**472**、
+  gaps 34→**33**；实例级 unknown 4748→**3692** B（8×444+12+8×8+8×8）。
+- 两份 golden 各 8 racer ×12 新键（全部为 0），逐字段 bitwise 对齐
+  pairfinal/gstatecheck2；删新键后与 base `b74df964` 相同。
+- 回归 `tools/memory_recon/test_racer_round672_fields.py`（3 tests），并把 round664..671
+  8 个测试文件的累计计数改为 433/2328/444/26 与 572/3036/472/33、round671 的
+  `0x774..0x7F8` 从 `assertIn` 改 `assertNotIn`。quant
+  `build/recon/round672/s1_gap672_quant.json`；证据 `s1_gap672_evidence.json`。

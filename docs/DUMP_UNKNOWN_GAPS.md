@@ -1,5 +1,19 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round672 合并计数（s1-gap672）：全 layout fields 572、covered 3036、unknown 472、gaps 33**（Racer 433 fields / covered 2328 / unknown 444 / gaps 26；其它 layout 不变）。
+
+> **Round 672 更新（2026-12-25）**：Racer 最大 gap **0x774..0x7F8（132 B）**闭合为 12 个
+> `inferred` 字段：`sub_5241C0` 从按 grid_slot 索引的 128-byte AI profile 记录
+> （0x87E3BC 起）拷入的快照（position/orientation/velocity/angular_velocity/flags/
+> speed_target 以及应用 tick / age / opaque aux block），`0x774` 是 `sub_4013B0`
+> 写入的 20B AI action 记录指针。`0x77C` 与 `0x7D0..0x7F3` 全 exe 操作数扫描无直接
+> reader；40/40 racer 全 0。
+> - 计数：Racer fields 421→**433**，covered 2196→**2328**/2772（83.98%），unknown
+>   576→**444**，gaps 27→**26**（0x774..0x7F8 消失；余最大 gap 0x23C..0x2A4 104 B）；
+>   全 layout fields 560→**572**、covered 2904→**3036**、unknown 604→**472**、
+>   gaps 34→**33**；实例级 unknown 4748→**3692** B。golden 每文件 +12 key×8 racer；
+>   证据 `build/recon/round672/`。
+
 > **Round671 合并计数（s1-gap671）：全 layout fields 560、covered 2904、unknown 604、gaps 34**（Racer 421 fields / covered 2196 / unknown 576 / gaps 27；其它 layout 不变）。
 
 > **Round 671 更新（2026-12-25）**：Racer 尾部 gap **0xA98..0xAC4（44 B）**闭合为 4 个

@@ -20,6 +20,7 @@ pub mod retail_misc;
 mod retail_hud_main_data;
 mod retail_lens_flare_main_data;
 mod retail_hud_mirror_data;
+mod retail_hud_mirror_r725_data;
 mod retail_hud_formula_data;
 mod retail_rival_206_uv_data;
 pub mod retail_counter;
@@ -1439,6 +1440,16 @@ pub struct Engine {
     clock_frozen: bool,
     /// Debug-only captured-state full simulation freeze (default false).
     captured_freeze: bool,
+    /// Round727: captured post-start frame (`captured_tick > start_tick`).
+    /// The compiled retail main-HUD snapshot is gated on the countdown being
+    /// active (`race.countdown > 0`), so a captured mid-race frame used to
+    /// fall through to the approximate live HUD.  This flag keeps the retail
+    /// snapshot path enabled for the frozen captured frame.
+    captured_poststart_hud: bool,
+    /// Round727: state-built HUD gear label.  Retail `sub_4D3CF0` derives the
+    /// single character from `racer0+0x453` (`v63 = byte - 1`; -1 -> 'R',
+    /// 0 -> 'N', else '0' + v63).  `None` keeps the journal snapshot ("N").
+    hud_gear_label: Option<String>,
     /// Debug-only captured-camera high precision rival206 inputs: (pos, RUF, local pivot).
     debug_captured_proj: Option<Vec<([f64;3], [[f64;3];3], [f64;3])>>,
     time_alpha: u8,
@@ -1672,6 +1683,8 @@ impl Engine {
             car_dy: 0.0,
             clock_frozen: false,
             captured_freeze: false,
+            captured_poststart_hud: false,
+            hud_gear_label: None,
             debug_captured_proj: None,
             time_alpha: 255,
             ghost_keys: Vec::new(),
@@ -6942,7 +6955,11 @@ impl Engine {
         // When the memory HUD plan is active it already contains the mirror
         // draws; the engine's live mirror is an approximation whose border
         // spilled a few pixels outside (residual max at 2251,338).
-        let mirror_snapshot_active = self.race.countdown > 0.0
+        // Round727: a frozen captured post-start frame (`captured_tick >
+        // start_tick`) also uses the compiled retail HUD snapshot (see
+        // `captured_poststart_hud`).
+        let retail_hud_snapshot = self.race.countdown > 0.0 || self.captured_poststart_hud;
+        let mirror_snapshot_active = retail_hud_snapshot
             && self.journal_hud_plan.is_empty()
             && self.retail_hud_main_ready()
             && self.retail_hud_mirror_ready();
@@ -7029,7 +7046,7 @@ impl Engine {
                 // gauges (max diff 242 at bottom-right).
                 if !self.journal_hud_plan.is_empty() {
                     self.apply_journal_hud_plan()?;
-                } else if self.race.countdown > 0.0 && self.retail_hud_main_ready() {
+                } else if retail_hud_snapshot && self.retail_hud_main_ready() {
                     // Round383: journal draws 6979..6988 (true-retail1455 RDC
                     // draws465..474, pipeline448) are the main-view lens-flare
                     // star sprites.  They precede the main HUD snapshot and
@@ -10444,6 +10461,28 @@ impl Engine {
                         );
                     }
                 }
+                // Round727: the gear indicator is the single FFN640 glyph row
+                // 197 (`sub_4D3CF0`'s v57: 'R' / 'N' / '0'+v63 from
+                // racer+0x453).  The journal snapshot has the countdown "N".
+                197 => {
+                    if let Some(label) = self.hud_gear_label.as_deref() {
+                        generated = retail_hud_formula_data::hud_gear_row_draw(label);
+                    }
+                }
+                // Round727: POSITION n/N — row 220 is the big leader digit,
+                // row 219 its "/N" denominator (`sub_4D6FE0`'s list header).
+                219 => {
+                    generated = retail_hud_formula_data::hud_state_row_draw(
+                        219,
+                        &format!("/{}", self.race.racers),
+                    );
+                }
+                220 => {
+                    generated = retail_hud_formula_data::hud_state_row_draw(
+                        220,
+                        &format!("{}", self.race.position),
+                    );
+                }
                 _ => {}
             }
             // Round666: minimap marker rows158..165 (journal7147..7154,
@@ -10530,8 +10569,32 @@ impl Engine {
         self.thrash.set_fullframe_group("hud_tail");
         self.thrash.state.cull = 0;
         self.thrash.state.alpha_blend = true;
-        for i in 0..data::DRAW_COUNT {
-            let d = data::DRAWS[i];
+        // Round727: optional same-run mirror snapshot extracted from the R725
+        // RDC (`mirror_tex_*` / VB slices).  The R725 draw stream is 43 draws
+        // / 951 vertices (journal1455's 184-draw stream belongs to another
+        // run's scene).  Selected explicitly by env; default stays journal.
+        let r725_tick = std::env::var("NFS4_R725_MIRROR_TICK").ok();
+        let (draws, verts_src, indices_src): (&[[u32; 7]], &[[u32; 8]], &[u32]) =
+            match r725_tick.as_deref() {
+                Some("451") => (
+                    &retail_hud_mirror_r725_data::DRAWS_451[..],
+                    &retail_hud_mirror_r725_data::VERTS_451[..],
+                    &retail_hud_mirror_r725_data::INDICES_451[..],
+                ),
+                Some("640") => (
+                    &retail_hud_mirror_r725_data::DRAWS_640[..],
+                    &retail_hud_mirror_r725_data::VERTS_640[..],
+                    &retail_hud_mirror_r725_data::INDICES_640[..],
+                ),
+                _ => (
+                    &data::DRAWS[..],
+                    &data::VERTS[..],
+                    &data::INDICES[..],
+                ),
+            };
+        let is_r725 = r725_tick.is_some();
+        for i in 0..draws.len() {
+            let d = draws[i];
             let tex = if d[0] == 0 {
                 None
             } else {
@@ -10583,15 +10646,22 @@ impl Engine {
                 (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
             // Round386: mirror-tail rows 182/183 (journal7392/7393
             // bezel) come from the recovered sub_4D5B60 formula.
-            let generated = retail_hud_formula_data::mirror_vertices(i);
+            // The journal snapshot's last two rows (bezel) are regenerated by
+            // the recovered formula; the R725 stream carries its own bezel as
+            // the last atlas draw and must not be overwritten.
+            let generated = if is_r725 {
+                None
+            } else {
+                retail_hud_formula_data::mirror_vertices(i)
+            };
             let raw_vertices: &[[u32; 8]] = generated
                 .as_ref()
                 .map(|g| g.vertices.as_slice())
-                .unwrap_or(&data::VERTS[fv..fv + nv]);
+                .unwrap_or(&verts_src[fv..fv + nv]);
             let raw_indices: &[u32] = generated
                 .as_ref()
                 .map(|g| g.indices.as_slice())
-                .unwrap_or(&data::INDICES[fi..fi + ni]);
+                .unwrap_or(&indices_src[fi..fi + ni]);
             let mut verts: Vec<Rvx> = Vec::with_capacity(nv);
             for j in 0..nv {
                 let v = raw_vertices[j];
@@ -13511,6 +13581,15 @@ impl Engine {
         let rows = retail_hud_formula_data::opponent_rows_from_state(entries);
         if rows.len() == 8 {
             self.hud_opponent_rows = Some(rows);
+            // Round727: the player racer is grid slot 0; its rank (+0x2A4) is
+            // the POSITION value.  R725 tick640 still shows 8/8 with this
+            // overlay data (the tide of the race has not changed); the old
+            // live fallback recomputed it from rival progress and reported 1.
+            if let Some(e) = entries.iter().find(|e| e.1 == 0) {
+                if e.2 > 0 {
+                    self.race.position = e.2;
+                }
+            }
         }
     }
 
@@ -13902,9 +13981,33 @@ impl Engine {
     pub fn set_captured_sim_tick(&mut self, tick: u64, start_tick: u64) {
         self.sim_clock.set_ticks(tick);
         self.set_countdown_remaining((start_tick.saturating_sub(tick)) as f32 / 64.0);
+        // Round727: a captured frame after the green light has a running race
+        // clock: retail `dword_853B5C - racer+560` = tick - start_tick (64 Hz).
+        // tick640 / start512 -> 128 ticks = 2.00 s, which is the gold TIME row
+        // and the `HudRaceView.time_s` value.
+        if tick > start_tick {
+            self.race.time = (tick - start_tick) as f32 / crate::timing::RETAIL_SIM_HZ as f32;
+            self.race.lap_start_tick = start_tick;
+            self.captured_poststart_hud = true;
+        }
         self.clock_frozen = true;
         self.captured_freeze = true;
-        log::warn!("DEBUG captured sim tick {} countdown {}s physics frozen", tick, (start_tick.saturating_sub(tick)) as f32 / 64.0);
+        log::warn!(
+            "DEBUG captured sim tick {} countdown {}s physics frozen{}",
+            tick,
+            (start_tick.saturating_sub(tick)) as f32 / 64.0,
+            if tick > start_tick {
+                format!(" race.time {:.2}s (tick-start)/64", self.race.time)
+            } else {
+                String::new()
+            }
+        );
+    }
+
+    /// Round727: state-built HUD gear label (`sub_4D3CF0` from racer0+0x453).
+    /// `set_hud_opponent_state` keeps the journal snapshot when this is unset.
+    pub fn set_hud_gear_byte(&mut self, gear_byte: u8) {
+        self.hud_gear_label = Some(retail_hud_formula_data::retail_gear_label(gear_byte).to_string());
     }
 
     pub fn set_car_scale(&mut self, scale: f32) {

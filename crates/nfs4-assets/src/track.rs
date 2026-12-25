@@ -153,6 +153,32 @@ pub struct GlobalHorizonPolyDebug {
     pub triangles: Vec<[u32; 3]>,
 }
 
+/// Round 669: one raw FRD chunk-6 static lane-marking polygon.
+///
+/// `sub_434690(layer=6)` reads the block's chunk-6 polygons and emits them as
+/// 64-byte descriptors.  Their texture field is a raw 16-bit FSH field:
+/// 2048 resolves to the lin0 record (state1 handle 0x1002 = 4098, the slot-1
+/// edge strips) and 2054 to lin6 (0x1008 = 4104, the slot-7 centre strip).
+/// The four corners below are kept in raw FRD `poly.v` order; retail's
+/// descriptor order is (n1, n0, n3, n2).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct FrdMarkingPolygon {
+    /// Raw FRD block index (the leaf of the 437770 sector gate).
+    pub block: u16,
+    /// Index of this polygon in `block.polygons` (all chunks concatenated).
+    pub polygon: u16,
+    /// Raw 16-bit FRD texture field: 2048 (edge) or 2054 (centre).
+    pub texture: u16,
+    pub texflags: u16,
+    pub animflags: u8,
+    /// Raw FRD block vertex indices in polygon order n0..n3.
+    pub v: [u16; 4],
+    /// World-space corners in raw order n0..n3 (exact FRD f32 values).
+    pub vertices: [[f32; 3]; 4],
+    /// `block.shading[vi]` colours in raw order n0..n3.
+    pub shading: [u32; 4],
+}
+
 /// Debug-only provenance for one raw static FRD quad (four emitted TrackMesh
 /// slots starting at `vertex_base`).
 ///
@@ -223,6 +249,33 @@ impl StaticFrdQuadDebug {
             object_vertex_count: 0,
             object_polygon_count: 0,
             raw_texture_index: poly.texture_index(),
+            poly_texture_raw: poly.texture,
+        }
+    }
+
+    /// Round 669: provenance for an FRD chunk-6 lane-marking quad
+    /// (`retail_markings::build_frd_lines`).  The engine appends these to
+    /// `static_frd_quads` so the ordinary sub_434690 exact selector
+    /// (block/chunk gate, 1/w <= 500, vertex-20 flags, winding) applies to
+    /// the original marking geometry as well.
+    pub fn marking(poly: &FrdMarkingPolygon, vertex_base: u32) -> Self {
+        Self {
+            block_idx: poly.block,
+            polygon_idx: poly.polygon,
+            chunk: 6,
+            texflags: poly.texflags,
+            animflags: poly.animflags,
+            vertex_base,
+            object_origin: false,
+            object_idx: None,
+            object_position: [0.0; 3],
+            object_kind: 0,
+            object_chunk: None,
+            object_global: false,
+            object_record_index: 0,
+            object_vertex_count: 0,
+            object_polygon_count: 0,
+            raw_texture_index: (poly.texture & 0x07FF) as u32,
             poly_texture_raw: poly.texture,
         }
     }
@@ -365,6 +418,11 @@ pub struct TrackAssets {
     /// these for the runtime `sub_435280`/`437770` rule; they are the same
     /// `Track.blocks` the FRD parser produced.
     pub block_sector: Vec<BlockSectorInfo>,
+    /// Round 669: raw HILLS TR.FRD chunk-6 lane-marking polygons (texture
+    /// 2048/2054).  Retail's sub_434690 reads these vertices directly instead
+    /// of generating them from VRoad; `retail_markings::build_frd_lines`
+    /// turns them into the slot-1/slot-7 marking layers.
+    pub marking_polys: Vec<FrdMarkingPolygon>,
 }
 
 /// Minimal block header data needed by the static-sector visibility rule.
@@ -887,6 +945,42 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         mesh.batches.len()
     );
 
+    // Round 669: retain the raw FRD chunk-6 lane-marking polygons.  HILLS has
+    // 2296 of them (texture 2048 x1544 = edge strips, 2054 x752 = centre);
+    // every other chunk/object has no texture >= 2048.  They are HILLS-only
+    // data in practice; nothing is synthesized here.  Skip degenerate quads
+    // and out-of-range vertex indices (parser sanity).
+    let marking_polys: Vec<FrdMarkingPolygon> = track
+        .blocks
+        .iter()
+        .enumerate()
+        .flat_map(|(bi, block)| {
+            block
+                .polygons
+                .iter()
+                .enumerate()
+                .filter(move |(_, p)| {
+                    p.chunk == 6
+                        && (p.texture == 2048 || p.texture == 2054)
+                        && !p.v.iter().enumerate().any(|(i, v)| p.v[..i].contains(v))
+                        && p.v.iter().all(|&i| {
+                            (i as usize) < block.vertices.len()
+                                && (i as usize) < block.shading.len()
+                        })
+                })
+                .map(move |(pi, p)| FrdMarkingPolygon {
+                    block: bi as u16,
+                    polygon: pi as u16,
+                    texture: p.texture,
+                    texflags: p.texflags,
+                    animflags: p.animflags,
+                    v: p.v,
+                    vertices: std::array::from_fn(|k| block.vertices[p.v[k] as usize]),
+                    shading: std::array::from_fn(|k| block.shading[p.v[k] as usize]),
+                })
+        })
+        .collect();
+
     Ok(TrackAssets {
         fsh,
         mesh,
@@ -906,6 +1000,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         sky,
         chunk_counts: std::array::from_fn(|i| (i as u8, chunk_counts[i])),
         texture_names: texture_names.clone(),
+        marking_polys,
     })
 }
 
@@ -2107,7 +2202,7 @@ fn planar_uv(p: [f32; 3], n: [f32; 3]) -> [f32; 2] {
 ///   0x30 -> [(0,1),(1,1),(1,0),(0,0)]   (SHDJ 48; same as 0x08)
 /// Other bit patterns (0x18/0x24/0x28/0x2C/0x34/0x38/0x3C) were not observed
 /// in matched journal triangles; return None and keep the previous path.
-fn frd_static_local_uv(texflags: u16, n: usize) -> Option<[f32; 2]> {
+pub fn frd_static_local_uv(texflags: u16, n: usize) -> Option<[f32; 2]> {
     let table: [[f32; 2]; 4] = match texflags & 0x3C {
         0x00 => [[1.0, 0.0], [0.0, 0.0], [0.0, 1.0], [1.0, 1.0]],
         0x04 => [[1.0, 1.0], [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]],

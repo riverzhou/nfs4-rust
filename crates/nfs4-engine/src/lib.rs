@@ -1422,6 +1422,11 @@ pub struct Engine {
     probe_done: bool,
     hide_car: bool,
     hide_opponents: bool,
+    /// Retail `CameraPose.kind` of the countdown/grid camera (Round 725).
+    /// `None` is the legacy memory-dumped Bumper camera (R505/R720), which
+    /// hides the own car during the countdown. Exterior chase kinds
+    /// (Heli 3, Roof 4, High 5, Low 6) show it.
+    countdown_camera_kind: Option<u32>,
     car_bounds: Option<(glam::Vec3, glam::Vec3)>,
     player_name: String,
     rival_spacing: f32,
@@ -1657,6 +1662,7 @@ impl Engine {
             probe_done: false,
             hide_car: false,
             hide_opponents: false,
+            countdown_camera_kind: None,
             car_bounds: None,
             player_name: "RIVER".into(),
             rival_spacing: 13.85,
@@ -6573,10 +6579,16 @@ impl Engine {
         // NFS4GST1 countdown camera sits inside the player's car (camera - racer0 =
         // forward*1.2325 + up*0.4999); the retail frame shows the grid ahead but
         // not its own car, so don't draw the player's car during the countdown.
+        // Round 725: that was the Bumper CameraPose kind (2).  Exterior chase
+        // kinds (Heli 3, Roof 4, High 5, Low 6) captured from a third-person
+        // run look at the own car, so the kind lifts the hide rule for them
+        // while the legacy/unspecified kind keeps the canonical restraint.
+        let countdown_hides_own_car =
+            self.race.countdown > 0.0 && self.countdown_hides_own_car();
         if let Some(car) = self
             .car
             .as_ref()
-            .filter(|_| !self.hide_car && self.race.countdown <= 0.0)
+            .filter(|_| !self.hide_car && !countdown_hides_own_car)
         {
             log::debug!(
                 "car draw: {} verts, pos {:?}",
@@ -13429,6 +13441,22 @@ impl Engine {
 
     pub fn set_hide_car(&mut self, on: bool) {
         self.hide_car = on;
+    }
+
+    /// Tell the engine the retail `CameraPose.kind` behind the current
+    /// countdown/grid camera (`sub_43CBA0`: 1 In Car, 2 Bumper, 3 Heli,
+    /// 4 Roof, 5 High, 6 Low).  In-car/bumper kinds sit on the player's car,
+    /// so the countdown frame hides the own car.  Exterior chase kinds
+    /// (3..=6) look at the car and therefore draw it during the countdown.
+    /// Without a kind the legacy Bumper behaviour is kept (R505/R720).
+    pub fn set_countdown_camera_kind(&mut self, kind: u32) {
+        self.countdown_camera_kind = Some(kind);
+    }
+
+    /// Whether the current countdown camera kind hides the player's own car
+    /// during the countdown (see [`Engine::set_countdown_camera_kind`]).
+    pub fn countdown_hides_own_car(&self) -> bool {
+        crate::camera::camera_kind_hides_own_car(self.countdown_camera_kind)
     }
 
     pub fn set_selftest_mode(&mut self, on: bool) {

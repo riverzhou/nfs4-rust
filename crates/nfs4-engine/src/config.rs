@@ -407,6 +407,12 @@ pub struct DebugConfig {
     /// fallback and any normal look/move/pose update drops this override.
     #[serde(default)]
     pub countdown_camera_basis: Option<[[f32; 3]; 3]>,
+    /// Retail `CameraPose.kind` of the countdown/grid camera above
+    /// (`sub_43CBA0`: 1 In Car, 2 Bumper, 3 Heli, 4 Roof, 5 High, 6 Low).
+    /// Absent keeps the historical Bumper camera (and hides the own car for
+    /// the countdown).  Exterior kinds (3..=6) draw the own car.
+    #[serde(default)]
+    pub countdown_camera_kind: Option<u32>,
     /// Spawn the car and rivals but do not draw the player car.
     pub hide_car: bool,
     /// Spawn opponents for the HUD but do not draw their cars.
@@ -595,6 +601,17 @@ mod default_setting_tests {
         // The legacy reference configs keep their explicit 0.68 / 0.695 pins.
         let cfg: Config = serde_yaml::from_str("render:\n  gamma: 0.68\n").unwrap();
         assert_eq!(cfg.render.gamma.to_bits(), 0.68f32.to_bits());
+    }
+
+    #[test]
+    fn countdown_camera_kind_is_opt_in_and_parses() {
+        // R505/R720 canonical configs do not set a kind: the engine keeps the
+        // legacy Bumper countdown camera hide rule.
+        let cfg: Config = serde_yaml::from_str("debug: {}\n").unwrap();
+        assert_eq!(cfg.debug.countdown_camera_kind, None);
+        // A capture-state third-person CameraPose kind (High Cam = 5) opts in.
+        let cfg: Config = serde_yaml::from_str("debug:\n  countdown_camera_kind: 5\n").unwrap();
+        assert_eq!(cfg.debug.countdown_camera_kind, Some(5));
     }
 }
 

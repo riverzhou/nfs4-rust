@@ -12,6 +12,136 @@ pub fn yaw_pitch_from_forward(forward: Vec3) -> (f32, f32) {
     (f.x.atan2(-f.z), f.y.atan2(f.x.hypot(f.z)))
 }
 
+/// Retail `CameraPose.kind` values (`sub_43CBA0` initialises 32 pose slots;
+/// the user-facing cameras are 1..=6).  The kind is the first dword of the
+/// dumped pose (`tick451_camera` / `camera_pose_raw_190@+0`).
+pub mod camera_kind {
+    pub const NONE: u32 = 0;
+    pub const IN_CAR: u32 = 1;
+    pub const BUMPER: u32 = 2;
+    pub const HELI: u32 = 3;
+    pub const ROOF: u32 = 4;
+    pub const HIGH: u32 = 5;
+    pub const LOW: u32 = 6;
+}
+
+/// Does a retail `CameraPose.kind` sit inside/on the player's car, i.e. must
+/// the countdown frame hide the own car?
+///
+/// Round 451/505/720: the countdown grid camera was Bumper (`kind == 2`) and
+/// the engine skipped the player's car mesh for the whole countdown.  The
+/// exterior chase kinds (Heli 3, Roof 4, High 5, Low 6) look at the car, so
+/// the capture-state path must draw it.  `None` is the historical default
+/// (the memory-dumped Bumper camera) and keeps the old hide behaviour, which
+/// is what the R505/R720 canonical baselines rely on.
+pub fn camera_kind_hides_own_car(kind: Option<u32>) -> bool {
+    match kind {
+        None => true,
+        Some(k) => k <= camera_kind::BUMPER,
+    }
+}
+
+/// A retail `CameraPose` captured from memory, as stored in the
+/// `tick451_camera` object of an `NFS4_CAPTURED_STATE_OVERLAY` JSON.
+///
+/// Required fields are the four f32 triples `pos`, `right`, `up`, `forward`
+/// (exactly the old overlay schema).  Newer overlays add the pose `kind`
+/// (`CameraPose+0x00`: 1 In Car, 2 Bumper, 3 Heli, 4 Roof, 5 High, 6 Low),
+/// or the raw 190-byte pose as hex (`raw_190`) whose first little-endian
+/// dword is the kind.  Old overlays only stored `raw_190_sha256`, so `kind`
+/// is `None` and the legacy Bumper hide rule applies.  `fov_y_deg` is
+/// optional: the CameraPose itself has no FOV (it comes from the view
+/// context), so a missing value keeps the camera's current FOV.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CapturedCameraPose {
+    pub position: Vec3,
+    pub right: Vec3,
+    pub up: Vec3,
+    pub forward: Vec3,
+    pub kind: Option<u32>,
+    pub fov_y_deg: Option<f32>,
+}
+
+impl CapturedCameraPose {
+    /// Parse the `tick451_camera` overlay object.  Returns `None` when any
+    /// pose vector is missing, not 3 numbers, or not finite, so callers can
+    /// leave the configured countdown camera untouched.
+    pub fn from_overlay_json(camera: &serde_json::Value) -> Option<Self> {
+        fn vec3(camera: &serde_json::Value, key: &str) -> Option<Vec3> {
+            let a = camera.get(key)?.as_array()?;
+            if a.len() != 3 {
+                return None;
+            }
+            let mut out = [0.0f32; 3];
+            for (i, x) in a.iter().enumerate() {
+                let f = x.as_f64()? as f32;
+                if !f.is_finite() {
+                    return None;
+                }
+                out[i] = f;
+            }
+            Some(Vec3::from_array(out))
+        }
+        let position = vec3(camera, "pos")?;
+        let right = vec3(camera, "right")?;
+        let up = vec3(camera, "up")?;
+        let forward = vec3(camera, "forward")?;
+        let kind = camera
+            .get("kind")
+            .and_then(|k| k.as_u64())
+            .map(|k| k as u32)
+            .or_else(|| {
+                ["raw_190", "raw_190_hex", "camera_pose_raw_190"]
+                    .iter()
+                    .find_map(|key| camera.get(*key).and_then(|s| s.as_str()).and_then(raw_kind))
+            });
+        let fov_y_deg = camera
+            .get("fov_y_deg")
+            .and_then(|x| x.as_f64())
+            .map(|x| x as f32)
+            .filter(|x| x.is_finite() && *x > 0.0);
+        Some(Self {
+            position,
+            right,
+            up,
+            forward,
+            kind,
+            fov_y_deg,
+        })
+    }
+
+    /// Fill `kind` from a raw 190-byte `CameraPose` hex string (the hook
+    /// state's top-level `camera_pose_raw_190`), unless the camera object
+    /// already carried it.  Lets an overlay builder pass either location.
+    pub fn with_raw_kind(mut self, raw_hex: Option<&str>) -> Self {
+        if self.kind.is_none() {
+            self.kind = raw_hex.and_then(raw_kind);
+        }
+        self
+    }
+}
+
+/// First little-endian dword of a raw `CameraPose` hex string (= its kind).
+fn raw_kind(hex: &str) -> Option<u32> {
+    let b = hex.as_bytes();
+    if b.len() < 8 {
+        return None;
+    }
+    let nib = |c: u8| -> Option<u8> {
+        match c {
+            b'0'..=b'9' => Some(c - b'0'),
+            b'a'..=b'f' => Some(c - b'a' + 10),
+            b'A'..=b'F' => Some(c - b'A' + 10),
+            _ => None,
+        }
+    };
+    let mut out = [0u8; 4];
+    for (i, byte) in out.iter_mut().enumerate() {
+        *byte = (nib(b[i * 2])? << 4) | nib(b[i * 2 + 1])?;
+    }
+    Some(u32::from_le_bytes(out))
+}
+
 /// Raw retail camera basis from a memory dump's `CameraPose`.
 ///
 /// The dumped basis is not orthonormal (gstate frame1435: norms
@@ -395,5 +525,167 @@ mod exact_basis_dump_tests {
         // up = right_engine x forward.
         assert!(r.to_array()[1].abs() < 1e-6);
         assert!((u - fallback.right().cross(fallback.forward())).length() < 1e-5);
+    }
+}
+
+#[cfg(test)]
+mod captured_camera_pose_tests {
+    use super::*;
+
+    /// `tick451_camera` as written by the R447/R505/R663 overlays: only pos
+    /// and basis, no kind (the pose was Bumper kind 2, verified from the
+    /// separate hook state's `camera_pose_raw_190`).
+    #[test]
+    fn legacy_bumper_overlay_parses_with_unknown_kind_and_keeps_hide_rule() {
+        let cam = serde_json::json!({
+            "ptr": "0x65b030",
+            "pos": [-79.84041595458984, 8.642099380493164, 64.26412963867188],
+            "right": [-0.5862345099449158, 3.725290298461914e-07, -0.8100292682647705],
+            "up": [0.1021728515625, 0.991973876953125, -0.073944091796875],
+            "forward": [0.8035888671875, -0.12615966796875, -0.581573486328125],
+            "lens": 0.0,
+            "raw_190_sha256": "0372ef6853dcada878172efc4b81587b66255316bffb0e40fe24bdc1038ea78b"
+        });
+        let p = CapturedCameraPose::from_overlay_json(&cam).expect("legacy camera parses");
+        assert_eq!(p.kind, None);
+        assert_eq!(p.fov_y_deg, None);
+        assert_eq!(
+            p.position,
+            Vec3::new(-79.84041595458984, 8.642099380493164, 64.26412963867188)
+        );
+        assert_eq!(
+            p.forward,
+            Vec3::new(0.8035888671875, -0.12615966796875, -0.581573486328125)
+        );
+        // Canonical R505/R720: the dumped countdown camera is Bumper -> hide own car.
+        assert!(camera_kind_hides_own_car(p.kind));
+    }
+
+    #[test]
+    fn third_person_overlay_reads_kind_from_field_or_raw_190() {
+        // `kind` field: High Cam (CameraPose.kind 5) — exterior chase.
+        let cam = serde_json::json!({
+            "kind": 5,
+            "pos": [1.5, 2.25, 3.0],
+            "right": [1.0, 0.0, 0.0],
+            "up": [0.0, 1.0, 0.0],
+            "forward": [0.0, 0.0, 1.0],
+            "fov_y_deg": 61.5
+        });
+        let p = CapturedCameraPose::from_overlay_json(&cam).unwrap();
+        assert_eq!(p.kind, Some(camera_kind::HIGH));
+        assert_eq!(p.fov_y_deg, Some(61.5));
+        assert!(
+            !camera_kind_hides_own_car(p.kind),
+            "High Cam must draw the own car"
+        );
+
+        // Raw 190-byte pose hex: first LE dword = kind (Heli = 3).
+        let mut raw = String::from("03000000");
+        raw.push_str(&"00".repeat(186));
+        let cam = serde_json::json!({
+            "pos": [1.5, 2.25, 3.0],
+            "right": [1.0, 0.0, 0.0],
+            "up": [0.0, 1.0, 0.0],
+            "forward": [0.0, 0.0, 1.0],
+            "raw_190": raw
+        });
+        let p = CapturedCameraPose::from_overlay_json(&cam).unwrap();
+        assert_eq!(p.kind, Some(camera_kind::HELI));
+        assert_eq!(p.fov_y_deg, None);
+        assert!(!camera_kind_hides_own_car(p.kind));
+
+        // Hook state puts `camera_pose_raw_190` at top level (not inside the
+        // camera object): fill the kind from it when the object has none.
+        let cam = serde_json::json!({
+            "pos": [0.0, 0.0, 0.0],
+            "right": [1.0, 0.0, 0.0],
+            "up": [0.0, 1.0, 0.0],
+            "forward": [0.0, 0.0, 1.0]
+        });
+        let raw = format!("05000000{}", "00".repeat(186));
+        let p = CapturedCameraPose::from_overlay_json(&cam)
+            .unwrap()
+            .with_raw_kind(Some(&raw));
+        assert_eq!(p.kind, Some(camera_kind::HIGH));
+        assert!(!camera_kind_hides_own_car(p.kind));
+        // A kind already present on the camera object wins.
+        let taken = CapturedCameraPose::from_overlay_json(&serde_json::json!({
+            "kind": 6,
+            "pos": [0.0, 0.0, 0.0],
+            "right": [1.0, 0.0, 0.0],
+            "up": [0.0, 1.0, 0.0],
+            "forward": [0.0, 0.0, 1.0]
+        }))
+        .unwrap()
+        .with_raw_kind(Some(&raw));
+        assert_eq!(taken.kind, Some(camera_kind::LOW));
+    }
+
+    #[test]
+    fn all_retail_camera_kinds_map_to_the_expected_visibility() {
+        // sub_43CBA0 / config camera value -> CameraPose.kind:
+        // 0 None, 1 In Car, 2 Bumper, 3 Heli, 4 Roof, 5 High, 6 Low.
+        let shown: Vec<u32> = (0..=6)
+            .filter(|&k| !camera_kind_hides_own_car(Some(k)))
+            .collect();
+        assert_eq!(
+            shown,
+            vec![
+                camera_kind::HELI,
+                camera_kind::ROOF,
+                camera_kind::HIGH,
+                camera_kind::LOW
+            ]
+        );
+        assert!(camera_kind_hides_own_car(Some(camera_kind::NONE)));
+        assert!(camera_kind_hides_own_car(Some(camera_kind::IN_CAR)));
+        assert!(camera_kind_hides_own_car(Some(camera_kind::BUMPER)));
+        // Absent kind = historical Bumper capture: keep old behaviour.
+        assert!(camera_kind_hides_own_car(None));
+    }
+
+    #[test]
+    fn malformed_camera_object_is_rejected() {
+        assert!(CapturedCameraPose::from_overlay_json(&serde_json::json!({})).is_none());
+        // missing forward
+        assert!(CapturedCameraPose::from_overlay_json(&serde_json::json!({
+            "pos": [0.0, 0.0, 0.0],
+            "right": [1.0, 0.0, 0.0],
+            "up": [0.0, 1.0, 0.0]
+        }))
+        .is_none());
+        // wrong vector length / non-finite value
+        assert!(CapturedCameraPose::from_overlay_json(&serde_json::json!({
+            "pos": [0.0, 0.0],
+            "right": [1.0, 0.0, 0.0],
+            "up": [0.0, 1.0, 0.0],
+            "forward": [0.0, 0.0, 1.0]
+        }))
+        .is_none());
+        // non-zero malformed raw_190 hex leaves kind unknown (= legacy hide)
+        let cam = serde_json::json!({
+            "pos": [0.0, 0.0, 0.0],
+            "right": [1.0, 0.0, 0.0],
+            "up": [0.0, 1.0, 0.0],
+            "forward": [0.0, 0.0, 1.0],
+            "raw_190": "zz000000"
+        });
+        let p = CapturedCameraPose::from_overlay_json(&cam).unwrap();
+        assert_eq!(p.kind, None);
+    }
+
+    /// The parsed forward yaw/pitch reproduces the R505 tick451 config
+    /// fallback (`0.94432752`, `-0.12649675`), so applying the overlay pose
+    /// via `set_camera_pose` + `set_camera_exact_basis` is pixel-identical for
+    /// the legacy bumper overlays.
+    #[test]
+    fn legacy_overlay_yaw_pitch_matches_the_canonical_config() {
+        let f = Vec3::new(0.8035888671875, -0.12615966796875, -0.581573486328125);
+        let (yaw, pitch) = yaw_pitch_from_forward(f);
+        assert!((yaw - 0.94432752).abs() < 1e-6, "yaw {yaw}");
+        // f32 asin/atan2: 6e-6 rad from the f64-computed config literal; the
+        // exact basis below overrides this fallback for the actual view.
+        assert!((pitch - -0.12649675).abs() < 1e-5, "pitch {pitch}");
     }
 }

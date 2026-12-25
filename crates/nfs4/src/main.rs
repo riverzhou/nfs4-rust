@@ -713,6 +713,12 @@ fn main() -> Result<()> {
             basis[2][0], basis[2][1], basis[2][2]
         );
     }
+    if let Some(kind) = cfg.debug.countdown_camera_kind {
+        // Round 725: retail CameraPose.kind behind countdown_camera(.basis).
+        // 3..=6 = exterior chase cameras which see the own car.
+        engine.set_countdown_camera_kind(kind);
+        log::info!("countdown camera kind {kind}");
+    }
 
     // Round671: HUD best-lap record state (64 Hz ticks).  Retail
     // `dword_7C4B28` is loaded from the run's RECORDS.DAT record table by
@@ -808,6 +814,38 @@ fn main() -> Result<()> {
                     let captured_tick = v["captured_tick"].as_u64().unwrap_or(451);
                     let start_tick = v["start_tick"].as_u64().unwrap_or(512);
                     engine.set_captured_sim_tick(captured_tick, start_tick);
+                    // Round 725: optional captured CameraPose (`tick451_camera`).
+                    // Old overlays reference the tick451 Bumper pose only by
+                    // sha256 and keep the config camera; new capture states add
+                    // `kind` (or the raw 190-byte pose hex) so a third-person
+                    // CameraPose (Heli 3 / Roof 4 / High 5 / Low 6) drives the
+                    // countdown frame and its kind lifts the own-car hide rule.
+                    if let Some(cam) = nfs4_engine::camera::CapturedCameraPose::from_overlay_json(
+                        &v["tick451_camera"],
+                    )
+                    .map(|c| c.with_raw_kind(v["camera_pose_raw_190"].as_str()))
+                    {
+                        let (yaw, pitch) =
+                            nfs4_engine::camera::yaw_pitch_from_forward(cam.forward);
+                        let fov_deg =
+                            cam.fov_y_deg.unwrap_or_else(|| engine.camera.fov_y.to_degrees());
+                        engine.set_camera_pose(cam.position, yaw, pitch, fov_deg);
+                        engine.set_camera_exact_basis(cam.right, cam.up, cam.forward);
+                        if let Some(kind) = cam.kind {
+                            engine.set_countdown_camera_kind(kind);
+                        }
+                        log::warn!(
+                            "captured camera: kind {:?} pos [{:.5},{:.5},{:.5}] yaw {:.7} pitch {:.7} fov {:.5} own_car_shown_during_countdown {}",
+                            cam.kind,
+                            cam.position.x,
+                            cam.position.y,
+                            cam.position.z,
+                            yaw,
+                            pitch,
+                            fov_deg,
+                            !engine.countdown_hides_own_car()
+                        );
+                    }
                     if let Some(w) = v["hud_canvas_width"].as_f64() {
                         engine.set_hud_canvas_width(w as f32);
                         log::info!("captured overlay hud_canvas_width: {}", w as f32);

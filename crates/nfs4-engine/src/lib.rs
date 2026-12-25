@@ -4577,10 +4577,14 @@ impl Engine {
                 .as_ref()
                 .map(|e| e.fog_color)
                 .unwrap_or([150, 150, 200]);
+            // Round716: retail's FogColor() divides by 255.0 in the shader and
+            // the NVIDIA compiler lowers that constant division to a multiply
+            // by 1/255 (0x3b808081); 200 -> 0x3f48c8ca instead of the CPU
+            // correctly-rounded 0x3f48c8c9.  Match the GPU value here too.
             let sky_fog_f = [
-                sky_fog_rgb[0] as f32 / 255.0,
-                sky_fog_rgb[1] as f32 / 255.0,
-                sky_fog_rgb[2] as f32 / 255.0,
+                sky_fog_rgb[0] as f32 * (1.0 / 255.0),
+                sky_fog_rgb[1] as f32 * (1.0 / 255.0),
+                sky_fog_rgb[2] as f32 * (1.0 / 255.0),
             ];
             self.thrash.state.depth_write = true;
             self.thrash
@@ -5300,9 +5304,9 @@ impl Engine {
                                 })
                                 .unwrap_or([1.0, 1.0, 1.0]);
                             [
-                                (env.fog_color[0] as f32 * w + base[0] * (1.0 - w)) / 255.0 * t[0],
-                                (env.fog_color[1] as f32 * w + base[1] * (1.0 - w)) / 255.0 * t[1],
-                                (env.fog_color[2] as f32 * w + base[2] * (1.0 - w)) / 255.0 * t[2],
+                                (env.fog_color[0] as f32 * w + base[0] * (1.0 - w)) * (1.0 / 255.0) * t[0],
+                                (env.fog_color[1] as f32 * w + base[1] * (1.0 - w)) * (1.0 / 255.0) * t[1],
+                                (env.fog_color[2] as f32 * w + base[2] * (1.0 - w)) * (1.0 / 255.0) * t[2],
                             ]
                         }
                     }

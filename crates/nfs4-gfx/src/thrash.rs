@@ -922,9 +922,13 @@ impl ThrashDriver {
                 self.apply_fog();
             }
             15 => {
-                let r = ((value >> 16) & 0xFF) as f32 / 255.0;
-                let g = ((value >> 8) & 0xFF) as f32 / 255.0;
-                let b = (value & 0xFF) as f32 / 255.0;
+                // Round716: the retail shader divides the fog colour by 255
+                // (FogColor()); the NVIDIA compiler lowers that constant
+                // division to a multiply by 1/255.  Mirror the GPU result.
+                let inv = 1.0 / 255.0;
+                let r = ((value >> 16) & 0xFF) as f32 * inv;
+                let g = ((value >> 8) & 0xFF) as f32 * inv;
+                let b = (value & 0xFF) as f32 * inv;
                 self.fog_color = [r, g, b];
                 self.apply_fog();
             }

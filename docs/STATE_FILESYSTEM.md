@@ -7,16 +7,20 @@
 > 文件 / RDC 推导，不靠看图调参。
 
 - Schema： [`docs/schema/`](schema/)（`gold-state.schema.json` + 每文件 `*.schema.json` 包装）
-- 转换器： `nfs4-tools state-import`（源码 `crates/nfs4-tools/src/state_import.rs`）
+- 工具（R736 定名）： **`nfs4-state-dump capture`**（原版进程 → raw dump 块）与
+  **`nfs4-state-dump convert`**（raw dump → 标准 state，源码 `crates/nfs4-tools/src/state_import.rs`，
+  bin `crates/nfs4-tools/src/bin/nfs4_state_dump.rs`）。旧的 `nfs4-tools state-import` 是隐藏的
+  兼容 alias（同参数、运行时提示改用 `nfs4-state-dump convert`）。渲染工具是
+  [`nfs4-state-render`](STATE_RENDER_TOOL.md)。
 - 输入包： `tools/research/r732_state_bundle.py` 生成 tick 的 aux bundle（RDC 几何 + roster）
 - 第一版产出：`gold_state/tick451/` 与 `gold_state/tick640/`（tick640 在 s4-geom732 的
-  tick640 bundle 到达后用同一 `state-import` 追加；见 §5.1）
+  tick640 bundle 到达后用同一 `convert` 追加；见 §5.1）
 - 报告：`build/recon/round732/s4_stdplan732_REPORT.md`（build/ 被 ignore，不入库）
 
 **入库策略**：`gold_state/` 是生成树，按 lead 指示 **untracked**（`/gold_state/` 写进
 R732 s4-fsh 分支的 `.gitignore`，本地 `.git/info/exclude` 同规则）。**FSH 贴图是游戏
 派生的像素数据，绝不进 git**。本分支只提交 `docs/STATE_FILESYSTEM.md`、`docs/schema/`、
-`nfs4-tools state-import`、bundle 脚本/检查器，以及 `gold_state/tick451/` 的 **JSON**
+`nfs4-state-dump convert`、bundle 脚本/检查器，以及 `gold_state/tick451/` 的 **JSON**
 （`git add -f` 指定 JSON，不含任何 `.fsh`，FSH 只在 `textures/index.json` 里记 sha256/bytes）。
 
 ## 1. 目录布局
@@ -343,20 +347,64 @@ mirror `1149..1246`）；`vb_record_base` 是该簇 `vertices[0]` 在 `ResourceI
 **同一目录里的超集**：R732 s4-fsh732 另把该帧 RDC ShaderRead 的 **82 张**
 `tex<rid>.fsh` 和 31 张 mirror 槽位 `slot_<slot:04>.fsh` 也落到 repo-root
 `gold_state/tick451/textures/`（tick640 同样 113 张；manifest 见
-`build/recon/round732/s4_fsh732_manifest.json`）。`state-import` 的 `index.json` 只索引
+`build/recon/round732/s4_fsh732_manifest.json`）。`convert` 的 `index.json` 只索引
 本状态 geometry 实际引用的 **42 张** `tex<rid>.fsh`；其它文件是上游完整 dump 超集，
 不在本 state manifest/texture_count 里。二者同名文件相同 sha256（FSH writer 同一实现）。
 
-## 4. 转换器 `nfs4-tools state-import`
+## 4. 工具 `nfs4-state-dump capture|convert`（R736 定名）
+
+`nfs4-state-dump` 只有两个子命令：`capture`（原版进程 → raw dump 块）与 `convert`
+（raw dump 块 + grid + aux bundle → `gold_state/tickNNN`）。
+构建/运行：`cargo build -p nfs4-tools --bin nfs4-state-dump`，或
+`cargo run -p nfs4-tools --bin nfs4-state-dump -- <args>`。
+
+### 4.0 Quickstart（最终用法）
+
+```bash
+# ① raw dump -> 标准结构化 gold_state（一条命令；默认输入/输出全自动）
+nfs4-state-dump convert tick451
+#   = --state-dir build/recon/round725/run451/windbg/win
+#     --grid build/recon/round725/r725_grid_tick451.bin
+#     --bundle build/recon/round732/tick451_aux_bundle.json
+#     --out gold_state/tick451
+nfs4-state-dump convert tick640
+nfs4-state-dump convert 451 --dry-run      # 只解析并打印 plan，不读不写 state
+
+# ② 原版进程 -> raw dump 块（cdb 断点脚本 + 可选 attach；见 §4.1）
+nfs4-state-dump capture 451                # 写 build/recon/round725/run451/windbg/win/bpt451_state.cdb
+nfs4-state-dump capture 451 --pid 12345    # attach cdb；0x51BD7A 且 dwo(0x853B5C)==451 时跑 .writemem
+
+# ③ 渲染 + 自动对比（详见 STATE_RENDER_TOOL.md）
+nfs4-state-render tick451
+```
+
+`convert` 的 TARGET 接受 tick 数字（`451`）、`tick451`、一个 raw dump 目录
+（`build/recon/round725/run451/windbg/win`，tick 从目录里的 `bpt<NNN>_*.bin` 文件名推断），
+或只给 `--tick` / `--state-dir`（tick 也能从 dump 文件名推断）。未给的
+`--state-dir/--grid/--bundle/--out` 依次自动发现：`build/recon/round725/run<tick>/windbg/win`
+（再 `windbg/`，再在 `build/recon/round725` 下按 `bpt<tick>_globals_853A80.bin` 搜）、
+`build/recon/round725/r725_grid_tick<tick>.bin`、`build/recon/round732/tick<tick>_aux_bundle.json`、
+`<repo-root>/gold_state/tick<tick>`；任何显式 flag 覆盖对应默认。输入默认从 repo root（或
+嵌套 worktree 的祖先 main checkout，因 `build/recon` 不入库）找，输出/记录的相对路径仍按
+当前 repo root。自动发现时 manifest / `sources[].path` 记录 repo-root 相对路径
+（`build/recon/...`），与 R732 产物的 provenance 一致。`--dry-run` 打印
+`state-dump convert plan`（tick、实际 dump/grid/bundle/out 路径）后退出 0。缺输入的错误会
+列出 looked-in 路径、可用 raw tick，以及 `nfs4-state-dump capture <tick>` / `--state-dir` 提示。
+渲染工具 `nfs4-state-render` 的用法与验收见 [STATE_RENDER_TOOL.md](STATE_RENDER_TOOL.md)。
+
+### 4.0.1 `convert` 完整显式形式（等价，仍兼容）
 
 ```
-nfs4-tools state-import \
+nfs4-state-dump convert \
   --state-dir build/recon/round725/run451/windbg/win \
   --tick 451 \
   --grid build/recon/round725/r725_grid_tick451.bin \
   --bundle build/recon/round732/tick451_aux_bundle.json \
   --out gold_state/tick451
 ```
+
+旧的 `nfs4-tools state-import`（同样的参数）是隐藏的兼容 alias：`nfs4-tools --help` 不再列出，
+运行时在 stderr 提示改用 `nfs4-state-dump convert`。
 
 - 输入：`<state-dir>/bpt<tick>_*.bin`（globals/cloud/camera/racers/hud/view/rng/weather）
   + grid + bundle。转换器强校验每个 dump 的精确长度、globals tick==`--tick`、grid==pos+uvcolor、
@@ -377,13 +425,40 @@ nfs4-tools state-import \
 - **旧 legacy 不转换**：本轮不产出 `NFS4_CAPTURED_STATE_OVERLAY` / grid bin；标准目录
   是唯一 canonical（需要旧的 engine overlay 时由消费端自己从 standard JSON 适配）。
 
+### 4.1 `capture`：原版进程 → raw dump 块（cdb + RenderDoc F12/API）
+
+`capture` 封装 R725 gold recipe 的内存半边：同一份 `tick_state.cdb` 的 20 个 `.writemem`
+块（globals/cloud/racers/camera/hud/view/rng/weather），地址/长度与 R725 逐字一致；输出文件名
+为 `bpt<tick>_*.bin`（即 convert 的输入命名）。脚本写到 `<out>/bpt<tick>_state.cdb`，
+`--out` 默认 `build/recon/round725/run<tick>/windbg/win`。
+
+- 不给 `--pid`：只生成脚本并打印断点命令（不 attach，不抓内存）。
+- 给 `--pid <PID>`：用 `$NFS4_CDB` / `--cdb <cdb.exe>` / PATH 的 `cdbX64.exe` 启动
+  `cdb -p <PID> -c "bp 0x51BD7A ..."`；断点条件是 `dwo(0x853B5C)==<tick>`，命中后
+  `$$>a<脚本>` 写 20 块并 `.echo BPT<tick>_STOPPED`。cdb 是交互的：看到 STOPPED 后输入
+  `q` 退出（detach）。`--dry-run` 即使给了 `--pid` 也只打印命令，不启动 cdb。
+- 同一帧的 **RenderDoc** 半步（F12 / RenderDoc API）不由 `capture` 自动做，help 与本节给出：
+  `renderdoccmd capture --capture-file .../same_run.rdc <60fps copy>\nfs4.exe`，在断点冻结时
+  按 F12（或调 RenderDoc API trigger），保存单 Present 的 RDC。完整 R725 自动化编排
+  （启动 copy、菜单 gate `tools/memory_recon/auto_race.py`、cdb attach、F12、RDC copy）
+  是本地 build 证据 `build/recon/round725/s4_windbg_cap725_capture.py`（不入库）；
+  RDC → `geometry/*.json` + `tick<NNN>_aux_bundle.json` 由 RenderDoc replay /
+  `tools/research/r732_geometry_export.py`（+ `r732_state_bundle.py`）生成。
+  即：`capture` 现在生成的是 **raw blocks 的 cdb 脚本 / 可选 attach**，完整 RDC 自动化仍需
+  该 build 脚本。
+- 复现（capture → convert）：
+```bash
+nfs4-state-dump capture 451                # 写 cdb 脚本；--pid <PID> 时 attach cdb 抓 20 块
+nfs4-state-dump capture 451 --pid <PID> --cdb <path/to/cdbX64.exe>
+nfs4-state-dump convert 451                # 读取 build/recon/round725/run451/windbg/win
+```
+
 复现（需先把 FSH 写入 `gold_state/tick451/textures/`）：
 ```bash
 # 在 worktree，build/recon 输入按实际路径给绝对或相对路径
 python tools/research/r732_state_bundle.py --inputs-root D:/GitHub/nfs4 \
   --out build/recon/round732/tick451_aux_bundle.json
-cargo run -p nfs4-tools -- state-import --state-dir ... --tick 451 --grid ... \
-  --bundle ... --out gold_state/tick451
+nfs4-state-dump convert 451
 ```
 （生产时 `--state-dir` / `--grid` / `--bundle` 用仓库根的相对路径，生成 `sources`
 里的 path 才会是 `build/recon/...`；在 main root 运行、`--out build/tmp/wt_g732_std/gold_state/tick451`
@@ -424,7 +499,7 @@ build/recon/round725/r725_grid_tick640.bin --out gold_state/tick640` 一次通�
 ## 6. 验收 / 未闭环
 
 **本轮已过（tick451，另 tick640 同构追加）**：
-- `nfs4-tools state-import` 重跑产出 14 个 JSON + `textures/*.fsh` 的行为可复现；
+- `nfs4-state-dump convert` 重跑产出 14 个 JSON + `textures/*.fsh` 的行为可复现；
 - globals tick=451、start=512、started=0、countdown=0.953125、screen_rect=[0,0,3840,2160]；
 - camera kind=3、pos/basis= R725 数值（sha `753912b8…`）；
 - racers 8 个，raw_ad4 sha 与 R725 报告一致；rank=[8..1]，slot=[0..7]，model 表一致；

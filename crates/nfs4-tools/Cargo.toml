@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 description = "Asset extraction and inspection tools for NFS4"
 
+[[bin]]
+name = "nfs4-state-dump"
+path = "src/bin/nfs4_state_dump.rs"
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true

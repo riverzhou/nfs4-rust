@@ -9,5 +9,6 @@
 pub mod image;
 pub mod legacy;
 pub mod render;
+pub mod resolve;
 pub mod sha256;
 pub mod statefs;

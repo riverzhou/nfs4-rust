@@ -6,7 +6,38 @@ R732 工具骨架（crate `crates/nfs4-staterender`，bin `nfs4-state-render`）
 `docs/gold_standard/`（tick451 / tick640，见 [gold_standard/manifest.json](gold_standard/manifest.json)）
 做 RGBA8 逐字节比较。验收口径仍是 **0 diff 像素**；MAE/直方图只写报告，不设阈值、不参与调参。
 
-## 用法
+R736 起 CLI 收敛为一条命令（TARGET 位置参数 + 自动默认值）；R732 的显式参数形式继续可用。
+配套工具是 `nfs4-state-dump capture|convert`（raw dump ↔ 标准 state，见
+[STATE_FILESYSTEM.md](STATE_FILESYSTEM.md)）；旧的 `nfs4-tools state-import` 是隐藏的兼容 alias
+（`--help` 不再列出，运行时打印改用 `nfs4-state-dump convert` 的提示）。
+
+## Quickstart（R736，最终用法）
+
+```bash
+# 渲染 + 自动对比：唯一需要记住的命令
+cargo run -p nfs4-staterender -- tick451
+#   = 读 gold_state/tick451 → 标准引擎 3840×2160 / 2 帧 → build/state-render/tick451.png
+#     → 自动对比 docs/gold_standard/tick451_countdown.png → 0 diff 才 exit 0
+cargo run -p nfs4-staterender -- tick640
+
+# 不跑引擎 / 不需要 GPU：校验 state + 写无损输入 + 打印引擎计划
+cargo run -p nfs4-staterender -- tick451 --dry-run
+
+# 已有引擎 PNG：只与同 tick 的金标准 PNG 对比
+cargo run -p nfs4-staterender -- tick451 --compare-only --out <engine.png>
+```
+
+`TARGET` 可以是 tick 数字（`451`）、目录名（`tick451`）、相对路径（`gold_state/tick451`）或
+任意 state 目录路径。查找顺序：`<repo-root>/gold_state/tickNNN` → cwd 及其祖先的
+`gold_state/tickNNN`（所以嵌套 worktree 也能用）。等价显式写法（脚本 / 任意 out 路径）：
+`nfs4-state-render --state-dir gold_state/tick451 --out build/x.png`。`--out` 省略 →
+`<repo-root>/build/state-render/tick<TICK>.png`；`--gold` 省略 → 同 tick 的
+`docs/gold_standard/manifest.json` 条目。默认同目录下还会有 `<stem>.compare.json`、
+`<stem>.state.json`、`<stem>.run.log` 和 `<stem>.legacy/{overlay.json,cloud_grid.bin}`。
+`-h/--help`、缺失 tick / 文件 / 字段、`--compare-only` 缺 PNG 的错误都会给出下一步命令和可用 tick。
+`tests/cli_smoke.rs` 用 `--compare-only` / `--dry-run` 做了不需要 GPU 的 smoke 测试（见文末）。
+
+## 用法（显式参数与过渡路径）
 
 ```bash
 # 标准目录（首选）：读 gold_state/tick451 → 引擎 → 输出 PNG → 对比金标准
@@ -40,10 +71,11 @@ cargo run -p nfs4-staterender -- --compare-only --out <engine.png> --tick 451
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--state-dir DIR` | — | 标准 `gold_state/tickNNN`；与 `--legacy-overlay` 二选一 |
-| `--out PNG` | 必填 | 引擎 `--screenshot` 输出，也是被对比的引擎图 |
+| `TARGET`（位置参数） | — | `451` / `tick451` / `gold_state/tick451` / 任意 state 目录；与 `--state-dir` 二选一 |
+| `--state-dir DIR` | — | 标准 `gold_state/tickNNN`（显式写法，与 `TARGET`/`--legacy-overlay` 二选一） |
+| `--out PNG` | `build/state-render/tick<TICK>.png`（legacy：`legacy-tick<T>.png`） | 引擎 `--screenshot` 输出，也是被对比的引擎图；显式 `--out` 照旧可用 |
 | `--width/--height` | 3840/2160 | 引擎帧尺寸；与金标准不一致会在对比时报尺寸错误 |
-| `--gold PNG` | 自动 | 先按 `docs/gold_standard/manifest.json` 的 `frames[].tick`，再退到 `build/recon/round725/r725_tick<T>_4k.png` |
+| `--gold PNG` | 自动（同 tick） | 先按 `docs/gold_standard/manifest.json` 的 `frames[].tick`，再退到 `build/recon/round725/r725_tick<T>_4k.png` |
 | `--tick N` | state 的 tick | 只改金标准 PNG 选择，不改 state 数据/报告中的 `data_tick` |
 | `--nfs4-bin PATH` | 自动 | 显式指定要测的引擎二进制（建议把当轮二进制固定路径，避免 target/ 被并行覆盖） |
 | `--config YAML` | `configs/state_bridge_grid.yaml` | 标准引擎倒计时配置 |
@@ -64,6 +96,41 @@ cargo run -p nfs4-staterender -- --compare-only --out <engine.png> --tick 451
 | 0 | 渲染+对比完成且 `changed_pixels == 0`（或给了 `--allow-diff`） |
 | 4 | 渲染+对比完成但**不是**逐字节一致（报告仍已写出） |
 | 2 | 参数/读取/schema/manifest/引擎执行错误（stderr 带原因） |
+
+### 易用性 / 错误信息（R736）
+
+- 只给 `TARGET`：自动解析 `gold_state/tickNNN`（repo root 优先，再 cwd 祖先）、默认 out、
+  同 tick 金标准 PNG —— `nfs4-state-render tick451` 直接渲染 + 对比；exit 0 仅当 0 diff。
+- **未知 tick**：`no state directory for tick 999` 会列出 `looked in:` 路径、`available
+  gold_state ticks: tick451, tick640`、`create it with nfs4-state-dump convert 999` 和
+  `--state-dir` 提示。不是 tick 的 TARGET（如 `banana`）会说明可接受的形式。
+- **不完整 state 目录**：一次列出缺少的全部必需文件（frame/camera/racers/cloud/hud/manifest）
+  与 `nfs4-state-dump convert 451`。
+- **字段缺失 / JSON 类型错**（serde 错误）：错误链带文件名和 `missing field ...`，并附
+  `regenerate with nfs4-state-dump convert N`；manifest 校验失败会列出 mismatch 并提示
+  `--no-verify-manifest`（只检查时用）。
+- **`--compare-only` 的 PNG 不存在**：提示先用 `nfs4-state-render <TARGET>` 渲染（默认
+  `build/state-render/tick<TICK>.png`），或显式 `--out <existing.png>`。
+- **自动金标准 PNG 找不到**：错误列出 `docs/gold_standard/manifest.json` 里可用的 tick，
+  提示 `--gold <PNG>`。
+- `--state-dir` 与 `TARGET` 同时给会被 clap 直接拒绝（`cannot be used with`）。
+- `-h` 和 `--help` 都打印 QUICK START / WHAT TARGET ACCEPTS / DEFAULTS AND SIDE FILES；
+  一个参数都不给（`nfs4-state-render`）打印同一份 help，而不是一行 usage 错误。
+
+### Smoke 测试（不需要 GPU / 引擎）
+
+`cargo test -p nfs4-staterender` 包含：
+
+- `src/resolve.rs` 单测：tick 解析、repo root / cwd / 祖先查找、缺 tick 错误列可用 tick、
+  不完整目录列全部缺文件、默认 out 命名。
+- `tests/cli_smoke.rs`：`-h/--help` 示例；两张小 PNG 的 `--compare-only`（exit 0 / 4、
+  `--allow-diff`、报告 JSON）；只给 `tick451` 的假 repo 版默认 out + 自动金标准；
+  真实 `gold_state/tick451` 的 `tick451 --dry-run`（默认 out、自动金标准、写 `.legacy/`
+  输入但**不**创建 PNG）；`--state-dir` 显式写法；缺 tick / 缺文件 / 缺 `--compare-only`
+  PNG 的错误路径。
+
+`--dry-run` 在没有引擎二进制时会打印 `note: ...` 并继续（所以 worktree 里无需先构建
+`nfs4` 也能验证 state 读取/对比输入生成）。
 
 ## 数据流（纯数值，不看图选算法）
 

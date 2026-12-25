@@ -1,13 +1,15 @@
 # 阶段 4 最终汇总报告（草案）：v4 tick451 内存数值 gate + present
 
-日期：2026-12-25（Round 673）。基线：`2bd16c1a`（Round 672 合并后）。
-状态：**草案；阶段 4 接近完成但未 `ready`；阶段 5 未开始。**
+日期：2026-12-25（Round 673 撰写；Round 674 文档审计更新）。基线：`44c40efb`（Round 673 合并后；
+初稿基于 `2bd16c1a`）。状态：**草案；阶段 4 接近完成但未 `ready`；阶段 5 未开始。**
 
 相关文档：[STAGE4_STATUS.md](STAGE4_STATUS.md)、[Round 671 交接](HANDOFF_2026-12-21_ROUND671.md)、
-[Round 672 交接](HANDOFF_2026-12-21_ROUND672.md)、[PHASE_GOALS.md](PHASE_GOALS.md) 的“阶段 4”段。
+[Round 672 交接](HANDOFF_2026-12-21_ROUND672.md)、[Round 673 交接](HANDOFF_2026-12-21_ROUND673.md)、
+[PHASE_GOALS.md](PHASE_GOALS.md) 的“阶段 4”段。
 
-> 本稿是汇总报告草案，**不是阶段 4 完成/验收通过的公告**。数字均读自已落盘的工件；本稿没有
-> 重跑 gate、没有 cargo、没有新增实验，也没有用图片/MAE/SSIM 选参。`ready=false` 与剩余项见 §6。
+> 本稿是汇总报告草案，**不是阶段 4 完成/验收通过的公告**。数字均读自已落盘的工件；初稿没有
+> 重跑 gate、没有 cargo、没有新增实验，也没有用图片/MAE/SSIM 选参。Round 674 文档审计只同步
+> Stage1 计数、p208cap3 取证结果与状态表述（不改任何 gate 数字）。`ready=false` 与剩余项见 §6。
 
 ## 0. 结论摘要
 
@@ -30,7 +32,7 @@
   pending=[]` 不表示未 numeric PASS 的 P207/P208 raw 已通过**：default 的 P207 raw 是
   NOT_EXACT（2790/2868），P208 是 `UNTRACKED_NOT_COMPARED`。
 - 数值级（§1–§4）与画面级（§5）分开：present 是 report-only，不参与 gate。
-- 阶段 1 仍有 **33 gaps**（Racer 26），阶段 5 未开始（§6）。
+- 阶段 1 剩 **32 gaps**（Racer 25；fields 592 / covered 3140 / unknown 368），阶段 5 未开始（§6）。
 
 ## 1. 数值级 gate（tick451、960×540）
 
@@ -45,7 +47,7 @@
 R505 oracle（default / w2880 共用，未改）：VB
 `build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin`，meta
 `build/recon/agent_round506/p4_rival/v6d_oracle_meta.jsonl`。gate 是
-`tools/memory_recon/stage4_v4_gate.py`（阈值逐字来自 `stage4_dense_gate.py`，Round 672 未改
+`tools/memory_recon/stage4_v4_gate.py`（阈值逐字来自 `stage4_dense_gate.py`，Round 672/673 未改
 阈值 / 配对 / raw 判据）。
 
 读表格：`v4 draws / tris / verts` 是 oracle 侧；`matched tris / verts` 是 canonical triangle
@@ -177,12 +179,21 @@ fade 1d/24v/8t（draw 0）。三块都用同一 `full_candidate_stats()`；**当
   uv_diff 4.77e-7 < 1e-6，uv 计数仍 318/318）。
 - default / w2880 的 P208 是 **UNTRACKED_NOT_COMPARED**（best overlap 5/106），不是 numeric
   PASS、更不是 raw PASS；不能用 run8 的 317/318 代替这两条 gate 的状态。
-- 历史：Round 671 `p208cap` 只抓到 tick450 的 cloud clip（47 calls / 23 accept + 24 reject，
-  与 Python mirror 47/47 逐位一致）；本 run 无 hybrid、pool slot3 每次 9 f32 全写。Round 672
-  `p208cap2` 的 JS 侧拿到 tick451 94 命中（660 calls = 2×330，tick 未跳），但 Python handler
-  的 `blob_fh`/`blobs_fh` typo 让 94 条记录全部丢失（0 B）；salvage 的 `cloud_project` 对新
-  grid 仍非逐位（rhw 0/312 exact）。**尚无 tick451 的入口 Rvx/pool 现场，不能对 tri54 的
-  hybrid R 定论。**
+- 历史与 Round 673：Round 671 `p208cap` 只抓到 tick450 的 cloud clip（47 calls / 23 accept +
+  24 reject，与 Python mirror 47/47 逐位一致）；本 run 无 hybrid、pool slot3 每次 9 f32 全写。
+  Round 672 `p208cap2` 的 JS 侧拿到 tick451 94 命中（660 calls = 2×330，tick 未跳），但 Python
+  handler 的 `blob_fh`/`blobs_fh` typo 让 94 条记录全部丢失（0 B）；salvage 的 `cloud_project`
+  对新 grid 仍非逐位（rhw 0/312 exact）。**Round 673 `p208cap3`** 第 3 次 launch 成功（独立
+  fresh-copy run，pid 19920）：tick451 **94 条** cloud clip 全落盘（2×47 batch，blob 47/47 逐字节
+  相同；1,571,962 B = 94×16,723 B），入口+clip 喂 mirror **94/94 逐位一致**（46 accept / 48 reject，
+  164 输出顶点）；47 grid 点、282 次顶点出现里 clipper 实读字段全逐位相同（只有不读的 +8 scratch
+  z 在 6 点有两种值）→ **无 per-call 输入微差**；本 run T2 cell(6,4) 与 T1 cell(6,5) 的 R 逐位
+  相同 → **本 run 没有 hybrid**。retail 最终 UV = `f32(u_pre * f32(1/rhw))` 164/164，double
+  reciprocal 126/164 被排除。pool 236 slot 中 210/236 与 f32 mirror 逐位同，26 个 1-ULP 差全是
+  rejected near-plane 中间 slot（x87 64-bit 中间舍入 caveat，不影响 final）。captured 入口 vs
+  `cloud_project` 仍非逐位（x/y/rhw 0/47）。**结论：本 run 证据不支持 per-call 输入微差解释
+  run8 hybrid，没有合法修法；run8 tri54 的 hybrid R 仍 UNKNOWN，P208 raw 仍 317/318、pending
+  [P208]。** 还缺 run8 自己 tick451 的入口现场或逐指令 trace（p208cap3 是另一个 run）。
 
 ## 2. 方法与口径
 
@@ -369,9 +380,12 @@ gate 判定。
 2. **P208 最后 1 ULP**（run8）：v4_idx 164 / eng_idx 163，oracle rhw `0x3b140d53` vs engine
    `0x3b140d52`，另 u/v 各 1 ULP（uv 在 1e-6 内）。根因链未定论：tri54 的 R 是
    y/rhw=T1、u_pre=T2 的 clip 层 hybrid；Round 671 只抓 tick450（47/47 mirror 一致），Round 672
-   抓到 tick451 94 命中但 Python `blob_fh` typo 全丢（0 B）。还缺同 run8 tick451 的
-   `sub_456C00` 入口 Rvx/pool 现场或逐指令 trace。**default / w2880 的 P208 仍
-   UNTRACKED_NOT_COMPARED（best overlap 5/106），两个 gate 也有这条缺口。**
+   抓到 tick451 94 命中但 Python `blob_fh` typo 全丢（0 B）；**Round 673 p208cap3**（独立
+   fresh-copy run，tick451）成功落盘 94 条 cloud clip，94/94 mirror 逐位一致、无 per-call 输入
+   微差、本 run T2/T1 的 R 逐位相同（无 hybrid），f32 reciprocal 164/164、double reciprocal 被
+   排除 → 仍不能解释 run8 的 hybrid，也无合法修法。还缺同 run8 tick451 的 `sub_456C00`
+   入口 Rvx/pool 现场或逐指令 trace。**default / w2880 的 P208 仍 UNTRACKED_NOT_COMPARED
+   （best overlap 5/106），两个 gate 也有这条缺口。**
 3. **default 的 P207**：hud_main 816/868 FAIL → composite 956/1008、raw 2790/2868、未 grant；
    `hud_canvas_width=2880` 与 `hud_opponents`（R505 专属）来自 overlay/env，不是 default
    state。default 3840 下尚无 raw 853A98 证据；无法把 w2880/run8 的 868/868 当成 default 已过。
@@ -383,10 +397,11 @@ gate 判定。
 5. **`dword_7C84A4 != 0` 的 pano 高半区支路**（`[out3[i],out2[i],out1[i],out1[i+1]]`，texture
    `v81>7`）无 tick451 dump 证据（该 dword=0），只实现 else 分支；旧 `strip_project` 无调用
    （dead-code warning，未删）。
-6. **阶段 1：33 gaps**（fields 572、covered 3036、unknown 472、instance unknown 3692；
-   Racer 433 fields / 2328 of 2772 = 83.98% / 444 unknown / 26 gaps）。Round 672 已闭合 Racer
-   `0x774..0x7F8` 132 B（12 个 `inferred` AI profile snapshot 字段）；余下最大 Racer gap
-   `0x23C..0x2A4` 104 B。Round 663 的 4 个 capture campaign 尚未按 33-gap ledger 重算。
+6. **阶段 1：32 gaps**（fields 592、covered 3140、unknown 368、instance unknown 2860；
+   Racer 453 fields / 2432 of 2772 = 87.73% / 340 unknown / 25 gaps）。Round 673 已闭合最大
+   剩余 Racer gap `0x23C..0x2A4` 104 B（20 个 `inferred` lap/acceleration 记录字段）；Round 672
+   已闭合 `0x774..0x7F8` 132 B（12 个 `inferred` AI profile snapshot 字段）。余下最大 Racer gap
+   `0x67C..0x6B0` 52 B。Round 663 的 4 个 capture campaign 尚未按 32-gap ledger 重算。
 7. **in-scope / 边界**：`P551` 是 fullscreen presentation blit（不在 primary HUD buffer），
    out of scope、UNTRACKED_NOT_COMPARED；`missing_in_scope_pipelines=[]`。阶段 4 的 exit 门槛
    仍未达到（数据级 + 画面级报告要有，且剩余项明确）；**阶段 5 未开始**。
@@ -451,7 +466,11 @@ default R505 的 tile 回归 trace 另有 `build/recon/round672/default_actual_d
   `round673-s4-stage4final`、base `2bd16c1a`；只新增本文档，**未改代码 / gate / 阈值 / config**，
   未跑 cargo，未启动游戏，未新增数值实验。明细报告在
   `build/recon/round673/s4_stage4final_REPORT.md`（gitignored）。
-- 上级状态文档 [STAGE4_STATUS.md](STAGE4_STATUS.md) 在 Round 672 后有单独的 statusdoc 刷新
-  （`docs: refresh STAGE4_STATUS to round 672 merged gate`）；本稿与它及 Round 672 交接的数字一致。
-- 本稿是**草案**：已纳入 Round 673 `s4-multi673` 重验报告；等 P208 后续证据回来后再更新。
-  在 `ready=false` 解除前，不得把本稿当作阶段 4 完成或阶段 5 的入口。
+- 上级状态文档 [STAGE4_STATUS.md](STAGE4_STATUS.md) 在 Round 673 合并后由 Round 674 `s4-doc674`
+  刷到 Round 673（base `44c40efb`）；本稿与它及 Round 673 交接的数字一致（Stage1 592/3140/368/32，
+  gate 仍为 Round 672 的三条 tick451 数字）。
+- Round 674 文档审计（`s4-doc674`，base `44c40efb`）：同步 Stage1 到 592/3140/368/32（Racer
+  453 / 2432 / 340 / 25）、把 p208cap3 的 94 条 tick451 证据与「仍 pending [P208]」写入 §1.5/§6、
+  更新交接链接与基线；gate 数字全部未变。明细报告 `build/recon/round674/s4_doc674_REPORT.md`。
+- 本稿是**草案**：已纳入 Round 673 `s4-multi673` 重验报告与 `p208cap3` 取证；等 P208 后续证据
+  回来后再更新。在 `ready=false` 解除前，不得把本稿当作阶段 4 完成或阶段 5 的入口。

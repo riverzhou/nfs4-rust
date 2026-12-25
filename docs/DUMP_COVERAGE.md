@@ -1,6 +1,21 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
-> **Round675 合并计数（s1-gap675）：全 layout fields 625、covered 3243、unknown 265、gaps 24**（Racer 486 fields / covered 2535 / unknown 237 / gaps 17；其它 layout 不变）。
+> **Round675 合并计数（s1-gap675 + s1-mine674）：全 layout fields 641、covered 3321、unknown 187、gaps 25**（Racer 502 fields / covered 2613 / unknown 159 / gaps 18；其它 layout 不变）。
+
+> **Round 675（2026-12-25，s1-mine674；base 6cc2d138）**：用 Round674 active-race 12 时点快照
+> （`build/recon/round674/s1_capture/`）+ 既有 Hex-Rays 反编译静态闭合 Racer 16 个字段 / 78 B：
+> `0x0F0 last_progress_road_node`、`0x0F4 race_progress`；`0x1A4 vehicle_reset_flag`(u16)、
+> `0x1A8 collision_other_racer_ptr`、`0x1AC collision_strength`、`0x1B0 collision_impulse_vec3`、
+> `0x1BC collision_point`、`0x1C8 collision_event_code`；`0x5D0 glow_b_mode_change_tick`、
+> `0x5D4 glow_b_mode_reserved_0_3`(verified)、`0x5D8 gear_ratio_hold_timer`、
+> `0x5E4 ai_special_state_activation_count`、`0x5E8 tire_slip_deadline_tick`、`0x5EC ai_nearby_racer_road_node`；
+> `0x6B4 progress_watch_tick`、`0x6B8 progress_watch_node`。
+> - 计数（合并 gap675 后）：Racer fields 486→**502**，covered 2535→**2613**/2772（94.26%），
+>   unknown 237→**159**，gaps 17→**18**（0xF0..0xF8 消失；0x1A4..0x1D4 → 0x1A6..0x1A8 + 0x1CC..0x1D4；
+>   0x5D0..0x5F4 → 0x5DC..0x5E4 + 0x5F0..0x5F4；0x6B4..0x6E4 → 0x6BC..0x6E4 40 B，max gap 48→40 B）；
+>   全 layout fields 625→**641**、covered 3243→**3321**、unknown 265→**187**、gaps 24→**25**；
+>   实例级 unknown 2036→**1412** B。golden 每文件 +16 key×8 racer；证据 `build/recon/round675/`。
+>   详见文末 Round675b 小节。
 
 > **Round 675（2026-12-25）**：静态闭合 Racer 3 个 gap（14 fields / 27 B）：
 > 0x89..0x8C 三个 orientation_renorm 对齐 padding（verified）；0x454..0x460 的
@@ -3236,3 +3251,62 @@ inputlive2）×8 racer=40 与两份 numbers-only golden 的逐字段 bitwise 值
 - 回归 `tools/memory_recon/test_racer_round675_fields.py`（3 tests）；round664..674 的
   12 个旧测试文件的累计计数改为 486/2535/237/17 与 625/3243/265/24，并把 round664/665 的
   gap 索引断言从 14..16 前移到 12..14（0x89..0x8C、0x454..0x460 从 gaps 删除）。
+
+## Round675b（s1-mine674）：Racer 0xF0/0xF4、0x1A4..0x1D4、0x5D0..0x5F4、0x6B4..0x6E4 的 16 字段
+
+来源：Round674 `build/recon/round674/s1_capture/` 的 12 个 active-race 快照
+（ticks 511,544,576,640,704,832,1152,1280,1408,1536,1664,1792；8 racer；`torn=false`），
+既有 Hex-Rays `re/decompiled/all/*.c`、全 exe 反汇编 `build/recon/round655_nfs4.disasm.txt`。
+本轮没有新采集、没有启动游戏、没有 cargo、没有改 `nfs4-align`、没有写 `E:\NFS4`。
+
+### 新字段（16 fields / 78 B）
+
+| offset | type | name | confidence | 一句话证据 |
+|---:|---|---|---|---|
+| 0x0F0 | u32 | `last_progress_road_node` | inferred | sub_44DEF0:12-14 `a1[60]=a1[62]`（0xF0←0xF8），旧值用于过阈值/方向判定；快照 95/96 非零 |
+| 0x0F4 | u32 | `race_progress` | inferred | sub_44E0D0:12-18 由 road_node+圈数（0x1FC）算进度（反向用 dword_65A9D0−node；0x200>0 时 0），sub_40B240 用其排名；快照 53/96 非零且 53/53 等于 0xF0 |
+| 0x1A4 | u16 | `vehicle_reset_flag` | inferred | sub_448680:21 置 1；sub_419780:21 清 0；sub_40FB90:10 等 ~30 处读作物理/驾驶门 |
+| 0x1A8 | ptr32 | `collision_other_racer_ptr` | inferred | sub_45B4C0:170 存另一 Racer；sub_40A9A0:11-24 当 Racer 解引用；sub_44DDD0:25 每 tick 清 |
+| 0x1AC | f32 | `collision_strength` | inferred | sub_45D8C0:92,108 / sub_45B4C0:167 / sub_430450:306 写；sub_44C430:167-168 传给 sub_4C0440 |
+| 0x1B0 | f32x3 | `collision_impulse_vec3` | inferred | sub_45B4C0:177-180 相对速度×冲量因子；sub_45D8C0:94,110 默认 flt_5C3A30.. 三元组；快照 14/96 非零 |
+| 0x1BC | f32x3 | `collision_point` | inferred | sub_45D8C0:80-83/116-119 墙碰撞点（y=车 y）；sub_45B4C0:174-176；sub_44C430:210-212 效果坐标；快照 15/96 非零 |
+| 0x1C8 | u32 | `collision_event_code` | inferred | sub_45D8C0 / sub_45B4C0 / sub_430450 / sub_4F3E40 写 0x60009/0x50005/0x6000a/0x6000b/0x30001；sub_449B30:33-34 拆高位/低字节 |
+| 0x5D0 | u32 | `glow_b_mode_change_tick` | inferred | sub_41BB30:6-7 `tick+64` 并推进 0x5F4 mode；sub_41BBC0:6-18 到点后再推进；全 0 样本 |
+| 0x5D4 | u32 | `glow_b_mode_reserved_0_3` | verified | 全 exe 无 +0x5D4 操作数（唯一 0x5d4 是 0x59963b 无关负位移），96/96 + 40/40 零 |
+| 0x5D8 | u32 | `gear_ratio_hold_timer` | inferred | sub_40D2E0:33-73 选最近档比；换档时写 `*(spec+20)` 到 0x5D8，>0 时按 dt 减；快照 5/96 小值 {3,4,6,7} |
+| 0x5E4 | u32 | `ai_special_state_activation_count` | inferred | sub_40D1E0:9-11 / sub_40D260:10-13：sub_40CF60(a1,2,160) 后 0x834==1 时 ++；全 0 样本 |
+| 0x5E8 | u32 | `tire_slip_deadline_tick` | inferred | sub_40A9A0:24-50 用 wheel_slip_coupled + 0x1AC 算 deadline；sub_40FB90:33,44 以 tick>=0x5E8 选分支；快照 14/96=838 |
+| 0x5EC | u32 | `ai_nearby_racer_road_node` | inferred | sub_412150:8-17 从 dword_5CCE2C[0..2] 慢车候选取其 0xF8；sub_41B7E0:18 用其索引 84B road-node 表；全 0 样本 |
+| 0x6B4 | u32 | `progress_watch_tick` | inferred | sub_4122A0:16-17,25 / sub_4175F0:23-24 / sub_4123A0:86,105,121 / sub_4176E0:146 写 tick；sub_4175F0:26 `+8<now` 返回 1；快照 53/96，tick−2..14 |
+| 0x6B8 | u32 | `progress_watch_node` | inferred | sub_4122A0:9-17 0xF4>0x6B8 时更新；sub_4175F0:10-24 |0x6B8−0xF4|<2 时重置；快照 53/96，0x6B8==0xF4 33/53、==0xF4−1 20/53 |
+
+### 关键数值（12 快照 × 8 racer = 96 cells）
+
+- `0xF0`：95/96 非零；prestart = 1065,1068,1071,1074,1077,1080,1083,1086；tick576 racer7 = 0；
+  tick640 racer7=2；tick832 racers1..7 = 1,2,4,9,13,16,18。pairfinal/gstatecheck2 均 1065..1086 step 3。
+- `0xF4`：53/96 非零；tick511..576 全 0（0x200=1）；tick640 1 个、tick704 3 个、tick832 起
+  racers1..7 全有；**53/53 个非零 0xF4 等于同格 0xF0**；pairfinal/gstatecheck2 全 0。
+- `0x1B0..0x1B8`：14/96 非零（racers1,2 从 tick832 到 1792 恒定）；
+  racer1=(773.84668,815.36804,8292.28906)，racer2=(-773.84674,-815.36804,-8292.28906)。
+- `0x1BC..0x1C4`：15/96 非零；racers1,2 = (-1.397734,0.596681,4.660527)；
+  racer6@1792 = (-100.14838,6.589226,-505.66235)。
+- `0x5D8`：5/96 非零，值域 {3,4,6,7}；`0x5E8`：14/96 非零，全为 838 (=0x346)；
+  `0x6B4`：53/96，tick−{2,4,6,8,10,12,14}；`0x6B8`：53/96，33/53==0xF4，20/53==0xF4−1。
+- 5 份 full dump（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2 ×8 racer）40/40：
+  除 `0xF0`（39/40 非零；inputlive r6=0）、`0xF4`（3 个：inputlive r7=3；inputlive2 r6=1,r7=4）、
+  `0x6B4`（inputlive r7=658；inputlive2 r6=668,r7=658）、`0x6B8`（inputlive r7=3；
+  inputlive2 r6=1,r7=3）外，其余 12 个新字段全部为 0。两份 golden 的新值逐 bit 对齐 raw dump。
+
+### 计数与 golden
+
+- Racer：fields 486→**502**，covered 2535→**2613**/2772（94.26%），unknown 237→**159**，gaps 17→**18**。
+  新 gap：`0x1A6..0x1A8`(2)、`0x1CC..0x1D4`(8)、`0x5DC..0x5E4`(8)、`0x5F0..0x5F4`(4)、`0x6BC..0x6E4`(40)；
+  最大 gap 48→**40 B**。消失：`0xF0..0xF8`。
+- 全 layout：fields 625→**641**、covered 3243→**3321**、unknown 265→**187**、gaps 24→**25**；
+  实例级 unknown 2036→**1412 B**（8×159+12+8×8+8×8）。
+- 两份 golden 每文件 +16 key × 8 racer（并保留 s1-gap675 的 14 个新 key）；golden 值来自 raw
+  dump 同 offset（bitwise），不是 capture。
+- 回归 `tools/memory_recon/test_racer_round675_mine_fields.py`；合并后 13 个累计计数测试
+  （含 s1-gap675 的 `test_racer_round675_fields.py`）改为 502/2613/159/18 与 641/3321/187/25；
+  4 个 `max gap 48` 断言改 40，2 个 `0x6B4..0x6E4 in gaps` 改 `0x6BC..0x6E4`。
+  quant `build/recon/round675/s1_round675_quant.json`。

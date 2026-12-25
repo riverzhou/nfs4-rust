@@ -190,11 +190,11 @@ class RacerVisibilityShakeFieldsRound668Tests(unittest.TestCase):
         syms = yaml.safe_load(YAML.read_text(encoding="utf-8"))
         layout = syms["layouts"]["Racer"]
         covered, gaps = coverage(layout)
-        self.assertEqual(len(layout["fields"]), 486)
-        self.assertEqual(covered, 2535)
+        self.assertEqual(len(layout["fields"]), 502)
+        self.assertEqual(covered, 2613)
         self.assertNotIn((0x900, 0x9BC), gaps)
         self.assertNotIn((0xA07, 0xA08), gaps)
-        self.assertEqual(len(gaps), 17)
+        self.assertEqual(len(gaps), 18)
         for gap in gaps:
             self.assertFalse(gap[0] <= 0x9BC < gap[1] and gap[0] != 0xA07)
         total_covered = 0
@@ -207,10 +207,10 @@ class RacerVisibilityShakeFieldsRound668Tests(unittest.TestCase):
             total_fields += len(lay["fields"])
             total_gaps += len(gs)
             total_unknown += int(lay["stride"]) - cov
-        self.assertEqual(total_fields, 625)
-        self.assertEqual(total_covered, 3243)
-        self.assertEqual(total_unknown, 265)
-        self.assertEqual(total_gaps, 24)
+        self.assertEqual(total_fields, 641)
+        self.assertEqual(total_covered, 3321)
+        self.assertEqual(total_unknown, 187)
+        self.assertEqual(total_gaps, 25)
 
 
 if __name__ == "__main__":

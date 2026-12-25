@@ -1,6 +1,21 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
-> **Round675 合并计数（s1-gap675）：全 layout fields 625、covered 3243、unknown 265、gaps 24**（Racer 486 fields / covered 2535 / unknown 237 / gaps 17；其它 layout 不变）。
+> **Round675 合并计数（s1-gap675 + s1-mine674）：全 layout fields 641、covered 3321、unknown 187、gaps 25**（Racer 502 fields / covered 2613 / unknown 159 / gaps 18；其它 layout 不变）。
+
+> **Round 675（2026-12-25，s1-mine674；base 6cc2d138）**：用 Round674 active-race 12 时点快照
+> （`build/recon/round674/s1_capture/`）+ 既有 Hex-Rays 反编译静态闭合 Racer 16 个字段 / 78 B：
+> `0x0F0 last_progress_road_node`、`0x0F4 race_progress`；`0x1A4 vehicle_reset_flag`(u16)、
+> `0x1A8 collision_other_racer_ptr`、`0x1AC collision_strength`、`0x1B0 collision_impulse_vec3`、
+> `0x1BC collision_point`、`0x1C8 collision_event_code`；`0x5D0 glow_b_mode_change_tick`、
+> `0x5D4 glow_b_mode_reserved_0_3`(verified)、`0x5D8 gear_ratio_hold_timer`、
+> `0x5E4 ai_special_state_activation_count`、`0x5E8 tire_slip_deadline_tick`、`0x5EC ai_nearby_racer_road_node`；
+> `0x6B4 progress_watch_tick`、`0x6B8 progress_watch_node`。
+> - 计数（合并 gap675 后）：Racer fields 486→**502**，covered 2535→**2613**/2772（94.26%），
+>   unknown 237→**159**，gaps 17→**18**（0xF0..0xF8 消失；0x1A4..0x1D4 → 0x1A6..0x1A8 + 0x1CC..0x1D4；
+>   0x5D0..0x5F4 → 0x5DC..0x5E4 + 0x5F0..0x5F4；0x6B4..0x6E4 → 0x6BC..0x6E4 40 B，max gap 48→40 B）；
+>   全 layout fields 625→**641**、covered 3243→**3321**、unknown 265→**187**、gaps 24→**25**；
+>   实例级 unknown 2036→**1412** B。golden 每文件 +16 key×8 racer；证据 `build/recon/round675/`。
+>   详见文末 Round675b 小节。
 
 > **Round 675 更新（2026-12-25）**：静态闭合 Racer 3 个 gap（14 fields / 27 B）：
 > - **0x89..0x8C（3 B）**：3×u8 `orientation_renorm_align_pad_0/1/2`（verified，PADDING

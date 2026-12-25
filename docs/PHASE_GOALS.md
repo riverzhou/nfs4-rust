@@ -17,7 +17,7 @@
 > 4) 用实际发车倒计时场景与内存 dump 同帧抓的 Vulkan 帧做对比；
 > 5) 最最后才核对参考图。
 > **原则（用户指定）**：用内存数据 + 算法对齐的方式验证，不要用图片验证——数据对齐能指出错在哪，图片对齐非常模糊。
-> 执行要求：加快进度，每一批并行处理尽可能多的内存 dump 与源码函数；阶段 1/2/4 仍 partial、阶段 5 未开始，不提前宣告完成。
+> 执行要求：加快进度，每一批并行处理尽可能多的内存 dump 与源码函数；**截至 Round 688**：阶段 1/2/3 closeout（带 caveat）、阶段 4 内部 gate 仍 `ready=false`（P208 唯一 numeric pending）、阶段 5 已执行（report-only，未达观感门槛）。状态见 [STAGE4_STATUS.md](STAGE4_STATUS.md)、[STAGE5_FINAL.md](STAGE5_FINAL.md)。
 > 当前（Round590 末）：best-debug gate（D config+captured-state+ROAD window+sector union+layer mask+`NFS4_RETAIL_DEPTH=1`）P327/P328 numeric PASS（matched6555/6555, v4only0, extra0, coverage1.0），raw-bit NOT_EXACT；真 default 仍 m6555/v0/e1821；全部 debug env 默认 off 未 promote。
 
 ## 硬规则（阶段 3 从此刻起生效，不能等到最后）
@@ -435,6 +435,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 > **内部 `ready=true` 仍未满足**（三份 gate 均 `PARTIAL_NOT_READY`，P208 为主因：run8 1 ULP；
 > default/w2880 未比较）；本阶段不是全量 PASS；阶段 5 可以开始但未做。
 
+> **Round 689 同步（R688 状态）**：**oracle-derived state 清单为空**（`rival_primary_k` → R685 整数 HSV 公式；`hud_canvas_width` 不是 state、物理 3840 直读、marker 0.75 = THRASH driver `(H/480)/(W/640)`；`rival_extra_parts` → R688 `rival_extra_part_mask_from_state(depth, car_catalog_id)` state 谓词，overlay/env 字段已删；`hud_opponents.name` / `hud_map_mode` / `hud_best_lap_ticks` / cloud grid → R683 同 run tick451 直读 memory-verified per-run）。**`:ORB/:OLB` cull caveat 闭合**（R688 `s4-orb688`：1-sided facing cull，现有 `rival_triangle_kept` 正确，不改 engine）。**R688 重跑 gate 数字不变**：canonical default numeric+raw PASS 7、pending [P208]；run8 numeric 8/8、raw pending [P208]（317/318）；6-tick 6/6 numeric+raw PASS；三条均 `ready=false` / `PARTIAL_NOT_READY`；R688 `s4_extradepth688_finalgate.json` 61/61 checks。present/参考图仍 R686 report-only 数字（R688 未重跑）；参考观感门槛未达到；阶段 5 已执行但未达门槛。Stage1 698/3508/0/0。R681/R682 旧数字保留为历史；明细见 [STAGE4_STATUS.md](STAGE4_STATUS.md)、[STAGE4_CLOSEOUT.md](STAGE4_CLOSEOUT.md) §8、[STAGE4_FINAL.md](STAGE4_FINAL.md)、[STAGE5_FINAL.md](STAGE5_FINAL.md) §7 Round 688。
+
 ## 阶段 5 — 最最后核对参考图
 
 - 只有阶段 1–4 完成并通过门槛，才打开
@@ -444,6 +446,8 @@ entries，frame 1455，HILLS 发车格，NFS4MEMJ @ `0x1D557020`）和同帧 jou
 - 退出门槛：逐项列出通过项/未通过项/数据缺口，诚实给出最终结论。
 
 > **Round 682 Stage-5 final 报告已写**（见 [STAGE5_FINAL.md](STAGE5_FINAL.md)）；阶段 5 只有 report-only，未宣布整体完成。final-HEAD `d2fc7417` 的三图新对照无阈值，参考图观感门槛仍是未达到“最低通过”；memory-gated 证据 PASS 3/20，gate `ready=false`（P208 pending）。
+
+> **Round 689 同步（R688 状态）**：阶段 5 仍 report-only、未宣布整体完成 —— R688 未重跑 present/参考图，主数字仍 R686：present (A) **0.247662117** / (B) **1.024205769**（PSNR 34.164593 / 31.335919；R682→R686 归因 marker 0.75）；参考图 **53.018380 / 40.629711 / 41.529386**，观感门槛仍未达到；**oracle-derived state 清单已清空**（R688 `rival_extra_parts` depth 谓词 state；`hud_canvas_width` 非 state、`rival_primary_k` 整数 HSV 公式、name/map/best-lap/cloud R683 memory-verified），`:ORB/:OLB` cull 闭合；memory-gated 20 项 **PASS 4 / PARTIAL 8 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 2**（M3 → CLOSED）；gate `ready=false`（P208 唯一 pending）。详见 [STAGE5_FINAL.md](STAGE5_FINAL.md) §7 Round 688。
 
 ## 自动执行队列（随每轮更新）
 

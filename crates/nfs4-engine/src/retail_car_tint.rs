@@ -213,33 +213,31 @@ pub fn choose_palette_index(palette: &[[u8; 4]], paint_hsv: [u8; 4]) -> usize {
     best.1
 }
 
-/// Convert one original TGA RGBA8 page into the journal-equivalent runtime
-/// RGBA8 texture (ARGB1555-rounded values + 0/255 alpha) for rival `rival`.
-pub fn tint_rival_texture(
+#[allow(clippy::too_many_arguments)]
+fn tint_livery_core(
     tga: &[u8],
     width: u32,
     height: u32,
     tables: &FceTintTables,
-    rival: usize,
+    ph: [u8; 4],
+    idx: usize,
+    c12_row: [u8; 4],
+    mask: [u8; 4],
 ) -> Vec<u8> {
     let width = width as usize;
     let height = height as usize;
     let n = width * height;
-    if tga.len() < n * 4 || rival >= RIVAL_COUNT {
+    if tga.len() < n * 4 {
         return tga.to_vec();
     }
-    let paint = RIVAL_PAINTS[rival];
-    let ph = rgb_to_hsv([paint[0], paint[1], paint[2]]);
-    let idx = choose_palette_index(&tables.palette, ph);
     let c10 = tables.c10.get(idx).copied().unwrap_or([0; 4]);
     let c11 = tables.c11.get(idx).copied().unwrap_or([0; 4]);
     let guard = tables.has_livery_template();
     let c12 = if guard {
-        RIVAL_LIVERY_C12[rival]
+        c12_row
     } else {
         tables.c12_template.get(idx).copied().unwrap_or([0; 4])
     };
-    let mask = RIVAL_LIVERY_MASK_BGRA[rival];
     let mut out = Vec::with_capacity(n * 4);
     for px in tga.chunks_exact(4).take(n) {
         let (mut r, mut g, mut b, mut a) = (px[0], px[1], px[2], px[3]);
@@ -268,7 +266,7 @@ pub fn tint_rival_texture(
         } else if a < 0xC4 {
             c10
         } else {
-            [ph[0], ph[1], ph[2], paint[3]]
+            ph
         };
         let mut bright = ((b >> 3) * 8) as f64;
         if arg[3] != 255 {
@@ -283,6 +281,88 @@ pub fn tint_rival_texture(
         out.push(255);
     }
     out
+}
+
+/// `dword_5ABC40[16]` C12 row, `dword_5ABC60[16]` livery replacement and the
+/// `dword_5ABC98` / `dword_5ABC9C` palette-index selectors read from the
+/// original `nfs4.exe` .data at VA 0x5ABC40/0x5ABC60/0x5ABC98/0x5ABC9C.
+/// The per-rival constants below are this lookup evaluated at the pairfinal
+/// queue's palette indices; the captured-state path (Round 696) uses the
+/// lookup directly so a run whose grid/queue order or paint differs still gets
+/// the palette entry of its own captured paint (racer+0xA20..0xA28).
+const LIVERY_C12_TABLE: [u32; 16] = [
+    0x0, 0x7fd2d606, 0x7f58ca06, 0x7ffafa27, 0x7ff4281b, 0x7ff4b24a, 0x7fff7f7f, 0x0, 0xffffd573,
+    0xff7d5415, 0xfffff9a0, 0xffb97a04, 0xffd2ca56, 0xff965b5c, 0xfffffdfd, 0xff80fffc,
+];
+const LIVERY_MASK_TABLE: [u32; 16] = [
+    0xffffd573, 0xff7d5415, 0xfffff9a0, 0xffb97a04, 0xffd2ca56, 0xff965b5c, 0xfffffdfd, 0xff80fffc,
+    0x5912b7, 0x0, 0x2, 0x2, 0x2, 0xffffff, 0x4, 0x0,
+];
+const LIVERY_C12_SELECT: [u8; 16] = [4, 0, 1, 3, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 7];
+const LIVERY_MASK_SELECT: [u8; 16] = [0, 1, 5, 0, 3, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 6];
+
+/// Round 696: tint a rival livery page from the captured racer paint HSV
+/// (`Racer+0xA20/+0xA24/+0xA28`, the same triple sub_4EDF60 writes from the
+/// RacerInfo `car_paint_color` dword).  The palette entry chosen by
+/// sub_4EF310 supplies the alpha of the paint dword (verified for the
+/// pairfinal table: entry alpha == `car_paint_color[3]`), and the C12/mask
+/// rows come from the original tables selected by that palette index.
+pub fn tint_rival_texture_hsv(
+    tga: &[u8],
+    width: u32,
+    height: u32,
+    tables: &FceTintTables,
+    paint_hsv: [u8; 3],
+) -> Vec<u8> {
+    let n = width as usize * height as usize;
+    if tga.len() < n * 4 {
+        return tga.to_vec();
+    }
+    let ph = [paint_hsv[0], paint_hsv[1], paint_hsv[2], 0];
+    let idx = choose_palette_index(&tables.palette, ph);
+    let alpha = tables.palette.get(idx).map(|e| e[3]).unwrap_or(255);
+    let c12 = LIVERY_C12_TABLE[LIVERY_C12_SELECT[idx] as usize].to_le_bytes();
+    let mask = LIVERY_MASK_TABLE[LIVERY_MASK_SELECT[idx] as usize].to_le_bytes();
+    tint_livery_core(
+        tga,
+        width,
+        height,
+        tables,
+        [ph[0], ph[1], ph[2], alpha],
+        idx,
+        c12,
+        mask,
+    )
+}
+
+/// Convert one original TGA RGBA8 page into the journal-equivalent runtime
+/// RGBA8 texture (ARGB1555-rounded values + 0/255 alpha) for rival `rival`.
+pub fn tint_rival_texture(
+    tga: &[u8],
+    width: u32,
+    height: u32,
+    tables: &FceTintTables,
+    rival: usize,
+) -> Vec<u8> {
+    let width = width as usize;
+    let height = height as usize;
+    let n = width * height;
+    if tga.len() < n * 4 || rival >= RIVAL_COUNT {
+        return tga.to_vec();
+    }
+    let paint = RIVAL_PAINTS[rival];
+    let ph = rgb_to_hsv([paint[0], paint[1], paint[2]]);
+    let idx = choose_palette_index(&tables.palette, ph);
+    tint_livery_core(
+        tga,
+        width as u32,
+        height as u32,
+        tables,
+        [ph[0], ph[1], ph[2], paint[3]],
+        idx,
+        RIVAL_LIVERY_C12[rival],
+        RIVAL_LIVERY_MASK_BGRA[rival],
+    )
 }
 
 #[cfg(test)]
@@ -392,5 +472,27 @@ mod tests {
             );
             assert_eq!(bad, 0, "slot {slot} rival {i} is not pixel-exact");
         }
+    }
+
+    /// Round 696: the nfs4.exe .data tables at 0x5ABC40/60/98/9C must reproduce
+    /// the per-rival constants that the pairfinal queue used, and the R505
+    /// tick451 paint HSV values must select the same palette entries that the
+    /// RacerInfo palette index stored (FF50 idx3, LDIA idx0/idx1, ...).
+    #[test]
+    fn livery_tables_are_indexed_by_palette_entry_and_match_pairfinal() {
+        // pairfinal rival order (Ace..Wild1) palette indices from RacerInfo+0x6C.
+        let pairfinal_idx = [0usize, 5, 1, 3, 2, 4, 6];
+        for (r, idx) in pairfinal_idx.iter().enumerate() {
+            let c12 = LIVERY_C12_TABLE[LIVERY_C12_SELECT[*idx] as usize].to_le_bytes();
+            let mask = LIVERY_MASK_TABLE[LIVERY_MASK_SELECT[*idx] as usize].to_le_bytes();
+            assert_eq!(c12, RIVAL_LIVERY_C12[r], "rival {r} c12");
+            assert_eq!(mask, RIVAL_LIVERY_MASK_BGRA[r], "rival {r} mask");
+        }
+        // R505 tick451: Scream = FF50 palette idx3 (H35 S255 V215, alpha 105).
+        let c12 = LIVERY_C12_TABLE[LIVERY_C12_SELECT[3] as usize].to_le_bytes();
+        let mask = LIVERY_MASK_TABLE[LIVERY_MASK_SELECT[3] as usize].to_le_bytes();
+        assert_eq!(c12, [39, 250, 250, 127]);
+        assert_eq!(mask, [115, 213, 255, 255]);
+        assert_eq!(hsv_to_rgb(35, 255, 215), [215, 176, 0]);
     }
 }

@@ -1140,6 +1140,21 @@ fn hills_frd_road_geom_enabled(vroad: &[nfs4_assets::frd::VRoad]) -> bool {
     crate::retail_road::is_hills_pairfinal_vroad(vroad)
 }
 
+/// Round 669: use the raw HILLS TR.FRD chunk-6 tex2048/2054 marking polygons
+/// (read by retail `sub_434690(layer=6)`) instead of the reconstructed
+/// row-centre/forward/width formula.  Same byte-verified HILLS VRoad scope as
+/// the FRD road-geometry switch.  Rollback: `NFS4_FRD_MARKINGS=0` (or
+/// `false`) restores the Round-663 procedural lines.
+fn hills_frd_markings_enabled(vroad: &[nfs4_assets::frd::VRoad]) -> bool {
+    if std::env::var("NFS4_FRD_MARKINGS")
+        .map(|v| v == "0" || v.eq_ignore_ascii_case("false"))
+        .unwrap_or(false)
+    {
+        return false;
+    }
+    crate::retail_road::is_hills_pairfinal_vroad(vroad)
+}
+
 pub struct Engine {
     pub thrash: ThrashDriver,
     pub camera: Camera,
@@ -1285,6 +1300,10 @@ pub struct Engine {
     vroad_pts: Vec<glam::Vec3>,
     road_visible_window_debug: Option<RoadVisibleWindowDebug>,
     marking_visible_window_debug: Option<MarkingVisibleWindowDebug>,
+    /// Round 669: slot-1/slot-7 layers are the raw FRD chunk-6 marking
+    /// polygons; the sub_434690 static-quad selector does the culling, so
+    /// the procedural visible-window / strip-winding rules must not run.
+    frd_markings_active: bool,
     /// Round543 debug-only provenance for FRD global kind-1 horizon polygons
     /// plus the unfiltered indices of batches that contain them.
     global_horizon_polys_debug: Vec<nfs4_assets::track::GlobalHorizonPolyDebug>,
@@ -1503,6 +1522,7 @@ impl Engine {
             vroad_pts: Vec::new(),
             road_visible_window_debug: None,
             marking_visible_window_debug: None,
+            frd_markings_active: false,
             global_horizon_polys_debug: Vec::new(),
             global_horizon_original_indices_debug: HashMap::new(),
             global_horizon_front_filter_debug: false,
@@ -3693,6 +3713,9 @@ impl Engine {
     /// keeping only quads in that window.  Rollback:
     /// `NFS4_MARKING_VISIBLE_WINDOW=0/false`.
     fn debug_apply_marking_visible_window(&mut self) {
+        if self.frd_markings_active {
+            return;
+        }
         let camera = self.camera.position.to_array();
         let updates: Vec<(usize, Vec<u32>)> = {
             let Some(dbg) = self.marking_visible_window_debug.as_mut() else {
@@ -5388,8 +5411,9 @@ impl Engine {
                 // (first triangle -2.82e-9) is absent.  Drop the whole strip
                 // (both triangles) when the first triangle's signed area <= 0.
                 let mut skip_tri: Vec<bool> = Vec::new();
-                if batch.texture == retail_markings::EDGE_TEXTURE
-                    || batch.texture == retail_markings::CENTER_TEXTURE
+                if !self.frd_markings_active
+                    && (batch.texture == retail_markings::EDGE_TEXTURE
+                        || batch.texture == retail_markings::CENTER_TEXTURE)
                 {
                     let ntri = batch.indices.len() / 3;
                     skip_tri = vec![false; ntri];
@@ -6972,6 +6996,10 @@ impl Engine {
             // 4908.15 while total HILLS arc is ~5018. The old 4000 default
             // silently excluded the start grid from generated ribbons/markings.
             .unwrap_or(f32::MAX);
+        // Round 669: (quad provenance for the FRD chunk-6 marking path; the
+        // vertex bases are made absolute when `marks` is merged into `mesh`).
+        let mut frd_marking_quads: Vec<nfs4_assets::track::StaticFrdQuadDebug> = Vec::new();
+        let mut frd_markings_active = false;
         if std::env::var("NFS4_NO_MARKINGS").is_err() {
             let mut road_pts: Vec<[f32; 3]> = Vec::new();
             for b in &mesh.batches {
@@ -6993,23 +7021,58 @@ impl Engine {
                     }
                 }
             }
-            let (mut edge_layer, mut center_layer) =
-                retail_markings::build_lines(&assets.vroad);
-            // Round 318: retail lane-line colours are the FRD block.shading
-            // values of the lane-polygon vertices (journal clean slot1 646/646
-            // and slot7 324/324 exact, <=1.5 mm).  Recover them by position;
-            // unmatched vertices keep the opaque-white fallback.
-            let marking_shaded = retail_markings::apply_frd_shading(
-                &mut edge_layer,
-                &assets.mesh.frd_shading,
-            ) + retail_markings::apply_frd_shading(
-                &mut center_layer,
-                &assets.mesh.frd_shading,
-            );
-            log::info!(
-                "marking FRD shading: {marking_shaded}/{} verts matched",
-                edge_layer.vertices.len() + center_layer.vertices.len()
-            );
+            // Round 669: HILLS reads the chunk-6 tex2048/2054 marking polygons
+            // straight from TR.FRD exactly like retail sub_434690(layer=6).
+            // Other tracks / `NFS4_FRD_MARKINGS=0` keep the fitted build_lines.
+            let frd_layers = if hills_frd_markings_enabled(&assets.vroad)
+                && !assets.marking_polys.is_empty()
+            {
+                frd_markings_active = true;
+                Some(retail_markings::build_frd_lines(&assets.marking_polys))
+            } else {
+                None
+            };
+            let (mut edge_layer, mut center_layer) = match &frd_layers {
+                Some(l) => (l.edges.clone(), l.center.clone()),
+                None => retail_markings::build_lines(&assets.vroad),
+            };
+            if let Some(l) = &frd_layers {
+                let center_base = edge_layer.vertices.len() as u32;
+                for &(pi, vb) in &l.edge_sources {
+                    frd_marking_quads.push(nfs4_assets::track::StaticFrdQuadDebug::marking(
+                        &assets.marking_polys[pi],
+                        vb,
+                    ));
+                }
+                for &(pi, vb) in &l.center_sources {
+                    frd_marking_quads.push(nfs4_assets::track::StaticFrdQuadDebug::marking(
+                        &assets.marking_polys[pi],
+                        center_base + vb,
+                    ));
+                }
+                log::info!(
+                    "marking FRD chunk6: {} edge + {} centre quads (raw tex2048/2054, {} retained)",
+                    l.edge_sources.len(),
+                    l.center_sources.len(),
+                    assets.marking_polys.len()
+                );
+            } else {
+                // Round 318: retail lane-line colours are the FRD block.shading
+                // values of the lane-polygon vertices (journal clean slot1 646/646
+                // and slot7 324/324 exact, <=1.5 mm).  Recover them by position;
+                // unmatched vertices keep the opaque-white fallback.
+                let marking_shaded = retail_markings::apply_frd_shading(
+                    &mut edge_layer,
+                    &assets.mesh.frd_shading,
+                ) + retail_markings::apply_frd_shading(
+                    &mut center_layer,
+                    &assets.mesh.frd_shading,
+                );
+                log::info!(
+                    "marking FRD shading: {marking_shaded}/{} verts matched",
+                    edge_layer.vertices.len() + center_layer.vertices.len()
+                );
+            }
             add_marking_layer(&mut marks, &edge_layer, retail_markings::EDGE_TEXTURE);
             add_marking_layer(&mut marks, &center_layer, retail_markings::CENTER_TEXTURE);
             if let Some(idx) = assets
@@ -7126,6 +7189,14 @@ impl Engine {
         }
         if !marks.vertices.is_empty() {
             let shift = mesh.vertices.len() as u32;
+            // Round 669: register the FRD chunk-6 marking quads in the same
+            // static FRD quad list as ordinary block polygons.  Their block
+            // index drives the 437770 sector/chunk gate and the sub_434690
+            // exact selector (1/w <= 500, byte-20 flags, winding).
+            for q in &mut frd_marking_quads {
+                q.vertex_base += shift;
+            }
+            assets.mesh.static_frd_quads.extend(frd_marking_quads.drain(..));
             log::info!(
                 "road markings: {} verts {} batches (arc {min_arc}..{max_arc})",
                 marks.vertices.len(),
@@ -7648,6 +7719,7 @@ impl Engine {
             }
         }
         self.scene = mesh;
+        self.frd_markings_active = frd_markings_active;
         // Round 654: keep the block-header inputs of the static-sector rule.
         self.sector_rule_blocks = assets
             .block_sector
@@ -7715,7 +7787,12 @@ impl Engine {
             Some(v) if v.eq_ignore_ascii_case("false") => false,
             _ => crate::retail_road::is_hills_pairfinal_vroad(&assets.vroad),
         };
-        if marking_window_enabled && std::env::var("NFS4_NO_MARKINGS").is_err() {
+        // Round 669: the FRD chunk-6 marking layers have 4 vertices per quad
+        // and are selected by the sub_434690 static quad rule; the
+        // procedural per-quad window (8/4 verts per q) does not apply.
+        if self.frd_markings_active {
+            self.marking_visible_window_debug = None;
+        } else if marking_window_enabled && std::env::var("NFS4_NO_MARKINGS").is_err() {
             let mut batches = Vec::new();
             for (bi, b) in self.scene.batches.iter().enumerate() {
                 let per_quad = if b.texture == retail_markings::EDGE_TEXTURE {

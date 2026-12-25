@@ -266,6 +266,77 @@ pub fn build_lines(vroad: &[VRoad]) -> (MarkingLayer, MarkingLayer) {
     (edges, center)
 }
 
+/// Round 669: FRD chunk-6 marking layers plus the source index / layer-local
+/// vertex base of every emitted quad.
+///
+/// `edge_sources` and `center_sources` are `(polygon_index, vertex_base)`
+/// pairs in emission order.  The engine uses them to register each quad in
+/// `static_frd_quads` so the ordinary sub_434690 exact selector (the same
+/// block/chunk gate, 1/w<=500, vertex-20 flags and winding test that the
+/// static FRD polygons use) decides whether retail would emit it.
+#[derive(Clone, Debug, Default)]
+pub struct FrdMarkingLayers {
+    /// Slot 1: yellow edge strips (FRD texture 2048).
+    pub edges: MarkingLayer,
+    /// Slot 7: white centre strips (FRD texture 2054).
+    pub center: MarkingLayer,
+    pub edge_sources: Vec<(usize, u32)>,
+    pub center_sources: Vec<(usize, u32)>,
+}
+
+/// Round 669: HILLS TR.FRD chunk-6 tex2048/2054 marking polygons -> the
+/// slot-1 edge and slot-7 centre layers, using the original FRD vertices.
+///
+/// Retail's `sub_434690` (0x434690) reads the 13-byte chunk-6 polygon
+/// directly and stores the four block vertex pointers in descriptor order
+/// `(v22[1], v22[0], v22[3], v22[2])` (decompiled offsets +8/+12/+16/+20);
+/// `sub_46AFA0` then draws them with triangles `(d0,d1,d2),(d0,d2,d3)`.
+/// The quad is therefore emitted in raw FRD order n0..n3 with index pattern
+/// `[n1,n0,n3, n1,n3,n2]`; this is exactly the vertex/triangle order the
+/// Round-663 procedural `push_quad` used, but with the FRD f32 positions and
+/// `block.shading[vi]` colours.  `texflags` (0 for all 2296 HILLS markings)
+/// selects the same `off_5B036C` UV table as the static path
+/// (`frd_static_local_uv`: n0=(1,0), n1=(0,0), n2=(0,1), n3=(1,1)).
+///
+/// The read is the whole point: the old formula (row centre + 0.25*forward
+/// + 0.025 lift, ...) matches only part of the data and leaves 35-80 um world
+/// error -> rhw/z ULP misses.  HILLS texture 2048 = lin0 (handle 0x1002 =
+/// state1 4098), 2054 = lin6 (0x1008 = 4104).
+pub fn build_frd_lines(polys: &[nfs4_assets::track::FrdMarkingPolygon]) -> FrdMarkingLayers {
+    let mut out = FrdMarkingLayers::default();
+    for (i, p) in polys.iter().enumerate() {
+        let is_edge = match p.texture {
+            2048 => true,
+            2054 => false,
+            _ => continue,
+        };
+        // Only proper, four-distinct-corner quads: the static selector's
+        // winding test and the index pattern below assume the full quad.
+        if p.v.iter().enumerate().any(|(k, v)| p.v[..k].contains(v)) {
+            continue;
+        }
+        let layer = if is_edge { &mut out.edges } else { &mut out.center };
+        let base = layer.vertices.len() as u32;
+        for n in 0..4usize {
+            layer.vertices.push(MarkingVertex {
+                position: p.vertices[n],
+                uv: nfs4_assets::track::frd_static_local_uv(p.texflags, n).unwrap_or([0.0, 0.0]),
+                color: p.shading[n],
+            });
+        }
+        // Retail descriptor order (n1,n0,n3,n2): (d0,d1,d2),(d0,d2,d3).
+        layer
+            .indices
+            .extend_from_slice(&[base + 1, base, base + 3, base + 1, base + 3, base + 2]);
+        if is_edge {
+            out.edge_sources.push((i, base));
+        } else {
+            out.center_sources.push((i, base));
+        }
+    }
+    out
+}
+
 /// v coordinate of the right-half shadow strip at row `node-2 .. node+1`
 /// (journal draws 6280..6282) and of the left-half strip (5636..5638).
 const SHADOW_RIGHT_V: [f32; 4] = [-0.927, 0.01556, 0.9593, 1.90334];
@@ -1328,6 +1399,54 @@ mod tests {
         let wy = center.vertices[1].position[2] - center.vertices[0].position[2];
         assert!((wy.abs() - 0.5).abs() < 1e-6);
         assert_eq!(&center.indices[..6], &[0, 1, 2, 0, 2, 3]);
+    }
+
+    fn frd_quad(
+        texture: u16,
+        pts: [[f32; 3]; 4],
+        shading: [u32; 4],
+    ) -> nfs4_assets::track::FrdMarkingPolygon {
+        nfs4_assets::track::FrdMarkingPolygon {
+            block: 0,
+            polygon: 0,
+            texture,
+            texflags: 0,
+            animflags: 0,
+            v: [10, 11, 12, 13],
+            vertices: pts,
+            shading,
+        }
+    }
+
+    #[test]
+    fn frd_chunk6_markings_use_raw_vertices_descriptor_order_and_table_uvs() {
+        let pts = [
+            [1.0, 2.0, 3.0],
+            [4.0, 5.0, 6.0],
+            [7.0, 8.0, 9.0],
+            [10.0, 11.0, 12.0],
+        ];
+        let sh = [0xff00_0001, 0xff00_0002, 0xff00_0003, 0xff00_0004];
+        let l = build_frd_lines(&[
+            frd_quad(2054, pts, sh),
+            frd_quad(2048, pts, sh),
+            frd_quad(2053, pts, sh),
+        ]);
+        // 2054 -> centre layer, 2048 -> edge layer, 2053 ignored.
+        assert_eq!(l.center.vertices.len(), 4);
+        assert_eq!(l.edges.vertices.len(), 4);
+        let pos: Vec<[f32; 3]> = l.center.vertices.iter().map(|v| v.position).collect();
+        assert_eq!(pos, pts.to_vec());
+        // Raw FRD order n0..n3 uses the off_5B036C table 0x00 directly.
+        assert_eq!(l.center.vertices[0].uv, [1.0, 0.0]);
+        assert_eq!(l.center.vertices[1].uv, [0.0, 0.0]);
+        assert_eq!(l.center.vertices[2].uv, [0.0, 1.0]);
+        assert_eq!(l.center.vertices[3].uv, [1.0, 1.0]);
+        assert_eq!(l.center.vertices[2].color, sh[2]);
+        // Descriptor order (n1,n0,n3,n2): triangles (1,0,3),(1,3,2).
+        assert_eq!(l.center.indices, vec![1, 0, 3, 1, 3, 2]);
+        assert_eq!(l.center_sources, vec![(0, 0)]);
+        assert_eq!(l.edge_sources, vec![(1, 0)]);
     }
 
     #[test]

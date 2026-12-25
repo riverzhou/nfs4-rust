@@ -497,11 +497,22 @@ pub fn cloud_layer_draws_run8(
     focal_4k: f32,
     scale: f32,
 ) -> Vec<(Vec<Rvx>, Vec<u32>)> {
+    // Round722: the run8 present captured by `same_run.rdc` (frame4969) is the
+    // later present whose whole v4 buffer equals `primary_seq3722_tick453.bin`
+    // (RDC VB ResourceId::112 == that buffer byte-for-byte).  Its cloud v
+    // offset is the RDC VB's min direct v (0x3f2d9196), not the tick450 scroll
+    // used by the tick451 gate buffer.  Debug-only override so the 4K present
+    // can be reproduced from the same-run grid without touching the default.
+    let v_offset = std::env::var("NFS4_CAPTURED_CLOUD_RUN8_V_BITS")
+        .ok()
+        .and_then(|s| u32::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok())
+        .map(f32::from_bits)
+        .unwrap_or(RUN8_CLOUD_UV_V_OFFSET);
     cloud_layer_draws_with_grid(
         &RUN8_CLOUD_GRID_POS_BITS,
         &RUN8_CLOUD_GRID_UV_BITS,
         &RUN8_CLOUD_GRID_COLORS,
-        RUN8_CLOUD_UV_V_OFFSET,
+        v_offset,
         cam,
         right,
         up,

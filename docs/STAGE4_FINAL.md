@@ -527,7 +527,47 @@ tick451 的 draw list）：
 
 ## 5. 画面级 present（report-only，不是阶段 4 验收）
 
-> **Round 697 更新 —— s4 palette-idx split fix 后 present (B) 基准（report-only，不是 PASS）**：
+> **Round 698 更新 —— s4 slot-216 plate-atlas roster fix 后 present (B) 基准（report-only，不是 PASS）**：
+> P327 的 4 个后牌照 quad（draw 218/215/209/206，tex 281）采样 `runtime:216` 128×128 plate-name
+> atlas（2×4 cells，64×32）；内嵌 atlas 是 pairfinal journal GPU shadow，cell 按 pairfinal roster
+> `[River,Ace,Bogey,Scream,Bully,Gotcha,Sleepy,Wild 1]` 排列，而 R505 tick451 same-run roster 为
+> `[River,Ace,Scream,Gotcha,Bully,Sleepy,Bogey,Wild 1]` → cell2 画成 BOGEY、oracle 是 SCREAM
+> （cell3 SCREAM ↔ GOTCHA …）。oracle draw 457 → image 7259（128×128，mips 8，sampler 159 CLAMP）
+> 的 mip0 cell1..7 即 tick451 roster；vertices 的 z/rhw/u/v/color 逐 bit 相同，x/y 差 ≤8.5e-7 px
+> （其余车牌 quad 同样 bit-exact）→ 不是几何/采样参数差。fix：`crates/nfs4/src/main.rs` 从
+> overlay `hud_opponents`（按 grid_slot，racer 数组顺序）设 `NFS4_CAPTURED_RIVAL_ROSTER_NAMES`
+> （7 个全非空）；`crates/nfs4-engine/src/lib.rs` 在 alloc `runtime:216` 时调
+> `retail_runtime_layers::runtime_plate_atlas_for_roster()`
+> （`RUNTIME216_PAIRFINAL_CELL_NAMES`）按名字重排 8 个 cell（cell0=River 固定，cell1..7=roster；
+> 未知/长度不对 → None → 旧 static；slot 206 不受影响；env 缺席与 R697 逐字节相同）；新单测 1 个；
+> `cargo test -p nfs4-engine --lib` **275 passed**。HEAD `a6999e01`（fix commit `51101dca` →
+> 合入 `a6999e01`；base `60ea865c`）。canonical overlay（`docs/data/round678_tick451_canonical_overlay.json`，
+> sha256 `da1d1b05…`）+ `configs/state_bridge_grid.yaml` 的 4K engine PNG
+> `build/recon/round698/s4_residue698_final_4k.png`（sha256 `8d34c7e8…`）对 tick451 retail
+> `same_run_4k.png`（sha256 `5a48141e…`）：RGB MAE **0.720844184**、PSNR **38.476477 dB**、
+> max **106**、diff **773,983 px / 9.331392 %**；RGBA MAE 0.540633138、alpha-only diff 0。
+> band/HUD 复核（share 按新总误差和 17,936,910 重算）：y240–480 **64.292 %**、y480–720
+> **34.852 %**（云带）、y960–1200 **0.129 %**（R697 0.173 %、R696 0.441 %、修前 9.504 %）、
+> 其余各带合计 0.727 %；HUD 框（y1680–2160 x0–480）MAE **0.001509** / share **0.0058 %**。
+> **残余**：band y960–1200 还有 18,154 diff px（带内 1.970 %）、mean 0.008353、>16 **29**、
+> >64 **0**；R697 的 102>16/7>64 中 73>16（含全部 7 个 >64）是 4 个车牌 quad，修后 4 quad 的
+> 216 px 内只剩 49 px、**max 1 level**（font raster 1-LSB）；剩余 29 = **P447 24**（draw 196 18 /
+> 197 5 / 195 1）+ **P327 draw 126 5**（64×64 tex 72 路边灯/栏），topmost 顶点 bit-exact、
+> sampler/mip/MSAA 同，**UNKNOWN 未归因**。R697 0.721166651 / 38.472363 dB / 774,214 px /
+> 9.334177 % / max 106、R696 0.723110653 / 38.411313 dB / 774,848 px / 9.341821 % / max 119、
+> 修前 canonical 0.795548603 / 37.391125 dB / 809,939 px / 9.764890 % / max 206 与 R686 v6d
+> 1.024205769 保留为历史对照。工件：`build/recon/round698/s4_residue698_final_result.json`
+> （`d7740925…`）、`s4_residue698_final_gate.json`（`ea26fba7…`）、`s4_residue698_final_4k_trace.bin`
+> （`7c786c95…`）、`s4_residue698_final_gate_trace.bin`（`1bff4f27…`）、
+> `s5_docs698_stats.json`（`aa7def61…`，只读统计，contract_checks 7/7）及 run log/state；
+> R697 `s4_paletteidx697_*`、R696 `s4_carresidue_*` 与修前 `canonB_*` 保留为历史。
+> **数据级 gate 不变**：同 HEAD `s4_residue698_final_gate.json` 仍 numeric+raw PASS **7/7**
+> （P207,P327,P328,P447,P448,P537,P538）、pending **[P208]**、raw pending `[]`、`ready=false` /
+> `PARTIAL_NOT_READY`；**canonical gate 7/7 unchanged**。present 数字不参与 gate、**不设 MAE 门槛**、
+> 未用 oracle 调参；(A) 与参考图仍是 R686 数字（0.247662117 / 53.018380 / 40.629711 / 41.529386）。
+> 完整记录：[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)（Round 698）。
+
+> **Round 697 更新（历史）—— s4 palette-idx split fix 后 present (B) 基准（report-only，不是 PASS）**：
 > 修 rival livery 的 C12/mask 选择：retail 有**两个** index——`sub_4EF920` 经 `sub_4EF310` 的
 > **nearest-paint palette idx** 取 C10/C11 + paint entry alpha；`sub_508610` → `sub_40A500`
 > 用 **`RacerInfo+0x6C` driver id**（`0x5ABC80` 16 行 driver 表的行号，name→driver id）
@@ -597,7 +637,7 @@ tick451 的 draw list）：
 > 未用 oracle 调参；(A) 与参考图仍是 R686 数字（0.247662117 / 53.018380 / 40.629711 / 41.529386）。
 > 完整记录：[TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)（Round 696）。
 
-Round 673–679 无 engine 改动（Round 678 只换 gate 输入 overlay 基线），未重跑 present；以下 R672 段落为历史对照（Round 686 / 696 / 697 见上）。
+Round 673–679 无 engine 改动（Round 678 只换 gate 输入 overlay 基线），未重跑 present；以下 R672 段落为历史对照（Round 686 / 696 / 697 / 698 见上）。
 
 Round 672 `s4-present3`（`build/recon/round672/s4_present3_REPORT.md`，无 tracked 改动 / 无 commit）
 在**主 root** `cargo build -p nfs4` 的同一 binary 上重跑两次 4K（3840×2160）present。两次 run 的日志

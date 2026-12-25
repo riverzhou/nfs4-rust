@@ -1,0 +1,40 @@
+RDOC 022424: [04:02:25]             core.cpp( 719) - Log     - RenderDoc v1.46 Windows 32-bit Release (e4bd23b671d3d5a747ff5221dbe08a63eb6ca200) capturing application
+RDOC 022424: [04:02:25]      crash_handler.h( 150) - Log     - Timer Waiting for crash handling server - 24.509 ms
+RDOC 022424: [04:02:25]      crash_handler.h( 156) - Log     - Created crash-handling server \\.\pipe\RenderDocBreakpadServer3235820445995
+RDOC 022424: [04:02:25]      crash_handler.h(  87) - Log     - Connecting to server \\.\pipe\RenderDocBreakpadServer3235820445995
+RDOC 022424: [04:02:25]         settings.cpp( 471) - Log     - Loading config from C:\Users\River\AppData\Roaming\renderdoc\renderdoc.conf
+RDOC 022424: [04:02:25]   win32_libentry.cpp(  68) - Log     - Loading into D:\GitHub\nfs4\target\tmp\retail725windbg\nfs4.exe
+RDOC 022424: [04:02:25]  sys_win32_hooks.cpp(  84) - Log     - Registering Win32 system hooks
+RDOC 022424: [04:02:25]      d3d11_hooks.cpp(  44) - Log     - Registering D3D11 hooks
+RDOC 022424: [04:02:25]       d3d9_hooks.cpp(  40) - Log     - Registering D3D9 hooks
+RDOC 022424: [04:02:25]        amd_hooks.cpp( 154) - Log     - Registering AMD hooks
+RDOC 022424: [04:02:25]      nvapi_hooks.cpp( 145) - Log     - Registering nvidia hooks
+RDOC 022424: [04:02:25]      d3d12_hooks.cpp( 555) - Log     - Registering D3D12 hooks
+RDOC 022424: [04:02:25]       dxgi_hooks.cpp( 250) - Log     - Registering DXGI hooks
+RDOC 022424: [04:02:25]        egl_hooks.cpp(1088) - Log     - Registering EGL hooks
+RDOC 022424: [04:02:25]         gl_hooks.cpp( 285) - Log     - Registering OpenGL hooks
+RDOC 022424: [04:02:25]        wgl_hooks.cpp( 658) - Log     - Registering WGL hooks
+RDOC 022424: [04:02:25]         vk_layer.cpp( 110) - Log     - Registering Vulkan hooks
+RDOC 022424: [04:02:25]             core.cpp(2317) - Log     - Adding Vulkan device frame capturer for 0x047D7610
+RDOC 022424: [04:02:25]  vk_device_funcs.cpp( 975) - Log     - Initialised capture layer in Vulkan instance.
+RDOC 022424: [04:02:25]  vk_device_funcs.cpp(1560) - Log     - physical device 0: NVIDIA GeForce RTX 4090 (ver 621.47 patch 0x0) - 10de:2684
+RDOC 022424: [04:02:25]  vk_device_funcs.cpp(5098) - Log     - Created capture device from physical device 0
+RDOC 022424: [04:02:25]        vk_memory.cpp( 170) - Log     -   Memory type 0: VkMemoryPropertyFlagBits(0) in heap 1 (VkMemoryHeapFlagBits(0)) (47.8 GB) []
+RDOC 022424: [04:02:25]        vk_memory.cpp( 170) - Log     -   Memory type 1: VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT in heap 0 (VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) (23.6 GB) [GPULocal]
+RDOC 022424: [04:02:25]        vk_memory.cpp( 170) - Log     -   Memory type 2: VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT in heap 1 (VkMemoryHeapFlagBits(0)) (47.8 GB) [upload]
+RDOC 022424: [04:02:25]        vk_memory.cpp( 170) - Log     -   Memory type 3: VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT in heap 1 (VkMemoryHeapFlagBits(0)) (47.8 GB) [readback]
+RDOC 022424: [04:02:25]        vk_memory.cpp( 170) - Log     -   Memory type 4: VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT in heap 0 (VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) (23.6 GB) []
+RDOC 022424: [04:02:25]  vk_shader_cache.cpp( 442) - Log     - Pipeline cache UUID doesn't match
+RDOC 022424: [04:02:25]          vk_core.cpp(5199) - Log     - RegisterSurface() window 03D40B00
+RDOC 022424: [04:02:25]             core.cpp(2353) - Log     - Adding Vulkan frame capturer for 0x047D7610 / 0x03D40B00
+RDOC 022424: [04:02:58]          vk_core.cpp(2766) - Log     - Starting capture
+RDOC 022424: [04:02:58]   resource_manager.h(1452) - Log     - Preparing up to 1670 potentially dirty resources
+RDOC 022424: [04:02:58]   resource_manager.h(1509) - Log     - Prepared 1042 dirty resources, postponed 626, skipped 2
+RDOC 022424: [04:02:58]         vk_debug.cpp(2724) - Log     - Allocating readback window of 4001792 bytes
+RDOC 022424: [04:02:58]   vk_queue_funcs.cpp(1247) - Log     - Persistent map flush forced for ResourceId::107 (0 -> 4000000)
+RDOC 022424: [04:02:58]          vk_core.cpp(2919) - Log     - Finished capture, Frame 1595
+RDOC 022424: [04:02:58]   resource_manager.h(1521) - Log     - Checking 1668 resources with initial contents against 377 referenced resources
+RDOC 022424: [04:02:58]   resource_manager.h(1628) - Log     - Serialised 174 resources, skipped 950 unreferenced
+RDOC 022424: [04:02:58]          rdcfile.cpp(1307) - Log     - Finishing write to section 1 (renderdoc/internal/framecapture). Compressed from 46333696 bytes to 3570716 (7.71 %)
+RDOC 022424: [04:02:58]          vk_core.cpp(3385) - Log     - Captured Vulkan frame with 44.187256 MB capture section in 0.098998 seconds
+RDOC 022424: [04:02:58]             core.cpp(2225) - Log     - Written to disk: C:\Users\River\AppData\Local\Temp\RenderDoc\nfs4_2026.12.26_04.02_frame1595.rdc

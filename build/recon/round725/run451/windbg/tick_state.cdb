@@ -1,0 +1,33 @@
+.echo ===BPT451_STATE_START===
+.printf "bpt451 tick=%u start=%u lim60=%u lim68=%u\n", dwo(0x853b5c), dwo(0x853b64), dwo(0x853b60), dwo(0x853b68)
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_globals_853A80.bin 0x853A80 L0x100
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_cloud_params_7C8580.bin 0x7C8580 L0x60
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_cloud_grid_pos_7C8B68.bin 0x7C8B68 L0x7EC
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_cloud_grid_uvcolor_7C9354.bin 0x7C9354 L0x7EC
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_rng_5C3A68.bin 0x5C3A68 L0x18
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_weather_8B1BA8.bin 0x8B1BA8 L0x30
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_hud_7C3D80.bin 0x7C3D80 L0x60
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_hud_7C4B00.bin 0x7C4B00 L0x40
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_racer_count_661A64.bin 0x661A64 L0x4
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_racer_ptrs_661AC8.bin 0x661AC8 L0x20
+r @$t0 = dwo(0x661AC8 + 0x0)
+.if (@$t0 != 0) { .writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_racer0_raw_ad4.bin @$t0 L0xAD4 } .else { .echo bpt451_racer0_NULL }
+r @$t0 = dwo(0x661AC8 + 0x4)
+.if (@$t0 != 0) { .writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_racer1_raw_ad4.bin @$t0 L0xAD4 } .else { .echo bpt451_racer1_NULL }
+r @$t0 = dwo(0x661AC8 + 0x8)
+.if (@$t0 != 0) { .writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_racer2_raw_ad4.bin @$t0 L0xAD4 } .else { .echo bpt451_racer2_NULL }
+r @$t0 = dwo(0x661AC8 + 0xC)
+.if (@$t0 != 0) { .writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_racer3_raw_ad4.bin @$t0 L0xAD4 } .else { .echo bpt451_racer3_NULL }
+r @$t0 = dwo(0x661AC8 + 0x10)
+.if (@$t0 != 0) { .writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_racer4_raw_ad4.bin @$t0 L0xAD4 } .else { .echo bpt451_racer4_NULL }
+r @$t0 = dwo(0x661AC8 + 0x14)
+.if (@$t0 != 0) { .writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_racer5_raw_ad4.bin @$t0 L0xAD4 } .else { .echo bpt451_racer5_NULL }
+r @$t0 = dwo(0x661AC8 + 0x18)
+.if (@$t0 != 0) { .writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_racer6_raw_ad4.bin @$t0 L0xAD4 } .else { .echo bpt451_racer6_NULL }
+r @$t0 = dwo(0x661AC8 + 0x1C)
+.if (@$t0 != 0) { .writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_racer7_raw_ad4.bin @$t0 L0xAD4 } .else { .echo bpt451_racer7_NULL }
+r @$t1 = dwo(0x661958)
+.if (@$t1 == 0) { r @$t1 = dwo(0x661950) }
+.if (@$t1 != 0) { .writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_camera_raw_190.bin @$t1 L0x190 } .else { .echo bpt451_CAMERA_NULL }
+.writemem D:\GitHub\nfs4\build\recon\round725\run451\windbg\win\bpt451_view_context_raw_120.bin 0x828FE8 L0x120
+.echo ===BPT451_STATE_DONE===

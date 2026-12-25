@@ -1,0 +1,28 @@
+open <Result: 'Success'>
+capture <Result: 'Success'>
+actions 556 last_event 1262
+textures 88 big3840x2160
+  big ResourceId::4907 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x0000028B7C6DC9B0>", 'mips': '1', 'creationFlags': 'TextureCategory.SwapBuffer|ColorTarget|ShaderRead', 'resourceId': 'ResourceId::4907'}
+  big ResourceId::4908 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x0000028B7C6DC8F0>", 'mips': '1', 'creationFlags': 'TextureCategory.SwapBuffer|ColorTarget|ShaderRead', 'resourceId': 'ResourceId::4908'}
+  big ResourceId::4909 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x0000028B7C6DC9B0>", 'mips': '1', 'creationFlags': 'TextureCategory.SwapBuffer|ColorTarget|ShaderRead', 'resourceId': 'ResourceId::4909'}
+  big ResourceId::4932 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x0000028B7C6DC8F0>", 'mips': '1', 'creationFlags': 'TextureCategory.ColorTarget', 'resourceId': 'ResourceId::4932'}
+  big ResourceId::4936 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x0000028B7C6DC9B0>", 'mips': '1', 'creationFlags': 'TextureCategory.DepthTarget', 'resourceId': 'ResourceId::4936'}
+  big ResourceId::4965 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x0000028B7C6DC8F0>", 'mips': '1', 'creationFlags': 'TextureCategory.ColorTarget|ShaderRead', 'resourceId': 'ResourceId::4965'}
+  tex_dir ['acquire', 'append', 'arraysize', 'byteSize', 'creationFlags', 'cubemap', 'depth', 'dimension', 'disown', 'format', 'height', 'memory', 'memoryOffset', 'mips', 'msQual', 'msSamp', 'next', 'own', 'resourceId', 'this', 'thisown', 'type', 'width']
+present_actions 1 [(1262, 'ActionFlags.Present')]
+draws_312 [(27, 312, 93, 'ActionFlags.Instanced|Drawcall')]
+cloud_draw 27 pipeline ResourceId::208 vbs [('ResourceId::106', 40, 0)]
+ firstVertex(vertexOffset) 93 numIndices 312 stride 40
+ vb action off 3720 size 12480 sha c8bd77a62de1c622de84caf3fbcd3aa74f37e975fd8c3a8f3639c157b0ad0d47 -> D:\GitHub\nfs4\build\recon\round725\run640\analysis\r725_t640_rdc_p208_vb_action.bin
+ vb at93 off 3720 size 12480 sha c8bd77a62de1c622de84caf3fbcd3aa74f37e975fd8c3a8f3639c157b0ad0d47 -> D:\GitHub\nfs4\build\recon\round725\run640\analysis\r725_t640_rdc_p208_vb_at93.bin
+ fullvb ResourceId::106 size 1223160 sha fb0f07e9067c401d1aa286fd3326f957f2ded1ac591bb490996a776a84187896
+ outputs ['ResourceId::4932', 'ResourceId::4909']
+   out_tex err AttributeError("'renderdoc.ReplayController' object has no attribute 'GetTexture'")
+   out_tex err AttributeError("'renderdoc.ReplayController' object has no attribute 'GetTexture'")
+at_present 1262
+ save ResourceId::4907 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run640\analysis\r725_t640_present_ResourceId_4907.png 321575
+ save ResourceId::4908 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run640\analysis\r725_t640_present_ResourceId_4908.png 321575
+ save ResourceId::4909 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run640\analysis\r725_t640_present_ResourceId_4909.png 6358970
+ save ResourceId::4932 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run640\analysis\r725_t640_present_ResourceId_4932.png 553388
+ save ResourceId::4936 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run640\analysis\r725_t640_present_ResourceId_4936.png 560573
+ save ResourceId::4965 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run640\analysis\r725_t640_present_ResourceId_4965.png 321575

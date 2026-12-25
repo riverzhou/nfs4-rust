@@ -1,0 +1,484 @@
+warning: value assigned to `image_index` is never read
+    --> crates\nfs4-gfx\src\renderer.rs:3684:35
+     |
+3684 |             let mut image_index = 0u32;
+     |                                   ^^^^ this value is reassigned later and never used
+...
+3696 |                         image_index = idx;
+     |                         ----------------- `image_index` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `acquire_suboptimal` is never read
+    --> crates\nfs4-gfx\src\renderer.rs:3685:42
+     |
+3685 |             let mut acquire_suboptimal = false;
+     |                                          ^^^^^ this value is reassigned later and never used
+...
+3697 |                         acquire_suboptimal = suboptimal;
+     |                         ------------------------------- `acquire_suboptimal` is overwritten here before the previous value is read
+
+warning: unnecessary `unsafe` block
+    --> crates\nfs4-gfx\src\renderer.rs:4184:35
+     |
+3973 |         unsafe {
+     |         ------ because it's nested under this `unsafe` block
+...
+4184 |                         let idx = unsafe { *idx_ptr.add(first_index as usize + k) } as usize;
+     |                                   ^^^^^^ unnecessary `unsafe` block
+     |
+     = note: `#[warn(unused_unsafe)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary `unsafe` block
+    --> crates\nfs4-gfx\src\renderer.rs:4186:35
+     |
+3973 |         unsafe {
+     |         ------ because it's nested under this `unsafe` block
+...
+4186 |                         let src = unsafe { vb_ptr.add(vi * std::mem::size_of::<crate::Rvx>()) };
+     |                                   ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> crates\nfs4-gfx\src\renderer.rs:4187:35
+     |
+3973 |         unsafe {
+     |         ------ because it's nested under this `unsafe` block
+...
+4187 |                         let raw = unsafe { std::slice::from_raw_parts(src, 32) };
+     |                                   ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> crates\nfs4-gfx\src\renderer.rs:4558:17
+     |
+4457 |         unsafe {
+     |         ------ because it's nested under this `unsafe` block
+...
+4558 |                 unsafe {
+     |                 ^^^^^^ unnecessary `unsafe` block
+
+warning: constant `MSAA_SAMPLES` is never used
+   --> crates\nfs4-gfx\src\renderer.rs:152:7
+    |
+152 | const MSAA_SAMPLES: vk::SampleCountFlags = vk::SampleCountFlags::TYPE_4;
+    |       ^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `nfs4-gfx` (lib) generated 7 warnings
+   Compiling nfs4-engine v0.1.0 (D:\GitHub\nfs4\crates\nfs4-engine)
+warning: unnecessary parentheses around assigned value
+   --> crates\nfs4-engine\src\retail_hud_formula_data.rs:578:14
+    |
+578 |     let x0 = (4.5f32 * (224.0f32 + 48.0f32 * column as f32));
+    |              ^                                             ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+578 -     let x0 = (4.5f32 * (224.0f32 + 48.0f32 * column as f32));
+578 +     let x0 = 4.5f32 * (224.0f32 + 48.0f32 * column as f32);
+    |
+
+warning: unnecessary parentheses around assigned value
+    --> crates\nfs4-engine\src\retail_hud_formula_data.rs:2133:13
+     |
+2133 |     let v23=((((angle+0.5) as f32) as f64+0.22) as f32);
+     |             ^                                         ^
+     |
+help: remove these parentheses
+     |
+2133 -     let v23=((((angle+0.5) as f32) as f64+0.22) as f32);
+2133 +     let v23=(((angle+0.5) as f32) as f64+0.22) as f32;
+     |
+
+warning: unused import: `ZR01_ROW_T`
+  --> crates\nfs4-engine\src\retail_markings.rs:52:87
+   |
+52 | use crate::retail_road::{measured_row_center, row_center, row_right, ZR01_HALF_WIDTH, ZR01_ROW_T};
+   |                                                                                       ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `lane`
+   --> crates\nfs4-engine\src\retail_markings.rs:555:13
+    |
+555 |         let lane = racer_lanes.get(k).copied().unwrap_or(0.0);
+    |             ^^^^ help: if this is intentional, prefix it with an underscore: `_lane`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> crates\nfs4-engine\src\retail_road.rs:257:9
+    |
+257 |     let mut c = [
+    |         ----^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> crates\nfs4-engine\src\sky.rs:330:9
+    |
+330 |     let mut poly = cloud_clip_triangle(tri);
+    |         ----^^^^
+    |         |
+    |         help: remove this `mut`
+
+warning: unused variable: `z_ok`
+    --> crates\nfs4-engine\src\lib.rs:4272:17
+     |
+4272 |             let z_ok = w1 <= 500.0;
+     |                 ^^^^ help: if this is intentional, prefix it with an underscore: `_z_ok`
+
+warning: unused variable: `common`
+    --> crates\nfs4-engine\src\lib.rs:4273:17
+     |
+4273 |             let common = f0 & f1 & f2 & f3;
+     |                 ^^^^^^ help: if this is intentional, prefix it with an underscore: `_common`
+
+warning: unused variable: `or10`
+    --> crates\nfs4-engine\src\lib.rs:4275:17
+     |
+4275 |             let or10 = ((f0 | f1 | f2 | f3) & 0x10) != 0;
+     |                 ^^^^ help: if this is intentional, prefix it with an underscore: `_or10`
+
+warning: unused variable: `f`
+     --> crates\nfs4-engine\src\lib.rs:13588:32
+      |
+13588 |                 let (p, right, f) = sp.sample(r.s);
+      |                                ^ help: if this is intentional, prefix it with an underscore: `_f`
+
+warning: function `add_road_markings` is never used
+     --> crates\nfs4-engine\src\lib.rs:14878:4
+      |
+14878 | fn add_road_markings(
+      |    ^^^^^^^^^^^^^^^^^
+      |
+      = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `TEX_NONE` is never used
+ --> crates\nfs4-engine\src\retail_hud_main_data.rs:7:11
+  |
+7 | pub const TEX_NONE: u8 = 0;
+  |           ^^^^^^^^
+
+warning: function `sub_4dbb70_markers` is never used
+   --> crates\nfs4-engine\src\retail_hud_formula_data.rs:224:4
+    |
+224 | fn sub_4dbb70_markers(hud_canvas_width: f32) -> Vec<Vec<[u32; 8]>> {
+    |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `map_route_loop` is never used
+    --> crates\nfs4-engine\src\retail_hud_formula_data.rs:1757:4
+     |
+1757 | fn map_route_loop(row: usize, half_width: f32) -> Option<Vec<[u32; 8]>> {
+     |    ^^^^^^^^^^^^^^
+
+warning: function `dot3` is never used
+   --> crates\nfs4-engine\src\sky.rs:705:4
+    |
+705 | fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
+    |    ^^^^
+
+warning: function `strip_project` is never used
+   --> crates\nfs4-engine\src\sky.rs:714:4
+    |
+714 | fn strip_project(
+    |    ^^^^^^^^^^^^^
+
+warning: `nfs4-engine` (lib test) generated 16 warnings (run `cargo fix --lib -p nfs4-engine --tests` to apply 10 suggestions)
+    Finished `test` profile [optimized] target(s) in 6.25s
+     Running unittests src\lib.rs (target\debug\deps\nfs4_engine-9b62e9aafef75f7b.exe)
+
+running 287 tests
+test camera::captured_camera_pose_tests::all_retail_camera_kinds_map_to_the_expected_visibility ... ok
+test camera::captured_camera_pose_tests::malformed_camera_object_is_rejected ... ok
+test camera::captured_camera_pose_tests::legacy_overlay_yaw_pitch_matches_the_canonical_config ... ok
+test config::default_setting_tests::default_gamma_is_memory_verified_retail_value ... ok
+test camera::captured_camera_pose_tests::third_person_overlay_reads_kind_from_field_or_raw_190 ... ok
+test camera::exact_basis_dump_tests::exact_basis_is_dropped_by_look_move_and_direct_pose_writes ... ok
+test camera::exact_basis_dump_tests::exact_basis_restores_journal_vertices_without_yaw_pitch_roundtrip ... ok
+test camera::exact_basis_dump_tests::retail_basis_uses_exact_capture_or_yaw_pitch_fallback ... ok
+test camera::orientation_dump_tests::countdown_forward_round_trips_through_yaw_pitch ... ok
+test camera::projection_dump_tests::projection_scale_matches_the_dumped_hills_frame ... ok
+test camera_lookup::tests::nonnegative_node_override_wins_over_copied_node ... ok
+test camera_lookup::tests::override_wins_kind_and_node ... ok
+test camera_lookup::tests::pairfinal_primary_kind2_returns_copied_road_node_1065 ... ok
+test camera::captured_camera_pose_tests::legacy_bumper_overlay_parses_with_unknown_kind_and_keeps_hide_rule ... ok
+test config::default_setting_tests::rear_view_mirror_is_on_by_default ... ok
+test camera_lookup::tests::kind19_uses_resolved_table_object ... ok
+test config::default_setting_tests::countdown_camera_kind_is_opt_in_and_parses ... ok
+test config::retail_color_default_tests::default_lighting_is_off_for_retail_color_path ... ok
+test config::default_setting_tests::yaml_without_gamma_inherits_the_memory_verified_default ... ok
+test control::tests::output_scales_match_pairfinal_and_gstate_values ... ok
+test config::default_setting_tests::yaml_gamma_still_overrides_the_default ... ok
+test control::tests::steering_follow_and_return_branches_match_decompile ... ok
+test control::tests::throttle_request_reaches_255_in_sixteen_ticks_without_overshoot ... ok
+test fog::tests::centre_points_return_the_dumped_region_colours_and_densities ... ok
+test fog::tests::disabled_or_zero_length_region_is_skipped ... ok
+test fog::tests::pairfinal_camera_slot0_resolves_road_node_1065_and_density_49 ... ok
+test fog::tests::pairfinal_start_grid_interpolates_region1_to_density_49 ... ok
+test fog::tests::region_edges_fall_back_to_hit_defaults ... ok
+test hud_atlas_round318_tests::mirror_rect_matches_journal_draw_7210_extent ... ok
+test hud_atlas_round318_tests::sfx_glw3_nibble_quantise_alpha_is_red ... ok
+test hud_scale_dump_tests::hud_scales_match_the_dumped_pairfinal_values ... ok
+test input::tests::active_binding_store_matches_pairfinal_device_list ... ok
+test input::tests::axis_evaluator_matches_both_ranges_and_centre ... ok
+test input::tests::button_and_keyboard_evaluators_match_dump_layout ... ok
+test input::tests::decoded_driver_input_handles_steer_throttle_brake_and_flags ... ok
+test input::tests::gear_request_helpers_match_shift_selector_branches ... ok
+test input::tests::inputlive2_ring_has_72_repeated_flags7_entries_at_9_through_80 ... ok
+test hud_atlas_round318_tests::hud98_4444_nibble_quantise_and_white_key ... ok
+test input::tests::keyboard_scan_query_matches_pairfinal_zero_and_inputlive2_0x11 ... ok
+test input::tests::menu_keyboard_and_stick_bits_match_sub_466c40 ... ok
+test input::tests::nonzero_live_scan_0x11_sets_gear7_and_matches_inputlive2_dump ... ok
+test input::tests::pairfinal_active_bindings_decode_to_four_zero_bytes ... ok
+test input::tests::pairfinal_menu_bindings_produce_zero_mask_and_ring_slot_4 ... ok
+test input::tests::sub_460a90_request_mapping_covers_pairfinal_zero_and_flag_cases ... ok
+test input::tests::threshold_and_table_selection_match_dump ... ok
+test journal_snapshot_replication_tests::four_bit_and_full_gradient_snapshots_are_left_alone ... ok
+test lighting::tests::pairfinal_lighting_flag_copy_matches_dump ... ok
+test journal_snapshot_replication_tests::round_decoded_5bit_snapshot_is_re_expanded_by_bit_replication ... ok
+test journal_snapshot_replication_tests::round_decoded_6bit_green_is_re_expanded_with_six_bits ... ok
+test lighting::tests::pairfinal_sun_vector_copy_matches_dump_bits ... ok
+test lighting::tests::small_lighting_setters_reproduce_pairfinal_target_globals ... ok
+test lighting::tests::sub_4f0080_retail_init_sets_all_lighting_defaults ... ok
+test lighting::tests::sub_4f0370_packed_rgb_matches_pairfinal_derived_globals ... ok
+test projection::tests::batch_matches_pointwise ... ok
+test projection::tests::centre_and_edges_follow_the_dumped_projection ... ok
+test projection::tests::projection_constants_match_pairfinal_dump_bits ... ok
+test projection::tests::retail_454100_view_affine_reproduces_v4_rhw_samples ... ok
+test projection::tests::retail_billboard_camera_space_matches_sub_53a0a0 ... ok
+test projection::tests::retail_depth_law_matches_journal_scene_vertices ... ok
+test projection::tests::retail_kind4_53a0a0_separated_origin_matches_v4_sign_post_rhw ... ok
+test projection::tests::retail_principal_point_puts_the_optical_axis_at_dump_centre_y ... ok
+test projection::tests::rival_54b9e0_combined_matrix_matches_captured_capsule ... ok
+test projection::tests::rival_oh_rotation_matches_546cb0_turn_scale ... ok
+test projection::tests::shadow_view_stages_the_basis_product_before_translation ... ok
+test projection::tests::zero_depth_uses_the_original_secure_rhw_guard ... ok
+test render_state::tests::cached_state_changes_call_driver_and_update_slot ... ok
+test render_state::tests::key1_zero_always_calls_and_key106_requires_positive_key4 ... ok
+test render_state::tests::pairfinal_cache_values_and_baseline_matches_for_seven_keys ... ok
+test render_state::tests::pending_gamma_bits_consume_once_and_use_sign_mask ... ok
+test render_state::tests::sub_46cf80_actions_match_pairfinal_frame_state_sequence ... ok
+test render_state::tests::sub_4ca170_resets_state21_through_cache ... ok
+test retail_car_tint::tests::driver_index_for_name_matches_racerinfo_0x6c_in_two_runs ... ok
+test retail_car_tint::tests::expand5_uses_gpu_bit_replication ... ok
+test retail_car_tint::tests::fixed_point_hsv_rounding_matches_disassembly_cases ... ok
+test retail_car_tint::tests::livery_tables_are_indexed_by_palette_entry_and_match_pairfinal ... ok
+test retail_car_tint::tests::paint_hsv_constants_match_python_reference ... ok
+test retail_counter::tests::sub_5474d8_step_matches_pairfinal_snapshot_arithmetic ... ok
+test retail_counter::tests::sub_54b9b0_timer_matches_pairfinal_scale ... ok
+test retail_getters::tests::byte1692_low_two_bits_match_sub_412210 ... ok
+test retail_getters::tests::conditional_constants_and_scale_gate_match_decompiled_formulas ... ok
+test retail_getters::tests::dot_clear_set_and_window_helpers_match_decompiled_formulas ... ok
+test retail_getters::tests::field_mask_getters_match_operator_bits ... ok
+test retail_getters::tests::more_pairfinal_global_getters_match_dump_values ... ok
+test retail_getters::tests::pairfinal_global_getters_match_dump_bits ... ok
+test retail_getters::tests::selector_and_scaling_helpers_match_decompiled_formulas ... ok
+test retail_getters::tests::signed_hi16_sum_and_bracket_string_predicate ... ok
+test retail_getters::tests::timer_modulo_distance_squared_and_table_getters_match_formulas ... ok
+test retail_hud_formula_data::tests::atlas_panel_rows_equal_journal_snapshot_6990_6991_and_friends ... ok
+test retail_hud_formula_data::tests::additional_main_formula_rows_equal_journal_snapshot ... ok
+test retail_hud_formula_data::tests::green_grid_rows_equal_journal_snapshot_6992_to_7009 ... ok
+test retail_hud_formula_data::tests::font_rows_equal_journal_snapshot_7180_to_7209 ... ok
+test retail_hud_formula_data::tests::main_formula_has_journal_evidence_words ... ok
+test retail_car_tint::tests::driver_table_names_and_selectors_match_retail_exe ... ok
+test retail_hud_formula_data::tests::main_formula_rows_equal_journal_snapshot_7158_to_7162 ... ok
+test retail_hud_formula_data::tests::map_route_finish_bar_matches_journal_snapshot_7146 ... ok
+test retail_hud_formula_data::tests::marker_rows_equal_journal_snapshot_7147_to_7154 ... ok
+test retail_hud_formula_data::tests::map_route_loop_rows_equal_journal_snapshot_7010_to_7145 ... ok
+test retail_hud_formula_data::tests::marker_sizes_follow_hud_canvas_width_state ... ok
+test retail_hud_formula_data::tests::formula_rows_leave_other_hud_rows_untouched ... ok
+test retail_hud_formula_data::tests::minimap_grid_uses_retail_driver_half_width_4_5_at_2160 ... ok
+test retail_hud_formula_data::tests::mirror_formula_rows_equal_journal_bezel_7392_7393 ... ok
+test retail_hud_formula_data::tests::mirror_lens_flare_rows_equal_journal_snapshot_7388_to_7391 ... ok
+test retail_hud_formula_data::tests::mirror_sky_pano_edges_rows32_33_40_41_match_journal_full_raw_u32 ... ok
+test retail_hud_formula_data::tests::minimap_route_ribbons_use_retail_driver_half_width_4_5_at_2160 ... ok
+test retail_hud_formula_data::tests::mirror_sky_lower_rows17_to_31_match_journal_full_raw_u32 ... ok
+test retail_hud_formula_data::tests::mirror_sky_upper_rows1_to_15_match_journal_full_raw_u32 ... ok
+test retail_hud_formula_data::tests::opponent_list_colour_from_tick451_paint_hsv_matches_v4_rows ... ok
+test retail_hud_formula_data::tests::opponent_name_row_from_state_matches_tick451_glyph_quads ... ok
+test retail_hud_formula_data::tests::opponent_rows_from_state_sort_rank_ascending_and_unranked_last ... ok
+test retail_hud_formula_data::tests::retail_drawlinemesh_half_width_matches_vulkana_10037f80 ... ok
+test retail_hud_formula_data::tests::round685_driver_marker_shrink_from_w3840_equals_tick451_words ... ok
+test retail_hud_formula_data::tests::run8_north_up_minimap_route_and_markers_match_v4_words ... ok
+test retail_hud_formula_data::tests::run8_time_rows_select_the_x193_four_glyph_from_ffn640 ... ok
+test retail_hud_formula_data::tests::speedometer_needle_rows_equal_journal_snapshot_7164_7165 ... ok
+test retail_hud_formula_data::tests::start_light_lamp_mesh_is_one_96_index_draw ... ok
+test retail_hud_formula_data::tests::start_light_tail_formula_matches_journal_7394_to_7403 ... ok
+test retail_hud_main_data_tests::retail_hud_main_table_has_journal_shape ... ok
+test retail_hud_mirror_data_tests::retail_hud_mirror_table_has_journal_shape ... ok
+test retail_lens_flare_main_data_tests::main_flare_table_matches_retail_draws_465_to_474 ... ok
+test retail_markings::tests::car_shadow_quads_are_fce_box_rectangles_in_the_racer_basis ... ok
+test retail_markings::tests::edge_strips_have_only_local_uv_and_measured_width ... ok
+test retail_markings::tests::frd_chunk6_markings_use_raw_vertices_descriptor_order_and_table_uvs ... ok
+test retail_markings::tests::hills_shadow_strip_uv_is_racer_anchored_planar ... ok
+test retail_markings::tests::hills_shadow_strip_uv_retail_matches_tick451_oracle_bits ... ok
+test retail_markings::tests::marking_frd_shading_replaces_white_with_nearest_shading ... ok
+test retail_markings::tests::marking_rows_use_plus_minus_delta_and_vertical_lift ... ok
+test retail_markings::tests::shadow_strip_tile_comes_from_the_fce_shadow_box_and_basis ... ok
+test retail_hud_dir_tests::worktree_git_file_resolves_to_main_checkout_root ... ok
+test retail_markings::tests::shadow_strips_cover_three_quads_with_tiled_uv ... ok
+test retail_markings::tests::textures_decode_to_expected_sizes_and_hashes ... ok
+test retail_markings::tests::tick451_ldia_shadow_box_uses_sub_4e9a50_ground_rewrite ... ok
+test retail_material_tint_tests::retail_default_material_tint_is_identity ... ok
+test retail_math::tests::cross3_matches_axes_and_pairfinal_right_times_up ... ok
+test retail_math::tests::dot3_many_matches_individual_dot_products ... ok
+test retail_math::tests::dot3_matches_pairfinal_orthonormal_camera_basis ... ok
+test retail_math::tests::float_div_wrapper_matches_dump_style_values ... ok
+test retail_math::tests::inverse_x_y_rotations_match_transposes_of_normal_rotations ... ok
+test retail_math::tests::mat3_mul_matches_identity_and_retail_rotation_products ... ok
+test retail_math::tests::mat3_mul_uses_x87_accumulation_for_206_normal_matrix ... ok
+test retail_math::tests::normalize_cross_matches_axis_basis ... ok
+test retail_math::tests::retail_rotation_matrices_match_the_decompiled_layouts ... ok
+test retail_math::tests::rotate_z_matrix_matches_z_left_multiplication ... ok
+test retail_math::tests::sincos_helper_matches_individual_wrappers ... ok
+test retail_math::tests::sqrt_wrapper_matches_known_values ... ok
+test retail_math::tests::turn_sin_cos_wrappers_match_quarter_turns ... ok
+test retail_math::tests::two_pi_constant_matches_dump_bits ... ok
+test retail_math::tests::vec3_length_and_normalize_match_known_vectors ... ok
+test retail_math::tests::vector_add_sub_scale_helpers_match_per_element_math ... ok
+test retail_misc::tests::counter_byte_lanes_and_slot_match_pairfinal_dword_9ef372 ... ok
+test retail_misc::tests::go_archive_name_formats_two_digit_ids ... ok
+test retail_misc::tests::noops_and_clear_823c_pair_match_decompiled_effects ... ok
+test retail_misc::tests::race_selector_range_matches_sub_41d590 ... ok
+test retail_misc::tests::selector_flag_and_getter_match_pairfinal_values ... ok
+test retail_misc::tests::selector_xor_and_pair_init_match_pairfinal_globals ... ok
+test retail_misc::tests::tiny_global_setters_match_pairfinal_flag_values ... ok
+test retail_misc::tests::track_selector_sanitize_matches_sub_49f4b0 ... ok
+test retail_road::tests::frd_shading_lookup_assigns_nearest_colour_and_leaves_unmatched_white ... ok
+test retail_road::tests::hills_first_row_matches_journal_backprojection_residual ... ok
+test retail_road::tests::half_quads_copy_journal_uv_and_index_order ... ok
+test retail_road::tests::row_and_right_are_chord_interpolated ... ok
+test retail_road::tests::window_wraps_and_stops_at_distance ... ok
+test retail_runtime_layers::tests::draw_filter_drops_unselected_optional_parts ... ok
+test retail_runtime_layers::tests::facing_cull_keeps_backfaces_and_two_sided ... ok
+test retail_runtime_layers::tests::measured_models_are_proper_rotations ... ok
+test retail_runtime_layers::tests::plate_corners_follow_the_loaded_car_model ... ok
+test retail_runtime_layers::tests::plate_local_corners_follow_license_dummy ... ok
+test retail_runtime_layers::tests::plate_quads_use_disjoint_2x4_atlas_cells ... ok
+test retail_runtime_layers::tests::plate_world_matches_54bb90_two_stage_rounding ... ok
+test retail_runtime_layers::tests::rival_206_colors_match_tick451_integer_hsv_vectors ... ok
+test retail_runtime_layers::tests::rival_206_live_matrix_matches_tick451_state ... ok
+test retail_runtime_layers::tests::rival_206_uv_formula_matches_journal_samples ... ok
+test retail_runtime_layers::tests::rival_206_uv_x87_matches_tick451_oracle_bits ... ok
+test retail_runtime_layers::tests::rival_extra_parts_r505_depth_and_catalog ... ok
+test retail_runtime_layers::tests::rival_extra_parts_run8_depth_and_catalog ... ok
+test retail_runtime_layers::tests::rival_extra_parts_thresholds_and_catalog_follow_sub_50dd60 ... ok
+test retail_runtime_layers::tests::rival_journal_lighting_formula ... ok
+test retail_runtime_layers::tests::journal_runtime_textures_decode_to_128_rgba ... ok
+test retail_runtime_layers::tests::rival_main_order_is_static_part_priority_then_fce_index ... ok
+test retail_runtime_layers::tests::rival_part_selection_matches_journal_part_sets ... ok
+test retail_runtime_layers::tests::rival_shade_retail_oh_rotation_matches_tick451_vertex ... ok
+test retail_runtime_layers::tests::rival_shade_retail_ramp_matches_tick451_vertex ... ok
+test retail_table::tests::read_field16_matches_sub_54c355_and_zeroes_out_on_bounds ... ok
+test retail_table::tests::resolve_relative_matches_sub_54c348_in_bounds ... ok
+test retail_variant::tests::hills_journal_slots_cover_the_tr0_cache_order ... ok
+test retail_variant::tests::hills_scene_batch_state_matches_journal_top_keys ... ok
+test retail_variant::tests::inverse_roundtrips_reachable_content_indices ... ok
+test retail_variant::tests::remap_advances_with_sign_pair_early_skips ... ok
+test retail_variant::tests::remap_skips_the_four_d_attachment_fsh_entries ... ok
+test retail_variant::tests::rival_runtime_slots_map_to_journal_handles_and_state ... ok
+test retail_variant::tests::scene_common_states_match_journal_scene_snapshot ... ok
+test retail_variant::tests::scene_texture_stage_key1_is_0x1000_or_slot_plus_one ... ok
+test scene::ambient_scale_dump_tests::dump_ambient_100_is_identity ... ok
+test scene::ambient_scale_dump_tests::sub_432230_lerp_rules ... ok
+test scene::billboard_tests::corners_form_a_camera_facing_quad ... ok
+test scene::billboard_tests::yaw_rotates_about_camera_axis_and_zero_is_unchanged ... ok
+test scene::cpu_clip_tests::a_triangle_crossing_the_far_plane_is_clipped_to_four_vertices ... ok
+test scene::cpu_clip_tests::clipping_a_screen_edge_keeps_vertices_in_bounds_with_nonunit_w ... ok
+test scene::cpu_clip_tests::frd_quad_byte20_main_boundaries ... ok
+test scene::cpu_clip_tests::frd_quad_exact_r553_winding_modes_zero_area_and_any_front ... ok
+test scene::cpu_clip_tests::frd_quad_exact_r553_z_common_and_bypass_rules ... ok
+test retail_runtime_layers::tests::runtime_plate_atlas_reorders_cells_by_captured_roster ... ok
+test scene::cpu_clip_tests::horizon_front_all_negative_children_cull ... ok
+test scene::cpu_clip_tests::horizon_front_guard_keeps_behind_camera_near_cross_and_nonfinite ... ok
+test scene::cpu_clip_tests::horizon_front_p0_unique_triangle_and_mixed_children_keep ... ok
+test scene::cpu_clip_tests::inside_triangle_is_unchanged ... ok
+test scene::cpu_clip_tests::retail_branch_order_clips_upper_y_before_upper_x ... ok
+test scene::cpu_clip_tests::retail_fan_is_descending_and_matches_q1066_expected_orders ... ok
+test scene::cpu_clip_tests::retail_order_all_inside_triangle_does_not_rotate ... ok
+test scene::cpu_clip_tests::retail_order_clip_reapplies_depth_law_after_clipping ... ok
+test scene::cpu_clip_tests::retail_order_reverse_start_rotates_upper_x_clipped_triangle ... ok
+test scene::cpu_clip_tests::retail_screen_clip_456c00_keeps_float_colour_channels_across_planes ... ok
+test scene::cpu_clip_tests::retail_screen_clip_all_inside_is_bit_identical ... ok
+test scene::cpu_clip_tests::retail_screen_clip_matches_sub_4584f0_interpolation_bits ... ok
+test scene::cpu_clip_tests::retail_screen_clip_near_plane_keeps_geometry_t_for_colour_t ... ok
+test scene::cpu_clip_tests::retail_screen_lerp_456c00_inline_diff_matches_clipped_rhw_bits ... ok
+test scene::cpu_clip_tests::triangles_completely_outside_are_rejected ... ok
+test scene::cpu_clip_tests::vertical_clip_window_matches_pairfinal_120_to_2040 ... ok
+test scene::fog_clamp_dump_tests::pairfinal_fog_fields_survive_clamp ... ok
+test scene::lighting_tests::facing_the_sun_is_brighter_than_away ... ok
+test scene::modulate_tests::modulate_scales_rgb_and_keeps_alpha ... ok
+test scene::sky_palette_dump_tests::retail_sky_palette_matches_pairfinal_dump ... ok
+test scene::tests::exp2_starts_slower_than_exp ... ok
+test scene::tests::exp_fog_is_monotonic ... ok
+test scene::tests::linear_fog_clamps ... ok
+test sector::tests::arbitrary_camera_state_is_evaluated_without_the_tick451_fixture_gate ... ok
+test sector::tests::distance_lod_thresholds_and_mirror_override_match_433890 ... ok
+test sector::tests::retail_view_settings_default_reproduce_the_tick451_thresholds ... ok
+test sector::tests::static_chunk_call_mask_is_437770s_layer_list ... ok
+test sector::tests::tick451_chunk_allowed_covers_every_block_chunk_not_only_quads ... ok
+test sector::tests::tick451_pass_sets_survive_engine_state_viewports ... ok
+test sector::tests::tick451_rule_gate_reproduces_r561_two_view_pass_sets_and_round566_layer_matrix ... ok
+test sector::tests::tick451_sector133_rule_reproduces_round566_layer_matrix_for_all_16_candidates ... ok
+test sector::tests::tick451_state_guard_rejects_any_other_camera_vroad_or_sector ... ok
+test sector::tests::tick451_view_descriptors_match_the_round596_view1_and_round592_view0_captures ... ok
+test sector::tests::tick451_viewports_are_the_4k_instance_of_the_frame_formulas ... ok
+test sky::tests::cloud_clipped_fan_apex_is_the_leftmost_vertex ... ok
+test sky::tests::cloud_near_plane_clip_drops_geometry_behind_w_eq_1 ... ok
+test sky::tests::cloud_tick451_overlay_is_the_r505_draw2_state ... ok
+test sky::tests::cloud_layer_matches_journal_draw_and_triangle_counts ... ok
+test sky::tests::high_flag_swaps_per_band_and_ring_only_above_seven ... ok
+test sky::tests::lower_and_pano_clipped_fans_follow_retail_sub456c00_order ... ok
+test sky::tests::lower_top_row_reuses_the_adjusted_upper_bottom_row ... ok
+test sky::tests::pairfinal_band_zero_and_wrap_match_the_documented_colours ... ok
+test sky::tests::retail_sky_backdrop_matches_journal_draw0_bars ... ok
+test sky::tests::sky_content_band_matches_journal_clip_window ... ok
+test sky::tests::strip_builder_lattice_matches_tick451_raw_bits ... ok
+test sky::tests::run8_cloud_grid_reproduces_tick451_cloud_draw_counts_and_first_fan ... ok
+test sky::tests::upper_clipped_fans_follow_retail_sub456c00_order ... ok
+test standings::tests::eligibility_masks_and_two_player_grid_block ... ok
+test standings::tests::equal_progress_tie_breaks_on_smaller_last_node_tick ... ok
+test standings::tests::finished_racers_sort_before_unfinished_and_by_lap_tick ... ok
+test standings::tests::pairfinal_order_and_ranks_match_dump ... ok
+test start_light_uv_tests::start_light_uvs_are_exact_journal_f32_bits ... ok
+test tests::car_boxes_overlap_only_when_close ... ok
+test tests::engine_mix_clamps_at_redline ... ok
+test tests::engine_mix_crossfades_and_sums_to_one ... ok
+test tests::engine_mix_handles_empty_bank ... ok
+test tests::engine_mix_single_slot_is_full_gain ... ok
+test tests::impact_gain_scales_and_clamps ... ok
+test tests::lap_wrap_detection ... ok
+test tests::pairfinal_replay_ubo_and_retail_shader_alpha_bits_are_consistent ... ok
+test tests::road_visible_window_default_is_hills_scoped_with_rollback ... ok
+test tests::skid_gain_requires_slip_and_speed ... ok
+test tests::suspension_spring_converges ... ok
+test tests::wheelspin_only_at_low_speed ... ok
+test time_format_tests::seconds_path_uses_the_same_tick_truncation ... ok
+test time_format_tests::tick_time_format_matches_sub_4d5100 ... ok
+test timing::countdown_tick_tests::gstate_frame_1435_is_still_pre_go ... ok
+test timing::countdown_tick_tests::start_tick_512_and_light_thresholds_match_sub_51bbe0 ... ok
+test timing::fixed_tick_tests::bad_dt_is_ignored_and_remainder_carries ... ok
+test timing::fixed_tick_tests::exact_64hz_frames_give_exactly_64_ticks_per_second ... ok
+test timing::fixed_tick_tests::no_drift_at_60hz_and_144hz ... ok
+test timing::fixed_tick_tests::retail_tick_format_matches_sub_4d5100 ... ok
+test timing::fixed_tick_tests::ten_seconds_is_640_ticks ... ok
+test sky::tests::panorama_layer_matches_journal_draws_uv_and_coverage ... ok
+test timing::tests::audio_clock_tracks_samples ... ok
+test sky::tests::lower_strip_matches_journal_draws_and_coverage ... ok
+test timing::tests::audio_mode_clamps_stalls ... ok
+test timing::tests::drift_detection ... ok
+test timing::tests::fixed_mode_ignores_wall_clock ... ok
+test timing::time_limit_dump_tests::countdown_timeout_check_matches_dump_zero_and_threshold ... ok
+test timing::time_limit_dump_tests::pairfinal_limit_zero_matches_mode_zero ... ok
+test view_cache::tests::pairfinal_view_matrix_cache_matches_all_24_float_bits ... ok
+test view_cache::tests::transpose_matches_sub_546fe0_layout ... ok
+test sky::tests::upper_strip_matches_journal_draws_and_coverage ... ok
+test sky::tests::cloud_layer_grid_coverage_matches_journal_9925 ... ok
+test retail_car_tint::tests::journal_runtime_slots_round320_if_assets_present ... ok
+
+test result: ok. 287 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

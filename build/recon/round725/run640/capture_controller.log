@@ -1,0 +1,38 @@
+0.165 preflight OK; no nfs4/renderdoc/qrenderdoc
+0.167 launching renderdoccmd capture -d D:\GitHub\nfs4\target\tmp\retail725windbg
+0.432 pid 16852
+0.434 menu-wait t=0.0 tick=0 load=0 menu=0 imap=0 slot=0 anim=0 anim9=0 dlg=0 canvas=8 ok=False strict=False
+5.275 MENU_READY(relaxed) after 4.84s tick=0 dialog=0 slot=9
+5.487 cdb attached; initial prompt len 9419
+7.745 auto_race started pid 8704
+7.745 tick 0
+35.356 tick 631
+35.373 tick 633
+35.391 tick 634
+35.404 tick 635
+35.421 tick 636
+35.422 DebugBreak at tick_before=636 tick_at_break=636 tail='(41d4.49ac): Break instruction exception - code 80000003 (first chance)\nntdll!DbgBreakPoint:\n00007ffa`789b10d0 cc              int     3\n'
+35.423 vulkana base 0x59710000 size 0x10E2000
+35.450 generated cdb files: tick_state.cdb + flush dispatch (420 flushes)
+35.450 bp set: 
+35.489 BPT640 STATE SAVED; text tail='4 bytes..\nWriting ad4 bytes..\nWriting ad4 bytes..\nWriting ad4 bytes..\nWriting ad4 bytes..\nWriting ad4 bytes..\nWriting 190 bytes.\nWriting 120 bytes.\n===BPT640_STATE_DONE===\nBPT640_STOPPED\nnfs4+0x11bd7a:\n0051bd7a e8f1f10000      call    nfs4+0x12af70 (0052af70)\n'
+35.489 state: tick_file=640 start=512 started=1 scroll_v_bits=0x3f75c2de camera_kind=3 (target tick=640)
+35.489 bl after tick451:
+ 0 e x86 0051bd7a     0001 (0001)  0:**** nfs4+0x11bd7a ".if (dwo(0x853b5c) == 0n640) { $$>a<tick_state.cdb; .echo BPT640_STOPPED } .else { gc }"
+
+35.489 bc * -> 
+35.489 window flush bp: 
+35.489 flush counter init: 
+35.518 bl before go:
+ 0 e x86 5972ee00     0001 (0001)  0:**** *** WARNING: Unable to verify checksum for vulkana.dll
+vulkana!THRASH_flushwindow "$$>a<window_flush_dispatch.cdb"
+
+35.518 F12 down + g at 1798229139393
+35.519 applog C:\Users\River\AppData\Local\Temp\RenderDoc\RenderDoc_app_2026.12.26_04.05.04.log
+35.571 RenderDoc log: Starting capture at +53 ms after F12
+35.571 F12 up
+36.125 new rdc: C:\Users\River\AppData\Local\Temp\RenderDoc\nfs4_2026.12.26_04.05_frame1771.rdc start_detect_ms: 1798229139446
+36.129 copied rdc -> D:\GitHub\nfs4\build\recon\round725\run640\capture\same_run.rdc 3605828 a21a268c1a86f262a815eb0593fa522371aab6231ff90ca687e34d11d2429a74
+36.163 cdb rc 0
+36.163 cleanup done
+36.163 EXIT 0

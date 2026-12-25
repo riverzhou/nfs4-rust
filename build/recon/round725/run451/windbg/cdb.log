@@ -1,0 +1,698 @@
+
+************* Path validation summary **************
+Response                         Time (ms)     Location
+OK                                             D:\GitHub\nfs4\build\recon\round725\run451\windbg\empty_syms
+Opened log file 'D:\GitHub\nfs4\build\recon\round725\run451\windbg\cdb.log'
+
+************* Preparing the environment for Debugger Extensions Gallery repositories **************
+   ExtensionRepository : Implicit
+   UseExperimentalFeatureForNugetShare : true
+   AllowNugetExeUpdate : true
+   NonInteractiveNuget : true
+   AllowNugetMSCredentialProviderInstall : true
+   AllowParallelInitializationOfLocalRepositories : true
+
+   -- Configuring repositories
+      ----> Repository : LocalInstalled, Enabled: true
+      ----> Repository : UserExtensions, Enabled: true
+
+>>>>>>>>>>>>> Preparing the environment for Debugger Extensions Gallery repositories completed, duration 0.000 seconds
+
+************* Waiting for Debugger Extensions Gallery to Initialize **************
+
+>>>>>>>>>>>>> Waiting for Debugger Extensions Gallery to Initialize completed, duration 0.000 seconds
+   ----> Repository : UserExtensions, Enabled: true, Packages count: 0
+   ----> Repository : LocalInstalled, Enabled: true, Packages count: 46
+
+Microsoft (R) Windows Debugger Version 10.0.29661.1004 AMD64
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+*** wait with pending attach
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\atlmfc.natvis'
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\concurrency.natvis'
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\cpp_rest.natvis'
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\ObjectiveC.natvis'
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\stl.natvis'
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\Windows.Data.Json.natvis'
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\Windows.Devices.Geolocation.natvis'
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\Windows.Devices.Sensors.natvis'
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\Windows.Media.natvis'
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\windows.natvis'
+NatVis script successfully loaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\winrt.natvis'
+
+************* Path validation summary **************
+Response                         Time (ms)     Location
+OK                                             D:\GitHub\nfs4\build\recon\round725\run451\windbg\empty_syms
+Symbol search path is: D:\GitHub\nfs4\build\recon\round725\run451\windbg\empty_syms
+Executable search path is: 
+
++------------------------------------------------------------------------+
+| This target supports Hardware-enforced Stack Protection. A HW based    |
+| "Shadow Stack" may be available to assist in debugging and analysis.   |
+| See aka.ms/userhsp for more info.                                      |
+|                                                                        |
+| dps @ssp                                                               |
+|                                                                        |
++------------------------------------------------------------------------+
+
+ModLoad: 00000000`00400000 00000000`00a3b000   D:\GitHub\nfs4\target\tmp\retail725windbg\nfs4.exe
+ModLoad: 00007ffa`78910000 00007ffa`78b08000   C:\Windows\SYSTEM32\ntdll.dll
+ModLoad: 00000000`77bc0000 00000000`77d64000   ntdll.dll
+ModLoad: 00007ffa`77e50000 00007ffa`77ea9000   C:\Windows\System32\wow64.dll
+ModLoad: 00007ffa`76fa0000 00007ffa`77023000   C:\Windows\System32\wow64win.dll
+ModLoad: 00000000`77bb0000 00000000`77bba000   C:\Windows\System32\wow64cpu.dll
+ModLoad: 00000000`75d50000 00000000`75e40000   KERNEL32.dll
+ModLoad: 00000000`768c0000 00000000`76af9000   KERNELBASE.dll
+ModLoad: 00000000`75980000 00000000`75a24000   apphelp.dll
+ModLoad: 00000000`75e40000 00000000`75e63000   GDI32.dll
+ModLoad: 00000000`77b90000 00000000`77ba8000   win32u.dll
+ModLoad: 00000000`777f0000 00000000`778d7000   gdi32full.dll
+ModLoad: 00000000`76bc0000 00000000`76c3b000   msvcp_win.dll
+ModLoad: 00000000`760e0000 00000000`76200000   ucrtbase.dll
+ModLoad: 00000000`77600000 00000000`7779d000   USER32.dll
+ModLoad: 00000000`77a60000 00000000`77add000   ADVAPI32.dll
+ModLoad: 00000000`774b0000 00000000`7756f000   msvcrt.dll
+ModLoad: 00000000`75f30000 00000000`75fa7000   SECHOST.dll
+ModLoad: 00000000`767a0000 00000000`76859000   RPCRT4.dll
+ModLoad: 00000000`760a0000 00000000`760b9000   bcrypt.dll
+ModLoad: 00000000`76e90000 00000000`7746b000   SHELL32.dll
+ModLoad: 00000000`75930000 00000000`75938000   VERSION.dll
+ModLoad: 00000000`73ae0000 00000000`73b08000   WINMM.dll
+ModLoad: 00000000`5c490000 00000000`5c579000   DDRAW.dll
+ModLoad: 00000000`5e3c0000 00000000`5e3c8000   WSOCK32.dll
+ModLoad: 00000000`779f0000 00000000`77a53000   WS2_32.dll
+ModLoad: 00000000`5e280000 00000000`5e2a6000   DINPUT.dll
+ModLoad: 00000000`75970000 00000000`7597f000   AppCore.dll
+ModLoad: 00000000`652f0000 00000000`653b5000   dxgi.dll
+ModLoad: 00000000`5e270000 00000000`5e277000   DCIMAN32.dll
+ModLoad: 00000000`76b90000 00000000`76bb5000   IMM32.dll
+ModLoad: 00000000`5ae70000 00000000`5c3ef000   renderdoc.dll
+ModLoad: 00000000`777a0000 00000000`777e9000   SHLWAPI.dll
+ModLoad: 00000000`76200000 00000000`7663a000   SETUPAPI.dll
+ModLoad: 00000000`77470000 00000000`774ab000   CFGMGR32.dll
+ModLoad: 00000000`77ae0000 00000000`77b8f000   COMDLG32.dll
+ModLoad: 00000000`75ad0000 00000000`75d50000   combase.dll
+ModLoad: 00000000`77570000 00000000`775f7000   SHCORE.dll
+ModLoad: 00000000`75fb0000 00000000`76093000   ole32.dll
+ModLoad: 00000000`5e3d0000 00000000`5e45d000   COMCTL32.dll
+ModLoad: 00000000`77950000 00000000`779e6000   OLEAUT32.dll
+ModLoad: 00000000`653c0000 00000000`65457000   MSVCP140.dll
+ModLoad: 00000000`654a0000 00000000`654bd000   VCRUNTIME140.dll
+ModLoad: 00000000`5ad40000 00000000`5ae6c000   dbghelp.dll
+ModLoad: 00000000`5acf0000 00000000`5ad33000   SYMSRV.DLL
+ModLoad: 00000000`746c0000 00000000`74712000   MSWSOCK.dll
+ModLoad: 00000000`74e40000 00000000`75459000   Windows.Storage.dll
+ModLoad: 00000000`75460000 00000000`75485000   Wldp.dll
+ModLoad: 00000000`5a950000 00000000`5ace4000   D3DCOMPILER_47.dll
+ModLoad: 00000000`74010000 00000000`74023000   CRYPTSP.dll
+ModLoad: 00000000`5a840000 00000000`5a946000   OPENGL32.dll
+ModLoad: 00000000`5a800000 00000000`5a83f000   GLU32.dll
+ModLoad: 00000000`632c0000 00000000`633ad000   InputHost.dll
+ModLoad: 00000000`636c0000 00000000`6379d000   WinTypes.dll
+ModLoad: 00000000`74920000 00000000`749e0000   PROPSYS.dll
+ModLoad: 00000000`637a0000 00000000`6383b000   CoreMessaging.dll
+ModLoad: 00000000`63840000 00000000`63abf000   CoreUIComponents.dll
+ModLoad: 00000000`76860000 00000000`768bf000   bcryptPrimitives.dll
+ModLoad: 00000000`63bb0000 00000000`63bd9000   NTMARTA.dll
+ModLoad: 00000000`73b70000 00000000`73be4000   UxTheme.dll
+ModLoad: 00000000`75490000 00000000`7549e000   MSASN1.dll
+ModLoad: 00000000`73c50000 00000000`73c76000   CRYPTNET.dll
+ModLoad: 00000000`766a0000 00000000`7679f000   CRYPT32.dll
+ModLoad: 00000000`73fc0000 00000000`73fca000   CRYPTBASE.dll
+ModLoad: 00000000`62e60000 00000000`62f60000   drvstore.dll
+ModLoad: 00000000`73cb0000 00000000`73cd9000   DEVOBJ.dll
+ModLoad: 00000000`778e0000 00000000`77939000   WINTRUST.dll
+ModLoad: 00000000`760c0000 00000000`760d9000   imagehlp.dll
+ModLoad: 00000000`73fd0000 00000000`74001000   RSAENH.dll
+ModLoad: 00000000`5e970000 00000000`5eaa9000   nvspcap.dll
+ModLoad: 00000000`74720000 00000000`7473b000   profapi.dll
+ModLoad: 00000000`74050000 00000000`7406e000   GPAPI.dll
+ModLoad: 00000000`5e7f0000 00000000`5e935000   nvppe.dll
+ModLoad: 00000000`5e940000 00000000`5e96c000   dxcore.dll
+ModLoad: 00000000`59710000 00000000`5a7f2000   vulkana.dll
+ModLoad: 00000000`53b50000 00000000`53ccc000   vulkan-1.dll
+ModLoad: 00000000`76db0000 00000000`76e84000   MSCTF.dll
+ModLoad: 00000000`63ac0000 00000000`63b79000   TextInputFramework.dll
+ModLoad: 00000000`5d150000 00000000`5d15c000   Windows.StateRepositoryCore.dll
+ModLoad: 00000000`521a0000 00000000`53b49000   nvoglv32.dll
+ModLoad: 00000000`746a0000 00000000`746af000   WTSAPI32.dll
+ModLoad: 00000000`53cd0000 00000000`59594000   nvgpucomp32.dll
+ModLoad: 00000000`76b00000 00000000`76b7e000   CLBCatQ.DLL
+ModLoad: 00000000`50c40000 00000000`5219d000   renderdoc.dll
+ModLoad: 00000000`65470000 00000000`65496000   dwmapi.dll
+ModLoad: 00000000`50bd0000 00000000`50c38000   nvapi.dll
+ModLoad: 00000000`506b0000 00000000`50bca000   nvapi_impl.dll
+ModLoad: 00000000`5c470000 00000000`5c48b000   d3d12.dll
+ModLoad: 00000000`50540000 00000000`506ad000   d3d12core.dll
+ModLoad: 00000000`62f60000 00000000`63004000   nvldumd.dll
+ModLoad: 00000000`627d0000 00000000`628e5000   NvMemMapStorage.dll
+ModLoad: 00000000`64050000 00000000`64094000   POWRPROF.dll
+ModLoad: 00000000`64040000 00000000`6404d000   UMPDC.dll
+ModLoad: 00000000`5eab0000 00000000`627c2000   nvwgf2um.dll
+ModLoad: 00000000`50520000 00000000`50540000   D3DSCache.dll
+ModLoad: 00000000`73d50000 00000000`73d75000   USERENV.dll
+ModLoad: 00000000`63120000 00000000`632b1000   twinapi.appcore.dll
+ModLoad: 00000000`595a0000 00000000`59705000   dcomp.dll
+ModLoad: 00000000`50450000 00000000`50514000   AppXDeploymentClient.dll
+ModLoad: 00000000`64e60000 00000000`64e6a000   HID.DLL 
+ModLoad: 00000000`1ebf0000 00000000`1ec00000   eacsnd.dll
+ModLoad: 00000000`503d0000 00000000`5044f000   DSOUND.dll
+ModLoad: 00000000`503b0000 00000000`503cd000   WINMMBASE.dll
+ModLoad: 00000000`635d0000 00000000`6363b000   MMDevAPI.DLL
+ModLoad: 00000000`50270000 00000000`503a6000   AudioSes.DLL
+ModLoad: 00000000`5d140000 00000000`5d14f000   ResourcePolicyClient.dll
+ModLoad: 00000000`63430000 00000000`63523000   Windows.UI.dll
+ModLoad: 00000000`633b0000 00000000`63423000   WindowManagementAPI.dll
+ModLoad: 00000000`5c460000 00000000`5c468000   AVRT.dll
+ModLoad: 00000000`50230000 00000000`5026a000   WDMAUD.dll
+ModLoad: 00000000`50220000 00000000`50227000   ksuser.dll
+ModLoad: 00000000`50210000 00000000`5021a000   MSACM32.DRV
+ModLoad: 00000000`501f0000 00000000`50209000   MSACM32.dll
+ModLoad: 00000000`501e0000 00000000`501e8000   MIDIMAP.dll
+(5798.2ecc): Break instruction exception - code 80000003 (first chance)
+ntdll!DbgBreakPoint:
+00007ffa`789b10d0 cc              int     3
+0:039> g
+(5798.a18): Break instruction exception - code 80000003 (first chance)
+ntdll!DbgBreakPoint:
+00007ffa`789b10d0 cc              int     3
+0:007> bp 0x51bd7a ".if (dwo(0x853b5c) == 0n451) { $$>a<tick_state.cdb; .echo BPT451_STOPPED } .else { gc }"
+0:007> g
+===BPT451_STATE_START===
+bpt451 tick=451 start=512 lim60=0 lim68=224
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 7ec bytes.
+Writing 7ec bytes.
+Writing 18 bytes.
+Writing 30 bytes.
+Writing 60 bytes.
+Writing 40 bytes.
+Writing 4 bytes.
+Writing 20 bytes.
+Writing ad4 bytes..
+Writing ad4 bytes..
+Writing ad4 bytes..
+Writing ad4 bytes..
+Writing ad4 bytes..
+Writing ad4 bytes..
+Writing ad4 bytes..
+Writing ad4 bytes..
+Writing 190 bytes.
+Writing 120 bytes.
+===BPT451_STATE_DONE===
+BPT451_STOPPED
+nfs4+0x11bd7a:
+0051bd7a e8f1f10000      call    nfs4+0x12af70 (0052af70)
+0:000:x86> bl
+ 0 e x86 0051bd7a     0001 (0001)  0:**** nfs4+0x11bd7a ".if (dwo(0x853b5c) == 0n451) { $$>a<tick_state.cdb; .echo BPT451_STOPPED } .else { gc }"
+0:000:x86> bc *
+0:000:x86> bp 0x5972EE00 "$$>a<window_flush_dispatch.cdb"
+0:000:x86> r @$t10 = 0
+0:000:x86> bl
+ 0 e x86 5972ee00     0001 (0001)  0:**** *** WARNING: Unable to verify checksum for vulkana.dll
+vulkana!THRASH_flushwindow "$$>a<window_flush_dispatch.cdb"
+0:000:x86> g
+===wf_001_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_001_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+RDOC 022424: [04:02:58]          vk_core.cpp(2766) - Log     - Starting capture
+RDOC 022424: [04:02:58]   resource_manager.h(1452) - Log     - Preparing up to 1670 potentially dirty resources
+RDOC 022424: [04:02:58]   resource_manager.h(1509) - Log     - Prepared 1042 dirty resources, postponed 626, skipped 2
+===wf_002_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_002_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+RDOC 022424: [04:02:58]         vk_debug.cpp(2724) - Log     - Allocating readback window of 4001792 bytes
+RDOC 022424: [04:02:58]   vk_queue_funcs.cpp(1247) - Log     - Persistent map flush forced for ResourceId::107 (0 -> 4000000)
+RDOC 022424: [04:02:58]          vk_core.cpp(2919) - Log     - Finished capture, Frame 1595
+RDOC 022424: [04:02:58]   resource_manager.h(1521) - Log     - Checking 1668 resources with initial contents against 377 referenced resources
+RDOC 022424: [04:02:58]   resource_manager.h(1628) - Log     - Serialised 174 resources, skipped 950 unreferenced
+RDOC 022424: [04:02:58]          rdcfile.cpp(1307) - Log     - Finishing write to section 1 (renderdoc/internal/framecapture). Compressed from 46333696 bytes to 3570716 (7.71 %)
+RDOC 022424: [04:02:58]          vk_core.cpp(3385) - Log     - Captured Vulkan frame with 44.187256 MB capture section in 0.098998 seconds
+RDOC 022424: [04:02:58]             core.cpp(2225) - Log     - Written to disk: C:\Users\River\AppData\Local\Temp\RenderDoc\nfs4_2026.12.26_04.02_frame1595.rdc
+===wf_003_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_003_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_004_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_004_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_005_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_005_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_006_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_006_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_007_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_007_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_008_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_008_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_009_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_009_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_010_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_010_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_011_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_011_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_012_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_012_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_013_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_013_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_014_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_014_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_015_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_015_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_016_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_016_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_017_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_017_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_018_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_018_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_019_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_019_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_020_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_020_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_021_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_021_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_022_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_022_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_023_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_023_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_024_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_024_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_025_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_025_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_026_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_026_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_027_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_027_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_028_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_028_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_029_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_029_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_030_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_030_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_031_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_031_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_032_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_032_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_033_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_033_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_034_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_034_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_035_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_035_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_036_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_036_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_037_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_037_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_038_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_038_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_039_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_039_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_040_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_040_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_041_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_041_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_042_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_042_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_043_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_043_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_044_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_044_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_045_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_045_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_046_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_046_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_047_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_047_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_048_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_048_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_049_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_049_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_050_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_050_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_051_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_051_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_052_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_052_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_053_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_053_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_054_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_054_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_055_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_055_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_056_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_056_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_057_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_057_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_058_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_058_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_059_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_059_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_060_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_060_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_061_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_061_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_062_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_062_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_063_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_063_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_064_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_064_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+===wf_065_START===
+Writing 100 bytes.
+Writing 60 bytes.
+Writing 12a9f8 bytes......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+===wf_065_DONE===
+Some commands were skipped because previous commands caused target execution inside an event handler.Command file execution failed, HRESULT 0x00000001
+    "函数不"
+(5798.5a8): Break instruction exception - code 80000003 (first chance)
+ntdll!DbgBreakPoint:
+00007ffa`789b10d0 cc              int     3
+0:007> bc *
+0:007> qd
+quit:
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\atlmfc.natvis'
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\concurrency.natvis'
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\cpp_rest.natvis'
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\ObjectiveC.natvis'
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\stl.natvis'
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\Windows.Data.Json.natvis'
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\Windows.Devices.Geolocation.natvis'
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\Windows.Devices.Sensors.natvis'
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\Windows.Media.natvis'
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\windows.natvis'
+NatVis script unloaded from 'C:\Program Files\WindowsApps\Microsoft.WinDbg_1.2610.1001.0_x64__8wekyb3d8bbwe\amd64\Visualizers\winrt.natvis'

@@ -1,0 +1,34 @@
+{
+ "tick": 640,
+ "rdc_vb": "D:\\GitHub\\nfs4\\build\\recon\\round725\\run640\\analysis\\r725_t640_rdc_vb_full.bin",
+ "rdc_vb_bytes": 1223160,
+ "rdc_vb_sha256": "fb0f07e9067c401d1aa286fd3326f957f2ded1ac591bb490996a776a84187896",
+ "byte_exact_primary": [
+  "wf_002_primary.bin"
+ ],
+ "state_tick_file": 640,
+ "state_start_tick": 512,
+ "state_started_flag": 1,
+ "state_scroll_v_bits": "0x3f75c2de",
+ "state_scroll_v_f32": 0.9600046873092651,
+ "min_v_bits": "0x3f75c2dc",
+ "min_v_equals_scroll": false,
+ "min_v_bits_within_draw": "0x3f75c2dc",
+ "min_v_equals_scroll_within_draw": false,
+ "lattice_with_state_scroll": 250,
+ "draw_num_indices": 312,
+ "color_match": [
+  250,
+  250
+ ],
+ "color_cells": 47,
+ "camera_kind": 3,
+ "other_states": [
+  [
+   250,
+   "bpt640",
+   640
+  ]
+ ],
+ "ok_same_frame": true
+}

@@ -1,0 +1,4 @@
+event 27 numIndices 306 vertexOffset 93 flags ActionFlags.Instanced|Drawcall
+vb ResourceId::106 stride 40 offset 0
+full 1223160 23a067b7293a2f2f88ecfdef034c4caace18603d48fe9d02fb6d65e06eb1fa76
+slice 306 offset 3720 12240 4cb869069290197be0e97d30d02e5882ec509e6f11e1755cc142e1b9aed9c3a2

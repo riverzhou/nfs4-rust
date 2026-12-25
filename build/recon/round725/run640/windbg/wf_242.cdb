@@ -1,0 +1,6 @@
+.echo ===wf_242_START===
+.writemem D:\GitHub\nfs4\build\recon\round725\run640\windbg\win\wf_242_globals_853A80.bin 0x853A80 L0x100
+.writemem D:\GitHub\nfs4\build\recon\round725\run640\windbg\win\wf_242_cloud_params_7C8580.bin 0x7C8580 L0x60
+r @$t2 = dwo(0x5A7A5AF8)
+.if (@$t2 != 0) { .writemem D:\GitHub\nfs4\build\recon\round725\run640\windbg\win\wf_242_primary.bin @$t2 L0x12A9F8 } .else { .echo wf_242_PRIMARY_NULL }
+.echo ===wf_242_DONE===

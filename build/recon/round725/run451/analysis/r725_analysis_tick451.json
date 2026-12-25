@@ -1,0 +1,34 @@
+{
+ "tick": 451,
+ "rdc_vb": "D:\\GitHub\\nfs4\\build\\recon\\round725\\run451\\analysis\\r725_t451_rdc_vb_full.bin",
+ "rdc_vb_bytes": 1223160,
+ "rdc_vb_sha256": "23a067b7293a2f2f88ecfdef034c4caace18603d48fe9d02fb6d65e06eb1fa76",
+ "byte_exact_primary": [
+  "wf_002_primary.bin"
+ ],
+ "state_tick_file": 451,
+ "state_start_tick": 512,
+ "state_started_flag": 0,
+ "state_scroll_v_bits": "0x3f2d2f48",
+ "state_scroll_v_f32": 0.6765027046203613,
+ "min_v_bits": "0x00000000",
+ "min_v_equals_scroll": false,
+ "min_v_bits_within_draw": "0x3f2d2f48",
+ "min_v_equals_scroll_within_draw": true,
+ "lattice_with_state_scroll": 241,
+ "draw_num_indices": 306,
+ "color_match": [
+  241,
+  241
+ ],
+ "color_cells": 46,
+ "camera_kind": 3,
+ "other_states": [
+  [
+   241,
+   "bpt451",
+   451
+  ]
+ ],
+ "ok_same_frame": true
+}

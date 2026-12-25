@@ -1,0 +1,19 @@
+key vk=0x28 t=0.05s
+key vk=0x26 t=0.49s
+key vk=0x26 t=0.67s
+key vk=0x26 t=0.85s
+key vk=0x26 t=1.42s
+key vk=0x0d t=2.53s
+key vk=0x0d t=3.64s
+key vk=0x28 t=5.81s
+key vk=0x28 t=6.00s
+key vk=0x28 t=6.17s
+key vk=0x28 t=6.34s
+key vk=0x28 t=6.52s
+key vk=0x28 t=6.69s
+key vk=0x28 t=6.86s
+key vk=0x28 t=7.03s
+key vk=0x28 t=7.21s
+key vk=0x28 t=7.64s
+key vk=0x0d t=8.99s
+sequence sent; waiting 30.0s for race load

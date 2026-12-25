@@ -1,0 +1,171 @@
+{
+ "round": 725,
+ "date": "2026-12-26",
+ "worktree": "build/tmp/wt_g725_windbgcap",
+ "branch": "g725-s4-windbgcap",
+ "base": "114cc7d3",
+ "copy": {
+  "path": "target/tmp/retail725windbg",
+  "source": "E:/NFS4",
+  "source_tree_sha256": "0c2b590e9a80a12256a3c44248b732e4c80490686217c54fa4a1d60637f32e2f",
+  "source_unchanged": true,
+  "nfs4_ini": "NoMovies=1",
+  "vulkana_dll": "retail 9c5afe8fb4edc7001d6b3721ab1217d0cbbcd178d5cd0e2980f339f94f72be9f",
+  "vulkan_ini": {
+   "UncappedFPS": 0,
+   "FPSLimit": 0,
+   "AntiAliasing": 8,
+   "edits": [
+    "UncappedFPS 1->0 (60 fps FIFO)"
+   ]
+  },
+  "config_dat_sha256": "cd6b999f7a798b0c05310eae8bfaf8e455ed62207f732f929690fd0159d5e8a3",
+  "camera_slots_0x94": [
+   5,
+   3,
+   1,
+   2
+  ],
+  "camera_last_kind_0xA4": [
+   3,
+   3
+  ],
+  "camera_mapped_kinds_0xAC": [
+   3,
+   6,
+   2,
+   1
+  ]
+ },
+ "frames": {
+  "A_tick451": {
+   "tick": 451,
+   "start_tick": 512,
+   "limit_tick": 0,
+   "limit68": 224,
+   "started_flag_0x853B58": 0,
+   "scroll_v_bits": "0x3f2d2f48",
+   "scroll_u_bits": "0x340d6ed5",
+   "camera_kind": 3,
+   "camera_kind_meaning": "Heli Cam (exterior third-person)",
+   "camera_pos": [
+    -84.88423919677734,
+    10.43089485168457,
+    67.91438293457031
+   ],
+   "racer0_pos": [
+    -80.8839340209961,
+    8.30191993713379,
+    65.01934814453125
+   ],
+   "camera_to_racer0_m": 5.377378740771872,
+   "state_dir": "build/recon/round725/run451/windbg/win",
+   "state_prefix": "bpt451",
+   "rdc": "build/recon/round725/run451/capture/same_run.rdc",
+   "rdc_bytes": 3864101,
+   "rdc_sha256": "ae7d47f89502edf658204fc13c72a44ace383ba62820b372680c4d451ed62f87",
+   "rdc_actions": 561,
+   "rdc_last_event": 1277,
+   "present_event": 1277,
+   "rdc_vb_full": "build/recon/round725/run451/analysis/r725_t451_rdc_vb_full.bin",
+   "rdc_vb_bytes": 1223160,
+   "rdc_vb_sha256": "23a067b7293a2f2f88ecfdef034c4caace18603d48fe9d02fb6d65e06eb1fa76",
+   "byte_exact_primary": [
+    "wf_002_primary.bin"
+   ],
+   "cloud_draw": {
+    "event": 27,
+    "numIndices": 306,
+    "vertexOffset": 93,
+    "stride": 40,
+    "vb_resource": "ResourceId::106",
+    "vb_buffer_bytes": 4000000,
+    "pipeline": "ResourceId::208"
+   },
+   "lattice_with_state_scroll": 241,
+   "lattice_denominator": 306,
+   "color_match": [
+    241,
+    241
+   ],
+   "color_cells": 46,
+   "min_v_bits_within_draw": "0x3f2d2f48",
+   "min_v_equals_scroll_within_draw": true,
+   "presented_png": "build/recon/round725/run451/analysis/r725_t451_present_ResourceId_4910.png",
+   "presented_png_sha256": "039475fe6a9e3e669ad8d38c715e02d31957b5ae574c2931296767820f17d38f",
+   "presented_resource": "ResourceId::4910",
+   "overlay": "build/recon/round725/r725_overlay_tick451.json",
+   "grid": "build/recon/round725/r725_grid_tick451.bin",
+   "ok_same_frame": true,
+   "step_v_bits": "0x3ac49ba6"
+  },
+  "B_tick640": {
+   "tick": 640,
+   "start_tick": 512,
+   "limit_tick": 0,
+   "limit68": 318,
+   "started_flag_0x853B58": 1,
+   "scroll_v_bits": "0x3f75c2de",
+   "scroll_u_bits": "0x3448b3fd",
+   "camera_kind": 3,
+   "camera_kind_meaning": "Heli Cam (exterior third-person)",
+   "camera_pos": [
+    -84.639892578125,
+    10.39365005493164,
+    67.7378158569336
+   ],
+   "racer0_pos": [
+    -80.63130950927734,
+    8.263328552246094,
+    64.83673095703125
+   ],
+   "camera_to_racer0_m": 5.387327864637337,
+   "state_dir": "build/recon/round725/run640/windbg/win",
+   "state_prefix": "bpt640",
+   "rdc": "build/recon/round725/run640/capture/same_run.rdc",
+   "rdc_bytes": 3605828,
+   "rdc_sha256": "a21a268c1a86f262a815eb0593fa522371aab6231ff90ca687e34d11d2429a74",
+   "rdc_actions": 556,
+   "rdc_last_event": 1262,
+   "present_event": 1262,
+   "rdc_vb_full": "build/recon/round725/run640/analysis/r725_t640_rdc_vb_full.bin",
+   "rdc_vb_bytes": 1223160,
+   "rdc_vb_sha256": "fb0f07e9067c401d1aa286fd3326f957f2ded1ac591bb490996a776a84187896",
+   "byte_exact_primary": [
+    "wf_002_primary.bin"
+   ],
+   "cloud_draw": {
+    "event": 27,
+    "numIndices": 312,
+    "vertexOffset": 93,
+    "stride": 40,
+    "vb_resource": "ResourceId::106",
+    "vb_buffer_bytes": 4000000,
+    "pipeline": "ResourceId::208"
+   },
+   "lattice_with_state_scroll": 250,
+   "lattice_denominator": 312,
+   "color_match": [
+    250,
+    250
+   ],
+   "color_cells": 47,
+   "min_v_bits_within_draw": "0x3f75c2dc",
+   "min_v_equals_scroll_within_draw": false,
+   "presented_png": "build/recon/round725/run640/analysis/r725_t640_present_ResourceId_4909.png",
+   "presented_png_sha256": "1c20f778ea1524dc0848047719b0c94545835f23d4e096105b028fe106643e76",
+   "presented_resource": "ResourceId::4909",
+   "overlay": "build/recon/round725/r725_overlay_tick640.json",
+   "grid": "build/recon/round725/r725_grid_tick640.bin",
+   "ok_same_frame": true,
+   "step_v_bits": "0x3ac49ba6"
+  }
+ },
+ "notes": [
+  "tick451 cloud draw has 306 indices in this third-person frame (R724 tick1105 bumper frame: 312) -> lattice 241/306 (241/241 colours, 46 cells); a 312-record window would give the same 241 because records 306..311 are stale/zero.",
+  "tick640 cloud draw is 312 -> lattice 250/312 (250/250 colours, 47 cells) == the historical hard criterion exactly; min v 0x3f75c2dc is 2 ULP below scroll (non-lattice records); lattice k=0 records are 0x3f75c2dd/0x3f75c2de.",
+  "Both frames: RDC full VB (1,223,160 B) == wf_002_primary.bin (1,223,160 B) byte-for-byte; wf_001 at flush time has globals tick==state tick, wf_002 globals tick is 3-4 ticks later (buffer lags global tick, same as R724).",
+  "camera kind 3 = Heli Cam, exterior third-person (user config camera1=5 -> mapped kinds [3,6,2,1], last kind [3,3]); distance to racer0 5.38 m.",
+  "60 fps: both runs had copy vulkan.ini UncappedFPS=0, AA=8, FPSLimit=0; strict menu predicate was actually true in both runs (dialog_726C20=0)."
+ ]
+}

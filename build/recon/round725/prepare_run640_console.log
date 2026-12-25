@@ -1,0 +1,70 @@
+source 1304 526134099 0c2b590e9a80a12256a3c44248b732e4c80490686217c54fa4a1d60637f32e2f
+
+robocopy rc 1
+copy files 1304 bytes 526134099 match True 
+vulkana.dll retail sha 9c5afe8fb4edc7001d6b3721ab1217d0cbbcd178d5cd0e2980f339f94f72be9f was e9cb02ea5680bb27b1f08883e7c0b1a680078cc4cf528067539c427604c248f4
+vulkan.ini: UncappedFPS 1->0, FPSLimit = 0 AntiAliasing = 8
+config.dat before: {"config_sha256": "cd6b999f7a798b0c05310eae8bfaf8e455ed62207f732f929690fd0159d5e8a3", "camera_slots_0x94": [5, 3, 1, 2], "last_kind_0xA4": [3, 3, 3, 6], "mapped_kinds_0xAC": [3, 6, 2, 1]}
+{
+ "source": "E:\\NFS4",
+ "copy": "D:\\GitHub\\nfs4\\target\\tmp\\retail725windbg",
+ "source_unchanged": true,
+ "copy_matches_source_before_edits": true,
+ "nfs4_ini_before_sha256": "f1bdbd2d4bcb53bfc8163eaf05f629e481f11b0d865c6f44da0c602d500c8a36",
+ "nfs4_ini_after_sha256": "980132f4c1412871e0f2ecbf8f181f9692e807f023daa3d450c40f5c7f4008ea",
+ "vulkana_dll_before_sha256": "e9cb02ea5680bb27b1f08883e7c0b1a680078cc4cf528067539c427604c248f4",
+ "vulkana_dll_after_sha256": "9c5afe8fb4edc7001d6b3721ab1217d0cbbcd178d5cd0e2980f339f94f72be9f",
+ "vulkan_ini_before_sha256": "b7f6a7ba7eac5a925927f8451b114de6f487f18b66bd4d959872bbe174bb1f3b",
+ "vulkan_ini_after_sha256": "33bfbd47cda81c34ae96cfebef67148551a209d197abcaf3e6e4234bc3df5cf8",
+ "vulkan_ini_edits": [
+  "UncappedFPS 1->0 (60 fps FIFO)"
+ ],
+ "vulkan_ini_UncappedFPS_after": 0,
+ "vulkan_ini_FPSLimit": 0,
+ "vulkan_ini_AntiAliasing_after": 8,
+ "config_dat_before": {
+  "config_sha256": "cd6b999f7a798b0c05310eae8bfaf8e455ed62207f732f929690fd0159d5e8a3",
+  "camera_slots_0x94": [
+   5,
+   3,
+   1,
+   2
+  ],
+  "last_kind_0xA4": [
+   3,
+   3,
+   3,
+   6
+  ],
+  "mapped_kinds_0xAC": [
+   3,
+   6,
+   2,
+   1
+  ]
+ },
+ "config_dat_after": {
+  "config_sha256": "cd6b999f7a798b0c05310eae8bfaf8e455ed62207f732f929690fd0159d5e8a3",
+  "camera_slots_0x94": [
+   5,
+   3,
+   1,
+   2
+  ],
+  "last_kind_0xA4": [
+   3,
+   3,
+   3,
+   6
+  ],
+  "mapped_kinds_0xAC": [
+   3,
+   6,
+   2,
+   1
+  ]
+ },
+ "camera_edit": null,
+ "nfs4_exe_sha256": "17a0f96c3bcfb94fc72d31a429ef56e14ec028e4a6ed1f692cdd8efc0b762980",
+ "leftover_processes": []
+}

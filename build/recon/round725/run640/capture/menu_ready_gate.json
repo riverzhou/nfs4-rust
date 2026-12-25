@@ -1,0 +1,22 @@
+{
+ "predicate": "relaxed: loading==0 & tick==0 & menu!=0 & input_map==0 & slot 0..9 & anim>0 & anim9>0 & canvas==8 (NO dialog/title)",
+ "strict_predicate": "menu_ready_launcher.main_menu_ready",
+ "state": {
+  "loading_729284": 0,
+  "tick_853B5C": 0,
+  "menu_8ADA84": 1,
+  "input_map_8ADBF4": 0,
+  "slot_8ADC00": 9,
+  "anim_8ADBFC": 579,
+  "anim_9E6D54": 582,
+  "dialog_726C20": 0,
+  "canvas_8287C0": 8,
+  "title": null,
+  "utc": "2026-12-25T20:05:09.149Z",
+  "t": 4.8411,
+  "relaxed_ok": true,
+  "strict_ok": true,
+  "wait_s": 4.8412,
+  "strict_seen": true
+ }
+}

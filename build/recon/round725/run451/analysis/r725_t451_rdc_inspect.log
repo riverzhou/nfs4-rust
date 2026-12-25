@@ -1,0 +1,20 @@
+open <Result: 'Success'>
+capture <Result: 'Success'>
+actions 561 last_event 1277
+textures 88 big3840x2160
+  big ResourceId::4910 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x000002B78AC1C970>", 'mips': '1', 'creationFlags': 'TextureCategory.SwapBuffer|ColorTarget|ShaderRead', 'resourceId': 'ResourceId::4910'}
+  big ResourceId::4911 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x000002B78AC1C8B0>", 'mips': '1', 'creationFlags': 'TextureCategory.SwapBuffer|ColorTarget|ShaderRead', 'resourceId': 'ResourceId::4911'}
+  big ResourceId::4912 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x000002B78AC1C970>", 'mips': '1', 'creationFlags': 'TextureCategory.SwapBuffer|ColorTarget|ShaderRead', 'resourceId': 'ResourceId::4912'}
+  big ResourceId::4935 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x000002B78AC1C8B0>", 'mips': '1', 'creationFlags': 'TextureCategory.ColorTarget', 'resourceId': 'ResourceId::4935'}
+  big ResourceId::4939 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x000002B78AC1C970>", 'mips': '1', 'creationFlags': 'TextureCategory.DepthTarget', 'resourceId': 'ResourceId::4939'}
+  big ResourceId::4968 {'width': '3840', 'height': '2160', 'depth': '1', 'format': "<Swig Object of type 'ResourceFormat *' at 0x000002B78AC1C8B0>", 'mips': '1', 'creationFlags': 'TextureCategory.ColorTarget|ShaderRead', 'resourceId': 'ResourceId::4968'}
+  tex_dir ['acquire', 'append', 'arraysize', 'byteSize', 'creationFlags', 'cubemap', 'depth', 'dimension', 'disown', 'format', 'height', 'memory', 'memoryOffset', 'mips', 'msQual', 'msSamp', 'next', 'own', 'resourceId', 'this', 'thisown', 'type', 'width']
+present_actions 1 [(1277, 'ActionFlags.Present')]
+draws_312 []
+at_present 1277
+ save ResourceId::4910 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run451\analysis\r725_t451_present_ResourceId_4910.png 6277880
+ save ResourceId::4911 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run451\analysis\r725_t451_present_ResourceId_4911.png 321575
+ save ResourceId::4912 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run451\analysis\r725_t451_present_ResourceId_4912.png 321575
+ save ResourceId::4935 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run451\analysis\r725_t451_present_ResourceId_4935.png 553388
+ save ResourceId::4939 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run451\analysis\r725_t451_present_ResourceId_4939.png 560573
+ save ResourceId::4968 <Result: 'Success'> D:\GitHub\nfs4\build\recon\round725\run451\analysis\r725_t451_present_ResourceId_4968.png 411571

@@ -225,3 +225,24 @@ bytes after header: 161280 (11.145 per frame; 11 B/frame => 159181)
 即 14,471 tick 帧 × 11 B = 159,181 B，另有 2,099 B 余量（可能是前置索引或尾部保留块）；
 帧数据为高位压缩/打包格式，尚未解出（社区资料只有 "replay checker / ghost 定制" 讨论，
 没有公开的 rp4 帧格式）。
+
+## 2026-12-26：用户把默认相机设为第三人称（config.dat camera1=5）
+
+用户提示「已在 `E:\NFS4` 里设置调整过，默认进去就是第三人称视角」。实测对比（lead）：
+
+- 当前 `E:\NFS4\SAVEDATA\config.dat`：6,308 B，sha256 `cd6b999f7a798b0c05310eae8bfaf8e455ed62207f732f929690fd0159d5e8a3`。
+  与上一次抓帧用 copy（`target/tmp/retail723aacap/SAVEDATA/config.dat`）比较：**显示选项里只有 `camera1`
+  （0x94）1→5、`camera3`（0x9C）5→1 两个 dword 变了（两者互换）**；`camera2`=3、`camera4`=2 不变。
+  其余显示字段（lensflare 0x12C=1、cardetail 0x130=1、carlight 0x134=1、zbuffer 0x138=0、
+  viewlevel 0x13C=0、hrzlevel 0x140=0、viewangle 0x144=1、tbuffer 0x148=0、projtex 0x14C=0、
+  carchrome 0x150=1、widescreen 0x154=1、foglist 0x158=1、hudPlayerList 0x160=1）全部不变。
+  其它 100+ 个变动 dword 属存档数据（record/stats，因游玩产生），不是显示设置。
+- `camera1..4` 是菜单选项（`crates/nfs4-assets/src/menulists.rs` camera1 = &[760,661,660,665,663,662,664]）：
+  `nfs4-engine/src/lib.rs:14191` 把选项 choice 写为 `camera_mode`；`lib.rs:3622` 预设：
+  1=(0.4,0.9) bumper；2=(3.0,1.0) low；3=(11.0,5.5) heli；4=(7.0,2.1)；**5=(9.0,2.7)**；
+  6=(12.0,3.5)；_=(6.0,1.9) default chase。
+- 所以 `camera1` 0x94 从 1（bumper/第一人称）→ **5** 后，默认就是 **chase 第三人称（dist 9.0, height 2.7）**，
+  能完整看到本车（与参考图类似的视角）。**后续两个对比帧（倒计时 A / 发车 2 秒后 B）都应该用这个
+  config.dat 的第三人称 state**；抓帧 copy 时不要覆盖这份 `camera1=5`。
+- 读取方法：`cargo run -q -p nfs4-tools -- config-dat E:\NFS4\SAVEDATA\config.dat`
+  （目前 config-dat 工具没打印 camera 字段，直接读 dword 0x94 即可）。`E:\NFS4` 只读，用户改的设置我们不改回。

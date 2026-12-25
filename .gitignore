@@ -34,4 +34,3 @@ __pycache__/
 /re/ida/bin/*.crash-*/
 
 # R725/R732 gold-state standard filesystem dump (game-derived textures, not for git).
-/gold_state/

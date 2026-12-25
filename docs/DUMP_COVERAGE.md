@@ -1,5 +1,13 @@
 # 内存 dump 覆盖表（阶段 1 完成度审计，round 17）
 
+> **Round671 合并计数（s1-gap671）：全 layout fields 560、covered 2904、unknown 604、gaps 34**（Racer 421 fields / covered 2196 / unknown 576 / gaps 27；其它 layout 不变）。
+
+> **Round 671（2026-12-25）**：把 Racer+0xA74..0xAC4 的 80-byte effect-state snapshot 块中
+> 未命名的 44 B 尾部（0xA98..0xAC4）静态闭合为 4 个 **reserved（非语义）** 字段
+> （u8x32 + 3×u8x4，verified）：该块在 sub_444880 以 0x50 一次清零，在 sub_445B3E/
+> sub_45122A/sub_4531D3/sub_512EB6 以 0x50 整块拷贝/序列化；全 exe 反汇编无任何
+> 0xA98..0xAC3 偏移操作数，40/40 dump racer 为 0。详见文末 Round671 小节。
+
 > **Round670 合并计数（s1-gap670）：全 layout fields 556、covered 2860、unknown 648、gaps 35**（Racer 417 fields / covered 2152 / unknown 620 / gaps 28；其它 layout 不变）。
 
 > **Round 670（2026-12-25）**：静态闭合 Racer **13 字段 / 45 B**（5 dumps×8 racer=40）。
@@ -2769,3 +2777,52 @@ bitwise 值。反编译语料 `re/decompiled/all/*.c`、全 exe 反汇编
 - 回归 `tools/memory_recon/test_racer_round670_fields.py`（3 tests），更新 round664..669
   测试累计计数与 gap 形状（664/665 的 gaps 索引 17..19→16..18）；quant
   `build/recon/round670/s1_gap670_quant.json`；证据 `s1_gap670_evidence.json`。
+
+## Round671：Racer effect-state snapshot 保留尾部 0xA98..0xAC4（4 reserved 字段 / 44 B）
+
+`verified` 4 个（均为 **reserved，非语义字段**）。读 5 个 full dump
+（pairfinal/gstatecheck/gstatecheck2/inputlive/inputlive2）×8 racer=40 与两份
+numbers-only golden 的逐字段 bitwise 值；反编译语料 `re/decompiled/all/*.c`、全 exe
+反汇编 `build/recon/round655_nfs4.disasm.txt`；脚本/证据在 `build/recon/round671/`。
+
+### 证据：80-byte snapshot block 的 0x50 整块操作
+
+- racer+0xA74 起 0x50 字节（0xA74..0xAC4 = 80 B）在 `sub_444880` 被一次清零：
+  disasm `0x44489f mov edx,0x50` → `0x4448a4 add eax,0xa74` → `0x4448a9 call 0x547c8c`
+  （另一次 `sub_547C8C(this+0x558, 0x28)` 是相邻的 40 B wheel-slip block）。
+- 同一 block 在 4 个拷贝/序列化点以恰好 0x50 字节整体搬运：`sub_445B3E`
+  （0x445b2f `mov ecx,0x50`; 0x445b3e `lea edi,[eax+0xa74]`，回填 racer）、
+  `sub_45122A`（0x45121b `mov ecx,0x50`; 0x45122a `lea esi,[eax+0xa74]`，拷出）、
+  `sub_4531D3`（0x4531ce `mov edx,0x50`; 0x4531d3 `add eax,0xa74`，流式写出）、
+  `sub_512EB6`（0x512ebf `mov ebx,0x50`; 0x512eb6 `add edx,0xa74`，流式写出）。
+- block 内只有前 36 B 有逐字节语义：0xA74..0xA84 是高 LOD 部件 effect latch
+  （index < *(model+0x58)=15/16），0xA84..0xA98 是 20-byte mirror-part latch
+  （index <= 19）。余下 44 B（0xA98..0xAC4）没有任何逐字节访问：
+  对 651631 条指令做操作数扫描，0xA98..0xAC3 的偏移操作数为 0（唯一落在该数值区间的
+  token 是 0x4cb818 的 `sub esp,0xaa4`，不是内存偏移）；Hex-Rays 语料只索引
+  2676(0xA74) 与 2692(0xA84)；非块访问的 +0xA74 全是 BYTE PTR 的 per-slot latch 操作。
+- 5 dumps ×8 racers 的 0xA98..0xAC4 全部为 0。因此把这 44 B 记为 block 的 opaque
+  reserved 尾（不是语义字段，不猜用途），仍计入 layout 覆盖（0xA74+0x50=0xAC4 恰为
+  已命名字段 spinout_smoke_offset 的起点）。
+
+### 新字段
+
+| offset | type | name | confidence |
+|---:|---|---|---|
+| 0xA98 | u8x32 | `part_effect_state_reserved_0_31` | verified |
+| 0xAB8 | u8x4 | `part_effect_state_reserved_32_35` | verified |
+| 0xABC | u8x4 | `part_effect_state_reserved_36_39` | verified |
+| 0xAC0 | u8x4 | `part_effect_state_reserved_40_43` | verified |
+
+### 计数与 golden
+
+- Racer fields 417→**421**，covered 2152→**2196**/2772（79.22%），unknown
+  620→**576**，gaps 28→**27**（0xA98..0xAC4 消失；剩余最大 gap 0x774..0x7F8 132 B）。
+- 全 layout fields 556→**560**、covered 2860→**2904**、unknown 648→**604**、
+  gaps 35→**34**；实例级 unknown 5100→**4748** B（8×576+12+8×8+8×8）。
+- 两份 golden 各 8 racer ×4 新键（全部为 0：u8x32 一个 32 元素数组 + 3 个 4 元素
+  数组），逐字段 bitwise 对齐 pairfinal/gstatecheck2；删新键后与 base `cf9bb804` 相同。
+- 回归 `tools/memory_recon/test_racer_round671_fields.py`（3 tests），并把 round664..670
+  7 个测试文件的累计计数改为 421/2196/576/27 与 560/2904/604/34、`0xA98..0xAC4`
+  从 `assertIn` 改 `assertNotIn`。quant
+  `build/recon/round671/s1_gap671_quant.json`；证据 `s1_gap671_evidence.json`。

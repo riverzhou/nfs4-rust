@@ -397,6 +397,128 @@ pub fn shadow_strip_uv(
     ]
 }
 
+/// Round 709: `sub_547030` cross product. The x87 code forms each component
+/// as `a[1]*b[2] - a[2]*b[1]` and stores f32 once.
+fn shadow_cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        ((f64::from(a[1]) * f64::from(b[2])) - (f64::from(a[2]) * f64::from(b[1]))) as f32,
+        ((f64::from(a[2]) * f64::from(b[0])) - (f64::from(a[0]) * f64::from(b[2]))) as f32,
+        ((f64::from(a[0]) * f64::from(b[1])) - (f64::from(a[1]) * f64::from(b[0]))) as f32,
+    ]
+}
+
+/// Round 709: `sub_4E9C80` normalization as executed by x87: the squared
+/// length is formed in the order `(y^2 + x^2) + z^2`, stored f32, then
+/// `fsqrt`, `1/len` and the per-coordinate products each round to f32 at
+/// their `fstp` (the inverse is stored f32 before the products).
+fn shadow_normalize(v: [f32; 3]) -> [f32; 3] {
+    let sum = ((f64::from(v[1]) * f64::from(v[1]))
+        + (f64::from(v[0]) * f64::from(v[0]))
+        + (f64::from(v[2]) * f64::from(v[2]))) as f32;
+    let len = f64::from(sum).sqrt() as f32;
+    if len == 0.0 {
+        return v;
+    }
+    let inv = (1.0 / f64::from(len)) as f32;
+    [
+        (f64::from(v[0]) * f64::from(inv)) as f32,
+        (f64::from(v[1]) * f64::from(inv)) as f32,
+        (f64::from(v[2]) * f64::from(inv)) as f32,
+    ]
+}
+
+/// Round 709: `sub_5470C0`-style dot in x87 (three products, one f32 store).
+fn shadow_dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let lo = f64::from(a[0]) * f64::from(b[0]) + f64::from(a[1]) * f64::from(b[1]);
+    (lo + f64::from(a[2]) * f64::from(b[2])) as f32
+}
+
+/// Round 709: the `sub_509AB0` orthonormal frame used by the slot-11 strip
+/// (`(right, up, forward)` are the racer basis rows R/U/F; the original
+/// copies them into a 3x3, forces row 1 to `(0,1,0)` and then completes an
+/// orthonormal frame from the xz plane).  Returns the rows used for U and V.
+pub fn shadow_strip_frame(
+    right: [f32; 3],
+    up: [f32; 3],
+    forward: [f32; 3],
+) -> ([f32; 3], [f32; 3]) {
+    let row1 = [0.0f32, 1.0, 0.0];
+    if up[1] >= 0.5 {
+        // sub_509AB0 0x509b8e branch: row2=cross(R,row1), row0=cross(row1,row2)
+        let row2 = shadow_normalize(shadow_cross(right, row1));
+        let row0 = shadow_normalize(shadow_cross(row1, row2));
+        (row0, row2)
+    } else if right[1] <= 0.5 {
+        // 0x509b47 branch: row0=cross(F,row1), row2=cross(row0,row1)
+        let row0 = shadow_normalize(shadow_cross(forward, row1));
+        let row2 = shadow_normalize(shadow_cross(row0, row1));
+        (row0, row2)
+    } else {
+        // 0x509b0a branch: row0=cross(row1,F), row2=cross(row0,row1)
+        let row0 = shadow_normalize(shadow_cross(row1, forward));
+        let row2 = shadow_normalize(shadow_cross(row0, row1));
+        (row0, row2)
+    }
+}
+
+/// Round 709: the `sub_509BE0` tile length:
+/// `max(|row·v1|, |row·v2|) * shadow_box_size + 0.1` (f32 stores at each
+/// x87 step).  Note the 0.1 is the f32 constant at 0x59e227; the final UV is
+/// `(row·d / tile + 1) * 0.5`, not `0.5 + row·d / (2*tile)` — those differ by
+/// 1–4 ULP.
+fn shadow_strip_tile(row: [f32; 3], v1: [f32; 3], v2: [f32; 3], size: f32) -> f32 {
+    let s1 = (f64::from(shadow_dot3(row, v1).abs()) * f64::from(size)) as f32;
+    let s2 = (f64::from(shadow_dot3(row, v2).abs()) * f64::from(size)) as f32;
+    let m = if s1 > s2 { s1 } else { s2 };
+    (f64::from(m) + f64::from(0.1f32)) as f32
+}
+
+/// Round 709: retail slot-11 half-road strip UV (`sub_509BE0` else branch ->
+/// `sub_509AB0` frame -> `sub_5092F0`: scale rows by `1/tile`, transpose, dot
+/// with `p - racer_pos`, then `(value + 1) * 0.5`).
+///
+/// The earlier fitted expression `0.5 + dot/tile` (with `tile = 2*box*...`
+/// and `+0.2`) was algebraically equivalent but its f32 rounding order was
+/// not retail's; it left all 36 tick451 strip vertices 1–2 ULP off the
+/// oracle.  This reproduces the `sub_5092F0` x87 order bit-for-bit:
+/// 24/24 unique strip UVs exact (36/36 with repeated indices).
+pub fn shadow_strip_uv_retail(
+    p: [f32; 3],
+    origin: [f32; 3],
+    right: [f32; 3],
+    up: [f32; 3],
+    forward: [f32; 3],
+    half_width: f32,
+    half_length: f32,
+) -> [f32; 2] {
+    let (row0, row2) = shadow_strip_frame(right, up, forward);
+    let tile_u = shadow_strip_tile(row0, right, up, half_width);
+    let tile_v = shadow_strip_tile(row2, forward, up, half_length);
+    if tile_u == 0.0 || tile_v == 0.0 {
+        return [0.5, 0.5];
+    }
+    let dx = p[0] - origin[0];
+    let dy = p[1] - origin[1];
+    let dz = p[2] - origin[2];
+    let inv_u = 1.0 / f64::from(tile_u);
+    let inv_v = 1.0 / f64::from(tile_v);
+    let u_row = [
+        (f64::from(row0[0]) * inv_u) as f32,
+        (f64::from(row0[1]) * inv_u) as f32,
+        (f64::from(row0[2]) * inv_u) as f32,
+    ];
+    let v_row = [
+        (f64::from(row2[0]) * inv_v) as f32,
+        (f64::from(row2[1]) * inv_v) as f32,
+        (f64::from(row2[2]) * inv_v) as f32,
+    ];
+    let du = (((f64::from(u_row[0]) * f64::from(dx)) + (f64::from(u_row[1]) * f64::from(dy)))
+        + (f64::from(u_row[2]) * f64::from(dz))) as f32;
+    let dv = (((f64::from(v_row[0]) * f64::from(dx)) + (f64::from(v_row[1]) * f64::from(dy)))
+        + (f64::from(v_row[2]) * f64::from(dz))) as f32;
+    [((f64::from(du) + 1.0) * 0.5) as f32, ((f64::from(dv) + 1.0) * 0.5) as f32]
+}
+
 fn shadow_vertex(p: [f32; 3], u: f32, v: f32, lift: f32) -> MarkingVertex {
     MarkingVertex {
         position: [p[0], p[1] + lift, p[2]],
@@ -1453,6 +1575,37 @@ pub fn apply_frd_shading(layer: &mut MarkingLayer, shading: &[([f32; 3], u32)]) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Round 709: tick451 racer 1 (BMW5, node 1068) slot-11 strip vertices.
+    /// R/U/F and the shadow box come from tick451_racers[1].raw_ad4; the
+    /// expected U/V bit patterns are the retail RDC VB106 oracle values.
+    /// The old `0.5 + dot/tile` expression with `tile=2*box+0.2` produced
+    /// 0xbf4005b9 / 0x3cc6babc for vertex 0 (1–2 ULP off); this reproduces
+    /// the sub_5092F0 scaled-row dot + (x+1)*0.5 order exactly.
+    #[test]
+    fn hills_shadow_strip_uv_retail_matches_tick451_oracle_bits() {
+        let right = [-0.5897693037986755f32, -4.2244791984558105e-06, -0.807433545589447];
+        let up = [0.093414306640625f32, 0.99322509765625, -0.0682373046875];
+        let forward = [0.80206298828125f32, -0.11566162109375, -0.585845947265625];
+        let origin = [-72.70643615722656f32, 6.6925435066223145, 52.90006637573242];
+        let hw = 0.8999999761581421f32;
+        let hl = 2.390000104904175f32;
+        let pts = [
+            [-73.13265228271484f32, 6.33024263381958, 56.30717468261719],
+            [-75.85250091552734, 6.33024263381958, 52.57856750488281],
+            [-79.54814147949219f32, 6.8783745765686035, 55.27067565917969],
+        ];
+        let want = [
+            [0xbf4005bau32, 0x3cc6bac0],
+            [0x3fc76430, 0x3ccb9100],
+            [0x3fc7c47f, 0xbf66363c],
+        ];
+        for i in 0..3 {
+            let uv = shadow_strip_uv_retail(pts[i], origin, right, up, forward, hw, hl);
+            assert_eq!(uv[0].to_bits(), want[i][0], "u[{i}]");
+            assert_eq!(uv[1].to_bits(), want[i][1], "v[{i}]");
+        }
+    }
 
     fn straight(n: usize, step: f32) -> Vec<VRoad> {
         (0..n)

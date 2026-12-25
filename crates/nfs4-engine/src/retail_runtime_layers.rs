@@ -840,16 +840,30 @@ pub fn rival_206_live_normal_matrix(
 
 /// Round 658: `sub_4F09D0` parabola for a normal already through the live
 /// `(a5*G)^T` matrix (see [`rival_206_live_normal_matrix`]).
+///
+/// Round 709: the disassembly (0x54bb10 / 0x4f09d0) accumulates the
+/// `sub_54BB10` normal dot in x87 and stores f32 once, then runs the
+/// `sub_4F09D0` parabola in x87:
+/// `v7 = f32(1/sqrt((|i.z|+1)*2) * 0.707106)` and
+/// `u = f32(i.x*v7 + 0.5)` (`fadd` before the `fstp`).
+/// The old pure-f32 Rust expression rounded after every operation and left
+/// 513/834 UVs of the tick451 P911 slot-206 draw 1–3 ULP off the oracle
+/// (321/834 bit-exact).  x87 precision control is 53-bit (Round413/414), so
+/// the f64 intermediates below reproduce the original bit-for-bit: all 5415
+/// tick451 P328 oracle UVs now match exactly.
 #[allow(clippy::approx_constant)] // exact retail truncated double 0.707106 at 0x59A36C
 pub fn rival_206_uv_from_matrix(m: &[[f32; 3]; 3], n: [f32; 3]) -> [f32; 2] {
     let (nx, ny, nz) = (n[0], n[1], n[2]);
-    let i = [
-        m[0][0] * nx + m[0][1] * ny + m[0][2] * nz,
-        m[1][0] * nx + m[1][1] * ny + m[1][2] * nz,
-        m[2][0] * nx + m[2][1] * ny + m[2][2] * nz,
-    ];
-    let v7 = 1.0f32 / ((i[2].abs() + 1.0) * 2.0).sqrt() * 0.707106;
-    [i[0] * v7 + 0.5, i[1] * v7 + 0.5]
+    let mut i = [0.0f32; 3];
+    for k in 0..3 {
+        let lo = f64::from(m[k][0]) * f64::from(nx) + f64::from(m[k][1]) * f64::from(ny);
+        i[k] = (lo + f64::from(m[k][2]) * f64::from(nz)) as f32;
+    }
+    let x = (f64::from(i[2].abs()) + 1.0) * 2.0;
+    let v7 = ((1.0 / x.sqrt()) * 0.707106_f64) as f32;
+    let u = (f64::from(i[0]) * f64::from(v7) + 0.5) as f32;
+    let v = (f64::from(i[1]) * f64::from(v7) + 0.5) as f32;
+    [u, v]
 }
 
 fn rival_206_uv(
@@ -1466,6 +1480,23 @@ pub fn runtime_texture_png(slot: u32) -> Option<(u32, u32, Vec<u8>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Round 709: x87 `sub_54BB10` dot + `sub_4F09D0` parabola reproduce the
+    /// tick451 P328 oracle UV bit-for-bit for a P911 vertex whose old f32
+    /// expression was 3 ULP off on U and 1 ULP off on V.  Inputs: the live
+    /// `(a5*G)^T` matrix after the Rust x87 matmul, FCE normal of the vertex.
+    #[test]
+    fn rival_206_uv_x87_matches_tick451_oracle_bits() {
+        let m = [
+            [-0.2951212525367737f32, -0.06981221586465836, -0.9528517127037048],
+            [0.10970524698495865, 0.9882004857063293, -0.10639161616563797],
+            [0.9490360021591187, -0.1359419971704483, -0.2840093672275543],
+        ];
+        let n = [0.25730100274086f32, -0.5218340158462524, 0.8133180141448975];
+        let uv = rival_206_uv_from_matrix(&m, n);
+        assert_eq!(uv[0].to_bits(), 1038024321, "u");
+        assert_eq!(uv[1].to_bits(), 1046856113, "v");
+    }
 
     #[test]
     fn rival_part_selection_matches_journal_part_sets() {

@@ -10448,120 +10448,103 @@ impl Engine {
             return Ok(());
         }
         let k = lh / 2160.0;
-        // Mirror viewport = journal rect (1380,14,865,297) at 4K.  Journal
-        // mirror vertices are global; translate them into this viewport's
-        // local coords (the renderer adds the viewport offset back) and clip
-        // to the rect.  Restore the logical rect afterwards.
-        let (ox, oy, lw0, lh0) = self.logical_rect;
-        let mvx = (1380.0 * k).round() as u32;
-        let mvy = (14.0 * k).round() as u32;
-        let mvw = (865.0 * k).round().max(1.0) as u32;
-        let mvh = (297.0 * k).round().max(1.0) as u32;
-        self.thrash.set_logical_rect(mvx, mvy, mvw, mvh);
+        // Round711: the oracle draws the whole mirror snapshot through the
+        // FULL-FRAME viewport with GLOBAL pixel coordinates.  Its NDC bit
+        // patterns equal f32(2*px/3840 - 1) for all 972 mirror vertices
+        // (0/972 match the 865x297-local parameterisation), and the journal
+        // has exactly one SetLogicalRect event (event 0) - the 1380..2245 x
+        // 14..311 rect is just the snapshot geometry's own extent
+        // (journal draw 7210).  Round320..710 switched the renderer viewport
+        // to that rect and subtracted its origin: the same position
+        // mathematically, but a different f32 NDC rounding path, so the
+        // interpolated attributes drifted by ~1e-4 and 22 px sat 1 LSB from
+        // the oracle on a f32->UNORM8 .5 boundary.  Keep the logical rect
+        // and the journal's global coordinates for all 184 draws.
         self.thrash.set_fullframe_group("hud_tail");
         self.thrash.state.cull = 0;
         self.thrash.state.alpha_blend = true;
-        // Pass 0: journal 7210..7391 in the mirror viewport (local coords).
-        // Pass 1: journal 7392..7393 bezel in the main viewport (global
-        // coords) - the bezel ring extends outside the mirror rect and the
-        // journal draws it after restoring the viewport, so it must not be
-        // clipped to the mirror rect.
-        for pass in 0..2u32 {
-            if pass == 1 {
-                self.thrash.set_logical_rect(ox, oy, lw0 as u32, lh0 as u32);
-            }
-            let (lo, hi) = if pass == 0 {
-                (0usize, data::RENDER_DRAW_COUNT)
+        for i in 0..data::DRAW_COUNT {
+            let d = data::DRAWS[i];
+            let tex = if d[0] == 0 {
+                None
             } else {
-                (data::RENDER_DRAW_COUNT, data::DRAW_COUNT)
+                self.retail_hud_mirror_tex[d[0] as usize]
             };
-            for i in lo..hi {
-                let d = data::DRAWS[i];
-                let tex = if d[0] == 0 {
-                    None
-                } else {
-                    self.retail_hud_mirror_tex[d[0] as usize]
-                };
-                let flags = d[5];
-                self.thrash.state.depth_test = flags & 1 != 0;
-                self.thrash.state.depth_write = flags & 2 != 0;
-                let fog_on = flags & 4 != 0;
-                self.thrash.state.fog = fog_on;
-                // Round321: apply the journal fog state to the renderer as
-                // well as to state.fog.  Journal mirror 7215/7216/7217 etc
-                // are key21=0 (fog off) but the scene's fog (mode exp,
-                // density 1/255, colour 0xff9696c8=150,150,200) remained
-                // active in the renderer; with mirror rhw~0.0008 the fog
-                // coordinate 1/rhw=1250 made those quads nearly pure fog
-                // colour (present depth_off MAE 52).  fog-on states use the
-                // journal key14 density (1/255 or 1/765), exp mode, same
-                // colour as the sky plan.
-                if fog_on {
-                    self.thrash.set_fog(
-                        2,
-                        1.0 / d[6].max(1) as f32,
-                        0.0,
-                        1000.0,
-                        [150.0 / 255.0, 150.0 / 255.0, 200.0 / 255.0],
-                    );
-                } else {
-                    self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
-                }
-                self.thrash.set_state(
-                    nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
-                    if flags & 8 != 0 { 1u32 } else { 0u32 },
+            let flags = d[5];
+            self.thrash.state.depth_test = flags & 1 != 0;
+            self.thrash.state.depth_write = flags & 2 != 0;
+            let fog_on = flags & 4 != 0;
+            self.thrash.state.fog = fog_on;
+            // Round321: apply the journal fog state to the renderer as
+            // well as to state.fog.  Journal mirror 7215/7216/7217 etc
+            // are key21=0 (fog off) but the scene's fog (mode exp,
+            // density 1/255, colour 0xff9696c8=150,150,200) remained
+            // active in the renderer; with mirror rhw~0.0008 the fog
+            // coordinate 1/rhw=1250 made those quads nearly pure fog
+            // colour (present depth_off MAE 52).  fog-on states use the
+            // journal key14 density (1/255 or 1/765), exp mode, same
+            // colour as the sky plan.
+            if fog_on {
+                self.thrash.set_fog(
+                    2,
+                    1.0 / d[6].max(1) as f32,
+                    0.0,
+                    1000.0,
+                    [150.0 / 255.0, 150.0 / 255.0, 200.0 / 255.0],
                 );
-                // Round322: journal key13 (texture address mode) is per-draw
-                // in the mirror: 95/184 draws use 1 = REPEAT (ground/road
-                // UVs like v=3.99, 2.61, 3.31 wrap), 89/184 use 0 = CLAMP.
-                // Round320/321 left TEXTURE_ADDRESS at the main HUD's 0 for
-                // every mirror draw, so the repeat draws sampled the atlas
-                // edge all the way across (top residual mirror draws 7357,
-                // 7355, 7356 (slot192, uv v 3.99..2.6), 7317/7316 (158)).
-                // Set it per draw from flag bit4 (key13==1).
-                self.thrash.set_state(
-                    nfs4_gfx::thrash::state::TEXTURE_ADDRESS,
-                    if flags & 16 != 0 { 1u32 } else { 0u32 },
-                );
-                self.thrash.set_texture(tex);
-                let (fv, fi, nv, ni) =
-                    (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
-                // Round386: mirror-tail rows 182/183 (journal7392/7393
-                // bezel) come from the recovered sub_4D5B60 formula.
-                let generated = retail_hud_formula_data::mirror_vertices(i);
-                let raw_vertices: &[[u32; 8]] = generated
-                    .as_ref()
-                    .map(|g| g.vertices.as_slice())
-                    .unwrap_or(&data::VERTS[fv..fv + nv]);
-                let raw_indices: &[u32] = generated
-                    .as_ref()
-                    .map(|g| g.indices.as_slice())
-                    .unwrap_or(&data::INDICES[fi..fi + ni]);
-                let mut verts: Vec<Rvx> = Vec::with_capacity(nv);
-                for j in 0..nv {
-                    let v = raw_vertices[j];
-                    let (x, y) = if pass == 0 {
-                        (
-                            f32::from_bits(v[0]) * k - mvx as f32,
-                            f32::from_bits(v[1]) * k - mvy as f32,
-                        )
-                    } else {
-                        (f32::from_bits(v[0]) * k, f32::from_bits(v[1]) * k)
-                    };
-                    verts.push(Rvx {
-                        x,
-                        y,
-                        z: f32::from_bits(v[2]),
-                        rhw: f32::from_bits(v[3]),
-                        color: v[4],
-                        specular: v[5],
-                        u: f32::from_bits(v[6]),
-                        v: f32::from_bits(v[7]),
-                    });
-                }
-                self.thrash
-                    .draw_mesh(&verts, raw_indices, [1.0; 4])?;
+            } else {
+                self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
             }
+            self.thrash.set_state(
+                nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
+                if flags & 8 != 0 { 1u32 } else { 0u32 },
+            );
+            // Round322: journal key13 (texture address mode) is per-draw
+            // in the mirror: 95/184 draws use 1 = REPEAT (ground/road
+            // UVs like v=3.99, 2.61, 3.31 wrap), 89/184 use 0 = CLAMP.
+            // Round320/321 left TEXTURE_ADDRESS at the main HUD's 0 for
+            // every mirror draw, so the repeat draws sampled the atlas
+            // edge all the way across (top residual mirror draws 7357,
+            // 7355, 7356 (slot192, uv v 3.99..2.6), 7317/7316 (158)).
+            // Set it per draw from flag bit4 (key13==1).
+            self.thrash.set_state(
+                nfs4_gfx::thrash::state::TEXTURE_ADDRESS,
+                if flags & 16 != 0 { 1u32 } else { 0u32 },
+            );
+            self.thrash.set_texture(tex);
+            let (fv, fi, nv, ni) =
+                (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            // Round386: mirror-tail rows 182/183 (journal7392/7393
+            // bezel) come from the recovered sub_4D5B60 formula.
+            let generated = retail_hud_formula_data::mirror_vertices(i);
+            let raw_vertices: &[[u32; 8]] = generated
+                .as_ref()
+                .map(|g| g.vertices.as_slice())
+                .unwrap_or(&data::VERTS[fv..fv + nv]);
+            let raw_indices: &[u32] = generated
+                .as_ref()
+                .map(|g| g.indices.as_slice())
+                .unwrap_or(&data::INDICES[fi..fi + ni]);
+            let mut verts: Vec<Rvx> = Vec::with_capacity(nv);
+            for j in 0..nv {
+                let v = raw_vertices[j];
+                // Journal mirror x/y are already global screen pixels
+                // (4K: 1380..2245 x 14..311, incl. the 7392/7393 bezel
+                // ring at x 1380..1435 / y 0..328).
+                let (x, y) = (f32::from_bits(v[0]) * k, f32::from_bits(v[1]) * k);
+                verts.push(Rvx {
+                    x,
+                    y,
+                    z: f32::from_bits(v[2]),
+                    rhw: f32::from_bits(v[3]),
+                    color: v[4],
+                    specular: v[5],
+                    u: f32::from_bits(v[6]),
+                    v: f32::from_bits(v[7]),
+                });
+            }
+            self.thrash
+                .draw_mesh(&verts, raw_indices, [1.0; 4])?;
         }
         self.thrash.set_texture(None);
         Ok(())

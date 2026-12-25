@@ -28,6 +28,10 @@ use nfs4_gfx::thrash::Rvx;
 use crate::sky_cloud_data::{
     CLOUD_GRID_COLORS, CLOUD_GRID_N, CLOUD_GRID_POINTS, CLOUD_GRID_POS_BITS, CLOUD_GRID_UV_BITS,
 };
+use crate::sky_cloud_run8::{
+    RUN8_CLOUD_GRID_COLORS, RUN8_CLOUD_GRID_POS_BITS, RUN8_CLOUD_GRID_UV_BITS,
+    RUN8_CLOUD_UV_V_OFFSET,
+};
 use crate::sky_cloud_tick451::{
     CLOUD_TICK451_OVERLAY_BITS, CLOUD_TICK451_OVERLAY_STRIDE, CLOUD_TICK451_OVERLAY_VERTS,
 };
@@ -166,6 +170,7 @@ fn cloud_project(
     up: [f32; 3],
     forward: [f32; 3],
     focal: f32,
+    uv_v_offset: f32,
 ) -> (CloudVert, u32) {
     // Memory grid x/z are camera-relative, y is the world height: the world
     // point is (cam.x + p.x, p.y, cam.z + p.z), so d = (p.x, p.y-cam.y, p.z).
@@ -204,7 +209,7 @@ fn cloud_project(
             y,
             rhw,
             u: uv[0],
-            v: uv[1] + CLOUD_UV_V_OFFSET,
+            v: uv[1] + uv_v_offset,
             color: cloud_color_parts(color),
         },
         flag,
@@ -239,6 +244,33 @@ fn cloud_lerp(a: &CloudVert, b: &CloudVert, t: f32) -> CloudVert {
     }
 }
 
+fn cloud_clip_by_plane(
+    mut poly: Vec<CloudVert>,
+    plane: impl Fn(&CloudVert) -> f32,
+) -> Vec<CloudVert> {
+    if poly.is_empty() {
+        return poly;
+    }
+    let mut out = Vec::with_capacity(poly.len() + 1);
+    let mut prev = *poly.last().unwrap();
+    let mut fprev = plane(&prev);
+    for cur in poly.drain(..) {
+        let fcur = plane(&cur);
+        if fcur >= -1e-9 {
+            if fprev < -1e-9 {
+                out.push(cloud_lerp(&prev, &cur, fprev / (fprev - fcur)));
+            }
+            out.push(cur);
+        } else if fprev >= -1e-9 {
+            out.push(cloud_lerp(&prev, &cur, fprev / (fprev - fcur)));
+            // } else: both outside, nothing emitted.
+        }
+        prev = cur;
+        fprev = fcur;
+    }
+    out
+}
+
 fn cloud_clip_triangle(tri: [CloudVert; 3]) -> Vec<CloudVert> {
     let mut poly = tri.to_vec();
     // (axis, boundary, keep_ge): x>=0, x<=3840, y>=120, y<=2040.
@@ -252,7 +284,7 @@ fn cloud_clip_triangle(tri: [CloudVert; 3]) -> Vec<CloudVert> {
         if poly.is_empty() {
             return poly;
         }
-        let plane = |p: &CloudVert| -> f32 {
+        poly = cloud_clip_by_plane(poly, |p: &CloudVert| -> f32 {
             let coord = if axis == 0 { p.x } else { p.y };
             let w = 1.0 / p.rhw;
             let v = (coord - bound) * w;
@@ -261,27 +293,38 @@ fn cloud_clip_triangle(tri: [CloudVert; 3]) -> Vec<CloudVert> {
             } else {
                 -v
             }
-        };
-        let mut out = Vec::with_capacity(poly.len() + 1);
-        let mut prev = *poly.last().unwrap();
-        let mut fprev = plane(&prev);
-        for cur in poly {
-            let fcur = plane(&cur);
-            if fcur >= -1e-9 {
-                if fprev < -1e-9 {
-                    out.push(cloud_lerp(&prev, &cur, fprev / (fprev - fcur)));
-                }
-                out.push(cur);
-            } else if fprev >= -1e-9 {
-                out.push(cloud_lerp(&prev, &cur, fprev / (fprev - fcur)));
-                // } else: both outside, nothing emitted.
-            }
-            prev = cur;
-            fprev = fcur;
-        }
-        poly = out;
+        });
     }
     poly
+}
+
+/// Round667 s4-p208run8: the cloud path additionally clips against the
+/// near plane `w >= 1` (rhw <= 1), which is the out-code bit 16 of
+/// `sub_4CE1A0` (`rhw < 0 || rhw >= 1`).  Without it, a cloud cell that
+/// straddles the horizon (run8 grid cell (4,2), vertex (4,3) has w = -20.1)
+/// survives through the x/y planes only as a degenerate sliver with
+/// rhw = 591.56 / z = -472, which the retail tick451 buffer does not contain.
+fn cloud_clip_triangle_with_near(tri: [CloudVert; 3]) -> Vec<CloudVert> {
+    let mut poly = cloud_clip_triangle(tri);
+    if poly.is_empty() {
+        return poly;
+    }
+    cloud_clip_by_plane(poly, |p: &CloudVert| -> f32 { 1.0 / p.rhw - 1.0 })
+}
+
+/// Round667 s4-p208run8: the triangle-fan apex of a clipped cloud polygon is
+/// its left-most vertex (screen-space min x; ties broken by min y).  Clip
+/// intersections on the x=0 boundary come out a few 1e-5 px apart in f32, so
+/// x values within 1e-3 px are treated as tied before comparing y.
+fn cloud_leftmost_fan_start(poly: &[CloudVert]) -> usize {
+    let mut best = 0usize;
+    for k in 1..poly.len() {
+        let dx = poly[k].x - poly[best].x;
+        if dx < -1e-3 || (dx.abs() <= 1e-3 && poly[k].y < poly[best].y) {
+            best = k;
+        }
+    }
+    best
 }
 
 fn cloud_to_rvx(v: &CloudVert, scale: f32) -> Rvx {
@@ -350,28 +393,82 @@ pub fn cloud_layer_draws(
     focal_4k: f32,
     scale: f32,
 ) -> Vec<(Vec<Rvx>, Vec<u32>)> {
+    cloud_layer_draws_with_grid(
+        &CLOUD_GRID_POS_BITS,
+        &CLOUD_GRID_UV_BITS,
+        &CLOUD_GRID_COLORS,
+        CLOUD_UV_V_OFFSET,
+        cam,
+        right,
+        up,
+        forward,
+        focal_4k,
+        scale,
+    )
+}
+
+/// Round667 s4-p208run8: debug-only same-run cloud grid overlay.  The grid is
+/// the 13x13 array captured in the run8 retail process (the same process that
+/// produced `primary_seq3720_tick451.bin`), and the v offset is its tick450
+/// scroll_v (0x3f2cccfa), which is exactly the minimum direct v of the run8
+/// tick451 v4 cloud draw.  Selected by `NFS4_CAPTURED_CLOUD_GRID_RUN8`.
+pub fn cloud_layer_draws_run8(
+    cam: [f32; 3],
+    right: [f32; 3],
+    up: [f32; 3],
+    forward: [f32; 3],
+    focal_4k: f32,
+    scale: f32,
+) -> Vec<(Vec<Rvx>, Vec<u32>)> {
+    cloud_layer_draws_with_grid(
+        &RUN8_CLOUD_GRID_POS_BITS,
+        &RUN8_CLOUD_GRID_UV_BITS,
+        &RUN8_CLOUD_GRID_COLORS,
+        RUN8_CLOUD_UV_V_OFFSET,
+        cam,
+        right,
+        up,
+        forward,
+        focal_4k,
+        scale,
+    )
+}
+
+fn cloud_layer_draws_with_grid(
+    grid_pos_bits: &[u32],
+    grid_uv_bits: &[u32],
+    grid_colors: &[u32],
+    uv_v_offset: f32,
+    cam: [f32; 3],
+    right: [f32; 3],
+    up: [f32; 3],
+    forward: [f32; 3],
+    focal_4k: f32,
+    scale: f32,
+) -> Vec<(Vec<Rvx>, Vec<u32>)> {
     let n = CLOUD_GRID_N;
     assert_eq!(CLOUD_GRID_POINTS, n * n);
     let mut pts: Vec<(CloudVert, u32)> = Vec::with_capacity(CLOUD_GRID_POINTS);
     for k in 0..CLOUD_GRID_POINTS {
         let p = [
-            f32::from_bits(CLOUD_GRID_POS_BITS[k * 3]),
-            f32::from_bits(CLOUD_GRID_POS_BITS[k * 3 + 1]),
-            f32::from_bits(CLOUD_GRID_POS_BITS[k * 3 + 2]),
+            f32::from_bits(grid_pos_bits[k * 3]),
+            f32::from_bits(grid_pos_bits[k * 3 + 1]),
+            f32::from_bits(grid_pos_bits[k * 3 + 2]),
         ];
         let uv = [
-            f32::from_bits(CLOUD_GRID_UV_BITS[k * 2]),
-            f32::from_bits(CLOUD_GRID_UV_BITS[k * 2 + 1]),
+            f32::from_bits(grid_uv_bits[k * 2]),
+            f32::from_bits(grid_uv_bits[k * 2 + 1]),
         ];
         pts.push(cloud_project(
             p,
             uv,
-            CLOUD_GRID_COLORS[k],
+            grid_colors[k],
             cam,
             right,
             up,
             forward,
             focal_4k,
+            uv_v_offset,
         ));
     }
     let mut draws: Vec<(Vec<Rvx>, Vec<u32>)> = Vec::new();
@@ -397,11 +494,21 @@ pub fn cloud_layer_draws(
             }
             // Partially clipped THRASH quad: the two triangles (A,B,C) and
             // (A,C,D) are clipped separately and emitted as triangle lists.
+            // Round667 s4-p208run8: the retail triangle fan starts at the
+            // clipped polygon's left-most vertex (min x, ties min y), not at
+            // SH's first output vertex.  Journal draw16 starts at the leftmost
+            // vertex grid(7,1); the run8 tick451 v4 cloud matches 104/104
+            // triangles under this rule (the former poly[0] fan gave 90/104;
+            // 14 clipped-quad triangles missed the canonical-XY key because
+            // the two fans pick the other diagonal).  The near-plane clip
+            // drops the near-horizon sliver of cell (4,2).
             for tri in [[a, b, c], [a, c, d]] {
-                let poly = cloud_clip_triangle([tri[0].0, tri[1].0, tri[2].0]);
+                let mut poly = cloud_clip_triangle_with_near([tri[0].0, tri[1].0, tri[2].0]);
                 if poly.len() < 3 {
                     continue;
                 }
+                let start = cloud_leftmost_fan_start(&poly);
+                poly.rotate_left(start);
                 let mut verts = Vec::with_capacity((poly.len() - 2) * 3);
                 for k in 1..(poly.len() - 1) {
                     verts.push(cloud_to_rvx(&poly[0], scale));
@@ -927,6 +1034,10 @@ mod tests {
         let (v0, idx0) = &draws[0];
         assert_eq!(v0.len(), 6);
         assert_eq!(idx0, &vec![0, 1, 2, 3, 4, 5]);
+        // Round667: the retail triangle fan starts at the left-most clipped
+        // polygon vertex, so journal draw16's first vertex is grid(7,1)
+        // (3717.28369, 752.269226), not the x=3840 intersection.
+        assert!((v0[0].x - 3717.28369).abs() < 0.02 && (v0[0].y - 752.269226).abs() < 0.02);
         assert!(v0.iter().any(|v| (v.x - 3717.28369).abs() < 0.02
             && (v.y - 752.269226).abs() < 0.02
             && (v.rhw - 0.000628135283).abs() < 1e-8
@@ -1140,5 +1251,102 @@ mod tests {
         assert_eq!(v[0].u, 7.0);
         assert_eq!(v[0].v.to_bits(), 0x3FD6667D);
         assert_eq!(v.len() % 3, 0);
+    }
+
+    fn run8_tick451_cloud_draws() -> Vec<(Vec<Rvx>, Vec<u32>)> {
+        const POS: [f32; 3] = [-79.840_416, 8.642_099, 64.264_13];
+        const RIGHT: [f32; 3] = [-0.586_234_5, 3.725_290_3e-7, -0.810_029_27];
+        const UP: [f32; 3] = [0.102_172_85, 0.991_973_9, -0.073_944_09];
+        const FORWARD: [f32; 3] = [0.803_588_87, -0.126_159_67, -0.581_573_5];
+        let focal = 1080.0 / ((73.479_85_f32).to_radians() * 0.5).tan();
+        cloud_layer_draws_run8(POS, RIGHT, UP, FORWARD, focal, 960.0 / 3840.0)
+    }
+
+    /// Round667 s4-p208run8: the same-run run8 cloud grid + tick450 scroll_v
+    /// (0x3f2cccfa = tick451 v4 min direct v) reproduces the run8 tick451 v4
+    /// cloud draw: 58 draws / 104 tris / 312 verts, and the first clipped quad
+    /// fan starts at its left-most vertex (pixel 929.64134, 185.99150) with
+    /// the v4 colour 0x66666666 and direct uv (7.0, 1.6750027).
+    #[test]
+    fn run8_cloud_grid_reproduces_tick451_cloud_draw_counts_and_first_fan() {
+        let draws = run8_tick451_cloud_draws();
+        assert_eq!(draws.len(), 58);
+        let tris: usize = draws.iter().map(|(_, i)| i.len() / 3).sum();
+        assert_eq!(tris, 104);
+        let nv: usize = draws.iter().map(|(v, _)| v.len()).sum();
+        // 33 full-inside indexed quads (4v/6i) + 13 clipped quads + 12 clipped
+        // tris: 58 draws / 104 tris / 246 unique vertices (the trace expands
+        // the indexed quads to 312 triangle-list vertices = the v4 count).
+        assert_eq!(nv, 246);
+        for (v, _) in &draws {
+            for p in v {
+                assert!(p.rhw > 0.0 && p.rhw < 1.0, "rhw {}", p.rhw);
+            }
+        }
+        let (v0, idx0) = &draws[0];
+        assert_eq!(v0.len(), 6);
+        assert_eq!(idx0, &vec![0, 1, 2, 3, 4, 5]);
+        assert!((v0[0].x - 929.641_34).abs() < 0.01, "x {}", v0[0].x);
+        assert!((v0[0].y - 185.991_5).abs() < 0.01, "y {}", v0[0].y);
+        assert_eq!(v0[0].color, 0x6666_6666);
+        assert_eq!(v0[0].u, 7.0);
+        assert_eq!(v0[0].v.to_bits(), 1.675_002_7_f32.to_bits());
+        assert!((v0[2].x - 960.000_05).abs() < 0.01);
+    }
+
+    #[test]
+    fn cloud_clipped_fan_apex_is_the_leftmost_vertex() {
+        let cv = |x: f32, y: f32, rhw: f32| CloudVert {
+            x,
+            y,
+            rhw,
+            u: 0.0,
+            v: 0.0,
+            color: [0.0; 4],
+        };
+        // Journal draw16 clipped quad (x=3840 intersections are not left-most).
+        let journal = [
+            cv(3840.0, 754.316, 0.000635),
+            cv(3840.0, 780.074, 0.000556),
+            cv(3745.146, 782.544, 0.000539),
+            cv(3717.284, 752.269, 0.000628),
+        ];
+        assert_eq!(cloud_leftmost_fan_start(&journal), 3);
+        // x=0 boundary intersections come out 1e-5 px apart in f32: the y
+        // tie-break picks the (0,120) corner (run8 cell (7,7)).
+        let tie = [
+            cv(5.343_8e-6, 172.777, 0.002),
+            cv(1.053_66e-5, 120.0, 0.002),
+            cv(12.565, 120.0, 0.002),
+            cv(89.043, 188.166, 0.002),
+        ];
+        assert_eq!(cloud_leftmost_fan_start(&tie), 1);
+    }
+
+    #[test]
+    fn cloud_near_plane_clip_drops_geometry_behind_w_eq_1() {
+        let cv = |x: f32, y: f32, rhw: f32| CloudVert {
+            x,
+            y,
+            rhw,
+            u: 0.0,
+            v: 0.0,
+            color: [0.0; 4],
+        };
+        // Inside the x/y window but rhw > 1 (w < 1): only the near plane
+        // can remove it.  This is the run8 cell (4,2) sliver class.
+        let behind = [
+            cv(1000.0, 500.0, 2.0),
+            cv(1100.0, 500.0, 3.0),
+            cv(1000.0, 600.0, 2.5),
+        ];
+        assert_eq!(cloud_clip_triangle(behind).len(), 3);
+        assert!(cloud_clip_triangle_with_near(behind).is_empty());
+        let front = [
+            cv(1000.0, 500.0, 0.0005),
+            cv(1100.0, 500.0, 0.0006),
+            cv(1000.0, 600.0, 0.00055),
+        ];
+        assert_eq!(cloud_clip_triangle_with_near(front).len(), 3);
     }
 }

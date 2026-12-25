@@ -35,6 +35,7 @@ pub mod scene;
 pub mod sector;
 pub mod sky;
 mod sky_cloud_data;
+mod sky_cloud_run8;
 mod sky_cloud_tick451;
 pub mod standings;
 pub mod timing;
@@ -4844,6 +4845,17 @@ impl Engine {
                 // (post-clip, 312v) is injected verbatim here instead.
                 let cloud_draws = if std::env::var("NFS4_CAPTURED_CLOUD_TICK451").is_ok() {
                     sky::cloud_tick451_overlay_draws(lw, lh)
+                } else if std::env::var("NFS4_CAPTURED_CLOUD_GRID_RUN8").is_ok() {
+                    // Round667 s4-p208run8: same-run cloud simulation grid
+                    // (run8 tick450, static; scroll_v 0x3f2cccfa = tick451 v4 min v).
+                    sky::cloud_layer_draws_run8(
+                        self.camera.position.to_array(),
+                        right,
+                        up,
+                        forward,
+                        focal,
+                        lh / 2160.0,
+                    )
                 } else {
                     sky::cloud_layer_draws(
                         self.camera.position.to_array(),

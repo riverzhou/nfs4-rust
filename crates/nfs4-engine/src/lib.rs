@@ -1093,6 +1093,13 @@ struct Rival {
 
 struct CarInstance {
     mesh: Mesh,
+    /// Round 727: per-vertex copy of the source FCE triangle's "two-sided" bit
+    /// (`flags & 4`, retail runtime flag bit0). Everything else is back-face
+    /// culled per frame with the same winding test as retail sub_4F0A70.
+    two_sided: Vec<bool>,
+    /// Round 727: source FCE triangle flags per vertex (for alpha=63 when
+    /// `flags & 8`, retail sub_4F0860's alpha byte).
+    shade_flags: Vec<u32>,
     pos: glam::Vec3,
     yaw: f32,
     speed: f32,
@@ -1524,6 +1531,10 @@ pub struct Engine {
     fog_end: f32,
     gpu_fog: bool,
     lighting_enabled: bool,
+    /// Round 727: captured racer0 basis (`raw_ad4` rows at +0x34/+0x40/+0x4c)
+    /// and paint RGB (`racer+0x98C`), used for the own-car retail vertex shade.
+    captured_own_basis: Option<[[f32; 3]; 3]>,
+    captured_own_paint: Option<[u8; 3]>,
     billboards_enabled: bool,
     foliage_alpha_ref: f32,
     gamma: f32,
@@ -1741,6 +1752,8 @@ impl Engine {
             // tuned and, at the HILLS grid, false-positive tunnel grading
             // (inside_tunnel raycast hit).  Opt in with render.lighting=true.
             lighting_enabled: false,
+            captured_own_basis: None,
+            captured_own_paint: None,
             billboards_enabled: true,
             foliage_alpha_ref: 0.35,
             gamma: 1.0,
@@ -6603,10 +6616,24 @@ impl Engine {
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(self.car_scale);
+            // Round 727: the captured racer0 basis (raw_ad4 +0x34/+0x40/+0x4c)
+            // is a full rotation (yaw + the suspension pitch/roll), not a pure
+            // Y rotation. Use its axes for the own-car model so the geometry and
+            // the sub_4F0A70 winding test see the same pose as retail.
+            let own_rotation = match self.captured_own_basis {
+                Some(b) if std::env::var("NFS4_OWN_BASIS_OFF").is_err() => glam::Mat4::from_mat3(
+                    glam::Mat3::from_cols(
+                        glam::Vec3::from_array(b[0]),
+                        glam::Vec3::from_array(b[1]),
+                        glam::Vec3::from_array(b[2]),
+                    ),
+                ),
+                _ => glam::Mat4::from_rotation_y(car.yaw)
+                    * glam::Mat4::from_rotation_z(car.roll)
+                    * glam::Mat4::from_rotation_x(car.pitch),
+            };
             let model = glam::Mat4::from_translation(car.pos + glam::Vec3::Y * car.y_off)
-                * glam::Mat4::from_rotation_y(car.yaw)
-                * glam::Mat4::from_rotation_z(car.roll)
-                * glam::Mat4::from_rotation_x(car.pitch)
+                * own_rotation
                 * glam::Mat4::from_scale(glam::Vec3::splat(car_scale));
             // Contact shadow: nested translucent quads (retail draws a soft blob
             // under each car, not a hard black patch).
@@ -6657,9 +6684,20 @@ impl Engine {
                 log::info!("car uv range u {u0:.3}..{u1:.3} v {v0:.3}..{v1:.3}");
             }
             let mut car_rvx = Vec::with_capacity(car.mesh.vertices.len());
-            for v in &car.mesh.vertices {
+            for (vi, v) in car.mesh.vertices.iter().enumerate() {
                 let clip = vp * model * v.position.extend(1.0);
-                let color = match lighting {
+                let own_retail = match (self.captured_own_paint, self.captured_own_basis) {
+                    (Some(paint), Some(basis)) => Some(
+                        crate::retail_runtime_layers::own_vertex_color_retail(
+                            paint,
+                            [v.normal.x, v.normal.y, v.normal.z],
+                            car.shade_flags.get(vi).copied().unwrap_or(0),
+                            &basis,
+                        ),
+                    ),
+                    _ => None,
+                };
+                let color = if let Some(c) = own_retail { c } else { match lighting {
                     Some(l) => {
                         let wn = glam::Mat3::from_mat4(model) * v.normal;
                         let mut shade = l.shade(wn);
@@ -6724,7 +6762,7 @@ impl Engine {
                         (base & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0)
                     }
                     None => v.color,
-                };
+                } };
                 car_rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
             }
             let first_vertex = self.thrash.upload_vertices(&car_rvx);
@@ -6745,8 +6783,28 @@ impl Engine {
                 }
                 let tex = self.textures.get(&batch.texture).copied();
                 self.thrash.set_texture(tex);
-                self.thrash
-                    .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
+                // Round 727: retail sub_4F0A70 triangle submission. `two_sided`
+                // (source flags & 4) always draws; the rest only when the
+                // projected winding is front-facing. Same test as the retail
+                // code: A = (y0-y1)(x2-x1), B = (y2-y1)(x0-x1); submit when
+                // !(A > B) (dword_823C88 == 0 in the captured state).
+                let mut kept: Vec<u32> = Vec::with_capacity(batch.indices.len());
+                for tri in batch.indices.chunks_exact(3) {
+                    let (a, b, c) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
+                    let (p0, p1, p2) = (&car_rvx[a], &car_rvx[b], &car_rvx[c]);
+                    let lhs = (p0.y - p1.y) * (p2.x - p1.x);
+                    let rhs = (p2.y - p1.y) * (p0.x - p1.x);
+                    if car.two_sided.get(a).copied().unwrap_or(false) || !(lhs > rhs) {
+                        kept.extend_from_slice(tri);
+                    }
+                }
+                if kept.len() == batch.indices.len() {
+                    self.thrash
+                        .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
+                } else if !kept.is_empty() {
+                    self.thrash
+                        .draw_indices(first_vertex, &kept, [1.0; 4])?;
+                }
             }
             // Retail pipelines use VK_CULL_MODE_NONE (verified in the RenderDoc
             // capture), so keep everything double-sided.
@@ -12151,6 +12209,35 @@ impl Engine {
         yaw: f32,
     ) -> Result<()> {
         let car = nfs4_assets::car::load(data, name)?;
+        // Round 727: retail tints the player's own livery sheet exactly like the
+        // rivals (sub_4EF920 / sub_508610). The R725 tick451 RDC texture 1005
+        // bound to the own-car draws equals tint_rival_texture_hsv(car00.tga,
+        // FCE tables, River paint 139/14/210) on 99.5% of texels (MAE 0.2) — so
+        // apply the same retail conversion when the captured overlay supplies
+        // the player's paint HSV (hud_opponents grid slot 0 "River").
+        let own_paint_hsv: Option<[u8; 3]> = std::env::var("NFS4_CAPTURED_OWN_PAINT_HSV")
+            .ok()
+            .and_then(|spec| {
+                let mut it = spec.split(':');
+                Some([
+                    it.next()?.trim().parse().ok()?,
+                    it.next()?.trim().parse().ok()?,
+                    it.next()?.trim().parse().ok()?,
+                ])
+            });
+        let own_tint_tables = if own_paint_hsv.is_some() {
+            data.read_archive_member(&format!("DATA/CARS/{name}/CAR.VIV"), "car.fce")
+                .ok()
+                .and_then(|bytes| crate::retail_car_tint::FceTintTables::parse(&bytes))
+        } else {
+            None
+        };
+        // RacerInfo+0x6C is 0 for the player (River is not in the rival driver
+        // table), so the livery C12/mask row uses driver index 0.
+        let own_driver_idx: usize = std::env::var("NFS4_CAPTURED_OWN_PALETTE_IDX")
+            .ok()
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0);
         // The paint colour lives in the texture, not the vertex colours: the
         // vertex path already clips (a 2.2x blue multiplier saturates at the
         // same 186 the 1.4x one produces). NFS4_CAR_TEX_TINT scales the sheet
@@ -12163,9 +12250,24 @@ impl Engine {
             })
             .unwrap_or([1.0, 1.0, 1.0]);
         for (page, image) in &car.textures {
+            let retail_tinted = if *page == 0 {
+                own_paint_hsv.zip(own_tint_tables.as_ref()).map(|(hsv, t)| {
+                    crate::retail_car_tint::tint_rival_texture_hsv(
+                        &image.rgba,
+                        image.width,
+                        image.height,
+                        t,
+                        hsv,
+                        Some(own_driver_idx),
+                    )
+                })
+            } else {
+                None
+            };
+            let base = retail_tinted.as_deref().unwrap_or(&image.rgba);
             let tinted;
             let rgba = if tex_tint != [1.0, 1.0, 1.0] {
-                let mut px = image.rgba.clone();
+                let mut px = base.to_vec();
                 for c in px.chunks_mut(4) {
                     // Leave the saturated lenses alone: the tint exists to move
                     // the grey paint towards the reference's lavender-white, and
@@ -12182,7 +12284,7 @@ impl Engine {
                 tinted = px;
                 &tinted[..]
             } else {
-                &image.rgba[..]
+                base
             };
             match self.thrash.alloc_texture(image.width, image.height, rgba) {
                 Ok(tex) => {
@@ -12221,6 +12323,18 @@ impl Engine {
         }
         let mut mesh = Mesh::default();
         let mut added = 0usize;
+        let mut car_two_sided: Vec<bool> = Vec::new();
+        let mut car_shade_flags: Vec<u32> = Vec::new();
+        // Round 727: retail models every part relative to the body part's
+        // mount point. Fitted from R725 tick451 RDC (exact to 6e-7): a part's
+        // world translation is part.position - :HB.position.
+        let body_origin = car
+            .fce
+            .parts
+            .iter()
+            .find(|p| p.name == ":HB")
+            .map(|p| glam::Vec3::from_array(p.position))
+            .unwrap_or(glam::Vec3::ZERO);
         let page_filter = std::env::var("NFS4_CAR_PAGE")
             .ok()
             .and_then(|v| v.parse::<u32>().ok());
@@ -12328,61 +12442,57 @@ impl Engine {
                 .and_then(|pi| car.fce.parts.get(pi))
                 .map(|p| {
                     let n = p.name.as_str();
-                    // Mirrors (:ORM/:OLM) and trim (:TB) belong to every set.
-                    n.starts_with(":OR")
-                        || n.starts_with(":OL")
-                        || n.starts_with(":T")
-                        || match lod.as_str() {
-                            "l" => n.starts_with(":L") && n.as_bytes().get(2) == Some(&b'B'),
-                            "m" => {
-                                n.starts_with(":M") && n.as_bytes().get(2) == Some(&b'B')
-                                    || n.starts_with(":ML")
-                            }
-                            _ => n.starts_with(":H"),
+                    // Round 727 (R725 tick451 RDC, own car): the exterior chase
+                    // view draws :HB, the high-LOD wheels, the two mirrors and
+                    // the close-detail :OC/:OD/:OH parts (retail sub_50DD60);
+                    // :OL and :TB are NOT drawn for this car.
+                    match lod.as_str() {
+                        "l" => n.starts_with(":L") && n.as_bytes().get(2) == Some(&b'B'),
+                        "m" => {
+                            n.starts_with(":M") && n.as_bytes().get(2) == Some(&b'B')
+                                || n.starts_with(":ML")
                         }
+                        _ => {
+                            n.starts_with(":H")
+                                || matches!(n, ":OC" | ":OD" | ":OH" | ":ORM" | ":OLM")
+                        }
+                    }
                 })
                 .unwrap_or(true);
             if !lod_ok {
                 continue;
             }
-            // Damage classes: the FCE splits every body into undamaged (flags&3
-            // == 0), damage-level-1 (1) and damage-level-2 (2) triangle sets.
-            // Drawing all three stacked the variants, but drawing only the flag-0
-            // set dropped the rear wing, which ships in the flag-1 group - the
-            // "boxy" car this view had. f01 keeps the undamaged body plus the
-            // wing and leaves the flag-2 damage decals (black seams) out.
+            // Round 727: retail never filters the own car by the "damage
+            // class" low bits. sub_4F0A70 submits a triangle when runtime flag
+            // bit0 (source FCE flags & 4 -> two-sided) is set, otherwise only
+            // when the projected winding faces the camera (sub_454100). Record
+            // the two-sided bit per vertex; the draw loop applies the facing
+            // test to the per-frame Rvx. NFS4_CAR_FLAGS_MODE stays as an
+            // explicit debug override of the legacy damage-class selection.
             let wheels = part_idx
                 .and_then(|pi| car.fce.parts.get(pi))
                 .map(|p| p.name.ends_with('W'))
                 .unwrap_or(false);
             if flag_filter.is_none() && !wheels {
-                let mode = std::env::var("NFS4_CAR_FLAGS_MODE").unwrap_or_else(|_| {
-                    if std::env::var("NFS4_CAR_ALL_TRIS").is_ok() {
-                        "all".to_string()
-                    } else {
-                        "f01".to_string()
+                if let Ok(mode) = std::env::var("NFS4_CAR_FLAGS_MODE") {
+                    let keep = match mode.as_str() {
+                        "even" => tri.flags & 3 == 0,
+                        "odd" => tri.flags & 3 != 0,
+                        "low0" => tri.flags & 0x0F == 0,
+                        "b16" => tri.flags & 0x10 != 0,
+                        "f01" => tri.flags & 3 != 2,
+                        "f0" => tri.flags & 3 == 0,
+                        "f1" => tri.flags & 3 == 1,
+                        "f2" => tri.flags & 3 == 2,
+                        "nob16" => tri.flags & 0x10 == 0,
+                        _ => true,
+                    };
+                    if !keep {
+                        continue;
                     }
-                });
-                let keep = match mode.as_str() {
-                    "even" => tri.flags & 3 == 0,
-                    "odd" => tri.flags & 3 != 0,
-                    "low0" => tri.flags & 0x0F == 0,
-                    "b16" => tri.flags & 0x10 != 0,
-                    // Undamaged body plus one damage-class subset: the rear wing
-                    // ships in the flag-1 triangles while the flag-2 set carries
-                    // the damage decals that show as black seams.
-                    "f01" => tri.flags & 3 != 2,
-                    "f0" => tri.flags & 3 == 0,
-                    "f1" => tri.flags & 3 == 1,
-                    "f2" => tri.flags & 3 == 2,
-                    "all" => true,
-                    "nob16" => tri.flags & 0x10 == 0,
-                    _ => true,
-                };
-                if !keep {
-                    continue;
                 }
             }
+            let two_sided = tri.flags & 4 != 0;
             let key = format!("car:{}", tri.texture_page);
             if !self.textures.contains_key(&key) {
                 continue;
@@ -12406,8 +12516,7 @@ impl Engine {
             // car's centre.
             let part_offset = part_idx
                 .and_then(|pi| car.fce.parts.get(pi))
-                .filter(|p| p.name.ends_with('W'))
-                .map(|p| glam::Vec3::from_array(p.position))
+                .map(|p| glam::Vec3::from_array(p.position) - body_origin)
                 .unwrap_or(glam::Vec3::ZERO);
             for (i, &vi) in oriented.iter().enumerate() {
                 mesh.vertices.push(SceneVertex {
@@ -12448,6 +12557,8 @@ impl Engine {
                     retail_shadow_view: false,
                 });
             }
+            car_two_sided.extend_from_slice(&[two_sided, two_sided, two_sided]);
+            car_shade_flags.extend_from_slice(&[tri.flags, tri.flags, tri.flags]);
             if let Some(batch) = mesh.batches.iter_mut().find(|b| b.texture == key) {
                 batch.indices.extend_from_slice(&[base, base + 1, base + 2]);
             } else {
@@ -12840,6 +12951,8 @@ impl Engine {
         log::info!("police enabled: {}", self.police_enabled);
         self.car = Some(CarInstance {
             mesh,
+            two_sided: car_two_sided,
+            shade_flags: car_shade_flags,
             pos: position,
             yaw,
             speed: 0.0,
@@ -13796,6 +13909,7 @@ impl Engine {
         bases: &[[[f32; 3]; 3]],
         shadow_ground: &[([f32; 9], [f32; 3])],
     ) {
+        self.captured_own_basis = bases.first().copied();
         if let (Some(car), Some(p)) = (self.car.as_mut(), racers.first()) {
             car.pos = glam::Vec3::from_array(*p);
             car.y_off = 0.0;
@@ -13882,6 +13996,13 @@ impl Engine {
     /// vertex colour is the retail integer HSV formula of `sub_50D6F0`
     /// (`rival_206_colors`), not the legacy `NFS4_CAPTURED_PRIMARY_K` scale.
     pub fn set_captured_rival_paint(&mut self, paint: &[u32], vh: &[u32]) {
+        self.captured_own_paint = paint.first().map(|p| {
+            [
+                ((p >> 16) & 0xFF) as u8,
+                ((p >> 8) & 0xFF) as u8,
+                (p & 0xFF) as u8,
+            ]
+        });
         let mut set = 0usize;
         for (i, r) in self.rivals.iter_mut().enumerate() {
             r.captured_paint = paint.get(i + 1).copied();

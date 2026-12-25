@@ -282,6 +282,31 @@ fn main() -> Result<()> {
                     }
                 }
             }
+            // Round 727: player paint HSV (hud_opponents grid slot 0 "River") so
+            // the own-car livery sheet uses the same retail tint as the rivals.
+            // R725 tick451 RDC texture 1005 (bound to the own-car draws) is
+            // reproduced by tint_rival_texture_hsv(..., [139,14,210]) on 99.5%
+            // of texels, so this is data-derived, not a pixel-tuned tint.
+            if let Some(arr) = v["hud_opponents"].as_array() {
+                if let Some(e) = arr
+                    .iter()
+                    .find(|e| e["grid_slot"].as_u64() == Some(0) && e["name"].as_str() == Some("River"))
+                    .or_else(|| arr.iter().find(|e| e["name"].as_str() == Some("River")))
+                {
+                    if let Some(p) = e["paint_hsv"].as_array() {
+                        if p.len() == 3 {
+                            let spec = format!(
+                                "{}:{}:{}",
+                                p[0].as_u64().unwrap_or(0).min(255),
+                                p[1].as_u64().unwrap_or(0).min(255),
+                                p[2].as_u64().unwrap_or(0).min(255)
+                            );
+                            std::env::set_var("NFS4_CAPTURED_OWN_PAINT_HSV", &spec);
+                            log::warn!("DEBUG captured own-car paint HSV: {spec}");
+                        }
+                    }
+                }
+            }
             // Round 688: the overlay's `rival_extra_parts` field is gone.
             // `sub_50DD60` part selection is the state predicate
             // `depth = forward·(racer.pos − camera.pos)` + `RacerInfo+0x10`

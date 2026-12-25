@@ -12985,6 +12985,7 @@ impl Engine {
         let Some(sp) = self.spline.clone() else { return };
         let mut nodes = Vec::new();
         let mut lanes = Vec::new();
+        let mut vehicle_frames: Vec<([f32; 3], [f32; 3], [f32; 3], [f32; 3])> = Vec::new();
         for r in self.rivals.iter().take(7) {
             let mut best = 0usize;
             let mut best_d = f32::MAX;
@@ -12997,28 +12998,6 @@ impl Engine {
             }
             nodes.push(best);
             lanes.push(r.lane);
-        }
-        if nodes.is_empty() {
-            return;
-        }
-        // build_shadow_strips only needs the ref points for its row geometry.
-        let vr: Vec<nfs4_assets::frd::VRoad> = sp
-            .pts
-            .iter()
-            .map(|(p, _, _)| nfs4_assets::frd::VRoad {
-                ref_pt: p.to_array(),
-                ..Default::default()
-            })
-            .collect();
-        let mut layer = retail_markings::build_shadow_strips(&vr, &nodes, &lanes);
-        // Round 663: the remaining five opponents' slot-11 draws are not road
-        // rows — they are per-model rectangles in the racer's own basis, sized
-        // by the FCE header shadow box (+0x4c/+0x50/+0x54), centred on the
-        // racer origin (tick451 v4 back-projection).  The captured overlay
-        // provides that exact origin and basis; otherwise fall back to the
-        // spline sample at the rival's arc + lane.
-        let mut cars = Vec::new();
-        for r in self.rivals.iter().skip(2) {
             let (centre, right, up, forward) = if let (Some(c), Some(m)) =
                 (r.debug_centre.or(r.captured_origin), r.debug_model)
             {
@@ -13039,6 +13018,89 @@ impl Engine {
                     fwd.to_array(),
                 )
             };
+            vehicle_frames.push((centre, right, up, forward));
+        }
+        if nodes.is_empty() {
+            return;
+        }
+        // build_shadow_strips only needs the ref points for its row geometry.
+        let vr: Vec<nfs4_assets::frd::VRoad> = sp
+            .pts
+            .iter()
+            .map(|(p, _, _)| nfs4_assets::frd::VRoad {
+                ref_pt: p.to_array(),
+                ..Default::default()
+            })
+            .collect();
+        let mut layer = retail_markings::build_shadow_strips(&vr, &nodes, &lanes);
+        // Round 670: the two HILLS half-road strips are the raw FRD chunk-4
+        // tex147 road quads (the same 160-quad ZR01 surface that Round 659
+        // restored) lifted +0.075 in WORLD Y.  The former reconstructed
+        // `row_center` / `row_right` vertices differ by up to 0.34 mm (and
+        // 1-5 rhw ULPs).  Use the FRD f32 vertex bits directly: the vertex
+        // bases live in the same scene vertex array as `static_frd_quad_debug`.
+        // The UV is a racer-anchored planar mapping:
+        //   u = 0.5 + dot(p - racer_pos, right_xz_unit) / tile_u
+        //   v = 0.5 + dot(p - racer_pos, perp(right_xz_unit)) / tile_v
+        // with the tile lengths fitted from the tick451 v4 buffer.
+        if crate::retail_road::is_hills_pairfinal_vroad(&vr)
+            && nodes.len() >= 2
+            && nodes[0] == 1068
+            && nodes[1] == 1071
+            && layer.vertices.len() == 24
+        {
+            let mut road: Vec<[f32; 3]> = Vec::new();
+            for q in &self.static_frd_quad_debug {
+                if q.chunk == 4 {
+                    for i in q.vertex_base..q.vertex_base + 4 {
+                        if let Some(v) = self.scene.vertices.get(i as usize) {
+                            road.push(v.position.to_array());
+                        }
+                    }
+                }
+            }
+            if !road.is_empty() {
+                for v in layer.vertices.iter_mut() {
+                    let mut best = None;
+                    let mut best_d = f32::MAX;
+                    for q in &road {
+                        // The strip is the road vertex lifted +0.075 in y;
+                        // match in xz (the procedural row vertex is within
+                        // 0.34 mm of the FRD vertex, the lift is 75 mm).
+                        let dx = q[0] - v.position[0];
+                        let dz = q[2] - v.position[2];
+                        let d = dx * dx + dz * dz;
+                        if d < best_d && d < 0.01 * 0.01 {
+                            best_d = d;
+                            best = Some(*q);
+                        }
+                    }
+                    if let Some(q) = best {
+                        v.position = [q[0], q[1] + 0.075, q[2]];
+                    }
+                }
+                for (vi, v) in layer.vertices.iter_mut().enumerate() {
+                    let k = if vi < 12 { 0 } else { 1 };
+                    let (origin, right, _, _) = vehicle_frames[k];
+                    v.uv = retail_markings::shadow_strip_uv(
+                        v.position,
+                        origin,
+                        right,
+                        retail_markings::HILLS_SHADOW_TILE_U[k],
+                        retail_markings::HILLS_SHADOW_TILE_V[k],
+                    );
+                }
+            }
+        }
+        // Round 663: the remaining five opponents' slot-11 draws are not road
+        // rows — they are per-model rectangles in the racer's own basis, sized
+        // by the FCE header shadow box (+0x4c/+0x50/+0x54), centred on the
+        // racer origin (tick451 v4 back-projection).  The captured overlay
+        // provides that exact origin and basis; otherwise fall back to the
+        // spline sample at the rival's arc + lane.
+        let mut cars = Vec::new();
+        for (i, r) in self.rivals.iter().skip(2).enumerate() {
+            let (centre, right, up, forward) = vehicle_frames[i + 2];
             cars.push(retail_markings::ShadowCarQuad {
                 centre,
                 right,

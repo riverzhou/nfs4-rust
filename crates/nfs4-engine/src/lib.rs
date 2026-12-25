@@ -2449,6 +2449,18 @@ impl Engine {
                 // Round 323: slot206 is a separate additive pass with its own
                 // journal-derived UVs/colors (not the main RVX buffer).
                 let mut rvx206: Vec<Rvx> = Vec::new();
+                // Round728: alpha-63 glass follows the near-rival depth gate
+                // (<= RIVAL_PART_NEAR_DEPTH = 80 m), not the array index.
+                let rival_near_for_alpha = if ri < rivals_len {
+                    let centre = r
+                        .captured_origin
+                        .or(r.debug_centre)
+                        .unwrap_or_else(|| model.w_axis.truncate());
+                    self.camera.retail_basis()[2].dot(centre - self.camera.position)
+                        <= crate::retail_runtime_layers::RIVAL_PART_NEAR_DEPTH
+                } else {
+                    true
+                };
                 for (vi, v) in r.mesh.vertices.iter().enumerate() {
                     // Round 322: rival FCE vertices carry journal-exact baked
                     // lighting colours (alpha 63 for near flags&8). Do not
@@ -2469,6 +2481,7 @@ impl Engine {
                                     oh_rot.as_ref(),
                                     basis,
                                     r.captured_paint,
+                                    rival_near_for_alpha,
                                 )
                             }
                             _ => v.color,

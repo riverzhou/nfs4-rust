@@ -163,7 +163,22 @@ Round 673–679 无 engine 改动（Round 678 只换 gate 输入 overlay 基线�
 - (B) 相对 round664 **变好**：RGB MAE −0.208787、PSNR +1.628035 dB、diff px −43,264；剩余差主要仍是 state 差异（HUD 名单/minimap 线宽/marker/镜像内容等）与少量未闭环几何，不是验证通过。跨 state 参考：(B) vs pairfinal 0.452209563；(A) vs tick451 retail 1.265680419。
 - `present_compare.json` 的 legacy `stage4_report_eligible=true` / `gate.status=PASS` 读音 `build/recon/dense_audit_results.json`（sha `83db3cdb…`，mtime 2026-12-20T05:54:13Z，round308 旧 dump 的 audit），**不是当前 HEAD 重新数值通过 dense**。Round 672 (B) trace 的现代 v4 gate（3840 truedefault，信息性）仍 numeric/raw PASS 6 条、pending [P207,P208]、`PARTIAL_NOT_READY`；w2880 结论以 §1 的 lead gate 为准。
 
-## 5. 阶段 1（Round 678 合并后；layout gaps 清零）
+## 5. 阶段 1（Round 678 合并后；layout gaps 清零；Round 680 extract 已刷新）
+
+**Round 680 closeout（2026-12-25，HEAD `34166dcf`）**：阶段 1 退出门槛已满足。重跑
+`bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin build/recon/extracted/pairfinal_phase1`
+→ **EXIT 0**（日志 `build/recon/round679/lead_extract_R680.log`）；`extract_manifest.json`
+**269/269**（missing 0 / bad 0 / extra 0；sha256 `d61cf44e…`；**7,568,508 B**）；
+extracted `state.json` **Racer 552 / CameraPose 68 / RacerInfo 25**（新字段齐全）；
+全 layout **698/3508/0/0**。R679 交接里 “extracted 输出是旧 schema → stale” 的说明
+已不再适用，旧 190/61/23 输出已被这次刷新替换。证据：
+`build/recon/round680/s1_closeout679_check_after_extract.json`（其 `head_base` /
+`extract_log_last_lines` 是脚本硬编码 / 旧日志口径，别当 R680 的 HEAD / EXIT 证据）。
+同轮修 `tools/memory_recon/dump_object_refs.py`：`unknown_raw_extents` 改为从
+`docs/memory_symbols.yaml` 的 layout fields 计算；临时目录
+`build/recon/round680/object_refs_after_layoutfix` 输出 CameraPose unknown 0/400、
+RacerInfo unknown 0/112（主 extracted 的 `object_refs.json` 仍是改前旧值
+212/188 与 8 B/record，下一次 extract 才刷新）。
 
 | 项 | Round 663 | Round 664 | Round 666 | Round 667 | Round 668 | Round 669 | Round 670 | Round 671 | Round 672 | Round 673 | Round 674 | Round 675 | Round 676 | Round 677 | Round 678（当前） |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|

@@ -15,15 +15,21 @@ from a variable name alone:
   Racer+0xF8 road_node             -> logical road node index (8/8)
   CameraPose+0x78 road_node        -> the same road node as Racer[0]
 
-It also writes bit-exact raw BIN bundles for the UNKNOWN byte intervals that
-are intentionally left unnamed in `docs/memory_symbols.yaml`:
+It also writes bit-exact raw BIN bundles for the uncovered byte intervals
+(layout gaps) and neutral-named fields of the layouts in `docs/memory_symbols.yaml`:
 
   raw/camera_pose.bin                            400 B  (one 0x190 object)
   raw/camera_pose_tail_0x100_0x190.bin           144 B
-  raw/camera_pose_unknown_gaps.bin               188 B  (gaps listed in JSON)
+  raw/camera_pose_unknown_gaps.bin                 0 B  (gaps from the YAML layout; none since R678)
   raw/racer_info.bin                             896 B  (8 x 0x70)
-  raw/racer_info_unknown_gaps.bin                 64 B  (8 x (0x24,0x30) dwords)
-  raw/racer_info_unnamed_tuning_0x40_0x58.bin    192 B  (8 x 6 f32 raw bits)
+  raw/racer_info_unknown_gaps.bin                  0 B  (gaps from the YAML layout; none since R678)
+  raw/racer_info_unnamed_tuning_0x40_0x58.bin    192 B  (8 x 6 neutral-named f32 raw bits)
+
+Gap intervals are computed from the named fields of the YAML layouts on every
+run (Round 680).  Do not hardcode "unknown" offsets here again: a field added
+to `docs/memory_symbols.yaml` must disappear from the gap bundles without a
+second code edit.  The gap BINs are still emitted (zero bytes when there are
+no gaps) so the artifact set stays stable.
 
 `object_refs.bin` is a compact NFS4REF1 table: 24-byte header
 (magic, version=1, count=8, record_size=32, reserved=0) followed by eight
@@ -46,6 +52,8 @@ import mmap
 import struct
 from pathlib import Path
 
+import yaml
+
 IDA_IMAGE_BASE = 0x400000
 RACER_STRIDE = 0xAD4
 RACER_INFO_SIZE = 0x70
@@ -63,23 +71,88 @@ CAMERA_TABLE_BASE_VA = 0x65A9F0
 CAMERA_KIND_STRIDE = 0x320
 CAMERA_SLOT_STRIDE = 0x190
 
-# RacerInfo UNKNOWN dwords: no reader found in re/decompiled/all; both are
-# written from the config template in sub_4C3570/sub_4C3440.
-RACER_INFO_UNKNOWN_GAPS = ((0x24, 0x28), (0x30, 0x34))
-# 6 f32 parameters kept under neutral ai_tuning_* names in the YAML.
+# Gap intervals are NOT stored here: they are derived from the named fields of
+# docs/memory_symbols.yaml (see layout_gaps()).  The old hardcoded CameraPose
+# 188 B / RacerInfo (0x24,0x30) intervals predate Rounds 663-678 and would make
+# object_refs.json contradict the 698-field / 0-gap ledger again.
+
+# Field type widths used by docs/memory_symbols.yaml layouts.  Kept in sync
+# with quantify_unknown_gaps.SIZES (asserted by the Round 680 test).
+FIELD_TYPE_SIZES = {
+    "u8": 1,
+    "i8": 1,
+    "u16": 2,
+    "i16": 2,
+    "u32": 4,
+    "i32": 4,
+    "f32": 4,
+    "ptr32": 4,
+    "f32x2": 8,
+    "f32x3": 12,
+    "f32x4": 16,
+    "f32x7": 28,
+    "f32x9": 36,
+    "u8x4": 4,
+    "u8x32": 32,
+    "ascii12": 12,
+    "ascii16": 16,
+    "ptr32x8": 32,
+}
+
+DEFAULT_SYMBOLS = Path(__file__).resolve().parents[2] / "docs" / "memory_symbols.yaml"
+
+# 6 f32 parameters kept under neutral ai_tuning_* names in the YAML.  These
+# are named fields, not unknowns (checked against the YAML in main()).
 RACER_INFO_UNNAMED_TUNING = (0x40, 0x58)
 
-# CameraPose intervals not covered by a named field in this round.  Computed
-# from the 0x190 layout: 400 - 212 covered = 188 bytes.
-CAMERA_POSE_UNKNOWN_GAPS = (
-    (0x10, 0x14),
-    (0x20, 0x2C),
-    (0x7C, 0xC8),
-    (0xCC, 0xE0),
-    (0xE8, 0xEC),
-    (0xFC, 0x104),
-    (0x124, 0x164),
-)
+
+def layout_gaps(layout: dict) -> list[tuple[int, int]]:
+    """Return the uncovered byte intervals of a YAML layout, ascending.
+
+    A byte is covered iff at least one named field's [offset, offset+size)
+    span includes it.  The layout stride and every field type are checked so
+    a stale type table or an out-of-stride field fails loudly instead of
+    silently producing a wrong gap list.
+    """
+    stride = int(layout["stride"])
+    covered = bytearray(stride)
+    for f in layout["fields"]:
+        ftype = f["type"]
+        size = FIELD_TYPE_SIZES.get(ftype)
+        if size is None:
+            raise ValueError(f"{layout.get('name', '?')}: unknown field type {ftype!r} ({f['name']})")
+        start = int(f["offset"])
+        end = start + size
+        if start < 0 or end > stride:
+            raise ValueError(f"{layout.get('name', '?')}.{f['name']} 0x{start:X}+0x{size:X} outside stride 0x{stride:X}")
+        covered[start:end] = b"\x01" * size
+    gaps: list[tuple[int, int]] = []
+    i = 0
+    while i < stride:
+        if covered[i]:
+            i += 1
+            continue
+        j = i
+        while j < stride and not covered[j]:
+            j += 1
+        gaps.append((i, j))
+        i = j
+    return gaps
+
+
+def layout_field_span(layout: dict, name_prefix: str) -> tuple[int, int] | None:
+    """Contiguous byte span of the fields whose name starts with name_prefix."""
+    spans = sorted(
+        (int(f["offset"]), int(f["offset"]) + FIELD_TYPE_SIZES[f["type"]])
+        for f in layout["fields"]
+        if f["name"].startswith(name_prefix)
+    )
+    if not spans:
+        return None
+    for (_, end), (start, _) in zip(spans, spans[1:]):
+        if start != end:
+            raise ValueError(f"{name_prefix} fields are not contiguous: {spans}")
+    return spans[0][0], spans[-1][1]
 
 REF_BIN_HEADER = struct.Struct("<8sIIII")
 REF_BIN_RECORD = struct.Struct("<8I")
@@ -154,7 +227,26 @@ def main() -> int:
     ap.add_argument("dump", type=Path)
     ap.add_argument("--state", type=Path, required=True)
     ap.add_argument("--out-dir", type=Path, required=True)
+    ap.add_argument(
+        "--symbols", type=Path, default=DEFAULT_SYMBOLS,
+        help="layout YAML (default: docs/memory_symbols.yaml); gap intervals are computed from it",
+    )
     args = ap.parse_args()
+
+    symbols = yaml.safe_load(args.symbols.read_text(encoding="utf-8"))
+    layouts = symbols["layouts"]
+    for layout_name, stride in (("CameraPose", CAMERA_POSE_SIZE), ("RacerInfo", RACER_INFO_SIZE)):
+        if int(layouts[layout_name]["stride"]) != stride:
+            raise SystemExit(
+                f"docs/memory_symbols.yaml {layout_name} stride {layouts[layout_name]['stride']} "
+                f"!= tool stride {stride}"
+            )
+    camera_pose_gaps = tuple(layout_gaps(layouts["CameraPose"]))
+    racer_info_gaps = tuple(layout_gaps(layouts["RacerInfo"]))
+    camera_pose_covered = CAMERA_POSE_SIZE - sum(e - s for s, e in camera_pose_gaps)
+    racer_info_gap_bytes = sum(e - s for s, e in racer_info_gaps)
+    if layout_field_span(layouts["RacerInfo"], "ai_tuning_") != RACER_INFO_UNNAMED_TUNING:
+        raise SystemExit("RacerInfo ai_tuning_* fields are no longer the neutral 0x40..0x58 span")
 
     state = json.loads(args.state.read_text(encoding="utf-8"))
     module_base = int(state["module_base"])
@@ -279,10 +371,11 @@ def main() -> int:
         if u32(agent_raw, 0x38) != int(agents[i]["eligible_tick"]):
             raise SystemExit(f"agent[{i}].eligible_tick disagrees with state.json")
 
-        # RacerInfo unknown dwords: record their exact value so a later round
-        # can prove they are still the config zeros / only-write fields.
+        # RacerInfo 0x24/0x30 are named in the YAML (driver_profile_flag_0x24 /
+        # driver_profile_word_0x30, inferred); both are 0 in pairfinal.  Keep the
+        # data assertion so a non-zero value becomes visible.
         if u32(info_raw, 0x24) != 0 or u32(info_raw, 0x30) != 0:
-            raise SystemExit(f"racer_info[{i}] unknown 0x24/0x30 changed from 0 in pairfinal")
+            raise SystemExit(f"racer_info[{i}] driver_profile 0x24/0x30 changed from 0 in pairfinal")
 
         name = infos[i]["name"]
         nodes.append(
@@ -307,8 +400,8 @@ def main() -> int:
                 "name": name_raw,
                 "roster_flags": raw_roster,
                 "ai_torque_scale": raw_tuning[0],
-                "unknown_u32_0x24": u32(info_raw, 0x24),
-                "unknown_u32_0x30": u32(info_raw, 0x30),
+                "driver_profile_flag_0x24": u32(info_raw, 0x24),
+                "driver_profile_word_0x30": u32(info_raw, 0x30),
                 "unnamed_tuning_0x40_0x54": list(raw_tuning[1:]),
             }
         )
@@ -460,7 +553,7 @@ def main() -> int:
 
     cam_gap_parts = []
     cam_gap_manifest = []
-    for start, end in CAMERA_POSE_UNKNOWN_GAPS:
+    for start, end in camera_pose_gaps:
         part = pose_raw[start:end]
         cam_gap_parts.append(part)
         cam_gap_manifest.append(
@@ -481,11 +574,12 @@ def main() -> int:
         "raw/camera_pose_unknown_gaps.bin", cam_gap_blob,
         "concatenation of the unnamed CameraPose byte intervals, ascending offset order",
         layout="CameraPose",
-        extents=[[s, e] for s, e in CAMERA_POSE_UNKNOWN_GAPS],
+        extents=[[s, e] for s, e in camera_pose_gaps],
         logical_layout_order=True,
+        gaps_from="docs/memory_symbols.yaml layouts.CameraPose.fields",
     )
-    if len(cam_gap_blob) != 188:
-        raise SystemExit(f"camera unknown gaps bundle is {len(cam_gap_blob)} B, expected 188 B")
+    if len(cam_gap_blob) != sum(e - s for s, e in camera_pose_gaps):
+        raise SystemExit(f"camera unknown gaps bundle is {len(cam_gap_blob)} B, gap list disagrees")
 
     info_all = b"".join(racer_info_raws)
     add_artifact(
@@ -506,7 +600,7 @@ def main() -> int:
     info_unknown_parts = []
     info_unknown_manifest = []
     for i, raw in enumerate(racer_info_raws):
-        for start, end in RACER_INFO_UNKNOWN_GAPS:
+        for start, end in racer_info_gaps:
             part = raw[start:end]
             info_unknown_parts.append(part)
             info_unknown_manifest.append(
@@ -524,11 +618,14 @@ def main() -> int:
     info_unknown_blob = b"".join(info_unknown_parts)
     add_artifact(
         "raw/racer_info_unknown_gaps.bin", info_unknown_blob,
-        "8 records x (u32@0x24, u32@0x30) = 64 B; UNKNOWN, currently all zero",
-        layout="RacerInfo", records=8, record_bytes=8, record_stride=8,
-        extents=[[s, e] for s, e in RACER_INFO_UNKNOWN_GAPS],
+        f"8 records x {racer_info_gap_bytes} B = {8 * racer_info_gap_bytes} B; "
+        "layout gaps from docs/memory_symbols.yaml (none since R678)",
+        layout="RacerInfo", records=8, record_bytes=racer_info_gap_bytes,
+        record_stride=racer_info_gap_bytes,
+        extents=[[s, e] for s, e in racer_info_gaps],
+        gaps_from="docs/memory_symbols.yaml layouts.RacerInfo.fields",
     )
-    if len(info_unknown_blob) != 8 * 8:
+    if len(info_unknown_blob) != 8 * racer_info_gap_bytes:
         raise SystemExit("racer_info unknown bundle length drift")
 
     tuning_blob = b"".join(raw[slice(*RACER_INFO_UNNAMED_TUNING)] for raw in racer_info_raws)
@@ -637,21 +734,26 @@ def main() -> int:
         "unknown_raw_extents": {
             "CameraPose": {
                 "stride": CAMERA_POSE_SIZE,
-                "covered_named_bytes": CAMERA_POSE_SIZE - len(cam_gap_blob),
+                "fields": len(layouts["CameraPose"]["fields"]),
+                "covered_named_bytes": camera_pose_covered,
                 "unknown_bytes": len(cam_gap_blob),
                 "gaps": cam_gap_manifest,
+                "gaps_from": "docs/memory_symbols.yaml layouts.CameraPose.fields",
             },
             "RacerInfo": {
                 "stride": RACER_INFO_SIZE,
+                "fields": len(layouts["RacerInfo"]["fields"]),
+                "covered_named_bytes": RACER_INFO_SIZE - racer_info_gap_bytes,
                 "unknown_gaps": [
                     {"offset": s, "end": e, "bytes": e - s, "all_zero_in_pairfinal": True}
-                    for s, e in RACER_INFO_UNKNOWN_GAPS
+                    for s, e in racer_info_gaps
                 ],
-                "unknown_bytes_per_record": sum(e - s for s, e in RACER_INFO_UNKNOWN_GAPS),
+                "unknown_bytes_per_record": racer_info_gap_bytes,
                 "unknown_per_record_sha256": [
-                    sha256(b"".join(raw[s:e] for s, e in RACER_INFO_UNKNOWN_GAPS))
+                    sha256(b"".join(raw[s:e] for s, e in racer_info_gaps))
                     for raw in racer_info_raws
                 ],
+                "gaps_from": "docs/memory_symbols.yaml layouts.RacerInfo.fields",
                 "unnamed_tuning": {
                     "offset": RACER_INFO_UNNAMED_TUNING[0],
                     "end": RACER_INFO_UNNAMED_TUNING[1],

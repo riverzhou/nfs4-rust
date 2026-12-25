@@ -28,7 +28,7 @@ worktree：`build/tmp/wt_round682_s5doc`（branch `round682-s5-doc`，自 base �
 | 参考图观感门槛（“三张达到最低通过”） | **未达到**：三张候选帧全帧 MAE 40.630–53.017 / 255、PSNR 11.09–13.75 dB，candidate 平均比 reference 暗 31–48 级；R1–R6 定性未通过；详见 §1、§2、§4 |
 | 20 项 memory-gated 证据等级 | **PASS 4 / PARTIAL 9 / DATA GAP 2 / UNVERIFIED 4 / CLOSED 1（M2，Round 683 撤回）**（按逐项状态合计；15 个 REFERENCE 项：PASS 4 / PARTIAL 7 / DATA GAP 2 / UNVERIFIED 2；Round 683 specular 澄清见 §2.2 blockquote） |
 | 现代 v4 gate | **`ready=false`**、`stage4_v4_gate PARTIAL_NOT_READY`：canonical default 与 w2880 为 numeric+raw PASS 7 / pending **P208**（UNTRACKED_NOT_COMPARED）；run8 numeric 8/8、raw PASS 7、raw pending **P208**（317/318，1 ULP）；P551 out-of-scope |
-| oracle-derived state | 7 组 **0/7** 有同 run、同 tick（或等价一帧前快照）直接内存证据；specular：retail tick451 flags bit3 全 clear、与 engine 一致（gate 全组 `engine_specular_enabled_vertices=0`）→ **无 per-vertex specular，非缺口**（Round 683） |
+| oracle-derived state | **Round 686 更新**：`hud_canvas_width` 不再是 state（物理屏宽 3840；Round 683 同 run tick451 `dword_853A98` 直读；marker 0.75 = driver scale，final 与 W 无关）；`rival_primary_k` 已解（整数 HSV 公式，非 state）；`hud_opponents.name`、`hud_map_mode`、`hud_best_lap_ticks`、cloud grid 为 **memory-verified**（Round 683 同 run tick451 直读）；仅 `rival_extra_parts` **UNKNOWN**；specular：retail tick451 flags bit3 全 clear、与 engine 一致（gate 全组 `engine_specular_enabled_vertices=0`）→ **无 per-vertex specular，非缺口**（Round 683） |
 | final-HEAD present（report-only） | (A) default 4K vs 旧 `pairfinal.rdc_4k.png`：RGB MAE **0.220926890**；(B) truedefault tick451 4K vs tick451 retail PNG：**1.050917286**。都不是 PASS、不是参考图对照（§1.5） |
 | 整体完成？ | **否**。本文件是阶段 5 最终报告，不是验收通过公告；未闭环/数据缺口见 §3 |
 
@@ -148,7 +148,7 @@ Round 682 在同一 HEAD 上重新构建并跑 4K present（3840×2160），取�
   PSNR +0.000278 dB、diff −45 px；逐像素只差 2,289 px、max 11、bbox `[1804,1061,2596,1159]`，
   全部在 shadow-strip 带内（与 `bf8e8479` 的 tile 修复一致）。
 - (B) truedefault：`sim_tick 451`、countdown 0.953125 s；PNG 与 round672 逐字节相同（Δ0）。
-  caveat：(B) 不是 canonical default 的 state（truedefault 物理屏宽 3840 vs canonical overlay 的 HUD 逻辑画布宽 2880；二者不是同一个量，见 §7 Round 684）；
+  caveat：(B) 不是 canonical default 的 state（truedefault 用 v6d overlay、无 `hud_opponents`；Round 686 起 canonical overlay 也已用默认物理屏宽 3840、删掉 `hud_canvas_width`，见 §7 Round 686）；
   oracle PNG 的工具 filename class 是 unknown（same-run 来源由 round505 的 `same_run.rdc` /
   `verify.json` 证明），只作同 tick 对照。
 - (A) class 误差份额（report-only）：sky 0.000273%（MAE 3.793e-6、9 px、max 1）、scene 5.778602%
@@ -194,11 +194,11 @@ memory-gate/state 覆盖缺口项 **M1–M5** = **20 项**。只按 REFERENCE �
 | **T2** | 隧道内明暗：洞内曝光/灯带 | **UNVERIFIED** | **无 memory gate 覆盖洞内曝光/灯带**；旧 ambient 0.75→0.30、fog_density 等是参考图调参值，不能当推导值。T1 的数据缺口使曝光也不与参考岩石洞可比（data-gap caveat） | **未通过**：内容带 mean 15.9/18.3/37.3 vs 61.5/62.2/78.5（Δ −45.6/−44.1/−41.5）；过暗 |
 | **T3** | HUD 叠加：LAP/TIME/表盘位置与参考一致 | **PASS** | 同 H1：P207 hud_main **868/868 tris、2604/2604 v、raw PASS**；composite 1008/1008、3024/3024 raw（canonical default）。uk_tunnel 参考**没有 HUD**（`configs/s2_tunnel.yaml` `hud: false`）→ “与参考一致”无法图检（N/A）；本 PASS 只指 HUD 布局的 memory gate | **一致（两者都无 HUD）**：参考 uk_tunnel 没有 HUD，本 rig 也没有 → 状态一致；HUD 布局检查见 H1 |
 | **T4** | 反光/镜面：至少静态高光/环境色 | **PASS（仅 specular-enable 语义）** | **与 retail 一致，无 specular**（Round 683）：retail tick451 全部 539 draws flags bit3 clear（P327/P328=36，其余=4，P551=0；50 条 push records 亦无 bit3）→ 该 oracle 不启用 per-vertex specular；engine canonical trace 逐组 flags 相同，gate 全组 `engine_specular_enabled_vertices=0`。spec 字段非零（P327 6884/19665、P447 1410/1536、P448 84/84；低字节=0、高 24 位未初始化），bit3 clear 时 shader 不读 | **与 retail 一致，无 specular**（per-vertex specular）；tick451 oracle 的 per-vertex specular 路径关闭；参考观感（亮部/环境色）仍未做像素级验证（Round 682 report-only 未通过） |
-| **H1** | 布局：Lap/Map/Time/RearView/Position/Dials 位置、比例 | **PASS** | P207 composite：hud_main **868/868 tris、2604/2604 v、raw PASS**；sky 132/132（396 v）；fade 8/8（24 v）；**composite 1008/1008 tris、3024/3024 v、raw 3024/3024**（canonical default tick451 overlay）。caveat：`hud_canvas_width=2880`（HUD 逻辑画布宽 `4H/3`，物理屏宽仍是 `dword_853A98=3840`；§7 Round 684）、`hud_opponents.name` 是 v4 反推 overlay state；7 组 oracle-derived state 0/7 有同 run 直接内存证据（M3） | **定性通过**：HUD 面板位置/比例与参考一致：左上 LAP+地图、TIME、顶部中央后视镜、右上 tuning 列表、左下 POSITION/RIVER、右下仪表；LAP 1/2 等文字位置一致 |
+| **H1** | 布局：Lap/Map/Time/RearView/Position/Dials 位置、比例 | **PASS** | P207 composite：hud_main **868/868 tris、2604/2604 v、raw PASS**；sky 132/132（396 v）；fade 8/8（24 v）；**composite 1008/1008 tris、3024/3024 v、raw 3024/3024**（canonical default tick451 overlay）。caveat（Round 686 更新）：canonical overlay 已删 `hud_canvas_width`（engine 默认物理宽 3840；marker 0.75 由 driver scale 求，final 与 W 无关；§7 Round 685/686）；`hud_opponents.name` 在 Round 683 同 run tick451 直读（memory-verified，per-run 排列）；`rival_primary_k` 已解（整数 HSV 公式）；仅 `rival_extra_parts` UNKNOWN（M3） | **定性通过**：HUD 面板位置/比例与参考一致：左上 LAP+地图、TIME、顶部中央后视镜、右上 tuning 列表、左下 POSITION/RIVER、右下仪表；LAP 1/2 等文字位置一致 |
 | **H2** | 文本：字体、数字、颜色与参考一致 | **PARTIAL** | 字形路径/UV 属 P207 hud_main（raw 2604/2604；retail journal `atlas=yes font=true marker=true` 非 fallback）。显示的数字来自 state（tick451：`hud_time_row_draw`、`hud_best_lap_ticks` …），与参考 state 不同 | **部分**：字体/颜色同类；TIME `0:03.59`、best `1:33.84`、LAP `1/2` 一致；但参考对手行有分段时间（`- 0:21.xx`），我们显示 `---------`（state/数据） |
 | **H3** | 指针：速度/转速指针角度正确、长度贴合 | **PARTIAL** | 指针几何/UV 属 HUD main（P207 raw PASS）；**角度由 state 决定**（tick451 speed=0、countdown 0.953125 s）。没有“角度 vs 参考”的 gate | **定性通过**：转速针 ~7（rig `demo_rpm=7000`）、车速针近 0（0 kph）、gear N；与参考观感一致 |
 | **H4** | 后视镜/小地图：真实内容 | **PARTIAL** | 几何近 exact：present3 (A)（旧 pairfinal replay 轴，report-only）`mirror_viewport` 256,905 px MAE 0.000686/max 2/394 px，`hud_bezel` 0；minimap 线宽按 `_THRASH_drawlinemesh` **H/480**（2160→9 px，commit `b59e57ca`）为内存推导。镜内/地图内容随 state 变 | **部分**：都有真实内容；但后视镜里参考是明亮后方道路/树，我们几乎全黑；小地图白线轮廓形状不同（state 依赖） |
-| **H5** | 对手列表：真实内容 | **PARTIAL** | rank/grid_slot/paint_hsv 来自 raw_ad4 内存（+0x2A4/+0x1E8/+0xA20）；**name 8 行是 v4 draw487 glyph UV 反解**，`s4_oracleaudit`：7 组 **0/7** 有同 run 同 tick 直接内存证据（69 checks PASS） | **部分**：名单/顺序/颜色与参考一致（Ace、Wild 1、Bogey、Sleepy、Bully、Scream、Gotcha、River），POSITION 8/8；参考的每行时间我们显示为虚线（state 差异） |
+| **H5** | 对手列表：真实内容 | **PARTIAL** | rank/grid_slot/paint_hsv 来自 raw_ad4 内存（+0x2A4/+0x1E8/+0xA20）；name 8 行 Round 683 同 run tick451 直读 `0x7C4D64+0x70i+4`（**memory-verified**，per-run 排列；canonical overlay 的 R505 值是 v4 draw487 glyph UV 反解）；`rival_extra_parts` 仍 UNKNOWN（M3） | **部分**：名单/顺序/颜色与参考一致（Ace、Wild 1、Bogey、Sleepy、Bully、Scream、Gotcha、River），POSITION 8/8；参考的每行时间我们显示为虚线（state 差异） |
 
 **15 项小计（memory-gated）**：PASS **4**（R1、T3、H1、T4[仅 specular-enable 语义]）；PARTIAL **7**（R4、R5、R6、H2、H3、H4、H5）；
 DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
@@ -213,8 +213,8 @@ DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
 | # | 项 | 状态 | memory-gate 证据（current HEAD） | 与参考/未闭环的关系 |
 |---|---|---|---|---|
 | **M1** | **P208 cloud grid（云）** | **PARTIAL** | canonical default / w2880：`UNTRACKED_NOT_COMPARED`、numeric `NOT_COMPARED`、best overlap 5/106、counts_equal=false。run8：numeric PASS（106/106 tris、318/318 v），raw **317/318**；唯一坏点 v4_idx 164/eng_idx 163，rhw `0x3b140d53`→`0x3b140d52`（1 ULP）、u/v 各 1 ULP；raw pending `[P208]`。root cause 未定论（R673–676：torn-read 不被支持，R676 tick450 无 hybrid） | **不能**用 run8 的 317/318 代替 canonical default 的 gate 状态；也不能写 PASS。R5 天空/云仍差一块 |
-| **M2** | **specular / 高光路径** | **CLOSED（Round 683：非缺口，撤回）** | retail v6d tick451 oracle 539/539 draws flags bit3 clear（P327/P328=36，其余=4，P551=0；50 条 push records 亦无 bit3），engine canonical trace flags 逐组相同、全组 `engine_specular_enabled_vertices=0` → **与 retail 一致，无 per-vertex specular**。spec 字段非零（P327 6884/19665、P447 1410/1536、P448 84/84、P207 59/3024、P208 5/318、P328/P537/P538 0；低字节全 0）是未启用字段，bit3 clear 时 shader 不读（`thrash.wgsl` 只有 `flags&8` 才加 spec） | **原 UNVERIFIED 撤回**：R6/T4 不再以 specular=0 为依据；R6 仍 PARTIAL（无最终像素 lighting gate），T4 记与 retail 一致/无 specular（specular-only PASS）。`paint_hsv→206 dark` 公式 UNKNOWN 与 specular 无关，仍归 rival_primary_k/H5（§2.5）；详见 `build/recon/round683/s5_spec683_REPORT.md` |
-| **M3** | **oracle-derived state（7 组）** | **PARTIAL** | `s4_oracleaudit` 复核 7 组 **0/7** 有同 run、同 tick（或等价一帧前快照）直接内存证据（69 checks PASS）：`hud_canvas_width=2880`（v4 draw478 几何；**不是 `dword_853A98`——那是物理屏宽 3840**；HUD 逻辑画布宽 = `4H/3` = reflow 后 `flt_7CB088*640`，§7 Round 684）、`hud_opponents.name` 8 行（v4 draw487 glyph UV）、`rival_primary_k` 7 个（v4 P328 两色簇）、`hud_map_mode=1`（v4 draw477/478；读点 0x7C3DB4）、`rival_extra_parts` 7 段（v4 P327 per-rival counts）、run8 `hud_best_lap_ticks=6006`（RECORDS.DAT +4 + 布局 + v4 UV；`dword_7C4B28` 未读）、R505 tick451 cloud grid（v4 draw2 312v 表；debug-only） | 0/7 直接内存；4 组有已知读点缺同 run 快照、2 组位置/公式 UNKNOWN、R505 cloud 仅 v4 反推。**H1/H2/H4/H5 的 PASS/PARTIAL 依赖这些 state** |
+| **M2** | **specular / 高光路径** | **CLOSED（Round 683：非缺口，撤回）** | retail v6d tick451 oracle 539/539 draws flags bit3 clear（P327/P328=36，其余=4，P551=0；50 条 push records 亦无 bit3），engine canonical trace flags 逐组相同、全组 `engine_specular_enabled_vertices=0` → **与 retail 一致，无 per-vertex specular**。spec 字段非零（P327 6884/19665、P447 1410/1536、P448 84/84、P207 59/3024、P208 5/318、P328/P537/P538 0；低字节全 0）是未启用字段，bit3 clear 时 shader 不读（`thrash.wgsl` 只有 `flags&8` 才加 spec） | **原 UNVERIFIED 撤回**：R6/T4 不再以 specular=0 为依据；R6 仍 PARTIAL（无最终像素 lighting gate），T4 记与 retail 一致/无 specular（specular-only PASS）。`paint_hsv→206 dark` 已由 Round 685 整数 HSV 公式解掉（非 state；§2.5）；详见 `build/recon/round683/s5_spec683_REPORT.md` |
+| **M3** | **oracle-derived state（7 组）** | **PARTIAL** | **Round 686 更新**：2 组已解/不再是 state——`hud_canvas_width`（物理屏宽 3840，Round 683 同 run tick451 `dword_853A98` 直读；Round 685 0.75 = THRASH driver `sub_10039380` 的 `(H/480)/(W/640)`，final `k*H/480` 与 W 无关；Round 686 overlay 已删字段）、`rival_primary_k`（Round 685 整数 HSV 公式，paint `racer+0x98C` / Vh `+0xA28` / sky `0xFFA0A0C8`，K 仅 legacy fallback）。4 组为 **memory-verified**（Round 683 同 run tick451 直读，58/58 checks）：`hud_opponents.name`（`0x7C4D64+0x70i+4`，per-run 排列）、`hud_map_mode`（`0x7C3DB4`=1）、`hud_best_lap_ticks`（`dword_7C4B28`=6006，`0x72B3E4`→record == RECORDS.DAT 前 64 B）、cloud grid（`0x7C8B68`/`0x7C9354` 各 2028 B + scroll，同 run primary cloud min direct v == scroll）。**仅 `rival_extra_parts` 仍 UNKNOWN**（无字段/无读点） | 7 组中 2 已解 + 4 memory-verified + 1 UNKNOWN；canonical overlay 的 R505 name/map 值是 v4 反推（不同 run 的 per-run 值不可套用）。H1/H2/H4/H5 的 PASS/PARTIAL 仍有 `rival_extra_parts` 的 UNKNOWN caveat；`hud_canvas_width`/`rival_primary_k` 不再是 caveat |
 | **M4** | **pano 高半区支路 `dword_7C84A4 != 0`** | **UNVERIFIED** | tick451 dump 该 dword=0，只实现了 else 分支；高半区 `[out3[i],out2[i],out1[i],out1[i+1]]`、texture `v81>7` 无 tick451 dump 证据（`STAGE4_FINAL.md` §6 第 5 条） | 与 R5 的天空相关；无该分支的 gate，不能写“天空全部闭合” |
 | **M5** | **P551 presentation blit / present 轴** | **UNVERIFIED** | P551：v4 draws/tris/verts 0/0/0，`UNTRACKED_NOT_COMPARED`、`NOT_CONTAINED_IN_ORACLE_BUFFER`，**out-of-scope**；present 从来是 report-only，不参与 gate（§1.5） | `ready=true` 要求所有 in-scope pipeline numeric+raw PASS；P551 不算。present final-HEAD (A)/(B) 只是 report-only |
 
@@ -293,17 +293,12 @@ DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
    （best overlap 5/106、counts_equal=false）；run8 numeric PASS 但 raw **317/318**（v4_idx 164 /
    eng_idx 163；rhw `0x3b140d53` vs `0x3b140d52` 1 ULP；u/v 各 1 ULP）；root cause 未定论
    （torn-read 不被支持；R676 tick450 两次 pass 均 clean T2 R、无 hybrid；无合法修法）→ **M1**。
-2. **oracle-derived state 7 组 0/7 直接内存**：`hud_canvas_width=2880`、`hud_opponents.name`、
-   `rival_primary_k`、`hud_map_mode=1`、`rival_extra_parts`、run8 `hud_best_lap_ticks=6006`、
-   R505 tick451 cloud grid。4 组有已知读点缺同 run 快照、2 组位置/公式 UNKNOWN、R505 cloud 仅
-   v4 反推；run8 tick450 cloud grid 已是同 run 内存（另计）→ **M3**；依赖它们的 H1/H2/H4/H5 的
-   PASS/PARTIAL 要带 caveat。
+2. **oracle-derived state（Round 686 更新）**：`hud_canvas_width` 不再是 state（物理屏宽 3840，`dword_853A98` 直读；marker 0.75 = driver scale，final 与 W 无关）；`rival_primary_k` 已解（整数 HSV 公式，非 state）；`hud_opponents.name`、`hud_map_mode`、`hud_best_lap_ticks`、cloud grid 为 **memory-verified**（Round 683 同 run tick451 直读，58/58 checks）；**仅 `rival_extra_parts` 仍 UNKNOWN**（无字段/无读点）→ **M3** 仍 PARTIAL（只剩这一项）；依赖它的 H1/H2/H4/H5 的 PASS/PARTIAL 要带 caveat。
 3. **（Round 683 澄清：非缺口，原项撤回）specular / 反射**：retail v6d tick451 oracle 的 539/539 draws
    flags bit3 全 clear（P327/P328=36，其余=4，P551=0；50 条 push records 亦无 bit3），engine canonical
    trace 逐组 flags 相同、gate 全组 `engine_specular_enabled_vertices=0` → **与 retail 一致，无 per-vertex
    specular**。spec 字段本身非零（P327 6884/19665、P447 1410/1536、P448 84/84；低字节=0、高 24 位未初始化）
-   但 shader 只在 bit3 set 时读它 → 不是缺口。原 **M2** 撤回；`paint_hsv→206 dark` 公式 UNKNOWN 与
-   specular 无关，仍列 §2.5 的 `rival_primary_k` 项。
+   但 shader 只在 bit3 set 时读它 → 不是缺口。原 **M2** 撤回；`paint_hsv→206 dark` 已由 Round 685 整数 HSV 公式解掉（非 state；§2.5）。
 4. **pano 高半区 `dword_7C84A4 != 0` 未实现**：tick451 dump 该 dword=0，只实现 else 分支；
    高半区/`v81>7` 无 dump 证据 → **M4**；R5 云/pano 仍差一块，不能写“天空全部闭合”。
 5. **HILLS 数据缺口**：
@@ -335,7 +330,7 @@ DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
     old-vs-new MAE 32.448/49.986/0.81 → **旧图不能当 final-HEAD 证据**。
 12. **present 非 PASS**；final-HEAD present (A)/(B) 只是 report-only、不是参考图对照；legacy
     `stage4_report_eligible=true` / `gate.status=PASS` 仍来自 2026-12-20 旧 audit（sha `83db3cdb…`）。
-    (B) 的 state caveat（truedefault 3840 vs canonical overlay width 2880）仍在；(A) 的 oracle
+    (B) 的 state caveat（truedefault 用 v6d overlay、无 `hud_opponents`；Round 686 起 canonical overlay 也无 `hud_canvas_width`、默认 3840）仍在；(A) 的 oracle
     是旧 `nfs4-thrash` replay，不是 retail 真值。
 13. **P551 out-of-scope**（presentation blit，0 draws）；`ready=true` 还差所有 in-scope 的
     numeric+raw（当前 canonical default/w2880 仍 pending P208；run8 raw pending P208）。
@@ -360,8 +355,7 @@ DATA GAP **2**（R3、T1）；UNVERIFIED **2**（R2、T2）。
    specular-enable 语义与 retail 一致（tick451 无 per-vertex specular），不指参考观感。
 4. **现代 v4 gate 仍 `ready=false` / `PARTIAL_NOT_READY`**：canonical default 与 w2880 numeric+raw
    PASS 7、pending P208（UNTRACKED_NOT_COMPARED）；run8 numeric 8/8、raw PASS 7、raw pending P208
-   （317/318，1 ULP）；6-tick 仅证 6 条已修 pipeline 稳定；oracle-derived state 7 组 0/7 有同 run
-   直接内存证据；specular-enable 与 retail 一致（tick451 flags bit3 clear，无 per-vertex specular；Round 683）；P551 out-of-scope。
+   （317/318，1 ULP）；6-tick 仅证 6 条已修 pipeline 稳定；oracle-derived 7 组（Round 686）：`hud_canvas_width` 不再是 state（物理 3840）、`rival_primary_k` 已解（整数 HSV 公式）、name/map/best-lap/cloud 为 Round 683 同 run tick451 memory-verified、`rival_extra_parts` UNKNOWN；specular-enable 与 retail 一致（tick451 flags bit3 clear，无 per-vertex specular；Round 683）；P551 out-of-scope。
 5. **present 仍只是 report-only**：(A) 0.220926890（对旧 replay 的回归轴）、(B) 1.050917286
    （同 tick retail 对照）；不是 PASS、不是参考图对照，也不改变 gate 的 `ready` 结论。
 6. **阶段 5 的退出门槛是“逐项列清 + 诚实结论”，不是必须宣称画面一致**。本文件履行了报告义务，
@@ -441,12 +435,14 @@ python scripts/check_doc_links.py
 | `build/recon/round682/present_final/present_compare_truedefault_vs_tick451_retail.json` | (B) 对比 |
 | `build/recon/round682/present_final/present_classes/present_class_stats.json` | (A) class 诊断（report-only） |
 | `build/recon/round682/present_final/{run_default_4k.py,run_truedefault_4k.py,default_state.json,truedefault_state.json,truedefault_trace.bin}` | present run 工件 |
-| `docs/data/round678_canonical_gate_result.json` | canonical default gate（sha256 `d2ee989d…`；当前 default 基线） |
-| `docs/data/round678_tick451_canonical_overlay.json` | canonical tick451 overlay（sha256 `e95c74e3…`） |
+| `docs/data/round678_canonical_gate_result.json` | canonical default gate（Round 686 更新后 sha256 `295e627d…`；当前 default 基线） |
+| `docs/data/round678_tick451_canonical_overlay.json` | canonical tick451 overlay（Round 686 更新后 sha256 `da1d1b05…`；已删 `hud_canvas_width`） |
 | `build/recon/round672/run8final2_gate_v2.json` | run8 gate（sha256 `b9157b32…`；numeric 8/8、raw pending P208 317/318） |
 | `build/recon/round672/lead_gate_w2880.json` | w2880 gate（sha256 `48b5c96d…`；与 canonical 非 hash 字段相同） |
 | `build/recon/round673/s4_multi673_REPORT.md` | 6-tick 稳定回归（只证 6 条已修 pipeline） |
-| `build/recon/round678/s4_oracleaudit_REPORT.md` | 7 组 oracle-derived state 0/7（69 checks PASS） |
+| `build/recon/round678/s4_oracleaudit_REPORT.md` | 历史：Round 678 口径 7 组 oracle-derived state 0/7（69 checks PASS）；Round 683 同 run tick451 回填 4 组 memory-verified、Round 685 解 K、Round 686 删 width 字段 |
+| `build/recon/round686/overlayclean686_gate.json` | Round 686 canonical default gate（sha256 `295e627d…`；numeric+raw PASS 7、pending [P208]） |
+| `build/recon/round686/s4_overlayclean686_REPORT.md` | Round 686：overlay 删 `hud_canvas_width`；gate/trace 只差 hash；oracle list 重写 |
 | `build/recon/round681/s5_plan681_REPORT.md` | 阶段 5 plan（口径、应含内容） |
 | 外部未改输入 | `build/recon/journals/pairfinal.rdc_4k.png`（sha `4cca14b7…`）、`build/recon/agent_round505/same_tick_hud_v4/same_run_4k.png`（sha `5a48141e…`） |
 
@@ -488,7 +484,7 @@ python scripts/check_doc_links.py
 - 8 行 names = River, Bogey, Bully, Wild 1, Ace, Scream, Sleepy, Gotcha（从 `0x7C4D64+0x70i+4` 直读；第三种 per-run 排列，!= R505 / != run8）。
 - `0x7C4B28` = **6006**，`0x72B3E4` = 0x297C0C0（record 前 64B 与 RECORDS.DAT[0:64] 逐字节同）。
 - cloud grid: pos sha 5eba223c..f839b4；uv sha 517bb84e..c3092f（2028B each，新 per-run；!= run8/pairfinal/run6）；同 run primary tick451 cloud min direct v == scroll 0x3f2d2f48；250/312 顶点色 == grid 色。
-- `rival_primary_k` / `rival_extra_parts` 无已知读点，仍 UNKNOWN。
+- `rival_primary_k` / `rival_extra_parts` 无已知读点，当时仍 UNKNOWN（K 由 Round 685 整数 HSV 公式解掉；`rival_extra_parts` 仍 UNKNOWN）。
 - `sub_4DDF90` 只读 Interceptor 在 attach→tick454 命中 0 次（该 race 路径不是 per-frame 调用）→ 直接内存读才是可行路径。
 
 ### Round 684 更正：0.75 = 2880/3840 的来源（4:3 HUD 逻辑宽 ≠ 物理屏宽）
@@ -544,7 +540,7 @@ python scripts/check_doc_links.py
   `main_vertices*` 仍 scale=1.0（60/84）；`lib.rs` HUD 生成处用
   `main_vertices_with_hud_state_and_map_and_driver_scale(..., marker_driver_scale(self.hud_canvas_width))`。
   `hud_canvas_width` 语义恢复为 `dword_853A98` 的物理 W（默认 3840）；**canonical overlay 的
-  `hud_canvas_width=2880` 不改**（`docs/data/round678_tick451_canonical_overlay.json` 历史文件/hash 不变）。
+  `hud_canvas_width=2880` 不改**（`docs/data/round678_tick451_canonical_overlay.json` 历史文件/hash 不变）——**Round 686 推翻该句：字段已删、文件与 hash 已更新（见下节 Round 686）**。
   新公式下 final size = `(W*k/640) * 4H/(3W) = k*H/480` 与 W 无关（H=2160 → 45/63），
   所以 W=2880 与 W=3840 都得同一个 final quad；把 overlay 临时改 3840 也重跑过（同 PASS）。
 - **gate（离线，worktree 构建 nfs4_marker685.exe；canonical overlay 原样 2880，engine log
@@ -555,3 +551,12 @@ python scripts/check_doc_links.py
   composite 1008/1008、raw PASS**。证据 `build/recon/round685/marker685_canon_gate.json`。
 - **仍未闭合**：`v46==0 && v41==1` 依赖的 driver 临时 rect/flag 是动态 state（未逐帧读回）；
   “race 正常帧里总成立”由 R505 tick451 + run8 tick439..463 的 45/63 一致支持，不是直接内存读点。
+
+### Round 686 更正：canonical overlay 去掉 `hud_canvas_width`（W-independent），oracle-derived 列表重写
+
+来源 `build/recon/round686/s4_overlayclean686_REPORT.md`（离线 engine trace + R505 tick451 v4 gate；无 game launch、无参考图/MAE）。**更正 Round 685 “canonical overlay 的 `hud_canvas_width=2880` 不改”**：
+
+- `docs/data/round678_tick451_canonical_overlay.json` 删除 `hud_canvas_width` 字段（50,088→50,060 B；CRLF sha256 `e95c74e3…`→`da1d1b05…`；LF blob `3e02b530…`）；engine 用默认物理 W=3840（Round 683 同 run tick451 `dword_853A98`=3840）。新公式 final size = `(W*k/640)*4H/(3W) = k*H/480` 与 W 无关，所以字段不再需要。
+- env = `build/recon/round686/overlayclean686_env.json`（= `build/recon/round678/lead_env_canonical.json` 仅 `NFS4_CAPTURED_STATE_OVERLAY` 指到 worktree 的 overlay、`NFS4_ACTUAL_DRAW_TRACE`/`_FRAME` 改指 round686；不设 `NFS4_HUD_CANVAS_WIDTH`；`NFS4_CAPTURED_PRIMARY_K` 仍在 env 中但被忽略）。trace `build/recon/round686/overlayclean686_actual.bin`（sha256 `e6404434…`），gate `build/recon/round686/overlayclean686_gate.json`（sha256 `295e627d…`），committed 为 `docs/data/round678_canonical_gate_result.json`；manifest `docs/data/round678_canonical_default_gate_manifest.json`（`round686_update`）。
+- **gate 结果**：`numeric_pass_pipelines=[P207,P327,P328,P447,P448,P537,P538]`、`raw_bit_pass` 同 7、`pending=[P208]`、`raw_bit_pending=[]`、`out_of_scope=[P551]`、`ready=false`、`stage4_v4_gate PARTIAL_NOT_READY`（与 R678/R685 相同）；P207 `MAPPED_COMPOSITE_FULL_NUMERIC_PASS`：hud_main **868/868**（2604 v，raw 2604/2604）、sky 132/132、fade 8/8、composite **1008/1008**、raw **3024/3024**；P208 `UNTRACKED_NOT_COMPARED`（best overlap 5/106）。与 R678 gate JSON 的差异只有 `/inputs/trace` 与 36 处 per-process engine pipeline hash 字段（共 37 条 JSON 差异）；trace（1,041,600 B）除 1280 个 8-byte pipeline-hash word 外逐字节相同。engine log 无 `captured overlay hud_canvas_width` 行（字段已删；默认 3840），仍有 `captured overlay hud_opponents: 8 state-built rows` 与 `integer HSV formula ... (NFS4_CAPTURED_PRIMARY_K ignored)`。
+- **oracle-derived 列表（Round 683 同 run tick451 直读 + Round 685 公式，58/58 checks）**：`hud_canvas_width` 已不再是 state（物理屏宽 3840，`dword_853A98` 直读；marker 0.75 = driver `sub_10039380` 的 `(H/480)/(W/640)`；Round 686 overlay 已删字段）；`rival_primary_k` 已解（整数 HSV 公式，`sub_4EDF60` RGB→HSV + `sub_4EE210` HSV→RGB，paint `racer+0x98C` / Vh `+0xA28` / sky `0xFFA0A0C8`，非 state，K 仅 legacy fallback）；`hud_opponents.name`（`0x7C4D64+0x70i+4`）、`hud_map_mode`（`0x7C3DB4`=1）、`hud_best_lap_ticks`（`dword_7C4B28`=6006）、cloud grid（`0x7C8B68`/`0x7C9354` 各 2028 B + scroll）为 **memory-verified**（Round 683 同 run tick451 直读，per-run 排列/随机不可跨 run 套用）；**`rival_extra_parts` 仍 UNKNOWN**（无字段/无读点）。M3 因此仍 PARTIAL，但只剩 `rival_extra_parts` 一项 UNKNOWN。

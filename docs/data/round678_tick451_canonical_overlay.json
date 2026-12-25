@@ -238,7 +238,6 @@
   "racers_source": "fullSnapshots tick451 seq403 raw_ad4",
   "camera_source": "presentLog seq403 tick451"
  },
- "hud_canvas_width": 2880,
  "hud_opponents": [
   {
    "grid_slot": 0,

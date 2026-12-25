@@ -1,7 +1,7 @@
 {
  "schema": "stage4_v4_gate_round484",
  "inputs": {
-  "trace": "build/recon/round678/canon_actual_default.bin",
+  "trace": "build/recon/round686/overlayclean686_actual.bin",
   "v4_vb": "build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin",
   "v4_meta": "build/recon/agent_round506/p4_rival/v6d_oracle_meta.jsonl"
  },
@@ -57,7 +57,7 @@
    "raw_bit_all_exact_matched_vertices": 5415,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0xbcb058a2daaa5041",
+   "engine_candidate_pipeline_hash": "0xc1a961f6f9c31995",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,
@@ -205,7 +205,7 @@
    "raw_bit_all_exact_matched_vertices": 19665,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0xa106f01d2cd58bf8",
+   "engine_candidate_pipeline_hash": "0x26b40974361b5aac",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,
@@ -322,7 +322,7 @@
    "v4_draws": 35,
    "v4_vertices": 3024,
    "v4_tris": 1008,
-   "engine_best_overlap_pipeline_hash": "0xf1a6518014560764",
+   "engine_best_overlap_pipeline_hash": "0x638a82c2f115fe1",
    "engine_best_overlap_draws": 223,
    "engine_best_overlap_vertices": 2604,
    "engine_best_overlap_tris": 868,
@@ -393,9 +393,9 @@
       "v4_tris": 868,
       "engine_draws": 223,
       "engine_vertices": 2604,
-      "engine_pipeline_hash": "0xf1a6518014560764",
+      "engine_pipeline_hash": "0x638a82c2f115fe1",
       "engine_equal_vertex_count_candidates": [
-       "0xf1a6518014560764"
+       "0x638a82c2f115fe1"
       ],
       "selected_by": "RenderDoc draw number in HUD_MAIN_SUBSET_DRAWS (metadata only)",
       "selection": {
@@ -420,9 +420,9 @@
        "v4_tris": 868,
        "engine_draws": 223,
        "engine_vertices": 2604,
-       "engine_pipeline_hash": "0xf1a6518014560764",
+       "engine_pipeline_hash": "0x638a82c2f115fe1",
        "engine_equal_vertex_count_candidates": [
-        "0xf1a6518014560764"
+        "0x638a82c2f115fe1"
        ],
        "selected_by": "RenderDoc draw number in HUD_MAIN_SUBSET_DRAWS (metadata only)"
       },
@@ -462,7 +462,7 @@
        "raw_bit_all_exact_matched_vertices": 2604,
        "raw_bit_all_exact_rate": 1.0,
        "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-       "engine_candidate_pipeline_hash": "0xf1a6518014560764",
+       "engine_candidate_pipeline_hash": "0x638a82c2f115fe1",
        "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
        "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
        "layer_budget_tiebreak_used": true,
@@ -595,9 +595,9 @@
         "v4_tris": 868,
         "engine_draws": 223,
         "engine_vertices": 2604,
-        "engine_pipeline_hash": "0xf1a6518014560764",
+        "engine_pipeline_hash": "0x638a82c2f115fe1",
         "engine_equal_vertex_count_candidates": [
-         "0xf1a6518014560764"
+         "0x638a82c2f115fe1"
         ],
         "selected_by": "RenderDoc draw number in HUD_MAIN_SUBSET_DRAWS (metadata only)"
        }
@@ -634,9 +634,9 @@
       "v4_tris": 132,
       "engine_draws": 82,
       "engine_vertices": 396,
-      "engine_pipeline_hash": "0xdf80b867ef462982",
+      "engine_pipeline_hash": "0x3427ca1754eb419",
       "engine_equal_vertex_count_candidates": [
-       "0xdf80b867ef462982"
+       "0x3427ca1754eb419"
       ],
       "selected_by": "RenderDoc draw number in SKY_SUBSET_DRAWS (metadata only)",
       "selection": {
@@ -667,9 +667,9 @@
        "v4_tris": 132,
        "engine_draws": 82,
        "engine_vertices": 396,
-       "engine_pipeline_hash": "0xdf80b867ef462982",
+       "engine_pipeline_hash": "0x3427ca1754eb419",
        "engine_equal_vertex_count_candidates": [
-        "0xdf80b867ef462982"
+        "0x3427ca1754eb419"
        ],
        "selected_by": "RenderDoc draw number in SKY_SUBSET_DRAWS (metadata only)"
       },
@@ -709,7 +709,7 @@
        "raw_bit_all_exact_matched_vertices": 396,
        "raw_bit_all_exact_rate": 1.0,
        "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-       "engine_candidate_pipeline_hash": "0xdf80b867ef462982",
+       "engine_candidate_pipeline_hash": "0x3427ca1754eb419",
        "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
        "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
        "layer_budget_tiebreak_used": true,
@@ -848,9 +848,9 @@
         "v4_tris": 132,
         "engine_draws": 82,
         "engine_vertices": 396,
-        "engine_pipeline_hash": "0xdf80b867ef462982",
+        "engine_pipeline_hash": "0x3427ca1754eb419",
         "engine_equal_vertex_count_candidates": [
-         "0xdf80b867ef462982"
+         "0x3427ca1754eb419"
         ],
         "selected_by": "RenderDoc draw number in SKY_SUBSET_DRAWS (metadata only)"
        }
@@ -868,9 +868,9 @@
       "v4_tris": 8,
       "engine_draws": 1,
       "engine_vertices": 24,
-      "engine_pipeline_hash": "0xa13a132862f5797a",
+      "engine_pipeline_hash": "0x7440a9f83b32af1d",
       "engine_equal_vertex_count_candidates": [
-       "0xa13a132862f5797a"
+       "0x7440a9f83b32af1d"
       ],
       "selected_by": "RenderDoc draw number in FADE_SUBSET_DRAWS (metadata only)",
       "selection": {
@@ -882,9 +882,9 @@
        "v4_tris": 8,
        "engine_draws": 1,
        "engine_vertices": 24,
-       "engine_pipeline_hash": "0xa13a132862f5797a",
+       "engine_pipeline_hash": "0x7440a9f83b32af1d",
        "engine_equal_vertex_count_candidates": [
-        "0xa13a132862f5797a"
+        "0x7440a9f83b32af1d"
        ],
        "selected_by": "RenderDoc draw number in FADE_SUBSET_DRAWS (metadata only)"
       },
@@ -924,7 +924,7 @@
        "raw_bit_all_exact_matched_vertices": 24,
        "raw_bit_all_exact_rate": 1.0,
        "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-       "engine_candidate_pipeline_hash": "0xa13a132862f5797a",
+       "engine_candidate_pipeline_hash": "0x7440a9f83b32af1d",
        "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
        "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
        "layer_budget_tiebreak_used": true,
@@ -1044,9 +1044,9 @@
         "v4_tris": 8,
         "engine_draws": 1,
         "engine_vertices": 24,
-        "engine_pipeline_hash": "0xa13a132862f5797a",
+        "engine_pipeline_hash": "0x7440a9f83b32af1d",
         "engine_equal_vertex_count_candidates": [
-         "0xa13a132862f5797a"
+         "0x7440a9f83b32af1d"
         ],
         "selected_by": "RenderDoc draw number in FADE_SUBSET_DRAWS (metadata only)"
        }
@@ -1116,7 +1116,7 @@
     "raw_bit_all_exact_matched_vertices": 2604,
     "raw_bit_all_exact_rate": 1.0,
     "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-    "engine_candidate_pipeline_hash": "0xf1a6518014560764",
+    "engine_candidate_pipeline_hash": "0x638a82c2f115fe1",
     "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
     "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
     "layer_budget_tiebreak_used": true,
@@ -1249,9 +1249,9 @@
      "v4_tris": 868,
      "engine_draws": 223,
      "engine_vertices": 2604,
-     "engine_pipeline_hash": "0xf1a6518014560764",
+     "engine_pipeline_hash": "0x638a82c2f115fe1",
      "engine_equal_vertex_count_candidates": [
-      "0xf1a6518014560764"
+      "0x638a82c2f115fe1"
      ],
      "selected_by": "RenderDoc draw number in HUD_MAIN_SUBSET_DRAWS (metadata only)"
     }
@@ -1264,7 +1264,7 @@
    "v4_draws": 2,
    "v4_vertices": 318,
    "v4_tris": 106,
-   "engine_best_overlap_pipeline_hash": "0xca752e682f29fad5",
+   "engine_best_overlap_pipeline_hash": "0xa0547d86f63ff9de",
    "engine_best_overlap_draws": 59,
    "engine_best_overlap_vertices": 318,
    "engine_best_overlap_tris": 106,
@@ -1312,7 +1312,7 @@
    "v4_draws": 169,
    "v4_vertices": 1536,
    "v4_tris": 512,
-   "engine_best_overlap_pipeline_hash": "0x7364a96862e7a646",
+   "engine_best_overlap_pipeline_hash": "0x556ce34d6ec4060c",
    "engine_best_overlap_draws": 3,
    "engine_best_overlap_vertices": 1536,
    "engine_best_overlap_tris": 512,
@@ -1370,7 +1370,7 @@
    "raw_bit_all_exact_matched_vertices": 1536,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0x7364a96862e7a646",
+   "engine_candidate_pipeline_hash": "0x556ce34d6ec4060c",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,
@@ -1502,7 +1502,7 @@
    "v4_draws": 14,
    "v4_vertices": 84,
    "v4_tris": 28,
-   "engine_best_overlap_pipeline_hash": "0xcc613d976200ab4e",
+   "engine_best_overlap_pipeline_hash": "0xc31dd268fa45f30b",
    "engine_best_overlap_draws": 14,
    "engine_best_overlap_vertices": 84,
    "engine_best_overlap_tris": 28,
@@ -1560,7 +1560,7 @@
    "raw_bit_all_exact_matched_vertices": 84,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0xcc613d976200ab4e",
+   "engine_candidate_pipeline_hash": "0xc31dd268fa45f30b",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,
@@ -1692,7 +1692,7 @@
    "v4_draws": 2,
    "v4_vertices": 102,
    "v4_tris": 34,
-   "engine_best_overlap_pipeline_hash": "0xde91d9e990b6ef7a",
+   "engine_best_overlap_pipeline_hash": "0x58a8817abeca71f3",
    "engine_best_overlap_draws": 2,
    "engine_best_overlap_vertices": 102,
    "engine_best_overlap_tris": 34,
@@ -1750,7 +1750,7 @@
    "raw_bit_all_exact_matched_vertices": 102,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0xde91d9e990b6ef7a",
+   "engine_candidate_pipeline_hash": "0x58a8817abeca71f3",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,
@@ -1882,7 +1882,7 @@
    "v4_draws": 1,
    "v4_vertices": 6,
    "v4_tris": 2,
-   "engine_best_overlap_pipeline_hash": "0xbba1475084ba2937",
+   "engine_best_overlap_pipeline_hash": "0xf8ef43146ee22b41",
    "engine_best_overlap_draws": 1,
    "engine_best_overlap_vertices": 6,
    "engine_best_overlap_tris": 2,
@@ -1940,7 +1940,7 @@
    "raw_bit_all_exact_matched_vertices": 6,
    "raw_bit_all_exact_rate": 1.0,
    "color_semantics": "direct ARGB; v4 B8G8R8A8 little-endian u32",
-   "engine_candidate_pipeline_hash": "0xbba1475084ba2937",
+   "engine_candidate_pipeline_hash": "0xf8ef43146ee22b41",
    "pair_semantics": "Round 662: canonical XY S=400 is the primary multiset key. Within a key bucket, coincident layers are paired first by draw-state signature (texture width,height + fragment flags from draw metadata; no vertex attributes are used), then leftovers fall back to flattened first-occurrence order. Round 665: the signature is extended with the texture layer's total vertex budget (per-image / per-tid vertexCount sums, draw metadata only; the Round 662 signature stays as the base rule when the budgets do not line up).",
    "layer_signature_dimensions": "round662: (width,height,flags); round665: (width,height,flags,texture_layer_total_vertices)",
    "layer_budget_tiebreak_used": true,

@@ -40,7 +40,18 @@ struct VsIn {
 
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
-    @location(0) uv: vec2<f32>,
+    /// Round706: retail's vertex shader hands the rasterizer gl_Position.w = 1
+    /// and the *premultiplied* texture coordinate inUvRhw = uv * rhw (the
+    /// same f32 product the game's CPU vertex transform produced), see the
+    /// same-run RDC vertex buffer at event 890: inUvRhw=(0.014741,0.014741)
+    /// where inUvAffine=(1,1) and rhw=0.014741.  Its fragment shader then
+    /// divides the linearly interpolated premultiplied coordinate by the
+    /// linearly interpolated rhw.  Using the hardware perspective-correct
+    /// interpolator with clip.w = 1/rhw instead recomputes 1/(1/rhw) and is
+    /// off by a few ULP, which flips the final UNORM8 rounding on a sparse set
+    /// of pixels (tick451).  Interpolate uv*rhw linearly and divide, exactly
+    /// as retail.
+    @location(0) @interpolate(linear) uv_rhw: vec2<f32>,
     /// Retail vertex shader has gl_Position.w = 1, so color/specular are
     /// linearly interpolated in screen space.  Keep clip.w=1/rhw for the
     /// project's negative-rhw near-plane clipping convention, but mark these
@@ -60,12 +71,22 @@ fn vs_main(in: VsIn) -> VsOut {
     // Vulkan NDC: x right, y down, z 0..1.
     let ndc_x = in.pos.x / push.viewport.x * 2.0 - 1.0;
     let ndc_y = in.pos.y / push.viewport.y * 2.0 - 1.0;
-    let w = select(1.0, 1.0 / in.rhw, abs(in.rhw) > 0.000000001);
+    // Round706: retail's vertex shader is gl_Position = vec4(inScreen.x,
+    // inScreen.y, z + bias, 1.0) -- w is EXACTLY 1.0
+    // (retail_vulkana_vert.spvasm: inScreenPositionRhw.x/y are already NDC,
+    // shader.frag path unfazed).  Keeping clip.w = 1/rhw (the old
+    // "negative-rhw near-plane clipping" convention) made the rasterizer's
+    // perspective divide round the screen position of 1-ULP-different vertices
+    // (e.g. 3/36 of draw 429's screen coords, 362/3834 of draw 462's), which
+    // perturbs the interpolated UV/colour and flips the last UNORM8 bit on
+    // a sparse set of pixels.  Use w=1 for every positive rhw exactly like retail; only the
+    // project's negative-rhw near-plane-clipped vertices keep the old w.
+    let w = select(1.0, 1.0 / in.rhw, in.rhw < 0.0);
     // Retail expands z with fmax(0,z) then fmin(1,z) before the vertex
     // shader adds the depth-bias term.
     let z = (clamp(in.pos.z, 0.0, 1.0) + push.params.x) * w;
     out.clip = vec4<f32>(ndc_x * w, ndc_y * w, z, w);
-    out.uv = in.uv;
+    out.uv_rhw = in.uv * in.rhw;
     out.uv_linear = in.uv;
     out.fog_w = in.rhw;
     let a = f32((in.color >> 24u) & 255u) / 255.0;
@@ -116,9 +137,10 @@ fn ne_unord(a: f32, b: f32) -> bool {
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let flags = push.flags;
     // Retail flag bit 2: 1 = perspective-correct UV, 0 = affine (screen-space)
-    // UV.  The default perspective input is hardware-corrected; uv_linear is
-    // explicitly interpolated without perspective division.
-    let uv = select(in.uv_linear, in.uv, (flags & 4u) != 0u);
+    // UV.  Retail's fragment shader computes fragUvRhw.xy / interpolatedRhw
+    // (shader.frag.spvasm:177-195); uv_rhw was premultiplied in the VS above
+    // and both inputs are linear in screen space (retail gl_Position.w = 1).
+    let uv = select(in.uv_linear, in.uv_rhw / vec2<f32>(in.fog_w), (flags & 4u) != 0u);
     let t = textureSample(tex, samp, uv);
 
     // Retail flag bit 0: black/transparent colour key.
@@ -177,26 +199,32 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
             d = (d - near_depth) / depth_range;
         }
         let density = push.fog_params.y;
-        var vis = 0.0;
+        // Round706: retail keeps *visibility* (1 = no fog, 0 = full fog) and
+        // mixes in that form: FMix(FogColor, finalColor.rgb, visibility)
+        // (retail_vulkana_frag.spvasm:384-399).  The old code formed the fog
+        // amount 1-visibility, clamped it and called mix(rgb, fog, amount):
+        // 1-(1-v) is not bit-identical to v in f32 and the operands of FMix
+        // were swapped, which moved pixels at tick451 across a UNORM8 rounding
+        // boundary.  Mirror the retail operand order and clamp here.
+        var visibility = 1.0;
         if fog_mode == 1u {
             // Retail FogVisibility() linear branch: if
             // (near != 0 || far != 1) && (far - near) > 0, visibility =
             // clamp((far - fogCoordinate) / (far - near), 0, 1); otherwise 1.
             let near = push.fog_params.z;
             let far = push.fog_params.w;
-            var clear = 1.0;
-            if (ne_unord(near, 0.0) || ne_unord(far, 1.0)) && (far - near) > 0.0 {
-                clear = clamp((far - d) / (far - near), 0.0, 1.0);
+            if (ne_unord(near, 0.0) || ne_unord(far, 1.0)) && far > near {
+                visibility = clamp((far - d) / (far - near), 0.0, 1.0);
             }
-            vis = 1.0 - clear;
         } else if fog_mode == 2u {
-            // exp(-max(density * d, 0)); vis is the fog amount in our mix.
-            vis = 1.0 - exp(-max(density * d, 0.0));
+            // Retail FogVisibility exp branch: exp(-max(density*d, 0)).
+            visibility = exp(-max(density * d, 0.0));
         } else if fog_mode == 3u {
             let x = density * d;
-            vis = 1.0 - exp(-x * x);
+            // Retail FogVisibility exp2 branch: x = density*d; exp(-x*x).
+            visibility = exp(-x * x);
         }
-        rgb = mix(rgb, push.fog_color.rgb, clamp(vis, 0.0, 1.0));
+        rgb = mix(push.fog_color.rgb, rgb, visibility);
     }
 
     // Gamma (state 46, float bit pattern; 1.0 = off).  Retail applies the

@@ -217,6 +217,7 @@ fn main() -> Result<()> {
         if let Some(v) = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) {
             if let Some(rs) = v["tick451_racers"].as_array() {
                 let mut names = Vec::new();
+                let mut phsv = Vec::new();
                 for r in rs.iter().skip(1) {
                     let raw = r["raw_ad4"].as_str().unwrap_or("");
                     let hx = raw.as_bytes(); let mut bytes = Vec::new();
@@ -225,8 +226,15 @@ fn main() -> Result<()> {
                         if k+1<hx.len() { bytes.push((nib(hx[k])<<4)|nib(hx[k+1])); }
                     }
                     if bytes.len() >= 480 { let id = String::from_utf8_lossy(&bytes[476..480]).to_string(); names.push(id); }
+                    if bytes.len() >= 0xa2c {
+                        // Round 696: racer paint HSV (sub_4EDF60 output at
+                        // racer+0xA20/+0xA24/+0xA28) so the livery tint uses
+                        // this run's palette entry instead of the pairfinal table.
+                        phsv.push(format!("{}:{}:{}", bytes[0xa20], bytes[0xa24], bytes[0xa28]));
+                    }
                 }
                 if names.len() == 7 { std::env::set_var("NFS4_CAPTURED_RIVAL_MODELS", names.join(",")); log::warn!("DEBUG captured rival model IDs: {:?}", names); }
+                if phsv.len() == 7 { std::env::set_var("NFS4_CAPTURED_RIVAL_PAINT_HSV", phsv.join(",")); log::warn!("DEBUG captured rival paint HSV: {:?}", phsv); }
             }
             // Round 688: the overlay's `rival_extra_parts` field is gone.
             // `sub_50DD60` part selection is the state predicate

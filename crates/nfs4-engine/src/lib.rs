@@ -12152,6 +12152,22 @@ impl Engine {
                 .read_archive_member(&format!("DATA/CARS/{rival_car_name}/CAR.VIV"), "car.fce")
                 .ok()
                 .and_then(|bytes| crate::retail_car_tint::FceTintTables::parse(&bytes));
+            // Round 696: per-run racer paint HSV from the captured-state overlay
+            // (racer+0xA20/+0xA24/+0xA28).  When present the livery tint selects
+            // its palette entry from this paint instead of RIVAL_PAINTS[slot].
+            let captured_paint_hsv: Option<Vec<[u8; 3]>> =
+                std::env::var("NFS4_CAPTURED_RIVAL_PAINT_HSV").ok().map(|spec| {
+                    spec.split(',')
+                        .filter_map(|t| {
+                            let mut it = t.split(':');
+                            Some([
+                                it.next()?.parse().ok()?,
+                                it.next()?.parse().ok()?,
+                                it.next()?.parse().ok()?,
+                            ])
+                        })
+                        .collect()
+                });
             let (
                 rival_mesh,
                 rival_mesh206,
@@ -12174,13 +12190,22 @@ impl Engine {
                         // sub_4EE210 + ARGB1555 expand) when the FCE tables parse.
                         let tinted = if *page == 0 {
                             rival_tint_tables.as_ref().map(|t| {
-                                crate::retail_car_tint::tint_rival_texture(
-                                    &image.rgba,
-                                    image.width,
-                                    image.height,
-                                    t,
-                                    i,
-                                )
+                                match captured_paint_hsv.as_ref().and_then(|v| v.get(i)) {
+                                    Some(hsv) => crate::retail_car_tint::tint_rival_texture_hsv(
+                                        &image.rgba,
+                                        image.width,
+                                        image.height,
+                                        t,
+                                        *hsv,
+                                    ),
+                                    None => crate::retail_car_tint::tint_rival_texture(
+                                        &image.rgba,
+                                        image.width,
+                                        image.height,
+                                        t,
+                                        i,
+                                    ),
+                                }
                             })
                         } else {
                             None

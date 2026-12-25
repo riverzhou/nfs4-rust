@@ -1,13 +1,13 @@
 # 阶段 4 最终汇总报告（草案）：v4 tick451 内存数值 gate + present
 
-日期：2026-12-25（Round 673 撰写；Round 674/675/676/677/678 文档审计更新）。基线：`bef1ee35`（Round 677 合并后；
+日期：2026-12-25（Round 673 撰写；Round 674/675/676/677/678/679 文档审计更新）。基线：`09a77ec4`（Round 678 合并后；
 初稿基于 `2bd16c1a`）。状态：**草案；阶段 4 接近完成但未 `ready`；阶段 5 未开始。**
 
 相关文档：[STAGE4_STATUS.md](STAGE4_STATUS.md)、[Round 671 交接](HANDOFF_2026-12-21_ROUND671.md)、
 [Round 672 交接](HANDOFF_2026-12-21_ROUND672.md)、[Round 673 交接](HANDOFF_2026-12-21_ROUND673.md)、
 [Round 674 交接](HANDOFF_2026-12-21_ROUND674.md)、[Round 675 交接](HANDOFF_2026-12-21_ROUND675.md)、
 [Round 676 交接](HANDOFF_2026-12-21_ROUND676.md)、
-[Round 677 交接](HANDOFF_2026-12-21_ROUND677.md)、[PHASE_GOALS.md](PHASE_GOALS.md) 的“阶段 4”段。
+[Round 677 交接](HANDOFF_2026-12-21_ROUND677.md)、[Round 678 交接](HANDOFF_2026-12-21_ROUND678.md)、[PHASE_GOALS.md](PHASE_GOALS.md) 的“阶段 4”段。
 
 > 本稿是汇总报告草案，**不是阶段 4 完成/验收通过的公告**。数字均读自已落盘的工件；初稿没有
 > 重跑 gate、没有 cargo、没有新增实验，也没有用图片/MAE/SSIM 选参。Round 674 文档审计同步
@@ -15,20 +15,24 @@
 > 与 p208hyp 发现，Round 676 文档审计同步 Stage1 641/3321/187/25、p208watch 与 keyfix，
 > Round 677 文档审计同步 Stage1 653/3357/151/21、p208tick450 与 s1-capture676，Round 678 文档审计
 > 同步 Stage1 680/3454/54/9、s4-exitcheck（E0 满足、E1–E3 部分、E4 未满足）与 s1-collisionparse /
-> s1-gap677（均不改任何 gate 数字）。`ready=false` 与剩余项见 §6。
+> s1-gap677（均不改任何 gate 数字）。**Round 679 文档审计同步 Round 678 final**：Stage1
+> **698/3508/0/0（0 gaps）**、canonical tick451 default overlay → default gate 新基线 numeric+raw
+> PASS 7 / pending [P208]、s4-oracleaudit（7 组 oracle-derived state 0 组有同 run 同 tick 直接内存证据）、
+> s1-gap678（最后 9 个 Racer gap / 18 fields / 54 B）。`ready=false` 与剩余项见 §6。
 
 ## 0. 结论摘要
 
-三条 tick451 gate 都是 `stage4_v4_gate PARTIAL_NOT_READY`、`ready=false`、
+当前 default（canonical）+ w2880 + run8 三条 tick451 gate 都是 `stage4_v4_gate PARTIAL_NOT_READY`、`ready=false`、
 `missing_in_scope_pipelines=[]`、`out_of_scope_pipelines=[P551]`：
 
 | 配置 | oracle / state | numeric PASS | numeric pending | raw-bit PASS | raw-bit pending |
-|---|---|---|---|---|---:|
-| default（R505 oracle） | 默认 3840，无 `hud_opponents` overlay | P327,P328,P447,P448,P537,P538（6/8） | **P207,P208** | 同 numeric PASS 的 6 条 | **[]** |
-| w2880 + `hud_opponents`（R505 oracle） | overlay `round666/tick451_state_overlay.json` | **P207**,P327,P328,P447,P448,P537,P538（7/8） | **P208** | 同 numeric PASS 的 7 条 | **[]** |
+|---|---|---|---|---|---|
+| **default（R678 canonical，当前基线）** | default env + `docs/data/round678_tick451_canonical_overlay.json`（overlay 带 `hud_canvas_width=2880` + `hud_opponents` 8 行；**不设** `NFS4_HUD_CANVAS_WIDTH`） | P207,P327,P328,P447,P448,P537,P538（**7/8**） | **P208** | 同 numeric PASS 的 7 条 | **[]** |
+| w2880 + `hud_opponents`（R505 oracle；数字同 canonical） | overlay `round666/tick451_state_overlay.json` + env `NFS4_HUD_CANVAS_WIDTH=2880` | P207,P327,P328,P447,P448,P537,P538（7/8） | **P208** | 同 numeric PASS 的 7 条 | **[]** |
 | run8 oracle（Round 672 v2） | `round672/run8_overlay_full.json` | **P207,P208**,P327,P328,P447,P448,P537,P538（**8/8**） | **[]** | P207,P327,P328,P447,P448,P537,P538（7） | **[P208]** |
+| 旧 default（v6d overlay，默认 3840；历史对照） | 默认 3840，无 `hud_opponents` overlay | P327,P328,P447,P448,P537,P538（6/8） | P207,P208 | 同 numeric PASS 的 6 条 | **[]** |
 
-> **Round 678 新基线（s4-canonoverlay，base `bef1ee35`）**：`default env + canonical tick451 overlay` 重跑 R505 default gate → **numeric PASS 7**（P207,P327,P328,P447,P448,P537,P538）、**pending [P208]**、**raw-bit PASS 7**、raw-bit pending `[]`、`ready=false`（`stage4_v4_gate PARTIAL_NOT_READY`）。canonical overlay `docs/data/round678_tick451_canonical_overlay.json` = `v6d_state_overlay.json` 全字段 + `hud_canvas_width: 2880` + `hud_opponents` 8 行 + `_round666_note`（本机 CRLF 工作文件 sha256 `e95c74e3…`，与 `round666/tick451_state_overlay.json` 逐字节相同；git blob 为 LF sha256 `147d129d…`，解析后 JSON/键序相同）；canonical env = `round657/lead_env_truedefault.json` 仅 `NFS4_CAPTURED_STATE_OVERLAY` 改指该 overlay，**不设** `NFS4_HUD_CANVAS_WIDTH`（engine log `captured overlay hud_canvas_width: 2880`）。P207 composite **1008/1008**（hud_main 868/868、sky 132/132、fade 8/8），matched_vertices **3024**，raw **3024/3024**，`MAPPED_COMPOSITE_FULL_NUMERIC_PASS` / scope `composite_full` / raw `PASS`；P208 仍 `UNTRACKED_NOT_COMPARED`（best overlap 5/106、counts_equal=false）。**这是 default gate 的新基线**；§0 表格的 default 行（R505 oracle、默认 3840、无 `hud_opponents` overlay）是旧 default / 历史对照；w2880 行的 gate 数字与新基线相同（同一 overlay，w2880 那次另设了 `NFS4_HUD_CANVAS_WIDTH`；全部非 hash 字段逐项相同，仅 inputs 路径与 per-process engine pipeline hash 不同）。工件 `build/recon/round678/`（trace `canon_actual_default.bin`、`canon_gate_default.json`、`lead_env_canonical.json`、`s4_canonoverlay_REPORT.md`）与 committed manifest / gate 结果 `docs/data/round678_canonical_default_gate_manifest.json` / `docs/data/round678_canonical_gate_result.json`。caveat 不变：`hud_canvas_width` 与 `hud_opponents.name` 是 v4 反推 state（§2.5），此基线不表示 oracle-derived state 已全内存化；P208 在此配置仍未比较。
+> **Round 678 新基线（s4-canonoverlay，base `bef1ee35`）**：`default env + canonical tick451 overlay` 重跑 R505 default gate → **numeric PASS 7**（P207,P327,P328,P447,P448,P537,P538）、**pending [P208]**、**raw-bit PASS 7**、raw-bit pending `[]`、`ready=false`（`stage4_v4_gate PARTIAL_NOT_READY`）。canonical overlay `docs/data/round678_tick451_canonical_overlay.json` = `v6d_state_overlay.json` 全字段 + `hud_canvas_width: 2880` + `hud_opponents` 8 行 + `_round666_note`（本机 CRLF 工作文件 sha256 `e95c74e3…`，与 `round666/tick451_state_overlay.json` 逐字节相同；git blob 为 LF sha256 `147d129d…`，解析后 JSON/键序相同）；canonical env = `round657/lead_env_truedefault.json` 仅 `NFS4_CAPTURED_STATE_OVERLAY` 改指该 overlay，**不设** `NFS4_HUD_CANVAS_WIDTH`（engine log `captured overlay hud_canvas_width: 2880`）。P207 composite **1008/1008**（hud_main 868/868、sky 132/132、fade 8/8），matched_vertices **3024**，raw **3024/3024**，`MAPPED_COMPOSITE_FULL_NUMERIC_PASS` / scope `composite_full` / raw `PASS`；P208 仍 `UNTRACKED_NOT_COMPARED`（best overlap 5/106、counts_equal=false）。**这是 default gate 的当前基线**（§0 表第一行；§1.1a）；旧 default 行（v6d overlay、3840、6/8）是历史对照；w2880 行的 gate 数字与新基线相同（同一 overlay，w2880 那次另设了 `NFS4_HUD_CANVAS_WIDTH`；全部非 hash 字段相同，仅 inputs 路径与 per-process engine pipeline hash 不同）。工件 `build/recon/round678/`（trace `canon_actual_default.bin`、`canon_gate_default.json`、`lead_env_canonical.json`、`s4_canonoverlay_REPORT.md`）与 committed `docs/data/round678_canonical_gate_result.json` / `docs/data/round678_canonical_default_gate_manifest.json`。caveat 不变：`hud_canvas_width` 与 `hud_opponents.name` 是 v4 反推 state（§2.5），此基线不表示 oracle-derived state 已全内存化；同轮 `s4-oracleaudit` 复核 7 组 **0 组**有同 run 同 tick 直接内存证据；P208 在此配置仍未比较。
 
 - **唯一 in-scope 的 raw 残差**是 run8 的 **P208：317/318**（一个顶点 `rhw` 1 ULP，见 §1.5）；
   run8 numeric 已经 **106/106 PASS**。
@@ -70,15 +74,20 @@
   并报告；⑥ 文档同步 + 修正措辞。并指出 `HANDOFF_...ROUND676.md:3` 的“唯一 pending P208”只对 run8 的
   **raw** pending 成立（default numeric pending `[P207,P208]`、w2880 `[P208]`）。本轮未重跑 gate/present、
   未 cargo、未改 gate/阈值/配对/代码。
-- default 仍有 **P207 numeric FAIL**：composite 956/1008、hud_main 816/868；P208 仍
-  `UNTRACKED_NOT_COMPARED`（best overlap 5/106）。w2880 下 P207 已 1008/1008 granted，
-  但 P208 同样 `UNTRACKED_NOT_COMPARED`。所以 **ready=false 在 w2880 只因 P208，在 default
-  还多一条 P207**。
+- **Round 678 `s4-canonoverlay`**（worktree `round678-s4-canon`，commit `2e674207`→合并 `42ce8c60`；报告 `build/recon/round678/s4_canonoverlay_REPORT.md`）：canonical tick451 overlay（= v6d 全字段 + `hud_canvas_width: 2880` + `hud_opponents` 8 行）→ default env（只把 `NFS4_CAPTURED_STATE_OVERLAY` 指到它，不设 `NFS4_HUD_CANVAS_WIDTH`）重跑 R505 default gate：**numeric+raw PASS 7、pending [P208]、ready=false**；P207 composite 1008/1008、hud_main 868/868、sky 132/132、fade 8/8、raw 3024/3024；P208 `UNTRACKED_NOT_COMPARED`（best overlap 5/106）；与 R672 w2880 gate 全部非 hash 字段相同。committed `docs/data/round678_tick451_canonical_overlay.json` / `round678_canonical_gate_result.json` / `round678_canonical_default_gate_manifest.json`（§1.1a）。
+- **Round 678 `s4-oracleaudit`**（只读、无 tracked 改动/无 commit；`build/recon/round678/s4_oracleaudit_REPORT.md`，`verify_oracleaudit.py` 69 checks PASS）：按“同 run、同 tick（或一帧前快照）直接内存”口径复核 §2.5 的 7 组 oracle-derived state → **0 组**已具备直接内存证据；4 组有已知内存读点但本 run 未采（width `dword_853A98`——现有内存读全为 3840；name `*(racer+0x218)` = 0x7C4D64+0x70i（record 0x7C4D60+0x70i 的 inline name，+4 起 16B）；map mode `0x7C3DB4`；run8 best lap `dword_7C4B28`），2 组位置/公式仍 UNKNOWN（`rival_primary_k` 的 raw_ad4 全 offset 扫描 0 命中；`rival_extra_parts`），R505 tick451 cloud grid 只能重采（`0x7C8B68`/`0x7C9354` 各 2028B；per-run RNG）；`hud_best_lap_ticks=6006` 是 RECORDS.DAT +4 + 532B/record 布局 + v4 UV 交叉验证（FILE/LAYOUT，缺同 run `dword_7C4B28` 读）。→ exitcheck 最小清单 ③ 仍未闭合；阶段 4 仍 partial，不改 gate。
+- **Round 678 `s1-gap678`**（commit `8ead462d`→合并 `783cef9f`；报告 `build/recon/round678/s1_gap678_REPORT.md`）：静态闭合最后 9 个 Racer gap → **18 fields / 54 B**（6 inferred + 12 verified absence/reset-only；`0x7 road_recovery_gate_flag`、`0x2B4 lap_marker_counter`、`0x2B8 lap_max_speed_excess_accumulator`、`0x2C0/0x2C4/0x2C8 reserved_zero_word_*`、`0x2CC throttle_cut_state_word`、`0x44F reverse_gear_flag`、`0x4F0/0x4F8/0x4FC/0x508 unused_reset_word_*`、`0x504 unused_reset_byte_0x504` + `0x505..0x507` pad、`0x5E0 lane_speed_random_addend`、`0x5F0 reserved_zero_word_0x5f0`）→ **Stage1 698/3508/0/0**（Racer 552/2772 (100%)/0/0；instance unknown 0、max gap 0）。两份 golden 每文件 +18 Racer key×8；`test_racer_round678_fields.py` 3 tests；`s1_gap678_verify.py` 8961 checks PASS；unittest 170 OK (skipped=8)；merge 后 `cargo test -p nfs4-engine -p nfs4-assets -p nfs4-gfx -p nfs4-memory --lib` **388 passed**（handoff 引用，不是本轮重跑）。
+- **旧 default（v6d overlay，默认 3840；历史对照）** 仍有 **P207 numeric FAIL**：composite 956/1008、
+  hud_main 816/868；P208 仍 `UNTRACKED_NOT_COMPARED`（best overlap 5/106）。**Round 678 canonical
+  default 当前基线**：P207 numeric+raw PASS（composite 1008/1008、hud_main 868/868、sky 132/132、
+  fade 8/8、raw 3024/3024），pending **只剩 P208**（仍 `UNTRACKED_NOT_COMPARED`，5/106）；w2880
+  数字相同。所以 **ready=false 在 canonical default / w2880 只因 P208，在 run8 只因 raw P208
+  （numeric 8/8）；旧 default 还多一条 P207（历史）**。
 - `raw-bit pending` 只列“numeric PASS 但 raw NOT_EXACT”的 pipeline（见 §2.3）。**`raw-bit
-  pending=[]` 不表示未 numeric PASS 的 P207/P208 raw 已通过**：default 的 P207 raw 是
-  NOT_EXACT（2790/2868），P208 是 `UNTRACKED_NOT_COMPARED`。
-- 数值级（§1–§4）与画面级（§5）分开：present 是 report-only，不参与 gate。
-- 阶段 1 剩 **9 gaps**（全 Racer；fields **680** / covered **3454** / unknown **54**；Racer **534** / **2718 of 2772 = 98.05%** / 54 unknown / 9 gaps，instance unknown **432**，最大 gap **16 B**；CameraPose 68/400/0/0、RacerInfo 25/112/0/0、AgentBlock 19/104/0/0）。Round 677 闭合 `s1-collisionparse`（5 fields / 17 B：0x1A7 padding、0x1FC lap_count、0x200 lap_wrap_balance、0x204 road_surface_grip、0x228 reserved；collision event family 证据）与 `s1-gap677`（22 fields / 80 B：0x28/0x2C/0x30、0x6BC..0x6E4 12 AI driver 字段、CameraPose 3、RacerInfo 2、AgentBlock 2；AgentBlock 0x1C 改名 `join_count_mode1`）。阶段 5 未开始（§6）。
+  pending=[]` 不表示未 numeric PASS 的 P208 raw 已通过**：canonical default / w2880 的 P208 是
+  `UNTRACKED_NOT_COMPARED`，run8 的 P208 numeric PASS 但 raw 317/318（pending [P208]）；旧 default
+  的 P207 raw 是 NOT_EXACT（2790/2868，历史）。canonical default 的 P207 raw 已 **PASS**（3024/3024）。
+- 阶段 1 **0 gaps**（fields **698** / covered **3508** / unknown **0** / gaps **0**；Racer **552** / **2772 of 2772 = 100%** / 0 unknown / 0 gaps；instance unknown **0**，最大 gap **0**；CameraPose 68/400/0/0、RacerInfo 25/112/0/0、AgentBlock 19/104/0/0、FogRegion 18/36/0/0、VRoad 16/84/0/0）。Round 678 `s1-gap678` 闭合最后 9 个 Racer gap（18 fields / 54 B：`0x7 road_recovery_gate_flag`、`0x2B4 lap_marker_counter`、`0x2B8 lap_max_speed_excess_accumulator`、`0x2C0/0x2C4/0x2C8 reserved_zero_word_*`、`0x2CC throttle_cut_state_word`、`0x44F reverse_gear_flag`、`0x4F0/0x4F8/0x4FC/0x508 unused_reset_word_*`、`0x504 unused_reset_byte_0x504`、`0x505..0x507 unused_reset_pad_byte_*`、`0x5E0 lane_speed_random_addend`、`0x5F0 reserved_zero_word_0x5f0`；6 inferred + 12 verified absence/reset-only；合并 `783cef9f`）。Round 677 闭合 `s1-collisionparse`（5 fields / 17 B：0x1A7 padding、0x1FC lap_count、0x200 lap_wrap_balance、0x204 road_surface_grip、0x228 reserved；collision event family 证据）与 `s1-gap677`（22 fields / 80 B：0x28/0x2C/0x30、0x6BC..0x6E4 12 AI driver 字段、CameraPose 3、RacerInfo 2、AgentBlock 2；AgentBlock 0x1C 改名 `join_count_mode1`）；此前计数 680/3454/54/9（Racer 534/2718 (98.05%)/54/9）为历史。阶段 5 未开始（§6）。
 
 ## 1. 数值级 gate（tick451、960×540）
 
@@ -86,21 +95,24 @@
 
 | 配置 | gate JSON | engine trace | v4 oracle | state / overlay |
 |---|---|---|---|---|
-| default | `build/recon/round672/lead_gate_truedefault.json` | `build/recon/round672/lead_actual_truedefault.bin` | R505 VB（见下） | `lead_state_truedefault.json`（sim_tick 451、lap 1/2、position 8/8）；overlay `build/recon/agent_round507/p4_rival/v6d_state_overlay.json` |
+| **canonical default（R678 当前基线）** | `docs/data/round678_canonical_gate_result.json`（= `build/recon/round678/canon_gate_default.json`） | `build/recon/round678/canon_actual_default.bin` | 同 R505 VB / meta | `lead_state_truedefault.json`（同 tick451）；overlay `docs/data/round678_tick451_canonical_overlay.json`（`hud_canvas_width=2880` + `hud_opponents` 8 行；不设 `NFS4_HUD_CANVAS_WIDTH`）；env `build/recon/round678/lead_env_canonical.json` |
+| 旧 default（R505 oracle，3840；历史对照） | `build/recon/round672/lead_gate_truedefault.json` | `build/recon/round672/lead_actual_truedefault.bin` | R505 VB（见下） | `lead_state_truedefault.json`（sim_tick 451、lap 1/2、position 8/8）；overlay `build/recon/agent_round507/p4_rival/v6d_state_overlay.json` |
 | w2880 | `build/recon/round672/lead_gate_w2880.json` | `build/recon/round672/lead_actual_w2880.bin` | 同 R505 VB / meta | `lead_state_w2880.json`（同 tick451）；overlay `build/recon/round666/tick451_state_overlay.json`（`hud_canvas_width=2880` + `hud_opponents` 8 行） |
 | run8 | `build/recon/round672/run8final2_gate_v2.json` | `build/recon/round672/run8final2_actual_v2.bin` | run8 VB `build/recon/round666/s4_locator/run8/hud_buffers/primary_seq3720_tick451.bin` + `build/recon/round667/run8_oracle_meta.jsonl` | `run8final2_state_v2.json`（sim_tick 451、lap 1/2、position 8/8）；overlay `build/recon/round672/run8_overlay_full.json`；env 含 `NFS4_CAPTURED_CLOUD_GRID_RUN8=1`、pop R505 K / `NFS4_CAPTURED_CLOUD_TICK451` |
 
-R505 oracle（default / w2880 共用，未改）：VB
+R505 oracle（旧 default / canonical default / w2880 共用，未改）：VB
 `build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin`，meta
 `build/recon/agent_round506/p4_rival/v6d_oracle_meta.jsonl`。gate 是
-`tools/memory_recon/stage4_v4_gate.py`（阈值逐字来自 `stage4_dense_gate.py`，Round 672/673/674/675/676/677 未改
+`tools/memory_recon/stage4_v4_gate.py`（阈值逐字来自 `stage4_dense_gate.py`，Round 672/673/674/675/676/677/678 未改
 阈值 / 配对 / raw 判据）。
 
 读表格：`v4 draws / tris / verts` 是 oracle 侧；`matched tris / verts` 是 canonical triangle
 配对后的命中数。**v4 与 engine 的 draw 数不必相等**（P327 308 vs 248、P447 169 vs 3，只是
 batch 合并不同），gate 的接受条件是 canonical triangle 全集覆盖与属性一致，不是 draw 数相等。
 
-### 1.1 default（R505 oracle，默认 3840）
+### 1.1 旧 default（R505 oracle，默认 3840；历史对照）
+
+> **历史对照**：Round 678 起当前 default gate 基线是 §1.1a 的 canonical default（default env + `docs/data/round678_tick451_canonical_overlay.json`）；本节旧 v6d overlay（默认 3840）数字保留作历史回归。
 
 `numeric PASS = [P327,P328,P447,P448,P537,P538]`；`pending = [P207,P208]`；
 `raw PASS = [P327,P328,P447,P448,P537,P538]`；`raw pending = []`。
@@ -131,6 +143,27 @@ batch 合并不同），gate 的接受条件是 canonical triangle 全集覆盖�
   engine 59 draws，虽然 318 v / 106 tris 数相同）；best overlap 5/106（4.72%），101 tri
   v4-only 与 101 tri engine-only，**不能 PASS**。w2880 同。
 
+### 1.1a default 新基线（Round 678 canonical overlay；R505 oracle）
+
+`numeric PASS = [P207,P327,P328,P447,P448,P537,P538]`（7/8）；`pending = [P208]`；`raw PASS = 同 numeric PASS 的 7 条`；`raw pending = []`；`ready=false`、`stage4_v4_gate PARTIAL_NOT_READY`。gate JSON `docs/data/round678_canonical_gate_result.json`（= `build/recon/round678/canon_gate_default.json`，sha256 `d2ee989d…`）；trace `build/recon/round678/canon_actual_default.bin`（sha256 `fe638e62…`）；overlay `docs/data/round678_tick451_canonical_overlay.json`（sha256 `e95c74e3…` CRLF 工作文件，与 `round666/tick451_state_overlay.json` 逐字节相同）；env `build/recon/round678/lead_env_canonical.json`（= `round657/lead_env_truedefault.json`，仅 `NFS4_CAPTURED_STATE_OVERLAY` 指到 canonical overlay；**不设** `NFS4_HUD_CANVAS_WIDTH`）；manifest `docs/data/round678_canonical_default_gate_manifest.json`。
+
+| pipeline | v4 draws / tris / verts | matched tris / verts | z / rhw / color / uv / raw exact | numeric | raw-bit |
+|---|---:|---:|---|---|---|
+| P207 | 35 / 1008 / 3024 | **1008 / 3024** | 3024 / 3024 / 3024 / 3024 / **3024** | PASS | PASS |
+| P208 | 2 / 106 / 318 | 未比较（best overlap 5/106） | — | NOT_COMPARED | — |
+| P327 | 308 / 6555 / 19665 | **6555 / 19665** | 19665 ×5 | PASS | PASS |
+| P328 | 7 / 1805 / 5415 | **1805 / 5415** | 5415 ×5（uv max 1.192e-7） | PASS | PASS |
+| P447 | 169 / 512 / 1536 | **512 / 1536** | 1536 ×5（uv max 3.576e-7） | PASS | PASS |
+| P448 | 14 / 28 / 84 | **28 / 84** | 84 ×5 | PASS | PASS |
+| P537 | 2 / 34 / 102 | **34 / 102** | 102 ×5 | PASS | PASS |
+| P538 | 1 / 2 / 6 | **2 / 6** | 6 ×5 | PASS | PASS |
+| P551 | 0 / 0 / 0 | — | — | NOT_COMPARED | out of scope |
+
+- P207 composite **granted**：`status=MAPPED_COMPOSITE_FULL_NUMERIC_PASS`、`numeric_gate_scope=composite_full`、`raw_bit_exact_status=PASS`；hud_main 868/868（2604 v）、sky 132/132（396 v）、fade 8/8（24 v）；合计 raw **3024/3024**，`not_granted_reasons=[]`。
+- P208：`UNTRACKED_NOT_COMPARED`，v4 2 draws / 106 tris / 318 v；best overlap 5/106（coverage 0.04717、v4only 101、best-overlap engine-only 101、counts_equal=false）→ 不是 numeric PASS、更不是 raw PASS；与旧 default / w2880 相同。
+- 与 §1.2 w2880 gate 的**全部非 hash 字段逐字段相同**（同一 R505 oracle、同一 tick451 state、同一 overlay 内容 50,088 B）；只有 inputs 路径与 per-process engine pipeline hash 不同（R671→R672 的同一 w2880 配置间也本来如此）。w2880 那次另设了 `NFS4_HUD_CANVAS_WIDTH=2880`；本基线不设该 env，engine log 仍打印 `captured overlay hud_canvas_width: 2880`（完全来自 overlay 字段）。
+- caveat：`hud_canvas_width` 与 `hud_opponents.name` 仍是 v4 反推 state（§2.5）；本基线不表示 oracle-derived state 已全内存化；`s4-oracleaudit` 复核 7 组 0/7 有同 run 同 tick 直接内存证据（§2.6）。
+
 ### 1.2 w2880 + `hud_opponents`（R505 oracle）
 
 `numeric PASS = [P207,P327,P328,P447,P448,P537,P538]`；`pending = [P208]`；
@@ -156,6 +189,7 @@ batch 合并不同），gate 的接受条件是 canonical triangle 全集覆盖�
 - 其余六条与 §1.1 逐字段相同（同一 R505 oracle、同一 trace 除 HUD 宽度外不变）。
 - 注意：这里 PASS 依赖 overlay 的 `hud_canvas_width=2880` 与 `hud_opponents` 8 行，二者不是
   default 3840 状态（来源见 §2.5）。
+- Round 678 canonical default 的 gate 与本 §1.2 逐字段相同（除 inputs 路径 / per-process hash）；同一 overlay 内容，只是 canonical 不设 `NFS4_HUD_CANVAS_WIDTH` 而由 overlay 字段给出 2880（§1.1a）。
 
 ### 1.3 run8 oracle（Round 672 v2）
 
@@ -197,16 +231,16 @@ fade 1d/24v/8t（draw 0）。三块都用同一 `full_candidate_stats()`；**当
 
 | 配置 | hud_main | sky | fade | composite matched tris | composite matched v | composite raw exact | granted |
 |---|---:|---:|---:|---:|---:|---:|---|
-| default（R505） | 816/868 FAIL | **132/132 PASS** | 8/8 PASS | 956/1008 | 2868 | 2790/2868 | false |
+| **canonical default（R678 当前基线）** | **868/868 PASS** | **132/132 PASS** | 8/8 PASS | **1008/1008** | **3024** | **3024/3024 PASS** | **true** |
+| 旧 default（v6d overlay，3840；历史） | 816/868 FAIL | **132/132 PASS** | 8/8 PASS | 956/1008 | 2868 | 2790/2868 | false |
 | w2880 + `hud_opponents` | **868/868 PASS** | **132/132 PASS** | 8/8 PASS | **1008/1008** | **3024** | **3024/3024 PASS** | **true** |
 | run8 v2 | **868/868 PASS** | **132/132 PASS** | 8/8 PASS | **1008/1008** | **3024** | **3024/3024 PASS** | **true** |
 
-- default composite raw：z 2868 / rhw 2868 / color 2790 / uv 2838 / raw 2790（matched_vertices
+- 旧 default（v6d，历史）composite raw：z 2868 / rhw 2868 / color 2790 / uv 2838 / raw 2790（matched_vertices
   2868，对应 956 个 matched tris）；未匹配 52 tri 为 v4-only 52 与 engine-only 52
   （pair_bad 104）。`composite_scope_granted=false`。
-- default 的 HUD 差异是 P207 仍未闭合的直接原因；w2880 overlay 补上 `hud_canvas_width` 与
-  `hud_opponents` 后才 868/868（§2.5）。
-- w2880 的 P207 三块合计 raw 2604+396+24=3024；run8 同。
+- 旧 default（v6d，3840；历史）的 HUD 差异是当时 P207 未闭合的直接原因；Round 678 canonical default / w2880 / run8 用 overlay 的 width/name 后都 868/868（§1.1a、§2.5）。
+- w2880 的 P207 三块合计 raw 2604+396+24=3024；run8 同。 canonical default 同。
 
 ### 1.5 P208：唯一 raw 残差（run8）
 
@@ -223,8 +257,8 @@ fade 1d/24v/8t（draw 0）。三块都用同一 `full_candidate_stats()`；**当
   **oracle rhw `0x3b140d53` vs engine `0x3b140d52`（1 ULP）**；
   u `0x40d7c57d` vs `0x40d7c57e`、v `0x40b5999e` vs `0x40b5999f`（各 1 ULP，但
   uv_diff 4.77e-7 < 1e-6，uv 计数仍 318/318）。
-- default / w2880 的 P208 是 **UNTRACKED_NOT_COMPARED**（best overlap 5/106），不是 numeric
-  PASS、更不是 raw PASS；不能用 run8 的 317/318 代替这两条 gate 的状态。
+- 旧 default / w2880 的 P208 是 **UNTRACKED_NOT_COMPARED**（best overlap 5/106），不是 numeric PASS、
+  更不是 raw PASS；**Round 678 canonical default 的 P208 同样 `UNTRACKED_NOT_COMPARED`（best overlap 5/106、counts_equal=false）**；不能用 run8 的 317/318 代替这些 gate 的状态。
 - 历史与 Round 673：Round 671 `p208cap` 只抓到 tick450 的 cloud clip（47 calls / 23 accept +
   24 reject，与 Python mirror 47/47 逐位一致）；本 run 无 hybrid、pool slot3 每次 9 f32 全写。
   Round 672 `p208cap2` 的 JS 侧拿到 tick451 94 命中（660 calls = 2×330，tick 未跳），但 Python
@@ -302,6 +336,7 @@ fade 1d/24v/8t（draw 0）。三块都用同一 `full_candidate_stats()`；**当
   （best overlap 5/106），也要让 P208 可比并通过（或显式改变 in-scope 口径，但那会改 gate，不是当前
   状态）；run8 的 317/318 只能找到确定性修法，或明确记 UNKNOWN / oracle anomaly 并走显式决策，
   **不能静默放宽 raw 判据**。P208 本轮未变（317/318、pending `[P208]`）。
+- **Round 678**：无新采集/新证据（`s4-oracleaudit` 只审 oracle-derived state，不改 gate）；run8 P208 仍 317/318、pending [P208]；canonical default / w2880 的 P208 仍 `UNTRACKED_NOT_COMPARED`（best overlap 5/106、counts_equal=false）。
 
 ## 2. 方法与口径
 
@@ -352,9 +387,9 @@ NOT_EXACT。要点：
   只在 `x_ndc_exact/y_ndc_exact` 字段单列（P537 54/102、P538 3/6 仍 raw PASS）。
 - `raw_bit_pending_pipelines` = numeric PASS 但 raw NOT_EXACT 的 pipeline；不包含未比较 /
   numeric FAIL 的 pipeline。因此三张表的 `raw pending=[]` 只说明“numeric PASS 的没有 raw 残差”。
-- Round 672 的 run8 v2：仅 P208 raw 317/318，其它 7 条 raw PASS；default/w2880 的 raw
-  pending 也为空，但 default 的 P207 是 numeric FAIL（raw NOT_EXACT）、P208 是未比较，不能读成
-  “这两条 raw 已通过”。
+- Round 672 的 run8 v2：仅 P208 raw 317/318，其它 7 条 raw PASS；**Round 678 canonical default** /
+  w2880 的 raw pending 也为空且 P207 raw PASS（3024/3024），但 P208 未比较；旧 default（v6d overlay，
+  历史）的 P207 是 numeric FAIL（raw NOT_EXACT）、P208 未比较，不能读成“这两条 raw 已通过”。
 
 ### 2.4 spec 语义（bit3 clear → ignore）
 
@@ -383,10 +418,11 @@ NOT_EXACT。要点：
 | cloud grid（R505 tick451 debug 专用） | `sky_cloud_tick451.rs` 的 312v 表 = R505 v4 draw2 的 post-clip 逐顶点位型（`NFS4_CAPTURED_CLOUD_TICK451`） | — | **v4 反推**（debug-only，不是 raw grid；R505 从未 dump 到 tick451 grid） |
 | cloud grid（run8） | — | tick450 快照 0x7C8B68 / 0x7C9354 各 2028 B（pos sha `f59e0116…`、uv3 sha `d0c6be2d…`）；`scroll_v` bits `0x3f2cccfa` 与 tick451 v4 cloud min direct v 逐位相等（`NFS4_CAPTURED_CLOUD_GRID_RUN8=1`） | **内存 dump**；tick450 grid + scroll_v 与 tick451 v4 相位交叉验证 |
 
-结论：**default 的 R505 6/8 与 w2880/run8 的 PASS 不能混为“纯默认内存 state 已全部证明”**。
-`hud_canvas_width`、`hud_opponents.name`、`rival_primary_k`、`hud_map_mode`、`rival_extra_parts`
-都含 v4 反推成分；R505 的 tick451 cloud grid 只有 debug v4 overlay（默认 cloud grid 是内存的
-frame1455 云场）。这些是剩余未闭环项（§6）。
+结论：旧 default 的 R505 6/8 与 w2880 / run8 的 PASS 不能混为“纯默认内存 state 已全部证明”；Round 678
+canonical default 的 7/8 同样是 overlay state（width/name 仍 v4 反推）。`hud_canvas_width`、
+`hud_opponents.name`、`rival_primary_k`、`hud_map_mode`、`rival_extra_parts` 都含 v4 反推成分；R505 的
+tick451 cloud grid 只有 debug v4 overlay（默认 cloud grid 是内存的 frame1455 云场）。Round 678
+`s4-oracleaudit` 逐项复核见 §2.6；这些是剩余未闭环项（§6）。
 
 - Round 674 `p208hyp` 的 **frame-lag caveat**：primary dump 的 tick 标签比内容晚一 tick —
   `primary_tick452.bin` 逐位 = 捕获 tick451 → **run8 的 `primary_seq3720_tick451.bin` 是 hook
@@ -403,6 +439,23 @@ frame1455 云场）。这些是剩余未闭环项（§6）。
   T1/T2 y/rhw/v 全同 → 无 hybrid。primary_tick450..452.bin 的 tick 标签有竞态（分别等于 tick449/
   451/452 的 watch final），本轮不加判据，只用同步的 hw_hit mem。
 
+### 2.6 Round 678 `s4-oracleaudit`：oracle-derived state 逐项复核
+
+`build/recon/round678/s4_oracleaudit_REPORT.md`（只读，无 tracked 改动/无 commit；`verify_oracleaudit.py` **69 checks PASS**）按“**同 run、同 tick（或已证等价的一帧前快照）直接内存证据**”的口径复核 §2.5 的 7 组：
+
+| # | state | 当前来源（v4?） | 同 run 内存? | 结论 / 最小读点 |
+|---|---|---|---|---|
+| 1 | `hud_canvas_width=2880` | v4 draw478 marker 几何（45/63 px） | 否 | **UNKNOWN**；读点 `dword_853A98`（`sub_4DDF90`，writer `sub_51A710`）；已有内存读（v5 tick450、pairfinal tick559、run2/3）**全为 3840** → 需同 run tick451/tick450 重采 |
+| 2 | `hud_opponents.name`（8 行） | v4 draw487 FFN640 glyph UV | 否 | **可内存化（缺同 run 快照）**：`*(racer+0x218)` = `0x7C4D64+0x70i`（record `0x7C4D60+0x70i` 的 inline name，+4 起 16 B）；raw_ad4 里只有指针 |
+| 3 | `rival_primary_k`（7 个） | v4 P328 两色簇反推 | 否 | **UNKNOWN**：raw_ad4 全 offset 扫描 0 命中；不是 retail 标量，是拟合修正 |
+| 4 | `hud_map_mode=1` | run8 v4 draw477/478 几何 | 否 | **可内存化（缺同 run 快照）**：HUD slot0 `0x7C3D68+0x4C=0x7C3DB4`；v5/pairfinal 内存=0，run8 没读 |
+| 5 | `rival_extra_parts`（7 段） | run8 v4 P327 per-rival counts + engine probe | 否 | **UNKNOWN**：无字段；`sub_50DD60` 的 part 谓词未映射到 state |
+| 6 | run8 `hud_best_lap_ticks=6006` | **RECORDS.DAT +4** + layout（`0x7C4B28`→`0x72B3E4` 记录表） | 否（运行时 `dword_7C4B28` 未读） | **FILE/LAYOUT**（不是 v4 反推），可内存化：同 run 读 `dword_7C4B28`；v4 UV 文本只作交叉验证 |
+| 7 | R505 tick451 cloud grid | v4 draw2 的 312v post-clip 表（`NFS4_CAPTURED_CLOUD_TICK451`） | 否 | **UNKNOWN**：per-run RNG，只能同 run 重采 `0x7C8B68` / `0x7C9354` 各 2028 B；run8 已有 tick450 同 run 内存（M），pairfinal tick559 全内存（M*）但不同 run |
+
+- 已经是内存来源、不在 7 组里的项：tick451 racer `pos`+`raw_ad4`（8×0xAD4）、camera、`v6d_models`（raw_ad4 +0x1DC）、`hud_opponents` 的 rank/grid_slot/paint_hsv（raw_ad4 +0x2A4/+0x1E8/+0xA20）、run8 cloud grid（tick450 同 run 快照）。
+- **结论：按该口径 7 组 0 组已具备直接内存证据** → exitcheck 最小清单 ③ 仍未闭合；阶段 4 仍 partial。最小同 run Frida 重采读点：`dword_853A98`、`0x7C3DB4`、`0x7C4D64+0x70i`（name 16 B×8）、`0x7C4B28` + `0x72B3E4`、`0x7C8B68`/`0x7C9354`（2028 B each）+ `0x7C85A4/A8`（scroll）+ `0x853B5C/64`（tick/start）。K 与 extra_parts 还需先找到 retail 写入源。
+
 ## 3. 已对齐算法清单（简表）
 
 “已对齐”指公式/顺序与 dump 数值或代码 oracle 对上，**不表示 state 已全内存化**。
@@ -417,10 +470,10 @@ frame1455 云场）。这些是剩余未闭环项（§6）。
 | rival 206 / 车牌 / tint | 206 dark pass、FCE `:OLB` 等 extra part 的投影/顺序；206 UV 的法线矩阵 `(racer basis * sub_4F02B0(camera − racer))^T` | `rival_206_live_normal_matrix` / `rival_206_uv_from_matrix`（`NFS4_RIVAL_206_LIVE_UV=0` 可回退静态矩阵）；206 pass 与 main 共用同一 FCE 三角形/顶点位置；`rival_primary_k` 重标定暗色；高 LOD part priority + FCE index 排序；extra parts 来自 overlay。**P328 raw PASS，但 K 是 v4 反推 state** |
 | 阴影条带 / 车影框（P447） | `sub_5099C0→sub_54BB90→sub_4E9A50`（中途 `tmp[1]=0`）→ `+0.075`；`sub_509BE0` 内联 view transform 两段 f32 舍入；FCE shadow box half_width @+0x4c / half_length @+0x54 | `retail_markings.rs::shadow_mat_vec/t_vec`、`RetailView::retail_shadow_camera_space`、`install_retail_shadows`；tile `2*half_width*|right_xz|+0.2` / `2*half_length*|forward_xz|+0.2`（Round 672，`shadow_strip_tile_u/v`）。P447 全 1536/1536 raw PASS（三 image 66+981+489），default 与 run8 都过；uv max 3.576e-7 / 2.384e-7 |
 | sky / cloud（P207 sky、P208 cloud） | `sub_4CB1B0`（lower top row 用第一次 `sub_4CA930` 后的 adjusted rows 重算 `v79/v78`）→ `sub_4CB810` pano（−80/330 rows、`flt_7C8B20=1.0`、0.01 inset、`[out2,out3,out1[i+1],out1[i]]`、tex `(i+band)%8`）；strip clip 走 `sub_456C00` 算术 | `sky.rs`；Round 671 后 sky 396/396 raw（uv max 0），P207 的 sky 132/132、hud_main 2604（w2880/run8）均 PASS；P208 run8 cloud 106/106 numeric PASS。**caveat：`dword_7C84A4 != 0` pano 高半区支路未实现** |
-| HUD（main / minimap / text / time） | retail HUD main 路径（atlas/font/marker 来自 journal `pairfinal_phase1/journal/textures`）；FFN640 glyph（补 4/5/6/7/9）；`sub_4CFBE0` time slot；`sub_4D5100` ticks→秒；minimap 线宽 `_THRASH_drawlinemesh` 半径 `H/480`（2160→9 px）；`hud_canvas_width` 只经 env/overlay | `hud_time_row_draw` + `hud_best_lap_ticks` overlay 6006 → `1:33.84`；minimap 线宽 5→9 px（commit `b59e57ca`，内存推导）；w2880 P207 hud_main 868/868（2604 raw）。**default 3840 下 P207 仍 816/868；2880/名单是 overlay state** |
+| HUD（main / minimap / text / time） | retail HUD main 路径（atlas/font/marker 来自 journal `pairfinal_phase1/journal/textures`）；FFN640 glyph（补 4/5/6/7/9）；`sub_4CFBE0` time slot；`sub_4D5100` ticks→秒；minimap 线宽 `_THRASH_drawlinemesh` 半径 `H/480`（2160→9 px）；`hud_canvas_width` 只经 env/overlay（Round 678 canonical default 同 868/868） | `hud_time_row_draw` + `hud_best_lap_ticks` overlay 6006 → `1:33.84`；minimap 线宽 5→9 px（commit `b59e57ca`，内存推导）；w2880 P207 hud_main 868/868（2604 raw）。**旧 default 3840 下 P207 仍 816/868；canonical default / w2880 / run8 的 2880/名单是 overlay state（R678 canonical default 也 868/868）** |
 | 倒计时灯 / 其余 PASS 组 | start-light panel（P537）、go glow（P538）、P448 等；render pass 130 overlay、专门 blend state | P537 34/102、P538 2/6、P448 28/84；numeric+raw 全 exact；P537/P538 的 x/y NDC 有 54/102、3/6 的表示差（不计 raw） |
 
-## 4. 多 tick 多帧证据（Round 666 原始 + Round 673 s4-multi673 重验；Round 674/675/676/677 未重跑）
+## 4. 多 tick 多帧证据（Round 666 原始 + Round 673 s4-multi673 重验；Round 674–679 未重跑）
 
 Round 666 `s4-multi666`（base `6c1d9296`，**早于 minimapw / textorder 合并**）用同一 R505 capture 的
 6 个 tick 的 v4 buffer 跑了 6 次 gate（960×540，默认 HUD width 3840，无 `hud_canvas_width` 字段；
@@ -453,9 +506,11 @@ tick451 的 draw list）：
   Round 672 lead default 逐字段相同，归一化 engine trace 10 group / 30150 vertices 逐顶点 0 diff。
   报告 `build/recon/round673/s4_multi673_REPORT.md`，机读
   `build/recon/round673/s4_frames/s4_multi673_results.json`（均 gitignored，无 commit）。
-  本稿已纳入该报告。Round 667–677 没有再跑 6-tick。
+  本稿已纳入该报告。Round 667–679 没有再跑 6-tick；Round 678 只重跑 tick451 canonical default 单 tick gate。
 
 ## 5. 画面级 present（report-only，不是阶段 4 验收）
+
+Round 673–679 无 engine 改动（Round 678 只换 gate 输入 overlay 基线），未重跑 present；以下仍为 Round 672 的两次 4K run。
 
 Round 672 `s4-present3`（`build/recon/round672/s4_present3_REPORT.md`，无 tracked 改动 / 无 commit）
 在**主 root** `cargo build -p nfs4` 的同一 binary 上重跑两次 4K（3840×2160）present。两次 run 的日志
@@ -496,18 +551,21 @@ gate 判定。
 
 ## 6. 未闭环 / 剩余清单
 
-> **Round 677 `s4-exitcheck`**（只读；`build/recon/round677/s4_exitcheck_REPORT.md`）：E0 满足（仅前置）、
-> E1/E2/E3 部分、E4 未满足 → **阶段 4 仍 partial，不能宣告完成**。最小收口清单 6 项：① 闭合 P208
-> （run8 同-run hook tick450 找不到就明确 UNKNOWN/oracle anomaly，不能静默放宽 raw；并让 default/w2880
-> 的 P208 可比并通过）；② default P207 3840 的 hud_main 816→868；③ oracle-derived state 逐项内存化或列
-> UNKNOWN；④ 最终 HEAD 重跑三 gate 至 `ready=true`；⑤ 最终 HEAD 重跑 4K present 并报告；⑥ 文档同步 +
-> 修正措辞。本轮不改任何 gate/阈值/配对/代码。
+> **Round 678 状态**：`s4-canonoverlay` 把 default gate 换成 canonical tick451 overlay 新基线（numeric+raw
+> PASS 7、pending [P208]；P207 composite 1008/1008、raw 3024/3024；与 R672 w2880 gate 逐字段相同；
+> 旧 v6d default 6/8 留作历史）；`s4-oracleaudit` 复核 §2.5 的 7 组 oracle-derived state **0/7** 有
+> 同 run 同 tick 直接内存证据（4 组已知读点缺同 run 快照、2 组 UNKNOWN、R505 cloud 仅 v4）；`s1-gap678`
+> 之后 Stage1 **698/3508/0/0**（0 gaps）。三配置仍 `ready=false` / `stage4_v4_gate PARTIAL_NOT_READY`，
+> 阶段 4 仍 partial，不能宣告完成。Round 677 `s4-exitcheck`（只读；`build/recon/round677/s4_exitcheck_REPORT.md`）：
+> E0 满足（仅前置）、E1/E2/E3 部分、E4 未满足；最小收口清单 6 项（① P208；② default P207；③ oracle-derived
+> state；④ 最终 HEAD 重跑三 gate 至 `ready=true`；⑤ 最终 HEAD 重跑 4K present；⑥ 文档同步 + 措辞），
+> ② 现已在门级由 canonical 基线闭合，①③④⑤ 仍开放（§7.1 的 R678 状态）。本轮不改任何 gate/阈值/配对/代码。
 
 1. **`ready=false`**：三条 gate 均 `stage4_v4_gate PARTIAL_NOT_READY`。
-   - default：numeric 6/8，pending **P207,P208**；raw pending []。
-   - w2880：numeric 7/8，pending **P208**；raw pending []。
+   - **default（R678 canonical，当前基线）**：numeric 7/8，pending **P208**；raw PASS 7、raw pending []。
+   - w2880：numeric 7/8，pending **P208**；raw pending []（数字与 canonical 逐字段相同）。
    - run8：numeric 8/8，pending []，**raw pending [P208]**（317/318，1 ULP）。
-   - **canonical default（Round 678，新基线）**：numeric **7/8**、pending **P208**、raw-bit PASS 7、raw pending `[]`（`default env` + `docs/data/round678_tick451_canonical_overlay.json`；见 §0 blockquote）。
+   - 旧 default（v6d overlay，3840；历史对照）：numeric 6/8，pending P207,P208；raw pending []。
 2. **P208 最后 1 ULP**（run8）：v4_idx 164 / eng_idx 163，oracle rhw `0x3b140d53` vs engine
    `0x3b140d52`，另 u/v 各 1 ULP（uv 在 1e-6 内）。根因链未定论：tri54 的 R 是
    y/rhw=T1、u_pre=T2 的 clip 层 hybrid；Round 671 只抓 tick450（47/47 mirror 一致），Round 672
@@ -526,41 +584,56 @@ gate 判定。
    2 pass × 3 hit（seq 19/66、PC 0x3D27E/0x3D283/0x3D289），两 pass final 40B 均为 clean T2 R 且
    逐位相同 → **无 hybrid**；tick450 94 条 cloud clip（2×47 逐字节相同、mirror 94/94）与 driver
    写现场都不能解释 run8；本 run T1/T2 y/rhw/v 全同（仅 u_pre/u 1 ULP）→ run8 式 hybrid 退化成
-   clean T2 R。仍 **P208 317/318、pending [P208]**。**default / w2880
-   的 P208 仍 UNTRACKED_NOT_COMPARED（best overlap 5/106），两个 gate 也有这条缺口。** Round 677 `s4-exitcheck` 把它列为最小收口第 1 项（§0）。
-3. **default 的 P207**：hud_main 816/868 FAIL → composite 956/1008、raw 2790/2868、未 grant；
-   `hud_canvas_width=2880` 与 `hud_opponents`（R505 专属）来自 overlay/env，不是 default
-   state。default 3840 下尚无 raw 853A98 证据；无法把 w2880/run8 的 868/868 当成旧 default 已过。
-   **Round 678 canonical default 新基线**：同一 R505 oracle、default env（不设 `NFS4_HUD_CANVAS_WIDTH`）
-   + committed canonical overlay（含 `hud_canvas_width=2880` + `hud_opponents` 8 行）→ hud_main
-   868/868、composite **1008/1008**、raw **3024/3024**、numeric/raw PASS 7、pending `[P208]`；
-   该 overlay 的 width / name 仍是 v4 反推 state（§2.5），所以这是 “default env + canonical
-   overlay” 的 gate 基线，不是 default 3840 的旧 v6d 结果，也不表示 oracle-derived state 已全内存化。
-4. **oracle-derived state**（见 §2.5）：`hud_canvas_width`、`hud_opponents.name`、
+   clean T2 R。仍 **P208 317/318、pending [P208]**。**旧 default / w2880 / canonical default
+   的 P208 仍 UNTRACKED_NOT_COMPARED（best overlap 5/106），是三个 gate 的缺口。** Round 677 `s4-exitcheck` 把它列为最小收口第 1 项（§0）。**Round 678**：无新采集/新证据（`s4-oracleaudit` 只审 state）；run8 P208 仍 317/318、pending [P208]。
+3. **default 的 P207**：**旧 default（v6d overlay，3840；历史对照）** hud_main 816/868 FAIL →
+   composite 956/1008、raw 2790/2868、未 grant；`hud_canvas_width=2880` 与 `hud_opponents`（R505 专属）
+   来自 overlay/env，不是 default 3840 state；旧 default 3840 下尚无 raw 853A98 证据。
+   **Round 678 canonical default 当前基线**（同一 R505 oracle、default env 不设 `NFS4_HUD_CANVAS_WIDTH`、
+   committed canonical overlay 含 `hud_canvas_width=2880` + `hud_opponents` 8 行）→ hud_main 868/868、
+   composite **1008/1008**、raw **3024/3024**、numeric/raw PASS 7、pending **只剩 P208**；w2880 同。
+   该 overlay 的 width / name 仍是 v4 反推 state（§2.5、§2.6 的 oracleaudit：0/7 有同 run 直接内存证据），
+   所以这是 “default env + canonical overlay” 的 gate 基线，不是旧 default 3840 的旧 v6d 结果，也不表示
+   oracle-derived state 已全内存化。
+4. **oracle-derived state**（§2.5 / §2.6）：`hud_canvas_width`、`hud_opponents.name`、
    `rival_primary_k`、`hud_map_mode=1`、`rival_extra_parts` 都是 v4 反推/overlay；run8 的
    `hud_best_lap_ticks=6006` 来自 RECORDS.DAT + 布局 + v4 UV 交叉验证（run8 无全内存 dump 读
    `7C4B28`）；R505 tick451 的 cloud grid 只有 debug `sky_cloud_tick451`（v4 312v 表）。
-   `paint_hsv→206 dark` 公式 UNKNOWN。
+   `paint_hsv→206 dark` 公式 UNKNOWN。**Round 678 `s4-oracleaudit`**：7 组 **0 组**有同 run 同 tick
+   直接内存证据；4 组有已知读点缺同 run 快照（853A98 width——已有读全 3840；`*(racer+0x218)` →
+   driver record name；`0x7C3DB4` map mode；`dword_7C4B28` best lap），2 组位置/公式 UNKNOWN
+   （K、extra_parts），R505 cloud 只能同 run 重采；run8 tick450 cloud 已内存（M）。
 5. **`dword_7C84A4 != 0` 的 pano 高半区支路**（`[out3[i],out2[i],out1[i],out1[i+1]]`，texture
    `v81>7`）无 tick451 dump 证据（该 dword=0），只实现 else 分支；旧 `strip_project` 无调用
    （dead-code warning，未删）。
-6. **阶段 1：9 gaps**（fields **680**、covered **3454**、unknown **54**、instance unknown **432**；Racer **534** fields /
-   **2718 of 2772 = 98.05%** / 54 unknown / 9 gaps；CameraPose 68/400/0/0、RacerInfo 25/112/0/0、
-   AgentBlock 19/104/0/0；max gap 16 B）。Round 677 闭合 **s1-collisionparse**（5 fields / 17 B，合并
+6. **阶段 1：0 gaps**（fields **698**、covered **3508**、unknown **0**、gaps **0**、instance unknown **0**；
+   Racer **552** fields / **2772 of 2772 = 100%** / 0 unknown / 0 gaps；CameraPose 68/400/0/0、
+   RacerInfo 25/112/0/0、AgentBlock 19/104/0/0、FogRegion 18/36/0/0、VRoad 16/84/0/0；max gap 0 B）。
+   **Round 678 `s1-gap678`**（18 fields / 54 B，6 inferred + 12 verified absence/reset-only，合并
+   `783cef9f`，原 `8ead462d`）闭合最后 9 个 Racer gap：`0x7 road_recovery_gate_flag`、`0x2B4
+   lap_marker_counter`、`0x2B8 lap_max_speed_excess_accumulator`、`0x2C0/0x2C4/0x2C8
+   reserved_zero_word_*`、`0x2CC throttle_cut_state_word`、`0x44F reverse_gear_flag`、`0x4F0/0x4F8/0x4FC/0x508
+   unused_reset_word_*`、`0x504 unused_reset_byte_0x504` + `0x505..0x507` pad、`0x5E0
+   lane_speed_random_addend`、`0x5F0 reserved_zero_word_0x5f0`；两份 golden 每文件 +18 Racer key×8；
+   新增 `test_racer_round678_fields.py` 3 tests，17 个旧 racer 累计测试改为 552/2772/0/0 与
+   698/3508/0/0；`s1_gap678_verify.py` 8961 checks PASS、`unittest discover` **170 tests OK (skipped=8)**。
+   历史（Round 677）：此前计数 680/3454/54/9（Racer **534** fields / **2718 of 2772 = 98.05%** / 54
+   unknown / 9 gaps；instance unknown 432，max gap 16 B），余下 9 个 Racer gap `0x7..0x8`、`0x2B4..0x2BC`、
+   `0x2C0..0x2D0`、`0x44F..0x450`、`0x4F0..0x4F4`、`0x4F8..0x500`、`0x504..0x50C`、`0x5E0..0x5E4`、
+   `0x5F0..0x5F4` 已在 Round 678 清零。Round 677 闭合 **s1-collisionparse**（5 fields / 17 B，合并
    `588743ce`：`0x1A7` padding、`0x1FC lap_count`、`0x200 lap_wrap_balance`、`0x204 road_surface_grip`、
    `0x228` reserved；collision event family 0x40004 ×386、0x50005 ×14）与 **s1-gap677**（22 fields / 80 B，
    原 `389561ea`→rebase `daaa6caf`→合并 `79a10b46`：Racer 0x28/0x2C/0x30、0x6BC..0x6E4 12 个 AI driver
    state、CameraPose 3、RacerInfo 2、AgentBlock 2；AgentBlock 0x1C 改名 `join_count_mode1`）；两份 golden
    每文件 +20 Racer key×8、+3 camera、+2 agent×8、+2 racer_info×8；18 个冲突文件按并集重解，
-   `unittest discover` 167 tests OK (skipped=8)、`s1_gap677_verify.py` 12774 checks PASS。余下 9 个 Racer
-   gap（max 16 B）：`0x7..0x8`、`0x2B4..0x2BC`、`0x2C0..0x2D0`、`0x44F..0x450`、`0x4F0..0x4F4`、
-   `0x4F8..0x500`、`0x504..0x50C`、`0x5E0..0x5E4`、`0x5F0..0x5F4`。Round 676 闭合 **s1-gap676**
+   `unittest discover` 167 tests OK (skipped=8)、`s1_gap677_verify.py` 12774 checks PASS。
+   Round 676 闭合 **s1-gap676**
    （6 个 gap / 12 fields / 36 B，原 commit `a9e4bbac`→合并 `a10d3e9e`）：`0x000` `racer_index`
    （u32，verified）、`0x004` `racer_active_flag`、`0x005` `flat_road_contact_flag`、`0x006`
    `dynamics_enabled_flag`、`0x0E0` `weather_type`、`0x1A6` `airborne_flag`、`0x1CC`
    `reset_lockout_timer`、`0x1D0` `reset_lockout_duration`、`0x1F0` `camera_slot_index`、`0x20C`
    `ai_heading_error_q10`、`0x210` `ai_throttle_brake_command`、`0x5DC` `ai_reposition_retry_timer`
-   （11 inferred + 1 verified）；字段处仍留 0x7(1 B)/0x1A7(1 B)/0x5E0..0x5E4(4 B) 残余 gap；
+   （11 inferred + 1 verified）；当时仍留 0x7(1 B)/0x1A7(1 B)/0x5E0..0x5E4(4 B) 残余 gap（Round 678 已清零）；
    两份 golden 各 +12 key × 8 racer；新增 `test_racer_round676_fields.py` 3 tests，14 个旧测试
    累计计数改为 514/2649/123/14 与 653/3357/151/21。Round 675 闭合两批：
    s1-gap675（14 fields / 27 B：`0x89..0x8C` 3 verified pad、`0x454..0x460` 7 inferred +
@@ -575,7 +648,7 @@ gate 判定。
    3 verified reserved）+ 3 个 glow zero slots（0x668/0x674/0x76C）与 `0x428..0x434` 12 B（3 个
    inferred `local_acceleration_right/up/forward`）；Round 673 的 `0x23C..0x2A4` 104 B（20 inferred
    lap/acceleration 记录字段）与 Round 672 的 `0x774..0x7F8` 132 B（12 inferred AI profile snapshot
-   字段）保持闭合。Round 663 的 4 个 capture campaign 尚未按 9-gap ledger 重算。
+   字段）保持闭合。Round 663 的 4 个 capture campaign 尚未按当前 0-gap ledger 重算。
    **Round 675 `s1-keyfix`**（commit `daeade74`→`0d156615`，`live_key_capture.py` +432 行、新增
    `test_live_key_binding_round675.py` 7 tests）：活动 15 表（`0x81AAC0`，`sub_4DF090`）slot0/1=转向、
    **slot2=throttle**、slot3=brake、slot4/5=flags、slot6..14=gear1..9；inputlive2 的 W=`0x5C3AD0[0x11]=1`
@@ -608,7 +681,7 @@ gate 判定。
    仍未达到（数据级 + 画面级报告要有，且剩余项明确）；**阶段 5 未开始**。
 8. **不要误读**：legacy dense `logs` / `stage4_report_eligible` 是 2026-12-20 旧 audit；present
    report-only；6-tick 是 Round 666 的 P327/P328 回归证据（旧 baseline），不代表当前 default
-   gate 全过。
+   gate 全过。Round 678 起当前 default 是 canonical 基线（numeric+raw PASS 7、pending P208）；旧 v6d default 6/8 是历史对照。
 
 ## 7. 复现命令
 
@@ -616,7 +689,14 @@ gate 判定。
 `ready=false` 时 gate 退出码 1 是既有行为。
 
 ```bash
-# 1) default（R505 oracle）
+# 0) Round 678 canonical default gate（当前 default 基线；pending 只剩 P208，exit 1 预期）
+python tools/memory_recon/stage4_v4_gate.py \
+  --trace build/recon/round678/canon_actual_default.bin \
+  --v4-vb build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin \
+  --meta build/recon/agent_round506/p4_rival/v6d_oracle_meta.jsonl \
+  --out-json build/recon/round679/s4_stage4final_gate_canonical_default_repro.json
+
+# 1) 旧 default（R505 oracle，3840；历史对照）
 python tools/memory_recon/stage4_v4_gate.py \
   --trace build/recon/round672/lead_actual_truedefault.bin \
   --v4-vb build/recon/agent_round505/same_tick_hud_v4/hud_buffers/primary_seq403_tick451.bin \
@@ -653,9 +733,12 @@ python scripts/check_doc_links.py
 
 重新生成 engine trace（已有工件时无需重跑）沿用同一套环境：`configs/state_bridge_grid.yaml`、
 `--width 960 --height 540 --frames 2`、`NFS4_ACTUAL_DRAW_TRACE=<trace>` +
-`NFS4_ACTUAL_DRAW_TRACE_FRAME=1`。default 的 overlay 是
-`build/recon/agent_round507/p4_rival/v6d_state_overlay.json`；w2880 的 overlay 是
-`build/recon/round666/tick451_state_overlay.json`（`hud_canvas_width=2880` + `hud_opponents`）；
+`NFS4_ACTUAL_DRAW_TRACE_FRAME=1`。**Round 678 当前 default 基线（canonical）** 的 overlay 是
+`docs/data/round678_tick451_canonical_overlay.json`（sha256 `e95c74e3…`），env =
+`build/recon/round657/lead_env_truedefault.json` 仅把 `NFS4_CAPTURED_STATE_OVERLAY` 指到它（**不设**
+`NFS4_HUD_CANVAS_WIDTH`），其余同 default；gate 命令见上 0)。旧 default 的 overlay 是
+`build/recon/agent_round507/p4_rival/v6d_state_overlay.json`（历史）；w2880 的 overlay 是
+`build/recon/round666/tick451_state_overlay.json`（`hud_canvas_width=2880` + `hud_opponents`，另设 env）；
 run8 的 overlay 是 `build/recon/round672/run8_overlay_full.json`，并设
 `NFS4_CAPTURED_CLOUD_GRID_RUN8=1`、去掉 `NFS4_CAPTURED_PRIMARY_K` 与
 `NFS4_CAPTURED_CLOUD_TICK451`（完整 env 见 `build/recon/round672/s4_run8final2_run.py` 的 v2 跑法）。
@@ -671,9 +754,9 @@ default R505 的 tile 回归 trace 另有 `build/recon/round672/default_actual_d
   刷到 Round 673（base `44c40efb`）；Round 674 合并后由 Round 675 `s4-statusdoc675` 刷到 Round 674
   （base `6cc2d138`）；Round 675 合并后由 Round 676 `s4-statusdoc676` 刷到 Round 675（base
   `1a7b5cf5`）；Round 676 合并后由 Round 677 `s4-statusdoc677` 刷到 Round 676（base `8cf57eff`）；
-  Round 677 合并后由 Round 678 `s4-statusdoc678` 刷到 Round 677（base `bef1ee35`）。
-  本稿与它及 Round 677 交接的数字一致（Stage1 680/3454/54/9，
-  gate 仍为 Round 672 的三条 tick451 数字）。
+  Round 677 合并后由 Round 678 `s4-statusdoc678` 刷到 Round 677（base `bef1ee35`）；Round 678 合并后由 Round 679
+  `s4-statusdoc679` 刷到 Round 678（base `09a77ec4`）。本稿与它及 Round 678 交接的数字一致（Stage1
+  698/3508/0/0、0 gaps；当前 default gate = canonical 基线 numeric+raw PASS 7、pending [P208]；旧 default 6/8 留作历史）。
 - Round 674 文档审计（`s4-doc674`，base `44c40efb`）：同步 Stage1 到 592/3140/368/32（Racer
   453 / 2432 / 340 / 25）、把 p208cap3 的 94 条 tick451 证据与「仍 pending [P208]」写入 §1.5/§6、
   更新交接链接与基线；gate 数字全部未变。明细报告 `build/recon/round674/s4_doc674_REPORT.md`。
@@ -702,8 +785,18 @@ default R505 的 tile 回归 trace 另有 `build/recon/round672/default_actual_d
   最小收口 6 项）、`s1-collisionparse`（5 fields / 17 B；collision event family 0x40004 ×386、0x50005 ×14）
   与 `s1-gap677`（22 fields / 80 B）；gate 数字全部未变。明细报告
   `build/recon/round678/s4_statusdoc678_REPORT.md`。
-- 本稿是**草案**：已纳入 Round 673 `s4-multi673` 重验报告、`p208cap3` 取证、Round 674
-  `p208hyp` 分析、Round 675 `p208watch` 写序证据、Round 676 `p208tick450`（tick450 两遍 clean T2 R、
-  无 hybrid）、`s1-capture676`（W 油门生效、collision 0x40004）、Round 677 `s4-exitcheck`（E0 满足、
-  E1–E3 部分、E4 未满足）、`s1-collisionparse` 与 `s1-gap677`；等 P208 后续证据回来后再更新。
-  在 `ready=false` 解除前，不得把本稿当作阶段 4 完成或阶段 5 的入口。
+- Round 679 文档审计（`s4-statusdoc679`，base `09a77ec4`，Round 678 合并后）：两文档刷到 **Round 678 final** ——
+  current default gate = canonical tick451 overlay 新基线（numeric+raw PASS 7、pending [P208]；P207
+  composite 1008/1008、raw 3024/3024；env 不设 `NFS4_HUD_CANVAS_WIDTH`；与 R672 w2880 gate 逐字段相同），
+  旧 v6d default 6/8 改标历史对照（§0 / §1.1 / §1.1a / §1.4 / §6）；写入 Round 678 `s4-oracleaudit`
+  （7 组 oracle-derived state 0/7 有同 run 同 tick 直接内存证据；新增 §2.6）、`s1-gap678`
+  （最后 9 个 Racer gap / 18 fields / 54 B → **Stage1 698/3508/0/0**，Racer 552/2772 (100%)/0/0；
+  实例 unknown 0、max gap 0；§0 / §6 / §8）；新增 §1.1a canonical default 数字表、§7 的 canonical gate 复现命令块。
+  gate 阈值/配对/raw 判据/代码未改、未 cargo、未 launch、未重跑 gate/present。明细报告
+  `build/recon/round679/s4_statusdoc679_REPORT.md`。
+- 本稿是**草案**：已纳入 Round 673 `s4-multi673` 重验报告、`p208cap3` 取证、Round 674 `p208hyp` 分析、Round 675
+  `p208watch` 写序证据、Round 676 `p208tick450`（tick450 两遍 clean T2 R、无 hybrid）、`s1-capture676`
+  （W 油门生效、collision 0x40004）、Round 677 `s4-exitcheck`（E0 满足、E1–E3 部分、E4 未满足）、
+  `s1-collisionparse` 与 `s1-gap677`、Round 678 `s4-canonoverlay`（canonical default 基线 numeric+raw PASS 7、
+  pending [P208]）、`s4-oracleaudit`（0/7 同 run 直接内存证据）与 `s1-gap678`（Stage1 698/3508/0/0，0 gaps）；
+  等 P208 后续证据回来后再更新。在 `ready=false` 解除前，不得把本稿当作阶段 4 完成或阶段 5 的入口。

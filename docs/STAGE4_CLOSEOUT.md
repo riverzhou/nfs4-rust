@@ -1,6 +1,6 @@
-# 阶段 4 closeout（Round 681；Round 687 同步到 R686 状态）：PHASE_GOALS 字面退出门槛满足（带 caveat）；内部 gate `ready=true` 仍未满足
+# 阶段 4 closeout（Round 681；Round 689 同步到 R688 状态）：PHASE_GOALS 字面退出门槛满足（带 caveat）；内部 gate `ready=true` 仍未满足
 
-日期：2026-12-25（Round 681 撰写；Round 687 同步到 Round 686 状态）。R681 base：`ff7dc809`；R687 同步 base：`ec2ccd25`（HEAD；worktree `build/tmp/wt_round687_docsync`，branch `round687-s4-docsync`）。R681 closeout 只写文档；R687 同步只改文档（未改代码、未 cargo、未重跑 gate/present、未启动游戏）。
+日期：2026-12-25（Round 681 撰写；Round 687 同步到 Round 686 状态）。R681 base：`ff7dc809`；R687 同步 base：`ec2ccd25`（HEAD；worktree `build/tmp/wt_round687_docsync`，branch `round687-s4-docsync`）。R681 closeout 只写文档；R687 同步只改文档（未改代码、未 cargo、未重跑 gate/present、未启动游戏）。 R689 同步 base：`9bac83ac`（HEAD；worktree `build/tmp/wt_round689_docsync`，branch `round689-s4-docsync`）；R689 只改文档，未改代码/gate、未 cargo、未重跑 gate/present、未启动游戏。
 
 相关文档：[PHASE_GOALS.md](PHASE_GOALS.md) 阶段 4「真正验收 / 退出门槛」、
 [STAGE4_FINAL.md](STAGE4_FINAL.md)、[STAGE4_STATUS.md](STAGE4_STATUS.md)、
@@ -23,6 +23,8 @@ P208 pending）；本文件不声称数值全过，也不声称 state 已全内�
 
 > **Round 687 同步（HEAD `ec2ccd25`，R686 状态）**：R681 的判定（PHASE_GOALS 字面退出门槛满足带 caveat；内部 `ready=true` 未满足）不变，下列数字刷新到 R686。canonical default = default env + `docs/data/round678_tick451_canonical_overlay.json`（50,060 B，CRLF sha256 `da1d1b05…`；**无 `hud_canvas_width`**，engine 默认物理宽 3840，保留 `hud_opponents` 8 行；不设 `NFS4_HUD_CANVAS_WIDTH`）→ `build/recon/round686/overlayclean686_gate.json` = committed `docs/data/round678_canonical_gate_result.json`（sha256 `295e627d87f94687db21e5f668e5f114979e3b93608867047ac9311860505ce7`）；trace `build/recon/round686/overlayclean686_actual.bin`（1,041,600 B，sha256 `e6404434…`）；env `build/recon/round686/overlayclean686_env.json`（sha256 `ca1dbe4b…`）。**canonical default：numeric+raw PASS 7、pending [P208]、raw pending []、ready=false；P207 composite 1008/1008、raw 3024/3024；P208 `UNTRACKED_NOT_COMPARED`（5/106）。** R686 run8 no-K：`build/recon/round686/run8_gate.json`（sha `2aafc57f…`）/ `run8_actual.bin`（sha `5f3db19d…`）/ `run8_overlay_no_k.json`（sha `7be5903f…`）→ **numeric 8/8、pending []、raw PASS 7、raw pending [P208]**（317/318），P328 1754/5262 raw PASS（R685 整数 HSV 公式）；R686 6-tick `build/recon/round686/sixtick/gate_tick{451,453,459,460,461,462}.json` → 每 tick 6 条 numeric+raw PASS、pending [P207,P208]（trace 仅 record 390..397 marker 变化，R685 0.75）。**oracle-derived 清单（R683 内存读 + R685 公式 + R686 去 width）**：`hud_canvas_width` 不再是 state（物理屏宽 3840，`dword_853A98` 直读）；`rival_primary_k` 已解（整数 HSV 公式，非 state）；`hud_opponents.name` / `hud_map_mode` / `hud_best_lap_ticks` / cloud grid 为 memory-verified（R683 同 run tick451，per-run）；**只剩 `rival_extra_parts` UNKNOWN**。**present R686（report-only）**：(A) 0.247662117（PSNR 34.164593；R682 0.220926890，+0.026735227）/ (B) 1.024205769（PSNR 31.335919；R682 1.050917286，−0.026711516）；R682→R686 差恰为 6,686 px，归因 R685 marker driver scale 0.75（7 quads 60→45、1 quad 84→63；rival_206 HSV 两帧无像素/顶点差）。**参考图 R686**：53.018380 / 40.629711 / 41.529386（s2/hud byte-identical；s1 +0.001004 为既有 sky 非确定性）；观感门槛仍未达到。**Stage1 698/3508/0/0**（Racer 552/2772/0/0）；阶段 1/2/3 closeout 后记见 §7。R681 文中旧的 R672/R678 数字作为历史保留；最新明细报告 `build/recon/round686/` 四份 REPORT + R687 文档同步报告。
 
+> **Round 689 同步（HEAD `9bac83ac`，R688 状态）**：R681 判定（PHASE_GOALS 字面退出门槛满足带 caveat；内部 `ready=true` 未满足）不变；下列数字刷新到 R688。**R688 engine 改动**：`rival_extra_parts` 从 overlay 字段改为 **state 谓词**（`rival_extra_part_mask_from_state(depth, car_catalog_id)`；depth≤80→:OC、≤30→+:OH+:OD、`car_catalog_id==1`（FF50）→+:ODL；每帧 `depth=camera.retail_basis()[2]·(centre−camera.position)`；删 `NFS4_CAPTURED_RIVAL_EXTRA_PARTS`、旧 per-slot 表与 overlay 读取块）。**gate 数字不变**（R688 重跑）：canonical default `build/recon/round688/s4_extradepth688_canon_gate.json`（sha256 `b37ebb47…`；trace `0d5b1a1e…`；env `22d6bfb7…`）→ numeric+raw PASS 7、pending [P208]、raw pending []；run8 `build/recon/round688/s4_extradepth688_run8_gate.json`（sha256 `a36653f5…`；trace `70641fdb…`；overlay `3a1f8d5b…`；env `ff5bc4cd…`）→ numeric 8/8、pending []、raw PASS 7、raw pending [P208]（317/318）；6-tick（451..462）每 tick 6/6 numeric+raw PASS。与 R686 非 hash 字段 0 diff（canon 37 / run8 38 条 diff 全为 inputs 路径 + process hash）；trace 640/640 records、Rvx 顶点 payload 0 diff，仅 438 条 record 的 `first_index/first_vertex` 偏移（超集顶点缓冲）。`cargo test -p nfs4-engine --lib` **268 passed**；`s4_extradepth688_finalgate.json` 61/61 checks。**`:ORB/:OLB` caveat 闭合**（R688 `s4-orb688`，67/67 checks：FCE flags 0x11 → 1-sided，tick451 屏幕有符号面积 E>0 → 4/4 cull；现有 `rival_triangle_kept` 正确，不改 engine；5/5 full dump `8287C8=1`）。**oracle-derived state 清单为空**（7/7 解决：`hud_canvas_width` 非 state、`rival_primary_k` R685 整数 HSV 公式、`rival_extra_parts` R688 state 谓词、name/map/best-lap/cloud R683 memory-verified per-run）。present/参考图仍 R686 report-only 数字（R688 未重跑）：(A) 0.247662117 / (B) 1.024205769；参考 53.018380 / 40.629711 / 41.529386，观感门槛未达。**Stage1 698/3508/0/0**。正文 §0–§6 的 R681/R686 工件哈希为历史对照；当前以本 blockquote、§4.2 与 §7 Round 689 后记为准。
+
 ---
 
 ## 0. 判定与读法
@@ -43,7 +45,7 @@ P208 pending）；本文件不声称数值全过，也不声称 state 已全内�
   可复现报告，未闭环差异已逐项列出（§4）→ **按字面满足**。
 - 本文件**不是**「阶段 4 全量 PASS」「所有差异已闭合」「state 已全部来自内存」的公告。
 
-### 0.2 三份 gate 的一页快照（Round 686 状态；R687 只读复核哈希，未重跑）
+### 0.2 三份 gate 的一页快照（R686 工件；R689 同步：R688 重跑数字不变，见 §7 Round 689 后记）
 
 三份 R686 gate JSON 都 `status="stage4_v4_gate PARTIAL_NOT_READY"`、`ready=false`、
 `missing_in_scope_pipelines=[]`、`out_of_scope_pipelines=["P551"]`、
@@ -64,13 +66,13 @@ P208 pending）；本文件不声称数值全过，也不声称 state 已全内�
 
 ### 0.3 逐条对照 PHASE_GOALS
 
-| PHASE_GOALS 条款 | 本轮判定（R681 结论；R687 同步 R686 状态） | 一句话依据 |
+| PHASE_GOALS 条款 | 本轮判定（R681 结论；R689 同步 R688 状态） | 一句话依据 |
 |---|---|---|
-| 真正验收 1：用阶段 2 对齐的函数/数据独立重建发车倒计时场景（发车格、相机投影、天空、HUD、灯、倒计时状态） | **完成（带 caveat）**：独立引擎场景路径可运行、出数出图；**「全部 state 来自内存」未完成** | 8 条 in-scope pipeline 全部 present；R686 canonical default 与 w2880 7/8 numeric+raw PASS（pending P208），run8 numeric 8/8（raw pending P208）；oracle-derived 只剩 `rival_extra_parts` UNKNOWN（R683 内存回填 4 组、R685 解 K、R686 去 width，§1.4/§7） |
-| 真正验收 2：先做 journal draw 级数值对账（覆盖像素 draw 号、顶点 Rvx/UV/color、state、纹理槽、z/rhw） | **有可复现报告；对账并非全过** | R686 三配置 tick451 gate + 6-tick 重跑，逐三角形/属性/z/rhw 数值判据在 §2；P208 与 P207 的差异见 §4；纹理槽只在「层签名」层面、state 仍有 `rival_extra_parts` UNKNOWN |
+| 真正验收 1：用阶段 2 对齐的函数/数据独立重建发车倒计时场景（发车格、相机投影、天空、HUD、灯、倒计时状态） | **完成（带 caveat）**：独立引擎场景路径可运行、出数出图；**oracle-derived state 清单为空（R688）** | 8 条 in-scope pipeline 全部 present；R688 canonical default 与 w2880 7/8 numeric+raw PASS（pending P208），run8 numeric 8/8（raw pending P208）；oracle-derived 7 组全部解决（R683 内存回填 4 组、R685 解 K、R686 去 width、R688 `rival_extra_parts` depth 谓词；`:ORB/:OLB` cull 闭合，§1.4/§7） |
+| 真正验收 2：先做 journal draw 级数值对账（覆盖像素 draw 号、顶点 Rvx/UV/color、state、纹理槽、z/rhw） | **有可复现报告；对账并非全过** | R688 三配置 tick451 gate + 6-tick 重跑，逐三角形/属性/z/rhw 数值判据在 §2；P208 与 P207 的差异见 §4；纹理槽只在「层签名」层面；oracle-derived state 清单已清空 |
 | 真正验收 3：最后做 Vulkan present 对比，报告 MAE/最大差/差异像素；差异先数值对账定位，不扫图调参 | **有可复现报告；非 PASS** | R686 `s5_present686_REPORT.md` (A)/(B) 有 MAE/PSNR/max/diff px 与 marker 0.75 数值归因；present report-only，不参与 gate；§3 |
 | **退出门槛**：引擎独立场景路径与内存 dump / Vulkan 帧在数据级和画面级都有可复现报告，并明确哪些差异未闭环 | **按字面满足（带 caveat）** | 数据级 §2、画面级 §3 都有命令+哈希+结果；未闭环差异逐项列在 §4；**不等于 `ready=true`** |
-| 内部 gate `ready=true` | **未满足** | 三份 R686 gate 均 `PARTIAL_NOT_READY`；canonical/w2880 pending P208、run8 raw pending P208 |
+| 内部 gate `ready=true` | **未满足** | 三份 R688 gate 均 `PARTIAL_NOT_READY`；canonical/w2880 pending P208、run8 raw pending P208 |
 
 
 ---
@@ -88,7 +90,7 @@ P208 pending）；本文件不声称数值全过，也不声称 state 已全内�
 - run8：`build/recon/round672/run8final2_state_v2.json` —— 同上，`best_s=93.84375`
   （= 6006/64，与 run8 `hud_best_lap_ticks=6006` 对应）。
 
-R686 更新：canonical overlay 已删 `hud_canvas_width`（50,060 B，sha `da1d1b05…`），engine 默认物理宽 3840；run8 的 R686 重跑用 `build/recon/round686/run8_overlay_no_k.json`（无 `rival_primary_k`、env 无 K）。
+R686 更新：canonical overlay 已删 `hud_canvas_width`（50,060 B，sha `da1d1b05…`），engine 默认物理宽 3840；run8 的 R686 重跑用 `build/recon/round686/run8_overlay_no_k.json`（无 `rival_primary_k`、env 无 K）。**R688 更新**：canonical env 也删掉 `NFS4_CAPTURED_RIVAL_EXTRA_PARTS`（`build/recon/round688/s4_extradepth688_canon_env.json`，sha `22d6bfb7…`）；run8 用 `build/recon/round688/s4_extradepth688_run8_overlay_no_parts.json`（无 K、无 EXTRA_PARTS；env `ff5bc4cd…`）。
 
 这是**引擎自己的场景路径**（`--config configs/state_bridge_grid.yaml --width 960 --height 540
 --frames 2` + `NFS4_CAPTURED_STATE_OVERLAY` 等输入；输出 `NFS4_ACTUAL_DRAW_TRACE` 顶点记录），
@@ -133,13 +135,12 @@ tint；阴影条带 `sub_5099C0` / `sub_54BB90` / `sub_4E9A50` / `sub_509BE0`；
 ### 1.3 本条判定
 
 **完成（带 caveat）**：独立于 journal overlay 的引擎倒计时场景路径存在、可运行、可出 trace 与
-4K 图；R686 canonical default 与 w2880 的 7/8 in-scope pipeline numeric+raw PASS、run8 numeric
-8/8（raw pending P208）。**但**「所有输入 state 都从内存 dump 直接读」这一更强的说法仍不成立：
-R686 清单里只剩 `rival_extra_parts` UNKNOWN；R683 同 run tick451 已内存回填 name / map /
-best-lap / cloud，R685 解 K，R686 去 width（§1.4、§7）。因此「独立重建场景」成立，
-「纯内存 state 的全独立重建」仍缺 `rival_extra_parts` 一项。
+4K 图；R688 canonical default 与 w2880 的 7/8 in-scope pipeline numeric+raw PASS、run8 numeric
+8/8（raw pending P208）。**oracle-derived state 清单已清空**（R688）：R683 同 run tick451 已内存回填 name / map /
+best-lap / cloud，R685 解 K，R686 去 width，R688 把 `rival_extra_parts` 改为 depth+catalog_id state 谓词（§1.4、§7）。
+因此「独立重建场景」成立，且不再有 oracle-derived state 缺口；per-run 值须按 run 读内存。
 
-### 1.4 仍未内存化的 state（Round 678 `s4-oracleaudit` 历史口径；Round 686 更新见下段与 §7）
+### 1.4 oracle-derived state 复核（Round 678 历史口径；R688 结论见下段与 §7）
 
 `build/recon/round678/s4_oracleaudit_REPORT.md`（`verify_oracleaudit.py` 69 checks PASS）按
 「**同 run、同 tick（或已证等价的一帧前快照）直接内存证据**」复核 7 组：**0 组**具备直接内存
@@ -161,7 +162,7 @@ best-lap / cloud，R685 解 K，R686 去 width（§1.4、§7）。因此「独�
 `+0xA20`）、run8 cloud grid（tick450 同 run 快照）。所以准确说法是「**多数 state 来自内存，7 组
 oracle-derived，0/7 已直接内存化**」，不能写成「state 已全内存化」。
 
-**Round 686 更新**：7 组里 `hud_canvas_width` 不再是 state（物理屏宽 3840，R683 `dword_853A98` 直读；marker 0.75 = R685 driver `sub_10039380` `(H/480)/(W/640)`，final `k*H/480` 与 W 无关；R686 overlay 删字段）；`rival_primary_k` 已解（R685 整数 HSV 公式，非 state）；`hud_opponents.name`、`hud_map_mode`、`hud_best_lap_ticks`、cloud grid 为 **memory-verified**（R683 同 run tick451 直读，per-run）；**仅 `rival_extra_parts` 仍 UNKNOWN**（无字段/无读点）。证据 `build/recon/round683/s4_oraclemem683_REPORT.md`（58/58）、`round685/s4_hsv685_REPORT.md`、`round686/s4_overlayclean686_REPORT.md`。
+**Round 688 更新（最终）**：7 组全部解决，**清单为空** —— `hud_canvas_width` 不再是 state（物理屏宽 3840，R683 `dword_853A98` 直读；marker 0.75 = R685 driver `sub_10039380` `(H/480)/(W/640)`，final `k*H/480` 与 W 无关；R686 overlay 删字段）；`rival_primary_k` 已解（R685 整数 HSV 公式，非 state）；`hud_opponents.name`、`hud_map_mode`、`hud_best_lap_ticks`、cloud grid 为 **memory-verified**（R683 同 run tick451 直读，per-run）；`rival_extra_parts` 已解（**R688** `rival_extra_part_mask_from_state(depth, car_catalog_id)`：depth≤80→:OC、≤30→+:OH+:OD、`car_catalog_id==1`→+:ODL；`depth=forward·(racer.pos−camera.pos)`；overlay/env 字段已删；R505/run8 7/7 masks 复现）。`:ORB/:OLB` cull 闭合（R688 `s4-orb688`：1-sided facing cull；四个 tri 被剔；不改 engine）。证据 `build/recon/round683/s4_oraclemem683_REPORT.md`（58/58）、`round685/s4_hsv685_REPORT.md`、`round686/s4_overlayclean686_REPORT.md`、`round688/s4_extradepth688_REPORT.md`、`round688/s4_orb688_REPORT.md`。
 
 ---
 
@@ -254,7 +255,7 @@ gate 输入 overlay/env：canonical default 用 `docs/data/round678_tick451_cano
 
 ### 2.5 本条判定
 
-**draw 级数值对账报告可复现、存在且覆盖**：R686 canonical default / run8 no-K / 6-tick 每条都有输入哈希、gate 工具哈希、阈值、逐 pipeline matched/z/rhw/color/uv/raw 数值、pending 列表 → 满足字面「数据级有可复现报告」。**但结果不是全过**（P208 pending、canonical/w2880 的 P208 未比较），且纹理槽/state 只到上述口径（§2.2）——这些都在 §4 明确列出。故本条是「**有报告，非全量通过**」，不写成「全部数值已对齐」。R685 解掉 K、R686 去掉 width 后，oracle-derived 只剩 `rival_extra_parts` UNKNOWN。
+**draw 级数值对账报告可复现、存在且覆盖**：R686 canonical default / run8 no-K / 6-tick 每条都有输入哈希、gate 工具哈希、阈值、逐 pipeline matched/z/rhw/color/uv/raw 数值、pending 列表 → 满足字面「数据级有可复现报告」。**但结果不是全过**（P208 pending、canonical/w2880 的 P208 未比较），且纹理槽/state 只到上述口径（§2.2）——这些都在 §4 明确列出。故本条是「**有报告，非全量通过**」，不写成「全部数值已对齐」。R685 解掉 K、R686 去掉 width、R688 把 `rival_extra_parts` 改成 state 谓词后，oracle-derived 清单为空。
 
 
 ## 3. 真正验收 3 — Vulkan present（画面级，report-only；Round 686 重跑）
@@ -319,23 +320,24 @@ R681 时 present 报告早于 `bf8e8479` 的 P447 shadow-strip tile 修复，且
   **没有合法修法**，也**没有证成 oracle artifact**，gate 不改、不静默放宽 raw 判据。
 - 因此仍 **不能声称 `ready=true`**；这是三份 gate 均 `PARTIAL_NOT_READY` 的直接原因。 R685/R686 无新 P208 证据或修法；仍 317/318、pending `[P208]`。
 
-### 4.2 oracle-derived state：仅 `rival_extra_parts` UNKNOWN（R686 更新；R678 的 0/7 为历史）
+### 4.2 oracle-derived state：清单为空，7 组全部解决（R688 更新；R678 的 0/7 为历史）
 
-R678 `s4-oracleaudit` 的 7 组 0/7 是 R683 内存读回填前的历史口径。R683 `s4-oraclemem683`（58/58 checks，同 run tick451 直读）+ R685 公式 + R686 overlay 去 width 后：
+R678 `s4-oracleaudit` 的 7 组 0/7 是 R683 内存读回填前的历史口径。R683 `s4-oraclemem683`（58/58 checks，同 run tick451 直读）+ R685 公式 + R686 overlay 去 width + R688 depth 谓词之后：
 
 - `hud_canvas_width`：**不再是 state**。物理屏宽 3840（`dword_853A98` 直读），marker 0.75 = THRASH driver `sub_10039380` `(H/480)/(W/640)`，final `k*H/480` 与 W 无关；R686 canonical overlay 删字段。
 - `rival_primary_k`：**已解，非 state**。R685 整数 HSV 公式（`sub_4EDF60` RGB→HSV + `sub_4EE210` HSV→RGB，paint `racer+0x98C` / Vh `+0xA28` / sky `0xFFA0A0C8`）；`NFS4_CAPTURED_PRIMARY_K` 仅 legacy fallback 且被忽略。
 - `hud_opponents.name`（`0x7C4D64+0x70i+4`）、`hud_map_mode`（`0x7C3DB4`=1）、`hud_best_lap_ticks`（`dword_7C4B28`=6006）、cloud grid（`0x7C8B68`/`0x7C9354` 各 2028 B + `0x7C85A4/A8` scroll）：**memory-verified**（R683 同 run tick451 直接内存读；per-run，不可跨 run 套用）。
-- `rival_extra_parts`（7 段）：**UNKNOWN**（无字段/无读点；`sub_50DD60` part 谓词未映射到 state）。
+- `rival_extra_parts`（7 段）：**已解，非 oracle state**（R688 `s4-extradepth688`）。`sub_50DD60` v63=0 的 part 选择谓词按 state 每帧计算：`depth = forward·(racer.pos−camera.pos)`；`≤80 → :OC`；`≤30 → 再加 :OH + :OD`；`car_catalog_id==1`（FF50）→ 再加 `:ODL`（仅 ≤80 块内）。R505/run8 7 rival masks 全复现（canon masks `0x07,0x0f,0x01,0x01,0x01,0,0`；run8 `0x07,0x07,0x01,0x09,0x01,0,0`）。overlay `rival_extra_parts` 字段与 `NFS4_CAPTURED_RIVAL_EXTRA_PARTS` 已删。
 - `paint_hsv→206 dark` 公式 UNKNOWN → 已由 R685 整数 HSV 公式解掉。
+- `:ORB/:OLB` caveat：**闭合**（R688 `s4-orb688`）：FF50 四个 tri FCE flags `0x11` → `flags&4==0` → 1-sided；tick451 屏幕有符号面积 E>0 → 4/4 cull；v4 P327 无其 12 个 NDC 顶点；现有 `rival_triangle_kept`/`two_sided=tri.flags&4` 正确，不改 engine；残余仅 tick451 `dword_8287C8` 未直读（5/5 full dump=1）。
 
-所以准确说法（R686）：多数 state 来自内存；原先 7 组中 2 组已解/不再是 state、4 组 memory-verified、**仅 `rival_extra_parts` 仍 UNKNOWN**。不能写成「state 已全内存化」。证据：`build/recon/round683/s4_oraclemem683_REPORT.md`、`round685/s4_hsv685_REPORT.md`、`round686/s4_overlayclean686_REPORT.md`。
+所以准确说法（R688）：**oracle-derived state 清单为空（7/7 解决：3 组已解/不再是 state + 4 组 memory-verified per-run）**；`rival_extra_parts` 不再是缺口，`:ORB/:OLB` cull 闭合。仍需按 run 读内存的 per-run 值（name/map/best-lap/cloud）不可跨 run 套用。证据：`build/recon/round683/s4_oraclemem683_REPORT.md`、`round685/s4_hsv685_REPORT.md`、`round686/s4_overlayclean686_REPORT.md`、`round688/s4_extradepth688_REPORT.md`、`round688/s4_orb688_REPORT.md`。
 
 
 ### 4.3 default P207：canonical overlay 已无 `hud_canvas_width`（R686）
 
 - R686 canonical gate 的 P207 PASS（hud_main 868/868、composite 1008/1008、raw 3024/3024）用 `docs/data/round678_tick451_canonical_overlay.json`（= v6d 全字段 + `hud_opponents` 8 行 + `_round666_note`；R686 删 `hud_canvas_width`，50,060 B，sha `da1d1b05…`）。engine 默认物理宽 3840（`dword_853A98` 直读），marker 0.75 = driver scale，final 与 W 无关。
-- `hud_opponents.name` 在 R683 同 run tick451 有直接内存读点（per-run）；canonical overlay 的 R505 名单仍是 v4 draw487 glyph UV 反解值。`rival_extra_parts` 仍 UNKNOWN。
+- `hud_opponents.name` 在 R683 同 run tick451 有直接内存读点（per-run）；canonical overlay 的 R505 名单仍是 v4 draw487 glyph UV 反解值。`rival_extra_parts` 已由 R688 depth 谓词 state 化（§4.2）。
 - 旧 default（v6d overlay、3840）仍是 P207 numeric FAIL（hud_main 816/868、composite 956/1008、raw 2790/2868）→ 历史对照。
 - 即：default 的 7/8 PASS 是「default env + canonical overlay（无 width）」的 gate 基线，不是旧纯 3840 default；width 已不是 state，name 有 per-run 内存读点但 canonical R505 值仍为 v4 反推。
 
@@ -366,21 +368,21 @@ R681 时阶段 5 未开始；此后 Round 682 已执行三张参考图对照（r
 - **6-tick 范围**：只 truedefault/R505/3840 的 6 个 tick（R686 重跑 6/6）；只有 tick451 有 RenderDoc meta，其余 5 个 tick 沿用 tick451 draw list；未覆盖 canonical / w2880 / run8；每 tick 仍 pending [P207,P208]。R686 trace 仅 record 390..397 marker quads 不同（R685 0.75）。
 - **legacy 数值不可当验收**：`present_compare.json` 的 `stage4_report_eligible=true` / `gate.status=PASS` 读旧 `dense_audit_results.json`（round308，sha `83db3cdb…`）；`scripts/check_stage4_dense.sh --mode target` 的 PASS 不是当前 HEAD 重新数值通过 dense。
 - **阶段 1 已 0 gaps 不等于阶段 4 全过**：Stage1 698/3508/0/0、gaps 0（R686 未变），只表示 dump 账本闭合；不能反推阶段 4 `ready=true`。
-- **oracle 列表与 Stage2/3 caveat**：R686 只剩 `rival_extra_parts` UNKNOWN；阶段 2/3 closeout 的 caveat 见 §7。
+- **oracle 列表与 Stage2/3 caveat**：R688 oracle-derived 清单为空（R688 `rival_extra_parts` depth 谓词、`:ORB/:OLB` cull 闭合）；阶段 2/3 closeout 的 caveat 见 §7。
 
 
 ---
 
-## 5. 结论（R681 判定；Round 687 同步到 R686 数字）
+## 5. 结论（R681 判定；Round 689 同步到 R688 数字）
 
-1. **数据级**：R686 canonical default + run8 no-K + 6-tick 重跑有可复现工件、哈希、阈值、逐 pipeline 数值与 pending；canonical default numeric+raw PASS 7、pending [P208]；run8 numeric 8/8、raw pending [P208]；6-tick 6/6（6 条）。→ 有可复现报告，非全过。
+1. **数据级**：R688 canonical default + run8（无 K、无 EXTRA_PARTS）+ 6-tick 重跑有可复现工件、哈希、阈值、逐 pipeline 数值与 pending；canonical default numeric+raw PASS 7、pending [P208]；run8 numeric 8/8、raw pending [P208]；6-tick 6/6（6 条）。→ 有可复现报告，非全过。
 2. **画面级**：R686 `s5_present686_REPORT.md` 有 (A) 0.247662117 / (B) 1.024205769 的 MAE/PSNR/max/diff px/% 与 marker 0.75 归因；R686 参考图报告 53.018380 / 40.629711 / 41.529386；present report-only、非 PASS、不是参考图对照。→ 有可复现报告（R686 已取代 R672/R682）。
-3. **差异**：§4 已明确列出 P208 1 ULP（317/318）及 canonical/w2880 P208 未比较；oracle-derived 只剩 `rival_extra_parts` UNKNOWN（R683 内存回填 4 组、R685 解 K、R686 去 width；0/7 是 R678 旧口径）；`hud_opponents.name` 为 per-run memory-verified（canonical R505 值仍 v4 反推）；`dword_7C84A4` pano 支路；P551 out-of-scope；Phase 2/3 caveat；present/ref 非 PASS、参考观感未达标。
-4. **因此**：`PHASE_GOALS.md` 阶段 4「退出门槛」**按字面满足**（R681，带 caveat；数据级+画面级都有可复现报告，未闭环差异已明确列出）；**内部更严格的 `ready=true` gate 仍未满足（P208 pending）**。不等于阶段 4 全量 PASS，也不阻塞阶段 5 的开始；阶段 5 已执行（R682/R686）但未达到观感门槛、未宣布完成。
-5. 如果团队把 `gate ready=true` 当作阶段 4 的**附加**门槛，则应继续记为 partial（三份 R686 gate `PARTIAL_NOT_READY`）；本文件不改 gate 阈值/配对/raw 判据，也不把 `ready` 改成 true。
+3. **差异**：§4 已明确列出 P208 1 ULP（317/318）及 canonical/w2880 P208 未比较；**oracle-derived state 清单已清空**（R683 内存回填 4 组、R685 解 K、R686 去 width、R688 `rival_extra_parts` depth 谓词 state；`:ORB/:OLB` cull 闭合；0/7 是 R678 旧口径）；`hud_opponents.name` 为 per-run memory-verified（canonical R505 值仍 v4 反推）；`dword_7C84A4` pano 支路；P551 out-of-scope；Phase 2/3 caveat；present/ref 非 PASS、参考观感未达标。
+4. **因此**：`PHASE_GOALS.md` 阶段 4「退出门槛」**按字面满足**（R681，带 caveat；数据级+画面级都有可复现报告，未闭环差异已明确列出）；**内部更严格的 `ready=true` gate 仍未满足（P208 pending）**。不等于阶段 4 全量 PASS，也不阻塞阶段 5 的开始；阶段 5 已执行（R682/R686；R688 未重跑）但未达到观感门槛、未宣布完成。
+5. 如果团队把 `gate ready=true` 当作阶段 4 的**附加**门槛，则应继续记为 partial（三份 R688 gate `PARTIAL_NOT_READY`）；本文件不改 gate 阈值/配对/raw 判据，也不把 `ready` 改成 true。
 
 
-### 5.1 PHASE_GOALS blockquote（R681 原文保留，历史数字；R687 同步未改 PHASE_GOALS）
+### 5.1 PHASE_GOALS blockquote（R681 原文保留，历史数字；R689 已把 R688 addendum 写入 PHASE_GOALS）
 
 > **Round 681 closeout**：阶段 4 的「退出门槛」按字面满足（带 caveat）：数据级三配置 tick451
 > gate（canonical default/w2880 各 7/8 numeric+raw PASS、pending [P208]；run8 numeric 8/8、raw
@@ -390,7 +392,9 @@ R681 时阶段 5 未开始；此后 Round 682 已执行三张参考图对照（r
 > `PARTIAL_NOT_READY`，P208 为主因：run8 1 ULP；default/w2880 未比较）；本阶段不是全量 PASS，
 > 阶段 5 可以开始但未做。
 
-> **Round 686 状态（R687 同步时建议补记，尚未写入 PHASE_GOALS；R681 数字见上）**：canonical default（overlay 无 `hud_canvas_width`）numeric+raw PASS 7、pending [P208]；run8 no-K numeric 8/8、raw pending [P208]；6-tick R686 6/6 numeric+raw PASS；present R686 (A) 0.247662117 / (B) 1.024205769（R682→R686 归因 marker 0.75）；参考图 R686 53.018380 / 40.629711 / 41.529386 未达到观感门槛；oracle-derived 仅 `rival_extra_parts` UNKNOWN；Stage1 698/3508/0/0；阶段 1/2/3 closeout 见 PHASE_GOALS（R680/R681）；内部 `ready=true` 仍未满足（P208）。
+> **Round 686 状态（历史；R689 已把 R688 addendum 写入 PHASE_GOALS）**：canonical default（overlay 无 `hud_canvas_width`）numeric+raw PASS 7、pending [P208]；run8 no-K numeric 8/8、raw pending [P208]；6-tick R686 6/6 numeric+raw PASS；present R686 (A) 0.247662117 / (B) 1.024205769（R682→R686 归因 marker 0.75）；参考图 R686 53.018380 / 40.629711 / 41.529386 未达到观感门槛；oracle-derived 仅 `rival_extra_parts` UNKNOWN；Stage1 698/3508/0/0；阶段 1/2/3 closeout 见 PHASE_GOALS（R680/R681）；内部 `ready=true` 仍未满足（P208）。
+
+> **Round 688 状态（R689 同步）**：canonical default（overlay 无 `hud_canvas_width`、无 `rival_extra_parts` env）numeric+raw PASS 7、pending [P208]；run8 numeric 8/8、raw pending [P208]；6-tick 6/6 numeric+raw PASS；**oracle-derived state 清单为空**（R688 `rival_extra_parts` depth 谓词 state；`:ORB/:OLB` cull 闭合）；present/参考图仍 R686 report-only 数字（R688 未重跑）；Stage1 698/3508/0/0；内部 `ready=true` 仍未满足（P208）。
 
 ---
 
@@ -416,5 +420,15 @@ R681 时阶段 5 未开始；此后 Round 682 已执行三张参考图对照（r
 - **Stage1（R680 closeout；R686 仍不变）**：全 layout **698 fields / 3508 B covered / 0 unknown / 0 gaps**；instance unknown 0、max gap 0；**Racer 552 / 2772 (100%) / 0 / 0**；CameraPose 68/400/0/0；RacerInfo 25/112/0/0；AgentBlock 19/104/0/0；FogRegion 18/36/0/0；VRoad 16/84/0/0。R680 在 HEAD `34166dcf` 重跑 extract **EXIT 0**、manifest **269/269**（missing/bad/extra 0；sha `d61cf44e…`；7,568,508 B）、extracted state Racer 552 / CameraPose 68 / RacerInfo 25；旧 stale 输出已被替换。证据 `build/recon/round680/`、`docs/PHASE_GOALS.md` 阶段 1 blockquote。
 - **阶段 2 closeout（R679/680；带 caveat）**：`PHASE_GOALS.md` 阶段 2 blockquote：inventory 6369 = **verified 5618 + out_of_scope 751**（lib 514 + thunk 243 − both 6）；partial / analysis_only / untouched 0；`decompiled_ok` 6369/6369；ledger verified 唯一名 5618 == inventory；`check_alignment_policy.py` rc 0；`audit_out_of_scope.py` 40/40。caveat（不得省略）：`sub_44DFD0` mixed-status（gstate 8/8、pairfinal 3/8 partial-lag）；5624 条 verified 表行中 205 条有缺口字样、43 条仅合成/scratch oracle；verified 中 4240 条 `category=unknown`；policy 仅静态检查；账本 5624 行 vs 5618 唯一名（6 个名字各两条 verified 行）、17 个名字仍有旧 `analysis_only` 行、`sub_44DFD0` 行 `|` 未转义。证据 `build/recon/round679/s2_closeout_REPORT.md`、`round680/s2_closedoc680_REPORT.md`。
 - **阶段 3 closeout（R680 audit / R681 文档；带 caveat）**：`PHASE_GOALS.md` 阶段 3 blockquote：审计 `99d4a5a0..34166dcf` 的 108 commits，`check_alignment_policy.py` rc 0，commit message 图像指标词命中 0，代码/测试 diff 无新增图像指标判据，新增图片 0；R663 `sub_464C40` partial→verified；反向证据 R666 `b59e57ca` 按 retail H/480 改 minimap 线宽 9px 使旧 replay MAE 变差但修复保留。caveat：policy 静态检查；R663 present 边界事件（worktree HUD 纹理路径 bug，确定性修复）；stage-4 工件在 gitignored `build/recon/`；R660–669 dev-only 回退开关。证据 `build/recon/round680/s3_audit680_REPORT.md`、`round681/s3_closedoc681_REPORT.md`。
-- **阶段 4 / 阶段 5 当前状态**：R686 状态见顶部 blockquote 与 [STAGE4_STATUS.md](STAGE4_STATUS.md)；STAGE5_FINAL 的 present/参考数字已由 R687 同步到 R686（R682→R686 present 归因 marker 0.75）。注：`STAGE4_FINAL.md` 的标题/头部仍保留“草案/阶段 5 未开始”的历史措辞（不在 R687 修改范围内），以 R686 状态与本文档为准。
+- **阶段 4 / 阶段 5 当前状态**：R686 状态见顶部 blockquote 与 [STAGE4_STATUS.md](STAGE4_STATUS.md)；STAGE5_FINAL 的 present/参考数字已由 R687 同步到 R686（R682→R686 present 归因 marker 0.75）。R689 已把 `STAGE4_FINAL.md` 标题/头部更新到 R688（去掉“草案/阶段 5 未开始”历史措辞）。
 - **R687 操作与约束**：只改 `docs/STAGE4_STATUS.md`、`docs/STAGE4_CLOSEOUT.md`（本文件）、`docs/STAGE5_FINAL.md`；未改代码/gate/阈值/配对/overlay/config；未 cargo、未重跑 gate/present、未启动游戏、未碰 `E:\NFS4`。`python scripts/check_doc_links.py` 结果见 `build/recon/round687/s4_docsync687_REPORT.md`（gitignored）；worktree `build/tmp/wt_round687_docsync`，branch `round687-s4-docsync`，base `ec2ccd25`。
+
+## 8. Round 689 后记：R688 状态（oracle-derived 清单清空、extra_parts 深度谓词、ORB/OLB 闭合）
+
+- **结论不变**：PHASE_GOALS 阶段 4 字面退出门槛满足（带 caveat）；内部 `ready=true` 仍未满足（P208 唯一 numeric pending；run8 raw 317/318）；阶段 5 已执行（report-only）但参考图观感未达门槛、present 非 PASS；不宣布整体完成。
+- **R688 engine 改动（commit `294ab651`→合并 `9548c83c`）**：`rival_extra_parts` 不再来自 overlay/env，改为 **state 谓词** —— `retail_runtime_layers.rs::rival_extra_part_mask_from_state(depth, car_catalog_id)`（`sub_50DD60` v63=0：depth≤80→:OC、≤30→+:OH+:OD、`car_catalog_id==1`（FF50）→+:ODL）+ `rival_car_catalog_id` 映射（FF50=1 / BMW5=6 / P911=14 / LDIA=16 / FM50=31）；`build_rival_mesh` 建超集 `RIVAL_OPTIONAL_PARTS` + 逐顶点 `part_bits`，主 pass/206 pass/clipped dump 都按 active mask 过滤；`lib.rs` 每帧 `depth = camera.retail_basis()[2]·(centre−camera.position)`；删旧 `RIVAL_EXTRA_PARTS` 表、`NFS4_CAPTURED_RIVAL_EXTRA_PARTS` 与 `main.rs` overlay 读取块。5 个新测试；`cargo test -p nfs4-engine --lib` **268 passed**；`cargo build -p nfs4` ok；`cargo clippy -p nfs4-engine --lib` exit 0（仅既有 warnings）。
+- **R688 gates（数字与 R686 相同）**：canonical default `build/recon/round688/s4_extradepth688_canon_gate.json`（sha256 `b37ebb47dada704a3c68e6d2acae3927fd39dc2140cfd69d1b9f9ab6b5596b6d`；trace `s4_extradepth688_canon_actual.bin` sha `0d5b1a1e33de83431bc1d4a36d7543076379ec516cda56bce369e1d38d98ee22`；env sha `22d6bfb78aead0dd5e05cc1c187f63c2219a404b79c6fd64da262f29dc9267ef`）→ numeric+raw PASS 7、pending [P208]、raw pending []；P207 composite 1008/1008、raw 3024/3024；P208 `UNTRACKED_NOT_COMPARED`（5/106）。run8 `build/recon/round688/s4_extradepth688_run8_gate.json`（sha `a36653f589d348f472bb7632cb04c86dd26277f95aad713ade433674983ad4d5`；trace sha `70641fdbb56e91f5b7267446eef5971191b87f48fbb3c038c11721dff3acffd1`；overlay `s4_extradepth688_run8_overlay_no_parts.json` sha `3a1f8d5bccf81b873a82740e18708fab71bcc05acd69b162e3a924581def5fc3`；env sha `ff5bc4cd970aa6209ab0f2fc7b8f902dbb698f5a757c68bd12c9b8da80223520`）→ numeric 8/8、pending []、raw PASS 7、raw pending [P208]（317/318），P327 6478/19434、P328 1754/5262 raw PASS。6-tick `build/recon/round688/sixtick/s4_extradepth688_gate_tick{451,453,459,460,461,462}.json` → 每 tick 6/6 numeric+raw PASS、pending [P207,P208]。与 R686 gate JSON 非 hash 字段 0 diff（canon 37 / run8 38 条 diff 全为 inputs 路径 + process hash）。`s4_extradepth688_finalgate.json`（sha `2a16b84c…`）61/61 checks；`nfs4_extradepth688.exe` sha `28f7ee4a…`（10,260,480 B）。
+- **trace 对比**：640/640 records，Rvx 顶点 payload 0 diff；438 条 record 只 `first_index/first_vertex` 偏移（超集顶点缓冲所致）。`NFS4_RIVAL_PART_DEBUG=1` 实跑 masks：canon `0x07,0x0f,0x01,0x01,0x01,0,0`；run8 `0x07,0x07,0x01,0x09,0x01,0,0`。
+- **`:ORB/:OLB` cull 闭合（`s4-orb688`，67/67 checks，只读无 commit）**：FF50 `:OLB` tri1506/1507、`:ORB` tri1508/1509 FCE flags 0x11 → `0x11&4==0` → runtime byte7 bit0=0 → 1-sided；`sub_4F0A70` 在 `dword_823C88=0` 下 `v7 = no-clip16 && (E>0)` → 四个 tri 的 E 全正（R505 +0.9634/+0.9799/+0.9060/+0.8909 px²；run8 +0.1867/+0.1882/+0.0466/+0.0462 px²）→ 4/4 cull。v4 P327 无其 12 个 NDC 顶点；retail predicate 对 engine 已选 FF50 三角逐三角比对 0 不一致（R505 899 tri/kept 535；run8 843/526）→ 现有 `rival_triangle_kept`/`two_sided=tri.flags&4` 已一致，**不改 engine**；残余仅 tick451 `dword_8287C8` 未直读（5/5 full dump=1）。
+- **oracle-derived state 清单 = 空（7/7 解决）**：`hud_canvas_width` 非 state；`rival_primary_k` R685 整数 HSV 公式；`hud_opponents.name`/`hud_map_mode`/`hud_best_lap_ticks`/cloud grid R683 同 run tick451 memory-verified（per-run）；`rival_extra_parts` R688 state 谓词。
+- **R689 操作与约束**：只改 `docs/STAGE4_STATUS.md`、`docs/STAGE4_FINAL.md`、`docs/STAGE5_FINAL.md`、`docs/STAGE4_CLOSEOUT.md`、`docs/PHASE_GOALS.md`（R688 addendum）；未改代码/gate/阈值/配对/overlay/config；未 cargo、未重跑 gate/present、未启动游戏、未碰 `E:\NFS4`。`python scripts/check_doc_links.py` 见 `build/recon/round689/s4_docsync689_REPORT.md`；worktree `build/tmp/wt_round689_docsync`，branch `round689-s4-docsync`，base `9bac83ac`。

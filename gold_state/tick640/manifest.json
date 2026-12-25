@@ -1,0 +1,209 @@
+{
+  "files": [
+    {
+      "bytes": 1169,
+      "path": "globals.json",
+      "schema": "nfs4-gold-state.globals@1",
+      "sha256": "dad0dfda54ee4977d8f37bbe31409c279be804aa496a25e3d022cc5d3f107c48"
+    },
+    {
+      "bytes": 728,
+      "path": "frame.json",
+      "schema": "nfs4-gold-state.frame@1",
+      "sha256": "ae7c6d58f689005927f59d7e403be1dc4b2784c6c4f0119ee92ca14230fc7db6"
+    },
+    {
+      "bytes": 2261,
+      "path": "camera.json",
+      "schema": "nfs4-gold-state.camera@1",
+      "sha256": "34e7e3c3a33bceed970a37beda61ddb4da75e1ba435d0d3e44e6a3746e0c3942"
+    },
+    {
+      "bytes": 88123,
+      "path": "racers.json",
+      "schema": "nfs4-gold-state.racers@1",
+      "sha256": "4192dcacdb5c2ff3821d233294974bad13a31f828b569be94fb3c8d7645726da"
+    },
+    {
+      "bytes": 60970,
+      "path": "cloud.json",
+      "schema": "nfs4-gold-state.cloud@1",
+      "sha256": "ae78f886592c9435047ae853a5d8d2d8da8a3b8ebce8fe4373b5193fd87b46b8"
+    },
+    {
+      "bytes": 3117,
+      "path": "hud.json",
+      "schema": "nfs4-gold-state.hud@1",
+      "sha256": "467749410f016130a16a85cd1d86728a893acc03aff9bae4b1d59f9543645c58"
+    },
+    {
+      "bytes": 549,
+      "path": "weather.json",
+      "schema": "nfs4-gold-state.weather@1",
+      "sha256": "ad77feffccbdf02bf4587633cd7876497d6479b83f309bd28187a0ed6860ebea"
+    },
+    {
+      "bytes": 695,
+      "path": "rng.json",
+      "schema": "nfs4-gold-state.rng@1",
+      "sha256": "53cffe1e35eea5a410376bd522c62d51df58967231c3931c07640abab118b31c"
+    },
+    {
+      "bytes": 1801,
+      "path": "view.json",
+      "schema": "nfs4-gold-state.view@1",
+      "sha256": "ac87e7a6487c267a2212936283c7c67c46a1b8f2fcdffc8c248432fce52696d5"
+    },
+    {
+      "bytes": 373389,
+      "path": "geometry/owncar.json",
+      "schema": "nfs4-gold-state.geometry@1",
+      "sha256": "ee5f28a3ea5a2d22eb4387374db8d5aac2663c03274ab0cb082ed10a3fb29b11"
+    },
+    {
+      "bytes": 2246834,
+      "path": "geometry/rivals.json",
+      "schema": "nfs4-gold-state.geometry@1",
+      "sha256": "eae5c7356e91fdc51a90ddcf9c75d94447654dc3b07f2d4c8230a8f756e9ab3a"
+    },
+    {
+      "bytes": 157811,
+      "path": "geometry/mirror.json",
+      "schema": "nfs4-gold-state.geometry@1",
+      "sha256": "00ad00f91fea6c2deb2b86c0fa3caabdf09056d593a38090489af9b6fbc3b4b0"
+    },
+    {
+      "bytes": 25542,
+      "path": "textures/index.json",
+      "schema": "nfs4-gold-state.textures@1",
+      "sha256": "9fa87f3161f2b7636fb66098eb564f29cbf8fb5e5bc431b6cba487b301d696aa"
+    }
+  ],
+  "format": "nfs4-gold-state",
+  "frame": "race",
+  "generator": "nfs4-tools state-import (Round 732)",
+  "input_sources": [
+    {
+      "address": "0x853A80..+0x100",
+      "bytes": 256,
+      "file": "bpt640_globals_853A80.bin",
+      "note": "globals: tick/start/limit/started/screen rect (see globals.json)",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_globals_853A80.bin",
+      "sha256": "caaaa0faa77de98dbb464b10117d94ee4666ff2eefe427f565c21aa05d7ee81b"
+    },
+    {
+      "address": "0x7C8580..+0x60",
+      "bytes": 96,
+      "file": "bpt640_cloud_params_7C8580.bin",
+      "note": "cloud params: step_v +0x20, scroll_u +0x24, scroll_v +0x28; 24 raw words kept",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_cloud_params_7C8580.bin",
+      "sha256": "c8e565682e48e204fd4cb9f164c0cede6c27112408b1969a7a2bbc9b6c9ea05a"
+    },
+    {
+      "address": "0x7C8B68",
+      "bytes": 2028,
+      "file": "bpt640_cloud_grid_pos_7C8B68.bin",
+      "note": "13x13 position grid, 169*(x,y,z) f32",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_cloud_grid_pos_7C8B68.bin",
+      "sha256": "8cd7fe08288370638d5a5a0e54c2a228163278e59f664ef51a76f3b996ae0775"
+    },
+    {
+      "address": "0x7C9354",
+      "bytes": 2028,
+      "file": "bpt640_cloud_grid_uvcolor_7C9354.bin",
+      "note": "13x13 uv/colour grid, 169*(u f32,v f32,colour u32)",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_cloud_grid_uvcolor_7C9354.bin",
+      "sha256": "688d5a43cfff80af66d1b0da377483f907b9b9685e696c75e96206661c9bba01"
+    },
+    {
+      "address": "0x661A64",
+      "bytes": 4,
+      "file": "bpt640_racer_count_661A64.bin",
+      "note": "racer_count",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_racer_count_661A64.bin",
+      "sha256": "dc765660b06ee03dd16fd7ca5b957e8c805161ac2c4af28c5a100ab2ab432ca1"
+    },
+    {
+      "address": "0x661AC8",
+      "bytes": 32,
+      "file": "bpt640_racer_ptrs_661AC8.bin",
+      "note": "eight racer object pointers",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_racer_ptrs_661AC8.bin",
+      "sha256": "9e44bb8a720a8d874b656677ad0f721503926ca12b01d3a5ec61df8612529e8c"
+    },
+    {
+      "address": "camera object (raw 0x190; pointer not stored in dump)",
+      "bytes": 400,
+      "file": "bpt640_camera_raw_190.bin",
+      "note": "kind@+0x00 pos@+0x14 right@+0x2c up@+0x38 forward@+0x44 lens@+0x54",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_camera_raw_190.bin",
+      "sha256": "54e4713348b942aa48e2c8e8285347543022c18dfa17dffd416db1431188119e"
+    },
+    {
+      "address": "0x7C3D80",
+      "bytes": 96,
+      "file": "bpt640_hud_7C3D80.bin",
+      "note": "HUD state block A (opaque raw words)",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_hud_7C3D80.bin",
+      "sha256": "49a649673ffb55343f1b649049778ecb93de5c287df7aa1c1f4cc9b33f55b9fe"
+    },
+    {
+      "address": "0x7C4B00",
+      "bytes": 64,
+      "file": "bpt640_hud_7C4B00.bin",
+      "note": "best_lap_ticks@+0x28, driver name string@+0x30",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_hud_7C4B00.bin",
+      "sha256": "be34cba7bedb02c0fe139fbad92962c2da102493728be90829aaaa4a312d9aa6"
+    },
+    {
+      "address": "0x828FE8",
+      "bytes": 288,
+      "file": "bpt640_view_context_raw_120.bin",
+      "note": "view context: flag@+0 pos@+0x8 right@+0x14 up@+0x20 forward@+0x2c matrix@+0x44",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_view_context_raw_120.bin",
+      "sha256": "19dcabb8d3e21c7c1e9770343dac92c39441d2a7ea0ded5e99e0bd2b49967946"
+    },
+    {
+      "address": "0x5C3A68",
+      "bytes": 24,
+      "file": "bpt640_rng_5C3A68.bin",
+      "note": "6-dword sub_5474D8 PRNG state",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_rng_5C3A68.bin",
+      "sha256": "38de22a9e8ef68ecad456235e39fa591899fdf81784b6b2b9895a4efe96a13fd"
+    },
+    {
+      "address": "0x8B1BA8",
+      "bytes": 48,
+      "file": "bpt640_weather_8B1BA8.bin",
+      "note": "weather selector @+0x00; +0x04 word kept raw",
+      "path": "build/recon/round725/run640/windbg/win/bpt640_weather_8B1BA8.bin",
+      "sha256": "7c3c8e0335ed9e344bb7f6755c0b27468410e96652112dda19226deab72d7c94"
+    },
+    {
+      "bytes": 4056,
+      "file": "r725_grid_tick640.bin",
+      "note": "r725_grid_tick*.bin = cloud_grid_pos + cloud_grid_uvcolor (4056 B)",
+      "path": "build/recon/round725/r725_grid_tick640.bin",
+      "sha256": "0aba5f1ee57fbd97ddbfa5e0be53c51ffff11a1d54de70eeca0ba9e0a47c6995"
+    },
+    {
+      "bytes": 1536182,
+      "file": "tick640_aux_bundle.json",
+      "note": "RDC-baked geometry + per-run roster/HUD constants (see prep script)",
+      "path": "build/recon/round732/tick640_aux_bundle.json",
+      "sha256": "4aa39bfe57a760b2968f3efda80e1ae032609884d518111698f1977e022409b9"
+    }
+  ],
+  "notes": [
+    "All numeric fields are JSON numbers; raw_u32 arrays are little-endian u32 words of the frozen dump.",
+    "Cloud grid layout: index = col*13 + row; cells[169] carry x,y,z,u,v,color plus exact bits.",
+    "Textures are SHPI/GIMX FSH re-encodings of the RDC-readback PNGs (format 0x7D, BGRA8888).",
+    "RDC geometry vertices keep raw f32 bits; px/py are already 3840x2160 pixel coordinates."
+  ],
+  "schema": "nfs4-gold-state.manifest@1",
+  "start_tick": 512,
+  "started": true,
+  "tick": 640,
+  "tick_source": "globals 0x853B5C (dump offset 0xDC)",
+  "version": 1
+}

@@ -1,0 +1,823 @@
+{
+  "directory": "textures/",
+  "fsh_format": "SHPI / GIMX, single entry, code 0x7D (BGRA8888), no mip/palette",
+  "naming": "tex{resource_id}.fsh",
+  "pending_count": 0,
+  "schema": "nfs4-gold-state.textures@1",
+  "sources": [
+    {
+      "bytes": 1536182,
+      "file": "tick640_aux_bundle.json",
+      "note": "RDC-baked geometry + per-run roster/HUD constants (see prep script)",
+      "path": "build/recon/round732/tick640_aux_bundle.json",
+      "sha256": "4aa39bfe57a760b2968f3efda80e1ae032609884d518111698f1977e022409b9"
+    }
+  ],
+  "texture_count": 42,
+  "textures": [
+    {
+      "bytes": 262184,
+      "file": "tex940.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 256,
+      "fsh_name": "T3AC",
+      "fsh_width": 256,
+      "height": 256,
+      "resource_id": 940,
+      "sha256": "1cc85ab1a5619d6c11da0bdde7a456a2ce602b7c8a176f77ac33b34bc77de2f7",
+      "source_png": "build/recon/round729/analysis/r729_640_tex940.png",
+      "source_png_sha256": "afda1a00028e6edb46a22c06637893d07f1515af773dd58fbf9159fe12b2dc32",
+      "status": "present",
+      "used_by": [
+        "rivals"
+      ],
+      "width": 256
+    },
+    {
+      "bytes": 4136,
+      "file": "tex985.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 32,
+      "fsh_name": "T3D9",
+      "fsh_width": 32,
+      "height": 32,
+      "resource_id": 985,
+      "sha256": "634d2768f238d8cca51736710b4af3727cb73e0a668cc6b7fe5ae9250f5629aa",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_985_32x32.png",
+      "source_png_sha256": "201c68e92da64b349baba8755e971ae948729477c61e4053c61a9ce23f1d4254",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 32
+    },
+    {
+      "bytes": 4136,
+      "file": "tex989.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 32,
+      "fsh_name": "T3DD",
+      "fsh_width": 32,
+      "height": 32,
+      "resource_id": 989,
+      "sha256": "81de3b4f5e6dcdbb8a25777d87e279c0c67f20c51769ca89391d9646d3d09717",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_989_32x32.png",
+      "source_png_sha256": "76470cae434c7d78df0517421da3d29004b396611fb9549d10f347176da17f2a",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 32
+    },
+    {
+      "bytes": 4136,
+      "file": "tex997.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 32,
+      "fsh_name": "T3E5",
+      "fsh_width": 32,
+      "height": 32,
+      "resource_id": 997,
+      "sha256": "cf6ca5fbf5d8e8dd5deb4cd5d330e9d742eced4d50d78ab630914914a970f015",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_997_32x32.png",
+      "source_png_sha256": "fb2da2bc884998963391bf02bc892d6802fa29c67d60541e4bbf08b9de9ce792",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 32
+    },
+    {
+      "bytes": 262184,
+      "file": "tex1005.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 256,
+      "fsh_name": "T3ED",
+      "fsh_width": 256,
+      "height": 256,
+      "resource_id": 1005,
+      "sha256": "c92b653db6a812507761a16450809bc4ca67e10a42c546dda25564f205fa317b",
+      "source_png": "build/recon/round728/analysis/r728_640_tex1005.png",
+      "source_png_sha256": "1ed17c332a5c1225c18325186e80a9a8ec700ccc3069b71b9f8eab6358c814ed",
+      "status": "present",
+      "used_by": [
+        "owncar"
+      ],
+      "width": 256
+    },
+    {
+      "bytes": 65576,
+      "file": "tex1010.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 128,
+      "fsh_name": "T3F2",
+      "fsh_width": 128,
+      "height": 128,
+      "resource_id": 1010,
+      "sha256": "76e3926f41d11454e1e5d83640ce2689afa3c17b2d009ae709bd6c15e14c919a",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_1010_128x128.png",
+      "source_png_sha256": "2c8d217af7686085ca9c9d7f82d4293ed5adea351638481efb67ecc787d1de23",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 128
+    },
+    {
+      "bytes": 65576,
+      "file": "tex1040.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 128,
+      "fsh_name": "T410",
+      "fsh_width": 128,
+      "height": 128,
+      "resource_id": 1040,
+      "sha256": "0d0993cbebc23f77d8d07b69751961ba4dd15f02828bd1d6404d90ccb0621e84",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_1040_128x128.png",
+      "source_png_sha256": "80842d6d04df9e7b45e55dfc45113dfd377e3b404239e1aae089531440f600a7",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 128
+    },
+    {
+      "bytes": 65576,
+      "file": "tex1070.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 128,
+      "fsh_name": "T42E",
+      "fsh_width": 128,
+      "height": 128,
+      "resource_id": 1070,
+      "sha256": "60c50a1f90188186baa571c179b2b583635e841baa14342197fb015f21cf3b41",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_1070_128x128.png",
+      "source_png_sha256": "42baff8beaa8eeab5cb353ba5cc8a612b8ea4c01aaee1d855832d4615eb83060",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 128
+    },
+    {
+      "bytes": 65576,
+      "file": "tex1075.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 128,
+      "fsh_name": "T433",
+      "fsh_width": 128,
+      "height": 128,
+      "resource_id": 1075,
+      "sha256": "08cf81fdbc6d9a17f7de93f3443c1ca84307ab7453fb57f34f236b304753123b",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_1075_128x128.png",
+      "source_png_sha256": "eef1a076fde098b40079ac848bf78af3a2f5520a5a1223455396d7b143c99ed0",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 128
+    },
+    {
+      "bytes": 16424,
+      "file": "tex1119.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "T45F",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 1119,
+      "sha256": "cbf888b3558fc527bded7654d6ec2a8329c547ad0cdf2507eb36735fcb8b8f6d",
+      "source_png": "build/recon/round728/analysis/r728_640_tex1119.png",
+      "source_png_sha256": "cfa2e0974ef1fb5db44c806d854ba9a768f7c793e5a0a652a1a5030811ef7bae",
+      "status": "present",
+      "used_by": [
+        "mirror",
+        "owncar"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 4136,
+      "file": "tex1163.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 32,
+      "fsh_name": "T48B",
+      "fsh_width": 32,
+      "height": 32,
+      "resource_id": 1163,
+      "sha256": "9583ddfa755802f52facb70e40309ec31871ae8261f840e3724fdacc0c893b88",
+      "source_png": "build/recon/round728/analysis/r728_640_tex1163.png",
+      "source_png_sha256": "f32eae905df51459d0ebb760fa6378cbec4e9831cd0c9a8c47b7240970d10add",
+      "status": "present",
+      "used_by": [
+        "mirror",
+        "owncar"
+      ],
+      "width": 32
+    },
+    {
+      "bytes": 4136,
+      "file": "tex1316.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 32,
+      "fsh_name": "T524",
+      "fsh_width": 32,
+      "height": 32,
+      "resource_id": 1316,
+      "sha256": "0b05bbc904f0058fb10a6ea304081a9943b3629984d5a8833e748c8ccc61f131",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_1316_32x32.png",
+      "source_png_sha256": "f2607450df87e66ff80e134e4e974905b76bebdf104435e5b612a1d64e4a22ff",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 32
+    },
+    {
+      "bytes": 4136,
+      "file": "tex1388.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 32,
+      "fsh_name": "T56C",
+      "fsh_width": 32,
+      "height": 32,
+      "resource_id": 1388,
+      "sha256": "2217f8158b948dee18a2161f93e8e10013d4d8fa1c62feef266c81fc688b34e4",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_1388_32x32.png",
+      "source_png_sha256": "90c5e9e8d3524cfd563b836d1daf4a10083cd24ce3b55b045bdf56e0888cbfb2",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 32
+    },
+    {
+      "bytes": 4136,
+      "file": "tex1394.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 32,
+      "fsh_name": "T572",
+      "fsh_width": 32,
+      "height": 32,
+      "resource_id": 1394,
+      "sha256": "e4d6464bc5ac2faf47039ed97cb197065507368b9492eb6de9bbea192535fd87",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_1394_32x32.png",
+      "source_png_sha256": "4364ae22ce229aa2e627584a3c1321701330528ebc3b030399276e8c1839dd8b",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 32
+    },
+    {
+      "bytes": 4136,
+      "file": "tex1400.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 32,
+      "fsh_name": "T578",
+      "fsh_width": 32,
+      "height": 32,
+      "resource_id": 1400,
+      "sha256": "077dba11fc9002553533b156043e13a8a4ad580b6c238ab5f414d0089b05c1b0",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_1400_32x32.png",
+      "source_png_sha256": "5c2d43554499f71096eeb35892fc8488efd82326f5bf9717983259454b858793",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 32
+    },
+    {
+      "bytes": 16424,
+      "file": "tex4364.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "T10C",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 4364,
+      "sha256": "e9fa8c8936cd7812c5ece1730c1278c0881f2bf718d5f4fc06c91cb53fa8f493",
+      "source_png": "build/recon/round728/analysis/r728_640_tex4364.png",
+      "source_png_sha256": "b2e6aa06bffc4e7b533c4f1bcfcd598cd09b34f5311f22c8991fb43ec380d4b1",
+      "status": "present",
+      "used_by": [
+        "owncar",
+        "rivals"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex6933.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TB15",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 6933,
+      "sha256": "fec533c037a0bce1e660222788d47e34f0e7ed01289c46d1ed60994809a40992",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_6933_64x64.png",
+      "source_png_sha256": "7023e8c130041489e3cff8b39309f7f8236bbe1de9ae187d9e13c8f9f78c58d8",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex6940.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TB1C",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 6940,
+      "sha256": "cf71dc9bfd5e898e532d8bd26e7ffb4761b1f6890bc2b27b428eef450b1b3254",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_6940_64x64.png",
+      "source_png_sha256": "f0aefd6809c07b3c20f31bc9fe2a649c7b4e738fb387aeb2128ce98807351289",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7000.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TB58",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7000,
+      "sha256": "a7f04764088a859c1ad4d5fe372018074ce5369805dceb7ba7da76530c00e6ce",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7000_64x64.png",
+      "source_png_sha256": "dbbd3e3e04e71298a297961459960d00043c94fb9268b0fb2f7ed6d23c07be06",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7028.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TB74",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7028,
+      "sha256": "ff26b50cd409feb26048bfcd40119638c53d6fd66fbf43e99075e6eb2bb31691",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7028_64x64.png",
+      "source_png_sha256": "2be0cd6a1a33f1987a97806e0944d49c8479a032026379bc49289e31cab5c5c8",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7199.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TC1F",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7199,
+      "sha256": "70bfe45d45bc8354050f078bceddd245602cd65fd3e85c14e51235df2018dd17",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7199_64x64.png",
+      "source_png_sha256": "bc13eac3fd2982d90771829e7981bad32853bce9b464f441602927520462710f",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 296,
+      "file": "tex7206.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 8,
+      "fsh_name": "TC26",
+      "fsh_width": 8,
+      "height": 8,
+      "resource_id": 7206,
+      "sha256": "53d22761e7204de6b068a3b14192b2d30eae05ef72c31c573af7340a0845a73d",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7206_8x8.png",
+      "source_png_sha256": "277aec07e7726dfced8331f216588a3842f14511d79eac0810e4eda880bc60e0",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 8
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7246.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TC4E",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7246,
+      "sha256": "cba8391224549d328840d0140047a4663763ff8f26105ff3755cbff1f81bf1a2",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7246_64x64.png",
+      "source_png_sha256": "8316e14372e4190b18bcc53d06c1bfd67902dbb38ce7297932de2374765133f8",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7340.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TCAC",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7340,
+      "sha256": "0484f955c06340766f9291e60588cf5efedb26daf5e2c9691dcead868339d812",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7340_64x64.png",
+      "source_png_sha256": "0de0cc3326c23e017219e4c639713ca20b365c38378b867ad187f63b1e199658",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7373.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TCCD",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7373,
+      "sha256": "695774567a6b444409a8e02227d4a6f6de99d10f47a92178b76c1abd1e493c7d",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7373_64x64.png",
+      "source_png_sha256": "3cbb1878822069db74831164d7cefbed28bd705c9c561e28694c8909583c3219",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7378.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TCD2",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7378,
+      "sha256": "f40d6c4ac29bebfe2d81bd948b9c65d0c96e594f0697a97db3241d7c55a2a538",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7378_64x64.png",
+      "source_png_sha256": "c12be52b99b1e53d790d09b39715e7dfa3a73b2bbefa636b6e5369de87fa8c28",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7383.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TCD7",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7383,
+      "sha256": "d55088957b4589d7333deee6ca762eed27833e9c866cd25711a02df5df5a4ca2",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7383_64x64.png",
+      "source_png_sha256": "b9ae50909594a1538316f2cb3baf090d92d0dc38e7f0c87fa27a5ebfa262b752",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7388.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TCDC",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7388,
+      "sha256": "0d5324c1884dc4a0098310dd2afa132fe31ee116b71ce8069e0d8d470a6032dd",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7388_64x64.png",
+      "source_png_sha256": "2ebde7d472f217748034bd1bc071cec1a1bb80742ca001a1153da49be88a2c48",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7393.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TCE1",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7393,
+      "sha256": "d6eb5cb9fd29b34c0d54a4dfd15adac39f662ec1bcb0027e5e06a6dcceb112b5",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7393_64x64.png",
+      "source_png_sha256": "5e878fd03d315b95e5a240ad10679bd57a2a9c2abb3a6528b621e8a00ea2f6ad",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7398.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TCE6",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7398,
+      "sha256": "6c93f5a578ac0c7ded54a7e06d550886b377d27ac1bc6e43b36493e8a673d6b7",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7398_64x64.png",
+      "source_png_sha256": "f18adfd99369bcb1f135ab16eb63f3e06c7b0b20127cb3f552178d0a5dd8a3f7",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7403.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TCEB",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7403,
+      "sha256": "75834c893794bfa54d5cc4119aede8b4091c77d4b0ba0ce6c07766a4bf9db01a",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7403_64x64.png",
+      "source_png_sha256": "3659183cfe58db3382e7e9614ea4413da34fa5590980dfee0b6eef41d031fc78",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7408.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TCF0",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7408,
+      "sha256": "0c61fe680dd7fe1c3a0f4254fcb57eafec9ba072fbcee3e42788a76f4265f132",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7408_64x64.png",
+      "source_png_sha256": "5564da4ba6e7c9010b3a628a9805dbc2a22afcfd1347658c02e52113112d4e95",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 65576,
+      "file": "tex7418.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 128,
+      "fsh_name": "TCFA",
+      "fsh_width": 128,
+      "height": 128,
+      "resource_id": 7418,
+      "sha256": "629c106f7fa493f39a185e7217cae0f50096a0f96831e00032775e8acd102ff9",
+      "source_png": "build/recon/round728/analysis/r728_640_tex7418.png",
+      "source_png_sha256": "09187a1f87e1340c224ba4981a4ccdffef27ade3efe835dc231c788993b98765",
+      "status": "present",
+      "used_by": [
+        "owncar",
+        "rivals"
+      ],
+      "width": 128
+    },
+    {
+      "bytes": 16424,
+      "file": "tex7423.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 64,
+      "fsh_name": "TCFF",
+      "fsh_width": 64,
+      "height": 64,
+      "resource_id": 7423,
+      "sha256": "1a49c7b83438c5b6200f6596f4c89b754976b8b8e4f5f8d850379197c92b462e",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7423_64x64.png",
+      "source_png_sha256": "c125b7e46b5ef1da0ab84ab8f2373eae30b69a1385f709591233cf1f1e2b5d3e",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 64
+    },
+    {
+      "bytes": 262184,
+      "file": "tex7450.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 256,
+      "fsh_name": "TD1A",
+      "fsh_width": 256,
+      "height": 256,
+      "resource_id": 7450,
+      "sha256": "70f7d49b9f1d27013767e11db25f64a1ab273dfce00a392d02f889902a100d94",
+      "source_png": "build/recon/round729/analysis/r729_640_tex7450.png",
+      "source_png_sha256": "22729330aac73e9b888d2ecdb0a19462fffc92f1f645529fc8b20cfed7ade925",
+      "status": "present",
+      "used_by": [
+        "rivals"
+      ],
+      "width": 256
+    },
+    {
+      "bytes": 262184,
+      "file": "tex7459.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 256,
+      "fsh_name": "TD23",
+      "fsh_width": 256,
+      "height": 256,
+      "resource_id": 7459,
+      "sha256": "a10fba4f2d446ec32e3e3b13e351478e1a82f354a35ac1077bab0fa78ff211ea",
+      "source_png": "build/recon/round729/analysis/r729_640_tex7459.png",
+      "source_png_sha256": "b38d99c1f0818fbcc64cb109e1bbb7fa7dfd0aeeae6dceb804f434afa87bb683",
+      "status": "present",
+      "used_by": [
+        "rivals"
+      ],
+      "width": 256
+    },
+    {
+      "bytes": 262184,
+      "file": "tex7468.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 256,
+      "fsh_name": "TD2C",
+      "fsh_width": 256,
+      "height": 256,
+      "resource_id": 7468,
+      "sha256": "220b5032fb1e3e0a3af04bef45d7e719ed79ce2940afa84e0b7b84208ad4becb",
+      "source_png": "build/recon/round729/analysis/r729_640_tex7468.png",
+      "source_png_sha256": "c556ecbdd36331882da80c8513f45805767d0744ef3466a0d766a5a8b84ceb13",
+      "status": "present",
+      "used_by": [
+        "rivals"
+      ],
+      "width": 256
+    },
+    {
+      "bytes": 262184,
+      "file": "tex7477.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 256,
+      "fsh_name": "TD35",
+      "fsh_width": 256,
+      "height": 256,
+      "resource_id": 7477,
+      "sha256": "f751be99f2935c385e1ac4e0d4a79547992cd030f1c134c38361eb79161e6958",
+      "source_png": "build/recon/round729/analysis/r729_640_tex7477.png",
+      "source_png_sha256": "696dcdee180a1b075b52d2fa813b157108c75ae7aa4bda4f44372a6598ddf17c",
+      "status": "present",
+      "used_by": [
+        "rivals"
+      ],
+      "width": 256
+    },
+    {
+      "bytes": 262184,
+      "file": "tex7486.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 256,
+      "fsh_name": "TD3E",
+      "fsh_width": 256,
+      "height": 256,
+      "resource_id": 7486,
+      "sha256": "f9ae1e1cb16fca852d0e33b41e4162f49456ea8a0542453332f31730b2e9a9ea",
+      "source_png": "build/recon/round729/analysis/r729_640_tex7486.png",
+      "source_png_sha256": "d75a4b9256d23a14091e3cbe0f34f32f6bd899ff9294ae895cb25fc0ab704cee",
+      "status": "present",
+      "used_by": [
+        "rivals"
+      ],
+      "width": 256
+    },
+    {
+      "bytes": 262184,
+      "file": "tex7495.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 256,
+      "fsh_name": "TD47",
+      "fsh_width": 256,
+      "height": 256,
+      "resource_id": 7495,
+      "sha256": "52bcc588f268a17aa319bc8421c4ae9297eeb3d11f1e8d2daf95f7fd387d0007",
+      "source_png": "build/recon/round729/analysis/r729_640_tex7495.png",
+      "source_png_sha256": "2bb8eb3a45535f0f731f3362d484b7f369a5136b98a08f20465c923fa9cf0cf7",
+      "status": "present",
+      "used_by": [
+        "rivals"
+      ],
+      "width": 256
+    },
+    {
+      "bytes": 65576,
+      "file": "tex7500.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 128,
+      "fsh_name": "TD4C",
+      "fsh_width": 128,
+      "height": 128,
+      "resource_id": 7500,
+      "sha256": "9efce2e7e451050033010799d911142c84f3706386988c397675389c4cc70cdc",
+      "source_png": "build/recon/round728/analysis/r728_640_tex7500.png",
+      "source_png_sha256": "a0e00c20e68f950d4c3df4a5e5845b33d4aedc06227411e24521fe78492fc10c",
+      "status": "present",
+      "used_by": [
+        "owncar",
+        "rivals"
+      ],
+      "width": 128
+    },
+    {
+      "bytes": 262184,
+      "file": "tex7513.fsh",
+      "format": "0x7D BGRA8888",
+      "fsh_format": 125,
+      "fsh_height": 256,
+      "fsh_name": "TD59",
+      "fsh_width": 256,
+      "height": 256,
+      "resource_id": 7513,
+      "sha256": "b63fdfa7943ea9785e94e4f13255c0bfa955b1759f2634c0df5a4071a5ffbc92",
+      "source_png": "build/recon/round727/rdc/mirror_tex_640/rid_7513_256x256.png",
+      "source_png_sha256": "52959a8150341e1ebabfd0b0d4787d5ae76fda6c1de661e3a240ffabf000c5cf",
+      "status": "present",
+      "used_by": [
+        "mirror"
+      ],
+      "width": 256
+    }
+  ],
+  "tick": 640
+}

@@ -867,6 +867,7 @@
         "body_extent_x": 0.9999999403953552,
         "body_extent_y": 0.6290941834449768,
         "body_extent_z": 2.234999895095825,
+        "body_scrape_sound_active": 0,
         "body_shape_type": 1,
         "bounding_radius": 2.5280394554138184,
         "brake_amount": 1.0,
@@ -889,6 +890,7 @@
           -0.12615966796875,
           -0.581573486328125
         ],
+        "front_skid_sound_active": 0,
         "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.03079880215227604,
@@ -1080,6 +1082,7 @@
         "paint_hsv_h": 139,
         "paint_hsv_s": 14,
         "paint_hsv_v": 210,
+        "partner_racer_ptr": 0,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": 0,
@@ -1096,6 +1099,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 8,
+        "rear_skid_sound_active": 0,
         "rear_slip": 0.0,
         "requested_gear": 1,
         "requested_steering": 0,
@@ -1268,6 +1272,8 @@
         "wheel_grip_scale_1": 1.2399673461914062,
         "wheel_grip_scale_2": 1.2399673461914062,
         "wheel_grip_scale_3": 1.2399673461914062,
+        "wheel_impact_mask": 0,
+        "wheel_impact_ticks": 0,
         "wheel_particle_point_0": [
           0.0,
           0.0,
@@ -1402,6 +1408,10 @@
         "wheel_query_3_vertex_1_ptr": 55343821,
         "wheel_query_3_vertex_2_ptr": 55343917,
         "wheel_query_3_vertex_3_ptr": 55343929,
+        "wheel_slip_0": 0.0,
+        "wheel_slip_1": 0.0,
+        "wheel_slip_2": 0.0,
+        "wheel_slip_3": 0.0,
         "wheel_slip_amount": 0.0,
         "wheel_slip_channel_0": 0.0,
         "wheel_slip_channel_1": 0.0,
@@ -1412,7 +1422,14 @@
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
         "wheel_slip_quadrant": 0.0,
-        "wheelspin": 0
+        "wheel_surface_variant": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "wheelspin": 0,
+        "wrong_way_counter": 0
       },
       {
         "acceleration": [
@@ -1439,6 +1456,7 @@
         "body_extent_x": 0.9999999403953552,
         "body_extent_y": 0.6290941834449768,
         "body_extent_z": 2.234999895095825,
+        "body_scrape_sound_active": 0,
         "body_shape_type": 1,
         "bounding_radius": 2.5280394554138184,
         "brake_amount": 0.0,
@@ -1461,6 +1479,7 @@
           -0.11566162109375,
           -0.585845947265625
         ],
+        "front_skid_sound_active": 0,
         "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.03079880215227604,
@@ -1652,6 +1671,7 @@
         "paint_hsv_h": 35,
         "paint_hsv_s": 254,
         "paint_hsv_v": 178,
+        "partner_racer_ptr": 0,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -1668,6 +1688,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 7,
+        "rear_skid_sound_active": 0,
         "rear_slip": 0.0,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -1840,6 +1861,8 @@
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
         "wheel_grip_scale_3": 0.0,
+        "wheel_impact_mask": 0,
+        "wheel_impact_ticks": 0,
         "wheel_particle_point_0": [
           0.0,
           0.0,
@@ -1974,6 +1997,10 @@
         "wheel_query_3_vertex_1_ptr": 55344121,
         "wheel_query_3_vertex_2_ptr": 55343281,
         "wheel_query_3_vertex_3_ptr": 55343293,
+        "wheel_slip_0": 0.0,
+        "wheel_slip_1": 0.0,
+        "wheel_slip_2": 0.0,
+        "wheel_slip_3": 0.0,
         "wheel_slip_amount": 0.0,
         "wheel_slip_channel_0": 0.0,
         "wheel_slip_channel_1": 0.0,
@@ -1984,7 +2011,14 @@
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
         "wheel_slip_quadrant": 0.0,
-        "wheelspin": 0
+        "wheel_surface_variant": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "wheelspin": 0,
+        "wrong_way_counter": 0
       },
       {
         "acceleration": [
@@ -2011,6 +2045,7 @@
         "body_extent_x": 0.9499999284744263,
         "body_extent_y": 0.550000011920929,
         "body_extent_z": 2.3437678813934326,
+        "body_scrape_sound_active": 0,
         "body_shape_type": 1,
         "bounding_radius": 2.588097333908081,
         "brake_amount": 0.0,
@@ -2033,6 +2068,7 @@
           -0.1156005859375,
           -0.58587646484375
         ],
+        "front_skid_sound_active": 0,
         "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.030775852501392365,
@@ -2224,6 +2260,7 @@
         "paint_hsv_h": 139,
         "paint_hsv_s": 17,
         "paint_hsv_v": 118,
+        "partner_racer_ptr": 0,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -2240,6 +2277,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 6,
+        "rear_skid_sound_active": 0,
         "rear_slip": 0.0,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -2412,6 +2450,8 @@
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
         "wheel_grip_scale_3": 0.0,
+        "wheel_impact_mask": 0,
+        "wheel_impact_ticks": 0,
         "wheel_particle_point_0": [
           0.0,
           0.0,
@@ -2546,6 +2586,10 @@
         "wheel_query_3_vertex_1_ptr": 55343185,
         "wheel_query_3_vertex_2_ptr": 55343593,
         "wheel_query_3_vertex_3_ptr": 55344169,
+        "wheel_slip_0": 0.0,
+        "wheel_slip_1": 0.0,
+        "wheel_slip_2": 0.0,
+        "wheel_slip_3": 0.0,
         "wheel_slip_amount": 0.0,
         "wheel_slip_channel_0": 0.0,
         "wheel_slip_channel_1": 0.0,
@@ -2556,7 +2600,14 @@
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
         "wheel_slip_quadrant": 0.0,
-        "wheelspin": 0
+        "wheel_surface_variant": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "wheelspin": 0,
+        "wrong_way_counter": 0
       },
       {
         "acceleration": [
@@ -2583,6 +2634,7 @@
         "body_extent_x": 0.949999988079071,
         "body_extent_y": 0.6499999761581421,
         "body_extent_z": 2.285895824432373,
+        "body_scrape_sound_active": 0,
         "body_shape_type": 1,
         "bounding_radius": 2.559359312057495,
         "brake_amount": 0.0,
@@ -2605,6 +2657,7 @@
           -0.092559814453125,
           -0.585113525390625
         ],
+        "front_skid_sound_active": 0,
         "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.04603002592921257,
@@ -2796,6 +2849,7 @@
         "paint_hsv_h": 37,
         "paint_hsv_s": 231,
         "paint_hsv_v": 198,
+        "partner_racer_ptr": 0,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -2812,6 +2866,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 5,
+        "rear_skid_sound_active": 0,
         "rear_slip": 0.0,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -2984,6 +3039,8 @@
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
         "wheel_grip_scale_3": 0.0,
+        "wheel_impact_mask": 0,
+        "wheel_impact_ticks": 0,
         "wheel_particle_point_0": [
           0.0,
           0.0,
@@ -3118,6 +3175,10 @@
         "wheel_query_3_vertex_1_ptr": 55355304,
         "wheel_query_3_vertex_2_ptr": 55354764,
         "wheel_query_3_vertex_3_ptr": 55354776,
+        "wheel_slip_0": 0.0,
+        "wheel_slip_1": 0.0,
+        "wheel_slip_2": 0.0,
+        "wheel_slip_3": 0.0,
         "wheel_slip_amount": 0.0,
         "wheel_slip_channel_0": 0.0,
         "wheel_slip_channel_1": 0.0,
@@ -3128,7 +3189,14 @@
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
         "wheel_slip_quadrant": 0.0,
-        "wheelspin": 0
+        "wheel_surface_variant": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "wheelspin": 0,
+        "wrong_way_counter": 0
       },
       {
         "acceleration": [
@@ -3155,6 +3223,7 @@
         "body_extent_x": 0.8999999761581421,
         "body_extent_y": 0.7077232599258423,
         "body_extent_z": 2.390000104904175,
+        "body_scrape_sound_active": 0,
         "body_shape_type": 1,
         "bounding_radius": 2.6500892639160156,
         "brake_amount": 0.0,
@@ -3177,6 +3246,7 @@
           -0.07293701171875,
           -0.595611572265625
         ],
+        "front_skid_sound_active": 0,
         "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.049605775624513626,
@@ -3368,6 +3438,7 @@
         "paint_hsv_h": 152,
         "paint_hsv_s": 22,
         "paint_hsv_v": 104,
+        "partner_racer_ptr": 0,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -3384,6 +3455,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 4,
+        "rear_skid_sound_active": 0,
         "rear_slip": 0.0,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -3556,6 +3628,8 @@
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
         "wheel_grip_scale_3": 0.0,
+        "wheel_impact_mask": 0,
+        "wheel_impact_ticks": 0,
         "wheel_particle_point_0": [
           0.0,
           0.0,
@@ -3690,6 +3764,10 @@
         "wheel_query_3_vertex_1_ptr": 55354956,
         "wheel_query_3_vertex_2_ptr": 55355472,
         "wheel_query_3_vertex_3_ptr": 55355484,
+        "wheel_slip_0": 0.0,
+        "wheel_slip_1": 0.0,
+        "wheel_slip_2": 0.0,
+        "wheel_slip_3": 0.0,
         "wheel_slip_amount": 0.0,
         "wheel_slip_channel_0": 0.0,
         "wheel_slip_channel_1": 0.0,
@@ -3700,7 +3778,14 @@
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
         "wheel_slip_quadrant": 0.0,
-        "wheelspin": 0
+        "wheel_surface_variant": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "wheelspin": 0,
+        "wrong_way_counter": 0
       },
       {
         "acceleration": [
@@ -3727,6 +3812,7 @@
         "body_extent_x": 1.0009407997131348,
         "body_extent_y": 0.6349999904632568,
         "body_extent_z": 2.274059772491455,
+        "body_scrape_sound_active": 0,
         "body_shape_type": 1,
         "bounding_radius": 2.564460039138794,
         "brake_amount": 0.0,
@@ -3749,6 +3835,7 @@
           -0.053070068359375,
           -0.605926513671875
         ],
+        "front_skid_sound_active": 0,
         "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.04688236862421036,
@@ -3940,6 +4027,7 @@
         "paint_hsv_h": 171,
         "paint_hsv_s": 51,
         "paint_hsv_v": 5,
+        "partner_racer_ptr": 0,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -3956,6 +4044,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 3,
+        "rear_skid_sound_active": 0,
         "rear_slip": 0.0,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -4128,6 +4217,8 @@
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
         "wheel_grip_scale_3": 0.0,
+        "wheel_impact_mask": 0,
+        "wheel_impact_ticks": 0,
         "wheel_particle_point_0": [
           0.0,
           0.0,
@@ -4262,6 +4353,10 @@
         "wheel_query_3_vertex_1_ptr": 55364195,
         "wheel_query_3_vertex_2_ptr": 55363163,
         "wheel_query_3_vertex_3_ptr": 55363199,
+        "wheel_slip_0": 0.0,
+        "wheel_slip_1": 0.0,
+        "wheel_slip_2": 0.0,
+        "wheel_slip_3": 0.0,
         "wheel_slip_amount": 0.0,
         "wheel_slip_channel_0": 0.0,
         "wheel_slip_channel_1": 0.0,
@@ -4272,7 +4367,14 @@
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
         "wheel_slip_quadrant": 0.0,
-        "wheelspin": 0
+        "wheel_surface_variant": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "wheelspin": 0,
+        "wrong_way_counter": 0
       },
       {
         "acceleration": [
@@ -4299,6 +4401,7 @@
         "body_extent_x": 1.0009407997131348,
         "body_extent_y": 0.6349999904632568,
         "body_extent_z": 2.274059772491455,
+        "body_scrape_sound_active": 0,
         "body_shape_type": 1,
         "bounding_radius": 2.564460039138794,
         "brake_amount": 0.0,
@@ -4321,6 +4424,7 @@
           -0.03125,
           -0.616851806640625
         ],
+        "front_skid_sound_active": 0,
         "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.04688236862421036,
@@ -4512,6 +4616,7 @@
         "paint_hsv_h": 171,
         "paint_hsv_s": 190,
         "paint_hsv_v": 70,
+        "partner_racer_ptr": 0,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -4528,6 +4633,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 2,
+        "rear_skid_sound_active": 0,
         "rear_slip": 0.0,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -4700,6 +4806,8 @@
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
         "wheel_grip_scale_3": 0.0,
+        "wheel_impact_mask": 0,
+        "wheel_impact_ticks": 0,
         "wheel_particle_point_0": [
           0.0,
           0.0,
@@ -4834,6 +4942,10 @@
         "wheel_query_3_vertex_1_ptr": 55363595,
         "wheel_query_3_vertex_2_ptr": 55364363,
         "wheel_query_3_vertex_3_ptr": 55364375,
+        "wheel_slip_0": 0.0,
+        "wheel_slip_1": 0.0,
+        "wheel_slip_2": 0.0,
+        "wheel_slip_3": 0.0,
         "wheel_slip_amount": 0.0,
         "wheel_slip_channel_0": 0.0,
         "wheel_slip_channel_1": 0.0,
@@ -4844,7 +4956,14 @@
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
         "wheel_slip_quadrant": 0.0,
-        "wheelspin": 0
+        "wheel_surface_variant": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "wheelspin": 0,
+        "wrong_way_counter": 0
       },
       {
         "acceleration": [
@@ -4871,6 +4990,7 @@
         "body_extent_x": 0.8999999761581421,
         "body_extent_y": 0.7077232599258423,
         "body_extent_z": 2.390000104904175,
+        "body_scrape_sound_active": 0,
         "body_shape_type": 1,
         "bounding_radius": 2.6500892639160156,
         "brake_amount": 0.0,
@@ -4893,6 +5013,7 @@
           -0.01123046875,
           -0.618988037109375
         ],
+        "front_skid_sound_active": 0,
         "front_slip": 0.0,
         "gap_to_leader_ticks": 0,
         "gear_rpm_ratio_0": -0.049605775624513626,
@@ -5084,6 +5205,7 @@
         "paint_hsv_h": 35,
         "paint_hsv_s": 255,
         "paint_hsv_v": 160,
+        "partner_racer_ptr": 0,
         "physics_state_update_function": 5251952,
         "planar_speed": 0.0,
         "player_index": -1,
@@ -5100,6 +5222,7 @@
         "progress_update_function": 5420032,
         "race_finished_flag": 0,
         "rank": 1,
+        "rear_skid_sound_active": 0,
         "rear_slip": 0.0,
         "requested_gear": 0,
         "requested_steering": 0,
@@ -5272,6 +5395,8 @@
         "wheel_grip_scale_1": 0.0,
         "wheel_grip_scale_2": 0.0,
         "wheel_grip_scale_3": 0.0,
+        "wheel_impact_mask": 0,
+        "wheel_impact_ticks": 0,
         "wheel_particle_point_0": [
           0.0,
           0.0,
@@ -5406,6 +5531,10 @@
         "wheel_query_3_vertex_1_ptr": 55362983,
         "wheel_query_3_vertex_2_ptr": 55364015,
         "wheel_query_3_vertex_3_ptr": 55363355,
+        "wheel_slip_0": 0.0,
+        "wheel_slip_1": 0.0,
+        "wheel_slip_2": 0.0,
+        "wheel_slip_3": 0.0,
         "wheel_slip_amount": 0.0,
         "wheel_slip_channel_0": 0.0,
         "wheel_slip_channel_1": 0.0,
@@ -5416,7 +5545,14 @@
         "wheel_slip_coupled_2": 0.0,
         "wheel_slip_coupled_3": 0.0,
         "wheel_slip_quadrant": 0.0,
-        "wheelspin": 0
+        "wheel_surface_variant": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "wheelspin": 0,
+        "wrong_way_counter": 0
       }
     ]
   },

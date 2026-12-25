@@ -6,8 +6,9 @@
 > 采集流程里必须用这个脚本自动进比赛，不要让用户手动进。
 
 > **🏆 最高准则（用户 2026-12-26）：tick451 / tick640 金标准双帧** —
-> 唯一验收基准 = `build/recon/round725/r725_tick451_4k.png`（倒计时 tick451）与
-> `build/recon/round725/r725_tick640_4k.png`（发车后 2s），同 run 的 state/overlay/grid/硬判据见
+> 唯一验收基准 = `docs/gold_standard/tick451_countdown.png`（倒计时 tick451）与
+> `docs/gold_standard/tick640_gostart+2s.png`（发车后 2s）（R732 入库；sha256 / 来源 / 判据见
+> [docs/gold_standard/manifest.json](docs/gold_standard/manifest.json)），同 run 的 state/overlay/grid/硬判据见
 > [docs/GOLD_STANDARD_TICK451_TICK640.md](docs/GOLD_STANDARD_TICK451_TICK640.md)。
 > 所有渲染/像素对齐一律以这两套为准；旧的抓内存/vulkan 数据已作废（只作参考，将删）。
 

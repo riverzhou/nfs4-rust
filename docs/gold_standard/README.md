@@ -1,0 +1,26 @@
+# docs/gold_standard — 金标准双帧（入库）
+
+用户 2026-12-26 指定：本目录的两帧是渲染 / 像素对齐的**唯一验收基准**（旧的抓内存 / Vulkan
+数据只作历史参考）。规范、数值与用法见
+[GOLD_STANDARD_TICK451_TICK640.md](../GOLD_STANDARD_TICK451_TICK640.md)，机器可读索引与完整
+来源/抓取条件/capture 判据见 [manifest.json](manifest.json)。
+
+| 文件 | 帧 | tick | 大小 | sha256 |
+|---|---|---|---|---|
+| [tick451_countdown.png](tick451_countdown.png) | A：倒计时 | 451 | 6,277,880 B | `039475fe6a9e3e669ad8d38c715e02d31957b5ae574c2931296767820f17d38f` |
+| [tick640_gostart+2s.png](tick640_gostart+2s.png) | B：发车后 2 s | 640 | 6,358,970 B | `1c20f778ea1524dc0848047719b0c94545835f23d4e096105b028fe106643e76` |
+
+两文件逐字节等于 R725 的 `r725_tick451_4k.png` / `r725_tick640_4k.png`（3840×2160，8-bit RGBA
+PNG，非隔行；PNG chunk CRC 均有效）。
+
+- **命名**：`tick<N>_<阶段>.png` — `countdown` = 发车前倒计时（started=0，start_tick=512，
+  tick451 → 还剩 0.953125 s）；`gostart+2s` = started 后 2 s（tick640 → race.time 2.00 s）。
+- **入库方式**：普通 git blob，不是 Git LFS（仓库没有 `.gitattributes`，也没有 LFS 指针）。
+  `.gitignore` 只挡 `/build`，本目录不被挡。两张 PNG 合计 12,636,850 B。
+- **RDC 不入库**：RenderDoc `.rdc` 内嵌原版 GPU 资源（纹理、顶点缓冲），按 AGENTS.md §3.1
+  不提交游戏数据；`manifest.json` 的 `rdc.items` 只记录本地路径、大小、sha256、
+  Present event 与 actions 数，供本地副本核对。
+- **其余 R725 证据**（overlay / grid / summary / 报告）仍在本地
+  `build/recon/round725/`，`manifest.json` 的 `related_local_evidence` 记了 sha256。
+- **校验**（仓库根运行）：`python scripts/check_gold_standard.py` 核对大小、sha256、
+  PNG 签名 / chunk CRC / IHDR 尺寸与格式；`python scripts/check_doc_links.py` 核对文档链接。

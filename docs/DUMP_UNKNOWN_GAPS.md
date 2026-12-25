@@ -1,5 +1,10 @@
 # DUMP UNKNOWN GAPS — 阶段 1 未命名字节与待 watchpoint 清单
 
+> **Round677 合并计数（s1-gap677 + s1-collisionparse）：全 layout fields 680、covered 3454、unknown 54、gaps 9**（Racer 534 fields / covered 2718 / unknown 54 / gaps 9；CameraPose 68/400/0/0；RacerInfo 25/112/0/0；AgentBlock 19/104/0/0；FogRegion/VRoad 100%）。
+
+> **Round 677 合并（2026-12-25）**：main `588743ce`（s1-collisionparse：`0x1A7` pad、`0x1FC lap_count`、`0x200 lap_wrap_balance`、`0x204 road_surface_grip`、`0x228` reserved；单独计数 658/3374/134/18）与 `389561ea`（s1-gap677：Racer `0x28..0x34`、`0x6BC..0x6E4` 12 个 AI driver state 字段、CameraPose 3、RacerInfo 2、AgentBlock 2；单独计数 675/3437/71/12）并集。合并后 fields **680**、covered **3454**、unknown **54**、gaps **9**；Racer 534 / 2718 of 2772 (98.05%) / 54 / 9；max gap 16；实例级 unknown 8×54=**432** B。剩余 9 Racer gap：`0x7..0x8(1)、0x2B4..0x2BC(8)、0x2C0..0x2D0(16)、0x44F..0x450(1)、0x4F0..0x4F4(4)、0x4F8..0x500(8)、0x504..0x50C(8)、0x5E0..0x5E4(4)、0x5F0..0x5F4(4)`。golden 每文件 +20 Racer key×8（5+15）、+3 camera、+2 agent×8、+2 racer_info×8；AgentBlock 0x1C 改名 `join_count_mode0`→`join_count_mode1`，并新增 `join_count_mode3`(0x24) / `unused_reset_word_0x60`(0x60)。`test_racer_round677_fields.py` 保留 collision 的 5-field 测试，s1-gap677 的 3 个测试放在 `test_racer_round677_gap_fields.py`；17 个测试文件按合并并集更新。
+
+
 > **Round677 计数（s1-collisionparse）：全 layout fields 658、covered 3374、unknown 134、gaps 18**（Racer 519 fields / covered 2666 / unknown 106 / gaps 11；其它 layout 不变）。
 
 > **Round 677（2026-12-25，s1-collisionparse）**：用 Round676 collision probe + 既有反编译闭合 Racer 3 个 gap
@@ -11,6 +16,35 @@
 > covered 2649→**2666**/2772（96.18%），unknown 123→**106**，gaps 14→**11**；全 layout fields 653→**658**、
 > covered 3357→**3374**、unknown 151→**134**、gaps 21→**18**。golden 每文件 +5 key×8 racer；
 > 证据 `build/recon/round677/`。详见文末 Round677 小节。
+
+
+> **Round677 计数（s1-gap677）：全 layout fields 675、covered 3437、unknown 71、gaps 12**（Racer 529 fields / covered 2701 / unknown 71 / gaps 12；CameraPose 68/400/0/0；RacerInfo 25/112/0/0；AgentBlock 19/104/0/0）。
+
+> **Round 677 更新（2026-12-25，base 8cf57eff）**：静态闭合 22 fields / 80 B，全部来自既有 Hex-Rays +
+> 全 exe 反汇编，没有新采集；之后只剩 Racer 的 12 个 gap / 71 B。
+> - **Racer 0x28..0x34（12 B，3 fields）**：`surface_grip_factor` 0x28 f32（sub_4F4A20:26 存 a10；
+>   sub_4448D0 传 0.87f=1063172178，sub_431550:35-55 按 source u16@+0x46 选 0.87/0.67/0.75/0.8）；
+>   `velocity_damping_factor` 0x2C f32（sub_4F4A20:31 写 0.98f=1065017672，sub_431550:76 ×0.8；
+>   sub_4F39C0:27-33,40-41,53-59 用它缩放速度 0x14 和角速度 0x58）；`surface_type_index` 0x30 i32
+>   （a9；switch 映射 0→0、1→2、2→1、3→3，与 0x28 配对）。40/40：0.87 / 0.98 / 0。
+> - **Racer 0x6BC..0x6E4（40 B，12 fields）**：`ai_driver_state` 0x6BC、`ai_driver_prev_state` 0x6C0、
+>   `ai_driver_flags_0x6c4`/`0x6c5`（u8）、`ai_driver_state_reserved_0x6c6`（u16，无任何 operand）、
+>   `ai_slot_index` 0x6C8、`ai_driver_state_reserved_0x6cc`、`ai_action_index` 0x6D0、
+>   `ai_action_cooldown_tick` 0x6D4、`ai_driver_state_reserved_0x6d8`、`ai_radio_message_cooldown_tick`
+>   0x6DC、`ai_state11_deadline_tick` 0x6E0。三个 reserved word 全 exe operand scan 0 命中；40/40=0。
+> - **CameraPose（12 B，3 fields）**：`reserved_zero_u32_0x10`、`reserved_zero_u32_0xdc`（构造/无 reader）、
+>   `kind10_tuning_0x160`（f32；仅 kind10 写 0.136f=1040925590，无 reader）。剩余 CameraPose gap 0。
+> - **RacerInfo（8 B，2 fields）**：`driver_profile_flag_0x24`（模板 dword7 / sub_4C61F0()&1；
+>   唯一 reader sub_4D1C80:185 做 bool gate）、`driver_profile_word_0x30`（模板 dword10；无 reader）。
+> - **AgentBlock（8 B，2 fields）**：`join_count_mode3` 0x24（sub_401940 `++v13[a1+6]`，a1=3；
+>   407BA0 也 ++v2[9]；401530 读、402970 加 100 分）、`unused_reset_word_0x60`（407BA0 唯一引用写 0）。
+>   同时更正 `0x1C` 的旧名 `join_count_mode0` → `join_count_mode1`（a1=1 slot）。
+> - 计数：Racer fields 514→**529**，covered 2649→**2701**/2772（97.44%），unknown 123→**71**，gaps 14→**12**；
+>   全 layout fields 653→**675**、covered 3357→**3437**、unknown 151→**71**、gaps 21→**12**；
+>   实例级 unknown 1124→**568** B（8×71；其它 layout unknown 全 0）。
+> - 剩余 Racer gap 12 个：`0x7..0x8(1)、0x1A7..0x1A8(1)、0x1FC..0x208(12)、0x228..0x22C(4)、0x2B4..0x2BC(8)、
+>   0x2C0..0x2D0(16)、0x44F..0x450(1)、0x4F0..0x4F4(4)、0x4F8..0x500(8)、0x504..0x50C(8)、0x5E0..0x5E4(4)、
+>   0x5F0..0x5F4(4)`；max gap 40→**16**。
 
 
 > **Round676 计数（s1-gap676）：全 layout fields 653、covered 3357、unknown 151、gaps 21**（Racer 514 fields / covered 2649 / unknown 123 / gaps 14；其它 layout 不变）。
@@ -761,3 +795,15 @@ layout `VRoad`（84 B）+ 尾字段已在 Round309/313 完成；16 fields，11 v
 - 剩余 Racer gap 11 个：`0x7..0x8(1)、0x28..0x34(12)、0x2B4..0x2BC(8)、0x2C0..0x2D0(16)、
   0x44F..0x450(1)、0x4F0..0x4F4(4)、0x4F8..0x500(8)、0x504..0x50C(8)、0x5E0..0x5E4(4)、
   0x5F0..0x5F4(4)、0x6BC..0x6E4(40)`。
+
+
+### 合并后测试/文档
+
+- 17 个测试文件按并集更新：Racer 534/2718/54/9，全 layout 680/3454/54/9，max gap 16，gap 列表 9 项；
+  round664/665 的 gap 索引由 7/8/9 改 4/5/6；round675 的 still 列表只剩 0x5E0/0x5F0；
+  round674/674_localacc 断言 0x6BC/0x6E4 已 closed；round676/677 的 gap 列表按并集重写。
+- 两边的字段都在 yaml（Racer 534 fields）与 goldens（534/68/19/25 keys）；
+  `test_racer_round677_fields.py` 保留 collision 的 5-field 测试，
+  s1-gap677 的 3 个测试移到 `test_racer_round677_gap_fields.py`。
+- `docs/DUMP_COVERAGE.md` / `docs/DUMP_UNKNOWN_GAPS.md` 顶部同时保留 collision 与 gap
+  两个 Round677 分支配额，合并计数以本顶部块为准。

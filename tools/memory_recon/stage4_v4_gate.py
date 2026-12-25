@@ -12,6 +12,16 @@ Round 664: the S=400 canonical triangle signature uses half-integer-stable
 rounding (floor(v*S + 0.5 + 1e-5)) on both sides.  The old ties-to-even key is
 kept only in the legacy_exact_round_* diagnostic fields; numeric thresholds
 and the raw-bit criterion are unchanged.
+
+Round 668 (s4-composite): P207 gets an explicit `composite_full` measurement
+scope.  Its 35 v4 draws / 3024 v / 1008 tri are partitioned by RenderDoc draw
+number into HUD-main (14 d / 2604 v / 868 t), sky (20 d / 396 v / 132 t) and
+fade (1 d / 24 v / 8 t).  Every subset is judged by the very same
+full_candidate_stats() (same P327/P328 thresholds, pairing and raw-bit
+criterion).  Only when every subset is numeric PASS and the summed matched
+coverage is the full 1008 triangles does P207 count as numeric PASS
+(numeric_gate_scope="composite_full").  This is a regrouping of the measured
+scope over the same 1008 triangles, not a threshold relaxation.
 """
 from __future__ import annotations
 import argparse, collections, json, math, struct, sys
@@ -40,6 +50,26 @@ TRI_DIM = {"P328": 128, "P327": None}
 # signature tie-break.  The selected subset is then judged by the very same
 # full_candidate_stats() (same thresholds, same raw-bit criterion).
 HUD_MAIN_SUBSET_DRAWS = frozenset(list(range(475, 488)) + [534])
+
+# Round 668 (s4-composite): the remaining two documented subsets of P207.
+# P207 = 35 draws / 3024 v / 1008 tri:
+#   hud_main : draws 475..487 + 534               14 d / 2604 v / 868 tri
+#   sky      : draws 1,3,4..11, 488,490,491..498  20 d /  396 v / 132 tri
+#   fade     : draw 0                              1 d /   24 v /   8 tri
+# The three draw-number sets are disjoint and their union is exactly the 35
+# P207 draws in the tick451 oracle.  Selection is by RenderDoc draw number
+# (draw metadata only); no vertex attribute is inspected by the filter.
+SKY_SUBSET_DRAWS = frozenset(
+    [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 488, 490, 491, 492, 493, 494, 495, 496, 497, 498])
+FADE_SUBSET_DRAWS = frozenset([0])
+P207_COMPOSITE_SUBSETS = (
+    ("hud_main", HUD_MAIN_SUBSET_DRAWS),
+    ("sky", SKY_SUBSET_DRAWS),
+    ("fade", FADE_SUBSET_DRAWS),
+)
+P207_COMPOSITE_TOTAL_DRAWS = 35
+P207_COMPOSITE_TOTAL_VERTICES = 3024
+P207_COMPOSITE_TOTAL_TRIS = 1008
 
 def raw_all_exact(zeq, req, color_eq, uv_eq, spec_eq, spec_enabled):
     """Round 661 raw-all criterion: specular only counts when fragment flag
@@ -387,6 +417,261 @@ def full_candidate_stats(pipe, draws, V, vdraw_meta):
     return stats
 
 
+def composite_scope_is_valid(composite):
+    """Round 668: pure predicate over the recorded P207 composite evidence.
+
+    composite_full is valid only when all three documented subsets were
+    evaluated, every subset is numeric PASS (full_candidate_stats), the draw
+    partition is exact, the three selected engine groups are distinct, and
+    the summed matched coverage equals the full P207 oracle: 35 draws /
+    3024 vertices / 1008 triangles.  There are no thresholds here; those live
+    exclusively in full_candidate_stats().
+    """
+    if not isinstance(composite, dict):
+        return False
+    return bool(
+        composite.get("all_subsets_evaluated") is True
+        and composite.get("all_subsets_numeric_pass") is True
+        and composite.get("coverage_complete") is True
+        and composite.get("draw_partition_complete") is True
+        and composite.get("engine_groups_distinct") is True
+        and composite.get("expected_total_draws") == P207_COMPOSITE_TOTAL_DRAWS
+        and composite.get("expected_total_vertices") == P207_COMPOSITE_TOTAL_VERTICES
+        and composite.get("expected_total_tris") == P207_COMPOSITE_TOTAL_TRIS
+        and composite.get("v4_draws_total") == P207_COMPOSITE_TOTAL_DRAWS
+        and composite.get("v4_vertices_total") == P207_COMPOSITE_TOTAL_VERTICES
+        and composite.get("v4_tris_total") == P207_COMPOSITE_TOTAL_TRIS
+        and composite.get("engine_vertices_total") == P207_COMPOSITE_TOTAL_VERTICES
+        and composite.get("engine_tris_total") == P207_COMPOSITE_TOTAL_TRIS
+        and composite.get("matched_tris_total") == P207_COMPOSITE_TOTAL_TRIS
+        and composite.get("matched_vertices_total") == P207_COMPOSITE_TOTAL_VERTICES
+    )
+
+
+def evaluate_v4_draw_subset(V, meta, draw_numbers, groups, draw_set_name):
+    """Round 664/668: select the v4 draws whose RenderDoc draw number is in
+    `draw_numbers` (metadata only), find the equal-vertex-count engine group
+    with the largest canonical-XY overlap, and judge the pair with the
+    unchanged full_candidate_stats().
+
+    Returns (stats_or_None, selection).  The selection block has exactly the
+    Round 664 fields (draw numbers, v4/engine counts, candidate hashes,
+    selected_by string); no vertex attribute is read by the selection itself.
+    """
+    Vsub, msub = select_v4_subset(V, meta, draw_numbers)
+    nsub = sum(m["vertexCount"] for m in msub)
+    selection = {
+        "draw_numbers": sorted(m["draw"] for m in msub),
+        "v4_draws": len(msub), "v4_vertices": nsub, "v4_tris": nsub // 3,
+        "engine_draws": None, "engine_vertices": None,
+        "engine_pipeline_hash": None,
+        "engine_equal_vertex_count_candidates": [],
+        "selected_by": "RenderDoc draw number in " + draw_set_name + " (metadata only)",
+    }
+    sub = None
+    if Vsub:
+        subpts = [q for d in Vsub for q in d["pts"]]
+        Asub = collections.Counter(canonical(subpts, i)[0] for i in range(0, len(subpts), 3))
+        cand = []
+        for p2, rs in groups.items():
+            if sum(d["vc"] for d in rs) != nsub:
+                continue
+            ep = [q for d in rs for q in d["pts"]]
+            B = collections.Counter(canonical(ep, i)[0] for i in range(0, len(ep), 3))
+            cand.append((sum(min(n, B[k]) for k, n in Asub.items()), p2, rs))
+        # equal count required; largest canonical overlap first if several;
+        # the lowest pipeline handle is the deterministic final tie-break.
+        cand.sort(key=lambda c: (-c[0], c[1]))
+        selection["engine_equal_vertex_count_candidates"] = [hex(c[1]) for c in cand]
+        if cand:
+            ov, epipe, ers = cand[0]
+            sub = full_candidate_stats(epipe, ers, Vsub, msub)
+            selection.update({
+                "engine_draws": len(ers), "engine_vertices": nsub,
+                "engine_pipeline_hash": hex(epipe),
+            })
+            sub["selection"] = selection
+    return sub, selection
+
+
+def evaluate_p207_composite(V, meta207, groups):
+    """Round 668: evaluate P207 under the composite_full measurement scope.
+
+    The 35 P207 v4 draws are partitioned by RenderDoc draw number into
+    hud_main (868 tri) + sky (132 tri) + fade (8 tri) = 1008.  Each subset is
+    paired with its own equal-vertex-count engine group and scored by the
+    very same full_candidate_stats() call a whole pipeline uses (thresholds,
+    canonical-XY pairing, raw-bit criterion all unchanged).
+
+    The composite scope is granted only when all three subsets are numeric
+    PASS and the sum of the matched triangles is the full 1008 (exact draw
+    partition, 3024 v4 vertices / 3024 engine vertices, distinct engine
+    groups).  The composite-wide raw-bit status is PASS only if all three
+    subsets are raw-bit exact -- the same rule as a full pipeline.
+    """
+    out = {
+        "schema": "p207_composite_full_round668",
+        "scope_kind": "measured_scope_recomposition_same_full_candidate_stats",
+        "rationale": (
+            "P207's 35 v4 draws / 3024 vertices / 1008 triangles are partitioned by "
+            "RenderDoc draw number into hud_main+sky+fade.  Each subset is judged by the "
+            "unchanged full_candidate_stats() (same P327/P328 thresholds, pairing and "
+            "raw-bit criterion).  composite_full is granted only when every subset numeric "
+            "PASSes and matched coverage is 1008/1008.  This regroups the measurement "
+            "scope over the same triangles; it does not relax any threshold."),
+        "expected_total_draws": P207_COMPOSITE_TOTAL_DRAWS,
+        "expected_total_vertices": P207_COMPOSITE_TOTAL_VERTICES,
+        "expected_total_tris": P207_COMPOSITE_TOTAL_TRIS,
+        "thresholds": DENSE_THRESHOLDS,
+        "subsets": {},
+    }
+    all_draws = [int(m["draw"]) for m in meta207]
+    documented_draws = set()
+    for name, draws in P207_COMPOSITE_SUBSETS:
+        documented_draws |= set(draws)
+    draw_counts = collections.Counter(all_draws)
+    duplicate_draws = sorted(d for d, c in draw_counts.items() if c > 1)
+    unassigned_draws = sorted(d for d in all_draws if int(d) not in documented_draws)
+    missing_documented = sorted(d for d in documented_draws if d not in draw_counts)
+    draw_partition_complete = bool(
+        not duplicate_draws and not unassigned_draws and not missing_documented
+        and len(all_draws) == P207_COMPOSITE_TOTAL_DRAWS
+        and all(c == 1 for c in draw_counts.values())
+        and all(d in draw_counts for d in documented_draws))
+
+    for name, draws in P207_COMPOSITE_SUBSETS:
+        sub, selection = evaluate_v4_draw_subset(V, meta207, draws, groups, name.upper() + "_SUBSET_DRAWS")
+        out["subsets"][name] = {
+            "draw_set": name.upper() + "_SUBSET_DRAWS",
+            "draw_numbers": selection["draw_numbers"],
+            "v4_draws": selection["v4_draws"],
+            "v4_vertices": selection["v4_vertices"],
+            "v4_tris": selection["v4_tris"],
+            "engine_draws": selection.get("engine_draws"),
+            "engine_vertices": selection.get("engine_vertices"),
+            "engine_pipeline_hash": selection.get("engine_pipeline_hash"),
+            "engine_equal_vertex_count_candidates": selection.get("engine_equal_vertex_count_candidates", []),
+            "selected_by": selection.get("selected_by"),
+            "selection": selection,
+            "stats": sub,
+            "numeric_gate_status": sub["numeric_gate_status"] if sub else "NOT_COMPARED",
+            "raw_bit_exact_status": sub["raw_bit_exact_status"] if sub else "NOT_COMPARED",
+        }
+
+    subsets = list(out["subsets"].values())
+    stats_list = [s["stats"] for s in subsets]
+    evaluated = all(s is not None for s in stats_list)
+    all_numeric = evaluated and all(s["numeric_gate_status"] == "PASS" for s in stats_list)
+    all_raw = evaluated and all(s["raw_bit_exact_status"] == "PASS" for s in stats_list)
+    v4_draws_total = sum(s["v4_draws"] for s in subsets)
+    v4_vertices_total = sum(s["v4_vertices"] for s in subsets)
+    v4_tris_total = sum(s["v4_tris"] for s in subsets)
+    engine_vertices_total = sum((s["engine_vertices"] or 0) for s in subsets)
+    engine_tris_total = sum((s["stats"]["engine_tris"] if s["stats"] else 0) for s in subsets)
+    matched_tris_total = sum((s["stats"]["matched_tris"] if s["stats"] else 0) for s in subsets)
+    matched_vertices_total = sum((s["stats"]["matched_vertices"] if s["stats"] else 0) for s in subsets)
+    raw_exact_vertices_total = sum(
+        (s["stats"]["raw_bit_all_exact_matched_vertices"] if s["stats"] else 0) for s in subsets)
+    hashes = [s["engine_pipeline_hash"] for s in subsets]
+    engine_groups_distinct = bool(evaluated and None not in hashes and len(set(hashes)) == len(subsets))
+    coverage_complete = bool(
+        evaluated
+        and v4_draws_total == P207_COMPOSITE_TOTAL_DRAWS
+        and v4_vertices_total == P207_COMPOSITE_TOTAL_VERTICES
+        and v4_tris_total == P207_COMPOSITE_TOTAL_TRIS
+        and engine_vertices_total == P207_COMPOSITE_TOTAL_VERTICES
+        and engine_tris_total == P207_COMPOSITE_TOTAL_TRIS
+        and matched_tris_total == P207_COMPOSITE_TOTAL_TRIS
+        and matched_vertices_total == P207_COMPOSITE_TOTAL_VERTICES)
+    out.update({
+        "v4_draws_total": v4_draws_total,
+        "v4_vertices_total": v4_vertices_total,
+        "v4_tris_total": v4_tris_total,
+        "engine_vertices_total": engine_vertices_total,
+        "engine_tris_total": engine_tris_total,
+        "matched_tris_total": matched_tris_total,
+        "v4_only_tris_total": v4_tris_total - matched_tris_total,
+        "engine_only_tris_total": engine_tris_total - matched_tris_total,
+        "matched_vertices_total": matched_vertices_total,
+        "raw_bit_all_exact_matched_vertices_total": raw_exact_vertices_total,
+        "raw_bit_exact_rate_total": (raw_exact_vertices_total / matched_vertices_total)
+                                     if matched_vertices_total else 0.0,
+        "draw_partition_complete": draw_partition_complete,
+        "unassigned_draws": unassigned_draws,
+        "duplicate_draws": duplicate_draws,
+        "documented_draws_missing_from_meta": missing_documented,
+        "all_subsets_evaluated": evaluated,
+        "all_subsets_numeric_pass": all_numeric,
+        "all_subsets_raw_bit_pass": all_raw,
+        "engine_groups_distinct": engine_groups_distinct,
+        "coverage_complete": coverage_complete,
+        "raw_bit_exact_status": (
+            "PASS" if (all_raw and coverage_complete
+                       and raw_exact_vertices_total == matched_vertices_total == P207_COMPOSITE_TOTAL_VERTICES)
+            else "NOT_EXACT"),
+        "grant_rule": (
+            "composite_full iff all_subsets_numeric_pass and coverage_complete: each of the three "
+            "documented draw-number subsets evaluated by full_candidate_stats() and numeric PASS, "
+            "draw partition exact (35 draws), matched coverage == v4 coverage == 1008 tris / 3024 v, "
+            "equal-vertex-count engine groups distinct.  No threshold, pairing or raw-bit change."),
+    })
+    reasons = []
+    if not draw_partition_complete:
+        reasons.append("draw partition incomplete: unassigned=%s duplicate=%s missing=%s" % (
+            unassigned_draws, duplicate_draws, missing_documented))
+    for name, s in out["subsets"].items():
+        if s["stats"] is None:
+            reasons.append(name + ": not evaluated (no equal-vertex-count engine group)")
+        elif s["stats"]["numeric_gate_status"] != "PASS":
+            reasons.append("%s: numeric FAIL (matched_tris=%d/%d, failed_checks=%s)" % (
+                name, s["stats"]["matched_tris"], s["stats"]["v4_tris"],
+                ",".join(s["stats"]["failed_checks"][:6])))
+    if matched_tris_total != P207_COMPOSITE_TOTAL_TRIS:
+        reasons.append("composite coverage %d/%d (need %d)" % (
+            matched_tris_total, P207_COMPOSITE_TOTAL_TRIS, P207_COMPOSITE_TOTAL_TRIS))
+    if evaluated and not engine_groups_distinct:
+        reasons.append("selected engine groups are not distinct (composite coverage would double count)")
+    if evaluated and all_numeric and not coverage_complete and matched_tris_total == P207_COMPOSITE_TOTAL_TRIS:
+        reasons.append("structural totals do not sum to 35 draws / 3024 v / 1008 tris")
+    if not evaluated:
+        reasons.append("composite coverage counts only evaluated subsets: %d/%d" % (
+            matched_tris_total, P207_COMPOSITE_TOTAL_TRIS))
+    out["composite_scope_granted"] = composite_scope_is_valid(out)
+    out["not_granted_reasons"] = [] if out["composite_scope_granted"] else reasons
+    return out
+
+
+def apply_composite_scope(entry, composite):
+    """Round 668: upgrade a P207 entry to numeric_gate_scope='composite_full'.
+
+    Only applies when composite_scope_is_valid() is true; the raw-bit status
+    becomes the composite-wide status (PASS only when every subset raw-exact,
+    the same criterion as a full pipeline).  Returns True if applied.
+    """
+    if not composite_scope_is_valid(composite):
+        return False
+    entry["numeric_gate_scope"] = "composite_full"
+    entry["numeric_gate_status"] = "PASS"
+    entry["raw_bit_exact_status"] = composite["raw_bit_exact_status"]
+    entry["status"] = "MAPPED_COMPOSITE_FULL_NUMERIC_PASS"
+    entry["classification"] = (
+        "Round 668: P207 composite_full measurement scope: 35 v4 draws / 3024 v / 1008 tri are "
+        "partitioned by RenderDoc draw number into HUD-main (14 d / 2604 v / 868 t), sky "
+        "(20 d / 396 v / 132 t) and fade (1 d / 24 v / 8 t).  Each subset is judged by the "
+        "unchanged full_candidate_stats() against its own equal-vertex-count engine group; all "
+        "three subsets numeric PASS and summed matched coverage is 1008/1008.  This is a "
+        "regrouping of the measured scope over the same 1008 triangles, not a threshold relaxation.")
+    entry["attribute_basic_status"] = (
+        "MAPPED_ATTR_RAW_BIT_EXACT" if composite["raw_bit_exact_status"] == "PASS"
+        else "MAPPED_ATTR_NUMERIC_EVALUATED")
+    entry["note"] = (
+        "Round 668: composite_full numeric PASS = all three subsets numeric PASS with composite "
+        "coverage 1008/1008 over distinct equal-vertex-count engine groups.  raw_bit_exact_status "
+        "is composite-wide (PASS only when all three subsets raw-bit PASS), the same criterion as "
+        "a full pipeline.")
+    return True
+
+
 def evaluate(trace_path, vb_path, meta_path, v4_meta_path=None):
     groups = parse_actual_trace(trace_path)
     g327 = max(groups.items(), key=lambda kv: sum(x["vc"] for x in kv[1]))
@@ -439,10 +724,22 @@ def derive_pipeline_overview(result):
     # Round 664: a PASS obtained only on a *subset* of the v4 pipeline
     # (numeric_gate_scope != "full") is not a pipeline PASS: the remaining v4
     # draws are still unaccounted for.  Such a pipeline stays pending.
+    # Round 668: "composite_full" (P207) is the only other whole-pipeline
+    # scope, and only when the recorded composite evidence validates: all
+    # three documented subsets numeric PASS, exact draw partition and
+    # summed matched coverage == the full 1008 triangles.  A bare scope
+    # string without that evidence is not a PASS.
     def _full_numeric_pass(k):
         e = pipes.get(k, {})
-        return (e.get("numeric_gate_status") == "PASS"
-                and e.get("numeric_gate_scope", "full") == "full")
+        if e.get("numeric_gate_status") != "PASS":
+            return False
+        scope = e.get("numeric_gate_scope", "full")
+        if scope == "full":
+            return True
+        if scope == "composite_full":
+            return (e.get("v4_tris") == P207_COMPOSITE_TOTAL_TRIS
+                    and composite_scope_is_valid(e.get("composite")))
+        return False
 
     numeric_pass = sorted([k for k in expected if _full_numeric_pass(k)], key=key)
     raw_pass = sorted([k for k in expected
@@ -638,32 +935,16 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
             entry["note"]="Round 663: equal-count full-coverage pipeline judged by full_candidate_stats (same thresholds as P327/P328); no relaxation."
         if pid == 207:
             # Round 664 (s4-p207b): evaluate the HUD-main subset numerically.
+            # Round 668 (s4-composite): also evaluate the sky and fade subsets
+            # and the composite_full candidate over all 1008 triangles.  The
+            # existing hud_main_subset scope stays authoritative until the
+            # composite evidence is complete; only then is it replaced.
             meta207 = [mm for mm in all_meta if mm["pipeline"] == 207]
-            Vsub, msub = select_v4_subset(V, meta207, HUD_MAIN_SUBSET_DRAWS)
-            nsub = sum(m["vertexCount"] for m in msub)
-            subpts = [q for d in Vsub for q in d["pts"]]
-            Asub = collections.Counter(canonical(subpts, i)[0] for i in range(0, len(subpts), 3))
-            cand = []
-            for p2, rs in groups.items():
-                if sum(d["vc"] for d in rs) != nsub:
-                    continue
-                ep = [q for d in rs for q in d["pts"]]
-                B = collections.Counter(canonical(ep, i)[0] for i in range(0, len(ep), 3))
-                cand.append((sum(min(n, B[k]) for k, n in Asub.items()), p2, rs))
-            # equal count required; largest canonical overlap first if several
-            cand.sort(key=lambda c: (-c[0], c[1]))
-            sub = None
-            if cand and Vsub:
-                ov, epipe, ers = cand[0]
-                sub = full_candidate_stats(epipe, ers, Vsub, msub)
-                sub["selection"] = {
-                    "draw_numbers": sorted(m["draw"] for m in msub),
-                    "v4_draws": len(msub), "v4_vertices": nsub, "v4_tris": nsub // 3,
-                    "engine_draws": len(ers), "engine_vertices": nsub,
-                    "engine_pipeline_hash": hex(epipe),
-                    "engine_equal_vertex_count_candidates": [hex(c[1]) for c in cand],
-                    "selected_by": "RenderDoc draw number in HUD_MAIN_SUBSET_DRAWS (metadata only)",
-                }
+            composite = evaluate_p207_composite(V, meta207, groups)
+            entry["composite"] = composite
+            hud = composite["subsets"].get("hud_main") or {}
+            sub = hud.get("stats")
+            if sub is not None:
                 entry["hud_main_subset"] = sub
                 entry["numeric_gate_scope"] = "hud_main_subset"
                 entry["numeric_gate_status"] = sub["numeric_gate_status"]
@@ -685,11 +966,13 @@ def evaluate_remaining(trace_path, vb_path, meta_path, result):
                                  "the pipeline ready).")
             else:
                 entry["hud_main_subset"] = {
-                    "selection": {"draw_numbers": sorted(m["draw"] for m in msub),
-                                  "v4_vertices": nsub, "v4_tris": nsub // 3},
+                    "selection": hud.get("selection", {}),
                     "numeric_gate_status": "NOT_COMPARED",
                     "note": "no engine group with equal vertex count for the HUD-main subset",
                 }
+            # Round 668: composite_full replaces the subset scope only when all
+            # three documented subsets numeric PASS and coverage totals 1008.
+            apply_composite_scope(entry, composite)
         result["pipelines"][f"P{pid}"]=entry
     # Round 663: top-level verdict is recomputed from the pipeline fields only.
     return derive_pipeline_overview(result)
@@ -841,7 +1124,166 @@ def self_test():
     derive_pipeline_overview(r)
     assert not r["ready"] and "P207" in r["pending_pipelines"]
     assert "P207" not in r["numeric_pass_pipelines"]
-    print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression + full-candidate numeric/raw-bit regression + S400 half-integer boundary regression)")
+    # ------------------------------------------------------------------
+    # Round 668 (s4-composite): P207 composite_full scope.
+    # The three documented draw-number subsets must be disjoint and cover
+    # exactly the 35 P207 draws (hud_main is unchanged from Round 664).
+    # ------------------------------------------------------------------
+    assert HUD_MAIN_SUBSET_DRAWS == frozenset(list(range(475, 488)) + [534])
+    assert SKY_SUBSET_DRAWS == frozenset(
+        [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 488, 490, 491, 492, 493, 494, 495, 496, 497, 498])
+    assert FADE_SUBSET_DRAWS == frozenset([0])
+    assert len(HUD_MAIN_SUBSET_DRAWS) == 14 and len(SKY_SUBSET_DRAWS) == 20
+    assert len(FADE_SUBSET_DRAWS) == 1
+    _all_p207 = HUD_MAIN_SUBSET_DRAWS | SKY_SUBSET_DRAWS | FADE_SUBSET_DRAWS
+    assert len(_all_p207) == P207_COMPOSITE_TOTAL_DRAWS == 35
+    assert not (HUD_MAIN_SUBSET_DRAWS & SKY_SUBSET_DRAWS)
+    assert not (HUD_MAIN_SUBSET_DRAWS & FADE_SUBSET_DRAWS)
+    assert not (SKY_SUBSET_DRAWS & FADE_SUBSET_DRAWS)
+    assert (P207_COMPOSITE_TOTAL_VERTICES, P207_COMPOSITE_TOTAL_TRIS) == (3024, 1008)
+
+    def _synthetic_p207(sky_broken=False):
+        """Build a synthetic P207-shaped oracle that mirrors the real draw
+        partition: 14/20/1 draws with 2604/396/24 vertices (868/132/8 tri).
+        Every subset gets its own equal-count engine group with identical
+        attributes, so three PASSes = full 1008-triangle coverage."""
+        layout = {
+            "hud_main": (list(range(475, 488)) + [534], 2604),
+            "sky": (sorted(SKY_SUBSET_DRAWS), 396),
+            "fade": ([0], 24),
+        }
+        meta_s = []; V_s = []; groups_s = {}; cursor = 0
+        for si, (name, (draws, total_v)) in enumerate(layout.items()):
+            n = len(draws)
+            base = min(24, (total_v // n) // 3 * 3)
+            alloc = [base] * (n - 1) + [total_v - base * (n - 1)]
+            assert all(x > 0 and x % 3 == 0 for x in alloc) and sum(alloc) == total_v
+            w = 1 if name == "fade" else 64
+            image = 7000 + si
+            all_pts = []
+            for d, dv in zip(draws, alloc):
+                pts = []
+                for _ in range(dv // 3):
+                    for _j in range(3):
+                        idx = cursor
+                        x = ((idx * 37) % 197) * 0.009 - 0.88
+                        y = ((idx * 53 + 11) % 199) * 0.009 - 0.89
+                        pts.append((x, y, 0.5, 1.0, 0xffffffff, 0, 0.0, 0.0, 0.0, 0.0))
+                        cursor += 1
+                meta_s.append({"pipeline": 207, "draw": d, "vertexCount": dv,
+                               "width": w, "height": w, "flags": 4, "image": image})
+                V_s.append({"vc": dv, "pts": pts})
+                all_pts.extend(pts)
+            epts = [tuple(p[:8]) for p in all_pts]
+            if name == "sky" and sky_broken:
+                # Mimic the real 121/132 state: 11 triangles have different
+                # geometry while the engine vertex count stays 396.
+                for t in range(len(epts) // 3 - 11, len(epts) // 3):
+                    for j in range(3):
+                        p = epts[t * 3 + j]
+                        epts[t * 3 + j] = (p[0] + 0.25, p[1] + 0.25) + p[2:]
+            assert len(epts) == total_v
+            groups_s[0x1000 + si] = [{"vc": total_v, "dims": (w, w), "flags": 4,
+                                      "tid": 9000 + si, "pts": epts}]
+        return V_s, meta_s, groups_s
+
+    # All three subsets numeric PASS -> composite coverage 1008/1008 -> the
+    # only case where scope becomes composite_full and P207 joins
+    # numeric_pass_pipelines.  raw-bit is composite-wide (PASS here).
+    Vc, mc, gc = _synthetic_p207()
+    comp = evaluate_p207_composite(Vc, mc, gc)
+    assert comp["all_subsets_evaluated"] and comp["all_subsets_numeric_pass"], comp["not_granted_reasons"]
+    assert comp["draw_partition_complete"] and comp["engine_groups_distinct"]
+    assert (comp["v4_draws_total"], comp["v4_vertices_total"], comp["v4_tris_total"]) == (35, 3024, 1008)
+    assert comp["matched_tris_total"] == comp["engine_tris_total"] == 1008
+    assert comp["coverage_complete"] and comp["composite_scope_granted"] is True, comp["not_granted_reasons"]
+    assert comp["not_granted_reasons"] == [] and comp["raw_bit_exact_status"] == "PASS"
+    assert composite_scope_is_valid(comp) is True
+    for nm in ("hud_main", "sky", "fade"):
+        ss = comp["subsets"][nm]["stats"]
+        assert ss["numeric_gate_status"] == "PASS" and ss["raw_bit_exact_status"] == "PASS"
+    assert [comp["subsets"][n]["v4_tris"] for n in ("hud_main", "sky", "fade")] == [868, 132, 8]
+    e207 = {"numeric_gate_status": "PASS", "numeric_gate_scope": "hud_main_subset",
+            "raw_bit_exact_status": "PASS", "status": "MAPPED_SUBSET_NUMERIC_PASS",
+            "v4_tris": 1008, "composite": comp}
+    assert apply_composite_scope(e207, comp) is True
+    assert e207["numeric_gate_scope"] == "composite_full"
+    assert e207["numeric_gate_status"] == "PASS" and e207["raw_bit_exact_status"] == "PASS"
+    assert e207["status"] == "MAPPED_COMPOSITE_FULL_NUMERIC_PASS"
+    r = _overview(all_ok, all_raw); r["pipelines"]["P207"] = e207
+    derive_pipeline_overview(r)
+    assert "P207" in r["numeric_pass_pipelines"] and "P207" not in r["pending_pipelines"]
+    assert r["ready"] and r["status"] == "stage4_v4_gate PASS", r["rationale"]
+    # A bare scope string (no composite evidence block) is NOT a PASS.
+    r = _overview(all_ok, all_raw)
+    r["pipelines"]["P207"].update({"numeric_gate_status": "PASS",
+                                   "numeric_gate_scope": "composite_full",
+                                   "v4_tris": 1008})
+    derive_pipeline_overview(r)
+    assert "P207" in r["pending_pipelines"] and "P207" not in r["numeric_pass_pipelines"]
+    # A scope string + an invalid evidence block (coverage 1007) is not a PASS.
+    badcov = json.loads(json.dumps(comp)); badcov["matched_tris_total"] = 1007
+    assert composite_scope_is_valid(badcov) is False
+    r = _overview(all_ok, all_raw)
+    r["pipelines"]["P207"].update({"numeric_gate_status": "PASS",
+                                   "numeric_gate_scope": "composite_full",
+                                   "v4_tris": 1008, "composite": badcov})
+    derive_pipeline_overview(r)
+    assert "P207" in r["pending_pipelines"]
+    # Current real state (sky 121/132, 11 tris geometry mismatch): sky numeric
+    # FAIL -> composite coverage 997/1008 -> no composite scope, P207 stays
+    # pending / hud_main_subset, exactly the Round 667 behaviour.
+    Vb, mb, gb = _synthetic_p207(sky_broken=True)
+    comp_bad = evaluate_p207_composite(Vb, mb, gb)
+    assert comp_bad["subsets"]["sky"]["stats"]["matched_tris"] == 121
+    assert comp_bad["subsets"]["sky"]["stats"]["numeric_gate_status"] == "FAIL"
+    assert comp_bad["subsets"]["sky"]["stats"]["failed_checks"]
+    assert comp_bad["all_subsets_numeric_pass"] is False
+    assert comp_bad["matched_tris_total"] == 997 and comp_bad["v4_tris_total"] == 1008
+    assert comp_bad["coverage_complete"] is False and comp_bad["composite_scope_granted"] is False
+    assert comp_bad["raw_bit_exact_status"] == "NOT_EXACT"
+    assert any("composite coverage 997/1008" in s for s in comp_bad["not_granted_reasons"])
+    e207b = {"numeric_gate_status": "PASS", "numeric_gate_scope": "hud_main_subset",
+             "raw_bit_exact_status": "PASS", "status": "MAPPED_SUBSET_NUMERIC_PASS",
+             "v4_tris": 1008}
+    assert apply_composite_scope(e207b, comp_bad) is False
+    assert e207b["numeric_gate_scope"] == "hud_main_subset"
+    r = _overview(all_ok, all_raw); r["pipelines"]["P207"] = e207b
+    derive_pipeline_overview(r)
+    assert "P207" in r["pending_pipelines"] and "P207" not in r["numeric_pass_pipelines"]
+    # All three subsets numeric PASS but the metadata has one extra P207 draw
+    # not in any documented subset: the draw partition is not exact -> no grant.
+    Vx, mx, gx = _synthetic_p207()
+    mx.append({"pipeline": 207, "draw": 9999, "vertexCount": 3, "width": 64,
+               "height": 64, "flags": 4, "image": 7777})
+    Vx.append({"vc": 3, "pts": [(0.0, 0.0, 0.5, 1.0, 0xffffffff, 0, 0.0, 0.0, 0.0, 0.0)] * 3})
+    comp_extra = evaluate_p207_composite(Vx, mx, gx)
+    assert comp_extra["all_subsets_numeric_pass"] is True
+    assert comp_extra["draw_partition_complete"] is False
+    assert comp_extra["unassigned_draws"] == [9999]
+    assert comp_extra["composite_scope_granted"] is False
+    # raw-bit is judged with the *full* criterion: one non-exact attribute in
+    # any subset keeps numeric composite PASS but makes raw-bit NOT_EXACT.
+    Vr, mr, gr = _synthetic_p207()
+    _fade_pts = gr[0x1002][0]["pts"]
+    _fade_pts[0] = _fade_pts[0][:4] + (0xfffffffe,) + _fade_pts[0][5:]
+    comp_raw = evaluate_p207_composite(Vr, mr, gr)
+    assert comp_raw["subsets"]["fade"]["stats"]["numeric_gate_status"] == "PASS"
+    assert comp_raw["subsets"]["fade"]["stats"]["raw_bit_exact_status"] == "NOT_EXACT"
+    assert comp_raw["all_subsets_numeric_pass"] is True and comp_raw["composite_scope_granted"] is True
+    assert comp_raw["raw_bit_exact_status"] == "NOT_EXACT"
+    e207r = {"numeric_gate_status": "PASS", "numeric_gate_scope": "hud_main_subset",
+             "raw_bit_exact_status": "PASS", "status": "MAPPED_SUBSET_NUMERIC_PASS",
+             "v4_tris": 1008, "composite": comp_raw}
+    assert apply_composite_scope(e207r, comp_raw) is True
+    assert e207r["numeric_gate_scope"] == "composite_full"
+    assert e207r["numeric_gate_status"] == "PASS" and e207r["raw_bit_exact_status"] == "NOT_EXACT"
+    rr = _overview(all_ok, all_raw); rr["pipelines"]["P207"] = e207r
+    rr["pipelines"]["P447"]["raw_bit_exact_status"] = "NOT_EXACT"
+    derive_pipeline_overview(rr)
+    assert "P207" in rr["numeric_pass_pipelines"] and "P207" in rr["raw_bit_pending_pipelines"]
+    assert "P207" not in rr["raw_bit_pass_pipelines"]
+    print("self-test: PASS (canonical rotation/winding + dense threshold literals + all-pipeline contract + viewport offset regression + full-candidate numeric/raw-bit regression + S400 half-integer boundary regression + P207 composite_full scope regression)")
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--trace", default=str(DEFAULT_TRACE)); ap.add_argument("--v4-vb", default=str(DEFAULT_VB)); ap.add_argument("--meta", default=str(DEFAULT_META)); ap.add_argument("--out-json", default=str(ROOT / "build/recon/agent_round511/p4_rival/v4_gate.json")); ap.add_argument("--self-test", action="store_true"); a = ap.parse_args()

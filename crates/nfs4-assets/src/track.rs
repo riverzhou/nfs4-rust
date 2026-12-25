@@ -90,6 +90,45 @@ pub struct TrackVertex {
     pub retail_object_origin: Option<[f32; 3]>,
 }
 
+/// Round 703: retail `sub_434690` static-polygon texture animation.
+///
+/// `animflags != 0 && texflags & 0x20 == 0` replaces the material pointer
+/// with `unk_64F9D0 + 12 * (raw + frame)` where
+///
+/// ```text
+/// frame = (dword_853B5C / (animflags >> 3)) % (animflags & 7)
+/// ```
+///
+/// (`dword_853B5C` = the 64 Hz simulation tick, engine `sim_clock.ticks()`).
+/// The old Round 309 hardcode `raw 59 + animflags 43 -> content 61 (FLG3)`
+/// came from the pairfinal journal and treated one animation frame as static;
+/// the tick-451 oracle (`same_tick_hud_v4`, RDC image 1036) actually samples
+/// `raw 59 + frame 0 -> FLG1 (content 59)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TextureAnim {
+    /// Raw FRD texture field (`v22[4]`): frame `n` is material `raw + n`.
+    pub raw: u32,
+    /// `animflags >> 3` (retail tick divisor).
+    pub step: u32,
+    /// `animflags & 7` (retail frame count).
+    pub count: u32,
+}
+
+impl TextureAnim {
+    /// Frame index for a 64 Hz simulation tick (`dword_853B5C`).
+    pub fn frame(self, tick: u64) -> u32 {
+        let step = self.step.max(1) as u64;
+        let count = self.count.max(1) as u64;
+        ((tick / step) % count) as u32
+    }
+
+    /// FSH content index of the frame drawn at `tick` (frames are consecutive
+    /// material-table entries, then run through the four-FSH-skip remap).
+    pub fn content_at(self, tick: u64) -> u32 {
+        frd::frd_texture_to_content_index(self.raw + self.frame(tick))
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct TrackBatch {
     pub texture: u32,
@@ -115,6 +154,9 @@ pub struct TrackBatch {
     /// `None` for objects/global/procedural batches.  The engine uses it to
     /// reproduce retail's road-block draw order (block[current_sector].nbdData).
     pub block: Option<u16>,
+    /// Round 703: retail tick-driven texture animation (only the HILLS
+    /// `animflags == 43` flag polygons currently hit this).
+    pub anim: Option<TextureAnim>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -587,6 +629,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
     let sector_allowed_debug = sector_visible_allowed_debug();
     for (block_idx, block) in track.blocks.iter().enumerate() {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        let mut anims: BTreeMap<u32, TextureAnim> = BTreeMap::new();
         for (poly_idx, poly) in block.polygons.iter().enumerate() {
             chunk_counts[poly.chunk as usize] += 1;
             if let Some(filter) = &chunk_filter {
@@ -605,6 +648,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             emit_polygon(
                 &mut mesh,
                 &mut buckets,
+                &mut anims,
                 poly,
                 poly.chunk,
                 &block.vertices,
@@ -632,6 +676,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         // Round 700: block.objects polygons are drawn by retail in a later
         // object pass, not merged with the block's road-surface textures.
         let mut obj_buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        let mut obj_anims: BTreeMap<u32, TextureAnim> = BTreeMap::new();
         for (obj_idx, obj) in block.objects.iter().enumerate() {
             if std::env::var("NFS4_OBJ_KINDS").is_ok() && obj.kind == 1 {
                 let tex: Vec<&str> = obj
@@ -714,7 +759,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     } else {
                         None
                     };
-                    emit_polygon(&mut mesh, &mut obj_buckets, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, kind4_origin, &texture_names, &road, &arc);
+                    emit_polygon(&mut mesh, &mut obj_buckets, &mut obj_anims, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, kind4_origin, &texture_names, &road, &arc);
                     if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 && poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v)) {
                         // Round590 debug-only provenance: object_idx is the
                         // position inside this block's `objects` array.
@@ -741,8 +786,8 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             let n = block.vertices.len() as f32;
             center = [center[0] / n, center[1] / n, center[2] / n];
         }
-        flush_batches(&mut batches, obj_buckets, &texture_names, &texture_cutout, center, None);
-        flush_batches(&mut batches, buckets, &texture_names, &texture_cutout, center, Some(block_idx as u16));
+        flush_batches(&mut batches, obj_buckets, &obj_anims, &texture_names, &texture_cutout, center, None);
+        flush_batches(&mut batches, buckets, &anims, &texture_names, &texture_cutout, center, Some(block_idx as u16));
     }
     {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
@@ -817,6 +862,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             if obj.kind == 1 || obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
                 objects += 1;
                 let mut obj_buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+                let mut obj_anims: BTreeMap<u32, TextureAnim> = BTreeMap::new();
                 for (poly_idx, poly) in obj.polygons.iter().enumerate() {
                     if obj.kind == 1 {
                         let skip = match journal_visible.as_str() {
@@ -836,6 +882,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     emit_polygon(
                         &mut mesh,
                         &mut obj_buckets,
+                        &mut obj_anims,
                         poly,
                         8 + obj.kind as u8,
                         &obj.vertices,
@@ -897,7 +944,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         }
                     }
                 }
-                flush_batches(&mut batches, obj_buckets, &texture_names, &texture_cutout, obj.position, None);
+                flush_batches(&mut batches, obj_buckets, &obj_anims, &texture_names, &texture_cutout, obj.position, None);
             }
         }
         let _ = &mut buckets;
@@ -1338,6 +1385,7 @@ fn emit_trf_object_billboard(
         object_billboard: true,
         object_block_idx: None,
         block: None,
+        anim: None,
     });
     true
 }
@@ -1373,7 +1421,7 @@ fn emit_lmp_object_billboard(
     // Validate every polygon before emitting anything (all-or-nothing).
     let mut polys = Vec::with_capacity(obj.polygons.len());
     for poly in &obj.polygons {
-        let tex = polygon_content_index(poly.texture_index(), poly.animflags);
+        let tex = polygon_content_index(poly.texture_index());
         let name = texture_names
             .get(tex as usize)
             .map(String::as_str)
@@ -1461,6 +1509,7 @@ fn emit_lmp_object_billboard(
             object_billboard: true,
             object_block_idx: None,
             block: None,
+            anim: None,
         });
     }
     true
@@ -1469,6 +1518,7 @@ fn emit_lmp_object_billboard(
 fn flush_batches(
     out: &mut Vec<TrackBatch>,
     buckets: BTreeMap<u32, Vec<u32>>,
+    anims: &BTreeMap<u32, TextureAnim>,
     texture_names: &[String],
     texture_cutout: &[bool],
     center: [f32; 3],
@@ -1530,6 +1580,7 @@ fn flush_batches(
             object_billboard: false,
             object_block_idx: None,
             block,
+            anim: anims.get(&key).copied(),
         });
     }
 }
@@ -1590,27 +1641,24 @@ fn foliage_strip_uv(corners: &[[f32; 3]; 4], pos: [f32; 3], min_y: f32, max_y: f
     [along / 12.0, (pos[1] - min_y) / h]
 }
 
-/// Runtime FSH content index for a normal FRD polygon.
+/// Runtime FSH content index for a normal FRD polygon (frame 0).
 ///
-/// Besides the four skipped FSH entries handled by
-/// [`frd::frd_texture_to_content_index`], HILLS has one animated flag case:
-/// raw field 59 (FLG1) with `animflags == 43` in block 0 chunk 7 poly 1 and
-/// block 1 chunk 7 poly 20. The pairfinal journal draws both polygons with
-/// content 61 (FLG3) in slot 106 (dense 240x136: 7 top points, all same FRD
-/// source; journal draw 1655/1636). Every other raw-59 polygon in HILLS has
-/// this same anim flag value, so this is the complete observed rule.
-fn polygon_content_index(raw: u32, animflags: u8) -> u32 {
-    if raw == 59 && animflags == 43 {
-        61
-    } else {
-        frd::frd_texture_to_content_index(raw)
-    }
+/// This is only the four-FSH-skip remap; the old HILLS special case
+/// `raw 59 + animflags 43 -> content 61 (FLG3)` came from the pairfinal journal
+/// and hardcoded one animation frame as if it were static.  The retail rule
+/// (`sub_434690`: `material = raw + (tick / (animflags>>3)) % (animflags&7)`)
+/// is carried on `TrackBatch::anim` and resolved at draw time against the
+/// 64 Hz tick; at tick 451 the frame is 0 -> content 59 (FLG1), which is what
+/// the tick-451 oracle texture (image 1036) contains.
+fn polygon_content_index(raw: u32) -> u32 {
+    frd::frd_texture_to_content_index(raw)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn emit_polygon(
     mesh: &mut TrackMesh,
     buckets: &mut BTreeMap<u32, Vec<u32>>,
+    anims: &mut BTreeMap<u32, TextureAnim>,
     poly: &Polygon,
     src_tag: u8,
     vertices: &[[f32; 3]],
@@ -1648,7 +1696,7 @@ fn emit_polygon(
         return;
     }
     if src_tag == 7 && std::env::var("NFS4_SKIP_CHUNK7_WALLS").is_ok() {
-        let content = polygon_content_index(poly.texture_index(), poly.animflags);
+        let content = polygon_content_index(poly.texture_index());
         let n = texture_names
             .get(content as usize)
             .map(String::as_str)
@@ -1694,8 +1742,27 @@ fn emit_polygon(
     // Raw FRD texture fields skip the four FSH `misc[0]==64 / "d>"` entries.
     // Numerical proof: Round-309 `variants_report.md` / `retail_variant.rs`
     // (1,055/1,057 clean ordinary-polygon draws; the other two are the
-    // FLG1/animflags=43 -> FLG3 path handled by polygon_content_index).
-    let content_index = polygon_content_index(poly.texture_index(), poly.animflags);
+    // FLG1/animflags=43 animation resolved through TrackBatch::anim).
+    let content_index = polygon_content_index(poly.texture_index());
+    // Round 703: retail sub_434690 texture animation (frame 0 is the base
+    // content above).  Only when animflags != 0 and the UV-scroll bit
+    // (texflags & 0x20) is clear; those UV-scroll records instead add to the
+    // UVs (handled by the object-billboard path).
+    let anim = if poly.animflags != 0 && poly.texflags & 0x20 == 0 {
+        let step = (poly.animflags >> 3) as u32;
+        let count = (poly.animflags & 7) as u32;
+        if step > 0 && count > 0 {
+            Some(TextureAnim {
+                raw: poly.texture_index(),
+                step,
+                count,
+            })
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     let tex_name = texture_names
         .get(content_index as usize)
         .map(String::as_str)
@@ -2046,9 +2113,11 @@ fn emit_polygon(
         4 => 2u8, // high detail
         _ => 3u8, // detail layers (objects, decals) always drawn
     };
-    let list = buckets
-        .entry(tex_index * 8 + lod as u32 * 2 + overlay as u32)
-        .or_default();
+    let bucket_key = tex_index * 8 + lod as u32 * 2 + overlay as u32;
+    if let Some(a) = anim {
+        anims.insert(bucket_key, a);
+    }
+    let list = buckets.entry(bucket_key).or_default();
     if quad {
         // Round 311: retail triangulates a quad with the OTHER diagonal.
         // Mapping each journal quad vertex back to the FRD polygon record by
@@ -2630,16 +2699,26 @@ mod flg_anim_tests {
     use super::*;
 
     #[test]
-    fn flg1_animflags43_selects_flg3_content_and_other_fields_unchanged() {
-        // HILLS raw 59 (FLG1) with animflags 43 is drawn as content 61 (FLG3).
-        assert_eq!(polygon_content_index(59, 43), 61);
-        // Without the animated flag value, the ordinary remap is retained.
-        assert_eq!(polygon_content_index(59, 0), 59);
-        // Standard skip-list mappings are untouched.
-        assert_eq!(polygon_content_index(134, 43), 138); // TRB1
-        assert_eq!(polygon_content_index(135, 43), 139); // TRB2
-        assert_eq!(polygon_content_index(136, 43), 140); // TRB3
-        assert_eq!(polygon_content_index(137, 43), 141); // TRB4
+    fn flg1_animflags43_animation_formula_matches_both_captures() {
+        // Round 703: the frame is (tick / (animflags>>3)) % (animflags&7);
+        // content = raw + frame.  animflags 43 -> step 5, count 3.
+        assert_eq!(polygon_content_index(59), 59); // frame 0 = FLG1
+        let a = TextureAnim { raw: 59, step: 5, count: 3 };
+        assert_eq!(a.frame(451), 0); // same_tick oracle: image 1036 = FLG1
+        assert_eq!(a.content_at(451), 59);
+        // Frame 1 / 2 occur for the tick windows [5,10) and [10,15) mod 15.
+        assert_eq!(a.frame(455), 1);
+        assert_eq!(a.content_at(455), 60); // FLG2
+        assert_eq!(a.frame(460), 2);
+        assert_eq!(a.content_at(460), 61); // FLG3
+        assert_eq!(a.frame(465), 0);
+        assert_eq!(a.content_at(554), 61); // 110 % 3 = 2
+        assert_eq!(a.content_at(555), 59); // 111 % 3 = 0
+        // Standard skip-list mappings are untouched (no animation frame).
+        assert_eq!(polygon_content_index(134), 138); // TRB1
+        assert_eq!(polygon_content_index(135), 139); // TRB2
+        assert_eq!(polygon_content_index(136), 140); // TRB3
+        assert_eq!(polygon_content_index(137), 141); // TRB4
     }
 }
 
@@ -2650,10 +2729,12 @@ mod retail_quad_triangulation_tests {
     fn emit_quad(poly: Polygon, vertices: &[[f32; 3]], names: &[String]) -> Vec<u32> {
         let mut mesh = TrackMesh::default();
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        let mut anims: BTreeMap<u32, TextureAnim> = BTreeMap::new();
         let shading = vec![0xFFFF_FFFFu32; vertices.len()];
         emit_polygon(
             &mut mesh,
             &mut buckets,
+            &mut anims,
             &poly,
             poly.chunk,
             vertices,

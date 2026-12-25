@@ -179,7 +179,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // UV.  Retail's fragment shader computes fragUvRhw.xy / interpolatedRhw
     // (shader.frag.spvasm:177-195); uv_rhw was premultiplied in the VS above
     // and both inputs are linear in screen space (retail gl_Position.w = 1).
-    let uv = select(in.uv_linear, in.uv_rhw / vec2<f32>(in.fog_w), (flags & 4u) != 0u);
+    let uv = select(in.uv_linear, in.uv_rhw / vec2<f32>(in.fog_w), (flags & 4u) != 0u && abs(in.fog_w) > 0.000001);
     let t = textureSample(tex, samp, uv);
 
     // Retail flag bit 0: black/transparent colour key.

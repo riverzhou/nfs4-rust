@@ -346,33 +346,39 @@ pub fn retail_look_at_view_basis(
     roll_turns: f32,
 ) -> Option<[Vec3; 3]> {
     let fx32 = |x: f64| x as f32;
-    // sub_43BB50: target - context_position (f32 difference).
+    // sub_43BB50: target - context_position (f32 difference, `fstp dword`).
     let d = target - position;
-    let len = (f64::from(d.x) * f64::from(d.x)
-        + f64::from(d.y) * f64::from(d.y)
+    // Round744: `sub_547600` sums the three squares in the order y, x, z and
+    // `sub_547090` normalizes with ONE f32-stored reciprocal (`v1 = 1/len`,
+    // then `v[i] * v1`), not a direct component divide.  Keep the helper's
+    // order and its f64 intermediate so a rounding tie cannot differ.
+    let len = (f64::from(d.y) * f64::from(d.y)
+        + f64::from(d.x) * f64::from(d.x)
         + f64::from(d.z) * f64::from(d.z))
     .sqrt();
     if !len.is_finite() || len <= 0.0 {
         return None;
     }
+    let inv_len = 1.0 / len;
     let forward = Vec3::new(
-        fx32(f64::from(d.x) / len),
-        fx32(f64::from(d.y) / len),
-        fx32(f64::from(d.z) / len),
+        fx32(f64::from(d.x) * inv_len),
+        fx32(f64::from(d.y) * inv_len),
+        fx32(f64::from(d.z) * inv_len),
     );
     // sub_547070: right = normalize((0,1,0) x forward).
     let cross_up_f = Vec3::Y.cross(forward);
-    let rlen = (f64::from(cross_up_f.x) * f64::from(cross_up_f.x)
-        + f64::from(cross_up_f.y) * f64::from(cross_up_f.y)
+    let rlen = (f64::from(cross_up_f.y) * f64::from(cross_up_f.y)
+        + f64::from(cross_up_f.x) * f64::from(cross_up_f.x)
         + f64::from(cross_up_f.z) * f64::from(cross_up_f.z))
     .sqrt();
     if !rlen.is_finite() || rlen <= 0.0 {
         return None;
     }
+    let inv_rlen = 1.0 / rlen;
     let right = Vec3::new(
-        fx32(f64::from(cross_up_f.x) / rlen),
-        fx32(f64::from(cross_up_f.y) / rlen),
-        fx32(f64::from(cross_up_f.z) / rlen),
+        fx32(f64::from(cross_up_f.x) * inv_rlen),
+        fx32(f64::from(cross_up_f.y) * inv_rlen),
+        fx32(f64::from(cross_up_f.z) * inv_rlen),
     );
     // sub_547030: up = forward x right.  x87 multiplies/subtracts in 80-bit
     // and only stores the result f32; do the same with f64 accumulators (the

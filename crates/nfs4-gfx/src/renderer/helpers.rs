@@ -11,16 +11,14 @@ pub(super) fn choose_extent(caps: &vk::SurfaceCapabilitiesKHR, w: u32, h: u32) -
     }
 }
 
-pub(super) fn create_swapchain(
-    swapchain_fn: &ash::khr::swapchain::Device,
+pub(super) fn swapchain_create_info(
     caps: &vk::SurfaceCapabilitiesKHR,
     surface: vk::SurfaceKHR,
     min_image_count: u32,
     format: vk::Format,
     present_mode: vk::PresentModeKHR,
     extent: vk::Extent2D,
-    fse_hwnd: isize,
-) -> Result<(vk::SwapchainKHR, Vec<vk::Image>)> {
+) -> vk::SwapchainCreateInfoKHR<'_> {
     // Retail 0x100249E0 requests COLOR_ATTACHMENT plus TRANSFER_SRC/DST only
     // when the surface advertises them (and logs "[READRECT] swapchain
     // transfer-source support=%u; loading transfer-dest support=%u").
@@ -37,9 +35,7 @@ pub(super) fn create_swapchain(
     {
         usage |= vk::ImageUsageFlags::TRANSFER_DST;
     }
-    // The FSE pNext chain below is Windows-only; elsewhere `info` stays read-only.
-    #[cfg_attr(not(windows), allow(unused_mut))]
-    let mut info = vk::SwapchainCreateInfoKHR::default()
+    vk::SwapchainCreateInfoKHR::default()
         .surface(surface)
         .min_image_count(min_image_count)
         .image_format(format)
@@ -52,26 +48,32 @@ pub(super) fn create_swapchain(
         .composite_alpha(vk::CompositeAlphaFlagsKHR::OPAQUE)
         .present_mode(present_mode)
         .clipped(true)
-        .old_swapchain(vk::SwapchainKHR::null());
-    #[cfg(windows)]
-    if fse_hwnd != 0 {
-        let hmonitor = unsafe { MonitorFromWindow(fse_hwnd, 2) };
-        if hmonitor != 0 {
-            let win32_info =
-                vk::SurfaceFullScreenExclusiveWin32InfoEXT::default().hmonitor(hmonitor);
-            let mut fse_info = vk::SurfaceFullScreenExclusiveInfoEXT::default()
-                .full_screen_exclusive(vk::FullScreenExclusiveEXT::ALLOWED);
-            fse_info.p_next = &win32_info as *const _ as *mut std::ffi::c_void;
-            info.p_next = &fse_info as *const _ as *const std::ffi::c_void;
-            let swapchain = unsafe { swapchain_fn.create_swapchain(&info, None)? };
-            let images = unsafe { swapchain_fn.get_swapchain_images(swapchain)? };
-            return Ok((swapchain, images));
-        }
-    }
-    let _ = fse_hwnd;
-    let swapchain = unsafe { swapchain_fn.create_swapchain(&info, None)? };
-    let images = unsafe { swapchain_fn.get_swapchain_images(swapchain)? };
+        .old_swapchain(vk::SwapchainKHR::null())
+}
+
+/// Create a swapchain and fetch its images from a fully populated create
+/// info; the platform backend may attach an OS-specific `pNext` chain first.
+pub(super) unsafe fn create_swapchain_with_info(
+    swapchain_fn: &ash::khr::swapchain::Device,
+    info: &vk::SwapchainCreateInfoKHR,
+) -> Result<(vk::SwapchainKHR, Vec<vk::Image>)> {
+    let swapchain = swapchain_fn.create_swapchain(info, None)?;
+    let images = swapchain_fn.get_swapchain_images(swapchain)?;
     Ok((swapchain, images))
+}
+
+/// Platform-neutral swapchain creation with no OS-specific `pNext` chain.
+pub(super) fn create_swapchain(
+    swapchain_fn: &ash::khr::swapchain::Device,
+    caps: &vk::SurfaceCapabilitiesKHR,
+    surface: vk::SurfaceKHR,
+    min_image_count: u32,
+    format: vk::Format,
+    present_mode: vk::PresentModeKHR,
+    extent: vk::Extent2D,
+) -> Result<(vk::SwapchainKHR, Vec<vk::Image>)> {
+    let info = swapchain_create_info(caps, surface, min_image_count, format, present_mode, extent);
+    unsafe { create_swapchain_with_info(swapchain_fn, &info) }
 }
 
 pub(super) fn create_image_views(
@@ -1451,32 +1453,6 @@ pub(super) fn read_spv(bytes: &[u8]) -> Result<Vec<u32>> {
         .iter()
         .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect())
-}
-
-/// Load the Vulkan loader. On macOS the entry point lives in the bundled
-/// `libvulkan.1.dylib` (LunarG SDK / KosmicKrisp), not in the default
-/// `libvulkan.dylib` name that `Entry::load` assumes.
-pub(super) fn load_vulkan_entry() -> Result<ash::Entry> {
-    #[cfg(target_os = "macos")]
-    {
-        let mut candidates: Vec<String> = Vec::new();
-        if let Ok(explicit) = std::env::var("NFS4_VULKAN_LIB") {
-            candidates.push(explicit);
-        }
-        candidates.push("@executable_path/../Frameworks/libvulkan.1.dylib".into());
-        candidates.push("libvulkan.1.dylib".into());
-        candidates.push("libvulkan.dylib".into());
-        for candidate in &candidates {
-            match unsafe { ash::Entry::load_from(candidate) } {
-                Ok(entry) => {
-                    log::info!("Vulkan loader: {candidate}");
-                    return Ok(entry);
-                }
-                Err(e) => log::debug!("Vulkan loader {candidate}: {e}"),
-            }
-        }
-    }
-    unsafe { ash::Entry::load() }.context("load Vulkan loader (install the Vulkan runtime / ICD)")
 }
 
 pub(super) fn write_png(

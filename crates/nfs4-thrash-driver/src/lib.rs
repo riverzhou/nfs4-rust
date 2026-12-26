@@ -49,13 +49,6 @@ mod x86code;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-#[cfg(windows)]
-#[link(name = "kernel32")]
-extern "system" {
-    fn GetModuleHandleExW(flags: u32, name: *const u16, module: *mut isize) -> i32;
-    fn GetModuleFileNameW(module: isize, filename: *mut u16, size: u32) -> u32;
-}
-
 // The retail THRASH driver's log file is intentionally not implemented:
 // no file is opened, no `log` facade is installed, and all old call sites are
 // compiled out by these no-op macros (arguments are never evaluated).
@@ -74,6 +67,8 @@ macro_rules! diag_line {
 // use the macro's textual scope directly.
 #[cfg(windows)]
 pub(crate) use {diag_line, log_line};
+
+mod platform;
 
 #[inline]
 pub(crate) fn log_active() -> bool {
@@ -641,33 +636,6 @@ fn state() -> &'static Mutex<State> {
 // Rust API (also used by the 64-bit host)
 // ---------------------------------------------------------------------------
 
-/// Directory of the currently loaded driver/host module.  Resolve the module
-/// by function address (not by a hard-coded file name) so `vulkan.yaml` /
-/// `vulkan.ini` next to `vulkan.dll` are found regardless of the artifact name.
-#[cfg(windows)]
-fn current_module_dir() -> Option<std::path::PathBuf> {
-    unsafe {
-        let mut module: isize = 0;
-        let addr = current_module_dir as *const () as usize as *const u16;
-        // GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | UNCHANGED_REFCOUNT
-        if GetModuleHandleExW(0x4 | 0x2, addr, &mut module) == 0 || module == 0 {
-            return None;
-        }
-        let mut buf = [0u16; 260];
-        let n = GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32);
-        if n == 0 || n as usize >= buf.len() {
-            return None;
-        }
-        let path = std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n as usize]));
-        path.parent().map(|d| d.to_path_buf())
-    }
-}
-
-#[cfg(not(windows))]
-fn current_module_dir() -> Option<std::path::PathBuf> {
-    None
-}
-
 /// Retail sub_10001650/0x10001730: read `vulkan.ini` from the directory of
 /// vulkana.dll, with the non-absolute `.\vulkan.ini` fallback.  Our own
 /// 32-bit layout also keeps it under `<exe dir>/drivers/vulkan/vulkan.ini`,
@@ -676,7 +644,7 @@ fn retail_ini_text() -> Option<&'static str> {
     static TEXT: OnceLock<Option<String>> = OnceLock::new();
     TEXT.get_or_init(|| {
         let mut candidates: Vec<std::path::PathBuf> = Vec::new();
-        if let Some(dir) = current_module_dir() {
+        if let Some(dir) = platform::current_module_dir() {
             candidates.push(dir.join("vulkan.ini"));
         }
         if let Ok(exe) = std::env::current_exe() {
@@ -703,7 +671,7 @@ fn retail_yaml_text() -> Option<&'static str> {
     static TEXT: OnceLock<Option<String>> = OnceLock::new();
     TEXT.get_or_init(|| {
         let mut candidates: Vec<std::path::PathBuf> = Vec::new();
-        if let Some(dir) = current_module_dir() {
+        if let Some(dir) = platform::current_module_dir() {
             candidates.push(dir.join("vulkan.yaml"));
         }
         if let Ok(exe) = std::env::current_exe() {
@@ -851,17 +819,13 @@ fn retail_ini_i32(section: &str, key: &str, default: i32) -> i32 {
         .unwrap_or(default)
 }
 
-// The retail INI values parsed below feed Windows-only gpu/win32 calls and the
-// disabled log_line args, so some are legitimately unused on other hosts.
-#[cfg_attr(not(windows), allow(unused_variables))]
 pub unsafe fn about() -> *const Descriptor {
     // Retail 0x1001B4A0 line 579: byte_110A516C =
     // GetEnvironmentVariableA("THRASH_FRAME_HASH_LOG") != 0.
     pose_runtime::set_frame_probe_enabled(std::env::var_os("THRASH_FRAME_HASH_LOG").is_some());
     static CONFIGURED: OnceLock<()> = OnceLock::new();
     if CONFIGURED.set(()).is_ok() {
-        #[cfg(windows)]
-        win32::ensure_dpi_aware();
+        platform::win32::ensure_dpi_aware();
         // Retail 0x1001B4A0: at the end of hook setup it overwrites
         // MailboxPresentation with UncappedFPS (byte_11098455 =
         // byte_11098450) and forces PresentWait off, so the swapchain present
@@ -871,7 +835,6 @@ pub unsafe fn about() -> *const Descriptor {
         let uncapped = retail_ini_bool_opt("Performance", "UncappedFPS").unwrap_or(false);
         let uncapped = retail_ini_bool_opt("Misc", "UncappedFPS").unwrap_or(uncapped);
         UNCAPPED_FPS.store(uncapped, std::sync::atomic::Ordering::Relaxed);
-        #[cfg(windows)]
         nfs4_gfx::set_present_mode_mailbox(uncapped);
         log_line!(format!("display: UncappedFPS={uncapped}"));
         // Retail 0x1001B4A0 reads Performance/FPSLimit then Misc/FPSLimit
@@ -887,11 +850,9 @@ pub unsafe fn about() -> *const Descriptor {
         }
         let limit = fps_limit;
         nfs4_gfx::set_frame_limit_fps(limit);
-        #[cfg(windows)]
-        gpu::set_fps_limit_config(fps_limit);
+        platform::gpu::set_fps_limit_config(fps_limit);
         let frontend_stretch = retail_ini_bool("Display", "FrontEndStretch", false);
-        #[cfg(windows)]
-        gpu::set_frontend_stretch(frontend_stretch);
+        platform::gpu::set_frontend_stretch(frontend_stretch);
         log_line!(format!("display: FrontEndStretch={frontend_stretch}"));
         // Retail 0x10022FF0/0x10023340: WindowMode defaults to 3 (clamped
         // 0..4), Monitor=0 (automatic), WindowedWidth/Height 1280x720
@@ -902,8 +863,7 @@ pub unsafe fn about() -> *const Descriptor {
         let windowed_height = retail_ini_i32("Display", "WindowedHeight", 720).clamp(640, 7680);
         let windowed_x = retail_ini_i32("Display", "WindowedX", -1);
         let windowed_y = retail_ini_i32("Display", "WindowedY", -1);
-        #[cfg(windows)]
-        win32::set_window_config(
+        platform::win32::set_window_config(
             window_mode,
             monitor,
             windowed_width,
@@ -930,13 +890,12 @@ pub unsafe fn about() -> *const Descriptor {
         nfs4_gfx::set_triple_buffer(triple);
         #[cfg(all(windows, target_arch = "x86"))]
         if triple_changed {
-            gpu::request_swapchain_recreate();
+            platform::gpu::request_swapchain_recreate();
         }
         log_line!(format!("display: TripleBuffer={triple}"));
         // Retail 0x1002CF10 / 0x100238B0 quality settings.
         let anti_aliasing = retail_ini_i32("Display", "AntiAliasing", 2);
         let anisotropic = retail_ini_i32("Display", "AnisotropicFiltering", 4);
-        #[cfg(windows)]
         {
             nfs4_gfx::set_msaa_config(anti_aliasing);
             nfs4_gfx::set_anisotropy_config(anisotropic);
@@ -951,7 +910,7 @@ pub unsafe fn about() -> *const Descriptor {
             patches::set_game_fog_support();
             // Retail 0x100042B0: [Display] Widescreen defaults to 1.
             let widescreen = retail_ini_bool("Display", "Widescreen", true);
-            gpu::set_widescreen(widescreen);
+            platform::gpu::set_widescreen(widescreen);
             if widescreen {
                 hud::install_hook();
                 fov::install_hook();
@@ -1095,8 +1054,7 @@ pub unsafe fn init() -> u32 {
     // patch pass and MAD installation before the game queries about(); make
     // sure the same one-time configuration has been applied even if the game
     // calls init() before about().
-    #[cfg(windows)]
-    win32::ensure_dpi_aware();
+    platform::win32::ensure_dpi_aware();
     let _ = about();
     #[cfg(all(windows, target_arch = "x86"))]
     if std::env::var_os("THRASH_NO_MAD").is_none() {
@@ -1107,8 +1065,7 @@ pub unsafe fn init() -> u32 {
         autorace::start();
     }
     // Create the GPU renderer as soon as the game window exists.
-    #[cfg(windows)]
-    let _ = gpu::window(0);
+    let _ = platform::gpu::window(0);
     let mut s = state().lock().unwrap();
     s.initialized = true;
     1
@@ -1119,17 +1076,13 @@ pub unsafe fn is() -> u32 {
 }
 
 unsafe fn setstate_impl(key: u32, value: u32, caller: Option<(usize, usize)>) -> u32 {
-    let _ = caller;
-    #[cfg(windows)]
-    gpu::maybe_clear_pending_mode_on_state(key, caller);
+    platform::gpu::maybe_clear_pending_mode_on_state(key, caller);
     // Retail setstate LABEL_144: state 0x13/0x19 values that are a live HWND
     // are routed to the window-capture path (0x10024890).
-    #[cfg(windows)]
-    if (key == 19 || key == 25) && value > 0x1000 && win32::is_window(value as isize) {
-        gpu::window(value);
+    if (key == 19 || key == 25) && value > 0x1000 && platform::win32::is_window(value as isize) {
+        platform::gpu::window(value);
     }
-    #[cfg(windows)]
-    if gpu::setstate(key, value) {
+    if platform::gpu::setstate(key, value) {
         return 1;
     }
     let mut s = state().lock().unwrap();
@@ -1159,8 +1112,7 @@ unsafe extern "C" fn setstate_with_caller(
 
 pub unsafe fn setvideomode(mode: u32, pending: u32, _depth: u32) -> u32 {
     log_line!(format!("setvideomode {mode} {pending} {depth}"));
-    #[cfg(windows)]
-    gpu::clear_pending_flags();
+    platform::gpu::clear_pending_flags();
     let d = &*descriptor();
     // Retail 0x10020D20: modes 1..44 use the advertised table; when the
     // table entry is missing/zero it falls back to 640x480 with the depth
@@ -1212,14 +1164,13 @@ pub unsafe fn setvideomode(mode: u32, pending: u32, _depth: u32) -> u32 {
     };
     // Retail THRASH_setvideomode calls sub_10017AC0 first, refreshing the
     // triple-buffer flag from the game global MEMORY[0x7C3D54].
-    #[cfg(windows)]
-    gpu::set_mode_index(mode);
+    platform::gpu::set_mode_index(mode);
     #[cfg(all(windows, target_arch = "x86"))]
     if let Some(v) = patches::game_global_u32(0x7C3D54) {
         let triple = v != 0;
         if triple != nfs4_gfx::triple_buffer_active() {
             nfs4_gfx::set_triple_buffer(triple);
-            gpu::request_swapchain_recreate();
+            platform::gpu::request_swapchain_recreate();
         }
     }
     // Retail sub_1001EE60: persist mode index/width/bpp into the game's
@@ -1243,8 +1194,7 @@ pub unsafe fn setvideomode(mode: u32, pending: u32, _depth: u32) -> u32 {
             ));
         }
     }
-    #[cfg(windows)]
-    gpu::set_videomode(width, height);
+    platform::gpu::set_videomode(width, height);
     let mut s = state().lock().unwrap();
     s.format = format as i32;
     s.bits = bits;
@@ -1260,8 +1210,7 @@ pub unsafe fn setvideomode(mode: u32, pending: u32, _depth: u32) -> u32 {
 pub unsafe fn window(index: u32) -> u32 {
     log_line!(format!("window {index}"));
     load_phase(0, "window");
-    #[cfg(windows)]
-    let _ = gpu::window(index);
+    let _ = platform::gpu::window(index);
     // Retail THRASH_window(HWND) ignores small IDs (the game passes 0/1/2 as
     // buffer hints); keep the single visible backbuffer.
     if index > 0x1000 {
@@ -1333,35 +1282,29 @@ pub unsafe fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
         log_line!(format!("readrect: unsupported video depth {bits}"));
         return 0;
     };
-    #[cfg(windows)]
-    {
-        if bits == 32 {
-            if gpu::readrect(x, y, w, h, pixels) {
-                return 1;
+    if bits == 32 {
+        if platform::gpu::readrect(x, y, w, h, pixels) {
+            return 1;
+        }
+        if platform::gpu::is_active() {
+            return 0;
+        }
+    } else if platform::gpu::is_active() {
+        let mut tmp = vec![0u8; (w as usize) * (h as usize) * 4];
+        if platform::gpu::readrect(x, y, w, h, tmp.as_mut_ptr() as usize) {
+            let dst = std::slice::from_raw_parts_mut(pixels as *mut u8, (w * h) as usize * bpp);
+            for i in 0..(w * h) as usize {
+                let p = &tmp[i * 4..i * 4 + 4];
+                store_readrect_pixel(
+                    &mut dst[i * bpp..i * bpp + bpp],
+                    p[0],
+                    p[1],
+                    p[2],
+                    p[3],
+                    bits,
+                );
             }
-            if gpu::is_active() {
-                return 0;
-            }
-        } else {
-            let mut tmp = vec![0u8; (w as usize) * (h as usize) * 4];
-            if gpu::readrect(x, y, w, h, tmp.as_mut_ptr() as usize) {
-                let dst = std::slice::from_raw_parts_mut(pixels as *mut u8, (w * h) as usize * bpp);
-                for i in 0..(w * h) as usize {
-                    let p = &tmp[i * 4..i * 4 + 4];
-                    store_readrect_pixel(
-                        &mut dst[i * bpp..i * bpp + bpp],
-                        p[0],
-                        p[1],
-                        p[2],
-                        p[3],
-                        bits,
-                    );
-                }
-                return 1;
-            }
-            if gpu::is_active() {
-                return 0;
-            }
+            return 1;
         }
     }
     let s = state().lock().unwrap();
@@ -1396,8 +1339,7 @@ pub unsafe fn clip(_x0: u32, _y0: u32, _x1: u32, _y1: u32) -> u32 {
 }
 
 pub unsafe fn talloc(width: u32, height: u32, format: u32, _palette: u32, _state: u32) -> u32 {
-    #[cfg(windows)]
-    if let Some(h) = gpu::talloc(width, height, format) {
+    if let Some(h) = platform::gpu::talloc(width, height, format) {
         return h;
     }
     let mut s = state().lock().unwrap();
@@ -1521,8 +1463,7 @@ unsafe fn decode_cpu_texture(
 }
 
 pub unsafe fn tupdate(handle: u32, pixels: usize, palette: u32) -> u32 {
-    #[cfg(windows)]
-    if gpu::tupdate(handle, pixels, palette as usize) {
+    if platform::gpu::tupdate(handle, pixels, palette as usize) {
         return 1;
     }
     let mut s = state().lock().unwrap();
@@ -1564,8 +1505,7 @@ pub unsafe fn settexture(handle: u32) -> u32 {
     if log_active() {
         log_line!(format!("settexture {handle}"));
     }
-    #[cfg(windows)]
-    if gpu::settexture(handle) {
+    if platform::gpu::settexture(handle) {
         return 1;
     }
     let mut s = state().lock().unwrap();
@@ -1606,16 +1546,13 @@ fn clearwindow_load_slide(caller: Option<(usize, usize)>) -> bool {
 pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
     load_phase(2, "clearwindow");
     let load_slide = clearwindow_load_slide(caller);
-    let _ = load_slide;
-    #[cfg(windows)]
-    gpu::clearwindow_pending_flags(load_slide);
-    #[cfg(windows)]
+    platform::gpu::clearwindow_pending_flags(load_slide);
     {
         let ok = if load_slide {
-            gpu::capture_load_frame();
+            platform::gpu::capture_load_frame();
             true
         } else {
-            gpu::clearwindow()
+            platform::gpu::clearwindow()
         };
         if ok {
             return 1;
@@ -1630,44 +1567,21 @@ pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
 pub unsafe fn flushwindow() -> u32 {
     load_phase(3, "flushwindow");
     log_line!("flushwindow");
-    #[cfg(windows)]
-    gpu::clear_live_state706();
+    platform::gpu::clear_live_state706();
     // NOTE: no present here.  Retail's load slide presents through
     // THRASH_pageflip (its log shows ~850 PAGEFLIP_BEGIN per load, i.e. one per
     // frame); presenting here as well would add a second vsync wait per
     // iteration and make the load take ~3x longer.
     1
 }
-pub(crate) unsafe fn present_current() {
-    #[cfg(windows)]
-    {
-        let (w, h, data, stretch) = {
-            let s = state().lock().unwrap();
-            (
-                s.width,
-                s.height,
-                s.shadows[s.current_window].clone(),
-                s.stretch,
-            )
-        };
-        let mut data = data;
-        // The game hides the Windows cursor in menus and draws its own.  The
-        // rasterizer renders that cursor as one software arrow aligned to the
-        // presented content rect; the OS cursor stays hidden (no double arrow).
-        crate::win32::draw_cursor(&mut data, w, h);
-        crate::win32::present_shadow(&data, w, h, stretch);
-    }
-}
-
 pub unsafe fn pageflip() -> u32 {
     load_phase(4, "pageflip");
     #[cfg(all(windows, target_arch = "x86"))]
     {
-        let (mw, mh) = gpu::mode_size();
-        hud::reflow(gpu::widescreen_enabled(), mw, mh, false);
+        let (mw, mh) = platform::gpu::mode_size();
+        hud::reflow(platform::gpu::widescreen_enabled(), mw, mh, false);
     }
-    #[cfg(windows)]
-    if gpu::pageflip() {
+    if platform::gpu::pageflip() {
         return 1;
     }
     let nonzero = {
@@ -1678,7 +1592,7 @@ pub unsafe fn pageflip() -> u32 {
             .count()
     };
     if nonzero > 0 {
-        present_current();
+        platform::present_current();
     }
     1
 }
@@ -1686,16 +1600,14 @@ pub unsafe fn restore() -> u32 {
     log_line!("[LIFECYCLE] restore begin");
     // Retail THRASH_restore resets the pacing limiter and aborts/waits the
     // current GPU frame before a mode transition.
-    #[cfg(windows)]
-    gpu::restore_reset();
+    platform::gpu::restore_reset();
     log_line!("[LIFECYCLE] restore complete");
     1
 }
 pub unsafe fn treset() -> u32 {
     load_phase(5, "treset");
     log_line!("treset");
-    #[cfg(windows)]
-    if gpu::treset() {
+    if platform::gpu::treset() {
         return 1;
     }
     // CPU fallback must also clear the texture table and reset the handle
@@ -1708,16 +1620,14 @@ pub unsafe fn treset() -> u32 {
     1
 }
 unsafe fn sync_impl(kind: u32, caller: Option<(usize, usize)>) -> u32 {
-    let _ = (kind, caller);
     load_phase(6, "sync");
     log_line!(format!("sync {kind}"));
     // Retail sub_10021320: a1==0 does the load-slide bookkeeping; a1!=0
     // waits for vkQueueWaitIdle on the graphics queue.  Both return 0.
-    #[cfg(windows)]
     if kind != 0 {
-        gpu::sync_wait_idle();
+        platform::gpu::sync_wait_idle();
     } else {
-        gpu::sync0_pending_mode(caller);
+        platform::gpu::sync0_pending_mode(caller);
     }
     0
 }
@@ -1733,10 +1643,8 @@ unsafe extern "C" fn sync_with_caller(caller: usize, stack: usize, kind: u32) ->
 
 // Draw entry points are accepted and counted; the Vulkan batching lands in D1+.
 unsafe fn draw_line_impl(a: usize, b: usize, caller: Option<usize>) -> u32 {
-    let _ = (a, b, caller);
     log_draw("line", 1);
-    #[cfg(windows)]
-    if gpu::draw_line_caller(a, b, caller) {
+    if platform::gpu::draw_line_caller(a, b, caller) {
         return 1;
     }
     1
@@ -1747,10 +1655,8 @@ pub unsafe fn draw_line(a: usize, b: usize) -> u32 {
 }
 
 unsafe fn draw_linestrip_impl(count: u32, verts: usize, caller: Option<usize>) -> u32 {
-    let _ = (verts, caller);
     log_draw("linestrip", count);
-    #[cfg(windows)]
-    if gpu::draw_linestrip_caller(count, verts, caller) {
+    if platform::gpu::draw_linestrip_caller(count, verts, caller) {
         return 1;
     }
     1
@@ -1775,10 +1681,8 @@ mod ini_tests {
     }
 }
 pub unsafe fn draw_linemesh(count: u32, verts: usize, indices: usize) -> u32 {
-    let _ = (verts, indices);
     log_draw("linemesh", count);
-    #[cfg(windows)]
-    if gpu::draw_linemesh(count, verts, indices) {
+    if platform::gpu::draw_linemesh(count, verts, indices) {
         return 1;
     }
     1
@@ -1805,8 +1709,7 @@ pub unsafe fn draw_pointmesh(count: u32, _verts: usize, _indices: usize) -> u32 
 }
 pub unsafe fn draw_quad(a: usize, b: usize, c: usize, d: usize) -> u32 {
     log_draw("quad", 4);
-    #[cfg(windows)]
-    if gpu::draw_quad(a, b, c, d) {
+    if platform::gpu::draw_quad(a, b, c, d) {
         return 1;
     }
     draw_quad_cpu(a, b, c, d)
@@ -1822,8 +1725,7 @@ unsafe fn draw_quad_cpu(a: usize, b: usize, c: usize, d: usize) -> u32 {
 }
 pub unsafe fn draw_quadmesh(count: u32, verts: usize, indices: usize) -> u32 {
     log_draw("quadmesh", count);
-    #[cfg(windows)]
-    if gpu::draw_quadmesh(count, verts, indices) {
+    if platform::gpu::draw_quadmesh(count, verts, indices) {
         return 1;
     }
     draw_quadmesh_cpu(count, verts, indices)
@@ -1846,8 +1748,7 @@ unsafe fn draw_quadmesh_cpu(count: u32, verts: usize, indices: usize) -> u32 {
 }
 pub unsafe fn draw_tri(a: usize, b: usize, c: usize) -> u32 {
     log_draw("tri", 3);
-    #[cfg(windows)]
-    if gpu::draw_tri(a, b, c) {
+    if platform::gpu::draw_tri(a, b, c) {
         return 1;
     }
     draw_tri_cpu(a, b, c)
@@ -1860,8 +1761,7 @@ unsafe fn draw_tri_cpu(a: usize, b: usize, c: usize) -> u32 {
 }
 pub unsafe fn draw_trifan(count: u32, verts: usize) -> u32 {
     log_draw("trifan", count);
-    #[cfg(windows)]
-    if gpu::draw_trifan(count, verts) {
+    if platform::gpu::draw_trifan(count, verts) {
         return 1;
     }
     draw_trifan_cpu(count, verts)
@@ -1881,8 +1781,7 @@ unsafe fn draw_trifan_cpu(count: u32, verts: usize) -> u32 {
 }
 pub unsafe fn draw_trimesh(count: u32, verts: usize, indices: usize) -> u32 {
     log_draw("trimesh", count);
-    #[cfg(windows)]
-    if gpu::draw_trimesh(count, verts, indices) {
+    if platform::gpu::draw_trimesh(count, verts, indices) {
         return 1;
     }
     draw_trimesh_cpu(count, verts, indices)
@@ -1904,8 +1803,7 @@ unsafe fn draw_trimesh_cpu(count: u32, verts: usize, indices: usize) -> u32 {
 }
 pub unsafe fn draw_tristrip(count: u32, verts: usize) -> u32 {
     log_draw("tristrip", count);
-    #[cfg(windows)]
-    if gpu::draw_tristrip(count, verts) {
+    if platform::gpu::draw_tristrip(count, verts) {
         return 1;
     }
     draw_tristrip_cpu(count, verts)
@@ -1955,8 +1853,7 @@ pub unsafe fn getstate(key: u32) -> u32 {
     if key >= 0x400 {
         return 1;
     }
-    #[cfg(windows)]
-    if let Some(v) = gpu::getstate(key) {
+    if let Some(v) = platform::gpu::getstate(key) {
         return v;
     }
     // CPU fallback / before the renderer exists: retail reads its 0x400-entry
@@ -1971,9 +1868,8 @@ pub unsafe fn getstate(key: u32) -> u32 {
 }
 
 pub unsafe fn tfree(handle: u32) -> u32 {
-    #[cfg(windows)]
     {
-        let _ = gpu::tfree(handle);
+        let _ = platform::gpu::tfree(handle);
     }
     // CPU fallback: remove the texture and clear the current binding if it
     // referenced the freed handle (retail sub_100338D0 clears bound texture
@@ -2003,18 +1899,16 @@ pub unsafe fn tupdaterect(
 }
 
 pub unsafe fn drawsprite(obj: usize, vertex: usize) -> u32 {
-    #[cfg(windows)]
     {
-        let _ = gpu::draw_sprite(obj, vertex);
+        let _ = platform::gpu::draw_sprite(obj, vertex);
     }
     let _ = (obj, vertex);
     1
 }
 
 pub unsafe fn drawspritemesh(count: u32, verts: usize, indices: usize) -> u32 {
-    #[cfg(windows)]
     {
-        let _ = gpu::draw_spritemesh(count, verts, indices);
+        let _ = platform::gpu::draw_spritemesh(count, verts, indices);
     }
     let _ = (count, verts, indices);
     1
@@ -2159,8 +2053,7 @@ pub unsafe extern "C" fn drawline_export(a: usize, b: usize) -> u32 {
 #[cfg(target_arch = "x86")]
 unsafe extern "C" fn draw_tri_with_caller(caller: usize, a: usize, b: usize, c: usize) -> u32 {
     log_draw("tri", 3);
-    #[cfg(windows)]
-    if gpu::draw_tri_caller(a, b, c, Some(caller)) {
+    if platform::gpu::draw_tri_caller(a, b, c, Some(caller)) {
         return 1;
     }
     draw_tri_cpu(a, b, c)
@@ -2175,8 +2068,7 @@ pub unsafe extern "C" fn drawtri_export(a: usize, b: usize, c: usize) -> u32 {
 #[cfg(target_arch = "x86")]
 unsafe extern "C" fn draw_trifan_with_caller(caller: usize, count: u32, verts: usize) -> u32 {
     log_draw("trifan", count);
-    #[cfg(windows)]
-    if gpu::draw_trifan_caller(count, verts, Some(caller)) {
+    if platform::gpu::draw_trifan_caller(count, verts, Some(caller)) {
         return 1;
     }
     draw_trifan_cpu(count, verts)
@@ -2196,8 +2088,7 @@ unsafe extern "C" fn draw_trimesh_with_caller(
     indices: usize,
 ) -> u32 {
     log_draw("trimesh", count);
-    #[cfg(windows)]
-    if gpu::draw_trimesh_caller(count, verts, indices, Some(caller)) {
+    if platform::gpu::draw_trimesh_caller(count, verts, indices, Some(caller)) {
         return 1;
     }
     draw_trimesh_cpu(count, verts, indices)
@@ -2212,8 +2103,7 @@ pub unsafe extern "C" fn drawtrimesh_export(count: u32, verts: usize, indices: u
 #[cfg(target_arch = "x86")]
 unsafe extern "C" fn draw_tristrip_with_caller(caller: usize, count: u32, verts: usize) -> u32 {
     log_draw("tristrip", count);
-    #[cfg(windows)]
-    if gpu::draw_tristrip_caller(count, verts, Some(caller)) {
+    if platform::gpu::draw_tristrip_caller(count, verts, Some(caller)) {
         return 1;
     }
     draw_tristrip_cpu(count, verts)
@@ -2233,8 +2123,7 @@ unsafe extern "C" fn draw_linemesh_with_caller(
     indices: usize,
 ) -> u32 {
     log_draw("linemesh", count);
-    #[cfg(windows)]
-    if gpu::draw_linemesh_caller(count, verts, indices, Some(caller)) {
+    if platform::gpu::draw_linemesh_caller(count, verts, indices, Some(caller)) {
         return 1;
     }
     1
@@ -2253,9 +2142,8 @@ pub unsafe extern "C" fn drawlinestrip_export(count: u32, verts: usize) -> u32 {
 }
 #[cfg(target_arch = "x86")]
 unsafe extern "C" fn drawsprite_with_caller(caller: usize, obj: usize, vertex: usize) -> u32 {
-    #[cfg(windows)]
     {
-        let _ = gpu::draw_sprite_caller(obj, vertex, Some(caller));
+        let _ = platform::gpu::draw_sprite_caller(obj, vertex, Some(caller));
     }
     let _ = (caller, obj, vertex);
     1
@@ -2274,9 +2162,8 @@ unsafe extern "C" fn drawspritemesh_with_caller(
     verts: usize,
     indices: usize,
 ) -> u32 {
-    #[cfg(windows)]
     {
-        let _ = gpu::draw_spritemesh_caller(count, verts, indices, Some(caller));
+        let _ = platform::gpu::draw_spritemesh_caller(count, verts, indices, Some(caller));
     }
     let _ = (caller, count, verts, indices);
     1
@@ -2301,8 +2188,7 @@ unsafe extern "C" fn draw_quad_with_caller(
     d: usize,
 ) -> u32 {
     log_draw("quad", 4);
-    #[cfg(windows)]
-    if gpu::draw_quad_caller(a, b, c, d, Some(caller)) {
+    if platform::gpu::draw_quad_caller(a, b, c, d, Some(caller)) {
         return 1;
     }
     draw_quad_cpu(a, b, c, d)
@@ -2323,8 +2209,7 @@ unsafe extern "C" fn draw_quadmesh_with_caller(
     indices: usize,
 ) -> u32 {
     log_draw("quadmesh", count);
-    #[cfg(windows)]
-    if gpu::draw_quadmesh_caller(count, verts, indices, Some(caller), caller_ebp) {
+    if platform::gpu::draw_quadmesh_caller(count, verts, indices, Some(caller), caller_ebp) {
         return 1;
     }
     draw_quadmesh_cpu(count, verts, indices)

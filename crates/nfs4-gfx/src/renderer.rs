@@ -31,122 +31,11 @@ use std::path::PathBuf;
 
 use anyhow::{anyhow, Context, Result};
 
-#[cfg(windows)]
-#[link(name = "kernel32")]
-extern "system" {
-    fn GetModuleHandleW(name: *const u16) -> isize;
-    fn CreateWaitableTimerExW(
-        attrs: *const std::ffi::c_void,
-        name: *const u16,
-        flags: u32,
-        access: u32,
-    ) -> isize;
-    fn CreateWaitableTimerW(attrs: *const std::ffi::c_void, manual: i32, name: *const u16)
-        -> isize;
-    fn SetWaitableTimer(
-        timer: isize,
-        due: *const i64,
-        period: i32,
-        completion: *const std::ffi::c_void,
-        arg: *const std::ffi::c_void,
-        resume: i32,
-    ) -> i32;
-    fn WaitForSingleObject(handle: isize, ms: u32) -> u32;
-    fn Sleep(ms: u32);
-}
-#[cfg(windows)]
-#[link(name = "user32")]
-extern "system" {
-    fn MonitorFromWindow(hwnd: isize, flags: u32) -> isize;
-    fn GetForegroundWindow() -> isize;
-    fn IsWindowVisible(hwnd: isize) -> i32;
-    fn IsIconic(hwnd: isize) -> i32;
-}
 use ash::vk;
 
 use crate::thrash::Rvx;
 
 static DRAWS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
-/// Retail 0x10007A70 uses a high-resolution waitable timer for mode/FPS
-/// pacing; std::thread::sleep on Windows has ~15.6ms granularity.
-fn sleep_precise(d: std::time::Duration) {
-    #[cfg(windows)]
-    unsafe {
-        use std::sync::OnceLock;
-        static TIMER: OnceLock<isize> = OnceLock::new();
-        let timer = *TIMER.get_or_init(|| {
-            // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION = 2; TIMER_ALL_ACCESS.
-            let h = CreateWaitableTimerExW(std::ptr::null(), std::ptr::null(), 2, 0x1F_0003);
-            if h != 0 {
-                h
-            } else {
-                CreateWaitableTimerW(std::ptr::null(), 0, std::ptr::null())
-            }
-        });
-        if timer != 0 {
-            let nanos = d.as_nanos().max(100);
-            let due = -((nanos / 100) as i64);
-            if SetWaitableTimer(timer, &due, 0, std::ptr::null(), std::ptr::null(), 0) != 0 {
-                let _ = WaitForSingleObject(timer, u32::MAX);
-                return;
-            }
-        }
-    }
-    std::thread::sleep(d);
-}
-
-/// Retail 0x100249E0: acquire FSE; if it returns INITIALIZATION_FAILED while
-/// the window is visible but not foreground, wait up to 250 ms for the window
-/// to become foreground and retry once.
-#[cfg(windows)]
-unsafe fn acquire_fse_with_retry(
-    instance: &ash::Instance,
-    device: &ash::Device,
-    swapchain: vk::SwapchainKHR,
-    hwnd: isize,
-) -> bool {
-    let fse = ash::ext::full_screen_exclusive::Device::new(instance, device);
-    let mut res = fse.acquire_full_screen_exclusive_mode(swapchain);
-    if let Err(e) = res {
-        if e == vk::Result::ERROR_INITIALIZATION_FAILED
-            && GetForegroundWindow() != hwnd
-            && IsWindowVisible(hwnd) != 0
-            && IsIconic(hwnd) == 0
-        {
-            let mut waited_ms = 0u32;
-            for _ in 0..40 {
-                Sleep(10);
-                waited_ms += 10;
-                if GetForegroundWindow() == hwnd {
-                    res = fse.acquire_full_screen_exclusive_mode(swapchain);
-                    break;
-                }
-            }
-            log::info!(
-                "[WINDOW] exclusive foreground retry result={} waitedMs={}.",
-                match res {
-                    Ok(()) => 0,
-                    Err(e) => e.as_raw(),
-                },
-                waited_ms
-            );
-        }
-    }
-    match res {
-        Ok(()) => {
-            log::info!("[WINDOW] Exclusive fullscreen: active.");
-            true
-        }
-        Err(e) => {
-            log::warn!(
-                "[WINDOW] Exclusive fullscreen unavailable (Vulkan result {}); trying another presentation mode.",
-                e.as_raw()
-            );
-            false
-        }
-    }
-}
 
 /// Retail 0x1002F820/0x1003D590 uses one main command buffer, one frame
 /// fence and one acquire semaphore (0x1002E470 logs "acquire=1
@@ -382,9 +271,7 @@ fn choose_present_mode(modes: &[vk::PresentModeKHR], prefer_uncapped: bool) -> v
 /// Retail 0x100249E0 FSE alternate present-mode retry: when the selected
 /// mode is MAILBOX and IMMEDIATE is available (or vice versa), retry FSE with
 /// the other mode before falling back to the borderless swapchain.
-// Only the Windows FSE retry calls this in production; tests cover the
-// selection logic on every host.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg(any(windows, test))]
 fn alternate_present_mode(
     current: vk::PresentModeKHR,
     modes: &[vk::PresentModeKHR],
@@ -398,130 +285,6 @@ fn alternate_present_mode(
         }
         _ => None,
     }
-}
-
-struct CreatedSwapchain {
-    swapchain: vk::SwapchainKHR,
-    images: Vec<vk::Image>,
-    present_mode: vk::PresentModeKHR,
-    min_image_count: u32,
-    fse_active: bool,
-}
-
-/// Create a swapchain with the selected present mode; when exclusive
-/// fullscreen was requested, try retail 0x100249E0's alternate MAILBOX <->
-/// IMMEDIATE retry, then fall back to a borderless swapchain without the FSE
-/// pNext chain.
-#[allow(clippy::too_many_arguments)]
-// On non-Windows the FSE retry block is compiled out, leaving these
-// bindings read-only; keep one cross-platform swapchain path.
-#[cfg_attr(not(windows), allow(unused_mut))]
-unsafe fn create_swapchain_with_fse_retry(
-    instance: &ash::Instance,
-    device: &ash::Device,
-    swapchain_fn: &ash::khr::swapchain::Device,
-    caps: &vk::SurfaceCapabilitiesKHR,
-    surface: vk::SurfaceKHR,
-    format: vk::Format,
-    extent: vk::Extent2D,
-    present_modes: &[vk::PresentModeKHR],
-    preferred_present_mode: vk::PresentModeKHR,
-    triple: bool,
-    fse_requested: bool,
-    fse_hwnd: isize,
-) -> Result<CreatedSwapchain> {
-    let mut present_mode = preferred_present_mode;
-    let mut min_image_count = desired_swapchain_images(caps, present_mode, triple);
-    let create_fse_hwnd = if fse_requested { fse_hwnd } else { 0 };
-    let (mut swapchain, mut images) = create_swapchain(
-        swapchain_fn,
-        caps,
-        surface,
-        min_image_count,
-        format,
-        present_mode,
-        extent,
-        create_fse_hwnd,
-    )?;
-    let mut fse_active = false;
-    #[cfg(windows)]
-    if fse_requested && fse_hwnd != 0 {
-        fse_active = acquire_fse_with_retry(instance, device, swapchain, fse_hwnd);
-        if !fse_active {
-            let recreate_borderless =
-                |present_mode: vk::PresentModeKHR,
-                 swapchain: vk::SwapchainKHR|
-                 -> Result<(vk::SwapchainKHR, Vec<vk::Image>, u32)> {
-                    let fallback_count = desired_swapchain_images(caps, present_mode, triple);
-                    swapchain_fn.destroy_swapchain(swapchain, None);
-                    let (s3, i3) = create_swapchain(
-                        swapchain_fn,
-                        caps,
-                        surface,
-                        fallback_count,
-                        format,
-                        present_mode,
-                        extent,
-                        0,
-                    )?;
-                    log::info!(
-                        "full-screen exclusive fallback present={} borderless",
-                        present_mode.as_raw()
-                    );
-                    Ok((s3, i3, fallback_count))
-                };
-            if let Some(alt) = alternate_present_mode(present_mode, present_modes) {
-                swapchain_fn.destroy_swapchain(swapchain, None);
-                let alt_count = desired_swapchain_images(caps, alt, triple);
-                let (s2, i2) = create_swapchain(
-                    swapchain_fn,
-                    caps,
-                    surface,
-                    alt_count,
-                    format,
-                    alt,
-                    extent,
-                    fse_hwnd,
-                )?;
-                if acquire_fse_with_retry(instance, device, s2, fse_hwnd) {
-                    swapchain = s2;
-                    images = i2;
-                    present_mode = alt;
-                    min_image_count = alt_count;
-                    fse_active = true;
-                    log::info!(
-                        "full-screen exclusive alternate retry present={} active",
-                        alt.as_raw()
-                    );
-                } else {
-                    let fallback_present = preferred_present_mode;
-                    let (s3, i3, n3) = recreate_borderless(fallback_present, s2)?;
-                    swapchain = s3;
-                    images = i3;
-                    present_mode = fallback_present;
-                    min_image_count = n3;
-                }
-            } else {
-                let fallback_present = preferred_present_mode;
-                let (s3, i3, n3) = recreate_borderless(fallback_present, swapchain)?;
-                swapchain = s3;
-                images = i3;
-                present_mode = fallback_present;
-                min_image_count = n3;
-            }
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (instance, device, present_modes, fse_requested, fse_hwnd);
-    }
-    Ok(CreatedSwapchain {
-        swapchain,
-        images,
-        present_mode,
-        min_image_count,
-        fse_active,
-    })
 }
 
 fn desired_swapchain_images(
@@ -1002,12 +765,8 @@ pub struct Renderer {
     pipeline_cache_path: Option<PathBuf>,
     swapchain_fn: ash::khr::swapchain::Device,
     pub swapchain: vk::SwapchainKHR,
-    #[cfg(windows)]
-    hwnd: isize,
-    /// Set during init; read only by the Windows full-screen-exclusive path.
-    #[cfg_attr(not(windows), allow(dead_code))]
-    fse_supported: bool,
-    fse_active: bool,
+    /// Opaque OS state (HWND/FSE on Windows; zero-sized elsewhere).
+    platform: platform::Platform,
     swapchain_images: Vec<vk::Image>,
     swapchain_views: Vec<vk::ImageView>,
     pub format: vk::Format,
@@ -1248,20 +1007,14 @@ fn depth_dump_enabled_for(samples: vk::SampleCountFlags) -> bool {
     depth_dump_requested() && samples == vk::SampleCountFlags::TYPE_8
 }
 
-#[derive(Clone, Copy)]
-enum SurfaceSource<'a> {
-    #[cfg(feature = "sdl")]
-    Sdl(&'a sdl3::video::Window),
-    #[cfg(windows)]
-    Win32(isize),
-    #[cfg(not(feature = "sdl"))]
-    _Marker(std::marker::PhantomData<&'a ()>),
-}
-
 static PRESENT_MAILBOX: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// [Display] WindowMode=4 asks for VK_EXT_full_screen_exclusive.
 static FULLSCREEN_EXCLUSIVE_REQUESTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
+
+pub(super) fn fullscreen_exclusive_requested() -> bool {
+    FULLSCREEN_EXCLUSIVE_REQUESTED.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 pub fn set_fullscreen_exclusive_requested(enabled: bool) {
     FULLSCREEN_EXCLUSIVE_REQUESTED.store(enabled, std::sync::atomic::Ordering::Relaxed);
@@ -1395,6 +1148,7 @@ mod draw;
 mod helpers;
 mod init;
 mod overlay;
+pub(crate) mod platform;
 mod state;
 mod texture;
 mod window;

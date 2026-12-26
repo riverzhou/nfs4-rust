@@ -37,6 +37,8 @@ pub(super) fn create_swapchain(
     {
         usage |= vk::ImageUsageFlags::TRANSFER_DST;
     }
+    // The FSE pNext chain below is Windows-only; elsewhere `info` stays read-only.
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut info = vk::SwapchainCreateInfoKHR::default()
         .surface(surface)
         .min_image_count(min_image_count)

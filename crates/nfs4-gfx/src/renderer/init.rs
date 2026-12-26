@@ -18,6 +18,8 @@ impl Renderer {
     ) -> Result<Self> {
         let entry = load_vulkan_entry()?;
 
+        // Only the Windows and macOS FSE/portability blocks push extensions.
+        #[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_mut))]
         let mut extension_names: Vec<CString> = match source {
             #[cfg(feature = "sdl")]
             SurfaceSource::Sdl(window) => window
@@ -43,6 +45,8 @@ impl Renderer {
             #[cfg(not(feature = "sdl"))]
             SurfaceSource::_Marker(_) => 0,
         };
+        // Mutated only by the Windows FSE block below.
+        #[cfg_attr(not(windows), allow(unused_mut))]
         let mut fse_instance = false;
         #[cfg(windows)]
         if win32_hwnd != 0
@@ -308,6 +312,8 @@ impl Renderer {
             fse_instance as u8,
             fse_supported as u8
         );
+        // Mutated only by the Windows surface-capability probe below.
+        #[cfg_attr(not(windows), allow(unused_mut))]
         let mut fse_requested = fse_requested_cfg && fse_supported;
         #[cfg(windows)]
         if fse_requested && win32_hwnd != 0 {

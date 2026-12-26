@@ -7010,10 +7010,12 @@ impl Engine {
             // 3/4 corners and a2 depends on the chunk list the record came
             // from (`sub_435080` calls `sub_523520` with a2 = 0, 10, 6, 0 for
             // the (v50,10) / (v50+1,7) / 8 / 9 lists).  `sub_523810` then
-            // walks the buckets 3999 -> 0, FIFO within a bucket; the four
-            // lists were inserted into the shared bucket array in the call
-            // order above, so a tie keeps (list call order, block-table
-            // order, chunk call order, polygon order).
+            // walks the buckets 3999 -> 0, FIFO within a bucket.  Round 739:
+            // `sub_435A30` only clears the 256 alpha buckets (`5234E0(0)`),
+            // never the 4000 depth buckets, so a record inserted by an earlier
+            // block stays ahead of any later block in the same bucket.  A tie
+            // therefore keeps (block-table order, then the per-block list call
+            // order above 0,1,3,2, then chunk call order, polygon order).
             // The old exact-depth sort put e.g. INF2 quadA (a2=10, mean_w
             // 102.56 -> bucket 788) before LMP1 (a2=0, 99.77 -> 846) where
             // the oracle has LMP1 first.
@@ -7113,8 +7115,8 @@ impl Engine {
             if !keep_record_order {
                 records.sort_by(|a, b| {
                     b.5.cmp(&a.5) // bucket desc (3999 -> 0)
-                        .then_with(|| a.6.cmp(&b.6)) // list call order
-                        .then_with(|| a.7.cmp(&b.7)) // block table order
+                        .then_with(|| a.7.cmp(&b.7)) // block table order: the z buckets persist across blocks
+                        .then_with(|| a.6.cmp(&b.6)) // list call order (0,1,3,2) within the block
                         .then_with(|| a.8.cmp(&b.8)) // chunk call order
                         .then_with(|| a.9.cmp(&b.9)) // static before object
                         .then_with(|| a.0.cmp(&b.0)) // record emission order

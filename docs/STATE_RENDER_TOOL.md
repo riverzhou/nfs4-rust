@@ -189,6 +189,24 @@ cargo run -p nfs4-staterender -- --compare-only --out <engine.png> --tick 451
 问题（是 R731/R732 引擎自身的剩余像素对齐工作）。
 `--legacy-overlay r727_overlay_tick451.json + r725_grid_tick451.bin` 也复现同一 PNG sha。
 
+## 当前验收状态（Round 742，HEAD `16012af0`）
+
+标准 `gold_state` → 标准引擎，4K / MSAA 8 / `--frames 2`：
+
+| 帧 | changed_pixels | exact_equal | max | MAE RGB | 备注 |
+|---|---:|---|---:|---:|---|
+| tick451 | **0** | **true** | 0 | 0 | 0 diff |
+| tick640 | **1** | false | **1** | **4.0187757201646094e-08** | 唯一 diff `(1517,144)`：ours `(63,64,44)` vs gold `(63,64,45)`，1 LSB blue |
+
+- 8,294,399 / 8,294,400 像素逐字节相同；`nfs4-state-render tick640` 目前 **exit 4 是预期**，
+  `tick451` exit 0。
+- R733–R741 的过程数字：A 168→1→0，B 1,801→1,227→24→18→5→1。**最后 1 px 的根因 = NVIDIA 对 naga
+  FS 模块 FMix/Pow 的 SASS codegen 差**（R741；retail glslang FS SPIR-V 注入 → both 0 exact，仅诊断、
+  不可提交；naga-only 变体无效）→ 当前是已知 NV codegen 残差（UNKNOWN / partial），不是几何、深度、
+  coverage 或绘制顺序（R740 已逐 sample 证）。
+- 详见 [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) §6 与
+  `build/recon/round741/s4_gold741_REPORT.md`。
+
 ## 现在的边界（诚实状态）
 
 - **已接入引擎**：frame/camera/racers/cloud/hud 六个标准文件（通过上述无损过渡输入）。
@@ -199,13 +217,13 @@ cargo run -p nfs4-staterender -- --compare-only --out <engine.png> --tick 451
   `nfs4-gold-state.geometry@1` schema 解析顶点/draw/index/贴图引用，把 0x7D FSH
   解成 RGBA8 后上传到 draw 的 texture 位置。owncar、tick640 rivals、mirror 的
   R725 烘焙表与 RDC PNG 影子被替代；`NFS4_GOLD_STATE=0` 可强制旧内嵌 fallback
-  （env 未设或数据校验失败时也自动 fallback）。R736 验证：tick451 **0 diff**、
-  tick640 **24 px**，两张 PNG 的 sha256 与 R735 基线逐字节相同。
+  （env 未设或数据校验失败时也自动 fallback）。R736 验证（当时）：tick451 **0 diff**、
+  tick640 **24 px**（R740 后 tick640 1 px，见上节），两张 PNG 的 sha256 与 R735 基线逐字节相同。
 - **仍只做 manifest 校验（未进引擎）**：`globals.json / view.json / rng.json /
   weather.json`。HUD main 的 journal PNG 影子仍走原路径；tick451 的 rivals 仍走
   computed 路径（gold rivals 451 JSON 会被解析/校验，但 replay 会多 3590 px，默认
   不启用；`NFS4_GOLD_RIVAL_451=1` 是实验开关）。
 - `gold_state/` 与 FSH 贴图是**生成树 / 游戏派生数据**，已入 git（见 `STATE_FILESYSTEM.md`）。
-  本工具已提交任何游戏数据；`build/recon/round732/` 下的 PNG/报告也只是本地证据。
+  本工具本身不提交任何游戏数据（金标准数据由仓库授权提交）；`build/recon/round732/` 下的 PNG/报告也只是本地证据。
 - manifest 校验是严格的：R732 期间 root `gold_state` 有被 pretty-print 导致 size/sha
   与 manifest 不一致的情况，本工具会直接报错（这是预期的守门行为）。

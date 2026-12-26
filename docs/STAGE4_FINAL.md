@@ -35,6 +35,17 @@
 
 > **Round 704 文档同步（present (B) → R703；base `d51a66e9`，只读复核，无 cargo）**：present 基准只改报告，不改 gate。**R702 props 相位**（fix `f8dd5a82`→`7c7521dd`，base `8ee34ebf`，2 files +144/−15）两条规则：① 排序 = **4000 档 view-z 深度桶**，record 平均 view-space z 入 `clamp(int((avg_z − a2 + 6.0) * 8.0), 0, 3999)`（`sub_523520`），a2 四条 chunk 链表 = **0/10/6/0**，`sub_523810(a1=1)` 从 bucket **3999→0（远→近）**、桶内追加序，两个全局 horizon 对象 append list2 末尾并 clamp 3999 → 最先画；② 分类 = **material flags bit4**（`mat[8]&4`）：解码纹理有 alpha==0 texel 时由 `sub_532920`/`sub_530430` 置位、`sub_5334F0` 写 `mat[8]|=4; mat[9]=0xFF`，不是名字启发式（pairfinal 42 项 = oracle props 名集合、不含 STRF；FSH 复算 148/152）；改 `track.rs`（`texture_cutout`→`alpha_test`）+ `lib.rs`（`retail_props_sorted`）；band y720–960 >16 **689→225**、>64 97→2、MAE 0.720658115→0.718199428。**R703 FLG 动画帧**（fix `50013486`→`d51a66e9`，base `7c7521dd`，5 files +155/−46）：`sub_434690` 在 `animflags!=0 && texflags&0x20==0` 时 `material = raw + (dword_853B5C/(animflags>>3)) % (animflags&7)`；HILLS 仅 2 个 animflags=43 的多边形（raw 59，texflags 0x8000）→ step 5/count 3，tick451 **`(451/5)%3=0 → content 59 = FLG1`**（不是硬编码 FLG3/61；RDC image 1036 与 FSH 59 1024/1024 texel 全等）；`TextureAnim{raw,step,count}` + `Batch.anim` + draw loop 用 `sim_clock.ticks()` 解析 `tr:{content_at(tick)}`；band >16 **225→0**、>64 2→0、MAE **0.717470060**、band mean **0.0112359**、diff **16,658**、max **6**；全帧 diff 772,723、max 30；全帧 >16 **115,460 全在天空带（云）**，**非云 >16=0、>8=0、>4=8**；**非云 diff 52,474**（**1→50,987**、2→923、3→303、4→253、5→3、6→5，max 6），**diff=1 的 50,987 px 待归因**（R704 s4-diff1）。gate **7/7 numeric+raw PASS 不变、pending [P208]**；tests 44+275。§0 的 gate 表与 §6 的 gate 未变；详见 §5 与 [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)。
 
+> **Round 742 现状（最高准则，2026-12-26；HEAD `16012af0`）**：自 R725 起，唯一验收基准是 R725 金标准双帧
+> （`docs/gold_standard/tick451_countdown.png` / `tick640_gostart+2s.png`，见
+> [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)）。当前数字：
+> **tick451 = 0 diff（exact_equal）**；**tick640 = 1 px `(1517,144)` 1 LSB blue（ours 44 vs gold 45）**，
+> 8,294,399 / 8,294,400 像素一致，max_channel_diff 1，MAE RGB 4.019e-8（4.0187757201646094e-08）。
+> 成因 = NVIDIA 对 naga FS 模块的 FMix/Pow SASS codegen 差（R741；retail glslang FS SPIR-V 注入诊断 →
+> A/B both 0 exact，仅诊断、不可提交）。**双金标准 100% 尚未达成（B 不是 0）**。
+> 本页下文的旧 present (B)（旧 oracle 数字）/参考图数字是历史口径，不是当前验收；数据 gate 结论未变
+> （canonical default 7/7 numeric+raw PASS、pending [P208]、ready=false；本轮未重跑 gate）。
+> 过程与证据见 GOLD_STANDARD §6、[HANDOFF_2026-12-21_ROUND742.md](HANDOFF_2026-12-21_ROUND742.md) 与文末 Round 742 更新注。
+
 ## 0. 结论摘要
 
 当前 default（canonical）+ w2880 + run8 三条 tick451 gate 都是 `stage4_v4_gate PARTIAL_NOT_READY`、`ready=false`、
@@ -1123,3 +1134,33 @@ default R505 的 tile 回归 trace 另有 `build/recon/round672/default_actual_d
   `s1-collisionparse` 与 `s1-gap677`、Round 678 `s4-canonoverlay`（canonical default 基线 numeric+raw PASS 7、
   pending [P208]）、`s4-oracleaudit`（0/7 同 run 直接内存证据）与 `s1-gap678`（Stage1 698/3508/0/0，0 gaps）；
   等 P208 后续证据回来后再更新。在 `ready=false` 解除前，不得把本报告当作阶段 4 完成公告；阶段 5 已执行（report-only，见 [STAGE5_FINAL.md](STAGE5_FINAL.md)），参考图观感未达门槛。
+
+## Round 742 更新注（2026-12-26；金标准双帧现状，HEAD `16012af0`）
+
+- **口径**：自 R725（用户 2026-12-26 指定）起，唯一验收基准 = `docs/gold_standard/` 的 tick451 / tick640 双帧
+  （金标准两份 PNG + R725 全套 RDC/VB/raw dumps 已入 git；见
+  [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) 与 [STATE_TOOLS_MANUAL.md](STATE_TOOLS_MANUAL.md)）。
+  本页上文的 present (B)（R719/R720 = 0.715536868248）是旧 oracle 口径的历史记录，**不再是当前验收**。
+- **当前数字（HEAD `16012af0`；4K / MSAA 8 / `--frames 2`，标准 `gold_state/tick451|640`）**：
+  **tick451 = 0 diff（exact_equal）**；**tick640 = 1 px `(1517,144)` 1 LSB blue（ours 44 vs gold 45）**；
+  8,294,399 / 8,294,400 像素一致；max_channel_diff 1；MAE RGB 4.0187757201646094e-08；8 个 sample 中 7 个
+  blue 差 1（ours 45 vs gold 46），s6 同为 `(65,75,40)`。**B 不是 0 diff → 双金标准 100% 尚未达成。**
+- **过程（R733→R741）**：R733 `c4533651` slot-11 阴影组成 → A 168→1、B 1,801→1,227；R734 `573c9307`
+  cutout/prop record 按 view-z 排序 → A 1→0、B 1,227→24；R735 `f09800cd` LMP1 顶点序（无像素变化）；
+  R736 `cdfdd0c2` + `2cb25e89` gold_state geometry/FSH 直读 + MSAA per-sample probe（仍 24）；
+  R737 `8cdb7039` i686 对照（与 x64 PNG 逐字节同、仍 24）+ `9a81c83f` `sub_523520` 4000 深度桶 / FIFO
+  → 24→18；R738 `246f369e` sky cloud up-dot x87 80-bit → 24→11（叠 R737：18→5，13 px）；R739 `2d57464c`
+  同桶 tie 序 block-table-first（oracle ev948/ev950；仍 5）；R740 `16012af0` 去掉标线 ZR 的 state-24 NDC
+  深度偏置 12/32768（oracle ev600 `depthBiasRaw=0`）→ 5→1；R741 0 commit。
+- **最后 1 px 归因（R741）**：输入（uv_rhw / uv / texColor / rgb0 / visibility）与 oracle 逐位相同；
+  NVIDIA 对 naga FS 模块的 FMix/Pow SASS 降级与 retail glslang 模块不同（FMix blue −2 ULP
+  `0x3e3c3920` vs `0x3e3c3922`；Pow `0x3e36bffc` vs `0x3e36bffe`）；NV f32→UNORM8 翻点实测
+  `0x3e36c000` = 11696/65536，ours 在翻点下 4 ULP。**retail glslang FS SPIR-V 注入诊断 → A 0 / B 0
+  both exact_equal**（不可提交）；naga-only WGSL 变体 V1–V4 无效或更糟（V1 44 px）。→ 已知 NV codegen
+  残差 / UNKNOWN，不是几何、深度、coverage、采样或 draw 顺序差。
+- **未变项**：Stage 4 gate canonical default 7/7 numeric+raw PASS、pending **[P208]**（1 ULP）、ready=false /
+  PARTIAL_NOT_READY；阶段 1/2/3 结论未变；参考图观感（R686 report-only）未达门槛，结论未变。
+  本轮只改文档（docs-only），未跑 cargo、未重跑 gate、未 launch。
+- 详见 [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) §6、
+  [HANDOFF_2026-12-21_ROUND742.md](HANDOFF_2026-12-21_ROUND742.md)、
+  [STATE_TOOLS_MANUAL.md](STATE_TOOLS_MANUAL.md) §0.1。

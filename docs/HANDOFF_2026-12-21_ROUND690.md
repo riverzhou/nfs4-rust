@@ -1,5 +1,9 @@
 # Round 690 交接：P208 配对审计 = 317/318 是任何双射下的最优上限（非 gate bug）；新增五阶段总状态索引 `docs/PHASE_STATUS.md`
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。HEAD 前 `3e1bbd7a`。本轮 docs-only（`c923a5cf`→`8e64f485`）。
 
 ## 1. 计数 / 测试

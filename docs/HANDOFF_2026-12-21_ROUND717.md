@@ -1,5 +1,9 @@
 # Round 717 交接（goal tick451 收尾）：**21/24 是 tick451 cloud overlay 的 v 差一个 scroll step（RDC VB ev27）→ 用 CLOUD_TICK451_OVERLAY_V_BITS 修 → 非云 24→3**；剩 3 px = FS codegen 1 + MSAA edge 2
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-26。BASE 前 `c4ba3104`。commit `761596cc`→`4f41ddbb`（2 files +62/−3：sky.rs、sky_cloud_tick451.rs）。
 
 ## 1. R717 结果

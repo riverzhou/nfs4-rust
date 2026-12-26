@@ -1,5 +1,9 @@
 # Round 705 交接（goal tick451 收尾 第 7 轮）：same-run 云 ablation：12,466 里 **9,798 证明是 per-run 云**；余 2,676 = additive glow 1,690（R+1）+ scene/HUD ±1 rounding 986；纯 sky-gradient = 0；10 P207 px = HUD 面板 alpha/glyph rounding
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `70cba037`。无代码改动（无 commit）。
 
 ## 1. s4-skyres705（无 commit）

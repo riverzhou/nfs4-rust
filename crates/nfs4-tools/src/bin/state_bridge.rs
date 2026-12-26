@@ -8,8 +8,9 @@
 //! ```
 //!
 //! Only fields with a dump-backed retail counterpart are compared strictly:
-//! `lap` (retail `laps_completed + 1`), `position` (retail player `rank`) and
-//! `racers` (retail `racers.count`). Everything else is reported as INFO:
+//! `lap` (retail `laps_completed + 1`), `position` (retail player `rank`),
+//! `racers` (retail `racers.count`) and `laps` (`race.total_laps`).
+//! Everything else is reported as INFO:
 //! the retail HUD `TIME` is a lap clock (not the race clock we extract), the
 //! best lap shown on screen comes from records and is not in the dump, and the
 //! HUD speed source has not been proven to be `racer.speed_mps`.
@@ -76,7 +77,7 @@ fn compare(engine: &EngineHudState, retail: &RetailRaceView) -> Vec<Check> {
         return out;
     };
 
-    let retail_lap_display = player.laps_completed + 1;
+    let retail_lap_display = player.laps_completed.saturating_add(1);
     let ok = engine.lap == retail_lap_display;
     out.push(Check {
         name: "lap",

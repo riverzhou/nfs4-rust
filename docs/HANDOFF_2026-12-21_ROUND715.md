@@ -1,5 +1,9 @@
 # Round 715 交接（goal tick451 收尾）：46 px 归属已定 —— 不是 resolve/composite，是 **MSAA sample 写入的 UNORM8 转换**（硬件 12-bit 截断规则 round(floor(f*4096)*255/4096) 60/60）；oracle 同规则；剩 46 = outColor 1–5 ULP（shader 算术）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-26。BASE 前 `5a9583ad`。R715 无改动（worktree clean，无 commit）。
 
 ## 1. R715 结果

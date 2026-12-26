@@ -1,5 +1,9 @@
 # Round 695 交接：205 trailing-caveat 复审（A=4 补注 / B=196 诚实保留 / C=5 可忽略）；trailing 205→201
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。HEAD 前 `683a9fe8`。本轮 docs-only（`7844a81c`→`7b624e52`）。
 
 ## 1. 计数

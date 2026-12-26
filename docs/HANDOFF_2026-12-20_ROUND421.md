@@ -1,3 +1,7 @@
 # Round 421 交接：lower direct-call成功→upper/lower 30/30 mirror sky rows全字段raw oracle闭合；纯Python port sub456C00 11/15 calls exact，余3顶点UV1ULP
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 阶段4仍partial；离线无新抓帧/无源码改动。p4-next lower direct-call sub456C00成功：lower builder sub4CB610队列16records；每record[top i,top i+1,bottom i+1,bottom i]；patch bounds+flags/count；映射rec04_012→17,rec05_012→18,rec05_023→19,...rec11_023→31；lower rows17..31全部15行全8字段raw exact；upper15+lower15=**30/30 rows全字段raw u32 0ULP oracle闭合**（Unicorn执行retail代码oracle,非纯Rust runtime公式）。p4-hud纯Python port sub456C00：init uh=f32(u*rhw),vh=f32(v*rhw),channels floats；clip顺序ymax,ymin,xmin,xmax；t=f32((out-bound)/(out-in));uh=out-(out-in)*t f32;z=f32(.2*(1-rhw)),inv=1/rhw,u=f32(uh*inv),v=f32(vh*inv),color round-to-nearest floor(x+.5)非截断,spec0。对upper oracle11/15 calls全u32 exact,48/53 vertices全8字段exact；per-field x/y/z/rhw/color/spec53/53,u/v50/53；剩3顶点UV差1ULP(rec04_023 v idx2/3,rec06_023 u/v,rec07_012 u,rec08_012 u)，未full exact不声称完成。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。证据build/recon/agent_round421/p4_rival/REPORT.md,lower_exact_final_rows.json,mirror_sky_upper_lower_oracle_raw.json,p4_hud/REPORT.md,port_result.json,port_sub456c00.py。

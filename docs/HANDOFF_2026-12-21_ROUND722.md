@@ -1,5 +1,9 @@
 # Round 722 交接（新 goal 发车帧终极一致 第 1 轮）：**run8 同 run 4K oracle 拿到（RDC PresentedImage）→ 引擎 4K 全帧只差 2 px（含云）**；订正：run8 RDC = seq3722 tick453（不是 tick451）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-26。BASE 前 `23e4480b`。commit `6ad90c8b`→`d3affa58`（sky.rs +12/−1：debug env NFS4_CAPTURED_CLOUD_RUN8_V_BITS）。
 
 ## 1. R722 结果（s4-samecapture722）

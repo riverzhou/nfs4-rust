@@ -1,5 +1,9 @@
 # Round 682 交接：**阶段 5 final 报告落地（final-HEAD 三图 reference run + 4K present 重测 + 20 项 checklist）**；结论诚实：参考图观感仍未达“最低通过”，不宣布整体完成
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。HEAD 前 `d2fc7417`。本轮 docs-only（新 `docs/STAGE5_FINAL.md` + PHASE_GOALS 阶段 5 blockquote）。
 
 ## 1. 计数 / 测试

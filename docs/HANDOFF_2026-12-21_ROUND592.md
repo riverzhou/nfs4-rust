@@ -1,5 +1,9 @@
 # Round 592 交接：证据重分级（verified 5618→760 名义→774），Wave1 全 20 + Wave2 前 12 函数 dump 数值对齐（15 verified / 17 partial），policy 收紧
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-21。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读；无新零售抓帧。HEAD 前 `5c7c769d`。本轮 8 个子代并行（wave1 a–f + wave2 a–b）。
 
 ## 1. 诚实证据重分级（commit `a253b8c3`，docs `49fd1542`）

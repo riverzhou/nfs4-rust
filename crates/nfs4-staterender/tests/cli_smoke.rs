@@ -329,6 +329,10 @@ fn tick_only_compare_only_uses_default_out_name_and_same_tick_gold() {
 #[test]
 fn tick451_tick_only_dry_run_uses_real_state_and_default_output() {
     let root = repo_root();
+    let default_png = root.join("build/state-render/tick451.png");
+    // A previous real render may already be present; dry-run must leave it
+    // byte-for-byte untouched (or absent if it did not exist before).
+    let before = fs::read(&default_png).ok();
     let (code, t) = run_text(&["tick451", "--dry-run"], &root);
     assert_eq!(code, Some(0), "{t}");
     assert!(
@@ -354,9 +358,10 @@ fn tick451_tick_only_dry_run_uses_real_state_and_default_output() {
     let emitted = root.join("build/state-render/tick451.legacy");
     assert!(emitted.join("overlay.json").is_file());
     assert!(emitted.join("cloud_grid.bin").is_file());
-    assert!(
-        !root.join("build/state-render/tick451.png").exists(),
-        "dry-run must not create the screenshot"
+    assert_eq!(
+        fs::read(&default_png).ok(),
+        before,
+        "dry-run must not create or modify the screenshot"
     );
 }
 

@@ -22,7 +22,10 @@ pub struct DecodedImage {
 
 impl DecodedImage {
     pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Result<Self> {
-        let expected = width as usize * height as usize * 4;
+        let expected = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|n| n.checked_mul(4))
+            .ok_or_else(|| anyhow::anyhow!("RGBA image size overflow for {width}x{height}"))?;
         if rgba.len() != expected {
             bail!(
                 "RGBA buffer is {} bytes, expected {expected} for {width}x{height}",
@@ -176,8 +179,10 @@ pub fn compare_pixels(engine: &DecodedImage, gold: &DecodedImage) -> Result<Pixe
     let mut pixel_hist = vec![0u64; 256];
     let mut bbox: Option<[u32; 4]> = None;
     let mut first_diff = None;
-    let mut diff_rows: Vec<u32> = Vec::new();
-    let mut diff_cols: Vec<u32> = Vec::new();
+    // Track rows/columns with O(height + width) flags instead of pushing one
+    // u32 per changed pixel and sorting them (66 MB worst case at 4K).
+    let mut diff_row_flags = vec![false; h as usize];
+    let mut diff_col_flags = vec![false; w as usize];
 
     let e_stride = w as usize * 4;
     let g_stride = gold.width as usize * 4;
@@ -224,15 +229,13 @@ pub fn compare_pixels(engine: &DecodedImage, gold: &DecodedImage) -> Result<Pixe
                     None => [x, y, x, y],
                     Some([x0, y0, x1, y1]) => [x0.min(x), y0.min(y), x1.max(x), y1.max(y)],
                 });
-                diff_rows.push(y);
-                diff_cols.push(x);
+                diff_row_flags[y as usize] = true;
+                diff_col_flags[x as usize] = true;
             }
         }
     }
-    diff_rows.sort_unstable();
-    diff_rows.dedup();
-    diff_cols.sort_unstable();
-    diff_cols.dedup();
+    let diff_rows = diff_row_flags.iter().filter(|&&b| b).count() as u64;
+    let diff_cols = diff_col_flags.iter().filter(|&&b| b).count() as u64;
 
     let channel_samples = total * 4;
     Ok(PixelDiff {
@@ -253,8 +256,8 @@ pub fn compare_pixels(engine: &DecodedImage, gold: &DecodedImage) -> Result<Pixe
         pixel_max_diff_histogram: pixel_hist,
         diff_bbox: bbox,
         first_diff,
-        diff_rows: diff_rows.len() as u64,
-        diff_cols: diff_cols.len() as u64,
+        diff_rows,
+        diff_cols,
         engine_pixels_sha256: engine.pixels_sha256(),
         gold_pixels_sha256: gold.pixels_sha256(),
     })

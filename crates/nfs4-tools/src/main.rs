@@ -180,6 +180,9 @@ fn viv_extract(path: &Path, out: &Path) -> Result<()> {
     let mut n = 0usize;
     for e in viv.entries() {
         let rel = e.name.replace('\\', "/");
+        if !nfs4_vfs::is_safe_relative(Path::new(&rel)) {
+            anyhow::bail!("refusing unsafe VIV member name {:?}", e.name);
+        }
         let dest = out.join(&rel);
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)?;

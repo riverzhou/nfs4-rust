@@ -1,5 +1,9 @@
 # Round 610 交接：分层批量（8 子代 ×28 个 tiny ≤64B 函数 = 224 个，218 verified / 6 partial）→ verified 1701 / partial 300
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-21。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读；无新采集。HEAD 前 `cafd6cb4`。本轮 8 子代：batch DA–DH，各 28 个 ≤64 B analysis_only。
 
 ## 1. 计数（Round610 末）

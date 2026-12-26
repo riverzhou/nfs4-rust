@@ -1,5 +1,9 @@
 # Round 712 交接（goal tick451 收尾）：owner 789 的 23 px — 未修，但包络收窄：oracle DebugPixel 值拿到；22/23 是 8/8 全覆盖；我们 fragment output 真的略差；下一步我们自己 shader debug
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `9f19c12b`。R712 无改动（无 commit）。
 
 ## 1. R712 s4-mip712（无 commit）

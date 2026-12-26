@@ -1,5 +1,9 @@
 # Round 703 交接（goal tick451 收尾）：**225>16 px 归零 — 根因 = FLG 旗帜多边形动画帧被硬编码 FLG3，tick451 实际是 FLG1（animflags=43 → (451/5)%3=0 → 59）**；4K MAE 0.718199→0.717470；非云 gt16 = 0
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `7c7521dd`。
 
 ## 1. R703 FLG 动画（`50013486`→`d51a66e9`，+155/−46）

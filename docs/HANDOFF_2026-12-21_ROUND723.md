@@ -1,5 +1,9 @@
 # Round 723 交接（新 goal 发车帧 100% 一致）：**AA=0 (1×) fresh 同 run 抓取成功 → AA 不能解决 2 px（1× 下同值仍在），1× 反而 13 px（多 11 个云行 Δ1）→ 8× 仍最好**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-26。BASE 前 `bfbd3a3e`。commit `648c06f7`→`d35089b5`（lib.rs + sky.rs +79/−1：debug env NFS4_MSAA、NFS4_CAPTURED_CLOUD_GRID_FILE、NFS4_CAPTURED_CLOUD_V_BITS）。
 
 ## 1. R723 s4-aacap723

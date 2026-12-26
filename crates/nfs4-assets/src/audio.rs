@@ -19,6 +19,8 @@ use crate::AssetError;
 
 const BNK_MAGIC: u32 = 0x6C4B_4E42; // "BNKl" little endian
 const GROUP_FRAMES: usize = 28;
+/// Upper bound for one PT header set; the largest retail slot has far fewer.
+const MAX_PT_VARIANTS: usize = 256;
 
 /// EA ADPCM predictor coefficients (20 entries, four per predictor).
 const COEF: [i32; 20] = [
@@ -94,10 +96,17 @@ impl Bank {
         let n = (h.frames as usize)
             .checked_mul(h.channels as usize)
             .ok_or(AssetError::BadValue("BNK frame count"))?;
-        let bps = (h.bits / 8).max(1) as usize;
+        let bps = match h.bits {
+            8 => 1usize,
+            16 => 2usize,
+            _ => return Err(AssetError::Unsupported("BNK PCM bit depth")),
+        };
         let start = h.data_offset as usize;
+        let byte_len = n
+            .checked_mul(bps)
+            .ok_or(AssetError::BadValue("BNK data offset"))?;
         let end = start
-            .checked_add(n * bps)
+            .checked_add(byte_len)
             .ok_or(AssetError::BadValue("BNK data offset"))?;
         let raw = self.data.get(start..end).ok_or(AssetError::Truncated)?;
         let mut out = Vec::with_capacity(n);
@@ -123,10 +132,18 @@ impl Bank {
         let groups = frames.div_ceil(GROUP_FRAMES);
         let group_bytes = 15 * ch;
         let start = h.data_offset as usize;
-        let end = start + groups * group_bytes;
+        let data_len = groups
+            .checked_mul(group_bytes)
+            .ok_or(AssetError::BadValue("BNK ADPCM frame count"))?;
+        let end = start
+            .checked_add(data_len)
+            .ok_or(AssetError::BadValue("BNK ADPCM data offset"))?;
         let data = self.data.get(start..end).ok_or(AssetError::Truncated)?;
+        let sample_count = frames
+            .checked_mul(ch)
+            .ok_or(AssetError::BadValue("BNK ADPCM frame count"))?;
 
-        let mut out = vec![0i16; frames * ch];
+        let mut out = vec![0i16; sample_count];
         let mut state = [(0i32, 0i32); 2];
         for frame in 0..frames {
             let g = (frame / GROUP_FRAMES) * group_bytes;
@@ -219,6 +236,9 @@ fn parse_pt_headers(data: &[u8], offset: usize) -> Result<Vec<PtHeader>, AssetEr
             break;
         }
         if code == 0xFE {
+            if headers.len() >= MAX_PT_VARIANTS {
+                return Err(AssetError::BadValue("PT variant count"));
+            }
             headers.push(PtHeader::default());
             continue;
         }
@@ -251,7 +271,11 @@ fn parse_pt_headers(data: &[u8], offset: usize) -> Result<Vec<PtHeader>, AssetEr
             0x84 => h.sample_rate = value,
             0x85 => h.frames = value,
             0x86 => h.loop_start = value,
-            0x87 => h.loop_end = value + 1,
+            0x87 => {
+                h.loop_end = value
+                    .checked_add(1)
+                    .ok_or(AssetError::BadValue("PT loop end"))?
+            }
             0x88 => h.data_offset = value,
             _ => {}
         }

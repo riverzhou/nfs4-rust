@@ -1,5 +1,9 @@
 # Round 711 交接（goal tick451 收尾）：**mirror 22 px 根因 = Round320 子 viewport 参数化错（retail 是全帧 viewport + 全局 px）→ 修后 21/22 消失；但 owner 789 新冒 23 px → 净 67→69**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `7390af75`。commit `cd6f78fa`→`9f19c12b`（仅 crates/nfs4-engine/src/lib.rs，+90/−107）。
 
 ## 1. R711 结果

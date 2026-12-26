@@ -1,3 +1,7 @@
 # Round 425 交接：double-UV链变体+独立纯Rust clipper使upper+lower30/30calls 106/106vertices全8字段raw exact；尚缺camera→queue builder纯Rust生成器，未改engine
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 阶段4仍partial；离线无新抓帧/无engine源码改动。p4-hud验证lower prev-first原样8/15calls;u49/v45; upper15/15。p4-next再加double-UV链变体：upper15/15calls53/53;lower**15/15calls53/53全字段exact**→upper+lower30/30calls、106/106ordered vertices全8字段raw u32 exact。最终公式：clip交点严格prev-first；t=f32((prev.coord−bound)/(prev.coord−cur.coord));field=f32(prev.field−(prev.field−cur.field)*t)；uh/vh插值保留double链最终仅存f32`z.uh=f32(out.uh−(out.uh−in.uh)*t)`不先round乘积；final inv=f32(1/rhw),u=f32(uh*inv),v=f32(vh*inv),z=f32((0.2f32 as f64)*(1−rhw)),color round-nearest floor(x+.5),spec0。独立纯Rust `mirror_sky_clip_port.rs`编译运行验证upper/lower calls各15/15exact0failed；z必须0.2f32 as f64否则1ULP。**未改engine**：纯Rust clipper仅接3×32B raw queue input；queue records来自Unicorn FPCW027F retail builder，camera/pose/focal→queue纯Rust生成器尚未port；不能拿固定records冒充动态formula。总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。证据build/recon/agent_round425/p4_hud/REPORT.md,lower_validation.json,trace_lower.py/log;p4_rival/REPORT.md,pure_port_final.py,final_pure_oracle_eval.json,mirror_sky_clip_port.rs,rust_port_validation.log。

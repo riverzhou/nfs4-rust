@@ -1,5 +1,9 @@
 # Round 628 交接：T2（≥257 B）开工 — 8 子代 ×12 = 96 + ja 12 → verified 4481 / partial 304
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-24。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读；无新采集。HEAD 前 `2e2364a2`。用户 2026-12-24 指示：恢复目标继续；核心手段=逆向反编译不是 hack 调参；**再开 200 轮会话**（goal maxGoalRounds 256→456，已 update_goal 设置 456）；每轮多开并行、每子代尽量多处理。
 
 ## 1. 计数（Round628 末）

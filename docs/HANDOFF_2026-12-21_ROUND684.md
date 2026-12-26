@@ -1,5 +1,9 @@
 # Round 684 交接：**rival_primary_k 的 retail 整数 HSV 公式找到（不是 state，可删 K）**；0.75 = 2880/3840 HUD 逻辑画布宽（2880 内存派生，非矛盾）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。HEAD 前 `e57b0991`。本轮 docs-only（`961043e4`→`7aa78b8a`）。
 
 ## 1. 计数 / 测试

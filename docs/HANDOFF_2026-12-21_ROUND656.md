@@ -1,5 +1,9 @@
 # Round 656 交接：阶段 4 —— 深度律改到 clip 后（z_exact 15310→18544），default sector 规则一般化到任意 camera state
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（numeric gate PASS；raw-bit NOT_EXACT；整体 PARTIAL_NOT_READY），阶段 5 未开始。HEAD 前 `65fceeff`。
 
 ## 1. 计数（Round656 末）

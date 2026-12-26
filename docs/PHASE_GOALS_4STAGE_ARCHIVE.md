@@ -1,5 +1,9 @@
 # 四阶段目标（2026-12-18 重新设定）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 > 用户重新设定的执行顺序。**只有前一阶段完成验收才进入下一阶段**；未完成项
 > 如实标 `partial` / `blocked-by-input`。自动推进，不再询问用户。
 > 本页是 2026-12-18 之后的路线入口；历史 `GOALS.md`（32 位驱动兼容 / 内存回放）

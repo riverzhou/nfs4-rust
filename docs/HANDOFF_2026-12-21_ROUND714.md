@@ -1,5 +1,9 @@
 # Round 714 交接（goal tick451 收尾）：46 px 更深证据 — 我们 GPU outColor 12/40 位同 oracle、texColor 40/40 位同、uv 20/40 位同（余 1 ULP）；20 个 opaque px 的 outColor×255 全贴 k+0.5 边界（0.001–0.055）；5 px 我们 PNG 取整和 oracle 一致而非我们 debug 的 round —— post-shader 固定功能链待查
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-26。BASE 前 `3527404c`。R714 无代码改动（worktree clean）。
 
 ## 1. R714 s4-round46（无 commit）

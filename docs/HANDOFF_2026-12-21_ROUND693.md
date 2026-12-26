@@ -1,5 +1,9 @@
 # Round 693 交接：**gate 加 v4 spec flags bit3 检查（防 false-pass）**；**阶段 2 账本卫生清理（5618 行=5618 唯一名，0 analysis_only）**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。HEAD 前 `d6151b58`。本轮 1 工具 commit + 1 文档/数据 commit。
 
 ## 1. 计数 / 测试

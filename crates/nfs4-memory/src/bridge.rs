@@ -256,7 +256,7 @@ impl RetailRaceView {
 
     /// HUD `LAP` display: completed laps are 0-based, the HUD shows +1.
     pub fn hud_lap_display(&self) -> Option<u32> {
-        self.player().map(|p| p.laps_completed + 1)
+        self.player().map(|p| p.laps_completed.saturating_add(1))
     }
 
     pub fn hud_position(&self) -> Option<u32> {
@@ -290,7 +290,7 @@ impl RetailRaceView {
         if !self.gamma.is_finite() || self.gamma <= 0.0 {
             problems.push(format!("gamma is not positive/finite: {}", self.gamma));
         }
-        if self.start_tick > self.sim_tick + 6400 {
+        if self.start_tick > self.sim_tick.saturating_add(6400) {
             problems.push(format!(
                 "start_tick {} is far ahead of sim_tick {}",
                 self.start_tick, self.sim_tick
@@ -299,12 +299,22 @@ impl RetailRaceView {
 
         // Standings must be a permutation of 1..=N (finished racers rank 0
         // in sub_4CF010, so allow 0 only when state == 4).
+        for (i, r) in self.racers.iter().enumerate() {
+            if r.rank == 0 && r.state != 4 {
+                problems.push(format!(
+                    "racers[{i}].rank = 0 (finished) but state = {} != 4",
+                    r.state
+                ));
+            }
+        }
         let mut ranks: Vec<u32> = self.racers.iter().map(|r| r.rank).collect();
         ranks.sort_unstable();
-        let expected: Vec<u32> = (1..=self.racers.len() as u32).collect();
-        let zero_ranks = self.racers.iter().filter(|r| r.rank == 0).count();
-        if zero_ranks == 0 && ranks != expected {
-            problems.push(format!("ranks are not a permutation of 1..=N: {ranks:?}"));
+        let expected: Vec<u32> = (1..=ranks.iter().filter(|&&r| r != 0).count() as u32).collect();
+        let nonzero: Vec<u32> = ranks.iter().copied().filter(|&r| r != 0).collect();
+        if nonzero != expected {
+            problems.push(format!(
+                "non-zero ranks are not a permutation of 1..=N: {ranks:?}"
+            ));
         }
         for (i, r) in self.racers.iter().enumerate() {
             if r.position.iter().any(|v| !v.is_finite()) {

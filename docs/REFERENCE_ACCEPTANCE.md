@@ -1,5 +1,9 @@
 # 参考图基准（更新：参考赛道 = HILLS / Celtic Ruins）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 > **2026-12-18 过期警告**：本文的数值与 `configs/*.yaml` 的
 > `render.gamma` 等是按 2d5a305 之前的旧 shader 近似手工标定的。2d5a305 的
 > shader/gfx 已由内存 oracle 验证为正确（`scripts/check_memory_replay.sh`：

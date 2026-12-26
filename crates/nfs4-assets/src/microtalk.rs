@@ -10,6 +10,8 @@
 use crate::AssetError;
 
 const FRAME_SAMPLES: usize = 432;
+/// A malformed PT header must not turn into a multi-GiB allocation.
+const MAX_TOTAL_SAMPLES: usize = 16 * 1024 * 1024;
 
 const RC_TABLE: [f32; 64] = [
     0.0, -0.996776, -0.990327, -0.983879, -0.977431, -0.970982, -0.964534, -0.958085, -0.951637,
@@ -289,10 +291,8 @@ impl MicroTalk {
             }
 
             for j in 0..108 {
-                let mut idx = 108 * sf + 216 - pitch_lag + j;
-                if idx >= self.subframes.len() {
-                    idx = self.subframes.len() - 1;
-                }
+                let idx = (108 * sf + 216) as isize - pitch_lag as isize + j as isize;
+                let idx = idx.clamp(0, self.subframes.len() as isize - 1) as usize;
                 let tmp1 = fixed_gain * excitation[5 + j];
                 let tmp2 = pitch_gain * self.subframes[idx];
                 self.subframes[324 + 108 * sf + j] = tmp1 + tmp2;
@@ -375,10 +375,16 @@ fn interpolate_rest(excitation: &mut [f32], base: usize) {
 
 /// Decode a complete MicroTalk stream (432 mono samples per frame).
 pub fn decode(data: &[u8], total_samples: usize, channels: u16) -> Result<Vec<i16>, AssetError> {
+    if total_samples > MAX_TOTAL_SAMPLES {
+        return Err(AssetError::BadValue("MicroTalk sample count"));
+    }
     let frames = total_samples.div_ceil(FRAME_SAMPLES);
+    let capacity = frames
+        .checked_mul(FRAME_SAMPLES)
+        .ok_or(AssetError::BadValue("MicroTalk sample count"))?;
     let mut state = MicroTalk::new();
     let mut br = Bits::new(data);
-    let mut pcm = Vec::with_capacity(frames * FRAME_SAMPLES);
+    let mut pcm = Vec::with_capacity(capacity);
     for _ in 0..frames {
         if br.pos >= data.len() {
             break;
@@ -388,7 +394,11 @@ pub fn decode(data: &[u8], total_samples: usize, channels: u16) -> Result<Vec<i1
     }
     pcm.truncate(total_samples);
     if channels == 2 {
-        let mut out = Vec::with_capacity(pcm.len() * 2);
+        let stereo_len = pcm
+            .len()
+            .checked_mul(2)
+            .ok_or(AssetError::BadValue("MicroTalk sample count"))?;
+        let mut out = Vec::with_capacity(stereo_len);
         for s in pcm {
             out.push(s);
             out.push(s);
@@ -408,6 +418,12 @@ mod tests {
         let pcm = decode(&data, FRAME_SAMPLES, 1).unwrap();
         assert_eq!(pcm.len(), FRAME_SAMPLES);
         assert!(pcm.iter().all(|&s| s.abs() < 4000));
+    }
+
+    #[test]
+    fn absurd_sample_count_is_rejected_before_allocation() {
+        assert!(decode(&[], MAX_TOTAL_SAMPLES + 1, 1).is_err());
+        assert!(decode(&[], usize::MAX, 2).is_err());
     }
 
     #[test]

@@ -1,5 +1,9 @@
 # Round 381 交接：state同步推进（tick452 capture位置匹配但counts仍差；差异只在rival）；depth bias底层API；HUD damage bars全闭合；颜色空间审计negative
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 五阶段目标/原则不变（[PHASE_GOALS.md](PHASE_GOALS.md)）：阶段4 **整体仍partial**
 （同state真retail oracle未锁同帧；depth bias caller身份；HUD其余builder），阶段1/2 partial，
 阶段3强制，阶段5 **未开始**。无参考图/MAE/SSIM调参；present after仅target PASS后report-only。

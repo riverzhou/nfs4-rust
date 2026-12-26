@@ -105,7 +105,7 @@ pub fn eval_keyboard_value(
     key_event_pending: &mut bool,
 ) -> u8 {
     let scan = ((binding >> 8) & 0xFF) as usize;
-    if keyboard_scan[scan] == 0 {
+    if keyboard_scan.get(scan).copied().unwrap_or(0) == 0 {
         0
     } else {
         *key_event_pending = false;
@@ -115,7 +115,7 @@ pub fn eval_keyboard_value(
 
 /// `sub_54CE50`: return the raw pressed flag for a keyboard scan code.
 pub fn keyboard_scan_value(keyboard_scan: &[u8; 128], scan: usize) -> u8 {
-    keyboard_scan[scan]
+    keyboard_scan.get(scan).copied().unwrap_or(0)
 }
 
 /// The active 15-entry retail table only uses axis, button and keyboard
@@ -794,6 +794,20 @@ mod tests {
         live[0x11] = 1;
         assert_eq!(keyboard_scan_value(&live, 0x11), 1);
         assert_eq!(keyboard_scan_value(&live, 0x24), 0);
+    }
+
+
+    #[test]
+    fn out_of_range_keyboard_scan_codes_are_safe() {
+        let mut scan = [0u8; 128];
+        scan[5] = 1;
+        assert_eq!(keyboard_scan_value(&scan, 0x80), 0);
+        assert_eq!(keyboard_scan_value(&scan, usize::MAX), 0);
+        let mut pending = true;
+        assert_eq!(eval_keyboard_value(0x8000, &scan, &mut pending), 0);
+        assert!(pending);
+        assert_eq!(eval_keyboard_value(0x0500, &scan, &mut pending), 255);
+        assert!(!pending);
     }
 
     #[test]

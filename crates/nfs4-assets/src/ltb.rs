@@ -37,13 +37,10 @@ impl Ltb {
             (0..8)
                 .map(|j| {
                     let o = base + j * 4;
-                    let v = u32::from_le_bytes([
-                        self.raw[o],
-                        self.raw[o + 1],
-                        self.raw[o + 2],
-                        self.raw[o + 3],
-                    ]) as usize;
-                    v + o
+                    match self.raw.get(o..o + 4) {
+                        Some(b) => u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize + o,
+                        None => 0,
+                    }
                 })
                 .collect()
         };

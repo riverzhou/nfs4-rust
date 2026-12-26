@@ -1,5 +1,9 @@
 # Round 674 交接：**阶段 1 首次 active-race 快照采集成功（12 时点）→ local acceleration 3 字段落库**；P208 hybrid 假设被否；Stage1 611/3216/292/27
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（唯一 pending P208；raw pending [P208]），阶段 5 未开始。HEAD 前 `44c40efb`。
 
 ## 1. 计数 / 测试

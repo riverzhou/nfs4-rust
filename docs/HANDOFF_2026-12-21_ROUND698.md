@@ -1,5 +1,9 @@
 # Round 698 交接（goal tick451 收尾 第 3 轮）：**剩 102>16 px 根因 = 后牌照 atlas 按 pairfinal roster 顺序（名字错位）→ 按 captured roster 重排 cells → >16 102→29、>64 7→0，MAE 0.721167→0.720844**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `60ea865c`。goal 第 3 轮。
 
 ## 1. 根因（s4-residue698，`51101dca`→`a6999e01`）

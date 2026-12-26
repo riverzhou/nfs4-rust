@@ -6,6 +6,9 @@
 > 本页是第一阶段（schema + 转换器骨架 + tick451 首版）的契约；字段只从内存地址 / dump
 > 文件 / RDC 推导，不靠看图调参。
 
+> **当前验收结果（2026-12-26）**：标准状态经 `nfs4-state-render` 得到 tick451 = 0 diff（exact）；
+> tick640 = 1 px `(1517,144)` 1 LSB blue = **known issue（用户确认）**。不是双帧 100% 全达。
+
 - Schema： [`docs/schema/`](schema/)（`gold-state.schema.json` + 每文件 `*.schema.json` 包装）
 - 工具（R736 定名）： **`nfs4-state-dump capture`**（原版进程 → raw dump 块）与
   **`nfs4-state-dump convert`**（raw dump → 标准 state，源码 `crates/nfs4-tools/src/state_import.rs`，
@@ -17,11 +20,13 @@
   tick640 bundle 到达后用同一 `convert` 追加；见 §5.1）
 - 报告：`build/recon/round732/s4_stdplan732_REPORT.md`（build/ 被 ignore，已入库）
 
-**入库策略**：`gold_state/` 是生成树，按 lead 指示 **tracked**（`/gold_state/` 写进
-R732 s4-fsh 分支的 `.gitignore`，本地 `.git/info/exclude` 同规则）。**FSH 贴图是游戏
-派生的像素数据，绝不进 git**。本分支只提交 `docs/STATE_FILESYSTEM.md`、`docs/schema/`、
-`nfs4-state-dump convert`、bundle 脚本/检查器，以及 `gold_state/tick451/` 的 **JSON**
-（`git add -f` 指定 JSON，不含任何 `.fsh`，FSH 只在 `textures/index.json` 里记 sha256/bytes）。
+**入库策略（2026-12-26 用户授权后更新）**：`gold_state/tick451`、`gold_state/tick640` 的
+JSON **和** FSH 贴图全部 tracked（`.gitattributes` `gold_state/** -text` 防止 CRLF 改 sha、
+不要 pretty-print JSON）。此外 `gold_state/shared/pairfinal_journal_textures/` 保存 220 张
+journal HUD 阴影 PNG（1.6 MB）——金标准 countdown/HUD 帧的引擎路径需要它们；引擎优先从
+`NFS4_GOLD_STATE_DIR` 的 `../shared/pairfinal_journal_textures` 读取，所以**新克隆只靠
+tracked 状态即可复现金标准**，不再依赖未 tracked 的 877 MB pairfinal full dump /
+`build/recon/extracted/`。此目录同样是用户授权的测试证据，只包含这些派生的 HUD 像素。
 
 ## 1. 目录布局
 
@@ -44,6 +49,8 @@ gold_state/tick451/                       # gold_state/tick640/ 同构
 └── textures/
     ├── index.json                        # 贴图索引（source PNG / sha256 / 尺寸 / FSH 校验）
     └── tex<resourceId>.fsh               # 42 张 RDC 读回像素的 FSH（0x7D BGRA8888）
+
+gold_state/shared/pairfinal_journal_textures/  # 220 张 countdown/HUD 阴影 PNG（见共享 README）
 ```
 
 **路径约定**：文件之间引用用相对 `gold_state/tickNNN/` 的路径（`geometry/*.json` 内的
@@ -469,7 +476,7 @@ nfs4-state-dump convert 451
 `tick640_aux_bundle.json` 由 s4-geom732 生成（1,536,182 B，sha256 `4aa39bfe…`），
 `--state-dir build/recon/round725/run640/windbg/win --tick 640 --grid
 build/recon/round725/r725_grid_tick640.bin --out gold_state/tick640` 一次通过，
-`check_gold_state.py gold_state/tick640` → 1042 checks OK（42 textures present）。
+`check_gold_state.py gold_state/tick640` → OK（清理后本地 958 checks；42 textures present；旧源 PNG 存在时 1042 checks）。
 
 - `frame`: tick 640 / start_tick 512 / limit_tick_68 **318** / started **true** /
   countdown_s 0.0 / race_time_s **2.0** / screen_rect [0,0,3840,2160]。
@@ -515,7 +522,7 @@ exact，仅诊断）。详见 [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_T
 - FSH 每张 parse 回读尺寸/格式写入 `textures/index.json`。
 
 **诚实未做 / 待下一步**：
-- tick640 已落盘并通过同一检查器（1042 checks）；不再列入未做。
+- tick640 已落盘并通过同一检查器（清理后 958 checks）；不再列入未做。
 - R732 当时尚未把标准状态接到 engine / 专用渲染工具。R732 末的
   `nfs4-state-render` 先接上 frame/camera/racers/cloud/hud；R736 起引擎通过
   `NFS4_GOLD_STATE_DIR` 直接读 `geometry/{owncar,rivals,mirror}.json` 与

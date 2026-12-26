@@ -1,5 +1,9 @@
 # Round 710 交接（goal tick451 收尾）：**67 px 剩余 = 45 px f32→UNORM8 .5 边界舍入（已逐项排除所有可对齐差异）+ 22 px mirror UNKNOWN**；R710 无改动
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `72ea2cc3`。R710 无代码改动（无 commit）。docs709 `0db39e96`→`7390af75`（R709 基准）。
 
 ## 1. R710 s4-frag710（无 commit）：67 px 逐项排除

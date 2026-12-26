@@ -10,6 +10,8 @@
 //!
 //! `offset[0] == 9452` -> 2363 strings in every NFS4 language file.
 
+use std::collections::HashMap;
+
 use crate::AssetError;
 
 #[derive(Debug, Clone, Default)]
@@ -37,16 +39,35 @@ pub fn parse(bytes: &[u8]) -> Result<Localization, AssetError> {
     if offsets[0] != table_len {
         return Err(AssetError::BadValue("TEXT offset[0] != table length"));
     }
+    // Memoise NUL-position scans per offset (duplicate offsets are common in
+    // malformed tables) and bound the cumulative decoded string bytes so a
+    // tiny input cannot fan out into gigabytes of output.
+    const MAX_TOTAL_STRING_BYTES: usize = 256 * 1024 * 1024;
+    let mut ends: HashMap<usize, usize> = HashMap::with_capacity(count);
     let mut strings = Vec::with_capacity(count);
+    let mut total_bytes = 0usize;
     for &start in &offsets {
         if start >= bytes.len() {
             return Err(AssetError::BadValue("TEXT string offset"));
         }
-        let end = bytes[start..]
-            .iter()
-            .position(|&b| b == 0)
-            .map(|n| start + n)
-            .ok_or(AssetError::Truncated)?;
+        let end = match ends.get(&start) {
+            Some(&end) => end,
+            None => {
+                let end = bytes[start..]
+                    .iter()
+                    .position(|&b| b == 0)
+                    .map(|n| start + n)
+                    .ok_or(AssetError::Truncated)?;
+                ends.insert(start, end);
+                end
+            }
+        };
+        total_bytes = total_bytes
+            .checked_add(end - start + 1)
+            .ok_or(AssetError::BadValue("TEXT string bytes"))?;
+        if total_bytes > MAX_TOTAL_STRING_BYTES {
+            return Err(AssetError::BadValue("TEXT string bytes"));
+        }
         strings.push(decode_latin1(&bytes[start..end]));
     }
     Ok(Localization { strings })

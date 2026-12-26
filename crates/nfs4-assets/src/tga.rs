@@ -42,11 +42,13 @@ pub fn parse(bytes: &[u8]) -> Result<TgaImage, AssetError> {
 
     // TGA row 0 is the bottom row unless bit 5 of the descriptor is set.
     let top_down = desc & 0x20 != 0;
+    let right_to_left = desc & 0x10 != 0;
     let mut rgba = vec![0u8; width * height * 4];
     for y in 0..height {
         let src_y = if top_down { y } else { height - 1 - y };
         for x in 0..width {
-            let s = (src_y * width + x) * stride;
+            let src_x = if right_to_left { width - 1 - x } else { x };
+            let s = (src_y * width + src_x) * stride;
             let d = (y * width + x) * 4;
             rgba[d] = pixels[s + 2];
             rgba[d + 1] = pixels[s + 1];
@@ -64,6 +66,19 @@ pub fn parse(bytes: &[u8]) -> Result<TgaImage, AssetError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn right_to_left_descriptor_flips_rows() {
+        let mut bytes = vec![0u8; 18];
+        bytes[2] = 2;
+        bytes[12..14].copy_from_slice(&2u16.to_le_bytes());
+        bytes[14..16].copy_from_slice(&1u16.to_le_bytes());
+        bytes[16] = 24;
+        bytes[17] = 0x20 | 0x10;
+        bytes.extend_from_slice(&[0, 0, 255, 255, 0, 0]);
+        let img = parse(&bytes).unwrap();
+        assert_eq!(img.rgba, vec![0, 0, 255, 255, 255, 0, 0, 255]);
+    }
 
     #[test]
     fn rejects_garbage() {

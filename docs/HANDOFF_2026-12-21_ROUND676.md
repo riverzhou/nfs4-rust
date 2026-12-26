@@ -1,5 +1,9 @@
 # Round 676 交接：Stage1 641→653 fields；W 油门生效捕获（speed→30.5 m/s, collision 0x40004）；P208 tick450 相位也无 hybrid
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（唯一 pending P208），阶段 5 未开始。HEAD 前 `1a7b5cf5`。
 
 ## 1. 计数 / 测试

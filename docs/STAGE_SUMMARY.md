@@ -1,5 +1,9 @@
 # 阶段总结（round 93/100，持续更新）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 **结论：目标未完成。** 本阶段把"逆向优先"的地基、可运行的渲染/音频/驾驶骨架和
 验证体系做出来了；原版 1:1 体验所需的 P1 收尾、P2 物理/AI、P4 流程、P5 实机仍未完成。
 本文件如实列出交付、证据与下一阶段入口。

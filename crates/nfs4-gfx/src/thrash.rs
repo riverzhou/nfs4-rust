@@ -729,11 +729,13 @@ impl ThrashDriver {
         self.renderer.set_scissor(rect.map(|(x0, y0, x1, y1)| {
             let x = x0.max(0);
             let y = y0.max(0);
+            let x1 = x1.max(0);
+            let y1 = y1.max(0);
             vk::Rect2D {
                 offset: vk::Offset2D { x, y },
                 extent: vk::Extent2D {
-                    width: (x1 - x0).max(0) as u32,
-                    height: (y1 - y0).max(0) as u32,
+                    width: x1.saturating_sub(x).max(0) as u32,
+                    height: y1.saturating_sub(y).max(0) as u32,
                 },
             }
         }));
@@ -748,7 +750,11 @@ impl ThrashDriver {
         height: u32,
         rgba: &[u8],
     ) -> Result<()> {
-        if rgba.len() < width as usize * height as usize * 4 {
+        let needed = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|n| n.checked_mul(4))
+            .ok_or_else(|| anyhow::anyhow!("writerect: size overflow"))?;
+        if rgba.len() < needed {
             return Err(anyhow::anyhow!("writerect: short pixel buffer"));
         }
         let needs_new = match self.scratch {
@@ -756,6 +762,9 @@ impl ThrashDriver {
             None => true,
         };
         if needs_new {
+            if let Some((old, _, _)) = self.scratch.take() {
+                self.free_texture(old);
+            }
             let tex = self.alloc_texture_empty(width, height)?;
             self.scratch = Some((tex, width, height));
         }
@@ -801,11 +810,14 @@ impl ThrashDriver {
     /// RGBA shadow which `unlock_window` uploads as a full-screen blit.
     pub fn lock_window(&mut self) -> WindowLock {
         let (w, h) = self.extent();
+        let pixel_bytes = (w as usize)
+            .saturating_mul(h as usize)
+            .saturating_mul(4);
         WindowLock {
             width: w,
             height: h,
-            stride: (w * 4) as usize,
-            pixels: vec![0u8; (w * h * 4) as usize],
+            stride: (w as usize).saturating_mul(4),
+            pixels: vec![0u8; pixel_bytes],
         }
     }
 
@@ -827,13 +839,14 @@ impl ThrashDriver {
     /// Read ARGB pixels from the last presented frame (`THRASH_readrect`).
     pub fn read_rect(&self, x: u32, y: u32, width: u32, height: u32) -> Option<Vec<u32>> {
         let (rgba, w, h) = self.renderer.last_frame_rgba()?;
-        if x + width > w || y + height > h {
+        if x.checked_add(width)? > w || y.checked_add(height)? > h {
             return None;
         }
-        let mut out = Vec::with_capacity((width * height) as usize);
+        let count = (width as usize).checked_mul(height as usize)?;
+        let mut out = Vec::with_capacity(count);
         for row in 0..height {
             for col in 0..width {
-                let i = (((y + row) * w + (x + col)) * 4) as usize;
+                let i = (((y + row) as usize * w as usize + (x + col) as usize) * 4);
                 let (r, g, b, a) = (rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]);
                 out.push(((a as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | b as u32);
             }

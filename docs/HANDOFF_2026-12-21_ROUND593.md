@@ -1,5 +1,9 @@
 # Round 593 交接：Wave2 余 8 + Wave3 全 20 + Wave4 前 13 完成（16 verified / 24 partial 净增），修 4 个旧实现 bug，新采集规划 23 gap/11 run
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-21。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读；未实际启动零售。HEAD 前 `c24d9d63`。本轮 8 个子代并行（wave2-c/d、wave3-a/b/c、wave4-a、bugfix-old、capture-plan）。
 
 ## 1. 计数变化（Round593 末）

@@ -1,5 +1,9 @@
 # Round 587 交接：object_origin metadata重加但默认behavior-neutral：exact/approx skip object_origin unless NFS4_FRD_OBJECT4_EXACT=1；bypass=object4实验失败extra23→516/regression，否决。noenv baseline m6543/v12/e23/workspace5251保持。TRE2/SNGP/STR3 kind4 object raw quads不走raw4 drawquad;需真实drawtri/fan/billboard路径。源码debug-only已commit；docs本轮简记
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 阶段4仍partial；R587 p4-next debug-only Rust:
 - track.rs StaticFrdQuadDebug.object_origin恢复；block.objects/global objects kind4 unique4 raw metadata→17094 quads(原16836+258 object-origin)
 - lib.rs exact main/approx loop `if object_origin && NFS4_FRD_OBJECT4_EXACT !=1 {continue;}`默认object-origin不进入exact/sector/layer selector/counters，只debug provenance；NFS4_FRD_OBJECT4_EXACT=1才纳入诊断

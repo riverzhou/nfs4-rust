@@ -88,7 +88,10 @@ impl GameData {
             if comp.is_empty() || comp == "." {
                 continue;
             }
-            if comp == ".." {
+            // On Windows `C:Windows` is a drive-prefixed component: joining it
+            // would replace the whole game root.  Only plain relative
+            // components are allowed here.
+            if !is_safe_relative(Path::new(comp)) {
                 return None;
             }
             let next = cur.join(comp);
@@ -158,8 +161,7 @@ impl fmt::Display for GameData {
 
 /// Guard against absolute paths / drive letters sneaking into a resolved
 /// relative path (defensive: game data is trusted, mod data might not be).
-#[allow(dead_code)]
-pub(crate) fn is_safe_relative(rel: &Path) -> bool {
+pub fn is_safe_relative(rel: &Path) -> bool {
     rel.components()
         .all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
 }
@@ -178,5 +180,8 @@ mod tests {
         assert!(is_safe_relative(Path::new("a/b")));
         assert!(!is_safe_relative(Path::new("../a")));
         assert!(!is_safe_relative(Path::new("C:/a")));
+        if cfg!(windows) {
+            assert!(!is_safe_relative(Path::new("C:Windows/win.ini")));
+        }
     }
 }

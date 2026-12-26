@@ -1,5 +1,9 @@
 # Round 697 交接（goal tick451 收尾 第 2 轮）：**livery 两个 index 拆开：C10/C11=最近 paint idx，C12/mask=RacerInfo+0x6C driver id（by name）→ 4K MAE 0.7231→0.7212，车区 share 0.441%→0.173%，349 个新 >16 全修好**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `772936fe`。goal 第 2 轮。
 
 ## 1. 本轮结果

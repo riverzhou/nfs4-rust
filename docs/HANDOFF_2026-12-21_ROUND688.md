@@ -1,5 +1,9 @@
 # Round 688 交接：**rival_extra_parts 改为 state 深度谓词（删 overlay 字段）→ gate 不变 7/7 + run8 8/8**；:ORB/:OLB caveat 闭合（1-sided cull）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。HEAD 前 `2ae52aac`。本轮 1 engine commit（`294ab651`→`9548c83c`）。
 
 ## 1. 计数 / 测试

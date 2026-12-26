@@ -15,6 +15,8 @@
 //! `0x7D` (BGRA8888), `0x7E` (ARGB1555) and `0x7F` (BGR888) occur in NFS4.
 //! There are no mipmaps and no DXT data in this title.
 
+use std::collections::HashMap;
+
 use crate::AssetError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,15 +156,44 @@ pub fn parse(bytes: &[u8]) -> Result<FshArchive, AssetError> {
     if count > 16_384 {
         return Err(AssetError::BadValue("FSH entry count"));
     }
+    // Entries are offset-addressed views into one blob: many directory slots
+    // can alias the same entry.  Decode each entry only once per offset and
+    // keep a cumulative decoded-byte budget so a tiny crafted archive cannot
+    // fan out into gigabytes of RGBA allocations.
+    const MAX_DECODED_BYTES: usize = 512 * 1024 * 1024;
     let mut images = Vec::with_capacity(count);
     let mut names = Vec::with_capacity(count);
+    let mut cache: HashMap<usize, Option<FshImage>> = HashMap::with_capacity(count);
+    let mut decoded_bytes = 0usize;
     for i in 0..count {
         let dir = 16 + i * 8;
         let name_raw = bytes.get(dir..dir + 4).ok_or(AssetError::Truncated)?;
         let name = String::from_utf8_lossy(name_raw).to_string();
         let offset = u32_at(bytes, dir + 4)? as usize;
         names.push(name.clone());
-        images.push(decode_entry(bytes, i, name, offset).ok());
+        let decoded = match cache.get(&offset) {
+            Some(cached) => cached.clone(),
+            None => {
+                let decoded = decode_entry(bytes, i, name.clone(), offset).ok();
+                cache.insert(offset, decoded.clone());
+                decoded
+            }
+        };
+        let Some(mut image) = decoded else {
+            images.push(None);
+            continue;
+        };
+        // A shared offset may be listed under several names/indices; the
+        // caller indexes images by directory slot, so keep each slot's id.
+        image.index = i;
+        image.name = name;
+        decoded_bytes = decoded_bytes
+            .checked_add(image.rgba.len())
+            .ok_or(AssetError::BadValue("FSH decoded size"))?;
+        if decoded_bytes > MAX_DECODED_BYTES {
+            return Err(AssetError::BadValue("FSH decoded size"));
+        }
+        images.push(Some(image));
     }
     Ok(FshArchive { images, names })
 }

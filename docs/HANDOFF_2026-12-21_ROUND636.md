@@ -1,5 +1,9 @@
 # Round 636 交接：代码梳理（1）— 对齐语料拆出 `nfs4-align` crate + 共享 common 抽象
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-24。用户新指示：**先把代码彻底做梳理、抽象、精简，同时要保证可以继续进行逆向对比**；可多开子代理、每子代多做几件事，但并发编译进程不能太多（防 OOM）。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。
 
 ## 1. 结果（HEAD 前 `2eda8e73`）

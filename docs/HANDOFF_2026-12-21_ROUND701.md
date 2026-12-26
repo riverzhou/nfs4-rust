@@ -1,5 +1,9 @@
 # Round 701 交接（goal tick451 收尾 第 5 轮）：**灯区 689>16 px 归因 = props 相位顺序（R700 把 alpha/props 排进了 block 静态段；oracle 是「全部 block 静态段+marking → props(138 draw/378 tri)」）**；未修（props 内部排序规则未拿到）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `cd6a535c`。本轮无代码改动（无 commit）。
 
 ## 1. s4-lights701 归因（无 commit）

@@ -1,5 +1,9 @@
 # 阶段 5 最终报告（Round 682；Round 689 同步到 Round 688；present (B) 同步到 Round 721（R719/R720））：final-HEAD 三张参考图对照 + 20 项逐项检查
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期：2026-12-25（Round 682 撰写，Asia/Shanghai；**Round 687 同步 present/参考数字到 Round 686；Round 689 同步 oracle/state 与 R688 gate 状态；Round 694 刷新 committed gate 工件到 R693 gatespec693 gate；Round 698 同步 present (B) 数字到 s4 slot-216 plate-atlas roster fix 后 a6999e01；Round 700 同步 present (B) 数字到 s4 draw-order fix 后 7d89a802；Round 702 同步 present (B) 数字到 props 相位后 7c7521dd；Round 703 同步 present (B) 数字到 FLG 动画帧修复后 d51a66e9；Round 704 同步 present (B) 数字到 UNORM 5/6-bit bit-replication fix 后 8c588004（lead test fix 8c588004）；Round 705 文档同步只读复核，无 cargo；Round 710 文档同步 present (B) 数字到 R706–R709 修复后 72ea2cc3（只读复核 38/38，无 cargo）；Round 716 文档同步 present (B) 数字到 R713/R715（base 5a9583ad；R711 9f19c12b、R713 3527404c；只读复核 33/33，无 cargo）；Round 721 文档同步 present (B) 数字到 R719/R720（base 8fb7d72b；R716 d73039f5/409c5775/30d945d4、R717 4f41ddbb、R719 b7d108f4；R718/R720 无代码改动；只读复核 38/38，无 cargo）**）。
 Round 682 final HEAD / base：`d2fc7417fcbe51da2d07b28c4e06d55ea292cb7c`；
 Round 686 重跑 HEAD：`1c0f613c946dbe731bf5f3c4a014c5027454492b`（R685 engine 后）；R687 同步 base：

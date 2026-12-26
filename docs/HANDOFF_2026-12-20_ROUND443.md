@@ -1,5 +1,9 @@
 # Round 442-443 交接：pano pose→geometry纯Rust公式闭合并接入engine（移除中间geometry常量），rows32/33/40/41全raw exact；same-run v2轻量present hook成功但count8条件从未满足，未触发F12
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 阶段4仍partial；用户全部授权后恢复goal。p4-hud R442 pano geometry闭合：flt7C8B20[0..15]=1.0f,flt5995CF=.01f; v72=upper a6 xz,y−88.642097473(bits c2b148c1);v69=upper a5 xz,y241.357910156(bits43715ba0); for i0..15 v76=f32(v69[i]−v72[i]);v77=f32(v76*1);v70=f32(v72[i]+v77);v71=f32(v72[i+1]+v77);v76b=f32(v70[i]−v71[i]);v77b=f32(v76b*.01f);v70=f32(v70+v77b);project v72/v70/v71→pa_out1/2/3;paout1 17/17 bits exact,out2/3 0..15 16/16 exact(index16 stale unused). p4-next R443实际改retail_hud_formula_data.rs(+42−24):抽sky_world_arrays/sky_project，新增sky_pano_raw_arrays实现上述公式；sky_pano_edges_draw移除rec4/rec11 geometry中间常量，rec i四顶点[o2[i],o3[i],o1[i+1],o1[i]]，header UV seeds/color/spec/SkyV clipper/rotation不变。rows32,33,40,41继续全字段raw exact；tests workspace5240passed,dense target/regression PASS,sparse22/22 PASS；formula-backed271不变。rows34..39 spec garbage保留snapshot。
 
 p1 Round442 same-run v2(pid19420)一次run：轻量present hook通过vulkana IAT@vb+0x69208→0x704298a0成功，presentSeq2597/presentLog2597/flushLog2593/error0,fullSnapshots25(tick445..470),无19draw hooks;但实际presentLog count7 710 presents,count8 0,tick7首次t≈33.6s(auto_race)异常；trigger racer_count8且racer0≈gstate grid从未满足→未发F12，无新RDC/PNG。state count7,r0[-69.7703,6.6942,56.9472]非gstate grid[-80.8839,8.3019,65.0193]，不冒充oracle、不重试、cleanup无残留。下一步需干净SAVEDATA/成功Round381启动时序、延后Frida attach至race稳定、条件触发；或继续离线pano rows34..39/reflected scene136。证据build/recon/agent_round442/same_run_oracle_v2/stage1_progress_report.md,frida_same_run.json,tick_samples.json；agent_round443/p4_rival/REPORT.md/logs；p4_hud/pano_pure_result.json。

@@ -1,5 +1,9 @@
 # Round 660 交接：阶段 4 —— STRF UV 表修正（+126 uv / +18 color）、XObj kind-2 billboard 零售变换（rhw +62）；P327 到 raw-bit PASS 还差 spec
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（P327 raw-bit NOT_EXACT；P328 raw-bit PASS），阶段 5 未开始。HEAD 前 `99d4a5a0`。
 
 ## 1. 计数与合并后 gate（main 实测）

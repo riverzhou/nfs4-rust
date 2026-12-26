@@ -1,5 +1,9 @@
 # Round 691 交接：**committed canonical gate 工件刷新为 R689 版本**；**reference “candidate darker” 归因 = legacy gamma 过期（非引擎缺陷）**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。HEAD 前 `76bea1e4`。本轮 docs-only（`d713e6e9`→`7092b3a7` + STAGE5_FINAL 追加）。
 
 ## 1. 计数

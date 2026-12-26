@@ -1,5 +1,9 @@
 # Round 316 交接：通用marking闭式，dense target PASS；首次同帧Vulkan present报告（差异仍大）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 五阶段目标/原则不变（[PHASE_GOALS.md](PHASE_GOALS.md)）：**阶段4数据级目标门首次
 PASS**；阶段1/2仍partial，阶段3强制，阶段5仍关闭。present像素只作target PASS后
 的报告/回归，未用于调参；所有修复只用journal/RVX/FRD/反编译/原版FCE+TGA数值。

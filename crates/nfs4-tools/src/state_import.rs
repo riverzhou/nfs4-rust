@@ -488,7 +488,7 @@ pub fn resolve_plan(args: &ConvertArgs, cwd: &Path) -> Result<ImportPlan> {
         }
         None => {
             let direct = format!("build/recon/round732/tick{tick}_aux_bundle.json");
-            let name_infix = format!("tick{tick}");
+            let name_prefix = format!("tick{tick}_");
             discover_first_file(
                 &roots,
                 &format!("aux bundle for tick {tick}"),
@@ -497,7 +497,7 @@ pub fn resolve_plan(args: &ConvertArgs, cwd: &Path) -> Result<ImportPlan> {
                 5,
                 &|n| {
                     n.ends_with(".json")
-                        && n.contains(&name_infix)
+                        && n.starts_with(&name_prefix)
                         && n.contains("bundle")
                         && !n.starts_with('_')
                         && !n.contains("selfcheck")
@@ -677,6 +677,41 @@ pub fn run(plan: &ImportPlan) -> Result<()> {
         serde_json::from_slice(&bundle_bytes).context("parse geometry/aux bundle JSON")?;
     if bundle["tick"].as_u64() != Some(tick as u64) {
         bail!("bundle tick {:?} != --tick {tick}", bundle["tick"].as_u64());
+    }
+    // Preflight everything that the writer would otherwise discover after it
+    // has already overwritten half of gold_state/tickNNN: the three geometry
+    // clusters, the texture index, and any FSH files already present next to
+    // the output.  `convert` then either fails before writing or completes
+    // with a consistent directory.
+    let clusters = bundle["clusters"]
+        .as_object()
+        .context("bundle.clusters must be an object")?;
+    for name in ["owncar", "rivals", "mirror"] {
+        let cl = clusters
+            .get(name)
+            .with_context(|| format!("bundle.clusters.{name} missing"))?;
+        cl["draws"]
+            .as_array()
+            .with_context(|| format!("bundle.clusters.{name}.draws"))?;
+        cl["vertices"]
+            .as_array()
+            .with_context(|| format!("bundle.clusters.{name}.vertices"))?;
+    }
+    for (rid, _) in cluster_texture_files(&bundle)? {
+        let f = out.join("textures").join(format!("tex{rid}.fsh"));
+        match fs::read(&f) {
+            Ok(bytes) => {
+                let parsed = nfs4_assets::fsh::parse(&bytes)
+                    .with_context(|| format!("FSH parse {}", f.display()))?;
+                if parsed.image(0).is_none() {
+                    bail!("{} has no decodable image", f.display());
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                return Err(e).with_context(|| format!("read existing FSH {}", f.display()));
+            }
+        }
     }
     let bundle_sha = sha256_hex(&bundle_bytes);
     let bundle_src = json!({
@@ -1236,13 +1271,16 @@ pub fn run(plan: &ImportPlan) -> Result<()> {
                 m["fsh_format"] = json!(img.format);
                 tex_entries.push(m);
             }
-            Err(_) => {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 pending += 1;
                 let mut m = meta;
                 m["status"] = json!("pending-writer");
                 m["sha256"] = Value::Null;
                 m["bytes"] = Value::Null;
                 tex_entries.push(m);
+            }
+            Err(e) => {
+                return Err(e).with_context(|| format!("read texture {}", f.display()));
             }
         }
     }

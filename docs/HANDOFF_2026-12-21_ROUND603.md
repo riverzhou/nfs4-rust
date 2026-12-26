@@ -1,5 +1,9 @@
 # Round 603 交接：8 批 ×8 = 64 个 analysis_only（41 verified / 23 partial）→ verified 1193 / partial 200
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-21。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读；无新采集。HEAD 前 `0c7029b5`。本轮 8 子代：batch AC–AJ（各 8 函数，共 64 个）。
 
 ## 1. 计数（Round603 末）

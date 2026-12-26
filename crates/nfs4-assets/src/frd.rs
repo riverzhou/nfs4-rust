@@ -255,7 +255,8 @@ impl<'a> Reader<'a> {
     }
 
     fn need(&self, n: usize) -> Result<(), AssetError> {
-        if self.pos + n > self.data.len() {
+        let end = self.pos.checked_add(n).ok_or(AssetError::Truncated)?;
+        if end > self.data.len() {
             return Err(AssetError::Truncated);
         }
         Ok(())
@@ -319,7 +320,9 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
     if data.len() < 36 || data[0] != 0x58 || data[1] != 0x00 || data[2] != 0xEF || data[3] != 0xBE {
         return Err(AssetError::BadMagic("TR.FRD"));
     }
-    let n_blocks = u32::from_le_bytes(data[28..32].try_into().unwrap()) as usize + 1;
+    let n_blocks = u32::from_le_bytes(data[28..32].try_into().unwrap())
+        .checked_add(1)
+        .ok_or(AssetError::BadValue("FRD block counts"))? as usize;
     let num_vroad = u32::from_le_bytes(data[32..36].try_into().unwrap()) as usize;
     if n_blocks == 0 || n_blocks > 4096 || num_vroad > 65536 {
         return Err(AssetError::BadValue("FRD block counts"));
@@ -466,12 +469,24 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
         for _ in 0..h.n_vertices {
             block.shading.push(r.u32()?);
         }
-        // POLYVROADDATA + RefExtraObject + RefExtraObject2 + Sound + Light
-        r.skip(
-            h.n_polygons as usize * 24
-                + (h.n_xobj + h.n_polyobj) as usize * 20
-                + (h.n_sounds + h.n_lights) as usize * 16,
-        )?;
+        // POLYVROADDATA + RefExtraObject + RefExtraObject2 + Sound + Light.
+        // Compute in u64 so corrupted 32-bit fields cannot wrap and turn into
+        // a short skip that reinterprets following bytes as polygons.
+        let skip_bytes = (h.n_polygons as u64)
+            .checked_mul(24)
+            .and_then(|a| {
+                (h.n_xobj as u64 + h.n_polyobj as u64)
+                    .checked_mul(20)
+                    .and_then(|b| a.checked_add(b))
+            })
+            .and_then(|a| {
+                (h.n_sounds as u64 + h.n_lights as u64)
+                    .checked_mul(16)
+                    .and_then(|b| a.checked_add(b))
+            })
+            .and_then(|v| usize::try_from(v).ok())
+            .ok_or(AssetError::BadValue("FRD block counts"))?;
+        r.skip(skip_bytes)?;
         for chunk in 0..11u32 {
             for _ in 0..h.sz[chunk as usize] {
                 let mut poly = read_polygon(&mut r)?;
@@ -538,6 +553,9 @@ fn read_object_chunk(
 ) -> Result<Vec<Object>, AssetError> {
     if n == 0 {
         return Ok(Vec::new());
+    }
+    if n > 4096 {
+        return Err(AssetError::BadValue("FRD object count"));
     }
     let mut headers = Vec::with_capacity(n);
     for _ in 0..n {

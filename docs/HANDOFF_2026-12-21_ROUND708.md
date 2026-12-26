@@ -1,5 +1,9 @@
 # Round 708 交接（goal tick451 收尾）：**gate 补 shader-semantics NDC 检查（盲点闭合）**；68 px 细分归因 + 新线索 uvAffine 1–3 ULP（owner 397/386）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `5123b90d`。commit `8404d323`→`cade9d11`（仅 tools/memory_recon/stage4_v4_gate.py，无 Rust 改动）。
 
 ## 1. R708 gate 变更（`cade9d11`）

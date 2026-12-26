@@ -1,5 +1,9 @@
 # Round 405：用户批准后完成单run live mirror采集（mirror clip×1480/4draw callers/args/stacks）；矩阵内容未读到，需第二次受控短run
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 五阶段目标/原则不变（[PHASE_GOALS.md](PHASE_GOALS.md)）：阶段4 **整体仍partial**
 （live mirror clip/view caller/args已抓到，但view context矩阵内容未读到；需用户再次批准
 一次受控短run读0x828FE8..0x829050），阶段1/2 partial，阶段3强制，阶段5 **未开始**。

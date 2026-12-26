@@ -1,5 +1,9 @@
 # Round 599 交接：7 批 ×8 = 56 个 analysis_only（30 verified / 26 partial）+ 受控采集 R593-D（4CCCF0 太阳输出捕获；4E41B0 gate 被 driver readrect 挡住）→ verified 1034 / partial 127
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-21。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读（采集 5 attempt 全 cleanup 绿，源 nfs4.exe sha 17a0f96c… / tree sha 603a4da1… before=after）。HEAD 前 `d163a7b5`。本轮 8 子代：batch H–N（各 8 函数）+ capture-run R593-D。
 
 ## 1. 计数（Round599 末）

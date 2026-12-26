@@ -1,5 +1,9 @@
 # Round 709 交接（goal tick451 收尾）：**x87 顺序修复 rival-206 UV 链 + shadow-strip UV（retail 公式）→ P328/P447 uv_affine 全 0 ULP；非云 68→67**；386 的 2 px 归因被否
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `cade9d11`。commit `40bdd6ff`→`052876b4`（4 files +255/−24：retail_math.rs、retail_runtime_layers.rs、retail_markings.rs、lib.rs）。
 
 ## 1. R709 结果

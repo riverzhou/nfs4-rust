@@ -1,5 +1,9 @@
 # Round 707 交接（goal tick451 收尾）：**NDC 重建 f32 双舍入（TwoSum+FMA 补偿）+ fog_density 精确 1/255 → 非云 diff 760→68**；MAE 0.715550900
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `da8a6f16`。commit `a20b61fd`→`5123b90d`（2 files：thrash.wgsl、configs/state_bridge_grid.yaml）。
 
 ## 1. R707 修复

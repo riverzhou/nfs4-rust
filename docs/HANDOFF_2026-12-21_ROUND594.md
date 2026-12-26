@@ -1,5 +1,9 @@
 # Round 594 交接：Wave4 完成（余 13）+ 新批 A–D 32 函数（+24 verified），受控采集 R593-A 成功解锁 49F990/5384D0（verified 816 / partial 65）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-21。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读（采集后 1304 files/526,164,123 B 树 hash 772d1cb0…f87aba 未变）。HEAD 前 `90cf8004`。本轮 8 子代并行：w4b1、w4b2、batch A–D、bugfix-old、capture-run R593-A。
 
 ## 1. 计数（Round594 末）

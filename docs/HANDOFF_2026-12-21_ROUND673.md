@@ -1,5 +1,9 @@
 # Round 673 交接：6-tick 多帧回归 PASS；STAGE4_FINAL 汇总草案；P208 第 3 次 launch 成功（94 条 tick451 cloud 全落盘）但 hybrid 仍未解释；Stage1 592/3140/368/32
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（**唯一 pending = P208**；raw pending [P208]），阶段 5 未开始。HEAD 前 `2bd16c1a`。
 
 ## 1. 计数 / 测试

@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 use std::ptr;
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use ash::{vk, Device, Entry, Instance};
 use clap::Parser;
 use serde::Deserialize;
@@ -1657,9 +1657,12 @@ unsafe fn run(
 }
 
 fn hex(s: &str) -> Result<Vec<u8>> {
+    if !s.len().is_multiple_of(2) {
+        bail!("odd-length hex string");
+    }
     let mut out = Vec::with_capacity(s.len() / 2);
     let bytes = s.as_bytes();
-    for chunk in bytes.chunks(2) {
+    for chunk in bytes.chunks_exact(2) {
         let hi = (chunk[0] as char)
             .to_digit(16)
             .ok_or_else(|| anyhow!("bad hex"))?;

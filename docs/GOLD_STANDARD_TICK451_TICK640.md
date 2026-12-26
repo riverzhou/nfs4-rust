@@ -5,6 +5,12 @@
 > （R505/R723/R722/R724… 的 same_run、oracle PNG、state）只作参考，已作废（将删）。
 > 本页是最高准则；[AGENTS.md](../AGENTS.md) 顶部有指针。
 
+> **已知问题确认（2026-12-26）**：tick640 的 `(1517,144)` 1 px（blue 1 LSB）是已确认的 known issue；
+> 当前验收记录保持 A 0 diff / B 1 px，不写成“双帧 100% 完成”。最新对比图与逐像素报告见
+> [images/gold_compare_tick640.png](images/gold_compare_tick640.png)、
+> [images/gold_compare_tick451.png](images/gold_compare_tick451.png)、
+> [gold_standard/verification/](gold_standard/verification/)；README 根页已嵌入最新发车对比图。
+
 > **当前终态（Round 744，2026-12-26）**：**tick451 = 0 diff（exact_equal）**；
 > **tick640 = 1 px**（8,294,399 / 8,294,400 像素一致；max=1，MAE 4.0187757201646094e-08，gt16=0）：
 > 唯一残差 `(1517,144)` 是 R741 已归因的 NVIDIA 对 naga FS 模块 FMix/Pow 的 SASS codegen 差
@@ -75,6 +81,11 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
 > B 是 250/312（逐字等于历史硬判据）。grid 共 169 格，视锥内画 51 / 52 格。
 
 ## 2. 使用方式（用当前引擎复现这两帧 4K）
+
+> **tracked 依赖（2026-12-26）**：`gold_state/shared/pairfinal_journal_textures/` 保存金标准
+> countdown/HUD 所需 220 张 journal HUD 阴影 PNG（1.6 MB，用户授权测试证据）。引擎优先从
+> `NFS4_GOLD_STATE_DIR/../shared/...` 读取；**新克隆无需 `pairfinal.full.bin` 或
+> `build/recon/extracted/` 即可复现**。清理旧 `build/recon` 时不要删除这组 tracked 数据。
 
 1) 构建：`CARGO_BUILD_JOBS=2 cargo build -p nfs4` → `target/debug/nfs4.exe`。
 2) 以 `build/recon/round717/r717_final_cloud_env.json` 为 env 基底（沿用之前 4K 运行的

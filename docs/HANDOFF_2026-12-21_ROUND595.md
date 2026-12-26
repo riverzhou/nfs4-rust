@@ -1,5 +1,9 @@
 # Round 595 交接：7 批 ×8 = 56 个 analysis_only 函数 dump 对齐（47 verified / 9 partial）+ 受控采集 R593-C 解锁 51DC70/51E030 → verified 865 / partial 72
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-21。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读（采集后 source tree 1304 files unchanged）。HEAD 前 `8a3f1449`。本轮 8 子代：batch E–K（各 8 函数）+ capture-run R593-C。
 
 ## 1. 计数（Round595 末）

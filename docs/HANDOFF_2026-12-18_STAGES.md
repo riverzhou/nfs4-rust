@@ -1,5 +1,9 @@
 # 交接：4 阶段重建路线（2026-12-18 第 14 轮结束）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 > 新会话先读：AGENTS.md → MEMORY_MAP.md（§10 内存 oracle、§11–17）→
 > FUNCTION_ALIGNMENT.md → STAGE3_COUNTDOWN.md → 本页。
 > 这是用户 2026-12-18 定的 4 阶段目标（阶段1 解析、阶段2 逐函数对齐、

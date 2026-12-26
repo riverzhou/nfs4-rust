@@ -1,3 +1,7 @@
 # Round 452 交接：v4 stride40字段解析复核——颜色direct最优非swizzle；UV uvAffine改善P327 410→1894 exact但P328仍0；P327 spec非0 vs engine scene全0；无1:1 pipeline/draw映射→v4 raw gate未达标
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 阶段4仍partial；离线无新抓帧/无源码改动；engine保持R451 commit/5240 tests/formula271。p4-next复核v4 stride40 buffer：color offset16 B8G8R8A8 little endian u32即ARGB与engine TSV同序；P327 direct color20.80%,R/B swap7.21%;P328 direct4.19%,swap0→direct最优非swizzle错误。P327 spec offset20非全0,direct nearest match64.48%;engine TSV scene spec列36726v全0;P328 spec全0→P327真实字段/输出差异非offset错。UV offset24=inUvRhw,offset32=inUvAffine;改uvAffine后P327 exact both<1e-6 1894(9.45%) vs旧uvRhw410(2.05%),medianabsu/v .3470/.2461 vs .4275/.7063;uvRhw/w591;P328仍0；corrected改善但不闭合。位置同R451:P327 median.00032788,≤1px58.35%;P328 median.00072027,≤1px34.18%;最近邻在engine整scene高密几何找最近非1:1。v4 P327=308draws;P328=7draws vertexCount[951,717,720,588,777,906,804],colorunique6,spec全0,像7车/对象draw组。engine R451 TSV scene是CPU transformed triangle stream非Vulkan draw list:按drawid71组/另列169组非v4的308/7 VkPipeline calls;P3287counts无法在CPU groups找到精确对应;TSV texture列全1缺语义/pipelineID→无已验证1:1 draw配对;需engine实际Vulkan draw/pipeline/order/VB trace或按对象/UV atlas识别P328后限定engine rival vehicle draws。v4 raw同state对账仍未达标;已排除color swizzle错误,主剩draw/pipeline映射、UV语义改善仍不匹配、engine scene spec全0等差异。产物build/recon/agent_round452/p4_rival/REPORT.md。阶段5未开始。

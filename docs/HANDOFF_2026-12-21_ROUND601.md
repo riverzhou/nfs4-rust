@@ -1,5 +1,9 @@
 # Round 601 交接：7 批 ×8 = 56 个 analysis_only（32 verified / 24 partial）+ R593-E 采集（用户纠正按键 → 历史 auto_race 18 键序列重做）→ verified 1109 / partial 164
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-21。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读（capture 全部 cleanup 绿，源树 sha 603a4da1…/exe 17a0f96c… before=after）。HEAD 前 `6ef386af`。本轮 8 子代：batch V–AB（各 8 函数）+ capture-run R601（R593-E）。
 
 ## 1. 计数（Round601 末）

@@ -1310,6 +1310,13 @@ fn emit_trf_object_billboard(
         return false;
     }
     let v = &obj.vertices;
+    if obj.polygons[0]
+        .v
+        .iter()
+        .any(|&i| i as usize >= v.len())
+    {
+        return false;
+    }
     let half_w = (v[0][0] * v[0][0] + v[0][2] * v[0][2]).sqrt();
     if !(half_w > 0.0) {
         return false;

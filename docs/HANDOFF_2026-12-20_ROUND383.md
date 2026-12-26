@@ -1,5 +1,9 @@
 # Round 383 交接：全程离线补齐main lens flare10 raw drawlist（14/28tris命中p448）；state census无另一错误；HUD speedometer bg第4类builder
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 五阶段目标/原则不变（[PHASE_GOALS.md](PHASE_GOALS.md)）：阶段4 **整体仍partial**
 （raw退化flare quads无原生视觉展开；HUD剩余builder；同state真retail oracle需用户同意才
 可新抓帧），阶段1/2 partial，阶段3强制，阶段5 **未开始**。无参考图/MAE/SSIM调参；

@@ -1,5 +1,9 @@
 # Round 720 交接（goal tick451 收尾 终）：**最后 1 px (1787,176) = naga-only 无解（NV 对 FMix 的 SASS 降级在两份模块上不同）；retail FS 注入 → 全图 0 diff（sha cb73fbbb…）**；非云 1、MAE 8.04e-08
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-26。BASE 前 `b7d108f4`。R720 无 commit（worktree clean）。
 
 ## 1. R720 结果

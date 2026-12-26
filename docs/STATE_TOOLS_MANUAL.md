@@ -15,7 +15,7 @@ cargo run -p nfs4-staterender -- tick640
 - 默认输出 `build/state-render/tick451.png`；自动比较 `docs/gold_standard/tick451_countdown.png`。
 - 退出码：`0` = 逐像素 0 diff；`4` = 有 diff（报告仍写）；`2` = 错误。
 
-## 0.1 当前状态（Round 744，g744-s4-fprec）
+## 0.1 当前状态（Round 744 + 2026-12-26 清理；1 px known issue）
 
 | 帧 | 标准命令 | 当前结果 | exit code |
 |---|---|---|---:|
@@ -23,7 +23,8 @@ cargo run -p nfs4-staterender -- tick640
 | tick640 | `nfs4-state-render tick640` | **1 px**：`(1517,144)` 1 LSB blue（R741 NV FS codegen）；8,294,399 / 8,294,400 像素一致；max 1；MAE 4.019e-8；gt16 0 | **4**（预期） |
 
 - **双金标准 100% 一致尚未全达**：A 已 exact_equal，B 只剩 1 px = NVIDIA 对 naga 生成的 FS
-  模块的 FMix/Pow codegen 差（R741；零售 glslang FS SPIR-V 注入诊断 → both 0 exact，不可提交）。
+  模块的 FMix/Pow codegen 差（R741/R742；零售 glslang FS SPIR-V 注入诊断 → both 0 exact，不可提交）。
+  **用户 2026-12-26 已确认这是已知问题（known issue）**；报告仍按真实结果 `passed=false`，不写成 0 diff。
   R743 曾多出 13 px，原因是 `cloud_project` 仍把 `p.y−cam.y` 先存 f32；R744 改为纯 Rust 硬件 f64
   中间量后 13 px 全部消失（无 asm、无软浮点；retail FPCW=0x027F 是 53-bit，与 f64 等价）。详见
   [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) §6 与
@@ -91,8 +92,8 @@ nfs4-state-dump capture 451 --pid <PID> [--cdb <cdbX64.exe>]  # attach cdb，断
 ## 5. 检查/验证命令
 
 ```bash
-python scripts/check_gold_state.py gold_state/tick451        # 1044 checks
-python scripts/check_gold_state.py gold_state/tick640        # 1042 checks
+python scripts/check_gold_state.py gold_state/tick451        # pass (960 checks after cleanup)
+python scripts/check_gold_state.py gold_state/tick640        # pass (958 checks after cleanup)
 python scripts/check_gold_standard.py                        # gold PNG sha/CRC
 python scripts/check_doc_links.py
 cargo test -p nfs4-staterender -p nfs4-engine --lib

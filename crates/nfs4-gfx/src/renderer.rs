@@ -148,6 +148,31 @@ const INDEX_BUFFER_SIZE: u64 = 8 * 1024 * 1024;
 /// offset uniform buffer (WGSL has no push-constant address space).
 const UNIFORM_DATA_SIZE: u64 = 96;
 
+/// CPU mirror of `struct Push` in `shaders/thrash.wgsl`.
+///
+/// Keeping this as one `#[repr(C)]` POD instead of scattered offset writes
+/// makes the 96-byte layout explicit and checkable at compile time.  The WGSL
+/// field order/offsets are: viewport(8), pad(8), tint(16), params(16),
+/// fog_color(16), fog_params(16), flags(4), one(4), fog_depth(8).
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct PushUniform {
+    viewport: [f32; 2],
+    _pad: [f32; 2],
+    tint: [f32; 4],
+    params: [f32; 4],
+    fog_color: [f32; 4],
+    fog_params: [f32; 4],
+    flags: u32,
+    one: f32,
+    fog_depth: [f32; 2],
+}
+
+const _: () = {
+    assert!(std::mem::size_of::<PushUniform>() == UNIFORM_DATA_SIZE as usize);
+    assert!(std::mem::align_of::<PushUniform>() == 4);
+};
+
 /// Highest visual standard: 4x MSAA on the scene pass.
 const MSAA_SAMPLES: vk::SampleCountFlags = vk::SampleCountFlags::TYPE_4;
 
@@ -1146,6 +1171,21 @@ pub fn set_anisotropy_config(value: i32) {
 fn draw_count_env() -> bool {
     static B: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *B.get_or_init(|| std::env::var("NFS4_DRAW_COUNT").is_ok())
+}
+
+fn draw_trace_path() -> Option<&'static str> {
+    static PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| std::env::var("NFS4_ACTUAL_DRAW_TRACE").ok())
+        .as_deref()
+}
+
+fn draw_trace_frame_filter() -> Option<u64> {
+    static FRAME: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    *FRAME.get_or_init(|| {
+        std::env::var("NFS4_ACTUAL_DRAW_TRACE_FRAME")
+            .ok()
+            .and_then(|x| x.parse::<u64>().ok())
+    })
 }
 
 impl Renderer {
@@ -3802,7 +3842,11 @@ impl Renderer {
                 self.acquire_suboptimal = false;
             }
 
-            self.device.reset_fences(&[fence])?;
+            // The main fence is reset immediately before queue_submit in
+            // end_frame, not here: any error between begin_frame and submit
+            // would otherwise leave it unsignalled and stall the next frame
+            // forever.  Until submit it still carries the previous frame's
+            // signal state, which is exactly what the wait above needs.
             let cb = self.command_buffers[self.frame];
             self.device
                 .reset_command_buffer(cb, vk::CommandBufferResetFlags::empty())?;
@@ -4031,6 +4075,40 @@ impl Renderer {
         if index_count == 0 {
             return Ok(());
         }
+        // Validate caller-supplied ranges against what was actually uploaded
+        // this frame.  `draw()` checks its indices before deferring to this
+        // path, but `ThrashDriver::draw_indices` (the public engine path) does
+        // not; without robust-buffer-access an out-of-range index would fetch
+        // past the frame ring.
+        {
+            let idx_end = (first_index as u64)
+                .checked_add(index_count as u64)
+                .and_then(|n| n.checked_mul(4));
+            let vertex_count =
+                self.vertex_cursor / std::mem::size_of::<crate::Rvx>() as u64;
+            let indices_ok = idx_end.is_some_and(|end| end <= self.index_cursor);
+            let indices = if indices_ok {
+                unsafe {
+                    std::slice::from_raw_parts(
+                        (self.index_buffers[self.frame].mapped as *const u32)
+                            .add(first_index as usize),
+                        index_count as usize,
+                    )
+                }
+            } else {
+                &[][..]
+            };
+            if !indices_ok
+                || indices.iter().any(|&i| {
+                    first_vertex as u64 + i as u64 >= vertex_count
+                })
+            {
+                log::warn!(
+                    "THRASH draw_range: range out of bounds (first_index={first_index}, index_count={index_count}, first_vertex={first_vertex}); dropping draw"
+                );
+                return Ok(());
+            }
+        }
         // The reference capture carries 576 draws in its frame; counting ours makes
         // the two comparable without a frame debugger.
         if draw_count_env() {
@@ -4121,7 +4199,6 @@ impl Renderer {
                 log::warn!("THRASH uniform ring exhausted; dropping draw");
                 return Ok(());
             }
-            let mut data = [0u8; UNIFORM_DATA_SIZE as usize];
             // Retail HUD-stage (layer-2) viewport = the centred 4:3 "vertex-fit"
             // area (0x10029DA0) and the shader's screenSize follows the current
             // viewport (area width 2880 at 3840).  With screenSize=3840 the
@@ -4132,33 +4209,35 @@ impl Renderer {
                 }
                 _ => (self.logical.extent.width, self.logical.extent.height),
             };
-            data[0..4].copy_from_slice(&(scr_w as f32).to_le_bytes());
-            data[4..8].copy_from_slice(&(scr_h as f32).to_le_bytes());
-            data[16..20].copy_from_slice(&tint[0].to_le_bytes());
-            data[20..24].copy_from_slice(&tint[1].to_le_bytes());
-            data[24..28].copy_from_slice(&tint[2].to_le_bytes());
-            data[28..32].copy_from_slice(&tint[3].to_le_bytes());
-            // params.xyzw: x = depth bias
-            data[32..36].copy_from_slice(&self.depth_bias.to_le_bytes());
-            data[36..40].copy_from_slice(&self.gamma.to_le_bytes());
-            data[40..44].copy_from_slice(&self.alpha_reference.to_le_bytes());
-            data[44..48].copy_from_slice(&(self.alpha_func as f32).to_le_bytes());
-            for (i, c) in self.fog_color.iter().enumerate() {
-                data[48 + i * 4..52 + i * 4].copy_from_slice(&c.to_le_bytes());
-            }
-            data[60..64].copy_from_slice(&1.0f32.to_le_bytes());
-            data[64..68].copy_from_slice(&(self.fog_mode as f32).to_le_bytes());
-            data[68..72].copy_from_slice(&self.fog_density.to_le_bytes());
-            data[72..76].copy_from_slice(&self.fog_near.to_le_bytes());
-            data[76..80].copy_from_slice(&self.fog_far.to_le_bytes());
-            data[80..84].copy_from_slice(&self.flags.to_le_bytes());
-            // Round713: runtime 1.0 optimization barrier for ndc_from_px.
-            data[84..88].copy_from_slice(&1.0f32.to_le_bytes());
-            // Push.fog_depth is vec2<f32> aligned to 8: WGSL places it at
-            // offset 88 (84..88 was the implicit padding after `flags: u32`,
-            // now occupied by `one`).
-            data[88..92].copy_from_slice(&self.fog_depth_near.to_le_bytes());
-            data[92..96].copy_from_slice(&self.fog_depth_far.to_le_bytes());
+            let fog_color = [
+                self.fog_color[0],
+                self.fog_color[1],
+                self.fog_color[2],
+                1.0,
+            ];
+            let push = PushUniform {
+                viewport: [scr_w as f32, scr_h as f32],
+                _pad: [0.0; 2],
+                tint,
+                params: [
+                    self.depth_bias,
+                    self.gamma,
+                    self.alpha_reference,
+                    self.alpha_func as f32,
+                ],
+                fog_color,
+                fog_params: [
+                    self.fog_mode as f32,
+                    self.fog_density,
+                    self.fog_near,
+                    self.fog_far,
+                ],
+                flags: self.flags,
+                // Round713: runtime 1.0 optimization barrier for ndc_from_px.
+                one: 1.0,
+                fog_depth: [self.fog_depth_near, self.fog_depth_far],
+            };
+            let data = bytemuck::bytes_of(&push);
             std::ptr::copy_nonoverlapping(
                 data.as_ptr(),
                 self.uniform_buffer.mapped.add(self.uniform_cursor as usize),
@@ -4226,12 +4305,14 @@ impl Renderer {
                 self.depth_bias_slope,
             );
             // Round453 debug-only actual Vulkan draw trace (env activated; default untouched).
-            if let Ok(path) = std::env::var("NFS4_ACTUAL_DRAW_TRACE") {
+            if let Some(path) = draw_trace_path() {
                 use std::io::Write;
                 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
                 static STARTED: AtomicBool = AtomicBool::new(false);
                 static ORDER: AtomicU64 = AtomicU64::new(0);
-                let frame_ok = std::env::var("NFS4_ACTUAL_DRAW_TRACE_FRAME").ok().and_then(|x| x.parse::<u64>().ok()).map(|f| f == self.frame_index).unwrap_or(true);
+                let frame_ok = draw_trace_frame_filter()
+                    .map(|f| f == self.frame_index)
+                    .unwrap_or(true);
                 if frame_ok {
                 let first = !STARTED.swap(true, Ordering::Relaxed);
                 // Round557: a fresh process starts a fresh capture file.  The
@@ -4808,6 +4889,7 @@ impl Renderer {
                         range,
                     );
                     self.freeze_ready = true;
+                    self.freeze_request = false;
                     // draw_range only samples images present in ready_images;
                     // the GPU-side freeze blit already transitioned dst to
                     // SHADER_READ_ONLY_OPTIMAL.
@@ -4899,8 +4981,23 @@ impl Renderer {
                 .wait_dst_stage_mask(&wait_stages)
                 .command_buffers(&cbs)
                 .signal_semaphores(&signal_semaphores);
-            self.device
-                .queue_submit(self.queue, &[submit], self.in_flight[self.frame])?;
+            // Re-signal contract: a submitted frame owns the fence; a failed
+            // submit marks the device lost so the next begin_frame does not
+            // wait 2 s on an unsignalled fence.
+            if let Err(e) = self
+                .device
+                .reset_fences(&[self.in_flight[self.frame]])
+            {
+                self.mark_device_lost("reset fence before submit");
+                return Err(e.into());
+            }
+            if let Err(e) = self
+                .device
+                .queue_submit(self.queue, &[submit], self.in_flight[self.frame])
+            {
+                self.mark_device_lost("queue submit");
+                return Err(e.into());
+            }
 
             // Round 736: read the per-sample depth probe back to the host once.
             if self.depth_dump_recorded && !self.depth_dump_written {
@@ -4969,9 +5066,12 @@ impl Renderer {
 
                 if want_freeze {
                     let (w, h) = (self.extent.width, self.extent.height);
-                    self.freeze_tex = None;
+                    // A CPU readback snapshot replaces the GPU-side copy from
+                    // the same frame; release the old texture instead of
+                    // orphaning it in renderer.textures.
+                    self.discard_freeze_texture();
                     self.freeze_tex = Some(self.create_texture(w, h, &rgba)?);
-                    self.freeze_request = false;
+                    self.freeze_ready = true;
                 }
             }
 

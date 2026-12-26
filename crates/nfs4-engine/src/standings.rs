@@ -6,9 +6,10 @@
 //! Field offsets from the Racer layout: `flags` +0x1F8 (504), `grid_slot`
 //! +0x1E8 (488), `progress_nodes` +0x21C (540), `last_node_tick` +0x220 (544),
 //! `lap_start_tick` +0x230 (560), `state` +0x2AC (684), `rank` +0x2A4 (676).
-//! The comparator intentionally never returns Equal (matching the original
-//! qsort callback); pairfinal has distinct progress values so the order is
-//! deterministic and matches racer7..racer0 -> ranks 1..8.
+//! The retail qsort callback never returns Equal; Rust's `sort_by` requires a
+//! total order, so exact key ties return `Equal` here and the stable sort keeps
+//! the original entry order.  pairfinal has distinct progress values so the
+//! order still matches racer7..racer0 -> ranks 1..8.
 
 use std::cmp::Ordering;
 
@@ -36,11 +37,7 @@ pub fn compare_standings(a: &StandingEntry, b: &StandingEntry) -> Ordering {
     let a_done = a.finished_marker();
     let b_done = b.finished_marker();
     if a_done && b_done {
-        return if a.lap_start_tick >= b.lap_start_tick {
-            Ordering::Greater
-        } else {
-            Ordering::Less
-        };
+        return a.lap_start_tick.cmp(&b.lap_start_tick);
     }
     if a_done {
         return Ordering::Less;
@@ -50,11 +47,7 @@ pub fn compare_standings(a: &StandingEntry, b: &StandingEntry) -> Ordering {
             return Ordering::Less;
         }
         if a.progress_nodes == b.progress_nodes {
-            return if a.last_node_tick >= b.last_node_tick {
-                Ordering::Greater
-            } else {
-                Ordering::Less
-            };
+            return a.last_node_tick.cmp(&b.last_node_tick);
         }
     }
     Ordering::Greater
@@ -99,7 +92,15 @@ pub fn recompute_ranks(
     let mut order: Vec<usize> = (0..entries.len())
         .filter(|&i| is_standing_eligible(&snapshot[i], two_player, grid_slot_blocked))
         .collect();
-    order.sort_by(|&a, &b| compare_standings(&snapshot[a], &snapshot[b]));
+    order.sort_by(|&a, &b| match compare_standings(&snapshot[a], &snapshot[b]) {
+        // The retail qsort callback never returns Equal; for identical sort
+        // keys its partition step reverses the input order (this is what
+        // puts racer7..racer0 -> ranks 1..8 on the all-tied start grid).
+        // Keep that observable order while giving Rust's sort_by a total,
+        // antisymmetric comparator.
+        Ordering::Equal => b.cmp(&a),
+        other => other,
+    });
     for (pos, &index) in order.iter().enumerate() {
         entries[index].rank = pos as u32 + 1;
     }
@@ -170,6 +171,26 @@ mod tests {
         entries[7].last_node_tick = 10;
         let order = recompute_ranks(&mut entries, false, &[false; 8]);
         assert_eq!(order[0], 7);
+    }
+
+    #[test]
+    fn equal_keys_compare_equal_and_restore_retail_reverse_tie_order() {
+        let entries = pairfinal_entries();
+        assert_eq!(
+            compare_standings(&entries[0], &entries[0]),
+            Ordering::Equal
+        );
+        let mut tied: Vec<_> = (0..8)
+            .map(|i| StandingEntry {
+                progress_nodes: 0,
+                last_node_tick: 0,
+                lap_start_tick: 512,
+                grid_slot: i,
+                ..StandingEntry::default()
+            })
+            .collect();
+        let order = recompute_ranks(&mut tied, false, &[false; 8]);
+        assert_eq!(order, (0..8).rev().collect::<Vec<_>>());
     }
 
     #[test]

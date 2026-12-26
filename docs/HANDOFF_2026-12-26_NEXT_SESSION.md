@@ -1,119 +1,95 @@
-# 交接 — 新会话从这里开始（2026-12-26 晚，gold 标准化 + state-render 阶段收尾）
+# 交接 — 新会话从这里开始（2026-12-26 晚，金标准 + 全库清理后）
 
-> **先读（按顺序）**：`AGENTS.md` 顶部 blockquote（最高准则 + 工具手册指针）→
-> [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)（金标准双帧，§6 最终状态）
-> → [STATE_TOOLS_MANUAL.md](STATE_TOOLS_MANUAL.md)（两个工具怎么用 + 坑）
-> → [STATE_FILESYSTEM.md](STATE_FILESYSTEM.md)（标准文件系统 schema）
-> → 本页（现状 + 下一步）。
+> 先读：根 [README.md](../README.md) → [docs/README.md](README.md) → 本页。
+> 操作手册：[STATE_TOOLS_MANUAL.md](STATE_TOOLS_MANUAL.md)；
+> 金标准：[GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)；
+> 清理/审计：[REPO_CLEANUP_2026-12-26.md](REPO_CLEANUP_2026-12-26.md)。
 
 ## 0. 一句话现状
 
-**两套 R725 金标准（tick451 倒计时 / tick640 发车后 2s，第三人称 kind3，60fps）已标准化入 git，
-并有专用工具渲染：A 帧 0 diff（exact）；B 帧 1 px × 1 LSB（(1517,144) blue 44 vs 45）已彻底
-归因为 NVIDIA 对 naga 形态 SPIR-V 的 FMix/Pow codegen 差 — 用户接受为 known residual。**
-全仓库已无 asm；纯 Rust + 硬件 f64 中间量；gates 仍 7/7 numeric+raw PASS（pending P208）。
+**标准 `gold_state` 结构化内存 dump → 纯 Rust 标准引擎 → 4K 金标准双帧** 已跑通：
+**tick451 = 0 diff exact_equal**；**tick640 = 1 px `(1517,144)` blue 1 LSB = known issue（用户确认）**。
+金标准 8,294,400 像素里 8,294,399 一致，max Δ 1，MAE RGB 4.0187757e-8。
+全库已完成一次审计修复与 git 分支/worktree/旧 oracle 清理；`master` 是唯一活跃分支。
 
-- HEAD（master）最新：`b941380f` docs（docs 改完），代码末次 `688370ff`（thrash-driver asm 清除），
-  `47cd82ea`（R744 f64）。如需精确 HEAD 请 `git log -1`。
-- 工作树干净；worktree 都已清。上一 goal（goal-34ce5364…）已 **complete**（rev8）。
-
-## 1. 最终数字（R744 之后；`nfs4-state-render` 实测）
+## 1. 当前数字（`nfs4-state-render` 实测）
 
 | | A tick451 | B tick640 |
 |---|---:|---:|
-| diff px | **0 exact_equal** | **1** — (1517,144)，blue 44 vs gold 45（1 LSB） |
-| max / MAE | 0 / 0 | 1 / 4.0187757e-8 |
+| changed_pixels | **0** | **1** |
+| exact_equal | **true** | false |
+| max_channel_diff | 0 | **1** |
+| MAE RGB | 0 | 4.0187757e-8 |
 | 一致像素 | 8,294,400 / 8,294,400 | 8,294,399 / 8,294,400 |
-| PNG sha256 | `95ff128f…`（= R734 后一直不变） | `437c87ed…`（R744 回到 R741 的数） |
+| 引擎 PNG sha256 | `95ff128f…` | `437c87ed…` |
 
-- 1 px 归因（R741）：同一 Vulkan/GPU/驱动；顶点/NDC/depth/sample 全 bit 相等；
-  **FMix/Pow**：我们 GPU FMix == `fc+a*(rgb−fc)`；oracle(glslang SPIR-V) == `fc*(1−a)+rgb*a`；
-  out.b 0x3e36bffc vs 0x3e36bffe，UNORM8 翻转阈值 0x3e36c000 → 4 ULP 差 → 1 LSB。
-  **retail glslang FS SPIR-V 注入（诊断）→ 两帧 0 exact**。R742 更正：不是「编译器名字」
-  （naga WGSL→GLSL→glslang 仍 1 px 同值），是 **SPIR-V 模块形态**（retail PushConstants+CFG vs naga UBO+SSA）。
-  naga-only 11 个变体无效；32/64 位、x87、AA 精度、Z 精度都已排除。
-- 金标准门：`python scripts/check_gold_state.py gold_state/tick451|640` → 1044 / 1042 checks；
-  `python scripts/check_gold_standard.py` → OK。
+- 1 px 归因不变：NVIDIA 对 naga FS 模块 FMix/Pow codegen 差；retail glslang FS 注入诊断可 0 diff，
+  但属游戏数据派生，不可提交；naga 源码变体无解。
+- 验证报告：[verification/tick451.compare.json](gold_standard/verification/tick451.compare.json)、
+  [tick640.compare.json](gold_standard/verification/tick640.compare.json)。
+- README 对比图：[images/gold_compare_tick451.png](images/gold_compare_tick451.png)、
+  [images/gold_compare_tick640.png](images/gold_compare_tick640.png)。
 
-## 2. 交付物（都在 git）
+## 2. 交付物（均在 git）
 
-- **金标准**：`docs/gold_standard/tick451_countdown.png`、`tick640_gostart+2s.png`（各 6.3 MB）+ `manifest.json` + `README.md`；`scripts/check_gold_standard.py`。
-- **标准文件系统**：`gold_state/tick451/`、`gold_state/tick640/` — 每 tick 14 JSON
-  （manifest/frame/camera/racers/cloud/hud/globals/weather/rng/view + geometry/{owncar,rivals,mirror} + textures/index）
-  + 113 FSH（82 tex + 31 slot；0x7D）；共 254 files，226 FSH，15 MB。**全量入 git**（用户授权）。
-  `.gitattributes`：`gold_state/** -text`（防 CRLF 破坏 manifest sha）。**不要 pretty-print JSON**。
-- **R725 原始抓取全套**：`build/recon/round725/`（2 个 same_run.rdc、VB full、raw cdb dumps bpt451/640、
-  overlay/grid、4K PNG、报告）**已入 git**（1261 files，含 RDC）。
-- **工具**：
-  - `nfs4-state-render [tick451|tick640|路径]` — 读标准目录→标准引擎→4K→对比 gold→exit 0 iff 0 diff（4=diff，2=err）；
-    `--out` 默认 `build/state-render/tickNNN.png`；`--dry-run`/`--compare-only`/`--allow-diff`/`--state-dir` 等；
-    `crates/nfs4-staterender`（新 crate）；docs STATE_RENDER_TOOL.md。
-  - `nfs4-state-dump convert tick451`（raw → 标准目录） / `nfs4-state-dump capture 451`（cdb 断点脚本；
-    `--pid` attach；RenderDoc 抓帧步骤仍手工，见 docs §4.1）；`crates/nfs4-tools/src/bin/nfs4_state_dump.rs`；
-    旧 `nfs4-tools state-import` 为隐藏 alias。
-  - `docs/STATE_TOOLS_MANUAL.md`（操作手册：命令、路径、坑）。
-- **engine 已消费 gold_state**：`crates/nfs4-engine/src/gold_state_runtime.rs`（`NFS4_GOLD_STATE_DIR`）：
-  geometry JSON + FSH 贴图 → 替代 baked 数组；fallback `retail_*_r725_data` 仍在（`NFS4_GOLD_STATE=0` 强制）。
-  HUD formula data 不在 schema（仍 baked）；globals/view/rng/weather 仍只 manifest 校验。
-- **文档**：GOLD_STANDARD（§6 最终状态 + 时间线）、STATE_FILESYSTEM、STATE_RENDER_TOOL、
-  STATE_TOOLS_MANUAL、GOLD_STATE_GEOMETRY、PHASE_STATUS/STAGE4_STATUS/FINAL/STAGE5_FINAL（R742 banner +
-  更新注），HANDOFF_…ROUND742.md、本页。**注意：部分文档还写着 R742 的 B=1 px/14 px 数字 —
-  以后以 GOLD_STANDARD §6 + STATE_TOOLS_MANUAL §0.1 为准（R744 口径）。**
+- **金标准**：`docs/gold_standard/tick451_countdown.png`、`tick640_gostart+2s.png`、`manifest.json`、
+  `README.md`、`verification/`；脚本 `scripts/check_gold_standard.py`、`scripts/make_gold_compare.py`。
+- **标准状态**：`gold_state/tick451/`、`gold_state/tick640/`（14 JSON + 226 FSH；不要 pretty-print）。
+- **工具**：`nfs4-state-render [tick451|tick640|<dir>]`；
+  `nfs4-state-dump convert|capture`；旧 `nfs4-tools state-import` 为隐藏别名。
+- **R725 原始证据**：`build/recon/round725/` 已入库（1261 files，含 2 个 RDC）；
+  近期关键实验证据保留 `round717`、`round733`–`round744`（本地，gitignored）。
+- **全内存 dump 对照代码**：`nfs4-memory`、`nfs4-gfx/src/memjournal.rs`、
+  `nfs4-tools/src/bin/{memory_replay,frame_replay,journal_extract,dump_state,...}.rs` 全部保留。
+- **归档**：tag `archive/pre-branch-cleanup-2026-12-26` 保存清理前所有分支 tip（已推双远端）。
 
-## 3. 本轮（R696→R744）修复链（简要；详见 GOLD_STANDARD §6.2 时间线）
+## 3. 本轮完成（2026-12-26）
 
-- 车区残差：livery HSV / palette idx（driver id）/ plate atlas roster / draw order（block nbdData 序、
-  per-block texture、per-row markings）/ props 相位（4000 桶）/ FLG 动画帧（tick451 → FLG1）。
-- 数值：UNORM bit-replication（FSH/livery/journal/plate）；NDC TwoSum+FMA + NVIDIA 重结合（runtime one+fma）；
-  fog_density=1/255；gl_Position.w=1；premultiplied UV；composite discard；fog FMix；vertex color
-  B8G8R8A8_UNORM；fogColor ×(1/255)；mirror 全帧 viewport；cloud overlay v（RDC VB）；x87 UV chain；
-  shadow-strip；UNORM attr；rival paint / alpha-63 gate；own-car/rival/mirror RDC ring replay；
-  HUD 列表（per-run roster）；post-start HUD（tick640）；minimap/needle state；
-  cutout record 深度排序；R737 bucket `fistp_round((mean_w−a2+6)*8)` + a2 表 + slot 顺序 + tie block-first；
-  R738 cloud up-dot（x87 80-bit → 后改 f64 中间量）；R740 depth-bias=0（删 state-24 bias）。
-- R743 去 asm（engine + thrash-driver 全清）→ R744 f64 中间量把 13 px 拿回 → B=1。
-- 早前（R696–R720）：车区 9.5%→0，29→0，689>16→0，12,466→1 等（见各 ROUND7xx handoff）。
+1. **分支清理**：690 → 1 本地分支（`master`）；origin 删除 235 个旧分支（gitlab 本只有 master）；
+   6 worktree 清理；旧 tip 归档 tag；`git branch -a` 只剩 master。
+2. **磁盘清理**：`build/recon` 从 27 GiB 清到 1.7 GiB（保留 round717/725/733–744）；
+   删除 `build/tmp`、旧 `thrash_*.log`、`build/rdc` 非 pairfinal 旧 dump。
+3. **审计修复**：资源解析 OOM/panic 路径、VIV 路径逃逸、manifest 路径、渲染 freeze/fence、
+   typed PushUniform、draw trace env 缓存、逐像素比对内存、memory_replay 非 Windows 编译、
+   state_import 半写、碰撞 yaw、standings tie、键盘越界、TGA 翻转等；详见
+   [REPO_CLEANUP_2026-12-26.md](REPO_CLEANUP_2026-12-26.md)。
+4. **文档**：重写根 README、AGENTS、STATUS、ARCHITECTURE；新增 docs/README 索引与清理记录；
+   历史 handoff/旧状态页顶部加归档提示条；更新 STATE_TOOLS_MANUAL / STATE_RENDER_TOOL /
+   GOLD_STANDARD 的 known issue 口径。
+5. **测试**：engine 306、assets 52、memory 59、staterender 25+8、vfs 5、gfx 24 通过；
+   金标准 A=0 diff / B=1 px 复核不变。
 
-## 4. 关键规则/坑（必须记住）
+## 4. 规则/坑（必须记住）
 
-1. **金标准 = `docs/gold_standard/` 两帧**；旧抓帧（R505/R723/R724 等）作废，别当验收。
-   同帧判据 = RDC full VB == primary 逐字节 + scroll exact-lattice（250/312 或 241/306）。
-2. **60fps 口径**：抓帧 copy 的 `vulkan.ini UncappedFPS 0`（retail vulkana.dll 读它）；
-   正常 E:\NFS4 用我们的 Rust driver（`vulkan.yaml UncappedFPS: 0`）。E:\NFS4 只读。
-3. **第三人称**：`E:\NFS4\SAVEDATA\config.dat` camera1(0x94)=5 → kind3 Heli；state `camera_raw_190[0]=3`。
-   tick 451 倒计时（countdown 0.953s）/ tick 640 发车后 2s（GO=512，64 ticks/s）。
-4. **不要 pretty-print `gold_state` JSON**（manifest byte/sha）；要改就 `nfs4-state-dump convert`。
-5. **全仓 asm = 0**（用户硬要求；`grep -rnE "asm!|global_asm!|naked_asm!|llvm_asm!" crates/` 应为 0）。
-   不用软件 f80/软浮点（性能）；浮点中间量用硬件 f64；数据布局保持原版 32-bit（u32/i32/f32）。
-6. **不要 `cargo test --workspace`**（OOM 风险）；测相关 crate 即可（engine 304 / assets 50 / staterender 25+8）。
-7. 并行 `cargo build` 会覆盖 `target/debug/nfs4.exe` → 验证时 pin binary 并记 sha。
-8. 旧 oracle/参考图不用于调参；验证以数据对齐为准（AGENTS §0.1）。
-9. git 仓库已含 15MB gold_state + 1261 files R725 抓帧（含 RDC）→ clone 大（pack ~218 MB）。
-10. 一些历史文档数字过期（R742）。最终以 GOLD_STANDARD §6 + STATE_TOOLS_MANUAL §0.1（R744 口径）为准。
+1. 唯一金标准 = `docs/gold_standard/` 两帧；旧抓帧 oracle 与 MAE 只作历史。
+2. 不要 `cargo test --workspace`（`nfs4-align` ~1M 行，OOM 风险）；按相关 crate 测试。
+3. 正式路径无 `asm!`/x87 汇编/软浮点；f64 中间量按 retail 舍入点。
+4. 不要为 1 px 改 WGSL 算术或 NDC 路径；已知问题已被用户接受。
+5. 标准运行环境由 state-render 重建；父 shell 的 `NFS4_*` 不得泄漏。
+6. 不 pretty-print `gold_state` JSON（manifest sha 会失效）；要改用 `nfs4-state-dump convert`。
+7. 配置只用 YAML；`SAVEDATA/` 例外（原版二进制）。
+8. 文档改后 `python scripts/check_doc_links.py`；金标准改后 `python scripts/check_gold_standard.py`。
 
 ## 5. 下一步（可选，按优先级）
 
-1. **清理收尾**：把剩余文档里 R742 的 B=1/14 px 口径统一到 R744（A 0，B 1 px）；`check_doc_links`。
-2. **未验证**：thrash-driver 纯 Rust stub 的实机回放（UncappedFPS/Widescreen/headlight FXSAVE/tire EFLAGS/
-   maptext producer 的 EBP/ECX 约定）——0 launch 本轮；要跑一次真机确认。
-3. **旧抓帧数据清理**（用户之前说可删）：`agent_round505/same_tick_hud_v4`、`round666/s4_locator/run8`、
-   `round722–724` 等旧 oracle（docs 已标作废）。
-4. **Y700 / aarch64 Linux 移植**（用户：后期再做）：aarch64-unknown-linux-gnu target；Vulkan 1.3 版本/
-   feature 需求；`cloud_dot_up_f64` 的 f64 路径已是纯 Rust（无 x86 asm 依赖，可移植）；
-   Adreno 650 8× MSAA 性能未知 → 需要实测 + 可调 MSAA 档。
-5. **性能专项**（可选）：fps/GPU 利用率基准；AVX2 编译选项（`-C target-cpu=x86-64-v3`）是否有收益；
-   draw 合并/descriptor buffer 等（现在没有）。
-6. **gate P208 raw 1 ULP**（历史 known）；数据级 gate 7/7 numeric+raw PASS，pending [P208]。
+1. 用固定 binary 复跑金标准 + `scripts/verify_platform.sh`（Linux/macOS 实机仍待）。
+2. 处理审计剩余 Vulkan 生命周期（swapchain rebuild 的 depth_dump/depth view、构造失败泄漏、
+   `update_texture_rect` staging 同步）；需要 GPU 验证环境。
+3. 菜单 `menu_text_align/bias` 接入（保持默认视觉），`frame_replay` 未消费字段加固。
+4. Y700/aarch64 Linux 移植、性能基准（set/draw 合并 / descriptor buffer 需实测后决定）。
+5. 完整玩法/音频流式/生涯网络仍按原路线继续；不要宣称整体已完成。
 
 ## 6. 复现/验证命令
 
 ```bash
-nfs4-state-render tick451          # 应 exit 0（0 diff exact）
-nfs4-state-render tick640          # 应 exit 4：1 px
-python scripts/check_gold_state.py gold_state/tick451     # 1044 checks
-python scripts/check_gold_standard.py                      # OK
+cargo build -p nfs4 -p nfs4-staterender -p nfs4-tools
+./target/debug/nfs4-state-render tick451        # exit 0, 0 diff
+./target/debug/nfs4-state-render tick640        # exit 4, 1 px known issue
+python scripts/check_gold_standard.py
+python scripts/check_gold_state.py gold_state/tick451
+python scripts/check_gold_state.py gold_state/tick640
 python scripts/check_doc_links.py
-cargo test -p nfs4-engine --lib    # 304
-cargo test -p nfs4-staterender     # 25 + 8 smoke
-grep -rnE "asm!|global_asm!|naked_asm!|llvm_asm!" crates/ # 0
+cargo test -p nfs4-engine --lib
+cargo test -p nfs4-assets -p nfs4-memory -p nfs4-staterender -p nfs4-vfs -p nfs4-gfx
+python scripts/make_gold_compare.py
 ```

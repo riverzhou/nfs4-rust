@@ -1,5 +1,9 @@
 # Round 719 交接（goal tick451 收尾）：**1907/1908 修掉（root cause = leftover XObj batch 没进 props 深度桶 walk）→ 非云 diff 3→1；只剩 1787,176（naga vs glslang FS codegen）**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-26。BASE 前 `4f41ddbb`。commit `b0cbc24f`→`b7d108f4`（1 file：lib.rs +17/−2）。
 
 ## 1. R719 结果

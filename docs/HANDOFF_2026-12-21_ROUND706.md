@@ -1,5 +1,9 @@
 # Round 706 交接（goal tick451 收尾）：**4 个渲染根因修掉（composite discard / premultiplied UV / fog FMix / gl_Position.w=1）→ 非云 diff 2,676→760（same-run 云 ablation）**；MAE 0.715576453（base）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `70cba037`。commit `4fcc6562`→`99c44949`（4 files +154/−16：thrash.wgsl、overlay_composite.wgsl、main.rs、新 rdcap.rs）。
 
 ## 1. R706 四项修复（都有 RDC/反编译证据，无参考图调参）

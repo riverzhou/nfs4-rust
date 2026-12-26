@@ -145,6 +145,10 @@ fn main() -> Result<()> {
     let mut freed = 0u32;
     let mut resets = 0u32;
     let mut bad_update_len = 0u32;
+    // Texture events are untrusted capture data: bound slots and total bytes.
+    const MAX_TEXTURE_SLOTS: usize = 4096;
+    const MAX_TOTAL_TEXTURE_BYTES: usize = 512 * 1024 * 1024;
+    let mut total_texture_bytes = 0usize;
     let mut counts: BTreeMap<String, u64> = BTreeMap::new();
     let mut draw_count = 0u64;
     let mut draw_verts = 0u64;
@@ -160,13 +164,30 @@ fn main() -> Result<()> {
                 height: h,
             } => {
                 let idx = *slot as usize;
+                let len = (*w as usize)
+                    .checked_mul(*h as usize)
+                    .and_then(|n| n.checked_mul(4));
+                let Some(len) = len.filter(|&n| n <= MAX_TOTAL_TEXTURE_BYTES) else {
+                    bad_update_len += 1;
+                    continue;
+                };
+                if idx >= MAX_TEXTURE_SLOTS
+                    || total_texture_bytes.saturating_add(len) > MAX_TOTAL_TEXTURE_BYTES
+                {
+                    bad_update_len += 1;
+                    continue;
+                }
                 if slots.len() <= idx {
                     slots.resize_with(idx + 1, || None);
                 }
+                if let Some(old) = slots[idx].take() {
+                    total_texture_bytes = total_texture_bytes.saturating_sub(old.pixels.len());
+                }
+                total_texture_bytes += len;
                 slots[idx] = Some(SlotTex {
                     w: *w,
                     h: *h,
-                    pixels: vec![0u8; (*w as usize) * (*h as usize) * 4],
+                    pixels: vec![0u8; len],
                 });
                 allocated += 1;
             }
@@ -177,23 +198,41 @@ fn main() -> Result<()> {
                 bytes,
             } => {
                 let idx = *slot as usize;
+                let len = (*w as usize)
+                    .checked_mul(*h as usize)
+                    .and_then(|n| n.checked_mul(4));
+                let Some(len) = len else {
+                    bad_update_len += 1;
+                    continue;
+                };
+                if idx >= MAX_TEXTURE_SLOTS || bytes.len() != len {
+                    bad_update_len += 1;
+                    continue;
+                }
+                let old_len = slots.get(idx).and_then(|s| s.as_ref()).map_or(0, |s| s.pixels.len());
+                if total_texture_bytes.saturating_sub(old_len).saturating_add(len)
+                    > MAX_TOTAL_TEXTURE_BYTES
+                {
+                    bad_update_len += 1;
+                    continue;
+                }
                 if slots.len() <= idx {
                     slots.resize_with(idx + 1, || None);
                 }
-                if bytes.len() == (*w as usize) * (*h as usize) * 4 {
-                    slots[idx] = Some(SlotTex {
-                        w: *w,
-                        h: *h,
-                        pixels: bytes.clone(),
-                    });
-                    updated += 1;
-                } else {
-                    bad_update_len += 1;
-                }
+                total_texture_bytes = total_texture_bytes.saturating_sub(old_len) + len;
+                slots[idx] = Some(SlotTex {
+                    w: *w,
+                    h: *h,
+                    pixels: bytes.clone(),
+                });
+                updated += 1;
             }
             Event::FreeTexture(slot) => {
                 if let Some(s) = slots.get_mut(*slot as usize) {
-                    *s = None;
+                    if let Some(old) = s.take() {
+                        total_texture_bytes =
+                            total_texture_bytes.saturating_sub(old.pixels.len());
+                    }
                 }
                 freed += 1;
             }
@@ -201,6 +240,7 @@ fn main() -> Result<()> {
                 for s in &mut slots {
                     *s = None;
                 }
+                total_texture_bytes = 0;
                 resets += 1;
             }
             Event::DrawMesh {

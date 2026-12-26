@@ -1,5 +1,9 @@
 # Round 663 交接：**inventory 清零（verified 5618 / partial 0）**；阶段 4 gate numeric PASS [P327,P328,P447,P448]；6-tick 多帧 PASS；HUD present 误报查明
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（pending P207/P208/P537/P538 + P447 raw-bit），阶段 5 未开始。HEAD 前 `a17dbb79`。
 
 ## 0. 最高原则（用户 2026-12-25 指定，立此存照）

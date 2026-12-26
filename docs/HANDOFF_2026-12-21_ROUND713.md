@@ -1,5 +1,9 @@
 # Round 713 交接（goal tick451 收尾）：**owner 789 的 23 px 根因 = NVIDIA 重结合 TwoSum 的 e 项变 0 → 用 runtime `one` + 显式 fma 保住 → 非云 69→46；frame max 33→2、>16 0**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `9f19c12b`。commit `9153a734`→`3527404c`（2 files：thrash.wgsl、renderer.rs +28/−6）。
 
 ## 1. R713 shader debug 定位（临时 storage-buffer bind 3 + push._pad.x/y draw index，区域 100×50，32 u32/px；debug 已回退）

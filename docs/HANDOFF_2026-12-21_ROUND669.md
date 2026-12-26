@@ -1,5 +1,9 @@
 # Round 669 交接：**w2880 overlay 下 P207 composite 1008/1008 → numeric PASS（pending 只剩 P208）**；P447 改读 FRD chunk6 → raw 343→1470；run8 P328/P207 闭合
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（pending P208；raw pending P207/P447），阶段 5 未开始。HEAD 前 `bf3c0d26`。
 
 ## 1. 计数 / 测试

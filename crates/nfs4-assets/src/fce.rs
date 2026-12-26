@@ -84,7 +84,11 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
     let vert_off = u32_at(h, 20)? as usize;
     let norm_off = u32_at(h, 24)? as usize;
     let tri_off = u32_at(h, 28)? as usize;
-    let n_parts = (u32_at(h, 284)? as usize).min(64);
+    let n_parts_raw = u32_at(h, 284)? as usize;
+    if n_parts_raw > 64 {
+        return Err(AssetError::BadValue("FCE part count"));
+    }
+    let n_parts = n_parts_raw;
     let shadow_half_width = f32_at(h, 0x4c)?;
     let shadow_height = f32_at(h, 0x50)?;
     let shadow_half_length = f32_at(h, 0x54)?;
@@ -139,13 +143,16 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
 
     let mut triangles = Vec::with_capacity(n_triangles);
     // Map each triangle to its owning part (tables are contiguous, but clamp
-    // against the real triangle count).
-    let mut part_of_tri = vec![0usize; n_triangles];
+    // against the real triangle count).  A triangle not claimed by any part
+    // must not silently borrow part 0's vertex base.
+    let mut part_of_tri = vec![None::<usize>; n_triangles];
     for (pi, part) in parts.iter().enumerate() {
         let a = (part.first_triangle as usize).min(n_triangles);
-        let b = (a + part.triangle_count as usize).min(n_triangles);
+        let b = a
+            .saturating_add(part.triangle_count as usize)
+            .min(n_triangles);
         for slot in &mut part_of_tri[a..b] {
-            *slot = pi;
+            *slot = Some(pi);
         }
     }
     for t in 0..n_triangles {
@@ -156,7 +163,9 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
             u32_at(bytes, o + 8)?,
             u32_at(bytes, o + 12)?,
         ];
-        let part = &parts[part_of_tri[t]];
+        let part = part_of_tri[t]
+            .and_then(|pi| parts.get(pi))
+            .ok_or(AssetError::BadValue("FCE triangle has no owning part"))?;
         let base = part.first_vertex;
         let flags = u32_at(bytes, o + 28)?;
         let uv = [
@@ -169,10 +178,16 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
             [f32_at(bytes, o + 40)?, f32_at(bytes, o + 44)?],
             [f32_at(bytes, o + 48)?, f32_at(bytes, o + 52)?],
         ];
-        let v = [base + local[0], base + local[1], base + local[2]];
-        if v.iter().any(|&i| i as usize >= vertices.len()) {
+        let base = base as u64;
+        let v = [
+            base + local[0] as u64,
+            base + local[1] as u64,
+            base + local[2] as u64,
+        ];
+        if v.iter().any(|&i| i >= vertices.len() as u64) {
             return Err(AssetError::BadValue("FCE vertex index"));
         }
+        let v = [v[0] as u32, v[1] as u32, v[2] as u32];
         triangles.push(FceTriangle {
             texture_page,
             v,

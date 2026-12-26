@@ -165,6 +165,13 @@ fn raw_texture_refs(raw: &RawCluster) -> Result<Vec<TextureRef>> {
                 raw.cluster
             );
         }
+        if r.index > 4096 {
+            bail!(
+                "geometry/{}: texture_refs index {} exceeds the 4096-slot limit",
+                raw.cluster,
+                r.index
+            );
+        }
         if !r.fsh.ends_with(".fsh") {
             bail!(
                 "geometry/{}: texture_refs[{}].fsh {:?} is not a .fsh path",

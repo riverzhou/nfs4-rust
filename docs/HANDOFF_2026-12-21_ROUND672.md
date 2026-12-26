@@ -1,5 +1,9 @@
 # Round 672 交接：**run8 oracle numeric 8/8、raw 7/8（只余 P208 的 1 ULP）；w2880 gate raw 全 PASS**；present 重跑；Stage1 572/3036/472/33
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（**唯一 pending = P208**；raw pending [P208]），阶段 5 未开始。HEAD 前 `b74df964`。
 
 ## 1. 计数 / 测试

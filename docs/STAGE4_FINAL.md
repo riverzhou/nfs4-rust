@@ -1,5 +1,9 @@
 # 阶段 4 最终汇总报告（Round 694 刷新 committed gate 工件；gate 数字同步到 Round 688；present (B) 同步到 Round 721（R719/R720））：v4 tick451 内存数值 gate + present
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期：2026-12-25（Round 673 撰写；Round 674–679 文档审计更新；Round 686–694 同步）。基线：`9bac83ac`（Round 688 合并后；Round 689 文档同步）；Round 691 工件刷新 base `76bea1e4`（已历史）；Round 694 工件刷新 base `e8b3b166`（无 cargo、无重跑 gate）；Round 702/703 把 present (B) 基准更新到 R703（`d51a66e9`；R702 props 相位 `f8dd5a82`→`7c7521dd`，base `8ee34ebf`；R703 FLG 动画帧 `50013486`→`d51a66e9`，base `7c7521dd`；R704 文档同步只改文档、无 cargo；Round 705 文档同步把 present (B) 基准更新到 R704（`8c588004`；R704 UNORM 5/6-bit bit-replication fix `1a7ed03a`→`8c588004`，base `d51a66e9`；lead test fix `8c588004` 1 file +6/−1 test-only），只改文档、无 cargo）；Round 710 文档同步把 present (B) 基准更新到 R709（`72ea2cc3`；R706 `99c44949`、R707 `5123b90d`、R708 `cade9d11` gate-only、R709 `052876b4`）；Round 716 文档同步把 present (B) 基准更新到 R713/R715（`5a9583ad`；R711 `9f19c12b`、R713 `3527404c`；R710/R712/R714/R715 无代码改动），只改文档、无 cargo；Round 721 文档同步把 present (B) 基准更新到 R719/R720（`8fb7d72b`；R716 `d73039f5`/`409c5775`/`30d945d4`、R717 `4f41ddbb`、R719 `b7d108f4`；R718/R720 无代码改动），只改文档、无 cargo）。
 初稿基于 `2bd16c1a`）。状态：**汇总报告（不是验收通过公告）；阶段 4 内部 gate 仍 `ready=false`（唯一 pending P208）；阶段 5 已执行（report-only，见 [STAGE5_FINAL.md](STAGE5_FINAL.md)，参考图观感未达门槛）。**
 

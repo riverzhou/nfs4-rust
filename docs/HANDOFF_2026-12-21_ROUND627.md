@@ -1,5 +1,9 @@
 # Round 627 交接（中断恢复）：8 子代 ×26 = 208 个 T1 全部 verified → verified 4372；Round 628 T2 开始（ja 12v）→ verified 4384
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-24（Round 627 于 12-22 10:05 中断，12-24 03:42 恢复）。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读；无新采集。用户 2026-12-24 指示：恢复目标继续；核心手段是逆向反编译而不是 hack 调参；**再开 200 轮会话**（goal maxGoalRounds 256→456）；每轮多开任务并行、每子代尽量多处理。
 
 ## 1. 计数

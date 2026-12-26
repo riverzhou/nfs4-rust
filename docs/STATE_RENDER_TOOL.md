@@ -189,14 +189,17 @@ cargo run -p nfs4-staterender -- --compare-only --out <engine.png> --tick 451
 问题（是 R731/R732 引擎自身的剩余像素对齐工作）。
 `--legacy-overlay r727_overlay_tick451.json + r725_grid_tick451.bin` 也复现同一 PNG sha。
 
-## 当前验收状态（Round 742，HEAD `16012af0`）
+## 当前验收状态（Round 744 + 2026-12-26 清理；当前口径）
 
 标准 `gold_state` → 标准引擎，4K / MSAA 8 / `--frames 2`：
 
 | 帧 | changed_pixels | exact_equal | max | MAE RGB | 备注 |
 |---|---:|---|---:|---:|---|
 | tick451 | **0** | **true** | 0 | 0 | 0 diff |
-| tick640 | **1** | false | **1** | **4.0187757201646094e-08** | 唯一 diff `(1517,144)`：ours `(63,64,44)` vs gold `(63,64,45)`，1 LSB blue |
+| tick640 | **1** | false | **1** | **4.0187757201646094e-08** | 唯一 diff `(1517,144)`：ours `(63,64,44)` vs gold `(63,64,45)`，1 LSB blue；known issue（用户确认） |
+
+当前对比图与逐像素报告：`docs/images/gold_compare_tick{451,640}.png`、
+`docs/gold_standard/verification/tick{451,640}.compare.json`。
 
 - 8,294,399 / 8,294,400 像素逐字节相同；`nfs4-state-render tick640` 目前 **exit 4 是预期**，
   `tick451` exit 0。

@@ -1,5 +1,9 @@
 # Round 689 交接：**R688 后 gate 复核 113/113 断言 PASS（数字同 R686）**；docs 同步 R685–R688 → **oracle-derived state 清单为空**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。HEAD 前 `9bac83ac`。本轮 docs-only（`364501d5`→`767b1f71`）。
 
 ## 1. 计数 / 测试

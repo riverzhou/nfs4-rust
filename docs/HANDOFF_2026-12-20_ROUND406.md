@@ -1,5 +1,9 @@
 # Round 406 交接：第二次受控单run读完mirror view context（view_index1/真实pose/focal-CX1812.5/CY104）→预测mirror sky f32级<0.00115px；拓扑drawtrifan全映射
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 五阶段目标/原则不变（[PHASE_GOALS.md](PHASE_GOALS.md)）：阶段4 **整体仍partial**
 （真实mirror pose/projection已恢复，待按fan拓扑+f32实现接入mirror sky rows0..41；pano
 spec/UV细节、动态inputs/同state oracle仍需后续），阶段1/2 partial，阶段3强制，

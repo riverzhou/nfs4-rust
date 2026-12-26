@@ -1,173 +1,43 @@
-# 当前状态（R529）
+# 当前状态（2026-12-26，Round 744 之后 + 仓库清理）
 
-一页纸说明这个项目现在到哪了、差在哪、为什么差。
+> 权威渲染验收基准：[docs/gold_standard/](gold_standard/) 的 tick451 / tick640 双帧。
+> 旧的参考图 MAE 验收（R374/R529/R560 等数字）已是历史阶段，见 [docs/README.md](README.md) 的“历史文档”。
 
-## 数字
+## 一页纸
 
-| 口径 | 参考 | 现在 |
-|---|---|---|
-| `uk_road` | `docs/images/reference/uk_road.jpg` | **20.833** |
-| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | **18.518** |
-| `uk_hud` | `docs/images/reference/uk_hud.jpg` | **19.113** |
-| 抓帧 | `build/rdc/thumb1.png` | **18.831** |
-
-（2048×1152 / 2730×1536 逐像素平均绝对差；`bash scripts/check_reference_metrics.sh`）
-
-**验收目标就是这四个。** `docs/images/reference/` 下另有 `uk_start.jpg` 与 `uk_chase.jpg`，
-它们是历史/上下文参考（早期构图讨论、用户实机截图），**不在验收口径内** ——
-没有与之匹配的配置，也不该为它们调参。
-
-## 三个子目标
-
-| 子目标 | 状态 |
+| 项 | 状态 |
 |---|---|
-| HUD 每个子系统 100% 像素级一致 | **未达成**（14.82–42.07，均值 24.89）|
-| 渲染与参考数据完全一致 | **未达成** |
-| 先静态后动态 | **达成** |
+| **tick451 倒计时** | **0 diff / exact_equal**：8,294,400 / 8,294,400 像素 RGBA8 完全一致，max Δ 0 |
+| **tick640 发车后 2 s** | **1 px known issue**：8,294,399 / 8,294,400 一致，唯一 `(1517,144)` blue 1 LSB；max Δ 1，MAE RGB 4.0187757e-8 |
+| 唯一残差归因 | NVIDIA 对 naga FS 模块的 FMix/Pow codegen 差（输入/顶点/NDC/depth/sample 逐位相同；retail glslang FS 注入诊断可 0 diff，但不可提交） |
+| 状态输入 | 标准 `gold_state/tick451|640`（14 JSON + 226 FSH）；manifest 全量校验；`check_gold_state.py` 通过（清理后 960 / 958 checks；可选的旧源 PNG 存在时 1044 / 1042） |
+| 标准工具 | `nfs4-state-render`（渲染+对比）、`nfs4-state-dump`（capture/convert） |
+| 当前分支 | `master` 唯一；旧分支 tip 归档在 tag `archive/pre-branch-cleanup-2026-12-26` |
+| 全内存 dump 对照代码 | 保留：`nfs4-memory`、`memjournal`、`memory_replay` / `frame_replay` / `journal_extract` / `dump_state` 等 |
+| 核心测试（本轮） | engine 306、assets 52、memory 59、staterender 25+8、vfs 5、gfx 24 通过 |
+| 清理/审计 | 689 本地 branches、235 origin branches、6 worktree 已清理；修复与回归见 [REPO_CLEANUP_2026-12-26.md](REPO_CLEANUP_2026-12-26.md) |
 
-## 差在哪（每一项都有证据，见 `docs/HUD_ALIGNMENT.md` / `docs/VISUAL_GAPS.md`）
+## 里程碑证据
 
-| 残差 | 根因 | 为什么做不了 |
-|---|---|---|
-| `uk_road` 最大残差 | 地形轮廓：参考有山坡处**探针 no hit** | FRD 数据里没有那段地形；`cull_distance` 放宽 10 倍无变化 |
-| `uk_road` 天空顶部亮带 | **在镜内**，不在主天空（R457 更正） | 镜内是另一段路景（资产）|
-| `uk_tunnel` 洞壁 | 参考是亮混凝土 (147,151,158)，原为 (47,50,56) | **已用 `GLB` 贴图增益提到 (70,72,84)**（19.250 → 18.518）；再提饱和于贴图亮度 |
-| `uk_hud` 后视镜 42.07 | 镜内缺整条街（树线/墙/桥）| 864 次补树 + 12 方向扫描全部无效 |
-| 表盘 20–28 | 官方只有**一张** `LSPD 128×64` | 提亮/染色/缩放/换贴图全部更差 |
-| HUD 文字 | 用的就是零售 `640.FFN` | 字号/过滤已封死；差在位图放大边缘 |
-
-## 已经做对的（可核对）
-
-- 四视角机位：全赛道扫描验证，`uk_tunnel` 已修正到**真正的隧道**（弧长 2390）
-- HUD 布局：`HUD1`（另三套全部更差）
-- 字体：`640.FFN`（另两个变体更差）
-- 全景背板：`HDC2`（16 张全部试过）
-- 表盘几何：位置/半径/刻度/角度全部收敛（起止角 128° / 258°）
-
-## 判断标准（重要）
-
-**区域均值有盲区**：它衡量亮度/梯度分布，不衡量"画面里是不是那个东西"。
-R399 的实证：**三个像素指标一致认为"树林比隧道更接近隧道参考"** ——
-所以 `uk_tunnel` 从 17.53 换成真隧道而退到 19.25 是**主动接受的回退**。
-
-采纳改动的判据是**三视角同向改善 + 画面无退化**（`tools/research/vsweep.py`）。
-本轮前后**拒绝了 6 次"指标更好"的改动**，合计约 0.15。
-
-## 怎么跑
+- 对比图：[`gold_compare_tick451.png`](images/gold_compare_tick451.png)、
+  [`gold_compare_tick640.png`](images/gold_compare_tick640.png)。
+- 逐像素报告：[`gold_standard/verification/tick451.compare.json`](gold_standard/verification/tick451.compare.json)、
+  [`tick640.compare.json`](gold_standard/verification/tick640.compare.json)。
+- 复现：
 
 ```bash
-cargo build
-./target/debug/nfs4.exe --config configs/s1_road.yaml --width 2730 --height 1536 --frames 2 --screenshot out.png
-bash scripts/check_reference_metrics.sh
-python tools/research/tri.py <参考> <渲染>      # mad / ssim / edge 三指标
+cargo build -p nfs4 -p nfs4-staterender
+./target/debug/nfs4-state-render tick451   # exit 0
+./target/debug/nfs4-state-render tick640   # exit 4: 1 px known issue
+python scripts/check_gold_standard.py
+python scripts/check_doc_links.py
 ```
 
-调试开关见 `docs/DEBUG_TOOLS.md`。
+## 已知问题 / 边界（不掩盖）
 
-## 可复现性
-
-四个数值在 **debug 与 release 构建下相同**（R386、R466 两次核对，四位小数）：
-
-| 口径 | debug | release |
-|---|---|---|
-| `uk_road` | 20.8972 | **20.8972** |
-| `uk_tunnel` | 19.2499 | **19.2499** |
-| `uk_hud` | 19.8320 | **19.8316** |
-| 抓帧 | 19.1016 | **19.1016** |
-
-`cargo test --workspace --release` 同样 76 通过。
-**验收数字与构建配置无关** —— 没有未定义行为、未初始化读取或 debug 专属路径。
-
-另：三条无关赛道（`AQUATICA` / `COUNTRY` / `EMPIRE`）正常出图，
-本阶段新增的选项（`panorama` / `ambient` / `rival_arcs` / `NFS4_CAM_ARC`）
-在未配置时不改变它们的行为。
-
-## 残差的四种归因（本阶段所有调查都落在这四类里）
-
-| 类别 | 实例 | 能否修 |
-|---|---|---|
-| **数据缺失** | `uk_road` 的地形轮廓（参考有山坡处探针 no hit）；`cull_distance` 放宽 10 倍无变化 | ❌ FRD 里没有那段地形 |
-| **资产缺失** | 镜内整条街景；表盘只有一张 `LSPD`；`uk_hud` 镜内树线 | ❌ 游戏里没有对应素材 |
-| **未建模功能** | 天穹球面几何（那条太阳色带）；隧道侧墙点光源 | ⚠️ 工程量大，且已有实验显示收益为负 |
-| **构图取舍** | `uk_hud` 的城堡在右而非左；`uk_road` 右侧 WEL4 墙 | ❌ 机位被参考的其它特征锁定，移动机位反而更差 |
-
-**没有第五类。** 每项都有实验记录（`docs/VISUAL_GAPS.md` / `docs/HUD_ALIGNMENT.md`）。
-
-### 特别提示
-
-**"看起来差在哪里"经常≠"实际差在哪里"**，本阶段有四次误判：
-
-| 现象 | 起初以为 | 实测是 |
-|---|---|---|
-| 时间面板更亮 | 亮度 | **色相**（乘数改不了）|
-| 转速表更暗 | 亮度 | **刻度位置**（提亮放大错位）|
-| 时间行更疏 | 字号 | **行距**（面板位置）|
-| 参考天空顶部亮带 | 主天空 | **在后视镜里**（坐标越界判断错误）|
-
-**先确认元素的位置与范围，再分析。**
-
-## 八个子系统的量化底数（最新一次重测：R583）
-
-| 子系统 | 区域均值 | 量化结论 |
-|---|---|---|
-| `engine_panel` | **14.83** | 面板上/下边框与参考**同一行**；四条蓝横条差 1–4 px；残差是字形边缘 |
-| `lap_strip` | **17.88** | 文字边缘；数字色已按参考采样改暗（R498）|
-| `list_panel` | **22.96** | 行距恒为 33 px、参考约 32.3，八行累积差 5 px；行距与面板位置联合调过，全部更差；8/8 已按参考改灰（R502）|
-| `tachometer` | **27.19** | 参考 806 个白像素、我们 **0**；**盘面贴图盖住了程序化白刻线**，去掉盘面会丢数字与整圆 |
-| `minimap` | **23.70** | 八条网格线起止**全部差 0–1 px**；线宽 6 px 上 1 px 偏移即产生 24 的均值；航迹形状来自样条数据（R542）|
-| `time_panel` | **24.65** | 面板内部与参考差 ≤4；差的是**面板下方**的场景 |
-| `speedometer` | **26.03** | 白像素经米白改色后 1327 对参考 1282；差在刻度分布 |
-| `mirror` | **42.10** | 缺整条街景（864 次补树 + 12 方向扫描 + FOV/rect/pitch 全扫）|
-
-**八个全部量化到底，没有一个是"画错了"。**（R583 重测，均值 24.92。）
-
-## 一个根因，四处症状：**机位看到的是世界的另一部分**
-
-`uk_road` 参考里那片"有树、有木栏的山坡"，在我们这个机位下**看不到**
-（探针三个位置都是 `no hit`：R410 / R443 / R552）。
-
-**但 FRD 本身是完整解析的**（`frd.py` 报 `parsedEnd=1315217`、`trailing=0`、
-27093 个多边形、444 个对象）—— **不是丢数据，是这个机位看不到那块地形**。
-
-机位已沿全赛道扫过（R374），当前机位是四个视角综合最优；**看到的世界另一部分，
-是这个取舍的代价**。
-
-这一件事同时造成了四个可测量的症状：
-
-| 症状 | 关系 |
-|---|---|
-| `uk_road` 的最大逐格残差 | 直接就是那片山坡 |
-| 四个视角平均亮度都偏低 4–7 点 | 山坡是**亮内容**，缺了就暗 |
-| 参考的木栏补不上 | 木栏在缺失的山坡**上面**，补了会悬空 |
-| 全景背板只能部分填补 | 背板是 2D 贴图，补不了轮廓 |
-
-### 因此这三个方向的实验全部失败，且**注定失败**
-
-| 方向 | 轮次 | 为什么注定失败 |
-|---|---|---|
-| 调 gamma / ambient / S 曲线 | R537 / R538 / R539 / R547 / R548 | 只能提亮**已有**内容，补不了缺失的亮部 |
-| 补木栏 / 补树 | R332 / R552 | 放在没有地面的位置 = 悬空 |
-| 换全景贴图 | R339 / R437（16 张全试）| 2D 背板补不了 3D 轮廓 |
-
-**要真正消除这个根因，只能从 FRD 里找到那段地形、或从零售资源里定位它 —— 两者都超出"调参"能到达的范围。**
-
-## 最后一段（R572–R602）：−1.00，全部来自"有值但从没测过"的开关
-
-| 轮次 | 参数 | 改善 |
-|---|---|---|
-| R572 | 雾密度（`hud_start` 0.0015→0.0029、`s2_tunnel` 0.0042→0.0059）| **−0.360 / −0.039** |
-| R574 | `sun_scale`（`hud_start` 0.2→0）| −0.131 |
-| R575 | `sun_scale`（抓帧 0.2→0）| −0.096 |
-| R576 | `gamma`（`s2_tunnel` 0.68→0.695，基线变了要重扫）| −0.111 |
-| R599 | 后视镜水平翻转（关掉）| −0.018 |
-| R583 | 八子系统表重测 | 文档 |
-| R601 | 关标线 | **拒绝**（参考有这条线）|
-
-### 教训
-
-**"配置里有个值"不等于"测过最优值"。**
-
-雾密度、太阳强度、后视镜翻转这三项都在配置里"有值"，
-但从未在**当前基线**上扫过 —— 合计 **−0.72**。
-
-**而每次大改（雾、gamma、贴图增益）之后，之前的"最优值"都可能失效（R576）。**
+1. tick640 的 1 px 是已接受的 known issue（用户 2026-12-26 确认）；不是“双帧 100% 完成”，
+   不把它写成 exact_equal。
+2. 金标准只覆盖两张 captured-state 4K 帧；通用可玩路径、菜单、音频、平台（Linux/macOS）仍需各自复验。
+3. 旧抓帧 oracle 与历史 MAE 数字已经作废；保留的 `memory_replay` 代码用于全内存 dump 对照，
+   不代表当前双帧验收。
+4. 全量 `cargo test --workspace` 会跑 `nfs4-align` 的 ~1M 行语料，有 OOM 风险；按 crate 运行即可。

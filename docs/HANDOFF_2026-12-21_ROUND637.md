@@ -1,5 +1,9 @@
 # Round 637 交接：r634le_535b40_clip 纠正（inv-z 位 vs y 界限）+ 计数不变
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-24。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。HEAD 前 `1191c698`。计数不变：verified 5310 / partial 308 / analysis_only 0 / out_of_scope 751。`cargo test --workspace` 最近一次 10306 passed（R636 末）。
 
 ## 1. 本轮改动

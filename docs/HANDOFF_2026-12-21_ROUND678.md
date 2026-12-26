@@ -1,5 +1,9 @@
 # Round 678 交接：**Stage1 layout gaps 清零（698 fields / 3508 covered / 0 unknown / 0 gaps）**；canonical tick451 默认 overlay → default gate numeric+raw PASS 7（pending P208）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（pending P208），阶段 5 未开始。HEAD 前 `bef1ee35`。
 
 ## 1. 计数 / 测试

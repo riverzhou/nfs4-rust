@@ -1,5 +1,9 @@
 # Round 686 交接：**canonical overlay 删 hud_canvas_width（W-independent 实证）→ gate 仍 PASS 7**；合并后三 gate + 6-tick 回归全过；present/ref 重跑（marker 0.75 影响归因）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。HEAD 前 `1c0f613c`。本轮 1 个 docs/data commit（`3931f386`→`4e3e42d0`），无 engine 改动。
 
 ## 1. 合并后 gate（s4-finalgate686，head 1c0f613c）

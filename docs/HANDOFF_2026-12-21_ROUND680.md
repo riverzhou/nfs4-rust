@@ -1,5 +1,9 @@
 # Round 680 交接：**阶段 1 退出门槛满足（HEAD 重跑 extract EXIT 0；object_refs gaps 归零）**；阶段 2 closeout blockquote 写入 PHASE_GOALS；阶段 3 审计通过（带 caveat）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（pending P208），阶段 5 未开始。HEAD 前 `34166dcf`。
 
 ## 1. 计数 / 测试

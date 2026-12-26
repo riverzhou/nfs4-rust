@@ -1,5 +1,9 @@
 # Round 725 交接（goal 发车帧 100% 一致）：**金标准双帧抓成 — A tick451（倒计时）/ B tick640（发车后 2s），第三人称 kind3，60fps；硬判据全过**；engine 支持第三人称 CameraPose override
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-26。BASE 前 `114cc7d3`。engine 提交 `9283447e`→`ec3ec23a`（4 files +376/−1）。capture 无 commit。
 
 ## 1. 新金标准（R725，用户指定：这两套为唯一金标准；旧的抓内存/vulkan 只作参考/将删）

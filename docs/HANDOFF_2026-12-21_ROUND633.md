@@ -1,5 +1,9 @@
 # Round 633 交接：**每子代 24 个** ×8 = 192 → verified 5053 / partial 308 / analysis_only 257
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-24。阶段 4 仍 partial，阶段 5 未开始；不宣告整体完成。全程无参考图/MAE/SSIM 调参；E:\NFS4 只读；无新采集。HEAD 前 `c42be040`。**用户指示：每子代函数数量翻倍（12→24）** → 本轮 8 子代 ×24 = 192 个函数，全部成功产出（191 verified + 1 partial）。
 
 ## 1. 计数（Round633 末）

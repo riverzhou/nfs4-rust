@@ -234,7 +234,7 @@ fn run(args: Args) -> Result<()> {
     }
     #[cfg(not(windows))]
     {
-        let _ = (args, hwnd_placeholder());
+        let _ = args;
         bail!("memory_replay currently requires Windows (Win32 hidden window)");
     }
 }

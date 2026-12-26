@@ -1,5 +1,9 @@
 # Round 590 交接：best-debug 残差 23 → 0（rival 车牌按车型 corners、TRF billboard journal 顶点顺序、kind4 block.objects sector 过滤）；全部 debug 栈成立，默认仅 TRF 裁后三角化/既有默认变化，阶段 4 仍 partial
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 阶段4仍partial；阶段5未开始。HEAD 前 `0ed0646b`；本轮 commit：`9fa32eeb`（plate corners by model + TRF journal vertex order）、`09d582b5`（cherry-pick prov-instrument `575d0fbd`：object-origin provenance 字段 + JSONL/TSV sidecar）、`7215c945`（debug-only kind4 block.objects sector filter）。无参考图/MAE；E:\NFS4 只读；无新零售抓帧。
 
 ## 核心结论（数值证据）

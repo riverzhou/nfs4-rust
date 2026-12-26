@@ -1,5 +1,9 @@
 # Round 315 交接：proper gstate反投影，dense 25401/0/0/3399 agreement1.0，仅pair_bad2；state/present准备
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 五阶段目标/原则不变（[PHASE_GOALS.md](PHASE_GOALS.md)）：阶段1/2/4仍 **partial**，
 阶段3强制，阶段5 **未开始**。全程无参考图/MAE/SSIM/截图调参；只用journal/RVX/FRD/
 反编译/原版FCE+TGA数值。

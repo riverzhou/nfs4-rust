@@ -1,5 +1,9 @@
 # Round 683 交接：**同 run tick451 内存读点反证 hud_canvas_width=2880（853A98=3840；0.75 因子未知）**；specular 非缺口（retail bit3 clear）；R1 镜像 = legacy rig 过期
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 字面 exit 满足但内部 gate `ready=false`（P208 pending）；阶段 5 final 已写。HEAD 前 `cb4968ca`。本轮 docs-only（STAGE5_FINAL patch + 追加）。
 
 ## 1. 计数 / 测试

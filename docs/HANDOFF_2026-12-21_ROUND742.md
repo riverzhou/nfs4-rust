@@ -1,5 +1,9 @@
 # Round 742 交接（goal：金标准 tick451/tick640 100% 一致 —— 当前终态文档）：**A tick451 = 0 diff exact_equal；B tick640 = 1 px (1517,144) 1 LSB blue（44 vs 45）**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-26。HEAD **`16012af0`**（= R740 final）。本文件是 docs-only Round 742
 （worktree `build/tmp/wt_g742_docs`，branch `g742-s5-docs`；未跑 cargo、未 launch、未改代码）。
 当前验收基准 = R725 用户指定的金标准双帧（[GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)）。

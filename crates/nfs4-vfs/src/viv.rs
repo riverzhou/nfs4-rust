@@ -60,7 +60,10 @@ impl VivArchive {
             // Some repacked archives lie about the size; only warn via the
             // bounds checks below.
         }
-        let mut entries = Vec::with_capacity(count as usize);
+        // Every directory entry needs at least 9 input bytes (8-byte header +
+        // one name terminator); do not trust the count for up-front capacity.
+        let capacity_hint = (count as usize).min(bytes.len().saturating_sub(0x10) / 9);
+        let mut entries = Vec::with_capacity(capacity_hint);
         let mut pos = 0x10usize;
         for i in 0..count {
             if pos + 8 > bytes.len() {
@@ -84,7 +87,10 @@ impl VivArchive {
                 .replace('\\', "/")
                 .to_string();
             pos = end + 1;
-            if offset as usize > bytes.len() || (offset as usize + size as usize) > bytes.len() {
+            let end_offset = (offset as usize).checked_add(size as usize);
+            if offset as usize > bytes.len()
+                || end_offset.is_none_or(|end| end > bytes.len())
+            {
                 return Err(VfsError::BadBigf {
                     path: Default::default(),
                     reason: format!("entry {name} out of range ({offset}+{size})"),

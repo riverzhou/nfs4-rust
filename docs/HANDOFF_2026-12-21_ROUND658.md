@@ -1,5 +1,9 @@
 # Round 658 交接：阶段 4 —— rival 变换（per-part affine + :OH）与 live 206 UV 矩阵；P327 raw_all 8604→12430，P328 UV 5415/5415
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（numeric PASS、raw-bit NOT_EXACT），阶段 5 未开始。HEAD 前 `c6bdd297`。
 
 ## 1. 计数与合并后 gate（main 实测）

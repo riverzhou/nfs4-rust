@@ -1,5 +1,9 @@
 # Round 702 交接（goal tick451 收尾 第 6 轮）：**props 相位两条规则找到并实现（深度桶 4000 档 + material flags bit4 cutout）→ y720–960 >16 689→225，MAE 0.720658→0.718199**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `8ee34ebf`。用户要求：除 per-run 云外 100% 彻底、不留尾巴。
 
 ## 1. s4-props702 规则（`f8dd5a82`→`7c7521dd`，+144/−15）

@@ -1,5 +1,9 @@
 # Round 392 交接：slot219 atlas8条公式接入→78 formula-backed(main66+mirror2+tail10)；green grid18draws affine bit-exact但builder来源未知
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 五阶段目标/原则不变（[PHASE_GOALS.md](PHASE_GOALS.md)）：阶段4 **整体仍partial**
 （剩main155 rows全none；动态inputs需engine state；同state oracle需用户同意才新抓帧），
 阶段1/2 partial，阶段3强制，阶段5 **未开始**。无参考图/MAE/SSIM调参；present after仅target

@@ -1,5 +1,9 @@
 # NFS4 Rust 重建：架构设计（先想清楚，再写代码）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 本文件是**设计冻结稿**：所有后续 Rust 实现按此执行；偏离必须在 PR 里给出理由并更新本文件。
 依据：[REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md)、[PORTING.md](PORTING.md)、
 [AZHS_CROSSCHECK_FULL.md](AZHS_CROSSCHECK_FULL.md)、[FRAME_LOOP.md](FRAME_LOOP.md)、

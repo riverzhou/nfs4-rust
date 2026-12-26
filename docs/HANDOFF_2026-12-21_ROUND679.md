@@ -1,5 +1,9 @@
 # Round 679 交接：**阶段 1 清单全部 `[x]`**（最后两项收尾）；**阶段 2 退出门槛按账本口径通过**（带 caveat）；STAGE4 文档 → R678 final
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（pending P208），阶段 5 未开始。HEAD 前 `09a77ec4`。本轮 **docs-only**（无 code/gate 改动）。
 
 ## 1. 计数 / 测试

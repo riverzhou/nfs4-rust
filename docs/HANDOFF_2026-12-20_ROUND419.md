@@ -1,3 +1,7 @@
 # Round 419 交接：Unicorn完整upper builder最终队列16records已dump，已含palette/spec/UV seeds；sub456C00调用约定解出，final consumer clipper待直调
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 阶段4仍partial；离线无新抓帧/无源码改动。p4-next FPCW027F完整Unicorn upper builder执行，dump sub4CA190返回16队列records：ptr_i=0x2acce80+i*0xC0(stride192B),+0x40..0xBF含4个32B完整Rvx；header +0x08/0c/10/14指向4vertices。records已有最终palette colors/spec/UV seeds：rec0 v0 bottom x2860.4229,y147.826,zraw1189.261,rhw.000840858,colorff8282a0,spec0,u0,v0；v1 top x2733.4214,y−168.056,colorffa0a0c8,spec8,u1,v0；v2 top x2619.9417,y−168.056,colorffa0a0c8,spec8,u1,v1；v3 bottom x2731.2935,y147.826,colorff919196,spec0,u0,v1；后续palette progression。consumer clipper未执行sub456C00/4543D0/454E60=0。p4-hud解sub456C00 __usercall(a1@eax ptr-array→3 raw Rvx,a2@edx flag bytes,a3@bl OR flags;bit0 xmin1380,bit2 xmax2245,bit8 ymin14,bit4 ymax311,bit16 rhw invalid;调dword9E8000(v91−2,...));调用者sub454E60/sub454CD0等。下一步Unicorn直调sub456C00/dump unk680660得到final Rvx。仍无整Rvx全字段raw exact→未接mirror_vertices总formula237；5237 passed；present基线0.005283042；inventory5618 verified+751 oos+0 untouched，purepartial0。阶段4仍partial，阶段5关闭。证据build/recon/agent_round419/p4_hud/REPORT.md,sub456c00_call.json,p4_rival/REPORT.md,unicorn_upper_full_queue.py,queued_records_0x2acce80_0x4000.bin。

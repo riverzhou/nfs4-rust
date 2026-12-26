@@ -6,16 +6,17 @@
 > **整体目标仍未宣告完成。** 阶段 1/2/3 的 exit 是带 caveat 的 closeout；阶段 4 的“字面 exit
 > 通过”不等于内部数值 gate `ready=true`；阶段 5 的 final 报告完成不等于参考图观感达到“最低通过”。
 
-> **Round 742 现状（最高准则，2026-12-26；HEAD `16012af0`）**：自 R725 起，唯一验收基准是 R725 金标准双帧
+> **Round 744 + 仓库清理现状（2026-12-26；当前口径）**：唯一渲染验收基准是金标准双帧
 > （`docs/gold_standard/tick451_countdown.png` / `tick640_gostart+2s.png`，见
-> [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)）。当前数字：
+> [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)）。
 > **tick451 = 0 diff（exact_equal）**；**tick640 = 1 px `(1517,144)` 1 LSB blue（ours 44 vs gold 45）**，
-> 8,294,399 / 8,294,400 像素一致，max_channel_diff 1，MAE RGB 4.019e-8（4.0187757201646094e-08）。
-> 成因 = NVIDIA 对 naga FS 模块的 FMix/Pow SASS codegen 差（R741；retail glslang FS SPIR-V 注入诊断 →
-> A/B both 0 exact，仅诊断、不可提交）。**双金标准 100% 尚未达成（B 不是 0）**。
-> 本页下文的旧 present (B)（旧 oracle 数字）/参考图数字是历史口径，不是当前验收；数据 gate 结论未变
-> （canonical default 7/7 numeric+raw PASS、pending [P208]、ready=false；本轮未重跑 gate）。
-> 过程与证据见 GOLD_STANDARD §6、[HANDOFF_2026-12-21_ROUND742.md](HANDOFF_2026-12-21_ROUND742.md) 与文末 Round 742 更新注。
+> 8,294,399 / 8,294,400 像素一致，max Δ 1，MAE RGB 4.0187757e-8。成因 = NVIDIA 对 naga FS 模块
+> 的 FMix/Pow codegen 差（R741/R742；retail glslang FS SPIR-V 注入诊断才 0 diff，不可提交）。
+> **tick640 的 1 px 是用户确认的 known issue**，不是双帧 100% 全达；不写成 0 diff。
+> 旧 R742 文稿里的 B=14 / R744 数字等请统一到当前口径；本页下文的旧 present (B)（旧 oracle 数字）
+> /参考图 MAE 是历史，不是当前验收。阶段 1–3 closeout 与数据 gate（7/7 numeric+raw PASS、
+> pending [P208]）未在本轮重跑，仍按原文档记录。2026-12-26 的仓库清理/审计见
+> [REPO_CLEANUP_2026-12-26.md](REPO_CLEANUP_2026-12-26.md)。
 
 ## 1. 五阶段总表
 

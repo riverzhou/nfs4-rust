@@ -1,5 +1,9 @@
 # HUD 对齐专项
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 目标：把 HUD 的每个元素（位置、尺寸、颜色、字体、精灵、圆角）都对齐到原版，
 依据 **HUD.POS 布局表 + 反编译绘制代码 + 零售精灵 + 参考截图逐像素量测**，不靠观感。
 

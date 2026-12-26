@@ -416,18 +416,33 @@ impl StateFs {
             out.problems
                 .push("manifest.files is empty (nothing to verify)".to_string());
         }
+        let canonical_root = fs::canonicalize(&self.root).ok();
         for f in &self.manifest.files {
             let rel = Path::new(&f.path);
             if rel.is_absolute()
-                || rel
-                    .components()
-                    .any(|c| matches!(c, std::path::Component::ParentDir))
+                || rel.components().any(|c| {
+                    matches!(
+                        c,
+                        std::path::Component::Prefix(_)
+                            | std::path::Component::RootDir
+                            | std::path::Component::ParentDir
+                    )
+                })
             {
                 out.problems
                     .push(format!("manifest path escapes state dir: {}", f.path));
                 continue;
             }
             let path = self.root.join(rel);
+            if let (Some(root), Ok(canonical)) =
+                (canonical_root.as_ref(), fs::canonicalize(&path))
+            {
+                if !canonical.starts_with(root) {
+                    out.problems
+                        .push(format!("manifest path escapes state dir: {}", f.path));
+                    continue;
+                }
+            }
             match fs::read(&path) {
                 Ok(bytes) => {
                     let n = bytes.len() as u64;

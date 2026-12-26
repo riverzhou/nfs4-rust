@@ -1,5 +1,9 @@
 # 下一步该做什么（第 183 轮整理）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 本文件只写**还没做、且知道怎么做**的事，按收益/风险排序。
 已封闭的路径见 `docs/HUD_ALIGNMENT.md` 与 `docs/VISUAL_GAPS.md`。
 

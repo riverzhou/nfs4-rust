@@ -1,5 +1,9 @@
 # Round 696 交接（新目标：tick451 发车帧收尾）：**车区 9.5% 残差根因 = rival livery 用了 pairfinal 静态漆色表 → 改用 raw_ad4 HSV 染色 → 4K MAE 0.7955→0.7231，车区 share 9.5%→0.44%**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。BASE 前 `d734d7bf`。新 goal（tick451 收尾「除 per-run 云外 0 差异」）第 1 轮。
 
 ## 1. 本轮结果一览

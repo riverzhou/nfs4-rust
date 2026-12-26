@@ -1,5 +1,9 @@
 # Round 718 交接（goal tick451 收尾）：**1907/1908 不是 MSAA coverage 差（Vulkan 8x 表证实覆盖相同；R717 的 D3D 表 3/8、6/8 作废）；385 顶点找到 18/18 位等；FS 输入 bit-equal；归为 partial-coverage FS/blend ULP**；1787 codegen 变体无效
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-26。BASE 前 `4f41ddbb`。R718 无 commit（worktree clean）。
 
 ## 1. R718 结果

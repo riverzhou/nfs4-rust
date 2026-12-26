@@ -1,5 +1,9 @@
 # 阶段 4 现状（v4 tick451 内存数值 gate）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 更新：2026-12-25（Round 688 合并后；HEAD `9bac83ac`，Round 689 文档同步；Round 696 更新 §4 present (B) 基准到 s4 rival-livery HSV fix 后 `920309bb`，base `d734d7bf`；Round 697 更新 §4 present (B) 基准到 s4 palette-idx split fix 后 `a1fab08d`（fix `d59b8437`，base `772936fe`）；Round 698 更新 §4 present (B) 基准到 s4 slot-216 plate-atlas roster fix 后 `a6999e01`（fix `51101dca`，base `60ea865c`）；Round 700 更新 §4 present (B) 基准到 s4 draw-order fix 后 `7d89a802`（fix `97c25601`，base `a921664c`）；Round 702 更新 §4 present (B) 基准到 s4 props 相位（cutout 分类 + 4000 档 view-z 深度桶）后 `7c7521dd`（fix `f8dd5a82`，base `8ee34ebf`）；Round 703 更新 §4 present (B) 基准到 s4 FLG 动画帧修复后 `d51a66e9`（fix `50013486`，base `7c7521dd`）；Round 704 更新 §4 present (B) 基准到 s4 UNORM 5/6-bit bit-replication fix 后 `8c588004`（fix `1a7ed03a`，base `d51a66e9`；lead test fix `8c588004`）；Round 710 文档同步把 §4 present (B) 基准更新到 R709（HEAD `72ea2cc3`；R706 `99c44949`、R707 `5123b90d`、R708 `cade9d11` gate-only、R709 `052876b4`）；Round 716 文档同步把 §4 present (B) 基准更新到 R713/R715（base `5a9583ad`；R711 `9f19c12b` mirror viewport、R713 `3527404c` TwoSum one+fma；R710/R712/R714/R715 无代码改动）；Round 721 文档同步把 §4 present (B) 基准更新到 R719/R720（base `8fb7d72b`；R716 `d73039f5`/`409c5775`/`30d945d4`、R717 `4f41ddbb`、R719 `b7d108f4`；R718/R720 无代码改动））。口径：只比对内存顶点/管线字段，不用图片/MAE；present/参考图报告单列（§4），不参与 gate 判定。`nfs4-align` 未改。交接见 [HANDOFF_2026-12-21_ROUND688.md](HANDOFF_2026-12-21_ROUND688.md)（另见 [ROUND687](HANDOFF_2026-12-21_ROUND687.md)、[ROUND686](HANDOFF_2026-12-21_ROUND686.md)），阶段 4 汇总报告见 [STAGE4_FINAL.md](STAGE4_FINAL.md)，closeout 见 [STAGE4_CLOSEOUT.md](STAGE4_CLOSEOUT.md)。
 
 > **Round 742 现状（最高准则，2026-12-26；HEAD `16012af0`）**：自 R725 起，唯一验收基准是 R725 金标准双帧

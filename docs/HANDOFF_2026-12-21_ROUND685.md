@@ -1,5 +1,9 @@
 # Round 685 交接：**rival_206 整数 HSV 公式落地（删 K overlay，P328 raw 仍 PASS）**；**marker ×0.75 = THRASH driver sub_10039380 scale（已实现）**
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。HEAD 前 `36f9bb6e`。本轮有 engine 改动。
 
 ## 1. 计数 / 测试

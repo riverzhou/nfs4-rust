@@ -1,5 +1,9 @@
 # 状态算子对齐交接（2026-12-19，Round 306）
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 本文件记录 Round 181–306 的增量工作，不改变五阶段验收口径；阶段 4 仍未闭环，
 阶段 5 仍未开始。当前 HEAD `4d55d08`，工作树干净。
 

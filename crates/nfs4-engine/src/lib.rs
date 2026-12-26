@@ -833,6 +833,14 @@ fn retail_hud_texture_dir() -> Option<std::path::PathBuf> {
     if let Ok(s) = std::env::var("NFS4_RETAIL_HUD_TEX") {
         cands.push(std::path::PathBuf::from(s));
     }
+    // Tracked fallback: the standard gold_state tree carries the 220 HUD
+    // shadow PNGs it needs under <gold_state>/shared, so a fresh clone can
+    // reproduce the gold frames without the untracked 877 MB full dump.
+    if let Ok(state_dir) = std::env::var("NFS4_GOLD_STATE_DIR") {
+        if let Some(gold_root) = std::path::Path::new(&state_dir).parent() {
+            cands.push(gold_root.join("shared/pairfinal_journal_textures"));
+        }
+    }
     cands.push(std::path::PathBuf::from(rel));
     let mut starts: Vec<std::path::PathBuf> = Vec::new();
     if let Ok(cwd) = std::env::current_dir() {
@@ -853,6 +861,7 @@ fn retail_hud_texture_dir() -> Option<std::path::PathBuf> {
         while let Some(d) = dir {
             if let Some(root) = repo_root_from_dot_git(&d.join(".git")) {
                 cands.push(root.join(rel));
+                cands.push(root.join("gold_state/shared/pairfinal_journal_textures"));
             }
             dir = d.parent();
             depth += 1;
@@ -4040,7 +4049,7 @@ impl Engine {
                     let away = if lateral >= 0.0 { -1.0 } else { 1.0 };
                     r.lane += (away * 2.6 - r.lane) * (1.0 - (-2.0 * dt).exp());
                 }
-                if d < 6.0 && obb_overlap(car.pos, car.yaw, p + right * r.lane, r.yaw, 2.2, 0.9) {
+                if d < 6.0 && obb_overlap(car.pos, car.yaw, p + right * r.lane, f.x.atan2(f.z), 2.2, 0.9) {
                     r.s -= 1.5 * dt;
                     r.speed = r.speed.min(car.speed.max(6.0)) * 0.96;
                     car.speed *= 0.985;
@@ -4089,7 +4098,7 @@ impl Engine {
             if let Some(car) = self.car.as_mut() {
                 let rpos = p + right * r.lane;
                 let d = glam::Vec2::new(rpos.x - car.pos.x, rpos.z - car.pos.z).length();
-                if d < 6.0 && obb_overlap(car.pos, car.yaw, rpos, r.yaw, 2.2, 0.9) {
+                if d < 6.0 && obb_overlap(car.pos, car.yaw, rpos, f.x.atan2(f.z), 2.2, 0.9) {
                     r.s -= (2.4 - d) * 0.8;
                     let side = if r.lane >= 0.0 { 1.0 } else { -1.0 };
                     let mag = (r.lane.abs() + 0.15).clamp(1.0, 3.2);
@@ -7263,7 +7272,11 @@ impl Engine {
             // state64=6 for STR/LMP/FNC/SGN/FLG/PLT/BAN/IGAT).  Alpha test is
             // owned solely by the THRASH state 36/64 path; in this frame it
             // stays disabled, so leave the captured zero func/ref default.
-            self.thrash.set_alpha_test(0, 0.0);
+            // A config-level `render.alpha_test` is still honoured: when it is
+            // set, do not stomp its state on every batch.
+            if self.alpha_test.is_none() {
+                self.thrash.set_alpha_test(0, 0.0);
+            }
             let tex = if tex_id_dbg || src_id_dbg {
                 None
             } else {

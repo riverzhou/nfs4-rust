@@ -25,3 +25,13 @@ PNG，非隔行；PNG chunk CRC 均有效）。
   `manifest.json` 的 `related_local_evidence` 仍记 sha256。
 - **校验**（仓库根运行）：`python scripts/check_gold_standard.py` 核对大小、sha256、
   PNG 签名 / chunk CRC / IHDR 尺寸与格式；`python scripts/check_doc_links.py` 核对文档链接。
+
+## 纯 Rust 复核（2026-12-26）
+
+- 最新对比图：[gold_compare_tick451.png](../images/gold_compare_tick451.png) /
+  [gold_compare_tick640.png](../images/gold_compare_tick640.png)（README 根页嵌入 tick640 发车对比）。
+- 逐像素报告：[verification/tick451.compare.json](verification/tick451.compare.json) /
+  [verification/tick640.compare.json](verification/tick640.compare.json)（同 [verification/README.md](verification/README.md)）。
+- 结果：tick451 `changed_pixels=0`、exact_equal=true；tick640 `changed_pixels=1`（`(1517,144)`，blue 1 LSB，
+  **known issue，用户确认**），8,294,399 / 8,294,400 一致。
+- 复现：`nfs4-state-render tick451|tick640` + `python scripts/make_gold_compare.py`。

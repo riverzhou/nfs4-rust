@@ -1,5 +1,9 @@
 # Round 659 交接：阶段 4 —— **P328 raw-bit PASS（5415/5415）**；rival color/plate、HILLS ZR01 = FRD chunk4 raw-147 几何 → P327 rhw 19502 / z 19639
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期 2026-12-25。阶段 4 仍 partial（P327 raw-bit NOT_EXACT；P328 raw-bit PASS），阶段 5 未开始。HEAD 前 `be39e8f1`。
 
 ## 1. 计数与合并后 gate（main 实测）

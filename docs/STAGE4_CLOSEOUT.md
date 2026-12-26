@@ -1,5 +1,9 @@
 # 阶段 4 closeout（Round 681；Round 689 同步到 R688 状态）：PHASE_GOALS 字面退出门槛满足（带 caveat）；内部 gate `ready=true` 仍未满足
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 日期：2026-12-25（Round 681 撰写；Round 687 同步到 Round 686 状态）。R681 base：`ff7dc809`；R687 同步 base：`ec2ccd25`（HEAD；worktree `build/tmp/wt_round687_docsync`，branch `round687-s4-docsync`）。R681 closeout 只写文档；R687 同步只改文档（未改代码、未 cargo、未重跑 gate/present、未启动游戏）。 R689 同步 base：`9bac83ac`（HEAD；worktree `build/tmp/wt_round689_docsync`，branch `round689-s4-docsync`）；R689 只改文档，未改代码/gate、未 cargo、未重跑 gate/present、未启动游戏。
 
 > **Round 694 gate 工件刷新（s4-gateart，base `e8b3b166`，无 cargo/无重跑）**：committed `docs/data/round678_canonical_gate_result.json` 已从 R691–R693 的 R689 verify gate（sha256 `5702abb2…`，72,617 B）换成 Round 693 gatespec693 canonical default gate（sha256 `0f745396…` = `build/recon/round693/s4_gatespec693_canon_gate.json`，75,594 B；LF blob `8d6db8dc…`）；与旧 committed gate 的现有 numeric/boolean/status leaf 0 diff；差异仅 `/inputs/trace`（R692 trace `077a1dac…`）+ 36 个 per-process pipeline hash + 10 个 `spec_semantics` 文案 + 20 个新 `v4_specular*` leaf。本 closeout 的 R686/R688 判定与数字不变；下文凡称 committed gate 为 R686/R689 工件者，均为 Round 694 之前的状态/历史对照。manifest 刷新为 Round 694；报告 `build/recon/round694/s4_gateartifact694_REPORT.md`。

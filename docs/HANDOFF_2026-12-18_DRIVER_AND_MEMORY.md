@@ -1,5 +1,9 @@
 # 交接总览：THRASH 驱动兼容 + 内存数据场景重建
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 > 日期：2026-12-18。给下一次会话/新同事。
 >
 > **先读：** [AGENTS.md](../AGENTS.md) → [README.md](../README.md) →

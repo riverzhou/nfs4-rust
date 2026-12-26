@@ -1,5 +1,9 @@
 # 阶段 3：引擎发车倒计时场景 vs 内存 dump 同帧 Vulkan 帧
 
+> **⏳ 历史文档（2026-12-26 归档）**：本页记录的是该时点的状态/数字，不是当前验收口径。
+> 当前状态见 [根 README](../README.md) 与 [docs/README.md](README.md)、[docs/STATUS.md](STATUS.md)；
+> 渲染唯一验收基准见 [docs/GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)。
+
 ## 当前门槛（已通过）
 
 **内存重放 oracle = 0 差**：`scripts/check_memory_replay.sh` 重放

@@ -79,7 +79,9 @@ pub struct Batch {
     pub texture: String,
     /// Indices into the scene's global vertex array.
     pub indices: Vec<u32>,
-    /// Road-marking decal: draw with the THRASH depth bias (state 24).
+    /// Road-marking decal (ZR* except ZR01) routing tag.  Round740: retail's
+    /// push-constant `depthBiasRaw` is 0 for the tick640 ZR05 batch (ev600),
+    /// so the scene loop no longer applies a state-24 NDC bias for it.
     pub decal: bool,
     /// Foliage/prop batch: enable alpha-test cutout.
     pub alpha_test: bool,

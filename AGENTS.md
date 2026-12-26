@@ -177,9 +177,8 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 > 不要用 `cargo test --workspace` 当作日常命令：`nfs4-align` 含约 1M 行对齐语料，有 OOM 风险；
 > 按相关 crate 测试。`cargo clippy --workspace --all-targets -- -D warnings` 目前并非零告警
 > （历史生成代码有大量 `excessive_precision` 等），不要把它当成已绿的门。
-> `cargo fmt --all -- --check` 基线也还有大量历史文件未格式化（约 1000 处，主要在 `nfs4-align`
-> 生成语料及旧 engine 代码）；**不要为追求绿门批量格式化无关历史文件**，只保持本次改动干净、
-> 可读、符合周边风格即可。
+> 全仓已于 2026-12-26 统一 `cargo fmt --all`，CI 跑全量 `cargo fmt --all -- --check`；
+> 提交前请确保该命令通过，不要再引入未格式化的 Rust 代码。
 
 ## 5. IDA 无头工作流（必须遵守）
 
@@ -285,8 +284,8 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 - 涉及格式的改动更新 `docs/ASSET_FORMATS*.md` 置信度与证据；解析器加固补可复现单测。
 - 涉及 ABI/平台的改动更新对应文档与 `README.md` 状态矩阵。
 - 不新增未授权的游戏数据依赖，不引入未声明的第三方二进制。
-- 改格式/流程后跑 `python scripts/check_doc_links.py`（CI 也跑）；只对本次改动的 Rust 片段/文件做格式化，
-  不要批量格式化无关生成语料（全仓 fmt 基线并非零 diff）。
+- 改格式/流程后跑 `python scripts/check_doc_links.py`（CI 也跑）；Rust 代码须通过
+  `cargo fmt --all -- --check`（CI 全量门；全仓格式化基线已清零）。
 - 新文档放当前文档或明确标历史；README/AGENTS 的当前状态必须诚实同步。
 - 方案必须符合 §0.0 的“最优雅方式”原则；不得以临时补丁/重复实现/魔法开关交差。
 - 完成后必须完成 §0.0 的独立审计循环，最新一轮复审无发现才可更新 tag。

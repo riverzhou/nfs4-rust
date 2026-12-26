@@ -65,8 +65,8 @@ scripts/verify_platform.sh /path/to/NFS4
 `.github/workflows/ci.yml` 固定目标矩阵 `windows-latest`、`ubuntu-26.04`、
 `macos-latest`（当前解析为 macOS 26 arm64），并设
 `MACOSX_DEPLOYMENT_TARGET=26.0` 以匹配项目最低目标。
-CI 门：`rustfmt (changed files)` 只查本次改动触及的 `.rs`（全仓 fmt 基线不干净，
-禁止批量格式化，见 AGENTS.md）；build/test 使用 `--locked`，测试排除约 1M 行的
+CI 门：`rustfmt (whole workspace)` 跑全量 `cargo fmt --all -- --check`（全仓已于
+2026-12-26 格式化）；build/test 使用 `--locked`，测试排除约 1M 行的
 `nfs4-align` 语料以免 hosted runner OOM；Linux smoke 依赖含 `libxtst-dev`
 （SDL3 X11 XTEST 所需）；`docs local links` 在 Linux 上执行跨平台的链接检查。
 macOS 的 Vulkan 实机运行与真实 GPU 的 Ubuntu 验证仍需本地执行。

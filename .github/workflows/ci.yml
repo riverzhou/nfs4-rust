@@ -15,16 +15,11 @@ env:
   MACOSX_DEPLOYMENT_TARGET: "26.0"
 
 jobs:
-  # The repository has a historical formatting baseline that is not clean and
-  # must not be mass-formatted (AGENTS.md). Check only the Rust files changed
-  # by this push / pull request, which is the part a change owns.
-  fmt-changed:
-    name: rustfmt (changed files)
+  format:
+    name: rustfmt (whole workspace)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Install rustfmt
         uses: dtolnay/rust-toolchain@master
@@ -32,11 +27,8 @@ jobs:
           toolchain: 1.98.0
           components: rustfmt
 
-      - name: Check changed Rust files
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: bash scripts/check_rustfmt_changed.sh "$BASE_SHA" "$HEAD_SHA"
+      - name: Check formatting
+        run: cargo fmt --all -- --check
 
   build:
     name: build (${{ matrix.os }})
@@ -62,7 +54,6 @@ jobs:
         with:
           toolchain: 1.98.0
           targets: ${{ matrix.target }}
-          components: rustfmt
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'

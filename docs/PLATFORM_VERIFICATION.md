@@ -11,6 +11,8 @@ build/test。macOS 上的 Vulkan 实机运行（KosmicKrisp）与真实 GPU 的 
 
 ## 2026-12-26 复核（在 `b53aefea` 之上修复后）
 
+> 同日稍后：用户实机手动运行 `nfs4 --demo`，确认能进入赛道（可玩里程碑 tag `playable-demo-2026-12-26`）。
+
 本地在 Windows 11 + RTX 4090 与 WSL2（Ubuntu 24.04 x64；Rust 1.98.0，target
 `aarch64-unknown-linux-gnu`，`gcc-aarch64-linux-gnu` 13.3、`libc6-dev-arm64-cross`，SDL3 由
 `sdl3-sys` 的 CMake 交叉构建）重新验证：

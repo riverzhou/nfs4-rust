@@ -4,11 +4,15 @@
 **先看本页与根 [README](../README.md)**；下面的“当前文档”是维护中的口径，
 “历史文档”只保留过程证据，不代表当前状态。
 
+**当前里程碑 tag：`playable-demo-2026-12-26`**（2026-12-26 可玩 Demo）。新会话先看
+[HANDOFF_2026-12-26_PLAYABLE_DEMO.md](HANDOFF_2026-12-26_PLAYABLE_DEMO.md)：现状、验收命令、审计与跨平台证据、规则、下一步。
+
 ## 当前文档（按推荐阅读顺序）
 
 | 文档 | 内容 |
 |---|---|
 | [README.md](../README.md) / [README.en.md](../README.en.md) | 项目总览（中文 / English）、最新发车对比图、状态矩阵、构建与法律 |
+| [HANDOFF_2026-12-26_PLAYABLE_DEMO.md](HANDOFF_2026-12-26_PLAYABLE_DEMO.md) | **当前交接（2026-12-26 可玩 Demo 里程碑）**：现状、验收命令、审计与跨平台证据、规则、下一步 |
 | [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) | 唯一渲染验收基准：tick451 / tick640 金标准、硬判据、残差归因（A 0 diff，B 1 px known issue） |
 | [MODULARITY.md](MODULARITY.md) | 模块化现状与拆分后的 engine_*/renderer/* 模块图 |
 | [PLAYABLE_DEMO.md](PLAYABLE_DEMO.md) | 可玩 Demo 全流程（`--demo`）：标题卡 → 主菜单 → 比赛类型 → 单场设置 → 选车/选赛道 → 读盘 → 倒计时 → 比赛 → 成绩；原版依据、边界与自动化走查 |

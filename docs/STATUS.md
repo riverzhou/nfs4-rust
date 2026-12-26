@@ -1,7 +1,10 @@
-# 当前状态（2026-12-26，Round 744 之后 + 仓库清理）
+# 当前状态（2026-12-26，可玩 Demo 里程碑 + 平台审计修复）
 
 > 权威渲染验收基准：[docs/gold_standard/](gold_standard/) 的 tick451 / tick640 双帧。
 > 旧的参考图 MAE 验收（R374/R529/R560 等数字）已是历史阶段，见 [docs/README.md](README.md) 的“历史文档”。
+
+> **当前里程碑 tag**：`playable-demo-2026-12-26`。交接见
+> [HANDOFF_2026-12-26_PLAYABLE_DEMO.md](HANDOFF_2026-12-26_PLAYABLE_DEMO.md)。
 
 ## 一页纸
 
@@ -18,8 +21,19 @@
 | 核心测试（本轮） | engine 318、assets 59 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 通过；driver 64-bit 114、32-bit 128，32/64 host 冒烟通过 |
 | 原版游戏 Vulkan 驱动 | `nfs4-thrash-driver` → **`vulkan.dll`**（32 位，48 个导出）；`THRASH_DRIVERNAME` 选择，不覆盖 `vulkana.dll`；见 [THRASH_DLL.md](THRASH_DLL.md) |
 | 性能 / 缓存 | WGSL 离线 naga→SPIR-V；持久化 `VkPipelineCache` 默认 `cache/pipeline_cache.bin`，`NFS4_PIPELINE_CACHE` 可改/关闭；见 [PIPELINE_CACHE.md](PIPELINE_CACHE.md)（Snapdragon 870 未实机验证） |
-| **可玩 Demo 流程（新增）** | ✅ Windows 实机走查：`nfs4 --demo` 标题卡 → 主菜单 → 比赛类型 → 单场设置 → 选车 → 选赛道 → 读盘 → 8 s 倒计时 → GO → 驾驶 → 成绩 → 再来一局；原版 `SETUP.MNU`/`MAIN.MNU` 标签、车/赛道目录、幻灯片与 `fedata` 规格；见 [PLAYABLE_DEMO.md](PLAYABLE_DEMO.md) |
+| **可玩 Demo 流程（里程碑）** | ✅ **用户 2026-12-26 实机手动确认能进入赛道**；自动走查覆盖 标题卡 → 主菜单 → 比赛类型 → 单场设置 → 选车 → 选赛道 → 读盘 → 8 s 倒计时 → GO → 驾驶 → 成绩 → 再来一局；原版 `SETUP.MNU`/`MAIN.MNU` 标签、车/赛道目录、幻灯片与 `fedata` 规格；tag `playable-demo-2026-12-26`；见 [PLAYABLE_DEMO.md](PLAYABLE_DEMO.md) |
+| 平台抽象审计（2026-12-26 晚） | ✅ `b53aefea` 复审修 3 个回归（Windows FSE 新 HWND / `readrect` 回退 / 非 Windows load-slide 清屏）；WSL 全 workspace aarch64 `--all-targets` check 0 warning；最终复审 NO_FINDINGS；见 [PLATFORM_VERIFICATION.md](PLATFORM_VERIFICATION.md) |
 | 清理/审计 | 689 本地 branches、235 origin branches、6 worktree 已清理；修复与回归见 [REPO_CLEANUP_2026-12-26.md](REPO_CLEANUP_2026-12-26.md) |
+
+## 2026-12-26 可玩 Demo 里程碑（用户实测）
+
+- **用户实机手动确认**：`nfs4 --demo` 能从标题卡经菜单进入赛道（2026-12-26）。
+- 自动帧脚本走查覆盖：标题卡 → 主菜单 → 比赛类型 → 单场设置 → 选车 → 选赛道 → 读盘 → 倒计时 → GO →
+  驾驶 → 暂停/成绩页 → `Race Again` / `Change Setup` / `Main Menu` / `Quit`；截图在
+  [docs/images/demo](images/demo/)，说明见 [PLAYABLE_DEMO.md](PLAYABLE_DEMO.md)。
+- 里程碑 tag：`playable-demo-2026-12-26`（已推 origin + gitlab）。
+- 平台审计与 ARM64 交叉检查：见 [PLATFORM_VERIFICATION.md](PLATFORM_VERIFICATION.md) 的「2026-12-26 复核」。
+- 新会话交接：[HANDOFF_2026-12-26_PLAYABLE_DEMO.md](HANDOFF_2026-12-26_PLAYABLE_DEMO.md)。
 
 ## 里程碑证据
 

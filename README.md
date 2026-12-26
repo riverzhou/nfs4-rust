@@ -9,7 +9,10 @@
 Linux ARM64（含 Snapdragon 870/Adreno 650）是待实机验证的目标，见
 [docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md)。
 
-> **当前里程碑（2026-12-26）**：标准 `gold_state` 内存 dump 的结构化数据 → 标准纯 Rust 引擎 →
+> **可玩里程碑（2026-12-26）**：`nfs4 --demo` 从标题卡一路进入比赛，**用户实机手动确认能进入赛道**；
+> 自动帧脚本走查还覆盖暂停、成绩页与再来一局。里程碑 tag：`playable-demo-2026-12-26`。
+>
+> **金标准渲染（2026-12-26）**：标准 `gold_state` 内存 dump 的结构化数据 → 标准纯 Rust 引擎 →
 > 4K 金标准逐像素对比已跑通。`tick451` 倒计时帧 **0 diff（exact_equal）**；
 > `tick640` 发车后 2 s 帧 **8,294,399 / 8,294,400 像素一致**，仅剩 `(1517,144)` 的 1 LSB 差异
 > （NVIDIA 对 naga 形态 SPIR-V 的 FMix/Pow codegen 差，用户确认是 **known issue**，不是几何、
@@ -109,6 +112,8 @@ cargo run --release -p nfs4 -- --game E:/NFS4 --demo
 流程的原版依据、已做/未做边界和截图见 [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md)。
 片头 FMV（`NFSTITLE.MAD`）尚未解码，标题卡是原版 TITLE 美术的站内替代；其它比赛模式
 与生涯/多人/Options 等只提示未包含。
+
+**2026-12-26 用户实机手动确认：`--demo` 能进入赛道。** 自动帧脚本走查另覆盖暂停、成绩页与再来一局。
 
 标准状态/资源工具：
 
@@ -267,7 +272,7 @@ gold_state/           标准状态目录 tick451 / tick640（JSON + FSH + 共享
 | **引擎玩法（驾驶/对手/圈数/物理）** | 🟢 可运行预览 | 自动挡/转向/抓地/碰撞/橡皮筋对手/HUD/多视角；仍非完整 1:1 玩法复刻 |
 | **音频** | 🟢 已实现主体 | BNK（PCM/EA ADPCM/MicroTalk）全量解码、ASF、确定性混音、SDL3 设备、3D 声像 |
 | **菜单 / 生涯 / 存档** | 🟢 菜单可用 | MNU/FEART 页面、YAML 配置、`SAVEDATA` 二进制读写；生涯/CDB/回放未完成 |
-| **可玩 Demo 流程** | 🟢 `--demo` 全流程可走 | 标题卡→主菜单→比赛类型→单场设置→选车/选赛道→读盘→8 s 倒计时→GO→驾驶→成绩；原版菜单/车辆/赛道数据表；见 [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md) |
+| **可玩 Demo 流程** | 🟢 用户实机手动确认能进赛道；脚本全流程可走 | 标题卡→主菜单→比赛类型→单场设置→选车/选赛道→读盘→8 s 倒计时→GO→驾驶→成绩；原版菜单/车辆/赛道数据表；里程碑 tag `playable-demo-2026-12-26`；见 [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md) |
 | **平台** | ✅ Windows 实机；🟡 Linux/macOS/ARM64 待实机复验 | [docs/PLATFORMS.md](docs/PLATFORMS.md)、[docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md) |
 | **质量门** | ✅ 零 warning + 相关 crate 测试 + 金标准复跑 | `cargo check --workspace --all-targets` **0 warnings**，32 位 driver/host **0 warnings**，Linux ARM64 core/tools **0 warnings**；WSL 上 aarch64 整个 workspace（除 `nfs4-align`）`--all-targets` check **0 warnings**；engine 318、assets 59 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 tests 通过；文档链接 / 金标准 / state 校验通过 |
 

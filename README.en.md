@@ -10,7 +10,11 @@ Target platforms: Windows 10/11 x64, macOS 26+ Apple Silicon (KosmicKrisp), Ubun
 Linux ARM64, including Snapdragon 870 / Adreno 650, is a target that still needs on-device
 validation; see [docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md).
 
-> **Current milestone (2026-12-26)**: structured data from the full-memory `gold_state` dump →
+> **Playable milestone (2026-12-26)**: `nfs4 --demo` runs from the title card into a race; the
+> user manually confirmed on hardware that it **reaches the track**, and the scripted
+> walkthrough also covers pause, results and race-again. Milestone tag: `playable-demo-2026-12-26`.
+>
+> **Gold-standard rendering (2026-12-26)**: structured data from the full-memory `gold_state` dump →
 > the stock pure-Rust engine → 4K gold-standard pixel comparison now works. The `tick451`
 > countdown frame is **0 diff (exact_equal)**; the `tick640` frame (2 s after the start) has
 > **8,294,399 / 8,294,400 identical pixels**, with one 1-LSB difference at `(1517,144)` (NVIDIA
@@ -122,6 +126,8 @@ Arrow keys select, `Enter` confirms, `Esc` goes back or pauses; in the race `W` 
 walkthrough. The retail evidence, implemented subset and known gaps are in
 [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md); the intro FMV (`NFSTITLE.MAD`) is not decoded
 yet and the title card uses the retail TITLE artwork as a stand-in.
+
+**Manual user confirmation (2026-12-26): `--demo` reaches the track.** The scripted walkthrough also covers pause, results and race-again.
 
 State/resource tools:
 
@@ -303,7 +309,7 @@ C compiler or linker is involved during the build.**
 | **Engine gameplay (driving/opponents/laps/physics)** | 🟢 runnable preview | automatic gears/steering/grip/collision/rubber-band opponents/HUD/multi-view; not yet a complete 1:1 gameplay remake |
 | **Audio** | 🟢 main implementation | full BNK decode (PCM/EA ADPCM/MicroTalk), ASF, deterministic mixer, SDL3 device, 3D panning |
 | **Menus / career / saves** | 🟢 menus usable | MNU/FEART pages, YAML config, `SAVEDATA` binary read/write; career/CDB/replay incomplete |
-| **Playable demo flow** | 🟢 `--demo` walks end to end | Title card → main menu → race type → single-race setup → car/track select → loading → 8 s countdown → GO → drive → results; retail menu/car/track tables; see [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md) |
+| **Playable demo flow** | 🟢 user-confirmed on hardware (reaches the track); scripted flow to results | Title card → main menu → race type → single-race setup → car/track select → loading → 8 s countdown → GO → drive → results; retail menu/car/track tables; milestone tag `playable-demo-2026-12-26`; see [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md) |
 | **Platforms** | ✅ Windows hardware; 🟡 Linux/macOS/ARM64 awaiting hardware validation | [docs/PLATFORMS.md](docs/PLATFORMS.md), [docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md) |
 | **Quality gate** | ✅ zero warnings + relevant crate tests + gold rerun | `cargo check --workspace --all-targets` **0 warnings**, 32-bit driver/host **0 warnings**, Linux ARM64 core/tools **0 warnings**; on WSL the full aarch64 workspace (except `nfs4-align`) `--all-targets` check is **0 warnings**; engine 318, assets 59 (+1 ignored), memory 59, staterender 25+8, vfs 5, gfx 24 tests pass; docs links / gold / state checks pass |
 

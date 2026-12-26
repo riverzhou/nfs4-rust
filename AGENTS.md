@@ -11,8 +11,8 @@
 > **工具手册**：[docs/STATE_TOOLS_MANUAL.md](docs/STATE_TOOLS_MANUAL.md) —
 > `nfs4-state-render` / `nfs4-state-dump` 用法、坑与验收命令；动这两个工具前先读。
 > **文档总入口**：[docs/README.md](docs/README.md)（当前文档 / 历史归档 / 金标准 / schema）。
-> **交接**：[docs/HANDOFF_2026-12-26_NEXT_SESSION.md](docs/HANDOFF_2026-12-26_NEXT_SESSION.md)
-> （2026-12-26 晚状态；本文件 §8 是更新后的当前摘要）。
+> **交接**：[docs/HANDOFF_2026-12-26_PLAYABLE_DEMO.md](docs/HANDOFF_2026-12-26_PLAYABLE_DEMO.md)
+> （2026-12-26 晚可玩 Demo 里程碑；本文件 §8 是更新后的当前摘要）。
 > **仓库清理与审计**：[docs/REPO_CLEANUP_2026-12-26.md](docs/REPO_CLEANUP_2026-12-26.md)。
 
 > **⚠ 自动进比赛**：采集流程只用老的 `tools/memory_recon/auto_race.py`（`--pid <pid> --trigger <file>`）；
@@ -144,6 +144,7 @@ gold_state/            标准状态目录 tick451/tick640（用户授权入库�
 # 构建 / 运行
 cargo build -p nfs4 -p nfs4-staterender -p nfs4-tools
 cargo run --release -p nfs4 -- --game E:/NFS4 --track UK
+cargo run --release -p nfs4 -- --game E:/NFS4 --demo
 cargo run --release -p nfs4 -- --frames 60 --screenshot build/frame.png
 
 # 金标准验收（当前唯一像素门）
@@ -239,38 +240,37 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 - TEXT：offset 表字符串扫描要 memoize 并累计输出预算；不要恢复 O(N²) 无界路径。
 - 所有解析器必须拒绝越界计数/路径逃逸（包括 Windows 盘符前缀）且不得 panic。
 
-## 8. 当前交接（2026-12-26 晚，金标准 + 全库清理之后）
+## 8. 当前交接（2026-12-26 晚，可玩 Demo 里程碑之后）
 
-1. **金标准双帧**：tick451 `0 diff exact_equal`；tick640 `1 px (1517,144)` 1 LSB blue = known issue
-   （用户确认）。`nfs4-state-render tick451` exit 0，`tick640` exit 4（`--allow-diff` 才 exit 0）。
-   对比图：`docs/images/gold_compare_tick451.png` / `gold_compare_tick640.png`；
-   verification JSON：`docs/gold_standard/verification/`。
-2. **标准状态管线**：`gold_state/tickNNN` → `nfs4-state-render` → 标准 `nfs4` 引擎 → 4K 逐像素比较。
-   `nfs4-state-dump convert|capture` 在同一 crate `crates/nfs4-tools/src/bin/nfs4_state_dump.rs`。
-   HUD 阴影贴图 `gold_state/shared/pairfinal_journal_textures/` 已 tracked（220 PNG / 1.6 MB）；
-   引擎优先从 `NFS4_GOLD_STATE_DIR/../shared/...` 读取，**不要删它**，否则 HUD 会回退（1.45M px diff）。
-3. **仓库整理**：`master` 唯一活跃分支；原 689 本地分支 + 235 origin 分支 + 6 worktree 已清理；
-   所有旧 tip 归档 tag `archive/pre-branch-cleanup-2026-12-26`（已推双远端）。
-4. **审计修复**：资源解析 OOM/panic 路径、路径安全、渲染 freeze/fence/`PushUniform`/draw trace 缓存、
-   比对内存占用、memory_replay 非 Windows 编译、state_import 半写、碰撞 yaw、standings tie、
-   键盘越界等已修；第二轮 4 路独立复审 + 2 路 delta 复审发现的全部高/中/低置信度项也已闭环：
-   depth probe/swapchain 生命周期、rect upload barrier/异步、纹理错误清理、freeze wait；
-   菜单 align/bias（默认 bias −0.55 保持视觉）、fixed_hz、SceneEnv/Arc<Spline>/栈数组 clip/
-   props 排序预计算；FSH/TEXT/符号预算、FCE legacy COP1-4、LTB/VFS；frame_replay padded mips/
-   pipeline 字段/fallback、state_import 预检、journal baseline 校验、state_capture 引号转义。
-   最终独立复审 **NO_FINDINGS**；详见 [docs/REPO_CLEANUP_2026-12-26.md](docs/REPO_CLEANUP_2026-12-26.md)。
-5. **全内存 dump 对照**：代码保留（`nfs4-memory`、`memjournal`、`nfs4-tools` 对照 bin），但旧抓帧
-   oracle 目录已过期不再作验收；旧文档里的 present/MAE 数字仅是历史。
-6. **下一步优先级**：① 用固定二进制复跑金标准 + Linux/macOS 平台实机验证；② Y700/aarch64 移植；
-   ③ 性能基准（draw 合并 / descriptor buffer 只在有 GPU 基准后评估）；④ 完整玩法/音频流式/生涯网络；
-   ⑤ 扩展跨平台对 Vulkan 深度探针/重建设施的回归测试（当前审计遗留已全部闭环）。
-7. **调试开关**：`NFS4_TEX_ID`、`NFS4_SRC_ID`、`NFS4_SKIP_TEX`、`NFS4_ONLY_TEX`、
-   `NFS4_NO_MARKINGS`、`NFS4_PROBE=x,y`、`NFS4_SKIP_CAR_BATCH`、`NFS4_SKY_*`、
-   `NFS4_PIPELINE_CACHE`（`0` 关闭持久化 pipeline cache；默认 `cache/pipeline_cache.bin`）、
-   `NFS4_MSAA`（0/1/2/≥3→1/2/4/8×；未设置=8×）等仍存在；
-   标准金标准运行由 `state-render` 清理环境后重建 canonical env，父 shell 开关不得泄漏。
-8. **不要做**：重写键盘自动进比赛脚本；恢复 `asm!`/x87 汇编；把旧 MAE 当验收；把 known 1 px
-   写成 0；为了“看起来更现代”动 WGSL 算术或 NDC 路径。
+完整交接：[docs/HANDOFF_2026-12-26_PLAYABLE_DEMO.md](docs/HANDOFF_2026-12-26_PLAYABLE_DEMO.md)。
+
+1. **可玩 Demo 里程碑**：`nfs4 --demo` 标题卡 → 主菜单 → 比赛类型 → 单场设置 → 选车 → 选赛道 →
+   读盘 → 8 s 倒计时 → GO → 驾驶 → 成绩 → 再来一局。**用户 2026-12-26 实机手动确认能进入赛道**；
+   自动走查到成绩页。当前里程碑 tag 为 `playable-demo-2026-12-26`；详见
+   [PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md)。
+2. **金标准双帧**：tick451 `0 diff exact_equal`；tick640 `1 px (1517,144)` blue 1 LSB known issue。
+   对比图 `docs/images/gold_compare_tick451|640.png`；verification JSON 在 `docs/gold_standard/verification/`。
+3. **平台抽象审计（2026-12-26 晚）**：修了 `b53aefea` 引入的 3 个回归（Windows FSE 新 HWND 顺序 /
+   `readrect` 非 32 bpp 失败返回 / 非 Windows load-slide 清屏），恢复 FSE probe 快照；最终复审
+   NO_FINDINGS。WSL 已装 Rust 1.98.0 + `aarch64-unknown-linux-gnu` target（`/root/.cargo/bin`、
+   `/root/nfs4-target`），配合 `gcc-aarch64-linux-gnu` + `libc6-dev-arm64-cross` 跑通全 workspace
+   （除 align）aarch64 `--all-targets` check；Windows/WSL 测试 667 / 642 passed；fmt、doc links、
+   金标准均通过。
+4. **CI 规则**：用户 2026-12-26 决定「GitHub CI 只在正式 tag 跑」（§0.0.5）。`.github/workflows/ci.yml`
+   只在 tag push 或手动 `workflow_dispatch` 运行，master 日常 push / PR 不再自动触发；日常改完本地
+   过 §9 门禁再提交，不要等 GitHub CI。CI 门现在包含三平台 all-targets、i686、Linux aarch64
+   core/tools + 全 workspace aarch64、Linux lavapipe smoke；新增 `libc6-dev-arm64-cross`。
+5. **仓库整理与旧 oracle**：`master` 唯一活跃分支；旧 tip 在 tag `archive/pre-branch-cleanup-2026-12-26`；
+   全内存 dump 对照代码保留，旧抓帧 oracle 只作历史。详见
+   [REPO_CLEANUP_2026-12-26.md](docs/REPO_CLEANUP_2026-12-26.md)。
+6. **下一步**：看 `playable-demo-2026-12-26` tag 触发的 GitHub Actions（首次验证 tag-only workflow 与
+   新增 CI 步骤）；手动把整场比赛跑完（本轮手动只确认到进赛道）；macOS/真实 Linux GPU 实机验证；
+   FMV/完整生涯等仍未做。
+7. **调试开关**：`NFS4_TEX_ID`、`NFS4_SRC_ID`、`NFS4_SKIP_TEX`、`NFS4_ONLY_TEX`、`NFS4_NO_MARKINGS`、
+   `NFS4_PROBE=x,y`、`NFS4_SKIP_CAR_BATCH`、`NFS4_SKY_*`、`NFS4_PIPELINE_CACHE`、`NFS4_MSAA` 仍存在；
+   标准金标准运行由 state-render 清理环境后重建 canonical env。
+8. **不要做**：改键盘自动进比赛脚本；恢复 `asm!`/x87；把旧 MAE 当验收；把 known 1 px 写成 0；
+   动 WGSL 算术或 NDC 路径。不要 `cargo test --workspace`（align OOM）；workspace 根 `cargo run` 要 `-p nfs4`。
 
 ## 9. 完成定义（Definition of Done）
 

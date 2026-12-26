@@ -1,5 +1,8 @@
 # 交接 — 新会话从这里开始（2026-12-26 晚，金标准 + 全库清理后）
 
+> **历史交接（已被取代）**：这是 2026-12-26 下午（可玩 Demo 之前）的状态；当前交接见
+> [HANDOFF_2026-12-26_PLAYABLE_DEMO.md](HANDOFF_2026-12-26_PLAYABLE_DEMO.md)。
+
 > 先读：根 [README.md](../README.md) → [docs/README.md](README.md) → 本页。
 > 操作手册：[STATE_TOOLS_MANUAL.md](STATE_TOOLS_MANUAL.md)；
 > 金标准：[GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)；

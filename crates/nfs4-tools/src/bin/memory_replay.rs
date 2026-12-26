@@ -54,6 +54,14 @@ fn apply_event(driver: &mut ThrashDriver, ev: Event) -> Result<()> {
             height,
             bytes,
         } => driver.update_texture(Texture(slot), width, height, &bytes)?,
+        Event::UpdateTextureRect {
+            slot,
+            x,
+            y,
+            width,
+            height,
+            bytes,
+        } => driver.update_texture_rect(Texture(slot), x, y, width, height, &bytes)?,
         Event::ResetTextures => driver.reset_textures(),
         Event::FreeTexture(slot) => driver.free_texture(Texture(slot)),
         Event::ClearLiveState706 => driver.clear_live_state706(),
@@ -214,7 +222,10 @@ fn run(args: Args) -> Result<()> {
                     verts += vertices.len();
                 }
             }
-            if matches!(ev, Event::UpdateTexture { .. }) {
+            if matches!(
+                ev,
+                Event::UpdateTexture { .. } | Event::UpdateTextureRect { .. }
+            ) {
                 texture_updates += 1;
             }
             apply_event(&mut driver, ev)?;

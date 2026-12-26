@@ -16,53 +16,52 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct RangeJson {
+    start: u64,
+    end: u64,
+    offset: u64,
+}
+
 struct Region {
     start: u64,
     end: u64,
     offset: usize,
 }
 
-fn load_ranges(dump: &Path) -> Vec<Region> {
+fn load_ranges(dump: &Path) -> Result<Vec<Region>, String> {
     let side = PathBuf::from(format!("{}.ranges.json", dump.display()));
-    let text = std::fs::read_to_string(&side).unwrap_or_else(|e| panic!("{}: {e}", side.display()));
-    let mut out = Vec::new();
-    let mut nums: Vec<u64> = Vec::new();
-    let mut cur = String::new();
-    for ch in text.chars() {
-        if ch.is_ascii_digit() {
-            cur.push(ch);
-        } else if !cur.is_empty() {
-            nums.push(cur.parse().unwrap_or(0));
-            cur.clear();
+    let text = std::fs::read_to_string(&side).map_err(|e| format!("{}: {e}", side.display()))?;
+    let rows: Vec<RangeJson> =
+        serde_json::from_str(&text).map_err(|e| format!("{}: invalid ranges JSON: {e}", side.display()))?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (i, row) in rows.into_iter().enumerate() {
+        if row.end < row.start {
+            return Err(format!("{}: range {i} has end < start", side.display()));
         }
+        let offset = usize::try_from(row.offset)
+            .map_err(|_| format!("{}: range {i} offset does not fit usize", side.display()))?;
+        out.push(Region {
+            start: row.start,
+            end: row.end,
+            offset,
+        });
     }
-    if !cur.is_empty() {
-        nums.push(cur.parse().unwrap_or(0));
-    }
-    for chunk in nums.chunks(3) {
-        if let [start, end, offset] = chunk {
-            out.push(Region {
-                start: *start,
-                end: *end,
-                offset: *offset as usize,
-            });
-        }
-    }
-    out
+    Ok(out)
 }
 
-fn floats_of(blob: &[u8], r: &Region) -> Vec<f32> {
-    let len = (r.end - r.start) as usize;
+fn floats_of(blob: &[u8], r: &Region) -> Option<Vec<f32>> {
+    let len_u64 = r.end.checked_sub(r.start)?;
+    let len = usize::try_from(len_u64).ok()?;
+    let end = r.offset.checked_add(len)?;
+    let bytes = blob.get(r.offset..end)?;
     let mut out = Vec::with_capacity(len / 4);
-    for i in (0..len.saturating_sub(3)).step_by(4) {
-        out.push(f32::from_le_bytes([
-            blob[r.offset + i],
-            blob[r.offset + i + 1],
-            blob[r.offset + i + 2],
-            blob[r.offset + i + 3],
-        ]));
+    for chunk in bytes.chunks_exact(4) {
+        out.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
     }
-    out
+    Some(out)
 }
 
 fn parse_spline(path: &Path) -> Vec<[f32; 3]> {
@@ -120,14 +119,29 @@ impl Grid {
 
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
-    if argv.len() < 2 {
-        eprintln!("usage: dump_scan <near-spline|value> <dump> ...");
+    let cmd = argv.first().map(String::as_str).unwrap_or("");
+    let needed = if cmd == "value" { 4 } else { 3 };
+    if argv.len() < needed {
+        eprintln!(
+            "usage: dump_scan <near-spline|value|camera-frame|view-matrix|cam-yaw> <dump> ..."
+        );
         std::process::exit(2);
     }
-    let cmd = argv[0].as_str();
     let dump = PathBuf::from(&argv[1]);
-    let blob = std::fs::read(&dump).unwrap_or_else(|e| panic!("{}: {e}", dump.display()));
-    let regions = load_ranges(&dump);
+    let blob = match std::fs::read(&dump) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("{}: {e}", dump.display());
+            std::process::exit(2);
+        }
+    };
+    let regions = match load_ranges(&dump) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
+    };
 
     match cmd {
         "near-spline" => {
@@ -149,7 +163,9 @@ fn main() {
             let mut seen: HashSet<(i32, i32, i32)> = HashSet::new();
             let mut total = 0usize;
             for r in &regions {
-                let v = floats_of(&blob, r);
+                let Some(v) = floats_of(&blob, r) else {
+                    continue;
+                };
                 for i in 0..v.len().saturating_sub(2) {
                     let (x, y, z) = (v[i], v[i + 1], v[i + 2]);
                     if !(x.is_finite() && y.is_finite() && z.is_finite()) {
@@ -192,7 +208,9 @@ fn main() {
             }
             let mut shown = 0usize;
             for r in &regions {
-                let v = floats_of(&blob, r);
+                let Some(v) = floats_of(&blob, r) else {
+                    continue;
+                };
                 for (i, &f) in v.iter().enumerate() {
                     let hit = match kind {
                         "f32" => (f as f64 - target).abs() <= tol as f64,
@@ -230,7 +248,9 @@ fn main() {
             let grid = Grid::new(&points, 8.0);
             let mut shown = 0usize;
             for r in &regions {
-                let v = floats_of(&blob, r);
+                let Some(v) = floats_of(&blob, r) else {
+                    continue;
+                };
                 for i in 0..v.len().saturating_sub(11) {
                     let (x, y, z) = (v[i], v[i + 1], v[i + 2]);
                     if !(x.is_finite() && y.is_finite() && z.is_finite()) {
@@ -284,7 +304,9 @@ fn main() {
             let grid = Grid::new(&points, 16.0);
             let mut shown = 0usize;
             for r in &regions {
-                let v = floats_of(&blob, r);
+                let Some(v) = floats_of(&blob, r) else {
+                    continue;
+                };
                 for i in 0..v.len().saturating_sub(15) {
                     let m = &v[i..i + 16];
                     if !m.iter().all(|f| f.is_finite()) {
@@ -357,7 +379,9 @@ fn main() {
             let grid = Grid::new(&points, 8.0);
             let mut shown = 0usize;
             for r in &regions {
-                let v = floats_of(&blob, r);
+                let Some(v) = floats_of(&blob, r) else {
+                    continue;
+                };
                 for i in 0..v.len().saturating_sub(window + 3) {
                     let (x, y, z) = (v[i], v[i + 1], v[i + 2]);
                     if !(x.is_finite() && y.is_finite() && z.is_finite()) {

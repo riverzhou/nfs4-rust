@@ -68,7 +68,7 @@ pub struct CaptureArgs {
     /// Kits debugging-tools default).
     #[arg(long, value_name = "EXE")]
     pub cdb: Option<PathBuf>,
-    /// Print the generated script / cdb command only; never start cdb.
+    /// Write the generated script and print the cdb command; never start cdb.
     #[arg(long)]
     pub dry_run: bool,
     /// Repository root (default: detected from the cwd).
@@ -156,7 +156,9 @@ pub fn cdb_script(tick: u32, out_dir: &Path) -> String {
 /// The cdb command line that attaches to `pid`, arms the tick-boundary
 /// breakpoint and runs the generated script when the condition matches.
 pub fn cdb_attach_args(pid: u32, tick: u32, script: &Path) -> Vec<String> {
-    let script_text = script.display().to_string();
+    // The script path is interpolated inside the breakpoint's CommandString
+    // (already double-quoted), so its own quotes must be backslash-escaped.
+    let script_text = cdb_path_text(script).replace('"', "\\\"");
     let cond = format!(
         "bp 0x51bd7a \".if (dwo(0x853b5c) == 0n{tick}) {{ $$>a<{script_text}; .echo BPT{tick}_STOPPED }} .else {{ gc }}\"; g"
     );
@@ -221,9 +223,17 @@ pub fn cli(args: CaptureArgs) -> Result<()> {
         Some(p) => absolutize(&cwd, p),
         None => repo_root.join(format!("build/recon/round725/run{tick}/windbg/win")),
     };
-    fs::create_dir_all(&out).with_context(|| format!("create raw dump dir {}", out.display()))?;
-
     let script_path = out.join(format!("bpt{tick}_state.cdb"));
+    {
+        let text = script_path.to_string_lossy();
+        if text.contains(';') || text.contains('\n') || text.contains('\r') {
+            bail!(
+                "cdb script path {:?} contains a ';' or newline; cdb script lines cannot quote these — choose another --out",
+                script_path
+            );
+        }
+    }
+    fs::create_dir_all(&out).with_context(|| format!("create raw dump dir {}", out.display()))?;
     let script = cdb_script(tick, &out);
     fs::write(&script_path, &script)
         .with_context(|| format!("write cdb script {}", script_path.display()))?;

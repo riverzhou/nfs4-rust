@@ -29,6 +29,7 @@ use nfs4_memory::{default_symbols, extract_state, ExtractedState, FullDump};
 )]
 struct Cli {
     /// Full dump produced by tools/memory_recon/full_dump.py (flat .bin).
+    #[arg(conflicts_with = "gstate")]
     dump: Option<PathBuf>,
     /// Frame-exact globals blob written by the 32-bit driver
     /// (`<snapshot>.mfs.gstate`, magic NFS4GST1).

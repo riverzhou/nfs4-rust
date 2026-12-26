@@ -62,13 +62,19 @@ pub fn parse(bytes: &[u8]) -> Result<Localization, AssetError> {
                 end
             }
         };
+        let raw = &bytes[start..end];
+        // Compute the exact UTF-8 decoded size before allocating the String.
+        let decoded_len: usize = raw
+            .iter()
+            .map(|&b| if b < 0x80 { 1 } else { 2 })
+            .sum();
         total_bytes = total_bytes
-            .checked_add(end - start + 1)
+            .checked_add(decoded_len)
             .ok_or(AssetError::BadValue("TEXT string bytes"))?;
         if total_bytes > MAX_TOTAL_STRING_BYTES {
             return Err(AssetError::BadValue("TEXT string bytes"));
         }
-        strings.push(decode_latin1(&bytes[start..end]));
+        strings.push(decode_latin1(raw));
     }
     Ok(Localization { strings })
 }

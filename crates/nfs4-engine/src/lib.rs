@@ -46,6 +46,7 @@ pub mod timing;
 pub mod view_cache;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::Result;
@@ -1605,7 +1606,7 @@ pub struct Engine {
     pub demo_speed_kmh: f32,
     last_car: Option<(glam::Vec3, f32)>,
     car: Option<CarInstance>,
-    spline: Option<Spline>,
+    spline: Option<Arc<Spline>>,
     drive_mode: bool,
     pub autodrive: bool,
     /// Start position along the VRoad centreline (metres).
@@ -2011,7 +2012,7 @@ impl Engine {
             ghost_active: false,
             ghost_t: 0.0,
             reverb_active: false,
-            menu_text_bias: 3.5,
+            menu_text_bias: -0.55,
             menu_text_align: 1,
             audio_engine_scale: 1.0,
             audio_sfx_scale: 1.0,
@@ -2691,6 +2692,7 @@ impl Engine {
                 } else {
                     true
                 };
+                let scene_env = crate::scene::SceneEnv::from_env();
                 for (vi, v) in r.mesh.vertices.iter().enumerate() {
                     // Round 322: rival FCE vertices carry journal-exact baked
                     // lighting colours (alpha 63 for near flags&8). Do not
@@ -2720,7 +2722,7 @@ impl Engine {
                         match lighting {
                             Some(l) => {
                                 let wn = glam::Mat3::from_mat4(model) * v.normal;
-                                crate::scene::modulate_shade(v.color, l.shade(wn))
+                                crate::scene::modulate_shade(v.color, l.shade_with_env(wn, &scene_env))
                             }
                             None => v.color,
                         }
@@ -6387,12 +6389,14 @@ impl Engine {
                     };
                     if clip_retail_order {
                         // Retail keeps poly[0] as root and emits
-                        // (0,n-2,n-1), (0,n-3,n-2), ... (0,1,2).
-                        for tri in crate::scene::retail_fan_triangles(poly.len()) {
+                        // (0,n-2,n-1), (0,n-3,n-2), ... (0,1,2).  Emit the
+                        // same indices inline without allocating a Vec per
+                        // clipped triangle.
+                        for k in (1..poly.len() - 1).rev() {
                             idx.extend_from_slice(&[
-                                base + tri[0] as u32,
-                                base + tri[1] as u32,
-                                base + tri[2] as u32,
+                                base,
+                                base + k as u32,
+                                base + k as u32 + 1,
                             ]);
                             src.push(tri_idx as u32);
                         }
@@ -6835,25 +6839,30 @@ impl Engine {
                                 }
                             }
                         }
-                        let is_horizon = |bi: usize| -> bool {
-                            self.scene.batches[bi]
-                                .indices
-                                .iter()
-                                .any(|i| horizon.contains(i))
-                        };
-                        let is_prop = |bi: usize| -> bool {
-                            self.scene.batches[bi].alpha_test || is_horizon(bi)
-                        };
+                        // Precompute the three sort keys once; the old code
+                        // rebuilt the deduplicated index set and averaged
+                        // every batch inside each `sort_by` comparison.
+                        let horizon_flags: Vec<bool> = (0..n)
+                            .map(|bi| {
+                                self.scene.batches[bi]
+                                    .indices
+                                    .iter()
+                                    .any(|i| horizon.contains(i))
+                            })
+                            .collect();
+                        let prop_flags: Vec<bool> = (0..n)
+                            .map(|bi| self.scene.batches[bi].alpha_test || horizon_flags[bi])
+                            .collect();
                         let avg_depth = |bi: usize| -> f32 {
                             let b = &self.scene.batches[bi];
                             let mut sum = 0.0f64;
                             let mut cnt = 0usize;
-                            let mut seen: Vec<u32> = Vec::new();
+                            let mut seen: std::collections::HashSet<u32> =
+                                std::collections::HashSet::new();
                             for &i in &b.indices {
-                                if seen.contains(&i) {
+                                if !seen.insert(i) {
                                     continue;
                                 }
-                                seen.push(i);
                                 if let Some(v) = self.scene.vertices.get(i as usize) {
                                     // Round 702: the retail bucket uses the
                                     // view-space z of the record's 4 vertices.
@@ -6875,6 +6884,17 @@ impl Engine {
                                 (sum / cnt as f64) as f32
                             }
                         };
+                        let prop_depths: Vec<f32> = (0..n)
+                            .map(|bi| {
+                                if prop_flags[bi]
+                                    || !self.scene.batches[bi].indices.is_empty()
+                                {
+                                    avg_depth(bi)
+                                } else {
+                                    0.0
+                                }
+                            })
+                            .collect();
                         // Round719: retail appends the XObj records
                         // (`block.objects` polygons, which carry no block
                         // provenance here) to the same depth-bucket lists as
@@ -6889,7 +6909,8 @@ impl Engine {
                         let mut props: Vec<usize> = (0..n)
                             .filter(|&i| {
                                 !placed[i]
-                                    && (is_prop(i) || !self.scene.batches[i].indices.is_empty())
+                                    && (prop_flags[i]
+                                        || !self.scene.batches[i].indices.is_empty())
                             })
                             .collect();
                         // `sub_523810` walks the depth buckets from 3999 -> 0
@@ -6910,10 +6931,9 @@ impl Engine {
                             // average would drown them in the horizon's
                             // behind-camera polygons, so pin them ahead of
                             // the per-bucket props.
-                            let (ha, hb) = (is_horizon(a), is_horizon(b));
-                            hb.cmp(&ha).then_with(|| {
-                                avg_depth(b)
-                                    .partial_cmp(&avg_depth(a))
+                            horizon_flags[b].cmp(&horizon_flags[a]).then_with(|| {
+                                prop_depths[b]
+                                    .partial_cmp(&prop_depths[a])
                                     .unwrap_or(std::cmp::Ordering::Equal)
                             })
                         });
@@ -7533,6 +7553,7 @@ impl Engine {
                 log::info!("car uv range u {u0:.3}..{u1:.3} v {v0:.3}..{v1:.3}");
             }
             let mut car_rvx = Vec::with_capacity(car.mesh.vertices.len());
+            let scene_env = crate::scene::SceneEnv::from_env();
             for (vi, v) in car.mesh.vertices.iter().enumerate() {
                 let clip = vp * model * v.position.extend(1.0);
                 let own_retail = match (self.captured_own_paint, self.captured_own_basis) {
@@ -7549,7 +7570,7 @@ impl Engine {
                 let color = if let Some(c) = own_retail { c } else { match lighting {
                     Some(l) => {
                         let wn = glam::Mat3::from_mat4(model) * v.normal;
-                        let mut shade = l.shade(wn);
+                        let mut shade = l.shade_with_env(wn, &scene_env);
                         // Retail's chase camera sits between the sun and the car
                         // in the references: rear faces read bright. A camera-fill
                         // term (NFS4_CAR_FILL) supplies that without touching the
@@ -7557,10 +7578,7 @@ impl Engine {
                         let to_cam = (self.camera.position
                             - (model * v.position.extend(1.0)).truncate())
                         .normalize_or_zero();
-                        let fill: f32 = std::env::var("NFS4_CAR_FILL")
-                            .ok()
-                            .and_then(|v| v.parse().ok())
-                            .unwrap_or(0.0);
+                        let fill = scene_env.car_fill;
                         if fill > 0.0 {
                             let lam = wn.normalize_or_zero().dot(to_cam).max(0.0);
                             for c in &mut shade {
@@ -8335,7 +8353,7 @@ impl Engine {
         });
 
         let roof_points = tunnel_roof_points(&mesh, &assets.texture_names, &assets.vroad);
-        self.spline = Some(Spline::from_vroad(&assets.vroad));
+        self.spline = Some(Arc::new(Spline::from_vroad(&assets.vroad)));
         if std::env::var("NFS4_SPLINE_BOUNDS").is_ok() {
             let sp = self.spline.as_ref().unwrap();
             let (mut mn, mut mx) = (glam::Vec3::splat(f32::MAX), glam::Vec3::splat(f32::MIN));
@@ -15636,13 +15654,11 @@ impl Engine {
                 // Retail menu text is the 18 px FFN bitmap upscaled with point
                 // sampling, which stays crisp; bilinear makes it blurry.
                 self.thrash.set_point_filter(true);
-                // Centre on the glyph ink (FFN heights include padding), biased
-                // slightly down so labels sit on the capsule baseline.
-                // Bottom-align: glyph box bottom sits on the capsule bottom.
+                // Top-anchored at the configurable capsule label position
+                // (top/center/bottom + render.menu_text_bias).  This is the
+                // same helper used by the footer buttons below.
                 let text_y = self.menu_text_y(ly, sy, scale);
-                let _ = text_y;
-                let text_bottom = ly + 15.0 * sy - 1.0 * sy;
-                self.draw_text_bottom(&w.label, 62.0 * sx, text_bottom, scale, color)?;
+                self.draw_text(&w.label, 62.0 * sx, text_y, scale, color)?;
                 let value = w.options.get(w.choice).cloned().unwrap_or_else(|| {
                     if w.kind == "slider" {
                         format!("{}%", (w.percent * 100.0).round() as i32)
@@ -15675,7 +15691,7 @@ impl Engine {
                     )?;
                 }
                 if !value.is_empty() {
-                    self.draw_text_bottom(&value, 336.0 * sx, text_bottom, scale, color)?;
+                    self.draw_text(&value, 336.0 * sx, text_y, scale, color)?;
                 }
                 self.thrash.set_point_filter(false);
             }
@@ -15719,9 +15735,8 @@ impl Engine {
                 // Retail menu text is the 18 px FFN bitmap upscaled with point
                 // sampling, which stays crisp; bilinear makes it blurry.
                 self.thrash.set_point_filter(true);
-                // Bottom-align: glyph box bottom sits on the capsule bottom.
-                let text_bottom = ly + 15.0 * sy - 1.0 * sy;
-                self.draw_text_bottom(&w.label, (bx + 22.0) * sx, text_bottom, scale, color)?;
+                let text_y = self.menu_text_y(ly, sy, scale);
+                self.draw_text(&w.label, (bx + 22.0) * sx, text_y, scale, color)?;
             }
             if let Some(index) = page.list_edit {
                 if let Some(w) = rows.get(index) {

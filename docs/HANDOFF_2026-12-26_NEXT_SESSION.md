@@ -56,8 +56,8 @@
 4. **文档**：重写根 README、AGENTS、STATUS、ARCHITECTURE；新增 docs/README 索引与清理记录；
    历史 handoff/旧状态页顶部加归档提示条；更新 STATE_TOOLS_MANUAL / STATE_RENDER_TOOL /
    GOLD_STANDARD 的 known issue 口径。
-5. **测试**：engine 306、assets 52、memory 59、staterender 25+8、vfs 5、gfx 24 通过；
-   金标准 A=0 diff / B=1 px 复核不变。
+5. **测试**：engine 306、assets 53、memory 59、staterender 25+8、vfs 5、gfx 24 通过；
+   金标准 A=0 diff / B=1 px 复核不变。第二轮多轮复审后最终检查同样通过，最终复审 NO_FINDINGS。
 
 ## 4. 规则/坑（必须记住）
 
@@ -73,11 +73,11 @@
 ## 5. 下一步（可选，按优先级）
 
 1. 用固定 binary 复跑金标准 + `scripts/verify_platform.sh`（Linux/macOS 实机仍待）。
-2. 处理审计剩余 Vulkan 生命周期（swapchain rebuild 的 depth_dump/depth view、构造失败泄漏、
-   `update_texture_rect` staging 同步）；需要 GPU 验证环境。
-3. 菜单 `menu_text_align/bias` 接入（保持默认视觉），`frame_replay` 未消费字段加固。
-4. Y700/aarch64 Linux 移植、性能基准（set/draw 合并 / descriptor buffer 需实测后决定）。
-5. 完整玩法/音频流式/生涯网络仍按原路线继续；不要宣称整体已完成。
+2. （已闭环）第二轮多轮独立复审修复了全部审计遗留：Vulkan 生命周期/depth probe/swapchain 失败路径、
+   `update_texture_rect` async ring、菜单 align/bias（bias −0.55 保持默认视觉）、frame_replay 字段、
+   FCE legacy COP1-4、FSH/TEXT/符号预算、state_import 预检等；最终复审 NO_FINDINGS。
+3. Y700/aarch64 Linux 移植、性能基准（set/draw 合并 / descriptor buffer 需实测后决定）。
+4. 完整玩法/音频流式/生涯网络仍按原路线继续；不要宣称整体已完成。
 
 ## 6. 复现/验证命令
 

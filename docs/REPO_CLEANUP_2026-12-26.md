@@ -70,7 +70,7 @@
   typed `PushUniform`（96 B，`#[repr(C)]` + bytemuck，替代 20 处手写偏移）；
   draw trace env 改为 `OnceLock`（去掉每 draw 的环境变量分配）；`set_clip` 负起点正确裁剪；
   `write_rect` 尺寸变化释放旧 scratch；`read_rect`/`lock_window`/`writerect` 溢出检查。
-  `renderer.rs` 其余 Vulkan 资源生命周期问题（swapchain rebuild 的 depth_dump 等）列入后续。
+  （Vulkan 生命周期剩余项在第二轮复审闭环，见下。）
 - `nfs4-staterender::image`：逐像素比对不再为每个 changed pixel 存 `u32` 行/列集合再排序，
   改为 O(width+height) 标志数组；`DecodedImage::new` checked 尺寸。
 - `nfs4-tools`：`memory_replay` 非 Windows 分支修复不存在的 `hwnd_placeholder`（编译修复）；
@@ -80,17 +80,83 @@
 - `nfs4-engine`：HUD 阴影贴图 tracked 回退（`gold_state/shared/pairfinal_journal_textures`，
   见 §2）；对手/交通碰撞 yaw 用 `atan2(f.x, f.z)`（与 obb 前进轴一致）；
   `standings` comparator 在完全相等的键上返回 Equal（Rust `sort_by` 全序要求）；
-  键盘 scan code 查表越界返回 0；sky 层 fallback 使用 `camera.retail_basis()`（不再水平镜像）；
-  配置级 `alpha_test` 不再被每批次的默认清零覆盖；gold_state texture_refs index 上限 4096。
+  键盘 scan code 查表越界返回 0；配置级 `alpha_test` 不再被每批次的默认清零覆盖；
+  gold_state texture_refs index 上限 4096。注：曾尝试把 sky fallback 改为 `camera.retail_basis()`，
+  但这会改变 tick451 捕获路径并造成 1.45M px 回归；已回退并在复审中记录为不可应用。
 - 测试：新增输入越界、standings tie、MicroTalk 拒绝巨大样本、TGA 水平翻转、VFS Windows 盘符路径等回归；
   staterender dry-run smoke 测试改为不假设默认输出原本不存在（避免已有构建产物导致误报）。
 
-### 后续仍开放（未在本次闭环）
-- 审计发现的 Vulkan 资源生命周期细节（swapchain rebuild 时 depth_dump/depth view 失效、
-  构造失败路径泄漏、`update_texture_rect` 走 staging 同步）需要专门的 GPU 验证环境逐项处理。
-- 菜单 `menu_text_align/bias` 已计算但尚未接入默认布局（需保持默认视觉不回退）。
-- `frame_replay` 未消费的 cull/front/topology/blend write_mask 字段等工具问题：非金标准路径，保留为后续加固项。
-- `nfs4-align` 的 `cargo test --workspace` 全量仍可能 OOM，继续按 crate 测试。
+### 第二轮全库复审（2026-12-26，最终；第 2–5 轮独立只读审查）
+
+在第一次提交后，用户要求“审计全部彻底完成、反复审核直到发现不了错误”。随后 4 路独立只读审查
+（gfx / engine / assets-vfs-memory / tools-staterender）→ 修复 → 再次 4 路复审 → 2 路 delta 复审
+→ 最后一次定点复核，全部高/中置信度发现均在本轮修复；最终复审返回 **NO_FINDINGS**。
+
+**Vulkan / 渲染**
+- `depth_dump`：修正 MSAA depth probe 的 barrier source stage（含 COLOR_ATTACHMENT_OUTPUT/EARLY+LATE_FRAGMENT_TESTS）；
+  仅在有效 8× MSAA 时创建/使用（`depth_dump_enabled_for(samples)`），CI/4× 不再采样非法 sample；
+  SAMPLED 与 TRANSIENT_ATTACHMENT 不再同时使用（VUID-00963）；swapchain 重建时销毁-重建 probe 并清零
+  recorded/written；Drop 释放 probe 资源；shutdown/错误路径不再留 destroyed descriptor。
+- `update_texture_rect`：改成 upload ring 异步路径，去掉每调用 `device_wait_idle`/临时 command pool；
+  大 rect 仍走安全临时 buffer，factor 完整检查并在 wait 错误时 poison device + 保留临时 buffer/slot；
+  两个 rect barrier 的 source scope 含 TRANSFER/TRANSFER_WRITE；失败路径不再 UAF。
+- 纹理创建：descriptor 分配提前到 async upload 前；TextureCleanup 仅在 `!device_lost` 清理，
+  防止 post-submit 错误销毁仍在 GPU 使用的 image；缓存复用错误路径同样 guard。
+- `freeze`：销毁前 `device_wait_idle`；fence reset 只在 submit 前；`draw_range` 索引/顶点范围校验；
+  `set_clip`/`rect` 边界和 overflow 检查；`draw_movie` 的 blend 注释/语义改为 retail（blendEnable=1，
+  preset 0 是标准混合，不是“关闭混合”）。
+- swapchain 重建：销毁后立即 null swapchain/depth/MSAA 句柄，重建中失败置 `device_lost=true` 防下一帧
+  acquire 悬空句柄；完整成功后清除（不 latch）；`replace_win32_window` 允许的失败路径先清理新 surface；
+  Drop 全部 null guard；depth probe 在 surface 格式验证之后才 take。
+- `memjournal` FORMAT_VERSION → 2（reader 仍接受 v1）；新增 `Event::UpdateTextureRect`（opcode 24）并打通
+  encode/decode、memory_replay、journal_extract 以及 shadow/fullframe hash 维护。
+
+**Engine / 性能**
+- 菜单 `menu_text_y` 真正接入列表/底栏，默认 bias 从 3.5 修正为 −0.55（按 640.FFN 实际 glyph 高 18
+  与 scale 0.95 推导，保持默认视觉与旧公式逐像素等价）；`sync.fixed_hz==0` 在 Config::load 报错，
+  FramePacer 仍 clamp(1)。
+- `SceneEnv` 将 per-vertex env 读取提升到每次 transform/draw 调用一次（tree scale/no-billboard/
+  ignore-shading/spec/sheen/tunnel/car-fill）；仍每次调用重新读取以便 A/B 测试即时生效。
+- `Spline` 改 `Arc<Spline>`（所有 clone O(1)）；clip-space/retail clip 用 16 元素栈数组替代
+  每平面/每三角形 Vec 分配（clipper 输出仍返回 Vec，数学与顶点顺序不变）；retail fan 发射改为
+  内联循环避免每三角形分配；props 排序的 horizon/flags/avg-depth 在 sort 前预计算（含 leftover
+  non-prop batches），成为 O(total indices + P log P)；car/rival Lighting 调用使用共享 SceneEnv。
+- 修复 `standings` comparator 全序（相等键 reversal 模拟 retail qsort 的 tie 顺序）并同步回归测试；
+  键盘 scan code 越界安全；`gold_state` texture_refs index ≤4096；
+  HUD 阴影贴图 tracked 回退见 §2。
+
+**资源 / 路径安全**
+- FSH offset cache 改为存 slot index（不再为每个 unique offset 克隆一份 RGBA），budget 对所有 unique
+  与 alias slot 的 live 字节计数；TEXT budget 改为先计算精确 UTF-8 decoded 长度再分配；FRD/FCE/
+  MicroTalk/BNK 等上限/checked 逻辑保持。
+- FCE 支持 legacy 7940-byte header（COP1.FCE..COP4.FCE：nTriangles@+4、nVertices@+8、triOff@+24、
+  nParts@+248、part 表/names/dummies 均 −36，数据表基址 +7940）；modern 8248-byte 布局不变；
+  仅 genuinely part-less mesh 用 implicit part。真实 retail COP1-4 回归测试通过。
+- LTB relocation 用 u64 再判 raw.len，sentinel 不再受 32-bit wrap 影响；VFS 额外拒绝尾随 `.`/空格、
+  colon、CONIN$/CONOUT$/CLOCK$ 以及 COM/LPT 上标数字设备名；LTB/FCE/FRD/TEXT/TGA 等 retail
+  compatibility 扫描通过（344 SHPI/7,224 entries 等）。
+
+**Tools / staterender**
+- `frame_replay`：支持 RenderDoc 16-byte padded mip blob（tight 或 padded 两种偏移布局），校验 mip 上限/
+  bytes/尺寸；按 manifest 使用 topology/cull/front/write_mask；command 缺 pipeline/set 明确报错；
+  缺失 extraction image 的 set 保留原 1×1 fallback（build_manifest 本来只导出存在的 image）；
+  overlay 缺 pipeline/set 报错；descriptor 引用缺 sampler 退默认并 warning。
+- `state_import`：首写前预检 clusters/FSH/roster 8 项/racer_count+all non-NULL racer dumps 长度
+  （错误不再留下半写状态）；只将 NotFound 作为 pending；bundle tick 匹配用精确前缀。
+- `journal_extract`：baseline rgba len == w*h*4 校验，budget 从 baseline 字节起算并在 free/update/reset
+  中正确维护，UpdateTextureRect 完整 bounds check；`dump_scan` 改 serde_json 读取 ranges、bounds/arg
+  检查；`state_capture` 对 cdb 脚本路径无条件拒绝 `;`/换行，CommandString 内引号转义；
+  `dump_state --gstate` 与 positional dump 冲突由 clap 拒绝；`car-obj` 的 vt 计数改 O(1)；
+  `state_capture --dry-run` 帮助文案与实际写脚本行为一致；`state_bridge` strict 字段文档/饱和加法。
+- staterender 无新增遗留；docs/golden 校验与 dry-run smoke test 保持通过。
+
+**最终验证（本轮）**
+- `nfs4-state-render tick451` → **0 diff exact**（exit 0）；`tick640` → **1 px known issue**（exit 4）。
+- engine 306、assets 53、memory 59、staterender 25+8、vfs 5、gfx 24、tools 测试通过；
+  `cargo check --workspace --all-targets` 通过；`check_gold_standard`/`check_gold_state`/`check_doc_links` 通过。
+- 最终复审：audit4-gfx（swapchain 失败 latch）→ 修复后 audit5-gfx **NO_FINDINGS**；
+  audit5-rest **NO_FINDINGS**。`cargo test --workspace` 仍因 `nfs4-align` 的 ~1M 行语料有 OOM 风险，
+  继续按 crate 测试（非代码缺陷）。
 
 ## 5. 复现命令
 

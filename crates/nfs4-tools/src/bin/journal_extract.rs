@@ -19,7 +19,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use clap::Parser;
 use nfs4_gfx::memjournal::{self, Event, Snapshot};
 
@@ -68,6 +68,7 @@ fn kind_of(ev: &Event) -> &'static str {
         Event::SetTexture(_) => "SetTexture",
         Event::AllocTexture { .. } => "AllocTexture",
         Event::UpdateTexture { .. } => "UpdateTexture",
+        Event::UpdateTextureRect { .. } => "UpdateTextureRect",
         Event::ResetTextures => "ResetTextures",
         Event::FreeTexture(_) => "FreeTexture",
         Event::ClearLiveState706 => "ClearLiveState706",
@@ -129,26 +130,48 @@ fn main() -> Result<()> {
     std::fs::create_dir_all(&tex_dir)?;
 
     // Materialise final texture slots: baseline + alloc/update/free/reset.
-    let mut slots: Vec<Option<SlotTex>> = baseline
-        .textures
-        .iter()
-        .map(|o| {
-            o.as_ref().map(|t| SlotTex {
-                w: t.width,
-                h: t.height,
-                pixels: t.rgba.as_ref().clone(),
-            })
-        })
-        .collect();
+    // Texture events are untrusted capture data: bound slots and total bytes.
+    const MAX_TEXTURE_SLOTS: usize = 4096;
+    const MAX_TOTAL_TEXTURE_BYTES: usize = 512 * 1024 * 1024;
+    let mut slots: Vec<Option<SlotTex>> = Vec::with_capacity(baseline.textures.len());
+    let mut baseline_texture_bytes = 0usize;
+    for (i, o) in baseline.textures.iter().enumerate() {
+        let Some(t) = o.as_ref() else {
+            slots.push(None);
+            continue;
+        };
+        let expected_len = (t.width as usize)
+            .checked_mul(t.height as usize)
+            .and_then(|n| n.checked_mul(4));
+        if expected_len != Some(t.rgba.len()) {
+            bail!(
+                "baseline texture {i}: {}x{} needs {:?} RGBA bytes, got {}",
+                t.width,
+                t.height,
+                expected_len,
+                t.rgba.len()
+            );
+        }
+        baseline_texture_bytes = baseline_texture_bytes
+            .checked_add(t.rgba.len())
+            .ok_or_else(|| anyhow::anyhow!("baseline texture bytes overflow"))?;
+        slots.push(Some(SlotTex {
+            w: t.width,
+            h: t.height,
+            pixels: t.rgba.as_ref().clone(),
+        }));
+    }
+    if baseline_texture_bytes > MAX_TOTAL_TEXTURE_BYTES {
+        bail!(
+            "baseline texture bytes {baseline_texture_bytes} exceed budget {MAX_TOTAL_TEXTURE_BYTES}"
+        );
+    }
     let mut allocated = 0u32;
     let mut updated = 0u32;
     let mut freed = 0u32;
     let mut resets = 0u32;
     let mut bad_update_len = 0u32;
-    // Texture events are untrusted capture data: bound slots and total bytes.
-    const MAX_TEXTURE_SLOTS: usize = 4096;
-    const MAX_TOTAL_TEXTURE_BYTES: usize = 512 * 1024 * 1024;
-    let mut total_texture_bytes = 0usize;
+    let mut total_texture_bytes = baseline_texture_bytes;
     let mut counts: BTreeMap<String, u64> = BTreeMap::new();
     let mut draw_count = 0u64;
     let mut draw_verts = 0u64;
@@ -225,6 +248,54 @@ fn main() -> Result<()> {
                     h: *h,
                     pixels: bytes.clone(),
                 });
+                updated += 1;
+            }
+            Event::UpdateTextureRect {
+                slot,
+                x,
+                y,
+                width: w,
+                height: h,
+                bytes,
+            } => {
+                let idx = *slot as usize;
+                let len = (*w as usize)
+                    .checked_mul(*h as usize)
+                    .and_then(|n| n.checked_mul(4));
+                let Some(len) = len else {
+                    bad_update_len += 1;
+                    continue;
+                };
+                let Some(Some(tex)) = slots.get_mut(idx) else {
+                    bad_update_len += 1;
+                    continue;
+                };
+                let Some(x_end) = x.checked_add(*w) else {
+                    bad_update_len += 1;
+                    continue;
+                };
+                let Some(y_end) = y.checked_add(*h) else {
+                    bad_update_len += 1;
+                    continue;
+                };
+                let tex_expected = (tex.w as usize)
+                    .checked_mul(tex.h as usize)
+                    .and_then(|n| n.checked_mul(4));
+                if x_end > tex.w
+                    || y_end > tex.h
+                    || bytes.len() != len
+                    || tex_expected != Some(tex.pixels.len())
+                {
+                    bad_update_len += 1;
+                    continue;
+                }
+                let (tw, uw) = (tex.w as usize, *w as usize);
+                for row in 0..*h as usize {
+                    let dst = ((*y as usize + row) * tw + *x as usize) * 4;
+                    let src = row * uw * 4;
+                    tex.pixels[dst..dst + uw * 4]
+                        .copy_from_slice(&bytes[src..src + uw * 4]);
+                }
                 updated += 1;
             }
             Event::FreeTexture(slot) => {
@@ -336,6 +407,21 @@ fn main() -> Result<()> {
                 bytes,
             } => {
                 obj.insert("slot".into(), serde_json::json!(slot));
+                obj.insert("width".into(), serde_json::json!(width));
+                obj.insert("height".into(), serde_json::json!(height));
+                obj.insert("bytes".into(), serde_json::json!(bytes.len()));
+            }
+            Event::UpdateTextureRect {
+                slot,
+                x,
+                y,
+                width,
+                height,
+                bytes,
+            } => {
+                obj.insert("slot".into(), serde_json::json!(slot));
+                obj.insert("x".into(), serde_json::json!(x));
+                obj.insert("y".into(), serde_json::json!(y));
                 obj.insert("width".into(), serde_json::json!(width));
                 obj.insert("height".into(), serde_json::json!(height));
                 obj.insert("bytes".into(), serde_json::json!(bytes.len()));

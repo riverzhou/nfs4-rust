@@ -162,8 +162,53 @@ impl fmt::Display for GameData {
 /// Guard against absolute paths / drive letters sneaking into a resolved
 /// relative path (defensive: game data is trusted, mod data might not be).
 pub fn is_safe_relative(rel: &Path) -> bool {
-    rel.components()
-        .all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
+    rel.components().all(|c| match c {
+        Component::Normal(name) => safe_component(name),
+        Component::CurDir => true,
+        _ => false,
+    })
+}
+
+/// Windows strips trailing dots/spaces and aliases reserved device names
+/// during CreateFileW, so a component like `.. ` (Normal(".. ")) would escape
+/// the extraction root even though Rust's lexical components look harmless.
+#[cfg(windows)]
+fn safe_component(name: &std::ffi::OsStr) -> bool {
+    let Some(s) = name.to_str() else {
+        return false;
+    };
+    if s.ends_with('.') || s.ends_with(' ') || s.contains(':') {
+        return false;
+    }
+    let stem = s.split('.').next().unwrap_or(s).trim_end_matches(' ');
+    let upper = stem.to_ascii_uppercase();
+    if matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" | "CLOCK$") {
+        return false;
+    }
+    // Win32 also treats superscript 1/2/3 as COM/LPT digits.
+    let normalized: String = upper
+        .chars()
+        .map(|c| match c {
+            '¹' => '1',
+            '²' => '2',
+            '³' => '3',
+            other => other,
+        })
+        .collect();
+    let bytes = normalized.as_bytes();
+    if bytes.len() == 4
+        && (normalized.starts_with("COM") || normalized.starts_with("LPT"))
+        && bytes[3].is_ascii_digit()
+        && bytes[3] != b'0'
+    {
+        return false;
+    }
+    true
+}
+
+#[cfg(not(windows))]
+fn safe_component(_name: &std::ffi::OsStr) -> bool {
+    true
 }
 
 #[cfg(test)]
@@ -182,6 +227,13 @@ mod tests {
         assert!(!is_safe_relative(Path::new("C:/a")));
         if cfg!(windows) {
             assert!(!is_safe_relative(Path::new("C:Windows/win.ini")));
+            assert!(!is_safe_relative(Path::new(".. /pwn.bin")));
+            assert!(!is_safe_relative(Path::new("dir./x")));
+            assert!(!is_safe_relative(Path::new("CON")));
+            assert!(!is_safe_relative(Path::new("com1.txt")));
+            assert!(!is_safe_relative(Path::new("COM¹.TXT")));
+            assert!(!is_safe_relative(Path::new("NUL:stream")));
+            assert!(is_safe_relative(Path::new("normal/file.txt")));
         }
     }
 }

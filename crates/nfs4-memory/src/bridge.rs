@@ -297,16 +297,10 @@ impl RetailRaceView {
             ));
         }
 
-        // Standings must be a permutation of 1..=N (finished racers rank 0
-        // in sub_4CF010, so allow 0 only when state == 4).
-        for (i, r) in self.racers.iter().enumerate() {
-            if r.rank == 0 && r.state != 4 {
-                problems.push(format!(
-                    "racers[{i}].rank = 0 (finished) but state = {} != 4",
-                    r.state
-                ));
-            }
-        }
+        // sub_52AF70 clears all ranks and only ranks eligible racers, so a
+        // rank of 0 can also mean "ineligible" (flags&0x80, finished+state4,
+        // or a blocked two-player grid slot) — not only "finished".  The
+        // non-zero ranks must still form a permutation of 1..=count(nonzero).
         let mut ranks: Vec<u32> = self.racers.iter().map(|r| r.rank).collect();
         ranks.sort_unstable();
         let expected: Vec<u32> = (1..=ranks.iter().filter(|&&r| r != 0).count() as u32).collect();

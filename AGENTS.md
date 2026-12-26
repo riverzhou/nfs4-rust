@@ -205,8 +205,9 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 - FRD：`nBlocks = u32@0x1C + 1`，`((numVRoad+7)/8)==nBlocks`；块头 1512 字节；多边形 13 字节，
   `texture & 0x7FF` 是 FSH 索引；chunk 6 是地面/道具细节层（不是地平线）；`XObjHeader.nPolygons`
   在 **+44**；对象类型 3/6 有额外前缀。所有 block/object 计数有 sanity 上限（nobj ≤ 4096）。
-- FCE：头 8248 字节；三角形 56 字节；顶点索引是部件内局部索引；部件表只有前 `nParts`
-  （≤64）项有效；三角形必须归属 part，索引加法用 u64 检查。
+- FCE：现代头 8248 字节；`GAMEART/COP1..4.FCE` 是 legacy 7940 字节头（leading counts +4..+24、
+  后续字段 −36、数据基址 +7940、nParts@+248=1）；三角形 56 字节；顶点索引是部件内局部索引；
+  部件表只有前 `nParts`（≤64）项有效；三角形必须归属 part，索引加法用 u64 检查。
 - BNK/ASF：PT 头集（`PT\0\0`、0xFF 结束、0xFE 新变体）最多 256 变体；PCM 只接受 8/16-bit；
   ADPCM 帧数 checked；MicroTalk 样本上限 16M；不要恢复旧的无上限 `with_capacity`。
 - TEXT：offset 表字符串扫描要 memoize 并累计输出预算；不要恢复 O(N²) 无界路径。
@@ -226,14 +227,17 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
    所有旧 tip 归档 tag `archive/pre-branch-cleanup-2026-12-26`（已推双远端）。
 4. **审计修复**：资源解析 OOM/panic 路径、路径安全、渲染 freeze/fence/`PushUniform`/draw trace 缓存、
    比对内存占用、memory_replay 非 Windows 编译、state_import 半写、碰撞 yaw、standings tie、
-   键盘越界等已修；详见 [docs/REPO_CLEANUP_2026-12-26.md](docs/REPO_CLEANUP_2026-12-26.md)。
-   仍开放：Vulkan 资源生命周期细节（swapchain rebuild 的 depth_dump）、菜单 align/bias 接入、
-   `frame_replay` 未消费字段等。
+   键盘越界等已修；第二轮 4 路独立复审 + 2 路 delta 复审发现的全部高/中/低置信度项也已闭环：
+   depth probe/swapchain 生命周期、rect upload barrier/异步、纹理错误清理、freeze wait；
+   菜单 align/bias（默认 bias −0.55 保持视觉）、fixed_hz、SceneEnv/Arc<Spline>/栈数组 clip/
+   props 排序预计算；FSH/TEXT/符号预算、FCE legacy COP1-4、LTB/VFS；frame_replay padded mips/
+   pipeline 字段/fallback、state_import 预检、journal baseline 校验、state_capture 引号转义。
+   最终独立复审 **NO_FINDINGS**；详见 [docs/REPO_CLEANUP_2026-12-26.md](docs/REPO_CLEANUP_2026-12-26.md)。
 5. **全内存 dump 对照**：代码保留（`nfs4-memory`、`memjournal`、`nfs4-tools` 对照 bin），但旧抓帧
    oracle 目录已过期不再作验收；旧文档里的 present/MAE 数字仅是历史。
-6. **下一步优先级**：① 用固定二进制复跑金标准 + 平台验证；② 处理审计剩余 GPU 生命周期项；
-   ③ 菜单 align/bias 接入（保持默认视觉）；④ Y700/aarch64 移植；⑤ 性能专项（draw 合并、
-   descriptor buffer 只在有 GPU 基准后评估）；⑥ 完整玩法/音频流式/生涯网络。
+6. **下一步优先级**：① 用固定二进制复跑金标准 + Linux/macOS 平台实机验证；② Y700/aarch64 移植；
+   ③ 性能基准（draw 合并 / descriptor buffer 只在有 GPU 基准后评估）；④ 完整玩法/音频流式/生涯网络；
+   ⑤ 扩展跨平台对 Vulkan 深度探针/重建设施的回归测试（当前审计遗留已全部闭环）。
 7. **调试开关**：`NFS4_TEX_ID`、`NFS4_SRC_ID`、`NFS4_SKIP_TEX`、`NFS4_ONLY_TEX`、
    `NFS4_NO_MARKINGS`、`NFS4_PROBE=x,y`、`NFS4_SKIP_CAR_BATCH`、`NFS4_SKY_*` 等仍存在；
    标准金标准运行由 `state-render` 清理环境后重建 canonical env，父 shell 开关不得泄漏。

@@ -38,8 +38,17 @@ impl Ltb {
                 .map(|j| {
                     let o = base + j * 4;
                     match self.raw.get(o..o + 4) {
-                        Some(b) => u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize + o,
-                        None => 0,
+                        Some(b) => {
+                            let relocated =
+                                u64::from(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+                                    + o as u64;
+                            if relocated < self.raw.len() as u64 {
+                                relocated as usize
+                            } else {
+                                usize::MAX
+                            }
+                        }
+                        None => usize::MAX,
                     }
                 })
                 .collect()
@@ -94,6 +103,9 @@ impl Ltb {
         let (variant_ptrs, gain_ptrs) = self.table_offsets();
         let v_off = *variant_ptrs.get(k)?;
         let g_off = *gain_ptrs.get(k)?;
+        if v_off == usize::MAX || g_off == usize::MAX {
+            return None;
+        }
         Some((self.table(v_off, 512), self.table(g_off, 512)))
     }
 

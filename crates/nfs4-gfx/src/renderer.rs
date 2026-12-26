@@ -546,6 +546,42 @@ struct Texture {
     dead: bool,
 }
 
+/// Handles created while building a texture; on error they are destroyed
+/// before returning instead of leaking until process exit.
+struct TextureCleanup {
+    image: vk::Image,
+    memory: vk::DeviceMemory,
+    view: vk::ImageView,
+    descriptor: vk::DescriptorSet,
+}
+
+impl TextureCleanup {
+    fn new() -> Self {
+        Self {
+            image: vk::Image::null(),
+            memory: vk::DeviceMemory::null(),
+            view: vk::ImageView::null(),
+            descriptor: vk::DescriptorSet::null(),
+        }
+    }
+
+    unsafe fn destroy(self, device: &ash::Device, pool: vk::DescriptorPool) {
+        if self.descriptor != vk::DescriptorSet::null() {
+            let sets = [self.descriptor];
+            let _ = device.free_descriptor_sets(pool, &sets);
+        }
+        if self.view != vk::ImageView::null() {
+            device.destroy_image_view(self.view, None);
+        }
+        if self.image != vk::Image::null() {
+            device.destroy_image(self.image, None);
+        }
+        if self.memory != vk::DeviceMemory::null() {
+            device.free_memory(self.memory, None);
+        }
+    }
+}
+
 struct Buffer {
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
@@ -640,6 +676,90 @@ struct UploadSlot {
     cb: vk::CommandBuffer,
     fence: vk::Fence,
     in_flight: bool,
+}
+
+/// Record one partial-upload copy: SHADER_READ_ONLY -> TRANSFER_DST, copy the
+/// source rectangle into mip 0, then back to SHADER_READ_ONLY.
+#[allow(clippy::too_many_arguments)]
+unsafe fn record_rect_upload_commands(
+    device: &ash::Device,
+    cb: vk::CommandBuffer,
+    src_buffer: vk::Buffer,
+    src_offset: u64,
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+    image: vk::Image,
+) {
+    let range = vk::ImageSubresourceRange::default()
+        .aspect_mask(vk::ImageAspectFlags::COLOR)
+        .level_count(1)
+        .layer_count(1);
+    let to_dst = vk::ImageMemoryBarrier::default()
+        .old_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
+        .new_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+        .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .image(image)
+        .subresource_range(range)
+        .src_access_mask(vk::AccessFlags::SHADER_READ | vk::AccessFlags::TRANSFER_WRITE)
+        .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE);
+    device.cmd_pipeline_barrier(
+        cb,
+        vk::PipelineStageFlags::FRAGMENT_SHADER | vk::PipelineStageFlags::TRANSFER,
+        vk::PipelineStageFlags::TRANSFER,
+        vk::DependencyFlags::empty(),
+        &[],
+        &[],
+        &[to_dst],
+    );
+    let region = vk::BufferImageCopy::default()
+        .buffer_offset(src_offset)
+        .buffer_row_length(0)
+        .buffer_image_height(0)
+        .image_subresource(
+            vk::ImageSubresourceLayers::default()
+                .aspect_mask(vk::ImageAspectFlags::COLOR)
+                .mip_level(0)
+                .base_array_layer(0)
+                .layer_count(1),
+        )
+        .image_offset(vk::Offset3D {
+            x: x as i32,
+            y: y as i32,
+            z: 0,
+        })
+        .image_extent(vk::Extent3D {
+            width,
+            height,
+            depth: 1,
+        });
+    device.cmd_copy_buffer_to_image(
+        cb,
+        src_buffer,
+        image,
+        vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+        &[region],
+    );
+    let to_shader = vk::ImageMemoryBarrier::default()
+        .old_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+        .new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
+        .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .image(image)
+        .subresource_range(range)
+        .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+        .dst_access_mask(vk::AccessFlags::SHADER_READ);
+    device.cmd_pipeline_barrier(
+        cb,
+        vk::PipelineStageFlags::TRANSFER,
+        vk::PipelineStageFlags::FRAGMENT_SHADER,
+        vk::DependencyFlags::empty(),
+        &[],
+        &[],
+        &[to_shader],
+    );
 }
 
 /// One queued texture upload; recorded at the start of the next frame.
@@ -1037,6 +1157,61 @@ struct DepthDump {
     path: std::path::PathBuf,
 }
 
+/// Partially-created depth-dump resources, cleaned up if any creation step
+/// fails.  Handles are null-initialised; `destroy` checks each before use.
+struct DepthDumpCleanup {
+    pipeline: vk::Pipeline,
+    layout: vk::PipelineLayout,
+    set_layout: vk::DescriptorSetLayout,
+    pool: vk::DescriptorPool,
+    buffer: vk::Buffer,
+    memory: vk::DeviceMemory,
+    color_buffer: vk::Buffer,
+    color_memory: vk::DeviceMemory,
+}
+
+impl DepthDumpCleanup {
+    fn new() -> Self {
+        Self {
+            pipeline: vk::Pipeline::null(),
+            layout: vk::PipelineLayout::null(),
+            set_layout: vk::DescriptorSetLayout::null(),
+            pool: vk::DescriptorPool::null(),
+            buffer: vk::Buffer::null(),
+            memory: vk::DeviceMemory::null(),
+            color_buffer: vk::Buffer::null(),
+            color_memory: vk::DeviceMemory::null(),
+        }
+    }
+
+    unsafe fn destroy(self, device: &ash::Device) {
+        if self.pipeline != vk::Pipeline::null() {
+            device.destroy_pipeline(self.pipeline, None);
+        }
+        if self.layout != vk::PipelineLayout::null() {
+            device.destroy_pipeline_layout(self.layout, None);
+        }
+        if self.pool != vk::DescriptorPool::null() {
+            device.destroy_descriptor_pool(self.pool, None);
+        }
+        if self.set_layout != vk::DescriptorSetLayout::null() {
+            device.destroy_descriptor_set_layout(self.set_layout, None);
+        }
+        if self.buffer != vk::Buffer::null() {
+            device.destroy_buffer(self.buffer, None);
+        }
+        if self.memory != vk::DeviceMemory::null() {
+            device.free_memory(self.memory, None);
+        }
+        if self.color_buffer != vk::Buffer::null() {
+            device.destroy_buffer(self.color_buffer, None);
+        }
+        if self.color_memory != vk::DeviceMemory::null() {
+            device.free_memory(self.color_memory, None);
+        }
+    }
+}
+
 const DEPTH_DUMP_X0: i32 = 1664;
 const DEPTH_DUMP_Y0: i32 = 896;
 const DEPTH_DUMP_W: u32 = 352;
@@ -1044,6 +1219,12 @@ const DEPTH_DUMP_H: u32 = 80;
 
 fn depth_dump_requested() -> bool {
     std::env::var_os("NFS4_MSAA_DEPTH_DUMP").is_some()
+}
+
+/// The probe shader reads exactly eight samples; do not create sampled/store
+/// images for other MSAA counts (the env alone is not sufficient).
+fn depth_dump_enabled_for(samples: vk::SampleCountFlags) -> bool {
+    depth_dump_requested() && samples == vk::SampleCountFlags::TYPE_8
 }
 
 #[derive(Clone, Copy)]
@@ -1870,6 +2051,13 @@ impl Renderer {
         // Round 736: optional per-sample depth probe.  Created lazily only when
         // NFS4_MSAA_DEPTH_DUMP is set; it never touches the normal frame path.
         let depth_dump = match std::env::var_os("NFS4_MSAA_DEPTH_DUMP") {
+            Some(_) if !depth_dump_enabled_for(sample_count) => {
+                log::warn!(
+                    "[DEBUG] MSAA depth probe requires 8x samples (active {}x); disabled",
+                    sample_count.as_raw()
+                );
+                None
+            }
             Some(path) => match create_depth_dump(
                 &instance,
                 &device,
@@ -2085,19 +2273,24 @@ impl Renderer {
                     vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
                 )
             } {
-                unsafe {
-                    if cached.descriptor != vk::DescriptorSet::null() {
-                        let sets = [cached.descriptor];
-                        let _ = self
-                            .device
-                            .free_descriptor_sets(self.descriptor_pool, &sets);
+                // A post-submit fence error marks the device lost while the
+                // cached image may still be referenced by the pending upload;
+                // never destroy it in that case (leak until process teardown).
+                if !self.device_lost {
+                    unsafe {
+                        if cached.descriptor != vk::DescriptorSet::null() {
+                            let sets = [cached.descriptor];
+                            let _ = self
+                                .device
+                                .free_descriptor_sets(self.descriptor_pool, &sets);
+                        }
+                        self.device.destroy_image_view(cached.view, None);
+                        self.device.destroy_image(cached.image, None);
+                        self.device.free_memory(cached.memory, None);
                     }
-                    self.device.destroy_image_view(cached.view, None);
-                    self.device.destroy_image(cached.image, None);
-                    self.device.free_memory(cached.memory, None);
+                    self.uploaded_images.remove(&cached.image);
+                    self.ready_images.remove(&cached.image);
                 }
-                self.uploaded_images.remove(&cached.image);
-                self.ready_images.remove(&cached.image);
                 return Err(e);
             }
             let id = TextureId(self.textures.len() as u32);
@@ -2109,6 +2302,8 @@ impl Renderer {
             return Ok(id);
         }
         unsafe {
+            let mut owner = TextureCleanup::new();
+            let result = (|| -> Result<TextureId> {
             // Retail generates a mip chain only when both dimensions are > 64
             // (sub_1002C1C0); its log reports "mips=9" for a 256x256 upload.
             let levels = retail_mip_levels(width, height);
@@ -2132,6 +2327,7 @@ impl Renderer {
                 .sharing_mode(vk::SharingMode::EXCLUSIVE)
                 .initial_layout(vk::ImageLayout::UNDEFINED);
             let image = self.device.create_image(&image_info, None)?;
+            owner.image = image;
             let req = self.device.get_image_memory_requirements(image);
             let mem_props = self
                 .instance
@@ -2144,6 +2340,7 @@ impl Renderer {
                 &mem_props,
                 vk::MemoryPropertyFlags::DEVICE_LOCAL,
             )?;
+            owner.memory = memory;
             self.device.bind_image_memory(image, memory, 0)?;
 
             let view_info = vk::ImageViewCreateInfo::default()
@@ -2159,20 +2356,17 @@ impl Renderer {
                         .layer_count(1),
                 );
             let view = self.device.create_image_view(&view_info, None)?;
+            owner.view = view;
 
-            self.upload_image(
-                image,
-                width,
-                height,
-                &rgba[..expected],
-                vk::ImageLayout::UNDEFINED,
-            )?;
-
+            // Allocate/write the descriptor *before* the first async upload:
+            // after `upload_image` succeeds the GPU may already reference the
+            // image, so there must be no fallible step that could destroy it.
             let set_layouts = [self.descriptor_layout];
             let set_info = vk::DescriptorSetAllocateInfo::default()
                 .descriptor_pool(self.descriptor_pool)
                 .set_layouts(&set_layouts);
             let descriptor = self.device.allocate_descriptor_sets(&set_info)?[0];
+            owner.descriptor = descriptor;
             let image_info = [vk::DescriptorImageInfo::default()
                 .image_view(view)
                 .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
@@ -2199,6 +2393,13 @@ impl Renderer {
                     .buffer_info(&buffer_info),
             ];
             self.device.update_descriptor_sets(&writes, &[]);
+            self.upload_image(
+                image,
+                width,
+                height,
+                &rgba[..expected],
+                vk::ImageLayout::UNDEFINED,
+            )?;
 
             let id = TextureId(self.textures.len() as u32);
             self.textures.push(Texture {
@@ -2212,6 +2413,11 @@ impl Renderer {
             });
             log::debug!("uploaded texture {width}x{height} as id {}", id.0);
             Ok(id)
+            })();
+            if result.is_err() && !self.device_lost {
+                owner.destroy(&self.device, self.descriptor_pool);
+            }
+            result
         }
     }
 
@@ -2219,6 +2425,8 @@ impl Renderer {
     /// the load-slide snapshot.
     fn create_target_texture(&mut self, width: u32, height: u32) -> Result<TextureId> {
         unsafe {
+            let mut owner = TextureCleanup::new();
+            let result = (|| -> Result<TextureId> {
             let image_info = vk::ImageCreateInfo::default()
                 .image_type(vk::ImageType::TYPE_2D)
                 .format(vk::Format::R8G8B8A8_UNORM)
@@ -2239,6 +2447,7 @@ impl Renderer {
                 .sharing_mode(vk::SharingMode::EXCLUSIVE)
                 .initial_layout(vk::ImageLayout::UNDEFINED);
             let image = self.device.create_image(&image_info, None)?;
+            owner.image = image;
             let req = self.device.get_image_memory_requirements(image);
             let mem_props = self
                 .instance
@@ -2251,6 +2460,7 @@ impl Renderer {
                 &mem_props,
                 vk::MemoryPropertyFlags::DEVICE_LOCAL,
             )?;
+            owner.memory = memory;
             self.device.bind_image_memory(image, memory, 0)?;
             let view_info = vk::ImageViewCreateInfo::default()
                 .image(image)
@@ -2265,11 +2475,13 @@ impl Renderer {
                         .layer_count(1),
                 );
             let view = self.device.create_image_view(&view_info, None)?;
+            owner.view = view;
             let set_layouts = [self.descriptor_layout];
             let set_info = vk::DescriptorSetAllocateInfo::default()
                 .descriptor_pool(self.descriptor_pool)
                 .set_layouts(&set_layouts);
             let descriptor = self.device.allocate_descriptor_sets(&set_info)?[0];
+            owner.descriptor = descriptor;
             let image_info = [vk::DescriptorImageInfo::default()
                 .image_view(view)
                 .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
@@ -2307,6 +2519,11 @@ impl Renderer {
                 dead: false,
             });
             Ok(id)
+            })();
+            if result.is_err() {
+                owner.destroy(&self.device, self.descriptor_pool);
+            }
+            result
         }
     }
 
@@ -2431,7 +2648,7 @@ impl Renderer {
         std::ptr::copy_nonoverlapping(rgba.as_ptr(), temp.mapped, rgba.len());
         let begin = vk::CommandBufferBeginInfo::default()
             .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
-        let result = (|| -> Result<()> {
+        let submitted = (|| -> Result<()> {
             self.device.begin_command_buffer(cb, &begin)?;
             record_upload_commands(
                 &self.device,
@@ -2447,12 +2664,24 @@ impl Renderer {
             let cbs = [cb];
             let submit = vk::SubmitInfo::default().command_buffers(&cbs);
             self.device.queue_submit(self.queue, &[submit], fence)?;
-            self.device.wait_for_fences(&[fence], true, u64::MAX)?;
             Ok(())
         })();
-        temp.destroy(&self.device);
-        result?;
+        if let Err(e) = submitted {
+            // Nothing was submitted (or vkQueueSubmit failed), so the buffer
+            // is not in use by the GPU.
+            temp.destroy(&self.device);
+            return Err(e);
+        }
+        // The GPU may now read `temp`: keep the slot retired until the fence
+        // signals.  On a fence error the device is poisoned and `temp` is
+        // intentionally leaked rather than freed while in flight.
+        self.upload_slots[idx].in_flight = true;
+        if let Err(e) = self.device.wait_for_fences(&[fence], true, u64::MAX) {
+            self.mark_device_lost("large texture upload wait");
+            return Err(e.into());
+        }
         self.upload_slots[idx].in_flight = false;
+        temp.destroy(&self.device);
         self.ready_images.insert(image);
         Ok(())
     }
@@ -2708,9 +2937,49 @@ impl Renderer {
         self.ready_images.retain(|img| alive.contains(img));
     }
 
+    /// Destroy the env-gated depth probe resources (descriptor set, buffers,
+    /// pipeline/layout).  Returns its output path so a swapchain rebuild can
+    /// recreate the probe against the new depth/MSAA image views.
+    fn take_depth_dump(&mut self) -> Option<std::path::PathBuf> {
+        let d = self.depth_dump.take()?;
+        unsafe {
+            self.device.destroy_pipeline(d.pipeline, None);
+            self.device.destroy_pipeline_layout(d.layout, None);
+            // Destroying the pool also frees its descriptor set.
+            self.device.destroy_descriptor_pool(d.pool, None);
+            self.device.destroy_descriptor_set_layout(d.set_layout, None);
+            self.device.destroy_buffer(d.buffer, None);
+            self.device.free_memory(d.memory, None);
+            self.device.destroy_buffer(d.color_buffer, None);
+            self.device.free_memory(d.color_memory, None);
+        }
+        Some(d.path)
+    }
+
+    /// Recreate the depth probe after the swapchain/MSAA targets changed, so
+    /// its descriptor set never samples destroyed image views.
+    fn rebuild_depth_dump(&mut self, path: Option<std::path::PathBuf>) -> Result<()> {
+        self.depth_dump_recorded = false;
+        self.depth_dump_written = false;
+        if let Some(path) = path {
+            self.depth_dump = Some(create_depth_dump(
+                &self.instance,
+                &self.device,
+                self.physical,
+                self.depth_view,
+                self.msaa_color_view,
+                path,
+            )?);
+        }
+        Ok(())
+    }
+
     /// Destroy the load-slide snapshot texture and clear all freeze state.
     fn discard_freeze_texture(&mut self) {
         if let Some(id) = self.freeze_tex.take() {
+            unsafe {
+                let _ = self.device.device_wait_idle();
+            }
             let idx = id.0 as usize;
             if let Some(t) = self.textures.get_mut(idx) {
                 if !t.dead {
@@ -2740,6 +3009,10 @@ impl Renderer {
     }
 
     /// Update a sub-rectangle of an existing texture (`THRASH_tupdaterect`).
+    ///
+    /// Uses the same 8-slot upload ring as full uploads: no device-wide idle
+    /// and no per-call command-pool/staging allocation.  The image layout is
+    /// restored to SHADER_READ_ONLY_OPTIMAL before this returns.
     pub fn update_texture_rect(
         &mut self,
         id: TextureId,
@@ -2766,138 +3039,118 @@ impl Renderer {
         if x_end > tw || y_end > th || width == 0 || height == 0 {
             return Err(anyhow!("texture rect out of bounds"));
         }
-        let bytes = width as u64 * height as u64 * 4;
+        let bytes = (width as u64)
+            .checked_mul(height as u64)
+            .and_then(|n| n.checked_mul(4))
+            .ok_or_else(|| anyhow!("texture rect size overflow"))?;
         if rgba.len() as u64 != bytes {
             return Err(anyhow!("texture rect data size mismatch"));
         }
-        unsafe {
-            // The image may still be sampled by an in-flight frame; the
-            // SHADER_READ -> TRANSFER_DST transition must not race with it.
-            let _ = self.device.device_wait_idle();
-            let staging = self.device.create_buffer(
-                &vk::BufferCreateInfo::default()
-                    .size(bytes)
-                    .usage(vk::BufferUsageFlags::TRANSFER_SRC)
-                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
-                None,
-            )?;
-            let req = self.device.get_buffer_memory_requirements(staging);
-            let props = self
-                .instance
-                .get_physical_device_memory_properties(self.physical);
-            let memory = allocate_memory(
-                &self.instance,
-                &self.device,
-                self.physical,
-                &req,
-                &props,
-                vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
-            )?;
-            self.device.bind_buffer_memory(staging, memory, 0)?;
-            let ptr = self
-                .device
-                .map_memory(memory, 0, bytes, vk::MemoryMapFlags::empty())?
-                as *mut u8;
-            std::ptr::copy_nonoverlapping(rgba.as_ptr(), ptr, rgba.len());
-            self.device.unmap_memory(memory);
+        unsafe { self.submit_rect_upload(image, x, y, width, height, rgba) }
+    }
 
-            let pool = self.device.create_command_pool(
-                &vk::CommandPoolCreateInfo::default()
-                    .queue_family_index(self.queue_family)
-                    .flags(vk::CommandPoolCreateFlags::TRANSIENT),
-                None,
-            )?;
-            let cb = self.device.allocate_command_buffers(
-                &vk::CommandBufferAllocateInfo::default()
-                    .command_pool(pool)
-                    .level(vk::CommandBufferLevel::PRIMARY)
-                    .command_buffer_count(1),
-            )?[0];
-            self.device.begin_command_buffer(
-                cb,
-                &vk::CommandBufferBeginInfo::default()
-                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
-            )?;
-            let range = vk::ImageSubresourceRange::default()
-                .aspect_mask(vk::ImageAspectFlags::COLOR)
-                .level_count(1)
-                .layer_count(1);
-            let to_dst = vk::ImageMemoryBarrier::default()
-                .old_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
-                .new_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
-                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .image(image)
-                .subresource_range(range)
-                .src_access_mask(vk::AccessFlags::SHADER_READ)
-                .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE);
-            self.device.cmd_pipeline_barrier(
-                cb,
-                vk::PipelineStageFlags::FRAGMENT_SHADER,
-                vk::PipelineStageFlags::TRANSFER,
-                vk::DependencyFlags::empty(),
-                &[],
-                &[],
-                &[to_dst],
+    /// Queue a rect upload on one of the per-frame upload slots.  A rect
+    /// larger than one 2 MiB slot uses the existing temporary-buffer fallback
+    /// (still honoring the slot fence); ordinary HUD updates are fully
+    /// asynchronous with respect to the main frame.
+    unsafe fn submit_rect_upload(
+        &mut self,
+        image: vk::Image,
+        x: u32,
+        y: u32,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<()> {
+        if self.upload_slots.is_empty() {
+            return Err(anyhow!("upload ring is not initialized"));
+        }
+        let idx = self.next_upload_slot % self.upload_slots.len();
+        self.next_upload_slot = (idx + 1) % self.upload_slots.len();
+        let (cb, fence, was_in_flight) = {
+            let slot = &self.upload_slots[idx];
+            (slot.cb, slot.fence, slot.in_flight)
+        };
+        if was_in_flight {
+            self.device.wait_for_fences(&[fence], true, u64::MAX)?;
+            self.upload_slots[idx].in_flight = false;
+        }
+        self.device.reset_fences(&[fence])?;
+        self.device
+            .reset_command_buffer(cb, vk::CommandBufferResetFlags::empty())?;
+        let begin = vk::CommandBufferBeginInfo::default()
+            .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
+        let small = rgba.len() as u64 <= UPLOAD_SLOT_SIZE;
+        let offset = idx as u64 * UPLOAD_SLOT_SIZE;
+        if small {
+            std::ptr::copy_nonoverlapping(
+                rgba.as_ptr(),
+                self.upload_buffer.mapped.add(offset as usize),
+                rgba.len(),
             );
-            let region = vk::BufferImageCopy::default()
-                .buffer_offset(0)
-                .buffer_row_length(0)
-                .buffer_image_height(0)
-                .image_subresource(
-                    vk::ImageSubresourceLayers::default()
-                        .aspect_mask(vk::ImageAspectFlags::COLOR)
-                        .mip_level(0)
-                        .base_array_layer(0)
-                        .layer_count(1),
-                )
-                .image_offset(vk::Offset3D {
-                    x: x as i32,
-                    y: y as i32,
-                    z: 0,
-                })
-                .image_extent(vk::Extent3D {
-                    width,
-                    height,
-                    depth: 1,
-                });
-            self.device.cmd_copy_buffer_to_image(
+            self.device.begin_command_buffer(cb, &begin)?;
+            record_rect_upload_commands(
+                &self.device,
                 cb,
-                staging,
+                self.upload_buffer.buffer,
+                offset,
+                x,
+                y,
+                width,
+                height,
                 image,
-                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-                &[region],
-            );
-            let to_shader = vk::ImageMemoryBarrier::default()
-                .old_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
-                .new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
-                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .image(image)
-                .subresource_range(range)
-                .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
-                .dst_access_mask(vk::AccessFlags::SHADER_READ);
-            self.device.cmd_pipeline_barrier(
-                cb,
-                vk::PipelineStageFlags::TRANSFER,
-                vk::PipelineStageFlags::FRAGMENT_SHADER,
-                vk::DependencyFlags::empty(),
-                &[],
-                &[],
-                &[to_shader],
             );
             self.device.end_command_buffer(cb)?;
             let cbs = [cb];
-            self.device.queue_submit(
-                self.queue,
-                &[vk::SubmitInfo::default().command_buffers(&cbs)],
-                vk::Fence::null(),
-            )?;
-            self.device.queue_wait_idle(self.queue)?;
-            self.device.destroy_command_pool(pool, None);
-            self.device.destroy_buffer(staging, None);
-            self.device.free_memory(memory, None);
+            let submit = vk::SubmitInfo::default().command_buffers(&cbs);
+            self.device.queue_submit(self.queue, &[submit], fence)?;
+            self.upload_slots[idx].in_flight = true;
+            self.ready_images.insert(image);
+            return Ok(());
         }
+        let mem_props = self
+            .instance
+            .get_physical_device_memory_properties(self.physical);
+        let temp = Buffer::new(
+            &self.instance,
+            &self.device,
+            self.physical,
+            rgba.len() as u64,
+            vk::BufferUsageFlags::TRANSFER_SRC,
+            &mem_props,
+        )?;
+        std::ptr::copy_nonoverlapping(rgba.as_ptr(), temp.mapped, rgba.len());
+        let submitted = (|| -> Result<()> {
+            self.device.begin_command_buffer(cb, &begin)?;
+            record_rect_upload_commands(
+                &self.device,
+                cb,
+                temp.buffer,
+                0,
+                x,
+                y,
+                width,
+                height,
+                image,
+            );
+            self.device.end_command_buffer(cb)?;
+            let cbs = [cb];
+            let submit = vk::SubmitInfo::default().command_buffers(&cbs);
+            self.device.queue_submit(self.queue, &[submit], fence)?;
+            Ok(())
+        })();
+        if let Err(e) = submitted {
+            temp.destroy(&self.device);
+            return Err(e);
+        }
+        self.upload_slots[idx].in_flight = true;
+        if let Err(e) = self.device.wait_for_fences(&[fence], true, u64::MAX) {
+            self.mark_device_lost("large rect upload wait");
+            return Err(e.into());
+        }
+        self.upload_slots[idx].in_flight = false;
+        temp.destroy(&self.device);
+        self.ready_images.insert(image);
         Ok(())
     }
 
@@ -4411,9 +4664,12 @@ impl Renderer {
     }
 
     /// Retail 0x10029270 movie CPU-surface pass: save the current pipeline
-    /// state, force clamp sampler + depth/zwrite/cull/blend/alpha-test/state706/
+    /// state, force clamp sampler + depth/zwrite/cull/alpha-test/state706/
     /// specular off (retail 0x10034B50..0x10034BC0 helpers), draw the quad,
-    /// then restore the game-visible state.
+    /// then restore the game-visible state.  Blend preset 0 is NOT "blend
+    /// disabled": retail creates every pipeline with blendEnable=1, and preset
+    /// 0/1 both map to SRC_ALPHA / ONE_MINUS_SRC_ALPHA (see
+    /// `retail_frame1493_pipelines_all_enable_blending`).
     pub fn draw_movie(
         &mut self,
         vertices: &[Rvx],
@@ -4426,6 +4682,8 @@ impl Renderer {
         let saved_alpha = self.alpha_func;
         let saved_point = self.use_point;
         let saved_repeat = self.use_repeat;
+        // Preset 0 is retail's standard blend; the movie pass resets its
+        // state to this preset, not to a blend-disabled pipeline (none exists).
         self.view_key = crate::thrash::ViewStateKey {
             depth: false,
             zwrite: false,
@@ -4640,7 +4898,9 @@ impl Renderer {
                 .dst_access_mask(vk::AccessFlags::SHADER_READ);
             self.device.cmd_pipeline_barrier(
                 cb,
-                vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
+                vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS
+                    | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS
+                    | vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
                 vk::PipelineStageFlags::COMPUTE_SHADER,
                 vk::DependencyFlags::empty(),
                 &[],
@@ -5262,6 +5522,7 @@ impl Renderer {
             return Ok(());
         }
         self.device.device_wait_idle()?;
+        let depth_dump_path = self.take_depth_dump();
         self.destroy_overlay_resources();
         if let Some(image) = self.frame_copy_image.take() {
             self.device.destroy_image(image, None);
@@ -5278,9 +5539,16 @@ impl Renderer {
         }
         self.release_fullscreen_exclusive();
         self.swapchain_fn.destroy_swapchain(self.swapchain, None);
+        self.swapchain = vk::SwapchainKHR::null();
         self.device.destroy_image_view(self.depth_view, None);
         self.device.destroy_image(self.depth_image, None);
         self.device.free_memory(self.depth_memory, None);
+        self.depth_view = vk::ImageView::null();
+        self.depth_image = vk::Image::null();
+        self.depth_memory = vk::DeviceMemory::null();
+        // Any failure from here on leaves null (never stale) handles; stop the
+        // frame loop with device_lost until a complete rebuild succeeds.
+        self.device_lost = true;
 
         let caps = self
             .surface_fn
@@ -5392,6 +5660,9 @@ impl Renderer {
         self.device.destroy_image_view(self.msaa_color_view, None);
         self.device.destroy_image(self.msaa_color_image, None);
         self.device.free_memory(self.msaa_color_memory, None);
+        self.msaa_color_view = vk::ImageView::null();
+        self.msaa_color_image = vk::Image::null();
+        self.msaa_color_memory = vk::DeviceMemory::null();
         let (mi, mm, mv) = create_color_target(
             &self.instance,
             &self.device,
@@ -5412,6 +5683,10 @@ impl Renderer {
             extent,
         )?;
         self.init_overlay_resources()?;
+        self.rebuild_depth_dump(depth_dump_path)?;
+        // The device is usable again once every swapchain-dependent target and
+        // the probe have been rebuilt (also clears a transient prior failure).
+        self.device_lost = false;
         log::info!("swapchain recreated: {}x{}", extent.width, extent.height);
         Ok(())
     }
@@ -5437,9 +5712,29 @@ impl Renderer {
         let new_surface = win32_fn
             .create_win32_surface(&info, None)
             .context("vkCreateWin32SurfaceKHR(replace)")?;
-        let formats = self
-            .surface_fn
-            .get_physical_device_surface_formats(self.physical, new_surface)?;
+        let queries: Result<(
+            Vec<vk::SurfaceFormatKHR>,
+            vk::SurfaceCapabilitiesKHR,
+            Vec<vk::PresentModeKHR>,
+        )> = (|| {
+            let formats = self
+                .surface_fn
+                .get_physical_device_surface_formats(self.physical, new_surface)?;
+            let caps = self
+                .surface_fn
+                .get_physical_device_surface_capabilities(self.physical, new_surface)?;
+            let present_modes = self
+                .surface_fn
+                .get_physical_device_surface_present_modes(self.physical, new_surface)?;
+            Ok((formats, caps, present_modes))
+        })();
+        let (formats, caps, present_modes) = match queries {
+            Ok(v) => v,
+            Err(e) => {
+                self.surface_fn.destroy_surface(new_surface, None);
+                return Err(e);
+            }
+        };
         if !formats
             .iter()
             .any(|f| f.format == self.format && f.color_space == vk::ColorSpaceKHR::SRGB_NONLINEAR)
@@ -5449,18 +5744,15 @@ impl Renderer {
                 "new HWND surface does not support the active format"
             ));
         }
-        let caps = self
-            .surface_fn
-            .get_physical_device_surface_capabilities(self.physical, new_surface)?;
-        let present_modes = self
-            .surface_fn
-            .get_physical_device_surface_present_modes(self.physical, new_surface)?;
         let present_mode = if present_modes.contains(&self.present_mode) {
             self.present_mode
         } else {
             choose_present_mode(&present_modes, present_mode_preference())
         };
         let extent = choose_extent(&caps, width, height);
+        // Validate the replacement surface before dropping the old probe; the
+        // format-mismatch early return above leaves the old swapchain/probe intact.
+        let depth_dump_path = self.take_depth_dump();
 
         self.destroy_overlay_resources();
         for fb in self.framebuffers.drain(..) {
@@ -5471,13 +5763,24 @@ impl Renderer {
         }
         self.release_fullscreen_exclusive();
         self.swapchain_fn.destroy_swapchain(self.swapchain, None);
+        self.swapchain = vk::SwapchainKHR::null();
         self.surface_fn.destroy_surface(self.surface, None);
+        self.surface = new_surface;
         self.device.destroy_image_view(self.depth_view, None);
         self.device.destroy_image(self.depth_image, None);
         self.device.free_memory(self.depth_memory, None);
+        self.depth_view = vk::ImageView::null();
+        self.depth_image = vk::Image::null();
+        self.depth_memory = vk::DeviceMemory::null();
         self.device.destroy_image_view(self.msaa_color_view, None);
         self.device.destroy_image(self.msaa_color_image, None);
         self.device.free_memory(self.msaa_color_memory, None);
+        self.msaa_color_view = vk::ImageView::null();
+        self.msaa_color_image = vk::Image::null();
+        self.msaa_color_memory = vk::DeviceMemory::null();
+        // See recreate_swapchain: failures after this point must not leave
+        // destroyed handles or allow the next frame to acquire an image.
+        self.device_lost = true;
         if let Some(image) = self.frame_copy_image.take() {
             self.device.destroy_image(image, None);
         }
@@ -5601,6 +5904,8 @@ impl Renderer {
             extent,
         )?;
         self.init_overlay_resources()?;
+        self.rebuild_depth_dump(depth_dump_path)?;
+        self.device_lost = false;
         log::info!(
             "window surface replaced: hwnd={hwnd:#x} {}x{}",
             extent.width,
@@ -5769,7 +6074,7 @@ fn create_depth(
             .array_layers(1)
             .samples(samples)
             .tiling(vk::ImageTiling::OPTIMAL)
-            .usage(if depth_dump_requested() {
+            .usage(if depth_dump_enabled_for(samples) {
                 vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT | vk::ImageUsageFlags::SAMPLED
             } else {
                 vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT
@@ -5838,10 +6143,8 @@ fn create_color_target(
             .array_layers(1)
             .samples(samples)
             .tiling(vk::ImageTiling::OPTIMAL)
-            .usage(if depth_dump_requested() {
-                vk::ImageUsageFlags::COLOR_ATTACHMENT
-                    | vk::ImageUsageFlags::TRANSIENT_ATTACHMENT
-                    | vk::ImageUsageFlags::SAMPLED
+            .usage(if depth_dump_enabled_for(samples) {
+                vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::SAMPLED
             } else {
                 vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSIENT_ATTACHMENT
             })
@@ -5977,6 +6280,8 @@ fn create_depth_dump(
 ) -> Result<DepthDump> {
     let spv = read_spv(include_bytes!(concat!(env!("OUT_DIR"), "/depth_dump.spv")))?;
     unsafe {
+        let mut cleanup = DepthDumpCleanup::new();
+        let result = (|| -> Result<DepthDump> {
         let bindings = [
             vk::DescriptorSetLayoutBinding::default()
                 .binding(0)
@@ -6003,10 +6308,12 @@ fn create_depth_dump(
             &vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings),
             None,
         )?;
+        cleanup.set_layout = set_layout;
         let layout = device.create_pipeline_layout(
             &vk::PipelineLayoutCreateInfo::default().set_layouts(&[set_layout]),
             None,
         )?;
+        cleanup.layout = layout;
         let module = device.create_shader_module(
             &vk::ShaderModuleCreateInfo::default().code(&spv),
             None,
@@ -6030,6 +6337,7 @@ fn create_depth_dump(
             }
         };
         device.destroy_shader_module(module, None);
+        cleanup.pipeline = pipeline;
         let pool_sizes = [
             vk::DescriptorPoolSize::default()
                 .ty(vk::DescriptorType::SAMPLED_IMAGE)
@@ -6044,6 +6352,7 @@ fn create_depth_dump(
                 .max_sets(1),
             None,
         )?;
+        cleanup.pool = pool;
         let set = device.allocate_descriptor_sets(
             &vk::DescriptorSetAllocateInfo::default()
                 .descriptor_pool(pool)
@@ -6057,6 +6366,7 @@ fn create_depth_dump(
                 .sharing_mode(vk::SharingMode::EXCLUSIVE),
             None,
         )?;
+        cleanup.buffer = buffer;
         let req = device.get_buffer_memory_requirements(buffer);
         let props = instance.get_physical_device_memory_properties(physical);
         let memory = allocate_memory(
@@ -6067,6 +6377,7 @@ fn create_depth_dump(
             &props,
             vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
         )?;
+        cleanup.memory = memory;
         device.bind_buffer_memory(buffer, memory, 0)?;
         let color_bytes = (DEPTH_DUMP_W * DEPTH_DUMP_H * 8 * 16) as u64;
         let color_buffer = device.create_buffer(
@@ -6076,6 +6387,7 @@ fn create_depth_dump(
                 .sharing_mode(vk::SharingMode::EXCLUSIVE),
             None,
         )?;
+        cleanup.color_buffer = color_buffer;
         let creq = device.get_buffer_memory_requirements(color_buffer);
         let color_memory = allocate_memory(
             instance,
@@ -6085,6 +6397,7 @@ fn create_depth_dump(
             &props,
             vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
         )?;
+        cleanup.color_memory = color_memory;
         device.bind_buffer_memory(color_buffer, color_memory, 0)?;
         let depth_info = [vk::DescriptorImageInfo::default()
             .image_view(depth_view)
@@ -6137,6 +6450,11 @@ fn create_depth_dump(
             color_bytes,
             path,
         })
+        })();
+        if result.is_err() {
+            cleanup.destroy(device);
+        }
+        result
     }
 }
 
@@ -6155,7 +6473,7 @@ fn create_render_pass(
             // game asks for it (the load slide draws sparsely on purpose and
             // expects the previous frame to stay on screen).
             .load_op(vk::AttachmentLoadOp::LOAD)
-            .store_op(if depth_dump_requested() {
+            .store_op(if depth_dump_enabled_for(samples) {
                 vk::AttachmentStoreOp::STORE
             } else {
                 vk::AttachmentStoreOp::DONT_CARE
@@ -6169,7 +6487,7 @@ fn create_render_pass(
             .format(depth_format)
             .samples(samples)
             .load_op(vk::AttachmentLoadOp::LOAD)
-            .store_op(if depth_dump_requested() {
+            .store_op(if depth_dump_enabled_for(samples) {
                 vk::AttachmentStoreOp::STORE
             } else {
                 vk::AttachmentStoreOp::DONT_CARE
@@ -7086,6 +7404,7 @@ impl Drop for Renderer {
     fn drop(&mut self) {
         unsafe {
             let _ = self.device.device_wait_idle();
+            let _ = self.take_depth_dump();
             self.destroy_overlay_resources();
             for t in &self.textures {
                 if t.dead {
@@ -7106,22 +7425,36 @@ impl Drop for Renderer {
             for v in &self.swapchain_views {
                 self.device.destroy_image_view(*v, None);
             }
-            self.device.destroy_image_view(self.depth_view, None);
-            self.device.destroy_image(self.depth_image, None);
-            self.device.free_memory(self.depth_memory, None);
+            if self.depth_view != vk::ImageView::null() {
+                self.device.destroy_image_view(self.depth_view, None);
+            }
+            if self.depth_image != vk::Image::null() {
+                self.device.destroy_image(self.depth_image, None);
+            }
+            if self.depth_memory != vk::DeviceMemory::null() {
+                self.device.free_memory(self.depth_memory, None);
+            }
             // Retail cleanup (0x1002D2F0/0x1002D620) destroys the MSAA colour
             // target image/view/memory explicitly; keep parity here.
-            self.device.destroy_image_view(self.msaa_color_view, None);
-            self.device.destroy_image(self.msaa_color_image, None);
-            self.device.free_memory(self.msaa_color_memory, None);
+            if self.msaa_color_view != vk::ImageView::null() {
+                self.device.destroy_image_view(self.msaa_color_view, None);
+            }
+            if self.msaa_color_image != vk::Image::null() {
+                self.device.destroy_image(self.msaa_color_image, None);
+            }
+            if self.msaa_color_memory != vk::DeviceMemory::null() {
+                self.device.free_memory(self.msaa_color_memory, None);
+            }
             if let Some(image) = self.frame_copy_image {
                 self.device.destroy_image(image, None);
             }
             if let Some(memory) = self.frame_copy_memory {
                 self.device.free_memory(memory, None);
             }
-            self.release_fullscreen_exclusive();
-            self.swapchain_fn.destroy_swapchain(self.swapchain, None);
+            if self.swapchain != vk::SwapchainKHR::null() {
+                self.release_fullscreen_exclusive();
+                self.swapchain_fn.destroy_swapchain(self.swapchain, None);
+            }
             for p in self.pipelines.values() {
                 self.device.destroy_pipeline(*p, None);
             }

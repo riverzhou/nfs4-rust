@@ -1,8 +1,10 @@
 //! `FCE` car / prop meshes.
 //!
-//! 8248-byte header (`0x2038`), then vertex, normal and 56-byte triangle
-//! tables. Vertices are `float[3]`, triangles reference *part-local* vertex
-//! indices; the absolute index is `partFirstVertIndices[part] + v[i]`.
+//! Modern files use an 8248-byte header (`0x2038`); `GAMEART/COP1..4.FCE`
+//! use a legacy 7940-byte header with shifted fields.  After the header come
+//! vertex, normal and 56-byte triangle tables. Vertices are `float[3]`,
+//! triangles reference *part-local* vertex indices; the absolute index is
+//! `partFirstVertIndices[part] + v[i]`.
 //!
 //! The format is shared by car bodies (`car.fce`), dashboards (`dash.fce`) and
 //! props (`GAMEART/*.FCE`). The magic differs between files, so it is not used
@@ -11,7 +13,61 @@
 use crate::AssetError;
 
 pub const FCE_HEADER_SIZE: usize = 8248;
+/// Legacy FCE header used by `GAMEART/COP1..4.FCE` (308 bytes shorter; the
+/// leading count block is at +4..+24 and later fields shift by -36).
+pub const FCE_LEGACY_HEADER_SIZE: usize = 7940;
 pub const FCE_TRIANGLE_SIZE: usize = 56;
+
+fn layout_shape_ok(bytes: &[u8], legacy: bool) -> bool {
+    let read = |off: usize| -> Option<u32> {
+        let b = bytes.get(off..off + 4)?;
+        Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    };
+    let field = |modern: usize| if legacy { modern - 36 } else { modern };
+    let (nt_off, nv_off, vo_off, no_off, to_off) = if legacy {
+        (4, 8, 16, 20, 24)
+    } else {
+        (8, 12, 20, 24, 28)
+    };
+    let header_size = if legacy {
+        FCE_LEGACY_HEADER_SIZE
+    } else {
+        FCE_HEADER_SIZE
+    };
+    let Some(nt) = read(nt_off).map(|v| v as usize) else {
+        return false;
+    };
+    let Some(nv) = read(nv_off).map(|v| v as usize) else {
+        return false;
+    };
+    let Some(vo) = read(vo_off).map(|v| v as usize) else {
+        return false;
+    };
+    let Some(no) = read(no_off).map(|v| v as usize) else {
+        return false;
+    };
+    let Some(to) = read(to_off).map(|v| v as usize) else {
+        return false;
+    };
+    if nt > 1_000_000 || nv > 1_000_000 {
+        return false;
+    }
+    let Some(parts) = read(field(284)).map(|v| v as usize) else {
+        return false;
+    };
+    if parts > 64 {
+        return false;
+    }
+    let fits = |off: usize, len: usize| {
+        header_size
+            .checked_add(off)
+            .and_then(|x| x.checked_add(len))
+            .is_some_and(|end| end <= bytes.len())
+    };
+    fits(vo, nv.saturating_mul(12))
+        && fits(no, nv.saturating_mul(12))
+        && fits(to, nt.saturating_mul(FCE_TRIANGLE_SIZE))
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct FcePart {
@@ -74,30 +130,39 @@ fn name_at(b: &[u8], o: usize) -> String {
 }
 
 pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
-    if bytes.len() < FCE_HEADER_SIZE + 64 {
+    if bytes.len() < 32 {
         return Err(AssetError::Truncated);
     }
-    let h = &bytes[..FCE_HEADER_SIZE];
-    let n_triangles = u32_at(h, 8)? as usize;
-    let n_vertices = u32_at(h, 12)? as usize;
-    let texture_pages = u32_at(h, 16)?;
-    let vert_off = u32_at(h, 20)? as usize;
-    let norm_off = u32_at(h, 24)? as usize;
-    let tri_off = u32_at(h, 28)? as usize;
-    let n_parts_raw = u32_at(h, 284)? as usize;
+    let legacy = !layout_shape_ok(bytes, false) && layout_shape_ok(bytes, true);
+    let header_size = if legacy {
+        FCE_LEGACY_HEADER_SIZE
+    } else {
+        FCE_HEADER_SIZE
+    };
+    if bytes.len() < header_size + 64 {
+        return Err(AssetError::Truncated);
+    }
+    let field = |modern: usize| if legacy { modern - 36 } else { modern };
+    let n_triangles = u32_at(bytes, if legacy { 4 } else { 8 })? as usize;
+    let n_vertices = u32_at(bytes, if legacy { 8 } else { 12 })? as usize;
+    let texture_pages = u32_at(bytes, if legacy { 12 } else { 16 })?;
+    let vert_off = u32_at(bytes, if legacy { 16 } else { 20 })? as usize;
+    let norm_off = u32_at(bytes, if legacy { 20 } else { 24 })? as usize;
+    let tri_off = u32_at(bytes, if legacy { 24 } else { 28 })? as usize;
+    let n_parts_raw = u32_at(bytes, field(284))? as usize;
     if n_parts_raw > 64 {
         return Err(AssetError::BadValue("FCE part count"));
     }
     let n_parts = n_parts_raw;
-    let shadow_half_width = f32_at(h, 0x4c)?;
-    let shadow_height = f32_at(h, 0x50)?;
-    let shadow_half_length = f32_at(h, 0x54)?;
+    let shadow_half_width = f32_at(bytes, field(0x4c))?;
+    let shadow_height = f32_at(bytes, field(0x50))?;
+    let shadow_half_length = f32_at(bytes, field(0x54))?;
     if n_vertices > 1_000_000 || n_triangles > 1_000_000 {
         return Err(AssetError::BadValue("FCE table sizes"));
     }
-    let vertex_start = FCE_HEADER_SIZE + vert_off;
-    let normal_start = FCE_HEADER_SIZE + norm_off;
-    let tri_start = FCE_HEADER_SIZE + tri_off;
+    let vertex_start = header_size + vert_off;
+    let normal_start = header_size + norm_off;
+    let tri_start = header_size + tri_off;
     if tri_start + n_triangles * FCE_TRIANGLE_SIZE > bytes.len() {
         return Err(AssetError::Truncated);
     }
@@ -123,21 +188,35 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
 
     let mut parts = Vec::with_capacity(n_parts);
     for p in 0..n_parts {
-        let first_vertex = u32_at(h, 1056 + 4 * p)?;
-        let vertex_count = u32_at(h, 1312 + 4 * p)?;
-        let first_triangle = u32_at(h, 1568 + 4 * p)?;
-        let triangle_count = u32_at(h, 1824 + 4 * p)?;
+        let first_vertex = u32_at(bytes, field(1056) + 4 * p)?;
+        let vertex_count = u32_at(bytes, field(1312) + 4 * p)?;
+        let first_triangle = u32_at(bytes, field(1568) + 4 * p)?;
+        let triangle_count = u32_at(bytes, field(1824) + 4 * p)?;
         parts.push(FcePart {
-            name: name_at(h, 3624 + p * 64),
+            name: name_at(bytes, field(3624) + p * 64),
             first_vertex,
             vertex_count,
             first_triangle,
             triangle_count,
             position: [
-                f32_at(h, 288 + 12 * p)?,
-                f32_at(h, 292 + 12 * p)?,
-                f32_at(h, 296 + 12 * p)?,
+                f32_at(bytes, field(288) + 12 * p)?,
+                f32_at(bytes, field(288) + 12 * p + 4)?,
+                f32_at(bytes, field(288) + 12 * p + 8)?,
             ],
+        });
+    }
+
+    // Retail `COP1.FCE`..`COP4.FCE` use the legacy 7940-byte header and are
+    // fully described by the normal part table.  Keep a synthetic part only
+    // for a genuinely part-less modern/legacy mesh.
+    if parts.is_empty() && n_triangles > 0 {
+        parts.push(FcePart {
+            name: "implicit".to_string(),
+            first_vertex: 0,
+            vertex_count: n_vertices as u32,
+            first_triangle: 0,
+            triangle_count: n_triangles as u32,
+            position: [0.0; 3],
         });
     }
 
@@ -197,13 +276,17 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
         });
     }
 
-    let n_dummies = (u32_at(h, 88)? as usize).min(16);
+    let n_dummies = (u32_at(bytes, field(88))? as usize).min(16);
     let mut dummies = Vec::with_capacity(n_dummies);
     let mut dummy_names = Vec::with_capacity(n_dummies);
     for d in 0..n_dummies {
-        let o = 92 + d * 12;
-        dummies.push([f32_at(h, o)?, f32_at(h, o + 4)?, f32_at(h, o + 8)?]);
-        dummy_names.push(name_at(h, 2600 + d * 64));
+        let o = field(92) + d * 12;
+        dummies.push([
+            f32_at(bytes, o)?,
+            f32_at(bytes, o + 4)?,
+            f32_at(bytes, o + 8)?,
+        ]);
+        dummy_names.push(name_at(bytes, field(2600) + d * 64));
     }
 
     Ok(Fce {
@@ -218,4 +301,37 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
         shadow_height,
         shadow_half_length,
     })
+}
+
+#[cfg(test)]
+mod legacy_layout_tests {
+    use super::*;
+
+    #[test]
+    fn retail_cop_legacy_headers_parse_when_available() {
+        // Retail-only regression check: CI machines without E:\NFS4 skip it.
+        let root = std::path::Path::new("E:/NFS4/DATA/GAMEART");
+        for (name, want_tris) in [
+            ("COP1.FCE", 658usize),
+            ("COP2.FCE", 439),
+            ("COP3.FCE", 537),
+            ("COP4.FCE", 704),
+        ] {
+            let path = root.join(name);
+            let Ok(bytes) = std::fs::read(&path) else {
+                continue;
+            };
+            let fce = parse(&bytes)
+                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            assert_eq!(fce.triangles.len(), want_tris, "{name}");
+            assert_eq!(fce.parts.len(), 1, "{name}");
+            assert_eq!(fce.parts[0].name, match name {
+                "COP1.FCE" => "bad ass sheriff",
+                "COP2.FCE" => "head",
+                "COP3.FCE" => "redneck_1",
+                "COP4.FCE" => "empire city cop_1",
+                _ => unreachable!(),
+            });
+        }
+    }
 }

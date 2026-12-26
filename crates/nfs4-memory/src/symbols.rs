@@ -85,7 +85,7 @@ impl FieldType {
             FieldType::Ascii12 => 12,
             FieldType::Ascii16 => 16,
             FieldType::Ptr32x8 => 32,
-            _ => 4,
+            FieldType::U32 | FieldType::I32 | FieldType::F32 | FieldType::Ptr32 => 4,
         }
     }
 }
@@ -281,8 +281,8 @@ fn validate(file: &SymbolFile) -> Result<()> {
     }
     for p in &file.pointer_arrays {
         check_name(&p.name, "pointer array")?;
-        if p.count == 0 {
-            bail!("pointer array {} has zero count", p.name);
+        if p.count == 0 || p.count > 65536 {
+            bail!("pointer array {} has invalid count {}", p.name, p.count);
         }
         if p.va < file.ida_image_base {
             bail!("pointer array {} is below ida_image_base", p.name);
@@ -311,6 +311,7 @@ fn validate(file: &SymbolFile) -> Result<()> {
             bail!("layout {layout_name}: zero stride");
         }
         let mut offsets = std::collections::BTreeSet::new();
+        let mut names = std::collections::BTreeSet::new();
         for f in &layout.fields {
             let end = f.offset as u64 + f.ty.size() as u64;
             if end > layout.stride as u64 {
@@ -324,6 +325,9 @@ fn validate(file: &SymbolFile) -> Result<()> {
             }
             if !offsets.insert(f.offset) {
                 bail!("layout {layout_name}: two fields at offset {:#x}", f.offset);
+            }
+            if !names.insert(&f.name) {
+                bail!("layout {layout_name}: duplicate field name {:?}", f.name);
             }
             if f.evidence.trim().is_empty() {
                 bail!("layout {layout_name}: field {} has no evidence", f.name);
@@ -345,8 +349,8 @@ fn validate(file: &SymbolFile) -> Result<()> {
             ..
         } = inst
         {
-            if *max_count == 0 {
-                bail!("instance {} has max_count 0", inst.name());
+            if *max_count == 0 || *max_count > 65536 {
+                bail!("instance {} has invalid max_count {}", inst.name(), max_count);
             }
             if *pointers_va < file.ida_image_base {
                 bail!(
@@ -362,8 +366,8 @@ fn validate(file: &SymbolFile) -> Result<()> {
             ..
         } = inst
         {
-            if *max_count == 0 {
-                bail!("instance {} has max_count 0", inst.name());
+            if *max_count == 0 || *max_count > 65536 {
+                bail!("instance {} has invalid max_count {}", inst.name(), max_count);
             }
             if *va < file.ida_image_base || *count_va < file.ida_image_base {
                 bail!(

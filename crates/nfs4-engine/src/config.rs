@@ -514,7 +514,7 @@ impl Default for RenderConfig {
             hud_43: None,
             letterbox: None,
             sky_band2: None,
-            menu_text_bias: 3.5,
+            menu_text_bias: -0.55,
             menu_text_align: "center".into(),
             lod_near: 2000.0,
             lod_far: 4000.0,
@@ -546,8 +546,14 @@ impl Config {
     pub fn load(path: &Path) -> anyhow::Result<Self> {
         let text = std::fs::read_to_string(path)
             .map_err(|e| anyhow::anyhow!("read {}: {e}", path.display()))?;
-        let cfg = serde_yaml::from_str(&text)
+        let cfg: Self = serde_yaml::from_str(&text)
             .map_err(|e| anyhow::anyhow!("parse {}: {e}", path.display()))?;
+        if cfg.sync.fixed_hz == 0 {
+            anyhow::bail!(
+                "{}: sync.fixed_hz must be > 0 (use sync.mode: off for uncapped pacing)",
+                path.display()
+            );
+        }
         Ok(cfg)
     }
 

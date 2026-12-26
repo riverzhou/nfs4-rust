@@ -152,7 +152,7 @@ gold_state/       标准状态目录 tick451 / tick640（JSON + FSH，用户授�
 | **音频** | 🟢 已实现主体 | BNK 全量解码（PCM/EA ADPCM/MicroTalk）、ASF、确定性混音、SDL3 设备、3D 声像 |
 | **菜单 / 生涯 / 存档** | 🟢 菜单可用 | MNU/FEART 页面、YAML 配置、`SAVEDATA` 二进制读写；生涯/CDB/回放未完成 |
 | **平台** | ✅ Windows 实机；🟡 Linux/macOS 待实机复验 | `scripts/verify_platform.sh`、[docs/PLATFORMS.md](docs/PLATFORMS.md) |
-| **质量门** | ✅ 相关 crate 测试 + 金标准复跑 | 本次：engine 306、assets 52、memory 59、staterender 33、vfs 5、gfx 24 tests 通过；文档链接 / 金标准 / state 校验通过。全仓 `cargo fmt`/clippy 基线仍有历史告警，未批量格式化无关生成语料 |
+| **质量门** | ✅ 相关 crate 测试 + 金标准复跑 | 本次：engine 306、assets 53、memory 59、staterender 33、vfs 5、gfx 24 tests 通过；文档链接 / 金标准 / state 校验通过。全仓 `cargo fmt`/clippy 基线仍有历史告警，未批量格式化无关生成语料 |
 
 > 旧版 README 的参考图 MAE（20.833 / 18.518 / 19.113）属于历史阶段，不再是当前验收口径；
 > 旧状态见归档的 [docs/STATUS.md](docs/STATUS.md) 历史区块与 [docs/REFERENCE_ACCEPTANCE.md](docs/REFERENCE_ACCEPTANCE.md)。

@@ -483,6 +483,7 @@ mtllib car.mtl
         ));
     }
     let mut current_page = u32::MAX;
+    let mut vt_count = 0usize;
     for tri in &car.fce.triangles {
         if !car.textures.contains_key(&tri.texture_page) {
             continue;
@@ -506,13 +507,8 @@ mtllib car.mtl
                 uv[0],
                 1.0 - uv[1]
             ));
-            let vt = obj
-                .matches(
-                    "
-vt ",
-                )
-                .count();
-            corners.push_str(&format!("{}/{} ", vi + 1, vt));
+            vt_count += 1;
+            corners.push_str(&format!("{}/{} ", vi + 1, vt_count));
         }
         obj.push_str(&format!(
             "f {}

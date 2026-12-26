@@ -199,6 +199,43 @@ fn address(v: u32) -> vk::SamplerAddressMode {
     }
 }
 
+fn cull_mode(v: u32) -> Result<vk::CullModeFlags> {
+    match v {
+        0 => Ok(vk::CullModeFlags::NONE),
+        1 => Ok(vk::CullModeFlags::FRONT),
+        2 => Ok(vk::CullModeFlags::BACK),
+        3 => Ok(vk::CullModeFlags::FRONT_AND_BACK),
+        _ => bail!("unsupported manifest cull_mode {v}"),
+    }
+}
+
+fn front_face(v: u32) -> Result<vk::FrontFace> {
+    match v {
+        0 => Ok(vk::FrontFace::COUNTER_CLOCKWISE),
+        1 => Ok(vk::FrontFace::CLOCKWISE),
+        _ => bail!("unsupported manifest front_face {v}"),
+    }
+}
+
+fn primitive_topology(v: u32) -> Result<vk::PrimitiveTopology> {
+    match v {
+        0 => Ok(vk::PrimitiveTopology::POINT_LIST),
+        1 => Ok(vk::PrimitiveTopology::LINE_LIST),
+        2 => Ok(vk::PrimitiveTopology::LINE_STRIP),
+        3 => Ok(vk::PrimitiveTopology::TRIANGLE_LIST),
+        4 => Ok(vk::PrimitiveTopology::TRIANGLE_STRIP),
+        5 => Ok(vk::PrimitiveTopology::TRIANGLE_FAN),
+        _ => bail!("unsupported manifest primitive topology {v}"),
+    }
+}
+
+fn color_write_mask(v: u32) -> Result<vk::ColorComponentFlags> {
+    if v & !0xF != 0 {
+        bail!("invalid manifest blend write_mask {v:#x} (only R|G|B|A bits exist)");
+    }
+    Ok(vk::ColorComponentFlags::from_raw(v))
+}
+
 fn compare_op(v: u32) -> vk::CompareOp {
     match v {
         0 => vk::CompareOp::NEVER,
@@ -502,6 +539,55 @@ unsafe fn run(
     let mut staging_buffers: Vec<(vk::Buffer, vk::DeviceMemory)> = Vec::new();
     for def in &m.images {
         let bytes = std::fs::read(&def.file).with_context(|| format!("reading {}", def.file))?;
+        if bytes.len() as u64 != def.bytes {
+            bail!(
+                "image {}: file {} has {} bytes, manifest says {}",
+                def.id,
+                def.file,
+                bytes.len(),
+                def.bytes
+            );
+        }
+        if def.mips == 0 {
+            bail!("image {}: mips must be >= 1", def.id);
+        }
+        let max_mips = 32 - def.width.max(def.height).max(1).leading_zeros();
+        if def.mips > max_mips {
+            bail!(
+                "image {}: mips {} exceeds the {max_mips}-level chain for {}x{}",
+                def.id,
+                def.mips,
+                def.width,
+                def.height
+            );
+        }
+        let tight_bytes = (0..def.mips).try_fold(0u64, |acc, level| {
+            let lw = (def.width >> level).max(1) as u64;
+            let lh = (def.height >> level).max(1) as u64;
+            acc.checked_add(lw.checked_mul(lh)?.checked_mul(4)?)
+        });
+        // RenderDoc's Initial Contents blobs pad each subresource end to 16
+        // bytes; rdc_extract.py saves that whole blob.  Accept either the old
+        // tightly-packed layout or the padded extractor layout.
+        let padded_bytes = (0..def.mips).try_fold(0u64, |acc, level| {
+            let lw = (def.width >> level).max(1) as u64;
+            let lh = (def.height >> level).max(1) as u64;
+            let size = lw.checked_mul(lh)?.checked_mul(4)?;
+            acc.checked_add(size)?.checked_add(15).map(|n| n & !15)
+        });
+        let file_len = bytes.len() as u64;
+        let renderdoc_padded = tight_bytes != Some(file_len)
+            && padded_bytes.is_some_and(|p| file_len >= p);
+        if tight_bytes != Some(file_len) && !renderdoc_padded {
+            bail!(
+                "image {}: {} mip levels need {:?} RGBA bytes (or {:?} padded), file has {}",
+                def.id,
+                def.mips,
+                tight_bytes,
+                padded_bytes,
+                file_len
+            );
+        }
         let tex = gpu.create_image(
             def.width,
             def.height,
@@ -580,7 +666,12 @@ unsafe fn run(
                         depth: 1,
                     }),
             );
-            offset += (lw as u64) * (lh as u64) * 4;
+            let level_bytes = (lw as u64) * (lh as u64) * 4;
+            offset = if renderdoc_padded {
+                (offset + level_bytes + 15) & !15
+            } else {
+                offset + level_bytes
+            };
         }
         device.cmd_copy_buffer_to_image(
             upload_cmd,
@@ -872,22 +963,37 @@ unsafe fn run(
     let mut set_map: std::collections::HashMap<u32, vk::DescriptorSet> =
         std::collections::HashMap::new();
     for (def, set) in m.sets.iter().zip(allocated.iter()) {
+        if let Some(image_id) = def.image {
+            if !textures.contains_key(&image_id) {
+                // build_manifest.py emits every descriptor set, but only
+                // extracted images are listed in `m.images`; missing content
+                // intentionally uses the 1x1 fallback texture.
+                log::warn!(
+                    "set {}: image {image_id} was not extracted; using fallback texture",
+                    def.id
+                );
+            }
+        }
+        if let Some(sampler_id) = def.sampler {
+            if !samplers.contains_key(&sampler_id) {
+                log::warn!(
+                    "set {}: sampler {sampler_id} missing; using default sampler",
+                    def.id
+                );
+            }
+        }
+        let default_sampler = samplers
+            .values()
+            .next()
+            .copied()
+            .ok_or_else(|| anyhow!("manifest has no samplers"))?;
+        let requested_sampler = def
+            .sampler
+            .and_then(|s| samplers.get(&s).copied())
+            .unwrap_or(default_sampler);
         let (view, sampler) = match def.image.and_then(|i| textures.get(&i)) {
-            Some(t) => (
-                t.view,
-                def.sampler
-                    .and_then(|s| samplers.get(&s).copied())
-                    .or_else(|| samplers.values().next().copied())
-                    .unwrap_or(vk::Sampler::null()),
-            ),
-            None => (
-                fallback.view,
-                samplers
-                    .values()
-                    .next()
-                    .copied()
-                    .unwrap_or(vk::Sampler::null()),
-            ),
+            Some(t) => (t.view, requested_sampler),
+            None => (fallback.view, requested_sampler),
         };
         let image_info = [vk::DescriptorImageInfo::default()
             .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
@@ -1096,7 +1202,10 @@ unsafe fn run(
     }
 
     if let Some(ov) = &m.overlay {
-        if let Some(set) = set_map.get(&ov.set) {
+        let set = set_map
+            .get(&ov.set)
+            .ok_or_else(|| anyhow!("overlay references missing set {}", ov.set))?;
+        {
             let sampler = m
                 .sets
                 .iter()
@@ -1104,7 +1213,7 @@ unsafe fn run(
                 .and_then(|s| s.sampler)
                 .and_then(|id| samplers.get(&id).copied())
                 .or_else(|| samplers.values().next().copied())
-                .unwrap_or(vk::Sampler::null());
+                .ok_or_else(|| anyhow!("manifest has no samplers for overlay"))?;
             let image_info = [vk::DescriptorImageInfo::default()
                 .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
                 .image_view(overlay_tex.view)];
@@ -1234,9 +1343,6 @@ unsafe fn run(
     let vertex_input = vk::PipelineVertexInputStateCreateInfo::default()
         .vertex_binding_descriptions(&bindings)
         .vertex_attribute_descriptions(&attrs);
-    let input_assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
-        .topology(vk::PrimitiveTopology::TRIANGLE_LIST)
-        .primitive_restart_enable(false);
     let viewport_state = vk::PipelineViewportStateCreateInfo::default()
         .viewport_count(1)
         .scissor_count(1);
@@ -1260,17 +1366,22 @@ unsafe fn run(
         } else {
             render_pass
         };
-        let sample_count = if p.samples == 1 {
-            vk::SampleCountFlags::TYPE_1
-        } else {
-            vk::SampleCountFlags::TYPE_8
+        let sample_count = match (is_overlay, p.samples) {
+            (true, 1) => vk::SampleCountFlags::TYPE_1,
+            (false, 8) => vk::SampleCountFlags::TYPE_8,
+            _ => bail!(
+                "pipeline {}: samples={} does not match the {} pass",
+                p.id,
+                p.samples,
+                if is_overlay { "1-sample overlay" } else { "8-sample scene" }
+            ),
         };
         let raster = vk::PipelineRasterizationStateCreateInfo::default()
             .depth_clamp_enable(false)
             .rasterizer_discard_enable(false)
             .polygon_mode(vk::PolygonMode::FILL)
-            .cull_mode(vk::CullModeFlags::NONE)
-            .front_face(vk::FrontFace::CLOCKWISE)
+            .cull_mode(cull_mode(p.cull)?)
+            .front_face(front_face(p.front)?)
             .depth_bias_enable(p.depth_bias_enable)
             .depth_bias_constant_factor(0.0)
             .depth_bias_clamp(0.0)
@@ -1318,10 +1429,13 @@ unsafe fn run(
                     .map(|b| blend_op(b.alpha_op))
                     .unwrap_or(vk::BlendOp::ADD),
             )
-            .color_write_mask(vk::ColorComponentFlags::RGBA);
+            .color_write_mask(color_write_mask(blend.map(|b| b.write_mask).unwrap_or(0xF))?);
         let color_blend = vk::PipelineColorBlendStateCreateInfo::default()
             .logic_op_enable(false)
             .attachments(std::slice::from_ref(&att));
+        let input_assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
+            .topology(primitive_topology(p.topology)?)
+            .primitive_restart_enable(false);
         let info = vk::GraphicsPipelineCreateInfo::default()
             .stages(&stages)
             .vertex_input_state(&vertex_input)
@@ -1440,12 +1554,18 @@ unsafe fn run(
         match c {
             Cmd::Begin { .. } => {}
             Cmd::Pipeline { id } => {
-                if let Some(p) = pipelines.get(id) {
-                    device.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, *p);
-                }
+                let p = pipelines
+                    .get(id)
+                    .ok_or_else(|| anyhow!("command references missing pipeline {id}"))?;
+                device.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, *p);
             }
             Cmd::Set { id } => {
-                current_set = set_map.get(id).copied();
+                current_set = Some(
+                    set_map
+                        .get(id)
+                        .copied()
+                        .ok_or_else(|| anyhow!("command references missing descriptor set {id}"))?,
+                );
             }
             Cmd::Push { .. } => {
                 // The per-draw state is already in the dynamic UBO; the draw
@@ -1462,17 +1582,17 @@ unsafe fn run(
                 if max_draws != 0 && draws >= max_draws {
                     break;
                 }
-                if let Some(set) = current_set.or_else(|| set_map.values().next().copied()) {
-                    let offset = state_index as u64 * ubo_stride;
-                    device.cmd_bind_descriptor_sets(
-                        cmd,
-                        vk::PipelineBindPoint::GRAPHICS,
-                        pipeline_layout,
-                        0,
-                        &[set],
-                        &[offset as u32],
-                    );
-                }
+                let set = current_set
+                    .ok_or_else(|| anyhow!("Draw command before any descriptor set is bound"))?;
+                let offset = state_index as u64 * ubo_stride;
+                device.cmd_bind_descriptor_sets(
+                    cmd,
+                    vk::PipelineBindPoint::GRAPHICS,
+                    pipeline_layout,
+                    0,
+                    &[set],
+                    &[offset as u32],
+                );
                 device.cmd_draw(cmd, *count, 1, *first, 0);
                 draws += 1;
                 state_index += 1;
@@ -1546,20 +1666,22 @@ unsafe fn run(
             }],
         );
         device.cmd_bind_vertex_buffers(cmd, 0, &[vertex_buffer], &[0]);
-        if let Some(p) = pipelines.get(&ov.pipeline) {
-            device.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, *p);
-        }
-        if let Some(s) = set_map.get(&ov.set) {
-            let offset = (states.len() as u64 - 1) * ubo_stride;
-            device.cmd_bind_descriptor_sets(
-                cmd,
-                vk::PipelineBindPoint::GRAPHICS,
-                pipeline_layout,
-                0,
-                &[*s],
-                &[offset as u32],
-            );
-        }
+        let p = pipelines
+            .get(&ov.pipeline)
+            .ok_or_else(|| anyhow!("overlay references missing pipeline {}", ov.pipeline))?;
+        device.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, *p);
+        let s = set_map
+            .get(&ov.set)
+            .ok_or_else(|| anyhow!("overlay references missing set {}", ov.set))?;
+        let offset = (states.len() as u64 - 1) * ubo_stride;
+        device.cmd_bind_descriptor_sets(
+            cmd,
+            vk::PipelineBindPoint::GRAPHICS,
+            pipeline_layout,
+            0,
+            &[*s],
+            &[offset as u32],
+        );
         device.cmd_draw(cmd, ov.count, 1, ov.first, 0);
         draws += 1;
         device.cmd_end_render_pass(cmd);

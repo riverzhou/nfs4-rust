@@ -663,9 +663,15 @@ valid. `B911` has `nParts = 20` yet 4 additional non-zero stale entries
 entries gives 1 236 vertices instead of the true 1 220. Always clamp to `nParts`.
 
 **Gotcha:** the magic is not reliable for props — `GAMEART\CONE.FCE` and
-`COP0.FCE` use `0x00101014`, `COP1.FCE` `0x00101013`, and `COP2.FCE` `0x00B35AE8`,
-all with the same layout. Detect by plausibility (`nVertices*12` and
-`nTriangles*56` fitting inside the file), not by magic.
+`COP0.FCE` use `0x00101014` (modern 8248-byte header), while **`COP1.FCE`..`COP4.FCE`
+use the legacy 7940-byte header** (`0x7E4` shorter): the leading count block is at
+`+4..+24` (`nTriangles@+4`, `nVertices@+8`, `nArts@+12`, `vertOff@+16`,
+`normOff@+20`, `triOff@+24`), data tables start at +7940, and later fields shift by
+−36 (`nParts@+248`, part tables at +1020/+1276/+1532/+1788, names at +3588,
+dummies at +52/+56/+2564). They have `nParts=1`. The parser detects the layout by
+plausibility (tables fitting inside the file), not by magic; both layouts feed the
+same normal part/triangle path. `COP1.FCE`..`COP4.FCE` are covered by the audit's
+retail check (e.g. COP1: 345 vertices, 658 triangles, part name "bad ass sheriff").
 
 Verified car geometry (B911): 20 parts, 15 dummies, 1 220 verts, 1 818 tris,
 1 texture page. `dummy[0..3]` = `(±0.61, 0.057, 1.92)` and `(±0.49, -0.217,

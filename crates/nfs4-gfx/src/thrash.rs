@@ -801,8 +801,49 @@ impl ThrashDriver {
             .copied()
             .flatten()
             .ok_or_else(|| anyhow::anyhow!("invalid THRASH texture handle"))?;
-        self.renderer
-            .update_texture_rect(slot, x, y, width, height, rgba)
+        let result = self
+            .renderer
+            .update_texture_rect(slot, x, y, width, height, rgba);
+        if result.is_ok() {
+            let idx = texture.0 as usize;
+            if let Some(Some(shadow)) = self.texture_shadow.get_mut(idx) {
+                let (sw, sh) = (shadow.width as usize, shadow.height as usize);
+                let (uw, uh) = (width as usize, height as usize);
+                if x as usize + uw <= sw && y as usize + uh <= sh {
+                    let pixels = std::sync::Arc::make_mut(&mut shadow.rgba);
+                    for row in 0..uh {
+                        let dst = ((y as usize + row) * sw + x as usize) * 4;
+                        let src = row * uw * 4;
+                        pixels[dst..dst + uw * 4]
+                            .copy_from_slice(&rgba[src..src + uw * 4]);
+                    }
+                    if let Some(entry) = self.fullframe_texture_meta.get_mut(idx) {
+                        *entry = Some((
+                            shadow.width,
+                            shadow.height,
+                            fnv1a64(&shadow.rgba),
+                        ));
+                    }
+                } else if let Some(entry) = self.fullframe_texture_meta.get_mut(idx) {
+                    *entry = None;
+                }
+            } else if let Some(entry) = self.fullframe_texture_meta.get_mut(idx) {
+                // Without a CPU shadow the full-frame checksum can no longer
+                // be kept exact; mark it unknown instead of leaving a stale hash.
+                *entry = None;
+            }
+            if crate::memjournal::enabled() {
+                crate::memjournal::record(crate::memjournal::Event::UpdateTextureRect {
+                    slot: texture.0,
+                    x,
+                    y,
+                    width,
+                    height,
+                    bytes: rgba.to_vec(),
+                });
+            }
+        }
+        result
     }
 
     /// Lock the window into a CPU buffer (`THRASH_lockwindow`). The original

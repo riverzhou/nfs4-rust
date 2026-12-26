@@ -754,6 +754,36 @@ pub fn run(plan: &ImportPlan) -> Result<()> {
     if grid[..2028] != grid_pos[..] || grid[2028..] != grid_uv[..] {
         bail!("--grid is not the concatenation of {posf} + {uvf}");
     }
+    // The racer/roster block is emitted after globals/frame/camera; validate
+    // it now so a bad roster or missing racer dump cannot leave a half-written
+    // standard state directory behind.
+    {
+        let roster_pre = bundle["roster"]
+            .as_array()
+            .context("bundle.roster must be an array of 8 names")?;
+        if roster_pre.len() != 8 {
+            bail!(
+                "bundle.roster must have 8 entries, got {}",
+                roster_pre.len()
+            );
+        }
+        let count_pre = u32_at(&racer_count_b, 0)?;
+        let mut ptrs_pre = [0u32; 8];
+        for (i, p) in ptrs_pre.iter_mut().enumerate() {
+            *p = u32_at(&racer_ptrs_b, i * 4)?;
+        }
+        let live_pre = ptrs_pre.iter().filter(|&&p| p != 0).count() as u32;
+        if count_pre != live_pre {
+            bail!("racer_count={count_pre} but {live_pre} non-NULL racer pointers");
+        }
+        for (i, ptr) in ptrs_pre.iter().enumerate() {
+            if *ptr == 0 {
+                continue;
+            }
+            let (rf, raw) = read_state(state_dir, &format!("racer{i}_raw_ad4"), &prefix)?;
+            check_len(&rf, &raw, RACER_BYTES)?;
+        }
+    }
 
     let s = |name: &str, b: &[u8], address: &str, note: &str| -> Value {
         raw_source(

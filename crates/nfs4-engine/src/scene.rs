@@ -49,8 +49,53 @@ pub struct Billboard {
     pub retail_origin: Option<[f32; 3]>,
 }
 
+/// Environment-derived scene tuning read once per transform call instead of
+/// once per vertex.  Values are identical to the historical `env::var` reads;
+/// env changes between calls are still observed (important for A/B tests).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SceneEnv {
+    tree_scale: f32,
+    no_billboard: bool,
+    ignore_shading: bool,
+    spec_k: f32,
+    spec_pow: f32,
+    road_sheen: f32,
+    tun_soffit: f32,
+    tun_wall: f32,
+    tun_floor: f32,
+    pub(crate) car_fill: f32,
+}
+
+fn env_f32(name: &str, default: f32) -> f32 {
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+impl SceneEnv {
+    pub(crate) fn from_env() -> Self {
+        Self {
+            tree_scale: env_f32("NFS4_TREE_SCALE", 1.0),
+            no_billboard: std::env::var("NFS4_NO_BILLBOARD").is_ok(),
+            ignore_shading: std::env::var("NFS4_IGNORE_SHADING").is_ok(),
+            spec_k: env_f32("NFS4_SPEC_K", 0.0),
+            spec_pow: env_f32("NFS4_SPEC_POW", 8.0),
+            road_sheen: env_f32("NFS4_ROAD_SHEEN", 0.0),
+            tun_soffit: env_f32("NFS4_TUN_SOFFIT", 0.75),
+            tun_wall: env_f32("NFS4_TUN_WALL", 2.2),
+            tun_floor: env_f32("NFS4_TUN_FLOOR", 2.4),
+            car_fill: env_f32("NFS4_CAR_FILL", 0.0),
+        }
+    }
+}
+
 impl Billboard {
     fn position(&self, camera: Vec3) -> Vec3 {
+        self.position_with_scale(camera, SceneEnv::from_env().tree_scale)
+    }
+
+    fn position_with_scale(&self, camera: Vec3, k: f32) -> Vec3 {
         let mut dir = self.center - camera;
         dir.y = 0.0;
         let dir = dir.normalize_or_zero();
@@ -62,13 +107,9 @@ impl Billboard {
             1.0
         };
         let sy = if self.corner < 2 { -1.0 } else { 1.0 };
-        // Foliage cards are authored per texture sheet; the reference's trees read
-        // taller and wider than the sheet's nominal size, so a global multiplier is
-        // exposed for A/B (NFS4_TREE_SCALE).
-        let k: f32 = std::env::var("NFS4_TREE_SCALE")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(1.0);
+        // Foliage cards are authored per texture sheet; the reference's trees
+        // read taller/wider than nominal, so a global multiplier is exposed
+        // for A/B (NFS4_TREE_SCALE), hoisted once per transform call by the caller.
         self.center + axis * (self.half_w * sx * k) + Vec3::Y * (self.half_h * sy * k)
     }
 }
@@ -187,19 +228,21 @@ impl Mesh {
     ) {
         out.reserve(self.vertices.len());
         let retail_billboard = crate::projection::retail_billboard_enabled();
+        let kind4_separated = crate::projection::retail_kind4_separated_enabled();
+        let env = SceneEnv::from_env();
         for v in &self.vertices {
-            let bb = billboards && std::env::var("NFS4_NO_BILLBOARD").is_err();
+            let bb = billboards && !env.no_billboard;
             let world = match (bb, v.billboard) {
-                (true, Some(b)) => b.position(camera),
+                (true, Some(b)) => b.position_with_scale(camera, env.tree_scale),
                 _ => v.position,
             };
-            let color = self.shaded_color(v, world, fog, lighting, camera);
+            let color = self.shaded_color(v, world, fog, lighting, camera, &env);
             if v.retail_shadow_view {
                 let cam = view.retail_shadow_camera_space(world);
                 out.push(view.project_camera_rvx(cam, color, v.uv[0], v.uv[1]));
                 continue;
             }
-            if crate::projection::retail_kind4_separated_enabled() {
+            if kind4_separated {
                 if let (Some(local), Some(origin)) =
                     (v.retail_object_local, v.retail_object_origin)
                 {
@@ -230,19 +273,20 @@ impl Mesh {
         fog: Option<Fog>,
         lighting: Option<Lighting>,
         camera: Vec3,
+        env: &SceneEnv,
     ) -> u32 {
         let mut color = v.color;
         if let Some(l) = lighting.filter(|_| !v.unlit) {
             // Backdrop geometry (the HZ horizon sheets) is a flat colour sheet
             // that retail draws without the baked shading, so its vertex colour
             // would otherwise darken it into the hillside.
-            let base = if v.unlit || std::env::var("NFS4_IGNORE_SHADING").is_ok() || l.flat {
+            let base = if v.unlit || env.ignore_shading || l.flat {
                 0xFFFF_FFFF
             } else {
                 color
             };
-            let mut shade = l.shade(v.normal);
-            let spec = l.specular(v.normal, camera - world);
+            let mut shade = l.shade_with_env(v.normal, env);
+            let spec = l.specular_with_env(v.normal, camera - world, env);
             for (i, s) in spec.iter().enumerate() {
                 shade[i] += s;
             }
@@ -286,13 +330,14 @@ impl Mesh {
         F: FnMut(Vec3, u32, [f32; 2]) -> Rvx,
     {
         out.reserve(self.vertices.len());
+        let env = SceneEnv::from_env();
         for v in &self.vertices {
-            let bb = billboards && std::env::var("NFS4_NO_BILLBOARD").is_err();
+            let bb = billboards && !env.no_billboard;
             let world = match (bb, v.billboard) {
-                (true, Some(b)) => b.position(camera),
+                (true, Some(b)) => b.position_with_scale(camera, env.tree_scale),
                 _ => v.position,
             };
-            let color = self.shaded_color(v, world, fog, lighting, camera);
+            let color = self.shaded_color(v, world, fog, lighting, camera, &env);
             out.push(make_rvx(world, color, v.uv));
         }
     }
@@ -440,11 +485,12 @@ fn clip_rvx_triangle_impl(
     reverse_start: bool,
     retail_depth: bool,
 ) -> Vec<Rvx> {
-    let mut poly: Vec<ClipVertex> = vec![
-        from_rvx(a, width, height),
-        from_rvx(b, width, height),
-        from_rvx(c, width, height),
-    ];
+    let seed = from_rvx(a, width, height);
+    let mut poly = [seed; 16];
+    poly[1] = from_rvx(b, width, height);
+    poly[2] = from_rvx(c, width, height);
+    let mut len = 3usize;
+    let mut scratch = [seed; 16];
     // Retail's branch flag order (sub_4584F0): z-near (0x10), upper y
     // (0x4), lower y (0x8), lower x (0x1), upper x (0x2).  The explicit
     // far-plane pass is kept last for the debug-order experiment.
@@ -454,41 +500,50 @@ fn clip_rvx_triangle_impl(
         [0, 1, 2, 3, 4, 5]
     };
     for plane in plane_order {
-        if reverse_start && !(0..poly.len()).any(|i| clip_plane(plane, &poly[i].c) < 0.0) {
+        let n = len;
+        if reverse_start && !(0..n).any(|i| clip_plane(plane, &poly[i].c) < 0.0) {
             // Retail sub_4584F0 only enters a plane's clipping loop when at
             // least one current vertex carries that plane's outside flag.
             // All-inside planes therefore keep the array order untouched.
             continue;
         }
-        let mut out: Vec<ClipVertex> = Vec::with_capacity(poly.len() + 1);
-        let n = poly.len();
+        let mut m = 0usize;
         for step in 0..n {
             // Retail sub_4584F0 starts each plane's edge walk at the current
             // array's last vertex (cur=v[n-1], next=v[0]) rather than at 0.
             let i = if reverse_start { (n - 1 + step) % n } else { step };
             let cur = poly[i];
-            let next = poly[(i + 1) % poly.len()];
+            let next = poly[(i + 1) % n];
             let dc = clip_plane(plane, &cur.c);
             let dn = clip_plane(plane, &next.c);
             if dc >= 0.0 {
-                out.push(cur);
+                debug_assert!(m < scratch.len());
+                scratch[m] = cur;
+                m += 1;
                 if dn < 0.0 {
                     let t = dc / (dc - dn);
-                    out.push(lerp_clip(&cur, &next, t));
+                    debug_assert!(m < scratch.len());
+                    scratch[m] = lerp_clip(&cur, &next, t);
+                    m += 1;
                 }
             } else if dn >= 0.0 {
                 let t = dc / (dc - dn);
-                out.push(lerp_clip(&cur, &next, t));
+                debug_assert!(m < scratch.len());
+                scratch[m] = lerp_clip(&cur, &next, t);
+                m += 1;
             }
         }
-        poly = out;
-        if poly.len() < 3 {
+        len = m;
+        if len < 3 {
             return Vec::new();
         }
+        poly[..len].copy_from_slice(&scratch[..len]);
     }
-    poly.iter()
-        .map(|v| to_rvx(v, width, height, retail_depth))
-        .collect()
+    let mut out = Vec::with_capacity(len);
+    for v in &poly[..len] {
+        out.push(to_rvx(v, width, height, retail_depth));
+    }
+    out
 }
 
 /// Retail `sub_4584F0` clip vertex.  The function works on the pre-clip
@@ -646,23 +701,26 @@ fn retail_screen_color_pack(c: [f32; 4]) -> u32 {
 /// current polygon edges from the LAST vertex (`cur=i, next=i+1 cyclically`
 /// starting at i=n-1), keeps every inside vertex and creates one intersection
 /// per flag change, exactly like the decompiled do/while loops.
-fn retail_screen_plane(
+fn retail_screen_plane_into(
     poly: &[RetailScreenVertex],
+    out: &mut [RetailScreenVertex; 16],
     bit: u8,
     limit: f32,
     axis: u8,
     width: f32,
     height: f32,
-) -> Vec<RetailScreenVertex> {
+) -> usize {
     let n = poly.len();
-    let mut out: Vec<RetailScreenVertex> = Vec::with_capacity(n + 1);
+    let mut m = 0usize;
     for k in 0..n {
         let cur = poly[(k + n - 1) % n];
         let next = poly[k % n];
         let cur_out = cur.flags & bit != 0;
         let next_out = next.flags & bit != 0;
         if !cur_out {
-            out.push(cur);
+            debug_assert!(m < out.len());
+            out[m] = cur;
+            m += 1;
         }
         if cur_out != next_out {
             let (a, b) = match axis {
@@ -720,10 +778,12 @@ fn retail_screen_plane(
                 }
                 _ => unreachable!(),
             }
-            out.push(nv);
+            debug_assert!(m < out.len());
+            out[m] = nv;
+            m += 1;
         }
     }
-    out
+    m
 }
 
 /// Full retail `sub_4584F0` clipper: clip in screen space, order the polygon
@@ -740,64 +800,92 @@ pub(crate) fn clip_rvx_triangle_retail_screen(
     width: f32,
     height: f32,
 ) -> Vec<Rvx> {
-    let mut poly = vec![
-        retail_screen_input(a, width, height),
-        retail_screen_input(b, width, height),
-        retail_screen_input(c, width, height),
-    ];
-    let mut any = poly.iter().fold(0u8, |acc, v| acc | v.flags);
+    let seed = retail_screen_input(a, width, height);
+    let mut poly = [seed; 16];
+    poly[1] = retail_screen_input(b, width, height);
+    poly[2] = retail_screen_input(c, width, height);
+    let mut len = 3usize;
+    let mut scratch = [seed; 16];
+    let mut any = poly[..len].iter().fold(0u8, |acc, v| acc | v.flags);
     if any == 0 {
         return vec![*a, *b, *c];
     }
     let ymin = height / 18.0;
     let ymax = height - ymin;
     if any & 0x10 != 0 {
-        poly = retail_screen_plane(&poly, 0x10, 1.0, 2, width, height);
-        if poly.len() < 3 {
+        len = retail_screen_plane_into(
+            &poly[..len],
+            &mut scratch,
+            0x10,
+            1.0,
+            2,
+            width,
+            height,
+        );
+        if len < 3 {
             return Vec::new();
         }
-        any = poly.iter().fold(0u8, |acc, v| acc | v.flags);
+        poly[..len].copy_from_slice(&scratch[..len]);
+        any = poly[..len].iter().fold(0u8, |acc, v| acc | v.flags);
     }
     if any & 0x0C != 0 {
         // 0x4 (below the bottom limit, flag 4) is handled before 0x8 (top).
         for (bit, limit) in [(4u8, ymax), (8u8, ymin)] {
             if any & bit != 0 {
-                poly = retail_screen_plane(&poly, bit, limit, 1, width, height);
-                if poly.len() < 3 {
+                len = retail_screen_plane_into(
+                    &poly[..len],
+                    &mut scratch,
+                    bit,
+                    limit,
+                    1,
+                    width,
+                    height,
+                );
+                if len < 3 {
                     return Vec::new();
                 }
+                poly[..len].copy_from_slice(&scratch[..len]);
             }
         }
-        any = poly.iter().fold(0u8, |acc, v| acc | v.flags);
+        any = poly[..len].iter().fold(0u8, |acc, v| acc | v.flags);
     }
     if any & 0x03 != 0 {
         for (bit, limit) in [(1u8, 0.0f32), (2u8, width)] {
             if any & bit != 0 {
-                poly = retail_screen_plane(&poly, bit, limit, 0, width, height);
-                if poly.len() < 3 {
+                len = retail_screen_plane_into(
+                    &poly[..len],
+                    &mut scratch,
+                    bit,
+                    limit,
+                    0,
+                    width,
+                    height,
+                );
+                if len < 3 {
                     return Vec::new();
                 }
+                poly[..len].copy_from_slice(&scratch[..len]);
             }
         }
     }
-    poly.iter()
-        .map(|v| {
-            let inv = 1.0f32 / v.rhw;
-            let z = if v.z_slot.to_bits() <= 0x3F80_0000 {
-                nfs4_gfx::thrash::retail_depth_from_rhw(v.z_slot)
-            } else {
-                // sub_4584F0's guard (`sign || bits > 1.0f`) sets the pre-law
-                // value to 0, i.e. `0.2f + 0.8f * 0`.
-                0.2f32
-            };
-            let color = if crate::projection::retail_clip_nodiff_enabled() {
-                retail_screen_color_pack(v.color_f)
-            } else {
-                v.color
-            };
-            Rvx::new(v.x, v.y, z, v.rhw, color, v.u * inv, v.v * inv)
-        })
-        .collect()
+    let mut out = Vec::with_capacity(len);
+    for v in &poly[..len] {
+        let inv = 1.0f32 / v.rhw;
+        let z = if v.z_slot.to_bits() <= 0x3F80_0000 {
+            nfs4_gfx::thrash::retail_depth_from_rhw(v.z_slot)
+        } else {
+            // sub_4584F0's guard (`sign || bits > 1.0f`) sets the pre-law
+            // value to 0, i.e. `0.2f + 0.8f * 0`.
+            0.2f32
+        };
+        let color = if crate::projection::retail_clip_nodiff_enabled() {
+            retail_screen_color_pack(v.color_f)
+        } else {
+            v.color
+        };
+        out.push(Rvx::new(v.x, v.y, z, v.rhw, color, v.u * inv, v.v * inv));
+    }
+    out
 }
 
 /// Retail `sub_4584F0` clipper used by the default scene path: clip in
@@ -970,10 +1058,16 @@ impl Lighting {
     /// carries a broad blue reflection of the sky which a Lambert term cannot
     /// produce; this is added on top of `shade` for surfaces that face up.
     pub fn specular(&self, normal: Vec3, to_view: Vec3) -> [f32; 3] {
-        let strength: f32 = std::env::var("NFS4_SPEC_K")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0.0);
+        self.specular_with_env(normal, to_view, &SceneEnv::from_env())
+    }
+
+    pub(crate) fn specular_with_env(
+        &self,
+        normal: Vec3,
+        to_view: Vec3,
+        env: &SceneEnv,
+    ) -> [f32; 3] {
+        let strength = env.spec_k;
         if strength <= 0.0 {
             return [0.0; 3];
         }
@@ -984,16 +1078,16 @@ impl Lighting {
         let v = to_view.normalize_or_zero();
         let h = (self.sun + v).normalize_or_zero();
         let d = n.dot(h).max(0.0);
-        let power: f32 = std::env::var("NFS4_SPEC_POW")
-            .ok()
-            .and_then(|x| x.parse().ok())
-            .unwrap_or(8.0);
-        let k = d.powf(power) * strength;
+        let k = d.powf(env.spec_pow) * strength;
         // Sky-tinted, like the reflection the reference shows.
         [k * 0.55, k * 0.60, k * 0.95]
     }
 
     pub fn shade(&self, normal: Vec3) -> [f32; 3] {
+        self.shade_with_env(normal, &SceneEnv::from_env())
+    }
+
+    pub(crate) fn shade_with_env(&self, normal: Vec3, env: &SceneEnv) -> [f32; 3] {
         let lambert = normal.normalize_or_zero().dot(self.sun).max(0.0);
         let factor = (self.ambient + (1.0 - self.ambient) * lambert).clamp(0.0, 1.0);
         let mut out = [0.0f32; 3];
@@ -1004,10 +1098,7 @@ impl Lighting {
         // Wet-road sheen: retail's asphalt carries a broad blue reflection of the
         // sky that a pure Lambert term cannot produce. Up-facing surfaces get a
         // flat additive lift tinted towards the sky (NFS4_ROAD_SHEEN).
-        let sheen: f32 = std::env::var("NFS4_ROAD_SHEEN")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0.0);
+        let sheen = env.road_sheen;
         if sheen > 0.0 {
             let n = normal.normalize_or_zero();
             if n.y > 0.75 {
@@ -1022,18 +1113,12 @@ impl Lighting {
             // Measured against uk_tunnel: the reference's roof reads (120,120,122)
             // where ours reached (62,73,85), and its walls (35,36,66) against our
             // (52,60,81), so the soffit needs lifting and the walls lowering.
-            let env = |k: &str, d: f32| -> f32 {
-                std::env::var(k)
-                    .ok()
-                    .and_then(|v| v.parse().ok())
-                    .unwrap_or(d)
-            };
             let prof = if n.y < -0.3 {
-                env("NFS4_TUN_SOFFIT", 0.75)
+                env.tun_soffit
             } else if n.y.abs() < 0.4 {
-                env("NFS4_TUN_WALL", 2.2)
+                env.tun_wall
             } else {
-                env("NFS4_TUN_FLOOR", 2.4)
+                env.tun_floor
             };
             for o in out.iter_mut() {
                 *o = (*o * prof).min(3.0);

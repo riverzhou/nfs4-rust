@@ -161,9 +161,12 @@ pub fn parse(bytes: &[u8]) -> Result<FshArchive, AssetError> {
     // keep a cumulative decoded-byte budget so a tiny crafted archive cannot
     // fan out into gigabytes of RGBA allocations.
     const MAX_DECODED_BYTES: usize = 512 * 1024 * 1024;
-    let mut images = Vec::with_capacity(count);
+    let mut images: Vec<Option<FshImage>> = Vec::with_capacity(count);
     let mut names = Vec::with_capacity(count);
-    let mut cache: HashMap<usize, Option<FshImage>> = HashMap::with_capacity(count);
+    // Cache the first slot index (Some) or a decode failure (None), not a
+    // clone of the image: the live output Vec is the only RGBA copy for
+    // unique offsets, so the 512 MiB budget bounds actual peak memory.
+    let mut cache: HashMap<usize, Option<usize>> = HashMap::with_capacity(count);
     let mut decoded_bytes = 0usize;
     for i in 0..count {
         let dir = 16 + i * 8;
@@ -171,29 +174,44 @@ pub fn parse(bytes: &[u8]) -> Result<FshArchive, AssetError> {
         let name = String::from_utf8_lossy(name_raw).to_string();
         let offset = u32_at(bytes, dir + 4)? as usize;
         names.push(name.clone());
-        let decoded = match cache.get(&offset) {
-            Some(cached) => cached.clone(),
-            None => {
-                let decoded = decode_entry(bytes, i, name.clone(), offset).ok();
-                cache.insert(offset, decoded.clone());
-                decoded
+        if let Some(existing) = cache.get(&offset) {
+            match *existing {
+                Some(src_slot) => {
+                    let Some(mut image) = images[src_slot].as_ref().cloned() else {
+                        images.push(None);
+                        continue;
+                    };
+                    image.index = i;
+                    image.name = name;
+                    decoded_bytes = decoded_bytes
+                        .checked_add(image.rgba.len())
+                        .ok_or(AssetError::BadValue("FSH decoded size"))?;
+                    if decoded_bytes > MAX_DECODED_BYTES {
+                        return Err(AssetError::BadValue("FSH decoded size"));
+                    }
+                    images.push(Some(image));
+                }
+                None => images.push(None),
             }
-        };
-        let Some(mut image) = decoded else {
-            images.push(None);
             continue;
-        };
-        // A shared offset may be listed under several names/indices; the
-        // caller indexes images by directory slot, so keep each slot's id.
-        image.index = i;
-        image.name = name;
-        decoded_bytes = decoded_bytes
-            .checked_add(image.rgba.len())
-            .ok_or(AssetError::BadValue("FSH decoded size"))?;
-        if decoded_bytes > MAX_DECODED_BYTES {
-            return Err(AssetError::BadValue("FSH decoded size"));
         }
-        images.push(Some(image));
+        match decode_entry(bytes, i, name, offset) {
+            Ok(image) => {
+                decoded_bytes = decoded_bytes
+                    .checked_add(image.rgba.len())
+                    .ok_or(AssetError::BadValue("FSH decoded size"))?;
+                if decoded_bytes > MAX_DECODED_BYTES {
+                    return Err(AssetError::BadValue("FSH decoded size"));
+                }
+                let slot = images.len();
+                images.push(Some(image));
+                cache.insert(offset, Some(slot));
+            }
+            Err(_) => {
+                cache.insert(offset, None);
+                images.push(None);
+            }
+        }
     }
     Ok(FshArchive { images, names })
 }

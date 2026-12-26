@@ -24,7 +24,7 @@ use crate::thrash::{StateValue, ThrashState, ViewStateKey};
 use crate::Rvx;
 
 pub const MAGIC: &[u8; 8] = b"NFS4MEMJ";
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RectI {
@@ -142,6 +142,15 @@ pub enum Event {
         height: u32,
         bytes: Vec<u8>,
     },
+    /// Partial (x,y,width,height) upload from `THRASH_tupdaterect`.
+    UpdateTextureRect {
+        slot: u32,
+        x: u32,
+        y: u32,
+        width: u32,
+        height: u32,
+        bytes: Vec<u8>,
+    },
     ResetTextures,
     FreeTexture(u32),
     ClearLiveState706,
@@ -180,6 +189,7 @@ impl Event {
             Event::SetTexture(_) => 5,
             Event::AllocTexture { .. } => 6,
             Event::UpdateTexture { .. } => 7,
+            Event::UpdateTextureRect { .. } => 24,
             Event::ResetTextures => 8,
             Event::FreeTexture(_) => 9,
             Event::ClearLiveState706 => 10,
@@ -818,6 +828,21 @@ fn encode_event(w: &mut Writer, e: &Event) {
             w.u32(*height);
             w.bytes(bytes);
         }
+        Event::UpdateTextureRect {
+            slot,
+            x,
+            y,
+            width,
+            height,
+            bytes,
+        } => {
+            w.u32(*slot);
+            w.u32(*x);
+            w.u32(*y);
+            w.u32(*width);
+            w.u32(*height);
+            w.bytes(bytes);
+        }
         Event::ResetTextures | Event::ClearWindow | Event::BeginFrame | Event::EndFrame => {}
         Event::FreeTexture(t) => w.u32(*t),
         Event::ClearLiveState706 => {}
@@ -928,6 +953,14 @@ fn decode_event(r: &mut Reader) -> Option<Event> {
         21 => Event::SetHudFitArea(r.opt_rect()?),
         22 => Event::SetGamma(r.f32()?),
         23 => Event::SetPerspectiveCorrection(r.u8()? != 0),
+        24 => Event::UpdateTextureRect {
+            slot: r.u32()?,
+            x: r.u32()?,
+            y: r.u32()?,
+            width: r.u32()?,
+            height: r.u32()?,
+            bytes: r.bytes()?,
+        },
         _ => return None,
     })
 }
@@ -987,7 +1020,8 @@ fn parse_snapshot_prefix(bytes: &[u8]) -> Option<(Snapshot, usize)> {
         return None;
     }
     let version = r.u32()?;
-    if version != FORMAT_VERSION {
+    // v2 adds UpdateTextureRect (opcode 24); v1 snapshots remain readable.
+    if !(1..=FORMAT_VERSION).contains(&version) {
         return None;
     }
     let width = r.u32()?;
@@ -1149,6 +1183,14 @@ mod tests {
                 indices: vec![0],
                 tint: [1.0; 4],
             },
+            Event::UpdateTextureRect {
+                slot: 7,
+                x: 1,
+                y: 2,
+                width: 3,
+                height: 4,
+                bytes: vec![0xAA; 48],
+            },
             Event::EndFrame,
         ];
         let mut w = Writer::new();
@@ -1159,6 +1201,21 @@ mod tests {
         for expected in &events {
             let got = decode_event(&mut r).expect("decode event");
             assert_eq!(got.opcode(), expected.opcode());
+            if let Event::UpdateTextureRect {
+                slot,
+                x,
+                y,
+                width,
+                height,
+                bytes,
+            } = got
+            {
+                assert_eq!(
+                    (slot, x, y, width, height),
+                    (7, 1, 2, 3, 4)
+                );
+                assert_eq!(bytes, vec![0xAA; 48]);
+            }
         }
         assert!(decode_event(&mut r).is_none());
     }

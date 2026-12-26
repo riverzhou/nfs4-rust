@@ -73,7 +73,9 @@ pub struct FramePacer {
 
 impl FramePacer {
     pub fn new(mode: SyncMode, fixed_hz: u32) -> Self {
-        assert!(fixed_hz > 0, "fixed timestep must be positive");
+        // Config validation rejects zero; clamp anyway so a direct caller can
+        // never panic at startup (0 would divide by zero in `1.0 / hz`).
+        let fixed_hz = fixed_hz.max(1);
         Self {
             mode,
             fixed_hz,

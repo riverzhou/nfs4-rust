@@ -14,7 +14,7 @@
 | 标准工具 | `nfs4-state-render`（渲染+对比）、`nfs4-state-dump`（capture/convert） |
 | 当前分支 | `master` 唯一；旧分支 tip 归档在 tag `archive/pre-branch-cleanup-2026-12-26` |
 | 全内存 dump 对照代码 | 保留：`nfs4-memory`、`memjournal`、`memory_replay` / `frame_replay` / `journal_extract` / `dump_state` 等 |
-| 核心测试（本轮） | engine 306、assets 52、memory 59、staterender 25+8、vfs 5、gfx 24 通过 |
+| 核心测试（本轮） | engine 306、assets 53、memory 59、staterender 25+8、vfs 5、gfx 24 通过 |
 | 清理/审计 | 689 本地 branches、235 origin branches、6 worktree 已清理；修复与回归见 [REPO_CLEANUP_2026-12-26.md](REPO_CLEANUP_2026-12-26.md) |
 
 ## 里程碑证据

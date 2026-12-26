@@ -224,6 +224,11 @@ impl Engine {
             frames_presented: 0,
             sim_clock: crate::timing::FixedTick64::new(),
             fps: 0.0,
+            frontend: None,
+            frontend_data: None,
+            frontend_art: frontend_draw::FrontendArt::default(),
+            rival_difficulty_bonus: 0.0,
+            frontend_loaded_track: None,
         })
     }
 

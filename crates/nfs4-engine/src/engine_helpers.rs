@@ -748,3 +748,15 @@ pub fn engine_slot_mix(rpm: f32, slots: usize) -> (usize, f32, f32) {
         (i, 1.0 - frac, frac)
     }
 }
+
+/// Triangle-list indices for `quads` independent four-vertex quads.
+///
+/// The contact-shadow draw used to hard-code six quads of indices while only
+/// four quads (16 vertices) were uploaded; the last indices were out of range
+/// and THRASH dropped the draw every frame after GO. Keeping the index
+/// generator tied to the uploaded quad count prevents that class of bug.
+pub(crate) fn quad_list_indices(quads: u32) -> Vec<u32> {
+    (0..quads)
+        .flat_map(|q| [q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3])
+        .collect()
+}

@@ -15,6 +15,8 @@ mod engine_helpers;
 mod engine_journal;
 mod engine_types;
 pub mod fog;
+pub mod frontend;
+mod frontend_draw;
 mod gold_state_runtime;
 pub mod input;
 pub mod lighting;
@@ -545,6 +547,15 @@ pub struct Engine {
     /// Fixed 64 Hz simulation tick accumulator (P2; retail dword_853B5C).
     sim_clock: crate::timing::FixedTick64,
     pub fps: f32,
+    /// Playable demo front end (title -> menu -> race); `None` outside `--demo`.
+    frontend: Option<frontend::Frontend>,
+    frontend_data: Option<GameData>,
+    frontend_art: frontend_draw::FrontendArt,
+    /// Metres/second added to the rivals' rubber-band target (demo difficulty).
+    rival_difficulty_bonus: f32,
+    /// Track directory currently decoded for the demo (Race Again reuses it
+    /// without a second multi-second decode; a new location reloads).
+    frontend_loaded_track: Option<String>,
 }
 
 mod engine_cars;
@@ -590,6 +601,22 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quad_list_indices_stay_inside_the_uploaded_vertices() {
+        for quads in 0u32..=6 {
+            let indices = quad_list_indices(quads);
+            assert_eq!(indices.len() as u32, quads * 6);
+            let vertices = quads * 4;
+            assert!(
+                indices.iter().all(|&i| i < vertices),
+                "quad index outside the uploaded vertices for {quads} quads"
+            );
+        }
+        assert_eq!(quad_list_indices(1), [0, 1, 2, 0, 2, 3]);
+        assert_eq!(quad_list_indices(4).len(), 24);
+        assert_eq!(*quad_list_indices(4).iter().max().unwrap(), 15);
+    }
 
     #[test]
     fn road_visible_window_default_is_hills_scoped_with_rollback() {

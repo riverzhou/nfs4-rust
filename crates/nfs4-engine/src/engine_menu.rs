@@ -17,14 +17,7 @@ impl Engine {
         let upper = page.to_ascii_uppercase();
         let main = upper.is_empty() || upper.starts_with("MAIN");
         let (archive, wanted) = if main {
-            let letter = match language.to_ascii_uppercase().as_str() {
-                "FRE" => "F",
-                "GER" => "G",
-                "ITA" => "I",
-                "SPA" => "S",
-                "SWE" => "W",
-                _ => "E",
-            };
+            let letter = crate::frontend_draw::title_language_letter(language);
             (format!("DATA/FEART/TITLE_{letter}.QFS"), "back".to_string())
         } else {
             let bg = match upper.as_str() {
@@ -34,9 +27,8 @@ impl Engine {
             };
             ("DATA/FEART/MMNU.QFS".to_string(), bg.to_string())
         };
-        let bytes = data.read(&archive)?;
-        let raw = nfs4_vfs::decompress_qfs(&bytes).map_err(|e| anyhow::anyhow!("QFS: {e}"))?;
-        let fsh = nfs4_assets::fsh::parse(&raw)?;
+        let fsh = crate::frontend::read_qfs_fsh(data, &archive)
+            .ok_or_else(|| anyhow::anyhow!("menu art {archive}: not a readable QFS/FSH"))?;
         let image = fsh
             .images
             .iter()

@@ -96,6 +96,20 @@ cargo build --release -p nfs4
 `--frames N --screenshot out.png` 渲染 N 帧后写 PNG；`--car B911` / `--no-car` / `--selftest` 可用。
 不传 `--track` 且配置未提供 track 时进入内置棋盘格调试场景；找不到游戏目录时只警告并回退。
 
+**可玩 Demo（从片头到发车）**：
+
+```bat
+cargo run --release -- --game E:/NFS4 --demo
+```
+
+标题卡 → 主菜单（原版 `SETUP.MNU` 标签）→ 比赛类型 → 单场比赛设置 → 车辆 Showcase
+（22 辆；13 辆有 `fedata` 规格页）→ 赛道幻灯片（19 条）→ 读盘 → 8 s 倒计时/发车灯 → GO → 驾驶 →
+成绩页 → 再来一局/改设置/回主菜单。`↑↓←→` 选择，`Enter` 确认，`Esc` 返回/暂停；比赛中
+`W` 油门、`S` 刹车、`A/D` 转向。`--demo-script "帧:动作,..."` 可做隐藏窗口的帧脚本自动走查。
+流程的原版依据、已做/未做边界和截图见 [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md)。
+片头 FMV（`NFSTITLE.MAD`）尚未解码，标题卡是原版 TITLE 美术的站内替代；其它比赛模式
+与生涯/多人/Options 等只提示未包含。
+
 标准状态/资源工具：
 
 ```bash
@@ -253,8 +267,9 @@ gold_state/           标准状态目录 tick451 / tick640（JSON + FSH + 共享
 | **引擎玩法（驾驶/对手/圈数/物理）** | 🟢 可运行预览 | 自动挡/转向/抓地/碰撞/橡皮筋对手/HUD/多视角；仍非完整 1:1 玩法复刻 |
 | **音频** | 🟢 已实现主体 | BNK（PCM/EA ADPCM/MicroTalk）全量解码、ASF、确定性混音、SDL3 设备、3D 声像 |
 | **菜单 / 生涯 / 存档** | 🟢 菜单可用 | MNU/FEART 页面、YAML 配置、`SAVEDATA` 二进制读写；生涯/CDB/回放未完成 |
+| **可玩 Demo 流程** | 🟢 `--demo` 全流程可走 | 标题卡→主菜单→比赛类型→单场设置→选车/选赛道→读盘→8 s 倒计时→GO→驾驶→成绩；原版菜单/车辆/赛道数据表；见 [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md) |
 | **平台** | ✅ Windows 实机；🟡 Linux/macOS/ARM64 待实机复验 | [docs/PLATFORMS.md](docs/PLATFORMS.md)、[docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md) |
-| **质量门** | ✅ 零 warning + 相关 crate 测试 + 金标准复跑 | `cargo check --workspace --all-targets` **0 warnings**，32 位 driver/host **0 warnings**，Linux ARM64 core/tools **0 warnings**；engine 306、assets 53 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 tests 通过；文档链接 / 金标准 / state 校验通过 |
+| **质量门** | ✅ 零 warning + 相关 crate 测试 + 金标准复跑 | `cargo check --workspace --all-targets` **0 warnings**，32 位 driver/host **0 warnings**，Linux ARM64 core/tools **0 warnings**；engine 318、assets 59 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 tests 通过；文档链接 / 金标准 / state 校验通过 |
 
 ---
 

@@ -108,6 +108,21 @@ quit. `--frames N --screenshot out.png` renders N frames then writes a PNG; `--c
 `--no-car` / `--selftest` are available. Without `--track` (and when config supplies no track) you get the built-in checkerboard
 debug scene; a missing game directory warns and falls back.
 
+**Playable demo (from the title card to the green light)**:
+
+```bat
+cargo run --release -- --game E:/NFS4 --demo
+```
+
+Title card → main menu (retail `SETUP.MNU` labels) → race-type dialog → single-race setup →
+car showcase (22 cars; 13 with retail `fedata` spec sheets) → track slide (19 circuits) → loading card →
+8 s countdown / start lights → GO → driving → results → race again / change setup / main menu.
+Arrow keys select, `Enter` confirms, `Esc` goes back or pauses; in the race `W` is throttle,
+`S` brake, `A/D` steer. `--demo-script "frame:action,..."` runs a frame-scheduled automated
+walkthrough. The retail evidence, implemented subset and known gaps are in
+[docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md); the intro FMV (`NFSTITLE.MAD`) is not decoded
+yet and the title card uses the retail TITLE artwork as a stand-in.
+
 State/resource tools:
 
 ```bash
@@ -288,8 +303,9 @@ C compiler or linker is involved during the build.**
 | **Engine gameplay (driving/opponents/laps/physics)** | 🟢 runnable preview | automatic gears/steering/grip/collision/rubber-band opponents/HUD/multi-view; not yet a complete 1:1 gameplay remake |
 | **Audio** | 🟢 main implementation | full BNK decode (PCM/EA ADPCM/MicroTalk), ASF, deterministic mixer, SDL3 device, 3D panning |
 | **Menus / career / saves** | 🟢 menus usable | MNU/FEART pages, YAML config, `SAVEDATA` binary read/write; career/CDB/replay incomplete |
+| **Playable demo flow** | 🟢 `--demo` walks end to end | Title card → main menu → race type → single-race setup → car/track select → loading → 8 s countdown → GO → drive → results; retail menu/car/track tables; see [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md) |
 | **Platforms** | ✅ Windows hardware; 🟡 Linux/macOS/ARM64 awaiting hardware validation | [docs/PLATFORMS.md](docs/PLATFORMS.md), [docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md) |
-| **Quality gate** | ✅ zero warnings + relevant crate tests + gold rerun | `cargo check --workspace --all-targets` **0 warnings**, 32-bit driver/host **0 warnings**, Linux ARM64 core/tools **0 warnings**; engine 306, assets 53 (+1 ignored), memory 59, staterender 25+8, vfs 5, gfx 24 tests pass; docs links / gold / state checks pass |
+| **Quality gate** | ✅ zero warnings + relevant crate tests + gold rerun | `cargo check --workspace --all-targets` **0 warnings**, 32-bit driver/host **0 warnings**, Linux ARM64 core/tools **0 warnings**; engine 318, assets 59 (+1 ignored), memory 59, staterender 25+8, vfs 5, gfx 24 tests pass; docs links / gold / state checks pass |
 
 ---
 

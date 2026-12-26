@@ -36,3 +36,8 @@ debug:
   selftest: false     # THRASH writerect/readrect + lockwindow selftest
   # HUD needle placeholder until physics lands (km/h, 0..250).
   demo_speed_kmh: 0.0
+
+audio:
+  # Play engine / skid / impact sounds and the looping menu music.
+  enabled: true
+  music: MENU1

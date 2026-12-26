@@ -11,6 +11,7 @@
 | [README.md](../README.md) / [README.en.md](../README.en.md) | 项目总览（中文 / English）、最新发车对比图、状态矩阵、构建与法律 |
 | [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) | 唯一渲染验收基准：tick451 / tick640 金标准、硬判据、残差归因（A 0 diff，B 1 px known issue） |
 | [MODULARITY.md](MODULARITY.md) | 模块化现状与拆分后的 engine_*/renderer/* 模块图 |
+| [PLAYABLE_DEMO.md](PLAYABLE_DEMO.md) | 可玩 Demo 全流程（`--demo`）：标题卡 → 主菜单 → 比赛类型 → 单场设置 → 选车/选赛道 → 读盘 → 倒计时 → 比赛 → 成绩；原版依据、边界与自动化走查 |
 | [PIPELINE_CACHE.md](PIPELINE_CACHE.md) | 离线 SPIR-V、持久化 `VkPipelineCache`、`NFS4_PIPELINE_CACHE` 控制与边界 |
 | [SNAPDRAGON_870_LINUX.md](SNAPDRAGON_870_LINUX.md) | Linux ARM64 / Snapdragon 870 (Adreno 650) 构建、Vulkan 检查、缓存/性能指南（未实机验证） |
 | [gold_standard/README.md](gold_standard/README.md) | 金标准 PNG / manifest 入库与校验 |

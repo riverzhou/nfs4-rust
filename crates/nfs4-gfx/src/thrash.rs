@@ -1693,6 +1693,15 @@ impl ThrashDriver {
         (self.renderer.draw_calls, self.renderer.triangles)
     }
 
+    /// Number of texture slots that currently hold a live GPU image. Freed
+    /// slots count as empty; used by leak diagnostics/tests.
+    pub fn live_texture_slots(&self) -> usize {
+        self.texture_slots
+            .iter()
+            .filter(|slot| slot.is_some())
+            .count()
+    }
+
     pub fn extent(&self) -> (u32, u32) {
         let e = self.renderer.extent();
         (e.width, e.height)

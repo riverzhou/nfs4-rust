@@ -87,6 +87,22 @@ impl Engine {
         let Some(state) = self.audio.clone() else {
             return Ok(());
         };
+        // A restart replaces the engine/skid loops. Stop (not just forget) the
+        // previous race's voice ids first: a looping voice stays in the mixer
+        // until stopped, so clearing the id list alone would layer every old
+        // engine over the new one.
+        {
+            let mut guard = state
+                .lock()
+                .map_err(|_| anyhow::anyhow!("audio state poisoned"))?;
+            for id in self.engine_voices.drain(..) {
+                guard.mixer.stop_voice(id);
+            }
+            if let Some(id) = self.skid_voice.take() {
+                guard.mixer.stop_voice(id);
+            }
+            self.engine_slots = 0;
+        }
         let bank_bytes =
             data.read_archive_member(&format!("DATA/CARS/{car}/CAR.VIV"), "careng.bnk")?;
         let bank = nfs4_audio::bank::load_bnk(&bank_bytes, 48_000)
@@ -94,7 +110,6 @@ impl Engine {
         let mut guard = state
             .lock()
             .map_err(|_| anyhow::anyhow!("audio state poisoned"))?;
-        self.engine_voices.clear();
         let slot_ids = bank.filled_slot_ids();
         log::info!("engine bank slot ids: {slot_ids:?}");
         let mut slots = 0usize;

@@ -20,6 +20,7 @@ use nfs4_engine::{Engine, Input};
 
 use nfs4_vfs::GameData;
 
+mod demo;
 mod rdcap;
 
 #[derive(Parser, Debug)]
@@ -69,6 +70,17 @@ struct Args {
     /// Show the title/menu overlay (P4 preview).
     #[arg(long, default_value_t = false)]
     menu: bool,
+    /// Play the complete playable demo: title card -> main menu -> race type
+    /// -> single race setup -> car showcase -> track slide -> loading -> grid
+    /// countdown -> race -> results. Needs a resolvable NFS4 installation
+    /// (--game <dir>, or the built-in auto-detection).
+    #[arg(long, default_value_t = false)]
+    demo: bool,
+    /// Frame-scheduled input for --demo (frame:action, comma separated), e.g.
+    /// "12:enter,24:enter,36:enter,48:enter,70:+w,400:-w". Actions: enter,
+    /// esc, up, down, left, right, space, +w/-w (hold/release driving keys).
+    #[arg(long)]
+    demo_script: Option<String>,
     /// Debug: place the camera beside the spawned car.
     #[arg(long, default_value_t = false)]
     car_view: bool,
@@ -140,6 +152,12 @@ fn main() -> Result<()> {
     }
     let screenshot = args.screenshot.clone().or(cfg.debug.screenshot.clone());
     let selftest = args.selftest || cfg.debug.selftest;
+    if args.demo && selftest {
+        anyhow::bail!("--selftest and --demo are mutually exclusive");
+    }
+    if args.demo_script.is_some() && !args.demo {
+        anyhow::bail!("--demo-script requires --demo");
+    }
 
     let data = resolve_game_data(game.as_deref());
     match &data {
@@ -719,7 +737,7 @@ fn main() -> Result<()> {
         }
     }
 
-    if args.menu {
+    if args.menu && !args.demo {
         if let Some(data) = &data {
             let page = std::env::var("NFS4_MENU_PAGE").unwrap_or_else(|_| "ADVGRPH".into());
             let path = format!("DATA/MENUS/{page}.MNU");
@@ -744,26 +762,28 @@ fn main() -> Result<()> {
         ]);
     }
 
-    if let (Some(data), Some(track)) = (&data, &track) {
-        match engine.load_track(data, track) {
-            Ok(()) => {
-                log::info!("loaded track {track}");
-                if !args.no_car || cfg.debug.hide_car {
-                    match engine.spawn_car_at_start(data, &car) {
-                        Ok(()) => {
-                            log::info!("spawned car {car}");
-                            if args.car_view {
-                                engine.view_car_side();
+    if !args.demo {
+        if let (Some(data), Some(track)) = (&data, &track) {
+            match engine.load_track(data, track) {
+                Ok(()) => {
+                    log::info!("loaded track {track}");
+                    if !args.no_car || cfg.debug.hide_car {
+                        match engine.spawn_car_at_start(data, &car) {
+                            Ok(()) => {
+                                log::info!("spawned car {car}");
+                                if args.car_view {
+                                    engine.view_car_side();
+                                }
+                                if want_drive {
+                                    engine.set_drive_mode(true);
+                                }
                             }
-                            if want_drive {
-                                engine.set_drive_mode(true);
-                            }
+                            Err(e) => log::warn!("car {car} not spawned: {e:#}"),
                         }
-                        Err(e) => log::warn!("car {car} not spawned: {e:#}"),
                     }
                 }
+                Err(e) => log::error!("track {track} failed to load: {e:#}"),
             }
-            Err(e) => log::error!("track {track} failed to load: {e:#}"),
         }
     }
 
@@ -1165,6 +1185,45 @@ fn main() -> Result<()> {
             anyhow::bail!("selftest: THRASH state register mismatch");
         }
         log::info!("selftest: readback enabled, state register OK");
+    }
+
+    if args.demo {
+        let data = data.as_ref().ok_or_else(|| {
+            anyhow::anyhow!(
+                "--demo needs a resolvable NFS4 installation (use --game <path> if auto-detection fails)"
+            )
+        })?;
+        if args.track.is_some()
+            || args.car.is_some()
+            || args.no_car
+            || args.drive
+            || args.car_view
+            || args.replay.is_some()
+            || args.menu
+        {
+            log::warn!(
+                "--demo ignores --track/--car/--no-car/--drive/--car-view/--replay/--menu; pick the car and location in the demo menus"
+            );
+        }
+        let script = args
+            .demo_script
+            .clone()
+            .or_else(|| std::env::var("NFS4_DEMO_SCRIPT").ok())
+            .unwrap_or_default();
+        demo::run_demo(demo::DemoRun {
+            sdl: &sdl,
+            window: &mut window,
+            engine: &mut engine,
+            data,
+            cfg: &cfg,
+            frame_limit,
+            screenshot: screenshot.as_deref(),
+            state_json: args.state_json.as_deref(),
+            save_dir: &save_dir,
+            script: &script,
+        })?;
+        log::info!("shutting down");
+        return Ok(());
     }
 
     let mouse = sdl.mouse();

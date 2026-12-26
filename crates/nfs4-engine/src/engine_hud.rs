@@ -58,6 +58,17 @@ impl Engine {
                     None
                 }
             });
+        // A track reload (or a re-spawn after the demo restart) replaces the
+        // HUD: release the previous sprite + font textures before overwriting,
+        // because `Texture` handles do not own their GPU image.
+        if let Some(old) = self.hud.take() {
+            for (tex, _, _) in old.sprites.values() {
+                self.thrash.free_texture(*tex);
+            }
+            if let Some(f) = old.font {
+                self.thrash.free_texture(f.texture);
+            }
+        }
         self.hud = Some(HudTextures {
             sprites,
             layout: hud.layout,

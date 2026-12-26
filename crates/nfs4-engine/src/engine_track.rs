@@ -1,10 +1,66 @@
 use super::*;
 
 impl Engine {
+    /// Release every texture that a track (re)load replaces.
+    ///
+    /// `Texture` is a copy handle, not RAII: overwriting `self.textures` or
+    /// clearing the sky / retail-HUD / journal blocks without `free_texture`
+    /// leaks the Vulkan image + slot. Front-end textures (`menu_atlas`,
+    /// `menu_background`, `frontend_art`) intentionally survive a track load;
+    /// `load_hud` frees the previous `hud` itself.
+    fn release_track_textures(&mut self) {
+        let map: Vec<Texture> = self.textures.values().copied().collect();
+        for tex in map {
+            self.thrash.free_texture(tex);
+        }
+        self.textures.clear();
+        let mut freed: Vec<Texture> = Vec::new();
+        freed.extend(
+            [
+                self.sky.take(),
+                self.start_light_atlas.take(),
+                self.start_light_glow.take(),
+                self.retail_hud_font.take(),
+                self.retail_hud_atlas.take(),
+                self.retail_hud_markers.take(),
+                self.glow_texture.take(),
+                self.cloud_texture.take(),
+                self.sky_cloud_texture.take(),
+                self.panorama_texture.take(),
+                self.journal_ovr_tex.take(),
+                self.journal_ovr125_tex.take(),
+            ]
+            .into_iter()
+            .flatten(),
+        );
+        freed.extend(self.retail_hud_mirror_tex.drain(..).flatten());
+        freed.extend(self.retail_owncar_tex_451.drain(..).flatten());
+        freed.extend(self.retail_owncar_tex_640.drain(..).flatten());
+        freed.extend(self.retail_rival_tex_640.drain(..).flatten());
+        freed.extend(self.sky_pano_textures.drain(..));
+        freed.extend(self.journal_pano.drain(..));
+        freed.extend(self.journal_trf_tex.drain(..));
+        freed.extend(self.dial_art.values().copied());
+        self.dial_art.clear();
+        // Standard gold_state replay textures (only set when NFS4_GOLD_STATE_DIR
+        // is active) are replaced at the end of load_track as well.
+        if let Some(gold) = self.gold_state.take() {
+            freed.extend(gold.owncar_texs.into_iter().flatten());
+            freed.extend(gold.rivals_texs.into_iter().flatten());
+            freed.extend(gold.mirror_texs.into_iter().flatten());
+        }
+        for tex in freed {
+            self.thrash.free_texture(tex);
+        }
+    }
+
     /// Replace the demo scene with a real track loaded from the retail data.
     pub fn load_track(&mut self, data: &GameData, name: &str) -> Result<()> {
         self.track_data = Some(data.clone());
         let mut assets = nfs4_assets::track::load(data, name)?;
+        // Only after the new assets decoded: a failed load keeps the previous
+        // track and its images intact. The new set is uploaded below.
+        self.release_track_textures();
         // Round564: debug-only sector allowed-set also removes procedural
         // object-billboard batches whose source block is not in the captured
         // retail 437770 traversal union. Only batches carrying block

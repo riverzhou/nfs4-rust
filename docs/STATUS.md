@@ -15,9 +15,10 @@
 | 当前分支 | `master` 唯一；旧分支 tip 归档在 tag `archive/pre-branch-cleanup-2026-12-26` |
 | 全内存 dump 对照代码 | 保留：`nfs4-memory`、`memjournal`、`memory_replay` / `frame_replay` / `journal_extract` / `dump_state` 等 |
 | 编译门 | x64 workspace、32 位 driver/host、Linux ARM64 core/tools 均以 `RUSTFLAGS=-D warnings` 0 warnings；driver 64 位 114 / 32 位 128 tests |
-| 核心测试（本轮） | engine 306、assets 53 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 通过；driver 64-bit 114、32-bit 128，32/64 host 冒烟通过 |
+| 核心测试（本轮） | engine 318、assets 59 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 通过；driver 64-bit 114、32-bit 128，32/64 host 冒烟通过 |
 | 原版游戏 Vulkan 驱动 | `nfs4-thrash-driver` → **`vulkan.dll`**（32 位，48 个导出）；`THRASH_DRIVERNAME` 选择，不覆盖 `vulkana.dll`；见 [THRASH_DLL.md](THRASH_DLL.md) |
 | 性能 / 缓存 | WGSL 离线 naga→SPIR-V；持久化 `VkPipelineCache` 默认 `cache/pipeline_cache.bin`，`NFS4_PIPELINE_CACHE` 可改/关闭；见 [PIPELINE_CACHE.md](PIPELINE_CACHE.md)（Snapdragon 870 未实机验证） |
+| **可玩 Demo 流程（新增）** | ✅ Windows 实机走查：`nfs4 --demo` 标题卡 → 主菜单 → 比赛类型 → 单场设置 → 选车 → 选赛道 → 读盘 → 8 s 倒计时 → GO → 驾驶 → 成绩 → 再来一局；原版 `SETUP.MNU`/`MAIN.MNU` 标签、车/赛道目录、幻灯片与 `fedata` 规格；见 [PLAYABLE_DEMO.md](PLAYABLE_DEMO.md) |
 | 清理/审计 | 689 本地 branches、235 origin branches、6 worktree 已清理；修复与回归见 [REPO_CLEANUP_2026-12-26.md](REPO_CLEANUP_2026-12-26.md) |
 
 ## 里程碑证据
@@ -44,3 +45,7 @@ python scripts/check_doc_links.py
 3. 旧抓帧 oracle 与历史 MAE 数字已经作废；保留的 `memory_replay` 代码用于全内存 dump 对照，
    不代表当前双帧验收。
 4. 全量 `cargo test --workspace` 会跑 `nfs4-align` 的 ~1M 行语料，有 OOM 风险；按 crate 运行即可。
+5. **可玩 Demo 的边界**：片头 FMV（`NFSTITLE.MAD` 等）未解码，标题卡用原版 TITLE 美术代替；
+   Career/Split Screen/Hot Pursuit/Knockout/Tournament/Options/Load/Credits 只提示未包含；
+   选车/设置/暂停/成绩页是自绘 Demo 布局，并非零售像素布局；玩法仍是现有引擎的预览级物理/AI；
+   其它平台仅编译检查，未实机。

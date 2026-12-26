@@ -1,6 +1,24 @@
 use super::*;
 
 impl Engine {
+    /// Texture handles are plain ids into the THRASH texture-slot table, not
+    /// RAII values. Replacing or clearing a map/field entry without releasing
+    /// the old handle leaks its GPU image, so re-spawn / re-load paths go
+    /// through this helper.
+    fn free_textures_with_prefix(&mut self, prefix: &str) {
+        let keys: Vec<String> = self
+            .textures
+            .keys()
+            .filter(|k| k.starts_with(prefix))
+            .cloned()
+            .collect();
+        for key in keys {
+            if let Some(tex) = self.textures.remove(&key) {
+                self.thrash.free_texture(tex);
+            }
+        }
+    }
+
     /// Place a car mesh at `position`, facing `yaw` radians around +Y.
     pub fn spawn_car(
         &mut self,
@@ -10,6 +28,9 @@ impl Engine {
         yaw: f32,
     ) -> Result<()> {
         let car = nfs4_assets::car::load(data, name)?;
+        // A re-spawn (Race Again / car change) replaces the "car:{page}"
+        // entries below; release the previous race's player pages first.
+        self.free_textures_with_prefix("car:");
         // Round 727: retail tints the player's own livery sheet exactly like the
         // rivals (sub_4EF920 / sub_508610). The R725 tick451 RDC texture 1005
         // bound to the own-car draws equals tint_rival_texture_hsv(car00.tga,
@@ -527,6 +548,9 @@ impl Engine {
                 rival_shadow_box,
             ) = match nfs4_assets::car::load(data, rival_car_name) {
                 Ok(rcar) => {
+                    // Release this grid slot's previous rival pages before
+                    // uploading the new ones (rival{i}:{page}).
+                    self.free_textures_with_prefix(&format!("rival{i}:"));
                     for (page, image) in &rcar.textures {
                         // Round320: page 0 is the FCE livery sheet.  Regenerate
                         // it with the retail tint conversion (sub_4EDF60 ->

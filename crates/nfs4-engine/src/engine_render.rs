@@ -26,6 +26,34 @@ impl Engine {
             return Ok(true);
         }
 
+        // The demo front end replaces the whole race frame (title, menus,
+        // loading, pause, results). It uses the same 4:3 letterbox rule.
+        let (w_extent, h_extent) = self.thrash.extent();
+        if self.frontend_overlay_active() {
+            let target = 4.0f32 / 3.0;
+            let screen_aspect = w_extent as f32 / h_extent.max(1) as f32;
+            let (lw, lh) = if self.widescreen {
+                (w_extent as f32, h_extent as f32)
+            } else if screen_aspect > target {
+                (h_extent as f32 * target, h_extent as f32)
+            } else {
+                (w_extent as f32, w_extent as f32 / target)
+            };
+            let ox = ((w_extent as f32 - lw) * 0.5) as u32;
+            let oy = ((h_extent as f32 - lh) * 0.5) as u32;
+            self.logical_offset = (ox, oy);
+            self.thrash.set_logical_rect(ox, oy, lw as u32, lh as u32);
+            self.logical_rect = (ox, oy, lw, lh);
+            self.draw_frontend(lw, lh)?;
+            if let Some((x, y, ww, hh, pixels)) = self.pending_rect_top.take() {
+                self.thrash.write_rect(x, y, ww, hh, &pixels)?;
+            }
+            self.thrash.end_frame()?;
+            self.frames += 1;
+            self.frames_presented += 1;
+            return Ok(true);
+        }
+
         // NFS4 draws a 4:3 frame; the reference screenshots show it letterboxed
         // inside 16:9. Render the scene + HUD in a centred 4:3 logical viewport.
         let (w, h) = self.thrash.extent();
@@ -2481,6 +2509,7 @@ impl Engine {
                         shadow.push(Rvx::from_clip(clip, lw, lh, col, 0.5, 0.5));
                     }
                 }
+                debug_assert_eq!(shadow.len() % 4, 0);
                 let first = self.thrash.upload_vertices(&shadow);
                 self.thrash.set_texture(None);
                 self.thrash.state.depth_test = true;
@@ -2488,9 +2517,7 @@ impl Engine {
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
                 self.thrash.draw_indices(
                     first,
-                    &(0..6)
-                        .flat_map(|q| [q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3])
-                        .collect::<Vec<_>>(),
+                    &quad_list_indices((shadow.len() / 4) as u32),
                     [1.0; 4],
                 )?;
                 self.thrash

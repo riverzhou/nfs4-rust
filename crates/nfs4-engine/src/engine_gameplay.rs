@@ -108,7 +108,8 @@ impl Engine {
         for r in &mut self.rivals {
             let rel = (r.s - player_s).rem_euclid(sp.total());
             // Rubber band: rivals behind speed up, those far ahead ease off.
-            let target = player_speed + (60.0 - rel).clamp(-12.0, 12.0) * 0.6;
+            let target =
+                player_speed + (60.0 - rel).clamp(-12.0, 12.0) * 0.6 + self.rival_difficulty_bonus;
             r.speed += (target - r.speed).clamp(-20.0, 20.0) * dt.min(0.1);
             r.speed = r.speed.clamp(20.0, 95.0);
             let prev_s = r.s;
@@ -411,6 +412,16 @@ impl Engine {
         if self.captured_freeze {
             return;
         }
+        // Playable-demo front end: title / menus / loading / pause / results
+        // own the frame and freeze the race simulation. Only `Racing` falls
+        // through to the normal engine below.
+        if let Some(fe) = self.frontend.as_mut() {
+            if fe.screen.blocks_simulation() {
+                fe.tick(dt);
+                return;
+            }
+            fe.tick(dt);
+        }
         // P2: advance the fixed 64 Hz simulation tick (retail dword_853B5C)
         // and drive the race clock / countdown from whole ticks. A frame may
         // contain 0, 1 or more ticks; the remainder stays in the accumulator.
@@ -500,6 +511,7 @@ impl Engine {
             self.update_wrong_way(dt);
             self.update_rivals(dt);
             self.apply_tunnel_reverb();
+            self.frontend_check_finish();
             return;
         }
         let speed = if input.boost { 120.0 } else { 25.0 };

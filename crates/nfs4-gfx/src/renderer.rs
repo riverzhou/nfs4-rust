@@ -989,6 +989,36 @@ pub struct Renderer {
     overlay_composite_framebuffers: Vec<vk::Framebuffer>,
     overlay_state: OverlayFrameState,
     render_pass_phase: RenderPassPhase,
+    /// Round 736 debug probe: per-sample MSAA depth readback (compute shader).
+    depth_dump: Option<DepthDump>,
+    depth_dump_recorded: bool,
+    depth_dump_written: bool,
+}
+
+/// Round 736: state for the env-gated (`NFS4_MSAA_DEPTH_DUMP=<path>`) compute
+/// probe that reads every sample of the main pass depth attachment.
+struct DepthDump {
+    pipeline: vk::Pipeline,
+    layout: vk::PipelineLayout,
+    set_layout: vk::DescriptorSetLayout,
+    pool: vk::DescriptorPool,
+    set: vk::DescriptorSet,
+    buffer: vk::Buffer,
+    memory: vk::DeviceMemory,
+    bytes: u64,
+    color_buffer: vk::Buffer,
+    color_memory: vk::DeviceMemory,
+    color_bytes: u64,
+    path: std::path::PathBuf,
+}
+
+const DEPTH_DUMP_X0: i32 = 1664;
+const DEPTH_DUMP_Y0: i32 = 896;
+const DEPTH_DUMP_W: u32 = 352;
+const DEPTH_DUMP_H: u32 = 80;
+
+fn depth_dump_requested() -> bool {
+    std::env::var_os("NFS4_MSAA_DEPTH_DUMP").is_some()
 }
 
 #[derive(Clone, Copy)]
@@ -1797,6 +1827,29 @@ impl Renderer {
             (None, None)
         };
 
+        // Round 736: optional per-sample depth probe.  Created lazily only when
+        // NFS4_MSAA_DEPTH_DUMP is set; it never touches the normal frame path.
+        let depth_dump = match std::env::var_os("NFS4_MSAA_DEPTH_DUMP") {
+            Some(path) => match create_depth_dump(
+                &instance,
+                &device,
+                physical,
+                depth_view,
+                msaa_view,
+                std::path::PathBuf::from(path),
+            ) {
+                Ok(d) => {
+                    log::info!("[DEBUG] MSAA depth probe armed");
+                    Some(d)
+                }
+                Err(e) => {
+                    log::error!("[DEBUG] MSAA depth probe unavailable: {e:#}");
+                    None
+                }
+            },
+            None => None,
+        };
+
         let mut renderer = Self {
             depth_bias: 0.0,
             // Round382: retail frame1455/1493 pipeline448 dynamic values are
@@ -1833,6 +1886,9 @@ impl Renderer {
             overlay_composite_framebuffers: Vec::new(),
             overlay_state: OverlayFrameState::default(),
             render_pass_phase: RenderPassPhase::Closed,
+            depth_dump,
+            depth_dump_recorded: false,
+            depth_dump_written: false,
             _entry: entry,
             instance,
             surface,
@@ -3518,11 +3574,17 @@ impl Renderer {
             layer1_used.unwrap_or(self.overlay_state.layer1_used) || self.overlay_state.layer1_used;
         let plan = plan_overlay_completion(self.render_pass_phase, used);
         if plan.end_open_pass {
+            let was_main = matches!(self.render_pass_phase, RenderPassPhase::Main);
             unsafe {
                 let cb = self.command_buffers[self.frame];
                 self.device.cmd_end_render_pass(cb);
             }
             self.render_pass_phase = RenderPassPhase::Closed;
+            if was_main {
+                // Round 736: main pass closed without an overlay pass.
+                let cb = self.command_buffers[self.frame];
+                self.record_depth_dump(cb);
+            }
         }
         if plan.run_composite_pass {
             let layers: &[u8] = if plan.draw_layers {
@@ -3556,6 +3618,10 @@ impl Renderer {
                     self.device.cmd_end_render_pass(cb);
                 }
                 self.render_pass_phase = RenderPassPhase::Closed;
+                // Round 736: the main pass just closed, the depth attachment is
+                // final.  Record the optional per-sample depth probe here.
+                let cb = self.command_buffers[self.frame];
+                self.record_depth_dump(cb);
             }
             RenderPassPhase::Overlay(current) => {
                 if current == layer {
@@ -4444,6 +4510,94 @@ impl Renderer {
         Ok(descriptor)
     }
 
+    /// Round 736: record the per-sample depth probe right after the main pass.
+    /// One compute dispatch reads all 8 samples of the MSAA D32 depth view and
+    /// stores them into the host-visible buffer; the host reads it after the
+    /// queue goes idle (see end_frame).
+    fn record_depth_dump(&mut self, cb: vk::CommandBuffer) {
+        // Only probe the frame that is actually being captured (capture_path /
+        // readback are armed right before the engine renders the last frame).
+        if self.depth_dump_recorded || (self.capture_path.is_none() && !self.readback) {
+            return;
+        }
+        self.depth_dump_recorded = true;
+        let Some(d) = self.depth_dump.as_ref() else {
+            return;
+        };
+        unsafe {
+            let barrier = vk::ImageMemoryBarrier::default()
+                .old_layout(vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
+                .new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
+                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .image(self.depth_image)
+                .subresource_range(
+                    vk::ImageSubresourceRange::default()
+                        .aspect_mask(vk::ImageAspectFlags::DEPTH)
+                        .base_mip_level(0)
+                        .level_count(1)
+                        .base_array_layer(0)
+                        .layer_count(1),
+                )
+                .src_access_mask(vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE)
+                .dst_access_mask(vk::AccessFlags::SHADER_READ);
+            let color_barrier = vk::ImageMemoryBarrier::default()
+                .old_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+                .new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
+                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .image(self.msaa_color_image)
+                .subresource_range(
+                    vk::ImageSubresourceRange::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR)
+                        .base_mip_level(0)
+                        .level_count(1)
+                        .base_array_layer(0)
+                        .layer_count(1),
+                )
+                .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)
+                .dst_access_mask(vk::AccessFlags::SHADER_READ);
+            self.device.cmd_pipeline_barrier(
+                cb,
+                vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
+                vk::PipelineStageFlags::COMPUTE_SHADER,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &[barrier, color_barrier],
+            );
+            self.device
+                .cmd_bind_pipeline(cb, vk::PipelineBindPoint::COMPUTE, d.pipeline);
+            self.device.cmd_bind_descriptor_sets(
+                cb,
+                vk::PipelineBindPoint::COMPUTE,
+                d.layout,
+                0,
+                &[d.set],
+                &[],
+            );
+            self.device
+                .cmd_dispatch(cb, DEPTH_DUMP_W.div_ceil(8), DEPTH_DUMP_H.div_ceil(8), 1);
+            let bb = vk::BufferMemoryBarrier::default()
+                .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+                .dst_access_mask(vk::AccessFlags::HOST_READ)
+                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .buffer(d.buffer)
+                .offset(0)
+                .size(vk::WHOLE_SIZE);
+            self.device.cmd_pipeline_barrier(
+                cb,
+                vk::PipelineStageFlags::COMPUTE_SHADER,
+                vk::PipelineStageFlags::HOST,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[bb],
+                &[],
+            );
+        }
+    }
+
     pub fn end_frame(&mut self) -> Result<()> {
         if draw_count_env() {
             let n = DRAWS.swap(0, std::sync::atomic::Ordering::Relaxed);
@@ -4747,6 +4901,42 @@ impl Renderer {
                 .signal_semaphores(&signal_semaphores);
             self.device
                 .queue_submit(self.queue, &[submit], self.in_flight[self.frame])?;
+
+            // Round 736: read the per-sample depth probe back to the host once.
+            if self.depth_dump_recorded && !self.depth_dump_written {
+                if let Some(d) = self.depth_dump.as_ref() {
+                    self.device.queue_wait_idle(self.queue)?;
+                    let ptr = self
+                        .device
+                        .map_memory(d.memory, 0, d.bytes, vk::MemoryMapFlags::empty())?;
+                    let data =
+                        std::slice::from_raw_parts(ptr as *const u8, d.bytes as usize).to_vec();
+                    self.device.unmap_memory(d.memory);
+                    std::fs::write(&d.path, &data)?;
+                    let cptr = self.device.map_memory(
+                        d.color_memory,
+                        0,
+                        d.color_bytes,
+                        vk::MemoryMapFlags::empty(),
+                    )?;
+                    let cdata = std::slice::from_raw_parts(
+                        cptr as *const u8,
+                        d.color_bytes as usize,
+                    )
+                    .to_vec();
+                    self.device.unmap_memory(d.color_memory);
+                    let mut cpath = d.path.clone().into_os_string();
+                    cpath.push(".color");
+                    std::fs::write(std::path::PathBuf::from(cpath), &cdata)?;
+                    log::info!(
+                        "[DEBUG] MSAA depth probe wrote {} bytes (depth) + {} bytes (color) to {}",
+                        d.bytes,
+                        d.color_bytes,
+                        d.path.display()
+                    );
+                }
+                self.depth_dump_written = true;
+            }
 
             if let Some((path, staging, memory, bytes)) = capture {
                 self.device.queue_wait_idle(self.queue)?;
@@ -5479,7 +5669,11 @@ fn create_depth(
             .array_layers(1)
             .samples(samples)
             .tiling(vk::ImageTiling::OPTIMAL)
-            .usage(vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT)
+            .usage(if depth_dump_requested() {
+                vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT | vk::ImageUsageFlags::SAMPLED
+            } else {
+                vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT
+            })
             .sharing_mode(vk::SharingMode::EXCLUSIVE);
         let image = device.create_image(&info, None).map_err(|e| {
             log::error!("[VULKAN] Failed to create depth image!");
@@ -5544,9 +5738,13 @@ fn create_color_target(
             .array_layers(1)
             .samples(samples)
             .tiling(vk::ImageTiling::OPTIMAL)
-            .usage(
-                vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSIENT_ATTACHMENT,
-            )
+            .usage(if depth_dump_requested() {
+                vk::ImageUsageFlags::COLOR_ATTACHMENT
+                    | vk::ImageUsageFlags::TRANSIENT_ATTACHMENT
+                    | vk::ImageUsageFlags::SAMPLED
+            } else {
+                vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSIENT_ATTACHMENT
+            })
             .sharing_mode(vk::SharingMode::EXCLUSIVE);
         let image = device.create_image(&info, None).map_err(|e| {
             log::error!("[QUALITY] Failed to create MSAA colour image.");
@@ -5666,6 +5864,182 @@ unsafe fn transition_frame_copy(
     );
 }
 
+/// Round 736: build the compute probe that reads every sample of the 8x MSAA
+/// depth attachment via `textureLoad` (a plain image->buffer copy is illegal
+/// for multisampled images, which is what made the R735 readback garbage).
+fn create_depth_dump(
+    instance: &ash::Instance,
+    device: &ash::Device,
+    physical: vk::PhysicalDevice,
+    depth_view: vk::ImageView,
+    color_view: vk::ImageView,
+    path: std::path::PathBuf,
+) -> Result<DepthDump> {
+    let spv = read_spv(include_bytes!(concat!(env!("OUT_DIR"), "/depth_dump.spv")))?;
+    unsafe {
+        let bindings = [
+            vk::DescriptorSetLayoutBinding::default()
+                .binding(0)
+                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                .descriptor_count(1)
+                .stage_flags(vk::ShaderStageFlags::COMPUTE),
+            vk::DescriptorSetLayoutBinding::default()
+                .binding(1)
+                .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                .descriptor_count(1)
+                .stage_flags(vk::ShaderStageFlags::COMPUTE),
+            vk::DescriptorSetLayoutBinding::default()
+                .binding(2)
+                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                .descriptor_count(1)
+                .stage_flags(vk::ShaderStageFlags::COMPUTE),
+            vk::DescriptorSetLayoutBinding::default()
+                .binding(3)
+                .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                .descriptor_count(1)
+                .stage_flags(vk::ShaderStageFlags::COMPUTE),
+        ];
+        let set_layout = device.create_descriptor_set_layout(
+            &vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings),
+            None,
+        )?;
+        let layout = device.create_pipeline_layout(
+            &vk::PipelineLayoutCreateInfo::default().set_layouts(&[set_layout]),
+            None,
+        )?;
+        let module = device.create_shader_module(
+            &vk::ShaderModuleCreateInfo::default().code(&spv),
+            None,
+        )?;
+        let stage = vk::PipelineShaderStageCreateInfo::default()
+            .stage(vk::ShaderStageFlags::COMPUTE)
+            .module(module)
+            .name(c"main");
+        let info = vk::ComputePipelineCreateInfo::default()
+            .stage(stage)
+            .layout(layout);
+        let pipeline = match device.create_compute_pipelines(
+            vk::PipelineCache::null(),
+            &[info],
+            None,
+        ) {
+            Ok(p) => p[0],
+            Err((_, e)) => {
+                device.destroy_shader_module(module, None);
+                return Err(e.into());
+            }
+        };
+        device.destroy_shader_module(module, None);
+        let pool_sizes = [
+            vk::DescriptorPoolSize::default()
+                .ty(vk::DescriptorType::SAMPLED_IMAGE)
+                .descriptor_count(2),
+            vk::DescriptorPoolSize::default()
+                .ty(vk::DescriptorType::STORAGE_BUFFER)
+                .descriptor_count(2),
+        ];
+        let pool = device.create_descriptor_pool(
+            &vk::DescriptorPoolCreateInfo::default()
+                .pool_sizes(&pool_sizes)
+                .max_sets(1),
+            None,
+        )?;
+        let set = device.allocate_descriptor_sets(
+            &vk::DescriptorSetAllocateInfo::default()
+                .descriptor_pool(pool)
+                .set_layouts(&[set_layout]),
+        )?[0];
+        let bytes = (DEPTH_DUMP_W * DEPTH_DUMP_H * 8 * 4) as u64;
+        let buffer = device.create_buffer(
+            &vk::BufferCreateInfo::default()
+                .size(bytes)
+                .usage(vk::BufferUsageFlags::STORAGE_BUFFER)
+                .sharing_mode(vk::SharingMode::EXCLUSIVE),
+            None,
+        )?;
+        let req = device.get_buffer_memory_requirements(buffer);
+        let props = instance.get_physical_device_memory_properties(physical);
+        let memory = allocate_memory(
+            instance,
+            device,
+            physical,
+            &req,
+            &props,
+            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+        )?;
+        device.bind_buffer_memory(buffer, memory, 0)?;
+        let color_bytes = (DEPTH_DUMP_W * DEPTH_DUMP_H * 8 * 16) as u64;
+        let color_buffer = device.create_buffer(
+            &vk::BufferCreateInfo::default()
+                .size(color_bytes)
+                .usage(vk::BufferUsageFlags::STORAGE_BUFFER)
+                .sharing_mode(vk::SharingMode::EXCLUSIVE),
+            None,
+        )?;
+        let creq = device.get_buffer_memory_requirements(color_buffer);
+        let color_memory = allocate_memory(
+            instance,
+            device,
+            physical,
+            &creq,
+            &props,
+            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+        )?;
+        device.bind_buffer_memory(color_buffer, color_memory, 0)?;
+        let depth_info = [vk::DescriptorImageInfo::default()
+            .image_view(depth_view)
+            .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
+        let color_info = [vk::DescriptorImageInfo::default()
+            .image_view(color_view)
+            .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
+        let buffer_info = [vk::DescriptorBufferInfo::default()
+            .buffer(buffer)
+            .offset(0)
+            .range(bytes)];
+        let color_buffer_info = [vk::DescriptorBufferInfo::default()
+            .buffer(color_buffer)
+            .offset(0)
+            .range(color_bytes)];
+        let writes = [
+            vk::WriteDescriptorSet::default()
+                .dst_set(set)
+                .dst_binding(0)
+                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                .image_info(&depth_info),
+            vk::WriteDescriptorSet::default()
+                .dst_set(set)
+                .dst_binding(1)
+                .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                .buffer_info(&buffer_info),
+            vk::WriteDescriptorSet::default()
+                .dst_set(set)
+                .dst_binding(2)
+                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                .image_info(&color_info),
+            vk::WriteDescriptorSet::default()
+                .dst_set(set)
+                .dst_binding(3)
+                .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                .buffer_info(&color_buffer_info),
+        ];
+        device.update_descriptor_sets(&writes, &[]);
+        Ok(DepthDump {
+            pipeline,
+            layout,
+            set_layout,
+            pool,
+            set,
+            buffer,
+            memory,
+            bytes,
+            color_buffer,
+            color_memory,
+            color_bytes,
+            path,
+        })
+    }
+}
+
 fn create_render_pass(
     device: &ash::Device,
     color_format: vk::Format,
@@ -5681,7 +6055,11 @@ fn create_render_pass(
             // game asks for it (the load slide draws sparsely on purpose and
             // expects the previous frame to stay on screen).
             .load_op(vk::AttachmentLoadOp::LOAD)
-            .store_op(vk::AttachmentStoreOp::DONT_CARE)
+            .store_op(if depth_dump_requested() {
+                vk::AttachmentStoreOp::STORE
+            } else {
+                vk::AttachmentStoreOp::DONT_CARE
+            })
             .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
             .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)
             .initial_layout(vk::ImageLayout::UNDEFINED)
@@ -5691,7 +6069,11 @@ fn create_render_pass(
             .format(depth_format)
             .samples(samples)
             .load_op(vk::AttachmentLoadOp::LOAD)
-            .store_op(vk::AttachmentStoreOp::DONT_CARE)
+            .store_op(if depth_dump_requested() {
+                vk::AttachmentStoreOp::STORE
+            } else {
+                vk::AttachmentStoreOp::DONT_CARE
+            })
             .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
             .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)
             .initial_layout(vk::ImageLayout::UNDEFINED)

@@ -6508,7 +6508,10 @@ impl Engine {
         // evaluated sector rule (candidate table order + view0 pass) and the
         // block provenance carried by the static batches; nothing here uses
         // the captured oracle draw numbers.
-        if self.frd_markings_active && self.sector_rule_outcome.is_some() {
+        if self.frd_markings_active
+            && self.sector_rule_outcome.is_some()
+            && std::env::var_os("NFS4_PURE_BATCH_ORDER").is_none()
+        {
             let cam = self.camera.position;
             let nearest = self
                 .vroad_pts
@@ -6680,6 +6683,9 @@ impl Engine {
                         // `sub_523810` walks the depth buckets from 3999 -> 0
                         // (farthest first); equal buckets keep insertion
                         // order (stable sort; `props` is in batch order).
+                        let keep_record_order =
+                            std::env::var_os("NFS4_PROPS_RECORD_ORDER").is_some();
+                        if !keep_record_order {
                         props.sort_by(|&a, &b| {
                             // The two global kind-1 horizon objects are
                             // appended to the depth-list tail by the last
@@ -6699,6 +6705,7 @@ impl Engine {
                                     .unwrap_or(std::cmp::Ordering::Equal)
                             })
                         });
+                        }
                         props_for_phase = props.clone();
                         for i in props {
                             if !placed[i] {
@@ -6808,7 +6815,26 @@ impl Engine {
                     records.push((insert, b, lo, hi, depth));
                 }
             }
-            records.sort_by(|a, b| b.4.total_cmp(&a.4));
+            if std::env::var_os("NFS4_PROPS_RECORD_ORDER").is_none() {
+                records.sort_by(|a, b| b.4.total_cmp(&a.4));
+            }
+            // Round 736 experiment: put the object-billboard records back in
+            // retail record order inside the slots the depth sort gave them.
+            if std::env::var_os("NFS4_OB_RECORD_ORDER").is_some() {
+                let is_ob = |b: usize| self.scene.batches[b].object_billboard;
+                let mut ob: Vec<(usize, usize, usize, usize, f32)> = records
+                    .iter()
+                    .filter(|r| is_ob(r.1))
+                    .copied()
+                    .collect();
+                ob.sort_by_key(|r| (r.1, r.2));
+                let mut it = ob.into_iter();
+                for r in records.iter_mut() {
+                    if is_ob(r.1) {
+                        *r = it.next().unwrap();
+                    }
+                }
+            }
             for (_, b, lo, hi, _) in records {
                 draw_items.push((b, Some((lo, hi))));
             }

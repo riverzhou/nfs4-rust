@@ -11,6 +11,29 @@ env:
   MACOSX_DEPLOYMENT_TARGET: "15.0"
 
 jobs:
+  # The repository has a historical formatting baseline that is not clean and
+  # must not be mass-formatted (AGENTS.md). Check only the Rust files changed
+  # by this push / pull request, which is the part a change owns.
+  fmt-changed:
+    name: rustfmt (changed files)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install rustfmt
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.0
+          components: rustfmt
+
+      - name: Check changed Rust files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/check_rustfmt_changed.sh "$BASE_SHA" "$HEAD_SHA"
+
   build:
     name: build (${{ matrix.os }})
     strategy:
@@ -46,20 +69,19 @@ jobs:
             libvulkan-dev vulkan-tools mesa-vulkan-drivers \
             libx11-dev libxext-dev libxrandr-dev libxi-dev libxcursor-dev \
             libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
-            libasound2-dev libpulse-dev libudev-dev libdrm-dev
+            libasound2-dev libpulse-dev libudev-dev libdrm-dev libxtst-dev
 
       - name: Install macOS build dependencies
         if: runner.os == 'macOS'
         run: brew install cmake ninja
 
-      - name: Format check
-        run: cargo fmt --all -- --check
-
       - name: Build
         run: cargo build --workspace --release --locked --target ${{ matrix.target }}
 
       - name: Test
-        run: cargo test --workspace --release --locked --target ${{ matrix.target }}
+        # nfs4-align is a ~1M-line alignment corpus whose test build is known
+        # to risk OOM on hosted runners; AGENTS.md excludes it from regular runs.
+        run: cargo test --workspace --exclude nfs4-align --release --locked --target ${{ matrix.target }}
 
   linux-smoke:
     name: linux smoke test (lavapipe + Xvfb)
@@ -77,7 +99,7 @@ jobs:
             libvulkan-dev vulkan-tools mesa-vulkan-drivers mesa-utils \
             libx11-dev libxext-dev libxrandr-dev libxi-dev libxcursor-dev \
             libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
-            libasound2-dev libpulse-dev libudev-dev libdrm-dev
+            libasound2-dev libpulse-dev libudev-dev libdrm-dev libxtst-dev
       - name: Build debug binary
         run: cargo build -p nfs4
       - name: Render one frame on llvmpipe (no game data, demo scene)

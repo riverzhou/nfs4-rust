@@ -305,7 +305,7 @@ C compiler or linker is involved during the build.**
 | **Menus / career / saves** | 🟢 menus usable | MNU/FEART pages, YAML config, `SAVEDATA` binary read/write; career/CDB/replay incomplete |
 | **Playable demo flow** | 🟢 `--demo` walks end to end | Title card → main menu → race type → single-race setup → car/track select → loading → 8 s countdown → GO → drive → results; retail menu/car/track tables; see [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md) |
 | **Platforms** | ✅ Windows hardware; 🟡 Linux/macOS/ARM64 awaiting hardware validation | [docs/PLATFORMS.md](docs/PLATFORMS.md), [docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md) |
-| **Quality gate** | ✅ zero warnings + relevant crate tests + gold rerun | `cargo check --workspace --all-targets` **0 warnings**, 32-bit driver/host **0 warnings**, Linux ARM64 core/tools **0 warnings**; engine 318, assets 59 (+1 ignored), memory 59, staterender 25+8, vfs 5, gfx 24 tests pass; docs links / gold / state checks pass |
+| **Quality gate** | ✅ zero warnings + relevant crate tests + gold rerun | `cargo check --workspace --all-targets` **0 warnings**, 32-bit driver/host **0 warnings**, Linux ARM64 core/tools **0 warnings**; on WSL the full aarch64 workspace (except `nfs4-align`) `--all-targets` check is **0 warnings**; engine 318, assets 59 (+1 ignored), memory 59, staterender 25+8, vfs 5, gfx 24 tests pass; docs links / gold / state checks pass |
 
 ---
 
@@ -378,6 +378,8 @@ cargo fmt --all -- --check
 RUSTFLAGS="-D warnings" cargo check --workspace --all-targets
 RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
 RUSTFLAGS="-D warnings" cargo check --target aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools
+# wider ARM64 workspace check (verified locally under WSL; needs gcc-aarch64-linux-gnu + libc6-dev-arm64-cross)
+# RUSTFLAGS="-D warnings" cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets
 cargo test -p nfs4-engine --lib
 cargo test -p nfs4-assets -p nfs4-memory -p nfs4-staterender -p nfs4-vfs -p nfs4-gfx
 python scripts/check_doc_links.py

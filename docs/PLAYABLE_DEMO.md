@@ -110,7 +110,7 @@ width/height/engine/displacement/power/torque/redline/brakes/tyres/top speed/
    与暂停页是 Demo 自绘。没有回放/幽灵/存档/生涯。
 6. **音频**：只用到现有引擎声、打滑、撞击和 `MENU1.ASF` 循环；没有做逐赛道
    BGM 切换、原版菜单音效计时刻或 eacsnd 事件对齐。
-7. **只在 Windows 11 + RTX 4090 实机走查**；aarch64 的 core/tools check 覆盖 `nfs4-assets`（含新 `fedata`）等纯 Rust 核心，但 `nfs4-engine`/`nfs4` 的 aarch64 检查本轮未完成（SDL3 的交叉编译需要本机没有的 `aarch64-linux-gnu-gcc`）。
+7. **只在 Windows 11 + RTX 4090 实机走查**；2026-12-26 起在 WSL 里补齐 Rust 1.98.0 + `aarch64-unknown-linux-gnu` + `gcc-aarch64-linux-gnu`/`libc6-dev-arm64-cross`，`cargo check --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets` 通过（覆盖 `nfs4-assets`（含新 `fedata`）、`nfs4-engine`、`nfs4` 等）；**没有做 aarch64 实机运行验证**。
 
 ## 实现位置
 
@@ -141,8 +141,9 @@ RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc \
   -p nfs4-thrash-driver -p nfs4-thrash-host                             # 0 warnings
 RUSTFLAGS="-D warnings" cargo check --target aarch64-unknown-linux-gnu \
   -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools               # 0 warnings
-# 注：以上 aarch64 范围含 nfs4-assets(新 fedata)，但**不含** nfs4-engine/nfs4：
-#     本机没有 aarch64-linux-gnu-gcc，SDL3 交叉构建过不去（未测，不声称通过）。
+# 2026-12-26：WSL（Rust 1.98.0 + gcc-aarch64-linux-gnu + libc6-dev-arm64-cross）另跑：
+#   cargo check --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets
+#   → 0 warnings；含 nfs4-engine/nfs4 与 SDL3 交叉构建。仍无 aarch64 实机运行验证。
 ./target/debug/nfs4-state-render tick451   # exit 0, 0 diff
 ./target/debug/nfs4-state-render tick640   # exit 4, 1 px known issue（不变）
 bash scripts/demo_walkthrough.sh E:/NFS4    # 重生成 docs/images/demo/*.png

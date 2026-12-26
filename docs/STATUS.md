@@ -14,7 +14,7 @@
 | 标准工具 | `nfs4-state-render`（渲染+对比）、`nfs4-state-dump`（capture/convert） |
 | 当前分支 | `master` 唯一；旧分支 tip 归档在 tag `archive/pre-branch-cleanup-2026-12-26` |
 | 全内存 dump 对照代码 | 保留：`nfs4-memory`、`memjournal`、`memory_replay` / `frame_replay` / `journal_extract` / `dump_state` 等 |
-| 编译门 | x64 workspace、32 位 driver/host、Linux ARM64 core/tools 均以 `RUSTFLAGS=-D warnings` 0 warnings；driver 64 位 114 / 32 位 128 tests |
+| 编译门 | x64 workspace、32 位 driver/host、Linux ARM64 core/tools 均以 `RUSTFLAGS=-D warnings` 0 warnings；WSL 上 aarch64 整个 workspace（除 `nfs4-align`）`--all-targets` 也 0 warnings；driver 64 位 114 / 32 位 128 tests |
 | 核心测试（本轮） | engine 318、assets 59 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 通过；driver 64-bit 114、32-bit 128，32/64 host 冒烟通过 |
 | 原版游戏 Vulkan 驱动 | `nfs4-thrash-driver` → **`vulkan.dll`**（32 位，48 个导出）；`THRASH_DRIVERNAME` 选择，不覆盖 `vulkana.dll`；见 [THRASH_DLL.md](THRASH_DLL.md) |
 | 性能 / 缓存 | WGSL 离线 naga→SPIR-V；持久化 `VkPipelineCache` 默认 `cache/pipeline_cache.bin`，`NFS4_PIPELINE_CACHE` 可改/关闭；见 [PIPELINE_CACHE.md](PIPELINE_CACHE.md)（Snapdragon 870 未实机验证） |

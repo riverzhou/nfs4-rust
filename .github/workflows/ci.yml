@@ -63,7 +63,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build build-essential pkg-config \
+            cmake ninja-build build-essential pkg-config gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
             libvulkan-dev vulkan-tools mesa-vulkan-drivers \
             libx11-dev libxext-dev libxrandr-dev libxi-dev libxcursor-dev \
             libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
@@ -81,6 +81,14 @@ jobs:
         # to risk OOM on hosted runners; AGENTS.md excludes it from regular runs.
         run: cargo test --workspace --exclude nfs4-align --release --locked --target ${{ matrix.target }}
 
+      - name: Check all targets
+        # AGENTS.md requires `cargo check --workspace --all-targets`.  The
+        # nfs4-align test targets are never compiled by `cargo test` above
+        # (excluded there because its release test build/run risks OOM on
+        # hosted runners); `cargo check` type-checks them without codegen or
+        # running.
+        run: cargo check --workspace --all-targets --locked --target ${{ matrix.target }}
+
       # The two cross-target checks required by AGENTS.md §0.0/§9: warnings
       # are failures there as well, not only on the three native builds above.
       - name: Install 32-bit Windows target
@@ -88,14 +96,17 @@ jobs:
         run: rustup target add i686-pc-windows-msvc
       - name: Check 32-bit THRASH driver and host
         if: runner.os == 'Windows'
-        run: cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
+        run: cargo check --locked --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
 
       - name: Install Linux ARM64 target
         if: runner.os == 'Linux'
         run: rustup target add aarch64-unknown-linux-gnu
       - name: Check Linux ARM64 core and tools
         if: runner.os == 'Linux'
-        run: cargo check --target aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools
+        run: cargo check --locked --target aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools
+      - name: Check Linux ARM64 workspace (SDL3 cross build)
+        if: runner.os == 'Linux'
+        run: cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets
 
   linux-smoke:
     name: linux smoke test (lavapipe + Xvfb)
@@ -115,10 +126,10 @@ jobs:
             libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
             libasound2-dev libpulse-dev libudev-dev libdrm-dev libxtst-dev
       - name: Build debug binary
-        run: cargo build -p nfs4
+        run: cargo build --locked -p nfs4
       - name: Render one frame on llvmpipe (no game data, demo scene)
         run: |
-          set -eux
+          set -euxo pipefail
           export VK_DRIVER_FILES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -1)"
           export SDL_VIDEODRIVER=x11
           xvfb-run -a -s "-screen 0 1920x1080x24" \
@@ -126,7 +137,7 @@ jobs:
           test -s build/ci_smoke.png
       - name: THRASH readback selftest
         run: |
-          set -eux
+          set -euxo pipefail
           export VK_DRIVER_FILES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -1)"
           export SDL_VIDEODRIVER=x11
           xvfb-run -a -s "-screen 0 1920x1080x24"             ./target/debug/nfs4 --selftest --frames 10 2>&1 | tee selftest.log

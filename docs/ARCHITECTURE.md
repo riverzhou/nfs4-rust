@@ -40,15 +40,19 @@
 
 ### 平台边界（2026-12-26）
 
-平台差异只存在于两个边界模块，渲染器与驱动核心保持平台无关：
+平台相关的系统 API 调用集中在两个边界模块，渲染器与驱动核心保持平台无关：
 
 - **`nfs4-gfx/src/renderer/platform/`**：`mod.rs` 定义 `SurfaceSource`（SDL / Win32）
   与编译时选中的 `Platform`；`windows.rs` 收拢 Win32 surface、FSE
   （`VK_EXT_full_screen_exclusive`）/ HWND 恢复、高精度 waitable timer 与 Win32
   Vulkan loader；`unix.rs` 收拢 Linux/macOS 的 loader 与 macOS portability
   enumeration。`pipeline_cache` 的原子替换也走该模块。共享的
-  `renderer.rs`/`init.rs`/`window.rs`/`helpers.rs`/`depth_frame.rs` 不再含
-  OS `cfg` 分支（仅保留 Windows 专属公开构造器 `new_win32` 的 API 门）。
+  `renderer.rs`/`init.rs`/`window.rs`/`helpers.rs`/`depth_frame.rs` 不再有 OS
+  行为分支，仍保留 Windows 专属公开构造器 `new_win32` 的 API 门，以及
+  `alternate_present_mode` 的 `cfg(any(windows, test))`（FSE 模式选择，所有平台
+  的单测都覆盖它）。`thrash.rs` 中既有的 `host-gamma-state` 分支未动，它不是
+  OS 差异；renderer 模块里既有的 no-SDL / 非 Windows lint allow 也不属于 OS
+  行为分支。
 - **`nfs4-thrash-driver/src/platform/`**：Windows 直接 re-export 真实
   `gpu`/`win32` 模块；其他平台提供同签名的惰性 stub（返回 `false`/`None`/无操作），
   由调用方自然落到 CPU 状态模型。驱动 `lib.rs` 不再在每次 GPU/Win32 调用处写

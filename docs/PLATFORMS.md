@@ -462,6 +462,10 @@ Rules that matter across all three drivers: keep SPIR-V targeting **Vulkan 1.3**
 
 ## 8. Scripts and CI
 
+> **2026-12-26 注**：下表是对旧 workflow 的审查记录，保留作历史。其中第 1、3、5、6、9 项
+> 已在当前 `.github/workflows/ci.yml` 处理；现状以
+> [PLATFORM_VERIFICATION.md](PLATFORM_VERIFICATION.md) 的「CI 说明」与 workflow 为准。
+
 `scripts/build.sh` (positional target) and `scripts/run.sh` exist **[V]**; `.github/workflows/ci.yml` already builds the three targets **[V]**. Review of that workflow against the verified facts above — no files were changed:
 
 | # | Finding | Fix |

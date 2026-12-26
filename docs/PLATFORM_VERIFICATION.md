@@ -9,15 +9,49 @@ lavapipe + Xvfb 的一帧渲染与 THRASH readback 自检，在 macOS 26（arm64
 build/test。macOS 上的 Vulkan 实机运行（KosmicKrisp）与真实 GPU 的 Ubuntu
 验证仍待本地按本文件执行。
 
+## 2026-12-26 复核（在 `b53aefea` 之上修复后）
+
+本地在 Windows 11 + RTX 4090 与 WSL2（Ubuntu 24.04 x64；Rust 1.98.0，target
+`aarch64-unknown-linux-gnu`，`gcc-aarch64-linux-gnu` 13.3、`libc6-dev-arm64-cross`，SDL3 由
+`sdl3-sys` 的 CMake 交叉构建）重新验证：
+
+| 检查（均 `RUSTFLAGS="-D warnings"`） | 结果 |
+|---|---|
+| Windows `cargo check --locked --workspace --all-targets` | ✅ 0 warning |
+| Windows i686 `cargo check --locked --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host` | ✅ 0 warning |
+| Windows `cargo test --locked --workspace --exclude nfs4-align` | ✅ 32 个测试二进制，667 passed / 0 failed / 2 ignored |
+| WSL Linux x64 `cargo test --locked --workspace --exclude nfs4-align` | ✅ 32 个，642 passed / 0 failed / 2 ignored |
+| WSL `cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets` | ✅ 0 warning（gfx 带 `sdl`、engine、audio、app、staterender、driver、host 全量） |
+| WSL Linux x64 `cargo check --locked --workspace --all-targets` | ✅ 0 warning（含 `nfs4-align` 测试目标；与 CI 新增的 all-targets 步骤相同） |
+| `cargo fmt --all -- --check`、`python scripts/check_doc_links.py` | ✅ |
+| `nfs4-state-render tick451` / `tick640` | ✅ 0 diff / 1 px `(1517,144)` known issue 不变 |
+
+本轮 4 路独立只读复审发现并修复的回归（都由 `b53aefea` 的平台抽象引入）：
+
+- `replace_win32_window` 在 `Platform::create_swapchain` 之后才 `set_hwnd(hwnd)`，FSE 的
+  `hmonitor` 与前台重试因此用旧 HWND（重构前用的是新 `hwnd` 参数）→ 现在先发布新 HWND 再建
+  swapchain。
+- `readrect` 非 32 bpp 且 GPU active 时，`gpu::readrect` 失败后会落入陈旧 CPU 影子并返回 1
+  （重构前返回 0）→ 恢复失败返回 0。
+- 非 Windows 的 `clearwindow_impl(Some(load_slide))` 把空 stub 当 GPU 已接管而跳过 CPU 清屏 →
+  `platform::capture_load_frame() -> bool`：Windows 返回 true（GPU 接管），其它平台 false，
+  共享核心照旧清 CPU 影子。
+
+另：`--demo` 840 帧竞速 smoke 的截图与 `docs/images/demo/08_racing.png` 字节一致（sha256
+`8a06e3dd…`）；复审的另外两条 LOW 已处理 —— FSE 初始化改用 probe 快照（不二次读取全局 flag），
+`about()` 的三个 `nfs4-gfx` 显示配置保持跨平台统一调用并加注释（非 Windows 无 GPU 后端时为空操作）。
+
 ## 一键验证脚本
 
 ```bash
 scripts/verify_platform.sh /path/to/NFS4
 ```
 
-依次执行：rustc/cargo 版本 → `cargo fmt --check` → `clippy -D warnings` →
-`build --locked` → `test --locked` → `--selftest`（无 Vulkan 时跳过并告警）→
+依次执行：rustc/cargo 版本 → `cargo fmt --check` → `build --locked` →
+`test --workspace --exclude nfs4-align --locked` → `--selftest`（无 Vulkan 时跳过并告警）→
 `nfs4-tools verify`（有游戏目录时）→ UK 截图写入 `target/platform.png`。
+（2026-12-26 起脚本去掉了 clippy 门，并按 AGENTS 排除 `nfs4-align`：clippy 仍有历史生成
+代码告警，不是验收门；`cargo test --workspace` 有 OOM 风险。）
 
 ## Windows 10/11
 
@@ -53,7 +87,7 @@ scripts/verify_platform.sh /path/to/NFS4
 | 项 | Windows | macOS 26 | Ubuntu 26.04 |
 |---|---|---|---|
 | build/test | ✅（本机） | ✅（CI：macOS 26） | ✅（CI：ubuntu-26.04） |
-| clippy `-D warnings` | ✅（本机） | ⬜ | ⬜ |
+| clippy `-D warnings` | ⚠️ 历史生成代码仍有告警，非验收门 | ⬜ | ⬜ |
 | `--selftest` | ✅ | ⬜（需 KosmicKrisp/MoltenVK） | ✅（CI：lavapipe） |
 | `verify` 1,279 文件 | ✅ | ⬜ | ⬜ |
 | UK 截图 | ✅ | ⬜ | ⬜ |
@@ -67,10 +101,18 @@ scripts/verify_platform.sh /path/to/NFS4
 `MACOSX_DEPLOYMENT_TARGET=26.0` 以匹配项目最低目标。
 CI 门：`rustfmt (whole workspace)` 跑全量 `cargo fmt --all -- --check`（全仓已于
 2026-12-26 格式化）；build/test 在三个平台上都带 `RUSTFLAGS="-D warnings"`（warning 即
-失败，不再只依赖 Windows 本机检查），并统一设置 `--locked`，同时还跑 AGENTS 的
-i686 Windows driver/host 与 Linux ARM64 core/tools 零 warning check；测试排除约 1M 行的
-`nfs4-align` 语料以免 hosted runner OOM；Linux smoke 依赖含 `libxtst-dev`
-（SDL3 X11 XTEST 所需）；`docs local links` 在 Linux 上执行跨平台的链接检查。
+失败，不再只依赖 Windows 本机检查），并统一设置 `--locked`（含 smoke 的 debug build 与
+三条 cross-target check）。三个 native job 在 test 之后还跑
+`cargo check --workspace --all-targets --locked --target <matrix target>`：`cargo test`
+排除了 `nfs4-align`（其 release 测试构建/运行在 hosted runner 上有 OOM 风险），这里的
+`--all-targets` 只做 check（无 codegen/link/运行），本地 Windows/Linux 已验证。Linux job 还安装
+`gcc-aarch64-linux-gnu` 与 `libc6-dev-arm64-cross`（后者只被 gcc 包 Recommend，
+`--no-install-recommends` 不会自动装），再跑整个 workspace（除 `nfs4-align`）的
+`cargo check --locked --target aarch64-unknown-linux-gnu --all-targets`（含 SDL3 交叉构建），
+补上此前只检查 core/tools 的覆盖面。此外还跑 AGENTS 的
+i686 Windows driver/host 与 Linux ARM64 core/tools 零 warning check；Linux smoke 依赖含
+`libxtst-dev`（SDL3 X11 XTEST 所需），步骤里 `set -o pipefail` 让 `nfs4` 的非零退出码
+不再被 `tee` 掩盖；`docs local links` 在 Linux 上执行跨平台的链接检查。
 macOS 的 Vulkan 实机运行与真实 GPU 的 Ubuntu 验证仍需本地执行。
 
 ## 音频 A/V 漂移（179 轮，Windows 11 + WASAPI）
@@ -85,7 +127,7 @@ macOS 的 Vulkan 实机运行与真实 GPU 的 Ubuntu 验证仍需本地执行�
 
 修复前同一测量为 **2176 ms**（回调按字节/8 产帧，设备欠载）。
 
-## 交叉编译检查（181 轮，Windows 主机）
+## 交叉编译检查（历史：181 轮，Windows 主机）
 
 | 目标 | crate | 结果 |
 |---|---|---|
@@ -97,6 +139,9 @@ macOS 的 Vulkan 实机运行与真实 GPU 的 Ubuntu 验证仍需本地执行�
 结论：纯 Rust 的格式/资源层已证明可跨目标编译；图形/音频/应用层需要目标平台
 工具链（macOS: Xcode CLT + SDL3；Ubuntu 26.04: build-essential、cmake、libvulkan-dev、
 SDL3 依赖），只能在实机验证——P5 仍未达标。
+
+（这是当时 Windows 主机没有 Linux/ARM64 C 工具链时的结论，已过时：当前 CI 与 2026-12-26 的
+WSL 检查已覆盖 gfx/engine/app 的 Linux 构建与 aarch64 交叉构建，见本文开头。）
 
 ## 最终验收证据（198 轮，Windows 11 / RTX 4090）
 

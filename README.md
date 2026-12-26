@@ -269,7 +269,7 @@ gold_state/           标准状态目录 tick451 / tick640（JSON + FSH + 共享
 | **菜单 / 生涯 / 存档** | 🟢 菜单可用 | MNU/FEART 页面、YAML 配置、`SAVEDATA` 二进制读写；生涯/CDB/回放未完成 |
 | **可玩 Demo 流程** | 🟢 `--demo` 全流程可走 | 标题卡→主菜单→比赛类型→单场设置→选车/选赛道→读盘→8 s 倒计时→GO→驾驶→成绩；原版菜单/车辆/赛道数据表；见 [docs/PLAYABLE_DEMO.md](docs/PLAYABLE_DEMO.md) |
 | **平台** | ✅ Windows 实机；🟡 Linux/macOS/ARM64 待实机复验 | [docs/PLATFORMS.md](docs/PLATFORMS.md)、[docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md) |
-| **质量门** | ✅ 零 warning + 相关 crate 测试 + 金标准复跑 | `cargo check --workspace --all-targets` **0 warnings**，32 位 driver/host **0 warnings**，Linux ARM64 core/tools **0 warnings**；engine 318、assets 59 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 tests 通过；文档链接 / 金标准 / state 校验通过 |
+| **质量门** | ✅ 零 warning + 相关 crate 测试 + 金标准复跑 | `cargo check --workspace --all-targets` **0 warnings**，32 位 driver/host **0 warnings**，Linux ARM64 core/tools **0 warnings**；WSL 上 aarch64 整个 workspace（除 `nfs4-align`）`--all-targets` check **0 warnings**；engine 318、assets 59 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 tests 通过；文档链接 / 金标准 / state 校验通过 |
 
 ---
 
@@ -337,6 +337,8 @@ cargo fmt --all -- --check
 RUSTFLAGS="-D warnings" cargo check --workspace --all-targets
 RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
 RUSTFLAGS="-D warnings" cargo check --target aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools
+# 更全的 ARM64 workspace 检查（WSL 已本地验证；需 gcc-aarch64-linux-gnu + libc6-dev-arm64-cross）
+# RUSTFLAGS="-D warnings" cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets
 cargo test -p nfs4-engine --lib
 cargo test -p nfs4-assets -p nfs4-memory -p nfs4-staterender -p nfs4-vfs -p nfs4-gfx
 python scripts/check_doc_links.py

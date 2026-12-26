@@ -1,23 +1,26 @@
 # Linux / Snapdragon 870（Adreno 650）运行说明
 
-> **验证状态**：截至 2026-12-26，金标准与自动化 CI 只在 Windows 11 / RTX 4090 上完成；
-> Linux x86_64 只有构建配置/冒烟级别说明。**aarch64 Linux + Snapdragon 870 尚未实机验证**，
+> **验证状态**：截至 2026-12-26，金标准只在 Windows 11 / RTX 4090 上完成；CI 已在
+> Windows x64、Ubuntu 26.04 x64、macOS 26 arm64 上 build/test（含 Linux lavapipe smoke），
+> 并有 i686 与 Linux aarch64 检查。**aarch64 Linux + Snapdragon 870 尚未实机验证**，
 > 下面是可执行的移植/验证步骤，不代表已经通过验收。
 >
 > **已做的 ARM64 交叉检查**：`RUSTFLAGS="-D warnings" cargo check --target
 > aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools`
 > 通过（0 warnings）；同时修复了 `c_char` 在 Linux aarch64 上为 `u8`（x64 为 `i8`）导致的
-> `frame_replay` 编译失败，以及 `rdcap`/`replay` 的硬编码 `*const i8`。完整 SDL3 应用需要
-> aarch64 C 工具链/sysroot 交叉构建（本机无该 sysroot，CMake 在此步失败，不是 Rust 代码问题），
-> 因此仍需设备实机验证；详见下方构建步骤。
+> `frame_replay` 编译失败，以及 `rdcap`/`replay` 的硬编码 `*const i8`。2026-12-26 起在 WSL2 里
+> 装好 Rust 1.98.0 与 `gcc-aarch64-linux-gnu` 后，`cargo check --locked --target
+> aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets` 也通过（含 SDL3 交叉
+> 构建的 gfx/engine/audio/app），但仍不等于实机运行验收；详见下方构建步骤。
 
 ## 1. 平台事实
 
 - Snapdragon 870（SM8250-AC）集成 **Adreno 650**；Linux 上通常走 Mesa 的 **Turnip**
   （`freedreno`）Vulkan 驱动，配合主线内核的 `msm` DRM 驱动。
 - 本项目目标平台之一为 Linux；Rust target 是 **`aarch64-unknown-linux-gnu`**。
-  当前 CI/文档的主 Linux target 是 `x86_64-unknown-linux-gnu`；aarch64 需要自行安装 target 并
-  在设备上构建（或提供 aarch64 sysroot 交叉编译）。
+  CI 在 `x86_64-unknown-linux-gnu` 上 build/test，并在同一 Linux job 里做 aarch64 交叉 check
+  （安装 Rust target、`gcc-aarch64-linux-gnu` 与 `libc6-dev-arm64-cross`）；aarch64 的完整链接
+  与运行仍需设备或带目标 sysroot 的交叉构建。
 - 本项目没有 Android APK/Java 代码；这里说的是完整 Linux（例如 postmarketOS/Ubuntu/Debian
   ARM64）上的本机运行。
 
@@ -54,15 +57,19 @@ cargo test  -p nfs4-engine --lib
 ### x86_64 主机交叉编译
 
 ```bash
+sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross
 rustup target add aarch64-unknown-linux-gnu
-# 需要 aarch64 cross gcc/g++/ar、aarch64 sysroot 和 Vulkan/EGL/SDL3 所需 headers；
-# 若 SDL3 的 cmake 构建需要目标 sysroot，设置 CMAKE_TOOLCHAIN_FILE 或使用设备本机构建。
+# 已验证：SDL3 由 cc/CMake 交叉构建，整个 workspace（除 nfs4-align）的 check 通过
+cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets
+# 完整链接的 release 构建需要另外配置 aarch64 sysroot/linker（本仓未验证该链接）
 cargo build --release --target aarch64-unknown-linux-gnu -p nfs4
 ```
 
 `cargo` 在宿主机上只提供 `std`，没有目标 linker 与 SDL3 的 C 依赖；因此 **交叉编译不是只装
-target 就能完成**。若只做代码/格式验证，`cargo check -p nfs4-assets -p nfs4-vfs -p nfs4-memory
---target aarch64-unknown-linux-gnu` 不需要 linker（需在宿主机装上 target）。
+target 就能完成**：`gcc-aarch64-linux-gnu` 只把 `libc6-dev-arm64-cross` 列为 Recommends，
+`--no-install-recommends` 时要显式装它（否则 SDL3 的 C 源码缺目标 libc 头）。WSL 中已验证
+`cargo check --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets`
+通过（含 SDL3 交叉构建）；这只是编译检查，不等于 aarch64 实机运行验收。
 
 ## 4. 加速：`VkPipelineCache` 与 Mesa 缓存
 

@@ -3,9 +3,11 @@
 目标平台：Windows 10/11 x64、macOS 26+ Apple Silicon（KosmicKrisp ICD）、
 Ubuntu 26.04+ x64（Mesa lavapipe 可用作无 GPU CI 的软件 Vulkan）。
 
-**当前状态（诚实）**：Windows 11 + RTX 4090 已验证；macOS 26 / Ubuntu 26.04
-**尚未在真机运行**，CI 配置已准备好但 GitHub 暂无 `macos-26`/`ubuntu-26.04`
-公共 runner（见 `.github/workflows/ci.yml` 注释）。
+**当前状态（诚实）**：Windows 11 + RTX 4090 已验证。GitHub 公共 runner
+`ubuntu-26.04` / macOS 26（arm64）现在可用：CI 在 Ubuntu 26.04 上跑 build/test 以及
+lavapipe + Xvfb 的一帧渲染与 THRASH readback 自检，在 macOS 26（arm64）上跑
+build/test。macOS 上的 Vulkan 实机运行（KosmicKrisp）与真实 GPU 的 Ubuntu
+验证仍待本地按本文件执行。
 
 ## 一键验证脚本
 
@@ -50,8 +52,9 @@ scripts/verify_platform.sh /path/to/NFS4
 
 | 项 | Windows | macOS 26 | Ubuntu 26.04 |
 |---|---|---|---|
-| build/test/clippy | ✅（本机） | ⬜ | ⬜ |
-| `--selftest` | ✅ | ⬜（需 KosmicKrisp/MoltenVK） | ⬜（lavapipe） |
+| build/test | ✅（本机） | ✅（CI：macOS 26） | ✅（CI：ubuntu-26.04） |
+| clippy `-D warnings` | ✅（本机） | ⬜ | ⬜ |
+| `--selftest` | ✅ | ⬜（需 KosmicKrisp/MoltenVK） | ✅（CI：lavapipe） |
 | `verify` 1,279 文件 | ✅ | ⬜ | ⬜ |
 | UK 截图 | ✅ | ⬜ | ⬜ |
 | 音频设备（SDL3） | ✅（dummy/真实） | ⬜ | ⬜ |
@@ -59,10 +62,14 @@ scripts/verify_platform.sh /path/to/NFS4
 
 ## CI 说明
 
-`.github/workflows/ci.yml` 使用 `windows-latest`、`ubuntu-latest`、`macos-latest`
-（GitHub 目前没有 26.04/26 的公共镜像）；目标 OS 的验证需：
-- 自托管 runner（26.04 / macOS 26），或
-- 本地按上表执行并附日志/截图。
+`.github/workflows/ci.yml` 固定目标矩阵 `windows-latest`、`ubuntu-26.04`、
+`macos-latest`（当前解析为 macOS 26 arm64），并设
+`MACOSX_DEPLOYMENT_TARGET=26.0` 以匹配项目最低目标。
+CI 门：`rustfmt (changed files)` 只查本次改动触及的 `.rs`（全仓 fmt 基线不干净，
+禁止批量格式化，见 AGENTS.md）；build/test 使用 `--locked`，测试排除约 1M 行的
+`nfs4-align` 语料以免 hosted runner OOM；Linux smoke 依赖含 `libxtst-dev`
+（SDL3 X11 XTEST 所需）；`docs local links` 在 Linux 上执行跨平台的链接检查。
+macOS 的 Vulkan 实机运行与真实 GPU 的 Ubuntu 验证仍需本地执行。
 
 ## 音频 A/V 漂移（179 轮，Windows 11 + WASAPI）
 

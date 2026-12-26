@@ -8,6 +8,9 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
+  # AGENTS.md: warnings are failures on every platform, not just on the
+  # developer's Windows host.  Applies to all build/test steps below.
+  RUSTFLAGS: "-D warnings"
   # The project targets macOS 26+ (KosmicKrisp).  Building SDL3 for an older
   # deployment target makes its @available checks call
   # __isPlatformVersionAtLeast, which rustc's LTO drops from std
@@ -77,6 +80,22 @@ jobs:
         # nfs4-align is a ~1M-line alignment corpus whose test build is known
         # to risk OOM on hosted runners; AGENTS.md excludes it from regular runs.
         run: cargo test --workspace --exclude nfs4-align --release --locked --target ${{ matrix.target }}
+
+      # The two cross-target checks required by AGENTS.md §0.0/§9: warnings
+      # are failures there as well, not only on the three native builds above.
+      - name: Install 32-bit Windows target
+        if: runner.os == 'Windows'
+        run: rustup target add i686-pc-windows-msvc
+      - name: Check 32-bit THRASH driver and host
+        if: runner.os == 'Windows'
+        run: cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
+
+      - name: Install Linux ARM64 target
+        if: runner.os == 'Linux'
+        run: rustup target add aarch64-unknown-linux-gnu
+      - name: Check Linux ARM64 core and tools
+        if: runner.os == 'Linux'
+        run: cargo check --target aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools
 
   linux-smoke:
     name: linux smoke test (lavapipe + Xvfb)

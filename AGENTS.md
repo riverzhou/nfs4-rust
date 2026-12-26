@@ -143,8 +143,8 @@ gold_state/            标准状态目录 tick451/tick640（用户授权入库�
 ```bash
 # 构建 / 运行
 cargo build -p nfs4 -p nfs4-staterender -p nfs4-tools
-cargo run --release -- --game E:/NFS4 --track UK
-cargo run --release -- --frames 60 --screenshot build/frame.png
+cargo run --release -p nfs4 -- --game E:/NFS4 --track UK
+cargo run --release -p nfs4 -- --frames 60 --screenshot build/frame.png
 
 # 金标准验收（当前唯一像素门）
 cargo build -p nfs4 -p nfs4-staterender

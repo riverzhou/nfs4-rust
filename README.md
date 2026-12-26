@@ -83,7 +83,7 @@ python scripts/make_gold_compare.py           # 重生成 README 对比图
 ```bat
 :: Windows：Rust + MSVC Build Tools（link.exe + Windows SDK/UCRT）+ CMake（Ninja 可选/推荐）+ C 编译器
 :: SDL3 由 sdl3 crate 从 C 源码静态构建；详见下方“纯 Rust 与 MSVC”
-cargo run --release -- --game E:\NFS4 --track UK --car B911
+cargo run --release -p nfs4 -- --game E:\NFS4 --track UK --car B911
 ```
 
 ```bash
@@ -99,7 +99,7 @@ cargo build --release -p nfs4
 **可玩 Demo（从片头到发车）**：
 
 ```bat
-cargo run --release -- --game E:/NFS4 --demo
+cargo run --release -p nfs4 -- --game E:/NFS4 --demo
 ```
 
 标题卡 → 主菜单（原版 `SETUP.MNU` 标签）→ 比赛类型 → 单场比赛设置 → 车辆 Showcase

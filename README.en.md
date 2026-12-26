@@ -94,7 +94,7 @@ See [docs/REPO_CLEANUP_2026-12-26.md](docs/REPO_CLEANUP_2026-12-26.md).
 ```bat
 :: Windows: Rust + MSVC Build Tools (link.exe + Windows SDK/UCRT) + CMake (Ninja optional/recommended) + a C compiler
 :: SDL3 is statically built from its C sources by the sdl3 crate; see “Pure Rust and MSVC” below
-cargo run --release -- --game E:\NFS4 --track UK --car B911
+cargo run --release -p nfs4 -- --game E:\NFS4 --track UK --car B911
 ```
 
 ```bash
@@ -111,7 +111,7 @@ debug scene; a missing game directory warns and falls back.
 **Playable demo (from the title card to the green light)**:
 
 ```bat
-cargo run --release -- --game E:/NFS4 --demo
+cargo run --release -p nfs4 -- --game E:/NFS4 --demo
 ```
 
 Title card → main menu (retail `SETUP.MNU` labels) → race-type dialog → single-race setup →

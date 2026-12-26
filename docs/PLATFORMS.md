@@ -421,7 +421,7 @@ SDL3 sets DPI awareness **programmatically** at `SDL_Init(SDL_INIT_VIDEO)` (it r
 ```bash
 # ── dev loop ──────────────────────────────────────────────────────
 cargo build
-cargo run --release -- --game E:/NFS4 --track UK
+cargo run --release -p nfs4 -- --game E:/NFS4 --track UK
 
 # ── Windows 10/11 ────────────────────────────────────────────────
 # from "x64 Native Tools Command Prompt for VS"

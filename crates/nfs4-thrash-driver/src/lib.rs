@@ -60,10 +60,14 @@ extern "system" {
 // no file is opened, no `log` facade is installed, and all old call sites are
 // compiled out by these no-op macros (arguments are never evaluated).
 macro_rules! log_line {
-    ($($arg:tt)*) => { () };
+    ($($arg:tt)*) => {
+        ()
+    };
 }
 macro_rules! diag_line {
-    ($($arg:tt)*) => { () };
+    ($($arg:tt)*) => {
+        ()
+    };
 }
 pub(crate) use {diag_line, log_line};
 
@@ -99,7 +103,6 @@ fn dump_bgra(path: &str, pixels: &[u8], w: u32, h: u32) {
         let _ = wr.finish();
     }
 }
-
 
 fn log_draw(_name: &str, _count: u32) {}
 
@@ -880,6 +883,7 @@ pub unsafe fn about() -> *const Descriptor {
         #[cfg(windows)]
         gpu::set_fps_limit_config(fps_limit);
         let frontend_stretch = retail_ini_bool("Display", "FrontEndStretch", false);
+        #[cfg(windows)]
         gpu::set_frontend_stretch(frontend_stretch);
         log_line!(format!("display: FrontEndStretch={frontend_stretch}"));
         // Retail 0x10022FF0/0x10023340: WindowMode defaults to 3 (clamped
@@ -1667,7 +1671,6 @@ pub unsafe fn pageflip() -> u32 {
     if nonzero > 0 {
         present_current();
     }
-    #[cfg(windows)]
     1
 }
 pub unsafe fn restore() -> u32 {

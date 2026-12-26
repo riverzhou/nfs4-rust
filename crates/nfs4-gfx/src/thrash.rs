@@ -409,7 +409,10 @@ pub(crate) fn gamma_clear_color(argb: u32, gamma: f32) -> [f32; 4] {
 /// `StateValue::U32`, which the GAMMA handler silently ignored (R691 trace:
 /// fallback HUD draws kept the scene gamma).  Callers use `set_state_f32`;
 /// keeping the distinction here makes that contract testable without a GPU.
-#[cfg(not(all(windows, target_arch = "x86")))]
+#[cfg(any(
+    not(all(windows, target_arch = "x86")),
+    feature = "host-gamma-state"
+))]
 fn host_gamma_state(stored: StateValue) -> Option<f32> {
     match stored {
         StateValue::F32(v) => Some(v),
@@ -958,11 +961,17 @@ impl ThrashDriver {
                 // float spelling for our 64-bit host, which intentionally
                 // uses this state for its own gamma; the x86 retail driver
                 // polls 0x7C3D60 in gpu::ensure_frame instead.
-                #[cfg(not(all(windows, target_arch = "x86")))]
+                #[cfg(any(
+                    not(all(windows, target_arch = "x86")),
+                    feature = "host-gamma-state"
+                ))]
                 if let Some(v) = host_gamma_state(stored) {
                     self.renderer.set_gamma(v);
                 }
-                #[cfg(all(windows, target_arch = "x86"))]
+                #[cfg(not(any(
+                    not(all(windows, target_arch = "x86")),
+                    feature = "host-gamma-state"
+                )))]
                 let _ = stored;
             }
             0x4B => {
@@ -1724,7 +1733,10 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(all(windows, target_arch = "x86")))]
+    #[cfg(any(
+        not(all(windows, target_arch = "x86")),
+        feature = "host-gamma-state"
+    ))]
     fn gamma_state_requires_float_tag() {
         assert_eq!(host_gamma_state(StateValue::F32(1.0)), Some(1.0));
         // `hud_gamma.to_bits()` was the R691 bug: a U32 state never reaches

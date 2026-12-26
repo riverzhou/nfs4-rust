@@ -885,12 +885,23 @@ fn main() -> Result<()> {
                             {
                                 let target = glam::Vec3::from_array(poses[0]);
                                 let roll = nfs4_engine::camera::camera_kind_roll_turns(kind);
+                                // Round 737 precision experiment: opt-in x87 80-bit
+                                // copy of the same look-at (default: R731 f64 path).
+                                let x87 = std::env::var("NFS4_R737_X87_BASIS").is_ok();
                                 if let Some(rebuilt) =
-                                    nfs4_engine::camera::retail_look_at_view_basis(
-                                        cam.position,
-                                        target,
-                                        roll,
-                                    )
+                                    if x87 {
+                                        nfs4_engine::camera::retail_look_at_view_basis_x87(
+                                            cam.position,
+                                            target,
+                                            roll,
+                                        )
+                                    } else {
+                                        nfs4_engine::camera::retail_look_at_view_basis(
+                                            cam.position,
+                                            target,
+                                            roll,
+                                        )
+                                    }
                                 {
                                     view_basis = rebuilt;
                                 }

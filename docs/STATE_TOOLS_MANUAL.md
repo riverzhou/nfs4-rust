@@ -90,6 +90,7 @@ cargo test -p nfs4-staterender -p nfs4-engine --lib
 8. 时间/标签判据不算数：同帧判据 = RDC full VB == primary 逐字节 + scroll exact-lattice。
 9. 金标准 4K PNG 只读；对比要读原 PNG（预览图的 WebP 是 downscale 不可用于比较）。
 10. 改 docs → `python scripts/check_doc_links.py`。
+11. **32 位（i686）对照 build（R737）**：`cargo build --target i686-pc-windows-msvc -p nfs4` 直接可编（target 已装）。必须用默认 feature `host-gamma-state`（nfs4-gfx 默认开）；若按 nfs4-thrash-driver 的 `default-features=false` 关掉它，32 位 engine 会走 retail 驱动的 x86 gamma 路径（忽略 GAMMA state 46）→ 整帧亮 ~1.2 LSB、98% 像素「假 diff」。默认 feature 下 i686 4K 输出与 x86_64 逐字节相同（A=0，B=24）。
 
 ## 7. 相关文档
 

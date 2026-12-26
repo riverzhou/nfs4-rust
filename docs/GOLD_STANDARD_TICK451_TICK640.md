@@ -113,3 +113,33 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
 
 `docs/TICK451_PRESENT_BASELINE.md`（R719/R720，第一人称 tick451）是旧 present (B) 基准，保留作历史，
 已被本页取代。数据级 gate（stage4_v4_gate）仍保留，但与 present 对比是先后报告关系，互不替代。
+
+
+## 5. R737：64-bit vs 32-bit 专项（2026-12-26，engine i686 对照）
+
+问题：B(tick640) 的 24 px 是否来自「我们的 Rust 引擎全程 x86_64，原版是 32 位」？
+所有变量相同（同 worktree f09800cd / 同 gold_state / 同 canonical env / 3840×2160, frames 2, MSAA 8），
+只把 `cargo build` 的 target 换成 `i686-pc-windows-msvc`（该 rustup target 已安装）。
+
+| 引擎 | tick451 | tick640 |
+|---|---:|---:|
+| x86_64（同一 worktree） | **0**（PNG sha `95ff128f…`） | **24** / max 12 / MAE 7.5553e-6（PNG sha `281bebc3…`） |
+| i686（`host-gamma-state` 默认开） | **0**（同 sha，PNG 逐字节相同） | **24** / max 12 / MAE 同（同 sha，PNG 逐字节相同） |
+| i686 朴素（无 `host-gamma-state`） | 8,155,318 px（98.32%）不同，max 5，MAE 1.2548 | 8,235,165 px（99.29%）不同，max 10，MAE 1.2797 |
+
+- `rustc --print cfg --target i686-pc-windows-msvc` → fxsr/sse/sse2（SSE2 浮点，f32/f64 精度与 x64 相同）。
+  因此该 32 位构建测的是「指针宽度 / 32 位目标」，**不是** x87 80-bit 舍入。
+- 朴素 i686 整体偏亮（全图 +1..2 LSB）不是精度差：`crates/nfs4-gfx/src/thrash.rs` 的
+  `#[cfg(all(windows, target_arch = "x86"))]` 分支跳过 THRASH GAMMA state 46（32 位 retail 驱动 DLL
+  的路径；独立 32 位 engine 也会走到）。R737 给 nfs4-gfx 加了默认开的 `host-gamma-state` feature：
+  nfs4 的 32 位 host 与 64 位走同一 gamma 路径；`nfs4-thrash-driver`（default-features=false）保持
+  retail x86 行为。打开后 i686 与 x86_64 的 A/B PNG **逐字节相同**。
+- 附带 x87 精度对照（默认关闭，env 开）：`NFS4_R737_X87_BASIS=1` 把 R731 look-at basis 的 f64 近似换成
+  真 x87 80-bit（fsqrt / fdivrp / fsin / fcos / 80-bit 乘加）；`NFS4_R737_X87_VIEW=1` 再把
+  RetailView 的 translation dot、camera_space 4 项点积、1/z、投影尾部换成 x87 80-bit。
+  结果：两帧 basis 的 9 个 f32 位型与 f64 完全相同（单测
+  `camera::r737_x87_probe::r737_x87_basis_bits_equal_f64_for_gold_frames`），A/B PNG 仍逐字节相同，
+  B 仍 24 px —— **14 px AA 边缘没有消掉**。
+- 结论：**不是 64/32 位宽问题，也不是 basis 的 f64↔x87 舍入**（至少 80-bit x87 数学在 f32 存储点上
+  给出逐位相同的结果）。B=24（10 px draw 序 + 14 px AA coverage）不变，本轮未结案。
+  复现命令与二进制 sha 见 `build/recon/round737/s4_bits737_REPORT.md`（本地、gitignored）。

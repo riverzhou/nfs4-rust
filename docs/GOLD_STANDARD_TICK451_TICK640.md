@@ -5,10 +5,12 @@
 > （R505/R723/R722/R724… 的 same_run、oracle PNG、state）只作参考，已作废（将删）。
 > 本页是最高准则；[AGENTS.md](../AGENTS.md) 顶部有指针。
 
-> **当前终态（Round 742，HEAD `16012af0`，2026-12-26）**：**tick451 = 0 diff（exact_equal）**；
-> **tick640 = 1 px `(1517,144)` 1 LSB blue（ours 44 vs gold 45）**，8,294,399/8,294,400 像素逐字节一致，
-> max=1，MAE 4.019e-8（4.0187757201646094e-08）。唯一残差 = NVIDIA 对 naga FS 模块 FMix/Pow 的
-> SASS codegen 差（R741；retail glslang FS SPIR-V 注入诊断 → both 0 exact，不可提交）。过程与证据见 §6。
+> **当前终态（Round 743，2026-12-26）**：**tick451 = 0 diff（exact_equal）**；
+> **tick640 = 14 px**（8,294,386 / 8,294,400 像素一致；max=1，MAE 6.028e-7 / 6.028163580246913e-07，
+> gt16=0）：其中 1 px `(1517,144)` 是 R741 已归因的 NVIDIA 对 naga FS 模块 FMix/Pow 的 SASS codegen 差
+> （retail glslang FS SPIR-V 注入诊断 → both 0 exact，不可提交），另 13 px 是 R743 删除 R738 的
+> x87 内嵌 asm cloud up-dot、换回纯 Rust f64 fallback 后回来的 80-bit 精度差（known acceptable）。
+> 过程与证据见 §6。
 
 ## 0. 入库副本（R732 起 canonical）
 
@@ -142,40 +144,47 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
   的路径；独立 32 位 engine 也会走到）。R737 给 nfs4-gfx 加了默认开的 `host-gamma-state` feature：
   nfs4 的 32 位 host 与 64 位走同一 gamma 路径；`nfs4-thrash-driver`（default-features=false）保持
   retail x86 行为。打开后 i686 与 x86_64 的 A/B PNG **逐字节相同**。
-- 附带 x87 精度对照（默认关闭，env 开）：`NFS4_R737_X87_BASIS=1` 把 R731 look-at basis 的 f64 近似换成
-  真 x87 80-bit（fsqrt / fdivrp / fsin / fcos / 80-bit 乘加）；`NFS4_R737_X87_VIEW=1` 再把
-  RetailView 的 translation dot、camera_space 4 项点积、1/z、投影尾部换成 x87 80-bit。
-  结果：两帧 basis 的 9 个 f32 位型与 f64 完全相同（单测
-  `camera::r737_x87_probe::r737_x87_basis_bits_equal_f64_for_gold_frames`），A/B PNG 仍逐字节相同，
-  B 仍 24 px —— **14 px AA 边缘没有消掉**。
+- 附带 x87 精度对照（默认关闭，env 开；**R743 已全部删除**）：R737 曾用 `NFS4_R737_X87_BASIS=1`
+  把 R731 look-at basis 的 f64 近似换成真 x87 80-bit（fsqrt / fdivrp / fsin / fcos / 80-bit 乘加），
+  用 `NFS4_R737_X87_VIEW=1` 再把 RetailView 的 translation dot、camera_space 4 项点积、1/z、投影尾部
+  换成 x87 80-bit。结果：两帧 basis 的 9 个 f32 位型与 f64 完全相同，A/B PNG 仍逐字节相同，B 仍 24 px
+  —— 当时 14 px AA 边缘没有消掉。按用户「内嵌 asm 不进正式路径」的硬要求，R743 删除了这两个 env
+  开关、全部 x87 内嵌汇编 helper 与 `camera::r737_x87_probe` 单测；正式路径只保留 f64 写法。
 - 结论：**不是 64/32 位宽问题，也不是 basis 的 f64↔x87 舍入**（至少 80-bit x87 数学在 f32 存储点上
   给出逐位相同的结果）。B=24（10 px draw 序 + 14 px AA coverage）不变，本轮未结案。
   复现命令与二进制 sha 见 `build/recon/round737/s4_bits737_REPORT.md`（本地、gitignored）。
 
-## 6. 最终状态（Round 742，HEAD `16012af0`，2026-12-26）：**A = 0 diff，B = 1 px / 1 LSB**
+## 6. 当前状态（Round 743，g743-s4-purity，2026-12-26）：**A = 0 diff，B = 14 px / max 1**
 
 > 本节是当前状态的权威摘要；上面 §5 是 R737 时点的历史记录（当时 B=24）。
+> R743 口径 = 正式路径删除 x87 内嵌汇编后的纯 Rust 结果：R737 的 x87 basis/view 探针与 R738 的
+> `cloud_dot_up_x87` 全部删除，sky up-dot 换回纯 Rust `cloud_dot_up_f64`（f64 fallback）。
 
 ### 6.1 当前数字（4K / MSAA 8 / `--frames 2`，标准 `gold_state`）
 
 | 项 | A：tick451 | B：tick640 |
 |---|---:|---:|
-| changed_pixels | **0** | **1** — `(1517,144)` |
+| changed_pixels | **0** | **14**（13 px x87 80-bit 精度 + 1 px R741 NV FS codegen） |
 | exact_equal | **true** | false |
 | max_channel_diff | 0 | **1** |
-| MAE RGB | 0 | **4.0187757201646094e-08** |
-| 逐像素一致 | 8,294,400 / 8,294,400 | **8,294,399 / 8,294,400** |
-| 唯一 diff | — | ours `(63,64,44)` vs gold `(63,64,45)`：仅 blue −1 LSB |
-| engine PNG sha256 | `95ff128fcf405c42…` | `437c87eded8f0457…` |
+| MAE RGB | 0 | **6.028163580246913e-07** |
+| 逐像素一致 | 8,294,400 / 8,294,400 | **8,294,386 / 8,294,400** |
+| 残差组成 | — | 13 px = R738 `cloud_dot_up_x87` 的 1 ULP up-dot 收益随 asm 一起移除；1 px `(1517,144)` = R741 的 NV FS codegen（ours `(63,64,44)` vs gold `(63,64,45)`，仅 blue −1 LSB） |
+| engine PNG sha256 | `95ff128fcf405c42…` | `63832342b2592b4e…` |
 
 - 验收口径仍是 §2 的「逐像素 100% 一致（0 diff）」：**A 已 exact_equal；B 不是 0 diff** →
-  **双金标准 100% 尚未达成**，差额就是这个 1 px。
-- B 该 px 的 8 个 sample：ours `(63,63,45)×7 + s6 (65,75,40)`，gold `(63,63,46)×7 + s6 (65,75,40)`；
+  **双金标准 100% 尚未达成**，差额是 14 px（13 px 已知可接受的 x87 精度差 + 旧的 1 px codegen 残差）。
+- B 的 `(1517,144)` 8 个 sample：ours `(63,63,45)×7 + s6 (65,75,40)`，gold `(63,63,46)×7 + s6 (65,75,40)`；
   resolve 后 ours 44.375→44，gold 45.25→45（最终 RGBA8 平均后恰是 1 LSB blue）。
-- 数据落盘：`build/recon/round740/r740_final_{A,B}.compare.json`（= R741 base 复现；逐字段同本表）。
-  R741 base 重新跑的 A/B PNG sha256 与 R740 final 相同。
+- 14 px 全表（均为 max channel diff 1，`pixels_gt_1=0`）：`(1517,144)`（旧 1 px）+
+  `(1299,637)`、`(1310,638)`、`(1208,640)`、`(1191,646)`、`(1467,646)`、`(1225,649)`、`(1142,650)`、
+  `(1105,653)`、`(1150,659)`、`(1514,662)`、`(1515,662)`、`(1302,665)`、`(1224,668)`（R736 表里那 13 个
+  AA-edge px，R738 曾用 x87 up-dot 修掉）。
+- 数据落盘：`build/recon/round743/r743_{A_tick451,B_tick640}.compare.json`（engine PNG sha 见上表；
+  `--nfs4-bin build/recon/round743/nfs4_r743_purity.exe`）。R742 的 B=1 px 旧数据在
+  `build/recon/round740/r740_final_{A,B}.compare.json`，只作历史。
 
-### 6.2 过程（R733 → R741）
+### 6.2 过程（R733 → R743）
 
 | 轮 | landed commit | 做了什么 | A tick451 | B tick640 |
 |---|---|---|---:|---:|
@@ -188,13 +197,21 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
 | R739 | `2d57464c` | 同桶 tie 序改 block-table-first（oracle ev948/ev950 数据验证） | 0 | 5（不变，PNG sha 相同） |
 | R740 | `16012af0` | 去掉道路标线 ZR 批次的 state-24 NDC 深度偏置 12/32768（oracle ev600 `depthBiasRaw=0`） | 0 | 5 → **1** |
 | R741 | **0 commit** | 最后 1 px 归因 = FS 模块 codegen（见 §6.3） | 0 | **1** |
+| R743 | `d29fea4c` | 删除 R737 x87 basis/view env 探针（`NFS4_R737_X87_BASIS` / `NFS4_R737_X87_VIEW`）与 R738 sky `cloud_dot_up_x87` inline asm；sky up-dot 换回纯 Rust `cloud_dot_up_f64`（f64 fallback） | 0 | **14**（1 → 14；+13 已知 x87 80-bit 精度） |
 
 - 中间数字均可从 `build/recon/round733/r733_final_*.compare.json` … `round741/r741_base_*.compare.json`
-  复核（gitignored）。R735/R736 是探针/建模轮，像素不变；R739 只改 tie 序（oracle 数据对齐，像素不变）。
+  以及 `round743/r743_{A_tick451,B_tick640}.compare.json` 复核（gitignored）。R735/R736 是探针/建模轮，
+  像素不变；R739 只改 tie 序（oracle 数据对齐，像素不变）。
 - R737 的 x87 basis/view 探测（默认关闭）两帧 PNG 与 base 逐字节相同；i686 默认 feature
   `host-gamma-state` 下与 x86_64 逐字节相同（当时 A=0，B=24）。R738–R740 之后未重测 i686。
+  R743 已把这两个 x87 探针整体删除（正式路径只留 f64）。
+- **R743 纯粹性**：x64 正式路径（`nfs4-engine` / `nfs4` / `nfs4-staterender`）grep 无任何 `asm!` /
+  `global_asm!` / `naked_asm!` / x87 内嵌汇编；`NFS4_R737_X87_BASIS`、`NFS4_R737_X87_VIEW`、
+  `cloud_dot_up_x87`、`retail_look_at_view_basis_x87`、`x87_view_enabled` 全删。`crates/nfs4-thrash-driver/`
+  的 `asm!` 是 32-bit retail 钩子（`#[cfg(all(windows, target_arch = "x86"))]`，x64 正式 build 不编译），
+  不在「正式路径」范围，另案清理。
 
-### 6.3 最后 1 px 的归因（R741，已锁定为 NV FS codegen）
+### 6.3 残差归因：旧 1 px（R741 NV FS codegen）与 R743 的 13 px（x87 精度，known acceptable）
 
 - 输入逐位相同：uv_rhw / uv / texColor `_210` / rgb0 `_330` / visibility `_391` 全等；差异只在
   **FMix** 与 **Pow** 的 f32 舍入：
@@ -214,6 +231,16 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
   采样、绘制顺序或 f32 输入差）。是否 acceptable 由 lead 决定；若必须 0 diff，只剩 SASS 级
   （`VK_KHR_pipeline_binary` 对比 / SPIR-V 等价改写，未尝试）或零售 FS 模块（不可提交，仅诊断）。
 
+- **R743 新增的 13 px（known acceptable: x87 80-bit 精度）**：R738 的 `cloud_dot_up_x87` 用 inline asm
+  让 `sub_4CA9F0` 的 up-dot 在 x87 80-bit 里算（`p.y - cam.y` 不先落 f32，两加保持 64-bit 尾数），
+  换来 R736 那 13 个 AA-edge px 的消失（B 24→11；叠 R737 时 18→5）。删 asm 后恢复纯 Rust
+  `sky::cloud_dot_up_f64`（`p.y - cam.y` 先按 f32 落盘，再做 f64 三项点积，最后 f32），12 个 tick640
+  云格顶点 y 又差 1 ULP → R736 表里除 `(1517,144)` 外的 13 个 AA-edge px 再现。Rust 纯粹性 / 无内嵌
+  asm 是用户硬要求，该 80-bit 精度差判为 known acceptable；`NFS4_R737_X87_BASIS/VIEW` 两个探针与
+  `camera::r737_x87_probe` 单测也一并删除。新单测
+  `sky::tests::round743_f64_up_dot_is_one_ulp_from_the_x87_oracle` 把 5 个 tick640 顶点的
+  oracle 位型与 f64 fallback 位型钉住（差 1 ULP）。
+
 ### 6.4 证据 / 复现（全部本地、gitignored）
 
 | 轮 | 报告 |
@@ -227,11 +254,14 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
 | R739 | `build/recon/round739/s4_sortfix739_REPORT.md` |
 | R740 | `build/recon/round740/s4_gold740_REPORT.md` |
 | R741 | `build/recon/round741/s4_gold741_REPORT.md` |
+| R743 | `build/recon/round743/s4_purity743_REPORT.md`（x87 内嵌汇编清除 + A/B 14 px 复核） |
 
-- 一键复核（只读脚本）：`python build/recon/round741/analysis/s4_gold741_verify.py` → `RESULT: ALL OK`。
+- 一键复核（只读脚本）：`python build/recon/round741/analysis/s4_gold741_verify.py` → `RESULT: ALL OK`
+  （R741 的 B=1 px 历史口径；R743 用上表 `round743/r743_*.compare.json`）。
 - 重跑（标准工具，`cargo run -p nfs4-staterender --` 或固定 `--nfs4-bin`；见 STATE_TOOLS_MANUAL）：
-  `nfs4-state-render tick451` → exit 0；`nfs4-state-render tick640` → exit 4（1 px，当前预期；
+  `nfs4-state-render tick451` → exit 0；`nfs4-state-render tick640` → exit 4（14 px，R743 当前预期；
   `--allow-diff` 可 exit 0，报告仍 `passed=false`）。
 - Round 742 的 docs 同步只改文档（未跑 cargo / 未重跑 gate）：`docs/HANDOFF_2026-12-21_ROUND742.md`。
+- Round 743：删 x87 inline asm + 重跑 A/B + `cargo test -p nfs4-engine --lib`（303 passed）；数字见 §6.1。
 
 **R742 修正（s4-sass742）**：不是「编译器 naga vs glslang」本身——naga WGSL→GLSL 450→glslangValidator→SPIR-V 后注入仍 1 px 同值。真因是 **SPIR-V 模块形态**：retail FS = PushConstants + function-call CFG；naga FS = UBO struct + SSA → NVIDIA 对 FMix/Pow 的降级不同（retail FS SPIR-V 注入 → both 0 exact 仍成立）。VK_KHR_pipeline_binary 拿到的只是 NVVM/NVGL IR（非 SASS，mnemonic 0），Nsight 不可用 → SASS 指令级 UNKNOWN。

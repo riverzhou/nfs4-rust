@@ -15,20 +15,25 @@ cargo run -p nfs4-staterender -- tick640
 - 默认输出 `build/state-render/tick451.png`；自动比较 `docs/gold_standard/tick451_countdown.png`。
 - 退出码：`0` = 逐像素 0 diff；`4` = 有 diff（报告仍写）；`2` = 错误。
 
-## 0.1 当前状态（Round 742，HEAD `16012af0`）
+## 0.1 当前状态（Round 743，g743-s4-purity）
 
 | 帧 | 标准命令 | 当前结果 | exit code |
 |---|---|---|---:|
 | tick451 | `nfs4-state-render tick451` | **0 diff / exact_equal** | 0 |
-| tick640 | `nfs4-state-render tick640` | **1 px** `(1517,144)`，1 LSB blue（ours 44 vs gold 45）；8,294,399 / 8,294,400 像素一致；max 1；MAE 4.019e-8 | **4**（预期） |
+| tick640 | `nfs4-state-render tick640` | **14 px**：旧 1 px `(1517,144)` 1 LSB blue + 13 px 已知 x87 80-bit 精度差；8,294,386 / 8,294,400 像素一致；max 1；MAE 6.028e-7；gt16 0 | **4**（预期） |
 
-- **双金标准 100% 一致尚未全达**：A 已 exact_equal，B 仍剩这 1 px。成因 = NVIDIA 对 naga 生成的 FS 模块
-  的 FMix/Pow codegen 差（R741；零售 glslang FS SPIR-V 注入诊断 → both 0 exact，不可提交；naga-only
-  WGSL 变体均无效）。详见 [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) §6 与
-  `build/recon/round741/s4_gold741_REPORT.md`。
+- **双金标准 100% 一致尚未全达**：A 已 exact_equal，B 剩这 14 px。其中 1 px = NVIDIA 对 naga 生成的 FS
+  模块的 FMix/Pow codegen 差（R741；零售 glslang FS SPIR-V 注入诊断 → both 0 exact，不可提交）；
+  另 13 px = R743 删除 R738 `cloud_dot_up_x87` 的 x87 内嵌汇编、换回纯 Rust f64 fallback 后的
+  1 ULP up-dot 精度差（known acceptable: x87 80-bit）。详见
+  [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) §6 与
+  `build/recon/round743/s4_purity743_REPORT.md`。
 - `nfs4-state-render tick640` 的 **exit 4 是当前预期**（有 diff），不是工具错误；看 compare JSON 的
   `changed_pixels` / `exact_equal`。加 `--allow-diff` 可让 exit 0（报告仍 `passed=false`）。
-- 过程：R733–R741 把 A 168→0、B 1,801→1（见 GOLD_STANDARD §6.2）。
+- 正式路径（`nfs4-engine` / `nfs4` / `nfs4-staterender`，x64）已无 `asm!` / `global_asm!` /
+  `naked_asm!` / x87 内嵌汇编；`NFS4_R737_X87_BASIS` / `NFS4_R737_X87_VIEW` 两个 R737 env 探针已删。
+  `crates/nfs4-thrash-driver/` 的 32-bit retail 钩子 asm 不在本轮范围，另案。
+- 过程：R733–R741 把 A 168→0、B 1,801→1；R743 清 asm 后 B 1→14（13 px 已知 x87 精度；见 GOLD_STANDARD §6.2）。
 
 ## 1. 两个工具
 

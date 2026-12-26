@@ -382,6 +382,9 @@ fn choose_present_mode(modes: &[vk::PresentModeKHR], prefer_uncapped: bool) -> v
 /// Retail 0x100249E0 FSE alternate present-mode retry: when the selected
 /// mode is MAILBOX and IMMEDIATE is available (or vice versa), retry FSE with
 /// the other mode before falling back to the borderless swapchain.
+// Only the Windows FSE retry calls this in production; tests cover the
+// selection logic on every host.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn alternate_present_mode(
     current: vk::PresentModeKHR,
     modes: &[vk::PresentModeKHR],
@@ -410,6 +413,9 @@ struct CreatedSwapchain {
 /// IMMEDIATE retry, then fall back to a borderless swapchain without the FSE
 /// pNext chain.
 #[allow(clippy::too_many_arguments)]
+// On non-Windows the FSE retry block is compiled out, leaving these
+// bindings read-only; keep one cross-platform swapchain path.
+#[cfg_attr(not(windows), allow(unused_mut))]
 unsafe fn create_swapchain_with_fse_retry(
     instance: &ash::Instance,
     device: &ash::Device,
@@ -507,7 +513,7 @@ unsafe fn create_swapchain_with_fse_retry(
     }
     #[cfg(not(windows))]
     {
-        let _ = (instance, device, fse_requested, fse_hwnd);
+        let _ = (instance, device, present_modes, fse_requested, fse_hwnd);
     }
     Ok(CreatedSwapchain {
         swapchain,
@@ -998,6 +1004,8 @@ pub struct Renderer {
     pub swapchain: vk::SwapchainKHR,
     #[cfg(windows)]
     hwnd: isize,
+    /// Set during init; read only by the Windows full-screen-exclusive path.
+    #[cfg_attr(not(windows), allow(dead_code))]
     fse_supported: bool,
     fse_active: bool,
     swapchain_images: Vec<vk::Image>,

@@ -64,11 +64,15 @@ macro_rules! log_line {
         ()
     };
 }
+#[cfg(windows)]
 macro_rules! diag_line {
     ($($arg:tt)*) => {
         ()
     };
 }
+// Modules importing these by path are Windows-only; the calls in this file
+// use the macro's textual scope directly.
+#[cfg(windows)]
 pub(crate) use {diag_line, log_line};
 
 #[inline]
@@ -847,6 +851,9 @@ fn retail_ini_i32(section: &str, key: &str, default: i32) -> i32 {
         .unwrap_or(default)
 }
 
+// The retail INI values parsed below feed Windows-only gpu/win32 calls and the
+// disabled log_line args, so some are legitimately unused on other hosts.
+#[cfg_attr(not(windows), allow(unused_variables))]
 pub unsafe fn about() -> *const Descriptor {
     // Retail 0x1001B4A0 line 579: byte_110A516C =
     // GetEnvironmentVariableA("THRASH_FRAME_HASH_LOG") != 0.
@@ -1112,6 +1119,7 @@ pub unsafe fn is() -> u32 {
 }
 
 unsafe fn setstate_impl(key: u32, value: u32, caller: Option<(usize, usize)>) -> u32 {
+    let _ = caller;
     #[cfg(windows)]
     gpu::maybe_clear_pending_mode_on_state(key, caller);
     // Retail setstate LABEL_144: state 0x13/0x19 values that are a live HWND
@@ -1598,6 +1606,7 @@ fn clearwindow_load_slide(caller: Option<(usize, usize)>) -> bool {
 pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
     load_phase(2, "clearwindow");
     let load_slide = clearwindow_load_slide(caller);
+    let _ = load_slide;
     #[cfg(windows)]
     gpu::clearwindow_pending_flags(load_slide);
     #[cfg(windows)]
@@ -1630,18 +1639,18 @@ pub unsafe fn flushwindow() -> u32 {
     1
 }
 pub(crate) unsafe fn present_current() {
-    let (w, h, data, stretch) = {
-        let s = state().lock().unwrap();
-        (
-            s.width,
-            s.height,
-            s.shadows[s.current_window].clone(),
-            s.stretch,
-        )
-    };
-    let mut data = data;
     #[cfg(windows)]
     {
+        let (w, h, data, stretch) = {
+            let s = state().lock().unwrap();
+            (
+                s.width,
+                s.height,
+                s.shadows[s.current_window].clone(),
+                s.stretch,
+            )
+        };
+        let mut data = data;
         // The game hides the Windows cursor in menus and draws its own.  The
         // rasterizer renders that cursor as one software arrow aligned to the
         // presented content rect; the OS cursor stays hidden (no double arrow).
@@ -1699,6 +1708,7 @@ pub unsafe fn treset() -> u32 {
     1
 }
 unsafe fn sync_impl(kind: u32, caller: Option<(usize, usize)>) -> u32 {
+    let _ = (kind, caller);
     load_phase(6, "sync");
     log_line!(format!("sync {kind}"));
     // Retail sub_10021320: a1==0 does the load-slide bookkeeping; a1!=0
@@ -1723,6 +1733,7 @@ unsafe extern "C" fn sync_with_caller(caller: usize, stack: usize, kind: u32) ->
 
 // Draw entry points are accepted and counted; the Vulkan batching lands in D1+.
 unsafe fn draw_line_impl(a: usize, b: usize, caller: Option<usize>) -> u32 {
+    let _ = (a, b, caller);
     log_draw("line", 1);
     #[cfg(windows)]
     if gpu::draw_line_caller(a, b, caller) {
@@ -1736,6 +1747,7 @@ pub unsafe fn draw_line(a: usize, b: usize) -> u32 {
 }
 
 unsafe fn draw_linestrip_impl(count: u32, verts: usize, caller: Option<usize>) -> u32 {
+    let _ = (verts, caller);
     log_draw("linestrip", count);
     #[cfg(windows)]
     if gpu::draw_linestrip_caller(count, verts, caller) {
@@ -1763,6 +1775,7 @@ mod ini_tests {
     }
 }
 pub unsafe fn draw_linemesh(count: u32, verts: usize, indices: usize) -> u32 {
+    let _ = (verts, indices);
     log_draw("linemesh", count);
     #[cfg(windows)]
     if gpu::draw_linemesh(count, verts, indices) {

@@ -172,42 +172,47 @@ pub fn is_safe_relative(rel: &Path) -> bool {
 /// Windows strips trailing dots/spaces and aliases reserved device names
 /// during CreateFileW, so a component like `.. ` (Normal(".. ")) would escape
 /// the extraction root even though Rust's lexical components look harmless.
-#[cfg(windows)]
+/// Colons are rejected on every host so a Windows drive prefix such as
+/// `C:/a` is never accepted just because the extracting OS is not Windows.
 fn safe_component(name: &std::ffi::OsStr) -> bool {
     let Some(s) = name.to_str() else {
         return false;
     };
-    if s.ends_with('.') || s.ends_with(' ') || s.contains(':') {
+    if s.contains(':') {
         return false;
     }
-    let stem = s.split('.').next().unwrap_or(s).trim_end_matches(' ');
-    let upper = stem.to_ascii_uppercase();
-    if matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" | "CLOCK$") {
-        return false;
-    }
-    // Win32 also treats superscript 1/2/3 as COM/LPT digits.
-    let normalized: String = upper
-        .chars()
-        .map(|c| match c {
-            '¹' => '1',
-            '²' => '2',
-            '³' => '3',
-            other => other,
-        })
-        .collect();
-    let bytes = normalized.as_bytes();
-    if bytes.len() == 4
-        && (normalized.starts_with("COM") || normalized.starts_with("LPT"))
-        && bytes[3].is_ascii_digit()
-        && bytes[3] != b'0'
+    #[cfg(windows)]
     {
-        return false;
+        if s.ends_with('.') || s.ends_with(' ') {
+            return false;
+        }
+        let stem = s.split('.').next().unwrap_or(s).trim_end_matches(' ');
+        let upper = stem.to_ascii_uppercase();
+        if matches!(
+            upper.as_str(),
+            "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" | "CLOCK$"
+        ) {
+            return false;
+        }
+        // Win32 also treats superscript 1/2/3 as COM/LPT digits.
+        let normalized: String = upper
+            .chars()
+            .map(|c| match c {
+                '¹' => '1',
+                '²' => '2',
+                '³' => '3',
+                other => other,
+            })
+            .collect();
+        let bytes = normalized.as_bytes();
+        if bytes.len() == 4
+            && (normalized.starts_with("COM") || normalized.starts_with("LPT"))
+            && bytes[3].is_ascii_digit()
+            && bytes[3] != b'0'
+        {
+            return false;
+        }
     }
-    true
-}
-
-#[cfg(not(windows))]
-fn safe_component(_name: &std::ffi::OsStr) -> bool {
     true
 }
 

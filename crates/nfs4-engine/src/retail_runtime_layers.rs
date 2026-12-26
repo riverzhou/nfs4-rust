@@ -604,7 +604,11 @@ pub fn rival_vertex_color_retail_paint(
     // 19.0..74.2 m).  The old index<5 rule was a tick451-order coincidence.
     let alpha: u32 = if near && flags & 8 != 0 { 63 } else { 255 };
     let c = match paint {
-        Some(p) => [((p >> 16) & 0xFF) as u8, ((p >> 8) & 0xFF) as u8, (p & 0xFF) as u8],
+        Some(p) => [
+            ((p >> 16) & 0xFF) as u8,
+            ((p >> 8) & 0xFF) as u8,
+            (p & 0xFF) as u8,
+        ],
         None => RIVAL_SHADE_COLOR[ri],
     };
     let amb = [
@@ -844,9 +848,16 @@ pub fn rival_206_colors(paint_argb: u32, vh: u32, sky_rgb: [u8; 3]) -> (u32, u32
 #[allow(clippy::approx_constant)] // exact retail truncated double 0.707106 at 0x59A36C, not std FRAC_1_SQRT_2
 fn rival_206_uv_from_normal(rival_index: usize, n: [f32; 3]) -> [f32; 2] {
     // Round477 debug-only: captured actual model chooses the normal matrix; default old slot index.
-    let mut mat_index = rival_index % crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES.len();
+    let mut mat_index =
+        rival_index % crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES.len();
     if let Ok(spec) = std::env::var("NFS4_CAPTURED_NORMAL_MATRIX_INDEX") {
-        if let Some(v) = spec.split(',').nth(rival_index % 7).and_then(|x| x.parse::<usize>().ok()) { mat_index = v % crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES.len(); }
+        if let Some(v) = spec
+            .split(',')
+            .nth(rival_index % 7)
+            .and_then(|x| x.parse::<usize>().ok())
+        {
+            mat_index = v % crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES.len();
+        }
     }
     let m = &crate::retail_rival_206_uv_data::RIVAL_206_NORMAL_MATRICES[mat_index];
     let (nx, ny, nz) = (n[0], n[1], n[2]);
@@ -970,10 +981,16 @@ fn rival_206_legacy_color(rival_index: usize, flags: u32) -> u32 {
     let base = RIVAL_206_COLORS[rival_index % RIVAL_206_COLORS.len()][usize::from(flags & 2 != 0)];
     if flags & 2 == 0 {
         if let Ok(spec) = std::env::var("NFS4_CAPTURED_PRIMARY_K") {
-            let ks: Vec<f64> = spec.split(',').filter_map(|x| x.parse::<f64>().ok()).collect();
+            let ks: Vec<f64> = spec
+                .split(',')
+                .filter_map(|x| x.parse::<f64>().ok())
+                .collect();
             if let Some(k) = ks.get(rival_index % 7).copied() {
                 let ch = |s: u32| -> u32 { ((s as f64) * k).round().clamp(0.0, 255.0) as u32 };
-                return (ch((base >> 24) & 255) << 24) | (ch((base >> 16) & 255) << 16) | (ch((base >> 8) & 255) << 8) | ch(base & 255);
+                return (ch((base >> 24) & 255) << 24)
+                    | (ch((base >> 16) & 255) << 16)
+                    | (ch((base >> 8) & 255) << 8)
+                    | ch(base & 255);
             }
         }
     }
@@ -1073,8 +1090,19 @@ pub fn build_rival_mesh(
     let mut part_bits: Vec<u8> = Vec::new();
     // Debug-only candidate: captured models reuse the old per-rival palette by model.
     let palette_index = if std::env::var("NFS4_CAPTURED_PALETTE_BY_MODEL").is_ok() {
-        match rival_index { 0 => 3, 1 => 4, 2 => 2, 3 => 1, 4 => 0, 5 => 0, 6 => 4, _ => rival_index }
-    } else { rival_index };
+        match rival_index {
+            0 => 3,
+            1 => 4,
+            2 => 2,
+            3 => 1,
+            4 => 0,
+            5 => 0,
+            6 => 4,
+            _ => rival_index,
+        }
+    } else {
+        rival_index
+    };
     // Round 321: journal slot 206 draws the same world triangles as the main
     // pass with polygonFlags bit 0 clear (`flags & 1 == 0`).  This reproduces
     // every journal 206 count exactly (215 204, 214 268, 213 302, 212 278,
@@ -1164,12 +1192,18 @@ pub fn build_rival_mesh(
                 let mut bmw5_y18_done = false;
                 // Round495 debug-only: captured ri1 is actual BMW5; p4-hud R494 Kabsch gives pure Y18 for its :OH.
                 let captured_active = std::env::var("NFS4_CAPTURED_RIVAL_MODELS").is_ok()
-                    || std::env::var("NFS4_CAPTURED_PIVOT_MODE").map(|m| m == "solved3").unwrap_or(false);
+                    || std::env::var("NFS4_CAPTURED_PIVOT_MODE")
+                        .map(|m| m == "solved3")
+                        .unwrap_or(false);
                 // Round511 correction: OH rotation is a slot/ri rule, not a model rule.
                 // ri0 always uses source RIVAL_OH_ROTATIONS[0]; ri1 uses R_y(18deg) here,
                 // regardless of which actual model is in the captured slot (v4 ri1 BMW5, v6d ri1 FF50).
-                if rival_index == 1 && captured_active && std::env::var("NFS4_CAPTURED_BMW5_OH18").is_ok() {
-                    let c = 0.9510565162951535f32; let s = 0.30901699437494745f32;
+                if rival_index == 1
+                    && captured_active
+                    && std::env::var("NFS4_CAPTURED_BMW5_OH18").is_ok()
+                {
+                    let c = 0.9510565162951535f32;
+                    let s = 0.30901699437494745f32;
                     let p = local_pos;
                     local_pos = Vec3::new(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
                     // skip old-slot matrix below
@@ -1177,17 +1211,32 @@ pub fn build_rival_mesh(
                 }
                 // Round494 debug-only OH rotation policy. Old table was fit on old-slot FF50/FM50.
                 let oh_mode = std::env::var("NFS4_CAPTURED_OH_MODE").unwrap_or_default();
-                let rot_idx: Option<usize> = if oh_mode == "identity" { None }
-                    else if oh_mode == "swap" { Some(1usize.saturating_sub(rival_index)) }
-                    else if oh_mode == "all0" { Some(0) }
-                    else if oh_mode == "all1" { Some(1) }
-                    else if let Ok(spec) = std::env::var("NFS4_CAPTURED_OH_ROT_INDEX") { spec.split(',').nth(rival_index).and_then(|x| x.parse::<i32>().ok()).and_then(|v| if v < 0 { None } else { Some(v as usize) }) }
-                    else if rival_index < RIVAL_OH_ROTATIONS.len() { Some(rival_index) } else { None };
+                let rot_idx: Option<usize> = if oh_mode == "identity" {
+                    None
+                } else if oh_mode == "swap" {
+                    Some(1usize.saturating_sub(rival_index))
+                } else if oh_mode == "all0" {
+                    Some(0)
+                } else if oh_mode == "all1" {
+                    Some(1)
+                } else if let Ok(spec) = std::env::var("NFS4_CAPTURED_OH_ROT_INDEX") {
+                    spec.split(',')
+                        .nth(rival_index)
+                        .and_then(|x| x.parse::<i32>().ok())
+                        .and_then(|v| if v < 0 { None } else { Some(v as usize) })
+                } else if rival_index < RIVAL_OH_ROTATIONS.len() {
+                    Some(rival_index)
+                } else {
+                    None
+                };
                 if let Some(idx) = rot_idx {
                     if !bmw5_y18_done {
-                    // FCE part.position only carries the translation; retail's :OH
-                    // part is additionally rotated (fitted numerically from journal).
-                    local_pos = ry_mul(&RIVAL_OH_ROTATIONS[idx % RIVAL_OH_ROTATIONS.len()], local_pos);
+                        // FCE part.position only carries the translation; retail's :OH
+                        // part is additionally rotated (fitted numerically from journal).
+                        local_pos = ry_mul(
+                            &RIVAL_OH_ROTATIONS[idx % RIVAL_OH_ROTATIONS.len()],
+                            local_pos,
+                        );
                     }
                 }
             }
@@ -1576,8 +1625,16 @@ mod tests {
     #[test]
     fn rival_206_uv_x87_matches_tick451_oracle_bits() {
         let m = [
-            [-0.2951212525367737f32, -0.06981221586465836, -0.9528517127037048],
-            [0.10970524698495865, 0.9882004857063293, -0.10639161616563797],
+            [
+                -0.2951212525367737f32,
+                -0.06981221586465836,
+                -0.9528517127037048,
+            ],
+            [
+                0.10970524698495865,
+                0.9882004857063293,
+                -0.10639161616563797,
+            ],
             [0.9490360021591187, -0.1359419971704483, -0.2840093672275543],
         ];
         let n = [0.25730100274086f32, -0.5218340158462524, 0.8133180141448975];
@@ -1597,7 +1654,10 @@ mod tests {
         // Round688: the mesh is built with every optional part the state
         // predicate may select; each one has its own draw-time bit.
         for n in RIVAL_OPTIONAL_PARTS {
-            assert!(rival_part_drawn(n, &all), "{n} must be in the superset mesh");
+            assert!(
+                rival_part_drawn(n, &all),
+                "{n} must be in the superset mesh"
+            );
             assert_ne!(rival_part_bit(n), 0, "{n} needs a predicate bit");
         }
         // Trim, medium/low body, LDIA's non-mirror :OL and the source-only
@@ -1607,7 +1667,10 @@ mod tests {
             assert_eq!(rival_part_bit(n), 0);
         }
         for n in [":ORB", ":OLB", ":OS", ":OT"] {
-            assert!(!rival_part_drawn(n, &all), "{n} is outside the state predicate");
+            assert!(
+                !rival_part_drawn(n, &all),
+                "{n} is outside the state predicate"
+            );
             assert_eq!(rival_part_bit(n), 0);
         }
     }
@@ -1618,7 +1681,13 @@ mod tests {
         // and the v6d model order of R505's racers 1..7 → rivals i0..i6.
         let models = ["BMW5", "FF50", "LDIA", "P911", "FM50", "P911", "LDIA"];
         let depths = [
-            12.58778f32, 26.456874, 40.271935, 54.122957, 67.818429, 81.767995, 96.031443,
+            12.58778f32,
+            26.456874,
+            40.271935,
+            54.122957,
+            67.818429,
+            81.767995,
+            96.031443,
         ];
         let expected: [&[&str]; 7] = [
             &[":OC", ":OH", ":OD"],
@@ -1631,7 +1700,11 @@ mod tests {
         ];
         for i in 0..7 {
             let got = rival_extra_parts_from_state(depths[i], rival_car_catalog_id(models[i]));
-            assert_eq!(got, expected[i], "R505 rival i{i} ({} @ {})", models[i], depths[i]);
+            assert_eq!(
+                got, expected[i],
+                "R505 rival i{i} ({} @ {})",
+                models[i], depths[i]
+            );
         }
     }
 
@@ -1641,7 +1714,13 @@ mod tests {
         // it is the only rival whose catalog id (1) enables :ODL.
         let models = ["FM50", "BMW5", "LDIA", "FF50", "P911", "P911", "FM50"];
         let depths = [
-            12.596954f32, 26.436977, 40.271935, 54.135571, 67.816537, 81.767995, 96.030698,
+            12.596954f32,
+            26.436977,
+            40.271935,
+            54.135571,
+            67.816537,
+            81.767995,
+            96.030698,
         ];
         let expected: [&[&str]; 7] = [
             &[":OC", ":OH", ":OD"],
@@ -1654,7 +1733,11 @@ mod tests {
         ];
         for i in 0..7 {
             let got = rival_extra_parts_from_state(depths[i], rival_car_catalog_id(models[i]));
-            assert_eq!(got, expected[i], "run8 rival i{i} ({} @ {})", models[i], depths[i]);
+            assert_eq!(
+                got, expected[i],
+                "run8 rival i{i} ({} @ {})",
+                models[i], depths[i]
+            );
         }
     }
 
@@ -1671,12 +1754,18 @@ mod tests {
         assert_eq!(rival_extra_parts_from_state(80.0, 0), vec![":OC"]);
         assert_eq!(rival_extra_parts_from_state(80.0, 1), vec![":OC", ":ODL"]);
         assert!(rival_extra_parts_from_state(80.00001, 1).is_empty());
-        assert_eq!(rival_extra_parts_from_state(30.0, 0), vec![":OC", ":OH", ":OD"]);
+        assert_eq!(
+            rival_extra_parts_from_state(30.0, 0),
+            vec![":OC", ":OH", ":OD"]
+        );
         assert_eq!(
             rival_extra_parts_from_state(30.0, 1),
             vec![":OC", ":OH", ":OD", ":ODL"]
         );
-        assert_eq!(rival_extra_parts_from_state(30.00001, 1), vec![":OC", ":ODL"]);
+        assert_eq!(
+            rival_extra_parts_from_state(30.00001, 1),
+            vec![":OC", ":ODL"]
+        );
         assert!(rival_extra_parts_from_state(f32::NAN, 1).is_empty());
         // The predicate is a bit mask over the per-vertex part tags.
         let near = rival_extra_part_mask_from_state(12.6, 1);
@@ -1966,7 +2055,11 @@ mod tests {
     /// come from the retail x87 order (see the function docs).
     #[test]
     fn rival_206_live_matrix_matches_tick451_state() {
-        let r = glam::Vec3::new(-0.6189895868301392f32, 0.00010512582957744598, -0.7852516770362854);
+        let r = glam::Vec3::new(
+            -0.6189895868301392f32,
+            0.00010512582957744598,
+            -0.7852516770362854,
+        );
         let u = glam::Vec3::new(0.008880615234375, 0.9998779296875, -0.006866455078125);
         let f = glam::Vec3::new(0.785247802734375, -0.01123046875, -0.618988037109375);
         let rot = glam::Mat3::from_cols(r, u, f);
@@ -1976,9 +2069,21 @@ mod tests {
             glam::Vec3::new(-6.24752140045166, 0.6104398965835571, 2.569878339767456),
         );
         let expect = [
-            [-0.2041076123714447f32, -0.010967263020575047, -0.9788265228271484],
-            [0.08168470859527588, 0.9961996078491211, -0.028202444314956665],
-            [0.9754158854484558, -0.08572012931108475, -0.20245957374572754],
+            [
+                -0.2041076123714447f32,
+                -0.010967263020575047,
+                -0.9788265228271484,
+            ],
+            [
+                0.08168470859527588,
+                0.9961996078491211,
+                -0.028202444314956665,
+            ],
+            [
+                0.9754158854484558,
+                -0.08572012931108475,
+                -0.20245957374572754,
+            ],
         ];
         for k in 0..3 {
             for j in 0..3 {
@@ -1991,8 +2096,16 @@ mod tests {
             }
         }
         let uv = rival_206_uv_from_matrix(&m, [1.0, 0.0, 0.0]);
-        assert!((uv[0] - 0.4273895025253296).abs() <= 1.2e-7, "u = {}", uv[0]);
-        assert!((uv[1] - 0.5290590524673462).abs() <= 1.2e-7, "v = {}", uv[1]);
+        assert!(
+            (uv[0] - 0.4273895025253296).abs() <= 1.2e-7,
+            "u = {}",
+            uv[0]
+        );
+        assert!(
+            (uv[1] - 0.5290590524673462).abs() <= 1.2e-7,
+            "v = {}",
+            uv[1]
+        );
     }
 
     /// Round 659: tick451 `tick451_racers[1].raw_ad4+0x34` (racer 0 = gang
@@ -2135,23 +2248,40 @@ mod tests {
         let (w, h, rgba) = runtime_texture_png(216).expect("slot216 png");
         assert_eq!((w, h), (128, 128));
         // pairfinal roster order = the embedded cell order -> identity.
-        let pairfinal = ["Ace", "Bogey", "Scream", "Bully", "Gotcha", "Sleepy", "Wild 1"];
-        assert_eq!(runtime_plate_atlas_for_roster(&rgba, &pairfinal).unwrap(), rgba);
+        let pairfinal = [
+            "Ace", "Bogey", "Scream", "Bully", "Gotcha", "Sleepy", "Wild 1",
+        ];
+        assert_eq!(
+            runtime_plate_atlas_for_roster(&rgba, &pairfinal).unwrap(),
+            rgba
+        );
         // tick451 same_run roster (hud_opponents by grid slot, racer order).
-        let tick451 = ["Ace", "Scream", "Gotcha", "Bully", "Sleepy", "Bogey", "Wild 1"];
+        let tick451 = [
+            "Ace", "Scream", "Gotcha", "Bully", "Sleepy", "Bogey", "Wild 1",
+        ];
         let re = runtime_plate_atlas_for_roster(&rgba, &tick451).unwrap();
         let cell = |buf: &[u8], i: usize| -> Vec<u8> {
             let (r, c) = (i / 2, i % 2);
             (0..32)
                 .flat_map(|y| {
-                    buf[((r * 32 + y) * 128 + c * 64) * 4..((r * 32 + y) * 128 + c * 64 + 64) * 4].to_vec()
+                    buf[((r * 32 + y) * 128 + c * 64) * 4..((r * 32 + y) * 128 + c * 64 + 64) * 4]
+                        .to_vec()
                 })
                 .collect()
         };
         assert_eq!(cell(&re, 0), cell(&rgba, 0), "River cell 0 unchanged");
         for (dst, name) in tick451.iter().enumerate() {
-            let src = RUNTIME216_PAIRFINAL_CELL_NAMES.iter().position(|n| n == name).unwrap();
-            assert_eq!(cell(&re, dst + 1), cell(&rgba, src), "cell {} = {}", dst + 1, name);
+            let src = RUNTIME216_PAIRFINAL_CELL_NAMES
+                .iter()
+                .position(|n| n == name)
+                .unwrap();
+            assert_eq!(
+                cell(&re, dst + 1),
+                cell(&rgba, src),
+                "cell {} = {}",
+                dst + 1,
+                name
+            );
         }
         // the reorder is a real change for this roster (pairfinal cell 2 = Bogey
         // vs tick451 cell 2 = Scream).

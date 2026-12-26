@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     pub fn render(&mut self) -> Result<bool> {
         log::debug!("frame begin");
         if !self.thrash.begin_frame()? {
@@ -115,13 +114,7 @@ impl Engine {
             self.thrash.state.depth_write = true;
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
-            self.thrash.set_fog(
-                2,
-                1.0 / 255.0,
-                0.0,
-                1000.0,
-                sky_fog_f,
-            );
+            self.thrash.set_fog(2, 1.0 / 255.0, 0.0, 1000.0, sky_fog_f);
             let (sky0_verts, sky0_indices) = sky::retail_sky_backdrop(lw, lh);
             self.thrash
                 .draw_mesh(&sky0_verts, &sky0_indices, [1.0; 4])?;
@@ -132,13 +125,13 @@ impl Engine {
             let real_sky_layers =
                 self.sky_cloud_texture.is_some() && self.sky_pano_textures.len() == 8;
             let draw_sky_rect = |t: &mut ThrashDriver,
-                                  x: f32,
-                                  y0: f32,
-                                  w: f32,
-                                  y1: f32,
-                                  uv: [f32; 4],
-                                  color: u32,
-                                  tint: [f32; 4]|
+                                 x: f32,
+                                 y0: f32,
+                                 w: f32,
+                                 y1: f32,
+                                 uv: [f32; 4],
+                                 color: u32,
+                                 tint: [f32; 4]|
              -> Result<()> {
                 // When the real journal-equivalent layers are available
                 // (HILLS), every old gradient/cloud/streak approximation is
@@ -289,7 +282,10 @@ impl Engine {
                 }
             }
             self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
-            if let Some(cloud) = self.cloud_texture.filter(|_| self.sky_cloud_texture.is_none()) {
+            if let Some(cloud) = self
+                .cloud_texture
+                .filter(|_| self.sky_cloud_texture.is_none())
+            {
                 self.thrash.set_texture(Some(cloud));
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
@@ -394,7 +390,10 @@ impl Engine {
                     )?;
                 }
                 // Clouds go back on top of the gradient.
-                if let Some(cloud) = self.cloud_texture.filter(|_| self.sky_cloud_texture.is_none()) {
+                if let Some(cloud) = self
+                    .cloud_texture
+                    .filter(|_| self.sky_cloud_texture.is_none())
+                {
                     self.thrash.set_texture(Some(cloud));
                     // The sky quads all sit at one depth; if the gradient's depth
                     // write is on, the cloud blend below fails the test and never
@@ -549,9 +548,8 @@ impl Engine {
                 // grid rhw still matched (rhw = 1/v15 does not use the focal)
                 // but every clipped cloud rhw inherited the 1-ULP x error
                 // through the clip parameter `t` (Round668: 34/318 misses).
-                let focal = ((f64::from(2160.0)
-                    / (f64::from(self.camera.fov_y) * 0.5).tan())
-                    * 0.5) as f32;
+                let focal =
+                    ((f64::from(2160.0) / (f64::from(self.camera.fov_y) * 0.5).tan()) * 0.5) as f32;
                 self.thrash.set_texture(None);
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
@@ -596,9 +594,8 @@ impl Engine {
                 // grid rhw still matched (rhw = 1/v15 does not use the focal)
                 // but every clipped cloud rhw inherited the 1-ULP x error
                 // through the clip parameter `t` (Round668: 34/318 misses).
-                let focal = ((f64::from(2160.0)
-                    / (f64::from(self.camera.fov_y) * 0.5).tan())
-                    * 0.5) as f32;
+                let focal =
+                    ((f64::from(2160.0) / (f64::from(self.camera.fov_y) * 0.5).tan()) * 0.5) as f32;
                 // Round663 s4-p208cloud: debug-only same-run cloud state
                 // overlay.  The retail 13x13 grid is re-randomised by the RNG
                 // at race init, so a different retail dump cannot stand in
@@ -660,10 +657,8 @@ impl Engine {
                     self.thrash.set_texture(Some(cloud205));
                     self.thrash
                         .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
-                    self.thrash.set_state(
-                        nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
-                        1u32,
-                    );
+                    self.thrash
+                        .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 1u32);
                     self.thrash
                         .set_state(nfs4_gfx::thrash::state::TEXTURE_ADDRESS, 1u32);
                     self.thrash.set_fog(2, 1.0 / 765.0, 0.0, 1000.0, sky_fog_f);
@@ -673,10 +668,8 @@ impl Engine {
                     self.thrash.set_texture(None);
                     self.thrash
                         .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
-                    self.thrash.set_state(
-                        nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET,
-                        0u32,
-                    );
+                    self.thrash
+                        .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
                     self.thrash
                         .set_state(nfs4_gfx::thrash::state::TEXTURE_ADDRESS, 0u32);
                     self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
@@ -704,9 +697,8 @@ impl Engine {
                 // grid rhw still matched (rhw = 1/v15 does not use the focal)
                 // but every clipped cloud rhw inherited the 1-ULP x error
                 // through the clip parameter `t` (Round668: 34/318 misses).
-                let focal = ((f64::from(2160.0)
-                    / (f64::from(self.camera.fov_y) * 0.5).tan())
-                    * 0.5) as f32;
+                let focal =
+                    ((f64::from(2160.0) / (f64::from(self.camera.fov_y) * 0.5).tan()) * 0.5) as f32;
                 self.thrash.set_texture(None);
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
@@ -859,9 +851,15 @@ impl Engine {
                                 })
                                 .unwrap_or([1.0, 1.0, 1.0]);
                             [
-                                (env.fog_color[0] as f32 * w + base[0] * (1.0 - w)) * (1.0 / 255.0) * t[0],
-                                (env.fog_color[1] as f32 * w + base[1] * (1.0 - w)) * (1.0 / 255.0) * t[1],
-                                (env.fog_color[2] as f32 * w + base[2] * (1.0 - w)) * (1.0 / 255.0) * t[2],
+                                (env.fog_color[0] as f32 * w + base[0] * (1.0 - w))
+                                    * (1.0 / 255.0)
+                                    * t[0],
+                                (env.fog_color[1] as f32 * w + base[1] * (1.0 - w))
+                                    * (1.0 / 255.0)
+                                    * t[1],
+                                (env.fog_color[2] as f32 * w + base[2] * (1.0 - w))
+                                    * (1.0 / 255.0)
+                                    * t[2],
                             ]
                         }
                     }
@@ -1022,8 +1020,7 @@ impl Engine {
                             let _ = write!(
                                 file,
                                 "\t{}\t{}\t{}\t{}\t{}\t{}",
-                                v.position.x, v.position.y, v.position.z,
-                                v.uv[0], v.uv[1], v.color
+                                v.position.x, v.position.y, v.position.z, v.uv[0], v.uv[1], v.color
                             );
                         }
                         let _ = writeln!(file);
@@ -1121,23 +1118,38 @@ impl Engine {
         // static FRD quads and emit the raw four screen vertices in retail
         // drawquad order [a=v1,b=v0,c=v3,a,c,d=v2] => [a,b,c,a,c,d].
         let bypass_mode = std::env::var("NFS4_FRD_QUAD_BYPASS_CPU_CLIP").unwrap_or_default();
-        let bypass_cpu_clip = bypass_mode == "1" || bypass_mode.eq_ignore_ascii_case("true") || bypass_mode.eq_ignore_ascii_case("all") || bypass_mode.eq_ignore_ascii_case("object4");
+        let bypass_cpu_clip = bypass_mode == "1"
+            || bypass_mode.eq_ignore_ascii_case("true")
+            || bypass_mode.eq_ignore_ascii_case("all")
+            || bypass_mode.eq_ignore_ascii_case("object4");
         let bypass_all_flags = bypass_mode.eq_ignore_ascii_case("all");
         let bypass_object4 = bypass_mode.eq_ignore_ascii_case("object4");
-        let mut raw_quad_first: HashMap<(u32,u32,u32),(u32,u32,u32)> = HashMap::new();
-        let mut raw_quad_second: std::collections::HashSet<(u32,u32,u32)> = std::collections::HashSet::new();
+        let mut raw_quad_first: HashMap<(u32, u32, u32), (u32, u32, u32)> = HashMap::new();
+        let mut raw_quad_second: std::collections::HashSet<(u32, u32, u32)> =
+            std::collections::HashSet::new();
         if bypass_cpu_clip {
             for q in &self.static_frd_quad_debug {
                 let b = q.vertex_base as usize;
-                if b + 3 >= self.rvx.len() { continue; }
-                if bypass_object4 && !q.object_origin { continue; }
-                if !bypass_all_flags && !bypass_object4 {
-                    if q.texflags & 0x8000 != 0 { continue; }
-                    if self.rvx[b..b+4].iter().any(|v| crate::scene::frd_quad_byte20_main(*v, lw, lh) != 0) { continue; }
+                if b + 3 >= self.rvx.len() {
+                    continue;
                 }
-                let (a,v0,c,d)=((b+1) as u32,b as u32,(b+3) as u32,(b+2) as u32);
-                raw_quad_first.insert((a,v0,c),(d,a,c));
-                raw_quad_second.insert((a,c,d));
+                if bypass_object4 && !q.object_origin {
+                    continue;
+                }
+                if !bypass_all_flags && !bypass_object4 {
+                    if q.texflags & 0x8000 != 0 {
+                        continue;
+                    }
+                    if self.rvx[b..b + 4]
+                        .iter()
+                        .any(|v| crate::scene::frd_quad_byte20_main(*v, lw, lh) != 0)
+                    {
+                        continue;
+                    }
+                }
+                let (a, v0, c, d) = ((b + 1) as u32, b as u32, (b + 3) as u32, (b + 2) as u32);
+                raw_quad_first.insert((a, v0, c), (d, a, c));
+                raw_quad_second.insert((a, c, d));
             }
         }
         let mut bypass_quads = 0usize;
@@ -1173,8 +1185,7 @@ impl Engine {
                             let a = self.rvx[ia];
                             let b = self.rvx[ib];
                             let c = self.rvx[ic];
-                            let area = (b.x - a.x) * (c.y - a.y)
-                                - (c.x - a.x) * (b.y - a.y);
+                            let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
                             if area <= 0.0 {
                                 skip_tri[g] = true;
                                 skip_tri[g + 1] = true;
@@ -1188,16 +1199,25 @@ impl Engine {
                         continue;
                     }
                     if bypass_cpu_clip {
-                        if let Some(&(d, aa, cc)) = raw_quad_first.get(&(tri[0],tri[1],tri[2])) {
-                            let (a,b,c)=(self.rvx[tri[0] as usize],self.rvx[tri[1] as usize],self.rvx[tri[2] as usize]);
-                            let vd=self.rvx[d as usize];
-                            let nb=self.rvx.len() as u32;
-                            self.rvx.extend_from_slice(&[a,b,c,a,c,vd]);
-                            idx.extend_from_slice(&[nb,nb+1,nb+2,nb+3,nb+4,nb+5]);
-                            src.push(tri_idx as u32); src.push(tri_idx as u32+1);
-                            let _=(aa,cc); bypass_quads+=1; continue;
+                        if let Some(&(d, aa, cc)) = raw_quad_first.get(&(tri[0], tri[1], tri[2])) {
+                            let (a, b, c) = (
+                                self.rvx[tri[0] as usize],
+                                self.rvx[tri[1] as usize],
+                                self.rvx[tri[2] as usize],
+                            );
+                            let vd = self.rvx[d as usize];
+                            let nb = self.rvx.len() as u32;
+                            self.rvx.extend_from_slice(&[a, b, c, a, c, vd]);
+                            idx.extend_from_slice(&[nb, nb + 1, nb + 2, nb + 3, nb + 4, nb + 5]);
+                            src.push(tri_idx as u32);
+                            src.push(tri_idx as u32 + 1);
+                            let _ = (aa, cc);
+                            bypass_quads += 1;
+                            continue;
                         }
-                        if raw_quad_second.contains(&(tri[0],tri[1],tri[2])) { continue; }
+                        if raw_quad_second.contains(&(tri[0], tri[1], tri[2])) {
+                            continue;
+                        }
                     }
                     let a = self.rvx[tri[0] as usize];
                     let b = self.rvx[tri[1] as usize];
@@ -1217,8 +1237,7 @@ impl Engine {
                         batch.texture.as_str(),
                         "tr:129" | "tr:130" | "tr:132" | "tr:133"
                     ) {
-                        let area = (b.x - a.x) * (c.y - a.y)
-                            - (c.x - a.x) * (b.y - a.y);
+                        let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
                         if area <= 0.0 {
                             continue;
                         }
@@ -1253,11 +1272,7 @@ impl Engine {
                         // same indices inline without allocating a Vec per
                         // clipped triangle.
                         for k in (1..poly.len() - 1).rev() {
-                            idx.extend_from_slice(&[
-                                base,
-                                base + k as u32,
-                                base + k as u32 + 1,
-                            ]);
+                            idx.extend_from_slice(&[base, base + k as u32, base + k as u32 + 1]);
                             src.push(tri_idx as u32);
                         }
                     } else if let Some(root) = alternate_root {
@@ -1282,24 +1297,49 @@ impl Engine {
             if let Ok(path) = std::env::var("NFS4_FRD_QUAD_PROVENANCE_FILE") {
                 use std::io::Write;
                 if let Ok(mut file) = std::fs::File::create(&path) {
-                    let mut owner: HashMap<(u32,u32,u32),usize> = HashMap::new();
-                    for (qi,q) in self.static_frd_quad_debug.iter().enumerate() {
-                        let b=q.vertex_base;
-                        owner.insert((b+1,b,b+3),qi); owner.insert((b+1,b+3,b+2),qi);
+                    let mut owner: HashMap<(u32, u32, u32), usize> = HashMap::new();
+                    for (qi, q) in self.static_frd_quad_debug.iter().enumerate() {
+                        let b = q.vertex_base;
+                        owner.insert((b + 1, b, b + 3), qi);
+                        owner.insert((b + 1, b + 3, b + 2), qi);
                     }
-                    let _=writeln!(file,"# R590FRDQPROV2 lw={lw} lh={lh}");
+                    let _ = writeln!(file, "# R590FRDQPROV2 lw={lw} lh={lh}");
                     let _=writeln!(file,"batch_no	tex	texture	src_tri	qi	block	poly	chunk	raw_texflags	f0	f1	f2	f3	w1	exact	x0	y0	x1	y1	x2	y2	object_origin	object_idx	object_global	object_kind	object_chunk	obj_x	obj_y	obj_z	obj_nverts	obj_npolys	obj_record	raw_tex_index	poly_texture_raw");
-                    for (bi,batch) in self.scene.batches.iter().enumerate() {
-                        let name=self.track_texture_names.get(batch.texture.strip_prefix("tr:").and_then(|n|n.parse::<usize>().ok()).unwrap_or(usize::MAX)).map(String::as_str).unwrap_or("");
-                        for (ti,src) in clipped_sources[bi].iter().enumerate() {
-                            let tri=&clipped_indices[bi][ti*3..ti*3+3];
-                            let orig=&batch.indices[*src as usize*3..*src as usize*3+3];
-                            let key=(orig[0],orig[1],orig[2]); let qi=owner.get(&key).copied();
-                            if let Some(qi)=qi {
-                                let q=&self.static_frd_quad_debug[qi]; let b=q.vertex_base as usize;
-                                let v0=self.rvx[b]; let v1=self.rvx[b+1]; let v2=self.rvx[b+2]; let v3=self.rvx[b+3];
-                                let f=[v0,v1,v2,v3].map(|v|crate::scene::frd_quad_byte20_main(v,lw,lh));
-                                let ex=crate::scene::frd_quad_exact_decision([v0,v1,v2,v3],q.texflags,lw,lh,500.0,0).as_str();
+                    for (bi, batch) in self.scene.batches.iter().enumerate() {
+                        let name = self
+                            .track_texture_names
+                            .get(
+                                batch
+                                    .texture
+                                    .strip_prefix("tr:")
+                                    .and_then(|n| n.parse::<usize>().ok())
+                                    .unwrap_or(usize::MAX),
+                            )
+                            .map(String::as_str)
+                            .unwrap_or("");
+                        for (ti, src) in clipped_sources[bi].iter().enumerate() {
+                            let tri = &clipped_indices[bi][ti * 3..ti * 3 + 3];
+                            let orig = &batch.indices[*src as usize * 3..*src as usize * 3 + 3];
+                            let key = (orig[0], orig[1], orig[2]);
+                            let qi = owner.get(&key).copied();
+                            if let Some(qi) = qi {
+                                let q = &self.static_frd_quad_debug[qi];
+                                let b = q.vertex_base as usize;
+                                let v0 = self.rvx[b];
+                                let v1 = self.rvx[b + 1];
+                                let v2 = self.rvx[b + 2];
+                                let v3 = self.rvx[b + 3];
+                                let f = [v0, v1, v2, v3]
+                                    .map(|v| crate::scene::frd_quad_byte20_main(v, lw, lh));
+                                let ex = crate::scene::frd_quad_exact_decision(
+                                    [v0, v1, v2, v3],
+                                    q.texflags,
+                                    lw,
+                                    lh,
+                                    500.0,
+                                    0,
+                                )
+                                .as_str();
                                 let _=writeln!(file,"{bi}	{}	{name}	{src}	{qi}	{}	{}	{}	{}	{}	{}	{}	{}	{:.6}	{ex}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{}	{}	{}	{}	{}	{:.6}	{:.6}	{:.6}	{}	{}	{}	{}	{}",batch.texture,q.block_idx,q.polygon_idx,q.chunk,q.texflags,f[0],f[1],f[2],f[3],1.0/v1.rhw,self.rvx[tri[0] as usize].x,self.rvx[tri[0] as usize].y,self.rvx[tri[1] as usize].x,self.rvx[tri[1] as usize].y,self.rvx[tri[2] as usize].x,self.rvx[tri[2] as usize].y,q.object_origin as u8,q.object_idx.map(|v|v as i64).unwrap_or(-1),q.object_global as u8,q.object_kind,q.object_chunk.map(|v|v as i64).unwrap_or(-1),q.object_position[0],q.object_position[1],q.object_position[2],q.object_vertex_count,q.object_polygon_count,q.object_record_index,q.raw_texture_index,q.poly_texture_raw);
                             } else {
                                 let _=writeln!(file,"{bi}	{}	{name}	{src}	-1	-1	-1	-1	-1	-1	-1	-1	-1	-1	NO_STATIC_QUAD_PROVENANCE	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	{:.6}	0	-1	0	-1	-1	{:.6}	{:.6}	{:.6}	-1	-1	-1	-1	-1",batch.texture,self.rvx[tri[0] as usize].x,self.rvx[tri[0] as usize].y,self.rvx[tri[1] as usize].x,self.rvx[tri[1] as usize].y,self.rvx[tri[2] as usize].x,self.rvx[tri[2] as usize].y,0.0,0.0,0.0);
@@ -1389,10 +1429,7 @@ impl Engine {
                                     "tex".into(),
                                     serde_json::Value::from(batch.texture.clone()),
                                 );
-                                map.insert(
-                                    "texture_name".into(),
-                                    serde_json::Value::from(name),
-                                );
+                                map.insert("texture_name".into(), serde_json::Value::from(name));
                                 map.insert("src_tri".into(), serde_json::Value::from(*src));
                                 map.insert("x0".into(), finite(self.rvx[tri[0] as usize].x));
                                 map.insert("y0".into(), finite(self.rvx[tri[0] as usize].y));
@@ -1412,24 +1449,41 @@ impl Engine {
                 use std::io::Write;
                 if let Ok(mut file) = std::fs::File::create(&path) {
                     for p in &self.global_horizon_polys_debug {
-                        let tr: Vec<String> = p.triangles.iter().map(|t| format!("{},{}",t[0],t[1])).collect();
-                        let _=writeln!(file,"{}	{}	{}	{}",p.object_idx,p.polygon_idx,p.vertex_base,tr.join(";"));
+                        let tr: Vec<String> = p
+                            .triangles
+                            .iter()
+                            .map(|t| format!("{},{}", t[0], t[1]))
+                            .collect();
+                        let _ = writeln!(
+                            file,
+                            "{}	{}	{}	{}",
+                            p.object_idx,
+                            p.polygon_idx,
+                            p.vertex_base,
+                            tr.join(";")
+                        );
                     }
                 }
             }
             if let Ok(path) = std::env::var("NFS4_FRD_QUAD_ORIG_VERTEX_FILE") {
                 use std::io::Write;
                 if let Ok(mut file) = std::fs::File::create(&path) {
-                    let _=writeln!(file,"# R581ORIGTRIV1");
-                    for (bi,batch) in self.scene.batches.iter().enumerate() {
+                    let _ = writeln!(file, "# R581ORIGTRIV1");
+                    for (bi, batch) in self.scene.batches.iter().enumerate() {
                         for src in clipped_sources[bi].iter() {
-                            let o=&batch.indices[*src as usize*3..*src as usize*3+3];
-                            let _=writeln!(file,"{bi}	{}	{src}	{}	{}	{}",batch.texture,o[0],o[1],o[2]);
+                            let o = &batch.indices[*src as usize * 3..*src as usize * 3 + 3];
+                            let _ = writeln!(
+                                file,
+                                "{bi}	{}	{src}	{}	{}	{}",
+                                batch.texture, o[0], o[1], o[2]
+                            );
                         }
                     }
                 }
             }
-            if bypass_cpu_clip { log::info!("FRD quad CPU-clip bypass: {} raw static quads emitted as raw4 dual-tri (6 vertices each)", bypass_quads); }
+            if bypass_cpu_clip {
+                log::info!("FRD quad CPU-clip bypass: {} raw static quads emitted as raw4 dual-tri (6 vertices each)", bypass_quads);
+            }
             let after_indices: usize = clipped_indices.iter().map(|i| i.len()).sum();
             log::info!(
                 "cpu clip: {before_verts} -> {} verts, {before_indices} -> {after_indices} indices",
@@ -1477,8 +1531,7 @@ impl Engine {
                                 let a = self.rvx[tri[0] as usize];
                                 let b = self.rvx[tri[1] as usize];
                                 let c = self.rvx[tri[2] as usize];
-                                let area = (b.x - a.x) * (c.y - a.y)
-                                    - (c.x - a.x) * (b.y - a.y);
+                                let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
                                 if area <= 0.0 {
                                     continue;
                                 }
@@ -1494,11 +1547,8 @@ impl Engine {
                             );
                             for &i in tri {
                                 let r = self.rvx[i as usize];
-                                let _ = write!(
-                                    file,
-                                    "\t{:.6}\t{:.6}\t{:.6}\t0\t0\t0",
-                                    r.x, r.y, r.z
-                                );
+                                let _ =
+                                    write!(file, "\t{:.6}\t{:.6}\t{:.6}\t0\t0\t0", r.x, r.y, r.z);
                             }
                             if source_col {
                                 let _ = write!(file, "\t{src_tri}");
@@ -1545,7 +1595,15 @@ impl Engine {
         // distance instead (NFS4_BATCH_STATS).
         let batch_stats = std::env::var("NFS4_BATCH_STATS").is_ok();
         // Round531 debug-only track emission trace (default off): one JSONL row per batch reaching emit.
-        let mut scene_batch_trace = std::env::var("NFS4_SCENE_BATCH_TRACE").ok().and_then(|path| match std::fs::File::create(&path) { Ok(f) => Some(f), Err(e) => { log::warn!("NFS4_SCENE_BATCH_TRACE {path}: {e}"); None } });
+        let mut scene_batch_trace = std::env::var("NFS4_SCENE_BATCH_TRACE")
+            .ok()
+            .and_then(|path| match std::fs::File::create(&path) {
+                Ok(f) => Some(f),
+                Err(e) => {
+                    log::warn!("NFS4_SCENE_BATCH_TRACE {path}: {e}");
+                    None
+                }
+            });
         let mut scene_batch_trace_seq = 0usize;
         let mut drawn_batches = 0usize;
         let mut drawn_indices = 0usize;
@@ -1614,10 +1672,7 @@ impl Engine {
                         }
                     }
                     let is_mark = |bi: usize| -> bool {
-                        matches!(
-                            self.scene.batches[bi].texture.as_str(),
-                            "slot1" | "slot7"
-                        )
+                        matches!(self.scene.batches[bi].texture.as_str(), "slot1" | "slot7")
                     };
                     let batch_block = |bi: usize| -> Option<u16> {
                         let first = *self.scene.batches[bi].indices.first()?;
@@ -1746,9 +1801,7 @@ impl Engine {
                         };
                         let prop_depths: Vec<f32> = (0..n)
                             .map(|bi| {
-                                if prop_flags[bi]
-                                    || !self.scene.batches[bi].indices.is_empty()
-                                {
+                                if prop_flags[bi] || !self.scene.batches[bi].indices.is_empty() {
                                     avg_depth(bi)
                                 } else {
                                     0.0
@@ -1769,8 +1822,7 @@ impl Engine {
                         let mut props: Vec<usize> = (0..n)
                             .filter(|&i| {
                                 !placed[i]
-                                    && (prop_flags[i]
-                                        || !self.scene.batches[i].indices.is_empty())
+                                    && (prop_flags[i] || !self.scene.batches[i].indices.is_empty())
                             })
                             .collect();
                         // `sub_523810` walks the depth buckets from 3999 -> 0
@@ -1779,24 +1831,24 @@ impl Engine {
                         let keep_record_order =
                             std::env::var_os("NFS4_PROPS_RECORD_ORDER").is_some();
                         if !keep_record_order {
-                        props.sort_by(|&a, &b| {
-                            // The two global kind-1 horizon objects are
-                            // appended to the depth-list tail by the last
-                            // `sub_436A20(&dword_64F194 / &dword_64F19C)`
-                            // calls of sub_437770, i.e. they are the LAST
-                            // records pushed into the depth buckets; their
-                            // (long) polygons clamp to bucket 3999, so they
-                            // come first in the 3999->0 walk (oracle od294
-                            // GRB1 32, od295 GRD1 10).  A whole-batch
-                            // average would drown them in the horizon's
-                            // behind-camera polygons, so pin them ahead of
-                            // the per-bucket props.
-                            horizon_flags[b].cmp(&horizon_flags[a]).then_with(|| {
-                                prop_depths[b]
-                                    .partial_cmp(&prop_depths[a])
-                                    .unwrap_or(std::cmp::Ordering::Equal)
-                            })
-                        });
+                            props.sort_by(|&a, &b| {
+                                // The two global kind-1 horizon objects are
+                                // appended to the depth-list tail by the last
+                                // `sub_436A20(&dword_64F194 / &dword_64F19C)`
+                                // calls of sub_437770, i.e. they are the LAST
+                                // records pushed into the depth buckets; their
+                                // (long) polygons clamp to bucket 3999, so they
+                                // come first in the 3999->0 walk (oracle od294
+                                // GRB1 32, od295 GRD1 10).  A whole-batch
+                                // average would drown them in the horizon's
+                                // behind-camera polygons, so pin them ahead of
+                                // the per-bucket props.
+                                horizon_flags[b].cmp(&horizon_flags[a]).then_with(|| {
+                                    prop_depths[b]
+                                        .partial_cmp(&prop_depths[a])
+                                        .unwrap_or(std::cmp::Ordering::Equal)
+                                })
+                            });
                         }
                         props_for_phase = props.clone();
                         for i in props {
@@ -2166,12 +2218,8 @@ impl Engine {
             // Round 315: per-batch scene state from journal state class:
             // key104 (blend preset), key106 (Z_WRITE_ENABLE) and key1
             // (TEXTURE_HANDLE; HILLS journal mapping opt-in only).
-            let mapped_slot = apply_scene_batch_state(
-                &mut self.thrash,
-                tex_key,
-                tex,
-                hills_journal_state,
-            );
+            let mapped_slot =
+                apply_scene_batch_state(&mut self.thrash, tex_key, tex, hills_journal_state);
             write_scene_state_dump(
                 &mut state_dump,
                 &self.thrash,
@@ -2222,23 +2270,70 @@ impl Engine {
             };
             let indices: &[u32] = cutout_sorted.as_deref().unwrap_or(raw_indices);
             if let Some(out) = scene_batch_trace.as_mut() {
-                use std::io::Write;
                 use std::hash::{Hash, Hasher};
+                use std::io::Write;
                 let mut hasher = std::collections::hash_map::DefaultHasher::new();
-                for k in [1u32,2,3,4,6,7,10,13,14,15,18,19,21,25,37,46,104,106] { self.thrash.get_state(k).hash(&mut hasher); }
-                self.thrash.state.depth_test.hash(&mut hasher); self.thrash.state.depth_write.hash(&mut hasher);
-                self.thrash.state.alpha_blend.hash(&mut hasher); self.thrash.state.cull.hash(&mut hasher);
-                self.thrash.state.blend_mode.hash(&mut hasher); self.thrash.state.zfunc.hash(&mut hasher);
-                self.thrash.state.depth_bias_enable.hash(&mut hasher); self.thrash.state.alpha_test.hash(&mut hasher);
+                for k in [
+                    1u32, 2, 3, 4, 6, 7, 10, 13, 14, 15, 18, 19, 21, 25, 37, 46, 104, 106,
+                ] {
+                    self.thrash.get_state(k).hash(&mut hasher);
+                }
+                self.thrash.state.depth_test.hash(&mut hasher);
+                self.thrash.state.depth_write.hash(&mut hasher);
+                self.thrash.state.alpha_blend.hash(&mut hasher);
+                self.thrash.state.cull.hash(&mut hasher);
+                self.thrash.state.blend_mode.hash(&mut hasher);
+                self.thrash.state.zfunc.hash(&mut hasher);
+                self.thrash.state.depth_bias_enable.hash(&mut hasher);
+                self.thrash.state.alpha_test.hash(&mut hasher);
                 let vmin = batch.indices.iter().copied().min().unwrap_or(0);
                 let vmax = batch.indices.iter().copied().max().unwrap_or(0);
-                let radius = batch.indices.iter().map(|&i| (self.scene.vertices[i as usize].position - batch.center).length()).fold(0.0f32, f32::max);
-                let texture_name = tex_key.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok()).and_then(|i| self.track_texture_names.get(i)).map(|s| s.as_str()).unwrap_or(tex_key);
-                let _ = writeln!(out, r#"{{"pass_seq":{},"drawn_seq_before":{},"batch_no":{},"texture":{:?},"texture_name":{:?},"tex_handle":{},"orig_indices":{},"orig_tris":{},"vmin":{},"vmax":{},"clipped_indices":{},"clipped_tris":{},"clipped_sources":{},"center":[{:.6},{:.6},{:.6}],"dist":{:.6},"radius":{:.6},"decal":{},"alpha_test":{},"no_cull":{},"object_billboard":{},"lod":{},"overlay":{},"is_backdrop":{},"mapped_slot":{},"state_hash":{}}}"#,
-                    scene_batch_trace_seq, drawn_batches, batch_no, tex_key, texture_name, tex.map(|t| t.0).unwrap_or(u32::MAX), batch.indices.len(), batch.indices.len()/3, vmin, vmax,
-                    indices.len(), indices.len()/3, if cpu_clip { clipped_sources[batch_no].len() } else { batch.indices.len()/3 },
-                    batch.center.x, batch.center.y, batch.center.z, dist, radius,
-                    batch.decal, batch.alpha_test, batch.no_cull, batch.object_billboard, batch.lod, batch.overlay, self.is_backdrop(&batch.texture), mapped_slot.map(i64::from).unwrap_or(-1), hasher.finish());
+                let radius = batch
+                    .indices
+                    .iter()
+                    .map(|&i| (self.scene.vertices[i as usize].position - batch.center).length())
+                    .fold(0.0f32, f32::max);
+                let texture_name = tex_key
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| self.track_texture_names.get(i))
+                    .map(|s| s.as_str())
+                    .unwrap_or(tex_key);
+                let _ = writeln!(
+                    out,
+                    r#"{{"pass_seq":{},"drawn_seq_before":{},"batch_no":{},"texture":{:?},"texture_name":{:?},"tex_handle":{},"orig_indices":{},"orig_tris":{},"vmin":{},"vmax":{},"clipped_indices":{},"clipped_tris":{},"clipped_sources":{},"center":[{:.6},{:.6},{:.6}],"dist":{:.6},"radius":{:.6},"decal":{},"alpha_test":{},"no_cull":{},"object_billboard":{},"lod":{},"overlay":{},"is_backdrop":{},"mapped_slot":{},"state_hash":{}}}"#,
+                    scene_batch_trace_seq,
+                    drawn_batches,
+                    batch_no,
+                    tex_key,
+                    texture_name,
+                    tex.map(|t| t.0).unwrap_or(u32::MAX),
+                    batch.indices.len(),
+                    batch.indices.len() / 3,
+                    vmin,
+                    vmax,
+                    indices.len(),
+                    indices.len() / 3,
+                    if cpu_clip {
+                        clipped_sources[batch_no].len()
+                    } else {
+                        batch.indices.len() / 3
+                    },
+                    batch.center.x,
+                    batch.center.y,
+                    batch.center.z,
+                    dist,
+                    radius,
+                    batch.decal,
+                    batch.alpha_test,
+                    batch.no_cull,
+                    batch.object_billboard,
+                    batch.lod,
+                    batch.overlay,
+                    self.is_backdrop(&batch.texture),
+                    mapped_slot.map(i64::from).unwrap_or(-1),
+                    hasher.finish()
+                );
                 scene_batch_trace_seq += 1;
             }
             self.thrash.draw_indices(first_vertex, indices, tint)?;
@@ -2320,17 +2415,14 @@ impl Engine {
         // kinds (Heli 3, Roof 4, High 5, Low 6) captured from a third-person
         // run look at the own car, so the kind lifts the hide rule for them
         // while the legacy/unspecified kind keeps the canonical restraint.
-        let countdown_hides_own_car =
-            self.race.countdown > 0.0 && self.countdown_hides_own_car();
+        let countdown_hides_own_car = self.race.countdown > 0.0 && self.countdown_hides_own_car();
         // Round728: R725 same-run replay mode replaces the computed own-car
         // block with the captured own-car draw cluster.
         let owncar_replay_tick = owncar_r725_replay_tick();
         if let Some(car) = self
             .car
             .as_ref()
-            .filter(|_| {
-                !self.hide_car && !countdown_hides_own_car && owncar_replay_tick.is_none()
-            })
+            .filter(|_| !self.hide_car && !countdown_hides_own_car && owncar_replay_tick.is_none())
         {
             log::debug!(
                 "car draw: {} verts, pos {:?}",
@@ -2350,16 +2442,18 @@ impl Engine {
             // Y rotation. Use its axes for the own-car model so the geometry and
             // the sub_4F0A70 winding test see the same pose as retail.
             let own_rotation = match self.captured_own_basis {
-                Some(b) if std::env::var("NFS4_OWN_BASIS_OFF").is_err() => glam::Mat4::from_mat3(
-                    glam::Mat3::from_cols(
+                Some(b) if std::env::var("NFS4_OWN_BASIS_OFF").is_err() => {
+                    glam::Mat4::from_mat3(glam::Mat3::from_cols(
                         glam::Vec3::from_array(b[0]),
                         glam::Vec3::from_array(b[1]),
                         glam::Vec3::from_array(b[2]),
-                    ),
-                ),
-                _ => glam::Mat4::from_rotation_y(car.yaw)
-                    * glam::Mat4::from_rotation_z(car.roll)
-                    * glam::Mat4::from_rotation_x(car.pitch),
+                    ))
+                }
+                _ => {
+                    glam::Mat4::from_rotation_y(car.yaw)
+                        * glam::Mat4::from_rotation_z(car.roll)
+                        * glam::Mat4::from_rotation_x(car.pitch)
+                }
             };
             let model = glam::Mat4::from_translation(car.pos + glam::Vec3::Y * car.y_off)
                 * own_rotation
@@ -2417,79 +2511,83 @@ impl Engine {
             for (vi, v) in car.mesh.vertices.iter().enumerate() {
                 let clip = vp * model * v.position.extend(1.0);
                 let own_retail = match (self.captured_own_paint, self.captured_own_basis) {
-                    (Some(paint), Some(basis)) => Some(
-                        crate::retail_runtime_layers::own_vertex_color_retail(
+                    (Some(paint), Some(basis)) => {
+                        Some(crate::retail_runtime_layers::own_vertex_color_retail(
                             paint,
                             [v.normal.x, v.normal.y, v.normal.z],
                             car.shade_flags.get(vi).copied().unwrap_or(0),
                             &basis,
-                        ),
-                    ),
+                        ))
+                    }
                     _ => None,
                 };
-                let color = if let Some(c) = own_retail { c } else { match lighting {
-                    Some(l) => {
-                        let wn = glam::Mat3::from_mat4(model) * v.normal;
-                        let mut shade = l.shade_with_env(wn, &scene_env);
-                        // Retail's chase camera sits between the sun and the car
-                        // in the references: rear faces read bright. A camera-fill
-                        // term (NFS4_CAR_FILL) supplies that without touching the
-                        // scene lighting.
-                        let to_cam = (self.camera.position
-                            - (model * v.position.extend(1.0)).truncate())
-                        .normalize_or_zero();
-                        let fill = scene_env.car_fill;
-                        if fill > 0.0 {
-                            let lam = wn.normalize_or_zero().dot(to_cam).max(0.0);
-                            for c in &mut shade {
-                                *c += fill * lam;
+                let color = if let Some(c) = own_retail {
+                    c
+                } else {
+                    match lighting {
+                        Some(l) => {
+                            let wn = glam::Mat3::from_mat4(model) * v.normal;
+                            let mut shade = l.shade_with_env(wn, &scene_env);
+                            // Retail's chase camera sits between the sun and the car
+                            // in the references: rear faces read bright. A camera-fill
+                            // term (NFS4_CAR_FILL) supplies that without touching the
+                            // scene lighting.
+                            let to_cam = (self.camera.position
+                                - (model * v.position.extend(1.0)).truncate())
+                            .normalize_or_zero();
+                            let fill = scene_env.car_fill;
+                            if fill > 0.0 {
+                                let lam = wn.normalize_or_zero().dot(to_cam).max(0.0);
+                                for c in &mut shade {
+                                    *c += fill * lam;
+                                }
                             }
-                        }
-                        // Fake contact darkening: lower body sits in the car's
-                        // own shadow, so fade it slightly instead of AO maps.
-                        let ground = 0.72 + 0.28 * (v.position.y / 0.9).clamp(0.0, 1.0);
-                        for c in &mut shade {
-                            *c *= ground;
-                        }
-                        let base = {
-                            let c = crate::scene::modulate_shade(v.color, shade);
-                            // NFS4_CAR_TINT="r,g,b": the reference's silver paint is
-                            // brighter and much bluer than the raw art under our sky.
-                            let t: [f32; 3] = std::env::var("NFS4_CAR_TINT")
-                                .ok()
-                                .and_then(|v| {
-                                    let q: Vec<f32> = v
-                                        .split(',')
-                                        .filter_map(|x| x.trim().parse().ok())
-                                        .collect();
-                                    (q.len() == 3).then(|| [q[0], q[1], q[2]])
-                                })
-                                .unwrap_or([1.0, 1.0, 1.0]);
-                            let ch = |sh: u32, k: f32| -> u32 {
-                                let x = ((c >> sh) & 0xFF) as f32 * k;
-                                (x.clamp(0.0, 255.0) as u32) << sh
+                            // Fake contact darkening: lower body sits in the car's
+                            // own shadow, so fade it slightly instead of AO maps.
+                            let ground = 0.72 + 0.28 * (v.position.y / 0.9).clamp(0.0, 1.0);
+                            for c in &mut shade {
+                                *c *= ground;
+                            }
+                            let base = {
+                                let c = crate::scene::modulate_shade(v.color, shade);
+                                // NFS4_CAR_TINT="r,g,b": the reference's silver paint is
+                                // brighter and much bluer than the raw art under our sky.
+                                let t: [f32; 3] = std::env::var("NFS4_CAR_TINT")
+                                    .ok()
+                                    .and_then(|v| {
+                                        let q: Vec<f32> = v
+                                            .split(',')
+                                            .filter_map(|x| x.trim().parse().ok())
+                                            .collect();
+                                        (q.len() == 3).then(|| [q[0], q[1], q[2]])
+                                    })
+                                    .unwrap_or([1.0, 1.0, 1.0]);
+                                let ch = |sh: u32, k: f32| -> u32 {
+                                    let x = ((c >> sh) & 0xFF) as f32 * k;
+                                    (x.clamp(0.0, 255.0) as u32) << sh
+                                };
+                                (c & 0xFF00_0000) | ch(16, t[0]) | ch(8, t[1]) | ch(0, t[2])
                             };
-                            (c & 0xFF00_0000) | ch(16, t[0]) | ch(8, t[1]) | ch(0, t[2])
-                        };
-                        let half = (l.sun + to_cam).normalize_or_zero();
-                        let strength = std::env::var("NFS4_CAR_SPEC")
-                            .ok()
-                            .and_then(|v| v.parse::<f32>().ok())
-                            .unwrap_or(1.4);
-                        let exponent = std::env::var("NFS4_CAR_SPEC_POW")
+                            let half = (l.sun + to_cam).normalize_or_zero();
+                            let strength = std::env::var("NFS4_CAR_SPEC")
+                                .ok()
+                                .and_then(|v| v.parse::<f32>().ok())
+                                .unwrap_or(1.4);
+                            let exponent = std::env::var("NFS4_CAR_SPEC_POW")
                             .ok()
                             .and_then(|v| v.parse::<f32>().ok())
                             // The reference bezel measures about 10 px at 2730 wide; the previous
             // value (38 px, black) covered a large part of the mirror.
             .unwrap_or(10.0);
-                        let spec =
-                            wn.normalize_or_zero().dot(half).max(0.0).powf(exponent) * strength;
-                        let add = (spec * 255.0) as u32;
-                        let ch = |sh: u32| ((base >> sh) & 0xFF).saturating_add(add).min(255);
-                        (base & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0)
+                            let spec =
+                                wn.normalize_or_zero().dot(half).max(0.0).powf(exponent) * strength;
+                            let add = (spec * 255.0) as u32;
+                            let ch = |sh: u32| ((base >> sh) & 0xFF).saturating_add(add).min(255);
+                            (base & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0)
+                        }
+                        None => v.color,
                     }
-                    None => v.color,
-                } };
+                };
                 car_rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
             }
             let first_vertex = self.thrash.upload_vertices(&car_rvx);
@@ -2529,8 +2627,7 @@ impl Engine {
                     self.thrash
                         .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
                 } else if !kept.is_empty() {
-                    self.thrash
-                        .draw_indices(first_vertex, &kept, [1.0; 4])?;
+                    self.thrash.draw_indices(first_vertex, &kept, [1.0; 4])?;
                 }
             }
             // Retail pipelines use VK_CULL_MODE_NONE (verified in the RenderDoc
@@ -2625,14 +2722,7 @@ impl Engine {
                 .draw_indices(first, &[0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7], [1.0; 4])?;
         }
 
-        self.draw_opponents(
-            &vp,
-            lw,
-            lh,
-            lighting,
-            hills_journal_state,
-            &mut state_dump,
-        )?;
+        self.draw_opponents(&vp, lw, lh, lighting, hills_journal_state, &mut state_dump)?;
 
         if self.race.finished {
             self.thrash.state.depth_test = false;
@@ -2796,8 +2886,7 @@ impl Engine {
             // With the memory-journal light atlas enabled the countdown shows
             // the retail start-light panel (see draw_start_lights); the old
             // numeric fallback stays for builds without the atlas.
-            let light_panel_ready =
-                self.start_light_atlas.is_some() && self.race.countdown > 0.0;
+            let light_panel_ready = self.start_light_atlas.is_some() && self.race.countdown > 0.0;
             if !text.is_empty() && !light_panel_ready {
                 let tw = self.text_width(&text, scale);
                 self.draw_text(&text, (lw - tw) * 0.5, lh * 0.32, scale, 0xFFFF_D040)?;

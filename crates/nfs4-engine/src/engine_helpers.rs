@@ -144,13 +144,14 @@ pub(crate) fn build_frd_marking_rows(
     let mut rows: Vec<(u16, Vec<usize>)> = Vec::new();
     let mut cur_block: Option<u16> = None;
     let mut cur: Vec<usize> = Vec::new();
-    let flush_row = |cur: &mut Vec<usize>, block: Option<u16>, rows: &mut Vec<(u16, Vec<usize>)>| {
-        if let Some(b) = block {
-            if !cur.is_empty() {
-                rows.push((b, std::mem::take(cur)));
+    let flush_row =
+        |cur: &mut Vec<usize>, block: Option<u16>, rows: &mut Vec<(u16, Vec<usize>)>| {
+            if let Some(b) = block {
+                if !cur.is_empty() {
+                    rows.push((b, std::mem::take(cur)));
+                }
             }
-        }
-    };
+        };
     for (pi, p) in polys.iter().enumerate() {
         if cur_block != Some(p.block) {
             flush_row(&mut cur, cur_block, &mut rows);
@@ -203,7 +204,11 @@ pub(crate) fn build_frd_marking_rows(
 /// Convert one pure `retail_markings` layer into engine vertices / a batch.
 /// No depth bias (journal marking states have no state 24); alpha blend comes
 /// from the shared THRASH state (state 10 = 2 for slots 1/7/11).
-pub(crate) fn add_marking_layer(mesh: &mut Mesh, layer: &retail_markings::MarkingLayer, texture: &str) {
+pub(crate) fn add_marking_layer(
+    mesh: &mut Mesh,
+    layer: &retail_markings::MarkingLayer,
+    texture: &str,
+) {
     if layer.indices.is_empty() {
         return;
     }

@@ -434,8 +434,7 @@ impl StateFs {
                 continue;
             }
             let path = self.root.join(rel);
-            if let (Some(root), Ok(canonical)) =
-                (canonical_root.as_ref(), fs::canonicalize(&path))
+            if let (Some(root), Ok(canonical)) = (canonical_root.as_ref(), fs::canonicalize(&path))
             {
                 if !canonical.starts_with(root) {
                     out.problems

@@ -904,14 +904,7 @@ pub fn r634la_455c30_fade(v12_bits: u32, f830: f32, f834: f32) -> f32 {
 // 4DE520 -- grid line mesh
 // ---------------------------------------------------------------------------
 
-pub fn r634la_4de520_rect(
-    x1: f32,
-    y1: f32,
-    x2: f32,
-    y2: f32,
-    mx: f32,
-    my: f32,
-) -> [f32; 4] {
+pub fn r634la_4de520_rect(x1: f32, y1: f32, x2: f32, y2: f32, mx: f32, my: f32) -> [f32; 4] {
     [x1 + mx, y1 + my, x2 - mx, y2 - my]
 }
 
@@ -1111,14 +1104,7 @@ pub const R634LA_4DBC20_COLOR: u32 = 0xFF33_9955;
 // 542FF0 -- trail particle update
 // ---------------------------------------------------------------------------
 
-pub fn r634la_542ff0_in_range(
-    x: f32,
-    y: f32,
-    z: f32,
-    ymin: f32,
-    ymax: f32,
-    half: f32,
-) -> bool {
+pub fn r634la_542ff0_in_range(x: f32, y: f32, z: f32, ymin: f32, ymax: f32, half: f32) -> bool {
     y >= ymin && y <= ymax && x.abs() <= half && z.abs() <= half
 }
 
@@ -1210,11 +1196,7 @@ pub fn r634la_55a580_alt(name: &str) -> String {
 }
 
 /// (return value, 5C39B4 loaded-flag).
-pub fn r634la_55a580_finish(
-    load_ok: bool,
-    about_present: bool,
-    magic_ok: bool,
-) -> (bool, bool) {
+pub fn r634la_55a580_finish(load_ok: bool, about_present: bool, magic_ok: bool) -> (bool, bool) {
     if !load_ok {
         return (false, false);
     }
@@ -1267,10 +1249,14 @@ pub fn r634la_49ce80_disabled(
         || f32::from_bits(value_bits) > limit
 }
 
-pub const R634LA_49CE80_PALETTE: [u32; 5] =
-    [0xFFFF_0000, 0xFFFF_8000, 0xFF06_4FC6, 0xFF04_3B97, 0x59FF_FFFF];
-pub const R634LA_49CE80_BASE: [u32; 5] =
-    [0xFF0000, 0xFF8000, 0x064FC6, 0x043B97, 0xFFFFFF];
+pub const R634LA_49CE80_PALETTE: [u32; 5] = [
+    0xFFFF_0000,
+    0xFFFF_8000,
+    0xFF06_4FC6,
+    0xFF04_3B97,
+    0x59FF_FFFF,
+];
+pub const R634LA_49CE80_BASE: [u32; 5] = [0xFF0000, 0xFF8000, 0x064FC6, 0x043B97, 0xFFFFFF];
 
 // ---------------------------------------------------------------------------
 // 544AF0 -- device/swap-chain reconfigure
@@ -1572,7 +1558,12 @@ mod tests {
         assert_eq!(
             obs("5544A0.ptr"),
             [
-                0x052E_E0B0, 0x0295_E0B0, 0x02A0_E0B0, 0x0297_E0B0, 0x0295_E0B0, 0x0295_E0B0,
+                0x052E_E0B0,
+                0x0295_E0B0,
+                0x02A0_E0B0,
+                0x0297_E0B0,
+                0x0295_E0B0,
+                0x0295_E0B0,
                 0x028D_E0B0
             ]
         );
@@ -1847,8 +1838,30 @@ mod tests {
     #[test]
     fn r634la_414760_route() {
         assert_eq!(obs("414760.gCA0"), [0; 7]);
-        assert_eq!(obs("414760.wCE00"), [0x0000_FFFF, 0x0000_FFFF, 0x0000_FFFF, 0x0000_FFFF, 0x0000_FFFF, 0, 0x0000_FFFF]);
-        assert_eq!(obs("414760.wCE02"), [0xFFFF_0000, 0xFFFF_0000, 0xFFFF_0000, 0xFFFF_0000, 0xFFFF_0000, 0, 0xFFFF_0000]);
+        assert_eq!(
+            obs("414760.wCE00"),
+            [
+                0x0000_FFFF,
+                0x0000_FFFF,
+                0x0000_FFFF,
+                0x0000_FFFF,
+                0x0000_FFFF,
+                0,
+                0x0000_FFFF
+            ]
+        );
+        assert_eq!(
+            obs("414760.wCE02"),
+            [
+                0xFFFF_0000,
+                0xFFFF_0000,
+                0xFFFF_0000,
+                0xFFFF_0000,
+                0xFFFF_0000,
+                0,
+                0xFFFF_0000
+            ]
+        );
         assert_eq!(r634la_414760_branch(true, 1, 0), 0);
         assert_eq!(r634la_414760_branch(false, 1, 0x4000_0000), 1);
         assert_eq!(r634la_414760_branch(false, 1, 0x4000_0001), 2);
@@ -1920,11 +1933,27 @@ mod tests {
         );
         assert_eq!(
             obs("4DE520.f088"),
-            [0x4090_0000, 0x4090_0000, 0x4090_0000, 0x4090_0000, 0x4090_0000, 0, 0x4090_0000]
+            [
+                0x4090_0000,
+                0x4090_0000,
+                0x4090_0000,
+                0x4090_0000,
+                0x4090_0000,
+                0,
+                0x4090_0000
+            ]
         );
         assert_eq!(
             obs("4DE520.f08C"),
-            [0x4090_0000, 0x4090_0000, 0x4090_0000, 0x4090_0000, 0x4090_0000, 0, 0x4090_0000]
+            [
+                0x4090_0000,
+                0x4090_0000,
+                0x4090_0000,
+                0x4090_0000,
+                0x4090_0000,
+                0,
+                0x4090_0000
+            ]
         );
         assert_eq!(
             obs("4DE520.rx1"),
@@ -2015,7 +2044,18 @@ mod tests {
     fn r634la_412f00_roster() {
         assert_eq!(obs("412F00.tbl"), [0x0059_1DE2u32; 7]);
         assert_eq!(obs("412F00.count"), [8, 8, 8, 8, 8, 0, 8]);
-        assert_eq!(obs("412F00.rows"), [0x0066_1D98, 0x0066_1D98, 0x0066_1D98, 0x0066_1D98, 0x0066_1D98, 0, 0x0066_1D98]);
+        assert_eq!(
+            obs("412F00.rows"),
+            [
+                0x0066_1D98,
+                0x0066_1D98,
+                0x0066_1D98,
+                0x0066_1D98,
+                0x0066_1D98,
+                0,
+                0x0066_1D98
+            ]
+        );
         assert_eq!(obs("412F00.ce4"), [0; 7]);
         assert_eq!(obs("412F00.c10"), [0; 7]);
         assert_eq!(obs("412F00.mode"), [0; 7]);
@@ -2050,10 +2090,40 @@ mod tests {
         assert_eq!(obs("427810.out0"), [4, 4, 4, 3, 3, 0, 4]);
         assert_eq!(
             obs("427810.meta"),
-            [0xC29F_7FC3, 0xC29F_AE4B, 0xC29F_AE4B, 0xC29F_120E, 0xC29F_0C14, 0, 0xC29F_AE4B]
+            [
+                0xC29F_7FC3,
+                0xC29F_AE4B,
+                0xC29F_AE4B,
+                0xC29F_120E,
+                0xC29F_0C14,
+                0,
+                0xC29F_AE4B
+            ]
         );
-        assert_eq!(obs("427810.tbl"), [0x0066_1DAC, 0x0066_1DAC, 0x0066_1DAC, 0x0066_1DAC, 0x0066_1DAC, 0x005C_EF84, 0x0066_1DAC]);
-        assert_eq!(obs("427810.rec0"), [0x0066_1D98, 0x0066_1D98, 0x0066_1D98, 0x0066_1D98, 0x0066_1D98, 0, 0x0066_1D98]);
+        assert_eq!(
+            obs("427810.tbl"),
+            [
+                0x0066_1DAC,
+                0x0066_1DAC,
+                0x0066_1DAC,
+                0x0066_1DAC,
+                0x0066_1DAC,
+                0x005C_EF84,
+                0x0066_1DAC
+            ]
+        );
+        assert_eq!(
+            obs("427810.rec0"),
+            [
+                0x0066_1D98,
+                0x0066_1D98,
+                0x0066_1D98,
+                0x0066_1D98,
+                0x0066_1D98,
+                0,
+                0x0066_1D98
+            ]
+        );
 
         assert_eq!(r634la_427810_penalty(1, 100, 1), 1100);
         assert_eq!(r634la_427810_penalty(0, 100, 6), 1600);
@@ -2075,14 +2145,44 @@ mod tests {
     #[test]
     fn r634la_492ff0_result() {
         assert_eq!(obs("492FF0.g930"), [0; 7]);
-        assert_eq!(obs("492FF0.p939C"), [0x0068_C870, 0x0068_C870, 0x0068_C870, 0x0068_C870, 0x0068_C870, 0x0068_C8D0, 0x0068_C870]);
+        assert_eq!(
+            obs("492FF0.p939C"),
+            [
+                0x0068_C870,
+                0x0068_C870,
+                0x0068_C870,
+                0x0068_C870,
+                0x0068_C870,
+                0x0068_C8D0,
+                0x0068_C870
+            ]
+        );
         assert_eq!(obs("492FF0.o398"), [5; 7]);
         assert_eq!(obs("492FF0.nDB30"), [9, 9, 9, 9, 9, 0x2F, 9]);
         assert_eq!(obs("492FF0.row"), [4, 4, 4, 4, 4, 6, 4]);
-        assert_eq!(obs("492FF0.tbl"), [0x0059_73C8, 0x0059_73C8, 0x0059_73C8, 0x0059_73C8, 0x0059_73C8, 0x0059_8CA6, 0x0059_73C8]);
+        assert_eq!(
+            obs("492FF0.tbl"),
+            [
+                0x0059_73C8,
+                0x0059_73C8,
+                0x0059_73C8,
+                0x0059_73C8,
+                0x0059_73C8,
+                0x0059_8CA6,
+                0x0059_73C8
+            ]
+        );
         assert_eq!(obs("492FF0.base")[0], 0);
 
-        let want = [(10u32, 5u32), (11, 4), (12, 3), (13, 6), (14, 2), (15, 1), (17, 7)];
+        let want = [
+            (10u32, 5u32),
+            (11, 4),
+            (12, 3),
+            (13, 6),
+            (14, 2),
+            (15, 1),
+            (17, 7),
+        ];
         for (code, code_result) in want {
             assert_eq!(r634la_492ff0_out(code), code_result);
         }
@@ -2231,7 +2331,12 @@ mod tests {
         assert_eq!(
             obs("55A580.mod"),
             [
-                0x7122_0000, 0x7347_0000, 0x7347_0000, 0x7347_0000, 0x7347_0000, 0x7319_0000,
+                0x7122_0000,
+                0x7347_0000,
+                0x7347_0000,
+                0x7347_0000,
+                0x7347_0000,
+                0x7319_0000,
                 0x7319_0000
             ]
         );
@@ -2245,29 +2350,28 @@ mod tests {
             assert!(!r634la_55a580_magic(v), "{v:#x}");
         }
         assert_eq!(r634la_55a580_alt("foo.dll"), "foo.dlla");
-        assert_eq!(
-            r634la_55a580_finish(true, true, true),
-            (true, true)
-        );
-        assert_eq!(
-            r634la_55a580_finish(true, true, false),
-            (true, false)
-        );
-        assert_eq!(
-            r634la_55a580_finish(true, false, true),
-            (true, false)
-        );
-        assert_eq!(
-            r634la_55a580_finish(false, true, true),
-            (false, false)
-        );
+        assert_eq!(r634la_55a580_finish(true, true, true), (true, true));
+        assert_eq!(r634la_55a580_finish(true, true, false), (true, false));
+        assert_eq!(r634la_55a580_finish(true, false, true), (true, false));
+        assert_eq!(r634la_55a580_finish(false, true, true), (false, false));
         assert_eq!(r634la_55a580_init_state(true), Some((31, 104)));
         assert_eq!(r634la_55a580_init_state(false), None);
     }
 
     #[test]
     fn r634la_49ce80_gauge() {
-        assert_eq!(obs("49CE80.len"), [0x0006_0000, 0x0006_0000, 0x0006_0000, 0x0006_0000, 0x0006_0000, 0x0013_0000, 0x0006_0000]);
+        assert_eq!(
+            obs("49CE80.len"),
+            [
+                0x0006_0000,
+                0x0006_0000,
+                0x0006_0000,
+                0x0006_0000,
+                0x0006_0000,
+                0x0013_0000,
+                0x0006_0000
+            ]
+        );
         assert_eq!(obs("49CE80.a1x8")[0], 0x0006_0006);
         assert_eq!(obs("49CE80.a1x8")[5], 0x001B_0013);
         let lens = obs("49CE80.len");
@@ -2460,4 +2564,3 @@ mod tests {
         assert_eq!(r634la_425770_special_budget(2, true), None);
     }
 }
-

@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     /// Output gamma and optional alpha test (renderer states 46/36/64).
     /// Load a `.MNU` page (layout only; symbolic text ids are prettified for
     /// now because the id→string table lives in the original executable).

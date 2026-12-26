@@ -315,7 +315,11 @@ pub fn build_frd_lines(polys: &[nfs4_assets::track::FrdMarkingPolygon]) -> FrdMa
         if p.v.iter().enumerate().any(|(k, v)| p.v[..k].contains(v)) {
             continue;
         }
-        let layer = if is_edge { &mut out.edges } else { &mut out.center };
+        let layer = if is_edge {
+            &mut out.edges
+        } else {
+            &mut out.center
+        };
         let base = layer.vertices.len() as u32;
         for n in 0..4usize {
             layer.vertices.push(MarkingVertex {
@@ -516,7 +520,10 @@ pub fn shadow_strip_uv_retail(
         + (f64::from(u_row[2]) * f64::from(dz))) as f32;
     let dv = (((f64::from(v_row[0]) * f64::from(dx)) + (f64::from(v_row[1]) * f64::from(dy)))
         + (f64::from(v_row[2]) * f64::from(dz))) as f32;
-    [((f64::from(du) + 1.0) * 0.5) as f32, ((f64::from(dv) + 1.0) * 0.5) as f32]
+    [
+        ((f64::from(du) + 1.0) * 0.5) as f32,
+        ((f64::from(dv) + 1.0) * 0.5) as f32,
+    ]
 }
 
 fn shadow_vertex(p: [f32; 3], u: f32, v: f32, lift: f32) -> MarkingVertex {
@@ -647,8 +654,7 @@ fn shadow_mat_vec(m: &[f32; 9], v: [f32; 3]) -> [f32; 3] {
 fn shadow_mat_t_vec(m: &[f32; 9], v: [f32; 3]) -> [f32; 3] {
     let mut out = [0.0f32; 3];
     for j in 0..3 {
-        out[j] = ((f64::from(v[0]) * f64::from(m[j])
-            + f64::from(v[1]) * f64::from(m[3 + j]))
+        out[j] = ((f64::from(v[0]) * f64::from(m[j]) + f64::from(v[1]) * f64::from(m[3 + j]))
             + f64::from(v[2]) * f64::from(m[6 + j])) as f32;
     }
     out
@@ -676,9 +682,15 @@ pub fn build_shadow_car_quads(cars: &[ShadowCarQuad]) -> MarkingLayer {
         let w = car.half_width;
         let l = car.half_length;
         let basis = [
-            car.right[0], car.right[1], car.right[2],
-            car.up[0], car.up[1], car.up[2],
-            car.forward[0], car.forward[1], car.forward[2],
+            car.right[0],
+            car.right[1],
+            car.right[2],
+            car.up[0],
+            car.up[1],
+            car.up[2],
+            car.forward[0],
+            car.forward[1],
+            car.forward[2],
         ];
         let corners = [
             (-w, l, [0.0f32, 0.0f32]),
@@ -1584,7 +1596,11 @@ mod tests {
     /// the sub_5092F0 scaled-row dot + (x+1)*0.5 order exactly.
     #[test]
     fn hills_shadow_strip_uv_retail_matches_tick451_oracle_bits() {
-        let right = [-0.5897693037986755f32, -4.2244791984558105e-06, -0.807433545589447];
+        let right = [
+            -0.5897693037986755f32,
+            -4.2244791984558105e-06,
+            -0.807433545589447,
+        ];
         let up = [0.093414306640625f32, 0.99322509765625, -0.0682373046875];
         let forward = [0.80206298828125f32, -0.11566162109375, -0.585845947265625];
         let origin = [-72.70643615722656f32, 6.6925435066223145, 52.90006637573242];
@@ -1786,11 +1802,7 @@ mod tests {
         // Round 672: tile_u = 2*shadow_half_width*|right_xz| + 0.2,
         // tile_v = 2*shadow_half_length*|forward_xz| + 0.2.
         // raw_ad4 +0x34 (right) / +0x4c (forward) of the run8 tick451 racers.
-        let bmw_right = [
-            -0.589_806_3f32,
-            1.182_034_6e-05,
-            -0.807_445_3,
-        ];
+        let bmw_right = [-0.589_806_3f32, 1.182_034_6e-05, -0.807_445_3];
         let bmw_forward = [0.802_063f32, -0.115_600_59, -0.585_876_46];
         let fm_right = [-0.589_769_3f32, -4.224_479e-06, -0.807_433_55];
         let fm_forward = [0.802_063f32, -0.115_661_62, -0.585_845_95];
@@ -1891,9 +1903,15 @@ mod tests {
             height: f(0x3f210c51),
             half_length: f(0x400f0a3d),
             ground_matrix: [
-                f(0xbf166e44), f(0xb8d36600), f(0xbf4f1d1f),
-                f(0x3d994000), f(0x3f7ee400), f(0xbd5f2000),
-                f(0x3f4e3c00), f(0xbdbd9000), f(0xbf15ca00),
+                f(0xbf166e44),
+                f(0xb8d36600),
+                f(0xbf4f1d1f),
+                f(0x3d994000),
+                f(0x3f7ee400),
+                f(0xbd5f2000),
+                f(0x3f4e3c00),
+                f(0xbdbd9000),
+                f(0xbf15ca00),
             ],
             ground_origin: [f(0xc247a894), f(0x402aa9cb), f(0x42069cd9)],
         };
@@ -1906,7 +1924,11 @@ mod tests {
         ];
         for (i, (v, e)) in s.vertices.iter().zip(expect).enumerate() {
             assert_eq!(
-                [v.position[0].to_bits(), v.position[1].to_bits(), v.position[2].to_bits()],
+                [
+                    v.position[0].to_bits(),
+                    v.position[1].to_bits(),
+                    v.position[2].to_bits()
+                ],
                 e,
                 "corner {i}: {:?}",
                 v.position

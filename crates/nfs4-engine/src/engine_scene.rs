@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     /// Draw rivals, traffic and police for a given camera (main view or mirror).
     pub(crate) fn draw_opponents(
         &mut self,
@@ -38,8 +37,7 @@ impl Engine {
                 rival_r725_replay_tick().map(str::to_string)
             };
             if let Some(tick) = rival_tick {
-                if self.rivals.len() == 7
-                    && (gold_rivals || !self.retail_rival_tex_640.is_empty())
+                if self.rivals.len() == 7 && (gold_rivals || !self.retail_rival_tex_640.is_empty())
                 {
                     return self.draw_rival_r725_replay(&tick, lw, lh);
                 }
@@ -65,13 +63,12 @@ impl Engine {
             // cluster at all; the always-populated 5-car traffic layer the
             // engine adds after the countdown is not in the retail frame.
             // Suppress it in the same-run replay mode.
-            let traffic_visible_len = if self.race.countdown > 0.0
-                || owncar_r725_replay_tick().is_some()
-            {
-                0
-            } else {
-                traffic_len
-            };
+            let traffic_visible_len =
+                if self.race.countdown > 0.0 || owncar_r725_replay_tick().is_some() {
+                    0
+                } else {
+                    traffic_len
+                };
             let traffic_base = rivals_len;
             let police_base = rivals_len + traffic_len;
             let scene_batch_base = self.scene.batches.len();
@@ -126,7 +123,9 @@ impl Engine {
                     );
                 }
 
-                let model = if let Some(m) = r.debug_model { m } else if ri < rivals_len && self.race.countdown > 0.0 {
+                let model = if let Some(m) = r.debug_model {
+                    m
+                } else if ri < rivals_len && self.race.countdown > 0.0 {
                     // Round 312: during the countdown the grid is static.  Use
                     // the measured rigid model (translation + full rotation incl.
                     // road slope) fitted from journal world vertices to the FCE
@@ -203,12 +202,17 @@ impl Engine {
                     let view = crate::projection::RetailView::from_camera(&self.camera, lw, lh);
                     // a5 rows = model x/y/z axes (the captured racer basis rows).
                     let basis = [
-                        model.x_axis.x, model.x_axis.y, model.x_axis.z,
-                        model.y_axis.x, model.y_axis.y, model.y_axis.z,
-                        model.z_axis.x, model.z_axis.y, model.z_axis.z,
+                        model.x_axis.x,
+                        model.x_axis.y,
+                        model.x_axis.z,
+                        model.y_axis.x,
+                        model.y_axis.y,
+                        model.y_axis.z,
+                        model.z_axis.x,
+                        model.z_axis.y,
+                        model.z_axis.z,
                     ];
-                    let combined =
-                        crate::projection::mat3_mul_54b9e0(&basis, &view.matrix9());
+                    let combined = crate::projection::mat3_mul_54b9e0(&basis, &view.matrix9());
                     let oh_rot = r.captured_oh_turn.map(crate::projection::rival_oh_rotation);
                     (view, basis, combined, oh_rot)
                 });
@@ -258,7 +262,10 @@ impl Engine {
                         match lighting {
                             Some(l) => {
                                 let wn = glam::Mat3::from_mat4(model) * v.normal;
-                                crate::scene::modulate_shade(v.color, l.shade_with_env(wn, &scene_env))
+                                crate::scene::modulate_shade(
+                                    v.color,
+                                    l.shade_with_env(wn, &scene_env),
+                                )
                             }
                             None => v.color,
                         }
@@ -273,28 +280,30 @@ impl Engine {
                         r.tint
                     };
                     let color = crate::scene::modulate(color, vtint);
-                    let mut rival_main_rvx = if let Some((view, basis, combined, oh_rot)) =
-                        retail_rival_ctx.as_ref()
-                    {
-                        let mut src = r.fce_positions[vi];
-                        if r.oh_flags[vi] {
-                            if let Some(rot) = oh_rot {
-                                src = crate::projection::rival_rotate_src(src, rot);
+                    let mut rival_main_rvx =
+                        if let Some((view, basis, combined, oh_rot)) = retail_rival_ctx.as_ref() {
+                            let mut src = r.fce_positions[vi];
+                            if r.oh_flags[vi] {
+                                if let Some(rot) = oh_rot {
+                                    src = crate::projection::rival_rotate_src(src, rot);
+                                }
                             }
-                        }
-                        let q = crate::projection::rival_part_view(
-                            r.part_origins[vi],
-                            r.captured_origin.unwrap().to_array(),
-                            basis,
-                            view,
-                        );
-                        let p = crate::projection::rival_camera_space(src, q, combined);
-                        view.project_camera_rvx(p, color, v.uv[0], v.uv[1])
-                    } else {
-                        let clip = *vp * model * v.position.extend(1.0);
-                        Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1])
-                    };
-                    if ri < rivals_len && self.debug_captured_proj.is_some() && std::env::var("NFS4_CAPTURED_RIVAL_MAIN_Z").is_ok() {
+                            let q = crate::projection::rival_part_view(
+                                r.part_origins[vi],
+                                r.captured_origin.unwrap().to_array(),
+                                basis,
+                                view,
+                            );
+                            let p = crate::projection::rival_camera_space(src, q, combined);
+                            view.project_camera_rvx(p, color, v.uv[0], v.uv[1])
+                        } else {
+                            let clip = *vp * model * v.position.extend(1.0);
+                            Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1])
+                        };
+                    if ri < rivals_len
+                        && self.debug_captured_proj.is_some()
+                        && std::env::var("NFS4_CAPTURED_RIVAL_MAIN_Z").is_ok()
+                    {
                         let r = rival_main_rvx.rhw;
                         rival_main_rvx.z = ((1.0f32 - r) as f64 + (r * 0.2f32) as f64) as f32;
                     }
@@ -306,7 +315,10 @@ impl Engine {
                     // (racer basis * sub_4F02B0(camera - racer))^T, replacing
                     // the journal-fitted per-slot constants at draw time.
                     // `NFS4_RIVAL_206_LIVE_UV=0` restores the static matrices.
-                    let live_uv_matrix = if std::env::var("NFS4_RIVAL_206_LIVE_UV").map(|v| v != "0").unwrap_or(true) {
+                    let live_uv_matrix = if std::env::var("NFS4_RIVAL_206_LIVE_UV")
+                        .map(|v| v != "0")
+                        .unwrap_or(true)
+                    {
                         let rot = glam::Mat3::from_mat4(model);
                         let centre = r.debug_centre.unwrap_or_else(|| model.w_axis.truncate());
                         Some(crate::retail_runtime_layers::rival_206_live_normal_matrix(
@@ -361,33 +373,75 @@ impl Engine {
                             let p = crate::projection::rival_camera_space(src, q, combined);
                             let rvx = view.project_camera_rvx(p, col, uv[0], uv[1]);
                             rvx206.push(rvx);
-                        } else if let Some(pd) = self.debug_captured_proj.as_ref().and_then(|d| d.get(ri)) {
+                        } else if let Some(pd) =
+                            self.debug_captured_proj.as_ref().and_then(|d| d.get(ri))
+                        {
                             // Round480 debug-only: rebuild the captured rival206 vertex using retail
                             // double-accumulated dot -> single f32 stores, never the f32 glam VP chain.
                             let (pos, m, lp) = pd;
                             let cam = [-79.84041595458984f64, 8.642099380493164, 64.26412963867188];
-                            let cr = [-0.5862345099449158f64, 3.725290298461914e-7, -0.8100292682647705];
+                            let cr = [
+                                -0.5862345099449158f64,
+                                3.725290298461914e-7,
+                                -0.8100292682647705,
+                            ];
                             let cu = [0.1021728515625f64, 0.991973876953125, -0.073944091796875];
                             let cf = [0.8035888671875f64, -0.12615966796875, -0.581573486328125];
-                            let l = [v.position.x as f64, v.position.y as f64, v.position.z as f64];
+                            let l = [
+                                v.position.x as f64,
+                                v.position.y as f64,
+                                v.position.z as f64,
+                            ];
                             let world32 = std::env::var("NFS4_CAPTURED_F64_WORLD32").is_ok();
                             let mut world = [0.0f64; 3];
                             for a in 0..3 {
-                                let wa = pos[a] + m[0][a] * lp[0] + m[1][a] * lp[1] + m[2][a] * lp[2] + m[0][a] * l[0] + m[1][a] * l[1] + m[2][a] * l[2];
+                                let wa = pos[a]
+                                    + m[0][a] * lp[0]
+                                    + m[1][a] * lp[1]
+                                    + m[2][a] * lp[2]
+                                    + m[0][a] * l[0]
+                                    + m[1][a] * l[1]
+                                    + m[2][a] * l[2];
                                 world[a] = if world32 { (wa as f32) as f64 } else { wa } - cam[a];
                             }
-                            let dotmode = std::env::var("NFS4_CAPTURED_F64_DOT_MODE").unwrap_or_default();
-                            let dot64 = |c: &[f64;3]| -> f64 {
-                                let p0=world[0]*c[0]; let p1=world[1]*c[1]; let p2=world[2]*c[2];
-                                if dotmode == "right" { p0 + (p1 + p2) } else if dotmode == "pair01" { (p0+p1)+p2 } else { ((0.0+p0)+p1)+p2 }
+                            let dotmode =
+                                std::env::var("NFS4_CAPTURED_F64_DOT_MODE").unwrap_or_default();
+                            let dot64 = |c: &[f64; 3]| -> f64 {
+                                let p0 = world[0] * c[0];
+                                let p1 = world[1] * c[1];
+                                let p2 = world[2] * c[2];
+                                if dotmode == "right" {
+                                    p0 + (p1 + p2)
+                                } else if dotmode == "pair01" {
+                                    (p0 + p1) + p2
+                                } else {
+                                    ((0.0 + p0) + p1) + p2
+                                }
                             };
-                            let v13=dot64(&cr) as f32; let v14=dot64(&cu) as f32; let v15=dot64(&cf) as f32;
-                            let rhw=if dotmode == "rawv15" { (1.0f64 / dot64(&cf)) as f32 } else if dotmode == "right" || dotmode == "pair01" { (1.0f64 / v15 as f64) as f32 } else { (1.0f64 / v15 as f64) as f32 };
-                            let f=361.70648193359375f64;
-                            let x=((f)*(rhw as f64)*(v13 as f64)+480.0f64) as f32;
-                            let y=(255.0f64-(f)*(rhw as f64)*(v14 as f64)) as f32;
-                            let z=((1.0f32-rhw) as f64 + ((rhw*0.2f32) as f64)) as f32;
-                            rvx206.push(Rvx{x,y,z,rhw,color:col,specular:0,u:uv[0],v:uv[1]});
+                            let v13 = dot64(&cr) as f32;
+                            let v14 = dot64(&cu) as f32;
+                            let v15 = dot64(&cf) as f32;
+                            let rhw = if dotmode == "rawv15" {
+                                (1.0f64 / dot64(&cf)) as f32
+                            } else if dotmode == "right" || dotmode == "pair01" {
+                                (1.0f64 / v15 as f64) as f32
+                            } else {
+                                (1.0f64 / v15 as f64) as f32
+                            };
+                            let f = 361.70648193359375f64;
+                            let x = ((f) * (rhw as f64) * (v13 as f64) + 480.0f64) as f32;
+                            let y = (255.0f64 - (f) * (rhw as f64) * (v14 as f64)) as f32;
+                            let z = ((1.0f32 - rhw) as f64 + ((rhw * 0.2f32) as f64)) as f32;
+                            rvx206.push(Rvx {
+                                x,
+                                y,
+                                z,
+                                rhw,
+                                color: col,
+                                specular: 0,
+                                u: uv[0],
+                                v: uv[1],
+                            });
                         } else {
                             let clip = *vp * model * v.position.extend(1.0);
                             rvx206.push(Rvx::from_clip(clip, lw, lh, col, uv[0], uv[1]));
@@ -471,11 +525,7 @@ impl Engine {
                         // Round 321: real journal 206 subset (flags&1==0).
                         // Round 323: separate vertex buffer with journal 206
                         // UV/colors (continues 206 additive pass).
-                        let dump_rvx = if rvx206.is_empty() {
-                            &rvx
-                        } else {
-                            &rvx206
-                        };
+                        let dump_rvx = if rvx206.is_empty() { &rvx } else { &rvx206 };
                         let mut tri_base206 = 0usize;
                         for batch in &r.mesh206.batches {
                             let n_tri = batch.indices.len() / 3;
@@ -591,13 +641,9 @@ impl Engine {
                 // rivals only on the journal side (slots 206/209..216 = 221 top
                 // mismatches in Round 310).  Names use the journal runtime-slot
                 // identity so the pair check can match them.
-                if ri < rivals_len
-                    && std::env::var("NFS4_NO_RIVAL_RVX_DUMP").is_err()
-                {
+                if ri < rivals_len && std::env::var("NFS4_NO_RIVAL_RVX_DUMP").is_err() {
                     if let Ok(path) = std::env::var("NFS4_CLIPPED_RVX_DUMP") {
-                        if let Ok(mut file) =
-                            std::fs::OpenOptions::new().append(true).open(&path)
-                        {
+                        if let Ok(mut file) = std::fs::OpenOptions::new().append(true).open(&path) {
                             let base_batch = self.scene.batches.len();
                             let slot =
                                 crate::retail_runtime_layers::RIVAL_MAIN_SLOTS[ri % rivals_len];
@@ -672,7 +718,11 @@ impl Engine {
 
     /// Scene lighting shared by the main view and the rear-view mirror; the mirror
     /// used to render unlit, which made it far darker than the reference.
-    pub(crate) fn scene_lighting(&self, tex_id_dbg: bool, src_id_dbg: bool) -> Option<crate::scene::Lighting> {
+    pub(crate) fn scene_lighting(
+        &self,
+        tex_id_dbg: bool,
+        src_id_dbg: bool,
+    ) -> Option<crate::scene::Lighting> {
         if !(self.lighting_enabled && !tex_id_dbg && !src_id_dbg) {
             return None;
         }
@@ -689,7 +739,8 @@ impl Engine {
                 let dump_dir = std::env::var("NFS4_SUN_DIR")
                     .ok()
                     .and_then(|v| {
-                        let q: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                        let q: Vec<f32> =
+                            v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
                         (q.len() == 3).then(|| glam::Vec3::new(q[0], q[1], q[2]))
                     })
                     .unwrap_or(glam::Vec3::new(-0.5831505, 0.809017, 0.07366879));
@@ -817,45 +868,88 @@ impl Engine {
         self.scene
             .transform_into(&vp, mw, mh, None, None, cam.position, false, &mut self.rvx);
         if std::env::var_os("NFS4_BATCH_BBOX").is_some() {
-            log::info!("bbox camera pos {:?} yaw {:.4} pitch {:.4} fov {:.2}", self.camera.position, self.camera.yaw, self.camera.pitch, self.camera.fov_y.to_degrees());
+            log::info!(
+                "bbox camera pos {:?} yaw {:.4} pitch {:.4} fov {:.2}",
+                self.camera.position,
+                self.camera.yaw,
+                self.camera.pitch,
+                self.camera.fov_y.to_degrees()
+            );
             // Real screen bbox per batch from the already-transformed rvx
             // (rvx[i] corresponds to scene.vertices[i]).
             let mut rows: Vec<(f32, String, f32, f32, f32, f32, usize)> = Vec::new();
             for b in &self.scene.batches {
-                let (mut x0, mut x1, mut y0, mut y1) = (f32::INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::NEG_INFINITY);
+                let (mut x0, mut x1, mut y0, mut y1) = (
+                    f32::INFINITY,
+                    f32::NEG_INFINITY,
+                    f32::INFINITY,
+                    f32::NEG_INFINITY,
+                );
                 for &i in &b.indices {
                     if let Some(v) = self.rvx.get(i as usize) {
-                        x0 = x0.min(v.x); x1 = x1.max(v.x); y0 = y0.min(v.y); y1 = y1.max(v.y);
+                        x0 = x0.min(v.x);
+                        x1 = x1.max(v.x);
+                        y0 = y0.min(v.y);
+                        y1 = y1.max(v.y);
                     }
                 }
                 let mut inside = 0usize;
-                let mut ins_x0 = f32::INFINITY; let mut ins_x1 = f32::NEG_INFINITY;
-                let mut ins_y0 = f32::INFINITY; let mut ins_y1 = f32::NEG_INFINITY;
+                let mut ins_x0 = f32::INFINITY;
+                let mut ins_x1 = f32::NEG_INFINITY;
+                let mut ins_y0 = f32::INFINITY;
+                let mut ins_y1 = f32::NEG_INFINITY;
                 for &i in &b.indices {
                     if let Some(v) = self.rvx.get(i as usize) {
-                        if v.x.is_finite() && v.y.is_finite()
-                            && v.x >= 0.0 && v.x <= lw && v.y >= 300.0 && v.y <= 650.0 {
+                        if v.x.is_finite()
+                            && v.y.is_finite()
+                            && v.x >= 0.0
+                            && v.x <= lw
+                            && v.y >= 300.0
+                            && v.y <= 650.0
+                        {
                             inside += 1;
-                            ins_x0 = ins_x0.min(v.x); ins_x1 = ins_x1.max(v.x);
-                            ins_y0 = ins_y0.min(v.y); ins_y1 = ins_y1.max(v.y);
+                            ins_x0 = ins_x0.min(v.x);
+                            ins_x1 = ins_x1.max(v.x);
+                            ins_y0 = ins_y0.min(v.y);
+                            ins_y1 = ins_y1.max(v.y);
                         }
                     }
                 }
                 if inside > 0 {
-                    rows.push((inside as f32, b.texture.clone(), ins_x0, ins_x1, ins_y0, ins_y1, b.indices.len()));
+                    rows.push((
+                        inside as f32,
+                        b.texture.clone(),
+                        ins_x0,
+                        ins_x1,
+                        ins_y0,
+                        ins_y1,
+                        b.indices.len(),
+                    ));
                 }
             }
             rows.sort_by(|a, b| b.partial_cmp(a).unwrap());
             for (inside, name, x0, x1, y0, y1, n) in rows.iter().take(25) {
-                let nm = name.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok())
-                    .and_then(|i| self.track_texture_names.get(i)).map(|s| s.as_str()).unwrap_or("?");
+                let nm = name
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| self.track_texture_names.get(i))
+                    .map(|s| s.as_str())
+                    .unwrap_or("?");
                 log::info!("bandbbox {name}={nm} inside {inside:.0} x {x0:.0}..{x1:.0} y {y0:.0}..{y1:.0} idx {n}");
             }
         }
         if std::env::var_os("NFS4_BATCH_COVER").is_some() {
-            let px: f32 = std::env::var("NFS4_COVER_X").ok().and_then(|v| v.parse().ok()).unwrap_or(1440.0);
-            let py: f32 = std::env::var("NFS4_COVER_Y").ok().and_then(|v| v.parse().ok()).unwrap_or(400.0);
-            let cross = |a: (f32, f32), b: (f32, f32), c: (f32, f32)| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
+            let px: f32 = std::env::var("NFS4_COVER_X")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1440.0);
+            let py: f32 = std::env::var("NFS4_COVER_Y")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(400.0);
+            let cross = |a: (f32, f32), b: (f32, f32), c: (f32, f32)| {
+                (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+            };
             let mut hits: Vec<(usize, String, usize, [glam::Vec3; 3])> = Vec::new();
             for b in &self.scene.batches {
                 let mut hit = 0usize;
@@ -864,12 +958,23 @@ impl Engine {
                     let mut pts = [(0.0f32, 0.0f32); 3];
                     let mut ok = true;
                     for k in 0..3 {
-                        let Some(v) = self.scene.vertices.get(tri[k] as usize) else { ok = false; break };
+                        let Some(v) = self.scene.vertices.get(tri[k] as usize) else {
+                            ok = false;
+                            break;
+                        };
                         let clip = vp * v.position.extend(1.0);
-                        if clip.w <= 1e-6 { ok = false; break; }
-                        pts[k] = ((0.5 + 0.5 * clip.x / clip.w) * lw, (0.5 + 0.5 * clip.y / clip.w) * lh);
+                        if clip.w <= 1e-6 {
+                            ok = false;
+                            break;
+                        }
+                        pts[k] = (
+                            (0.5 + 0.5 * clip.x / clip.w) * lw,
+                            (0.5 + 0.5 * clip.y / clip.w) * lh,
+                        );
                     }
-                    if !ok { continue; }
+                    if !ok {
+                        continue;
+                    }
                     let d1 = cross((px, py), pts[0], pts[1]);
                     let d2 = cross((px, py), pts[1], pts[2]);
                     let d3 = cross((px, py), pts[2], pts[0]);
@@ -887,26 +992,52 @@ impl Engine {
                     }
                 }
                 if hit > 0 {
-                    let nm = b.texture.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok())
-                        .and_then(|i| self.track_texture_names.get(i)).cloned()
+                    let nm = b
+                        .texture
+                        .strip_prefix("tr:")
+                        .and_then(|n| n.parse::<usize>().ok())
+                        .and_then(|i| self.track_texture_names.get(i))
+                        .cloned()
                         .unwrap_or_default();
-                    hits.push((hit, format!("{} = {}", b.texture, nm), b.indices.len(), first_world));
+                    hits.push((
+                        hit,
+                        format!("{} = {}", b.texture, nm),
+                        b.indices.len(),
+                        first_world,
+                    ));
                 }
             }
             hits.sort_by_key(|h| std::cmp::Reverse(h.0));
             for (hit, name, n, w) in hits.iter().take(20) {
-                log::info!("cover ({px:.0},{py:.0}) {name} hits {hit} idx {n} world {:?}", w);
+                log::info!(
+                    "cover ({px:.0},{py:.0}) {name} hits {hit} idx {n} world {:?}",
+                    w
+                );
             }
         }
         if let Ok(sub) = std::env::var("NFS4_BATCH_VERT") {
             for b in &self.scene.batches {
-                let nm = b.texture.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok())
-                    .and_then(|i| self.track_texture_names.get(i)).map(|s| s.as_str()).unwrap_or("?");
+                let nm = b
+                    .texture
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| self.track_texture_names.get(i))
+                    .map(|s| s.as_str())
+                    .unwrap_or("?");
                 if nm.contains(sub.as_str()) {
                     for &i in &b.indices {
-                        if let (Some(v), Some(r)) = (self.scene.vertices.get(i as usize), self.rvx.get(i as usize)) {
+                        if let (Some(v), Some(r)) = (
+                            self.scene.vertices.get(i as usize),
+                            self.rvx.get(i as usize),
+                        ) {
                             if r.y >= 300.0 && r.y <= 650.0 && r.x >= 0.0 && r.x <= lw {
-                                log::info!("bvert {nm} idx {i} rvx ({:.0},{:.0}) z{:.3} world {:?}", r.x, r.y, r.z, v.position);
+                                log::info!(
+                                    "bvert {nm} idx {i} rvx ({:.0},{:.0}) z{:.3} world {:?}",
+                                    r.x,
+                                    r.y,
+                                    r.z,
+                                    v.position
+                                );
                             }
                         }
                     }
@@ -1016,9 +1147,8 @@ impl Engine {
             let idx16 = [
                 0u32, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15,
             ];
-            let q = |x: f32, y: f32, u: f32, v: f32| {
-                Rvx::new(x * k, y * k, z, rhw, 0xFFFF_FFFF, u, v)
-            };
+            let q =
+                |x: f32, y: f32, u: f32, v: f32| Rvx::new(x * k, y * k, z, rhw, 0xFFFF_FFFF, u, v);
             let a = [
                 q(1350.0, 0.0, 0.52734375, 0.50390625),
                 q(1380.0, 0.0, 0.54296875, 0.50390625),

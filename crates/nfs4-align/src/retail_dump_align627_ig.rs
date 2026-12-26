@@ -1158,10 +1158,7 @@ mod tests {
             (0x1234_5678, 0x0ABC_DEF0)
         );
         // sh=1: low = (hi<<31)|(lo>>1), high = hi>>1.
-        assert_eq!(
-            model_568a50(0x0000_0001, 0x4000_0000, 1),
-            (0, 0x2000_0000)
-        );
+        assert_eq!(model_568a50(0x0000_0001, 0x4000_0000, 1), (0, 0x2000_0000));
         // sh=4 across both dwords.
         assert_eq!(
             model_568a50(0x1234_5678, 0x0ABC_DEF0, 4),

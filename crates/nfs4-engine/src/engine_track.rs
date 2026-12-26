@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     /// Replace the demo scene with a real track loaded from the retail data.
     pub fn load_track(&mut self, data: &GameData, name: &str) -> Result<()> {
         self.track_data = Some(data.clone());
@@ -14,16 +13,25 @@ impl Engine {
             let low = v.trim().to_ascii_lowercase();
             let allowed: Option<std::collections::HashSet<u16>> = match low.as_str() {
                 "union" | "1" | "true" | "all" => Some((0u16..=7).chain(130..=135).collect()),
-                "view0" | "main" => Some((0u16..=7).chain([133,134,135]).collect()),
-                "view1" | "mirror" => Some([130u16,131,132,133].into_iter().collect()),
+                "view0" | "main" => Some((0u16..=7).chain([133, 134, 135]).collect()),
+                "view1" | "mirror" => Some([130u16, 131, 132, 133].into_iter().collect()),
                 "none" | "0" | "false" | "" => None,
-                _ => Some(low.split(',').filter_map(|x| x.trim().parse::<u16>().ok()).collect()),
+                _ => Some(
+                    low.split(',')
+                        .filter_map(|x| x.trim().parse::<u16>().ok())
+                        .collect(),
+                ),
             };
             if let Some(a) = allowed {
                 let before = assets.mesh.batches.len();
-                assets.mesh.batches.retain(|b| match b.object_block_idx { Some(bl) => a.contains(&bl), None => true });
+                assets.mesh.batches.retain(|b| match b.object_block_idx {
+                    Some(bl) => a.contains(&bl),
+                    None => true,
+                });
                 let dropped = before - assets.mesh.batches.len();
-                if dropped > 0 { log::info!("FRD sector visible-set object billboards: dropped {} denied-block batches ({} remain)", dropped, assets.mesh.batches.len()); }
+                if dropped > 0 {
+                    log::info!("FRD sector visible-set object billboards: dropped {} denied-block batches ({} remain)", dropped, assets.mesh.batches.len());
+                }
             }
         }
         let mut textures = HashMap::new();
@@ -375,14 +383,13 @@ impl Engine {
             // Round 669: HILLS reads the chunk-6 tex2048/2054 marking polygons
             // straight from TR.FRD exactly like retail sub_434690(layer=6).
             // Other tracks / `NFS4_FRD_MARKINGS=0` keep the fitted build_lines.
-            let frd_layers = if hills_frd_markings_enabled(&assets.vroad)
-                && !assets.marking_polys.is_empty()
-            {
-                frd_markings_active = true;
-                Some(retail_markings::build_frd_lines(&assets.marking_polys))
-            } else {
-                None
-            };
+            let frd_layers =
+                if hills_frd_markings_enabled(&assets.vroad) && !assets.marking_polys.is_empty() {
+                    frd_markings_active = true;
+                    Some(retail_markings::build_frd_lines(&assets.marking_polys))
+                } else {
+                    None
+                };
             let (mut edge_layer, mut center_layer) = match &frd_layers {
                 Some(l) => (l.edges.clone(), l.center.clone()),
                 None => retail_markings::build_lines(&assets.vroad),
@@ -419,13 +426,12 @@ impl Engine {
                 // values of the lane-polygon vertices (journal clean slot1 646/646
                 // and slot7 324/324 exact, <=1.5 mm).  Recover them by position;
                 // unmatched vertices keep the opaque-white fallback.
-                let marking_shaded = retail_markings::apply_frd_shading(
-                    &mut edge_layer,
-                    &assets.mesh.frd_shading,
-                ) + retail_markings::apply_frd_shading(
-                    &mut center_layer,
-                    &assets.mesh.frd_shading,
-                );
+                let marking_shaded =
+                    retail_markings::apply_frd_shading(&mut edge_layer, &assets.mesh.frd_shading)
+                        + retail_markings::apply_frd_shading(
+                            &mut center_layer,
+                            &assets.mesh.frd_shading,
+                        );
                 log::info!(
                     "marking FRD shading: {marking_shaded}/{} verts matched",
                     edge_layer.vertices.len() + center_layer.vertices.len()
@@ -554,7 +560,10 @@ impl Engine {
             for q in &mut frd_marking_quads {
                 q.vertex_base += shift;
             }
-            assets.mesh.static_frd_quads.extend(frd_marking_quads.drain(..));
+            assets
+                .mesh
+                .static_frd_quads
+                .extend(frd_marking_quads.drain(..));
             log::info!(
                 "road markings: {} verts {} batches (arc {min_arc}..{max_arc})",
                 marks.vertices.len(),
@@ -807,8 +816,8 @@ impl Engine {
         // PNGs for every referenced slot; index 0 is None.
         self.retail_hud_mirror_tex.clear();
         if let Some(dir) = retail_hud_texture_dir() {
-            let mut texs: Vec<Option<Texture>> = Vec::with_capacity(
-                retail_hud_mirror_data::TEXTURE_COUNT + 1);
+            let mut texs: Vec<Option<Texture>> =
+                Vec::with_capacity(retail_hud_mirror_data::TEXTURE_COUNT + 1);
             texs.push(None);
             let mut ok = true;
             for f in retail_hud_mirror_data::TEXTURE_FILES {
@@ -821,7 +830,10 @@ impl Engine {
             }
             if ok && texs.len() == retail_hud_mirror_data::TEXTURE_COUNT + 1 {
                 self.retail_hud_mirror_tex = texs;
-                log::info!("retail HUD mirror snapshot: {} textures", retail_hud_mirror_data::TEXTURE_COUNT);
+                log::info!(
+                    "retail HUD mirror snapshot: {} textures",
+                    retail_hud_mirror_data::TEXTURE_COUNT
+                );
             } else {
                 self.retail_hud_mirror_tex.clear();
             }
@@ -1196,7 +1208,11 @@ impl Engine {
                 .enumerate()
                 .filter(|(_, b)| b.texture == "tr:151")
                 .max_by_key(|(_, b)| b.indices.len())
-                .and_then(|(i, b)| b.indices.first().map(|&base| (i, base, b.indices.len() / 3)))
+                .and_then(|(i, b)| {
+                    b.indices
+                        .first()
+                        .map(|&base| (i, base, b.indices.len() / 3))
+                })
             {
                 log::info!(
                     "road visible window enabled: ZR01 batch{bi} base={base} full_tris={tris} vr",
@@ -1217,11 +1233,12 @@ impl Engine {
         // Round 663: HILLS procedural road-marking visible window (see
         // debug_apply_marking_visible_window).  Default on for the verified
         // HILLS pairfinal VRoad array only.
-        let marking_window_enabled = match std::env::var("NFS4_MARKING_VISIBLE_WINDOW").ok().as_deref() {
-            Some("0") => false,
-            Some(v) if v.eq_ignore_ascii_case("false") => false,
-            _ => crate::retail_road::is_hills_pairfinal_vroad(&assets.vroad),
-        };
+        let marking_window_enabled =
+            match std::env::var("NFS4_MARKING_VISIBLE_WINDOW").ok().as_deref() {
+                Some("0") => false,
+                Some(v) if v.eq_ignore_ascii_case("false") => false,
+                _ => crate::retail_road::is_hills_pairfinal_vroad(&assets.vroad),
+            };
         // Round 669: the FRD chunk-6 marking layers have 4 vertices per quad
         // and are selected by the sub_434690 static quad rule; the
         // procedural per-quad window (8/4 verts per q) does not apply.
@@ -1258,13 +1275,16 @@ impl Engine {
         // =0/false disables it; the named rollback switches also disable it.
         // =1/true remains accepted for old debug invocations.
         let horizon_front_env = std::env::var("NFS4_GLOBAL_HORIZON_FRONT_FILTER").ok();
-        let horizon_front_legacy = ["NFS4_HORIZON_FRONT_LEGACY", "NFS4_HORIZON_FRONT_CULL_DISABLE"]
-            .iter()
-            .any(|k| {
-                std::env::var(k)
-                    .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-                    .unwrap_or(false)
-            });
+        let horizon_front_legacy = [
+            "NFS4_HORIZON_FRONT_LEGACY",
+            "NFS4_HORIZON_FRONT_CULL_DISABLE",
+        ]
+        .iter()
+        .any(|k| {
+            std::env::var(k)
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false)
+        });
         let horizon_front_debug = if horizon_front_legacy {
             false
         } else {
@@ -1283,15 +1303,21 @@ impl Engine {
                 }
             }
             for (bi, b) in self.scene.batches.iter().enumerate() {
-                if b.indices.chunks_exact(3).any(|tri| tri.iter().any(|v| owners.contains(v))) {
-                    self.global_horizon_original_indices_debug.insert(bi, b.indices.clone());
+                if b.indices
+                    .chunks_exact(3)
+                    .any(|tri| tri.iter().any(|v| owners.contains(v)))
+                {
+                    self.global_horizon_original_indices_debug
+                        .insert(bi, b.indices.clone());
                 }
             }
             log::info!(
                 "global horizon front filter enabled: {} kind1 polys, {} affected batches {:?}",
                 self.global_horizon_polys_debug.len(),
                 self.global_horizon_original_indices_debug.len(),
-                self.global_horizon_original_indices_debug.keys().collect::<Vec<_>>()
+                self.global_horizon_original_indices_debug
+                    .keys()
+                    .collect::<Vec<_>>()
             );
         }
         // Round550 debug-only raw static FRD quad CPU backface diagnostic.
@@ -1302,14 +1328,23 @@ impl Engine {
         // unless explicitly disabled. NFS4_FRD_QUAD_CULL_LEGACY=1 rolls back
         // to no culling; the old NFS4_FRD_QUAD_BACKFACE_CULL=1 env alone keeps
         // its approximate semantics. Explicit EXACT=1 still selects exact.
-        let static_quad_exact_explicit = std::env::var("NFS4_FRD_QUAD_CULL_EXACT").ok().map(|v| v == "1" || v.eq_ignore_ascii_case("true"));
-        let static_quad_legacy = std::env::var("NFS4_FRD_QUAD_CULL_LEGACY").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
-        let static_quad_exact = !static_quad_legacy && static_quad_exact_explicit.unwrap_or(!static_quad_filter);
+        let static_quad_exact_explicit = std::env::var("NFS4_FRD_QUAD_CULL_EXACT")
+            .ok()
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        let static_quad_legacy = std::env::var("NFS4_FRD_QUAD_CULL_LEGACY")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        let static_quad_exact =
+            !static_quad_legacy && static_quad_exact_explicit.unwrap_or(!static_quad_filter);
         self.static_frd_quad_debug = assets.mesh.static_frd_quads.clone();
         self.static_frd_quad_filter_debug = static_quad_filter || static_quad_exact;
         self.static_frd_quad_exact_debug = static_quad_exact;
-        self.static_frd_sector_layer_mask_debug = std::env::var("NFS4_FRD_SECTOR_LAYER_MASK").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
-        if self.static_frd_sector_layer_mask_debug { log::info!("FRD sector-layer chunk mask diagnostic enabled (requires captured visible-set table)"); }
+        self.static_frd_sector_layer_mask_debug = std::env::var("NFS4_FRD_SECTOR_LAYER_MASK")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        if self.static_frd_sector_layer_mask_debug {
+            log::info!("FRD sector-layer chunk mask diagnostic enabled (requires captured visible-set table)");
+        }
         // Round562 offline diagnostic: retail captured 434690 entered-sector
         // union (p1 R561). Default unset => no sector filtering at all.
         //   union/1/true : {0..=7,130..=135} both retail views
@@ -1320,14 +1355,23 @@ impl Engine {
             let low = v.trim().to_ascii_lowercase();
             let allowed: Option<std::collections::HashSet<u16>> = match low.as_str() {
                 "union" | "1" | "true" | "all" => Some((0u16..=7).chain(130..=135).collect()),
-                "view0" | "main" => Some((0u16..=7).chain([133,134,135]).collect()),
-                "view1" | "mirror" => Some([130u16,131,132,133].into_iter().collect()),
+                "view0" | "main" => Some((0u16..=7).chain([133, 134, 135]).collect()),
+                "view1" | "mirror" => Some([130u16, 131, 132, 133].into_iter().collect()),
                 "none" | "0" | "false" | "" => None,
-                _ => Some(low.split(',').filter_map(|x| x.trim().parse::<u16>().ok()).collect()),
+                _ => Some(
+                    low.split(',')
+                        .filter_map(|x| x.trim().parse::<u16>().ok())
+                        .collect(),
+                ),
             };
             if let Some(a) = allowed {
-                let mut sorted: Vec<u16> = a.iter().copied().collect(); sorted.sort_unstable();
-                log::info!("FRD sector visible-set diagnostic: {} blocks allowed {:?}", a.len(), sorted);
+                let mut sorted: Vec<u16> = a.iter().copied().collect();
+                sorted.sort_unstable();
+                log::info!(
+                    "FRD sector visible-set diagnostic: {} blocks allowed {:?}",
+                    a.len(),
+                    sorted
+                );
                 self.static_frd_sector_allowed_debug = Some(a);
             }
         }
@@ -1339,8 +1383,12 @@ impl Engine {
                 }
             }
             for (bi, b) in self.scene.batches.iter().enumerate() {
-                if b.indices.chunks_exact(3).any(|tri| tri.iter().any(|v| owners.contains(v))) {
-                    self.static_frd_quad_original_indices_debug.insert(bi, b.indices.clone());
+                if b.indices
+                    .chunks_exact(3)
+                    .any(|tri| tri.iter().any(|v| owners.contains(v)))
+                {
+                    self.static_frd_quad_original_indices_debug
+                        .insert(bi, b.indices.clone());
                 }
             }
             log::info!(
@@ -1465,7 +1513,11 @@ impl Engine {
             }
             match self.thrash.alloc_texture(img.width, img.height, &rgba) {
                 Ok(t) => {
-                    log::info!("sky slot205 CLDD (4-bit expanded): {}x{}", img.width, img.height);
+                    log::info!(
+                        "sky slot205 CLDD (4-bit expanded): {}x{}",
+                        img.width,
+                        img.height
+                    );
                     self.sky_cloud_texture = Some(t);
                 }
                 Err(e) => log::warn!("sky slot205 CLDD upload failed: {e}"),
@@ -1538,8 +1590,7 @@ impl Engine {
                     // Driver CPU-shadow pixels (journal_extract). Their alpha
                     // differs from the FSH decode (alpha means 183/216 vs
                     // 233/234), so the memory shadow is the faithful source.
-                    let path = std::path::Path::new(dir)
-                        .join(format!("slot_{slot:04}_64x64.png"));
+                    let path = std::path::Path::new(dir).join(format!("slot_{slot:04}_64x64.png"));
                     match load_rgba_png(&path) {
                         Ok((w, h, rgba)) => match self.thrash.alloc_texture(w, h, &rgba) {
                             Ok(t) => {
@@ -1596,7 +1647,9 @@ impl Engine {
             let texdir = std::env::var("NFS4_JOURNAL_HUD_TEX")
                 .map(std::path::PathBuf::from)
                 .unwrap_or_else(|_| {
-                    hp.parent().unwrap_or_else(|| std::path::Path::new(".")).join("textures")
+                    hp.parent()
+                        .unwrap_or_else(|| std::path::Path::new("."))
+                        .join("textures")
                 });
             match self.load_journal_hud_plan(&hp, &texdir) {
                 Ok(n) => log::info!("journal HUD plan: {n} ops"),

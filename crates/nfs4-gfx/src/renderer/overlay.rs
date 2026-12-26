@@ -1,7 +1,6 @@
 use super::*;
 
 impl Renderer {
-
     /// Retail 0x10028410: remember DEVICE_LOST and suspend rendering without
     /// repeatedly logging/submitting doomed work.
     pub(super) fn mark_device_lost(&mut self, op: &str) {

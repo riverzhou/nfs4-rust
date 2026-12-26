@@ -108,9 +108,7 @@ fn retail_depth_flag(value: Option<&str>) -> bool {
 
 fn retail_depth_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| {
-        retail_depth_flag(std::env::var("NFS4_RETAIL_DEPTH").ok().as_deref())
-    })
+    *ENABLED.get_or_init(|| retail_depth_flag(std::env::var("NFS4_RETAIL_DEPTH").ok().as_deref()))
 }
 
 /// Whether the retail depth remap (`sub_456C00`/`sub_4584F0`) is active.
@@ -409,10 +407,7 @@ pub(crate) fn gamma_clear_color(argb: u32, gamma: f32) -> [f32; 4] {
 /// `StateValue::U32`, which the GAMMA handler silently ignored (R691 trace:
 /// fallback HUD draws kept the scene gamma).  Callers use `set_state_f32`;
 /// keeping the distinction here makes that contract testable without a GPU.
-#[cfg(any(
-    not(all(windows, target_arch = "x86")),
-    feature = "host-gamma-state"
-))]
+#[cfg(any(not(all(windows, target_arch = "x86")), feature = "host-gamma-state"))]
 fn host_gamma_state(stored: StateValue) -> Option<f32> {
     match stored {
         StateValue::F32(v) => Some(v),
@@ -817,15 +812,10 @@ impl ThrashDriver {
                     for row in 0..uh {
                         let dst = ((y as usize + row) * sw + x as usize) * 4;
                         let src = row * uw * 4;
-                        pixels[dst..dst + uw * 4]
-                            .copy_from_slice(&rgba[src..src + uw * 4]);
+                        pixels[dst..dst + uw * 4].copy_from_slice(&rgba[src..src + uw * 4]);
                     }
                     if let Some(entry) = self.fullframe_texture_meta.get_mut(idx) {
-                        *entry = Some((
-                            shadow.width,
-                            shadow.height,
-                            fnv1a64(&shadow.rgba),
-                        ));
+                        *entry = Some((shadow.width, shadow.height, fnv1a64(&shadow.rgba)));
                     }
                 } else if let Some(entry) = self.fullframe_texture_meta.get_mut(idx) {
                     *entry = None;
@@ -854,9 +844,7 @@ impl ThrashDriver {
     /// RGBA shadow which `unlock_window` uploads as a full-screen blit.
     pub fn lock_window(&mut self) -> WindowLock {
         let (w, h) = self.extent();
-        let pixel_bytes = (w as usize)
-            .saturating_mul(h as usize)
-            .saturating_mul(4);
+        let pixel_bytes = (w as usize).saturating_mul(h as usize).saturating_mul(4);
         WindowLock {
             width: w,
             height: h,
@@ -1018,10 +1006,7 @@ impl ThrashDriver {
                 // float spelling for our 64-bit host, which intentionally
                 // uses this state for its own gamma; the x86 retail driver
                 // polls 0x7C3D60 in gpu::ensure_frame instead.
-                #[cfg(any(
-                    not(all(windows, target_arch = "x86")),
-                    feature = "host-gamma-state"
-                ))]
+                #[cfg(any(not(all(windows, target_arch = "x86")), feature = "host-gamma-state"))]
                 if let Some(v) = host_gamma_state(stored) {
                     self.renderer.set_gamma(v);
                 }
@@ -1790,10 +1775,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(any(
-        not(all(windows, target_arch = "x86")),
-        feature = "host-gamma-state"
-    ))]
+    #[cfg(any(not(all(windows, target_arch = "x86")), feature = "host-gamma-state"))]
     fn gamma_state_requires_float_tag() {
         assert_eq!(host_gamma_state(StateValue::F32(1.0)), Some(1.0));
         // `hud_gamma.to_bits()` was the R691 bug: a U32 state never reaches

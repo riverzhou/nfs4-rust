@@ -10,31 +10,35 @@ pub mod camera;
 pub mod camera_lookup;
 pub mod config;
 pub mod control;
+mod engine_assets;
+mod engine_helpers;
+mod engine_journal;
+mod engine_types;
 pub mod fog;
+mod gold_state_runtime;
 pub mod input;
 pub mod lighting;
 pub mod projection;
 pub mod render_state;
-pub mod retail_math;
-pub mod retail_misc;
-mod retail_hud_main_data;
-mod retail_lens_flare_main_data;
-mod retail_hud_mirror_data;
-mod retail_hud_mirror_r725_data;
-mod retail_owncar_r725_data;
-mod retail_rival_r725_data;
-mod retail_hud_formula_data;
-mod gold_state_runtime;
-mod retail_rival_206_uv_data;
+pub mod retail_car_tint;
 pub mod retail_counter;
 pub mod retail_getters;
+mod retail_hud_formula_data;
+mod retail_hud_main_data;
+mod retail_hud_mirror_data;
+mod retail_hud_mirror_r725_data;
+mod retail_lens_flare_main_data;
 pub mod retail_markings;
-pub mod retail_table;
-pub mod retail_variant;
+pub mod retail_math;
+pub mod retail_misc;
+mod retail_owncar_r725_data;
+mod retail_rival_206_uv_data;
+mod retail_rival_r725_data;
 pub mod retail_road;
-pub mod retail_car_tint;
 pub mod retail_runtime_layers;
 pub mod retail_runtime_slots_data;
+pub mod retail_table;
+pub mod retail_variant;
 pub mod scene;
 pub mod sector;
 pub mod sky;
@@ -44,10 +48,6 @@ mod sky_cloud_tick451;
 pub mod standings;
 pub mod timing;
 pub mod view_cache;
-mod engine_assets;
-mod engine_helpers;
-mod engine_journal;
-mod engine_types;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -245,11 +245,11 @@ fn format_time(t: f32) -> String {
 /// (-1446.825927734375 at 3840x2160): 2*atan(1080/1446.8259) = 73.47985 deg.
 const DUMP_COUNTDOWN_FOV_Y_DEG: f32 = 73.47985;
 
-pub(crate) use engine_journal::*;
+pub(crate) use engine_assets::*;
 pub use engine_helpers::{engine_slot_mix, impact_gain, skid_gain};
 pub use engine_journal::hud_scales;
+pub(crate) use engine_journal::*;
 pub use engine_types::MenuKey;
-pub(crate) use engine_assets::*;
 pub(crate) use engine_types::*;
 pub struct Engine {
     pub thrash: ThrashDriver,
@@ -435,7 +435,7 @@ pub struct Engine {
     /// 0 -> 'N', else '0' + v63).  `None` keeps the journal snapshot ("N").
     hud_gear_label: Option<String>,
     /// Debug-only captured-camera high precision rival206 inputs: (pos, RUF, local pivot).
-    debug_captured_proj: Option<Vec<([f64;3], [[f64;3];3], [f64;3])>>,
+    debug_captured_proj: Option<Vec<([f64; 3], [[f64; 3]; 3], [f64; 3])>>,
     time_alpha: u8,
     ghost_keys: Vec<nfs4_assets::savedata::GhostKey>,
     ghost_vroad: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
@@ -547,21 +547,20 @@ pub struct Engine {
     pub fps: f32,
 }
 
-mod engine_init;
-mod engine_scene;
-mod engine_replay;
-mod engine_gameplay;
-mod engine_debug;
-mod engine_render;
-mod engine_track;
-mod engine_hud;
 mod engine_cars;
-mod engine_params;
-mod engine_state;
-mod engine_shadow;
-mod engine_menu;
+mod engine_debug;
 mod engine_env;
-
+mod engine_gameplay;
+mod engine_hud;
+mod engine_init;
+mod engine_menu;
+mod engine_params;
+mod engine_render;
+mod engine_replay;
+mod engine_scene;
+mod engine_shadow;
+mod engine_state;
+mod engine_track;
 
 pub(crate) use engine_helpers::*;
 impl Engine {
@@ -717,7 +716,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod time_format_tests {
     use super::*;
@@ -744,7 +742,6 @@ mod time_format_tests {
     }
 }
 
-
 #[cfg(test)]
 mod hud_scale_dump_tests {
     use super::*;
@@ -760,7 +757,6 @@ mod hud_scale_dump_tests {
         assert!((s30 - 72.0).abs() < 1e-5);
     }
 }
-
 
 /// Retail default material tint: identity.  The fragment shader computes
 /// `finalColor = fragColor * texColor`, where `fragColor` is the vertex
@@ -895,12 +891,24 @@ mod retail_hud_mirror_data_tests {
         let mut d765 = 0;
         for r in d::DRAWS.iter() {
             let f = r[5];
-            if f & 1 != 0 { depth_on += 1; }
-            if f & 2 != 0 { zwrite += 1; }
-            if f & 4 != 0 { fog_on += 1; }
-            if f & 8 != 0 { preset += 1; }
-            if f & 16 != 0 { repeat_addr += 1; }
-            if r[6] == 765 { d765 += 1; }
+            if f & 1 != 0 {
+                depth_on += 1;
+            }
+            if f & 2 != 0 {
+                zwrite += 1;
+            }
+            if f & 4 != 0 {
+                fog_on += 1;
+            }
+            if f & 8 != 0 {
+                preset += 1;
+            }
+            if f & 16 != 0 {
+                repeat_addr += 1;
+            }
+            if r[6] == 765 {
+                d765 += 1;
+            }
         }
         assert_eq!(depth_on, 140);
         assert_eq!(zwrite, 178);
@@ -1002,8 +1010,11 @@ mod retail_hud_dir_tests {
         std::fs::create_dir_all(&wt).unwrap();
         std::fs::write(
             wt.join(".git"),
-            format!("gitdir: {}
-", wt_gitdir.display()),
+            format!(
+                "gitdir: {}
+",
+                wt_gitdir.display()
+            ),
         )
         .unwrap();
         assert_eq!(repo_root_from_dot_git(&wt.join(".git")), Some(main.clone()));
@@ -1083,7 +1094,9 @@ mod journal_snapshot_replication_tests {
         // share the same source/2 key.
         let rvx: Vec<crate::Rvx> = [10.0f32, 30.0, 20.0]
             .iter()
-            .flat_map(|&w| (0..6).map(move |_| crate::Rvx::new(0.0, 0.0, 0.0, 1.0 / w, 0, 0.0, 0.0)))
+            .flat_map(|&w| {
+                (0..6).map(move |_| crate::Rvx::new(0.0, 0.0, 0.0, 1.0 / w, 0, 0.0, 0.0))
+            })
             .collect();
         let indices: Vec<u32> = (0..18).collect();
         let sources = vec![0u32, 0, 2, 2, 4, 4];
@@ -1111,7 +1124,10 @@ mod journal_snapshot_replication_tests {
         // The 10 px bug: exact-depth sorted INF2 quadA (788) before LMP1
         // (846); the retail bucket formula keeps LMP1 first.
         assert_eq!(crate::retail_depth_bucket(99.773063, 0.0), 846);
-        assert!(crate::retail_depth_bucket(99.773063, 0.0) > crate::retail_depth_bucket(102.557922, 10.0));
+        assert!(
+            crate::retail_depth_bucket(99.773063, 0.0)
+                > crate::retail_depth_bucket(102.557922, 10.0)
+        );
         // oracle ev932 TRB4 / ev934 INF2 share bucket 414; the tie is broken
         // by `sub_435080`'s list call order (slot 0 before slot 1).
         assert_eq!(crate::retail_depth_bucket(45.7545, 0.0), 414);

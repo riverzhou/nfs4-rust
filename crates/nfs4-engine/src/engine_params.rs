@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     /// Screen-space origin of the 4:3 logical viewport (letterbox offset).
     pub fn logical_offset(&self) -> (u32, u32) {
         self.logical_offset

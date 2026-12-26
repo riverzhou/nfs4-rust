@@ -959,7 +959,12 @@ pub fn r633ku_4a8ec0_suffix_kind(mode: u8, has_a: bool, has_b: bool) -> u8 {
     }
 }
 pub fn r633ku_4a8ec0_edit_args() -> (u32, u32, u32, u32) {
-    (0xFFFF_FFFF, R633KU_4A8EC0_FONT, R633KU_4A8EC0_ALPHA_MASK, R633KU_4A8EC0_ARG)
+    (
+        0xFFFF_FFFF,
+        R633KU_4A8EC0_FONT,
+        R633KU_4A8EC0_ALPHA_MASK,
+        R633KU_4A8EC0_ARG,
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -1365,9 +1370,18 @@ mod tests {
     fn r633ku_5342a0_viewport_flags() {
         assert_eq!(pin("sub_5342A0").size, 460);
         let b = R633KU_5342_BOUNDS_PAIRFINAL;
-        assert_eq!(f32::from_bits(R633KU_5342_BOUNDS_PAIRFINAL.x_max as u32), 3840.0);
-        assert_eq!(f32::from_bits(R633KU_5342_BOUNDS_PAIRFINAL.y_max as u32), 2040.0);
-        assert_eq!(f32::from_bits(R633KU_5342_BOUNDS_PAIRFINAL.z_max as u32), 1.0);
+        assert_eq!(
+            f32::from_bits(R633KU_5342_BOUNDS_PAIRFINAL.x_max as u32),
+            3840.0
+        );
+        assert_eq!(
+            f32::from_bits(R633KU_5342_BOUNDS_PAIRFINAL.y_max as u32),
+            2040.0
+        );
+        assert_eq!(
+            f32::from_bits(R633KU_5342_BOUNDS_PAIRFINAL.z_max as u32),
+            1.0
+        );
         assert_eq!(obs("5342A0.h94"), [0x3F80_0000; 7]);
         assert_eq!(obs("5342A0.h78"), [0; 7]);
         // pairfinal: x_max=0x45700000, y_min=0x42F00000, y_max=0x44FF0000.
@@ -1432,34 +1446,16 @@ mod tests {
         assert!(r633ku_4a9110_in_range(5, 5, 9));
         assert!(r633ku_4a9110_in_range(9, 5, 9));
         assert!(!r633ku_4a9110_in_range(4, 5, 9));
-        assert_eq!(
-            r633ku_4a9110_key_act(0, 13, true),
-            R633KuKeyAct::Start
-        );
-        assert_eq!(
-            r633ku_4a9110_key_act(0, 13, false),
-            R633KuKeyAct::Ignore
-        );
+        assert_eq!(r633ku_4a9110_key_act(0, 13, true), R633KuKeyAct::Start);
+        assert_eq!(r633ku_4a9110_key_act(0, 13, false), R633KuKeyAct::Ignore);
         assert_eq!(
             r633ku_4a9110_key_act(1, b'7' as u16, false),
             R633KuKeyAct::Append
         );
-        assert_eq!(
-            r633ku_4a9110_key_act(1, 13, false),
-            R633KuKeyAct::Commit
-        );
-        assert_eq!(
-            r633ku_4a9110_key_act(1, 27, false),
-            R633KuKeyAct::Cancel
-        );
-        assert_eq!(
-            r633ku_4a9110_key_act(1, 20, false),
-            R633KuKeyAct::Append
-        );
-        assert_eq!(
-            r633ku_4a9110_key_act(2, 13, true),
-            R633KuKeyAct::Ignore
-        );
+        assert_eq!(r633ku_4a9110_key_act(1, 13, false), R633KuKeyAct::Commit);
+        assert_eq!(r633ku_4a9110_key_act(1, 27, false), R633KuKeyAct::Cancel);
+        assert_eq!(r633ku_4a9110_key_act(1, 20, false), R633KuKeyAct::Append);
+        assert_eq!(r633ku_4a9110_key_act(2, 13, true), R633KuKeyAct::Ignore);
         assert_eq!(R633KU_4A9110_FLAG_EDIT, 0x20);
         assert_eq!(R633KU_4A9110_RET_CONSUMED, 2);
     }

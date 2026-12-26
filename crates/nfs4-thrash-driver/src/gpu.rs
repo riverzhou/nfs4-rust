@@ -372,14 +372,14 @@ pub fn hud_stage() {
             // changed to the area dims (see renderer's data[0..8]) so the
             // transform is a pure +480 x offset, not another 0.75 scale.
             gpu.driver.renderer_mut().set_hud_fit_area(area);
-            nfs4_gfx::memjournal::record(nfs4_gfx::memjournal::Event::SetHudFitArea(
-                area.map(|(x, y, w, h)| nfs4_gfx::memjournal::RectI {
+            nfs4_gfx::memjournal::record(nfs4_gfx::memjournal::Event::SetHudFitArea(area.map(
+                |(x, y, w, h)| nfs4_gfx::memjournal::RectI {
                     x: x as i32,
                     y: y as i32,
                     w,
                     h,
-                }),
-            ));
+                },
+            )));
             // The layer-2 dynamic viewport (retail 0x10029DA0) did not visibly
             // apply on the test device, so Gpu::draw_mesh applies the same fit
             // transform to overlay layer-2 vertices below.  Do not also set
@@ -1728,7 +1728,7 @@ pub fn pageflip() -> bool {
                     }
                 }
                 gpu.present();
-                                clear_pageflip_pending();
+                clear_pageflip_pending();
                 service_readrect_2x2(gpu);
             }
         }

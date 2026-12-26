@@ -160,19 +160,11 @@ pub const R627II_CODE_SAME: [bool; 26] = [true; 26];
 // gstatecheck2, inputlive, inputlive2, dialog, pause).
 // ---------------------------------------------------------------------------
 
-pub const R627II_9E6D10_DUMP: [u32; 7] = [
-    0xB74, 0xAD8, 0xAD8, 0xAD8, 0xAD8, 0xAA0, 0xAA8,
-];
+pub const R627II_9E6D10_DUMP: [u32; 7] = [0xB74, 0xAD8, 0xAD8, 0xAD8, 0xAD8, 0xAA0, 0xAA8];
 pub const R627II_9E6D34_DUMP: [u32; 7] = [0x80; 7];
-pub const R627II_9E6D54_DUMP: [u32; 7] = [
-    0xFE2, 0xF78, 0xF7A, 0x11AF, 0x11AF, 0x918, 0x1650,
-];
-pub const R627II_9E6D50_DUMP: [u32; 7] = [
-    0xFE3, 0xF79, 0xF7B, 0x11B0, 0x11B0, 0x91B, 0x1651,
-];
-pub const R627II_9E6D38_DUMP: [u32; 7] = [
-    0x242, 0x233, 0x233, 0x283, 0x283, 0x14B, 0x32E,
-];
+pub const R627II_9E6D54_DUMP: [u32; 7] = [0xFE2, 0xF78, 0xF7A, 0x11AF, 0x11AF, 0x918, 0x1650];
+pub const R627II_9E6D50_DUMP: [u32; 7] = [0xFE3, 0xF79, 0xF7B, 0x11B0, 0x11B0, 0x91B, 0x1651];
+pub const R627II_9E6D38_DUMP: [u32; 7] = [0x242, 0x233, 0x233, 0x283, 0x283, 0x14B, 0x32E];
 /// `dword_9E6CE0[0]`: 0x00459E10 in six captures, 0 in `dialog` (index 5).
 pub const R627II_9E6CE0_FIRST_DUMP: [u32; 7] = [
     0x0045_9E10,
@@ -214,23 +206,149 @@ pub const R627II_9EDB18_DUMP: [u32; 7] = [0xFFFF_FFFF; 7];
 
 /// The 8-dword table selected when `a1 == 0` (all 7 dumps equal).
 pub const R627II_5C79F8_DUMP: [[u32; 8]; 7] = [
-    [5, 0x0057_6870, 0x0057_6A50, 0x0057_6AA0, 0x0057_6AD0, 0x0057_6B30, 1, 0],
-    [5, 0x0057_6870, 0x0057_6A50, 0x0057_6AA0, 0x0057_6AD0, 0x0057_6B30, 1, 0],
-    [5, 0x0057_6870, 0x0057_6A50, 0x0057_6AA0, 0x0057_6AD0, 0x0057_6B30, 1, 0],
-    [5, 0x0057_6870, 0x0057_6A50, 0x0057_6AA0, 0x0057_6AD0, 0x0057_6B30, 1, 0],
-    [5, 0x0057_6870, 0x0057_6A50, 0x0057_6AA0, 0x0057_6AD0, 0x0057_6B30, 1, 0],
-    [5, 0x0057_6870, 0x0057_6A50, 0x0057_6AA0, 0x0057_6AD0, 0x0057_6B30, 1, 0],
-    [5, 0x0057_6870, 0x0057_6A50, 0x0057_6AA0, 0x0057_6AD0, 0x0057_6B30, 1, 0],
+    [
+        5,
+        0x0057_6870,
+        0x0057_6A50,
+        0x0057_6AA0,
+        0x0057_6AD0,
+        0x0057_6B30,
+        1,
+        0,
+    ],
+    [
+        5,
+        0x0057_6870,
+        0x0057_6A50,
+        0x0057_6AA0,
+        0x0057_6AD0,
+        0x0057_6B30,
+        1,
+        0,
+    ],
+    [
+        5,
+        0x0057_6870,
+        0x0057_6A50,
+        0x0057_6AA0,
+        0x0057_6AD0,
+        0x0057_6B30,
+        1,
+        0,
+    ],
+    [
+        5,
+        0x0057_6870,
+        0x0057_6A50,
+        0x0057_6AA0,
+        0x0057_6AD0,
+        0x0057_6B30,
+        1,
+        0,
+    ],
+    [
+        5,
+        0x0057_6870,
+        0x0057_6A50,
+        0x0057_6AA0,
+        0x0057_6AD0,
+        0x0057_6B30,
+        1,
+        0,
+    ],
+    [
+        5,
+        0x0057_6870,
+        0x0057_6A50,
+        0x0057_6AA0,
+        0x0057_6AD0,
+        0x0057_6B30,
+        1,
+        0,
+    ],
+    [
+        5,
+        0x0057_6870,
+        0x0057_6A50,
+        0x0057_6AA0,
+        0x0057_6AD0,
+        0x0057_6B30,
+        1,
+        0,
+    ],
 ];
 /// The 8-dword table selected when `a1 != 0` (all 7 dumps equal).
 pub const R627II_5C7A14_DUMP: [[u32; 8]; 7] = [
-    [0, 0x0057_7360, 0x0057_76B0, 0x0057_7770, 0x0057_77B0, 0x0057_7840, 0x0057_7BE0, 0x0057_7BE0],
-    [0, 0x0057_7360, 0x0057_76B0, 0x0057_7770, 0x0057_77B0, 0x0057_7840, 0x0057_7BE0, 0x0057_7BE0],
-    [0, 0x0057_7360, 0x0057_76B0, 0x0057_7770, 0x0057_77B0, 0x0057_7840, 0x0057_7BE0, 0x0057_7BE0],
-    [0, 0x0057_7360, 0x0057_76B0, 0x0057_7770, 0x0057_77B0, 0x0057_7840, 0x0057_7BE0, 0x0057_7BE0],
-    [0, 0x0057_7360, 0x0057_76B0, 0x0057_7770, 0x0057_77B0, 0x0057_7840, 0x0057_7BE0, 0x0057_7BE0],
-    [0, 0x0057_7360, 0x0057_76B0, 0x0057_7770, 0x0057_77B0, 0x0057_7840, 0x0057_7BE0, 0x0057_7BE0],
-    [0, 0x0057_7360, 0x0057_76B0, 0x0057_7770, 0x0057_77B0, 0x0057_7840, 0x0057_7BE0, 0x0057_7BE0],
+    [
+        0,
+        0x0057_7360,
+        0x0057_76B0,
+        0x0057_7770,
+        0x0057_77B0,
+        0x0057_7840,
+        0x0057_7BE0,
+        0x0057_7BE0,
+    ],
+    [
+        0,
+        0x0057_7360,
+        0x0057_76B0,
+        0x0057_7770,
+        0x0057_77B0,
+        0x0057_7840,
+        0x0057_7BE0,
+        0x0057_7BE0,
+    ],
+    [
+        0,
+        0x0057_7360,
+        0x0057_76B0,
+        0x0057_7770,
+        0x0057_77B0,
+        0x0057_7840,
+        0x0057_7BE0,
+        0x0057_7BE0,
+    ],
+    [
+        0,
+        0x0057_7360,
+        0x0057_76B0,
+        0x0057_7770,
+        0x0057_77B0,
+        0x0057_7840,
+        0x0057_7BE0,
+        0x0057_7BE0,
+    ],
+    [
+        0,
+        0x0057_7360,
+        0x0057_76B0,
+        0x0057_7770,
+        0x0057_77B0,
+        0x0057_7840,
+        0x0057_7BE0,
+        0x0057_7BE0,
+    ],
+    [
+        0,
+        0x0057_7360,
+        0x0057_76B0,
+        0x0057_7770,
+        0x0057_77B0,
+        0x0057_7840,
+        0x0057_7BE0,
+        0x0057_7BE0,
+    ],
+    [
+        0,
+        0x0057_7360,
+        0x0057_76B0,
+        0x0057_7770,
+        0x0057_77B0,
+        0x0057_7840,
+        0x0057_7BE0,
+        0x0057_7BE0,
+    ],
 ];
 pub const R627II_5C57A4_DUMP: [u32; 7] = [0x0055_77B0; 7];
 
@@ -252,8 +370,7 @@ pub const R627II_A11B3C_DUMP: [[u8; 256]; 7] = [[0; 256]; 7];
 // String literals referenced by the functions (all 7 dumps agree).
 // ---------------------------------------------------------------------------
 pub const R627II_STR_PBA_SUBKEY_VA: u32 = 0x005B_D218;
-pub const R627II_STR_PBA_SUBKEY: &[u8] =
-    b"SOFTWARE\\Electronic Arts\\Network Play System\\PBA";
+pub const R627II_STR_PBA_SUBKEY: &[u8] = b"SOFTWARE\\Electronic Arts\\Network Play System\\PBA";
 pub const R627II_STR_PBA_VALUE_VA: u32 = 0x0059_B938;
 pub const R627II_STR_PBA_VALUE: &[u8] = b"PBA.EXE";
 
@@ -522,10 +639,7 @@ mod tests {
             (171, 1),
             (172, 1),
         ] {
-            assert_eq!(
-                R627II_SIZES.iter().filter(|&&s| s == size).count(),
-                count
-            );
+            assert_eq!(R627II_SIZES.iter().filter(|&&s| s == size).count(), count);
         }
         // Shared dumped strings (all 7 captures equal).
         assert_eq!(R627II_STR_PBA_SUBKEY.len(), 48);
@@ -844,14 +958,23 @@ mod tests {
         let mut buf = [0u8; 32];
         let mut out = 9u8;
         let mut log = Vec::new();
-        assert_eq!(gate_514760(3, 0, b"x\0", 1, &mut out, &mut buf, &mut log), 0);
+        assert_eq!(
+            gate_514760(3, 0, b"x\0", 1, &mut out, &mut buf, &mut log),
+            0
+        );
         assert_eq!(out, 1);
-        assert_eq!(gate_514760(1, 1, b"x\0", 1, &mut out, &mut buf, &mut log), 0);
+        assert_eq!(
+            gate_514760(1, 1, b"x\0", 1, &mut out, &mut buf, &mut log),
+            0
+        );
         assert_eq!(out, 1);
         assert!(log.is_empty());
         assert_eq!(gate_514760(1, 0, b"\0", 1, &mut out, &mut buf, &mut log), 0);
         assert_eq!(out, 0);
-        assert_eq!(gate_514760(1, 0, b"x\0", 0, &mut out, &mut buf, &mut log), 0);
+        assert_eq!(
+            gate_514760(1, 0, b"x\0", 0, &mut out, &mut buf, &mut log),
+            0
+        );
         assert_eq!(out, 0);
         assert!(log.is_empty());
 
@@ -1285,7 +1408,12 @@ mod tests {
         assert_eq!(st.stored, 0);
         assert_eq!(
             st.log,
-            vec!["47ee80(594936)", "47ee80(59494b)", "47ee80(59495a)", "48fa30"]
+            vec![
+                "47ee80(594936)",
+                "47ee80(59494b)",
+                "47ee80(59495a)",
+                "48fa30"
+            ]
         );
         for v in [1u32, 2] {
             let mut st = UiState {
@@ -1342,7 +1470,10 @@ mod tests {
         assert_eq!(R627II_72B85C_DUMP, [0; 7]);
         assert_eq!(R627II_72B860_DUMP, [0; 7]);
         assert_eq!(R627II_72B864_DUMP, [0; 7]);
-        assert_eq!(R627II_COMPARE_KEYS.map(|x| x.0), ["drc2", "dgc2", "brc2", "bgc2"]);
+        assert_eq!(
+            R627II_COMPARE_KEYS.map(|x| x.0),
+            ["drc2", "dgc2", "brc2", "bgc2"]
+        );
         let mut g = [0i32; 4];
         let mut log = Vec::new();
         let r = model_4a30a0("X:\\", [0x2345, -2, 0x7FFF, i16::MIN], &mut g, &mut log);
@@ -1385,15 +1516,15 @@ mod tests {
 
     #[test]
     fn r627ii_4a75f0_ini_fields() {
-        assert_eq!(R627II_INI_KEYS.map(|x| x.0), ["but4", "but5", "32bi", "dda3"]);
+        assert_eq!(
+            R627II_INI_KEYS.map(|x| x.0),
+            ["but4", "but5", "32bi", "dda3"]
+        );
         let mut obj = [0xFFu8; 132];
         let mut log = Vec::new();
         let r = model_4a75f0(&mut obj, [0x1111, 0x2222, 0x3333, 0x4444], &mut log);
         assert_eq!(r, R627II_CALL_4A6B20);
-        assert_eq!(
-            u16::from_le_bytes([obj[124], obj[125]]),
-            0x1111
-        );
+        assert_eq!(u16::from_le_bytes([obj[124], obj[125]]), 0x1111);
         assert_eq!(u16::from_le_bytes([obj[126], obj[127]]), 0x2222);
         assert_eq!(u16::from_le_bytes([obj[120], obj[121]]), 0x3333);
         assert_eq!(u16::from_le_bytes([obj[128], obj[129]]), 0x4444);
@@ -1401,19 +1532,23 @@ mod tests {
         for off in [100usize, 104, 108, 112, 116] {
             assert_eq!(&obj[off..off + 4], &[0u8; 4]);
         }
-        assert_eq!(log, vec!["534620(but4)", "534620(but5)", "534620(32bi)", "534620(dda3)", "4a6bc0", "4a6b20"]);
+        assert_eq!(
+            log,
+            vec![
+                "534620(but4)",
+                "534620(but5)",
+                "534620(32bi)",
+                "534620(dda3)",
+                "4a6bc0",
+                "4a6b20"
+            ]
+        );
     }
 
     // -----------------------------------------------------------------------
     // 4AF240: draw bars.
     // -----------------------------------------------------------------------
-    fn model_4af240(
-        d12: u16,
-        d14: u16,
-        d88: u32,
-        a2: u32,
-        log: &mut Vec<String>,
-    ) -> u32 {
+    fn model_4af240(d12: u16, d14: u16, d88: u32, a2: u32, log: &mut Vec<String>) -> u32 {
         let color = if a2 != 0 {
             R627II_4AF240_COLOR_ON
         } else {
@@ -1425,10 +1560,7 @@ mod tests {
         log.push(format!("49f240({d88:#x},0)"));
         log.push(format!(
             "537b20({:#x},{:#x},{:#x},{:#x})",
-            R627II_4AF240_BAR_A,
-            R627II_4AF240_BAR_B,
-            R627II_4AF240_BAR_C,
-            R627II_4AF240_BAR_D
+            R627II_4AF240_BAR_A, R627II_4AF240_BAR_B, R627II_4AF240_BAR_C, R627II_4AF240_BAR_D
         ));
         log.push(format!(
             "49f990({d88:#x},{},0,{},5,{color:#x})",
@@ -1779,11 +1911,7 @@ mod tests {
         assert_eq!(st.g9edb18, 0xFFFF_FFFE);
         assert_eq!(
             st.log,
-            vec![
-                "545990(0x118)",
-                "55cfe0(9,0x11,0x55e220,0x22)",
-                "55d0d0"
-            ]
+            vec!["545990(0x118)", "55cfe0(9,0x11,0x55e220,0x22)", "55d0d0"]
         );
         let node2 = model_55e070(b"z", 0, 0, &mut st).unwrap();
         assert_eq!(node2.f[1], 0xFFFF_FFFE);
@@ -1868,7 +1996,10 @@ mod tests {
         assert_eq!(model_56c8d0(7, 0x1234, &mut tbl, &mut b8, &mut b16), 1);
         assert_eq!(b8[7], 1);
         // a1 >= 0x10000: found at slot 0 returns v5=0, no byte store.
-        assert_eq!(model_56c8d0(0x12345, 0x1234, &mut tbl, &mut b8, &mut b16), 0);
+        assert_eq!(
+            model_56c8d0(0x12345, 0x1234, &mut tbl, &mut b8, &mut b16),
+            0
+        );
         // a2 == table[0] == 0 (captured all-zero state) matches slot 0.
         let mut tbl0 = [0u32; 64];
         let mut b8z = [0u8; 256];
@@ -1944,10 +2075,7 @@ mod tests {
         a2.copy_from_slice(&item.f);
         *a4 = item.byte7;
         if v8 != 0 {
-            log.push(format!(
-                "548660({:#x},{a3:#x},{v8},{v8})",
-                item.ptr8
-            ));
+            log.push(format!("548660({:#x},{a3:#x},{v8},{v8})", item.ptr8));
         }
         log.push("56df30(0x70,item)".to_string());
         v8
@@ -1968,10 +2096,7 @@ mod tests {
         assert_eq!(r, 4);
         assert_eq!(a2, [0x11, 0x22, 0x33, 0x44, 0x55]);
         assert_eq!(a4, 0xAB);
-        assert_eq!(
-            log,
-            vec!["548660(0xcafe,0x777,4,4)", "56df30(0x70,item)"]
-        );
+        assert_eq!(log, vec!["548660(0xcafe,0x777,4,4)", "56df30(0x70,item)"]);
         assert!(q.is_empty());
         // Empty queue: a4 = 0, return 0, no remove call.
         let mut log = Vec::new();
@@ -2254,11 +2379,19 @@ mod tests {
         let mut seen = Vec::new();
         let mut log = Vec::new();
         assert_eq!(
-            model_465ad0(true, &mut byte8, &mut g4808, g06b0, g4b80, |base, i| {
-                assert_eq!(base, 1);
-                seen.push(i);
-                2
-            }, &mut log),
+            model_465ad0(
+                true,
+                &mut byte8,
+                &mut g4808,
+                g06b0,
+                g4b80,
+                |base, i| {
+                    assert_eq!(base, 1);
+                    seen.push(i);
+                    2
+                },
+                &mut log
+            ),
             0
         );
         assert_eq!(seen, (1..=10).collect::<Vec<u32>>());
@@ -2270,7 +2403,15 @@ mod tests {
         let mut byte8 = 0xFFu8;
         let mut g4808 = 0;
         let mut log = Vec::new();
-        model_465ad0(true, &mut byte8, &mut g4808, g06b0, g4b80, |_, _| 0, &mut log);
+        model_465ad0(
+            true,
+            &mut byte8,
+            &mut g4808,
+            g06b0,
+            g4b80,
+            |_, _| 0,
+            &mut log,
+        );
         assert_eq!(byte8, 0x7E);
         assert_eq!(g4808, 1);
 
@@ -2279,10 +2420,22 @@ mod tests {
         let mut g4808 = 0;
         let mut seen = Vec::new();
         let mut log = Vec::new();
-        model_465ad0(true, &mut byte8, &mut g4808, g06b0, g4b80, |_, i| {
-            seen.push(i);
-            if i == 5 { 3 } else { 1 }
-        }, &mut log);
+        model_465ad0(
+            true,
+            &mut byte8,
+            &mut g4808,
+            g06b0,
+            g4b80,
+            |_, i| {
+                seen.push(i);
+                if i == 5 {
+                    3
+                } else {
+                    1
+                }
+            },
+            &mut log,
+        );
         assert_eq!(seen, vec![1, 2, 3, 4, 5]);
         assert_eq!(byte8, 0x81);
         assert_eq!(g4808, 0);
@@ -2293,10 +2446,22 @@ mod tests {
         let mut g4808 = 1;
         let mut seen = Vec::new();
         let mut log = Vec::new();
-        model_465ad0(true, &mut byte8, &mut g4808, g06b0, g4b80, |_, i| {
-            seen.push(i);
-            if i == 2 { -1 } else { 0 }
-        }, &mut log);
+        model_465ad0(
+            true,
+            &mut byte8,
+            &mut g4808,
+            g06b0,
+            g4b80,
+            |_, i| {
+                seen.push(i);
+                if i == 2 {
+                    -1
+                } else {
+                    0
+                }
+            },
+            &mut log,
+        );
         assert_eq!(seen, vec![1, 2]);
         assert_eq!(byte8, 0x00); // 0x81 & 0x7E
         assert_eq!(g4808, 1);
@@ -2305,7 +2470,15 @@ mod tests {
         let mut byte8 = 0x55u8;
         let mut g4808 = 0;
         let mut log = Vec::new();
-        model_465ad0(false, &mut byte8, &mut g4808, g06b0, g4b80, |_, _| panic!(), &mut log);
+        model_465ad0(
+            false,
+            &mut byte8,
+            &mut g4808,
+            g06b0,
+            g4b80,
+            |_, _| panic!(),
+            &mut log,
+        );
         assert_eq!(byte8, 0x55);
         assert_eq!(g4808, 0);
         assert!(log.is_empty());

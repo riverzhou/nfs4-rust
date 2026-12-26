@@ -120,7 +120,10 @@ pub(super) fn pick_sample_count(
     vk::SampleCountFlags::TYPE_1
 }
 
-pub(super) fn pick_depth_format(instance: &ash::Instance, physical: vk::PhysicalDevice) -> vk::Format {
+pub(super) fn pick_depth_format(
+    instance: &ash::Instance,
+    physical: vk::PhysicalDevice,
+) -> vk::Format {
     let candidates = [
         vk::Format::D32_SFLOAT,
         vk::Format::D24_UNORM_S8_UINT,
@@ -368,174 +371,168 @@ pub(super) fn create_depth_dump(
     unsafe {
         let mut cleanup = DepthDumpCleanup::new();
         let result = (|| -> Result<DepthDump> {
-        let bindings = [
-            vk::DescriptorSetLayoutBinding::default()
-                .binding(0)
-                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
-                .descriptor_count(1)
-                .stage_flags(vk::ShaderStageFlags::COMPUTE),
-            vk::DescriptorSetLayoutBinding::default()
-                .binding(1)
-                .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
-                .descriptor_count(1)
-                .stage_flags(vk::ShaderStageFlags::COMPUTE),
-            vk::DescriptorSetLayoutBinding::default()
-                .binding(2)
-                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
-                .descriptor_count(1)
-                .stage_flags(vk::ShaderStageFlags::COMPUTE),
-            vk::DescriptorSetLayoutBinding::default()
-                .binding(3)
-                .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
-                .descriptor_count(1)
-                .stage_flags(vk::ShaderStageFlags::COMPUTE),
-        ];
-        let set_layout = device.create_descriptor_set_layout(
-            &vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings),
-            None,
-        )?;
-        cleanup.set_layout = set_layout;
-        let layout = device.create_pipeline_layout(
-            &vk::PipelineLayoutCreateInfo::default().set_layouts(&[set_layout]),
-            None,
-        )?;
-        cleanup.layout = layout;
-        let module = device.create_shader_module(
-            &vk::ShaderModuleCreateInfo::default().code(&spv),
-            None,
-        )?;
-        let stage = vk::PipelineShaderStageCreateInfo::default()
-            .stage(vk::ShaderStageFlags::COMPUTE)
-            .module(module)
-            .name(c"main");
-        let info = vk::ComputePipelineCreateInfo::default()
-            .stage(stage)
-            .layout(layout);
-        let pipeline = match device.create_compute_pipelines(
-            pipeline_cache,
-            &[info],
-            None,
-        ) {
-            Ok(p) => p[0],
-            Err((_, e)) => {
-                device.destroy_shader_module(module, None);
-                return Err(e.into());
-            }
-        };
-        device.destroy_shader_module(module, None);
-        cleanup.pipeline = pipeline;
-        let pool_sizes = [
-            vk::DescriptorPoolSize::default()
-                .ty(vk::DescriptorType::SAMPLED_IMAGE)
-                .descriptor_count(2),
-            vk::DescriptorPoolSize::default()
-                .ty(vk::DescriptorType::STORAGE_BUFFER)
-                .descriptor_count(2),
-        ];
-        let pool = device.create_descriptor_pool(
-            &vk::DescriptorPoolCreateInfo::default()
-                .pool_sizes(&pool_sizes)
-                .max_sets(1),
-            None,
-        )?;
-        cleanup.pool = pool;
-        let set = device.allocate_descriptor_sets(
-            &vk::DescriptorSetAllocateInfo::default()
-                .descriptor_pool(pool)
-                .set_layouts(&[set_layout]),
-        )?[0];
-        let bytes = (DEPTH_DUMP_W * DEPTH_DUMP_H * 8 * 4) as u64;
-        let buffer = device.create_buffer(
-            &vk::BufferCreateInfo::default()
-                .size(bytes)
-                .usage(vk::BufferUsageFlags::STORAGE_BUFFER)
-                .sharing_mode(vk::SharingMode::EXCLUSIVE),
-            None,
-        )?;
-        cleanup.buffer = buffer;
-        let req = device.get_buffer_memory_requirements(buffer);
-        let props = instance.get_physical_device_memory_properties(physical);
-        let memory = allocate_memory(
-            instance,
-            device,
-            physical,
-            &req,
-            &props,
-            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
-        )?;
-        cleanup.memory = memory;
-        device.bind_buffer_memory(buffer, memory, 0)?;
-        let color_bytes = (DEPTH_DUMP_W * DEPTH_DUMP_H * 8 * 16) as u64;
-        let color_buffer = device.create_buffer(
-            &vk::BufferCreateInfo::default()
-                .size(color_bytes)
-                .usage(vk::BufferUsageFlags::STORAGE_BUFFER)
-                .sharing_mode(vk::SharingMode::EXCLUSIVE),
-            None,
-        )?;
-        cleanup.color_buffer = color_buffer;
-        let creq = device.get_buffer_memory_requirements(color_buffer);
-        let color_memory = allocate_memory(
-            instance,
-            device,
-            physical,
-            &creq,
-            &props,
-            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
-        )?;
-        cleanup.color_memory = color_memory;
-        device.bind_buffer_memory(color_buffer, color_memory, 0)?;
-        let depth_info = [vk::DescriptorImageInfo::default()
-            .image_view(depth_view)
-            .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
-        let color_info = [vk::DescriptorImageInfo::default()
-            .image_view(color_view)
-            .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
-        let buffer_info = [vk::DescriptorBufferInfo::default()
-            .buffer(buffer)
-            .offset(0)
-            .range(bytes)];
-        let color_buffer_info = [vk::DescriptorBufferInfo::default()
-            .buffer(color_buffer)
-            .offset(0)
-            .range(color_bytes)];
-        let writes = [
-            vk::WriteDescriptorSet::default()
-                .dst_set(set)
-                .dst_binding(0)
-                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
-                .image_info(&depth_info),
-            vk::WriteDescriptorSet::default()
-                .dst_set(set)
-                .dst_binding(1)
-                .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
-                .buffer_info(&buffer_info),
-            vk::WriteDescriptorSet::default()
-                .dst_set(set)
-                .dst_binding(2)
-                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
-                .image_info(&color_info),
-            vk::WriteDescriptorSet::default()
-                .dst_set(set)
-                .dst_binding(3)
-                .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
-                .buffer_info(&color_buffer_info),
-        ];
-        device.update_descriptor_sets(&writes, &[]);
-        Ok(DepthDump {
-            pipeline,
-            layout,
-            set_layout,
-            pool,
-            set,
-            buffer,
-            memory,
-            bytes,
-            color_buffer,
-            color_memory,
-            color_bytes,
-            path,
-        })
+            let bindings = [
+                vk::DescriptorSetLayoutBinding::default()
+                    .binding(0)
+                    .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                    .descriptor_count(1)
+                    .stage_flags(vk::ShaderStageFlags::COMPUTE),
+                vk::DescriptorSetLayoutBinding::default()
+                    .binding(1)
+                    .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                    .descriptor_count(1)
+                    .stage_flags(vk::ShaderStageFlags::COMPUTE),
+                vk::DescriptorSetLayoutBinding::default()
+                    .binding(2)
+                    .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                    .descriptor_count(1)
+                    .stage_flags(vk::ShaderStageFlags::COMPUTE),
+                vk::DescriptorSetLayoutBinding::default()
+                    .binding(3)
+                    .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                    .descriptor_count(1)
+                    .stage_flags(vk::ShaderStageFlags::COMPUTE),
+            ];
+            let set_layout = device.create_descriptor_set_layout(
+                &vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings),
+                None,
+            )?;
+            cleanup.set_layout = set_layout;
+            let layout = device.create_pipeline_layout(
+                &vk::PipelineLayoutCreateInfo::default().set_layouts(&[set_layout]),
+                None,
+            )?;
+            cleanup.layout = layout;
+            let module = device
+                .create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&spv), None)?;
+            let stage = vk::PipelineShaderStageCreateInfo::default()
+                .stage(vk::ShaderStageFlags::COMPUTE)
+                .module(module)
+                .name(c"main");
+            let info = vk::ComputePipelineCreateInfo::default()
+                .stage(stage)
+                .layout(layout);
+            let pipeline = match device.create_compute_pipelines(pipeline_cache, &[info], None) {
+                Ok(p) => p[0],
+                Err((_, e)) => {
+                    device.destroy_shader_module(module, None);
+                    return Err(e.into());
+                }
+            };
+            device.destroy_shader_module(module, None);
+            cleanup.pipeline = pipeline;
+            let pool_sizes = [
+                vk::DescriptorPoolSize::default()
+                    .ty(vk::DescriptorType::SAMPLED_IMAGE)
+                    .descriptor_count(2),
+                vk::DescriptorPoolSize::default()
+                    .ty(vk::DescriptorType::STORAGE_BUFFER)
+                    .descriptor_count(2),
+            ];
+            let pool = device.create_descriptor_pool(
+                &vk::DescriptorPoolCreateInfo::default()
+                    .pool_sizes(&pool_sizes)
+                    .max_sets(1),
+                None,
+            )?;
+            cleanup.pool = pool;
+            let set = device.allocate_descriptor_sets(
+                &vk::DescriptorSetAllocateInfo::default()
+                    .descriptor_pool(pool)
+                    .set_layouts(&[set_layout]),
+            )?[0];
+            let bytes = (DEPTH_DUMP_W * DEPTH_DUMP_H * 8 * 4) as u64;
+            let buffer = device.create_buffer(
+                &vk::BufferCreateInfo::default()
+                    .size(bytes)
+                    .usage(vk::BufferUsageFlags::STORAGE_BUFFER)
+                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
+                None,
+            )?;
+            cleanup.buffer = buffer;
+            let req = device.get_buffer_memory_requirements(buffer);
+            let props = instance.get_physical_device_memory_properties(physical);
+            let memory = allocate_memory(
+                instance,
+                device,
+                physical,
+                &req,
+                &props,
+                vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+            )?;
+            cleanup.memory = memory;
+            device.bind_buffer_memory(buffer, memory, 0)?;
+            let color_bytes = (DEPTH_DUMP_W * DEPTH_DUMP_H * 8 * 16) as u64;
+            let color_buffer = device.create_buffer(
+                &vk::BufferCreateInfo::default()
+                    .size(color_bytes)
+                    .usage(vk::BufferUsageFlags::STORAGE_BUFFER)
+                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
+                None,
+            )?;
+            cleanup.color_buffer = color_buffer;
+            let creq = device.get_buffer_memory_requirements(color_buffer);
+            let color_memory = allocate_memory(
+                instance,
+                device,
+                physical,
+                &creq,
+                &props,
+                vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+            )?;
+            cleanup.color_memory = color_memory;
+            device.bind_buffer_memory(color_buffer, color_memory, 0)?;
+            let depth_info = [vk::DescriptorImageInfo::default()
+                .image_view(depth_view)
+                .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
+            let color_info = [vk::DescriptorImageInfo::default()
+                .image_view(color_view)
+                .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
+            let buffer_info = [vk::DescriptorBufferInfo::default()
+                .buffer(buffer)
+                .offset(0)
+                .range(bytes)];
+            let color_buffer_info = [vk::DescriptorBufferInfo::default()
+                .buffer(color_buffer)
+                .offset(0)
+                .range(color_bytes)];
+            let writes = [
+                vk::WriteDescriptorSet::default()
+                    .dst_set(set)
+                    .dst_binding(0)
+                    .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                    .image_info(&depth_info),
+                vk::WriteDescriptorSet::default()
+                    .dst_set(set)
+                    .dst_binding(1)
+                    .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                    .buffer_info(&buffer_info),
+                vk::WriteDescriptorSet::default()
+                    .dst_set(set)
+                    .dst_binding(2)
+                    .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                    .image_info(&color_info),
+                vk::WriteDescriptorSet::default()
+                    .dst_set(set)
+                    .dst_binding(3)
+                    .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                    .buffer_info(&color_buffer_info),
+            ];
+            device.update_descriptor_sets(&writes, &[]);
+            Ok(DepthDump {
+                pipeline,
+                layout,
+                set_layout,
+                pool,
+                set,
+                buffer,
+                memory,
+                bytes,
+                color_buffer,
+                color_memory,
+                color_bytes,
+                path,
+            })
         })();
         if result.is_err() {
             cleanup.destroy(device);
@@ -747,7 +744,9 @@ pub(super) fn create_overlay_composite_render_pass(
 
 /// Overlay/composite descriptor layout: binding 0 sampled image, binding 1
 /// sampler (equivalent to retail 0x1002F550's per-layer descriptor set).
-pub(super) fn create_overlay_descriptor_layout(device: &ash::Device) -> Result<vk::DescriptorSetLayout> {
+pub(super) fn create_overlay_descriptor_layout(
+    device: &ash::Device,
+) -> Result<vk::DescriptorSetLayout> {
     let bindings = [
         vk::DescriptorSetLayoutBinding::default()
             .binding(0)
@@ -1316,8 +1315,7 @@ pub(super) fn create_pipelines(
                 .layout(layout)
                 .render_pass(render_pass)
                 .subpass(0);
-            let pipelines =
-                device.create_graphics_pipelines(pipeline_cache, &[info], None);
+            let pipelines = device.create_graphics_pipelines(pipeline_cache, &[info], None);
             pipelines
                 .map(|p| p[0])
                 .map_err(|(_, e)| anyhow!("create graphics pipeline: {e}"))
@@ -1356,7 +1354,10 @@ pub(super) fn create_pipelines(
     }
 }
 
-pub(super) unsafe fn create_shader_module(device: &ash::Device, spirv: &[u32]) -> Result<vk::ShaderModule> {
+pub(super) unsafe fn create_shader_module(
+    device: &ash::Device,
+    spirv: &[u32],
+) -> Result<vk::ShaderModule> {
     let info = vk::ShaderModuleCreateInfo::default().code(spirv);
     Ok(device.create_shader_module(&info, None)?)
 }
@@ -1476,7 +1477,12 @@ pub(super) fn load_vulkan_entry() -> Result<ash::Entry> {
     unsafe { ash::Entry::load() }.context("load Vulkan loader (install the Vulkan runtime / ICD)")
 }
 
-pub(super) fn write_png(path: &std::path::Path, width: u32, height: u32, rgba: &[u8]) -> Result<()> {
+pub(super) fn write_png(
+    path: &std::path::Path,
+    width: u32,
+    height: u32,
+    rgba: &[u8],
+) -> Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).ok();
     }

@@ -1851,10 +1851,19 @@ mod tests {
         assert_eq!(r634le_535b40_clip(5, 5, 0, 100, 10, 90, w, wmax), 8);
         assert_eq!(r634le_535b40_clip(5, 91, 0, 100, 10, 90, w, wmax), 4);
         // The 16 reject is the reciprocal-depth gate, not a y bound.
-        assert_eq!(r634le_535b40_clip(5, 50, 0, 100, 10, 90, 0x3F80_0000, wmax), 16);
-        assert_eq!(r634le_535b40_clip(5, 50, 0, 100, 10, 90, 0x4000_0000, wmax), 16);
+        assert_eq!(
+            r634le_535b40_clip(5, 50, 0, 100, 10, 90, 0x3F80_0000, wmax),
+            16
+        );
+        assert_eq!(
+            r634le_535b40_clip(5, 50, 0, 100, 10, 90, 0x4000_0000, wmax),
+            16
+        );
         assert_eq!(r634le_535b40_clip(5, 50, 0, 100, 10, 90, -1, wmax), 16);
-        assert_eq!(r634le_535b40_clip(5, 50, 0, 100, 10, 90, 0x3F7F_FFFF, wmax), 0);
+        assert_eq!(
+            r634le_535b40_clip(5, 50, 0, 100, 10, 90, 0x3F7F_FFFF, wmax),
+            0
+        );
         // y/x negative sign check (flt < 0.0) comes before the bound comparisons.
         assert_eq!(r634le_535b40_clip(5, -1, 0, 100, 10, 90, w, wmax), 8);
         assert_eq!(r634le_535b40_clip(-1, 50, 0, 100, 10, 90, w, wmax), 1);

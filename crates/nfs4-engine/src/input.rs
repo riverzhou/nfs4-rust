@@ -796,7 +796,6 @@ mod tests {
         assert_eq!(keyboard_scan_value(&live, 0x24), 0);
     }
 
-
     #[test]
     fn out_of_range_keyboard_scan_codes_are_safe() {
         let mut scan = [0u8; 128];

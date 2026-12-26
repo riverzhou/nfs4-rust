@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     /// Wrong-way detection from heading vs the spline tangent.
     pub(crate) fn update_wrong_way(&mut self, dt: f32) {
         if std::env::var("NFS4_WRONG_WAY").is_ok() {
@@ -77,7 +76,16 @@ impl Engine {
                     let away = if lateral >= 0.0 { -1.0 } else { 1.0 };
                     r.lane += (away * 2.6 - r.lane) * (1.0 - (-2.0 * dt).exp());
                 }
-                if d < 6.0 && obb_overlap(car.pos, car.yaw, p + right * r.lane, f.x.atan2(f.z), 2.2, 0.9) {
+                if d < 6.0
+                    && obb_overlap(
+                        car.pos,
+                        car.yaw,
+                        p + right * r.lane,
+                        f.x.atan2(f.z),
+                        2.2,
+                        0.9,
+                    )
+                {
                     r.s -= 1.5 * dt;
                     r.speed = r.speed.min(car.speed.max(6.0)) * 0.96;
                     car.speed *= 0.985;
@@ -383,11 +391,7 @@ impl Engine {
                     let prog = r.laps as f32 * total + r.s;
                     if prog > leader_prog {
                         leader_prog = prog;
-                        leader_ticks = r
-                            .lap_times_ticks
-                            .get(lap_idx)
-                            .copied()
-                            .unwrap_or(lap_ticks);
+                        leader_ticks = r.lap_times_ticks.get(lap_idx).copied().unwrap_or(lap_ticks);
                     }
                 }
                 self.race.gap_to_leader_ticks = lap_ticks as i32 - leader_ticks as i32;
@@ -404,7 +408,9 @@ impl Engine {
     }
 
     pub fn update(&mut self, dt: f32, input: &Input) {
-        if self.captured_freeze { return; }
+        if self.captured_freeze {
+            return;
+        }
         // P2: advance the fixed 64 Hz simulation tick (retail dword_853B5C)
         // and drive the race clock / countdown from whole ticks. A frame may
         // contain 0, 1 or more ticks; the remainder stays in the accumulator.

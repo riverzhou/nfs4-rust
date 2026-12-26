@@ -669,7 +669,11 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 (block_idx as u16, poly.chunk),
                 mesh.vertices.len() - old_vertices,
             ));
-            let unique4 = poly.v.iter().enumerate().all(|(i, v)| !poly.v[..i].contains(v));
+            let unique4 = poly
+                .v
+                .iter()
+                .enumerate()
+                .all(|(i, v)| !poly.v[..i].contains(v));
             if unique4 && mesh.vertices.len() == old_vertices + 4 {
                 mesh.static_frd_quads.push(StaticFrdQuadDebug::ordinary(
                     block_idx as u16,
@@ -711,13 +715,17 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             let obj_vertices_before = mesh.vertices.len();
             let obj_layer = 7 + obj.object_chunk as u8;
             if emit_trf_object_billboard(&mut mesh, &mut batches, obj, &texture_names) {
-                for b in batches.iter_mut().skip(obj_batches_before) { b.object_block_idx = Some(block_idx as u16); }
+                for b in batches.iter_mut().skip(obj_batches_before) {
+                    b.object_block_idx = Some(block_idx as u16);
+                }
                 tag_object_provenance(&mut mesh, obj_vertices_before, obj_layer);
                 objects += 1;
                 continue;
             }
             if emit_lmp_object_billboard(&mut mesh, &mut batches, obj, &texture_names) {
-                for b in batches.iter_mut().skip(obj_batches_before) { b.object_block_idx = Some(block_idx as u16); }
+                for b in batches.iter_mut().skip(obj_batches_before) {
+                    b.object_block_idx = Some(block_idx as u16);
+                }
                 tag_object_provenance(&mut mesh, obj_vertices_before, obj_layer);
                 objects += 1;
                 continue;
@@ -748,7 +756,9 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     );
                 }
                 for (poly_idx, poly) in obj.polygons.iter().enumerate() {
-                    if obj.kind == 4 && skip_object4_raw_texture(poly) { continue; }
+                    if obj.kind == 4 && skip_object4_raw_texture(poly) {
+                        continue;
+                    }
                     if obj.kind == 4
                         && sector_allowed_debug
                             .as_ref()
@@ -769,9 +779,29 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     } else {
                         None
                     };
-                    emit_polygon(&mut mesh, &mut obj_buckets, &mut obj_anims, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, kind4_origin, &texture_names, &road, &arc);
+                    emit_polygon(
+                        &mut mesh,
+                        &mut obj_buckets,
+                        &mut obj_anims,
+                        poly,
+                        8 + obj.kind as u8,
+                        &obj.vertices,
+                        &obj.shading,
+                        obj.position,
+                        kind4_origin,
+                        &texture_names,
+                        &road,
+                        &arc,
+                    );
                     tag_object_provenance(&mut mesh, old_vertices, obj_layer);
-                    if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 && poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v)) {
+                    if obj.kind == 4
+                        && mesh.vertices.len() == old_vertices + 4
+                        && poly
+                            .v
+                            .iter()
+                            .enumerate()
+                            .all(|(i, v)| !poly.v[..i].contains(v))
+                    {
                         // Round590 debug-only provenance: object_idx is the
                         // position inside this block's `objects` array.
                         mesh.static_frd_quads.push(StaticFrdQuadDebug::object(
@@ -797,8 +827,24 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             let n = block.vertices.len() as f32;
             center = [center[0] / n, center[1] / n, center[2] / n];
         }
-        flush_batches(&mut batches, obj_buckets, &obj_anims, &texture_names, &texture_cutout, center, None);
-        flush_batches(&mut batches, buckets, &anims, &texture_names, &texture_cutout, center, Some(block_idx as u16));
+        flush_batches(
+            &mut batches,
+            obj_buckets,
+            &obj_anims,
+            &texture_names,
+            &texture_cutout,
+            center,
+            None,
+        );
+        flush_batches(
+            &mut batches,
+            buckets,
+            &anims,
+            &texture_names,
+            &texture_cutout,
+            center,
+            Some(block_idx as u16),
+        );
     }
     {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
@@ -817,7 +863,8 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         //          texflags16 no vertex-set match) -> skip.
         //   "grb1_obj0": only apply the R311-proven obj0 polygon mask;
         //      every other global object remains as before.
-        let journal_visible = std::env::var("NFS4_GLOBAL_OBJECTS_JOURNAL_VISIBLE").unwrap_or_default();
+        let journal_visible =
+            std::env::var("NFS4_GLOBAL_OBJECTS_JOURNAL_VISIBLE").unwrap_or_default();
         for (obj_idx, obj) in track.global_objects.iter().enumerate() {
             if std::env::var("NFS4_OBJ_KINDS").is_ok() && obj.kind == 1 {
                 let tex: Vec<&str> = obj
@@ -917,7 +964,14 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     // kind-1 polygon.  Normal/quad emission adds exactly four
                     // vertex slots (p0..p3 in raw order); repeated-vertex
                     // polygons use their unique raw-order triangle instead.
-                    if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 && poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v)) {
+                    if obj.kind == 4
+                        && mesh.vertices.len() == old_vertices + 4
+                        && poly
+                            .v
+                            .iter()
+                            .enumerate()
+                            .all(|(i, v)| !poly.v[..i].contains(v))
+                    {
                         // Round590 debug-only provenance: object_idx and
                         // block_idx both hold the global object index here.
                         mesh.static_frd_quads.push(StaticFrdQuadDebug::object(
@@ -959,7 +1013,15 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         }
                     }
                 }
-                flush_batches(&mut batches, obj_buckets, &obj_anims, &texture_names, &texture_cutout, obj.position, None);
+                flush_batches(
+                    &mut batches,
+                    obj_buckets,
+                    &obj_anims,
+                    &texture_names,
+                    &texture_cutout,
+                    obj.position,
+                    None,
+                );
             }
         }
         let _ = &mut buckets;
@@ -1002,9 +1064,19 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             let key = if let Some(block) = b.block {
                 (b.texture, i32::MIN + block as i32, 0, 0)
             } else if let Some(block) = b.object_block_idx {
-                (b.texture, i32::MAX - block as i32, cell(b.center[0]), cell(b.center[2]))
+                (
+                    b.texture,
+                    i32::MAX - block as i32,
+                    cell(b.center[0]),
+                    cell(b.center[2]),
+                )
             } else {
-                (b.texture, cell(b.center[0]), cell(b.center[1]), cell(b.center[2]))
+                (
+                    b.texture,
+                    cell(b.center[0]),
+                    cell(b.center[1]),
+                    cell(b.center[2]),
+                )
             };
             merged
                 .entry(key)
@@ -1251,8 +1323,12 @@ fn skip_object4_raw_texture(poly: &Polygon) -> bool {
     match std::env::var("NFS4_FRD_SKIP_OBJECT4_RAW_TEX") {
         Ok(v) => {
             let low = v.trim().to_ascii_lowercase();
-            if low == "1" || low == "true" { return matches!(poly.texture_index(), 139 | 123 | 131); }
-            low.split(',').filter_map(|x| x.trim().parse::<u16>().ok()).any(|t| t == poly.texture_index() as u16)
+            if low == "1" || low == "true" {
+                return matches!(poly.texture_index(), 139 | 123 | 131);
+            }
+            low.split(',')
+                .filter_map(|x| x.trim().parse::<u16>().ok())
+                .any(|t| t == poly.texture_index() as u16)
         }
         Err(_) => false,
     }
@@ -1310,11 +1386,7 @@ fn emit_trf_object_billboard(
         return false;
     }
     let v = &obj.vertices;
-    if obj.polygons[0]
-        .v
-        .iter()
-        .any(|&i| i as usize >= v.len())
-    {
+    if obj.polygons[0].v.iter().any(|&i| i as usize >= v.len()) {
         return false;
     }
     let half_w = (v[0][0] * v[0][0] + v[0][2] * v[0][2]).sqrt();
@@ -1553,12 +1625,10 @@ fn emit_lmp_object_billboard(
 /// keep ignoring these vertices; the chunk byte carries the retail layer.
 fn tag_object_provenance(mesh: &mut TrackMesh, old_vertices: usize, layer: u8) {
     if mesh.static_poly_sources.len() < old_vertices {
-        mesh.static_poly_sources
-            .resize(old_vertices, (u16::MAX, 0));
+        mesh.static_poly_sources.resize(old_vertices, (u16::MAX, 0));
     }
     let n = mesh.vertices.len();
-    mesh.static_poly_sources
-        .resize(n, (u16::MAX, layer));
+    mesh.static_poly_sources.resize(n, (u16::MAX, layer));
 }
 
 fn flush_batches(
@@ -1586,7 +1656,10 @@ fn flush_batches(
         // heuristic misclassified STRF as alpha (42 tris, retail static) and
         // missed the cutout entries SSMX/SSBK/SNGP and INF2.  This flag also
         // drives the scene_order props phase in the engine.
-        let alpha_test = texture_cutout.get(texture as usize).copied().unwrap_or(false);
+        let alpha_test = texture_cutout
+            .get(texture as usize)
+            .copied()
+            .unwrap_or(false);
         if indices.is_empty() {
             continue;
         }
@@ -2751,7 +2824,11 @@ mod flg_anim_tests {
         // Round 703: the frame is (tick / (animflags>>3)) % (animflags&7);
         // content = raw + frame.  animflags 43 -> step 5, count 3.
         assert_eq!(polygon_content_index(59), 59); // frame 0 = FLG1
-        let a = TextureAnim { raw: 59, step: 5, count: 3 };
+        let a = TextureAnim {
+            raw: 59,
+            step: 5,
+            count: 3,
+        };
         assert_eq!(a.frame(451), 0); // same_tick oracle: image 1036 = FLG1
         assert_eq!(a.content_at(451), 59);
         // Frame 1 / 2 occur for the tick windows [5,10) and [10,15) mod 15.
@@ -2762,7 +2839,7 @@ mod flg_anim_tests {
         assert_eq!(a.frame(465), 0);
         assert_eq!(a.content_at(554), 61); // 110 % 3 = 2
         assert_eq!(a.content_at(555), 59); // 111 % 3 = 0
-        // Standard skip-list mappings are untouched (no animation frame).
+                                           // Standard skip-list mappings are untouched (no animation frame).
         assert_eq!(polygon_content_index(134), 138); // TRB1
         assert_eq!(polygon_content_index(135), 139); // TRB2
         assert_eq!(polygon_content_index(136), 140); // TRB3
@@ -2978,10 +3055,7 @@ mod static_frd_quad_debug_tests {
         assert_eq!(v["object_polygon_count"], 1);
         assert_eq!(v["raw_texture_index"], 123);
         assert_eq!(v["poly_texture_raw"], 123);
-        assert_eq!(
-            v["object_position"],
-            serde_json::json!([1.5, -2.25, 3.0])
-        );
+        assert_eq!(v["object_position"], serde_json::json!([1.5, -2.25, 3.0]));
         // Sidecar consumers deserialize the same JSON back into the struct.
         let back: StaticFrdQuadDebug = serde_json::from_value(v).unwrap();
         assert_eq!(back.object_idx, Some(3));

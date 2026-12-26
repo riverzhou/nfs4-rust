@@ -11,7 +11,10 @@ use nfs4_memory::gstate::GameStateBlob;
 use nfs4_memory::FullDump;
 
 #[derive(Parser, Debug)]
-#[command(name = "dump_overview", about = "dump structure overview: modules, ranges, embedded journals")]
+#[command(
+    name = "dump_overview",
+    about = "dump structure overview: modules, ranges, embedded journals"
+)]
 struct Cli {
     dump: PathBuf,
     #[arg(short, long)]
@@ -35,8 +38,8 @@ fn find_all(data: &[u8], magic: &[u8; 8]) -> Vec<usize> {
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
-    let dump = FullDump::open(&cli.dump)
-        .with_context(|| format!("opening {}", cli.dump.display()))?;
+    let dump =
+        FullDump::open(&cli.dump).with_context(|| format!("opening {}", cli.dump.display()))?;
     let data = dump.data();
 
     // NFS4MEMJ blocks: decode the valid ones with the public journal API.
@@ -67,8 +70,16 @@ fn main() -> Result<()> {
             }));
         } else if off + 32 <= data.len() {
             // Full-blob parse needs the exact length; read it from the header.
-            let len = u32::from_le_bytes([data[off + 16], data[off + 17], data[off + 18], data[off + 19]]) as usize;
-            if let Some(blob) = data.get(off..off + 32 + len).and_then(|b| GameStateBlob::parse(b).ok()) {
+            let len = u32::from_le_bytes([
+                data[off + 16],
+                data[off + 17],
+                data[off + 18],
+                data[off + 19],
+            ]) as usize;
+            if let Some(blob) = data
+                .get(off..off + 32 + len)
+                .and_then(|b| GameStateBlob::parse(b).ok())
+            {
                 gst.push(serde_json::json!({
                     "offset": off, "frame": blob.frame_index,
                     "module_base": blob.module_base, "region_va": blob.region_va,
@@ -100,7 +111,13 @@ fn main() -> Result<()> {
     let text = serde_json::to_string_pretty(&overview)? + "\n";
     if let Some(out) = &cli.out {
         std::fs::write(out, &text)?;
-        eprintln!("dump_overview: {} -> {} ({} NFS4MEMJ, {} NFS4GST1 blocks)", cli.dump.display(), out.display(), memj.len(), gst.len());
+        eprintln!(
+            "dump_overview: {} -> {} ({} NFS4MEMJ, {} NFS4GST1 blocks)",
+            cli.dump.display(),
+            out.display(),
+            memj.len(),
+            gst.len()
+        );
     } else {
         print!("{text}");
     }

@@ -321,17 +321,19 @@ mod legacy_layout_tests {
             let Ok(bytes) = std::fs::read(&path) else {
                 continue;
             };
-            let fce = parse(&bytes)
-                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let fce = parse(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
             assert_eq!(fce.triangles.len(), want_tris, "{name}");
             assert_eq!(fce.parts.len(), 1, "{name}");
-            assert_eq!(fce.parts[0].name, match name {
-                "COP1.FCE" => "bad ass sheriff",
-                "COP2.FCE" => "head",
-                "COP3.FCE" => "redneck_1",
-                "COP4.FCE" => "empire city cop_1",
-                _ => unreachable!(),
-            });
+            assert_eq!(
+                fce.parts[0].name,
+                match name {
+                    "COP1.FCE" => "bad ass sheriff",
+                    "COP2.FCE" => "head",
+                    "COP3.FCE" => "redneck_1",
+                    "COP4.FCE" => "empire city cop_1",
+                    _ => unreachable!(),
+                }
+            );
         }
     }
 }

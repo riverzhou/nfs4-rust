@@ -1,7 +1,6 @@
 use super::*;
 
 impl Renderer {
-
     /// GPU fog: mode 0 off, 1 linear, 2 exp, 3 exp2 (see shader).
     /// Retail `[0x4B] FOG_DEPTH_NEAR` / `[0x4C] FOG_DEPTH_FAR`.
     pub fn set_fog_depth(&mut self, near: f32, far: f32) {

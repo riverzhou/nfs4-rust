@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     /// Place a car mesh at `position`, facing `yaw` radians around +Y.
     pub fn spawn_car(
         &mut self,
@@ -426,7 +425,11 @@ impl Engine {
                         if let Ok(spec) = std::env::var("NFS4_CAPTURED_RIVAL_ROSTER_NAMES") {
                             let names: Vec<&str> = spec.split(',').map(str::trim).collect();
                             if names.len() == 7 {
-                                if let Some(reordered) = crate::retail_runtime_layers::runtime_plate_atlas_for_roster(&rgba, &names) {
+                                if let Some(reordered) =
+                                    crate::retail_runtime_layers::runtime_plate_atlas_for_roster(
+                                        &rgba, &names,
+                                    )
+                                {
                                     rgba = reordered;
                                     log::warn!("DEBUG runtime:216 plate atlas cells reordered to roster {:?}", names);
                                 }
@@ -449,8 +452,14 @@ impl Engine {
             // clones of the player's LDIA mesh.  Evidence: journal slots
             // 209..215 match those FCE bodies and their car00.tga livery sheets
             // (build/recon/agent_round311/runtime_slots_report.md).
-            let captured_rivals: Option<Vec<String>> = std::env::var("NFS4_CAPTURED_RIVAL_MODELS").ok().map(|s| s.split(',').map(|x| x.to_string()).collect());
-            let rival_car_name = captured_rivals.as_ref().and_then(|v| v.get(i)).map(|s| s.as_str()).unwrap_or(crate::retail_runtime_layers::RIVAL_CARS[i]);
+            let captured_rivals: Option<Vec<String>> = std::env::var("NFS4_CAPTURED_RIVAL_MODELS")
+                .ok()
+                .map(|s| s.split(',').map(|x| x.to_string()).collect());
+            let rival_car_name = captured_rivals
+                .as_ref()
+                .and_then(|v| v.get(i))
+                .map(|s| s.as_str())
+                .unwrap_or(crate::retail_runtime_layers::RIVAL_CARS[i]);
             let rival_s = self
                 .rival_arcs
                 .get(i)
@@ -477,28 +486,32 @@ impl Engine {
             // (racer+0xA20/+0xA24/+0xA28).  When present the livery tint selects
             // its palette entry from this paint instead of RIVAL_PAINTS[slot].
             let captured_paint_hsv: Option<Vec<[u8; 3]>> =
-                std::env::var("NFS4_CAPTURED_RIVAL_PAINT_HSV").ok().map(|spec| {
-                    spec.split(',')
-                        .filter_map(|t| {
-                            let mut it = t.split(':');
-                            Some([
-                                it.next()?.parse().ok()?,
-                                it.next()?.parse().ok()?,
-                                it.next()?.parse().ok()?,
-                            ])
-                        })
-                        .collect()
-                });
+                std::env::var("NFS4_CAPTURED_RIVAL_PAINT_HSV")
+                    .ok()
+                    .map(|spec| {
+                        spec.split(',')
+                            .filter_map(|t| {
+                                let mut it = t.split(':');
+                                Some([
+                                    it.next()?.parse().ok()?,
+                                    it.next()?.parse().ok()?,
+                                    it.next()?.parse().ok()?,
+                                ])
+                            })
+                            .collect()
+                    });
             // Round 697: per-rival driver-table row id (RacerInfo+0x6C) taken
             // from the overlay hud_opponents name in main.rs.  It selects the
             // C12 row / livery mask; the nearest-paint palette index used for
             // C10/C11 is still chosen inside tint_rival_texture_hsv.
             let captured_driver_idx: Option<Vec<usize>> =
-                std::env::var("NFS4_CAPTURED_RIVAL_PALETTE_IDX").ok().map(|spec| {
-                    spec.split(',')
-                        .filter_map(|t| t.trim().parse::<usize>().ok())
-                        .collect()
-                });
+                std::env::var("NFS4_CAPTURED_RIVAL_PALETTE_IDX")
+                    .ok()
+                    .map(|spec| {
+                        spec.split(',')
+                            .filter_map(|t| t.trim().parse::<usize>().ok())
+                            .collect()
+                    });
             let (
                 rival_mesh,
                 rival_mesh206,
@@ -528,7 +541,10 @@ impl Engine {
                                         image.height,
                                         t,
                                         *hsv,
-                                        captured_driver_idx.as_ref().and_then(|v| v.get(i)).copied(),
+                                        captured_driver_idx
+                                            .as_ref()
+                                            .and_then(|v| v.get(i))
+                                            .copied(),
                                     ),
                                     None => crate::retail_car_tint::tint_rival_texture(
                                         &image.rgba,
@@ -615,9 +631,7 @@ impl Engine {
                 shade_flags: rival_shade_flags,
                 odl_flags: rival_odl_flags,
                 part_bits: rival_part_bits,
-                car_catalog_id: crate::retail_runtime_layers::rival_car_catalog_id(
-                    rival_car_name,
-                ),
+                car_catalog_id: crate::retail_runtime_layers::rival_car_catalog_id(rival_car_name),
                 license_dummy: rival_license_dummy,
                 license_euro: rival_license_euro,
                 shadow_box: rival_shadow_box,
@@ -649,7 +663,8 @@ impl Engine {
                 // alternate lateral +2.5 / -2.5 m around the centreline
                 // (racer[1..=7]: +2.5,-2.5,+2.5,-2.5,+2.5,-2.5,+2.75). The
                 // prior [-1.75,1.75,0] cycle was an unvalidated guess.
-                lane: crate::retail_runtime_layers::RIVAL_LANES[i % crate::retail_runtime_layers::RIVAL_COUNT],
+                lane: crate::retail_runtime_layers::RIVAL_LANES
+                    [i % crate::retail_runtime_layers::RIVAL_COUNT],
                 yaw: 0.0,
                 // Neutral greys, matching the cars the references actually show:
                 // bright primaries were chosen early and no reference has them.

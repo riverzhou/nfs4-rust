@@ -750,18 +750,7 @@ mod tests {
         log.clear();
         let mut fail = 0u16;
         assert_eq!(
-            run(
-                true,
-                true,
-                1,
-                2,
-                10,
-                0x55,
-                0,
-                &mut fail,
-                -32768i32,
-                &mut log
-            ),
+            run(true, true, 1, 2, 10, 0x55, 0, &mut fail, -32768i32, &mut log),
             -32768
         );
         assert_eq!(fail, 1);

@@ -1210,10 +1210,7 @@ mod tests {
                 bytes,
             } = got
             {
-                assert_eq!(
-                    (slot, x, y, width, height),
-                    (7, 1, 2, 3, 4)
-                );
+                assert_eq!((slot, x, y, width, height), (7, 1, 2, 3, 4));
                 assert_eq!(bytes, vec![0xAA; 48]);
             }
         }

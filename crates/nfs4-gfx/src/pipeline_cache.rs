@@ -1,7 +1,16 @@
 // The cache is consumed only by Renderer; in the headless no-SDL non-Windows
 // tools build Renderer is not constructed (see renderer.rs). Scoped to this
 // module rather than suppressing the whole crate.
-#![cfg_attr(all(not(feature = "sdl"), not(windows)), allow(dead_code, unused_variables, unused_mut, unreachable_code, unused_assignments))]
+#![cfg_attr(
+    all(not(feature = "sdl"), not(windows)),
+    allow(
+        dead_code,
+        unused_variables,
+        unused_mut,
+        unreachable_code,
+        unused_assignments
+    )
+)]
 //! Persistent `VkPipelineCache` support.
 //!
 //! WGSL is compiled offline to SPIR-V by `build.rs`; this module caches the

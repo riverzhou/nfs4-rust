@@ -1,14 +1,15 @@
 use super::*;
 
 impl Engine {
-
     /// Round 309: the slot-11 dark shadow strips of the two nearest opponents
     /// are full half-road quads around their VRoad road node (journal: nodes
     /// 1068 and 1071 -> 3 quads each on the side of their lane).  Called after
     /// `spawn_car_at_start` has populated `self.rivals`; rebuilds by removing
     /// the old batch first.
     pub(crate) fn install_retail_shadows(&mut self) {
-        self.scene.batches.retain(|b| b.texture != retail_markings::SHADOW_TEXTURE);
+        self.scene
+            .batches
+            .retain(|b| b.texture != retail_markings::SHADOW_TEXTURE);
         // Round733: the tick640 same-run RDC VB has no slot-11 scene-layer
         // rows: all 57 `0x6fffffff` rows are the 7 rival-replay shadow quads
         // (6 rows each) + the 15-row own-car shadow.  Those 7 replay shadow
@@ -17,7 +18,9 @@ impl Engine {
         if rival_r725_replay_tick().is_some() {
             return;
         }
-        let Some(sp) = self.spline.clone() else { return };
+        let Some(sp) = self.spline.clone() else {
+            return;
+        };
         let mut nodes = Vec::new();
         let mut lanes = Vec::new();
         let mut vehicle_frames: Vec<([f32; 3], [f32; 3], [f32; 3], [f32; 3])> = Vec::new();
@@ -33,26 +36,25 @@ impl Engine {
             }
             nodes.push(best);
             lanes.push(r.lane);
-            let (centre, right, up, forward) = if let (Some(c), Some(m)) =
-                (r.debug_centre.or(r.captured_origin), r.debug_model)
-            {
-                (
-                    c.to_array(),
-                    m.x_axis.truncate().to_array(),
-                    m.y_axis.truncate().to_array(),
-                    m.z_axis.truncate().to_array(),
-                )
-            } else {
-                let (p, right, _f) = sp.sample(r.s);
-                let centre = p + right * r.lane;
-                let fwd = glam::Vec3::new(r.yaw.sin(), 0.0, -r.yaw.cos());
-                (
-                    centre.to_array(),
-                    [fwd.z, 0.0, -fwd.x],
-                    [0.0, 1.0, 0.0],
-                    fwd.to_array(),
-                )
-            };
+            let (centre, right, up, forward) =
+                if let (Some(c), Some(m)) = (r.debug_centre.or(r.captured_origin), r.debug_model) {
+                    (
+                        c.to_array(),
+                        m.x_axis.truncate().to_array(),
+                        m.y_axis.truncate().to_array(),
+                        m.z_axis.truncate().to_array(),
+                    )
+                } else {
+                    let (p, right, _f) = sp.sample(r.s);
+                    let centre = p + right * r.lane;
+                    let fwd = glam::Vec3::new(r.yaw.sin(), 0.0, -r.yaw.cos());
+                    (
+                        centre.to_array(),
+                        [fwd.z, 0.0, -fwd.x],
+                        [0.0, 1.0, 0.0],
+                        fwd.to_array(),
+                    )
+                };
             vehicle_frames.push((centre, right, up, forward));
         }
         if nodes.is_empty() {
@@ -153,20 +155,19 @@ impl Engine {
             // Outside the captured overlay there is no ground frame: reuse the
             // racer basis and put P one box height below the origin so the
             // general formula collapses to the old centred rectangle.
-            let (ground_matrix, ground_origin) =
-                r.captured_shadow_ground.unwrap_or_else(|| {
-                    (
-                        [
-                            right[0], right[1], right[2], up[0], up[1], up[2], forward[0],
-                            forward[1], forward[2],
-                        ],
-                        [
-                            centre[0] - up[0] * r.shadow_box[1],
-                            centre[1] - up[1] * r.shadow_box[1],
-                            centre[2] - up[2] * r.shadow_box[1],
-                        ],
-                    )
-                });
+            let (ground_matrix, ground_origin) = r.captured_shadow_ground.unwrap_or_else(|| {
+                (
+                    [
+                        right[0], right[1], right[2], up[0], up[1], up[2], forward[0], forward[1],
+                        forward[2],
+                    ],
+                    [
+                        centre[0] - up[0] * r.shadow_box[1],
+                        centre[1] - up[1] * r.shadow_box[1],
+                        centre[2] - up[2] * r.shadow_box[1],
+                    ],
+                )
+            });
             cars.push(retail_markings::ShadowCarQuad {
                 centre,
                 right,
@@ -272,49 +273,127 @@ impl Engine {
             car.pos = glam::Vec3::from_array(*p);
             car.y_off = 0.0;
             car.y_vel = 0.0;
-            if let Some(b) = bases.first() { car.yaw = b[2][0].atan2(b[2][2]); }
+            if let Some(b) = bases.first() {
+                car.yaw = b[2][0].atan2(b[2][2]);
+            }
         }
         let n = self.rivals.len();
-        let mut debug_proj_data: Vec<([f64;3], [[f64;3];3], [f64;3])> = Vec::new();
+        let mut debug_proj_data: Vec<([f64; 3], [[f64; 3]; 3], [f64; 3])> = Vec::new();
         for (i, r) in self.rivals.iter_mut().enumerate().take(7) {
             if let Some(p) = racers.get(i + 1) {
-                let c0 = glam::Vec3::from_array(bases.get(i + 1).map(|b| b[0]).unwrap_or([1.,0.,0.]));
-                let c1 = glam::Vec3::from_array(bases.get(i + 1).map(|b| b[1]).unwrap_or([0.,1.,0.]));
-                let c2 = glam::Vec3::from_array(bases.get(i + 1).map(|b| b[2]).unwrap_or([0.,0.,1.]));
+                let c0 =
+                    glam::Vec3::from_array(bases.get(i + 1).map(|b| b[0]).unwrap_or([1., 0., 0.]));
+                let c1 =
+                    glam::Vec3::from_array(bases.get(i + 1).map(|b| b[1]).unwrap_or([0., 1., 0.]));
+                let c2 =
+                    glam::Vec3::from_array(bases.get(i + 1).map(|b| b[2]).unwrap_or([0., 0., 1.]));
                 let _ = n;
                 // Round469 debug-only: old measured-model translations encode the model's local mesh pivot.
                 // captured_pos is the racer centre, so mesh origin = captured_pos + M*local_pivot.
-                let pivots = [[0.00001f32,-0.07299,-0.20112],[0.0,-0.10472,0.00219],[-0.00001,-0.05087,-0.03381],[-0.00254164,-0.0597565,0.03755708],[0.0,0.04868,-0.33962],[-0.00002,0.02817,-0.03627],[-0.00003,-0.10521,-0.00538]];
+                let pivots = [
+                    [0.00001f32, -0.07299, -0.20112],
+                    [0.0, -0.10472, 0.00219],
+                    [-0.00001, -0.05087, -0.03381],
+                    [-0.00254164, -0.0597565, 0.03755708],
+                    [0.0, 0.04868, -0.33962],
+                    [-0.00002, 0.02817, -0.03627],
+                    [-0.00003, -0.10521, -0.00538],
+                ];
                 // captured spawn order -> old measured model index (actual model, not old spawn slot)
-                let old_model_for_spawn = [3usize,4,2,1,0,0,4];
+                let old_model_for_spawn = [3usize, 4, 2, 1, 0, 0, 4];
                 let pmode = std::env::var("NFS4_CAPTURED_PIVOT_MODE").unwrap_or_default();
                 let mut mesh_origin = glam::Vec3::from_array(*p);
-                let mut used_lp = [0.0f32;3];
-                let solved_pivots = [[-0.00253470f32,-0.07471182,0.03862994],[0.000004,-0.10879512,-0.33180866],[-0.00001673,-0.05086606,-0.03382],[0.0000043,-0.03250853,-0.00624739],[0.00000152,0.02631672,-0.21270876],[0.00001158,0.02560993,-0.21305942],[-0.00000010,-0.10881806,-0.33126987]];
-                let solved2_pivots = [[-0.00253735f32,-0.07471381,0.03862794],[-0.000000199,-0.108787785,-0.331275195],[-0.000012049,-0.05086562,-0.033819977],[0.000003747,-0.032491746,-0.006236035],[-0.000000486,0.026322295,-0.212708401],[0.000007795,0.026338606,-0.212977616],[-0.000000135,-0.108811238,-0.331269081]];
-                let solved3_pivots = [[-0.002535760f32,-0.074714140,0.038626280],[-0.000000078,-0.108809868,-0.331274988],[-0.000013618,-0.050865073,-0.033820032],[0.000000128,-0.032492348,-0.006241392],[-0.000000386,0.026322278,-0.212706599],[-0.000000342,0.026334187,-0.212697474],[0.000000336,-0.108809673,-0.331268560]];
-                if pmode == "solved3" || pmode == "solved2" || pmode == "solved" || pmode == "all" || (pmode == "p911" && i == 0) {
+                let mut used_lp = [0.0f32; 3];
+                let solved_pivots = [
+                    [-0.00253470f32, -0.07471182, 0.03862994],
+                    [0.000004, -0.10879512, -0.33180866],
+                    [-0.00001673, -0.05086606, -0.03382],
+                    [0.0000043, -0.03250853, -0.00624739],
+                    [0.00000152, 0.02631672, -0.21270876],
+                    [0.00001158, 0.02560993, -0.21305942],
+                    [-0.00000010, -0.10881806, -0.33126987],
+                ];
+                let solved2_pivots = [
+                    [-0.00253735f32, -0.07471381, 0.03862794],
+                    [-0.000000199, -0.108787785, -0.331275195],
+                    [-0.000012049, -0.05086562, -0.033819977],
+                    [0.000003747, -0.032491746, -0.006236035],
+                    [-0.000000486, 0.026322295, -0.212708401],
+                    [0.000007795, 0.026338606, -0.212977616],
+                    [-0.000000135, -0.108811238, -0.331269081],
+                ];
+                let solved3_pivots = [
+                    [-0.002535760f32, -0.074714140, 0.038626280],
+                    [-0.000000078, -0.108809868, -0.331274988],
+                    [-0.000013618, -0.050865073, -0.033820032],
+                    [0.000000128, -0.032492348, -0.006241392],
+                    [-0.000000386, 0.026322278, -0.212706599],
+                    [-0.000000342, 0.026334187, -0.212697474],
+                    [0.000000336, -0.108809673, -0.331268560],
+                ];
+                if pmode == "solved3"
+                    || pmode == "solved2"
+                    || pmode == "solved"
+                    || pmode == "all"
+                    || (pmode == "p911" && i == 0)
+                {
                     let lp = if pmode == "solved3" {
                         let mut ti = i % 7;
                         if let Ok(pmap) = std::env::var("NFS4_CAPTURED_PIVOT_BY_MODEL") {
                             let second = pmap == "second";
-                            let model = std::env::var("NFS4_CAPTURED_RIVAL_MODELS").ok().and_then(|s| s.split(',').nth(i % 7).map(|x| x.to_string())).unwrap_or_default();
-                            ti = match model.as_str() { "P911" => 0, "BMW5" => if second { 6 } else { 1 }, "LDIA" => 2, "FM50" => 3, "FF50" => if second { 5 } else { 4 }, _ => i % 7 };
+                            let model = std::env::var("NFS4_CAPTURED_RIVAL_MODELS")
+                                .ok()
+                                .and_then(|s| s.split(',').nth(i % 7).map(|x| x.to_string()))
+                                .unwrap_or_default();
+                            ti = match model.as_str() {
+                                "P911" => 0,
+                                "BMW5" => {
+                                    if second {
+                                        6
+                                    } else {
+                                        1
+                                    }
+                                }
+                                "LDIA" => 2,
+                                "FM50" => 3,
+                                "FF50" => {
+                                    if second {
+                                        5
+                                    } else {
+                                        4
+                                    }
+                                }
+                                _ => i % 7,
+                            };
                         }
                         solved3_pivots[ti]
-                    } else if pmode == "solved2" { solved2_pivots[i % 7] } else if pmode == "solved" { solved_pivots[i % 7] } else { pivots[old_model_for_spawn[i % 7]] };
+                    } else if pmode == "solved2" {
+                        solved2_pivots[i % 7]
+                    } else if pmode == "solved" {
+                        solved_pivots[i % 7]
+                    } else {
+                        pivots[old_model_for_spawn[i % 7]]
+                    };
                     used_lp = lp;
                     if std::env::var("NFS4_CAPTURED_PIVOT_F64").is_ok() {
                         let (c0a, c1a, c2a) = (c0.to_array(), c1.to_array(), c2.to_array());
                         let mut mo = [0.0f32; 3];
-                        for k in 0..3 { mo[k] = (p[k] as f64 + c0a[k] as f64 * lp[0] as f64 + c1a[k] as f64 * lp[1] as f64 + c2a[k] as f64 * lp[2] as f64) as f32; }
+                        for k in 0..3 {
+                            mo[k] = (p[k] as f64
+                                + c0a[k] as f64 * lp[0] as f64
+                                + c1a[k] as f64 * lp[1] as f64
+                                + c2a[k] as f64 * lp[2] as f64)
+                                as f32;
+                        }
                         mesh_origin = glam::Vec3::from_array(mo);
                     } else {
                         mesh_origin += c0 * lp[0] + c1 * lp[1] + c2 * lp[2];
                     }
                 }
-                r.debug_model = Some(glam::Mat4::from_translation(mesh_origin)
-                    * glam::Mat4::from_mat3(glam::Mat3::from_cols(c0, c1, c2)));
+                r.debug_model = Some(
+                    glam::Mat4::from_translation(mesh_origin)
+                        * glam::Mat4::from_mat3(glam::Mat3::from_cols(c0, c1, c2)),
+                );
                 // Round 658: retail `sub_4F0E00` takes the racer origin (a6 =
                 // `racer+8`) directly, not the engine's flattened mesh pivot.
                 r.captured_origin = Some(glam::Vec3::from_array(*p));
@@ -323,14 +402,28 @@ impl Engine {
                 // consumed by the sub_509BE0 -> sub_4E9A50 shadow-box path.
                 r.captured_shadow_ground = shadow_ground.get(i + 1).copied();
                 if std::env::var("NFS4_CAPTURED_F64_PROJ").is_ok() {
-                    let m = bases.get(i + 1).unwrap_or(&[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]]);
-                    let mut mm = [[0.0f64;3];3];
-                    for a in 0..3 { for b in 0..3 { mm[a][b] = m[a][b] as f64; } }
-                    debug_proj_data.push(([p[0] as f64, p[1] as f64, p[2] as f64], mm, [used_lp[0] as f64, used_lp[1] as f64, used_lp[2] as f64]));
+                    let m = bases
+                        .get(i + 1)
+                        .unwrap_or(&[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]);
+                    let mut mm = [[0.0f64; 3]; 3];
+                    for a in 0..3 {
+                        for b in 0..3 {
+                            mm[a][b] = m[a][b] as f64;
+                        }
+                    }
+                    debug_proj_data.push((
+                        [p[0] as f64, p[1] as f64, p[2] as f64],
+                        mm,
+                        [used_lp[0] as f64, used_lp[1] as f64, used_lp[2] as f64],
+                    ));
                 }
             }
         }
-        self.debug_captured_proj = if debug_proj_data.is_empty() { None } else { Some(debug_proj_data) };
+        self.debug_captured_proj = if debug_proj_data.is_empty() {
+            None
+        } else {
+            Some(debug_proj_data)
+        };
         // Round 663: the slot-11 single-quad car shadows follow the captured
         // racer centres/bases (FCE shadow box in the racer's local frame), so
         // rebuild the shadow batch now that debug_centre/debug_model are set.
@@ -407,7 +500,8 @@ impl Engine {
     /// Round727: state-built HUD gear label (`sub_4D3CF0` from racer0+0x453).
     /// `set_hud_opponent_state` keeps the journal snapshot when this is unset.
     pub fn set_hud_gear_byte(&mut self, gear_byte: u8) {
-        self.hud_gear_label = Some(retail_hud_formula_data::retail_gear_label(gear_byte).to_string());
+        self.hud_gear_label =
+            Some(retail_hud_formula_data::retail_gear_label(gear_byte).to_string());
     }
 
     pub fn set_car_scale(&mut self, scale: f32) {

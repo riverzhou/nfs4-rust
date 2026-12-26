@@ -265,7 +265,9 @@ pub fn apply_perspective_unlock() {
         let target = (game_base() + 0x4962E1 - IMAGE_BASE) as *mut u8;
         let cur = std::slice::from_raw_parts(target, 6);
         let Some(hook) = perspective_unlock_stub() else {
-            crate::log_line!("retail-patch: Perspective/Lens Flare unlock skipped (no trampoline).");
+            crate::log_line!(
+                "retail-patch: Perspective/Lens Flare unlock skipped (no trampoline)."
+            );
             return;
         };
         let rel = hook as isize - (target as usize as isize + 5);
@@ -1102,7 +1104,9 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 let target = (game_base() + va - IMAGE_BASE) as *mut u8;
                 let cur = std::slice::from_raw_parts(target, 7);
                 let Some(hook) = lod_aux_stub() else {
-                    crate::log_line!("retail-patch: FixedCarLOD auxiliary skipped (no trampoline).");
+                    crate::log_line!(
+                        "retail-patch: FixedCarLOD auxiliary skipped (no trampoline)."
+                    );
                     return;
                 };
                 let rel = hook as isize - (target as usize as isize + 5);

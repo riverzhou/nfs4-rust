@@ -964,11 +964,11 @@ mod tests {
         // G: 8264C2=1, 82657C=0x12345678, 557AE0=1, 4FC3F0=1 ->
         // return 1, 82651C=0x12345678 (all 7), deadline=-1.
         assert_eq!(r608bx_4f1c50_armed_deadline(0xFFFF_FFFF), 7679); // +7680 wraps
-        // H/I: 4FC3F0=0 with 823CB0=1 calls 47C450(0x823CB0); with 823CB0=0
-        // calls 481FF0(0x2F9); both set 82650E=1, call 4FBAE0, return 0.
-        // D: 557170=5, 823DF4=0, 4FBAB0=1 -> 4F23A0, 4FB790, return 0.
-        // J/K: 557AE0=1, 8264C2=0 with 4FBAB0=1 or 82650E=1 -> same abort
-        // block as A (481FF0, 82650E=1, 4FBAE0, deadline=-1, return 0).
+                                                                     // H/I: 4FC3F0=0 with 823CB0=1 calls 47C450(0x823CB0); with 823CB0=0
+                                                                     // calls 481FF0(0x2F9); both set 82650E=1, call 4FBAE0, return 0.
+                                                                     // D: 557170=5, 823DF4=0, 4FBAB0=1 -> 4F23A0, 4FB790, return 0.
+                                                                     // J/K: 557AE0=1, 8264C2=0 with 4FBAB0=1 or 82650E=1 -> same abort
+                                                                     // block as A (481FF0, 82650E=1, 4FBAE0, deadline=-1, return 0).
         assert_eq!(
             r608bx_4f1c50_armed_deadline(0x0FE2).to_le_bytes(),
             [0xE2, 0x2D, 0, 0]

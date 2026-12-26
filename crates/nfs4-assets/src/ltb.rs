@@ -40,8 +40,7 @@ impl Ltb {
                     match self.raw.get(o..o + 4) {
                         Some(b) => {
                             let relocated =
-                                u64::from(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-                                    + o as u64;
+                                u64::from(u32::from_le_bytes([b[0], b[1], b[2], b[3]])) + o as u64;
                             if relocated < self.raw.len() as u64 {
                                 relocated as usize
                             } else {

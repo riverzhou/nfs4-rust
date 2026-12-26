@@ -176,7 +176,6 @@ unsafe fn update_map_offsets() {
     MAP_OFFSET_Y.store(oy, std::sync::atomic::Ordering::Relaxed);
 }
 
-
 fn game_base() -> usize {
     // Cached: the previous implementation called GetModuleHandleW (and
     // allocated a UTF-16 Vec) on every game read, which made per-draw cursor/
@@ -334,7 +333,6 @@ extern "system" fn get_device_data_hook(
     }
     hr
 }
-
 
 unsafe fn patch_ptr(addr: *mut usize, value: usize) {
     if *addr == value {
@@ -732,7 +730,13 @@ impl Presenter {
         })
     }
 
-    unsafe fn present(&mut self, data: &[u8], w: u32, h: u32, _stretch: bool) -> anyhow::Result<()> {
+    unsafe fn present(
+        &mut self,
+        data: &[u8],
+        w: u32,
+        h: u32,
+        _stretch: bool,
+    ) -> anyhow::Result<()> {
         if w != self.shadow_w || h != self.shadow_h {
             return Ok(());
         }

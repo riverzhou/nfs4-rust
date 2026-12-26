@@ -73,10 +73,7 @@ mod tests {
         assert_eq!(bits, 0xABCD << 16);
         assert_eq!(sub_5567b0(8, &data, &mut ptr, &mut bits, &mut count), 2);
         assert_eq!((ptr, count), (2, 24));
-        assert_eq!(
-            bits,
-            (0x1234u32 << 8) | ((0xABCDu16 as u32) << 24)
-        );
+        assert_eq!(bits, (0x1234u32 << 8) | ((0xABCDu16 as u32) << 24));
     }
 
     #[test]

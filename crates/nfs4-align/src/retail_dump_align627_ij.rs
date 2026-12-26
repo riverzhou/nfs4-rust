@@ -96,8 +96,8 @@ pub const R627IJ_EAS: [u32; 26] = [
 ];
 
 pub const R627IJ_SIZES: [u16; 26] = [
-    172, 173, 173, 173, 173, 173, 174, 174, 174, 174, 175, 175, 175, 175, 176, 177, 178, 179,
-    182, 182, 183, 183, 183, 184, 184, 184,
+    172, 173, 173, 173, 173, 173, 174, 174, 174, 174, 175, 175, 175, 175, 176, 177, 178, 179, 182,
+    182, 183, 183, 183, 184, 184, 184,
 ];
 
 pub const R627IJ_CODE_SHA256: [&str; 26] = [
@@ -221,7 +221,14 @@ mod tests {
         assert_eq!(R627IJ_F32_741B84, [0u32; 6]);
         assert_eq!(
             R627IJ_F32_5BEB64_BEFORE,
-            [0x3FA0_0000, 0xBF80_0000, 0x40F0_0000, 0xBCE3_8E39, 0x3F55_5555, 0]
+            [
+                0x3FA0_0000,
+                0xBF80_0000,
+                0x40F0_0000,
+                0xBCE3_8E39,
+                0x3F55_5555,
+                0
+            ]
         );
         assert_eq!(f32::from_bits(0x3FA0_0000), 1.25);
         assert_eq!(f32::from_bits(0xBF80_0000), -1.0);
@@ -324,13 +331,15 @@ mod tests {
         assert_eq!(calls, 3);
         assert_eq!(
             g,
-            [0x1000_0000, 0x5BA1_A20 + 4 * 0x377, 0x1000_1000, 0x1000_2000]
+            [
+                0x1000_0000,
+                0x5BA1_A20 + 4 * 0x377,
+                0x1000_1000,
+                0x1000_2000
+            ]
         );
         assert_eq!(g[1], 0x5BA2_7FC); // pairfinal 0x89A34C + 0x377*4
-        assert_eq!(
-            reg,
-            vec![2, 0x726EB8, 0x726EC0, 2, 0, 1, 0, 0x0048_5EC0]
-        );
+        assert_eq!(reg, vec![2, 0x726EB8, 0x726EC0, 2, 0, 1, 0, 0x0048_5EC0]);
         assert_eq!(
             log.last().unwrap(),
             "481a00(eax=2,edx=0x726eb8,ecx=0x726ec0,ebx=2,stack=[0,1,0,0x485ec0])"
@@ -503,7 +512,16 @@ mod tests {
         let cb = 0x0055_AF80u32;
         let mut log = Vec::new();
         let mut a6 = 0u32;
-        let r = model_54e780(0x2000_0000, hwnd_global, hwnd_global, cs, cb, false, &mut a6, &mut log);
+        let r = model_54e780(
+            0x2000_0000,
+            hwnd_global,
+            hwnd_global,
+            cs,
+            cb,
+            false,
+            &mut a6,
+            &mut log,
+        );
         assert_eq!(r, 1);
         assert_eq!(a6, 1);
         assert_eq!(
@@ -520,7 +538,16 @@ mod tests {
         // flag +0x461 != 0: SetForegroundWindow first, callback skipped, still BeginPaint.
         let mut log2 = Vec::new();
         let mut a6b = 0u32;
-        let r2 = model_54e780(0x2000_0000, hwnd_global, hwnd_global, cs, cb, true, &mut a6b, &mut log2);
+        let r2 = model_54e780(
+            0x2000_0000,
+            hwnd_global,
+            hwnd_global,
+            cs,
+            cb,
+            true,
+            &mut a6b,
+            &mut log2,
+        );
         assert_eq!(r2, 1);
         assert_eq!(a6b, 1);
         assert_eq!(log2[0], "58f7f0 SetForegroundWindow(0x260594)");
@@ -603,10 +630,7 @@ mod tests {
         assert_eq!(out, vec![0x1001, 0x1002, 0x1003, 0x1004]);
         // 6 words: dword loop (4) + 2-word pair loop.
         let (_, out6) = model_568f35(&src, false, 6, &lut);
-        assert_eq!(
-            out6,
-            vec![0x1001, 0x1002, 0x1003, 0x1004, 0x1005, 0x1006]
-        );
+        assert_eq!(out6, vec![0x1001, 0x1002, 0x1003, 0x1004, 0x1005, 0x1006]);
         // Misaligned a2 (bit 1 set): loop 1 is skipped, eax starts 0 -> lut[0] pair.
         let (_, outm) = model_568f35(&src, true, 4, &lut);
         assert_eq!(outm, vec![0x1000, 0x1000, 0x1001, 0x1002]);
@@ -758,7 +782,11 @@ mod tests {
         let mut names = Vec::new();
         let mut f47 = |_c: u32, name: u32| -> u32 {
             names.push(name);
-            if names.len() == 1 { 0xB00 } else { 0xB80 }
+            if names.len() == 1 {
+                0xB00
+            } else {
+                0xB80
+            }
         };
         let mut done = Vec::new();
         let mut f4a = |o: u32| done.push(o);
@@ -804,7 +832,9 @@ mod tests {
         let track = R627IJ_FEART_TRACK;
         let name = R627IJ_TRACK_NAMES[g7c4ce4 as usize];
         let path = format!("{track}{name}.qfs");
-        log.push(format!("4fc9d0(0xd)={track:?}; off_5b89b4[0]={name:?}; path={path:?}"));
+        log.push(format!(
+            "4fc9d0(0xd)={track:?}; off_5b89b4[0]={name:?}; path={path:?}"
+        ));
         let d74146c = f4922c0(&path);
         log.push(format!("74146c=4922c0({path:?})={d74146c:#x}"));
         let w741458 = f4a6950();
@@ -930,7 +960,15 @@ mod tests {
         let mut dest = vec![0u32; 8];
         let mut slot = 0u32;
         let mut log = Vec::new();
-        model_57b71b(&mut st, 3, &table, &mut dest, &mut slot, 0x1000_0000, &mut log);
+        model_57b71b(
+            &mut st,
+            3,
+            &table,
+            &mut dest,
+            &mut slot,
+            0x1000_0000,
+            &mut log,
+        );
         assert_eq!(slot, 0x1000_0000);
         assert_eq!(dest, vec![0u32; 8]);
         assert_eq!(st, [0, 0x10000, 0xAB, 0]);
@@ -1156,7 +1194,9 @@ mod tests {
             let s = format!("{i:04}");
             let slot = 0x0081_ACC0 + 12 * i;
             let r = f5334f0(handle, &s, slot, 0x100, 3);
-            log.push(format!("5334f0(h={handle:#x},\"{s}\",slot={slot:#x},0x100,3)={r}"));
+            log.push(format!(
+                "5334f0(h={handle:#x},\"{s}\",slot={slot:#x},0x100,3)={r}"
+            ));
         }
         let rr = f545b30(handle);
         log.push(format!("545b30({handle:#x})={rr}"));
@@ -1250,7 +1290,14 @@ mod tests {
         };
         let mut log = Vec::new();
         // a1+0x2c == entry #1: the other three entries are visited and restored.
-        let o = model_505610(0x0040_0000, 0x005B_E9C8, &R627IJ_5BEB50, 0, &mut q4a, &mut log);
+        let o = model_505610(
+            0x0040_0000,
+            0x005B_E9C8,
+            &R627IJ_5BEB50,
+            0,
+            &mut q4a,
+            &mut log,
+        );
         assert_eq!(o.word_5be930, 0xFF51);
         assert_eq!(o.word_5be930, R627IJ_5BE930_WORD);
         assert_eq!(((6i32 - 181) & 0xFFFF) as u16, R627IJ_5BE930_WORD);
@@ -1532,17 +1579,26 @@ mod tests {
         let mut log = Vec::new();
         // 16/19 recurse over i in 0..16; leaf 0 gives 17*0=0, leaves 1..15 give i,
         // so the last recursive call (i=15) leaves 15 in eax.
-        assert_eq!(model_46e210(16, 0, &table, &flags, &mut never, &mut log), 15);
-        assert_eq!(model_46e210(19, 1, &table, &flags, &mut never, &mut log), 15);
+        assert_eq!(
+            model_46e210(16, 0, &table, &flags, &mut never, &mut log),
+            15
+        );
+        assert_eq!(
+            model_46e210(19, 1, &table, &flags, &mut never, &mut log),
+            15
+        );
         assert_eq!(model_46e210(0, 0, &table, &flags, &mut never, &mut log), 0);
         for i in 1..16 {
-            assert_eq!(
-                model_46e210(i, 0, &table, &flags, &mut never, &mut log),
-                i
-            );
+            assert_eq!(model_46e210(i, 0, &table, &flags, &mut never, &mut log), i);
         }
-        assert_eq!(model_46e210(17, 0, &table, &flags, &mut never, &mut log), 17);
-        assert_eq!(model_46e210(-1, 0, &table, &flags, &mut never, &mut log), -1);
+        assert_eq!(
+            model_46e210(17, 0, &table, &flags, &mut never, &mut log),
+            17
+        );
+        assert_eq!(
+            model_46e210(-1, 0, &table, &flags, &mut never, &mut log),
+            -1
+        );
         for i in 1..16 {
             assert!(!R627IJ_689448_NONZERO[i]);
         }
@@ -1567,10 +1623,7 @@ mod tests {
         assert_eq!(model_46e210(5, 0, &t2, &fl2, &mut d, &mut l2), 85);
         assert_eq!(
             *calls.borrow(),
-            vec![
-                (0xABC, 9, [20, 16, 0, 0, 0]),
-                (0xABC, 9, [20, 16, 0, 0, 1])
-            ]
+            vec![(0xABC, 9, [20, 16, 0, 0, 0]), (0xABC, 9, [20, 16, 0, 0, 1])]
         );
         let mut l3 = Vec::new();
         assert_eq!(model_46e210(16, 0, &t2, &fl2, &mut d, &mut l3), 15);
@@ -1597,7 +1650,9 @@ mod tests {
         let id2 = f473450(c2);
         let v10 = f473030(id1);
         let v11 = f473030(id2);
-        log.push(format!("4510f0({v8})/4510f0({v9}) ids={id1},{id2} v10={v10} v11={v11}"));
+        log.push(format!(
+            "4510f0({v8})/4510f0({v9}) ids={id1},{id2} v10={v10} v11={v11}"
+        ));
         if v10 == v11 {
             return v10 ^ v11;
         }
@@ -1901,11 +1956,7 @@ mod tests {
         d8c: u32,
     }
 
-    fn model_4af310(
-        o: &mut AF310,
-        f534620: &mut dyn FnMut(&str) -> u16,
-        log: &mut Vec<String>,
-    ) {
+    fn model_4af310(o: &mut AF310, f534620: &mut dyn FnMut(&str) -> u16, log: &mut Vec<String>) {
         o.d60 = 0;
         o.d68 = 0;
         if o.w6c == 0 {
@@ -1942,10 +1993,7 @@ mod tests {
         assert_eq!(names, vec!["bup1", "bdn1", "yup1", "ydn1"]);
         assert_eq!(o.w6c, 10); // default when zero
         assert_eq!(o.w72, 9);
-        assert_eq!(
-            (o.w74, o.w76, o.w78, o.w7a),
-            (0x11, 0x22, 0x33, 0x44)
-        );
+        assert_eq!((o.w74, o.w76, o.w78, o.w7a), (0x11, 0x22, 0x33, 0x44));
         assert_eq!((o.d60, o.d64, o.d68, o.w70, o.d8c), (0, 0, 0, 0, 0));
         assert_eq!(log, vec!["68c620=obj"]);
 
@@ -2118,7 +2166,11 @@ mod tests {
         let n10 = Cell::new(0);
         let mut f10 = || -> i32 {
             n10.set(n10.get() + 1);
-            if n10.get() == 1 { 0x222 } else { 0x444 }
+            if n10.get() == 1 {
+                0x222
+            } else {
+                0x444
+            }
         };
         let mut objs = [0x1000u32, 0x2000, 0x3000];
         let mut k = 0;
@@ -2147,7 +2199,10 @@ mod tests {
         assert!(log.contains(&"[0x1000+0x10c]=0x541110".to_string()));
         assert!(log.contains(&"[0x2000+0x58]=0x540fc0".to_string()));
         assert!(log.contains(&"[0x3000+0x58]=0x540fc0".to_string()));
-        assert_eq!(log.last().unwrap(), "[0x5b876c+0x44]=0x4a1ee0 (5b876c=0x6be2ac)");
+        assert_eq!(
+            log.last().unwrap(),
+            "[0x5b876c+0x44]=0x4a1ee0 (5b876c=0x6be2ac)"
+        );
 
         // 4A1A10()==-1: second call is skipped and 0x72B830 keeps its dumped 0.
         let once = Cell::new(0);
@@ -2214,23 +2269,31 @@ mod tests {
         let sizes = RefCell::new(Vec::new());
         let mut alloc = |sz: u32, ecx: u32| -> u32 {
             sizes.borrow_mut().push((sz, ecx));
-            if sz == 0x14 { 0x5100 } else { 0x5200 }
-        };
-        let calls = RefCell::new(Vec::new());
-        let mut f = |ptr: u32, a5: i32, a6: i32, v10: &mut i32, v11: &mut i32, _log: &mut Vec<String>| {
-            calls.borrow_mut().push((ptr, a5, a6));
-            if calls.borrow().len() == 1 {
-                *v11 = 40; // measured width for the first line
-                *v10 = 205;
+            if sz == 0x14 {
+                0x5100
             } else {
-                *v11 = 17;
+                0x5200
             }
         };
+        let calls = RefCell::new(Vec::new());
+        let mut f =
+            |ptr: u32, a5: i32, a6: i32, v10: &mut i32, v11: &mut i32, _log: &mut Vec<String>| {
+                calls.borrow_mut().push((ptr, a5, a6));
+                if calls.borrow().len() == 1 {
+                    *v11 = 40; // measured width for the first line
+                    *v10 = 205;
+                } else {
+                    *v11 = 17;
+                }
+            };
         let mut log = Vec::new();
         let r = model_513b30(&a1, 0, true, &mut alloc, &mut f, &mut log);
         assert_eq!(r, 0);
         assert_eq!(*sizes.borrow(), vec![(0x14, 18), (0x15, 18)]);
-        assert_eq!(*calls.borrow(), vec![(0x5100, 25, 205), (0x5200, 25 + 40 + 10, 205)]);
+        assert_eq!(
+            *calls.borrow(),
+            vec![(0x5100, 25, 205), (0x5200, 25 + 40 + 10, 205)]
+        );
         assert_eq!(calls.borrow()[1].1, 75);
         assert!(log[0].contains("ebx=0xff00a99e"));
         assert!(log[0].contains("a6=205"));
@@ -2238,11 +2301,12 @@ mod tests {
 
         // If the first call rewrites *a7 (v10), the second call sees it as a6.
         let calls2 = RefCell::new(Vec::new());
-        let mut f2 = |_ptr: u32, a5: i32, a6: i32, v10: &mut i32, v11: &mut i32, _log: &mut Vec<String>| {
-            calls2.borrow_mut().push((a5, a6));
-            *v11 = 5;
-            *v10 = 207;
-        };
+        let mut f2 =
+            |_ptr: u32, a5: i32, a6: i32, v10: &mut i32, v11: &mut i32, _log: &mut Vec<String>| {
+                calls2.borrow_mut().push((a5, a6));
+                *v11 = 5;
+                *v10 = 207;
+            };
         let mut log2 = Vec::new();
         let _ = model_513b30(&a1, 0, true, &mut alloc, &mut f2, &mut log2);
         assert_eq!(*calls2.borrow(), vec![(25, 205), (40, 207)]);

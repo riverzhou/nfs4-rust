@@ -24,7 +24,10 @@ use clap::Parser;
 use nfs4_gfx::memjournal::{self, Event, Snapshot};
 
 #[derive(Parser, Debug)]
-#[command(name = "journal_extract", about = "NFS4MEMJ → JSON manifest + PNG textures + BIN draw stream")]
+#[command(
+    name = "journal_extract",
+    about = "NFS4MEMJ → JSON manifest + PNG textures + BIN draw stream"
+)]
 struct Cli {
     /// `.mfs` snapshot or a raw process memory dump containing NFS4MEMJ.
     snapshot: PathBuf,
@@ -51,7 +54,10 @@ fn load_any(path: &Path) -> Result<Snapshot> {
                     Ok(snap)
                 }
                 None => Err(direct_err).with_context(|| {
-                    format!("{} is neither NFS4MEMJ nor a dump containing it", path.display())
+                    format!(
+                        "{} is neither NFS4MEMJ nor a dump containing it",
+                        path.display()
+                    )
                 }),
             }
         }
@@ -232,8 +238,13 @@ fn main() -> Result<()> {
                     bad_update_len += 1;
                     continue;
                 }
-                let old_len = slots.get(idx).and_then(|s| s.as_ref()).map_or(0, |s| s.pixels.len());
-                if total_texture_bytes.saturating_sub(old_len).saturating_add(len)
+                let old_len = slots
+                    .get(idx)
+                    .and_then(|s| s.as_ref())
+                    .map_or(0, |s| s.pixels.len());
+                if total_texture_bytes
+                    .saturating_sub(old_len)
+                    .saturating_add(len)
                     > MAX_TOTAL_TEXTURE_BYTES
                 {
                     bad_update_len += 1;
@@ -293,16 +304,14 @@ fn main() -> Result<()> {
                 for row in 0..*h as usize {
                     let dst = ((*y as usize + row) * tw + *x as usize) * 4;
                     let src = row * uw * 4;
-                    tex.pixels[dst..dst + uw * 4]
-                        .copy_from_slice(&bytes[src..src + uw * 4]);
+                    tex.pixels[dst..dst + uw * 4].copy_from_slice(&bytes[src..src + uw * 4]);
                 }
                 updated += 1;
             }
             Event::FreeTexture(slot) => {
                 if let Some(s) = slots.get_mut(*slot as usize) {
                     if let Some(old) = s.take() {
-                        total_texture_bytes =
-                            total_texture_bytes.saturating_sub(old.pixels.len());
+                        total_texture_bytes = total_texture_bytes.saturating_sub(old.pixels.len());
                     }
                 }
                 freed += 1;
@@ -501,9 +510,8 @@ fn main() -> Result<()> {
         serde_json::to_string_pretty(&manifest)? + "\n",
     )?;
     // ---- baseline.json: full DriverBaseline + VisualBaseline (+ state map).
-    let rect_json = |r: memjournal::RectI| {
-        serde_json::json!({"x": r.x, "y": r.y, "w": r.w, "h": r.h})
-    };
+    let rect_json =
+        |r: memjournal::RectI| serde_json::json!({"x": r.x, "y": r.y, "w": r.w, "h": r.h});
     let s = &baseline.state;
     let states_json: Vec<serde_json::Value> = baseline
         .states
@@ -572,7 +580,8 @@ fn main() -> Result<()> {
     });
     std::fs::write(
         cli.out_dir.join("baseline.json"),
-        serde_json::to_string_pretty(&baseline_json)? + "
+        serde_json::to_string_pretty(&baseline_json)?
+            + "
 ",
     )?;
 

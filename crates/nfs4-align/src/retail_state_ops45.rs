@@ -21,7 +21,11 @@ pub fn sub_57a1b0(x: u32, y: u32, a2: i32, hi_byte: u8, flag15: u8) -> (u32, u8)
 pub fn sub_4f43f0(v: &mut [f32; 51], a2: u32) -> usize {
     for i in 0..9 {
         let src = v[41 + i];
-        v[13 + i] = if a2 != 0 && !(3..6).contains(&i) { -src } else { src };
+        v[13 + i] = if a2 != 0 && !(3..6).contains(&i) {
+            -src
+        } else {
+            src
+        };
     }
     if a2 != 0 {
         13
@@ -33,7 +37,11 @@ pub fn sub_4f43f0(v: &mut [f32; 51], a2: u32) -> usize {
 pub fn sub_4f44c0(v: &mut [f32; 91], a2: u32) -> usize {
     for i in 0..9 {
         let src = v[41 + i];
-        v[82 + i] = if a2 != 0 && !(3..6).contains(&i) { -src } else { src };
+        v[82 + i] = if a2 != 0 && !(3..6).contains(&i) {
+            -src
+        } else {
+            src
+        };
     }
     if a2 != 0 {
         82

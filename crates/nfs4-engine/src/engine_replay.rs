@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     /// Round736: load the active tick's standard `gold_state` geometry +
     /// textures through `NFS4_GOLD_STATE_DIR`.  Only the standard files
     /// (`geometry/*.json`, `textures/*.fsh`) are read — no R725 arrays or
@@ -132,11 +131,7 @@ impl Engine {
             .filter(|g| g.tick.to_string() == tick);
         let (draws, verts, texs): (&[[u32; 4]], &[[u32; 8]], &[Option<Texture>]) =
             if let Some(g) = gold {
-                (
-                    &g.owncar.draws[..],
-                    &g.owncar.verts[..],
-                    &g.owncar_texs[..],
-                )
+                (&g.owncar.draws[..], &g.owncar.verts[..], &g.owncar_texs[..])
             } else {
                 match tick {
                     "451" => (
@@ -164,7 +159,8 @@ impl Engine {
         let k = lh / 2160.0;
         self.thrash.state.cull = 0;
         self.thrash.state.depth_test = true;
-        self.thrash.set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::TEXTURE_ADDRESS, 0u32);
         // Retail sampler for every own-car pipeline is anisotropic (RDC
@@ -202,7 +198,8 @@ impl Engine {
             self.thrash.draw_mesh(&vs, &indices, [1.0; 4])?;
         }
         self.thrash.set_texture(None);
-        self.thrash.set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND_PRESET, 0u32);
         self.thrash.state.depth_write = true;
@@ -225,11 +222,7 @@ impl Engine {
             .filter(|g| g.tick.to_string() == tick);
         let (draws, verts, texs): (&[[u32; 4]], &[[u32; 8]], &[Option<Texture>]) =
             if let Some(g) = gold {
-                (
-                    &g.rivals.draws[..],
-                    &g.rivals.verts[..],
-                    &g.rivals_texs[..],
-                )
+                (&g.rivals.draws[..], &g.rivals.verts[..], &g.rivals_texs[..])
             } else {
                 (
                     &data::RIVAL_DRAWS_640[..],

@@ -299,10 +299,10 @@ pub const R627IH_41E570_REC0_BITS: [u32; 3] = [0xBF66_E200, 0xBD4B_D000, 0x3FF3_
 pub const R627IH_41E570_REC1_BITS: [u32; 3] = [0x4031_5480, 0xBD74_E000, 0xBF63_ED00];
 
 pub fn r627ih_41e570<F: FnOnce(f32, f32) -> f32>(a1: usize, a2: usize, call: F) -> f32 {
-    let dx = f32::from_bits(R627IH_41E570_REC1_BITS[0])
-        - f32::from_bits(R627IH_41E570_REC0_BITS[0]);
-    let dz = f32::from_bits(R627IH_41E570_REC1_BITS[2])
-        - f32::from_bits(R627IH_41E570_REC0_BITS[2]);
+    let dx =
+        f32::from_bits(R627IH_41E570_REC1_BITS[0]) - f32::from_bits(R627IH_41E570_REC0_BITS[0]);
+    let dz =
+        f32::from_bits(R627IH_41E570_REC1_BITS[2]) - f32::from_bits(R627IH_41E570_REC0_BITS[2]);
     let _ = (a1, a2);
     call(dx, dz)
 }
@@ -521,7 +521,11 @@ pub const R627IH_574D80_FINAL_ARG: u32 = 1;
 
 pub fn r627ih_574d80_buffer(a2: &[u8], a3: &[u8], cond: bool) -> Vec<u8> {
     let mut out = a3.to_vec();
-    out.extend_from_slice(if cond { R627IH_574D80_T } else { R627IH_574D80_P });
+    out.extend_from_slice(if cond {
+        R627IH_574D80_T
+    } else {
+        R627IH_574D80_P
+    });
     out.extend_from_slice(a2);
     out.push(0);
     out
@@ -606,11 +610,7 @@ pub const R627IH_47B920_DEBUG_TAG: u32 = 6;
 
 /// Model of the pinned sequence: returns the 47A2D0 result check and appends
 /// every invoked address to `log`.
-pub fn r627ih_47b920(
-    primary: i32,
-    g_8287c0: u32,
-    log: &mut Vec<&'static str>,
-) -> i32 {
+pub fn r627ih_47b920(primary: i32, g_8287c0: u32, log: &mut Vec<&'static str>) -> i32 {
     log.push("47a2d0");
     if primary == 0 {
         return 0;
@@ -1410,12 +1410,13 @@ pub fn r627ih_47d010(
     while i < 4 {
         let p = alloc(R627IH_47D010_ALLOC_SIZES[i]);
         globals[i] = p;
-        log.push(format!("530080({:#x})->{:#x}", R627IH_47D010_ALLOC_SIZES[i], p));
+        log.push(format!(
+            "530080({:#x})->{:#x}",
+            R627IH_47D010_ALLOC_SIZES[i], p
+        ));
         i += 1;
     }
-    log.push(
-        "register(eax=1,ebx=3,edx=0x68c5d8,ecx=0x68c5dc,stack=[0,1,0,0x47c980])".to_string(),
-    );
+    log.push("register(eax=1,ebx=3,edx=0x68c5d8,ecx=0x68c5dc,stack=[0,1,0,0x47c980])".to_string());
     0
 }
 
@@ -1457,10 +1458,8 @@ pub const R627IH_496400_DST_FNV64: [u64; 7] = [
     0x4F9E_9FD0_F392_D5AF,
 ];
 pub const R627IH_496400_DST_NONZERO: [u16; 7] = [274, 274, 274, 274, 274, 278, 278];
-pub const R627IH_496400_DST_FIRST: [[u32; 8]; 2] = [
-    [0, 0x174C, 0, 0, 0, 0, 0, 0],
-    [0, 0x1776, 0, 0, 0, 0, 0, 0],
-];
+pub const R627IH_496400_DST_FIRST: [[u32; 8]; 2] =
+    [[0, 0x174C, 0, 0, 0, 0, 0, 0], [0, 0x1776, 0, 0, 0, 0, 0, 0]];
 pub const R627IH_496400_CALL: u32 = 0x0051_9890;
 
 pub fn r627ih_496400(
@@ -1715,31 +1714,22 @@ mod tests {
     #[test]
     fn r627ih_55b300_lut_nibbles_to_u16() {
         assert_eq!(R627IH_55B300_LUT, 0x00A1_133C);
-        assert_eq!(
-            u32::from_le_bytes(R627IH_A1133C_NORMAL[1]),
-            0x1F00_0000
-        );
+        assert_eq!(u32::from_le_bytes(R627IH_A1133C_NORMAL[1]), 0x1F00_0000);
         assert_eq!(u32::from_le_bytes(R627IH_A1133C_NORMAL[9]), 0xFF24_2424);
         assert_eq!(u32::from_le_bytes(R627IH_A1133C_DIALOG[0]), 0x00FF_FFFF);
         assert_eq!(u32::from_le_bytes(R627IH_A1133C_DIALOG[9]), 0x99FF_FFFF);
 
         let src = [0x10u8, 0x32, 0x54, 0x76, 0x98, 0xBA, 0xDC, 0xFE];
         let normal: Vec<u16> = vec![
-            0x0000, 0x1000, 0x3000, 0x5000, 0x7000, 0x9000, 0xB000, 0xD000, 0xF000, 0xF222,
-            0xF444, 0xF666, 0xF999, 0xFBBB, 0xFDDD, 0xFFFF,
+            0x0000, 0x1000, 0x3000, 0x5000, 0x7000, 0x9000, 0xB000, 0xD000, 0xF000, 0xF222, 0xF444,
+            0xF666, 0xF999, 0xFBBB, 0xFDDD, 0xFFFF,
         ];
         let dialog: Vec<u16> = vec![
-            0x0FFF, 0x1FFF, 0x2FFF, 0x3FFF, 0x4FFF, 0x5FFF, 0x6FFF, 0x7FFF, 0x8FFF, 0x9FFF,
-            0xAFFF, 0xBFFF, 0xCFFF, 0xDFFF, 0xEFFF, 0xFFFF,
+            0x0FFF, 0x1FFF, 0x2FFF, 0x3FFF, 0x4FFF, 0x5FFF, 0x6FFF, 0x7FFF, 0x8FFF, 0x9FFF, 0xAFFF,
+            0xBFFF, 0xCFFF, 0xDFFF, 0xEFFF, 0xFFFF,
         ];
-        assert_eq!(
-            r627ih_55b300(&src, 16, &R627IH_A1133C_NORMAL),
-            normal
-        );
-        assert_eq!(
-            r627ih_55b300(&src, 16, &R627IH_A1133C_DIALOG),
-            dialog
-        );
+        assert_eq!(r627ih_55b300(&src, 16, &R627IH_A1133C_NORMAL), normal);
+        assert_eq!(r627ih_55b300(&src, 16, &R627IH_A1133C_DIALOG), dialog);
         assert!(r627ih_55b300(&src, 0, &R627IH_A1133C_NORMAL).is_empty());
         assert!(r627ih_55b300(&src, -3, &R627IH_A1133C_NORMAL).is_empty());
         assert_eq!(
@@ -1833,10 +1823,17 @@ mod tests {
         );
         let mut log = Vec::new();
         let mut seen: Option<(u32, Vec<u8>, u32)> = None;
-        let ret = r627ih_574d80_run(0x1234, b"abc", b"xyz", true, |a1, buf, arg| {
-            seen = Some((a1, buf.to_vec(), arg));
-            0x77
-        }, &mut log);
+        let ret = r627ih_574d80_run(
+            0x1234,
+            b"abc",
+            b"xyz",
+            true,
+            |a1, buf, arg| {
+                seen = Some((a1, buf.to_vec(), arg));
+                0x77
+            },
+            &mut log,
+        );
         assert_eq!(ret, 0x77);
         assert_eq!(seen, Some((0x1234, b"xyzTabc\0".to_vec(), 1)));
         assert_eq!(log, vec!["574cd0", "5751a0"]);
@@ -1954,10 +1951,17 @@ mod tests {
         a1[43] = 1;
         let mut out = [0u32; 13];
         let mut args: Option<(u32, u32)> = None;
-        let res = r627ih_571910(&mut a1, None, &template, 128, |v, c1, c2| {
-            args = Some((c1, c2));
-            assert_eq!(*v, template);
-        }, &mut out);
+        let res = r627ih_571910(
+            &mut a1,
+            None,
+            &template,
+            128,
+            |v, c1, c2| {
+                args = Some((c1, c2));
+                assert_eq!(*v, template);
+            },
+            &mut out,
+        );
         assert_eq!(res, Some(false));
         assert_eq!(args, Some((172, 256)));
         assert_eq!(out, [0u32; 13]);
@@ -2020,14 +2024,8 @@ mod tests {
             r627ih_497ba0(0, 1, 0, 0, false),
             (2, R627IH497Action::Ac0(0x333))
         );
-        assert_eq!(
-            r627ih_497ba0(0, 0, 0, 0, true),
-            (11, R627IH497Action::None)
-        );
-        assert_eq!(
-            r627ih_497ba0(0, 1, 1, 0, true),
-            (11, R627IH497Action::None)
-        );
+        assert_eq!(r627ih_497ba0(0, 0, 0, 0, true), (11, R627IH497Action::None));
+        assert_eq!(r627ih_497ba0(0, 1, 1, 0, true), (11, R627IH497Action::None));
         assert_eq!(R627IH_497BA0_ARG_333, 0x333);
         assert_eq!(R627IH_497BA0_ARG_10E, 0x10E);
         assert_eq!(R627IH_497BA0_ARG_10F, 0x10F);
@@ -2159,16 +2157,10 @@ mod tests {
         );
 
         let mut log = Vec::new();
-        assert_eq!(
-            r627ih_549fc8(1000, 100, || 50, || 2, &mut log),
-            (0, 0)
-        );
+        assert_eq!(r627ih_549fc8(1000, 100, || 50, || 2, &mut log), (0, 0));
         assert_eq!(log, vec!["52e300", "52e340"]);
         let mut log = Vec::new();
-        assert_eq!(
-            r627ih_549fc8(1000, 100, || 50, || 1, &mut log),
-            (1, 100)
-        );
+        assert_eq!(r627ih_549fc8(1000, 100, || 50, || 1, &mut log), (1, 100));
         assert_eq!(log, vec!["52e300", "52e340"]);
 
         assert_eq!(
@@ -2617,9 +2609,11 @@ mod tests {
         let m0 = [0x4000i16, 0x2000, -0x4000, 0x7FFF];
         let m1 = [0x1000i16, -0x3000, 0x5000, 0x0100];
         let mut src = [0u8; 40];
-        for (i, b) in [0x10u8, 0x20, 0x30, 0x40, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]
-            .iter()
-            .enumerate()
+        for (i, b) in [
+            0x10u8, 0x20, 0x30, 0x40, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+        ]
+        .iter()
+        .enumerate()
         {
             src[i] = *b;
         }
@@ -2650,7 +2644,10 @@ mod tests {
 
         dst.fill(0);
         assert_eq!(r627ih_579e5d(m0, m1, 5, &src, &mut dst, [1, 2, 3, 4]), 5);
-        assert_eq!(&dst[..10], &[1024, 256, 1024, -1537, -3073, 3840, 8193, 64, 64, 16]);
+        assert_eq!(
+            &dst[..10],
+            &[1024, 256, 1024, -1537, -3073, 3840, 8193, 64, 64, 16]
+        );
 
         dst.fill(0);
         assert_eq!(r627ih_579e5d(m0, m1, 8, &src, &mut dst, [1, 2, 3, 4]), 8);
@@ -2701,9 +2698,7 @@ mod tests {
                 calls.set(calls.get() + 1);
                 0
             },
-            |_: &[u32; 5], _: u32, _: u8, _: u32| -> (u32, u32) {
-                panic!("no second call")
-            },
+            |_: &[u32; 5], _: u32, _: u8, _: u32| -> (u32, u32) { panic!("no second call") },
         );
         assert_eq!(r, 0);
         assert_eq!(calls.get(), 1);
@@ -2822,16 +2817,7 @@ mod tests {
         assert_eq!(log, vec!["rate", "467770", "467b40"]);
 
         let mut log = Vec::new();
-        let (out, _) = r627ih_4676c0(
-            64,
-            0,
-            R627IH_4676C0_SCALE_VALUE,
-            1,
-            3,
-            7,
-            9,
-            &mut log,
-        );
+        let (out, _) = r627ih_4676c0(64, 0, R627IH_4676C0_SCALE_VALUE, 1, 3, 7, 9, &mut log);
         assert_eq!(out, [-1, -1]);
         // 0x686054 != 0, so the `jne` at 0x467756 skips the 467C40 call.
         assert_eq!(log, vec!["rate", "467770", "467b40"]);
@@ -2919,7 +2905,10 @@ mod tests {
             r627ih_fnv64(&R627IH_496400_SRC_DUMP),
             R627IH_496400_SRC_FNV64
         );
-        assert_eq!(R627IH_496400_DST_NONZERO, [274, 274, 274, 274, 274, 278, 278]);
+        assert_eq!(
+            R627IH_496400_DST_NONZERO,
+            [274, 274, 274, 274, 274, 278, 278]
+        );
         assert_eq!(R627IH_496400_DST_FIRST[0][1], 0x174C);
         assert_eq!(R627IH_496400_DST_FIRST[1][1], 0x1776);
         assert_eq!(R627IH_496400_DST_FNV64[0], 0x5927_6627_142D_ECF2);
@@ -2963,10 +2952,7 @@ mod tests {
             &mut log,
         );
         assert_eq!(r, 0);
-        assert_eq!(
-            pargs,
-            Some((0x0071_66C9, 0x0059_75A5, 0x77))
-        );
+        assert_eq!(pargs, Some((0x0071_66C9, 0x0059_75A5, 0x77)));
         assert!(dst.iter().all(|&b| b == 0));
         assert_eq!(log, vec!["519890"]);
 

@@ -576,8 +576,8 @@ unsafe fn run(
             acc.checked_add(size)?.checked_add(15).map(|n| n & !15)
         });
         let file_len = bytes.len() as u64;
-        let renderdoc_padded = tight_bytes != Some(file_len)
-            && padded_bytes.is_some_and(|p| file_len >= p);
+        let renderdoc_padded =
+            tight_bytes != Some(file_len) && padded_bytes.is_some_and(|p| file_len >= p);
         if tight_bytes != Some(file_len) && !renderdoc_padded {
             bail!(
                 "image {}: {} mip levels need {:?} RGBA bytes (or {:?} padded), file has {}",
@@ -1373,7 +1373,11 @@ unsafe fn run(
                 "pipeline {}: samples={} does not match the {} pass",
                 p.id,
                 p.samples,
-                if is_overlay { "1-sample overlay" } else { "8-sample scene" }
+                if is_overlay {
+                    "1-sample overlay"
+                } else {
+                    "8-sample scene"
+                }
             ),
         };
         let raster = vk::PipelineRasterizationStateCreateInfo::default()
@@ -1429,7 +1433,9 @@ unsafe fn run(
                     .map(|b| blend_op(b.alpha_op))
                     .unwrap_or(vk::BlendOp::ADD),
             )
-            .color_write_mask(color_write_mask(blend.map(|b| b.write_mask).unwrap_or(0xF))?);
+            .color_write_mask(color_write_mask(
+                blend.map(|b| b.write_mask).unwrap_or(0xF),
+            )?);
         let color_blend = vk::PipelineColorBlendStateCreateInfo::default()
             .logic_op_enable(false)
             .attachments(std::slice::from_ref(&att));
@@ -1560,12 +1566,10 @@ unsafe fn run(
                 device.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, *p);
             }
             Cmd::Set { id } => {
-                current_set = Some(
-                    set_map
-                        .get(id)
-                        .copied()
-                        .ok_or_else(|| anyhow!("command references missing descriptor set {id}"))?,
-                );
+                current_set =
+                    Some(set_map.get(id).copied().ok_or_else(|| {
+                        anyhow!("command references missing descriptor set {id}")
+                    })?);
             }
             Cmd::Push { .. } => {
                 // The per-draw state is already in the dynamic UBO; the draw

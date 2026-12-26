@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     /// Default-on for the verified HILLS track (opt-in on other tracks,
     /// rollback with `NFS4_ROAD_VISIBLE_WINDOW=0`): rebuild the ZR01
     /// procedural ribbon as the journal-verified 80-quad / 360 m visible
@@ -397,8 +396,16 @@ impl Engine {
             let mut f = 0u8;
             let ylo = height / 18.0;
             let yhi = height * 17.0 / 18.0;
-            if p.y < 0.0 || p.y < ylo { f |= 8; } else if p.y > yhi { f |= 4; }
-            if p.x < 0.0 { f |= 1; } else if p.x > width { f |= 2; }
+            if p.y < 0.0 || p.y < ylo {
+                f |= 8;
+            } else if p.y > yhi {
+                f |= 4;
+            }
+            if p.x < 0.0 {
+                f |= 1;
+            } else if p.x > width {
+                f |= 2;
+            }
             f
         };
         let trace_path = std::env::var("NFS4_FRD_QUAD_TRACE").ok();
@@ -407,16 +414,32 @@ impl Engine {
         if trace_path.is_some() {
             let mut v_to_base: HashMap<u32, u32> = HashMap::new();
             for q in &self.static_frd_quad_debug {
-                for v in q.vertex_base..q.vertex_base + 4 { v_to_base.insert(v, q.vertex_base); }
+                for v in q.vertex_base..q.vertex_base + 4 {
+                    v_to_base.insert(v, q.vertex_base);
+                }
             }
             for (&bi, orig) in &self.static_frd_quad_original_indices_debug {
                 for tri in orig.chunks_exact(3) {
-                    for v in tri { if let Some(&base) = v_to_base.get(v) { owners.entry(base).or_insert(bi); } }
+                    for v in tri {
+                        if let Some(&base) = v_to_base.get(v) {
+                            owners.entry(base).or_insert(bi);
+                        }
+                    }
                 }
             }
         }
-        if trace_path.is_some() { log::info!("frd quad trace owners={} vbase? {} affected={} rvxlen={}", owners.len(), self.static_frd_quad_debug.len(), self.static_frd_quad_original_indices_debug.len(), self.rvx.len()); }
-        let object4_exact = std::env::var("NFS4_FRD_OBJECT4_EXACT").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
+        if trace_path.is_some() {
+            log::info!(
+                "frd quad trace owners={} vbase? {} affected={} rvxlen={}",
+                owners.len(),
+                self.static_frd_quad_debug.len(),
+                self.static_frd_quad_original_indices_debug.len(),
+                self.rvx.len()
+            );
+        }
+        let object4_exact = std::env::var("NFS4_FRD_OBJECT4_EXACT")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
         // Round 654: default rule only when neither diagnostic env is set.
         let default_sector_rule = if self.static_frd_sector_allowed_debug.is_none()
             && !self.static_frd_sector_layer_mask_debug
@@ -447,7 +470,10 @@ impl Engine {
             let v2 = self.rvx[b + 2];
             let v3 = self.rvx[b + 3];
             let w1 = 1.0 / v1.rhw;
-            let f0 = flag_of(v0); let f1 = flag_of(v1); let f2 = flag_of(v2); let f3 = flag_of(v3);
+            let f0 = flag_of(v0);
+            let f1 = flag_of(v1);
+            let f2 = flag_of(v2);
+            let f3 = flag_of(v3);
             let _z_ok = w1 <= 500.0;
             let _common = f0 & f1 & f2 & f3;
             let tex_bypass = q.texflags & 0x8000 != 0;
@@ -458,45 +484,130 @@ impl Engine {
                 if !rule.allowed(q.block_idx) {
                     (true, false)
                 } else {
-                    let chunk_ok = q.chunk <= 10
-                        && (rule.chunk_mask(q.block_idx) >> q.chunk) & 1 != 0;
+                    let chunk_ok =
+                        q.chunk <= 10 && (rule.chunk_mask(q.block_idx) >> q.chunk) & 1 != 0;
                     (false, !chunk_ok)
                 }
             } else {
-                let sector_skip = self.static_frd_sector_allowed_debug.as_ref().map(|a| !a.contains(&q.block_idx)).unwrap_or(false);
-                let layer_skip = self.static_frd_sector_layer_mask_debug && !sector_skip && match q.block_idx {
-                    0 | 1 | 135 => ![4u8,5,6,7,9].contains(&q.chunk),
-                    2..=6 => ![4u8,6,7,9].contains(&q.chunk),
-                    7 => ![4u8,6].contains(&q.chunk),
-                    130 | 132 => q.chunk != 0,
-                    131 => ![0u8,7,9].contains(&q.chunk),
-                    133 => ![0u8,4,6,7,9].contains(&q.chunk),
-                    134 => ![4u8,6,7].contains(&q.chunk),
-                    _ => false,
-                };
+                let sector_skip = self
+                    .static_frd_sector_allowed_debug
+                    .as_ref()
+                    .map(|a| !a.contains(&q.block_idx))
+                    .unwrap_or(false);
+                let layer_skip = self.static_frd_sector_layer_mask_debug
+                    && !sector_skip
+                    && match q.block_idx {
+                        0 | 1 | 135 => ![4u8, 5, 6, 7, 9].contains(&q.chunk),
+                        2..=6 => ![4u8, 6, 7, 9].contains(&q.chunk),
+                        7 => ![4u8, 6].contains(&q.chunk),
+                        130 | 132 => q.chunk != 0,
+                        131 => ![0u8, 7, 9].contains(&q.chunk),
+                        133 => ![0u8, 4, 6, 7, 9].contains(&q.chunk),
+                        134 => ![4u8, 6, 7].contains(&q.chunk),
+                        _ => false,
+                    };
                 (sector_skip, layer_skip)
             };
-            let exact_reason = if sector_skip { "skip_sector" } else if layer_skip { "skip_layer" } else { crate::scene::frd_quad_exact_decision([v0, v1, v2, v3], q.texflags, width, height, 500.0, 0).as_str() };
-            let approx_safe = [v0, v1, v2, v3].iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.rhw.is_finite() && p.rhw > 0.0 && p.x >= 0.0 && p.x <= width && p.y >= 0.0 && p.y <= height);
-            let area = |t: [usize; 3]| { let a = self.rvx[b + t[0]]; let bb = self.rvx[b + t[1]]; let c = self.rvx[b + t[2]]; (bb.x - a.x) * (c.y - a.y) - (c.x - a.x) * (bb.y - a.y) };
-            let a1 = area([1, 0, 3]); let a2 = area([1, 3, 2]);
-            let approx_reason = if tex_bypass { "bypass_tex8000" } else if !approx_safe { "keep_guard" } else if a1 < 0.0 && a2 < 0.0 { "cull" } else { "keep_front" };
+            let exact_reason = if sector_skip {
+                "skip_sector"
+            } else if layer_skip {
+                "skip_layer"
+            } else {
+                crate::scene::frd_quad_exact_decision(
+                    [v0, v1, v2, v3],
+                    q.texflags,
+                    width,
+                    height,
+                    500.0,
+                    0,
+                )
+                .as_str()
+            };
+            let approx_safe = [v0, v1, v2, v3].iter().all(|p| {
+                p.x.is_finite()
+                    && p.y.is_finite()
+                    && p.rhw.is_finite()
+                    && p.rhw > 0.0
+                    && p.x >= 0.0
+                    && p.x <= width
+                    && p.y >= 0.0
+                    && p.y <= height
+            });
+            let area = |t: [usize; 3]| {
+                let a = self.rvx[b + t[0]];
+                let bb = self.rvx[b + t[1]];
+                let c = self.rvx[b + t[2]];
+                (bb.x - a.x) * (c.y - a.y) - (c.x - a.x) * (bb.y - a.y)
+            };
+            let a1 = area([1, 0, 3]);
+            let a2 = area([1, 3, 2]);
+            let approx_reason = if tex_bypass {
+                "bypass_tex8000"
+            } else if !approx_safe {
+                "keep_guard"
+            } else if a1 < 0.0 && a2 < 0.0 {
+                "cull"
+            } else {
+                "keep_front"
+            };
             if trace_path.is_some() {
                 let bi = owners.get(&q.vertex_base).copied();
-                let (batch, tex) = bi.map(|i| { let b = &self.scene.batches[i]; (i, b.texture.clone()) }).unwrap_or((usize::MAX, String::new()));
-                let texname = tex.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok()).and_then(|i| self.track_texture_names.get(i)).map(String::as_str).unwrap_or("").to_string();
+                let (batch, tex) = bi
+                    .map(|i| {
+                        let b = &self.scene.batches[i];
+                        (i, b.texture.clone())
+                    })
+                    .unwrap_or((usize::MAX, String::new()));
+                let texname = tex
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| self.track_texture_names.get(i))
+                    .map(String::as_str)
+                    .unwrap_or("")
+                    .to_string();
                 let ww = if w1.is_finite() { w1 } else { -1.0 };
                 trace_lines.push(format!("{{\"qi\":{qi},\"base\":{},\"block\":{},\"poly\":{},\"chunk\":{},\"raw_texflags\":{},\"anim\":{},\"batch_no\":{},\"batch_texture\":\"{tex}\",\"texture_name\":\"{texname}\",\"f0\":{f0},\"f1\":{f1},\"f2\":{f2},\"f3\":{f3},\"w1\":{ww},\"rhw1\":{},\"engine_z1\":{},\"x0\":{},\"y0\":{},\"x1\":{},\"y1\":{},\"x2\":{},\"y2\":{},\"x3\":{},\"y3\":{},\"b1\":{},\"b2\":{},\"mode\":0,\"exact\":\"{exact_reason}\",\"approx_safe\":{},\"a1\":{},\"a2\":{},\"approx\":\"{approx_reason}\"}}", q.vertex_base, q.block_idx, q.polygon_idx, q.chunk, q.texflags, q.animflags, if bi == Some(usize::MAX) { usize::MAX } else { batch }, v1.rhw, v1.z, v0.x, v0.y, v1.x, v1.y, v2.x, v2.y, v3.x, v3.y, b1, b2, approx_safe, a1, a2));
             }
             match exact_reason {
-                "skip_sector" => { n_sector_skip += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
-                "skip_layer" => { n_layer_skip += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
-                "skip_z" => { n_zskip += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
-                "skip_common" => { n_common += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
-                "emit_tex8000" => { n_tex += 1; }
-                "emit_or10" => { n_or10 += 1; }
-                "emit_front" => { n_front += 1; }
-                _ => { n_back += 1; for v in q.vertex_base..q.vertex_base + 4 { cull_vertices.insert(v); } }
+                "skip_sector" => {
+                    n_sector_skip += 1;
+                    for v in q.vertex_base..q.vertex_base + 4 {
+                        cull_vertices.insert(v);
+                    }
+                }
+                "skip_layer" => {
+                    n_layer_skip += 1;
+                    for v in q.vertex_base..q.vertex_base + 4 {
+                        cull_vertices.insert(v);
+                    }
+                }
+                "skip_z" => {
+                    n_zskip += 1;
+                    for v in q.vertex_base..q.vertex_base + 4 {
+                        cull_vertices.insert(v);
+                    }
+                }
+                "skip_common" => {
+                    n_common += 1;
+                    for v in q.vertex_base..q.vertex_base + 4 {
+                        cull_vertices.insert(v);
+                    }
+                }
+                "emit_tex8000" => {
+                    n_tex += 1;
+                }
+                "emit_or10" => {
+                    n_or10 += 1;
+                }
+                "emit_front" => {
+                    n_front += 1;
+                }
+                _ => {
+                    n_back += 1;
+                    for v in q.vertex_base..q.vertex_base + 4 {
+                        cull_vertices.insert(v);
+                    }
+                }
             }
         }
         if let Some(path) = trace_path {
@@ -505,10 +616,15 @@ impl Engine {
         let mut union_cull = cull_vertices.clone();
         union_cull.extend(self.global_horizon_cull_vertices_debug.iter().copied());
         for (&bi, original) in &self.static_frd_quad_original_indices_debug {
-            let filtered: Vec<u32> = original.chunks_exact(3)
+            let filtered: Vec<u32> = original
+                .chunks_exact(3)
                 .filter(|tri| !tri.iter().any(|v| union_cull.contains(v)))
-                .flatten().copied().collect();
-            if let Some(batch) = self.scene.batches.get_mut(bi) { batch.indices = filtered; }
+                .flatten()
+                .copied()
+                .collect();
+            if let Some(batch) = self.scene.batches.get_mut(bi) {
+                batch.indices = filtered;
+            }
         }
         // Round 655: `437770` applies the block gate + `434690` chunk call set
         // to every chunk of a visited block (`v50`, `v50+1`, 7, 8, 9, 10 and
@@ -600,7 +716,9 @@ impl Engine {
         let mut bypass_guard = 0usize;
         let mut culled = 0usize;
         for q in &self.static_frd_quad_debug {
-            if q.object_origin { continue; }
+            if q.object_origin {
+                continue;
+            }
             if q.texflags & 0x8000 != 0 {
                 bypass_flags += 1;
                 continue;

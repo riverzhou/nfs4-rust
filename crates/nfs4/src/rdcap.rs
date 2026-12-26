@@ -62,7 +62,7 @@ pub fn maybe_trigger(frame: u64) {
         // StartFrameCapture = slot 19, EndFrameCapture = slot 21.
         let slots = api as *const *const core::ffi::c_void;
         if starting {
-            let set_path: Option<extern "C" fn(*const i8)> =
+            let set_path: Option<extern "C" fn(*const std::ffi::c_char)> =
                 (!(*slots.add(11)).is_null()).then(|| std::mem::transmute(*slots.add(11)));
             if let (Some(set_path), Ok(path)) = (set_path, std::env::var("NFS4_RENDERDOC_PATH")) {
                 let c = std::ffi::CString::new(path).unwrap_or_default();

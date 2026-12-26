@@ -431,6 +431,9 @@ impl ThrashDriver {
         Ok(Self::wrap(Renderer::new_win32(hwnd, width, height)?))
     }
 
+    // SDL/Windows constructors are the only callers; headless no-SDL non-Windows
+    // builds intentionally do not wrap a renderer.
+    #[cfg_attr(all(not(feature = "sdl"), not(windows)), allow(dead_code))]
     fn wrap(renderer: Renderer) -> Self {
         Self {
             renderer,

@@ -71,7 +71,7 @@ pub fn game_module_base() -> usize {
     game_base()
 }
 
-unsafe fn patch(name: &str, va: usize, expected: &[u8], bytes: &[u8]) -> bool {
+unsafe fn patch(_name: &str, va: usize, expected: &[u8], bytes: &[u8]) -> bool {
     if game_base() == 0 {
         return false;
     }
@@ -486,7 +486,6 @@ unsafe fn stream_clear(state: u32, chunk: u32) {
 }
 
 unsafe fn stream_get_safe(state: u32, chunk: u32, caller: u32) -> u32 {
-    use std::sync::atomic::Ordering;
     if state == 0 || chunk == 0 {
         return 0;
     }
@@ -539,7 +538,6 @@ unsafe fn stream_get_safe(state: u32, chunk: u32, caller: u32) -> u32 {
     let mut ptr = current.wrapping_add(len);
     let mut loops = 0u32;
     let mut found = false;
-    let mut broken = false;
     while loops < 0x4000 {
         let w1 = rd32(ptr.wrapping_add(4));
         if (w1 & 0xFF00_0000) == expected_marker {
@@ -550,14 +548,12 @@ unsafe fn stream_get_safe(state: u32, chunk: u32, caller: u32) -> u32 {
         if rd32(ptr) == 0xFFFF_FFFF {
             let next = rd32(state.wrapping_add(32));
             if next == 0 {
-                broken = true;
                 break;
             }
             ptr = next;
         } else {
             let step = w1 & 0x00FF_FFFF;
             if step == 0 {
-                broken = true;
                 break;
             }
             ptr = ptr.wrapping_add(step);
@@ -570,7 +566,7 @@ unsafe fn stream_get_safe(state: u32, chunk: u32, caller: u32) -> u32 {
     current
 }
 
-unsafe fn stream_wait_start(state: u32, chunk: u32, caller: u32) {
+unsafe fn stream_wait_start(state: u32, chunk: u32, _caller: u32) {
     use std::sync::atomic::Ordering;
     if state == 0 || chunk == 0 {
         return;
@@ -587,7 +583,7 @@ unsafe fn stream_wait_start(state: u32, chunk: u32, caller: u32) {
     STREAM_WAIT_CHUNK.store(chunk, Ordering::Relaxed);
 }
 
-unsafe fn stream_wait_end(state: u32, chunk: u32, caller: u32) {
+unsafe fn stream_wait_end(state: u32, chunk: u32, _caller: u32) {
     use std::sync::atomic::Ordering;
     if !STREAM_WAIT_ACTIVE.load(Ordering::Relaxed)
         || STREAM_WAIT_STATE.load(Ordering::Relaxed) != state
@@ -847,30 +843,30 @@ unsafe fn lod_model_predicate(model: *const u32) -> bool {
         let name = std::slice::from_raw_parts(entry, 7);
         match token {
             b':' => {
-                if name == b":Lmain " {
+                if name == b":Lmain\x00" {
                     has_lmain = true;
-                } else if name == b":Ltail " {
+                } else if name == b":Ltail\x00" {
                     has_ltail = true;
                 } else if !has_nul(entry) {
                     return false;
                 }
             }
             b'b' => {
-                if name[..5] == *b"body " {
+                if name[..5] == *b"body\x00" {
                     has_body = true;
                 } else if !has_nul(entry) {
                     return false;
                 }
             }
             b'm' => {
-                if name[..5] == *b"main " {
+                if name[..5] == *b"main\x00" {
                     has_main = true;
                 } else if !has_nul(entry) {
                     return false;
                 }
             }
             b't' => {
-                if name[..5] == *b"tail " {
+                if name[..5] == *b"tail\x00" {
                     has_tail = true;
                 } else if !has_nul(entry) {
                     return false;
@@ -1072,7 +1068,7 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 crate::log_line!("retail-patch: FixedTrackLOD skipped (no trampoline).");
                 return;
             };
-            let ok = redirect_call(
+            redirect_call(
                 "FixedTrackLOD",
                 0x50F43B,
                 [0xE8, 0x40, 0xFB, 0xFF, 0xFF],
@@ -1117,18 +1113,14 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 bytes[1..5].copy_from_slice(&(rel as i32).to_le_bytes());
                 bytes[5] = 0x90;
                 bytes[6] = 0x90;
-                let aux_ok = if cur == expected || cur == bytes {
-                    patch("FixedCarLOD auxiliary", va, &expected, &bytes)
+                if cur == expected || cur == bytes {
+                    patch("FixedCarLOD auxiliary", va, &expected, &bytes);
                 } else {
                     crate::log_line!(format!(
                         "retail-patch: FixedCarLOD auxiliary skipped (unexpected bytes {:02x?})",
                         cur
                     ));
-                    false
-                };
-                crate::log_line!(format!(
-                    "retail-patch: FixedCarLOD auxiliary applied={aux_ok}"
-                ));
+                }
             }
         }
     }

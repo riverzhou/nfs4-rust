@@ -1328,7 +1328,7 @@ fn write_gstate(next_to: &std::path::Path, frame_index: u64) {
                 std::path::Path::new(&path).display(),
                 out.len()
             )),
-            Err(e) => crate::log_line!(format!("gstate: write failed: {e}")),
+            Err(_) => crate::log_line!(format!("gstate: write failed")),
         }
     }
     #[cfg(not(all(windows, target_arch = "x86")))]
@@ -2548,8 +2548,12 @@ pub fn draw_quadmesh_caller(
     caller_ebp: usize,
 ) -> bool {
     let caller32 = caller.map(|c| c as u32).unwrap_or(0);
+    #[cfg(all(windows, target_arch = "x86"))]
     let mut marker_idx: Option<u32> = None;
+    #[cfg(all(windows, target_arch = "x86"))]
     let mut a7 = 0u32;
+    #[cfg(not(all(windows, target_arch = "x86")))]
+    let a7 = 0u32;
     #[cfg(all(windows, target_arch = "x86"))]
     if caller32 == crate::overlay::CALLER_DRAWQUADMESH_TEXT {
         marker_idx = unsafe { crate::maptext::lookup_drawquadmesh_marker(caller32, caller_ebp) };

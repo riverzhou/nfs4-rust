@@ -6,7 +6,7 @@
 //! own WGSL shader (compiled offline by build.rs).  Nothing here knows about
 //! NFS4 or FRD; this is a generic "replay a recorded Vulkan frame" tool.
 
-#![allow(dead_code)]
+#![allow(dead_code)] // replay manifest schema carries validation/diagnostic fields; keep the full struct
 
 use std::path::PathBuf;
 use std::ptr;
@@ -299,7 +299,7 @@ impl Gpu {
                 .engine_name(c"nfs4")
                 .engine_version(vk::make_api_version(0, 1, 0, 0))
                 .api_version(vk::make_api_version(0, 1, 3, 0));
-            let mut layers: Vec<*const i8> = Vec::new();
+            let mut layers: Vec<*const std::ffi::c_char> = Vec::new();
             let layer_names = [c"VK_LAYER_KHRONOS_validation"];
             if validation {
                 layers.push(layer_names[0].as_ptr());

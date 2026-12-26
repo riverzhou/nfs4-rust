@@ -1,3 +1,4 @@
+#![allow(dead_code)] // retained vehicle/headlight/tire hook models shared by x86 paths and tests
 //! Retail UncappedFPS=1 vehicle render-local interpolation hook chain
 //! (`0x1001B4A0` sites 0x50DFAB / 0x50CC5C / 0x50CDC2 / 0x50EC5E /
 //! 0x521E39 / 0x521ADF / 0x4D19EF and the wrappers

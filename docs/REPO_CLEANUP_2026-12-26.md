@@ -172,8 +172,8 @@
   冷/热启动均验证 tick451 0 diff（tick640 1 px 不变），日志显示 loaded/saved。
 - **README 双语**：重写 [README.md](../README.md) 并新增 [README.en.md](../README.en.md)
   （语言切换、状态矩阵、YAML 示例修正、纯 Rust/MSVC FAQ、pipeline cache、Snapdragon 870 指南、
-  THRASH 驱动编译/使用）。新增 [MODULARITY.md](MODULARITY.md)（诚实评估：crate 层次清晰，
-  engine/lib.rs 17k 行与 gfx/renderer.rs 8k 行仍是单体，附拆分计划）、
+  THRASH 驱动编译/使用）。新增 [MODULARITY.md](MODULARITY.md)（该时点的评估：crate 层次清晰，
+  engine/lib.rs 17k 行与 gfx/renderer.rs 8k 行仍是单体；**该拆分已在随后的第四轮完成**）、
   [PIPELINE_CACHE.md](PIPELINE_CACHE.md)、[SNAPDRAGON_870_LINUX.md](SNAPDRAGON_870_LINUX.md)。
 - **THRASH 驱动**：`nfs4-thrash-driver` 的 Cargo lib 名改为 `vulkan`，32 位产物即
   `vulkan.dll`（不覆盖零售 `vulkana.dll`）；host 依赖/导入同步改名。原按硬编码 `vulkana.dll`
@@ -214,11 +214,19 @@
 ### 零 warning 清理（同日）
 
 `cargo check --workspace --all-targets` 与 32 位 driver/host check 已通过
-`RUSTFLAGS="-D warnings"`：修复/清理 engine/gfx 的 unsafe/常量/赋值警告；对保留的零售证据常量、
-生成对齐语料与 FFI/32 位兼容钩子使用**明确作用域**的 `allow(dead_code/...)`；driver 清除日志后
-恢复 32 位专用变量名并用 `allow(unused_variables/unused_assignments/unused_imports/unused_mut/
-function_casts_as_integer)` 覆盖跨目标编译差异；`cargo build -p nfs4 -p nfs4-staterender` 0 warnings。
-最终两个 target 的 check 均 **0 warnings**；tests/金标准复验不变。
+`RUSTFLAGS="-D warnings"`：无任何 `#![allow(warnings)]`。修复/清理 engine/gfx 的 unsafe/常量/赋值
+警告；`props_for_phase` 改为真实定值初始化；保留的零售证据数据模块与少数对齐 helper 使用
+**文件/单项作用域**的 `#[allow(dead_code)]` 并附理由。driver 清除日志后修复/恢复了 32 位专用
+变量、`mut`、import 与实际逻辑（不再用 crate 根 allow）；仅对 vehicle_hooks/pose_runtime/win32/
+autorace 这四个明确保留的 hook/FFI 模块使用文件级 `allow(dead_code)`、对 hud/maptext 单 helper
+使用单项 allow；删除未读取的 `broken`、修正所有函数指针 cast、删除未使用 `ok/aux_ok/caller/name`
+等。`cargo build -p nfs4 -p nfs4-staterender` 0 warnings。最终三个 target（x64 workspace、32 位 driver/host、Linux ARM64 core/tools）的 check 均 **0 warnings**；
+tests/金标准复验不变。独立 audit8 复审后又收窄全部 allow：engine 无 crate 根 allow（仅 6 个
+生成证据文件级 + 6 个对齐 helper/方法单项）；driver 无 crate 根 allow（仅 vehicle_hooks/pose_runtime/
+win32/autorace 文件级 + hud/maptext 单项）；gfx 的 no-SDL/non-Windows 例外只作用于 renderer 模块树、
+pipeline_cache 模块和 ThrashDriver::wrap 单项，且 `memory_replay` 改为真实 `cfg(windows)`；
+同时修复 ARM64 `c_char` 符号差异（frame_replay/rdcap/replay）并通过 Linux ARM64 core/tools
+`RUSTFLAGS=-D warnings` check。audit8 最终复审（engine/gfx、driver、docs、repo）全部 **NO_FINDINGS**。
 
 ## 5. 复现命令
 

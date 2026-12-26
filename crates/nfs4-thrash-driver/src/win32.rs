@@ -1,3 +1,4 @@
+#![allow(dead_code)] // Win32 FFI and 32-bit-only presentation/input hooks
 //! Minimal Win32 + Vulkan presenter for the retail driver.
 //!
 //! D1: find the game HWND, create a Win32 surface/swapchain, upload the
@@ -371,7 +372,7 @@ pub fn install_input_hooks() {
             let vt = *(device as *const usize);
             if vt != 0 {
                 let slot = (vt + 40) as *mut usize;
-                let hook = get_device_data_hook as usize;
+                let hook = get_device_data_hook as *const () as usize;
                 if *slot != hook {
                     DEVICE_DATA_ORIG.store(*slot, std::sync::atomic::Ordering::Relaxed);
                     patch_ptr(slot, hook);

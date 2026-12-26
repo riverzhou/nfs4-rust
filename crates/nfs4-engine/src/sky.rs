@@ -344,6 +344,7 @@ fn cloud_clip_triangle(tri: [CloudVert; 3]) -> Vec<CloudVert> {
 /// straddles the horizon (run8 grid cell (4,2), vertex (4,3) has w = -20.1)
 /// survives through the x/y planes only as a degenerate sliver with
 /// rhw = 591.56 / z = -472, which the retail tick451 buffer does not contain.
+#[allow(dead_code)] // retained retail-alignment helper
 fn cloud_clip_triangle_with_near(tri: [CloudVert; 3]) -> Vec<CloudVert> {
     let poly = cloud_clip_triangle(tri);
     if poly.is_empty() {
@@ -356,6 +357,7 @@ fn cloud_clip_triangle_with_near(tri: [CloudVert; 3]) -> Vec<CloudVert> {
 /// its left-most vertex (screen-space min x; ties broken by min y).  Clip
 /// intersections on the x=0 boundary come out a few 1e-5 px apart in f32, so
 /// x values within 1e-3 px are treated as tied before comparing y.
+#[allow(dead_code)] // retained retail-alignment helper
 fn cloud_leftmost_fan_start(poly: &[CloudVert]) -> usize {
     let mut best = 0usize;
     for k in 1..poly.len() {
@@ -720,6 +722,7 @@ fn sky_palette_colour(i: usize) -> u32 {
     0xFF00_0000 | SKY_PALETTE[i % SKY_PALETTE.len()]
 }
 
+#[allow(dead_code)] // retained retail-alignment helper
 fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
@@ -729,6 +732,7 @@ fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
 ///   d = horizontal_forward * 1200 + right * (lat/|right|^2) + (0, y - cam.y, 0)
 /// which reproduces the journal view-x `(x-1920)/(focal*rhw)` exactly even
 /// though the dumped camera basis is not exactly orthonormal.
+#[allow(dead_code)] // retained retail-alignment helper
 fn strip_project(
     lat: f32,
     y_world: f32,

@@ -185,11 +185,11 @@ pub fn install_hook() {
             0x83, 0xC4, 0x04, // add esp,4 (drop saved arg copy)
             0xC3, // ret
         ];
-        let rel_pre = (camera_pre as usize as i64 - (tramp as i64 + 11)) as i32;
+        let rel_pre = (camera_pre as *const () as usize as i64 - (tramp as i64 + 11)) as i32;
         code[7..11].copy_from_slice(&rel_pre.to_le_bytes());
         let rel_orig = (original as i64 - (tramp as i64 + 22)) as i32;
         code[18..22].copy_from_slice(&rel_orig.to_le_bytes());
-        let rel_post = (camera_post as usize as i64 - (tramp as i64 + 33)) as i32;
+        let rel_post = (camera_post as *const () as usize as i64 - (tramp as i64 + 33)) as i32;
         code[29..33].copy_from_slice(&rel_post.to_le_bytes());
         std::ptr::copy_nonoverlapping(code.as_ptr(), tramp, code.len());
         let _ = FlushInstructionCache(GetCurrentProcess(), tramp, code.len());

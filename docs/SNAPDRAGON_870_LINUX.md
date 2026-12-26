@@ -3,6 +3,13 @@
 > **验证状态**：截至 2026-12-26，金标准与自动化 CI 只在 Windows 11 / RTX 4090 上完成；
 > Linux x86_64 只有构建配置/冒烟级别说明。**aarch64 Linux + Snapdragon 870 尚未实机验证**，
 > 下面是可执行的移植/验证步骤，不代表已经通过验收。
+>
+> **已做的 ARM64 交叉检查**：`RUSTFLAGS="-D warnings" cargo check --target
+> aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools`
+> 通过（0 warnings）；同时修复了 `c_char` 在 Linux aarch64 上为 `u8`（x64 为 `i8`）导致的
+> `frame_replay` 编译失败，以及 `rdcap`/`replay` 的硬编码 `*const i8`。完整 SDL3 应用需要
+> aarch64 C 工具链/sysroot 交叉构建（本机无该 sysroot，CMake 在此步失败，不是 Rust 代码问题），
+> 因此仍需设备实机验证；详见下方构建步骤。
 
 ## 1. 平台事实
 

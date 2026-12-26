@@ -5,11 +5,6 @@
 //! first milestone is a viewer that proves the platform, driver and asset
 //! layers work end to end.
 
-// Retail-reference constants and helpers are intentionally retained even when a
-// release build does not reference every one (they document verified values and
-// are exercised by alignment/tests).
-#![allow(dead_code)]
-
 pub mod camera;
 
 pub mod camera_lookup;

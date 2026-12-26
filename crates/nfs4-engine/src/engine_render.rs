@@ -2,7 +2,6 @@ use super::*;
 
 impl Engine {
 
-    #[allow(unused_assignments)]
     pub fn render(&mut self) -> Result<bool> {
         log::debug!("frame begin");
         if !self.thrash.begin_frame()? {
@@ -1570,7 +1569,7 @@ impl Engine {
         // can emit their *records* in one global view-z order instead of
         // batch by batch.
         let mut props_phase: Option<Vec<usize>> = None;
-        let mut props_for_phase: Vec<usize> = Vec::new();
+        let props_for_phase: Vec<usize>;
         // Round 737: the block table order of the current sector's
         // `nbdData` walk (R700).  Used as the intra-bucket insertion order
         // of retail's depth-bucketed records below.

@@ -11,17 +11,6 @@
 //! `docs/THRASH_API.md` / `docs/THRASH_DLL.md`.
 
 #![allow(non_snake_case)]
-// Many Win32 FFI declarations and 32-bit-only hooks remain in the shared core
-// even when a given target/build does not call them; keep them available.
-#![allow(
-    dead_code,
-    unused_variables,
-    unused_assignments,
-    unused_imports,
-    unused_mut,
-    function_casts_as_integer
-)]
-
 #[cfg(all(windows, target_arch = "x86"))]
 pub mod autorace;
 #[cfg(all(windows, target_arch = "x86"))]
@@ -63,30 +52,8 @@ use std::sync::{Mutex, OnceLock};
 #[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
-    fn GetModuleHandleW(name: *const u16) -> isize;
     fn GetModuleHandleExW(flags: u32, name: *const u16, module: *mut isize) -> i32;
     fn GetModuleFileNameW(module: isize, filename: *mut u16, size: u32) -> u32;
-}
-
-#[cfg(windows)]
-#[link(name = "user32")]
-extern "system" {
-    fn ShowCursor(show: i32) -> i32;
-    fn SetCursor(cursor: isize) -> isize;
-    fn LoadCursorW(instance: isize, name: *const u16) -> isize;
-}
-
-fn force_cursor() {
-    #[cfg(windows)]
-    unsafe {
-        // The game hides the system cursor for its own software cursor; our
-        // Vulkan path does not draw that cursor (yet), so keep the arrow.
-        ShowCursor(1);
-        let arrow = LoadCursorW(0, 32512usize as *const u16);
-        if arrow != 0 {
-            SetCursor(arrow);
-        }
-    }
 }
 
 // The retail THRASH driver's log file is intentionally not implemented:
@@ -115,15 +82,6 @@ pub(crate) fn uncapped_fps() -> bool {
     UNCAPPED_FPS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-#[cfg(windows)]
-pub(crate) fn widescreen_enabled() -> bool {
-    gpu::widescreen_enabled()
-}
-
-#[cfg(not(windows))]
-pub(crate) fn widescreen_enabled() -> bool {
-    false
-}
 fn dump_bgra(path: &str, pixels: &[u8], w: u32, h: u32) {
     let mut rgba = Vec::with_capacity(pixels.len());
     for p in pixels.chunks_exact(4) {
@@ -575,7 +533,6 @@ struct State {
     current_window: usize,
     stretch: bool,
     window: u32,
-    display: u32,
     states: HashMap<u32, u32>,
     textures: HashMap<u32, Texture>,
     next_texture: u32,
@@ -602,7 +559,6 @@ impl State {
             current_window: 0,
             stretch: false,
             window: 0,
-            display: 0,
             states: HashMap::new(),
             textures: HashMap::new(),
             next_texture: 4097,
@@ -958,6 +914,7 @@ pub unsafe fn about() -> *const Descriptor {
         #[cfg(not(all(windows, target_arch = "x86")))]
         let triple = retail_ini_bool("Misc", "TripleBuffer", false)
             || retail_ini_bool("Graphics", "TripleBuffer", false);
+        #[cfg(all(windows, target_arch = "x86"))]
         let triple_changed = triple != nfs4_gfx::triple_buffer_active();
         nfs4_gfx::set_triple_buffer(triple);
         #[cfg(all(windows, target_arch = "x86"))]
@@ -1056,7 +1013,7 @@ pub unsafe fn about() -> *const Descriptor {
                 "display: SmoothMainLoopClock={smooth} SmoothInputQueueGate={gate}"
             ));
             if smooth {
-                let ok = patches::install_smooth_clock();
+                patches::install_smooth_clock();
                 log_line!(format!("retail-patch: SmoothMainLoopClock applied={ok}"));
             }
             // Retail final override at the end of 0x1001B4A0 sets
@@ -1106,7 +1063,7 @@ pub unsafe fn about() -> *const Descriptor {
                     log_line!(format!(
                         "retail-patch: tire-spray render timing hooks installed={tire_ok}"
                     ));
-                    let headlight_ok = vehicle_hooks::install_headlight_hooks();
+                    vehicle_hooks::install_headlight_hooks();
                     log_line!(format!(
                         "retail-patch: headlight render pose hook installed={headlight_ok}"
                     ));
@@ -1198,6 +1155,7 @@ pub unsafe fn setvideomode(mode: u32, pending: u32, _depth: u32) -> u32 {
     // selected by arg2 (1=8bpp, 2=16bpp, 3=32bpp; otherwise 32bpp).
     // Advertised entries are indices 1..=mode_count (index 0 is the dummy
     // entry; retail descriptor has 44 valid modes ending at mode 44).
+    #[cfg(all(windows, target_arch = "x86"))]
     let advertised = if mode >= 1 && mode <= d.mode_count {
         let m = &*(d.modes as *const Mode).add(mode as usize);
         m.width != 0 && m.height != 0

@@ -1,3 +1,8 @@
+> **历史审计（2026-12-17 时点）**：本页逐函数对照与 Fix 台账是当时证据；驱动日志功能已于
+> 2026-12-26 按用户要求整体移除。文中出现的 `NFS4_THRASH_LOG`、`THRASH_DIAG_LOG`、
+> `LogLevel`、`thrash_vulkan.log` / `build/thrash_driver.log` 仅为历史说明，不再是有效开关。
+> 当前驱动指南见 [THRASH_DLL.md](THRASH_DLL.md)。
+
 # THRASH 驱动审计：零售 `vulkana.dll` ↔ `crates/nfs4-thrash-driver`
 
 状态：**进行中**（目标 `goal-d72edff2-26ce-45d4-9638-960a703b2125`）

@@ -21,6 +21,26 @@
 开始任何工作前先读本文件、根 [README.md](README.md) / [README.en.md](README.en.md)、[docs/STATUS.md](docs/STATUS.md) 与
 [docs/ASSET_FORMATS_STATUS.md](docs/ASSET_FORMATS_STATUS.md)；涉及图形先读 [docs/THRASH_API.md](docs/THRASH_API.md)。
 
+## 0.0 工程原则（用户 2026-12-26，最高优先级操作约束）
+
+0. **用最优雅的方式处理程序**：先读懂整体与根因，再选最小而完整、清晰、单一职责、无重复、
+   可复用的方案；不要堆临时补丁、魔法开关或重复代码。能抽成小模块/小类型就抽；不能优雅
+   落地的方案先不要写。改动必须保持可测试、可回滚、与金标准一致。
+1. **编译必须零 warning**：warning 即失败。提交前必须通过
+   `RUSTFLAGS="-D warnings" cargo check --workspace --all-targets`、32 位
+   `RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host` 以及
+   `RUSTFLAGS="-D warnings" cargo check --target aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools`；
+   禁止用 `#![allow(warnings)]` 或无条件 allow 掩盖新警告。只允许对明确标注的生成语料、
+   保留的零售证据常量、FFI/跨位宽兼容项使用有注释、有作用域的 lint allow。
+2. **全面彻底审计**：任何“完成/修好”前必须由多路独立只读复审覆盖整个改动面与回归面；
+   逐项修复全部高/中/低置信度发现，再复审直到最新一轮无新发现。不得只凭自查或测试绿灯宣称完成。
+3. **x64 / ARM64 跨平台一致**：不得让 x64 与 ARM64（Linux aarch64/macOS Apple Silicon）产生
+   行为、数据格式、算法或可见结果差异；禁止未审计的指针宽度/`usize` 布局假设或仅一架构可编译
+   的分支。所有条件编译必须有明确目标理由，平台相关实现保持同一语义；改动必须至少做 x64 与
+   ARM64 target 的 check/静态审计（无法实机时明确标注未验证，不得假称已测）。
+4. **完成才提交 tag**：只有上述原则、相关测试、金标准复验、文档链接检查都通过后，才提交并更新
+   `gold-standard-2026-12-26` tag、推送 origin 与 gitlab。
+
 ## 0. 任务边界
 
 目标：用 Rust 从原版 `nfs4.exe`（Need for Speed 4: High Stakes，PC 4.50 系）重建可玩的跨平台游戏，
@@ -52,7 +72,7 @@
 |---|---|
 | 原版游戏 | `E:\NFS4`（**只读**，禁止修改/删除/重命名） |
 | IDA Pro | `C:\Program Files\IDA Professional 9.4\idat.exe`（9.4，licence 已装） |
-| Rust | 1.98+，targets：`x86_64-pc-windows-msvc`、`aarch64-apple-darwin`、`x86_64-unknown-linux-gnu`、`i686-pc-windows-msvc` |
+| Rust | 1.98+，targets：`x86_64-pc-windows-msvc`、`aarch64-apple-darwin`、`aarch64-unknown-linux-gnu`、`x86_64-unknown-linux-gnu`、`i686-pc-windows-msvc` |
 | 构建依赖 | CMake ≥3.20（Ninja 可选/推荐）、MSVC/Clang、C 编译器；SDL3 由 crate 源码静态构建 |
 | 网络 | 需要时 `http://192.168.3.251:8888`；cargo 使用 rsproxy |
 | 当前验证机 | Windows 11 + RTX 4090（Vulkan 1.4 驱动，MSAA 8 / 4K）；Linux ARM64/Snapdragon 870 未实机验证 |
@@ -134,6 +154,7 @@ python scripts/check_gold_state.py gold_state/tick640
 # 提交前质量门（按相关 crate；不要跑 workspace 全测试）
 RUSTFLAGS="-D warnings" cargo check --workspace --all-targets
 RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
+RUSTFLAGS="-D warnings" cargo check --target aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools
 cargo test -p nfs4-engine --lib
 cargo test -p nfs4-assets -p nfs4-memory -p nfs4-staterender -p nfs4-vfs -p nfs4-gfx
 python scripts/check_doc_links.py
@@ -253,8 +274,9 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 
 一个改动只有同时满足以下条件才算完成：
 
-- **编译必须零 warning**：`RUSTFLAGS="-D warnings" cargo check --workspace --all-targets` 与
-  32 位 `i686-pc-windows-msvc` driver/host check 通过（warning 即失败）；
+- **编译必须零 warning**：x64 `cargo check --workspace --all-targets`、32 位
+  `i686-pc-windows-msvc` driver/host、以及 Linux ARM64 core/tools check 均以
+  `RUSTFLAGS="-D warnings"` 通过（warning 即失败）；
 - 相关 crate 的 `cargo build` 与 `cargo test` 通过（不要贪 `cargo test --workspace`）；
   涉及渲染的改动必须重跑 `nfs4-state-render tick451`（0 diff）与 `tick640`（仍应仅 1 px，除非
   任务就是解释/修改该已知残差）；不允许在无说明的情况下扩大 diff。
@@ -266,6 +288,8 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 - 改格式/流程后跑 `python scripts/check_doc_links.py`（CI 也跑）；只对本次改动的 Rust 片段/文件做格式化，
   不要批量格式化无关生成语料（全仓 fmt 基线并非零 diff）。
 - 新文档放当前文档或明确标历史；README/AGENTS 的当前状态必须诚实同步。
+- 方案必须符合 §0.0 的“最优雅方式”原则；不得以临时补丁/重复实现/魔法开关交差。
+- 完成后必须完成 §0.0 的独立审计循环，最新一轮复审无发现才可更新 tag。
 
 ## 10. 文档 / 聊天文件链接规范（Windows）
 

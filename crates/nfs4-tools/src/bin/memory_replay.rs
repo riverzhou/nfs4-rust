@@ -9,7 +9,10 @@ use std::path::PathBuf;
 
 use anyhow::{bail, Context, Result};
 use clap::Parser;
-use nfs4_gfx::memjournal::{self, Event, Snapshot};
+use nfs4_gfx::memjournal;
+#[cfg(windows)]
+use nfs4_gfx::memjournal::{Event, Snapshot};
+#[cfg(windows)]
 use nfs4_gfx::{Texture, ThrashDriver};
 
 #[derive(Parser, Debug)]
@@ -22,12 +25,14 @@ struct Args {
     out: PathBuf,
 }
 
+#[cfg(windows)]
 fn apply_baseline(driver: &mut ThrashDriver, baseline: &memjournal::DriverBaseline) -> Result<()> {
     driver
         .journal_apply_baseline(baseline)
         .context("reconstructing driver baseline from memory snapshot")
 }
 
+#[cfg(windows)]
 fn apply_event(driver: &mut ThrashDriver, ev: Event) -> Result<()> {
     match ev {
         Event::SetLogicalRect(x, y, w, h) => driver.set_logical_rect(x as u32, y as u32, w, h),
@@ -187,19 +192,20 @@ fn run(args: Args) -> Result<()> {
             }
         }
     };
-    let Snapshot {
-        width,
-        height,
-        frame_index,
-        baseline,
-        events,
-    } = snap;
+    let width = snap.width;
+    let height = snap.height;
     if width == 0 || height == 0 || width > 16384 || height > 16384 {
         bail!("bad snapshot extent {width}x{height}");
     }
 
     #[cfg(windows)]
     {
+        let Snapshot {
+            frame_index,
+            baseline,
+            events,
+            ..
+        } = snap;
         let hwnd = hidden_window(width, height)?;
         nfs4_gfx::set_frame_limit_fps(0);
         // Renderer::new freezes sample count / anisotropy into its pipelines.

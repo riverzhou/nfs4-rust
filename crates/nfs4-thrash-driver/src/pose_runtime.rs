@@ -1,3 +1,4 @@
+#![allow(dead_code)] // retained retail pose/clock reference helpers used by x86 hooks
 //! F56/F89/F93/F77/F78 runtime glue around the pure `crate::pose` state
 //! machine.
 //!

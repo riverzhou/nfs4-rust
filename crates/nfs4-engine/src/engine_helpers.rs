@@ -248,6 +248,7 @@ pub(crate) fn add_marking_layer(mesh: &mut Mesh, layer: &retail_markings::Markin
     });
 }
 
+#[allow(dead_code)] // retained retail-alignment helper
 pub(crate) fn add_road_markings(
     mesh: &mut Mesh,
     vroad: &[nfs4_assets::frd::VRoad],

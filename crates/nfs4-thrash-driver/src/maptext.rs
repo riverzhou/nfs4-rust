@@ -139,6 +139,7 @@ pub unsafe fn lookup_drawquadmesh_marker(caller: u32, ebp: usize) -> Option<u32>
     Some(idx)
 }
 
+#[allow(dead_code)] // retained diagnostic API
 pub fn hook_active() -> bool {
     HOOK_ACTIVE.load(Ordering::Relaxed)
 }

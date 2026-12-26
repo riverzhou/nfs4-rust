@@ -120,8 +120,12 @@ nfs4-tools bnk-wav   E:/NFS4/DATA/AUDIO/SFX/GEN.BNK 5 build/gen.wav
 nfs4-tools verify    E:/NFS4                    # full resource verification
 ```
 
-Linux ARM64 / Snapdragon 870 preparation, Vulkan capability checks, `NFS4_MSAA`, and pipeline
-cache usage are in [docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md).
+**Platform boundary**: the 32-bit THRASH compatibility driver below is for the Windows
+`nfs4.exe`; **Linux ARM64 does not build or use it** (the retail 32-bit exe cannot run on Linux).
+Linux ARM64/Snapdragon 870 runs the native Rust 64-bit engine and `nfs4-gfx` Vulkan instead.
+Preparation, Vulkan capability checks, `NFS4_MSAA`, and pipeline-cache usage are in
+[docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md).
+
 
 ---
 
@@ -285,7 +289,7 @@ C compiler or linker is involved during the build.**
 | **Audio** | 🟢 main implementation | full BNK decode (PCM/EA ADPCM/MicroTalk), ASF, deterministic mixer, SDL3 device, 3D panning |
 | **Menus / career / saves** | 🟢 menus usable | MNU/FEART pages, YAML config, `SAVEDATA` binary read/write; career/CDB/replay incomplete |
 | **Platforms** | ✅ Windows hardware; 🟡 Linux/macOS/ARM64 awaiting hardware validation | [docs/PLATFORMS.md](docs/PLATFORMS.md), [docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md) |
-| **Quality gate** | ✅ zero warnings + relevant crate tests + gold rerun | `cargo check --workspace --all-targets` **0 warnings**, 32-bit driver/host **0 warnings**; engine 306, assets 53 (+1 ignored), memory 59, staterender 25+8, vfs 5, gfx 24 tests pass; docs links / gold / state checks pass |
+| **Quality gate** | ✅ zero warnings + relevant crate tests + gold rerun | `cargo check --workspace --all-targets` **0 warnings**, 32-bit driver/host **0 warnings**, Linux ARM64 core/tools **0 warnings**; engine 306, assets 53 (+1 ignored), memory 59, staterender 25+8, vfs 5, gfx 24 tests pass; docs links / gold / state checks pass |
 
 ---
 
@@ -353,9 +357,10 @@ switch `NFS4_MSAA` (see above).
 
 ```bash
 cargo build -p nfs4 -p nfs4-staterender -p nfs4-tools
-# zero-warning gate (Windows host + 32-bit retail-driver target)
+# zero-warning gate (x64 workspace + 32-bit retail driver + Linux ARM64 core/tools)
 RUSTFLAGS="-D warnings" cargo check --workspace --all-targets
 RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
+RUSTFLAGS="-D warnings" cargo check --target aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools
 cargo test -p nfs4-engine --lib
 cargo test -p nfs4-assets -p nfs4-memory -p nfs4-staterender -p nfs4-vfs -p nfs4-gfx
 python scripts/check_doc_links.py

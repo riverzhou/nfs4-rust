@@ -109,7 +109,7 @@ pub fn install_hook() {
             0xE9, 0, 0, 0, 0, // jmp original
         ];
         let helper_site = tramp as i64 + 11;
-        let rel_hook = (fov_reflow_hook as usize as i64 - helper_site) as i32;
+        let rel_hook = (fov_reflow_hook as *const () as usize as i64 - helper_site) as i32;
         code[7..11].copy_from_slice(&rel_hook.to_le_bytes());
         let jmp_site = tramp as i64 + 25;
         let rel_jmp = (original as i64 - jmp_site) as i32;

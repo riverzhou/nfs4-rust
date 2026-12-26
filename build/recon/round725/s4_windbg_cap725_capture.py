@@ -469,9 +469,8 @@ def main() -> int:
     env = os.environ.copy()
     env["ENABLE_VULKAN_RENDERDOC_CAPTURE"] = "1"
     env["VK_LAYER_PATH"] = str(RD) + ";" + str(RD / "x86")
-    env["NFS4_THRASH_LOG"] = str(CAP / "same_run_driver.log")
     for k in list(env):
-        if k.startswith("NFS4_") and k != "NFS4_THRASH_LOG":
+        if k.startswith("NFS4_"):
             env.pop(k, None)
     launch_log = open(CAP / "retail_launch.log", "wb")
     log("launching renderdoccmd capture -d", GAME)

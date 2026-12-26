@@ -15,7 +15,7 @@
 
 use std::sync::OnceLock;
 
-use crate::{log_line, state};
+use crate::log_line;
 
 const IMAGE_BASE: usize = 0x0040_0000;
 const PATCH_SELECT_CPU: usize = 0x4E_8117;
@@ -45,8 +45,6 @@ extern "system" {
     fn VirtualProtect(addr: *mut u8, size: usize, new: u32, old: *mut u32) -> i32;
     fn VirtualAlloc(addr: *mut u8, size: usize, allocation_type: u32, protect: u32) -> *mut u8;
     fn FlushInstructionCache(process: isize, addr: *const u8, size: usize) -> i32;
-    fn GetLastError() -> u32;
-    fn SetLastError(error: u32);
 }
 
 fn game_base() -> usize {
@@ -62,7 +60,7 @@ fn game_base() -> usize {
     })
 }
 
-unsafe fn patch(name: &str, offset: usize, expected: &[u8], bytes: &[u8]) {
+unsafe fn patch(_name: &str, offset: usize, expected: &[u8], bytes: &[u8]) {
     let addr = (game_base() + offset - IMAGE_BASE) as *mut u8;
     let current = std::slice::from_raw_parts(addr, expected.len());
     if current == bytes {
@@ -139,7 +137,7 @@ unsafe fn trampoline() -> Option<usize> {
     let rel_orig = (game_base() + ORIGINAL_PRESENT - IMAGE_BASE) as i64 - orig_site;
     code[6..10].copy_from_slice(&(rel_orig as i32).to_le_bytes());
     let helper_site = mem as i64 + 23; // call opcode at 18, next ip at 23
-    let rel = (present_movie as usize as i64 - helper_site) as i32;
+    let rel = (present_movie as *const () as usize as i64 - helper_site) as i32;
     code[19..23].copy_from_slice(&rel.to_le_bytes());
     std::ptr::copy_nonoverlapping(code.as_ptr(), mem, code.len());
     FlushInstructionCache(GetCurrentProcess(), mem, code.len());
@@ -396,55 +394,6 @@ pub extern "C" fn present_movie(src: usize) {
     }
 }
 
-// ---- diagnostic: log MAD file opens (no behavioural change) ----------------
-static CF_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-const IAT_CREATE_FILE_A: usize = 0x58_F4CC;
-
-extern "system" fn create_file_a_hook(
-    name: *const u8,
-    access: u32,
-    share: u32,
-    sa: *mut std::ffi::c_void,
-    disposition: u32,
-    flags: u32,
-    template: isize,
-) -> isize {
-    let orig = CF_ORIG.load(std::sync::atomic::Ordering::Relaxed);
-    if orig == 0 {
-        return -1;
-    }
-    let f: extern "system" fn(
-        *const u8,
-        u32,
-        u32,
-        *mut std::ffi::c_void,
-        u32,
-        u32,
-        isize,
-    ) -> isize = unsafe { std::mem::transmute(orig) };
-    let h = f(name, access, share, sa, disposition, flags, template);
-    let last_error = unsafe { GetLastError() };
-    unsafe { SetLastError(last_error) };
-    h
-}
-
-unsafe fn install_file_probe() {
-    let base = game_base();
-    let iat = (base + IAT_CREATE_FILE_A - IMAGE_BASE) as *mut usize;
-    let hook = create_file_a_hook as usize;
-    if *iat != hook {
-        let orig = *iat;
-        let mut old = 0u32;
-        if VirtualProtect(iat as *mut u8, 4, 0x40, &mut old) != 0 {
-            CF_ORIG.store(orig, std::sync::atomic::Ordering::Relaxed);
-            *iat = hook;
-            let mut ignored = 0u32;
-            let _ = VirtualProtect(iat as *mut u8, 4, old, &mut ignored);
-            log_line!("mad: CreateFileA probe installed");
-        }
-    }
-}
-
 #[cfg(test)]
 mod movie_scale_tests {
     use super::{movie_hscale_row_982, movie_hscale_row_avg_9de};
@@ -487,9 +436,6 @@ pub fn install() {
         if !crate::patches::game_loaded() {
             log_line!("mad: nfs4.exe not loaded; presenter patches skipped");
             return;
-        }
-        if std::env::var_os("THRASH_MAD_FILES").is_some() {
-            install_file_probe();
         }
         // Retail forces the CPU primary surface; THRASH_MAD_GPU keeps the
         // game's own textured movie path instead (debug switch to compare).

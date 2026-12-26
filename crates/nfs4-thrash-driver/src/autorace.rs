@@ -1,3 +1,4 @@
+#![allow(dead_code)] // retained x86-only autorace diagnostic helpers
 //! Test-only: trigger the retail menu's `racenow` action without DirectInput.
 //!
 //! The menu stores its current object in `dword_661A0C`; `sub_47EE80(menu,
@@ -159,7 +160,7 @@ fn scan_and_trigger() -> bool {
                 // Pretend two players are present so racenow takes the start path
                 // instead of returning 6.
                 std::ptr::write_volatile((b + 0x7C4BEC - IMAGE_BASE) as *mut u32, 2);
-                let r = key_action(b + KEY_ACTION - IMAGE_BASE, base_addr);
+                let _ = key_action(b + KEY_ACTION - IMAGE_BASE, base_addr);
                 log_line!(format!("autorace: table key_action returned {r}"));
                 return true;
             }
@@ -172,12 +173,12 @@ fn poll() {
     static LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if !LOADED.swap(true, std::sync::atomic::Ordering::Relaxed) {
         let name = c"main";
-        let r = unsafe { load_menu(name) };
+        let _ = unsafe { load_menu(name) };
         log_line!(format!("autorace: load_menu(main) returned {r}"));
         unsafe {
             if let Some(m) = find_main_menu() {
                 std::ptr::write_volatile((base() + CURRENT_MENU - IMAGE_BASE) as *mut u32, m);
-                let c = init_menu(m);
+                let _ = init_menu(m);
                 log_line!(format!("autorace: main menu={m:#x} init={c}"));
             } else {
                 log_line!("autorace: main menu object not found");

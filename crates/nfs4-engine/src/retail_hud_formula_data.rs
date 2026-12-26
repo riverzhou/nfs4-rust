@@ -1,3 +1,4 @@
+#![allow(dead_code)] // generated retail evidence data; kept for cross-reference/alignment
 //! Round386: executable formulas for seven HUD-range journal draws whose
 //! builders were recovered offline (Round385):
 //!   * 4D4490 -> main draws 7158..7160 (three rect3 tachometer atlas quads)

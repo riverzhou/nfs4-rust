@@ -91,6 +91,7 @@ impl SceneEnv {
 }
 
 impl Billboard {
+    #[allow(dead_code)] // retained per-billboard API; hot path uses position_with_scale
     fn position(&self, camera: Vec3) -> Vec3 {
         self.position_with_scale(camera, SceneEnv::from_env().tree_scale)
     }

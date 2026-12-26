@@ -82,7 +82,7 @@ pub fn install_hud_stage_hook() {
             0xE8, 0, 0, 0, 0,    // call original 0x511320
             0xC3, // ret
         ];
-        let rel_before = (hud_stage_before as usize as i64 - (tramp as i64 + 7)) as i32;
+        let rel_before = (hud_stage_before as *const () as usize as i64 - (tramp as i64 + 7)) as i32;
         code[3..7].copy_from_slice(&rel_before.to_le_bytes());
         let rel_orig = (original as i64 - (tramp as i64 + 14)) as i32;
         code[10..14].copy_from_slice(&rel_orig.to_le_bytes());
@@ -135,7 +135,7 @@ unsafe fn install_scene_restore_hooks(base: usize) {
         ];
         let rel_orig = (original as i64 - (tramp as i64 + 5)) as i32;
         code[1..5].copy_from_slice(&rel_orig.to_le_bytes());
-        let rel_after = (scene_restore_after as usize as i64 - (tramp as i64 + 12)) as i32;
+        let rel_after = (scene_restore_after as *const () as usize as i64 - (tramp as i64 + 12)) as i32;
         code[8..12].copy_from_slice(&rel_after.to_le_bytes());
         std::ptr::copy_nonoverlapping(code.as_ptr(), tramp, code.len());
         let _ = FlushInstructionCache(GetCurrentProcess(), tramp, code.len());
@@ -208,11 +208,11 @@ pub fn install_hook() {
             0x8D, 0x64, 0x24, 0x04, // lea esp,[esp+4] (does not touch EFLAGS)
             0xC3, // ret
         ];
-        let rel_obs = (observe as usize as i64 - (tramp as i64 + 7)) as i32;
+        let rel_obs = (observe as *const () as usize as i64 - (tramp as i64 + 7)) as i32;
         code[3..7].copy_from_slice(&rel_obs.to_le_bytes());
         let rel_orig = (original as i64 - (tramp as i64 + 15)) as i32;
         code[11..15].copy_from_slice(&rel_orig.to_le_bytes());
-        let rel_post = (observe_post as usize as i64 - (tramp as i64 + 26)) as i32;
+        let rel_post = (observe_post as *const () as usize as i64 - (tramp as i64 + 26)) as i32;
         code[22..26].copy_from_slice(&rel_post.to_le_bytes());
         std::ptr::copy_nonoverlapping(code.as_ptr(), tramp, code.len());
         let _ = FlushInstructionCache(GetCurrentProcess(), tramp, code.len());

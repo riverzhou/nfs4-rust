@@ -53,6 +53,7 @@ fn rd_f32(va: usize) -> Option<f32> {
     game_global_u32(va).map(f32::from_bits)
 }
 
+#[allow(dead_code)] // retained protected-write helper
 fn wr_f32(va: usize, v: f32) {
     game_set_u32(va, v.to_bits());
 }
@@ -386,7 +387,7 @@ pub fn install_hook() {
         code.push(0x9C); // pushfd
         code.push(0x60); // pushad
         code.push(0xE8);
-        let hook = hud_reflow_hook as usize as i64;
+        let hook = hud_reflow_hook as *const () as usize as i64;
         let rel_hook = (hook - (tramp as i64 + code.len() as i64 + 4)) as i32;
         code.extend_from_slice(&rel_hook.to_le_bytes());
         code.push(0x61); // popad

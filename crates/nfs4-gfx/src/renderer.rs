@@ -1,3 +1,7 @@
+// Headless no-SDL, non-Windows builds (tools/32-bit-driver core) never
+// construct Renderer: its SDL/Windows window entry points are intentionally
+// unused there. This allowance is scoped to the renderer module tree only.
+#![cfg_attr(all(not(feature = "sdl"), not(windows)), allow(dead_code, unused_variables, unused_mut, unreachable_code, unused_assignments))]
 //! Vulkan backend for the NFS4 THRASH driver.
 //!
 //! The renderer is deliberately close to the capabilities of the 1999 Direct3D

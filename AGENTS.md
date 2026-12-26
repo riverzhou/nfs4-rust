@@ -12,6 +12,7 @@
 > [docs/GOLD_STANDARD_TICK451_TICK640.md](docs/GOLD_STANDARD_TICK451_TICK640.md)。
 > 所有渲染/像素对齐一律以这两套为准；旧的抓内存/vulkan 数据已作废（只作参考，将删）。
 > **🛠 工具操作手册（给用户也给 AI）**：[docs/STATE_TOOLS_MANUAL.md](docs/STATE_TOOLS_MANUAL.md) — nfs4-state-render / nfs4-state-dump 的用法、坑与验收命令；动这两个工具前先读。
+> **📌 新会话先读交接**：[docs/HANDOFF_2026-12-26_NEXT_SESSION.md](docs/HANDOFF_2026-12-26_NEXT_SESSION.md) — 现状（A 0 / B 1 px）、交付物、规则与下一步。
 
 本文件是仓库的“硬约束 + 工作流 + 当前交接”。**开始任何工作前先读本文件、README 与
 `docs/ASSET_FORMATS_STATUS.md`**；涉及图形先读 `docs/THRASH_API.md`。

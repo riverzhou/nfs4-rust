@@ -156,6 +156,38 @@ fn cloud_color_parts(c: u32) -> [f32; 4] {
     ]
 }
 
+/// Round738: `sub_4CA9F0` column-1 (up) dot in x87 80-bit, from the IDA
+/// disassembly (0x4caa1d..0x4caa66):
+///   fld p.y; fsub cam.y; fmul up.y; fld p.x; fmul up.x; faddp;
+///   fld p.z; fmul up.z; faddp; fstp dword
+/// i.e. the `p.y - cam.y` subtraction is NOT stored to f32 before the
+/// multiply, and the two adds run at 64-bit mantissa precision.
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[inline]
+fn cloud_dot_up_x87(p: [f32; 3], cam_y: f32, up: [f32; 3]) -> f32 {
+    let mut out: f32 = 0.0;
+    unsafe {
+        core::arch::asm!(
+            "fld dword ptr [{p}+4]",
+            "fsub dword ptr [{c}]",
+            "fmul dword ptr [{u}+4]",
+            "fld dword ptr [{p}]",
+            "fmul dword ptr [{u}]",
+            "faddp st(1), st(0)",
+            "fld dword ptr [{p}+8]",
+            "fmul dword ptr [{u}+8]",
+            "faddp st(1), st(0)",
+            "fstp dword ptr [{o}]",
+            p = in(reg) p.as_ptr(),
+            c = in(reg) &cam_y,
+            u = in(reg) up.as_ptr(),
+            o = in(reg) &mut out,
+            options(nostack),
+        );
+    }
+    out
+}
+
 /// The cloud grid's x/z are camera-relative; y is the world height (`flt_7C8B68`
 /// y values).  Projection matches `sub_454100`/`sub_4CA9F0`:
 ///   v13 = dot(right, d), v14 = dot(up, d), v15 = dot(forward, d)
@@ -194,7 +226,18 @@ fn cloud_project(
             + f64::from(a[2]) * f64::from(b[2])) as f32
     };
     let v13 = dot64(right, d);
-    let v14 = dot64(up, d);
+    // Round738 s4-edge: the retail `sub_4CA9F0` keeps the y-dot's first term
+    // chain in x87 80-bit: `fld p.y; fsub cam.y; fmul up.y; fld p.x; fmul up.x;
+    // faddp; fld p.z; fmul up.z; faddp; fstp dword` (IDA 0x4caa1d..0x4caa66,
+    // column 1 of the matrix at ctx+0x44).  The f32 `p.y - cam.y` store that
+    // `d` above performs, and the f64 two-step sum, round 12 of the 169 grid
+    // vertices 1 ULP high in y (43 trace occurrences) -> 13 of the 14 R736
+    // residual pixels.  x/rhw columns already matched with dot64.
+    let v14 = if cfg!(any(target_arch = "x86", target_arch = "x86_64")) {
+        cloud_dot_up_x87(p, cam[1], up)
+    } else {
+        dot64(up, d)
+    };
     let v15 = dot64(forward, d);
     let mut flag = 0u32;
     if !(v15 > 1e-6) {
@@ -1988,5 +2031,30 @@ mod tests {
             cv(1000.0, 600.0, 0.00055),
         ];
         assert_eq!(cloud_clip_triangle_with_near(front).len(), 3);
+    }
+
+    /// Round738 s4-edge: `sub_4CA9F0`'s up-dot keeps `p.y - cam.y` on the x87
+    /// stack (`fld; fsub; fmul`) and accumulates in 80-bit.  The five tick640
+    /// cloud-grid vertices below were the 1-ULP y misses of R731 (the old f32
+    /// difference + f64 dot gave 0x4382fa06 etc.); retail's oracle VB row is
+    /// the next f32, produced by this chain.
+    #[test]
+    fn round738_x87_up_dot_fixes_the_tick640_cloud_grid_y_ulp() {
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        {
+            let cam_y = f32::from_bits(0x41264c64);
+            let up = [0x3e003cf4u32, 0x3f7cec31, 0xbdb99dd2].map(f32::from_bits);
+            let cases: [([u32; 3], u32); 5] = [
+                ([0x44160000, 0x432bf5af, 0xc3960000], 0x4382fa05),
+                ([0x44160000, 0x432c60f0, 0x43160000], 0x435d9514),
+                ([0x44834000, 0x43075c73, 0xc4ce4000], 0x43ca4080),
+                ([0x44bb8000, 0x4313b92d, 0xc3960000], 0x43af5bd8),
+                ([0x45160000, 0x42dc7887, 0xc3960000], 0x43d531dc),
+            ];
+            for (pb, want) in cases {
+                let p = pb.map(f32::from_bits);
+                assert_eq!(cloud_dot_up_x87(p, cam_y, up).to_bits(), want, "{pb:08x?}");
+            }
+        }
     }
 }

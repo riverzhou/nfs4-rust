@@ -213,7 +213,10 @@ impl SectorViewport {
     /// `projection::RETAIL_NDC_Y_SHIFT` fraction).  These are all the tick451
     /// values scaled to the current frame.
     pub fn main_for_frame(width: f32, height: f32, fov_y: f32) -> Self {
-        let proj = 0.5 * height / (0.5 * fov_y).tan();
+        // Round744: `sub_453F10` computes the scale with the CRT double `tan`
+        // and double divide, then stores f32 (same as `RetailView::from_camera`).
+        // The f32 `tan` here was one ULP high at the tick451 fov.
+        let proj = ((f64::from(height) / (f64::from(fov_y) * 0.5).tan()) * 0.5) as f32;
         Self {
             min_x: 0.0,
             max_x: width,
@@ -231,7 +234,8 @@ impl SectorViewport {
     /// `draw_live_mirror` uses).  Centre = the rect centre; projection scale =
     /// the main pass (the tick320 capture only pinned the guard numbers).
     pub fn mirror_for_frame(width: f32, height: f32, fov_y: f32) -> Self {
-        let proj = 0.5 * height / (0.5 * fov_y).tan();
+        // Round744: same `sub_453F10` double-tan scale as the main viewport.
+        let proj = ((f64::from(height) / (f64::from(fov_y) * 0.5).tan()) * 0.5) as f32;
         let min_x = 1380.0 / 3840.0 * width;
         let max_x = 2245.0 / 3840.0 * width;
         let min_y = 14.0 / 2160.0 * height;
@@ -1555,5 +1559,19 @@ mod tests {
             133,
             &cands
         ));
+    }
+
+    /// Round744: the viewport's projection scale must use the same
+    /// `sub_453F10` double `tan`/divide as `RetailView::from_camera`; the old
+    /// all-f32 expression rounded the tick451 4K scale one ULP high.
+    #[test]
+    fn round744_sector_viewport_projection_matches_the_retail_f64_tan() {
+        let fov = 73.47985f32.to_radians();
+        let m = SectorViewport::main_for_frame(3840.0, 2160.0, fov);
+        assert_eq!(m.proj_h.to_bits(), 0x44B4_DA6E);
+        assert_eq!(m.proj_v.to_bits(), 0xC4B4_DA6E);
+        let r = SectorViewport::mirror_for_frame(3840.0, 2160.0, fov);
+        assert_eq!(r.proj_h, m.proj_h);
+        assert_eq!(r.proj_v, m.proj_v);
     }
 }

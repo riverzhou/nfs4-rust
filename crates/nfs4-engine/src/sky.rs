@@ -156,15 +156,18 @@ fn cloud_color_parts(c: u32) -> [f32; 4] {
     ]
 }
 
-/// Pure-Rust cloud up-dot (Round743): R738's x87 inline asm was removed from
-/// the formal path.  `p.y - cam.y` is rounded to f32 first and the three-term
-/// sum is evaluated in f64.  That is 1 ULP away from retail's 80-bit x87
-/// `sub_4CA9F0` result for 12 tick640 grid vertices (the accepted gap).
+/// Pure-Rust cloud up-dot (Round744): all three `d` components are kept in
+/// f64, including `p.y - cam.y`.  R743 computed the difference in f32 first,
+/// which left 12 tick640 grid vertices one f32 ULP high (13 AA-edge pixels).
+/// The retail `sub_4CA9F0` x87 stack keeps the difference and every product
+/// / add at 53-bit precision (`FPCW=0x027F`) with a single `fstp dword`.
+/// f64 is that same 53-bit arithmetic (Round414), so no asm / soft-float is
+/// needed.  The summation order matches the disassembly `y, x, z`.
 fn cloud_dot_up_f64(p: [f32; 3], cam_y: f32, up: [f32; 3]) -> f32 {
-    let d = [p[0], p[1] - cam_y, p[2]];
-    (f64::from(up[0]) * f64::from(d[0])
-        + f64::from(up[1]) * f64::from(d[1])
-        + f64::from(up[2]) * f64::from(d[2])) as f32
+    let dx = f64::from(p[0]);
+    let dy = f64::from(p[1]) - f64::from(cam_y);
+    let dz = f64::from(p[2]);
+    (f64::from(up[1]) * dy + f64::from(up[0]) * dx + f64::from(up[2]) * dz) as f32
 }
 
 /// The cloud grid's x/z are camera-relative; y is the world height (`flt_7C8B68`
@@ -198,20 +201,19 @@ fn cloud_project(
     // stack (`fld 5B0950; fmul v19; fmul v13; fld 680F98; faddp; fstp`)
     // with ONE final f32 store: `cx + (focal*rhw)*v13`, not
     // `cx + focal*v13/v15` in stepwise f32.
-    let d = [p[0], p[1] - cam[1], p[2]];
-    let dot64 = |a: [f32; 3], b: [f32; 3]| -> f32 {
-        (f64::from(a[0]) * f64::from(b[0])
-            + f64::from(a[1]) * f64::from(b[1])
-            + f64::from(a[2]) * f64::from(b[2])) as f32
+    // Round744: keep the camera-relative difference in f64 for all three
+    // dots.  Round668/R743 rounded `p.y - cam.y` to f32 before the dot, but
+    // `sub_4CA9F0` keeps it on the x87 stack (53-bit PC, Round414): the f32
+    // store was the only reason 12 tick640 grid vertices were one ULP high.
+    let dx = f64::from(p[0]);
+    let dy = f64::from(p[1]) - f64::from(cam[1]);
+    let dz = f64::from(p[2]);
+    let dot64 = |a: [f32; 3]| -> f32 {
+        (f64::from(a[0]) * dx + f64::from(a[1]) * dy + f64::from(a[2]) * dz) as f32
     };
-    let v13 = dot64(right, d);
-    // Round743 purity: R738's x87 inline-asm up-dot is gone.  The formal path
-    // uses the pure-Rust f64 up-dot (same f32 `p.y - cam.y` as `d` above);
-    // retail keeps that difference and the adds on the 80-bit x87 stack, so
-    // this is 1 ULP off for 12 tick640 grid vertices (13 of the R736 residual
-    // pixels).  That precision gap is accepted in exchange for no inline asm.
+    let v13 = dot64(right);
     let v14 = cloud_dot_up_f64(p, cam[1], up);
-    let v15 = dot64(forward, d);
+    let v15 = dot64(forward);
     let mut flag = 0u32;
     if !(v15 > 1e-6) {
         flag |= 16;
@@ -801,9 +803,12 @@ struct StripPoint {
 
 fn strip_norm3(v: [f32; 3]) -> [f32; 3] {
     // sub_547600/sub_547090: x87 53-bit precision (FPCW 0x027F) sum, sqrt,
-    // 1/sqrt and the three products, each stored as f32.
-    let l =
-        (v[0] as f64 * v[0] as f64 + v[1] as f64 * v[1] as f64 + v[2] as f64 * v[2] as f64).sqrt();
+    // 1/sqrt and the three products, each stored as f32.  sub_547600 sums
+    // y^2 + x^2 + z^2 in that order; Round744 matches it (f64 keeps both add
+    // ends unrounded until the single f32 store).
+    let l = ((v[1] as f64 * v[1] as f64 + v[0] as f64 * v[0] as f64)
+        + v[2] as f64 * v[2] as f64)
+        .sqrt();
     let inv = 1.0 / l;
     [
         (v[0] as f64 * inv) as f32,
@@ -2006,12 +2011,11 @@ mod tests {
         assert_eq!(cloud_clip_triangle_with_near(front).len(), 3);
     }
 
-    /// Round743 purity: the R738 x87 asm up-dot was removed in favour of the
-    /// pure-Rust f64 fallback.  These five tick640 cloud-grid vertices matched
-    /// retail's 80-bit oracle bit-exactly in R738; the f64 fallback is the
-    /// previous pure-Rust value (1 ULP away).  Accepted precision gap.
+    /// Round744: keeping `p.y - cam.y` in f64 (no intermediate f32 store)
+    /// reproduces retail's x87 up-dot oracle for the five tick640 grid
+    /// vertices that Round743 missed by one f32 ULP.
     #[test]
-    fn round743_f64_up_dot_is_one_ulp_from_the_x87_oracle() {
+    fn round744_f64_up_dot_matches_the_x87_oracle() {
         let cam_y = f32::from_bits(0x41264c64);
         let up = [0x3e003cf4u32, 0x3f7cec31, 0xbdb99dd2].map(f32::from_bits);
         let cases: [([u32; 3], u32, u32); 5] = [
@@ -2021,11 +2025,11 @@ mod tests {
             ([0x44bb8000, 0x4313b92d, 0xc3960000], 0x43af5bd8, 0x43af5bd9),
             ([0x45160000, 0x42dc7887, 0xc3960000], 0x43d531dc, 0x43d531db),
         ];
-        for (pb, oracle, fallback) in cases {
+        for (pb, oracle, round743_f32_diff) in cases {
             let p = pb.map(f32::from_bits);
             let got = cloud_dot_up_f64(p, cam_y, up).to_bits();
-            assert_eq!(got, fallback, "{pb:08x?}");
-            assert_eq!(got.abs_diff(oracle), 1, "{pb:08x?}");
+            assert_eq!(got, oracle, "{pb:08x?}");
+            assert_eq!(got.abs_diff(round743_f32_diff), 1, "{pb:08x?}");
         }
     }
 }

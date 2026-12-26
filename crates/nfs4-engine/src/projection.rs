@@ -197,108 +197,6 @@ pub struct RetailView {
     pub center_y: f32,
 }
 
-// ---------------------------------------------------------------------------
-// Round 737 precision experiment (opt-in, `NFS4_R737_X87_VIEW`): the same
-// view-affine / projection-tail arithmetic as below, but with x87 80-bit
-// intermediates (the retail x86 code's register file) instead of f64.  The
-// default f64 path is unchanged.
-// ---------------------------------------------------------------------------
-
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-fn x87_view_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("NFS4_R737_X87_VIEW").is_ok())
-}
-
-/// p.x*row[0] + p.y*row[1] + p.z*row[2] with 80-bit products/sums, f32 store.
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-#[inline]
-unsafe fn x87_dot3(p: [f32; 3], row: [f32; 3]) -> f32 {
-    let mut o = 0f32;
-    core::arch::asm!(
-        "fld dword ptr [{p}]",
-        "fmul dword ptr [{r}]",
-        "fld dword ptr [{p}+4]",
-        "fmul dword ptr [{r}+4]",
-        "faddp st(1), st(0)",
-        "fld dword ptr [{p}+8]",
-        "fmul dword ptr [{r}+8]",
-        "faddp st(1), st(0)",
-        "fstp dword ptr [{o}]",
-        p = in(reg) p.as_ptr(),
-        r = in(reg) row.as_ptr(),
-        o = in(reg) &mut o as *mut f32,
-    );
-    o
-}
-
-/// (p.x*row[0] + p.y*row[1] + p.z*row[2]) + t, all 80-bit, f32 store.
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-#[inline]
-unsafe fn x87_dot4(p: [f32; 3], row: [f32; 3], t: f32) -> f32 {
-    let mut o = 0f32;
-    let tt = [t];
-    core::arch::asm!(
-        "fld dword ptr [{p}]",
-        "fmul dword ptr [{r}]",
-        "fld dword ptr [{p}+4]",
-        "fmul dword ptr [{r}+4]",
-        "faddp st(1), st(0)",
-        "fld dword ptr [{p}+8]",
-        "fmul dword ptr [{r}+8]",
-        "faddp st(1), st(0)",
-        "fld dword ptr [{t}]",
-        "faddp st(1), st(0)",
-        "fstp dword ptr [{o}]",
-        p = in(reg) p.as_ptr(),
-        r = in(reg) row.as_ptr(),
-        t = in(reg) tt.as_ptr(),
-        o = in(reg) &mut o as *mut f32,
-    );
-    o
-}
-
-/// f32(1 / z) with the division done in x87 80-bit.
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-#[inline]
-unsafe fn x87_recip(z: f32) -> f32 {
-    let mut o = 0f32;
-    let zz = [z];
-    core::arch::asm!(
-        "fld dword ptr [{z}]",
-        "fld1",
-        "fdivrp st(1), st(0)",
-        "fstp dword ptr [{o}]",
-        z = in(reg) zz.as_ptr(),
-        o = in(reg) &mut o as *mut f32,
-    );
-    o
-}
-
-/// ((a*b)*c) + d with all intermediates in x87 80-bit, f32 store.
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-#[inline]
-unsafe fn x87_mul3_add(a: f32, b: f32, c: f32, d: f32) -> f32 {
-    let mut o = 0f32;
-    let aa = [a];
-    let bb = [b];
-    let cc = [c];
-    let dd = [d];
-    core::arch::asm!(
-        "fld dword ptr [{a}]",
-        "fmul dword ptr [{b}]",
-        "fmul dword ptr [{c}]",
-        "fadd dword ptr [{d}]",
-        "fstp dword ptr [{o}]",
-        a = in(reg) aa.as_ptr(),
-        b = in(reg) bb.as_ptr(),
-        c = in(reg) cc.as_ptr(),
-        d = in(reg) dd.as_ptr(),
-        o = in(reg) &mut o as *mut f32,
-    );
-    o
-}
-
 impl RetailView {
     /// Build the retail view affine from the screen-right basis.
     ///
@@ -317,12 +215,6 @@ impl RetailView {
         let basis = [right, up, forward];
         let mut translation = [0.0f32; 3];
         for (i, b) in basis.iter().enumerate() {
-            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-            if x87_view_enabled() {
-                translation[i] =
-                    unsafe { x87_dot3([-position.x, -position.y, -position.z], b.to_array()) };
-                continue;
-            }
             let d = f64::from(-position.x) * f64::from(b.x)
                 + f64::from(-position.y) * f64::from(b.y)
                 + f64::from(-position.z) * f64::from(b.z);
@@ -391,16 +283,6 @@ impl RetailView {
     /// `sub_454100`: affine world→camera with a single f32 rounding at the end.
     #[inline]
     pub fn camera_space(&self, p: Vec3) -> [f32; 3] {
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-        if x87_view_enabled() {
-            unsafe {
-                return [
-                    x87_dot4([p.x, p.y, p.z], self.right, self.translation[0]),
-                    x87_dot4([p.x, p.y, p.z], self.up, self.translation[1]),
-                    x87_dot4([p.x, p.y, p.z], self.forward, self.translation[2]),
-                ];
-            }
-        }
         let px = f64::from(p.x);
         let py = f64::from(p.y);
         let pz = f64::from(p.z);
@@ -515,19 +397,11 @@ impl RetailView {
             // the same secure-rhw guard as sub_453FB0 but keyed on ==1.0f.
             z = f32::from_bits(0x3780_0080);
         }
-        let mut rhw = (1.0f64 / f64::from(z)) as f32;
+        let rhw = (1.0f64 / f64::from(z)) as f32;
         let v3 = f64::from(self.h) * f64::from(rhw);
         let v4 = f64::from(self.v) * f64::from(rhw) * f64::from(p[1]);
-        let mut x = (v3 * f64::from(p[0]) + f64::from(self.center_x)) as f32;
-        let mut y = (v4 + f64::from(self.center_y)) as f32;
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-        if x87_view_enabled() {
-            unsafe {
-                rhw = x87_recip(z);
-                x = x87_mul3_add(self.h, rhw, p[0], self.center_x);
-                y = x87_mul3_add(self.v, rhw, p[1], self.center_y);
-            }
-        }
+        let x = (v3 * f64::from(p[0]) + f64::from(self.center_x)) as f32;
+        let y = (v4 + f64::from(self.center_y)) as f32;
         let z_out = if nfs4_gfx::thrash::retail_depth_remap_enabled() {
             retail_depth_from_rhw(rhw)
         } else {

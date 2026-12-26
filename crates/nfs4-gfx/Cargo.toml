@@ -6,8 +6,13 @@ license.workspace = true
 description = "NFS4 Vulkan Thrash Driver: THRASH-compatible graphics interface on Vulkan"
 
 [features]
-default = ["sdl"]
+default = ["sdl", "host-gamma-state"]
 sdl = ["dep:sdl3"]
+# Round 737: let the standalone engine host take its gamma from THRASH state 46
+# on 32-bit Windows too (same contract the 64-bit host has always used).  The
+# 32-bit retail driver built by nfs4-thrash-driver keeps the default-features
+# = false build and therefore the retail "poll 0x7C3D60" behaviour.
+host-gamma-state = []
 
 [dependencies]
 anyhow.workspace = true

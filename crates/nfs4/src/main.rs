@@ -216,31 +216,61 @@ fn main() -> Result<()> {
     let (pw, ph) = window.size_in_pixels();
     // Round463 debug-only: before spawn, decode v4 captured rival model IDs from overlay raw_ad4+0x1dc.
     if let Ok(path) = std::env::var("NFS4_CAPTURED_STATE_OVERLAY") {
-        if let Some(v) = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) {
+        if let Some(v) = std::fs::read(&path)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        {
             if let Some(rs) = v["tick451_racers"].as_array() {
                 let mut names = Vec::new();
                 let mut phsv = Vec::new();
                 let mut grid_slots = Vec::new();
                 for r in rs.iter().skip(1) {
                     let raw = r["raw_ad4"].as_str().unwrap_or("");
-                    let hx = raw.as_bytes(); let mut bytes = Vec::new();
+                    let hx = raw.as_bytes();
+                    let mut bytes = Vec::new();
                     for k in (0..hx.len()).step_by(2) {
-                        let nib = |c: u8| -> u8 { match c { b'0'..=b'9' => c-b'0', b'a'..=b'f' => c-b'a'+10, b'A'..=b'F' => c-b'A'+10, _ => 0 } };
-                        if k+1<hx.len() { bytes.push((nib(hx[k])<<4)|nib(hx[k+1])); }
+                        let nib = |c: u8| -> u8 {
+                            match c {
+                                b'0'..=b'9' => c - b'0',
+                                b'a'..=b'f' => c - b'a' + 10,
+                                b'A'..=b'F' => c - b'A' + 10,
+                                _ => 0,
+                            }
+                        };
+                        if k + 1 < hx.len() {
+                            bytes.push((nib(hx[k]) << 4) | nib(hx[k + 1]));
+                        }
                     }
-                    if bytes.len() >= 480 { let id = String::from_utf8_lossy(&bytes[476..480]).to_string(); names.push(id); }
+                    if bytes.len() >= 480 {
+                        let id = String::from_utf8_lossy(&bytes[476..480]).to_string();
+                        names.push(id);
+                    }
                     if bytes.len() >= 0xa2c {
                         // Round 696: racer paint HSV (sub_4EDF60 output at
                         // racer+0xA20/+0xA24/+0xA28) so the livery tint uses
                         // this run's palette entry instead of the pairfinal table.
-                        phsv.push(format!("{}:{}:{}", bytes[0xa20], bytes[0xa24], bytes[0xa28]));
+                        phsv.push(format!(
+                            "{}:{}:{}",
+                            bytes[0xa20], bytes[0xa24], bytes[0xa28]
+                        ));
                     }
                     if bytes.len() >= 0x1ec {
-                        grid_slots.push(u32::from_le_bytes([bytes[0x1e8], bytes[0x1e9], bytes[0x1ea], bytes[0x1eb]]) as usize);
+                        grid_slots.push(u32::from_le_bytes([
+                            bytes[0x1e8],
+                            bytes[0x1e9],
+                            bytes[0x1ea],
+                            bytes[0x1eb],
+                        ]) as usize);
                     }
                 }
-                if names.len() == 7 { std::env::set_var("NFS4_CAPTURED_RIVAL_MODELS", names.join(",")); log::warn!("DEBUG captured rival model IDs: {:?}", names); }
-                if phsv.len() == 7 { std::env::set_var("NFS4_CAPTURED_RIVAL_PAINT_HSV", phsv.join(",")); log::warn!("DEBUG captured rival paint HSV: {:?}", phsv); }
+                if names.len() == 7 {
+                    std::env::set_var("NFS4_CAPTURED_RIVAL_MODELS", names.join(","));
+                    log::warn!("DEBUG captured rival model IDs: {:?}", names);
+                }
+                if phsv.len() == 7 {
+                    std::env::set_var("NFS4_CAPTURED_RIVAL_PAINT_HSV", phsv.join(","));
+                    log::warn!("DEBUG captured rival paint HSV: {:?}", phsv);
+                }
                 // Round 697: the livery C12 row and mask are chosen by
                 // RacerInfo+0x6C, the driver-table row id (sub_508610 ->
                 // sub_40A500); the driver name comes from the same table row
@@ -254,17 +284,37 @@ fn main() -> Result<()> {
                     for e in arr {
                         let nm = e["name"].as_str().unwrap_or("").trim();
                         let slot = e["grid_slot"].as_u64().unwrap_or(u64::MAX) as usize;
-                        if slot < 8 && !nm.is_empty() { slot_names[slot] = Some(nm.to_string()); }
+                        if slot < 8 && !nm.is_empty() {
+                            slot_names[slot] = Some(nm.to_string());
+                        }
                     }
                 }
                 if grid_slots.len() == 7 {
-                    let idxs: Vec<Option<usize>> = grid_slots.iter().map(|&slot| {
-                        slot_names.get(slot).and_then(|n| n.as_deref()).and_then(nfs4_engine::retail_car_tint::driver_index_for_name)
-                    }).collect();
+                    let idxs: Vec<Option<usize>> = grid_slots
+                        .iter()
+                        .map(|&slot| {
+                            slot_names
+                                .get(slot)
+                                .and_then(|n| n.as_deref())
+                                .and_then(nfs4_engine::retail_car_tint::driver_index_for_name)
+                        })
+                        .collect();
                     if idxs.iter().all(|i| i.is_some()) {
-                        let spec: Vec<String> = idxs.iter().map(|i| i.unwrap().to_string()).collect();
-                        let named: Vec<String> = grid_slots.iter().zip(idxs.iter())
-                            .map(|(&slot, i)| format!("{}={}", slot_names.get(slot).and_then(|n| n.as_deref()).unwrap_or("?"), i.unwrap()))
+                        let spec: Vec<String> =
+                            idxs.iter().map(|i| i.unwrap().to_string()).collect();
+                        let named: Vec<String> = grid_slots
+                            .iter()
+                            .zip(idxs.iter())
+                            .map(|(&slot, i)| {
+                                format!(
+                                    "{}={}",
+                                    slot_names
+                                        .get(slot)
+                                        .and_then(|n| n.as_deref())
+                                        .unwrap_or("?"),
+                                    i.unwrap()
+                                )
+                            })
                             .collect();
                         std::env::set_var("NFS4_CAPTURED_RIVAL_PALETTE_IDX", spec.join(","));
                         log::warn!("DEBUG captured rival driver name=palette idx: {:?}", named);
@@ -273,12 +323,21 @@ fn main() -> Result<()> {
                     // in RacerInfo slot order, so this run's roster (same
                     // grid_slot -> name mapping, racer array order) reorders
                     // the embedded pairfinal atlas; unset if any name missing.
-                    let roster: Vec<&str> = grid_slots.iter()
-                        .map(|&slot| slot_names.get(slot).and_then(|n| n.as_deref()).unwrap_or(""))
+                    let roster: Vec<&str> = grid_slots
+                        .iter()
+                        .map(|&slot| {
+                            slot_names
+                                .get(slot)
+                                .and_then(|n| n.as_deref())
+                                .unwrap_or("")
+                        })
                         .collect();
                     if roster.iter().all(|n| !n.is_empty()) {
                         std::env::set_var("NFS4_CAPTURED_RIVAL_ROSTER_NAMES", roster.join(","));
-                        log::warn!("DEBUG captured rival roster names (plate atlas cells 1..7): {:?}", roster);
+                        log::warn!(
+                            "DEBUG captured rival roster names (plate atlas cells 1..7): {:?}",
+                            roster
+                        );
                     }
                 }
             }
@@ -290,7 +349,9 @@ fn main() -> Result<()> {
             if let Some(arr) = v["hud_opponents"].as_array() {
                 if let Some(e) = arr
                     .iter()
-                    .find(|e| e["grid_slot"].as_u64() == Some(0) && e["name"].as_str() == Some("River"))
+                    .find(|e| {
+                        e["grid_slot"].as_u64() == Some(0) && e["name"].as_str() == Some("River")
+                    })
                     .or_else(|| arr.iter().find(|e| e["name"].as_str() == Some("River")))
                 {
                     if let Some(p) = e["paint_hsv"].as_array() {
@@ -751,7 +812,10 @@ fn main() -> Result<()> {
     let mut overlay_hud_best_lap_ticks: Option<u32> = None;
     // Round449 debug-only v4 captured-state overlay (env activated; default untouched).
     if let Ok(path) = std::env::var("NFS4_CAPTURED_STATE_OVERLAY") {
-        match std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) {
+        match std::fs::read(&path)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        {
             Some(v) => {
                 let mut poses = Vec::new();
                 let mut bases = Vec::new();
@@ -775,9 +839,11 @@ fn main() -> Result<()> {
                     for (ri, r) in rs.iter().enumerate() {
                         if let Some(p) = r["pos"].as_array() {
                             if p.len() == 3 {
-                                poses.push([p[0].as_f64().unwrap_or(0.0) as f32,
-                                            p[1].as_f64().unwrap_or(0.0) as f32,
-                                            p[2].as_f64().unwrap_or(0.0) as f32]);
+                                poses.push([
+                                    p[0].as_f64().unwrap_or(0.0) as f32,
+                                    p[1].as_f64().unwrap_or(0.0) as f32,
+                                    p[2].as_f64().unwrap_or(0.0) as f32,
+                                ]);
                             }
                         }
                         let mut basis = [[0.0f32; 3]; 3];
@@ -787,12 +853,25 @@ fn main() -> Result<()> {
                             let hx = raw.as_bytes();
                             let mut bytes = Vec::with_capacity(hx.len() / 2);
                             for k in (0..hx.len()).step_by(2) {
-                                let nib = |c: u8| -> u8 { match c { b'0'..=b'9' => c-b'0', b'a'..=b'f' => c-b'a'+10, b'A'..=b'F' => c-b'A'+10, _ => 0 } };
-                                if k + 1 < hx.len() { bytes.push((nib(hx[k]) << 4) | nib(hx[k+1])); }
+                                let nib = |c: u8| -> u8 {
+                                    match c {
+                                        b'0'..=b'9' => c - b'0',
+                                        b'a'..=b'f' => c - b'a' + 10,
+                                        b'A'..=b'F' => c - b'A' + 10,
+                                        _ => 0,
+                                    }
+                                };
+                                if k + 1 < hx.len() {
+                                    bytes.push((nib(hx[k]) << 4) | nib(hx[k + 1]));
+                                }
                             }
                             for (j, off) in [0x34usize, 0x40, 0x4c].iter().enumerate() {
                                 if *off + 12 <= bytes.len() {
-                                    for c in 0..3 { basis[j][c] = f32::from_le_bytes(bytes[off+c*4..off+c*4+4].try_into().unwrap()); }
+                                    for c in 0..3 {
+                                        basis[j][c] = f32::from_le_bytes(
+                                            bytes[off + c * 4..off + c * 4 + 4].try_into().unwrap(),
+                                        );
+                                    }
                                 }
                             }
                             if 0xa4 + 36 <= bytes.len() {
@@ -810,7 +889,9 @@ fn main() -> Result<()> {
                                 }
                             }
                             if 0x988 + 4 <= bytes.len() {
-                                oh_turns.push(f32::from_le_bytes(bytes[0x988..0x98c].try_into().unwrap()));
+                                oh_turns.push(f32::from_le_bytes(
+                                    bytes[0x988..0x98c].try_into().unwrap(),
+                                ));
                             }
                             if 0x98c + 4 <= bytes.len() {
                                 rival_206_paints.push(u32::from_le_bytes(
@@ -864,10 +945,10 @@ fn main() -> Result<()> {
                     )
                     .map(|c| c.with_raw_kind(v["camera_pose_raw_190"].as_str()))
                     {
-                        let (yaw, pitch) =
-                            nfs4_engine::camera::yaw_pitch_from_forward(cam.forward);
-                        let fov_deg =
-                            cam.fov_y_deg.unwrap_or_else(|| engine.camera.fov_y.to_degrees());
+                        let (yaw, pitch) = nfs4_engine::camera::yaw_pitch_from_forward(cam.forward);
+                        let fov_deg = cam
+                            .fov_y_deg
+                            .unwrap_or_else(|| engine.camera.fov_y.to_degrees());
                         engine.set_camera_pose(cam.position, yaw, pitch, fov_deg);
                         // Round 731: the outer chase CameraPoses (kind 3..=6)
                         // rebuild their view basis every frame in `sub_43BB50`:
@@ -985,7 +1066,13 @@ fn main() -> Result<()> {
                         }
                     }
                     log::warn!("NFS4_CAPTURED_STATE_OVERLAY {path}: 8 captured racer centres+bases applied, tick{captured_tick} frozen (start_tick {start_tick})");
-                } else { log::warn!("captured overlay {path}: expected 8 racer positions/bases, got {}/{}", poses.len(), bases.len()); }
+                } else {
+                    log::warn!(
+                        "captured overlay {path}: expected 8 racer positions/bases, got {}/{}",
+                        poses.len(),
+                        bases.len()
+                    );
+                }
             }
             None => log::warn!("captured overlay {path}: read/json failed"),
         }
@@ -1215,17 +1302,28 @@ fn main() -> Result<()> {
             for px in lock.pixels.as_chunks_mut::<4>().0 {
                 px.copy_from_slice(&[0, 0, 0, 0]);
             }
-            let offset = 5 * lock.stride + 5 * 4;
-            lock.pixels[offset..offset + 4].copy_from_slice(&[0, 255, 0, 255]);
+            // A block, not a single texel: the lock buffer is drawn with the
+            // game's linear sampler, and a lone texel picks up a small blend
+            // from its transparent neighbours on some drivers (lavapipe gave
+            // FF03B305 instead of FF00FF00).  The block's centre is exact.
+            let marker = 8usize;
+            let w = lock.stride / 4;
+            let h = lock.pixels.len() / lock.stride;
+            let mut put_marker = |x: usize, y: usize| {
+                for row in y..(y + marker).min(h) {
+                    for col in x..(x + marker).min(w) {
+                        let off = row * lock.stride + col * 4;
+                        lock.pixels[off..off + 4].copy_from_slice(&[0, 255, 0, 255]);
+                    }
+                }
+            };
+            put_marker(5, 5);
             // Lock buffers may be window-sized (letterboxed) or logical-sized;
             // write the marker at the logical origin too so both layouts pass.
             let (ox, oy) = engine.logical_offset();
-            let w = lock.pixels.len() / 4 / lock.stride;
-            if (ox as usize) + 5 < w && (oy as usize) + 5 < lock.pixels.len() / lock.stride {
-                let off = ((oy as usize) + 5) * lock.stride + ((ox as usize) + 5) * 4;
-                if off + 4 <= lock.pixels.len() {
-                    lock.pixels[off..off + 4].copy_from_slice(&[0, 255, 0, 255]);
-                }
+            let (mx, my) = (ox as usize + 5, oy as usize + 5);
+            if mx < w && my < h {
+                put_marker(mx, my);
             }
             engine.unlock_window_top(lock);
         }
@@ -1260,21 +1358,24 @@ fn main() -> Result<()> {
                 .map(|p| p[0] & 0x00FF_FFFF == 0x00FF_00FF)
                 .unwrap_or(false);
             // The lockwindow buffer may be logical- or window-sized, so accept the
-            // marker at either origin.
-            let green = [(ox + 5, oy + 5), (5, 5)].iter().any(|&(x, y)| {
-                engine
-                    .thrash
-                    .read_rect(x, y, 1, 1)
-                    .map(|p| p[0] & 0x00FF_FFFF == 0x0000_FF00)
-                    .unwrap_or(false)
-            });
+            // marker at either origin; probe the centre of the 8x8 block.
+            let probe = 5 + 4;
+            let green = [(ox + probe, oy + probe), (probe, probe)]
+                .iter()
+                .any(|&(x, y)| {
+                    engine
+                        .thrash
+                        .read_rect(x, y, 1, 1)
+                        .map(|p| p[0] & 0x00FF_FFFF == 0x0000_FF00)
+                        .unwrap_or(false)
+                });
             let magenta_px = engine
                 .thrash
                 .read_rect(ox + 110, oy + 110, 1, 1)
                 .unwrap_or_default();
             let green_px = engine
                 .thrash
-                .read_rect(ox + 5, oy + 5, 1, 1)
+                .read_rect(ox + probe, oy + probe, 1, 1)
                 .unwrap_or_default();
             log::info!(
                 "selftest pixels: magenta {:08X} green {:08X}",

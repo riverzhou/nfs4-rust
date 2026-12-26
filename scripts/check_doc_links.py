@@ -72,6 +72,21 @@ def targets(text: str):
         yield text.count("\n", 0, m.start()) + 1, dest
 
 
+def non_portable_component(dest: str) -> str | None:
+    """Return a path component that Win32 would silently rewrite, if any.
+
+    Windows strips trailing dots and spaces from each component, so a
+    destination such as ``...`` resolves to the parent directory there while
+    it cannot exist on Linux/macOS. Reject such destinations on every OS
+    instead of letting the result depend on the checkout platform.
+    """
+    raw = dest.split("#", 1)[0].split("?", 1)[0]
+    for component in unquote(raw).replace("\\", "/").split("/"):
+        if component and component not in (".", "..") and component[-1] in ". ":
+            return component
+    return None
+
+
 def main() -> int:
     files = subprocess.check_output(
         ["git", "ls-files", "*.md"], cwd=ROOT, text=True, encoding="utf-8"
@@ -94,6 +109,13 @@ def main() -> int:
                 errors.append(
                     f"{rel}:{lineno}: leading-slash Windows path {dest!r} → "
                     "path.resolve becomes D:\\D:\\...; use D:/... or a relative path"
+                )
+                continue
+            bad = non_portable_component(dest)
+            if bad is not None:
+                errors.append(
+                    f"{rel}:{lineno}: missing local link target {dest!r} "
+                    f"(component {bad!r} ends in a dot/space that Windows strips)"
                 )
                 continue
             if re.match(r"^[A-Za-z]:[\\/]", dest):

@@ -9,7 +9,7 @@
 #![cfg(all(windows, target_arch = "x86"))]
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 #[link(name = "kernel32")]
 extern "system" {
@@ -36,41 +36,59 @@ extern "C" fn map_text_queue_after(marker: u32, old: u32, new: u32) {
     }
 }
 
-core::arch::global_asm!(
-    ".globl _thrash_map_text_producer",
-    "_thrash_map_text_producer:",
-    // Entry: [esp]=return address, [esp+4..0xC]=3 stdcall arguments,
-    // ECX=caller ECX (game stores its marker in the caller frame at [EBP+8]).
-    "push ecx",
-    "mov eax, dword ptr [{cnt}]",
-    "mov ecx, dword ptr [eax]",
-    "xchg ecx, [esp]",
-    "push dword ptr [esp+0x10]",
-    "push dword ptr [esp+0x10]",
-    "push dword ptr [esp+0x10]",
-    "mov eax, dword ptr [{orig}]",
-    "call eax",
-    "pushfd",
-    "pushad",
-    "mov eax, dword ptr [{cnt}]",
-    "mov eax, dword ptr [eax]",
-    "mov edx, dword ptr [esp+0x24]",
-    "push eax",
-    "push edx",
-    "push dword ptr [ebp+8]",
-    "call {after}",
-    "add esp, 12",
-    "popad",
-    "popfd",
-    "add esp, 4",
-    "ret 0x0C",
-    orig = sym MAP_ORIG,
-    cnt = sym MAP_COUNT,
-    after = sym map_text_queue_after,
-);
-
-extern "C" {
-    fn thrash_map_text_producer();
+/// Build the producer trampoline with `VirtualAlloc` + byte copy.
+///
+/// The stub runs at the game call site 0x52F782 and has to see the caller's
+/// ECX (its marker) and EBP (`[ebp+8]` is the saved ECX of the caller frame),
+/// so it is emitted as plain x86 bytes:
+///
+/// ```text
+/// push ecx                    ; save the caller's marker
+/// mov eax,[MAP_COUNT] ; mov ecx,[eax] ; xchg ecx,[esp]
+/// push [esp+0x10] x3          ; the three stdcall arguments
+/// mov eax,[MAP_ORIG] ; call eax
+/// pushfd ; pushad
+/// mov eax,[MAP_COUNT] ; mov eax,[eax] ; mov edx,[esp+0x24]
+/// push eax ; push edx ; push [ebp+8] ; call map_text_queue_after
+/// add esp,12 ; popad ; popfd ; add esp,4 ; ret 12
+/// ```
+fn producer_stub() -> usize {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            use crate::x86code::{call_rel32, mov_eax_mem};
+            let mut c: Vec<u8> = Vec::with_capacity(96);
+            c.push(0x51); // push ecx
+            mov_eax_mem(&mut c, std::ptr::addr_of!(MAP_COUNT) as usize); // mov eax,[MAP_COUNT]
+            c.extend_from_slice(&[0x8B, 0x08]); // mov ecx,[eax]
+            c.extend_from_slice(&[0x87, 0x0C, 0x24]); // xchg ecx,[esp]
+                                                      // The original stub pushed the three stdcall arguments via
+                                                      // [esp+0x10] after the saved-marker push.
+            c.extend_from_slice(&[
+                0xFF, 0x74, 0x24, 0x10, 0xFF, 0x74, 0x24, 0x10, 0xFF, 0x74, 0x24, 0x10,
+            ]);
+            mov_eax_mem(&mut c, std::ptr::addr_of!(MAP_ORIG) as usize); // mov eax,[MAP_ORIG]
+            c.extend_from_slice(&[0xFF, 0xD0]); // call eax
+            c.push(0x9C); // pushfd
+            c.push(0x60); // pushad
+            mov_eax_mem(&mut c, std::ptr::addr_of!(MAP_COUNT) as usize);
+            c.extend_from_slice(&[0x8B, 0x00]); // mov eax,[eax]
+            c.extend_from_slice(&[0x8B, 0x54, 0x24, 0x24]); // mov edx,[esp+0x24]
+            c.push(0x50); // push eax (new count)
+            c.push(0x52); // push edx (old count)
+            c.extend_from_slice(&[0xFF, 0x75, 0x08]); // push dword ptr [ebp+8]
+            call_rel32(&mut c, base, map_text_queue_after as *const () as usize);
+            c.extend_from_slice(&[
+                0x83, 0xC4, 0x0C, // add esp,12
+                0x61, // popad
+                0x9D, // popfd
+                0x83, 0xC4, 0x04, // add esp,4 (saved marker)
+                0xC2, 0x0C, 0x00, // ret 12
+            ]);
+            c
+        })
+        .unwrap_or(0)
+    })
 }
 
 pub fn marker(index: u32) -> bool {
@@ -98,26 +116,20 @@ pub unsafe fn lookup_drawquadmesh_marker(caller: u32, ebp: usize) -> Option<u32>
     if caller != 0x55B8_11 || !HOOK_ACTIVE.load(Ordering::Relaxed) || ebp == 0 {
         return None;
     }
-    let low: usize;
-    let high: usize;
-    core::arch::asm!("mov {}, fs:[8]", out(reg) low);
-    core::arch::asm!("mov {}, fs:[4]", out(reg) high);
     // `ebp` is the game's EBP captured at wrapper entry; retail 0x1001E6F0
     // compares this value (`savedregs = [ebp]` after its own push ebp) against
-    // the stack range, then walks `v6 = *savedregs` one level deeper.
+    // the stack range, then walks `v6 = *savedregs` one level deeper.  The
+    // former TEB fs:[4]/fs:[8] bounds were the readable-stack range; use the
+    // same committed-readable check for every load instead.
     let savedregs = ebp;
-    if savedregs & 3 != 0
-        || savedregs < low
-        || savedregs >= high
-        || high.wrapping_sub(savedregs) < 0x18
-    {
+    if savedregs & 3 != 0 || !crate::gpu::readable_range(savedregs, 0x18) {
         return None;
     }
     if *((savedregs + 0x14) as *const u32) != 0x52F8E7 {
         return None;
     }
     let edx = *(savedregs as *const u32) as usize;
-    if edx & 3 != 0 || edx <= savedregs || edx >= high || edx.wrapping_sub(low) < 8 {
+    if edx & 3 != 0 || edx <= savedregs || edx < 8 || !crate::gpu::readable_range(edx - 8, 4) {
         return None;
     }
     let idx = *((edx - 8) as *const u32);
@@ -159,7 +171,13 @@ pub fn install_hook() -> bool {
         }
         MAP_ORIG.store(original, Ordering::Relaxed);
         MAP_COUNT.store(base + QUEUE_COUNT_VA - IMAGE_BASE, Ordering::Relaxed);
-        let hook = thrash_map_text_producer as usize;
+        let hook = producer_stub();
+        if hook == 0 {
+            crate::log_line(
+                "[DISPLAY] map-text queue producer hook: trampoline allocation failed.",
+            );
+            return false;
+        }
         let rel_hook = (hook as i64 - (site as i64 + 5)) as i32;
         let mut patch = [0xE8u8, 0, 0, 0, 0];
         patch[1..5].copy_from_slice(&rel_hook.to_le_bytes());

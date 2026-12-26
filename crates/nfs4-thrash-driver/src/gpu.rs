@@ -142,19 +142,12 @@ pub fn load_slide_stack(stack: usize) -> bool {
     if stack == 0 {
         return false;
     }
-    // Validate the captured stack pointer against the TEB stack bounds before
-    // scanning up to 0xC4 bytes (a stale/foreign stack pointer must not fault).
-    #[cfg(all(windows, target_arch = "x86"))]
-    {
-        let low: usize;
-        let high: usize;
-        unsafe {
-            core::arch::asm!("mov {}, fs:[8]", out(reg) low);
-            core::arch::asm!("mov {}, fs:[4]", out(reg) high);
-        }
-        if stack < low || stack >= high || high.wrapping_sub(stack) < 0xC4 {
-            return false;
-        }
+    // Validate the captured stack pointer is readable before scanning up to
+    // 0xC4 bytes (a stale/foreign stack pointer must not fault).  The old TEB
+    // fs:[4]/fs:[8] stack bounds are exactly "this range is committed and
+    // readable"; VirtualQuery checks the same property for the captured span.
+    if !readable_range(stack, 0xC4) {
+        return false;
     }
     (0..=0x30usize).any(|i| {
         let v = unsafe { *((stack + i * 4) as *const u32) };
@@ -1263,7 +1256,7 @@ thread_local! {
     static LAST_READABLE: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
 }
 
-fn readable_range(ptr: usize, bytes: usize) -> bool {
+pub(crate) fn readable_range(ptr: usize, bytes: usize) -> bool {
     if ptr == 0 || bytes == 0 {
         return false;
     }

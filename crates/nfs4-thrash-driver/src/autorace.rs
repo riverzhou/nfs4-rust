@@ -50,67 +50,49 @@ fn base() -> u32 {
 }
 
 unsafe fn find_button(f: u32, menu: u32, link: u32) -> u32 {
-    let mut eax = menu;
-    let mut edx = link;
-    std::arch::asm!(
-        "call {f}",
-        f = in(reg) f as usize,
-        inout("eax") eax,
-        inout("edx") edx,
-        out("ecx") _,
-        out("ebx") _,
-        clobber_abi("C"),
-    );
-    eax
+    let mut regs = crate::x86code::CallRegs {
+        eax: menu,
+        edx: link,
+        target: f,
+        ..Default::default()
+    };
+    crate::x86code::call_with_regs(&mut regs)
 }
 
 unsafe fn key_action(f: u32, button: u32) -> u32 {
-    let mut eax = button;
-    let mut ecx = 13u32;
-    let mut ebx = 13u32;
-    std::arch::asm!(
-        "call {f}",
-        f = in(reg) f as usize,
-        inout("eax") eax,
-        inout("ecx") ecx,
-        inout("ebx") ebx,
-        out("edx") _,
-        clobber_abi("C"),
-    );
-    eax
+    let mut regs = crate::x86code::CallRegs {
+        eax: button,
+        ecx: 13,
+        ebx: 13,
+        target: f,
+        ..Default::default()
+    };
+    crate::x86code::call_with_regs(&mut regs)
 }
 
 unsafe fn load_menu(name: &CStr) -> u32 {
     let b = base();
     let mut buf = vec![0u8; 0x2000];
-    let mut eax = name.as_ptr() as u32;
-    let mut edx = 1u32;
-    let mut ecx = buf.as_mut_ptr() as u32;
-    let mut ebx = 1u32;
-    std::arch::asm!(
-        "call {f}",
-        f = in(reg) (b + LOAD_MENU - IMAGE_BASE) as usize,
-        inout("eax") eax,
-        inout("edx") edx,
-        inout("ecx") ecx,
-        inout("ebx") ebx,
-        clobber_abi("C"),
-    );
-    eax
+    let mut regs = crate::x86code::CallRegs {
+        eax: name.as_ptr() as u32,
+        edx: 1,
+        ecx: buf.as_mut_ptr() as u32,
+        ebx: 1,
+        target: b + LOAD_MENU - IMAGE_BASE,
+        ..Default::default()
+    };
+    crate::x86code::call_with_regs(&mut regs)
 }
 
 unsafe fn init_menu(menu_obj: u32) -> u32 {
     let b = base();
-    let mut eax = menu_obj;
-    let mut ecx = 1u32;
-    std::arch::asm!(
-        "call {f}",
-        f = in(reg) (b + INIT_MENU - IMAGE_BASE) as usize,
-        inout("eax") eax,
-        inout("ecx") ecx,
-        clobber_abi("C"),
-    );
-    eax
+    let mut regs = crate::x86code::CallRegs {
+        eax: menu_obj,
+        ecx: 1,
+        target: b + INIT_MENU - IMAGE_BASE,
+        ..Default::default()
+    };
+    crate::x86code::call_with_regs(&mut regs)
 }
 
 unsafe fn find_main_menu() -> Option<u32> {
@@ -131,14 +113,12 @@ unsafe fn find_main_menu() -> Option<u32> {
 
 unsafe fn configure_menu() -> u32 {
     let b = base();
-    let mut eax = b + MENU_STRUCT;
-    std::arch::asm!(
-        "call {f}",
-        f = in(reg) (b + CONFIGURE_MENU - IMAGE_BASE) as usize,
-        inout("eax") eax,
-        clobber_abi("C"),
-    );
-    eax
+    let mut regs = crate::x86code::CallRegs {
+        eax: b + MENU_STRUCT,
+        target: b + CONFIGURE_MENU - IMAGE_BASE,
+        ..Default::default()
+    };
+    crate::x86code::call_with_regs(&mut regs)
 }
 
 fn cstr_eq(ptr: u32, needle: &[u8]) -> bool {

@@ -547,34 +547,50 @@ mod x86 {
         }
     }
 
-    #[unsafe(naked)]
-    unsafe extern "C" fn call_game_44e620(_ptr: u32) -> u32 {
-        core::arch::naked_asm!(
-            "mov eax, [esp + 4]",
-            "mov ecx, eax",
-            "call dword ptr [{slot}]",
-            "ret",
-            slot = sym GAME_44E620,
-        );
+    // 0x44E620 / 0x4F02B0 are game usercall functions: the pointer argument
+    // arrives in EAX (ECX = EAX) and the callee preserves EBX/ESI/EDI/EBP in
+    // the 0x4F02B0 wrapper.  Encode that calling sequence once as a tiny
+    // `VirtualAlloc` trampoline instead of writing it in assembly.
+    unsafe fn call_game_44e620(ptr: u32) -> u32 {
+        static STUB: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        let stub = *STUB.get_or_init(|| {
+            crate::x86code::alloc_code(|_base| {
+                let mut c: Vec<u8> = Vec::with_capacity(20);
+                c.extend_from_slice(&[0x8B, 0x44, 0x24, 0x04]); // mov eax,[esp+4]
+                c.extend_from_slice(&[0x89, 0xC1]); // mov ecx,eax
+                crate::x86code::call_slot(&mut c, std::ptr::addr_of!(GAME_44E620) as usize);
+                c.push(0xC3); // ret
+                c
+            })
+            .unwrap_or(0)
+        });
+        if stub == 0 {
+            return 0;
+        }
+        let f: unsafe extern "C" fn(u32) -> u32 = std::mem::transmute(stub);
+        f(ptr)
     }
 
-    #[unsafe(naked)]
-    unsafe extern "C" fn call_game_4f02b0(_ptr: u32) -> u32 {
-        core::arch::naked_asm!(
-            "push ebx",
-            "push esi",
-            "push edi",
-            "push ebp",
-            "mov eax, [esp + 20]",
-            "mov ecx, eax",
-            "call dword ptr [{slot}]",
-            "pop ebp",
-            "pop edi",
-            "pop esi",
-            "pop ebx",
-            "ret",
-            slot = sym GAME_4F02B0,
-        );
+    unsafe fn call_game_4f02b0(ptr: u32) -> u32 {
+        static STUB: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        let stub = *STUB.get_or_init(|| {
+            crate::x86code::alloc_code(|_base| {
+                let mut c: Vec<u8> = Vec::with_capacity(32);
+                c.extend_from_slice(&[0x53, 0x56, 0x57, 0x55]); // push ebx,esi,edi,ebp
+                c.extend_from_slice(&[0x8B, 0x44, 0x24, 0x14]); // mov eax,[esp+20]
+                c.extend_from_slice(&[0x89, 0xC1]); // mov ecx,eax
+                crate::x86code::call_slot(&mut c, std::ptr::addr_of!(GAME_4F02B0) as usize);
+                c.extend_from_slice(&[0x5D, 0x5F, 0x5E, 0x5B]); // pop ebp,edi,esi,ebx
+                c.push(0xC3); // ret
+                c
+            })
+            .unwrap_or(0)
+        });
+        if stub == 0 {
+            return 0;
+        }
+        let f: unsafe extern "C" fn(u32) -> u32 = std::mem::transmute(stub);
+        f(ptr)
     }
 
     /// `0x10017620`: conditionally replace the headlight pose with the
@@ -1086,247 +1102,185 @@ mod x86 {
     }
 
     // -----------------------------------------------------------------------
-    // Naked wrappers.  They preserve EFLAGS/all registers around the Rust
-    // callback and reproduce the replaced game instructions.
+    // Hook trampolines.  Each one is built from plain bytes into a
+    // `VirtualAlloc` page (see `crate::x86code`): save EFLAGS/all registers,
+    // call the Rust callback, restore, then replay the replaced game
+    // instructions and jump through the runtime continuation slot.  Building
+    // the stubs as data keeps the hook semantics identical to the old naked
+    // wrappers without any assembly syntax.
     // -----------------------------------------------------------------------
 
-    #[unsafe(naked)]
-    unsafe extern "C" fn wrapper_50dfab() {
-        core::arch::naked_asm!(
-            "pushfd",
-            "pushad",
-            "push ebp",
-            "call {cb}",
-            "add esp, 4",
-            "popad",
-            "popfd",
-            "lea ebx, [ebp - 0x132]",
-            "jmp dword ptr [{cont}]",
-            cb = sym hook_177e0,
-            cont = sym CONT_50DFAB,
-        );
+    macro_rules! hook_stub {
+        ($name:ident, $build:expr) => {
+            fn $name() -> Option<usize> {
+                static STUB: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+                let addr = *STUB.get_or_init(|| crate::x86code::alloc_code($build).unwrap_or(0));
+                (addr != 0).then_some(addr)
+            }
+        };
     }
 
-    #[unsafe(naked)]
-    unsafe extern "C" fn wrapper_50cc5c() {
-        core::arch::naked_asm!(
-            "pushfd",
-            "pushad",
-            "push ebp",
-            "call {cb}",
-            "add esp, 4",
-            "popad",
-            "popfd",
-            "mov ecx, [ebp - 0x14]",
-            "add ecx, 0x38",
-            "jmp dword ptr [{cont}]",
-            cb = sym hook_16180,
-            cont = sym CONT_50CC5C,
-        );
-    }
+    hook_stub!(stub_wrapper_50dfab, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(48);
+        c.extend_from_slice(&[0x9C, 0x60, 0x55]); // pushfd ; pushad ; push ebp
+        crate::x86code::call_rel32(&mut c, base, hook_177e0 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x04, 0x61, 0x9D]); // add esp,4 ; popad ; popfd
+        c.extend_from_slice(&[0x8D, 0x9D, 0xCE, 0xFE, 0xFF, 0xFF]); // lea ebx,[ebp-0x132]
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(CONT_50DFAB) as usize);
+        c
+    });
 
-    #[unsafe(naked)]
-    unsafe extern "C" fn wrapper_50cdc2() {
-        core::arch::naked_asm!(
-            "add edx, 0x93c",
-            "pushfd",
-            "pushad",
-            "push ebp",
-            "call {cb}",
-            "add esp, 4",
-            "test eax, eax",
-            "jz 2f",
-            "mov [esp + 0x14], eax",
-            "2:",
-            "popad",
-            "popfd",
-            "jmp dword ptr [{cont}]",
-            cb = sym hook_16290,
-            cont = sym CONT_50CDC2,
-        );
-    }
+    hook_stub!(stub_wrapper_50cc5c, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(48);
+        c.extend_from_slice(&[0x9C, 0x60, 0x55]); // pushfd ; pushad ; push ebp
+        crate::x86code::call_rel32(&mut c, base, hook_16180 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x04, 0x61, 0x9D]); // add esp,4 ; popad ; popfd
+        c.extend_from_slice(&[0x8B, 0x4D, 0xEC]); // mov ecx,[ebp-0x14]
+        c.extend_from_slice(&[0x83, 0xC1, 0x38]); // add ecx,0x38
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(CONT_50CC5C) as usize);
+        c
+    });
 
-    #[unsafe(naked)]
-    unsafe extern "C" fn wrapper_50ec5e() {
-        core::arch::naked_asm!(
-            "pushfd",
-            "pushad",
-            "push edx",
-            "push eax",
-            "call {cb}",
-            "add esp, 8",
-            "mov [esp + 0x1c], eax",
-            "popad",
-            "popfd",
-            "jmp dword ptr [{cont}]",
-            cb = sym hook_172c0,
-            cont = sym CONT_50EC5E,
-        );
-    }
+    hook_stub!(stub_wrapper_50cdc2, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(56);
+        c.extend_from_slice(&[0x81, 0xC2, 0x3C, 0x09, 0x00, 0x00]); // add edx,0x93C
+        c.extend_from_slice(&[0x9C, 0x60, 0x55]); // pushfd ; pushad ; push ebp
+        crate::x86code::call_rel32(&mut c, base, hook_16290 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x04]); // add esp,4
+        c.extend_from_slice(&[0x85, 0xC0]); // test eax,eax
+        c.extend_from_slice(&[0x74, 0x04]); // jz skip (the 4-byte mov below)
+        c.extend_from_slice(&[0x89, 0x44, 0x24, 0x14]); // mov [esp+0x14],eax
+        c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(CONT_50CDC2) as usize);
+        c
+    });
 
-    #[unsafe(naked)]
-    unsafe extern "C" fn wrapper_521e39() {
-        core::arch::naked_asm!(
-            "pushfd",
-            "pushad",
-            "push ebp",
-            "call {cb}",
-            "add esp, 4",
-            "popad",
-            "popfd",
-            "mov eax, [ebp - 4]",
-            "mov edx, [eax + 0xc]",
-            "jmp dword ptr [{cont}]",
-            cb = sym hook_16d90,
-            cont = sym CONT_521E39,
-        );
-    }
+    hook_stub!(stub_wrapper_50ec5e, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(48);
+        c.extend_from_slice(&[0x9C, 0x60, 0x52, 0x50]); // pushfd ; pushad ; push edx ; push eax
+        crate::x86code::call_rel32(&mut c, base, hook_172c0 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x08]); // add esp,8
+        c.extend_from_slice(&[0x89, 0x44, 0x24, 0x1C]); // mov [esp+0x1c],eax
+        c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(CONT_50EC5E) as usize);
+        c
+    });
 
-    #[unsafe(naked)]
-    unsafe extern "C" fn wrapper_521adf() {
-        core::arch::naked_asm!(
-            "pushfd",
-            "pushad",
-            "push ebp",
-            "call {cb}",
-            "add esp, 4",
-            "popad",
-            "popfd",
-            "mov eax, [ebp + 0xc]",
-            "mov ecx, [ebp + 8]",
-            "jmp dword ptr [{cont}]",
-            cb = sym hook_171d0,
-            cont = sym CONT_521ADF,
-        );
-    }
+    hook_stub!(stub_wrapper_521e39, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(48);
+        c.extend_from_slice(&[0x9C, 0x60, 0x55]); // pushfd ; pushad ; push ebp
+        crate::x86code::call_rel32(&mut c, base, hook_16d90 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x04, 0x61, 0x9D]); // add esp,4 ; popad ; popfd
+        c.extend_from_slice(&[0x8B, 0x45, 0xFC]); // mov eax,[ebp-4]
+        c.extend_from_slice(&[0x8B, 0x50, 0x0C]); // mov edx,[eax+0xc]
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(CONT_521E39) as usize);
+        c
+    });
 
-    #[unsafe(naked)]
-    unsafe extern "C" fn wrapper_4d19ef() {
-        core::arch::naked_asm!(
-            "pushfd",
-            "pushad",
-            "push ebp",
-            "call {cb}",
-            "add esp, 4",
-            "popad",
-            "popfd",
-            "mov eax, [ebp + 0x66]",
-            "lea ebx, [ebp - 0xa]",
-            "jmp dword ptr [{cont}]",
-            cb = sym hook_16030,
-            cont = sym CONT_4D19EF,
-        );
-    }
+    hook_stub!(stub_wrapper_521adf, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(48);
+        c.extend_from_slice(&[0x9C, 0x60, 0x55]); // pushfd ; pushad ; push ebp
+        crate::x86code::call_rel32(&mut c, base, hook_171d0 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x04, 0x61, 0x9D]); // add esp,4 ; popad ; popfd
+        c.extend_from_slice(&[0x8B, 0x45, 0x0C]); // mov eax,[ebp+0xc]
+        c.extend_from_slice(&[0x8B, 0x4D, 0x08]); // mov ecx,[ebp+8]
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(CONT_521ADF) as usize);
+        c
+    });
 
-    /// `0x100176C0` replacement at game site 0x432FE0.
-    ///
-    /// Saves EFLAGS/registers, FXSAVE+FNINIT, calls `0x10017620(a1@eax,
-    /// a2@edx)`, replaces the saved EAX slot with its result, FXRSTOR, restores
-    /// EFLAGS/registers, and jumps through `dword_110CF304` (the 7-byte
-    /// original-prologue trampoline).  The original function's RET returns to
-    /// the original caller.
-    #[unsafe(naked)]
-    unsafe extern "C" fn headlight_wrapper() {
-        core::arch::naked_asm!(
-            "pushfd",
-            "pushad",
-            "mov ebp, esp",
-            "sub esp, 0x210",
-            "and esp, 0xfffffff0",
-            "fxsave [esp]",
-            "fninit",
-            "fldcw word ptr [esp]",
-            "push edx",
-            "push eax",
-            "call {cb}",
-            "add esp, 8",
-            "mov [ebp + 0x1c], eax",
-            "fxrstor [esp]",
-            "mov esp, ebp",
-            "popad",
-            "popfd",
-            "jmp dword ptr [{tramp}]",
-            cb = sym headlight_17620,
-            tramp = sym HEADLIGHT_TRAMPOLINE,
-        );
-    }
+    hook_stub!(stub_wrapper_4d19ef, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(48);
+        c.extend_from_slice(&[0x9C, 0x60, 0x55]); // pushfd ; pushad ; push ebp
+        crate::x86code::call_rel32(&mut c, base, hook_16030 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x04, 0x61, 0x9D]); // add esp,4 ; popad ; popfd
+        c.extend_from_slice(&[0x8B, 0x45, 0x66]); // mov eax,[ebp+0x66]
+        c.extend_from_slice(&[0x8D, 0x5D, 0xF6]); // lea ebx,[ebp-0xa]
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(CONT_4D19EF) as usize);
+        c
+    });
 
-    /// `0x10016B80`: call the original 0x527350, then `0x10016450(eax)`, and
-    /// return to the call site continuation.
-    #[unsafe(naked)]
-    unsafe extern "C" fn tire_wrapper_527852() {
-        core::arch::naked_asm!(
-            "call dword ptr [{game}]",
-            "pushfd",
-            "pushad",
-            "push eax",
-            "call {cb}",
-            "add esp, 4",
-            "popad",
-            "popfd",
-            "ret",
-            game = sym GAME_527350,
-            cb = sym tire_16450,
-        );
-    }
+    // `0x100176C0` replacement at game site 0x432FE0.
+    //
+    // Saves EFLAGS/registers, FXSAVE+FNINIT, calls `0x10017620(a1@eax,
+    // a2@edx)`, replaces the saved EAX slot with its result, FXRSTOR, restores
+    // EFLAGS/registers, and jumps through `dword_110CF304` (the 7-byte
+    // original-prologue trampoline).  The original function's RET returns to
+    // the original caller.
+    hook_stub!(stub_headlight_wrapper, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(80);
+        c.extend_from_slice(&[0x9C, 0x60]); // pushfd ; pushad
+        c.extend_from_slice(&[0x89, 0xE5]); // mov ebp,esp
+        c.extend_from_slice(&[0x81, 0xEC, 0x10, 0x02, 0x00, 0x00]); // sub esp,0x210
+        c.extend_from_slice(&[0x83, 0xE4, 0xF0]); // and esp,0xfffffff0
+        c.extend_from_slice(&[0x0F, 0xAE, 0x04, 0x24]); // fxsave [esp]
+        c.extend_from_slice(&[0xDB, 0xE3]); // fninit
+        c.extend_from_slice(&[0xD9, 0x2C, 0x24]); // fldcw word ptr [esp]
+        c.extend_from_slice(&[0x52, 0x50]); // push edx ; push eax
+        crate::x86code::call_rel32(&mut c, base, headlight_17620 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x08]); // add esp,8
+        c.extend_from_slice(&[0x89, 0x45, 0x1C]); // mov [ebp+0x1c],eax
+        c.extend_from_slice(&[0x0F, 0xAE, 0x0C, 0x24]); // fxrstor [esp]
+        c.extend_from_slice(&[0x89, 0xEC]); // mov esp,ebp
+        c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(HEADLIGHT_TRAMPOLINE) as usize);
+        c
+    });
 
-    /// `0x10016BA0`: `0x100164E0(ebp, eax)`, simulate the replaced two movs
-    /// and continue at 0x528598.
-    #[unsafe(naked)]
-    unsafe extern "C" fn tire_wrapper_528592() {
-        core::arch::naked_asm!(
-            "pushfd",
-            "pushad",
-            "push eax",
-            "push ebp",
-            "call {cb}",
-            "add esp, 8",
-            "popad",
-            "popfd",
-            "mov [ebp - 4], eax",
-            "mov edi, [ebp - 4]",
-            "jmp dword ptr [{cont}]",
-            cb = sym tire_164e0,
-            cont = sym CONT_528592,
-        );
-    }
+    // `0x10016B80`: call the original 0x527350, then `0x10016450(eax)`, and
+    // return to the call site continuation.
+    hook_stub!(stub_tire_527852, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(40);
+        crate::x86code::call_slot(&mut c, std::ptr::addr_of!(GAME_527350) as usize);
+        c.extend_from_slice(&[0x9C, 0x60, 0x50]); // pushfd ; pushad ; push eax
+        crate::x86code::call_rel32(&mut c, base, tire_16450 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x04]); // add esp,4
+        c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+        c.push(0xC3); // ret
+        c
+    });
 
-    /// `0x10016BC0`: if `[ebp+0x32]` points at a non-zero dword, call
-    /// `0x100169B0(ebp)` and use its result for the continuation's TEST flags;
-    /// the zero branch preserves the original CMP flags.
-    #[unsafe(naked)]
-    unsafe extern "C" fn tire_wrapper_529699() {
-        core::arch::naked_asm!(
-            "mov eax, [ebp + 0x32]",
-            "cmp dword ptr [eax], 0",
-            "je 2f",
-            "pushfd",
-            "pushad",
-            "push ebp",
-            "call {cb}",
-            "add esp, 4",
-            "mov [esp + 0x1c], eax",
-            "popad",
-            "popfd",
-            "test eax, eax",
-            "mov eax, [ebp + 0x32]",
-            "jmp dword ptr [{cont}]",
-            "2:",
-            "jmp dword ptr [{cont}]",
-            cb = sym tire_169b0,
-            cont = sym CONT_529699,
-        );
-    }
+    // `0x10016BA0`: `0x100164E0(ebp, eax)`, simulate the replaced two movs
+    // and continue at 0x528598.
+    hook_stub!(stub_tire_528592, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(48);
+        c.extend_from_slice(&[0x9C, 0x60, 0x50, 0x55]); // pushfd ; pushad ; push eax ; push ebp
+        crate::x86code::call_rel32(&mut c, base, tire_164e0 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x08, 0x61, 0x9D]); // add esp,8 ; popad ; popfd
+        c.extend_from_slice(&[0x89, 0x45, 0xFC]); // mov [ebp-4],eax
+        c.extend_from_slice(&[0x8B, 0x7D, 0xFC]); // mov edi,[ebp-4]
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(CONT_528592) as usize);
+        c
+    });
 
-    fn wrapper_for(index: usize) -> usize {
+    // `0x10016BC0`: if `[ebp+0x32]` points at a non-zero dword, call
+    // `0x100169B0(ebp)` and use its result for the continuation's TEST flags;
+    // the zero branch preserves the original CMP flags.
+    hook_stub!(stub_tire_529699, |base| {
+        let mut c: Vec<u8> = Vec::with_capacity(64);
+        c.extend_from_slice(&[0x8B, 0x45, 0x32]); // mov eax,[ebp+0x32]
+        c.extend_from_slice(&[0x83, 0x38, 0x00]); // cmp dword ptr [eax],0
+        c.extend_from_slice(&[0x74, 0x1C]); // je the zero branch at the bottom
+        c.extend_from_slice(&[0x9C, 0x60, 0x55]); // pushfd ; pushad ; push ebp
+        crate::x86code::call_rel32(&mut c, base, tire_169b0 as *const () as usize);
+        c.extend_from_slice(&[0x83, 0xC4, 0x04]); // add esp,4
+        c.extend_from_slice(&[0x89, 0x44, 0x24, 0x1C]); // mov [esp+0x1c],eax
+        c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+        c.extend_from_slice(&[0x85, 0xC0]); // test eax,eax
+        c.extend_from_slice(&[0x8B, 0x45, 0x32]); // mov eax,[ebp+0x32]
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(CONT_529699) as usize);
+        crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(CONT_529699) as usize);
+        c
+    });
+
+    fn wrapper_for(index: usize) -> Option<usize> {
         match index {
-            0 => wrapper_50dfab as *const () as usize,
-            1 => wrapper_50cc5c as *const () as usize,
-            2 => wrapper_50cdc2 as *const () as usize,
-            3 => wrapper_50ec5e as *const () as usize,
-            4 => wrapper_521e39 as *const () as usize,
-            5 => wrapper_521adf as *const () as usize,
-            _ => wrapper_4d19ef as *const () as usize,
+            0 => stub_wrapper_50dfab(),
+            1 => stub_wrapper_50cc5c(),
+            2 => stub_wrapper_50cdc2(),
+            3 => stub_wrapper_50ec5e(),
+            4 => stub_wrapper_521e39(),
+            5 => stub_wrapper_521adf(),
+            _ => stub_wrapper_4d19ef(),
         }
     }
 
@@ -1426,7 +1380,14 @@ mod x86 {
         }
         let mut patches: Vec<(usize, Vec<u8>)> = Vec::with_capacity(HOOK_SITES.len());
         for (index, site) in HOOK_SITES.iter().enumerate() {
-            let wrapper = wrapper_for(index);
+            let Some(wrapper) = wrapper_for(index) else {
+                crate::log_line(format!(
+                    "vehicle hooks: {} trampoline allocation failed.",
+                    site.name
+                ));
+                fail_install();
+                return false;
+            };
             let Some(patch) = encode_patch(site, wrapper) else {
                 crate::log_line(format!(
                     "vehicle hooks: {} wrapper is out of rel32 range.",
@@ -1556,7 +1517,14 @@ mod x86 {
             headlight_fail();
             return false;
         };
-        let wrapper = headlight_wrapper as *const () as usize;
+        let Some(wrapper) = stub_headlight_wrapper() else {
+            crate::log_line("headlight hooks: trampoline allocation failed.");
+            unsafe {
+                let _ = VirtualFree(tramp, 0, 0x8000);
+            }
+            headlight_fail();
+            return false;
+        };
         let Some(site_patch) = encode_headlight_site_patch(wrapper) else {
             unsafe {
                 let _ = VirtualFree(tramp, 0, 0x8000);
@@ -1654,17 +1622,22 @@ mod x86 {
         GAME_527350.store(target as u32, Ordering::SeqCst);
         CONT_528592.store(cont2 as u32, Ordering::SeqCst);
         CONT_529699.store(cont3 as u32, Ordering::SeqCst);
-        let Some(p1) = encode_tire_call5(tire_wrapper_527852 as *const () as usize) else {
+        let (Some(w1), Some(w2), Some(w3)) =
+            (stub_tire_527852(), stub_tire_528592(), stub_tire_529699())
+        else {
+            crate::log_line("tire-spray hooks: trampoline allocation failed.");
             tire_fail();
             return false;
         };
-        let Some(p2) = encode_tire_jump6(TIRE_SITE2_VA, tire_wrapper_528592 as *const () as usize)
-        else {
+        let Some(p1) = encode_tire_call5(w1) else {
             tire_fail();
             return false;
         };
-        let Some(p3) = encode_tire_jump6(TIRE_SITE3_VA, tire_wrapper_529699 as *const () as usize)
-        else {
+        let Some(p2) = encode_tire_jump6(TIRE_SITE2_VA, w2) else {
+            tire_fail();
+            return false;
+        };
+        let Some(p3) = encode_tire_jump6(TIRE_SITE3_VA, w3) else {
             tire_fail();
             return false;
         };

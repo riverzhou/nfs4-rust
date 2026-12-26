@@ -219,44 +219,40 @@ pub fn apply_perspective_availability() {
 /// stub clears the disabled bit on the game's Perspective and
 /// Perspective-Cascade option objects, then executes the overwritten
 /// `cmp dword ptr [0x8287D4], 0` and jumps back to 0x4962EC.
-core::arch::global_asm!(
-    ".globl _thrash_perspective_unlock_hook",
-    "_thrash_perspective_unlock_hook:",
-    "push ecx",
-    "push edx",
-    "push eax",
-    "push esi",
-    "push edi",
-    "mov eax, [ebp-8]",
-    "mov edx, 0x597549",
-    "mov ecx, 0x47EE80",
-    "call ecx",
-    "mov esi, eax",
-    "test eax, eax",
-    "jz 1f",
-    "and byte ptr [eax+8], 0xFE",
-    "1:",
-    "mov eax, [ebp-8]",
-    "mov edx, 0x597555",
-    "mov ecx, 0x47EE80",
-    "call ecx",
-    "mov edi, eax",
-    "test eax, eax",
-    "jz 2f",
-    "and byte ptr [eax+8], 0xFE",
-    "2:",
-    "pop edi",
-    "pop esi",
-    "pop eax",
-    "pop edx",
-    "pop ecx",
-    "cmp dword ptr [0x8287D4], 0",
-    "push 0x4962EC",
-    "ret",
-);
-
-extern "C" {
-    fn thrash_perspective_unlock_hook();
+/// Emit the Perspective/Lens-Flare unlock hook trampoline (retail
+/// `0x1001B3C0`).  It runs at game site 0x4962E1, looks up the two options via
+/// `0x47EE80(menu, "GRAPH_PERSP" / "GRAPH_PERSP_CASCADE")` using the game's
+/// EAX/EDX usercall registers, clears bit 0 of their `+8` flags, then
+/// executes the overwritten `cmp dword ptr [0x8287D4], 0` and jumps back.
+fn perspective_unlock_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|_base| {
+            let mut c: Vec<u8> = Vec::with_capacity(96);
+            c.extend_from_slice(&[0x51, 0x52, 0x50, 0x56, 0x57]); // push ecx,edx,eax,esi,edi
+            for option in [0x597549u32, 0x597555] {
+                c.extend_from_slice(&[0x8B, 0x45, 0xF8]); // mov eax,[ebp-8]
+                c.extend_from_slice(&[0xBA]); // mov edx, option-name
+                c.extend_from_slice(&option.to_le_bytes());
+                c.extend_from_slice(&[0xB9]); // mov ecx, 0x47EE80 (find menu option)
+                c.extend_from_slice(&0x47EE80u32.to_le_bytes());
+                c.extend_from_slice(&[0xFF, 0xD1]); // call ecx
+                c.extend_from_slice(&[0x85, 0xC0]); // test eax,eax
+                c.extend_from_slice(&[0x74, 0x04]); // jz skip the flag clear
+                c.extend_from_slice(&[0x80, 0x60, 0x08, 0xFE]); // and byte ptr [eax+8],0xFE
+            }
+            c.extend_from_slice(&[0x5F, 0x5E, 0x58, 0x5A, 0x59]); // pop edi,esi,eax,edx,ecx
+            c.extend_from_slice(&[0x83, 0x3D]); // cmp dword ptr [0x8287D4], 0
+            c.extend_from_slice(&0x0082_87D4u32.to_le_bytes());
+            c.push(0x00);
+            c.push(0x68); // push 0x4962EC
+            c.extend_from_slice(&0x0049_62ECu32.to_le_bytes());
+            c.push(0xC3); // ret
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
 }
 
 /// Install the Perspective/Lens-Flare option unlock hook (retail 0x1001B3C0).
@@ -268,7 +264,10 @@ pub fn apply_perspective_unlock() {
         let expected = [0x80u8, 0x48, 0x08, 0x01, 0x83, 0x3D];
         let target = (game_base() + 0x4962E1 - IMAGE_BASE) as *mut u8;
         let cur = std::slice::from_raw_parts(target, 6);
-        let hook = thrash_perspective_unlock_hook as usize;
+        let Some(hook) = perspective_unlock_stub() else {
+            crate::log_line("retail-patch: Perspective/Lens Flare unlock skipped (no trampoline).");
+            return;
+        };
         let rel = hook as isize - (target as usize as isize + 5);
         let mut bytes = [0u8; 6];
         // Retail 0x1001B3C0 writes E9 (jmp rel32) + NOP (v1=-23, v3=-112).
@@ -367,27 +366,31 @@ extern "C" fn resolution_tiebreak(a1: u32, a2: u32, a3: u32) -> u32 {
     }
 }
 
-core::arch::global_asm!(
-    ".globl _thrash_resolution_tiebreak",
-    "_thrash_resolution_tiebreak:",
-    // exact argument/cleanup sequence of retail sub_10001510
-    "push edx",
-    "push eax",
-    "mov ecx, 0x51A530",
-    "call ecx",
-    "push eax",
-    "push dword ptr [esp+8]",
-    "push dword ptr [esp+8]",
-    "push dword ptr [esp+8]",
-    "call {f}",
-    "add esp, 12",
-    "add esp, 12",
-    "ret",
-    f = sym resolution_tiebreak,
-);
-
-extern "C" {
-    fn thrash_resolution_tiebreak();
+/// Emit the resolution lookup wrapper (retail `sub_10001510`): call the
+/// game's `0x51A530` with its EAX/EDX arguments, then call our
+/// `resolution_tiebreak(result, saved_eax, saved_edx)` and return its value.
+fn resolution_tiebreak_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            let mut c: Vec<u8> = Vec::with_capacity(48);
+            c.extend_from_slice(&[0x52, 0x50]); // push edx ; push eax
+            c.extend_from_slice(&[0xB9]); // mov ecx, 0x51A530
+            c.extend_from_slice(&0x0051_A530u32.to_le_bytes());
+            c.extend_from_slice(&[0xFF, 0xD1]); // call ecx
+            c.push(0x50); // push eax (result)
+            for _ in 0..3 {
+                c.extend_from_slice(&[0xFF, 0x74, 0x24, 0x08]); // push dword ptr [esp+8]
+            }
+            crate::x86code::call_rel32(&mut c, base, resolution_tiebreak as *const () as usize);
+            c.extend_from_slice(&[0x83, 0xC4, 0x0C]); // add esp,12
+            c.extend_from_slice(&[0x83, 0xC4, 0x0C]); // add esp,12
+            c.push(0xC3); // ret
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
 }
 
 /// Install the three resolution lookup wrappers (retail 0x1001D960).
@@ -413,7 +416,12 @@ pub fn apply_resolution_tiebreak() {
         ),
     ];
     unsafe {
-        let hook = thrash_resolution_tiebreak as usize;
+        let Some(hook) = resolution_tiebreak_stub() else {
+            crate::log_line(
+                "retail-patch: resolution restore tie-breaker skipped (no trampoline).",
+            );
+            return;
+        };
         for (va, expected, name) in sites {
             let target = (game_base() + va - IMAGE_BASE) as *mut u8;
             let cur = std::slice::from_raw_parts(target, 5);
@@ -758,39 +766,55 @@ extern "C" fn stream_guard_release(ebp: u32) -> u64 {
     }
 }
 
-core::arch::global_asm!(
-    ".globl _thrash_movie_eof_guard",
-    "_thrash_movie_eof_guard:",
-    "push ebp",
-    "push eax",
-    "call {eof}",
-    "add esp, 8",
-    "jmp edx",
-    eof = sym stream_guard_eof,
-);
-core::arch::global_asm!(
-    ".globl _thrash_movie_chunk_guard",
-    "_thrash_movie_chunk_guard:",
-    "push ebp",
-    "call {chunk}",
-    "add esp, 4",
-    "jmp edx",
-    chunk = sym stream_guard_chunk,
-);
-core::arch::global_asm!(
-    ".globl _thrash_movie_release_guard",
-    "_thrash_movie_release_guard:",
-    "push ebp",
-    "call {release}",
-    "add esp, 4",
-    "jmp edx",
-    release = sym stream_guard_release,
-);
+/// Build the MAD stream EOF guard (retail `0x1001EF50` MovieFixes): the
+/// callback returns `(continuation << 32) | eax` in EDX:EAX and the stub
+/// jumps to the continuation with EAX set.
+fn movie_eof_guard_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            let mut c: Vec<u8> = Vec::with_capacity(24);
+            c.extend_from_slice(&[0x55, 0x50]); // push ebp ; push eax
+            crate::x86code::call_rel32(&mut c, base, stream_guard_eof as *const () as usize);
+            c.extend_from_slice(&[0x83, 0xC4, 0x08]); // add esp,8
+            c.extend_from_slice(&[0xFF, 0xE2]); // jmp edx
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
+}
 
-extern "C" {
-    fn thrash_movie_eof_guard();
-    fn thrash_movie_chunk_guard();
-    fn thrash_movie_release_guard();
+fn movie_chunk_guard_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            let mut c: Vec<u8> = Vec::with_capacity(24);
+            c.push(0x55); // push ebp
+            crate::x86code::call_rel32(&mut c, base, stream_guard_chunk as *const () as usize);
+            c.extend_from_slice(&[0x83, 0xC4, 0x04]); // add esp,4
+            c.extend_from_slice(&[0xFF, 0xE2]); // jmp edx
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
+}
+
+fn movie_release_guard_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            let mut c: Vec<u8> = Vec::with_capacity(24);
+            c.push(0x55); // push ebp
+            crate::x86code::call_rel32(&mut c, base, stream_guard_release as *const () as usize);
+            c.extend_from_slice(&[0x83, 0xC4, 0x04]); // add esp,4
+            c.extend_from_slice(&[0xFF, 0xE2]); // jmp edx
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
 }
 
 /// Install the three MOVIE stream guards (retail 0x1001EF50, MovieFixes=1).
@@ -799,23 +823,31 @@ pub fn apply_movie_stream_guards() {
         return;
     }
     unsafe {
+        let (Some(eof), Some(chunk), Some(release)) = (
+            movie_eof_guard_stub(),
+            movie_chunk_guard_stub(),
+            movie_release_guard_stub(),
+        ) else {
+            crate::log_line("retail-patch: movie stream guards skipped (no trampoline).");
+            return;
+        };
         let sites: [(usize, [u8; 5], usize, &str); 3] = [
             (
                 0x52E127,
                 [0x83, 0x78, 0x08, 0x00, 0x75],
-                thrash_movie_eof_guard as usize,
+                eof,
                 "guard MAD stream EOF transition",
             ),
             (
                 0x52E13B,
                 [0x8B, 0x40, 0x0C, 0x89, 0x45],
-                thrash_movie_chunk_guard as usize,
+                chunk,
                 "guard MAD stream chunk transition",
             ),
             (
                 0x52E263,
                 [0x83, 0x38, 0xFE, 0x75, 0x14],
-                thrash_movie_release_guard as usize,
+                release,
                 "guard MAD stream release transition",
             ),
         ];
@@ -1011,77 +1043,82 @@ extern "C" fn lod_adjust_track(result: u32, a1: u32, a2: u32) -> u32 {
     }
 }
 
-core::arch::global_asm!(
-    ".globl _thrash_lod_track_hook",
-    "_thrash_lod_track_hook:",
-    "push eax",
-    "push edx",
-    "call dword ptr [{orig}]",
-    "pushfd",
-    "pushad",
-    // After pushad: +36 = saved pre-call EDX, +40 = saved pre-call EAX.
-    "mov ecx, [esp+40]",
-    "mov edx, [esp+36]",
-    "push edx",
-    "push ecx",
-    "push eax",
-    "call {clamp}",
-    "add esp, 12",
-    "mov [esp+28], eax",
-    "popad",
-    "popfd",
-    // Retail uses lea esp,[esp+8] after popfd: add esp would clobber the
-    // EFLAGS value just restored from the original function.
-    "lea esp, [esp + 8]",
-    "ret",
-    orig = sym LOD_ORIG_TRACK,
-    clamp = sym lod_adjust_track,
-);
+/// FixedTrackLOD wrapper: call the original `sub_50EF80`, then
+/// `lod_adjust_track(result, arg1, arg2)`, keeping EFLAGS and all registers
+/// around the Rust callback (the retail 0x1001AFB0 wrapper shape).
+fn lod_track_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            let mut c: Vec<u8> = Vec::with_capacity(64);
+            c.extend_from_slice(&[0x50, 0x52]); // push eax ; push edx
+            crate::x86code::call_slot(&mut c, std::ptr::addr_of!(LOD_ORIG_TRACK) as usize);
+            c.extend_from_slice(&[0x9C, 0x60]); // pushfd ; pushad
+            c.extend_from_slice(&[0x8B, 0x4C, 0x24, 0x28]); // mov ecx,[esp+40] (saved EAX)
+            c.extend_from_slice(&[0x8B, 0x54, 0x24, 0x24]); // mov edx,[esp+36] (saved EDX)
+            c.extend_from_slice(&[0x52, 0x51, 0x50]); // push edx ; push ecx ; push eax
+            crate::x86code::call_rel32(&mut c, base, lod_adjust_track as *const () as usize);
+            c.extend_from_slice(&[0x83, 0xC4, 0x0C]); // add esp,12
+            c.extend_from_slice(&[0x89, 0x44, 0x24, 0x1C]); // mov [esp+28],eax
+            c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+            c.extend_from_slice(&[0x8D, 0x64, 0x24, 0x08]); // lea esp,[esp+8] (keeps EFLAGS)
+            c.push(0xC3); // ret
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
+}
 
-core::arch::global_asm!(
-    ".globl _thrash_lod_car_hook",
-    "_thrash_lod_car_hook:",
-    "push eax",
-    "call dword ptr [{orig}]",
-    "pushfd",
-    "pushad",
-    // After pushad: +36 = saved pre-call EAX.
-    "mov ecx, [esp+36]",
-    "push ecx",
-    "push eax",
-    "call {clamp}",
-    "add esp, 8",
-    "mov [esp+28], eax",
-    "popad",
-    "popfd",
-    "lea esp, [esp + 4]",
-    "ret",
-    orig = sym LOD_ORIG_CAR,
-    clamp = sym lod_adjust_car,
-);
+/// FixedCarLOD wrapper: call the original `sub_50F5F0`, then
+/// `lod_adjust_car(result, arg1)`.
+fn lod_car_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            let mut c: Vec<u8> = Vec::with_capacity(56);
+            c.push(0x50); // push eax
+            crate::x86code::call_slot(&mut c, std::ptr::addr_of!(LOD_ORIG_CAR) as usize);
+            c.extend_from_slice(&[0x9C, 0x60]); // pushfd ; pushad
+            c.extend_from_slice(&[0x8B, 0x4C, 0x24, 0x24]); // mov ecx,[esp+36] (saved EAX)
+            c.extend_from_slice(&[0x51, 0x50]); // push ecx ; push eax
+            crate::x86code::call_rel32(&mut c, base, lod_adjust_car as *const () as usize);
+            c.extend_from_slice(&[0x83, 0xC4, 0x08]); // add esp,8
+            c.extend_from_slice(&[0x89, 0x44, 0x24, 0x1C]); // mov [esp+28],eax
+            c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+            c.extend_from_slice(&[0x8D, 0x64, 0x24, 0x04]); // lea esp,[esp+4]
+            c.push(0xC3); // ret
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
+}
 
-core::arch::global_asm!(
-    ".globl _thrash_lod_aux_hook",
-    "_thrash_lod_aux_hook:",
-    "pushfd",
-    "pushad",
-    "mov ecx, [ebp+0x5E]",
-    "push 0",
-    "push ecx",
-    "push eax",
-    "call {clamp}",
-    "add esp, 12",
-    "mov [esp+28], eax",
-    "popad",
-    "popfd",
-    "jmp dword ptr [eax*4 + 0x50CE24]",
-    clamp = sym lod_adjust_car,
-);
-
-extern "C" {
-    fn thrash_lod_track_hook();
-    fn thrash_lod_car_hook();
-    fn thrash_lod_aux_hook();
+/// FixedCarLOD auxiliary wrapper at 0x50D158: replace the game's
+/// `jmp ds:50CE24[eax*4]` jump table dispatch with a call to
+/// `lod_adjust_car(eax, [ebp+0x5E], 0)` and then the original dispatch.
+fn lod_aux_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            let mut c: Vec<u8> = Vec::with_capacity(48);
+            c.extend_from_slice(&[0x9C, 0x60]); // pushfd ; pushad
+            c.extend_from_slice(&[0x8B, 0x4D, 0x5E]); // mov ecx,[ebp+0x5E]
+            c.extend_from_slice(&[0x6A, 0x00]); // push 0
+            c.push(0x51); // push ecx
+            c.push(0x50); // push eax
+            crate::x86code::call_rel32(&mut c, base, lod_adjust_car as *const () as usize);
+            c.extend_from_slice(&[0x83, 0xC4, 0x0C]); // add esp,12
+            c.extend_from_slice(&[0x89, 0x44, 0x24, 0x1C]); // mov [esp+28],eax
+            c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+            c.extend_from_slice(&[0xFF, 0x24, 0x85]); // jmp dword ptr [eax*4+0x50CE24]
+            c.extend_from_slice(&0x0050_CE24u32.to_le_bytes());
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
 }
 
 /// Rewrite a 5-byte `E8 rel32` call so it targets `hook` instead.
@@ -1139,11 +1176,15 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 game_base() + 0x50EF80 - IMAGE_BASE,
                 std::sync::atomic::Ordering::Relaxed,
             );
+            let Some(track_hook) = lod_track_stub() else {
+                crate::log_line("retail-patch: FixedTrackLOD skipped (no trampoline).");
+                return;
+            };
             let ok = redirect_call(
                 "FixedTrackLOD",
                 0x50F43B,
                 [0xE8, 0x40, 0xFB, 0xFF, 0xFF],
-                thrash_lod_track_hook as usize,
+                track_hook,
             );
             crate::log_line(format!("retail-patch: FixedTrackLOD applied={ok}"));
         }
@@ -1153,11 +1194,15 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 game_base() + 0x50F5F0 - IMAGE_BASE,
                 std::sync::atomic::Ordering::Relaxed,
             );
+            let Some(car_hook) = lod_car_stub() else {
+                crate::log_line("retail-patch: FixedCarLOD skipped (no trampoline).");
+                return;
+            };
             let ok = redirect_call(
                 "FixedCarLOD",
                 0x50FC97,
                 [0xE8, 0x54, 0xF9, 0xFF, 0xFF],
-                thrash_lod_car_hook as usize,
+                car_hook,
             );
             crate::log_line(format!("retail-patch: FixedCarLOD applied={ok}"));
             if ok {
@@ -1168,7 +1213,10 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 let expected = [0xFFu8, 0x24, 0x85, 0x24, 0xCE, 0x50, 0x00];
                 let target = (game_base() + va - IMAGE_BASE) as *mut u8;
                 let cur = std::slice::from_raw_parts(target, 7);
-                let hook = thrash_lod_aux_hook as usize;
+                let Some(hook) = lod_aux_stub() else {
+                    crate::log_line("retail-patch: FixedCarLOD auxiliary skipped (no trampoline).");
+                    return;
+                };
                 let rel = hook as isize - (target as usize as isize + 5);
                 let mut bytes = [0u8; 7];
                 // Retail 0x1001B4A0 auxiliary car detail uses E9 (jmp rel32)
@@ -1208,22 +1256,25 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
 static SMOOTH_RET: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static SMOOTH_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-core::arch::global_asm!(
-    ".globl _thrash_smooth_tick",
-    "_thrash_smooth_tick:",
-    "pushfd",
-    "pushad",
-    "call {f}",
-    "mov [esp+28], eax",
-    "popad",
-    "popfd",
-    "jmp dword ptr [{ret}]",
-    f = sym smooth_tick_rust,
-    ret = sym SMOOTH_RET,
-);
-
-extern "C" {
-    fn thrash_smooth_tick();
+/// SmoothMainLoopClock tick hook: all registers and EFLAGS are preserved
+/// around `smooth_tick_rust()`, whose return value replaces the EAX that the
+/// replaced `mov eax, ds:dword_853B30` would have loaded, then continue at
+/// the instruction after the patch site.
+fn smooth_tick_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            let mut c: Vec<u8> = Vec::with_capacity(32);
+            c.extend_from_slice(&[0x9C, 0x60]); // pushfd ; pushad
+            crate::x86code::call_rel32(&mut c, base, smooth_tick_rust as *const () as usize);
+            c.extend_from_slice(&[0x89, 0x44, 0x24, 0x1C]); // mov [esp+28],eax
+            c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+            crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(SMOOTH_RET) as usize);
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
 }
 
 #[link(name = "kernel32")]
@@ -1459,7 +1510,9 @@ pub fn install_smooth_clock() -> bool {
         );
         // mov eax, ds:dword_853B30  ->  jmp <stub>
         let expected = [0xA1, 0x30, 0x3B, 0x85, 0x00];
-        let hook = thrash_smooth_tick as usize;
+        let Some(hook) = smooth_tick_stub() else {
+            return false;
+        };
         let rel = hook as isize - (0x51C7F4isize + 5);
         if rel < i32::MIN as isize || rel > i32::MAX as isize {
             return false;
@@ -1520,27 +1573,26 @@ extern "C" fn analog_align(slot: u32) -> u32 {
     }
 }
 
-core::arch::global_asm!(
-    ".globl _thrash_input_align",
-    "_thrash_input_align:",
-    "pushfd",
-    "pushad",
-    "push eax",
-    "call {f}",
-    "add esp, 4",
-    "mov [esp + 0x1C], eax",
-    "popad",
-    "popfd",
-    // Retail 0x1001A840 tail-jumps to the original analog consumer
-    // (0x521520) with the adjusted slot in EAX; the original returns
-    // directly to the game call site.
-    "jmp dword ptr [{orig}]",
-    f = sym analog_align,
-    orig = sym INPUT_ALIGN_ORIG,
-);
-
-extern "C" {
-    fn thrash_input_align();
+/// SmoothInputQueueAlignment hook: replace the input slot with our adjusted
+/// value (EAX), preserve everything else, then tail-jump to the original
+/// analog consumer `0x521520`.
+fn input_align_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            let mut c: Vec<u8> = Vec::with_capacity(32);
+            c.extend_from_slice(&[0x9C, 0x60]); // pushfd ; pushad
+            c.push(0x50); // push eax (slot)
+            crate::x86code::call_rel32(&mut c, base, analog_align as *const () as usize);
+            c.extend_from_slice(&[0x83, 0xC4, 0x04]); // add esp,4
+            c.extend_from_slice(&[0x89, 0x44, 0x24, 0x1C]); // mov [esp+28],eax
+            c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+            crate::x86code::jmp_slot(&mut c, std::ptr::addr_of!(INPUT_ALIGN_ORIG) as usize);
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
 }
 
 /// Install the analog input alignment hook; returns whether it was applied.
@@ -1554,7 +1606,9 @@ pub fn install_input_alignment() -> bool {
             std::sync::atomic::Ordering::Relaxed,
         );
         let expected = [0xE8, 0x1C, 0x4B, 0x00, 0x00];
-        let hook = thrash_input_align as usize;
+        let Some(hook) = input_align_stub() else {
+            return false;
+        };
         let rel = hook as isize - (0x51C9FFisize + 5);
         if rel < i32::MIN as isize || rel > i32::MAX as isize {
             return false;
@@ -1587,32 +1641,26 @@ pub fn install_input_alignment() -> bool {
 static CAMERA_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static CAMERA_HOOK_CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-core::arch::global_asm!(
-    ".globl _thrash_camera_hook",
-    "_thrash_camera_hook:",
-    // Retail 0x1000F800: call original, then pushf/pusha around the
-    // post-call sampling helper, popa/popf, ret.
-    "call dword ptr [{orig}]",
-    "pushfd",
-    "pushad",
-    "call {sample}",
-    "popad",
-    "popfd",
-    "ret",
-    orig = sym CAMERA_ORIG,
-    sample = sym camera_sample_thunk,
-);
-
-extern "C" {
-    fn thrash_camera_hook();
+/// Camera interpolation scaffold: call the original `sub_441A00`, then
+/// `camera_sample_thunk()` with registers/EFLAGS preserved.
+fn camera_hook_stub() -> Option<usize> {
+    static STUB: OnceLock<usize> = OnceLock::new();
+    let addr = *STUB.get_or_init(|| {
+        crate::x86code::alloc_code(|base| {
+            let mut c: Vec<u8> = Vec::with_capacity(32);
+            crate::x86code::call_slot(&mut c, std::ptr::addr_of!(CAMERA_ORIG) as usize);
+            c.extend_from_slice(&[0x9C, 0x60]); // pushfd ; pushad
+            crate::x86code::call_rel32(&mut c, base, camera_sample_thunk as *const () as usize);
+            c.extend_from_slice(&[0x61, 0x9D]); // popad ; popfd
+            c.push(0xC3); // ret
+            c
+        })
+        .unwrap_or(0)
+    });
+    (addr != 0).then_some(addr)
 }
 
 /// Called from the hook stub; keeps the ABI simple (no arguments, no return).
-core::arch::global_asm!(
-    ".globl _camera_sample_thunk_gone",
-    "_camera_sample_thunk_gone:",
-    "ret",
-);
 
 extern "C" fn camera_sample_thunk() {
     static CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -1646,7 +1694,9 @@ pub fn install_camera_hook() -> bool {
             std::sync::atomic::Ordering::Relaxed,
         );
         let expected = [0xE8, 0xA1, 0x4E, 0xF2, 0xFF];
-        let hook = thrash_camera_hook as usize;
+        let Some(hook) = camera_hook_stub() else {
+            return false;
+        };
         let rel = hook as isize - (0x51CB5Aisize + 5);
         if rel < i32::MIN as isize || rel > i32::MAX as isize {
             return false;

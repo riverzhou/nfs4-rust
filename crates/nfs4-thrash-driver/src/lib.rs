@@ -16,6 +16,8 @@ pub mod autorace;
 #[cfg(all(windows, target_arch = "x86"))]
 mod camera;
 #[cfg(all(windows, target_arch = "x86"))]
+mod entry_stubs;
+#[cfg(all(windows, target_arch = "x86"))]
 mod fov;
 #[cfg(windows)]
 pub mod gpu;
@@ -41,6 +43,8 @@ pub mod replay;
 pub mod vehicle_hooks;
 #[cfg(windows)]
 pub mod win32;
+#[cfg(all(windows, target_arch = "x86"))]
+mod x86code;
 
 use std::collections::HashMap;
 use std::fs::OpenOptions;
@@ -2561,39 +2565,10 @@ export!(
     createwindow
 );
 export!(destroywindow, destroywindow_export, 4, (hwnd: u32), u32, destroywindow);
-#[cfg(target_arch = "x86")]
-core::arch::global_asm!(
-    ".globl _thrash_clearwindow_caller",
-    "_thrash_clearwindow_caller:",
-    "mov eax, [esp]",   // return address
-    "mov edx, esp",     // stack snapshot for the load-slide scan
-    "push edx",
-    "push eax",
-    "call {f}",
-    "add esp, 8",
-    "ret 0",
-    f = sym clearwindow_with_caller,
-);
-
-#[cfg(target_arch = "x86")]
-extern "C" {
-    #[link_name = "thrash_clearwindow_caller"]
-    fn clearwindow_caller_entry() -> u32;
-}
 
 #[cfg(target_arch = "x86")]
 unsafe extern "C" fn clearwindow_with_caller(caller: usize, stack: usize) -> u32 {
     clearwindow_impl(Some((caller, stack)))
-}
-
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_clearwindow@0"]
-pub unsafe extern "stdcall" fn clearwindow_export() -> u32 {
-    // Tail-jump: _thrash_clearwindow_caller captures [esp] as the game's
-    // return address.  A plain Rust wrapper may be compiled as call+ret in
-    // debug builds, which would change [esp] to a DLL-internal address.
-    core::arch::naked_asm!("jmp {f}", f = sym clearwindow_caller_entry);
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -2609,27 +2584,6 @@ pub unsafe extern "C" fn clearwindow_export() -> u32 {
 #[cfg(target_arch = "x86")]
 unsafe extern "C" fn draw_linestrip12_with_caller(caller: usize, count: u32, verts: usize) -> u32 {
     draw_linestrip_impl(count, verts, Some(caller))
-}
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawlinestrip@12"]
-pub unsafe extern "stdcall" fn drawlinestrip12_export(
-    _count: u32,
-    _verts: usize,
-    _unused: u32,
-) -> u32 {
-    // Retail 0x1001EDC0 forwards count/verts to the 0x10039060 helper and
-    // ignores the third stack argument; only the caller capture is needed.
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+8]",
-        "push dword ptr [esp+8]",
-        "push eax",
-        "call {f}",
-        "add esp, 12",
-        "ret 12",
-        f = sym draw_linestrip12_with_caller,
-    );
 }
 #[cfg(target_arch = "x86")]
 #[export_name = "_THRASH_drawtrifan@12"]
@@ -2666,22 +2620,6 @@ pub unsafe extern "stdcall" fn writerect24_export(
     1
 }
 export!(clip, clip_export, 16, (x0: u32, y0: u32, x1: u32, y1: u32), u32, clip);
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawline@8"]
-pub unsafe extern "stdcall" fn drawline_export(_a: usize, _b: usize) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+8]",
-        "push dword ptr [esp+8]",
-        "push eax",
-        "call {f}",
-        "add esp, 12",
-        "ret 8",
-        f = sym draw_line_with_caller,
-    );
-}
-
 #[cfg(target_arch = "x86_64")]
 #[export_name = "THRASH_drawline"]
 pub unsafe extern "C" fn drawline_export(a: usize, b: usize) -> u32 {
@@ -2700,23 +2638,6 @@ unsafe extern "C" fn draw_tri_with_caller(caller: usize, a: usize, b: usize, c: 
     draw_tri_cpu(a, b, c)
 }
 
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawtri@12"]
-pub unsafe extern "stdcall" fn drawtri_export(_a: usize, _b: usize, _c: usize) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+0x0C]",
-        "push dword ptr [esp+0x0C]",
-        "push dword ptr [esp+0x0C]",
-        "push eax",
-        "call {f}",
-        "add esp, 16",
-        "ret 12",
-        f = sym draw_tri_with_caller,
-    );
-}
-
 #[cfg(target_arch = "x86_64")]
 #[export_name = "THRASH_drawtri"]
 pub unsafe extern "C" fn drawtri_export(a: usize, b: usize, c: usize) -> u32 {
@@ -2731,22 +2652,6 @@ unsafe extern "C" fn draw_trifan_with_caller(caller: usize, count: u32, verts: u
         return 1;
     }
     draw_trifan_cpu(count, verts)
-}
-
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawtrifan@8"]
-pub unsafe extern "stdcall" fn drawtrifan_export(_count: u32, _verts: usize) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+8]",
-        "push dword ptr [esp+8]",
-        "push eax",
-        "call {f}",
-        "add esp, 12",
-        "ret 8",
-        f = sym draw_trifan_with_caller,
-    );
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -2770,27 +2675,6 @@ unsafe extern "C" fn draw_trimesh_with_caller(
     draw_trimesh_cpu(count, verts, indices)
 }
 
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawtrimesh@12"]
-pub unsafe extern "stdcall" fn drawtrimesh_export(
-    _count: u32,
-    _verts: usize,
-    _indices: usize,
-) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+0x0C]",
-        "push dword ptr [esp+0x0C]",
-        "push dword ptr [esp+0x0C]",
-        "push eax",
-        "call {f}",
-        "add esp, 16",
-        "ret 12",
-        f = sym draw_trimesh_with_caller,
-    );
-}
-
 #[cfg(target_arch = "x86_64")]
 #[export_name = "THRASH_drawtrimesh"]
 pub unsafe extern "C" fn drawtrimesh_export(count: u32, verts: usize, indices: usize) -> u32 {
@@ -2805,22 +2689,6 @@ unsafe extern "C" fn draw_tristrip_with_caller(caller: usize, count: u32, verts:
         return 1;
     }
     draw_tristrip_cpu(count, verts)
-}
-
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawtristrip@8"]
-pub unsafe extern "stdcall" fn drawtristrip_export(_count: u32, _verts: usize) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+8]",
-        "push dword ptr [esp+8]",
-        "push eax",
-        "call {f}",
-        "add esp, 12",
-        "ret 8",
-        f = sym draw_tristrip_with_caller,
-    );
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -2844,47 +2712,10 @@ unsafe extern "C" fn draw_linemesh_with_caller(
     1
 }
 
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawlinemesh@12"]
-pub unsafe extern "stdcall" fn drawlinemesh_export(
-    _count: u32,
-    _verts: usize,
-    _indices: usize,
-) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+0x0C]",
-        "push dword ptr [esp+0x0C]",
-        "push dword ptr [esp+0x0C]",
-        "push eax",
-        "call {f}",
-        "add esp, 16",
-        "ret 12",
-        f = sym draw_linemesh_with_caller,
-    );
-}
-
 #[cfg(target_arch = "x86_64")]
 #[export_name = "THRASH_drawlinemesh"]
 pub unsafe extern "C" fn drawlinemesh_export(count: u32, verts: usize, indices: usize) -> u32 {
     draw_linemesh(count, verts, indices)
-}
-
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawlinestrip@8"]
-pub unsafe extern "stdcall" fn drawlinestrip_export(_count: u32, _verts: usize) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+8]",
-        "push dword ptr [esp+8]",
-        "push eax",
-        "call {f}",
-        "add esp, 12",
-        "ret 8",
-        f = sym draw_linestrip_with_caller,
-    );
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -2900,22 +2731,6 @@ unsafe extern "C" fn drawsprite_with_caller(caller: usize, obj: usize, vertex: u
     }
     let _ = (caller, obj, vertex);
     1
-}
-
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawsprite@8"]
-pub unsafe extern "stdcall" fn drawsprite_export(_obj: usize, _vertex: usize) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+8]",
-        "push dword ptr [esp+8]",
-        "push eax",
-        "call {f}",
-        "add esp, 12",
-        "ret 8",
-        f = sym drawsprite_with_caller,
-    );
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -2937,27 +2752,6 @@ unsafe extern "C" fn drawspritemesh_with_caller(
     }
     let _ = (caller, count, verts, indices);
     1
-}
-
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawspritemesh@12"]
-pub unsafe extern "stdcall" fn drawspritemesh_export(
-    _count: u32,
-    _verts: usize,
-    _indices: usize,
-) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+0x0C]",
-        "push dword ptr [esp+0x0C]",
-        "push dword ptr [esp+0x0C]",
-        "push eax",
-        "call {f}",
-        "add esp, 16",
-        "ret 12",
-        f = sym drawspritemesh_with_caller,
-    );
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -2986,24 +2780,6 @@ unsafe extern "C" fn draw_quad_with_caller(
     draw_quad_cpu(a, b, c, d)
 }
 
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawquad@16"]
-pub unsafe extern "stdcall" fn drawquad_export(_a: usize, _b: usize, _c: usize, _d: usize) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "push dword ptr [esp+0x10]",
-        "push dword ptr [esp+0x10]",
-        "push dword ptr [esp+0x10]",
-        "push dword ptr [esp+0x10]",
-        "push eax",
-        "call {f}",
-        "add esp, 20",
-        "ret 16",
-        f = sym draw_quad_with_caller,
-    );
-}
-
 #[cfg(target_arch = "x86_64")]
 #[export_name = "THRASH_drawquad"]
 pub unsafe extern "C" fn drawquad_export(a: usize, b: usize, c: usize, d: usize) -> u32 {
@@ -3024,29 +2800,6 @@ unsafe extern "C" fn draw_quadmesh_with_caller(
         return 1;
     }
     draw_quadmesh_cpu(count, verts, indices)
-}
-
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_drawquadmesh@12"]
-pub unsafe extern "stdcall" fn drawquadmesh_export(
-    _count: u32,
-    _verts: usize,
-    _indices: usize,
-) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "mov edx, ebp",
-        "push dword ptr [esp+0x0C]",
-        "push dword ptr [esp+0x0C]",
-        "push dword ptr [esp+0x0C]",
-        "push edx",
-        "push eax",
-        "call {f}",
-        "add esp, 20",
-        "ret 12",
-        f = sym draw_quadmesh_with_caller,
-    );
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -3072,24 +2825,6 @@ export!(pageflip, pageflip_export, 0, (), u32, pageflip);
 export!(readrect, readrect_export, 20, (x: u32, y: u32, w: u32, h: u32, pixels: usize), u32, readrect);
 export!(restore, restore_export, 0, (), u32, restore);
 export!(selectdisplay, selectdisplay_export, 4, (display: u32), u32, selectdisplay);
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_setstate@8"]
-pub unsafe extern "stdcall" fn setstate_export(_key: u32, _value: u32) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "mov edx, esp",
-        "push edx",
-        "push eax",
-        "push dword ptr [esp+16]",
-        "push dword ptr [esp+16]",
-        "call {f}",
-        "add esp, 16",
-        "ret 8",
-        f = sym setstate_with_caller,
-    );
-}
-
 #[cfg(target_arch = "x86_64")]
 #[export_name = "THRASH_setstate"]
 pub unsafe extern "C" fn setstate_export(key: u32, value: u32) -> u32 {
@@ -3097,23 +2832,6 @@ pub unsafe extern "C" fn setstate_export(key: u32, value: u32) -> u32 {
 }
 export!(settexture, settexture_export, 4, (handle: u32), u32, settexture);
 export!(setvideomode, setvideomode_export, 12, (mode: u32, pending: u32, depth: u32), u32, setvideomode);
-#[cfg(target_arch = "x86")]
-#[unsafe(naked)]
-#[export_name = "_THRASH_sync@4"]
-pub unsafe extern "stdcall" fn sync_export(_kind: u32) -> u32 {
-    core::arch::naked_asm!(
-        "mov eax, [esp]",
-        "mov edx, esp",
-        "push dword ptr [esp+4]",
-        "push edx",
-        "push eax",
-        "call {f}",
-        "add esp, 12",
-        "ret 4",
-        f = sym sync_with_caller,
-    );
-}
-
 #[cfg(target_arch = "x86_64")]
 #[export_name = "THRASH_sync"]
 pub unsafe extern "C" fn sync_export(kind: u32) -> u32 {

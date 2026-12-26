@@ -37,4 +37,6 @@ printf 'rustfmt: checking %d changed Rust file(s)\n' "${#files[@]}"
 for file in "${files[@]}"; do
     printf '  %s\n' "$file"
 done
-rustfmt --edition 2021 --check "${files[@]}"
+# skip_children: checking one changed module must not pull its (possibly
+# untouched, historically unformatted) out-of-line child modules in as well.
+rustfmt --edition 2021 --config skip_children=true --check "${files[@]}"

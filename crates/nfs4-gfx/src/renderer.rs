@@ -1,7 +1,16 @@
 // Headless no-SDL, non-Windows builds (tools/32-bit-driver core) never
 // construct Renderer: its SDL/Windows window entry points are intentionally
 // unused there. This allowance is scoped to the renderer module tree only.
-#![cfg_attr(all(not(feature = "sdl"), not(windows)), allow(dead_code, unused_variables, unused_mut, unreachable_code, unused_assignments))]
+#![cfg_attr(
+    all(not(feature = "sdl"), not(windows)),
+    allow(
+        dead_code,
+        unused_variables,
+        unused_mut,
+        unreachable_code,
+        unused_assignments
+    )
+)]
 //! Vulkan backend for the NFS4 THRASH driver.
 //!
 //! The renderer is deliberately close to the capabilities of the 1999 Direct3D
@@ -45,6 +54,7 @@ extern "system" {
     fn WaitForSingleObject(handle: isize, ms: u32) -> u32;
     fn Sleep(ms: u32);
 }
+#[cfg(windows)]
 #[link(name = "user32")]
 extern "system" {
     fn MonitorFromWindow(hwnd: isize, flags: u32) -> isize;
@@ -1372,15 +1382,14 @@ fn draw_trace_frame_filter() -> Option<u64> {
     })
 }
 
-mod init;
-mod texture;
-mod state;
-mod overlay;
-mod draw;
 mod depth_frame;
-mod window;
+mod draw;
 mod helpers;
-
+mod init;
+mod overlay;
+mod state;
+mod texture;
+mod window;
 
 use helpers::*;
 

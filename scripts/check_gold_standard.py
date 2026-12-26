@@ -8,8 +8,10 @@ For every frame in the manifest this checks:
   * IHDR width, height, bit depth, colour type and interlace match the manifest.
 
 It also checks that docs/gold_standard/ contains exactly the manifest's PNGs
-(no stray/renamed frames) and no RenderDoc captures (.rdc files stay local:
-they embed retail GPU resources and are recorded by hash only).
+(no stray/renamed frames) and no RenderDoc captures in this directory. The RDC
+captures themselves are committed (user-authorized 2026-12-26) under
+build/recon/round725/run{451,640}/capture/same_run.rdc and are recorded by
+size/sha256 in the manifest.
 
 Run from anywhere; paths resolve from this script's repository:
     python scripts/check_gold_standard.py
@@ -130,8 +132,8 @@ def main() -> int:
         errors.append(f"docs/gold_standard/{missing}: manifest PNG missing on disk")
     for rdc in sorted(gold_dir.glob("*.rdc")):
         errors.append(
-            f"docs/gold_standard/{rdc.name}: RDC captures must not be committed "
-            "(they embed retail GPU resources; record size/sha256 only)"
+            f"docs/gold_standard/{rdc.name}: RDC captures belong under "
+            "build/recon/round725/ (committed 2026-12-26), not docs/gold_standard/"
         )
 
     if errors:
@@ -142,7 +144,7 @@ def main() -> int:
 
     print(
         f"gold standard OK: {len(frames)} frames, {total_bytes:,} B, "
-        "sha256 + PNG CRC + IHDR match manifest; no RDC committed"
+        "sha256 + PNG CRC + IHDR match manifest; no RDC in docs/gold_standard (RDC under build/recon/round725/)"
     )
     for frame in frames:
         print(

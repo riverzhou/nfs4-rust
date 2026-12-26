@@ -15,6 +15,21 @@ cargo run -p nfs4-staterender -- tick640
 - 默认输出 `build/state-render/tick451.png`；自动比较 `docs/gold_standard/tick451_countdown.png`。
 - 退出码：`0` = 逐像素 0 diff；`4` = 有 diff（报告仍写）；`2` = 错误。
 
+## 0.1 当前状态（Round 742，HEAD `16012af0`）
+
+| 帧 | 标准命令 | 当前结果 | exit code |
+|---|---|---|---:|
+| tick451 | `nfs4-state-render tick451` | **0 diff / exact_equal** | 0 |
+| tick640 | `nfs4-state-render tick640` | **1 px** `(1517,144)`，1 LSB blue（ours 44 vs gold 45）；8,294,399 / 8,294,400 像素一致；max 1；MAE 4.019e-8 | **4**（预期） |
+
+- **双金标准 100% 一致尚未全达**：A 已 exact_equal，B 仍剩这 1 px。成因 = NVIDIA 对 naga 生成的 FS 模块
+  的 FMix/Pow codegen 差（R741；零售 glslang FS SPIR-V 注入诊断 → both 0 exact，不可提交；naga-only
+  WGSL 变体均无效）。详见 [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) §6 与
+  `build/recon/round741/s4_gold741_REPORT.md`。
+- `nfs4-state-render tick640` 的 **exit 4 是当前预期**（有 diff），不是工具错误；看 compare JSON 的
+  `changed_pixels` / `exact_equal`。加 `--allow-diff` 可让 exit 0（报告仍 `passed=false`）。
+- 过程：R733–R741 把 A 168→0、B 1,801→1（见 GOLD_STANDARD §6.2）。
+
 ## 1. 两个工具
 
 | 工具 | 作用 | 典型命令 |
@@ -90,7 +105,7 @@ cargo test -p nfs4-staterender -p nfs4-engine --lib
 8. 时间/标签判据不算数：同帧判据 = RDC full VB == primary 逐字节 + scroll exact-lattice。
 9. 金标准 4K PNG 只读；对比要读原 PNG（预览图的 WebP 是 downscale 不可用于比较）。
 10. 改 docs → `python scripts/check_doc_links.py`。
-11. **32 位（i686）对照 build（R737）**：`cargo build --target i686-pc-windows-msvc -p nfs4` 直接可编（target 已装）。必须用默认 feature `host-gamma-state`（nfs4-gfx 默认开）；若按 nfs4-thrash-driver 的 `default-features=false` 关掉它，32 位 engine 会走 retail 驱动的 x86 gamma 路径（忽略 GAMMA state 46）→ 整帧亮 ~1.2 LSB、98% 像素「假 diff」。默认 feature 下 i686 4K 输出与 x86_64 逐字节相同（A=0，B=24）。
+11. **32 位（i686）对照 build（R737）**：`cargo build --target i686-pc-windows-msvc -p nfs4` 直接可编（target 已装）。必须用默认 feature `host-gamma-state`（nfs4-gfx 默认开）；若按 nfs4-thrash-driver 的 `default-features=false` 关掉它，32 位 engine 会走 retail 驱动的 x86 gamma 路径（忽略 GAMMA state 46）→ 整帧亮 ~1.2 LSB、98% 像素「假 diff」。默认 feature 下 i686 4K 输出与 x86_64 逐字节相同（R737 当时 A=0，B=24；R738–R740 之后未重测 i686）。
 
 ## 7. 相关文档
 
@@ -99,3 +114,4 @@ cargo test -p nfs4-staterender -p nfs4-engine --lib
 - [STATE_RENDER_TOOL.md](STATE_RENDER_TOOL.md) — state-render 工具说明
 - [GOLD_STATE_GEOMETRY.md](GOLD_STATE_GEOMETRY.md) — geometry JSON
 - `docs/HANDOFF_2026-12-21_ROUND7xx.md` — 各轮交接（历史）
+- [HANDOFF_2026-12-21_ROUND742.md](HANDOFF_2026-12-21_ROUND742.md) — Round 742 交接：金标准终态（A 0 / B 1 px）与 R733–R741 过程

@@ -5,6 +5,11 @@
 > （R505/R723/R722/R724… 的 same_run、oracle PNG、state）只作参考，已作废（将删）。
 > 本页是最高准则；[AGENTS.md](../AGENTS.md) 顶部有指针。
 
+> **当前终态（Round 742，HEAD `16012af0`，2026-12-26）**：**tick451 = 0 diff（exact_equal）**；
+> **tick640 = 1 px `(1517,144)` 1 LSB blue（ours 44 vs gold 45）**，8,294,399/8,294,400 像素逐字节一致，
+> max=1，MAE 4.019e-8（4.0187757201646094e-08）。唯一残差 = NVIDIA 对 naga FS 模块 FMix/Pow 的
+> SASS codegen 差（R741；retail glslang FS SPIR-V 注入诊断 → both 0 exact，不可提交）。过程与证据见 §6。
+
 ## 0. 入库副本（R732 起 canonical）
 
 金标准双帧已统一命名并以**普通 git blob** 入库（非 LFS；本仓库无 `.gitattributes`，
@@ -20,11 +25,12 @@
   [gold_standard/README.md](gold_standard/README.md)。
 - 校验：`python scripts/check_gold_standard.py`（大小 + sha256 + PNG chunk CRC/IHDR）与
   `python scripts/check_doc_links.py`。
-- **RDC 已入库**：`same_run.rdc` 内嵌原版 GPU 资源（纹理 / 顶点缓冲），按 AGENTS.md §3.1 已提交游戏数据；
-  manifest 的 `rdc.items` 只记本地路径、大小、sha256、Present ev、actions（A：3,864,101 B
+- **RDC 已入库（用户 2026-12-26 授权）**：`same_run.rdc` 内嵌原版 GPU 资源（纹理 / 顶点缓冲）；
+  manifest 的 `rdc.items` 记路径、大小、sha256、Present ev、actions（A：3,864,101 B
   `ae7d47f8…`；B：3,605,828 B `a21a268c…`）。
-- overlay / grid / VB / state / summary / 报告仍只在本地 `build/recon/round725/`（manifest
-  `related_local_evidence` 记了 sha256），不随本目录入库。
+- **R725 全套已入库**：`build/recon/round725/` 的 overlay / grid / VB full / raw cdb dumps / summary /
+  报告 / 4K PNG 以及 `gold_state/` 全量（JSON + 226 FSH）现已 tracked（用户 2026-12-26 授权；
+  manifest 的 `rdc.items` / `related_local_evidence` 仍记路径、大小与 sha256）。
 
 ## 1. 两帧一览
 
@@ -117,6 +123,8 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
 
 ## 5. R737：64-bit vs 32-bit 专项（2026-12-26，engine i686 对照）
 
+> 本节是 R737 时点的历史记录（当时 B=24）；R738–R740 之后已到 B=1 px，见 §6。
+
 问题：B(tick640) 的 24 px 是否来自「我们的 Rust 引擎全程 x86_64，原版是 32 位」？
 所有变量相同（同 worktree f09800cd / 同 gold_state / 同 canonical env / 3840×2160, frames 2, MSAA 8），
 只把 `cargo build` 的 target 换成 `i686-pc-windows-msvc`（该 rustup target 已安装）。
@@ -143,3 +151,85 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
 - 结论：**不是 64/32 位宽问题，也不是 basis 的 f64↔x87 舍入**（至少 80-bit x87 数学在 f32 存储点上
   给出逐位相同的结果）。B=24（10 px draw 序 + 14 px AA coverage）不变，本轮未结案。
   复现命令与二进制 sha 见 `build/recon/round737/s4_bits737_REPORT.md`（本地、gitignored）。
+
+## 6. 最终状态（Round 742，HEAD `16012af0`，2026-12-26）：**A = 0 diff，B = 1 px / 1 LSB**
+
+> 本节是当前状态的权威摘要；上面 §5 是 R737 时点的历史记录（当时 B=24）。
+
+### 6.1 当前数字（4K / MSAA 8 / `--frames 2`，标准 `gold_state`）
+
+| 项 | A：tick451 | B：tick640 |
+|---|---:|---:|
+| changed_pixels | **0** | **1** — `(1517,144)` |
+| exact_equal | **true** | false |
+| max_channel_diff | 0 | **1** |
+| MAE RGB | 0 | **4.0187757201646094e-08** |
+| 逐像素一致 | 8,294,400 / 8,294,400 | **8,294,399 / 8,294,400** |
+| 唯一 diff | — | ours `(63,64,44)` vs gold `(63,64,45)`：仅 blue −1 LSB |
+| engine PNG sha256 | `95ff128fcf405c42…` | `437c87eded8f0457…` |
+
+- 验收口径仍是 §2 的「逐像素 100% 一致（0 diff）」：**A 已 exact_equal；B 不是 0 diff** →
+  **双金标准 100% 尚未达成**，差额就是这个 1 px。
+- B 该 px 的 8 个 sample：ours `(63,63,45)×7 + s6 (65,75,40)`，gold `(63,63,46)×7 + s6 (65,75,40)`；
+  resolve 后 ours 44.375→44，gold 45.25→45（最终 RGBA8 平均后恰是 1 LSB blue）。
+- 数据落盘：`build/recon/round740/r740_final_{A,B}.compare.json`（= R741 base 复现；逐字段同本表）。
+  R741 base 重新跑的 A/B PNG sha256 与 R740 final 相同。
+
+### 6.2 过程（R733 → R741）
+
+| 轮 | landed commit | 做了什么 | A tick451 | B tick640 |
+|---|---|---|---:|---:|
+| R733 | `c4533651` | slot-11 阴影层组成：tick451 = 1 strip + 6 quads；tick640 replay 跳过 slot-11 | 168 → **1** | 1,801 → **1,227** |
+| R734 | `573c9307` | cutout / prop record 按 view-z 排序（批内 + 全局记录） | 1 → **0** | 1,227 → **24** |
+| R735 | `f09800cd` | LMP1 object billboard 顶点序对齐 retail record order（probe：oracle sample 级深度） | 0 | 24（不变） |
+| R736 | `cdfdd0c2` + `2cb25e89` | 引擎直接读 `gold_state` geometry JSON + FSH；MSAA per-sample depth/colour probe（env-gated）→ 证明是 draw 顺序，不是 depth 插值 | 0 | 24（不变） |
+| R737 | `8cdb7039` + `9a81c83f` | i686/x87 专项（i686 PNG 与 x64 逐字节同，仍 24）；`sub_523520` 4000 深度桶 + FIFO 插入序（fistp round；a2 = 0/10/6/0） | 0 | 24 → **18** |
+| R738 | `246f369e` | `sub_4CA9F0` sky cloud up-dot 用 x87 80-bit（`p.y−cam.y` 不落 f32） | 0 | 单独 24 → 11；叠 R737 后 18 → **5**（13 px） |
+| R739 | `2d57464c` | 同桶 tie 序改 block-table-first（oracle ev948/ev950 数据验证） | 0 | 5（不变，PNG sha 相同） |
+| R740 | `16012af0` | 去掉道路标线 ZR 批次的 state-24 NDC 深度偏置 12/32768（oracle ev600 `depthBiasRaw=0`） | 0 | 5 → **1** |
+| R741 | **0 commit** | 最后 1 px 归因 = FS 模块 codegen（见 §6.3） | 0 | **1** |
+
+- 中间数字均可从 `build/recon/round733/r733_final_*.compare.json` … `round741/r741_base_*.compare.json`
+  复核（gitignored）。R735/R736 是探针/建模轮，像素不变；R739 只改 tie 序（oracle 数据对齐，像素不变）。
+- R737 的 x87 basis/view 探测（默认关闭）两帧 PNG 与 base 逐字节相同；i686 默认 feature
+  `host-gamma-state` 下与 x86_64 逐字节相同（当时 A=0，B=24）。R738–R740 之后未重测 i686。
+
+### 6.3 最后 1 px 的归因（R741，已锁定为 NV FS codegen）
+
+- 输入逐位相同：uv_rhw / uv / texColor `_210` / rgb0 `_330` / visibility `_391` 全等；差异只在
+  **FMix** 与 **Pow** 的 f32 舍入：
+  - blue after FMix：ours GPU `0x3e3c3920`（== `fc + a*(rgb−fc)`）vs oracle DebugPixel
+    `0x3e3c3922`（== `fc*(1−a) + rgb*a`），−2 ULP；
+  - blue after Pow：ours `0x3e36bffc` vs oracle 软 `0x3e36bffe`，−2 ULP。
+- NVIDIA 的 f32→UNORM8 翻点实测是 **`0x3e36c000` = 11696/65536**（不是 45.5/255 的
+  `0x3e36b6b7`）；ours out.b 在翻点下 4 ULP，所以只出 45；oracle GPU sample=46 ⇒ ≥ 翻点。
+- **诊断级模块对照**：把 retail glslang 的 FS SPIR-V（`build/recon/round717/retail_frag_split.spv`）
+  注入同一 VS / varying / 描述符 / blend / depth → **A 0 diff、B 0 diff（both exact_equal）**。
+  这证明剩余差异**只在 FS 模块 codegen**。retail SPIR-V 是游戏数据派生 → **不可提交**。
+- naga-only 的 WGSL 变体无效：V1 显式 mix 算术（两 tick 44 px，更差）；V2 exp2/log2 gamma；
+  V3 去 tint 乘；V4 去 max —— 后三个都与 base 逐字节同（B 仍 1 px）。R720 在旧 tick451 上的
+  7 个 naga-only 变体也都无效。
+- 结论：**NVIDIA 对 naga FS 模块与 glslang retail FS 模块的 FMix/Pow SASS 降级不同**；
+  当前源码级（WGSL）无解，属已知 **NV driver codegen 残差 / UNKNOWN**（不是几何、深度、coverage、
+  采样、绘制顺序或 f32 输入差）。是否 acceptable 由 lead 决定；若必须 0 diff，只剩 SASS 级
+  （`VK_KHR_pipeline_binary` 对比 / SPIR-V 等价改写，未尝试）或零售 FS 模块（不可提交，仅诊断）。
+
+### 6.4 证据 / 复现（全部本地、gitignored）
+
+| 轮 | 报告 |
+|---|---|
+| R733 | `build/recon/round733/s4_gold733_REPORT.md` |
+| R734 | `build/recon/round734/s4_gold734_REPORT.md` |
+| R735 | `build/recon/round735/s4_gold735_REPORT.md` |
+| R736 | `build/recon/round736/s4_gold736_REPORT.md`、`s4_decouple736_REPORT.md`、`s4_usability736_REPORT.md` |
+| R737 | `build/recon/round737/s4_order737_REPORT.md`、`s4_bits737_REPORT.md` |
+| R738 | `build/recon/round738/s4_edge738_REPORT.md`、`s4_resort738_REPORT.md` |
+| R739 | `build/recon/round739/s4_sortfix739_REPORT.md` |
+| R740 | `build/recon/round740/s4_gold740_REPORT.md` |
+| R741 | `build/recon/round741/s4_gold741_REPORT.md` |
+
+- 一键复核（只读脚本）：`python build/recon/round741/analysis/s4_gold741_verify.py` → `RESULT: ALL OK`。
+- 重跑（标准工具，`cargo run -p nfs4-staterender --` 或固定 `--nfs4-bin`；见 STATE_TOOLS_MANUAL）：
+  `nfs4-state-render tick451` → exit 0；`nfs4-state-render tick640` → exit 4（1 px，当前预期；
+  `--allow-diff` 可 exit 0，报告仍 `passed=false`）。
+- Round 742 的 docs 同步只改文档（未跑 cargo / 未重跑 gate）：`docs/HANDOFF_2026-12-21_ROUND742.md`。

@@ -17,10 +17,11 @@ PNG，非隔行；PNG chunk CRC 均有效）。
   tick451 → 还剩 0.953125 s）；`gostart+2s` = started 后 2 s（tick640 → race.time 2.00 s）。
 - **入库方式**：普通 git blob，不是 Git LFS（仓库没有 `.gitattributes`，也没有 LFS 指针）。
   `.gitignore` 只挡 `/build`，本目录不被挡。两张 PNG 合计 12,636,850 B。
-- **RDC 不入库**：RenderDoc `.rdc` 内嵌原版 GPU 资源（纹理、顶点缓冲），按 AGENTS.md §3.1
-  不提交游戏数据；`manifest.json` 的 `rdc.items` 只记录本地路径、大小、sha256、
-  Present event 与 actions 数，供本地副本核对。
-- **其余 R725 证据**（overlay / grid / summary / 报告）仍在本地
-  `build/recon/round725/`，`manifest.json` 的 `related_local_evidence` 记了 sha256。
+- **RDC 已入库（用户 2026-12-26 授权）**：RenderDoc `.rdc` 内嵌原版 GPU 资源（纹理、顶点缓冲）；
+  `build/recon/round725/run{451,640}/capture/same_run.rdc` 已 tracked；`manifest.json` 的
+  `rdc.items` 记录路径、大小、sha256、Present event 与 actions 数。
+- **R725 全套与 `gold_state/` 已入库**：overlay / grid / VB full / raw cdb dumps / summary /
+  报告 / 4K PNG（`build/recon/round725/`）与 `gold_state/` 全量（JSON + 226 FSH）现在都在 git；
+  `manifest.json` 的 `related_local_evidence` 仍记 sha256。
 - **校验**（仓库根运行）：`python scripts/check_gold_standard.py` 核对大小、sha256、
   PNG 签名 / chunk CRC / IHDR 尺寸与格式；`python scripts/check_doc_links.py` 核对文档链接。

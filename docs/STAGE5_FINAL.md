@@ -10,6 +10,17 @@ R682 worktree：`build/tmp/wt_round682_s5doc`（branch `round682-s5-doc`，自 b
 **状态：阶段 5 检查已执行（report-only）；诚实结论：就参考图观感门槛而言仍是未达到三张参考图的
 “最低通过”，不得宣布阶段 5 / 整体完成。**
 
+> **Round 742 现状（最高准则，2026-12-26；HEAD `16012af0`）**：自 R725 起，唯一验收基准是 R725 金标准双帧
+> （`docs/gold_standard/tick451_countdown.png` / `tick640_gostart+2s.png`，见
+> [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)）。当前数字：
+> **tick451 = 0 diff（exact_equal）**；**tick640 = 1 px `(1517,144)` 1 LSB blue（ours 44 vs gold 45）**，
+> 8,294,399 / 8,294,400 像素一致，max_channel_diff 1，MAE RGB 4.019e-8（4.0187757201646094e-08）。
+> 成因 = NVIDIA 对 naga FS 模块的 FMix/Pow SASS codegen 差（R741；retail glslang FS SPIR-V 注入诊断 →
+> A/B both 0 exact，仅诊断、不可提交）。**双金标准 100% 尚未达成（B 不是 0）**。
+> 本页下文的旧 present (B)（旧 oracle 数字）/参考图数字是历史口径，不是当前验收；数据 gate 结论未变
+> （canonical default 7/7 numeric+raw PASS、pending [P208]、ready=false；本轮未重跑 gate）。
+> 过程与证据见 GOLD_STANDARD §6、[HANDOFF_2026-12-21_ROUND742.md](HANDOFF_2026-12-21_ROUND742.md) 与文末 Round 742 更新注。
+
 > **Round 694 gate 工件刷新（s4-gateart，base `e8b3b166`，无 cargo/无重跑）**：committed `docs/data/round678_canonical_gate_result.json` 已从 R691–R693 的 R689 verify gate（sha256 `5702abb2…`，72,617 B）换成 Round 693 gatespec693 canonical default gate（sha256 `0f745396…` = `build/recon/round693/s4_gatespec693_canon_gate.json`，75,594 B；LF blob `8d6db8dc…`）；与旧 committed gate 的现有 numeric/boolean/status leaf 0 diff；差异仅 `/inputs/trace`（R692 trace `077a1dac…`）+ 36 个 per-process pipeline hash + 10 个 `spec_semantics` 文案 + 20 个新 `v4_specular*` leaf。本报告的 present/参考图数字仍为 R686（report-only），不因本刷新改变；下文 Round 691 的旧 blockquote 是历史。manifest 刷新为 Round 694；报告 `build/recon/round694/s4_gateartifact694_REPORT.md`。
 
 > **Round 691 gate 工件刷新（历史：Round 691–693；s4-gateart，base `76bea1e4`）**：committed `docs/data/round678_canonical_gate_result.json` 已从 R686 gate（sha256 `295e627d…`）换成 R689 post-merge verify canonical default gate（sha256 `5702abb2…`）；数字/状态字段与 R686、R688 逐项相同（仅 inputs 路径 + 36 个 per-process pipeline hash 不同）。本报告的 present/参考图数字仍为 R686（report-only），不因本刷新改变；下文凡称 committed gate = `round686/overlayclean686_gate.json`（sha `295e627d…`）者，均为 Round 691 之前的状态。报告 `build/recon/round691/s4_gateartifact691_REPORT.md`。
@@ -924,3 +935,33 @@ python scripts/check_doc_links.py
   0.9828767）；**R692 已把默认值改为 0.9828767**（见顶部 blockquote）。fallback HUD 的
   `hud_gamma` 在 64-bit host 未生效（thrash 只在 StateValue::F32 设）仍未改。
 - 详见 `build/recon/round691/s5_dark691_REPORT.md`。
+
+## Round 742 更新注（2026-12-26；金标准双帧现状，HEAD `16012af0`）
+
+- **口径**：自 R725（用户 2026-12-26 指定）起，唯一验收基准 = `docs/gold_standard/` 的 tick451 / tick640 双帧
+  （金标准两份 PNG + R725 全套 RDC/VB/raw dumps 已入 git；见
+  [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) 与 [STATE_TOOLS_MANUAL.md](STATE_TOOLS_MANUAL.md)）。
+  本页上文的 present (B)（R719/R720 = 0.715536868248）是旧 oracle 口径的历史记录，**不再是当前验收**。
+- **当前数字（HEAD `16012af0`；4K / MSAA 8 / `--frames 2`，标准 `gold_state/tick451|640`）**：
+  **tick451 = 0 diff（exact_equal）**；**tick640 = 1 px `(1517,144)` 1 LSB blue（ours 44 vs gold 45）**；
+  8,294,399 / 8,294,400 像素一致；max_channel_diff 1；MAE RGB 4.0187757201646094e-08；8 个 sample 中 7 个
+  blue 差 1（ours 45 vs gold 46），s6 同为 `(65,75,40)`。**B 不是 0 diff → 双金标准 100% 尚未达成。**
+- **过程（R733→R741）**：R733 `c4533651` slot-11 阴影组成 → A 168→1、B 1,801→1,227；R734 `573c9307`
+  cutout/prop record 按 view-z 排序 → A 1→0、B 1,227→24；R735 `f09800cd` LMP1 顶点序（无像素变化）；
+  R736 `cdfdd0c2` + `2cb25e89` gold_state geometry/FSH 直读 + MSAA per-sample probe（仍 24）；
+  R737 `8cdb7039` i686 对照（与 x64 PNG 逐字节同、仍 24）+ `9a81c83f` `sub_523520` 4000 深度桶 / FIFO
+  → 24→18；R738 `246f369e` sky cloud up-dot x87 80-bit → 24→11（叠 R737：18→5，13 px）；R739 `2d57464c`
+  同桶 tie 序 block-table-first（oracle ev948/ev950；仍 5）；R740 `16012af0` 去掉标线 ZR 的 state-24 NDC
+  深度偏置 12/32768（oracle ev600 `depthBiasRaw=0`）→ 5→1；R741 0 commit。
+- **最后 1 px 归因（R741）**：输入（uv_rhw / uv / texColor / rgb0 / visibility）与 oracle 逐位相同；
+  NVIDIA 对 naga FS 模块的 FMix/Pow SASS 降级与 retail glslang 模块不同（FMix blue −2 ULP
+  `0x3e3c3920` vs `0x3e3c3922`；Pow `0x3e36bffc` vs `0x3e36bffe`）；NV f32→UNORM8 翻点实测
+  `0x3e36c000` = 11696/65536，ours 在翻点下 4 ULP。**retail glslang FS SPIR-V 注入诊断 → A 0 / B 0
+  both exact_equal**（不可提交）；naga-only WGSL 变体 V1–V4 无效或更糟（V1 44 px）。→ 已知 NV codegen
+  残差 / UNKNOWN，不是几何、深度、coverage、采样或 draw 顺序差。
+- **未变项**：Stage 4 gate canonical default 7/7 numeric+raw PASS、pending **[P208]**（1 ULP）、ready=false /
+  PARTIAL_NOT_READY；阶段 1/2/3 结论未变；参考图观感（R686 report-only）未达门槛，结论未变。
+  本轮只改文档（docs-only），未跑 cargo、未重跑 gate、未 launch。
+- 详见 [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) §6、
+  [HANDOFF_2026-12-21_ROUND742.md](HANDOFF_2026-12-21_ROUND742.md)、
+  [STATE_TOOLS_MANUAL.md](STATE_TOOLS_MANUAL.md) §0.1。

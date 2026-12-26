@@ -498,6 +498,11 @@ build/recon/round725/r725_grid_tick640.bin --out gold_state/tick640` 一次通�
 
 ## 6. 验收 / 未闭环
 
+**当前验收（Round 742，HEAD `16012af0`；R725 金标准双帧）**：tick451 **0 diff（exact_equal）**；
+tick640 **1 px `(1517,144)` 1 LSB blue（ours 44 vs gold 45）**（8,294,399 / 8,294,400 像素一致，
+max 1，MAE 4.019e-8；R741 归因 NV naga/glslang FS FMix/Pow codegen 差，retail FS 注入 → both 0
+exact，仅诊断）。详见 [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) §6。
+
 **本轮已过（tick451，另 tick640 同构追加）**：
 - `nfs4-state-dump convert` 重跑产出 14 个 JSON + `textures/*.fsh` 的行为可复现；
 - globals tick=451、start=512、started=0、countdown=0.953125、screen_rect=[0,0,3840,2160]；
@@ -515,7 +520,8 @@ build/recon/round725/r725_grid_tick640.bin --out gold_state/tick640` 一次通�
   `nfs4-state-render` 先接上 frame/camera/racers/cloud/hud；R736 起引擎通过
   `NFS4_GOLD_STATE_DIR` 直接读 `geometry/{owncar,rivals,mirror}.json` 与
   `textures/*.fsh`（`nfs4-engine/src/gold_state_runtime.rs`），替代 `retail_*_r725_data`
-  的烘焙几何/RDC PNG 影子。tick451 0 diff、tick640 24 px；旧内嵌数据仍是 env 缺省/
+  的烘焙几何/RDC PNG 影子。R736 当时 tick451 0 diff、tick640 24 px；R740 起 tick451 0 diff、tick640 1 px（R741 归因 NV
+   naga/glslang FS FMix/Pow codegen；见 GOLD_STANDARD §6）；旧内嵌数据仍是 env 缺省/
   校验失败时的 fallback。`globals.json / view.json / rng.json / weather.json`
   目前仍只做 manifest 校验，未进引擎。
 - `camera_ptr` 是 INFERRED（R725 没写指针），`kind`/basis 是 dump 实测；weather 的

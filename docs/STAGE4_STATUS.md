@@ -2,6 +2,17 @@
 
 更新：2026-12-25（Round 688 合并后；HEAD `9bac83ac`，Round 689 文档同步；Round 696 更新 §4 present (B) 基准到 s4 rival-livery HSV fix 后 `920309bb`，base `d734d7bf`；Round 697 更新 §4 present (B) 基准到 s4 palette-idx split fix 后 `a1fab08d`（fix `d59b8437`，base `772936fe`）；Round 698 更新 §4 present (B) 基准到 s4 slot-216 plate-atlas roster fix 后 `a6999e01`（fix `51101dca`，base `60ea865c`）；Round 700 更新 §4 present (B) 基准到 s4 draw-order fix 后 `7d89a802`（fix `97c25601`，base `a921664c`）；Round 702 更新 §4 present (B) 基准到 s4 props 相位（cutout 分类 + 4000 档 view-z 深度桶）后 `7c7521dd`（fix `f8dd5a82`，base `8ee34ebf`）；Round 703 更新 §4 present (B) 基准到 s4 FLG 动画帧修复后 `d51a66e9`（fix `50013486`，base `7c7521dd`）；Round 704 更新 §4 present (B) 基准到 s4 UNORM 5/6-bit bit-replication fix 后 `8c588004`（fix `1a7ed03a`，base `d51a66e9`；lead test fix `8c588004`）；Round 710 文档同步把 §4 present (B) 基准更新到 R709（HEAD `72ea2cc3`；R706 `99c44949`、R707 `5123b90d`、R708 `cade9d11` gate-only、R709 `052876b4`）；Round 716 文档同步把 §4 present (B) 基准更新到 R713/R715（base `5a9583ad`；R711 `9f19c12b` mirror viewport、R713 `3527404c` TwoSum one+fma；R710/R712/R714/R715 无代码改动）；Round 721 文档同步把 §4 present (B) 基准更新到 R719/R720（base `8fb7d72b`；R716 `d73039f5`/`409c5775`/`30d945d4`、R717 `4f41ddbb`、R719 `b7d108f4`；R718/R720 无代码改动））。口径：只比对内存顶点/管线字段，不用图片/MAE；present/参考图报告单列（§4），不参与 gate 判定。`nfs4-align` 未改。交接见 [HANDOFF_2026-12-21_ROUND688.md](HANDOFF_2026-12-21_ROUND688.md)（另见 [ROUND687](HANDOFF_2026-12-21_ROUND687.md)、[ROUND686](HANDOFF_2026-12-21_ROUND686.md)），阶段 4 汇总报告见 [STAGE4_FINAL.md](STAGE4_FINAL.md)，closeout 见 [STAGE4_CLOSEOUT.md](STAGE4_CLOSEOUT.md)。
 
+> **Round 742 现状（最高准则，2026-12-26；HEAD `16012af0`）**：自 R725 起，唯一验收基准是 R725 金标准双帧
+> （`docs/gold_standard/tick451_countdown.png` / `tick640_gostart+2s.png`，见
+> [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md)）。当前数字：
+> **tick451 = 0 diff（exact_equal）**；**tick640 = 1 px `(1517,144)` 1 LSB blue（ours 44 vs gold 45）**，
+> 8,294,399 / 8,294,400 像素一致，max_channel_diff 1，MAE RGB 4.019e-8（4.0187757201646094e-08）。
+> 成因 = NVIDIA 对 naga FS 模块的 FMix/Pow SASS codegen 差（R741；retail glslang FS SPIR-V 注入诊断 →
+> A/B both 0 exact，仅诊断、不可提交）。**双金标准 100% 尚未达成（B 不是 0）**。
+> 本页下文的旧 present (B)（旧 oracle 数字）/参考图数字是历史口径，不是当前验收；数据 gate 结论未变
+> （canonical default 7/7 numeric+raw PASS、pending [P208]、ready=false；本轮未重跑 gate）。
+> 过程与证据见 GOLD_STANDARD §6、[HANDOFF_2026-12-21_ROUND742.md](HANDOFF_2026-12-21_ROUND742.md) 与文末 Round 742 更新注。
+
 **一句话（Round 688）**：**R688 把 `rival_extra_parts` 从 overlay 字段改成 state 谓词**（`sub_50DD60`：depth≤80→:OC、≤30→再加 :OH/:OD、`car_catalog_id==1`（FF50）→:ODL；每帧 `depth=forward·(racer.pos−camera.pos)`），删 `NFS4_CAPTURED_RIVAL_EXTRA_PARTS` 与旧 per-slot 表 → **oracle-derived state 清单为空**；gate 数字不变：canonical default **numeric+raw PASS 7**（P207,P327,P328,P447,P448,P537,P538）、pending 只剩 **P208**、raw-bit pending `[]`；run8（无 `rival_primary_k`、无 `rival_extra_parts`）**numeric 8/8**、pending `[]`、raw PASS 7、raw pending `[P208]`（317/318）；6-tick **6/6 numeric+raw PASS**；三条重跑均 `ready=false` / `PARTIAL_NOT_READY`、`missing=[]`、`out_of_scope=[P551]`。**oracle-derived 7 组已全部解决**：`rival_primary_k` → R685 整数 HSV 公式（非 state）；`hud_canvas_width` 不是 state（物理屏宽 3840，R683 直读）；`rival_extra_parts` → R688 depth+catalog_id 谓词（state，每帧算）；`hud_opponents.name` / `hud_map_mode` / `hud_best_lap_ticks` / cloud grid → R683 同 run tick451 直读 **memory-verified**（per-run，不跨 run）。**:ORB/:OLB cull 已闭合**（R688 `s4-orb688`：FCE flags 0x11 → runtime bit0=0 → 1-sided；tick451 屏幕有符号面积 E>0 → 4/4 cull；现有 engine facing 过滤正确，不改代码；5/5 full dump `8287C8=1`）。**Stage1 698/3508/0/0**（Racer 552/2772/0/0）。**present (B) 基准见 §4（当前 R719/R720：0.715536868248（f64；报告 f32 0.715536892414）/ 38.540246168 dB / 728,889 px / 8.787724 % / max 30；全帧 >16 115,458（全在云带）、>64 0；非云 >16=0，非云 diff 9,812（1→8,350、2→908、3→301、4→253，max 4），cloud ablation 1（1→1，max 1；全帧 2、MAE 8.037551424e-08、max 1、>16 0）；**除 per-run 云外 = 1 px（非 0；全帧 ablation 2 px）**；R716–R720 修复链见 §4；R713/R715/R704/R703/R702/R700 为历史）；下述 R700 draw-order 摘要为历史**；**draw order 归因/修复**：oracle 前段静态 block run = `block[133].nbdData` 有效 entry 表顺序按 `view0_pass` 过滤 → `0,1,2,3,4,5,6,133,134,135,7`（不是升序），每 block 内 static 按 texture 升序，然后 chunk-6 标线每 VRoad 行 centre(slot7)→edge(slot1)；R699 把残余 29 个 >16 全部归因 draw order（24 标线顺序 + 5 深度顺序）。fix：`crates/nfs4-assets/src/track.rs` 加 `TrackBatch.block` / objects 独立 `obj_buckets` / 每 `(block,texture)` 一个 batch（不再 250 m cell 合并）；`crates/nfs4-engine/src/lib.rs` `build_frd_marking_rows` per-row、`scene_order` sector 规则、TRF2 depth-sort 修正；commit `97c25601`→`7d89a802`（2 files +214/−25）；engine lib 测试 **275 passed**；4K trace **883 draws / 10,050 tris**（base 640 / 10,050，三角形集合不变）；R698 的 0.720844184（PSNR 38.476477 / diff 773,983 / max 106 / band share 0.129 %）与 R697 0.721166651、R696 0.723110653、修前 0.795548603、R686 v6d 1.024205769 留作历史对照；车区 y960–1200 修后 mean **0.007236**、share **0.112 %**、diff **18,016**、**>16 0**、>64 0、pixel-max 6（R698 0.008353 / 0.129 % / 18,154 / 29 / 0 / 58）；R702 props 相位与 R703 FLG 动画帧已把该 689→225→0 归零（见 §4）；除云外 >16=0，但仍有 ≤6 级非云 diff 52,474 px（50,987 个 diff=1）；(A) 仍 R686 0.247662117；参考图仍 R686 53.018380 / 40.629711 / 41.529386；参考观感门槛仍未达到。data gate 不变（**canonical gate 7/7 unchanged**：numeric+raw PASS 7、pending [P208]、ready=false；engine_draws P327 248→331、P447 3→163，来自拆 batch，matched tris/verts/raw exact 不变）。
 
 > **Round 688 最终状态（Round 689 文档同步，base `9bac83ac`，merge `9548c83c`）**：canonical default = default env + `docs/data/round678_tick451_canonical_overlay.json`（50,060 B，CRLF sha256 `da1d1b05…`；无 `hud_canvas_width`，保留 `hud_opponents` 8 行）→ `build/recon/round688/s4_extradepth688_canon_gate.json`（sha256 `b37ebb47dada704a3c68e6d2acae3927fd39dc2140cfd69d1b9f9ab6b5596b6d`）；trace `build/recon/round688/s4_extradepth688_canon_actual.bin`（1,041,600 B，sha256 `0d5b1a1e33de83431bc1d4a36d7543076379ec516cda56bce369e1d38d98ee22`）；env `build/recon/round688/s4_extradepth688_canon_env.json`（sha256 `22d6bfb7…`；无 `NFS4_CAPTURED_RIVAL_EXTRA_PARTS`，K 保留但被 HSV 公式 ignored）；**numeric+raw PASS 7、pending [P208]、raw pending []、ready=false**；P207 composite 1008/1008、hud_main 868/868、sky 132/132、fade 8/8、raw 3024/3024；P208 `UNTRACKED_NOT_COMPARED`（best overlap 5/106）。**run8（R688；无 `rival_primary_k`、无 `rival_extra_parts`）** `build/recon/round688/s4_extradepth688_run8_gate.json`（sha256 `a36653f5…`）/ `s4_extradepth688_run8_actual.bin`（sha256 `70641fdb…`）/ `s4_extradepth688_run8_overlay_no_parts.json`（sha256 `3a1f8d5b…`；= round686 `run8_overlay_no_k.json` 删 `rival_extra_parts` + note）/ env `s4_extradepth688_run8_env.json`（sha256 `ff5bc4cd…`）：**numeric 8/8、pending []、raw PASS 7、raw pending [P208]**（317/318），P327 6478/19434、P328 1754/5262 raw PASS。**6-tick R688** `build/recon/round688/sixtick/s4_extradepth688_gate_tick{451,453,459,460,461,462}.json`：每 tick P327,P328,P447,P448,P537,P538 **6/6 numeric+raw PASS**、pending [P207,P208]；trace 相对 R686 Rvx 顶点 payload 0 diff，438 条 record 只 `first_index/first_vertex` 偏移变（超集顶点缓冲）。binary `build/recon/round688/nfs4_extradepth688.exe` sha256 `28f7ee4a2ec34c7d618ef66a4b4a9ea74dd24fbc616d0cf9124767ead892e0be`（10,260,480 B）；`cargo test -p nfs4-engine --lib` **268 passed**；gate 工具 sha256 `5b8dba50…`（阈值/配对/raw 判据未改）；`build/recon/round688/s4_extradepth688_finalgate.json`（sha256 `2a16b84c…`）61/61 断言通过。报告 `build/recon/round688/s4_extradepth688_REPORT.md`（commit `294ab651`→merge `9548c83c`）、`s4_orb688_REPORT.md`（67/67 checks；无 commit）。旧 R686 数字保留为历史对照（见 §1 表）。
@@ -328,3 +339,33 @@ python scripts/check_doc_links.py
 6. **文档同步 + 修正措辞**（**R688 状态已由 Round 689 文档同步写入 STATUS/CLOSEOUT/STAGE4_FINAL/STAGE5_FINAL/PHASE_GOALS**）：解除“草案”只在文档层面；内部 `ready=true` 仍待 P208。
 
 `P551`（fullscreen presentation blit、primary HUD buffer 之外）不算最小收口项；`strip_project` 死代码、`dword_7C84A4!=0` pano 高半区支路也只是 caveat。**阶段 5 已执行**（Round 682；Round 686 在 R685 engine 后重跑）：参考图观感未达最低通过、present report-only，不能宣布整体完成。
+
+## Round 742 更新注（2026-12-26；金标准双帧现状，HEAD `16012af0`）
+
+- **口径**：自 R725（用户 2026-12-26 指定）起，唯一验收基准 = `docs/gold_standard/` 的 tick451 / tick640 双帧
+  （金标准两份 PNG + R725 全套 RDC/VB/raw dumps 已入 git；见
+  [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) 与 [STATE_TOOLS_MANUAL.md](STATE_TOOLS_MANUAL.md)）。
+  本页上文的 present (B)（R719/R720 = 0.715536868248）是旧 oracle 口径的历史记录，**不再是当前验收**。
+- **当前数字（HEAD `16012af0`；4K / MSAA 8 / `--frames 2`，标准 `gold_state/tick451|640`）**：
+  **tick451 = 0 diff（exact_equal）**；**tick640 = 1 px `(1517,144)` 1 LSB blue（ours 44 vs gold 45）**；
+  8,294,399 / 8,294,400 像素一致；max_channel_diff 1；MAE RGB 4.0187757201646094e-08；8 个 sample 中 7 个
+  blue 差 1（ours 45 vs gold 46），s6 同为 `(65,75,40)`。**B 不是 0 diff → 双金标准 100% 尚未达成。**
+- **过程（R733→R741）**：R733 `c4533651` slot-11 阴影组成 → A 168→1、B 1,801→1,227；R734 `573c9307`
+  cutout/prop record 按 view-z 排序 → A 1→0、B 1,227→24；R735 `f09800cd` LMP1 顶点序（无像素变化）；
+  R736 `cdfdd0c2` + `2cb25e89` gold_state geometry/FSH 直读 + MSAA per-sample probe（仍 24）；
+  R737 `8cdb7039` i686 对照（与 x64 PNG 逐字节同、仍 24）+ `9a81c83f` `sub_523520` 4000 深度桶 / FIFO
+  → 24→18；R738 `246f369e` sky cloud up-dot x87 80-bit → 24→11（叠 R737：18→5，13 px）；R739 `2d57464c`
+  同桶 tie 序 block-table-first（oracle ev948/ev950；仍 5）；R740 `16012af0` 去掉标线 ZR 的 state-24 NDC
+  深度偏置 12/32768（oracle ev600 `depthBiasRaw=0`）→ 5→1；R741 0 commit。
+- **最后 1 px 归因（R741）**：输入（uv_rhw / uv / texColor / rgb0 / visibility）与 oracle 逐位相同；
+  NVIDIA 对 naga FS 模块的 FMix/Pow SASS 降级与 retail glslang 模块不同（FMix blue −2 ULP
+  `0x3e3c3920` vs `0x3e3c3922`；Pow `0x3e36bffc` vs `0x3e36bffe`）；NV f32→UNORM8 翻点实测
+  `0x3e36c000` = 11696/65536，ours 在翻点下 4 ULP。**retail glslang FS SPIR-V 注入诊断 → A 0 / B 0
+  both exact_equal**（不可提交）；naga-only WGSL 变体 V1–V4 无效或更糟（V1 44 px）。→ 已知 NV codegen
+  残差 / UNKNOWN，不是几何、深度、coverage、采样或 draw 顺序差。
+- **未变项**：Stage 4 gate canonical default 7/7 numeric+raw PASS、pending **[P208]**（1 ULP）、ready=false /
+  PARTIAL_NOT_READY；阶段 1/2/3 结论未变；参考图观感（R686 report-only）未达门槛，结论未变。
+  本轮只改文档（docs-only），未跑 cargo、未重跑 gate、未 launch。
+- 详见 [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) §6、
+  [HANDOFF_2026-12-21_ROUND742.md](HANDOFF_2026-12-21_ROUND742.md)、
+  [STATE_TOOLS_MANUAL.md](STATE_TOOLS_MANUAL.md) §0.1。

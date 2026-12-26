@@ -211,6 +211,15 @@
   pose gap），最终复审 **NO_FINDINGS**；docs 准确性（FSH 113/帧、MODULARITY 索引、架构图、
   memory_recon 去日志环境变量等）修正后 **NO_FINDINGS**。
 
+### 零 warning 清理（同日）
+
+`cargo check --workspace --all-targets` 与 32 位 driver/host check 已通过
+`RUSTFLAGS="-D warnings"`：修复/清理 engine/gfx 的 unsafe/常量/赋值警告；对保留的零售证据常量、
+生成对齐语料与 FFI/32 位兼容钩子使用**明确作用域**的 `allow(dead_code/...)`；driver 清除日志后
+恢复 32 位专用变量名并用 `allow(unused_variables/unused_assignments/unused_imports/unused_mut/
+function_casts_as_integer)` 覆盖跨目标编译差异；`cargo build -p nfs4 -p nfs4-staterender` 0 warnings。
+最终两个 target 的 check 均 **0 warnings**；tests/金标准复验不变。
+
 ## 5. 复现命令
 
 ```bash

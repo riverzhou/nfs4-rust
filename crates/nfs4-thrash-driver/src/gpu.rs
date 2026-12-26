@@ -725,7 +725,7 @@ fn ensure() -> bool {
             GPU_READY.store(true, std::sync::atomic::Ordering::Relaxed);
             true
         }
-        Err(e) => {
+        Err(_e) => {
             GPU_FAILED.with(|f| f.set(true));
             crate::log_line!(format!("gpu: renderer creation failed: {e:#}"));
             false
@@ -838,7 +838,7 @@ impl Gpu {
                                 "gpu: deferred HWND {pending:#x} surface rebuilt (textures preserved)"
                             ));
                         }
-                        Err(e) => crate::log_line!(format!(
+                        Err(_e) => crate::log_line!(format!(
                             "gpu: deferred HWND {pending:#x} replace failed: {e:#}"
                         )),
                     }
@@ -897,12 +897,12 @@ impl Gpu {
                 self.overlay_state.frame = self.overlay_frame;
             }
             Ok(false) => {}
-            Err(e) => crate::log_line!(format!("gpu: begin_frame failed: {e:#}")),
+            Err(_e) => crate::log_line!(format!("gpu: begin_frame failed: {e:#}")),
         }
     }
 
     fn scale_vertex(&self, v: &Rvx) -> Rvx {
-        let mut x = if v.x.is_finite() && self.sx.is_finite() {
+        let x = if v.x.is_finite() && self.sx.is_finite() {
             v.x * self.sx
         } else {
             0.0
@@ -996,7 +996,7 @@ impl Gpu {
                 v: 1.0,
             },
         ];
-        if let Err(e) =
+        if let Err(_e) =
             self.driver
                 .renderer_mut()
                 .draw_movie(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4])
@@ -1033,7 +1033,7 @@ impl Gpu {
         }
         let result = self.driver.draw_mesh(&scratch, indices, [1.0; 4]);
         self.scaled_scratch = scratch;
-        if let Err(e) = result {
+        if let Err(_e) = result {
             crate::log_line!(format!("gpu: draw failed: {e:#}"));
         }
     }
@@ -1081,7 +1081,7 @@ impl Gpu {
                 );
                 handle
             }
-            Err(e) => {
+            Err(_e) => {
                 crate::log_line!(format!("gpu: talloc failed: {e:#}"));
                 0
             }
@@ -1130,8 +1130,8 @@ impl Gpu {
             static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if n < 6 || n % 240 == 0 || info.width >= 128 {
-                let nz = rgba.iter().filter(|b| **b != 0).count();
-                let head: Vec<u8> = rgba.iter().take(12).copied().collect();
+                let _nz = rgba.iter().filter(|b| **b != 0).count();
+                let _head: Vec<u8> = rgba.iter().take(12).copied().collect();
                 crate::log_line!(format!(
                     "gpu: tupdate#{n} h={handle} fmt={} {}x{} pal={palette:#x} nz={nz}/{} head={head:02x?}",
                     info.format,
@@ -1141,7 +1141,7 @@ impl Gpu {
                 ));
             }
         }
-        if let Err(e) = self
+        if let Err(_e) = self
             .driver
             .update_texture(info.tex, info.width, info.height, &rgba)
         {
@@ -1162,7 +1162,7 @@ impl Gpu {
         if let Some(live_png) = nfs4_gfx::memjournal::pending_live_png_path() {
             self.driver.capture_frame(live_png);
         }
-        if let Err(e) = self.driver.end_frame() {
+        if let Err(_e) = self.driver.end_frame() {
             crate::log_line!(format!("gpu: end_frame failed: {e:#}"));
         } else if nfs4_gfx::memjournal::enabled() {
             let (width, height) = self.driver.extent();
@@ -1212,8 +1212,6 @@ extern "system" {
     ) -> usize;
 }
 
-/// True when `[ptr, ptr+bytes)` is backed by committed, readable pages.
-/// Used before dereferencing game-supplied vertex/index/sprite pointers.
 thread_local! {
     /// Last committed readable region validated by VirtualQuery; hot draw
     /// paths read vertices from the same few heap pages, so this avoids a
@@ -1221,6 +1219,8 @@ thread_local! {
     static LAST_READABLE: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
 }
 
+/// True when `[ptr, ptr+bytes)` is backed by committed, readable pages.
+/// Used before dereferencing game-supplied vertex/index/sprite pointers.
 pub(crate) fn readable_range(ptr: usize, bytes: usize) -> bool {
     if ptr == 0 || bytes == 0 {
         return false;
@@ -1436,7 +1436,7 @@ pub fn window(index: u32) -> u32 {
                         "gpu: HWND captured/changed -> {target:#x} (surface rebuilt, textures preserved)"
                     ));
                 }
-                Err(e) => {
+                Err(_e) => {
                     crate::log_line!(format!("gpu: HWND {target:#x} surface replace failed: {e:#}"));
                 }
             }
@@ -1600,7 +1600,7 @@ pub fn clearwindow_keep() -> bool {
                     v: 1.0,
                 },
             ];
-            if let Err(e) =
+            if let Err(_e) =
                 gpu.driver
                     .renderer_mut()
                     .draw_movie(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4])
@@ -1798,7 +1798,7 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
                     gpu.movie_tex = Some(t);
                     gpu.movie_size = (width, height);
                 }
-                Err(e) => {
+                Err(_e) => {
                     crate::log_line!(format!("gpu: movie texture alloc failed: {e:#}"));
                     return false;
                 }
@@ -1809,7 +1809,7 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         };
         {
             let renderer = gpu.driver.renderer_mut();
-            if let Err(e) = renderer.update_texture(tex, width, height, &rgba) {
+            if let Err(_e) = renderer.update_texture(tex, width, height, &rgba) {
                 crate::log_line!(format!("gpu: movie texture update failed: {e:#}"));
                 gpu.movie_tex = None;
                 return false;
@@ -1817,7 +1817,7 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         }
         let ok = match gpu.driver.begin_frame() {
             Ok(v) => v,
-            Err(e) => {
+            Err(_e) => {
                 crate::log_line!(format!("gpu: movie begin_frame failed: {e:#}"));
                 return false;
             }
@@ -1878,14 +1878,14 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
                 v: 1.0,
             },
         ];
-        if let Err(e) =
+        if let Err(_e) =
             gpu.driver
                 .renderer_mut()
                 .draw_movie(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4])
         {
             crate::log_line!(format!("gpu: movie draw failed: {e:#}"));
         }
-        if let Err(e) = gpu.driver.end_frame() {
+        if let Err(_e) = gpu.driver.end_frame() {
             crate::log_line!(format!("gpu: movie end_frame failed: {e:#}"));
         }
         true
@@ -2292,7 +2292,7 @@ pub fn draw_quad_caller(a: usize, b: usize, c: usize, d: usize, caller: Option<u
                 static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
                 let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 if n < 12 || n % 300 == 0 {
-                    let pts: Vec<(f32, f32, f32, f32)> =
+                    let _pts: Vec<(f32, f32, f32, f32)> =
                         v.iter().map(|p| (p.x, p.y, p.z, p.rhw)).collect();
                     crate::log_line!(format!(
                         "gpu: quad#{n} tex={} mode={}x{} pts={pts:?}",

@@ -1768,7 +1768,7 @@ impl Engine {
             // Round729: the speedometer needle rows (175 = shadow half, 176 =
             // red half) are `sub_4D3A70(a2)` with a2 = min(|racer+0x43C|,
             // limit) from `sub_4D3950`.  The snapshot generator hard-codes 0.
-            if (i == 175 || i == 176) {
+            if i == 175 || i == 176 {
                 if let Some(speed) = self.captured_hud_speed {
                     generated =
                         retail_hud_formula_data::speedometer_needle_row_draw(i, speed);

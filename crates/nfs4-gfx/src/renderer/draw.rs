@@ -39,8 +39,8 @@ impl Renderer {
             // Retail 0x10034F40: acquire OUT_OF_DATE/SURFACE_LOST/NOT_READY
             // rebuilds the presentation chain and retries at most twice, then
             // proceeds with the frame instead of dropping it.
-            let mut image_index = 0u32;
-            let mut acquire_suboptimal = false;
+            let image_index: u32;
+            let acquire_suboptimal: bool;
             let mut rebuilds = 0u32;
             loop {
                 let acquire = self.swapchain_fn.acquire_next_image(
@@ -580,10 +580,10 @@ impl Renderer {
                     let vb_ptr = self.vertex_buffers[self.frame].mapped;
                     let mut bytes: Vec<u8> = Vec::with_capacity(index_count as usize * 32);
                     for k in 0..index_count as usize {
-                        let idx = unsafe { *idx_ptr.add(first_index as usize + k) } as usize;
+                        let idx = *idx_ptr.add(first_index as usize + k) as usize;
                         let vi = first_vertex as usize + idx;
-                        let src = unsafe { vb_ptr.add(vi * std::mem::size_of::<crate::Rvx>()) };
-                        let raw = unsafe { std::slice::from_raw_parts(src, 32) };
+                        let src = vb_ptr.add(vi * std::mem::size_of::<crate::Rvx>());
+                        let raw = std::slice::from_raw_parts(src, 32);
                         bytes.extend_from_slice(raw);
                     }
                     let _ = f.write_all(&(self.frame_index as u64).to_le_bytes());

@@ -547,11 +547,11 @@
     "pixels_gt_64": 0,
     "total_pixels": 8294400
   },
-  "compare_json": "D:\\GitHub\\nfs4\\build/verify_after_fixes/final3_tick451.compare.json",
+  "compare_json": "D:\\GitHub\\nfs4\\build/verify_after_fixes/final4_tick451.compare.json",
   "data_tick": 451,
   "engine_png": {
     "bytes": 4282432,
-    "path": "D:\\GitHub\\nfs4\\build/verify_after_fixes/final3_tick451.png",
+    "path": "D:\\GitHub\\nfs4\\build/verify_after_fixes/final4_tick451.png",
     "sha256": "95ff128fcf405c420343d6f769ff50901afef2f0b42216a41fae4f63141f8791"
   },
   "gold": {
@@ -561,11 +561,11 @@
   },
   "gold_tick_override": null,
   "inputs": {
-    "cloud_grid_path": "D:\\GitHub\\nfs4\\build/verify_after_fixes\\final3_tick451.legacy\\cloud_grid.bin",
+    "cloud_grid_path": "D:\\GitHub\\nfs4\\build/verify_after_fixes\\final4_tick451.legacy\\cloud_grid.bin",
     "cloud_grid_sha256": "225c7e2520cafe372e03addf177a3852c157e39c04204f8dd6889ff405465411",
     "legacy_origin_grid": null,
     "legacy_origin_overlay": null,
-    "overlay_path": "D:\\GitHub\\nfs4\\build/verify_after_fixes\\final3_tick451.legacy\\overlay.json",
+    "overlay_path": "D:\\GitHub\\nfs4\\build/verify_after_fixes\\final4_tick451.legacy\\overlay.json",
     "overlay_sha256": "2926d199e02bc89b22da0b319ff71404b60a2e4137fba03df06298721c5781ed",
     "v_bits": "0x3f2d2f48"
   },
@@ -581,31 +581,31 @@
       "--frames",
       "2",
       "--screenshot",
-      "D:\\GitHub\\nfs4\\build/verify_after_fixes/final3_tick451.png",
+      "D:\\GitHub\\nfs4\\build/verify_after_fixes/final4_tick451.png",
       "--state-json",
-      "D:\\GitHub\\nfs4\\build/verify_after_fixes/final3_tick451.state.json"
+      "D:\\GitHub\\nfs4\\build/verify_after_fixes/final4_tick451.state.json"
     ],
-    "binary_sha256": "ed31dca287b4a20c25fd5890354b22fb79605ae0bd3ebc5165450a0619c7b355",
+    "binary_sha256": "5b7d646a8059b55c06e14618ba3f5d26075e48702662010ea4ec811022370662",
     "cwd": "D:\\GitHub\\nfs4",
-    "duration_ms": 4258,
+    "duration_ms": 4389,
     "exit_code": 0,
-    "log_path": "D:\\GitHub\\nfs4\\build/verify_after_fixes/final3_tick451.run.log",
+    "log_path": "D:\\GitHub\\nfs4\\build/verify_after_fixes/final4_tick451.run.log",
     "nfs4_env": {
       "NFS4_CAPTURED_BMW5_OH18": "1",
-      "NFS4_CAPTURED_CLOUD_GRID_FILE": "D:\\GitHub\\nfs4\\build/verify_after_fixes\\final3_tick451.legacy\\cloud_grid.bin",
+      "NFS4_CAPTURED_CLOUD_GRID_FILE": "D:\\GitHub\\nfs4\\build/verify_after_fixes\\final4_tick451.legacy\\cloud_grid.bin",
       "NFS4_CAPTURED_CLOUD_V_BITS": "3f2d2f48",
       "NFS4_CAPTURED_F64_PROJ": "1",
       "NFS4_CAPTURED_PIVOT_BY_MODEL": "1",
       "NFS4_CAPTURED_PIVOT_MODE": "solved3",
       "NFS4_CAPTURED_RIVAL_EXTRA_PARTS": ":OC,:OH,:OD;:OC,:OH,:OD,:ODL;:OC;:OC;:OC;:ORB;",
       "NFS4_CAPTURED_RIVAL_MAIN_Z": "1",
-      "NFS4_CAPTURED_STATE_OVERLAY": "D:\\GitHub\\nfs4\\build/verify_after_fixes\\final3_tick451.legacy\\overlay.json",
+      "NFS4_CAPTURED_STATE_OVERLAY": "D:\\GitHub\\nfs4\\build/verify_after_fixes\\final4_tick451.legacy\\overlay.json",
       "NFS4_GOLD_STATE_DIR": "D:\\GitHub\\nfs4\\gold_state\\tick451",
       "NFS4_MSAA": "8",
       "NFS4_R725_MIRROR_TICK": "451"
     },
     "program": "D:\\GitHub\\nfs4\\target/debug/nfs4.exe",
-    "screenshot": "D:\\GitHub\\nfs4\\build/verify_after_fixes/final3_tick451.png",
+    "screenshot": "D:\\GitHub\\nfs4\\build/verify_after_fixes/final4_tick451.png",
     "screenshot_bytes": 4282432,
     "screenshot_sha256": "95ff128fcf405c420343d6f769ff50901afef2f0b42216a41fae4f63141f8791"
   },

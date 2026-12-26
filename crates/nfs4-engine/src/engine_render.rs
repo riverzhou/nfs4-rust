@@ -2,6 +2,7 @@ use super::*;
 
 impl Engine {
 
+    #[allow(unused_assignments)]
     pub fn render(&mut self) -> Result<bool> {
         log::debug!("frame begin");
         if !self.thrash.begin_frame()? {

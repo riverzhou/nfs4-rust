@@ -285,7 +285,7 @@ C compiler or linker is involved during the build.**
 | **Audio** | 🟢 main implementation | full BNK decode (PCM/EA ADPCM/MicroTalk), ASF, deterministic mixer, SDL3 device, 3D panning |
 | **Menus / career / saves** | 🟢 menus usable | MNU/FEART pages, YAML config, `SAVEDATA` binary read/write; career/CDB/replay incomplete |
 | **Platforms** | ✅ Windows hardware; 🟡 Linux/macOS/ARM64 awaiting hardware validation | [docs/PLATFORMS.md](docs/PLATFORMS.md), [docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md) |
-| **Quality gate** | ✅ relevant crate tests + gold rerun | engine 306, assets 53 (+1 ignored), memory 59, staterender 25+8, vfs 5, gfx 24 tests pass; docs links / gold / state checks pass. fmt/clippy have historical baseline warnings; unrelated generated data is not mass-formatted |
+| **Quality gate** | ✅ zero warnings + relevant crate tests + gold rerun | `cargo check --workspace --all-targets` **0 warnings**, 32-bit driver/host **0 warnings**; engine 306, assets 53 (+1 ignored), memory 59, staterender 25+8, vfs 5, gfx 24 tests pass; docs links / gold / state checks pass |
 
 ---
 
@@ -353,6 +353,9 @@ switch `NFS4_MSAA` (see above).
 
 ```bash
 cargo build -p nfs4 -p nfs4-staterender -p nfs4-tools
+# zero-warning gate (Windows host + 32-bit retail-driver target)
+RUSTFLAGS="-D warnings" cargo check --workspace --all-targets
+RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
 cargo test -p nfs4-engine --lib
 cargo test -p nfs4-assets -p nfs4-memory -p nfs4-staterender -p nfs4-vfs -p nfs4-gfx
 python scripts/check_doc_links.py

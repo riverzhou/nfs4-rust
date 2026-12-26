@@ -613,7 +613,7 @@ fn sub_4d09b0_background() -> Vec<[u32; 8]> {
 /// `[0,1,2,3,1,4,5,2]` into an 8-vertex mesh. `tint=False` is the white layer
 /// (7395/7397/7399/7401), `tint=True` the colour layer (7396/7398/7400/7402).
 fn sub_4d0d20_light(column: usize, tint: bool) -> Vec<[u32; 8]> {
-    let x0 = (4.5f32 * (224.0f32 + 48.0f32 * column as f32));
+    let x0 = 4.5f32 * (224.0f32 + 48.0f32 * column as f32);
     let y0 = 4.5f32 * 144.0f32;
     let w = 4.5f32 * 48.0f32 * 0.5f32;
     let h = 4.5f32 * 48.0f32;
@@ -2245,7 +2245,7 @@ fn sky_world_arrays(bottom_y_bits:u32,top_y_bits:u32)->(Vec<[f32;3]>,Vec<[f32;3]
     let norm=((fx as f64)*(fx as f64)+(fz as f64)*(fz as f64)).sqrt();
     let ux=(fx as f64/norm) as f32; let uz=(fz as f64/norm) as f32;
     let angle=(ux as f64).atan2(uz as f64)*0.159154958f64;
-    let v23=((((angle+0.5) as f32) as f64+0.22) as f32);
+    let v23=(((angle+0.5) as f32) as f64+0.22) as f32;
     let frac=((v23 as f64*16.0)-9.0) as f32;
     let vb=[(1200.0f64*ux as f64) as f32,0.0f32,(1200.0f64*uz as f64) as f32];
     let ax=-ux as f64; let az=-uz as f64; let bx=-ux as f64; let by=1.0f64; let bz=-uz as f64;

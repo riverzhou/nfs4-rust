@@ -345,7 +345,7 @@ fn cloud_clip_triangle(tri: [CloudVert; 3]) -> Vec<CloudVert> {
 /// survives through the x/y planes only as a degenerate sliver with
 /// rhw = 591.56 / z = -472, which the retail tick451 buffer does not contain.
 fn cloud_clip_triangle_with_near(tri: [CloudVert; 3]) -> Vec<CloudVert> {
-    let mut poly = cloud_clip_triangle(tri);
+    let poly = cloud_clip_triangle(tri);
     if poly.is_empty() {
         return poly;
     }

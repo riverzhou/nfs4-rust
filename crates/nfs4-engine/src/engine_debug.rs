@@ -448,10 +448,10 @@ impl Engine {
             let v3 = self.rvx[b + 3];
             let w1 = 1.0 / v1.rhw;
             let f0 = flag_of(v0); let f1 = flag_of(v1); let f2 = flag_of(v2); let f3 = flag_of(v3);
-            let z_ok = w1 <= 500.0;
-            let common = f0 & f1 & f2 & f3;
+            let _z_ok = w1 <= 500.0;
+            let _common = f0 & f1 & f2 & f3;
             let tex_bypass = q.texflags & 0x8000 != 0;
-            let or10 = ((f0 | f1 | f2 | f3) & 0x10) != 0;
+            let _or10 = ((f0 | f1 | f2 | f3) & 0x10) != 0;
             let b1 = (v1.y - v0.y) * (v3.x - v0.x) < (v3.y - v0.y) * (v1.x - v0.x);
             let b2 = (v1.y - v3.y) * (v2.x - v3.x) < (v2.y - v3.y) * (v1.x - v3.x);
             let (sector_skip, layer_skip) = if let Some(rule) = default_sector_rule {

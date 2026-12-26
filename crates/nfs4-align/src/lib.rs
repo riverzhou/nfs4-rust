@@ -5,7 +5,18 @@
 //! seven ranges-mapped dumps, table-driven model helpers, and the numeric tests that
 //! back a row of `docs/FUNCTION_ALIGNMENT.md`.
 #![allow(clippy::all)]
-#![allow(dead_code, unused_variables, unused_imports, unused_mut, unused_parens, non_snake_case)]
+#![allow(
+    dead_code,
+    unused_variables,
+    unused_imports,
+    unused_mut,
+    unused_parens,
+    unused_assignments,
+    unused_comparisons,
+    non_snake_case,
+    non_camel_case_types,
+    non_upper_case_globals
+)]
 
 pub mod common;
 pub mod retail_align_upgrade73;

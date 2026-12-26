@@ -254,7 +254,7 @@ fn content_rect() -> Option<(i32, i32, i32, i32)> {
     let (mw64, mh64) = (mw as i64, mh as i64);
     // sub_100055F0: aspect-fit the logical canvas into the physical client,
     // then clamp to 4:3 so the front-end HUD keeps its proportions.
-    let (mut w, mut h) = if cw * mh64 >= ch * mw64 {
+    let (w, h) = if cw * mh64 >= ch * mw64 {
         (ch * mw64 / mh64, ch)
     } else {
         (cw, cw * mh64 / mw64)
@@ -731,7 +731,7 @@ impl Presenter {
         })
     }
 
-    unsafe fn present(&mut self, data: &[u8], w: u32, h: u32, stretch: bool) -> anyhow::Result<()> {
+    unsafe fn present(&mut self, data: &[u8], w: u32, h: u32, _stretch: bool) -> anyhow::Result<()> {
         if w != self.shadow_w || h != self.shadow_h {
             return Ok(());
         }
@@ -1137,7 +1137,7 @@ pub fn apply_window_mode(hwnd: HWND) {
     let client_h = WINDOWED_HEIGHT.load(Ordering::Relaxed);
     let style: u32 = if mode == 1 { 0x14CF_0000 } else { 0x9400_0000 };
     let exstyle: u32 = 0x0004_0000;
-    let (mut x, mut y, mut outer_w, mut outer_h) = if mode == 1 {
+    let (mut x, mut y, outer_w, outer_h) = if mode == 1 {
         let mut r = Rect {
             left: 0,
             top: 0,
@@ -1210,7 +1210,7 @@ pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bo
             crate::log_line!("win32: game window not found");
             return false;
         };
-        let (w, h) = {
+        let (_w, _h) = {
             let mut r = Rect::default();
             unsafe { GetClientRect(hwnd, &mut r) };
             (
@@ -1229,7 +1229,7 @@ pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bo
                 ));
                 *guard = Some(p);
             }
-            Err(e) => {
+            Err(_e) => {
                 crate::log_line!(format!("win32: init failed: {e:?}"));
                 INIT_FAILED.store(true, std::sync::atomic::Ordering::Relaxed);
                 return false;
@@ -1239,7 +1239,7 @@ pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bo
     let p = guard.as_mut().unwrap();
     match unsafe { p.present(data, width, height, stretch) } {
         Ok(()) => true,
-        Err(e) => {
+        Err(_e) => {
             crate::log_line!(format!("win32: present failed: {e:?}"));
             false
         }

@@ -254,7 +254,7 @@ pub fn row_center(vroad: &[VRoad], row: usize) -> [f32; 3] {
     let a = vroad[i].ref_pt;
     let b = vroad[j].ref_pt;
     let t = ZR01_ROW_T;
-    let mut c = [
+    let c = [
         a[0] + (b[0] - a[0]) * t,
         a[1] + (b[1] - a[1]) * t,
         a[2] + (b[2] - a[2]) * t,

@@ -11,6 +11,16 @@
 //! `docs/THRASH_API.md` / `docs/THRASH_DLL.md`.
 
 #![allow(non_snake_case)]
+// Many Win32 FFI declarations and 32-bit-only hooks remain in the shared core
+// even when a given target/build does not call them; keep them available.
+#![allow(
+    dead_code,
+    unused_variables,
+    unused_assignments,
+    unused_imports,
+    unused_mut,
+    function_casts_as_integer
+)]
 
 #[cfg(all(windows, target_arch = "x86"))]
 pub mod autorace;
@@ -675,7 +685,7 @@ fn state() -> &'static Mutex<State> {
 fn current_module_dir() -> Option<std::path::PathBuf> {
     unsafe {
         let mut module: isize = 0;
-        let addr = current_module_dir as usize as *const u16;
+        let addr = current_module_dir as *const () as usize as *const u16;
         // GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | UNCHANGED_REFCOUNT
         if GetModuleHandleExW(0x4 | 0x2, addr, &mut module) == 0 || module == 0 {
             return None;
@@ -1178,7 +1188,7 @@ unsafe extern "C" fn setstate_with_caller(
     setstate_impl(key, value, Some((caller, stack)))
 }
 
-pub unsafe fn setvideomode(mode: u32, pending: u32, depth: u32) -> u32 {
+pub unsafe fn setvideomode(mode: u32, pending: u32, _depth: u32) -> u32 {
     log_line!(format!("setvideomode {mode} {pending} {depth}"));
     #[cfg(windows)]
     gpu::clear_pending_flags();
@@ -1291,7 +1301,7 @@ pub unsafe fn window(index: u32) -> u32 {
     1
 }
 
-pub unsafe fn selectdisplay(display: u32) -> u32 {
+pub unsafe fn selectdisplay(_display: u32) -> u32 {
     // Retail _THRASH_selectdisplay@4 (0x10020290) returns 1 without effect.
     log_line!(format!("selectdisplay {display}"));
     1
@@ -1308,7 +1318,7 @@ pub unsafe fn lockwindow() -> *mut WindowLock {
     lock
 }
 
-pub unsafe fn unlockwindow(lock: usize) -> u32 {
+pub unsafe fn unlockwindow(_lock: usize) -> u32 {
     log_line!(format!("unlockwindow {lock:#x}"));
     // Retail _THRASH_unlockwindow@4 (0x10020290, same address as
     // selectdisplay) returns 1 without touching the swapchain or presenting.
@@ -1402,14 +1412,14 @@ pub unsafe fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
     1
 }
 
-pub unsafe fn writerect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
+pub unsafe fn writerect(_x: u32, _y: u32, _w: u32, _h: u32, _pixels: usize) -> u32 {
     // Retail 0x10021C10 only logs the request (load-slide writerect) and
     // returns 1; it does not touch any pixels.
     log_line!(format!("writerect {x},{y},{w},{h} {pixels:#x}"));
     1
 }
 
-pub unsafe fn clip(x0: u32, y0: u32, x1: u32, y1: u32) -> u32 {
+pub unsafe fn clip(_x0: u32, _y0: u32, _x1: u32, _y1: u32) -> u32 {
     // Retail _THRASH_clip@16 (0x1001E540) is a pure no-op returning 1.
     log_line!(format!("clip {x0},{y0},{x1},{y1}"));
     1

@@ -203,7 +203,7 @@ impl Renderer {
                 self.freeze_attempts += 1;
                 // GPU-side copy of the frame into the snapshot texture: no
                 // readback, which used to cost ~0.4 s per attempt.
-                unsafe {
+                {
                     let range = vk::ImageSubresourceRange::default()
                         .aspect_mask(vk::ImageAspectFlags::COLOR)
                         .level_count(1)

@@ -174,7 +174,6 @@ const _: () = {
 };
 
 /// Highest visual standard: 4x MSAA on the scene pass.
-const MSAA_SAMPLES: vk::SampleCountFlags = vk::SampleCountFlags::TYPE_4;
 
 /// Retail 0x1002E030(0/1): the first use of an overlay layer in a frame uses
 /// loadOp=CLEAR (UNDEFINED -> SHADER_READ_ONLY_OPTIMAL); a later re-entry into
@@ -1214,8 +1213,6 @@ impl DepthDumpCleanup {
     }
 }
 
-const DEPTH_DUMP_X0: i32 = 1664;
-const DEPTH_DUMP_Y0: i32 = 896;
 const DEPTH_DUMP_W: u32 = 352;
 const DEPTH_DUMP_H: u32 = 80;
 

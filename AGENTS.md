@@ -132,6 +132,8 @@ python scripts/check_gold_state.py gold_state/tick451
 python scripts/check_gold_state.py gold_state/tick640
 
 # 提交前质量门（按相关 crate；不要跑 workspace 全测试）
+RUSTFLAGS="-D warnings" cargo check --workspace --all-targets
+RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
 cargo test -p nfs4-engine --lib
 cargo test -p nfs4-assets -p nfs4-memory -p nfs4-staterender -p nfs4-vfs -p nfs4-gfx
 python scripts/check_doc_links.py
@@ -251,6 +253,8 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 
 一个改动只有同时满足以下条件才算完成：
 
+- **编译必须零 warning**：`RUSTFLAGS="-D warnings" cargo check --workspace --all-targets` 与
+  32 位 `i686-pc-windows-msvc` driver/host check 通过（warning 即失败）；
 - 相关 crate 的 `cargo build` 与 `cargo test` 通过（不要贪 `cargo test --workspace`）；
   涉及渲染的改动必须重跑 `nfs4-state-render tick451`（0 diff）与 `tick640`（仍应仅 1 px，除非
   任务就是解释/修改该已知残差）；不允许在无说明的情况下扩大 diff。

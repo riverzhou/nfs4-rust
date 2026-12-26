@@ -43,7 +43,7 @@ impl Engine {
                     m.z_axis.truncate().to_array(),
                 )
             } else {
-                let (p, right, f) = sp.sample(r.s);
+                let (p, right, _f) = sp.sample(r.s);
                 let centre = p + right * r.lane;
                 let fwd = glam::Vec3::new(r.yaw.sin(), 0.0, -r.yaw.cos());
                 (

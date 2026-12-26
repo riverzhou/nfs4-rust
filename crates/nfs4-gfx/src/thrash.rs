@@ -887,7 +887,7 @@ impl ThrashDriver {
         let mut out = Vec::with_capacity(count);
         for row in 0..height {
             for col in 0..width {
-                let i = (((y + row) as usize * w as usize + (x + col) as usize) * 4);
+                let i = ((y + row) as usize * w as usize + (x + col) as usize) * 4;
                 let (r, g, b, a) = (rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]);
                 out.push(((a as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | b as u32);
             }

@@ -122,7 +122,7 @@ impl Engine {
     /// All pipelines are LEQUAL, cull none, clamp sampler (RDC depth probe
     /// rdc_depth_{451,640}.json).  This replaces the computed own-car block
     /// and the computed plate/tail-light sprites while active.
-    pub(crate) fn draw_owncar_r725_replay(&mut self, tick: &str, lw: f32, lh: f32) -> Result<()> {
+    pub(crate) fn draw_owncar_r725_replay(&mut self, tick: &str, _lw: f32, lh: f32) -> Result<()> {
         // Round736: the standard state directory (`NFS4_GOLD_STATE_DIR`) wins
         // over the baked R725 words and RDC PNG shadows; the old path stays as
         // the fallback when no valid state was loaded.

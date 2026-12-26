@@ -49,7 +49,7 @@
 
 use nfs4_assets::frd::VRoad;
 
-use crate::retail_road::{measured_row_center, row_center, row_right, ZR01_HALF_WIDTH, ZR01_ROW_T};
+use crate::retail_road::{measured_row_center, row_center, row_right, ZR01_HALF_WIDTH};
 
 /// Journal texture slot / engine texture key for the yellow edge lines.
 pub const EDGE_TEXTURE: &str = "slot1";
@@ -552,7 +552,7 @@ pub fn build_shadow_strips(
         } else {
             SHADOW_Y_LIFT
         };
-        let lane = racer_lanes.get(k).copied().unwrap_or(0.0);
+        let _lane = racer_lanes.get(k).copied().unwrap_or(0.0);
         let right = racer_lanes.get(k).copied().unwrap_or(0.0) >= 0.0;
         let (ulo, uhi) = if right {
             (SHADOW_RIGHT_U[0], SHADOW_RIGHT_U[1])

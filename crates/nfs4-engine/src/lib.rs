@@ -1514,6 +1514,38 @@ fn sort_cutout_records(
     }
 }
 
+/// Round 737: retail `sub_523520` depth-bucket formula for the tick640 path
+/// (`dword_8287C8 != 0`): the x87 code accumulates the corners' `view z`
+/// (our `1/rhw`) in extended precision, stores the mean to f32 after the
+/// `* 0.25` / `* 1/3` scale, then does `((mean - a2) + 6) * 8` and `fistp`
+/// (round to nearest, NOT truncation) clamped to `0..=3999`.  `a2` comes
+/// from the chunk list (`sub_435080`: 0 / 10 / 6 / 0).
+fn retail_depth_bucket(mean_w: f32, a2: f32) -> i32 {
+    let t = (mean_w as f64 - a2 as f64 + 6.0) * 8.0;
+    (t.round_ties_even() as i32).clamp(0, 3999)
+}
+
+/// Round 737: which of `sub_435080`'s four `sub_523520(list, a2)` calls a
+/// retail layer (FRD chunk id, or `7 + object_chunk` for block objects /
+/// 9 for the global object arrays) belongs to.
+///
+/// Returns `(slot_rank, a2)` where `slot_rank` is the order in which the
+/// four calls append to the shared bucket array: the lists are
+/// `(v50, 10) a2=0`, `(v50+1, 7) a2=10`, `8 a2=6`, `9 a2=0`.  Layer ids 0/2/4
+/// are the possible `v50` values and 1/3/5 their `v50+1`, and `10` shares
+/// the first list, so the mapping is purely a function of the layer id.
+/// Layer 6 (markings, `sub_5237A0`) is not part of the depth buckets; it
+/// gets a separate rank so it keeps its relative order.
+fn retail_layer_class(layer: u8) -> (u8, f32) {
+    match layer {
+        0 | 2 | 4 | 10 => (0, 0.0),
+        1 | 3 | 5 | 7 => (1, 10.0),
+        8 => (2, 6.0),
+        9 => (3, 0.0),
+        _ => (4, 0.0),
+    }
+}
+
 pub struct Engine {
     pub thrash: ThrashDriver,
     pub camera: Camera,
@@ -6665,6 +6697,10 @@ impl Engine {
         // batch by batch.
         let mut props_phase: Option<Vec<usize>> = None;
         let mut props_for_phase: Vec<usize> = Vec::new();
+        // Round 737: the block table order of the current sector's
+        // `nbdData` walk (R700).  Used as the intra-bucket insertion order
+        // of retail's depth-bucketed records below.
+        let mut retail_block_order: Vec<u16> = Vec::new();
         // Round 700: retail `sub_437770` walks `block[current_sector].nbdData`
         // in table order (view0 pass) and `sub_434690` emits each block's
         // geometry grouped by texture, followed by the block's chunk-6 marking
@@ -6694,6 +6730,7 @@ impl Engine {
                         .map(|nb| nb.block)
                         .filter(|b| outcome.view0_pass.binary_search(b).is_ok())
                         .collect();
+                    retail_block_order = block_order.clone();
                     let mut mark_q: std::collections::HashMap<u32, (u16, u16)> =
                         std::collections::HashMap::new();
                     for q in &self.static_frd_quad_debug {
@@ -6965,7 +7002,28 @@ impl Engine {
                     draw_items.push((b, None));
                 }
             }
-            let mut records: Vec<(usize, usize, usize, usize, f32)> = Vec::new();
+            // Round 737: retail `sub_523520` (tick640 path, dword_8287C8 != 0)
+            // does NOT sort by the exact mean view depth.  It appends every
+            // cutout record to one of 4000 depth buckets by
+            //   bucket = round((mean_w - a2 + 6.0) * 8.0), clamped 0..=3999,
+            // where mean_w is the mean of 1/rhw over the record's original
+            // 3/4 corners and a2 depends on the chunk list the record came
+            // from (`sub_435080` calls `sub_523520` with a2 = 0, 10, 6, 0 for
+            // the (v50,10) / (v50+1,7) / 8 / 9 lists).  `sub_523810` then
+            // walks the buckets 3999 -> 0, FIFO within a bucket; the four
+            // lists were inserted into the shared bucket array in the call
+            // order above, so a tie keeps (list call order, block-table
+            // order, chunk call order, polygon order).
+            // The old exact-depth sort put e.g. INF2 quadA (a2=10, mean_w
+            // 102.56 -> bucket 788) before LMP1 (a2=0, 99.77 -> 846) where
+            // the oracle has LMP1 first.
+            let block_rank: std::collections::HashMap<u16, u32> = retail_block_order
+                .iter()
+                .enumerate()
+                .map(|(i, &bl)| (bl, i as u32))
+                .collect();
+            let mut records: Vec<(usize, usize, usize, usize, f32, i32, u8, u32, u8, u8)> =
+                Vec::new();
             for (insert, &b) in props.iter().enumerate() {
                 let idx = if cpu_clip {
                     &clipped_indices[b]
@@ -6978,30 +7036,91 @@ impl Engine {
                     None
                 };
                 for (lo, hi, depth) in cutout_records(idx, &self.rvx, src) {
-                    records.push((insert, b, lo, hi, depth));
-                }
-            }
-            if std::env::var_os("NFS4_PROPS_RECORD_ORDER").is_none() {
-                records.sort_by(|a, b| b.4.total_cmp(&a.4));
-            }
-            // Round 736 experiment: put the object-billboard records back in
-            // retail record order inside the slots the depth sort gave them.
-            if std::env::var_os("NFS4_OB_RECORD_ORDER").is_some() {
-                let is_ob = |b: usize| self.scene.batches[b].object_billboard;
-                let mut ob: Vec<(usize, usize, usize, usize, f32)> = records
-                    .iter()
-                    .filter(|r| is_ob(r.1))
-                    .copied()
-                    .collect();
-                ob.sort_by_key(|r| (r.1, r.2));
-                let mut it = ob.into_iter();
-                for r in records.iter_mut() {
-                    if is_ob(r.1) {
-                        *r = it.next().unwrap();
+                    // Recover the record's original (un-clipped) vertex set:
+                    // the retail record stores pointers to the source polygon's
+                    // 4 corners (or 3 for a triangle), and `sub_523520` averages
+                    // those, not the clipped triangle fan.
+                    let mut orig: Vec<u32> = Vec::new();
+                    for t in lo..hi {
+                        let s = if cpu_clip {
+                            clipped_sources[b].get(t).copied().unwrap_or(t as u32)
+                        } else {
+                            t as u32
+                        };
+                        let base = s as usize * 3;
+                        if let Some(tri) = self.scene.batches[b].indices.get(base..base + 3) {
+                            for &vi in tri {
+                                if !orig.contains(&vi) {
+                                    orig.push(vi);
+                                }
+                            }
+                        }
                     }
+                    let mean_w: f32 = {
+                        let mut sum = 0.0f64;
+                        let mut n = 0usize;
+                        for &vi in &orig {
+                            if let Some(v) = self.rvx.get(vi as usize) {
+                                if v.rhw > 0.0 {
+                                    sum += (1.0f32 / v.rhw) as f64;
+                                    n += 1;
+                                }
+                            }
+                        }
+                        if n == 0 {
+                            0.0
+                        } else {
+                            let m = match n {
+                                4 => sum * 0.25,
+                                3 => sum / 3.0,
+                                _ => sum / n as f64,
+                            };
+                            m as f32
+                        }
+                    };
+                    let (blk, chunk) = orig
+                        .first()
+                        .and_then(|&vi| self.scene.static_poly_sources.get(vi as usize))
+                        .copied()
+                        .unwrap_or((u16::MAX, 0));
+                    let (layer, is_obj, block) = if blk != u16::MAX {
+                        (chunk, 0u8, Some(blk))
+                    } else {
+                        // Round 737 object provenance: the chunk byte of an
+                        // object vertex carries retail's list layer (7..10 for
+                        // block objects, 9 for the global object arrays).
+                        (chunk, 1u8, self.scene.batches[b].object_block_idx)
+                    };
+                    let (slot_rank, a2) = retail_layer_class(layer);
+                    let bucket = retail_depth_bucket(mean_w, a2);
+                    records.push((
+                        insert,
+                        b,
+                        lo,
+                        hi,
+                        depth,
+                        bucket,
+                        slot_rank,
+                        block
+                            .map(|x| block_rank.get(&x).copied().unwrap_or(u32::MAX))
+                            .unwrap_or(u32::MAX),
+                        layer,
+                        is_obj,
+                    ));
                 }
             }
-            for (_, b, lo, hi, _) in records {
+            let keep_record_order = std::env::var_os("NFS4_PROPS_RECORD_ORDER").is_some();
+            if !keep_record_order {
+                records.sort_by(|a, b| {
+                    b.5.cmp(&a.5) // bucket desc (3999 -> 0)
+                        .then_with(|| a.6.cmp(&b.6)) // list call order
+                        .then_with(|| a.7.cmp(&b.7)) // block table order
+                        .then_with(|| a.8.cmp(&b.8)) // chunk call order
+                        .then_with(|| a.9.cmp(&b.9)) // static before object
+                        .then_with(|| a.0.cmp(&b.0)) // record emission order
+                });
+            }
+            for (_, b, lo, hi, ..) in records {
                 draw_items.push((b, Some((lo, hi))));
             }
         } else {
@@ -16969,5 +17088,43 @@ mod journal_snapshot_replication_tests {
         let sorted = crate::sort_cutout_records(&indices, &rvx, Some(&sources)).unwrap();
         let expect: Vec<u32> = (6..12).chain(12..18).chain(0..6).collect();
         assert_eq!(sorted, expect);
+    }
+
+    #[test]
+    fn retail_depth_bucket_is_sub_523520s_fistp_rounding() {
+        // `fistp` rounds to nearest (NOT truncation).  The oracle RDC 640
+        // order needs the LMP4 886 (92.576025 a2=0 -> 788.608 -> 789) before
+        // INF2 888 (102.557922 a2=10 -> 788.463 -> 788); truncation would
+        // tie them.
+        assert_eq!(crate::retail_depth_bucket(92.576025, 0.0), 789);
+        assert_eq!(crate::retail_depth_bucket(102.557922, 10.0), 788);
+        // The 10 px bug: exact-depth sorted INF2 quadA (788) before LMP1
+        // (846); the retail bucket formula keeps LMP1 first.
+        assert_eq!(crate::retail_depth_bucket(99.773063, 0.0), 846);
+        assert!(crate::retail_depth_bucket(99.773063, 0.0) > crate::retail_depth_bucket(102.557922, 10.0));
+        // oracle ev932 TRB4 / ev934 INF2 share bucket 414; the tie is broken
+        // by `sub_435080`'s list call order (slot 0 before slot 1).
+        assert_eq!(crate::retail_depth_bucket(45.7545, 0.0), 414);
+        assert_eq!(crate::retail_depth_bucket(55.695778, 10.0), 414);
+        // clamp 0..=3999
+        assert_eq!(crate::retail_depth_bucket(1000.0, 0.0), 3999);
+        assert_eq!(crate::retail_depth_bucket(-100.0, 0.0), 0);
+    }
+
+    #[test]
+    fn retail_layer_class_is_sub_435080s_four_list_call_order() {
+        // sub_435080: a2 = 0 (v50,10), 10 (v50+1,7), 6 (8), 0 (9).
+        // slot_rank is the order these four lists append to the shared
+        // bucket array (ties are FIFO within a bucket).
+        assert_eq!(crate::retail_layer_class(0), (0, 0.0));
+        assert_eq!(crate::retail_layer_class(2), (0, 0.0));
+        assert_eq!(crate::retail_layer_class(4), (0, 0.0));
+        assert_eq!(crate::retail_layer_class(10), (0, 0.0));
+        assert_eq!(crate::retail_layer_class(1), (1, 10.0));
+        assert_eq!(crate::retail_layer_class(3), (1, 10.0));
+        assert_eq!(crate::retail_layer_class(5), (1, 10.0));
+        assert_eq!(crate::retail_layer_class(7), (1, 10.0));
+        assert_eq!(crate::retail_layer_class(8), (2, 6.0));
+        assert_eq!(crate::retail_layer_class(9), (3, 0.0));
     }
 }

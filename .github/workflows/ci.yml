@@ -8,7 +8,11 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  MACOSX_DEPLOYMENT_TARGET: "15.0"
+  # The project targets macOS 26+ (KosmicKrisp).  Building SDL3 for an older
+  # deployment target makes its @available checks call
+  # __isPlatformVersionAtLeast, which rustc's LTO drops from std
+  # (rust-lang/rust#164915) and the final link fails.
+  MACOSX_DEPLOYMENT_TARGET: "26.0"
 
 jobs:
   # The repository has a historical formatting baseline that is not clean and
@@ -42,11 +46,10 @@ jobs:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          # GitHub has no 26.04/macOS 26 images yet; use latest + document
-          # the real-target verification in docs/PLATFORM_VERIFICATION.md.
-          - os: ubuntu-latest
+          # Public runner labels now exist for the documented minimum targets.
+          - os: ubuntu-26.04
             target: x86_64-unknown-linux-gnu
-          - os: macos-latest
+          - os: macos-26
             target: aarch64-apple-darwin
 
     runs-on: ${{ matrix.os }}

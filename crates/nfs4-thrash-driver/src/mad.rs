@@ -174,42 +174,31 @@ unsafe fn call_yuv_row(src: *const u8, dst: *mut u32, count: u32) {
 
 unsafe fn call_yuv_fn(va: usize, src: *const u8, dst: *mut u32, count: u32) {
     let f = (game_base() + va - IMAGE_BASE) as usize;
-    std::arch::asm!(
-        "push ebx",
-        "push ebp",
-        "push esi",
-        "push edi",
-        "call ecx",
-        "pop edi",
-        "pop esi",
-        "pop ebp",
-        "pop ebx",
-        inout("eax") src => _,
-        inout("edx") dst => _,
-        in("ebx") count,
-        inout("ecx") f => _,
-    );
+    let mut regs = crate::x86code::CallRegs {
+        eax: src as usize as u32,
+        ecx: f as u32,
+        edx: dst as usize as u32,
+        ebx: count,
+        edi: 0,
+        target: f as u32,
+        result: 0,
+    };
+    crate::x86code::call_with_regs(&mut regs);
 }
 
 /// sub_5608A6 signature: EAX=rowA, EDX=rowB, ECX=count, EBX=dest.
 unsafe fn call_yuv_pair_avg(va: usize, a: *const u8, b: *const u8, dst: *mut u32, count: u32) {
     let f = (game_base() + va - IMAGE_BASE) as usize;
-    std::arch::asm!(
-        "push ebx",
-        "push ebp",
-        "push esi",
-        "push edi",
-        "call edi",
-        "pop edi",
-        "pop esi",
-        "pop ebp",
-        "pop ebx",
-        inout("eax") a => _,
-        inout("edx") b => _,
-        inout("ecx") count => _,
-        in("ebx") dst,
-        inout("edi") f => _,
-    );
+    let mut regs = crate::x86code::CallRegs {
+        eax: a as usize as u32,
+        ecx: count,
+        edx: b as usize as u32,
+        ebx: dst as usize as u32,
+        edi: f as u32,
+        target: f as u32,
+        result: 0,
+    };
+    crate::x86code::call_with_regs(&mut regs);
 }
 
 static FRAME_RGB: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
@@ -264,21 +253,12 @@ unsafe fn ensure_yuv_tables() {
     }
     let f = (game_base() + GAME_YUV_INIT - IMAGE_BASE) as usize;
     log_line(format!("mad: init YUV tables depth={depth}"));
-    std::arch::asm!(
-        "push ebx",
-        "push ebp",
-        "push esi",
-        "push edi",
-        "call {f}",
-        "pop edi",
-        "pop esi",
-        "pop ebp",
-        "pop ebx",
-        inout("eax") depth as usize => _,
-        f = in(reg) f,
-        out("ecx") _,
-        out("edx") _,
-    );
+    let mut regs = crate::x86code::CallRegs {
+        eax: depth as u32,
+        target: f as u32,
+        ..Default::default()
+    };
+    crate::x86code::call_with_regs(&mut regs);
     // Retail sub_555C10 stores the depth it just initialized back into
     // dword_9EA9A8 (only after accepting 15/16); mirror that so subsequent
     // calls can skip the rebuild.

@@ -32,7 +32,7 @@ cargo run -p nfs4-staterender -- tick640
   `changed_pixels` / `exact_equal`。加 `--allow-diff` 可让 exit 0（报告仍 `passed=false`）。
 - 正式路径（`nfs4-engine` / `nfs4` / `nfs4-staterender`，x64）已无 `asm!` / `global_asm!` /
   `naked_asm!` / x87 内嵌汇编；`NFS4_R737_X87_BASIS` / `NFS4_R737_X87_VIEW` 两个 R737 env 探针已删。
-  `crates/nfs4-thrash-driver/` 的 32-bit retail 钩子 asm 不在本轮范围，另案。
+  `crates/nfs4-thrash-driver/` 的 32-bit retail 钩子 asm 也已清（R743，s4-driver743）→ **全仓库 asm grep = 0**。
 - 过程：R733–R741 把 A 168→0、B 1,801→1；R743 清 asm 后 B 1→14；R744 用 f64 中间量修掉 13 px → B 14→1（见 GOLD_STANDARD §6.2）。
 
 ## 1. 两个工具

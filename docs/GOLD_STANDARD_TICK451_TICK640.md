@@ -209,9 +209,7 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
   R743 已把这两个 x87 探针整体删除（正式路径只留 f64）。
 - **R743 纯粹性**：x64 正式路径（`nfs4-engine` / `nfs4` / `nfs4-staterender`）grep 无任何 `asm!` /
   `global_asm!` / `naked_asm!` / x87 内嵌汇编；`NFS4_R737_X87_BASIS`、`NFS4_R737_X87_VIEW`、
-  `cloud_dot_up_x87`、`retail_look_at_view_basis_x87`、`x87_view_enabled` 全删。`crates/nfs4-thrash-driver/`
-  的 `asm!` 是 32-bit retail 钩子（`#[cfg(all(windows, target_arch = "x86"))]`，x64 正式 build 不编译），
-  不在「正式路径」范围，另案清理。
+  `cloud_dot_up_x87`、`retail_look_at_view_basis_x87`、`x87_view_enabled` 全删。`crates/nfs4-thrash-driver/` 的 32-bit retail 钩子 asm 也已清（R743 s4-driver743，commit 0b5457bd → `688370ff`）：54 行 asm → 等价纯 Rust stub（x86code/entry_stubs），i686 check 通过、测试 129 passed → **全仓库 `asm!` grep = 0**。
 
 ### 6.3 残差归因：旧 1 px（R741 NV FS codegen）与 R743 的 13 px（x87 精度，known acceptable）
 

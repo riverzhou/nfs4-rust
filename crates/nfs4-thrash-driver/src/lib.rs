@@ -835,6 +835,10 @@ pub unsafe fn about() -> *const Descriptor {
         let uncapped = retail_ini_bool_opt("Performance", "UncappedFPS").unwrap_or(false);
         let uncapped = retail_ini_bool_opt("Misc", "UncappedFPS").unwrap_or(uncapped);
         UNCAPPED_FPS.store(uncapped, std::sync::atomic::Ordering::Relaxed);
+        // Display globals used to be Windows-only here.  They are now applied
+        // on every host: non-Windows has no GPU backend in this driver, so
+        // without an in-process renderer they are inert, and keeping them
+        // unconditional avoids per-call cfg in lib.rs (see `platform/`).
         nfs4_gfx::set_present_mode_mailbox(uncapped);
         log_line!(format!("display: UncappedFPS={uncapped}"));
         // Retail 0x1001B4A0 reads Performance/FPSLimit then Misc/FPSLimit
@@ -897,6 +901,8 @@ pub unsafe fn about() -> *const Descriptor {
         let anti_aliasing = retail_ini_i32("Display", "AntiAliasing", 2);
         let anisotropic = retail_ini_i32("Display", "AnisotropicFiltering", 4);
         {
+            // Same cross-platform display-config contract as the UncappedFPS
+            // preference above.
             nfs4_gfx::set_msaa_config(anti_aliasing);
             nfs4_gfx::set_anisotropy_config(anisotropic);
         }
@@ -1306,6 +1312,9 @@ pub unsafe fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
             }
             return 1;
         }
+        // While the GPU owns the frame the CPU shadow is stale (GPU draws
+        // never update it); report failure instead of copying old pixels.
+        return 0;
     }
     let s = state().lock().unwrap();
     let idx = s.current_window;
@@ -1549,8 +1558,7 @@ pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
     platform::gpu::clearwindow_pending_flags(load_slide);
     {
         let ok = if load_slide {
-            platform::gpu::capture_load_frame();
-            true
+            platform::capture_load_frame()
         } else {
             platform::gpu::clearwindow()
         };

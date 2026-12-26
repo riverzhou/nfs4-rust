@@ -50,3 +50,10 @@ pub(crate) fn present_current() {
         crate::win32::present_shadow(&data, w, h, stretch);
     }
 }
+
+/// The GPU backend owns a detected load-slide frame (its pixels stay on
+/// screen), so the shared driver core must skip its CPU clear.
+pub(crate) fn capture_load_frame() -> bool {
+    gpu::capture_load_frame();
+    true
+}

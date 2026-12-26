@@ -5,10 +5,18 @@
 //! stubs mirror the signatures of [`crate::gpu`] / [`crate::win32`] and
 //! report "not handled" so the CPU path runs.
 
+// Several stubs only exist to keep the same signature surface as the real
+// Windows backend; not every one is called from shared code on non-Windows.
 #![allow(dead_code)]
 
 pub(crate) fn current_module_dir() -> Option<std::path::PathBuf> {
     None
+}
+
+/// No GPU backend on this host: the shared core must clear the CPU shadow
+/// itself rather than treat a load-slide frame as captured.
+pub(crate) fn capture_load_frame() -> bool {
+    false
 }
 
 pub(crate) mod win32 {

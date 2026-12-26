@@ -323,7 +323,10 @@ impl Platform {
     ) -> Result<CreatedSwapchain> {
         let mut present_mode = preferred_present_mode;
         let mut min_image_count = desired_swapchain_images(caps, present_mode, triple);
-        let fse_hwnd = if self.fse_supported && fullscreen_exclusive_requested() && self.hwnd != 0 {
+        // `probe_fse_request` already folded the request flag into
+        // `fse_supported`; reuse that snapshot so a flag change after the
+        // probe cannot change the swapchain that was just probed for.
+        let fse_hwnd = if self.fse_supported && self.hwnd != 0 {
             self.hwnd
         } else {
             0
@@ -594,6 +597,10 @@ impl Renderer {
             extent.width,
             extent.height
         );
+        // This is the replacement window: publish it before building the
+        // swapchain so the FSE pNext chain (hmonitor) and the foreground-retry
+        // checks target the new HWND, as they did when the HWND was a local.
+        self.platform.set_hwnd(hwnd);
         let created = self.platform.create_swapchain(
             &self.instance,
             &self.device,
@@ -612,7 +619,6 @@ impl Renderer {
         self.present_mode = created.present_mode;
         self.min_image_count = created.min_image_count;
         self.platform.set_fse_active(created.fse_active);
-        self.platform.set_hwnd(hwnd);
         self.window_size = (width, height);
         self.swapchain_transfer_src = caps
             .supported_usage_flags

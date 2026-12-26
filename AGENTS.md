@@ -40,6 +40,9 @@
    ARM64 target 的 check/静态审计（无法实机时明确标注未验证，不得假称已测）。
 4. **完成才提交 tag**：只有上述原则、相关测试、金标准复验、文档链接检查都通过后，才提交并更新
    `gold-standard-2026-12-26` tag、推送 origin 与 gitlab。
+5. **GitHub CI 只在正式 tag 跑（用户 2026-12-26）**：日常修改在本地完成 §9 门禁后提交即可，
+   不要每次改动都推 GitHub 等 CI（太浪费时间）。`.github/workflows/ci.yml` 只在正式 tag
+   push 或手动 `workflow_dispatch` 时运行；打正式 tag 时让 GitHub 自己跑完整 CI。
 
 ## 0. 任务边界
 

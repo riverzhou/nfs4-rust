@@ -99,6 +99,8 @@ scripts/verify_platform.sh /path/to/NFS4
 `.github/workflows/ci.yml` 固定目标矩阵 `windows-latest`、`ubuntu-26.04`、
 `macos-latest`（当前解析为 macOS 26 arm64），并设
 `MACOSX_DEPLOYMENT_TARGET=26.0` 以匹配项目最低目标。
+触发条件只有正式 tag push 与手动 `workflow_dispatch`（2026-12-26 用户决定；日常 master push
+不再自动跑 CI，见 AGENTS.md §0.0.5）。
 CI 门：`rustfmt (whole workspace)` 跑全量 `cargo fmt --all -- --check`（全仓已于
 2026-12-26 格式化）；build/test 在三个平台上都带 `RUSTFLAGS="-D warnings"`（warning 即
 失败，不再只依赖 Windows 本机检查），并统一设置 `--locked`（含 smoke 的 debug build 与

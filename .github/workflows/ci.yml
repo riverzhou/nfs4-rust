@@ -1,9 +1,12 @@
 name: ci
 
+# Daily changes only run the local gates (AGENTS.md §0.0.5); GitHub Actions runs on
+# an official tag push, or on demand via workflow_dispatch.  Pushes to master and
+# pull requests no longer trigger the full CI.
 on:
   push:
-    branches: [master, main]
-  pull_request:
+    tags: ['**']
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always

@@ -23,7 +23,7 @@ build/test。macOS 上的 Vulkan 实机运行（KosmicKrisp）与真实 GPU 的 
 | Windows i686 `cargo check --locked --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host` | ✅ 0 warning |
 | Windows `cargo test --locked --workspace --exclude nfs4-align` | ✅ 32 个测试二进制，667 passed / 0 failed / 2 ignored |
 | WSL Linux x64 `cargo test --locked --workspace --exclude nfs4-align` | ✅ 32 个，642 passed / 0 failed / 2 ignored |
-| WSL `cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets` | ✅ 0 warning（gfx 带 `sdl`、engine、audio、app、staterender、driver、host 全量） |
+| WSL `cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets --features sdl3/build-from-source-unix-console` | ✅ 0 warning（gfx 带 `sdl`、engine、audio、app、staterender、driver、host 全量） |
 | WSL Linux x64 `cargo check --locked --workspace --all-targets` | ✅ 0 warning（含 `nfs4-align` 测试目标；与 CI 新增的 all-targets 步骤相同） |
 | `cargo fmt --all -- --check`、`python scripts/check_doc_links.py` | ✅ |
 | `nfs4-state-render tick451` / `tick640` | ✅ 0 diff / 1 px `(1517,144)` known issue 不变 |
@@ -113,7 +113,9 @@ CI 门：`rustfmt (whole workspace)` 跑全量 `cargo fmt --all -- --check`（�
 `gcc-aarch64-linux-gnu` 与 `libc6-dev-arm64-cross`（后者只被 gcc 包 Recommend，
 `--no-install-recommends` 不会自动装），再跑整个 workspace（除 `nfs4-align`）的
 `cargo check --locked --target aarch64-unknown-linux-gnu --all-targets`（含 SDL3 交叉构建），
-补上此前只检查 core/tools 的覆盖面。此外还跑 AGENTS 的
+补上此前只检查 core/tools 的覆盖面。该 ARM64 check 加 `--features sdl3/build-from-source-unix-console`：
+GitHub runner 只有 host 架构的 X11/Wayland 开发库，SDL3 的 console build 才能在没有目标架构窗口库时
+完成交叉 check（第一次 tag CI 正因此失败，随后修复重跑）。此外还跑 AGENTS 的
 i686 Windows driver/host 与 Linux ARM64 core/tools 零 warning check；Linux smoke 依赖含
 `libxtst-dev`（SDL3 X11 XTEST 所需），步骤里 `set -o pipefail` 让 `nfs4` 的非零退出码
 不再被 `tee` 掩盖；`docs local links` 在 Linux 上执行跨平台的链接检查。

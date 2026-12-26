@@ -343,7 +343,7 @@ RUSTFLAGS="-D warnings" cargo check --workspace --all-targets
 RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
 RUSTFLAGS="-D warnings" cargo check --target aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools
 # 更全的 ARM64 workspace 检查（WSL 已本地验证；需 gcc-aarch64-linux-gnu + libc6-dev-arm64-cross）
-# RUSTFLAGS="-D warnings" cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets
+# RUSTFLAGS="-D warnings" cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets --features sdl3/build-from-source-unix-console
 cargo test -p nfs4-engine --lib
 cargo test -p nfs4-assets -p nfs4-memory -p nfs4-staterender -p nfs4-vfs -p nfs4-gfx
 python scripts/check_doc_links.py

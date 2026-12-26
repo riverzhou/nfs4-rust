@@ -109,7 +109,9 @@ jobs:
         run: cargo check --locked --target aarch64-unknown-linux-gnu -p nfs4-vfs -p nfs4-assets -p nfs4-memory -p nfs4-tools
       - name: Check Linux ARM64 workspace (SDL3 cross build)
         if: runner.os == 'Linux'
-        run: cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets
+        # The runner has only host X11/Wayland dev packages; SDL's console
+        # build lets the cross check succeed without target windowing libs.
+        run: cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets --features sdl3/build-from-source-unix-console
 
   linux-smoke:
     name: linux smoke test (lavapipe + Xvfb)

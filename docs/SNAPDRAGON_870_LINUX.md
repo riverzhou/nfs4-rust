@@ -60,7 +60,8 @@ cargo test  -p nfs4-engine --lib
 sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross
 rustup target add aarch64-unknown-linux-gnu
 # 已验证：SDL3 由 cc/CMake 交叉构建，整个 workspace（除 nfs4-align）的 check 通过
-cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets
+cargo check --locked --target aarch64-unknown-linux-gnu --workspace --exclude nfs4-align --all-targets \n  --features sdl3/build-from-source-unix-console
+# （--features 让 SDL3 用无窗口 console build；主机没有目标架构的 X11/Wayland 开发库时必需）
 # 完整链接的 release 构建需要另外配置 aarch64 sysroot/linker（本仓未验证该链接）
 cargo build --release --target aarch64-unknown-linux-gnu -p nfs4
 ```

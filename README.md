@@ -317,6 +317,7 @@ debug:
 
 ```bash
 cargo build -p nfs4 -p nfs4-staterender -p nfs4-tools
+cargo fmt --all -- --check
 # 零 warning 门（x64 workspace + 32 位原版驱动 + Linux ARM64 core/tools）
 RUSTFLAGS="-D warnings" cargo check --workspace --all-targets
 RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
@@ -330,8 +331,8 @@ python scripts/check_gold_state.py gold_state/tick640
 ```
 
 > 不要把 `cargo test --workspace` 当作日常命令：`nfs4-align` 含约 1M 行对齐语料，全量测试可能 OOM。
-> 按相关 crate 运行即可。全仓 `cargo fmt --all -- --check` / clippy 仍有历史基线告警；
-> **不要为追求绿门批量格式化无关的生成语料**，只格式化本次改动。
+> 按相关 crate 运行即可。全仓已统一格式化，`cargo fmt --all -- --check` 是 CI 门；
+> `cargo clippy --workspace --all-targets -- -D warnings` 仍有历史基线告警。
 
 ---
 

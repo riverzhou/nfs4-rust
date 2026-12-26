@@ -357,6 +357,7 @@ switch `NFS4_MSAA` (see above).
 
 ```bash
 cargo build -p nfs4 -p nfs4-staterender -p nfs4-tools
+cargo fmt --all -- --check
 # zero-warning gate (x64 workspace + 32-bit retail driver + Linux ARM64 core/tools)
 RUSTFLAGS="-D warnings" cargo check --workspace --all-targets
 RUSTFLAGS="-D warnings" cargo check --target i686-pc-windows-msvc -p nfs4-thrash-driver -p nfs4-thrash-host
@@ -370,9 +371,9 @@ python scripts/check_gold_state.py gold_state/tick640
 ```
 
 > Do not run `cargo test --workspace` as a daily command: `nfs4-align` contains ~1M lines of
-> alignment corpus and may OOM. Run the relevant crates instead. Whole-repo
-> `cargo fmt --all -- --check` / clippy still have historical baseline warnings; do not mass-format
-> unrelated generated corpus, only format what this change touches.
+> alignment corpus and may OOM. Run the relevant crates instead. The whole workspace is
+> rustfmt-clean and `cargo fmt --all -- --check` is a CI gate; workspace clippy still has
+> historical baseline warnings.
 
 ---
 

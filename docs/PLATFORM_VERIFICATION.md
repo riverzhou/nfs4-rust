@@ -115,7 +115,7 @@ CI 门：`rustfmt (whole workspace)` 跑全量 `cargo fmt --all -- --check`（�
 `cargo check --locked --target aarch64-unknown-linux-gnu --all-targets`（含 SDL3 交叉构建），
 补上此前只检查 core/tools 的覆盖面。该 ARM64 check 加 `--features sdl3/build-from-source-unix-console`：
 GitHub runner 只有 host 架构的 X11/Wayland 开发库，SDL3 的 console build 才能在没有目标架构窗口库时
-完成交叉 check（第一次 tag CI 正因此失败，随后修复重跑）。此外还跑 AGENTS 的
+完成交叉 check（第一次 tag CI 因此失败；加 feature 后重跑 **成功**，run `51931864148` 的 6 个 job 全绿）。此外还跑 AGENTS 的
 i686 Windows driver/host 与 Linux ARM64 core/tools 零 warning check；Linux smoke 依赖含
 `libxtst-dev`（SDL3 X11 XTEST 所需），步骤里 `set -o pipefail` 让 `nfs4` 的非零退出码
 不再被 `tee` 掩盖；`docs local links` 在 Linux 上执行跨平台的链接检查。

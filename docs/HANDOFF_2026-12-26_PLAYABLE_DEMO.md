@@ -10,7 +10,8 @@
 **可玩 Demo 里程碑**：`nfs4 --demo` 走通 标题卡 → 主菜单 → 比赛类型 → 单场设置 →
 选车 → 选赛道 → 读盘 → 8 s 倒计时/发车灯 → GO → 驾驶 → 暂停/成绩页 → 再来一局。
 **用户 2026-12-26 实机手动确认：能从 `--demo` 进入赛道**。自动走查另外覆盖到成绩页
-与再来一局。当前里程碑 tag：`playable-demo-2026-12-26`（`master` 与它一致，已推双远端）。
+与再来一局。当前里程碑 tag：`playable-demo-2026-12-26`（指向 `fe4a6e6b`，已推双远端；tag CI run
+`51931864148` 六个 job 全成功）。`master` 在 tag 后仅补记了 CI 结果，没有代码改动。
 
 金标准未变：`tick451` 0 diff exact_equal；`tick640` 仍为 1 px `(1517,144)` blue 1 LSB = known issue。
 
@@ -52,9 +53,11 @@ cargo run --release -p nfs4 -- --game E:\NFS4 --demo
    - Windows：workspace all-targets check、i686 driver/host check 0 warning；测试 667 passed / 0 failed / 2 ignored；
    - `cargo fmt --all -- --check`、doc links、金标准均通过（tick451 0 diff，tick640 1 px）。
    - 日志在本机 `build/audit20261226/`（gitignored）。
-3. **CI 与规则**（`ba16937c`、`d7b8cf3f`、`c3234637`）：
+3. **CI 与规则**（`ba16937c`、`d7b8cf3f`、`c3234637`、`fe4a6e6b`）：
    - 三平台 build job 加 `cargo check --workspace --all-targets --locked --target <matrix>`（覆盖 `nfs4-align` 测试目标，只 check 不跑）；
-     Linux job 加 `gcc-aarch64-linux-gnu` + `libc6-dev-arm64-cross` 与全 workspace aarch64 `--all-targets` check；
+     Linux job 加 `gcc-aarch64-linux-gnu` + `libc6-dev-arm64-cross` 与全 workspace aarch64 `--all-targets` check
+     （该 check 带 `--features sdl3/build-from-source-unix-console`：runner 没有目标架构 X11/Wayland 开发库，
+     第一次 tag CI 失败后补上，重跑成功）；
      smoke 加 `set -euxo pipefail`；cross-target check/smoke 补 `--locked`；
    - **GitHub Actions 现在只在 tag push 或手动 `workflow_dispatch` 跑**（AGENTS §0.0.5；
      `master` 日常 push 与 PR 不再自动触发）。之前 push 触发的那次 run 已取消。
@@ -83,9 +86,10 @@ cargo run --release -p nfs4 -- --game E:\NFS4 --demo
 
 ## 4. 下一步（建议优先级）
 
-1. **看 tag 触发的 GitHub Actions run**：这是新 workflow 规则（tag-only）与新增
-   all-targets / ARM64 workspace / libc 包的第一次真实运行；绿了再在 docs
-   （PLATFORM_VERIFICATION / 本页）记一行。若某个矩阵失败，先查 log 再决定是否改 CI。
+1. **Tag CI 已通过**：run `51931864148` 六个 job 全 success（tag-only 触发、三平台 all-targets、
+   ARM64 workspace + console SDL、libc 包都已实际跑过）。第一次 run `51929435413` 的 Ubuntu ARM64
+   check 因 SDL3 缺目标架构 X11/Wayland 开发库失败，已在 `fe4a6e6b` 用
+   `sdl3/build-from-source-unix-console` 修好并重推 tag。以后新 tag 同样等 GitHub 结果。
 2. 手动把比赛真正跑完（本次手动只确认到进赛道；自动 `finish` 诊断验证过成绩页）。
    在 Windows 上按默认 2 圈或改 1 圈跑完，检查暂停、成绩页、Race Again、换赛道。
 3. macOS 26 / Linux 实机 Vulkan（KosmicKrisp / 真实 GPU）仍未验证；WSL 只是编译检查。
@@ -113,6 +117,8 @@ cargo test --locked --workspace --exclude nfs4-align
 
 ## 6. 关键提交（master 顶）
 
+- `fe4a6e6b` ci: use SDL console build for the ARM64 cross-check
+- `2199d801` docs: record the playable demo milestone; add the next-session handoff
 - `c3234637` docs: select the nfs4 package in cargo run examples
 - `d7b8cf3f` ci: run GitHub Actions on tags only; record the principle
 - `ba16937c` ci: gate all targets and the full ARM64 workspace; refresh audit docs

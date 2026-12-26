@@ -233,3 +233,5 @@ state 是 `0x51BD7A` 断点（`incl dword ptr [0x853B5C]` 之后，条件 `dwo(0
   `nfs4-state-render tick451` → exit 0；`nfs4-state-render tick640` → exit 4（1 px，当前预期；
   `--allow-diff` 可 exit 0，报告仍 `passed=false`）。
 - Round 742 的 docs 同步只改文档（未跑 cargo / 未重跑 gate）：`docs/HANDOFF_2026-12-21_ROUND742.md`。
+
+**R742 修正（s4-sass742）**：不是「编译器 naga vs glslang」本身——naga WGSL→GLSL 450→glslangValidator→SPIR-V 后注入仍 1 px 同值。真因是 **SPIR-V 模块形态**：retail FS = PushConstants + function-call CFG；naga FS = UBO struct + SSA → NVIDIA 对 FMix/Pow 的降级不同（retail FS SPIR-V 注入 → both 0 exact 仍成立）。VK_KHR_pipeline_binary 拿到的只是 NVVM/NVGL IR（非 SASS，mnemonic 0），Nsight 不可用 → SASS 指令级 UNKNOWN。

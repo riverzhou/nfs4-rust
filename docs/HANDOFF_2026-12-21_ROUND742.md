@@ -81,3 +81,5 @@ python build/recon/round741/analysis/s4_gold741_verify.py   # RESULT: ALL OK
   不变；P208 仍未闭环。阶段 1/2/3 结论未变；参考图观感（R686 report-only）未达门槛，结论未变。
 - 旧 R719/R720 present (B)（0.715536868248 等，见 [TICK451_PRESENT_BASELINE.md](TICK451_PRESENT_BASELINE.md)）
   是旧 oracle 口径历史，**不是**当前验收；不要混用。
+
+**R742 修正（s4-sass742）**：不是「编译器 naga vs glslang」本身——naga WGSL→GLSL 450→glslangValidator→SPIR-V 后注入仍 1 px 同值。真因是 **SPIR-V 模块形态**：retail FS = PushConstants + function-call CFG；naga FS = UBO struct + SSA → NVIDIA 对 FMix/Pow 的降级不同（retail FS SPIR-V 注入 → both 0 exact 仍成立）。VK_KHR_pipeline_binary 拿到的只是 NVVM/NVGL IR（非 SASS，mnemonic 0），Nsight 不可用 → SASS 指令级 UNKNOWN。

@@ -7238,10 +7238,19 @@ impl Engine {
                     _ => {}
                 }
             }
-            // vulkana-style depth bias for road-marking decals (state 24).
-            let bias = if batch.decal { 12.0 / 32768.0 } else { 0.0 };
+            // Round740: retail sets no THRASH state-24 NDC depth bias for
+            // the road-marking batches in the tick640 capture.  The oracle
+            // push-constant `depthBiasRaw` is 0 for ev600 (ZR05, 12 indices,
+            // chunk 4 / block 135) and its post-draw sample depths equal the
+            // unbiased interpolation of the oracle VB rows 8682..8693
+            // bit-for-bit.  The old `if batch.decal { 12.0/32768.0 }` was a
+            // z-fighting heuristic from before the markings had their
+            // geometric lift; it raised ZR05's depth by 0.0003662 and made
+            // ev976's MSAA sample s5 pass (4 px: 1938/1939/1959,942 and
+            // 1937,945).  Keep state 24 explicitly at 0 so a stale value
+            // from an earlier batch can never leak into a scene draw.
             self.thrash
-                .set_state(nfs4_gfx::thrash::state::DEPTH_BIAS, bias);
+                .set_state(nfs4_gfx::thrash::state::DEPTH_BIAS, 0.0);
             // Round376: retail frame1455's RDC initial-content UBO ring
             // (device memory resource 404) has one 256-byte record per draw
             // (vkCmdBindDescriptorSets dynamicOffset = drawseq*256).  All

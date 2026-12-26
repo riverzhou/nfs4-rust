@@ -152,7 +152,8 @@ pub fn install_tracking_hooks() -> bool {
         }
         let mut c1: Vec<u8> = vec![0x9C, 0x60, 0xE8, 0, 0, 0, 0, 0x61, 0x9D, 0xE9, 0, 0, 0, 0];
         c1[3..7].copy_from_slice(
-            &((camera_source_window_callback as *const () as usize as i64 - (t1 as i64 + 7)) as i32)
+            &((camera_source_window_callback as *const () as usize as i64 - (t1 as i64 + 7))
+                as i32)
                 .to_le_bytes(),
         );
         let orig1 = (base + CAMERA_SOURCE_ORIGINAL - IMAGE_BASE) as i64 - (t1 as i64 + 14);
@@ -179,7 +180,8 @@ pub fn install_tracking_hooks() -> bool {
             0xE9, 0, 0, 0, 0, // jmp continuation
         ];
         c2[7..11].copy_from_slice(
-            &((camera_path_done_callback as *const () as usize as i64 - (t2 as i64 + 11)) as i32).to_le_bytes(),
+            &((camera_path_done_callback as *const () as usize as i64 - (t2 as i64 + 11)) as i32)
+                .to_le_bytes(),
         );
         let orig2 = (base + CAMERA_PATH_CONTINUE - IMAGE_BASE) as i64 - (t2 as i64 + 24);
         c2[20..24].copy_from_slice(&(orig2 as i32).to_le_bytes());

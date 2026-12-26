@@ -644,8 +644,7 @@ mod tests {
         put(299, 0, 0);
         // Round 654: ptBounding at block header +132 (4 x vec3).
         for (i, v) in [11.0f32, 22.0, 33.0, 44.0].iter().enumerate() {
-            frd[hdr + 132 + i * 4..hdr + 136 + i * 4]
-                .copy_from_slice(&v.to_le_bytes());
+            frd[hdr + 132 + i * 4..hdr + 136 + i * 4].copy_from_slice(&v.to_le_bytes());
         }
         let track = parse(&frd).expect("synthetic FRD with one block header");
         assert_eq!(

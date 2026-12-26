@@ -418,11 +418,7 @@ pub fn r635lh_51fc50_final(any_type1: bool, done_flag: bool) -> [u32; 2] {
     }
 }
 
-pub fn r635lh_51fc50_done(
-    race_state_74140c: u32,
-    mode_7c4ca0: u32,
-    finished_rows: u32,
-) -> bool {
+pub fn r635lh_51fc50_done(race_state_74140c: u32, mode_7c4ca0: u32, finished_rows: u32) -> bool {
     race_state_74140c == 3 || (mode_7c4ca0 != 1 && finished_rows == 0)
 }
 
@@ -430,8 +426,7 @@ pub fn r635lh_51fc50_done(
 // sub_4BEB60: scroll list panel
 // ---------------------------------------------------------------------------
 
-pub const R635LH_4BEB60_COLORS: [u32; 4] =
-    [0x7F00_0000, 0xFF00_0000, 0xFF00_AAAA, 0xFF00_00AA];
+pub const R635LH_4BEB60_COLORS: [u32; 4] = [0x7F00_0000, 0xFF00_0000, 0xFF00_AAAA, 0xFF00_00AA];
 
 pub fn r635lh_4beb60_scroll_step(state: u16, pos: i32, floor: i32) -> (u16, i32) {
     let mut s = state;
@@ -479,9 +474,7 @@ pub fn r635lh_4beb60_flags(selected: bool, game_gate: bool, secondary: bool) -> 
 // sub_483270: scrolling text panel
 // ---------------------------------------------------------------------------
 
-pub const R635LH_483270_GOLD: [f32; 9] = [
-    140.0, 5.0, -5.0, -16.0, 15.0, -15.0, -1.0, 10.0, -6.0,
-];
+pub const R635LH_483270_GOLD: [f32; 9] = [140.0, 5.0, -5.0, -16.0, 15.0, -15.0, -1.0, 10.0, -6.0];
 pub const R635LH_483270_SHADE: [u32; 3] = [0xC012_0B37, 0xC015_113C, 0xC00F_0532];
 pub const R635LH_483270_SCROLL: [u32; 2] = [0xFF08_51C5, 0xFF0A_1A5A];
 pub const R635LH_483270_SELECTED_BG: u32 = 0x8008_51C5;
@@ -574,14 +567,8 @@ pub fn r635lh_541d50_life_over(count: &mut u32) -> bool {
 // ---------------------------------------------------------------------------
 
 /// [d54, d58, d5c] indexed by `(ok as usize) << 1 | (ca4 == 1) as usize`; ca0 is ca4.
-pub const R635LH_4C5A30_CASE0: [[u32; 3]; 4] = [
-    [1, 5, 2],
-    [0, 5, 3],
-    [2, 4, 2],
-    [1, 4, 3],
-];
-pub const R635LH_4C5A30_CASE1: [[u32; 4]; 3] =
-    [[0, 5, 1, 6], [2, 0, 2, 4], [0, 0, 4, 5]];
+pub const R635LH_4C5A30_CASE0: [[u32; 3]; 4] = [[1, 5, 2], [0, 5, 3], [2, 4, 2], [1, 4, 3]];
+pub const R635LH_4C5A30_CASE1: [[u32; 4]; 3] = [[0, 5, 1, 6], [2, 0, 2, 4], [0, 0, 4, 5]];
 
 pub fn r635lh_4c5a30_flag(word: u16) -> u32 {
     if word == 530 {
@@ -607,12 +594,7 @@ pub fn r635lh_4c5a30_case1(d4c: u32, d50: u32) -> [u32; 4] {
 }
 
 /// Returns `(cac, ca8, result, [cb0, cb1, cb2, cb3])`.
-pub fn r635lh_4c5a30_complete(
-    ca0: u32,
-    cec: u32,
-    d4c: u32,
-    d54: u32,
-) -> (u32, u32, u32, [u8; 4]) {
+pub fn r635lh_4c5a30_complete(ca0: u32, cec: u32, d4c: u32, d54: u32) -> (u32, u32, u32, [u8; 4]) {
     match ca0 {
         0 => {
             let x = cec + 1;
@@ -627,12 +609,7 @@ pub fn r635lh_4c5a30_complete(
     }
 }
 
-pub fn r635lh_4c5a30_alt_row(
-    d4c: u32,
-    d04: u32,
-    overlay_825d6c: bool,
-    j: u32,
-) -> bool {
+pub fn r635lh_4c5a30_alt_row(d4c: u32, d04: u32, overlay_825d6c: bool, j: u32) -> bool {
     if overlay_825d6c {
         true
     } else {
@@ -757,11 +734,7 @@ pub fn r635lh_433ea0_depth_ok(z: f32, threshold: f32) -> bool {
 }
 
 pub fn r635lh_433ea0_merge(src: [u8; 3], dst: [u8; 3]) -> [u8; 3] {
-    [
-        src[0].max(dst[0]),
-        src[1].max(dst[1]),
-        src[2].max(dst[2]),
-    ]
+    [src[0].max(dst[0]), src[1].max(dst[1]), src[2].max(dst[2])]
 }
 
 pub fn r635lh_433ea0_cross_less(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> bool {
@@ -883,7 +856,10 @@ mod tests {
         assert_eq!(r635lh_4991a0_row_color(0, false, false), R635LH_4991A0_GOLD);
         assert_eq!(r635lh_4991a0_row_color(0, true, false), R635LH_4991A0_DIM);
         assert_eq!(r635lh_4991a0_row_color(0, false, true), R635LH_4991A0_WHITE);
-        assert_eq!(r635lh_4991a0_row_color(0x0002_0000, true, false), R635LH_4991A0_HOT);
+        assert_eq!(
+            r635lh_4991a0_row_color(0x0002_0000, true, false),
+            R635LH_4991A0_HOT
+        );
 
         assert_eq!(obs("4991A0.c4a96"), [0xFF00_4A96; 7]);
         assert_eq!(obs("4991A0.c34f9"), [0xFF34_F9D5; 7]);
@@ -914,19 +890,46 @@ mod tests {
         assert_eq!(r635lh_51fc50_entry_color(4), R635LH_51FC50_MUTED);
         assert_eq!(r635lh_51fc50_entry_color(0xFFFFFFFF), R635LH_51FC50_MUTED);
 
-        assert_eq!(r635lh_51fc50_pair(1, 0), [R635LH_51FC50_DIM, R635LH_51FC50_HOT]);
-        assert_eq!(r635lh_51fc50_pair(2, 0), [R635LH_51FC50_HOT, R635LH_51FC50_DIM]);
+        assert_eq!(
+            r635lh_51fc50_pair(1, 0),
+            [R635LH_51FC50_DIM, R635LH_51FC50_HOT]
+        );
+        assert_eq!(
+            r635lh_51fc50_pair(2, 0),
+            [R635LH_51FC50_HOT, R635LH_51FC50_DIM]
+        );
         assert_eq!(r635lh_51fc50_pair(3, 0), [R635LH_51FC50_WHITE; 2]);
-        assert_eq!(r635lh_51fc50_pair(4, 0), [R635LH_51FC50_HOT, R635LH_51FC50_WHITE]);
-        assert_eq!(r635lh_51fc50_pair(4, 1), [R635LH_51FC50_HOT, R635LH_51FC50_DIM]);
-        assert_eq!(r635lh_51fc50_pair(6, 0), [R635LH_51FC50_HOT, R635LH_51FC50_WHITE]);
-        assert_eq!(r635lh_51fc50_pair(6, 1), [R635LH_51FC50_HOT, R635LH_51FC50_WHITE]);
+        assert_eq!(
+            r635lh_51fc50_pair(4, 0),
+            [R635LH_51FC50_HOT, R635LH_51FC50_WHITE]
+        );
+        assert_eq!(
+            r635lh_51fc50_pair(4, 1),
+            [R635LH_51FC50_HOT, R635LH_51FC50_DIM]
+        );
+        assert_eq!(
+            r635lh_51fc50_pair(6, 0),
+            [R635LH_51FC50_HOT, R635LH_51FC50_WHITE]
+        );
+        assert_eq!(
+            r635lh_51fc50_pair(6, 1),
+            [R635LH_51FC50_HOT, R635LH_51FC50_WHITE]
+        );
         assert_eq!(r635lh_51fc50_pair(0, 0), [0, 0]);
         assert_eq!(r635lh_51fc50_pair(7, 0), [0, 0]);
 
-        assert_eq!(r635lh_51fc50_final(true, false), [R635LH_51FC50_DIM, R635LH_51FC50_HOT]);
-        assert_eq!(r635lh_51fc50_final(false, true), [R635LH_51FC50_HOT, R635LH_51FC50_WHITE]);
-        assert_eq!(r635lh_51fc50_final(false, false), [R635LH_51FC50_HOT, R635LH_51FC50_DIM]);
+        assert_eq!(
+            r635lh_51fc50_final(true, false),
+            [R635LH_51FC50_DIM, R635LH_51FC50_HOT]
+        );
+        assert_eq!(
+            r635lh_51fc50_final(false, true),
+            [R635LH_51FC50_HOT, R635LH_51FC50_WHITE]
+        );
+        assert_eq!(
+            r635lh_51fc50_final(false, false),
+            [R635LH_51FC50_HOT, R635LH_51FC50_DIM]
+        );
 
         assert!(r635lh_51fc50_done(3, 0, 1));
         assert!(r635lh_51fc50_done(0, 0, 0));
@@ -989,8 +992,14 @@ mod tests {
         assert_eq!(obs("483270.r6C9C"), [0xFF; 7]);
         assert_eq!(obs("483270.r6BCC"), [0; 7]);
         assert_eq!(obs("483270.r6E9C"), [0; 7]);
-        assert_eq!(obs("483270.r821B30"), [0x16D, 0x16D, 0x16D, 0x16D, 0x16D, 0x167, 0x38]);
-        assert_eq!(obs("483270.r821B34"), [0x1CC, 0x1CC, 0x1CC, 0x1CC, 0x1CC, 0xCA, 0x67]);
+        assert_eq!(
+            obs("483270.r821B30"),
+            [0x16D, 0x16D, 0x16D, 0x16D, 0x16D, 0x167, 0x38]
+        );
+        assert_eq!(
+            obs("483270.r821B34"),
+            [0x1CC, 0x1CC, 0x1CC, 0x1CC, 0x1CC, 0xCA, 0x67]
+        );
         assert_eq!(R635LH_483270_SHADE, [0xC012_0B37, 0xC015_113C, 0xC00F_0532]);
         assert_eq!(R635LH_483270_SCROLL, [0xFF08_51C5, 0xFF0A_1A5A]);
         assert_eq!(R635LH_483270_SELECTED_BG, 0x8008_51C5);
@@ -1004,7 +1013,10 @@ mod tests {
             r635lh_483270_hover(true, 0, 0, 0, 0, 0, threshold),
             (1, threshold)
         );
-        assert_eq!(r635lh_483270_hover(true, 2, 5, 10, 0, 0, threshold), (12, 0));
+        assert_eq!(
+            r635lh_483270_hover(true, 2, 5, 10, 0, 0, threshold),
+            (12, 0)
+        );
         assert_eq!(
             r635lh_483270_hover(true, 5, 5, 10, 0, 0, threshold),
             (1, threshold)
@@ -1017,7 +1029,10 @@ mod tests {
             r635lh_483270_hover(true, 5, 5, 10, 0, threshold - 32, threshold),
             (0, threshold - 32)
         );
-        assert_eq!(r635lh_483270_hover(false, 2, 5, 10, 7, 9, threshold), (7, 9));
+        assert_eq!(
+            r635lh_483270_hover(false, 2, 5, 10, 7, 9, threshold),
+            (7, 9)
+        );
 
         assert_eq!(r635lh_483270_text_color(0, 0, 0xFF), 0xFFFF_FFFF);
         assert_eq!(r635lh_483270_text_color(1, 0, 0xFF), 0xFF1A_7C6B);
@@ -1114,10 +1129,22 @@ mod tests {
         let d4c = obs("4C5A30.d4c")[0];
         let d54 = obs("4C5A30.d54")[0];
         assert_eq!((d4c, d54), (1, 7));
-        assert_eq!(r635lh_4c5a30_complete(0, cec, d4c, d54), (3, 24, 3, [1, 1, 1, 0]));
-        assert_eq!(r635lh_4c5a30_complete(1, cec, d4c, d54), (1, 999, 1, [0, 1, 0, 1]));
-        assert_eq!(r635lh_4c5a30_complete(2, cec, d4c, d54), (999, 999, 1, [0, 0, 1, 1]));
-        assert_eq!(r635lh_4c5a30_complete(3, cec, d4c, d54), (3, 999, 3, [0, 1, 1, 0]));
+        assert_eq!(
+            r635lh_4c5a30_complete(0, cec, d4c, d54),
+            (3, 24, 3, [1, 1, 1, 0])
+        );
+        assert_eq!(
+            r635lh_4c5a30_complete(1, cec, d4c, d54),
+            (1, 999, 1, [0, 1, 0, 1])
+        );
+        assert_eq!(
+            r635lh_4c5a30_complete(2, cec, d4c, d54),
+            (999, 999, 1, [0, 0, 1, 1])
+        );
+        assert_eq!(
+            r635lh_4c5a30_complete(3, cec, d4c, d54),
+            (3, 999, 3, [0, 1, 1, 0])
+        );
 
         assert!(!r635lh_4c5a30_alt_row(1, 2, false, 0));
         assert!(r635lh_4c5a30_alt_row(1, 2, false, 2));
@@ -1169,8 +1196,14 @@ mod tests {
         assert_eq!(obs("4FEB60.bf4"), [0; 7]);
         assert_eq!(obs("4FEB60.d84"), [1; 7]);
         assert_eq!(obs("4FEB60.gB58"), [1, 0, 0, 1, 1, 0, 0]);
-        assert_eq!(obs("4FEB60.gB64"), [0x200, 0x200, 0x200, 0x200, 0x200, 0, 0x200]);
-        assert_eq!(obs("4FEB60.gB5C"), [0x22F, 0x1D2, 0x1D4, 0x29D, 0x2A2, 0, 0x1D6]);
+        assert_eq!(
+            obs("4FEB60.gB64"),
+            [0x200, 0x200, 0x200, 0x200, 0x200, 0, 0x200]
+        );
+        assert_eq!(
+            obs("4FEB60.gB5C"),
+            [0x22F, 0x1D2, 0x1D4, 0x29D, 0x2A2, 0, 0x1D6]
+        );
 
         assert_eq!(r635lh_4feb60_budget(0, true), 0);
         assert_eq!(r635lh_4feb60_budget(0, false), 0);
@@ -1217,7 +1250,10 @@ mod tests {
         assert_eq!(obs("433EA0.g86370"), [0, 0, 1, 0, 0, 0, 0]);
         assert_eq!(obs("433EA0.b64f9d8"), [4, 4, 4, 4, 4, 0, 4]);
         assert_eq!(obs("433EA0.g64f1b4"), [0; 7]);
-        assert_eq!(obs("433EA0.m5e05b4"), [0x23, 0x23, 0x23, 0x23, 0x23, 0, 0x23]);
+        assert_eq!(
+            obs("433EA0.m5e05b4"),
+            [0x23, 0x23, 0x23, 0x23, 0x23, 0, 0x23]
+        );
         assert_eq!(obs("433EA0.pFD4"), [0x007F_FF9C; 7]);
         assert_eq!(f32::from_bits(obs("433EA0.f44")[0]), 500.0);
         assert_eq!(f32::from_bits(obs("433EA0.f40")[0]), -5.0);
@@ -1237,8 +1273,16 @@ mod tests {
         assert!(!r635lh_433ea0_gate_clip([0x0002_0000; 4]));
         assert_eq!(r635lh_433ea0_merge([1, 5, 3], [2, 4, 4]), [2, 5, 4]);
         assert!(r635lh_433ea0_cross_less([0.0, 0.0], [0.0, 4.0], [4.0, 0.0]));
-        assert!(!r635lh_433ea0_cross_less([0.0, 0.0], [4.0, 0.0], [0.0, 4.0]));
-        assert!(r635lh_433ea0_cross_less([0.0, 0.0], [4.0, 0.0], [0.0, -4.0]));
+        assert!(!r635lh_433ea0_cross_less(
+            [0.0, 0.0],
+            [4.0, 0.0],
+            [0.0, 4.0]
+        ));
+        assert!(r635lh_433ea0_cross_less(
+            [0.0, 0.0],
+            [4.0, 0.0],
+            [0.0, -4.0]
+        ));
         assert!(!r635lh_433ea0_cull_eq(0, true));
         assert!(r635lh_433ea0_cull_eq(0, false));
         assert!(r635lh_433ea0_cull_eq(1, true));
@@ -1266,7 +1310,10 @@ mod tests {
         assert_eq!(obs("4BB410.c98900010"), [0x9890_0010; 7]);
         assert_eq!(obs("4BB410.c98186a02"), [0x9818_6A02; 7]);
         assert_eq!(obs("4BB410.c4b9060"), [0xE589_5551; 7]);
-        assert_eq!(obs("4BB410.g7cb094"), [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0, 0x10DC]);
+        assert_eq!(
+            obs("4BB410.g7cb094"),
+            [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0, 0x10DC]
+        );
         assert_eq!(f32::from_bits(obs("4BB410.f8aab")[0]), 100.0);
         assert_eq!(f32::from_bits(obs("4BB410.f8ab3")[0]), 0.005);
         assert_eq!(f32::from_bits(obs("4BB410.f8aaf")[0]), -0.005);

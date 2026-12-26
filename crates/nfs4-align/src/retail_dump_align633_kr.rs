@@ -1783,16 +1783,33 @@ mod tests {
         assert!(r633kr_496260_clears(obs("496260.z")[0]));
         // The raw dump bodies are the static exe body with three capture patches:
         // +129..135 E9 rel32 90 (hook), +260..267 and +301..308 EB 07 90*5.
-        assert_eq!(R633KR_496260_PATCH_SLOTS, [(129, 135), (260, 267), (301, 308)]);
-        assert_eq!(R633KR_496260_ORIG_SLOT0, [0x80, 0x48, 0x08, 0x01, 0x83, 0x3D]);
-        assert_eq!(R633KR_496260_BRANCH_FORCE, [0xEB, 0x07, 0x90, 0x90, 0x90, 0x90, 0x90]);
+        assert_eq!(
+            R633KR_496260_PATCH_SLOTS,
+            [(129, 135), (260, 267), (301, 308)]
+        );
+        assert_eq!(
+            R633KR_496260_ORIG_SLOT0,
+            [0x80, 0x48, 0x08, 0x01, 0x83, 0x3D]
+        );
+        assert_eq!(
+            R633KR_496260_BRANCH_FORCE,
+            [0xEB, 0x07, 0x90, 0x90, 0x90, 0x90, 0x90]
+        );
         assert_eq!(
             R633KR_496260_ORIG_CMP_8287CC,
             [0x83, 0x3D, 0xCC, 0x87, 0x82, 0x00, 0x00]
         );
         assert_eq!(
             R633KR_496260_HOOK_REL32,
-            [0x70D8_B0F0, 0x72FD_B0F0, 0x72FD_B0F0, 0x72FD_B0F0, 0x72FD_B0F0, 0x72CF_B0F0, 0x72CF_B0F0]
+            [
+                0x70D8_B0F0,
+                0x72FD_B0F0,
+                0x72FD_B0F0,
+                0x72FD_B0F0,
+                0x72FD_B0F0,
+                0x72CF_B0F0,
+                0x72CF_B0F0
+            ]
         );
         assert_eq!(
             R633KR_496260_STATIC_SHA256,

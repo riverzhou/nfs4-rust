@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     /// Load the frontend title artwork for main menus.
     pub fn load_menu_background(&mut self, data: &GameData, language: &str) -> Result<()> {
         self.load_menu_background_for(data, language, "")

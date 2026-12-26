@@ -47,10 +47,7 @@ fn main() {
         assert_eq!(vulkan::setstate(4, 0), 1);
         assert_eq!(vulkan::getstate(4), 0);
         assert_eq!(vulkan::tfree(0), 1);
-        assert_eq!(
-            vulkan::tupdaterect(0, 0, 0, 0, 0, 0, 0, 0, 0),
-            1
-        );
+        assert_eq!(vulkan::tupdaterect(0, 0, 0, 0, 0, 0, 0, 0, 0), 1);
         assert_eq!(vulkan::clip(0, 0, 0, 0), 1);
         assert_eq!(vulkan::selectdisplay(0), 1);
         assert_eq!(vulkan::sync(0), 0);
@@ -99,10 +96,7 @@ fn main() {
             "lock: data={:#x} stride={} format={} {}x{}",
             lock.data, lock.stride, lock.format, lock.width, lock.height
         );
-        assert_eq!(
-            vulkan::unlockwindow(lock as *const _ as usize),
-            1
-        );
+        assert_eq!(vulkan::unlockwindow(lock as *const _ as usize), 1);
         // Retail 0x10020D20 updates the lock descriptor for the current
         // depth: mode 21 is 640x480x16 (format 4, stride 1280).
         assert_eq!(vulkan::setvideomode(21, 0, 1), 1);

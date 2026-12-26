@@ -64,10 +64,7 @@ pub fn parse(bytes: &[u8]) -> Result<Localization, AssetError> {
         };
         let raw = &bytes[start..end];
         // Compute the exact UTF-8 decoded size before allocating the String.
-        let decoded_len: usize = raw
-            .iter()
-            .map(|&b| if b < 0x80 { 1 } else { 2 })
-            .sum();
+        let decoded_len: usize = raw.iter().map(|&b| if b < 0x80 { 1 } else { 2 }).sum();
         total_bytes = total_bytes
             .checked_add(decoded_len)
             .ok_or(AssetError::BadValue("TEXT string bytes"))?;

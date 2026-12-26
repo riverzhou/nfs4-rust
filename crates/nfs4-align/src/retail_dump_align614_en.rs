@@ -555,7 +555,11 @@ pub fn r614en_48df30(value: f32, global_7c3e70: &mut f32) -> u32 {
 /// `sub_515DE0` @ 0x00515DE0: `return strcmp_(eax=a1, edx=a2) == 0`.
 /// The dumped `test eax,eax; jne` path returns 1 for zero and 0 otherwise.
 pub fn r614en_515de0(a1: u32, a2: u32, strcmp_54a970: impl FnOnce(u32, u32) -> i32) -> i32 {
-    if strcmp_54a970(a1, a2) == 0 { 1 } else { 0 }
+    if strcmp_54a970(a1, a2) == 0 {
+        1
+    } else {
+        0
+    }
 }
 
 /// `sub_55F4E0` @ 0x0055F4E0: `a1` enters EAX; EDX and ECX are also set to
@@ -888,16 +892,12 @@ mod tests {
         );
         assert_eq!(R614EN_BYTES_7C4B84_16[0][0..4], [0, 0, 0, 0]);
         assert_eq!(R614EN_BYTES_7C4B84_16[0][12..16], [6, 0, 0, 0]);
-        assert!(
-            R614EN_BYTES_7C3E28_16
-                .iter()
-                .all(|b| *b == R614EN_BYTES_7C3E28_16[0])
-        );
-        assert!(
-            R614EN_BYTES_7C4B84_16
-                .iter()
-                .all(|b| *b == R614EN_BYTES_7C4B84_16[0])
-        );
+        assert!(R614EN_BYTES_7C3E28_16
+            .iter()
+            .all(|b| *b == R614EN_BYTES_7C3E28_16[0]));
+        assert!(R614EN_BYTES_7C4B84_16
+            .iter()
+            .all(|b| *b == R614EN_BYTES_7C4B84_16[0]));
         assert_eq!(R614EN_WSACLEANUP_THUNK, 0x0058_E8E4);
         assert_eq!(R614EN_GETSOCKNAME_THUNK, 0x0058_E878);
     }
@@ -1379,11 +1379,9 @@ mod tests {
         assert_eq!(r614en_4972a0(0, &mut g, |_| 0), 0);
         assert_eq!(g, 0);
         assert_eq!(R614EN_DIRECT_CALLS[21], &[(21, 0x0049_64F0)]);
-        assert!(
-            R614EN_CODE[21]
-                .windows(6)
-                .any(|w| w == [0x89, 0x15, 0xF4, 0xAD, 0x72, 0x00])
-        );
+        assert!(R614EN_CODE[21]
+            .windows(6)
+            .any(|w| w == [0x89, 0x15, 0xF4, 0xAD, 0x72, 0x00]));
     }
 
     #[test]

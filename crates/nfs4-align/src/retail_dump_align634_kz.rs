@@ -572,7 +572,11 @@ pub fn r634kz_obs(label: &str) -> [u32; 7] {
 pub const R634KZ_4980C0_FLAG: u32 = 0x007C_4BEC;
 
 pub fn r634kz_4980c0_slots(mode: u32) -> u32 {
-    if mode == 1 { 2 } else { 1 }
+    if mode == 1 {
+        2
+    } else {
+        1
+    }
 }
 
 /// Kind 0 clears `0x72B370/378/380` in the decompiled priority order.
@@ -754,10 +758,38 @@ pub fn r634kz_5286b0_advance(count: u32, byte83: u8, respawn: bool) -> (u32, boo
 // ---------------------------------------------------------------------------
 
 pub const R634KZ_4FF6B0_SPEED_BITS: [u32; 32] = [
-    0x3F80_0000, 0x3F80_0000, 0x3F40_0000, 0x3F4C_CCCD, 0x3F7A_E148, 0x3F4C_CCCD, 0x3F40_0000, 0x3F73_3333,
-    0x3F40_0000, 0x3F40_0000, 0x3F7A_E148, 0x3F73_3333, 0x3F73_3333, 0x3F4C_CCCD, 0x3F80_0000, 0x3F40_0000,
-    0x3F7A_E148, 0x3F7A_E148, 0x3F4C_CCCD, 0x3F4C_CCCD, 0x3F4C_CCCD, 0x3F4C_CCCD, 0x3F4C_CCCD, 0x3F4C_CCCD,
-    0x3F80_0000, 0x3F5E_B852, 0x3F40_0000, 0x3F80_0000, 0x3F5E_B852, 0x3F40_0000, 0x3F40_0000, 0x3F27_0A3D,
+    0x3F80_0000,
+    0x3F80_0000,
+    0x3F40_0000,
+    0x3F4C_CCCD,
+    0x3F7A_E148,
+    0x3F4C_CCCD,
+    0x3F40_0000,
+    0x3F73_3333,
+    0x3F40_0000,
+    0x3F40_0000,
+    0x3F7A_E148,
+    0x3F73_3333,
+    0x3F73_3333,
+    0x3F4C_CCCD,
+    0x3F80_0000,
+    0x3F40_0000,
+    0x3F7A_E148,
+    0x3F7A_E148,
+    0x3F4C_CCCD,
+    0x3F4C_CCCD,
+    0x3F4C_CCCD,
+    0x3F4C_CCCD,
+    0x3F4C_CCCD,
+    0x3F4C_CCCD,
+    0x3F80_0000,
+    0x3F5E_B852,
+    0x3F40_0000,
+    0x3F80_0000,
+    0x3F5E_B852,
+    0x3F40_0000,
+    0x3F40_0000,
+    0x3F27_0A3D,
 ];
 
 pub fn r634kz_4ff6b0_scale(v: f32) -> f32 {
@@ -819,8 +851,19 @@ pub fn r634kz_4ff6b0_far(a: f32, v8: f32, special: bool) -> (f32, f32, bool, f32
 // ---------------------------------------------------------------------------
 
 pub const R634KZ_4F73B0_STEPS: [u32; 13] = [
-    0x3E80_0000, 0x3E80_0000, 0x3F00_0000, 0x3F80_0000, 0x41A0_0000, 0x3F80_0000, 0x420C_0000,
-    0x3F80_0000, 0x3F80_0000, 0x4000_0000, 0x4198_0000, 0x4120_0000, 0x4110_0000,
+    0x3E80_0000,
+    0x3E80_0000,
+    0x3F00_0000,
+    0x3F80_0000,
+    0x41A0_0000,
+    0x3F80_0000,
+    0x420C_0000,
+    0x3F80_0000,
+    0x3F80_0000,
+    0x4000_0000,
+    0x4198_0000,
+    0x4120_0000,
+    0x4110_0000,
 ];
 
 pub fn r634kz_4f73b0_step(i: usize) -> f32 {
@@ -839,7 +882,11 @@ pub fn r634kz_4f73b0_cumulative() -> [f32; 13] {
 }
 
 pub fn r634kz_4f73b0_result(not_ready: u32, sub_fail: bool) -> u32 {
-    if not_ready != 0 || sub_fail { 1 } else { 0 }
+    if not_ready != 0 || sub_fail {
+        1
+    } else {
+        0
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -868,11 +915,19 @@ pub fn r634kz_487180_step(cur: u32, now: u32, last: u32) -> (u32, u32) {
 
 /// `v3 = i >= 7 ? i + 1 : 7 - i`
 pub fn r634kz_487180_spinner(i: u32) -> u32 {
-    if i >= 7 { i + 1 } else { 7 - i }
+    if i >= 7 {
+        i + 1
+    } else {
+        7 - i
+    }
 }
 
 pub fn r634kz_487180_ring_index(p: u32) -> u32 {
-    if p >= 400 { 14 } else { 15 * p / 400 }
+    if p >= 400 {
+        14
+    } else {
+        15 * p / 400
+    }
 }
 
 /// `5B7734` when `400 < cur < 800`, else `None`.
@@ -994,11 +1049,19 @@ pub fn r634kz_53cc00_row_color(selected: bool, hl: bool, current: bool) -> u32 {
 }
 
 pub fn r634kz_53cc00_fill(color: u32) -> u32 {
-    if color == R634KZ_53CC00_NS { R634KZ_53CC00_FILL_NS } else { color }
+    if color == R634KZ_53CC00_NS {
+        R634KZ_53CC00_FILL_NS
+    } else {
+        color
+    }
 }
 
 pub fn r634kz_53cc00_num_color(color: u32) -> u32 {
-    if color == R634KZ_53CC00_NS { R634KZ_53CC00_FILL_S } else { R634KZ_53CC00_NUM_NS }
+    if color == R634KZ_53CC00_NS {
+        R634KZ_53CC00_FILL_S
+    } else {
+        R634KZ_53CC00_NUM_NS
+    }
 }
 
 pub fn r634kz_53cc00_mode_pick(mode: u32, vals: [i32; 3]) -> i32 {
@@ -1103,7 +1166,11 @@ pub fn r634kz_45ae10_rotate(v: [f32; 3], m: [f32; 9]) -> [f32; 3] {
 // ---------------------------------------------------------------------------
 
 pub fn r634kz_500ad0_speed_ratio(v14: f32, mag: f32) -> f32 {
-    if mag == 0.0 { 1.0 } else { v14 / mag }
+    if mag == 0.0 {
+        1.0
+    } else {
+        v14 / mag
+    }
 }
 
 pub fn r634kz_500ad0_gear_factor(mode: u32) -> f32 {
@@ -1131,7 +1198,11 @@ pub fn r634kz_500ad0_boost_gate(byte1107: u8, speed: f32, charge: f32) -> bool {
 }
 
 pub fn r634kz_500ad0_speed_decay(ratio: f32, d0: bool) -> f32 {
-    if d0 { ratio } else { ratio * 0.5 }
+    if d0 {
+        ratio
+    } else {
+        ratio * 0.5
+    }
 }
 
 pub fn r634kz_500ad0_limit(v: f32, limit: f32) -> f32 {
@@ -1180,7 +1251,14 @@ pub fn r634kz_563dc8_pan(v: i32, a6: i32) -> i32 {
     a6 * v / 127
 }
 
-pub fn r634kz_563dc8_brightness(base: u16, level: i32, a5: i32, flag_add: bool, add: i32, extra: i32) -> i32 {
+pub fn r634kz_563dc8_brightness(
+    base: u16,
+    level: i32,
+    a5: i32,
+    flag_add: bool,
+    add: i32,
+    extra: i32,
+) -> i32 {
     let mut v = base as i32 - 100 * (level - a5);
     if flag_add {
         v += add;
@@ -1211,7 +1289,11 @@ pub fn r634kz_4a40d0_reached(elapsed_now: u32, base: u32, limit: u32) -> bool {
 
 /// `(state, v14)` for the leader and followers in the 7C4CA0==1 branch.
 pub fn r634kz_4a40d0_finish_code(done: bool) -> (u32, u32) {
-    if done { (4, 6) } else { (6, 7) }
+    if done {
+        (4, 6)
+    } else {
+        (6, 7)
+    }
 }
 
 /// `dword_74140C` selection.
@@ -1224,7 +1306,11 @@ pub fn r634kz_4a40d0_end_code(
     has_state3: bool,
 ) -> u32 {
     if has_80 {
-        if state_80 == 6 || (state_80 == 3 && p676_80 == 1) { 7 } else { 6 }
+        if state_80 == 6 || (state_80 == 3 && p676_80 == 1) {
+            7
+        } else {
+            6
+        }
     } else if has_84 {
         if state_c8 == 6 {
             3
@@ -1263,7 +1349,16 @@ pub fn r634kz_51e5f0_layout(v1: i32, v3: i32, v2: i32, v4: i32) -> R634Kz51e5f0L
     let nv2 = v2 + v4 / 20 + v6;
     let nv3 = 18 * v3 / 20;
     let nv4 = 18 * v4 / 20;
-    R634Kz51e5f0Layout { v1: nv1, v2: nv2, v3: nv3, v4: nv4, v5, v6, v7, v8 }
+    R634Kz51e5f0Layout {
+        v1: nv1,
+        v2: nv2,
+        v3: nv3,
+        v4: nv4,
+        v5,
+        v6,
+        v7,
+        v8,
+    }
 }
 
 pub fn r634kz_51e5f0_inner(x: i32, w: i32, h: i32) -> (i32, i32, i32) {
@@ -1281,7 +1376,11 @@ pub const R634KZ_4A3430_T8928: [i32; 8] = [1, 4, 8, 10, 20, 40, 60, 80];
 
 pub fn r634kz_4a3430_index(place: i32) -> Option<usize> {
     let i = place - 1;
-    if (0..=7).contains(&i) { Some(i as usize) } else { None }
+    if (0..=7).contains(&i) {
+        Some(i as usize)
+    } else {
+        None
+    }
 }
 
 pub fn r634kz_4a3430_table(variant: u32, i: usize) -> i32 {
@@ -1294,7 +1393,11 @@ pub fn r634kz_4a3430_table(variant: u32, i: usize) -> i32 {
 }
 
 pub fn r634kz_4a3430_wrap_final(score: u32) -> u16 {
-    if score > 0x7FFF { (score & 0x7FFF) as u16 } else { score as u16 }
+    if score > 0x7FFF {
+        (score & 0x7FFF) as u16
+    } else {
+        score as u16
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1322,7 +1425,11 @@ pub fn r634kz_558c40_retryable(err: u32) -> bool {
 }
 
 pub fn r634kz_558c40_recv_block_bytes(max_udp: u16) -> u16 {
-    if max_udp != 0 { max_udp - 2 } else { 1024 }
+    if max_udp != 0 {
+        max_udp - 2
+    } else {
+        1024
+    }
 }
 
 pub fn r634kz_558c40_timeout_ms(rate: u32) -> u32 {
@@ -1445,11 +1552,19 @@ pub fn r634kz_448870_slot_match(a: u32, b: u32) -> bool {
 }
 
 pub fn r634kz_448870_wrap_below(v: i32, n: u32) -> i32 {
-    if v - 1 < 0 { v - 1 + n as i32 } else { v - 1 }
+    if v - 1 < 0 {
+        v - 1 + n as i32
+    } else {
+        v - 1
+    }
 }
 
 pub fn r634kz_448870_wrap_above(v: i32, n: u32) -> i32 {
-    if v + 1 >= n as i32 { v + 1 - n as i32 } else { v + 1 }
+    if v + 1 >= n as i32 {
+        v + 1 - n as i32
+    } else {
+        v + 1
+    }
 }
 
 pub fn r634kz_448870_visible(flags: u8, distance: f64) -> bool {
@@ -1478,7 +1593,10 @@ mod tests {
 
     fn obs_one(label: &str) -> u32 {
         let v = obs(label);
-        assert!(v.iter().all(|x| *x == v[0]), "{label} differs across dumps: {v:?}");
+        assert!(
+            v.iter().all(|x| *x == v[0]),
+            "{label} differs across dumps: {v:?}"
+        );
         v[0]
     }
 
@@ -1514,8 +1632,11 @@ mod tests {
         }
         for f in &R634KZ_FUNCS {
             let prefix = &f.name[4..];
-            assert!(R634KZ_OBS.iter().any(|o| o.label.starts_with(prefix)),
-                    "no observation for {}", f.name);
+            assert!(
+                R634KZ_OBS.iter().any(|o| o.label.starts_with(prefix)),
+                "no observation for {}",
+                f.name
+            );
             assert!(!f.semantic.is_empty());
             assert!(!f.test.is_empty());
         }
@@ -1531,9 +1652,19 @@ mod tests {
     fn r634kz_4980c0_cleanup() {
         assert_eq!(obs("4980C0.mode"), [0; 7]);
         for l in [
-            "4980C0.t370", "4980C0.t378", "4980C0.t380", "4980C0.t388", "4980C0.t390",
-            "4980C0.t398", "4980C0.t3a0", "4980C0.t3a8", "4980C0.t3b0", "4980C0.t3b8",
-            "4980C0.t3c0", "4980C0.t3c8", "4980C0.t3d0",
+            "4980C0.t370",
+            "4980C0.t378",
+            "4980C0.t380",
+            "4980C0.t388",
+            "4980C0.t390",
+            "4980C0.t398",
+            "4980C0.t3a0",
+            "4980C0.t3a8",
+            "4980C0.t3b0",
+            "4980C0.t3b8",
+            "4980C0.t3c0",
+            "4980C0.t3c8",
+            "4980C0.t3d0",
         ] {
             assert_eq!(obs(l), [0; 7], "{l}");
         }
@@ -1613,25 +1744,103 @@ mod tests {
         assert_eq!(r634kz_48eba0_parse_kenum("kEnum0"), Some(0));
         assert_eq!(r634kz_48eba0_parse_kenum("kEnumX"), None);
         assert_eq!(r634kz_48eba0_parse_kenum("kTextStartingIndex"), None);
-        assert_eq!(r634kz_48eba0_known(&["kTextStartingIndex", "kTextSuspension"], "kTextSuspension"), Some(1));
+        assert_eq!(
+            r634kz_48eba0_known(
+                &["kTextStartingIndex", "kTextSuspension"],
+                "kTextSuspension"
+            ),
+            Some(1)
+        );
         assert_eq!(r634kz_48eba0_known(&["kTextStartingIndex"], "nope"), None);
     }
 
     #[test]
     fn r634kz_4df090_scan() {
-        assert_eq!(obs("4DF090.w0"), [0x007F_0001, 0x007F_0001, 0x007F_0001, 0x007F_0001, 0x007F_0001, 0, 0x007F_0001]);
-        assert_eq!(obs("4DF090.w1"), [0x0080_FF01, 0x0080_FF01, 0x0080_FF01, 0x0080_FF01, 0x0080_FF01, 0, 0x0080_FF01]);
+        assert_eq!(
+            obs("4DF090.w0"),
+            [
+                0x007F_0001,
+                0x007F_0001,
+                0x007F_0001,
+                0x007F_0001,
+                0x007F_0001,
+                0,
+                0x007F_0001
+            ]
+        );
+        assert_eq!(
+            obs("4DF090.w1"),
+            [
+                0x0080_FF01,
+                0x0080_FF01,
+                0x0080_FF01,
+                0x0080_FF01,
+                0x0080_FF01,
+                0,
+                0x0080_FF01
+            ]
+        );
         assert_eq!(obs("4DF090.w4"), [2, 2, 2, 2, 2, 0, 2]);
-        assert_eq!(obs("4DF090.w5"), [0x0000_0402, 0x0000_0402, 0x0000_0402, 0x0000_0402, 0x0000_0402, 0, 0x0000_0402]);
-        assert_eq!(obs("4DF090.w6"), [0x4E00_3104, 0x4E00_3104, 0x4E00_3104, 0x4E00_3104, 0x4E00_3104, 0, 0x4E00_3104]);
-        assert_eq!(obs("4DF090.w13"), [0x4A00_2404, 0x4A00_2404, 0x4A00_2404, 0x4A00_2404, 0x4A00_2404, 0, 0x4A00_2404]);
-        assert_eq!(obs("4DF090.index"), [0x123, 0x10D, 0x10D, 0x19A, 0x19A, 0, 0x136]);
+        assert_eq!(
+            obs("4DF090.w5"),
+            [
+                0x0000_0402,
+                0x0000_0402,
+                0x0000_0402,
+                0x0000_0402,
+                0x0000_0402,
+                0,
+                0x0000_0402
+            ]
+        );
+        assert_eq!(
+            obs("4DF090.w6"),
+            [
+                0x4E00_3104,
+                0x4E00_3104,
+                0x4E00_3104,
+                0x4E00_3104,
+                0x4E00_3104,
+                0,
+                0x4E00_3104
+            ]
+        );
+        assert_eq!(
+            obs("4DF090.w13"),
+            [
+                0x4A00_2404,
+                0x4A00_2404,
+                0x4A00_2404,
+                0x4A00_2404,
+                0x4A00_2404,
+                0,
+                0x4A00_2404
+            ]
+        );
+        assert_eq!(
+            obs("4DF090.index"),
+            [0x123, 0x10D, 0x10D, 0x19A, 0x19A, 0, 0x136]
+        );
         assert_eq!(obs("4DF090.first"), [0; 7]);
         assert_eq!(obs("4DF090.out"), [0, 0, 0, 0, 0x0700_0000, 0, 0]);
-        assert_eq!(obs("4DF090.slot"), [0x007F_0001, 0x007F_0001, 0x007F_0001, 0x007F_0001, 0x007F_0001, 0, 0x007F_0001]);
+        assert_eq!(
+            obs("4DF090.slot"),
+            [
+                0x007F_0001,
+                0x007F_0001,
+                0x007F_0001,
+                0x007F_0001,
+                0x007F_0001,
+                0,
+                0x007F_0001
+            ]
+        );
         assert_eq!(obs("4DF090.slot4"), [2, 2, 2, 2, 2, 0, 2]);
         assert_eq!(obs("4DF090.mode"), [0; 7]);
-        assert_eq!(r634kz_4df090_flags(&[true; 11], &[true; 11]), 0x10 | 0x20 | 9);
+        assert_eq!(
+            r634kz_4df090_flags(&[true; 11], &[true; 11]),
+            0x10 | 0x20 | 9
+        );
         assert_eq!(r634kz_4df090_flags(&[false; 11], &[true; 11]), 0);
         let mut gates = [false; 11];
         gates[2] = true;
@@ -1665,7 +1874,10 @@ mod tests {
         close64(obs64("5286B0.cm25.lo", "5286B0.cm25.hi"), -0.25);
         close(f32::from_bits(obs_one("5286B0.two_pi")), 6.28318548);
         close64(obs64("5286B0.dt.lo", "5286B0.dt.hi"), 0.015625);
-        assert_eq!(obs("5286B0.tick").iter().filter(|x| **x & 1 != 0).count(), 2);
+        assert_eq!(
+            obs("5286B0.tick").iter().filter(|x| **x & 1 != 0).count(),
+            2
+        );
         close(r634kz_5286b0_lifetime(100, 40, 0.5), 30.0);
         close(r634kz_5286b0_angle_sign(0.5, 0.5, true), -0.5);
         close(r634kz_5286b0_angle_sign(0.5, 0.0, true), 0.5);
@@ -1682,7 +1894,11 @@ mod tests {
     #[test]
     fn r634kz_4ff6b0_gauge() {
         for i in 0..32 {
-            assert_eq!(obs_one(&format!("4FF6B0.spd{i}")), R634KZ_4FF6B0_SPEED_BITS[i], "spd{i}");
+            assert_eq!(
+                obs_one(&format!("4FF6B0.spd{i}")),
+                R634KZ_4FF6B0_SPEED_BITS[i],
+                "spd{i}"
+            );
         }
         close(f32::from_bits(obs_one("4FF6B0.half")), 0.5);
         close64(obs64("4FF6B0.qtr.lo", "4FF6B0.qtr.hi"), 0.25);
@@ -1708,7 +1924,10 @@ mod tests {
         close(r634kz_4ff6b0_output(1.0, 2.0, 0.5, true), 2.115);
         close(r634kz_4ff6b0_charge(1.2, 0.2, 0.8, false, false), 1.72);
         close(r634kz_4ff6b0_charge(1.2, 0.2, 0.8, false, true), 1.864);
-        close(r634kz_4ff6b0_charge(1.2, 0.2, 0.8, true, false), (0.9_f32 * 0.8) * 1.41 + 1.0);
+        close(
+            r634kz_4ff6b0_charge(1.2, 0.2, 0.8, true, false),
+            (0.9_f32 * 0.8) * 1.41 + 1.0,
+        );
         let (near, far, sp, lim) = r634kz_4ff6b0_far(2.0, 0.5, false);
         close(near, 2.0);
         close(far, 2.5);
@@ -1723,14 +1942,18 @@ mod tests {
 
     #[test]
     fn r634kz_4f73b0_load() {
-        let want = [0.25f32, 0.25, 0.5, 1.0, 20.0, 1.0, 35.0, 1.0, 1.0, 2.0, 19.0, 10.0, 9.0];
+        let want = [
+            0.25f32, 0.25, 0.5, 1.0, 20.0, 1.0, 35.0, 1.0, 1.0, 2.0, 19.0, 10.0, 9.0,
+        ];
         for i in 0..13 {
             close(f32::from_bits(obs_one(&format!("4F73B0.s{i}"))), want[i]);
             close(r634kz_4f73b0_step(i), want[i]);
         }
         assert_eq!(obs("4F73B0.stage"), [0; 7]);
         let c = r634kz_4f73b0_cumulative();
-        let expect = [0.25f32, 0.5, 1.0, 2.0, 22.0, 23.0, 58.0, 59.0, 60.0, 62.0, 81.0, 91.0, 100.0];
+        let expect = [
+            0.25f32, 0.5, 1.0, 2.0, 22.0, 23.0, 58.0, 59.0, 60.0, 62.0, 81.0, 91.0, 100.0,
+        ];
         for i in 0..13 {
             close(c[i], expect[i]);
         }
@@ -1741,12 +1964,27 @@ mod tests {
 
     #[test]
     fn r634kz_487180_loading() {
-        assert_eq!(obs("487180.now"), [0xFE2, 0xF78, 0xF7A, 0x11AF, 0x11AF, 0x918, 0x1650]);
-        assert_eq!(obs("487180.cur"), [0x320, 0x320, 0x320, 0x320, 0x320, 0x60, 0x320]);
-        assert_eq!(obs("487180.last"), [0x585, 0x565, 0x576, 0x569, 0x56F, 0x917, 0xD44]);
-        assert_eq!(obs("487180.ticks"), [0x78B, 0x76D, 0x776, 0x771, 0x778, 0x916, 0xD85]);
+        assert_eq!(
+            obs("487180.now"),
+            [0xFE2, 0xF78, 0xF7A, 0x11AF, 0x11AF, 0x918, 0x1650]
+        );
+        assert_eq!(
+            obs("487180.cur"),
+            [0x320, 0x320, 0x320, 0x320, 0x320, 0x60, 0x320]
+        );
+        assert_eq!(
+            obs("487180.last"),
+            [0x585, 0x565, 0x576, 0x569, 0x56F, 0x917, 0xD44]
+        );
+        assert_eq!(
+            obs("487180.ticks"),
+            [0x78B, 0x76D, 0x776, 0x771, 0x778, 0x916, 0xD85]
+        );
         assert_eq!(obs("487180.slot"), [3, 2, 3, 2, 3, 3, 1]);
-        assert_eq!(obs("487180.prev"), [0xE, 0xE, 0xE, 0xE, 0xE, 0xFFFF_FFFF, 0xE]);
+        assert_eq!(
+            obs("487180.prev"),
+            [0xE, 0xE, 0xE, 0xE, 0xE, 0xFFFF_FFFF, 0xE]
+        );
         assert_eq!(obs("487180.idx"), [0xE; 7]);
         assert_eq!(obs_bytes("487180.glb", 2), b"glb%d");
         assert_eq!(obs_bytes("487180.rg", 2), b"rg%02d");
@@ -1778,12 +2016,24 @@ mod tests {
         assert_eq!(obs("4458B0.not4"), [0; 7]);
         assert_eq!(obs("4458B0.sel"), [0; 7]);
         assert_eq!(obs("4458B0.classic"), [0; 7]);
-        assert_eq!(obs("4458B0.p08"), [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]);
+        assert_eq!(
+            obs("4458B0.p08"),
+            [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]
+        );
         assert_eq!(obs("4458B0.p0c"), [0; 7]);
-        assert_eq!(obs("4458B0.p10"), [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]);
+        assert_eq!(
+            obs("4458B0.p10"),
+            [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]
+        );
         assert_eq!(obs("4458B0.p14"), [0; 7]);
-        assert_eq!(obs("4458B0.first"), [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]);
-        assert_eq!(obs("4458B0.second"), [0x66286C, 0x66286C, 0x66286C, 0x66286C, 0x66286C, 0, 0x66286C]);
+        assert_eq!(
+            obs("4458B0.first"),
+            [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]
+        );
+        assert_eq!(
+            obs("4458B0.second"),
+            [0x66286C, 0x66286C, 0x66286C, 0x66286C, 0x66286C, 0, 0x66286C]
+        );
         let mut base = 0.0f32;
         for i in 0..6 {
             base += f32::from_bits(obs_one(&format!("4458B0.st{i}")));
@@ -1797,18 +2047,82 @@ mod tests {
         let first = 0x661D98;
         let second = 0x66286C;
         let sel = |i: u32| if i == 0 { first } else { 0xDEAD };
-        assert_eq!(r634kz_4458b0_selection(0, 0, first, second, sel), [first, 0, first, 0]);
-        assert_eq!(r634kz_4458b0_selection(1, 0, first, second, sel), [first, second, first, second]);
-        assert_eq!(r634kz_4458b0_selection(0, 1, first, second, sel), [0xDEAD, 0, 0xDEAD, 0]);
+        assert_eq!(
+            r634kz_4458b0_selection(0, 0, first, second, sel),
+            [first, 0, first, 0]
+        );
+        assert_eq!(
+            r634kz_4458b0_selection(1, 0, first, second, sel),
+            [first, second, first, second]
+        );
+        assert_eq!(
+            r634kz_4458b0_selection(0, 1, first, second, sel),
+            [0xDEAD, 0, 0xDEAD, 0]
+        );
     }
 
     #[test]
     fn r634kz_521b00_append() {
-        assert_eq!(obs("521B00.table"), [0x0618_2F78, 0x037F_AF18, 0x038A_B2A8, 0x0381_2F78, 0x037F_99E0, 0, 0x0377_AF18]);
-        assert_eq!(obs("521B00.tpl0"), [0x4150_0000, 0x4150_0000, 0x4150_0000, 0x4150_0000, 0x4150_0000, 0, 0x4150_0000]);
-        assert_eq!(obs("521B00.tpl1"), [0x3F80_0000, 0x3F80_0000, 0x3F80_0000, 0x3F80_0000, 0x3F80_0000, 0, 0x3F80_0000]);
-        assert_eq!(obs("521B00.tpl2"), [0xC0E0_0000, 0xC0E0_0000, 0xC0E0_0000, 0xC0E0_0000, 0xC0E0_0000, 0, 0xC0E0_0000]);
-        assert_eq!(obs("521B00.tpl3"), [0x424B_A1B8, 0x424B_A1B8, 0x424B_A1B8, 0x424B_A1B8, 0x424B_A1B8, 0, 0x424B_A1B8]);
+        assert_eq!(
+            obs("521B00.table"),
+            [
+                0x0618_2F78,
+                0x037F_AF18,
+                0x038A_B2A8,
+                0x0381_2F78,
+                0x037F_99E0,
+                0,
+                0x0377_AF18
+            ]
+        );
+        assert_eq!(
+            obs("521B00.tpl0"),
+            [
+                0x4150_0000,
+                0x4150_0000,
+                0x4150_0000,
+                0x4150_0000,
+                0x4150_0000,
+                0,
+                0x4150_0000
+            ]
+        );
+        assert_eq!(
+            obs("521B00.tpl1"),
+            [
+                0x3F80_0000,
+                0x3F80_0000,
+                0x3F80_0000,
+                0x3F80_0000,
+                0x3F80_0000,
+                0,
+                0x3F80_0000
+            ]
+        );
+        assert_eq!(
+            obs("521B00.tpl2"),
+            [
+                0xC0E0_0000,
+                0xC0E0_0000,
+                0xC0E0_0000,
+                0xC0E0_0000,
+                0xC0E0_0000,
+                0,
+                0xC0E0_0000
+            ]
+        );
+        assert_eq!(
+            obs("521B00.tpl3"),
+            [
+                0x424B_A1B8,
+                0x424B_A1B8,
+                0x424B_A1B8,
+                0x424B_A1B8,
+                0x424B_A1B8,
+                0,
+                0x424B_A1B8
+            ]
+        );
         close(f32::from_bits(obs_one("521B00.inset")), 0.075);
         close(f32::from_bits(obs_one("521B00.radius")), 100.0);
         close(f32::from_bits(obs_one("521B00.scale")), 256.0);
@@ -1834,7 +2148,10 @@ mod tests {
     #[test]
     fn r634kz_5588c0_accept() {
         assert_eq!(obs("5588C0.rate"), [128; 7]);
-        assert_eq!(obs("5588C0.now"), [0xFE2, 0xF78, 0xF7A, 0x11AF, 0x11AF, 0x918, 0x1650]);
+        assert_eq!(
+            obs("5588C0.now"),
+            [0xFE2, 0xF78, 0xF7A, 0x11AF, 0x11AF, 0x918, 0x1650]
+        );
         assert_eq!(R634KZ_5588C0_TIMEOUT_US, 25000);
         assert_eq!(R634KZ_5588C0_FD_CAP, 64);
         assert_eq!(obs_bytes("5588C0.data", 2), b"TCPDATA");
@@ -1848,7 +2165,18 @@ mod tests {
 
     #[test]
     fn r634kz_53cc00_row() {
-        assert_eq!(obs("53CC00.rows"), [0x091F_B108, 0x0686_B108, 0x0691_B108, 0x0688_B108, 0x0686_B108, 0x0686_B108, 0x067E_B108]);
+        assert_eq!(
+            obs("53CC00.rows"),
+            [
+                0x091F_B108,
+                0x0686_B108,
+                0x0691_B108,
+                0x0688_B108,
+                0x0686_B108,
+                0x0686_B108,
+                0x067E_B108
+            ]
+        );
         assert_eq!(obs("53CC00.table"), [0x7B; 7]);
         assert_eq!(obs("53CC00.hl"), [8; 7]);
         assert_eq!(obs("53CC00.cur"), [0; 7]);
@@ -1861,14 +2189,26 @@ mod tests {
         assert_eq!(R634KZ_53CC00_FILL_NS as i32, -9189121);
         assert_eq!(R634KZ_53CC00_FILL_S as i32, -16777204);
         assert_eq!(R634KZ_53CC00_NUM_NS as i32, -3618616);
-        assert_eq!(r634kz_53cc00_row_color(true, true, false), R634KZ_53CC00_SEL_HL);
+        assert_eq!(
+            r634kz_53cc00_row_color(true, true, false),
+            R634KZ_53CC00_SEL_HL
+        );
         assert_eq!(r634kz_53cc00_row_color(true, false, false), 0xFFFF_FFFF);
         assert_eq!(r634kz_53cc00_row_color(false, true, true), 0xFFFF_FFFF);
-        assert_eq!(r634kz_53cc00_row_color(false, true, false), R634KZ_53CC00_NS);
+        assert_eq!(
+            r634kz_53cc00_row_color(false, true, false),
+            R634KZ_53CC00_NS
+        );
         assert_eq!(r634kz_53cc00_fill(R634KZ_53CC00_NS), R634KZ_53CC00_FILL_NS);
         assert_eq!(r634kz_53cc00_fill(0xFFFF_FFFF), 0xFFFF_FFFF);
-        assert_eq!(r634kz_53cc00_num_color(R634KZ_53CC00_NS), R634KZ_53CC00_FILL_S);
-        assert_eq!(r634kz_53cc00_num_color(R634KZ_53CC00_SEL_HL), R634KZ_53CC00_NUM_NS);
+        assert_eq!(
+            r634kz_53cc00_num_color(R634KZ_53CC00_NS),
+            R634KZ_53CC00_FILL_S
+        );
+        assert_eq!(
+            r634kz_53cc00_num_color(R634KZ_53CC00_SEL_HL),
+            R634KZ_53CC00_NUM_NS
+        );
         assert_eq!(r634kz_53cc00_mode_pick(0, [11, 12, 13]), 13);
         assert_eq!(r634kz_53cc00_mode_pick(1, [11, 12, 13]), 11);
         assert_eq!(r634kz_53cc00_mode_pick(2, [11, 12, 13]), 12);
@@ -1877,7 +2217,18 @@ mod tests {
 
     #[test]
     fn r634kz_55d2d0_worker() {
-        assert_eq!(obs("55D2D0.slots"), [0x1BC3_0000, 0x1BB6_0000, 0x1BB6_0000, 0x1BB7_0000, 0x1BB5_0000, 0x1BCB_0000, 0x18FA_0000]);
+        assert_eq!(
+            obs("55D2D0.slots"),
+            [
+                0x1BC3_0000,
+                0x1BB6_0000,
+                0x1BB6_0000,
+                0x1BB7_0000,
+                0x1BB5_0000,
+                0x1BCB_0000,
+                0x18FA_0000
+            ]
+        );
         assert_eq!(obs("55D2D0.stop"), [0; 7]);
         assert_eq!(R634KZ_55D2D0_STRIDE, 104);
         assert_eq!(r634kz_55d2d0_case0_options(0), (3, 0));
@@ -1933,7 +2284,10 @@ mod tests {
         assert_eq!(obs("500AD0.cd0"), [0; 7]);
         assert_eq!(obs("500AD0.classic"), [0; 7]);
         assert_eq!(obs("500AD0.mode"), [0; 7]);
-        assert_eq!(obs("500AD0.tick"), [0x22F, 0x1D2, 0x1D4, 0x29D, 0x2A2, 0, 0x1D6]);
+        assert_eq!(
+            obs("500AD0.tick"),
+            [0x22F, 0x1D2, 0x1D4, 0x29D, 0x2A2, 0, 0x1D6]
+        );
         close(r634kz_500ad0_speed_ratio(0.5, 1.0), 0.5);
         close(r634kz_500ad0_speed_ratio(0.5, 0.0), 1.0);
         close(r634kz_500ad0_gear_factor(0), 1.0);
@@ -1972,12 +2326,18 @@ mod tests {
         assert_eq!(r634kz_45c960_sep_pair(3), Some(0));
         assert_eq!(r634kz_45c960_sep_pair(4), Some(1));
         assert_eq!(r634kz_45c960_sep_pair(0), None);
-        assert_eq!(r634kz_45c960_delta([0.0, 0.0, 1.0, 2.0, 3.0], [0.0, 0.0, 4.0, 6.0, 8.0]), [3.0, 4.0, 5.0]);
+        assert_eq!(
+            r634kz_45c960_delta([0.0, 0.0, 1.0, 2.0, 3.0], [0.0, 0.0, 4.0, 6.0, 8.0]),
+            [3.0, 4.0, 5.0]
+        );
     }
 
     #[test]
     fn r634kz_563dc8_voice() {
-        assert_eq!(obs("563DC8.table"), [0x4A0, 0x4A0, 0x4A0, 0x4A0, 0x4A0, 0x20, 0x4A0]);
+        assert_eq!(
+            obs("563DC8.table"),
+            [0x4A0, 0x4A0, 0x4A0, 0x4A0, 0x4A0, 0x20, 0x4A0]
+        );
         assert_eq!(obs("563DC8.mul"), [0x40, 0x40, 0x40, 0x40, 0x40, 0, 0x40]);
         assert_eq!(r634kz_563dc8_clamp127(-1), 0);
         assert_eq!(r634kz_563dc8_clamp127(128), 127);
@@ -2004,12 +2364,24 @@ mod tests {
         assert_eq!(obs("4A40D0.has84"), [0; 7]);
         assert_eq!(obs("4A40D0.endcode"), [0; 7]);
         assert_eq!(obs("4A40D0.sel"), [0; 7]);
-        assert_eq!(obs("4A40D0.racers"), [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]);
-        assert_eq!(obs("4A40D0.list88"), [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]);
+        assert_eq!(
+            obs("4A40D0.racers"),
+            [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]
+        );
+        assert_eq!(
+            obs("4A40D0.list88"),
+            [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]
+        );
         assert_eq!(obs("4A40D0.listc8"), [0; 7]);
-        assert_eq!(obs("4A40D0.tick"), [0x22F, 0x1D2, 0x1D4, 0x29D, 0x2A2, 0, 0x1D6]);
+        assert_eq!(
+            obs("4A40D0.tick"),
+            [0x22F, 0x1D2, 0x1D4, 0x29D, 0x2A2, 0, 0x1D6]
+        );
         assert_eq!(obs("4A40D0.t60"), [0; 7]);
-        assert_eq!(obs("4A40D0.t64"), [0x200, 0x200, 0x200, 0x200, 0x200, 0, 0x200]);
+        assert_eq!(
+            obs("4A40D0.t64"),
+            [0x200, 0x200, 0x200, 0x200, 0x200, 0, 0x200]
+        );
         assert!(r634kz_4a40d0_continues(2));
         assert!(r634kz_4a40d0_continues(5));
         assert!(!r634kz_4a40d0_continues(1));
@@ -2033,7 +2405,10 @@ mod tests {
     #[test]
     fn r634kz_51e5f0_panel() {
         assert_eq!(obs("51E5F0.rect"), [0; 7]);
-        assert_eq!(obs("51E5F0.tex"), [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0, 0x10DC]);
+        assert_eq!(
+            obs("51E5F0.tex"),
+            [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0, 0x10DC]
+        );
         let l = r634kz_51e5f0_layout(100, 640, 200, 960);
         assert_eq!(l.v6, 32);
         assert_eq!(l.v7, 21);
@@ -2074,10 +2449,22 @@ mod tests {
         assert_eq!(obs("4A3430.word"), [0; 7]);
         assert_eq!(obs("4A3430.rid"), [5; 7]);
         for i in 0..8 {
-            assert_eq!(obs(&format!("4A3430.t0_{i}"))[0] as i32, R634KZ_4A3430_T8808[i]);
-            assert_eq!(obs(&format!("4A3430.t1_{i}"))[0] as i32, R634KZ_4A3430_T8868[i]);
-            assert_eq!(obs(&format!("4A3430.t2_{i}"))[0] as i32, R634KZ_4A3430_T88C8[i]);
-            assert_eq!(obs(&format!("4A3430.t3_{i}"))[0] as i32, R634KZ_4A3430_T8928[i]);
+            assert_eq!(
+                obs(&format!("4A3430.t0_{i}"))[0] as i32,
+                R634KZ_4A3430_T8808[i]
+            );
+            assert_eq!(
+                obs(&format!("4A3430.t1_{i}"))[0] as i32,
+                R634KZ_4A3430_T8868[i]
+            );
+            assert_eq!(
+                obs(&format!("4A3430.t2_{i}"))[0] as i32,
+                R634KZ_4A3430_T88C8[i]
+            );
+            assert_eq!(
+                obs(&format!("4A3430.t3_{i}"))[0] as i32,
+                R634KZ_4A3430_T8928[i]
+            );
         }
         assert_eq!(r634kz_4a3430_index(1), Some(0));
         assert_eq!(r634kz_4a3430_index(8), Some(7));
@@ -2105,8 +2492,12 @@ mod tests {
         assert_eq!(r634kz_558c40_timeout_ms(128), 7);
         assert_eq!(r634kz_558c40_timeout_ms(500), 2);
         assert_eq!(r634kz_558c40_timeout_ms(2000), 0);
-        let retry: [u32; 11] = [0x271E, 10022, 0x273F, 0x2740, 0x2741, 0x2742, 0x2743, 10056, 0x274D, 0x2750, 0x2751];
-        let fail: [u32; 11] = [1, 0x271D, 0x2727, 0x273E, 0x2744, 0x2747, 0x2749, 0x274C, 0x274E, 0x2752, 0x2753];
+        let retry: [u32; 11] = [
+            0x271E, 10022, 0x273F, 0x2740, 0x2741, 0x2742, 0x2743, 10056, 0x274D, 0x2750, 0x2751,
+        ];
+        let fail: [u32; 11] = [
+            1, 0x271D, 0x2727, 0x273E, 0x2744, 0x2747, 0x2749, 0x274C, 0x274E, 0x2752, 0x2753,
+        ];
         for e in retry {
             assert!(r634kz_558c40_retryable(e), "err {e}");
         }
@@ -2137,7 +2528,10 @@ mod tests {
         assert!(r634kz_55c0a0_default_allowed(-1, 0));
         assert!(!r634kz_55c0a0_default_allowed(-1, 1));
         assert!(!r634kz_55c0a0_default_allowed(0, 0));
-        assert_eq!(r634kz_55c0a0_flags(0x80 | 0x40 | 0x20, 0x0F), 0x800 | 32 | 64 | 128 | 0x100 | 0x200 | 0x400);
+        assert_eq!(
+            r634kz_55c0a0_flags(0x80 | 0x40 | 0x20, 0x0F),
+            0x800 | 32 | 64 | 128 | 0x100 | 0x200 | 0x400
+        );
         assert_eq!(r634kz_55c0a0_flags(0x04, 0x0F), 0x800 | 4);
         assert_eq!(r634kz_55c0a0_flags(0, 8), 0x800);
         assert_eq!(r634kz_55c0a0_default_flags(0, 0, 0, 0), 0);
@@ -2150,16 +2544,74 @@ mod tests {
         assert_eq!(obs("4DC260.s0"), [0x3F80_0000; 7]);
         assert_eq!(obs("4DC260.s1"), [0x3F80_0000; 7]);
         assert_eq!(obs("4DC260.s2"), [0x3F80_0000; 7]);
-        assert_eq!(obs("4DC260.count"), [0x43F, 0x43F, 0x43F, 0x43F, 0x43F, 0, 0x43F]);
+        assert_eq!(
+            obs("4DC260.count"),
+            [0x43F, 0x43F, 0x43F, 0x43F, 0x43F, 0, 0x43F]
+        );
         assert_eq!(obs("4DC260.nout"), [0x89, 0x89, 0x89, 0x89, 0x89, 0, 0x89]);
-        assert_eq!(obs("4DC260.x0"), [0x3F48_10CD, 0x3F48_10CD, 0x3F48_10CD, 0x3F48_10CD, 0x3F48_10CD, 0, 0x3F48_10CD]);
-        assert_eq!(obs("4DC260.y0"), [0x3DEA_F9DE, 0x3DEA_F9DE, 0x3DEA_F9DE, 0x3DEA_F9DE, 0x3DEA_F9DE, 0, 0x3DEA_F9DE]);
-        assert_eq!(obs("4DC260.cx"), [0x4434_B8C6, 0x4434_B8C6, 0x4434_B8C6, 0x4434_B8C6, 0x4434_B8C6, 0, 0x4434_B8C6]);
+        assert_eq!(
+            obs("4DC260.x0"),
+            [
+                0x3F48_10CD,
+                0x3F48_10CD,
+                0x3F48_10CD,
+                0x3F48_10CD,
+                0x3F48_10CD,
+                0,
+                0x3F48_10CD
+            ]
+        );
+        assert_eq!(
+            obs("4DC260.y0"),
+            [
+                0x3DEA_F9DE,
+                0x3DEA_F9DE,
+                0x3DEA_F9DE,
+                0x3DEA_F9DE,
+                0x3DEA_F9DE,
+                0,
+                0x3DEA_F9DE
+            ]
+        );
+        assert_eq!(
+            obs("4DC260.cx"),
+            [
+                0x4434_B8C6,
+                0x4434_B8C6,
+                0x4434_B8C6,
+                0x4434_B8C6,
+                0x4434_B8C6,
+                0,
+                0x4434_B8C6
+            ]
+        );
         close(f32::from_bits(obs("4DC260.cx")[0]), 722.887085);
-        assert_eq!(obs("4DC260.cy"), [0x42D0_2ED0, 0x42D0_2ED0, 0x42D0_2ED0, 0x42D0_2ED0, 0x42D0_2ED0, 0, 0x42D0_2ED0]);
+        assert_eq!(
+            obs("4DC260.cy"),
+            [
+                0x42D0_2ED0,
+                0x42D0_2ED0,
+                0x42D0_2ED0,
+                0x42D0_2ED0,
+                0x42D0_2ED0,
+                0,
+                0x42D0_2ED0
+            ]
+        );
         close(f32::from_bits(obs("4DC260.cy")[0]), 104.091431);
         close(f32::from_bits(obs_one("4DC260.half")), 0.5);
-        assert_eq!(obs("4DC260.color"), [0xFFF1_FBFF, 0xFFF1_FBFF, 0xFFF1_FBFF, 0xFFF1_FBFF, 0xFFF1_FBFF, 0, 0xFFF1_FBFF]);
+        assert_eq!(
+            obs("4DC260.color"),
+            [
+                0xFFF1_FBFF,
+                0xFFF1_FBFF,
+                0xFFF1_FBFF,
+                0xFFF1_FBFF,
+                0xFFF1_FBFF,
+                0,
+                0xFFF1_FBFF
+            ]
+        );
         assert_eq!(obs("4DC260.c0"), [0x80D2_CFC6; 7]);
         assert_eq!(r634kz_4dc260_clamp_scale(0x3F00_0000), 0x3F80_0000);
         assert_eq!(r634kz_4dc260_clamp_scale(0x3F80_0000), 0x3F80_0000);
@@ -2180,10 +2632,27 @@ mod tests {
     #[test]
     fn r634kz_448870_select() {
         assert_eq!(obs("448870.nracers"), [8, 8, 8, 8, 8, 0, 8]);
-        assert_eq!(obs("448870.racers"), [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]);
-        assert_eq!(obs("448870.count"), [0x43F, 0x43F, 0x43F, 0x43F, 0x43F, 0, 0x43F]);
+        assert_eq!(
+            obs("448870.racers"),
+            [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0, 0x661D98]
+        );
+        assert_eq!(
+            obs("448870.count"),
+            [0x43F, 0x43F, 0x43F, 0x43F, 0x43F, 0, 0x43F]
+        );
         assert_eq!(obs("448870.nobj"), [12, 12, 12, 12, 12, 0, 12]);
-        assert_eq!(obs("448870.objs"), [0xFFFF_FFFE, 0xFFFF_FFFE, 0xFFFF_FFFE, 0xFFFF_FFFE, 0xFFFF_FFFE, 0, 0xFFFF_FFFE]);
+        assert_eq!(
+            obs("448870.objs"),
+            [
+                0xFFFF_FFFE,
+                0xFFFF_FFFE,
+                0xFFFF_FFFE,
+                0xFFFF_FFFE,
+                0xFFFF_FFFE,
+                0,
+                0xFFFF_FFFE
+            ]
+        );
         close64(obs64("448870.dist.lo", "448870.dist.hi"), 0.8);
         assert!(r634kz_448870_slot_match(5, 5));
         assert!(r634kz_448870_slot_match(5, 4));
@@ -2201,10 +2670,14 @@ mod tests {
         assert!(!r634kz_448870_visible(0x00, 1.0));
         assert!(r634kz_448870_visible(0x0D, 1.0));
         assert_eq!(
-            r634kz_448870_pos([1.0, 2.0, 3.0], [10.0, 20.0, 30.0], 2.0, [0.5, 0.25, 0.125], 4.0),
+            r634kz_448870_pos(
+                [1.0, 2.0, 3.0],
+                [10.0, 20.0, 30.0],
+                2.0,
+                [0.5, 0.25, 0.125],
+                4.0
+            ),
             [1.0 + 20.0 + 2.0, 2.0 + 40.0 + 1.0, 3.0 + 60.0 + 0.5]
         );
     }
 }
-
-

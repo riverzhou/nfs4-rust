@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     pub fn set_foliage_alpha_ref(&mut self, value: f32) {
         self.foliage_alpha_ref = value.clamp(0.0, 1.0);
     }

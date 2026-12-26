@@ -154,98 +154,538 @@ pub const R632KM_51E990_NORMALIZED_DUMPS: u8 = 7;
 pub type R632KmObs = crate::common::ObsRow;
 
 pub const R632KM_U32_OBS: &[R632KmObs] = &[
-    R632KmObs { label: "9EECBC", ea: 0x009EECBC, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECAC", ea: 0x009EECAC, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECB8", ea: 0x009EECB8, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EEC98", ea: 0x009EEC98, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECCC", ea: 0x009EECCC, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EEC9C", ea: 0x009EEC9C, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECD0", ea: 0x009EECD0, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECDC", ea: 0x009EECDC, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECE8", ea: 0x009EECE8, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECF0", ea: 0x009EECF0, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECEC", ea: 0x009EECEC, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECF4", ea: 0x009EECF4, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECD8", ea: 0x009EECD8, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECFC", ea: 0x009EECFC, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECC0", ea: 0x009EECC0, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EED00", ea: 0x009EED00, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECD4", ea: 0x009EECD4, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EED04", ea: 0x009EED04, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "9EECF8", ea: 0x009EECF8, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "7C4BEC", ea: 0x007C4BEC, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "59EDD6", ea: 0x0059EDD6, vals: [0x47800000, 0x47800000, 0x47800000, 0x47800000, 0x47800000, 0x47800000, 0x47800000] },
-    R632KmObs { label: "65A9D0", ea: 0x0065A9D0, vals: [0x43F, 0x43F, 0x43F, 0x43F, 0x43F, 0x0, 0x43F] },
-    R632KmObs { label: "7C4CF0", ea: 0x007C4CF0, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "59BD28", ea: 0x0059BD28, vals: [0x3BB78034, 0x3BB78034, 0x3BB78034, 0x3BB78034, 0x3BB78034, 0x3BB78034, 0x3BB78034] },
-    R632KmObs { label: "59BD2C", ea: 0x0059BD2C, vals: [0x3F59999A, 0x3F59999A, 0x3F59999A, 0x3F59999A, 0x3F59999A, 0x3F59999A, 0x3F59999A] },
-    R632KmObs { label: "59BD30", ea: 0x0059BD30, vals: [0x3F0CCCCD, 0x3F0CCCCD, 0x3F0CCCCD, 0x3F0CCCCD, 0x3F0CCCCD, 0x3F0CCCCD, 0x3F0CCCCD] },
-    R632KmObs { label: "59BD34", ea: 0x0059BD34, vals: [0xBD4CCCCD, 0xBD4CCCCD, 0xBD4CCCCD, 0xBD4CCCCD, 0xBD4CCCCD, 0xBD4CCCCD, 0xBD4CCCCD] },
-    R632KmObs { label: "59BD38", ea: 0x0059BD38, vals: [0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000] },
-    R632KmObs { label: "59BD48", ea: 0x0059BD48, vals: [0x42200000, 0x42200000, 0x42200000, 0x42200000, 0x42200000, 0x42200000, 0x42200000] },
-    R632KmObs { label: "59BD58", ea: 0x0059BD58, vals: [0x3FC00000, 0x3FC00000, 0x3FC00000, 0x3FC00000, 0x3FC00000, 0x3FC00000, 0x3FC00000] },
-    R632KmObs { label: "59BD5C", ea: 0x0059BD5C, vals: [0x3C000000, 0x3C000000, 0x3C000000, 0x3C000000, 0x3C000000, 0x3C000000, 0x3C000000] },
-    R632KmObs { label: "59BD60", ea: 0x0059BD60, vals: [0x3B360B61, 0x3B360B61, 0x3B360B61, 0x3B360B61, 0x3B360B61, 0x3B360B61, 0x3B360B61] },
-    R632KmObs { label: "59BD64", ea: 0x0059BD64, vals: [0xBF800000, 0xBF800000, 0xBF800000, 0xBF800000, 0xBF800000, 0xBF800000, 0xBF800000] },
-    R632KmObs { label: "64F1A4", ea: 0x0064F1A4, vals: [0x5C3702C, 0x32A702C, 0x335702C, 0x32C702C, 0x32A702C, 0x0, 0x322702C] },
-    R632KmObs { label: "7C4CA0", ea: 0x007C4CA0, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "7C4BF4", ea: 0x007C4BF4, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "661A64", ea: 0x00661A64, vals: [0x8, 0x8, 0x8, 0x8, 0x8, 0x0, 0x8] },
-    R632KmObs { label: "7C4CEC", ea: 0x007C4CEC, vals: [0x2, 0x2, 0x2, 0x2, 0x2, 0x2, 0x2] },
-    R632KmObs { label: "853B5C", ea: 0x00853B5C, vals: [0x22F, 0x1D2, 0x1D4, 0x29D, 0x2A2, 0x0, 0x1D6] },
-    R632KmObs { label: "853B60", ea: 0x00853B60, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "853B64", ea: 0x00853B64, vals: [0x200, 0x200, 0x200, 0x200, 0x200, 0x0, 0x200] },
-    R632KmObs { label: "7C4CB0", ea: 0x007C4CB0, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "7C4CA8", ea: 0x007C4CA8, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "87F364", ea: 0x0087F364, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "810A7C", ea: 0x00810A7C, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "810ABC", ea: 0x00810ABC, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "661AC8[0]", ea: 0x00661AC8, vals: [0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x0, 0x661D98] },
-    R632KmObs { label: "661AC8[1]", ea: 0x00661ACC, vals: [0x66286C, 0x66286C, 0x66286C, 0x66286C, 0x66286C, 0x0, 0x66286C] },
-    R632KmObs { label: "661AC8[2]", ea: 0x00661AD0, vals: [0x663340, 0x663340, 0x663340, 0x663340, 0x663340, 0x0, 0x663340] },
-    R632KmObs { label: "661AC8[3]", ea: 0x00661AD4, vals: [0x663E14, 0x663E14, 0x663E14, 0x663E14, 0x663E14, 0x0, 0x663E14] },
-    R632KmObs { label: "661AC8[4]", ea: 0x00661AD8, vals: [0x6648E8, 0x6648E8, 0x6648E8, 0x6648E8, 0x6648E8, 0x0, 0x6648E8] },
-    R632KmObs { label: "661AC8[5]", ea: 0x00661ADC, vals: [0x6653BC, 0x6653BC, 0x6653BC, 0x6653BC, 0x6653BC, 0x0, 0x6653BC] },
-    R632KmObs { label: "661AC8[6]", ea: 0x00661AE0, vals: [0x665E90, 0x665E90, 0x665E90, 0x665E90, 0x665E90, 0x0, 0x665E90] },
-    R632KmObs { label: "661AC8[7]", ea: 0x00661AE4, vals: [0x666964, 0x666964, 0x666964, 0x666964, 0x666964, 0x0, 0x666964] },
-    R632KmObs { label: "661D98+556", ea: 0x00661FC4, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "661D98+684", ea: 0x00662044, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "853A90", ea: 0x00853A90, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "853B6C", ea: 0x00853B6C, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "8554A4", ea: 0x008554A4, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "7CB094", ea: 0x007CB094, vals: [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x0, 0x10DC] },
-    R632KmObs { label: "IsTable+0x0", ea: 0x005C4180, vals: [0x1010100, 0x1010100, 0x1010100, 0x1010100, 0x1010100, 0x1010100, 0x1010100] },
-    R632KmObs { label: "IsTable+0x10", ea: 0x005C4190, vals: [0x1010101, 0x1010101, 0x1010101, 0x1010101, 0x1010101, 0x1010101, 0x1010101] },
-    R632KmObs { label: "IsTable+0x20", ea: 0x005C41A0, vals: [0xC0C0A01, 0xC0C0A01, 0xC0C0A01, 0xC0C0A01, 0xC0C0A01, 0xC0C0A01, 0xC0C0A01] },
-    R632KmObs { label: "IsTable+0x30", ea: 0x005C41B0, vals: [0x3838380C, 0x3838380C, 0x3838380C, 0x3838380C, 0x3838380C, 0x3838380C, 0x3838380C] },
-    R632KmObs { label: "IsTable+0x40", ea: 0x005C41C0, vals: [0x58580C0C, 0x58580C0C, 0x58580C0C, 0x58580C0C, 0x58580C0C, 0x58580C0C, 0x58580C0C] },
-    R632KmObs { label: "IsTable+0x50", ea: 0x005C41D0, vals: [0x48484848, 0x48484848, 0x48484848, 0x48484848, 0x48484848, 0x48484848, 0x48484848] },
-    R632KmObs { label: "7C8580", ea: 0x007C8580, vals: [0x1, 0x1, 0x1, 0x1, 0x1, 0x0, 0x1] },
-    R632KmObs { label: "7C8590", ea: 0x007C8590, vals: [0x1, 0x1, 0x1, 0x1, 0x1, 0x0, 0x1] },
-    R632KmObs { label: "7C85C0", ea: 0x007C85C0, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "828FD8", ea: 0x00828FD8, vals: [0x53DDCA0, 0x2A4FD40, 0x2ACCE80, 0x2A6D940, 0x2A4DEE0, 0x2A11A20, 0x29B3620] },
-    R632KmObs { label: "828FD0", ea: 0x00828FD0, vals: [0x53A1A10, 0x2A11A10, 0x2AC1A10, 0x2A31A10, 0x2A11A10, 0x2A11A10, 0x2991A10] },
-    R632KmObs { label: "828FD4", ea: 0x00828FD4, vals: [0x7FFF9C, 0x7FFF9C, 0x7FFF9C, 0x7FFF9C, 0x7FFF9C, 0x7FFF9C, 0x7FFF9C] },
-    R632KmObs { label: "7C8598", ea: 0x007C8598, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "7C85A4", ea: 0x007C85A4, vals: [0x342F4D35, 0x3412230D, 0x3412C39D, 0x3451CC25, 0x34535D8D, 0x0, 0x3413642D] },
-    R632KmObs { label: "7C85A8", ea: 0x007C85A8, vals: [0x3F56A830, 0x3F32F1DA, 0x3F33B676, 0x3B449BA6, 0x3C2C0832, 0x0, 0x3F347B12] },
-    R632KmObs { label: "9E6D54", ea: 0x009E6D54, vals: [0xFE2, 0xF78, 0xF7A, 0x11AF, 0x11AF, 0x918, 0x1650] },
-    R632KmObs { label: "5987EA", ea: 0x005987EA, vals: [0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000] },
-    R632KmObs { label: "5987FA", ea: 0x005987FA, vals: [0x3E800000, 0x3E800000, 0x3E800000, 0x3E800000, 0x3E800000, 0x3E800000, 0x3E800000] },
-    R632KmObs { label: "59880A", ea: 0x0059880A, vals: [0x437F0000, 0x437F0000, 0x437F0000, 0x437F0000, 0x437F0000, 0x437F0000, 0x437F0000] },
-    R632KmObs { label: "7C3CC4", ea: 0x007C3CC4, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "8287C0", ea: 0x008287C0, vals: [0x8, 0x8, 0x8, 0x8, 0x8, 0x8, 0x8] },
-    R632KmObs { label: "821B30", ea: 0x00821B30, vals: [0x16D, 0x16D, 0x16D, 0x16D, 0x16D, 0x167, 0x38] },
-    R632KmObs { label: "821B34", ea: 0x00821B34, vals: [0x1CC, 0x1CC, 0x1CC, 0x1CC, 0x1CC, 0xCA, 0x67] },
-    R632KmObs { label: "68C830", ea: 0x0068C830, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "68C834", ea: 0x0068C834, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "68C838", ea: 0x0068C838, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "68C820", ea: 0x0068C820, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "7C3CC0", ea: 0x007C3CC0, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "7C3C10", ea: 0x007C3C10, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "68C824", ea: 0x0068C824, vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0] },
-    R632KmObs { label: "593221", ea: 0x00593221, vals: [0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000] },
-    R632KmObs { label: "593225", ea: 0x00593225, vals: [0x41200000, 0x41200000, 0x41200000, 0x41200000, 0x41200000, 0x41200000, 0x41200000] },
+    R632KmObs {
+        label: "9EECBC",
+        ea: 0x009EECBC,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECAC",
+        ea: 0x009EECAC,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECB8",
+        ea: 0x009EECB8,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EEC98",
+        ea: 0x009EEC98,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECCC",
+        ea: 0x009EECCC,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EEC9C",
+        ea: 0x009EEC9C,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECD0",
+        ea: 0x009EECD0,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECDC",
+        ea: 0x009EECDC,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECE8",
+        ea: 0x009EECE8,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECF0",
+        ea: 0x009EECF0,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECEC",
+        ea: 0x009EECEC,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECF4",
+        ea: 0x009EECF4,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECD8",
+        ea: 0x009EECD8,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECFC",
+        ea: 0x009EECFC,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECC0",
+        ea: 0x009EECC0,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EED00",
+        ea: 0x009EED00,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECD4",
+        ea: 0x009EECD4,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EED04",
+        ea: 0x009EED04,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "9EECF8",
+        ea: 0x009EECF8,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "7C4BEC",
+        ea: 0x007C4BEC,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "59EDD6",
+        ea: 0x0059EDD6,
+        vals: [
+            0x47800000, 0x47800000, 0x47800000, 0x47800000, 0x47800000, 0x47800000, 0x47800000,
+        ],
+    },
+    R632KmObs {
+        label: "65A9D0",
+        ea: 0x0065A9D0,
+        vals: [0x43F, 0x43F, 0x43F, 0x43F, 0x43F, 0x0, 0x43F],
+    },
+    R632KmObs {
+        label: "7C4CF0",
+        ea: 0x007C4CF0,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "59BD28",
+        ea: 0x0059BD28,
+        vals: [
+            0x3BB78034, 0x3BB78034, 0x3BB78034, 0x3BB78034, 0x3BB78034, 0x3BB78034, 0x3BB78034,
+        ],
+    },
+    R632KmObs {
+        label: "59BD2C",
+        ea: 0x0059BD2C,
+        vals: [
+            0x3F59999A, 0x3F59999A, 0x3F59999A, 0x3F59999A, 0x3F59999A, 0x3F59999A, 0x3F59999A,
+        ],
+    },
+    R632KmObs {
+        label: "59BD30",
+        ea: 0x0059BD30,
+        vals: [
+            0x3F0CCCCD, 0x3F0CCCCD, 0x3F0CCCCD, 0x3F0CCCCD, 0x3F0CCCCD, 0x3F0CCCCD, 0x3F0CCCCD,
+        ],
+    },
+    R632KmObs {
+        label: "59BD34",
+        ea: 0x0059BD34,
+        vals: [
+            0xBD4CCCCD, 0xBD4CCCCD, 0xBD4CCCCD, 0xBD4CCCCD, 0xBD4CCCCD, 0xBD4CCCCD, 0xBD4CCCCD,
+        ],
+    },
+    R632KmObs {
+        label: "59BD38",
+        ea: 0x0059BD38,
+        vals: [
+            0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000,
+        ],
+    },
+    R632KmObs {
+        label: "59BD48",
+        ea: 0x0059BD48,
+        vals: [
+            0x42200000, 0x42200000, 0x42200000, 0x42200000, 0x42200000, 0x42200000, 0x42200000,
+        ],
+    },
+    R632KmObs {
+        label: "59BD58",
+        ea: 0x0059BD58,
+        vals: [
+            0x3FC00000, 0x3FC00000, 0x3FC00000, 0x3FC00000, 0x3FC00000, 0x3FC00000, 0x3FC00000,
+        ],
+    },
+    R632KmObs {
+        label: "59BD5C",
+        ea: 0x0059BD5C,
+        vals: [
+            0x3C000000, 0x3C000000, 0x3C000000, 0x3C000000, 0x3C000000, 0x3C000000, 0x3C000000,
+        ],
+    },
+    R632KmObs {
+        label: "59BD60",
+        ea: 0x0059BD60,
+        vals: [
+            0x3B360B61, 0x3B360B61, 0x3B360B61, 0x3B360B61, 0x3B360B61, 0x3B360B61, 0x3B360B61,
+        ],
+    },
+    R632KmObs {
+        label: "59BD64",
+        ea: 0x0059BD64,
+        vals: [
+            0xBF800000, 0xBF800000, 0xBF800000, 0xBF800000, 0xBF800000, 0xBF800000, 0xBF800000,
+        ],
+    },
+    R632KmObs {
+        label: "64F1A4",
+        ea: 0x0064F1A4,
+        vals: [
+            0x5C3702C, 0x32A702C, 0x335702C, 0x32C702C, 0x32A702C, 0x0, 0x322702C,
+        ],
+    },
+    R632KmObs {
+        label: "7C4CA0",
+        ea: 0x007C4CA0,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "7C4BF4",
+        ea: 0x007C4BF4,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "661A64",
+        ea: 0x00661A64,
+        vals: [0x8, 0x8, 0x8, 0x8, 0x8, 0x0, 0x8],
+    },
+    R632KmObs {
+        label: "7C4CEC",
+        ea: 0x007C4CEC,
+        vals: [0x2, 0x2, 0x2, 0x2, 0x2, 0x2, 0x2],
+    },
+    R632KmObs {
+        label: "853B5C",
+        ea: 0x00853B5C,
+        vals: [0x22F, 0x1D2, 0x1D4, 0x29D, 0x2A2, 0x0, 0x1D6],
+    },
+    R632KmObs {
+        label: "853B60",
+        ea: 0x00853B60,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "853B64",
+        ea: 0x00853B64,
+        vals: [0x200, 0x200, 0x200, 0x200, 0x200, 0x0, 0x200],
+    },
+    R632KmObs {
+        label: "7C4CB0",
+        ea: 0x007C4CB0,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "7C4CA8",
+        ea: 0x007C4CA8,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "87F364",
+        ea: 0x0087F364,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "810A7C",
+        ea: 0x00810A7C,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "810ABC",
+        ea: 0x00810ABC,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "661AC8[0]",
+        ea: 0x00661AC8,
+        vals: [
+            0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x661D98, 0x0, 0x661D98,
+        ],
+    },
+    R632KmObs {
+        label: "661AC8[1]",
+        ea: 0x00661ACC,
+        vals: [
+            0x66286C, 0x66286C, 0x66286C, 0x66286C, 0x66286C, 0x0, 0x66286C,
+        ],
+    },
+    R632KmObs {
+        label: "661AC8[2]",
+        ea: 0x00661AD0,
+        vals: [
+            0x663340, 0x663340, 0x663340, 0x663340, 0x663340, 0x0, 0x663340,
+        ],
+    },
+    R632KmObs {
+        label: "661AC8[3]",
+        ea: 0x00661AD4,
+        vals: [
+            0x663E14, 0x663E14, 0x663E14, 0x663E14, 0x663E14, 0x0, 0x663E14,
+        ],
+    },
+    R632KmObs {
+        label: "661AC8[4]",
+        ea: 0x00661AD8,
+        vals: [
+            0x6648E8, 0x6648E8, 0x6648E8, 0x6648E8, 0x6648E8, 0x0, 0x6648E8,
+        ],
+    },
+    R632KmObs {
+        label: "661AC8[5]",
+        ea: 0x00661ADC,
+        vals: [
+            0x6653BC, 0x6653BC, 0x6653BC, 0x6653BC, 0x6653BC, 0x0, 0x6653BC,
+        ],
+    },
+    R632KmObs {
+        label: "661AC8[6]",
+        ea: 0x00661AE0,
+        vals: [
+            0x665E90, 0x665E90, 0x665E90, 0x665E90, 0x665E90, 0x0, 0x665E90,
+        ],
+    },
+    R632KmObs {
+        label: "661AC8[7]",
+        ea: 0x00661AE4,
+        vals: [
+            0x666964, 0x666964, 0x666964, 0x666964, 0x666964, 0x0, 0x666964,
+        ],
+    },
+    R632KmObs {
+        label: "661D98+556",
+        ea: 0x00661FC4,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "661D98+684",
+        ea: 0x00662044,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "853A90",
+        ea: 0x00853A90,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "853B6C",
+        ea: 0x00853B6C,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "8554A4",
+        ea: 0x008554A4,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "7CB094",
+        ea: 0x007CB094,
+        vals: [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x0, 0x10DC],
+    },
+    R632KmObs {
+        label: "IsTable+0x0",
+        ea: 0x005C4180,
+        vals: [
+            0x1010100, 0x1010100, 0x1010100, 0x1010100, 0x1010100, 0x1010100, 0x1010100,
+        ],
+    },
+    R632KmObs {
+        label: "IsTable+0x10",
+        ea: 0x005C4190,
+        vals: [
+            0x1010101, 0x1010101, 0x1010101, 0x1010101, 0x1010101, 0x1010101, 0x1010101,
+        ],
+    },
+    R632KmObs {
+        label: "IsTable+0x20",
+        ea: 0x005C41A0,
+        vals: [
+            0xC0C0A01, 0xC0C0A01, 0xC0C0A01, 0xC0C0A01, 0xC0C0A01, 0xC0C0A01, 0xC0C0A01,
+        ],
+    },
+    R632KmObs {
+        label: "IsTable+0x30",
+        ea: 0x005C41B0,
+        vals: [
+            0x3838380C, 0x3838380C, 0x3838380C, 0x3838380C, 0x3838380C, 0x3838380C, 0x3838380C,
+        ],
+    },
+    R632KmObs {
+        label: "IsTable+0x40",
+        ea: 0x005C41C0,
+        vals: [
+            0x58580C0C, 0x58580C0C, 0x58580C0C, 0x58580C0C, 0x58580C0C, 0x58580C0C, 0x58580C0C,
+        ],
+    },
+    R632KmObs {
+        label: "IsTable+0x50",
+        ea: 0x005C41D0,
+        vals: [
+            0x48484848, 0x48484848, 0x48484848, 0x48484848, 0x48484848, 0x48484848, 0x48484848,
+        ],
+    },
+    R632KmObs {
+        label: "7C8580",
+        ea: 0x007C8580,
+        vals: [0x1, 0x1, 0x1, 0x1, 0x1, 0x0, 0x1],
+    },
+    R632KmObs {
+        label: "7C8590",
+        ea: 0x007C8590,
+        vals: [0x1, 0x1, 0x1, 0x1, 0x1, 0x0, 0x1],
+    },
+    R632KmObs {
+        label: "7C85C0",
+        ea: 0x007C85C0,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "828FD8",
+        ea: 0x00828FD8,
+        vals: [
+            0x53DDCA0, 0x2A4FD40, 0x2ACCE80, 0x2A6D940, 0x2A4DEE0, 0x2A11A20, 0x29B3620,
+        ],
+    },
+    R632KmObs {
+        label: "828FD0",
+        ea: 0x00828FD0,
+        vals: [
+            0x53A1A10, 0x2A11A10, 0x2AC1A10, 0x2A31A10, 0x2A11A10, 0x2A11A10, 0x2991A10,
+        ],
+    },
+    R632KmObs {
+        label: "828FD4",
+        ea: 0x00828FD4,
+        vals: [
+            0x7FFF9C, 0x7FFF9C, 0x7FFF9C, 0x7FFF9C, 0x7FFF9C, 0x7FFF9C, 0x7FFF9C,
+        ],
+    },
+    R632KmObs {
+        label: "7C8598",
+        ea: 0x007C8598,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "7C85A4",
+        ea: 0x007C85A4,
+        vals: [
+            0x342F4D35, 0x3412230D, 0x3412C39D, 0x3451CC25, 0x34535D8D, 0x0, 0x3413642D,
+        ],
+    },
+    R632KmObs {
+        label: "7C85A8",
+        ea: 0x007C85A8,
+        vals: [
+            0x3F56A830, 0x3F32F1DA, 0x3F33B676, 0x3B449BA6, 0x3C2C0832, 0x0, 0x3F347B12,
+        ],
+    },
+    R632KmObs {
+        label: "9E6D54",
+        ea: 0x009E6D54,
+        vals: [0xFE2, 0xF78, 0xF7A, 0x11AF, 0x11AF, 0x918, 0x1650],
+    },
+    R632KmObs {
+        label: "5987EA",
+        ea: 0x005987EA,
+        vals: [
+            0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000, 0x40000000,
+        ],
+    },
+    R632KmObs {
+        label: "5987FA",
+        ea: 0x005987FA,
+        vals: [
+            0x3E800000, 0x3E800000, 0x3E800000, 0x3E800000, 0x3E800000, 0x3E800000, 0x3E800000,
+        ],
+    },
+    R632KmObs {
+        label: "59880A",
+        ea: 0x0059880A,
+        vals: [
+            0x437F0000, 0x437F0000, 0x437F0000, 0x437F0000, 0x437F0000, 0x437F0000, 0x437F0000,
+        ],
+    },
+    R632KmObs {
+        label: "7C3CC4",
+        ea: 0x007C3CC4,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "8287C0",
+        ea: 0x008287C0,
+        vals: [0x8, 0x8, 0x8, 0x8, 0x8, 0x8, 0x8],
+    },
+    R632KmObs {
+        label: "821B30",
+        ea: 0x00821B30,
+        vals: [0x16D, 0x16D, 0x16D, 0x16D, 0x16D, 0x167, 0x38],
+    },
+    R632KmObs {
+        label: "821B34",
+        ea: 0x00821B34,
+        vals: [0x1CC, 0x1CC, 0x1CC, 0x1CC, 0x1CC, 0xCA, 0x67],
+    },
+    R632KmObs {
+        label: "68C830",
+        ea: 0x0068C830,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "68C834",
+        ea: 0x0068C834,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "68C838",
+        ea: 0x0068C838,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "68C820",
+        ea: 0x0068C820,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "7C3CC0",
+        ea: 0x007C3CC0,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "7C3C10",
+        ea: 0x007C3C10,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "68C824",
+        ea: 0x0068C824,
+        vals: [0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+    },
+    R632KmObs {
+        label: "593221",
+        ea: 0x00593221,
+        vals: [
+            0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000,
+        ],
+    },
+    R632KmObs {
+        label: "593225",
+        ea: 0x00593225,
+        vals: [
+            0x41200000, 0x41200000, 0x41200000, 0x41200000, 0x41200000, 0x41200000, 0x41200000,
+        ],
+    },
 ];
 
 pub struct R632KmU64Obs {
@@ -255,15 +695,98 @@ pub struct R632KmU64Obs {
 }
 
 pub const R632KM_U64_OBS: &[R632KmU64Obs] = &[
-    R632KmU64Obs { label: "59BD18", ea: 0x0059BD18, vals: [0x3FE0000000000000, 0x3FE0000000000000, 0x3FE0000000000000, 0x3FE0000000000000, 0x3FE0000000000000, 0x3FE0000000000000, 0x3FE0000000000000] },
-    R632KmU64Obs { label: "59BD20", ea: 0x0059BD20, vals: [0x3FD0000000000000, 0x3FD0000000000000, 0x3FD0000000000000, 0x3FD0000000000000, 0x3FD0000000000000, 0x3FD0000000000000, 0x3FD0000000000000] },
-    R632KmU64Obs { label: "59BD40", ea: 0x0059BD40, vals: [0xBFC3333333333333, 0xBFC3333333333333, 0xBFC3333333333333, 0xBFC3333333333333, 0xBFC3333333333333, 0xBFC3333333333333, 0xBFC3333333333333] },
-    R632KmU64Obs { label: "59BD50", ea: 0x0059BD50, vals: [0x3F8EB851EB851EB8, 0x3F8EB851EB851EB8, 0x3F8EB851EB851EB8, 0x3F8EB851EB851EB8, 0x3F8EB851EB851EB8, 0x3F8EB851EB851EB8, 0x3F8EB851EB851EB8] },
-    R632KmU64Obs { label: "5987F2", ea: 0x005987F2, vals: [0x4000000000000000, 0x4000000000000000, 0x4000000000000000, 0x4000000000000000, 0x4000000000000000, 0x4000000000000000, 0x4000000000000000] },
-    R632KmU64Obs { label: "598802", ea: 0x00598802, vals: [0x3FF8000000000000, 0x3FF8000000000000, 0x3FF8000000000000, 0x3FF8000000000000, 0x3FF8000000000000, 0x3FF8000000000000, 0x3FF8000000000000] },
-    R632KmU64Obs { label: "598812", ea: 0x00598812, vals: [0x406FE00000000000, 0x406FE00000000000, 0x406FE00000000000, 0x406FE00000000000, 0x406FE00000000000, 0x406FE00000000000, 0x406FE00000000000] },
+    R632KmU64Obs {
+        label: "59BD18",
+        ea: 0x0059BD18,
+        vals: [
+            0x3FE0000000000000,
+            0x3FE0000000000000,
+            0x3FE0000000000000,
+            0x3FE0000000000000,
+            0x3FE0000000000000,
+            0x3FE0000000000000,
+            0x3FE0000000000000,
+        ],
+    },
+    R632KmU64Obs {
+        label: "59BD20",
+        ea: 0x0059BD20,
+        vals: [
+            0x3FD0000000000000,
+            0x3FD0000000000000,
+            0x3FD0000000000000,
+            0x3FD0000000000000,
+            0x3FD0000000000000,
+            0x3FD0000000000000,
+            0x3FD0000000000000,
+        ],
+    },
+    R632KmU64Obs {
+        label: "59BD40",
+        ea: 0x0059BD40,
+        vals: [
+            0xBFC3333333333333,
+            0xBFC3333333333333,
+            0xBFC3333333333333,
+            0xBFC3333333333333,
+            0xBFC3333333333333,
+            0xBFC3333333333333,
+            0xBFC3333333333333,
+        ],
+    },
+    R632KmU64Obs {
+        label: "59BD50",
+        ea: 0x0059BD50,
+        vals: [
+            0x3F8EB851EB851EB8,
+            0x3F8EB851EB851EB8,
+            0x3F8EB851EB851EB8,
+            0x3F8EB851EB851EB8,
+            0x3F8EB851EB851EB8,
+            0x3F8EB851EB851EB8,
+            0x3F8EB851EB851EB8,
+        ],
+    },
+    R632KmU64Obs {
+        label: "5987F2",
+        ea: 0x005987F2,
+        vals: [
+            0x4000000000000000,
+            0x4000000000000000,
+            0x4000000000000000,
+            0x4000000000000000,
+            0x4000000000000000,
+            0x4000000000000000,
+            0x4000000000000000,
+        ],
+    },
+    R632KmU64Obs {
+        label: "598802",
+        ea: 0x00598802,
+        vals: [
+            0x3FF8000000000000,
+            0x3FF8000000000000,
+            0x3FF8000000000000,
+            0x3FF8000000000000,
+            0x3FF8000000000000,
+            0x3FF8000000000000,
+            0x3FF8000000000000,
+        ],
+    },
+    R632KmU64Obs {
+        label: "598812",
+        ea: 0x00598812,
+        vals: [
+            0x406FE00000000000,
+            0x406FE00000000000,
+            0x406FE00000000000,
+            0x406FE00000000000,
+            0x406FE00000000000,
+            0x406FE00000000000,
+            0x406FE00000000000,
+        ],
+    },
 ];
-
 
 // ---------------------------------------------------------------------------
 // sub_55F9E0 -- periodic span scan (all 19 snapshot globals are zero in the dumps)
@@ -280,7 +803,13 @@ pub struct R632Km55f9e0Span {
 }
 
 /// `a1 != 0` reloads `(lo, hi, cursor, base)` from `9EECAC`, `9EECB8 - 1`, `0`, `9EEC98`.
-pub fn r632km_55f9e0_span(a1: i32, ac: i32, b8: i32, c98: i32, cur: R632Km55f9e0Span) -> R632Km55f9e0Span {
+pub fn r632km_55f9e0_span(
+    a1: i32,
+    ac: i32,
+    b8: i32,
+    c98: i32,
+    cur: R632Km55f9e0Span,
+) -> R632Km55f9e0Span {
     if a1 != 0 {
         R632Km55f9e0Span {
             lo: ac,
@@ -429,7 +958,13 @@ pub fn r632km_524cb0_flags(
 /// `[a2+508] - [a2+512]` clamped to `[-10, 10]`.
 pub fn r632km_524cb0_diff(d508: i32, d512: i32) -> i32 {
     let v = d508 - d512;
-    if v > 10 { 10 } else if v < -10 { -10 } else { v }
+    if v > 10 {
+        10
+    } else if v < -10 {
+        -10
+    } else {
+        v
+    }
 }
 
 /// `word[a1+29] = period * diff + (7C4CF0 ? period - word248 : word248)` (i16 store).
@@ -518,20 +1053,32 @@ pub fn r632km_5014e0_value(
 // ---------------------------------------------------------------------------
 
 pub fn r632km_41b400_direction(gate_7c4cf0: u32, byte1449: u8) -> i32 {
-    if gate_7c4cf0 != ((byte1449 & 2) != 0) as u32 { -1 } else { 1 }
+    if gate_7c4cf0 != ((byte1449 & 2) != 0) as u32 {
+        -1
+    } else {
+        1
+    }
 }
 
 /// `v34 = max(2 * |(int)(f2072 - pulled)|, 4)`.
 pub fn r632km_41b400_step(f2072: f32, pulled: f32) -> i32 {
     let diff = (f2072 - pulled) as i32;
     let step = 2 * diff.abs();
-    if step < 4 { 4 } else { step }
+    if step < 4 {
+        4
+    } else {
+        step
+    }
 }
 
 /// Forward ring distance from `state` to `cur` on a ring of size `lap`.
 pub fn r632km_41b400_forward(cur: i32, state: i32, lap: i32) -> i32 {
     if state > 0 {
-        if cur - state >= 0 { cur - state } else { lap + cur - state }
+        if cur - state >= 0 {
+            cur - state
+        } else {
+            lap + cur - state
+        }
     } else if cur - state < lap {
         cur - state
     } else {
@@ -542,7 +1089,11 @@ pub fn r632km_41b400_forward(cur: i32, state: i32, lap: i32) -> i32 {
 /// `state + delta` wrapped once into `[0, lap)`.
 pub fn r632km_41b400_wrap_add(state: i32, delta: i32, lap: i32) -> i32 {
     if delta < 0 {
-        if state + delta >= 0 { state + delta } else { lap + state + delta }
+        if state + delta >= 0 {
+            state + delta
+        } else {
+            lap + state + delta
+        }
     } else if state + delta < lap {
         state + delta
     } else {
@@ -562,7 +1113,12 @@ pub fn r632km_41b400_probe(slot: i32, dir: i32, lap: i32, blocked: &[bool]) -> i
 }
 
 /// `out[i] = entry[i] + add[i] * scale - origin[i]`.
-pub fn r632km_41b400_target(entry: [f32; 3], add: [f32; 3], origin: [f32; 3], scale: f32) -> [f32; 3] {
+pub fn r632km_41b400_target(
+    entry: [f32; 3],
+    add: [f32; 3],
+    origin: [f32; 3],
+    scale: f32,
+) -> [f32; 3] {
     [
         entry[0] + add[0] * scale - origin[0],
         entry[1] + add[1] * scale - origin[1],
@@ -580,7 +1136,11 @@ pub const R632KM_4CF750_BAR_COLOR: u32 = 0xFF80_8080;
 pub fn r632km_4cf750_span_ahead(now: i32, deadline: i32, limit: i32) -> i32 {
     if now >= limit {
         let v = deadline - now;
-        if v < 0 { 0 } else { v }
+        if v < 0 {
+            0
+        } else {
+            v
+        }
     } else {
         deadline - limit
     }
@@ -625,18 +1185,53 @@ pub struct R632Km51e990Quad {
 }
 
 pub const R632KM_51E990_MAIN_QUADS: [R632Km51e990Quad; 3] = [
-    R632Km51e990Quad { arg0: 8, arg1: 32, arg2: 20, u0: 134, v0: 360, u1: 178, v1: 426 },
-    R632Km51e990Quad { arg0: 8, arg1: 32, arg2: 548, u0: 178, v0: 360, u1: 192, v1: 426 },
-    R632Km51e990Quad { arg0: 8, arg1: 32, arg2: 40, u0: 193, v0: 360, u1: 262, v1: 426 },
+    R632Km51e990Quad {
+        arg0: 8,
+        arg1: 32,
+        arg2: 20,
+        u0: 134,
+        v0: 360,
+        u1: 178,
+        v1: 426,
+    },
+    R632Km51e990Quad {
+        arg0: 8,
+        arg1: 32,
+        arg2: 548,
+        u0: 178,
+        v0: 360,
+        u1: 192,
+        v1: 426,
+    },
+    R632Km51e990Quad {
+        arg0: 8,
+        arg1: 32,
+        arg2: 40,
+        u0: 193,
+        v0: 360,
+        u1: 262,
+        v1: 426,
+    },
 ];
 
-pub const R632KM_51E990_BADGE_QUAD: R632Km51e990Quad =
-    R632Km51e990Quad { arg0: 14, arg1: 20, arg2: 20, u0: 132, v0: 430, u1: 172, v1: 470 };
+pub const R632KM_51E990_BADGE_QUAD: R632Km51e990Quad = R632Km51e990Quad {
+    arg0: 14,
+    arg1: 20,
+    arg2: 20,
+    u0: 132,
+    v0: 430,
+    u1: 172,
+    v1: 470,
+};
 
 /// `u, v` pair of the badge quad: `(0.921875, 1.0)` when `853B6C == 0`, else
 /// `(0.83984375, 0.91796875)` (same units of 1/512).
 pub fn r632km_51e990_badge_v(range_853b6c: u32) -> (u16, u16) {
-    if range_853b6c != 0 { (430, 470) } else { (472, 512) }
+    if range_853b6c != 0 {
+        (430, 470)
+    } else {
+        (472, 512)
+    }
 }
 
 /// `853B6C == 0` builds the four geometry quads (51E530 + four 51DC70 calls).
@@ -824,12 +1419,18 @@ pub fn r632km_4ce1a0_emit(b20: u8, b52: u8, b436: u8, b468: u8) -> bool {
 
 /// First free-space gate: `cursor + 10816 - base <= limit` (wrapping u32 math).
 pub fn r632km_4ce1a0_room(cursor: u32, base: u32, limit: u32) -> bool {
-    cursor.wrapping_add(R632KM_4CE1A0_POOL_BYTES).wrapping_sub(base) <= limit
+    cursor
+        .wrapping_add(R632KM_4CE1A0_POOL_BYTES)
+        .wrapping_sub(base)
+        <= limit
 }
 
 /// `((cursor + 64 * count) + 31) & !31`.
 pub fn r632km_4ce1a0_node_end(cursor: u32, count: u32) -> u32 {
-    cursor.wrapping_add(count * R632KM_4CE1A0_NODE_BYTES).wrapping_add(31) & !31u32
+    cursor
+        .wrapping_add(count * R632KM_4CE1A0_NODE_BYTES)
+        .wrapping_add(31)
+        & !31u32
 }
 
 /// Overflow check after the cursor update: `next - base > limit`.
@@ -840,7 +1441,14 @@ pub fn r632km_4ce1a0_overflow(next: u32, base: u32, limit: u32) -> bool {
 /// The six 32-byte cell field offsets (`52,20,436,468,0,416`) for cell `(i, j)`.
 pub fn r632km_4ce1a0_cell_offsets(i: u32, j: u32) -> [u32; 6] {
     let base = R632KM_4CE1A0_LAYER_BYTES * i + R632KM_4CE1A0_CELL_BYTES * j;
-    [base + 52, base + 20, base + 436, base + 468, base, base + 416]
+    [
+        base + 52,
+        base + 20,
+        base + 436,
+        base + 468,
+        base,
+        base + 416,
+    ]
 }
 
 // ---------------------------------------------------------------------------
@@ -853,7 +1461,11 @@ pub const R632KM_4B3F30_CHANNEL_SCALE: f64 = 255.0;
 
 #[inline]
 pub fn r632km_4b3f30_digit(c: u8) -> Option<i32> {
-    if c.is_ascii_digit() { Some((c - b'0') as i32) } else { None }
+    if c.is_ascii_digit() {
+        Some((c - b'0') as i32)
+    } else {
+        None
+    }
 }
 
 /// `v21` from the two config digits and `ticks = dword_9E6D54`.
@@ -873,7 +1485,11 @@ pub fn r632km_4b3f30_phase(hi_digit: u8, shift_digit: u8, ticks: u32) -> f32 {
 
 /// Alpha gain `v25`; `is_o` = char at +2603 is `'O'` with mask&0xC0.
 pub fn r632km_4b3f30_alpha(phase: f32, is_o: bool, level: f32) -> f32 {
-    let base = if is_o { phase.max(0.25) } else { (1.0 - phase).max(0.25) };
+    let base = if is_o {
+        phase.max(0.25)
+    } else {
+        (1.0 - phase).max(0.25)
+    };
     (base as f64 * R632KM_4B3F30_ALPHA_GAIN * level as f64) as f32
 }
 
@@ -981,22 +1597,46 @@ pub fn r632km_44b0f0_channel_a(
     if b2560 != 0 && b2561 != 0 {
         let v = (f2492 + f2496) * R632KM_44B0F0_SPAN;
         (
-            Some(R632Km44b0f0Call { kind: 2, x: 8, y: 6, arg: b2560 as i32, value: v * R632KM_44B0F0_GAIN }),
+            Some(R632Km44b0f0Call {
+                kind: 2,
+                x: 8,
+                y: 6,
+                arg: b2560 as i32,
+                value: v * R632KM_44B0F0_GAIN,
+            }),
             1,
         )
     } else if b2560 != 0 {
         (
-            Some(R632Km44b0f0Call { kind: 2, x: 8, y: 6, arg: b2560 as i32, value: f2492 * R632KM_44B0F0_GAIN }),
+            Some(R632Km44b0f0Call {
+                kind: 2,
+                x: 8,
+                y: 6,
+                arg: b2560 as i32,
+                value: f2492 * R632KM_44B0F0_GAIN,
+            }),
             1,
         )
     } else if b2561 != 0 {
         (
-            Some(R632Km44b0f0Call { kind: 2, x: 8, y: 6, arg: b2561 as i32, value: f2496 * R632KM_44B0F0_GAIN }),
+            Some(R632Km44b0f0Call {
+                kind: 2,
+                x: 8,
+                y: 6,
+                arg: b2561 as i32,
+                value: f2496 * R632KM_44B0F0_GAIN,
+            }),
             1,
         )
     } else if state2564 != 0 {
         (
-            Some(R632Km44b0f0Call { kind: 3, x: 8, y: 6, arg: 0, value: 0.0 }),
+            Some(R632Km44b0f0Call {
+                kind: 3,
+                x: 8,
+                y: 6,
+                arg: 0,
+                value: 0.0,
+            }),
             0,
         )
     } else {
@@ -1015,22 +1655,46 @@ pub fn r632km_44b0f0_channel_b(
     if b2562 != 0 && b2563 != 0 {
         let v = (f2500 + f2504) * R632KM_44B0F0_SPAN;
         (
-            Some(R632Km44b0f0Call { kind: 2, x: 10, y: 6, arg: b2563 as i32, value: v * R632KM_44B0F0_GAIN }),
+            Some(R632Km44b0f0Call {
+                kind: 2,
+                x: 10,
+                y: 6,
+                arg: b2563 as i32,
+                value: v * R632KM_44B0F0_GAIN,
+            }),
             1,
         )
     } else if b2562 != 0 {
         (
-            Some(R632Km44b0f0Call { kind: 4, x: 10, y: 6, arg: b2562 as i32, value: f2500 * R632KM_44B0F0_GAIN }),
+            Some(R632Km44b0f0Call {
+                kind: 4,
+                x: 10,
+                y: 6,
+                arg: b2562 as i32,
+                value: f2500 * R632KM_44B0F0_GAIN,
+            }),
             1,
         )
     } else if b2563 != 0 {
         (
-            Some(R632Km44b0f0Call { kind: 4, x: 10, y: 6, arg: b2563 as i32, value: f2504 * R632KM_44B0F0_GAIN }),
+            Some(R632Km44b0f0Call {
+                kind: 4,
+                x: 10,
+                y: 6,
+                arg: b2563 as i32,
+                value: f2504 * R632KM_44B0F0_GAIN,
+            }),
             1,
         )
     } else if state2565 != 0 {
         (
-            Some(R632Km44b0f0Call { kind: 5, x: 10, y: 6, arg: 0, value: 0.0 }),
+            Some(R632Km44b0f0Call {
+                kind: 5,
+                x: 10,
+                y: 6,
+                arg: 0,
+                value: 0.0,
+            }),
             0,
         )
     } else {
@@ -1121,10 +1785,28 @@ mod tests {
         ] {
             assert_eq!(obs(l), [0; 7], "{l}");
         }
-        let zero = R632Km55f9e0Span { lo: 0, hi: 0, cursor: 0, base: 0 };
+        let zero = R632Km55f9e0Span {
+            lo: 0,
+            hi: 0,
+            cursor: 0,
+            base: 0,
+        };
         let reloaded = r632km_55f9e0_span(1, 0, 0, 0, zero);
-        assert_eq!(reloaded, R632Km55f9e0Span { lo: 0, hi: -1, cursor: 0, base: 0 });
-        let cur = R632Km55f9e0Span { lo: 7, hi: 9, cursor: 3, base: 11 };
+        assert_eq!(
+            reloaded,
+            R632Km55f9e0Span {
+                lo: 0,
+                hi: -1,
+                cursor: 0,
+                base: 0
+            }
+        );
+        let cur = R632Km55f9e0Span {
+            lo: 7,
+            hi: 9,
+            cursor: 3,
+            base: 11,
+        };
         assert_eq!(r632km_55f9e0_span(0, 0, 0, 0, cur), cur);
         assert!(!r632km_55f9e0_forward_ok(reloaded.lo, reloaded.hi));
         assert!(!r632km_55f9e0_rewind_ok(reloaded.lo, reloaded.cursor));
@@ -1226,11 +1908,21 @@ mod tests {
         assert_eq!(z(0, 0, 0, 0, 0, 0, 5, 0, 0), 0x0280);
         assert_eq!(z(0, 0, 0, 0, 0, 0, 0, 1, 0), 0x0800);
         assert_eq!(z(0, 0, 0, 0, 0, 0, 0, 0, 1), 0x1000);
-        assert_eq!(z(1, 64, 3, 1, 1_036_831_950, 1_036_831_950, 0xF, 1, 1), 0x1FFF);
+        assert_eq!(
+            z(1, 64, 3, 1, 1_036_831_950, 1_036_831_950, 0xF, 1, 1),
+            0x1FFF
+        );
         assert_eq!(R632KM_524CB0_FLAG_MASK_KNOWN, 0x1FFF);
         let dc: &[(i32, i32, i32)] = &[
-            (0, 0, 0), (20, 0, 10), (0, 20, -10), (5, 3, 2), (-6, -3, -3), (10, -10, 10),
-            (-10, 10, -10), (10, 0, 10), (0, -10, 10),
+            (0, 0, 0),
+            (20, 0, 10),
+            (0, 20, -10),
+            (5, 3, 2),
+            (-6, -3, -3),
+            (10, -10, 10),
+            (-10, 10, -10),
+            (10, 0, 10),
+            (0, -10, 10),
         ];
         for &(a, b, want) in dc {
             assert_eq!(r632km_524cb0_diff(a, b), want, "{a}-{b}");
@@ -1271,13 +1963,25 @@ mod tests {
         close(r632km_5014e0_center(100, 4.0, 4.0), 0.0);
         close(r632km_5014e0_center(-100, 4.0, 4.0), -100.0);
         // gate
-        close(r632km_5014e0_value(1, 100, 0.0, 0.0, 0, 0.0, 0.0, 0, 0, 240.0), 0.0);
+        close(
+            r632km_5014e0_value(1, 100, 0.0, 0.0, 0, 0.0, 0.0, 0, 0, 240.0),
+            0.0,
+        );
         // plain scale: rpm 240 -> 1.0; 100/128
-        close(r632km_5014e0_value(0, 100, 0.0, 0.0, 0, 0.0, 0.0, 0, 0, 240.0), 100.0 / 128.0);
+        close(
+            r632km_5014e0_value(0, 100, 0.0, 0.0, 0, 0.0, 0.0, 0, 0, 240.0),
+            100.0 / 128.0,
+        );
         // phase A sign-opposite factor 0.85 - 50*0.0056 = 0.57
-        close(r632km_5014e0_value(0, 100, 0.0, 0.0, 1, 50.0, -1.0, 0, 0, 240.0), 57.0 / 128.0);
+        close(
+            r632km_5014e0_value(0, 100, 0.0, 0.0, 1, 50.0, -1.0, 0, 0, 240.0),
+            57.0 / 128.0,
+        );
         // phase A same sign -> unchanged; |f43c| 50 > 40 but clamp k = max(0.75,1) = 1
-        close(r632km_5014e0_value(0, 100, 0.0, 0.0, 1, 50.0, 1.0, 0, 0, 240.0), 100.0 / 128.0);
+        close(
+            r632km_5014e0_value(0, 100, 0.0, 0.0, 1, 50.0, 1.0, 0, 0, 240.0),
+            100.0 / 128.0,
+        );
         // phase A floor 0.55: 0.85 - 200*0.0056 = -0.27 -> 0.55; phase C 200*0.015=3 -> 1.5
         close(
             r632km_5014e0_value(0, 100, 0.0, 0.0, 1, 200.0, -1.0, 0, 0, 240.0),
@@ -1421,7 +2125,11 @@ mod tests {
             (2000, -5, 918),
         ];
         for &(cur, state, want) in fc {
-            assert_eq!(r632km_41b400_forward(cur, state, lap), want, "{cur} {state}");
+            assert_eq!(
+                r632km_41b400_forward(cur, state, lap),
+                want,
+                "{cur} {state}"
+            );
         }
         let wc: &[(i32, i32, i32)] = &[
             (100, 5, 105),
@@ -1433,7 +2141,11 @@ mod tests {
             (200, -250, 1037),
         ];
         for &(state, delta, want) in wc {
-            assert_eq!(r632km_41b400_wrap_add(state, delta, lap), want, "{state} {delta}");
+            assert_eq!(
+                r632km_41b400_wrap_add(state, delta, lap),
+                want,
+                "{state} {delta}"
+            );
         }
         let blocked = [false, false, false, true, true, false, false];
         assert_eq!(r632km_41b400_probe(3, 1, 7, &blocked), 5);
@@ -1457,10 +2169,7 @@ mod tests {
         assert_eq!(obs("7C4BF4"), [0; 7]);
         assert_eq!(obs("661A64"), [8, 8, 8, 8, 8, 0, 8]);
         assert_eq!(obs("7C4CEC"), [2; 7]);
-        assert_eq!(
-            obs("853B64"),
-            [0x200, 0x200, 0x200, 0x200, 0x200, 0, 0x200]
-        );
+        assert_eq!(obs("853B64"), [0x200, 0x200, 0x200, 0x200, 0x200, 0, 0x200]);
         assert_eq!(obs("853B60"), [0; 7]);
         assert_eq!(obs("853B5C"), [0x22F, 0x1D2, 0x1D4, 0x29D, 0x2A2, 0, 0x1D6]);
         assert_eq!(obs("7C4CB0"), [0; 7]);
@@ -1500,10 +2209,7 @@ mod tests {
             r632km_4cf750_eta_min(9, &[5, 0, 3, 9, 1, 7, 2, 8], &[0, 4, 0, 0, 0, 0, 0, 0]),
             2
         );
-        assert_eq!(
-            r632km_4cf750_eta_min(2, &[0, 0], &[4, 4]),
-            2
-        );
+        assert_eq!(r632km_4cf750_eta_min(2, &[0, 0], &[4, 4]), 2);
         let pc: &[(u32, i32, bool)] = &[
             (0, 1, false),
             (1, 0, false),
@@ -1533,7 +2239,10 @@ mod tests {
         assert_eq!(obs("853A90"), [0; 7]);
         assert_eq!(obs("853B6C"), [0; 7]);
         assert_eq!(obs("8554A4"), [0; 7]);
-        assert_eq!(obs("7CB094"), [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0, 0x10DC]);
+        assert_eq!(
+            obs("7CB094"),
+            [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0, 0x10DC]
+        );
         assert_eq!(R632KM_51E990_MAIN_QUADS.len(), 3);
         let q = &R632KM_51E990_MAIN_QUADS;
         assert_eq!((q[0].u0, q[0].v0, q[0].u1, q[0].v1), (134, 360, 178, 426));
@@ -1543,11 +2252,21 @@ mod tests {
         assert_eq!((q[1].arg0, q[1].arg1, q[1].arg2), (8, 32, 548));
         assert_eq!((q[2].arg0, q[2].arg1, q[2].arg2), (8, 32, 40));
         assert_eq!(
-            (R632KM_51E990_BADGE_QUAD.arg0, R632KM_51E990_BADGE_QUAD.arg1, R632KM_51E990_BADGE_QUAD.arg2),
+            (
+                R632KM_51E990_BADGE_QUAD.arg0,
+                R632KM_51E990_BADGE_QUAD.arg1,
+                R632KM_51E990_BADGE_QUAD.arg2
+            ),
             (14, 20, 20)
         );
-        assert_eq!((R632KM_51E990_BADGE_QUAD.u0, R632KM_51E990_BADGE_QUAD.u1), (132, 172));
-        for quad in R632KM_51E990_MAIN_QUADS.iter().chain([R632KM_51E990_BADGE_QUAD].iter()) {
+        assert_eq!(
+            (R632KM_51E990_BADGE_QUAD.u0, R632KM_51E990_BADGE_QUAD.u1),
+            (132, 172)
+        );
+        for quad in R632KM_51E990_MAIN_QUADS
+            .iter()
+            .chain([R632KM_51E990_BADGE_QUAD].iter())
+        {
             assert!(quad.u0 < quad.u1 && quad.u1 <= 512);
             assert!(quad.v0 < quad.v1 && quad.v1 <= 512);
         }
@@ -1681,8 +2400,14 @@ mod tests {
         assert_eq!(r632km_4ce1a0_cell_offsets(0, 0), [52, 20, 436, 468, 0, 416]);
         assert_eq!(
             r632km_4ce1a0_cell_offsets(11, 11),
-            [416 * 11 + 32 * 11 + 52, 416 * 11 + 32 * 11 + 20, 416 * 11 + 32 * 11 + 436,
-             416 * 11 + 32 * 11 + 468, 416 * 11 + 32 * 11, 416 * 11 + 32 * 11 + 416]
+            [
+                416 * 11 + 32 * 11 + 52,
+                416 * 11 + 32 * 11 + 20,
+                416 * 11 + 32 * 11 + 436,
+                416 * 11 + 32 * 11 + 468,
+                416 * 11 + 32 * 11,
+                416 * 11 + 32 * 11 + 416
+            ]
         );
         assert_eq!(R632KM_4CE1A0_ROWS * R632KM_4CE1A0_ROWS, 144);
         assert_eq!(R632KM_4CE1A0_POOL_BYTES / R632KM_4CE1A0_NODE_BYTES, 169);
@@ -1759,7 +2484,10 @@ mod tests {
         assert_eq!(r632km_47e4c0_origin(0, 0, 0, 0, 0, 0), (1, 1));
         // text y: 8287C0=8 in every dump -> always the plain v8 branch.
         for i in 0..7 {
-            assert_eq!(r632km_47e4c0_text_y(123, obs("68C820")[i] as i32, obs("8287C0")[i]), 123);
+            assert_eq!(
+                r632km_47e4c0_text_y(123, obs("68C820")[i] as i32, obs("8287C0")[i]),
+                123
+            );
         }
         assert_eq!(r632km_47e4c0_text_y(100, 0, 0), 400);
         assert_eq!(r632km_47e4c0_text_y(100, 3, 0), 310);
@@ -1769,7 +2497,15 @@ mod tests {
         assert_eq!(r632km_47e4c0_text_y(100, 3, 1), 100);
         assert_eq!(r632km_47e4c0_text_y(100, 3, 8), 100);
         let rows: &[(i32, i32)] = &[
-            (0, 6), (5, 6), (10, 6), (11, 5), (12, 4), (13, 3), (14, 2), (15, 0), (20, 0),
+            (0, 6),
+            (5, 6),
+            (10, 6),
+            (11, 5),
+            (12, 4),
+            (13, 3),
+            (14, 2),
+            (15, 0),
+            (20, 0),
         ];
         for &(n, want) in rows {
             assert_eq!(r632km_47e4c0_shadow_rows(n), want, "n {n}");
@@ -1790,7 +2526,11 @@ mod tests {
             (0, 100, 0, 100, 0, 100, false),
         ];
         for &(v8, a4, v9, a3, x30, x34, want) in oc {
-            assert_eq!(r632km_47e4c0_overlap(v8, a4, v9, a3, x30, x34), want, "{v8} {a4} {v9} {a3} {x30} {x34}");
+            assert_eq!(
+                r632km_47e4c0_overlap(v8, a4, v9, a3, x30, x34),
+                want,
+                "{v8} {a4} {v9} {a3} {x30} {x34}"
+            );
         }
     }
 

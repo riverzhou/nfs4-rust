@@ -11,7 +11,11 @@ impl Renderer {
         unsafe { Self::new_inner(SurfaceSource::Win32(hwnd), width, height) }
     }
 
-    pub(super) unsafe fn new_inner(source: SurfaceSource<'_>, width: u32, height: u32) -> Result<Self> {
+    pub(super) unsafe fn new_inner(
+        source: SurfaceSource<'_>,
+        width: u32,
+        height: u32,
+    ) -> Result<Self> {
         let entry = load_vulkan_entry()?;
 
         let mut extension_names: Vec<CString> = match source {

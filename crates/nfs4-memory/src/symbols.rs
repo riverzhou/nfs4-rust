@@ -350,7 +350,11 @@ fn validate(file: &SymbolFile) -> Result<()> {
         } = inst
         {
             if *max_count == 0 || *max_count > 65536 {
-                bail!("instance {} has invalid max_count {}", inst.name(), max_count);
+                bail!(
+                    "instance {} has invalid max_count {}",
+                    inst.name(),
+                    max_count
+                );
             }
             if *pointers_va < file.ida_image_base {
                 bail!(
@@ -367,7 +371,11 @@ fn validate(file: &SymbolFile) -> Result<()> {
         } = inst
         {
             if *max_count == 0 || *max_count > 65536 {
-                bail!("instance {} has invalid max_count {}", inst.name(), max_count);
+                bail!(
+                    "instance {} has invalid max_count {}",
+                    inst.name(),
+                    max_count
+                );
             }
             if *va < file.ida_image_base || *count_va < file.ida_image_base {
                 bail!(

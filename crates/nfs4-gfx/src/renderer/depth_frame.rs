@@ -1,7 +1,6 @@
 use super::*;
 
 impl Renderer {
-
     /// Round 736: record the per-sample depth probe right after the main pass.
     /// One compute dispatch reads all 8 samples of the MSAA D32 depth view and
     /// stores them into the host-visible buffer; the host reads it after the
@@ -397,16 +396,13 @@ impl Renderer {
             // Re-signal contract: a submitted frame owns the fence; a failed
             // submit marks the device lost so the next begin_frame does not
             // wait 2 s on an unsignalled fence.
-            if let Err(e) = self
-                .device
-                .reset_fences(&[self.in_flight[self.frame]])
-            {
+            if let Err(e) = self.device.reset_fences(&[self.in_flight[self.frame]]) {
                 self.mark_device_lost("reset fence before submit");
                 return Err(e.into());
             }
-            if let Err(e) = self
-                .device
-                .queue_submit(self.queue, &[submit], self.in_flight[self.frame])
+            if let Err(e) =
+                self.device
+                    .queue_submit(self.queue, &[submit], self.in_flight[self.frame])
             {
                 self.mark_device_lost("queue submit");
                 return Err(e.into());
@@ -416,9 +412,12 @@ impl Renderer {
             if self.depth_dump_recorded && !self.depth_dump_written {
                 if let Some(d) = self.depth_dump.as_ref() {
                     self.device.queue_wait_idle(self.queue)?;
-                    let ptr = self
-                        .device
-                        .map_memory(d.memory, 0, d.bytes, vk::MemoryMapFlags::empty())?;
+                    let ptr = self.device.map_memory(
+                        d.memory,
+                        0,
+                        d.bytes,
+                        vk::MemoryMapFlags::empty(),
+                    )?;
                     let data =
                         std::slice::from_raw_parts(ptr as *const u8, d.bytes as usize).to_vec();
                     self.device.unmap_memory(d.memory);
@@ -429,11 +428,9 @@ impl Renderer {
                         d.color_bytes,
                         vk::MemoryMapFlags::empty(),
                     )?;
-                    let cdata = std::slice::from_raw_parts(
-                        cptr as *const u8,
-                        d.color_bytes as usize,
-                    )
-                    .to_vec();
+                    let cdata =
+                        std::slice::from_raw_parts(cptr as *const u8, d.color_bytes as usize)
+                            .to_vec();
                     self.device.unmap_memory(d.color_memory);
                     let mut cpath = d.path.clone().into_os_string();
                     cpath.push(".color");

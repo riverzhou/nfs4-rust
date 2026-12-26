@@ -264,7 +264,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod fixed_tick_tests {
     use super::*;
@@ -338,7 +337,6 @@ mod fixed_tick_tests {
         assert_eq!(100 * (a2 % 64) / 64, 18);
     }
 }
-
 
 #[cfg(test)]
 mod countdown_tick_tests {

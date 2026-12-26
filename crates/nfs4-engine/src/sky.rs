@@ -33,8 +33,8 @@ use crate::sky_cloud_run8::{
     RUN8_CLOUD_UV_V_OFFSET,
 };
 use crate::sky_cloud_tick451::{
-    CLOUD_TICK451_OVERLAY_BITS, CLOUD_TICK451_OVERLAY_STRIDE, CLOUD_TICK451_OVERLAY_V_BITS,
-    CLOUD_TICK451_OVERLAY_VERTS,
+    CLOUD_TICK451_OVERLAY_BITS, CLOUD_TICK451_OVERLAY_STRIDE, CLOUD_TICK451_OVERLAY_VERTS,
+    CLOUD_TICK451_OVERLAY_V_BITS,
 };
 
 /// Journal frame height the two sky constants below were measured at.
@@ -810,8 +810,7 @@ fn strip_norm3(v: [f32; 3]) -> [f32; 3] {
     // 1/sqrt and the three products, each stored as f32.  sub_547600 sums
     // y^2 + x^2 + z^2 in that order; Round744 matches it (f64 keeps both add
     // ends unrounded until the single f32 store).
-    let l = ((v[1] as f64 * v[1] as f64 + v[0] as f64 * v[0] as f64)
-        + v[2] as f64 * v[2] as f64)
+    let l = ((v[1] as f64 * v[1] as f64 + v[0] as f64 * v[0] as f64) + v[2] as f64 * v[2] as f64)
         .sqrt();
     let inv = 1.0 / l;
     [

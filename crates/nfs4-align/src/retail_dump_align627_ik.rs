@@ -206,19 +206,49 @@ pub const R627IK_5963DC_BITS: [u32; 7] = [0x42FE_0000; 7]; // 127.0f
 
 /// `dword_5B7670/8C/A8/C4/E0` object pointers (6 captures same, `dialog` +0x34800).
 pub const R627IK_5B7670_DUMP: [u32; 7] = [
-    0x0069_49AC, 0x0069_49AC, 0x0069_49AC, 0x0069_49AC, 0x0069_49AC, 0x006C_91AC, 0x0069_49AC,
+    0x0069_49AC,
+    0x0069_49AC,
+    0x0069_49AC,
+    0x0069_49AC,
+    0x0069_49AC,
+    0x006C_91AC,
+    0x0069_49AC,
 ];
 pub const R627IK_5B768C_DUMP: [u32; 7] = [
-    0x0069_4AC4, 0x0069_4AC4, 0x0069_4AC4, 0x0069_4AC4, 0x0069_4AC4, 0x006C_92C4, 0x0069_4AC4,
+    0x0069_4AC4,
+    0x0069_4AC4,
+    0x0069_4AC4,
+    0x0069_4AC4,
+    0x0069_4AC4,
+    0x006C_92C4,
+    0x0069_4AC4,
 ];
 pub const R627IK_5B76A8_DUMP: [u32; 7] = [
-    0x0069_4BDC, 0x0069_4BDC, 0x0069_4BDC, 0x0069_4BDC, 0x0069_4BDC, 0x006C_93DC, 0x0069_4BDC,
+    0x0069_4BDC,
+    0x0069_4BDC,
+    0x0069_4BDC,
+    0x0069_4BDC,
+    0x0069_4BDC,
+    0x006C_93DC,
+    0x0069_4BDC,
 ];
 pub const R627IK_5B76C4_DUMP: [u32; 7] = [
-    0x0069_4CF4, 0x0069_4CF4, 0x0069_4CF4, 0x0069_4CF4, 0x0069_4CF4, 0x006C_94F4, 0x0069_4CF4,
+    0x0069_4CF4,
+    0x0069_4CF4,
+    0x0069_4CF4,
+    0x0069_4CF4,
+    0x0069_4CF4,
+    0x006C_94F4,
+    0x0069_4CF4,
 ];
 pub const R627IK_5B76E0_DUMP: [u32; 7] = [
-    0x0069_4E0C, 0x0069_4E0C, 0x0069_4E0C, 0x0069_4E0C, 0x0069_4E0C, 0x006C_960C, 0x0069_4E0C,
+    0x0069_4E0C,
+    0x0069_4E0C,
+    0x0069_4E0C,
+    0x0069_4E0C,
+    0x0069_4E0C,
+    0x006C_960C,
+    0x0069_4E0C,
 ];
 
 /// 0x5C579C (CS pointer) and 0x5C57A0 (32-byte slot counter) are zero.
@@ -320,7 +350,10 @@ mod tests {
         assert_eq!(R627IK_CODE_SHA256.len(), 26);
         assert_eq!(R627IK_CODE_FNV64.len(), 26);
         assert_eq!(R627IK_CODE_SAME, [true; 26]);
-        assert_eq!(R627IK_SIZES.iter().map(|&s| s as usize).sum::<usize>(), R627IK_TOTAL_BYTES);
+        assert_eq!(
+            R627IK_SIZES.iter().map(|&s| s as usize).sum::<usize>(),
+            R627IK_TOTAL_BYTES
+        );
         assert_eq!(R627IK_TOTAL_BYTES, 4951);
         for (i, name) in R627IK_NAMES.iter().enumerate() {
             assert_eq!(*name, format!("sub_{:X}", R627IK_EAS[i]).as_str());
@@ -386,7 +419,9 @@ mod tests {
         // byte +0x9E == 0 selects mode 3.
         let mut log = Vec::new();
         assert_eq!(model_515140(Some(7), 8, 0, false, 99, &mut log), 0);
-        assert!(log.iter().any(|s| s == "4e5630(eax=0x8,edx=3,ecx=0x7,ebx=0)"));
+        assert!(log
+            .iter()
+            .any(|s| s == "4e5630(eax=0x8,edx=3,ecx=0x7,ebx=0)"));
         // The follow-up is skipped while 0x852EE8 stays cleared by 547C8C.
         assert!(!log.iter().any(|s| s.contains("517680")));
         // No object or a null +0xAC object returns 0 without any side effect.
@@ -611,10 +646,7 @@ mod tests {
 
         // Misaligned + even count: preamble consumes all 4 bytes, no pair/tail call.
         let mut dst = [dead; 8];
-        assert_eq!(
-            model_56c7d0(&lut, &[9, 10, 11, 12], &mut dst, 4, true),
-            4
-        );
+        assert_eq!(model_56c7d0(&lut, &[9, 10, 11, 12], &mut dst, 4, true), 4);
         assert_eq!(dst[..4], [0xA009, 0xA00A, 0xA00B, 0xA00C]);
 
         // count=0 consumes nothing in every phase.
@@ -783,8 +815,17 @@ mod tests {
         assert!(!model_5776b0(true, -1, Some(1), 0x100_0014, true, &mut log));
         assert_eq!(log, vec!["size=0x1000014"]);
         let mut log = Vec::new();
-        assert!(!model_5776b0(true, -1, Some(1), 0x100_0018, false, &mut log));
-        assert!(log.iter().any(|s| s == "576cb0(buf=0xc0000000,v6,flag=false)"));
+        assert!(!model_5776b0(
+            true,
+            -1,
+            Some(1),
+            0x100_0018,
+            false,
+            &mut log
+        ));
+        assert!(log
+            .iter()
+            .any(|s| s == "576cb0(buf=0xc0000000,v6,flag=false)"));
         assert!(!log.iter().any(|s| s.contains("56e0a0")));
         // validate==true on the stack path returns true without the +0x54 push.
         let mut log = Vec::new();
@@ -856,10 +897,7 @@ mod tests {
         );
         assert!(flag);
         assert_eq!(be, 3);
-        assert_eq!(
-            log,
-            vec!["481e20(1)", "492760", "49ea00"]
-        );
+        assert_eq!(log, vec!["481e20(1)", "492760", "49ea00"]);
 
         // Same branch with 51B210 == 0: no byte flip, no 5, 7C4BEC still 3.
         let (mut flag, mut be, mut mod4) = (false, 0u32, 0i32);
@@ -910,7 +948,15 @@ mod tests {
         let (mut flag, mut be, mut mod4) = (false, 0u32, 0i32);
         let mut log = Vec::new();
         assert_eq!(
-            model_47cb90(1, 0xFFFF_FFFF, true, &mut flag, &mut be, &mut mod4, &mut log),
+            model_47cb90(
+                1,
+                0xFFFF_FFFF,
+                true,
+                &mut flag,
+                &mut be,
+                &mut mod4,
+                &mut log
+            ),
             0
         );
         assert!(!flag);
@@ -1065,11 +1111,11 @@ mod tests {
         assert_eq!(5, 5);
 
         let mut log = Vec::new();
-        assert_eq!(model_515390("abc", 0, 0, 7, 32, 13, 0x0007_0000, 0x20, &mut log), 1);
         assert_eq!(
-            log,
-            vec![("abc".to_string(), 48, 0, 13, [5, -1, 32])]
+            model_515390("abc", 0, 0, 7, 32, 13, 0x0007_0000, 0x20, &mut log),
+            1
         );
+        assert_eq!(log, vec![("abc".to_string(), 48, 0, 13, [5, -1, 32])]);
 
         // No match: colour 0xFF34F9D5; v14>>1 added to a5; a6 is the 4th reg arg.
         let mut log = Vec::new();
@@ -1085,19 +1131,23 @@ mod tests {
         // selector==1: sprintf("%d", text_field>>16) is the source string.
         let mut log = Vec::new();
         assert_eq!(
-            model_515390("ignored", 0x0007_0005, 1, 7, 0, 3, 0x0007_0000, 0x10, &mut log),
+            model_515390(
+                "ignored",
+                0x0007_0005,
+                1,
+                7,
+                0,
+                3,
+                0x0007_0000,
+                0x10,
+                &mut log
+            ),
             1
         );
-        assert_eq!(
-            log,
-            vec![("7".to_string(), 8, 0, 3, [5, -1, 16])]
-        );
+        assert_eq!(log, vec![("7".to_string(), 8, 0, 3, [5, -1, 16])]);
         // selector other than 0/1: no 49F4F0 call, still returns 1.
         let mut log = Vec::new();
-        assert_eq!(
-            model_515390("abc", 0, 2, 0, 0, 0, 0, 0, &mut log),
-            1
-        );
+        assert_eq!(model_515390("abc", 0, 2, 0, 0, 0, 0, 0, &mut log), 1);
         assert!(log.is_empty());
     }
 
@@ -1442,19 +1492,21 @@ mod tests {
         };
         let mut log = Vec::new();
         assert_eq!(
-            model_571670(&mut s, None, &mut |w| {
-                w.f44 = 0;
-                true
-            }, &mut log),
+            model_571670(
+                &mut s,
+                None,
+                &mut |w| {
+                    w.f44 = 0;
+                    true
+                },
+                &mut log
+            ),
             1
         );
         assert_eq!(s.f4, 0);
         assert_eq!(s.f41, 0);
         assert_eq!(s.refcnt, 1);
-        assert_eq!(
-            log,
-            vec!["54a790", "vtable+0x20(eax=85)"]
-        );
+        assert_eq!(log, vec!["54a790", "vtable+0x20(eax=85)"]);
 
         // 5571D0 is called when f7 or f42 is non-zero; its result is returned if
         // the old refcount is not 1. Drain alternates 5467E0 true/false.
@@ -1470,21 +1522,21 @@ mod tests {
         let mut log = Vec::new();
         let mut calls = 0;
         assert_eq!(
-            model_571670(&mut s, Some(-8), &mut |w| {
-                calls += 1;
-                w.f44 -= 1;
-                calls % 2 == 1
-            }, &mut log),
+            model_571670(
+                &mut s,
+                Some(-8),
+                &mut |w| {
+                    calls += 1;
+                    w.f44 -= 1;
+                    calls % 2 == 1
+                },
+                &mut log
+            ),
             -8
         );
         assert_eq!(
             log,
-            vec![
-                "5571d0->-8",
-                "54a790",
-                "546790(0)",
-                "vtable+0x20(eax=85)",
-            ]
+            vec!["5571d0->-8", "54a790", "546790(0)", "vtable+0x20(eax=85)",]
         );
         assert_eq!(s.refcnt, 2);
 
@@ -1500,10 +1552,7 @@ mod tests {
             ret24: -7,
         };
         let mut log = Vec::new();
-        assert_eq!(
-            model_571670(&mut s, Some(0), &mut |_| true, &mut log),
-            -7
-        );
+        assert_eq!(model_571670(&mut s, Some(0), &mut |_| true, &mut log), -7);
         assert_eq!(s.refcnt, 0);
         assert_eq!(
             log,
@@ -1561,7 +1610,10 @@ mod tests {
                 R627IK_5B76E0_DUMP[i],
             ]
         });
-        assert_eq!(targets[0], [0x6949AC, 0x694AC4, 0x694BDC, 0x694CF4, 0x694E0C]);
+        assert_eq!(
+            targets[0],
+            [0x6949AC, 0x694AC4, 0x694BDC, 0x694CF4, 0x694E0C]
+        );
         for i in [0usize, 1, 2, 3, 4, 6] {
             assert_eq!(targets[i], targets[0]);
         }
@@ -1604,7 +1656,11 @@ mod tests {
             let r = records[idx];
             if r == [key.0, key.1, key.2, key.3] {
                 let len = (*count_dwords - i) * 4 - 16;
-                log.push(format!("548660(dst=base+{},src=base+{},len={len})", 4 * i, 4 * i + 16));
+                log.push(format!(
+                    "548660(dst=base+{},src=base+{},len={len})",
+                    4 * i,
+                    4 * i + 16
+                ));
                 records.remove(idx);
                 *count_dwords -= 4;
                 return 0x0100_0000; // stand-in for the a1 pointer return
@@ -1634,7 +1690,10 @@ mod tests {
         let mut records = base.clone();
         let mut count = 16i32;
         let mut log = Vec::new();
-        assert_eq!(model_4ec460(&mut records, &mut count, (5, 6, 7, 8), &mut log), 0x0100_0000);
+        assert_eq!(
+            model_4ec460(&mut records, &mut count, (5, 6, 7, 8), &mut log),
+            0x0100_0000
+        );
         assert_eq!(count, 12);
         assert_eq!(log, vec!["548660(dst=base+16,src=base+32,len=32)"]);
         assert_eq!(records[1], [9, 10, 11, 12]);
@@ -1644,7 +1703,10 @@ mod tests {
         let mut records = base.clone();
         let mut count = 16i32;
         let mut log = Vec::new();
-        assert_eq!(model_4ec460(&mut records, &mut count, (5, 6, 8, 7), &mut log), 16);
+        assert_eq!(
+            model_4ec460(&mut records, &mut count, (5, 6, 8, 7), &mut log),
+            16
+        );
         assert_eq!(count, 16);
         assert!(log.is_empty());
 
@@ -1652,7 +1714,10 @@ mod tests {
         let mut records = base.clone();
         let mut count = 16i32;
         let mut log = Vec::new();
-        assert_eq!(model_4ec460(&mut records, &mut count, (1, 2, 3, 4), &mut log), 0x0100_0000);
+        assert_eq!(
+            model_4ec460(&mut records, &mut count, (1, 2, 3, 4), &mut log),
+            0x0100_0000
+        );
         assert_eq!(log, vec!["548660(dst=base+0,src=base+16,len=48)"]);
         assert_eq!(records[0], [5, 6, 7, 8]);
         assert_eq!(count, 12);
@@ -1661,7 +1726,10 @@ mod tests {
         let mut records = base.clone();
         let mut count = 16i32;
         let mut log = Vec::new();
-        assert_eq!(model_4ec460(&mut records, &mut count, (13, 14, 15, 16), &mut log), 0x0100_0000);
+        assert_eq!(
+            model_4ec460(&mut records, &mut count, (13, 14, 15, 16), &mut log),
+            0x0100_0000
+        );
         assert_eq!(log, vec!["548660(dst=base+48,src=base+64,len=0)"]);
         assert_eq!(count, 12);
 
@@ -1669,12 +1737,18 @@ mod tests {
         let mut records: Vec<[u32; 4]> = vec![];
         let mut count = 0i32;
         let mut log = Vec::new();
-        assert_eq!(model_4ec460(&mut records, &mut count, (0, 0, 0, 0), &mut log), 0);
+        assert_eq!(
+            model_4ec460(&mut records, &mut count, (0, 0, 0, 0), &mut log),
+            0
+        );
         // Count not divisible by 4: loop exits with i=4 (> count=3).
         let mut records = vec![[1, 1, 1, 1]];
         let mut count = 3i32;
         let mut log = Vec::new();
-        assert_eq!(model_4ec460(&mut records, &mut count, (2, 2, 2, 2), &mut log), 4);
+        assert_eq!(
+            model_4ec460(&mut records, &mut count, (2, 2, 2, 2), &mut log),
+            4
+        );
     }
 
     #[derive(Debug, PartialEq)]
@@ -1860,8 +1934,18 @@ mod tests {
         assert_eq!(
             calls,
             vec![
-                CellCall { eax_kind: "a1", edx: 26, ebx: 76, color: 0xFF5A_BEFF },
-                CellCall { eax_kind: "0x593ecb", edx: 98, ebx: 76, color: 0xFF34_F9D5 },
+                CellCall {
+                    eax_kind: "a1",
+                    edx: 26,
+                    ebx: 76,
+                    color: 0xFF5A_BEFF
+                },
+                CellCall {
+                    eax_kind: "0x593ecb",
+                    edx: 98,
+                    ebx: 76,
+                    color: 0xFF34_F9D5
+                },
             ]
         );
         assert!(log.is_empty());
@@ -1870,8 +1954,24 @@ mod tests {
         let mut calls = Vec::new();
         let mut log = Vec::new();
         model_4653e0(0xAA, 0x1234, 15, 5, &mut calls, &mut log);
-        assert_eq!(calls[0], CellCall { eax_kind: "a1", edx: 286, ebx: -4, color: 0xFF5A_BEFF });
-        assert_eq!(calls[1], CellCall { eax_kind: "buf", edx: 358, ebx: -4, color: 0xFF34_F9D5 });
+        assert_eq!(
+            calls[0],
+            CellCall {
+                eax_kind: "a1",
+                edx: 286,
+                ebx: -4,
+                color: 0xFF5A_BEFF
+            }
+        );
+        assert_eq!(
+            calls[1],
+            CellCall {
+                eax_kind: "buf",
+                edx: 358,
+                ebx: -4,
+                color: 0xFF34_F9D5
+            }
+        );
         assert_eq!(log, vec!["530080(0x1234)->buf"]);
 
         // a3=-1: trunc(-1/15)=0, r=-1 -> x=56.
@@ -1931,7 +2031,10 @@ mod tests {
         // Present generation (arr58[2]==0): out=1, return payload arr38[2].
         let mut out = None;
         let mut log = Vec::new();
-        assert_eq!(model_495140(1, 2, &arr58, &arr38, &mut out, &mut log), 0xCAFE);
+        assert_eq!(
+            model_495140(1, 2, &arr58, &arr38, &mut out, &mut log),
+            0xCAFE
+        );
         assert_eq!(out, Some(1));
         assert!(log.is_empty());
         // Another empty slot also works (table is zero-initialised in all dumps).
@@ -2101,10 +2204,7 @@ mod tests {
         model_443b40(1, 2, 13, true, 0, 0x99, true, 1, 0, &mut log);
         assert_eq!(
             log,
-            vec![
-                "442ef0(eax=0x99)",
-                "4aca70(eax=0x1,edx=0x2,ebx=13)",
-            ]
+            vec!["442ef0(eax=0x99)", "4aca70(eax=0x1,edx=0x2,ebx=13)",]
         );
         let mut log = Vec::new();
         model_443b40(1, 2, 12, true, 0x7C4B40, 0x99, true, 1, 0, &mut log);
@@ -2166,11 +2266,7 @@ mod tests {
         freed: Vec<u32>,
     }
 
-    fn model_554320(
-        st: &mut PoolState,
-        push_ret: i32,
-        log: &mut Vec<String>,
-    ) -> i32 {
+    fn model_554320(st: &mut PoolState, push_ret: i32, log: &mut Vec<String>) -> i32 {
         if let Some(mut item) = st.q70.pop() {
             if (item.state10 == 1 || item.state10 == 2) && item.child1c != 0 {
                 log.push(format!("545b30({:#x})", item.child1c));
@@ -2224,8 +2320,16 @@ mod tests {
         // push to queue+0x1C, return 56DF30's value. Queue +0x38 is not consulted.
         for state in [1u32, 2u32] {
             let mut st = mk();
-            st.q70.push(PoolItem { state10: state, child1c: 0xABC, child18: 0 });
-            st.q38.push(PoolItem { state10: 0, child1c: 0, child18: 0x999 });
+            st.q70.push(PoolItem {
+                state10: state,
+                child1c: 0xABC,
+                child18: 0,
+            });
+            st.q38.push(PoolItem {
+                state10: 0,
+                child1c: 0,
+                child18: 0x999,
+            });
             let mut log = Vec::new();
             assert_eq!(model_554320(&mut st, 0x77, &mut log), 0x77);
             assert_eq!(st.freed, vec![0xABC]);
@@ -2240,7 +2344,11 @@ mod tests {
 
         // State outside {1,2}: no free, child stays; still popped and pushed.
         let mut st = mk();
-        st.q70.push(PoolItem { state10: 3, child1c: 0xABC, child18: 0 });
+        st.q70.push(PoolItem {
+            state10: 3,
+            child1c: 0xABC,
+            child18: 0,
+        });
         let mut log = Vec::new();
         assert_eq!(model_554320(&mut st, 0x77, &mut log), 0x77);
         assert!(st.freed.is_empty());
@@ -2248,7 +2356,11 @@ mod tests {
         assert_eq!(log, vec!["56df30(queue_9e9510+0x1c, item)"]);
         // State 1 but child 0: no free call.
         let mut st = mk();
-        st.q70.push(PoolItem { state10: 1, child1c: 0, child18: 0 });
+        st.q70.push(PoolItem {
+            state10: 1,
+            child1c: 0,
+            child18: 0,
+        });
         let mut log = Vec::new();
         assert_eq!(model_554320(&mut st, 0x77, &mut log), 0x77);
         assert!(st.freed.is_empty());
@@ -2256,20 +2368,36 @@ mod tests {
         // First queue empty: call 553C40, pop queue+0x38; free +0x18 when non-zero
         // and different from [[9E9510]+0x14]; always clear +0x18.
         let mut st = mk();
-        st.q38.push(PoolItem { state10: 0, child1c: 0, child18: 0xDEF });
-        st.q54.push(PoolItem { state10: 0, child1c: 0, child18: 0x111 });
+        st.q38.push(PoolItem {
+            state10: 0,
+            child1c: 0,
+            child18: 0xDEF,
+        });
+        st.q54.push(PoolItem {
+            state10: 0,
+            child1c: 0,
+            child18: 0x111,
+        });
         let mut log = Vec::new();
         assert_eq!(model_554320(&mut st, 0x88, &mut log), 0x88);
         assert_eq!(st.freed, vec![0xDEF]);
         assert_eq!(st.q54.len(), 1);
         assert_eq!(
             log,
-            vec!["553c40()", "545b30(0xdef)", "56df30(queue_9e9510+0x1c, item)"]
+            vec![
+                "553c40()",
+                "545b30(0xdef)",
+                "56df30(queue_9e9510+0x1c, item)"
+            ]
         );
         // child18 == self14: not freed. child18 == 0: not freed.
         for child in [0x55u32, 0] {
             let mut st = mk();
-            st.q38.push(PoolItem { state10: 0, child1c: 0, child18: child });
+            st.q38.push(PoolItem {
+                state10: 0,
+                child1c: 0,
+                child18: child,
+            });
             let mut log = Vec::new();
             assert_eq!(model_554320(&mut st, 0x88, &mut log), 0x88);
             assert!(st.freed.is_empty());
@@ -2278,7 +2406,11 @@ mod tests {
 
         // Queue +0x38 empty: fall back to +0x54.
         let mut st = mk();
-        st.q54.push(PoolItem { state10: 0, child1c: 0, child18: 0x111 });
+        st.q54.push(PoolItem {
+            state10: 0,
+            child1c: 0,
+            child18: 0x111,
+        });
         let mut log = Vec::new();
         assert_eq!(model_554320(&mut st, 0x88, &mut log), 0x88);
         assert_eq!(st.freed, vec![0x111]);
@@ -2339,10 +2471,7 @@ mod tests {
         // Gate non-zero, 54A970 returns 0 -> return 0 after alloc/probe only.
         let mut log = Vec::new();
         assert_eq!(model_47cf40(true, 2, false, true, &mut log), 0);
-        assert_eq!(
-            log,
-            vec!["530080(0x2f3)", "54a970(alloc, entry_off=24)"]
-        );
+        assert_eq!(log, vec!["530080(0x2f3)", "54a970(alloc, entry_off=24)"]);
 
         // idx=2: entry offset 12*2=24; struct copy offset 64*2+0x30=176 (0xB0).
         let mut log = Vec::new();
@@ -2378,12 +2507,7 @@ mod tests {
         f74: f32,
     }
 
-    fn model_4a9890(
-        m: &mut Metrics,
-        v7_raw: i32,
-        v8_raw: i32,
-        log: &mut Vec<String>,
-    ) -> i32 {
+    fn model_4a9890(m: &mut Metrics, v7_raw: i32, v8_raw: i32, log: &mut Vec<String>) -> i32 {
         m.w28 = m.w12;
         m.w26 = m.w14;
         m.w2c = 20;
@@ -2672,12 +2796,7 @@ mod tests {
         slides: u8,
     }
 
-    fn model_4a2010(
-        s: &mut VisState,
-        r_472aa0: u32,
-        r_472b40: u32,
-        log: &mut Vec<String>,
-    ) -> i32 {
+    fn model_4a2010(s: &mut VisState, r_472aa0: u32, r_472b40: u32, log: &mut Vec<String>) -> i32 {
         if s.g834 != s.g83c {
             s.g83c = s.g834;
             s.g838 = 1;

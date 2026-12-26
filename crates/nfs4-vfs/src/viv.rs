@@ -88,9 +88,7 @@ impl VivArchive {
                 .to_string();
             pos = end + 1;
             let end_offset = (offset as usize).checked_add(size as usize);
-            if offset as usize > bytes.len()
-                || end_offset.is_none_or(|end| end > bytes.len())
-            {
+            if offset as usize > bytes.len() || end_offset.is_none_or(|end| end > bytes.len()) {
                 return Err(VfsError::BadBigf {
                     path: Default::default(),
                     reason: format!("entry {name} out of range ({offset}+{size})"),

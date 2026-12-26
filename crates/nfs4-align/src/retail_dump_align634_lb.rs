@@ -549,7 +549,6 @@ pub fn r634lb_obs(label: &str) -> [u32; 7] {
     panic!("unknown r634lb observation label: {label}");
 }
 
-
 // ---------------------------------------------------------------------------
 // Numeric models distilled from the Hex-Rays bodies. Each helper mirrors one
 // branch or arithmetic rule whose constants are listed in the `semantic` field
@@ -1083,12 +1082,7 @@ pub fn r634lb_45ffa0_rect() -> [u32; 4] {
 }
 
 /// sub_45FFA0: (6817EC, clear word_681714).
-pub fn r634lb_45ffa0_status(
-    probe_zero: bool,
-    block: bool,
-    word: u16,
-    dword: u32,
-) -> (u32, bool) {
+pub fn r634lb_45ffa0_status(probe_zero: bool, block: bool, word: u16, dword: u32) -> (u32, bool) {
     if probe_zero || block {
         (0, false)
     } else if word == 0 && dword != 0 {
@@ -1498,7 +1492,10 @@ mod tests {
         assert_eq!(r634lb_43e7d0_tilt(3, 0.1, 0.2, 0.3), (0.3, 0.2, 0.0));
         assert_eq!(r634lb_43e7d0_tilt(2, 0.1, 0.2, 0.3), (-0.2, 0.2, 0.0));
         assert_eq!(
-            r634lb_43e7d0_rotate(&[1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 3.0], [1.0, 1.0, 1.0]),
+            r634lb_43e7d0_rotate(
+                &[1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 3.0],
+                [1.0, 1.0, 1.0]
+            ),
             [1.0, 2.0, 3.0]
         );
         let m = [0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
@@ -1551,10 +1548,7 @@ mod tests {
         assert_eq!(r634lb_446ae0_clamp(-0.2, -0.05, 0.05), -0.05);
         assert_eq!(r634lb_446ae0_clamp(0.01, -0.05, 0.05), 0.01);
         let r = [1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 3.0];
-        assert_eq!(
-            r634lb_446ae0_rotate(1.0, 2.0, 3.0, &r),
-            [1.0, 4.0, 9.0]
-        );
+        assert_eq!(r634lb_446ae0_rotate(1.0, 2.0, 3.0, &r), [1.0, 4.0, 9.0]);
         assert_eq!(obs("446AE0.680F98")[0], 1920.0f32.to_bits());
         assert_eq!(obs("446AE0.680F9C")[0], 1020.0f32.to_bits());
         assert_eq!(obs("446AE0.821B30")[0], 365);
@@ -1807,10 +1801,7 @@ mod tests {
         assert_eq!(r634lb_4c4b30_rows(0, 1), 1);
         assert_eq!(r634lb_4c4b30_rows(1, 1), 2);
         assert_eq!(r634lb_4c4b30_rows(2, 1), 1);
-        assert_eq!(
-            r634lb_4c4b30_rows(3, obs("4C4B30.826566")[0] >> 16),
-            1
-        );
+        assert_eq!(r634lb_4c4b30_rows(3, obs("4C4B30.826566")[0] >> 16), 1);
         assert_eq!(obs("4C4B30.7C4D10")[0], 1);
         assert_eq!(obs("4C4B30.7C4D14")[0], 0);
         assert_eq!(obs("4C4B30.7C4D1C")[0], 0);
@@ -1991,7 +1982,10 @@ mod tests {
         assert_eq!(r634lb_43ee70_tilt(1.0, 2.0, 0.5, 4.0), (1.25, 0.0));
         assert_eq!(r634lb_43ee70_tilt(0.0, 0.0, 0.0, 0.0), (0.0, 0.0));
         assert_eq!(
-            r634lb_43e7d0_rotate(&[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], [1.0, 2.0, 3.0]),
+            r634lb_43e7d0_rotate(
+                &[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+                [1.0, 2.0, 3.0]
+            ),
             [1.0, 2.0, 3.0]
         );
         assert_eq!(r634lb_43e7d0_skip(1_060_437_491), true);
@@ -2092,10 +2086,7 @@ mod tests {
         assert_eq!(r634lb_579560_percent(23, 22050), 23);
         assert_eq!(r634lb_579560_percent(200, 22050), 100);
         assert_eq!(r634lb_579560_percent(-5, 22050), 0);
-        assert_eq!(
-            r634lb_579560_percent(0, 22050 << 16),
-            100
-        );
+        assert_eq!(r634lb_579560_percent(0, 22050 << 16), 100);
         close(
             r634lb_579560_length(4096, 22050, 22050) as f32 / 65536.0,
             1.0,

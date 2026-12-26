@@ -2240,7 +2240,10 @@ mod tests {
         assert_eq!(out, expected);
         let mut out2 = [0.0f32; 9];
         assert!(sub_4f6dd0_upgrade(0.0, 0.1, 0.0, &mut accum, &mut out2));
-        assert_eq!(out2, nfs4_engine::retail_math::retail_rotation_y_inverse(0.1));
+        assert_eq!(
+            out2,
+            nfs4_engine::retail_math::retail_rotation_y_inverse(0.1)
+        );
     }
 
     #[test]
@@ -2307,8 +2310,14 @@ mod tests {
         let mut a = v;
         sub_4e9880_upgrade(&mut a, 0.25, 0.0, 0.0);
         let ang1 = (crate::retail_state_ops104::sub_547250(v[2], v[1]) + 0.25) as f32;
-        assert_eq!(a[2], nfs4_engine::retail_math::retail_sin_turns(ang1) as f32);
-        assert_eq!(a[1], nfs4_engine::retail_math::retail_cos_turns(ang1) as f32);
+        assert_eq!(
+            a[2],
+            nfs4_engine::retail_math::retail_sin_turns(ang1) as f32
+        );
+        assert_eq!(
+            a[1],
+            nfs4_engine::retail_math::retail_cos_turns(ang1) as f32
+        );
         let mut b = [1.0f32, 0.0, 0.0];
         sub_4e9880_upgrade(&mut b, 0.0, 0.25, 0.0);
         assert_eq!(b[0], nfs4_engine::retail_math::retail_sin_turns(0.5) as f32);

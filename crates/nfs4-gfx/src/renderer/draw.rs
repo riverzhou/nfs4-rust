@@ -1,7 +1,6 @@
 use super::*;
 
 impl Renderer {
-
     pub fn begin_frame(&mut self) -> Result<bool> {
         if self.device_lost {
             return Ok(false);
@@ -336,8 +335,7 @@ impl Renderer {
             let idx_end = (first_index as u64)
                 .checked_add(index_count as u64)
                 .and_then(|n| n.checked_mul(4));
-            let vertex_count =
-                self.vertex_cursor / std::mem::size_of::<crate::Rvx>() as u64;
+            let vertex_count = self.vertex_cursor / std::mem::size_of::<crate::Rvx>() as u64;
             let indices_ok = idx_end.is_some_and(|end| end <= self.index_cursor);
             let indices = if indices_ok {
                 unsafe {
@@ -351,9 +349,9 @@ impl Renderer {
                 &[][..]
             };
             if !indices_ok
-                || indices.iter().any(|&i| {
-                    first_vertex as u64 + i as u64 >= vertex_count
-                })
+                || indices
+                    .iter()
+                    .any(|&i| first_vertex as u64 + i as u64 >= vertex_count)
             {
                 log::warn!(
                     "THRASH draw_range: range out of bounds (first_index={first_index}, index_count={index_count}, first_vertex={first_vertex}); dropping draw"
@@ -461,12 +459,7 @@ impl Renderer {
                 }
                 _ => (self.logical.extent.width, self.logical.extent.height),
             };
-            let fog_color = [
-                self.fog_color[0],
-                self.fog_color[1],
-                self.fog_color[2],
-                1.0,
-            ];
+            let fog_color = [self.fog_color[0], self.fog_color[1], self.fog_color[2], 1.0];
             let push = PushUniform {
                 viewport: [scr_w as f32, scr_h as f32],
                 _pad: [0.0; 2],
@@ -566,50 +559,85 @@ impl Renderer {
                     .map(|f| f == self.frame_index)
                     .unwrap_or(true);
                 if frame_ok {
-                let first = !STARTED.swap(true, Ordering::Relaxed);
-                // Round557: a fresh process starts a fresh capture file.  The
-                // old first-open append left the previous process's records
-                // concatenated ahead of this run (same frame/order reset),
-                // which made the gate see two captures as one duplicate group.
-                let mut opts = std::fs::OpenOptions::new();
-                opts.create(true).write(true);
-                if first { opts.truncate(true); } else { opts.append(true); }
-                if let Ok(mut f) = opts.open(&path) {
-                    let order = ORDER.fetch_add(1, Ordering::Relaxed);
-                    let idx_ptr = self.index_buffers[self.frame].mapped as *const u32;
-                    let vb_ptr = self.vertex_buffers[self.frame].mapped;
-                    let mut bytes: Vec<u8> = Vec::with_capacity(index_count as usize * 32);
-                    for k in 0..index_count as usize {
-                        let idx = *idx_ptr.add(first_index as usize + k) as usize;
-                        let vi = first_vertex as usize + idx;
-                        let src = vb_ptr.add(vi * std::mem::size_of::<crate::Rvx>());
-                        let raw = std::slice::from_raw_parts(src, 32);
-                        bytes.extend_from_slice(raw);
+                    let first = !STARTED.swap(true, Ordering::Relaxed);
+                    // Round557: a fresh process starts a fresh capture file.  The
+                    // old first-open append left the previous process's records
+                    // concatenated ahead of this run (same frame/order reset),
+                    // which made the gate see two captures as one duplicate group.
+                    let mut opts = std::fs::OpenOptions::new();
+                    opts.create(true).write(true);
+                    if first {
+                        opts.truncate(true);
+                    } else {
+                        opts.append(true);
                     }
-                    let _ = f.write_all(&(self.frame_index as u64).to_le_bytes());
-                    let _ = f.write_all(&order.to_le_bytes());
-                    let mut ph = std::collections::hash_map::DefaultHasher::new(); std::hash::Hash::hash(&format!("{p:?}"), &mut ph); let pint = std::hash::Hasher::finish(&ph); let _ = f.write_all(&pint.to_le_bytes());
-                    let _ = f.write_all(&(index_count).to_le_bytes());
-                    let _ = f.write_all(&first_index.to_le_bytes());
-                    let _ = f.write_all(&first_vertex.to_le_bytes());
-                    let _ = f.write_all(&(self.extent.width).to_le_bytes());
-                    let _ = f.write_all(&(self.extent.height).to_le_bytes());
-                    // v2 state tuple: view_key6, flags4, gamma4, alpha4, phase1, scissor(4i32+1), viewport(4f32)
-                    let _ = f.write_all(&[self.view_key.depth as u8, self.view_key.zwrite as u8, self.view_key.cull, self.view_key.blend, self.view_key.zfunc, self.view_key.depth_bias_enable as u8]);
-                    let _ = f.write_all(&self.flags.to_le_bytes());
-                    let _ = f.write_all(&self.gamma.to_bits().to_le_bytes());
-                    let _ = f.write_all(&self.alpha_func.to_le_bytes());
-                    let _ = f.write_all(&self.alpha_reference.to_bits().to_le_bytes());
-                    let phase = match self.render_pass_phase { RenderPassPhase::Closed => 0u8, RenderPassPhase::Main => 1, RenderPassPhase::Overlay(n) => 2u8.saturating_add(n), RenderPassPhase::Composite => 255 };
-                    let _ = f.write_all(&[phase]);
-                    if let Some(r) = self.scissor { let _ = f.write_all(&r.offset.x.to_le_bytes()); let _ = f.write_all(&r.offset.y.to_le_bytes()); let _ = f.write_all(&r.extent.width.to_le_bytes()); let _ = f.write_all(&r.extent.height.to_le_bytes()); let _ = f.write_all(&[1]); } else { let _ = f.write_all(&[0u8;17]); }
-                    // v3: actual bound viewport floats, texture id/dims, descriptor hash, phase/scissor still above.
-                    let arect = self.active_layer_rect();
-                    let _ = f.write_all(&(arect.offset.x as f32).to_bits().to_le_bytes()); let _ = f.write_all(&(arect.offset.y as f32).to_bits().to_le_bytes()); let _ = f.write_all(&(arect.extent.width as f32).to_bits().to_le_bytes()); let _ = f.write_all(&(arect.extent.height as f32).to_bits().to_le_bytes());
-                    let tinfo = &self.textures[tex_id.0 as usize]; let _ = f.write_all(&tex_id.0.to_le_bytes()); let _ = f.write_all(&tinfo.width.to_le_bytes()); let _ = f.write_all(&tinfo.height.to_le_bytes());
-                    let mut dh = std::collections::hash_map::DefaultHasher::new(); std::hash::Hash::hash(&format!("{:?}", tinfo.descriptor), &mut dh); let _ = f.write_all(&std::hash::Hasher::finish(&dh).to_le_bytes());
-                    let _ = f.write_all(&bytes);
-                }
+                    if let Ok(mut f) = opts.open(&path) {
+                        let order = ORDER.fetch_add(1, Ordering::Relaxed);
+                        let idx_ptr = self.index_buffers[self.frame].mapped as *const u32;
+                        let vb_ptr = self.vertex_buffers[self.frame].mapped;
+                        let mut bytes: Vec<u8> = Vec::with_capacity(index_count as usize * 32);
+                        for k in 0..index_count as usize {
+                            let idx = *idx_ptr.add(first_index as usize + k) as usize;
+                            let vi = first_vertex as usize + idx;
+                            let src = vb_ptr.add(vi * std::mem::size_of::<crate::Rvx>());
+                            let raw = std::slice::from_raw_parts(src, 32);
+                            bytes.extend_from_slice(raw);
+                        }
+                        let _ = f.write_all(&(self.frame_index as u64).to_le_bytes());
+                        let _ = f.write_all(&order.to_le_bytes());
+                        let mut ph = std::collections::hash_map::DefaultHasher::new();
+                        std::hash::Hash::hash(&format!("{p:?}"), &mut ph);
+                        let pint = std::hash::Hasher::finish(&ph);
+                        let _ = f.write_all(&pint.to_le_bytes());
+                        let _ = f.write_all(&(index_count).to_le_bytes());
+                        let _ = f.write_all(&first_index.to_le_bytes());
+                        let _ = f.write_all(&first_vertex.to_le_bytes());
+                        let _ = f.write_all(&(self.extent.width).to_le_bytes());
+                        let _ = f.write_all(&(self.extent.height).to_le_bytes());
+                        // v2 state tuple: view_key6, flags4, gamma4, alpha4, phase1, scissor(4i32+1), viewport(4f32)
+                        let _ = f.write_all(&[
+                            self.view_key.depth as u8,
+                            self.view_key.zwrite as u8,
+                            self.view_key.cull,
+                            self.view_key.blend,
+                            self.view_key.zfunc,
+                            self.view_key.depth_bias_enable as u8,
+                        ]);
+                        let _ = f.write_all(&self.flags.to_le_bytes());
+                        let _ = f.write_all(&self.gamma.to_bits().to_le_bytes());
+                        let _ = f.write_all(&self.alpha_func.to_le_bytes());
+                        let _ = f.write_all(&self.alpha_reference.to_bits().to_le_bytes());
+                        let phase = match self.render_pass_phase {
+                            RenderPassPhase::Closed => 0u8,
+                            RenderPassPhase::Main => 1,
+                            RenderPassPhase::Overlay(n) => 2u8.saturating_add(n),
+                            RenderPassPhase::Composite => 255,
+                        };
+                        let _ = f.write_all(&[phase]);
+                        if let Some(r) = self.scissor {
+                            let _ = f.write_all(&r.offset.x.to_le_bytes());
+                            let _ = f.write_all(&r.offset.y.to_le_bytes());
+                            let _ = f.write_all(&r.extent.width.to_le_bytes());
+                            let _ = f.write_all(&r.extent.height.to_le_bytes());
+                            let _ = f.write_all(&[1]);
+                        } else {
+                            let _ = f.write_all(&[0u8; 17]);
+                        }
+                        // v3: actual bound viewport floats, texture id/dims, descriptor hash, phase/scissor still above.
+                        let arect = self.active_layer_rect();
+                        let _ = f.write_all(&(arect.offset.x as f32).to_bits().to_le_bytes());
+                        let _ = f.write_all(&(arect.offset.y as f32).to_bits().to_le_bytes());
+                        let _ = f.write_all(&(arect.extent.width as f32).to_bits().to_le_bytes());
+                        let _ = f.write_all(&(arect.extent.height as f32).to_bits().to_le_bytes());
+                        let tinfo = &self.textures[tex_id.0 as usize];
+                        let _ = f.write_all(&tex_id.0.to_le_bytes());
+                        let _ = f.write_all(&tinfo.width.to_le_bytes());
+                        let _ = f.write_all(&tinfo.height.to_le_bytes());
+                        let mut dh = std::collections::hash_map::DefaultHasher::new();
+                        std::hash::Hash::hash(&format!("{:?}", tinfo.descriptor), &mut dh);
+                        let _ = f.write_all(&std::hash::Hasher::finish(&dh).to_le_bytes());
+                        let _ = f.write_all(&bytes);
+                    }
                 }
             }
             self.device
@@ -798,7 +826,11 @@ impl Renderer {
         Ok(descriptor)
     }
 
-    pub(super) fn repeat_descriptor(&mut self, id: TextureId, point: bool) -> Result<vk::DescriptorSet> {
+    pub(super) fn repeat_descriptor(
+        &mut self,
+        id: TextureId,
+        point: bool,
+    ) -> Result<vk::DescriptorSet> {
         let key = (id.0, point);
         if let Some(d) = self.repeat_descriptors.get(&key) {
             return Ok(*d);

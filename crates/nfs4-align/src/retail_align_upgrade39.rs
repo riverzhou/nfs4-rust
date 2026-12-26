@@ -11,7 +11,9 @@
 
 use std::collections::BTreeMap;
 
-use nfs4_engine::retail_math::{retail_mat3_mul, retail_rotation_x_inverse, retail_rotation_z_inverse};
+use nfs4_engine::retail_math::{
+    retail_mat3_mul, retail_rotation_x_inverse, retail_rotation_z_inverse,
+};
 
 /// Parses the leading `%d`-style integer prefix of a NUL-padded edit buffer.
 fn parse_i32_prefix(text: &[u8]) -> Option<i32> {

@@ -8,7 +8,9 @@
 
 #![allow(dead_code, clippy::too_many_arguments)]
 
-use nfs4_engine::retail_math::{retail_mat3_mul, retail_rotation_x_inverse, retail_rotation_y_inverse};
+use nfs4_engine::retail_math::{
+    retail_mat3_mul, retail_rotation_x_inverse, retail_rotation_y_inverse,
+};
 
 /// One observed external call of a retail model: the target address plus the
 /// arguments in the order fixed by the disassembly (`eax`, `edx`, `ebx`, ...).

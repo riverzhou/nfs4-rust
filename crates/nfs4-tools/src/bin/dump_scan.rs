@@ -34,8 +34,8 @@ struct Region {
 fn load_ranges(dump: &Path) -> Result<Vec<Region>, String> {
     let side = PathBuf::from(format!("{}.ranges.json", dump.display()));
     let text = std::fs::read_to_string(&side).map_err(|e| format!("{}: {e}", side.display()))?;
-    let rows: Vec<RangeJson> =
-        serde_json::from_str(&text).map_err(|e| format!("{}: invalid ranges JSON: {e}", side.display()))?;
+    let rows: Vec<RangeJson> = serde_json::from_str(&text)
+        .map_err(|e| format!("{}: invalid ranges JSON: {e}", side.display()))?;
     let mut out = Vec::with_capacity(rows.len());
     for (i, row) in rows.into_iter().enumerate() {
         if row.end < row.start {

@@ -56,7 +56,13 @@ pub const R609CD_7C3D08: [i32; 7] = [100, 100, 100, 100, 100, 97, 97];
 pub const R609CD_5AEC04: [u32; 7] = [1, 1, 1, 1, 1, 1, 1];
 /// The five parallel voice-slot arrays read by `sub_5256A0`, and the five
 /// dwords of each in every dump (all zero, verified by the 7-dump reader).
-pub const R609CD_5256_VOICE_ADDRS: [u32; 5] = [0x0087_EE4C, 0x0087_EE44, 0x0087_EE5C, 0x0087_F314, 0x0087_F318];
+pub const R609CD_5256_VOICE_ADDRS: [u32; 5] = [
+    0x0087_EE4C,
+    0x0087_EE44,
+    0x0087_EE5C,
+    0x0087_F314,
+    0x0087_F318,
+];
 pub const R609CD_5256_VOICE_DWORDS: [[[u32; 5]; 5]; 7] = [[[0; 5]; 5]; 7];
 pub const R609CD_825D44: [u32; 7] = [0, 0, 0, 0, 0, 0, 0];
 pub const R609CD_8287C0: [u32; 7] = [8, 8, 8, 8, 8, 8, 8];

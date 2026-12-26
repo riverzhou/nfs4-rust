@@ -1,7 +1,6 @@
 use super::*;
 
 impl Renderer {
-
     /// Wait for all submitted queue work (THRASH_sync(nonzero)).
     pub fn wait_idle(&self) {
         unsafe {

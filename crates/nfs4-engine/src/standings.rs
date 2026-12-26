@@ -92,15 +92,17 @@ pub fn recompute_ranks(
     let mut order: Vec<usize> = (0..entries.len())
         .filter(|&i| is_standing_eligible(&snapshot[i], two_player, grid_slot_blocked))
         .collect();
-    order.sort_by(|&a, &b| match compare_standings(&snapshot[a], &snapshot[b]) {
-        // The retail qsort callback never returns Equal; for identical sort
-        // keys its partition step reverses the input order (this is what
-        // puts racer7..racer0 -> ranks 1..8 on the all-tied start grid).
-        // Keep that observable order while giving Rust's sort_by a total,
-        // antisymmetric comparator.
-        Ordering::Equal => b.cmp(&a),
-        other => other,
-    });
+    order.sort_by(
+        |&a, &b| match compare_standings(&snapshot[a], &snapshot[b]) {
+            // The retail qsort callback never returns Equal; for identical sort
+            // keys its partition step reverses the input order (this is what
+            // puts racer7..racer0 -> ranks 1..8 on the all-tied start grid).
+            // Keep that observable order while giving Rust's sort_by a total,
+            // antisymmetric comparator.
+            Ordering::Equal => b.cmp(&a),
+            other => other,
+        },
+    );
     for (pos, &index) in order.iter().enumerate() {
         entries[index].rank = pos as u32 + 1;
     }
@@ -176,10 +178,7 @@ mod tests {
     #[test]
     fn equal_keys_compare_equal_and_restore_retail_reverse_tie_order() {
         let entries = pairfinal_entries();
-        assert_eq!(
-            compare_standings(&entries[0], &entries[0]),
-            Ordering::Equal
-        );
+        assert_eq!(compare_standings(&entries[0], &entries[0]), Ordering::Equal);
         let mut tied: Vec<_> = (0..8)
             .map(|i| StandingEntry {
                 progress_nodes: 0,

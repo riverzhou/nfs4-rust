@@ -1,7 +1,6 @@
 use super::*;
 
 impl Renderer {
-
     pub fn white_texture(&self) -> TextureId {
         self.white_texture
     }
@@ -66,115 +65,116 @@ impl Renderer {
         unsafe {
             let mut owner = TextureCleanup::new();
             let result = (|| -> Result<TextureId> {
-            // Retail generates a mip chain only when both dimensions are > 64
-            // (sub_1002C1C0); its log reports "mips=9" for a 256x256 upload.
-            let levels = retail_mip_levels(width, height);
-            let image_info = vk::ImageCreateInfo::default()
-                .image_type(vk::ImageType::TYPE_2D)
-                .format(vk::Format::R8G8B8A8_UNORM)
-                .extent(vk::Extent3D {
+                // Retail generates a mip chain only when both dimensions are > 64
+                // (sub_1002C1C0); its log reports "mips=9" for a 256x256 upload.
+                let levels = retail_mip_levels(width, height);
+                let image_info = vk::ImageCreateInfo::default()
+                    .image_type(vk::ImageType::TYPE_2D)
+                    .format(vk::Format::R8G8B8A8_UNORM)
+                    .extent(vk::Extent3D {
+                        width,
+                        height,
+                        depth: 1,
+                    })
+                    .mip_levels(levels)
+                    .array_layers(1)
+                    .samples(vk::SampleCountFlags::TYPE_1)
+                    .tiling(vk::ImageTiling::OPTIMAL)
+                    .usage(
+                        vk::ImageUsageFlags::SAMPLED
+                            | vk::ImageUsageFlags::TRANSFER_DST
+                            | vk::ImageUsageFlags::TRANSFER_SRC,
+                    )
+                    .sharing_mode(vk::SharingMode::EXCLUSIVE)
+                    .initial_layout(vk::ImageLayout::UNDEFINED);
+                let image = self.device.create_image(&image_info, None)?;
+                owner.image = image;
+                let req = self.device.get_image_memory_requirements(image);
+                let mem_props = self
+                    .instance
+                    .get_physical_device_memory_properties(self.physical);
+                let memory = allocate_memory(
+                    &self.instance,
+                    &self.device,
+                    self.physical,
+                    &req,
+                    &mem_props,
+                    vk::MemoryPropertyFlags::DEVICE_LOCAL,
+                )?;
+                owner.memory = memory;
+                self.device.bind_image_memory(image, memory, 0)?;
+
+                let view_info = vk::ImageViewCreateInfo::default()
+                    .image(image)
+                    .view_type(vk::ImageViewType::TYPE_2D)
+                    .format(vk::Format::R8G8B8A8_UNORM)
+                    .subresource_range(
+                        vk::ImageSubresourceRange::default()
+                            .aspect_mask(vk::ImageAspectFlags::COLOR)
+                            .base_mip_level(0)
+                            .level_count(levels)
+                            .base_array_layer(0)
+                            .layer_count(1),
+                    );
+                let view = self.device.create_image_view(&view_info, None)?;
+                owner.view = view;
+
+                // Allocate/write the descriptor *before* the first async upload:
+                // after `upload_image` succeeds the GPU may already reference the
+                // image, so there must be no fallible step that could destroy it.
+                let set_layouts = [self.descriptor_layout];
+                let set_info = vk::DescriptorSetAllocateInfo::default()
+                    .descriptor_pool(self.descriptor_pool)
+                    .set_layouts(&set_layouts);
+                let descriptor = self.device.allocate_descriptor_sets(&set_info)?[0];
+                owner.descriptor = descriptor;
+                let image_info = [vk::DescriptorImageInfo::default()
+                    .image_view(view)
+                    .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
+                let sampler_info =
+                    [vk::DescriptorImageInfo::default().sampler(self.default_sampler)];
+                let buffer_info = [vk::DescriptorBufferInfo::default()
+                    .buffer(self.uniform_buffer.buffer)
+                    .offset(0)
+                    .range(UNIFORM_DATA_SIZE)];
+                let writes = [
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(descriptor)
+                        .dst_binding(0)
+                        .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                        .image_info(&image_info),
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(descriptor)
+                        .dst_binding(1)
+                        .descriptor_type(vk::DescriptorType::SAMPLER)
+                        .image_info(&sampler_info),
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(descriptor)
+                        .dst_binding(2)
+                        .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
+                        .buffer_info(&buffer_info),
+                ];
+                self.device.update_descriptor_sets(&writes, &[]);
+                self.upload_image(
+                    image,
                     width,
                     height,
-                    depth: 1,
-                })
-                .mip_levels(levels)
-                .array_layers(1)
-                .samples(vk::SampleCountFlags::TYPE_1)
-                .tiling(vk::ImageTiling::OPTIMAL)
-                .usage(
-                    vk::ImageUsageFlags::SAMPLED
-                        | vk::ImageUsageFlags::TRANSFER_DST
-                        | vk::ImageUsageFlags::TRANSFER_SRC,
-                )
-                .sharing_mode(vk::SharingMode::EXCLUSIVE)
-                .initial_layout(vk::ImageLayout::UNDEFINED);
-            let image = self.device.create_image(&image_info, None)?;
-            owner.image = image;
-            let req = self.device.get_image_memory_requirements(image);
-            let mem_props = self
-                .instance
-                .get_physical_device_memory_properties(self.physical);
-            let memory = allocate_memory(
-                &self.instance,
-                &self.device,
-                self.physical,
-                &req,
-                &mem_props,
-                vk::MemoryPropertyFlags::DEVICE_LOCAL,
-            )?;
-            owner.memory = memory;
-            self.device.bind_image_memory(image, memory, 0)?;
+                    &rgba[..expected],
+                    vk::ImageLayout::UNDEFINED,
+                )?;
 
-            let view_info = vk::ImageViewCreateInfo::default()
-                .image(image)
-                .view_type(vk::ImageViewType::TYPE_2D)
-                .format(vk::Format::R8G8B8A8_UNORM)
-                .subresource_range(
-                    vk::ImageSubresourceRange::default()
-                        .aspect_mask(vk::ImageAspectFlags::COLOR)
-                        .base_mip_level(0)
-                        .level_count(levels)
-                        .base_array_layer(0)
-                        .layer_count(1),
-                );
-            let view = self.device.create_image_view(&view_info, None)?;
-            owner.view = view;
-
-            // Allocate/write the descriptor *before* the first async upload:
-            // after `upload_image` succeeds the GPU may already reference the
-            // image, so there must be no fallible step that could destroy it.
-            let set_layouts = [self.descriptor_layout];
-            let set_info = vk::DescriptorSetAllocateInfo::default()
-                .descriptor_pool(self.descriptor_pool)
-                .set_layouts(&set_layouts);
-            let descriptor = self.device.allocate_descriptor_sets(&set_info)?[0];
-            owner.descriptor = descriptor;
-            let image_info = [vk::DescriptorImageInfo::default()
-                .image_view(view)
-                .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
-            let sampler_info = [vk::DescriptorImageInfo::default().sampler(self.default_sampler)];
-            let buffer_info = [vk::DescriptorBufferInfo::default()
-                .buffer(self.uniform_buffer.buffer)
-                .offset(0)
-                .range(UNIFORM_DATA_SIZE)];
-            let writes = [
-                vk::WriteDescriptorSet::default()
-                    .dst_set(descriptor)
-                    .dst_binding(0)
-                    .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
-                    .image_info(&image_info),
-                vk::WriteDescriptorSet::default()
-                    .dst_set(descriptor)
-                    .dst_binding(1)
-                    .descriptor_type(vk::DescriptorType::SAMPLER)
-                    .image_info(&sampler_info),
-                vk::WriteDescriptorSet::default()
-                    .dst_set(descriptor)
-                    .dst_binding(2)
-                    .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
-                    .buffer_info(&buffer_info),
-            ];
-            self.device.update_descriptor_sets(&writes, &[]);
-            self.upload_image(
-                image,
-                width,
-                height,
-                &rgba[..expected],
-                vk::ImageLayout::UNDEFINED,
-            )?;
-
-            let id = TextureId(self.textures.len() as u32);
-            self.textures.push(Texture {
-                image,
-                memory,
-                view,
-                descriptor,
-                width,
-                height,
-                dead: false,
-            });
-            log::debug!("uploaded texture {width}x{height} as id {}", id.0);
-            Ok(id)
+                let id = TextureId(self.textures.len() as u32);
+                self.textures.push(Texture {
+                    image,
+                    memory,
+                    view,
+                    descriptor,
+                    width,
+                    height,
+                    dead: false,
+                });
+                log::debug!("uploaded texture {width}x{height} as id {}", id.0);
+                Ok(id)
             })();
             if result.is_err() && !self.device_lost {
                 owner.destroy(&self.device, self.descriptor_pool);
@@ -189,98 +189,99 @@ impl Renderer {
         unsafe {
             let mut owner = TextureCleanup::new();
             let result = (|| -> Result<TextureId> {
-            let image_info = vk::ImageCreateInfo::default()
-                .image_type(vk::ImageType::TYPE_2D)
-                .format(vk::Format::R8G8B8A8_UNORM)
-                .extent(vk::Extent3D {
+                let image_info = vk::ImageCreateInfo::default()
+                    .image_type(vk::ImageType::TYPE_2D)
+                    .format(vk::Format::R8G8B8A8_UNORM)
+                    .extent(vk::Extent3D {
+                        width,
+                        height,
+                        depth: 1,
+                    })
+                    .mip_levels(1)
+                    .array_layers(1)
+                    .samples(vk::SampleCountFlags::TYPE_1)
+                    .tiling(vk::ImageTiling::OPTIMAL)
+                    .usage(
+                        vk::ImageUsageFlags::SAMPLED
+                            | vk::ImageUsageFlags::TRANSFER_DST
+                            | vk::ImageUsageFlags::TRANSFER_SRC,
+                    )
+                    .sharing_mode(vk::SharingMode::EXCLUSIVE)
+                    .initial_layout(vk::ImageLayout::UNDEFINED);
+                let image = self.device.create_image(&image_info, None)?;
+                owner.image = image;
+                let req = self.device.get_image_memory_requirements(image);
+                let mem_props = self
+                    .instance
+                    .get_physical_device_memory_properties(self.physical);
+                let memory = allocate_memory(
+                    &self.instance,
+                    &self.device,
+                    self.physical,
+                    &req,
+                    &mem_props,
+                    vk::MemoryPropertyFlags::DEVICE_LOCAL,
+                )?;
+                owner.memory = memory;
+                self.device.bind_image_memory(image, memory, 0)?;
+                let view_info = vk::ImageViewCreateInfo::default()
+                    .image(image)
+                    .view_type(vk::ImageViewType::TYPE_2D)
+                    .format(vk::Format::R8G8B8A8_UNORM)
+                    .subresource_range(
+                        vk::ImageSubresourceRange::default()
+                            .aspect_mask(vk::ImageAspectFlags::COLOR)
+                            .base_mip_level(0)
+                            .level_count(1)
+                            .base_array_layer(0)
+                            .layer_count(1),
+                    );
+                let view = self.device.create_image_view(&view_info, None)?;
+                owner.view = view;
+                let set_layouts = [self.descriptor_layout];
+                let set_info = vk::DescriptorSetAllocateInfo::default()
+                    .descriptor_pool(self.descriptor_pool)
+                    .set_layouts(&set_layouts);
+                let descriptor = self.device.allocate_descriptor_sets(&set_info)?[0];
+                owner.descriptor = descriptor;
+                let image_info = [vk::DescriptorImageInfo::default()
+                    .image_view(view)
+                    .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
+                let sampler_info =
+                    [vk::DescriptorImageInfo::default().sampler(self.default_sampler)];
+                let buffer_info = [vk::DescriptorBufferInfo::default()
+                    .buffer(self.uniform_buffer.buffer)
+                    .offset(0)
+                    .range(UNIFORM_DATA_SIZE)];
+                let writes = [
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(descriptor)
+                        .dst_binding(0)
+                        .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                        .image_info(&image_info),
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(descriptor)
+                        .dst_binding(1)
+                        .descriptor_type(vk::DescriptorType::SAMPLER)
+                        .image_info(&sampler_info),
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(descriptor)
+                        .dst_binding(2)
+                        .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
+                        .buffer_info(&buffer_info),
+                ];
+                self.device.update_descriptor_sets(&writes, &[]);
+                let id = TextureId(self.textures.len() as u32);
+                self.textures.push(Texture {
+                    image,
+                    memory,
+                    view,
+                    descriptor,
                     width,
                     height,
-                    depth: 1,
-                })
-                .mip_levels(1)
-                .array_layers(1)
-                .samples(vk::SampleCountFlags::TYPE_1)
-                .tiling(vk::ImageTiling::OPTIMAL)
-                .usage(
-                    vk::ImageUsageFlags::SAMPLED
-                        | vk::ImageUsageFlags::TRANSFER_DST
-                        | vk::ImageUsageFlags::TRANSFER_SRC,
-                )
-                .sharing_mode(vk::SharingMode::EXCLUSIVE)
-                .initial_layout(vk::ImageLayout::UNDEFINED);
-            let image = self.device.create_image(&image_info, None)?;
-            owner.image = image;
-            let req = self.device.get_image_memory_requirements(image);
-            let mem_props = self
-                .instance
-                .get_physical_device_memory_properties(self.physical);
-            let memory = allocate_memory(
-                &self.instance,
-                &self.device,
-                self.physical,
-                &req,
-                &mem_props,
-                vk::MemoryPropertyFlags::DEVICE_LOCAL,
-            )?;
-            owner.memory = memory;
-            self.device.bind_image_memory(image, memory, 0)?;
-            let view_info = vk::ImageViewCreateInfo::default()
-                .image(image)
-                .view_type(vk::ImageViewType::TYPE_2D)
-                .format(vk::Format::R8G8B8A8_UNORM)
-                .subresource_range(
-                    vk::ImageSubresourceRange::default()
-                        .aspect_mask(vk::ImageAspectFlags::COLOR)
-                        .base_mip_level(0)
-                        .level_count(1)
-                        .base_array_layer(0)
-                        .layer_count(1),
-                );
-            let view = self.device.create_image_view(&view_info, None)?;
-            owner.view = view;
-            let set_layouts = [self.descriptor_layout];
-            let set_info = vk::DescriptorSetAllocateInfo::default()
-                .descriptor_pool(self.descriptor_pool)
-                .set_layouts(&set_layouts);
-            let descriptor = self.device.allocate_descriptor_sets(&set_info)?[0];
-            owner.descriptor = descriptor;
-            let image_info = [vk::DescriptorImageInfo::default()
-                .image_view(view)
-                .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
-            let sampler_info = [vk::DescriptorImageInfo::default().sampler(self.default_sampler)];
-            let buffer_info = [vk::DescriptorBufferInfo::default()
-                .buffer(self.uniform_buffer.buffer)
-                .offset(0)
-                .range(UNIFORM_DATA_SIZE)];
-            let writes = [
-                vk::WriteDescriptorSet::default()
-                    .dst_set(descriptor)
-                    .dst_binding(0)
-                    .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
-                    .image_info(&image_info),
-                vk::WriteDescriptorSet::default()
-                    .dst_set(descriptor)
-                    .dst_binding(1)
-                    .descriptor_type(vk::DescriptorType::SAMPLER)
-                    .image_info(&sampler_info),
-                vk::WriteDescriptorSet::default()
-                    .dst_set(descriptor)
-                    .dst_binding(2)
-                    .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
-                    .buffer_info(&buffer_info),
-            ];
-            self.device.update_descriptor_sets(&writes, &[]);
-            let id = TextureId(self.textures.len() as u32);
-            self.textures.push(Texture {
-                image,
-                memory,
-                view,
-                descriptor,
-                width,
-                height,
-                dead: false,
-            });
-            Ok(id)
+                    dead: false,
+                });
+                Ok(id)
             })();
             if result.is_err() {
                 owner.destroy(&self.device, self.descriptor_pool);
@@ -709,7 +710,8 @@ impl Renderer {
             self.device.destroy_pipeline_layout(d.layout, None);
             // Destroying the pool also frees its descriptor set.
             self.device.destroy_descriptor_pool(d.pool, None);
-            self.device.destroy_descriptor_set_layout(d.set_layout, None);
+            self.device
+                .destroy_descriptor_set_layout(d.set_layout, None);
             self.device.destroy_buffer(d.buffer, None);
             self.device.free_memory(d.memory, None);
             self.device.destroy_buffer(d.color_buffer, None);

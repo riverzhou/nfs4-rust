@@ -278,14 +278,26 @@ pub struct R635LlWindow {
 }
 
 pub const R635LL_422310_WINDOWS: [R635LlWindow; 11] = [
-    R635LlWindow { screen: 0, ranges: &[(160, 340)] },
-    R635LlWindow { screen: 1, ranges: &[(650, 755)] },
-    R635LlWindow { screen: 4, ranges: &[(330, 465), (645, 700)] },
+    R635LlWindow {
+        screen: 0,
+        ranges: &[(160, 340)],
+    },
+    R635LlWindow {
+        screen: 1,
+        ranges: &[(650, 755)],
+    },
+    R635LlWindow {
+        screen: 4,
+        ranges: &[(330, 465), (645, 700)],
+    },
     R635LlWindow {
         screen: 6,
         ranges: &[(120, 145), (455, 500), (570, 615), (670, 705), (810, 920)],
     },
-    R635LlWindow { screen: 7, ranges: &[(40, 260), (315, 450), (515, 790)] },
+    R635LlWindow {
+        screen: 7,
+        ranges: &[(40, 260), (315, 450), (515, 790)],
+    },
     R635LlWindow {
         screen: 8,
         ranges: &[(80, 365), (425, 560), (615, 745), (795, 835)],
@@ -294,13 +306,22 @@ pub const R635LL_422310_WINDOWS: [R635LlWindow; 11] = [
         screen: 9,
         ranges: &[(45, 355), (395, 590), (620, 730), (770, 870)],
     },
-    R635LlWindow { screen: 13, ranges: &[(652, 945)] },
+    R635LlWindow {
+        screen: 13,
+        ranges: &[(652, 945)],
+    },
     R635LlWindow {
         screen: 14,
         ranges: &[(710, 740), (844, 858), (946, 984)],
     },
-    R635LlWindow { screen: 17, ranges: &[(650, 970)] },
-    R635LlWindow { screen: 18, ranges: &[(620, 928)] },
+    R635LlWindow {
+        screen: 17,
+        ranges: &[(650, 970)],
+    },
+    R635LlWindow {
+        screen: 18,
+        ranges: &[(620, 928)],
+    },
 ];
 
 pub const R635LL_422310_VOL_SMALL: i32 = 0x3FFF;
@@ -402,9 +423,8 @@ pub fn r635ll_422310_retune(r: u64) -> i32 {
 /// `dword_5B0634[8]` (byte@456 index) -- surface profile ids.
 pub const R635LL_44C430_PROFILE_5B0634: [u32; 8] = [0, 3, 3, 2, 3, 2, 0, 2];
 /// `dword_5B0654[16]` (byte@456 index) -- contact action codes.
-pub const R635LL_44C430_ACTION_5B0654: [u32; 16] = [
-    8, 8, 8, 18, 8, 19, 18, 18, 5, 6, 6, 6, 5, 5, 5, 0,
-];
+pub const R635LL_44C430_ACTION_5B0654: [u32; 16] =
+    [8, 8, 8, 18, 8, 19, 18, 18, 5, 6, 6, 6, 5, 5, 5, 0];
 /// `dword_5B0674[8]` (state>>16 index); this is the second half of 5B0654.
 pub const R635LL_44C430_SURFACE_5B0674: [u32; 8] = [5, 6, 6, 6, 5, 5, 5, 0];
 
@@ -495,10 +515,7 @@ pub fn r635ll_44c430_approach_score(current: f32, target: f32) -> f32 {
 
 /// The two multiplicative speed terms using `flt_593301` and `flt_593305`.
 pub fn r635ll_44c430_speed_terms(speed: f32) -> (f32, f32) {
-    (
-        speed * R635LL_44C430_F_1_15,
-        speed * R635LL_44C430_F_0_05,
-    )
+    (speed * R635LL_44C430_F_1_15, speed * R635LL_44C430_F_0_05)
 }
 
 // ---------------------------------------------------------------------------
@@ -639,7 +656,10 @@ mod tests {
         assert_eq!(obs("4AB8C0.word82650c"), all7(1));
         assert_eq!(obs("4AB8C0.list68db34"), [4, 4, 4, 4, 4, 6, 4]);
         assert_eq!(obs("4AB8C0.list68db94"), [2, 2, 2, 2, 2, 0x0071_66D5, 2]);
-        assert_eq!(obs("4AB8C0.ptr7cb094"), [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0, 0x10DC]);
+        assert_eq!(
+            obs("4AB8C0.ptr7cb094"),
+            [0x10DC, 0x10DC, 0x10DC, 0x10DC, 0x10DC, 0, 0x10DC]
+        );
         for label in [
             "4AB8C0.table_x",
             "4AB8C0.table_y",
@@ -656,9 +676,18 @@ mod tests {
         assert_eq!(obs("4AB8C0.table_alpha"), all7(0xFF));
 
         // flt_5982F0/F4/F8 == -15.0 / 16.0 / 33.0.
-        assert_eq!(obs("4AB8C0.fx"), all7(R635LL_4AB8C0_OUTLINE_DELTAS[0].to_bits()));
-        assert_eq!(obs("4AB8C0.fy"), all7(R635LL_4AB8C0_OUTLINE_DELTAS[1].to_bits()));
-        assert_eq!(obs("4AB8C0.fz"), all7(R635LL_4AB8C0_OUTLINE_DELTAS[2].to_bits()));
+        assert_eq!(
+            obs("4AB8C0.fx"),
+            all7(R635LL_4AB8C0_OUTLINE_DELTAS[0].to_bits())
+        );
+        assert_eq!(
+            obs("4AB8C0.fy"),
+            all7(R635LL_4AB8C0_OUTLINE_DELTAS[1].to_bits())
+        );
+        assert_eq!(
+            obs("4AB8C0.fz"),
+            all7(R635LL_4AB8C0_OUTLINE_DELTAS[2].to_bits())
+        );
         assert_eq!(R635LL_4AB8C0_OUTLINE_DELTAS[0], -15.0);
         assert_eq!(R635LL_4AB8C0_OUTLINE_DELTAS[1], 16.0);
         assert_eq!(R635LL_4AB8C0_OUTLINE_DELTAS[2], 33.0);
@@ -801,13 +830,25 @@ mod tests {
     fn r635ll_44c430_vehicle_step() {
         assert_eq!(obs("44C430.code"), all7(0x5652_5153));
         assert_eq!(obs("44C430.screen"), [0; 7]);
-        assert_eq!(obs("44C430.profile0"), all7(R635LL_44C430_PROFILE_5B0634[0]));
-        assert_eq!(obs("44C430.profile1"), all7(R635LL_44C430_PROFILE_5B0634[1]));
-        assert_eq!(obs("44C430.profile3"), all7(R635LL_44C430_PROFILE_5B0634[3]));
+        assert_eq!(
+            obs("44C430.profile0"),
+            all7(R635LL_44C430_PROFILE_5B0634[0])
+        );
+        assert_eq!(
+            obs("44C430.profile1"),
+            all7(R635LL_44C430_PROFILE_5B0634[1])
+        );
+        assert_eq!(
+            obs("44C430.profile3"),
+            all7(R635LL_44C430_PROFILE_5B0634[3])
+        );
         assert_eq!(obs("44C430.action0"), all7(R635LL_44C430_ACTION_5B0654[0]));
         assert_eq!(obs("44C430.action3"), all7(R635LL_44C430_ACTION_5B0654[3]));
         assert_eq!(obs("44C430.action8"), all7(R635LL_44C430_ACTION_5B0654[8]));
-        assert_eq!(obs("44C430.action15"), all7(R635LL_44C430_ACTION_5B0654[15]));
+        assert_eq!(
+            obs("44C430.action15"),
+            all7(R635LL_44C430_ACTION_5B0654[15])
+        );
         assert_eq!(obs("44C430.action8"), all7(R635LL_44C430_SURFACE_5B0674[0]));
         assert_eq!(
             R635LL_44C430_SURFACE_5B0674[..],
@@ -840,7 +881,18 @@ mod tests {
             assert_eq!(obs(label), all7(bits), "{label}");
         }
         // 676140 is cleared in the dialog dump; six other dumps keep 0.0125.
-        assert_eq!(obs("44C430.f676140"), [0x3C4C_CCCD, 0x3C4C_CCCD, 0x3C4C_CCCD, 0x3C4C_CCCD, 0x3C4C_CCCD, 0, 0x3C4C_CCCD]);
+        assert_eq!(
+            obs("44C430.f676140"),
+            [
+                0x3C4C_CCCD,
+                0x3C4C_CCCD,
+                0x3C4C_CCCD,
+                0x3C4C_CCCD,
+                0x3C4C_CCCD,
+                0,
+                0x3C4C_CCCD
+            ]
+        );
         for label in [
             "44C430.u69c",
             "44C430.u6a4",
@@ -870,7 +922,14 @@ mod tests {
             assert_eq!(f64::from_bits(bits), value, "{prefix}");
         }
 
-        for state in [0x1_0000u32, 0x2_0000, 0x3_0000, 0x4_0000, 0x5_0000, 0x6_0000] {
+        for state in [
+            0x1_0000u32,
+            0x2_0000,
+            0x3_0000,
+            0x4_0000,
+            0x5_0000,
+            0x6_0000,
+        ] {
             assert!(r635ll_44c430_state_gate(state), "{state:X}");
         }
         assert!(!r635ll_44c430_state_gate(0));
@@ -919,10 +978,7 @@ mod tests {
 
         assert!((r635ll_44c430_approach_score(0.0, 0.05) - 0.01).abs() < 1e-7);
         assert!((r635ll_44c430_approach_score(0.0, -0.05) + 0.01).abs() < 1e-7);
-        assert_eq!(
-            r635ll_44c430_approach_score(0.2, 0.3),
-            R635LL_44C430_F_0_2
-        );
+        assert_eq!(r635ll_44c430_approach_score(0.2, 0.3), R635LL_44C430_F_0_2);
         assert_eq!(
             r635ll_44c430_approach_score(-0.2, -0.3),
             -R635LL_44C430_F_0_2

@@ -620,7 +620,11 @@ mod tests {
             let name_va = u32::from_le_bytes(row[0..4].try_into().unwrap()) as usize;
             let name = retail_exe_va(&exe, name_va, 24).expect("driver name");
             let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
-            assert_eq!(std::str::from_utf8(&name[..end]).unwrap(), *want, "driver {id}");
+            assert_eq!(
+                std::str::from_utf8(&name[..end]).unwrap(),
+                *want,
+                "driver {id}"
+            );
             let c12 = u32::from_le_bytes(row[0x18..0x1c].try_into().unwrap()) as u8;
             let mask = u32::from_le_bytes(row[0x1c..0x20].try_into().unwrap()) as u8;
             assert_eq!(c12, LIVERY_C12_SELECT[id], "driver {id} c12 selector");

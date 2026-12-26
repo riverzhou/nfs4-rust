@@ -259,10 +259,7 @@ impl RetailView {
         } else {
             let aspect = width / height.max(1.0);
             let proj = camera.projection(aspect);
-            (
-                proj.x_axis.x * width * 0.5,
-                proj.y_axis.y * height * 0.5,
-            )
+            (proj.x_axis.x * width * 0.5, proj.y_axis.y * height * 0.5)
         };
         let [right, up, forward] = camera.retail_basis();
         // Retail center.y = 17h/36 (pairfinal 1020 at 2160); the x-flip path's
@@ -313,8 +310,7 @@ impl RetailView {
         let rows = [self.right, self.up, self.forward];
         let mut out = [0.0f32; 3];
         for (i, row) in rows.iter().enumerate() {
-            let s = ((f64::from(p.x) * f64::from(row[0])
-                + f64::from(p.y) * f64::from(row[1]))
+            let s = ((f64::from(p.x) * f64::from(row[0]) + f64::from(p.y) * f64::from(row[1]))
                 + f64::from(p.z) * f64::from(row[2])) as f32;
             out[i] = s + self.translation[i];
         }
@@ -355,9 +351,8 @@ impl RetailView {
         let mut out = [0.0f32; 3];
         let rows = [self.right, self.up, self.forward];
         for (i, row) in rows.iter().enumerate() {
-            let t = (dx * f64::from(row[0])
-                + dy * f64::from(row[1])
-                + dz * f64::from(row[2])) as f32;
+            let t =
+                (dx * f64::from(row[0]) + dy * f64::from(row[1]) + dz * f64::from(row[2])) as f32;
             let s = (f64::from(local[0]) * f64::from(row[0])
                 + f64::from(local[1]) * f64::from(row[1])
                 + f64::from(local[2]) * f64::from(row[2])) as f32;
@@ -548,8 +543,8 @@ impl RetailView {
     ) -> [f32; 3] {
         let dx = origin[0] - camera.x;
         let dz = origin[2] - camera.z;
-        let turns = (f64::from(dx).atan2(f64::from(dz))
-            * f64::from_bits(0x3fc4_5f30_8dcd_99b8)) as f32;
+        let turns =
+            (f64::from(dx).atan2(f64::from(dz)) * f64::from_bits(0x3fc4_5f30_8dcd_99b8)) as f32;
         let angle = f64::from(turns) * f64::from_bits(0x4019_21fb_2c75_6daf);
         let s = angle.sin() as f32;
         let c = angle.cos() as f32;
@@ -852,7 +847,11 @@ mod tests {
             ),
             (
                 [52.76069641113281, 0.3458251953125, -30.09326171875],
-                [-0.07150411605834961, 0.00019153952598571777, -0.09446954727172852],
+                [
+                    -0.07150411605834961,
+                    0.00019153952598571777,
+                    -0.09446954727172852,
+                ],
                 0x3BC9_ADA0,
                 0x3BC9_AD9F,
             ),
@@ -962,8 +961,12 @@ mod tests {
         let dz = q[2];
         assert!(((dx * dx + dz * dz) - 1.0).abs() < 1e-5, "{q:?}");
         // Opposite object direction: atan2(-10, 0) = -90 deg, local +X -> +Z.
-        let other = view.retail_billboard_camera_space([-10.0, 0.0, 0.0], [1.0, 0.0, 0.0], Vec3::ZERO);
-        assert!((other[0] + 10.0).abs() < 1e-5 && (other[2] - 1.0).abs() < 1e-5, "{other:?}");
+        let other =
+            view.retail_billboard_camera_space([-10.0, 0.0, 0.0], [1.0, 0.0, 0.0], Vec3::ZERO);
+        assert!(
+            (other[0] + 10.0).abs() < 1e-5 && (other[2] - 1.0).abs() < 1e-5,
+            "{other:?}"
+        );
     }
 
     /// Round 671: sub_509BE0's inline shadow view transform stores the 3x3

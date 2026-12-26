@@ -4,14 +4,16 @@ use super::*;
 /// memory-derived start-light atlas probe (`NFS4_START_LIGHT_ATLAS`).
 pub(crate) fn load_rgba_png(path: &std::path::Path) -> anyhow::Result<(u32, u32, Vec<u8>)> {
     use anyhow::{bail, Context};
-    let file = std::fs::File::open(path)
-        .with_context(|| format!("opening {}", path.display()))?;
+    let file = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
     let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info()?;
-    let mut buf = vec![0u8; reader
-        .output_buffer_size()
-        .ok_or_else(|| anyhow::anyhow!("PNG output buffer size overflow"))?];
+    let mut buf = vec![
+        0u8;
+        reader
+            .output_buffer_size()
+            .ok_or_else(|| anyhow::anyhow!("PNG output buffer size overflow"))?
+    ];
     let info = reader.next_frame(&mut buf)?;
     if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
         bail!(
@@ -303,15 +305,15 @@ pub(crate) fn retail_rival_texture_dir() -> Option<std::path::PathBuf> {
 /// Round728: raw RGBA PNG upload for the RDC-dumped own-car textures. The
 /// journal snapshot un-quantisation must NOT be applied here: these PNGs are
 /// GPU readbacks (already the exact sampled 8-bit texels).
-pub(crate) fn alloc_png_texture_raw(thrash: &mut ThrashDriver, path: &std::path::Path) -> Option<Texture> {
+pub(crate) fn alloc_png_texture_raw(
+    thrash: &mut ThrashDriver,
+    path: &std::path::Path,
+) -> Option<Texture> {
     match load_rgba_png(path) {
         Ok((w, h, rgba)) => match thrash.alloc_texture(w, h, &rgba) {
             Ok(t) => Some(t),
             Err(err) => {
-                log::warn!(
-                    "own-car texture {} upload failed: {err:#}",
-                    path.display()
-                );
+                log::warn!("own-car texture {} upload failed: {err:#}", path.display());
                 None
             }
         },
@@ -429,7 +431,10 @@ pub(crate) fn journal_snapshot_replication_fix(rgba: &mut [u8]) -> bool {
     changed
 }
 
-pub(crate) fn alloc_png_texture(thrash: &mut ThrashDriver, path: &std::path::Path) -> Option<Texture> {
+pub(crate) fn alloc_png_texture(
+    thrash: &mut ThrashDriver,
+    path: &std::path::Path,
+) -> Option<Texture> {
     match load_rgba_png(path) {
         Ok((w, h, mut rgba)) => {
             if journal_snapshot_replication_fix(&mut rgba) {

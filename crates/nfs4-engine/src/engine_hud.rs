@@ -1,7 +1,6 @@
 use super::*;
 
 impl Engine {
-
     pub(crate) fn load_hud(&mut self, data: &GameData, layout: &str) {
         let hud = match nfs4_assets::hud::load(data, layout) {
             Ok(h) => h,
@@ -70,7 +69,14 @@ impl Engine {
         );
     }
 
-    pub(crate) fn draw_text(&mut self, text: &str, x: f32, y: f32, scale: f32, color: u32) -> Result<()> {
+    pub(crate) fn draw_text(
+        &mut self,
+        text: &str,
+        x: f32,
+        y: f32,
+        scale: f32,
+        color: u32,
+    ) -> Result<()> {
         // The FFN glyph atlas must be sampled with point filtering: the game draws
         // the HUD on a small canvas and upscales the whole frame, so bilinear on the
         // glyph quads smears the letters.
@@ -1033,7 +1039,11 @@ impl Engine {
     /// HUD.POS rectangles are authored on a 4:3 canvas: left panels keep
     /// `x*720`, right panels are anchored to the right screen edge (which is
     /// how the retail widescreen HUD is laid out).
-    pub(crate) fn hud_rect(item: &nfs4_assets::pos::PosItem, w: f32, h: f32) -> (f32, f32, f32, f32) {
+    pub(crate) fn hud_rect(
+        item: &nfs4_assets::pos::PosItem,
+        w: f32,
+        h: f32,
+    ) -> (f32, f32, f32, f32) {
         // Measured from the retail 16:9 frames (uk_chase): the shipped POS table
         // is authored on a 4:3 canvas, but the widescreen HUD scales by ~1.65x.
         let measured: Option<(f32, f32, f32, f32)> = match item.name.as_str() {
@@ -1079,7 +1089,9 @@ impl Engine {
         let dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
         let mut texmap: HashMap<u32, Texture> = HashMap::new();
         for _ in 0..ntex {
-            let l = lines.next().ok_or_else(|| anyhow!("truncated sky plan (tex)"))?;
+            let l = lines
+                .next()
+                .ok_or_else(|| anyhow!("truncated sky plan (tex)"))?;
             let p: Vec<&str> = l.split_whitespace().collect();
             if p.len() < 5 || p[0] != "tex" {
                 bail!("bad sky-plan tex line: {l}");
@@ -1097,7 +1109,9 @@ impl Engine {
         }
         let mut ops: Vec<JournalSkyDraw> = Vec::with_capacity(ndraw);
         for _ in 0..ndraw {
-            let l = lines.next().ok_or_else(|| anyhow!("truncated sky plan (draw)"))?;
+            let l = lines
+                .next()
+                .ok_or_else(|| anyhow!("truncated sky plan (draw)"))?;
             let p: Vec<&str> = l.split_whitespace().collect();
             if p.len() < 9 || p[0] != "draw" {
                 bail!("bad sky-plan draw line: {l}");
@@ -1112,7 +1126,9 @@ impl Engine {
             let preset = p[8] != "0";
             let mut verts = Vec::with_capacity(nv);
             for _ in 0..nv {
-                let vl = lines.next().ok_or_else(|| anyhow!("truncated sky plan (vert)"))?;
+                let vl = lines
+                    .next()
+                    .ok_or_else(|| anyhow!("truncated sky plan (vert)"))?;
                 let q: Vec<&str> = vl.split_whitespace().collect();
                 if q.len() < 8 {
                     bail!("bad sky-plan vertex: {vl}");
@@ -1129,7 +1145,9 @@ impl Engine {
                 v.specular = q[5].parse::<u32>()?;
                 verts.push(v);
             }
-            let il = lines.next().ok_or_else(|| anyhow!("truncated sky plan (idx)"))?;
+            let il = lines
+                .next()
+                .ok_or_else(|| anyhow!("truncated sky plan (idx)"))?;
             let indices: Vec<u32> = il
                 .split_whitespace()
                 .map(|x| x.parse::<u32>())
@@ -1137,13 +1155,14 @@ impl Engine {
             if indices.len() != ni {
                 bail!("sky-plan index count {} != {ni}", indices.len());
             }
-            let texture = if slot < 0 {
-                None
-            } else {
-                Some(*texmap.get(&(slot as u32)).ok_or_else(|| {
-                    anyhow!("sky-plan draw uses unloaded texture slot {slot}")
-                })?)
-            };
+            let texture =
+                if slot < 0 {
+                    None
+                } else {
+                    Some(*texmap.get(&(slot as u32)).ok_or_else(|| {
+                        anyhow!("sky-plan draw uses unloaded texture slot {slot}")
+                    })?)
+                };
             ops.push(JournalSkyDraw {
                 texture,
                 fog,
@@ -1197,7 +1216,10 @@ impl Engine {
                     ops.push(JournalHudOp::State { key, bits });
                 }
                 Some("t") => {
-                    let slot: i64 = tok.get(1).ok_or_else(|| anyhow!("bad HUD-plan tex op"))?.parse()?;
+                    let slot: i64 = tok
+                        .get(1)
+                        .ok_or_else(|| anyhow!("bad HUD-plan tex op"))?
+                        .parse()?;
                     let tex = if slot < 0 {
                         None
                     } else {
@@ -1216,7 +1238,9 @@ impl Engine {
                                         .map(|n| n.starts_with(&prefix) && n.ends_with(".png"))
                                         .unwrap_or(false)
                                 })
-                                .ok_or_else(|| anyhow!("HUD-plan texture slot {s} not in {}", texdir.display()))?;
+                                .ok_or_else(|| {
+                                    anyhow!("HUD-plan texture slot {s} not in {}", texdir.display())
+                                })?;
                             let (w, h, rgba) = load_rgba_png(&entry)?;
                             let t = self.thrash.alloc_texture(w, h, &rgba)?;
                             cache.insert(s, t);
@@ -1344,8 +1368,7 @@ impl Engine {
         // engine's last scene batch may leave culling on, dropping HUD/overlay
         // triangles (map path-line residual).
         self.thrash.set_state(nfs4_gfx::thrash::state::CULL, 0u32);
-        self.thrash
-            .set_state(nfs4_gfx::thrash::state::ZWRITE, 1u32);
+        self.thrash.set_state(nfs4_gfx::thrash::state::ZWRITE, 1u32);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
         self.thrash
@@ -1371,9 +1394,7 @@ impl Engine {
             for (slot, pts, idx) in JOURNAL_TRF_DRAWS {
                 let verts: Vec<Rvx> = pts
                     .iter()
-                    .map(|&(x, y, z, rhw, color, u, v)| {
-                        Rvx::new(x * k, y * k, z, rhw, color, u, v)
-                    })
+                    .map(|&(x, y, z, rhw, color, u, v)| Rvx::new(x * k, y * k, z, rhw, color, u, v))
                     .collect();
                 self.thrash
                     .set_texture(Some(self.journal_trf_tex[if *slot == 185 { 0 } else { 1 }]));
@@ -1426,15 +1447,8 @@ impl Engine {
         self.thrash.set_texture(None);
         self.thrash.state.depth_test = false;
         let bw = lh * 16.0 / 9.0;
-        self.thrash.draw_quad(
-            0.0,
-            0.0,
-            bw,
-            120.0 * k,
-            [0.0; 4],
-            0xFF00_0000,
-            [1.0; 4],
-        )?;
+        self.thrash
+            .draw_quad(0.0, 0.0, bw, 120.0 * k, [0.0; 4], 0xFF00_0000, [1.0; 4])?;
         self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
         Ok(())
     }
@@ -1580,8 +1594,7 @@ impl Engine {
             );
             self.thrash
                 .set_texture(self.retail_hud_mirror_tex[d[0] as usize]);
-            let (fv, fi, nv, ni) =
-                (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
             let mut verts: Vec<Rvx> = Vec::with_capacity(nv);
             for j in 0..nv {
                 let v = data::VERTS[fv + j];
@@ -1673,8 +1686,7 @@ impl Engine {
             };
             self.thrash.set_texture(tex);
             let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
-            let minimap_north_up =
-                retail_hud_formula_data::minimap_north_up(self.hud_map_mode);
+            let minimap_north_up = retail_hud_formula_data::minimap_north_up(self.hud_map_mode);
             // Round 685: the retail THRASH driver (`vulkana sub_10039380`,
             // called with a6 == 0x4D155F from `sub_4D12C0`'s drawquad) shrinks
             // the 32x32-texture slot217 marker quads around their centres by
@@ -1708,14 +1720,16 @@ impl Engine {
                             )
                         })
                 }
-                _ => retail_hud_formula_data::main_vertices_with_hud_state_and_map_and_driver_scale(
-                    i,
-                    self.hud_canvas_width,
-                    minimap_half_width,
-                    minimap_north_up,
-                    marker_driver_scale,
-                    marker_positions.as_ref(),
-                ),
+                _ => {
+                    retail_hud_formula_data::main_vertices_with_hud_state_and_map_and_driver_scale(
+                        i,
+                        self.hud_canvas_width,
+                        minimap_half_width,
+                        minimap_north_up,
+                        marker_driver_scale,
+                        marker_positions.as_ref(),
+                    )
+                }
             };
             // Round671: retail `sub_4CFBE0` (HUD slot mode 2) formats the
             // current lap clock (`dword_853B5C - racer+560`; zero while the
@@ -1735,10 +1749,8 @@ impl Engine {
                 }
                 196 => {
                     if let Some(best) = self.race.best {
-                        generated = retail_hud_formula_data::hud_time_row_draw(
-                            196,
-                            &format_time(best),
-                        );
+                        generated =
+                            retail_hud_formula_data::hud_time_row_draw(196, &format_time(best));
                     }
                 }
                 // Round727: the gear indicator is the single FFN640 glyph row
@@ -1770,8 +1782,7 @@ impl Engine {
             // limit) from `sub_4D3950`.  The snapshot generator hard-codes 0.
             if i == 175 || i == 176 {
                 if let Some(speed) = self.captured_hud_speed {
-                    generated =
-                        retail_hud_formula_data::speedometer_needle_row_draw(i, speed);
+                    generated = retail_hud_formula_data::speedometer_needle_row_draw(i, speed);
                 }
             }
             // Round666: minimap marker rows158..165 (journal7147..7154,
@@ -1820,8 +1831,7 @@ impl Engine {
                     v: f32::from_bits(v[7]),
                 });
             }
-            self.thrash
-                .draw_mesh(&verts, raw_indices, [1.0; 4])?;
+            self.thrash.draw_mesh(&verts, raw_indices, [1.0; 4])?;
         }
         self.thrash.set_texture(None);
         Ok(())
@@ -1865,11 +1875,9 @@ impl Engine {
         let r725_tick = std::env::var("NFS4_R725_MIRROR_TICK").ok();
         // Round736: standard gold_state mirror geometry + textures/*.fsh win
         // over the baked R725 mirror stream and shadow PNG slots.
-        let gold = r725_tick.as_deref().and_then(|t| {
-            self.gold_state
-                .as_ref()
-                .filter(|g| g.tick.to_string() == t)
-        });
+        let gold = r725_tick
+            .as_deref()
+            .and_then(|t| self.gold_state.as_ref().filter(|g| g.tick.to_string() == t));
         let (draws, verts_src, indices_src, texs): (
             &[[u32; 7]],
             &[[u32; 8]],
@@ -1950,8 +1958,7 @@ impl Engine {
                 if flags & 16 != 0 { 1u32 } else { 0u32 },
             );
             self.thrash.set_texture(tex);
-            let (fv, fi, nv, ni) =
-                (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
+            let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
             // Round386: mirror-tail rows 182/183 (journal7392/7393
             // bezel) come from the recovered sub_4D5B60 formula.
             // The journal snapshot's last two rows (bezel) are regenerated by
@@ -1988,8 +1995,7 @@ impl Engine {
                     v: f32::from_bits(v[7]),
                 });
             }
-            self.thrash
-                .draw_mesh(&verts, raw_indices, [1.0; 4])?;
+            self.thrash.draw_mesh(&verts, raw_indices, [1.0; 4])?;
         }
         self.thrash.set_texture(None);
         Ok(())

@@ -1620,11 +1620,7 @@ pub fn retail_drawlinemesh_half_width(widescreen: bool, hud_height: f32) -> f32 
 /// snapshot's geometry for that row (pen_x, base_y, scale -- main rows
 /// 203,205,...,217) is kept: only the glyph run and ARGB change.  Returns
 /// `None` if a character has no 640.FFN glyph (caller keeps the snapshot).
-pub fn opponent_name_row_draw(
-    rank_row: usize,
-    name: &str,
-    color: u32,
-) -> Option<FormulaDraw> {
+pub fn opponent_name_row_draw(rank_row: usize, name: &str, color: u32) -> Option<FormulaDraw> {
     if rank_row >= 8 {
         return None;
     }
@@ -2038,8 +2034,7 @@ pub fn main_vertices_with_hud_state_and_map_and_driver_scale(
         ),
         // Map-route closed ribbon loop journal7010..7145 (136 segments), sub4DC260/sub4DC790.
         21..=156 => (
-            map_route_loop_rot(row, minimap_half_width, map_cos, map_sin)
-                .expect("map route loop"),
+            map_route_loop_rot(row, minimap_half_width, map_cos, map_sin).expect("map route loop"),
             4,
         ),
         // Start/finish bar across VRoad0, journal7146.
@@ -2208,171 +2203,507 @@ fn mirror_lens_flare_sprites(row: usize) -> Option<Vec<[u32; 8]>> {
 // No emulator, oracle, or captured vertex tables are used here: only the live
 // gstate1435 mirror camera constants and formulas recovered by R406-R433.
 #[derive(Clone, Copy)]
-struct SkyV { x: f32, y: f32, rhw: f32, uh: f32, vh: f32, ch: [f32; 4] }
-fn sky_v(raw: &[u32; 8]) -> SkyV {
-    let x=f32::from_bits(raw[0]); let y=f32::from_bits(raw[1]); let rhw=f32::from_bits(raw[3]);
-    let u=f32::from_bits(raw[6]); let v=f32::from_bits(raw[7]); let c=raw[4];
-    SkyV{x,y,rhw,uh:(u as f64*rhw as f64) as f32,vh:(v as f64*rhw as f64) as f32,
-        ch:[((c>>24)&255) as f32,((c>>16)&255) as f32,((c>>8)&255) as f32,(c&255) as f32]}
+struct SkyV {
+    x: f32,
+    y: f32,
+    rhw: f32,
+    uh: f32,
+    vh: f32,
+    ch: [f32; 4],
 }
-fn sky_out(v:&SkyV,p:usize)->bool { match p {0=>v.y<14.0,1=>v.y>311.0,2=>v.x<1380.0,3=>v.x>2245.0,_=>false} }
-fn sky_lerp(a:f32,b:f32,t:f32)->f32 { (a as f64-(a as f64-b as f64)*(t as f64)) as f32 }
-fn sky_cut(o:&SkyV,i:&SkyV,p:usize)->SkyV {
-    let (oc,ic,bound)=match p{0=>(o.y,i.y,14.0f32),1=>(o.y,i.y,311.0),2=>(o.x,i.x,1380.0),3=>(o.x,i.x,2245.0),_=>unreachable!()};
-    let t=((oc as f64-bound as f64)/(oc as f64-ic as f64)) as f32;
-    let mut z=SkyV{x:sky_lerp(o.x,i.x,t),y:sky_lerp(o.y,i.y,t),rhw:sky_lerp(o.rhw,i.rhw,t),uh:sky_lerp(o.uh,i.uh,t),vh:sky_lerp(o.vh,i.vh,t),ch:[0.0;4]};
-    for k in 0..4{z.ch[k]=sky_lerp(o.ch[k],i.ch[k],t);}
-    if p==0{z.y=14.0}else if p==1{z.y=311.0}else if p==2{z.x=1380.0}else{z.x=2245.0}
+fn sky_v(raw: &[u32; 8]) -> SkyV {
+    let x = f32::from_bits(raw[0]);
+    let y = f32::from_bits(raw[1]);
+    let rhw = f32::from_bits(raw[3]);
+    let u = f32::from_bits(raw[6]);
+    let v = f32::from_bits(raw[7]);
+    let c = raw[4];
+    SkyV {
+        x,
+        y,
+        rhw,
+        uh: (u as f64 * rhw as f64) as f32,
+        vh: (v as f64 * rhw as f64) as f32,
+        ch: [
+            ((c >> 24) & 255) as f32,
+            ((c >> 16) & 255) as f32,
+            ((c >> 8) & 255) as f32,
+            (c & 255) as f32,
+        ],
+    }
+}
+fn sky_out(v: &SkyV, p: usize) -> bool {
+    match p {
+        0 => v.y < 14.0,
+        1 => v.y > 311.0,
+        2 => v.x < 1380.0,
+        3 => v.x > 2245.0,
+        _ => false,
+    }
+}
+fn sky_lerp(a: f32, b: f32, t: f32) -> f32 {
+    (a as f64 - (a as f64 - b as f64) * (t as f64)) as f32
+}
+fn sky_cut(o: &SkyV, i: &SkyV, p: usize) -> SkyV {
+    let (oc, ic, bound) = match p {
+        0 => (o.y, i.y, 14.0f32),
+        1 => (o.y, i.y, 311.0),
+        2 => (o.x, i.x, 1380.0),
+        3 => (o.x, i.x, 2245.0),
+        _ => unreachable!(),
+    };
+    let t = ((oc as f64 - bound as f64) / (oc as f64 - ic as f64)) as f32;
+    let mut z = SkyV {
+        x: sky_lerp(o.x, i.x, t),
+        y: sky_lerp(o.y, i.y, t),
+        rhw: sky_lerp(o.rhw, i.rhw, t),
+        uh: sky_lerp(o.uh, i.uh, t),
+        vh: sky_lerp(o.vh, i.vh, t),
+        ch: [0.0; 4],
+    };
+    for k in 0..4 {
+        z.ch[k] = sky_lerp(o.ch[k], i.ch[k], t);
+    }
+    if p == 0 {
+        z.y = 14.0
+    } else if p == 1 {
+        z.y = 311.0
+    } else if p == 2 {
+        z.x = 1380.0
+    } else {
+        z.x = 2245.0
+    }
     z
 }
-fn sky_clip(mut poly:Vec<SkyV>)->Vec<SkyV>{
-    for p in [1usize,0,2,3]{
-        if !poly.iter().any(|v|sky_out(v,p)){continue;}
-        let mut out=Vec::new();let mut prev=*poly.last().unwrap();let mut po=sky_out(&prev,p);
-        for cur in &poly{let co=sky_out(cur,p);if !co{if po{out.push(sky_cut(&prev,cur,p));}out.push(*cur);}else if !po{out.push(sky_cut(&prev,cur,p));}prev=*cur;po=co;}
-        poly=out;if poly.len()<3{return vec![];}
+fn sky_clip(mut poly: Vec<SkyV>) -> Vec<SkyV> {
+    for p in [1usize, 0, 2, 3] {
+        if !poly.iter().any(|v| sky_out(v, p)) {
+            continue;
+        }
+        let mut out = Vec::new();
+        let mut prev = *poly.last().unwrap();
+        let mut po = sky_out(&prev, p);
+        for cur in &poly {
+            let co = sky_out(cur, p);
+            if !co {
+                if po {
+                    out.push(sky_cut(&prev, cur, p));
+                }
+                out.push(*cur);
+            } else if !po {
+                out.push(sky_cut(&prev, cur, p));
+            }
+            prev = *cur;
+            po = co;
+        }
+        poly = out;
+        if poly.len() < 3 {
+            return vec![];
+        }
     }
     poly
 }
-fn sky_pack(v:&SkyV)->[u32;8]{
-    let inv=(1.0f64/v.rhw as f64) as f32;
-    let u=(v.uh as f64*inv as f64) as f32;let vv=(v.vh as f64*inv as f64) as f32;
-    let z=(0.2f32 as f64*((1.0f64-v.rhw as f64) as f32) as f64) as f32;
-    let mut c=[0u32;4];for k in 0..4{c[k]=((v.ch[k] as f64+0.5).floor() as i64).clamp(0,255) as u32;}
-    [v.x.to_bits(),v.y.to_bits(),z.to_bits(),v.rhw.to_bits(),(c[0]<<24)|(c[1]<<16)|(c[2]<<8)|c[3],0,u.to_bits(),vv.to_bits()]
-}
-fn sky_world_arrays(bottom_y_bits:u32,top_y_bits:u32)->(Vec<[f32;3]>,Vec<[f32;3]>) {
-    let fx=-0.8035888671875f32; let fz=0.581573486328125f32;
-    let norm=((fx as f64)*(fx as f64)+(fz as f64)*(fz as f64)).sqrt();
-    let ux=(fx as f64/norm) as f32; let uz=(fz as f64/norm) as f32;
-    let angle=(ux as f64).atan2(uz as f64)*0.159154958f64;
-    let v23=(((angle+0.5) as f32) as f64+0.22) as f32;
-    let frac=((v23 as f64*16.0)-9.0) as f32;
-    let vb=[(1200.0f64*ux as f64) as f32,0.0f32,(1200.0f64*uz as f64) as f32];
-    let ax=-ux as f64; let az=-uz as f64; let bx=-ux as f64; let by=1.0f64; let bz=-uz as f64;
-    let cx=(-az)*by; let cy=az*bx-ax*bz; let cz=ax*by;
-    let clen=(cx*cx+cy*cy+cz*cz).sqrt();
-    let sd=[(cx/clen) as f32,(cy/clen) as f32,(cz/clen) as f32];
-    let v27=(((1200.0f64*6.283180236816406f64) as f32 as f64)*0.0625) as f32;
-    let step=[(sd[0] as f64*v27 as f64) as f32,(sd[1] as f64*v27 as f64) as f32,(sd[2] as f64*v27 as f64) as f32];
-    let va=[vb[0]+step[0],vb[1]+step[1],vb[2]+step[2]];
-    let step2=[va[0]-vb[0],va[1]-vb[1],va[2]-vb[2]];
-    let seedx=vb[0]-(((8.0f64+frac as f64)*(step2[0] as f64)) as f32);
-    let seedz=vb[2]-(((8.0f64+frac as f64)*(step2[2] as f64)) as f32);
-    let bottom_y=f32::from_bits(bottom_y_bits); let top_y=f32::from_bits(top_y_bits);
-    let dx=f32::from_bits(0x438a2408); let dz=f32::from_bits(0x43bee030);
-    let mut bot=Vec::new();let mut top=Vec::new();let mut x=seedx;let mut z=seedz;
-    for _ in 0..17 { bot.push([x,bottom_y,z]);top.push([x,top_y,z]);x+=dx;z+=dz; }
-    (bot,top)
-}
-fn sky_project(world:&[[f32;3]])->Vec<[f32;4]> {
-    let right=[0.5862345099449158f32,-3.725290298461914e-7f32,0.8100292682647705f32];
-    let up=[0.1021728515625f32,0.991973876953125f32,-0.073944091796875f32];
-    let fwd=[-0.8035888671875f32,0.12615966796875f32,0.581573486328125f32];
-    let foc=-325.91259765625f32; let cx_screen=1812.5f32; let cy_screen=104.0f32;
-    world.iter().map(|w|{
-        let d=[w[0] as f64,w[1] as f64,w[2] as f64];
-        let dot=|a:&[f32;3]| (((a[0] as f64)*d[0])+((a[1] as f64)*d[1])+((a[2] as f64)*d[2])) as f32;
-        let v13=dot(&right);let v14=dot(&up);let v15=dot(&fwd);
-        let rhw=(1.0f64/v15 as f64) as f32;
-        let xo=((foc as f64)*(rhw as f64)*(v13 as f64)+(cx_screen as f64)) as f32;
-        let yo=((foc as f64)*(rhw as f64)*(v14 as f64)+(cy_screen as f64)) as f32;
-        [xo,yo,v15,rhw]
-    }).collect()
-}
-fn sky_raw_arrays(top_y_bits:u32,bottom_y_bits:u32)->(Vec<[f32;4]>,Vec<[f32;4]>) {
-    let (botw,topw)=sky_world_arrays(bottom_y_bits,top_y_bits);
-    (sky_project(&botw),sky_project(&topw))
-}
-fn sky_pano_raw_arrays()->(Vec<[f32;4]>,Vec<[f32;4]>,Vec<[f32;4]>) {
-    // R442: v72 low world y=-88.642097473..., v69 high y=241.357910156...
-    let (v72w,v69w)=sky_world_arrays(0xc2b148c1,0x43715ba0);
-    let mut v70=Vec::new();let mut v71=Vec::new();
-    for i in 0..16 {
-        let v76=[(v69w[i][0]-v72w[i][0]),(v69w[i][1]-v72w[i][1]),(v69w[i][2]-v72w[i][2])];
-        let v77=v76; // flt_7C8B20[i] == 1.0
-        let mut p70=[v72w[i][0]+v77[0],v72w[i][1]+v77[1],v72w[i][2]+v77[2]];
-        let p71=[v72w[i+1][0]+v77[0],v72w[i+1][1]+v77[1],v72w[i+1][2]+v77[2]];
-        let v76b=[p70[0]-p71[0],p70[1]-p71[1],p70[2]-p71[2]];
-        let v77b=[v76b[0]*0.009999999776482582f32,v76b[1]*0.009999999776482582f32,v76b[2]*0.009999999776482582f32];
-        p70=[p70[0]+v77b[0],p70[1]+v77b[1],p70[2]+v77b[2]];
-        v70.push(p70);v71.push(p71);
+fn sky_pack(v: &SkyV) -> [u32; 8] {
+    let inv = (1.0f64 / v.rhw as f64) as f32;
+    let u = (v.uh as f64 * inv as f64) as f32;
+    let vv = (v.vh as f64 * inv as f64) as f32;
+    let z = (0.2f32 as f64 * ((1.0f64 - v.rhw as f64) as f32) as f64) as f32;
+    let mut c = [0u32; 4];
+    for k in 0..4 {
+        c[k] = ((v.ch[k] as f64 + 0.5).floor() as i64).clamp(0, 255) as u32;
     }
-    (sky_project(&v72w),sky_project(&v70),sky_project(&v71))
+    [
+        v.x.to_bits(),
+        v.y.to_bits(),
+        z.to_bits(),
+        v.rhw.to_bits(),
+        (c[0] << 24) | (c[1] << 16) | (c[2] << 8) | c[3],
+        0,
+        u.to_bits(),
+        vv.to_bits(),
+    ]
 }
-fn sky_lower_draw(row:usize)->Option<FormulaDraw>{
-    if !(17..=31).contains(&row){return None;}
+fn sky_world_arrays(bottom_y_bits: u32, top_y_bits: u32) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
+    let fx = -0.8035888671875f32;
+    let fz = 0.581573486328125f32;
+    let norm = ((fx as f64) * (fx as f64) + (fz as f64) * (fz as f64)).sqrt();
+    let ux = (fx as f64 / norm) as f32;
+    let uz = (fz as f64 / norm) as f32;
+    let angle = (ux as f64).atan2(uz as f64) * 0.159154958f64;
+    let v23 = (((angle + 0.5) as f32) as f64 + 0.22) as f32;
+    let frac = ((v23 as f64 * 16.0) - 9.0) as f32;
+    let vb = [
+        (1200.0f64 * ux as f64) as f32,
+        0.0f32,
+        (1200.0f64 * uz as f64) as f32,
+    ];
+    let ax = -ux as f64;
+    let az = -uz as f64;
+    let bx = -ux as f64;
+    let by = 1.0f64;
+    let bz = -uz as f64;
+    let cx = (-az) * by;
+    let cy = az * bx - ax * bz;
+    let cz = ax * by;
+    let clen = (cx * cx + cy * cy + cz * cz).sqrt();
+    let sd = [(cx / clen) as f32, (cy / clen) as f32, (cz / clen) as f32];
+    let v27 = (((1200.0f64 * 6.283180236816406f64) as f32 as f64) * 0.0625) as f32;
+    let step = [
+        (sd[0] as f64 * v27 as f64) as f32,
+        (sd[1] as f64 * v27 as f64) as f32,
+        (sd[2] as f64 * v27 as f64) as f32,
+    ];
+    let va = [vb[0] + step[0], vb[1] + step[1], vb[2] + step[2]];
+    let step2 = [va[0] - vb[0], va[1] - vb[1], va[2] - vb[2]];
+    let seedx = vb[0] - (((8.0f64 + frac as f64) * (step2[0] as f64)) as f32);
+    let seedz = vb[2] - (((8.0f64 + frac as f64) * (step2[2] as f64)) as f32);
+    let bottom_y = f32::from_bits(bottom_y_bits);
+    let top_y = f32::from_bits(top_y_bits);
+    let dx = f32::from_bits(0x438a2408);
+    let dz = f32::from_bits(0x43bee030);
+    let mut bot = Vec::new();
+    let mut top = Vec::new();
+    let mut x = seedx;
+    let mut z = seedz;
+    for _ in 0..17 {
+        bot.push([x, bottom_y, z]);
+        top.push([x, top_y, z]);
+        x += dx;
+        z += dz;
+    }
+    (bot, top)
+}
+fn sky_project(world: &[[f32; 3]]) -> Vec<[f32; 4]> {
+    let right = [
+        0.5862345099449158f32,
+        -3.725290298461914e-7f32,
+        0.8100292682647705f32,
+    ];
+    let up = [
+        0.1021728515625f32,
+        0.991973876953125f32,
+        -0.073944091796875f32,
+    ];
+    let fwd = [
+        -0.8035888671875f32,
+        0.12615966796875f32,
+        0.581573486328125f32,
+    ];
+    let foc = -325.91259765625f32;
+    let cx_screen = 1812.5f32;
+    let cy_screen = 104.0f32;
+    world
+        .iter()
+        .map(|w| {
+            let d = [w[0] as f64, w[1] as f64, w[2] as f64];
+            let dot = |a: &[f32; 3]| {
+                (((a[0] as f64) * d[0]) + ((a[1] as f64) * d[1]) + ((a[2] as f64) * d[2])) as f32
+            };
+            let v13 = dot(&right);
+            let v14 = dot(&up);
+            let v15 = dot(&fwd);
+            let rhw = (1.0f64 / v15 as f64) as f32;
+            let xo = ((foc as f64) * (rhw as f64) * (v13 as f64) + (cx_screen as f64)) as f32;
+            let yo = ((foc as f64) * (rhw as f64) * (v14 as f64) + (cy_screen as f64)) as f32;
+            [xo, yo, v15, rhw]
+        })
+        .collect()
+}
+fn sky_raw_arrays(top_y_bits: u32, bottom_y_bits: u32) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
+    let (botw, topw) = sky_world_arrays(bottom_y_bits, top_y_bits);
+    (sky_project(&botw), sky_project(&topw))
+}
+fn sky_pano_raw_arrays() -> (Vec<[f32; 4]>, Vec<[f32; 4]>, Vec<[f32; 4]>) {
+    // R442: v72 low world y=-88.642097473..., v69 high y=241.357910156...
+    let (v72w, v69w) = sky_world_arrays(0xc2b148c1, 0x43715ba0);
+    let mut v70 = Vec::new();
+    let mut v71 = Vec::new();
+    for i in 0..16 {
+        let v76 = [
+            (v69w[i][0] - v72w[i][0]),
+            (v69w[i][1] - v72w[i][1]),
+            (v69w[i][2] - v72w[i][2]),
+        ];
+        let v77 = v76; // flt_7C8B20[i] == 1.0
+        let mut p70 = [
+            v72w[i][0] + v77[0],
+            v72w[i][1] + v77[1],
+            v72w[i][2] + v77[2],
+        ];
+        let p71 = [
+            v72w[i + 1][0] + v77[0],
+            v72w[i + 1][1] + v77[1],
+            v72w[i + 1][2] + v77[2],
+        ];
+        let v76b = [p70[0] - p71[0], p70[1] - p71[1], p70[2] - p71[2]];
+        let v77b = [
+            v76b[0] * 0.009999999776482582f32,
+            v76b[1] * 0.009999999776482582f32,
+            v76b[2] * 0.009999999776482582f32,
+        ];
+        p70 = [p70[0] + v77b[0], p70[1] + v77b[1], p70[2] + v77b[2]];
+        v70.push(p70);
+        v71.push(p71);
+    }
+    (sky_project(&v72w), sky_project(&v70), sky_project(&v71))
+}
+fn sky_lower_draw(row: usize) -> Option<FormulaDraw> {
+    if !(17..=31).contains(&row) {
+        return None;
+    }
     // Lower builder independently rounds world Y; bits recovered from its Unicorn
     // sub_4CA930 inputs: top=-8.64208984375, bottom=-1208.64208984375.
-    let (bot,top)=sky_raw_arrays(0xc10a4600,0xc497148c);
-    let mut recs=Vec::new();
+    let (bot, top) = sky_raw_arrays(0xc10a4600, 0xc497148c);
+    let mut recs = Vec::new();
     for i in 0..16 {
-        let mut rec=[[0u32;8];4];
-        let cols=[(top[i],0u32,0u32),(top[i+1],0x3f800000,0),(bot[i+1],0x3f800000,0x3f800000),(bot[i],0,0x3f800000)];
-        for (k,(p,u,v)) in cols.into_iter().enumerate(){
-            rec[k]=[p[0].to_bits(),p[1].to_bits(),p[2].to_bits(),p[3].to_bits(),0xff667573,0,u,v];
+        let mut rec = [[0u32; 8]; 4];
+        let cols = [
+            (top[i], 0u32, 0u32),
+            (top[i + 1], 0x3f800000, 0),
+            (bot[i + 1], 0x3f800000, 0x3f800000),
+            (bot[i], 0, 0x3f800000),
+        ];
+        for (k, (p, u, v)) in cols.into_iter().enumerate() {
+            rec[k] = [
+                p[0].to_bits(),
+                p[1].to_bits(),
+                p[2].to_bits(),
+                p[3].to_bits(),
+                0xff667573,
+                0,
+                u,
+                v,
+            ];
         }
         recs.push(rec);
     }
-    let map:[(usize,u8,u32,u8);15]=[
-        (4,0,2,1),(5,0,2,0),(5,1,1,0),(6,0,2,0),(6,1,1,0),(7,0,2,0),(7,1,1,0),
-        (8,0,2,0),(8,1,1,0),(9,0,2,0),(9,1,1,0),(10,0,2,0),(10,1,1,0),(11,0,1,0),(11,1,2,0)];
-    let (ri,tri,count,rot)=map[row-17];
-    let r=&recs[ri];let sel=if tri==0{[r[0],r[1],r[2]]}else{[r[0],r[2],r[3]]};
-    let poly:Vec<SkyV>=sel.iter().map(|v|sky_v(v)).collect();
-    let poly=sky_clip(poly);if poly.len()<3{return None;}
-    let n=poly.len();let packed:Vec<[u32;8]>=(0..n).map(|k|sky_pack(&poly[(k+n-rot as usize)%n])).collect();
-    if count==1{return Some(FormulaDraw{indices:(0..3u32).collect(),vertices:packed});}
-    let verts=vec![packed[0],packed[1],packed[2],packed[0],packed[2],packed[3]];
-    Some(FormulaDraw{indices:(0..6u32).collect(),vertices:verts})
+    let map: [(usize, u8, u32, u8); 15] = [
+        (4, 0, 2, 1),
+        (5, 0, 2, 0),
+        (5, 1, 1, 0),
+        (6, 0, 2, 0),
+        (6, 1, 1, 0),
+        (7, 0, 2, 0),
+        (7, 1, 1, 0),
+        (8, 0, 2, 0),
+        (8, 1, 1, 0),
+        (9, 0, 2, 0),
+        (9, 1, 1, 0),
+        (10, 0, 2, 0),
+        (10, 1, 1, 0),
+        (11, 0, 1, 0),
+        (11, 1, 2, 0),
+    ];
+    let (ri, tri, count, rot) = map[row - 17];
+    let r = &recs[ri];
+    let sel = if tri == 0 {
+        [r[0], r[1], r[2]]
+    } else {
+        [r[0], r[2], r[3]]
+    };
+    let poly: Vec<SkyV> = sel.iter().map(|v| sky_v(v)).collect();
+    let poly = sky_clip(poly);
+    if poly.len() < 3 {
+        return None;
+    }
+    let n = poly.len();
+    let packed: Vec<[u32; 8]> = (0..n)
+        .map(|k| sky_pack(&poly[(k + n - rot as usize) % n]))
+        .collect();
+    if count == 1 {
+        return Some(FormulaDraw {
+            indices: (0..3u32).collect(),
+            vertices: packed,
+        });
+    }
+    let verts = vec![
+        packed[0], packed[1], packed[2], packed[0], packed[2], packed[3],
+    ];
+    Some(FormulaDraw {
+        indices: (0..6u32).collect(),
+        vertices: verts,
+    })
 }
-fn sky_pano_edges_draw(row:usize)->Option<FormulaDraw>{
+fn sky_pano_edges_draw(row: usize) -> Option<FormulaDraw> {
     // R442 pure pano world->v72/v70/v71 projection. Pano vertex u/v bytes zero;
     // actual UV seeds come from record header +0x20.
-    let (o1,o2,o3)=sky_pano_raw_arrays();
+    let (o1, o2, o3) = sky_pano_raw_arrays();
     // Each pano record uses v0=o2[i], v1=o3[i], v2=o1[i+1], v3=o1[i].
-    let recs:Vec<Vec<[f32;4]>>=vec![vec![o2[4],o3[4],o1[5],o1[4]],vec![o2[11],o3[11],o1[12],o1[11]]];
-    let (rec,tri,count,rot)=match row{32=>(&recs[0],0u8,2u32,1u8),33=>(&recs[0],1,1,0),40=>(&recs[1],0,1,0),41=>(&recs[1],1,2,1),_=>return None};
-    let uv=[0u32,0,0x3f800000,0,0x3f800000,0x3f800000,0,0x3f800000];
-    let raw:Vec<[u32;8]>=(0..4).map(|k|[rec[k][0].to_bits(),rec[k][1].to_bits(),rec[k][2].to_bits(),rec[k][3].to_bits(),0xffffffff,0,uv[2*k],uv[2*k+1]]).collect();
-    let sel=if tri==0{vec![raw[0],raw[1],raw[2]]}else{vec![raw[0],raw[2],raw[3]]};
-    let poly:Vec<SkyV>=sel.iter().map(|v|sky_v(v)).collect();let poly=sky_clip(poly);if poly.len()<3{return None;}
-    let n=poly.len();let packed:Vec<[u32;8]>=(0..n).map(|k|sky_pack(&poly[(k+n-rot as usize)%n])).collect();
-    if count==1{return Some(FormulaDraw{indices:(0..3u32).collect(),vertices:packed});}
-    let verts=vec![packed[0],packed[1],packed[2],packed[0],packed[2],packed[3]];Some(FormulaDraw{indices:(0..6u32).collect(),vertices:verts})
+    let recs: Vec<Vec<[f32; 4]>> = vec![
+        vec![o2[4], o3[4], o1[5], o1[4]],
+        vec![o2[11], o3[11], o1[12], o1[11]],
+    ];
+    let (rec, tri, count, rot) = match row {
+        32 => (&recs[0], 0u8, 2u32, 1u8),
+        33 => (&recs[0], 1, 1, 0),
+        40 => (&recs[1], 0, 1, 0),
+        41 => (&recs[1], 1, 2, 1),
+        _ => return None,
+    };
+    let uv = [
+        0u32, 0, 0x3f800000, 0, 0x3f800000, 0x3f800000, 0, 0x3f800000,
+    ];
+    let raw: Vec<[u32; 8]> = (0..4)
+        .map(|k| {
+            [
+                rec[k][0].to_bits(),
+                rec[k][1].to_bits(),
+                rec[k][2].to_bits(),
+                rec[k][3].to_bits(),
+                0xffffffff,
+                0,
+                uv[2 * k],
+                uv[2 * k + 1],
+            ]
+        })
+        .collect();
+    let sel = if tri == 0 {
+        vec![raw[0], raw[1], raw[2]]
+    } else {
+        vec![raw[0], raw[2], raw[3]]
+    };
+    let poly: Vec<SkyV> = sel.iter().map(|v| sky_v(v)).collect();
+    let poly = sky_clip(poly);
+    if poly.len() < 3 {
+        return None;
+    }
+    let n = poly.len();
+    let packed: Vec<[u32; 8]> = (0..n)
+        .map(|k| sky_pack(&poly[(k + n - rot as usize) % n]))
+        .collect();
+    if count == 1 {
+        return Some(FormulaDraw {
+            indices: (0..3u32).collect(),
+            vertices: packed,
+        });
+    }
+    let verts = vec![
+        packed[0], packed[1], packed[2], packed[0], packed[2], packed[3],
+    ];
+    Some(FormulaDraw {
+        indices: (0..6u32).collect(),
+        vertices: verts,
+    })
 }
-fn sky_upper_draw(row:usize)->Option<FormulaDraw>{
-    if !(1..=15).contains(&row){return None;}
-    let (bot,top)=sky_raw_arrays(0x44a16b74,0xc10a460a);
-    const B0:[u32;16]=[0xff8282a0,0xff919196,0xffa0a08c,0xffafaf82,0xffbebe78,0xffcdcd6e,0xffdcdc64,0xffdcdc64,0xffcdcd6e,0xffbebe78,0xffafaf82,0xffa0a08c,0xff919196,0xff8282a0,0xff7373aa,0xff7373aa];
-    const B3:[u32;16]=[0xff919196,0xffa0a08c,0xffafaf82,0xffbebe78,0xffcdcd6e,0xffdcdc64,0xffdcdc64,0xffcdcd6e,0xffbebe78,0xffafaf82,0xffa0a08c,0xff919196,0xff8282a0,0xff7373aa,0xff7373aa,0xff8282a0];
-    let mut recs=Vec::new();
+fn sky_upper_draw(row: usize) -> Option<FormulaDraw> {
+    if !(1..=15).contains(&row) {
+        return None;
+    }
+    let (bot, top) = sky_raw_arrays(0x44a16b74, 0xc10a460a);
+    const B0: [u32; 16] = [
+        0xff8282a0, 0xff919196, 0xffa0a08c, 0xffafaf82, 0xffbebe78, 0xffcdcd6e, 0xffdcdc64,
+        0xffdcdc64, 0xffcdcd6e, 0xffbebe78, 0xffafaf82, 0xffa0a08c, 0xff919196, 0xff8282a0,
+        0xff7373aa, 0xff7373aa,
+    ];
+    const B3: [u32; 16] = [
+        0xff919196, 0xffa0a08c, 0xffafaf82, 0xffbebe78, 0xffcdcd6e, 0xffdcdc64, 0xffdcdc64,
+        0xffcdcd6e, 0xffbebe78, 0xffafaf82, 0xffa0a08c, 0xff919196, 0xff8282a0, 0xff7373aa,
+        0xff7373aa, 0xff8282a0,
+    ];
+    let mut recs = Vec::new();
     for i in 0..16 {
-        let mut rec=[[0u32;8];4];
-        rec[0]=[bot[i][0].to_bits(),bot[i][1].to_bits(),bot[i][2].to_bits(),bot[i][3].to_bits(),B0[i],0,0,0];
-        rec[1]=[top[i][0].to_bits(),top[i][1].to_bits(),top[i][2].to_bits(),top[i][3].to_bits(),0xffa0a0c8,8,0x3f800000,0];
-        rec[2]=[top[i+1][0].to_bits(),top[i+1][1].to_bits(),top[i+1][2].to_bits(),top[i+1][3].to_bits(),0xffa0a0c8,8,0x3f800000,0x3f800000];
-        rec[3]=[bot[i+1][0].to_bits(),bot[i+1][1].to_bits(),bot[i+1][2].to_bits(),bot[i+1][3].to_bits(),B3[i],0,0,0x3f800000];
+        let mut rec = [[0u32; 8]; 4];
+        rec[0] = [
+            bot[i][0].to_bits(),
+            bot[i][1].to_bits(),
+            bot[i][2].to_bits(),
+            bot[i][3].to_bits(),
+            B0[i],
+            0,
+            0,
+            0,
+        ];
+        rec[1] = [
+            top[i][0].to_bits(),
+            top[i][1].to_bits(),
+            top[i][2].to_bits(),
+            top[i][3].to_bits(),
+            0xffa0a0c8,
+            8,
+            0x3f800000,
+            0,
+        ];
+        rec[2] = [
+            top[i + 1][0].to_bits(),
+            top[i + 1][1].to_bits(),
+            top[i + 1][2].to_bits(),
+            top[i + 1][3].to_bits(),
+            0xffa0a0c8,
+            8,
+            0x3f800000,
+            0x3f800000,
+        ];
+        rec[3] = [
+            bot[i + 1][0].to_bits(),
+            bot[i + 1][1].to_bits(),
+            bot[i + 1][2].to_bits(),
+            bot[i + 1][3].to_bits(),
+            B3[i],
+            0,
+            0,
+            0x3f800000,
+        ];
         recs.push(rec);
     }
     // journal row -> (record i, triangle ordering, count, cyclic alignment).
-    let map:[(usize,u8,u32,u8);15]=[
-        (4,1,2,2),(5,0,1,0),(5,1,2,1),(6,0,1,0),(6,1,2,1),(7,0,1,0),(7,1,2,1),
-        (8,0,1,0),(8,1,2,1),(9,0,1,0),(9,1,2,1),(10,0,1,0),(10,1,2,1),(11,0,1,0),(11,1,2,0)];
-    let (ri,tri,count,rot)=map[row-1];
-    let r=&recs[ri];let sel=if tri==0{[r[0],r[1],r[2]]}else{[r[0],r[2],r[3]]};
-    let poly:Vec<SkyV>=sel.iter().map(|v|sky_v(v)).collect();
-    let poly=sky_clip(poly);if poly.len()<3{return None;}
-    let n=poly.len();let packed:Vec<[u32;8]>=(0..n).map(|k|sky_pack(&poly[(k+n-rot as usize)%n])).collect();
-    if count==1{return Some(FormulaDraw{indices:indices(3),vertices:packed});}
-    let verts=vec![packed[0],packed[1],packed[2],packed[0],packed[2],packed[3]];
-    Some(FormulaDraw{indices:(0..6u32).collect(),vertices:verts})
+    let map: [(usize, u8, u32, u8); 15] = [
+        (4, 1, 2, 2),
+        (5, 0, 1, 0),
+        (5, 1, 2, 1),
+        (6, 0, 1, 0),
+        (6, 1, 2, 1),
+        (7, 0, 1, 0),
+        (7, 1, 2, 1),
+        (8, 0, 1, 0),
+        (8, 1, 2, 1),
+        (9, 0, 1, 0),
+        (9, 1, 2, 1),
+        (10, 0, 1, 0),
+        (10, 1, 2, 1),
+        (11, 0, 1, 0),
+        (11, 1, 2, 0),
+    ];
+    let (ri, tri, count, rot) = map[row - 1];
+    let r = &recs[ri];
+    let sel = if tri == 0 {
+        [r[0], r[1], r[2]]
+    } else {
+        [r[0], r[2], r[3]]
+    };
+    let poly: Vec<SkyV> = sel.iter().map(|v| sky_v(v)).collect();
+    let poly = sky_clip(poly);
+    if poly.len() < 3 {
+        return None;
+    }
+    let n = poly.len();
+    let packed: Vec<[u32; 8]> = (0..n)
+        .map(|k| sky_pack(&poly[(k + n - rot as usize) % n]))
+        .collect();
+    if count == 1 {
+        return Some(FormulaDraw {
+            indices: indices(3),
+            vertices: packed,
+        });
+    }
+    let verts = vec![
+        packed[0], packed[1], packed[2], packed[0], packed[2], packed[3],
+    ];
+    Some(FormulaDraw {
+        indices: (0..6u32).collect(),
+        vertices: verts,
+    })
 }
 
 pub fn mirror_vertices(row: usize) -> Option<FormulaDraw> {
-    if let Some(g) = sky_upper_draw(row) { return Some(g); }
-    if let Some(g) = sky_pano_edges_draw(row) { return Some(g); }
-    if let Some(g) = sky_lower_draw(row) { return Some(g); }
+    if let Some(g) = sky_upper_draw(row) {
+        return Some(g);
+    }
+    if let Some(g) = sky_pano_edges_draw(row) {
+        return Some(g);
+    }
+    if let Some(g) = sky_lower_draw(row) {
+        return Some(g);
+    }
     if let Some(vertices) = mirror_lens_flare_sprites(row) {
         return Some(FormulaDraw {
             indices: indices(4),
@@ -2703,7 +3034,10 @@ mod tests {
         assert_eq!(mesh.vertices.len(), 64);
         assert_eq!(mesh.indices.len(), 96);
         assert_eq!(mesh.indices.len() / 3, 32);
-        assert!(mesh.indices.iter().all(|&i| (i as usize) < mesh.vertices.len()));
+        assert!(mesh
+            .indices
+            .iter()
+            .all(|&i| (i as usize) < mesh.vertices.len()));
         // The index-expanded vertex stream must be bit-identical to the old
         // eight 12-index draws: merging changes only the draw count.
         let expanded: Vec<[u32; 8]> = mesh
@@ -2782,8 +3116,14 @@ mod tests {
         for (i, (x, y)) in want_dark.iter().enumerate() {
             assert!((fd(dark.vertices[i][0]) - x).abs() < 1e-3, "dark {i} x");
             assert!((fd(dark.vertices[i][1]) - y).abs() < 1e-3, "dark {i} y");
-            assert!((fd(red.vertices[i][0]) - want_red[i].0).abs() < 1e-3, "red {i} x");
-            assert!((fd(red.vertices[i][1]) - want_red[i].1).abs() < 1e-3, "red {i} y");
+            assert!(
+                (fd(red.vertices[i][0]) - want_red[i].0).abs() < 1e-3,
+                "red {i} x"
+            );
+            assert!(
+                (fd(red.vertices[i][1]) - want_red[i].1).abs() < 1e-3,
+                "red {i} y"
+            );
         }
         assert_eq!(dark.vertices[0][4], 0xff20_2020);
         assert_eq!(red.vertices[0][4], 0xffff_0000);
@@ -2823,8 +3163,18 @@ mod tests {
             (350.56802, 280.40552),
         ];
         for i in 0..8 {
-            assert!((c[i].0 - want[i].0).abs() < 5e-4, "center {i} x {} vs {}", c[i].0, want[i].0);
-            assert!((c[i].1 - want[i].1).abs() < 5e-4, "center {i} y {} vs {}", c[i].1, want[i].1);
+            assert!(
+                (c[i].0 - want[i].0).abs() < 5e-4,
+                "center {i} x {} vs {}",
+                c[i].0,
+                want[i].0
+            );
+            assert!(
+                (c[i].1 - want[i].1).abs() < 5e-4,
+                "center {i} y {} vs {}",
+                c[i].1,
+                want[i].1
+            );
         }
     }
 
@@ -3230,8 +3580,8 @@ mod tests {
                 None,
             )
             .unwrap();
-            let oracle = main_vertices_with_hud_state_and_map(row as usize, 2880.0, 4.5, true)
-                .unwrap();
+            let oracle =
+                main_vertices_with_hud_state_and_map(row as usize, 2880.0, 4.5, true).unwrap();
             assert_eq!(shrunk.vertices, oracle.vertices, "row {row}");
             assert_eq!(f(shrunk.vertices[1][0]) - f(shrunk.vertices[0][0]), px);
             assert_eq!(f(shrunk.vertices[2][1]) - f(shrunk.vertices[0][1]), px);
@@ -3240,10 +3590,7 @@ mod tests {
         // the shrink is the driver stage, not a change of sub_4DDF90's W.
         let journal = main_vertices_with_hud_state_and_map(158, 3840.0, 2.25, false).unwrap();
         assert_eq!(journal.vertices, main_vertices(158).unwrap().vertices);
-        assert_eq!(
-            f(journal.vertices[1][0]) - f(journal.vertices[0][0]),
-            60.0
-        );
+        assert_eq!(f(journal.vertices[1][0]) - f(journal.vertices[0][0]), 60.0);
     }
 
     #[test]
@@ -3353,19 +3700,35 @@ mod tests {
             let g = mirror_vertices(row).expect("lower sky formula row");
             let d = mirror_data::DRAWS[row];
             let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
-            assert_eq!(g.vertices, &mirror_data::VERTS[fv..fv + nv], "vertices row {row}");
-            assert_eq!(g.indices, &mirror_data::INDICES[fi..fi + ni], "indices row {row}");
+            assert_eq!(
+                g.vertices,
+                &mirror_data::VERTS[fv..fv + nv],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &mirror_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
         }
     }
 
     #[test]
     fn mirror_sky_pano_edges_rows32_33_40_41_match_journal_full_raw_u32() {
-        for row in [32usize,33,40,41] {
+        for row in [32usize, 33, 40, 41] {
             let g = mirror_vertices(row).expect("pano edge formula row");
             let d = mirror_data::DRAWS[row];
             let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
-            assert_eq!(g.vertices, &mirror_data::VERTS[fv..fv + nv], "vertices row {row}");
-            assert_eq!(g.indices, &mirror_data::INDICES[fi..fi + ni], "indices row {row}");
+            assert_eq!(
+                g.vertices,
+                &mirror_data::VERTS[fv..fv + nv],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &mirror_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
         }
     }
 
@@ -3375,8 +3738,16 @@ mod tests {
             let g = mirror_vertices(row).expect("upper sky formula row");
             let d = mirror_data::DRAWS[row];
             let (fv, fi, nv, ni) = (d[1] as usize, d[2] as usize, d[3] as usize, d[4] as usize);
-            assert_eq!(g.vertices, &mirror_data::VERTS[fv..fv + nv], "vertices row {row}");
-            assert_eq!(g.indices, &mirror_data::INDICES[fi..fi + ni], "indices row {row}");
+            assert_eq!(
+                g.vertices,
+                &mirror_data::VERTS[fv..fv + nv],
+                "vertices row {row}"
+            );
+            assert_eq!(
+                g.indices,
+                &mirror_data::INDICES[fi..fi + ni],
+                "indices row {row}"
+            );
         }
     }
 
@@ -3465,10 +3836,29 @@ mod tests {
         assert_eq!(
             g.vertices[0],
             [
-                0x417c0000, 0x44cec800, 0, 0x3f7fff58, 0xffff_d101, 0, 0x3f510000, 0x3e640000
+                0x417c0000,
+                0x44cec800,
+                0,
+                0x3f7fff58,
+                0xffff_d101,
+                0,
+                0x3f510000,
+                0x3e640000
             ]
         );
-        assert_eq!(g.vertices[1], [0x42870000, 0x44cec800, 0, 0x3f7fff58, 0xffff_d101, 0, 0x3f680000, 0x3e640000]);
+        assert_eq!(
+            g.vertices[1],
+            [
+                0x42870000,
+                0x44cec800,
+                0,
+                0x3f7fff58,
+                0xffff_d101,
+                0,
+                0x3f680000,
+                0x3e640000
+            ]
+        );
         // the journal snapshot row (pairfinal roster) starts at the same pen
         // for "Wild 1" but has the pairfinal colour ffffd100.
         let snap = ffn640_text(203).unwrap();
@@ -3597,7 +3987,9 @@ mod tests {
     fn round727_r725_per_run_rosters_sort_to_the_gold_list_order() {
         // R725 tick451 roster (grid_slot 0..7), derived from the gold HUD
         // text colour == list colour(paint_hsv) per slot.  rank = 8 - slot.
-        let a = ["River", "Bully", "Bogey", "Gotcha", "Wild 1", "Sleepy", "Ace", "Scream"];
+        let a = [
+            "River", "Bully", "Bogey", "Gotcha", "Wild 1", "Sleepy", "Ace", "Scream",
+        ];
         let entries: Vec<(String, u32, u32, u32)> = a
             .iter()
             .enumerate()
@@ -3612,7 +4004,9 @@ mod tests {
             ["Scream", "Ace", "Sleepy", "Wild 1", "Gotcha", "Bogey", "Bully", "River"]
         );
         // R725 tick640 roster (a separate run with its own driver order).
-        let b = ["River", "Ace", "Gotcha", "Wild 1", "Scream", "Bogey", "Bully", "Sleepy"];
+        let b = [
+            "River", "Ace", "Gotcha", "Wild 1", "Scream", "Bogey", "Bully", "Sleepy",
+        ];
         let entries: Vec<(String, u32, u32, u32)> = b
             .iter()
             .enumerate()
@@ -3627,5 +4021,4 @@ mod tests {
             ["Sleepy", "Bully", "Bogey", "Scream", "Wild 1", "Gotcha", "Ace", "River"]
         );
     }
-
 }

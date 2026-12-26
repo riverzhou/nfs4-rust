@@ -1,3 +1,4 @@
+use super::platform::{self, SurfaceSource};
 use super::*;
 
 impl Renderer {
@@ -16,78 +17,10 @@ impl Renderer {
         width: u32,
         height: u32,
     ) -> Result<Self> {
-        let entry = load_vulkan_entry()?;
-
-        // Only the Windows and macOS FSE/portability blocks push extensions.
-        #[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_mut))]
-        let mut extension_names: Vec<CString> = match source {
-            #[cfg(feature = "sdl")]
-            SurfaceSource::Sdl(window) => window
-                .vulkan_instance_extensions()
-                .context("SDL_Vulkan_GetInstanceExtensions")?
-                .iter()
-                .map(|s| CString::new(s.as_str()).unwrap())
-                .collect(),
-            #[cfg(windows)]
-            SurfaceSource::Win32(_) => vec![
-                CString::new("VK_KHR_surface").unwrap(),
-                CString::new("VK_KHR_win32_surface").unwrap(),
-            ],
-            #[cfg(not(feature = "sdl"))]
-            SurfaceSource::_Marker(_) => unreachable!(),
-        };
-
-        #[cfg(windows)]
-        let win32_hwnd = match source {
-            SurfaceSource::Win32(h) => h,
-            #[cfg(feature = "sdl")]
-            SurfaceSource::Sdl(_) => 0,
-            #[cfg(not(feature = "sdl"))]
-            SurfaceSource::_Marker(_) => 0,
-        };
-        // Mutated only by the Windows FSE block below.
-        #[cfg_attr(not(windows), allow(unused_mut))]
-        let mut fse_instance = false;
-        #[cfg(windows)]
-        if win32_hwnd != 0
-            && FULLSCREEN_EXCLUSIVE_REQUESTED.load(std::sync::atomic::Ordering::Relaxed)
-        {
-            let available = entry
-                .enumerate_instance_extension_properties(None)
-                .unwrap_or_default();
-            let has = |name: &str| {
-                available.iter().any(|e| {
-                    e.extension_name_as_c_str()
-                        .map(|n| n.to_string_lossy() == name)
-                        .unwrap_or(false)
-                })
-            };
-            if has("VK_KHR_get_surface_capabilities2") && has("VK_EXT_full_screen_exclusive") {
-                extension_names.push(CString::new("VK_KHR_get_surface_capabilities2").unwrap());
-                extension_names.push(CString::new("VK_EXT_full_screen_exclusive").unwrap());
-                fse_instance = true;
-            }
-        }
-        #[allow(unused_mut)]
-        let mut instance_flags = vk::InstanceCreateFlags::empty();
-        // Portability enumeration is a MoltenVK / Intel-Mac concept. KosmicKrisp
-        // is conformant and must not be forced through it, so enable it only if
-        // the loader advertises it.
-        #[cfg(target_os = "macos")]
-        {
-            let available = entry
-                .enumerate_instance_extension_properties(None)
-                .unwrap_or_default();
-            let has_portability = available.iter().any(|e| {
-                e.extension_name_as_c_str()
-                    .map(|n| n.to_string_lossy() == "VK_KHR_portability_enumeration")
-                    .unwrap_or(false)
-            });
-            if has_portability {
-                extension_names.push(CString::new("VK_KHR_portability_enumeration").unwrap());
-                instance_flags |= vk::InstanceCreateFlags::ENUMERATE_PORTABILITY_KHR;
-            }
-        }
+        let entry = platform::load_vulkan_entry()?;
+        let mut extension_names = source.instance_extensions()?;
+        let mut platform = platform::Platform::new(&source);
+        let instance_flags = platform.prepare_instance(&entry, &mut extension_names);
 
         let app_name = CString::new("NFS4 Rust").unwrap();
         let engine_name = CString::new("nfs4-thrash").unwrap();
@@ -105,25 +38,7 @@ impl Renderer {
             .create_instance(&instance_info, None)
             .context("vkCreateInstance")?;
 
-        let surface = match source {
-            #[cfg(feature = "sdl")]
-            SurfaceSource::Sdl(window) => window
-                .vulkan_create_surface(instance.handle())
-                .map_err(|e| anyhow!("SDL_Vulkan_CreateSurface: {e}"))?,
-            #[cfg(windows)]
-            SurfaceSource::Win32(hwnd) => {
-                let win32_fn = ash::khr::win32_surface::Instance::new(&entry, &instance);
-                let hinstance = GetModuleHandleW(std::ptr::null());
-                let info = vk::Win32SurfaceCreateInfoKHR::default()
-                    .hinstance(hinstance)
-                    .hwnd(hwnd);
-                win32_fn
-                    .create_win32_surface(&info, None)
-                    .context("vkCreateWin32SurfaceKHR")?
-            }
-            #[cfg(not(feature = "sdl"))]
-            SurfaceSource::_Marker(_) => unreachable!(),
-        };
+        let surface = source.create_surface(&entry, &instance)?;
         let surface_fn = ash::khr::surface::Instance::new(&entry, &instance);
 
         // ---------------------------------------------------- physical device
@@ -183,19 +98,7 @@ impl Renderer {
         if has_portability {
             device_exts.push(ash::khr::portability_subset::NAME);
         }
-        let mut fse_supported = false;
-        #[cfg(windows)]
-        if fse_instance {
-            let has_fse_device = available.iter().any(|e| {
-                e.extension_name_as_c_str()
-                    .map(|n| n == c"VK_EXT_full_screen_exclusive")
-                    .unwrap_or(false)
-            });
-            if has_fse_device {
-                device_exts.push(c"VK_EXT_full_screen_exclusive");
-                fse_supported = true;
-            }
-        }
+        platform.add_device_extensions(&available, &mut device_exts);
 
         // Retail 0x100238B0 probes present-id/wait and display-timing
         // capabilities and logs the result even when the final configuration
@@ -304,72 +207,20 @@ impl Renderer {
         );
 
         let swapchain_fn = ash::khr::swapchain::Device::new(&instance, &device);
-        let fse_requested_cfg =
-            FULLSCREEN_EXCLUSIVE_REQUESTED.load(std::sync::atomic::Ordering::Relaxed);
+        let fse_requested_cfg = fullscreen_exclusive_requested();
         log::info!(
             "[WINDOW] exclusive requested={} instanceReady={} supported={}.",
             fse_requested_cfg as u8,
-            fse_instance as u8,
-            fse_supported as u8
+            platform.fse_instance() as u8,
+            platform.fse_supported() as u8
         );
-        // Mutated only by the Windows surface-capability probe below.
-        #[cfg_attr(not(windows), allow(unused_mut))]
-        let mut fse_requested = fse_requested_cfg && fse_supported;
-        #[cfg(windows)]
-        if fse_requested && win32_hwnd != 0 {
-            let hmonitor = MonitorFromWindow(win32_hwnd, 2);
-            if hmonitor == 0 {
-                log::info!(
-                    "[WINDOW] exclusive surface query unavailable; using borderless fullscreen."
-                );
-                fse_requested = false;
-            } else {
-                let caps2_fn =
-                    ash::khr::get_surface_capabilities2::Instance::new(&entry, &instance);
-                let win32_info =
-                    vk::SurfaceFullScreenExclusiveWin32InfoEXT::default().hmonitor(hmonitor);
-                let mut surface_info =
-                    vk::PhysicalDeviceSurfaceInfo2KHR::default().surface(surface);
-                surface_info.p_next = &win32_info as *const _ as *const std::ffi::c_void;
-                let mut fse_caps = vk::SurfaceCapabilitiesFullScreenExclusiveEXT::default();
-                let mut caps2 = vk::SurfaceCapabilities2KHR::default();
-                caps2.p_next = &mut fse_caps as *mut _ as *mut std::ffi::c_void;
-                match caps2_fn.get_physical_device_surface_capabilities2(
-                    physical,
-                    &surface_info,
-                    &mut caps2,
-                ) {
-                    Ok(()) => {
-                        let supported = fse_caps.full_screen_exclusive_supported == vk::TRUE;
-                        log::info!(
-                            "[WINDOW] exclusive surface query result=0 supported={}.",
-                            supported as u8
-                        );
-                        if !supported {
-                            fse_requested = false;
-                        }
-                    }
-                    Err(e) => {
-                        fse_requested = false;
-                        log::warn!(
-                            "[WINDOW] exclusive surface query result={} supported=0.",
-                            e.as_raw()
-                        );
-                    }
-                }
-            }
-        }
-        fse_supported = fse_requested;
-        #[cfg(windows)]
-        let fse_hwnd = if fse_requested { win32_hwnd } else { 0 };
-        #[cfg(not(windows))]
-        let fse_hwnd = 0isize;
+        platform.probe_fse_request(&entry, &instance, physical, surface, fse_requested_cfg);
         log::info!(
             "[VULKAN] Creating swapchain: {}x{}",
             extent.width,
             extent.height
         );
-        let created = create_swapchain_with_fse_retry(
+        let created = platform.create_swapchain(
             &instance,
             &device,
             &swapchain_fn,
@@ -380,14 +231,12 @@ impl Renderer {
             &present_modes,
             present_mode,
             triple_buffer_enabled(),
-            fse_requested,
-            fse_hwnd,
         )?;
         let swapchain = created.swapchain;
         let swapchain_images = created.images;
         let present_mode = created.present_mode;
         let min_image_count = created.min_image_count;
-        let fse_active = created.fse_active;
+        platform.set_fse_active(created.fse_active);
         let swapchain_views = create_image_views(&device, &swapchain_images, format.format)?;
 
         let depth_format = pick_depth_format(&instance, physical);
@@ -779,10 +628,7 @@ impl Renderer {
             swapchain_fn,
             swapchain,
             swapchain_images,
-            #[cfg(windows)]
-            hwnd: win32_hwnd,
-            fse_supported,
-            fse_active,
+            platform,
             swapchain_views,
             format: format.format,
             present_mode,

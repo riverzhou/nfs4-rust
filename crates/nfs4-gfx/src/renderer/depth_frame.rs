@@ -494,7 +494,7 @@ impl Renderer {
                     Some(base) if now.saturating_duration_since(base) <= five => {
                         let target = base + period;
                         if now < target {
-                            sleep_precise(target - now);
+                            super::platform::sleep_precise(target - now);
                         }
                         while std::time::Instant::now() < target {
                             std::thread::yield_now();
@@ -535,31 +535,11 @@ impl Renderer {
                     presentation_rebuilt = true;
                 }
                 Err(vk::Result::ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT) => {
-                    #[cfg(windows)]
-                    {
-                        if self.fse_supported && self.hwnd != 0 {
-                            let ok = acquire_fse_with_retry(
-                                &self.instance,
-                                &self.device,
-                                self.swapchain,
-                                self.hwnd,
-                            );
-                            self.fse_active = ok;
-                            log::info!(
-                                "[WINDOW] exclusive mode lost; reacquire result={} active={}.",
-                                if ok {
-                                    0
-                                } else {
-                                    vk::Result::ERROR_UNKNOWN.as_raw()
-                                },
-                                ok as u8
-                            );
-                        }
-                    }
-                    #[cfg(not(windows))]
-                    {
-                        log::warn!("full-screen exclusive mode lost; reacquiring");
-                    }
+                    self.platform.reacquire_fse_on_lost(
+                        &self.instance,
+                        &self.device,
+                        self.swapchain,
+                    );
                 }
                 Err(vk::Result::ERROR_DEVICE_LOST) => {
                     self.mark_device_lost("vkQueuePresentKHR");

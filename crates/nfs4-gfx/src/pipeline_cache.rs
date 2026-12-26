@@ -227,28 +227,6 @@ pub(crate) unsafe fn create(
         .context("vkCreatePipelineCache")
 }
 
-#[cfg(windows)]
-fn replace_file(tmp: &Path, path: &Path) -> std::io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn MoveFileExW(existing: *const u16, new: *const u16, flags: u32) -> i32;
-    }
-    let from: Vec<u16> = tmp.as_os_str().encode_wide().chain(Some(0)).collect();
-    let to: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-    // MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH
-    if unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 1 | 8) } == 0 {
-        Err(std::io::Error::last_os_error())
-    } else {
-        Ok(())
-    }
-}
-
-#[cfg(not(windows))]
-fn replace_file(tmp: &Path, path: &Path) -> std::io::Result<()> {
-    std::fs::rename(tmp, path)
-}
-
 /// Write through a uniquely-named temp file plus atomic replace so concurrent
 /// writers (or a crash mid-write) never leave a truncated cache at `path`.
 fn write_cache_atomically(path: &Path, payload: &[u8]) -> std::io::Result<()> {
@@ -275,7 +253,7 @@ fn write_cache_atomically(path: &Path, payload: &[u8]) -> std::io::Result<()> {
         file.write_all(payload)?;
         file.sync_all()?;
         drop(file);
-        replace_file(&tmp, path)
+        crate::renderer::platform::replace_file(&tmp, path)
     })();
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp);

@@ -38,6 +38,27 @@
   由 `nfs4-thrash-host` 冒烟/重放使用。**不覆盖原版 `vulkana.dll`**，通过 `THRASH_DRIVERNAME`
   选择；构建/使用/配置/源码布局见 [THRASH_DLL.md](THRASH_DLL.md)。
 
+### 平台边界（2026-12-26）
+
+平台差异只存在于两个边界模块，渲染器与驱动核心保持平台无关：
+
+- **`nfs4-gfx/src/renderer/platform/`**：`mod.rs` 定义 `SurfaceSource`（SDL / Win32）
+  与编译时选中的 `Platform`；`windows.rs` 收拢 Win32 surface、FSE
+  （`VK_EXT_full_screen_exclusive`）/ HWND 恢复、高精度 waitable timer 与 Win32
+  Vulkan loader；`unix.rs` 收拢 Linux/macOS 的 loader 与 macOS portability
+  enumeration。`pipeline_cache` 的原子替换也走该模块。共享的
+  `renderer.rs`/`init.rs`/`window.rs`/`helpers.rs`/`depth_frame.rs` 不再含
+  OS `cfg` 分支（仅保留 Windows 专属公开构造器 `new_win32` 的 API 门）。
+- **`nfs4-thrash-driver/src/platform/`**：Windows 直接 re-export 真实
+  `gpu`/`win32` 模块；其他平台提供同签名的惰性 stub（返回 `false`/`None`/无操作），
+  由调用方自然落到 CPU 状态模型。驱动 `lib.rs` 不再在每次 GPU/Win32 调用处写
+  `cfg(windows)`；仅 32 位零售 `nfs4.exe` 的钩子/导出仍按
+  `cfg(all(windows, target_arch = "x86"))` 或 `cfg(target_arch = "x86")` 门控
+  （这些代码直接改原版 x86 代码/ABI，不能在别的架构编译）。
+
+CI 对三平台 native x64/x64/arm64 build/test（含 Linux smoke）、i686 Windows
+driver/host 与 Linux ARM64 core/tools 全部设 `RUSTFLAGS="-D warnings"`。
+
 ## 2. 两条渲染输入路径
 
 ### 2.1 金标准状态路径（当前最高准则）

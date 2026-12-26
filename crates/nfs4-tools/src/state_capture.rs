@@ -97,7 +97,10 @@ fn find_repo_root(start: &Path) -> Option<PathBuf> {
 }
 
 fn cdb_path_text(path: &Path) -> String {
-    let s = path.display().to_string();
+    // CDB is a Windows debugger and its script expects Windows separators.
+    // Normalize so a script generated on Linux/macOS (and the unit test) has
+    // the same canonical paths as one generated on Windows.
+    let s = path.display().to_string().replace('/', "\\");
     if s.contains(' ') {
         format!("\"{s}\"")
     } else {

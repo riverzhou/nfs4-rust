@@ -14,7 +14,9 @@
 | 标准工具 | `nfs4-state-render`（渲染+对比）、`nfs4-state-dump`（capture/convert） |
 | 当前分支 | `master` 唯一；旧分支 tip 归档在 tag `archive/pre-branch-cleanup-2026-12-26` |
 | 全内存 dump 对照代码 | 保留：`nfs4-memory`、`memjournal`、`memory_replay` / `frame_replay` / `journal_extract` / `dump_state` 等 |
-| 核心测试（本轮） | engine 306、assets 53、memory 59、staterender 25+8、vfs 5、gfx 24 通过 |
+| 核心测试（本轮） | engine 306、assets 53 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 通过；driver 64-bit 115、32-bit 129，32/64 host 冒烟通过 |
+| 原版游戏 Vulkan 驱动 | `nfs4-thrash-driver` → **`vulkan.dll`**（32 位，48 个导出）；`THRASH_DRIVERNAME` 选择，不覆盖 `vulkana.dll`；见 [THRASH_DLL.md](THRASH_DLL.md) |
+| 性能 / 缓存 | WGSL 离线 naga→SPIR-V；持久化 `VkPipelineCache` 默认 `cache/pipeline_cache.bin`，`NFS4_PIPELINE_CACHE` 可改/关闭；见 [PIPELINE_CACHE.md](PIPELINE_CACHE.md)（Snapdragon 870 未实机验证） |
 | 清理/审计 | 689 本地 branches、235 origin branches、6 worktree 已清理；修复与回归见 [REPO_CLEANUP_2026-12-26.md](REPO_CLEANUP_2026-12-26.md) |
 
 ## 里程碑证据

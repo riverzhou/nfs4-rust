@@ -2,9 +2,10 @@
 //! interface.
 //!
 //! * [`thrash`] — the game-facing API (`RVX` vertices, textures, state).
-//! * [`renderer`] — the Vulkan 1.1 backend (swapchain, pipelines, uploads).
+//! * [`renderer`] — the Vulkan 1.3 backend (swapchain, pipelines, uploads).
 
 pub mod memjournal;
+mod pipeline_cache;
 pub mod renderer;
 pub mod thrash;
 

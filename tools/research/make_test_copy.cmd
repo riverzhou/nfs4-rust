@@ -28,5 +28,5 @@ rem Skip the MAD intro so the frontend can be tested without the movie patch.
 )
 echo Test copy ready: %DST%
 echo Run:
-echo   set THRASH_DRIVERNAME=D:\GitHub\nfs4\target\i686-pc-windows-msvc\release\nfs4_thrash_driver.dll
+echo   set THRASH_DRIVERNAME=D:\GitHub\nfs4\target\i686-pc-windows-msvc\release\vulkan.dll
 echo   %DST%\nfs4.exe

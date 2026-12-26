@@ -55,6 +55,7 @@ use std::sync::{Mutex, OnceLock};
 #[link(name = "kernel32")]
 extern "system" {
     fn GetModuleHandleW(name: *const u16) -> isize;
+    fn GetModuleHandleExW(flags: u32, name: *const u16, module: *mut isize) -> i32;
     fn GetModuleFileNameW(module: isize, filename: *mut u16, size: u32) -> u32;
 }
 
@@ -952,6 +953,33 @@ fn state() -> &'static Mutex<State> {
 // Rust API (also used by the 64-bit host)
 // ---------------------------------------------------------------------------
 
+/// Directory of the currently loaded driver/host module.  Resolve the module
+/// by function address (not by a hard-coded file name) so `vulkan.yaml` /
+/// `vulkan.ini` next to `vulkan.dll` are found regardless of the artifact name.
+#[cfg(windows)]
+fn current_module_dir() -> Option<std::path::PathBuf> {
+    unsafe {
+        let mut module: isize = 0;
+        let addr = current_module_dir as usize as *const u16;
+        // GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | UNCHANGED_REFCOUNT
+        if GetModuleHandleExW(0x4 | 0x2, addr, &mut module) == 0 || module == 0 {
+            return None;
+        }
+        let mut buf = [0u16; 260];
+        let n = GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32);
+        if n == 0 || n as usize >= buf.len() {
+            return None;
+        }
+        let path = std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n as usize]));
+        path.parent().map(|d| d.to_path_buf())
+    }
+}
+
+#[cfg(not(windows))]
+fn current_module_dir() -> Option<std::path::PathBuf> {
+    None
+}
+
 /// Retail sub_10001650/0x10001730: read `vulkan.ini` from the directory of
 /// vulkana.dll, with the non-absolute `.\vulkan.ini` fallback.  Our own
 /// 32-bit layout also keeps it under `<exe dir>/drivers/vulkan/vulkan.ini`,
@@ -960,23 +988,8 @@ fn retail_ini_text() -> Option<&'static str> {
     static TEXT: OnceLock<Option<String>> = OnceLock::new();
     TEXT.get_or_init(|| {
         let mut candidates: Vec<std::path::PathBuf> = Vec::new();
-        #[cfg(windows)]
-        {
-            unsafe {
-                let name: Vec<u16> = "vulkana.dll\0".encode_utf16().collect();
-                let module = GetModuleHandleW(name.as_ptr());
-                if module != 0 {
-                    let mut buf = [0u16; 260];
-                    let n = GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32);
-                    if n > 0 && (n as usize) < buf.len() {
-                        let p =
-                            std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n as usize]));
-                        if let Some(dir) = p.parent() {
-                            candidates.push(dir.join("vulkan.ini"));
-                        }
-                    }
-                }
-            }
+        if let Some(dir) = current_module_dir() {
+            candidates.push(dir.join("vulkan.ini"));
         }
         if let Ok(exe) = std::env::current_exe() {
             if let Some(dir) = exe.parent() {
@@ -1002,23 +1015,8 @@ fn retail_yaml_text() -> Option<&'static str> {
     static TEXT: OnceLock<Option<String>> = OnceLock::new();
     TEXT.get_or_init(|| {
         let mut candidates: Vec<std::path::PathBuf> = Vec::new();
-        #[cfg(windows)]
-        {
-            unsafe {
-                let name: Vec<u16> = "vulkana.dll ".encode_utf16().collect();
-                let module = GetModuleHandleW(name.as_ptr());
-                if module != 0 {
-                    let mut buf = [0u16; 260];
-                    let n = GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32);
-                    if n > 0 && (n as usize) < buf.len() {
-                        let p =
-                            std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n as usize]));
-                        if let Some(dir) = p.parent() {
-                            candidates.push(dir.join("vulkan.yaml"));
-                        }
-                    }
-                }
-            }
+        if let Some(dir) = current_module_dir() {
+            candidates.push(dir.join("vulkan.yaml"));
         }
         if let Ok(exe) = std::env::current_exe() {
             if let Some(dir) = exe.parent() {

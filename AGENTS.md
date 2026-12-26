@@ -18,7 +18,7 @@
 > **⚠ 自动进比赛**：采集流程只用老的 `tools/memory_recon/auto_race.py`（`--pid <pid> --trigger <file>`）；
 > 不要新写键盘导航/状态反馈替代脚本，也不要让用户手动进。详见 [docs/KEYBOARD_AUTOMATION.md](docs/KEYBOARD_AUTOMATION.md)。
 
-开始任何工作前先读本文件、根 [README.md](README.md)、[docs/STATUS.md](docs/STATUS.md) 与
+开始任何工作前先读本文件、根 [README.md](README.md) / [README.en.md](README.en.md)、[docs/STATUS.md](docs/STATUS.md) 与
 [docs/ASSET_FORMATS_STATUS.md](docs/ASSET_FORMATS_STATUS.md)；涉及图形先读 [docs/THRASH_API.md](docs/THRASH_API.md)。
 
 ## 0. 任务边界
@@ -53,9 +53,10 @@
 | 原版游戏 | `E:\NFS4`（**只读**，禁止修改/删除/重命名） |
 | IDA Pro | `C:\Program Files\IDA Professional 9.4\idat.exe`（9.4，licence 已装） |
 | Rust | 1.98+，targets：`x86_64-pc-windows-msvc`、`aarch64-apple-darwin`、`x86_64-unknown-linux-gnu`、`i686-pc-windows-msvc` |
-| 构建依赖 | CMake ≥3.20、MSVC/Clang、Ninja；SDL3 由 crate 源码静态构建 |
+| 构建依赖 | CMake ≥3.20（Ninja 可选/推荐）、MSVC/Clang、C 编译器；SDL3 由 crate 源码静态构建 |
 | 网络 | 需要时 `http://192.168.3.251:8888`；cargo 使用 rsproxy |
-| 当前验证机 | Windows 11 + RTX 4090（Vulkan 1.4 驱动，MSAA 8 / 4K） |
+| 当前验证机 | Windows 11 + RTX 4090（Vulkan 1.4 驱动，MSAA 8 / 4K）；Linux ARM64/Snapdragon 870 未实机验证 |
+| Windows 工具链 | Rust target `x86_64-pc-windows-msvc` + MSVC Build Tools（link.exe/WinSDK/UCRT；**不需要完整 VS IDE**）+ CMake（Ninja 可选/推荐）+ C 编译器（SDL3 从 C 源码静态构建）。纯 Rust=运行时代码；不是“构建无需 C 工具链”。详见 README FAQ |
 
 ## 2. 仓库地图与所有权
 
@@ -68,7 +69,7 @@ crates/nfs4-engine     玩法/场景层：相机、场景、CPU 变换、投影�
 crates/nfs4-memory     全内存 dump 语义解析、symbols、bridge（在线对照工具的输入层）
 crates/nfs4-staterender 标准 gold_state → 标准 nfs4 引擎 → 4K 金标准逐像素对比
 crates/nfs4-tools      资源/状态 CLI；memory_replay / frame_replay / journal_extract / dump_state 等
-crates/nfs4-thrash-driver  32 位零售 THRASH 驱动/钩子（纯 Rust stub；无 asm）
+crates/nfs4-thrash-driver  32 位零售 THRASH Vulkan 驱动（产物 vulkan.dll；纯 Rust；无 asm）
 crates/nfs4-thrash-host    驱动宿主
 crates/nfs4-align      逐函数 dump 对齐语料（~1M 行，不参与运行时；单独测试）
 crates/nfs4            应用入口（SDL3 窗口/输入/命令行）
@@ -239,7 +240,9 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
    ③ 性能基准（draw 合并 / descriptor buffer 只在有 GPU 基准后评估）；④ 完整玩法/音频流式/生涯网络；
    ⑤ 扩展跨平台对 Vulkan 深度探针/重建设施的回归测试（当前审计遗留已全部闭环）。
 7. **调试开关**：`NFS4_TEX_ID`、`NFS4_SRC_ID`、`NFS4_SKIP_TEX`、`NFS4_ONLY_TEX`、
-   `NFS4_NO_MARKINGS`、`NFS4_PROBE=x,y`、`NFS4_SKIP_CAR_BATCH`、`NFS4_SKY_*` 等仍存在；
+   `NFS4_NO_MARKINGS`、`NFS4_PROBE=x,y`、`NFS4_SKIP_CAR_BATCH`、`NFS4_SKY_*`、
+   `NFS4_PIPELINE_CACHE`（`0` 关闭持久化 pipeline cache；默认 `cache/pipeline_cache.bin`）、
+   `NFS4_MSAA`（0/1/2/≥3→1/2/4/8×；未设置=8×）等仍存在；
    标准金标准运行由 `state-render` 清理环境后重建 canonical env，父 shell 开关不得泄漏。
 8. **不要做**：重写键盘自动进比赛脚本；恢复 `asm!`/x87 汇编；把旧 MAE 当验收；把 known 1 px
    写成 0；为了“看起来更现代”动 WGSL 算术或 NDC 路径。

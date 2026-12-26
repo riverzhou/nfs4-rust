@@ -56,7 +56,7 @@
 4. **文档**：重写根 README、AGENTS、STATUS、ARCHITECTURE；新增 docs/README 索引与清理记录；
    历史 handoff/旧状态页顶部加归档提示条；更新 STATE_TOOLS_MANUAL / STATE_RENDER_TOOL /
    GOLD_STANDARD 的 known issue 口径。
-5. **测试**：engine 306、assets 53、memory 59、staterender 25+8、vfs 5、gfx 24 通过；
+5. **测试**：engine 306、assets 53 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 通过；
    金标准 A=0 diff / B=1 px 复核不变。第二轮多轮复审后最终检查同样通过，最终复审 NO_FINDINGS。
 
 ## 4. 规则/坑（必须记住）

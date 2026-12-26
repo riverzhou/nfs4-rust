@@ -23,9 +23,16 @@
 - **nfs4-assets** 不依赖图形；所有解析器都带计数/偏移边界与回归测试。
 - **nfs4-gfx** 不依赖资源格式；只消费已解码的顶点/纹理。`ash` 0.38 裸 Vulkan 1.3，
   不引入 wgpu/vulkano；WGSL 着色器在 `build.rs` 中用 `naga` 离线编译为 SPIR-V。
+  `pipeline_cache.rs` 负责持久化 `VkPipelineCache`（默认 `cache/pipeline_cache.bin`，
+  `NFS4_PIPELINE_CACHE` 可改路径/禁用），缓存驱动侧管线产物；见
+  [PIPELINE_CACHE.md](PIPELINE_CACHE.md)。
 - **nfs4-memory / nfs4-tools 对照工具** 与引擎运行时解耦：全内存 dump 对照代码保留在独立
   二进制里，不污染 release 运行时。
 - **nfs4-align** 是逐函数 dump 对齐语料（约 1M 行，不参与运行时）。
+- **nfs4-thrash-driver** 是原版 32 位 `nfs4.exe` 的 Rust Vulkan 显示驱动：产物 `vulkan.dll`
+  实现 47 个 `_THRASH_*@N` + `NFS4_GetFrameProbeStats`，转发到 `nfs4-gfx`；同一核心的 64 位库
+  由 `nfs4-thrash-host` 冒烟/重放使用。**不覆盖原版 `vulkana.dll`**，通过 `THRASH_DRIVERNAME`
+  选择；构建/使用/配置/源码布局见 [THRASH_DLL.md](THRASH_DLL.md)。
 
 ## 2. 两条渲染输入路径
 
@@ -133,3 +140,5 @@ engine::Mesh { vertices, batches }
 | 完整玩法/AI/菜单/回放 | `nfs4-engine` | OpenNFS 算法调研 |
 | 多平台验证 | `nfs4-gfx` / `nfs4` / `scripts/verify_platform.sh` | [PLATFORM_VERIFICATION.md](PLATFORM_VERIFICATION.md) |
 | 对齐语料回归 | `nfs4-align`（单独测试，勿和 workspace 一起暴力跑） | [FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md) |
+| 模块化现状/拆分计划 | `nfs4-engine` / `nfs4-gfx` 大单体拆分（纯移动、保持金标准） | [MODULARITY.md](MODULARITY.md) |
+| Linux ARM64/Snapdragon 870 | aarch64-unknown-linux-gnu + Turnip/freedreno + `NFS4_MSAA` | [SNAPDRAGON_870_LINUX.md](SNAPDRAGON_870_LINUX.md) |

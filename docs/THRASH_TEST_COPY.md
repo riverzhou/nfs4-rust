@@ -9,7 +9,7 @@
 - 启动：
 
 ```bat
-set THRASH_DRIVERNAME=D:\GitHub\nfs4\target\i686-pc-windows-msvc\release\nfs4_thrash_driver.dll
+set THRASH_DRIVERNAME=D:\GitHub\nfs4\target\i686-pc-windows-msvc\release\vulkan.dll
 build\game_test\nfs4.exe
 ```
 

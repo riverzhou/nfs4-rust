@@ -8,8 +8,11 @@
 
 | 文档 | 内容 |
 |---|---|
-| [README.md](../README.md) | 项目总览、最新发车对比图、当前状态矩阵、构建与法律 |
+| [README.md](../README.md) / [README.en.md](../README.en.md) | 项目总览（中文 / English）、最新发车对比图、状态矩阵、构建与法律 |
 | [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) | 唯一渲染验收基准：tick451 / tick640 金标准、硬判据、残差归因（A 0 diff，B 1 px known issue） |
+| [MODULARITY.md](MODULARITY.md) | 模块化诚实评估：crate 层次已清晰、仍有 engine/gfx 大单体与拆分计划 |
+| [PIPELINE_CACHE.md](PIPELINE_CACHE.md) | 离线 SPIR-V、持久化 `VkPipelineCache`、`NFS4_PIPELINE_CACHE` 控制与边界 |
+| [SNAPDRAGON_870_LINUX.md](SNAPDRAGON_870_LINUX.md) | Linux ARM64 / Snapdragon 870 (Adreno 650) 构建、Vulkan 检查、缓存/性能指南（未实机验证） |
 | [gold_standard/README.md](gold_standard/README.md) | 金标准 PNG / manifest 入库与校验 |
 | [STATE_TOOLS_MANUAL.md](STATE_TOOLS_MANUAL.md) | `nfs4-state-render`、`nfs4-state-dump` 操作手册（先读这个） |
 | [STATE_FILESYSTEM.md](STATE_FILESYSTEM.md) | `gold_state/tickNNN` 标准文件系统 schema 与采集来源 |
@@ -27,6 +30,7 @@
 - 音频：[AUDIO.md](AUDIO.md)、[AUDIO_MODULE.md](AUDIO_MODULE.md)、[EACSND_RE.md](EACSND_RE.md)
 - 玩法/配置：[SETTINGS.md](SETTINGS.md)、[SAVEDATA.md](SAVEDATA.md)、[MAIN_LOOP.md](MAIN_LOOP.md)、[ENGINE_MAP.md](ENGINE_MAP.md)
 - 平台：[PLATFORMS.md](PLATFORMS.md)、[PLATFORM_VERIFICATION.md](PLATFORM_VERIFICATION.md)、[PORTING.md](PORTING.md)
+- 原版 THRASH/Vulkan 驱动：[THRASH_DLL.md](THRASH_DLL.md)（当前，产物 `vulkan.dll`）、[HANDOFF_2026-12-18_DRIVER_AND_MEMORY.md](HANDOFF_2026-12-18_DRIVER_AND_MEMORY.md)（实机交接）
 - 内存 dump 对照（代码保留）：[MEMORY_REPLAY.md](MEMORY_REPLAY.md)、[MEMORY_MAP.md](MEMORY_MAP.md)、[DUMP_COVERAGE.md](DUMP_COVERAGE.md)、[DUMP_UNKNOWN_GAPS.md](DUMP_UNKNOWN_GAPS.md)
 - 逐函数对齐语料：[FUNCTION_INVENTORY.md](FUNCTION_INVENTORY.md)、[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)、[ALIGNMENT_SOURCES.md](ALIGNMENT_SOURCES.md)
 - Schema：[schema/](schema/)；机器数据：[data/](data/)；金标准验证报告：[gold_standard/verification/](gold_standard/verification/)
@@ -41,6 +45,7 @@
   `STAGE5_FINAL.md`、`STAGE4_FINAL.md`、`STAGE4_STATUS.md`、`STAGE4_CLOSEOUT.md` — 参考图 MAE
   阶段与旧四/五阶段数值；**不是当前金标准口径**。
 - `PHASE_GOALS_4STAGE_ARCHIVE.md`、`PLAN.md`、`NEXT_STEPS.md` — 旧计划快照。
+- `THRASH_DLL_DEVLOG.md` — 驱动早期 D1/D2/MAD 过程记录（当前驱动指南见 `THRASH_DLL.md`）。
 - `docs/research/` — 逐参考仓库调研（许可证/算法参考）。
 
 > 历史文档里的 `MAE`、`B=1 px`、`14 px` 等数字来自各自的时点；当前唯一口径是

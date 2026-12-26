@@ -979,6 +979,8 @@ pub struct Renderer {
     pub device: ash::Device,
     pub queue: vk::Queue,
     pub queue_family: u32,
+    pipeline_cache: vk::PipelineCache,
+    pipeline_cache_path: Option<PathBuf>,
     swapchain_fn: ash::khr::swapchain::Device,
     pub swapchain: vk::SwapchainKHR,
     #[cfg(windows)]
@@ -1609,7 +1611,11 @@ impl Renderer {
             .create_device(physical, &device_info, None)
             .context("vkCreateDevice")?;
         let queue = device.get_device_queue(queue_family, 0);
-
+        let pipeline_cache_path = crate::pipeline_cache::configured_path();
+        let pipeline_cache =
+            crate::pipeline_cache::create(&device, pipeline_cache_path.as_deref())?;
+        let mut pipeline_cache_guard =
+            crate::pipeline_cache::LifetimeGuard::new(&device, pipeline_cache);
         let surface_caps = surface_fn
             .get_physical_device_surface_capabilities(physical, surface)
             .context("surface capabilities")?;
@@ -1832,6 +1838,7 @@ impl Renderer {
         let vert_spv = read_spv(include_bytes!(concat!(env!("OUT_DIR"), "/thrash.spv")))?;
         let pipelines = create_pipelines(
             &device,
+            pipeline_cache,
             render_pass,
             pipeline_layout,
             &vert_spv,
@@ -2062,6 +2069,7 @@ impl Renderer {
                 &instance,
                 &device,
                 physical,
+                pipeline_cache,
                 depth_view,
                 msaa_view,
                 std::path::PathBuf::from(path),
@@ -2078,6 +2086,8 @@ impl Renderer {
             None => None,
         };
 
+        let pipeline_cache = pipeline_cache_guard.disarm();
+        drop(pipeline_cache_guard);
         let mut renderer = Self {
             depth_bias: 0.0,
             // Round382: retail frame1455/1493 pipeline448 dynamic values are
@@ -2125,6 +2135,8 @@ impl Renderer {
             device,
             queue,
             queue_family,
+            pipeline_cache,
+            pipeline_cache_path,
             swapchain_fn,
             swapchain,
             swapchain_images,
@@ -2966,6 +2978,7 @@ impl Renderer {
                 &self.instance,
                 &self.device,
                 self.physical,
+                self.pipeline_cache,
                 self.depth_view,
                 self.msaa_color_view,
                 path,
@@ -3720,6 +3733,7 @@ impl Renderer {
         )))?;
         self.overlay_composite_pipeline = create_overlay_composite_pipeline(
             &self.device,
+            self.pipeline_cache,
             self.overlay_composite_pass,
             self.overlay_composite_layout,
             &composite_spv,
@@ -3727,6 +3741,7 @@ impl Renderer {
         let thrash_spv = read_spv(include_bytes!(concat!(env!("OUT_DIR"), "/thrash.spv")))?;
         self.overlay_pipelines = create_overlay_pipelines(
             &self.device,
+            self.pipeline_cache,
             self.overlay_layer_clear_pass,
             self.pipeline_layout,
             &thrash_spv,
@@ -6274,6 +6289,7 @@ fn create_depth_dump(
     instance: &ash::Instance,
     device: &ash::Device,
     physical: vk::PhysicalDevice,
+    pipeline_cache: vk::PipelineCache,
     depth_view: vk::ImageView,
     color_view: vk::ImageView,
     path: std::path::PathBuf,
@@ -6326,7 +6342,7 @@ fn create_depth_dump(
             .stage(stage)
             .layout(layout);
         let pipeline = match device.create_compute_pipelines(
-            vk::PipelineCache::null(),
+            pipeline_cache,
             &[info],
             None,
         ) {
@@ -6721,6 +6737,7 @@ fn create_overlay_sampler(device: &ash::Device) -> Result<vk::Sampler> {
 /// colour (standard alpha blend into transparent black), matching retail.
 fn create_overlay_composite_pipeline(
     device: &ash::Device,
+    pipeline_cache: vk::PipelineCache,
     render_pass: vk::RenderPass,
     layout: vk::PipelineLayout,
     spirv: &[u32],
@@ -6788,7 +6805,7 @@ fn create_overlay_composite_pipeline(
             .layout(layout)
             .render_pass(render_pass)
             .subpass(0);
-        let res = device.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None);
+        let res = device.create_graphics_pipelines(pipeline_cache, &[info], None);
         device.destroy_shader_module(vert.module, None);
         device.destroy_shader_module(frag.module, None);
         res.map(|p| p[0])
@@ -6801,6 +6818,7 @@ fn create_overlay_composite_pipeline(
 /// byte_110CF76E is active 0x100346D0 ignores depth/Z state).
 fn create_overlay_pipelines(
     device: &ash::Device,
+    pipeline_cache: vk::PipelineCache,
     render_pass: vk::RenderPass,
     layout: vk::PipelineLayout,
     spirv: &[u32],
@@ -6944,7 +6962,7 @@ fn create_overlay_pipelines(
                 .layout(layout)
                 .render_pass(render_pass)
                 .subpass(0);
-            let res = device.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None);
+            let res = device.create_graphics_pipelines(pipeline_cache, &[info], None);
             res.map(|p| p[0])
                 .map_err(|(_, e)| anyhow!("create overlay layer pipeline: {e}"))
         };
@@ -7065,6 +7083,7 @@ fn create_overlay_layer(
 
 fn create_pipelines(
     device: &ash::Device,
+    pipeline_cache: vk::PipelineCache,
     render_pass: vk::RenderPass,
     layout: vk::PipelineLayout,
     spirv: &[u32],
@@ -7228,7 +7247,7 @@ fn create_pipelines(
                 .render_pass(render_pass)
                 .subpass(0);
             let pipelines =
-                device.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None);
+                device.create_graphics_pipelines(pipeline_cache, &[info], None);
             pipelines
                 .map(|p| p[0])
                 .map_err(|(_, e)| anyhow!("create graphics pipeline: {e}"))
@@ -7404,6 +7423,11 @@ impl Drop for Renderer {
     fn drop(&mut self) {
         unsafe {
             let _ = self.device.device_wait_idle();
+            crate::pipeline_cache::save(
+                &self.device,
+                self.pipeline_cache,
+                self.pipeline_cache_path.as_deref(),
+            );
             let _ = self.take_depth_dump();
             self.destroy_overlay_resources();
             for t in &self.textures {
@@ -7497,6 +7521,7 @@ impl Drop for Renderer {
                 self.device.destroy_fence(*f, None);
             }
             self.device.destroy_command_pool(self.command_pool, None);
+            crate::pipeline_cache::destroy(&self.device, self.pipeline_cache);
             self.device.destroy_device(None);
             self.surface_fn.destroy_surface(self.surface, None);
             self.instance.destroy_instance(None);

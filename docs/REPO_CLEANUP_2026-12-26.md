@@ -158,6 +158,36 @@
   audit5-rest **NO_FINDINGS**。`cargo test --workspace` 仍因 `nfs4-align` 的 ~1M 行语料有 OOM 风险，
   继续按 crate 测试（非代码缺陷）。
 
+### 第三轮增量（2026-12-26 续）：双语 README、VkPipelineCache、THRASH 驱动改名
+
+用户追加要求：模块化评估、`VkPipelineCache` 加速（含 Linux Snapdragon 870 说明）、README
+中英文两版、解释 Windows/MSVC 与“纯 Rust”的边界、原版 Rust Vulkan 驱动整理并改名
+`vulkan.dll`、文档完成后再次提交 tag。
+
+- **VkPipelineCache**：新增 `crates/nfs4-gfx/src/pipeline_cache.rs`，在 `Renderer::new_inner`
+  创建并传给全部 graphics/overlay/composite/depth-probe compute pipeline，Drop 时保存；
+  默认 `cache/pipeline_cache.bin`，`NFS4_PIPELINE_CACHE` 可改路径、空/`0` 关闭。磁盘格式带
+  `NFS4VKC1` magic/version/长度/FNV 校验，加载使用有界文件句柄，保存用唯一临时文件 +
+  `MoveFileExW`/rename 原子替换，超 64 MiB 不写；初始化失败由 `LifetimeGuard` 销毁 cache。
+  冷/热启动均验证 tick451 0 diff（tick640 1 px 不变），日志显示 loaded/saved。
+- **README 双语**：重写 [README.md](../README.md) 并新增 [README.en.md](../README.en.md)
+  （语言切换、状态矩阵、YAML 示例修正、纯 Rust/MSVC FAQ、pipeline cache、Snapdragon 870 指南、
+  THRASH 驱动编译/使用）。新增 [MODULARITY.md](MODULARITY.md)（诚实评估：crate 层次清晰，
+  engine/lib.rs 17k 行与 gfx/renderer.rs 8k 行仍是单体，附拆分计划）、
+  [PIPELINE_CACHE.md](PIPELINE_CACHE.md)、[SNAPDRAGON_870_LINUX.md](SNAPDRAGON_870_LINUX.md)。
+- **THRASH 驱动**：`nfs4-thrash-driver` 的 Cargo lib 名改为 `vulkan`，32 位产物即
+  `vulkan.dll`（不覆盖零售 `vulkana.dll`）；host 依赖/导入同步改名。原按硬编码 `vulkana.dll`
+  查模块目录改为 `GetModuleHandleExW(FROM_ADDRESS|UNCHANGED_REFCOUNT)`，保证改名后
+  `vulkan.yaml`/`vulkan.ini` 仍能在 DLL 旁找到。更新 [THRASH_DLL.md](THRASH_DLL.md) 为当前
+  构建/使用/配置/架构指南，旧 D1/D2/MAD 日志移到 [THRASH_DLL_DEVLOG.md](THRASH_DLL_DEVLOG.md)；
+  测试副本脚本/文档改用 `vulkan.dll`。验证：64 位 lib 115、32 位 lib 129 tests 通过，
+  32/64 host 冒烟通过，32 位完整 48 导出，驱动→测试副本实机记录见 12-18 交接。
+- **本轮独立只读复审（audit6）**：gfx 发现 pipeline cache wrapper/原子写/有界读/guard/
+  文档语义 6 项（均已修复；其中 `payload_len % 4` 校验经实际驱动数据 `151030` 非 4 倍数验证
+  后移除，不引入错误约束）；driver 发现 3 项文档过期（测试副本 DLL 名、32 位 loader 路径、
+  CPU shadow fallback 描述，已修）；docs 发现 6 项文档准确性（assets 53 (+1 ignored)、Ninja 可选、WindowMode 4
+  回退、EN 像素单位、默认 YAML track、校验说明，均已修）。修复后再次编译/测试/金标准复验通过。
+
 ## 5. 复现命令
 
 ```bash

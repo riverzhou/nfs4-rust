@@ -6,4 +6,4 @@ license.workspace = true
 description = "64-bit smoke host for the THRASH driver"
 
 [dependencies]
-nfs4-thrash-driver = { path = "../nfs4-thrash-driver" }
+vulkan = { package = "nfs4-thrash-driver", path = "../nfs4-thrash-driver" }

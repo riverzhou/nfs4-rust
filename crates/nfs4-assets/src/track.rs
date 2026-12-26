@@ -188,6 +188,12 @@ pub struct TrackMesh {
     /// only the unique-vertex quads tracked by `static_frd_quads`
     /// (non-quad triangles and quads with a repeated corner index were
     /// leaking through the quad-only filter: Round 655).
+    ///
+    /// Round 737: for object vertices (`block_idx == u16::MAX`, tagged by
+    /// `tag_object_provenance`) the chunk byte carries the retail depth-list
+    /// layer instead: `7 + object_chunk` for `block.objects` chunks 0..3 and
+    /// 9 for the two global object arrays (`sub_437770`'s `sub_436A20`
+    /// calls append them to the same layer-7..10 lists as static chunk 7..10).
     pub static_poly_sources: Vec<(u16, u8)>,
 }
 
@@ -702,13 +708,17 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             // bit-for-bit after the rotation in `Billboard::position`.
             // See build/recon/agent_round308/backdrop_report.md.
             let obj_batches_before = batches.len();
+            let obj_vertices_before = mesh.vertices.len();
+            let obj_layer = 7 + obj.object_chunk as u8;
             if emit_trf_object_billboard(&mut mesh, &mut batches, obj, &texture_names) {
                 for b in batches.iter_mut().skip(obj_batches_before) { b.object_block_idx = Some(block_idx as u16); }
+                tag_object_provenance(&mut mesh, obj_vertices_before, obj_layer);
                 objects += 1;
                 continue;
             }
             if emit_lmp_object_billboard(&mut mesh, &mut batches, obj, &texture_names) {
                 for b in batches.iter_mut().skip(obj_batches_before) { b.object_block_idx = Some(block_idx as u16); }
+                tag_object_provenance(&mut mesh, obj_vertices_before, obj_layer);
                 objects += 1;
                 continue;
             }
@@ -760,6 +770,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         None
                     };
                     emit_polygon(&mut mesh, &mut obj_buckets, &mut obj_anims, poly, 8 + obj.kind as u8, &obj.vertices, &obj.shading, obj.position, kind4_origin, &texture_names, &road, &arc);
+                    tag_object_provenance(&mut mesh, old_vertices, obj_layer);
                     if obj.kind == 4 && mesh.vertices.len() == old_vertices + 4 && poly.v.iter().enumerate().all(|(i,v)| !poly.v[..i].contains(v)) {
                         // Round590 debug-only provenance: object_idx is the
                         // position inside this block's `objects` array.
@@ -897,6 +908,10 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         &road,
                         &arc,
                     );
+                    // Round 737: the two global object arrays are appended to
+                    // retail's layer-9 depth list by the final `sub_436A20`
+                    // calls of `sub_437770` (`&v37`, a2 = 0).
+                    tag_object_provenance(&mut mesh, old_vertices, 9);
                     // Round543 debug provenance: capture the effective
                     // retail-oriented child triangles of each emitted global
                     // kind-1 polygon.  Normal/quad emission adds exactly four
@@ -1521,6 +1536,22 @@ fn emit_lmp_object_billboard(
         });
     }
     true
+}
+
+/// Round 737: tag the vertices added by an object emission with its retail
+/// depth-list layer.  `sub_437770` appends `block.objects` chunk `k`
+/// (`sub_436A20`) to the same depth-list as static chunk `7 + k`, and the two
+/// global object arrays go to the layer-9 list (`&v37`).  The high word stays
+/// `u16::MAX` (no block provenance) so the R655 block gate / R700 block order
+/// keep ignoring these vertices; the chunk byte carries the retail layer.
+fn tag_object_provenance(mesh: &mut TrackMesh, old_vertices: usize, layer: u8) {
+    if mesh.static_poly_sources.len() < old_vertices {
+        mesh.static_poly_sources
+            .resize(old_vertices, (u16::MAX, 0));
+    }
+    let n = mesh.vertices.len();
+    mesh.static_poly_sources
+        .resize(n, (u16::MAX, layer));
 }
 
 fn flush_batches(

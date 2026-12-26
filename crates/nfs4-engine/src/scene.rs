@@ -111,6 +111,9 @@ pub struct Mesh {
     /// Round 655: per-vertex `(block_idx, chunk)` provenance of ordinary FRD
     /// block polygons (`u16::MAX` = no block provenance).  Parallel to
     /// `vertices`; shorter/empty for scenes without track provenance.
+    /// Round 737: when `block_idx == u16::MAX` the chunk byte is the retail
+    /// depth-list layer (`7 + object_chunk` for block objects, 9 for the
+    /// global object arrays) so the record bucket sort can recover `a2`.
     pub static_poly_sources: Vec<(u16, u8)>,
 }
 

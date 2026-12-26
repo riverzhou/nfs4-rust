@@ -167,8 +167,8 @@
 - **VkPipelineCache**：新增 `crates/nfs4-gfx/src/pipeline_cache.rs`，在 `Renderer::new_inner`
   创建并传给全部 graphics/overlay/composite/depth-probe compute pipeline，Drop 时保存；
   默认 `cache/pipeline_cache.bin`，`NFS4_PIPELINE_CACHE` 可改路径、空/`0` 关闭。磁盘格式带
-  `NFS4VKC1` magic/version/长度/FNV 校验，加载使用有界文件句柄，保存用唯一临时文件 +
-  `MoveFileExW`/rename 原子替换，超 64 MiB 不写；初始化失败由 `LifetimeGuard` 销毁 cache。
+  `NFS4VKC2` magic/version/u64 长度/FNV 校验，头文件先校验后按长度读取，保存用唯一临时文件 +
+  `MoveFileExW`/rename 原子替换，**不设大小上限**；初始化失败由 `LifetimeGuard` 销毁 cache。
   冷/热启动均验证 tick451 0 diff（tick640 1 px 不变），日志显示 loaded/saved。
 - **README 双语**：重写 [README.md](../README.md) 并新增 [README.en.md](../README.en.md)
   （语言切换、状态矩阵、YAML 示例修正、纯 Rust/MSVC FAQ、pipeline cache、Snapdragon 870 指南、
@@ -180,13 +180,36 @@
   查模块目录改为 `GetModuleHandleExW(FROM_ADDRESS|UNCHANGED_REFCOUNT)`，保证改名后
   `vulkan.yaml`/`vulkan.ini` 仍能在 DLL 旁找到。更新 [THRASH_DLL.md](THRASH_DLL.md) 为当前
   构建/使用/配置/架构指南，旧 D1/D2/MAD 日志移到 [THRASH_DLL_DEVLOG.md](THRASH_DLL_DEVLOG.md)；
-  测试副本脚本/文档改用 `vulkan.dll`。验证：64 位 lib 115、32 位 lib 129 tests 通过，
+  测试副本脚本/文档改用 `vulkan.dll`。验证：64 位 lib 114、32 位 lib 128 tests 通过，
   32/64 host 冒烟通过，32 位完整 48 导出，驱动→测试副本实机记录见 12-18 交接。
 - **本轮独立只读复审（audit6）**：gfx 发现 pipeline cache wrapper/原子写/有界读/guard/
   文档语义 6 项（均已修复；其中 `payload_len % 4` 校验经实际驱动数据 `151030` 非 4 倍数验证
   后移除，不引入错误约束）；driver 发现 3 项文档过期（测试副本 DLL 名、32 位 loader 路径、
   CPU shadow fallback 描述，已修）；docs 发现 6 项文档准确性（assets 53 (+1 ignored)、Ninja 可选、WindowMode 4
   回退、EN 像素单位、默认 YAML track、校验说明，均已修）。修复后再次编译/测试/金标准复验通过。
+
+### 第四轮增量（2026-12-26 续二）：彻底模块化、缓存无上限、驱动去日志
+
+- **模块化**：`nfs4-engine/src/lib.rs` 17k→约 1.1k 行，按职责拆为 14 个 `engine_*.rs` 方法模块 +
+  `engine_helpers/assets/journal/types.rs`；`nfs4-gfx/src/renderer.rs` 8k→约 1.8k 行，拆为
+  `renderer/{init,texture,state,overlay,draw,depth_frame,window,helpers}.rs`。私有方法改为
+  `pub(crate)`/`pub(super)` 并保持原可见性，`pub use` re-export 保持外部 API；纯移动不改数学/顺序/WGSL。
+  模块清单/剩余规模见 [MODULARITY.md](MODULARITY.md)。
+- **`VkPipelineCache` 无大小上限**：删除 64 MiB payload/file 上限，wrapper 升级 `NFS4VKC2`
+  + u64 length + FNV；读取普通文件完整内容（仍先拒绝 FIFO/设备，避免阻塞），写回全部；
+  原子替换与初始化 guard 保留。
+- **THRASH 驱动去日志**：删除 `LogState`/日志文件/allowlist/缩略过滤/`DriverGfxLogger`/
+  `install_gfx_logger`/DLL attach marker/`NFS4_THRASH_LOG`/`THRASH_DIAG_LOG`；`log_line!`/
+  `diag_line!` 改为不评估参数的 no-op 宏，`log_active()` 恒 false；移除 driver 的 `log` 依赖；
+  日志相关测试删除（driver tests 64 位 114、32 位 128）。README/THRASH_DLL 的日志说明删除。
+- **复验**：engine 306、assets 53(+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24；
+  driver 114/128 及 host 冒烟；tick451 0 diff / tick640 1 px；pipeline cache v2 冷/热加载通过。
+- **第四轮独立只读复审（audit7，4 路）**：engine 纯移动校验（158 methods/51 free fns，全部等价，仅
+  hud_scales 文档归属修复）；gfx 拆分校验（205 top-level items 完全一致）、cache
+  头优先读取/无 64 MiB 上限/无重复拷贝、helpers 私有导入、无 `%4` 误约束；driver 去日志后再扫清
+  所有 logging-only 计数器/分支（FRAME_*/STREAM_*/INPUT_*/camera/fov/about/config/HITS/gpu/mad/
+  pose gap），最终复审 **NO_FINDINGS**；docs 准确性（FSH 113/帧、MODULARITY 索引、架构图、
+  memory_recon 去日志环境变量等）修正后 **NO_FINDINGS**。
 
 ## 5. 复现命令
 

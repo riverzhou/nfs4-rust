@@ -119,7 +119,7 @@ Linux ARM64 / Snapdragon 870 的准备、Vulkan 能力检查、`NFS4_MSAA` 与 p
 它实现原版 THRASH 导出（47 个 `_THRASH_*@N` + `NFS4_GetFrameProbeStats`，与零售导出表同集合），
 把 draw/state/texture 交给 `nfs4-gfx` 的 Vulkan 1.3 后端。同一核心也编译为 64 位库给
 `nfs4-thrash-host` 冒烟/重放。**产物叫 `vulkan.dll`，不覆盖原版 `vulkana.dll`**；用
-`THRASH_DRIVERNAME` 选择即可。当前状态：64 位 lib 测试 115、32 位 129 通过；32/64 host 冒烟通过；
+`THRASH_DRIVERNAME` 选择即可。当前状态：64 位 lib 测试 114、32 位 128 通过；32/64 host 冒烟通过；
 测试副本可启动、进入菜单并自动进入 HILLS 起跑格渲染。
 
 ```bat
@@ -143,14 +143,13 @@ cargo test --target i686-pc-windows-msvc -p nfs4-thrash-driver --lib
 
 ```bat
 set THRASH_DRIVERNAME=D:\GitHub\nfs4\target\i686-pc-windows-msvc\release\vulkan.dll
-set NFS4_THRASH_LOG=D:\GitHub\nfs4\build\nfs4-driver.log
 E:\NFS4\nfs4.exe
 ```
 
 - `THRASH_DRIVERNAME` 接受 DLL 全路径（`docs/THRASH_API.md` §1.2）；关闭窗口/清空变量即回退原版驱动。
   目标系统需要 32 位 Vulkan loader/驱动；32 位 `vulkan.dll` 不能被 64 位程序加载。
-- 日志也可由 `vulkan.yaml` / `vulkan.ini` 的 `LogLevel=1` 开启；环境变量 `NFS4_THRASH_LOG` 会强制
-  写完整日志。
+- 该驱动**不生成日志文件**，也未安装 `log` facade；没有 `NFS4_THRASH_LOG`/`LogLevel` 日志开关
+  （需要排查时在外部使用调试器或 Vulkan 工具）。
 - 驱动自己的配置是 `vulkan.yaml`（旧 `vulkan.ini` 仅兼容回退），查找顺序：`vulkan.dll` 所在目录 →
   `<exe>\drivers\vulkan\` → 当前目录；模块目录按当前代码地址定位，所以改名为 `vulkan.dll` 后
   仍能找到旁边配置。最小示例：
@@ -193,10 +192,10 @@ gold_state/           标准状态目录 tick451 / tick640（JSON + FSH + 共享
 依赖方向：`nfs4 → nfs4-engine → nfs4-gfx / nfs4-assets → nfs4-vfs`；`nfs4-staterender` 只读标准
 状态并调用标准引擎；`nfs4-memory` 与对照工具独立于运行时。详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
-**模块化诚实评估**：crate 边界和依赖层次已经清晰，但**还不是“完全模块化”**：
-`nfs4-engine/src/lib.rs`（约 17k 行）与 `nfs4-gfx/src/renderer.rs`（约 8k 行）仍是较大的单体，
-后续拆分计划见 [docs/MODULARITY.md](docs/MODULARITY.md)。本轮已将 `VkPipelineCache` 抽成
-`nfs4-gfx/src/pipeline_cache.rs`，并把环境读取收敛到 `SceneEnv` 等小结构。
+**模块化现状（本轮完成）**：crate 边界和依赖层次清晰；原先最大的两个内部单体已经拆分：
+- `nfs4-engine/src/lib.rs` 约 **17k → 1.1k 行**，按职责拆为 `engine_init/scene/replay/gameplay/debug/render/track/hud/cars/params/state/shadow/menu/env.rs` 等模块，并抽出 `engine_helpers/assets/journal/types.rs`；公共 re-export 保持外部 API 不变。
+- `nfs4-gfx/src/renderer.rs` 约 **8k → 1.8k 行**，按职责拆为 `renderer/{init,texture,state,overlay,draw,depth_frame,window,helpers}.rs`；`pipeline_cache.rs` 保持独立模块。
+- 剩余较大的 `engine_hud.rs` / `engine_render.rs` 是单一职责领域模块；完整模块图与后续可选的方法级拆分见 [docs/MODULARITY.md](docs/MODULARITY.md)。本轮改造为**纯模块移动**，数学/资源顺序/WGSL 未变。
 
 ---
 
@@ -206,7 +205,7 @@ gold_state/           标准状态目录 tick451 / tick640（JSON + FSH + 共享
   并嵌入二进制；运行时不需要 shader 编译器或 Vulkan SDK。
 - **驱动管线编译用持久化 `VkPipelineCache` 缓存**：默认 `cache/pipeline_cache.bin`；可通过
   `NFS4_PIPELINE_CACHE=<path>` 指定路径，`NFS4_PIPELINE_CACHE=0` 关闭。首次运行生成、
-  后续启动读取（日志有 `pipeline cache loaded/saved`）；文件过大/损坏/跨 GPU 时安全回退空 cache。
+  后续启动读取（日志有 `pipeline cache loaded/saved`）；**不设应用层大小上限**；损坏/旧格式/跨 GPU 时安全回退空 cache。
 - **Snapdragon 870**：SPIR-V 是跨架构的中间表示，但 Adreno 650 的 ISA 只能由设备上的
   Turnip/freedreno 驱动生成；x86 机器上预生成的 `VkPipelineCache` 不能搬到手机上。
   需在目标设备上进行一次预热（例如 `--frames 2 --screenshot /tmp/warm.png`），之后启动复用。
@@ -243,7 +242,7 @@ gold_state/           标准状态目录 tick451 / tick640（JSON + FSH + 共享
 | 子系统 | 状态 | 证据 / 说明 |
 |---|---|---|
 | **金标准双帧像素对齐** | ✅ tick451 0 diff；⚠ tick640 1 px known issue | 标准 `gold_state` → `nfs4-state-render` → 4K RGBA8 |
-| **标准状态文件系统** | ✅ 已实现（tracked 自包含） | `gold_state/tickNNN`：14 JSON + 226 FSH + `shared/pairfinal_journal_textures` 220 HUD PNG；schema [docs/schema/](docs/schema/) |
+| **标准状态文件系统** | ✅ 已实现（tracked 自包含） | `gold_state/tickNNN`：14 JSON + 113 FSH（两帧共 226 FSH） + `shared/pairfinal_journal_textures` 220 HUD PNG；schema [docs/schema/](docs/schema/) |
 | **结构化 dump 解析** | ✅ 已实现 | Racer/Camera/Cloud/HUD/Geometry/纹理索引；`check_gold_state.py` 通过（清理后本地 960 / 958 checks；旧源 PNG 存在时 1044 / 1042） |
 | **全内存 dump 对照代码** | ✅ 保留并可构建 | `memory_replay`/`frame_replay`/`journal_extract`/`dump_state`；见 [docs/MEMORY_REPLAY.md](docs/MEMORY_REPLAY.md) |
 | **Vulkan / THRASH 渲染** | ✅ 已实现 | Vulkan 1.3 裸 ash；THRASH ABI；MSAA 8、4K、深度/混合/雾/Gamma/alpha test；离线 naga SPIR-V；持久化 `VkPipelineCache` |

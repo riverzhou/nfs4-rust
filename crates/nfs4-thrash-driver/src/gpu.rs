@@ -392,29 +392,7 @@ pub fn hud_stage() {
                         gpu.overlay_state.label_cache = Default::default();
                         gpu.overlay_state.overlay_centers.clear();
                     }
-                    let r = gpu.driver.begin_overlay_hud(2);
-                    static LOGS: std::sync::atomic::AtomicU32 =
-                        std::sync::atomic::AtomicU32::new(0);
-                    if LOGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 12 {
-                        crate::diag_line(format!(
-                            "diag: hud_stage enter layer2 ok={} area={area:?} surface={sw}x{sh} mode={mw}x{mh} frame_n={} frame_draws={}",
-                            r.is_ok(),
-                            FRAME_N.load(std::sync::atomic::Ordering::Relaxed),
-                            gpu.frame_draws
-                        ));
-                    }
-                }
-            } else {
-                static LOGN: std::sync::atomic::AtomicU32 =
-                    std::sync::atomic::AtomicU32::new(0);
-                if LOGN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 4 {
-                    crate::diag_line(format!(
-                        "diag: hud_stage no overlay frame_active={} ready={} active={} layer={} area={area:?}",
-                        gpu.frame_active,
-                        gpu.driver.renderer().overlay_ready(),
-                        gpu.driver.overlay_active(),
-                        gpu.driver.current_overlay_layer()
-                    ));
+                    let _ = gpu.driver.begin_overlay_hud(2);
                 }
             }
         }
@@ -545,7 +523,7 @@ pub fn restore_reset() {
                 // image acquired, finish/present it before the mode
                 // transition; only an unstarted/orphaned frame is discarded.
                 if gpu.frame_active {
-                    crate::log_line("[VULKAN] Completing in-progress frame for safe transition.");
+                    crate::log_line!("[VULKAN] Completing in-progress frame for safe transition.");
                     gpu.present();
                 }
                 gpu.driver.renderer_mut().restore_reset();
@@ -736,7 +714,7 @@ fn ensure() -> bool {
             // docs/VULKANA_SOURCE_REPORT.md §5.2.  Hooks stay behind an opt-in
             // env var so the retail path is the default.
             crate::win32::install_input_hooks();
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "gpu: Vulkan renderer ready hwnd={hwnd:#x} surface={cw}x{ch} mode={mode_w}x{mode_h} viewport={x},{y} {w}x{h}"
             ));
             if nfs4_gfx::memjournal::enabled() {
@@ -749,7 +727,7 @@ fn ensure() -> bool {
         }
         Err(e) => {
             GPU_FAILED.with(|f| f.set(true));
-            crate::log_line(format!("gpu: renderer creation failed: {e:#}"));
+            crate::log_line!(format!("gpu: renderer creation failed: {e:#}"));
             false
         }
     }
@@ -834,10 +812,6 @@ impl Gpu {
         self.sx = sx;
         self.sy = sy;
         self.driver.set_logical_rect(x, y, w, h);
-        let (sw, sh) = self.driver.extent();
-        crate::log_line(format!(
-            "gpu: layout mode={mode_w}x{mode_h} surface={sw}x{sh} viewport={x},{y} {w}x{h} sx={sx:.4} sy={sy:.4}"
-        ));
     }
 
     fn ensure_frame(&mut self) {
@@ -860,11 +834,11 @@ impl Gpu {
                             self.hwnd = pending;
                             self.update_layout();
                             crate::win32::enable_alt_tab(pending);
-                            crate::log_line(format!(
+                            crate::log_line!(format!(
                                 "gpu: deferred HWND {pending:#x} surface rebuilt (textures preserved)"
                             ));
                         }
-                        Err(e) => crate::log_line(format!(
+                        Err(e) => crate::log_line!(format!(
                             "gpu: deferred HWND {pending:#x} replace failed: {e:#}"
                         )),
                     }
@@ -879,7 +853,7 @@ impl Gpu {
         if let Some((cw, ch)) = crate::win32::client_size_of(self.hwnd) {
             let extent = self.driver.renderer().extent();
             if cw != 0 && ch != 0 && (cw != extent.width || ch != extent.height) {
-                crate::log_line(format!(
+                crate::log_line!(format!(
                     "gpu: client size {cw}x{ch} differs from swapchain {}x{}; requesting rebuild",
                     extent.width, extent.height
                 ));
@@ -923,7 +897,7 @@ impl Gpu {
                 self.overlay_state.frame = self.overlay_frame;
             }
             Ok(false) => {}
-            Err(e) => crate::log_line(format!("gpu: begin_frame failed: {e:#}")),
+            Err(e) => crate::log_line!(format!("gpu: begin_frame failed: {e:#}")),
         }
     }
 
@@ -974,16 +948,8 @@ impl Gpu {
     /// Repaint the snapshotted load-slide card as the frame background.
     fn paint_load_card(&mut self) {
         let Some(tex) = self.driver.renderer().freeze_texture() else {
-            static NC: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            if NC.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 3 {
-                crate::diag_line("diag: loadcard paint skipped (no freeze texture)");
-            }
             return;
         };
-        static NP: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        if NP.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 3 {
-            crate::diag_line("diag: loadcard paint from freeze texture");
-        }
         let (sw, sh) = self.driver.extent();
         let stretch = FRONTEND_STRETCH_ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
         let (_, _, w, h) = layout_rect(self.mode_w.max(1), self.mode_h.max(1), sw, sh, stretch);
@@ -1035,7 +1001,7 @@ impl Gpu {
                 .renderer_mut()
                 .draw_movie(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4])
         {
-            crate::log_line(format!("gpu: load-card draw failed: {e:#}"));
+            crate::log_line!(format!("gpu: load-card draw failed: {e:#}"));
         }
     }
 
@@ -1061,7 +1027,6 @@ impl Gpu {
         for v in verts {
             scratch.push(self.scale_vertex(v));
         }
-        crate::bump_draw((indices.len() / 3) as u32);
         FRAME_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if indices.len() / 3 > 200 && LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed) {
             LOAD_PHASE.store(false, std::sync::atomic::Ordering::Relaxed);
@@ -1069,7 +1034,7 @@ impl Gpu {
         let result = self.driver.draw_mesh(&scratch, indices, [1.0; 4]);
         self.scaled_scratch = scratch;
         if let Err(e) = result {
-            crate::log_line(format!("gpu: draw failed: {e:#}"));
+            crate::log_line!(format!("gpu: draw failed: {e:#}"));
         }
     }
 
@@ -1083,7 +1048,7 @@ impl Gpu {
                     let n = self.tex_log;
                     if n < 200 {
                         self.tex_log += 1;
-                        crate::log_line(format!("gpu: bind 32x32 texture handle={handle}"));
+                        crate::log_line!(format!("gpu: bind 32x32 texture handle={handle}"));
                     }
                 }
             }
@@ -1096,7 +1061,7 @@ impl Gpu {
     fn talloc(&mut self, w: u32, h: u32, fmt: u32) -> u32 {
         let (w, h) = (w.max(1), h.max(1));
         if w > 8192 || h > 8192 || (w as u64) * (h as u64) > 16_777_216 {
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "gpu: talloc rejected oversized texture {w}x{h} fmt={fmt}"
             ));
             return 0;
@@ -1117,7 +1082,7 @@ impl Gpu {
                 handle
             }
             Err(e) => {
-                crate::log_line(format!("gpu: talloc failed: {e:#}"));
+                crate::log_line!(format!("gpu: talloc failed: {e:#}"));
                 0
             }
         }
@@ -1167,7 +1132,7 @@ impl Gpu {
             if n < 6 || n % 240 == 0 || info.width >= 128 {
                 let nz = rgba.iter().filter(|b| **b != 0).count();
                 let head: Vec<u8> = rgba.iter().take(12).copied().collect();
-                crate::log_line(format!(
+                crate::log_line!(format!(
                     "gpu: tupdate#{n} h={handle} fmt={} {}x{} pal={palette:#x} nz={nz}/{} head={head:02x?}",
                     info.format,
                     info.width,
@@ -1180,7 +1145,7 @@ impl Gpu {
             .driver
             .update_texture(info.tex, info.width, info.height, &rgba)
         {
-            crate::log_line(format!("gpu: tupdate failed: {e:#}"));
+            crate::log_line!(format!("gpu: tupdate failed: {e:#}"));
         }
     }
 
@@ -1198,7 +1163,7 @@ impl Gpu {
             self.driver.capture_frame(live_png);
         }
         if let Err(e) = self.driver.end_frame() {
-            crate::log_line(format!("gpu: end_frame failed: {e:#}"));
+            crate::log_line!(format!("gpu: end_frame failed: {e:#}"));
         } else if nfs4_gfx::memjournal::enabled() {
             let (width, height) = self.driver.extent();
             let frame_index = self.driver.renderer().frame_index;
@@ -1337,7 +1302,7 @@ fn write_gstate(next_to: &std::path::Path, frame_index: u64) {
         };
         let len = GSTATE_SPAN_END - GSTATE_SPAN_START;
         if !readable_range(runtime_start, len) {
-            crate::log_line(
+            crate::log_line!(
                 "gstate: globals span is not fully readable; no .gstate sidecar written"
                     .to_string(),
             );
@@ -1358,12 +1323,12 @@ fn write_gstate(next_to: &std::path::Path, frame_index: u64) {
         let mut path = next_to.as_os_str().to_os_string();
         path.push(".gstate");
         match std::fs::write(&path, &out) {
-            Ok(()) => crate::log_line(format!(
+            Ok(()) => crate::log_line!(format!(
                 "gstate: wrote {} ({} bytes, frame {frame_index}, module base {base:#x})",
                 std::path::Path::new(&path).display(),
                 out.len()
             )),
-            Err(e) => crate::log_line(format!("gstate: write failed: {e}")),
+            Err(e) => crate::log_line!(format!("gstate: write failed: {e}")),
         }
     }
     #[cfg(not(all(windows, target_arch = "x86")))]
@@ -1449,7 +1414,7 @@ pub fn window(index: u32) -> u32 {
             }
             if gpu.frame_active {
                 PENDING_HWND.store(target, std::sync::atomic::Ordering::Relaxed);
-                crate::log_line(format!(
+                crate::log_line!(format!(
                     "gpu: HWND change to {target:#x} deferred until next frame"
                 ));
                 return;
@@ -1467,12 +1432,12 @@ pub fn window(index: u32) -> u32 {
                     gpu.hwnd = target;
                     gpu.update_layout();
                     crate::win32::enable_alt_tab(target);
-                    crate::log_line(format!(
+                    crate::log_line!(format!(
                         "gpu: HWND captured/changed -> {target:#x} (surface rebuilt, textures preserved)"
                     ));
                 }
                 Err(e) => {
-                    crate::log_line(format!("gpu: HWND {target:#x} surface replace failed: {e:#}"));
+                    crate::log_line!(format!("gpu: HWND {target:#x} surface replace failed: {e:#}"));
                 }
             }
         });
@@ -1526,18 +1491,11 @@ pub fn in_load_phase_public() -> bool {
 }
 
 fn load_debug() -> bool {
-    static B: OnceLock<bool> = OnceLock::new();
-    *B.get_or_init(|| std::env::var_os("THRASH_LOAD_DEBUG").is_some())
+    false
 }
 
 fn input_debug_env() -> bool {
-    static B: OnceLock<bool> = OnceLock::new();
-    *B.get_or_init(|| std::env::var_os("THRASH_INPUT_DEBUG").is_some())
-}
-
-fn frame_stats_env() -> bool {
-    static B: OnceLock<bool> = OnceLock::new();
-    *B.get_or_init(|| std::env::var_os("THRASH_FRAME_STATS").is_some())
+    false
 }
 
 /// Diagnostic A/B switch: keep the HUD in the main pass (no split overlay).
@@ -1589,18 +1547,6 @@ pub fn clearwindow_keep() -> bool {
             return true;
         }
         let freeze = gpu.driver.renderer().freeze_texture();
-        {
-            static LC: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            let n = LC.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            if n < 10 {
-                crate::diag_line(format!(
-                    "diag: loadcard keep #{n} freeze={} mode={}x{}",
-                    freeze.is_some(),
-                    gpu.mode_w,
-                    gpu.mode_h
-                ));
-            }
-        }
         if freeze.is_none() {
             // No card captured yet: snapshot this frame (the game draws the
             // card here) and use it as the background of the following frames.
@@ -1659,7 +1605,7 @@ pub fn clearwindow_keep() -> bool {
                     .renderer_mut()
                     .draw_movie(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4])
             {
-                crate::log_line(format!("gpu: load-card draw failed: {e:#}"));
+                crate::log_line!(format!("gpu: load-card draw failed: {e:#}"));
             }
         }
         true
@@ -1688,52 +1634,6 @@ pub fn clearwindow() -> bool {
 }
 
 static FRAME_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static PRESENT_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
-/// Frame-time statistics for stutter diagnosis (THRASH_FRAME_STATS=1).
-fn record_frame_time() {
-    use std::sync::{Mutex, OnceLock};
-    static LAST: OnceLock<Mutex<std::time::Instant>> = OnceLock::new();
-    static SAMPLES: OnceLock<Mutex<Vec<u32>>> = OnceLock::new();
-    let last = LAST.get_or_init(|| Mutex::new(std::time::Instant::now()));
-    let samples = SAMPLES.get_or_init(|| Mutex::new(Vec::with_capacity(256)));
-    let mut last = match last.lock() {
-        Ok(g) => g,
-        Err(p) => p.into_inner(),
-    };
-    let now = std::time::Instant::now();
-    let dt_us = now.duration_since(*last).as_micros() as u32;
-    *last = now;
-    drop(last);
-    let mut buf = match samples.lock() {
-        Ok(g) => g,
-        Err(p) => p.into_inner(),
-    };
-    if dt_us < 1_000_000 {
-        buf.push(dt_us);
-    }
-    if buf.len() >= 240 {
-        let mut v = buf.clone();
-        buf.clear();
-        drop(buf);
-        v.sort_unstable();
-        let pct = |p: f64| v[((v.len() as f64 - 1.0) * p) as usize];
-        let avg = v.iter().map(|x| *x as u64).sum::<u64>() / v.len() as u64;
-        let late = v.iter().filter(|x| **x > 20_000).count();
-        let very_late = v.iter().filter(|x| **x > 33_000).count();
-        crate::diag_line(format!(
-            "stats: frames={} avg={:.2}ms p50={:.2}ms p95={:.2}ms p99={:.2}ms max={:.2}ms late20={} late33={}",
-            v.len(),
-            avg as f64 / 1000.0,
-            pct(0.5) as f64 / 1000.0,
-            pct(0.95) as f64 / 1000.0,
-            pct(0.99) as f64 / 1000.0,
-            v[v.len() - 1] as f64 / 1000.0,
-            late,
-            very_late
-        ));
-    }
-}
 
 /// Service a queued 2x2 compatibility readback from the persistent frame copy
 /// image (retail 0x1003D590 -> 0x1002B880 at present; the captured 16 bytes
@@ -1804,9 +1704,6 @@ pub fn pageflip() -> bool {
     if !ensure() {
         return false;
     }
-    if frame_stats_env() {
-        record_frame_time();
-    }
     GPU.with(|g| {
         if let Ok(mut guard) = g.try_borrow_mut() {
             if let Some(gpu) = guard.as_mut() {
@@ -1827,31 +1724,10 @@ pub fn pageflip() -> bool {
                         LOAD_PHASE.store(false, std::sync::atomic::Ordering::Relaxed);
                         SCENE_SEEN.store(true, std::sync::atomic::Ordering::Relaxed);
                         gpu.driver.renderer_mut().set_freeze_auto(false);
-                        crate::diag_line("diag: load phase end (scene)");
+                        crate::diag_line!("diag: load phase end (scene)");
                     }
-                }
-                let active = gpu.frame_active;
-                let n = PRESENT_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                if load_debug()
-                    && (n < 8 || n % 60 == 0 || draws == 0)
-                {
-                    crate::log_line(format!(
-                        "gpu: present #{n} draws={draws} frame_active={active}"
-                    ));
                 }
                 gpu.present();
-                if LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed) {
-                    static LF: std::sync::atomic::AtomicU32 =
-                        std::sync::atomic::AtomicU32::new(0);
-                    let k = LF.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if k < 80 {
-                        let (att, best, dc, has) =
-                            gpu.driver.renderer().freeze_debug();
-                        crate::diag_line(format!(
-                            "diag: loadframe #{k} draws={draws} freeze_attempts={att} best={best} dc={dc} tex={has}"
-                        ));
-                    }
-                }
                                 clear_pageflip_pending();
                 service_readrect_2x2(gpu);
             }
@@ -1923,7 +1799,7 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
                     gpu.movie_size = (width, height);
                 }
                 Err(e) => {
-                    crate::log_line(format!("gpu: movie texture alloc failed: {e:#}"));
+                    crate::log_line!(format!("gpu: movie texture alloc failed: {e:#}"));
                     return false;
                 }
             }
@@ -1934,7 +1810,7 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         {
             let renderer = gpu.driver.renderer_mut();
             if let Err(e) = renderer.update_texture(tex, width, height, &rgba) {
-                crate::log_line(format!("gpu: movie texture update failed: {e:#}"));
+                crate::log_line!(format!("gpu: movie texture update failed: {e:#}"));
                 gpu.movie_tex = None;
                 return false;
             }
@@ -1942,7 +1818,7 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         let ok = match gpu.driver.begin_frame() {
             Ok(v) => v,
             Err(e) => {
-                crate::log_line(format!("gpu: movie begin_frame failed: {e:#}"));
+                crate::log_line!(format!("gpu: movie begin_frame failed: {e:#}"));
                 return false;
             }
         };
@@ -2007,10 +1883,10 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
                 .renderer_mut()
                 .draw_movie(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4])
         {
-            crate::log_line(format!("gpu: movie draw failed: {e:#}"));
+            crate::log_line!(format!("gpu: movie draw failed: {e:#}"));
         }
         if let Err(e) = gpu.driver.end_frame() {
-            crate::log_line(format!("gpu: movie end_frame failed: {e:#}"));
+            crate::log_line!(format!("gpu: movie end_frame failed: {e:#}"));
         }
         true
     })
@@ -2040,7 +1916,7 @@ pub fn set_videomode(w: u32, h: u32) {
         if let Ok(mut guard) = g.try_borrow_mut() {
             if let Some(gpu) = guard.as_mut() {
                 if gpu.frame_active {
-                    crate::log_line("[VULKAN] Completing in-progress frame for safe transition.");
+                    crate::log_line!("[VULKAN] Completing in-progress frame for safe transition.");
                     gpu.present();
                 }
             }
@@ -2057,7 +1933,7 @@ pub fn set_videomode(w: u32, h: u32) {
         }
     });
     if w * h > 640 * 480 {
-        crate::diag_line(format!("diag: load phase begin ({w}x{h})"));
+        crate::diag_line!(format!("diag: load phase begin ({w}x{h})"));
         LOAD_PHASE.store(true, std::sync::atomic::Ordering::Relaxed);
         SCENE_SEEN.store(false, std::sync::atomic::Ordering::Relaxed);
         GPU.with(|g| {
@@ -2418,7 +2294,7 @@ pub fn draw_quad_caller(a: usize, b: usize, c: usize, d: usize, caller: Option<u
                 if n < 12 || n % 300 == 0 {
                     let pts: Vec<(f32, f32, f32, f32)> =
                         v.iter().map(|p| (p.x, p.y, p.z, p.rhw)).collect();
-                    crate::log_line(format!(
+                    crate::log_line!(format!(
                         "gpu: quad#{n} tex={} mode={}x{} pts={pts:?}",
                         gpu.current_handle, gpu.mode_w, gpu.mode_h
                     ));

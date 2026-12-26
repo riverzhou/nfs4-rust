@@ -92,7 +92,7 @@ fn tach_reflow(st: &mut HudState, scale: f32) {
     }
     if !st.tach_captured {
         if !tach_values_match_expected(cur) {
-            crate::log_line("[HUD][TACH] Native needle signature mismatch; reflow skipped.");
+            crate::log_line!("[HUD][TACH] Native needle signature mismatch; reflow skipped.");
             return;
         }
         st.tach_inner = cur.0;
@@ -125,7 +125,7 @@ fn speed_reflow(st: &mut HudState, scale: f32) -> bool {
         let sig1 = game_global_u32(SPEED_SIG1).unwrap_or(0);
         let sig2 = game_global_u32(SPEED_SIG2).unwrap_or(0) & 0xFF;
         if sig1 != 0x98CB_05D9 || sig2 != 0x59 || !approx(cur, EXPECT_INNER, 0.00000001) {
-            crate::log_line("[HUD][SPEEDOMETER] Unsupported dial width data.");
+            crate::log_line!("[HUD][SPEEDOMETER] Unsupported dial width data.");
             return false;
         }
         st.speed_orig = cur;
@@ -140,7 +140,7 @@ fn speed_reflow(st: &mut HudState, scale: f32) -> bool {
     let matches_orig_or_written =
         approx(cur, st.speed_orig, 1.0e-8) || approx(cur, st.speed_written, 1.0e-8);
     if !matches_orig_or_written {
-        crate::log_line("[HUD][SPEEDOMETER] Dial width changed outside HUD reflow.");
+        crate::log_line!("[HUD][SPEEDOMETER] Dial width changed outside HUD reflow.");
         return false;
     }
     if !approx(cur, target, 1.0e-8) {
@@ -155,7 +155,7 @@ fn event_reflow(st: &mut HudState, w: u32, h: u32, scale: f32, force: bool) {
         return;
     };
     if !finite(cur) || cur <= 0.0 || cur > 1.0 {
-        crate::log_line("[HUD][EVENT_TEXT] Native auto-text scale unavailable.");
+        crate::log_line!("[HUD][EVENT_TEXT] Native auto-text scale unavailable.");
         return;
     }
     if st.event_orig <= 0.0 {
@@ -292,7 +292,7 @@ pub fn reflow(widescreen: bool, w: u32, h: u32, force: bool) {
         event_reflow(st, w, h, scale, force);
         st.layout_w = w;
         st.layout_h = h;
-        crate::log_line(format!(
+        crate::log_line!(format!(
             "[HUD][4X3_REFLOW] logical={}x{} scale={:.6}",
             w, h, scale
         ));
@@ -361,13 +361,13 @@ pub fn install_hook() {
         let original = (base + HUD_ORIGINAL - IMAGE_BASE) as usize;
         let bytes = std::slice::from_raw_parts(site, 5);
         if bytes[0] != 0xE8 {
-            crate::log_line("[HUD] reflow hook skipped: call site is not E8.");
+            crate::log_line!("[HUD] reflow hook skipped: call site is not E8.");
             return;
         }
         let rel = i32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
         let current_target = (site as usize + 5).wrapping_add(rel as isize as usize);
         if current_target != original {
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "[HUD] reflow hook skipped: target {:#x} != {:#x}.",
                 current_target, original
             ));
@@ -375,7 +375,7 @@ pub fn install_hook() {
         }
         let tramp = VirtualAlloc(std::ptr::null_mut(), 0x1000, 0x3000, 0x40);
         if tramp.is_null() {
-            crate::log_line("[HUD] reflow hook: VirtualAlloc failed.");
+            crate::log_line!("[HUD] reflow hook: VirtualAlloc failed.");
             return;
         }
         let mut code = Vec::with_capacity(15);
@@ -403,12 +403,12 @@ pub fn install_hook() {
             let _ = FlushInstructionCache(GetCurrentProcess(), site, 5);
             let mut ignored = 0u32;
             let _ = VirtualProtect(site, 5, old, &mut ignored);
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "[HUD] reflow hook installed at 0x4CE7AB -> trampoline {:#x}.",
                 tramp as usize
             ));
         } else {
-            crate::log_line("[HUD] reflow hook: VirtualProtect failed.");
+            crate::log_line!("[HUD] reflow hook: VirtualProtect failed.");
         }
     }
 }

@@ -55,50 +55,6 @@ extern "C" fn fov_reflow_hook(a1: i32) -> i32 {
         let opt = crate::patches::game_global_u32(0x7C_3D5C).unwrap_or(0) != 0;
         adjust_fov(a1, w, h, opt)
     };
-    static LOGS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = LOGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let g = |va: usize| crate::patches::game_global_u32(va).unwrap_or(0);
-    let rect = (
-        g(0x853A70 + 16),
-        g(0x853A70 + 20),
-        g(0x853A70 + 24),
-        g(0x853A70 + 28),
-    );
-    static LAST_RECT: std::sync::Mutex<Option<(u32, u32, u32, u32, u32, u32)>> =
-        std::sync::Mutex::new(None);
-    let mut first = false;
-    let mut changed = false;
-    if let Ok(mut last) = LAST_RECT.lock() {
-        let cur = (rect.0, rect.1, rect.2, rect.3, w, h);
-        if last.is_none() {
-            first = true;
-        } else if *last != Some(cur) {
-            changed = true;
-        }
-        *last = Some(cur);
-    }
-    if n < 3 || (first && n < 200) || (changed && n < 200) {
-        crate::diag_line(format!(
-            "[DISPLAY][FOV] n={n} in={a1} out={out} mode={w}x{h} race={race} rect={},{},{},{} screen={}x{} vp={}x{} projH={} projV={}",
-            rect.0,
-            rect.1,
-            rect.2,
-            rect.3,
-            g(0x8539F8),
-            g(0x8539FC),
-            g(0x853A08),
-            g(0x853A0C),
-            f32::from_bits(g(0x5B0950)),
-            f32::from_bits(g(0x5B0954))
-        ));
-    }
-    // Also periodically report the time-dependent state while the race runs.
-    if n % 120 == 0 && n < 100000 {
-        crate::diag_line(format!(
-            "[DISPLAY][FOV] tick n={n} in={a1} out={out} rect={},{},{},{}",
-            rect.0, rect.1, rect.2, rect.3
-        ));
-    }
     out
 }
 
@@ -124,13 +80,13 @@ pub fn install_hook() {
         let original = (base + FOV_ORIGINAL - IMAGE_BASE) as usize;
         let bytes = std::slice::from_raw_parts(site, 5);
         if bytes[0] != 0xE8 {
-            crate::log_line("[DISPLAY] universal projection FOV hook skipped: not CALL.");
+            crate::log_line!("[DISPLAY] universal projection FOV hook skipped: not CALL.");
             return;
         }
         let rel = i32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
         let target = (site as usize + 5).wrapping_add(rel as isize as usize);
         if target != original {
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "[DISPLAY] universal projection FOV hook skipped: target {:#x} changed.",
                 target
             ));
@@ -138,7 +94,7 @@ pub fn install_hook() {
         }
         let tramp = VirtualAlloc(std::ptr::null_mut(), 0x1000, 0x3000, 0x40);
         if tramp.is_null() {
-            crate::log_line("[DISPLAY] universal projection FOV hook: VirtualAlloc failed.");
+            crate::log_line!("[DISPLAY] universal projection FOV hook: VirtualAlloc failed.");
             return;
         }
         let mut code: Vec<u8> = vec![
@@ -170,12 +126,12 @@ pub fn install_hook() {
             let mut ignored = 0u32;
             let _ = VirtualProtect(site, 5, old, &mut ignored);
             FOV_HOOK_INSTALLED.store(true, Ordering::SeqCst);
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "[DISPLAY] universal projection FOV hook installed at 0x51A2EF -> {:#x}.",
                 tramp as usize
             ));
         } else {
-            crate::log_line("[DISPLAY] universal projection FOV hook: VirtualProtect failed.");
+            crate::log_line!("[DISPLAY] universal projection FOV hook: VirtualProtect failed.");
         }
     }
 }

@@ -66,23 +66,23 @@ unsafe fn patch(name: &str, offset: usize, expected: &[u8], bytes: &[u8]) {
     let addr = (game_base() + offset - IMAGE_BASE) as *mut u8;
     let current = std::slice::from_raw_parts(addr, expected.len());
     if current == bytes {
-        log_line(format!("mad: {name} already active"));
+        log_line!(format!("mad: {name} already active"));
         return;
     }
     if current != expected {
-        log_line(format!("mad: {name} unexpected bytes {:02x?}", current));
+        log_line!(format!("mad: {name} unexpected bytes {:02x?}", current));
         return;
     }
     let mut old = 0u32;
     if VirtualProtect(addr, bytes.len(), 0x40, &mut old) == 0 {
-        log_line(format!("mad: {name} VirtualProtect failed"));
+        log_line!(format!("mad: {name} VirtualProtect failed"));
         return;
     }
     std::ptr::copy_nonoverlapping(bytes.as_ptr(), addr, bytes.len());
     FlushInstructionCache(GetCurrentProcess(), addr, bytes.len());
     let mut ignored = 0u32;
     let _ = VirtualProtect(addr, bytes.len(), old, &mut ignored);
-    log_line(format!("mad: patched {name} at {addr:p}"));
+    log_line!(format!("mad: patched {name} at {addr:p}"));
 }
 
 unsafe fn trampoline() -> Option<usize> {
@@ -129,7 +129,7 @@ unsafe fn trampoline() -> Option<usize> {
         0x40,   // PAGE_EXECUTE_READWRITE
     );
     if mem.is_null() {
-        log_line("mad: VirtualAlloc trampoline failed");
+        log_line!("mad: VirtualAlloc trampoline failed");
         return None;
     }
     let source_addr = std::ptr::addr_of!(MAD_SOURCE) as usize as u32;
@@ -248,11 +248,11 @@ unsafe fn ensure_yuv_tables() {
     // from dword_9EA9A8; after Fix-066 the original presenter runs first, so
     // normally the tables are already current.
     if game_u32(0x9E_A9A8) == depth as u32 {
-        log_line(format!("mad: YUV tables ready depth={depth}"));
+        log_line!(format!("mad: YUV tables ready depth={depth}"));
         return;
     }
     let f = (game_base() + GAME_YUV_INIT - IMAGE_BASE) as usize;
-    log_line(format!("mad: init YUV tables depth={depth}"));
+    log_line!(format!("mad: init YUV tables depth={depth}"));
     let mut regs = crate::x86code::CallRegs {
         eax: depth as u32,
         target: f as u32,
@@ -290,18 +290,10 @@ pub extern "C" fn present_movie(src: usize) {
         }
     }
     let _guard = Guard;
-    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     unsafe {
         let width = game_u32(GAME_MOVIE_WIDTH) as usize;
         let height = game_u32(GAME_MOVIE_HEIGHT) as usize;
         let mode = game_u32(GAME_MOVIE_MODE);
-        if n < 4 || n % 1200 == 0 {
-            log_line(format!(
-                "mad: frame #{n} src={src:#x} {width}x{height} mode={mode} fmt={}",
-                game_u32(GAME_MOVIE_FORMAT)
-            ));
-        }
         if src == 0 || width == 0 || height == 0 || width > 4096 || height > 4096 {
             return;
         }
@@ -406,7 +398,6 @@ pub extern "C" fn present_movie(src: usize) {
 
 // ---- diagnostic: log MAD file opens (no behavioural change) ----------------
 static CF_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-static CF_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 const IAT_CREATE_FILE_A: usize = 0x58_F4CC;
 
 extern "system" fn create_file_a_hook(
@@ -433,24 +424,6 @@ extern "system" fn create_file_a_hook(
     ) -> isize = unsafe { std::mem::transmute(orig) };
     let h = f(name, access, share, sa, disposition, flags, template);
     let last_error = unsafe { GetLastError() };
-    if !name.is_null() {
-        unsafe {
-            let mut len = 0usize;
-            while len < 260 && *name.add(len) != 0 {
-                len += 1;
-            }
-            let s = std::slice::from_raw_parts(name, len);
-            if s.windows(4).any(|w| w.eq_ignore_ascii_case(b".mad")) {
-                let n = CF_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                if n < 40 {
-                    log_line(format!(
-                        "mad: open {} -> {h:#x}",
-                        String::from_utf8_lossy(s)
-                    ));
-                }
-            }
-        }
-    }
     unsafe { SetLastError(last_error) };
     h
 }
@@ -467,7 +440,7 @@ unsafe fn install_file_probe() {
             *iat = hook;
             let mut ignored = 0u32;
             let _ = VirtualProtect(iat as *mut u8, 4, old, &mut ignored);
-            log_line("mad: CreateFileA probe installed");
+            log_line!("mad: CreateFileA probe installed");
         }
     }
 }
@@ -512,7 +485,7 @@ pub fn install() {
     static DONE: OnceLock<()> = OnceLock::new();
     DONE.get_or_init(|| unsafe {
         if !crate::patches::game_loaded() {
-            log_line("mad: nfs4.exe not loaded; presenter patches skipped");
+            log_line!("mad: nfs4.exe not loaded; presenter patches skipped");
             return;
         }
         if std::env::var_os("THRASH_MAD_FILES").is_some() {
@@ -543,7 +516,7 @@ pub fn install() {
             &PATCH_STREAM_REFILL,
         );
         if std::env::var_os("THRASH_MAD_NOHOOK").is_some() {
-            log_line("mad: presenter hook disabled (game path)");
+            log_line!("mad: presenter hook disabled (game path)");
             return;
         }
         let Some(tramp) = trampoline() else { return };

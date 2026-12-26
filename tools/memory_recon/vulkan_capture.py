@@ -119,7 +119,6 @@ def main() -> int:
     env["VK_LAYER_PATH"] = str(RD_DIR) + ";" + str(RD_DIR / "x86")
     env.pop("NFS4_AUTORACE", None)
     env["NFS4_MEMORY_SNAPSHOT"] = str(mfs)
-    env["NFS4_THRASH_LOG"] = str(outj / f"{name}_driver.log")
     launch_log = open(ROOT / "build" / "recon" / f"{name}_launch.log", "wb")
     rdc_new = None
     subprocess.Popen(

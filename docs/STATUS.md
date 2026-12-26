@@ -10,11 +10,11 @@
 | **tick451 倒计时** | **0 diff / exact_equal**：8,294,400 / 8,294,400 像素 RGBA8 完全一致，max Δ 0 |
 | **tick640 发车后 2 s** | **1 px known issue**：8,294,399 / 8,294,400 一致，唯一 `(1517,144)` blue 1 LSB；max Δ 1，MAE RGB 4.0187757e-8 |
 | 唯一残差归因 | NVIDIA 对 naga FS 模块的 FMix/Pow codegen 差（输入/顶点/NDC/depth/sample 逐位相同；retail glslang FS 注入诊断可 0 diff，但不可提交） |
-| 状态输入 | 标准 `gold_state/tick451|640`（14 JSON + 226 FSH）；manifest 全量校验；`check_gold_state.py` 通过（清理后 960 / 958 checks；可选的旧源 PNG 存在时 1044 / 1042） |
+| 状态输入 | 标准 `gold_state/tick451|640`（14 JSON + 113 FSH（两帧共 226 FSH））；manifest 全量校验；`check_gold_state.py` 通过（清理后 960 / 958 checks；可选的旧源 PNG 存在时 1044 / 1042） |
 | 标准工具 | `nfs4-state-render`（渲染+对比）、`nfs4-state-dump`（capture/convert） |
 | 当前分支 | `master` 唯一；旧分支 tip 归档在 tag `archive/pre-branch-cleanup-2026-12-26` |
 | 全内存 dump 对照代码 | 保留：`nfs4-memory`、`memjournal`、`memory_replay` / `frame_replay` / `journal_extract` / `dump_state` 等 |
-| 核心测试（本轮） | engine 306、assets 53 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 通过；driver 64-bit 115、32-bit 129，32/64 host 冒烟通过 |
+| 核心测试（本轮） | engine 306、assets 53 (+1 ignored)、memory 59、staterender 25+8、vfs 5、gfx 24 通过；driver 64-bit 114、32-bit 128，32/64 host 冒烟通过 |
 | 原版游戏 Vulkan 驱动 | `nfs4-thrash-driver` → **`vulkan.dll`**（32 位，48 个导出）；`THRASH_DRIVERNAME` 选择，不覆盖 `vulkana.dll`；见 [THRASH_DLL.md](THRASH_DLL.md) |
 | 性能 / 缓存 | WGSL 离线 naga→SPIR-V；持久化 `VkPipelineCache` 默认 `cache/pipeline_cache.bin`，`NFS4_PIPELINE_CACHE` 可改/关闭；见 [PIPELINE_CACHE.md](PIPELINE_CACHE.md)（Snapdragon 870 未实机验证） |
 | 清理/审计 | 689 本地 branches、235 origin branches、6 worktree 已清理；修复与回归见 [REPO_CLEANUP_2026-12-26.md](REPO_CLEANUP_2026-12-26.md) |

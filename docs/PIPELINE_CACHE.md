@@ -16,13 +16,14 @@
 - 传给所有 graphics pipelines（`create_pipelines`、overlay、composite）和 depth-probe
   compute pipeline 的 `vkCreate*Pipelines`；
 - 在 `Renderer::drop`（设备 idle 之后）调用 `vkGetPipelineCacheData` 写回文件，然后销毁 cache；
-- payload 上限 64 MiB（文件含 24 B wrapper，最多 `64 MiB + 24 B`）；打开前先 `metadata()` 拒绝
-  FIFO/设备文件，打开后再查 `is_file()`/长度并用 `.take(limit+1)` 限长读取，兼顾 TOCTOU/增长；
-- 磁盘文件是应用层 wrapper：`NFS4VKC1` magic + version + payload length + FNV-1a 校验 +
-  driver payload；**只有校验通过才传给 `vkCreatePipelineCache.initialData`**（损坏/截断/旧格式/任意文件都会被忽略并退回空 cache）；驱动再用 header UUID
-  校验 GPU/驱动匹配；
+- **不设应用层大小上限**：驱动返回多少就完整保存/读取；打开前先 `metadata()` 拒绝 FIFO/设备
+  文件（避免静态 FIFO 阻塞；路径被并发替换为 FIFO 仍存在理论竞态窗口）；打开后再查 `is_file()`；
+  超大 cache 由内存容量自然约束，不静默丢弃；
+- 磁盘文件是应用层 wrapper：`NFS4VKC2` magic + version + u64 payload length + FNV-1a 校验 +
+  driver payload；**只有校验通过才传给 `vkCreatePipelineCache.initialData`**（损坏/截断/旧格式/
+  任意文件都会被忽略并退回空 cache）；驱动再用 header UUID 校验 GPU/驱动匹配；
 - 写回先写同目录唯一临时文件，`fsync` 后在 Windows 用 `MoveFileExW(REPLACE_EXISTING|WRITE_THROUGH)`、
-  其他平台用 `rename` 原子替换；并发写不会留下截断文件；超过 64 MiB 的 cache 不写回并警告；
+  其他平台用 `rename` 原子替换；并发写不会留下截断文件；
 - 管线定义变化（SPIR-V/状态）不会错误复用旧管线，因为 Vulkan 的 pipeline creation key
   包含全部管线状态与 shader 字节码；
 - 文件不存在/为空/被驱动拒绝时自动退回空 cache，不影响启动；此前版本生成的未加 wrapper 的

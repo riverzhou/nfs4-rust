@@ -122,12 +122,10 @@ const GAME_DINPUT_DEVICE: usize = 0x689440;
 const IMAGE_BASE: usize = 0x0040_0000;
 
 static INPUT_HOOKS: OnceLock<()> = OnceLock::new();
-static INPUT_DEBUG: OnceLock<bool> = OnceLock::new();
 static DEVICE_DATA_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static DINPUT_FRAC: OnceLock<Mutex<(f64, f64)>> = OnceLock::new();
 static NATIVE_X: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static NATIVE_Y: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
-static NATIVE_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 /// Retail byte_11095A9D: set once a valid native cursor coordinate has been
 /// sampled (0x10005E30); coordinates stay at the last valid value when the
 /// new sample is outside [-64, canvas+64].
@@ -177,9 +175,6 @@ unsafe fn update_map_offsets() {
     MAP_OFFSET_Y.store(oy, std::sync::atomic::Ordering::Relaxed);
 }
 
-fn input_debug() -> bool {
-    *INPUT_DEBUG.get_or_init(|| std::env::var_os("THRASH_INPUT_DEBUG").is_some())
-}
 
 fn game_base() -> usize {
     // Cached: the previous implementation called GetModuleHandleW (and
@@ -237,15 +232,6 @@ pub fn sample_native_cursor() -> (i32, i32) {
             NATIVE_X.store(x, std::sync::atomic::Ordering::Relaxed);
             NATIVE_Y.store(y, std::sync::atomic::Ordering::Relaxed);
             NATIVE_VALID.store(true, std::sync::atomic::Ordering::Relaxed);
-            if input_debug() {
-                let n = NATIVE_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                if n < 16 {
-                    crate::log_line(format!(
-                        "input: NATIVE_CURSOR {n}/16 source={} point=({x},{y}) canvas={mw_i}x{mh_i}",
-                        if outside { "win32-fallback" } else { "draw-state" }
-                    ));
-                }
-            }
             (x, y)
         } else {
             // Invalid sample: retail leaves dword_11096784/70 and byte_11095A9D
@@ -301,36 +287,7 @@ extern "system" fn get_device_data_hook(
     }
     let call_orig: extern "system" fn(*mut std::ffi::c_void, u32, *mut u8, *mut u32, u32) -> i32 =
         unsafe { std::mem::transmute(orig) };
-    let nat_before = if input_debug() {
-        unsafe { (game_i32(GAME_NATIVE_X), game_i32(GAME_NATIVE_Y)) }
-    } else {
-        (0, 0)
-    };
     let hr = call_orig(this, cb_object_data, data, inout, flags);
-    if input_debug() && hr >= 0 && !data.is_null() && !inout.is_null() {
-        let cnt = unsafe { *inout };
-        if cnt > 0 {
-            let n = DI_EVENT_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            if n < 24 {
-                unsafe {
-                    let mut parts = String::new();
-                    for i in 0..(cnt.min(3) as usize) {
-                        let e = data.add(i * 16);
-                        parts.push_str(&format!(
-                            " [{}-{}]",
-                            *(e as *const u32),
-                            *(e.add(4) as *const i32)
-                        ));
-                    }
-                    let after = unsafe { (game_i32(GAME_NATIVE_X), game_i32(GAME_NATIVE_Y)) };
-                    crate::log_line(format!(
-                        "input: EVENTS n={cnt}{parts} native({},{})->({},{})",
-                        nat_before.0, nat_before.1, after.0, after.1
-                    ));
-                }
-            }
-        }
-    }
     if hr < 0 || data.is_null() || inout.is_null() || cb_object_data < 16 {
         return hr;
     }
@@ -377,7 +334,6 @@ extern "system" fn get_device_data_hook(
     hr
 }
 
-static DI_EVENT_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 unsafe fn patch_ptr(addr: *mut usize, value: usize) {
     if *addr == value {
@@ -419,7 +375,7 @@ pub fn install_input_hooks() {
                 if *slot != hook {
                     DEVICE_DATA_ORIG.store(*slot, std::sync::atomic::Ordering::Relaxed);
                     patch_ptr(slot, hook);
-                    crate::log_line("input: DirectInput GetDeviceData hook installed");
+                    crate::log_line!("input: DirectInput GetDeviceData hook installed");
                 }
             }
         }
@@ -476,11 +432,11 @@ pub fn ensure_dpi_aware() {
     unsafe {
         // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = (HANDLE)-4
         if SetProcessDpiAwarenessContext(-4isize) != 0 {
-            crate::log_line("win32: DPI per-monitor-v2 enabled");
+            crate::log_line!("win32: DPI per-monitor-v2 enabled");
         } else if SetProcessDPIAware() != 0 {
-            crate::log_line("win32: DPI system-aware enabled (fallback)");
+            crate::log_line!("win32: DPI system-aware enabled (fallback)");
         } else {
-            crate::log_line("win32: DPI awareness could not be enabled");
+            crate::log_line!("win32: DPI awareness could not be enabled");
         }
     }
 }
@@ -1169,7 +1125,7 @@ pub fn apply_window_mode(hwnd: HWND) {
     WINDOW_MODE_APPLIED_HWND.store(hwnd, Ordering::Relaxed);
     let mode = WINDOW_MODE.load(Ordering::Relaxed).clamp(0, 4);
     if mode == 0 {
-        crate::log_line(
+        crate::log_line!(
             "[WINDOW] WindowMode=0: preserving NFS4's original window style and bounds.",
         );
         return;
@@ -1214,7 +1170,7 @@ pub fn apply_window_mode(hwnd: HWND) {
         let _ = SetWindowLongW(hwnd, -20, exstyle as i32);
         let _ = SetWindowPos(hwnd, -2, x, y, outer_w, outer_h, 0x60);
     }
-    crate::log_line(format!(
+    crate::log_line!(format!(
         "[WINDOW] WindowMode={mode} applied: client target={client_w}x{client_h} outer={outer_w}x{outer_h} at {x},{y}{}",
         if mode == 4 { " (exclusive requested; borderless fallback)" } else { "" }
     ));
@@ -1242,7 +1198,7 @@ pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bo
     let mut guard = presenter().lock().unwrap();
     if let Some(p) = guard.as_ref() {
         if p.shadow_w != width || p.shadow_h != height {
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "win32: resolution change {}x{} -> {}x{}; recreating swapchain",
                 p.shadow_w, p.shadow_h, width, height
             ));
@@ -1251,7 +1207,7 @@ pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bo
     }
     if guard.is_none() {
         let Some(hwnd) = find_game_window() else {
-            crate::log_line("win32: game window not found");
+            crate::log_line!("win32: game window not found");
             return false;
         };
         let (w, h) = {
@@ -1262,10 +1218,10 @@ pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bo
                 (r.bottom - r.top).max(1) as u32,
             )
         };
-        crate::log_line(format!("win32: hwnd={hwnd:#x} client={w}x{h}"));
+        crate::log_line!(format!("win32: hwnd={hwnd:#x} client={w}x{h}"));
         match unsafe { Presenter::new(hwnd, width, height) } {
             Ok(p) => {
-                crate::log_line(format!(
+                crate::log_line!(format!(
                     "win32: vulkan ready swapchain={}x{} format={}",
                     p.extent.width,
                     p.extent.height,
@@ -1274,7 +1230,7 @@ pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bo
                 *guard = Some(p);
             }
             Err(e) => {
-                crate::log_line(format!("win32: init failed: {e:?}"));
+                crate::log_line!(format!("win32: init failed: {e:?}"));
                 INIT_FAILED.store(true, std::sync::atomic::Ordering::Relaxed);
                 return false;
             }
@@ -1284,7 +1240,7 @@ pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bo
     match unsafe { p.present(data, width, height, stretch) } {
         Ok(()) => true,
         Err(e) => {
-            crate::log_line(format!("win32: present failed: {e:?}"));
+            crate::log_line!(format!("win32: present failed: {e:?}"));
             false
         }
     }

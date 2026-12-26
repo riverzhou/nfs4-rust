@@ -673,7 +673,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "ash",
- "log",
  "naga",
  "nfs4-gfx",
  "png",

@@ -14,11 +14,11 @@
           ├── nfs4-gfx：Vulkan 1.3 后端 + THRASH ABI（Rvx、状态、纹理、memjournal）
           ├── nfs4-assets：FSH/FRD/FCE/BNK/ASF/FFN/MNU/POS/TGA/SAVEDATA ...
           ├── nfs4-audio：确定性混音器/事件队列/BNK 适配/SDL3 设备
-          └── nfs4-memory：全内存 dump 解析/符号/bridge（仅工具与对齐使用）
                                  │
                             nfs4-vfs：BIGF/VIV、QFS、大小写不敏感路径
 ```
 
+- `nfs4-memory` 不在引擎依赖树内（仅 `nfs4-tools` 等工具/对齐使用）：全内存 dump 解析/符号/bridge。
 - **nfs4-vfs** 是唯一知道磁盘容器布局的 crate。
 - **nfs4-assets** 不依赖图形；所有解析器都带计数/偏移边界与回归测试。
 - **nfs4-gfx** 不依赖资源格式；只消费已解码的顶点/纹理。`ash` 0.38 裸 Vulkan 1.3，
@@ -29,6 +29,10 @@
 - **nfs4-memory / nfs4-tools 对照工具** 与引擎运行时解耦：全内存 dump 对照代码保留在独立
   二进制里，不污染 release 运行时。
 - **nfs4-align** 是逐函数 dump 对齐语料（约 1M 行，不参与运行时）。
+- **内部模块化**：`nfs4-engine/src/lib.rs` 拆为 `engine_*.rs` 职责模块（构造/场景/重放/玩法/
+  debug/render/track/hud/cars/菜单/状态…）；`nfs4-gfx/src/renderer.rs` 拆为 `renderer/*.rs`
+  （init/texture/state/overlay/draw/depth_frame/window/helpers），`pipeline_cache` 独立。
+  详见 [MODULARITY.md](MODULARITY.md)。
 - **nfs4-thrash-driver** 是原版 32 位 `nfs4.exe` 的 Rust Vulkan 显示驱动：产物 `vulkan.dll`
   实现 47 个 `_THRASH_*@N` + `NFS4_GetFrameProbeStats`，转发到 `nfs4-gfx`；同一核心的 64 位库
   由 `nfs4-thrash-host` 冒烟/重放使用。**不覆盖原版 `vulkana.dll`**，通过 `THRASH_DRIVERNAME`

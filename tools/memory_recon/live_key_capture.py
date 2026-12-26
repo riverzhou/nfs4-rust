@@ -532,7 +532,6 @@ def main() -> int:
     game = a.game_dir.resolve()
     env = os.environ.copy()
     env["NFS4_MEMORY_SNAPSHOT"] = str(mfs)
-    env["NFS4_THRASH_LOG"] = str(outdir / f"{a.name}_driver.log")
     env.pop("NFS4_AUTORACE", None)
     proc = subprocess.Popen(
         [str(game / "nfs4.exe")],

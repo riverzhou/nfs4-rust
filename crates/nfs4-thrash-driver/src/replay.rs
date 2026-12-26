@@ -6,7 +6,7 @@
 //! own WGSL shader (compiled offline by build.rs).  Nothing here knows about
 //! NFS4 or FRD; this is a generic "replay a recorded Vulkan frame" tool.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::ptr;
 
 use anyhow::{anyhow, Context, Result};

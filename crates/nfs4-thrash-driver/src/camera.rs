@@ -109,22 +109,6 @@ extern "C" fn camera_post(arg: usize) {
     if !crate::patches::game_loaded() {
         return;
     }
-    {
-        static CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if n < 8 {
-            let obj = camera_object(arg);
-            let lens = obj
-                .and_then(|(_, o)| read_f32(o + LENS_OFFSET))
-                .unwrap_or(f32::NAN);
-            crate::diag_line(format!(
-                "diag: camerapost #{n} arg={arg:#x} race={} obj={obj:?} lens={lens} H={:?} V={:?}",
-                crate::gpu::race_mouse_mapping(),
-                read_f32(PROJ_H),
-                read_f32(PROJ_V)
-            ));
-        }
-    }
     // 0x10006F40: normalize projection H magnitude to |V| with H's sign.
     // Retail only requires a1 != 0 && sub_10004420(); it is NOT gated by
     // byte_110984B6 (that flag gates the separate 0x100068D0 helper).
@@ -142,15 +126,6 @@ extern "C" fn camera_post(arg: usize) {
                         {
                             let new_h = if h < 0.0 { -av } else { av };
                             write_f32(PROJ_H, new_h);
-                            static LOGS: std::sync::atomic::AtomicU32 =
-                                std::sync::atomic::AtomicU32::new(0);
-                            if LOGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 6 {
-                                crate::diag_line(format!(
-                                    "[DISPLAY][CAMH] H {h} -> {new_h} V={v} race={} mode={:?}",
-                                    crate::gpu::race_mouse_mapping(),
-                                    crate::gpu::mode_size()
-                                ));
-                            }
                         }
                     }
                 }
@@ -187,7 +162,7 @@ pub fn install_hook() {
         let original = (base + ORIGINAL_PROJECTION - IMAGE_BASE) as usize;
         let tramp = VirtualAlloc(std::ptr::null_mut(), 0x1000, 0x3000, 0x40);
         if tramp.is_null() {
-            crate::log_line("[DISPLAY] camera projection hook: VirtualAlloc failed.");
+            crate::log_line!("[DISPLAY] camera projection hook: VirtualAlloc failed.");
             return;
         }
         let mut code: Vec<u8> = vec![
@@ -244,12 +219,12 @@ pub fn install_hook() {
             }
         }
         if patched != 0 {
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "[DISPLAY] camera projection hooks installed at {patched}/5 sites -> {:#x}.",
                 tramp as usize
             ));
         } else {
-            crate::log_line("[DISPLAY] camera projection hooks skipped (no matching sites).");
+            crate::log_line!("[DISPLAY] camera projection hooks skipped (no matching sites).");
         }
     }
 }

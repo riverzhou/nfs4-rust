@@ -132,7 +132,7 @@ cache usage are in [docs/SNAPDRAGON_870_LINUX.md](docs/SNAPDRAGON_870_LINUX.md).
 the same set as the retail export table) and forwards draw/state/texture calls to the `nfs4-gfx`
 Vulkan 1.3 backend. The same core builds as a 64-bit library for `nfs4-thrash-host` smoke/replay.
 **The artifact is named `vulkan.dll` and never overwrites the retail `vulkana.dll`**; select it with
-`THRASH_DRIVERNAME`. Current state: 64-bit lib tests 115 and 32-bit lib tests 129 pass; 32/64-bit
+`THRASH_DRIVERNAME`. Current state: 64-bit lib tests 114 and 32-bit lib tests 128 pass; 32/64-bit
 host smoke tests pass; the test copy starts, reaches menus, auto-enters HILLS and renders on the grid.
 
 ```bat
@@ -157,15 +157,14 @@ Usage (leave `E:\NFS4` untouched; do not overwrite the retail DLL):
 
 ```bat
 set THRASH_DRIVERNAME=D:\GitHub\nfs4\target\i686-pc-windows-msvc\release\vulkan.dll
-set NFS4_THRASH_LOG=D:\GitHub\nfs4\build\nfs4-driver.log
 E:\NFS4\nfs4.exe
 ```
 
 - `THRASH_DRIVERNAME` takes the full DLL path (`docs/THRASH_API.md` §1.2); unset it to fall back to
   the retail driver. The target system needs a 32-bit Vulkan loader/driver; the 32-bit `vulkan.dll`
   cannot be loaded by a 64-bit process.
-- Logging can also be enabled with `LogLevel=1` in `vulkan.yaml` / `vulkan.ini`; `NFS4_THRASH_LOG`
-  forces the full log.
+- The driver **does not write log files** and does not install a `log` facade; there is no
+  `NFS4_THRASH_LOG` / `LogLevel` log switch (use an external debugger or Vulkan tool for diagnosis).
 - Driver configuration is `vulkan.yaml` (old `vulkan.ini` is a compatibility fallback), searched next
   to `vulkan.dll` → `<exe>\drivers\vulkan\` → current directory. The module directory is resolved by
   function address, so the YAML next to the renamed `vulkan.dll` is still found. Minimal example:
@@ -212,12 +211,18 @@ Dependencies flow `nfs4 → nfs4-engine → nfs4-gfx / nfs4-assets → nfs4-vfs`
 only reads standard state and calls the stock engine; `nfs4-memory` and comparison tools are
 separate from the runtime. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-**Honest modularity assessment**: crate boundaries and dependency layers are clear, but the
-program is **not yet “fully modular”**: `nfs4-engine/src/lib.rs` (~17k lines) and
-`nfs4-gfx/src/renderer.rs` (~8k lines) are still large monoliths. A stepwise split plan is in
-[docs/MODULARITY.md](docs/MODULARITY.md). This round extracted `VkPipelineCache` into
-`nfs4-gfx/src/pipeline_cache.rs` and grouped environment reads into `SceneEnv` and similar
-small structures.
+**Modularity status (completed this round)**: crate boundaries and dependency layers are
+clear, and the two largest internal monoliths have been split:
+- `nfs4-engine/src/lib.rs`: **~17k → 1.1k lines**, divided by responsibility into
+  `engine_init/scene/replay/gameplay/debug/render/track/hud/cars/params/state/shadow/menu/env.rs`
+  plus `engine_helpers/assets/journal/types.rs`; public re-exports keep the external API unchanged.
+- `nfs4-gfx/src/renderer.rs`: **~8k → 1.8k lines**, divided into
+  `renderer/{init,texture,state,overlay,draw,depth_frame,window,helpers}.rs`; `pipeline_cache.rs`
+  remains its own module.
+- Remaining larger files (`engine_hud.rs` / `engine_render.rs`) are single-responsibility domain
+  modules; the full module map and optional method-level split plan are in
+  [docs/MODULARITY.md](docs/MODULARITY.md). This refactor was a **pure module move**: math,
+  resource order and WGSL are unchanged.
 
 ---
 
@@ -229,8 +234,7 @@ small structures.
 - **Driver pipeline compilation is cached in a persistent `VkPipelineCache`**: default
   `cache/pipeline_cache.bin`; override with `NFS4_PIPELINE_CACHE=<path>`, disable with
   `NFS4_PIPELINE_CACHE=0`. The first run creates it and later launches load it (look for
-  `pipeline cache loaded/saved` logs); oversized/corrupt/foreign caches safely fall back to an
-  empty cache.
+  `pipeline cache loaded/saved` logs); there is **no application-level size cap**; corrupt/old-format/foreign caches safely fall back to an empty cache.
 - **Snapdragon 870**: SPIR-V is architecture-neutral, but Adreno 650 ISA can only be produced by
   the device's Turnip/freedreno driver; a `VkPipelineCache` generated on an x86 machine cannot
   be moved to the phone. Warm it once on the target device (for example
@@ -272,7 +276,7 @@ C compiler or linker is involved during the build.**
 | Subsystem | Status | Evidence / notes |
 |---|---|---|
 | **Gold-standard two-frame pixel parity** | ✅ tick451 0 diff; ⚠ tick640 1 px known issue | standard `gold_state` → `nfs4-state-render` → 4K RGBA8 |
-| **Standard state filesystem** | ✅ implemented (tracked, self-contained) | `gold_state/tickNNN`: 14 JSON + 226 FSH + 220 HUD PNGs in `shared/pairfinal_journal_textures`; schemas in [docs/schema/](docs/schema/) |
+| **Standard state filesystem** | ✅ implemented (tracked, self-contained) | `gold_state/tickNNN`: 14 JSON + 113 FSH per tick (226 FSH across both) + 220 HUD PNGs in `shared/pairfinal_journal_textures`; schemas in [docs/schema/](docs/schema/) |
 | **Structured dump parsing** | ✅ implemented | Racer/Camera/Cloud/HUD/Geometry/texture index; `check_gold_state.py` passes (960/958 checks locally after cleanup; 1044/1042 when old source PNGs exist) |
 | **Full-memory dump comparison code** | ✅ retained and buildable | `memory_replay`/`frame_replay`/`journal_extract`/`dump_state`; see [docs/MEMORY_REPLAY.md](docs/MEMORY_REPLAY.md) |
 | **Vulkan / THRASH renderer** | ✅ implemented | raw Vulkan 1.3 `ash`; THRASH ABI; MSAA 8, 4K, depth/blend/fog/gamma/alpha test; offline naga SPIR-V; persistent `VkPipelineCache` |

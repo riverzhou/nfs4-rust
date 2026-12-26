@@ -81,7 +81,7 @@ pub fn install_sim_timing_hook() -> bool {
         }
         let expected = [0xFFu8, 0x05, 0x5C, 0x3B, 0x85, 0x00];
         if game_bytes(base, SIM_TICK_SITE, 6) != expected {
-            crate::log_line("retail-patch: simulation timing hook skipped (site bytes changed).");
+            crate::log_line!("retail-patch: simulation timing hook skipped (site bytes changed).");
             return false;
         }
         let tramp = alloc_trampoline();
@@ -115,7 +115,7 @@ pub fn install_sim_timing_hook() -> bool {
         if !write_protected(SIM_TICK_SITE, &patch) {
             return false;
         }
-        crate::log_line("NFS4 simulation timing hook installed at 0x0051BD74.");
+        crate::log_line!("NFS4 simulation timing hook installed at 0x0051BD74.");
         true
     }
 }
@@ -138,7 +138,7 @@ pub fn install_tracking_hooks() -> bool {
             || game_bytes(base, CAMERA_PATH_SITE, 6) != e_path
             || game_bytes(base, OBJECT_UPDATE_SITE, 6) != e_update
         {
-            crate::log_line(
+            crate::log_line!(
                 "retail-patch: camera tracking sites changed; camera transitions use the previous sampling path.",
             );
             return false;
@@ -219,7 +219,7 @@ pub fn install_tracking_hooks() -> bool {
         }
         crate::pose_runtime::set_tracking_installed(true);
         crate::pose_runtime::set_camera_tracking_armed(false);
-        crate::log_line("NFS4 camera pose tracking hooks installed (51BD38/441086/44166A).");
+        crate::log_line!("NFS4 camera pose tracking hooks installed (51BD38/441086/44166A).");
         true
     }
 }

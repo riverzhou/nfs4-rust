@@ -153,14 +153,14 @@ fn scan_and_trigger() -> bool {
                 if TRIED.swap(true, std::sync::atomic::Ordering::Relaxed) {
                     return true;
                 }
-                log_line(format!(
+                log_line!(format!(
                     "autorace: table racenow at {base_addr:#x} kind={kind}"
                 ));
                 // Pretend two players are present so racenow takes the start path
                 // instead of returning 6.
                 std::ptr::write_volatile((b + 0x7C4BEC - IMAGE_BASE) as *mut u32, 2);
                 let r = key_action(b + KEY_ACTION - IMAGE_BASE, base_addr);
-                log_line(format!("autorace: table key_action returned {r}"));
+                log_line!(format!("autorace: table key_action returned {r}"));
                 return true;
             }
         }
@@ -173,14 +173,14 @@ fn poll() {
     if !LOADED.swap(true, std::sync::atomic::Ordering::Relaxed) {
         let name = c"main";
         let r = unsafe { load_menu(name) };
-        log_line(format!("autorace: load_menu(main) returned {r}"));
+        log_line!(format!("autorace: load_menu(main) returned {r}"));
         unsafe {
             if let Some(m) = find_main_menu() {
                 std::ptr::write_volatile((base() + CURRENT_MENU - IMAGE_BASE) as *mut u32, m);
                 let c = init_menu(m);
-                log_line(format!("autorace: main menu={m:#x} init={c}"));
+                log_line!(format!("autorace: main menu={m:#x} init={c}"));
             } else {
-                log_line("autorace: main menu object not found");
+                log_line!("autorace: main menu object not found");
             }
         }
         // Do not call key_action directly after switching; that aborts the
@@ -191,11 +191,11 @@ fn poll() {
 
 pub fn start() {
     std::thread::spawn(|| {
-        log_line("autorace: thread started");
+        log_line!("autorace: thread started");
         for _ in 0..120 {
             poll();
             std::thread::sleep(std::time::Duration::from_millis(500));
         }
-        log_line("autorace: thread stopped");
+        log_line!("autorace: thread stopped");
     });
 }

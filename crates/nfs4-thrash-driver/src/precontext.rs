@@ -56,21 +56,21 @@ pub fn install_hud_stage_hook() {
         let bytes = std::slice::from_raw_parts(site, 5);
         let expected = [0xE8u8, 0x3D, 0xFE, 0xFF, 0xFF];
         if bytes != expected {
-            crate::log_line("[DISPLAY] HUD stage hook skipped: call bytes at 0x5114DE changed.");
+            crate::log_line!("[DISPLAY] HUD stage hook skipped: call bytes at 0x5114DE changed.");
             return;
         }
         let original = (base + HUD_STAGE_TARGET - IMAGE_BASE) as usize;
         let rel = i32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
         let target = (site as usize + 5).wrapping_add(rel as isize as usize);
         if target != original {
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "[DISPLAY] HUD stage hook skipped: target {target:#x} != {original:#x}."
             ));
             return;
         }
         let tramp = VirtualAlloc(std::ptr::null_mut(), 0x100, 0x3000, 0x40);
         if tramp.is_null() {
-            crate::log_line("[DISPLAY] HUD stage hook: VirtualAlloc failed.");
+            crate::log_line!("[DISPLAY] HUD stage hook: VirtualAlloc failed.");
             return;
         }
         let mut code = vec![
@@ -90,7 +90,7 @@ pub fn install_hud_stage_hook() {
         let _ = FlushInstructionCache(GetCurrentProcess(), tramp, code.len());
         let mut old = 0u32;
         if VirtualProtect(site, 5, 0x40, &mut old) == 0 {
-            crate::log_line("[DISPLAY] HUD stage hook: VirtualProtect failed.");
+            crate::log_line!("[DISPLAY] HUD stage hook: VirtualProtect failed.");
             return;
         }
         let new_rel = (tramp as i64 - (site as i64 + 5)) as i32;
@@ -100,7 +100,7 @@ pub fn install_hud_stage_hook() {
         let _ = FlushInstructionCache(GetCurrentProcess(), site, 5);
         let mut ignored = 0u32;
         let _ = VirtualProtect(site, 5, old, &mut ignored);
-        crate::log_line(format!(
+        crate::log_line!(format!(
             "[DISPLAY] HUD stage hook installed at 0x5114DE -> {:#x}.",
             tramp as usize
         ));
@@ -113,7 +113,7 @@ unsafe fn install_scene_restore_hooks(base: usize) {
         let site = (base + site_va - IMAGE_BASE) as *mut u8;
         let bytes = std::slice::from_raw_parts(site, 5);
         if bytes != expected {
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "[DISPLAY] scene restore hook skipped: bytes at {site_va:#x} changed."
             ));
             continue;
@@ -121,7 +121,7 @@ unsafe fn install_scene_restore_hooks(base: usize) {
         let original = (base + target_va - IMAGE_BASE) as usize;
         let tramp = VirtualAlloc(std::ptr::null_mut(), 0x100, 0x3000, 0x40);
         if tramp.is_null() {
-            crate::log_line("[DISPLAY] scene restore hook: VirtualAlloc failed.");
+            crate::log_line!("[DISPLAY] scene restore hook: VirtualAlloc failed.");
             continue;
         }
         let mut code = vec![
@@ -141,7 +141,7 @@ unsafe fn install_scene_restore_hooks(base: usize) {
         let _ = FlushInstructionCache(GetCurrentProcess(), tramp, code.len());
         let mut old = 0u32;
         if VirtualProtect(site, 5, 0x40, &mut old) == 0 {
-            crate::log_line("[DISPLAY] scene restore hook: VirtualProtect failed.");
+            crate::log_line!("[DISPLAY] scene restore hook: VirtualProtect failed.");
             continue;
         }
         let new_rel = (tramp as i64 - (site as i64 + 5)) as i32;
@@ -154,7 +154,7 @@ unsafe fn install_scene_restore_hooks(base: usize) {
         patched += 1;
     }
     if patched != 0 {
-        crate::log_line(format!(
+        crate::log_line!(format!(
             "[DISPLAY] scene restore hooks installed at {patched}/2 sites."
         ));
     }
@@ -174,20 +174,20 @@ pub fn install_hook() {
         let site = (base + HOOK_SITE - IMAGE_BASE) as *mut u8;
         let bytes = std::slice::from_raw_parts(site, 5);
         if bytes[0] != 0xE8 {
-            crate::log_line("[DISPLAY] pre-context hook skipped: site is not CALL.");
+            crate::log_line!("[DISPLAY] pre-context hook skipped: site is not CALL.");
             return;
         }
         let rel = i32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
         let target = (site as usize + 5).wrapping_add(rel as isize as usize);
         if target != original {
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "[DISPLAY] pre-context hook skipped: target {target:#x} != {original:#x}."
             ));
             return;
         }
         let tramp = VirtualAlloc(std::ptr::null_mut(), 0x100, 0x3000, 0x40);
         if tramp.is_null() {
-            crate::log_line("[DISPLAY] pre-context hook: VirtualAlloc failed.");
+            crate::log_line!("[DISPLAY] pre-context hook: VirtualAlloc failed.");
             return;
         }
         let mut code: Vec<u8> = vec![
@@ -219,7 +219,7 @@ pub fn install_hook() {
 
         let mut old = 0u32;
         if VirtualProtect(site, 5, 0x40, &mut old) == 0 {
-            crate::log_line("[DISPLAY] pre-context hook: VirtualProtect failed.");
+            crate::log_line!("[DISPLAY] pre-context hook: VirtualProtect failed.");
             return;
         }
         let new_rel = (tramp as i64 - (site as i64 + 5)) as i32;
@@ -230,7 +230,7 @@ pub fn install_hook() {
         let mut ignored = 0u32;
         let _ = VirtualProtect(site, 5, old, &mut ignored);
         crate::gpu::mark_precontext_hook_active();
-        crate::log_line(format!(
+        crate::log_line!(format!(
             "[DISPLAY] pre-context observe hook installed at 0x51114B -> {:#x}.",
             tramp as usize
         ));

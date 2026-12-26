@@ -13,7 +13,7 @@
 - **构建**：`x86_64-pc-windows-msvc` 与 `i686-pc-windows-msvc` 两个目标都可构建；
   32 位 `vulkan.dll` 的 PE 导出表与零售 `vulkana.dll` 同集合：**48 个名字**
   （47 个 `_THRASH_*@N` + `NFS4_GetFrameProbeStats`）。
-- **测试**：`nfs4-thrash-driver` 64 位 lib 测试 **115** 通过、32 位 lib 测试 **129** 通过
+- **测试**：`nfs4-thrash-driver` 64 位 lib 测试 **114** 通过、32 位 lib 测试 **128** 通过
   （含 mode21 16bpp `lockwindow` 断言等）；64/32 位 `nfs4-thrash-host` 冒烟均通过。
 - **实机**：项目测试副本 `build/game_test` 可以用本驱动启动、进入菜单、自动进入 HILLS
   起跑格并渲染（见 [HANDOFF_2026-12-18_DRIVER_AND_MEMORY.md](HANDOFF_2026-12-18_DRIVER_AND_MEMORY.md) §2.5）。
@@ -22,7 +22,7 @@
   [DRIVER_AUDIT.md](DRIVER_AUDIT.md)；其中较早的“未运行”句子不代表 12-18 之后的状态。
 - **不是完整的所有状态/所有赛道逐帧等价证明**：像素与状态的系统验收以
   [GOLD_STANDARD_TICK451_TICK640.md](GOLD_STANDARD_TICK451_TICK640.md) 的 64 位引擎金标准为准；
-  驱动实机功能以测试副本日志与上面的交接记录为准。
+  驱动实机功能以测试副本运行记录、上面的交接记录与外部工具观测为准（驱动不再写日志）。
 
 ## 1. 编译
 
@@ -67,7 +67,6 @@ target\i686-pc-windows-msvc\release\nfs4-thrash-host.exe
 ```bat
 :: 新开一个 cmd（或写到自己的启动脚本）
 set THRASH_DRIVERNAME=D:\GitHub\nfs4\target\i686-pc-windows-msvc\release\vulkan.dll
-set NFS4_THRASH_LOG=D:\GitHub\nfs4\build\nfs4-driver.log
 E:\NFS4\nfs4.exe
 ```
 
@@ -76,9 +75,9 @@ E:\NFS4\nfs4.exe
 - 32 位 DLL 必须与 `nfs4.exe` 同位数；64 位 `vulkan.dll` 只给 64 位 host，不可给原版游戏加载。
 - 不想用环境变量时，原版 `nfs4.ini`/`thrash.ini` 的 driver 选择仍可用，但推荐环境变量覆盖，
   避免改 `E:\NFS4`。
-- 驱动日志：设置 `NFS4_THRASH_LOG=<path>` 会强制打开完整日志（16 MiB 上限）；
-  没有此变量时沿用 `vulkan.ini`/`vulkan.yaml` 的 `LogLevel`（`LogLevel=1` 才写
-  `thrash_vulkan.log`）。
+- 该驱动**不生成日志文件**，不安装 `log` facade；旧 `NFS4_THRASH_LOG`、`THRASH_DIAG_LOG`、
+  `LogLevel` 日志路径已移除。需要诊断时请使用外部调试器或 Vulkan 工具；驱动核心自身的错误会通过
+  返回码/游戏行为体现，渲染器 `log` 记录不再被桥接到任何文件。
 
 ## 3. 驱动配置 `vulkan.yaml`
 
@@ -116,7 +115,7 @@ Display:
 ```
 crates/nfs4-thrash-driver/
   build.rs           naga 离线编译 thrash.wgsl / frame.wgsl 为 SPIR-V
-  src/lib.rs         导出与 stdcall/x64 包装、descriptor、配置/日志、全局状态
+  src/lib.rs         导出与 stdcall/x64 包装、descriptor、配置、全局状态（不再含日志）
   src/gpu.rs         Vulkan 后端适配：ThrashDriver、纹理表、帧、present、overlay
   src/overlay.rs     HUD/overlay 几何与状态（retail overlay 移植）
   src/vehicle_hooks.rs / pose*.rs / camera.rs / fov.rs / precontext.rs

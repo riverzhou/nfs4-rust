@@ -1,8 +1,9 @@
 //! Our THRASH display driver.
 //!
 //! One core, two binaries:
-//! * i686-pc-windows-msvc: `vulkana.dll` replacement, exact `_THRASH_*@N` exports
-//!   for the retail `nfs4.exe`.
+//! * i686-pc-windows-msvc: `vulkan.dll`, exact `_THRASH_*@N` exports for the
+//!   retail `nfs4.exe` (loaded via `THRASH_DRIVERNAME`, never overwriting
+//!   the retail `vulkana.dll`).
 //! * x86_64-pc-windows-msvc: the same functions exported as `THRASH_*` for our
 //!   own 64-bit engine (and as a Rust API through the `rlib`).
 //!
@@ -47,8 +48,6 @@ pub mod win32;
 mod x86code;
 
 use std::collections::HashMap;
-use std::fs::OpenOptions;
-use std::io::Write;
 use std::sync::{Mutex, OnceLock};
 
 #[cfg(windows)]
@@ -80,65 +79,24 @@ fn force_cursor() {
     }
 }
 
-/// Compact per-second counter dump for the load/cutscene phase, enabled with
-/// THRASH_LOAD_DEBUG=1.  Shows which presentation/state calls the game makes so
-/// a black loading screen can be traced to a specific transition.
-/// Draw counters for the GPU path (the CPU raster path has its own).
-pub(crate) fn bump_draw(triangles: u32) {
-    FRAME_DRAWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    FRAME_TRIS.fetch_add(triangles, std::sync::atomic::Ordering::Relaxed);
+// The retail THRASH driver's log file is intentionally not implemented:
+// no file is opened, no `log` facade is installed, and all old call sites are
+// compiled out by these no-op macros (arguments are never evaluated).
+macro_rules! log_line {
+    ($($arg:tt)*) => { () };
+}
+macro_rules! diag_line {
+    ($($arg:tt)*) => { () };
+}
+pub(crate) use {diag_line, log_line};
+
+#[inline]
+pub(crate) fn log_active() -> bool {
+    false
 }
 
-static LOAD_DEBUG: OnceLock<bool> = OnceLock::new();
-static LOAD_COUNTERS: Mutex<[(u32, u32); 8]> = Mutex::new([(0, 0); 8]);
-pub(crate) fn load_phase(slot: usize, name: &str) {
-    let enabled = *LOAD_DEBUG.get_or_init(|| std::env::var_os("THRASH_LOAD_DEBUG").is_some());
-    if !enabled {
-        return;
-    }
-    let now = std::time::Instant::now();
-    static START: OnceLock<std::time::Instant> = OnceLock::new();
-    let t0 = START.get_or_init(|| now);
-    let sec = now.duration_since(*t0).as_secs() as u32;
-    if let Ok(mut c) = LOAD_COUNTERS.lock() {
-        let cur = c[slot].1;
-        if cur != sec {
-            c[slot] = (0, sec);
-        }
-        c[slot].0 += 1;
-        let n = c[slot].0;
-        if n == 1 || n % 60 == 0 {
-            let draws = FRAME_DRAWS.load(std::sync::atomic::Ordering::Relaxed);
-            let tris = FRAME_TRIS.load(std::sync::atomic::Ordering::Relaxed);
-            let (mw, mh) = gpu::mode_size();
-            let (cw, ch) = win32::client_size().unwrap_or((0, 0));
-            log_line(format!(
-                "load: t={sec}s {name} x{n} draws={draws} tris={tris} mode={mw}x{mh} client={cw}x{ch}"
-            ));
-        }
-    }
-}
+pub(crate) fn load_phase(_slot: usize, _name: &str) {}
 
-// Retail logging (0x10021E40/0x10021F80/0x10022360):
-// - [Logging] LogLevel then [Misc] LogLevel (later wins);
-// - the current binary opens `thrash_vulkan.log` (relative to the process
-//   working directory) only when the value is exactly 1;
-// - header `=== ThrashVulkan Log Started (LogLevel: %d) ===`;
-// - INFO lines are filtered by a message-marker allowlist or ERROR/Failed/
-//   failed; errors bypass the 2 MiB cap; duplicate consecutive messages are
-//   collapsed with `[Last message repeated xN times]`.
-struct LogState {
-    file: Option<std::fs::File>,
-    written: u64,
-    cap: u64,
-    exhausted: bool,
-    unfiltered: bool,
-    last: String,
-    repeats: u64,
-}
-
-// Allowlist union from vulkana.dll off_100794C0/off_10079500.  The original
-// uses two arrays for its two filters; we merge them for our INFO helper.
 /// Retail byte_11098450 (Performance/Misc UncappedFPS), also exposed by
 /// NFS4_GetFrameProbeStats flags.
 static UNCAPPED_FPS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -156,242 +114,6 @@ pub(crate) fn widescreen_enabled() -> bool {
 pub(crate) fn widescreen_enabled() -> bool {
     false
 }
-// Retail 0x10021E00 allowlist tables: off_10079500..("Unknown exception").
-// The 16 strings in off_100794C0..off_10079500 are the internal-diagnostic
-// deny list used by 0x10021F80, not part of the INFO allowlist.
-const RETAIL_LOG_MARKERS: &[&str] = &[
-    "[WINDOW] WindowMode=",
-    "[WINDOW] Display selected:",
-    "[WINDOW] Display ",
-    "[WINDOW] Presentation mode:",
-    "[WINDOW] Exclusive fullscreen",
-    "[WINDOW] exclusive mode lost;",
-    "[WINDOW] bounds=",
-    "[QUALITY] anisotropic filtering=",
-    "[QUALITY] MSAA=",
-    "[DISPLAY] Widescreen:",
-    "[DISPLAY] Main menu:",
-    "[DISPLAY] RaceLayer=",
-    "[MISC] FixedCarLOD:",
-    "[MISC] FixedTrackLOD:",
-    "[MISC] Movie fixes:",
-    "[MISC] Frame rate:",
-    "[VULKAN] Vulkan API ",
-    "[VULKAN] Vulkan device ready.",
-    "[VULKAN] Creating swapchain:",
-    "[VULKAN] Vertex storage expanded to ",
-    "[LIFECYCLE] rebuilding presentation chain",
-    "[LIFECYCLE] presentation rebuild result=",
-];
-
-fn is_error_message(msg: &str) -> bool {
-    msg.contains("ERROR") || msg.contains("Failed") || msg.contains("failed")
-}
-
-fn open_log(path: &str, unfiltered: bool, cap: u64) -> LogState {
-    let file = OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(true)
-        .open(path)
-        .or_else(|_| OpenOptions::new().write(true).open("NUL"))
-        .ok();
-    let mut state = LogState {
-        file,
-        written: 0,
-        cap,
-        exhausted: false,
-        unfiltered,
-        last: String::new(),
-        repeats: 0,
-    };
-    if let Some(f) = state.file.as_mut() {
-        let header = "=== ThrashVulkan Log Started (LogLevel: 1) ===\n";
-        if f.write_all(header.as_bytes()).is_ok() {
-            state.written = header.len() as u64;
-        }
-    }
-    state
-}
-
-fn init_log() -> LogState {
-    // Development override: force logging (all messages, no marker filter).
-    if let Ok(path) = std::env::var("NFS4_THRASH_LOG") {
-        if !path.is_empty() {
-            return open_log(&path, true, 16 * 1024 * 1024);
-        }
-    }
-    let mut level = retail_ini_u32("Logging", "LogLevel", 0).unwrap_or(0);
-    if let Some(v) = retail_ini_u32("Misc", "LogLevel", 0) {
-        level = v;
-    }
-    // 0x10021E40: only exactly 1 opens the log; every other value is treated
-    // as logging disabled.
-    if level == 1 {
-        open_log("thrash_vulkan.log", false, 2 * 1024 * 1024)
-    } else {
-        LogState {
-            file: None,
-            written: 0,
-            cap: 0,
-            exhausted: true,
-            unfiltered: false,
-            last: String::new(),
-            repeats: 0,
-        }
-    }
-}
-
-fn log_line(msg: impl AsRef<str>) {
-    let msg = msg.as_ref();
-    log_emit(msg, is_error_message(msg));
-}
-
-/// True once the log file has been opened (fast guard for hot call sites so
-/// setstate/settexture do not format Strings when logging is disabled).
-pub(crate) fn log_active() -> bool {
-    LOG_ACTIVE.load(std::sync::atomic::Ordering::Relaxed)
-}
-
-static LOG_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Low-volume diagnostics that must still be captured when the full THRASH
-/// log is disabled (performance runs): writes to `THRASH_DIAG_LOG` if set,
-/// otherwise falls back to the normal log.
-pub(crate) fn diag_line(msg: impl AsRef<str>) {
-    let msg = msg.as_ref();
-    if let Some(path) = std::env::var_os("THRASH_DIAG_LOG") {
-        use std::io::Write;
-        static FILE: OnceLock<Mutex<Option<std::fs::File>>> = OnceLock::new();
-        let file = FILE.get_or_init(|| {
-            Mutex::new(
-                std::fs::OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(std::path::Path::new(&path))
-                    .ok(),
-            )
-        });
-        if let Ok(mut guard) = file.lock() {
-            if let Some(file) = guard.as_mut() {
-                let _ = writeln!(file, "{msg}");
-                let _ = file.flush();
-            }
-        }
-        return;
-    }
-    log_line(msg);
-}
-
-fn log_emit(msg: &str, error: bool) {
-    static LOG: OnceLock<Mutex<LogState>> = OnceLock::new();
-    let state = LOG.get_or_init(|| Mutex::new(init_log()));
-    let Ok(mut state) = state.lock() else {
-        return;
-    };
-    LOG_ACTIVE.store(state.file.is_some(), std::sync::atomic::Ordering::Relaxed);
-    if state.file.is_none() {
-        return;
-    }
-    if !state.unfiltered && !error && !RETAIL_LOG_MARKERS.iter().any(|marker| msg.contains(marker))
-    {
-        return;
-    }
-    let prefix = if error { "[ERROR]" } else { "[INFO]" };
-    let line = format!("{prefix} {msg}");
-    if line == state.last {
-        state.repeats += 1;
-        return;
-    }
-    let mut output = String::new();
-    if state.repeats > 0 {
-        output.push_str(&format!(
-            "  [Last message repeated x{} times]\n",
-            state.repeats
-        ));
-        state.repeats = 0;
-        state.written += 40;
-    }
-    if !error {
-        if state.exhausted {
-            return;
-        }
-        let next = state.written + line.len() as u64 + 1;
-        if next > state.cap {
-            let cap_msg = format!(
-                "[INFO] Log cap reached ({} MiB); further non-error messages are suppressed.\n",
-                state.cap >> 20
-            );
-            if let Some(f) = state.file.as_mut() {
-                let _ = f.write_all(cap_msg.as_bytes());
-            }
-            state.written += cap_msg.len() as u64;
-            state.exhausted = true;
-            return;
-        }
-    }
-    output.push_str(&line);
-    output.push('\n');
-    if let Some(f) = state.file.as_mut() {
-        let _ = f.write_all(output.as_bytes());
-        state.written += output.len() as u64;
-    }
-    state.last = line;
-}
-
-/// Bridge nfs4-gfx `log::info/warn/error` records into the retail-compatible
-/// driver log file.  Without this the renderer's Vulkan diagnostics (including
-/// device-lost/surface-lost messages required by retail 0x10028410/0x1003D590)
-/// were silently dropped because the driver process has no other log facade.
-struct DriverGfxLogger;
-
-impl log::Log for DriverGfxLogger {
-    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
-        metadata.level() <= log::Level::Info
-    }
-
-    fn log(&self, record: &log::Record<'_>) {
-        let msg = format!("{}", record.args());
-        if record.level() == log::Level::Error {
-            log_emit(&msg, true);
-        } else if record.level() <= log::Level::Info {
-            log_line(&msg);
-        }
-    }
-
-    fn flush(&self) {}
-}
-
-static DRIVER_GFX_LOGGER: DriverGfxLogger = DriverGfxLogger;
-
-fn install_gfx_logger() {
-    static ONCE: OnceLock<()> = OnceLock::new();
-    if ONCE.set(()).is_ok() {
-        let _ = log::set_logger(&DRIVER_GFX_LOGGER);
-        log::set_max_level(log::LevelFilter::Info);
-    }
-}
-
-/// Retail DllMain (0x1004566C/0x10021C80) logs an attach marker after
-/// initializing the log when loaded into nfs4.exe.  Use a CRT initializer so
-/// the marker is emitted once at DLL load; host executables without nfs4.exe
-/// loaded skip it.
-#[cfg(all(windows, target_arch = "x86"))]
-extern "C" fn thrash_dll_attach_log() {
-    let name: Vec<u16> = "nfs4.exe\0".encode_utf16().collect();
-    if unsafe { GetModuleHandleW(name.as_ptr()) } == 0 {
-        return;
-    }
-    log_line("THRASH DLL Attached natively.");
-}
-
-#[cfg(all(windows, target_arch = "x86"))]
-#[used]
-#[link_section = ".CRT$XCU"]
-static THRASH_DLL_ATTACH_INIT: extern "C" fn() = thrash_dll_attach_log;
-
-static DRAW_LOG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
 fn dump_bgra(path: &str, pixels: &[u8], w: u32, h: u32) {
     let mut rgba = Vec::with_capacity(pixels.len());
     for p in pixels.chunks_exact(4) {
@@ -410,15 +132,8 @@ fn dump_bgra(path: &str, pixels: &[u8], w: u32, h: u32) {
     }
 }
 
-static FRAME_DRAWS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static FRAME_TRIS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-fn log_draw(name: &str, count: u32) {
-    let n = DRAW_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if n < 8 || n % 1000 == 0 {
-        log_line(format!("draw {name} #{n} count={count}"));
-    }
-}
+fn log_draw(_name: &str, _count: u32) {}
 
 // ---------------------------------------------------------------------------
 // descriptor (RendererModuleDescriptor2, 208 bytes on 32-bit)
@@ -1164,13 +879,6 @@ fn retail_ini_i32(section: &str, key: &str, default: i32) -> i32 {
 }
 
 pub unsafe fn about() -> *const Descriptor {
-    install_gfx_logger();
-    {
-        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        if N.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 4 {
-            log_line("about");
-        }
-    }
     // Retail 0x1001B4A0 line 579: byte_110A516C =
     // GetEnvironmentVariableA("THRASH_FRAME_HASH_LOG") != 0.
     pose_runtime::set_frame_probe_enabled(std::env::var_os("THRASH_FRAME_HASH_LOG").is_some());
@@ -1189,7 +897,7 @@ pub unsafe fn about() -> *const Descriptor {
         UNCAPPED_FPS.store(uncapped, std::sync::atomic::Ordering::Relaxed);
         #[cfg(windows)]
         nfs4_gfx::set_present_mode_mailbox(uncapped);
-        log_line(format!("display: UncappedFPS={uncapped}"));
+        log_line!(format!("display: UncappedFPS={uncapped}"));
         // Retail 0x1001B4A0 reads Performance/FPSLimit then Misc/FPSLimit
         // (later value wins), clamps to 1..=10000 else 0, and logs "limited to
         // %u FPS" whenever nonzero (regardless of UncappedFPS).  It never reads
@@ -1207,7 +915,7 @@ pub unsafe fn about() -> *const Descriptor {
         gpu::set_fps_limit_config(fps_limit);
         let frontend_stretch = retail_ini_bool("Display", "FrontEndStretch", false);
         gpu::set_frontend_stretch(frontend_stretch);
-        log_line(format!("display: FrontEndStretch={frontend_stretch}"));
+        log_line!(format!("display: FrontEndStretch={frontend_stretch}"));
         // Retail 0x10022FF0/0x10023340: WindowMode defaults to 3 (clamped
         // 0..4), Monitor=0 (automatic), WindowedWidth/Height 1280x720
         // (clamped 640..7680), WindowedX/Y -1 (centered).
@@ -1226,7 +934,7 @@ pub unsafe fn about() -> *const Descriptor {
             windowed_x,
             windowed_y,
         );
-        log_line(format!(
+        log_line!(format!(
             "display: WindowMode={window_mode} Monitor={monitor} Windowed={windowed_width}x{windowed_height} at {windowed_x},{windowed_y}"
         ));
         // Retail 0x10017AC0 (called from THRASH_setvideomode) reads the game
@@ -1246,7 +954,7 @@ pub unsafe fn about() -> *const Descriptor {
         if triple_changed {
             gpu::request_swapchain_recreate();
         }
-        log_line(format!("display: TripleBuffer={triple}"));
+        log_line!(format!("display: TripleBuffer={triple}"));
         // Retail 0x1002CF10 / 0x100238B0 quality settings.
         let anti_aliasing = retail_ini_i32("Display", "AntiAliasing", 2);
         let anisotropic = retail_ini_i32("Display", "AnisotropicFiltering", 4);
@@ -1255,95 +963,10 @@ pub unsafe fn about() -> *const Descriptor {
             nfs4_gfx::set_msaa_config(anti_aliasing);
             nfs4_gfx::set_anisotropy_config(anisotropic);
         }
-        log_line(format!(
+        log_line!(format!(
             "display: AntiAliasing={anti_aliasing} AnisotropicFiltering={anisotropic}"
         ));
-        // Report the retail keys we understand so a copied retail ini is
-        // diagnosable: "honoured" keys change behaviour, "n/a" keys are already
-        // satisfied by this driver's architecture.
-        for (section, key, state) in [
-            ("Performance", "UncappedFPS", "honoured"),
-            ("Performance", "FPSLimit", "honoured"),
-            (
-                "Performance",
-                "SmoothMainLoopClock",
-                "overridden by UncappedFPS",
-            ),
-            (
-                "Performance",
-                "SmoothInputQueueAlignment",
-                "forced off in this build",
-            ),
-            (
-                "Performance",
-                "MailboxPresentation",
-                "overridden by UncappedFPS",
-            ),
-            ("Performance", "PresentWait", "forced off in this build"),
-            (
-                "Performance",
-                "PhasePacedUncapped",
-                "forced off in this build",
-            ),
-            ("Performance", "PhasePacedFPS", "forced off in this build"),
-            (
-                "Performance",
-                "CameraInterpolation",
-                "overridden by UncappedFPS; pose interpolation not ported",
-            ),
-            (
-                "Performance",
-                "VehicleInterpolation",
-                "forced off in this build; pose interpolation not ported",
-            ),
-            (
-                "Performance",
-                "CameraTickMultiplier",
-                "forced off in this build",
-            ),
-            (
-                "Performance",
-                "SimulationTiming",
-                "overridden by UncappedFPS; simulation hooks not ported",
-            ),
-            (
-                "Performance",
-                "PresentationTimingTelemetry",
-                "forced off in this build",
-            ),
-            (
-                "Performance",
-                "LoopPacingTelemetry",
-                "forced off in this build",
-            ),
-            (
-                "Performance",
-                "ReplayTimingTelemetry",
-                "forced off in this build",
-            ),
-            ("Performance", "FPSTelemetry", "forced off in this build"),
-            ("Performance", "LegacyFPSLogs", "forced off in this build"),
-            ("Performance", "MenuFramePacing", "forced on in this build"),
-            (
-                "Performance",
-                "FPSCycleHotkey",
-                "forced off in this build (vKey=0)",
-            ),
-            ("Display", "FrontEndStretch", "honoured"),
-            ("Display", "FixedTrackLOD", "honoured"),
-            ("Display", "FixedCarLOD", "honoured"),
-            ("Misc", "FixedTrackLOD", "honoured"),
-            ("Misc", "FixedCarLOD", "honoured"),
-            ("Misc", "MovieFixes", "honoured"),
-            ("Misc", "TripleBuffer", "honoured"),
-            ("Misc", "UncappedFPS", "honoured"),
-            ("Display", "Widescreen", "honoured"),
-        ] {
-            if retail_ini_bool(section, key, false) || retail_ini_u32(section, key, 0).is_some() {
-                log_line(format!("config: [{section}] {key} = {state}"));
-            }
-        }
-        log_line(format!("display: FPSLimit={fps_limit} applied={limit}"));
+        log_line!(format!("display: FPSLimit={fps_limit} applied={limit}"));
         #[cfg(all(windows, target_arch = "x86"))]
         {
             // Retail 0x1001EF50 sets MEMORY[0x8287D4] = 1 in THRASH_init.
@@ -1359,7 +982,7 @@ pub unsafe fn about() -> *const Descriptor {
                 let _ = maptext::install_hook();
                 precontext::install_hud_stage_hook();
             } else {
-                log_line("display: Widescreen=0; native 4:3 filters unchanged");
+                log_line!("display: Widescreen=0; native 4:3 filters unchanged");
             }
             // Retail 0x1001B4A0 installs the pre-context hook when any of
             // Widescreen / UncappedFPS (and the forced camera flags) is on.
@@ -1403,7 +1026,6 @@ pub unsafe fn about() -> *const Descriptor {
             };
             let car = lod_chain("HighDetailCars", &["FixedCarLOD"]);
             let track = lod_chain("HighDetailObjects", &["FixedObjectLOD", "FixedTrackLOD"]);
-            patches::set_lod_debug(std::env::var_os("THRASH_LOD_DEBUG").is_some());
             patches::apply_lod_fixes(track, car);
             // Retail 0x1001B4A0 reads SmoothMainLoopClock /
             // SmoothInputQueueGate / SmoothInputQueueAlignment and many camera
@@ -1420,12 +1042,12 @@ pub unsafe fn about() -> *const Descriptor {
                 patches::apply_skip_render_bypass();
             }
             patches::set_input_queue_gate(gate);
-            log_line(format!(
+            log_line!(format!(
                 "display: SmoothMainLoopClock={smooth} SmoothInputQueueGate={gate}"
             ));
             if smooth {
                 let ok = patches::install_smooth_clock();
-                log_line(format!("retail-patch: SmoothMainLoopClock applied={ok}"));
+                log_line!(format!("retail-patch: SmoothMainLoopClock applied={ok}"));
             }
             // Retail final override at the end of 0x1001B4A0 sets
             // byte_110984B4 (CameraInterpolation) = UncappedFPS,
@@ -1437,7 +1059,7 @@ pub unsafe fn about() -> *const Descriptor {
             if uncapped {
                 let ok = patches::install_camera_hook();
                 patches::enable_camera_sampling(ok);
-                log_line(format!(
+                log_line!(format!(
                     "retail-patch: CameraInterpolation(override=UncappedFPS) applied={ok}"
                 ));
                 // F77/F78 + F89/F93 runtime state and hook installation
@@ -1445,7 +1067,7 @@ pub unsafe fn about() -> *const Descriptor {
                 // pause-camera sampling).
                 pose_runtime::init();
                 let sim_ok = pose_hooks::install_sim_timing_hook();
-                log_line(format!(
+                log_line!(format!(
                     "retail-patch: SimulationTiming(0x51BD74) applied={sim_ok}"
                 ));
                 let track_ok = if sim_ok {
@@ -1455,14 +1077,14 @@ pub unsafe fn about() -> *const Descriptor {
                 };
                 pose_runtime::set_tracking_installed(track_ok);
                 pose_runtime::set_camera_tracking_armed(track_ok);
-                log_line(format!(
+                log_line!(format!(
                     "retail-patch: camera pose tracking installed={track_ok}"
                 ));
                 // Retail 0x1001B4A0 vehicle-local render interpolation chain
                 // (0x50DFAB/50CC5C/50CDC2/50EC5E/521E39/521ADF/4D19EF), gated
                 // on byte_110A5147 && byte_110990E6 (both == UncappedFPS).
                 let vehicle_ok = vehicle_hooks::install_hooks();
-                log_line(format!(
+                log_line!(format!(
                     "retail-patch: vehicle-local render interpolation hooks installed={vehicle_ok}"
                 ));
                 if vehicle_ok {
@@ -1471,11 +1093,11 @@ pub unsafe fn about() -> *const Descriptor {
                     // render pose hook.
                     let tire_ok = vehicle_hooks::install_tire_spray_hooks();
                     pose_runtime::set_tire_spray_enabled(tire_ok);
-                    log_line(format!(
+                    log_line!(format!(
                         "retail-patch: tire-spray render timing hooks installed={tire_ok}"
                     ));
                     let headlight_ok = vehicle_hooks::install_headlight_hooks();
-                    log_line(format!(
+                    log_line!(format!(
                         "retail-patch: headlight render pose hook installed={headlight_ok}"
                     ));
                 }
@@ -1490,8 +1112,7 @@ pub unsafe fn about() -> *const Descriptor {
 }
 
 pub unsafe fn init() -> u32 {
-    install_gfx_logger();
-    log_line("init");
+    log_line!("init");
     // Retail THRASH_init (0x1001EF50) runs DPI setup, the Widescreen/config
     // patch pass and MAD installation before the game queries about(); make
     // sure the same one-time configuration has been applied even if the game
@@ -1520,22 +1141,6 @@ pub unsafe fn is() -> u32 {
 }
 
 unsafe fn setstate_impl(key: u32, value: u32, caller: Option<(usize, usize)>) -> u32 {
-    // Diagnostic: THRASH state 0x13 is FOG_CONFIG, a pointer to the game's fog
-    // configuration block.  Retail reads its fields; log them so the layout can
-    // be reconstructed.
-    if key == 0x13 && std::env::var_os("THRASH_FOG_DEBUG").is_some() && value > 0x1000 {
-        let p = value as *const u32;
-        let mut words = [0u32; 16];
-        for i in 0..16 {
-            words[i] = std::ptr::read_volatile(p.add(i));
-        }
-        let floats: Vec<f32> = words.iter().map(|w| f32::from_bits(*w)).collect();
-        log_line(format!("fog: cfg @{value:#x} words={words:08x?}"));
-        log_line(format!("fog: cfg floats={floats:?}"));
-    }
-    if log_active() {
-        log_line(format!("setstate {key} {value}"));
-    }
     #[cfg(windows)]
     gpu::maybe_clear_pending_mode_on_state(key, caller);
     // Retail setstate LABEL_144: state 0x13/0x19 values that are a live HWND
@@ -1574,7 +1179,7 @@ unsafe extern "C" fn setstate_with_caller(
 }
 
 pub unsafe fn setvideomode(mode: u32, pending: u32, depth: u32) -> u32 {
-    log_line(format!("setvideomode {mode} {pending} {depth}"));
+    log_line!(format!("setvideomode {mode} {pending} {depth}"));
     #[cfg(windows)]
     gpu::clear_pending_flags();
     let d = &*descriptor();
@@ -1652,7 +1257,7 @@ pub unsafe fn setvideomode(mode: u32, pending: u32, depth: u32) -> u32 {
         patches::game_set_u32(0x7C3D28, bits);
         if changed {
             patches::game_set_u32(0x741D70, 1);
-            log_line(format!(
+            log_line!(format!(
                 "[RESOLUTION][PERSIST] mode={mode} -> config index={config_index}; {}x{}@{}",
                 width, height, bits
             ));
@@ -1665,7 +1270,7 @@ pub unsafe fn setvideomode(mode: u32, pending: u32, depth: u32) -> u32 {
     s.bits = bits;
     s.stretch = (width as u64 * 3) != (height as u64 * 4);
     s.resize(width, height);
-    log_line(format!(
+    log_line!(format!(
         "videomode {}x{} stretch={}",
         width, height, s.stretch
     ));
@@ -1673,7 +1278,7 @@ pub unsafe fn setvideomode(mode: u32, pending: u32, depth: u32) -> u32 {
 }
 
 pub unsafe fn window(index: u32) -> u32 {
-    log_line(format!("window {index}"));
+    log_line!(format!("window {index}"));
     load_phase(0, "window");
     #[cfg(windows)]
     let _ = gpu::window(index);
@@ -1688,7 +1293,7 @@ pub unsafe fn window(index: u32) -> u32 {
 
 pub unsafe fn selectdisplay(display: u32) -> u32 {
     // Retail _THRASH_selectdisplay@4 (0x10020290) returns 1 without effect.
-    log_line(format!("selectdisplay {display}"));
+    log_line!(format!("selectdisplay {display}"));
     1
 }
 
@@ -1696,7 +1301,7 @@ pub unsafe fn lockwindow() -> *mut WindowLock {
     load_phase(1, "lockwindow");
     let mut s = state().lock().unwrap();
     let lock = s.make_lock();
-    log_line(format!(
+    log_line!(format!(
         "lockwindow w={} h={} data={:#x}",
         s.width, s.height, lock as usize
     ));
@@ -1704,7 +1309,7 @@ pub unsafe fn lockwindow() -> *mut WindowLock {
 }
 
 pub unsafe fn unlockwindow(lock: usize) -> u32 {
-    log_line(format!("unlockwindow {lock:#x}"));
+    log_line!(format!("unlockwindow {lock:#x}"));
     // Retail _THRASH_unlockwindow@4 (0x10020290, same address as
     // selectdisplay) returns 1 without touching the swapchain or presenting.
     // Presentation is owned by THRASH_pageflip in both GPU and CPU fallback
@@ -1739,13 +1344,13 @@ fn store_readrect_pixel(dst: &mut [u8], b: u8, g: u8, r: u8, a: u8, bits: u32) {
 }
 
 pub unsafe fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
-    log_line(format!("readrect {x},{y},{w},{h} {pixels:#x}"));
+    log_line!(format!("readrect {x},{y},{w},{h} {pixels:#x}"));
     if pixels == 0 || w == 0 || h == 0 {
         return 0;
     }
     let bits = state().lock().unwrap().bits;
     let Some(bpp) = readrect_bpp(bits) else {
-        log_line(format!("readrect: unsupported video depth {bits}"));
+        log_line!(format!("readrect: unsupported video depth {bits}"));
         return 0;
     };
     #[cfg(windows)]
@@ -1800,13 +1405,13 @@ pub unsafe fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
 pub unsafe fn writerect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
     // Retail 0x10021C10 only logs the request (load-slide writerect) and
     // returns 1; it does not touch any pixels.
-    log_line(format!("writerect {x},{y},{w},{h} {pixels:#x}"));
+    log_line!(format!("writerect {x},{y},{w},{h} {pixels:#x}"));
     1
 }
 
 pub unsafe fn clip(x0: u32, y0: u32, x1: u32, y1: u32) -> u32 {
     // Retail _THRASH_clip@16 (0x1001E540) is a pure no-op returning 1.
-    log_line(format!("clip {x0},{y0},{x1},{y1}"));
+    log_line!(format!("clip {x0},{y0},{x1},{y1}"));
     1
 }
 
@@ -1827,7 +1432,7 @@ pub unsafe fn talloc(width: u32, height: u32, format: u32, _palette: u32, _state
             pixels: vec![0u8; (width * height * 4) as usize],
         },
     );
-    log_line(format!("talloc {handle} {width}x{height} fmt={format}"));
+    log_line!(format!("talloc {handle} {width}x{height} fmt={format}"));
     handle
 }
 
@@ -1936,17 +1541,6 @@ unsafe fn decode_cpu_texture(
 }
 
 pub unsafe fn tupdate(handle: u32, pixels: usize, palette: u32) -> u32 {
-    if std::env::var_os("THRASH_UPLOAD_DEBUG").is_some() {
-        use std::sync::atomic::{AtomicU32, Ordering};
-        static N: AtomicU32 = AtomicU32::new(0);
-        let n = N.fetch_add(1, Ordering::Relaxed);
-        if n < 64 || n % 240 == 0 {
-            log_line(format!("tupdate #{n}: handle={handle} pixels={pixels:#x}"));
-        }
-    }
-    log_line(format!(
-        "tupdate {handle} pixels={pixels:#x} palette={palette:#x}"
-    ));
     #[cfg(windows)]
     if gpu::tupdate(handle, pixels, palette as usize) {
         return 1;
@@ -1988,7 +1582,7 @@ pub unsafe fn tupdate(handle: u32, pixels: usize, palette: u32) -> u32 {
 
 pub unsafe fn settexture(handle: u32) -> u32 {
     if log_active() {
-        log_line(format!("settexture {handle}"));
+        log_line!(format!("settexture {handle}"));
     }
     #[cfg(windows)]
     if gpu::settexture(handle) {
@@ -2034,15 +1628,6 @@ pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
     let load_slide = clearwindow_load_slide(caller);
     #[cfg(windows)]
     gpu::clearwindow_pending_flags(load_slide);
-    if load_slide {
-        static HITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let n = HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if n < 8 || n % 120 == 0 {
-            log_line(format!("clearwindow LOAD_SLIDE caller={caller:?} hit={n}"));
-        }
-    } else {
-        log_line(format!("clearwindow caller={caller:?}"));
-    }
     #[cfg(windows)]
     {
         let ok = if load_slide {
@@ -2059,13 +1644,11 @@ pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
     let idx = s.current_window;
     s.shadows[idx].fill(0);
     s.depth.fill(1.0);
-    FRAME_DRAWS.store(0, std::sync::atomic::Ordering::Relaxed);
-    FRAME_TRIS.store(0, std::sync::atomic::Ordering::Relaxed);
     1
 }
 pub unsafe fn flushwindow() -> u32 {
     load_phase(3, "flushwindow");
-    log_line("flushwindow");
+    log_line!("flushwindow");
     #[cfg(windows)]
     gpu::clear_live_state706();
     // NOTE: no present here.  Retail's load slide presents through
@@ -2106,16 +1689,13 @@ pub unsafe fn pageflip() -> u32 {
     if gpu::pageflip() {
         return 1;
     }
-    let (w, h, nonzero) = {
+    let nonzero = {
         let s = state().lock().unwrap();
-        let data = &s.shadows[s.current_window];
-        (s.width, s.height, data.iter().filter(|b| **b != 0).count())
+        s.shadows[s.current_window]
+            .iter()
+            .filter(|b| **b != 0)
+            .count()
     };
-    let draws = FRAME_DRAWS.swap(0, std::sync::atomic::Ordering::Relaxed);
-    let tris = FRAME_TRIS.swap(0, std::sync::atomic::Ordering::Relaxed);
-    log_line(format!(
-        "pageflip {w}x{h} nonzero={nonzero} draws={draws} tris={tris}"
-    ));
     if nonzero > 0 {
         present_current();
     }
@@ -2123,17 +1703,17 @@ pub unsafe fn pageflip() -> u32 {
     1
 }
 pub unsafe fn restore() -> u32 {
-    log_line("[LIFECYCLE] restore begin");
+    log_line!("[LIFECYCLE] restore begin");
     // Retail THRASH_restore resets the pacing limiter and aborts/waits the
     // current GPU frame before a mode transition.
     #[cfg(windows)]
     gpu::restore_reset();
-    log_line("[LIFECYCLE] restore complete");
+    log_line!("[LIFECYCLE] restore complete");
     1
 }
 pub unsafe fn treset() -> u32 {
     load_phase(5, "treset");
-    log_line("treset");
+    log_line!("treset");
     #[cfg(windows)]
     if gpu::treset() {
         return 1;
@@ -2149,7 +1729,7 @@ pub unsafe fn treset() -> u32 {
 }
 unsafe fn sync_impl(kind: u32, caller: Option<(usize, usize)>) -> u32 {
     load_phase(6, "sync");
-    log_line(format!("sync {kind}"));
+    log_line!(format!("sync {kind}"));
     // Retail sub_10021320: a1==0 does the load-slide bookkeeping; a1!=0
     // waits for vkQueueWaitIdle on the graphics queue.  Both return 0.
     #[cfg(windows)]
@@ -2199,8 +1779,8 @@ unsafe extern "C" fn draw_line_with_caller(caller: usize, a: usize, b: usize) ->
 }
 
 #[cfg(test)]
-mod ini_log_tests {
-    use super::{ini_atoi, is_error_message, RETAIL_LOG_MARKERS};
+mod ini_tests {
+    use super::ini_atoi;
 
     #[test]
     fn atoi_prefix_matches_retail_ini_values() {
@@ -2209,27 +1789,6 @@ mod ini_log_tests {
         assert_eq!(ini_atoi("1abc"), Some(1));
         assert_eq!(ini_atoi("true"), None);
         assert_eq!(ini_atoi(""), None);
-    }
-
-    #[test]
-    fn retail_log_marker_and_error_rules_are_detected() {
-        assert!(is_error_message("[VULKAN] vkQueueSubmit failed: -1"));
-        assert!(is_error_message("[ERROR] something"));
-        assert!(!is_error_message("[VULKAN] Vulkan device ready."));
-        assert!(RETAIL_LOG_MARKERS
-            .iter()
-            .any(|m| "[VULKAN] Vulkan device ready.".contains(m)));
-        assert!(!RETAIL_LOG_MARKERS
-            .iter()
-            .any(|m| "setstate 1 4206".contains(m)));
-        // [DIAG]/[PERF]/[LENS_FLARE] belong to the deny list in the retail
-        // binary, not the INFO allowlist.
-        assert!(!RETAIL_LOG_MARKERS
-            .iter()
-            .any(|m| "[DIAG][STATE 1] test".contains(m)));
-        assert!(!RETAIL_LOG_MARKERS
-            .iter()
-            .any(|m| "[PERF][NFS4_FPS] test".contains(m)));
     }
 }
 pub unsafe fn draw_linemesh(count: u32, verts: usize, indices: usize) -> u32 {
@@ -2271,17 +1830,6 @@ pub unsafe fn draw_quad(a: usize, b: usize, c: usize, d: usize) -> u32 {
 
 unsafe fn draw_quad_cpu(a: usize, b: usize, c: usize, d: usize) -> u32 {
     let (va, vb, vc, vd) = (read_rvx(a), read_rvx(b), read_rvx(c), read_rvx(d));
-    static QN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let qn = QN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if qn < 20 {
-        log_line(format!(
-            "quad#{qn} tex={} a=({:.1},{:.1},{:.1},{:.3},{:.3},{:08x}) b=({:.1},{:.1},{:.1},{:.3},{:.3}) c=({:.1},{:.1}) d=({:.1},{:.1})",
-            state().lock().unwrap().current_texture,
-            va.x, va.y, va.z, va.u, va.v, va.color,
-            vb.x, vb.y, vb.z, vb.u, vb.v,
-            vc.x, vc.y, vd.x, vd.y
-        ));
-    }
     with_current_draw(|s, d, w, h, t| {
         draw_triangle(s, d, w, h, t, va, vb, vc);
         draw_triangle(s, d, w, h, t, va, vc, vd);
@@ -2357,8 +1905,6 @@ pub unsafe fn draw_trimesh(count: u32, verts: usize, indices: usize) -> u32 {
 }
 
 unsafe fn draw_trimesh_cpu(count: u32, verts: usize, indices: usize) -> u32 {
-    FRAME_DRAWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    FRAME_TRIS.fetch_add(count, std::sync::atomic::Ordering::Relaxed);
     if verts == 0 || indices == 0 {
         return 1;
     }
@@ -2403,17 +1949,17 @@ unsafe fn draw_tristrip_cpu(count: u32, verts: usize) -> u32 {
 // ---------------------------------------------------------------------------
 
 pub unsafe fn createwindow(_a: u32, _b: u32, _c: u32, _d: u32) -> u32 {
-    log_line("Called createwindow");
+    log_line!("Called createwindow");
     1
 }
 
 pub unsafe fn destroywindow(_hwnd: u32) -> u32 {
-    log_line("Called destroywindow");
+    log_line!("Called destroywindow");
     1
 }
 
 pub unsafe fn getwindowtexture(_index: u32) -> u32 {
-    log_line("Called getwindowtexture");
+    log_line!("Called getwindowtexture");
     1
 }
 

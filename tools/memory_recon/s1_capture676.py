@@ -615,7 +615,7 @@ def run_capture() -> int:
 
     env = os.environ.copy()
     for k in ("NFS4_AUTORACE", "NFS4_MEMORY_SNAPSHOT", "ENABLE_VULKAN_RENDERDOC_CAPTURE",
-              "VK_LAYER_PATH", "NFS4_THRASH_LOG"):
+              "VK_LAYER_PATH"):
         env.pop(k, None)
     launch_log = open(OUT / "retail_launch.log", "wb")
     auto_log = open(OUT / "auto_race_stdout.log", "wb")

@@ -1330,7 +1330,7 @@ mod x86 {
         if !crate::pose_runtime::vehicle_hooks_vehicle_enabled()
             || !crate::pose_runtime::vehicle_hooks_simulation_enabled()
         {
-            crate::log_line(
+            crate::log_line!(
                 "vehicle hooks: gate closed (vehicle/simulation interpolation disabled).",
             );
             fail_install();
@@ -1338,21 +1338,21 @@ mod x86 {
         }
         let base = crate::patches::game_module_base();
         if base == 0 {
-            crate::log_line("vehicle hooks: nfs4.exe not loaded.");
+            crate::log_line!("vehicle hooks: nfs4.exe not loaded.");
             fail_install();
             return false;
         }
         // Validate every site before writing anything.
         for site in HOOK_SITES.iter() {
             let Some(addr) = game_va(site.va) else {
-                crate::log_line("vehicle hooks: game VA translation failed.");
+                crate::log_line!("vehicle hooks: game VA translation failed.");
                 fail_install();
                 return false;
             };
             let current =
                 unsafe { std::slice::from_raw_parts(addr as *const u8, site.original.len()) };
             if current != site.original {
-                crate::log_line(format!(
+                crate::log_line!(format!(
                     "vehicle hooks: {} site bytes changed; install aborted.",
                     site.name
                 ));
@@ -1361,7 +1361,7 @@ mod x86 {
             }
             if let Some(target) = call_target(site) {
                 if target != site.continuation {
-                    crate::log_line(format!(
+                    crate::log_line!(format!(
                         "vehicle hooks: {} call target {target:#x} != {:#x}.",
                         site.name, site.continuation
                     ));
@@ -1381,7 +1381,7 @@ mod x86 {
         let mut patches: Vec<(usize, Vec<u8>)> = Vec::with_capacity(HOOK_SITES.len());
         for (index, site) in HOOK_SITES.iter().enumerate() {
             let Some(wrapper) = wrapper_for(index) else {
-                crate::log_line(format!(
+                crate::log_line!(format!(
                     "vehicle hooks: {} trampoline allocation failed.",
                     site.name
                 ));
@@ -1389,7 +1389,7 @@ mod x86 {
                 return false;
             };
             let Some(patch) = encode_patch(site, wrapper) else {
-                crate::log_line(format!(
+                crate::log_line!(format!(
                     "vehicle hooks: {} wrapper is out of rel32 range.",
                     site.name
                 ));
@@ -1411,14 +1411,14 @@ mod x86 {
                     }
                 }
                 let _ = index;
-                crate::log_line("vehicle hooks: patch write failed; rolled back.");
+                crate::log_line!("vehicle hooks: patch write failed; rolled back.");
                 fail_install();
                 return false;
             }
         }
         ENABLED.store(true, Ordering::SeqCst);
         crate::pose_runtime::set_vehicle_render_local_interpolation(true);
-        crate::log_line(
+        crate::log_line!(
             "NFS4 vehicle-local interpolation hooks installed (7 sites: 50DFAB/50CC5C/50CDC2/50EC5E/521E39/521ADF/4D19EF).",
         );
         true
@@ -1477,7 +1477,7 @@ mod x86 {
             );
         }
         if !headlight_hash_ok(&hash_bytes) {
-            crate::log_line("headlight hooks: 0x1001B170 game hash mismatch.");
+            crate::log_line!("headlight hooks: 0x1001B170 game hash mismatch.");
             headlight_fail();
             return false;
         }
@@ -1490,7 +1490,7 @@ mod x86 {
             std::ptr::copy_nonoverlapping(site_addr as *const u8, site_bytes.as_mut_ptr(), 7);
         }
         if !headlight_site_ok(&site_bytes) {
-            crate::log_line("headlight hooks: 0x432FE0 site bytes changed.");
+            crate::log_line!("headlight hooks: 0x432FE0 site bytes changed.");
             headlight_fail();
             return false;
         }
@@ -1506,7 +1506,7 @@ mod x86 {
         GAME_4F02B0.store(notify_addr as u32, Ordering::SeqCst);
         let tramp = unsafe { alloc_headlight_trampoline() };
         if tramp.is_null() {
-            crate::log_line("headlight hooks: VirtualAlloc trampoline failed.");
+            crate::log_line!("headlight hooks: VirtualAlloc trampoline failed.");
             headlight_fail();
             return false;
         }
@@ -1518,7 +1518,7 @@ mod x86 {
             return false;
         };
         let Some(wrapper) = stub_headlight_wrapper() else {
-            crate::log_line("headlight hooks: trampoline allocation failed.");
+            crate::log_line!("headlight hooks: trampoline allocation failed.");
             unsafe {
                 let _ = VirtualFree(tramp, 0, 0x8000);
             }
@@ -1542,12 +1542,12 @@ mod x86 {
             unsafe {
                 let _ = VirtualFree(tramp, 0, 0x8000);
             }
-            crate::log_line("headlight hooks: 0x432FE0 patch failed; rolled back.");
+            crate::log_line!("headlight hooks: 0x432FE0 patch failed; rolled back.");
             headlight_fail();
             return false;
         }
         HEADLIGHT_ENABLED.store(true, Ordering::SeqCst);
-        crate::log_line(
+        crate::log_line!(
             "NFS4 headlight render pose hook installed at 0x432FE0 (trampoline 0x110CF304).",
         );
         true
@@ -1573,7 +1573,7 @@ mod x86 {
         if !crate::pose_runtime::vehicle_hooks_vehicle_enabled()
             || !crate::pose_runtime::vehicle_hooks_simulation_enabled()
         {
-            crate::log_line("tire-spray hooks: vehicle/simulation gate closed.");
+            crate::log_line!("tire-spray hooks: vehicle/simulation gate closed.");
             tire_fail();
             return false;
         }
@@ -1598,12 +1598,12 @@ mod x86 {
             std::ptr::copy_nonoverlapping(site3 as *const u8, b3.as_mut_ptr(), 6);
         }
         if !tire_site1_ok(&b1) || !tire_site2_ok(&b2) || !tire_site3_ok(&b3) {
-            crate::log_line("tire-spray hooks: site bytes changed; install aborted.");
+            crate::log_line!("tire-spray hooks: site bytes changed; install aborted.");
             tire_fail();
             return false;
         }
         if tire_site1_call_target() != Some(TIRE_SITE1_TARGET) {
-            crate::log_line("tire-spray hooks: 0x527852 call target mismatch.");
+            crate::log_line!("tire-spray hooks: 0x527852 call target mismatch.");
             tire_fail();
             return false;
         }
@@ -1625,7 +1625,7 @@ mod x86 {
         let (Some(w1), Some(w2), Some(w3)) =
             (stub_tire_527852(), stub_tire_528592(), stub_tire_529699())
         else {
-            crate::log_line("tire-spray hooks: trampoline allocation failed.");
+            crate::log_line!("tire-spray hooks: trampoline allocation failed.");
             tire_fail();
             return false;
         };
@@ -1658,12 +1658,12 @@ mod x86 {
                 let _ = write_protected(TIRE_SITE2_VA, &TIRE_SITE2_ORIGINAL);
             }
             tire_fail();
-            crate::log_line("tire-spray hooks: patch failed; rolled back.");
+            crate::log_line!("tire-spray hooks: patch failed; rolled back.");
             return false;
         }
         TIRE_ENABLED.store(true, Ordering::SeqCst);
         crate::pose_runtime::set_tire_spray_enabled(true);
-        crate::log_line(
+        crate::log_line!(
             "NFS4 tire-spray timing hooks installed (527852/528592/529699); byte_110990FF=1.",
         );
         true

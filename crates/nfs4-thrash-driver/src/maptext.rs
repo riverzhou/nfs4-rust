@@ -156,14 +156,14 @@ pub fn install_hook() -> bool {
         let site = (base + HOOK_SITE - IMAGE_BASE) as *mut u8;
         let bytes = std::slice::from_raw_parts(site, 5);
         if bytes[0] != 0xE8 {
-            crate::log_line("[DISPLAY] map-text queue producer hook skipped: not CALL.");
+            crate::log_line!("[DISPLAY] map-text queue producer hook skipped: not CALL.");
             return false;
         }
         let rel = i32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
         let target = (site as usize + 5).wrapping_add(rel as isize as usize);
         let original = base + ORIGINAL_TARGET - IMAGE_BASE;
         if target != original {
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "[DISPLAY] map-text queue producer hook skipped: target {:#x} != {:#x}.",
                 target, original
             ));
@@ -173,7 +173,7 @@ pub fn install_hook() -> bool {
         MAP_COUNT.store(base + QUEUE_COUNT_VA - IMAGE_BASE, Ordering::Relaxed);
         let hook = producer_stub();
         if hook == 0 {
-            crate::log_line(
+            crate::log_line!(
                 "[DISPLAY] map-text queue producer hook: trampoline allocation failed.",
             );
             return false;
@@ -183,7 +183,7 @@ pub fn install_hook() -> bool {
         patch[1..5].copy_from_slice(&rel_hook.to_le_bytes());
         let mut old = 0u32;
         if VirtualProtect(site, 5, 0x40, &mut old) == 0 {
-            crate::log_line("[DISPLAY] map-text queue producer hook: VirtualProtect failed.");
+            crate::log_line!("[DISPLAY] map-text queue producer hook: VirtualProtect failed.");
             return false;
         }
         std::ptr::copy_nonoverlapping(patch.as_ptr(), site, 5);
@@ -191,7 +191,7 @@ pub fn install_hook() -> bool {
         let mut ignored = 0u32;
         let _ = VirtualProtect(site, 5, old, &mut ignored);
         HOOK_ACTIVE.store(true, Ordering::Relaxed);
-        crate::log_line("NFS4 map-text queue producer hook installed at 0x0052F782.");
+        crate::log_line!("NFS4 map-text queue producer hook installed at 0x0052F782.");
         true
     }
 }

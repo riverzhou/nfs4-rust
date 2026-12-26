@@ -3033,10 +3033,6 @@ pub fn on_sim_tick() {
     if rt.last_boundary_qpc > 0 && now >= rt.last_boundary_qpc {
         let gap = now - rt.last_boundary_qpc;
         if gap > frequency / 4 {
-            let gap_ms = ((gap as i128 * 1000) / frequency as i128) as i64;
-            crate::log_line(format!(
-                "[PERF][NFS4_CLOCK_BOUNDARY] simulation callback gap={gap_ms} ms; visual timestamps queued for rebase."
-            ));
             rt.sim_state.rebase_pending = true;
             rt.timeline.sim_time = 0;
             rt.timeline.sim_prev = 0;

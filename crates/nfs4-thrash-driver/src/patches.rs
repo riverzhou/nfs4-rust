@@ -78,11 +78,11 @@ unsafe fn patch(name: &str, va: usize, expected: &[u8], bytes: &[u8]) -> bool {
     let addr = (game_base() + va - IMAGE_BASE) as *mut u8;
     let current = std::slice::from_raw_parts(addr, expected.len());
     if current == bytes {
-        crate::log_line(format!("retail-patch: {name} already active"));
+        crate::log_line!(format!("retail-patch: {name} already active"));
         return true;
     }
     if current != expected {
-        crate::log_line(format!(
+        crate::log_line!(format!(
             "retail-patch: {name} unexpected bytes {:02x?}",
             current
         ));
@@ -90,14 +90,14 @@ unsafe fn patch(name: &str, va: usize, expected: &[u8], bytes: &[u8]) -> bool {
     }
     let mut old = 0u32;
     if VirtualProtect(addr, bytes.len(), 0x40, &mut old) == 0 {
-        crate::log_line(format!("retail-patch: {name} VirtualProtect failed"));
+        crate::log_line!(format!("retail-patch: {name} VirtualProtect failed"));
         return false;
     }
     std::ptr::copy_nonoverlapping(bytes.as_ptr(), addr, bytes.len());
     FlushInstructionCache(GetCurrentProcess(), addr, bytes.len());
     let mut ignored = 0u32;
     let _ = VirtualProtect(addr, bytes.len(), old, &mut ignored);
-    crate::log_line(format!("retail-patch: {name} at {addr:p}"));
+    crate::log_line!(format!("retail-patch: {name} at {addr:p}"));
     true
 }
 
@@ -265,7 +265,7 @@ pub fn apply_perspective_unlock() {
         let target = (game_base() + 0x4962E1 - IMAGE_BASE) as *mut u8;
         let cur = std::slice::from_raw_parts(target, 6);
         let Some(hook) = perspective_unlock_stub() else {
-            crate::log_line("retail-patch: Perspective/Lens Flare unlock skipped (no trampoline).");
+            crate::log_line!("retail-patch: Perspective/Lens Flare unlock skipped (no trampoline).");
             return;
         };
         let rel = hook as isize - (target as usize as isize + 5);
@@ -277,7 +277,7 @@ pub fn apply_perspective_unlock() {
         if cur == expected || cur == bytes {
             patch("Perspective/Lens Flare unlock", 0x4962E1, &expected, &bytes);
         } else {
-            crate::log_line(format!(
+            crate::log_line!(format!(
                 "retail-patch: Perspective/Lens Flare unlock skipped (unexpected bytes {:02x?})",
                 cur
             ));
@@ -417,7 +417,7 @@ pub fn apply_resolution_tiebreak() {
     ];
     unsafe {
         let Some(hook) = resolution_tiebreak_stub() else {
-            crate::log_line(
+            crate::log_line!(
                 "retail-patch: resolution restore tie-breaker skipped (no trampoline).",
             );
             return;
@@ -431,10 +431,10 @@ pub fn apply_resolution_tiebreak() {
             bytes[1..].copy_from_slice(&(rel as i32).to_le_bytes());
             if cur == expected || cur == bytes {
                 if !patch(name, va, &expected, &bytes) {
-                    crate::log_line(format!("retail-patch: {name} install failed"));
+                    crate::log_line!(format!("retail-patch: {name} install failed"));
                 }
             } else {
-                crate::log_line(format!(
+                crate::log_line!(format!(
                     "retail-patch: {name} skipped (unexpected bytes {:02x?})",
                     cur
                 ));
@@ -468,15 +468,10 @@ unsafe fn wr32(addr: u32, value: u32) {
     }
 }
 
-static STREAM_SAFE_COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static STREAM_SCAN_COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static STREAM_WAIT_COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static STREAM_WAIT_ACTIVE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 static STREAM_WAIT_STATE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static STREAM_WAIT_CHUNK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static STREAM_WAIT_TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static STREAM_RELEASE_DUP: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 unsafe fn stream_clear(state: u32, chunk: u32) {
     let cs = rd32(state.wrapping_add(4));
@@ -500,33 +495,15 @@ unsafe fn stream_get_safe(state: u32, chunk: u32, caller: u32) -> u32 {
     let current = rd32(chunk.wrapping_add(12));
     if remaining == 0 {
         stream_clear(state, chunk);
-        let n = STREAM_SAFE_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
-        if n <= 8 {
-            crate::log_line(format!(
-                "[NFS4_MOVIE][STREAM_GET_SAFE {n}] caller=0x{caller:08X} reason=eof-state remaining=0 length=0."
-            ));
-        }
         return 0;
     }
     if current == 0 {
         stream_clear(state, chunk);
-        let n = STREAM_SAFE_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
-        if n <= 8 {
-            crate::log_line(format!(
-                "[NFS4_MOVIE][STREAM_GET_SAFE {n}] caller=0x{caller:08X} reason=detached-current remaining={remaining} length=0."
-            ));
-        }
         return 0;
     }
     let len = rd32(current.wrapping_add(4)) & 0x00FF_FFFF;
     if len == 0 {
         stream_clear(state, chunk);
-        let n = STREAM_SAFE_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
-        if n <= 8 {
-            crate::log_line(format!(
-                "[NFS4_MOVIE][STREAM_GET_SAFE {n}] caller=0x{caller:08X} reason=invalid-current-length remaining={remaining} length=0."
-            ));
-        }
         return 0;
     }
     wr32(current.wrapping_add(4), len);
@@ -560,13 +537,10 @@ unsafe fn stream_get_safe(state: u32, chunk: u32, caller: u32) -> u32 {
         return current;
     }
     let mut ptr = current.wrapping_add(len);
-    let mut scans = 0u32;
     let mut loops = 0u32;
     let mut found = false;
     let mut broken = false;
-    let start = GetTickCount();
     while loops < 0x4000 {
-        scans += 1;
         let w1 = rd32(ptr.wrapping_add(4));
         if (w1 & 0xFF00_0000) == expected_marker {
             found = true;
@@ -592,29 +566,6 @@ unsafe fn stream_get_safe(state: u32, chunk: u32, caller: u32) -> u32 {
     }
     if !found {
         stream_clear(state, chunk);
-        let reason = if broken {
-            "broken-chain"
-        } else {
-            "chunk-scan-limit"
-        };
-        let n = STREAM_SAFE_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
-        if n <= 8 {
-            crate::log_line(format!(
-                "[NFS4_MOVIE][STREAM_GET_SAFE {n}] caller=0x{caller:08X} reason={reason} remaining={new_remaining} length={len}."
-            ));
-        }
-    }
-    if scans >= 0x100 || GetTickCount().wrapping_sub(start) >= 2 {
-        let n = STREAM_SCAN_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
-        if n <= 32 {
-            crate::log_line(format!(
-                "[NFS4_MOVIE][STREAM_SCAN {n}] caller=0x{caller:08X} scans={scans} elapsed={}ms found={} broken={} remaining={} length={len}.",
-                GetTickCount().wrapping_sub(start),
-                found as u8,
-                broken as u8,
-                new_remaining
-            ));
-        }
     }
     current
 }
@@ -624,9 +575,6 @@ unsafe fn stream_wait_start(state: u32, chunk: u32, caller: u32) {
     if state == 0 || chunk == 0 {
         return;
     }
-    if STREAM_WAIT_COUNT.load(Ordering::Relaxed) >= 16 {
-        return;
-    }
     let prev = STREAM_WAIT_ACTIVE.load(Ordering::Relaxed);
     if prev
         && STREAM_WAIT_STATE.load(Ordering::Relaxed) == state
@@ -634,17 +582,9 @@ unsafe fn stream_wait_start(state: u32, chunk: u32, caller: u32) {
     {
         return;
     }
-    let status = rd32(state.wrapping_add(40));
-    let remaining = rd32(chunk.wrapping_add(8));
-    let cur = rd32(chunk.wrapping_add(12));
     STREAM_WAIT_ACTIVE.store(true, Ordering::Relaxed);
     STREAM_WAIT_STATE.store(state, Ordering::Relaxed);
     STREAM_WAIT_CHUNK.store(chunk, Ordering::Relaxed);
-    STREAM_WAIT_TICK.store(GetTickCount(), Ordering::Relaxed);
-    let n = STREAM_WAIT_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
-    crate::log_line(format!(
-        "[NFS4_MOVIE][STREAM_WAIT {n}/16] empty-start caller=0x{caller:08X} status={status} remaining={remaining} current=0x{cur:08X}."
-    ));
 }
 
 unsafe fn stream_wait_end(state: u32, chunk: u32, caller: u32) {
@@ -655,13 +595,6 @@ unsafe fn stream_wait_end(state: u32, chunk: u32, caller: u32) {
     {
         return;
     }
-    let status = rd32(state.wrapping_add(40));
-    let remaining = rd32(chunk.wrapping_add(8));
-    let cur = rd32(chunk.wrapping_add(12));
-    let elapsed = GetTickCount().wrapping_sub(STREAM_WAIT_TICK.load(Ordering::Relaxed));
-    crate::log_line(format!(
-        "[NFS4_MOVIE][STREAM_WAIT] empty-end caller=0x{caller:08X} elapsed={elapsed}ms status={status} remaining={remaining} current=0x{cur:08X}."
-    ));
     STREAM_WAIT_ACTIVE.store(false, Ordering::Relaxed);
 }
 
@@ -753,13 +686,6 @@ extern "C" fn stream_guard_release(ebp: u32) -> u64 {
             return pack_cont(0x52E27C, chunk);
         }
         if marker == 0xFFFF_FFFE {
-            use std::sync::atomic::Ordering;
-            let n = STREAM_RELEASE_DUP.fetch_add(1, Ordering::Relaxed) + 1;
-            if n <= 8 {
-                crate::log_line(format!(
-                    "[NFS4_MOVIE][STREAM_RELEASE_DUP {n}] caller=0x{ret:08X} chunk=0x{chunk:08X} marker=0x{marker:08X}; preserving native abort."
-                ));
-            }
             return pack_cont(0x52E268, chunk);
         }
         pack_cont(0x52E27C, chunk)
@@ -828,7 +754,7 @@ pub fn apply_movie_stream_guards() {
             movie_chunk_guard_stub(),
             movie_release_guard_stub(),
         ) else {
-            crate::log_line("retail-patch: movie stream guards skipped (no trampoline).");
+            crate::log_line!("retail-patch: movie stream guards skipped (no trampoline).");
             return;
         };
         let sites: [(usize, [u8; 5], usize, &str); 3] = [
@@ -965,32 +891,9 @@ unsafe fn lod_model_predicate(model: *const u32) -> bool {
 static CAR_LOD_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static TRACK_LOD_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-static LOD_DEBUG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static LOD_TRACK_LOGS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static LOD_CAR_LOGS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
-pub fn set_lod_debug(on: bool) {
-    LOD_DEBUG.store(on, std::sync::atomic::Ordering::Relaxed);
-}
-
-/// Port of retail `sub_1001AFB0` (car model detail).
-static LOD_TRACK_CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static LOD_CAR_CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
 /// Port of retail `sub_1001AFB0` (car model detail).
 extern "C" fn lod_adjust_car(result: u32, a1: u32) -> u32 {
-    LOD_CAR_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     unsafe {
-        if LOD_DEBUG.load(std::sync::atomic::Ordering::Relaxed) {
-            let n = LOD_CAR_LOGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            if n < 24 {
-                let detail = read_u32(game_base() + GAME_CAR_DETAIL - IMAGE_BASE);
-                crate::log_line(format!(
-                    "lod-car #{n}: result={result} arg={a1:#x} *arg={:#x} detail={detail}",
-                    read_u32(a1 as usize)
-                ));
-            }
-        }
         if result > 3 || a1 == 0 {
             return result;
         }
@@ -1010,18 +913,7 @@ extern "C" fn lod_adjust_car(result: u32, a1: u32) -> u32 {
 
 /// Port of retail `sub_1001AEC0` (track object detail).
 extern "C" fn lod_adjust_track(result: u32, a1: u32, a2: u32) -> u32 {
-    LOD_TRACK_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     unsafe {
-        if LOD_DEBUG.load(std::sync::atomic::Ordering::Relaxed) {
-            let n = LOD_TRACK_LOGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            if n < 24 {
-                let vd = read_u32(game_base() + GAME_VIEW_DISTANCE - IMAGE_BASE);
-                let arg0 = if a1 != 0 { read_u32(a1 as usize) } else { 0 };
-                crate::log_line(format!(
-                    "lod-track #{n}: result={result} arg1={a1:#x} *arg1={arg0:#x} arg2={a2:#x} viewdist={vd}"
-                ));
-            }
-        }
         if !TRACK_LOD_ENABLED.load(std::sync::atomic::Ordering::Relaxed) {
             return result;
         }
@@ -1137,12 +1029,12 @@ unsafe fn redirect_call(name: &str, va: usize, expected: [u8; 5], hook: usize) -
             + i32::from_le_bytes([expected[1], expected[2], expected[3], expected[4]]) as isize)
             as usize;
         if dest != want && dest == hook {
-            crate::log_line(format!("retail-patch: {name} already redirected"));
+            crate::log_line!(format!("retail-patch: {name} already redirected"));
             return true;
         }
     }
     if cur != expected {
-        crate::log_line(format!(
+        crate::log_line!(format!(
             "retail-patch: {name} skipped (unexpected bytes {:02x?})",
             cur
         ));
@@ -1150,7 +1042,7 @@ unsafe fn redirect_call(name: &str, va: usize, expected: [u8; 5], hook: usize) -
     }
     let rel = hook as isize - (va as isize + 5);
     if rel < i32::MIN as isize || rel > i32::MAX as isize {
-        crate::log_line(format!("retail-patch: {name} skipped (hook out of range)"));
+        crate::log_line!(format!("retail-patch: {name} skipped (hook out of range)"));
         return false;
     }
     let mut bytes = [0u8; 5];
@@ -1177,7 +1069,7 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 std::sync::atomic::Ordering::Relaxed,
             );
             let Some(track_hook) = lod_track_stub() else {
-                crate::log_line("retail-patch: FixedTrackLOD skipped (no trampoline).");
+                crate::log_line!("retail-patch: FixedTrackLOD skipped (no trampoline).");
                 return;
             };
             let ok = redirect_call(
@@ -1186,7 +1078,7 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 [0xE8, 0x40, 0xFB, 0xFF, 0xFF],
                 track_hook,
             );
-            crate::log_line(format!("retail-patch: FixedTrackLOD applied={ok}"));
+            crate::log_line!(format!("retail-patch: FixedTrackLOD applied={ok}"));
         }
         if car {
             // call sub_50F5F0 (visible vehicle model detail)
@@ -1195,7 +1087,7 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 std::sync::atomic::Ordering::Relaxed,
             );
             let Some(car_hook) = lod_car_stub() else {
-                crate::log_line("retail-patch: FixedCarLOD skipped (no trampoline).");
+                crate::log_line!("retail-patch: FixedCarLOD skipped (no trampoline).");
                 return;
             };
             let ok = redirect_call(
@@ -1204,7 +1096,7 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 [0xE8, 0x54, 0xF9, 0xFF, 0xFF],
                 car_hook,
             );
-            crate::log_line(format!("retail-patch: FixedCarLOD applied={ok}"));
+            crate::log_line!(format!("retail-patch: FixedCarLOD applied={ok}"));
             if ok {
                 // Retail's second car-detail hook replaces the 7-byte
                 // `jmp ds:50CE24h[eax*4]` at 0x50D158 with
@@ -1214,7 +1106,7 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 let target = (game_base() + va - IMAGE_BASE) as *mut u8;
                 let cur = std::slice::from_raw_parts(target, 7);
                 let Some(hook) = lod_aux_stub() else {
-                    crate::log_line("retail-patch: FixedCarLOD auxiliary skipped (no trampoline).");
+                    crate::log_line!("retail-patch: FixedCarLOD auxiliary skipped (no trampoline).");
                     return;
                 };
                 let rel = hook as isize - (target as usize as isize + 5);
@@ -1228,13 +1120,13 @@ pub fn apply_lod_fixes(track: bool, car: bool) {
                 let aux_ok = if cur == expected || cur == bytes {
                     patch("FixedCarLOD auxiliary", va, &expected, &bytes)
                 } else {
-                    crate::log_line(format!(
+                    crate::log_line!(format!(
                         "retail-patch: FixedCarLOD auxiliary skipped (unexpected bytes {:02x?})",
                         cur
                     ));
                     false
                 };
-                crate::log_line(format!(
+                crate::log_line!(format!(
                     "retail-patch: FixedCarLOD auxiliary applied={aux_ok}"
                 ));
             }
@@ -1306,7 +1198,6 @@ static SMOOTH_STATE: std::sync::Mutex<SmoothState> = std::sync::Mutex::new(Smoot
 });
 
 static INPUT_GATE_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-static INPUT_GATE_HITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// Port of retail `sub_1001A020`: keeps the simulation tick from running ahead
 /// of the analog input queue (or behind it) before it is published.
@@ -1335,10 +1226,6 @@ unsafe fn input_queue_gate(tick: u32) -> u32 {
     let v3 = d4.wrapping_sub(d0) as i32;
     if v3 > 0 && v3 as u32 >= ((tick - v1) >> 1) + 1 {
         return tick;
-    }
-    let n = INPUT_GATE_HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if n < 8 || n % 512 == 0 {
-        crate::log_line(format!("input-gate: adjusted tick #{n} (queue={v3})"));
     }
     if v3 > 0 {
         v1.wrapping_add((2 * v3 - 1) as u32)
@@ -1379,23 +1266,6 @@ extern "C" fn smooth_tick_rust() -> u32 {
         let mut qpc = 0i64;
         if QueryPerformanceCounter(&mut qpc) == 0 {
             return native;
-        }
-        {
-            // Periodic LOD/track-object snapshot (THRASH_LOD_DEBUG=1).
-            if std::env::var_os("THRASH_LOD_DEBUG").is_some() {
-                static SNAP: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-                let n = SNAP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                if n % 600 == 0 {
-                    crate::log_line(format!(
-                        "lod-snapshot: trackCalls={} carCalls={} objects={} viewdist={} detail={}",
-                        LOD_TRACK_CALLS.load(std::sync::atomic::Ordering::Relaxed),
-                        LOD_CAR_CALLS.load(std::sync::atomic::Ordering::Relaxed),
-                        read_u32(game_base() + 0x681DD8 - IMAGE_BASE),
-                        read_u32(game_base() + 0x7C3D3C - IMAGE_BASE),
-                        read_u32(game_base() + 0x7C3D2C - IMAGE_BASE),
-                    ));
-                }
-            }
         }
         let mut st = match SMOOTH_STATE.lock() {
             Ok(g) => g,
@@ -1479,7 +1349,7 @@ extern "C" fn smooth_tick_rust() -> u32 {
         } else {
             st.resyncs = st.resyncs.wrapping_add(1);
             if st.resyncs <= 8 || st.resyncs % 256 == 0 {
-                crate::log_line(format!(
+                crate::log_line!(format!(
                     "smooth-clock: resync #{ns} native={native} predicted={predicted}",
                     ns = st.resyncs
                 ));
@@ -1546,7 +1416,6 @@ pub fn install_smooth_clock() -> bool {
 
 static INPUT_ALIGN_ENABLED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
-static INPUT_ALIGN_COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static INPUT_ALIGN_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 extern "C" fn analog_align(slot: u32) -> u32 {
@@ -1562,12 +1431,6 @@ extern "C" fn analog_align(slot: u32) -> u32 {
         let current = read_u32(base + 0x8574D4);
         if mode > 1 || flag != 1 || slot_written != 0 || v1 as u32 != (current & 0x7F) {
             return slot & 0x7F;
-        }
-        let n = INPUT_ALIGN_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if n < 8 || n % 512 == 0 {
-            crate::log_line(format!(
-                "input-align: adjusted slot #{n} (current={current})"
-            ));
         }
         (current.wrapping_sub(1)) & 0x7F
     }
@@ -1639,7 +1502,6 @@ pub fn install_input_alignment() -> bool {
 // ---------------------------------------------------------------------------
 
 static CAMERA_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-static CAMERA_HOOK_CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// Camera interpolation scaffold: call the original `sub_441A00`, then
 /// `camera_sample_thunk()` with registers/EFLAGS preserved.
@@ -1663,14 +1525,6 @@ fn camera_hook_stub() -> Option<usize> {
 /// Called from the hook stub; keeps the ABI simple (no arguments, no return).
 
 extern "C" fn camera_sample_thunk() {
-    static CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if n < 5 || n % 600 == 0 {
-        crate::log_line(format!(
-            "camera-hook: call #{n} sampling={}",
-            CAMERA_SAMPLE_ON.load(std::sync::atomic::Ordering::Relaxed)
-        ));
-    }
     if CAMERA_SAMPLE_ON.load(std::sync::atomic::Ordering::Relaxed) {
         crate::pose_runtime::on_pause_camera_sample();
     }
@@ -1705,92 +1559,6 @@ pub fn install_camera_hook() -> bool {
         bytes[0] = 0xE8;
         bytes[1..].copy_from_slice(&(rel as i32).to_le_bytes());
         let ok = patch("CameraInterpolation", 0x51CB5A, &expected, &bytes);
-        if ok {
-            CAMERA_HOOK_CALLS.store(0, std::sync::atomic::Ordering::Relaxed);
-        }
         ok
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Camera pose sampling (read-only).
-//
-// Ports the two game accessors retail uses for its camera interpolation:
-//   sub_1000C9E0(int **pose, int *id)   -> picks the active camera pose slot
-//   sub_10008E80(int pose, int *out)    -> copies 48 bytes of pose state
-// Both are pure reads of game memory, so this is safe to run every frame.
-// ---------------------------------------------------------------------------
-
-static CAMERA_SAMPLES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
-unsafe fn camera_pose_slot() -> Option<(usize, u32)> {
-    let base = game_base() - IMAGE_BASE;
-    let mode = read_u32(base + 0x7C4BEC);
-    let mut v4 = read_u32(base + 0x828FEC) & 1;
-    if mode != 1 {
-        v4 = 0;
-    }
-    let mut v5 = read_u32(base + 0x661950 + 4 * v4 as usize) as usize;
-    let v6 = read_u32(base + 0x661958 + 4 * v4 as usize);
-    if v6 != 0 {
-        v5 = read_u32(base + 0x661958 + 4 * v4 as usize) as usize;
-    }
-    if v5 == 0 {
-        return None;
-    }
-    let mut id = read_u32(v5);
-    if id > 0x1F {
-        return None;
-    }
-    if v6 == 0 && id == 19 {
-        let v8 = read_u32(base + 0x660E88 + 4 * v4 as usize);
-        if v8 == 0 {
-            return None;
-        }
-        let v9 = read_u32(v8 as usize + 368);
-        if v9 > 0x1F {
-            return None;
-        }
-        let idx = (v4 + 2 * (v9 + 836_030)) as usize;
-        v5 = read_u32(base + 4 * idx) as usize;
-        if v5 == 0 {
-            return None;
-        }
-        id = read_u32(v5);
-        if id > 0x1F {
-            return None;
-        }
-    }
-    Some((v5, id))
-}
-
-/// Sample the active camera pose; logs the first few frames for verification.
-pub fn sample_camera_pose() {
-    unsafe {
-        let Some((pose, id)) = camera_pose_slot() else {
-            return;
-        };
-        // sub_10008E80 layout: +0 (8 bytes), +8 (4), +12 (16), +28 (16), +44 (4).
-        let mut buf = [0u8; 48];
-        let src = pose + 20;
-        std::ptr::copy_nonoverlapping(src as *const u8, buf.as_mut_ptr(), 8);
-        std::ptr::copy_nonoverlapping((src + 8) as *const u8, buf.as_mut_ptr().add(8), 4);
-        std::ptr::copy_nonoverlapping((src + 24) as *const u8, buf.as_mut_ptr().add(12), 16);
-        std::ptr::copy_nonoverlapping((src + 40) as *const u8, buf.as_mut_ptr().add(28), 16);
-        std::ptr::copy_nonoverlapping((src + 56) as *const u8, buf.as_mut_ptr().add(44), 4);
-        let n = CAMERA_SAMPLES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if n < 8 || n % 600 == 0 {
-            let f = |i: usize| f32::from_le_bytes([buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]);
-            crate::log_line(format!(
-                "camera-sample #{n} id={id} pos=({:.2},{:.2},{:.3}) f={:.3},{:.3},{:.3},{:.3}",
-                f(0),
-                f(4),
-                f(8),
-                f(12),
-                f(16),
-                f(20),
-                f(24)
-            ));
-        }
     }
 }

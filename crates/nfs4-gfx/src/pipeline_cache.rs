@@ -11,10 +11,11 @@
 //! * empty or `0` → disabled
 //! * any other value → explicit file path
 //!
-//! The on-disk format is an application wrapper (`NFS4VKC1` magic, version,
-//! length, FNV-1a checksum) around the bytes returned by
-//! `vkGetPipelineCacheData`.  The wrapper lets us reject truncated/corrupt or
-//! arbitrary files before passing them to Vulkan as `initialData`.
+//! The on-disk format is an application wrapper (`NFS4VKC2` magic, version,
+//! u64 length, FNV-1a checksum) around the bytes returned by
+//! `vkGetPipelineCacheData`.  There is no application-level size cap: the
+//! header and file length are validated before the payload buffer is
+//! allocated, and a mismatch is ignored without passing it to Vulkan.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -24,11 +25,11 @@ use anyhow::{Context, Result};
 use ash::vk;
 
 pub(crate) const DEFAULT_PATH: &str = "cache/pipeline_cache.bin";
-const MAX_CACHE_BYTES: usize = 64 * 1024 * 1024;
-const MAX_FILE_BYTES: usize = HEADER_LEN + MAX_CACHE_BYTES;
-const FILE_MAGIC: &[u8; 8] = b"NFS4VKC1";
-const FILE_VERSION: u32 = 1;
-const HEADER_LEN: usize = 8 + 4 + 4 + 8;
+// No application-level size cap: a driver is free to produce a large cache
+// (e.g. many pipeline variants on a mobile GPU) and it will be preserved.
+const FILE_MAGIC: &[u8; 8] = b"NFS4VKC2";
+const FILE_VERSION: u32 = 2;
+const HEADER_LEN: usize = 8 + 4 + 8 + 8;
 
 /// Resolve the cache file path from `NFS4_PIPELINE_CACHE`.
 pub(crate) fn configured_path() -> Option<PathBuf> {
@@ -48,43 +49,35 @@ fn fnv1a64(bytes: &[u8]) -> u64 {
     hash
 }
 
-fn encode_cache(payload: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(HEADER_LEN + payload.len());
-    out.extend_from_slice(FILE_MAGIC);
-    out.extend_from_slice(&FILE_VERSION.to_le_bytes());
-    out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
-    out.extend_from_slice(&fnv1a64(payload).to_le_bytes());
-    out.extend_from_slice(payload);
-    out
+fn cache_header(payload_len: u64, checksum: u64) -> [u8; HEADER_LEN] {
+    let mut header = [0u8; HEADER_LEN];
+    header[..8].copy_from_slice(FILE_MAGIC);
+    header[8..12].copy_from_slice(&FILE_VERSION.to_le_bytes());
+    header[12..20].copy_from_slice(&payload_len.to_le_bytes());
+    header[20..28].copy_from_slice(&checksum.to_le_bytes());
+    header
 }
 
-/// Validate the application wrapper and return the driver payload.
-fn decode_cache(blob: &[u8]) -> Option<&[u8]> {
-    if blob.len() < HEADER_LEN || &blob[..8] != FILE_MAGIC {
+/// Parse a wrapper header and return `(payload_len, checksum)`.
+fn parse_cache_header(header: &[u8; HEADER_LEN]) -> Option<(u64, u64)> {
+    if &header[..8] != FILE_MAGIC {
         return None;
     }
-    let version = u32::from_le_bytes(blob[8..12].try_into().ok()?);
-    if version != FILE_VERSION {
+    if u32::from_le_bytes(header[8..12].try_into().ok()?) != FILE_VERSION {
         return None;
     }
-    let payload_len = u32::from_le_bytes(blob[12..16].try_into().ok()?) as usize;
-    if payload_len == 0
-        || payload_len > MAX_CACHE_BYTES
-        || blob.len() != HEADER_LEN.checked_add(payload_len)?
-    {
+    let payload_len = u64::from_le_bytes(header[12..20].try_into().ok()?);
+    let checksum = u64::from_le_bytes(header[20..28].try_into().ok()?);
+    if payload_len == 0 {
         return None;
     }
-    let expected = u64::from_le_bytes(blob[16..24].try_into().ok()?);
-    let payload = &blob[HEADER_LEN..];
-    if fnv1a64(payload) != expected {
-        return None;
-    }
-    Some(payload)
+    Some((payload_len, checksum))
 }
 
-/// Read at most `MAX_CACHE_BYTES` through the opened file handle.  Checking
-/// the metadata first avoids blocking on FIFOs/devices and bounds regular
-/// files even if they grow between metadata and read.
+/// Read the wrapper header first, validate it against the file size, then
+/// allocate/read exactly the payload once.  No application-level size cap is
+/// applied; only ordinary files are opened (pre-checked before `File::open` to
+/// avoid blocking on a FIFO/device at rest).
 fn read_initial_data(path: &Path) -> Option<Vec<u8>> {
     // Check the path before opening: opening a FIFO read-only can block until
     // a writer appears, so reject non-regular files without touching them.
@@ -93,14 +86,6 @@ fn read_initial_data(path: &Path) -> Option<Vec<u8>> {
             log::warn!(
                 "[VULKAN] pipeline cache {} is not a regular file; ignoring",
                 path.display()
-            );
-            return None;
-        }
-        Ok(m) if m.len() > MAX_FILE_BYTES as u64 => {
-            log::warn!(
-                "[VULKAN] pipeline cache {} is too large (> {} bytes); ignoring",
-                path.display(),
-                MAX_FILE_BYTES
             );
             return None;
         }
@@ -124,7 +109,7 @@ fn read_initial_data(path: &Path) -> Option<Vec<u8>> {
             return None;
         }
     };
-    match file.metadata() {
+    let file_len = match file.metadata() {
         Ok(m) if !m.is_file() => {
             log::warn!(
                 "[VULKAN] pipeline cache {} is not a regular file; ignoring",
@@ -132,16 +117,7 @@ fn read_initial_data(path: &Path) -> Option<Vec<u8>> {
             );
             return None;
         }
-        Ok(m) if m.len() > MAX_FILE_BYTES as u64 => {
-            log::warn!(
-                "[VULKAN] pipeline cache {} is {} bytes (> {} limit); ignoring",
-                path.display(),
-                m.len(),
-                MAX_FILE_BYTES
-            );
-            return None;
-        }
-        Ok(_) => {}
+        Ok(m) => m.len(),
         Err(e) => {
             log::warn!(
                 "[VULKAN] pipeline cache {} metadata failed: {e}",
@@ -149,36 +125,62 @@ fn read_initial_data(path: &Path) -> Option<Vec<u8>> {
             );
             return None;
         }
-    }
-    let mut blob = Vec::new();
-    if let Err(e) = Read::by_ref(&mut file)
-        .take(MAX_FILE_BYTES as u64 + 1)
-        .read_to_end(&mut blob)
-    {
+    };
+    let mut header = [0u8; HEADER_LEN];
+    if file.read_exact(&mut header).is_err() {
         log::warn!(
-            "[VULKAN] pipeline cache {} read failed: {e}",
+            "[VULKAN] pipeline cache {} has no complete NFS4VKC header; ignoring",
             path.display()
         );
         return None;
     }
-    if blob.len() > MAX_FILE_BYTES {
+    let Some((payload_len, expected)) = parse_cache_header(&header) else {
         log::warn!(
-            "[VULKAN] pipeline cache {} grew past {} bytes; ignoring",
+            "[VULKAN] pipeline cache {} is not a current NFS4VKC file; ignoring",
+            path.display()
+        );
+        return None;
+    };
+    let expected_file_len = (HEADER_LEN as u64).checked_add(payload_len);
+    if expected_file_len != Some(file_len) {
+        log::warn!(
+            "[VULKAN] pipeline cache {} length {} does not match header; ignoring",
             path.display(),
-            MAX_FILE_BYTES
+            file_len
         );
         return None;
     }
-    match decode_cache(&blob) {
-        Some(payload) => Some(payload.to_vec()),
-        None => {
-            log::warn!(
-                "[VULKAN] pipeline cache {} is not a complete/current NFS4VKC file; ignoring",
-                path.display()
-            );
-            None
-        }
+    let Ok(payload_len_usize) = usize::try_from(payload_len) else {
+        log::warn!(
+            "[VULKAN] pipeline cache {} is too large for this address space; ignoring",
+            path.display()
+        );
+        return None;
+    };
+    let mut payload = Vec::new();
+    if payload.try_reserve_exact(payload_len_usize).is_err() {
+        log::warn!(
+            "[VULKAN] pipeline cache {} payload allocation failed; ignoring",
+            path.display()
+        );
+        return None;
     }
+    payload.resize(payload_len_usize, 0);
+    if let Err(e) = file.read_exact(&mut payload) {
+        log::warn!(
+            "[VULKAN] pipeline cache {} read failed: {e}; ignoring",
+            path.display()
+        );
+        return None;
+    }
+    if fnv1a64(&payload) != expected {
+        log::warn!(
+            "[VULKAN] pipeline cache {} checksum mismatch; ignoring",
+            path.display()
+        );
+        return None;
+    }
+    Some(payload)
 }
 
 /// Create a `VkPipelineCache`, seeded from the validated payload at `path`.
@@ -255,8 +257,9 @@ fn write_cache_atomically(path: &Path, payload: &[u8]) -> std::io::Result<()> {
             .write(true)
             .create_new(true)
             .open(&tmp)?;
-        let blob = encode_cache(payload);
-        file.write_all(&blob)?;
+        let header = cache_header(payload.len() as u64, fnv1a64(payload));
+        file.write_all(&header)?;
+        file.write_all(payload)?;
         file.sync_all()?;
         drop(file);
         replace_file(&tmp, path)
@@ -278,13 +281,6 @@ pub(crate) unsafe fn save(device: &ash::Device, cache: vk::PipelineCache, path: 
     }
     match device.get_pipeline_cache_data(cache) {
         Ok(payload) if payload.is_empty() => {}
-        Ok(payload) if payload.len() > MAX_CACHE_BYTES => {
-            log::warn!(
-                "[VULKAN] pipeline cache is {} bytes (> {} limit); not saving",
-                payload.len(),
-                MAX_CACHE_BYTES
-            );
-        }
         Ok(payload) => match write_cache_atomically(path, &payload) {
             Ok(()) => log::info!(
                 "[VULKAN] pipeline cache saved: {} ({} bytes)",
